@@ -2451,7 +2451,7 @@ export function worldWardrobeAsk(o: { names: string[]; title?: string | null; lo
     (o.cast || []).length ? `CAST: ${(o.cast || []).map((c) => String(c || "").replace(/\s+/g, " ").trim()).filter(Boolean).join("; ").slice(0, 500)}` : "",
     ...(o.scenes || []).slice(0, 8).map((s, i) => `SHOT ${i + 1}: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 260)}`),
   ].filter(Boolean).join("\n");
-  return `A short film is set in an old world of its own, before engines and electricity. Its actors were photographed in modern clothes; the film must dress them for its world.\n\n${story}\n\nFor each of these people, say what they WEAR in this story: ${o.names.join(", ")}.\nONE phrase each, 10 to 18 words: hand-made everyday clothes of that world that fit who they are in the story — wool, linen, leather, fur; used and mended — named garment by garment with their colours. Fully and modestly clothed from neck to boots. The two must be told apart at a glance: different colours, different garments. No armour unless the story makes them a soldier, no crown unless a ruler, nothing that glows, nothing modern (no zip, no glasses, no watch), nothing written on anything.\nAnswer with exactly one line per person and nothing else, in this form:\nNAME: what they wear`;
+  return `A short film is set in an old world of its own, before engines and electricity. Its actors were photographed in modern clothes; the film must dress them for its world.\n\n${story}\n\nFor each of these people, say what they WEAR in this story: ${o.names.join(", ")}.\nONE phrase each, 10 to 18 words: hand-made everyday clothes of that world that fit who they are in the story — wool, linen, leather, fur; used and mended — named garment by garment with their colours. Fully and modestly clothed from neck to boots. The two must be told apart at a glance: different colours, different garments. No armour unless the story makes them a soldier, no crown unless a ruler, nothing that glows, nothing modern (no zip, no glasses, no watch), nothing written on anything. NOTHING ON THE HEAD — no hat, hood, headcloth, scarf or veil: their hair and face stay exactly as they are.\nAnswer with exactly one line per person and nothing else, in this form:\nNAME: what they wear`;
 }
 
 /** The answer, read: each name's phrase (lower-cased first names as keys). A name with no usable line is left out. */
@@ -2467,7 +2467,12 @@ export function parseWorldWardrobe(text: string | null | undefined, names: strin
     // (a phrase, not a paragraph and not a shrug; and never a word of today's clothes)
     if (said.length < 16 || said.length > 220) continue;
     if (/\b(?:blazer|hoodie|jeans|t-?shirt|sneakers|zip|zipper|suit|tie|denim|sweatshirt|polo|trainers)\b/i.test(said)) continue;
-    out[key] = said;
+    // (…and nothing on the head: their hair is how each of them is known — and how the film checks they are in it. The
+    //  first film this dressed gave one of them "a cream linen headcloth", and its master had to be drawn twice.)
+    const HEAD = /\b(?:hat|hood|hooded|headcloth|head-?scarf|kerchief|veil|wimple|coif|bonnet|cap|circlet)\b/i;
+    const bare = HEAD.test(said) ? said.split(/,\s*(?:and\s+)?|\s+and\s+/).filter((part) => !HEAD.test(part)).join(", ") : said;
+    if (bare.length < 16) continue;
+    out[key] = bare.charAt(0).toLowerCase() + bare.slice(1);
   }
   return out;
 }

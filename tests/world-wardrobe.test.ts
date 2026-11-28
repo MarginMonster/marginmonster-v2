@@ -51,6 +51,11 @@ test("the answer is read by name; a line of today's clothes, a shrug or a missin
   const bad = parseWorldWardrobe("OMAR: a navy blazer over a linen shirt and leather boots\nMEI: rags", ["OMAR", "MEI", "TUNDE"]);
   assert.deepEqual(bad, {});
   assert.deepEqual(parseWorldWardrobe("", ["OMAR"]), {});
+  // (nothing on the head — the first film this dressed gave Mei a headcloth, and her hair is how she is known; and a
+  //  phrase that opens with a capital is said in the middle of a sentence)
+  const head = parseWorldWardrobe("MEI: A pale grey linen dress with long sleeves under a deep indigo wool overdress, a cream linen headcloth, and soft grey felt boots", ["MEI"]);
+  assert.equal(head.mei, "a pale grey linen dress with long sleeves under a deep indigo wool overdress, soft grey felt boots");
+  assert.ok(worldWardrobeAsk({ names: ["MEI"] }).includes("NOTHING ON THE HEAD"));
 });
 
 test("with nothing to go on, the two are still dressed — and not alike", () => {
