@@ -1458,6 +1458,13 @@ test("a photographed film's night scene is the middle of the night", async () =>
   assert.ok(!st.actedRealism(false, "they pack the car", "a driveway on a sunny morning").includes(st.NIGHT_LINE), "day stays day");
   assert.equal(st.actedRealism(true, "at night", "a bedroom"), "", "a cartoon is left as it was");
   assert.ok(st.NIGHT_LINE.includes("never dusk, twilight or a blue evening glow"));
+  // (…and EVENING IS EVENING, 2026-11-28: a place that said "evening" was drawn in full daylight)
+  assert.ok(st.actedRealism(false, "Omar sets down two cups", "a small kitchen in the evening").endsWith(` ${st.EVENING_LINE}`));
+  assert.ok(st.actedRealism(false, "they wait at dusk", "a station platform").includes(st.EVENING_LINE));
+  assert.ok(!st.actedRealism(false, "they pack the car", "a driveway on a sunny morning").includes(st.EVENING_LINE), "day stays day");
+  const lateNight = st.actedRealism(false, "an evening that has turned to night", "a bedroom");
+  assert.ok(lateNight.includes(st.NIGHT_LINE) && !lateNight.includes(st.EVENING_LINE), "night wins");
+  assert.ok(st.EVENING_LINE.includes("never bright daylight"));
   const src = fs.readFileSync(new URL("../app/lib/acted-staging.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   // (…and whether the genre's world is its own: Fantasy is clothed and never "today" — stream S8, 2026-11-25)
   assert.ok(src.includes("${actedRealism(o.cartoon, act, o.setting, o.ownWorld)}"), "the staged master is told it, from its place and its moment");

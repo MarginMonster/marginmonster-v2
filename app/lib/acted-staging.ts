@@ -190,13 +190,18 @@ const HANDS = "Hands are empty unless the moment puts something in them — then
  *  modern flat. Found by the genres stream, 2026-11-25; the told stories choose it the same way.) */
 export function actedRealism(cartoon: boolean | undefined, moment: string | null | undefined, setting?: string | null, ownWorld?: boolean): string {
   if (cartoon) return "";
-  const night = NIGHT_WORDS.test(`${setting || ""} ${moment || ""}`) ? ` ${NIGHT_LINE}` : "";
-  return ` ${ownWorld ? DRESSED : TODAY_LOOK}${shadowNote(String(moment || "")) ? ` ${SHADOW_SHAPE}` : ""} ${NOTHING_GLOWS}${night}`;
+  // (…and EVENING IS EVENING, 2026-11-28: a film whose place said "evening" was drawn in full daylight — a genre's look
+  //  asks for "bright even daylight", and nothing said otherwise. Only where the words do not already say night.)
+  const when = `${setting || ""} ${moment || ""}`;
+  const night = NIGHT_WORDS.test(when) ? ` ${NIGHT_LINE}` : EVENING_WORDS.test(when) ? ` ${EVENING_LINE}` : "";
+  return` ${ownWorld ? DRESSED : TODAY_LOOK}${shadowNote(String(moment || "")) ? ` ${SHADOW_SHAPE}` : ""} ${NOTHING_GLOWS}${night}`;
 }
 /** NIGHT IS NIGHT (2026-11-25): both acted lake films — "wake at 3am" — were lit like a blue dusk, the lake bright
  *  behind the tent. Said when the place or the moment says it is night. */
 const NIGHT_WORDS = /\b(?:night|nighttime|midnight|3\s?am|2\s?am|4\s?am|three in the morning|after dark|pitch[- ]dark|pitch black|moonlight|moonlit)\b/i;
-export const NIGHT_LINE = "It is the middle of the night: the sky outside is black, and the only light is what is really there — a lamp, a torch, a phone, the moon — never dusk, twilight or a blue evening glow.";
+const EVENING_WORDS = /\b(?:evening|dusk|twilight|sundown|nightfall|after sunset)\b/i;
+export const EVENING_LINE = "It is evening: the sun is down or almost down, the sky outside is dim and deep-coloured, and the lamps that are there are lit — never bright daylight, never a midday sun through the windows.";
+export const NIGHT_LINE ="It is the middle of the night: the sky outside is black, and the only light is what is really there — a lamp, a torch, a phone, the moon — never dusk, twilight or a blue evening glow.";
 /** A NIGHT FILM'S PLACES ARE AT NIGHT (2026-11-25, "She Smiles From the Shallows": its idea said "3am", its first shot's
  *  words did not — "inside the tent" — and the tent was drawn at dusk, the lake blue in the evening light). A place whose
  *  own words, and whose shot's, name no time of day is told the idea's night. */
