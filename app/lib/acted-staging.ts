@@ -2408,3 +2408,64 @@ export function joinCheck(o: { video: number | null | undefined; audio: number |
   if (want && !(Math.abs(v - want) <= JOIN_TOLERANCE)) return { ok: false, why: `its picture runs ${v.toFixed(3)} s where its shots add up to ${want.toFixed(3)} s` };
   return { ok: true, why: "" };
 }
+
+/* ───────────────────────── DRESSED FOR THE STORY'S WORLD (2026-11-28) ─────────────────────────
+ * A Fantasy film with two of OUR actors: the forge was stone and firelight, and the two of them stood in it in the
+ * blazer and the knit top of their casting photos. Every chosen actor was bound to their photo "wearing what they wear
+ * in that photo" — right for a film set today, wrong for a genre whose world is its own (film-genres.ts → ownWorld).
+ * So, in such a film, each chosen actor keeps the photo's face, hair, age and build, and is DRESSED for the world: what
+ * they wear is asked once per film, of the story itself, and said with their look from then on — in the master of every
+ * place, in the check that they are in it, in who stands on which side. */
+
+/** A look read off a casting photo, with what the photo is wearing taken out of it. */
+export function lookWithoutClothes(look: string | null | undefined): string {
+  const s = String(look || "").replace(/\s+/g, " ").trim();
+  const cut = s.search(/,?\s*(?:and\s+)?(?:wearing|dressed in|clad in)\b/i);
+  return (cut > 8 ? s.slice(0, cut) : s).replace(/[\s,;.]+$/, "");
+}
+
+/** …and the same look, wearing what the story's world dresses them in. */
+export function dressedLook(look: string | null | undefined, wardrobe: string | null | undefined): string {
+  const base = lookWithoutClothes(look);
+  const w = String(wardrobe || "").replace(/\s+/g, " ").replace(/^(?:wearing|dressed in|in)\s+/i, "").replace(/[\s,;.]+$/, "").trim();
+  if (!w) return base;
+  return base ? `${base}, wearing ${w}` : `wearing ${w}`;
+}
+
+/** What somebody wears when the story cannot be asked: plain, clothed, of an old world — and not the other's. */
+export const WORLD_WARDROBE_FALLBACK: readonly string[] = [
+  "a moss-green wool tunic over a linen shirt, a wide leather belt and worn boots",
+  "an ochre wool dress-coat laced at the front over undyed linen, a grey shawl and worn boots",
+];
+
+/** The question: what does each of them wear in this story's world? One line a person. */
+export function worldWardrobeAsk(o: { names: string[]; title?: string | null; logline?: string | null; cast?: (string | null | undefined)[] | null; scenes?: Array<{ visual?: string | null; caption?: string | null }> | null }): string {
+  const story = [
+    o.title ? `TITLE: ${String(o.title).trim()}` : "",
+    o.logline ? `STORY: ${String(o.logline).replace(/\s+/g, " ").trim().slice(0, 400)}` : "",
+    (o.cast || []).length ? `CAST: ${(o.cast || []).map((c) => String(c || "").replace(/\s+/g, " ").trim()).filter(Boolean).join("; ").slice(0, 500)}` : "",
+    ...(o.scenes || []).slice(0, 8).map((s, i) => `SHOT ${i + 1}: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 260)}`),
+  ].filter(Boolean).join("\n");
+  return `A short film is set in an old world of its own, before engines and electricity. Its actors were photographed in modern clothes; the film must dress them for its world.\n\n${story}\n\nFor each of these people, say what they WEAR in this story: ${o.names.join(", ")}.\nONE phrase each, 10 to 18 words: hand-made everyday clothes of that world that fit who they are in the story — wool, linen, leather, fur; used and mended — named garment by garment with their colours. Fully and modestly clothed from neck to boots. The two must be told apart at a glance: different colours, different garments. No armour unless the story makes them a soldier, no crown unless a ruler, nothing that glows, nothing modern (no zip, no glasses, no watch), nothing written on anything.\nAnswer with exactly one line per person and nothing else, in this form:\nNAME: what they wear`;
+}
+
+/** The answer, read: each name's phrase (lower-cased first names as keys). A name with no usable line is left out. */
+export function parseWorldWardrobe(text: string | null | undefined, names: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  const lines = String(text || "").split(/\r?\n/).map((l) => l.replace(/^[\s*•\-–—\d.)]+/, "").replace(/\*+/g, "").trim()).filter(Boolean);
+  for (const n of names) {
+    const key = String(n || "").trim().toLowerCase().split(/\s+/)[0];
+    if (!key) continue;
+    const line = lines.find((l) => l.toLowerCase().startsWith(`${key}:`) || l.toLowerCase().startsWith(`${key} —`) || l.toLowerCase().startsWith(`${key} -`));
+    if (!line) continue;
+    const said = line.slice(line.search(/[:—-]/) + 1).replace(/\s+/g, " ").trim().replace(/^(?:wears|wearing|dressed in|in)\s+/i, "").replace(/^["'\s]+|["'.\s]+$/g, "").trim();
+    // (a phrase, not a paragraph and not a shrug; and never a word of today's clothes)
+    if (said.length < 16 || said.length > 220) continue;
+    if (/\b(?:blazer|hoodie|jeans|t-?shirt|sneakers|zip|zipper|suit|tie|denim|sweatshirt|polo|trainers)\b/i.test(said)) continue;
+    out[key] = said;
+  }
+  return out;
+}
+
+/** How a chosen actor is bound to their photo in a world that is not today's: the face is the photo's, the clothes are not. */
+export const DRESSED_FOR_WORLD = "but DRESSED FOR THIS STORY'S WORLD as said in the brackets, never in the clothes of that photo: nothing modern on them";

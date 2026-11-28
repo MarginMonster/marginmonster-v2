@@ -66,6 +66,7 @@ import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { changePicture } from "./acted-staging";
+import { WORLD_WARDROBE_FALLBACK, dressedLook, parseWorldWardrobe, worldWardrobeAsk } from "./acted-staging";
 import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureInput } from "./story-picture";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED — the one look (2026-11-25, stream S8: clothed.server.ts → keepClothed)
 import { clothedEditOn, keepClothed } from "./clothed.server";
@@ -773,6 +774,24 @@ export async function generateTestMovie(opts: {
       console.error(`[testmovie] couldn't read ${c.name}'s cast photo — their side is assumed, not checked: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
     }
   }));
+  // DRESSED FOR THE STORY'S WORLD (acted-staging.ts, 2026-11-28): in a genre whose world is its own — Fantasy — a chosen
+  // actor keeps the photo's face and is dressed for the world. Asked ONCE per film, of the story itself, and kept with
+  // the looks (a film picked up after a restart wears what it was wearing).
+  if (tmpl.ownWorld && !resume.ckCastLooks) {
+    const people = castActors.filter((c) => !!c.faceUrl && !isCreature(c) && c.role !== "threat" && !!castLooks[nameKey(c.name)]);
+    if (people.length) {
+      let worn: Record<string, string> = {};
+      try {
+        const { anthropicText } = await import("./anthropic.server");
+        const names = people.map((c) => c.name.trim());
+        worn = parseWorldWardrobe(await anthropicText(worldWardrobeAsk({ names, title: treatment.title, logline: opts.topic, cast: treatment.cast, scenes: treatment.scenes }), { maxTokens: 260 }), names);
+      } catch (e) {
+        console.error(`[testmovie] the world's wardrobe could not be asked — plain clothes of an old world: ${e instanceof Error ? e.message.slice(0, 120) : e}`);
+      }
+      people.forEach((c, i) => { const k = nameKey(c.name); castLooks[k] = dressedLook(castLooks[k], worn[k] || WORLD_WARDROBE_FALLBACK[i % WORLD_WARDROBE_FALLBACK.length]).slice(0, 320); });
+      console.log(`[testmovie] dressed for the story's world — ${people.map((c) => `${c.name.trim()}: ${worn[nameKey(c.name)] ? "the story's" : "plain"}`).join(", ")}`);
+    }
+  }
   if (Object.keys(castLooks).length) {
     await ckpt({ ckCastLooks: JSON.stringify(castLooks) });
     console.log(`[testmovie] cast looks — ${Object.entries(castLooks).map(([k, v]) => `${k}: ${v}`).join(" | ").slice(0, 400)}`);

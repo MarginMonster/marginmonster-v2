@@ -15,7 +15,7 @@ import { paletteLine } from "./brand-kit";
 import { anthropicText, anthropicVision } from "./anthropic.server";
 import { artLog } from "./art-log.server";
 import { characterInRef } from "./character-prompts";
-import { stagedTwoShot, thingBound } from "./acted-staging";
+import { DRESSED_FOR_WORLD, stagedTwoShot, thingBound } from "./acted-staging";
 import { CLOTHED_FIRST, NIGHT_FIRST, NIGHT_SAID, STORY_LAST_MODEL, STORY_MODEL, clothedEdit, dressedInWater, nightLookPrompt, parseNightLook, storyPictureInput } from "./story-picture";
 import { keepClothed } from "./clothed.server";
 import { merchantBusy, releaseArtSlot, takeArtSlot } from "./art-throttle.server";
@@ -4940,7 +4940,7 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
     const who = (name: string, face: string | null | undefined, desc: string, look?: string, creature?: boolean) => (face && refNo(face)
       ? (creature
         ? characterInRef(name, refNo(face), look)
-        : `${name} — EXACTLY the person in reference image ${refNo(face)}${look ? ` (${look.trim().slice(0, 200)})` : ""}: the same face, the same hair (colour, length and style), skin tone, apparent age and build, wearing what they wear in that photo`)
+        : `${name} — EXACTLY the person in reference image ${refNo(face)}${look ? ` (${look.trim().slice(0, opts.ownWorld ? 320 : 200)})` : ""}: the same face, the same hair (colour, length and style), skin tone, apparent age and build, ${opts.ownWorld && look ? DRESSED_FOR_WORLD : "wearing what they wear in that photo"}`)
       : desc);
     const personA = who(nameA, opts.faceA, descA, opts.lookA, opts.creatureA);
     const personB = who(nameB, opts.faceB, descB, opts.lookB, opts.creatureB);
@@ -4950,7 +4950,7 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
       opts.faceB && refNo(opts.faceB) ? `reference image ${refNo(opts.faceB)} is ${nameB} and ONLY ${nameB}` : "",
     ].filter(Boolean);
     const faceNote = bound.length
-      ? ` WHO IS WHO: ${bound.join("; ")}. A person with a reference photo must be recognisably that same person — never a different hair colour, hairstyle, age or outfit — and their look must never be given to the other person.${anyCreature ? " A character who is a creature or a cartoon stays exactly that creature, at its own size, in every detail — it is never turned into a person, and nothing of it is given to the other one." : ""}${bound.length === 1 ? " The person WITHOUT a reference photo is drawn from their description and must look clearly different from the one with a photo." : ""}`
+      ? ` WHO IS WHO: ${bound.join("; ")}. A person with a reference photo must be recognisably that same person — never a different hair colour, hairstyle${opts.ownWorld ? " or age" : ", age or outfit"} — and their look must never be given to the other person.${anyCreature ? " A character who is a creature or a cartoon stays exactly that creature, at its own size, in every detail — it is never turned into a person, and nothing of it is given to the other one." : ""}${bound.length === 1 ? " The person WITHOUT a reference photo is drawn from their description and must look clearly different from the one with a photo." : ""}`
       : "";
     // (…and the film's THING, by its own picture, where this place's first scene has it in view — never one of the two)
     // (…a genre's FIGURE, in plain words — acted-staging.ts → FIGURE_GENRES)
