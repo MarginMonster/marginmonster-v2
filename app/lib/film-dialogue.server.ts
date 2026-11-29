@@ -989,6 +989,21 @@ export async function generateTestMovie(opts: {
       return true;
     }
   };
+  /** BOTH FACES ARE SEEN (2026-11-29). "Dryer Number Seven" stood Valentina with her back to the camera for the whole
+   *  film, and "Ten Years On a Rooftop" crouched Mei in the foreground facing away: every staging asks for both faces,
+   *  and nothing looked. One image, one question, as every gate here; can't be checked → true (it may ask for a redraw,
+   *  never block a film). */
+  const bothFacesSeen = async (twoShotAbs: string | undefined): Promise<boolean> => {
+    if (!twoShotAbs) return true;
+    try {
+      const { anthropicVision } = await import("./anthropic.server");
+      const v = await anthropicVision("Two characters are in this image. Can we see the FACE of BOTH of them — the eyes and the mouth of each one? Answer NO if either of them is seen from behind, has the back of the head or only a sliver of cheek toward us, or is cut off by the edge of the frame so that the face is not whole. Answer YES or NO and nothing else.", [twoShotAbs], { maxTokens: 4 });
+      return !/^\s*no\b/i.test(v || "");
+    } catch (e) {
+      console.error(`[testmovie] faces check skipped: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+      return true;
+    }
+  };
   type Master = { url: string; aOnLeft: boolean; a: string; b: string; /** how the two are staged in this picture (acted-staging.ts) — absent where nothing fitted, and on every master drawn before 2026-11-24 */ staging?: string };
   const masters: Record<string, Master> = {};
   try { const r = resume.ckMasters ? JSON.parse(resume.ckMasters) : null; if (r && typeof r === "object") Object.assign(masters, r); } catch { /* ignore */ }
@@ -1041,7 +1056,10 @@ export async function generateTestMovie(opts: {
         const there = creatureNamed(sp) || firstSeen ? await characterIsIn(abs(tryUrl), faceFor(sp)) : await castIsIn(abs(tryUrl), castLooks[firstName(sp)] || "", false);
         if (!there) castOk = false;
       }
-      if (castOk) break;
+      // (…and both of their faces are toward us: looked at on the first two tries — the last is kept either way)
+      const facesOk = !castOk || attempt >= 2 || (castHasCreature && !drawn) ? true : await bothFacesSeen(abs(tryUrl));
+      if (castOk && facesOk) break;
+      if (!facesOk) { console.log(`[testmovie] master two-shot try ${attempt + 1}: somebody's face is turned away from the camera — redrawing`); continue; }
       console.log(`[testmovie] master two-shot try ${attempt + 1}: a cast member doesn't match their photo — redrawing`);
     }
     if (!url) return undefined;
@@ -1126,7 +1144,9 @@ export async function generateTestMovie(opts: {
         const first = locFirst.get(k) ?? 0;
         return { where: whereAt[first], scene: scenesArr[first]?.visual || "", ...(masters[k]?.url ? { has: stagingOf(masters[k]) } : approvedFrames[first] ? { has: null } : {}) };
       }), { aspect });
-      locOrder.forEach((k, n) => stagingAt.set(k, dealt[n] ?? null));
+      // (a DRAWN film is never dealt TWO LEVELS: drawn, the lower one was crouched in the foreground with her back to us —
+      //  "Ten Years On a Rooftop", 2026-11-29. A place that already has its picture keeps what it was drawn as.)
+      locOrder.forEach((k, n) => { const d = dealt[n] ?? null; stagingAt.set(k, drawn && d === "levels" && !masters[k]?.url ? "depth" : d); });
       console.log(`[testmovie] staging — ${locOrder.map((k) => `${k.slice(0, 40)}: ${stagingAt.get(k) || "as it always was"}`).join(" | ").slice(0, 400)}`);
     } catch (e) {
       // (a film is never lost to its staging: with none dealt, every place is drawn as it always was)

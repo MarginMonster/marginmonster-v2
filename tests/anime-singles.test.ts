@@ -14,7 +14,8 @@ test("which shots are singles: a line of its speaker's own — never a place's f
   assert.equal(st.soloShot({ ...base, firstOfPlace: true }), false);
   assert.equal(st.soloShot({ ...base, index: 4 }), false, "the film ends on both of them");
   assert.equal(st.soloShot({ ...base, solosBefore: 2 }), false, "the film comes back to the two");
-  assert.equal(st.soloShot({ ...base, event: "she holds the sword out to Omar" }), false, "it names the other one");
+  assert.equal(st.soloShot({ ...base, event: "she holds the sword out to Omar" }), false, "it passes to the other one");
+  assert.equal(st.soloShot({ ...base, event: "Mei runs her thumb along the sword's edge while Omar folds the cloth" }), true, "naming the other is not passing something to them");
   assert.equal(st.soloShot({ ...base, event: "she hands it over, hilt first" }), false);
   assert.equal(st.soloShot({ ...base, event: "they lift the crate together" }), false);
   assert.equal(st.soloShot({ ...base, event: "" }), true);

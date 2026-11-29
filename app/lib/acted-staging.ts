@@ -276,13 +276,16 @@ export function drawnTalk(o: { speaker: string; side: string; other: string; oth
   return `Two characters are in the shot and ONLY ${s}${on} speaks. There is ONE voice in the whole clip — ${s}'s — saying exactly this line, once, word for word, and nothing else: "${o.line}". When it is said, ${s} stops and holds the look of it — no extra or repeated words. ${o.deliver} Clear and articulate, beginning right away, in accurate lip-sync: only ${s}'s mouth moves. ${them} stays SILENT the whole time — mouth closed, listening and reacting. No second voice, murmur or gibberish anywhere. Keep ${s}'s voice the SAME as in every other shot.`;
 }
 /** IS THIS LINE'S SHOT A SINGLE? Not the first shot of a place (that is the two of them), not the film's last shot (it
- *  ends on both), not a moment that passes between the two (it names the other one, or a thing given, taken or shared),
- *  and never a third single in a row: the film comes back to the two. */
+ *  ends on both), not a moment that passes between the two (a thing given, taken or shared), and never a third single in
+ *  a row: the film comes back to the two. (That its words NAME the other one no longer keeps it a two-shot: "Omar runs
+ *  his thumb along the sword while Mei folds the cloth" is Omar's line, and his face — the first film had ONE single in
+ *  five shots.) */
 export function soloShot(o: { index: number; last: number; firstOfPlace: boolean; event: string | null | undefined; other: string | null | undefined; solosBefore: number }): boolean {
   if (o.firstOfPlace || o.index >= o.last || o.solosBefore >= 2) return false;
   const ev = String(o.event || "").toLowerCase();
   const other = String(o.other || "").trim().toLowerCase().split(/\s+/)[0];
-  if (other && new RegExp(`\\b${other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(ev)) return false;
+  // (…to or toward the other one by name: it passes between them)
+  if (other && new RegExp(`\\b(?:to|toward|towards|at|with|beside|from)\\s+${other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(ev)) return false;
   if (/\b(?:hands? (?:it|him|her|them|over)|gives?|takes? (?:it|the)|passes|slides|pushes|offers|holds? out|between them|together|both|each other|embrace|hug|shake)\b/.test(ev)) return false;
   return true;
 }
