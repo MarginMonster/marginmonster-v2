@@ -53,6 +53,20 @@ test("a single's clip: one person, one voice — and it still fits what the engi
   assert.ok(prompt.length <= KLING_PROMPT_MAX);
 });
 
+test("a drawn two-shot's prompt FITS with its acting and its style in it (the live log: both were the first words given up)", () => {
+  const rules = clipRules({ cartoon: true, sing: false, drawn: "soft cel anime" });
+  const staged = st.stagedRules(rules, { staging: "levels", event: "Omar runs his thumb along the worn wooden sword's edge while Mei folds the loosened cloth into a square.", others: [{ name: "MEI", side: "right" }] });
+  const deliver = "Deliver it with the REAL emotion the words carry — an angry line sounds angry, a threat sounds menacing, hurt shows as hurt — with natural intonation and emphasis, NEVER flat or monotone. Nobody does the opposite of what is being said: whoever says they will stay stays, whoever is seated stays seated unless the scene has them rise. Both stay in the picture until the line is finished: nobody leaves the frame while it is being said.";
+  const voice = st.drawnTalk({ speaker: "OMAR", side: "left", other: "MEI", otherSide: "right", line: "You still keep things in order, folding corners even when nobody's watching you do it.", deliver });
+  assert.ok(/ONLY OMAR, on the LEFT of the frame, speaks/.test(voice) && /MEI, on the RIGHT, stays SILENT/.test(voice) && /only OMAR's mouth moves/.test(voice));
+  const f = fitClipPrompt({ voice, voiceDesc: " OMAR's voice is warm and steady (a trustworthy male voice); keep this exact voice in every shot.", ...staged });
+  assert.ok(f.prompt.length <= KLING_PROMPT_MAX);
+  assert.ok(["", "the look-note's extra wording"].includes(f.gaveUp), `at most the look-note's extra wording is given up: ${f.gaveUp}`);
+  assert.ok(f.prompt.includes("anime mouth shapes") && f.prompt.includes("this happens once"));
+  const eng = read("app", "lib", "film-dialogue.server.ts");
+  assert.ok(eng.includes("      : speaker && drawn && isTwoHander\n      ? drawnTalk({ speaker, side: sSide, other: otherName, otherSide: oSide, line, deliver })"));
+});
+
 test("the engine: a single is drawn first, cut straight, told what a single is told — and the place is always cut from a frame that has both", () => {
   const eng = read("app", "lib", "film-dialogue.server.ts");
   const at = eng.indexOf("if (!seedAbs && drawn && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted");

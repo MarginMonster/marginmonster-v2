@@ -267,6 +267,14 @@ export function soloTalk(o: { speaker: string; line: string; deliver: string }):
   const s = oneLine(o.speaker);
   return `ONLY ONE person is in this shot — ${s} — and there is ONLY ONE voice in the entire clip: ${s}'s. ${s} says exactly this one line and nothing else: "${o.line}". Say it through exactly ONCE, word for word — do NOT repeat, echo, loop or restate any word or phrase, and add no words that are not in the line. The MOMENT the line is finished, ${s} stops speaking and holds the look of it for the rest of the shot — no extra, improvised or filler words. ${o.deliver} Speak CLEARLY and crisply — every word fully articulated and intelligible — BEGIN speaking right away and keep a natural, connected pace, in accurate lip-sync. Do NOT generate any second voice, murmur or gibberish anywhere in the clip. Keep ${s}'s voice the SAME as in every other shot.`;
 }
+/** …and a drawn TWO-shot's, said once (the photographed film's directions are 1,500 characters of the 2,500 the engine
+ *  reads: in a drawn film they pushed out the acting and the style — the live log, 2026-11-29). */
+export function drawnTalk(o: { speaker: string; side: string; other: string; otherSide: string; line: string; deliver: string }): string {
+  const s = oneLine(o.speaker), t = oneLine(o.other);
+  const on = o.side ? `, on the ${o.side.toUpperCase()} of the frame,` : "";
+  const them = t ? `${t}${o.otherSide ? `, on the ${o.otherSide.toUpperCase()},` : ""}` : "The other character";
+  return `Two characters are in the shot and ONLY ${s}${on} speaks. There is ONE voice in the whole clip — ${s}'s — saying exactly this line, once, word for word, and nothing else: "${o.line}". When it is said, ${s} stops and holds the look of it — no extra or repeated words. ${o.deliver} Clear and articulate, beginning right away, in accurate lip-sync: only ${s}'s mouth moves. ${them} stays SILENT the whole time — mouth closed, listening and reacting. No second voice, murmur or gibberish anywhere. Keep ${s}'s voice the SAME as in every other shot.`;
+}
 /** IS THIS LINE'S SHOT A SINGLE? Not the first shot of a place (that is the two of them), not the film's last shot (it
  *  ends on both), not a moment that passes between the two (it names the other one, or a thing given, taken or shared),
  *  and never a third single in a row: the film comes back to the two. */

@@ -42,7 +42,7 @@ export const NO_GLOW_CLIP = "Nothing glows, sparkles or beams unless it is a rea
 /** AN ACTED ANIME'S CLIP (2026-11-28): the cartoon's rules — designs, colours and outfits held — and its own style line.
  *  A four-shot test off the app (two drawn characters, each shot begun from the last frame of the one before) kept its
  *  flat 2D drawing and moved its mouths with the lines when every clip was told exactly this. */
-export const drawnClipStyle = (short: string): string => `Hand-drawn 2D anime (${short}), exactly the drawing style of the starting image: ink outlines and flat cel colour, never 3D, never CGI, never photorealistic. Fluid, confident animation: the linework stays clean and steady in every frame, never wobbling, melting or smearing. Whoever speaks moves their mouth in simple anime mouth shapes in time with the words; clean clear spoken-dialogue audio.`;
+export const drawnClipStyle = (short: string): string => `Hand-drawn 2D anime (${short}) in exactly the starting image's style — ink lines and flat cel colour, never 3D or photorealistic. Fluid animation: the linework stays clean and steady in every frame. Whoever speaks uses simple anime mouth shapes in time with the words; clear spoken audio.`;
 /** …AND IT MOVES LIKE ONE (2026-11-29 — the owner, of the first film the engine made: "rough and doesn't 'flow' much like an
  *  actual cartoon"; his bar: the best of today's TV anime). It was one locked two-shot from first frame to last, told what a
  *  live-action shot is told — "Nobody moves except natural talking", "The camera stays LOCKED". An anime's people ACT, its
