@@ -65,7 +65,7 @@ import { figureGenre, figurePortrait, storyFigure } from "./acted-staging";
 import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
-import { changePicture } from "./acted-staging";
+import { changePicture, deedEndLine, deedOf, deedPicture } from "./acted-staging";
 import { animeStyleOf, drawnLead } from "./anime-styles";
 import { SOLO_ANGLES, SOLO_LOOK, SOLO_LOOK_TIGHT, TODAY_WARDROBE_FALLBACK, WORLD_WARDROBE_FALLBACK, dressedLook, dressesCast, drawnSoloPicture, drawnTwoShotPicture, outfitMode, parseWorldWardrobe, soloShot, soloTalk, worldWardrobeAsk } from "./acted-staging";
 import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureInput } from "./story-picture";
@@ -1866,6 +1866,33 @@ export async function generateTestMovie(opts: {
       else if (pic) { endImage = abs(pic); console.log(`[testmovie] shot ${i + 1}: it ends on what it does to its place — ${words.slice(0, 140)}`); }
       else console.error(`[testmovie] shot ${i + 1}: the picture of what it does to its place did not come — the shot is made as it always was`);
     }
+    // THE DEED (acted-staging.ts, 2026-11-29): the scene has one of the two DO something with their hands — lay the sweater
+    // on the table, press the dryer door shut. Told in words alone it was not played. So it is DRAWN, as an edit of this
+    // shot's own start picture, LOOKED at like every film picture, and the take ENDS on it; the next shot grows out of
+    // the take's real last frame, so what was done stays done. A photographed, staged two-hander only; never a shot that
+    // already ends on a change of its place (S12), a reveal, a sighting, a single, or a frame the maker approved. A
+    // picture that will not come leaves the shot as it is made today. About 15 cents a deed. ACTED_DEEDS=off: none.
+    let deedLine = "";
+    if (!endImage && !changing && staged && !cartoon && isTwoHander && process.env.ACTED_DEEDS !== "off" && master?.url && stagingOf(master)
+      && !single && !revealed && !lastReveal && !sighted && !approvedFrames[i] && !opened) {
+      const deed = deedOf(eventAt(i), [spkA, spkB]);
+      if (deed) {
+        const ask = deedPicture({ deed: deed.words, sides: [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) })), kept: placeNow, outdoors });
+        let pic = "";
+        for (const [model, input] of [
+          ["google/nano-banana-pro", { prompt: ask, image_input: [seedAbs], aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }],
+          ["bytedance/seedream-4.5", { prompt: fitStoryPrompt(ask), image_input: [seedAbs], aspect_ratio: aspect, size: "2K", max_images: 1 }],
+        ] as Array<[string, Record<string, unknown>]>) {
+          if (!ask || pic) break;
+          try {
+            const done = await removeLetterbox(await persistRemote(await repRun(model, input, 180_000), "jpg"));
+            pic = done ? (await clothedOrDropped(done, aspect)) || "" : "";
+          } catch (e) { console.error(`[testmovie] shot ${i + 1}: the picture of its deed on ${model} did not come: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+        }
+        if (pic) { endImage = abs(pic); deedLine = deedEndLine(deed.words); console.log(`[testmovie] shot ${i + 1}: it ends on its deed done (${deed.by}) — ${deed.words.slice(0, 140)}`); }
+        else console.error(`[testmovie] shot ${i + 1}: the picture of its deed did not come — the shot is made as it always was`);
+      }
+    }
     // Does this shot CONTINUE the last one (seeded from its final frame)? Then its opening frames are
     // what makes the cut invisible and must survive the trim. Any other seed is a new picture: that seam
     // gets the softer dissolve, and the shot may simply start on its line.
@@ -1996,6 +2023,8 @@ export async function generateTestMovie(opts: {
     // (a reveal whose moment opens it — the zipper drawn up a hand's width from outside — is never told it stays shut)
     const placeLines = placeOn ? [changing ? changeEndLine(placeChange) : "", stateLine(placeBefore, changeAt(i))].filter(Boolean).join(" ") : "";
     if (placeLines) playRules = { ...playRules, steady: `${playRules.steady} ${placeLines}` };
+    // (…and where it ENDS, when its deed was drawn — THE DEED, above; the take's tail is kept: clipEndsOnChange)
+    if (deedLine) playRules = { ...playRules, steady: `${playRules.steady} ${deedLine}` };
     // Voice timbre ("X's voice is warm…") rides separately so the fitter can drop it last of all.
     const voiceDesc = (turnB && turnB.speaker && turnB.line) ? `${voiceDescFor(turnA.speaker)}${voiceDescFor(turnB.speaker)}` : speaker ? speakerVoiceDesc : "";
     // (A SHOT NOBODY SPEAKS IN opens on NOBODY SPEAKS instead of the talking directions — which would have

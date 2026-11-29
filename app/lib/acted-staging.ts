@@ -223,11 +223,14 @@ export const DRAWN_FLAT = "Flat hand-drawn 2D animation only: ink outlines and f
 export const DRAWN_FILM = "Feature-film anime quality: crisp, confident ink linework, cel shading with bold shadow shapes, dramatic lighting with a strong rim light on each figure, and the place behind them hand-painted in rich detail with real depth.";
 /** …and NOTHING IN IT IS WRITTEN (the first film's window was full of neon signs in made-up lettering). */
 export const DRAWN_NO_WRITING = "no on-screen text and NO lettering anywhere in the place — every sign, label and screen is blank or pure shapes";
+/** …A CHARACTER OF A FEATURE ANIME, not an avatar (2026-11-29: the first drawn Omar and Mei were flat vector portraits —
+ *  a profile-picture cartoon; every frame of the film is drawn from them). */
+export const DRAWN_DESIGN = "A feature anime's character design: clean, confident ink lines of varying weight, stylised angular features, large expressive anime eyes with drawn highlights, hair in bold shaped locks with cel highlights, two-tone cel shading with crisp shadow shapes and a rim light — never a flat vector avatar, never a western cartoon or a caricature.";
 /** …and how one of OUR actors becomes a character of it: their photo, redrawn once per film in its style. */
 export function drawnCastPortrait(o: { lead: string; look: string; /** THE OUTFIT SWITCH (2026-11-29): what the story dresses them in — said, they wear it; unsaid, the photo's own clothes */ wear?: string | null }): string {
   const wear = oneLine(o.wear || "").replace(/^(?:wearing|dressed in|in)\s+/i, "").replace(/[\s,;.]+$/, "");
   const clothes = wear ? `and DRESSED FOR THIS FILM in ${wear} — never the clothes of the photo` : "and EXACTLY the clothes of the photo — the same garments in the same colours, nothing added and nothing swapped";
-  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair (its colour, length and style), the same face shape, skin tone, facial hair, apparent age and build, ${clothes} — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} No text, no watermark.`;
+  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair (its colour, length and style), the same face shape, skin tone, facial hair, apparent age and build, ${clothes} — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} ${DRAWN_DESIGN} No text, no watermark.`;
 }
 
 /* ───────────────────────── AN ANIME IS CUT IN SINGLES (2026-11-29) ─────────────────────────
@@ -1663,6 +1666,43 @@ export function changePicture(o: { change: PlaceChange | null | undefined; sides
   // (the outside a shut door hid is GONE from the picture — said, or the editor paints the cloth half-transparent)
   const hides = c.now === "shut" && /tent door|curtain|blinds|shutters/i.test(c.what) ? " What showed through it before is gone: the closed cloth is all there is to see there." : "";
   return `${CHANGE_KEEP}${who} Change ONE thing — what this moment of the story has DONE to the place: ${done}${hides}${hand}${before} Everything else in the picture stays exactly as it is: nothing is added, nobody else appears, nobody moves.${o.outdoors ? " Nothing is built into the place." : ""} ${NOTHING_GLOWS} One photograph of one instant — never panels or a before-and-after. No text anywhere.`;
+}
+
+/* ───────────────────────── THE DEED (2026-11-29) ─────────────────────────
+ * "Dryer Number Seven", watched again at the owner's word: its script had Valentina press the dryer door shut and hold
+ * her palm on the glass, and Tunde lay the sweater on the folding table. On screen the two stood and talked, the sweater
+ * in his hands from the first frame to the last. It is what the owner said of the first staged film — "there is no actual
+ * things occurring, it's just them speaking" — and telling the clip the deed in words has not been enough: from a still
+ * of two people talking, the engine keeps them talking. A door zipped shut was only ever finished once its shot was
+ * given the picture it ENDS on (S12, place-state.ts). So the same is done for anything a scene has one of them DO with
+ * their hands: the deed is drawn, as an edit of the shot's own start picture, and the take ends on it. */
+const DEED_VERB = /\b(?:press(?:es)?|push(?:es)?|pulls?|lifts?|sets?|lays?|puts?|places?|drops?|picks? up|hands? (?:it|him|her|them|over|back|[A-Z][a-z]+)|holds? out|slides?|opens?|shuts?|closes?|folds?|unfolds?|pours?|unties|unknots|wraps?|unwraps?|takes?|gives?|tears?|lights?|hangs?|hooks?|tucks?|wipes?|stacks?|zips?|unzips?|locks?|unlocks?|snaps?|empties|fills?|cuts?|ties|untie|knots?|loosens?|tightens?|rolls? up|buttons?|unbuttons?|pockets?|lowers?|raises?|turns? (?:it|the|over)|spreads?|smooths?)\b/i;
+/** (a sound, a look, a walk — not something a hand finishes) */
+const NOT_A_DEED = /\b(?:knock(?:s|ing)?|footsteps?|a voice|whispers?|listens?|stares?|glances?|looks? (?:at|up|away|back|over)|watch(?:es)?|walks?|runs?|climbs?|hurr(?:y|ies)|strides?|paces?)\b/i;
+/** THE DEED of a shot: its scene's own words, when they have one of the two do something with their hands. null: none. */
+export function deedOf(event: string | null | undefined, names: ReadonlyArray<string | null | undefined>): { words: string; by: string } | null {
+  const ev = clipEvent(event, 220);
+  if (!ev || !DEED_VERB.test(ev)) return null;
+  // (somebody of the two must be the one who does it: named in the words)
+  const by = names.map((n) => oneLine(n).split(/\s+/)[0]).filter(Boolean).find((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(ev)) || "";
+  if (!by) return null;
+  // (words that are ONLY a sound, a look or a walk are not a deed; a deed beside one still is)
+  if (NOT_A_DEED.test(ev) && !DEED_VERB.test(ev.replace(NOT_A_DEED, " "))) return null;
+  return { words: ev, by };
+}
+/** THE PICTURE OF IT DONE — an edit of the shot's own start picture, a few seconds later. */
+export function deedPicture(o: { deed: string; sides?: ReadonlyArray<{ name: string; side: string }>; kept?: string | null; outdoors?: boolean }): string {
+  const deed = oneLine(o.deed);
+  if (!deed) return "";
+  const sides = (o.sides || []).map((p) => ({ name: oneLine(p?.name), side: oneLine(p?.side).toLowerCase() })).filter((p) => p.name && (p.side === "left" || p.side === "right"));
+  const who = sides.length ? ` ${sides.map((p) => `${p.name} is the one on the ${p.side}`).join("; ")}.` : "";
+  const kept = oneLine(o.kept).slice(0, 320);
+  return `${CHANGE_KEEP}${who} This is the SAME picture a few seconds LATER, the moment this has just been DONE: ${deed}${/[.!?]$/.test(deed) ? "" : "."} Show it FINISHED: the thing is where the deed leaves it, and the hand that did it is still on it or just coming away. Only the one who does it has moved, and only as far as the deed needs — each of the two still stands on their own side, turned as they were, and nobody else appears.${kept ? ` Already so, and kept exactly so: ${kept}` : ""} Nothing else in the place changes and nothing is added.${o.outdoors ? " Nothing is built into the place." : ""} ${NOTHING_GLOWS} One photograph of one instant — never panels or a before-and-after. No text anywhere.`;
+}
+/** …and what its clip is told: where the shot ENDS (place-state.ts → CHANGE_END_LEAD keeps the take's tail). */
+export function deedEndLine(deed: string): string {
+  const d = oneLine(deed).replace(/[\s.!?]+$/, "");
+  return d ? `By the end of the shot this is DONE, plainly seen: ${d}.` : "";
 }
 
 /* ---- THE FILM'S THING: ONE FACE, KNOWN BEFORE ANYTHING IS FILMED ----

@@ -192,6 +192,6 @@ test("SEEDREAM TAKES 4,000 CHARACTERS AT MOST (2026-11-26): its ask is fitted â€
   assert.equal((sp.storyPictureInput(sp.STORY_LAST_MODEL, { prompt: long, refs: [], aspect: "16:9" }) as { prompt: string }).prompt, long);
   // (the acted engine's three Seedream asks are fitted too)
   const dlg = fs.readFileSync(path.join(root, "app", "lib", "film-dialogue.server.ts"), "utf8");
-  assert.equal(dlg.split('["bytedance/seedream-4.5", { prompt: fitStoryPrompt(ask),').length - 1, 3);
+  assert.equal(dlg.split('["bytedance/seedream-4.5", { prompt: fitStoryPrompt(ask),').length - 1, 4); // (the reveal, the sighting, the change of a place â€” and THE DEED, 2026-11-29)
   assert.ok(!dlg.includes('["bytedance/seedream-4.5", { prompt: ask,'));
 });
