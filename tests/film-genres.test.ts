@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  DRAMA_BRIEF, FILM_GENRES, GENRE_FILMS, IDEA_MIN_WORDS, TOLD_ONLY, backdropsOf, categoryOf, dealStarters, genreLook, genreOf, genreTemplate, ideaWords, notesOf, nudgeFor, startLine, startersOf,
+  DRAMA_BRIEF, FILM_GENRES, GENRE_FILMS, IDEA_MIN_WORDS, TOLD_ONLY, backdropsOf, categoryOf, dealStarters, genreLook, genreOf, genreTemplate, ideaWords, lookNamesNoClothes, notesOf, nudgeFor, startLine, startersOf,
 } from "../app/lib/film-genres.ts";
 import { FILM_HEROES, FORMER_HERO_NAMES, LOOP_MEDIA, TALL_STILL_MEDIA, heroName, heroOf, heroShelves } from "../app/lib/film-heroes.ts";
 import { isFormatName } from "../app/lib/film-series.ts";
@@ -389,7 +389,9 @@ test("a new genre's LOOK reaches its ACTED film: its light and colour, no lens �
     const look = genreLook(g.key);
     assert.ok(look.length >= 80 && look.length <= 220, `${g.key}: ${look.length}`);
     assert.ok(!/mm lens/.test(look) && !look.includes(";"), `${g.key}: ${look}`);
-    for (const part of look.split(", ")) assert.ok(g.sceneHint.includes(part), `${g.key}: "${part}" is the look's own words`);
+    // (…with no word of what anybody WEARS: who wears what is the outfit switch's — acted-staging.ts, 2026-11-29)
+    assert.ok(!/clothes|costume|wardrobe|outfit/i.test(look), `${g.key}: ${look}`);
+    for (const part of look.split(", ")) assert.ok(lookNamesNoClothes(g.sceneHint).includes(part), `${g.key}: "${part}" is the look's own words`);
   }
   assert.equal(genreLook("comedy"), "bright even daylight or warm household lamps, clean saturated colours (warm yellow, sky blue, a red or two), everything in focus");
   // Drama's, Horror's, Moral's and the Kids Cartoon's pictures stay as they were tuned

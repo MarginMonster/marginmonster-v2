@@ -224,8 +224,56 @@ export const DRAWN_FILM = "Feature-film anime quality: crisp, confident ink line
 /** …and NOTHING IN IT IS WRITTEN (the first film's window was full of neon signs in made-up lettering). */
 export const DRAWN_NO_WRITING = "no on-screen text and NO lettering anywhere in the place — every sign, label and screen is blank or pure shapes";
 /** …and how one of OUR actors becomes a character of it: their photo, redrawn once per film in its style. */
-export function drawnCastPortrait(o: { lead: string; look: string }): string {
-  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair (its colour, length and style), the same face shape, skin tone, facial hair, apparent age and build, and the same clothes in the same colours — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} No text, no watermark.`;
+export function drawnCastPortrait(o: { lead: string; look: string; /** THE OUTFIT SWITCH (2026-11-29): what the story dresses them in — said, they wear it; unsaid, the photo's own clothes */ wear?: string | null }): string {
+  const wear = oneLine(o.wear || "").replace(/^(?:wearing|dressed in|in)\s+/i, "").replace(/[\s,;.]+$/, "");
+  const clothes = wear ? `and DRESSED FOR THIS FILM in ${wear} — never the clothes of the photo` : "and EXACTLY the clothes of the photo — the same garments in the same colours, nothing added and nothing swapped";
+  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair (its colour, length and style), the same face shape, skin tone, facial hair, apparent age and build, ${clothes} — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} No text, no watermark.`;
+}
+
+/* ───────────────────────── AN ANIME IS CUT IN SINGLES (2026-11-29) ─────────────────────────
+ * The owner, of the second acted anime: "that anime is fucked … properly fix it". Looked at again, frame by frame: every
+ * shot was the SAME two-shot — two figures in flat profile, one of them cut by the frame's edge — with a new camera asked
+ * of a picture model that was told "the characters' poses change" and read only the first 440 characters of the ask. A
+ * drawn film is not cut like that. It opens a place on the two of them, and then it CUTS TO WHOEVER SPEAKS: one face,
+ * turned to us, large in the frame, the place behind — and back to the two when something passes between them. So a
+ * line's shot in a drawn film is a SINGLE of its speaker, drawn from the place's own picture and the speaker's own
+ * design; one face in the frame, so a line can only come out of the right mouth. */
+export const SOLO_ANGLES: readonly string[] = [
+  "a close-up of {N} alone, from the chest up",
+  "a medium shot of {N} alone, from the waist up, the camera a little below eye height looking up",
+  "a tight close-up of {N}'s face and shoulders",
+  "a medium close-up of {N} alone, from the chest up, the camera a little to one side",
+];
+/** The picture of a single: the speaker alone, in the place's own picture. `side` is where they stand in it. */
+export function drawnSoloPicture(o: { name: string; angle: string; side: "left" | "right" | ""; design: boolean; comp: string; holds?: string | null }): string {
+  const n = oneLine(o.name) || "the speaker";
+  const off = o.side === "left" ? "right" : o.side === "right" ? "left" : "";
+  const held = oneLine(o.holds || "");
+  return `${DRAWN_FRAME}: ${o.angle.replace(/\{N\}/g, n)} — a SINGLE: ONE character in the picture. Reference image 1 is the scene this is cut from: the same place, the same light and time of day, the same drawing style and colours${o.side ? `; ${n} is the one on its ${o.side} side` : ""}, drawn here in exactly the same clothes, hair and design.${o.design ? ` Reference image 2 is ${n}'s own character design: the same face, hair and clothes.` : ""} ${n} is turned three-quarters toward us, the whole face clearly seen and large in the frame, ${off ? `looking off toward the ${off} edge of the frame at the one being spoken to, who is OUT of the picture` : "looking a little past the camera at the one being spoken to, who is OUT of the picture"}. Behind ${n}: the same place as in reference image 1, from this nearer camera, a little soft.${held ? ` ${n} holds ${held}, as in reference image 1.` : ` Whatever ${n} holds in reference image 1 is still in the same hand.`} NOBODY ELSE is in the frame — no second person, no shoulder, arm or hand of anybody else at the edge. ${DRAWN_FLAT} ${DRAWN_FILM} ${o.comp}, ${DRAWN_NO_WRITING}, no watermark.`;
+}
+/** …the SAME TWO from a new camera: the whole ask, on the good picture model (it was cut at 440 characters on the everyday one). */
+export function drawnTwoShotPicture(o: { where: string; angle: string; left?: string | null; right?: string | null; now?: string | null; kept?: string | null; comp: string }): string {
+  const sides = o.left && o.right ? ` ${oneLine(o.left)} is on the LEFT and ${oneLine(o.right)} on the RIGHT, exactly as in the reference picture.` : "";
+  return `${DRAWN_FRAME}: ${oneLine(o.where)}. ${o.angle} — the SAME scene as the reference picture: the identical place, light and time of day, and the same two characters in the same clothes, hair and designs.${sides} ONLY the camera changes. Nobody has knelt, crouched, sat down, stood up, stepped away or changed sides: each stands exactly as tall beside the other as in the reference picture. BOTH of them are whole inside the frame with clear space between each of them and its edge — nobody is cut by the edge. Each of them is turned three-quarters toward us so that both faces are clearly seen — never two flat side profiles. Whatever a hand holds in the reference picture is still in that hand.${o.now ? ` At this moment: ${oneLine(o.now)}` : ""}${o.kept ? ` ${oneLine(o.kept)}` : ""} ${DRAWN_FLAT} ${DRAWN_FILM} ${o.comp}, ${DRAWN_NO_WRITING}, no watermark.`;
+}
+/** What a single's clip is told in place of the two-shot's look-note… */
+export const SOLO_LOOK = "Keep the character and the setting EXACTLY as in the starting image — the identical design, face, hair, colours and outfit, the same place and light; never morphing or redrawn. ONE character only: nobody else ever comes into the frame. They ACT the way an anime character does while speaking: the feeling shows plainly in eyes, brows and mouth, the head tilts and turns a little, a hand may rise into the frame, hair and clothes stir in the air. The background stays gently alive. Add NO new object.";
+export const SOLO_LOOK_TIGHT = "Keep the character and the setting EXACTLY as in the starting image — same design, colours, outfit and place, never morphing. ONE character only, nobody else enters. Clear feeling in eyes, brows and mouth; hair and clothes stirring. Add NO new object.";
+/** …and its talking directions: one person, one voice. */
+export function soloTalk(o: { speaker: string; line: string; deliver: string }): string {
+  const s = oneLine(o.speaker);
+  return `ONLY ONE person is in this shot — ${s} — and there is ONLY ONE voice in the entire clip: ${s}'s. ${s} says exactly this one line and nothing else: "${o.line}". Say it through exactly ONCE, word for word — do NOT repeat, echo, loop or restate any word or phrase, and add no words that are not in the line. The MOMENT the line is finished, ${s} stops speaking and holds the look of it for the rest of the shot — no extra, improvised or filler words. ${o.deliver} Speak CLEARLY and crisply — every word fully articulated and intelligible — BEGIN speaking right away and keep a natural, connected pace, in accurate lip-sync. Do NOT generate any second voice, murmur or gibberish anywhere in the clip. Keep ${s}'s voice the SAME as in every other shot.`;
+}
+/** IS THIS LINE'S SHOT A SINGLE? Not the first shot of a place (that is the two of them), not the film's last shot (it
+ *  ends on both), not a moment that passes between the two (it names the other one, or a thing given, taken or shared),
+ *  and never a third single in a row: the film comes back to the two. */
+export function soloShot(o: { index: number; last: number; firstOfPlace: boolean; event: string | null | undefined; other: string | null | undefined; solosBefore: number }): boolean {
+  if (o.firstOfPlace || o.index >= o.last || o.solosBefore >= 2) return false;
+  const ev = String(o.event || "").toLowerCase();
+  const other = String(o.other || "").trim().toLowerCase().split(/\s+/)[0];
+  if (other && new RegExp(`\\b${other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(ev)) return false;
+  if (/\b(?:hands? (?:it|him|her|them|over)|gives?|takes? (?:it|the)|passes|slides|pushes|offers|holds? out|between them|together|both|each other|embrace|hug|shake)\b/.test(ev)) return false;
+  return true;
 }
 
 export function stagedTwoShot(o: {
@@ -2466,18 +2514,19 @@ export const WORLD_WARDROBE_FALLBACK: readonly string[] = [
 ];
 
 /** The question: what does each of them wear in this story's world? One line a person. */
-export function worldWardrobeAsk(o: { names: string[]; title?: string | null; logline?: string | null; cast?: (string | null | undefined)[] | null; scenes?: Array<{ visual?: string | null; caption?: string | null }> | null }): string {
+export function worldWardrobeAsk(o: { names: string[]; title?: string | null; logline?: string | null; cast?: (string | null | undefined)[] | null; scenes?: Array<{ visual?: string | null; caption?: string | null }> | null; /** THE OUTFIT SWITCH (2026-11-29): the story is set TODAY — real clothes of now that fit it */ today?: boolean }): string {
   const story = [
     o.title ? `TITLE: ${String(o.title).trim()}` : "",
     o.logline ? `STORY: ${String(o.logline).replace(/\s+/g, " ").trim().slice(0, 400)}` : "",
     (o.cast || []).length ? `CAST: ${(o.cast || []).map((c) => String(c || "").replace(/\s+/g, " ").trim()).filter(Boolean).join("; ").slice(0, 500)}` : "",
     ...(o.scenes || []).slice(0, 8).map((s, i) => `SHOT ${i + 1}: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 260)}`),
   ].filter(Boolean).join("\n");
+  if (o.today) return `A short film is set today, in the real world. Its actors were photographed in studio clothes; the film dresses them for its story.\n\n${story}\n\nFor each of these people, say what they WEAR in this story: ${o.names.join(", ")}.\nONE phrase each, 10 to 18 words: real clothes of today that fit who they are in the story and where and when it happens (their work, the weather, the hour) — named garment by garment with their colours; ordinary, a little worn, never a costume and never formal unless the story is. Fully and modestly clothed. The two must be told apart at a glance: different colours, different garments. Nothing that glows, nothing written or printed on anything (no logo, slogan, badge or name tag), no glasses or jewellery the story does not need. NOTHING ON THE HEAD — no hat, hood, cap, scarf or veil: their hair and face stay exactly as they are.\nAnswer with exactly one line per person and nothing else, in this form:\nNAME: what they wear`;
   return `A short film is set in an old world of its own, before engines and electricity. Its actors were photographed in modern clothes; the film must dress them for its world.\n\n${story}\n\nFor each of these people, say what they WEAR in this story: ${o.names.join(", ")}.\nONE phrase each, 10 to 18 words: hand-made everyday clothes of that world that fit who they are in the story — wool, linen, leather, fur; used and mended — named garment by garment with their colours. Fully and modestly clothed from neck to boots. The two must be told apart at a glance: different colours, different garments. No armour unless the story makes them a soldier, no crown unless a ruler, nothing that glows, nothing modern (no zip, no glasses, no watch), nothing written on anything. NOTHING ON THE HEAD — no hat, hood, headcloth, scarf or veil: their hair and face stay exactly as they are.\nAnswer with exactly one line per person and nothing else, in this form:\nNAME: what they wear`;
 }
 
 /** The answer, read: each name's phrase (lower-cased first names as keys). A name with no usable line is left out. */
-export function parseWorldWardrobe(text: string | null | undefined, names: string[]): Record<string, string> {
+export function parseWorldWardrobe(text: string | null | undefined, names: string[], /** a story set today wears today's clothes */ today?: boolean): Record<string, string> {
   const out: Record<string, string> = {};
   const lines = String(text || "").split(/\r?\n/).map((l) => l.replace(/^[\s*•\-–—\d.)]+/, "").replace(/\*+/g, "").trim()).filter(Boolean);
   for (const n of names) {
@@ -2488,7 +2537,7 @@ export function parseWorldWardrobe(text: string | null | undefined, names: strin
     const said = line.slice(line.search(/[:—-]/) + 1).replace(/\s+/g, " ").trim().replace(/^(?:wears|wearing|dressed in|in)\s+/i, "").replace(/^["'\s]+|["'.\s]+$/g, "").trim();
     // (a phrase, not a paragraph and not a shrug; and never a word of today's clothes)
     if (said.length < 16 || said.length > 220) continue;
-    if (/\b(?:blazer|hoodie|jeans|t-?shirt|sneakers|zip|zipper|suit|tie|denim|sweatshirt|polo|trainers)\b/i.test(said)) continue;
+    if (!today && /\b(?:blazer|hoodie|jeans|t-?shirt|sneakers|zip|zipper|suit|tie|denim|sweatshirt|polo|trainers)\b/i.test(said)) continue;
     // (…and nothing on the head: their hair is how each of them is known — and how the film checks they are in it. The
     //  first film this dressed gave one of them "a cream linen headcloth", and its master had to be drawn twice.)
     const HEAD = /\b(?:hat|hood|hooded|headcloth|head-?scarf|kerchief|veil|wimple|coif|bonnet|cap|circlet)\b/i;
@@ -2501,3 +2550,26 @@ export function parseWorldWardrobe(text: string | null | undefined, names: strin
 
 /** How a chosen actor is bound to their photo in a world that is not today's: the face is the photo's, the clothes are not. */
 export const DRESSED_FOR_WORLD = "but DRESSED FOR THIS STORY'S WORLD as said in the brackets, never in the clothes of that photo: nothing modern on them";
+/** …and in a story set TODAY whose maker chose "fit the story": the face is the photo's, the clothes are the story's. */
+export const DRESSED_FOR_STORY = "but DRESSED FOR THIS STORY as said in the brackets, never in the clothes of that photo — and in those same clothes in every picture of the film";
+/** What the fallback wears when the story cannot be asked, in a story set today: plain, and not the other's. */
+export const TODAY_WARDROBE_FALLBACK: readonly string[] = [
+  "a plain charcoal crew-neck sweater over a white t-shirt, dark jeans and brown leather boots",
+  "a rust-coloured knit cardigan over a cream top, blue jeans and white canvas shoes",
+];
+
+/* ───────────────────────── THE OUTFIT SWITCH (2026-11-29) ─────────────────────────
+ * The owner: "It would be really disappointing to spend hella time making a cast wardrobe just for it to be altered, but
+ * on the other hand who the fuck has time to cast wardrobes. I think a SIMPLE toggle would fix it, either lock the outfit
+ * selected or randomize based on scene to deliver best look. Needs to work in unison not against it self."
+ * ONE switch, read in ONE place, and every picture of the film obeys it:
+ *   "keep"  — each chosen actor wears exactly what their picture wears, in every genre and every world;
+ *   "story" — each is dressed ONCE for this story (its world, their part in it) and wears that in every shot.
+ * Unsaid (a film asked for before the switch existed): a genre whose world is its own dresses them, any other keeps. */
+export type OutfitMode = "keep" | "story";
+export function outfitMode(v: unknown): OutfitMode | null {
+  return v === "keep" || v === "story" ? v : null;
+}
+export function dressesCast(mode: OutfitMode | null | undefined, ownWorld: boolean | undefined): boolean {
+  return mode === "story" ? true : mode === "keep" ? false : !!ownWorld;
+}

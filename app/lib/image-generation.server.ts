@@ -15,7 +15,7 @@ import { paletteLine } from "./brand-kit";
 import { anthropicText, anthropicVision } from "./anthropic.server";
 import { artLog } from "./art-log.server";
 import { characterInRef } from "./character-prompts";
-import { DRAWN_FILM, DRAWN_FLAT, DRAWN_FRAME, DRAWN_NO_WRITING, DRESSED_FOR_WORLD, drawnCastPortrait, stagedTwoShot, thingBound } from "./acted-staging";
+import { DRAWN_FILM, DRAWN_FLAT, DRAWN_FRAME, DRAWN_NO_WRITING, DRESSED_FOR_STORY, DRESSED_FOR_WORLD, drawnCastPortrait, stagedTwoShot, thingBound } from "./acted-staging";
 import { CLOTHED_FIRST, NIGHT_FIRST, NIGHT_SAID, STORY_LAST_MODEL, STORY_MODEL, clothedEdit, dressedInWater, nightLookPrompt, parseNightLook, storyPictureInput } from "./story-picture";
 import { keepClothed } from "./clothed.server";
 import { merchantBusy, releaseArtSlot, takeArtSlot } from "./art-throttle.server";
@@ -4910,15 +4910,33 @@ export async function renderTwoPanelShotReverse(opts: { roomRefUrl?: string | nu
 /** ONE OF OUR ACTORS, DRAWN (an acted anime, 2026-11-28 — acted-staging.ts → drawnCastPortrait): their photo redrawn
  *  once as a character of the film's style; that drawing is their reference in every picture of the film. A photo put
  *  into a drawn scene comes out pasted in. On the good model, the everyday one if it will not; null = keep the photo. */
-export async function renderDrawnCastPortrait(opts: { photoUrl: string; lead: string; look: string }): Promise<string | null> {
+export async function renderDrawnCastPortrait(opts: { photoUrl: string; lead: string; look: string; /** THE OUTFIT SWITCH: what the story dresses them in (unsaid: the photo's own clothes) */ wear?: string | null }): Promise<string | null> {
   if (!process.env.REPLICATE_API_TOKEN || !opts.photoUrl) return null;
-  const prompt = drawnCastPortrait({ lead: opts.lead, look: opts.look });
+  const prompt = drawnCastPortrait({ lead: opts.lead, look: opts.look, wear: opts.wear });
   for (const m of [STORY_MODEL, STORY_LAST_MODEL]) {
     try {
       const url = await repRun(m, storyPictureInput(m, { prompt, refs: [opts.photoUrl], aspect: "9:16" }), 150_000);
       const durable = await persistRemote(url, "jpg");
       if (durable) { artLog("image-ad", `drawn cast portrait rendered on ${m}`); return durable; }
     } catch (e) { artLog("image-ad", `drawn cast portrait on ${m} failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  }
+  return null;
+}
+
+/** A DRAWN FILM'S NEXT PICTURE (2026-11-29 — acted-staging.ts → drawnSoloPicture, drawnTwoShotPicture): a single of the
+ *  speaker, or the same two from a new camera — cut from the place's own picture (first reference), with a character's
+ *  own design after it. The WHOLE ask, on the good model: the everyday one read 440 characters of it and was told "the
+ *  characters' poses change", and drew a standing man kneeling. null = it would not come (the caller falls back). */
+export async function renderDrawnShot(opts: { prompt: string; sceneUrl: string; designUrls?: (string | null | undefined)[]; aspect?: string }): Promise<string | null> {
+  if (!process.env.REPLICATE_API_TOKEN || !opts.sceneUrl) return null;
+  const refs = [opts.sceneUrl, ...(opts.designUrls || [])].filter((u): u is string => !!u).slice(0, 3);
+  const ar = CREATE_ASPECT_VALUES.includes(opts.aspect || "") ? (opts.aspect as string) : "9:16";
+  for (const m of [STORY_MODEL, STORY_LAST_MODEL]) {
+    try {
+      const url = await repRun(m, storyPictureInput(m, { prompt: opts.prompt, refs, aspect: ar as "9:16" | "16:9" | "1:1" }), 150_000);
+      const durable = await persistRemote(url, "jpg");
+      if (durable) { artLog("image-ad", `drawn shot rendered on ${m}`); return durable; }
+    } catch (e) { artLog("image-ad", `drawn shot on ${m} failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
   }
   return null;
 }
@@ -4933,7 +4951,7 @@ export async function renderDrawnCastPortrait(opts: { photoUrl: string; lead: st
 // room are identical by construction and never drift. Seeded 9:16 to match the clips.
 // (2026-11-24: with a `staging` — acted-staging.ts — the two are placed at a natural distance in a medium
 // shot instead of chest-up and close; both faces are still in it, and it is still the one seed of its place.)
-export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null; faceA?: string | null; faceB?: string | null; descA: string; descB: string; nameA?: string; nameB?: string; lookA?: string; lookB?: string; /** a cast member who is not a person (a cartoon character, a monster) is bound to its picture as a CHARACTER, not as a face-hair-and-age */ creatureA?: boolean; creatureB?: boolean; /** how the people look, where the format has a say (a horror cast does not grin) */ mood?: string; /** what the scene shows (who holds what, what is happening) — drawn inside the same two-shot framing */ action?: string; /** THE FILM'S THING (acted-staging.ts → thingBound), where this place's first scene has it in view: its one picture, after the cast's, bound by name like a cast member's photo — so the woman in the lake is the same woman in every picture of her (2026-11-25). Only in a STAGED picture: the close two-shot's own prompt is left letter for letter */ thing?: { url: string; name: string; look?: string; /** a genre's FIGURE (not horror): bound in plain words — thingBound */ plain?: boolean } | null; /** a genre whose world is its own (Fantasy — film-genres.ts → ownWorld): a STAGED picture is told everybody is clothed and NOT that its places look the way they look today (acted-staging.ts → actedRealism, 2026-11-25) */ ownWorld?: boolean; /** a NEW genre's light and colour (film-genres.ts → genreLook) */ genreLook?: string; /** HOW THE TWO ARE STAGED (acted-staging.ts): where each one is and where the camera is — a natural distance, the room around them, what the scene calls for IN the picture. None (or not a staging) → the close two-shot this always drew, word for word */ staging?: string | null; setting: string; style?: "photoreal" | "cartoon" | "anime"; /** AN ACTED ANIME (2026-11-28): the style's whole look — with style "anime", the picture is a DRAWN frame in it */ drawnLook?: string; aspect?: "9:16" | "16:9" | "1:1" }): Promise<string | null> {
+export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null; faceA?: string | null; faceB?: string | null; descA: string; descB: string; nameA?: string; nameB?: string; lookA?: string; lookB?: string; /** a cast member who is not a person (a cartoon character, a monster) is bound to its picture as a CHARACTER, not as a face-hair-and-age */ creatureA?: boolean; creatureB?: boolean; /** how the people look, where the format has a say (a horror cast does not grin) */ mood?: string; /** what the scene shows (who holds what, what is happening) — drawn inside the same two-shot framing */ action?: string; /** THE FILM'S THING (acted-staging.ts → thingBound), where this place's first scene has it in view: its one picture, after the cast's, bound by name like a cast member's photo — so the woman in the lake is the same woman in every picture of her (2026-11-25). Only in a STAGED picture: the close two-shot's own prompt is left letter for letter */ thing?: { url: string; name: string; look?: string; /** a genre's FIGURE (not horror): bound in plain words — thingBound */ plain?: boolean } | null; /** a genre whose world is its own (Fantasy — film-genres.ts → ownWorld): a STAGED picture is told everybody is clothed and NOT that its places look the way they look today (acted-staging.ts → actedRealism, 2026-11-25) */ ownWorld?: boolean; /** THE OUTFIT SWITCH (acted-staging.ts → dressesCast, 2026-11-29): a chosen actor wears what their LOOK says (the story's clothes), not the photo's. Unsaid: as `ownWorld` */ dressed?: boolean; /** a NEW genre's light and colour (film-genres.ts → genreLook) */ genreLook?: string; /** HOW THE TWO ARE STAGED (acted-staging.ts): where each one is and where the camera is — a natural distance, the room around them, what the scene calls for IN the picture. None (or not a staging) → the close two-shot this always drew, word for word */ staging?: string | null; setting: string; style?: "photoreal" | "cartoon" | "anime"; /** AN ACTED ANIME (2026-11-28): the style's whole look — with style "anime", the picture is a DRAWN frame in it */ drawnLook?: string; aspect?: "9:16" | "16:9" | "1:1" }): Promise<string | null> {
   try {
     if (!process.env.REPLICATE_API_TOKEN) return null;
     const refs = [opts.roomRefUrl, opts.faceA, opts.faceB, opts.staging ? opts.thing?.url : null].filter((u): u is string => !!u).slice(0, 4);
@@ -4949,6 +4967,8 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
     // model drew the text and gave the photo's clothes to the other person. So: each photo is bound to
     // its person by number and name, and the written look is DROPPED for anyone who has one.
     const refNo = (u?: string | null) => (u ? refs.indexOf(u) + 1 : 0);
+    // (THE OUTFIT SWITCH: dressed for the story, or in the photo's own clothes — one answer for the whole film)
+    const dressed = opts.dressed ?? !!opts.ownWorld;
     const nameA = (opts.nameA || "").trim().slice(0, 40) || "the first person";
     const nameB = (opts.nameB || "").trim().slice(0, 40) || "the second person";
     // `look` = what that photo shows, in words (read off the photo, not written by the script writer):
@@ -4956,7 +4976,7 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
     const who = (name: string, face: string | null | undefined, desc: string, look?: string, creature?: boolean) => (face && refNo(face)
       ? (creature
         ? characterInRef(name, refNo(face), look)
-        : `${name} — EXACTLY the person in reference image ${refNo(face)}${look ? ` (${look.trim().slice(0, opts.ownWorld ? 320 : 200)})` : ""}: the same face, the same hair (colour, length and style), skin tone, apparent age and build, ${opts.ownWorld && look ? DRESSED_FOR_WORLD : "wearing what they wear in that photo"}`)
+        : `${name} — EXACTLY the person in reference image ${refNo(face)}${look ? ` (${look.trim().slice(0, dressed ? 320 : 200)})` : ""}: the same face, the same hair (colour, length and style), skin tone, apparent age and build, ${dressed && look ? (opts.ownWorld ? DRESSED_FOR_WORLD : DRESSED_FOR_STORY) : "wearing EXACTLY what they wear in that photo — the same garments in the same colours, nothing added, nothing swapped"}`)
       : desc);
     const personA = who(nameA, opts.faceA, descA, opts.lookA, opts.creatureA);
     const personB = who(nameB, opts.faceB, descB, opts.lookB, opts.creatureB);
@@ -4966,7 +4986,7 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
       opts.faceB && refNo(opts.faceB) ? `reference image ${refNo(opts.faceB)} is ${nameB} and ONLY ${nameB}` : "",
     ].filter(Boolean);
     const faceNote = bound.length
-      ? ` WHO IS WHO: ${bound.join("; ")}. A person with a reference photo must be recognisably that same person — never a different hair colour, hairstyle${opts.ownWorld ? " or age" : ", age or outfit"} — and their look must never be given to the other person.${anyCreature ? " A character who is a creature or a cartoon stays exactly that creature, at its own size, in every detail — it is never turned into a person, and nothing of it is given to the other one." : ""}${bound.length === 1 ? " The person WITHOUT a reference photo is drawn from their description and must look clearly different from the one with a photo." : ""}`
+      ? ` WHO IS WHO: ${bound.join("; ")}. A person with a reference photo must be recognisably that same person — never a different hair colour, hairstyle${dressed ? " or age" : ", age or outfit"} — and their look must never be given to the other person.${anyCreature ? " A character who is a creature or a cartoon stays exactly that creature, at its own size, in every detail — it is never turned into a person, and nothing of it is given to the other one." : ""}${bound.length === 1 ? " The person WITHOUT a reference photo is drawn from their description and must look clearly different from the one with a photo." : ""}`
       : "";
     // (…and the film's THING, by its own picture, where this place's first scene has it in view — never one of the two)
     // (…a genre's FIGURE, in plain words — acted-staging.ts → FIGURE_GENRES)

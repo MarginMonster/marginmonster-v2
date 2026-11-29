@@ -1336,6 +1336,8 @@ async function runJob(
             castGenders: Array.isArray(payload.filmCastGenders) ? (payload.filmCastGenders as Array<{ name: string; gender: "m" | "f" }>) : undefined,
             // Captions on the finished film: "bold" / "subtitles" (unset = none).
             captions: typeof payload.filmCaptions === "string" ? payload.filmCaptions : undefined,
+            // THE OUTFIT SWITCH (acted-staging.ts): "keep" their picture's clothes, or "story" — dressed for it
+            outfits: typeof payload.filmOutfitMode === "string" ? payload.filmOutfitMode : undefined,
             // Swappable renderer: Kling 3 Omni is the DEFAULT (owner A/B win); "veo"
             // switches to premium Veo 3. Identical pipeline either way.
             dialogueEngine: payload.dialogueEngine === "veo" ? "veo" : "kling3",

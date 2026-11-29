@@ -670,7 +670,17 @@ export function genreTemplate<T extends { key: string; name: string; brief: stri
 export function genreLook(tmplKey: string | null | undefined, /** the template's own look, where a story's world changed it (worldFor) */ hint?: string | null): string {
   const g = GENRE_FILMS.find((x) => x.key === tmplKey);
   if (!g) return "";
-  return ((hint || g.sceneHint).split(" — ")[1] || "").split(";")[0].replace(/,?\s*\ban? \d{2}mm lens\b[^,;]*/g, "").replace(/\s+/g, " ").trim();
+  return lookNamesNoClothes(((hint || g.sceneHint).split(" — ")[1] || "").split(";")[0].replace(/,?\s*\ban? \d{2}mm lens\b[^,;]*/g, "")).replace(/\s+/g, " ").trim();
+}
+/** A LOOK NAMES NO CLOTHES (2026-11-29, "Dryer Number Seven"): the look of a Fantasy set today said "today's everyday
+ *  clothes" — it reached the master picture as THE LOOK, and both chosen actors were re-dressed in a film that was meant
+ *  to keep them as they are. Who wears what is decided in ONE place (acted-staging.ts → THE OUTFIT SWITCH). */
+export function lookNamesNoClothes(look: string): string {
+  return String(look || "")
+    .replace(/\btoday's everyday clothes and things\b/gi, "everyday things")
+    .replace(/\bhand-made costumes and props\b/gi, "hand-made props")
+    .replace(/\s+and ordinary clothes\b/gi, "")
+    .split(",").filter((part) => !/\b(?:clothes|clothing|costumes?|wardrobe|outfits?)\b/i.test(part)).join(",");
 }
 
 /* ───────────────────────── A FANTASY SET TODAY (2026-11-29) ─────────────────────────

@@ -96,7 +96,7 @@ test("Generate says the film was sent, and stays sent until something in the fil
   // (the idea counts only until a script exists: typing in the idea box afterwards must not make the button live again)
   // (…and the series it is an episode of: dropping it with ✕ makes it a different film)
   // (…and a Horror film's monster, and the picture of its thing, 2026-11-25: another monster is another film)
-  assert.ok(ui.includes("const storySig = `story:${JSON.stringify([template, treatment ? \"\" : topic, scenes, told, storyPick, storyMonster, thing?.img || \"\", filmAspect, captions, narratorId, dialogueEngine, lockVoices, prodTitle, prodImage, treatment, frames, seeds?.imgs || null, cast.map((c) => [c.name, c.faceUrl, c.voiceId]), series?.from || \"\"])}`;"));
+  assert.ok(ui.includes("const storySig = `story:${JSON.stringify([template, treatment ? \"\" : topic, scenes, told, storyPick, storyMonster, thing?.img || \"\", filmAspect, captions, outfitOn ? outfitNow : \"\", narratorId, dialogueEngine, lockVoices, prodTitle, prodImage, treatment, frames, seeds?.imgs || null, cast.map((c) => [c.name, c.faceUrl, c.voiceId]), series?.from || \"\"])}`;"));
   assert.ok(ui.includes("const storySent = sentSig === storySig;"));
   // (2026-11-25, the writer's nudge: with nothing written and an empty idea box the submit asks for an idea
   //  first — tests/film-builder-top.test.ts; a film that IS sent is remembered as sent, as before)

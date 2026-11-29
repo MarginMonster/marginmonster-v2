@@ -1196,6 +1196,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         // it only to a story told over its stills — narrated-story.server.ts)
         ...(narrated && stillCameraOf(form.get("filmStillCamera")) ? { filmStillCamera: stillCameraOf(form.get("filmStillCamera")) } : {}),
         ...(filmCaptions !== "off" || narrated ? { filmCaptions } : {}),
+        // THE OUTFIT SWITCH (acted-staging.ts): an acted film's cast keeps its look, or is dressed for the story
+        ...(!narrated && ["keep", "story"].includes(((form.get("filmOutfitMode") as string) || "").trim()) ? { filmOutfitMode: ((form.get("filmOutfitMode") as string) || "").trim() } : {}),
         ...(filmGenre ? { filmGenre } : {}),
         ...(filmPace ? { filmPace } : {}),
         ...(tmpl.lipSyncSinger ? { filmSceneSeconds } : {}),
@@ -2407,6 +2409,19 @@ export default function FilmStudio() {
   const castDrawn = !!tmpl?.drawn;
   const pickedStars = castDrawn ? [] : storyPick.map((id) => d.roster.find((r) => r.id === id)).filter((r): r is (typeof d.roster)[number] => !!r);
   const pickedCast = pickedMonster ? [...pickedStars, pickedMonster] : pickedStars;
+  // THE OUTFIT SWITCH (2026-11-29 — the owner: "a SIMPLE toggle … either lock the outfit selected or randomize based on
+  // scene to deliver best look. Needs to work in unison not against it self"). ONE choice for the whole film, read by the
+  // engine in one place (acted-staging.ts → dressesCast): "keep" — they wear exactly what their picture wears; "story" —
+  // we dress them once to fit the story. Until it is touched it follows the cast: anybody picked in a look that was MADE
+  // for them (their own presenter, a saved outfit) keeps it; a cast of stock portraits is dressed for the story. A touch
+  // is remembered on this device.
+  const [outfitPick, setOutfitPick] = useState<"keep" | "story" | null>(null);
+  useEffect(() => { try { const v = window.localStorage.getItem("mm-outfit-mode"); if (v === "keep" || v === "story") setOutfitPick(v); } catch { /* private window: it follows the cast */ } }, []);
+  const chooseOutfit = (v: "keep" | "story") => { setOutfitPick(v); try { window.localStorage.setItem("mm-outfit-mode", v); } catch { /* not remembered, still chosen */ } };
+  const outfitPeople = pickedStars.filter((r) => (r.kind || "person") === "person");
+  const outfitMade = outfitPeople.some((r) => !/^\/avatars\/[a-z0-9-]+_0\.jpg(?:\?.*)?$/i.test(String(r.img || "")));
+  const outfitNow: "keep" | "story" = outfitPick ?? (outfitMade ? "keep" : "story");
+  const outfitOn = isStoryboard && !narrated && !tmpl?.lipSyncSinger && outfitPeople.length > 0;
   // THE PICKED STARS' GENDERS REACH THE STORY'S WRITER (2026-11-26 — a tester's Comedy Story: three men picked for an idea
   // with a Barnaby, a Pippin and a Duchess; the narration had the third "enter, teacup in hand … she mused" over a picture
   // of a man). A music video always told its writer (castGenders); a story never did. People only — a monster or a
@@ -4231,7 +4246,7 @@ export default function FilmStudio() {
   // (the IDEA counts only while there is no script: once one is written IT is the film, and a letter typed
   //  in the idea box afterwards changes nothing that renders — it made the button live again, seen 11-22)
   // (another monster, or the picture of the film's thing, is another film too)
-  const storySig = `story:${JSON.stringify([template, treatment ? "" : topic, scenes, told, storyPick, storyMonster, thing?.img || "", filmAspect, captions, narratorId, dialogueEngine, lockVoices, prodTitle, prodImage, treatment, frames, seeds?.imgs || null, cast.map((c) => [c.name, c.faceUrl, c.voiceId]), series?.from || ""])}`;
+  const storySig = `story:${JSON.stringify([template, treatment ? "" : topic, scenes, told, storyPick, storyMonster, thing?.img || "", filmAspect, captions, outfitOn ? outfitNow : "", narratorId, dialogueEngine, lockVoices, prodTitle, prodImage, treatment, frames, seeds?.imgs || null, cast.map((c) => [c.name, c.faceUrl, c.voiceId]), series?.from || ""])}`;
   const storySent = sentSig === storySig;
   // Make the cast editable + buildable — rename, re-describe, add your own character, or remove one.
   // This is how you "create" a cast member (a cartoon character for Kids Cartoon, an actor for a film):
@@ -5304,6 +5319,19 @@ export default function FilmStudio() {
                       is one line away — never beside the characters a tap in it would throw away. Not while a
                       face is being cast: the portrait lands by its row NUMBER, so a story started over under it
                       would hand it to somebody else's character.) */}
+                  {/* THE OUTFIT SWITCH — one choice for the whole film; it never rewrites the script (state above) */}
+                  {outfitOn && (
+                    <div className="mm-outfit" role="radiogroup" aria-label={t("Outfits")}>
+                      <div className="mm-outfit-h"><Ico n="shirt" size={13} /> <b>{t("Outfits")}</b></div>
+                      <div className="mm-outfit-seg">
+                        <button type="button" role="radio" aria-checked={outfitNow === "keep"} className={outfitNow === "keep" ? "on" : ""} onClick={() => chooseOutfit("keep")}><Ico n="lock" size={14} /><b>{t("Keep their look")}</b></button>
+                        <button type="button" role="radio" aria-checked={outfitNow === "story"} className={outfitNow === "story" ? "on" : ""} onClick={() => chooseOutfit("story")}><Ico n="wand" size={14} /><b>{t("Fit the story")}</b></button>
+                      </div>
+                      <small>{outfitNow === "keep"
+                        ? t("They wear exactly what's in their picture, in every shot. Make outfits in Presenters.")
+                        : t("We dress them to fit the story — one outfit each, the same in every shot.")}</small>
+                    </div>
+                  )}
                   <button type="button" className={`mm-castover${castOver ? " on" : ""}`} aria-expanded={castOver} disabled={castingIndex !== null} onClick={() => { setCastOver((v) => !v); setWipeArm(""); }}>
                     <Ico n="refresh" size={13} /> {t("Start over with different stars")}
                   </button>
@@ -5359,6 +5387,19 @@ export default function FilmStudio() {
                 </>)}
                 {peekHint}
                 {wipeNote("cast:")}
+                {/* THE OUTFIT SWITCH — one choice for the whole film; it never rewrites the script (state above) */}
+                {outfitOn && (
+                  <div className="mm-outfit" role="radiogroup" aria-label={t("Outfits")}>
+                    <div className="mm-outfit-h"><Ico n="shirt" size={13} /> <b>{t("Outfits")}</b></div>
+                    <div className="mm-outfit-seg">
+                      <button type="button" role="radio" aria-checked={outfitNow === "keep"} className={outfitNow === "keep" ? "on" : ""} onClick={() => chooseOutfit("keep")}><Ico n="lock" size={14} /><b>{t("Keep their look")}</b></button>
+                      <button type="button" role="radio" aria-checked={outfitNow === "story"} className={outfitNow === "story" ? "on" : ""} onClick={() => chooseOutfit("story")}><Ico n="wand" size={14} /><b>{t("Fit the story")}</b></button>
+                    </div>
+                    <small>{outfitNow === "keep"
+                      ? t("They wear exactly what's in their picture, in every shot. Make outfits in Presenters.")
+                      : t("We dress them to fit the story — one outfit each, the same in every shot.")}</small>
+                  </div>
+                )}
                 <a className="mm-pace-auto" href="/web/presenters?forge=1"><Ico n="wand" size={12} /> {t("Create a new character")}</a>
                 </>)}
                 </>)}
@@ -5628,6 +5669,7 @@ export default function FilmStudio() {
           {narrated && langOn && <input type="hidden" name="filmLang" value={storyLang} />}
           {isStoryboard && <input type="hidden" name="filmCaptions" value={captions} />}
           {isStoryboard && pickedCast.length > 0 && <input type="hidden" name="filmCast" value={filmCastJson} />}
+          {outfitOn && <input type="hidden" name="filmOutfitMode" value={outfitNow} />}
           {isStoryboard && storyGenders.length > 0 && <input type="hidden" name="filmCastGenders" value={JSON.stringify(storyGenders)} />}
           {tmpl?.lipSyncSinger && <input type="hidden" name="filmGenre" value={filmGenre} />}
           {tmpl?.lipSyncSinger && songSource === "upload" && filmSongUrl && <input type="hidden" name="filmSongUrl" value={filmSongUrl} />}
@@ -6619,6 +6661,17 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-cast-thingname{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;}
 .mm-cast-thingface{flex:none;width:24px;height:24px;border-radius:50%;background:#1A1110 center top/cover no-repeat;border:2px solid #fff;box-shadow:0 0 0 1.5px #A3271D,0 0 8px -1px rgba(163,39,29,.55);}
 @media(min-width:960px){.mm-cast-thing{font-size:13px;margin-top:9px;}.mm-cast-thingface{width:30px;height:30px;}}
+.mm-outfit{margin:14px 0 4px;padding-top:12px;border-top:1px dashed var(--line,#E4DFCF);}
+.mm-outfit-h{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-family:Poppins,sans-serif;font-size:13px;color:var(--ink,#14201A);}
+.mm-outfit-h svg{flex:none;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.mm-outfit-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.mm-outfit-seg button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 10px;border:2px solid var(--line,#E4DFCF);border-radius:14px;background:var(--card,#fff);color:var(--ink,#14201A);font-family:Poppins,sans-serif;font-size:13px;cursor:pointer;transition:border-color .14s,background .14s,transform .14s;}
+.mm-outfit-seg button svg{flex:none;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.75;}
+.mm-outfit-seg button.on{border-color:var(--green,#0C7A46);background:color-mix(in srgb,var(--green,#0C7A46) 10%,var(--card,#fff));}
+.mm-outfit-seg button.on svg{opacity:1;color:var(--green,#0C7A46);}
+.mm-outfit-seg button:active{transform:scale(.98);}
+.mm-outfit small{display:block;margin-top:8px;font-size:11.5px;line-height:1.4;color:var(--ink2,#4A554E);}
+@media (prefers-reduced-motion:reduce){.mm-outfit-seg button{transition:none;}}
 .mm-monster-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;margin:14px 0 9px;padding-top:12px;border-top:1px dashed var(--line,#E4DFCF);}
 .mm-monster-h b{font-family:Poppins,sans-serif;font-size:13px;font-weight:800;color:#7E2219;}
 .mm-monster-h small{font-size:11.5px;line-height:1.35;color:var(--ink2,#4A554E);}

@@ -41,7 +41,7 @@ test("every other idea, and every other template, comes back as it is", () => {
 
 test("its look for an acted film is today's light, not firelight", () => {
   const look = genreLook("fantasy", FANTASY_TODAY.sceneHint);
-  assert.ok(look.startsWith("the real light of the place") && !/\d{2}mm lens/.test(look) && /today's everyday clothes/.test(look));
+  assert.ok(look.startsWith("the real light of the place") && !/\d{2}mm lens/.test(look) && !/clothes|costume/.test(look) && /everyday things that have been used/.test(look));
   assert.equal(genreLook("fantasy"), genreLook("fantasy", null));
   assert.ok(genreLook("fantasy").startsWith("firelight"));
   assert.equal(genreLook("testmovie", FANTASY_TODAY.sceneHint), "", "a template with no look of its own gets none");

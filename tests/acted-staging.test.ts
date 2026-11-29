@@ -474,7 +474,7 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   assert.ok(eng.includes("const dealt = stagingAt.get(locKey) || undefined;"));
   assert.ok(eng.includes("const staging = attempt === 2 && !url ? undefined : dealt;"));
   // (…and, since 2026-11-25, the film's THING by its own picture where the place's first scene has it in view — tests/acted-sighting.test.ts)
-  assert.ok(eng.includes("creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));"));
+  assert.ok(eng.includes("creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));"));
   // KEPT with the picture (and so in the checkpoint a restarted film is picked up from)
   assert.ok(eng.includes("masters[locKey] = { url, aOnLeft, a: firstName(spkA), b: firstName(spkB), ...(drawnAs ? { staging: drawnAs } : {}) };"));
   // one master per location is still the seed of every clip there, drawn from the first scene set there…
@@ -786,7 +786,7 @@ test("a sound shot is longer by the sound, keeps its head, and is only made wher
   assert.equal(heardSeconds("Dagny, stop moving for a second. Tell me you heard that too."), 9);
   const eng = read("app", "lib", "film-dialogue.server.ts");
   assert.ok(eng.includes("const heard = !silent && chainStaging && !implied && !revealed && !sighted ? heardIn(eventAt(i), [spkA, spkB, ...peopleNames]) : null;"), "a staged picture in a film whose shots happen: where the scene is told at all (and never a reveal that could not be drawn — its words are not said; nor a sighting — what they see IS in its picture, 2026-11-25)");
-  assert.ok(eng.includes("const voiceLine = heard\n      ? heardTalk({"));
+  assert.ok(eng.includes("const voiceLine = single\n      ? soloTalk({ speaker, line, deliver })\n      : heard\n      ? heardTalk({"));
   // the trims: nothing before the line is cut or played fast — the first take and a re-rolled one alike
   assert.equal(eng.split("keepHead: clipHearsFirst(prompt)").length - 1, 2);
   // (…named `headed` since S12: a shot that ends on a change of its place then keeps its tail too — `plan`)
@@ -855,7 +855,7 @@ test("nobody smiles at what frightens them — said plainly, unless the script m
   // the clip is told it: a talking shot in its delivery, a shot nobody speaks in in its rules — behind the one switch
   const eng = read("app", "lib", "film-dialogue.server.ts");
   assert.ok(eng.includes("const face = staged && !silent ? faceNote({ horror, tone, visual: scene.visual, speaker, other: turnB ? turnB.speaker : otherName, mood: tmpl.faceMood }) : \"\";"));
-  assert.ok(eng.includes("NEVER flat or monotone.`}${face ? ` ${face}` : \"\"}${!horror && !silent ? ` ${DO_WHAT_IS_SAID}` : \"\"}`;"));
+  assert.ok(eng.includes("NEVER flat or monotone.`}${face ? ` ${face}` : \"\"}${!horror && !silent && !single ? ` ${DO_WHAT_IS_SAID}` : \"\"}`;"));
   assert.ok(eng.includes("const scared = staged ? faceNote({ horror, visual: scene.visual, speaker: spkA, other: spkB, mood: tmpl.faceMood }) : \"\";"));
   assert.ok(eng.includes("const staged = process.env.ACTED_STAGING !== \"off\";") && eng.includes("const horror = tmpl.key === \"horror\";"));
 });

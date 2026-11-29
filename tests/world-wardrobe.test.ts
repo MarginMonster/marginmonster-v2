@@ -66,12 +66,13 @@ test("with nothing to go on, the two are still dressed — and not alike", () =>
 
 test("the picture binds the face to the photo and the clothes to the world — only in a world of its own", () => {
   const img = read("app", "lib", "image-generation.server.ts");
-  assert.ok(img.includes('${opts.ownWorld && look ? DRESSED_FOR_WORLD : "wearing what they wear in that photo"}'));
-  assert.ok(img.includes('hairstyle${opts.ownWorld ? " or age" : ", age or outfit"}'));
+  assert.ok(img.includes('${dressed && look ? (opts.ownWorld ? DRESSED_FOR_WORLD : DRESSED_FOR_STORY) : "wearing EXACTLY what they wear in that photo'));
+  assert.ok(img.includes("const dressed = opts.dressed ?? !!opts.ownWorld;"));
+  assert.ok(img.includes('hairstyle${dressed ? " or age" : ", age or outfit"}'));
   assert.ok(/never in the clothes of that photo/.test(DRESSED_FOR_WORLD));
   const film = read("app", "lib", "film-dialogue.server.ts");
   // (asked once, before the looks are kept — and never again on a film picked up after a restart)
-  const at = film.indexOf("if (tmpl.ownWorld && !resume.ckCastLooks) {");
+  const at = film.indexOf("if (Object.keys(wornBy).length && !resume.ckCastLooks) {");
   assert.ok(at > 0 && at < film.indexOf("await ckpt({ ckCastLooks: JSON.stringify(castLooks) });"));
   assert.ok(film.includes('!isCreature(c) && c.role !== "threat"'));
 });

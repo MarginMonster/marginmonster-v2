@@ -29,7 +29,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
-import { persistRemote, renderCreativeSeed, renderDrawnCastPortrait, renderStyledSeed, renderStyledSeedMulti, renderSceneSeedChained, renderSideBySideTwoShot, repRun } from "./image-generation.server";
+import { persistRemote, renderCreativeSeed, renderDrawnCastPortrait, renderDrawnShot, renderStyledSeed, renderStyledSeedMulti, renderSceneSeedChained, renderSideBySideTwoShot, repRun } from "./image-generation.server";
 import { AVATAR_VOICES, isPersonalVoice, voicesForCharacter } from "./avatar-voice-catalog";
 import { characterVoice, isCharacterVoice } from "./character-voices";
 import { chainClipVoice } from "./character-voice.server";
@@ -67,7 +67,7 @@ import { castThreat } from "./dialogue-cast";
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { changePicture } from "./acted-staging";
 import { animeStyleOf, drawnLead } from "./anime-styles";
-import { WORLD_WARDROBE_FALLBACK, dressedLook, parseWorldWardrobe, worldWardrobeAsk } from "./acted-staging";
+import { SOLO_ANGLES, SOLO_LOOK, SOLO_LOOK_TIGHT, TODAY_WARDROBE_FALLBACK, WORLD_WARDROBE_FALLBACK, dressedLook, dressesCast, drawnSoloPicture, drawnTwoShotPicture, outfitMode, parseWorldWardrobe, soloShot, soloTalk, worldWardrobeAsk } from "./acted-staging";
 import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureInput } from "./story-picture";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED — the one look (2026-11-25, stream S8: clothed.server.ts → keepClothed)
 import { clothedEditOn, keepClothed } from "./clothed.server";
@@ -672,6 +672,10 @@ export async function generateTestMovie(opts: {
   /** CAPTIONS: put the spoken lines on screen ("bold" big words in time, or "subtitles" along the
    *  bottom) — exactly as written, timed to each voice. Unset / "off" = none. */
   captions?: string;
+  /** THE OUTFIT SWITCH (acted-staging.ts, 2026-11-29): "keep" — every chosen actor wears exactly what their picture
+   *  wears; "story" — each is dressed once for this story and wears that in every shot. Unsaid: a genre whose world is
+   *  its own dresses them, any other keeps. */
+  outfits?: string | null;
   /** NEXT EPISODE (film-series.ts): the series this film continues — told to the writer when the script
    *  is written here, and stored on the asset as meta.series. */
   series?: SeriesBrief | null;
@@ -687,6 +691,8 @@ export async function generateTestMovie(opts: {
   const drawn = !!tmpl.drawn;
   const cartoon = !!tmpl.cartoon || drawn;
   const sing = !!tmpl.sing;
+  // THE OUTFIT SWITCH — read HERE, once, and every picture of the film obeys it (acted-staging.ts)
+  const dressFor = dressesCast(outfitMode(opts.outfits), tmpl.ownWorld);
   const twoStyle: "photoreal" | "cartoon" | "anime" = drawn ? "anime" : cartoon ? "cartoon" : "photoreal";
   // Output aspect: 9:16 vertical (default, validated), 16:9 landscape (YouTube/TV/film —
   // room for groups + cinematic blocking), or 1:1. Threaded to EVERY seed render + the
@@ -763,6 +769,29 @@ export async function generateTestMovie(opts: {
   // OUR ACTORS, DRAWN: in an acted anime each chosen person's photo is redrawn ONCE as a character of the film's style, and
   // that drawing is their picture from here on — bound and checked as a character's is. Kept with the looks ("@drawn:"),
   // so a film picked up after a restart has the same drawings. A drawing that cannot be made keeps the photo.
+  // DRESSED FOR THE STORY (THE OUTFIT SWITCH, 2026-11-29 — and, since 2026-11-28, a genre whose world is its own): what
+  // each chosen actor wears is asked ONCE per film, of the story itself — the clothes of its world, old or today's —
+  // and kept with the looks ("@worn:"), so a film picked up after a restart wears what it was wearing. With the switch
+  // on "keep", nobody is asked anything: each wears what their picture wears.
+  const wornBy: Record<string, string> = {};
+  {
+    const dressable = dressFor ? castActors.filter((c) => !!c.faceUrl && !isCreature(c) && c.role !== "threat" && !!nameKey(c.name)) : [];
+    for (const c of dressable) { const w = castLooks[`@worn:${nameKey(c.name)}`]; if (w) wornBy[nameKey(c.name)] = w; }
+    if (dressable.length && !Object.keys(wornBy).length && !resume.ckCastLooks) {
+      const today = !tmpl.ownWorld;
+      let worn: Record<string, string> = {};
+      try {
+        const { anthropicText } = await import("./anthropic.server");
+        const names = dressable.map((c) => c.name.trim());
+        worn = parseWorldWardrobe(await anthropicText(worldWardrobeAsk({ names, title: treatment.title, logline: opts.topic, cast: treatment.cast, scenes: treatment.scenes, today }), { maxTokens: 260 }), names, today);
+      } catch (e) {
+        console.error(`[testmovie] the story's wardrobe could not be asked — plain clothes of its world: ${e instanceof Error ? e.message.slice(0, 120) : e}`);
+      }
+      const plainOnes = today ? TODAY_WARDROBE_FALLBACK : WORLD_WARDROBE_FALLBACK;
+      dressable.forEach((c, i) => { const k = nameKey(c.name); wornBy[k] = worn[k] || plainOnes[i % plainOnes.length]; castLooks[`@worn:${k}`] = wornBy[k]; });
+      console.log(`[testmovie] dressed for the story (${today ? "today" : "its own world"}) — ${dressable.map((c) => `${c.name.trim()}: ${wornBy[nameKey(c.name)]}`).join(" | ").slice(0, 400)}`);
+    } else if (!dressFor) console.log(`[testmovie] outfits kept — each chosen actor wears what their picture wears`);
+  }
   if (drawn) {
     for (const c of castActors) {
       const k = nameKey(c.name);
@@ -770,7 +799,7 @@ export async function generateTestMovie(opts: {
       let img = castLooks[`@drawn:${k}`] || "";
       if (!img) {
         const photo = abs(c.faceUrl);
-        try { img = (photo && (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint }))) || ""; } catch { img = ""; }
+        try { img = (photo && (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, wear: wornBy[k] }))) || ""; } catch { img = ""; }
         console.log(`[testmovie] ${c.name.trim()} drawn in the film's style: ${img ? "yes" : "NO — their photo is used"}`);
         if (img) { castLooks[`@drawn:${k}`] = img; delete castLooks[k]; }
       }
@@ -800,19 +829,14 @@ export async function generateTestMovie(opts: {
   // DRESSED FOR THE STORY'S WORLD (acted-staging.ts, 2026-11-28): in a genre whose world is its own — Fantasy — a chosen
   // actor keeps the photo's face and is dressed for the world. Asked ONCE per film, of the story itself, and kept with
   // the looks (a film picked up after a restart wears what it was wearing).
-  if (tmpl.ownWorld && !resume.ckCastLooks) {
-    const people = castActors.filter((c) => !!c.faceUrl && !isCreature(c) && c.role !== "threat" && !!castLooks[nameKey(c.name)]);
-    if (people.length) {
-      let worn: Record<string, string> = {};
-      try {
-        const { anthropicText } = await import("./anthropic.server");
-        const names = people.map((c) => c.name.trim());
-        worn = parseWorldWardrobe(await anthropicText(worldWardrobeAsk({ names, title: treatment.title, logline: opts.topic, cast: treatment.cast, scenes: treatment.scenes }), { maxTokens: 260 }), names);
-      } catch (e) {
-        console.error(`[testmovie] the world's wardrobe could not be asked — plain clothes of an old world: ${e instanceof Error ? e.message.slice(0, 120) : e}`);
-      }
-      people.forEach((c, i) => { const k = nameKey(c.name); castLooks[k] = dressedLook(castLooks[k], worn[k] || WORLD_WARDROBE_FALLBACK[i % WORLD_WARDROBE_FALLBACK.length]).slice(0, 320); });
-      console.log(`[testmovie] dressed for the story's world — ${people.map((c) => `${c.name.trim()}: ${worn[nameKey(c.name)] ? "the story's" : "plain"}`).join(", ")}`);
+  // (…what the story dresses them in — asked above, THE OUTFIT SWITCH — is said with their look from here on: in the
+  //  master of every place, in the check that they are in it, in who stands on which side. A drawn character already
+  //  wears it: their look was read off their drawing.)
+  if (Object.keys(wornBy).length && !resume.ckCastLooks) {
+    for (const c of castActors) {
+      const k = nameKey(c.name);
+      if (!c.faceUrl || isCreature(c) || c.role === "threat" || !castLooks[k] || !wornBy[k]) continue;
+      castLooks[k] = dressedLook(castLooks[k], wornBy[k]).slice(0, 320);
     }
   }
   if (Object.keys(castLooks).length) {
@@ -1000,7 +1024,7 @@ export async function generateTestMovie(opts: {
     let castOk = true;
     for (let attempt = 0; attempt < 3; attempt++) {
       const staging = attempt === 2 && !url ? undefined : dealt;
-      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));
+      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
       if (!tryUrl) continue;
@@ -1261,6 +1285,12 @@ export async function generateTestMovie(opts: {
   ];
   const DRAWN_SAME = " Drawn in exactly the hand-drawn 2D anime style of the reference picture — the same linework, the same colours, the same character designs; both faces turned toward us; no lettering anywhere. Nobody has knelt, crouched, sat down, stood up or changed sides: each is exactly as tall in the frame beside the other as in the reference picture, whoever is on the left still on the left. Nobody is cut off by the edge of the frame, and whatever a hand was holding is still in that hand.";
   let anchorCount = 0;
+  // AN ANIME IS CUT IN SINGLES (acted-staging.ts → soloShot, 2026-11-29): the last frame that had BOTH of them in it —
+  // what the next picture of the place is cut from — and how many singles have run since the film last showed the two.
+  let twoFrame: string | undefined;
+  let soloRun = 0;
+  let soloCount = 0;
+  const comp = aspect === "16:9" ? "wide cinematic landscape composition" : aspect === "1:1" ? "balanced square composition" : "vertical composition";
   const softSeams = new Set<number>();
   // …and the seams that are a STRAIGHT CUT: a cut to another place, and a horror film's reveal
   // (assembleTestMovie → hardSeams). Kept on the piece as `cut: "hard"`, so a re-cut can keep them.
@@ -1720,6 +1750,24 @@ export async function generateTestMovie(opts: {
     const implied = lastReveal && !revealed && !approvedFrames[i];
     // (…and a new angle or a re-anchor is told what was done to the place, as well as shown it — S12: the door stays shut)
     const keptSo = placeNow ? ` The place as it is when this moment begins: ${placeNow}` : "";
+    // A SINGLE (acted-staging.ts → AN ANIME IS CUT IN SINGLES): in a drawn film, a line's shot is its speaker ALONE — cut
+    // from the last picture that had the two in it, with the speaker's own design. Never the first shot of a place, the
+    // film's last, a moment that passes between the two, an exchange, or a third single in a row. A picture that will
+    // not come leaves the shot to be made as the two of them, as before.
+    let single = false;
+    const otherOf = [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
+    if (!seedAbs && drawn && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted
+      && soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === "location", event: eventAt(i), other: otherOf, solosBefore: soloRun })) {
+      const pic = await removeLetterbox(await renderDrawnShot({
+        prompt: drawnSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), design: !!faceFor(speaker), comp }),
+        sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,
+      }));
+      if (pic) {
+        seedAbs = abs(pic); single = true; soloRun++; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);
+        console.log(`[testmovie] shot ${i + 1}: a single of ${speaker} — cut from the place's own picture`);
+      } else console.error(`[testmovie] shot ${i + 1}: the single's picture did not come — the shot is the two of them`);
+    }
+    if (!single) soloRun = 0;
     if (!seedAbs && master?.url) {
       if (tr === "location") {
         seedAbs = abs(master.url); sinceAnchor = 0; if (i > 0) softSeams.add(i);
@@ -1745,7 +1793,10 @@ export async function generateTestMovie(opts: {
         const now = stagingOf(master) ? clipEvent(eventAt(i), 110) : "";
         // (a moment that is a sound from out of sight is HEARD, not drawn — acted-staging.ts → HEARD_NOT_DRAWN)
         const unheard = now && heardIn(eventAt(i), [spkA, spkB, ...peopleNames])?.unseen ? ` ${HEARD_NOT_DRAWN}` : "";
-        const reangled = await removeLetterbox(await renderSceneSeedChained(
+        const reangled = await removeLetterbox(drawn ? await renderDrawnShot({
+          prompt: drawnTwoShotPicture({ where: whereAt[i], angle: ang, left: master.aOnLeft ? spkA : spkB, right: master.aOnLeft ? spkB : spkA, now: now && !prevFrameUrl ? `${now}${unheard}` : "", kept: keptSo, comp }),
+          sceneUrl: abs(prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(spkA), faceFor(spkB)], aspect,
+        }) : await renderSceneSeedChained(
           now && !prevFrameUrl
             ? `${whereAt[i]}. ${ang} of the same scene — the identical room, lighting, wardrobe and the same two people on the same sides of the frame, ONLY the camera angle changes. At this moment: ${now}${unheard}${drawn ? DRAWN_SAME : ""}${keptSo} ${NO_TEXT}`
             : `${whereAt[i]}. ${ang} of the same scene — the identical room, lighting, wardrobe and the same two people in the same positions, ONLY the camera angle changes.${prevFrameUrl ? ` ${SAME_INSTANT}` : ""}${drawn ? DRAWN_SAME : ""}${keptSo} ${NO_TEXT}`,
@@ -1832,6 +1883,8 @@ export async function generateTestMovie(opts: {
     // (the last episode's last frame is no staged picture — the two stand as that film left them, like a frame the maker
     //  approved: its shot is told what a shot was always told, and the shots that continue it keep that)
     if (opened) chainStaging = null;
+    // (a single is no staged two-shot: its clip is told what a single is told)
+    if (single) chainStaging = null;
 
     // Veo prompt: ONE speaker talks a full beat (clean single voice), the other
     // present and reacting; two-shot; voice pinned consistent; NO on-screen text.
@@ -1865,7 +1918,7 @@ export async function generateTestMovie(opts: {
     const face = staged && !silent ? faceNote({ horror, tone, visual: scene.visual, speaker, other: turnB ? turnB.speaker : otherName, mood: tmpl.faceMood }) : "";
     const deliver = `${tone
       ? `Deliver it ${tone} — put that exact emotion and energy into the voice, expressively, NEVER flat or monotone.`
-      : `Deliver it with the REAL emotion the words carry — an angry line sounds angry, a threat sounds menacing, hurt shows as hurt — with natural intonation and emphasis, NEVER flat or monotone.`}${face ? ` ${face}` : ""}${!horror && !silent ? ` ${DO_WHAT_IS_SAID}` : ""}`;
+      : `Deliver it with the REAL emotion the words carry — an angry line sounds angry, a threat sounds menacing, hurt shows as hurt — with natural intonation and emphasis, NEVER flat or monotone.`}${face ? ` ${face}` : ""}${!horror && !silent && !single ? ` ${DO_WHAT_IS_SAID}` : ""}`;
     // A SOUND THEY HEAR (acted-staging.ts → heardIn). When this shot's scene is a sound — a knock, footsteps, a
     // voice — the shot OPENS on it, heard alone, and its line answers it (heardTalk): the owner's knocking film
     // had "Tell me you heard that too" a whole shot before the knock was heard. Its sound rule lets that sound
@@ -1875,7 +1928,9 @@ export async function generateTestMovie(opts: {
     // is in its picture instead of the scene's words — acted-staging.ts → revealClip.)
     // (…nor a SIGHTING: what they see is in its picture, so "nobody else appears" would be untrue — stagedRules → sighted)
     const heard = !silent && chainStaging && !implied && !revealed && !sighted ? heardIn(eventAt(i), [spkA, spkB, ...peopleNames]) : null;
-    const voiceLine = heard
+    const voiceLine = single
+      ? soloTalk({ speaker, line, deliver })
+      : heard
       ? heardTalk({
           event: clipEvent(eventAt(i), i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : EVENT_MAX), unseen: heard.unseen,
           speaker, side: sSide, line: turnB && turnB.speaker && turnB.line ? turnA.line : line, other: otherName, otherSide: oSide, deliver,
@@ -1922,6 +1977,8 @@ export async function generateTestMovie(opts: {
         console.error(`[testmovie] shot ${i + 1}: the wordless shot's rules were not built — it is told to hold: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
         try { playRules = silentRules(rules); } catch { /* the rules as they came: the prompt still opens on NOBODY SPEAKS */ }
       }
+    } else if (single) {
+      playRules = { ...rules, look: SOLO_LOOK, lookTight: SOLO_LOOK_TIGHT, lookShort: SOLO_LOOK_TIGHT };
     } else if (chainStaging) {
       try {
         playRules = stagedRules(rules, { staging: chainStaging, event: eventAt(i), eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, others: !turnB && otherName && oSide ? [{ name: otherName, side: oSide }] : [], heard: !!heard, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });
@@ -1982,6 +2039,8 @@ export async function generateTestMovie(opts: {
     shotSeeds.push(seedAbs); shotPrompts.push(prompt); shotDurs.push(clipSecs); shotChained.push(chained); shotStaged.push(chainStaging); shotEnds.push(endImage || null);
     // Advance the seamless chain: the trimmed clip's ACTUAL last frame seeds the next.
     prevFrameUrl = (await extractLastFrame(outPath)) || undefined;
+    // (a SINGLE's last frame has one of them in it: the next picture of the place is cut from the last frame that had both)
+    if (single) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;
     // (never out of a WORDLESS shot of a film that is not horror: what it ended on may not hold the two at all, so the
     //  next shot starts again from its place's own picture, the two as the film first showed them)
     // (2026-11-28, the owner, of the cut that made: "a pretty rough transition" · "Transitions MUST be perfect" — so the
