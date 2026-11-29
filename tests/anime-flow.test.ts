@@ -55,7 +55,7 @@ test("a drawn film is a NEW CAMERA on every shot in a place, cut straight — a 
   const src = read("app", "lib", "film-dialogue.server.ts");
   assert.ok(src.includes("} else if (sinceAnchor >= ANCHOR_EVERY || (drawn && i > 0 && !!prevFrameUrl)) {"));
   assert.ok(src.includes("const ANCHOR_EVERY = 8;"));
-  assert.ok(src.includes("const ang = drawn ? DRAWN_ANGLES[anchorCount++ % DRAWN_ANGLES.length] : ANCHOR_ANGLES[anchorCount++ % ANCHOR_ANGLES.length];"));
+  assert.ok(src.includes("const ang = drawn ? (i === treatment.scenes.length - 1 ? DRAWN_ANGLES[3] : DRAWN_ANGLES[anchorCount++ % DRAWN_ANGLES.length]) : ANCHOR_ANGLES[anchorCount++ % ANCHOR_ANGLES.length];"), "…and it ends on the close one");
   assert.equal(src.split("softSeams.add(i); if (drawn) hardSeams.add(i);").length - 1, 2, "a written angle and a dealt one: both cut straight");
   const angles = src.slice(src.indexOf("const DRAWN_ANGLES = ["), src.indexOf("const DRAWN_SAME"));
   assert.equal((angles.match(/^\s+"/gm) || []).length, 5);

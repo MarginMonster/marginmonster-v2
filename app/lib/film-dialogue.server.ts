@@ -1805,7 +1805,9 @@ export async function generateTestMovie(opts: {
         // not a snap back to the same frame. The generic framings (tighter / wider / lower)
         // fit ANY setting, and the master image keeps the identical room, lighting,
         // wardrobe and faces, so the angle change is grounded in the real scene.
-        const ang = drawn ? DRAWN_ANGLES[anchorCount++ % DRAWN_ANGLES.length] : ANCHOR_ANGLES[anchorCount++ % ANCHOR_ANGLES.length];
+        // (a drawn film ENDS close on the two of them — its last line was said by two small far-off figures in profile:
+        //  "The Hour She Named", 2026-11-29)
+        const ang = drawn ? (i === treatment.scenes.length - 1 ? DRAWN_ANGLES[3] : DRAWN_ANGLES[anchorCount++ % DRAWN_ANGLES.length]) : ANCHOR_ANGLES[anchorCount++ % ANCHOR_ANGLES.length];
         // (In a staged film whose shots HAPPEN, the master is the place as it was BEFORE anything was done in
         //  it. So the fresh seed is asked for at THIS shot's moment — the two doing what the scene now has
         //  them doing — not "in the same positions"; each still on the SIDE of the frame the master has them
