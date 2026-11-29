@@ -1029,6 +1029,15 @@ export async function generateTestMovie(opts: {
       return true;
     }
   };
+  /** A SINGLE IS ONE PERSON (2026-11-29): Mei's close-up had Omar's head and shoulder down its edge. Can't be looked at → true. */
+  const onlyOneSeen = async (picAbs: string | undefined): Promise<boolean> => {
+    if (!picAbs) return true;
+    try {
+      const { anthropicVision } = await import("./anthropic.server");
+      const v = await anthropicVision("Is there exactly ONE person in this image? Answer NO if any part of a second person is in it — a head, hair, shoulder, back, arm or hand at an edge of the frame — or if the one person's face is not clearly seen. Answer YES or NO and nothing else.", [picAbs], { maxTokens: 4 });
+      return !/^\s*no\b/i.test(v || "");
+    } catch { return true; }
+  };
   type Master = { url: string; aOnLeft: boolean; a: string; b: string; /** how the two are staged in this picture (acted-staging.ts) — absent where nothing fitted, and on every master drawn before 2026-11-24 */ staging?: string };
   const masters: Record<string, Master> = {};
   try { const r = resume.ckMasters ? JSON.parse(resume.ckMasters) : null; if (r && typeof r === "object") Object.assign(masters, r); } catch { /* ignore */ }
@@ -1809,10 +1818,16 @@ export async function generateTestMovie(opts: {
     const otherOf = [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
     if (!seedAbs && drawn && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted
       && soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === "location", event: eventAt(i), other: otherOf, solosBefore: soloRun })) {
-      const pic = await removeLetterbox(await renderDrawnShot({
+      const soloAsk = () => renderDrawnShot({
         prompt: drawnSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), design: !!faceFor(speaker), comp }) + (madeOf ? ` ${madeOf}` : ""),
         sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,
-      }));
+      });
+      let pic = await removeLetterbox(await soloAsk());
+      if (pic && !(await onlyOneSeen(abs(pic)))) {
+        console.log(`[testmovie] shot ${i + 1}: the single has somebody else at its edge — drawn again`);
+        pic = await removeLetterbox(await soloAsk());
+        if (pic && !(await onlyOneSeen(abs(pic)))) { console.log(`[testmovie] shot ${i + 1}: still not alone — the shot is the two of them`); pic = null; }
+      }
       if (pic) {
         seedAbs = abs(pic); single = true; soloRun++; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);
         console.log(`[testmovie] shot ${i + 1}: a single of ${speaker} — cut from the place's own picture`);
@@ -1822,14 +1837,15 @@ export async function generateTestMovie(opts: {
     if (!seedAbs && master?.url) {
       if (tr === "location") {
         seedAbs = abs(master.url); sinceAnchor = 0; if (i > 0) softSeams.add(i);
-      } else if (tr === "angle") {
+      } else if (tr === "angle" && !(drawn && i > 0)) {
+        // (a DRAWN film's new angle is drawn below, the drawn way — the whole ask on the good model, and its last one close)
         // (…of the place AS IT NOW IS: what a sighting there drew stays seen — shownAt)
         const reangled = await removeLetterbox(await renderSceneSeedChained(
           `${whereAt[i]}. A ${shotAt[i]} of the same scene — the identical room, lighting, wardrobe and people, only the camera angle changes.${prevFrameUrl ? ` ${SAME_INSTANT}` : ""}${drawn ? DRAWN_SAME : ""}${keptSo} ${NO_TEXT}`,
           abs(prevFrameUrl || shownAt(i) || master.url)!, [faceFor(spkA), faceFor(spkB)].filter((u): u is string => !!u), aspect,
         ));
         seedAbs = abs(reangled) || abs(prevFrameUrl) || abs(master.url); sinceAnchor = 0; softSeams.add(i); if (drawn) hardSeams.add(i);
-      } else if (sinceAnchor >= ANCHOR_EVERY || (drawn && i > 0 && !!prevFrameUrl)) {
+      } else if (sinceAnchor >= ANCHOR_EVERY || (drawn && i > 0 && (!!prevFrameUrl || tr === "angle"))) {
         // RE-ANCHOR as an INTENTIONAL camera move (owner's call): still reseed from the
         // pristine master so faces / facial hair can't drift across a long film — but route
         // it through a FRESH ANGLE so the reset reads as a deliberate cut to a new camera,

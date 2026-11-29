@@ -51,6 +51,13 @@ test("the portrait is told the hair in words, waist-up, with true proportions", 
   assert.ok(eng.includes("const hair = photo ? await hairInWords(photo) : \"\";"));
 });
 
+test("a single is looked at — one person — and a drawn film's new angle is drawn the drawn way", () => {
+  assert.ok(eng.includes("if (pic && !(await onlyOneSeen(abs(pic)))) {"));
+  assert.ok(eng.includes("still not alone — the shot is the two of them"));
+  assert.ok(eng.includes("} else if (tr === \"angle\" && !(drawn && i > 0)) {"));
+  assert.ok(eng.includes("(drawn && i > 0 && (!!prevFrameUrl || tr === \"angle\"))"));
+});
+
 test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
   assert.ok(eng.includes("const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);"));
   assert.ok(eng.includes("action = [action, madeOf].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
