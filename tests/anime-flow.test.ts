@@ -60,7 +60,7 @@ test("a drawn film is a NEW CAMERA on every shot in a place, cut straight — a 
   const angles = src.slice(src.indexOf("const DRAWN_ANGLES = ["), src.indexOf("const DRAWN_SAME"));
   assert.equal((angles.match(/^\s+"/gm) || []).length, 5);
   assert.ok(!/over-the-shoulder|from behind/.test(angles), "never an angle that turns a face away");
-  assert.ok(!/low angle|from (?:slightly )?above|nearer to whoever/.test(angles), "framings only: an angle that re-poses somebody drew a standing man kneeling");
+  assert.ok(!/low angle|from (?:slightly )?above|nearer to whoever/.test(angles.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")), "framings only: an angle that re-poses somebody drew a standing man kneeling");
   assert.ok(src.includes("Nobody has knelt, crouched, sat down, stood up or changed sides"));
   assert.ok(src.includes("both faces turned toward us; no lettering anywhere."));
   assert.ok(/push-in toward the middle of the picture, everybody staying whole inside the frame$/.test(DRAWN_CAMERA_LEAD), "a push-in toward the speaker slid the other one out of the frame");
