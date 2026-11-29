@@ -28,7 +28,7 @@ test("one switch, two answers — and a film asked for before it existed is made
 
 test("a story set today is dressed in today's clothes; an old world never is", () => {
   const today = st.worldWardrobeAsk({ names: ["TUNDE", "VALENTINA"], title: "Dryer Number Seven", logline: "a laundromat at night", today: true });
-  assert.ok(/set today, in the real world/.test(today) && /real clothes of today/.test(today) && /NOTHING ON THE HEAD/.test(today));
+  assert.ok(/today, in the real world, unless the story itself names another time/.test(today) && /OF THE STORY’S OWN TIME AND PLACE/.test(today) && /NOTHING ON THE HEAD/.test(today));
   assert.ok(/nothing written or printed on anything/.test(today));
   assert.ok(!/wool, linen, leather, fur/.test(today));
   const old = st.worldWardrobeAsk({ names: ["TUNDE", "VALENTINA"], title: "The Forge" });

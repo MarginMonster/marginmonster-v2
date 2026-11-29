@@ -9,7 +9,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { drawnCastPortrait, madeOfNote, parseWorldWardrobe } from "../app/lib/acted-staging.ts";
+import { drawnCastPortrait, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
 
 const eng = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8").split("\r\n").join("\n");
 
@@ -61,4 +61,10 @@ test("the engine says it beside every picture, looks at the portrait, and gives 
   assert.ok(eng.includes("look: tmpl.sceneHint, hair, wear: wornBy[k] })"));
   assert.ok(eng.includes("for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {"));
   assert.ok(eng.includes("attempt >= (drawn ? 3 : 2)"));
+});
+
+test("a story set today is dressed for today — and one that names another time, for that time", () => {
+  const ask = worldWardrobeAsk({ names: ["OMAR", "MEI"], logline: "In a mountain dojo long ago…", today: true });
+  assert.ok(ask.includes("unless the story itself names another time or place"));
+  assert.ok(ask.includes("OF THE STORY’S OWN TIME AND PLACE"));
 });
