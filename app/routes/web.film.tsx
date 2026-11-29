@@ -5328,7 +5328,7 @@ export default function FilmStudio() {
                         <button type="button" role="radio" aria-checked={outfitNow === "story"} className={outfitNow === "story" ? "on" : ""} onClick={() => chooseOutfit("story")}><Ico n="wand" size={14} /><b>{t("Fit the story")}</b></button>
                       </div>
                       <small>{outfitNow === "keep"
-                        ? t("They wear exactly what's in their picture, in every shot. Make outfits in Presenters.")
+                        ? <>{t("They wear exactly what's in their picture, in every shot.")} <a href="/web/presenters">{t("Make an outfit in Presenters")}</a></>
                         : t("We dress them to fit the story — one outfit each, the same in every shot.")}</small>
                     </div>
                   )}
@@ -5396,7 +5396,7 @@ export default function FilmStudio() {
                       <button type="button" role="radio" aria-checked={outfitNow === "story"} className={outfitNow === "story" ? "on" : ""} onClick={() => chooseOutfit("story")}><Ico n="wand" size={14} /><b>{t("Fit the story")}</b></button>
                     </div>
                     <small>{outfitNow === "keep"
-                      ? t("They wear exactly what's in their picture, in every shot. Make outfits in Presenters.")
+                      ? <>{t("They wear exactly what's in their picture, in every shot.")} <a href="/web/presenters">{t("Make an outfit in Presenters")}</a></>
                       : t("We dress them to fit the story — one outfit each, the same in every shot.")}</small>
                   </div>
                 )}
@@ -6671,6 +6671,7 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-outfit-seg button.on svg{opacity:1;color:var(--green,#0C7A46);}
 .mm-outfit-seg button:active{transform:scale(.98);}
 .mm-outfit small{display:block;margin-top:8px;font-size:11.5px;line-height:1.4;color:var(--ink2,#4A554E);}
+.mm-outfit small a{color:var(--green,#0C7A46);font-weight:700;text-decoration:underline;text-underline-offset:2px;white-space:nowrap;}
 @media (prefers-reduced-motion:reduce){.mm-outfit-seg button{transition:none;}}
 .mm-monster-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;margin:14px 0 9px;padding-top:12px;border-top:1px dashed var(--line,#E4DFCF);}
 .mm-monster-h b{font-family:Poppins,sans-serif;font-size:13px;font-weight:800;color:#7E2219;}
