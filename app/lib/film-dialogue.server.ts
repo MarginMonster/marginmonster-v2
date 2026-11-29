@@ -1253,13 +1253,13 @@ export async function generateTestMovie(opts: {
   const DRAWN_ANGLES = [
     // (framings only — "The Sword She Kept": "a low angle" and "nearer to whoever is on the left" drew a standing man KNEELING,
     //  on the other side of her. The camera comes closer, backs off, or steps a little to one side; nobody is re-posed.)
-    "a closer two-shot of the same two, framed from the chest up, both faces large in the frame",
+    "a closer two-shot of the same two, framed from the waist up, BOTH of them whole inside the frame with clear space between each of them and the edge",
     "a wider shot of the same two from farther back, more of the place seen around them",
     "a two-shot of the same two with the camera stepped a little to the left, at their eye height",
-    "a close two-shot of the same two, framed from the shoulders up, the light of the place strong on their faces",
+    "a two-shot of the same two framed from the chest up, BOTH heads and shoulders whole inside the frame, the light of the place strong on their faces",
     "a two-shot of the same two with the camera stepped a little to the right, at their eye height",
   ];
-  const DRAWN_SAME = " Drawn in exactly the hand-drawn 2D anime style of the reference picture — the same linework, the same colours, the same character designs; both faces turned toward us; no lettering anywhere. Nobody has knelt, crouched, sat down, stood up or changed sides: each is exactly as tall in the frame beside the other as in the reference picture, whoever is on the left still on the left.";
+  const DRAWN_SAME = " Drawn in exactly the hand-drawn 2D anime style of the reference picture — the same linework, the same colours, the same character designs; both faces turned toward us; no lettering anywhere. Nobody has knelt, crouched, sat down, stood up or changed sides: each is exactly as tall in the frame beside the other as in the reference picture, whoever is on the left still on the left. Nobody is cut off by the edge of the frame, and whatever a hand was holding is still in that hand.";
   let anchorCount = 0;
   const softSeams = new Set<number>();
   // …and the seams that are a STRAIGHT CUT: a cut to another place, and a horror film's reveal
