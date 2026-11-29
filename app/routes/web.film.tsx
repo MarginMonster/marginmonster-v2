@@ -1422,7 +1422,7 @@ const LOOP_KEYS = ["musicvideo", "testmovie", "shortstory", "kidstv", "moralstor
  *  pictures, and a centre crop of it on a phone card was the middle panel alone. The sign-in lobby keeps the
  *  very same list: tests/auth-lobby.test.ts holds the two together.) (2026-11-26: and the six anime styles' — the
  *  Anime shelf's posters, and the pictures its camera tiles preview on: posterPicOf.) */
-const TALL_STILLS = new Set(["kidstv", "kidsmusicvideo", "testmovie", "moral", "horrorstory", "shortstory", "moralstory", "comedy", "comedystory", "thriller", "thrillerstory", "action", "romance", "romancestory", "scifi", "scifistory", "fantasy", "fantasystory", "mystery", "mysterystory", "animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel"]);
+const TALL_STILLS = new Set(["kidstv", "kidsmusicvideo", "testmovie", "moral", "horrorstory", "shortstory", "moralstory", "comedy", "comedystory", "thriller", "thrillerstory", "action", "romance", "romancestory", "scifi", "scifistory", "fantasy", "fantasystory", "mystery", "mysterystory", "animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel", "animeblade", "animequest"]);
 const stillOf = (key: string) => `/landing/film-still-${key}.jpg?v=${STILL_V}`;
 const stillFallback = (e: React.SyntheticEvent<HTMLImageElement>) => {
   const el = e.currentTarget;

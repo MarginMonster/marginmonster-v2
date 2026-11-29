@@ -163,6 +163,35 @@ export const ANIME_STYLES: readonly AnimeStyle[] = [
     look: "a frame from a soft slice-of-life anime: a bright pastel palette of mint, peach and sky blue, clean thin line art, simple flat shading with a soft bloom, simply drawn expressive faces, cosy everyday places (cafés, small apartments, bookshops, sunny streets), light and cheerful",
     musicHint: "bouncy ukulele, glockenspiel and light handclaps",
   },
+  // TWO MORE (2026-11-29 — the owner, of the six above: "Our anime style looks like dollar general bro. Look up demon
+  // slayer styling, seven deadly sins styling" … "No need to redraw our characters, just add anime style options"). The
+  // six are soft: thin lines, gentle shading. These two are the BOLD looks of today's biggest action series, said as
+  // craft and never as a show: heavy ink outlines of varying weight, hard-edged cel shadows, big graded eyes, chunky
+  // pointed hair — and what the studio behind the first calls its secret, the COMPOSITING: the light of the place falls
+  // on the figures, with bloom and haze, over richly painted backgrounds. Nobody's characters, costumes or moves.
+  {
+    key: "animeblade",
+    // (told as a Thriller: there is no told action story — the duel is in what is at stake before it)
+    kin: "thriller",
+    card: "Blade",
+    name: "Blade Anime Story",
+    kick: "A duel under the moon",
+    tint: "t-horror",
+    short: "bold action anime of heavy ink and hard light",
+    look: "a frame from a top-tier action anime series: every figure in BOLD black ink outlines, thick on the silhouette and tapering to fine points, sharp angular faces, large intense eyes with graded irises and crisp white highlights, hair in chunky pointed locks with a hard highlight band, hard-edged two-tone cel shadows and a strong rim light; the light of the place falls on the figures and their shadows fall on the ground; richly painted backgrounds with deep perspective, drifting haze and a soft bloom on every lamp; deep saturated colour, night blue against lantern orange; a fast movement trails sweeping brush-stroke ink",
+    musicHint: "taiko drums, shamisen and a driving string ostinato",
+  },
+  {
+    key: "animequest",
+    kin: "fantasy",
+    card: "Quest",
+    name: "Quest Anime Story",
+    kick: "A band of heroes",
+    tint: "t-film",
+    short: "bright fantasy-adventure anime in bold clean line",
+    look: "a frame from a bright fantasy-adventure anime series: bold clean black outlines, heroic stylised character designs with strong shoulders, big expressive eyes and spiky or flowing hair in solid shapes, vivid saturated colour under a high blue sky, hard two-tone cel shading with one bright highlight, finely drawn armour, cloaks and travelling gear, lush painted kingdoms — green hills, stone towns, taverns and far castles — big energetic poses, high spirits",
+    musicHint: "a rousing fiddle and whistle over full orchestra and hand drums",
+  },
 ];
 
 /** The template keys of the anime styles, in the shelf's order. */

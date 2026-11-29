@@ -746,7 +746,7 @@ test("each shelf is ONE row, swiped sideways, in both themes: 2.3 posters on a p
   //  different styles" — six scroll too)
   const shelves = heroShelves(FILM_HEROES).map((s) => s.heroes.length);
   // (…and since 2026-11-26 THE WAYS: Picture Book 9, Story 9, Film 10, Anime 6 scroll; Kids' two and Music Video's one stand whole)
-  assert.deepEqual(shelves, [9, 9, 10, 6, 2, 1]);
+  assert.deepEqual(shelves, [9, 9, 10, 8, 2, 1]);
   assert.ok(shelves[0] > 4 && shelves[1] > 4 && shelves[2] > 4 && shelves[3] > 4 && shelves[4] <= 4 && shelves[5] <= 4, "Picture Book, Story, Film and Anime scroll on a wide screen too; Kids and Music Video do not");
 
   // THE PAGE NEVER SCROLLS SIDEWAYS. The tray runs to the screen's edge by taking back the page's own gutter

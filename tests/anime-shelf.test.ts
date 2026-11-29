@@ -28,13 +28,13 @@ const anime = FILM_HEROES.filter((h) => h.shelf === "anime");
 
 test("one told hero per style, built FROM the table: id = template = poster = the style's key", () => {
   assert.equal(anime.length, ANIME_STYLES.length);
-  assert.equal(ANIME_STYLES.length, 6);
+  assert.equal(ANIME_STYLES.length, 8);
   ANIME_STYLES.forEach((s, i) => {
     assert.deepEqual(anime[i], { id: s.key, tmpl: s.key, told: "narrated", media: s.key, card: s.card, name: s.name, kick: s.kick, meta: "narrated in minutes", tint: s.tint, shelf: "anime" }, s.key);
   });
   // …and they come last, after the Kids Cartoon: no existing hero moved (an id NEVER changes; heroOf takes the first match)
-  assert.deepEqual(FILM_HEROES.slice(-6).map((h) => h.id), KEYS);
-  assert.equal(FILM_HEROES.findIndex((h) => h.id === "kidstv"), FILM_HEROES.length - 7);
+  assert.deepEqual(FILM_HEROES.slice(-8).map((h) => h.id), KEYS);
+  assert.equal(FILM_HEROES.findIndex((h) => h.id === "kidstv"), FILM_HEROES.length - 9);
   // built, not copied: the file says ANIME_STYLES.map, and no style's key is written into it by hand
   const src = read("app", "lib", "film-heroes.ts");
   assert.ok(src.includes("...ANIME_STYLES.map((s): FilmHero => ({ id: s.key, tmpl: s.key, told: \"narrated\", media: s.key, card: s.card, name: s.name, kick: s.kick, meta: \"narrated in minutes\", tint: s.tint, shelf: \"anime\" })),"));
@@ -53,7 +53,7 @@ test("the Anime way lists exactly the six, in the table's order; the Stories lis
   const sh = shelves.find((s) => s.key === "anime")!;
   assert.deepEqual([sh.name, sh.tag, sh.line, sh.pick], ["Anime", "New", "A narrator tells it over hand-drawn anime pictures", "Pick a style"]);
   const tile = homeRows(shelves, FILM_HEROES).find((r) => r.key === "told")!.tiles.find((w) => w.key === "anime")!;
-  assert.deepEqual([tile.name, tile.short, tile.tag, tile.only, tile.heroes.map((h) => h.id)], ["Anime", "Hand-drawn, six styles", "New", true, KEYS]);
+  assert.deepEqual([tile.name, tile.short, tile.tag, tile.only, tile.heroes.map((h) => h.id)], ["Anime", "Hand-drawn, eight styles", "New", true, KEYS]);
   assert.deepEqual(sh.heroes.map((h) => h.id), KEYS);
   // (the Stories hold the movie categories; an anime story is picked by its look — and told over stills by picking Still
   //  in its Length panel, where every told story's rung is picked)
@@ -62,7 +62,7 @@ test("the Anime way lists exactly the six, in the table's order; the Stories lis
   // poster opens on moving pictures, as a Story's does. (Had they drifted toward 3D or a photograph, it would open on Still.)
   assert.equal(sh.rung, undefined);
   const heroesSrc = read("app", "lib", "film-heroes.ts");
-  assert.ok(heroesSrc.includes("{ key: \"anime\", name: \"Anime\", tag: \"New\", line: \"A narrator tells it over hand-drawn anime pictures\", short: \"Hand-drawn, six styles\", pick: \"Pick a style\",") && heroesSrc.includes("has: (h) => h.shelf === \"anime\" },"));
+  assert.ok(heroesSrc.includes("{ key: \"anime\", name: \"Anime\", tag: \"New\", line: \"A narrator tells it over hand-drawn anime pictures\", short: \"Hand-drawn, eight styles\", pick: \"Pick a style\",") && heroesSrc.includes("has: (h) => h.shelf === \"anime\" },"));
   // (where pictures cannot move at all the way stays: its stories are told over stills there, like every story)
   assert.ok(heroShelves(FILM_HEROES, { still: false }).some((s) => s.key === "anime"));
   // each style its own zoom key; a page that is not offered the anime templates has no Anime way — and no Anime tile —
@@ -118,7 +118,7 @@ test("every anime poster is on disk: three upright moments 1600×900, one for a 
   const film = listOf(page), lobby = listOf(read("app", "components", "AuthLobby.tsx"));
   for (const k of film) assert.ok(TALL_STILL_MEDIA.includes(k), k);
   assert.deepEqual(film, lobby, "the same list, in the same order");
-  assert.deepEqual(film.slice(-6), KEYS);
+  assert.deepEqual(film.slice(-8), KEYS);
   assert.ok(page.includes("const posterPicOf = (media: string): string => (TALL_STILLS.has(media) ? `/landing/film-still-${media}-tall.jpg?v=${STILL_V}` : stillOf(media));"));
 });
 

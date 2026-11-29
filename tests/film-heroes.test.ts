@@ -84,9 +84,9 @@ test("a page is offered only the heroes it can make", () => {
   // …and with the seven new templates, every hero there is
   const genres = ["comedy", "thriller", "action", "romance", "scifi", "fantasy", "mystery"];
   // (…and the six anime styles, 2026-11-26, which follow them — a page that is offered their templates: an operator's)
-  const anime = ["animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel"];
+  const anime = ["animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel", "animeblade", "animequest"];
   assert.deepEqual(heroesFor([...all, ...genres, ...anime], ["horror", "moral", "kidstv", "testmovie", ...genres, ...anime]).map((h) => h.id), FILM_HEROES.map((h) => h.id));
-  assert.deepEqual(FILM_HEROES.slice(-6).map((h) => h.id), anime);
+  assert.deepEqual(FILM_HEROES.slice(-8).map((h) => h.id), anime);
   // a page that is not offered them (every member's, until the owner prices anime) has no anime hero at all
   assert.ok(!heroesFor([...all, ...genres], ["horror", "moral", "kidstv", "testmovie", ...genres]).some((h) => h.shelf));
   // a template that cannot be narrated offers no told hero; a template the account lacks offers none at all
@@ -211,7 +211,7 @@ test("the WAYS — every hero on exactly one — are what the home's tiles and t
   //  phone photo: "Picture book sounds like a physical book / story / film come across as confusing", 2026-11-26)
   assert.deepEqual(shelves.map((s) => [s.key, s.name, s.tag]), [["still", "Narrated Pictures", "Cheapest"], ["told", "Narrated Video", "Most popular"], ["acted", "Acted Film", "Premium"], ["anime", "Anime", "New"], ["kids", "Kids", "For little ones"], ["sung", "Music Video", "Sung"]]);
   // …and every one says what it is on a phone too: a SHORT line, a few words (the line under its tile)
-  assert.deepEqual(shelves.map((s) => s.short), ["Still images, read aloud", "Every scene moves", "Characters talk on camera", "Hand-drawn, six styles", "Cartoons & sing-alongs", "Your artist sings"]);
+  assert.deepEqual(shelves.map((s) => s.short), ["Still images, read aloud", "Every scene moves", "Characters talk on camera", "Hand-drawn, eight styles", "Cartoons & sing-alongs", "Your artist sings"]);
   for (const sh of shelves) assert.ok(sh.short.length <= 26, sh.short);
   // (the ladder / "Only on EasyMode" grouping went with the ways' cards; what to do in the Genre panel is each way's own)
   assert.ok(shelves.every((s) => !("group" in s)));
@@ -222,7 +222,7 @@ test("the WAYS — every hero on exactly one — are what the home's tiles and t
     ["Drama", "Comedy", "Horror", "Thriller", "Romance", "Sci-Fi", "Fantasy", "Mystery", "Moral"],
     ["Drama", "Comedy", "Horror", "Thriller", "Romance", "Sci-Fi", "Fantasy", "Mystery", "Moral"],
     ["Drama", "Comedy", "Horror", "Thriller", "Action", "Romance", "Sci-Fi", "Fantasy", "Mystery", "Moral"],
-    ["Dream", "Retro", "Neon City", "Skyglow", "Dark Ink", "Pastel Days"],
+    ["Dream", "Retro", "Neon City", "Skyglow", "Dark Ink", "Pastel Days", "Blade", "Quest"],
     ["Kids Cartoon", "Kids Music Video"],
     ["Music Video"],
   ]);
@@ -230,7 +230,7 @@ test("the WAYS — every hero on exactly one — are what the home's tiles and t
     ["shortstory", "comedy", "horror", "thriller", "romance", "scifi", "fantasy", "mystery", "moral"],
     ["shortstory", "comedy", "horror", "thriller", "romance", "scifi", "fantasy", "mystery", "moral"],
     ["testmovie", "comedyfilm", "horrorfilm", "thrillerfilm", "actionfilm", "romancefilm", "scififilm", "fantasyfilm", "mysteryfilm", "moralfilm"],
-    ["animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel"],
+    ["animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel", "animeblade", "animequest"],
     ["kidstv", "kidsmusicvideo"],
     ["musicvideo"],
   ]);
@@ -295,7 +295,7 @@ test("THE ROWS: Stories · Films · Music · Caught on Cam — each designated b
   ]);
   const tiles = (rows: typeof all) => rows.map((r) => r.tiles.map((w) => [w.key, w.name, w.short, w.tag || "", !!w.only]));
   assert.deepEqual(tiles(all), [
-    [["told", "Narrated Video", "Every scene moves", "Most popular", false], ["still", "Narrated Pictures", "Still images, read aloud", "Cheapest", false], ["anime", "Anime", "Hand-drawn, six styles", "New", true]],
+    [["told", "Narrated Video", "Every scene moves", "Most popular", false], ["still", "Narrated Pictures", "Still images, read aloud", "Cheapest", false], ["anime", "Anime", "Hand-drawn, eight styles", "New", true]],
     [["acted", "Acted Film", "Characters talk on camera", "Premium", false], ["kidstv", "Kids Cartoon", "A cartoon for little ones", "", false]],
     [["musicvideo", "Music Video", "Your artist sings", "", false], ["kidsmusicvideo", "Kids Music Video", "A sing-along for little ones", "", false], ["lyricvideo", "Lyric Video", "Your song, words on screen", "", false]],
     [],

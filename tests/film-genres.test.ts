@@ -514,7 +514,7 @@ test("every word a member reads is in all five languages", () => {
     for (const s of g.starters) said.add(s);
   }
   // (268 since 2026-11-26: the six anime styles' cards, names and kicks — their "narrated in minutes" was said already)
-  assert.equal(said.size, 268);
+  assert.equal(said.size, 274); // (274 since 2026-11-29: Blade and Quest — a card, a name and a kick each)
   for (const k of said) assert.equal(count(dict, `\n  ${JSON.stringify(k)}: `), 5, k);
   // (a place's `where` and a note's `ask` are for the writer and the pictures — never shown, never translated)
   // a translated starter is still an idea: about as long as the English one, and a sentence

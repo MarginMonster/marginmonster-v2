@@ -705,7 +705,7 @@ test("the Movie Maker's door to Found Footage: the Caught on Cam card — operat
   // (2026-11-26, THE WAYS — the owner's "A", then "Those need to be on display": Found Footage is the CAUGHT ON CAM card of
   //  "Only on EasyMode", its row the builder's four cameras. The ways: Picture Book 9, Story 9, Film 10, Anime 6, Kids 2,
   //  Music Video 1 — the door is still none of them.)
-  assert.deepEqual(heroShelves(FILM_HEROES).map((s) => s.heroes.length), [9, 9, 10, 6, 2, 1], "the ways' own heroes");
+  assert.deepEqual(heroShelves(FILM_HEROES).map((s) => s.heroes.length), [9, 9, 10, 8, 2, 1], "the ways' own heroes");
   assert.ok(`${FOUND_FOOTAGE_DOOR.kick} · ${FOUND_FOOTAGE_DOOR.meta}`.length <= 45, "its two lines fit a phone card");
   for (const f of [FOUND_FOOTAGE_DOOR.still, FOUND_FOOTAGE_DOOR.clip]) assert.ok(fs.existsSync(path.join(root, "public", f)), f);
   const ui = read("app", "routes", "web.film.tsx");

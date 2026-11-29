@@ -130,7 +130,7 @@ export const LOOP_MEDIA: readonly string[] = ["musicvideo", "testmovie", "shorts
 export const TALL_STILL_MEDIA: readonly string[] = [
   "kidstv", "kidsmusicvideo", "testmovie", "moral", "horrorstory", "shortstory", "moralstory",
   "comedy", "comedystory", "thriller", "thrillerstory", "action", "romance", "romancestory", "scifi", "scifistory", "fantasy", "fantasystory", "mystery", "mysterystory",
-  "animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel",
+  "animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel", "animeblade", "animequest",
 ];
 
 export const heroById = (id: string | null | undefined): FilmHero | undefined => FILM_HEROES.find((h) => h.id === id);
@@ -272,7 +272,7 @@ const SHELVES: ReadonlyArray<Omit<HeroShelf, "heroes"> & { has: (h: FilmHero) =>
     art: { still: "/landing/film-loop-horrorstory.jpg", clip: "/landing/film-loop-horrorstory.mp4", strip: true }, has: (h) => h.told === "narrated" && !h.shelf },
   { key: "acted", name: "Acted Film", tag: "Premium", line: "Actors speak the lines on camera", short: "Characters talk on camera", pick: "Pick a genre",
     art: { still: "/landing/film-still-testmovie-tall.jpg", clip: "/landing/film-loop-testmovie-tall.mp4" }, has: (h) => h.told === "acted" && !KIDS_HEROES.includes(h.id) },
-  { key: "anime", name: "Anime", tag: "New", line: "A narrator tells it over hand-drawn anime pictures", short: "Hand-drawn, six styles", pick: "Pick a style",
+  { key: "anime", name: "Anime", tag: "New", line: "A narrator tells it over hand-drawn anime pictures", short: "Hand-drawn, eight styles", pick: "Pick a style",
     art: { still: "/landing/film-still-animesky-tall.jpg", at: "50% 30%" }, has: (h) => h.shelf === "anime" },
   { key: "kids", name: "Kids", tag: "For little ones", line: "Cartoons and sing-alongs", short: "Cartoons & sing-alongs", pick: "Pick one",
     art: { still: "/landing/film-still-kidstv-tall.jpg", clip: "/landing/film-loop-kidstv-tall.mp4" }, has: (h) => KIDS_HEROES.includes(h.id) },

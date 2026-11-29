@@ -24,11 +24,11 @@ const count = (hay: string, needle: string) => hay.split(needle).length - 1;
 const TINTS = ["t-film", "t-kids", "t-horror", "t-mv", "t-kmv", "t-moral"];
 
 test("six styles, each told as a movie category, each with its own poster word and Archive name", () => {
-  assert.deepEqual(ANIME_STYLES.map((s) => s.key), ["animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel"], "in the shelf's order");
+  assert.deepEqual(ANIME_STYLES.map((s) => s.key), ["animedream", "animeretro", "animeneon", "animesky", "animeink", "animepastel", "animeblade", "animequest"], "in the shelf's order");
   assert.deepEqual([...ANIME_KEYS], ANIME_STYLES.map((s) => s.key));
-  assert.deepEqual(ANIME_STYLES.map((s) => s.kin), ["fantasy", "thriller", "scifi", "romance", "mystery", "comedy"]);
-  assert.deepEqual(ANIME_STYLES.map((s) => s.card), ["Dream", "Retro", "Neon City", "Skyglow", "Dark Ink", "Pastel Days"]);
-  assert.equal(new Set(ANIME_STYLES.map((s) => s.key)).size, 6);
+  assert.deepEqual(ANIME_STYLES.map((s) => s.kin), ["fantasy", "thriller", "scifi", "romance", "mystery", "comedy", "thriller", "fantasy"]);
+  assert.deepEqual(ANIME_STYLES.map((s) => s.card), ["Dream", "Retro", "Neon City", "Skyglow", "Dark Ink", "Pastel Days", "Blade", "Quest"]);
+  assert.equal(new Set(ANIME_STYLES.map((s) => s.key)).size, 8);
   for (const s of ANIME_STYLES) {
     assert.ok(/^anime[a-z]+$/.test(s.key), `${s.key}: lower-case, "anime" first`);
     // a kin is a movie category that exists — and not Action: there is no told action story ("a chase is something to SEE")
@@ -42,13 +42,13 @@ test("six styles, each told as a movie category, each with its own poster word a
     assert.ok(s.short.length >= 10 && s.short.length <= 60 && /anime/.test(s.short), `${s.key}: ${s.short}`);
     assert.ok(s.musicHint.length >= 30, s.key);
   }
-  assert.equal(new Set(ANIME_STYLES.map((s) => s.card)).size, 6);
-  assert.equal(new Set(ANIME_STYLES.map((s) => s.name)).size, 6);
+  assert.equal(new Set(ANIME_STYLES.map((s) => s.card)).size, 8);
+  assert.equal(new Set(ANIME_STYLES.map((s) => s.name)).size, 8);
   // (the tints are ones the Movie Maker already draws)
   const ui = read("app", "routes", "web.film.tsx");
   for (const t of TINTS) assert.ok(ui.includes(`.${t}{background:`), t);
   // the two styles the anime AD recipes narrated in production keep those voices; the rest are their kin's
-  assert.deepEqual(ANIME_STYLES.map((s) => s.narrator || ""), ["English_SereneWoman", "English_ConfidentWoman", "", "", "", ""]);
+  assert.deepEqual(ANIME_STYLES.map((s) => s.narrator || ""), ["English_SereneWoman", "English_ConfidentWoman", "", "", "", "", "", ""]);
   // …and those two looks ARE the production recipes (cartoon-styles.json), with the ad's own words taken out
   const recipes = JSON.parse(read("app", "lib", "cartoon-styles.json")) as Record<string, { look: string; voice: string }>;
   assert.equal(recipes.dreamanime.voice, "English_SereneWoman");

@@ -61,7 +61,7 @@ test("a genre's tile says its movie category; the tile that opened the builder s
     ["Drama", "Comedy", "Horror", "Thriller", "Romance", "Sci-Fi", "Fantasy", "Mystery", "Moral"],
     ["Drama", "Comedy", "Horror", "Thriller", "Romance", "Sci-Fi", "Fantasy", "Mystery", "Moral"],
     ["Drama", "Comedy", "Horror", "Thriller", "Action", "Romance", "Sci-Fi", "Fantasy", "Mystery", "Moral"],
-    ["Dream", "Retro", "Neon City", "Skyglow", "Dark Ink", "Pastel Days"],
+    ["Dream", "Retro", "Neon City", "Skyglow", "Dark Ink", "Pastel Days", "Blade", "Quest"],
     ["Kids Cartoon", "Kids Music Video"],
     ["Music Video"],
   ]);

@@ -34,6 +34,8 @@ const ANIME_STYLE: ReadonlyArray<[string, readonly string[]]> = [
   ["animeretro", ["retro", "80s", "90s", "synthwave"]],
   ["animeink", ["ink", "samurai", "noir", "sword"]],
   ["animepastel", ["pastel", "cute", "café", "cafe", "bakery", "slice of life"]],
+  ["animeblade", ["swordsman", "swordswoman", "samurai", "duel", "blade", "katana", "dojo", "ninja", "demon hunter"]],
+  ["animequest", ["quest", "knight", "kingdom", "adventurers", "guild", "dragon", "tavern", "hero's journey"]],
   ["animesky", ["sky", "cloud", "summer", "rain", "train", "umbrella"]],
 ];
 // (audience words only: a story ABOUT a child is not a cartoon FOR one)

@@ -99,7 +99,7 @@ test("a poster's key says which shelf it stands on, so the same hero pops only w
   const keys = heroShelves(FILM_HEROES).flatMap((s) => s.heroes.map((h) => posterKey(h.id, s.rung)));
   assert.equal(new Set(keys).size, keys.length);
   // (…the six anime styles' too, on their own shelf since 2026-11-26)
-  assert.equal(keys.length, 9 + 9 + 6 + 11 + 2);
+  assert.equal(keys.length, 9 + 9 + 8 + 11 + 2); // (eight anime styles since 2026-11-29: Blade and Quest)
 });
 
 test("the page: Narrated Pictures is a TILE of the Stories row — it opens its story on the still rung, plays no loop, and says so", () => {
