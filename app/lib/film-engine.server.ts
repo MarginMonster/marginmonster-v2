@@ -52,7 +52,7 @@ import { WHAT_FRIGHTENS, inheritPlaces, keepGuess, placeNamed, placesAsk, takePl
 import { ORIGINAL_CAST, castMoves, dealMarkThings, franchiseIn, markForFormat, markLead, markOf, markWriter, normalizeCastEntry, peelMark, scrubFranchise, setMarkIn, withMark } from "./character-mark";
 import { castEntry, sameCharacter } from "./story-picture";
 import { HORROR_SAFETY, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from "./premise-rules";
-import { DRAMA_BRIEF, GENRE_FILMS, backdropsOf, genreLook, genreTemplate, nudgeFor, startLine } from "./film-genres";
+import { DRAMA_BRIEF, GENRE_FILMS, backdropsOf, genreLook, genreTemplate, nudgeFor, startLine, worldFor, FANTASY_TODAY } from "./film-genres";
 // (2026-11-26) the anime maker: six drawn styles, each a told template of its own
 import { ANIME_STYLES, DRAWN_WORLD, animeBrief, animeTemplate } from "./anime-styles";
 import { tellerVisual } from "./character-series";
@@ -348,8 +348,9 @@ for (const g of GENRE_FILMS) FILM_TEMPLATES[g.key] = genreTemplate(FILM_TEMPLATE
 // drawn look and score, and `drawn`. Told only: its faces, world, brief and lengths are the kin's.
 for (const s of ANIME_STYLES) FILM_TEMPLATES[s.key] = animeTemplate(FILM_TEMPLATES[s.kin], s);
 
-export function filmTemplate(key: string | undefined): FilmTemplate {
-  return (key && FILM_TEMPLATES[key]) || FILM_TEMPLATES.musicvideo;
+export function filmTemplate(key: string | undefined, /** the idea: a Fantasy whose idea is set TODAY is made in today's world (film-genres.ts → worldFor) */ topic?: string | null): FilmTemplate {
+  const t = (key && FILM_TEMPLATES[key]) || FILM_TEMPLATES.musicvideo;
+  return topic ? worldFor(t, topic) : t;
 }
 /** The templates the FILM TAB offers today (end-to-end wired, not marketing-only). */
 export const LIVE_FILM_TEMPLATES = Object.values(FILM_TEMPLATES).filter((t) => t.live);
@@ -566,7 +567,7 @@ export async function previewFilmTreatment(opts: {
    *  beat every job it runs itself — job-beat.ts — this is a second voice). Never called for a film written in one answer. */
   beat?: () => unknown;
 }): Promise<FilmTreatment> {
-  const tmpl = filmTemplate(opts.template);
+  const tmpl = filmTemplate(opts.template, opts.topic);
   const narrated = opts.mode === "narrated" && !tmpl.lipSyncSinger && !tmpl.sung;
   const signoff = narrated ? String(opts.signoff || "").replace(/["“”]/g, "'").replace(/\s+/g, " ").trim().slice(0, 120) : "";
   // (a music video or a sing-along is never an episode)
@@ -671,7 +672,7 @@ export async function previewFilmTreatment(opts: {
   const actIdeas = acted ? eventIdeas(Math.random, 4, !!tmpl.childSafe) : [];
   // …AND A NEW GENRE'S OWN LIGHT, with every place (film-genres.ts → genreLook); its WHERE example one of its own places,
   // dealt — every acted film's was "a dim old diner at night". "" and the diner, as before, for every other template.
-  const lookWords = acted ? genreLook(tmpl.key) : "";
+  const lookWords = acted ? genreLook(tmpl.key, tmpl.sceneHint) : "";
   const whereEx = lookWords ? backdropsOf(tmpl.key)[Math.floor(Math.random() * backdropsOf(tmpl.key).length)].where : "a dim old diner at night, rain on the windows";
   // (the example a cast is described by carries a DEALT name: the one it used to carry, "Pip", came back
   //  as a character's name in story after story)
@@ -929,7 +930,7 @@ export async function previewFilmTreatment(opts: {
   // short cut actually is, so the brief doesn't fight the hook-sized lyric budget above.
   const brief = tmpl.lipSyncSinger && shortCut
     ? `a SHORT ${videoSecs}-second MUSIC VIDEO cut — ONE artist actually sings a real genre hook on camera (lip-synced) ${scenes === 1 ? "in one vivid setting" : `across ${scenes} vivid settings`}`
-    : narrated ? (NARRATED_BRIEF[tmpl.key] || NARRATED_BRIEF.testmovie)
+    : narrated ? (tmpl.key === "fantasy" && !tmpl.ownWorld ? FANTASY_TODAY.narrated : NARRATED_BRIEF[tmpl.key] || NARRATED_BRIEF.testmovie)
     : tmpl.brief;
   // (the idea, as its writer is handed it — a whole film's below, and a long film's PLAN; a dealt starter with it)
   const ideaLine = topic
@@ -1778,7 +1779,7 @@ export async function generateFilm(opts: {
   approvedSceneImgs?: (string | null)[];
   resume?: { ckTreatment?: string; ckCastRef?: string; ckClips?: string[]; ckMusic?: string; ckVo?: string };
 }): Promise<string> {
-  const tmpl = filmTemplate(opts.template);
+  const tmpl = filmTemplate(opts.template, opts.topic);
   const jobId = opts.jobId;
   const resume = opts.resume || {};
   const ckpt = async (patch: Record<string, unknown>) => { if (jobId) await checkpointJob(jobId, patch); };

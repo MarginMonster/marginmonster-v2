@@ -198,7 +198,7 @@ test("the master's whole prompt in a staging: the scene's moment IN the picture,
   assert.ok(stagedTwoShot({ staging: "apart", ...parts, look: "x" }).endsWith("THE LOOK, in its light and colour only: x — both of them in sharp focus, both faces well lit, vertical composition, no on-screen text, no watermark."));
   assert.equal(stagedTwoShot({ staging: "apart", ...parts, look: "" }), stagedTwoShot({ staging: "apart", ...parts }));
   assert.equal(stagedTwoShot({ staging: "apart", cartoon: true, ...parts, look: "x" }), stagedTwoShot({ staging: "apart", cartoon: true, ...parts }), "a cartoon is lit as a cartoon");
-  assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("genreLook: genreLook(tmpl.key), creatureA: creatureNamed(spkA)"));
+  assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA)"));
   assert.ok(img.includes("? `THE LOOK, in its light and colour only: ${grade} — both faces well lit and sharp, ${comp}, no on-screen text, no watermark.`"), "the close two-shot too");
   // (…drawn on the good model first, the everyday one only if it will not: story-picture.ts → STORY_MODEL)
   assert.ok(img.includes("for (const m of [STORY_MODEL, STORY_LAST_MODEL]) {") && img.includes("try { url = await repRun(m, storyPictureInput(m, { prompt: staged || prompt, refs, aspect: ar }), 150_000); used = m; break; }"));
@@ -227,7 +227,7 @@ test("the master's whole prompt in a staging: the scene's moment IN the picture,
   const cp = await import("../app/lib/clip-prompt.ts");
   const drawnRules = cp.clipRules({ cartoon: true, sing: false, drawn: "1990s hand-painted cel anime" });
   assert.equal(drawnRules.style, cp.drawnClipStyle("1990s hand-painted cel anime"));
-  assert.ok(drawnRules.style.includes("never 3D") && drawnRules.style.includes("anime mouth shapes") && drawnRules.look === cp.clipRules({ cartoon: true, sing: false }).look);
+  assert.ok(drawnRules.style.includes("never 3D") && drawnRules.style.includes("anime mouth shapes") && drawnRules.lookShort === cp.clipRules({ cartoon: true, sing: false }).lookShort);
 });
 
 test("the clip in a staging: how the two move in it, and the ONE thing that happens — in every size of the note", () => {
@@ -724,7 +724,7 @@ test("a shot that opens on a sound: the sound first, heard alone — then the li
     assert.ok(!stagedTwoShot({ staging: "depth", ...parts, act }).includes(HEARD_NOT_DRAWN), act);
   }
   // (…and, since S12, what was done to the place before that moment — keptSo)
-  assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("At this moment: ${now}${unheard}${keptSo} ${NO_TEXT}`"), "a re-anchor drawn at that moment is told so too");
+  assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("At this moment: ${now}${unheard}${drawn ? DRAWN_SAME : \"\"}${keptSo} ${NO_TEXT}`"), "a re-anchor drawn at that moment is told so too");
   // a reply in the same shot; a line with no name on it
   const two = heardTalk({ event, speaker: "Dagny", side: "left", line: "Did you hear that?", deliver, reply: { speaker: "Ylva", side: "right", line: "It came from the wall." } });
   assert.ok(two.includes("FIRST Dagny (on the left side of the frame) says: \"Did you hear that?\". THEN Ylva (on the right side) replies: \"It came from the wall.\"") && two.includes("Apart from that sound there are exactly TWO voices, Dagny's and then Ylva's"));

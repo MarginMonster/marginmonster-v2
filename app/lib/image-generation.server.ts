@@ -15,7 +15,7 @@ import { paletteLine } from "./brand-kit";
 import { anthropicText, anthropicVision } from "./anthropic.server";
 import { artLog } from "./art-log.server";
 import { characterInRef } from "./character-prompts";
-import { DRAWN_FLAT, DRAWN_FRAME, DRESSED_FOR_WORLD, drawnCastPortrait, stagedTwoShot, thingBound } from "./acted-staging";
+import { DRAWN_FILM, DRAWN_FLAT, DRAWN_FRAME, DRAWN_NO_WRITING, DRESSED_FOR_WORLD, drawnCastPortrait, stagedTwoShot, thingBound } from "./acted-staging";
 import { CLOTHED_FIRST, NIGHT_FIRST, NIGHT_SAID, STORY_LAST_MODEL, STORY_MODEL, clothedEdit, dressedInWater, nightLookPrompt, parseNightLook, storyPictureInput } from "./story-picture";
 import { keepClothed } from "./clothed.server";
 import { merchantBusy, releaseArtSlot, takeArtSlot } from "./art-throttle.server";
@@ -4997,7 +4997,7 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
       : "Keep the two people clearly distinct and do NOT blend or swap their faces, hair or clothing, and reproduce each person's EXACT facial hair — the same beard, mustache and stubble on each — identically; never add, remove, thin or fade anyone's facial hair.";
     const grade = cartoon ? "" : (opts.genreLook || "").replace(/\s+/g, " ").trim().slice(0, 300);
     const styleTail = drawnLook
-      ? `${DRAWN_FLAT} ${comp}, no on-screen text, no watermark.`
+      ? `${DRAWN_FLAT} ${DRAWN_FILM} Both faces turned toward us, ${comp}, ${DRAWN_NO_WRITING}, no watermark.`
       : cartoon
       ? `Clean cheerful cartoon lighting, soft candy colors, rounded friendly shapes, ${comp}, no on-screen text, no watermark.`
       : grade

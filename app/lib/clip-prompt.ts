@@ -42,9 +42,21 @@ export const NO_GLOW_CLIP = "Nothing glows, sparkles or beams unless it is a rea
 /** AN ACTED ANIME'S CLIP (2026-11-28): the cartoon's rules — designs, colours and outfits held — and its own style line.
  *  A four-shot test off the app (two drawn characters, each shot begun from the last frame of the one before) kept its
  *  flat 2D drawing and moved its mouths with the lines when every clip was told exactly this. */
-export const drawnClipStyle = (short: string): string => `Hand-drawn 2D anime (${short}), exactly the drawing style of the starting image: ink outlines and flat cel colour, never 3D, never CGI, never photorealistic. Whoever speaks moves their mouth in simple anime mouth shapes in time with the words; clean clear spoken-dialogue audio.`;
+export const drawnClipStyle = (short: string): string => `Hand-drawn 2D anime (${short}), exactly the drawing style of the starting image: ink outlines and flat cel colour, never 3D, never CGI, never photorealistic. Fluid, confident animation: the linework stays clean and steady in every frame, never wobbling, melting or smearing. Whoever speaks moves their mouth in simple anime mouth shapes in time with the words; clean clear spoken-dialogue audio.`;
+/** …AND IT MOVES LIKE ONE (2026-11-29 — the owner, of the first film the engine made: "rough and doesn't 'flow' much like an
+ *  actual cartoon"; his bar: the best of today's TV anime). It was one locked two-shot from first frame to last, told what a
+ *  live-action shot is told — "Nobody moves except natural talking", "The camera stays LOCKED". An anime's people ACT, its
+ *  hair and cloth stir, and its camera glides. (Every shot is also a new angle, cut straight: film-dialogue.server.ts.)
+ *  The look-notes still open with what is held, and say "The speakers hold their places" where a staged shot's own
+ *  directions take over (acted-staging.ts → lockOf); the camera's lead is what a staging's own camera replaces. */
+export const DRAWN_CAMERA_LEAD = "The camera glides the way an anime film's does: ONE slow, smooth push-in toward whoever is speaking";
+const DRAWN_LOOK = "Keep EVERYONE and the setting EXACTLY as in the starting image — identical character designs, colors, outfits, lighting and background throughout; do NOT morph or redraw anyone into a different character. The speakers hold their places and ACT the way anime characters do: the feeling shows plainly in eyes, brows and mouth, a head tilts, a hand gestures, hair and clothes stir. The background stays gently alive. Add NO object that is not in the starting image.";
+const DRAWN_LOOK_TIGHT = "Keep EVERYONE and the setting EXACTLY as in the starting image — same character designs, colors, outfits, lighting and background, never morphing or redrawn. The speakers hold their places and act like anime characters: clear feeling in eyes, brows and mouth, hair and clothes stirring. Add NO new object.";
 export function clipRules(o: { cartoon: boolean; sing: boolean; horror?: boolean; noGlow?: boolean; /** the anime style's short name (anime-styles.ts → AnimeStyle.short): the film is DRAWN */ drawn?: string }): ClipRules {
-  if (o.drawn) return { ...clipRules({ cartoon: true, sing: o.sing }), style: drawnClipStyle(o.drawn) };
+  if (o.drawn) {
+    const base = clipRules({ cartoon: true, sing: o.sing });
+    return { ...base, look: DRAWN_LOOK, lookTight: DRAWN_LOOK_TIGHT, style: drawnClipStyle(o.drawn), steady: base.steady.replace("The camera stays LOCKED and level — no rotation, tilt, flip or zoom.", `${DRAWN_CAMERA_LEAD} — level, no rotation, tilt or flip, and nobody leaves the frame.`) };
+  }
   const { cartoon, sing } = o;
   if (!cartoon && !sing) {
     // (said BEFORE "The speakers hold their places" / "nobody moves except": a staged or wordless shot keeps only what comes

@@ -676,7 +676,7 @@ export async function generateTestMovie(opts: {
    *  is written here, and stored on the asset as meta.series. */
   series?: SeriesBrief | null;
 }): Promise<string> {
-  const tmpl = filmTemplate(opts.template); // "testmovie"
+  const tmpl = filmTemplate(opts.template, opts.topic); // "testmovie"
   // Style/mode switches so the ONE dialogue pipeline serves photoreal talking films
   // (Short Film / Moral / Horror), cartoon talking films (Kids Cartoon) and
   // sung films (Music Video, Kids Music Video). Everything else is identical.
@@ -1000,7 +1000,7 @@ export async function generateTestMovie(opts: {
     let castOk = true;
     for (let attempt = 0; attempt < 3; attempt++) {
       const staging = attempt === 2 && !url ? undefined : dealt;
-      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));
+      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
       if (!tryUrl) continue;
@@ -1246,6 +1246,18 @@ export async function generateTestMovie(opts: {
     "a closer two-shot of the same two people",
     "a slightly wider two-shot",
   ];
+  // AN ACTED ANIME CUTS (2026-11-29 — the owner: "rough and doesn't 'flow' much like an actual cartoon"). Its first film was
+  // one locked two-shot for all four of its shots. A drawn film is now a NEW CAMERA on every shot in a place — drawn from
+  // the last frame of the shot before it, the same instant (SAME_INSTANT), the two on the same sides, both faces to us —
+  // and cut straight, as an anime is cut. A live-action film chains exactly as it did.
+  const DRAWN_ANGLES = [
+    "a close two-shot from a low angle, both faces large in the frame",
+    "a wide shot that shows the whole place around the two of them, the two smaller in it",
+    "a medium two-shot with the camera nearer to whoever is on the left, that one large in the frame and the other a little smaller beyond, both faces seen",
+    "a dramatic close two-shot from slightly above, the light of the place strong on their faces",
+    "a medium two-shot with the camera nearer to whoever is on the right, that one large in the frame and the other a little smaller beyond, both faces seen",
+  ];
+  const DRAWN_SAME = " Drawn in exactly the hand-drawn 2D anime style of the reference picture — the same linework, the same colours, the same character designs; both faces turned toward us; no lettering anywhere.";
   let anchorCount = 0;
   const softSeams = new Set<number>();
   // …and the seams that are a STRAIGHT CUT: a cut to another place, and a horror film's reveal
@@ -1712,18 +1724,18 @@ export async function generateTestMovie(opts: {
       } else if (tr === "angle") {
         // (…of the place AS IT NOW IS: what a sighting there drew stays seen — shownAt)
         const reangled = await removeLetterbox(await renderSceneSeedChained(
-          `${whereAt[i]}. A ${shotAt[i]} of the same scene — the identical room, lighting, wardrobe and people, only the camera angle changes.${prevFrameUrl ? ` ${SAME_INSTANT}` : ""}${keptSo} ${NO_TEXT}`,
+          `${whereAt[i]}. A ${shotAt[i]} of the same scene — the identical room, lighting, wardrobe and people, only the camera angle changes.${prevFrameUrl ? ` ${SAME_INSTANT}` : ""}${drawn ? DRAWN_SAME : ""}${keptSo} ${NO_TEXT}`,
           abs(prevFrameUrl || shownAt(i) || master.url)!, [faceFor(spkA), faceFor(spkB)].filter((u): u is string => !!u), aspect,
         ));
-        seedAbs = abs(reangled) || abs(prevFrameUrl) || abs(master.url); sinceAnchor = 0; softSeams.add(i);
-      } else if (sinceAnchor >= ANCHOR_EVERY) {
+        seedAbs = abs(reangled) || abs(prevFrameUrl) || abs(master.url); sinceAnchor = 0; softSeams.add(i); if (drawn) hardSeams.add(i);
+      } else if (sinceAnchor >= ANCHOR_EVERY || (drawn && i > 0 && !!prevFrameUrl)) {
         // RE-ANCHOR as an INTENTIONAL camera move (owner's call): still reseed from the
         // pristine master so faces / facial hair can't drift across a long film — but route
         // it through a FRESH ANGLE so the reset reads as a deliberate cut to a new camera,
         // not a snap back to the same frame. The generic framings (tighter / wider / lower)
         // fit ANY setting, and the master image keeps the identical room, lighting,
         // wardrobe and faces, so the angle change is grounded in the real scene.
-        const ang = ANCHOR_ANGLES[anchorCount++ % ANCHOR_ANGLES.length];
+        const ang = drawn ? DRAWN_ANGLES[anchorCount++ % DRAWN_ANGLES.length] : ANCHOR_ANGLES[anchorCount++ % ANCHOR_ANGLES.length];
         // (In a staged film whose shots HAPPEN, the master is the place as it was BEFORE anything was done in
         //  it. So the fresh seed is asked for at THIS shot's moment — the two doing what the scene now has
         //  them doing — not "in the same positions"; each still on the SIDE of the frame the master has them
@@ -1733,14 +1745,14 @@ export async function generateTestMovie(opts: {
         const unheard = now && heardIn(eventAt(i), [spkA, spkB, ...peopleNames])?.unseen ? ` ${HEARD_NOT_DRAWN}` : "";
         const reangled = await removeLetterbox(await renderSceneSeedChained(
           now && !prevFrameUrl
-            ? `${whereAt[i]}. ${ang} of the same scene — the identical room, lighting, wardrobe and the same two people on the same sides of the frame, ONLY the camera angle changes. At this moment: ${now}${unheard}${keptSo} ${NO_TEXT}`
-            : `${whereAt[i]}. ${ang} of the same scene — the identical room, lighting, wardrobe and the same two people in the same positions, ONLY the camera angle changes.${prevFrameUrl ? ` ${SAME_INSTANT}` : ""}${keptSo} ${NO_TEXT}`,
+            ? `${whereAt[i]}. ${ang} of the same scene — the identical room, lighting, wardrobe and the same two people on the same sides of the frame, ONLY the camera angle changes. At this moment: ${now}${unheard}${drawn ? DRAWN_SAME : ""}${keptSo} ${NO_TEXT}`
+            : `${whereAt[i]}. ${ang} of the same scene — the identical room, lighting, wardrobe and the same two people in the same positions, ONLY the camera angle changes.${prevFrameUrl ? ` ${SAME_INSTANT}` : ""}${drawn ? DRAWN_SAME : ""}${keptSo} ${NO_TEXT}`,
           // (from the place AS IT NOW IS: a re-anchor after a sighting keeps what was seen — shownAt)
           abs(prevFrameUrl || shownAt(i) || master.url)!, [faceFor(spkA), faceFor(spkB)].filter((u): u is string => !!u), aspect,
         ));
         // (a re-anchor that will not come falls back to the place AS IT NOW IS — never the pristine master, where the door
         //  the story zipped shut is open again: review of S12)
-        seedAbs = abs(reangled) || abs(shownAt(i) || master.url); sinceAnchor = 0; softSeams.add(i);
+        seedAbs = abs(reangled) || abs(shownAt(i) || master.url); sinceAnchor = 0; softSeams.add(i); if (drawn) hardSeams.add(i);
       } else {
         seedAbs = abs(prevFrameUrl) || abs(master.url); sinceAnchor++;
       }

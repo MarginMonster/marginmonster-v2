@@ -191,7 +191,7 @@ export async function narratedSceneSeeds(o: {
    *  night only where its own words, its narration or its place say so. */
   idea?: string | null;
 }): Promise<{ sceneImgs: (string | null)[]; castRef: string | null; /** the story's own characters, each with its portrait — to be shown */ castCards: StoryCastRef[]; /** the places the story comes back to, each with its design sheet — to be shown */ placeCards: StoryPlaceRef[]; /** for each scene drawn: how wrong the picture that was KEPT still is (0 = nothing; null = not drawn here), and what the look read off it */ sceneFaults: (number | null)[]; sceneChecks: (StoryKept | null)[]; /** what this drawing spent: scenes drawn, scene pictures drawn, the redraw cap and the redraws spent (story-picture.ts → redrawCap) */ draws: { scenes: number; pictures: number; cap: number; spent: number } }> {
-  const tmpl = filmTemplate(o.template);
+  const tmpl = filmTemplate(o.template, o.idea);
   const { aspect } = storyFrame(o.aspect);
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   const abs = (u: string | null | undefined): string | null => (u ? (u.startsWith("http") ? u : `${base}${u}`) : null);
@@ -930,7 +930,7 @@ export async function generateNarratedStory(opts: {
   stillCamera?: string | null;
   resume?: { ckTreatment?: string; ckApproved?: string; ckVoPath?: string; ckVoUrl?: string; ckWords?: string; ckImages?: string; ckMusic?: string; ckMotion?: string; ckCast?: string; ckPictureFaults?: string };
 }): Promise<string> {
-  const tmpl = filmTemplate(opts.template);
+  const tmpl = filmTemplate(opts.template, opts.topic);
   const { aspect, W, H } = storyFrame(opts.aspect);
   const style = captionStyleOf(opts.captions, "bold");
   const jobId = opts.jobId;

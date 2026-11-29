@@ -218,6 +218,11 @@ export const NOTHING_GLOWS = "Nothing in the picture glows unless it is a light 
 /** AN ACTED ANIME'S PICTURES (2026-11-28): what every one of them opens with, and ends on. */
 export const DRAWN_FRAME = "A single frame of a hand-drawn 2D anime film";
 export const DRAWN_FLAT = "Flat hand-drawn 2D animation only: ink outlines and flat cel colour on every figure and on the place — never 3D, never CGI, never photorealistic, no realistic skin texture.";
+/** …AT A FEATURE ANIME'S QUALITY (2026-11-29 — the owner's bar: the best of today's TV anime): its line, its light, its
+ *  painted places. Said of the style, never of a show: nothing of anybody's is named or copied. */
+export const DRAWN_FILM = "Feature-film anime quality: crisp, confident ink linework, cel shading with bold shadow shapes, dramatic lighting with a strong rim light on each figure, and the place behind them hand-painted in rich detail with real depth.";
+/** …and NOTHING IN IT IS WRITTEN (the first film's window was full of neon signs in made-up lettering). */
+export const DRAWN_NO_WRITING = "no on-screen text and NO lettering anywhere in the place — every sign, label and screen is blank or pure shapes";
 /** …and how one of OUR actors becomes a character of it: their photo, redrawn once per film in its style. */
 export function drawnCastPortrait(o: { lead: string; look: string }): string {
   return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair (its colour, length and style), the same face shape, skin tone, facial hair, apparent age and build, and the same clothes in the same colours — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} No text, no watermark.`;
@@ -274,7 +279,7 @@ export function stagedTwoShot(o: {
     : "";
   const look = o.cartoon ? "" : oneLine(o.look);
   const tail = o.drawn
-    ? `${DRAWN_FLAT} Both of them drawn clearly, both faces readable, ${o.comp}, no on-screen text, no watermark.`
+    ? `${DRAWN_FLAT} ${DRAWN_FILM} Both of them drawn clearly, both faces turned toward us and readable, ${o.comp}, ${DRAWN_NO_WRITING}, no watermark.`
     : o.cartoon
     ? `Clean cheerful cartoon lighting, soft candy colors, rounded friendly shapes, ${o.comp}, no on-screen text, no watermark.`
     : look
@@ -336,6 +341,9 @@ export function sceneEvent(visuals: ReadonlyArray<string | null | undefined>, pl
  *  it — who everybody is, and that nobody changes — is kept word for word; a staged shot says the rest itself. */
 const HOLDS = /(?:;\s*)?(?:The speakers hold their places|[Nn]obody moves except)/;
 const CAMERA_LOCKED = "The camera stays LOCKED and level";
+/** A staging's own camera takes the place of the locked one — or, in an acted anime, of its glide (clip-prompt.ts). */
+export const DRAWN_CAMERA_LEAD = "The camera glides the way an anime film's does: ONE slow, smooth push-in toward whoever is speaking"; // (word for word clip-prompt.ts's: this file imports nothing)
+const cameraOf = (steady: string, camera: string): string => (steady.includes(CAMERA_LOCKED) ? steady.replace(CAMERA_LOCKED, camera) : steady.replace(DRAWN_CAMERA_LEAD, camera));
 /** How the one thing that happens in a shot is introduced to the engine. */
 const EVENT_LEAD = "As the line is spoken, this happens once:";
 
@@ -380,7 +388,7 @@ export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown
       look: `${lockOf(base.look)} ${spec.clip} ${unseen}`,
       lookTight: `${lockOf(base.lookTight)} ${spec.clip} ${unseen}`,
       lookShort: `${lockOf(base.lookShort)} ${unseen}`,
-      steady: spec.camera ? base.steady.replace(CAMERA_LOCKED, spec.camera) : base.steady,
+      steady: spec.camera ? cameraOf(base.steady, spec.camera) : base.steady,
     };
   }
   const said = clipEvent(o.event, o.eventMax && o.eventMax > 0 ? o.eventMax : EVENT_MAX);
@@ -418,7 +426,7 @@ export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown
   // (where the camera travels, what is BEHIND them cannot stay "identical … throughout" — told that, two
   //  people walk on the spot: it is the PLACE that stays the same)
   const lock = (note: string): string => (travels ? lockOf(note).replace(/\bbackground\b/g, "place") : lockOf(note));
-  const steady = travels ? base.steady.replace(CAMERA_LOCKED, travels) : base.steady;
+  const steady = travels ? cameraOf(base.steady, travels) : base.steady;
   return {
     ...base,
     look: `${lock(base.look)} ${clip}${eye} ${does}${alive} ${rest} new enters and no new object appears; anything held keeps its exact size and shape.`,
@@ -569,7 +577,7 @@ export function silentRules<T extends ClipNotes>(base: T, o: { staging?: unknown
   //  gibberish, nobody in it — and the next shot grew out of that frame: another train, another man)
   const two = o.keepTwo && !drawn && !sighted ? ` ${KEEP_TWO}` : "";
   const lock = (note: string): string => (travels ? lockOf(note).replace(/\bbackground\b/g, "place") : lockOf(note));
-  const camera = (travels ? base.steady.replace(CAMERA_LOCKED, travels) : base.steady).replace(/\s*(?:The ONLY audio is|Keep ONLY the sung vocal)[\s\S]*$/, "").trim();
+  const camera = (travels ? cameraOf(base.steady, travels) : base.steady).replace(/\s*(?:The ONLY audio is|Keep ONLY the sung vocal)[\s\S]*$/, "").trim();
   return {
     ...base,
     look: `${lock(base.look)} ${move} ${does}${two}${alive} ${rest} new enters and no new object appears; anything held keeps its exact size and shape.`,

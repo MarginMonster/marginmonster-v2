@@ -266,7 +266,7 @@ test("the starter fallback fires only under three words", () => {
 
 test("the fallback is in the one place every unwritten film comes through, and the starter is kept", () => {
   const eng = read("app", "lib", "film-engine.server.ts");
-  assert.ok(eng.includes("import { DRAMA_BRIEF, GENRE_FILMS, backdropsOf, genreLook, genreTemplate, nudgeFor, startLine } from \"./film-genres\";"));
+  assert.ok(eng.includes("import { DRAMA_BRIEF, GENRE_FILMS, backdropsOf, genreLook, genreTemplate, nudgeFor, startLine, worldFor, FANTASY_TODAY } from \"./film-genres\";"));
   const fn = eng.slice(eng.indexOf("export async function previewFilmTreatment("), eng.indexOf("// ---- Assembly"));
   // never an episode (a series decides what happens next from its own recap), and only a story genre has starters
   // (…with nobody else's character in it, since 2026-11-26 — SPEC-S16, tests/character-mark.test.ts)
@@ -396,7 +396,7 @@ test("a new genre's LOOK reaches its ACTED film: its light and colour, no lens �
   for (const k of ["testmovie", "horror", "moral", "kidstv", "", null]) assert.equal(genreLook(k), "", String(k));
   // the engine: the writer of an acted film is told it with every place, and its WHERE example is one of its own places
   const eng = read("app", "lib", "film-engine.server.ts");
-  assert.ok(eng.includes("const lookWords = acted ? genreLook(tmpl.key) : \"\";"));
+  assert.ok(eng.includes("const lookWords = acted ? genreLook(tmpl.key, tmpl.sceneHint) : \"\";"));
   assert.ok(eng.includes("const whereEx = lookWords ? backdropsOf(tmpl.key)[Math.floor(Math.random() * backdropsOf(tmpl.key).length)].where : \"a dim old diner at night, rain on the windows\";"));
   assert.ok(eng.includes("(e.g. \"${whereEx}\"). EVERY shot has one") && eng.includes("${lookWords ? ` Every WHERE says this film's light and time of day in its own words — ${lookWords}.` : \"\"}\\n` +"));
   assert.ok(eng.includes("(lookWords ? `Every place in \"places\" says this film's light and time of day in its own words — ${lookWords}.\\n` : \"\") +"));

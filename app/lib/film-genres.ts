@@ -667,8 +667,35 @@ export function genreTemplate<T extends { key: string; name: string; brief: stri
 /** A NEW GENRE'S LOOK FOR ITS ACTED FILM (2026-11-26): the light and colours of its sceneHint — the words between " — "
  *  and the first ";" — with no lens (the staging frames the two: acted-staging.ts → CAMERA_IS_DEALT). "" for every
  *  other template: Drama's, Horror's, Moral's and the Kids Cartoon's masters stay as they were tuned. */
-export function genreLook(tmplKey: string | null | undefined): string {
+export function genreLook(tmplKey: string | null | undefined, /** the template's own look, where a story's world changed it (worldFor) */ hint?: string | null): string {
   const g = GENRE_FILMS.find((x) => x.key === tmplKey);
   if (!g) return "";
-  return (g.sceneHint.split(" — ")[1] || "").split(";")[0].replace(/,?\s*\ban? \d{2}mm lens\b[^,;]*/g, "").replace(/\s+/g, " ").trim();
+  return ((hint || g.sceneHint).split(" — ")[1] || "").split(";")[0].replace(/,?\s*\ban? \d{2}mm lens\b[^,;]*/g, "").replace(/\s+/g, " ").trim();
+}
+
+/* ───────────────────────── A FANTASY SET TODAY (2026-11-29) ─────────────────────────
+ * The owner: "Fantasy could be based in current times also, don't forget that". The genre was written as ONE world — "an
+ * old world of its own, before engines and electricity" — and since 2026-11-28 every chosen actor in it is re-dressed in
+ * wool and linen. An idea set now (a laundromat, a night bus, a phone that rings from tomorrow) was pulled back into that
+ * old world, or drawn half in each. So the idea is read: when it SAYS today, the film is a fantasy of today — today's real
+ * places and clothes, the same one piece of magic with its price — and nobody is re-dressed. An idea that does not say so
+ * is the old world, as before. */
+const TODAY_WORDS = /\b(?:today|todays|present[- ]day|modern[- ]day|modern|current times|contemporary|nowadays|urban fantasy|(?:19|20)\d{2}|apartment|subway|metro|phones?|smartphone|text message|texts?|cars?|taxi|cab|uber|bus|train station|commuter|office|laundromat|supermarket|grocery store|mall|highway|airport|elevator|high school|college|university|laptop|computer|internet|wi-?fi|online|tv|television|electric(?:ity)?|neon|pizza|coffee shop|gas station|motel|parking (?:lot|garage)|skyscraper|truck|motorcycle|bodega|food truck|vending machine|night shift|convenience store|diner|barista|delivery driver|rideshare|suburbs?|suburban|streetlights?|fridge|microwave|headphones|selfie|app)\b/i;
+/** Does the idea say it happens NOW? */
+export function setToday(topic: string | null | undefined): boolean {
+  return TODAY_WORDS.test(String(topic || "").replace(/[’']/g, ""));
+}
+export const FANTASY_TODAY = {
+  brief: "a short FANTASY film set TODAY, acted: the real world of now — a real street, flat, shop or workplace, everybody in today's ordinary clothes — with ONE piece of magic in it, and that magic has a PRICE, which is said. The magic is seen only through what it does to ordinary things (a lift that opens on the wrong floor, a vending machine that gives what you need and not what you paid for), never as glow, sparks, beams or light. Say every place as the real place of today it is, because the pictures are drawn from those words. It ends on the price being paid, or refused",
+  narrated: "a short NARRATED FANTASY TALE set TODAY — the real world of now, its real streets, flats and shops, with ONE piece of magic in it that has a price, seen through what it does to ordinary things and never as glow or sparks; it ends on the price being paid, or refused",
+  sceneHint: `a photorealistic live-action film scene from a fantasy film set today, shot on real locations — the real light of the place (window daylight, street lamps or shop fluorescents), a 35mm lens, ordinary colours a little muted, today's everyday clothes and things that have been used, no visual effects and nothing that glows; ${NOTHING_TO_READ}`,
+} as const;
+/** The template FOR THIS IDEA: a genre whose world is its own, given an idea set today, is that genre in today's world —
+ *  its brief and its look change (its told brief where it is asked for: film-engine.server.ts), and it is no longer `ownWorld` (the writer is told today's real world,
+ *  nobody is re-dressed). Every other template, and every other idea, comes back as it is. */
+export function worldFor<T extends { key: string; brief: string; sceneHint: string; ownWorld?: boolean }>(tmpl: T, topic: string | null | undefined): T {
+  if (!tmpl.ownWorld || tmpl.key !== "fantasy" || !setToday(topic)) return tmpl;
+  const out: T = { ...tmpl, brief: FANTASY_TODAY.brief, sceneHint: FANTASY_TODAY.sceneHint };
+  delete out.ownWorld;
+  return out;
 }
