@@ -227,10 +227,11 @@ export const DRAWN_NO_WRITING = "no on-screen text and NO lettering anywhere in 
  *  a profile-picture cartoon; every frame of the film is drawn from them). */
 export const DRAWN_DESIGN = "A feature anime's character design: clean, confident ink lines of varying weight, stylised angular features, large expressive anime eyes with drawn highlights, hair in bold shaped locks with cel highlights, two-tone cel shading with crisp shadow shapes and a rim light — never a flat vector avatar, never a western cartoon or a caricature.";
 /** …and how one of OUR actors becomes a character of it: their photo, redrawn once per film in its style. */
-export function drawnCastPortrait(o: { lead: string; look: string; /** THE OUTFIT SWITCH (2026-11-29): what the story dresses them in — said, they wear it; unsaid, the photo's own clothes */ wear?: string | null }): string {
+export function drawnCastPortrait(o: { lead: string; look: string; /** THE OUTFIT SWITCH (2026-11-29): what the story dresses them in — said, they wear it; unsaid, the photo's own clothes */ wear?: string | null; /** their hair, read off the photo in words (a picture model keeps what it is TOLD) */ hair?: string | null }): string {
+  const hair = oneLine(o.hair || "").replace(/[\s.]+$/, "").slice(0, 140);
   const wear = oneLine(o.wear || "").replace(/^(?:wearing|dressed in|in)\s+/i, "").replace(/[\s,;.]+$/, "");
   const clothes = wear ? `and DRESSED FOR THIS FILM in ${wear} — never the clothes of the photo` : "and EXACTLY the clothes of the photo — the same garments in the same colours, nothing added and nothing swapped";
-  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair — its colour, its length, its fringe or parting, and its TEXTURE: straight hair stays straight, wavy stays wavy, curls stay curls — the same face shape, skin tone, facial hair, apparent age and build, ${clothes} — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} ${DRAWN_DESIGN} No text, no watermark.`;
+  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair — its colour, its length, its fringe or parting, and its TEXTURE: straight hair stays straight, wavy stays wavy, curls stay curls — the same face shape, skin tone, facial hair, apparent age and build, ${clothes} — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ${hair ? `Their hair, exactly: ${hair}. ` : ""}ONE character only, seen from the waist up — no legs, no feet and no floor in the picture — standing upright, turned three-quarters toward us, a calm closed-mouth face, a plain soft background. True adult proportions, the head its real size on the shoulders: never chibi, never super-deformed, never a big-headed mascot. ${DRAWN_FLAT} ${DRAWN_DESIGN} No text, no watermark.`;
 }
 
 /* ───────────────────────── AN ANIME IS CUT IN SINGLES (2026-11-29) ─────────────────────────
@@ -2611,7 +2612,12 @@ export function parseWorldWardrobe(text: string | null | undefined, names: strin
     const HEAD = /\b(?:hat|hood|hooded|headcloth|head-?scarf|kerchief|veil|wimple|coif|bonnet|cap|circlet)\b/i;
     const bare = HEAD.test(said) ? said.split(/,\s*(?:and\s+)?|\s+and\s+/).filter((part) => !HEAD.test(part)).join(", ") : said;
     if (bare.length < 16) continue;
-    out[key] = bare.charAt(0).toLowerCase() + bare.slice(1);
+    // (…and GARMENTS only: "bare feet on worn wooden boards" put a floor and a whole body into a waist-up portrait —
+    //  "What the Student Laid Down", 2026-11-29)
+    const NOT_WORN = /\b(?:bare ?feet|barefoot(?:ed)?|bare-footed|floor|floorboards?|boards|ground|gripping|standing|kneeling|holding|carrying|clutching)\b/i;
+    const worn = NOT_WORN.test(bare) ? bare.split(/,\s*(?:and\s+)?|\s+and\s+/).filter((part) => !NOT_WORN.test(part)).join(", ") : bare;
+    if (worn.length < 16) continue;
+    out[key] = worn.charAt(0).toLowerCase() + worn.slice(1);
   }
   return out;
 }

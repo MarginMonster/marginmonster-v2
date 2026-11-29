@@ -4910,9 +4910,9 @@ export async function renderTwoPanelShotReverse(opts: { roomRefUrl?: string | nu
 /** ONE OF OUR ACTORS, DRAWN (an acted anime, 2026-11-28 — acted-staging.ts → drawnCastPortrait): their photo redrawn
  *  once as a character of the film's style; that drawing is their reference in every picture of the film. A photo put
  *  into a drawn scene comes out pasted in. On the good model, the everyday one if it will not; null = keep the photo. */
-export async function renderDrawnCastPortrait(opts: { photoUrl: string; lead: string; look: string; /** THE OUTFIT SWITCH: what the story dresses them in (unsaid: the photo's own clothes) */ wear?: string | null }): Promise<string | null> {
+export async function renderDrawnCastPortrait(opts: { photoUrl: string; lead: string; look: string; /** THE OUTFIT SWITCH: what the story dresses them in (unsaid: the photo's own clothes) */ wear?: string | null; /** their hair in words, read off the photo */ hair?: string | null }): Promise<string | null> {
   if (!process.env.REPLICATE_API_TOKEN || !opts.photoUrl) return null;
-  const prompt = drawnCastPortrait({ lead: opts.lead, look: opts.look, wear: opts.wear });
+  const prompt = drawnCastPortrait({ lead: opts.lead, look: opts.look, wear: opts.wear, hair: opts.hair });
   for (const m of [STORY_MODEL, STORY_LAST_MODEL]) {
     try {
       const url = await repRun(m, storyPictureInput(m, { prompt, refs: [opts.photoUrl], aspect: "9:16" }), 150_000);

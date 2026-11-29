@@ -9,7 +9,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { drawnCastPortrait, madeOfNote } from "../app/lib/acted-staging.ts";
+import { drawnCastPortrait, madeOfNote, parseWorldWardrobe } from "../app/lib/acted-staging.ts";
 
 const eng = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8").split("\r\n").join("\n");
 
@@ -36,6 +36,21 @@ test("the drawn portrait keeps the hair's texture", () => {
   assert.ok(p.includes("straight hair stays straight, wavy stays wavy, curls stay curls"));
 });
 
+test("a wardrobe names garments only — never feet, a floor, or what a hand does", () => {
+  const w = parseWorldWardrobe("Mei: black cotton gi top, grey practice pants, bare feet gripping the floor\nOmar: grey linen shirt, faded indigo trousers, bare feet on worn wooden boards", ["MEI", "OMAR"], true);
+  assert.equal(w.mei, "black cotton gi top, grey practice pants");
+  assert.equal(w.omar, "grey linen shirt, faded indigo trousers");
+});
+
+test("the portrait is told the hair in words, waist-up, with true proportions", () => {
+  const p = drawnCastPortrait({ lead: "L ", look: "look", hair: "long straight black hair, parted in the middle." });
+  assert.ok(p.includes("Their hair, exactly: long straight black hair, parted in the middle. ONE character only"));
+  assert.ok(p.includes("no legs, no feet and no floor in the picture"));
+  assert.ok(p.includes("never chibi, never super-deformed"));
+  assert.ok(!drawnCastPortrait({ lead: "L ", look: "look" }).includes("Their hair, exactly"));
+  assert.ok(eng.includes("const hair = photo ? await hairInWords(photo) : \"\";"));
+});
+
 test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
   assert.ok(eng.includes("const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);"));
   assert.ok(eng.includes("action = [action, madeOf].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
@@ -43,6 +58,7 @@ test("the engine says it beside every picture, looks at the portrait, and gives 
   assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
   assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");
   assert.ok(eng.includes("if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {"));
+  assert.ok(eng.includes("look: tmpl.sceneHint, hair, wear: wornBy[k] })"));
   assert.ok(eng.includes("for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {"));
   assert.ok(eng.includes("attempt >= (drawn ? 3 : 2)"));
 });

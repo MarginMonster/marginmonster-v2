@@ -792,6 +792,14 @@ export async function generateTestMovie(opts: {
       console.log(`[testmovie] dressed for the story (${today ? "today" : "its own world"}) — ${dressable.map((c) => `${c.name.trim()}: ${wornBy[nameKey(c.name)]}`).join(" | ").slice(0, 400)}`);
     } else if (!dressFor) console.log(`[testmovie] outfits kept — each chosen actor wears what their picture wears`);
   }
+  /** their hair, in words read off the photo — said to the drawing ("" when it cannot be read: the drawing is asked as before) */
+  const hairInWords = async (photo: string): Promise<string> => {
+    try {
+      const { anthropicVision } = await import("./anthropic.server");
+      const v = String((await anthropicVision("Describe ONLY this person's hair and facial hair, in at most 16 words: its length, whether it is straight, wavy or curly, its colour, how it is parted or swept, and any beard or moustache. No other words.", [photo], { maxTokens: 50 })) || "").replace(/\s+/g, " ").trim();
+      return v.length >= 8 && v.length <= 160 ? v : "";
+    } catch { return ""; }
+  };
   const drawnHairIsTheirs = async (photo: string, drawing: string | undefined): Promise<boolean> => {
     if (!drawing) return true;
     try {
@@ -807,13 +815,14 @@ export async function generateTestMovie(opts: {
       let img = castLooks[`@drawn:${k}`] || "";
       if (!img) {
         const photo = abs(c.faceUrl);
-        try { img = (photo && (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, wear: wornBy[k] }))) || ""; } catch { img = ""; }
+        const hair = photo ? await hairInWords(photo) : "";
+        try { img = (photo && (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, hair, wear: wornBy[k] }))) || ""; } catch { img = ""; }
         // (LOOKED AT against the photo — Mei's straight hair was drawn wavy in "The Hour She Named": one redraw, the
         //  second kept either way; a look that cannot be taken never costs the portrait)
         if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {
           console.log(`[testmovie] ${c.name.trim()}'s drawing does not have their hair — drawn again`);
           let again = "";
-          try { again = (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, wear: wornBy[k] })) || ""; } catch { again = ""; }
+          try { again = (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, hair, wear: wornBy[k] })) || ""; } catch { again = ""; }
           if (again) img = again;
         }
         console.log(`[testmovie] ${c.name.trim()} drawn in the film's style: ${img ? "yes" : "NO — their photo is used"}`);
