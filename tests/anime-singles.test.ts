@@ -77,7 +77,7 @@ test("a drawn two-shot's prompt FITS with its acting and its style in it (the li
 
 test("the engine: a single is drawn first, cut straight, told what a single is told — and the place is always cut from a frame that has both", () => {
   const eng = read("app", "lib", "film-dialogue.server.ts");
-  const at = eng.indexOf("if (!seedAbs && drawn && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted");
+  const at = eng.indexOf("if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted");
   assert.ok(at > 0 && at < eng.indexOf("if (tr === \"location\") {\n        seedAbs = abs(master.url); sinceAnchor = 0;"));
   assert.ok(eng.includes("seedAbs = abs(pic); single = true; soloRun++; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);"));
   assert.ok(eng.includes("sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,"));

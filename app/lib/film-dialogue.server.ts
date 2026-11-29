@@ -67,7 +67,7 @@ import { castThreat } from "./dialogue-cast";
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
 import { animeStyleOf, drawnLead } from "./anime-styles";
-import { drawnOverShoulderPicture } from "./acted-staging";
+import { drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture } from "./acted-staging";
 import { SOLO_ANGLES, SOLO_LOOK, SOLO_LOOK_TIGHT, TODAY_WARDROBE_FALLBACK, WORLD_WARDROBE_FALLBACK, dressedLook, dressesCast, drawnSoloPicture, drawnTalk, drawnTwoShotPicture, outfitMode, parseWorldWardrobe, soloShot, soloTalk, worldWardrobeAsk } from "./acted-staging";
 import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureInput } from "./story-picture";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED — the one look (2026-11-25, stream S8: clothed.server.ts → keepClothed)
@@ -1819,11 +1819,17 @@ export async function generateTestMovie(opts: {
     // not come leaves the shot to be made as the two of them, as before.
     let single = false;
     let overShoulder = false;
+    // A PHOTOREAL FILM IS CUT TOO: two real people, each with a photo, in a photoreal format — never a cartoon cast, a
+    // creature in the cast, or a format that is not photographed (`ACTED_CUTS=off` puts every such film back to one take)
+    const photoCuts = !drawn && process.env.ACTED_CUTS !== "off" && isTwoHander && !castHasCreature && /photoreal/i.test(tmpl.sceneHint || "")
+      && !!faceFor(spkA) && !!faceFor(spkB) && !creatureNamed(spkA) && !creatureNamed(spkB) && castActors.every((c) => !c.kind || c.kind === "person");
     const otherOf = [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
-    if (!seedAbs && drawn && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted
+    if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted
       && soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === "location", event: eventAt(i), other: otherOf, solosBefore: soloRun })) {
       const soloAsk = () => renderDrawnShot({
-        prompt: drawnSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), design: !!faceFor(speaker), comp }) + (madeOf ? ` ${madeOf}` : ""),
+        prompt: (drawn
+          ? drawnSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), design: !!faceFor(speaker), comp })
+          : filmSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), face: !!faceFor(speaker) })) + (madeOf ? ` ${madeOf}` : ""),
         sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,
       });
       let pic = await removeLetterbox(await soloAsk());
@@ -1838,6 +1844,21 @@ export async function generateTestMovie(opts: {
       } else console.error(`[testmovie] shot ${i + 1}: the single's picture did not come — the shot is the two of them`);
     }
     if (!single) soloRun = 0;
+    // …and OVER THE SHOULDER in a photoreal film: a mid-film line that is not a single, every other one — the speaker's
+    // face to us. (A drawn film's is drawn below, where its new angles are; a photoreal film otherwise runs on from
+    // the last frame, so its cut is made here.) A picture that will not come leaves the shot as it always was.
+    const photoOverSide = sideFor(speaker || "");
+    if (!seedAbs && !single && photoCuts && master?.url && !silent && !turnB && !!speaker && !!otherOf && !revealed && !sighted && tr !== "location"
+      && i > 0 && i < treatment.scenes.length - 1 && (photoOverSide === "left" || photoOverSide === "right") && overCount++ % 2 === 0) {
+      const pic = await removeLetterbox(await renderDrawnShot({
+        prompt: filmOverShoulderPicture({ where: whereAt[i], speaker, speakerSide: photoOverSide, other: otherOf, face: !!faceFor(speaker), kept: [keptSo, madeOf].filter(Boolean).join(" ") }),
+        sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,
+      }));
+      if (pic) {
+        seedAbs = abs(pic); overShoulder = true; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);
+        console.log(`[testmovie] shot ${i + 1}: over ${otherOf}'s shoulder — ${speaker}'s face to us (photographed)`);
+      } else console.error(`[testmovie] shot ${i + 1}: the over-the-shoulder picture did not come — the shot runs on as before`);
+    }
     if (!seedAbs && master?.url) {
       if (tr === "location") {
         seedAbs = abs(master.url); sinceAnchor = 0; if (i > 0) softSeams.add(i);

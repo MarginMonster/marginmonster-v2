@@ -9,7 +9,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { drawnCastPortrait, drawnOverShoulderPicture, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
+import { FILM_CUT_LOOK, drawnCastPortrait, drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
 
 const eng = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8").split("\r\n").join("\n");
 
@@ -65,10 +65,23 @@ test("over the shoulder: the speaker faces us, the listener is a shoulder at the
   assert.ok(eng.includes("i < treatment.scenes.length - 1 && overCount++ % 2 === 0;"), "never the last shot; every other one");
 });
 
+test("a photoreal film is cut too: a single and an over-the-shoulder, as frames of the same live-action film", () => {
+  const s = filmSoloPicture({ name: "VALENTINA", angle: "a close-up of {N} alone, from the chest up", side: "left", face: true });
+  assert.ok(s.startsWith("A frame from the SAME live-action film as reference image 1: a close-up of VALENTINA alone"));
+  assert.ok(s.includes("not the photo's smile") && s.includes("NOBODY ELSE is in the frame") && s.endsWith(FILM_CUT_LOOK));
+  assert.ok(s.includes("looking off toward the right edge"));
+  const o = filmOverShoulderPicture({ where: "a laundromat", speaker: "TUNDE", speakerSide: "right", other: "VALENTINA", face: true });
+  assert.ok(o.includes("at the LEFT edge of the frame. TUNDE is on the RIGHT, turned to FACE the camera"));
+  assert.ok(!/drawn|anime|cel/i.test(s + o), "nothing drawn is asked of a photographed film");
+  assert.ok(eng.includes("const photoCuts = !drawn && process.env.ACTED_CUTS !== \"off\" && isTwoHander && !castHasCreature && /photoreal/i.test(tmpl.sceneHint || \"\")"));
+  assert.ok(eng.includes("castActors.every((c) => !c.kind || c.kind === \"person\")"), "never a cartoon cast");
+  assert.ok(eng.includes("if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url"));
+});
+
 test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
   assert.ok(eng.includes("const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);"));
   assert.ok(eng.includes("action = [action, madeOf].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
-  assert.ok(eng.includes("comp }) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
+  assert.ok(eng.includes("face: !!faceFor(speaker) })) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
   assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
   assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");
   assert.ok(eng.includes("if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {"));
