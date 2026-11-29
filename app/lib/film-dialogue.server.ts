@@ -1251,13 +1251,15 @@ export async function generateTestMovie(opts: {
   // the last frame of the shot before it, the same instant (SAME_INSTANT), the two on the same sides, both faces to us —
   // and cut straight, as an anime is cut. A live-action film chains exactly as it did.
   const DRAWN_ANGLES = [
-    "a close two-shot from a low angle, both faces large in the frame",
-    "a wide shot that shows the whole place around the two of them, the two smaller in it",
-    "a medium two-shot with the camera nearer to whoever is on the left, that one large in the frame and the other a little smaller beyond, both faces seen",
-    "a dramatic close two-shot from slightly above, the light of the place strong on their faces",
-    "a medium two-shot with the camera nearer to whoever is on the right, that one large in the frame and the other a little smaller beyond, both faces seen",
+    // (framings only — "The Sword She Kept": "a low angle" and "nearer to whoever is on the left" drew a standing man KNEELING,
+    //  on the other side of her. The camera comes closer, backs off, or steps a little to one side; nobody is re-posed.)
+    "a closer two-shot of the same two, framed from the chest up, both faces large in the frame",
+    "a wider shot of the same two from farther back, more of the place seen around them",
+    "a two-shot of the same two with the camera stepped a little to the left, at their eye height",
+    "a close two-shot of the same two, framed from the shoulders up, the light of the place strong on their faces",
+    "a two-shot of the same two with the camera stepped a little to the right, at their eye height",
   ];
-  const DRAWN_SAME = " Drawn in exactly the hand-drawn 2D anime style of the reference picture — the same linework, the same colours, the same character designs; both faces turned toward us; no lettering anywhere.";
+  const DRAWN_SAME = " Drawn in exactly the hand-drawn 2D anime style of the reference picture — the same linework, the same colours, the same character designs; both faces turned toward us; no lettering anywhere. Nobody has knelt, crouched, sat down, stood up or changed sides: each is exactly as tall in the frame beside the other as in the reference picture, whoever is on the left still on the left.";
   let anchorCount = 0;
   const softSeams = new Set<number>();
   // …and the seams that are a STRAIGHT CUT: a cut to another place, and a horror film's reveal

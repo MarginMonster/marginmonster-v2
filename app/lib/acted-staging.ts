@@ -342,7 +342,7 @@ export function sceneEvent(visuals: ReadonlyArray<string | null | undefined>, pl
 const HOLDS = /(?:;\s*)?(?:The speakers hold their places|[Nn]obody moves except)/;
 const CAMERA_LOCKED = "The camera stays LOCKED and level";
 /** A staging's own camera takes the place of the locked one — or, in an acted anime, of its glide (clip-prompt.ts). */
-export const DRAWN_CAMERA_LEAD = "The camera glides the way an anime film's does: ONE slow, smooth push-in toward whoever is speaking"; // (word for word clip-prompt.ts's: this file imports nothing)
+export const DRAWN_CAMERA_LEAD = "The camera glides the way an anime film's does: ONE slow, slight push-in toward the middle of the picture, everybody staying whole inside the frame"; // (word for word clip-prompt.ts's: this file imports nothing)
 const cameraOf = (steady: string, camera: string): string => (steady.includes(CAMERA_LOCKED) ? steady.replace(CAMERA_LOCKED, camera) : steady.replace(DRAWN_CAMERA_LEAD, camera));
 /** How the one thing that happens in a shot is introduced to the engine. */
 const EVENT_LEAD = "As the line is spoken, this happens once:";
