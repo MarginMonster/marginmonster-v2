@@ -67,6 +67,7 @@ import { castThreat } from "./dialogue-cast";
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
 import { animeStyleOf, drawnLead } from "./anime-styles";
+import { drawnOverShoulderPicture } from "./acted-staging";
 import { SOLO_ANGLES, SOLO_LOOK, SOLO_LOOK_TIGHT, TODAY_WARDROBE_FALLBACK, WORLD_WARDROBE_FALLBACK, dressedLook, dressesCast, drawnSoloPicture, drawnTalk, drawnTwoShotPicture, outfitMode, parseWorldWardrobe, soloShot, soloTalk, worldWardrobeAsk } from "./acted-staging";
 import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureInput } from "./story-picture";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED — the one look (2026-11-25, stream S8: clothed.server.ts → keepClothed)
@@ -1350,6 +1351,8 @@ export async function generateTestMovie(opts: {
   let twoFrame: string | undefined;
   let soloRun = 0;
   let soloCount = 0;
+  /** (how many of the film's two-shots could have gone over the shoulder — every other one does) */
+  let overCount = 0;
   const comp = aspect === "16:9" ? "wide cinematic landscape composition" : aspect === "1:1" ? "balanced square composition" : "vertical composition";
   const softSeams = new Set<number>();
   // …and the seams that are a STRAIGHT CUT: a cut to another place, and a horror film's reveal
@@ -1815,6 +1818,7 @@ export async function generateTestMovie(opts: {
     // film's last, a moment that passes between the two, an exchange, or a third single in a row. A picture that will
     // not come leaves the shot to be made as the two of them, as before.
     let single = false;
+    let overShoulder = false;
     const otherOf = [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
     if (!seedAbs && drawn && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted
       && soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === "location", event: eventAt(i), other: otherOf, solosBefore: soloRun })) {
@@ -1862,7 +1866,15 @@ export async function generateTestMovie(opts: {
         const now = stagingOf(master) ? clipEvent(eventAt(i), 110) : "";
         // (a moment that is a sound from out of sight is HEARD, not drawn — acted-staging.ts → HEARD_NOT_DRAWN)
         const unheard = now && heardIn(eventAt(i), [spkA, spkB, ...peopleNames])?.unseen ? ` ${HEARD_NOT_DRAWN}` : "";
-        const reangled = await removeLetterbox(drawn ? await renderDrawnShot({
+        // OVER THE SHOULDER: a mid-film two-shot with a speaker, every other one — the speaker's face to us, the listener
+        // a shoulder at their own edge (never the film's last shot: that is the close one of the two of them)
+        const overSide = sideFor(speaker || "");
+        overShoulder = drawn && !!speaker && !!otherOf && (overSide === "left" || overSide === "right") && !silent && !turnB && i < treatment.scenes.length - 1 && overCount++ % 2 === 0;
+        if (overShoulder) console.log(`[testmovie] shot ${i + 1}: over ${otherOf}'s shoulder — ${speaker}'s face to us`);
+        const reangled = await removeLetterbox(overShoulder ? await renderDrawnShot({
+          prompt: drawnOverShoulderPicture({ where: whereAt[i], speaker: speaker!, speakerSide: overSide as "left" | "right", other: otherOf, kept: [keptSo, madeOf].filter(Boolean).join(" "), comp }),
+          sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker!)], aspect,
+        }) : drawn ? await renderDrawnShot({
           prompt: drawnTwoShotPicture({ where: whereAt[i], angle: ang, left: master.aOnLeft ? spkA : spkB, right: master.aOnLeft ? spkB : spkA, now: now && !prevFrameUrl ? `${now}${unheard}` : "", kept: [keptSo, madeOf].filter(Boolean).join(" "), comp }),
           sceneUrl: abs(prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(spkA), faceFor(spkB)], aspect,
         }) : await renderSceneSeedChained(
@@ -2140,7 +2152,8 @@ export async function generateTestMovie(opts: {
     // Advance the seamless chain: the trimmed clip's ACTUAL last frame seeds the next.
     prevFrameUrl = (await extractLastFrame(outPath)) || undefined;
     // (a SINGLE's last frame has one of them in it: the next picture of the place is cut from the last frame that had both)
-    if (single) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;
+    // (…and a shot from over a shoulder hands on the last picture that had BOTH faces, as a single does)
+    if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;
     // (never out of a WORDLESS shot of a film that is not horror: what it ended on may not hold the two at all, so the
     //  next shot starts again from its place's own picture, the two as the film first showed them)
     // (2026-11-28, the owner, of the cut that made: "a pretty rough transition" · "Transitions MUST be perfect" — so the

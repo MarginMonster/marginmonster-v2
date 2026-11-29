@@ -81,11 +81,11 @@ test("the engine: a single is drawn first, cut straight, told what a single is t
   assert.ok(at > 0 && at < eng.indexOf("if (tr === \"location\") {\n        seedAbs = abs(master.url); sinceAnchor = 0;"));
   assert.ok(eng.includes("seedAbs = abs(pic); single = true; soloRun++; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);"));
   assert.ok(eng.includes("sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,"));
-  assert.ok(eng.includes("if (single) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"));
+  assert.ok(eng.includes("if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"));
   assert.ok(eng.includes("if (single) chainStaging = null;"));
   assert.ok(eng.includes("playRules = { ...rules, look: SOLO_LOOK, lookTight: SOLO_LOOK_TIGHT, lookShort: SOLO_LOOK_TIGHT };"));
   // a drawn two-shot from a new camera is asked whole, of the good model; a photographed film's is as it was
-  assert.ok(eng.includes("const reangled = await removeLetterbox(drawn ? await renderDrawnShot({\n          prompt: drawnTwoShotPicture({"));
+  assert.ok(eng.includes("}) : drawn ? await renderDrawnShot({\n          prompt: drawnTwoShotPicture({"));
   const img = read("app", "lib", "image-generation.server.ts");
   const fn = img.slice(img.indexOf("export async function renderDrawnShot("), img.indexOf("// SIDE-BY-SIDE TWO-SHOT"));
   assert.ok(fn.includes("for (const m of [STORY_MODEL, STORY_LAST_MODEL])") && !fn.includes(".slice(0, 440)"));

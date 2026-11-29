@@ -9,7 +9,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { drawnCastPortrait, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
+import { drawnCastPortrait, drawnOverShoulderPicture, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
 
 const eng = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8").split("\r\n").join("\n");
 
@@ -56,6 +56,13 @@ test("a single is looked at — one person — and a drawn film's new angle is d
   assert.ok(eng.includes("still not alone — the shot is the two of them"));
   assert.ok(eng.includes("} else if (tr === \"angle\" && !(drawn && i > 0)) {"));
   assert.ok(eng.includes("(drawn && i > 0 && (!!prevFrameUrl || tr === \"angle\"))"));
+});
+
+test("over the shoulder: the speaker faces us, the listener is a shoulder at their own edge, sides kept", () => {
+  const p = drawnOverShoulderPicture({ where: "a dojo", speaker: "OMAR", speakerSide: "left", other: "MEI", comp: "c" });
+  assert.ok(p.includes("of MEI we see only the back of the head and one shoulder"));
+  assert.ok(p.includes("at the RIGHT edge of the frame. OMAR is on the LEFT, turned to FACE the camera"));
+  assert.ok(eng.includes("i < treatment.scenes.length - 1 && overCount++ % 2 === 0;"), "never the last shot; every other one");
 });
 
 test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
