@@ -230,7 +230,7 @@ export const DRAWN_DESIGN = "A feature anime's character design: clean, confiden
 export function drawnCastPortrait(o: { lead: string; look: string; /** THE OUTFIT SWITCH (2026-11-29): what the story dresses them in — said, they wear it; unsaid, the photo's own clothes */ wear?: string | null }): string {
   const wear = oneLine(o.wear || "").replace(/^(?:wearing|dressed in|in)\s+/i, "").replace(/[\s,;.]+$/, "");
   const clothes = wear ? `and DRESSED FOR THIS FILM in ${wear} — never the clothes of the photo` : "and EXACTLY the clothes of the photo — the same garments in the same colours, nothing added and nothing swapped";
-  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair (its colour, length and style), the same face shape, skin tone, facial hair, apparent age and build, ${clothes} — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} ${DRAWN_DESIGN} No text, no watermark.`;
+  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair — its colour, its length, its fringe or parting, and its TEXTURE: straight hair stays straight, wavy stays wavy, curls stay curls — the same face shape, skin tone, facial hair, apparent age and build, ${clothes} — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} ${DRAWN_DESIGN} No text, no watermark.`;
 }
 
 /* ───────────────────────── AN ANIME IS CUT IN SINGLES (2026-11-29) ─────────────────────────
@@ -1703,6 +1703,20 @@ export function deedOf(event: string | null | undefined, names: ReadonlyArray<st
   // (words that are ONLY a sound, a look or a walk are not a deed; a deed beside one still is)
   if (NOT_A_DEED.test(ev) && !DEED_VERB.test(ev.replace(NOT_A_DEED, " "))) return null;
   return { words: ev, by };
+}
+/** WHAT A THING IS MADE OF (2026-11-29). "The Hour She Named" was about a WOODEN practice sword, and every closer picture
+ *  drew a real sheathed blade: a picture model draws the finest version of a noun unless it is told. The story's own words
+ *  name the material; said once, beside every picture of the film. "" = the story names none. */
+const MADE_OF = /\b(wooden|bamboo|paper|cardboard|plastic|foam|rubber|toy|practice|training)\s+([a-z]{3,16})\b/gi;
+const NOT_A_THING = /^(?:and|with|for|the|that|this|room|floor|hall|yard|ground|session|match|day|night|time|deck|porch|steps?|stairs?|bridge|gate|door|wall|table|bench|house|shed|fence|pier|dock)$/i;
+export function madeOfNote(texts: ReadonlyArray<string | null | undefined>): string {
+  const seen = new Map<string, string>();
+  for (const t of texts) for (const m of oneLine(t).matchAll(MADE_OF)) {
+    const adj = m[1].toLowerCase(), noun = m[2].toLowerCase();
+    if (NOT_A_THING.test(noun) || seen.has(noun) || seen.size >= 2) continue;
+    seen.set(noun, adj);
+  }
+  return [...seen].map(([noun, adj]) => `The ${adj} ${noun} is plainly a ${adj.toUpperCase()} one wherever it is seen — the same one each time, never a real, metal or finer one.`).join(" ");
 }
 /** THE PICTURE OF IT DONE — an edit of the shot's own start picture, a few seconds later. */
 export function deedPicture(o: { deed: string; sides?: ReadonlyArray<{ name: string; side: string }>; kept?: string | null; outdoors?: boolean }): string {

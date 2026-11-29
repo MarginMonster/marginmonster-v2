@@ -65,7 +65,7 @@ import { figureGenre, figurePortrait, storyFigure } from "./acted-staging";
 import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
-import { changePicture, deedEndLine, deedOf, deedPicture } from "./acted-staging";
+import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
 import { animeStyleOf, drawnLead } from "./anime-styles";
 import { SOLO_ANGLES, SOLO_LOOK, SOLO_LOOK_TIGHT, TODAY_WARDROBE_FALLBACK, WORLD_WARDROBE_FALLBACK, dressedLook, dressesCast, drawnSoloPicture, drawnTalk, drawnTwoShotPicture, outfitMode, parseWorldWardrobe, soloShot, soloTalk, worldWardrobeAsk } from "./acted-staging";
 import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureInput } from "./story-picture";
@@ -792,6 +792,14 @@ export async function generateTestMovie(opts: {
       console.log(`[testmovie] dressed for the story (${today ? "today" : "its own world"}) — ${dressable.map((c) => `${c.name.trim()}: ${wornBy[nameKey(c.name)]}`).join(" | ").slice(0, 400)}`);
     } else if (!dressFor) console.log(`[testmovie] outfits kept — each chosen actor wears what their picture wears`);
   }
+  const drawnHairIsTheirs = async (photo: string, drawing: string | undefined): Promise<boolean> => {
+    if (!drawing) return true;
+    try {
+      const { anthropicVision } = await import("./anthropic.server");
+      const v = await anthropicVision("Image 1 is a photo of a person. Image 2 is a drawing made of that person. Is the HAIR in the drawing the same as in the photo — the same length, the same texture (straight stays straight, wavy stays wavy, curly stays curly) and the same colour — and are the skin tone, any glasses and any facial hair the same? Ignore the drawing style and the clothes. Answer YES or NO and nothing else.", [photo, drawing], { maxTokens: 4 });
+      return !/^\s*no\b/i.test(v || "");
+    } catch { return true; }
+  };
   if (drawn) {
     for (const c of castActors) {
       const k = nameKey(c.name);
@@ -800,6 +808,14 @@ export async function generateTestMovie(opts: {
       if (!img) {
         const photo = abs(c.faceUrl);
         try { img = (photo && (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, wear: wornBy[k] }))) || ""; } catch { img = ""; }
+        // (LOOKED AT against the photo — Mei's straight hair was drawn wavy in "The Hour She Named": one redraw, the
+        //  second kept either way; a look that cannot be taken never costs the portrait)
+        if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {
+          console.log(`[testmovie] ${c.name.trim()}'s drawing does not have their hair — drawn again`);
+          let again = "";
+          try { again = (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, wear: wornBy[k] })) || ""; } catch { again = ""; }
+          if (again) img = again;
+        }
         console.log(`[testmovie] ${c.name.trim()} drawn in the film's style: ${img ? "yes" : "NO — their photo is used"}`);
         if (img) { castLooks[`@drawn:${k}`] = img; delete castLooks[k]; }
       }
@@ -1037,9 +1053,10 @@ export async function generateTestMovie(opts: {
     let url: string | null = null;
     let drawnAs: ActedStaging | undefined;
     let castOk = true;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    // (a DRAWN film gets a fourth try: its opening picture stood Mei with her back to us after two looks — "The Hour She Named")
+    for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {
       const staging = attempt === 2 && !url ? undefined : dealt;
-      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
+      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action: [action, madeOf].filter(Boolean).join(" ") || undefined, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
       if (!tryUrl) continue;
@@ -1057,7 +1074,7 @@ export async function generateTestMovie(opts: {
         if (!there) castOk = false;
       }
       // (…and both of their faces are toward us: looked at on the first two tries — the last is kept either way)
-      const facesOk = !castOk || attempt >= 2 || (castHasCreature && !drawn) ? true : await bothFacesSeen(abs(tryUrl));
+      const facesOk = !castOk || attempt >= (drawn ? 3 : 2) || (castHasCreature && !drawn) ? true : await bothFacesSeen(abs(tryUrl));
       if (castOk && facesOk) break;
       if (!facesOk) { console.log(`[testmovie] master two-shot try ${attempt + 1}: somebody's face is turned away from the camera — redrawing`); continue; }
       console.log(`[testmovie] master two-shot try ${attempt + 1}: a cast member doesn't match their photo — redrawing`);
@@ -1159,6 +1176,9 @@ export async function generateTestMovie(opts: {
    *  earlier scene's in the same place (acted-staging.ts → sceneEvent). "" = nothing is said to happen.
    *  (Against each scene's OWN `where`, not whereAt: with no place named at all, whereAt borrows the first
    *  scene's words — and they would then look like "only the place's name".) */
+  /** what the story's things are made of (acted-staging.ts → madeOfNote): said beside every picture */
+  const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);
+  if (madeOf) console.log(`[testmovie] made of — ${madeOf.slice(0, 200)}`);
   const eventAt = (i: number): string => (treatment.events ? sceneEvent(scenesArr.map((s) => s.visual), scenesArr.map((_, j) => locKeyAt(j)), scenesArr.map((s) => s.where || ""), i) : "");
 
   // 3) Veo DIALOGUE clips (sequential) — see the design notes atop this file: one
@@ -1779,7 +1799,7 @@ export async function generateTestMovie(opts: {
     if (!seedAbs && drawn && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted
       && soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === "location", event: eventAt(i), other: otherOf, solosBefore: soloRun })) {
       const pic = await removeLetterbox(await renderDrawnShot({
-        prompt: drawnSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), design: !!faceFor(speaker), comp }),
+        prompt: drawnSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), design: !!faceFor(speaker), comp }) + (madeOf ? ` ${madeOf}` : ""),
         sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,
       }));
       if (pic) {
@@ -1816,7 +1836,7 @@ export async function generateTestMovie(opts: {
         // (a moment that is a sound from out of sight is HEARD, not drawn — acted-staging.ts → HEARD_NOT_DRAWN)
         const unheard = now && heardIn(eventAt(i), [spkA, spkB, ...peopleNames])?.unseen ? ` ${HEARD_NOT_DRAWN}` : "";
         const reangled = await removeLetterbox(drawn ? await renderDrawnShot({
-          prompt: drawnTwoShotPicture({ where: whereAt[i], angle: ang, left: master.aOnLeft ? spkA : spkB, right: master.aOnLeft ? spkB : spkA, now: now && !prevFrameUrl ? `${now}${unheard}` : "", kept: keptSo, comp }),
+          prompt: drawnTwoShotPicture({ where: whereAt[i], angle: ang, left: master.aOnLeft ? spkA : spkB, right: master.aOnLeft ? spkB : spkA, now: now && !prevFrameUrl ? `${now}${unheard}` : "", kept: [keptSo, madeOf].filter(Boolean).join(" "), comp }),
           sceneUrl: abs(prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(spkA), faceFor(spkB)], aspect,
         }) : await renderSceneSeedChained(
           now && !prevFrameUrl
@@ -1899,7 +1919,7 @@ export async function generateTestMovie(opts: {
       && !single && !revealed && !lastReveal && !sighted && !approvedFrames[i] && !opened) {
       const deed = deedOf(eventAt(i), [spkA, spkB]);
       if (deed) {
-        const ask = deedPicture({ deed: deed.words, sides: [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) })), kept: placeNow, outdoors });
+        const ask = deedPicture({ deed: deed.words, sides: [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) })), kept: [placeNow, madeOf].filter(Boolean).join(" "), outdoors });
         let pic = "";
         for (const [model, input] of [
           ["google/nano-banana-pro", { prompt: ask, image_input: [seedAbs], aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }],

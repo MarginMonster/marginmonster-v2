@@ -1,0 +1,48 @@
+/**
+ * WHAT A THING IS MADE OF, AND WHOSE HAIR IT IS (2026-11-29).
+ *
+ * "The Hour She Named" (Blade acted anime), watched frame by frame: the story was about a WOODEN practice sword and the
+ * closer pictures drew a real sheathed blade; Mei's straight hair was drawn wavy; and the opening picture stood her with
+ * her back to the camera. The story's own material words are said beside every picture, the drawn portrait is looked at
+ * against the photo, and a drawn film's opening picture gets one more look.
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { drawnCastPortrait, madeOfNote } from "../app/lib/acted-staging.ts";
+
+const eng = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8").split("\r\n").join("\n");
+
+test("the story's own material words become one plain note", () => {
+  const n = madeOfNote(["A teacher hands her student a wooden sword at the shrine."]);
+  assert.ok(n.includes("The wooden sword is plainly a WOODEN one"));
+  assert.ok(n.includes("never a real, metal or finer one"));
+});
+
+test("a story that names no material says nothing; a place is not a thing", () => {
+  assert.equal(madeOfNote(["Two friends fold laundry at night."]), "");
+  assert.equal(madeOfNote(["They meet on the wooden bridge by the practice hall, in the training yard."]), "");
+  assert.equal(madeOfNote([null, undefined, ""]), "");
+});
+
+test("a thing is named once, and no more than two things", () => {
+  const n = madeOfNote(["a wooden sword", "the practice sword", "a paper lantern", "a toy boat"]);
+  assert.equal(n.split("is plainly").length - 1, 2);
+  assert.ok(n.includes("wooden sword") && n.includes("paper lantern"));
+});
+
+test("the drawn portrait keeps the hair's texture", () => {
+  const p = drawnCastPortrait({ lead: "L ", look: "look" });
+  assert.ok(p.includes("straight hair stays straight, wavy stays wavy, curls stay curls"));
+});
+
+test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
+  assert.ok(eng.includes("const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);"));
+  assert.ok(eng.includes("action: [action, madeOf].filter(Boolean).join(\" \") || undefined"), "the place's picture");
+  assert.ok(eng.includes("comp }) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
+  assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
+  assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");
+  assert.ok(eng.includes("if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {"));
+  assert.ok(eng.includes("for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {"));
+  assert.ok(eng.includes("attempt >= (drawn ? 3 : 2)"));
+});
