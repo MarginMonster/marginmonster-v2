@@ -1038,6 +1038,8 @@ export async function generateTestMovie(opts: {
     // (AN EPISODE: a place it shares with the last one is drawn FROM that one's picture, as its room — the same tent —
     //  and the place it opens in, from the last frame: roomFor, below. A frame the maker approved wins, as it always has.)
     roomRef = roomRef || roomFor(locKey);
+    // (what the story's things are made of is said beside the place's picture too: madeOf)
+    action = [action, madeOf].filter(Boolean).join(" ") || undefined;
     // The master two-shot is the WHOLE film's seed — nano-banana occasionally returns null,
     // which hard-killed the render with "no seed frame". Retry a few times before giving up.
     // …and a master that doesn't LOOK like the people who were cast is the wrong film from its first
@@ -1056,7 +1058,7 @@ export async function generateTestMovie(opts: {
     // (a DRAWN film gets a fourth try: its opening picture stood Mei with her back to us after two looks — "The Hour She Named")
     for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {
       const staging = attempt === 2 && !url ? undefined : dealt;
-      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action: [action, madeOf].filter(Boolean).join(" ") || undefined, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
+      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
       if (!tryUrl) continue;

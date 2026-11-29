@@ -38,7 +38,7 @@ test("the drawn portrait keeps the hair's texture", () => {
 
 test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
   assert.ok(eng.includes("const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);"));
-  assert.ok(eng.includes("action: [action, madeOf].filter(Boolean).join(\" \") || undefined"), "the place's picture");
+  assert.ok(eng.includes("action = [action, madeOf].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
   assert.ok(eng.includes("comp }) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
   assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
   assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");
