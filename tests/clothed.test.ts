@@ -258,7 +258,7 @@ test("FANTASY KEEPS ITS OWN WORLD: everybody clothed, but never told its places 
   assert.equal(st.actedRealism(true, "x", "y", true), "", "a cartoon is left as it was");
   const staged = st.stagedTwoShot({ staging: "walk", setting: "a long timber hall", personA: "Wren", personB: "Oda", act: "Wren lifts the lantern", consistency: "Keep them distinct.", comp: "wide cinematic landscape composition", ownWorld: true });
   assert.ok(staged.includes(sp.DRESSED) && !staged.includes("TODAY"), "the staged master of a fantasy");
-  assert.ok(read("app", "lib", "image-generation.server.ts").includes("comp, ownWorld: opts.ownWorld }) : \"\";"));
+  assert.ok(read("app", "lib", "image-generation.server.ts").includes("comp, ownWorld: opts.ownWorld, ...(drawnLook ? { drawn: drawnLook } : {}) }) : \"\";"));
   assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));"));
 });
 

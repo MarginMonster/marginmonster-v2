@@ -253,5 +253,5 @@ test("THE DOOR IS SHUT until the Anime shelf opens it: a drawn format is operato
   assert.ok(guard > action.indexOf("const tmpl = filmTemplate(templateKey || undefined);"), "after the format is known");
   assert.ok(guard > 0 && guard < action.indexOf("const narrated = "), "before anything else reads the request");
   assert.ok(action.includes("detail: `not offered \"${templateKey.slice(0, 40)}\"` }, { status: 400 });"), "answered like a format that does not exist");
-  assert.ok(action.includes("if (tmpl.drawn && (intent === \"film\" || intent === \"previewFilmTreatment\") && ((form.get(\"filmMode\") as string) || \"\").trim() !== \"narrated\") {"), "never acted");
+  assert.ok(action.includes("if (tmpl.drawn && !drawnActed && (intent === \"film\" || intent === \"previewFilmTreatment\") && ((form.get(\"filmMode\") as string) || \"\").trim() !== \"narrated\") {"), "never acted");
 });

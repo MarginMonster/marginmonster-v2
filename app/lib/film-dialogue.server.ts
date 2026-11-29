@@ -29,7 +29,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
-import { persistRemote, renderCreativeSeed, renderStyledSeed, renderStyledSeedMulti, renderSceneSeedChained, renderSideBySideTwoShot, repRun } from "./image-generation.server";
+import { persistRemote, renderCreativeSeed, renderDrawnCastPortrait, renderStyledSeed, renderStyledSeedMulti, renderSceneSeedChained, renderSideBySideTwoShot, repRun } from "./image-generation.server";
 import { AVATAR_VOICES, isPersonalVoice, voicesForCharacter } from "./avatar-voice-catalog";
 import { characterVoice, isCharacterVoice } from "./character-voices";
 import { chainClipVoice } from "./character-voice.server";
@@ -66,6 +66,7 @@ import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { changePicture } from "./acted-staging";
+import { animeStyleOf, drawnLead } from "./anime-styles";
 import { WORLD_WARDROBE_FALLBACK, dressedLook, parseWorldWardrobe, worldWardrobeAsk } from "./acted-staging";
 import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureInput } from "./story-picture";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED — the one look (2026-11-25, stream S8: clothed.server.ts → keepClothed)
@@ -679,9 +680,14 @@ export async function generateTestMovie(opts: {
   // Style/mode switches so the ONE dialogue pipeline serves photoreal talking films
   // (Short Film / Moral / Horror), cartoon talking films (Kids Cartoon) and
   // sung films (Music Video, Kids Music Video). Everything else is identical.
-  const cartoon = !!tmpl.cartoon;
+  // AN ACTED ANIME (2026-11-28 — the owner: "take the exact same backend pipelines for the acted films, and made an anime
+  // section (acted anime characters) … Essentially just styling changes"): a `drawn` template, ACTED. It is made as a
+  // cartoon film is — designs held, none of a photograph's rules — in its own style's words, and each of our actors in
+  // it is redrawn once as a character of that style (below).
+  const drawn = !!tmpl.drawn;
+  const cartoon = !!tmpl.cartoon || drawn;
   const sing = !!tmpl.sing;
-  const twoStyle: "photoreal" | "cartoon" = cartoon ? "cartoon" : "photoreal";
+  const twoStyle: "photoreal" | "cartoon" | "anime" = drawn ? "anime" : cartoon ? "cartoon" : "photoreal";
   // Output aspect: 9:16 vertical (default, validated), 16:9 landscape (YouTube/TV/film —
   // room for groups + cinematic blocking), or 1:1. Threaded to EVERY seed render + the
   // clip render + the assembly crop so the whole film is natively that shape (not cropped).
@@ -754,6 +760,23 @@ export async function generateTestMovie(opts: {
   const castHasCreature = castActors.some((c) => !!c.faceUrl && isCreature(c));
   const castLooks: Record<string, string> = {};
   try { const r = resume.ckCastLooks ? JSON.parse(resume.ckCastLooks) : null; if (r && typeof r === "object") Object.assign(castLooks, r); } catch { /* ignore */ }
+  // OUR ACTORS, DRAWN: in an acted anime each chosen person's photo is redrawn ONCE as a character of the film's style, and
+  // that drawing is their picture from here on — bound and checked as a character's is. Kept with the looks ("@drawn:"),
+  // so a film picked up after a restart has the same drawings. A drawing that cannot be made keeps the photo.
+  if (drawn) {
+    for (const c of castActors) {
+      const k = nameKey(c.name);
+      if (!k || !c.faceUrl || isCreature(c) || c.role === "threat") continue;
+      let img = castLooks[`@drawn:${k}`] || "";
+      if (!img) {
+        const photo = abs(c.faceUrl);
+        try { img = (photo && (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint }))) || ""; } catch { img = ""; }
+        console.log(`[testmovie] ${c.name.trim()} drawn in the film's style: ${img ? "yes" : "NO — their photo is used"}`);
+        if (img) { castLooks[`@drawn:${k}`] = img; delete castLooks[k]; }
+      }
+      if (img) { c.faceUrl = img; c.kind = "cartoon"; c.look = ""; }
+    }
+  }
   await Promise.all(castActors.filter((c) => !!c.faceUrl).map(async (c) => {
     const k = nameKey(c.name);
     const faceAbs = abs(c.faceUrl);
@@ -818,7 +841,7 @@ export async function generateTestMovie(opts: {
   let castRefAbs = abs(resume.ckCastRef);
   if (!castRefAbs && castBible) {
     try {
-      const ref = await renderCreativeSeed(`${tmpl.sceneHint}. A ${cartoon ? "bright, glossy 3D-animated cartoon" : "photorealistic cinematic"} group shot of the characters together in the scene, clear faces. ${castBible}`, aspect);
+      const ref = await renderCreativeSeed(`${tmpl.sceneHint}. A ${drawn ? "hand-drawn 2D anime" : cartoon ? "bright, glossy 3D-animated cartoon" : "photorealistic cinematic"} group shot of the characters together in the scene, clear faces. ${castBible}`, aspect);
       if (ref) { await ckpt({ ckCastRef: ref }); castRefAbs = abs(ref); }
     } catch { /* fall through to text seeds */ }
   }
@@ -977,7 +1000,7 @@ export async function generateTestMovie(opts: {
     let castOk = true;
     for (let attempt = 0; attempt < 3; attempt++) {
       const staging = attempt === 2 && !url ? undefined : dealt;
-      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));
+      const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
       if (!tryUrl) continue;
@@ -1857,7 +1880,7 @@ export async function generateTestMovie(opts: {
     void STAGING; void HOLD_STILL; // (kept defined for the seed/scene-frame paths; not in the clip prompt)
     // The standing rules (look / style / camera+audio / no-text) come from clipRules — written short so
     // the whole prompt fits what Kling reads. (The long NO_TEXT above stays for the image prompts.)
-    const rules = clipRules({ cartoon, sing, horror, noGlow: tmpl.key === "fantasy" || tmpl.key === "scifi" });
+    const rules = clipRules({ cartoon, sing, horror, noGlow: tmpl.key === "fantasy" || tmpl.key === "scifi", ...(drawn ? { drawn: animeStyleOf(tmpl.key)?.short || "hand-drawn anime" } : {}) });
     // IN A STAGING (acted-staging.ts) the look-note no longer ends "The speakers hold their places": it says
     // how the two move in that staging and — in a film written as things that HAPPEN (treatment.events) — the
     // ONE thing this scene's own words say is done while the line is spoken. (The owner, 2026-11-24: "there

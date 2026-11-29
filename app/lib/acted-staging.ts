@@ -215,6 +215,14 @@ export function nightSetting(setting: string, idea: string | null | undefined, s
  *  drawn lit from inside like a lamp — a ghost's glow, in a film that is meant to look photographed). */
 export const NOTHING_GLOWS = "Nothing in the picture glows unless it is a light — a lamp, a torch, a screen, the moon: a pale figure is lit only by the lights that are there, never from within.";
 
+/** AN ACTED ANIME'S PICTURES (2026-11-28): what every one of them opens with, and ends on. */
+export const DRAWN_FRAME = "A single frame of a hand-drawn 2D anime film";
+export const DRAWN_FLAT = "Flat hand-drawn 2D animation only: ink outlines and flat cel colour on every figure and on the place — never 3D, never CGI, never photorealistic, no realistic skin texture.";
+/** …and how one of OUR actors becomes a character of it: their photo, redrawn once per film in its style. */
+export function drawnCastPortrait(o: { lead: string; look: string }): string {
+  return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair (its colour, length and style), the same face shape, skin tone, facial hair, apparent age and build, and the same clothes in the same colours — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ONE character only, seen from the waist up, turned three-quarters toward us, a plain soft background. ${DRAWN_FLAT} No text, no watermark.`;
+}
+
 export function stagedTwoShot(o: {
   staging: unknown;
   cartoon?: boolean;
@@ -241,10 +249,14 @@ export function stagedTwoShot(o: {
   ownWorld?: boolean;
   /** a NEW genre's light and colour (film-genres.ts → genreLook) */
   look?: string;
+  /** AN ACTED ANIME (2026-11-28): the style's whole look (the template's sceneHint) — the frame is DRAWN in it */
+  drawn?: string;
 }): string {
   const stage = stagingPicture(o.staging);
   if (!stage) return "";
-  const lead = o.cartoon
+  const lead = o.drawn
+    ? `${DRAWN_FRAME} — ${oneLine(o.drawn)}`
+    : o.cartoon
     ? "A single frame from a bright, glossy 3D-animated CARTOON film (modern wholesome preschool-cartoon look: rounded friendly character designs, big expressive eyes, soft candy colors)"
     : "A single photorealistic frame from a live-action film";
   const act = oneLine(o.act).replace(/[\s.!?;,]+$/, "");
@@ -261,7 +273,9 @@ export function stagedTwoShot(o: {
     ? ` THE MOMENT this frame is taken at: ${act} — everything it names (what somebody holds, what is being done, what is in the place) is IN the picture, seen the way the moment says it is seen, and well above the picture's bottom edge.${unheard}${soundless}${eyeline ? ` ${eyeline}` : ""} Draw the instant it BEGINS, before it is done, so that it can happen in the seconds that follow: ONE picture of ONE instant — never a split screen, panels or a before-and-after. Where the moment says how somebody is placed (standing, sitting, crouching, walking), the moment decides; the distance between the two, the camera and their faces stay as described above.`
     : "";
   const look = o.cartoon ? "" : oneLine(o.look);
-  const tail = o.cartoon
+  const tail = o.drawn
+    ? `${DRAWN_FLAT} Both of them drawn clearly, both faces readable, ${o.comp}, no on-screen text, no watermark.`
+    : o.cartoon
     ? `Clean cheerful cartoon lighting, soft candy colors, rounded friendly shapes, ${o.comp}, no on-screen text, no watermark.`
     : look
     ? `THE LOOK, in its light and colour only: ${look} — both of them in sharp focus, both faces well lit, ${o.comp}, no on-screen text, no watermark.`

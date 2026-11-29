@@ -39,7 +39,12 @@ export const HORROR_CLIP_REAL = "Anyone in the shot — the living and the dead 
 /** …AND A FANTASY'S OR A SCI-FI FILM'S (2026-11-26): their looks promise nothing glows, and the scene's own words go to the
  *  clip as they are ("the lantern turns toward the door") — the master was told NOTHING_GLOWS, the clip was told nothing. */
 export const NO_GLOW_CLIP = "Nothing glows, sparkles or beams unless it is a real light — a lamp, a candle, a fire, a screen.";
-export function clipRules(o: { cartoon: boolean; sing: boolean; horror?: boolean; noGlow?: boolean }): ClipRules {
+/** AN ACTED ANIME'S CLIP (2026-11-28): the cartoon's rules — designs, colours and outfits held — and its own style line.
+ *  A four-shot test off the app (two drawn characters, each shot begun from the last frame of the one before) kept its
+ *  flat 2D drawing and moved its mouths with the lines when every clip was told exactly this. */
+export const drawnClipStyle = (short: string): string => `Hand-drawn 2D anime (${short}), exactly the drawing style of the starting image: ink outlines and flat cel colour, never 3D, never CGI, never photorealistic. Whoever speaks moves their mouth in simple anime mouth shapes in time with the words; clean clear spoken-dialogue audio.`;
+export function clipRules(o: { cartoon: boolean; sing: boolean; horror?: boolean; noGlow?: boolean; /** the anime style's short name (anime-styles.ts → AnimeStyle.short): the film is DRAWN */ drawn?: string }): ClipRules {
+  if (o.drawn) return { ...clipRules({ cartoon: true, sing: o.sing }), style: drawnClipStyle(o.drawn) };
   const { cartoon, sing } = o;
   if (!cartoon && !sing) {
     // (said BEFORE "The speakers hold their places" / "nobody moves except": a staged or wordless shot keeps only what comes

@@ -192,7 +192,7 @@ test("the master's whole prompt in a staging: the scene's moment IN the picture,
   assert.equal(crypto.createHash("sha256").update(classic, "utf8").digest("hex"), "e8bb6ae6d7bcac2b9832b103383a6bad3754a8571fa7cc0d306df40bc6dbc062", "the two-shot's own prompt is not to change with this");
   // (since 2026-11-25 the film's THING rides along too, by its own picture, where the place's first scene has it in view —
   //  acted-staging.ts → thingBound; tests/acted-sighting.test.ts)
-  assert.ok(img.includes("const staged = opts.staging ? stagedTwoShot({ staging: opts.staging, cartoon, setting, personA, personB, act: action.replace(/\\s+/g, \" \").trim().slice(0, 560), mood, look: opts.genreLook, consistency: consistencyNote, roomNote, faceNote, thingNote, comp, ownWorld: opts.ownWorld }) : \"\";"));
+  assert.ok(img.includes("const staged = opts.staging ? stagedTwoShot({ staging: opts.staging, cartoon, setting, personA, personB, act: action.replace(/\\s+/g, \" \").trim().slice(0, 560), mood, look: opts.genreLook, consistency: consistencyNote, roomNote, faceNote, thingNote, comp, ownWorld: opts.ownWorld, ...(drawnLook ? { drawn: drawnLook } : {}) }) : \"\";"));
   // (…and since 2026-11-26 a NEW genre's light and colour, in place of the fixed lighting — film-genres.ts → genreLook:
   //  "" for every other template, whose pictures stay as they were tuned)
   assert.ok(stagedTwoShot({ staging: "apart", ...parts, look: "x" }).endsWith("THE LOOK, in its light and colour only: x — both of them in sharp focus, both faces well lit, vertical composition, no on-screen text, no watermark."));
@@ -208,7 +208,26 @@ test("the master's whole prompt in a staging: the scene's moment IN the picture,
   assert.ok(real.includes(` ${sp.TODAY_LOOK}`) && real.includes(sp.SHADOW_SHAPE));
   assert.ok(!stagedTwoShot({ staging: "levels", ...parts }).includes(sp.SHADOW_SHAPE), "no standing shadow in the moment, no shadow line");
   assert.ok(!stagedTwoShot({ staging: "levels", cartoon: true, ...parts }).includes(sp.TODAY_LOOK), "a cartoon is left as it was");
-  assert.ok(img.includes("staging?: string | null; setting: string; style?: \"photoreal\" | \"cartoon\"; aspect?: \"9:16\" | \"16:9\" | \"1:1\" }): Promise<string | null> {"), "optional: nobody has to pass one");
+  assert.ok(img.includes("staging?: string | null; setting: string; style?: \"photoreal\" | \"cartoon\" | \"anime\";") && img.includes("drawnLook?: string; aspect?: \"9:16\" | \"16:9\" | \"1:1\" }): Promise<string | null> {"), "optional: nobody has to pass one");
+  // AN ACTED ANIME (2026-11-28): the same staged picture, as a DRAWN frame in the style's own words — none of a
+  // photograph's rules, and never a 3D cartoon's
+  const st = await import("../app/lib/acted-staging.ts");
+  const drawnShot = stagedTwoShot({ staging: "levels", cartoon: true, drawn: "a frame from a 1990s hand-painted cel anime: crisp ink lines", ...parts });
+  assert.ok(drawnShot.startsWith(`${st.DRAWN_FRAME} — a frame from a 1990s hand-painted cel anime: crisp ink lines: BOTH people together in`));
+  assert.ok(drawnShot.includes(st.DRAWN_FLAT) && !drawnShot.includes("3D-animated") && !drawnShot.includes("candy colors") && !drawnShot.includes("photorealistic frame") && !drawnShot.includes(sp.TODAY_LOOK));
+  assert.ok(/never 3D, never CGI, never photorealistic/.test(st.DRAWN_FLAT));
+  const portrait = st.drawnCastPortrait({ lead: "EVERYTHING IN THIS PICTURE IS DRAWN. ", look: "a frame from a cel anime" });
+  assert.ok(portrait.startsWith("EVERYTHING IN THIS PICTURE IS DRAWN. a frame from a cel anime. A character design portrait of the person in the reference image, REDRAWN"));
+  assert.ok(portrait.includes("An adult is drawn as an adult, fully clothed") && portrait.includes(st.DRAWN_FLAT));
+  // (the film: a drawn template acted is a cartoon film in its own style, each chosen actor redrawn once and kept)
+  const film = fs.readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8");
+  assert.ok(film.includes("const cartoon = !!tmpl.cartoon || drawn;") && film.includes("drawn ? \"anime\" : cartoon ? \"cartoon\" : \"photoreal\";"));
+  assert.ok(film.includes("if (img) { c.faceUrl = img; c.kind = \"cartoon\"; c.look = \"\"; }") && film.includes("castLooks[`@drawn:${k}`] = img;"));
+  // (…and its clips are told the style, never "3D-animated")
+  const cp = await import("../app/lib/clip-prompt.ts");
+  const drawnRules = cp.clipRules({ cartoon: true, sing: false, drawn: "1990s hand-painted cel anime" });
+  assert.equal(drawnRules.style, cp.drawnClipStyle("1990s hand-painted cel anime"));
+  assert.ok(drawnRules.style.includes("never 3D") && drawnRules.style.includes("anime mouth shapes") && drawnRules.look === cp.clipRules({ cartoon: true, sing: false }).look);
 });
 
 test("the clip in a staging: how the two move in it, and the ONE thing that happens — in every size of the note", () => {
@@ -455,7 +474,7 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   assert.ok(eng.includes("const dealt = stagingAt.get(locKey) || undefined;"));
   assert.ok(eng.includes("const staging = attempt === 2 && !url ? undefined : dealt;"));
   // (…and, since 2026-11-25, the film's THING by its own picture where the place's first scene has it in view — tests/acted-sighting.test.ts)
-  assert.ok(eng.includes("creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));"));
+  assert.ok(eng.includes("creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld }));"));
   // KEPT with the picture (and so in the checkpoint a restarted film is picked up from)
   assert.ok(eng.includes("masters[locKey] = { url, aOnLeft, a: firstName(spkA), b: firstName(spkB), ...(drawnAs ? { staging: drawnAs } : {}) };"));
   // one master per location is still the seed of every clip there, drawn from the first scene set there…
@@ -1516,7 +1535,7 @@ test("A NIGHT FILM'S PLACES ARE AT NIGHT (the lake film: its idea said 3am, its 
   assert.equal(st.nightSetting("inside the tent", null), "inside the tent");
   // every place's master is told it, from the film's own idea
   const eng = fs.readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8");
-  assert.ok(eng.includes("setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, aspect"));
+  assert.ok(eng.includes("setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect"));
 });
 
 /* ---- A LONG FILM IS JOINED IN PARTS ----

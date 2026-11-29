@@ -544,7 +544,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (tmpl.drawn && !isAdminEmail(account.email)) {
     return json({ error: tr(lang, "That film format doesn't exist — pick one in the Movie Maker."), detail: `not offered "${templateKey.slice(0, 40)}"` }, { status: 400 });
   }
-  if (tmpl.drawn && (intent === "film" || intent === "previewFilmTreatment") && ((form.get("filmMode") as string) || "").trim() !== "narrated") {
+  // (…or ACTED, asked for in so many words — 2026-11-28, the acted anime: operators only, as every anime format is, and
+  //  not offered on the page until the owner has seen a film of it and said where it goes)
+  const drawnActed = !!tmpl.drawn && ((form.get("filmMode") as string) || "").trim() === "acted";
+  if (tmpl.drawn && !drawnActed && (intent === "film" || intent === "previewFilmTreatment") && ((form.get("filmMode") as string) || "").trim() !== "narrated") {
     return json({ error: tr(lang, "An anime story is told by a narrator — pick Narrated."), detail: "drawn formats are told only" }, { status: 400 });
   }
   // (an idea is the member's whole story — it was cut at 300 characters, and a tester's came to the writer
@@ -554,7 +557,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // (…and an ANIME style is ALWAYS told, whatever the request says — the guard above refuses an acted script or film for
   //  one; every other intent that takes a template — the scenes, a re-roll, a recast, the render — is told here, so a
   //  drawn template never reaches the acted engine, whose look is photorealistic or a 3D cartoon: SPEC-S15 → S15d)
-  const narrated = (!!tmpl.drawn || ((form.get("filmMode") as string) || "").trim() === "narrated") && canNarrate(tmpl.key);
+  const narrated = ((!!tmpl.drawn && !drawnActed) || ((form.get("filmMode") as string) || "").trim() === "narrated") && canNarrate(tmpl.key);
   // MUSIC VIDEO: the length is picked in seconds and the pace decides how long a scene is — 5 or 10
   // seconds (mv-pace.ts). Anything else, and every older form, is 10.
   const filmSceneSeconds = tmpl.lipSyncSinger ? sceneSecondsOf(((form.get("filmSceneSeconds") as string) || "").trim()) : 10;
@@ -569,7 +572,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // (…never for an ANIME story, 2026-11-26: in v1 it draws its own cast, each a portrait in its style. A picked presenter
   //  is a PHOTO — drawn from in a drawn scene it is pasted in photoreal, or the cast check fails it three times a scene;
   //  "your cast, drawn in the style" is a later stream, S15c. The page sends none for one; a hand-made request's is dropped.)
-  const storyCast = tmpl.lipSyncSinger || tmpl.drawn ? [] : parseStoryCast(form.get("filmCast") as string);
+  // (an ACTED anime takes the cast that was picked: each of them is redrawn in its style — film-dialogue.server.ts)
+  const storyCast = tmpl.lipSyncSinger || (tmpl.drawn && !drawnActed) ? [] : parseStoryCast(form.get("filmCast") as string);
   // THE LANGUAGE IT IS TOLD IN — the story formats' "Told in" (the account's content language, set from the
   // page as it is picked): sent with every write and with the render, so a story is never written in one
   // language and voiced in another while that setting is still on its way. Unknown or absent: the shop's.

@@ -143,9 +143,9 @@ test("THE PAGE'S ACTION: an anime style is refused for a member, always TOLD, an
   assert.ok(known < guard && guard < at("const narrated = "));
   assert.ok(action.includes("detail: `not offered \"${templateKey.slice(0, 40)}\"` }, { status: 400 });"));
   // ALWAYS TOLD: whatever filmMode says — so the scenes, a re-roll, a recast and the render are all the told engine's
-  assert.ok(action.includes("const narrated = (!!tmpl.drawn || ((form.get(\"filmMode\") as string) || \"\").trim() === \"narrated\") && canNarrate(tmpl.key);"));
+  assert.ok(action.includes("const narrated = ((!!tmpl.drawn && !drawnActed) || ((form.get(\"filmMode\") as string) || \"\").trim() === \"narrated\") && canNarrate(tmpl.key);"));
   // NO PICKED CAST: its storyCast is empty whatever the form says
-  assert.ok(action.includes("const storyCast = tmpl.lipSyncSinger || tmpl.drawn ? [] : parseStoryCast(form.get(\"filmCast\") as string);"));
+  assert.ok(action.includes("const storyCast = tmpl.lipSyncSinger || (tmpl.drawn && !drawnActed) ? [] : parseStoryCast(form.get(\"filmCast\") as string);"));
   assert.equal(count(page, "parseStoryCast(form.get(\"filmCast\")"), 1, "the one place the picks are read");
   // (the other places that make a film job cannot name an anime style: a character's show is told in one of three
   //  formats, and Another language tells again a piece the shop already made — an operator's, for an anime one)
