@@ -492,7 +492,7 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   // or one typed by hand, describes a still two-shot — and words about how somebody looks, said to the video
   // engine, redraw their face), and only where the scene's words are one
   assert.ok(eng.includes("const eventAt = (i: number): string => (treatment.events ? sceneEvent(scenesArr.map((s) => s.visual), scenesArr.map((_, j) => locKeyAt(j)), scenesArr.map((s) => s.where || \"\"), i) : \"\");"));
-  assert.ok(eng.includes("const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : voiceLine, voiceDesc: silent ? \"\" : voiceDesc, ...playRules });"), "…and still built to fit the engine's prompt");
+  assert.ok(eng.includes("const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : `${opensOn}${voiceLine}`, voiceDesc: silent ? \"\" : voiceDesc, ...playRules });"), "…and still built to fit the engine's prompt");
   // a shot in which something is done keeps its mid-line pause (cutting it out would make whoever moves jump)
   assert.ok(eng.includes("if (opts.moves) return t.path;"));
   assert.equal(eng.split("moves: clipMoves(prompt)").length - 1, 2, "the first render and a shot rolled again");

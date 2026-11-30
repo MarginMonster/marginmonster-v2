@@ -9,7 +9,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FILM_CUT_LOOK, drawnCastPortrait, drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
+import { CLEAR_AIR, FILM_PUSH_IN, actLead, clearAir, pushInOf, FILM_CUT_LOOK, drawnCastPortrait, drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
 
 const eng = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8").split("\r\n").join("\n");
 
@@ -81,9 +81,23 @@ test("a photoreal film is cut too: a single and an over-the-shoulder, as frames 
   assert.ok(eng.includes("overShoulder = drawn && !cutDeed &&") && eng.includes("!sighted && !cutDeed && tr !== \"location\""), "over a shoulder never takes a shot where a hand does something");
 });
 
+test("alive: clear air unless the story names it; a staged shot opens on what is done; a slow push-in when asked (never horror)", () => {
+  assert.equal(clearAir("a 24-hour laundromat at night", "she drags a bag in"), CLEAR_AIR);
+  assert.equal(clearAir("a kitchen, steam rising from a pot"), "");
+  assert.equal(clearAir("a pier before dawn, fog on the water"), "");
+  assert.equal(actLead(""), "");
+  assert.ok(actLead("TUNDE taps the dented handle of dryer seven twice.").startsWith("From the FIRST frame they are already MOVING"));
+  assert.ok(actLead("TUNDE taps the handle.").includes("never a frozen pose with only a mouth moving"));
+  assert.ok(FILM_PUSH_IN.includes("ONE slow, slight push-in"));
+  assert.ok(eng.includes("if (opensOn) playRules = { ...playRules, steady: pushInOf(playRules.steady) };") && eng.includes("const opensOn = !horror && !silent && !single"));
+  const locked = "The camera stays LOCKED and level — no rotation, tilt, flip or zoom. The ONLY audio is the spoken voice.";
+  assert.ok(pushInOf(locked).startsWith(FILM_PUSH_IN) && pushInOf(locked).endsWith("The ONLY audio is the spoken voice."));
+  assert.equal(pushInOf("The camera travels backward. Audio."), "The camera travels backward. Audio.");
+});
+
 test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
   assert.ok(eng.includes("const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);"));
-  assert.ok(eng.includes("action = [action, madeOf].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
+  assert.ok(eng.includes("action = [action, madeOf, drawn ? \"\" : clearAir(where, action, opts.topic)].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
   assert.ok(eng.includes("face: !!faceFor(speaker), now: ownDeed ? cutDeed!.words : \"\" })) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
   assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
   assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");

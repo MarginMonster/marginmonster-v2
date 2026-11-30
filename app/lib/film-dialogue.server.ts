@@ -67,7 +67,7 @@ import { castThreat } from "./dialogue-cast";
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
 import { animeStyleOf, drawnLead } from "./anime-styles";
-import { drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture } from "./acted-staging";
+import { actLead, clearAir, pushInOf, drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture } from "./acted-staging";
 import { SOLO_ANGLES, SOLO_LOOK, SOLO_LOOK_TIGHT, TODAY_WARDROBE_FALLBACK, WORLD_WARDROBE_FALLBACK, dressedLook, dressesCast, drawnSoloPicture, drawnTalk, drawnTwoShotPicture, outfitMode, parseWorldWardrobe, soloShot, soloTalk, worldWardrobeAsk } from "./acted-staging";
 import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureInput } from "./story-picture";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED — the one look (2026-11-25, stream S8: clothed.server.ts → keepClothed)
@@ -1057,8 +1057,9 @@ export async function generateTestMovie(opts: {
     // (AN EPISODE: a place it shares with the last one is drawn FROM that one's picture, as its room — the same tent —
     //  and the place it opens in, from the last frame: roomFor, below. A frame the maker approved wins, as it always has.)
     roomRef = roomRef || roomFor(locKey);
-    // (what the story's things are made of is said beside the place's picture too: madeOf)
-    action = [action, madeOf].filter(Boolean).join(" ") || undefined;
+    // (what the story's things are made of is said beside the place's picture too: madeOf — and, in a photographed
+    //  film, that the air is clear unless the story's own words name smoke, steam or fog: clearAir)
+    action = [action, madeOf, drawn ? "" : clearAir(where, action, opts.topic)].filter(Boolean).join(" ") || undefined;
     // The master two-shot is the WHOLE film's seed — nano-banana occasionally returns null,
     // which hard-killed the render with "no seed frame". Retry a few times before giving up.
     // …and a master that doesn't LOOK like the people who were cast is the wrong film from its first
@@ -2138,7 +2139,12 @@ export async function generateTestMovie(opts: {
     // (A SHOT NOBODY SPEAKS IN opens on NOBODY SPEAKS instead of the talking directions — which would have
     //  told the engine to say `""` — and carries no voice timbre: this engine speaks any quoted text it is
     //  handed and moves whatever mouth it can see to it, so such a prompt has no quotation in it at all.)
-    const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : voiceLine, voiceDesc: silent ? "" : voiceDesc, ...playRules });
+    // (a staged shot's clip OPENS on what is done — acted-staging.ts → actLead; never a single, a sound from out of
+    //  sight, a reveal or a sighting, whose clips are told to hold)
+    const opensOn = !horror && !silent && !single && !!chainStaging && !heard && !revealed && !sighted && !lastReveal ? actLead(eventAt(i)) : "";
+    // (…and its camera is alive: the slow push-in, where the staging left the camera locked — pushInOf)
+    if (opensOn) playRules = { ...playRules, steady: pushInOf(playRules.steady) };
+    const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : `${opensOn}${voiceLine}`, voiceDesc: silent ? "" : voiceDesc, ...playRules });
     const prompt = fitted.prompt;
     if (fitted.gaveUp) console.log(`[testmovie] shot ${i + 1}: prompt fitted to ${prompt.length} chars by giving up: ${fitted.gaveUp}`);
     if (silent) console.log(`[testmovie] shot ${i + 1}: nobody speaks in it — ${SILENT_SHOT_SECONDS} s of what happens, kept whole`);

@@ -436,6 +436,24 @@ const CAMERA_LOCKED = "The camera stays LOCKED and level";
 /** A staging's own camera takes the place of the locked one — or, in an acted anime, of its glide (clip-prompt.ts). */
 export const DRAWN_CAMERA_LEAD = "The camera glides the way an anime film's does: ONE slow, slight push-in toward the middle of the picture, everybody staying whole inside the frame"; // (word for word clip-prompt.ts's: this file imports nothing)
 const cameraOf = (steady: string, camera: string): string => (steady.includes(CAMERA_LOCKED) ? steady.replace(CAMERA_LOCKED, camera) : steady.replace(DRAWN_CAMERA_LEAD, camera));
+/** A STAGED SHOT'S CAMERA IS ALIVE (2026-11-29, the owner: "just moving head and lips, looks like an edited photograph"):
+ *  one slow, slight push-in — where the staging has no camera of its own, and never in a reveal or a sighting (those hold). */
+export const FILM_PUSH_IN = "The camera makes ONE slow, slight push-in toward them, as a film camera on a dolly does — level, no rotation, tilt or flip, and nobody leaves the frame.";
+/** (put on a shot's camera rule — only where the camera was left LOCKED: a staging's own camera, and a drawn film's glide, stay) */
+export const pushInOf = (steady: string): string => (steady.includes(CAMERA_LOCKED) ? steady.replace(/The camera stays LOCKED and level[^.]*\./, FILM_PUSH_IN) : steady);
+/** …and its clip OPENS on what is done: the engine weighs what it reads first, and the one thing that happens used to
+ *  come after 1,500 characters of talking directions — so a mouth moved in a still photograph. "" = nothing happens. */
+export function actLead(event: string | null | undefined): string {
+  const ev = clipEvent(event, 120);
+  return ev ? `From the FIRST frame they are already MOVING, in real continuous motion of bodies, arms and hands — ${ev.replace(/[\s.]+$/, "")} — never a frozen pose with only a mouth moving. ` : "";
+}
+/** THE AIR IS CLEAR (2026-11-29, the owner: "why the fuck is there smoke"): a night laundromat came back full of steam
+ *  nobody asked for. Said to every photographed picture of an acted film, unless the story's own words name it. */
+const AIR_WORDS = /\b(?:smok(?:e|y|ing)|steam(?:y|ing)?|fog(?:gy)?|mist(?:y)?|haze|hazy|vapou?r|dust(?:y)?|incense|campfire|bonfire|fire|cigarettes?|kettle|blizzard|snow(?:ing|storm)?)\b/i;
+export const CLEAR_AIR = "The air is CLEAR: no smoke, steam, fog, mist or haze anywhere in the picture, inside or through any window.";
+export function clearAir(...texts: Array<string | null | undefined>): string {
+  return texts.some((t) => AIR_WORDS.test(String(t || ""))) ? "" : CLEAR_AIR;
+}
 /** How the one thing that happens in a shot is introduced to the engine. */
 const EVENT_LEAD = "As the line is spoken, this happens once:";
 
@@ -470,7 +488,7 @@ const lockOf = (note: string): string => {
  *  two stay where they are and the camera does not move; `implied` = …whose thing could not be drawn into its
  *  picture: the scene's words are not said at all, and the two react to something never seen
  *  (REVEAL_UNSEEN_REACT). */
-export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown; event?: string | null; eventMax?: number; others?: ReadonlyArray<{ name: string; side: string }>; heard?: boolean; reveal?: boolean; drawn?: boolean; creature?: boolean; outdoors?: boolean; seen?: boolean; implied?: boolean; /** a SIGHTING this film drew into its picture (sightingOf): what is seen is told to be there, far off, and does what the words say, slowly — sightingClip */ sighted?: boolean; /** …who it is, as the words call it */ sight?: string | null; /** …only its SHADOW on the shut tent's cloth (sightingClip) */ shadow?: boolean; /** the drawn reveal is OUTSIDE, in the cloth (revealClip) */ cloth?: boolean; /** a film that is NOT horror: the reveal and the sighting are of its FIGURE, in plain words (FIGURE_*) */ plain?: boolean; /** …the figure's name, for its drawn reveal */ figure?: string | null }): T {
+export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown; event?: string | null; eventMax?: number; others?: ReadonlyArray<{ name: string; side: string }>; heard?: boolean; /** the slow push-in (FILM_PUSH_IN) is wanted: a film that is not a horror film */ pushIn?: boolean; reveal?: boolean; drawn?: boolean; creature?: boolean; outdoors?: boolean; seen?: boolean; implied?: boolean; /** a SIGHTING this film drew into its picture (sightingOf): what is seen is told to be there, far off, and does what the words say, slowly — sightingClip */ sighted?: boolean; /** …who it is, as the words call it */ sight?: string | null; /** …only its SHADOW on the shut tent's cloth (sightingClip) */ shadow?: boolean; /** the drawn reveal is OUTSIDE, in the cloth (revealClip) */ cloth?: boolean; /** a film that is NOT horror: the reveal and the sighting are of its FIGURE, in plain words (FIGURE_*) */ plain?: boolean; /** …the figure's name, for its drawn reveal */ figure?: string | null }): T {
   if (!isActedStaging(o.staging)) return base;
   const spec = ACTED_STAGINGS[o.staging];
   if (o.implied) {
@@ -518,7 +536,9 @@ export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown
   // (where the camera travels, what is BEHIND them cannot stay "identical … throughout" — told that, two
   //  people walk on the spot: it is the PLACE that stays the same)
   const lock = (note: string): string => (travels ? lockOf(note).replace(/\bbackground\b/g, "place") : lockOf(note));
-  const steady = travels ? cameraOf(base.steady, travels) : base.steady;
+  // (…a camera of its own where the staging has one; else — when something HAPPENS, and it is not a reveal or a
+  //  sighting — the slow push-in: FILM_PUSH_IN)
+  const steady = travels ? cameraOf(base.steady, travels) : o.pushIn && event && !heard && !drawn && !sighted && !o.reveal ? cameraOf(base.steady, FILM_PUSH_IN) : base.steady;
   return {
     ...base,
     look: `${lock(base.look)} ${clip}${eye} ${does}${alive} ${rest} new enters and no new object appears; anything held keeps its exact size and shape.`,

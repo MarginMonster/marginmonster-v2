@@ -83,7 +83,7 @@ test("the place as it now is: every later picture there grows out of the change,
   // the clip: where it ends, and what stays — in the camera-and-sound rules the prompt builder keeps whole
   assert.ok(eng.includes("const placeLines = placeOn ? [changing ? changeEndLine(placeChange) : \"\", stateLine(placeBefore, changeAt(i))].filter(Boolean).join(\" \") : \"\";"));
   assert.ok(eng.includes("if (placeLines) playRules = { ...playRules, steady: `${playRules.steady} ${placeLines}` };"));
-  assert.ok(eng.indexOf("if (placeLines) playRules") < eng.indexOf("const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : voiceLine, voiceDesc: silent ? \"\" : voiceDesc, ...playRules });"), "said before the prompt is fitted");
+  assert.ok(eng.indexOf("if (placeLines) playRules") < eng.indexOf("const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : `${opensOn}${voiceLine}`, voiceDesc: silent ? \"\" : voiceDesc, ...playRules });"), "said before the prompt is fitted");
   // the reveal at the cloth, the sighting as a shadow — while the tent is shut
   // (a horror film's — a genre's FIGURE is a person seen plainly, never a shadow on cloth: `plain`, 2026-11-26)
   assert.ok(eng.includes("const cloth = !plain && placeOn && (clothPlace(whereAt[i], eventAt(i)) || shutCloth(placeBefore));"));
