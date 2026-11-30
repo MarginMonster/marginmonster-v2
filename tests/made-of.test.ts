@@ -90,7 +90,7 @@ test("alive: clear air unless the story names it; a staged shot opens on what is
   assert.ok(actLead("X ".repeat(200)).length < 200, "short: it must never cost the talking directions their end");
   assert.ok(actLead("TUNDE taps the handle.").includes("never a still pose with only a mouth moving"));
   assert.ok(FILM_PUSH_IN.includes("ONE slow, slight push-in"));
-  assert.ok(eng.includes("if (opensOn) playRules = { ...playRules, steady: pushInOf(playRules.steady) };") && eng.includes("const opensOn = !horror && !silent && !single"));
+  assert.ok(eng.includes("if (opensOn) playRules = { ...playRules, steady: pushInOf(playRules.steady) };") && eng.includes("const opensOn = !drawn && !horror && !silent && !single"));
   const locked = "The camera stays LOCKED and level — no rotation, tilt, flip or zoom. The ONLY audio is the spoken voice.";
   assert.ok(pushInOf(locked).startsWith(FILM_PUSH_IN) && pushInOf(locked).endsWith("The ONLY audio is the spoken voice."));
   assert.equal(pushInOf("The camera travels backward. Audio."), "The camera travels backward. Audio.");

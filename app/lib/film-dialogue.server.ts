@@ -806,7 +806,7 @@ export async function generateTestMovie(opts: {
   const whoInWords = async (photo: string): Promise<string> => {
     try {
       const { anthropicVision } = await import("./anthropic.server");
-      const v = String((await anthropicVision("Describe this person for a character designer, in ONE sentence of at most 45 words, no name: man or woman, apparent age, build, skin tone, hair (length, straight / wavy / curly, colour, how it is parted or swept), any beard or moustache, any glasses, and what they wear (each garment and its colour). Nothing about the background, the pose or the smile.", [photo], { maxTokens: 110 })) || "").replace(/\s+/g, " ").trim();
+      const v = String((await anthropicVision("Describe this person for a character designer, in ONE sentence of at most 45 words, no name: man or woman, apparent age, build, skin tone, hair (length, straight / wavy / curly, colour, how it is parted or swept), any beard or moustache, any glasses, and what they wear (each garment and its colour). Nothing about the background, the pose or the smile.", [photo], { maxTokens: 110 })) || "").replace(/^\s*#+[^\n]*\n/, "").replace(/[*_`#]+/g, "").replace(/^\s*(?:character description|description)\s*:?\s*/i, "").replace(/\s+/g, " ").trim();
       return v.length >= 40 && v.length <= 400 ? v : "";
     } catch { return ""; }
   };
@@ -2152,7 +2152,9 @@ export async function generateTestMovie(opts: {
     //  handed and moves whatever mouth it can see to it, so such a prompt has no quotation in it at all.)
     // (a staged shot's clip OPENS on what is done — acted-staging.ts → actLead; never a single, a sound from out of
     //  sight, a reveal or a sighting, whose clips are told to hold)
-    const opensOn = !horror && !silent && !single && !!chainStaging && !heard && !revealed && !sighted && !lastReveal && voiceLine.length <= 1300 ? actLead(eventAt(i)) : "";
+    // (never a DRAWN film: its camera already glides, and these words cost its clips the STYLE TAG — the fitter gave it
+    //  up in all four shots of the first drawn film rendered with them, 2026-11-29)
+    const opensOn = !drawn && !horror && !silent && !single && !!chainStaging && !heard && !revealed && !sighted && !lastReveal && voiceLine.length <= 1300 ? actLead(eventAt(i)) : "";
     // (…and its camera is alive: the slow push-in, where the staging left the camera locked — pushInOf)
     if (opensOn) playRules = { ...playRules, steady: pushInOf(playRules.steady) };
     const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : `${opensOn}${voiceLine}`, voiceDesc: silent ? "" : voiceDesc, ...playRules });
