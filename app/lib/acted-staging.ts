@@ -240,8 +240,11 @@ export function drawnCastPortrait(o: { lead: string; look: string; /** THE OUTFI
  *  (age, build, skin tone, hair, beard, clothes — read off the photo by the engine) and no photo, it designs a character
  *  the way the style builds faces. `who` is those words; `wear` (the outfit switch) replaces the clothes they name. */
 export function drawnCastDesign(o: { lead: string; look: string; who: string; wear?: string | null }): string {
-  const who = oneLine(o.who).replace(/[\s.]+$/, "").slice(0, 320);
   const wear = oneLine(o.wear || "").replace(/^(?:wearing|dressed in|in)\s+/i, "").replace(/[\s,;.]+$/, "");
+  // (dressed for the film, the PHOTO's clothes are not said at all: "What the Wood Remembers" was told both, and drew a
+  //  zip jacket and jeans in a dojo of long ago)
+  const said = oneLine(o.who).replace(/[\s.]+$/, "");
+  const who = (wear ? said.replace(/[,;]?\s*(?:and\s+)?(?:(?:is\s+)?wearing|wears|dressed in)\b.*$/i, "") : said).slice(0, 320);
   return `${o.lead}${oneLine(o.look)}. A CHARACTER DESIGN for this film — an original character invented in this style, never a portrait or a likeness of a real person: ${who}${wear ? ` — in this film DRESSED in ${wear}, instead of any clothes named before` : ""}. The face is built the way THIS STYLE builds faces — its own eye shapes, nose, jaw and proportions — with a strong, memorable silhouette. The hair is exactly as described: its length, its texture and its colour. ONE character only, seen from the waist up — no legs, no feet and no floor in the picture — standing upright, turned three-quarters toward us, a calm closed-mouth face, a plain soft background. An adult is drawn as an adult, fully clothed, true adult proportions — never chibi. ${DRAWN_FLAT} No text, no watermark.`;
 }
 

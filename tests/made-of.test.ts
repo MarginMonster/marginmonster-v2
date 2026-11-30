@@ -122,3 +122,9 @@ test("a character of the style, not a drawn person: designed from words, with no
   const img = readFileSync(new URL("../app/lib/image-generation.server.ts", import.meta.url), "utf8");
   assert.ok(img.includes("refs: who ? [] : [opts.photoUrl]") && img.includes("process.env.ANIME_LIKENESS === \"photo\""));
 });
+
+test("dressed for the film, a designed character is never told the photo's clothes", () => {
+  const p = drawnCastDesign({ lead: "L ", look: "look", who: "A slim woman in her twenties with long straight black hair, wearing a dark green zip jacket and black trousers.", wear: "an indigo gi" });
+  assert.ok(!p.includes("zip jacket") && p.includes("long straight black hair") && p.includes("DRESSED in an indigo gi"));
+  assert.ok(drawnCastDesign({ lead: "L ", look: "look", who: "A man with a beard, wearing a navy blazer." }).includes("navy blazer"), "kept when the film does not dress them");
+});
