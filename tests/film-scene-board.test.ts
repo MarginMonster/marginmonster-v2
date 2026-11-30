@@ -258,7 +258,9 @@ test("review of 2026-11-25: Generate waits for a note being written, and the boa
   // a sketch or a note moves nothing the loader reads: its answer does not re-run the loader; everything else does
   // (…and the guide box's reading of an idea too — tests/idea-route.test.ts)
   assert.ok(page.includes("const BOARD_INTENTS = new Set([\"sketchFilmScenes\", \"rewriteFilmScene\", \"readIdea\"]);"));
-  assert.ok(page.includes("export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultShouldRevalidate }) =>\n  BOARD_INTENTS.has(String(formData?.get(\"intent\") || \"\")) ? false : defaultShouldRevalidate;"));
+  // (2026-11-29: the rule gained one line ABOVE the board's — a step through a room's door, ?room= alone, reloads nothing
+  //  either (tests/film-rooms.test.ts); the board's own line is the line it was, and a form's answer never takes the new one)
+  assert.ok(page.includes("export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, formMethod, currentUrl, nextUrl, defaultShouldRevalidate }) =>\n  !formMethod && roomStepOnly(currentUrl, nextUrl) ? false :\n  BOARD_INTENTS.has(String(formData?.get(\"intent\") || \"\")) ? false : defaultShouldRevalidate;"));
   // RUN the rule with a few intents
   const BOARD = new Set(["sketchFilmScenes", "rewriteFilmScene"]);
   const sr = (intent: string | null, dflt: boolean) => { const fd = new FormData(); if (intent) fd.set("intent", intent); return BOARD.has(String(fd.get("intent") || "")) ? false : dflt; };

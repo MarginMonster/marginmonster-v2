@@ -62,6 +62,11 @@ import { FOUND_FOOTAGE_DOOR } from "../lib/film-heroes";
 // (2026-11-26) THE ROWS: the home's rows of FORMAT tiles, each row designated by how it is told (Caught on Cam's cameras
 // among them) — and the genre, the first card of the builder a tile opens
 import { CAUGHT_ON_CAM, genreWayOf, heroOfTile, homeRows, rowOfWay, tileOfWay, wayParamOf, type HomeRowKey, type HomeTile, type WayKey } from "../lib/film-heroes";
+// (2026-11-29) THE LOBBY AND THE ROOMS — the home's front layer: a door per room, and behind it the idea, how it is told,
+// a look at the cast, and Start — which opens the builder the tiles opened (film-rooms.ts; FILM_HUBS=off is the old rows)
+import { defaultOption, filmRooms, roomOf, roomOfWay, roomStart, roomStarters, roomStepOnly, type FilmRoom as Room } from "../lib/film-rooms";
+import { FILM_ROOMS_CSS, FilmLobby, FilmRoom, type RoomFace } from "../components/film/FilmRooms";
+import { useSearchParams } from "@remix-run/react";
 // (2026-11-26) THE GUIDE BOX's answer — where an idea would be made — and its starters and Found Footage handoff
 import { IDEA_HANDOFF_KEY, dealHeroStarters, packHandoff, routeFromRead, routeIdea, type HeroStarter, type IdeaRoute, type IdeaSignals } from "../lib/idea-route";
 import { LYRIC_LOOKS, RIGHTS_ASK, RIGHTS_LINE, RIGHTS_NOTE, lyricEtaMinutes, songTitleOf, type LyricLook, type LyricShape } from "../lib/lyric-video";
@@ -121,7 +126,10 @@ export const meta: MetaFunction = ({ matches }) => {
 // after every script and every renamed place. Those two do not reload the page's data; everything else does.
 // (…and the guide box's reading of an idea — asked each time the member stops typing — never reloads the page)
 const BOARD_INTENTS = new Set(["sketchFilmScenes", "rewriteFilmScene", "readIdea"]);
-export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultShouldRevalidate }) =>
+// (…nor does stepping through a door or back to the lobby — ?room= alone changed, film-rooms.ts → roomStepOnly: the room
+//  is already on the page)
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, formMethod, currentUrl, nextUrl, defaultShouldRevalidate }) =>
+  !formMethod && roomStepOnly(currentUrl, nextUrl) ? false :
   BOARD_INTENTS.has(String(formData?.get("intent") || "")) ? false : defaultShouldRevalidate;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -284,6 +292,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // THE WAY A LINK OPENS ON (?way=still|told|acted|anime|kids|sung|cam — film-heroes.ts → wayParamOf): read here so the
     // first paint is already right; a way this account is not offered falls back to the Story on the page
     openWay: wayParamOf(new URL(request.url).searchParams.get("way")),
+    // THE LOBBY AND THE ROOMS (film-rooms.ts, 2026-11-29): the home's front layer — a door per room, the room behind it.
+    // FILM_HUBS=off is its switch: the home is the rows it was (the old home's code is all still here, untouched)
+    filmHubs: (process.env.FILM_HUBS || "").trim().toLowerCase() !== "off",
     // the day the guide box's three starters are dealt by — the server's, so the page never deals them twice
     day: Math.floor(Date.now() / 86_400_000),
     hasPlan: !!shop.activePlan?.active,
@@ -2152,6 +2163,40 @@ export default function FilmStudio() {
   const ways: WayKey[] = [...shelves.map((sh) => sh.key), ...(d.foundFootage ? (["cam"] as const) : [])];
   const wayLit: WayKey = d.openWay && ways.includes(d.openWay) ? d.openWay : "told";
   const [ringRow, setRingRow] = useState<HomeRowKey | null>(() => rowOfWay(rows, d.openWay));
+  // THE LOBBY AND THE ROOMS (film-rooms.ts): the same shelves, grouped by what is being MADE. A room is open IN PLACE —
+  // `roomKey`, shown at once — and named in the address (?room=<key>: a link opens it, Back leaves it); the address is
+  // followed, never waited for. `roomPick` is the room's step 2: a telling, a style, a format — or a camera.
+  const hubs = d.filmHubs;
+  const rooms = hubs ? filmRooms(shelves, { lyric: d.lyricVideo, cam: d.foundFootage }) : [];
+  const [searchParams] = useSearchParams();
+  const urlRoom = searchParams.get("room");
+  // (a link's way — ?way=still|told|acted — is the telling a room opens with; ?way=anime|kids|sung|cam rings its door)
+  const firstPick = (r: Room | null): string | null => (!r ? null : r.kind === "cam" ? r.cameras[0]?.key ?? null : defaultOption(r, d.openWay)?.key ?? null);
+  const [roomKey, setRoomKey] = useState<string | null>(() => roomOf(rooms, urlRoom)?.key ?? null);
+  const room = roomOf(rooms, roomKey);
+  const [roomPick, setRoomPick] = useState<string | null>(() => firstPick(roomOf(rooms, urlRoom)));
+  const [ringDoor, setRingDoor] = useState<string | null>(() => roomOfWay(rooms, d.openWay)?.key ?? null);
+  useEffect(() => {
+    const r = roomOf(rooms, urlRoom);
+    if ((r?.key ?? null) === roomKey) return;
+    setRoomKey(r?.key ?? null);
+    setRoomPick(firstPick(r));
+  }, [urlRoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (the room rises from its top; back in the lobby, the door that was left is where the eye is)
+  const lastRoom = useRef<string | null>(roomKey);
+  useEffect(() => {
+    const was = lastRoom.current;
+    lastRoom.current = roomKey;
+    if (was === roomKey || typeof window === "undefined") return;
+    window.requestAnimationFrame(() => (roomKey ? document.getElementById("fr-room") : document.querySelector(`.fr-door[data-room="${was}"]`))?.scrollIntoView({ block: roomKey ? "start" : "center" }));
+  }, [roomKey]);
+  useEffect(() => {
+    if (!ringDoor || roomKey) return;
+    const still = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.requestAnimationFrame(() => document.querySelector(`.fr-door[data-room="${ringDoor}"]`)?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // WHO'S IN IT is a look at the stock cast — their turning figures — and no more: the cast is picked in the builder
+  const roomCast: RoomFace[] = hubs ? d.roster.filter((r) => r.kind === "person" && !r.custom && !!r.card?.spin).slice(0, 3).map((r) => ({ id: r.id, name: r.name, spin: r.card!.spin as RoomFace["spin"] })) : [];
   const [heroId, setHeroId] = useState(() => FILM_HEROES.find((h) => h.tmpl === (d.templates[0]?.key || "musicvideo"))?.id || "musicvideo");
   // THE LYRIC VIDEO is open (its own builder, not a film template's — so the format it was opened over stays as it was)
   const [lyricOn, setLyricOn] = useState(false);
@@ -2994,7 +3039,8 @@ export default function FilmStudio() {
   const readFetcher = useFetcher<{ text?: string; read?: IdeaSignals | null; error?: string }>();
   const readSent = useRef("");
   useEffect(() => {
-    if (entered || idea.length < 12 || idea === readSent.current || (starterRoute && starterRoute.text === topic)) return;
+    // (the lobby and the rooms have no guess to make: a room already says what it is — nothing is asked from there)
+    if (hubs || entered || idea.length < 12 || idea === readSent.current || (starterRoute && starterRoute.text === topic)) return;
     const id = window.setTimeout(() => { readSent.current = idea; readFetcher.submit({ intent: "readIdea", idea }, { method: "post" }); }, 900);
     return () => window.clearTimeout(id);
   }, [idea, entered]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3039,6 +3085,25 @@ export default function FilmStudio() {
     if (!guess.heroId) { showGuess(); return; }
     setRingRow(null);
     enterFormat(guess.heroId, guess.rung);
+  };
+  /* A ROOM'S OWN WAYS IN AND OUT (film-rooms.ts). A door opens its room in place and names it in the address; "‹ Movies"
+   * is the lobby again. START is a tile's own path — enterFormat(hero, rung), the hero and the rung the room's pick stands
+   * for (roomStart) — with the idea already in the builder's box, because the room's box IS `topic`; a camera's is Found
+   * Footage's link, the idea riding this tab's sessionStorage as the guide box's does. Nothing is made or spent here. */
+  const handOffIdea = () => { if (idea) { try { window.sessionStorage.setItem(IDEA_HANDOFF_KEY, packHandoff(idea, Date.now())); } catch { /* the camera is still the one asked for */ } } };
+  const openRoom = (key: string) => {
+    const r = roomOf(rooms, key);
+    if (!r) return;
+    setRingDoor(null); setRoomKey(r.key); setRoomPick(firstPick(r));
+    navigate({ search: `?room=${r.key}` }, { preventScrollReset: true });
+  };
+  const leaveRoom = () => { setRoomKey(null); navigate({ search: "" }, { preventScrollReset: true }); };
+  const startRoom = () => {
+    const go = room ? roomStart(room, roomPick) : null;
+    if (!go) return;
+    if ("href" in go) { handOffIdea(); navigate(go.href); return; }
+    setRingRow(null);
+    enterFormat(go.heroId, go.rung);
   };
   const pickStarter = (st: HeroStarter) => {
     const shown = t(st.text);
@@ -4318,6 +4383,8 @@ export default function FilmStudio() {
       <style dangerouslySetInnerHTML={{ __html: FILM_KIT_CSS }} />
       {/* a wide screen's arrows on a shelf that runs on (FS_SHELF_GO) — only while the shelves are shown */}
       {!entered && <style dangerouslySetInnerHTML={{ __html: FS_SHELF_GO }} />}
+      {/* the lobby and the rooms (FILM_ROOMS_CSS: its own palette, light — and dark for a room that runs dark) */}
+      {hubs && <style dangerouslySetInnerHTML={{ __html: FILM_ROOMS_CSS }} />}
       {/* the Lyric Video's card badge and builder, and the Found Footage door (LV_STYLE) — only where they are offered */}
       {(d.lyricVideo || d.foundFootage) && <style dangerouslySetInnerHTML={{ __html: LV_STYLE }} />}
       {/* THE THEATER: this section's DARK theme. Its own stylesheet, mounted only while the dark is chosen
@@ -4332,7 +4399,7 @@ export default function FilmStudio() {
 
       {/* The "Make a movie" hero shows only while picking a format — once a format is chosen, its own
           banner (fs-hero) REPLACES it so there aren't two stacked headers. */}
-      {!entered && (
+      {!entered && !hubs && (
       <div className={`fs-head${anim === "in" ? " throw" : ""}`}>
         {/* A reel of real renders, one per format, instead of one clip on a loop. */}
         <HeroReel clips={HERO_REEL.filter((c) => !c.key || heroes.some((h) => h.media === c.key))} onShow={setReelKey} />
@@ -4390,8 +4457,8 @@ export default function FilmStudio() {
       )}
       {/* NEXT EPISODE (film-series.ts): the member's latest story films — one per series — each one tap from
           its next episode: the same format, cast, look and voices, and the writer knows what happened. */}
-      {!entered && (() => {
-        const eps = (d.nextEpisodes || []).filter((c) => heroes.some((h) => h.id === c.heroId));
+      {!entered && !room && (() => {
+        const eps =(d.nextEpisodes || []).filter((c) => heroes.some((h) => h.id === c.heroId));
         return eps.length ? (
           <section className={`fs-eps${anim === "in" ? " throw" : ""}`} aria-labelledby="fs-eps-h">
             <h2 id="fs-eps-h" className="fs-eps-h">{t("Next episode")}</h2>
@@ -4412,7 +4479,17 @@ export default function FilmStudio() {
         ) : null;
       })()}
       <div className="fs-switch">
-        {!entered && (
+        {/* THE LOBBY — a door per room — or THE ROOM behind the door that was tapped (film-rooms.ts, FilmRooms.tsx). The
+            light cream theme whatever the app's switch says; Horror's room, and Caught on Cam's, run dark. `framed`: its
+            tone is not the page's around it, so it stands as a panel. Start is a tile's own way into the builder. */}
+        {!entered && hubs && (room ? (
+          <FilmRoom key={room.key} room={room} framed={(theme === "dark") !== !!room.dark} away={anim === "in"} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
+            pick={roomPick} onPick={setRoomPick} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
+            onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} t={t} />
+        ) : (
+          <FilmLobby rooms={rooms} ring={ringDoor} framed={theme === "dark"} away={anim === "in"} stillOf={stillOf} onOpen={openRoom} t={t} />
+        ))}
+        {!entered && !hubs && (
           <div className={`fs-shelves${anim === "in" ? " throw" : ""}`}>
             {/* THE ROWS (film-heroes.ts → homeRows — 2026-11-26, that evening). The owner, of the ways and their genre posters
                 on his phone: "Because this setup is hard to understand narrated/acted being at the top of the selection looks
