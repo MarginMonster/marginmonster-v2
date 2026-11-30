@@ -444,8 +444,10 @@ export const pushInOf = (steady: string): string => (steady.includes(CAMERA_LOCK
 /** …and its clip OPENS on what is done: the engine weighs what it reads first, and the one thing that happens used to
  *  come after 1,500 characters of talking directions — so a mouth moved in a still photograph. "" = nothing happens. */
 export function actLead(event: string | null | undefined): string {
-  const ev = clipEvent(event, 120);
-  return ev ? `From the FIRST frame they are already MOVING, in real continuous motion of bodies, arms and hands — ${ev.replace(/[\s.]+$/, "")} — never a frozen pose with only a mouth moving. ` : "";
+  // (SHORT: the first render with it — "…Seven", third take — spent 240 characters here and the fitter gave up the
+  //  look-note, the style tag and the END of the last shot's talking directions to pay for them)
+  const ev = clipEvent(event, 90);
+  return ev ? `From the FIRST frame, real body motion: ${ev.replace(/[\s.]+$/, "")} — never a still pose with only a mouth moving. ` : "";
 }
 /** THE AIR IS CLEAR (2026-11-29, the owner: "why the fuck is there smoke"): a night laundromat came back full of steam
  *  nobody asked for. Said to every photographed picture of an acted film, unless the story's own words name it. */

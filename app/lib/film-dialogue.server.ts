@@ -2141,7 +2141,7 @@ export async function generateTestMovie(opts: {
     //  handed and moves whatever mouth it can see to it, so such a prompt has no quotation in it at all.)
     // (a staged shot's clip OPENS on what is done — acted-staging.ts → actLead; never a single, a sound from out of
     //  sight, a reveal or a sighting, whose clips are told to hold)
-    const opensOn = !horror && !silent && !single && !!chainStaging && !heard && !revealed && !sighted && !lastReveal ? actLead(eventAt(i)) : "";
+    const opensOn = !horror && !silent && !single && !!chainStaging && !heard && !revealed && !sighted && !lastReveal && voiceLine.length <= 1300 ? actLead(eventAt(i)) : "";
     // (…and its camera is alive: the slow push-in, where the staging left the camera locked — pushInOf)
     if (opensOn) playRules = { ...playRules, steady: pushInOf(playRules.steady) };
     const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : `${opensOn}${voiceLine}`, voiceDesc: silent ? "" : voiceDesc, ...playRules });

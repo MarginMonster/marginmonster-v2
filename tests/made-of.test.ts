@@ -86,8 +86,9 @@ test("alive: clear air unless the story names it; a staged shot opens on what is
   assert.equal(clearAir("a kitchen, steam rising from a pot"), "");
   assert.equal(clearAir("a pier before dawn, fog on the water"), "");
   assert.equal(actLead(""), "");
-  assert.ok(actLead("TUNDE taps the dented handle of dryer seven twice.").startsWith("From the FIRST frame they are already MOVING"));
-  assert.ok(actLead("TUNDE taps the handle.").includes("never a frozen pose with only a mouth moving"));
+  assert.ok(actLead("TUNDE taps the dented handle of dryer seven twice.").startsWith("From the FIRST frame, real body motion: TUNDE taps"));
+  assert.ok(actLead("X ".repeat(200)).length < 200, "short: it must never cost the talking directions their end");
+  assert.ok(actLead("TUNDE taps the handle.").includes("never a still pose with only a mouth moving"));
   assert.ok(FILM_PUSH_IN.includes("ONE slow, slight push-in"));
   assert.ok(eng.includes("if (opensOn) playRules = { ...playRules, steady: pushInOf(playRules.steady) };") && eng.includes("const opensOn = !horror && !silent && !single"));
   const locked = "The camera stays LOCKED and level — no rotation, tilt, flip or zoom. The ONLY audio is the spoken voice.";
