@@ -116,7 +116,7 @@ test("a story set today is dressed for today — and one that names another time
 
 test("a character of the style, not a drawn person: designed from words, with no photo", () => {
   const p = drawnCastDesign({ lead: "L ", look: "look", who: "A slim woman in her late twenties with long straight black hair, wearing a cream blouse.", wear: "an indigo gi" });
-  assert.ok(p.includes("never a portrait or a likeness of a real person: A slim woman in her late twenties with long straight black hair, wearing a cream blouse — in this film DRESSED in an indigo gi"));
+  assert.ok(p.includes("never a portrait or a likeness of a real person: A slim woman in her late twenties with long straight black hair — in this film DRESSED in an indigo gi"));
   assert.ok(p.includes("built the way THIS STYLE builds faces") && p.includes("never chibi"));
   assert.ok(!/reference image|the photo|their photo/i.test(p), "no photo is spoken of: none is given");
   const img = readFileSync(new URL("../app/lib/image-generation.server.ts", import.meta.url), "utf8");
