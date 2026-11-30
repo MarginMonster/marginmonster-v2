@@ -1035,7 +1035,7 @@ export async function generateTestMovie(opts: {
     if (!picAbs) return true;
     try {
       const { anthropicVision } = await import("./anthropic.server");
-      const v = await anthropicVision("Is there exactly ONE person in this image? Answer NO if any part of a second person is in it — a head, hair, shoulder, back, arm or hand at an edge of the frame — or if the one person's face is not clearly seen. Answer YES or NO and nothing else.", [picAbs], { maxTokens: 4 });
+      const v = await anthropicVision("Is exactly ONE person's FACE seen in this image, clearly? Answer NO if a second person's face is seen at all (their eyes or their mouth, even in profile at an edge of the frame), or if nobody's face is clearly seen. A second person seen only from behind — a shoulder, a back, the back of a head — is fine: answer YES. Answer YES or NO and nothing else.", [picAbs], { maxTokens: 4 });
       return !/^\s*no\b/i.test(v || "");
     } catch { return true; }
   };
