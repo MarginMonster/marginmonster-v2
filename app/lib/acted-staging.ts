@@ -2640,7 +2640,7 @@ export function parseWorldWardrobe(text: string | null | undefined, names: strin
     if (bare.length < 16) continue;
     // (…and GARMENTS only: "bare feet on worn wooden boards" put a floor and a whole body into a waist-up portrait —
     //  "What the Student Laid Down", 2026-11-29)
-    const NOT_WORN = /\b(?:bare ?feet|feet bare|barefoot(?:ed)?|bare-footed|floor|floorboards?|boards|ground|gripping|standing|kneeling|holding|carrying|clutching)\b/i;
+    const NOT_WORN = /\b(?:bare ?feet|feet bare|over the back of|nearby|chair|hanging (?:on|from)|barefoot(?:ed)?|bare-footed|floor|floorboards?|boards|ground|gripping|standing|kneeling|holding|carrying|clutching)\b/i;
     const worn = NOT_WORN.test(bare) ? bare.split(/,\s*(?:and\s+)?|\s+and\s+/).filter((part) => !NOT_WORN.test(part)).join(", ") : bare;
     if (worn.length < 16) continue;
     out[key] = worn.charAt(0).toLowerCase() + worn.slice(1);
