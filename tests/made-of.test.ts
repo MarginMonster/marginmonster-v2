@@ -76,9 +76,9 @@ test("a photoreal film is cut too: a single and an over-the-shoulder, as frames 
   assert.ok(eng.includes("const photoCuts = !drawn && process.env.ACTED_CUTS !== \"off\" && isTwoHander && !castHasCreature && /photoreal/i.test(tmpl.sceneHint || \"\")"));
   assert.ok(eng.includes("castActors.every((c) => !c.kind || c.kind === \"person\")"), "never a cartoon cast");
   assert.ok(eng.includes("if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url"));
-  assert.ok(eng.includes("&& !sighted && (!cutDeed || ownDeed)"), "a single shows its own speaker's deed — never hides the other one's");
+  assert.ok(eng.includes("!!speaker && !revealed && !sighted\n"), "a single is cut whatever is done in the shot — a rule against it left three films in a row as one wide take");
   assert.ok(filmSoloPicture({ name: "TUNDE", angle: "a close-up of {N} alone", side: "left", face: true, now: "TUNDE taps the dented handle of dryer seven twice." }).includes("At this moment: TUNDE taps the dented handle of dryer seven twice. NOBODY ELSE"));
-  assert.ok(eng.includes("overShoulder = drawn && !cutDeed &&") && eng.includes("!sighted && !cutDeed && tr !== \"location\""), "over a shoulder never takes a shot where a hand does something");
+  assert.ok(eng.includes("overShoulder = drawn && (!cutDeed || ownDeed) &&") && eng.includes("!sighted && (!cutDeed || ownDeed) && tr !== \"location\""), "over a shoulder takes a shot with no deed, or the speaker's own");
 });
 
 test("alive: clear air unless the story names it; a staged shot opens on what is done; a slow push-in when asked (never horror)", () => {

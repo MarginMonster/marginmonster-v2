@@ -1840,7 +1840,7 @@ export async function generateTestMovie(opts: {
     const photoCuts = !drawn && process.env.ACTED_CUTS !== "off" && isTwoHander && !castHasCreature && /photoreal/i.test(tmpl.sceneHint || "")
       && !!faceFor(spkA) && !!faceFor(spkB) && !creatureNamed(spkA) && !creatureNamed(spkB) && castActors.every((c) => !c.kind || c.kind === "person");
     const otherOf = [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
-    if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted && (!cutDeed || ownDeed)
+    if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted
       && soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === "location", event: eventAt(i), other: otherOf, solosBefore: soloRun })) {
       const soloAsk = () => renderDrawnShot({
         prompt: (drawn
@@ -1864,7 +1864,7 @@ export async function generateTestMovie(opts: {
     // face to us. (A drawn film's is drawn below, where its new angles are; a photoreal film otherwise runs on from
     // the last frame, so its cut is made here.) A picture that will not come leaves the shot as it always was.
     const photoOverSide = sideFor(speaker || "");
-    if (!seedAbs && !single && photoCuts && master?.url && !silent && !turnB && !!speaker && !!otherOf && !revealed && !sighted && !cutDeed && tr !== "location"
+    if (!seedAbs && !single && photoCuts && master?.url && !silent && !turnB && !!speaker && !!otherOf && !revealed && !sighted && (!cutDeed || ownDeed) && tr !== "location"
       && i > 0 && i < treatment.scenes.length - 1 && (photoOverSide === "left" || photoOverSide === "right") && overCount++ % 2 === 0) {
       const pic = await removeLetterbox(await renderDrawnShot({
         prompt: filmOverShoulderPicture({ where: whereAt[i], speaker, speakerSide: photoOverSide, other: otherOf, face: !!faceFor(speaker), kept: [keptSo, madeOf].filter(Boolean).join(" ") }),
@@ -1906,7 +1906,7 @@ export async function generateTestMovie(opts: {
         // OVER THE SHOULDER: a mid-film two-shot with a speaker, every other one — the speaker's face to us, the listener
         // a shoulder at their own edge (never the film's last shot: that is the close one of the two of them)
         const overSide = sideFor(speaker || "");
-        overShoulder = drawn && !cutDeed && !!speaker && !!otherOf && (overSide === "left" || overSide === "right") && !silent && !turnB && i < treatment.scenes.length - 1 && overCount++ % 2 === 0;
+        overShoulder = drawn && (!cutDeed || ownDeed) && !!speaker && !!otherOf && (overSide === "left" || overSide === "right") && !silent && !turnB && i < treatment.scenes.length - 1 && overCount++ % 2 === 0;
         if (overShoulder) console.log(`[testmovie] shot ${i + 1}: over ${otherOf}'s shoulder — ${speaker}'s face to us`);
         const reangled = await removeLetterbox(overShoulder ? await renderDrawnShot({
           prompt: drawnOverShoulderPicture({ where: whereAt[i], speaker: speaker!, speakerSide: overSide as "left" | "right", other: otherOf, kept: [keptSo, madeOf].filter(Boolean).join(" "), comp }),
