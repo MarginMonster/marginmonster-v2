@@ -15,7 +15,7 @@ import { paletteLine } from "./brand-kit";
 import { anthropicText, anthropicVision } from "./anthropic.server";
 import { artLog } from "./art-log.server";
 import { characterInRef } from "./character-prompts";
-import { DRAWN_FILM, DRAWN_FLAT, DRAWN_FRAME, DRAWN_NO_WRITING, DRESSED_FOR_STORY, DRESSED_FOR_WORLD, drawnCastPortrait, stagedTwoShot, thingBound } from "./acted-staging";
+import { DRAWN_FILM, DRAWN_FLAT, DRAWN_FRAME, DRAWN_NO_WRITING, DRESSED_FOR_STORY, DRESSED_FOR_WORLD, drawnCastDesign, drawnCastPortrait, stagedTwoShot, thingBound } from "./acted-staging";
 import { CLOTHED_FIRST, NIGHT_FIRST, NIGHT_SAID, STORY_LAST_MODEL, STORY_MODEL, clothedEdit, dressedInWater, nightLookPrompt, parseNightLook, storyPictureInput } from "./story-picture";
 import { keepClothed } from "./clothed.server";
 import { merchantBusy, releaseArtSlot, takeArtSlot } from "./art-throttle.server";
@@ -4910,12 +4910,15 @@ export async function renderTwoPanelShotReverse(opts: { roomRefUrl?: string | nu
 /** ONE OF OUR ACTORS, DRAWN (an acted anime, 2026-11-28 — acted-staging.ts → drawnCastPortrait): their photo redrawn
  *  once as a character of the film's style; that drawing is their reference in every picture of the film. A photo put
  *  into a drawn scene comes out pasted in. On the good model, the everyday one if it will not; null = keep the photo. */
-export async function renderDrawnCastPortrait(opts: { photoUrl: string; lead: string; look: string; /** THE OUTFIT SWITCH: what the story dresses them in (unsaid: the photo's own clothes) */ wear?: string | null; /** their hair in words, read off the photo */ hair?: string | null }): Promise<string | null> {
+export async function renderDrawnCastPortrait(opts: { photoUrl: string; lead: string; look: string; /** THE OUTFIT SWITCH: what the story dresses them in (unsaid: the photo's own clothes) */ wear?: string | null; /** their hair in words, read off the photo */ hair?: string | null; /** WHO they are in words (age, build, skin tone, hair, beard, clothes), read off the photo: the character is DESIGNED from these, with no photo */ who?: string | null }): Promise<string | null> {
   if (!process.env.REPLICATE_API_TOKEN || !opts.photoUrl) return null;
-  const prompt = drawnCastPortrait({ lead: opts.lead, look: opts.look, wear: opts.wear, hair: opts.hair });
+  // A CHARACTER OF THE STYLE, NOT A DRAWN PERSON (acted-staging.ts → drawnCastDesign): told WHO they are in words, the
+  // picture model is given NO photo — a photo is traced in every style. (No words, or ANIME_LIKENESS=photo: as before.)
+  const who = process.env.ANIME_LIKENESS === "photo" ? "" : String(opts.who || "").trim();
+  const prompt = who ? drawnCastDesign({ lead: opts.lead, look: opts.look, who, wear: opts.wear }) : drawnCastPortrait({ lead: opts.lead, look: opts.look, wear: opts.wear, hair: opts.hair });
   for (const m of [STORY_MODEL, STORY_LAST_MODEL]) {
     try {
-      const url = await repRun(m, storyPictureInput(m, { prompt, refs: [opts.photoUrl], aspect: "9:16" }), 150_000);
+      const url = await repRun(m, storyPictureInput(m, { prompt, refs: who ? [] : [opts.photoUrl], aspect: "9:16" }), 150_000);
       const durable = await persistRemote(url, "jpg");
       if (durable) { artLog("image-ad", `drawn cast portrait rendered on ${m}`); return durable; }
     } catch (e) { artLog("image-ad", `drawn cast portrait on ${m} failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`); }

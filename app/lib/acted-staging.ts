@@ -234,6 +234,17 @@ export function drawnCastPortrait(o: { lead: string; look: string; /** THE OUTFI
   return `${o.lead}${oneLine(o.look)}. A character design portrait of the person in the reference image, REDRAWN as a character of this film: the same hair — its colour, its length, its fringe or parting, and its TEXTURE: straight hair stays straight, wavy stays wavy, curls stay curls — the same face shape, skin tone, facial hair, apparent age and build, ${clothes} — every line of them drawn in this style. An adult is drawn as an adult, fully clothed. ${hair ? `Their hair, exactly: ${hair}. ` : ""}ONE character only, seen from the waist up — no legs, no feet and no floor in the picture — standing upright, turned three-quarters toward us, a calm closed-mouth face, a plain soft background. True adult proportions, the head its real size on the shoulders: never chibi, never super-deformed, never a big-headed mascot. ${DRAWN_FLAT} ${DRAWN_DESIGN} No text, no watermark.`;
 }
 
+/** A CHARACTER OF THE STYLE, NOT A DRAWN PERSON (2026-11-29). The owner, of the acted anime: "almost too clean and not
+ *  enough cartoony" … "We need distinctive styles not drawn people". Test draws showed why: given the actor's PHOTO, the
+ *  picture model traces the photo's face in every style — the style only colours it in. Given WORDS about the actor
+ *  (age, build, skin tone, hair, beard, clothes — read off the photo by the engine) and no photo, it designs a character
+ *  the way the style builds faces. `who` is those words; `wear` (the outfit switch) replaces the clothes they name. */
+export function drawnCastDesign(o: { lead: string; look: string; who: string; wear?: string | null }): string {
+  const who = oneLine(o.who).replace(/[\s.]+$/, "").slice(0, 320);
+  const wear = oneLine(o.wear || "").replace(/^(?:wearing|dressed in|in)\s+/i, "").replace(/[\s,;.]+$/, "");
+  return `${o.lead}${oneLine(o.look)}. A CHARACTER DESIGN for this film — an original character invented in this style, never a portrait or a likeness of a real person: ${who}${wear ? ` — in this film DRESSED in ${wear}, instead of any clothes named before` : ""}. The face is built the way THIS STYLE builds faces — its own eye shapes, nose, jaw and proportions — with a strong, memorable silhouette. The hair is exactly as described: its length, its texture and its colour. ONE character only, seen from the waist up — no legs, no feet and no floor in the picture — standing upright, turned three-quarters toward us, a calm closed-mouth face, a plain soft background. An adult is drawn as an adult, fully clothed, true adult proportions — never chibi. ${DRAWN_FLAT} No text, no watermark.`;
+}
+
 /* ───────────────────────── AN ANIME IS CUT IN SINGLES (2026-11-29) ─────────────────────────
  * The owner, of the second acted anime: "that anime is fucked … properly fix it". Looked at again, frame by frame: every
  * shot was the SAME two-shot — two figures in flat profile, one of them cut by the frame's edge — with a new camera asked

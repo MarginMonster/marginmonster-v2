@@ -9,7 +9,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CLEAR_AIR, FILM_PUSH_IN, actLead, clearAir, pushInOf, FILM_CUT_LOOK, drawnCastPortrait, drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
+import { drawnCastDesign, CLEAR_AIR, FILM_PUSH_IN, actLead, clearAir, pushInOf, FILM_CUT_LOOK, drawnCastPortrait, drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture, madeOfNote, parseWorldWardrobe, worldWardrobeAsk } from "../app/lib/acted-staging.ts";
 
 const eng = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8").split("\r\n").join("\n");
 
@@ -103,7 +103,7 @@ test("the engine says it beside every picture, looks at the portrait, and gives 
   assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
   assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");
   assert.ok(eng.includes("if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {"));
-  assert.ok(eng.includes("look: tmpl.sceneHint, hair, wear: wornBy[k] })"));
+  assert.ok(eng.includes("look: tmpl.sceneHint, hair, who, wear: wornBy[k] })"));
   assert.ok(eng.includes("for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {"));
   assert.ok(eng.includes("attempt >= (drawn ? 3 : 2)"));
 });
@@ -112,4 +112,13 @@ test("a story set today is dressed for today — and one that names another time
   const ask = worldWardrobeAsk({ names: ["OMAR", "MEI"], logline: "In a mountain dojo long ago…", today: true });
   assert.ok(ask.includes("unless the story itself names another time or place"));
   assert.ok(ask.includes("OF THE STORY’S OWN TIME AND PLACE"));
+});
+
+test("a character of the style, not a drawn person: designed from words, with no photo", () => {
+  const p = drawnCastDesign({ lead: "L ", look: "look", who: "A slim woman in her late twenties with long straight black hair, wearing a cream blouse.", wear: "an indigo gi" });
+  assert.ok(p.includes("never a portrait or a likeness of a real person: A slim woman in her late twenties with long straight black hair, wearing a cream blouse — in this film DRESSED in an indigo gi"));
+  assert.ok(p.includes("built the way THIS STYLE builds faces") && p.includes("never chibi"));
+  assert.ok(!/reference image|the photo|their photo/i.test(p), "no photo is spoken of: none is given");
+  const img = readFileSync(new URL("../app/lib/image-generation.server.ts", import.meta.url), "utf8");
+  assert.ok(img.includes("refs: who ? [] : [opts.photoUrl]") && img.includes("process.env.ANIME_LIKENESS === \"photo\""));
 });

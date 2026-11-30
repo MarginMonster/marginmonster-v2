@@ -801,6 +801,15 @@ export async function generateTestMovie(opts: {
       return v.length >= 8 && v.length <= 160 ? v : "";
     } catch { return ""; }
   };
+  /** WHO they are, in words read off the photo — what a character of the style is DESIGNED from (acted-staging.ts →
+   *  drawnCastDesign: "We need distinctive styles not drawn people"). "" when it cannot be read: drawn from the photo, as before. */
+  const whoInWords = async (photo: string): Promise<string> => {
+    try {
+      const { anthropicVision } = await import("./anthropic.server");
+      const v = String((await anthropicVision("Describe this person for a character designer, in ONE sentence of at most 45 words, no name: man or woman, apparent age, build, skin tone, hair (length, straight / wavy / curly, colour, how it is parted or swept), any beard or moustache, any glasses, and what they wear (each garment and its colour). Nothing about the background, the pose or the smile.", [photo], { maxTokens: 110 })) || "").replace(/\s+/g, " ").trim();
+      return v.length >= 40 && v.length <= 400 ? v : "";
+    } catch { return ""; }
+  };
   const drawnHairIsTheirs = async (photo: string, drawing: string | undefined): Promise<boolean> => {
     if (!drawing) return true;
     try {
@@ -817,13 +826,15 @@ export async function generateTestMovie(opts: {
       if (!img) {
         const photo = abs(c.faceUrl);
         const hair = photo ? await hairInWords(photo) : "";
-        try { img = (photo && (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, hair, wear: wornBy[k] }))) || ""; } catch { img = ""; }
+        const who = photo ? await whoInWords(photo) : "";
+        if (who) console.log(`[testmovie] ${c.name.trim()} designed from words — ${who.slice(0, 160)}`);
+        try { img = (photo && (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, hair, who, wear: wornBy[k] }))) || ""; } catch { img = ""; }
         // (LOOKED AT against the photo — Mei's straight hair was drawn wavy in "The Hour She Named": one redraw, the
         //  second kept either way; a look that cannot be taken never costs the portrait)
         if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {
           console.log(`[testmovie] ${c.name.trim()}'s drawing does not have their hair — drawn again`);
           let again = "";
-          try { again = (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, hair, wear: wornBy[k] })) || ""; } catch { again = ""; }
+          try { again = (await renderDrawnCastPortrait({ photoUrl: photo, lead: drawnLead(tmpl.key), look: tmpl.sceneHint, hair, who, wear: wornBy[k] })) || ""; } catch { again = ""; }
           if (again) img = again;
         }
         console.log(`[testmovie] ${c.name.trim()} drawn in the film's style: ${img ? "yes" : "NO — their photo is used"}`);
