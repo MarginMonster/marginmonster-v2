@@ -12,7 +12,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CAUGHT_ON_CAM, FILM_HEROES, LYRIC_HERO, heroShelves, homeRows, type FilmHero } from "../app/lib/film-heroes.ts";
-import { CAM_SPECIALS_ROOM, DARK_ROOMS, ROOM_LINES, ROOM_ORDER, ROOM_STARTERS, defaultOption, filmRooms, roomOf, roomOfHero, roomOfWay, roomStart, roomStarters, roomStepOnly } from "../app/lib/film-rooms.ts";
+import { CAM_SPECIALS_ROOM, DARK_ROOMS, PHASE1_ROOMS, ROOM_LINES, ROOM_ORDER, ROOM_STARTERS, builderLook, defaultOption, filmRooms, phaseHero, roomOf, roomOfHero, roomOfWay, roomStart, roomStarters, roomStepOnly, swapPick, tellingRate } from "../app/lib/film-rooms.ts";
+import { priceWay, secondsFor, tokensFor } from "../app/lib/film-length.ts";
+import { estimateFilmTokens } from "../app/lib/plan-config.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), "utf8");
@@ -203,6 +205,14 @@ test("every room has a picture, a line and three starters — and every word of 
     // (the heading of step 2 is the room's own `pick`, said through t(room.pick))
     if (w !== "How it's told" && w !== "Pick the drawing style") assert.ok(view.includes(`t(${JSON.stringify(w)}`), `the view says ${w} through t()`);
   }
+  // PHASE ONE's words (2026-11-29): the view's, and the one the page says in the line above Start
+  for (const w of ["≈ {n} tokens / second", "We invent them", "{name} — tap to change", "We invent them — tap to pick", "Swap {name}", "Pick who plays them", "in the film",
+    "Tap anyone to swap them — or let the story invent the cast.", "Or film it as found footage", "Looks caught on a real camera. Opens its own maker.",
+    "Tap to change", "Done", "The monster", "We invent it", "It never speaks — the story is about it.", "That starts your script over — tap it again to go ahead.", "free while we finish films"]) {
+    said(w);
+    assert.ok(view.includes(`t(${JSON.stringify(w)}`), `the view says ${w} through t()`);
+  }
+  for (const w of ["we invent the cast", "and a monster we invent", "and {name}"]) { said(w); assert.ok(ui.includes(`t(${JSON.stringify(w)}`), `the page says ${w} through t()`); }
   for (const d of ["es", "fr", "de", "zh", "ur"]) assert.ok(dict.includes(`const ${d}: Record<string, string> = {`), d);
   // "Only in {room}" keeps its placeholder in every language
   const only = dict.split("\n").filter((l) => l.startsWith('  "Only in {room}": '));
@@ -258,10 +268,221 @@ test("the view: light whatever the app's switch says, dark for a room that runs 
   assert.ok(css.includes(".fr .fr-start{") && /min-height:56px/.test(css));
   assert.ok(css.includes("@media(prefers-reduced-motion:reduce){.fr,.fr *{animation:none !important;transition:none !important;}}"));
   assert.ok(view.includes('window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;'), "the figures stand still for a viewer who asked for less motion");
-  // WHO'S IN IT is a look, not a picker: figures and a line — no button, no input
+  // WHO'S IN IT is a look, not a picker: figures and a line — no button, no input (in every room that is not PHASE ONE
+  // of its builder — Horror's is, and its cast row is the picker: the tests below)
   const cast = view.slice(view.indexOf('<div className="fr-cast">'), view.indexOf('<p className="fr-note">'));
+  assert.ok(view.includes("{!cams && phase1 && casting ? (") && view.includes(") : !cams && cast.length ? ("));
   assert.ok(cast.includes("<RoomFigure") && !/<button|<input|onClick/.test(cast));
   assert.ok(ui.includes('d.roster.filter((r) => r.kind === "person" && !r.custom && !!r.card?.spin).slice(0, 3)'), "the stock cast's own turning figures");
   // it draws and reports taps: no fetch, no form, no submit — nothing is made or spent from here
   assert.ok(!/fetch\(|useFetcher|<form|<Form|\.submit\(/.test(view));
+});
+
+/* ---- PHASE ONE (2026-11-29) — the owner, on his phone, of Horror's room and then its builder: "if we make the initial
+ * lander phase 1 (preselects some shit) before entering the next phase it handles half the work through one page then the
+ * rest on the other … Make characters swappable on the first lander on horror"; "there needs to be estimated token cost per
+ * second under those cards"; "going from horror's dark phase one to light phase two is odd, both should be dark"; "The 'only
+ * in horror' is slightly confusing also". Horror is the pilot: one flag, and nothing of what a film is made from or charged
+ * changes. ---- */
+const count = (hay: string, needle: string) => hay.split(needle).length - 1;
+
+test("PHASE ONE is Horror's room only — a flag of the room, one line to give another room", () => {
+  assert.deepEqual([...PHASE1_ROOMS], ["horror"]);
+  for (const p of PAGES) {
+    const { rooms } = built(p);
+    assert.deepEqual(rooms.filter((r) => r.phase1).map((r) => r.key), ["horror"], p.name);
+    for (const r of rooms.filter((x) => x.key !== "horror")) assert.equal("phase1" in r, false, `${p.name}: ${r.key}`);
+    // the hero a phase-one room's pick stands for — and none for any other room, or for a pick that is not the room's
+    const horror = roomOf(rooms, "horror")!;
+    for (const op of horror.options) assert.equal(phaseHero(horror, op.key), op.heroId);
+    assert.equal(phaseHero(horror, "nope"), null);
+    assert.equal(phaseHero(horror, null), null);
+    for (const r of rooms.filter((x) => !x.phase1)) for (const op of r.options) assert.equal(phaseHero(r, op.key), null, `${p.name}: ${r.key}`);
+    assert.equal(phaseHero(null, "acted"), null);
+  }
+  assert.equal(phaseHero(roomOf(built(PAGES[0]).rooms, "horror")!, "acted"), "horrorfilm");
+  assert.equal(phaseHero(roomOf(built(PAGES[0]).rooms, "horror")!, "told"), "horror");
+  // the flag gates the model, the view and the page: a room without it is drawn and started exactly as it was
+  assert.ok(read("app", "lib", "film-rooms.ts").includes("...(PHASE1_ROOMS.includes(key) ? { phase1: true } : {}),"));
+  assert.ok(view.includes("const phase1 = !!room.phase1;"));
+  assert.ok(view.includes("{!cams && !phase1 && room.cameras.length ? (") && view.includes("{!cams && phase1 && room.cameras.length ? ("));
+  assert.ok(view.includes("{phase1 && rates?.[p.key] ? ") && view.includes("{phase1 && summary ? "));
+  assert.ok(ui.includes("const roomRates = room?.phase1 ? ") && ui.includes("const roomPicked = room?.phase1 ? "));
+  assert.ok(ui.includes("(room?.phase1 ? room.options.find((op) => op.key === pick)?.heroId ?? null : null)") === false, "the rule is the model's, not copied into the page");
+});
+
+test("PHASE ONE: a telling's tokens a second are the page's own price function — the same inputs, the same number", () => {
+  const { rooms } = built(PAGES[0]);
+  const horror = roomOf(rooms, "horror")!;
+  // the builder's opening lengths (switchHero): six told scenes, the Horror film's four shots — and Horror's own narrator
+  // keeps the usual pace (web.film.tsx → NARRATOR_PACE names only the slow creature voices)
+  const TOLD = 6, ACTED = 4;
+  /** the Length card's expression (web.film.tsx → lenTokens), written out */
+  const lenTokens = (way: "acted" | "narrated", still: boolean, n: number, charge: (k: number) => number, per?: number) =>
+    (charge(n) > 0 ? charge(n) : tokensFor(priceWay(way, still), secondsFor(way, n, per)));
+  const shown: Record<string, number> = {};
+  for (const op of horror.options) {
+    const told = !op.acted;
+    const o = { acted: op.acted, still: told && op.rung === "still", shots: told ? TOLD : ACTED };
+    const r = tellingRate(o, estimateFilmTokens)!;
+    assert.ok(r, op.key);
+    const way = op.acted ? "acted" : "narrated";
+    assert.equal(r.tokens, lenTokens(way, o.still, o.shots, estimateFilmTokens), `${op.key}: the Length card's figure`);
+    assert.equal(r.seconds, secondsFor(way, o.shots));
+    assert.equal(r.perSecond, Math.round((r.tokens / r.seconds) * 10) / 10);
+    assert.equal(r.free, estimateFilmTokens(o.shots) === 0);
+    // asked twice, it says the same
+    assert.deepEqual(tellingRate(o, estimateFilmTokens), r);
+    shown[op.key] = r.perSecond;
+  }
+  // …and the three figures Horror's cards show today (films are free while they are finished: the estimate, said beside "free")
+  if (estimateFilmTokens(1) === 0) assert.deepEqual(shown, { still: 1.1, told: 2.5, acted: 5 });
+  // THE DAY A PRICE IS SET it is that price and nothing else: whatever the one function charges, over the film's seconds
+  const priced = (n: number) => 15 + 40 * n;
+  for (const o of [{ acted: true, shots: 4 }, { acted: false, still: true, shots: 6 }, { acted: false, still: false, shots: 6, per: 14 }]) {
+    const r = tellingRate(o, priced)!;
+    assert.equal(r.tokens, priced(o.shots));
+    assert.equal(r.tokens, lenTokens(o.acted ? "acted" : "narrated", !!o.still, o.shots, priced, o.per));
+    assert.equal(r.free, false);
+    assert.equal(r.perSecond, Math.round((priced(o.shots) / secondsFor(o.acted ? "acted" : "narrated", o.shots, o.acted ? undefined : o.per)) * 10) / 10);
+  }
+  // a slow narrator's pace is the telling's own: the seconds are longer, so a second comes to less — never invented
+  assert.equal(tellingRate({ acted: false, shots: 6, per: 14 }, () => 0)!.seconds, secondsFor("narrated", 6, 14));
+  // nothing to say → nothing said
+  assert.equal(tellingRate({ acted: true, shots: 0 }, () => 0), null);
+  // THE PAGE: the one function that quotes and charges, the builder's own opening length and narrator, the telling's rung
+  const rate = ui.slice(ui.indexOf("const roomRateOf = "), ui.indexOf("const roomRates = "));
+  assert.ok(rate.includes("}, estimateFilmTokens);"));
+  assert.ok(rate.includes("shots: tells ? d.narratedScenes.def : (nt?.defaultScenes || 6),"), "the length switchHero opens that telling with");
+  assert.ok(ui.includes("openNarrated ? d.narratedScenes.def : (nt?.defaultScenes || 6)"));
+  assert.ok(rate.includes("still: tells && (!d.storyMotion || op.rung === \"still\"),") && ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");"));
+  assert.ok(rate.includes("per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || \"English_Trustworth_Man\"] : undefined,"));
+  assert.ok(ui.includes("const lenTokens = (n: number) => (cost > 0 ? estimateFilmTokens(n) : tokensFor(priceWay(lenWay, lenStill), lenSecs(n)));"));
+  // no number is written in the view or the page: the card prints what it is handed
+  assert.ok(view.includes('{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}'));
+  assert.ok(ui.includes("rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}"));
+  // free today is said in the page's own words for it, once, under the cards
+  assert.ok(view.includes('{t("free while we finish films")}'));
+});
+
+test("PHASE ONE: a dark room's builder is dark for that visit — and the member's own theme again when it is left", () => {
+  const { rooms } = built(PAGES[0]);
+  for (const theme of ["light", "dark"] as const) {
+    assert.equal(builderLook(roomOf(rooms, "horror"), theme), "dark");
+    for (const r of rooms.filter((x) => !x.dark)) assert.equal(builderLook(r, theme), theme, r.key);
+    assert.equal(builderLook(null, theme), theme);
+    assert.equal(builderLook(undefined, theme), theme);
+  }
+  // the page: Start remembers the room; the look is asked of the rule only INSIDE the builder; leaving drops the room
+  assert.ok(ui.includes("const [fromRoom, setFromRoom] = useState<string | null>(null);"));
+  assert.ok(ui.includes("setFromRoom(room ? room.key : null);"));
+  assert.ok(ui.includes("useEffect(() => { if (!entered && anim !== \"in\") setFromRoom(null); }, [entered]);"));
+  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : theme;"), 1);
+  // …and it is the Movie Maker's existing dark, mounted the one way it always was — nothing restyled, no new sheet
+  assert.equal(count(ui, "<div className={`fs-wrap${look === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={look}>"), 1);
+  assert.equal(count(ui, "{look === \"dark\" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}"), 1);
+  assert.equal(count(ui, "const theme = useTheme();"), 1, "the member's theme is still only read");
+  assert.ok(!/setTheme|themeCookie|document\.cookie/.test(ui.slice(ui.indexOf("export default function FilmStudio()"))), "the app's switch is never touched");
+  // the room and the lobby are framed by the member's theme, as they were
+  assert.ok(ui.includes("framed={(theme === \"dark\") !== !!room.dark}") && ui.includes("<FilmLobby rooms={rooms} ring={ringDoor} framed={theme === \"dark\"}"));
+});
+
+test("PHASE ONE: the cast picked in the room IS the builder's cast state — one state, the Cast step's own rules and taps", () => {
+  // a slot takes a face: the one in it steps out; a face already in another slot changes places; an open slot is the next place
+  assert.deepEqual(swapPick([], 0, "mei", 2), ["mei"]);
+  assert.deepEqual(swapPick(["mei"], 1, "omar", 2), ["mei", "omar"]);
+  assert.deepEqual(swapPick(["mei", "omar"], 0, "ava", 2), ["ava", "omar"]);
+  assert.deepEqual(swapPick(["mei", "omar"], 0, "omar", 2), ["omar", "mei"]);
+  assert.deepEqual(swapPick(["mei", "omar"], 1, "omar", 2), ["mei", "omar"]);
+  assert.deepEqual(swapPick(["mei"], 1, "mei", 2), ["mei"], "never one face twice");
+  assert.deepEqual(swapPick(["mei", "omar"], 2, "ava", 2), ["mei", "omar"], "never more than the telling has places for");
+  assert.deepEqual(swapPick(["mei", "omar", "ava"], 0, "zoe", 2), ["zoe", "omar"]);
+  assert.deepEqual(swapPick(["mei", "omar"], 2, "ava", 3), ["mei", "omar", "ava"]);
+  assert.deepEqual(swapPick(["mei"], 0, "", 2), ["mei"]);
+
+  // THE BUILDER IS KEPT ON THE ROOM'S HERO (its own switchHero) — never over a script or a storyboard on the page
+  const sync = ui.slice(ui.indexOf("  const syncRoom = (r: Room | null, pick: string | null) => {"), ui.indexOf("  const pickRoom = "));
+  assert.ok(sync.includes("const id = phaseHero(r, pick);"));
+  assert.ok(sync.includes("if (!id || id === heroId || pageHasWork || !heroes.some((h) => h.id === id)) return;"));
+  assert.ok(sync.includes("switchHero(id);"));
+  assert.ok(ui.includes("const pageHasWork = !!treatment || !!seeds;"));
+  assert.ok(ui.includes("setRingDoor(null); setRoomKey(r.key); setRoomPick(firstPick(r));") && ui.includes("syncRoom(r, firstPick(r));"));
+  assert.ok(ui.includes("const pickRoom = (key: string) => { setRoomPick(key); syncRoom(room, key); };") && ui.includes("pick={roomPick} onPick={pickRoom}"));
+  assert.ok(ui.includes("if (entered || anim === \"in\" || d.openEpisode || d.openStory) return;"), "an episode or a story opened by the address is not switched under");
+  // the room's cast is offered only while the builder IS that hero
+  assert.ok(ui.includes("const roomSynced = !!room && !!roomHero && roomHero === heroId && !lyricOn && isStoryboard && !castDrawn;"));
+  // WHAT THE ROOM SHOWS is the Cast step's state, by the Cast step's rules for the telling: its places, its roster, its monster row
+  const casting = ui.slice(ui.indexOf("  const roomCasting: RoomCasting | null = roomSynced ? {"), ui.indexOf("  } : null;", ui.indexOf("  const roomCasting: RoomCasting | null = roomSynced ? {")));
+  assert.ok(casting.includes("stars: Array.from({ length: maxPick }, (_, k) => (pickedStars[k] ? roomFace(pickedStars[k]) : null)),"));
+  assert.ok(casting.includes("roster: starRoster.map(roomFace),"));
+  assert.ok(casting.includes("monster: monsterOn ? { picked: pickedMonster ? roomFace(pickedMonster) : null, roster: monsterRoster.map(roomFace) } : null,"));
+  assert.ok(casting.includes("armed: wipeArm.startsWith(\"cast:\") ? wipeArm.slice(5) : null,"));
+  // (…the builder's own: three places told, two acted; Horror's stars are its people; its monster has a row of its own)
+  assert.ok(ui.includes("const maxPick = narrated ? 3 : 2;"));
+  assert.ok(ui.includes('const starRoster = monsterOn ? rosterFor(template).filter((r) => r.kind !== "monster") : rosterFor(template);'));
+  assert.ok(ui.includes('const monsterOn = isStoryboard && template === "horror";'));
+  // WHAT A TAP DOES is the Cast step's own: the same state setters, behind the same "tap again" (orArm) and its keys
+  const taps = ui.slice(ui.indexOf("  const roomStar = (slot: number, id: string | null) => {"), ui.indexOf("  const roomCasting: RoomCasting | null"));
+  assert.ok(taps.includes("if (out) { orArm(`cast:${out}`, true, () => toggleStoryPick(out)); return; }"));
+  assert.ok(taps.includes("if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(pickedStars.map((r) => r.id), slot, id, maxPick)));"));
+  assert.ok(taps.includes("if (id) { orArm(`cast:monster:${id}`, true, () => pickMonster(id)); return; }"));
+  assert.ok(taps.includes("orArm(\"cast:monster:\", !!storyMonster, () => { if (storyMonster) pickMonster(storyMonster); });"));
+  // ONE cast state on the page: the room keeps none of its own (the view holds only which slot's tray is open)
+  assert.equal(count(ui, "const [storyPick, setStoryPick] = useState<string[]>([]);"), 1);
+  assert.equal(count(ui, "const [storyMonster, setStoryMonster] = useState<string | null>(null);"), 1);
+  assert.ok(!/useState/.test(ui.slice(ui.indexOf("  const pageHasWork = "), ui.indexOf("  const roomRateOf = "))));
+  assert.equal(count(view, "useState"), 2, "imported, and the open tray");
+  assert.ok(view.includes("const [open, setOpen] = useState<number | \"monster\" | null>(null);"));
+  // …so what is SENT is what it always was: the Cast step's picks, in the builder's own hidden fields
+  assert.ok(ui.includes("{isStoryboard && pickedCast.length > 0 && <input type=\"hidden\" name=\"filmCast\" value={filmCastJson} />}"));
+  assert.ok(ui.includes("{isStoryboard && storyGenders.length > 0 && <input type=\"hidden\" name=\"filmCastGenders\" value={JSON.stringify(storyGenders)} />}"));
+  assert.ok(ui.includes("const pickedCast = pickedMonster ? [...pickedStars, pickedMonster] : pickedStars;"));
+  // START: the builder already is the room's hero, so enterFormat switches nothing (key === heroId) — the cast stays; and
+  // the two cards decided in the room stand ticked and closed, each still a tap from being changed
+  const start = ui.slice(ui.indexOf("  const startRoom = () => {"), ui.indexOf("  const pickStarter = "));
+  assert.ok(start.includes("if (roomSynced && go.heroId === heroId) { setStoryCard(null); setStoryDone((sd) => ({ ...sd, genre: true, cast: true })); }"));
+  assert.ok(start.indexOf("setStoryDone(") < start.indexOf("enterFormat(go.heroId, go.rung);"));
+  assert.ok(ui.includes("window.setTimeout(() => { if (key !== heroId) switchHero(key); if (rung) setPictures(rung); setEntered(true); setAnim(\"\"); setZoomKey(null); }, reduce ? 0 : 400);"));
+  // (the step cards themselves are untouched: a ticked card is the builder's own `done`, and it opens on a tap as ever)
+  assert.ok(ui.includes("className={`mm-card${storyCard === \"genre\" ? \" on\" : \"\"}${storyDone.genre ? \" done\" : \"\"}`} aria-expanded={storyCard === \"genre\"} onClick={() => tapStory(\"genre\")}>"));
+  assert.ok(ui.includes("${storyDone.cast ? \" done\" : \"\"}${castNudge && castLit ? \" is-new\" : \"\"}`} onClick={() => tapStory(\"cast\")}>"));
+  // the line above Start reads the same state back
+  assert.ok(ui.includes("pickedStars.length ? pickedStars.map((r) => r.name).join(\" & \") : t(\"we invent the cast\"),"));
+  assert.ok(ui.includes("casting={roomCasting} summary={roomSummary} t={t} />"));
+});
+
+test("PHASE ONE, the view: slots that swap, the story's own cast first, found footage after Start — phone-first", () => {
+  const pick = view.slice(view.indexOf("function RoomCastPick("), view.indexOf("export function FilmRoom("));
+  // a slot each: a button; the one in it turning where they have a kit, their portrait where they have none
+  assert.ok(pick.includes("{stars.map((c, i) => (") && pick.includes('<button type="button" key={i} data-slot={i} className={`fr-fig fr-slot'));
+  assert.ok(pick.includes("{c.spin ? <RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /> : <img src={c.img} alt={c.name} decoding=\"async\" onError={hide} />}"));
+  // "We invent them" is what an empty slot says — and the FIRST thing its tray offers; the cast after it
+  assert.ok(pick.includes('<b>{t("We invent them")}</b>'));
+  const tray = pick.slice(pick.indexOf('<div className="fr-tray" role="group"'), pick.indexOf('{open === "monster" && monster ? ('));
+  assert.ok(tray.indexOf('label: t("We invent them"), tap: () => casting.onStar(at, null)') > 0 && tray.indexOf('label: t("We invent them")') < tray.indexOf("{roster.map((f) => {"));
+  assert.ok(tray.includes("tap: () => casting.onStar(at, f.id) });"));
+  // the monster's own row, only where the page says the film has one — "We invent it" first
+  assert.ok(pick.includes("{monster ? (") && pick.includes('<b>{monster.picked ? monster.picked.name : t("We invent it")}</b>'));
+  assert.ok(pick.includes('label: t("We invent it"), tap: () => casting.onMonster(null) })'));
+  // a tap that would start a script over says so, the page's own words
+  assert.equal(count(pick, 't("That starts your script over — tap it again to go ahead.")'), 2);
+  // it reports taps and keeps nothing of the cast
+  assert.ok(!/fetch\(|useFetcher|<form|<Form|\.submit\(|localStorage|sessionStorage/.test(pick));
+  // THE LINE ABOVE START, and "nothing is spent yet" kept
+  const room = view.slice(view.indexOf("export function FilmRoom("), view.indexOf("export const FILM_ROOMS_CSS"));
+  assert.ok(room.indexOf('{phase1 && summary ? <p className="fr-sum" id="fr-sum">{summary}</p> : null}') > 0);
+  assert.ok(room.indexOf('<p className="fr-sum"') < room.indexOf('className="fr-start"'));
+  assert.ok(room.includes('<small>{t("nothing is spent yet")}</small></button>'));
+  // FOUND FOOTAGE: named for what it is, after Start, and never in a phase-one room under "Only in …"
+  assert.ok(room.indexOf('{t("Or film it as found footage")}') > room.indexOf('className="fr-start"'));
+  assert.ok(room.indexOf('{t("Looks caught on a real camera. Opens its own maker.")}') > room.indexOf('{t("Or film it as found footage")}'));
+  assert.ok(room.indexOf('t("Only in {room}"') < room.indexOf('className="fr-start"'));
+  assert.equal(count(room, "{camCards()}"), 2);
+  assert.equal(count(view, "href={c.href}"), 1, "the cameras' links are the model's own, drawn once — an operator's, as they were");
+  // PHONE-FIRST: tap targets, focus rings (the view's one rule for every button and link), less motion
+  const css = view.slice(view.indexOf("export const FILM_ROOMS_CSS"));
+  for (const sel of [".fr .fr-slot{", ".fr .fr-face{", ".fr .fr-tray-x{"]) assert.ok(/min-height:44px/.test(css.slice(css.indexOf(sel), css.indexOf("}", css.indexOf(sel)))), sel);
+  assert.ok(/min-height:64px/.test(css.slice(css.indexOf(".fr .fr-mon{"), css.indexOf("}", css.indexOf(".fr .fr-mon{")))));
+  assert.ok(css.includes(".fr .fr-slots{grid-template-columns:repeat(var(--n,3),minmax(0,1fr));}"));
+  assert.ok(css.includes(".fr.fr-room>section.fr-alt{margin-top:22px;padding-top:16px;border-top:1px dashed var(--fr-line);}"));
 });

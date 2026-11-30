@@ -30,6 +30,8 @@ import { CAUGHT_ON_CAM, FILM_HEROES, FOUND_FOOTAGE_DOOR, LYRIC_HERO, type FilmHe
 import { dealStarters } from "./film-genres.ts";
 import { HERO_STARTERS } from "./idea-route.ts";
 import type { StoryPictures } from "./story-motion.ts";
+// (PHASE ONE's "≈ N tokens / second": the page's own estimate — film-length.ts — at the builder's opening length)
+import { priceWay, secondsFor, tokensFor } from "./film-length.ts";
 
 export type RoomKind = "genre" | "anime" | "kids" | "music" | "cam";
 /** One thing a room can start: a hero of the page, on a rung. In a genre room its key is the WAY it is told ("still",
@@ -64,6 +66,9 @@ export type FilmRoom = {
   only?: boolean;
   /** the room runs DARK (Horror's, Caught on Cam's) */
   dark?: boolean;
+  /** the room is PHASE ONE of its builder (PHASE1_ROOMS): the cast is picked here, each telling says what a second
+   *  of it comes to, and the builder opens with Genre and Cast already done */
+  phase1?: boolean;
   /** the heading of its second step */
   pick: string;
   options: RoomOption[];
@@ -76,6 +81,13 @@ export type FilmRoom = {
 export const ROOM_ORDER: readonly string[] = ["horror", "cam", "anime", "drama", "comedy", "thriller", "romance", "fantasy", "scifi", "action", "mystery", "moral", "kids", "music"];
 /** The rooms that run dark. */
 export const DARK_ROOMS: readonly string[] = ["horror", "cam"];
+/** THE ROOMS THAT ARE PHASE ONE OF THEIR BUILDER (2026-11-29 — the owner, on his phone, of the room and then the builder's
+ *  idea box and six step cards: "if we make the initial lander phase 1 (preselects some shit) before entering the next
+ *  phase it handles half the work through one page then the rest on the other, feels like less but the same amount. Make
+ *  characters swappable on the first lander on horror"). Horror is the pilot — "if we like it we can change all the
+ *  others to model the same thing": a genre room's key added here is all it takes. A room that is not a genre room
+ *  (Anime, Kids, Music, Caught on Cam) is never one: phase one is about a story's tellings and its cast. */
+export const PHASE1_ROOMS: readonly string[] = ["horror"];
 /** The genre room that shows Caught on Cam's cameras as its own ("Only in Horror"). */
 export const CAM_SPECIALS_ROOM = "horror";
 /** A door's line where the mock-up says it better than the hero's own kick. */
@@ -118,7 +130,7 @@ export function filmRooms(shelves: ReadonlyArray<HeroShelf>, o: { lyric?: boolea
     const key = roomKeyOf(face.card);
     rooms.push({
       key, kind: "genre", name: face.card, line: ROOM_LINES[key] || (told || face).kick, media: face.media,
-      ...(DARK_ROOMS.includes(key) ? { dark: true } : {}), pick: ROOM_PICKS.genre, options,
+      ...(DARK_ROOMS.includes(key) ? { dark: true } : {}), ...(PHASE1_ROOMS.includes(key) ? { phase1: true } : {}), pick: ROOM_PICKS.genre, options,
       cameras: o.cam && key === CAM_SPECIALS_ROOM ? cameras() : [],
     });
   }
@@ -181,3 +193,52 @@ export function roomStarters(room: FilmRoom, pick: string | null | undefined, da
   const op = room.options.find((x) => x.key === pick) || defaultOption(room);
   return op ? dealStarters(op.tmpl, day, 3, { acted: op.acted }) : [];
 }
+
+/* ---- PHASE ONE (PHASE1_ROOMS): the room does half the builder's work ----
+ * Nothing below makes, prices or submits anything: each is a rule the page (web.film.tsx) reads so that the room and
+ * the builder can never say two things. */
+
+/** The hero a phase-one room's pick stands for — the builder the room is PHASE ONE of. Null for any other room, and
+ *  for a pick that is not the room's. The page keeps its builder ON that hero while the room is open (web.film.tsx →
+ *  syncRoom), so the cast picked in the room is the builder's own cast state, under the builder's own rules for that
+ *  telling — not a copy handed over at Start. */
+export const phaseHero = (room: FilmRoom | null | undefined, pick: string | null | undefined): string | null =>
+  (room?.phase1 ? room.options.find((op) => op.key === pick)?.heroId ?? null : null);
+
+/** A slot of the room's cast row takes a face: the one who was in it steps out — or, when the face was already in
+ *  another slot, the two change places. An open slot is the next free place. Never more than `max`, never one face
+ *  twice. (To EMPTY a slot the page un-picks its face — the builder's own toggle.) */
+export function swapPick(picks: ReadonlyArray<string>, slot: number, id: string, max: number): string[] {
+  const cur = picks.slice(0, Math.max(0, Math.floor(max) || 0));
+  if (!id || slot < 0 || slot >= max) return cur;
+  const from = cur.indexOf(id);
+  if (from === slot) return cur;
+  if (slot >= cur.length) return from >= 0 ? cur : [...cur, id];
+  const next = [...cur];
+  if (from >= 0) next[from] = cur[slot];
+  next[slot] = id;
+  return next;
+}
+
+/** WHAT A SECOND OF A TELLING COMES TO, in tokens (the owner: "there needs to be estimated token cost per second under
+ *  those cards to make things even clearer"). It is the page's OWN figure, divided: `charge` is the one function that
+ *  quotes and charges a film (plan-config.ts → estimateFilmTokens) — and, while that is zero (films are free while they
+ *  are finished), the estimate the Length step shows beside "free" (film-length.ts → tokensFor, at the telling's rung:
+ *  priceWay). The very expression of the builder's Length card (web.film.tsx → lenTokens), at the length the builder
+ *  opens with, over the seconds that length runs. `free` = nothing is charged today. Null where there is no figure. */
+export function tellingRate(
+  o: { acted: boolean; /** told over its STILL pictures (or on a server whose pictures cannot move) */ still?: boolean; /** the builder's opening length: shots, or told scenes */ shots: number; /** a slow narrator's seconds a scene */ per?: number },
+  charge: (shots: number) => number,
+): { tokens: number; seconds: number; perSecond: number; free: boolean } | null {
+  const way = o.acted ? "acted" : "narrated";
+  const seconds = secondsFor(way, o.shots, o.acted ? undefined : o.per);
+  const charged = Math.max(0, Number(charge(o.shots)) || 0);
+  const tokens = charged > 0 ? charged : tokensFor(priceWay(way, !o.acted && !!o.still), seconds);
+  if (!(seconds > 0) || !(tokens > 0)) return null;
+  return { tokens, seconds, perSecond: Math.round((tokens / seconds) * 10) / 10, free: charged === 0 };
+}
+
+/** THE BUILDER'S LOOK WHEN IT IS ENTERED FROM A ROOM (the owner: "going from horror's dark phase one to light phase two
+ *  is odd, both should be dark"): a dark room's builder is dark whatever the app's switch says — for that visit; from
+ *  any other room, or from none, it is the member's own theme. */
+export const builderLook = <T extends string>(room: Pick<FilmRoom, "dark"> | null | undefined, theme: T): T | "dark" => (room?.dark ? "dark" : theme);

@@ -14,9 +14,15 @@
  *
  * THE LOOK IS ITS OWN (class prefix fr-, FILM_ROOMS_CSS): the light cream theme whatever the app's dark switch
  * says — and the dark deep-green one for a room that runs dark (`is-dark`: Horror's, Caught on Cam's). `framed`
- * is for a room (or the lobby) whose tone is not the page's around it: it stands as a panel of its own then. */
+ * is for a room (or the lobby) whose tone is not the page's around it: it stands as a panel of its own then.
+ *
+ * PHASE ONE (2026-11-29, the owner on his phone, of Horror's room — lib/film-rooms.ts → PHASE1_ROOMS): a room with
+ * `phase1` does half the builder's work. Its tellings each say what a second comes to (`rates`); its "Who's in it" is
+ * the CAST ITSELF — a slot each, tapped to swap who plays there (`casting`: the page's own cast state and its own
+ * taps; this file still only draws and reports); a line above Start reads the choices back (`summary`); and the
+ * cameras stand AFTER Start as what they are — another kind of film, with a maker of its own. */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
@@ -25,6 +31,24 @@ import { nearestLoaded, spinLoadOrder } from "../../lib/spin-frames";
 type T = (source: string, params?: Record<string, string | number>) => string;
 /** One of the stock cast, with a turning figure. */
 export type RoomFace = { id: string; name: string; spin: Spin };
+/** One of the page's cast, as a phase-one room offers them: their portrait — and their turning figure where they have one. */
+export type RoomPickFace = { id: string; name: string; img: string; spin?: Spin | null };
+/** PHASE ONE's cast: the page's own cast state, as it stands, and its own taps (web.film.tsx — the Cast step's state,
+ *  its roster, its "tap again" asking). Nothing is kept here but which slot's tray is open. */
+export type RoomCasting = {
+  /** a slot per place of this telling: who is in it, or null — the story invents them */
+  stars: ReadonlyArray<RoomPickFace | null>;
+  /** who can be picked for a slot — the Cast step's own roster */
+  roster: ReadonlyArray<RoomPickFace>;
+  /** the film's monster, where this room's films have one: null = we invent it */
+  monster?: { picked: RoomPickFace | null; roster: ReadonlyArray<RoomPickFace> } | null;
+  /** the tap that is waiting for its second (it would start a written script over): a face's id, "" for "we invent
+   *  them", "monster:<id>" / "monster:" in the monster's tray — or null */
+  armed: string | null;
+  /** a slot takes a face (the same face again steps out) — or null: the story invents that one */
+  onStar: (slot: number, id: string | null) => void;
+  onMonster: (id: string | null) => void;
+};
 
 /** A plain tap follows the page (no reload); a tap that asks for a new tab is the link it is. */
 const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
@@ -110,7 +134,85 @@ function RoomFigure({ spin, name, at }: { spin: Spin; name: string; at: number }
   return <img ref={ref} src={spinFrame(spin, at)} alt={name} draggable={false} decoding="async" onError={hide} />;
 }
 
-export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, onPick, starters, cast, stillOf, onBack, onStart, onCamera, t }: {
+/** PHASE ONE'S CAST ROW: a slot per place — the one in it turning (their kit's figure; their portrait where they have
+ *  none), or "We invent them" — and, in a room whose films have one, the monster's own row. A tap on a slot opens its
+ *  tray under the row: "We invent them" first, then the cast. Every tap is reported to the page; a tap that would start
+ *  a written script over is asked for twice, the page's own way (`armed`). */
+function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
+  const [open, setOpen] = useState<number | "monster" | null>(null);
+  const { stars, roster, monster, armed } = casting;
+  const at = typeof open === "number" && open < stars.length ? open : null;
+  const inSlot = at === null ? null : stars[at];
+  const cols = { ["--n" as string]: Math.min(3, Math.max(1, stars.length)) } as CSSProperties;
+  const face = (f: RoomPickFace, o: { on: boolean; arm: boolean; note?: string; tap: () => void }) => (
+    <button type="button" key={f.id} data-face={f.id} className={`fr-face${o.on ? " on" : ""}${o.arm ? " is-arm" : ""}`} aria-pressed={o.on} onClick={o.tap}>
+      <i className="fr-face-pic"><img src={f.img} alt="" loading="lazy" decoding="async" onError={hide} /></i>
+      <b>{f.name}</b>
+      {o.note ? <small>{o.note}</small> : null}
+    </button>
+  );
+  const invent = (o: { on: boolean; arm: boolean; label: string; tap: () => void }) => (
+    <button type="button" data-face="" className={`fr-face is-auto${o.on ? " on" : ""}${o.arm ? " is-arm" : ""}`} aria-pressed={o.on} onClick={o.tap}>
+      <i className="fr-face-pic" aria-hidden="true">✦</i>
+      <b>{o.label}</b>
+    </button>
+  );
+  return (
+    <>
+      <div className="fr-cast fr-slots" style={cols}>
+        {stars.map((c, i) => (
+          <button type="button" key={i} data-slot={i} className={`fr-fig fr-slot${open === i ? " on" : ""}${c ? "" : " is-open"}`} aria-expanded={open === i}
+            aria-label={c ? t("{name} — tap to change", { name: c.name }) : t("We invent them — tap to pick")} onClick={() => setOpen(open === i ? null : i)}>
+            {c ? (<>
+              {c.spin ? <span className="fr-fig-turn" aria-hidden="true">↻</span> : null}
+              <span className={`fr-fig-pic${c.spin ? "" : " is-flat"}`}>
+                {c.spin ? <RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /> : <img src={c.img} alt={c.name} decoding="async" onError={hide} />}
+              </span>
+              <b>{c.name}</b>
+            </>) : (<>
+              <span className="fr-fig-pic fr-slot-auto" aria-hidden="true"><i>✦</i></span>
+              <b>{t("We invent them")}</b>
+            </>)}
+            <small>{t("Tap to change")}</small>
+          </button>
+        ))}
+      </div>
+      {monster ? (
+        <button type="button" data-slot="monster" className={`fr-mon${open === "monster" ? " on" : ""}`} aria-expanded={open === "monster"} onClick={() => setOpen(open === "monster" ? null : "monster")}>
+          <i className="fr-mon-pic" aria-hidden="true">{monster.picked ? <img src={monster.picked.img} alt="" decoding="async" onError={hide} /> : "✦"}</i>
+          <span className="fr-mon-t"><small>{t("The monster")}</small><b>{monster.picked ? monster.picked.name : t("We invent it")}</b></span>
+          <span className="fr-mon-go">{t("Tap to change")}</span>
+        </button>
+      ) : null}
+      {at !== null ? (
+        <div className="fr-tray" role="group" aria-label={t("Who's in it")}>
+          <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={() => setOpen(null)}>{t("Done")}</button></div>
+          <div className="fr-faces">
+            {invent({ on: !inSlot, arm: !!inSlot && armed === inSlot.id, label: t("We invent them"), tap: () => casting.onStar(at, null) })}
+            {roster.map((f) => {
+              const where = stars.findIndex((s) => s?.id === f.id);
+              return face(f, { on: where === at, arm: where !== at && armed === f.id, note: where >= 0 && where !== at ? t("in the film") : undefined, tap: () => casting.onStar(at, f.id) });
+            })}
+          </div>
+          {armed !== null && !armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+        </div>
+      ) : null}
+      {open === "monster" && monster ? (
+        <div className="fr-tray is-mon" role="group" aria-label={t("The monster")}>
+          <div className="fr-tray-h"><b>{t("It never speaks — the story is about it.")}</b><button type="button" className="fr-tray-x" onClick={() => setOpen(null)}>{t("Done")}</button></div>
+          <div className="fr-faces">
+            {invent({ on: !monster.picked, arm: armed === "monster:", label: t("We invent it"), tap: () => casting.onMonster(null) })}
+            {monster.roster.map((f) => face(f, { on: monster.picked?.id === f.id, arm: armed === `monster:${f.id}`, tap: () => casting.onMonster(f.id) }))}
+          </div>
+          {armed !== null && armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+        </div>
+      ) : null}
+      <p className="fr-note fr-cast-note">{t("Tap anyone to swap them — or let the story invent the cast.")}</p>
+    </>
+  );
+}
+
+export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, onPick, starters, cast, stillOf, onBack, onStart, onCamera, rates, ratesFree, casting, summary, t }: {
   room: Room;
   framed?: boolean;
   away?: boolean;
@@ -128,10 +230,30 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
   onStart: () => void;
   /** a camera's link is being followed: hand the idea over (the page's own handoff) */
   onCamera: () => void;
+  /** PHASE ONE — what a second of each telling comes to, in tokens, by the option's key (the page's own estimate) */
+  rates?: Readonly<Record<string, number>> | null;
+  /** …and nothing is charged for a film today: the figures are said beside the page's own word for that */
+  ratesFree?: boolean;
+  /** PHASE ONE — the cast, picked here (the page's own cast state); none → the look at the stock cast, as before */
+  casting?: RoomCasting | null;
+  /** PHASE ONE — the choices read back above Start ("Horror · Acted Film · Mei & Omar") */
+  summary?: string;
   t: T;
 }) {
   const round = room.kind === "anime";
   const cams = room.kind === "cam";
+  const phase1 = !!room.phase1;
+  /** the cameras — found footage: each a link to its own maker */
+  const camCards = () => (
+    <div className="fr-only">
+      {room.cameras.map((c) => (
+        <a key={c.key} className="fr-ocard" href={c.href} data-cam={c.key} onClick={onCamera}>
+          <i className="fr-pic"><img src={c.still} alt="" loading="lazy" decoding="async" onError={hide} /></i>
+          <span className="fr-ocard-t"><b>{t(c.name)}</b><small>{t("Caught on Cam")}</small></span>
+        </a>
+      ))}
+    </div>
+  );
   const picks = cams
     ? room.cameras.map((c) => ({ key: c.key, name: c.name, short: "", tag: "", pic: c.still }))
     : room.options.map((op) => ({ key: op.key, name: op.name, short: op.short, tag: op.key === "told" ? op.tag || "" : "", pic: stillOf(op.media) }));
@@ -169,13 +291,20 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
                 <i className="fr-pic"><img src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} /></i>
                 <b>{t(p.name)}</b>
                 {p.short ? <small>{t(p.short)}</small> : null}
+                {phase1 && rates?.[p.key] ? <small className="fr-rate">{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}</small> : null}
               </button>
             ))}
           </div>
+          {phase1 && ratesFree && rates && picks.some((p) => rates[p.key]) ? <p className="fr-note fr-free"><span aria-hidden="true">✦</span> {t("free while we finish films")}</p> : null}
         </section>
       ) : null}
 
-      {!cams && cast.length ? (
+      {!cams && phase1 && casting ? (
+        <section aria-labelledby="fr-h-cast">
+          <h2 className="fr-h" id="fr-h-cast"><em aria-hidden="true">3</em> {t("Who's in it")}</h2>
+          <RoomCastPick casting={casting} t={t} />
+        </section>
+      ) : !cams && cast.length ? (
         <section aria-labelledby="fr-h-cast">
           <h2 className="fr-h" id="fr-h-cast"><em aria-hidden="true">3</em> {t("Who's in it")}</h2>
           <div className="fr-cast">
@@ -191,21 +320,25 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
         </section>
       ) : null}
 
-      {!cams && room.cameras.length ? (
+      {!cams && !phase1 && room.cameras.length ? (
         <section aria-labelledby="fr-h-only">
           <h2 className="fr-h" id="fr-h-only"><em aria-hidden="true">✦</em> {t("Only in {room}", { room: t(room.name) })}</h2>
-          <div className="fr-only">
-            {room.cameras.map((c) => (
-              <a key={c.key} className="fr-ocard" href={c.href} data-cam={c.key} onClick={onCamera}>
-                <i className="fr-pic"><img src={c.still} alt="" loading="lazy" decoding="async" onError={hide} /></i>
-                <span className="fr-ocard-t"><b>{t(c.name)}</b><small>{t("Caught on Cam")}</small></span>
-              </a>
-            ))}
-          </div>
+          {camCards()}
         </section>
       ) : null}
 
-      <button type="button" className="fr-start" onClick={onStart}>{t("Start")} <span aria-hidden="true">▶</span> <small>{t("nothing is spent yet")}</small></button>
+      {phase1 && summary ? <p className="fr-sum" id="fr-sum">{summary}</p> : null}
+      <button type="button" className="fr-start" aria-describedby={phase1 && summary ? "fr-sum" : undefined} onClick={onStart}>{t("Start")} <span aria-hidden="true">▶</span> <small>{t("nothing is spent yet")}</small></button>
+
+      {/* (PHASE ONE: the cameras are not a step of THIS film — they are another kind of horror film, found footage, with
+          a maker of its own. So they stand after Start, quieter, and say that a tap leaves the room.) */}
+      {!cams && phase1 && room.cameras.length ? (
+        <section className="fr-alt" aria-labelledby="fr-h-alt">
+          <h2 className="fr-h fr-h-alt" id="fr-h-alt">{t("Or film it as found footage")}</h2>
+          <p className="fr-note fr-alt-line">{t("Looks caught on a real camera. Opens its own maker.")}</p>
+          {camCards()}
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -319,6 +452,56 @@ export const FILM_ROOMS_CSS = `
 .fr .fr-start small{font-weight:500;opacity:.9;font-size:12px;}
 .fr .fr-start:active{transform:scale(.985);}
 @media(hover:hover){.fr .fr-start:hover{filter:brightness(1.07);}.fr .fr-rung:hover{box-shadow:0 0 0 2px var(--fr-accent);}}
+
+/* PHASE ONE (a room with phase1): what a second of each telling comes to; the cast, a slot each, and its tray; the
+   choices read back above Start; found footage after it, quieter */
+.fr .fr-rung .fr-rate{margin-top:7px;padding-top:6px;border-top:1px dashed var(--fr-line);font-size:10.5px;font-weight:700;line-height:1.25;color:var(--fr-accent);}
+.fr .fr-free{margin-top:9px;font-size:11.5px;}
+.fr .fr-free span{color:var(--fr-accent);}
+.fr .fr-slots{grid-template-columns:repeat(var(--n,3),minmax(0,1fr));}
+.fr .fr-slot{display:block;width:100%;min-height:44px;border:0;cursor:pointer;font:inherit;color:var(--fr-ink);transition:box-shadow .16s ease,transform .16s ease;-webkit-tap-highlight-color:transparent;}
+.fr .fr-slot.on{box-shadow:0 0 0 2px var(--fr-accent),0 12px 22px -16px var(--fr-accent);}
+.fr .fr-slot:active,.fr .fr-mon:active,.fr .fr-face:active{transform:scale(.98);}
+.fr .fr-slot b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fr .fr-slot small{display:block;margin-top:1px;font-size:10px;font-weight:600;color:var(--fr-accent);}
+.fr .fr-fig-pic.is-flat{place-items:center;}
+.fr .fr-fig-pic.is-flat img{width:min(100%,132px);height:132px;object-fit:cover;object-position:center top;border-radius:12px;}
+.fr .fr-slot-auto{place-items:center;}
+.fr .fr-slot-auto i{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;border:2px dashed var(--fr-accent);color:var(--fr-accent);font-style:normal;font-size:24px;}
+.fr .fr-mon{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;margin-top:8px;padding:8px 12px;border:0;cursor:pointer;font:inherit;text-align:start;color:var(--fr-ink);background:var(--fr-card);box-shadow:0 0 0 1px var(--fr-line);border-radius:14px;transition:box-shadow .16s ease,transform .16s ease;}
+.fr .fr-mon.on{box-shadow:0 0 0 2px #C0392B,0 12px 22px -16px #C0392B;}
+.fr .fr-mon-pic{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 38%,#3A2220,#120B0A 72%);color:#E9A79C;font-style:normal;font-size:19px;}
+.fr .fr-mon-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
+.fr .fr-mon-t small{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--fr-dim);}
+.fr .fr-mon-t b{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fr .fr-mon-go{flex:none;font-size:10.5px;font-weight:600;color:var(--fr-accent);}
+.fr .fr-tray{margin-top:10px;padding:8px 12px 12px;background:var(--fr-pop);box-shadow:0 0 0 1px var(--fr-line),0 18px 30px -22px var(--fr-shadow);border-radius:16px;animation:frin .22s ease both;}
+.fr .fr-tray-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;}
+.fr .fr-tray-h b{min-width:0;font-size:13px;font-weight:700;line-height:1.3;}
+.fr .fr-tray-x{flex:none;min-height:44px;min-width:64px;padding:0 16px;border:0;border-radius:99px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;background:var(--fr-mint);color:var(--fr-accent);}
+.fr .fr-faces{display:flex;gap:8px;overflow-x:auto;margin:0 -12px;padding:4px 12px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.fr .fr-faces::-webkit-scrollbar{display:none;}
+.fr .fr-face{flex:0 0 78px;min-height:44px;padding:5px 5px 7px;border:0;cursor:pointer;font:inherit;text-align:center;color:var(--fr-ink);background:var(--fr-card);box-shadow:0 0 0 1px var(--fr-line);border-radius:12px;transition:box-shadow .16s ease,transform .16s ease;}
+.fr .fr-face.on{box-shadow:0 0 0 2px var(--fr-accent),0 10px 18px -12px var(--fr-accent);}
+.fr .fr-tray.is-mon .fr-face.on{box-shadow:0 0 0 2px #C0392B,0 10px 18px -12px #C0392B;}
+.fr .fr-face.is-arm,.fr .fr-tray.is-mon .fr-face.is-arm{box-shadow:0 0 0 2px #D9A53A;}
+.fr .fr-face-pic{display:grid;place-items:center;aspect-ratio:1;border-radius:9px;overflow:hidden;background:var(--fr-mint);color:var(--fr-accent);font-style:normal;font-size:20px;}
+.fr .fr-tray.is-mon .fr-face.is-auto .fr-face-pic{background:radial-gradient(circle at 50% 38%,#3A2220,#120B0A 72%);color:#E9A79C;}
+.fr .fr-face b{display:block;margin-top:5px;font-size:10.5px;font-weight:700;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fr .fr-face small{display:block;margin-top:1px;font-size:9.5px;color:var(--fr-dim);}
+.fr .fr-warn{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:10px;background:var(--fr-gold);color:var(--fr-goldink);font-weight:600;}
+.fr .fr-sum{margin:20px 16px 0;font-size:13px;font-weight:600;line-height:1.4;color:var(--fr-ink);}
+.fr .fr-sum + .fr-start{margin-top:10px;}
+.fr.fr-room>section.fr-alt{margin-top:22px;padding-top:16px;border-top:1px dashed var(--fr-line);}
+.fr .fr-h-alt{margin-bottom:4px;}
+.fr .fr-alt-line{margin:0 0 10px;}
+.fr .fr-alt .fr-ocard{flex-basis:124px;}
+.fr .fr-alt .fr-ocard .fr-pic{height:74px;}
+@media(hover:hover){.fr .fr-slot:hover,.fr .fr-mon:hover,.fr .fr-face:hover{box-shadow:0 0 0 2px var(--fr-accent);}}
+@media(min-width:760px){
+  .fr .fr-mon,.fr .fr-tray{max-width:560px;}
+  .fr .fr-sum{margin:24px 28px 0;font-size:14px;}
+}
 @media(min-width:760px){
   .fr .fr-hero{height:340px;}
   .fr .fr-hero-t{inset-inline:28px;bottom:10px;}

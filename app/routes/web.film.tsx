@@ -66,6 +66,10 @@ import { CAUGHT_ON_CAM, genreWayOf, heroOfTile, homeRows, rowOfWay, tileOfWay, w
 // a look at the cast, and Start — which opens the builder the tiles opened (film-rooms.ts; FILM_HUBS=off is the old rows)
 import { defaultOption, filmRooms, roomOf, roomOfWay, roomStart, roomStarters, roomStepOnly, type FilmRoom as Room } from "../lib/film-rooms";
 import { FILM_ROOMS_CSS, FilmLobby, FilmRoom, type RoomFace } from "../components/film/FilmRooms";
+// (2026-11-29) PHASE ONE — a room that does half the builder's work (film-rooms.ts → PHASE1_ROOMS: Horror, the pilot):
+// the cast is picked in the room, each telling says what a second comes to, and a dark room's builder is dark
+import { builderLook, phaseHero, swapPick, tellingRate } from "../lib/film-rooms";
+import type { RoomCasting, RoomPickFace } from "../components/film/FilmRooms";
 import { useSearchParams } from "@remix-run/react";
 // (2026-11-26) THE GUIDE BOX's answer — where an idea would be made — and its starters and Found Footage handoff
 import { IDEA_HANDOFF_KEY, dealHeroStarters, packHandoff, routeFromRead, routeIdea, type HeroStarter, type IdeaRoute, type IdeaSignals } from "../lib/idea-route";
@@ -3095,14 +3099,100 @@ export default function FilmStudio() {
     const r = roomOf(rooms, key);
     if (!r) return;
     setRingDoor(null); setRoomKey(r.key); setRoomPick(firstPick(r));
+    syncRoom(r, firstPick(r));
     navigate({ search: `?room=${r.key}` }, { preventScrollReset: true });
   };
+  /* PHASE ONE (film-rooms.ts → PHASE1_ROOMS — Horror, the pilot; 2026-11-29, the owner on his phone: "if we make the
+   * initial lander phase 1 (preselects some shit) before entering the next phase it handles half the work through one
+   * page then the rest on the other … Make characters swappable on the first lander on horror").
+   * THE ROOM IS THE BUILDER'S FIRST PAGE, NOT A COPY OF IT. While a phase-one room is open the builder is kept ON the
+   * hero the room's telling stands for (syncRoom → switchHero — the builder's own way of becoming that hero; nothing is
+   * entered). So "Who's in it" in the room IS the Cast step's state — `storyPick`, `storyMonster` — read through the Cast
+   * step's own rules for that telling (`maxPick`, `starRoster`, `monsterOn`, `monsterRoster`), and changed through its own
+   * taps (toggleStoryPick, pickMonster, and orArm: a tap that would start a written script over asks twice). Start is then
+   * enterFormat on the hero the builder already is: no switch, nothing reset, nothing handed over — the Cast card, the
+   * hidden `filmCast` / `filmCastGenders` fields and the film itself say what the room said.
+   * It never throws work away to do that: with a script or a storyboard of ANOTHER film on the page the builder is left
+   * as it is, and the room shows the look at the cast it always did ("You pick the cast in the next step"). */
+  const pageHasWork = !!treatment || !!seeds;
+  const syncRoom = (r: Room | null, pick: string | null) => {
+    const id = phaseHero(r, pick);
+    if (!id || id === heroId || pageHasWork || !heroes.some((h) => h.id === id)) return;
+    switchHero(id);
+  };
+  const pickRoom = (key: string) => { setRoomPick(key); syncRoom(room, key); };
+  // (a room opened by its address — a link, Back, a reload — and the room come back to from its builder)
+  useEffect(() => {
+    if (entered || anim === "in" || d.openEpisode || d.openStory) return;
+    syncRoom(room, roomPick);
+  }, [roomKey, roomPick, entered]); // eslint-disable-line react-hooks/exhaustive-deps
+  const roomHero = phaseHero(room, roomPick);
+  const roomSynced = !!room && !!roomHero && roomHero === heroId && !lyricOn && isStoryboard && !castDrawn;
+  const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: (r.card?.spin as RoomPickFace["spin"]) || null });
+  /** a slot takes a face — the same face again steps out, as a second tap on it does in the Cast step; null = "We
+   *  invent them": the one in that slot is un-picked */
+  const roomStar = (slot: number, id: string | null) => {
+    const cur = pickedStars[slot]?.id;
+    const out = id === null || id === cur ? cur : null;
+    if (out) { orArm(`cast:${out}`, true, () => toggleStoryPick(out)); return; }
+    if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(pickedStars.map((r) => r.id), slot, id, maxPick)));
+  };
+  const roomMonster = (id: string | null) => {
+    if (id) { orArm(`cast:monster:${id}`, true, () => pickMonster(id)); return; }
+    // ("We invent it": the picked one is un-picked — pickMonster's own second tap)
+    orArm("cast:monster:", !!storyMonster, () => { if (storyMonster) pickMonster(storyMonster); });
+  };
+  const roomCasting: RoomCasting | null = roomSynced ? {
+    stars: Array.from({ length: maxPick }, (_, k) => (pickedStars[k] ? roomFace(pickedStars[k]) : null)),
+    roster: starRoster.map(roomFace),
+    monster: monsterOn ? { picked: pickedMonster ? roomFace(pickedMonster) : null, roster: monsterRoster.map(roomFace) } : null,
+    armed: wipeArm.startsWith("cast:") ? wipeArm.slice(5) : null,
+    onStar: roomStar,
+    onMonster: roomMonster,
+  } : null;
+  /* WHAT A SECOND OF EACH TELLING COMES TO (film-rooms.ts → tellingRate) — the Length card's own figure (lenTokens: the
+   * price a film is charged, estimateFilmTokens; while that is zero, film-length.ts's estimate at the telling's rung) for
+   * the length the builder OPENS that telling with (switchHero's), over the seconds that length runs at that telling's
+   * own narrator's pace. One function for every account: a film is charged the same to a member and to an operator. */
+  const roomRateOf = (op: Room["options"][number]) => {
+    const nt = d.templates.find((x) => x.key === op.tmpl);
+    const tells = !op.acted && !!nt?.dialogue && (d.narratable || []).includes(op.tmpl);
+    return tellingRate({
+      acted: !tells,
+      still: tells && (!d.storyMotion || op.rung === "still"),
+      shots: tells ? d.narratedScenes.def : (nt?.defaultScenes || 6),
+      per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || "English_Trustworth_Man"] : undefined,
+    }, estimateFilmTokens);
+  };
+  const roomRates = room?.phase1 ? room.options.map((op) => ({ key: op.key, rate: roomRateOf(op) })).filter((x) => !!x.rate) : [];
+  // THE CHOICES, READ BACK above Start: "Horror · Acted Film · Mei & Omar and a monster we invent"
+  const roomPicked = room?.phase1 ? room.options.find((op) => op.key === roomPick) : undefined;
+  const roomSummary = room && roomPicked ? [
+    t(room.name), t(roomPicked.name),
+    ...(roomCasting ? [[
+      pickedStars.length ? pickedStars.map((r) => r.name).join(" & ") : t("we invent the cast"),
+      ...(roomCasting.monster ? [pickedMonster ? t("and {name}", { name: pickedMonster.name }) : t("and a monster we invent")] : []),
+    ].join(" ")] : []),
+  ].join(" · ") : "";
+  /* A DARK ROOM'S BUILDER IS DARK (film-rooms.ts → builderLook; the owner: "going from horror's dark phase one to light
+   * phase two is odd, both should be dark"). `fromRoom` is the room Start was pressed in — for that builder visit only:
+   * it is dropped when the builder is left, and the page is the member's own theme again. Nothing is restyled: `look` is
+   * what this route's root carries, so the dark is the Movie Maker's own theater, and the shell's dark that comes with it. */
+  const [fromRoom, setFromRoom] = useState<string | null>(null);
+  useEffect(() => { if (!entered && anim !== "in") setFromRoom(null); }, [entered]); // eslint-disable-line react-hooks/exhaustive-deps
+  const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : theme;
   const leaveRoom = () => { setRoomKey(null); navigate({ search: "" }, { preventScrollReset: true }); };
   const startRoom = () => {
     const go = room ? roomStart(room, roomPick) : null;
     if (!go) return;
     if ("href" in go) { handOffIdea(); navigate(go.href); return; }
     setRingRow(null);
+    // (the builder a dark room opens is dark for this visit — `look`, below)
+    setFromRoom(room ? room.key : null);
+    // PHASE ONE: Genre and Cast were decided in the room — in the builder their cards stand ticked, closed, each still a
+    // tap from being changed. (Only when the builder already IS the room's hero: then enterFormat switches nothing, and
+    // these marks — and the cast — are what the builder opens with. Otherwise it opens as it always did.)
+    if (roomSynced && go.heroId === heroId) { setStoryCard(null); setStoryDone((sd) => ({ ...sd, genre: true, cast: true })); }
     enterFormat(go.heroId, go.rung);
   };
   const pickStarter = (st: HeroStarter) => {
@@ -4376,7 +4466,7 @@ export default function FilmStudio() {
   };
 
   return (
-    <div className={`fs-wrap${theme === "dark" ? " fs-theater" : ""}`} data-theme={theme}>
+    <div className={`fs-wrap${look === "dark" ? " fs-theater" : ""}`} data-theme={look}>
       <style dangerouslySetInnerHTML={{ __html: FS_STYLE }} />
       {/* THE FILM KIT (components/film): the starters under the idea box, the scene board — in both themes; it
           reads the theme from this root's data-theme, and its rules are its own (fk-) */}
@@ -4391,7 +4481,8 @@ export default function FilmStudio() {
           and only by this page — so the dark (the shell's too) arrives with the Movie Maker and leaves with
           it, and the light theme is the cream page it was. The shell's part is shared (lib/theater-shell.ts)
           and comes first; this page's own rules follow it — one sheet, the rules in the order they had. */}
-      {theme === "dark" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}
+      {/* (`look`: the member's theme — or, in a builder entered from a dark room, the dark for that visit: film-rooms.ts → builderLook) */}
+      {look === "dark" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}
       {/* KEEP IN MY CAST — the one character dialog, opened on a story's own character (its styles ride in FS_STYLE) */}
       <CharacterForge open={!!keep} seed={keep} onClose={() => setKeep(null)} />
       {/* the ID card of the face pointed at (a mouse) or held (a finger) — for every picker on the page */}
@@ -4484,8 +4575,10 @@ export default function FilmStudio() {
             tone is not the page's around it, so it stands as a panel. Start is a tile's own way into the builder. */}
         {!entered && hubs && (room ? (
           <FilmRoom key={room.key} room={room} framed={(theme === "dark") !== !!room.dark} away={anim === "in"} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
-            pick={roomPick} onPick={setRoomPick} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
-            onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} t={t} />
+            pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
+            onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}
+            rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
+            casting={roomCasting} summary={roomSummary} t={t} />
         ) : (
           <FilmLobby rooms={rooms} ring={ringDoor} framed={theme === "dark"} away={anim === "in"} stillOf={stillOf} onOpen={openRoom} t={t} />
         ))}

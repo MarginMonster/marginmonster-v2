@@ -150,12 +150,16 @@ test("the theater is the DARK theme's, and only this page's: mounted while the t
   assert.equal(count(ui, "const theme = useTheme();"), 1);
   assert.ok(ui.indexOf("export default function FilmStudio()") < ui.indexOf("const theme = useTheme();"));
   // ONE mark on this route's root: its theme — and, in the dark only, the class every theater rule hangs on
-  assert.equal(count(ui, "<div className={`fs-wrap${theme === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={theme}>"), 1);
+  // (2026-11-29: the mark is the page's LOOK — the member's theme everywhere, except in a builder entered from a dark room
+  //  — Horror's — which is dark for that visit: film-rooms.ts → builderLook, tests/film-rooms.test.ts. On the home, in a
+  //  room, and in every builder not entered from a dark room, `look` IS `theme`.)
+  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : theme;"), 1);
+  assert.equal(count(ui, "<div className={`fs-wrap${look === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={look}>"), 1);
   // the theater's stylesheet is mounted by this page, and only in the dark: in the light theme not one of
   // its rules is on the page — the shell's included — so the light Movie Maker is the cream page it was.
   // ONE <style>: the shell's dark first (the shared module), then this page's own — the order the rules had
   // when they were one sheet
-  assert.equal(count(ui, "{theme === \"dark\" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}"), 1);
+  assert.equal(count(ui, "{look === \"dark\" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}"), 1);
   assert.equal(count(ui, "FS_THEATER }"), 1, "mounted in one place");
   assert.equal(count(ui, "THEATER_SHELL_CSS"), 2, "imported, and mounted in that one place");
   assert.ok(ui.includes('import { THEATER_SHELL_CSS } from "../lib/theater-shell";'));
