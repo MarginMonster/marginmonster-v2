@@ -76,12 +76,15 @@ test("a photoreal film is cut too: a single and an over-the-shoulder, as frames 
   assert.ok(eng.includes("const photoCuts = !drawn && process.env.ACTED_CUTS !== \"off\" && isTwoHander && !castHasCreature && /photoreal/i.test(tmpl.sceneHint || \"\")"));
   assert.ok(eng.includes("castActors.every((c) => !c.kind || c.kind === \"person\")"), "never a cartoon cast");
   assert.ok(eng.includes("if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url"));
+  assert.ok(eng.includes("&& !sighted && (!cutDeed || ownDeed)"), "a single shows its own speaker's deed — never hides the other one's");
+  assert.ok(filmSoloPicture({ name: "TUNDE", angle: "a close-up of {N} alone", side: "left", face: true, now: "TUNDE taps the dented handle of dryer seven twice." }).includes("At this moment: TUNDE taps the dented handle of dryer seven twice. NOBODY ELSE"));
+  assert.ok(eng.includes("overShoulder = drawn && !cutDeed &&") && eng.includes("!sighted && !cutDeed && tr !== \"location\""), "over a shoulder never takes a shot where a hand does something");
 });
 
 test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
   assert.ok(eng.includes("const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);"));
   assert.ok(eng.includes("action = [action, madeOf].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
-  assert.ok(eng.includes("face: !!faceFor(speaker) })) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
+  assert.ok(eng.includes("face: !!faceFor(speaker), now: ownDeed ? cutDeed!.words : \"\" })) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
   assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
   assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");
   assert.ok(eng.includes("if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {"));
