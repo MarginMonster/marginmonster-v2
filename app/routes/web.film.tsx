@@ -1247,6 +1247,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ...(series ? { filmSeries: series } : {}),
         ...(edited ? { filmLang: edited.lang, ...(edited.translatedFrom ? { filmTranslatedFrom: edited.translatedFrom } : {}), ...(edited.musicFile ? { ckMusic: edited.musicFile } : {}) } : {}),
         dialogueEngine, filmAspect,
+        ...(filmTrialEngine ? { filmTrialEngine } : {}),
         ...(tmpl.needsProduct ? { filmProductTitle: productTitle, filmProductImageUrl: productImageUrl, filmProductDescription: productDescription } : {}),
         productTitle: (productTitle || topic || tmpl.name).slice(0, 60),
         prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: "web",
@@ -1264,7 +1265,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
-        ...(filmTrialEngine ? { filmTrialEngine } : {}),
   return json({ error: tr(lang, "Unknown action.") });
 };
 
