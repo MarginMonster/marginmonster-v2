@@ -469,10 +469,12 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   assert.ok(eng.includes("if (isTwoHander && process.env.ACTED_STAGING !== \"off\") {"));
   assert.ok(eng.includes("const dealt = dealStagings(locOrder.map((k) => {"));
   assert.ok(eng.includes("return { where: whereAt[first], scene: scenesArr[masterSceneAt(first)]?.visual || \"\", ...(masters[k]?.url ? { has: stagingOf(masters[k]) } : approvedFrames[first] ? { has: null } : {}) };"), "by the first scene set there; a master that exists keeps its own; a place the maker drew themselves is left as they drew it");
-  assert.ok(eng.includes("}), { aspect });"), "the frame decides what fits");
+  // (…and since 2026-12-01 a place with nothing to sit on is never dealt TWO LEVELS: `upright` — tests/acted-posture-lips-sound.test.ts)
+  assert.ok(eng.includes("}), { aspect, upright: postureOn });"), "the frame decides what fits");
   // DRAWN: the location's master is asked for in it — and a staged try that draws nothing never costs a film its seed
   assert.ok(eng.includes("const dealt = stagingAt.get(locKey) || undefined;"));
-  assert.ok(eng.includes("const staging = attempt === 2 && !url ? undefined : dealt;"));
+  // (…a picture that came back with somebody on the floor is drawn again with both on their feet: the posture gate, 2026-12-01)
+  assert.ok(eng.includes("const staging = attempt === 2 && !url ? undefined : floored && dealt === \"levels\" ? \"depth\" : dealt;"));
   // (…and, since 2026-11-25, the film's THING by its own picture where the place's first scene has it in view — tests/acted-sighting.test.ts)
   assert.ok(eng.includes("creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));"));
   // KEPT with the picture (and so in the checkpoint a restarted film is picked up from)
@@ -1001,7 +1003,9 @@ test("the last shot of a horror film: the SAME place, the thing BARELY seen and 
   // (…and LOOKED at before it is used, as every film picture is: clothed, or dropped for the next editor — 2026-11-25, S8)
   assert.ok(eng.includes("try { const drawn = await removeLetterbox(await persistRemote(await repRun(model, input, 180_000), \"jpg\")); seedAbs = drawn ? abs(await clothedOrDropped(drawn, aspect)) : undefined; }"));
   assert.ok(eng.includes("const implied = lastReveal && !revealed && !approvedFrames[i];"));
-  assert.ok(eng.includes("playRules = silentRules(rules, { staging: chainStaging, event: eventAt(i), eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, sides, unseen, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, face: scared, keepTwo: !horror, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });"));
+  // (`told`: the scene's own words, with any clause that has somebody TALK taken out of a wordless shot's — acted-grammar.ts → unspoken; a reveal's and a sighting's are eventAt(i) itself)
+  assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(eventAt(i)) : eventAt(i);"));
+  assert.ok(eng.includes("playRules = silentRules(rules, { staging: chainStaging, event: told, eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, sides, unseen, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, face: scared, keepTwo: !horror, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });"));
   assert.ok(eng.includes("others: !turnB && otherName && oSide ? [{ name: otherName, side: oSide }] : [], heard: !!heard, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });"));
 });
 

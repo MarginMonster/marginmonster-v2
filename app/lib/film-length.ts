@@ -92,6 +92,28 @@ export function lengthStops(way: FilmWay, o: { min?: number; per?: number } = {}
   return stops;
 }
 
+/* ---- THE LENGTH IS THE STORY'S SIZE (2026-12-01) ----
+ * The owner: "If they select a 20 second film, the writer needs to optimize the story and punch line to fill and
+ * finalize in that sequence of time." The writer was told only "Return EXACTLY n shots" — and wrote the first act of a
+ * longer story into four of them. So an ACTED film's writer is told its length as a viewer has it (seconds, and shots),
+ * and what a story of THAT size is: it begins, turns and LANDS ITS ENDING inside it. Worded by size — four shots or
+ * fewer, five to eight, nine or more — and said to every acted genre (film-engine.server.ts; with ACTED_GRAMMAR=off, not
+ * said). `long`: the film is written as a plan and then scene by scene — said to its PLAN. */
+export function storySize(shots: number, o: { per?: number; long?: boolean; /** a film for small children: the same sizes, with no "scare" in their words (a toddler's cartoon is never told one of its endings is a scare) */ small?: boolean } = {}): string {
+  return o.small ? sizeWords(shots, o).replace("the punch line, the scare, the answer", "the punch line, the surprise, the answer").replace("a joke and its punch line, one scare, one reveal", "a joke and its punch line, one happy surprise, one thing found") : sizeWords(shots, o);
+}
+function sizeWords(shots: number, o: { per?: number; long?: boolean } = {}): string {
+  const n = Math.max(1, Math.round(Number(shots) || 0));
+  const secs = secondsFor("acted", n, o.per);
+  const lead = `THE LENGTH IS THE STORY'S SIZE — this film runs about ${secs} seconds: ${n} shot${n === 1 ? "" : "s"}, and not one more. Write a story that BEGINS, TURNS and LANDS ITS ENDING inside exactly that — the ending is in the LAST shot, and it is an ending: the punch line, the scare, the answer, the choice made.`;
+  const size = n <= 4
+    ? ` At this length it is ONE situation, ONE turn and ONE landing — a joke and its punch line, one scare, one reveal. The first shot is already in the middle of it: nobody is introduced, nothing is explained. Nothing is set up that is not paid off before the end, and it is never the first act of a longer story: when the idea is bigger than ${secs} seconds, tell the ONE moment of it that matters and finish that.`
+    : n <= 8
+    ? ` At this length it is ONE story in three steps: the trouble is plain by shot 2, something TURNS it near the middle (what one of them learns, finds or decides), and the last two shots land it. One place or two, one thing at stake — no second problem, and nothing set up that is not paid off.`
+    : ` At this length there is room for more BEATS, not more talk: a beginning, a turn at about the middle that makes the second half another film than the first, and an ending the whole of it has been heading for. Every shot changes something — what one of them knows, wants or has; a shot that only says again what the last one said is cut. Everything set up is paid off, and the last shot is the ending — not a pause before more.`;
+  return `${lead}${size}${o.long ? " The PLAN carries this: its last scene is the ending, and no scene before it settles what the story is about." : ""}`;
+}
+
 /* ---- THE PRICE ----
  * ESTIMATES, FOR THE OWNER TO SET. Films are free to make while they are being finished; the page shows this
  * estimate beside "free", so that the day a price goes on nobody is surprised by it.

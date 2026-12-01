@@ -455,6 +455,56 @@ export async function revoiceClip(clipPath: string, modelUrl: string, base: stri
   }
 }
 
+// ---- 2c. A LINE IN A CAST MEMBER'S OWN VOICE, FROM THEIR SAMPLE --------------------------------------------
+
+const SAMPLE_MODEL = "jagilley/free-vc";
+/** (its 24 kHz voice: the other two come back at 16 kHz, a telephone beside the film's own sound) */
+const SAMPLE_MODEL_TYPE = "FreeVC (24kHz)";
+const SAMPLE_MAX_MS = 4 * 60_000;
+
+/** Re-voice the SPEECH in a finished clip with the voice of a SAMPLE — no model is trained. This is how a stock cast
+ *  member (a designed voice, which revoiceClip's trainer cannot learn) speaks in their own voice in an acted film
+ *  (cast-voice-sample.ts). The clip's sound is split into the voice and everything else (the room, a door, footsteps);
+ *  the voice alone is converted to the sample's (measured 2026-12-01 on two lines of one film: the converted line was
+ *  the length of the original to within 0.02 s, in about two seconds — and the owner's ear: "I can tell the second
+ *  videos are her avatar cast voice"); it is brought back to the level it had and laid over everything else again. The
+ *  picture is stream-copied and the clip is exactly as long as it was, so the lips still fit. Returns the ABSOLUTE
+ *  path of a NEW clip (`tmv-…`, which the dialogue pipeline reads as "already done"). Throws on any failure, so the
+ *  caller keeps the clip it had. `sampleUrl` is public (`${base}/voices/<id>.mp3`). */
+export async function revoiceClipFromSample(clipPath: string, sampleUrl: string, base: string): Promise<string> {
+  if (!base) throw new Error("[voice] no public base url");
+  if (!/^https?:\/\//.test(sampleUrl)) throw new Error("[voice] the sample has no public address");
+  const src = path.join(RENDERS(), `vsrc-${Date.now()}-${rid()}.mp3`);
+  const temps: string[] = [src];
+  try {
+    const ex = await runFfmpeg(["-y", "-i", clipPath, "-vn", "-c:a", "libmp3lame", "-q:a", "2", src]);
+    if (ex.status !== 0 || !fs.existsSync(src) || fs.statSync(src).size < 2_000) throw new Error("[voice] the clip has no audio to re-voice");
+    const { vocals, music } = await separateSong(`${base}/renders/${path.basename(src)}`);
+    const said = path.join(RENDERS(), `vsaid-${Date.now()}-${rid()}.mp3`);
+    const rest = path.join(RENDERS(), `vrest-${Date.now()}-${rid()}.mp3`);
+    temps.push(said, rest);
+    await Promise.all([download(vocals, said), download(music, rest)]);
+    const made = await repPoll(await createCommunity(SAMPLE_MODEL, { source_audio: vocals, reference_audio: sampleUrl, model_type: SAMPLE_MODEL_TYPE }), SAMPLE_MAX_MS, "voice-sample");
+    if (!isUrl(made)) throw new Error("[voice] the converted line did not come back");
+    const conv = path.join(RENDERS(), `vconv-${Date.now()}-${rid()}.wav`);
+    temps.push(conv);
+    await download(made, conv);
+    if (!fs.existsSync(conv) || fs.statSync(conv).size < 2_000) throw new Error("[voice] the converted line came back empty");
+    const seconds = ffprobeDuration(clipPath);
+    // (a converted line a different length from the one it was made of would slide off the lips: kept only when it fits)
+    if (Math.abs(ffprobeDuration(conv) - ffprobeDuration(said)) > 0.25) throw new Error("[voice] the converted line is not the length of the line");
+    const leveled = await matchLoudness(conv, said);
+    if (leveled !== conv) temps.push(leveled);
+    const out = path.join(RENDERS(), `tmv-${Date.now()}-${rid()}.mp4`);
+    const mux = await runFfmpeg(["-y", "-i", clipPath, "-i", leveled, "-i", rest, "-filter_complex", "[1:a]aresample=48000,apad[v];[2:a]aresample=48000,apad[r];[v][r]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=0[a]",
+      "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", seconds.toFixed(3), "-movflags", "+faststart", out]);
+    if (mux.status !== 0 || !fs.existsSync(out) || !(Math.abs(ffprobeDuration(out) - seconds) < 0.12)) throw new Error("[voice] couldn't put the new voice back on the clip");
+    return out;
+  } finally {
+    for (const f of temps) { try { fs.rmSync(f, { force: true }); } catch { /* temp file — best-effort */ } }
+  }
+}
+
 async function meanVolumeDb(file: string): Promise<number | null> {
   const r = await runFfmpeg(["-hide_banner", "-i", file, "-af", "volumedetect", "-f", "null", "-"]);
   const m = /mean_volume:\s*(-?[\d.]+) dB/.exec(r.stderr || "");

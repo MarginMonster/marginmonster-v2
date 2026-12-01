@@ -131,12 +131,13 @@ export const noRoomIn = (where: string | null | undefined, scene: string | null 
 
 /** The stagings that fit one location: by the frame, and by the words of the place and of the first scene
  *  set there. Never empty — NEAR AND FAR and TWO LEVELS fit anywhere there is room to stand. */
-export function stagingsFor(place: { where?: string | null; scene?: string | null }, aspect?: string): ActedStaging[] {
+export function stagingsFor(place: { where?: string | null; scene?: string | null }, aspect?: string, o: { /** NOBODY SITS ON NOTHING (hasSeat, below): TWO LEVELS only where the place's or the scene's own words give somebody something to sit on, or the scene itself has somebody low */ upright?: boolean } = {}): ActedStaging[] {
   const where = oneLine(place.where);
   const scene = oneLine(place.scene);
   const fit = KEYS.filter((k) => {
     const s = ACTED_STAGINGS[k];
     if (s.wide && aspect !== "16:9") return false;
+    if (o.upright && k === "levels" && !hasSeat(where, scene) && !storyIsLow(scene)) return false;
     // (what somebody DOES is in the scene's words; what the place HAS may be in either)
     return !s.needs || s.needs.test(k === "across" ? `${where} . ${scene}` : scene);
   });
@@ -151,7 +152,7 @@ export function stagingsFor(place: { where?: string | null; scene?: string | nul
  *  is drawn as it always was. `rand` is a 0–1 source (Math.random, or a fixed one in a test). */
 export function dealStagings(
   places: ReadonlyArray<{ where?: string | null; scene?: string | null; has?: ActedStaging | null }>,
-  o: { aspect?: string; rand?: () => number } = {},
+  o: { aspect?: string; rand?: () => number; /** NOBODY SITS ON NOTHING: TWO LEVELS only where the place's own words name a seat (stagingsFor → upright) */ upright?: boolean } = {},
 ): Array<ActedStaging | null> {
   const rand = o.rand || Math.random;
   const pick = <T,>(a: T[]): T => a[Math.min(a.length - 1, Math.max(0, Math.floor(rand() * a.length)))];
@@ -161,7 +162,7 @@ export function dealStagings(
     if (noRoomIn(p.where, p.scene)) { out.push(null); return; }
     const before = i > 0 ? out[i - 1] : null;
     const after = places[i + 1]?.has ?? null;
-    const fit = stagingsFor(p, o.aspect);
+    const fit = stagingsFor(p, o.aspect, { upright: o.upright });
     const both = fit.filter((k) => k !== before && k !== after);
     const one = fit.filter((k) => k !== before);
     // (what the scene's own words call for is used even beside a neighbour staged the same way — only when
@@ -169,6 +170,56 @@ export function dealStagings(
     out.push(pick(both.length ? both : one.length ? one : fit));
   });
   return out;
+}
+
+/* ---- NOBODY SITS ON NOTHING (2026-12-01) ----
+ * "Nine, She Never Sleeps": in every corridor shot one nurse squatted on the floor beside the standing other. Its
+ * corridor was dealt TWO LEVELS ("one of them is LOWER — seated, crouched or kneeling, whichever this place allows") in
+ * a place with nothing to sit on; uprightNote (below) only stands a picture up when the SCENE'S words crouch somebody,
+ * and here it was the staging's own words that did. The owner: "Realistically she wouldn't be crouching on the hallway
+ * floor". So a staging that puts somebody low is dealt ONLY where the place's or the scene's own words name something
+ * to sit or lean on (or the scene itself has somebody low — then the story said so); the place's picture is told how
+ * everybody is held up (postureNote); and it is LOOKED at (acted-grammar.ts → floorPoseAsk). */
+const SEAT = /\b(?:chairs?|armchairs?|wheelchairs?|stools?|bench(?:es)?|sofa|couch|settee|beds?|bedside|cot|bunk|mattress|steps?|stairs?|staircase|stoop|porch|desks?|counter|tables?|booth|pews?|crates?|log|boulder|ledge|sill|windowsill|kerb|curb|tailgate|swing|seats?|bleachers?|tub|hay bales?|hammock|saddle)\b/i;
+const SITS = /\b(?:sits?|sitting|seated|sat|perch(?:es|ed|ing)?|lies|lying|lean(?:s|ing)? (?:on|against))\b/i;
+/** Does this place — by its own words, or the scene's — have something to sit or lean on? */
+export const hasSeat = (where: string | null | undefined, scene: string | null | undefined = ""): boolean => SEAT.test(`${oneLine(where)} . ${oneLine(scene)}`) || SITS.test(oneLine(scene));
+/** Do the story's own words have somebody low (crouching, kneeling, ducking)? Then the story said so, and nobody is stood up. */
+export const storyIsLow = (...words: Array<string | null | undefined>): boolean => words.some((w) => LOW_POSE.test(oneLine(w)));
+/** …or ON THE GROUND (review, 2026-12-01): "MEI and OMAR sit cross-legged on the ground by the campfire", "RAJ lies on the
+ *  floor" — LOW_POSE has no sitting or lying in it, so such a place was told "SITS on a real seat" and its picture, drawn as
+ *  the story says, was sent back by the look for "sitting on the ground with nothing under them" and stood up. The story
+ *  said so: nothing is said to that picture about posture, and it is not looked at for it. */
+// (what a PERSON does: never "falls", "drops" or "laid" — a chart that drops to the floor, a note that falls on the rug and
+//  a blanket laid on the ground are THINGS, and would have switched the look off for a corridor; and "by the fire" alone
+//  is a hearth somebody stands at — only a campfire or a bonfire, or people AROUND a fire, has them on the ground)
+const DOWN_ON = /\b(?:sit(?:s|ting)?|sat|seated|l(?:ies|ying|ay)|slump\w*|collaps\w*|sprawl\w*|huddl\w*|curl(?:s|ed|ing)? up)\b[^.;!?]{0,70}\b(?:floor|floorboards|ground|grass|sand|dirt|earth|mud|snow|pavement|sidewalk|carpet|rug|mat|blanket|tiles?|deck|shore)\b/i;
+const AT_A_FIRE = /\bcross-legged\b|\b(?:around|round|by|beside|at|near) (?:the|a|their|our) (?:camp ?fire|bonfire)\b|\b(?:around|round) (?:the|a|their|our) fire\b/i;
+// (…and it is SOMEBODY who is down there: "a folded note lies on the floor" and "a doll sits on the rug" are things. The one
+//  the verb is said of is a NAME as a script writes it — capitals — or a plain word for a person; a sentence that opens on
+//  the verb — "Lying on the floor, RAJ stares up" — is read whole.)
+const A_NAME = /(?<![\p{L}\p{N}])\p{Lu}{2,}(?![\p{L}\p{N}])/u;
+const A_PERSON = /\b(?:she|he|they|both|two|who|somebody|someone|everyone|everybody|nurses?|doctors?|m[ae]n|wom[ae]n|boys?|girls?|child(?:ren)?|kids?|bod(?:y|ies)|figure|patient|people|friends|couple|brothers?|sisters?|mother|father)\b/i;
+const somebody = (s: string): boolean => A_NAME.test(s) || A_PERSON.test(s);
+export const storyOnGround = (...words: Array<string | null | undefined>): boolean => words.some((w) => {
+  const text = oneLine(w);
+  if (AT_A_FIRE.test(text)) return true;
+  return text.split(/(?<=[.;!?])\s+/).some((sentence) => {
+    const m = DOWN_ON.exec(sentence);
+    if (!m) return false;
+    const before = sentence.slice(0, m.index).trim();
+    return before ? somebody(before) : somebody(sentence);
+  });
+});
+export const STANDS_NOTE = "Both are ON THEIR FEET, upright at full height: nobody squats, crouches, kneels or sits on the floor — there is nothing here to sit on.";
+export const SEATED_NOTE = "Whoever is lower SITS on a real seat that belongs in this place (a chair, a bench, the edge of a bed, a step) — nobody squats, crouches or kneels on the floor.";
+/** What a place's picture is told about how its people are held up ("" when the story's own words have somebody low,
+ *  and for the two walking). `stand`: said after a picture came back with somebody on the floor — both stand. */
+export function postureNote(o: { staging?: unknown; where?: string | null; scene?: string | null; stand?: boolean }): string {
+  // (a place with no staging — the inside of a car — is drawn as it always was: nobody is told to stand up in one)
+  if (!isActedStaging(o.staging) || storyIsLow(o.scene) || storyOnGround(o.where, o.scene) || o.staging === "walk") return "";
+  if (o.stand) return STANDS_NOTE;
+  return hasSeat(o.where, o.scene) ? SEATED_NOTE : STANDS_NOTE;
 }
 
 /* ---- THE PICTURE ---- */
@@ -1247,7 +1298,7 @@ export function thingRefNote(ref: ThingRef | null | undefined, o: { name?: strin
   return "";
 }
 
-export function revealPicture(o: { moment: string | null | undefined; mood?: string | null; sides?: ReadonlyArray<{ name: string; side: string }>; /** the thing is a creature the maker chose, drawn from its own picture */ creature?: boolean; /** how the film showed the thing before, in that shot's words (seenBefore) */ seen?: string | null; /** the place is out of doors (openAirPlace) */ outdoors?: boolean; /** the thing's own picture rides along as the SECOND image (thingRefNote) — never said to an editor that takes one picture */ ref?: ThingRef | null; /** …and its name, for a creature */ name?: string | null; /** the place's own picture already has it, far off (REVEAL_MOVED) */ away?: boolean; /** at a tent, a moment pressing on cloth, or a shut cloth door: OUTSIDE, its face in the cloth (revealPart) */ cloth?: boolean; /** …and the place is a tent */ tent?: boolean; /** THE PLACE AS IT NOW IS — what was done to it, in plain sentences (place-state.ts → stateNow): the picture it is drawn into shows it, and it stays so */ state?: string | null; /** a film that is NOT horror: its FIGURE comes in, a person plainly seen (figureRevealPicture) — never a thing in the dark */ plain?: boolean }): string {
+export function revealPicture(o: { moment: string | null | undefined; mood?: string | null; sides?: ReadonlyArray<{ name: string; side: string }>; /** the thing is a creature the maker chose, drawn from its own picture */ creature?: boolean; /** how the film showed the thing before, in that shot's words (seenBefore) */ seen?: string | null; /** the place is out of doors (openAirPlace) */ outdoors?: boolean; /** the thing's own picture rides along as the SECOND image (thingRefNote) — never said to an editor that takes one picture */ ref?: ThingRef | null; /** …and its name, for a creature */ name?: string | null; /** the place's own picture already has it, far off (REVEAL_MOVED) */ away?: boolean; /** at a tent, a moment pressing on cloth, or a shut cloth door: OUTSIDE, its face in the cloth (revealPart) */ cloth?: boolean; /** …and the place is a tent */ tent?: boolean; /** THE PLACE AS IT NOW IS — what was done to it, in plain sentences (place-state.ts → stateNow): the picture it is drawn into shows it, and it stays so */ state?: string | null; /** a film that is NOT horror: its FIGURE comes in, a person plainly seen (figureRevealPicture) — never a thing in the dark */ plain?: boolean; /** SHOWN ONCE, LATE, FAR (2026-12-01 — REVEAL_FAR_WHERE): a figure that stands is at the dark far end of the place, small, never beside the two — and the two have not seen it. Unset: close behind one of them, as every film before */ far?: boolean }): string {
   if (o.plain) return figureRevealPicture(o);
   const moment = clipEvent(o.moment, REVEAL_MOMENT_MAX);
   if (!moment) return "";
@@ -1267,6 +1318,9 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
   // (AT A TENT it is OUTSIDE — its face in the tent's wall, or in its roof, or in the gap of the shut door's zipper:
   //  the lake films' reveals stood the woman in the open doorway between them — S12, 2026-11-25)
   const cloth = part === "fabric" || part === "roof" || part === "zipper";
+  // (FAR, IN THE DARK PART OF THE PLACE — REVEAL_FAR_WHERE, below: only a figure that STANDS; a face in a wall, at a door,
+  //  at a window or in the cloth is where the story put it)
+  const far = !!o.far && part === "figure";
   const wall = o.tent ? "the tent's wall" : "the cloth";
   const where = part === "face"
     ? `In the wall ${at}, at the height of a head — not over a window or a door, well inside the picture — ${REVEAL_HOLE}; `
@@ -1280,6 +1334,7 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
     ? `High in the picture, on ${o.tent ? "the tent's sloping roof" : "the cloth overhead"} above them, `
     : part === "zipper"
     ? `At the shut ${o.tent ? "tent " : ""}door the two are near — well inside the picture — `
+    : far ? `${REVEAL_FAR_WHERE} `
     : `In the dark ${at}, well inside the picture, `;
   const only = part === "face" && REVEAL_HAND.test(moment) ? `; ${REVEAL_NO_HAND}` : part === "fabric" && REVEAL_HAND.test(moment) ? `; ${CLOTH_PALMS}` : "";
   // (a creature the maker chose is drawn as ITSELF — its own picture says what it looks like; the "what is wrong"
@@ -1288,7 +1343,7 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
   //  and since 2026-11-25 its own PICTURE when the film has one: "that exact figure — the same face, hair and clothes —
   //  now close behind them" — thingRefNote; at the cloth, its FACE only)
   const seen = !known ? ""
-    : ref === "figure" || ref === "scene" ? ` ${thingRefNote(ref, { near: true, seen: o.seen, cloth })}`
+    : ref === "figure" || ref === "scene" ? ` ${thingRefNote(ref, { near: !far, seen: o.seen, cloth })}`
     : cloth ? ` ${CLOTH_SHADOW_OF} "${oneLine(o.seen).replace(/"/g, "'").slice(0, 240)}".`
     : ` It is the SAME one this film already showed — "${oneLine(o.seen).replace(/"/g, "'").slice(0, 240)}" — the same look, the same hair, the same clothes, only nearer: never a different face or a different creature.`;
   // (…whose look is THOSE words: the generic thing's "too tall, too thin, candle-wax skin" would contradict them — told
@@ -1302,12 +1357,12 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
   // (…and so is a SHADOW on the cloth, whatever casts it: a practical-effects creature is nothing a shadow can be)
   const real = known || cloth ? PHOTOGRAPHED : CREATURE_REAL;
   // (a creature handed over as its own picture: said last, as it always was — film-dialogue used to append it)
-  const creatureRef = ref === "creature" ? ` ${thingRefNote("creature", { name: o.name, near: true, cloth })}` : "";
+  const creatureRef = ref === "creature" ? ` ${thingRefNote("creature", { name: o.name, near: !far, cloth })}` : "";
   // (…and where the place's own picture was DRAWN with it far off — its first scene showed it, film-dialogue →
   //  thingInMaster — the one out there is the one that has come close: kept, as "keep everything" says, the place would
   //  have two of it. Review, 2026-11-25: the shore film's reveal is an edit of the shore's picture, the woman already
   //  standing in the lake in it.)
-  const moved = o.away ? ` ${cloth ? REVEAL_MOVED_CLOTH : REVEAL_MOVED}` : "";
+  const moved = o.away ? ` ${far ? REVEAL_FAR_SAME : cloth ? REVEAL_MOVED_CLOTH : REVEAL_MOVED}` : "";
   // (THE PLACE AS IT NOW IS — S12: the picture this is drawn into is the place after what was done to it, the door
   //  zipped shut; said, so that it stays so. At the cloth it is OUTSIDE: never inside, never in what is shut.)
   const state = oneLine(o.state).slice(0, 420);
@@ -1317,7 +1372,7 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
   // (…and lit only by the light that is there: Part 1's face glowed in the doorway like a mask — NOTHING_GLOWS)
   // (at the cloth the place's own out-of-doors sentence goes: "OUTSIDE, never inside" says it, and nothing is built;
   //  and so does TAKE_HIDDEN's "lost in the dark or behind something": the cloth is what hides it)
-  const make = (withMood: boolean, st: string, glow: boolean): string => `${KEEP_FRAME}${who}${cloth ? "" : ` ${REVEAL_DIM}`} Add one thing — what this moment of the story has in it (its words say WHAT it is and WHERE; never how much of it shows): ${moment} Show it like this, and no more of it: ${where}${shows}${only}.${wrong}${seen}${moved}${cloth ? "" : open}${now(st)} ${DRESSED}${glow ? ` ${NOTHING_GLOWS}` : ""} ${REVEAL_REAL} ${real}${cloth ? "" : ` ${TAKE_HIDDEN}`} ${cloth ? (part === "roof" ? CLOTH_LOOK_UP : CLOTH_LOOK) : "Both have frozen where they stand, faces drained, and neither looks at the camera."}${withMood && mood ? ` ${mood}` : ""} No text anywhere.${creatureRef}`;
+  const make = (withMood: boolean, st: string, glow: boolean): string => `${KEEP_FRAME}${who}${cloth || far ? "" : ` ${REVEAL_DIM}`} Add one thing — what this moment of the story has in it (its words say WHAT it is and WHERE; never how much of it shows): ${moment} Show it like this, and no more of it: ${where}${shows}${only}.${wrong}${seen}${moved}${cloth ? "" : open}${now(st)} ${DRESSED}${glow ? ` ${NOTHING_GLOWS}` : ""} ${REVEAL_REAL} ${real}${cloth ? "" : ` ${TAKE_HIDDEN}`} ${cloth ? (part === "roof" ? CLOTH_LOOK_UP : CLOTH_LOOK) : far ? REVEAL_FAR_FACES : "Both have frozen where they stand, faces drained, and neither looks at the camera."}${withMood && mood ? ` ${mood}` : ""} No text anywhere.${creatureRef}`;
   // (inside what both editors read — REVEAL_PICTURE_MAX: the place's state is said in its first sentence only — the door
   //  that is shut — then NOTHING_GLOWS gives way where the thing is not at the cloth (a face in a hole in the plaster is
   //  in the dark already), and the format's face mood last)
@@ -1328,6 +1383,15 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
   if (p.length > REVEAL_PICTURE_MAX) p = make(false, first, cloth);
   return p;
 }
+/** SHOWN ONCE, LATE, FAR (2026-12-01, "Nine, She Never Sleeps": its last shot stood a pale figure right behind the two in
+ *  the lit corridor while one of them smiled — the owner: "the monster at the end seems like it shouldn't even be
+ *  there"). Where a figure that STANDS is put when the film asks for `far`: the dark part of the place, small, never in
+ *  the light beside the cast… */
+export const REVEAL_FAR_WHERE = "FAR OFF, at the darkest far end of this place — well behind both of them, well away from every lamp, never beside or between them — and SMALL in the frame, no taller than a third of either of them,";
+/** …the two as that picture has them: they have not seen it, and nobody smiles… */
+export const REVEAL_FAR_FACES = "Neither of them has seen it yet: both are still and tense where they stand, listening, faces held in — nobody smiles, nobody looks at it, nobody looks at the camera.";
+/** …and when the place's own picture already has it far off, it is that one. */
+export const REVEAL_FAR_SAME = "The one already standing far off in this picture IS this one: there is only ONE of it in the picture.";
 /** What a reveal's picture runs to at most — what both editors read (SIGHT_PICTURE_MAX is the same). */
 export const REVEAL_PICTURE_MAX = 2400;
 

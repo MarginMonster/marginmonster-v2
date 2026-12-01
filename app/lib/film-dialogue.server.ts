@@ -33,7 +33,8 @@ import { persistRemote, renderCreativeSeed, renderDrawnCastPortrait, renderDrawn
 import { AVATAR_VOICES, isPersonalVoice, voicesForCharacter } from "./avatar-voice-catalog";
 import { characterVoice, isCharacterVoice } from "./character-voices";
 import { chainClipVoice } from "./character-voice.server";
-import { ensureVoiceModel, revoiceClip } from "./singing-voice.server";
+import { ensureVoiceModel, revoiceClip, revoiceClipFromSample } from "./singing-voice.server";
+import { castSampleByFace, castVoicesOn } from "./cast-voice-sample";
 import { checkpointJob, download, ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { joinWhole, pictureFrames, streamSeconds } from "./film-join.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
@@ -70,6 +71,23 @@ import { castThreat } from "./dialogue-cast";
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
 import { uprightNote } from "./acted-staging";
+// NOBODY SITS ON NOTHING · STILL LIPS · THE SOUND LINE (2026-12-01 — the first film watched: items 1, 8 and 9)
+import { postureNote, storyIsLow } from "./acted-staging";
+import { storyOnGround } from "./acted-staging";
+import { STILL_LIPS, floorPoseAsk, floorPoseSeen, soundRule, unspoken } from "./acted-grammar";
+// THE SAME REVIEW, items 2–6 and 10–12: the feeling of a line · whose figure · a one-person place · what is read ·
+// the listener is alive · one voice per person (acted-grammar.ts)
+import { FILM_SOLO_LOOK, FILM_SOLO_LOOK_TIGHT, aliveRules, digitalRead, feelingOf, heldClip, heldFace, namedFigure, noFigure, soloPlacePicture, soloPlaces, voiceSentence } from "./acted-grammar";
+import { KEEP_TWO, actedRealism } from "./acted-staging";
+// (the film's thing as it was always found, drawn and revealed — under other names, so that the story's OWN figure can
+//  stand in front of them where the film is made, with every line that calls them left word for word: WHOSE FIGURE IT IS)
+import { faceNote as faceNoteOf, filmSoloPicture as filmSoloPictureOf } from "./acted-staging";
+import { filmOverShoulderPicture as filmOverShoulderPictureOf } from "./acted-staging";
+import { hairHeld, lookSaysYes, reactPicture as reactPictureOf, sameHairAsk, sameTopAsk, shoulderWears, storyRestyles, wearsExactly } from "./acted-grammar";
+import { FACE_IN_WORDS_ASK, SAME_ROOM, faceHeld, insertRestsAsk } from "./acted-grammar";
+import { shotPlanOf as shotPlanOfIn } from "./acted-grammar";
+import { revealPicture as revealPictureOf, storyThreat as storyThreatOf, threatFromWords as threatFromWordsOf, threatPortrait as threatPortraitOf } from "./acted-staging";
+import { genderOfDescription } from "./avatar-voice-catalog";
 import { animeStyleOf, drawnLead } from "./anime-styles";
 import { actLead, clearAir, pushInOf, drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture } from "./acted-staging";
 import { SOLO_ANGLES, SOLO_LOOK, SOLO_LOOK_TIGHT, TODAY_WARDROBE_FALLBACK, WORLD_WARDROBE_FALLBACK, dressedLook, dressesCast, drawnSoloPicture, drawnTalk, drawnTwoShotPicture, outfitMode, parseWorldWardrobe, soloShot, soloTalk, worldWardrobeAsk } from "./acted-staging";
@@ -1116,8 +1134,75 @@ export async function generateTestMovie(opts: {
   let threat: Threat | null = null;
   // (`thingIn`: this place's first scene has the thing in view — its picture rides along, bound by name: thingBound)
   let uprightNow = "";
+  /* NOBODY SITS ON NOTHING (2026-12-01 — acted-staging.ts; acted-grammar.ts → floorPoseAsk). "Nine, She Never Sleeps": one
+   * nurse squatted on a corridor floor beside the standing other in every corridor shot — the corridor had been dealt TWO
+   * LEVELS, with nothing in it to sit on. So (a) TWO LEVELS is dealt only where the place's or the scene's own words name
+   * a seat (dealStagings → upright, below); (b) every place's picture is told how its people are held up (postureNote);
+   * and (c) the picture is LOOKED at — somebody squatting, crouching, kneeling or sitting on the floor when the story's
+   * words put nobody low sends it back, and the redraw stands both up (TWO LEVELS becomes NEAR AND FAR). Set by the
+   * caller for the place about to be drawn: its first scene's words, and whether the look is made. A photographed film
+   * with the grammar only; never a creature in the cast (a werewolf crouches). ACTED_GRAMMAR=off: none of it. */
+  const postureOn = grammar.on && !cartoon;
+  // THE SAME CLOTHES IN A CUT-IN, THE SAME HAIR IN EVERY PLACE (items 13 and 14 — acted-grammar.ts → wearsExactly, hairHeld;
+  // "The Stare in Bed Nine", 2026-12-01: pale green scrubs in every wide and a navy top in both of his singles; loose waves
+  // at the nurses' station and a tight ponytail in room nine). A photographed film with the grammar; `ACTED_HOLD=off`: none
+  // of it. Each photographed person's hair and face details are read off their photo ONCE per film and kept with the looks ("@face:"), so a
+  // film picked up after a restart says the same words; a story whose own words tie hair back or cover it holds nothing.
+  const holdOn = grammar.beats && !cartoon && !castHasCreature && process.env.ACTED_HOLD !== "off";
+  const hairBy: Record<string, string> = {};
+  /** hair and face details, in words read off the photo ("" when it cannot be read: nothing is said, as before) */
+  const faceInWords = async (photo: string): Promise<string> => {
+    try {
+      const { anthropicVision } = await import("./anthropic.server");
+      const v = String((await anthropicVision(FACE_IN_WORDS_ASK, [photo], { maxTokens: 90 })) || "").replace(/[*_`#]+/g, "").replace(/\s+/g, " ").trim();
+      return v.length >= 8 && v.length <= 260 ? v : "";
+    } catch { return ""; }
+  };
+  {
+    const held = holdOn ? castActors.filter((c) => !!c.faceUrl && !isCreature(c) && c.role !== "threat" && (!c.kind || c.kind === "person") && !!nameKey(c.name)) : [];
+    const restyled = held.length > 0 && storyRestyles(opts.topic, ...treatment.scenes.map((s) => `${s.visual || ""} ${s.where || ""}`), ...(treatment.cast || []));
+    if (restyled) console.log(`[testmovie] the same hair in every place — NOT held: the story's own words tie hair back, cut it or cover it`);
+    else if (held.length) {
+      let read = false;
+      for (const c of held) {
+        const k = nameKey(c.name);
+        let h = castLooks[`@face:${k}`] || "";
+        const photo = abs(c.faceUrl);
+        // (FACE DETAILS HOLD — item 17, "his mustache is gone in one scene": hair, beard AND moustache, glasses, any mark)
+        if (!h && photo) { h = await faceInWords(photo); if (h) { castLooks[`@face:${k}`] = h; read = true; } }
+        if (h) hairBy[k] = h;
+      }
+      if (read) await ckpt({ ckCastLooks: JSON.stringify(castLooks) });
+      console.log(`[testmovie] the same hair in every place — ${held.map((c) => `${c.name.trim()}: ${hairBy[nameKey(c.name)] || "(could not be read off the photo — not said)"}`).join(" | ").slice(0, 400)}`);
+    }
+  }
+  /** what a place's picture is told of the hair of the people in it ("" when nothing is held) */
+  const hairNoteFor = (...names: string[]): string => hairHeld(names.filter(Boolean).map((n) => ({ name: n.trim(), hair: hairBy[nameKey(n)] })));
+  /** One question of TWO images, in the order given — "" when it cannot be asked (a look that cannot be made never costs a shot). */
+  const lookTwo = async (firstAbs: string | undefined, secondAbs: string | undefined, question: string): Promise<string> => {
+    if (!firstAbs || !secondAbs) return "";
+    try { const { anthropicVision } = await import("./anthropic.server"); return String((await anthropicVision(question, [firstAbs, secondAbs], { maxTokens: 4 })) || ""); } catch { return ""; }
+  };
+  /** …and STILL LIPS and THE SOUND LINE (items 8 and 9 of the same review, below): a spoken or wordless acted film with the grammar */
+  const quietOn = grammar.on && !cartoon && !sing;
+  let postureScene = "";
+  let postureGate = false;
   const masterFor = async (locKey: string, where: string, roomRef?: string, action?: string, thingIn?: boolean): Promise<Master | undefined> => {
     if (!isTwoHander) return undefined;
+    // (A PLACE WHERE ONE OF THE TWO IS ALONE has a ONE-person picture — soloMasterFor, below; one that will not come, or
+    //  comes with somebody else in it, leaves the place the two's, as it always was)
+    // (…and a place this film ALREADY drew with the two — a film picked up after a restart whose one-person picture had not
+    //  come — stays the two's: half its shots are made, and a one-person picture now would change the place mid-scene)
+    if (soloBy[locKey] && masters[locKey]?.url && !soloMasters[locKey]?.url) {
+      console.log(`[testmovie] solo place "${locKey.slice(0, 40)}": this film already drew it with the two — it stays the two's`);
+      delete soloBy[locKey];
+    }
+    if (soloBy[locKey]) {
+      const solo = await soloMasterFor(locKey, where, action);
+      if (solo) return solo;
+      console.error(`[testmovie] solo place "${locKey.slice(0, 40)}": its one-person picture did not come — the place is drawn with the two, as before`);
+      delete soloBy[locKey];
+    }
     if (masters[locKey]?.url) return masters[locKey];
     // (AN EPISODE: a place it shares with the last one is drawn FROM that one's picture, as its room — the same tent —
     //  and the place it opens in, from the last frame: roomFor, below. A frame the maker approved wins, as it always has.)
@@ -1127,6 +1212,11 @@ export async function generateTestMovie(opts: {
     // (what the story's things are made of is said beside the place's picture too: madeOf — and, in a photographed
     //  film, that the air is clear unless the story's own words name smoke, steam or fog: clearAir)
     action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(" ") || undefined;
+    // (THE SAME HAIR IN EVERY PLACE: each one's hair, as read off their photo, is said beside every place's picture — and a
+    //  LATER place's picture is looked at against the film's FIRST: `firstPlace`, below)
+    const hairSaid = hairNoteFor(spkA, spkB);
+    if (hairSaid) action = [action, hairSaid].filter(Boolean).join(" ");
+    const firstPlace = hairSaid ? locOrder.filter((k) => k !== locKey).map((k) => masters[k]).find((m) => !!m?.url) : undefined;
     // The master two-shot is the WHOLE film's seed — nano-banana occasionally returns null,
     // which hard-killed the render with "no seed frame". Retry a few times before giving up.
     // …and a master that doesn't LOOK like the people who were cast is the wrong film from its first
@@ -1142,9 +1232,15 @@ export async function generateTestMovie(opts: {
     let url: string | null = null;
     let drawnAs: ActedStaging | undefined;
     let castOk = true;
+    // (the moment as the place's picture is told it — each try adds how its people are held up: postureNote)
+    const placeAction = action;
+    let floored = false;
     // (a DRAWN film gets a fourth try: its opening picture stood Mei with her back to us after two looks — "The Hour She Named")
     for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {
-      const staging = attempt === 2 && !url ? undefined : dealt;
+      // (a picture that came back with somebody on the floor is drawn again with both on their feet: `floored`)
+      const staging = attempt === 2 && !url ? undefined : floored && dealt === "levels" ? "depth" : dealt;
+      const posture = postureOn && !castHasCreature ? postureNote({ staging, where, scene: postureScene, stand: floored }) : "";
+      const action = [placeAction, posture].filter(Boolean).join(" ") || undefined;
       const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
@@ -1164,6 +1260,23 @@ export async function generateTestMovie(opts: {
       }
       // (…and both of their faces are toward us: looked at on the first two tries — the last is kept either way)
       const facesOk = !castOk || attempt >= (drawn ? 3 : 2) || (castHasCreature && !drawn) ? true : await bothFacesSeen(abs(tryUrl));
+      // THE POSTURE GATE: nobody squats, crouches, kneels or sits on the floor unless the story's own words say so. Looked
+      // at on every try that passed the two looks above — the last one too, so the log says what the film was made from.
+      if (castOk && facesOk && postureGate) {
+        const onFloor = floorPoseSeen(await lookAt(abs(tryUrl), floorPoseAsk));
+        const lastTry = attempt >= (drawn ? 3 : 2);
+        console.log(`[testmovie] posture gate — ${locKey.slice(0, 40)} (${staging || "as it always was"}), try ${attempt + 1}: ${onFloor ? `somebody is on the floor and the story did not say so — ${lastTry ? "KEPT (the last try): LOOK at this place's picture" : "redrawing with both on their feet"}` : "nobody on the floor"}`);
+        if (onFloor && !lastTry) { floored = true; continue; }
+      }
+      // THE SAME HAIR AND FACE AS THE FILM'S FIRST PLACE (item 14): a later place's picture that passed the looks above is
+      // put beside the first place's — the same hair, worn the same way, the same people at the same age — and drawn again
+      // when the look says no; the last try is kept either way, and the log says so.
+      if (castOk && facesOk && firstPlace?.url) {
+        const sameHair = lookSaysYes(await lookTwo(abs(tryUrl), abs(firstPlace.url), sameHairAsk([spkA, spkB])));
+        const lastTry = attempt >= (drawn ? 3 : 2);
+        console.log(`[testmovie] the same hair in every place — ${locKey.slice(0, 40)}, try ${attempt + 1}: ${sameHair ? "both as the film first showed them" : `somebody's hair or face is NOT as in the film's first place — ${lastTry ? "KEPT (the last try): LOOK at this place's picture" : "redrawing"}`}`);
+        if (!sameHair && !lastTry) continue;
+      }
       if (castOk && facesOk) break;
       if (!facesOk) { console.log(`[testmovie] master two-shot try ${attempt + 1}: somebody's face is turned away from the camera — redrawing`); continue; }
       console.log(`[testmovie] master two-shot try ${attempt + 1}: a cast member doesn't match their photo — redrawing`);
@@ -1281,7 +1394,8 @@ export async function generateTestMovie(opts: {
       const dealt = dealStagings(locOrder.map((k) => {
         const first = locFirst.get(k) ?? 0;
         return { where: whereAt[first], scene: scenesArr[masterSceneAt(first)]?.visual || "", ...(masters[k]?.url ? { has: stagingOf(masters[k]) } : approvedFrames[first] ? { has: null } : {}) };
-      }), { aspect });
+        // (NOBODY SITS ON NOTHING: TWO LEVELS only where the place's or the scene's own words name something to sit on)
+      }), { aspect, upright: postureOn });
       // (a DRAWN film is never dealt TWO LEVELS: drawn, the lower one was crouched in the foreground with her back to us —
       //  "Ten Years On a Rooftop", 2026-11-29. A place that already has its picture keeps what it was drawn as.)
       locOrder.forEach((k, n) => { const d = dealt[n] ?? null; stagingAt.set(k, drawn && d === "levels" && !masters[k]?.url ? "depth" : d); });
@@ -1351,6 +1465,23 @@ export async function generateTestMovie(opts: {
     if (t.some((x, k) => k > 0 && !!x.speaker && !!x.line && firstName(x.speaker) !== firstName(lead))) return null;
     return castVoiceOf(lead);
   };
+  /** THE STOCK CAST'S OWN VOICE (cast-voice-sample.ts): the sample of the one who speaks shot i, as a path under the
+   *  site's root, or "" — a stock actor's designed voice, which castVoiceOf leaves alone (the trainer cannot learn it).
+   *  The owner, 2026-12-01: "The voices of our cast should carry over right?" Same rule as clipVoiceAt: only a clip
+   *  where ONE person speaks. CAST_VOICES=off undoes it. */
+  const clipSampleAt = (i: number): { voice: string; sample: string } | null => {
+    if (!castVoicesOn() || wordless(treatment.scenes[i]?.caption)) return null;
+    const t = splitExchange(treatment.scenes[i]?.caption || "");
+    const lead = t[0]?.speaker || "";
+    if (!lead) return null;
+    if (t.some((x, k) => k > 0 && !!x.speaker && !!x.line && firstName(x.speaker) !== firstName(lead))) return null;
+    const key = firstName(lead);
+    const actor = key ? castActors.find((c) => firstName(c.name) === key) : undefined;
+    // (a performed character voice — a cartoon, a creature — has its own way: never a stock sample)
+    if (!actor || isCharacterVoice(actor.voiceId || "")) return null;
+    const sample = castSampleByFace(actor.faceUrl);
+    return sample ? { voice: `sample:${sample}`, sample } : null;
+  };
   const voiceModels = new Map<string, Promise<string | null>>();
   const voiceModelFor = (voiceId: string): Promise<string | null> => {
     let job = voiceModels.get(voiceId);
@@ -1368,8 +1499,22 @@ export async function generateTestMovie(opts: {
   let voicesLocked = 0;
   const revoiceAt = async (idx: number): Promise<void> => {
     const voiceId = clipVoiceAt(idx);
-    if (!voiceId || revoiceTried.has(idx) || path.basename(clips[idx] || "").startsWith("tmv-")) return;
+    const own = voiceId ? null : clipSampleAt(idx);
+    if ((!voiceId && !own) || revoiceTried.has(idx) || path.basename(clips[idx] || "").startsWith("tmv-")) return;
     revoiceTried.add(idx);
+    if (own) {
+      try {
+        clips[idx] = await revoiceClipFromSample(clips[idx], `${base}${own.sample}`, base);
+        shotVoice[idx] = own.voice;
+        voicesLocked++;
+        console.log(`[testmovie] shot ${idx + 1}: spoken in the cast's own voice (${own.sample})`);
+        await ckpt({ ckClips: clips, ckShots: shotsKept() });
+      } catch (e) {
+        console.error(`[testmovie] shot ${idx + 1}: the cast's own voice not applied, keeping the generated voice: ${e instanceof Error ? e.message.slice(0, 160) : e}`);
+      }
+      return;
+    }
+    if (!voiceId) return;
     try {
       const modelUrl = await voiceModelFor(voiceId);
       if (!modelUrl) return;
@@ -1487,6 +1632,14 @@ export async function generateTestMovie(opts: {
   // smile at what frightens it (acted-staging.ts).
   const staged = process.env.ACTED_STAGING !== "off";
   const horror = tmpl.key === "horror";
+  // WHERE THE FILM ENDS (item 18 — acted-grammar.ts → ENDS_WHERE_IT_LIVES): the reveal is drawn into the picture of the LAST
+  // shot's place, so it is only as right as the place the writer ended in. The third film set its threat in room nine and
+  // ended back at the nurses' station ("the corner right behind you" — a corner the film never set up). Nothing is changed
+  // here — the writer is told to end where the threat lives; this says, in the log, when a script went back to its first place.
+  if (horror && grammar.beats && scenesArr.length > 2) {
+    const endKey = locKeyAt(scenesArr.length - 1), places = new Set(scenesArr.map((_, j) => locKeyAt(j)));
+    console.log(`[testmovie] where it ends — "${endKey.slice(0, 50)}"${places.size > 1 && endKey === locKeyAt(0) ? " — BACK IN THE FILM'S FIRST PLACE though the story went elsewhere: LOOK — is this where the story's threat lives, and is its last line true of this place?" : places.size > 1 ? " (not the place it began in)" : " (the film's one place)"}`);
+  }
   /* EVERY GENRE'S FIGURE (2026-11-26 — acted-staging.ts → FIGURE_GENRES). The owner: "The new ones should basically be a
    * clone of the best section we have with genre changing prompt suggestions" · "horror is likely the most accurate for
    * everything". A Drama, Comedy, Thriller, Action, Romance, Sci-Fi, Fantasy, Mystery or Moral film runs the Horror
@@ -1556,6 +1709,12 @@ export async function generateTestMovie(opts: {
     return t ? { name: t.name, faceUrl: t.img, voiceId: null, role: "threat" as const, look: t.look || "", ...(t.creature ? { kind: "monster" as const } : {}) } : null;
   })() : null;
   if (carriedThing) console.log(`[testmovie] the series' thing comes back: ${carriedThing.name} — ${carriedThing.faceUrl}`);
+  // (WHOSE FIGURE IT IS — what a horror script written with the grammar says of its own thing: a name, "none", or nothing)
+  const figureSaid = grammar.restraint && !plain ? String(treatment.figure || "").replace(/\s+/g, " ").trim() : "";
+  const noThing = !!figureSaid && noFigure(figureSaid);
+  // (never one of the PEOPLE the maker chose: with three or four of them the two who talk in the first place are not all
+  //  of them, and a long film's plan that listed a third PERSON third must not make that actor the thing in the dark)
+  const storysOwn = figureSaid && !noThing ? namedFigure({ figure: figureSaid, cast: treatment.cast, speakers: [spkA, spkB, ...allSpeakers, ...peopleNames] }) : null;
   if (sightOn) {
     // (never one of the two who talk — a cast threat the script gave lines to is one of them, and "close behind them"
     //  would put the speaker behind themself: review, 2026-11-25)
@@ -1567,6 +1726,16 @@ export async function generateTestMovie(opts: {
       threat = { name: named.name.trim(), img: named.faceUrl, from: "cast", look: castLooks[nameKey(named.name)] || (named.look || "").replace(/\s+/g, " ").trim(), entry: named.name.trim(), creature: isCreature(named) };
       threatEntry = threat.entry;
     } else {
+      // WHOSE FIGURE IT IS (2026-12-01 — acted-grammar.ts → namedFigure, noFigure). Nobody picked a monster for the first film
+      // made on the grammar, its idea's own threat was an old patient — and its last shot showed an invented pale zombie
+      // man. A horror script now SAYS whose figure it is (treatment.figure): the "cast" line of that name is the film's
+      // thing — a PERSON the idea names is photographed as a person, never as a creature — and "none" means there is no
+      // thing at all: none is read off the words, no portrait is drawn, and the last shot is not a reveal (below). A
+      // script that says nothing (every one written before today) finds its thing exactly as it did.
+      const storyThreat: typeof storyThreatOf = (o) => (noThing ? null : storysOwn || storyThreatOf(o));
+      const threatFromWords: typeof threatFromWordsOf = (o) => (noThing ? null : threatFromWordsOf(o));
+      const threatPortrait: typeof threatPortraitOf = (entry, hint) => (storysOwn && !storysOwn.creature ? figurePortrait(entry, hint) : threatPortraitOf(entry, hint));
+      console.log(`[testmovie] whose figure — ${noThing ? "NONE: the script says the idea has nobody to fear; no thing is drawn and the film ends on what is found" : storysOwn ? `the STORY'S OWN, as its script names it: ${storysOwn.entry.slice(0, 140)}` : figureSaid ? `the script named "${figureSaid.slice(0, 40)}" but no cast line has that name — read off the script as before` : "not said by the script — read off the script as before"}`);
       // (…and when the script gave its thing no cast line of its own — the ninth lake film's writer listed only the two
       //  who talk, and that film had no thing at all — the first figure its words put in view, else the maker's idea)
       const own = plain ? ownFigure() : storyThreat({ cast: treatment.cast, speakers: [spkA, spkB], last: scenesArr[scenesArr.length - 1]?.visual })
@@ -1645,7 +1814,7 @@ export async function generateTestMovie(opts: {
   let backStaging: ActedStaging | null = null;
   const spokeBefore = (i: number): string => { for (let j = i - 1; j >= 0; j--) if (!wordless(scenesArr[j]?.caption)) return splitExchange(scenesArr[j]?.caption || "").find((t) => t.speaker)?.speaker || ""; return ""; };
   /** What shot i's own scene does to its place (null: nothing). */
-  const changeAt = (i: number): PlaceChange | null => (placeOn ? placeChangeIn(placeScenes[i]?.visual, placeScenes[i]?.caption, { where: placeScenes[i]?.where }) : null);
+  const changeAt = (i: number): PlaceChange | null => (placeOn && !soloBy[locKeyAt(i)] ? placeChangeIn(placeScenes[i]?.visual, placeScenes[i]?.caption, { where: placeScenes[i]?.where }) : null);
   /** What is true of shot i's place when it begins — every change there since the film came to it. */
   const stateAt = (i: number): PlaceState | null => (placeOn ? placeStateAt(placeScenes, i, (j) => j >= arrivedAt(i) && locKeyAt(j) === locKeyAt(i)) : null);
   /** (`hides`: it shut a door of cloth — what was outside is no longer in the picture) */
@@ -1724,6 +1893,67 @@ export async function generateTestMovie(opts: {
    *     after it chain from it and are pointed by the master's sides). A frame that cannot be read is not used.
    * A master drawn this way is a master: checkpointed with the rest (ckMasters), never drawn twice after a restart. A
    * carried picture no longer on our disk, or one that fits nothing, leaves the place to be drawn as it always was. */
+  /* A PLACE WHERE ONE OF THE TWO IS ALONE (2026-12-01 — acted-grammar.ts → soloPlaces, soloPlacePicture). The first film
+   * made on the grammar had VALENTINA go into room nine ALONE; "both are in every shot" drew the man standing in the room,
+   * so she said "Just a quick check, señora" to nobody and "her bed is empty" beside him — the owner: "It's hard to tell
+   * what's going on". A place whose every line is ONE of the two's, and whose shots the writer marked "solo" (or whose
+   * words name only that one, alone), is a ONE-PERSON place: its picture is that one alone in it — drawn from their own
+   * photo, wearing what the film's last picture of the two has them in, the story's own figure bound in when its first
+   * shot shows it — LOOKED at (one figure; their face), and every shot there is a one-person shot: no sides, no second
+   * face to check, lines said by the one who is there, inserts and silent close-ups cut from that picture. Never the
+   * film's first place nor its last; one a film; a photographed film of exactly two people with the grammar's beats. A
+   * picture that will not come, or comes with two people in it, leaves the place the two's, as it always was — said in
+   * the log. Its picture is checkpointed (ckSoloMasters): a restart never draws it twice. ACTED_GRAMMAR=off: none. */
+  const soloBy: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon && !castHasCreature
+    ? soloPlaces({ pair: [spkA, spkB], places: scenesArr.map((_, j) => locKeyAt(j)), leads, solos: scenesArr.map((s) => s.solo), visuals: scenesArr.map((s) => s.visual), empty: scenesArr.map((s) => beatOf(s) === "insert") })
+    : {};
+  const soloMasters: Record<string, { url: string; who: string }> = {};
+  for (const [k, who] of Object.entries(soloBy)) console.log(`[testmovie] a SOLO place — "${k.slice(0, 40)}": only ${who} is there (${scenesArr.some((s, j) => locKeyAt(j) === k && !!s.solo) ? "marked by the writer" : "read off its words"}); the other is not drawn into it`);
+  if (Object.keys(soloBy).length && jobId) {
+    try { const r = JSON.parse((await keptOnJob("ckSoloMasters")) ?? "null"); if (r && typeof r === "object") for (const [k, v] of Object.entries(r as Record<string, { url?: unknown; who?: unknown }>)) if (v && typeof v.url === "string" && onDisk(v.url) && soloBy[k] && nameTok(String(v.who || "")) === nameTok(soloBy[k])) soloMasters[k] = { url: v.url, who: soloBy[k] }; } catch { /* drawn again */ }
+  }
+  const soloMasterFor = async (locKey: string, where: string, action?: string): Promise<Master | undefined> => {
+    const who = soloBy[locKey];
+    const asMaster = (url: string): Master => ({ url, aOnLeft: true, a: "", b: "" });
+    if (soloMasters[locKey]?.url) return asMaster(soloMasters[locKey].url);
+    const moment = String(action || "");
+    const face = faceFor(who);
+    // (what they wear: the film's latest picture of the two — its side of it is theirs)
+    const before = [...locOrder].reverse().map((k) => masters[k]).find((m) => !!m?.url);
+    const seen = threat ? figureIn(moment, { speakers: [spkA, spkB], cast: thingCast, names: peopleNames }) : null;
+    const thingIn = !!threat && ((!!seen && isTheThing(seen.entry, seen.who)) || (!!lineName(threat.entry) && moment.toLowerCase().includes(lineName(threat.entry))));
+    const refs = [face, before ? abs(before.url) : undefined, thingIn && threat ? abs(threat.img) || threat.img : undefined].filter((u): u is string => !!u);
+    const firstAt = scenesArr.findIndex((_, j) => locKeyAt(j) === locKey);
+    const prompt = soloPlacePicture({
+      name: who, look: castLooks[firstName(who)] || "", setting: nightSetting(cleanSetting(where), opts.topic, moment), moment,
+      faceRef: !!face, clothes: before ? { refNo: (face ? 1 : 0) + 1, side: sideForMaster(before)(who) } : null,
+      thing: thingIn && threat ? { refNo: refs.length, name: threat.name, look: threat.look } : null,
+      face: heldFace(who, feelingOf({ feel: scenesArr[firstAt]?.feel, tone: scenesArr[firstAt]?.tone })),
+      genreLook: genreLook(tmpl.key, tmpl.sceneHint), comp, stands: !storyIsLow(moment) && !/\b(?:sits?|sitting|seated|lies|lying)\b/i.test(moment),
+      notes: [actedRealism(false, moment, where, tmpl.ownWorld).trim(), madeOf, clearAir(where, moment, opts.topic), hairNoteFor(who)].filter(Boolean).join(" "),
+    });
+    let kept = "";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let pic = "";
+      for (const model of STORY_LADDER) {
+        try { const made = await removeLetterbox(await persistRemote(await repRun(model, storyPictureInput(model, { prompt, refs, aspect }), 180_000), "jpg")); pic = made ? (await clothedOrDropped(made, aspect)) || "" : ""; }
+        catch (e) { console.error(`[testmovie] the solo place's picture on ${model} did not come: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+        if (pic) break;
+      }
+      await say(alive);
+      if (!pic) continue;
+      // (ONE face to check: exactly one figure — unless the story's own figure is in this first shot — and it is theirs)
+      const alone = thingIn || !/^\s*no\b/i.test(await lookAt(abs(pic), oneFigureAsk));
+      const theirs = !alone || !face ? true : await characterIsIn(abs(pic), face);
+      console.log(`[testmovie] solo place "${locKey.slice(0, 40)}" — try ${attempt + 1}: ${!alone ? "NOT one person (somebody else was drawn in) — drawn again" : !theirs ? `one person, but not clearly ${who} — ${attempt ? "kept (the last try)" : "drawn again"}` : `${who} alone, and it is them${thingIn ? `; ${threat?.name} bound in from its own picture` : ""}`}`);
+      if (alone) kept = pic;
+      if (alone && theirs) break;
+    }
+    if (!kept) return undefined;
+    soloMasters[locKey] = { url: kept, who };
+    await ckpt({ ckSoloMasters: JSON.stringify(soloMasters) });
+    return asMaster(kept);
+  };
   const carriedRoom = new Map<string, string>();
   if (carry && isTwoHander) {
     for (const k of locOrder) {
@@ -1765,6 +1995,33 @@ export async function generateTestMovie(opts: {
     || (() => { const f = figureIn(lastWords, { speakers: [spkA, spkB], cast: thingCast, names: peopleNames }); return !!f && isTheThing(f.entry, f.who); })());
   if (endsOnFigure) console.log(`[testmovie] it ends on its figure — ${threat?.name || threatEntry.slice(0, 60)}: the last shot is the reveal`);
 
+  /* ONE VOICE PER PERSON FOR THE WHOLE FILM (2026-12-01 — acted-grammar.ts → voiceSentence). The owner, of the first film
+   * made on the grammar: "she is of Hispanic descent, one of the lines she has a strong Hispanic accent, the beginning
+   * she does not". A voice was described to the video engine only for an actor whose voice id is in the small catalog or
+   * a character's; a stock actor on a designed voice got NO words, and the engine made a new voice in every clip. Every
+   * speaker now has ONE sentence — who they are, pitch, warmth, pace, and the ACCENT said outright (read only off their
+   * own description: the avatar's words, else the writer's cast line; nothing said → neutral) — built ONCE, here, logged,
+   * and said word for word in every shot they speak in. It rides as the prompt's voice timbre, the LAST thing the prompt
+   * builder gives up (clip-prompt.ts → fitClipPrompt). A creature's designed voice is said as it always was.
+   * ACTED_GRAMMAR=off: as before. */
+  const filmVoices = new Map<string, string>();
+  if (grammar.on && !sing) {
+    let english = true;
+    try { english = normalizeContentLang((await db.shop.findUnique({ where: { id: opts.shopId }, select: { contentLang: true } }))?.contentLang) === "en"; } catch { /* taken as English */ }
+    for (const who of allSpeakers) {
+      const k = nameTok(who);
+      const a = castActors.find((c) => nameTok(c.name) === k);
+      if (!k || filmVoices.has(k) || (a && characterVoice(a.voiceId)) || (a && isCreature(a))) continue;
+      const castLine = (treatment.cast || []).find((e) => nameTok((e.split(/[,:—–(]/)[0] || "")) === k) || "";
+      // (their own words: what the page said of them — an avatar's description — else the writer's cast line; never a name)
+      const desc = [(opts.cast || []).find((c) => c && nameTok(c.name) === k)?.look || "", a ? "" : castLine].filter(Boolean).join(". ") || castLine;
+      const gender = (opts.castGenders || []).find((x) => nameTok(x.name) === k)?.gender || genderOfDescription(desc);
+      const v = a?.voiceId ? AVATAR_VOICES.find((x) => x.id === a.voiceId) : undefined;
+      const said = voiceSentence({ name: who, gender, desc, timbre: v?.blurb, english });
+      if (said) filmVoices.set(k, said);
+    }
+    if (filmVoices.size) console.log(`[testmovie] voices — ${[...filmVoices.values()].map((s) => s.trim()).join(" | ").slice(0, 900)}`);
+  }
   for (let i = clips.length; i < treatment.scenes.length; i++) {
     const scene = treatment.scenes[i];
     // (TWO TO A PLACE: the two of THIS shot's place — above)
@@ -1784,6 +2041,10 @@ export async function generateTestMovie(opts: {
     const turnB = turns.find((t, k) => k > 0 && !!t.speaker && !!t.line && fnm(t.speaker) !== fnm(turnA.speaker)) || null;
     const speaker = turnA.speaker; // leads the shot — drives the seed continuity + voice pin
     const line = turns.map((t) => t.line).join(" ").replace(/\s+/g, " ").trim();
+    // (THE FEELING THIS SHOT IS PLAYED WITH — the writer's own "feel" for it, else its TONE: said to the picture its line
+    //  is filmed from, and to its clip. acted-grammar.ts → feelingOf)
+    const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });
+    if (grammar.beats && !silent) console.log(`[testmovie] shot ${i + 1}: the feeling — ${shotFeeling.from ? `${shotFeeling.feel} (the writer's ${shotFeeling.from}${shotFeeling.smile ? "; a small smile allowed" : "; no smile"})` : "none written: a quiet, held-in face"}`);
 
     // SEED by transition (see the LOCATION MASTERS note above):
     //  • location (clip 0 / scene change): the location's side-by-side MASTER — a clean cut
@@ -1809,9 +2070,59 @@ export async function generateTestMovie(opts: {
     const masterAt = masterSceneAt(i);
     const masterWords = masterAt < 0 ? undefined : treatment.scenes[masterAt]?.visual;
     uprightNow = castHasCreature ? "" : uprightNote(masterWords, treatment.scenes.filter((_, j) => j !== i && j !== masterAt && locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));
+    // (the posture note and its look, for the place about to be drawn: its picture's own scene, and every word of the place)
+    postureScene = masterWords || "";
+    postureGate = postureOn && !castHasCreature && !storyIsLow(whereAt[i], ...treatment.scenes.filter((_, j) => locKeyAt(j) === locKeyAt(i)).map((s) => s.visual))
+      // (…nor when its words have somebody sitting or lying ON THE GROUND — a campfire, a body on the floor: the story said so)
+      && !storyOnGround(whereAt[i], ...treatment.scenes.filter((_, j) => locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));
     const master = await masterFor(locKeyAt(i), whereAt[i], i === 0 ? abs(approvedFrames[0]) : undefined, (lastReveal && tr === "location") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);
     if (thingHere && master?.url && !firstShown) firstShown = { url: master.url, words: scene.visual || "" };
     const sideFor = sideForMaster(master);
+    // (THIS SHOT IS IN A ONE-PERSON PLACE — who is there; "" for a shot of the two: every shot of every other film)
+    const soloName = master?.url && soloMasters[locKeyAt(i)]?.url === master.url ? soloBy[locKeyAt(i)] || "" : "";
+    if (soloName) console.log(`[testmovie] shot ${i + 1}: in a SOLO place — only ${soloName} is in it (one person in every picture and clip here)`);
+    // (a one-person picture drawn with NO picture of the thing bound into it does not show the thing: it is never "the
+    //  picture that first showed it" — the reveal would be told "the far-off figure in the SECOND picture" of a frame
+    //  that holds only the one who is alone, and draw THEM in the dark)
+    if (soloName && !threat && firstShown?.url === master?.url) firstShown = null;
+    // (…where a line is never cut into as a single or over a shoulder — there is nobody to cut away from: its shot is the
+    //  place's own one-person picture, carried on. Said to the cut's own rules as a planned "two", the plan that cuts nothing.)
+    const shotPlanOf: typeof shotPlanOfIn = (s) => (soloName ? "two" : shotPlanOfIn(s));
+    // (THE FEELING OF THE LINE rides with the face its clip is told — acted-staging.ts → faceNote says who must not smile;
+    //  acted-grammar.ts → heldClip says what the speaker's face DOES: the shot's own feeling, underplayed. A spoken shot of a
+    //  photographed film with the grammar; a wordless shot's faces are told as they were.)
+    // (…and THE PICTURE of a photographed single carries it too: the film's single for an annoyed line was drawn as a big
+    //  grin, and the clip then played the grin — acted-grammar.ts → heldFace)
+    const filmSoloPicture: typeof filmSoloPictureOf = (o) => `${filmSoloPictureOf(o)}${grammar.beats ? ` ${heldFace(o.name, shotFeeling)}` : ""}${wearNote(o.name)}`;
+    // A CUT-IN WEARS WHAT THE WIDE WEARS (item 13): a single, an over-the-shoulder and a silent close-up are drawn from the
+    // place's picture AND the actor's own photo — and the photo's clothes won (his navy top). Each is told, as a fixed
+    // sentence, what its person wears (the film's wardrobe line, "@worn:"; with outfits kept, what the frame shows)…
+    // (…with their hair and face details as their photo has them — item 17 — and THE SAME ROOM behind them — item 16: the
+    //  nurses' station was another counter with other doors in its singles and over-the-shoulders)
+    const wearNote = (n: string): string => (holdOn && n ? ` ${[wearsExactly(n, wornBy[nameKey(n)]), faceHeld(n, hairBy[nameKey(n)]), SAME_ROOM].filter(Boolean).join(" ")}` : "");
+    const filmOverShoulderPicture: typeof filmOverShoulderPictureOf = (o) => filmOverShoulderPictureOf(holdOn ? { ...o, kept: [o.kept, wearsExactly(o.speaker, wornBy[nameKey(o.speaker)]), shoulderWears(o.other, wornBy[nameKey(o.other)]), faceHeld(o.speaker, hairBy[nameKey(o.speaker)]), SAME_ROOM].filter(Boolean).join(" ") } : o);
+    const reactPicture: typeof reactPictureOf = (o) => `${reactPictureOf(o)}${wearNote(o.name)}`;
+    // …and a single or an over-the-shoulder is LOOKED at after the draw, beside the place's picture: is the top the same
+    // colour and kind? No → drawn once more (`again`); the second is kept either way, and the log says which.
+    const topHeld = async (pic: string, who: string, what: string, again: () => Promise<string | null>): Promise<string> => {
+      const place = abs(master?.url);
+      if (!holdOn || !place) return pic;
+      const ask = sameTopAsk({ name: who, side: sideFor(who) });
+      if (lookSaysYes(await lookTwo(abs(pic), place, ask))) { console.log(`[testmovie] shot ${i + 1}: the ${what} wears what ${who} wears in the place's picture`); return pic; }
+      console.log(`[testmovie] shot ${i + 1}: the ${what} is NOT in the top ${who} wears in the place's picture — drawn again`);
+      const next = await again();
+      if (!next) { console.error(`[testmovie] shot ${i + 1}: the ${what}'s second picture did not come — the first is KEPT: LOOK at ${who}'s clothes in this shot`); return pic; }
+      const ok = lookSaysYes(await lookTwo(abs(next), place, ask));
+      console.log(`[testmovie] shot ${i + 1}: the ${what}, drawn again — ${ok ? `now in what ${who} wears in the place's picture` : `STILL another top — KEPT: LOOK at ${who}'s clothes in this shot`}`);
+      return next;
+    };
+    const faceNote: typeof faceNoteOf = (o) => {
+      // (a wordless shot in a ONE-PERSON place names only the one who is there: a clip told of somebody absent may draw them)
+      const said = faceNoteOf(soloName && !("tone" in o) ? { ...o, speaker: soloName, other: "" } : o)
+        // (ONE face in a one-person place: "Both faces fit this moment" — a film that is not horror — names a second one)
+        .replace(/^Both faces fit this moment/, (m) => (soloName ? "The face fits this moment" : m));
+      return grammar.beats && "tone" in o && !!o.speaker && !creatureNamed(String(o.speaker)) ? `${said ? `${said} ` : ""}${heldClip(o.speaker, shotFeeling)}` : said;
+    };
     let seedAbs = abs(approvedFrames[i]);
     // IT OPENS WHERE IT ENDED (above — S10b): the first shot grows out of the last episode's last frame, when the two stand
     // on the same sides of it as in the master just drawn from it; else it is seeded from that master, as any first shot.
@@ -1825,6 +2136,21 @@ export async function generateTestMovie(opts: {
     // says). It used to be given a place of its own and drawn whole: a different bedroom, reached through a
     // dissolve, with a mannequin's arm in its wall (the owner: "more odd than actual realism"). A picture that
     // will not come leaves the shot to be seeded as any other; a frame the maker approved is never drawn over.
+    // THE REVEAL, UNDER THE GRAMMAR (2026-12-01 — acted-staging.ts → revealPicture `far`; acted-grammar.ts → noFigure; the first film's last shot stood an
+    // invented pale man right behind the two in a lit corridor, one of them smiling). (a) A script that says its idea has
+    // NOBODY to fear ("figure": "none") and no monster picked: NO reveal picture is asked for at all — the last shot is
+    // the two stopped dead by what they have found (the reveal's own "could not be drawn" path: `implied`, below).
+    // (b) Any other horror reveal: its standing figure is drawn FAR from the two, in the dark part of the place, small —
+    // never in the light beside or right behind them — and neither of the two smiles. A face in a wall, at a door, at a
+    // window or in a tent's cloth stays where the story put it. ACTED_GRAMMAR=off, and every other genre: as before.
+    const unseenEnding = noThing && !threat;
+    // (ONE build of "far" — acted-staging.ts → revealPicture's own `far`: it leaves out "the light has dimmed … around them"
+    //  and "both have frozen, faces drained", says the thing's picture is "far off", and still fits what both editors read.
+    //  The grammar's farReveal swapped one clause of the finished prompt and left those sentences beside it, 150–280
+    //  characters past that limit — gone. Review, 2026-12-01.)
+    const revealPicture: typeof revealPictureOf = (o) => (unseenEnding ? "" : revealPictureOf(grammar.restraint && !o.plain ? { ...o, far: true } : o));
+    if (lastReveal && unseenEnding) console.log(`[testmovie] shot ${i + 1}: the ending is UNSEEN — the script's idea has nobody to fear, so no figure is drawn: the two react to what they have found (the "reveal's picture did not come" line below is this, on purpose)`);
+    else if (lastReveal && grammar.restraint && !plain) console.log(`[testmovie] shot ${i + 1}: the reveal — ${threat ? `${threat.name} (${threat.from === "cast" ? "the maker's pick" : "the story's own"})` : "what the last scene's words show"}, asked for FAR from the two, in the dark, small in the frame; nobody smiles (a face in a wall, a door, a window or cloth stays where the story put it)`);
     let revealed = false;
     let revealedCreature = false;
     // (out of doors — a lake shore, a campsite, a tent — nothing is built into the place: no hole in a wall, no door,
@@ -1969,7 +2295,7 @@ export async function generateTestMovie(opts: {
     // creature in the cast, or a format that is not photographed (`ACTED_CUTS=off` puts every such film back to one take)
     const photoCuts = !drawn && process.env.ACTED_CUTS !== "off" && isTwoHander && !castHasCreature && /photoreal/i.test(tmpl.sceneHint || "")
       && !!faceFor(spkA) && !!faceFor(spkB) && !creatureNamed(spkA) && !creatureNamed(spkB) && castActors.every((c) => !c.kind || c.kind === "person");
-    const otherOf = [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
+    const otherOf = soloName ? "" : [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
     // THE WRITER SCHEDULES THE SEED (acted-grammar.ts → shotPlanOf, 2026-12-01): a spoken shot whose scene says "two", "single"
     // or "over" is cut exactly so — in a photographed film that can be cut (photoCuts); a scene that says nothing, and every
     // script written before today, is dealt its cut by the rules below, as it always was.
@@ -1989,6 +2315,7 @@ export async function generateTestMovie(opts: {
         pic = await removeLetterbox(await soloAsk());
         if (pic && !(await onlyOneSeen(abs(pic)))) { console.log(`[testmovie] shot ${i + 1}: still not alone — the shot is the two of them`); pic = null; }
       }
+      if (pic && !drawn) pic = await topHeld(pic, speaker, "single", async () => { const p = await removeLetterbox(await soloAsk()); return p && (await onlyOneSeen(abs(p))) ? p : null; });
       if (pic) {
         seedAbs = abs(pic); single = true; soloRun++; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);
         console.log(`[testmovie] shot ${i + 1}: a single of ${speaker} — cut from the place's own picture`);
@@ -2008,21 +2335,37 @@ export async function generateTestMovie(opts: {
       const placePic = abs(shownAt(i) || master.url)!;
       const fromTwo = tr === "location" ? placePic : abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!;
       const named = [spkA, spkB].filter((n) => !!n && new RegExp(`(?<![\\p{L}\\p{N}])${n.trim().split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(scene.visual || ""));
-      const who = beatWho({ who: scene.who?.length ? scene.who : named, pair: [spkA, spkB], lastSpeaker: spokeBefore(i) });
+      // (in a ONE-PERSON place a close-up or a move is of the one who is there)
+      const who = soloName || beatWho({ who: scene.who?.length ? scene.who : named, pair: [spkA, spkB], lastSpeaker: spokeBefore(i) });
       let pic: string | null = null;
       if (beat === "insert") {
         const thing = String(scene.thing || "");
         const hand = insertHasHand(thing, scene.visual);
         const first = inserts[thingKey(thing)] && onDisk(inserts[thingKey(thing)]) ? inserts[thingKey(thing)] : "";
-        const draw = async () => removeLetterbox(await renderDrawnShot({ prompt: insertPicture({ thing, where: whereAt[i], visual: scene.visual, reads: scene.reads, motif: !!first, hand, holder: hand && named.length ? who : "" }) + (madeOf ? ` ${madeOf}` : ""), sceneUrl: placePic, designUrls: first ? [abs(first)] : [], aspect }));
+        // WHAT IS READ IS ON A DIGITAL DISPLAY (acted-grammar.ts → digitalRead, 2026-12-01): the first film's "wall clock …
+        // reads 2:28" came back an analog face at about 2:13. A clock that reads a time is drawn as a red-digit one.
+        const digital = digitalRead(thing, scene.reads);
+        if (digital) console.log(`[testmovie] shot ${i + 1}: a DIGITAL read — "${thing.slice(0, 60)}" reads ${scene.reads}: drawn as ${digital.thing.slice(0, 70)} (LOOK: its digits must say exactly ${scene.reads})`);
+        const draw = async () => removeLetterbox(await renderDrawnShot({ prompt: insertPicture({ thing, where: whereAt[i], visual: scene.visual, reads: scene.reads, motif: !!first, hand, holder: hand && named.length ? who : "", digital: true }) + (madeOf ? ` ${madeOf}` : ""), sceneUrl: placePic, designUrls: first ? [abs(first)] : [], aspect }));
         pic = await draw();
         if (pic && !nobodySeen(await lookAt(abs(pic), nobodySeenAsk(hand)))) {
           console.log(`[testmovie] shot ${i + 1}: the insert has somebody in it — drawn again`);
           pic = await draw();
           if (pic && !nobodySeen(await lookAt(abs(pic), nobodySeenAsk(hand)))) { console.log(`[testmovie] shot ${i + 1}: still somebody in the insert — the shot is the two of them`); pic = null; }
         }
+        // AN INSERT'S THING IS WHERE IT BELONGS (item 15 — acted-grammar.ts → insertRests; the third film's clock hung in
+        // mid-air in front of the room): looked at, drawn once more when it floats; the second is kept when nobody is in
+        // it, else the first — and the log says which.
+        if (pic && holdOn && !lookSaysYes(await lookAt(abs(pic), insertRestsAsk))) {
+          console.log(`[testmovie] shot ${i + 1}: the insert's thing FLOATS — attached to nothing — drawn again`);
+          const next = await draw();
+          const usable = !!next && nobodySeen(await lookAt(abs(next), nobodySeenAsk(hand)));
+          const rests = usable && lookSaysYes(await lookAt(abs(next!), insertRestsAsk));
+          console.log(`[testmovie] shot ${i + 1}: the insert, drawn again — ${!usable ? "did not come (or had somebody in it): the first is KEPT — LOOK at this insert" : rests ? "now on or against something real" : "STILL floating — KEPT: LOOK at this insert"}`);
+          if (usable) pic = next;
+        }
         if (pic) {
-          insertOf = { thing, ...(scene.reads ? { reads: scene.reads } : {}), hand };
+          insertOf = { thing: digital ? digital.thing : thing, ...(scene.reads ? { reads: scene.reads } : {}), hand };
           if (!first) { inserts[thingKey(thing)] = pic; await ckpt({ ckInserts: JSON.stringify(inserts) }); }
           console.log(`[testmovie] shot ${i + 1}: an INSERT — ${thing.slice(0, 80)}${scene.reads ? ` (reads ${scene.reads})` : ""}, nobody in frame, cut from the place's own picture (${locKeyAt(i).slice(0, 40)})${first ? " — the SAME thing the film showed before (its first picture rode along)" : " — its first picture, kept for the next time"}`);
         }
@@ -2068,15 +2411,26 @@ export async function generateTestMovie(opts: {
     const photoOverSide = sideFor(speaker || "");
     if (!seedAbs && !single && photoCuts && master?.url && !silent && !turnB && !!speaker && !!otherOf && !revealed && !sighted && (!cutDeed || ownDeed) && tr !== "location"
       && i > 0 && i < treatment.scenes.length - 1 && (photoOverSide === "left" || photoOverSide === "right") && (planned ? planned === "over" : overCount++ % 2 === 0)) {
-      const pic = await removeLetterbox(await renderDrawnShot({
-        prompt: filmOverShoulderPicture({ where: whereAt[i], speaker, speakerSide: photoOverSide, other: otherOf, face: !!faceFor(speaker), kept: [keptSo, madeOf].filter(Boolean).join(" ") }),
+      const overAsk = async () => removeLetterbox(await renderDrawnShot({
+        prompt: filmOverShoulderPicture({ where: whereAt[i], speaker, speakerSide: photoOverSide, other: otherOf, face: !!faceFor(speaker), kept: [keptSo, madeOf, grammar.beats ? heldFace(speaker, shotFeeling) : ""].filter(Boolean).join(" ") }),
         sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,
       }));
+      let pic = await overAsk();
+      if (pic) pic = await topHeld(pic, speaker, "over-the-shoulder shot", overAsk);
       if (pic) {
         seedAbs = abs(pic); overShoulder = true; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);
         console.log(`[testmovie] shot ${i + 1}: over ${otherOf}'s shoulder — ${speaker}'s face to us (photographed)`);
       } else console.error(`[testmovie] shot ${i + 1}: the over-the-shoulder picture did not come — the shot runs on as before`);
     }
+    // A LINE SAID IN A ONE-PERSON PLACE is filmed as a one-person shot: told what a single is told (one person, one voice,
+    // nobody else in the frame) — but it is no cut-in: it starts from the place's own picture or carries on from the last
+    // frame there, and hands its own last frame on (`soloSpoken`, where the chain is advanced).
+    const soloSpoken = !!soloName && !silent && !!speaker && !single;
+    if (soloSpoken) single = true;
+    // (…and a shot that carries on in a ONE-PERSON place always grows out of the last frame there, else its own picture:
+    //  never a new angle or a re-anchor — both are asked for with BOTH of the two's photos and "the same two people", and
+    //  would draw the other one into the room)
+    if (!seedAbs && soloName && master?.url && tr !== "location") { seedAbs = abs(prevFrameUrl) || abs(master.url); sinceAnchor++; }
     if (!seedAbs && master?.url) {
       if (tr === "location") {
         seedAbs = abs(master.url); sinceAnchor = 0; if (i > 0) softSeams.add(i);
@@ -2250,6 +2604,8 @@ export async function generateTestMovie(opts: {
     const voiceDescFor = (name: string): string => {
       if (!name) return "";
       const key = fnm(name);
+      // (ONE VOICE PER PERSON: the sentence built once for this film, word for word in every shot — filmVoices, above)
+      if (filmVoices.has(key)) return filmVoices.get(key)!;
       const a = castActors.find((c) => fnm(c.name) === key);
       // a cartoon's or a creature's voice, in the words it was designed in — the video model acts it
       const acted = a ? characterVoice(a.voiceId) : null;
@@ -2271,7 +2627,11 @@ export async function generateTestMovie(opts: {
     // in any film the one who says a frightened line does not — unless the script makes the smile the horror.
     // (The owner's knocking film: the older sister smiled through its most frightening line. The delivery said
     // how the line SOUNDS; nothing said what her face does.)
-    const otherName = [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
+    const otherName = soloName ? "" : [spkA, spkB].find((n) => !!n && fnm(n) !== fnm(speaker)) || "";
+    // (…and, since 2026-12-01, THE FEELING OF THE LINE, UNDERPLAYED — the owner: "there needs to be slight emotions also, not
+    //  too much, not too little": the speaker's face is told the shot's own feeling — the writer's "feel", else its TONE —
+    //  held in, in the eyes and the set of the mouth; never a grin unless the line is a joke or warm, never bulging eyes
+    //  or a pout, never blank. It rides in `face`, with the delivery, which the prompt builder never drops: faceNote, above.)
     const face = staged && !silent ? faceNote({ horror, tone, visual: scene.visual, speaker, other: turnB ? turnB.speaker : otherName, mood: tmpl.faceMood }) : "";
     const deliver = `${tone
       ? `Deliver it ${tone} — put that exact emotion and energy into the voice, expressively, NEVER flat or monotone.`
@@ -2329,8 +2689,13 @@ export async function generateTestMovie(opts: {
       const sides = [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) })).filter((p) => !!p.side);
       const unseen = staged && !!heardIn(eventAt(i), [spkA, spkB, ...peopleNames])?.unseen;
       const scared = staged ? faceNote({ horror, visual: scene.visual, speaker: spkA, other: spkB, mood: tmpl.faceMood }) : "";
+      // A SHOT WITH NO LINE HAS NO TALKING IN ITS WORDS (acted-grammar.ts → unspoken, 2026-12-01): in the first film's
+      // wordless opening hold a man's lips moved with no words coming out. A clause that has somebody say, whisper or
+      // call something is not said to the clip. Never the reveal or a sighting: their words are what is SEEN.
+      const told = quietOn && !lastReveal && !sighted ? unspoken(eventAt(i)) : eventAt(i);
+      if (told !== eventAt(i)) console.log(`[testmovie] shot ${i + 1}: still lips — its words had somebody talk; the clip is told only: ${told || "(a held, quiet beat)"}`);
       try {
-        playRules = silentRules(rules, { staging: chainStaging, event: eventAt(i), eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, sides, unseen, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, face: scared, keepTwo: !horror, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });
+        playRules = silentRules(rules, { staging: chainStaging, event: told, eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, sides, unseen, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, face: scared, keepTwo: !horror, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });
       } catch (e) {
         // (never a shot lost to its words: it is a held, quiet beat — and still told that nobody speaks)
         console.error(`[testmovie] shot ${i + 1}: the wordless shot's rules were not built — it is told to hold: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
@@ -2345,6 +2710,28 @@ export async function generateTestMovie(opts: {
         // (never a shot lost to its staging: it is told what a shot was always told)
         console.error(`[testmovie] shot ${i + 1}: staging words not built — the shot is told to hold, as before: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
       }
+    }
+    // A PHOTOGRAPHED SINGLE IS ACTED LIKE A FILM (acted-grammar.ts → FILM_SOLO_LOOK, 2026-12-01): it was told the drawn
+    // film's note above — "They ACT the way an anime character does … the feeling shows plainly in eyes, brows and mouth" —
+    // and the first film's singles were a grin and a wide-eyed pout. Said in the film's own words; and a spoken shot in a
+    // ONE-PERSON place is told the same, with the one thing its scene says happens.
+    if (grammar.on && !drawn && !cartoon && !silent && (single || soloName)) {
+      const does = soloSpoken ? clipEvent(eventAt(i), 150) : "";
+      playRules = { ...rules, look: `${FILM_SOLO_LOOK}${does ? ` As the line is spoken: ${does}` : ""}`, lookTight: `${FILM_SOLO_LOOK_TIGHT}${does ? ` As the line is spoken: ${does}` : ""}`, lookShort: FILM_SOLO_LOOK_TIGHT };
+    }
+    // (…and a WORDLESS shot there — a hold, the one alone — is never told "both of them stay in the picture")
+    if (soloName && silent) {
+      const alone = (s: string): string => `${s.replace(KEEP_TWO, "").replace(/\s+/g, " ").trim()} ONE person only — ${soloName}: nobody else comes into the frame.`;
+      playRules = { ...playRules, look: alone(playRules.look), lookTight: alone(playRules.lookTight), lookShort: alone(playRules.lookShort) };
+    }
+    // NOBODY IN FRAME IS A STATUE (acted-grammar.ts → aliveRules, 2026-12-01 — the owner: "Tunde stands frozen like a
+    // picture"). In a spoken shot of the two, the note that keeps everybody "EXACTLY as in the starting image" is said of
+    // faces, hair, clothes and place only, and ONE short sentence says the listener lives: breathing, a shift of weight,
+    // eyes on the speaker, a small reaction that fits the line. After the staging's own rules, which read the old words.
+    // Never a single, a one-person place, a reveal or a sighting (theirs hold on purpose), a cartoon or a sung shot.
+    if (grammar.on && !cartoon && !sing && !silent && !single && !soloName && !revealed && !sighted && !lastReveal && isTwoHander) {
+      playRules = aliveRules(playRules, { listener: turnB ? "" : otherName, speaker: turnB ? "" : speaker });
+      if (i === clips.length) console.log(`[testmovie] the listener is alive — every spoken shot of the two is told: ${turnB ? "whoever is not speaking" : otherName || "whoever is not speaking"} breathes, shifts, watches the speaker (never a frozen figure)`);
     }
     // THE PLACE AS IT NOW IS, TOLD TO THE CLIP (S12 — place-state.ts). A shot that changes its place is told where it ENDS
     // ("By the end of the shot the tent door is zipped completely shut — …"): the engine rarely finished "zips the door
@@ -2368,6 +2755,22 @@ export async function generateTestMovie(opts: {
     if (placeLines) playRules = { ...playRules, steady: `${playRules.steady} ${placeLines}` };
     // (…and where it ENDS, when its deed was drawn — THE DEED, above; the take's tail is kept: clipEndsOnChange)
     if (deedLine) playRules = { ...playRules, steady: `${playRules.steady} ${deedLine}` };
+    // NOTHING IS HEARD THAT NOBODY WROTE (acted-grammar.ts → soundRule, 2026-12-01 — a phone rang near the start of the
+    // first film, in nobody's script). The clip's ONE sound sentence — "The ONLY audio is the spoken voice and faint room
+    // tone…", or a wordless shot's "The only sound is the place itself…" — is said as what MAY be heard and what may not:
+    // no phone, no alarm, no beeping, no music, no announcement, no other voices, no crowd; whatever the story's own
+    // words name (a monitor, a phone that rings) is not ruled out. It sits where that sentence sat, in the camera-and-
+    // sound rules the prompt builder keeps whole. A shot that opens on a sound, a sung one and a cartoon keep their own.
+    if (quietOn) {
+      const heardNow = soundRule(playRules.steady, { silent, words: [opts.topic, whereAt[i], scene.visual, scene.caption] });
+      if (heardNow !== playRules.steady && i === clips.length) console.log(`[testmovie] the sound line — every clip is told what may be heard: ${(heardNow.match(/Heard: [^.]*(?:\. No voice at all — [^.]*)?\./) || [""])[0].slice(0, 220)}`);
+      playRules = { ...playRules, steady: heardNow };
+    }
+    // …AND NOBODY MOUTHS IN A SHOT NOBODY SPEAKS IN (acted-grammar.ts → STILL_LIPS): said right after NOBODY SPEAKS in
+    // every wordless shot that has people in it — a hold, a wordless shot of the two, a move, the reveal. (An insert has
+    // nobody; a silent close-up's own rules already hold its one mouth shut twice.)
+    const stillLips = silent && quietOn && beat !== "insert" && beat !== "react";
+    if (stillLips) console.log(`[testmovie] shot ${i + 1}: still lips — told that every mouth stays shut and what the people do is silent`);
     // Voice timbre ("X's voice is warm…") rides separately so the fitter can drop it last of all.
     const voiceDesc = (turnB && turnB.speaker && turnB.line) ? `${voiceDescFor(turnA.speaker)}${voiceDescFor(turnB.speaker)}` : speaker ? speakerVoiceDesc : "";
     // (A SHOT NOBODY SPEAKS IN opens on NOBODY SPEAKS instead of the talking directions — which would have
@@ -2380,6 +2783,8 @@ export async function generateTestMovie(opts: {
     const opensOn = !drawn && !horror && !silent && !single && !!chainStaging && !heard && !revealed && !sighted && !lastReveal && voiceLine.length <= 1300 ? actLead(eventAt(i)) : "";
     // (…and its camera is alive: the slow push-in, where the staging left the camera locked — pushInOf)
     if (opensOn) playRules = { ...playRules, steady: pushInOf(playRules.steady) };
+    // (STILL LIPS leads the look-note in all three of its sizes, so it is read straight after NOBODY SPEAKS and never steps down)
+    if (stillLips) playRules = { ...playRules, look: `${STILL_LIPS} ${playRules.look}`, lookTight: `${STILL_LIPS} ${playRules.lookTight}`, lookShort: `${STILL_LIPS} ${playRules.lookShort}` };
     const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : `${opensOn}${voiceLine}`, voiceDesc: silent ? "" : voiceDesc, ...playRules });
     const prompt = fitted.prompt;
     if (fitted.gaveUp) console.log(`[testmovie] shot ${i + 1}: prompt fitted to ${prompt.length} chars by giving up: ${fitted.gaveUp}`);
@@ -2430,6 +2835,8 @@ export async function generateTestMovie(opts: {
     prevFrameUrl = (await extractLastFrame(outPath)) || undefined;
     // (a SINGLE's last frame has one of them in it: the next picture of the place is cut from the last frame that had both)
     // (…and a shot from over a shoulder hands on the last picture that had BOTH faces, as a single does)
+    // (a line said in a ONE-PERSON place was no cut-in: its own last frame is handed on, as a shot of the two's is)
+    if (soloSpoken) single = false;
     if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;
     // (never out of a WORDLESS shot of a film that is not horror: what it ended on may not hold the two at all, so the
     //  next shot starts again from its place's own picture, the two as the film first showed them)
@@ -2438,7 +2845,7 @@ export async function generateTestMovie(opts: {
     //  them sends the next shot back to its place's own picture)
     filmedBeats.push(beat);
     // (never asked of an insert, a close-up or a move: the frame handed on is already the last one that had the two)
-    if (silent && !horror && master?.url && prevFrameUrl && !(beat && beat !== "hold")) {
+    if (silent && !horror && !soloName && master?.url && prevFrameUrl && !(beat && beat !== "hold")) {
       let both = false;
       try {
         const { anthropicVision } = await import("./anthropic.server");
@@ -2593,6 +3000,8 @@ export async function generateTestMovie(opts: {
         ...(filmedBeats.some(Boolean) || buttoned ? { grammar: { ...(filmedBeats.some(Boolean) ? { beats: filmedBeats.map((b, i) => (b ? { shot: i, beat: b } : null)).filter(Boolean) } : {}), ...(buttoned ? { button: "blackout" } : {}) } } : {}),
         // …and TWO TO A PLACE: who each place's two were, any line by a third person there, and anybody chosen who was
         // in no place's two — said on the piece, never silent
+        // …and A PLACE WHERE ONE OF THE TWO WAS ALONE (acted-grammar.ts → soloPlaces): where, and who
+        ...(Object.keys(soloMasters).length ? { solo: Object.entries(soloMasters).map(([k, v]) => ({ where: k, who: v.who })) } : {}),
         ...(pairMode && spread ? { castSpread: { places: spread.order.map((k) => ({ where: k, two: spread.pairs[k] })), ...(spread.extra.length ? { extra: spread.extra.map((x) => ({ shot: x.index, name: x.name })) } : {}), ...(spread.unplaced.length ? { unplaced: spread.unplaced } : {}), ...(treatment.castSpread?.dropped?.length ? { dropped: treatment.castSpread.dropped } : {}) } } : treatment.castSpread?.dropped?.length ? { castSpread: { dropped: treatment.castSpread.dropped } } : {}),
         // THE STAGING (acted-staging.ts): how the two were placed in each location, in the order the film
         // first visits them — what each place's picture was ASKED for (null: the close two-shot, as before).

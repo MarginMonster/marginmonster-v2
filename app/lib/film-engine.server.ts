@@ -61,6 +61,10 @@ import { dealFresh, freshBrief, freshKeys, usedBefore, type Fresh, type Used } f
 // (2026-11-24) an acted film: every shot is something that HAPPENS, and the camera is dealt, not written
 // THE FILM'S GRAMMAR (acted-grammar.ts, 2026-12-01): beats, the button, a horror film's restraint, two to a place
 import { MAX_FILM_PEOPLE, capCast, grammarBrief, grammarFor, pairsPart, pairsPlan, tidyBeats } from "./acted-grammar";
+// THE FIRST FILM, WATCHED (2026-12-01 — acted-grammar.ts, items 2–6 and 12): what its review adds to an acted brief
+import { FIGURE_PLAN, PLAN_SEEN, SOLO_PLAN, grammarOn, noFigure, reviewBrief, soloScene, soloSceneOf, tidyReview, withReview } from "./acted-grammar";
+import { ENDS_PLAN } from "./acted-grammar";
+import { storySize } from "./film-length";
 import { AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, DONE_STAYS_DONE, HEARD_BEFORE_SAID, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, ONE_TAKE, SEEN_AT_THE_END, SEEN_WHEN_SEEN, TWO_ALWAYS, ageAsk, ageOf, castAgeProblem, eventIdeas, happensBrief, ownTitle, repairAges, storyThreat, takeAgeFix, titleAsk, wordless, SOME_SHOTS_SILENT, HEARD_BEFORE_SAID_PLAIN, DONE_STAYS_DONE_PLAIN, FIGURE_AT_THE_END, FIGURE_SEEN, figureGenre } from "./acted-staging";
 // (2026-11-25) films up to five minutes: one limit for every story format, and a long script written in parts
 import { clampShots, maxShots, minShots, partBrief, planBrief, planSchema, scriptParts, takePlan, type FilmPlan, type FilmWay } from "./film-length";
@@ -384,6 +388,11 @@ export interface FilmScene {
   thing?: string;
   reads?: string;
   button?: "blackout";
+  /** (2026-12-01, the first film watched — acted-grammar.ts) `feel`: what the one we look at FEELS in this shot, a few
+   *  plain words — the face its picture is drawn with (feelingOf; without it, the shot's `tone`). `solo`: this shot is in
+   *  a ONE-PERSON place — the one of the two who is there (soloPlaces). Absent on every script written before. */
+  feel?: string;
+  solo?: string;
   /** A TOLD story's SHOT PLAN (story-shots.ts): how this scene is SEEN — "wide", "walk", "depth", "over",
    *  "close", "low", "two" or "detail". Dealt before the story is written; the picture and its motion follow
    *  it. Absent on every story written before 2026-11-24, and on a scene the maker added by hand. */
@@ -439,6 +448,10 @@ export interface FilmTreatment {
   /** MORE PEOPLE WERE CHOSEN THAN A FILM IS WRITTEN FOR (acted-grammar.ts → capCast: four people and one monster): who
    *  was left out, by name — said, never silent. Absent when everybody chosen is in the film. */
   castSpread?: { dropped: string[] };
+  /** A HORROR FILM NOBODY PICKED A MONSTER FOR (acted-grammar.ts → OWN_FIGURE, namedFigure): the name of the story's OWN
+   *  figure — one of its "cast" lines after the two — or "none": the film shows no figure at all, and ends on what is
+   *  found. Absent on every script written before 2026-12-01, which finds its thing as it always did. */
+  figure?: string;
 }
 
 const TREATMENT_SCHEMA = {
@@ -470,11 +483,13 @@ const TREATMENT_SCHEMA_GRAMMAR = {
   ...TREATMENT_SCHEMA,
   properties: {
     ...TREATMENT_SCHEMA.properties,
+    // (the story's own figure, by name, or "none" — acted-grammar.ts → OWN_FIGURE)
+    figure: { type: "string" },
     scenes: {
       type: "array",
       items: {
         type: "object",
-        properties: { ...TREATMENT_SCHEMA.properties.scenes.items.properties, beat: { type: "string" }, who: { type: "array", items: { type: "string" } }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, button: { type: "string" } },
+        properties: { ...TREATMENT_SCHEMA.properties.scenes.items.properties, beat: { type: "string" }, who: { type: "array", items: { type: "string" } }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, button: { type: "string" }, feel: { type: "string" }, solo: { type: "string" } },
         required: ["visual"],
       },
     },
@@ -1111,7 +1126,33 @@ export async function previewFilmTreatment(opts: {
   };
   // (…and A LONG FILM with more than two people chosen: its PLAN is told two to a place, and each SCENE that its "two"
   //  are two of the people — acted-grammar.ts → pairsPlan, pairsPart. Anything else: the brief exactly as written.)
-  const promptFor = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
+  /* …AND WHAT THE REVIEW OF THE FIRST FILM MADE ON THE GRAMMAR ADDS (2026-12-01 — acted-grammar.ts → reviewBrief, items 2–6
+   * and 12; film-length.ts → storySize): put into the finished brief before its "Also give musicMood" line, so the brief's
+   * own source stays word for word. EVERY acted film (a kids' one too): the story's size for its length, and that names
+   * are rarely spoken. A film with the grammar's beats: followed with the sound off, each shot's feeling, what is read is
+   * on a digital display — and, with exactly two people, that one of them may go somewhere alone (a film written in one
+   * answer marks the shots "solo"; a long film's PLAN marks the scene "NAME ALONE:", and that scene is told so). A horror
+   * film nobody picked a monster for: its figure is the idea's own, or there is none. ACTED_GRAMMAR=off: nothing is added. */
+  const reviewFor = (part: PartOf | "plan" | null): string => {
+    if (!acted || !grammarOn()) return "";
+    const horrorFilm = tmpl.key === "horror";
+    // (…and nobody goes off alone in a film with a creature or a character chosen: the engine makes no one-person place
+    //  there — film-dialogue.server.ts → soloBy, `!castHasCreature` — so a writer told it may write one would have its
+    //  "alone" scene filmed with the other standing in the room, the very fault the rule is there to end. Review, 2026-12-01.)
+    const twoOnly = grammarPeople.length <= 2 && !actedThreat && !picked.some((c) => c.kind === "monster" || c.kind === "cartoon");
+    // (A FILM FOR SMALL CHILDREN is told its size and that names are rarely spoken, as below — in words with no "scare")
+    if (tmpl.childSafe) return reviewBrief({ size: part === "plan" || !part ? storySize(filmShots, { small: true, long: part === "plan" }) : "", names: part !== "plan" });
+    const ownFigure = grammar.restraint && !actedThreat;
+    if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", horrorFilm && grammar.beats ? ENDS_PLAN : ""] });
+    if (part) {
+      const two = part.plan.cast.slice(0, 2).map((e) => (e.split(/[,:—–(]/)[0] || "").trim());
+      const alone = grammar.beats && twoOnly ? soloSceneOf(part.plan.parts[part.index]?.what, two) : "";
+      return reviewBrief({ beats: grammar.beats, part: true, horror: horrorFilm, ends: part.index === part.plan.parts.length - 1, names: true, also: [alone ? soloScene(alone, two.find((n) => n !== alone)) : ""] });
+    }
+    return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true });
+  };
+  const promptFor = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => withReview(promptPaired(scenes, camPlan, part), reviewFor(part));
+  const promptPaired = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
     const written = promptAsWritten(scenes, camPlan, part);
     if (!part || grammarPeople.length <= 2) return written;
     return part === "plan" ? pairsPlan(written, grammarPeople) : pairsPart(written, { people: grammarPeople, entries: part.plan.cast, tail: noSlop });
@@ -1302,6 +1343,8 @@ export async function previewFilmTreatment(opts: {
     ...(narrated && typeof s.move === "string" && s.move.trim() ? { move: s.move.replace(/\s+/g, " ").trim().slice(0, 40) } : {}),
     // (THE FILM'S GRAMMAR: an acted shot's beat fields as the writer marked them — held to what is filmed just below)
     ...(acted && grammar.on ? { beat: s.beat, who: s.who, secs: s.secs, thing: s.thing, reads: s.reads, button: s.button } : {}),
+    // (…and what the review of the first film added: the shot's feeling, and who is alone in a one-person place — tidyReview)
+    ...(acted && grammar.beats ? { feel: s.feel, solo: s.solo } : {}),
   }));
   // THE WRITER'S BEATS, HELD TO WHAT IS FILMED (acted-grammar.ts → tidyBeats): only a shot nobody speaks in is a beat, an
   // insert has its thing and shows nothing gory, the first shot may only be a hold, the last is never a beat, one move a
@@ -1309,6 +1352,12 @@ export async function previewFilmTreatment(opts: {
   if (acted && grammar.on) {
     const held = tidyBeats(list, { beats: grammar.beats, button: grammar.button, names: [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])] });
     list = held.scenes;
+    // ("solo" is one of the film's own names or it goes; "feel" a few plain words — acted-grammar.ts → tidyReview)
+    if (grammar.beats) {
+      list = tidyReview(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])]);
+      const alone = list.map((s, i) => (s.solo ? `${i + 1}:${s.solo}` : "")).filter(Boolean);
+      if (alone.length) console.log(`[film] solo place — the writer has one of the two alone in shots ${alone.join(" ")}`);
+    }
     const marked = list.map((s, i) => (s.beat ? `${i + 1}:${s.beat}` : "")).filter(Boolean);
     if (marked.length || held.notes.length || list[list.length - 1]?.button) console.log(`[film] grammar — beats ${marked.join(" ") || "none"}${list[list.length - 1]?.button ? " · ends on a blackout" : ""}${held.notes.length ? ` · ${held.notes.join("; ").slice(0, 300)}` : ""}`);
   }
@@ -1615,7 +1664,20 @@ export async function previewFilmTreatment(opts: {
   // (an acted film written here says so: its scenes' VISUALs are things that HAPPEN, and each clip is told its own)
   // (…and the starter it was written from, when the maker gave no idea of their own — film-genres.ts → nudgeFor)
   // (…and a long film says how it was planned: `acts` — film-length.ts)
-  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  // WHOSE FIGURE IT IS (acted-grammar.ts → OWN_FIGURE / FIGURE_PLAN): a horror film nobody picked a monster for says which
+  // "cast" line is the story's own figure — or "none". A film written in one answer says it itself ("figure"); a long
+  // film's plan was told to put it third in "cast", or to have nobody there.
+  const saidFigure = typeof parsed.figure === "string" ? parsed.figure.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  // (never one of the PEOPLE the maker chose: with three or four of them picked, the plan's third "cast" entry is a person
+  //  — taken as the figure, that actor was the film's thing, drawn in the dark at its end. Review, 2026-12-01.)
+  const headOf = (e: unknown): string => (String(e || "").split(/[,:—–(]/)[0] || "").trim();
+  const firstWord = (n: string): string => n.trim().toLowerCase().split(/\s+/)[0] || "";
+  const chosenKeys = castChosen.map((c) => firstWord(c.name)).filter(Boolean);
+  // (two people or fewer chosen: the entry after the two; more: the first entry that is none of them)
+  const thirdName = headOf((cast || []).filter((e, k) => (chosenKeys.length > 2 || k >= 2) && !chosenKeys.includes(firstWord(headOf(e))))[0]);
+  const figureSaid = !(acted && grammar.restraint && !actedThreat) ? "" : saidFigure ? (noFigure(saidFigure) ? "none" : saidFigure) : inParts ? thirdName || "none" : "";
+  if (figureSaid) console.log(`[film] whose figure — ${figureSaid === "none" ? "NONE: the idea has nobody to fear, the film ends on what is found" : `the story's own: ${figureSaid}`}`);
+  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------
