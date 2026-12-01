@@ -80,7 +80,7 @@ test("the engine: a single is drawn first, cut straight, told what a single is t
   const at = eng.indexOf("if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted");
   assert.ok(at > 0 && at < eng.indexOf("if (tr === \"location\") {\n        seedAbs = abs(master.url); sinceAnchor = 0;"));
   assert.ok(eng.includes("seedAbs = abs(pic); single = true; soloRun++; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);"));
-  assert.ok(eng.includes("sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,"));
+  assert.ok(eng.includes("sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [soloFace], aspect,"));
   assert.ok(eng.includes("if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"));
   assert.ok(eng.includes("if (single) chainStaging = null;"));
   assert.ok(eng.includes("playRules = { ...rules, look: SOLO_LOOK, lookTight: SOLO_LOOK_TIGHT, lookShort: SOLO_LOOK_TIGHT };"));
