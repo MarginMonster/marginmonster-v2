@@ -1772,6 +1772,23 @@ export function deedOf(event: string | null | undefined, names: ReadonlyArray<st
  *  name the material; said once, beside every picture of the film. "" = the story names none. */
 const MADE_OF = /\b(wooden|bamboo|paper|cardboard|plastic|foam|rubber|toy|practice|training)\s+([a-z]{3,16})\b/gi;
 const NOT_A_THING = /^(?:and|with|for|the|that|this|room|floor|hall|yard|ground|session|match|day|night|time|deck|porch|steps?|stairs?|bridge|gate|door|wall|table|bench|house|shed|fence|pier|dock)$/i;
+/** A low pose of the MOMENT — crouching, kneeling, ducking — as against one a scene is set in (sitting at a table). */
+const LOW_POSE = /\b(?:crouch(?:es|ed|ing)?|squat(?:s|ted|ting)?|kneel(?:s|ed|ing)?|knelt|duck(?:s|ed|ing)?|crawl(?:s|ed|ing)?|hunch(?:es|ed|ing)?|stoop(?:s|ed|ing)?|bend(?:s|ing)? (?:down|low|over)|bent (?:down|low|over)|on (?:his|her|their|its) knees|on all fours|drops? to (?:a|one|his|her|their) knees?)\b/i;
+export const UPRIGHT_NOTE = "In THIS picture both stand upright at their full height — nobody crouches, kneels, ducks or bends down, whatever the moment's words say; that is acted in the shot, not drawn here.";
+/**
+ * THE PLACE'S PICTURE STANDS UP. A place's picture is drawn from the first shot set there, and the rest of the film is
+ * cut from it: a crouch in those words was a crouch in every shot that came back to it ("Three Knocks Past Midnight":
+ * a man squatting in a hallway for the whole film). When the first shot's words have a low pose of the moment and the
+ * place's other shots mostly do not, the picture is told to stand them up. A place where they are low throughout
+ * (hiding under a bed all film) is left as written.
+ */
+export function uprightNote(first: string | null | undefined, others: ReadonlyArray<string | null | undefined>): string {
+  if (!first || !LOW_POSE.test(first)) return "";
+  const rest = others.filter((o): o is string => !!o);
+  const low = rest.filter((o) => LOW_POSE.test(o)).length;
+  return rest.length > 0 && low * 2 > rest.length ? "" : UPRIGHT_NOTE;
+}
+
 export function madeOfNote(texts: ReadonlyArray<string | null | undefined>): string {
   const seen = new Map<string, string>();
   for (const t of texts) for (const m of oneLine(t).matchAll(MADE_OF)) {

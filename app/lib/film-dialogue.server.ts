@@ -66,6 +66,7 @@ import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
 import { changePicture, deedEndLine, deedOf, deedPicture, madeOfNote } from "./acted-staging";
+import { uprightNote } from "./acted-staging";
 import { animeStyleOf, drawnLead } from "./anime-styles";
 import { actLead, clearAir, pushInOf, drawnOverShoulderPicture, filmOverShoulderPicture, filmSoloPicture } from "./acted-staging";
 import { SOLO_ANGLES, SOLO_LOOK, SOLO_LOOK_TIGHT, TODAY_WARDROBE_FALLBACK, WORLD_WARDROBE_FALLBACK, dressedLook, dressesCast, drawnSoloPicture, drawnTalk, drawnTwoShotPicture, outfitMode, parseWorldWardrobe, soloShot, soloTalk, worldWardrobeAsk } from "./acted-staging";
@@ -1062,12 +1063,15 @@ export async function generateTestMovie(opts: {
   type Threat = { name: string; img: string; from: "cast" | "story"; look: string; entry: string; creature: boolean };
   let threat: Threat | null = null;
   // (`thingIn`: this place's first scene has the thing in view — its picture rides along, bound by name: thingBound)
+  let uprightNow = "";
   const masterFor = async (locKey: string, where: string, roomRef?: string, action?: string, thingIn?: boolean): Promise<Master | undefined> => {
     if (!isTwoHander) return undefined;
     if (masters[locKey]?.url) return masters[locKey];
     // (AN EPISODE: a place it shares with the last one is drawn FROM that one's picture, as its room — the same tent —
     //  and the place it opens in, from the last frame: roomFor, below. A frame the maker approved wins, as it always has.)
     roomRef = roomRef || roomFor(locKey);
+    // (the place's picture STANDS UP: a low pose of its first moment is the clip's to act — uprightNote, set by the caller)
+    if (action && uprightNow) action = `${action} ${uprightNow}`;
     // (what the story's things are made of is said beside the place's picture too: madeOf — and, in a photographed
     //  film, that the air is clear unless the story's own words name smoke, steam or fog: clearAir)
     action = [action, madeOf, drawn ? "" : clearAir(where, action, opts.topic)].filter(Boolean).join(" ") || undefined;
@@ -1679,6 +1683,7 @@ export async function generateTestMovie(opts: {
     // the werewolf already in it, half out of the wall — the owner: "what the fuck is that plot?", 2026-11-24.)
     // (…and where that first scene has the film's THING in view, its own picture rides along: thingInMaster)
     const thingHere = !masters[locKeyAt(i)]?.url && thingInMaster(i, lastReveal);
+    uprightNow = castHasCreature ? "" : uprightNote(scene.visual, treatment.scenes.filter((_, j) => j !== i && locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));
     const master = await masterFor(locKeyAt(i), whereAt[i], i === 0 ? abs(approvedFrames[0]) : undefined, lastReveal && tr === "location" ? undefined : withLooks(scene.visual), thingHere);
     if (thingHere && master?.url && !firstShown) firstShown = { url: master.url, words: scene.visual || "" };
     const sideFor = sideForMaster(master);
