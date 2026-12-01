@@ -98,7 +98,7 @@ test("alive: clear air unless the story names it; a staged shot opens on what is
 
 test("the engine says it beside every picture, looks at the portrait, and gives a drawn opening one more try", () => {
   assert.ok(eng.includes("const madeOf = madeOfNote([opts.topic, ...scenesArr.map((s) => s.visual)]);"));
-  assert.ok(eng.includes("action = [action, madeOf, drawn ? \"\" : clearAir(where, action, opts.topic)].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
+  assert.ok(eng.includes("action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
   assert.ok(eng.includes("face: !!faceFor(speaker), now: ownDeed ? cutDeed!.words : \"\" })) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
   assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
   assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");

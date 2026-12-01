@@ -1095,7 +1095,7 @@ export async function generateTestMovie(opts: {
     if (action && uprightNow) action = `${action} ${uprightNow}`;
     // (what the story's things are made of is said beside the place's picture too: madeOf — and, in a photographed
     //  film, that the air is clear unless the story's own words name smoke, steam or fog: clearAir)
-    action = [action, madeOf, drawn ? "" : clearAir(where, action, opts.topic)].filter(Boolean).join(" ") || undefined;
+    action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(" ") || undefined;
     // The master two-shot is the WHOLE film's seed — nano-banana occasionally returns null,
     // which hard-killed the render with "no seed frame". Retry a few times before giving up.
     // …and a master that doesn't LOOK like the people who were cast is the wrong film from its first
