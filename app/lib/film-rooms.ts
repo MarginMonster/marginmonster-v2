@@ -32,6 +32,8 @@ import { HERO_STARTERS } from "./idea-route.ts";
 import type { StoryPictures } from "./story-motion.ts";
 // (PHASE ONE's "≈ N tokens / second": the page's own estimate — film-length.ts — at the builder's opening length)
 import { priceWay, secondsFor, tokensFor } from "./film-length.ts";
+// (…and a length said as the Length slider says it — the slider's own clock)
+import { filmClock } from "./film-flow.ts";
 
 export type RoomKind = "genre" | "anime" | "kids" | "music" | "cam";
 /** One thing a room can start: a hero of the page, on a rung. In a genre room its key is the WAY it is told ("still",
@@ -66,8 +68,9 @@ export type FilmRoom = {
   only?: boolean;
   /** the room runs DARK (Horror's, Caught on Cam's) */
   dark?: boolean;
-  /** the room is PHASE ONE of its builder (PHASE1_ROOMS): the cast is picked here, each telling says what a second
-   *  of it comes to, and the builder opens with Genre and Cast already done */
+  /** the room is PHASE ONE of its builder (PHASE1_ROOMS): the cast, the length and the shape are picked here, each
+   *  telling says what a second of it comes to (and shows three seconds of itself), Start says the total, and the
+   *  builder opens with Genre, Cast, Length and Shape already done */
   phase1?: boolean;
   /** the heading of its second step */
   pick: string;
@@ -242,3 +245,120 @@ export function tellingRate(
  *  is odd, both should be dark"): a dark room's builder is dark whatever the app's switch says — for that visit; from
  *  any other room, or from none, it is the member's own theme. */
 export const builderLook = <T extends string>(room: Pick<FilmRoom, "dark"> | null | undefined, theme: T): T | "dark" => (room?.dark ? "dark" : theme);
+
+/* ---- PHASE ONE, THE FIVE (2026-11-30 — the owner, of the five ideas put to him for Horror's room: "Do all five ideas -
+ * we will then test a video through this new room and if flawless we will discuss switch for the other rooms") ----
+ *   1 the total on Start            roomTotal, lengthSaid
+ *   2 three seconds of each telling ROOM_SAMPLES, roomSamples
+ *   3 length and shape in the room  ROOM_SHAPES (the length is the builder's own slider and state: web.film.tsx)
+ *   4 "Surprise me"                 dealCast, roomSurprise
+ *   5 the last cast, remembered     ROOM_CAST_KEY, readRoomCast, cleanRoomCast, mergeRoomCast, packRoomCast
+ * Each is for a phase-one room only, and each is a rule the page reads: nothing here makes, prices, spends or stores. */
+
+/** 1 · THE TOTAL ON START ("Start ▶ · ≈ 115 tokens · 23 seconds"): what the film as it stands comes to, and how
+ *  long it runs. It is tellingRate's own two figures — so the very expression of the builder's Length slider
+ *  (web.film.tsx → lenTokens: the one function that quotes and charges a film, estimateFilmTokens; while that is zero,
+ *  film-length.ts's estimate at the telling's rung) at the length the builder HOLDS, never a second sum: the number on
+ *  Start, the number on the slider above it and the number the builder shows after Start are one number. (Who is cast
+ *  is not an input because it is not one of the price function's: a cast of three is charged what a cast of none is.)
+ *  `free` = nothing is charged today — the figure is what it WOULD come to. Null where there is nothing to say. */
+export function roomTotal(
+  o: { acted: boolean; still?: boolean; /** the length the builder holds: shots, or told scenes */ shots: number; per?: number },
+  charge: (shots: number) => number,
+): { tokens: number; seconds: number; free: boolean } | null {
+  const r = tellingRate(o, charge);
+  return r ? { tokens: r.tokens, seconds: r.seconds, free: r.free } : null;
+}
+/** A length as the room says it: under a minute, its seconds ("23 seconds"); from a minute on, the clock the
+ *  Length slider shows ("1:44") — nobody says "104 seconds". */
+export const lengthSaid = (seconds: number): { seconds: number; clock: null } | { seconds: null; clock: string } => {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  return s < 60 ? { seconds: s, clock: null } : { seconds: null, clock: filmClock(s) };
+};
+
+/** 2 · THREE SECONDS OF EACH TELLING, so the difference is SEEN: the same moment as still pictures, as moving video,
+ *  and acted. By room, then by the telling's key (a genre room's: "still" · "told" · "acted"): the file's path under
+ *  public/ WITHOUT its ending — `<path>.mp4` is the clip (about three seconds, muted, safe to crop to a phone's shape)
+ *  and `<path>.jpg` its poster. A room or a telling with no entry is drawn exactly as it was, with its picture.
+ *  tests/film-room-phase1.test.ts holds every file named here to being on disk. */
+export const ROOM_SAMPLES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  horror: { still: "/film-samples/horror-pictures", told: "/film-samples/horror-video", acted: "/film-samples/horror-acted" },
+};
+export type RoomSample = { src: string; poster: string };
+/** The samples a room's cards show, by the option's key — a phase-one room's only, and only for the tellings the room
+ *  HAS on this page (no still rung where pictures cannot move). */
+export function roomSamples(room: Pick<FilmRoom, "key" | "phase1" | "options"> | null | undefined): Record<string, RoomSample> {
+  const named = room?.phase1 ? ROOM_SAMPLES[room.key] : undefined;
+  const out: Record<string, RoomSample> = {};
+  if (!room || !named) return out;
+  for (const op of room.options) { const base = named[op.key]; if (base) out[op.key] = { src: `${base}.mp4`, poster: `${base}.jpg` }; }
+  return out;
+}
+
+/** 3 · THE SHAPES a room offers: the builder's own three, in the builder's order and by the builder's names (web.film.tsx,
+ *  the Shape step: Wide · Vertical · Square). The one picked is the builder's own `filmAspect`. */
+export const ROOM_SHAPES = [{ key: "16:9", name: "Wide" }, { key: "9:16", name: "Vertical" }, { key: "1:1", name: "Square" }] as const;
+
+/** A pick out of `n`, by a throw between 0 and 1 (the page hands in Math.random; a test, its own). */
+const throwOf = (rand: () => number, n: number): number => {
+  const r = Number(rand());
+  return Math.max(0, Math.min(n - 1, Math.floor((r >= 0 && r < 1 ? r : 0) * n)));
+};
+/** 4 · A CAST, DEALT: `places` different faces out of `roster` — the ids the page hands in, which are the Cast step's own
+ *  (web.film.tsx → starRoster), so nobody is dealt whom the builder could not pick. Fewer only when the roster is smaller. */
+export function dealCast(roster: ReadonlyArray<string>, places: number, rand: () => number): string[] {
+  const left = roster.filter((id, i, all) => !!id && all.indexOf(id) === i);
+  const want = Math.max(0, Math.floor(Number(places) || 0));
+  const out: string[] = [];
+  while (out.length < want && left.length) out.push(left.splice(throwOf(rand, left.length), 1)[0]);
+  return out;
+}
+/** "SURPRISE ME": one of the room's starters (roomStarters — never the one already in the box, while there is another)
+ *  and a cast dealt into every place. `idea` is null where the room has no starter to give; the cast is dealt either way. */
+export function roomSurprise(
+  o: { starters: ReadonlyArray<string>; /** what the idea box holds now */ now?: string | null; roster: ReadonlyArray<string>; places: number },
+  rand: () => number,
+): { idea: string | null; cast: string[] } {
+  const now = String(o.now ?? "").trim();
+  const all = o.starters.filter((s, i, list) => !!String(s || "").trim() && list.indexOf(s) === i);
+  const fresh = all.filter((s) => s.trim() !== now);
+  const from = fresh.length ? fresh : all;
+  return { idea: from.length ? from[throwOf(rand, from.length)] : null, cast: dealCast(o.roster, o.places, rand) };
+}
+
+/** 5 · THE LAST CAST, REMEMBERED PER ROOM — a convenience of this browser, nothing more (the page reads it in an effect
+ *  and writes it when Start is pressed; both in try/catch). One key: { horror: { cast: [roster ids], monster: id | null } }. */
+export const ROOM_CAST_KEY = "mm-room-cast-v1";
+export type RoomCastPick = { cast: string[]; monster: string | null };
+export type RoomCastMemory = Record<string, RoomCastPick>;
+const idOf = (v: unknown): string => (typeof v === "string" && v.length > 0 && v.length <= 120 ? v : "");
+/** What the browser kept, read: anything that is not that shape is nothing (never thrown). */
+export function readRoomCast(raw: unknown): RoomCastMemory {
+  let v: unknown = raw;
+  if (typeof raw === "string") { try { v = JSON.parse(raw); } catch { return {}; } }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out: RoomCastMemory = {};
+  for (const [room, e] of Object.entries(v as Record<string, unknown>).slice(0, 40)) {
+    if (!/^[a-z0-9]{1,40}$/.test(room) || !e || typeof e !== "object" || Array.isArray(e)) continue;
+    const cast = (Array.isArray((e as { cast?: unknown }).cast) ? ((e as { cast: unknown[] }).cast) : []).map(idOf).filter((id, i, all) => !!id && all.indexOf(id) === i).slice(0, 6);
+    out[room] = { cast, monster: idOf((e as { monster?: unknown }).monster) || null };
+  }
+  return out;
+}
+/** A kept cast held to what the Cast step offers NOW: anybody no longer in its roster is dropped (a presenter deleted
+ *  since), nobody twice, never more than the telling has places for; a monster only where the film has that row. */
+export function cleanRoomCast(saved: Partial<RoomCastPick> | null | undefined, o: { stars: ReadonlyArray<string>; monsters?: ReadonlyArray<string>; max: number }): RoomCastPick {
+  const max = Math.max(0, Math.floor(Number(o.max) || 0));
+  const cast = (Array.isArray(saved?.cast) ? saved!.cast : []).filter((id, i, all) => typeof id === "string" && o.stars.includes(id) && all.indexOf(id) === i).slice(0, max);
+  const monster = typeof saved?.monster === "string" && (o.monsters || []).includes(saved.monster) ? saved.monster : null;
+  return { cast, monster };
+}
+/** The memory with one room's cast put in (the other rooms' kept as they were). */
+export function mergeRoomCast(all: RoomCastMemory | null | undefined, room: string, pick: RoomCastPick): RoomCastMemory {
+  const next = readRoomCast(all || {});
+  if (!/^[a-z0-9]{1,40}$/.test(room)) return next;
+  const one = readRoomCast({ [room]: pick })[room];
+  if (one) next[room] = one;
+  return next;
+}
+export const packRoomCast = (all: RoomCastMemory): string => JSON.stringify(readRoomCast(all));

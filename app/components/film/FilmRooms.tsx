@@ -20,11 +20,21 @@
  * `phase1` does half the builder's work. Its tellings each say what a second comes to (`rates`); its "Who's in it" is
  * the CAST ITSELF — a slot each, tapped to swap who plays there (`casting`: the page's own cast state and its own
  * taps; this file still only draws and reports); a line above Start reads the choices back (`summary`); and the
- * cameras stand AFTER Start as what they are — another kind of film, with a maker of its own. */
+ * cameras stand AFTER Start as what they are — another kind of film, with a maker of its own.
+ *
+ * PHASE ONE, THE FIVE (2026-11-30 — the owner: "Do all five ideas"; lib/film-rooms.ts says what each is). A phase-one
+ * room reads top to bottom as ONE page: how it's told (each card three seconds of itself — `samples` — and what a second
+ * comes to) → who's in it → what happens (the starters, and "Surprise me": `surprise`) → how long and what shape (the
+ * builder's own Length slider, `length`; the builder's own three shapes, `shape`) → the choices read back → Start, which
+ * says what the film as it stands comes to (`total`) → found footage. Every one of those is the PAGE'S: this file still
+ * only draws and reports taps, and keeps nothing (a sample plays itself; that is all it does). A room that is not
+ * phase one is drawn exactly as it was: what happens → how it's told → who's in it. */
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
+// (the Length slider is the builder's own — the film kit's; the room hands it the builder's own props)
+import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
 import { nearestLoaded, spinLoadOrder } from "../../lib/spin-frames";
 
@@ -49,6 +59,11 @@ export type RoomCasting = {
   onStar: (slot: number, id: string | null) => void;
   onMonster: (id: string | null) => void;
 };
+/** PHASE ONE — three seconds of a telling: the clip, and its poster (lib/film-rooms.ts → roomSamples). */
+export type RoomSampleClip = { src: string; poster: string };
+/** PHASE ONE — the shape: the builder's own options, its own pick, and its own "tap again" (`armed`: the shape a first
+ *  tap is waiting on — it would draw a storyboard again — or null). */
+export type RoomShape = { value: string; options: ReadonlyArray<{ key: string; name: string }>; armed: string | null; onPick: (key: string) => void };
 
 /** A plain tap follows the page (no reload); a tap that asks for a new tab is the link it is. */
 const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
@@ -134,6 +149,40 @@ function RoomFigure({ spin, name, at }: { spin: Spin; name: string; at: number }
   return <img ref={ref} src={spinFrame(spin, at)} alt={name} draggable={false} decoding="async" onError={hide} />;
 }
 
+/** PHASE ONE — THREE SECONDS OF A TELLING, at the top of its card, over the card's own picture: the poster first (a
+ *  poster that is not there is hidden, and the picture under it is what the card always showed), and the clip faded in
+ *  once it is really playing. Muted, looping, inline; nothing is fetched until it plays (preload none), and it plays only
+ *  while its card is on screen — where a browser cannot say what is on screen, only on the card that is picked. A viewer
+ *  who asked for less motion gets the poster and no more. It is a picture, not a control: taps go to the card.
+ *  (The poster is the <img> alone: a `poster` on the <video> would be fetched at once, card on screen or not, and never
+ *  seen — the video is shown only once it is playing.) */
+function RoomSample({ clip, on }: { clip: RoomSampleClip; on: boolean }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  // (a browser that can say what is on screen: the card being picked or not changes nothing, so it is not restarted)
+  const watches = typeof IntersectionObserver !== "undefined";
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const run = (go: boolean) => {
+      if (!go) { v.pause(); return; }
+      v.muted = true;
+      const p = v.play();
+      if (p && typeof p.catch === "function") p.catch(() => { /* a browser that will not play it shows the poster */ });
+    };
+    if (!watches) { run(on); return () => v.pause(); }
+    const io = new IntersectionObserver((seen) => run(!!seen[seen.length - 1]?.isIntersecting), { threshold: 0.35 });
+    io.observe(v);
+    return () => { io.disconnect(); v.pause(); };
+  }, [clip.src, watches || on]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <img className="fr-sample-still" src={clip.poster} alt="" loading="lazy" decoding="async" onError={hide} />
+      <video ref={ref} className="fr-sample" src={clip.src} muted loop playsInline preload="none" tabIndex={-1} aria-hidden="true" disablePictureInPicture
+        onPlaying={(e) => e.currentTarget.classList.add("is-live")} onError={(e) => { e.currentTarget.style.display = "none"; }} />
+    </>
+  );
+}
+
 /** PHASE ONE'S CAST ROW: a slot per place — the one in it turning (their kit's figure; their portrait where they have
  *  none), or "We invent them" — and, in a room whose films have one, the monster's own row. A tap on a slot opens its
  *  tray under the row: "We invent them" first, then the cast. Every tap is reported to the page; a tap that would start
@@ -212,7 +261,7 @@ function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
   );
 }
 
-export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, onPick, starters, cast, stillOf, onBack, onStart, onCamera, rates, ratesFree, casting, summary, t }: {
+export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, onPick, starters, cast, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, casting, summary, t }: {
   room: Room;
   framed?: boolean;
   away?: boolean;
@@ -234,9 +283,23 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
   rates?: Readonly<Record<string, number>> | null;
   /** …and nothing is charged for a film today: the figures are said beside the page's own word for that */
   ratesFree?: boolean;
+  /** PHASE ONE — three seconds of each telling, by the option's key; none for a card → its picture, as before */
+  samples?: Readonly<Record<string, RoomSampleClip>> | null;
+  /** PHASE ONE — how long: the builder's own Length slider on the builder's own length (its props, as the builder
+   *  hands them to it); none → the step is not here, and the length is set in the builder as before */
+  length?: Omit<LengthSliderProps, "t"> | null;
+  /** …and the one line under it, when the page has one (a script is already written at this length) */
+  lengthNote?: string;
+  /** PHASE ONE — the shape: the builder's own three, on the builder's own pick */
+  shape?: RoomShape | null;
+  /** PHASE ONE — what the film as it stands comes to, said on Start ("≈ 115 tokens · 23 seconds") */
+  total?: string;
+  /** PHASE ONE — "Surprise me": the page fills the idea and deals a cast (`armed`: it would start a written script
+   *  over, and is waiting for its second tap) */
+  surprise?: { armed: boolean; onTap: () => void } | null;
   /** PHASE ONE — the cast, picked here (the page's own cast state); none → the look at the stock cast, as before */
   casting?: RoomCasting | null;
-  /** PHASE ONE — the choices read back above Start ("Horror · Acted Film · Mei & Omar") */
+  /** PHASE ONE — the choices read back above Start ("Horror · Acted Film · 23 seconds · Mei & Omar") */
   summary?: string;
   t: T;
 }) {
@@ -258,6 +321,96 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
     ? room.cameras.map((c) => ({ key: c.key, name: c.name, short: "", tag: "", pic: c.still }))
     : room.options.map((op) => ({ key: op.key, name: op.name, short: op.short, tag: op.key === "told" ? op.tag || "" : "", pic: stillOf(op.media) }));
   const cols = { ["--n" as string]: Math.min(3, Math.max(1, picks.length)) } as CSSProperties;
+  /* THE ORDER OF THE STEPS, and the number each one wears. A room: what happens → how it's told → who's in it — as it
+     always was. A PHASE-ONE room leads with what is seen (the tellings, each playing three seconds of itself), then who
+     is in it, then the idea, then how long and what shape; a step that is not there (no cast to show, no slider handed
+     in) takes no number, so the ones that are count 1, 2, 3 … with no gap. */
+  const hasCast = !cams && ((phase1 && !!casting) || cast.length > 0);
+  const steps = (phase1 ? ["pick", "cast", "idea", "len"] : ["idea", "pick", "cast"]).filter((k) => (k === "pick" ? picks.length > 0 : k === "cast" ? hasCast : k === "len" ? !!length : true));
+  const no = (k: string) => steps.indexOf(k) + 1;
+
+  const ideaStep = (
+      <section aria-labelledby="fr-h-idea">
+        <h2 className="fr-h" id="fr-h-idea"><em aria-hidden="true">{no("idea")}</em> {t("What happens?")}</h2>
+        <textarea id="fr-idea" className="fr-box" rows={3} value={topic} maxLength={ideaMax} aria-labelledby="fr-h-idea"
+          placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
+        {starters.length || (phase1 && surprise) ? (
+          <div className="fr-starters">
+            {/* (PHASE ONE — "Surprise me", first in the row so it is never scrolled away: one of these starters, and a cast dealt) */}
+            {phase1 && surprise ? <button type="button" data-surprise="" className={`fr-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}><span aria-hidden="true">✦</span> {t("Surprise me")}</button> : null}
+            {starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}
+          </div>
+        ) : null}
+        {phase1 && surprise?.armed ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+      </section>
+  );
+
+  const pickStep = picks.length ? (
+        <section aria-labelledby="fr-h-pick">
+          <h2 className="fr-h" id="fr-h-pick"><em aria-hidden="true">{no("pick")}</em> {t(room.pick)}</h2>
+          <div className={round ? "fr-styles" : `fr-rungs${picks.length === 1 ? " is-one" : ""}`} style={round ? undefined : cols} role="group" aria-labelledby="fr-h-pick">
+            {picks.map((p) => {
+              // (PHASE ONE — three seconds of this telling, over the card's own picture; no clip named → the picture, as before)
+              const clip = phase1 && !round ? samples?.[p.key] : undefined;
+              return (
+              <button type="button" key={p.key} data-pick={p.key} className={`${round ? "fr-sty" : "fr-rung"}${pick === p.key ? " on" : ""}`} aria-pressed={pick === p.key} onClick={() => onPick(p.key)}>
+                {p.tag ? <span className="fr-tag">{t(p.tag)}</span> : null}
+                <i className={clip ? "fr-pic has-sample" : "fr-pic"}><img src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <RoomSample clip={clip} on={pick === p.key} /> : null}</i>
+                <b>{t(p.name)}</b>
+                {p.short ? <small>{t(p.short)}</small> : null}
+                {phase1 && rates?.[p.key] ? <small className="fr-rate">{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}</small> : null}
+              </button>
+              );
+            })}
+          </div>
+          {/* (said ONCE: where the room's Length slider is on the page and says it beside its estimate, it is not said here too) */}
+          {phase1 && ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <p className="fr-note fr-free"><span aria-hidden="true">✦</span> {t("free while we finish films")}</p> : null}
+        </section>
+  ) : null;
+
+  const castStep = !cams && phase1 && casting ? (
+        <section aria-labelledby="fr-h-cast">
+          <h2 className="fr-h" id="fr-h-cast"><em aria-hidden="true">{no("cast")}</em> {t("Who's in it")}</h2>
+          <RoomCastPick casting={casting} t={t} />
+        </section>
+      ) : !cams && cast.length ? (
+        <section aria-labelledby="fr-h-cast">
+          <h2 className="fr-h" id="fr-h-cast"><em aria-hidden="true">{no("cast")}</em> {t("Who's in it")}</h2>
+          <div className="fr-cast">
+            {cast.slice(0, 3).map((c, i) => (
+              <div className="fr-fig" key={c.id}>
+                <span className="fr-fig-turn" aria-hidden="true">↻</span>
+                <span className="fr-fig-pic"><RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /></span>
+                <b>{c.name}</b>
+              </div>
+            ))}
+          </div>
+          <p className="fr-note">{t("You pick the cast in the next step.")}</p>
+        </section>
+      ) : null;
+
+  /* PHASE ONE — HOW LONG, AND WHAT SHAPE: one block. The slider is the builder's own (the film kit's LengthSlider, on the
+     builder's own stops and length — it says the length, the estimate and the render time itself); under it the builder's
+     three shapes, a chip each. Both are the page's state: this draws them and reports the taps. */
+  const lenStep = phase1 && length ? (
+        <section aria-labelledby="fr-h-len">
+          <h2 className="fr-h" id="fr-h-len"><em aria-hidden="true">{no("len")}</em> {t("How long?")}</h2>
+          <LengthSlider {...length} t={t} />
+          {lengthNote ? <p className="fr-note fr-len-note">{lengthNote}</p> : null}
+          {shape ? (
+            <div className="fr-shapes" role="group" aria-label={t("Shape")}>
+              {shape.options.map((s) => (
+                <button type="button" key={s.key} data-shape={s.key} className={`fr-chip${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>
+                  <i className={`fr-chip-ico s${s.key.replace(":", "x")}`} aria-hidden="true" />
+                  <b>{t(s.name)}</b>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {shape?.armed ? <p className="fr-note fr-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
+        </section>
+  ) : null;
+
   return (
     <div id="fr-room" className={`fr fr-room${room.dark ? " is-dark" : ""}${framed ? " is-framed" : ""}${away ? " is-away" : ""}`} data-room={room.key}>
       <div className="fr-hero">
@@ -270,55 +423,7 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
         </div>
       </div>
 
-      <section aria-labelledby="fr-h-idea">
-        <h2 className="fr-h" id="fr-h-idea"><em aria-hidden="true">1</em> {t("What happens?")}</h2>
-        <textarea id="fr-idea" className="fr-box" rows={3} value={topic} maxLength={ideaMax} aria-labelledby="fr-h-idea"
-          placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
-        {starters.length ? (
-          <div className="fr-starters">
-            {starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}
-          </div>
-        ) : null}
-      </section>
-
-      {picks.length ? (
-        <section aria-labelledby="fr-h-pick">
-          <h2 className="fr-h" id="fr-h-pick"><em aria-hidden="true">2</em> {t(room.pick)}</h2>
-          <div className={round ? "fr-styles" : `fr-rungs${picks.length === 1 ? " is-one" : ""}`} style={round ? undefined : cols} role="group" aria-labelledby="fr-h-pick">
-            {picks.map((p) => (
-              <button type="button" key={p.key} data-pick={p.key} className={`${round ? "fr-sty" : "fr-rung"}${pick === p.key ? " on" : ""}`} aria-pressed={pick === p.key} onClick={() => onPick(p.key)}>
-                {p.tag ? <span className="fr-tag">{t(p.tag)}</span> : null}
-                <i className="fr-pic"><img src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} /></i>
-                <b>{t(p.name)}</b>
-                {p.short ? <small>{t(p.short)}</small> : null}
-                {phase1 && rates?.[p.key] ? <small className="fr-rate">{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}</small> : null}
-              </button>
-            ))}
-          </div>
-          {phase1 && ratesFree && rates && picks.some((p) => rates[p.key]) ? <p className="fr-note fr-free"><span aria-hidden="true">✦</span> {t("free while we finish films")}</p> : null}
-        </section>
-      ) : null}
-
-      {!cams && phase1 && casting ? (
-        <section aria-labelledby="fr-h-cast">
-          <h2 className="fr-h" id="fr-h-cast"><em aria-hidden="true">3</em> {t("Who's in it")}</h2>
-          <RoomCastPick casting={casting} t={t} />
-        </section>
-      ) : !cams && cast.length ? (
-        <section aria-labelledby="fr-h-cast">
-          <h2 className="fr-h" id="fr-h-cast"><em aria-hidden="true">3</em> {t("Who's in it")}</h2>
-          <div className="fr-cast">
-            {cast.slice(0, 3).map((c, i) => (
-              <div className="fr-fig" key={c.id}>
-                <span className="fr-fig-turn" aria-hidden="true">↻</span>
-                <span className="fr-fig-pic"><RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /></span>
-                <b>{c.name}</b>
-              </div>
-            ))}
-          </div>
-          <p className="fr-note">{t("You pick the cast in the next step.")}</p>
-        </section>
-      ) : null}
+      {phase1 ? <>{pickStep}{castStep}{ideaStep}{lenStep}</> : <>{ideaStep}{pickStep}{castStep}</>}
 
       {!cams && !phase1 && room.cameras.length ? (
         <section aria-labelledby="fr-h-only">
@@ -328,7 +433,9 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
       ) : null}
 
       {phase1 && summary ? <p className="fr-sum" id="fr-sum">{summary}</p> : null}
-      <button type="button" className="fr-start" aria-describedby={phase1 && summary ? "fr-sum" : undefined} onClick={onStart}>{t("Start")} <span aria-hidden="true">▶</span> <small>{t("nothing is spent yet")}</small></button>
+      {/* (PHASE ONE: Start says what the film as it stands comes to — the page's own figure, the slider's above — and still
+          says that pressing it spends nothing) */}
+      <button type="button" className="fr-start" data-total={phase1 && total ? "" : undefined} aria-describedby={phase1 && summary ? "fr-sum" : undefined} onClick={onStart}>{t("Start")} <span aria-hidden="true">▶</span>{phase1 && total ? <> <small className="fr-total">{total}</small></> : null} <small>{t("nothing is spent yet")}</small></button>
 
       {/* (PHASE ONE: the cameras are not a step of THIS film — they are another kind of horror film, found footage, with
           a maker of its own. So they stand after Start, quieter, and say that a tap leaves the room.) */}
@@ -355,7 +462,9 @@ export const FILM_ROOMS_CSS = `
 .fr.fr-room{border-radius:22px;overflow:hidden;padding-bottom:18px;scroll-margin-top:84px;}
 .fr.is-away{opacity:0;transform:scale(.985);transition:opacity .3s ease,transform .3s ease;pointer-events:none;}
 @keyframes frin{from{opacity:0;transform:translateY(10px);}}
-.fr h1,.fr h2,.fr p{margin:0;}
+.fr h1,.fr h2{margin:0;}
+/* (every paragraph of the room's — but not one of the film kit's inside it: the Length slider's own line keeps the kit's margin) */
+.fr p:where(:not([class^="fk-"])){margin:0;}
 .fr img{display:block;width:100%;height:100%;object-fit:cover;}
 .fr .fr-pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.3;padding:3px 9px;border-radius:99px;background:var(--fr-gold);color:var(--fr-goldink);white-space:nowrap;}
 .fr a:focus-visible,.fr button:focus-visible,.fr textarea:focus-visible{outline:3px solid var(--fr-accent);outline-offset:3px;}
@@ -501,6 +610,43 @@ export const FILM_ROOMS_CSS = `
 @media(min-width:760px){
   .fr .fr-mon,.fr .fr-tray{max-width:560px;}
   .fr .fr-sum{margin:24px 28px 0;font-size:14px;}
+}
+
+/* PHASE ONE, THE FIVE: three seconds of each telling on its card; "Surprise me" beside the starters; the Length slider
+   (the film kit's own look, fk-: only how wide it runs on a wide screen is said here) and the three shapes under it; the
+   total on Start */
+.fr .fr-rung .fr-pic.has-sample{position:relative;height:auto;min-height:62px;aspect-ratio:4 / 5;background:var(--fr-floor);}
+.fr .fr-rung .fr-pic.has-sample>*{position:absolute;inset:0;}
+.fr .fr-sample{display:block;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .3s ease;}
+.fr .fr-sample.is-live{opacity:1;}
+.fr .fr-starters .fr-surprise{display:inline-flex;align-items:center;gap:6px;background:var(--fr-gold);color:var(--fr-goldink);font-size:12.5px;font-weight:700;white-space:nowrap;}
+.fr .fr-starters .fr-surprise.is-arm{box-shadow:0 0 0 2px #D9A53A;}
+.fr .fr-starters .fr-surprise:active{transform:scale(.97);}
+.fr .fr-len-note{margin-top:8px;}
+.fr .fr-shapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;}
+/* (a phone: the shape's little picture OVER its name, so the name has the chip's whole width — "Panorámico" and
+   "Quadratisch" are 79 and 81px of Poppins Bold, and beside the picture a 390px screen leaves a name 58 to 75; side by
+   side from 760px, below, where a chip is wide enough for both) */
+.fr .fr-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:7px 6px;border:0;cursor:pointer;font:inherit;color:var(--fr-ink);background:var(--fr-card);box-shadow:0 0 0 1px var(--fr-line);border-radius:12px;transition:box-shadow .16s ease,background .16s ease,transform .16s ease;-webkit-tap-highlight-color:transparent;}
+.fr .fr-chip.on{box-shadow:0 0 0 2px var(--fr-accent),0 10px 18px -14px var(--fr-accent);background:var(--fr-pop);}
+.fr .fr-chip.is-arm{box-shadow:0 0 0 2px #D9A53A;}
+.fr .fr-chip:active{transform:scale(.98);}
+.fr .fr-chip b{min-width:0;max-width:100%;font-size:12.5px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fr .fr-chip-ico{flex:none;display:block;border:2px solid var(--fr-dim);border-radius:3px;}
+.fr .fr-chip.on .fr-chip-ico{border-color:var(--fr-accent);background:var(--fr-mint);}
+/* (each picture stands in the tallest one's 19px, so the three names sit on one line) */
+.fr .fr-chip-ico.s16x9{width:21px;height:12px;margin-block:3.5px;}
+.fr .fr-chip-ico.s9x16{width:11px;height:19px;}
+.fr .fr-chip-ico.s1x1{width:15px;height:15px;margin-block:2px;}
+.fr .fr-start[data-total]{flex-wrap:wrap;gap:1px 10px;padding:9px 14px;}
+.fr .fr-start[data-total] .fr-total{font-size:13px;font-weight:700;opacity:1;font-variant-numeric:tabular-nums;}
+.fr .fr-start[data-total] small:last-child{flex-basis:100%;text-align:center;}
+@media(hover:hover){.fr .fr-chip:hover{box-shadow:0 0 0 2px var(--fr-accent);}}
+@media(min-width:760px){
+  .fr .fr-rung .fr-pic.has-sample{aspect-ratio:1;}
+  .fr .fr-shapes{max-width:420px;}
+  .fr .fr-chip{flex-direction:row;gap:8px;padding:6px 8px;}
+  .fr.fr-room>section>.fk-len{max-width:560px;}
 }
 @media(min-width:760px){
   .fr .fr-hero{height:340px;}

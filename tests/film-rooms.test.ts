@@ -271,7 +271,8 @@ test("the view: light whatever the app's switch says, dark for a room that runs 
   // WHO'S IN IT is a look, not a picker: figures and a line — no button, no input (in every room that is not PHASE ONE
   // of its builder — Horror's is, and its cast row is the picker: the tests below)
   const cast = view.slice(view.indexOf('<div className="fr-cast">'), view.indexOf('<p className="fr-note">'));
-  assert.ok(view.includes("{!cams && phase1 && casting ? (") && view.includes(") : !cams && cast.length ? ("));
+  // (2026-11-30: the steps are named — a phase-one room puts them in another order — and the cast step is still this one choice)
+  assert.ok(view.includes("const castStep = !cams && phase1 && casting ? (") && view.includes(") : !cams && cast.length ? ("));
   assert.ok(cast.includes("<RoomFigure") && !/<button|<input|onClick/.test(cast));
   assert.ok(ui.includes('d.roster.filter((r) => r.kind === "person" && !r.custom && !!r.card?.spin).slice(0, 3)'), "the stock cast's own turning figures");
   // it draws and reports taps: no fetch, no form, no submit — nothing is made or spent from here
@@ -440,7 +441,8 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   // START: the builder already is the room's hero, so enterFormat switches nothing (key === heroId) — the cast stays; and
   // the two cards decided in the room stand ticked and closed, each still a tap from being changed
   const start = ui.slice(ui.indexOf("  const startRoom = () => {"), ui.indexOf("  const pickStarter = "));
-  assert.ok(start.includes("if (roomSynced && go.heroId === heroId) { setStoryCard(null); setStoryDone((sd) => ({ ...sd, genre: true, cast: true })); }"));
+  // (2026-11-30: …and Length and Shape with them — they are picked in the room too: tests/film-room-phase1.test.ts)
+  assert.ok(start.includes("if (roomSynced && go.heroId === heroId) { setStoryCard(null); setStoryDone((sd) => ({ ...sd, genre: true, cast: true, length: true, shape: true })); }"));
   assert.ok(start.indexOf("setStoryDone(") < start.indexOf("enterFormat(go.heroId, go.rung);"));
   assert.ok(ui.includes("window.setTimeout(() => { if (key !== heroId) switchHero(key); if (rung) setPictures(rung); setEntered(true); setAnim(\"\"); setZoomKey(null); }, reduce ? 0 : 400);"));
   // (the step cards themselves are untouched: a ticked card is the builder's own `done`, and it opens on a tap as ever)

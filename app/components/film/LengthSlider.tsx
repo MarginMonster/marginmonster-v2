@@ -25,6 +25,7 @@
 import { useId } from "react";
 import type { CSSProperties } from "react";
 import { filmClock } from "../../lib/film-flow";
+import { LENGTH_ENERGY_CSS, lengthEnergy, rampAt } from "../../lib/length-energy";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 
@@ -115,12 +116,19 @@ export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minu
   const longest = list[list.length - 1];
   const widestClock = filmClock(stopSeconds[stopSeconds.length - 1] || 0).length;
   const widestCount = (unit === "scenes" ? t("{n} scenes", { n: longest }) : t("{n} shots", { n: longest })).length;
-  const style = { ["--p" as string]: fracOf(at, list.length), ["--clock" as string]: `${widestClock}ch`, ["--count" as string]: `${widestCount + 1}ch` } as CSSProperties;
+  // ENERGY (lib/length-energy.ts): the stop's own colour off one ramp, and more life the farther it goes
+  const nrg = lengthEnergy(at, list.length);
+  const frac = fracOf(at, list.length);
+  const style = {
+    ["--p" as string]: frac, ["--clock" as string]: `${widestClock}ch`, ["--count" as string]: `${widestCount + 1}ch`,
+    ["--len-c" as string]: nrg.color, ["--len-t" as string]: nrg.text, ["--len-w" as string]: nrg.wash, ["--len-e" as string]: Number(nrg.energy.toFixed(3)),
+  } as CSSProperties;
 
   return (
-    <div className={`fk fk-len${disabled ? " is-off" : ""}`} style={style}>
+    <div className={`fk fk-len${disabled ? " is-off" : ""}${nrg.hot ? " is-hot" : ""}${nrg.max ? " is-max" : ""}`} style={style}>
       <div className="fk-len-read">
-        <output className="fk-len-time fk-num" htmlFor={id}>{filmClock(secs)}</output>
+        {/* (keyed by the stop: a new stop is a new element, so the little "pop" plays again — no script) */}
+        <output key={at} className="fk-len-time fk-num" htmlFor={id}>{filmClock(secs)}</output>
         <span className="fk-len-count fk-num">{count}</span>
       </div>
       <div className="fk-len-strip">
@@ -131,10 +139,13 @@ export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minu
           aria-valuetext={`${filmClock(secs)} · ${count} · ${cost}`}
           onChange={(e) => { const i = Math.max(0, Math.min(list.length - 1, Number(e.target.value) || 0)); if (list[i] !== value) onChange(list[i]); }}
         />
-        <span className="fk-len-thumb" aria-hidden="true"><i /></span>
+        <span className="fk-len-thumb" aria-hidden="true"><b key={at} className="fk-len-knob"><i /></b></span>
       </div>
       <div className="fk-len-ticks" aria-hidden="true">
-        {ticks.map((k) => <span key={k.seconds} className="fk-num" style={{ ["--at" as string]: k.at } as CSSProperties}>{filmClock(k.seconds)}</span>)}
+        {/* a label the thumb has reached takes its own place's colour on its mark; those ahead stay quiet */}
+        {ticks.map((k) => (k.at <= frac + 1e-9
+          ? <span key={k.seconds} className="fk-num is-on" style={{ ["--len-k" as string]: rampAt(k.at), ["--at" as string]: k.at } as CSSProperties}>{filmClock(k.seconds)}</span>
+          : <span key={k.seconds} className="fk-num" style={{ ["--at" as string]: k.at } as CSSProperties}>{filmClock(k.seconds)}</span>))}
       </div>
       {/* (not a live region: the slider's own value text already says the length, the count and the cost) */}
       <p className="fk-len-est">
@@ -143,6 +154,8 @@ export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minu
         <span className="fk-len-takes fk-num">{takes}</span>
         {free && <span className="fk-len-free">{t("free while we finish films")}</span>}
       </p>
+      {/* the energy look, last in the box so the control and its figures come first in the markup */}
+      <style dangerouslySetInnerHTML={{ __html: LENGTH_ENERGY_CSS }} />
     </div>
   );
 }

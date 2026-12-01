@@ -70,6 +70,10 @@ import { FILM_ROOMS_CSS, FilmLobby, FilmRoom, type RoomFace } from "../component
 // the cast is picked in the room, each telling says what a second comes to, and a dark room's builder is dark
 import { builderLook, phaseHero, swapPick, tellingRate } from "../lib/film-rooms";
 import type { RoomCasting, RoomPickFace } from "../components/film/FilmRooms";
+// (2026-11-30) PHASE ONE, THE FIVE — the owner: "Do all five ideas": the total on Start, three seconds of each telling on
+// its card, the length and the shape picked in the room, "Surprise me", and the room's last cast remembered (film-rooms.ts)
+import { ROOM_CAST_KEY, ROOM_SHAPES, cleanRoomCast, lengthSaid, mergeRoomCast, packRoomCast, readRoomCast, roomSamples, roomSurprise, roomTotal, type RoomCastPick } from "../lib/film-rooms";
+import type { RoomShape } from "../components/film/FilmRooms";
 import { useSearchParams } from "@remix-run/react";
 // (2026-11-26) THE GUIDE BOX's answer — where an idea would be made — and its starters and Found Footage handoff
 import { IDEA_HANDOFF_KEY, dealHeroStarters, packHandoff, routeFromRead, routeIdea, type HeroStarter, type IdeaRoute, type IdeaSignals } from "../lib/idea-route";
@@ -3118,7 +3122,19 @@ export default function FilmStudio() {
   const syncRoom = (r: Room | null, pick: string | null) => {
     const id = phaseHero(r, pick);
     if (!id || id === heroId || pageHasWork || !heroes.some((h) => h.id === id)) return;
+    // (ANOTHER TELLING OF THE SAME ROOM keeps who is standing in its slots — 2026-11-30: the room's last cast is remembered
+    //  and "Surprise me" deals one, and a tap on another card emptied them. switchHero starts the cast over, as it does for
+    //  another format; here the format is the same film told another way, so the same people are put back, held to what
+    //  the Cast step offers that telling — its roster, its places: three told, two acted. From any other builder: nobody.)
+    const stay = r && r.options.some((op) => op.heroId === heroId) ? { cast: storyPick, monster: storyMonster } : null;
     switchHero(id);
+    const next = stay ? heroById(id) : null;
+    if (!stay || !next) return;
+    const nt = d.templates.find((x) => x.key === next.tmpl);
+    const tells = !!nt?.dialogue && next.told === "narrated" && (d.narratable || []).includes(next.tmpl);
+    const mon = !!nt?.dialogue && next.tmpl === "horror";
+    const kept = cleanRoomCast(stay, { stars: rosterFor(next.tmpl).filter((x) => !mon || x.kind !== "monster").map((x) => x.id), monsters: mon ? rosterFor(next.tmpl).filter((x) => x.kind === "monster").map((x) => x.id) : [], max: tells ? 3 : 2 });
+    setStoryPick(kept.cast); setStoryMonster(kept.monster);
   };
   const pickRoom = (key: string) => { setRoomPick(key); syncRoom(room, key); };
   // (a room opened by its address — a link, Back, a reload — and the room come back to from its builder)
@@ -3150,6 +3166,25 @@ export default function FilmStudio() {
     onStar: roomStar,
     onMonster: roomMonster,
   } : null;
+  /* THE ROOM'S LAST CAST, REMEMBERED (film-rooms.ts → ROOM_CAST_KEY; 2026-11-30). A convenience of this browser: when
+   * Start is pressed the room's people (and its monster) are written down (startRoom), and the next time the room is
+   * opened they are already standing in its slots. They are put there through the Cast step's own state — once a visit,
+   * after the page is on screen (an effect: the server's page and the browser's first are the same), only into EMPTY
+   * slots, never under a script on the page, and held to what the Cast step offers now (cleanRoomCast: a presenter
+   * deleted since is simply not there). `roomCastSeen` is a mark, not a cast: the cast is still only `storyPick` and
+   * `storyMonster`. */
+  const roomCastSeen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!roomKey) { roomCastSeen.current = null; return; }
+    if (entered || anim === "in" || !room?.phase1 || !roomSynced || roomCastSeen.current === roomKey) return;
+    roomCastSeen.current = roomKey;
+    if (pageHasWork || storyPick.length > 0 || storyMonster) return;
+    let kept: RoomCastPick | undefined;
+    try { kept = readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY))[roomKey]; } catch { kept = undefined; /* a private window: nobody is remembered */ }
+    const back = cleanRoomCast(kept, { stars: starRoster.map((r) => r.id), monsters: monsterRoster.map((r) => r.id), max: maxPick });
+    if (back.cast.length) setStoryPick(back.cast);
+    if (back.monster) setStoryMonster(back.monster);
+  }, [roomKey, roomSynced, entered]); // eslint-disable-line react-hooks/exhaustive-deps
   /* WHAT A SECOND OF EACH TELLING COMES TO (film-rooms.ts → tellingRate) — the Length card's own figure (lenTokens: the
    * price a film is charged, estimateFilmTokens; while that is zero, film-length.ts's estimate at the telling's rung) for
    * the length the builder OPENS that telling with (switchHero's), over the seconds that length runs at that telling's
@@ -3167,8 +3202,23 @@ export default function FilmStudio() {
   const roomRates = room?.phase1 ? room.options.map((op) => ({ key: op.key, rate: roomRateOf(op) })).filter((x) => !!x.rate) : [];
   // THE CHOICES, READ BACK above Start: "Horror · Acted Film · Mei & Omar and a monster we invent"
   const roomPicked = room?.phase1 ? room.options.find((op) => op.key === roomPick) : undefined;
+  /* THE TOTAL ON START (film-rooms.ts → roomTotal; 2026-11-30): what the film AS IT STANDS comes to and how long it runs —
+   * the Length slider's own figure (lenTokens: estimateFilmTokens, the one function that quotes and charges; while that
+   * is zero, the estimate at the telling's rung) at the length the builder holds (`scenes`), at the builder's own
+   * narrator's pace. Said only while the builder IS the room's hero (roomSynced): then `narrated`, `scenes` and the
+   * narrator are that film's, and the rung is the one Start opens it on — so Start, the slider above it and the builder's
+   * Length card after it say one number — and in ONE wording: the slider's own "≈ {n} tokens", and the same words for a
+   * short length on Start and in the line read back above it ("23 seconds"). */
+  const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === "still"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;
+  const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, estimateFilmTokens) : null;
+  const roomRuns = roomTotalNow ? lengthSaid(roomTotalNow.seconds) : null;
+  const roomTotalSaid = roomTotalNow && roomRuns
+    ? `${t("≈ {n} tokens", { n: roomTotalNow.tokens.toLocaleString("en-US") })} · ${roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })}`
+    : "";
   const roomSummary = room && roomPicked ? [
     t(room.name), t(roomPicked.name),
+    // (…and how long it runs, in Start's own words under it: "23 seconds", "1:44")
+    ...(roomRuns ? [roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })] : []),
     ...(roomCasting ? [[
       pickedStars.length ? pickedStars.map((r) => r.name).join(" & ") : t("we invent the cast"),
       ...(roomCasting.monster ? [pickedMonster ? t("and {name}", { name: pickedMonster.name }) : t("and a monster we invent")] : []),
@@ -3192,7 +3242,18 @@ export default function FilmStudio() {
     // PHASE ONE: Genre and Cast were decided in the room — in the builder their cards stand ticked, closed, each still a
     // tap from being changed. (Only when the builder already IS the room's hero: then enterFormat switches nothing, and
     // these marks — and the cast — are what the builder opens with. Otherwise it opens as it always did.)
-    if (roomSynced && go.heroId === heroId) { setStoryCard(null); setStoryDone((sd) => ({ ...sd, genre: true, cast: true })); }
+    // (2026-11-30: …and so were Length and Shape — the room's slider and chips ARE the builder's `scenes` and `filmAspect`;
+    //  page two is then Captions, the Narrator or Engine, and the storyboard.)
+    if (roomSynced && go.heroId === heroId) { setStoryCard(null); setStoryDone((sd) => ({ ...sd, genre: true, cast: true, length: true, shape: true })); }
+    // THE ROOM'S CAST IS REMEMBERED for the next visit (this browser only; written here, when Start is pressed — not on
+    // every tap): who stands in the slots, and the monster. Nothing depends on it: a browser that will not keep it starts
+    // the same film.
+    if (room && roomSynced && go.heroId === heroId) {
+      try {
+        const kept = mergeRoomCast(readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY)), room.key, { cast: pickedStars.map((r) => r.id), monster: pickedMonster?.id ?? null });
+        window.localStorage.setItem(ROOM_CAST_KEY, packRoomCast(kept));
+      } catch { /* not remembered, still started */ }
+    }
     enterFormat(go.heroId, go.rung);
   };
   const pickStarter = (st: HeroStarter) => {
@@ -3340,6 +3401,45 @@ export default function FilmStudio() {
     if (wipeArm !== "len:") orArm("len:", true, () => setStoryLen(n));
   };
   const keepLen = () => { setLenDraft(null); setWipeArm(""); };
+  /* LENGTH AND SHAPE, IN THE ROOM (film-rooms.ts → PHASE1_ROOMS; 2026-11-30 — "Do all five ideas"). The room's slider is
+   * THIS slider — the film kit's LengthSlider on the builder's own stops (the Length step's expression, below), its own
+   * `scenes`, its own pickLen, its own seconds and render time — and its three chips are the Shape step's three, on the
+   * builder's own `filmAspect` behind the Shape step's own "tap again". Nothing is copied or handed over at Start: the
+   * Length and Shape cards of the builder say what the room said because they read the same state. Only while the
+   * builder IS the room's hero (roomSynced).
+   * THE RUNG is the one thing the room knows before the builder does: Narrated Pictures and Narrated Video are one hero,
+   * and Start opens it on the card's rung (enterFormat → setPictures). So what the slider says a length comes to, and how
+   * long it takes to make, are said for the rung of the card that is picked (roomTelling) — the figures the builder's own
+   * slider shows once it is on that rung.
+   * A SCRIPT ALREADY ON THE PAGE (the room come back to from its builder): a slider cannot ask first per value, so here
+   * it stands still and says where the length is changed — the builder's Length step, which asks (pickLen, above). */
+  const roomLenOn = roomSynced && !!roomTelling && !!tmpl;
+  const roomLength = roomLenOn && roomTelling ? {
+    stops: stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes),
+    value: scenes,
+    onChange: pickLen,
+    secondsOf: lenSecs,
+    tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, estimateFilmTokens)?.tokens ?? 0,
+    minutesOf: (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== "still", per: lenPer, veo: dialogueEngine === "veo" }),
+    unit: (narrated ? "scenes" : "shots") as "scenes" | "shots",
+    free: cost === 0,
+    disabled: writing || storyHasWork,
+  } : null;
+  const roomShape: RoomShape | null = roomLenOn ? {
+    value: filmAspect,
+    options: ROOM_SHAPES,
+    armed: wipeArm.startsWith("shape:") ? wipeArm.slice(6) : null,
+    onPick: (key) => { const a = ROOM_SHAPES.find((s) => s.key === key)?.key; if (a) orArm(`shape:${a}`, filmAspect !== a && (!!seeds || frames.some(Boolean)), () => setFilmAspect(a)); },
+  } : null;
+  /* "SURPRISE ME" (film-rooms.ts → roomSurprise): one tap — one of the room's own starters in the box (the three under
+   * it, said as they are shown), and a cast dealt into every slot from the Cast step's own roster: its PEOPLE (in a genre
+   * whose roster offers monsters as stars, nobody is surprised with one; Horror's monster keeps its own row, as picked).
+   * The cast goes in through the Cast step's state and its "tap again": with a script on the page the first tap asks. */
+  const surpriseRoom = () => {
+    if (!room || !roomSynced) return;
+    const deal = roomSurprise({ starters: roomStarters(room, roomPick, d.day).map((s) => t(s)), now: topic, roster: starRoster.filter((r) => (r.kind || "person") === "person").map((r) => r.id), places: maxPick }, Math.random);
+    orArm("room:surprise", true, () => { if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX)); setStoryPick(deal.cast); });
+  };
   // Rewrite: the new length, and the script written again at it — free, as "Write the dialogue" is; a told story
   // that had its pictures is drawn again too, as "Write it and draw it" does. Written once the new length is ON the
   // page (the writer is sent the length the page holds), so from an effect.
@@ -4578,6 +4678,8 @@ export default function FilmStudio() {
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
+            samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
+            total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
             casting={roomCasting} summary={roomSummary} t={t} />
         ) : (
           <FilmLobby rooms={rooms} ring={ringDoor} framed={theme === "dark"} away={anim === "in"} stillOf={stillOf} onOpen={openRoom} t={t} />

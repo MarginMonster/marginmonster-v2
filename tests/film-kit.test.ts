@@ -36,6 +36,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import * as flowLib from "../app/lib/film-flow.ts";
+import * as energyLib from "../app/lib/length-energy.ts";
 import { FILM_KIT_CSS } from "../app/components/film/film-kit-style.ts";
 import { UI_DICT } from "../app/lib/ui-i18n-dict.ts";
 import {
@@ -701,7 +702,7 @@ function loadTsx(file: string[], mods: Record<string, unknown>): Record<string, 
 const React = requireCjs("react") as { createElement: (type: unknown, props: unknown) => unknown };
 const { renderToStaticMarkup } = requireCjs("react-dom/server") as { renderToStaticMarkup: (el: unknown) => string };
 const icons = loadTsx(["app", "lib", "icons.tsx"], {});
-const kit = { "../../lib/icons": icons, "../../lib/film-flow": flowLib };
+const kit = { "../../lib/icons": icons, "../../lib/film-flow": flowLib, "../../lib/length-energy": energyLib };
 const { SceneBoard, NEW_TAKE_KEY } = loadTsx(["app", "components", "film", "SceneBoard.tsx"], kit) as { SceneBoard: unknown; NEW_TAKE_KEY: string };
 const slider = loadTsx(["app", "components", "film", "LengthSlider.tsx"], kit) as {
   LengthSlider: unknown; LENGTH_TICKS: readonly number[];
