@@ -334,7 +334,8 @@ export function SceneBoard(props: SceneBoardProps) {
           const isOpen = openPlace === li && !held;
           const sketch = sketches[li] || null;
           const lit = backdrops.find((bd) => backdropIs(loc.where, bd.key));
-          const secs = loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + secondsOf(x.line), 0), 0);
+          // (a shot with no line still takes its time on screen: the writer's seconds for a planned beat)
+          const secs = loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + (x.line ? secondsOf(x.line) : x.secs || 0), 0), 0);
           const lastAngle = loc.angles[loc.angles.length - 1];
           return (
             <li className="fk-cell" key={li}>
@@ -412,7 +413,7 @@ export function SceneBoard(props: SceneBoardProps) {
                         if (!b.line && !isEdit) {
                           return (
                             <div className="fk-line is-unsaid" key={b.idx} style={{ ["--k" as string]: bi }}>
-                              <button type="button" className="fk-unsaid" onClick={() => openLine(b.idx, "")} disabled={held} title={t("Tap to give this shot a line")}><Ico n="eye" size={14} /> {t("Seen, not said")}</button>
+                              <button type="button" className="fk-unsaid" onClick={() => openLine(b.idx, "")} disabled={held} title={t("Tap to give this shot a line")}><Ico n="eye" size={14} /> {b.seen ? <span className="fk-seen">{b.seen}</span> : t("Seen, not said")}{b.seen && b.secs ? <span className="fk-seen-s fk-num">{b.secs}s</span> : null}</button>
                               {total > 1 && <button type="button" className="fk-x" onClick={() => { settle(); props.onRemoveLine(b.idx); }} disabled={held} aria-label={t("Remove this shot")}><Ico n="x" size={13} /></button>}
                             </div>
                           );

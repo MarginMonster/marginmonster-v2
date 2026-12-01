@@ -1150,3 +1150,26 @@ test("…a finger, a phone, and less motion", () => {
   assert.ok(rule(".fk-strip").includes("position:absolute;left:10px;right:10px;bottom:-22px;min-height:46px;"));
   assert.ok(rule(".fk-pic").includes("margin-bottom:24px;"), "…with room left under the picture for the half of it that hangs below");
 });
+
+test("A PLANNED WORDLESS BEAT says what is seen and for how long — the board showed five of them as \"Seen, not said\" and the film as 0:39 of 1:15", async () => {
+  const { seenOf, wordlessSeconds } = await import("../app/lib/film-flow");
+  const clock = { visual: "A wall clock reads the time.", caption: "", where: "the test ward", beat: "insert", thing: "a wall clock above the test station", reads: "2:28" };
+  assert.equal(seenOf(clock), "A wall clock above the test station — 2:28");
+  assert.equal(wordlessSeconds(clock), 3, "an insert is a glance");
+  const hold = { visual: "OMAR and MEI stand under a test light as it buzzes once.", caption: "", where: "the test ward", beat: "hold", secs: 8 };
+  assert.equal(seenOf(hold), "OMAR and MEI stand under a test light as it buzzes once.");
+  assert.equal(wordlessSeconds(hold), 8);
+  assert.equal(wordlessSeconds({ visual: "x", beat: "react" }), 5);
+  assert.equal(wordlessSeconds({ visual: "x", beat: "hold", secs: 40 }), 12, "never longer than one take");
+  assert.equal(seenOf({ visual: "Somebody left this line empty.", caption: "" }), "", "a shot that is not a planned beat says nothing new");
+  assert.equal(seenOf({ visual: "x", beat: "two" }), "", "a spoken shot's planned picture is not a beat");
+  const flow = flowOf([hold, { visual: "They talk.", caption: "OMAR: Test line.", where: "the test ward" }, clock, { visual: "Nothing planned.", caption: "", where: "the test ward" }]);
+  const beats = flow[0].angles[0].beats;
+  assert.deepEqual(beats[0], { idx: 0, speaker: "", line: "", seen: "OMAR and MEI stand under a test light as it buzzes once.", secs: 8 });
+  assert.deepEqual(beats[1], { idx: 1, speaker: "OMAR", line: "Test line." });
+  assert.deepEqual(beats[2], { idx: 2, speaker: "", line: "", seen: "A wall clock above the test station — 2:28", secs: 3 });
+  assert.deepEqual(beats[3], { idx: 3, speaker: "", line: "" }, "left as it always was");
+  const board = fs.readFileSync(path.join(process.cwd(), "app/components/film/SceneBoard.tsx"), "utf8");
+  assert.ok(board.includes('{b.seen ? <span className="fk-seen">{b.seen}</span> : t("Seen, not said")}'));
+  assert.ok(board.includes("(x.line ? secondsOf(x.line) : x.secs || 0)"), "a place's clock counts its planned beats");
+});

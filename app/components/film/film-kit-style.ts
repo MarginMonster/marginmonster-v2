@@ -184,6 +184,11 @@ export const FILM_KIT_CSS = `
 .fk-line.is-unsaid{justify-content:center;align-items:center;}
 .fk-unsaid{position:relative;min-height:36px;display:inline-flex;align-items:center;gap:7px;border:1.5px dashed #C9C2AE;border-radius:999px;padding:0 14px;background:transparent;color:var(--fk-ink2);font:700 12px/1 Poppins,sans-serif;}
 .fk-unsaid::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%);}
+/* a planned wordless beat says what is seen (the writer's words), and for how long */
+.fk-unsaid:has(.fk-seen){height:auto;min-height:36px;padding-block:7px;border-radius:14px;text-align:start;align-items:flex-start;line-height:1.35;font-style:italic;}
+.fk-unsaid:has(.fk-seen) svg{flex:none;margin-top:2px;}
+.fk-seen{min-width:0;overflow-wrap:anywhere;}
+.fk-seen-s{flex:none;margin-inline-start:4px;font-style:normal;font-size:11px;opacity:.7;}
 .fk-line.is-unsaid .fk-x{position:absolute;inset-inline-end:0;}
 /* a close-up: a small camera tag between the bubbles */
 .fk-cam{align-self:center;max-width:100%;display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 4px 3px 11px;background:#14201A;color:#FFFDF7;font:700 11.5px/1 Poppins,sans-serif;}

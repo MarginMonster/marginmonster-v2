@@ -27,10 +27,29 @@ import { nameTok } from "./character-prompts.ts";
 
 /** What the board needs of a shot. The page's own Scene has more fields (a music video's `kind`, `singer`);
  *  every function here is generic over them and hands them back untouched. */
-export type FlowScene = { visual: string; caption?: string; where?: string; shot?: string; tone?: string };
+export type FlowScene = { visual: string; caption?: string; where?: string; shot?: string; tone?: string; /** the writer's planned wordless beat (acted-grammar.ts) */ beat?: string; thing?: string; reads?: string; secs?: number };
 
 /** One spoken line, by its place in the flat list. */
-export type FlowBeat = { idx: number; speaker: string; line: string };
+export type FlowBeat = { idx: number; speaker: string; line: string; /** a shot with no line: what is SEEN in it, when the writer planned it as a beat */ seen?: string; /** …and how long a wordless shot runs */ secs?: number };
+
+/** A wordless shot's length when the writer gave none: an insert is a glance, anything else a breath (acted-staging.ts: SILENT_SHOT_SECONDS). */
+export const WORDLESS_SECONDS = { insert: 3, other: 5 } as const;
+/** What a planned wordless beat shows, in the writer's own words — an insert is its thing (and what it reads); a hold, a
+ *  silent close-up or a move is what happens in it. "" for a shot that is not a planned beat. */
+export function seenOf(s: FlowScene): string {
+  const beat = (s.beat || "").trim().toLowerCase();
+  if (!["insert", "react", "hold", "move"].includes(beat)) return "";
+  const thing = (s.thing || "").replace(/\s+/g, " ").trim();
+  const reads = (s.reads || "").replace(/\s+/g, " ").trim();
+  const words = beat === "insert" && thing ? `${thing.charAt(0).toUpperCase()}${thing.slice(1)}${reads ? ` — ${reads}` : ""}` : (s.visual || "").replace(/\s+/g, " ").trim();
+  return words.length > 120 ? `${words.slice(0, 117).replace(/[\s,;:.]+\S*$/, "")}…` : words;
+}
+/** How long a shot with no line runs: the writer's seconds (3–12), else a glance for an insert, a breath for the rest. */
+export function wordlessSeconds(s: FlowScene): number {
+  const n = Number(s.secs);
+  if (Number.isFinite(n) && n > 0) return Math.max(3, Math.min(12, Math.round(n)));
+  return (s.beat || "").trim().toLowerCase() === "insert" ? WORDLESS_SECONDS.insert : WORDLESS_SECONDS.other;
+}
 /** The lines of a place that are filmed at one angle. `lastIdx` is where a new line of it goes after. */
 export type FlowAngle = { shot: string; beats: FlowBeat[]; lastIdx: number };
 /** A place: the run of shots set there, as its angles. */
@@ -65,7 +84,9 @@ export function flowOf(scenes: ReadonlyArray<FlowScene> | null | undefined): Flo
     if (!ang || ang.shot !== shot) { ang = { shot, beats: [], lastIdx: idx }; loc.angles.push(ang); }
     ang.lastIdx = idx;
     const { speaker, line } = parseBeat(s.caption);
-    ang.beats.push({ idx, speaker, line });
+    const seen = line ? "" : seenOf(s);
+    // (only a PLANNED beat carries these: a shot somebody simply left without a line is what it always was)
+    ang.beats.push({ idx, speaker, line, ...(seen ? { seen, secs: wordlessSeconds(s) } : {}) });
   });
   return locs;
 }
