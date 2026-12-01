@@ -88,7 +88,54 @@ export function modelMakesSound(model: string): boolean {
   return /kling-video\/(?:v3|o3|v2\.6)\//.test(model) || /veo/.test(model) || /seedance-2\.5/.test(model);
 }
 
+/**
+ * CHEAPER DIALOGUE ENGINES, ON TRIAL (fal's own pages, read 2026-11-30; Kling 3 Omni standard with sound is $0.112 a
+ * second). Each makes speech from the prompt, from a first picture:
+ *   seedance15 — fal-ai/bytedance/seedance/v1.5/pro/image-to-video · ~$0.052/s at 720p · "4"…"12" s · takes the frame's
+ *                shape by name and an end picture
+ *   pixverse6  — fal-ai/pixverse/v6/image-to-video · $0.060/s at 720p with sound · 1–15 s (a number) · prompt ≤ 2048 bytes
+ *   wan26f     — wan/v2.6/image-to-video/flash · $0.05/s at 720p · "5" | "10" | "15" only · prompt ≤ 1500 characters
+ */
+export const TRIAL_DIALOGUE_ENGINES: Readonly<Record<string, { model: string; name: string; promptMax: number; perSecond: number }>> = {
+  seedance15: { model: "fal-ai/bytedance/seedance/v1.5/pro/image-to-video", name: "Seedance 1.5 Pro", promptMax: 2500, perSecond: 0.052 },
+  pixverse6: { model: "fal-ai/pixverse/v6/image-to-video", name: "PixVerse v6", promptMax: 2000, perSecond: 0.06 },
+  wan26f: { model: "wan/v2.6/image-to-video/flash", name: "Wan 2.6 Flash", promptMax: 1500, perSecond: 0.05 },
+};
+export const trialEngineOf = (key: unknown): string => (typeof key === "string" && Object.prototype.hasOwnProperty.call(TRIAL_DIALOGUE_ENGINES, key) ? key : "");
+/** Wan 2.6 Flash makes five, ten or fifteen seconds: the shortest that holds the shot. */
+export function wanFlashSeconds(sec: number | undefined): 5 | 10 | 15 {
+  const n = Number(sec);
+  return !Number.isFinite(n) || n <= 5 ? 5 : n <= 10 ? 10 : 15;
+}
+
 export function falVideoBody(model: string, opts: FalVideoOpts): Record<string, unknown> {
+  if (/seedance\/v1\.5\//.test(model)) {
+    const n = Math.round(Number(opts.durationSec));
+    return {
+      prompt: opts.prompt, image_url: opts.startImage, resolution: "720p",
+      aspect_ratio: opts.aspect === "16:9" || opts.aspect === "1:1" || opts.aspect === "9:16" ? opts.aspect : "auto",
+      duration: String(Number.isFinite(n) && n > 0 ? Math.max(4, Math.min(12, n)) : 5),
+      generate_audio: opts.generateAudio === true,
+      ...(opts.endImage ? { end_image_url: opts.endImage } : {}),
+    };
+  }
+  if (/pixverse\/v6\//.test(model)) {
+    const n = Math.round(Number(opts.durationSec));
+    return {
+      prompt: opts.prompt, image_url: opts.startImage, resolution: "720p",
+      duration: Number.isFinite(n) && n > 0 ? Math.max(1, Math.min(15, n)) : 5,
+      generate_audio_switch: opts.generateAudio === true,
+      negative_prompt: opts.negativePrompt || DEFAULT_NEGATIVE_PROMPT,
+    };
+  }
+  if (/^wan\/v2\.6\/image-to-video\/flash$/.test(model)) {
+    return {
+      prompt: opts.prompt, image_url: opts.startImage, resolution: "720p",
+      duration: String(wanFlashSeconds(opts.durationSec)),
+      generate_audio: opts.generateAudio === true, multi_shots: false, enable_prompt_expansion: false,
+      negative_prompt: (opts.negativePrompt || DEFAULT_NEGATIVE_PROMPT).slice(0, 500),
+    };
+  }
   if (/veo/.test(model)) {
     // Veo makes sound UNLESS TOLD NOT TO (fal's page, 2026-11-23: generate_audio defaults to true, $0.15 a
     // second against $0.10 silent). The flag used to be left out for callers that did not ask — which is

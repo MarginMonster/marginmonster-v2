@@ -37,6 +37,7 @@ import { ensureVoiceModel, revoiceClip } from "./singing-voice.server";
 import { checkpointJob, download, ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { joinWhole, pictureFrames, streamSeconds } from "./film-join.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
+import { TRIAL_DIALOGUE_ENGINES, trialEngineOf } from "./fal-video-body";
 import { clampKlingPrompt, clipRules, fitClipPrompt } from "./clip-prompt";
 import { interiorCutFromWords, isNoopTrim, parseSilences, planClipTrim, planFromWords, planShift, SILENCE_FILTER, type TimedWord } from "./clip-trim";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
@@ -247,6 +248,21 @@ async function dialogueClip(engine: string, seedAbs: string, prompt: string, sta
   // BOTH hiccup on the same beat (a transient provider blip) the clip throws — and that single
   // failure used to nuke a multi-minute film that had already rendered every other beat. A
   // couple of fresh attempts clears a transient blip; a truly broken beat still surfaces.
+  // (A CHEAPER ENGINE ON TRIAL — fal-video-body.ts → TRIAL_DIALOGUE_ENGINES: the same picture, the same words, cut to
+  //  the engine's own prompt length. A shot it refuses is made on Kling, so the film still finishes; the log says so.)
+  const trial = TRIAL_DIALOGUE_ENGINES[trialEngineOf(engine.replace(/^trial:/, ""))];
+  if (engine.startsWith("trial:") && trial && falEnabled()) {
+    try {
+      const rid = await falVideoSubmit(trial.model, { startImage: seedAbs, prompt: clampKlingPrompt(prompt, trial.promptMax), generateAudio: true, durationSec, aspect, ...(endImage ? { endImage } : {}) });
+      const url = await falVideoPoll(trial.model, rid, VEO_POLL_MS);
+      console.log(`[testmovie] ${stage}: made on ${trial.name} (trial)`);
+      return url;
+    } catch (e) {
+      console.error(`[testmovie] ${stage}: ${trial.name} (trial) failed — this shot is made on Kling: ${e instanceof Error ? e.message.slice(0, 240) : e}`);
+      await say(alive);
+    }
+  }
+  if (engine.startsWith("trial:")) engine = "kling3";
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -662,6 +678,8 @@ export async function generateTestMovie(opts: {
    *  otherwise-identical engine pipelines. "kling3" (default, cheaper) or "veo" (premium,
    *  native audio). Recorded on the asset so the Archive shows which model made the film. */
   dialogueEngine?: "veo" | "kling3";
+  /** A cheaper engine ON TRIAL (an operator's film only — fal-video-body.ts → TRIAL_DIALOGUE_ENGINES); "" = none. */
+  trialEngine?: string;
   /** Output aspect ratio: "9:16" vertical (Shorts/TikTok, default), "16:9" landscape
    *  (YouTube/TV/film — horizontal room for groups + cinematic blocking), or "1:1". */
   aspect?: "9:16" | "16:9" | "1:1";
@@ -701,7 +719,9 @@ export async function generateTestMovie(opts: {
   // clip render + the assembly crop so the whole film is natively that shape (not cropped).
   const aspect: "9:16" | "16:9" | "1:1" = opts.aspect === "16:9" || opts.aspect === "1:1" ? opts.aspect : "9:16";
   const [AW, AH] = aspect === "16:9" ? [1920, 1080] : aspect === "1:1" ? [1080, 1080] : [1080, 1920];
-  const dialogueEngine = opts.dialogueEngine === "veo" ? "veo" : "kling3";
+  const trialKey = trialEngineOf(opts.trialEngine);
+  const dialogueEngine: string = trialKey ? `trial:${trialKey}` : opts.dialogueEngine === "veo" ? "veo" : "kling3";
+  if (trialKey) console.log(`[testmovie] ENGINE TRIAL: ${TRIAL_DIALOGUE_ENGINES[trialKey].name}`);
   const jobId = opts.jobId;
   const resume = opts.resume || {};
   const approvedFrames = opts.approvedFrames || [];

@@ -1341,6 +1341,8 @@ async function runJob(
             // Swappable renderer: Kling 3 Omni is the DEFAULT (owner A/B win); "veo"
             // switches to premium Veo 3. Identical pipeline either way.
             dialogueEngine: payload.dialogueEngine === "veo" ? "veo" : "kling3",
+            // (a cheaper engine on trial — set only for an operator's film: web.film.tsx)
+            trialEngine: typeof payload.filmTrialEngine === "string" ? payload.filmTrialEngine : undefined,
             // Output shape: 9:16 vertical (default) · 16:9 landscape (YouTube/TV/film) · 1:1.
             aspect: payload.filmAspect === "16:9" || payload.filmAspect === "1:1" ? payload.filmAspect : "9:16",
             // NEXT EPISODE: the series it continues (film-series.ts; checked again here)

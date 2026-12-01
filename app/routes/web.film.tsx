@@ -19,6 +19,7 @@ import { CONTENT_LANG_NATIVE, askedContentLang, normalizeContentLang } from "../
 import { LangToggle } from "../components/LangToggle";
 import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
+import { trialEngineOf } from "../lib/fal-video-body";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
 import { enqueueJob } from "../lib/job-queue.server";
@@ -1147,6 +1148,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (propsRaw) { try { const p = JSON.parse(propsRaw); if (Array.isArray(p)) filmProps = p.filter((x) => typeof x === "string").slice(0, 12); } catch { /* ignore malformed */ } }
     // Custom props (AI-made or the merchant's own photo) — each carries its own image to seed from.
     const filmCustomProps = parseCustomProps(form.get("filmCustomProps") as string);
+    // (A CHEAPER ENGINE ON TRIAL — an operator's film only; nothing on the page sends it: fal-video-body.ts)
+    const filmTrialEngine = isAdminEmail(account.email) ? trialEngineOf(((form.get("filmTrialEngine") as string) || "").trim()) : "";
     // Extra cast (Music Video) — co-stars beyond the lead, composed into perform scenes.
     const filmCastExtra = parseCastExtra(form.get("filmCastExtra") as string);
     // Per-scene cast (Music Video owner edit) — scene index → the cast imgs featured in that scene.
@@ -1261,6 +1264,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
+        ...(filmTrialEngine ? { filmTrialEngine } : {}),
   return json({ error: tr(lang, "Unknown action.") });
 };
 
