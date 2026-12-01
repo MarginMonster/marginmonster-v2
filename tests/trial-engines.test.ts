@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TRIAL_DIALOGUE_ENGINES, falVideoBody, trialEngineOf, wanFlashSeconds } from "../app/lib/fal-video-body.ts";
+import { ANIME_DIALOGUE_ENGINE, TRIAL_DIALOGUE_ENGINES, falVideoBody, trialEngineOf, wanFlashSeconds } from "../app/lib/fal-video-body.ts";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8").split("\r\n").join("\n");
 const base = { startImage: "https://x/seed.png", prompt: "She says: put it down.", generateAudio: true };
@@ -42,6 +42,12 @@ test("PixVerse v6: its own sound switch, a number of seconds; Wan 2.6 Flash: 5, 
 test("the older Seedance and Kling bodies are what they were", () => {
   assert.equal(falVideoBody("fal-ai/bytedance/seedance/v1/pro/fast/image-to-video", { ...base, durationSec: 6 }).resolution, "1080p");
   assert.equal(falVideoBody("fal-ai/kling-video/o3/standard/image-to-video", { ...base, durationSec: 6 }).duration, "6");
+});
+
+test("a drawn film is made on the cheaper engine unless told otherwise", () => {
+  const eng = read("../app/lib/film-dialogue.server.ts");
+  assert.equal(ANIME_DIALOGUE_ENGINE, "seedance15");
+  assert.ok(eng.includes("|| (drawn && opts.dialogueEngine !== \"veo\" && process.env.ANIME_ENGINE !== \"kling\" ? ANIME_DIALOGUE_ENGINE : \"\");"));
 });
 
 test("only an operator's film carries it; a refused shot is made on Kling", () => {

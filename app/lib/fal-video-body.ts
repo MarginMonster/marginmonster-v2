@@ -101,6 +101,9 @@ export const TRIAL_DIALOGUE_ENGINES: Readonly<Record<string, { model: string; na
   pixverse6: { model: "fal-ai/pixverse/v6/image-to-video", name: "PixVerse v6", promptMax: 2000, perSecond: 0.06 },
   wan26f: { model: "wan/v2.6/image-to-video/flash", name: "Wan 2.6 Flash", promptMax: 1500, perSecond: 0.05 },
 };
+/** THE ENGINE A DRAWN (ANIME) FILM IS MADE ON: the owner, 2026-11-30, of the same script on Kling, Seedance and PixVerse —
+ *  "Quality wise they all look similar tbh"; anime runs long, so it runs on the cheapest that held. `ANIME_ENGINE=kling` undoes it. */
+export const ANIME_DIALOGUE_ENGINE = "seedance15";
 export const trialEngineOf = (key: unknown): string => (typeof key === "string" && Object.prototype.hasOwnProperty.call(TRIAL_DIALOGUE_ENGINES, key) ? key : "");
 /** Wan 2.6 Flash makes five, ten or fifteen seconds: the shortest that holds the shot. */
 export function wanFlashSeconds(sec: number | undefined): 5 | 10 | 15 {

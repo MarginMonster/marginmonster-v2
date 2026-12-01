@@ -37,7 +37,7 @@ import { ensureVoiceModel, revoiceClip } from "./singing-voice.server";
 import { checkpointJob, download, ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { joinWhole, pictureFrames, streamSeconds } from "./film-join.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
-import { TRIAL_DIALOGUE_ENGINES, trialEngineOf } from "./fal-video-body";
+import { ANIME_DIALOGUE_ENGINE, TRIAL_DIALOGUE_ENGINES, trialEngineOf } from "./fal-video-body";
 import { clampKlingPrompt, clipRules, fitClipPrompt } from "./clip-prompt";
 import { interiorCutFromWords, isNoopTrim, parseSilences, planClipTrim, planFromWords, planShift, SILENCE_FILTER, type TimedWord } from "./clip-trim";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
@@ -255,10 +255,10 @@ async function dialogueClip(engine: string, seedAbs: string, prompt: string, sta
     try {
       const rid = await falVideoSubmit(trial.model, { startImage: seedAbs, prompt: clampKlingPrompt(prompt, trial.promptMax), generateAudio: true, durationSec, aspect, ...(endImage ? { endImage } : {}) });
       const url = await falVideoPoll(trial.model, rid, VEO_POLL_MS);
-      console.log(`[testmovie] ${stage}: made on ${trial.name} (trial)`);
+      console.log(`[testmovie] ${stage}: made on ${trial.name}`);
       return url;
     } catch (e) {
-      console.error(`[testmovie] ${stage}: ${trial.name} (trial) failed — this shot is made on Kling: ${e instanceof Error ? e.message.slice(0, 240) : e}`);
+      console.error(`[testmovie] ${stage}: ${trial.name} failed — this shot is made on Kling: ${e instanceof Error ? e.message.slice(0, 240) : e}`);
       await say(alive);
     }
   }
@@ -719,9 +719,10 @@ export async function generateTestMovie(opts: {
   // clip render + the assembly crop so the whole film is natively that shape (not cropped).
   const aspect: "9:16" | "16:9" | "1:1" = opts.aspect === "16:9" || opts.aspect === "1:1" ? opts.aspect : "9:16";
   const [AW, AH] = aspect === "16:9" ? [1920, 1080] : aspect === "1:1" ? [1080, 1080] : [1080, 1920];
-  const trialKey = trialEngineOf(opts.trialEngine);
+  // (…and a DRAWN film is made on the cheaper engine without being asked: ANIME_DIALOGUE_ENGINE; Veo, when picked, stays Veo)
+  const trialKey = trialEngineOf(opts.trialEngine) || (drawn && opts.dialogueEngine !== "veo" && process.env.ANIME_ENGINE !== "kling" ? ANIME_DIALOGUE_ENGINE : "");
   const dialogueEngine: string = trialKey ? `trial:${trialKey}` : opts.dialogueEngine === "veo" ? "veo" : "kling3";
-  if (trialKey) console.log(`[testmovie] ENGINE TRIAL: ${TRIAL_DIALOGUE_ENGINES[trialKey].name}`);
+  if (trialKey) console.log(`[testmovie] ENGINE${opts.trialEngine ? " TRIAL" : " (drawn film)"}: ${TRIAL_DIALOGUE_ENGINES[trialKey].name}`);
   const jobId = opts.jobId;
   const resume = opts.resume || {};
   const approvedFrames = opts.approvedFrames || [];
