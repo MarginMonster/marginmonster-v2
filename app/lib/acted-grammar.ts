@@ -1013,6 +1013,12 @@ export function tidyReview<T extends { solo?: unknown; feel?: unknown }>(scenes:
  *  · hairHeld     — what every place's picture is told of each person's hair (read off the photo, once per film)
  *  · sameHairAsk  — the look at a LATER place's picture: image 1 it, image 2 the film's first place — the same hair, the same people?
  *  · storyRestyles — the story's own words tie hair back, cut it or cover it: then nothing above is said or looked at */
+/** A stock actor's portrait, by its address (public/avatars/<id>_<n>.jpg) — the only portraits whose framing is known. */
+export const STOCK_PORTRAIT = /\/avatars\/[a-z0-9-]{1,40}_\d+\.(?:jpe?g|png|webp)(?:[?#].*)?$/i;
+/** THE HEAD OF A STOCK PORTRAIT (ffmpeg's crop): the top 58% of the picture, its middle 76% — hair, face, beard, a
+ *  collar's edge at most; the chest and its garment are below the cut. (Stock portraits are 1152 × 1481, head and
+ *  chest, the face in the upper middle.) */
+export const HEAD_CROP = "crop=iw*0.76:ih*0.58:iw*0.12:0";
 /** What {name} wears in a cut-in (a single, over a shoulder, a silent close-up): reference image 1 is the frame it is cut
  *  from, reference image 2 the actor's own photo — whose clothes are never the film's. `worn` "": the frame alone says it. */
 export function wearsExactly(name: string, worn?: string | null): string {

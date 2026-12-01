@@ -460,7 +460,8 @@ export async function revoiceClip(clipPath: string, modelUrl: string, base: stri
 const SAMPLE_MODEL = "jagilley/free-vc";
 /** (its 24 kHz voice: the other two come back at 16 kHz, a telephone beside the film's own sound) */
 const SAMPLE_MODEL_TYPE = "FreeVC (24kHz)";
-const SAMPLE_MAX_MS = 4 * 60_000;
+/** (the first line of a film waits for the model to wake: one timed out at four minutes while the next took seconds) */
+const SAMPLE_MAX_MS = 9 * 60_000;
 
 /** Re-voice the SPEECH in a finished clip with the voice of a SAMPLE — no model is trained. This is how a stock cast
  *  member (a designed voice, which revoiceClip's trainer cannot learn) speaks in their own voice in an acted film

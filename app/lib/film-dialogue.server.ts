@@ -83,7 +83,7 @@ import { KEEP_TWO, actedRealism } from "./acted-staging";
 //  stand in front of them where the film is made, with every line that calls them left word for word: WHOSE FIGURE IT IS)
 import { faceNote as faceNoteOf, filmSoloPicture as filmSoloPictureOf } from "./acted-staging";
 import { filmOverShoulderPicture as filmOverShoulderPictureOf } from "./acted-staging";
-import { hairHeld, lookSaysYes, reactPicture as reactPictureOf, sameHairAsk, sameTopAsk, shoulderWears, storyRestyles, wearsExactly } from "./acted-grammar";
+import { HEAD_CROP, STOCK_PORTRAIT, hairHeld, lookSaysYes, reactPicture as reactPictureOf, sameHairAsk, sameTopAsk, shoulderWears, storyRestyles, wearsExactly } from "./acted-grammar";
 import { FACE_IN_WORDS_ASK, SAME_ROOM, faceHeld, insertRestsAsk } from "./acted-grammar";
 import { shotPlanOf as shotPlanOfIn } from "./acted-grammar";
 import { revealPicture as revealPictureOf, storyThreat as storyThreatOf, threatFromWords as threatFromWordsOf, threatPortrait as threatPortraitOf } from "./acted-staging";
@@ -1149,6 +1149,27 @@ export async function generateTestMovie(opts: {
   // of it. Each photographed person's hair and face details are read off their photo ONCE per film and kept with the looks ("@face:"), so a
   // film picked up after a restart says the same words; a story whose own words tie hair back or cover it holds nothing.
   const holdOn = grammar.beats && !cartoon && !castHasCreature && process.env.ACTED_HOLD !== "off";
+  /** THE HEAD OF A STOCK PORTRAIT, for a cut-in (a single, over a shoulder, a silent close-up). A stock actor's portrait
+   *  is the head AND the chest in their own clothes (JAMAL: a navy sweater) — and as a cut-in's second reference its
+   *  clothes won over the film's, twice running ("STILL another top"). The top 58% of the picture, its middle 76%, is the
+   *  hair, the face and the beard and almost no garment: that is what a cut-in is shown. Cut once per person per film;
+   *  anything that is not a stock portrait (an upload is framed as its maker framed it), or a cut that fails, is the
+   *  portrait as it is. */
+  const faceCuts: Record<string, string> = {};
+  const faceCutFor = async (n: string | null | undefined): Promise<string | undefined> => {
+    const src = n ? faceFor(n) : undefined;
+    if (!src || !holdOn || !n) return src;
+    const k = firstName(n);
+    if (faceCuts[k]) return faceCuts[k];
+    if (!STOCK_PORTRAIT.test(src)) return src;
+    try {
+      const name = `facecut-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.jpg`;
+      const r = await runFfmpeg(["-y", "-i", src, "-vf", HEAD_CROP, "-frames:v", "1", "-q:v", "2", path.join(RENDERS(), name)]);
+      const made = r.status === 0 && fs.existsSync(path.join(RENDERS(), name)) ? abs(`/renders/${name}`) : undefined;
+      if (made) { faceCuts[k] = made; console.log(`[testmovie] ${n}'s cut-ins are shown the HEAD of the portrait only (no garment of the portrait's)`); }
+    } catch { /* the portrait as it is */ }
+    return faceCuts[k] || src;
+  };
   const hairBy: Record<string, string> = {};
   /** hair and face details, in words read off the photo ("" when it cannot be read: nothing is said, as before) */
   const faceInWords = async (photo: string): Promise<string> => {
@@ -2113,8 +2134,10 @@ export async function generateTestMovie(opts: {
       const next = await again();
       if (!next) { console.error(`[testmovie] shot ${i + 1}: the ${what}'s second picture did not come — the first is KEPT: LOOK at ${who}'s clothes in this shot`); return pic; }
       const ok = lookSaysYes(await lookTwo(abs(next), place, ask));
-      console.log(`[testmovie] shot ${i + 1}: the ${what}, drawn again — ${ok ? `now in what ${who} wears in the place's picture` : `STILL another top — KEPT: LOOK at ${who}'s clothes in this shot`}`);
-      return next;
+      // (a cut-in in another top is the film changing somebody's clothes mid-scene — the owner: "he changes clothes once":
+      //  it is NOT kept; the shot is then made as it would have been with no cut-in)
+      console.log(`[testmovie] shot ${i + 1}: the ${what}, drawn again — ${ok ? `now in what ${who} wears in the place's picture` : `STILL another top — NOT KEPT: the shot is made without this cut-in`}`);
+      return ok ? next : "";
     };
     const faceNote: typeof faceNoteOf = (o) => {
       // (a wordless shot in a ONE-PERSON place names only the one who is there: a clip told of somebody absent may draw them)
@@ -2303,11 +2326,12 @@ export async function generateTestMovie(opts: {
     if (planned) console.log(`[testmovie] shot ${i + 1}: the writer planned its picture — ${planned}${planned === "single" && tr === "location" ? " (the first shot of a place is the two of them)" : ""}`);
     if (!seedAbs && (drawn || photoCuts) && isTwoHander && master?.url && !silent && !turnB && !!speaker && !revealed && !sighted
       && (planned ? planned === "single" && tr !== "location" : soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === "location", event: eventAt(i), other: otherOf, solosBefore: soloRun }))) {
+      const soloFace = drawn ? faceFor(speaker) : await faceCutFor(speaker);
       const soloAsk = () => renderDrawnShot({
         prompt: (drawn
           ? drawnSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), design: !!faceFor(speaker), comp, now: ownDeed ? cutDeed!.words : "" })
           : filmSoloPicture({ name: speaker, angle: SOLO_ANGLES[soloCount++ % SOLO_ANGLES.length], side: sideFor(speaker), face: !!faceFor(speaker), now: ownDeed ? cutDeed!.words : "" })) + (madeOf ? ` ${madeOf}` : ""),
-        sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,
+        sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [soloFace], aspect,
       });
       let pic = await removeLetterbox(await soloAsk());
       if (pic && !(await onlyOneSeen(abs(pic)))) {
@@ -2372,7 +2396,7 @@ export async function generateTestMovie(opts: {
       } else if (beat === "react") {
         if (!photoCuts || !who || !faceFor(who)) console.log(`[testmovie] shot ${i + 1}: a silent close-up needs two photographed actors — the shot is the two of them, wordless`);
         else {
-          const draw = async () => removeLetterbox(await renderDrawnShot({ prompt: reactPicture({ name: who, side: sideFor(who), now: scene.visual }) + (madeOf ? ` ${madeOf}` : ""), sceneUrl: fromTwo, designUrls: [faceFor(who)], aspect }));
+          const draw = async () => removeLetterbox(await renderDrawnShot({ prompt: reactPicture({ name: who, side: sideFor(who), now: scene.visual }) + (madeOf ? ` ${madeOf}` : ""), sceneUrl: fromTwo, designUrls: [await faceCutFor(who)], aspect }));
           pic = await draw();
           // (…and it is THEIR face: the first close-up this engine made was of somebody else — eyebrows to mouth is all
           //  there is to know them by, so it is looked at against the portrait, and drawn again once)
@@ -2411,9 +2435,10 @@ export async function generateTestMovie(opts: {
     const photoOverSide = sideFor(speaker || "");
     if (!seedAbs && !single && photoCuts && master?.url && !silent && !turnB && !!speaker && !!otherOf && !revealed && !sighted && (!cutDeed || ownDeed) && tr !== "location"
       && i > 0 && i < treatment.scenes.length - 1 && (photoOverSide === "left" || photoOverSide === "right") && (planned ? planned === "over" : overCount++ % 2 === 0)) {
+      const overFace = await faceCutFor(speaker);
       const overAsk = async () => removeLetterbox(await renderDrawnShot({
         prompt: filmOverShoulderPicture({ where: whereAt[i], speaker, speakerSide: photoOverSide, other: otherOf, face: !!faceFor(speaker), kept: [keptSo, madeOf, grammar.beats ? heldFace(speaker, shotFeeling) : ""].filter(Boolean).join(" ") }),
-        sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [faceFor(speaker)], aspect,
+        sceneUrl: abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!, designUrls: [overFace], aspect,
       }));
       let pic = await overAsk();
       if (pic) pic = await topHeld(pic, speaker, "over-the-shoulder shot", overAsk);

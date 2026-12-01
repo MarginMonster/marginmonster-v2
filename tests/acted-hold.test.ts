@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { ENDS_PLAN, ENDS_WHERE_IT_LIVES, FACE_IN_WORDS_ASK, FIGURE_FAR_AND_DARK, SAME_ROOM, faceHeld, hairHeld, insertPicture, insertRests, insertRestsAsk, lookSaysYes, reviewBrief, sameHairAsk, sameTopAsk, shoulderWears, storyRestyles, wearsExactly } from "../app/lib/acted-grammar.ts";
 
 const read = (p: string) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -126,5 +127,18 @@ test("the engine: read once and kept, said to every place and every cut-in, look
   assert.ok(eng.includes("const ask = sameTopAsk({ name: who, side: sideFor(who) });") && eng.includes("const place = abs(master?.url);"));
   assert.ok(eng.includes("if (pic && !drawn) pic = await topHeld(pic, speaker, \"single\", async () => { const p = await removeLetterbox(await soloAsk()); return p && (await onlyOneSeen(abs(p))) ? p : null; });"));
   assert.ok(eng.includes("if (pic) pic = await topHeld(pic, speaker, \"over-the-shoulder shot\", overAsk);"));
-  assert.ok(eng.includes("STILL another top — KEPT: LOOK at ${who}'s clothes in this shot"));
+  assert.ok(eng.includes("STILL another top — NOT KEPT: the shot is made without this cut-in"));
+});
+
+test("A CUT-IN IS SHOWN THE HEAD OF A STOCK PORTRAIT ONLY — its sweater dressed him twice running — and a cut-in still in another top is not kept", async () => {
+  const g = await import("../app/lib/acted-grammar.ts");
+  assert.equal(g.HEAD_CROP, "crop=iw*0.76:ih*0.58:iw*0.12:0");
+  for (const yes of ["/avatars/omar_0.jpg", "https://test.invalid/avatars/mei_3.jpg?v=2", "/avatars/raj_1.png"]) assert.ok(g.STOCK_PORTRAIT.test(yes), yes);
+  for (const no of ["/uploads/test-face.jpg", "/renders/facecut-1-abcd.jpg", "/avatars/omar.jpg", ""]) assert.ok(!g.STOCK_PORTRAIT.test(no), no);
+  const eng = fs.readFileSync(path.join(process.cwd(), "app", "lib", "film-dialogue.server.ts"), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(eng.includes("const soloFace = drawn ? faceFor(speaker) : await faceCutFor(speaker);") && eng.includes("designUrls: [soloFace], aspect,"));
+  assert.ok(eng.includes("const overFace = await faceCutFor(speaker);") && eng.includes("designUrls: [overFace], aspect,"));
+  assert.ok(eng.includes("designUrls: [await faceCutFor(who)], aspect }));"), "the silent close-up too");
+  assert.ok(eng.includes("if (!STOCK_PORTRAIT.test(src)) return src;"), "an upload is shown as its maker framed it");
+  assert.ok(eng.includes("return ok ? next : \"\";"), "another top twice: the shot is made without the cut-in");
 });
