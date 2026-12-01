@@ -46,16 +46,16 @@ export type RoomPickFace = { id: string; name: string; img: string; spin?: Spin 
 /** PHASE ONE's cast: the page's own cast state, as it stands, and its own taps (web.film.tsx — the Cast step's state,
  *  its roster, its "tap again" asking). Nothing is kept here but which slot's tray is open. */
 export type RoomCasting = {
-  /** a slot per place of this telling: who is in it, or null — the story invents them */
+  /** a slot per place of this telling: who is in it, or null — nobody picked: we cast it (the story brings its own) */
   stars: ReadonlyArray<RoomPickFace | null>;
   /** who can be picked for a slot — the Cast step's own roster */
   roster: ReadonlyArray<RoomPickFace>;
-  /** the film's monster, where this room's films have one: null = we invent it */
+  /** the film's monster, where this room's films have one: null = nobody picked: we cast the monster */
   monster?: { picked: RoomPickFace | null; roster: ReadonlyArray<RoomPickFace> } | null;
-  /** the tap that is waiting for its second (it would start a written script over): a face's id, "" for "we invent
-   *  them", "monster:<id>" / "monster:" in the monster's tray — or null */
+  /** the tap that is waiting for its second (it would start a written script over): a face's id, "" for "we cast
+   *  it", "monster:<id>" / "monster:" in the monster's tray — or null */
   armed: string | null;
-  /** a slot takes a face (the same face again steps out) — or null: the story invents that one */
+  /** a slot takes a face (the same face again steps out) — or null: that place is ours to cast again */
   onStar: (slot: number, id: string | null) => void;
   onMonster: (id: string | null) => void;
 };
@@ -184,15 +184,56 @@ function RoomSample({ clip, on }: { clip: RoomSampleClip; on: boolean }) {
 }
 
 /** PHASE ONE'S CAST ROW: a slot per place — the one in it turning (their kit's figure; their portrait where they have
- *  none), or "We invent them" — and, in a room whose films have one, the monster's own row. A tap on a slot opens its
- *  tray under the row: "We invent them" first, then the cast. Every tap is reported to the page; a tap that would start
- *  a written script over is asked for twice, the page's own way (`armed`). */
+ *  none), or "We cast it for you" — and, in a room whose films have one, the monster's own row. A tap on a slot opens
+ *  its tray under the row (RoomCastTray). Every tap is reported to the page; a tap that would start a written script
+ *  over is asked for twice, the page's own way (`armed`).
+ *  THE CAST RULE (2026-11-30 — the owner: "Cast it from your avatars or we cast it for you … same for monsters"): a
+ *  place nobody is picked for is never "invented" in words — we cast it. What the engine does with it is unchanged. */
 function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
   const [open, setOpen] = useState<number | "monster" | null>(null);
+  const { stars, monster } = casting;
+  const cols = { ["--n" as string]: Math.min(3, Math.max(1, stars.length)) } as CSSProperties;
+  return (
+    <>
+      <div className="fr-cast fr-slots" style={cols}>
+        {stars.map((c, i) => (
+          <button type="button" key={i} data-slot={i} className={`fr-fig fr-slot${open === i ? " on" : ""}${c ? "" : " is-open"}`} aria-expanded={open === i}
+            aria-label={c ? t("{name} — tap to change", { name: c.name }) : t("We cast it for you — tap to pick")} onClick={() => setOpen(open === i ? null : i)}>
+            {c ? (<>
+              {c.spin ? <span className="fr-fig-turn" aria-hidden="true">↻</span> : null}
+              <span className={`fr-fig-pic${c.spin ? "" : " is-flat"}`}>
+                {c.spin ? <RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /> : <img src={c.img} alt={c.name} decoding="async" onError={hide} />}
+              </span>
+              <b>{c.name}</b>
+            </>) : (<>
+              <span className="fr-fig-pic fr-slot-auto" aria-hidden="true"><i>✦</i></span>
+              <b>{t("We cast it for you")}</b>
+            </>)}
+            <small>{t("Tap to change")}</small>
+          </button>
+        ))}
+      </div>
+      {monster ? (
+        <button type="button" data-slot="monster" className={`fr-mon${open === "monster" ? " on" : ""}`} aria-expanded={open === "monster"} onClick={() => setOpen(open === "monster" ? null : "monster")}>
+          <i className="fr-mon-pic" aria-hidden="true">{monster.picked ? <img src={monster.picked.img} alt="" decoding="async" onError={hide} /> : "✦"}</i>
+          <span className="fr-mon-t"><small>{t("The monster")}</small><b>{monster.picked ? monster.picked.name : t("We pick one for you")}</b></span>
+          <span className="fr-mon-go">{t("Tap to change")}</span>
+        </button>
+      ) : null}
+      <RoomCastTray casting={casting} open={open} onClose={() => setOpen(null)} t={t} />
+      <p className="fr-note fr-cast-note">{t("Cast it from your avatars, or we cast it for you.")}</p>
+    </>
+  );
+}
+
+/** THE CAST TRAY — who can stand in a slot, and the monsters: "We cast it for you" first, then the cast. It keeps
+ *  nothing: which tray is open is its caller's (`open`: a slot's number, "monster", or null), and every tap is the
+ *  page's (`casting`). ONE tray for the page: a phase-one room's cast row opens it, and so does a house's hall
+ *  (HorrorHouse.tsx) — the people standing there are the picker. */
+export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasting; open: number | "monster" | null; onClose: () => void; t: T }) {
   const { stars, roster, monster, armed } = casting;
   const at = typeof open === "number" && open < stars.length ? open : null;
   const inSlot = at === null ? null : stars[at];
-  const cols = { ["--n" as string]: Math.min(3, Math.max(1, stars.length)) } as CSSProperties;
   const face = (f: RoomPickFace, o: { on: boolean; arm: boolean; note?: string; tap: () => void }) => (
     <button type="button" key={f.id} data-face={f.id} className={`fr-face${o.on ? " on" : ""}${o.arm ? " is-arm" : ""}`} aria-pressed={o.on} onClick={o.tap}>
       <i className="fr-face-pic"><img src={f.img} alt="" loading="lazy" decoding="async" onError={hide} /></i>
@@ -208,36 +249,11 @@ function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
   );
   return (
     <>
-      <div className="fr-cast fr-slots" style={cols}>
-        {stars.map((c, i) => (
-          <button type="button" key={i} data-slot={i} className={`fr-fig fr-slot${open === i ? " on" : ""}${c ? "" : " is-open"}`} aria-expanded={open === i}
-            aria-label={c ? t("{name} — tap to change", { name: c.name }) : t("We invent them — tap to pick")} onClick={() => setOpen(open === i ? null : i)}>
-            {c ? (<>
-              {c.spin ? <span className="fr-fig-turn" aria-hidden="true">↻</span> : null}
-              <span className={`fr-fig-pic${c.spin ? "" : " is-flat"}`}>
-                {c.spin ? <RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /> : <img src={c.img} alt={c.name} decoding="async" onError={hide} />}
-              </span>
-              <b>{c.name}</b>
-            </>) : (<>
-              <span className="fr-fig-pic fr-slot-auto" aria-hidden="true"><i>✦</i></span>
-              <b>{t("We invent them")}</b>
-            </>)}
-            <small>{t("Tap to change")}</small>
-          </button>
-        ))}
-      </div>
-      {monster ? (
-        <button type="button" data-slot="monster" className={`fr-mon${open === "monster" ? " on" : ""}`} aria-expanded={open === "monster"} onClick={() => setOpen(open === "monster" ? null : "monster")}>
-          <i className="fr-mon-pic" aria-hidden="true">{monster.picked ? <img src={monster.picked.img} alt="" decoding="async" onError={hide} /> : "✦"}</i>
-          <span className="fr-mon-t"><small>{t("The monster")}</small><b>{monster.picked ? monster.picked.name : t("We invent it")}</b></span>
-          <span className="fr-mon-go">{t("Tap to change")}</span>
-        </button>
-      ) : null}
       {at !== null ? (
         <div className="fr-tray" role="group" aria-label={t("Who's in it")}>
-          <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={() => setOpen(null)}>{t("Done")}</button></div>
+          <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={onClose}>{t("Done")}</button></div>
           <div className="fr-faces">
-            {invent({ on: !inSlot, arm: !!inSlot && armed === inSlot.id, label: t("We invent them"), tap: () => casting.onStar(at, null) })}
+            {invent({ on: !inSlot, arm: !!inSlot && armed === inSlot.id, label: t("We cast it for you"), tap: () => casting.onStar(at, null) })}
             {roster.map((f) => {
               const where = stars.findIndex((s) => s?.id === f.id);
               return face(f, { on: where === at, arm: where !== at && armed === f.id, note: where >= 0 && where !== at ? t("in the film") : undefined, tap: () => casting.onStar(at, f.id) });
@@ -248,15 +264,17 @@ function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
       ) : null}
       {open === "monster" && monster ? (
         <div className="fr-tray is-mon" role="group" aria-label={t("The monster")}>
-          <div className="fr-tray-h"><b>{t("It never speaks — the story is about it.")}</b><button type="button" className="fr-tray-x" onClick={() => setOpen(null)}>{t("Done")}</button></div>
+          {/* (in a customer's words — the owner, 2026-11-30, of "We cast the monster for you" beside the monsters' names:
+              "doesn't make sense". The tray asks what its door asks, "Choose your monster"; its first tile is the other
+              half of that sentence, "We pick one for you"; what the monster IS in the film is the small line under.) */}
+          <div className="fr-tray-h"><b>{t("Choose your monster")}<small>{t("It never speaks — the story is about it.")}</small></b><button type="button" className="fr-tray-x" onClick={onClose}>{t("Done")}</button></div>
           <div className="fr-faces">
-            {invent({ on: !monster.picked, arm: armed === "monster:", label: t("We invent it"), tap: () => casting.onMonster(null) })}
+            {invent({ on: !monster.picked, arm: armed === "monster:", label: t("We pick one for you"), tap: () => casting.onMonster(null) })}
             {monster.roster.map((f) => face(f, { on: monster.picked?.id === f.id, arm: armed === `monster:${f.id}`, tap: () => casting.onMonster(f.id) }))}
           </div>
           {armed !== null && armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
         </div>
       ) : null}
-      <p className="fr-note fr-cast-note">{t("Tap anyone to swap them — or let the story invent the cast.")}</p>
     </>
   );
 }
@@ -587,6 +605,7 @@ export const FILM_ROOMS_CSS = `
 .fr .fr-tray{margin-top:10px;padding:8px 12px 12px;background:var(--fr-pop);box-shadow:0 0 0 1px var(--fr-line),0 18px 30px -22px var(--fr-shadow);border-radius:16px;animation:frin .22s ease both;}
 .fr .fr-tray-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;}
 .fr .fr-tray-h b{min-width:0;font-size:13px;font-weight:700;line-height:1.3;}
+.fr .fr-tray-h b small{display:block;margin-top:1px;font-size:11px;font-weight:500;color:var(--fr-dim);}
 .fr .fr-tray-x{flex:none;min-height:44px;min-width:64px;padding:0 16px;border:0;border-radius:99px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;background:var(--fr-mint);color:var(--fr-accent);}
 .fr .fr-faces{display:flex;gap:8px;overflow-x:auto;margin:0 -12px;padding:4px 12px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
 .fr .fr-faces::-webkit-scrollbar{display:none;}
@@ -598,6 +617,9 @@ export const FILM_ROOMS_CSS = `
 .fr .fr-tray.is-mon .fr-face.is-auto .fr-face-pic{background:radial-gradient(circle at 50% 38%,#3A2220,#120B0A 72%);color:#E9A79C;}
 .fr .fr-face b{display:block;margin-top:5px;font-size:10.5px;font-weight:700;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fr .fr-face small{display:block;margin-top:1px;font-size:9.5px;color:var(--fr-dim);}
+/* ("We cast it for you" / "We pick one for you" are sentences, not names: they take the lines they need) */
+.fr .fr-face.is-auto{flex-basis:94px;}
+.fr .fr-face.is-auto b,.fr .fr-slot.is-open b{white-space:normal;overflow:visible;text-overflow:clip;}
 .fr .fr-warn{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:10px;background:var(--fr-gold);color:var(--fr-goldink);font-weight:600;}
 .fr .fr-sum{margin:20px 16px 0;font-size:13px;font-weight:600;line-height:1.4;color:var(--fr-ink);}
 .fr .fr-sum + .fr-start{margin-top:10px;}

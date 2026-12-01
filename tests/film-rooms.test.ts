@@ -206,13 +206,22 @@ test("every room has a picture, a line and three starters — and every word of 
     if (w !== "How it's told" && w !== "Pick the drawing style") assert.ok(view.includes(`t(${JSON.stringify(w)}`), `the view says ${w} through t()`);
   }
   // PHASE ONE's words (2026-11-29): the view's, and the one the page says in the line above Start
-  for (const w of ["≈ {n} tokens / second", "We invent them", "{name} — tap to change", "We invent them — tap to pick", "Swap {name}", "Pick who plays them", "in the film",
-    "Tap anyone to swap them — or let the story invent the cast.", "Or film it as found footage", "Looks caught on a real camera. Opens its own maker.",
-    "Tap to change", "Done", "The monster", "We invent it", "It never speaks — the story is about it.", "That starts your script over — tap it again to go ahead.", "free while we finish films"]) {
+  // (2026-11-30, THE CAST RULE — the owner: "Cast it from your avatars or we cast it for you … same for monsters": a
+  //  place nobody is picked for is said as cast by us — never "We invent them", "We invent it", "a monster we invent")
+  for (const w of ["≈ {n} tokens / second", "We cast it for you", "{name} — tap to change", "We cast it for you — tap to pick", "Swap {name}", "Pick who plays them", "in the film",
+    "Cast it from your avatars, or we cast it for you.", "Or film it as found footage", "Looks caught on a real camera. Opens its own maker.",
+    // (2026-11-30, the repair pass: the monster's row and its tray say "We pick one for you" under "Choose your
+    //  monster" — the owner, of "We cast the monster for you" beside the monsters' names: "doesn't make sense")
+    "Tap to change", "Done", "The monster", "We pick one for you", "Choose your monster", "It never speaks — the story is about it.", "That starts your script over — tap it again to go ahead.", "free while we finish films"]) {
     said(w);
     assert.ok(view.includes(`t(${JSON.stringify(w)}`), `the view says ${w} through t()`);
   }
-  for (const w of ["we invent the cast", "and a monster we invent", "and {name}"]) { said(w); assert.ok(ui.includes(`t(${JSON.stringify(w)}`), `the page says ${w} through t()`); }
+  assert.ok(!view.includes('t("We cast the monster for you")') && !dict.includes('"We cast the monster for you"'), "the phrase he threw out is gone from the view and the dictionary");
+  for (const w of ["We invent them", "We invent it", "let the story invent", "we invent"]) assert.ok(!view.includes(w), `the view never says "${w}"`);
+  // (2026-11-30, that evening — the owner: "'We cast the monster for you' doesn't make sense": the line above Start says
+  //  a monster nobody picked as "vs. a monster we pick")
+  for (const w of ["a cast we pick for you", "vs. {name}", "vs. a monster we pick"]) { said(w); assert.ok(ui.includes(`t(${JSON.stringify(w)}`), `the page says ${w} through t()`); }
+  assert.ok(!ui.includes("vs. a monster we cast for you") && !dict.includes("vs. a monster we cast for you"));
   for (const d of ["es", "fr", "de", "zh", "ur"]) assert.ok(dict.includes(`const ${d}: Record<string, string> = {`), d);
   // "Only in {room}" keeps its placeholder in every language
   const only = dict.split("\n").filter((l) => l.startsWith('  "Only in {room}": '));
@@ -378,7 +387,9 @@ test("PHASE ONE: a dark room's builder is dark for that visit — and the member
   assert.ok(ui.includes("const [fromRoom, setFromRoom] = useState<string | null>(null);"));
   assert.ok(ui.includes("setFromRoom(room ? room.key : null);"));
   assert.ok(ui.includes("useEffect(() => { if (!entered && anim !== \"in\") setFromRoom(null); }, [entered]);"));
-  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : theme;"), 1);
+  // (2026-11-30: …and while a HOUSE is open — a phase-one room that runs dark, drawn as the whole page — the look is the
+  //  dark too, by the same switch: tests/film-room-house.test.ts. Everywhere else outside a builder it is the theme.)
+  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house ? \"dark\" : theme;"), 1);
   // …and it is the Movie Maker's existing dark, mounted the one way it always was — nothing restyled, no new sheet
   assert.equal(count(ui, "<div className={`fs-wrap${look === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={look}>"), 1);
   assert.equal(count(ui, "{look === \"dark\" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}"), 1);
@@ -449,7 +460,8 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   assert.ok(ui.includes("className={`mm-card${storyCard === \"genre\" ? \" on\" : \"\"}${storyDone.genre ? \" done\" : \"\"}`} aria-expanded={storyCard === \"genre\"} onClick={() => tapStory(\"genre\")}>"));
   assert.ok(ui.includes("${storyDone.cast ? \" done\" : \"\"}${castNudge && castLit ? \" is-new\" : \"\"}`} onClick={() => tapStory(\"cast\")}>"));
   // the line above Start reads the same state back
-  assert.ok(ui.includes("pickedStars.length ? pickedStars.map((r) => r.name).join(\" & \") : t(\"we invent the cast\"),"));
+  assert.ok(ui.includes("{ stars: pickedStars.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}) },"));
+  assert.ok(ui.includes("{ open: t(\"a cast we pick for you\"), vs: (name) => t(\"vs. {name}\", { name }), vsOpen: t(\"vs. a monster we pick\"), bothOpen: t(\"we pick the cast and the monster\") },"));
   assert.ok(ui.includes("casting={roomCasting} summary={roomSummary} t={t} />"));
 });
 
@@ -458,14 +470,19 @@ test("PHASE ONE, the view: slots that swap, the story's own cast first, found fo
   // a slot each: a button; the one in it turning where they have a kit, their portrait where they have none
   assert.ok(pick.includes("{stars.map((c, i) => (") && pick.includes('<button type="button" key={i} data-slot={i} className={`fr-fig fr-slot'));
   assert.ok(pick.includes("{c.spin ? <RoomFigure spin={c.spin} name={c.name} at={(i * 20) % c.spin.n} /> : <img src={c.img} alt={c.name} decoding=\"async\" onError={hide} />}"));
-  // "We invent them" is what an empty slot says — and the FIRST thing its tray offers; the cast after it
-  assert.ok(pick.includes('<b>{t("We invent them")}</b>'));
+  // "We cast it for you" is what an empty slot says — and the FIRST thing its tray offers; the cast after it
+  // (the tray is its own piece, RoomCastTray — the one tray a room's row and a house's hall both open)
+  assert.ok(pick.includes('<b>{t("We cast it for you")}</b>'));
+  assert.ok(pick.includes("<RoomCastTray casting={casting} open={open} onClose={() => setOpen(null)} t={t} />"));
+  assert.ok(pick.includes("export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasting; open: number | \"monster\" | null; onClose: () => void; t: T }) {"));
   const tray = pick.slice(pick.indexOf('<div className="fr-tray" role="group"'), pick.indexOf('{open === "monster" && monster ? ('));
-  assert.ok(tray.indexOf('label: t("We invent them"), tap: () => casting.onStar(at, null)') > 0 && tray.indexOf('label: t("We invent them")') < tray.indexOf("{roster.map((f) => {"));
+  assert.ok(tray.indexOf('label: t("We cast it for you"), tap: () => casting.onStar(at, null)') > 0 && tray.indexOf('label: t("We cast it for you")') < tray.indexOf("{roster.map((f) => {"));
   assert.ok(tray.includes("tap: () => casting.onStar(at, f.id) });"));
-  // the monster's own row, only where the page says the film has one — "We invent it" first
-  assert.ok(pick.includes("{monster ? (") && pick.includes('<b>{monster.picked ? monster.picked.name : t("We invent it")}</b>'));
-  assert.ok(pick.includes('label: t("We invent it"), tap: () => casting.onMonster(null) })'));
+  // the monster's own row, only where the page says the film has one — "We pick one for you" first, under the tray's
+  // own question, "Choose your monster" (what the monster IS in the film is the small line under it)
+  assert.ok(pick.includes("{monster ? (") && pick.includes('<b>{monster.picked ? monster.picked.name : t("We pick one for you")}</b>'));
+  assert.ok(pick.includes('label: t("We pick one for you"), tap: () => casting.onMonster(null) })'));
+  assert.ok(pick.includes('<div className="fr-tray-h"><b>{t("Choose your monster")}<small>{t("It never speaks — the story is about it.")}</small></b>'));
   // a tap that would start a script over says so, the page's own words
   assert.equal(count(pick, 't("That starts your script over — tap it again to go ahead.")'), 2);
   // it reports taps and keeps nothing of the cast

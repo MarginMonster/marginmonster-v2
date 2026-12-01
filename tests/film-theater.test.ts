@@ -153,7 +153,9 @@ test("the theater is the DARK theme's, and only this page's: mounted while the t
   // (2026-11-29: the mark is the page's LOOK — the member's theme everywhere, except in a builder entered from a dark room
   //  — Horror's — which is dark for that visit: film-rooms.ts → builderLook, tests/film-rooms.test.ts. On the home, in a
   //  room, and in every builder not entered from a dark room, `look` IS `theme`.)
-  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : theme;"), 1);
+  // (2026-11-30: …and while a HOUSE is open — Horror's hub, the whole page — the look is the dark too:
+  //  film-rooms.ts → isHouse, tests/film-room-house.test.ts.)
+  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house ? \"dark\" : theme;"), 1);
   assert.equal(count(ui, "<div className={`fs-wrap${look === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={look}>"), 1);
   // the theater's stylesheet is mounted by this page, and only in the dark: in the light theme not one of
   // its rules is on the page — the shell's included — so the light Movie Maker is the cream page it was.

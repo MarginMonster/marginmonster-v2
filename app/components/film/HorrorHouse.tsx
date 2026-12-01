@@ -1,0 +1,1506 @@
+/* THE HOUSE — a room that is phase one AND dark, drawn as the hub its owner picked (lib/film-rooms.ts → HOUSE_ROOMS,
+ * isHouse; Horror is the pilot).
+ *
+ * The owner, 2026-11-30, of mock-up B (public/_preview-horror-hub-b.html, "The House"): "I like this one, it just needs
+ * further polished and built from." And of what to build from it:
+ *   "we need to make a general rule for these films (Cast it from your avatars or we cast it for you) same for monsters"
+ *   "For monster in the back make it one of the monsters from avatars (custom or stock) and make it cycle through"
+ *   "add the slider for length"   ·   "features … floating around within the room or under the feet of the cast avatars"
+ *   "needs to look better and alive, mouse hover over films needs to make them come to life, i want it to be interactive"
+ * And before it, of the plain room: "after clicking horror it doesn't feel much like a hub", "on desktop the room is
+ * smaller than the page view", "it needs to say GOD DAMN when you enter it".
+ *
+ * And that evening, of the hall drawn in CSS: "I think we can do better on the overall room layout and try a realism
+ * one, this one is pretty cartoony … the floating texts around the room kinda look a little booty, found footage thing
+ * doesn't make sense or understandable to customer, 'howl? We cast the monster for you' doesn't make sense. Seriously
+ * make this BANG BANG BANG BANG."
+ *
+ * WHAT IT IS. Left: THE HALL IS A PHOTOGRAPH (lib/film-rooms.ts → HOUSE_SETS; a silent loop of the same frame plays
+ * over it where there is one). It is one fixed-ratio PLATE scaled to cover the hall — centred, like object-fit: cover —
+ * and everything in the hall is placed IN PERCENT OF THE PLATE, so it stays glued to the picture at every size: the
+ * room's name is ONE word, flat to the screen, across the top of the hall — lit by the bulb, which hangs in front of
+ * it; the CAST stand on the carpet, graded into the light, a mark of light and their name on a pill of dark glass at
+ * their feet (they ARE the picker — a tap opens the page's own cast tray, FilmRooms.tsx → RoomCastTray); a real MONSTER
+ * of the page's cast stands inside the far doorway and, while none is picked, the light cuts from one to the next; the
+ * room's WINGS are the hall's own doors ("Caught on camera" on the left door, the member's films on the shelf), each
+ * said by a HOTSPOT — a small marker on the thing and its words straight on the photograph. The hall carries the name,
+ * the cast and their names, and three hotspots — the door's, the monster's, the shelf's — and no tag of the film's
+ * settings. Right: THE STUDIO — the maker, every control the phase-one room had, once each.
+ *
+ * And of the photoreal hall, 2026-12-01 (he kept the hall, the cast, the monster in the doorway and the entrance):
+ *   "Horror looks like Hor ror, I liked the previous text style better, the character name tags look boof, and the
+ *    text boxes look out of place."
+ * So: the name is the flat, heavy, cream-and-red word it was before the photograph (not a projection on the ceiling in
+ * two halves); the brass plates in the floor are light pills of glass; the three plaques are hotspots with no box.
+ *
+ * NOTHING IS MADE, PRICED, SPENT OR KEPT HERE. Like FilmRooms.tsx this file draws and reports taps: the idea, the pick,
+ * the cast, the length, the shape, the total and what Start does are the page's (routes/web.film.tsx) — the builder's
+ * own state behind the builder's own handlers. What it holds itself is only what is on show: which wing is open, which
+ * tray, which thing the pointer is over, and the beat of the light.
+ *
+ * MOTION. One light: `--fh-lit` (1 = on) on the root; the hall's dark, the bulb's glow, the name, the light on the
+ * cast and the glow on the studio all read it. The entrance is CSS keyframes off one class (`is-arriving`, on the
+ * markup the server sends), about 1.7 s: black → BANG · BANG · BANG, three hard white strobes of the hall (in the
+ * second something stands in the doorway; in the third it is mid-lunge, filling the hall) → black → the bulb snaps on,
+ * over-exposed, and settles → the name hits → the cast drop in, one-two. Then it is ALIVE: the loop's own bulb, dust
+ * in its light, the red light under the left door breathing, a pointer that moves the plate a few pixels and the cast
+ * a few more (depth), a monster that turns to watch it — and, every twenty to forty seconds, half a second of dark in
+ * which the thing is one step closer, and back in its doorway when the light returns. The page is whole without any
+ * of it — every rule's resting state is the finished room — and it never holds a tap back. Pointer effects only where
+ * there is a pointer that hovers; nothing is drawn again by React for a frame (CSS variables and refs); no loop runs
+ * while the tab is hidden (requestAnimationFrame does not fire there, the timers check, the plate's loop is paused);
+ * and under "reduce motion" (or `still`, for a photograph) nothing moves at all: no entrance, no loop, no cycling —
+ * the first monster stands in the doorway — no clip plays.
+ *
+ * The look is its own (class prefix fh-, FILM_HOUSE_CSS). It leans on two of the app's sheets and restyles neither:
+ * the cast tray is the room's (fr-, inside a `.fr.is-dark` box), the Length slider is the film kit's (fk-, given the
+ * hall's dark here and nowhere else). */
+
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, MouseEvent } from "react";
+import type { FilmRoom as Room, RoomFilm } from "../../lib/film-rooms";
+import { HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, monsterAt } from "../../lib/film-rooms";
+import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
+import { RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomShape } from "./FilmRooms";
+import { spinFrame, type Spin } from "../../lib/presenter-kits";
+import { nearestLoaded } from "../../lib/spin-frames";
+import { lengthEnergy } from "../../lib/length-energy";
+
+type T = (source: string, params?: Record<string, string | number>) => string;
+type Wing = "studio" | "ff" | "films";
+type Tray = { slot: number | "monster"; from: "hall" | "studio" } | null;
+
+const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
+const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
+const prefersLess = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** THE PLATE: the photograph the hall IS — and over it, where there is one, the same frame as a silent loop (the bulb
+ *  sways and flickers, dust drifts). The loop is only ever a layer on the photograph: until it plays, if it is not
+ *  there at all (its file may come later), or under less motion (`calm`: it is not even asked for), the photograph
+ *  alone is the hall. It stops while the tab is hidden, and while the hall is scrolled off the screen (`asleep`). A
+ *  picture, not a control.
+ *  The loop is asked for only once the BROWSER has said it wants motion (`ready`): the server's page, and the first one
+ *  drawn, are the photograph alone — so under "reduce motion" the film is never even fetched. */
+function HallPlate({ still, loop, calm, asleep = false }: { still: string; loop?: string | null; calm: boolean; asleep?: boolean }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { if (!prefersLess()) setReady(true); }, []);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || calm) return;
+    v.muted = true;
+    const go = () => {
+      if (document.hidden || asleep) { v.pause(); return; }
+      const p = v.play();
+      if (p && typeof p.catch === "function") p.catch(() => { /* a browser that will not play it shows the photograph */ });
+    };
+    go();
+    document.addEventListener("visibilitychange", go);
+    return () => { document.removeEventListener("visibilitychange", go); v.pause(); };
+  }, [calm, loop, ready, asleep]);
+  return (
+    <>
+      <img className="fh-set-pic" src={still} alt="" decoding="async" draggable={false} />
+      {loop && ready && !calm ? (
+        <video ref={ref} className="fh-set-vid" src={loop} poster={still} muted loop playsInline preload="metadata" tabIndex={-1} aria-hidden="true" disablePictureInPicture
+          onPlaying={(e) => e.currentTarget.classList.add("is-live")} onError={(e) => { e.currentTarget.style.display = "none"; }} />
+      ) : null}
+    </>
+  );
+}
+
+/** A film-like thing: its poster, and its clip faded in while it is LIVE (the pointer is over it, it has the keyboard,
+ *  or — on a phone — it is the one picked and on screen). Muted, looping, inline; nothing is fetched until it first
+ *  plays (preload none, and no `poster` on the video: that would be fetched at once); when it stops it is the poster
+ *  again. It is a picture, not a control: taps go to what it sits in. */
+function HouseClip({ src, poster, live, calm }: { src: string; poster?: string | null; live: boolean; calm: boolean }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (!live || calm) { v.pause(); return; }
+    v.muted = true;
+    const p = v.play();
+    if (p && typeof p.catch === "function") p.catch(() => { /* a browser that will not play it shows the poster */ });
+    return () => v.pause();
+  }, [live, calm, src]);
+  return (
+    <>
+      {poster ? <img className="fh-clip-still" src={poster} alt="" loading="lazy" decoding="async" onError={hide} /> : null}
+      <video ref={ref} className="fh-clip" src={src} muted loop playsInline preload="none" tabIndex={-1} aria-hidden="true" disablePictureInPicture
+        onPlaying={(e) => e.currentTarget.classList.add("is-live")} onPause={(e) => e.currentTarget.classList.remove("is-live")} onError={(e) => { e.currentTarget.style.display = "none"; }} />
+    </>
+  );
+}
+
+/** How far either side of where it stands a figure's frames are fetched: enough to sway, to glance down the hall, to
+ *  turn and face you — a sixth of the turn, never the whole kit. */
+const FIG_SPAN = 7;
+/** ONE OF THE CAST, STANDING IN THE HALL: their kit's own figure (lib/presenter-kits.ts), a few frames either side of
+ *  the angle they stand at. It breathes (a slow sway of a frame or two), turns to face you while the pointer is on it
+ *  (`hot`), and glances down the hall when the light cuts (`nudge` counts the cuts). `calm`: it stands still, and no
+ *  other frame is fetched. `asleep` (the hall is scrolled off the screen): it stands still until it is seen again.
+ *  GRADED INTO THE PHOTOGRAPH: the frame is drawn twice — once in the hall's shadow (dark, a touch of green), and over
+ *  it once in the bulb's light (warm), let through only on the side the bulb is on. The second goes out with the bulb. */
+function HallFigure({ spin, name, base, hot, nudge, calm, asleep = false }: { spin: Spin; name: string; base: number; hot: boolean; nudge: number; calm: boolean; asleep?: boolean }) {
+  const ref = useRef<HTMLImageElement | null>(null);
+  const lit = useRef<HTMLImageElement | null>(null);
+  const goal = useRef(0);
+  useEffect(() => { goal.current = hot ? -base : 0; }, [hot, base]);
+  useEffect(() => {
+    if (!nudge || hot) return;
+    goal.current = base * 1.7;
+    const id = window.setTimeout(() => { goal.current = 0; }, 1300);
+    return () => window.clearTimeout(id);
+  }, [nudge]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (calm || asleep || typeof window === "undefined") return;
+    let alive = true;
+    const n = spin.n;
+    const at = (i: number) => ((Math.round(i) % n) + n) % n;
+    const loaded: (HTMLImageElement | null)[] = new Array(n).fill(null);
+    const want: number[] = [];
+    for (let d = 0; d <= FIG_SPAN; d++) { want.push(at(base + d)); if (d) want.push(at(base - d)); }
+    let next = 0;
+    const pump = () => {
+      if (!alive || next >= want.length) return;
+      const i = want[next++];
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => { if (alive) loaded[i] = img; pump(); };
+      img.onerror = () => pump();
+      img.src = spinFrame(spin, i);
+    };
+    for (let k = 0; k < 3; k++) pump();
+    let raf = 0;
+    let shown = -1;
+    let turn = 0;
+    let last = 0;
+    const t0 = performance.now();
+    const phase = (Math.abs(base) * 1.9 + n * 0.13) % 6;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < 70) return; // (about fourteen pictures a second is all a standing figure needs)
+      last = now;
+      turn += (goal.current - turn) * 0.24;
+      const i = nearestLoaded(base + Math.sin((now - t0) / 2600 + phase) * 1.5 + turn, loaded, n);
+      if (i >= 0 && i !== shown && ref.current) { shown = i; const src = spinFrame(spin, i); ref.current.src = src; if (lit.current) lit.current.src = src; }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { alive = false; cancelAnimationFrame(raf); };
+  }, [spin.base, spin.q, spin.n, base, calm, asleep]);
+  // (decoded BEFORE they are painted, never after: a frame that is swapped in and decoded a moment later is a figure
+  //  that blinks out of the hall — seen, photographing the hall alive)
+  return (
+    <>
+      <img ref={ref} className="fh-fig-pic" src={spinFrame(spin, base)} alt={name} draggable={false} decoding="sync" onError={hide} />
+      <img ref={lit} className="fh-fig-lit" src={spinFrame(spin, base)} alt="" aria-hidden="true" draggable={false} decoding="sync" onError={hide} />
+    </>
+  );
+}
+
+/** Dust in the bulb's light: where each mote hangs (in percent of the plate — under the bulb, down to the cast's
+ *  shoulders), how big it is and where it drifts. Drawn from one seed, so the server and the browser draw the same. */
+const MOTES: ReadonlyArray<CSSProperties> = (() => {
+  let seed = 23;
+  const r = (a: number, b: number) => a + ((seed = (seed * 16807) % 2147483647) / 2147483647) * (b - a);
+  return Array.from({ length: 16 }, () => ({
+    ["--x" as string]: `${r(31, 69).toFixed(1)}%`, ["--y" as string]: `${r(27, 62).toFixed(1)}%`, ["--mx" as string]: `${r(-3, 3).toFixed(1)}cqw`, ["--my" as string]: `${r(-5, 2.5).toFixed(1)}cqw`,
+    ["--s" as string]: r(0.5, 1.5).toFixed(2), ["--d" as string]: `${r(9, 17).toFixed(1)}s`, ["--dl" as string]: `-${r(0, 14).toFixed(1)}s`,
+  }));
+})();
+
+/** Somebody standing where nobody is picked yet (a slot we cast), and the thing the knocks show. */
+const BODY = "M50 40C36 40 25 46 22 58L16 120C15 126 24 128 26 122L33 76 35 124 31 266C31 274 43 275 45 268L50 180 55 268C57 275 69 274 69 266L65 124 67 76 74 122C76 128 85 126 84 120L78 58C75 46 64 40 50 40Z";
+/** A standing figure in the hall's shadow, lit a little from above: the body under the portrait of somebody who has no
+ *  kit — and, with a `head`, a place we cast where the page has no stock figure to stand in it. */
+const ghost = (head: boolean) => (
+  <svg className="fh-fig-pic fh-fig-ghost" viewBox="0 0 100 280" aria-hidden="true">
+    <defs><linearGradient id="fh-ghost-lit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b4f42" /><stop offset=".3" stopColor="#0c1711" /><stop offset="1" stopColor="#050a07" /></linearGradient></defs>
+    {head ? <circle cx="50" cy="22" r="15" fill="url(#fh-ghost-lit)" /> : null}
+    <path d={BODY} fill="url(#fh-ghost-lit)" />
+  </svg>
+);
+const IT = (
+  <>
+    <g fill="currentColor"><ellipse cx="61" cy="19" rx="10.5" ry="13.5" transform="rotate(8 61 19)" /><path d="M52 30h16l5 9c9 2 15 5 19 10l-8 22-5 44H41l-5-44-8-22c4-5 10-8 19-10z" /></g>
+    <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"><path strokeWidth="8" d="M32 52 20 104 16 148" /><path strokeWidth="8" d="M88 52 100 104 104 148" /><path strokeWidth="9" d="M50 112 46 158 48 200" /><path strokeWidth="9" d="M70 112 74 158 72 200" /><path strokeWidth="2.6" d="M16 148 9 168M16 148 15 171M16 148 21 169M104 148 111 168M104 148 105 171M104 148 99 169" /></g>
+    <circle className="fh-it-eye" cx="57.6" cy="18" r="1.9" /><circle className="fh-it-eye" cx="65.4" cy="19" r="1.9" />
+  </>
+);
+const SWAP = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" d="M13.5 6.5A5.6 5.6 0 0 0 3 5.5M2.5 9.5A5.6 5.6 0 0 0 13 10.5M13.5 2.5v4h-4M2.5 13.5v-4h4" /></svg>;
+const PLUS = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" d="M8 3v10M3 8h10" /></svg>;
+const PLAY = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.5 1.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z" /></svg>;
+const SPARK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0l1.7 5.1a1.9 1.9 0 0 0 1.2 1.2L16 8l-5.1 1.7a1.9 1.9 0 0 0-1.2 1.2L8 16l-1.7-5.1a1.9 1.9 0 0 0-1.2-1.2L0 8l5.1-1.7a1.9 1.9 0 0 0 1.2-1.2z" /></svg>;
+const CHECK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="M3 8.5l3.2 3.2L13 4.8" /></svg>;
+
+/** Where the cast stand: the first two either side of the runner, a third further down the hall. `turn` is the angle
+ *  they stand at, in frames of their kit — a little toward the middle. */
+const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: -2 }] as const;
+
+export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, casting, summary, t }: {
+  room: Room;
+  /** a builder is opening: the house steps back */
+  away?: boolean;
+  /** walked in from the lobby (or by a link): the entrance plays. False when the room is come back to from its builder. */
+  arrive?: boolean;
+  /** hold the resting state — nothing moves (a photograph; it is also what "reduce motion" gets) */
+  still?: boolean;
+  /** the idea — the page's own, the very one the builder's box shows */
+  topic: string;
+  ideaMax: number;
+  onTopic: (v: string) => void;
+  /** the telling picked: an option's key */
+  pick: string | null;
+  onPick: (key: string) => void;
+  starters: ReadonlyArray<string>;
+  /** a look at the stock cast — what stands in the hall while the builder is not yet this room's film (no `casting`) */
+  cast: ReadonlyArray<RoomFace>;
+  /** every monster the page's cast has — stock and the member's own: what stands in the far doorway */
+  monsters: ReadonlyArray<RoomPickFace>;
+  /** the member's newest films of this room (lib/film-rooms.ts → shelfFilms) */
+  films: ReadonlyArray<RoomFilm>;
+  stillOf: (media: string) => string;
+  onBack: () => void;
+  onStart: () => void;
+  /** a camera's link is being followed: hand the idea over (the page's own handoff) */
+  onCamera: () => void;
+  rates?: Readonly<Record<string, number>> | null;
+  ratesFree?: boolean;
+  samples?: Readonly<Record<string, RoomSampleClip>> | null;
+  /** the builder's own Length slider, on the builder's own length */
+  length?: Omit<LengthSliderProps, "t"> | null;
+  lengthNote?: string;
+  shape?: RoomShape | null;
+  total?: string;
+  surprise?: { armed: boolean; onTap: () => void } | null;
+  /** the cast, picked here — the page's own cast state and taps */
+  casting?: RoomCasting | null;
+  summary?: string;
+  t: T;
+}) {
+  const root = useRef<HTMLDivElement | null>(null);
+  const hall = useRef<HTMLElement | null>(null);
+  const [wing, setWing] = useState<Wing>("studio");
+  const [tray, setTray] = useState<Tray>(null);
+  /** what the pointer is over, or what has the keyboard: "tell:<key>", "cam:<key>", "film:<id>", "door:<wing>", "fig:<n>" */
+  const [hot, setHot] = useState<string | null>(null);
+  const [beat, setBeat] = useState(0);
+  const [arriving, setArriving] = useState(arrive && !still);
+  /** what the browser says of itself — asked once it is a browser (the server's page and the first one drawn are the same) */
+  const [less, setLess] = useState(false);
+  const [hovers, setHovers] = useState(false);
+  const [tellsSeen, setTellsSeen] = useState(false);
+  /** the hall is on the screen (a phone scrolled down to the studio has it above the screen: nothing in it runs then) */
+  const [hallSeen, setHallSeen] = useState(true);
+  const calm = still || less;
+  const flick = useRef<(seq: ReadonlyArray<readonly [number, number]>) => void>(() => {});
+
+  const stars = casting?.stars ?? null;
+  const monsterRow = casting?.monster ?? null;
+  const pickedMonster = monsterRow?.picked ?? null;
+  const cycling = !pickedMonster && monsters.length > 1 && !calm;
+  const shownAt = pickedMonster ? -1 : monsterAt(monsters.length, calm ? 0 : beat);
+  const shown: RoomPickFace | null = pickedMonster || (shownAt >= 0 ? monsters[shownAt] : null);
+  const nextUp = cycling ? monsters[monsterAt(monsters.length, beat + 1)] : null;
+  const cams = room.cameras;
+  const houseCam = cams.find((c) => c.key === "house") || cams[0] || null;
+  const picks = room.options.map((op) => ({ key: op.key, name: op.name, short: op.short, tag: op.key === "told" ? op.tag || "" : "", pic: stillOf(op.media) }));
+  // THE SET: the photograph the hall is, its loop, and what its shelf is called (lib/film-rooms.ts → HOUSE_SETS)
+  const set = HOUSE_SETS[room.key] || HOUSE_SETS.horror;
+  const newest = films[0] || null;
+  const name = t(room.name);
+  // (how many letters the name has: the sheet sizes the name by it, so the one word spans the hall whatever it is)
+  const letters = [...name];
+  // (the slider's own colour for the stop it is on — lib/length-energy.ts: the bulb takes a little of it)
+  const stops = length?.stops?.length ? length.stops : null;
+  let stopAt = 0;
+  if (stops && length) stops.forEach((s, i) => { if (Math.abs(s - length.value) < Math.abs(stops[stopAt] - length.value)) stopAt = i; });
+  const nrg = stops ? lengthEnergy(stopAt, stops.length) : null;
+
+  // WHAT THE BROWSER SAYS: less motion, a pointer that hovers
+  useEffect(() => {
+    setLess(prefersLess());
+    setHovers(!!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches);
+  }, []);
+  // THE ENTRANCE is over when its last keyframe is (the class is taken off so nothing drawn later plays it), and any
+  // tap or key gets it out of the way at once
+  useEffect(() => {
+    if (!arriving) return;
+    if (prefersLess()) { setArriving(false); return; }
+    const done = () => setArriving(false);
+    const id = window.setTimeout(done, 2100);
+    window.addEventListener("pointerdown", done, true);
+    window.addEventListener("keydown", done, true);
+    return () => { window.clearTimeout(id); window.removeEventListener("pointerdown", done, true); window.removeEventListener("keydown", done, true); };
+  }, [arriving]);
+  // WHERE THE HOUSE STANDS ON THE PAGE: how far down it starts (the shell's header) and how far in (the shell's
+  // gutters) — measured, so the hall is exactly the screen that is left and runs edge to edge whatever the shell's are
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof window === "undefined") return;
+    const fit = () => {
+      const box = el.parentElement?.getBoundingClientRect();
+      const me = el.getBoundingClientRect();
+      el.style.setProperty("--fh-top", `${Math.max(0, Math.ceil(me.top + window.scrollY))}px`);
+      if (box) {
+        el.style.setProperty("--fh-gl", `${Math.max(0, Math.round(box.left))}px`);
+        el.style.setProperty("--fh-gr", `${Math.max(0, Math.round(document.documentElement.clientWidth - box.right))}px`);
+      }
+    };
+    fit();
+    // (…and again whenever what stands above it changes its height: the shell's header settles once its font is in)
+    const watch = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+    watch?.observe(document.body);
+    // (a phone: Start waits under the screen while the hall has it, and slides up once the studio is scrolled to)
+    // (a mark of its own, not a class: the class list is React's, and is written again whenever the house is drawn)
+    const hero = () => el.toggleAttribute("data-hero", window.innerWidth < 1024 && window.scrollY < 24);
+    hero();
+    window.addEventListener("resize", fit);
+    window.addEventListener("resize", hero);
+    window.addEventListener("scroll", hero, { passive: true });
+    return () => { watch?.disconnect(); window.removeEventListener("resize", fit); window.removeEventListener("resize", hero); window.removeEventListener("scroll", hero); };
+  }, []);
+  // THE ONE BULB: a flicker is a few values of --fh-lit one after another, then on again. Now and then it does it by itself.
+  useEffect(() => {
+    const el = root.current;
+    if (!el || calm) return;
+    let ids: number[] = [];
+    const light = (v: number) => el.style.setProperty("--fh-lit", String(v));
+    // (`data-near`: the thing is out of its doorway, one step closer — a mark of its own, as `data-hero` is, never a class)
+    const run = (seq: ReadonlyArray<readonly [number, number]>) => {
+      ids.forEach((id) => window.clearTimeout(id));
+      ids = [];
+      el.removeAttribute("data-near");
+      let at = 0;
+      for (const [v, ms] of seq) { ids.push(window.setTimeout(() => light(v), at)); at += ms; }
+      ids.push(window.setTimeout(() => light(1), at));
+    };
+    flick.current = run;
+    let idle = 0;
+    const again = () => {
+      idle = window.setTimeout(() => {
+        if (!document.hidden) run(Math.random() > 0.35 ? [[0.25, 55], [1, 75], [0.1, 45]] : [[0.5, 420], [1, 60], [0.2, 50]]);
+        again();
+      }, 7000 + Math.random() * 6500);
+    };
+    again();
+    // NOW AND THEN THE LIGHT GOES OUT for half a second — and in what is left of it the thing is one step closer, out
+    // of its doorway. When the light returns it is back where it was. (Never on the way in; never in a hidden tab.)
+    let dark = 0;
+    const blackout = () => {
+      dark = window.setTimeout(() => {
+        if (!document.hidden && !el.classList.contains("is-arriving")) {
+          run([[0.02, 170], [0.34, 120], [0.02, 190]]);
+          ids.push(window.setTimeout(() => el.setAttribute("data-near", ""), 140));
+          ids.push(window.setTimeout(() => el.removeAttribute("data-near"), 450));
+        }
+        blackout();
+      }, 20000 + Math.random() * 20000);
+    };
+    blackout();
+    return () => { ids.forEach((id) => window.clearTimeout(id)); window.clearTimeout(idle); window.clearTimeout(dark); flick.current = () => {}; el.removeAttribute("data-near"); light(1); };
+  }, [calm]);
+  // THE MONSTER IN THE DOORWAY CYCLES while none is picked: a hard cut — the bulb stutters, the doorway is empty for a
+  // blink (`data-cut`), and when the light is steady another one is standing there. The swap hides in the DOORWAY's own
+  // dark: the hall only flickers, so nothing a customer is reading (a door's words, a name) goes out with it —
+  // the whole hall goes dark only in the rare blackout above.
+  useEffect(() => {
+    if (!cycling) return;
+    let cutId = 0, backId = 0;
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      const el = root.current;
+      flick.current([[0.5, 150], [1, 70], [0.62, 50]]);
+      el?.setAttribute("data-cut", "");
+      cutId = window.setTimeout(() => setBeat((b) => b + 1), 90);
+      backId = window.setTimeout(() => el?.removeAttribute("data-cut"), 200);
+    }, MONSTER_BEAT_MS);
+    return () => { window.clearInterval(id); window.clearTimeout(cutId); window.clearTimeout(backId); root.current?.removeAttribute("data-cut"); };
+  }, [cycling]);
+  // THE HALL, OFF THE SCREEN (a phone, scrolled down to the studio): its loop stops and its people stand still
+  useEffect(() => {
+    const el = hall.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((seen) => setHallSeen(!!seen[seen.length - 1]?.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  // A NEW TELLING, OR A NEW FACE IN THE HALL: a quick cut of the light (never on the way in)
+  const castKey = `${pick}|${(stars || []).map((s) => s?.id || "").join(",")}|${pickedMonster?.id || ""}`;
+  const lastCast = useRef(castKey);
+  useEffect(() => {
+    if (lastCast.current === castKey) return;
+    lastCast.current = castKey;
+    flick.current([[0.12, 70], [1, 60], [0.3, 40]]);
+  }, [castKey]);
+  // THE POINTER: the plate moves a few pixels against it, the cast a few more, the name least (depth — all three read
+  // --fh-px / --fh-py), and the thing in the doorway turns to watch it. Only where a pointer hovers; eased in a frame
+  // loop that stops as soon as it has caught up; nothing is drawn again by React for it.
+  const monPic = useRef<HTMLImageElement | null>(null);
+  const monGlint = useRef<HTMLImageElement | null>(null);
+  const monSpin = useRef<{ spin: Spin; ready: Set<number> } | null>(null);
+  const [inHall, setInHall] = useState(false);
+  useEffect(() => {
+    const el = hall.current;
+    if (!el || calm || !hovers) return;
+    let raf = 0;
+    let tx = 0, ty = 0, x = 0, y = 0, frame = 0;
+    const step = () => {
+      x += (tx - x) * 0.09; y += (ty - y) * 0.09;
+      el.style.setProperty("--fh-px", x.toFixed(3));
+      el.style.setProperty("--fh-py", y.toFixed(3));
+      const m = monSpin.current;
+      if (m) {
+        const k = Math.round(x * 3) * m.spin.dir;
+        if (k !== frame && m.ready.has(k)) { frame = k; const src = spinFrame(m.spin, k); if (monPic.current) monPic.current.src = src; if (monGlint.current) monGlint.current.src = src; }
+      }
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.004 ? requestAnimationFrame(step) : 0;
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const r = el.getBoundingClientRect();
+      tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+      setInHall(true);
+      kick();
+    };
+    const leave = () => { tx = 0; ty = 0; kick(); };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); if (raf) cancelAnimationFrame(raf); el.style.removeProperty("--fh-px"); el.style.removeProperty("--fh-py"); };
+  }, [calm, hovers]);
+  // (…the few frames of the monster's kit either side of its front, fetched once the pointer is in the hall)
+  useEffect(() => {
+    monSpin.current = null;
+    const spin = shown?.spin;
+    if (!spin || calm || !inHall) return;
+    const ready = new Set<number>([0]);
+    let alive = true;
+    for (const k of [-3, -2, -1, 1, 2, 3]) { const img = new Image(); img.onload = () => { if (alive) ready.add(k); }; img.src = spinFrame(spin, k); }
+    monSpin.current = { spin, ready };
+    return () => { alive = false; };
+  }, [shown?.id, calm, inHall]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A PHONE has no pointer to be over a card: there the telling that is picked plays while the cards are on screen
+  useEffect(() => {
+    const el = root.current?.querySelector("#fh-tells");
+    if (!el || typeof IntersectionObserver === "undefined") { setTellsSeen(true); return; }
+    const io = new IntersectionObserver((seen) => setTellsSeen(!!seen[seen.length - 1]?.isIntersecting), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [wing]);
+  // Escape closes what is open: the tray, then the wing
+  useEffect(() => {
+    if (!tray && wing === "studio") return;
+    const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (tray) setTray(null); else setWing("studio"); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [tray, wing]);
+
+  /** the pointer is over it, or it has the keyboard (a finger's tap gives it the keyboard: that is "tap plays") */
+  const lit = (id: string) => ({
+    onPointerEnter: (e: { pointerType: string }) => { if (e.pointerType !== "touch") setHot(id); },
+    onPointerLeave: () => setHot((h) => (h === id ? null : h)),
+    onFocus: () => setHot(id),
+    onBlur: () => setHot((h) => (h === id ? null : h)),
+  });
+  const smooth = (): ScrollBehavior => (calm ? "auto" : "smooth");
+  const openWing = (w: Wing) => {
+    setTray(null);
+    setWing(w);
+    flick.current([[0.3, 60], [1, 80], [0.15, 50]]);
+    window.requestAnimationFrame(() => { if (window.innerWidth < 1024) root.current?.querySelector(".fh-room")?.scrollIntoView({ block: "start", behavior: smooth() }); });
+  };
+  const openTray = (slot: number | "monster", from: "hall" | "studio") => setTray((cur) => (cur && cur.slot === slot && cur.from === from ? null : { slot, from }));
+  /** to one of the studio's own controls (the empty shelf's "make the first one" goes to the idea box) */
+  const goTo = (sel: string) => {
+    setWing("studio");
+    window.requestAnimationFrame(() => {
+      const box = root.current?.querySelector<HTMLElement>(sel);
+      if (!box) return;
+      box.scrollIntoView({ block: "center", behavior: smooth() });
+      const to = box.matches("input,button,textarea") ? box : box.querySelector<HTMLElement>('[aria-pressed="true"],input,button');
+      to?.focus({ preventScroll: true });
+      box.classList.remove("is-pinged");
+      void box.offsetWidth;
+      box.classList.add("is-pinged");
+    });
+  };
+  const trayBox = (from: "hall" | "studio") => (casting && tray && tray.from === from ? (
+    <div className={`fr is-dark fh-tray${from === "hall" ? " fh-drawer" : ""}`}>
+      <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />
+    </div>
+  ) : null);
+
+  // THE HALL'S PEOPLE: the page's cast as it stands (a slot each — the one in it, or a place we cast) — or, while the
+  // builder is not yet this room's film, a look at the stock cast, as the plain room gave
+  const figures: Array<{ key: string; face: { name: string; img?: string; spin?: Spin | null } | null; slot: number | null }> = stars
+    ? stars.map((s, i) => ({ key: `s${i}`, face: s, slot: i }))
+    : cast.slice(0, 2).map((c) => ({ key: c.id, face: c, slot: null }));
+  // (who stands in for a place we cast: the stock cast's own figures, nobody who is already picked)
+  const spare = cast.filter((c) => !!c.spin && !(stars || []).some((s) => s?.id === c.id));
+  const figureBody = (f: (typeof figures)[number], i: number) => {
+    const spot = SPOTS[i] || SPOTS[2];
+    // (a place we cast: SOMEBODY IS STANDING THERE, in the dark — a real figure of the stock cast with the light off
+    //  them, only the bulb catching the top of their head and shoulders: nobody you can name yet — and a +. Never a
+    //  drawn outline: the hall is a photograph. Where the page has no stock figure, the hall's own shadow of one.)
+    if (!f.face) {
+      const who = spare.length ? spare[i % spare.length] : null;
+      return (<>
+        {who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen} /> : ghost(true)}
+        <i className="fh-fig-plus" aria-hidden="true">{PLUS}</i>
+      </>);
+    }
+    if (f.face.spin) return <HallFigure spin={f.face.spin} name={f.face.name} base={spot.turn * f.face.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen} />;
+    // (no kit — a member's own avatar, a cartoon: their PORTRAIT is the figure's face, lit by the bulb; the rest of them
+    //  is somebody real standing in the hall's shadow — the same stand-in a place we cast has — so they are a person
+    //  in a dark hall and never a badge on a drawn body. Where the page has no stock figure: the hall's own shadow of one.)
+    const body = spare.length ? spare[i % spare.length] : null;
+    return (
+      <span className="fh-fig-flat">
+        {body ? <img className="fh-fig-pic fh-fig-body" src={spinFrame(body.spin, spot.turn * body.spin.dir)} alt="" aria-hidden="true" draggable={false} decoding="sync" onError={hide} /> : ghost(false)}
+        <img className="fh-fig-face" src={f.face.img} alt={f.face.name} draggable={false} decoding="async" onError={hide} />
+      </span>
+    );
+  };
+  const coverOf = (f: RoomFilm) => f.poster || `/vthumb/${f.video.split("?")[0].split("/").pop()}`;
+  const monSrc = shown ? (shown.spin ? spinFrame(shown.spin, 0) : shown.img) : "";
+
+  const style = {
+    ...(nrg ? { ["--fh-nrg" as string]: nrg.color, ["--fh-lite" as string]: nrg.lite } : {}),
+    ["--fh-n" as string]: Math.max(6, letters.length),
+  } as CSSProperties;
+
+  return (
+    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}`} data-room={room.key} data-wing={wing} style={style}>
+      {/* ───────── THE HALL ───────── */}
+      <section ref={hall} className="fh-hall" aria-label={name} data-hot={hot && hot.startsWith("door:") ? hot.slice(5) : undefined} data-mon={pickedMonster ? "picked" : shown ? "cast" : "none"}>
+        {/* (the way back is the first thing the keyboard reaches in the hall, as it is the first thing seen in it) */}
+        <a className="fh-back" href="/web/film" onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onBack(); }}><span aria-hidden="true">‹</span> {t("Movies")}</a>
+        <h1 className="fh-sr">{name}</h1>
+        <p className="fh-sr">{t(room.line)}</p>
+        <div className="fh-view">
+          {/* ── THE SET: the photograph, and everything that is IN it — every place a percent of the plate ── */}
+          <div className="fh-plane fh-set">
+            <HallPlate still={set.still} loop={set.loop} calm={calm} asleep={!hallSeen} />
+            {/* (light the photograph does not move by itself: the bulb's glow and its pool on the carpet — both go out
+                with the bulb — the red light under the left door, breathing, and the shelf's picture light) */}
+            <i className="fh-emit fh-warm" aria-hidden="true" /><i className="fh-emit fh-pool" aria-hidden="true" />
+            {cams.length ? <i className="fh-emit fh-recpool" aria-hidden="true" /> : null}
+            <i className="fh-emit fh-plight" aria-hidden="true" />
+            {/* THE NAME: ONE word, flat to the screen, across the top of the hall — lit by the bulb, which hangs in front of it */}
+            <div className="fh-title" aria-hidden="true"><b>{name}</b></div>
+            <div className="fh-gap" aria-hidden="true">
+              {/* THE MONSTER, INSIDE THE FAR DOORWAY: one of the page's own — its kit's figure, or its portrait — almost
+                  swallowed by the dark, with what is bright of its face let through (its eyes). None in the cast at all →
+                  a shape in the dark, with eyes of its own. */}
+              {shown ? (
+                <span key={shown.id} className={`fh-mon${shown.spin ? "" : " is-flat"}`}>
+                  <img ref={monPic} className="fh-mon-pic" src={monSrc} alt="" decoding="sync" onError={hide} />
+                  <img ref={monGlint} className="fh-mon-glint" src={monSrc} alt="" decoding="sync" onError={hide} />
+                </span>
+              ) : <i className="fh-lurk" />}
+              {nextUp && nextUp.id !== shown?.id ? <img hidden src={nextUp.spin ? spinFrame(nextUp.spin, 0) : nextUp.img} alt="" decoding="async" /> : null}
+            </div>
+            {shown ? null : <i className="fh-eyes" aria-hidden="true"><b /><b /></i>}
+            <div className="fh-motes" aria-hidden="true">{MOTES.map((m, i) => <i key={i} style={m} />)}</div>
+
+            {/* THE WINGS ARE THE HALL'S OWN DOORS: the whole door is the button, and what it is is a HOTSPOT on it — a
+                small marker on the thing itself (`fh-dot`), a hairline, and its words straight on the photograph. No box. */}
+            {cams.length ? (
+              <button type="button" className={`fh-door fh-d-ff${wing === "ff" ? " on" : ""}`} data-wing="ff" aria-pressed={wing === "ff"} onClick={() => openWing(wing === "ff" ? "studio" : "ff")} {...lit("door:ff")}>
+                <span className="fh-sign">
+                  <i className="fh-dot" aria-hidden="true" />
+                  <span className="fh-sign-t">{t("Caught on camera")}</span>
+                  <small>{t("Make it look like real phone or security video")}</small>
+                  {/* (looked at: a little security monitor shows what it looks like — the house cam's own clip) */}
+                  {houseCam ? (
+                    <span className="fh-fold" aria-hidden="true"><span className="fh-screen fh-cctv">
+                      <HouseClip src={houseCam.clip} poster={houseCam.still} live={hot === "door:ff" || wing === "ff"} calm={calm} />
+                      {/* ("REC" is the mark a camera burns into its own picture, not a word of ours: it is not translated) */}
+                      <i className="fh-scan" /><span className="fh-live"><i className="fh-rec" />REC</span>
+                    </span></span>
+                  ) : null}
+                </span>
+              </button>
+            ) : null}
+            <button type="button" className={`fh-door fh-d-mon${tray?.slot === "monster" ? " on" : ""}`} data-slot="monster" disabled={!monsterRow} aria-expanded={tray?.slot === "monster"}
+              aria-label={monsterRow ? (pickedMonster ? t("{name} — tap to change", { name: pickedMonster.name }) : t("Choose your monster")) : t("The monster")} onClick={() => openTray("monster", "hall")} {...lit("door:mon")}>
+              <span className="fh-sign">
+                <i className="fh-dot" aria-hidden="true" />
+                {/* (picked: its NAME, and that a tap changes it. Not picked: an invitation — and that we pick one otherwise.
+                    Never the name of the one passing through with a question mark.) */}
+                <span key={pickedMonster?.id || "none"} className="fh-whisper">{pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}</span>
+                {monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("or we pick one for you")}</small> : null}
+              </span>
+            </button>
+            <button type="button" className={`fh-door fh-d-films${wing === "films" ? " on" : ""}`} data-wing="films" aria-pressed={wing === "films"} onClick={() => openWing(wing === "films" ? "studio" : "films")} {...lit("door:films")}>
+              <span className="fh-sign">
+                <i className="fh-dot" aria-hidden="true" />
+                <span className="fh-sign-t">{t(set.shelf)}</span>
+                <small>{films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one")}</small>
+                {/* (looked at: the newest tape plays) */}
+                {newest ? (
+                  <span className="fh-fold" aria-hidden="true"><span className="fh-screen fh-tapeview">
+                    <HouseClip src={newest.video} poster={coverOf(newest)} live={hot === "door:films" || wing === "films"} calm={calm} /><i className="fh-scan" />
+                  </span></span>
+                ) : null}
+              </span>
+            </button>
+          </div>
+
+          {/* ── THE CAST, a step nearer than the set (the pointer moves them a little more) ── */}
+          <div className="fh-plane fh-cast" data-n={figures.length}>
+            {/* (the thing, OUT of its doorway: seen for a blink when the light goes — and, on the way in, mid-lunge) */}
+            <div className="fh-near" aria-hidden="true">
+              {shown ? (
+                <span className={`fh-near-fig${shown.spin ? "" : " is-flat"}`}>
+                  <img className="fh-near-pic" src={monSrc} alt="" decoding="async" onError={hide} />
+                  <img className="fh-near-glint" src={monSrc} alt="" decoding="async" onError={hide} />
+                </span>
+              ) : <svg className="fh-it" viewBox="0 0 120 200">{IT}</svg>}
+            </div>
+            {/* THE CAST, STANDING ON THE CARPET — each one is the picker of their own place; at their feet a mark of
+                light on the carpet and, under it, their name on a slim pill of dark glass (`fh-plate`) */}
+            {figures.map((f, i) => {
+              const spot = SPOTS[i] || SPOTS[2];
+              const cls = `fh-fig${f.face ? (f.face.spin ? "" : " is-flat") : " is-open"}${tray?.slot === f.slot && f.slot !== null ? " on" : ""}`;
+              const plate = <span className="fh-plate"><b>{f.face ? f.face.name : t("We cast it for you")}</b>{f.slot !== null ? (f.face ? SWAP : null) : null}</span>;
+              return f.slot !== null ? (
+                <button type="button" key={f.key} data-slot={f.slot} data-pos={spot.pos} className={cls} aria-expanded={tray?.slot === f.slot}
+                  aria-label={f.face ? t("{name} — tap to change", { name: f.face.name }) : t("We cast it for you — tap to pick")} onClick={() => openTray(f.slot as number, "hall")} {...lit(`fig:${i}`)}>
+                  <i className="fh-shadow" aria-hidden="true" />{figureBody(f, i)}{plate}
+                </button>
+              ) : (
+                <div key={f.key} data-pos={spot.pos} className={cls} {...lit(`fig:${i}`)}><i className="fh-shadow" aria-hidden="true" />{figureBody(f, i)}{plate}</div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="fh-fx fh-vig" aria-hidden="true" /><div className="fh-fx fh-black" aria-hidden="true" /><div className="fh-fx fh-grain" aria-hidden="true" /><div className="fh-fx fh-flash" aria-hidden="true" />
+
+        {trayBox("hall")}
+      </section>
+
+      {/* ───────── THE STUDIO (and, through a door, a wing) ───────── */}
+      <section className="fh-room" aria-label={t("The studio")}>
+        {wing === "studio" ? (
+          <div className="fh-pane" key="studio">
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(HOUSE_HEADS[room.key] || room.name)}</h2></header>
+
+            <div className="fh-sec">
+              <div className="fh-lab"><i>01</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
+                {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{t("Surprise me")}</button> : null}
+              </div>
+              <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
+              {starters.length ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
+              {surprise?.armed ? <p className="fh-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+            </div>
+
+            <div className="fh-sec fh-sec-tells">
+              <div className="fh-lab"><i>02</i><span id="fh-h-tells">{t(room.pick)}</span>
+                {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
+                {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
+              </div>
+              <div className="fh-tells" id="fh-tells" role="group" aria-labelledby="fh-h-tells" style={{ ["--n" as string]: Math.max(1, picks.length) } as CSSProperties}>
+                {picks.map((p) => {
+                  const clip = samples?.[p.key];
+                  const on = pick === p.key;
+                  const live = hot === `tell:${p.key}` || (!hovers && on && tellsSeen);
+                  return (
+                    <button type="button" key={p.key} data-pick={p.key} className={`fh-tell fh-film${on ? " on" : ""}${live ? " is-live" : ""}`} aria-pressed={on} onClick={() => onPick(p.key)} {...lit(`tell:${p.key}`)}>
+                      <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={live} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" /></span>
+                      {p.tag ? <span className="fh-pop">{t(p.tag)}</span> : null}
+                      <span className="fh-tick" aria-hidden="true">{CHECK}</span>
+                      <b>{t(p.name)}</b>
+                      {p.short ? <small>{t(p.short)}</small> : null}
+                      {rates?.[p.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}</em> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="fh-sec">
+              <div className="fh-lab"><i>03</i><span>{t("Who's in it")}</span><span className="fh-rule">{casting ? t("Cast it from your avatars, or we cast it for you.") : t("You pick the cast in the next step.")}</span></div>
+              {/* THE CAST LINE: who stands in the hall, said small — each is the same tap as their figure */}
+              {casting && stars ? (
+                <div className="fh-castrow">
+                  {stars.map((s, i) => (
+                    <button type="button" key={i} data-chip={i} className={`fh-chip${s ? "" : " is-open"}${tray?.slot === i ? " on" : ""}`} aria-expanded={tray?.slot === i && tray.from === "studio"}
+                      aria-label={s ? t("{name} — tap to change", { name: s.name }) : t("We cast it for you — tap to pick")} onClick={() => openTray(i, "studio")}>
+                      <i className="fh-chip-pic" aria-hidden="true">{s ? <img src={s.img} alt="" loading="lazy" decoding="async" onError={hide} /> : PLUS}</i>
+                      <b>{s ? s.name : t("We cast it for you")}</b>
+                    </button>
+                  ))}
+                  {/* ("vs" and the monster are one thing: where the row wraps, on a phone, they go to the next line together) */}
+                  {monsterRow ? (<span className="fh-versus">
+                    <span className="fh-vs" aria-hidden="true">{t("vs")}</span>
+                    <button type="button" data-chip="monster" className={`fh-chip is-mon${pickedMonster ? "" : " is-open"}${tray?.slot === "monster" ? " on" : ""}`} aria-expanded={tray?.slot === "monster" && tray.from === "studio"}
+                      aria-label={pickedMonster ? t("{name} — tap to change", { name: pickedMonster.name }) : t("Choose your monster")} onClick={() => openTray("monster", "studio")}>
+                      <i className="fh-chip-pic" aria-hidden="true">{pickedMonster ? <img src={pickedMonster.img} alt="" loading="lazy" decoding="async" onError={hide} /> : <i className="fh-two"><b /><b /></i>}</i>
+                      {/* (picked: its name. Not picked: said short, as a fact — "Monster: we pick") */}
+                      <b>{pickedMonster ? pickedMonster.name : t("Monster: we pick")}</b>
+                    </button>
+                  </span>) : null}
+                </div>
+              ) : null}
+              {trayBox("studio")}
+            </div>
+
+            {length ? (
+              <div className="fh-sec">
+                <div className="fh-lab"><i>04</i><span>{t("How long?")}</span>
+                  {shape ? (
+                    <div className="fh-shapes" id="fh-shapes" role="group" aria-label={t("Shape")}>
+                      {shape.options.map((s) => (
+                        <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>
+                          <i className={`fh-shape-ico s${s.key.replace(":", "x")}`} aria-hidden="true" /><b>{t(s.name)}</b>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <div id="fh-len"><LengthSlider {...length} t={t} /></div>
+                {lengthNote ? <p className="fh-note">{lengthNote}</p> : null}
+                {shape?.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
+              </div>
+            ) : null}
+
+            <div className="fh-startbar">
+              {summary ? <p className="fh-sum" id="fr-sum">{summary}</p> : null}
+              <button type="button" className="fh-start" data-total={total ? "" : undefined} aria-describedby={summary ? "fr-sum" : undefined} onClick={onStart}>
+                <span className="fh-start-go">{PLAY}{t("Start")}</span>
+                {total ? <span className="fh-total">{total}</span> : null}
+                <small>{t("nothing is spent yet")}</small>
+              </button>
+            </div>
+          </div>
+        ) : wing === "ff" ? (
+          <div className="fh-pane" key="ff">
+            <button type="button" className="fh-backroom" onClick={() => openWing("studio")}><span aria-hidden="true">‹</span> {t("Back to the studio")}</button>
+            <header className="fh-head"><span className="fh-eyebrow"><i className="fh-rec" aria-hidden="true" />{t("Caught on camera")}</span><h2>{t("Pick a camera")}</h2><p>{t("Make it look like real phone or security video")}</p></header>
+            <div className="fh-cams">
+              {cams.map((c, i) => (
+                <a key={c.key} className={`fh-camt fh-film${hot === `cam:${c.key}` ? " is-live" : ""}`} href={c.href} data-cam={c.key} onClick={onCamera} {...lit(`cam:${c.key}`)}>
+                  <span className="fh-vid"><HouseClip src={c.clip} poster={c.still} live={hot === `cam:${c.key}` || (!hovers && i === 0)} calm={calm} /><i className="fh-scan" aria-hidden="true" /><span className="fh-live" aria-hidden="true"><i className="fh-rec" />REC</span></span>
+                  <b>{t(c.name)}</b>
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="fh-pane" key="films">
+            <button type="button" className="fh-backroom" onClick={() => openWing("studio")}><span aria-hidden="true">‹</span> {t("Back to the studio")}</button>
+            <header className="fh-head"><span className="fh-eyebrow"><i className="fh-tp" aria-hidden="true" />{films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Your films")}</span><h2>{t(set.shelf)}</h2></header>
+            {films.length ? (
+              <div className="fh-tapes">
+                {films.map((f, i) => {
+                  // (a pointer over it, the keyboard on it — or, where no pointer hovers, the newest one plays by itself,
+                  //  as the first camera does: a tap on a tape opens it)
+                  const live = hot === `film:${f.id}` || (!hovers && i === 0);
+                  const cover = coverOf(f);
+                  return (
+                    <a key={f.id} className={`fh-tape fh-film${live ? " is-live" : ""}`} href={`/web/archive?open=${encodeURIComponent(f.id)}`} data-film={f.id} {...lit(`film:${f.id}`)}>
+                      <span className="fh-vid"><HouseClip src={f.video} poster={cover} live={live} calm={calm} /><i className="fh-scan" aria-hidden="true" /></span>
+                      <span className="fh-lb"><b>{f.title || name}</b><small>{t(f.told === "acted" ? "Acted Film" : f.told === "still" ? "Narrated Pictures" : "Narrated Video")}</small></span>
+                    </a>
+                  );
+                })}
+              </div>
+            ) : (
+              <button type="button" className="fh-empty" onClick={() => { openWing("studio"); goTo("#fr-idea"); }}>{PLUS}<b>{t("Nothing here yet. Make the first one.")}</b></button>
+            )}
+            <a className="fh-more" href="/web/archive">{t("Open the Archive")} <span aria-hidden="true">›</span></a>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export const FILM_HOUSE_CSS = `
+/* ---- THE HOUSE (components/film/HorrorHouse.tsx). One idea: ONE BULB LIGHTS THE WHOLE HOUSE (--fh-lit). ---- */
+/* (The page AROUND the house — the shell's ground, its header, a phone's tab bar — is not this sheet's: it is the Movie
+   Maker's own dark, lib/theater-shell.ts, mounted by the page while a house is open exactly as it is for a dark
+   builder. So the header a member sees in the house is the header they see in the builder after Start.) */
+.fh{--fh-green:#0C7A46;--fh-green2:#1EA85C;--fh-deep:#0A1C13;--fh-ink:#14201A;--fh-cream:#F4F1E6;--fh-gold:#F3D98C;--fh-red:#FF4A3D;--fh-mute:#A7B3AA;--fh-line:rgba(244,241,230,.13);--fh-night:#020504;
+  --fh-lit:1;--fh-top:84px;--fh-gl:clamp(18px,3vw,56px);--fh-gr:clamp(18px,3vw,56px);--fh-nrg:#FFECAA;--fh-lite:#F4F1E6;--fh-glow:color-mix(in srgb,#FFECAA 80%,var(--fh-nrg));
+  position:relative;box-sizing:border-box;margin:-10px calc(-1 * var(--fh-gr)) 0 calc(-1 * var(--fh-gl));color:var(--fh-cream);font-family:Poppins,system-ui,sans-serif;font-size:14px;line-height:1.4;text-align:start;-webkit-font-smoothing:antialiased;background:var(--fh-night);isolation:isolate;scroll-margin-top:100vh;}
+@media(max-width:760px){.fh{--fh-top:66px;--fh-gl:16px;--fh-gr:16px;}}
+.fh *,.fh *::before,.fh *::after{box-sizing:border-box;}
+.fh h1,.fh h2,.fh p{margin:0;}
+.fh button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:inherit;}
+.fh a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;}
+.fh button:disabled{cursor:default;}
+.fh a:focus-visible,.fh button:focus-visible,.fh textarea:focus-visible{outline:2px solid var(--fh-gold);outline-offset:3px;border-radius:10px;}
+.fh .fh-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+.fh .fh-ico{display:block;width:14px;height:14px;flex:none;}
+.fh.is-away{opacity:0;transform:scale(.99);transition:opacity .3s ease,transform .3s ease;pointer-events:none;}
+
+/* the hall, and the room beside it */
+/* (THE HALL'S SHAPE is kept between about 3:5 and 27:25, whatever the screen: the plate is 4:5, so a hall much wider
+   than that would lose its ceiling and its carpet, and one much taller its two doors. A phone: never taller than
+   1.66 × its width. Anything stacked: never wider than 1.08 × its height. A wide screen: the hall's column is at most
+   1.05 × the screen's height wide, and the studio takes what is left.)
+   (IT IS CUT AT ITS EDGES, AND IT NEVER SCROLLS: overflow clip, not hidden — a hall that only hides what runs over is
+   still a box that can be scrolled, and the keyboard coming onto a door that ran past its foot scrolled the photograph
+   up under the way back and left it there. The hidden before it stays for a browser that has no clip.) */
+.fh .fh-hall{position:relative;height:max(min(clamp(470px,calc(100svh - var(--fh-top) - 150px),760px),166vw),calc(100vw / 1.08));overflow:hidden;overflow:clip;background:var(--fh-night);container:fhhall / size;isolation:isolate;}
+.fh .fh-room{position:relative;background:linear-gradient(180deg,var(--fh-deep) 0,#081710 480px);padding:20px 16px 0;scroll-margin-top:8px;min-height:60vh;display:flex;flex-direction:column;}
+@media(min-width:600px) and (max-width:1023px){
+  .fh .fh-hall{height:max(min(74svh,760px),calc(100vw / 1.08));}
+  .fh .fh-room{padding:24px max(24px,calc(50% - 340px)) 0;}
+}
+@media(min-width:1024px){
+  .fh{display:grid;grid-template-columns:minmax(0,calc(max(560px,100vh - var(--fh-top)) * 1.05)) minmax(clamp(520px,42vw,640px),1fr);align-items:start;margin-bottom:-70px;}
+  @supports (height:100dvh){.fh{grid-template-columns:minmax(0,calc(max(560px,100dvh - var(--fh-top)) * 1.05)) minmax(clamp(520px,42vw,640px),1fr);}}
+  .fh .fh-hall{position:sticky;top:0;height:calc(100vh - var(--fh-top));height:calc(100dvh - var(--fh-top));min-height:560px;}
+  .fh .fh-room{min-height:max(560px,calc(100vh - var(--fh-top)));min-height:max(560px,calc(100dvh - var(--fh-top)));padding:13px 30px 0;}
+  .fh .fh-sec{margin-bottom:10px;}
+  /* (a very wide screen: the studio's column is wider than the studio needs — its pane keeps a readable width, centred) */
+  .fh .fh-pane{width:100%;max-width:700px;margin-inline:auto;}
+}
+
+/* ───────── THE PLATE: the hall is a photograph, and everything in it is a percent of it ─────────
+   One box in the photograph's own shape (1600 × 1986), scaled to COVER the hall and a little more (3% — what the
+   pointer moves it by never shows an edge): as wide as the hall, or as tall, whichever is larger; centred across, and
+   down the page 36% of what is cut (more of the floor is given up than of the ceiling). Two of them, the same box:
+   the SET (the photograph and what is in it) and, a step nearer, the CAST. Inside one, 1cqw is 1% of the PLATE. */
+@property --fh-hw{syntax:"<length>";inherits:true;initial-value:0px;}
+@property --fh-hh{syntax:"<length>";inherits:true;initial-value:0px;}
+.fh .fh-view,.fh .fh-fx{position:absolute;inset:0;}
+.fh .fh-plane{position:absolute;left:50%;--fh-hw:100cqw;--fh-hh:100cqh;--pw:calc(max(100cqw,80.56cqh) * 1.03);width:var(--pw);height:calc(var(--pw) * 1.24125);margin-left:calc(var(--pw) / -2);top:calc((100cqh - var(--pw) * 1.24125) * .36);container-type:size;}
+.fh .fh-set{translate:calc(var(--fh-px,0) * -7px) calc(var(--fh-py,0) * -4px);}
+.fh .fh-cast{pointer-events:none;translate:calc(var(--fh-px,0) * -13px) calc(var(--fh-py,0) * -7px);}
+.fh .fh-set-pic,.fh .fh-set-vid{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;user-select:none;-webkit-user-drag:none;}
+/* (the loop is the photograph's own frame, re-sized to 1040 × 1300 — a hair off the photograph's shape. Laid over the
+   whole plate it lands ON the photograph, door for door — measured; cropped to cover, it would sit 0.35% off it.)
+   (…and it is SOFTER than the photograph — two thirds of its size: the tapes' lettering and the wallpaper's stripes
+   smeared when it came on. So the photograph stays the picture, and the loop shows only where it MOVES: the bulb, its
+   cord and its glow on the ceiling. The dust is this sheet's own.) */
+.fh .fh-set-vid{object-fit:fill;opacity:0;transition:opacity .5s ease;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 30% 25% at 50% 19%,#000 46%,transparent 100%);mask-image:radial-gradient(ellipse 30% 25% at 50% 19%,#000 46%,transparent 100%);}
+.fh .fh-set-vid.is-live{opacity:1;}
+.fh .fh-emit{position:absolute;pointer-events:none;mix-blend-mode:screen;}
+/* the bulb (50% across, 25.8% down): its glow, and its pool on the carpet under it — both go out with it */
+.fh .fh-warm{left:14%;top:calc(25.8% - 36cqw);width:72%;height:72cqw;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--fh-glow) 26%,transparent) 0,color-mix(in srgb,var(--fh-glow) 9%,transparent) 18%,color-mix(in srgb,var(--fh-glow) 3%,transparent) 40%,transparent 64%);opacity:var(--fh-lit);animation:fhBreath 5.2s ease-in-out infinite;}
+.fh .fh-pool{left:24%;top:69%;width:52%;height:24%;background:radial-gradient(ellipse 50% 50% at 50% 46%,color-mix(in srgb,var(--fh-glow) 20%,transparent),transparent 100%);opacity:var(--fh-lit);}
+/* the red light leaking round the left door (its edge 19.9% across) and along the floor from under it */
+.fh .fh-recpool{left:6%;top:22%;width:44%;height:70%;background:radial-gradient(ellipse 7% 44% at 31.6% 48%,rgba(255,58,44,.55),transparent 100%),radial-gradient(ellipse 42% 6% at 60% 85%,rgba(255,58,44,.36),transparent 100%),radial-gradient(ellipse 20% 12% at 30% 84%,rgba(255,58,44,.4),transparent 100%);animation:fhRec 2.8s ease-in-out infinite;transition:filter .3s ease,scale .3s ease;transform-origin:31.6% 60%;}
+.fh .fh-hall[data-hot=ff] .fh-recpool,.fh[data-wing=ff] .fh-recpool{filter:brightness(1.9) saturate(1.2);scale:1.5 1.06;}
+/* the picture light over the shelf (79% across, 25% down) */
+.fh .fh-plight{left:60%;top:-2%;width:40%;height:56%;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,214,140,.5),rgba(255,200,120,.14) 45%,transparent 100%);opacity:0;transition:opacity .3s ease;}
+.fh .fh-hall[data-hot=films] .fh-plight,.fh[data-wing=films] .fh-plight{opacity:1;}
+/* dust in the bulb's light — it is only seen while the light is on */
+.fh .fh-motes{position:absolute;inset:0;pointer-events:none;opacity:var(--fh-lit);}
+.fh .fh-motes i{position:absolute;left:var(--x);top:var(--y);width:calc(.3cqw * var(--s,1));height:calc(.3cqw * var(--s,1));min-width:1.5px;min-height:1.5px;border-radius:50%;background:#ffe9bd;box-shadow:0 0 .5cqw rgba(255,226,170,.7);opacity:0;animation:fhMote var(--d) ease-in-out var(--dl) infinite;}
+
+/* THE NAME. ONE unbroken word, FLAT to the screen — no perspective, no slant — huge and heavy across the top of the
+   hall: cream letters with a soft warm light inside them (brightest at their foot, in the middle: where the bulb is)
+   and a red glow at their edge. (The owner, of the name projected on the ceiling in the ceiling's perspective, its
+   two halves either side of the cord: "Horror looks like Hor ror, I liked the previous text style better".)
+   IT IS SIZED BY THE HALL, never by the plate (--fh-hw is the hall's width, as a length): a phone's hall is narrower
+   than its plate, and a name sized by the plate would be cut at both sides. --fh-n is how many letters it has. Six
+   letters are about four fifths of the hall across — the size of the style he liked, with air at both sides. And it
+   is never so tall that its foot is under the bulb: no lower than a third of the way down the bulb's glass (26.4%
+   down the plate). On a short, wide hall — a 720 or 768 laptop — that is what sizes it: there the bulb hung wholly
+   INSIDE the word, between its two Rs, the one place "HOR ROR" could come back.
+   IT STILL BELONGS TO THE ROOM: it dims and flickers with the bulb, and THE BULB AND ITS CORD HANG IN FRONT OF IT. The
+   bulb is the photograph's own (and the loop's, swaying), so nothing is drawn over it: the name has a hole where the
+   bulb and its socket are (50% across, 22–28.3% down the plate), no bigger than the bulb's own outline — a wider,
+   softer one smudged the feet of the letters either side — and the real bulb, glowing, is seen through it.
+   The cord is 2px of the photograph: it is drawn again over the letters, exactly on the photograph's own (10.8–22.3%
+   down). The letters keep their even spacing — no gap is opened for the cord; it simply crosses in front.
+   Its box is the whole plate, so the hole and the cord are placed in percent of the plate, as everything is; they give
+   back what the name moves against the pointer, so they stay on the bulb. */
+.fh .fh-title{position:absolute;inset:0;pointer-events:none;opacity:calc(.1 + .9 * var(--fh-lit));--bx:calc(50% - var(--fh-px,0) * 4px);--top:calc((100cqh - var(--fh-hh)) * .36 + 68px);
+  --tf:min(calc(var(--fh-hw) * 1.16 / var(--fh-n,6)),calc((26.4cqh - var(--top)) / .74));
+  -webkit-mask-image:radial-gradient(ellipse 1.5cqw 4.4cqw at var(--bx) calc(25.2% - var(--fh-py,0) * 2px),transparent 0,transparent 88%,#000 100%);mask-image:radial-gradient(ellipse 1.5cqw 4.4cqw at var(--bx) calc(25.2% - var(--fh-py,0) * 2px),transparent 0,transparent 88%,#000 100%);translate:calc(var(--fh-px,0) * 4px) calc(var(--fh-py,0) * 2px);}
+/* (where it stands: its foot just into the bulb's socket, 23.6% down the plate — and never higher than clears the way
+   back with air under it, 68px under the hall's own top (the way back ends 56px under it), which is (the plate's
+   height − the hall's) × .36 down the plate. The line's box is the letters' own height, .74 of the type.) */
+.fh .fh-title b{position:absolute;left:50%;top:max(var(--top),calc(23.6cqh - var(--tf) * .74));transform:translateX(-50%);display:block;font-weight:900;font-size:var(--tf);line-height:.74;letter-spacing:-.045em;white-space:nowrap;text-transform:uppercase;color:transparent;
+  background:radial-gradient(ellipse 64% 140% at 50% 122%,#FFFDF0 0,#F8F2DD 30%,#d0d1bc 60%,#8b9683 100%);-webkit-background-clip:text;background-clip:text;filter:brightness(1) blur(0) drop-shadow(0 0 max(1.5px,.2cqw) rgba(255,74,61,.6)) drop-shadow(0 0 3.4cqw rgba(255,74,61,.34));}
+.fh .fh-title::after{content:"";position:absolute;left:calc(var(--bx) - max(.75px,.085cqw));top:10.8%;width:max(1.5px,.17cqw);height:11.5%;background:#0a0705;}
+
+/* THE FAR DOORWAY (46.3–58.6% across, 37.6–69.8% down — pitch black), and what stands inside it. Its sides are the
+   door frame's, cut hard; its FOOT is not an edge at all — in the photograph the floorboards run on into the dark and
+   are lost in it, so what stands there is lost in it the same way: the box fades out over its last sixth, and the
+   photograph's own planks are what is seen at the threshold. */
+.fh .fh-gap{position:absolute;left:46.3%;width:12.3%;top:37.6%;height:32.2%;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,#000 80%,rgba(0,0,0,.5) 90%,transparent 99%);mask-image:linear-gradient(180deg,#000 80%,rgba(0,0,0,.5) 90%,transparent 99%);}
+.fh .fh-gap::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.5),transparent 26%,transparent 72%,rgba(0,0,0,.55)),linear-gradient(180deg,rgba(0,0,0,.2),transparent 22%,rgba(0,0,0,.35) 62%,rgba(0,0,0,.7) 86%,transparent 100%);transition:opacity .25s ease;}
+.fh .fh-lurk{position:absolute;left:14%;top:10%;width:66%;height:100%;background:radial-gradient(ellipse 30% 8% at 50% 9%,#0b1410 0 98%,transparent 100%),radial-gradient(ellipse 52% 46% at 50% 60%,#080f0c 0 98%,transparent 100%);}
+.fh .fh-mon{position:absolute;left:52%;bottom:2.5%;height:93%;aspect-ratio:1 / 2;transform:translateX(calc(-50% + var(--fh-px,0) * 4%));transform-origin:50% 100%;transition:transform .16s cubic-bezier(.3,1.6,.5,1);}
+.fh .fh-mon img{position:absolute;left:50%;bottom:0;height:100%;width:auto;max-width:none;transform:translateX(-50%);}
+.fh .fh-mon-pic{filter:brightness(.4) saturate(.55) contrast(1.2);transition:filter .16s ease;}
+/* (its eyes: the same picture again, only what is BRIGHT of its face let through, with a bloom — whatever it is. They
+   are what is seen of it at a glance: two lights in a doorway) */
+.fh .fh-mon-glint{filter:brightness(.8) contrast(7) saturate(2.4) blur(.06cqw) drop-shadow(0 0 .7cqw rgba(255,208,120,.95)) drop-shadow(0 0 .2cqw #fff);mix-blend-mode:lighten;-webkit-mask-image:radial-gradient(ellipse 13% 4.6% at 50% 10%,#000 50%,transparent 100%);mask-image:radial-gradient(ellipse 13% 4.6% at 50% 10%,#000 50%,transparent 100%);animation:fhBlinkGlint 6.3s infinite;}
+.fh .fh-mon.is-flat{left:50%;bottom:20%;height:78%;aspect-ratio:3 / 4;-webkit-mask-image:radial-gradient(ellipse 60% 52% at 50% 42%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 60% 52% at 50% 42%,#000 40%,transparent 100%);}
+.fh .fh-mon.is-flat img{left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 14%;transform:none;}
+.fh .fh-mon.is-flat .fh-mon-glint{-webkit-mask-image:radial-gradient(ellipse 44% 22% at 50% 38%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 44% 22% at 50% 38%,#000 40%,transparent 100%);}
+.fh .fh-hall[data-mon=picked] .fh-mon-pic{filter:brightness(.54) saturate(.7) contrast(1.12);}
+/* (the cut from one to the next: for a blink nobody is in the doorway at all) */
+.fh[data-cut] .fh-mon{opacity:0;}
+/* looked at (or its tray open): it LEANS OUT of the dark — nearer, brighter, at once */
+.fh .fh-hall[data-hot=mon] .fh-mon,.fh .fh-hall:has(.fh-d-mon.on) .fh-mon{transform:translateX(calc(-50% + var(--fh-px,0) * 4%)) translateY(3%) scale(1.2);}
+.fh .fh-hall[data-hot=mon] .fh-mon-pic,.fh .fh-hall:has(.fh-d-mon.on) .fh-mon-pic{filter:brightness(.9) saturate(.9) contrast(1.08);}
+.fh .fh-hall[data-hot=mon] .fh-gap::after,.fh .fh-hall:has(.fh-d-mon.on) .fh-gap::after{opacity:.35;}
+.fh .fh-eyes{position:absolute;left:50.6%;top:43.6%;display:flex;gap:1cqw;pointer-events:none;translate:calc(var(--fh-px,0) * .5cqw) calc(var(--fh-py,0) * .3cqw);}
+.fh .fh-eyes b{display:block;width:.9cqw;height:.9cqw;min-width:4px;min-height:4px;border-radius:50%;background:radial-gradient(circle,#ffe6dc 0 24%,var(--fh-red) 50%);box-shadow:0 0 1.2cqw .3cqw rgba(255,74,61,.75);animation:fhBlink 5.3s infinite;}
+/* …and OUT of its doorway, one step closer (the cast's plane): seen only for the blink the light is half gone
+   (data-near), and — much bigger, mid-lunge — in the third strobe of the way in */
+.fh .fh-near{position:absolute;left:50%;top:0;width:0;height:100%;opacity:0;pointer-events:none;}
+.fh[data-near] .fh-near{opacity:1;}
+.fh[data-near] .fh-mon,.fh[data-near] .fh-lurk,.fh[data-near] .fh-eyes{opacity:0;}
+.fh .fh-near-fig{position:absolute;left:0;bottom:22.5%;height:44%;aspect-ratio:1 / 2;transform:translateX(-50%);transform-origin:50% 100%;}
+.fh .fh-near-fig img{position:absolute;left:50%;bottom:0;height:100%;width:auto;max-width:none;transform:translateX(-50%);}
+.fh .fh-near-pic{filter:brightness(.5) saturate(.5) contrast(1.25);}
+.fh .fh-near-glint{filter:brightness(.9) contrast(7) saturate(2.4) blur(.08cqw) drop-shadow(0 0 .5cqw rgba(255,208,120,.9));mix-blend-mode:lighten;-webkit-mask-image:radial-gradient(ellipse 13% 4.6% at 50% 10%,#000 50%,transparent 100%);mask-image:radial-gradient(ellipse 13% 4.6% at 50% 10%,#000 50%,transparent 100%);}
+.fh .fh-near-fig.is-flat{bottom:44%;height:26%;aspect-ratio:3 / 4;-webkit-mask-image:radial-gradient(ellipse 60% 52% at 50% 42%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 60% 52% at 50% 42%,#000 40%,transparent 100%);}
+.fh .fh-near-fig.is-flat img{left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 14%;transform:none;}
+.fh .fh-near-fig.is-flat .fh-near-glint{-webkit-mask-image:radial-gradient(ellipse 44% 22% at 50% 38%,#000 40%,transparent 100%);mask-image:radial-gradient(ellipse 44% 22% at 50% 38%,#000 40%,transparent 100%);}
+.fh .fh-it{position:absolute;left:0;bottom:22.5%;height:42%;width:auto;display:block;color:#000;transform:translateX(-50%);transform-origin:50% 100%;}
+.fh .fh-it-eye{fill:#ffd9cf;}
+
+/* THE CAST, STANDING ON THE CARPET. Where one stands is two numbers: --fx (percent across the plate) and --fy (where
+   their feet are, down it — 1cqh is 1% of the plate). How TALL they are follows from --fy: the floor's lines meet 54%
+   down the plate, so somebody whose feet are at --fy is (--fy − 54cqh) × 1.78 tall (the kit's picture; their feet are
+   3.5% above its foot) — which keeps them the right size wherever they stand. The button is narrower than the picture
+   (the picture hangs over it), so the empty air beside somebody never takes a tap meant for a door. */
+.fh .fh-fig{position:absolute;z-index:6;display:block;pointer-events:auto;--hb:calc((var(--fy) - 54cqh) * 1.78);left:calc(var(--fx) * 1%);top:calc(var(--fy) - var(--hb) * .965);height:var(--hb);width:calc(var(--hb) * .21);transform:translateX(-50%);}
+/* (a TALL hall — a phone — shows the plate from top to foot, 98.1cqh of it: they stand as near as leaves room at
+   their feet for their names and, under those, the two doors' words — 114px: a line of two under a title of two, in the
+   longest of the five languages. --lx: which side of them the bulb is on.) */
+.fh .fh-fig[data-pos=a]{--fx:35.5;--fy:max(75cqh,98.1cqh - 114px);--lx:92%;}
+.fh .fh-fig[data-pos=b]{--fx:65;--fy:max(74cqh,97cqh - 114px);--lx:8%;}
+.fh .fh-fig[data-pos=c]{z-index:5;--fx:41;--fy:max(71cqh,92cqh - 114px);--lx:86%;}
+/* (three of them: the third stands further down the hall, LEFT of the far doorway — never in front of what is in it) */
+.fh .fh-cast[data-n="3"] .fh-fig[data-pos=a]{--fx:25.5;}
+.fh .fh-cast[data-n="3"] .fh-fig[data-pos=b]{--fx:75;--fy:max(75cqh,98.1cqh - 114px);}
+/* (a hall wider than the plate has lost the near end of the carpet: they stand a step further in, right under the bulb
+   — and never nearer than leaves their plate whole above the hall's foot: that foot is 64% of the hall's height and 36%
+   of the plate's down the plate — the plate's own placing, above — and a plate wants 48px over it) */
+@container fhhall (min-aspect-ratio:1600/1986){
+  .fh .fh-fig{--foot:calc(var(--fh-hh) * .64 + 36cqh - 48px);}
+  .fh .fh-fig[data-pos=a]{--fx:35.5;--fy:min(80.6cqh,var(--foot));}
+  .fh .fh-fig[data-pos=b]{--fx:64.5;--fy:min(79.4cqh,var(--foot) - 1.2cqh);}
+  .fh .fh-fig[data-pos=c]{--fx:27;--fy:min(76.6cqh,var(--foot) - 4cqh);--lx:90%;}
+  .fh .fh-cast[data-n="3"] .fh-fig[data-pos=a]{--fx:38.5;}
+  .fh .fh-cast[data-n="3"] .fh-fig[data-pos=b]{--fx:64.5;--fy:min(79.4cqh,var(--foot) - 1.2cqh);}
+}
+/* GRADED INTO THE LIGHT: once in the hall's shadow (dark, a touch of green) — and once in the bulb's light (warm),
+   let through only on the side the bulb is on, from the head down; that one goes out with the bulb */
+.fh .fh-fig-pic,.fh .fh-fig-lit{position:absolute;left:50%;bottom:0;height:100%;width:auto;max-width:none;display:block;transform:translateX(-50%);transform-origin:50% 100%;transition:filter .25s ease,scale .3s cubic-bezier(.2,.8,.2,1);}
+.fh .fh-fig-pic{filter:brightness(.44) contrast(1.12) saturate(.62) sepia(.3) hue-rotate(38deg);}
+.fh .fh-fig-lit{pointer-events:none;filter:brightness(.94) contrast(1.05) saturate(.84) sepia(.2);opacity:var(--fh-lit);
+  /* (…and a little of the carpet's light comes back up onto their shoes: a foot that stays flat grey is a cut-out) */
+  -webkit-mask-image:radial-gradient(ellipse 84% 66% at var(--lx,50%) 0,#000 0,rgba(0,0,0,.62) 34%,transparent 80%),radial-gradient(ellipse 70% 7% at 50% 98.5%,rgba(0,0,0,.42),transparent 100%);mask-image:radial-gradient(ellipse 84% 66% at var(--lx,50%) 0,#000 0,rgba(0,0,0,.62) 34%,transparent 80%),radial-gradient(ellipse 70% 7% at 50% 98.5%,rgba(0,0,0,.42),transparent 100%);}
+/* (where they touch the carpet: the bulb is right above, so their shadow pools at their feet — a wide soft one, and a
+   tight dark one right under the soles: that second one is what stands somebody ON a floor) */
+.fh .fh-shadow{position:absolute;z-index:-1;left:50%;bottom:-.2%;width:340%;height:10%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse 15% 26% at 50% 50%,rgba(0,0,0,.96) 0,rgba(0,0,0,.7) 55%,transparent 100%),radial-gradient(ellipse 50% 50% at 50% 50%,rgba(0,0,0,.86) 0,rgba(0,0,0,.6) 32%,rgba(0,0,0,.22) 62%,transparent 100%);pointer-events:none;}
+/* A PLACE WE CAST: somebody is standing there with the light off them — a real figure, all but black, the bulb only
+   catching the top of their head and their shoulders — and a +. Nobody you can name yet. (Never an outline: the hall
+   is a photograph, and a drawn person in it is the one cartoon left.) */
+.fh .fh-fig.is-open .fh-fig-pic{filter:brightness(.085) saturate(.2) contrast(1.15) drop-shadow(0 0 .3cqw rgba(255,214,150,.2));}
+.fh .fh-fig.is-open .fh-fig-lit{filter:brightness(.36) contrast(1.3) saturate(.3) sepia(.55);opacity:calc(var(--fh-lit) * .95);-webkit-mask-image:radial-gradient(ellipse 60% 21% at var(--lx,50%) 0,#000 0,rgba(0,0,0,.5) 46%,transparent 100%);mask-image:radial-gradient(ellipse 60% 21% at var(--lx,50%) 0,#000 0,rgba(0,0,0,.5) 46%,transparent 100%);}
+.fh .fh-fig-ghost{overflow:visible;filter:none;}
+.fh .fh-fig.is-open .fh-fig-ghost{filter:brightness(.55) drop-shadow(0 0 .3cqw rgba(255,214,150,.2));}
+.fh .fh-fig.is-open .fh-shadow{opacity:.8;}
+.fh .fh-fig-plus{position:absolute;left:50%;top:27%;width:clamp(28px,3.9cqw,38px);height:clamp(28px,3.9cqw,38px);margin-left:calc(clamp(28px,3.9cqw,38px) / -2);border-radius:50%;display:grid;place-items:center;color:#f1dba0;background:rgba(8,7,4,.78);box-shadow:inset 0 0 0 1.5px rgba(214,178,98,.75),0 0 18px rgba(243,217,140,.2);animation:fhPulse 2.8s ease-in-out infinite;}
+.fh .fh-fig-plus .fh-ico{width:44%;height:44%;}
+/* (no kit — a member's own avatar, a cartoon: their PORTRAIT is the head and shoulders of the figure, graded into the
+   hall as the kit figures are and melting into the hall's own shadow of a body under it. Not a badge: no ring, no
+   circle — somebody standing in a dark hall with the bulb on their face.) */
+.fh .fh-fig-flat{position:absolute;inset:0;display:block;}
+.fh .fh-fig-flat .fh-fig-ghost{filter:brightness(.42) saturate(.7);}
+.fh .fh-fig-flat .fh-fig-body{filter:brightness(.13) saturate(.3) contrast(1.1);}
+/* (the portrait is sized so its FACE is the size a face is on a figure this tall — an eighth of them — and only the
+   face and hair of it are let through, soft at the edge: whatever is behind them in their picture is not the hall's) */
+.fh .fh-fig-flat .fh-fig-face{position:absolute;left:50%;top:-1.6%;width:98%;height:auto;margin-left:-49%;aspect-ratio:7 / 9;object-fit:cover;object-position:50% 12%;filter:brightness(calc(.3 + .42 * var(--fh-lit))) contrast(1.12) saturate(.62) sepia(.3) hue-rotate(20deg);
+  -webkit-mask-image:radial-gradient(ellipse 34% 40% at 50% 37%,#000 50%,transparent 100%);mask-image:radial-gradient(ellipse 34% 40% at 50% 37%,#000 50%,transparent 100%);transition:scale .3s cubic-bezier(.2,.8,.2,1),filter .25s ease;}
+/* AT THEIR FEET. (The owner, of the engraved brass plates let into the floor: "the character name tags look boof".)
+   Two light things, nothing heavy:
+   A MARK OF LIGHT on the carpet where they stand — a soft ellipse of it, as a stage mark is, seen as the floor is seen
+   (it is as wide as they are tall × .3, and never deeper than 30px: the pill under it stays whole above the hall's
+   foot, 48px under their feet at the least). It is over their shadow and under their shoes, and it goes out with the
+   bulb. IT IS LIGHT, NOT A LINE: their shadow is all but black right under them, so a fill of light there shows
+   nothing and what was seen was its 1px outline — a hoop drawn on a photograph. So the light is where the shadow lets
+   the carpet through: a soft band just inside the mark's edge, fading both ways, and the outline is next to nothing
+   until they are looked at.
+   Under it, THEIR NAME — small bold cream capitals, widely spaced, and the little swap mark — on a slim pill of DARK
+   GLASS: see-through black, a 1px hairline, what is behind it blurred, fully round. (Cream on that glass is better than
+   4.5 to 1 over the brightest carpet in the photograph.) A place we cast has the same pill, saying so in a sentence.
+   Looked at, or with the keyboard on it, or with its tray open: the ring brightens and the hairline turns gold. */
+.fh .fh-fig::after{content:"";position:absolute;z-index:-1;left:50%;top:96.5%;width:150%;height:min(6.6%,30px);translate:-50% -50%;border-radius:50%;pointer-events:none;opacity:var(--fh-lit);
+  background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.1) 0,rgba(255,236,196,.07) 48%,rgba(255,236,196,.34) 84%,rgba(255,236,196,.14) 94%,transparent 100%);box-shadow:inset 0 0 0 1px rgba(255,238,204,.1),0 0 1.4cqw rgba(255,226,170,.12);transition:box-shadow .25s ease,background .25s ease;}
+.fh .fh-plate{position:absolute;z-index:2;left:50%;top:calc(96.5% + min(3.3%,15px) + 3px);transform:translateX(-50%);display:inline-flex;align-items:center;gap:.6em;max-width:31cqw;height:22px;padding:0 .9em 0 1.1em;border-radius:99px;white-space:nowrap;
+  font-size:clamp(11px,1.3cqw,12.5px);font-weight:700;letter-spacing:.2em;line-height:1;text-transform:uppercase;color:#F4F1E6;
+  background:rgba(4,8,6,.66);box-shadow:inset 0 0 0 1px rgba(244,241,230,.2),0 .5cqw 1.2cqw -.3cqw rgba(0,0,0,.7);-webkit-backdrop-filter:blur(10px) saturate(1.15);backdrop-filter:blur(10px) saturate(1.15);transition:box-shadow .2s ease,background .2s ease;}
+/* (the glass catches a little of the bulb along its top edge — gone when the bulb is) */
+.fh .fh-plate::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,244,214,.13),transparent 58%);opacity:var(--fh-lit);pointer-events:none;}
+/* (to a finger the pill is 44px tall — the tap reaches out of it, unseen; it is their own button's) */
+.fh .fh-plate::after{content:"";position:absolute;inset:-11px -6px;}
+.fh .fh-plate b{position:relative;font-weight:inherit;overflow:hidden;text-overflow:ellipsis;}
+.fh .fh-plate .fh-ico{position:relative;width:.92em;height:.92em;color:rgba(244,241,230,.62);transition:color .2s ease;}
+.fh .fh-fig.is-open .fh-plate{padding-inline:1em;color:rgba(244,241,230,.9);letter-spacing:.02em;text-transform:none;font-weight:600;}
+.fh .fh-fig.is-open::after{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.04) 0,rgba(255,236,196,.03) 48%,rgba(255,236,196,.16) 84%,rgba(255,236,196,.06) 94%,transparent 100%);}
+/* (a narrow hall — a small phone: two pills side by side never touch, however long the names) */
+@container fhhall (max-width:420px){
+  .fh .fh-plate{max-width:30cqw;letter-spacing:.14em;padding-inline:1em .85em;}
+  .fh .fh-fig.is-open .fh-plate{padding-inline:.8em;letter-spacing:0;}
+  /* (the two at the front: each pill a little to its own side of their feet) */
+  .fh .fh-fig[data-pos=a] .fh-plate{translate:-8% 0;}
+  .fh .fh-fig[data-pos=b] .fh-plate{translate:8% 0;}
+  /* (three of them: the one on the right stands nearer the hall's side — a long name's pill comes back in from it,
+     never cut by the screen's edge) */
+  .fh .fh-cast[data-n="3"] .fh-fig[data-pos=b] .fh-plate{translate:-6% 0;}
+}
+/* (…and in a narrow hall that is a SHORT one too, the third stands barely a pill's height further in than the first:
+   their two pills met corner to corner. The third's steps aside, toward the doorway.) */
+@container fhhall (max-width:420px) and (max-height:540px){
+  .fh .fh-cast[data-n="3"] .fh-fig[data-pos=c] .fh-plate{translate:22% 0;}
+}
+.fh .fh-fig.on::after,.fh button.fh-fig:focus-visible::after{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.16) 0,rgba(255,236,196,.12) 48%,rgba(255,236,196,.5) 84%,rgba(255,236,196,.2) 94%,transparent 100%);box-shadow:inset 0 0 0 1px rgba(255,240,208,.95),inset 0 0 1cqw rgba(255,226,170,.4),0 0 2cqw rgba(255,226,170,.36);}
+.fh .fh-fig.on .fh-plate,.fh button.fh-fig:focus-visible .fh-plate{background:rgba(4,8,6,.76);box-shadow:inset 0 0 0 1px var(--fh-gold),0 .5cqw 1.2cqw -.3cqw rgba(0,0,0,.7),0 0 1.6cqw rgba(243,217,140,.22);}
+.fh .fh-fig.on .fh-plate .fh-ico,.fh button.fh-fig:focus-visible .fh-plate .fh-ico{color:var(--fh-gold);}
+@media(hover:hover){
+  .fh button.fh-fig:hover .fh-fig-pic{filter:brightness(.7) contrast(1.08) saturate(.78) sepia(.18) hue-rotate(14deg);scale:1.02;}
+  .fh button.fh-fig:hover .fh-fig-lit{scale:1.02;}
+  .fh button.fh-fig:hover .fh-fig-flat .fh-fig-face{filter:brightness(.98) contrast(1.06) saturate(.8) sepia(.16);scale:1.04;}
+  .fh button.fh-fig.is-flat:hover .fh-fig-body{filter:brightness(.22) saturate(.3) contrast(1.1);scale:1;}
+  /* (a place we cast, looked at: whoever is standing there turns to you — and is still nobody: a little less dark) */
+  .fh button.fh-fig.is-open:hover .fh-fig-pic{filter:brightness(.16) saturate(.2) contrast(1.15) drop-shadow(0 0 .4cqw rgba(255,214,150,.34));}
+  .fh button.fh-fig:hover::after{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.16) 0,rgba(255,236,196,.12) 48%,rgba(255,236,196,.5) 84%,rgba(255,236,196,.2) 94%,transparent 100%);box-shadow:inset 0 0 0 1px rgba(255,240,208,.95),inset 0 0 1cqw rgba(255,226,170,.4),0 0 2cqw rgba(255,226,170,.36);}
+  .fh button.fh-fig:hover .fh-plate{background:rgba(4,8,6,.76);box-shadow:inset 0 0 0 1px var(--fh-gold),0 .5cqw 1.2cqw -.3cqw rgba(0,0,0,.7),0 0 1.6cqw rgba(243,217,140,.22);}
+  .fh button.fh-fig:hover .fh-plate .fh-ico{color:var(--fh-gold);}
+}
+
+/* flat light and weather over the whole hall */
+.fh .fh-fx{pointer-events:none;}
+.fh .fh-vig{background:radial-gradient(ellipse 88% 80% at 50% 46%,transparent 56%,rgba(2,5,4,.6) 100%),linear-gradient(to bottom,rgba(2,5,4,.6),transparent 11%);}
+@media(min-width:1024px){.fh .fh-vig{background:radial-gradient(ellipse 88% 80% at 50% 46%,transparent 56%,rgba(2,5,4,.6) 100%),linear-gradient(to bottom,rgba(2,5,4,.6),transparent 11%),linear-gradient(to left,rgba(2,5,4,.55),transparent 7%);}}
+.fh .fh-black{background:#010302;opacity:calc((1 - var(--fh-lit)) * .9);}
+.fh .fh-flash{background:#f2f5ff;opacity:0;}
+.fh .fh-grain{inset:-60px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");opacity:.1;animation:fhGrain .9s steps(6) infinite;}
+.fh .fh-back{position:absolute;z-index:9;left:14px;top:12px;display:inline-flex;align-items:center;gap:5px;height:44px;padding:0 15px 0 12px;border-radius:99px;font-size:13px;font-weight:600;color:var(--fh-cream);background:rgba(4,10,7,.55);box-shadow:inset 0 0 0 1px var(--fh-line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);white-space:nowrap;}
+.fh .fh-back span{font-size:17px;line-height:1;margin-top:-2px;}
+[dir="rtl"] .fh .fh-back span,[dir="rtl"] .fh .fh-backroom span,[dir="rtl"] .fh .fh-more span{display:inline-block;transform:scaleX(-1);}
+@media(hover:hover){.fh .fh-back:hover{background:rgba(244,241,230,.1);}}
+
+/* THE DOORS ARE THE WINGS: the whole door is the button — and what it is is said by a HOTSPOT on it, not by a sign.
+   (The owner, of the three dark plaques with brass letters: "the text boxes look out of place".) NO BOX: a small
+   marker ON the thing itself (a 10px cream dot, a soft ring opening out of it and fading; RED on the camera's door), a
+   1px hairline, and the words straight on the photograph — the title in bold cream capitals, widely spaced, the one
+   line under it in regular weight (Inter: the app's own text face, the one it has a regular of). Behind the words
+   only, a soft dark blur that has no edge, and a tight dark shadow on every letter: cream on it is better than 4.5 to
+   1 anywhere in the photograph. No border, no panel, no rectangle.
+   (the left door 9–23% across; the far doorway and the wall over it; the shelf and its cupboard 74–92%) */
+.fh .fh-door{position:absolute;z-index:5;display:block;}
+.fh .fh-d-ff{left:8.6%;top:21%;width:14.4%;height:69.5%;}
+.fh .fh-d-mon{left:41%;top:28.4%;width:18.4%;height:42%;}
+.fh .fh-d-films{left:73.6%;top:19.5%;width:18.4%;height:70%;}
+/* (THE HOTSPOT, top to foot: the marker, the hairline — --lead long — then the words. --dot is the marker's colour,
+   as three numbers, so its glow and its ring can be let through.) */
+.fh .fh-sign{position:absolute;isolation:isolate;display:flex;flex-direction:column;align-items:center;--sw:clamp(128px,19cqw,208px);width:var(--sw);text-align:center;font-size:clamp(11px,1.28cqw,12.5px);line-height:1.25;color:var(--fh-cream);--dot:244,241,230;--lead:18px;transition:color .2s ease;}
+/* (the blur behind the words — under the marker and its hairline, never behind them) */
+.fh .fh-sign::before{content:"";position:absolute;z-index:-1;inset:calc(var(--lead) + 15px) -10px -6px;border-radius:16px;background:rgba(2,5,4,.6);filter:blur(11px);pointer-events:none;}
+.fh .fh-dot{position:relative;flex:none;display:block;width:10px;height:10px;margin:0 0 calc(var(--lead) + 11px);border-radius:50%;background:rgb(var(--dot));box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 10px 1px rgba(var(--dot),.6);transition:background .2s ease,box-shadow .2s ease,opacity .15s ease;}
+.fh .fh-dot::before{content:"";position:absolute;left:50%;top:calc(100% + 5px);width:1px;height:var(--lead);margin-left:-.5px;background:linear-gradient(180deg,rgba(var(--dot),.9),rgba(244,241,230,.42));box-shadow:0 0 3px rgba(0,0,0,.7);}
+/* (its ring: out of the dot and gone, over and over. Where nothing moves it is a still ring, and fainter.) */
+.fh .fh-dot::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 1px rgba(var(--dot),.85),0 0 6px 1px rgba(var(--dot),.4);scale:1.8;opacity:.32;animation:fhHot 2.4s cubic-bezier(.2,.6,.3,1) infinite;}
+/* (widely spaced capitals carry their spacing after the last letter too: where they are centred they are given as much
+   before the first, so they are centred on the marker to the pixel) */
+.fh .fh-sign-t,.fh .fh-whisper{position:relative;display:block;max-width:100%;padding-inline-start:.16em;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-wrap:balance;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 9px rgba(0,0,0,.8);}
+.fh .fh-whisper{animation:fhWhisper .5s steps(4) both;}
+/* (its box is a little larger than its lines, and pulled back by as much: the letters' shadow is not cut off square) */
+.fh .fh-sign small{position:relative;max-width:calc(100% + 12px);margin:calc(.34em - 4px) -6px -5px;padding:4px 6px 5px;font-family:Inter,system-ui,sans-serif;font-size:max(.95em,11px);font-weight:400;letter-spacing:.005em;line-height:1.35;color:rgba(244,241,230,.88);text-transform:none;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(0,0,0,.85);transition:color .2s ease;
+  /* (never more than two lines, in any language: what stands above a sign is placed by its height) */
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+/* (a tall hall — a phone — has lost most of both doors off its sides: their two hotspots stand side by side along the
+   FOOT OF THE HALL, under the cast's feet, each on its door's side — in the same dress: the marker, and its words
+   beside it. No hairline there: the door it would lead to is off the screen. They are placed by the hall's own edges,
+   12px in, and start 68px above its foot (a title of two lines over a line of two — the longest of the five languages
+   — is 61px) — --fh-hw is the hall's width, handed down as a length; the hall's foot is 98.1cqh down the plate. Each
+   is 50px tall at least: 44px and more to a finger.) */
+.fh .fh-d-ff .fh-sign,.fh .fh-d-films .fh-sign{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:9px;align-content:start;justify-items:start;min-height:50px;text-align:start;--sw:calc((var(--fh-hw) - 36px) / 2);--lead:0px;}
+.fh .fh-d-ff .fh-sign>*,.fh .fh-d-films .fh-sign>*{grid-column:2;}
+.fh .fh-d-ff .fh-sign-t,.fh .fh-d-films .fh-sign-t{padding-inline-start:0;}
+.fh .fh-d-ff .fh-dot,.fh .fh-d-films .fh-dot{grid-column:1;grid-row:1;margin:.17em 0 0;}
+.fh .fh-d-ff .fh-dot::before,.fh .fh-d-films .fh-dot::before{display:none;}
+.fh .fh-d-ff .fh-sign::before,.fh .fh-d-films .fh-sign::before{inset:-6px -8px -4px;}
+.fh .fh-d-ff .fh-sign{--dot:255,74,61;left:calc((100cqw - var(--fh-hw)) / 2 + 12px - 8.6cqw);top:calc(100% + 7.6cqh - 68px);}
+.fh .fh-d-films .fh-sign{left:calc(6px - 23.6cqw);top:calc(100% + 8.6cqh - 68px);}
+/* (the far doorway's: its marker in the doorway's own dark, over the head of what stands there — 52.4% across the
+   plate, 39.6% down; its words ABOVE it, on the wall between the bulb and the doorway. A tall hall has little wall
+   there — the bulb hangs low in it, 28.3% down: the hairline is whatever is left once the words clear the bulb, 16px
+   at most, and on the smallest phone next to nothing.) */
+.fh .fh-d-mon .fh-sign{left:62%;bottom:calc(73.3% - 5px);translate:-50% 0;width:max-content;max-width:clamp(188px,23cqw,236px);--lead:clamp(2px,11.3cqh - 56px,16px);}
+.fh .fh-d-mon .fh-sign::before{inset:-6px -10px calc(var(--lead) + 15px);}
+.fh .fh-d-mon .fh-dot{order:3;margin:calc(var(--lead) + 16px) 0 0;}
+.fh .fh-d-mon .fh-dot::before{top:auto;bottom:calc(100% + 5px);background:linear-gradient(0deg,rgba(var(--dot),.9),rgba(244,241,230,.42));}
+/* (LOOKED AT, or its tray open, the thing LEANS OUT — a fifth bigger, from its feet — and its face comes up to where
+   that marker is: a dot between its eyes. Moving the marker up onto the door frame does not clear it either: leaning
+   out, the thing fills the doorway to its top, so a marker on the frame sits on its brow, and higher than that the
+   words run into the bulb. So the marker BOWS OUT while the thing is out — it and its hairline, in every hall: the
+   thing stepping forward is the answer, and the words still brighten, or turn gold.) */
+.fh .fh-hall[data-hot=mon] .fh-d-mon:not(:disabled) .fh-dot,.fh .fh-hall:has(.fh-d-mon.on) .fh-d-mon .fh-dot{opacity:0;}
+/* (a phone that is not a tall one, with the app's round helper button over the hall's own corner: the two hotspots
+   share what is left beside it — 58 to 42, their capitals a little closer: on the narrowest phone, 360, that is the
+   camera's title on ONE line and the shelf's on two, "YOUR HORROR / FILMS"; at 60 to 40 the shelf's broke into three) */
+@media(max-width:760px) and (max-height:700px){
+  .wb:has(.mm-fab) .fh .fh-d-ff .fh-sign{--sw:calc((var(--fh-hw) - 100px) * .58);}
+  .wb:has(.mm-fab) .fh .fh-d-films .fh-sign{--sw:calc((var(--fh-hw) - 100px) * .42);left:calc((100cqw - var(--fh-hw)) / 2 + 24px + (var(--fh-hw) - 100px) * .58 - 73.6cqw);}
+  .wb:has(.mm-fab) .fh .fh-d-ff .fh-sign-t,.wb:has(.mm-fab) .fh .fh-d-films .fh-sign-t{letter-spacing:.07em;}
+}
+/* A HALL WIDER THAN THE PLATE HAS BOTH DOORS WHOLE, and there each hotspot is ON its thing: the camera door's marker
+   at the head of the door (13.8% across the plate, 30% down), the shelf's on its lowest row of tapes (84.5% across,
+   62% down). From each a hairline runs DOWN to its words, which stand on the plain of the door and of the cupboard —
+   no wider than what they name, and over the heads of the cast wherever two or three of them stand. */
+@container fhhall (min-aspect-ratio:1600/1986){
+  .fh .fh-d-ff .fh-sign,.fh .fh-d-films .fh-sign{display:flex;min-height:0;text-align:center;--sw:clamp(160px,19cqw,208px);--lead:18px;translate:-50% 0;}
+  .fh .fh-d-ff .fh-dot,.fh .fh-d-films .fh-dot{margin:0 0 calc(var(--lead) + 11px);}
+  .fh .fh-d-ff .fh-dot::before,.fh .fh-d-films .fh-dot::before{display:block;}
+  .fh .fh-d-ff .fh-sign::before,.fh .fh-d-films .fh-sign::before{inset:calc(var(--lead) + 15px) -10px -6px;}
+  /* (…and never nearer than 6px to the hall's own side, however narrow the hall: the hall's sides are (the plate's
+     width ∓ the hall's) / 2 across the plate) */
+  /* (THE TWO SIDE DOORS END AT THE HALL'S FOOT here. The door and the cupboard run on down the plate past it — a wide
+     hall has lost the near end of the floor — and a button that runs past the foot of the hall runs past the foot of
+     the screen: the keyboard coming onto it scrolled the page to show the rest of it. The hall's foot is 64% of the
+     hall's height and 36% of the plate's down the plate, as for the cast; the doors start 21% and 19.5% down; 6px are
+     kept for what the plate moves against the pointer. Their markers are placed in the plate's own measure, not in
+     percent of the door, so they stay where they were: 30% and 62% down the plate.) */
+  .fh .fh-d-ff{height:min(69.5%,calc(var(--fh-hh) * .64 + 15cqh - 6px));}
+  .fh .fh-d-films{height:min(70%,calc(var(--fh-hh) * .64 + 16.5cqh - 6px));}
+  .fh .fh-d-ff .fh-sign{left:max(36.1%,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 6px + var(--sw) / 2));top:calc(8.97cqh - 5px);}
+  .fh .fh-d-films .fh-sign{left:min(59.2%,calc((100cqw + var(--fh-hw)) / 2 - 73.6cqw - 6px - var(--sw) / 2));top:calc(42.49cqh - 5px);}
+  .fh .fh-d-ff .fh-sign-t,.fh .fh-d-films .fh-sign-t{padding-inline-start:.16em;}
+  .fh .fh-d-ff .fh-sign small{-webkit-line-clamp:3;}
+  .fh .fh-d-mon .fh-sign{bottom:calc(75.7% - 5px);--lead:18px;}
+  /* LOOKED AT (or its wing open): a small video card folds out under the words — the camera door's is the security
+     monitor, the house camera's own picture, recording; the shelf's is the newest film, playing */
+  .fh .fh-hall[data-hot=ff] .fh-d-ff .fh-fold,.fh[data-wing=ff] .fh-d-ff .fh-fold{grid-template-rows:1fr;opacity:1;margin-top:.75em;}
+  .fh .fh-hall[data-hot=films] .fh-d-films .fh-fold,.fh[data-wing=films] .fh-d-films .fh-fold{grid-template-rows:1fr;opacity:1;margin-top:.75em;}
+}
+/* (a tray is up from the hall's floor: the two side signs are behind it, or under it — they wait until it is put away) */
+.fh.has-drawer .fh-d-ff .fh-sign,.fh.has-drawer .fh-d-films .fh-sign{opacity:0;pointer-events:none;}
+/* THE VIDEO CARD a hotspot folds out: a clean rounded picture with a hairline round it — nothing of a plaque */
+.fh .fh-fold{position:relative;display:grid;grid-template-rows:0fr;width:100%;opacity:0;transition:grid-template-rows .26s cubic-bezier(.2,.8,.2,1),opacity .2s ease,margin .26s ease;}
+.fh .fh-screen{position:relative;display:block;min-height:0;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 12px 26px -8px rgba(0,0,0,.85);}
+.fh .fh-screen::before{content:"";display:block;padding-top:56.25%;}
+.fh .fh-screen>img,.fh .fh-screen>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;}
+.fh .fh-screen::after{content:"";position:absolute;z-index:3;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(244,241,230,.28);pointer-events:none;}
+.fh .fh-cctv>img,.fh .fh-cctv>video{filter:saturate(.45) contrast(1.18) brightness(1.06);}
+.fh .fh-cctv::after{background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);}
+.fh .fh-screen .fh-scan{opacity:1;animation:fhScan 2.4s linear infinite;}
+.fh .fh-screen .fh-live{display:inline-flex;left:6px;top:6px;font-size:8.5px;padding:3px 7px 3px 6px;gap:4px;border-radius:99px;}
+.fh .fh-screen .fh-live .fh-rec{width:5px;height:5px;}
+/* LOOKED AT (the pointer on its door, or the keyboard): the ring quickens, the marker glows, the words brighten */
+.fh .fh-hall[data-hot=ff] .fh-d-ff .fh-sign,.fh .fh-hall[data-hot=films] .fh-d-films .fh-sign,.fh .fh-hall[data-hot=mon] .fh-d-mon:not(:disabled) .fh-sign{color:#fff;}
+.fh .fh-hall[data-hot=ff] .fh-d-ff .fh-sign small,.fh .fh-hall[data-hot=films] .fh-d-films .fh-sign small,.fh .fh-hall[data-hot=mon] .fh-d-mon:not(:disabled) .fh-sign small{color:#fff;}
+.fh .fh-hall[data-hot=ff] .fh-d-ff .fh-dot,.fh .fh-hall[data-hot=films] .fh-d-films .fh-dot,.fh .fh-hall[data-hot=mon] .fh-d-mon:not(:disabled) .fh-dot{box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 14px 3px rgba(var(--dot),.85);}
+.fh .fh-hall[data-hot=ff] .fh-d-ff .fh-dot::after,.fh .fh-hall[data-hot=films] .fh-d-films .fh-dot::after,.fh .fh-hall[data-hot=mon] .fh-d-mon:not(:disabled) .fh-dot::after{animation-duration:1s;}
+/* THE KEYBOARD ON A DOOR: no gold rectangle round the door's box — it was the one box left on the photograph, and it
+   cut through the door's own words, which are wider than the door. The hotspot itself says it: a gold ring round the
+   marker, and the title in gold, underlined. */
+.fh .fh-door:focus-visible{outline:none;}
+.fh .fh-door:focus-visible .fh-dot{box-shadow:0 0 0 2px var(--fh-night),0 0 0 4px var(--fh-gold),0 0 14px 3px rgba(var(--dot),.85);}
+.fh .fh-door:focus-visible .fh-sign-t,.fh .fh-door:focus-visible .fh-whisper{color:var(--fh-gold);text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1px;}
+/* ITS WING IS OPEN (or the monster's tray): the marker and its title are gold, and the ring holds still round it */
+.fh .fh-door.on .fh-sign{--dot:243,217,140;color:var(--fh-gold);}
+.fh .fh-door.on .fh-dot::after{animation:none;scale:1.8;opacity:.75;}
+/* (nothing to pick a monster into yet: its marker does not call) */
+.fh .fh-d-mon:disabled .fh-dot::after{animation:none;opacity:0;}
+.fh .fh-rec{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--fh-red);box-shadow:0 0 8px 1px rgba(255,74,61,.8);animation:fhLed 1.7s steps(1) infinite;flex:none;}
+.fh .fh-two{display:inline-flex;gap:3px;flex:none;}
+.fh .fh-two b{width:6px;height:6px;border-radius:50%;background:var(--fh-red);box-shadow:0 0 6px rgba(255,74,61,.9);animation:fhBlink 5.3s infinite;}
+.fh .fh-tp{display:inline-block;width:13px;height:9px;border-radius:2px;box-shadow:inset 0 0 0 1.5px currentColor;position:relative;flex:none;}
+.fh .fh-tp::after{content:"";position:absolute;left:3px;right:3px;top:3px;height:3px;border-radius:2px;background:currentColor;}
+.fh .fh-shape-ico{display:block;flex:none;border:1.6px solid currentColor;border-radius:2.5px;opacity:.9;}
+.fh .fh-shape-ico.s16x9{width:16px;height:9px;}.fh .fh-shape-ico.s9x16{width:9px;height:15px;}.fh .fh-shape-ico.s1x1{width:11px;height:11px;}
+
+/* the cast tray, risen from the hall's floor (the room's own tray, fr-, in a box of the hall's) */
+.fh .fh-tray{max-width:none;margin:0;animation:none;background:none;}
+.fh .fh-tray .fr-tray{margin-top:0;max-width:none;}
+.fh .fh-drawer{position:absolute;z-index:8;left:12px;right:12px;bottom:12px;}
+.fh .fh-drawer .fr-tray{box-shadow:0 0 0 1px rgba(243,217,140,.42),0 -18px 50px rgba(0,0,0,.7);background:rgba(13,34,25,.96);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);}
+@media(min-width:1024px){.fh .fh-drawer{left:50%;right:auto;width:min(620px,calc(100% - 40px));transform:translateX(-50%);bottom:18px;}}
+
+/* ───────── the studio ───────── */
+.fh .fh-room::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(243,217,140,.5) 50%,transparent);}
+.fh .fh-room::after{content:"";position:absolute;left:0;right:0;top:0;height:300px;pointer-events:none;background:radial-gradient(ellipse 70% 100% at 50% 0,color-mix(in srgb,var(--fh-glow) 11%,transparent),transparent 70%);opacity:var(--fh-lit);}
+@media(min-width:1024px){
+  .fh .fh-room::before{left:0;right:auto;top:0;bottom:0;width:1px;height:auto;background:linear-gradient(180deg,transparent,rgba(243,217,140,.5) 22%,rgba(243,217,140,.15) 75%,transparent);}
+  .fh .fh-room::after{height:520px;background:radial-gradient(ellipse 90% 100% at 0 30%,color-mix(in srgb,var(--fh-glow) 11%,transparent),transparent 70%);}
+}
+.fh .fh-pane{position:relative;z-index:1;display:flex;flex:1;flex-direction:column;animation:fhRise .36s cubic-bezier(.2,.8,.2,1) both;}
+.fh .fh-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:8px;}
+.fh .fh-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--fh-gold);}
+.fh .fh-head h2{flex-basis:100%;font-size:clamp(24px,2.4vw,30px);font-weight:700;letter-spacing:-.02em;line-height:1.1;}
+.fh .fh-head p{color:var(--fh-mute);font-size:13.5px;}
+.fh .fh-sec{margin-bottom:12px;}
+.fh .fh-lab{display:flex;align-items:center;gap:10px;min-height:28px;margin-bottom:6px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;}
+.fh .fh-lab>i{font-style:normal;color:var(--fh-gold);font-variant-numeric:tabular-nums;}
+.fh .fh-lab>label,.fh .fh-lab>span:first-of-type{flex:none;}
+/* (THE CAST RULE is a sentence to be read whole: it wraps — on a phone under the label — and is never cut short) */
+.fh .fh-rule{margin-inline-start:auto;min-width:0;text-transform:none;letter-spacing:0;font-weight:500;font-size:12px;line-height:1.35;color:var(--fh-mute);text-align:end;}
+@media(max-width:599px){.fh .fh-lab:has(.fh-rule){flex-wrap:wrap;row-gap:2px;}.fh .fh-rule{flex-basis:100%;margin:0 0 2px;text-align:start;font-size:12.5px;}}
+.fh .fh-free{margin-inline-start:auto;text-transform:none;letter-spacing:.02em;font-weight:600;font-size:11px;color:var(--fh-ink);background:var(--fh-gold);padding:3px 9px;border-radius:99px;}
+.fh .fh-surprise{margin-inline-start:auto;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:99px;font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--fh-gold);box-shadow:inset 0 0 0 1px rgba(243,217,140,.5);transition:background .2s;position:relative;}
+.fh .fh-surprise::before{content:"";position:absolute;inset:-5px 0;}
+.fh .fh-surprise .fh-ico{transition:transform .5s;}
+.fh .fh-surprise:active .fh-ico{transform:rotate(180deg) scale(1.2);}
+.fh .fh-surprise.is-arm{box-shadow:inset 0 0 0 2px #D9A53A;}
+.fh .fh-idea{width:100%;min-height:60px;resize:none;display:block;background:rgba(244,241,230,.05);border:0;box-shadow:inset 0 0 0 1px var(--fh-line);border-radius:14px;padding:8px 14px;color:var(--fh-cream);font:500 16px/1.4 Poppins,system-ui,sans-serif;transition:box-shadow .2s,background .2s;}
+.fh .fh-idea::placeholder{color:#93a096;opacity:1;}
+.fh .fh-idea:focus{outline:0;box-shadow:inset 0 0 0 2px var(--fh-green2);background:rgba(244,241,230,.07);}
+.fh .fh-starters{display:flex;gap:8px;margin:8px 0 0;margin-inline-end:-16px;padding-inline-end:16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.fh .fh-starters::-webkit-scrollbar{display:none;}
+.fh .fh-starters button{flex:none;min-height:34px;max-width:min(78vw,300px);padding:6px 13px;border-radius:99px;font-size:12.5px;font-weight:500;line-height:1.3;color:#cfe9d9;background:rgba(30,168,92,.14);box-shadow:inset 0 0 0 1px rgba(30,168,92,.35);transition:background .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;}
+.fh .fh-starters button::before{content:"";position:absolute;inset:-5px 0;}
+@media(hover:hover){.fh .fh-starters button:hover{background:rgba(30,168,92,.26);}.fh .fh-surprise:hover{background:rgba(243,217,140,.12);}}
+/* (to a finger a starter is 44px tall — the row scrolls, so nothing reaching out of the chip itself would count) */
+@media(max-width:1023px){.fh .fh-starters button{min-height:44px;}}
+@media(min-width:1024px){.fh .fh-starters{margin-inline-end:-30px;padding-inline-end:30px;}}
+.fh .fh-warn{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:10px;background:var(--fh-gold);color:var(--fh-ink);font-size:12px;font-weight:600;}
+.fh .fh-note{margin-top:8px;font-size:12px;color:var(--fh-mute);}
+
+/* FILMS COME ALIVE: a film-like thing lifts, glows and runs a scan line while it plays */
+.fh .fh-film{position:relative;display:block;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,background .2s;}
+.fh .fh-vid{position:relative;display:block;border-radius:10px;overflow:hidden;background:#000;}
+.fh .fh-vid>img,.fh .fh-vid>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 28%;display:block;transition:transform 4s ease-out,filter .3s;}
+.fh .fh-clip{opacity:0;transition:opacity .3s ease,transform 4s ease-out,filter .3s;pointer-events:none;}
+.fh .fh-clip.is-live{opacity:1;}
+.fh .fh-scan{position:absolute;z-index:2;left:0;right:0;top:0;height:34%;background:linear-gradient(180deg,transparent,rgba(190,230,210,.16) 70%,rgba(255,255,255,.3) 98%,transparent);opacity:0;pointer-events:none;}
+.fh .fh-film.is-live{transform:translateY(-3px);}
+.fh .fh-film.is-live .fh-vid{box-shadow:0 0 0 1px rgba(243,217,140,.5),0 14px 34px -12px color-mix(in srgb,var(--fh-glow) 60%,transparent);}
+.fh .fh-film.is-live .fh-scan{opacity:1;animation:fhScan 2.4s linear infinite;}
+.fh .fh-film.is-live .fh-vid>img{transform:scale(1.08);}
+
+.fh .fh-tells{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:10px;}
+.fh .fh-tell{padding:6px 6px 9px;border-radius:14px;background:rgba(244,241,230,.04);box-shadow:inset 0 0 0 1px var(--fh-line);}
+.fh .fh-tell.on{background:rgba(30,168,92,.12);box-shadow:inset 0 0 0 2px var(--fh-green2),0 14px 34px -18px rgba(30,168,92,.8);}
+.fh .fh-tell .fh-vid{aspect-ratio:4 / 5;}
+.fh .fh-tell:not(.on):not(.is-live) .fh-vid>img,.fh .fh-tell:not(.on):not(.is-live) .fh-vid>video{filter:saturate(.7) brightness(.74);}
+.fh .fh-pop{position:absolute;z-index:3;left:11px;top:11px;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--fh-gold);color:var(--fh-ink);padding:3px 7px;border-radius:99px;}
+.fh .fh-tick{position:absolute;z-index:3;right:11px;top:11px;width:20px;height:20px;border-radius:50%;background:var(--fh-green);display:grid;place-items:center;opacity:0;transform:scale(.5);transition:.2s;}
+.fh .fh-tick .fh-ico{width:11px;height:11px;}
+.fh .fh-tell.on .fh-tick{opacity:1;transform:none;}
+.fh .fh-tell b{display:block;font-size:13px;font-weight:700;line-height:1.2;margin:8px 4px 0;}
+.fh .fh-tell small{display:block;font-size:11px;color:var(--fh-mute);line-height:1.3;margin:2px 4px 0;}
+.fh .fh-tell em{display:block;font-style:normal;font-size:11px;font-weight:700;color:var(--fh-gold);margin:5px 4px 0;line-height:1.25;font-variant-numeric:tabular-nums;}
+@media(max-width:599px){.fh .fh-tells{gap:8px;}.fh .fh-tell{padding:5px 5px 9px;}.fh .fh-tell b{font-size:12.5px;margin:8px 3px 0;}.fh .fh-tell small,.fh .fh-tell em{margin-inline:3px;}.fh .fh-pop{left:9px;top:9px;font-size:9px;letter-spacing:.02em;padding:3px 6px;}.fh .fh-tick{display:none;}}
+/* (a wide screen: the whole studio stays on ONE screen, and the cards' pictures take what height is left of it — never
+   less than a wide strip, never more than the tall picture a phone shows) */
+@media(min-width:1024px){
+  .fh .fh-sec-tells{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;max-height:calc(124px + (clamp(520px,42vw,640px) - 116px) / 3 * 1.25);}
+  .fh .fh-sec-tells .fh-tells{flex:1 1 auto;}
+  .fh .fh-tell{display:flex;flex-direction:column;}
+  .fh .fh-tell .fh-vid{aspect-ratio:2 / 1;flex:1 1 auto;}
+  .fh .fh-tell .fh-vid>img,.fh .fh-tell .fh-vid>video{object-position:50% 36%;}
+}
+
+.fh .fh-castrow{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline-end:-16px;padding-block:2px;padding-inline:2px 16px;}
+.fh .fh-castrow::-webkit-scrollbar{display:none;}
+.fh .fh-chip{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding-block:4px;padding-inline:5px 14px;border-radius:99px;background:rgba(244,241,230,.05);box-shadow:inset 0 0 0 1px var(--fh-line);font-size:12.5px;transition:box-shadow .2s,background .2s;}
+.fh .fh-chip b{font-weight:700;white-space:nowrap;}
+.fh .fh-chip-pic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;overflow:hidden;background:#0d2118;color:var(--fh-gold);}
+.fh .fh-chip-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%;}
+.fh .fh-chip.is-open{box-shadow:none;outline:1.5px dashed rgba(244,241,230,.28);outline-offset:-1.5px;background:none;}
+.fh .fh-chip.is-open b{font-weight:500;color:var(--fh-mute);}
+.fh .fh-chip.is-mon .fh-chip-pic{background:radial-gradient(circle at 50% 38%,#3A2220,#120B0A 72%);}
+.fh .fh-chip.on{box-shadow:inset 0 0 0 2px var(--fh-gold);outline:0;}
+.fh .fh-versus{flex:none;display:inline-flex;align-items:center;gap:8px;}
+.fh .fh-vs{flex:none;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--fh-red);}
+@media(hover:hover){.fh .fh-chip:hover{background:rgba(244,241,230,.1);}}
+@media(min-width:1024px){.fh .fh-castrow{margin-inline-end:-30px;padding-inline-end:30px;}.fh .fh-chip{min-height:40px;}.fh .fh-chip-pic{width:30px;height:30px;}}
+/* (a phone: the row WRAPS — "vs · Monster: we pick" drops to a line of its own, whole; it never runs off the screen) */
+@media(max-width:599px){.fh .fh-castrow{flex-wrap:wrap;overflow:visible;margin-inline-end:0;padding-inline-end:2px;row-gap:8px;}}
+.fh .fh-sec>.fh-tray{margin-top:8px;}
+
+.fh .fh-shapes{margin-inline-start:auto;display:flex;gap:6px;border-radius:12px;}
+.fh .fh-shape{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 11px;border-radius:10px;font-size:12px;letter-spacing:0;text-transform:none;box-shadow:inset 0 0 0 1px var(--fh-line);background:rgba(244,241,230,.04);position:relative;}
+.fh .fh-shape::before{content:"";position:absolute;inset:-4px 0;}
+.fh .fh-shape b{font-weight:600;white-space:nowrap;}
+.fh .fh-shape.on{background:rgba(30,168,92,.14);box-shadow:inset 0 0 0 2px var(--fh-green2);}
+.fh .fh-shape.is-arm{box-shadow:inset 0 0 0 2px #D9A53A;}
+@media(max-width:599px){.fh .fh-shape{padding:0 9px;gap:6px;}.fh .fh-shape b{font-size:11.5px;}}
+@media(max-width:420px){.fh .fh-lab:has(.fh-shapes){flex-wrap:wrap;}.fh .fh-lab:has(.fh-shapes) .fh-shapes{flex-basis:100%;margin:2px 0 4px;}.fh .fh-lab:has(.fh-shapes) .fh-shape{flex:1;min-height:44px;}}
+.fh .is-pinged{animation:fhPing .9s ease-out 1;border-radius:14px;}
+
+/* the Length slider is the film kit's own (fk-): here it only takes the hall's dark, and stands a little lower */
+.fh .fk-len{--len-t:var(--fh-lite) !important;--len-w:rgba(244,241,230,.07) !important;--fk-ink:var(--fh-cream);--fk-ink2:var(--fh-mute);--fk-ink3:#8b988f;background:rgba(244,241,230,.045);box-shadow:inset 0 0 0 1px var(--fh-line);border-radius:16px;padding:10px 14px 10px;}
+.fh .fk-len .fk-len-time{font-size:34px;}
+.fh .fk-len .fk-len-strip{margin-top:6px;}
+.fh .fk-len .fk-len-film{box-shadow:0 2px 8px rgba(0,0,0,.6),0 0 0 1px rgba(244,241,230,.08);}
+.fh .fk-len .fk-len-ticks span::before{background:#5d6b62;}
+.fh .fk-len .fk-len-est{margin-top:6px;}
+.fh .fk-len .fk-len-dot{color:#5d6b62;}
+@media(max-width:1023px){.fh .fk-len{padding:13px 14px 12px;}.fh .fk-len .fk-len-time{font-size:40px;}}
+/* (a wide screen: what it costs and how long it takes stand BESIDE the length, not under the strip — the studio fits one screen) */
+@media(min-width:1024px){
+  .fh .fk-len{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"read est" "strip strip" "ticks ticks";column-gap:16px;align-items:center;}
+  .fh .fk-len>style{display:none;}
+  .fh .fk-len .fk-len-read{grid-area:read;}
+  .fh .fk-len .fk-len-strip{grid-area:strip;}
+  .fh .fk-len .fk-len-ticks{grid-area:ticks;}
+  .fh .fk-len .fk-len-est{grid-area:est;margin:0;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:3px 9px;}
+  .fh .fk-len .fk-len-est .fk-len-dot{display:none;}
+  .fh .fk-len .fk-len-free{order:1;}
+  .fh .fk-len .fk-len-takes{order:2;flex-basis:100%;text-align:end;}
+}
+/* (…and where that screen is not a tall one, every part of the studio stands a little closer: a long language's second
+   lines still leave Start on the screen) */
+@media(min-width:1024px) and (max-height:959px){
+  .fh .fh-head-studio{flex-wrap:nowrap;flex-direction:row-reverse;justify-content:space-between;}
+  .fh .fh-head-studio h2{flex-basis:auto;}
+  .fh .fh-lab{min-height:26px;}
+  .fh .fh-sec{margin-bottom:8px;}
+  .fh .fh-starters{margin-top:6px;}
+  .fh .fh-idea{min-height:56px;padding-block:6px;}
+  .fh .fh-tell b{margin-top:6px;}
+  .fh .fh-tell em{margin-top:3px;}
+  .fh .fh-startbar{padding:8px 30px 12px;}
+}
+/* (…and a SHORT one — a 768 or a 720 laptop: the whole studio still stands on ONE screen, the Length slider and Start
+   with it; before this the slider's strip lay under Start there. The three tellings give up their tall pictures: each
+   is a row — a small square of its film, still playing when looked at, its name, what a second comes to — and every
+   other part stands a little closer. Nothing is left out but the tellings' second lines.) */
+@media(min-width:1024px) and (max-height:820px){
+  .fh .fh-room{padding-top:10px;}
+  .fh .fh-head{margin-bottom:4px;}
+  .fh .fh-head h2{font-size:24px;}
+  .fh .fh-lab{min-height:24px;margin-bottom:4px;}
+  .fh .fh-sec{margin-bottom:7px;}
+  .fh .fh-idea{min-height:48px;padding-block:5px;}
+  .fh .fh-starters{margin-top:5px;}
+  .fh .fh-starters button{min-height:30px;padding-block:4px;}
+  .fh .fh-sec-tells{flex:0 0 auto;max-height:none;}
+  .fh .fh-tell{display:grid;grid-template-columns:54px minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:9px;padding:6px 8px 6px 6px;}
+  .fh .fh-tell .fh-vid{grid-column:1;grid-row:1 / -1;align-self:center;width:54px;aspect-ratio:1;flex:none;border-radius:8px;}
+  .fh .fh-tell b{grid-column:2;grid-row:2;margin:0;font-size:12.5px;}
+  .fh .fh-tell small{display:none;}
+  .fh .fh-tell em{grid-column:2;grid-row:3;margin:2px 0 0;font-size:10.5px;}
+  .fh .fh-pop{left:auto;right:7px;top:-7px;font-size:8.5px;padding:2px 6px;}
+  .fh .fh-tick{right:auto;left:9px;top:9px;width:16px;height:16px;}
+  .fh .fh-tick .fh-ico{width:9px;height:9px;}
+  .fh .fk-len{padding:7px 14px 8px;}
+  .fh .fk-len .fk-len-time{font-size:28px;}
+  .fh .fk-len .fk-len-strip{margin-top:4px;}
+  .fh .fh-startbar{padding-top:6px;padding-bottom:10px;}
+  .fh .fh-sum{margin-bottom:5px;}
+}
+
+.fh .fh-startbar{position:sticky;z-index:5;bottom:0;margin:auto -16px 0;padding:16px 16px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,#081710 0,#081710 88%,rgba(8,23,16,0));transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s;}
+@media(min-width:600px) and (max-width:1023px){.fh .fh-startbar{margin:auto 0 0;padding-left:0;padding-right:0;}}
+@media(min-width:1024px){.fh .fh-startbar{margin:auto -30px 0;padding:10px 30px 14px;}
+  /* (the app's round helper button floats in this corner: Start ends beside it, never under it) */
+  .wb:has(.mm-fab) .fh .fh-startbar{padding-inline-end:100px;}}
+/* (a phone: the shell's tab bar floats over the foot of the page — Start stands above it; and while the hall has the
+   screen, it waits below) */
+@media(max-width:760px){
+  .fh .fh-startbar{bottom:calc(86px + env(safe-area-inset-bottom,0px));padding-bottom:10px;}
+  .wb:has(.mm-fab) .fh .fh-startbar{padding-inline-end:84px;}
+}
+.fh[data-hero] .fh-startbar{transform:translateY(160%);opacity:0;pointer-events:none;}
+.fh .fh-sum{font-size:12.5px;line-height:1.35;color:var(--fh-mute);margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.fh .fh-start{width:100%;min-height:56px;border-radius:16px;background:var(--fh-green);color:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 12px;padding:8px 14px;text-align:center;box-shadow:inset 0 0 0 1px rgba(30,168,92,.75),inset 0 1px 0 rgba(255,255,255,.18),0 16px 40px -14px rgba(30,168,92,.7);transition:transform .15s,box-shadow .2s;}
+.fh .fh-start-go{display:inline-flex;align-items:center;gap:9px;font-size:17px;font-weight:700;}
+.fh .fh-start-go .fh-ico{width:14px;height:14px;}
+.fh .fh-total{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;}
+.fh .fh-start small{flex-basis:100%;font-size:11.5px;font-weight:500;opacity:.88;}
+.fh .fh-start:active{transform:translateY(1px);}
+@media(min-width:1024px){.fh .fh-start{min-height:52px;}}
+@media(min-width:1240px){.fh .fh-start{flex-wrap:nowrap;}.fh .fh-start small{flex-basis:auto;padding-inline-start:12px;border-inline-start:1px solid rgba(255,255,255,.28);}}
+@media(hover:hover){.fh .fh-start:hover{transform:translateY(-1px);box-shadow:inset 0 0 0 1px rgba(30,168,92,.9),inset 0 1px 0 rgba(255,255,255,.2),0 20px 48px -12px rgba(30,168,92,.9);}}
+
+/* the wings */
+.fh .fh-backroom{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:44px;margin:-6px 0 2px -4px;padding:0 10px 0 4px;font-size:13px;font-weight:600;color:var(--fh-mute);border-radius:10px;}
+.fh .fh-backroom span{font-size:17px;line-height:1;margin-top:-2px;}
+@media(hover:hover){.fh .fh-backroom:hover{color:var(--fh-cream);}}
+.fh .fh-cams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px;}
+.fh .fh-camt{padding:6px 6px 10px;border-radius:14px;background:rgba(244,241,230,.04);box-shadow:inset 0 0 0 1px var(--fh-line);}
+.fh .fh-camt .fh-vid{aspect-ratio:16 / 9;border-radius:9px;}
+.fh .fh-camt .fh-vid>img,.fh .fh-camt .fh-vid>video{object-position:50% 50%;}
+.fh .fh-camt b{display:block;font-size:13.5px;font-weight:700;margin:9px 4px 0;}
+.fh .fh-live{position:absolute;z-index:3;left:8px;top:8px;display:none;align-items:center;gap:5px;font-size:10px;font-weight:700;letter-spacing:.1em;color:#fff;background:rgba(0,0,0,.6);padding:3px 7px;border-radius:5px;}
+.fh .fh-camt.is-live .fh-live{display:inline-flex;}
+.fh .fh-camt.is-live{background:rgba(255,74,61,.1);box-shadow:inset 0 0 0 2px var(--fh-red);}
+.fh .fh-tapes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin-bottom:18px;}
+@media(min-width:1024px){.fh .fh-tapes{grid-template-columns:repeat(3,minmax(0,1fr));}}
+.fh .fh-tape .fh-vid{aspect-ratio:4 / 5;border-radius:4px 10px 10px 4px;box-shadow:inset 7px 0 0 rgba(0,0,0,.55),0 14px 26px -14px #000;}
+.fh .fh-tape .fh-vid::before{content:"";position:absolute;z-index:2;left:0;top:0;bottom:0;width:8px;background:linear-gradient(90deg,rgba(0,0,0,.75),rgba(0,0,0,.2));}
+.fh .fh-tape.is-live{transform:translateY(-6px) rotate(-1deg);}
+.fh .fh-lb{position:absolute;z-index:3;left:14px;right:8px;bottom:8px;background:var(--fh-cream);color:var(--fh-ink);border-radius:4px;padding:7px 8px 6px;}
+.fh .fh-lb b{display:block;font-size:12px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.fh .fh-lb small{display:block;font-size:10.5px;color:#4b5650;margin-top:2px;}
+.fh .fh-empty{display:grid;place-items:center;gap:10px;width:100%;min-height:180px;margin-bottom:18px;padding:20px;border-radius:14px;outline:1.5px dashed rgba(244,241,230,.3);outline-offset:-1.5px;color:var(--fh-mute);text-align:center;font-size:14px;}
+.fh .fh-empty .fh-ico{width:28px;height:28px;margin:0 auto;}
+.fh .fh-empty b{font-weight:600;}
+.fh .fh-more{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:13px;font-weight:600;color:var(--fh-gold);}
+
+/* ───────── THE ENTRANCE (is-arriving), on the photograph, 1.7 s:
+   black → BANG (the hall, white) → black → BANG (something stands in the far doorway) → black → BANG (it is mid-lunge,
+   filling the hall) → black → the bulb snaps on, over-exposed, and settles → the name hits → the cast drop in, one-two.
+   Every rule hangs on the one class, and every rule's resting state is the finished room. ───────── */
+.fh.is-arriving .fh-black{animation:fhInBlack 1.7s step-end both;}
+.fh.is-arriving .fh-flash{animation:fhInFlash 1.7s linear both;}
+.fh.is-arriving .fh-view{animation:fhInShake 1.7s linear both;}
+.fh.is-arriving .fh-set{animation:fhInSet 1.7s linear both;}
+.fh.is-arriving .fh-mon,.fh.is-arriving .fh-lurk,.fh.is-arriving .fh-eyes{animation:fhInFar 1.7s step-end both;}
+.fh.is-arriving .fh-mon-pic{animation:fhInFarLit 1.7s step-end both;}
+.fh.is-arriving .fh-near{animation:fhInNear 1.7s step-end both;}
+.fh.is-arriving .fh-near-fig,.fh.is-arriving .fh-near .fh-it{transform:translateX(-55%) translateY(84%) scale(2.3) rotate(-5deg);}
+.fh.is-arriving .fh-near-pic{filter:brightness(1.5) saturate(.35) contrast(1.4);}
+.fh.is-arriving .fh-mon-glint{animation:fhEyesOn .26s steps(3) 1.36s both;}
+.fh.is-arriving .fh-title b{animation:fhBurn .5s cubic-bezier(.2,.9,.2,1) 1.01s both;}
+.fh.is-arriving .fh-fig{animation:fhArrive .34s cubic-bezier(.2,.9,.3,1) 1.13s both;}
+.fh.is-arriving .fh-fig[data-pos=b]{animation-delay:1.26s;}.fh.is-arriving .fh-fig[data-pos=c]{animation-delay:1.36s;}
+.fh.is-arriving .fh-shadow{animation:fhShadowIn .34s cubic-bezier(.2,.9,.3,1) 1.13s both;}
+.fh.is-arriving .fh-fig[data-pos=b] .fh-shadow{animation-delay:1.26s;}.fh.is-arriving .fh-fig[data-pos=c] .fh-shadow{animation-delay:1.36s;}
+.fh.is-arriving .fh-warm,.fh.is-arriving .fh-pool,.fh.is-arriving .fh-motes,.fh.is-arriving .fh-recpool{animation:fhFade .01s linear .99s both;}
+.fh.is-arriving .fh-sign,.fh.is-arriving .fh-back{animation:fhFade .3s ease-out 1.34s both;}
+.fh.is-arriving .fh-d-mon .fh-sign{animation-delay:1.44s;}
+.fh.is-arriving .fh-room{animation:fhRoomOn .5s ease-out 1.02s both;}
+.fh.is-arriving .fh-pane{animation:none;}
+@keyframes fhInBlack{0%{opacity:1}10%{opacity:0}14.5%{opacity:1}25%{opacity:0}29.5%{opacity:1}40%{opacity:0}45.5%{opacity:1}58%{opacity:0}61%{opacity:.82}63%{opacity:0}100%{opacity:0}}
+@keyframes fhInFlash{0%,9.9%{opacity:0}10%{opacity:.34}14.5%{opacity:0}24.9%{opacity:0}25%{opacity:.34}29.5%{opacity:0}39.9%{opacity:0}40%{opacity:.4}45.5%{opacity:0}57.9%{opacity:0}58%{opacity:.6}72%{opacity:0}100%{opacity:0}}
+@keyframes fhInShake{0%,9.9%{transform:none}10%{transform:translate(-8px,5px)}12%{transform:translate(7px,-6px)}14%{transform:translate(-4px,-3px)}15%{transform:none}24.9%{transform:none}25%{transform:translate(8px,-5px)}27%{transform:translate(-7px,6px)}29%{transform:translate(4px,3px)}30%{transform:none}39.9%{transform:none}40%{transform:translate(-11px,8px) scale(1.02)}42%{transform:translate(10px,-8px) scale(1.02)}44%{transform:translate(-6px,-4px) scale(1.01)}46%{transform:none}59.4%{transform:none}59.5%{transform:translate(0,7px)}61.5%{transform:translate(0,-5px)}63.5%{transform:translate(0,3px)}65.5%,100%{transform:none}}
+@keyframes fhInSet{
+  0%,9.9%{filter:brightness(1) contrast(1) saturate(1)}10%,14.4%{filter:brightness(2.1) contrast(1.3) saturate(.16)}14.5%,24.9%{filter:brightness(1) contrast(1) saturate(1)}
+  25%,29.4%{filter:brightness(2.1) contrast(1.3) saturate(.16)}29.5%,39.9%{filter:brightness(1) contrast(1) saturate(1)}40%,45.4%{filter:brightness(2.5) contrast(1.35) saturate(.12)}
+  45.5%,57.9%{filter:brightness(1) contrast(1) saturate(1)}58%{filter:brightness(2.7) contrast(1.1) saturate(.75)}66%{filter:brightness(1.5) contrast(1.04) saturate(.95)}84%,100%{filter:brightness(1) contrast(1) saturate(1)}}
+@keyframes fhInFar{0%{opacity:0}25%{opacity:1}29.5%{opacity:0}76%{opacity:1}100%{opacity:1}}
+@keyframes fhInFarLit{0%{filter:brightness(.62) saturate(.4) contrast(1.3)}29.5%{filter:brightness(.4) saturate(.55) contrast(1.2)}100%{filter:brightness(.4) saturate(.55) contrast(1.2)}}
+@keyframes fhInNear{0%{opacity:0}40%{opacity:1}45.5%{opacity:0}100%{opacity:0}}
+@keyframes fhBurn{0%{opacity:0;scale:1.22;filter:brightness(2.8) blur(.3cqw) drop-shadow(0 0 max(1.5px,.2cqw) rgba(255,244,214,.9)) drop-shadow(0 0 3.4cqw rgba(255,244,214,.8))}12%{opacity:1}42%{scale:.985}100%{opacity:1;scale:1;filter:brightness(1) blur(0) drop-shadow(0 0 max(1.5px,.2cqw) rgba(255,74,61,.6)) drop-shadow(0 0 3.4cqw rgba(255,74,61,.34))}}
+@keyframes fhArrive{0%{opacity:0;transform:translateX(-50%) translateY(-7%);filter:brightness(2.6)}8%{opacity:1}62%{transform:translateX(-50%) translateY(.9%)}100%{opacity:1;transform:translateX(-50%);filter:brightness(1)}}
+@keyframes fhShadowIn{0%{opacity:0;scale:.35}62%{opacity:1;scale:1.12}100%{opacity:1;scale:1}}
+@keyframes fhEyesOn{0%{opacity:0}50%{opacity:1}75%{opacity:.2}100%{opacity:1}}
+@keyframes fhRoomOn{0%{opacity:0;filter:brightness(2.2)}35%{opacity:1;filter:brightness(1.5)}100%{opacity:1;filter:none}}
+@keyframes fhFade{from{opacity:0}to{opacity:1}}
+
+/* alive */
+@keyframes fhBreath{0%,100%{scale:1}38%{scale:1.035}46%{scale:.985}52%{scale:1.03}78%{scale:.99}}
+@keyframes fhRec{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes fhLed{0%{opacity:1}55%{opacity:.15}100%{opacity:1}}
+@keyframes fhBlink{0%,91%,100%{transform:scaleY(1)}93.5%{transform:scaleY(.08)}96%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}
+@keyframes fhBlinkGlint{0%,90%,100%{opacity:1}92.5%{opacity:0}95%{opacity:1}96.5%{opacity:0}98%{opacity:1}}
+@keyframes fhMote{0%{opacity:0;transform:translate(0,0)}30%{opacity:.7}70%{opacity:.45}100%{opacity:0;transform:translate(var(--mx),var(--my))}}
+@keyframes fhGrain{0%{transform:translate(0,0)}20%{transform:translate(-22px,14px)}40%{transform:translate(18px,-30px)}60%{transform:translate(-34px,-8px)}80%{transform:translate(26px,32px)}100%{transform:translate(0,0)}}
+@keyframes fhPulse{0%,100%{box-shadow:inset 0 0 0 1.5px rgba(214,178,98,.6),0 0 14px rgba(243,217,140,.12)}50%{box-shadow:inset 0 0 0 1.5px rgba(243,217,140,1),0 0 26px rgba(243,217,140,.38)}}
+@keyframes fhHot{0%{scale:1;opacity:.9}70%{opacity:0}100%{scale:3.4;opacity:0}}
+@keyframes fhWhisper{0%{opacity:0}40%{opacity:1}60%{opacity:.25}100%{opacity:1}}
+@keyframes fhScan{0%{transform:translateY(-110%)}100%{transform:translateY(300%)}}
+@keyframes fhRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fhPing{0%{box-shadow:0 0 0 0 rgba(243,217,140,.75)}100%{box-shadow:0 0 0 14px rgba(243,217,140,0)}}
+
+/* still: the resting state, nothing moves (reduce motion — and a photograph) */
+.fh.is-still *,.fh.is-still *::before,.fh.is-still *::after{animation:none !important;transition:none !important;}
+.fh.is-still .fh-motes,.fh.is-still .fh-set-vid{display:none;}
+@media(prefers-reduced-motion:reduce){
+  .fh,.fh *,.fh *::before,.fh *::after{animation:none !important;transition:none !important;}
+  .fh .fh-motes,.fh .fh-set-vid{display:none;}
+}
+`;

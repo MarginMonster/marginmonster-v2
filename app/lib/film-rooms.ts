@@ -362,3 +362,88 @@ export function mergeRoomCast(all: RoomCastMemory | null | undefined, room: stri
   return next;
 }
 export const packRoomCast = (all: RoomCastMemory): string => JSON.stringify(readRoomCast(all));
+
+/* ---- THE HOUSE (2026-11-30 — the owner, of mock-up B, "The House": "I like this one, it just needs further polished
+ * and built from") ----
+ * A room that is BOTH phase one and dark is drawn as a HOUSE (components/film/HorrorHouse.tsx): the whole page goes dark,
+ * a hallway on the left lit by one bulb — the cast standing in it, the room's wings as its doors, a monster in the far
+ * doorway — and the studio on the right. Horror is the pilot; a room's key added to HOUSE_ROOMS is all it takes (it must
+ * be in PHASE1_ROOMS and DARK_ROOMS too). Every other room is drawn exactly as it was.
+ * THE CAST RULE of these films, in his words: "Cast it from your avatars or we cast it for you — same for monsters". A
+ * place nobody was picked for is said that way and never as "we invent …"; the engine does what it always did with it.
+ * Nothing below makes, prices, spends or stores anything. */
+
+/** The rooms drawn as a house. */
+export const HOUSE_ROOMS: readonly string[] = ["horror"];
+/** Is this room drawn as a house? Only one that is phase one AND dark AND named. */
+export const isHouse = (room: Pick<FilmRoom, "key" | "phase1" | "dark"> | null | undefined): boolean =>
+  !!room && !!room.phase1 && !!room.dark && HOUSE_ROOMS.includes(room.key);
+/** The studio's heading in a house, by room — one line each, said through t(). */
+export const HOUSE_HEADS: Readonly<Record<string, string>> = { horror: "Make a horror film" };
+/** THE SET of a house, by room (2026-11-30, the owner of the drawn hallway: "try a realism one, this one is pretty
+ *  cartoony"): the hall IS a photograph — `still`, 1600 × 1986 (4:5), in public/film-rooms/ — and `loop` is the same
+ *  frame as a short silent video (the bulb sways and flickers, dust drifts; the hall is whole without it). `shelf` is
+ *  what the room's shelf of tapes is called, said through t(). Everything the hall shows is placed in percent of the
+ *  photograph (HorrorHouse.tsx), so a new still must keep the same doorway, door, shelf and carpet — or bring its own. */
+export const HOUSE_SETS: Readonly<Record<string, { still: string; loop: string; shelf: string }>> = {
+  horror: { still: "/film-rooms/horror-hall.jpg", loop: "/film-rooms/horror-hall.mp4", shelf: "Your horror films" },
+};
+
+/** WHO IS IN IT, READ BACK in a house ("TUNDE & VALENTINA vs. HOWL"): the people picked, in their order, then the
+ *  monster where the film has one. `words` are the page's own, already translated: `open` for a cast nobody was picked
+ *  for ("a cast we pick for you"), `vs` with the monster's name in it, `vsOpen` for a monster nobody picked — and
+ *  `bothOpen`, where the page has it, for a film with NOBODY picked at all: said once ("we pick the cast and the
+ *  monster"), not as two halves glued with a "vs." ("a cast we pick for you vs. a monster we pick"). */
+export function castSaid(
+  o: { stars: ReadonlyArray<string>; /** undefined: this film has no monster · null: nobody picked one */ monster?: string | null },
+  words: { open: string; vs: (name: string) => string; vsOpen: string; bothOpen?: string },
+): string {
+  const names = o.stars.map((n) => String(n || "").trim()).filter(Boolean);
+  const people = names.length ? names.join(" & ") : words.open;
+  if (o.monster === undefined) return people;
+  const m = String(o.monster || "").trim();
+  if (!names.length && !m && words.bothOpen) return words.bothOpen;
+  return `${people} ${m ? words.vs(m) : words.vsOpen}`;
+}
+
+/** THE MONSTER IN THE FAR DOORWAY while nobody is picked: it cycles through every monster the page has, one a beat.
+ *  The one standing there at beat `tick` (0, 1, 2 …), or -1 when there is none. */
+export const monsterAt = (count: number, tick: number): number => {
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  if (!n) return -1;
+  const t = Math.floor(Number(tick) || 0);
+  return ((t % n) + n) % n;
+};
+/** How long a monster stands in the doorway before the light cuts to the next, in ms. */
+export const MONSTER_BEAT_MS = 4600;
+
+/** The genre room a template's films are made in ("horror" → "horror"; Drama's template, `testmovie` → "drama") — the
+ *  key filmRooms gives that room. Null for a template that is not a story's. */
+export const roomKeyOfTmpl = (tmpl: string | null | undefined): string | null => {
+  const of = FILM_HEROES.filter((h) => h.tmpl === tmpl && (h.told === "acted" || h.told === "narrated"));
+  const face = of.find((h) => h.told === "acted") || of[0];
+  return face ? roomKeyOf(face.card) : null;
+};
+
+/** One film on a house's shelf of tapes ("Your films"). */
+export type RoomFilm = { id: string; title: string; video: string; poster: string | null; told: "still" | "told" | "acted" };
+/** THE SHELF OF TAPES: a member's newest films of each room that is a house — at most `limit` a room, newest first, as
+ *  the rows come. The rows are the story films the page ALREADY read for "Next episode" (web.film.tsx's loader): this
+ *  only sorts them by room, so the shelf costs no query. A row with no video, or of a room that is not a house, is not
+ *  on a shelf. */
+export function shelfFilms(
+  rows: ReadonlyArray<{ id: string; title?: string | null; tmpl?: string | null; video?: string | null; poster?: string | null; told: RoomFilm["told"] }>,
+  limit = 6,
+): Record<string, RoomFilm[]> {
+  const out: Record<string, RoomFilm[]> = {};
+  const max = Math.max(0, Math.floor(Number(limit) || 0));
+  for (const r of rows) {
+    const key = roomKeyOfTmpl(r.tmpl);
+    const video = String(r.video || "").trim();
+    if (!key || !HOUSE_ROOMS.includes(key) || !video || !r.id) continue;
+    const list = out[key] || (out[key] = []);
+    if (list.length >= max || list.some((f) => f.id === r.id)) continue;
+    list.push({ id: r.id, title: String(r.title || "").replace(/\s+/g, " ").trim().slice(0, 80), video, poster: r.poster ? String(r.poster) : null, told: r.told });
+  }
+  return out;
+}

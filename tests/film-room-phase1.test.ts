@@ -112,7 +112,8 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
   // THE LINE ABOVE START says the length too: "Horror · Acted Film · 23 seconds · …"
   assert.ok(ui.includes("...(roomRuns ? [roomRuns.clock !== null ? roomRuns.clock : t(\"{n} seconds\", { n: roomRuns.seconds })] : []),"));
   const sum = ui.slice(ui.indexOf("  const roomSummary = room && roomPicked ? ["), ui.indexOf("].join(\" · \") : \"\";", ui.indexOf("  const roomSummary = room && roomPicked ? [")));
-  assert.ok(sum.indexOf("t(roomPicked.name)") < sum.indexOf("roomRuns ?") && sum.indexOf("roomRuns ?") < sum.indexOf("pickedStars.length ?"), "room · telling · length · cast");
+  // (2026-11-30: the cast is read back by THE CAST RULE — film-rooms.ts → castSaid; tests/film-room-house.test.ts)
+  assert.ok(sum.indexOf("t(roomPicked.name)") < sum.indexOf("roomRuns ?") && sum.indexOf("roomRuns ?") < sum.indexOf("castSaid(") && sum.indexOf("castSaid(") < sum.indexOf("pickedStars.map("), "room · telling · length · cast");
 });
 
 test("2 · a sample on each telling card: from a map, for a phase-one room's own tellings — no entry, the card as it was", () => {
@@ -279,7 +280,7 @@ const fiveOf = (room: RoomOf, over: Record<string, unknown> = {}) => ({
   total: "≈ 115 tokens · 23 seconds",
   surprise: { armed: false, onTap: nothing },
   casting: { stars: [null, null], roster: [], monster: null, armed: null, onStar: nothing, onMonster: nothing },
-  summary: "Horror · Acted Film · 23 seconds · we invent the cast",
+  summary: "Horror · Acted Film · 23 seconds · a cast we pick for you",
   ...over,
 });
 /** the number a step's heading wears */
@@ -313,7 +314,7 @@ test("the room, DRAWN: Horror counts 1 to 4 in its own order with the five in pl
   assert.ok(html.includes('<small class="fr-total">≈ 115 tokens · 23 seconds</small>'), "the total, on Start");
   assert.ok(html.includes('<span class="fk-len-cost fk-num">≈ 115 tokens</span>'), "the slider's figure, said the same way");
   assert.equal(count(html, "nothing is spent yet"), 1);
-  assert.equal(count(html, "Horror · Acted Film · 23 seconds · we invent the cast"), 1);
+  assert.equal(count(html, "Horror · Acted Film · 23 seconds · a cast we pick for you"), 1);
   // EACH THING ONCE: "free while we finish films" is said by the slider, beside its estimate — and so not under the cards
   assert.equal(count(html, "free while we finish films"), 1);
   assert.ok(html.includes('<span class="fk-len-free">free while we finish films</span>') && !html.includes("fr-free"));

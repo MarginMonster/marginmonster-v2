@@ -75,6 +75,15 @@ import type { RoomCasting, RoomPickFace } from "../components/film/FilmRooms";
 // its card, the length and the shape picked in the room, "Surprise me", and the room's last cast remembered (film-rooms.ts)
 import { ROOM_CAST_KEY, ROOM_SHAPES, cleanRoomCast, lengthSaid, mergeRoomCast, packRoomCast, readRoomCast, roomSamples, roomSurprise, roomTotal, type RoomCastPick } from "../lib/film-rooms";
 import type { RoomShape } from "../components/film/FilmRooms";
+// (2026-11-30) THE HOUSE — a phase-one room that runs dark (Horror) is drawn as the hub its owner picked, mock-up B: the
+// whole page dark, a hallway with the cast standing in it and a monster of the cast in the far doorway, the wings as its
+// doors, the studio beside it (film-rooms.ts → HOUSE_ROOMS, isHouse; components/film/HorrorHouse.tsx). The same state and
+// handlers as the room it replaces; "Your films" is read off the story films the loader already has (shelfFilms).
+import { castSaid, isHouse, shelfFilms } from "../lib/film-rooms";
+import { FILM_HOUSE_CSS, FilmHouse } from "../components/film/HorrorHouse";
+import { storyHeroOf } from "../lib/film-series";
+import { posterOf } from "../lib/story-poster";
+import { storyIsStill } from "../lib/story-motion";
 import { useSearchParams } from "@remix-run/react";
 // (2026-11-26) THE GUIDE BOX's answer — where an idea would be made — and its starters and Found Footage handoff
 import { IDEA_HANDOFF_KEY, dealHeroStarters, packHandoff, routeFromRead, routeIdea, type HeroStarter, type IdeaRoute, type IdeaSignals } from "../lib/idea-route";
@@ -283,10 +292,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   let openStory: StoryToEdit | null = null;
   const askedEdit = (new URL(request.url).searchParams.get("edit") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
   if (askedEdit && !openEpisode) { try { openStory = await storyToEdit(shop.id, askedEdit, shop.contentLang); } catch { openStory = null; } }
+  // THE HOUSE's shelf of tapes ("Your films" — film-rooms.ts → shelfFilms): this shop's newest films of a room that is
+  // drawn as a house (Horror), read off the story films ALREADY loaded above for "Next episode". No query of its own.
+  const jsonOf = (raw: string | null): Record<string, unknown> => { try { const v: unknown = JSON.parse(raw || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {}; } catch { return {}; } };
+  const roomFilms = shelfFilms(storyFilms.map((r) => {
+    const hero = storyHeroOf(r.metaJson);
+    return { id: r.id, title: r.title, tmpl: hero?.tmpl ?? null, video: String(jsonOf(r.bodyJson).videoUrl || ""), poster: posterOf(r.metaJson), told: hero?.told === "acted" ? ("acted" as const) : storyIsStill(jsonOf(r.metaJson)) ? ("still" as const) : ("told" as const) };
+  }));
   return json({
     tokens: tokensRemainingLive(shop.activePlan),
     roster,
     nextEpisodes,
+    roomFilms,
     openEpisode,
     openStory,
     savedLooks,
@@ -1131,6 +1148,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // Swappable render engine (Test Movie): Kling 3 Omni is the DEFAULT (owner A/B win —
     // cheaper, quality held); "veo" switches to premium Veo 3. Only Test Movie reads it.
     const dialogueEngine = ((form.get("dialogueEngine") as string) || "").trim() === "veo" ? "veo" : "kling3";
+    // (A CHEAPER ENGINE ON TRIAL — an operator's film only; nothing on the page sends it: fal-video-body.ts)
+    const filmTrialEngine = isAdminEmail(account.email) ? trialEngineOf(((form.get("filmTrialEngine") as string) || "").trim()) : "";
     const filmAspectRaw = ((form.get("filmAspect") as string) || "").trim();
     const filmAspect = filmAspectRaw === "16:9" || filmAspectRaw === "1:1" ? filmAspectRaw : "9:16";
     // Music Video genre (rap/pop/rock/rnb/country) — only the lip-sync Music Video reads it.
@@ -1148,8 +1167,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (propsRaw) { try { const p = JSON.parse(propsRaw); if (Array.isArray(p)) filmProps = p.filter((x) => typeof x === "string").slice(0, 12); } catch { /* ignore malformed */ } }
     // Custom props (AI-made or the merchant's own photo) — each carries its own image to seed from.
     const filmCustomProps = parseCustomProps(form.get("filmCustomProps") as string);
-    // (A CHEAPER ENGINE ON TRIAL — an operator's film only; nothing on the page sends it: fal-video-body.ts)
-    const filmTrialEngine = isAdminEmail(account.email) ? trialEngineOf(((form.get("filmTrialEngine") as string) || "").trim()) : "";
     // Extra cast (Music Video) — co-stars beyond the lead, composed into perform scenes.
     const filmCastExtra = parseCastExtra(form.get("filmCastExtra") as string);
     // Per-scene cast (Music Video owner edit) — scene index → the cast imgs featured in that scene.
@@ -3204,7 +3221,11 @@ export default function FilmStudio() {
     }, estimateFilmTokens);
   };
   const roomRates = room?.phase1 ? room.options.map((op) => ({ key: op.key, rate: roomRateOf(op) })).filter((x) => !!x.rate) : [];
-  // THE CHOICES, READ BACK above Start: "Horror · Acted Film · Mei & Omar and a monster we invent"
+  // THE CHOICES, READ BACK above Start: "Horror · Acted Film · 23 seconds · MEI & OMAR vs. HOWL" — and, by THE CAST RULE
+  // (2026-11-30, the owner: "Cast it from your avatars or we cast it for you … same for monsters"), a place nobody was
+  // picked for is cast by us, never "invented": "a cast we pick for you", "vs. a monster we pick" (castSaid) — the
+  // monster's in a customer's words since that evening ("'We cast the monster for you' doesn't make sense"); and with
+  // nobody picked at all it is said once: "we pick the cast and the monster"
   const roomPicked = room?.phase1 ? room.options.find((op) => op.key === roomPick) : undefined;
   /* THE TOTAL ON START (film-rooms.ts → roomTotal; 2026-11-30): what the film AS IT STANDS comes to and how long it runs —
    * the Length slider's own figure (lenTokens: estimateFilmTokens, the one function that quotes and charges; while that
@@ -3223,10 +3244,10 @@ export default function FilmStudio() {
     t(room.name), t(roomPicked.name),
     // (…and how long it runs, in Start's own words under it: "23 seconds", "1:44")
     ...(roomRuns ? [roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })] : []),
-    ...(roomCasting ? [[
-      pickedStars.length ? pickedStars.map((r) => r.name).join(" & ") : t("we invent the cast"),
-      ...(roomCasting.monster ? [pickedMonster ? t("and {name}", { name: pickedMonster.name }) : t("and a monster we invent")] : []),
-    ].join(" ")] : []),
+    ...(roomCasting ? [castSaid(
+      { stars: pickedStars.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}) },
+      { open: t("a cast we pick for you"), vs: (name) => t("vs. {name}", { name }), vsOpen: t("vs. a monster we pick"), bothOpen: t("we pick the cast and the monster") },
+    )] : []),
   ].join(" · ") : "";
   /* A DARK ROOM'S BUILDER IS DARK (film-rooms.ts → builderLook; the owner: "going from horror's dark phase one to light
    * phase two is odd, both should be dark"). `fromRoom` is the room Start was pressed in — for that builder visit only:
@@ -3234,7 +3255,16 @@ export default function FilmStudio() {
    * what this route's root carries, so the dark is the Movie Maker's own theater, and the shell's dark that comes with it. */
   const [fromRoom, setFromRoom] = useState<string | null>(null);
   useEffect(() => { if (!entered && anim !== "in") setFromRoom(null); }, [entered]); // eslint-disable-line react-hooks/exhaustive-deps
-  const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : theme;
+  /* THE HOUSE IS THE WHOLE PAGE, DARK (film-rooms.ts → isHouse; the owner, of the plain dark room on a cream page: "on
+   * desktop the room is smaller than the page view, looks off"). While a house is open the page's `look` is the dark —
+   * the very switch a dark room's builder uses, so the shell, the header and this route's root go dark the one way they
+   * always did — and it is the member's own theme again on every way out: the lobby (no room), a builder (builderLook),
+   * another page (the sheets leave with this route). `houseSeen` is the house this visit has already walked into: its
+   * entrance plays when it is walked into from the lobby or by a link, not when the room is come back to from its builder. */
+  const house = !entered && hubs && isHouse(room);
+  const houseSeen = useRef<string | null>(null);
+  useEffect(() => { if (!roomKey) houseSeen.current = null; else if (house) houseSeen.current = roomKey; }, [roomKey, house]);
+  const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house ? "dark" : theme;
   const leaveRoom = () => { setRoomKey(null); navigate({ search: "" }, { preventScrollReset: true }); };
   const startRoom = () => {
     const go = room ? roomStart(room, roomPick) : null;
@@ -4579,6 +4609,8 @@ export default function FilmStudio() {
       {!entered && <style dangerouslySetInnerHTML={{ __html: FS_SHELF_GO }} />}
       {/* the lobby and the rooms (FILM_ROOMS_CSS: its own palette, light — and dark for a room that runs dark) */}
       {hubs && <style dangerouslySetInnerHTML={{ __html: FILM_ROOMS_CSS }} />}
+      {/* THE HOUSE's own sheet (fh-: every rule names the house) — only while a house is open */}
+      {house && <style dangerouslySetInnerHTML={{ __html: FILM_HOUSE_CSS }} />}
       {/* the Lyric Video's card badge and builder, and the Found Footage door (LV_STYLE) — only where they are offered */}
       {(d.lyricVideo || d.foundFootage) && <style dangerouslySetInnerHTML={{ __html: LV_STYLE }} />}
       {/* THE THEATER: this section's DARK theme. Its own stylesheet, mounted only while the dark is chosen
@@ -4677,7 +4709,18 @@ export default function FilmStudio() {
         {/* THE LOBBY — a door per room — or THE ROOM behind the door that was tapped (film-rooms.ts, FilmRooms.tsx). The
             light cream theme whatever the app's switch says; Horror's room, and Caught on Cam's, run dark. `framed`: its
             tone is not the page's around it, so it stands as a panel. Start is a tile's own way into the builder. */}
-        {!entered && hubs && (room ? (
+        {!entered && hubs && (room ? (house ? (
+          /* THE HOUSE (HorrorHouse.tsx): the room's own props, on the room's own handlers — and what only a house shows:
+             every monster of the cast (stock and the member's own) for its far doorway, and the member's films for its shelf */
+          <FilmHouse key={room.key} room={room} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
+            pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
+            monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
+            onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}
+            rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
+            samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
+            total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
+            casting={roomCasting} summary={roomSummary} t={t} />
+        ) : (
           <FilmRoom key={room.key} room={room} framed={(theme === "dark") !== !!room.dark} away={anim === "in"} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}
@@ -4685,7 +4728,7 @@ export default function FilmStudio() {
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
             casting={roomCasting} summary={roomSummary} t={t} />
-        ) : (
+        )) : (
           <FilmLobby rooms={rooms} ring={ringDoor} framed={theme === "dark"} away={anim === "in"} stillOf={stillOf} onOpen={openRoom} t={t} />
         ))}
         {!entered && !hubs && (
