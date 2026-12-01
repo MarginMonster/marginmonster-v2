@@ -395,11 +395,11 @@ export const HOUSE_SETS: Readonly<Record<string, { still: string; loop: string; 
  *  `bothOpen`, where the page has it, for a film with NOBODY picked at all: said once ("we pick the cast and the
  *  monster"), not as two halves glued with a "vs." ("a cast we pick for you vs. a monster we pick"). */
 export function castSaid(
-  o: { stars: ReadonlyArray<string>; /** undefined: this film has no monster · null: nobody picked one */ monster?: string | null },
-  words: { open: string; vs: (name: string) => string; vsOpen: string; bothOpen?: string },
+  o: { stars: ReadonlyArray<string>; /** undefined: this film has no monster · null: nobody picked one */ monster?: string | null; /** the people named are ones WE cast (the hall's revolving pair): said so */ ours?: boolean },
+  words: { open: string; vs: (name: string) => string; vsOpen: string; bothOpen?: string; /** "we cast {names} for you" */ ours?: (names: string) => string },
 ): string {
   const names = o.stars.map((n) => String(n || "").trim()).filter(Boolean);
-  const people = names.length ? names.join(" & ") : words.open;
+  const people = names.length ? (o.ours && words.ours ? words.ours(names.join(" & ")) : names.join(" & ")) : words.open;
   if (o.monster === undefined) return people;
   const m = String(o.monster || "").trim();
   if (!names.length && !m && words.bothOpen) return words.bothOpen;
@@ -416,6 +416,108 @@ export const monsterAt = (count: number, tick: number): number => {
 };
 /** How long a monster stands in the doorway before the light cuts to the next, in ms. */
 export const MONSTER_BEAT_MS = 4600;
+
+/* ---- THE HALL HOLDS FOUR, AND ITS CAST REVOLVES (2026-12-01 — the owner, of the Horror hall: "Limiting to two
+ * characters feels pretty off though, four seems more realistic (four + Monster) maybe two as the default with two
+ * shadow silhouettes that can be selected also", and "would it be better for it to revolve avatars for a better look
+ * until selecting one?") ----
+ * The hall (HorrorHouse.tsx) has FOUR places: two LIT ones at the front, and two more a step further in, which stand as
+ * dark silhouettes ("Add someone") until somebody is picked for them.
+ * WHAT A FILM CAN TRULY HOLD is less than four today, and the hall never offers a place the film would lose:
+ *   · a told film (Narrated Pictures, Narrated Video) draws a scene from THREE reference pictures at most
+ *     (narrated-story.server.ts: `who[k].picked.map((p) => picked[p]).slice(0, sheet ? 2 : 3)`), and the page posts FOUR
+ *     cast entries at most, the monster among them and last (web.film.tsx → parseStoryCast: `.slice(0, 4)`) — four people
+ *     and a monster would post five, and the monster is the one cut off;
+ *   · an acted film shows TWO people to a picture (film-dialogue.server.ts: `isTwoHander = allSpeakers.length === 2` —
+ *     one master picture of the two per place), and its Cast step offers two places (web.film.tsx: `maxPick`).
+ * So ENGINE_CAST is what the hall is held to (hallPlaces), and it is the Cast step's own `maxPick` — one number.
+ * tests/film-rooms.test.ts holds these to the engine's own lines: the day the engine takes four, that test says so.
+ * Nothing below makes, prices, spends or stores anything. */
+
+/** How many places the hall is BUILT for, and how many of them are the lit ones at the front. */
+export const HALL_PLACES = 4;
+export const HALL_LIT = 2;
+/** How many picked people a film truly holds today, by the way it is told (see above). */
+export const ENGINE_CAST = { narrated: 3, acted: 2 } as const;
+/** The places the hall shows for a telling: never more than the film holds, never more than the hall has. */
+export const hallPlaces = (o: { acted: boolean }): number => Math.max(HALL_LIT, Math.min(HALL_PLACES, o.acted ? ENGINE_CAST.acted : ENGINE_CAST.narrated));
+
+/** How long the two at the front stand before one of them changes, in ms. */
+export const REVOLVE_MS = 5000;
+/** WHO THE HALL REVOLVES THROUGH: the customer's own avatars first, then the stock cast — people only (a monster has
+ *  its own doorway), in the order they come, nobody twice. Ids. */
+export function revolveOrder(roster: ReadonlyArray<{ id: string; custom?: boolean | null; kind?: string | null }>): string[] {
+  const people = roster.filter((r) => !!r && !!r.id && (r.kind || "person") === "person");
+  return [...people.filter((r) => !!r.custom), ...people.filter((r) => !r.custom)].map((r) => r.id).filter((id, i, all) => all.indexOf(id) === i);
+}
+/** Which of the two lit places changes at turn `turn` (1, 2, 3 …): the left, then the right, then the left — ONE at a
+ *  time, never both. -1 before the first turn. */
+export const revolveSlot = (turn: number): number => {
+  const t = Math.floor(Number(turn) || 0);
+  return t < 1 ? -1 : t % 2 === 1 ? 0 : 1;
+};
+/** THE PAIR STANDING IN THE LIT PLACES at turn `turn` (0 = as the hall is walked into: the first two of `order`). Each
+ *  turn the next face of `order` steps into the place whose turn it is (revolveSlot) and the one beside them stays — so
+ *  the two are never the same person, and nobody waits longer than the list is long. Fewer than two only when `order`
+ *  is; with exactly two, they simply stand. */
+export function revolvePair(order: ReadonlyArray<string>, turn: number): string[] {
+  const ids = order.filter((id, i, all) => !!id && all.indexOf(id) === i);
+  const n = ids.length;
+  if (n <= HALL_LIT) return ids.slice();
+  const t = Math.max(0, Math.floor(Number(turn) || 0));
+  // (the newcomer of turn k is ids[(k + 1) % n]: the left place last changed at the latest odd turn, the right at the latest even one)
+  const lastOdd = t % 2 === 1 ? t : t - 1;
+  const lastEven = t % 2 === 0 ? t : t - 1;
+  return [lastOdd >= 1 ? ids[(lastOdd + 1) % n] : ids[0], lastEven >= 2 ? ids[(lastEven + 1) % n] : ids[1]];
+}
+/** DOES IT REVOLVE? Only until the customer has anything to do with the cast: nobody picked, no figure tapped or
+ *  focused and no tray opened (`held`), no cast kept from a visit before (`saved`) — and only with somebody to change
+ *  to. (Less motion is the hall's to know: it never starts the clock then.) */
+export const revolves = (o: { count: number; picked: number; held?: boolean; saved?: boolean }): boolean =>
+  o.count > HALL_LIT && !(o.picked > 0) && !o.held && !o.saved;
+/** WHO STANDS IN THE LIT PLACES: the people picked, in their places — and, in a lit place nobody is picked for, the one
+ *  we cast: the pair's own face for that place, or (when that one is already in the film) the next of the pair, then of
+ *  `order`, who is not. `ours[k]`: place k is one we cast. Never one person twice; shorter than HALL_LIT only when
+ *  there is nobody left to stand there. */
+export function hallStand(picked: ReadonlyArray<string>, pair: ReadonlyArray<string>, order: ReadonlyArray<string> = []): { ids: string[]; ours: boolean[] } {
+  const mine = picked.filter((id, i, all) => !!id && all.indexOf(id) === i);
+  const ids: string[] = [];
+  const ours: boolean[] = [];
+  for (let k = 0; k < HALL_LIT; k++) {
+    if (mine[k]) { ids.push(mine[k]); ours.push(false); continue; }
+    const free = (id: string | undefined): id is string => !!id && !mine.includes(id) && !ids.includes(id);
+    const who = free(pair[k]) ? pair[k] : [...pair, ...order].find(free);
+    if (!who) break;
+    ids.push(who); ours.push(true);
+  }
+  return { ids, ours };
+}
+/** THE HALL'S WHOLE CAST, in its order — what Start sends: the lit places (hallStand), then whoever was picked for the
+ *  places behind them. Held to `max`. */
+export function hallCast(picked: ReadonlyArray<string>, pair: ReadonlyArray<string>, order: ReadonlyArray<string>, max: number): string[] {
+  const lit = hallStand(picked, pair, order).ids;
+  const rest = picked.filter((id, i, all) => !!id && all.indexOf(id) === i && !lit.includes(id));
+  return [...lit, ...rest].slice(0, Math.max(0, Math.floor(Number(max) || 0)));
+}
+/** A PICKED FACE IN A LIT PLACE IS HANDED BACK TO US ("We cast it for you" on somebody the customer chose): the hall
+ *  as it stands (`hall`, hallCast's list) with THAT place given to the one we would cast there — the pair's own face
+ *  for it, else the next of the pair, then of `order`, who is not already in the hall — and everybody else exactly
+ *  where they stand. (Taking the name out of the list instead moved the one beside them a place to the left.) Null
+ *  when the place is not a lit one, nobody stands in it, or there is nobody left to cast: the caller then simply
+ *  un-picks, as it always did. */
+export function hallHandBack(hall: ReadonlyArray<string>, slot: number, pair: ReadonlyArray<string>, order: ReadonlyArray<string> = []): string[] | null {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= HALL_LIT || !hall[slot]) return null;
+  const sub = [pair[slot], ...pair, ...order].find((id) => !!id && !hall.includes(id));
+  if (!sub) return null;
+  const next = hall.slice();
+  next[slot] = sub;
+  return next;
+}
+/** IS A KEPT CAST ONE THAT STOPS THE HALL REVOLVING? Only one that still puts SOMEBODY in the hall — `back` is the
+ *  kept entry already held to today's roster (cleanRoomCast). An entry with nobody in it is not a cast: until
+ *  2026-12-01 every Start wrote one (`{cast:[],monster:null}`) even with nobody picked, and a kept monster alone
+ *  says nothing about the people. */
+export const keptStopsRevolve = (back: { cast?: ReadonlyArray<string> | null } | null | undefined): boolean => !!back && Array.isArray(back.cast) && back.cast.length > 0;
 
 /** The genre room a template's films are made in ("horror" → "horror"; Drama's template, `testmovie` → "drama") — the
  *  key filmRooms gives that room. Null for a template that is not a story's. */

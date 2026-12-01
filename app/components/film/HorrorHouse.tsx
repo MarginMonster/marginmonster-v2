@@ -59,7 +59,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import type { FilmRoom as Room, RoomFilm } from "../../lib/film-rooms";
-import { HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, monsterAt } from "../../lib/film-rooms";
+import { HALL_LIT, HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, REVOLVE_MS, monsterAt } from "../../lib/film-rooms";
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
 import { RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomShape } from "./FilmRooms";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
@@ -234,9 +234,11 @@ const PLAY = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><pat
 const SPARK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0l1.7 5.1a1.9 1.9 0 0 0 1.2 1.2L16 8l-5.1 1.7a1.9 1.9 0 0 0-1.2 1.2L8 16l-1.7-5.1a1.9 1.9 0 0 0-1.2-1.2L0 8l5.1-1.7a1.9 1.9 0 0 0 1.2-1.2z" /></svg>;
 const CHECK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="M3 8.5l3.2 3.2L13 4.8" /></svg>;
 
-/** Where the cast stand: the first two either side of the runner, a third further down the hall. `turn` is the angle
- *  they stand at, in frames of their kit — a little toward the middle. */
-const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: -2 }] as const;
+/** Where the cast stand: the first two either side of the runner — the LIT places — a third further down the hall, and
+ *  a fourth across from the third (lib/film-rooms.ts → HALL_PLACES; 2026-12-01, the owner: "four seems more realistic
+ *  (four + Monster) maybe two as the default with two shadow silhouettes that can be selected also"). `turn` is the
+ *  angle they stand at, in frames of their kit — a little toward the middle. */
+const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: -2 }, { pos: "d", turn: 2 }] as const;
 
 export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, casting, summary, t }: {
   room: Room;
@@ -293,10 +295,23 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const [tellsSeen, setTellsSeen] = useState(false);
   /** the hall is on the screen (a phone scrolled down to the studio has it above the screen: nothing in it runs then) */
   const [hallSeen, setHallSeen] = useState(true);
+  const seenNow = useRef(true);
+  seenNow.current = hallSeen;
   const calm = still || less;
   const flick = useRef<(seq: ReadonlyArray<readonly [number, number]>) => void>(() => {});
 
   const stars = casting?.stars ?? null;
+  // WHO WE CAST, standing in the lit places until the customer picks (lib/film-rooms.ts → hallStand) — and whether
+  // they revolve. Never under less motion: the first pair simply stands.
+  const auto = casting?.auto ?? null;
+  const autoNow = useRef(auto);
+  autoNow.current = auto;
+  const revolving = !!auto?.revolving && !calm;
+  /** who has just stepped OUT of a lit place (by place): drawn fading out under the one who stepped in */
+  const [leaving, setLeaving] = useState<ReadonlyArray<RoomPickFace | null>>([]);
+  const hotNow = useRef<string | null>(null);
+  hotNow.current = hot;
+  const hold = () => autoNow.current?.onHold();
   const monsterRow = casting?.monster ?? null;
   const pickedMonster = monsterRow?.picked ?? null;
   const cycling = !pickedMonster && monsters.length > 1 && !calm;
@@ -418,6 +433,24 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     }, MONSTER_BEAT_MS);
     return () => { window.clearInterval(id); window.clearTimeout(cutId); window.clearTimeout(backId); root.current?.removeAttribute("data-cut"); };
   }, [cycling]);
+  // THE CAST REVOLVES until the customer picks (2026-12-01, the owner: "would it be better for it to revolve avatars
+  // for a better look until selecting one?"): every REVOLVE_MS ONE of the two lit places changes — the bulb dips (the
+  // hall's own flicker, --fh-lit), and in the dip the one standing there fades out as the next fades in. No slide, no
+  // spin, never both places at once (lib/film-rooms.ts → revolvePair). Not while the tab is hidden, the hall is off the
+  // screen, the way in is still playing, or the pointer is on one of them (a figure never changes under a tap).
+  useEffect(() => {
+    if (!revolving) return;
+    let swapId = 0, doneId = 0;
+    const id = window.setInterval(() => {
+      const a = autoNow.current;
+      const el = root.current;
+      if (!a || document.hidden || !seenNow.current || el?.classList.contains("is-arriving") || (hotNow.current || "").startsWith("fig:")) return;
+      flick.current([[0.5, 120], [0.14, 190], [0.55, 90], [1, 60], [0.7, 40]]);
+      swapId = window.setTimeout(() => { setLeaving(a.stand.slice()); a.onTurn(); }, 150);
+      doneId = window.setTimeout(() => setLeaving([]), 150 + 700);
+    }, REVOLVE_MS);
+    return () => { window.clearInterval(id); window.clearTimeout(swapId); window.clearTimeout(doneId); setLeaving([]); };
+  }, [revolving]);
   // THE HALL, OFF THE SCREEN (a phone, scrolled down to the studio): its loop stops and its people stand still
   useEffect(() => {
     const el = hall.current;
@@ -512,7 +545,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     flick.current([[0.3, 60], [1, 80], [0.15, 50]]);
     window.requestAnimationFrame(() => { if (window.innerWidth < 1024) root.current?.querySelector(".fh-room")?.scrollIntoView({ block: "start", behavior: smooth() }); });
   };
-  const openTray = (slot: number | "monster", from: "hall" | "studio") => setTray((cur) => (cur && cur.slot === slot && cur.from === from ? null : { slot, from }));
+  // (a tray of the cast opened: the customer is casting — the revolving stops, with whoever is standing there)
+  const openTray = (slot: number | "monster", from: "hall" | "studio") => { if (slot !== "monster") hold(); setTray((cur) => (cur && cur.slot === slot && cur.from === from ? null : { slot, from })); };
   /** to one of the studio's own controls (the empty shelf's "make the first one" goes to the idea box) */
   const goTo = (sel: string) => {
     setWing("studio");
@@ -535,13 +569,26 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
 
   // THE HALL'S PEOPLE: the page's cast as it stands (a slot each — the one in it, or a place we cast) — or, while the
   // builder is not yet this room's film, a look at the stock cast, as the plain room gave
-  const figures: Array<{ key: string; face: { name: string; img?: string; spin?: Spin | null } | null; slot: number | null }> = stars
-    ? stars.map((s, i) => ({ key: `s${i}`, face: s, slot: i }))
+  // (2026-12-01 — a LIT place nobody is picked for has the one WE cast standing in it, lit and named (`ours`); a place
+  //  behind the lit ones with nobody picked is a SILHOUETTE that says "Add someone" (`shade`))
+  const lits = casting?.lit ?? Infinity;
+  const figures: Array<{ key: string; face: { id?: string; name: string; img?: string; spin?: Spin | null } | null; slot: number | null; ours?: boolean; shade?: boolean }> = stars
+    ? stars.map((s, i) => {
+      const mine = !s && i < lits ? auto?.stand[i] || null : null;
+      return { key: `s${i}`, face: s || mine, slot: i, ours: !!mine, shade: !s && i >= lits };
+    })
     : cast.slice(0, 2).map((c) => ({ key: c.id, face: c, slot: null }));
   // (who stands in for a place we cast: the stock cast's own figures, nobody who is already picked)
   const spare = cast.filter((c) => !!c.spin && !(stars || []).some((s) => s?.id === c.id));
   const figureBody = (f: (typeof figures)[number], i: number) => {
-    const spot = SPOTS[i] || SPOTS[2];
+    const spot = SPOTS[i] || SPOTS[SPOTS.length - 1];
+    // (A SILHOUETTE — a place that can be added to: SOMEBODY REAL, all dark — one of the stock cast's own cut-out
+    //  figures with the light off them entirely and only a faint rim of the hall's light round their outline. Never a
+    //  drawn icon. Where the page has no stock figure to darken: the hall's own shadow of one.)
+    if (f.shade) {
+      const who = spare.length ? spare[i % spare.length] : null;
+      return who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen} /> : ghost(true);
+    }
     // (a place we cast: SOMEBODY IS STANDING THERE, in the dark — a real figure of the stock cast with the light off
     //  them, only the bulb catching the top of their head and shoulders: nobody you can name yet — and a +. Never a
     //  drawn outline: the hall is a photograph. Where the page has no stock figure, the hall's own shadow of one.)
@@ -664,18 +711,31 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
             {/* THE CAST, STANDING ON THE CARPET — each one is the picker of their own place; at their feet a mark of
                 light on the carpet and, under it, their name on a slim pill of dark glass (`fh-plate`) */}
             {figures.map((f, i) => {
-              const spot = SPOTS[i] || SPOTS[2];
-              const cls = `fh-fig${f.face ? (f.face.spin ? "" : " is-flat") : " is-open"}${tray?.slot === f.slot && f.slot !== null ? " on" : ""}`;
-              const plate = <span className="fh-plate"><b>{f.face ? f.face.name : t("We cast it for you")}</b>{f.slot !== null ? (f.face ? SWAP : null) : null}</span>;
+              const spot = SPOTS[i] || SPOTS[SPOTS.length - 1];
+              const cls = `fh-fig${f.shade ? " is-shade" : f.face ? (f.face.spin ? "" : " is-flat") : " is-open"}${f.ours ? " is-ours" : ""}${tray?.slot === f.slot && f.slot !== null ? " on" : ""}`;
+              const plate = <span className="fh-plate">{f.shade ? PLUS : null}<b key={f.ours ? f.face?.id : undefined} className={f.ours ? "fh-plate-in" : undefined}>{f.shade ? t("Add someone") : f.face ? f.face.name : t("We cast it for you")}</b>{f.slot !== null ? (f.face ? SWAP : null) : null}</span>;
+              // (ONE OF OURS, CHANGING: the one who stood there fades out under the one fading in — in the bulb's dip)
+              const was = f.ours ? leaving[i] || null : null;
+              const out = was && was.id !== f.face?.id ? was : null;
+              const body = f.ours ? (<>
+                {out ? <span key={`out:${out.id}`} className={`fh-fig-swap is-out${out.spin ? "" : " is-flat"}`} aria-hidden="true">{figureBody({ ...f, face: out }, i)}</span> : null}
+                <span key={`in:${f.face?.id}`} className={`fh-fig-swap${out ? " is-in" : ""}`}>{figureBody(f, i)}</span>
+              </>) : figureBody(f, i);
+              const label = f.shade ? t("Add someone") : f.ours && f.face ? `${f.face.name} — ${t("We cast it for you — tap to pick")}` : f.face ? t("{name} — tap to change", { name: f.face.name }) : t("We cast it for you — tap to pick");
+              const mine = lit(`fig:${i}`);
               return f.slot !== null ? (
                 <button type="button" key={f.key} data-slot={f.slot} data-pos={spot.pos} className={cls} aria-expanded={tray?.slot === f.slot}
-                  aria-label={f.face ? t("{name} — tap to change", { name: f.face.name }) : t("We cast it for you — tap to pick")} onClick={() => openTray(f.slot as number, "hall")} {...lit(`fig:${i}`)}>
-                  <i className="fh-shadow" aria-hidden="true" />{figureBody(f, i)}{plate}
+                  aria-label={label} onClick={() => openTray(f.slot as number, "hall")} {...mine} onFocus={() => { hold(); mine.onFocus(); }} onPointerDown={hold}>
+                  <i className="fh-shadow" aria-hidden="true" />{body}<i className="fh-fig-hit" aria-hidden="true" />{plate}
                 </button>
               ) : (
                 <div key={f.key} data-pos={spot.pos} className={cls} {...lit(`fig:${i}`)}><i className="fh-shadow" aria-hidden="true" />{figureBody(f, i)}{plate}</div>
               );
             })}
+            {/* (who steps in at the next turn: their picture is here before the light dips) */}
+            {revolving && auto?.coming ? (auto.coming.spin
+              ? <><img hidden src={spinFrame(auto.coming.spin, SPOTS[0].turn * auto.coming.spin.dir)} alt="" decoding="async" /><img hidden src={spinFrame(auto.coming.spin, SPOTS[1].turn * auto.coming.spin.dir)} alt="" decoding="async" /></>
+              : <img hidden src={auto.coming.img} alt="" decoding="async" />) : null}
           </div>
         </div>
         <div className="fh-fx fh-vig" aria-hidden="true" /><div className="fh-fx fh-black" aria-hidden="true" /><div className="fh-fx fh-grain" aria-hidden="true" /><div className="fh-fx fh-flash" aria-hidden="true" />
@@ -723,17 +783,26 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
             </div>
 
             <div className="fh-sec">
-              <div className="fh-lab"><i>03</i><span>{t("Who's in it")}</span><span className="fh-rule">{casting ? t("Cast it from your avatars, or we cast it for you.") : t("You pick the cast in the next step.")}</span></div>
+              <div className="fh-lab"><i>03</i><span>{t("Who's in it")}</span>{/* (while the people in the hall are ones WE cast — the revolving pair — the line says so plainly, and how to change it) */}
+                <span className="fh-rule">{casting ? (figures.some((f) => f.ours) ? t("We cast it for you — tap to pick") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}</span></div>
               {/* THE CAST LINE: who stands in the hall, said small — each is the same tap as their figure */}
               {casting && stars ? (
                 <div className="fh-castrow">
-                  {stars.map((s, i) => (
-                    <button type="button" key={i} data-chip={i} className={`fh-chip${s ? "" : " is-open"}${tray?.slot === i ? " on" : ""}`} aria-expanded={tray?.slot === i && tray.from === "studio"}
-                      aria-label={s ? t("{name} — tap to change", { name: s.name }) : t("We cast it for you — tap to pick")} onClick={() => openTray(i, "studio")}>
-                      <i className="fh-chip-pic" aria-hidden="true">{s ? <img src={s.img} alt="" loading="lazy" decoding="async" onError={hide} /> : PLUS}</i>
-                      <b>{s ? s.name : t("We cast it for you")}</b>
-                    </button>
-                  ))}
+                  {stars.map((s, i) => {
+                    // (the hall's own people, in the hall's own order: a lit place we cast says WHO is standing there and
+                    //  that we cast them; a place behind them that nobody is picked for says "Add someone")
+                    const f = figures[i];
+                    const ours = f?.ours && f.face ? f.face : null;
+                    const who = s || ours;
+                    return (
+                      <button type="button" key={i} data-chip={i} className={`fh-chip${s ? "" : " is-open"}${ours ? " is-ours" : ""}${f?.shade && !s ? " is-add" : ""}${tray?.slot === i ? " on" : ""}`} aria-expanded={tray?.slot === i && tray.from === "studio"}
+                        aria-label={f?.shade ? t("Add someone") : ours ? `${ours.name} — ${t("We cast it for you — tap to pick")}` : s ? t("{name} — tap to change", { name: s.name }) : t("We cast it for you — tap to pick")} onClick={() => openTray(i, "studio")}>
+                        <i className="fh-chip-pic" aria-hidden="true">{who?.img ? <img key={who.id} src={who.img} alt="" loading="lazy" decoding="async" onError={hide} /> : PLUS}</i>
+                        {/* (a place that can be added to is its + alone here — the hall's silhouette says the words) */}
+                        {f?.shade && !s ? null : <b>{who ? who.name : t("We cast it for you")}</b>}
+                      </button>
+                    );
+                  })}
                   {/* ("vs" and the monster are one thing: where the row wraps, on a phone, they go to the next line together) */}
                   {monsterRow ? (<span className="fh-versus">
                     <span className="fh-vs" aria-hidden="true">{t("vs")}</span>
@@ -970,6 +1039,14 @@ export const FILM_HOUSE_CSS = `
    3.5% above its foot) — which keeps them the right size wherever they stand. The button is narrower than the picture
    (the picture hangs over it), so the empty air beside somebody never takes a tap meant for a door. */
 .fh .fh-fig{position:absolute;z-index:6;display:block;pointer-events:auto;--hb:calc((var(--fy) - 54cqh) * 1.78);left:calc(var(--fx) * 1%);top:calc(var(--fy) - var(--hb) * .965);height:var(--hb);width:calc(var(--hb) * .21);transform:translateX(-50%);}
+/* WHO A TAP BELONGS TO: a picker takes taps on its BODY and on its name pill — never on the air of its picture. (The
+   picture is a wide rectangle that hangs over the button: with four standing, the front figure's took five sevenths of
+   the taps meant for the one behind it, and the centre of that one's name.) The button itself takes nothing; inside it
+   fh-fig-hit — the body: the middle of the button, never narrower than a thumb — and the pill do. A tap on either is
+   still the button's own click, and the keyboard reaches the button as it always did. */
+.fh button.fh-fig{pointer-events:none;}
+.fh button.fh-fig .fh-plate{pointer-events:auto;}
+.fh .fh-fig-hit{position:absolute;top:0;bottom:0;left:50%;width:max(56%,44px);translate:-50% 0;pointer-events:auto;}
 /* (a TALL hall — a phone — shows the plate from top to foot, 98.1cqh of it: they stand as near as leaves room at
    their feet for their names and, under those, the two doors' words — 114px: a line of two under a title of two, in the
    longest of the five languages. --lx: which side of them the bulb is on.) */
@@ -979,6 +1056,13 @@ export const FILM_HOUSE_CSS = `
 /* (three of them: the third stands further down the hall, LEFT of the far doorway — never in front of what is in it) */
 .fh .fh-cast[data-n="3"] .fh-fig[data-pos=a]{--fx:25.5;}
 .fh .fh-cast[data-n="3"] .fh-fig[data-pos=b]{--fx:75;--fy:max(75cqh,98.1cqh - 114px);}
+/* (FOUR of them — lib/film-rooms.ts → HALL_PLACES: the fourth stands across from the third, RIGHT of the far doorway,
+   as far in as the third; the two at the front stand as wide as they do for three. Nobody is in front of what is in
+   the doorway, and the two behind are seen between and beside the two in front.) */
+.fh .fh-fig[data-pos=d]{z-index:5;--fx:65;--fy:max(71cqh,92cqh - 114px);--lx:14%;}
+.fh .fh-cast[data-n="4"] .fh-fig[data-pos=a]{--fx:24.5;}
+.fh .fh-cast[data-n="4"] .fh-fig[data-pos=b]{--fx:77.5;--fy:max(75cqh,98.1cqh - 114px);}
+.fh .fh-cast[data-n="4"] .fh-fig[data-pos=c]{--fx:40.5;}
 /* (a hall wider than the plate has lost the near end of the carpet: they stand a step further in, right under the bulb
    — and never nearer than leaves their plate whole above the hall's foot: that foot is 64% of the hall's height and 36%
    of the plate's down the plate — the plate's own placing, above — and a plate wants 48px over it) */
@@ -989,6 +1073,15 @@ export const FILM_HOUSE_CSS = `
   .fh .fh-fig[data-pos=c]{--fx:27;--fy:min(76.6cqh,var(--foot) - 4cqh);--lx:90%;}
   .fh .fh-cast[data-n="3"] .fh-fig[data-pos=a]{--fx:38.5;}
   .fh .fh-cast[data-n="3"] .fh-fig[data-pos=b]{--fx:64.5;--fy:min(79.4cqh,var(--foot) - 1.2cqh);}
+  /* (the fourth, in a wide hall: right of the one at the front right and a step further in than the third — their
+     feet, and the pill under them, come above the front one's shadow; their legs stay left of the shelf's words) */
+  .fh .fh-fig[data-pos=d]{--fx:70;--fy:min(74cqh,var(--foot) - 6.6cqh);--lx:10%;}
+  /* (the two behind: each one's pill a little to its own side — clear of the feet and the pill of the one in front) */
+  .fh .fh-fig[data-pos=c] .fh-plate{translate:-22% 0;}
+  .fh .fh-fig[data-pos=d] .fh-plate{translate:24% 0;}
+  .fh .fh-cast[data-n="4"] .fh-fig[data-pos=a]{--fx:38.5;}
+  .fh .fh-cast[data-n="4"] .fh-fig[data-pos=b]{--fx:64.5;--fy:min(79.4cqh,var(--foot) - 1.2cqh);}
+  .fh .fh-cast[data-n="4"] .fh-fig[data-pos=c]{--fx:27;}
 }
 /* GRADED INTO THE LIGHT: once in the hall's shadow (dark, a touch of green) — and once in the bulb's light (warm),
    let through only on the side the bulb is on, from the head down; that one goes out with the bulb */
@@ -1010,6 +1103,29 @@ export const FILM_HOUSE_CSS = `
 .fh .fh-fig.is-open .fh-shadow{opacity:.8;}
 .fh .fh-fig-plus{position:absolute;left:50%;top:27%;width:clamp(28px,3.9cqw,38px);height:clamp(28px,3.9cqw,38px);margin-left:calc(clamp(28px,3.9cqw,38px) / -2);border-radius:50%;display:grid;place-items:center;color:#f1dba0;background:rgba(8,7,4,.78);box-shadow:inset 0 0 0 1.5px rgba(214,178,98,.75),0 0 18px rgba(243,217,140,.2);animation:fhPulse 2.8s ease-in-out infinite;}
 .fh .fh-fig-plus .fh-ico{width:44%;height:44%;}
+/* A SILHOUETTE (2026-12-01 — the owner: "two as the default with two shadow silhouettes that can be selected also"): a
+   place that can be added to. Somebody real is standing there — a cast figure's own cut-out — with no light on them at
+   all: black, and only a faint rim of the hall's light round their outline, which goes out with the bulb. No face, no
+   name: the same pill of glass at their feet says "Add someone". Looked at, the rim warms. */
+.fh .fh-fig.is-shade .fh-fig-pic{filter:brightness(.035) saturate(0) contrast(1.2) drop-shadow(0 0 .22cqw rgb(255 222 170 / calc(.5 * var(--fh-lit)))) drop-shadow(0 -.1cqw .5cqw rgb(255 214 150 / calc(.26 * var(--fh-lit))));}
+.fh .fh-fig.is-shade .fh-fig-lit{display:none;}
+.fh .fh-fig.is-shade .fh-fig-ghost{filter:brightness(.3) drop-shadow(0 0 .3cqw rgba(255,214,150,.2));}
+.fh .fh-fig.is-shade .fh-shadow{opacity:.75;}
+.fh .fh-fig.is-shade::after{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.04) 0,rgba(255,236,196,.03) 48%,rgba(255,236,196,.16) 84%,rgba(255,236,196,.06) 94%,transparent 100%);}
+.fh .fh-fig.is-shade .fh-plate{gap:.45em;padding-inline:.8em 1em;color:rgba(244,241,230,.92);letter-spacing:.02em;text-transform:none;font-weight:600;}
+.fh .fh-fig.is-shade .fh-plate .fh-ico{color:var(--fh-gold);}
+@media(hover:hover){.fh button.fh-fig.is-shade:hover .fh-fig-pic{filter:brightness(.07) saturate(0) contrast(1.2) drop-shadow(0 0 .3cqw rgb(255 226 176 / calc(.85 * var(--fh-lit)))) drop-shadow(0 -.1cqw .6cqw rgb(255 214 150 / calc(.4 * var(--fh-lit))));scale:1.02;}}
+.fh button.fh-fig.is-shade:focus-visible .fh-fig-pic{filter:brightness(.07) saturate(0) contrast(1.2) drop-shadow(0 0 .3cqw rgb(255 226 176 / calc(.85 * var(--fh-lit)))) drop-shadow(0 -.1cqw .6cqw rgb(255 214 150 / calc(.4 * var(--fh-lit))));}
+/* ONE OF OURS, CHANGING (the cast revolves until the customer picks): the one who stood there fades out as the next
+   fades in, in the bulb's dip — a cross-fade and nothing else: no slide, no spin. Their name comes up with them. */
+.fh .fh-fig-swap{position:absolute;inset:0;display:block;}
+.fh .fh-fig-swap.is-in{animation:fhSwapIn .56s ease both;}
+.fh .fh-fig-swap.is-out{animation:fhSwapOut .44s ease both;pointer-events:none;}
+.fh .fh-plate-in{animation:fhSwapIn .5s ease both;}
+@keyframes fhSwapIn{from{opacity:0;}to{opacity:1;}}
+@keyframes fhSwapOut{from{opacity:1;}to{opacity:0;}}
+.fh.is-still .fh-fig-swap,.fh.is-still .fh-plate-in,.fh.is-arriving .fh-plate-in{animation:none;}
+@media(prefers-reduced-motion:reduce){.fh .fh-fig-swap,.fh .fh-plate-in{animation:none;}}
 /* (no kit — a member's own avatar, a cartoon: their PORTRAIT is the head and shoulders of the figure, graded into the
    hall as the kit figures are and melting into the hall's own shadow of a body under it. Not a badge: no ring, no
    circle — somebody standing in a dark hall with the bulb on their face.) */
@@ -1056,11 +1172,30 @@ export const FILM_HOUSE_CSS = `
   /* (three of them: the one on the right stands nearer the hall's side — a long name's pill comes back in from it,
      never cut by the screen's edge) */
   .fh .fh-cast[data-n="3"] .fh-fig[data-pos=b] .fh-plate{translate:-6% 0;}
+  /* (a silhouette's pill is a sentence, not a name: slimmer here, and clear of the shoe of the one in front of it) */
+  .fh .fh-fig.is-shade .fh-plate{gap:.35em;padding-inline:.6em .75em;}
+  .fh .fh-cast[data-n="3"] .fh-fig.is-shade[data-pos=c] .fh-plate{translate:7% 0;}
+  /* (four of them: the two at the front stand at the hall's sides — each one's pill comes back in from the screen's
+     edge; the two silhouettes' pills sit side by side between the front two's shoes) */
+  .fh .fh-cast[data-n="4"] .fh-fig[data-pos=a] .fh-plate{translate:4% 0;}
+  .fh .fh-cast[data-n="4"] .fh-fig[data-pos=b] .fh-plate{translate:-20% 0;}
+  .fh .fh-cast[data-n="4"] .fh-fig.is-shade .fh-plate{max-width:28.2cqw;}
+  .fh .fh-cast[data-n="4"] .fh-fig.is-shade[data-pos=c] .fh-plate{translate:1% 0;}
+  .fh .fh-cast[data-n="4"] .fh-fig.is-shade[data-pos=d] .fh-plate{translate:-13% 0;}
 }
 /* (…and in a narrow hall that is a SHORT one too, the third stands barely a pill's height further in than the first:
    their two pills met corner to corner. The third's steps aside, toward the doorway.) */
 @container fhhall (max-width:420px) and (max-height:540px){
   .fh .fh-cast[data-n="3"] .fh-fig[data-pos=c] .fh-plate{translate:22% 0;}
+}
+/* (…a silhouette's pill is longer than a name: there it steps further aside, and up a hair; with four there is no
+   room between the front two's shoes for two sentences — each silhouette's pill is its + alone, under its own feet:
+   the button still says "Add someone" to a screen reader, and the tap is the same 44px) */
+@container fhhall (max-width:420px) and (max-height:540px){
+  .fh .fh-cast[data-n="3"] .fh-fig.is-shade[data-pos=c] .fh-plate{translate:30% -3px;}
+  .fh .fh-cast[data-n="4"] .fh-fig.is-shade .fh-plate{padding-inline:.6em;}
+  .fh .fh-cast[data-n="4"] .fh-fig.is-shade .fh-plate b{display:none;}
+  .fh .fh-cast[data-n="4"] .fh-fig.is-shade[data-pos=c] .fh-plate,.fh .fh-cast[data-n="4"] .fh-fig.is-shade[data-pos=d] .fh-plate{translate:0 -3px;}
 }
 .fh .fh-fig.on::after,.fh button.fh-fig:focus-visible::after{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.16) 0,rgba(255,236,196,.12) 48%,rgba(255,236,196,.5) 84%,rgba(255,236,196,.2) 94%,transparent 100%);box-shadow:inset 0 0 0 1px rgba(255,240,208,.95),inset 0 0 1cqw rgba(255,226,170,.4),0 0 2cqw rgba(255,226,170,.36);}
 .fh .fh-fig.on .fh-plate,.fh button.fh-fig:focus-visible .fh-plate{background:rgba(4,8,6,.76);box-shadow:inset 0 0 0 1px var(--fh-gold),0 .5cqw 1.2cqw -.3cqw rgba(0,0,0,.7),0 0 1.6cqw rgba(243,217,140,.22);}
@@ -1312,6 +1447,10 @@ export const FILM_HOUSE_CSS = `
 .fh .fh-chip-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%;}
 .fh .fh-chip.is-open{box-shadow:none;outline:1.5px dashed rgba(244,241,230,.28);outline-offset:-1.5px;background:none;}
 .fh .fh-chip.is-open b{font-weight:500;color:var(--fh-mute);}
+/* (one WE cast, standing in the hall: their face and their name on an open place's dashed pill — the line above the row
+   says that we cast it; a place that can be added to: its + alone, round) */
+.fh .fh-chip.is-ours b{font-weight:700;color:var(--fh-cream);}
+.fh .fh-chip.is-add{padding-inline:5px;}
 .fh .fh-chip.is-mon .fh-chip-pic{background:radial-gradient(circle at 50% 38%,#3A2220,#120B0A 72%);}
 .fh .fh-chip.on{box-shadow:inset 0 0 0 2px var(--fh-gold);outline:0;}
 .fh .fh-versus{flex:none;display:inline-flex;align-items:center;gap:8px;}
@@ -1459,9 +1598,9 @@ export const FILM_HOUSE_CSS = `
 .fh.is-arriving .fh-mon-glint{animation:fhEyesOn .26s steps(3) 1.36s both;}
 .fh.is-arriving .fh-title b{animation:fhBurn .5s cubic-bezier(.2,.9,.2,1) 1.01s both;}
 .fh.is-arriving .fh-fig{animation:fhArrive .34s cubic-bezier(.2,.9,.3,1) 1.13s both;}
-.fh.is-arriving .fh-fig[data-pos=b]{animation-delay:1.26s;}.fh.is-arriving .fh-fig[data-pos=c]{animation-delay:1.36s;}
+.fh.is-arriving .fh-fig[data-pos=b]{animation-delay:1.26s;}.fh.is-arriving .fh-fig[data-pos=c]{animation-delay:1.36s;}.fh.is-arriving .fh-fig[data-pos=d]{animation-delay:1.44s;}
 .fh.is-arriving .fh-shadow{animation:fhShadowIn .34s cubic-bezier(.2,.9,.3,1) 1.13s both;}
-.fh.is-arriving .fh-fig[data-pos=b] .fh-shadow{animation-delay:1.26s;}.fh.is-arriving .fh-fig[data-pos=c] .fh-shadow{animation-delay:1.36s;}
+.fh.is-arriving .fh-fig[data-pos=b] .fh-shadow{animation-delay:1.26s;}.fh.is-arriving .fh-fig[data-pos=c] .fh-shadow{animation-delay:1.36s;}.fh.is-arriving .fh-fig[data-pos=d] .fh-shadow{animation-delay:1.44s;}
 .fh.is-arriving .fh-warm,.fh.is-arriving .fh-pool,.fh.is-arriving .fh-motes,.fh.is-arriving .fh-recpool{animation:fhFade .01s linear .99s both;}
 .fh.is-arriving .fh-sign,.fh.is-arriving .fh-back{animation:fhFade .3s ease-out 1.34s both;}
 .fh.is-arriving .fh-d-mon .fh-sign{animation-delay:1.44s;}

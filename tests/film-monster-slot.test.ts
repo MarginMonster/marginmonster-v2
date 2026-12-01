@@ -14,7 +14,7 @@
  *     the writer wrote, with ONE button, "See it · free", that draws it now with the engine's own recipe
  *     (acted-staging.ts → threatPortrait) through ONE new free intent; the drawn picture is then sent as the
  *     `role: "threat"` entry, so the engine never draws it again;
- *   - the Cast card says it after the stars: "… and the Drowned Bride" / "… and a monster we invent".
+ *   - the Cast card says it after the stars: "… and the Drowned Bride" / "… and a monster we pick".
  *
  * The page cannot run here (no local database, and the writer's key has no credit): the three pure helpers and
  * the action's cast parsing are RUN below, compiled from the route's own source; the wiring is pinned; and the
@@ -99,7 +99,7 @@ test("RUN: which of a script's cast lines is the film's thing — found the way 
   // …and the maker's idea when no scene shows anyone
   const quiet = { cast: LAKE.cast.slice(0, 2), scenes: [{ visual: "Inside the tent at 3am, the two of them wake.", caption: "Mara: Did you hear that?" }, { visual: "Jonah unzips the flap.", caption: "Jonah: Nothing out there." }] };
   assert.equal(helpers.scriptThing(quiet, null, "TEST: a pale woman stands waist-deep in the lake, smiling", ["Mara", "Jonah"])?.name, "the woman in the lake");
-  // a script and an idea with no figure anywhere: nothing — the row says "A monster we invent"
+  // a script and an idea with no figure anywhere: nothing — the row says "A monster we pick"
   assert.equal(helpers.scriptThing(quiet, null, "TEST: two friends camp by a lake", ["Mara", "Jonah"]), null);
   assert.equal(helpers.scriptThing({ cast: [], scenes: [] }), null);
   assert.equal(helpers.scriptThing(null), null);
@@ -124,7 +124,7 @@ test("RUN: what the film's thing IS — the monster picked, else the script's th
   // its drawn portrait is its face — kept by NAME (a rewrite with the same threat keeps it; another threat does not get it)
   assert.equal(helpers.filmThing({ on: true, script, face: { name: "The Woman in the Lake ", url: "/renders/test-lake.jpg" } })?.img, "/renders/test-lake.jpg");
   assert.equal(helpers.filmThing({ on: true, script: { name: "the pale man", look: "" }, face: { name: "the woman in the lake", url: "/renders/test-lake.jpg" } })?.img, null);
-  // nothing known yet: "a monster we invent"
+  // nothing known yet: "a monster we pick"
   assert.deepEqual(helpers.filmThing({ on: true }), { name: "", img: null, look: "", picked: false, see: false });
 });
 
@@ -267,7 +267,7 @@ test("after a script: the row shows the film's thing — the monster picked, or 
   assert.ok(row.includes('<div className={`mm-thing${thing.img ? " has-face" : ""}${thing.picked ? " is-picked" : ""}`} role="group" aria-label={t("The monster")}>'));
   // its face (keyed by picture, so a new look develops in again), its name, its look in one short line
   assert.ok(row.includes('? <img key={thing.img} className="mm-thing-img" src={thing.img} alt={thing.name} />'));
-  assert.ok(row.includes('<b className="mm-thing-name">{thing.name || t("A monster we invent")}</b>'));
+  assert.ok(row.includes('<b className="mm-thing-name">{thing.name || t("A monster we pick")}</b>'));
   assert.ok(row.includes(`<span className="mm-thing-look">{thing.picked ? t("It never speaks — the story is about it.") : thing.look || t("It is drawn from the script's own words, when it shows.")}</span>`));
   // ONE button, only for the script's own threat: "See it · free", then "Another look" — nothing else is offered
   assert.ok(row.includes('{thing.see && (\n                          <button type="button" className="mm-thing-see" disabled={threatDrawing} onClick={seeThreat}>'));
@@ -333,10 +333,10 @@ test("a drawn portrait IS the film's thing: it is sent with the threat, and the 
   assert.ok(storySig.includes("storyPick, storyMonster, thing?.img || \"\","));
 });
 
-test("THE CARD tells the truth: after the stars, \"and the Drowned Bride\" / \"and a monster we invent\" — with its little face", () => {
+test("THE CARD tells the truth: after the stars, \"and the Drowned Bride\" / \"and a monster we pick\" — with its little face", () => {
   const line = between(ui, "        const thingLine = thing ? (", "        ) : null;");
   assert.ok(line.includes('{thing.img && <span className="mm-cast-thingface" style={{ backgroundImage: `url(${thing.img})` }} aria-hidden="true" />}'));
-  assert.ok(line.includes('{thing.name ? t("and {name}", { name: thing.name }) : t("and a monster we invent")}'));
+  assert.ok(line.includes('{thing.name ? t("and {name}", { name: thing.name }) : t("and a monster we pick")}'));
   // after a script: right under the names; before one: after the stars (the STARS — a monster is not one of them)
   const afterCard = between(card, "{scripted ? (<>", "              </>) : (<>");
   assert.ok(afterCard.includes('<span className="mm-val mm-cast-names">{castSum.names}</span>\n                {thingLine}'));
@@ -348,9 +348,9 @@ test("THE CARD tells the truth: after the stars, \"and the Drowned Bride\" / \"a
   assert.ok(ui.includes("        const castNudge = scripted && !castSeen && !castSum.all;"));
   assert.equal(count(ui, "castCardSummary(cast)"), 1);
   // RUN: what the line says, made-up names
-  const say = (thing: Thing) => (thing ? (thing.name ? `and ${thing.name}` : "and a monster we invent") : "");
+  const say = (thing: Thing) => (thing ? (thing.name ? `and ${thing.name}` : "and a monster we pick") : "");
   assert.equal(say(helpers.filmThing({ on: true, picked: { name: "the Drowned Bride", img: "/avatars/mary_0.jpg" } })), "and the Drowned Bride");
-  assert.equal(say(helpers.filmThing({ on: true })), "and a monster we invent");
+  assert.equal(say(helpers.filmThing({ on: true })), "and a monster we pick");
   assert.equal(say(helpers.filmThing({ on: true, script: { name: "the woman in the lake", look: "" } })), "and the woman in the lake");
   assert.equal(say(helpers.filmThing({ on: false })), "", "not Horror: the card is as it was");
 });
@@ -380,7 +380,7 @@ test("phone first, dark and light, a little menace — and less motion honoured"
 
 test("every new line is translated, in all five languages", () => {
   const dict = read("app", "lib", "ui-i18n-dict.ts");
-  for (const k of ["The monster", "We invent it", "It never speaks — the story is about it.", "A monster we invent", "It is drawn from the script's own words, when it shows.", "See it · free", "Drawing it…", "Another look", "It wouldn't draw just now — the film draws it when it's made.", "and {name}", "and a monster we invent"]) {
+  for (const k of ["The monster", "We invent it", "It never speaks — the story is about it.", "A monster we pick", "It is drawn from the script's own words, when it shows.", "See it · free", "Drawing it…", "Another look", "It wouldn't draw just now — the film draws it when it's made.", "and {name}", "and a monster we pick"]) {
     assert.ok(ui.includes(`t(${JSON.stringify(k)}`) || ui.includes(`tr(lang, ${JSON.stringify(k)})`), k);
     assert.equal(count(dict, `\n  ${JSON.stringify(k)}:`), 5, k);
   }

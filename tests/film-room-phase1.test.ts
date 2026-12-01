@@ -113,7 +113,7 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
   assert.ok(ui.includes("...(roomRuns ? [roomRuns.clock !== null ? roomRuns.clock : t(\"{n} seconds\", { n: roomRuns.seconds })] : []),"));
   const sum = ui.slice(ui.indexOf("  const roomSummary = room && roomPicked ? ["), ui.indexOf("].join(\" · \") : \"\";", ui.indexOf("  const roomSummary = room && roomPicked ? [")));
   // (2026-11-30: the cast is read back by THE CAST RULE — film-rooms.ts → castSaid; tests/film-room-house.test.ts)
-  assert.ok(sum.indexOf("t(roomPicked.name)") < sum.indexOf("roomRuns ?") && sum.indexOf("roomRuns ?") < sum.indexOf("castSaid(") && sum.indexOf("castSaid(") < sum.indexOf("pickedStars.map("), "room · telling · length · cast");
+  assert.ok(sum.indexOf("t(roomPicked.name)") < sum.indexOf("roomRuns ?") && sum.indexOf("roomRuns ?") < sum.indexOf("castSaid(") && sum.indexOf("castSaid(") < sum.indexOf("hallFaces.map("), "room · telling · length · cast");
 });
 
 test("2 · a sample on each telling card: from a map, for a phase-one room's own tellings — no entry, the card as it was", () => {
@@ -458,12 +458,24 @@ test("5 · the room's last cast is remembered in this browser — read safely, c
   assert.equal(count(model, '"mm-room-cast-v1"'), 1);
   // WRITTEN WHEN START IS PRESSED — not on every tap — and only for a room that cast its film
   const start = ui.slice(ui.indexOf("  const startRoom = () => {"), ui.indexOf("  const pickStarter = "));
-  assert.ok(start.includes("if (room && roomSynced && go.heroId === heroId) {\n      try {\n        const kept = mergeRoomCast(readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY)), room.key, { cast: pickedStars.map((r) => r.id), monster: pickedMonster?.id ?? null });\n        window.localStorage.setItem(ROOM_CAST_KEY, packRoomCast(kept));\n      } catch {"));
+  // (2026-12-01: the FILM gets the HALL's cast — hallIds: the picks, and in a house whoever we cast into its lit places;
+  //  they are made the builder's picks BEFORE the builder is entered, so `filmCast` carries them. What is KEPT for the
+  //  next visit is only who the CUSTOMER chose — hallPicks: the pair we cast into an untouched hall is not their cast,
+  //  and kept it would stop the hall revolving in this browser for good.)
+  assert.ok(start.includes("        const kept = mergeRoomCast(readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY)), room.key, { cast: hallPicks, monster: pickedMonster?.id ?? null });\n        window.localStorage.setItem(ROOM_CAST_KEY, packRoomCast(kept));\n      } catch {"));
+  assert.ok(!start.includes("cast: hallIds"), "the ones we cast are never written down as the customer's");
+  assert.ok(start.includes("if (room && roomSynced && go.heroId === heroId) {") && start.includes("      if (hallOn && hallIds.join(\",\") !== storyPick.join(\",\")) setStoryPick(hallIds);\n      try {"));
+  assert.ok(start.indexOf("setStoryPick(hallIds)") < start.indexOf("enterFormat(go.heroId, go.rung);"));
   assert.ok(start.indexOf("window.localStorage.setItem(ROOM_CAST_KEY") < start.indexOf("enterFormat(go.heroId, go.rung);"));
   // PUT BACK in an effect (the server's page and the browser's first are the same), once a visit, only into empty slots,
   // never under a script — through the Cast step's own state, held to its roster, its monsters and its places
   const back = ui.slice(ui.indexOf("  const roomCastSeen = useRef<string | null>(null);"), ui.indexOf("  const roomRateOf = "));
-  assert.ok(back.includes("useEffect(() => {\n    if (!roomKey) { roomCastSeen.current = null; return; }\n    if (entered || anim === \"in\" || !room?.phase1 || !roomSynced || roomCastSeen.current === roomKey) return;\n    roomCastSeen.current = roomKey;\n    if (pageHasWork || storyPick.length > 0 || storyMonster) return;"));
+  // (2026-12-01: leaving the room also starts the hall's revolving cast over — film-rooms.ts → revolves; and a cast that
+  //  WAS kept is said to the hall, which then does not revolve over it — only one that still has PEOPLE in it, held to
+  //  today's roster first: keptStopsRevolve(back), never the bare entry)
+  assert.ok(back.includes("    try { kept = readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY))[roomKey]; } catch { kept = undefined; /* a private window: nobody is remembered */ }\n    const back = cleanRoomCast(kept, {"));
+  assert.ok(back.includes("    if (keptStopsRevolve(back)) setHallSaved(true);\n    if (back.cast.length) setStoryPick(back.cast);") && !back.includes("if (kept) setHallSaved(true);"));
+  assert.ok(back.includes("useEffect(() => {\n    // (the room is left: the next walk in starts the hall's revolving cast over)\n    if (!roomKey) { roomCastSeen.current = null; setHallTurn(0); setHallHeld(false); setHallSaved(false); return; }\n    if (entered || anim === \"in\" || !room?.phase1 || !roomSynced || roomCastSeen.current === roomKey) return;\n    roomCastSeen.current = roomKey;\n    if (pageHasWork || storyPick.length > 0 || storyMonster) return;"));
   assert.ok(back.includes("try { kept = readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY))[roomKey]; } catch { kept = undefined;"));
   assert.ok(back.includes("const back = cleanRoomCast(kept, { stars: starRoster.map((r) => r.id), monsters: monsterRoster.map((r) => r.id), max: maxPick });"));
   assert.ok(back.includes("if (back.cast.length) setStoryPick(back.cast);") && back.includes("if (back.monster) setStoryMonster(back.monster);"));

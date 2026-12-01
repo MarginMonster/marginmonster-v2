@@ -91,8 +91,10 @@ test("THE CAST RULE, read back: the people, then \"vs.\" the monster — and a p
   // the page reads its own cast state back through it — the names as billing, the words through t()
   const sum = ui.slice(ui.indexOf("  const roomSummary = room && roomPicked ? ["), ui.indexOf("  ].join(\" · \") : \"\";", ui.indexOf("  const roomSummary = ")));
   assert.ok(sum.includes("...(roomCasting ? [castSaid("));
-  assert.ok(sum.includes("{ stars: pickedStars.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}) },"));
-  assert.ok(sum.includes("{ open: t(\"a cast we pick for you\"), vs: (name) => t(\"vs. {name}\", { name }), vsOpen: t(\"vs. a monster we pick\"), bothOpen: t(\"we pick the cast and the monster\") },"));
+  // (2026-12-01: the people named are the ones STANDING IN THE HALL, in the hall's order — hallFaces: the picks, and in a
+  //  house the ones we cast into its lit places; while all of them are ours it says so — "we cast TUNDE & VALENTINA for you")
+  assert.ok(sum.includes("{ stars: hallFaces.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}), ours: hallOn && !pickedStars.length && hallFaces.length > 0 },"));
+  assert.ok(sum.includes("{ open: t(\"a cast we pick for you\"), vs: (name) => t(\"vs. {name}\", { name }), vsOpen: t(\"vs. a monster we pick\"), bothOpen: t(\"we pick the cast and the monster\"), ours: (names) => t(\"we cast {names} for you\", { names }) },"));
   assert.ok(!/invent/.test(sum), "the line above Start never says invent");
   // …and the engine's side is untouched: an unfilled place is still simply not in the cast that is sent
   assert.ok(ui.includes("const pickedCast = pickedMonster ? [...pickedStars, pickedMonster] : pickedStars;"));
@@ -134,7 +136,8 @@ test("THE CAST RULE, read back: the people, then \"vs.\" the monster — and a p
   // (2026-12-01: the door's words are a hotspot's now — its marker is a thing of its own, `fh-dot`, not a lamp in the title)
   assert.ok(code.includes('<span className="fh-sign-t">{t("Caught on camera")}</span>') && code.includes('<small>{t("Make it look like real phone or security video")}</small>'));
   assert.ok(code.includes('<small>{films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one")}</small>'));
-  assert.ok(code.includes('{casting ? t("Cast it from your avatars, or we cast it for you.") : t("You pick the cast in the next step.")}'), "the rule sits with the cast");
+  // (2026-12-01: …and while the people in the hall are ones WE cast — the revolving pair — it says that, and how to change it)
+  assert.ok(code.includes('{casting ? (figures.some((f) => f.ours) ? t("We cast it for you — tap to pick") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}'), "the rule sits with the cast");
 });
 
 test("the monster in the far doorway: every monster of the cast, one a beat, round and round", () => {
@@ -697,4 +700,135 @@ test("the house, DRAWN: the hall is the picker, the cast rule is said, and every
   assert.ok(!look.includes("<button type=\"button\" data-slot=\"0\"") && count(look, 'class="fh-fig"') === 2 && !look.includes('type="range"'));
   assert.ok(look.includes("You pick the cast in the next step.") && !look.includes("Cast it from your avatars"));
   assert.ok(/<button type="button" class="fh-door fh-d-mon" data-slot="monster" disabled=""/.test(look), "nothing to pick a monster into yet");
+});
+
+/* ---- FOUR PLACES, TWO OF THEM SILHOUETTES — AND A CAST THAT REVOLVES (2026-12-01 — the owner: "Limiting to two
+ * characters feels pretty off though, four seems more realistic (four + Monster) maybe two as the default with two
+ * shadow silhouettes that can be selected also"; "would it be better for it to revolve avatars for a better look until
+ * selecting one?"). The model's side — the order, the pair, the engine's cap — is tests/film-rooms.test.ts. ---- */
+const five = [kit("tunde"), kit("valentina"), kit("omar"), kit("mei"), kit("raj")];
+const ours = (a: string, b: string, more: Record<string, unknown> = {}) => ({ lit: 2, roster: five, auto: { stand: [kit(a), kit(b)], coming: kit("omar"), revolving: true, onTurn: nothing, onHold: nothing, ...more } });
+
+test("the hall holds four: two lit, and two SILHOUETTES that can be added to — the same tray, the same pill", () => {
+  const css = view.slice(view.indexOf("export const FILM_HOUSE_CSS"));
+  assert.ok(view.includes('const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: -2 }, { pos: "d", turn: 2 }] as const;'));
+  // AS THE HALL WILL BE once a film holds four (the page gives it the Cast step's places: three told, two acted today)
+  const html = drawHouse({ pick: "told" }, { stars: [null, null, null, null], ...ours("tunde", "valentina") });
+  assert.ok(html.includes('<div class="fh-plane fh-cast" data-n="4">'));
+  for (const [slot, pos] of [[0, "a"], [1, "b"], [2, "c"], [3, "d"]]) assert.ok(html.includes(`<button type="button" data-slot="${slot}" data-pos="${pos}" class="fh-fig is-`), `${pos}`);
+  // THE TWO AT THE FRONT ARE LIT: the ones we cast — on their own figures, named — and each still the picker of their place
+  assert.equal(count(html, 'class="fh-fig is-ours"'), 2);
+  assert.ok(html.includes('<button type="button" data-slot="0" data-pos="a" class="fh-fig is-ours" aria-expanded="false" aria-label="TUNDE — We cast it for you — tap to pick">'));
+  assert.ok(html.includes('<button type="button" data-slot="1" data-pos="b" class="fh-fig is-ours" aria-expanded="false" aria-label="VALENTINA — We cast it for you — tap to pick">'));
+  assert.ok(/<span class="fh-fig-swap"><img class="fh-fig-pic" src="\/kits\/tunde\/s-?\d+\.webp" alt="TUNDE"/.test(html) && html.includes('<span class="fh-plate"><b class="fh-plate-in">TUNDE</b>'));
+  assert.ok(!html.includes("fh-fig is-open") && !html.includes("fh-fig-plus"), "no place stands as the dark figure with a + while we cast it");
+  // THE TWO BEHIND ARE SILHOUETTES: a REAL cast figure's own cut-out, all dark — never a drawn icon — and the same glass
+  // pill as a name tag, saying "Add someone"
+  assert.equal(count(html, 'class="fh-fig is-shade"'), 2);
+  assert.ok(html.includes('<button type="button" data-slot="2" data-pos="c" class="fh-fig is-shade" aria-expanded="false" aria-label="Add someone">'));
+  assert.ok(html.includes('<button type="button" data-slot="3" data-pos="d" class="fh-fig is-shade" aria-expanded="false" aria-label="Add someone">'));
+  const shade = html.slice(html.indexOf('data-pos="c" class="fh-fig is-shade"'), html.indexOf('data-pos="d" class="fh-fig is-shade"'));
+  assert.ok(/<i class="fh-shadow" aria-hidden="true"><\/i><img class="fh-fig-pic" src="\/kits\/(omar|mei|raj)\/s-?\d+\.webp" alt=""/.test(shade), "somebody real, with the light off them");
+  assert.ok(!html.includes("fh-fig-ghost"), "no drawn person while the page has a stock figure");
+  assert.ok(/<span class="fh-plate"><svg class="fh-ico"[^>]*>.*?<\/svg><b>Add someone<\/b><\/span>/.test(shade));
+  assert.ok(css.includes(".fh .fh-fig.is-shade .fh-fig-pic{filter:brightness(.035) saturate(0) contrast(1.2) drop-shadow(0 0 .22cqw rgb(255 222 170 / calc(.5 * var(--fh-lit))))"), "black, and a faint rim of the hall's light — gone when the bulb is");
+  assert.ok(css.includes(".fh .fh-fig.is-shade .fh-fig-lit{display:none;}"));
+  // (where the page has NO stock figure to darken: the hall's own shadow of one, as a place we cast always had)
+  assert.ok(drawHouse({ pick: "told", cast: [] }, { stars: [null, null, null], ...ours("tunde", "valentina") }).includes('class="fh-fig is-shade" aria-expanded="false" aria-label="Add someone"><i class="fh-shadow" aria-hidden="true"></i><svg class="fh-fig-pic fh-fig-ghost"'));
+  // A TAP OPENS THE SAME TRAY the lit figures open (one handler, the slot's own number), and stops the revolving
+  assert.ok(view.includes('aria-label={label} onClick={() => openTray(f.slot as number, "hall")} {...mine} onFocus={() => { hold(); mine.onFocus(); }} onPointerDown={hold}>'));
+  assert.ok(view.includes('const openTray = (slot: number | "monster", from: "hall" | "studio") => { if (slot !== "monster") hold(); setTray('));
+
+  // THE CYCLE: silhouette → filled → emptied. Filled: the lit figure, their name, a tap changes them
+  const filled = drawHouse({ pick: "told" }, { stars: [kit("tunde"), kit("valentina"), kit("omar"), null], lit: 2, roster: five });
+  assert.ok(filled.includes('<button type="button" data-slot="2" data-pos="c" class="fh-fig" aria-expanded="false" aria-label="OMAR — tap to change">'));
+  assert.ok(/data-pos="c" class="fh-fig"[^>]*><i class="fh-shadow" aria-hidden="true"><\/i><img class="fh-fig-pic" src="\/kits\/omar\/s-?\d+\.webp" alt="OMAR"/.test(filled) && filled.includes('<span class="fh-plate"><b>OMAR</b>'));
+  assert.equal(count(filled, 'class="fh-fig is-shade"'), 1, "…and the fourth is still a silhouette");
+  assert.equal(count(filled, 'class="fh-fig"'), 3);
+  // …emptied (the page un-picks them — the tray's first tile, "Leave it empty"): a silhouette again
+  const emptied = drawHouse({ pick: "told" }, { stars: [kit("tunde"), kit("valentina"), null], lit: 2, roster: five });
+  assert.ok(emptied.includes('<div class="fh-plane fh-cast" data-n="3">') && emptied.includes('<button type="button" data-slot="2" data-pos="c" class="fh-fig is-shade" aria-expanded="false" aria-label="Add someone">'));
+  // AN ACTED FILM HOLDS TWO: the page gives two places, and there is no silhouette to lose
+  const two = drawHouse({}, { stars: [null, null], ...ours("tunde", "valentina") });
+  assert.ok(two.includes('<div class="fh-plane fh-cast" data-n="2">') && !two.includes("is-shade") && count(two, 'class="fh-fig is-ours"') === 2);
+  // (a house whose page does not say which places are lit — or a plain room — is drawn as it always was: places we cast)
+  assert.equal(count(drawHouse({}, { stars: [null, null, null] }), 'class="fh-fig is-open"'), 3);
+  // (under a script on the page nobody is cast by us: the lit places are the dark figures with a +, the third a silhouette)
+  const work = drawHouse({ pick: "told" }, { stars: [null, null, null], lit: 2 });
+  assert.ok(count(work, 'class="fh-fig is-open"') === 2 && count(work, 'class="fh-fig is-shade"') === 1 && work.includes("Cast it from your avatars, or we cast it for you."));
+
+  // WHERE THEY STAND, in percent of the plate: the fourth across from the third; in a wide hall a step further in, so
+  // their feet and pill come above the front one's shadow and their legs stay left of the shelf's words
+  assert.ok(css.includes(".fh .fh-fig[data-pos=d]{z-index:5;--fx:65;--fy:max(71cqh,92cqh - 114px);--lx:14%;}"));
+  assert.ok(css.includes('.fh .fh-cast[data-n="4"] .fh-fig[data-pos=a]{--fx:24.5;}') && css.includes('.fh .fh-cast[data-n="4"] .fh-fig[data-pos=b]{--fx:77.5;--fy:max(75cqh,98.1cqh - 114px);}'));
+  const wide = css.slice(css.indexOf("@container fhhall (min-aspect-ratio:1600/1986){"), css.indexOf("/* GRADED INTO THE LIGHT"));
+  // (2026-12-01, the repair: 70, not 72 — at 72 the fourth one's leg touched "YOUR HORROR FILMS" on a 1366 screen;
+  //  measured at 70: 11 px clear of the sign's first letter at 1366x768, 18 at 1440x900, 33 at 1920x1080)
+  assert.ok(wide.includes("  .fh .fh-fig[data-pos=d]{--fx:70;--fy:min(74cqh,var(--foot) - 6.6cqh);--lx:10%;}"));
+  // WHO A TAP BELONGS TO: a picker takes taps on its body (fh-fig-hit: the middle of the button, never narrower than a
+  // thumb) and on its name pill — never on the air of its wide picture, which with four standing took the taps meant
+  // for the one behind it. The click is still the button's; the keyboard reaches the button as before.
+  assert.ok(css.includes(".fh button.fh-fig{pointer-events:none;}") && css.includes(".fh button.fh-fig .fh-plate{pointer-events:auto;}"));
+  assert.ok(css.includes(".fh .fh-fig-hit{position:absolute;top:0;bottom:0;left:50%;width:max(56%,44px);translate:-50% 0;pointer-events:auto;}"));
+  assert.equal(count(html, '<i class="fh-fig-hit" aria-hidden="true"></i>'), 4, "one in each picker of the hall");
+  assert.ok(/<button type="button" data-slot="3" data-pos="d"[^>]*><i class="fh-shadow" aria-hidden="true"><\/i>.*?<i class="fh-fig-hit" aria-hidden="true"><\/i><span class="fh-plate">/.test(html), "over the picture, under the pill");
+  assert.ok(wide.includes('  .fh .fh-cast[data-n="4"] .fh-fig[data-pos=a]{--fx:38.5;}') && wide.includes('  .fh .fh-cast[data-n="4"] .fh-fig[data-pos=c]{--fx:27;}'));
+  assert.ok(css.includes(".fh.is-arriving .fh-fig[data-pos=d]{animation-delay:1.44s;}"), "the fourth drops in last");
+  // (a phone: the pills of four never run off the screen or under a shoe)
+  assert.ok(css.includes('  .fh .fh-cast[data-n="4"] .fh-fig[data-pos=b] .fh-plate{translate:-20% 0;}') && css.includes('  .fh .fh-cast[data-n="4"] .fh-fig.is-shade .fh-plate b{display:none;}'));
+
+  // THE STUDIO'S CHIPS ARE THE HALL'S PEOPLE, in the hall's order: ours by name on an open place's pill, a place that can
+  // be added to as its + — and the line over them says plainly that we cast it
+  assert.ok(html.includes('<button type="button" data-chip="0" class="fh-chip is-open is-ours" aria-expanded="false" aria-label="TUNDE — We cast it for you — tap to pick">') && /data-chip="0"[^>]*><i class="fh-chip-pic" aria-hidden="true"><img src="\/avatars\/tunde_0\.jpg"[^>]*><\/i><b>TUNDE<\/b><\/button>/.test(html));
+  assert.ok(html.includes('<button type="button" data-chip="1" class="fh-chip is-open is-ours" aria-expanded="false" aria-label="VALENTINA — We cast it for you — tap to pick">'));
+  assert.ok(html.includes('<button type="button" data-chip="2" class="fh-chip is-open is-add" aria-expanded="false" aria-label="Add someone">') && html.includes('<button type="button" data-chip="3" class="fh-chip is-open is-add" aria-expanded="false" aria-label="Add someone">'));
+  const chips = [...html.matchAll(/data-chip="(\d)"[^>]*aria-label="([^"]*)"/g)].map((m) => m[2].split(" — ")[0]);
+  const figs = [...html.matchAll(/data-slot="(\d)" data-pos="[a-d]"[^>]*aria-label="([^"]*)"/g)].map((m) => m[2].split(" — ")[0]);
+  assert.deepEqual(chips, figs, "the same people, the same order");
+  assert.deepEqual(figs, ["TUNDE", "VALENTINA", "Add someone", "Add someone"]);
+  assert.ok(html.includes('<span class="fh-rule">We cast it for you — tap to pick</span>') && !html.includes("Cast it from your avatars, or we cast it for you."));
+  assert.ok(filled.includes('<span class="fh-rule">Cast it from your avatars, or we cast it for you.</span>'), "…once they are the customer's own picks, the rule as it was");
+
+  // THE WORDS, in all five languages
+  const said = (w: string) => assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+  for (const w of ["Add someone", "Leave it empty", "we cast {names} for you"]) said(w);
+  for (const w of ["Add someone", "We cast it for you — tap to pick"]) assert.ok(view.includes(`t(${JSON.stringify(w)})`), w);
+});
+
+test("the cast revolves until the customer picks: one figure a turn, a dip of the bulb and a cross-fade — never under less motion", () => {
+  const css = view.slice(view.indexOf("export const FILM_HOUSE_CSS"));
+  // THE CLOCK is the hall's; the pair, and whether it revolves at all, are the page's (film-rooms.ts → revolvePair, revolves)
+  assert.ok(view.includes("const revolving = !!auto?.revolving && !calm;"), "never under less motion, never in a held photograph");
+  const fx = view.slice(view.indexOf("  // THE CAST REVOLVES until the customer picks"), view.indexOf("  // THE HALL, OFF THE SCREEN"));
+  assert.ok(fx.includes("if (!revolving) return;") && fx.includes("}, REVOLVE_MS);") && fx.includes("}, [revolving]);"));
+  // not while the tab is hidden, the hall is off the screen, the way in is playing, or the pointer is on one of them
+  assert.ok(fx.includes('if (!a || document.hidden || !seenNow.current || el?.classList.contains("is-arriving") || (hotNow.current || "").startsWith("fig:")) return;'));
+  // THE CHANGE: the hall's own flicker (--fh-lit), and in its dip ONE turn — the one who stood there is kept to fade out
+  assert.ok(fx.includes("flick.current([[0.5, 120], [0.14, 190], [0.55, 90], [1, 60], [0.7, 40]]);"));
+  assert.ok(fx.includes("swapId = window.setTimeout(() => { setLeaving(a.stand.slice()); a.onTurn(); }, 150);"));
+  assert.ok(css.includes(".fh .fh-fig-swap.is-in{animation:fhSwapIn .56s ease both;}") && css.includes(".fh .fh-fig-swap.is-out{animation:fhSwapOut .44s ease both;pointer-events:none;}"));
+  assert.ok(css.includes("@keyframes fhSwapIn{from{opacity:0;}to{opacity:1;}}") && css.includes("@keyframes fhSwapOut{from{opacity:1;}to{opacity:0;}}"), "a cross-fade and nothing else: no slide, no spin");
+  assert.ok(css.includes(".fh.is-still .fh-fig-swap,.fh.is-still .fh-plate-in,.fh.is-arriving .fh-plate-in{animation:none;}") && css.includes("@media(prefers-reduced-motion:reduce){.fh .fh-fig-swap,.fh .fh-plate-in{animation:none;}}"));
+  // DRAWN: who steps in next is fetched before the light dips — and not at all once it has stopped, or held still
+  const going = drawHouse({ pick: "told" }, { stars: [null, null, null], ...ours("tunde", "valentina") });
+  assert.ok(going.includes('<img hidden="" src="/kits/omar/s-3.webp" alt="" decoding="async"/>') && going.includes('<img hidden="" src="/kits/omar/s3.webp" alt="" decoding="async"/>'));
+  const stopped = drawHouse({ pick: "told" }, { stars: [null, null, null], ...ours("tunde", "valentina", { revolving: false, coming: null }) });
+  assert.ok(!stopped.includes("/kits/omar/s-3.webp") && count(stopped, 'class="fh-fig is-ours"') === 2, "stopped: the two who were standing there stay, still ours until one is picked");
+  assert.ok(!drawHouse({ pick: "told", still: true }, { stars: [null, null, null], ...ours("tunde", "valentina") }).includes("/kits/omar/s-3.webp"));
+  // …whoever stands there at that moment is who the hall, the chips and the line above Start name
+  const later = drawHouse({ pick: "told", summary: "Horror · Narrated Video · 38 seconds · we cast OMAR & MEI for you vs. a monster we pick" }, { stars: [null, null, null], ...ours("omar", "mei", { coming: kit("raj") }) });
+  assert.ok(later.includes('aria-label="OMAR — We cast it for you — tap to pick"') && later.includes('aria-label="MEI — We cast it for you — tap to pick"') && !later.includes('alt="TUNDE"'));
+  assert.equal(count(later, "we cast OMAR &amp; MEI for you vs. a monster we pick"), 1);
+  // THE READ-BACK (film-rooms.ts → castSaid): ours are named, and said to be ours; picked, they are simply named
+  const words = { open: "a cast we pick for you", vs: (n: string) => `vs. ${n}`, vsOpen: "vs. a monster we pick", bothOpen: "we pick the cast and the monster", ours: (n: string) => `we cast ${n} for you` };
+  assert.equal(castSaid({ stars: ["TUNDE", "VALENTINA"], monster: null, ours: true }, words), "we cast TUNDE & VALENTINA for you vs. a monster we pick");
+  assert.equal(castSaid({ stars: ["TUNDE", "VALENTINA"], monster: "HOWL", ours: true }, words), "we cast TUNDE & VALENTINA for you vs. HOWL");
+  assert.equal(castSaid({ stars: ["TUNDE", "VALENTINA"], monster: "HOWL" }, words), "TUNDE & VALENTINA vs. HOWL");
+  assert.equal(castSaid({ stars: [], monster: null, ours: true }, words), "we pick the cast and the monster", "nobody to name: as it was");
+  // START SENDS THEM: the page makes whoever stands in the hall the builder's own picks before the builder is entered —
+  // `filmCast` is written from those picks (pickedCast → filmCastJson), so the form carries the two names
+  const start = ui.slice(ui.indexOf("  const startRoom = () => {"), ui.indexOf("  const pickStarter = "));
+  assert.ok(start.includes('if (hallOn && hallIds.join(",") !== storyPick.join(",")) setStoryPick(hallIds);') && start.indexOf("setStoryPick(hallIds)") < start.indexOf("enterFormat(go.heroId, go.rung);"));
+  assert.ok(ui.includes("const pickedStars = castDrawn ? [] : storyPick.map((id) => d.roster.find((r) => r.id === id)).filter("));
+  assert.ok(ui.includes("const filmCastJson = JSON.stringify(pickedCast.map((r) => (r === pickedMonster"));
 });

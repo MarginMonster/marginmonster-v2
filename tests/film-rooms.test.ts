@@ -13,6 +13,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CAUGHT_ON_CAM, FILM_HEROES, LYRIC_HERO, heroShelves, homeRows, type FilmHero } from "../app/lib/film-heroes.ts";
 import { CAM_SPECIALS_ROOM, DARK_ROOMS, PHASE1_ROOMS, ROOM_LINES, ROOM_ORDER, ROOM_STARTERS, builderLook, defaultOption, filmRooms, phaseHero, roomOf, roomOfHero, roomOfWay, roomStart, roomStarters, roomStepOnly, swapPick, tellingRate } from "../app/lib/film-rooms.ts";
+import { ENGINE_CAST, HALL_LIT, HALL_PLACES, REVOLVE_MS, hallCast, hallPlaces, hallStand, revolveOrder, revolvePair, revolveSlot, revolves } from "../app/lib/film-rooms.ts";
+import { cleanRoomCast, hallHandBack, keptStopsRevolve, mergeRoomCast, readRoomCast } from "../app/lib/film-rooms.ts";
 import { priceWay, secondsFor, tokensFor } from "../app/lib/film-length.ts";
 import { estimateFilmTokens } from "../app/lib/plan-config.ts";
 
@@ -435,14 +437,24 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   assert.ok(ui.includes('const monsterOn = isStoryboard && template === "horror";'));
   // WHAT A TAP DOES is the Cast step's own: the same state setters, behind the same "tap again" (orArm) and its keys
   const taps = ui.slice(ui.indexOf("  const roomStar = (slot: number, id: string | null) => {"), ui.indexOf("  const roomCasting: RoomCasting | null"));
-  assert.ok(taps.includes("if (out) { orArm(`cast:${out}`, true, () => toggleStoryPick(out)); return; }"));
-  assert.ok(taps.includes("if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(pickedStars.map((r) => r.id), slot, id, maxPick)));"));
+  // (2026-12-01: a LIT place of a house handed back to us is given to the one we cast — hallHandBack — so nobody
+  //  moves; everywhere else the face is simply un-picked, as it always was)
+  assert.ok(taps.includes("const back = hallOn ? hallHandBack(hallIds, slot, hallPair, hallOrder) : null;"));
+  assert.ok(taps.includes("orArm(`cast:${out}`, true, () => { if (back) setStoryPick(back); else toggleStoryPick(out); });"));
+  assert.ok(taps.indexOf("hallHandBack(hallIds, slot, hallPair, hallOrder)") < taps.indexOf("toggleStoryPick(out)") && taps.indexOf("toggleStoryPick(out)") < taps.indexOf("swapPick(hallIds, slot, id, maxPick)"));
+  // (2026-12-01: the swap is made on the HALL's cast — hallIds: the picks themselves in a plain room; in a house, the
+  //  picks with the ones we cast standing in its lit places, so a face picked for one place moves nobody else)
+  assert.ok(taps.includes("if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(hallIds, slot, id, maxPick)));"));
+  assert.ok(ui.includes("const hallIds = hallOn ? hallCast(hallPicks, hallPair, hallOrder, maxPick) : hallPicks;") && ui.includes("const hallPicks = pickedStars.map((r) => r.id);"));
   assert.ok(taps.includes("if (id) { orArm(`cast:monster:${id}`, true, () => pickMonster(id)); return; }"));
   assert.ok(taps.includes("orArm(\"cast:monster:\", !!storyMonster, () => { if (storyMonster) pickMonster(storyMonster); });"));
   // ONE cast state on the page: the room keeps none of its own (the view holds only which slot's tray is open)
   assert.equal(count(ui, "const [storyPick, setStoryPick] = useState<string[]>([]);"), 1);
   assert.equal(count(ui, "const [storyMonster, setStoryMonster] = useState<string | null>(null);"), 1);
-  assert.ok(!/useState/.test(ui.slice(ui.indexOf("  const pageHasWork = "), ui.indexOf("  const roomRateOf = "))));
+  // (2026-12-01: a house's hall counts its revolving cast's TURNS and keeps two marks — a number and two yes/no's, none of
+  //  them a cast: who stands there is worked out from the roster each time, and becomes `storyPick` when picked or started)
+  const roomState = ui.slice(ui.indexOf("  const pageHasWork = "), ui.indexOf("  const roomRateOf = ")).match(/const \[\w+, \w+\] = useState[^;]*;/g) || [];
+  assert.deepEqual(roomState, ["const [hallTurn, setHallTurn] = useState(0);", "const [hallHeld, setHallHeld] = useState(false);", "const [hallSaved, setHallSaved] = useState(false);"]);
   assert.equal(count(view, "useState"), 2, "imported, and the open tray");
   assert.ok(view.includes("const [open, setOpen] = useState<number | \"monster\" | null>(null);"));
   // …so what is SENT is what it always was: the Cast step's picks, in the builder's own hidden fields
@@ -460,8 +472,10 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   assert.ok(ui.includes("className={`mm-card${storyCard === \"genre\" ? \" on\" : \"\"}${storyDone.genre ? \" done\" : \"\"}`} aria-expanded={storyCard === \"genre\"} onClick={() => tapStory(\"genre\")}>"));
   assert.ok(ui.includes("${storyDone.cast ? \" done\" : \"\"}${castNudge && castLit ? \" is-new\" : \"\"}`} onClick={() => tapStory(\"cast\")}>"));
   // the line above Start reads the same state back
-  assert.ok(ui.includes("{ stars: pickedStars.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}) },"));
-  assert.ok(ui.includes("{ open: t(\"a cast we pick for you\"), vs: (name) => t(\"vs. {name}\", { name }), vsOpen: t(\"vs. a monster we pick\"), bothOpen: t(\"we pick the cast and the monster\") },"));
+  // (2026-12-01: through hallFaces — the picks in their order; in a house, with the ones we cast into its lit places)
+  assert.ok(ui.includes("const hallFaces = hallIds.map((id) => d.roster.find((r) => r.id === id)).filter((r): r is RosterFace => !!r);"));
+  assert.ok(ui.includes("{ stars: hallFaces.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}), ours: hallOn && !pickedStars.length && hallFaces.length > 0 },"));
+  assert.ok(ui.includes("{ open: t(\"a cast we pick for you\"), vs: (name) => t(\"vs. {name}\", { name }), vsOpen: t(\"vs. a monster we pick\"), bothOpen: t(\"we pick the cast and the monster\"), ours: (names) => t(\"we cast {names} for you\", { names }) },"));
   assert.ok(ui.includes("casting={roomCasting} summary={roomSummary} t={t} />"));
 });
 
@@ -476,7 +490,9 @@ test("PHASE ONE, the view: slots that swap, the story's own cast first, found fo
   assert.ok(pick.includes("<RoomCastTray casting={casting} open={open} onClose={() => setOpen(null)} t={t} />"));
   assert.ok(pick.includes("export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasting; open: number | \"monster\" | null; onClose: () => void; t: T }) {"));
   const tray = pick.slice(pick.indexOf('<div className="fr-tray" role="group"'), pick.indexOf('{open === "monster" && monster ? ('));
-  assert.ok(tray.indexOf('label: t("We cast it for you"), tap: () => casting.onStar(at, null)') > 0 && tray.indexOf('label: t("We cast it for you")') < tray.indexOf("{roster.map((f) => {"));
+  // (2026-12-01: in a house's hall a place BEHIND the lit ones is not cast by us — its first tile is "Leave it empty")
+  assert.ok(tray.indexOf('label: extra ? t("Leave it empty") : t("We cast it for you"), tap: () => casting.onStar(at, null)') > 0 && tray.indexOf('t("We cast it for you"), tap:') < tray.indexOf("{roster.map((f) => {"));
+  assert.ok(view.includes('const extra = at !== null && typeof casting.lit === "number" && at >= casting.lit;'), "…only where the caller says which places are lit: a plain room's are all ones we cast");
   assert.ok(tray.includes("tap: () => casting.onStar(at, f.id) });"));
   // the monster's own row, only where the page says the film has one — "We pick one for you" first, under the tray's
   // own question, "Choose your monster" (what the monster IS in the film is the small line under it)
@@ -504,4 +520,161 @@ test("PHASE ONE, the view: slots that swap, the story's own cast first, found fo
   assert.ok(/min-height:64px/.test(css.slice(css.indexOf(".fr .fr-mon{"), css.indexOf("}", css.indexOf(".fr .fr-mon{")))));
   assert.ok(css.includes(".fr .fr-slots{grid-template-columns:repeat(var(--n,3),minmax(0,1fr));}"));
   assert.ok(css.includes(".fr.fr-room>section.fr-alt{margin-top:22px;padding-top:16px;border-top:1px dashed var(--fr-line);}"));
+});
+
+/* ---- THE HALL HOLDS FOUR, AND ITS CAST REVOLVES (2026-12-01 — the owner, of the Horror hall: "four seems more realistic
+ * (four + Monster) maybe two as the default with two shadow silhouettes that can be selected also", and "would it be
+ * better for it to revolve avatars for a better look until selecting one?") ---- */
+
+test("the hall is BUILT for four places — and held to what a film truly holds, by the engine's own lines", () => {
+  assert.equal(HALL_PLACES, 4);
+  assert.equal(HALL_LIT, 2, "two lit at the front; the places behind them are silhouettes until somebody is picked");
+  // WHAT THE ENGINE HOLDS TODAY — the day one of these lines changes, this test says the hall can be opened further:
+  // 1 · a told film draws a scene from three reference pictures at most
+  const told = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(told.includes("const chosen = who[k].picked.map((p) => picked[p]).slice(0, sheet ? 2 : 3);"), "narrated-story.server.ts: three picked faces a scene");
+  // 2 · the page posts four cast entries at most — the monster among them, and LAST: four people and a monster lose the monster
+  const parse = ui.slice(ui.indexOf("function parseStoryCast(raw: string | null): StoryCastIn[] {"), ui.indexOf("/** NEXT EPISODE (film-series.ts)"));
+  assert.ok(parse.includes("      .slice(0, 4);"), "web.film.tsx → parseStoryCast: four entries");
+  assert.ok(ui.includes("const pickedCast = pickedMonster ? [...pickedStars, pickedMonster] : pickedStars;"), "…and the monster rides after the people");
+  // 3 · an acted film shows TWO people to a picture (its staging is a two-hander's), and its Cast step offers two places
+  const acted = read("app", "lib", "film-dialogue.server.ts");
+  assert.ok(/(?:const|let) isTwoHander = allSpeakers\.length === 2;/.test(acted) && /(?:const|let) \[spkA, spkB\] = allSpeakers;/.test(acted), "film-dialogue.server.ts: a two-hander");
+  // SO: three told, two acted — the Cast step's own number, and the hall's
+  assert.deepEqual(ENGINE_CAST, { narrated: 3, acted: 2 });
+  assert.ok(ui.includes("const maxPick = narrated ? 3 : 2;"));
+  assert.equal(hallPlaces({ acted: false }), 3, "Narrated Pictures, Narrated Video: two lit and ONE silhouette");
+  assert.equal(hallPlaces({ acted: true }), 2, "Acted Film: the two lit places, no silhouette — it would be dropped");
+  assert.ok(hallPlaces({ acted: false }) <= HALL_PLACES && hallPlaces({ acted: true }) >= HALL_LIT);
+  // the page gives the hall exactly the Cast step's places, and says which are lit
+  assert.ok(ui.includes("stars: Array.from({ length: maxPick }, (_, k) => (pickedStars[k] ? roomFace(pickedStars[k]) : null)),"));
+  assert.ok(ui.includes("...(isHouse(room) ? { lit: HALL_LIT } : {}),"));
+});
+
+test("the revolve: the customer's own avatars first, one place a turn, nobody in two places — and it stops when they pick", () => {
+  // THE ORDER: their own first, then stock — people only, nobody twice
+  const roster = [{ id: "howl", kind: "monster" }, { id: "omar", custom: false, kind: "person" }, { id: "mine1", custom: true, kind: "person" }, { id: "raj", custom: false }, { id: "keeper", kind: "monster" }, { id: "omar", custom: false, kind: "person" }, { id: "toon", custom: true, kind: "cartoon" }];
+  assert.deepEqual(revolveOrder(roster), ["mine1", "omar", "raj"]);
+  assert.deepEqual(revolveOrder([]), []);
+  // THE PAIR: as the hall is walked into, the first two; then ONE changes a turn — the left, the right, the left …
+  const order = ["omar", "raj", "tunde", "mei", "valentina"];
+  assert.deepEqual(revolvePair(order, 0), ["omar", "raj"]);
+  assert.deepEqual(revolvePair(order, 1), ["tunde", "raj"]);
+  assert.deepEqual(revolvePair(order, 2), ["tunde", "mei"]);
+  assert.deepEqual(revolvePair(order, 3), ["valentina", "mei"]);
+  assert.deepEqual(revolvePair(order, 4), ["valentina", "omar"], "…and round again");
+  assert.deepEqual([0, 1, 2, 3, 4].map(revolveSlot), [-1, 0, 1, 0, 1]);
+  for (const list of [order, order.slice(0, 3), order.slice(0, 4), [...order, "howl", "keeper"]]) {
+    const seen = new Set<string>();
+    for (let t = 0; t < 60; t++) {
+      const now = revolvePair(list, t);
+      assert.ok(now.length === 2 && now[0] !== now[1], `never the same person in two places (turn ${t})`);
+      now.forEach((id) => seen.add(id));
+      if (!t) continue;
+      const was = revolvePair(list, t - 1);
+      assert.deepEqual([0, 1].filter((k) => was[k] !== now[k]), [revolveSlot(t)], `one place a turn, never both (turn ${t})`);
+      assert.ok(!was.includes(now[revolveSlot(t)]), "the one who steps in was not standing in the hall");
+    }
+    assert.equal(seen.size, list.length, "everybody gets a turn");
+  }
+  // (too few to change to: they simply stand)
+  assert.deepEqual(revolvePair(["omar", "raj"], 7), ["omar", "raj"]);
+  assert.deepEqual(revolvePair(["omar"], 3), ["omar"]);
+  assert.deepEqual(revolvePair([], 3), []);
+  assert.deepEqual(revolvePair(["omar", "omar", "raj", "tunde"], 1), ["tunde", "raj"], "nobody twice in the list");
+  // DOES IT REVOLVE? Until the customer has anything to do with the cast
+  assert.equal(revolves({ count: 5, picked: 0 }), true);
+  assert.equal(revolves({ count: 5, picked: 1 }), false, "somebody is picked");
+  assert.equal(revolves({ count: 5, picked: 0, held: true }), false, "a figure was tapped or focused, or a tray opened");
+  assert.equal(revolves({ count: 5, picked: 0, saved: true }), false, "a cast was kept from a visit before");
+  assert.equal(revolves({ count: 2, picked: 0 }), false, "nobody to change to");
+  assert.equal(REVOLVE_MS, 5000);
+  // the page: the hall's clock counts the turns; a tap of the cast, a kept cast and a pick each stop it; never under a script
+  assert.ok(ui.includes("const hallOn = roomSynced && !pageHasWork && isHouse(room);"));
+  assert.ok(ui.includes("const hallRevolves = hallOn && revolves({ count: hallOrder.length, picked: hallPicks.length, held: hallHeld, saved: hallSaved });"));
+  assert.ok(ui.includes("onTurn: () => setHallTurn((n) => n + 1),") && ui.includes("onHold: () => setHallHeld(true),") && ui.includes("if (keptStopsRevolve(back)) setHallSaved(true);"));
+  const star = ui.slice(ui.indexOf("  const roomStar = (slot: number, id: string | null) => {"), ui.indexOf("  const roomMonster = "));
+  assert.ok(star.includes("setHallHeld(true);"));
+});
+
+test("a kept cast stops the revolve only when it has people — and Start keeps only who the customer chose", () => {
+  // WHAT EVERY START WROTE BEFORE 2026-12-01, with nobody picked: an entry with nobody in it. It is not a cast: the hall
+  // of somebody who has pressed Start in Horror before (the owner) still revolves.
+  const old = readRoomCast('{"horror":{"cast":[],"monster":null}}');
+  assert.deepEqual(old.horror, { cast: [], monster: null }, "the empty entry is still read…");
+  const roster = { stars: ["omar", "raj", "tunde", "mei", "valentina"], monsters: ["howl", "keeper"], max: 3 };
+  assert.equal(keptStopsRevolve(cleanRoomCast(old.horror, roster)), false, "…and does NOT count as a saved cast");
+  assert.equal(revolves({ count: 5, picked: 0, saved: keptStopsRevolve(cleanRoomCast(old.horror, roster)) }), true);
+  // (a kept monster alone says nothing about the people; nor does a cast of presenters deleted since)
+  assert.equal(keptStopsRevolve(cleanRoomCast({ cast: [], monster: "howl" }, roster)), false);
+  assert.equal(keptStopsRevolve(cleanRoomCast({ cast: ["somebody-deleted"], monster: null }, roster)), false);
+  assert.equal(keptStopsRevolve(cleanRoomCast(undefined, roster)), false);
+  assert.equal(keptStopsRevolve(null), false);
+  // (a cast the customer chose does)
+  assert.equal(keptStopsRevolve(cleanRoomCast({ cast: ["mei", "omar"], monster: null }, roster)), true);
+  assert.equal(revolves({ count: 5, picked: 0, saved: true }), false);
+  // THE PAGE: the effect asks it of the kept cast AS HELD TO TODAY'S ROSTER — never of the bare entry…
+  const back = ui.slice(ui.indexOf("  const roomCastSeen = useRef<string | null>(null);"), ui.indexOf("  const roomRateOf = "));
+  assert.ok(back.indexOf("const back = cleanRoomCast(kept, {") < back.indexOf("if (keptStopsRevolve(back)) setHallSaved(true);"));
+  assert.ok(!back.includes("if (kept) setHallSaved(true);"));
+  // …and Start writes down only the customer's own picks, while the FILM still gets whoever stands in the hall
+  const start = ui.slice(ui.indexOf("  const startRoom = () => {"), ui.indexOf("  const pickStarter = "));
+  assert.ok(start.includes("room.key, { cast: hallPicks, monster: pickedMonster?.id ?? null });") && !start.includes("cast: hallIds"));
+  assert.ok(start.includes('if (hallOn && hallIds.join(",") !== storyPick.join(",")) setStoryPick(hallIds);'));
+  // (an untouched hall, Start pressed: what is written is again an entry with nobody — which does not stop the revolve)
+  const after = mergeRoomCast({}, "horror", { cast: [], monster: null });
+  assert.equal(keptStopsRevolve(cleanRoomCast(after.horror, roster)), false);
+});
+
+test("a picked front figure handed back to us: the one we cast takes THAT place, nobody else moves", () => {
+  const order = ["omar", "raj", "tunde", "mei", "valentina"];
+  // MEI (left) and VALENTINA (right) picked; "We cast it for you" on MEI: VALENTINA stays on the right
+  assert.deepEqual(hallHandBack(["mei", "valentina"], 0, ["tunde", "valentina"], order), ["tunde", "valentina"]);
+  assert.deepEqual(hallHandBack(["mei", "valentina"], 1, ["tunde", "valentina"], order), ["mei", "tunde"], "…and on the right, MEI stays on the left");
+  // (the pair's own face for that place first; when that one is already in the hall, the next who is not)
+  assert.deepEqual(hallHandBack(["mei", "valentina"], 1, ["tunde", "raj"], order), ["mei", "raj"]);
+  assert.deepEqual(hallHandBack(["tunde", "valentina"], 0, ["tunde", "valentina"], order), ["omar", "valentina"]);
+  // (never the one handed back, never somebody already standing — the places behind included — and those stay put)
+  for (let turn = 0; turn < 12; turn++) {
+    const pair = revolvePair(order, turn);
+    for (const slot of [0, 1]) {
+      const hall = ["mei", "valentina", "raj"];
+      const next = hallHandBack(hall, slot, pair, order)!;
+      assert.equal(next.length, 3);
+      assert.ok(!hall.includes(next[slot]) && new Set(next).size === 3, `somebody new, nobody twice (turn ${turn}, place ${slot})`);
+      assert.deepEqual(next.filter((_, k) => k !== slot), hall.filter((_, k) => k !== slot), "everybody else exactly where they stood");
+    }
+  }
+  // NOT a lit place, nobody standing there, or nobody left to cast: null — the page then un-picks as it always did
+  assert.equal(hallHandBack(["mei", "valentina", "raj"], 2, ["tunde", "valentina"], order), null, "a place behind is simply emptied");
+  assert.equal(hallHandBack(["mei"], 1, ["tunde", "valentina"], order), null);
+  assert.equal(hallHandBack(["mei", "valentina"], 0, ["mei", "valentina"], ["mei", "valentina"]), null);
+  assert.equal(hallHandBack(["mei", "valentina"], -1, ["tunde"], order), null);
+  assert.equal(HALL_LIT, 2);
+});
+
+test("who stands in the hall: the picks in their places, ours in the lit places nobody picked — and that is the film's cast", () => {
+  const order = ["omar", "raj", "tunde", "mei", "valentina"];
+  // nobody picked: the pair, both ours
+  assert.deepEqual(hallStand([], ["tunde", "mei"], order), { ids: ["tunde", "mei"], ours: [true, true] });
+  // one picked: they are in the first place; the other lit place keeps the one standing there
+  assert.deepEqual(hallStand(["raj"], ["tunde", "mei"], order), { ids: ["raj", "mei"], ours: [false, true] });
+  // …and never the same person twice: the pair's own face for that place is the one picked → the next who is free
+  assert.deepEqual(hallStand(["mei"], ["tunde", "mei"], order), { ids: ["mei", "tunde"], ours: [false, true] });
+  assert.deepEqual(hallStand(["tunde", "omar", "mei"], ["tunde", "mei"], order), { ids: ["tunde", "omar"], ours: [false, false] });
+  // (somebody picked for a place BEHIND is never one of ours as well)
+  assert.deepEqual(hallStand(["omar"], ["omar", "raj"], ["omar", "raj"]), { ids: ["omar", "raj"], ours: [false, true] });
+  assert.deepEqual(hallStand([], [], []), { ids: [], ours: [] });
+  assert.deepEqual(hallStand(["omar"], [], []), { ids: ["omar"], ours: [false] }, "nobody left to stand there");
+  // THE FILM'S CAST when Start is pressed: the lit places, then the places behind — held to the telling's places
+  assert.deepEqual(hallCast([], ["tunde", "mei"], order, 3), ["tunde", "mei"]);
+  assert.deepEqual(hallCast(["raj"], ["tunde", "mei"], order, 3), ["raj", "mei"]);
+  assert.deepEqual(hallCast(["raj", "omar", "valentina"], ["tunde", "mei"], order, 3), ["raj", "omar", "valentina"]);
+  assert.deepEqual(hallCast(["raj", "omar", "valentina", "mei"], ["tunde", "mei"], order, 4), ["raj", "omar", "valentina", "mei"]);
+  assert.deepEqual(hallCast([], ["tunde", "mei"], order, 2), ["tunde", "mei"]);
+  // A FACE PICKED FOR A SILHOUETTE while the pair stands: the two standing are picked with it, and nobody moves
+  assert.deepEqual(swapPick(hallCast([], ["tunde", "mei"], order, 3), 2, "raj", 3), ["tunde", "mei", "raj"]);
+  // …for a lit place: the other one stays where they stand
+  assert.deepEqual(swapPick(hallCast([], ["tunde", "mei"], order, 3), 1, "raj", 3), ["tunde", "raj"]);
+  assert.deepEqual(swapPick(hallCast([], ["tunde", "mei"], order, 3), 0, "mei", 3), ["mei", "tunde"], "the one standing beside them: the two change places");
 });

@@ -80,6 +80,7 @@ import type { RoomShape } from "../components/film/FilmRooms";
 // doors, the studio beside it (film-rooms.ts → HOUSE_ROOMS, isHouse; components/film/HorrorHouse.tsx). The same state and
 // handlers as the room it replaces; "Your films" is read off the story films the loader already has (shelfFilms).
 import { castSaid, isHouse, shelfFilms } from "../lib/film-rooms";
+import { HALL_LIT, hallCast, hallHandBack, hallStand, keptStopsRevolve, revolveOrder, revolvePair, revolves } from "../lib/film-rooms";
 import { FILM_HOUSE_CSS, FilmHouse } from "../components/film/HorrorHouse";
 import { storyHeroOf } from "../lib/film-series";
 import { posterOf } from "../lib/story-poster";
@@ -1375,7 +1376,7 @@ function castCardSummary(cast: Array<{ name: string; faceUrl: string | null }>) 
  *  way it is the monster row's: it is never a talking row with a voice, and never one of "1/2 cast".
  *  (Review, 2026-11-25: …and when the script gave its thing NO cast line, the first figure its words put in view,
  *  else the maker's idea — acted-staging.ts → threatFromWords, as the film does since the ninth lake film, whose
- *  writer listed only the two who talk. Without it this row said "A monster we invent" with nothing to see, for the
+ *  writer listed only the two who talk. Without it this row said "A monster we pick" with nothing to see, for the
  *  very film that drew its woman wrong. `idea` = the idea box, `names` = the cast's people, as the film is given.
  *  Such an entry is no line of the script's, so it never takes a talking row away.) */
 function scriptThing(tr: { scenes?: ReadonlyArray<{ visual?: string; caption?: string }>; cast?: ReadonlyArray<string> } | null | undefined, picked?: string | null, idea?: string | null, names?: ReadonlyArray<string>): { entry: string; name: string; look: string } | null {
@@ -1397,7 +1398,7 @@ function scriptThing(tr: { scenes?: ReadonlyArray<{ visual?: string; caption?: s
 /** WHAT THE FILM'S THING IS — for the Cast card, the monster row and the form: the monster picked (its face and
  *  name, as picked); else the script's own threat (its name and look, and its portrait once the maker has drawn
  *  it — the page hands it in only for the very line it was drawn from, and it must carry the same name); else nothing known yet: "a
- *  monster we invent" (name ""). null outside Horror. `see`: the row offers to draw it. */
+ *  monster we pick" (name ""). null outside Horror. `see`: the row offers to draw it. */
 function filmThing(o: { on: boolean; picked?: { name: string; img: string; look?: string | null } | null; script?: { name: string; look: string } | null; face?: { name: string; url: string } | null }): { name: string; img: string | null; look: string; picked: boolean; see: boolean } | null {
   if (!o.on) return null;
   if (o.picked) return { name: o.picked.name, img: o.picked.img || null, look: (o.picked.look || "").trim(), picked: true, see: false };
@@ -3168,11 +3169,39 @@ export default function FilmStudio() {
   const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: (r.card?.spin as RoomPickFace["spin"]) || null });
   /** a slot takes a face — the same face again steps out, as a second tap on it does in the Cast step; null = "We
    *  invent them": the one in that slot is un-picked */
+  /* THE HALL'S OWN CAST (film-rooms.ts → HALL_LIT, hallStand, revolvePair; 2026-12-01 — the owner: "would it be better
+   * for it to revolve avatars for a better look until selecting one?"). In a HOUSE, a lit place nobody is picked for is
+   * not empty: one of the customer's avatars (their own first, then stock) stands in it, and until the customer has
+   * anything to do with the cast the two change, one at a time (`hallTurn`, counted by the hall's own clock). What is
+   * standing there is what the film gets: the moment a face is picked for ANY place the ones standing become picks too
+   * (so everybody stays where they stand), and Start sends whoever stands in the hall then (startRoom).
+   * Never under a script or a storyboard on the page (`pageHasWork`): the cast is what that work was written for. */
+  const [hallTurn, setHallTurn] = useState(0);
+  const [hallHeld, setHallHeld] = useState(false);
+  const [hallSaved, setHallSaved] = useState(false);
+  const hallOn = roomSynced && !pageHasWork && isHouse(room);
+  const hallOrder = hallOn ? revolveOrder(starRoster) : [];
+  const hallPicks = pickedStars.map((r) => r.id);
+  const hallPair = revolvePair(hallOrder, hallTurn);
+  const hallNow = hallStand(hallPicks, hallPair, hallOrder);
+  /** everybody in the hall, in the hall's order — the picks, with the ones we cast in the lit places nobody picked */
+  const hallIds = hallOn ? hallCast(hallPicks, hallPair, hallOrder, maxPick) : hallPicks;
+  const hallFaces = hallIds.map((id) => d.roster.find((r) => r.id === id)).filter((r): r is RosterFace => !!r);
+  const hallRevolves = hallOn && revolves({ count: hallOrder.length, picked: hallPicks.length, held: hallHeld, saved: hallSaved });
   const roomStar = (slot: number, id: string | null) => {
+    setHallHeld(true);
     const cur = pickedStars[slot]?.id;
     const out = id === null || id === cur ? cur : null;
-    if (out) { orArm(`cast:${out}`, true, () => toggleStoryPick(out)); return; }
-    if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(pickedStars.map((r) => r.id), slot, id, maxPick)));
+    if (out) {
+      // (a LIT place of a house handed back to us: the one we cast steps into THAT place and nobody else moves —
+      //  hallHandBack; un-picking shifted the one beside them a place to the left. Behind the lit two, and wherever
+      //  the hall casts nobody, the place is simply emptied.)
+      const back = hallOn ? hallHandBack(hallIds, slot, hallPair, hallOrder) : null;
+      orArm(`cast:${out}`, true, () => { if (back) setStoryPick(back); else toggleStoryPick(out); });
+      return;
+    }
+    // (in a house the ones standing in the lit places are picked with it — hallIds — so nobody moves)
+    if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(hallIds, slot, id, maxPick)));
   };
   const roomMonster = (id: string | null) => {
     if (id) { orArm(`cast:monster:${id}`, true, () => pickMonster(id)); return; }
@@ -3186,6 +3215,15 @@ export default function FilmStudio() {
     armed: wipeArm.startsWith("cast:") ? wipeArm.slice(5) : null,
     onStar: roomStar,
     onMonster: roomMonster,
+    // (a house's hall: its two lit places, and who we cast into them while nobody is picked)
+    ...(isHouse(room) ? { lit: HALL_LIT } : {}),
+    ...(hallOn ? { auto: {
+      stand: Array.from({ length: HALL_LIT }, (_, k) => { const r = hallNow.ours[k] ? starRoster.find((x) => x.id === hallNow.ids[k]) : null; return r ? roomFace(r) : null; }),
+      coming: (() => { if (!hallRevolves) return null; const next = revolvePair(hallOrder, hallTurn + 1).find((id) => !hallPair.includes(id)); const r = next ? starRoster.find((x) => x.id === next) : null; return r ? roomFace(r) : null; })(),
+      revolving: hallRevolves,
+      onTurn: () => setHallTurn((n) => n + 1),
+      onHold: () => setHallHeld(true),
+    } } : {}),
   } : null;
   /* THE ROOM'S LAST CAST, REMEMBERED (film-rooms.ts → ROOM_CAST_KEY; 2026-11-30). A convenience of this browser: when
    * Start is pressed the room's people (and its monster) are written down (startRoom), and the next time the room is
@@ -3196,13 +3234,18 @@ export default function FilmStudio() {
    * `storyMonster`. */
   const roomCastSeen = useRef<string | null>(null);
   useEffect(() => {
-    if (!roomKey) { roomCastSeen.current = null; return; }
+    // (the room is left: the next walk in starts the hall's revolving cast over)
+    if (!roomKey) { roomCastSeen.current = null; setHallTurn(0); setHallHeld(false); setHallSaved(false); return; }
     if (entered || anim === "in" || !room?.phase1 || !roomSynced || roomCastSeen.current === roomKey) return;
     roomCastSeen.current = roomKey;
     if (pageHasWork || storyPick.length > 0 || storyMonster) return;
     let kept: RoomCastPick | undefined;
     try { kept = readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY))[roomKey]; } catch { kept = undefined; /* a private window: nobody is remembered */ }
     const back = cleanRoomCast(kept, { stars: starRoster.map((r) => r.id), monsters: monsterRoster.map((r) => r.id), max: maxPick });
+    // (a cast kept from a visit before: the hall does not revolve over it — film-rooms.ts → revolves. Only a kept cast
+    //  that still has PEOPLE in it: an entry with nobody — every Start wrote one before 2026-12-01 — is no cast, and
+    //  the hall revolves — keptStopsRevolve)
+    if (keptStopsRevolve(back)) setHallSaved(true);
     if (back.cast.length) setStoryPick(back.cast);
     if (back.monster) setStoryMonster(back.monster);
   }, [roomKey, roomSynced, entered]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3244,9 +3287,11 @@ export default function FilmStudio() {
     t(room.name), t(roomPicked.name),
     // (…and how long it runs, in Start's own words under it: "23 seconds", "1:44")
     ...(roomRuns ? [roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })] : []),
+    // (a house: the people named are the ones STANDING IN ITS HALL, in the hall's order — hallFaces; while every one of
+    //  them is one we cast, it says so: "we cast TUNDE & VALENTINA for you")
     ...(roomCasting ? [castSaid(
-      { stars: pickedStars.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}) },
-      { open: t("a cast we pick for you"), vs: (name) => t("vs. {name}", { name }), vsOpen: t("vs. a monster we pick"), bothOpen: t("we pick the cast and the monster") },
+      { stars: hallFaces.map((r) => r.name.toUpperCase()), ...(roomCasting.monster ? { monster: pickedMonster ? pickedMonster.name.toUpperCase() : null } : {}), ours: hallOn && !pickedStars.length && hallFaces.length > 0 },
+      { open: t("a cast we pick for you"), vs: (name) => t("vs. {name}", { name }), vsOpen: t("vs. a monster we pick"), bothOpen: t("we pick the cast and the monster"), ours: (names) => t("we cast {names} for you", { names }) },
     )] : []),
   ].join(" · ") : "";
   /* A DARK ROOM'S BUILDER IS DARK (film-rooms.ts → builderLook; the owner: "going from horror's dark phase one to light
@@ -3283,12 +3328,22 @@ export default function FilmStudio() {
     // every tap): who stands in the slots, and the monster. Nothing depends on it: a browser that will not keep it starts
     // the same film.
     if (room && roomSynced && go.heroId === heroId) {
+      // THE FILM IS CAST WITH WHOEVER STANDS IN THE HALL when Start is pressed (2026-12-01): the ones we cast into its
+      // lit places become the builder's picks here — the Cast card, the hidden `filmCast` field and the film say the
+      // names the hall and the line above Start said. (hallIds is the picks themselves wherever the hall casts nobody.)
+      if (hallOn && hallIds.join(",") !== storyPick.join(",")) setStoryPick(hallIds);
       try {
-        const kept = mergeRoomCast(readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY)), room.key, { cast: pickedStars.map((r) => r.id), monster: pickedMonster?.id ?? null });
+        // (REMEMBERED: only who the CUSTOMER chose — hallPicks. The pair we cast into an untouched hall is not their
+        //  cast: kept, it would stand there on every visit after and the hall would never revolve again.)
+        const kept = mergeRoomCast(readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY)), room.key, { cast: hallPicks, monster: pickedMonster?.id ?? null });
         window.localStorage.setItem(ROOM_CAST_KEY, packRoomCast(kept));
       } catch { /* not remembered, still started */ }
     }
     enterFormat(go.heroId, go.rung);
+    // START WRITES THE SCRIPT (2026-12-01, going through the Horror room as a customer: Start landed on a page whose
+    // next button was "Write the dialogue" — a second Start). The room already has the idea, the cast and the length:
+    // the script is asked for as the builder opens (free, as that button is). Nothing is made or spent.
+    roomWrites.current = true;
   };
   const pickStarter = (st: HeroStarter) => {
     const shown = t(st.text);
@@ -3358,6 +3413,15 @@ export default function FilmStudio() {
     setProdTitle(p.title || ""); setProdImage(p.imageUrl || ""); setProdDesc(p.description || "");
     setTreatment(null); setFrames([]); setCast([]);
   };
+  /* a room's Start asked for the script (startRoom): written once the builder it opened is the dialogue one, with the
+   * idea in its box and no script yet — the same request the "Write the dialogue" button makes */
+  const roomWrites = useRef(false);
+  useEffect(() => {
+    if (!roomWrites.current || !entered || !isStoryboard || narrated) return;
+    if (treatment || writing || !topic.trim()) { if (treatment || writing) roomWrites.current = false; return; }
+    roomWrites.current = false;
+    writeTreatment();
+  });
   const writeTreatment = () => {
     // (THE WRITER'S NUDGE: an empty box asks for an idea instead — but a next episode's is the last one's ending)
     if (noIdeaYet()) return;
@@ -5362,11 +5426,11 @@ export default function FilmStudio() {
         // …and whether the card still asks to be opened: a script has arrived, the step has not been opened since, and somebody has no face
         const castNudge = scripted && !castSeen && !castSum.all;
         // …and in a Horror film, after the stars, the film's thing — "and Howl", "and the woman in the lake" (with its
-        // little face once there is one), or "and a monster we invent" — so the card tells the truth at a glance
+        // little face once there is one), or "and a monster we pick" — so the card tells the truth at a glance
         const thingLine = thing ? (
           <span className={`mm-cast-thing${thing.img ? " has-face" : ""}`}>
             {thing.img && <span className="mm-cast-thingface" style={{ backgroundImage: `url(${thing.img})` }} aria-hidden="true" />}
-            <span className="mm-cast-thingname">{thing.name ? t("and {name}", { name: thing.name }) : t("and a monster we invent")}</span>
+            <span className="mm-cast-thingname">{thing.name ? t("and {name}", { name: thing.name }) : t("and a monster we pick")}</span>
           </span>
         ) : null;
         const voiceTile = (id: string, label: string, blurb: string) => (
@@ -5606,7 +5670,7 @@ export default function FilmStudio() {
                       </span>
                       <span className="mm-thing-main">
                         <span className="mm-thing-kick">{t("The monster")}</span>
-                        <b className="mm-thing-name">{thing.name || t("A monster we invent")}</b>
+                        <b className="mm-thing-name">{thing.name || t("A monster we pick")}</b>
                         <span className="mm-thing-look">{thing.picked ? t("It never speaks — the story is about it.") : thing.look || t("It is drawn from the script's own words, when it shows.")}</span>
                         {thing.see && (
                           <button type="button" className="mm-thing-see" disabled={threatDrawing} onClick={seeThreat}>

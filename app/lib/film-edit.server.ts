@@ -38,6 +38,9 @@ const newName = (suffix: string) => `tm-edit-${Date.now()}-${crypto.randomBytes(
  *  renders from them again); `chained` = it continues the previous shot (seeded from its last frame);
  *  `voice` = the cast voice that was put on it ("Lock these voices"), so a re-roll gets it too. */
 export type Shot = { url: string; caption?: string; seed?: string; prompt?: string; dur?: number; chained?: boolean; voice?: string; /** a cut to another place, or to the reveal: joined STRAIGHT (film-dialogue.server.ts → assembleTestMovie) */ cut?: "hard";
+  /** A BEAT FILMED ON KLING in a film of another engine (acted-grammar.ts, 2026-12-01: a wordless insert, close-up, hold
+   *  or move is made on the engine that takes its exact length). A re-roll of it uses Kling again. */
+  engine?: "kling3";
   /** THE PICTURE THIS SHOT ENDS ON (2026-11-25, place-state.ts): a shot that shuts or blocks something in its place
    *  ("Mireille claws the zipper pull down hard, sealing the gap") was made ending on that place with it done — the
    *  tent door zipped shut. A re-roll ends on it again, or the re-rolled take could leave the door open while every
@@ -229,8 +232,9 @@ export async function regenerateFilmShot(opts: { assetId: string; shopId: string
   if (i < 0 || i >= film.shots.length) return { ok: false, error: "That shot no longer exists." };
   const shot = film.shots[i];
   if (!shot.seed || !shot.prompt) return { ok: false, error: "This shot predates regenerate — re-render the film once to enable it." };
-  const engine: "veo" | "kling3" = film.meta.engine === "veo" ? "veo" : "kling3";
-  const dur = typeof shot.dur === "number" && shot.dur > 0 ? shot.dur : 8;
+  // (…but a BEAT of a Veo film was filmed on Kling, and is rolled again on it: Shot.engine)
+  const engine: "veo" | "kling3" = film.meta.engine === "veo" && shot.engine !== "kling3" ? "veo" : "kling3";
+  const dur =typeof shot.dur === "number" && shot.dur > 0 ? shot.dur : 8;
 
   let newClip: string;
   try {

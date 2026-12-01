@@ -59,6 +59,8 @@ import { tellerVisual } from "./character-series";
 import { planShots, shotInWords, shotListBrief } from "./story-shots";
 import { dealFresh, freshBrief, freshKeys, usedBefore, type Fresh, type Used } from "./story-variety";
 // (2026-11-24) an acted film: every shot is something that HAPPENS, and the camera is dealt, not written
+// THE FILM'S GRAMMAR (acted-grammar.ts, 2026-12-01): beats, the button, a horror film's restraint, two to a place
+import { MAX_FILM_PEOPLE, capCast, grammarBrief, grammarFor, pairsPart, pairsPlan, tidyBeats } from "./acted-grammar";
 import { AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, DONE_STAYS_DONE, HEARD_BEFORE_SAID, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, ONE_TAKE, SEEN_AT_THE_END, SEEN_WHEN_SEEN, TWO_ALWAYS, ageAsk, ageOf, castAgeProblem, eventIdeas, happensBrief, ownTitle, repairAges, storyThreat, takeAgeFix, titleAsk, wordless, SOME_SHOTS_SILENT, HEARD_BEFORE_SAID_PLAIN, DONE_STAYS_DONE_PLAIN, FIGURE_AT_THE_END, FIGURE_SEEN, figureGenre } from "./acted-staging";
 // (2026-11-25) films up to five minutes: one limit for every story format, and a long script written in parts
 import { clampShots, maxShots, minShots, partBrief, planBrief, planSchema, scriptParts, takePlan, type FilmPlan, type FilmWay } from "./film-length";
@@ -370,6 +372,18 @@ export interface FilmScene {
   where?: string;
   shot?: string;
   tone?: string;
+  /** THE FILM'S GRAMMAR (acted-grammar.ts, 2026-12-01) — an ACTED shot nobody speaks in may be a BEAT: "insert" (a thing,
+   *  nobody in frame — `thing` names it, the same words each time it is shown; `reads` the few characters on it),
+   *  "react" (a silent close-up of `who[0]`), "hold" (the two, held, `secs` long) or "move" (`who[0]` walks or runs
+   *  away, the camera behind). `button: "blackout"` on the LAST scene: the lights go out on its last second (a horror
+   *  film's or a thriller's only). All optional: absent on every script written before today, which is filmed as it was. */
+  /** (…and a SPOKEN shot's planned seed: "two", "single" or "over" — acted-grammar.ts → shotPlanOf) */
+  beat?: "insert" | "react" | "hold" | "move" | "two" | "single" | "over";
+  who?: string[];
+  secs?: number;
+  thing?: string;
+  reads?: string;
+  button?: "blackout";
   /** A TOLD story's SHOT PLAN (story-shots.ts): how this scene is SEEN — "wide", "walk", "depth", "over",
    *  "close", "low", "two" or "detail". Dealt before the story is written; the picture and its motion follow
    *  it. Absent on every story written before 2026-11-24, and on a scene the maker added by hand. */
@@ -422,6 +436,9 @@ export interface FilmTreatment {
    *  is — and, for an acted film, the one place that scene is set in — with how many of the script's scenes are
    *  that part's. Absent on a film short enough to be written in one answer. */
   acts?: Array<{ what: string; where?: string; scenes: number }>;
+  /** MORE PEOPLE WERE CHOSEN THAN A FILM IS WRITTEN FOR (acted-grammar.ts → capCast: four people and one monster): who
+   *  was left out, by name — said, never silent. Absent when everybody chosen is in the film. */
+  castSpread?: { dropped: string[] };
 }
 
 const TREATMENT_SCHEMA = {
@@ -445,6 +462,23 @@ const TREATMENT_SCHEMA = {
   // rooster named Bram wants the whole…" (a story made on the live site, 2026-11-23; the one before it,
   // from the same button, was "Pip and the Last Apples of Autumn").
   required: ["scenes", "musicMood", "title"],
+} as const;
+/* …AND AN ACTED FILM WITH THE FILM'S GRAMMAR (acted-grammar.ts) may give a shot its beat fields. The schema above is
+ * left as it is (a format with no grammar is asked for exactly what it was); previewFilmTreatment picks between the two. */
+const TREATMENT_SCHEMA_PLAIN = TREATMENT_SCHEMA;
+const TREATMENT_SCHEMA_GRAMMAR = {
+  ...TREATMENT_SCHEMA,
+  properties: {
+    ...TREATMENT_SCHEMA.properties,
+    scenes: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { ...TREATMENT_SCHEMA.properties.scenes.items.properties, beat: { type: "string" }, who: { type: "array", items: { type: "string" } }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, button: { type: "string" } },
+        required: ["visual"],
+      },
+    },
+  },
 } as const;
 /* A TOLD STORY MUST SAY ITS PLACES (an empty list when it has none). Left optional, the writer skipped it
  * for a story that goes back to "the well" in five of its six pictures (a Moral Story made on the live site,
@@ -577,6 +611,9 @@ export async function previewFilmTreatment(opts: {
   const scenes = narrated ? clampNarrated(opts.sceneCount ?? NARRATED_DEFAULT_SCENES)
     : tmpl.lipSyncSinger ? Math.min(clampScenes(tmpl, opts.sceneCount ?? tmpl.defaultScenes), Math.floor(MV_MAX_SECONDS / sceneSec))
     : clampScenes(tmpl, opts.sceneCount ?? tmpl.defaultScenes);
+  /** (the WHOLE film's shots, under a name the brief's own `scenes` — one scene's shots, in a long film — does not hide:
+   *   acted-grammar.ts → grammarBrief, HORROR_RHYTHM_SHOTS) */
+  const filmShots = scenes;
   /** how long the finished music video runs */
   const videoSecs = scenes * sceneSec;
   // who the maker cast (story formats only — a music video names its artist its own way)
@@ -594,12 +631,21 @@ export async function previewFilmTreatment(opts: {
   //  "Gojo" in the answer's cast and scenes would come back "a sorcerer", match no picked face, and be drawn in no scene.
   //  Review of S16a, 2026-11-26: character-mark.ts → kept)
   const keepNames = (opts.cast || []).map((c) => (c?.name || "").trim().slice(0, 40)).filter(Boolean);
-  const picked = tmpl.lipSyncSinger ? [] : (opts.cast || [])
+  const pickedAll = tmpl.lipSyncSinger ? [] : (opts.cast || [])
     .map((c) => {
       const cut = scrubFranchise((c?.desc || "").trim().replace(/\s+/g, " "), keepNames).slice(0, 220);
       return { name: (c?.name || "").trim().slice(0, 40), desc: narrated ? scrubFranchise(withMark(cut, markForFormat(markOf(c?.mark), markFmt)), keepNames) : cut, kind: c?.kind === "monster" || c?.kind === "cartoon" ? c.kind : undefined };
     })
-    .filter((c) => c.name).slice(0, 4);
+    .filter((c) => c.name);
+  // THE FILM'S GRAMMAR (acted-grammar.ts, 2026-12-01): which of its pieces this format gets — none for a kids' format, a
+  // sung one or a told story, and none at all with ACTED_GRAMMAR=off.
+  const grammar = grammarFor(narrated ? null : tmpl);
+  // (THE CAP, SAID OUT LOUD: an acted film is written for four PEOPLE and one monster — the list used to be cut at four
+  //  entries of any kind, so a fifth pick, the monster as often as not, vanished without a word. Whoever is left out is
+  //  logged and rides back on the treatment: castSpread.)
+  const pickedCap = grammar.pairs ? capCast(pickedAll) : { kept: pickedAll.slice(0, 4), dropped: [] as string[] };
+  const picked = pickedCap.kept;
+  if (pickedCap.dropped.length) console.log(`[film] CAST CAP — a film is written for ${MAX_FILM_PEOPLE} people and one monster; NOT in this film: ${pickedCap.dropped.join(", ")}`);
   // THE TELLER (a character's show): one of the chosen cast, by their own name as it is in `picked`
   const tellerWanted = narrated ? String(opts.teller || "").replace(/\s+/g, " ").trim().toLowerCase() : "";
   const teller = tellerWanted ? picked.find((c) => c.name.toLowerCase() === tellerWanted)?.name || "" : "";
@@ -713,6 +759,9 @@ export async function previewFilmTreatment(opts: {
   // the cast it is given is the chosen PEOPLE only (none: it invents the two, as for any acted film), and the
   // creature comes after, as THE THREAT; whatever "cast" comes back is held to that below.
   const castChosen = actedThreat ? picked.filter((c) => !threatNames.includes(c.name)) : picked;
+  // (THE FILM'S GRAMMAR — the PEOPLE an acted film was given, when the grammar lets it have more than two: with three or
+  //  four of them the writer is told TWO TO A PLACE — acted-grammar.ts → twoPerPlace. Two or fewer: nothing changes.)
+  const grammarPeople = acted && grammar.pairs ? castChosen.filter((c) => c.kind !== "monster").map((c) => c.name) : [];
   const threatBrief = actedThreat
     ? `\nTHE THREAT — chosen by the maker: ${picked.filter((c) => threatNames.includes(c.name)).map((c) => `${c.name}${c.desc ? ` — ${c.desc}` : ""}`).join("; ")}.${chosenThreat(threatNames, true)}`
     : "";
@@ -838,12 +887,12 @@ export async function previewFilmTreatment(opts: {
    *  `part` says in the plan. (Not indented, on purpose: every line down to `return prompt` is the brief as it has
    *  been written, failure by failure — it reads the same in a blame, and merges with a change to any one line.) */
   type PartOf = { plan: FilmPlan; index: number; /** the lines already written, part by part */ said: string[][]; seenAs?: string };
-  const promptFor = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
+  const promptAsWritten = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
   const one = part && part !== "plan" ? part : null;
   // (a whole film opens and ends in the one answer; of a long film's parts only the first opens it, only the last ends it)
   const opens = !one || one.index === 0;
   const ends = !one || one.index === one.plan.parts.length - 1;
-  const captionLine = tmpl.lipSyncSinger
+  const captionWritten = tmpl.lipSyncSinger
     ? `\nWrite a catchy ${genreLabel} SONG for ONE artist${featured.length ? `, with a featured verse by ${featNames}` : ""}, plus ${scenes} VIDEO SCENE${scenes === 1 ? "" : "S"} of ${sceneSec} seconds each. ${songShape} Return EXACTLY ${scenes} scene${scenes === 1 ? "" : "s"}. Each scene has TWO fields${featured.length ? ` (and "singer" where it is not the artist)` : ""}:\n` +
       // (ONE moment: "OMAR steps out of the car … all walking toward the entrance" was drawn as OMAR
       //  twice — once getting out, once walking — on the first live storyboard, 2026-11-21)
@@ -919,6 +968,13 @@ export async function previewFilmTreatment(opts: {
     : tmpl.narrated
     ? `\nReturn EXACTLY ${scenes} scenes. Each scene = a VISUAL (${tmpl.sceneHint}) and a CAPTION that is the NARRATOR'S spoken line for that beat — ONE natural sentence, <=14 words, moving the story forward; read in order the captions are a continuous, emotive voiceover that tells the whole story and lands the ending.\n${VISUAL_STANDS_ALONE}\n`
     : `\nReturn EXACTLY ${scenes} scenes. Each scene = a VISUAL (${tmpl.sceneHint}) and a short CAPTION (one punchy on-screen line, <=8 words; the hook or the joke's line for that beat).\n${VISUAL_STANDS_ALONE}\n`;
+  // THE FILM'S GRAMMAR (acted-grammar.ts → grammarBrief, 2026-12-01): the acted brief above, as written, and then what the
+  // grammar changes in it — the four beats, a horror film's restraint, the button offered to the ending, two to a place
+  // when more than two people were chosen. Made on the finished words, so the brief's own source stays as it was written;
+  // a format with no grammar (and every film with ACTED_GRAMMAR=off) gets `captionWritten` back untouched.
+  const captionLine = acted && grammar.on
+    ? grammarBrief(captionWritten, { horror: tmpl.key === "horror", ends, beats: grammar.beats, restraint: grammar.restraint, button: grammar.button, people: grammarPeople, shots: filmShots })
+    : captionWritten;
   // CHILDREN STAY CHILDREN (premise-rules.ts). Both lines below used to end "recast any … as an adult" — and the
   // tester's two children, and his boy, came back grown-ups.
   const safetyLine = tmpl.childSafe
@@ -1053,6 +1109,16 @@ export async function previewFilmTreatment(opts: {
     safetyLine
   );
   };
+  // (…and A LONG FILM with more than two people chosen: its PLAN is told two to a place, and each SCENE that its "two"
+  //  are two of the people — acted-grammar.ts → pairsPlan, pairsPart. Anything else: the brief exactly as written.)
+  const promptFor = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
+    const written = promptAsWritten(scenes, camPlan, part);
+    if (!part || grammarPeople.length <= 2) return written;
+    return part === "plan" ? pairsPlan(written, grammarPeople) : pairsPart(written, { people: grammarPeople, entries: part.plan.cast, tail: noSlop });
+  };
+  // (an acted film with the grammar may be given its beat fields: TREATMENT_SCHEMA_GRAMMAR — any other, what it was)
+  // eslint-disable-next-line @typescript-eslint/no-shadow
+  const TREATMENT_SCHEMA = acted && grammar.on ? TREATMENT_SCHEMA_GRAMMAR : TREATMENT_SCHEMA_PLAIN;
   const prompt = promptFor(scenes, camPlan, null);
   const write = async (p: string): Promise<FilmTreatment> => {
     const raw = await anthropicText(p, {
@@ -1234,7 +1300,18 @@ export async function previewFilmTreatment(opts: {
     // (a TOLD story's move scene, as the writer marked it — kept only for somebody whose entry has a move, two at most,
     //  once the cast is read below: character-mark.ts → castMoves)
     ...(narrated && typeof s.move === "string" && s.move.trim() ? { move: s.move.replace(/\s+/g, " ").trim().slice(0, 40) } : {}),
+    // (THE FILM'S GRAMMAR: an acted shot's beat fields as the writer marked them — held to what is filmed just below)
+    ...(acted && grammar.on ? { beat: s.beat, who: s.who, secs: s.secs, thing: s.thing, reads: s.reads, button: s.button } : {}),
   }));
+  // THE WRITER'S BEATS, HELD TO WHAT IS FILMED (acted-grammar.ts → tidyBeats): only a shot nobody speaks in is a beat, an
+  // insert has its thing and shows nothing gory, the first shot may only be a hold, the last is never a beat, one move a
+  // film, and only the last shot of a horror film or a thriller may carry the button. A format without beats loses them all.
+  if (acted && grammar.on) {
+    const held = tidyBeats(list, { beats: grammar.beats, button: grammar.button, names: [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])] });
+    list = held.scenes;
+    const marked = list.map((s, i) => (s.beat ? `${i + 1}:${s.beat}` : "")).filter(Boolean);
+    if (marked.length || held.notes.length || list[list.length - 1]?.button) console.log(`[film] grammar — beats ${marked.join(" ") || "none"}${list[list.length - 1]?.button ? " · ends on a blackout" : ""}${held.notes.length ? ` · ${held.notes.join("; ").slice(0, 300)}` : ""}`);
+  }
   if (list.length < 1) throw new Error("[film] treatment came back empty");
   // A SPOKEN LINE FITS ITS SHOT (dialogue-fit.ts). The writer is told 15-18 words a line and cannot count:
   // a kids' cartoon set to "≈ 20s · 4 shots" came back with lines of 26-30 words, every shot ran its full
@@ -1538,7 +1615,7 @@ export async function previewFilmTreatment(opts: {
   // (an acted film written here says so: its scenes' VISUALs are things that HAPPEN, and each clip is told its own)
   // (…and the starter it was written from, when the maker gave no idea of their own — film-genres.ts → nudgeFor)
   // (…and a long film says how it was planned: `acts` — film-length.ts)
-  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------

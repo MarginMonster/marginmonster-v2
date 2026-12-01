@@ -28,5 +28,5 @@ test("a place where they are low all through is left as written", () => {
 
 test("the engine says it beside the place's picture only — never to a creature cast", () => {
   assert.ok(eng.includes("if (action && uprightNow) action = `${action} ${uprightNow}`;"));
-  assert.ok(eng.includes("uprightNow = castHasCreature ? \"\" : uprightNote(scene.visual, treatment.scenes.filter((_, j) => j !== i && locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));"));
+  assert.ok(eng.includes("uprightNow = castHasCreature ? \"\" : uprightNote(masterWords, treatment.scenes.filter((_, j) => j !== i && j !== masterAt && locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));"));
 });

@@ -58,6 +58,15 @@ export type RoomCasting = {
   /** a slot takes a face (the same face again steps out) — or null: that place is ours to cast again */
   onStar: (slot: number, id: string | null) => void;
   onMonster: (id: string | null) => void;
+  /** A HOUSE'S HALL ONLY (lib/film-rooms.ts → HALL_LIT, 2026-12-01): how many of the places are the LIT ones at the
+   *  front — a place after them, with nobody picked for it, is a silhouette that says "Add someone" (and is simply left
+   *  empty, not cast by us). Not given: every place is one we cast, as a plain room's are. */
+  lit?: number;
+  /** A HOUSE'S HALL ONLY — WHO WE CAST, STANDING IN THE LIT PLACES until the customer picks (lib/film-rooms.ts →
+   *  hallStand, revolvePair): `stand[k]` is the one standing in lit place k while `stars[k]` is null — the film Start
+   *  makes has them in it. `coming`: who steps in at the next turn (their picture is fetched ahead). `revolving`: the
+   *  pair changes, one a turn (`onTurn`, the hall's own clock); `onHold`: the customer has touched the cast — it stops. */
+  auto?: { stand: ReadonlyArray<RoomPickFace | null>; coming?: RoomPickFace | null; revolving: boolean; onTurn: () => void; onHold: () => void } | null;
 };
 /** PHASE ONE — three seconds of a telling: the clip, and its poster (lib/film-rooms.ts → roomSamples). */
 export type RoomSampleClip = { src: string; poster: string };
@@ -234,7 +243,9 @@ export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasti
   const { stars, roster, monster, armed } = casting;
   const at = typeof open === "number" && open < stars.length ? open : null;
   const inSlot = at === null ? null : stars[at];
-  const face = (f: RoomPickFace, o: { on: boolean; arm: boolean; note?: string; tap: () => void }) => (
+  // (a house's place behind the lit ones: nobody is cast there by us — it is added to, or left empty)
+  const extra = at !== null && typeof casting.lit === "number" && at >= casting.lit;
+  const face =(f: RoomPickFace, o: { on: boolean; arm: boolean; note?: string; tap: () => void }) => (
     <button type="button" key={f.id} data-face={f.id} className={`fr-face${o.on ? " on" : ""}${o.arm ? " is-arm" : ""}`} aria-pressed={o.on} onClick={o.tap}>
       <i className="fr-face-pic"><img src={f.img} alt="" loading="lazy" decoding="async" onError={hide} /></i>
       <b>{f.name}</b>
@@ -251,9 +262,9 @@ export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasti
     <>
       {at !== null ? (
         <div className="fr-tray" role="group" aria-label={t("Who's in it")}>
-          <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={onClose}>{t("Done")}</button></div>
+          <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : extra ? t("Add someone") : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={onClose}>{t("Done")}</button></div>
           <div className="fr-faces">
-            {invent({ on: !inSlot, arm: !!inSlot && armed === inSlot.id, label: t("We cast it for you"), tap: () => casting.onStar(at, null) })}
+            {invent({ on: !inSlot, arm: !!inSlot && armed === inSlot.id, label: extra ? t("Leave it empty") : t("We cast it for you"), tap: () => casting.onStar(at, null) })}
             {roster.map((f) => {
               const where = stars.findIndex((s) => s?.id === f.id);
               return face(f, { on: where === at, arm: where !== at && armed === f.id, note: where >= 0 && where !== at ? t("in the film") : undefined, tap: () => casting.onStar(at, f.id) });

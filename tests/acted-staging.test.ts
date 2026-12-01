@@ -468,7 +468,7 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   // DEALT once the film's locations are known — a two-hander only, and one switch turns it all off
   assert.ok(eng.includes("if (isTwoHander && process.env.ACTED_STAGING !== \"off\") {"));
   assert.ok(eng.includes("const dealt = dealStagings(locOrder.map((k) => {"));
-  assert.ok(eng.includes("return { where: whereAt[first], scene: scenesArr[first]?.visual || \"\", ...(masters[k]?.url ? { has: stagingOf(masters[k]) } : approvedFrames[first] ? { has: null } : {}) };"), "by the first scene set there; a master that exists keeps its own; a place the maker drew themselves is left as they drew it");
+  assert.ok(eng.includes("return { where: whereAt[first], scene: scenesArr[masterSceneAt(first)]?.visual || \"\", ...(masters[k]?.url ? { has: stagingOf(masters[k]) } : approvedFrames[first] ? { has: null } : {}) };"), "by the first scene set there; a master that exists keeps its own; a place the maker drew themselves is left as they drew it");
   assert.ok(eng.includes("}), { aspect });"), "the frame decides what fits");
   // DRAWN: the location's master is asked for in it — and a staged try that draws nothing never costs a film its seed
   assert.ok(eng.includes("const dealt = stagingAt.get(locKey) || undefined;"));
@@ -478,7 +478,7 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   // KEPT with the picture (and so in the checkpoint a restarted film is picked up from)
   assert.ok(eng.includes("masters[locKey] = { url, aOnLeft, a: firstName(spkA), b: firstName(spkB), ...(drawnAs ? { staging: drawnAs } : {}) };"));
   // one master per location is still the seed of every clip there, drawn from the first scene set there…
-  assert.ok(eng.includes("const master = await masterFor(locKeyAt(i), whereAt[i], i === 0 ? abs(approvedFrames[0]) : undefined, lastReveal && tr === \"location\" ? undefined : withLooks(scene.visual), thingHere);"));
+  assert.ok(eng.includes("const master = await masterFor(locKeyAt(i), whereAt[i], i === 0 ? abs(approvedFrames[0]) : undefined, (lastReveal && tr === \"location\") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);"));
   // …and the shot / reverse-shot panels have not come back
   assert.ok(!eng.includes("renderTwoPanelShotReverse"));
   // SAID to a clip only when the picture it grows out of was drawn in a staging: not a frame the maker approved,
@@ -588,7 +588,8 @@ test("a shot nobody speaks in has a fixed length, is kept whole, has no voice an
   assert.equal(clipSecondsFor(""), SILENT_SHOT_SECONDS, "what the storyboard's own meter makes of an empty line");
   const eng = read("app", "lib", "film-dialogue.server.ts");
   assert.ok(eng.includes("const silent = wordless(scene.caption);"));
-  assert.ok(eng.includes("const clipSecs = silent ? SILENT_SHOT_SECONDS : heard ? heardSeconds(line) : clipSecondsFor(line);"), "its length is a number of seconds, not a count of no words");
+  // (since 2026-12-01 a BEAT's own length comes first — acted-grammar.ts → beatSeconds; any other shot as it always was)
+  assert.ok(eng.includes("const clipSecs = beatTake || (silent ? SILENT_SHOT_SECONDS : heard ? heardSeconds(line) : clipSecondsFor(line));"), "its length is a number of seconds, not a count of no words");
   assert.ok(eng.includes("  if (opts.silent) return rawPath;"), "kept whole: no trim looks for a line that is not there");
   assert.ok(eng.includes("if (wordless(treatment.scenes[i]?.caption)) return null;"), "no cast voice is put on it");
   assert.ok(eng.includes("const soloVoice = turnB || silent ? null :"), "no creature chain laid over it");
@@ -1464,7 +1465,7 @@ test("an invented character keeps the face the film first showed; anybody else n
   assert.ok(set > 0 && cut > set, "cut once the first master — and its sides — are known");
   // anybody else the words name: their own cast line rides with the words, into the master and the reveal
   assert.ok(eng.includes("return visual && others.length ? `${visual} (Who else is in it, as the story describes them: ${others.join(\"; \")}.)` : visual;"));
-  assert.ok(eng.includes("lastReveal && tr === \"location\" ? undefined : withLooks(scene.visual), thingHere);"));
+  assert.ok(eng.includes("(lastReveal && tr === \"location\") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);"));
   assert.ok(eng.includes("const seen = creatureRef ? \"\" : (othersIn(eventAt(i))[0] || seenBefore(eventAt(i), treatment.scenes.slice(0, i).map((s) => s.visual || \"\")) || (ref?.kind === \"scene\" ? firstShown?.words || \"\" : \"\") || (cloth ? threat?.look || \"\" : \"\"));"));
   assert.ok(eng.includes("if (!nm || [spkA, spkB].some((s) => !!s && firstName(s) === firstName(nm))) return false;"), "the two who talk are not 'anybody else'");
 });
