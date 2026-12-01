@@ -64,7 +64,7 @@ import { couldBeThing, figureIn, sightingOf, sightingPicture, storyThreat, threa
 // …AND EVERY ACTED GENRE'S FIGURE, on the same machinery in plain words (2026-11-26 — acted-staging.ts → FIGURE_GENRES)
 import { figureGenre, figurePortrait, storyFigure as storyFigureIn } from "./acted-staging";
 // THE FILM'S GRAMMAR (2026-12-01 — acted-grammar.ts): inserts, silent close-ups, the long hold, the move, the button, two to a place
-import { reactPicture, beatOf, beatSeconds, beatWho, buttonArgs, buttonOf, grammarFor, grammarOn, insertHasHand, insertPicture, insertRules, movePicture, moveRules, moveRuns, nobodySeen, nobodySeenAsk, oneFigureAsk, shotPlanOf, pairsByPlace, reactRules, thingKey, type Beat } from "./acted-grammar";
+import { reactPicture, beatOf, beatSeconds, fillBeats, roomToneArgs, beatWho, buttonArgs, buttonOf, grammarFor, grammarOn, insertHasHand, insertPicture, insertRules, movePicture, moveRules, moveRuns, nobodySeen, nobodySeenAsk, oneFigureAsk, shotPlanOf, pairsByPlace, reactRules, thingKey, type Beat } from "./acted-grammar";
 import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
@@ -1622,7 +1622,7 @@ export async function generateTestMovie(opts: {
    * the maker approved; a picture that will not come leaves the shot the wordless shot of the two it would have been.
    * How long each runs is settled HERE, once, for the whole script: all the beats together never run longer than that
    * many ordinary shots would (beatSeconds) — the film is never longer than its slider said. */
-  const beatSecs = beatsOn ? beatSeconds(scenesArr) : [];
+  const beatSecs = beatsOn ? fillBeats(beatSeconds(scenesArr), scenesArr) : [];
   /** (an insert, a close-up and a move are pictures of their own — whatever their words are, they do nothing to the PLACE) */
   if (beatsOn) scenesArr.forEach((s, j) => { const b = beatOf(s); if (b && b !== "hold") placeScenes[j] = { ...placeScenes[j], visual: "" }; });
   /** THE MOTIF: the first picture drawn of each thing an insert shows, by the thing's name — checkpointed the moment it
@@ -2031,10 +2031,13 @@ export async function generateTestMovie(opts: {
         else {
           const draw = async () => removeLetterbox(await renderDrawnShot({ prompt: reactPicture({ name: who, side: sideFor(who), now: scene.visual }) + (madeOf ? ` ${madeOf}` : ""), sceneUrl: fromTwo, designUrls: [faceFor(who)], aspect }));
           pic = await draw();
-          if (pic && !(await onlyOneSeen(abs(pic)))) {
-            console.log(`[testmovie] shot ${i + 1}: the close-up has somebody else at its edge — drawn again`);
+          // (…and it is THEIR face: the first close-up this engine made was of somebody else — eyebrows to mouth is all
+          //  there is to know them by, so it is looked at against the portrait, and drawn again once)
+          const theirs = async (p: string): Promise<boolean> => (await onlyOneSeen(abs(p))) && (await characterIsIn(abs(p), faceFor(who)));
+          if (pic && !(await theirs(pic))) {
+            console.log(`[testmovie] shot ${i + 1}: the close-up is not ${who} alone — drawn again`);
             pic = await draw();
-            if (pic && !(await onlyOneSeen(abs(pic)))) { console.log(`[testmovie] shot ${i + 1}: still not alone — the shot is the two of them`); pic = null; }
+            if (pic && !(await theirs(pic))) { console.log(`[testmovie] shot ${i + 1}: still not ${who} alone — the shot is the two of them`); pic = null; }
           }
           if (pic) console.log(`[testmovie] shot ${i + 1}: a SILENT CLOSE-UP of ${who} — an extreme close-up, a slow push-in, nobody speaks (their portrait rode along)`);
         }
@@ -2465,7 +2468,23 @@ export async function generateTestMovie(opts: {
   //     is the length it was and the join's own measure holds. Only when every shot of the script was made (a film cut
   //     short has no ending to put out); never a comedy, never a kids' format (grammarFor); a blackout that cannot be
   //     made leaves the film ending as it always did.
-  const button = clips.length === treatment.scenes.length ? buttonOf(treatment, grammar.button) : null;
+  // 3a) THE ROOM TONE (acted-grammar.ts → roomToneArgs): one faint bed of air under every shot of a film with the
+  //     grammar — no shot is ever digital silence, and a cut does not jump in the ear. A shot it cannot be laid under
+  //     (no sound stream, a failed pass, a changed length) is left exactly as it was.
+  if (grammar.beats) {
+    let laid = 0;
+    for (let k = 0; k < clips.length; k++) {
+      try {
+        if (/-rt\.mp4$/i.test(clips[k])) { laid++; continue; }
+        const dur = ffprobeDuration(clips[k]);
+        const out = clips[k].replace(/\.mp4$/i, "-rt.mp4");
+        const r = await runFfmpeg(roomToneArgs({ input: clips[k], output: out }));
+        if (r.status === 0 && fs.existsSync(out) && Math.abs(ffprobeDuration(out) - dur) < 0.12) { clips[k] = out; laid++; }
+      } catch { /* this shot keeps its own sound */ }
+    }
+    console.log(`[testmovie] room tone — laid under ${laid} of ${clips.length} shots`);
+  }
+  const button = clips.length === treatment.scenes.length ? buttonOf(treatment, grammar.button, horror) : null;
   let buttoned = false;
   if (button) {
     try { const out = await blackoutEnd(clips[clips.length - 1]); buttoned = out !== clips[clips.length - 1]; clips[clips.length - 1] = out; }

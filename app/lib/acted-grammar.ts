@@ -132,6 +132,36 @@ export function beatSeconds(scenes: ReadonlyArray<BeatScene | null | undefined>,
   return secs;
 }
 
+/** A spoken shot, as it comes out of the cutting room: its take is trimmed to the line (measured on the first film made
+ *  this way, 2026-12-01: seven spoken shots and a reveal in 39.5 s). */
+export const SPOKEN_SHOT_SECONDS = 5;
+/** THE FILM LANDS ON THE LENGTH ITS SLIDER SAID. beatSeconds keeps the beats UNDER their share; but spoken shots are
+ *  trimmed to their lines, so that film ran 63.5 s of 75. What the spoken shots leave is given to the beats, a second
+ *  at a time, the hold first, then the close-ups, then the inserts — each to its own most (BEAT_SECONDS) and no further;
+ *  a film with no beats, or already long enough, is left as it is. `target` = shots × BEAT_SHOT_SECONDS. */
+export function fillBeats(secs: ReadonlyArray<number>, scenes: ReadonlyArray<BeatScene | null | undefined>, target?: number): number[] {
+  const out = secs.slice();
+  const kinds = scenes.map((s) => beatOf(s));
+  const want = Math.floor(target && target > 0 ? target : scenes.length * BEAT_SHOT_SECONDS);
+  let left = want - out.reduce((a, b, i) => a + (kinds[i] ? b : SPOKEN_SHOT_SECONDS), 0);
+  const order: Beat[] = ["hold", "react", "move", "insert"];
+  while (left > 0) {
+    let gave = false;
+    for (const k of order) for (let i = 0; i < out.length && left > 0; i++) if (kinds[i] === k && out[i] > 0 && out[i] < BEAT_SECONDS[k].max) { out[i]++; left--; gave = true; }
+    if (!gave) break;
+  }
+  return out;
+}
+
+/** THE ROOM TONE under a shot (ffmpeg's arguments): a faint low bed of air — brown noise, 50–500 Hz, about −40 dB —
+ *  mixed under the clip's own sound, the picture untouched and the clip not a frame longer. An engine sometimes hands
+ *  back a silent shot with no sound at all, and digital silence between two shots with room sound is a hole in the
+ *  film; the same bed under every shot is also what makes a cut from one take to the next not jump in the ear. */
+export const ROOM_TONE_AMPLITUDE = 0.05;
+export function roomToneArgs(o: { input: string; output: string }): string[] {
+  return ["-y", "-i", o.input, "-filter_complex", `anoisesrc=color=brown:amplitude=${ROOM_TONE_AMPLITUDE}:sample_rate=48000,lowpass=f=500,highpass=f=50[n];[0:a][n]amix=inputs=2:duration=first:normalize=0[a]`, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", o.output];
+}
+
 /** THE WRITER'S BEATS, HELD TO WHAT IS FILMED — run over a script the moment it comes back (film-engine.server.ts), so
  *  what the storyboard shows is what the film makes. A format that gets no beats loses every beat field. Otherwise:
  *  a beat with a spoken line is a spoken shot (its beat fields go); an insert without a thing, or of something never
@@ -242,7 +272,7 @@ export function reactPicture(o: { name: string; side?: "left" | "right" | "" | n
   const n = one(o.name) || "the one who listens";
   const now = noQuotes(clipEvent(o.now, 140)).replace(/[\s.]+$/, "");
   return [
-    `Reference image 1 is a frame of a film. Make ANOTHER SHOT OF THE SAME FILM in the SAME PLACE, the same light, the same colour grade, the same lens and grain: an EXTREME CLOSE-UP of ${n}'s face only — from the eyebrows to the mouth filling the frame, the eyes wide and fixed on something just past the camera, the lips pressed shut.`,
+    `Reference image 1 is a frame of a film. Make ANOTHER SHOT OF THE SAME FILM in the SAME PLACE, the same light, the same colour grade, the same lens and grain: an EXTREME CLOSE-UP of ${n}'s face only — from the eyebrows to the mouth filling the frame, the eyes wide and fixed on something just past the camera, the lips pressed shut. What is behind the face is the SAME wall and the SAME light as reference image 1, out of focus — the same colours, never a different room or a tinted backdrop.`,
     `${o.side ? `${n} is the one on the ${o.side} side of reference image 1: the same skin and hair. ` : ""}Reference image 2 is ${n}'s own photo: the same face, exactly — with the face of this moment, not the photo's smile.`,
     now ? `At this moment: ${now}.` : "",
     `Nobody else is in the frame. Photoreal, a real photographed film frame. No caption, no subtitle, no watermark.`,
@@ -324,11 +354,12 @@ export function moveRules<T extends ClipNotes>(base: T, o: { name: string; run?:
 
 /** Does this film end on a button? Only when its treatment asks (`button: "blackout"` on the treatment or on its LAST
  *  scene), and only when its format may (grammarFor → button). */
-export function buttonOf(treatment: { button?: string | null; scenes?: ReadonlyArray<BeatScene | null | undefined> | null } | null | undefined, allowed: boolean): "blackout" | null {
+export function buttonOf(treatment: { button?: string | null; scenes?: ReadonlyArray<BeatScene | null | undefined> | null } | null | undefined, allowed: boolean, /** a HORROR film ends on it whether or not its writer marked it (the first one made did not, and ended on a held frame) — unless the treatment says "none" */ always = false): "blackout" | null {
   if (!allowed || !treatment) return null;
   const scenes = treatment.scenes || [];
-  const asked = one(treatment.button) || one(scenes[scenes.length - 1]?.button);
-  return asked.toLowerCase() === "blackout" ? "blackout" : null;
+  const asked = (one(treatment.button) || one(scenes[scenes.length - 1]?.button)).toLowerCase();
+  if (always && asked !== "none") return "blackout";
+  return asked === "blackout" ? "blackout" : null;
 }
 
 /** How long the black is, how fast the lights go (two frames at the film's 30), and how fast the sound is cut. */

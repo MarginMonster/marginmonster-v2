@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import {
   BEAT_SECONDS, BEAT_SHOT_SECONDS, BUTTON_BLACK_SECONDS, BUTTON_GENRES, BUTTON_RULE, FELT_BEFORE_SEEN, GRAMMAR_BEATS, HORROR_RHYTHM, HORROR_RHYTHM_SHOTS, BUTTON_ENDS, SEED_PLAN, MAX_FILM_PEOPLE, TRUE_TO_THE_IDEA, shotPlanOf,
   beatOf, beatSeconds, beatWho, buttonArgs, buttonOf, capCast, grammarBrief, grammarFor, grammarOn, horrorLines, insertHasHand, insertPicture, insertRules,
@@ -465,7 +466,7 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   assert.ok(eng.includes(`return scenesArr.findIndex((s, j) => j > i && locKeyAt(j) === locKeyAt(i) && beatOf(s) !== "insert");`));
   assert.ok(eng.includes(`(lastReveal && tr === "location") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);`));
   assert.ok(eng.includes(`scene: scenesArr[masterSceneAt(first)]?.visual || "",`));
-  assert.ok(eng.includes("const beatSecs = beatsOn ? beatSeconds(scenesArr) : [];"));
+  assert.ok(eng.includes("const beatSecs = beatsOn ? fillBeats(beatSeconds(scenesArr), scenesArr) : [];"));
   // a beat is only ever a wordless shot with a picture of its place — never a reveal, a sighting, an approved frame
   assert.ok(eng.includes("let beat: Beat | null = beatsOn && silent && !seedAbs && !lastReveal && !revealed && !sighted && !approvedFrames[i] && !opened && !!master?.url ? beatOf(scene) : null;"));
   // its length is the script's, and with no beat the line is what it always was
@@ -493,7 +494,7 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   assert.ok(eng.includes("&& (planned ? planned === \"single\" && tr !== \"location\" : soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === \"location\", event: eventAt(i), other: otherOf, solosBefore: soloRun }))) {"));
   assert.ok(eng.includes("&& (planned ? planned === \"over\" : overCount++ % 2 === 0)) {"));
   // the button: the treatment's call, the format's leave, the whole script made, before the join
-  const btn = eng.indexOf("const button = clips.length === treatment.scenes.length ? buttonOf(treatment, grammar.button) : null;");
+  const btn = eng.indexOf("const button = clips.length === treatment.scenes.length ? buttonOf(treatment, grammar.button, horror) : null;");
   assert.ok(btn > 0 && btn < eng.indexOf("const filmFrames = await assembleTestMovie(clips, outPath, jobId, softSeams, aspect, hardSeams);"));
   // two to a place: only with more than two speakers, and said in the log and on the piece
   assert.ok(eng.includes("const spread = grammar.pairs && allSpeakers.length > 2"));
@@ -518,4 +519,34 @@ test("the writer: the brief's source is untouched, the grammar is laid over the 
   assert.ok(eng.includes("return part === \"plan\" ? pairsPlan(written, grammarPeople) : pairsPart(written, { people: grammarPeople, entries: part.plan.cast, tail: noSlop });"));
   assert.ok(eng.includes("const held = tidyBeats(list, { beats: grammar.beats, button: grammar.button, names:"));
   assert.ok(eng.includes("...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}),"), "who was left out rides back on the treatment");
+});
+
+test("THE FILM LANDS ON ITS LENGTH, never digital silence, and a horror film ends on the lights going out — what the first one made this way lacked", async () => {
+  const g = await import("../app/lib/acted-grammar");
+  // the film as it was written: 13 shots, five beats (hold 8, insert 3, insert 3, react 5, react 5), eight spoken
+  const sc = (beat?: string, secs?: number) => ({ visual: "x", caption: beat ? "" : "OMAR: A test line.", ...(beat ? { beat } : {}), ...(secs ? { secs } : {}), ...(beat === "insert" ? { thing: "a test clock" } : {}) });
+  const film = [sc("hold", 8), sc(), sc(), sc("insert"), sc(), sc(), sc("insert"), sc(), sc("react"), sc(), sc(), sc("react"), sc()];
+  const base = g.beatSeconds(film);
+  assert.deepEqual(base.filter((x) => x > 0), [8, 3, 3, 5, 5]);
+  const filled = g.fillBeats(base, film);
+  // 8 spoken × 5 = 40, the slider said 13 × 5.8 = 75: the beats may take 35 — and take what their limits allow (12+4+4+8+8 = 36 → 35)
+  assert.equal(filled.reduce((a, b) => a + b, 0), 35);
+  assert.equal(filled[0], 11, "a second at a time, the hold first each round");
+  for (let i = 0; i < film.length; i++) { const k = g.beatOf(film[i]); assert.ok(k ? filled[i] <= g.BEAT_SECONDS[k].max && filled[i] >= base[i] : filled[i] === 0, `shot ${i + 1}`); }
+  assert.deepEqual(g.fillBeats([0, 0], [sc(), sc()]), [0, 0], "a film with no beats is left alone");
+  assert.deepEqual(g.fillBeats(base, film, 40), base, "one already long enough is left alone");
+  // the room tone: the picture copied, the clip no longer, a low bed under its own sound
+  const args = g.roomToneArgs({ input: "in.mp4", output: "out.mp4" });
+  const fc = args[args.indexOf("-filter_complex") + 1];
+  assert.ok(fc.includes("anoisesrc=color=brown") && fc.includes("lowpass=f=500") && fc.includes("amix=inputs=2:duration=first:normalize=0"));
+  assert.ok(args.join(" ").includes("-map 0:v -map [a] -c:v copy") && args[args.length - 1] === "out.mp4");
+  // the button: a horror film ends on it unmarked; "none" is the writer's no; elsewhere only when asked
+  assert.equal(g.buttonOf({ scenes: film }, true, true), "blackout");
+  assert.equal(g.buttonOf({ button: "none", scenes: film }, true, true), null);
+  assert.equal(g.buttonOf({ scenes: film }, true, false), null);
+  assert.equal(g.buttonOf({ scenes: film }, false, true), null, "never in a format that has none");
+  const eng = fs.readFileSync(path.join(process.cwd(), "app/lib/film-dialogue.server.ts"), "utf8");
+  assert.ok(eng.includes("fillBeats(beatSeconds(scenesArr), scenesArr)") && eng.includes("buttonOf(treatment, grammar.button, horror)") && eng.includes("room tone — laid under"));
+  assert.ok(eng.includes("(await onlyOneSeen(abs(p))) && (await characterIsIn(abs(p), faceFor(who)))"), "a close-up is looked at against the portrait");
+  assert.ok(g.reactPicture({ name: "MEI" }).includes("the SAME wall and the SAME light as reference image 1"));
 });
