@@ -112,6 +112,7 @@ test("a story set today is dressed for today — and one that names another time
   const ask = worldWardrobeAsk({ names: ["OMAR", "MEI"], logline: "In a mountain dojo long ago…", today: true });
   assert.ok(ask.includes("unless the story itself names another time or place"));
   assert.ok(ask.includes("OF THE STORY’S OWN TIME AND PLACE"));
+  assert.ok(ask.includes("NAMED AS THAT AGE MADE IT") && ask.includes("never a buttoned shirt, a collar, a zip, jeans, a belt with a buckle"), "a dojo of long ago came out in a buttoned shirt and a belt");
 });
 
 test("a character of the style, not a drawn person: designed from words, with no photo", () => {
