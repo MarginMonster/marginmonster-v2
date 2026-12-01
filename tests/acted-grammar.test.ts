@@ -522,7 +522,7 @@ test("the writer: the brief's source is untouched, the grammar is laid over the 
 });
 
 test("THE FILM LANDS ON ITS LENGTH, never digital silence, and a horror film ends on the lights going out — what the first one made this way lacked", async () => {
-  const g = await import("../app/lib/acted-grammar");
+  const g = await import("../app/lib/acted-grammar.ts");
   // the film as it was written: 13 shots, five beats (hold 8, insert 3, insert 3, react 5, react 5), eight spoken
   const sc = (beat?: string, secs?: number) => ({ visual: "x", caption: beat ? "" : "OMAR: A test line.", ...(beat ? { beat } : {}), ...(secs ? { secs } : {}), ...(beat === "insert" ? { thing: "a test clock" } : {}) });
   const film = [sc("hold", 8), sc(), sc(), sc("insert"), sc(), sc(), sc("insert"), sc(), sc("react"), sc(), sc(), sc("react"), sc()];

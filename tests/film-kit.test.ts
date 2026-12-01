@@ -1152,7 +1152,7 @@ test("…a finger, a phone, and less motion", () => {
 });
 
 test("A PLANNED WORDLESS BEAT says what is seen and for how long — the board showed five of them as \"Seen, not said\" and the film as 0:39 of 1:15", async () => {
-  const { seenOf, wordlessSeconds } = await import("../app/lib/film-flow");
+  const { seenOf, wordlessSeconds } = await import("../app/lib/film-flow.ts");
   const clock = { visual: "A wall clock reads the time.", caption: "", where: "the test ward", beat: "insert", thing: "a wall clock above the test station", reads: "2:28" };
   assert.equal(seenOf(clock), "A wall clock above the test station — 2:28");
   assert.equal(wordlessSeconds(clock), 3, "an insert is a glance");

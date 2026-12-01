@@ -124,7 +124,7 @@ import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine
 // can be adjusted to a sexy slider allowing up to 5 minutes with estimated final pricing for generations"). Its
 // stops, seconds, tokens and render minutes are film-length.ts's: the very numbers both engines hold a film to.
 import { LengthSlider } from "../components/film/LengthSlider";
-import { filmClock, wordlessSeconds } from "../lib/film-flow";
+import { filmClock, seenOf, wordlessSeconds } from "../lib/film-flow";
 import { lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from "../lib/film-length";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { priceWay } from "../lib/film-length";
@@ -5925,7 +5925,7 @@ export default function FilmStudio() {
             sketches={sketchesFor(flow, sketchByWhere)} sketching={sketchFetcher.state !== "idle"}
             noting={notingPlace} busy={writing} rewriteArmed={wipeArm === "rewrite"}
             aspect={filmAspect} title={treatment.title}
-            totalSeconds={treatment.scenes.reduce((a, s) => { const line = parseBeat(s.caption).line; return a + (line ? estimateSpeakSeconds(line) : wordlessSeconds(s)); }, 0)}
+            totalSeconds={treatment.scenes.reduce((a, s) => { const line = parseBeat(s.caption).line; return a + (line ? estimateSpeakSeconds(line) : seenOf(s) ? wordlessSeconds(s) : 0); }, 0)}
             secondsOf={estimateSpeakSeconds} maxSeconds={CLIP_MAX_SECONDS}
             onLine={(i, text) => mutateScenes((ss) => setLine(ss, i, text, speakerNames))}
             onSpeaker={(i) => mutateScenes((ss) => cycleSpeaker(ss, i, speakerNames))}
