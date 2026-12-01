@@ -63,7 +63,7 @@ import { dealFresh, freshBrief, freshKeys, usedBefore, type Fresh, type Used } f
 import { MAX_FILM_PEOPLE, capCast, grammarBrief, grammarFor, pairsPart, pairsPlan, tidyBeats } from "./acted-grammar";
 // THE FIRST FILM, WATCHED (2026-12-01 — acted-grammar.ts, items 2–6 and 12): what its review adds to an acted brief
 import { FIGURE_PLAN, PLAN_SEEN, SOLO_PLAN, grammarOn, noFigure, reviewBrief, soloScene, soloSceneOf, tidyReview, withReview } from "./acted-grammar";
-import { ENDS_PLAN } from "./acted-grammar";
+import { ENDS_PLAN, namesOnce } from "./acted-grammar";
 import { storySize } from "./film-length";
 import { AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, DONE_STAYS_DONE, HEARD_BEFORE_SAID, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, ONE_TAKE, SEEN_AT_THE_END, SEEN_WHEN_SEEN, TWO_ALWAYS, ageAsk, ageOf, castAgeProblem, eventIdeas, happensBrief, ownTitle, repairAges, storyThreat, takeAgeFix, titleAsk, wordless, SOME_SHOTS_SILENT, HEARD_BEFORE_SAID_PLAIN, DONE_STAYS_DONE_PLAIN, FIGURE_AT_THE_END, FIGURE_SEEN, figureGenre } from "./acted-staging";
 // (2026-11-25) films up to five minutes: one limit for every story format, and a long script written in parts
@@ -1355,6 +1355,12 @@ export async function previewFilmTreatment(opts: {
     // ("solo" is one of the film's own names or it goes; "feel" a few plain words — acted-grammar.ts → tidyReview)
     if (grammar.beats) {
       list = tidyReview(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])]);
+      // (…and a NAME IS SPOKEN ONCE, held in code — acted-grammar.ts → namesOnce: the writer is told and still wrote
+      //  "Jamal! Jamal, get in here", and a spoken name is where the voice engine garbles)
+      {
+        const once = namesOnce(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])]);
+        if (once.cut) { list = once.scenes; console.log(`[film] names — ${once.cut} spoken name${once.cut === 1 ? "" : "s"} after the first taken out of the lines`); }
+      }
       const alone = list.map((s, i) => (s.solo ? `${i + 1}:${s.solo}` : "")).filter(Boolean);
       if (alone.length) console.log(`[film] solo place — the writer has one of the two alone in shots ${alone.join(" ")}`);
     }

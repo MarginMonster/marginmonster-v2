@@ -734,6 +734,54 @@ export function voiceSentence(o: { name: unknown; gender?: "f" | "m" | null; des
 export const NAMES_SPOKEN =
   "NAMES ARE RARELY SPOKEN — people who know each other almost never say each other's names. In the LINES of this film a name is spoken AT MOST ONCE in the whole film (the first time one of them addresses the other), never as the LAST word of a line, and a name of three or more syllables is spoken in its everyday short form (Valentina is called \"Val\", Alexander \"Alex\"). This is about the words that are SPOKEN only: the NAME before the colon of every CAPTION, \"cast\", \"who\" and every VISUAL keep the full name exactly as it is.";
 
+/** A NAME IS SPOKEN ONCE — HELD IN CODE. The writer is told (NAMES_SPOKEN) and the first script written after the rule
+ *  still had "Jamal! Jamal, get in here, please, right now!"; and a spoken name is where the voice engine garbles (one
+ *  film heard "Tundushi", "Tundit" and "Tunday"). In the LINES only (what follows "NAME:" in a CAPTION): after each
+ *  name's FIRST spoken use in the film, a later use that only ADDRESSES somebody — set off from the sentence by a comma,
+ *  an exclamation mark or a full stop ("Jamal, read it", "Read it, Jamal.", "Jamal!") — is taken out, with its
+ *  punctuation; a name that is PART of the sentence ("Jamal already left") stays, and so does every speaker label.
+ *  A line that would be left with no words keeps its name (a shout of a name is the line). */
+export function namesOnce<T extends { caption?: string | null }>(scenes: ReadonlyArray<T>, names: ReadonlyArray<string | null | undefined>): { scenes: T[]; cut: number } {
+  const own = Array.from(new Set(names.map((x) => one(x)).filter((x) => x.length >= 2)));
+  if (!own.length) return { scenes: scenes.slice(), cut: 0 };
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const said = new Set<string>();
+  let cut = 0;
+  const out = scenes.map((s) => {
+    const cap = typeof s.caption === "string" ? s.caption : "";
+    const m = /^(\s*[^:]{1,40}:\s*)([\s\S]*)$/.exec(cap);
+    if (!m || !m[2].trim()) return s;
+    let line = m[2];
+    for (const n of own) {
+      const key = n.toLowerCase();
+      const word = new RegExp(`(?<![\\p{L}\\p{N}])${esc(n)}(?![\\p{L}\\p{N}'’])`, "giu");
+      if (!word.test(line)) continue;
+      // a vocative: at the head ("Jamal, …" / "Jamal! …"), in the middle (", Jamal, …") or at the tail ("…, Jamal.")
+      const head = new RegExp(`^(\\s*)${esc(n)}\\s*[,!.…—-]+\\s*`, "iu");
+      const mid = new RegExp(`\\s*,\\s*${esc(n)}\\s*(?=[,.!?…]|$)`, "giu");
+      const alone = new RegExp(`(?<=[.!?…]\\s)${esc(n)}\\s*[,!.…]+\\s*`, "giu");
+      let next = line;
+      let took = 0;
+      const take = (re: RegExp, keepFirst: boolean) => {
+        let first = keepFirst;
+        next = next.replace(re, (hit, ...rest) => { if (first) { first = false; return hit; } took++; return typeof rest[0] === "string" && re === head ? rest[0] : ""; });
+      };
+      const fresh = !said.has(key);
+      // (the first use of the film is kept wherever it is; every address after it goes)
+      let kept = !fresh;
+      for (const re of [head, alone, mid]) { const before = next; take(re, !kept); if (!kept && re.test(before)) kept = true; re.lastIndex = 0; }
+      said.add(key);
+      next = next.replace(/\s{2,}/g, " ").replace(/\s+([,.!?…])/g, "$1").replace(/([,])\s*([.!?…])/g, "$2").replace(/^[\s,]+/, "").trim();
+      if (!/[\p{L}]/u.test(next)) continue;
+      cut += took;
+      // (what now opens the line, or a sentence of it, opens on a capital)
+      line = (next.charAt(0).toUpperCase() + next.slice(1)).replace(/([.!?…]\s+)(\p{Ll})/gu, (_h, gap: string, ch: string) => `${gap}${ch.toUpperCase()}`);
+    }
+    return line === m[2] ? s : ({ ...s, caption: `${m[1]}${line}` } as T);
+  });
+  return { scenes: out, cut };
+}
+
 /* ═══════════════════ ITEMS 2–6 OF THE SAME REVIEW ═══════════════════
  * The single for an annoyed line was a big grin; the man was drawn into a room the script had her enter alone; the
  * analog clock read 2:13 for 2:28; an invented zombie man stood in the lit corridor; and the patient the idea is about
