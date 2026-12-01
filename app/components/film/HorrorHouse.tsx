@@ -1116,6 +1116,9 @@ export const FILM_HOUSE_CSS = `
 .fh .fh-whisper{animation:fhWhisper .5s steps(4) both;}
 /* (its box is a little larger than its lines, and pulled back by as much: the letters' shadow is not cut off square) */
 .fh .fh-sign small{position:relative;max-width:calc(100% + 12px);margin:calc(.34em - 4px) -6px -5px;padding:4px 6px 5px;font-family:Inter,system-ui,sans-serif;font-size:max(.95em,11px);font-weight:400;letter-spacing:.005em;line-height:1.35;color:rgba(244,241,230,.88);text-transform:none;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(0,0,0,.85);transition:color .2s ease;
+  /* (…and that little more of box under its last line fades out: where the line is cut at two, the tops of the third
+     — an umlaut's dots, the heads of its capitals — showed in it, a row of specks under the words) */
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 5px),transparent calc(100% - 4px));mask-image:linear-gradient(180deg,#000 calc(100% - 5px),transparent calc(100% - 4px));
   /* (never more than two lines, in any language: what stands above a sign is placed by its height) */
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
 /* (a tall hall — a phone — has lost most of both doors off its sides: their two hotspots stand side by side along the

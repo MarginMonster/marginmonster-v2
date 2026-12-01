@@ -482,6 +482,12 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   // and its words beside it, no box — each 50px tall at least (44px and more to a finger)
   assert.ok(css.includes(".fh .fh-d-ff .fh-sign,.fh .fh-d-films .fh-sign{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:9px;align-content:start;justify-items:start;min-height:50px;text-align:start;--sw:calc((var(--fh-hw) - 36px) / 2);--lead:0px;}"));
   assert.ok(css.includes("top:calc(100% + 7.6cqh - 68px);}") && css.includes(".fh .fh-d-films .fh-sign{left:calc(6px - 23.6cqw);top:calc(100% + 8.6cqh - 68px);}"));
+  // (a phone that is not a tall one, the app's round helper button over the hall's corner: the two share what is left
+  //  beside it 58 to 42, their capitals a little closer — on a 360 phone the camera's title is on one line and the
+  //  shelf's on two; at 60 to 40 "YOUR HORROR FILMS" broke into three)
+  const beside = css.slice(css.indexOf("@media(max-width:760px) and (max-height:700px){\n  .wb:has(.mm-fab) .fh .fh-d-ff .fh-sign{"), css.indexOf("/* A HALL WIDER THAN THE PLATE HAS BOTH DOORS WHOLE"));
+  assert.ok(beside.includes(".wb:has(.mm-fab) .fh .fh-d-ff .fh-sign{--sw:calc((var(--fh-hw) - 100px) * .58);}") && beside.includes(".wb:has(.mm-fab) .fh .fh-d-films .fh-sign{--sw:calc((var(--fh-hw) - 100px) * .42);left:calc((100cqw - var(--fh-hw)) / 2 + 24px + (var(--fh-hw) - 100px) * .58 - 73.6cqw);}"), beside);
+  assert.ok(beside.includes(".fh-sign-t{letter-spacing:.07em;}") && Math.abs(0.58 + 0.42 - 1) < 1e-9);
   // A WIDE HALL: each marker is ON its thing — the head of the camera's door, the shelf's lowest row of tapes — its
   // words under it, no wider than what they name; the far doorway's marker is in the doorway, its words over it
   const hung = css.slice(css.indexOf("@container fhhall (min-aspect-ratio:1600/1986){\n  .fh .fh-d-ff .fh-sign,.fh .fh-d-films .fh-sign{"), css.indexOf("/* (a tray is up from the hall's floor"));
@@ -504,6 +510,9 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   assert.equal(count(css, "grid-template-rows:1fr;"), 2, "a sign opens its screen only in a wide hall");
   assert.ok(css.indexOf("grid-template-rows:1fr;") > css.indexOf("@container fhhall (min-aspect-ratio:1600/1986){\n  .fh .fh-d-ff .fh-sign,"));
   assert.ok(css.includes("display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}"), "a sign's small line: two lines, never more");
+  // (…and nothing of a third shows under them: the line's box is 5px deeper than its lines — for the letters' shadow —
+  //  and where it is cut at two the tops of the third showed there, a row of specks. That 5px fades out.)
+  assert.ok(/\.fh \.fh-sign small\{[^}]*padding:4px 6px 5px;[^}]*-webkit-mask-image:linear-gradient\(180deg,#000 calc\(100% - 5px\),transparent calc\(100% - 4px\)\);mask-image:linear-gradient\(180deg,#000 calc\(100% - 5px\),transparent calc\(100% - 4px\)\);[^}]*-webkit-line-clamp:2;overflow:hidden;\}/.test(css));
   assert.ok(css.includes(".fh.has-drawer .fh-d-ff .fh-sign,.fh.has-drawer .fh-d-films .fh-sign{opacity:0;pointer-events:none;}"));
   // A SHORT LAPTOP (768, 720): the whole studio on one screen — the tellings are rows there, nothing lies under Start
   const short = css.slice(css.indexOf("@media(min-width:1024px) and (max-height:820px){"), css.indexOf("\n}\n", css.indexOf("@media(min-width:1024px) and (max-height:820px){")));
