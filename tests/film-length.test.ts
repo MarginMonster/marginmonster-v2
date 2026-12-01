@@ -425,7 +425,7 @@ test("THE RESUME: a film picked up after a restart never pays for a finished sho
     "if (clips.length && masters[locKeyAt(0)]?.url) {",
   ]) assert.ok(src.includes(s), s);
   // a re-voiced clip is never re-voiced (and paid for) again
-  assert.ok(src.includes("if (!voiceId || revoiceTried.has(idx) || path.basename(clips[idx] || \"\").startsWith(\"tmv-\")) return;"));
+  assert.ok(src.includes("if ((!voiceId && !own) || revoiceTried.has(idx) || path.basename(clips[idx] || \"\").startsWith(\"tmv-\")) return;"));
   // the masters and the cast's looks come back from their own checkpoints, so no place is drawn twice
   assert.ok(src.includes("try { const r = resume.ckMasters ? JSON.parse(resume.ckMasters) : null; if (r && typeof r === \"object\") Object.assign(masters, r); } catch { /* ignore */ }"));
   // the record is dropped from the job's row when the film is made (its shots are on the piece)
