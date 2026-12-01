@@ -392,7 +392,8 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   // what is behind it blurred, fully round. Cream on that glass is 4.5 to 1 and better. Flat: seen face on.
   const pill = css.slice(css.indexOf(".fh .fh-plate{"), css.indexOf("}", css.indexOf(".fh .fh-plate{")));
   assert.ok(/^\.fh \.fh-plate\{[^}]*height:22px;[^}]*border-radius:99px;[^}]*font-size:clamp\(11px,1\.3cqw,12\.5px\);font-weight:700;letter-spacing:\.2em;[^}]*text-transform:uppercase;color:#F4F1E6;/.test(pill), pill);
-  assert.ok(pill.includes("background:rgba(4,8,6,.52);box-shadow:inset 0 0 0 1px rgba(244,241,230,.2),") && pill.includes("-webkit-backdrop-filter:blur(10px) saturate(1.15);backdrop-filter:blur(10px) saturate(1.15);"));
+  // (two thirds black: at half, the lit carpet came through it olive — khaki glass, not black)
+  assert.ok(pill.includes("background:rgba(4,8,6,.66);box-shadow:inset 0 0 0 1px rgba(244,241,230,.2),") && pill.includes("-webkit-backdrop-filter:blur(10px) saturate(1.15);backdrop-filter:blur(10px) saturate(1.15);"));
   assert.ok(!/perspective|rotateX|linear-gradient|radial-gradient|text-shadow/.test(pill) && !css.includes("#dfc272") && !css.includes("#0f0a02"), "no brass, nothing engraved, nothing lying on the floor");
   // (…to a finger it is 44px tall: the tap reaches 11px out of it, unseen — and it is their own button's)
   assert.ok(css.includes(".fh .fh-plate::after{content:\"\";position:absolute;inset:-11px -6px;}"));
@@ -400,13 +401,25 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   // their shoes, never deeper than leaves the pill whole above the hall's foot
   assert.ok(css.includes(".fh .fh-fig::after{content:\"\";position:absolute;z-index:-1;left:50%;top:96.5%;width:150%;height:min(6.6%,30px);translate:-50% -50%;border-radius:50%;pointer-events:none;opacity:var(--fh-lit);"));
   assert.ok(css.includes(".fh .fh-plate{position:absolute;z-index:2;left:50%;top:calc(96.5% + min(3.3%,15px) + 3px);transform:translateX(-50%);"), "the pill: just under the mark");
+  // (IT IS LIGHT, NOT A LINE: right under them their shadow is all but black, so a fill of light showed nothing there
+  //  and what was seen was the mark's 1px outline — a hoop drawn on a photograph. The light is a soft band just inside
+  //  the mark's edge, where the shadow lets the carpet through; the outline is next to nothing until they are looked at)
+  const mark = css.slice(css.indexOf(".fh .fh-fig::after{"), css.indexOf("}", css.indexOf(".fh .fh-fig::after{")));
+  assert.ok(mark.includes("background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.1) 0,rgba(255,236,196,.07) 48%,rgba(255,236,196,.34) 84%,rgba(255,236,196,.14) 94%,transparent 100%);box-shadow:inset 0 0 0 1px rgba(255,238,204,.1),"), mark);
   // LOOKED AT, the keyboard on it, or its tray open: the ring brightens and the pill's hairline turns gold
-  const ringOn = "{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.3) 0,rgba(255,236,196,.12) 60%,transparent 74%);box-shadow:inset 0 0 0 1px rgba(255,240,208,.95),";
-  const pillOn = "{background:rgba(4,8,6,.66);box-shadow:inset 0 0 0 1px var(--fh-gold),";
+  const ringOn = "{background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,236,196,.16) 0,rgba(255,236,196,.12) 48%,rgba(255,236,196,.5) 84%,rgba(255,236,196,.2) 94%,transparent 100%);box-shadow:inset 0 0 0 1px rgba(255,240,208,.95),";
+  const pillOn = "{background:rgba(4,8,6,.76);box-shadow:inset 0 0 0 1px var(--fh-gold),";
   assert.ok(css.includes(`.fh .fh-fig.on::after,.fh button.fh-fig:focus-visible::after${ringOn}`) && css.includes(`  .fh button.fh-fig:hover::after${ringOn}`));
   assert.ok(css.includes(`.fh .fh-fig.on .fh-plate,.fh button.fh-fig:focus-visible .fh-plate${pillOn}`) && css.includes(`  .fh button.fh-fig:hover .fh-plate${pillOn}`));
   // (a place we cast has the same pill, saying so in a sentence — not in capitals)
   assert.ok(css.includes(".fh .fh-fig.is-open .fh-plate{padding-inline:1em;color:rgba(244,241,230,.9);letter-spacing:.02em;text-transform:none;font-weight:600;}"));
+  // A NARROW HALL, THREE OF THEM: the one on the right stands nearer the hall's side — her pill comes back in from it
+  // (VALENTINA's was cut by the edge of a 390 screen); and where the hall is short too, the third's pill steps aside
+  // from the first's (at 360 × 640 they met corner to corner)
+  const narrow = css.slice(css.indexOf("@container fhhall (max-width:420px){"), css.indexOf(".fh .fh-fig.on::after,"));
+  assert.ok(narrow.includes("  .fh .fh-fig[data-pos=b] .fh-plate{translate:8% 0;}") && narrow.includes('  .fh .fh-cast[data-n="3"] .fh-fig[data-pos=b] .fh-plate{translate:-6% 0;}'));
+  assert.ok(narrow.indexOf('.fh .fh-cast[data-n="3"] .fh-fig[data-pos=b] .fh-plate{') > narrow.indexOf(".fh .fh-fig[data-pos=b] .fh-plate{translate:8% 0;}"), "…said after the two-cast rule it answers");
+  assert.ok(narrow.includes('@container fhhall (max-width:420px) and (max-height:540px){\n  .fh .fh-cast[data-n="3"] .fh-fig[data-pos=c] .fh-plate{translate:22% 0;}\n}'));
 
   // THE NAME is ONE unbroken word, FLAT to the screen, across the top of the hall — no perspective, no slant, and
   // nothing stands between its letters ("HOR ROR" was read as two) — and nothing is outlined
@@ -419,14 +432,19 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   assert.ok(title.includes("background:radial-gradient(ellipse 64% 140% at 50% 122%,#FFFDF0 0,#F8F2DD 30%,#d0d1bc 60%,#8b9683 100%);-webkit-background-clip:text;background-clip:text;"));
   assert.ok(title.includes("drop-shadow(0 0 max(1.5px,.2cqw) rgba(255,74,61,.6)) drop-shadow(0 0 3.4cqw rgba(255,74,61,.34));"));
   // …SIZED BY THE HALL, never by the plate (a phone's hall is narrower than its plate: a name sized by the plate is
-  // cut at both sides), by how many letters it has — and never so tall that its foot is under the bulb; it stands
-  // clear of the way back, 60px under the hall's own top
-  assert.ok(title.includes("--tf:min(calc(var(--fh-hw) * 1.25 / var(--fh-n,6)),calc((27.4cqh - var(--top)) / .74));") && title.includes("--top:calc((100cqh - var(--fh-hh)) * .36 + 60px);"));
+  // cut at both sides), by how many letters it has — six are about four fifths of the hall across, the size of the
+  // style he liked (at 1.25 it was 87%, and 4px under the way back) — and never so tall that its foot is under the
+  // bulb: no lower than a third of the way down the bulb's glass, 26.4% down the plate (at 27.4 a short laptop's hall
+  // had the bulb wholly inside the word, between its two Rs); it stands clear of the way back with air under it, 68px
+  // under the hall's own top
+  assert.ok(title.includes("--tf:min(calc(var(--fh-hw) * 1.16 / var(--fh-n,6)),calc((26.4cqh - var(--top)) / .74));") && title.includes("--top:calc((100cqh - var(--fh-hh)) * .36 + 68px);"));
   assert.ok(title.includes("left:50%;top:max(var(--top),calc(23.6cqh - var(--tf) * .74));transform:translateX(-50%);") && code.includes('["--fh-n" as string]: Math.max(6, letters.length),'));
-  // …and THE BULB AND ITS CORD HANG IN FRONT OF IT: a soft hole in the name where the photograph's own bulb is (so the
-  // real one, and the loop's, is seen through it), and the cord drawn again over the letters on the photograph's own —
+  // …and THE BULB AND ITS CORD HANG IN FRONT OF IT: a hole in the name where the photograph's own bulb is (so the
+  // real one, and the loop's, is seen through it) — no bigger than the bulb's own outline: a wider, softer one smudged
+  // the feet of the letters either side of it — and the cord drawn again over the letters on the photograph's own;
   // both give back what the name moves against the pointer, so they stay on the bulb
-  assert.ok(title.includes("--bx:calc(50% - var(--fh-px,0) * 4px);") && title.includes("mask-image:radial-gradient(ellipse 2.15cqw 5.2cqw at var(--bx) calc(25.2% - var(--fh-py,0) * 2px),transparent 0,transparent 80%,#000 100%);"));
+  assert.ok(title.includes("--bx:calc(50% - var(--fh-px,0) * 4px);") && title.includes("mask-image:radial-gradient(ellipse 1.5cqw 4.4cqw at var(--bx) calc(25.2% - var(--fh-py,0) * 2px),transparent 0,transparent 88%,#000 100%);"));
+  assert.equal(count(title, "radial-gradient(ellipse 1.5cqw 4.4cqw at var(--bx)"), 2, "the prefixed mask and the plain one are the same hole");
   assert.ok(title.includes(".fh .fh-title::after{content:\"\";position:absolute;left:calc(var(--bx) - max(.75px,.085cqw));top:10.8%;width:max(1.5px,.17cqw);height:11.5%;background:#0a0705;}"));
 
   // THE DOORS' WORDS ARE HOTSPOTS, NOT SIGNS (the three dark plaques with brass letters are gone — and with them the
@@ -446,6 +464,20 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   const hotOf = (tail: string) => `.fh .fh-hall[data-hot=ff] .fh-d-ff ${tail},.fh .fh-hall[data-hot=films] .fh-d-films ${tail},.fh .fh-hall[data-hot=mon] .fh-d-mon:not(:disabled) ${tail}`;
   assert.ok(css.includes(`${hotOf(".fh-sign")}{color:#fff;}`) && css.includes(`${hotOf(".fh-dot::after")}{animation-duration:1s;}`));
   assert.ok(css.includes(".fh .fh-door.on .fh-sign{--dot:243,217,140;color:var(--fh-gold);}") && css.includes(".fh .fh-d-mon:disabled .fh-dot::after{animation:none;opacity:0;}"));
+  // THE FAR DOORWAY'S MARKER BOWS OUT WHILE THE THING IS OUT (looked at, or its tray open): leaning out — a fifth
+  // bigger, from its feet — its face came up under the marker, a dot between its eyes. In every hall: on the door
+  // frame instead, the marker sat on its brow, for leaning out it fills the doorway to the top.
+  assert.ok(css.includes(".fh .fh-hall[data-hot=mon] .fh-mon,.fh .fh-hall:has(.fh-d-mon.on) .fh-mon{transform:translateX(calc(-50% + var(--fh-px,0) * 4%)) translateY(3%) scale(1.2);}"), "it still leans out");
+  assert.ok(css.includes(".fh .fh-hall[data-hot=mon] .fh-d-mon:not(:disabled) .fh-dot,.fh .fh-hall:has(.fh-d-mon.on) .fh-d-mon .fh-dot{opacity:0;}") && /\.fh \.fh-dot\{[^}]*transition:background \.2s ease,box-shadow \.2s ease,opacity \.15s ease;\}/.test(css));
+  assert.equal(count(css, ".fh-d-mon .fh-dot{opacity:1;}"), 0, "nowhere is it put back while the thing is out");
+  // THE KEYBOARD ON A DOOR: no gold rectangle round the door's box (the one box left on the photograph — it cut
+  // through the door's own words, which are wider than the door): a gold ring round the marker, the title gold and
+  // underlined. Everything else in the house keeps the outline.
+  assert.ok(css.includes(".fh .fh-door:focus-visible{outline:none;}"));
+  assert.ok(css.includes(".fh .fh-door:focus-visible .fh-dot{box-shadow:0 0 0 2px var(--fh-night),0 0 0 4px var(--fh-gold),0 0 14px 3px rgba(var(--dot),.85);}"));
+  assert.ok(css.includes(".fh .fh-door:focus-visible .fh-sign-t,.fh .fh-door:focus-visible .fh-whisper{color:var(--fh-gold);text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1px;}"));
+  assert.ok(css.indexOf(".fh .fh-door:focus-visible{outline:none;}") > css.indexOf(".fh a:focus-visible,.fh button:focus-visible,.fh textarea:focus-visible{outline:2px solid var(--fh-gold);"), "said after the house's own ring, which it answers");
+  assert.equal(count(css, "outline:none"), 1, "only the doors give up the outline, and only for their own mark of it");
   // A PHONE (a tall hall): the door's and the shelf's stand along the FOOT OF THE HALL in the same dress — the marker
   // and its words beside it, no box — each 50px tall at least (44px and more to a finger)
   assert.ok(css.includes(".fh .fh-d-ff .fh-sign,.fh .fh-d-films .fh-sign{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:9px;align-content:start;justify-items:start;min-height:50px;text-align:start;--sw:calc((var(--fh-hw) - 36px) / 2);--lead:0px;}"));
@@ -454,7 +486,14 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   // words under it, no wider than what they name; the far doorway's marker is in the doorway, its words over it
   const hung = css.slice(css.indexOf("@container fhhall (min-aspect-ratio:1600/1986){\n  .fh .fh-d-ff .fh-sign,.fh .fh-d-films .fh-sign{"), css.indexOf("/* (a tray is up from the hall's floor"));
   assert.ok(hung.length > 0);
-  assert.ok(hung.includes(".fh .fh-d-ff .fh-sign{left:max(36.1%,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 6px + var(--sw) / 2));top:calc(12.9% - 5px);}") && hung.includes(".fh .fh-d-films .fh-sign{left:min(59.2%,calc((100cqw + var(--fh-hw)) / 2 - 73.6cqw - 6px - var(--sw) / 2));top:calc(60.7% - 5px);}"));
+  // (THE TWO SIDE DOORS END AT THE HALL'S FOOT there — 64% of the hall's height and 36% of the plate's down the plate,
+  //  as for the cast, less the 21% and 19.5% they start at and 6px for what the plate moves: a button that ran past
+  //  the hall's foot ran past the screen's, and the keyboard coming onto it scrolled the page. So their markers are
+  //  placed in the plate's own measure, not in percent of the door: 30% and 62% down the plate, where they were —
+  //  12.9% of a door 69.5% tall is 8.97, 60.7% of one 70% tall is 42.49)
+  assert.ok(hung.includes("  .fh .fh-d-ff{height:min(69.5%,calc(var(--fh-hh) * .64 + 15cqh - 6px));}\n  .fh .fh-d-films{height:min(70%,calc(var(--fh-hh) * .64 + 16.5cqh - 6px));}"));
+  assert.ok(Math.abs(0.129 * 69.5 - 8.97) < 0.01 && Math.abs(0.607 * 70 - 42.49) < 0.01 && 36 - 21 === 15 && 36 - 19.5 === 16.5);
+  assert.ok(hung.includes(".fh .fh-d-ff .fh-sign{left:max(36.1%,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 6px + var(--sw) / 2));top:calc(8.97cqh - 5px);}") && hung.includes(".fh .fh-d-films .fh-sign{left:min(59.2%,calc((100cqw + var(--fh-hw)) / 2 - 73.6cqw - 6px - var(--sw) / 2));top:calc(42.49cqh - 5px);}"));
   assert.ok(hung.includes("display:flex;min-height:0;text-align:center;--sw:clamp(160px,19cqw,208px);--lead:18px;translate:-50% 0;}") && hung.includes(".fh .fh-d-mon .fh-sign{bottom:calc(75.7% - 5px);--lead:18px;}"));
   assert.ok(!/chain|iron arm|::after/.test(hung) && !css.includes("--hang") && !css.includes("--cast:"), "nothing hangs: no arm, no chains, no plaque");
   // LOOKED AT (or its wing open) a small VIDEO CARD folds out under the words — the camera door's is the security
