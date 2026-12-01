@@ -486,7 +486,7 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   // SAID to a clip only when the picture it grows out of was drawn in a staging: not a frame the maker approved,
   // not an angle they added by hand, not a film with no master (a SIGHTING is the place's own staged picture, edited)
   assert.ok(eng.includes("if (!chained) chainStaging = approvedFrames[i] || !master?.url || (tr === \"angle\" && !sighted) ? null : stagingOf(master);"));
-  assert.ok(eng.includes("    } else if (chainStaging) {\n      try {\n        playRules = stagedRules(rules, { staging: chainStaging, event: eventAt(i), eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, others: !turnB && otherName && oSide ? [{ name: otherName, side: oSide }] : [], heard: !!heard, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });\n      } catch (e) {"), "the film's last scene may say more (a horror film's says what is seen, and what it does); and no shot is lost to its staging");
+  assert.ok(eng.includes("    } else if (chainStaging) {\n      try {\n        playRules = stagedRules(rules, { staging: chainStaging, event: eventAt(i), eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, others: !turnB && otherName && oSide && !(grammar.on && !heard && !!sSide && isTwoHander) ? [{ name: otherName, side: oSide }] : [], heard: !!heard, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });\n      } catch (e) {"), "the film's last scene may say more (a horror film's says what is seen, and what it does); and no shot is lost to its staging");
   assert.ok(eng.includes("let playRules = rules;\n    if (silent) {"), "…after the one kind of shot that is told something else: nobody speaks in it");
   // a film is never lost to its staging either: with none dealt, every place is drawn as it always was
   assert.ok(eng.includes("    } catch (e) {\n      // (a film is never lost to its staging: with none dealt, every place is drawn as it always was)\n      stagingAt.clear();"));
@@ -494,7 +494,8 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   // or one typed by hand, describes a still two-shot — and words about how somebody looks, said to the video
   // engine, redraw their face), and only where the scene's words are one
   assert.ok(eng.includes("const eventAt = (i: number): string => (treatment.events ? sceneEvent(scenesArr.map((s) => s.visual), scenesArr.map((_, j) => locKeyAt(j)), scenesArr.map((s) => s.where || \"\"), i) : \"\");"));
-  assert.ok(eng.includes("const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : `${opensOn}${voiceLine}`, voiceDesc: silent ? \"\" : voiceDesc, ...playRules });"), "…and still built to fit the engine's prompt");
+  // (…fitted by acted-grammar.ts → fitSpoken since the repair of 2026-12-01: the voice said once, never left unsaid)
+  assert.ok(eng.includes("? { ...fitClipPrompt({ voice: NOBODY_SPEAKS, voiceDesc: \"\", ...playRules }), refit: false, spared: false }\n      : fitSpoken({ lead: opensOn, talk: voiceLine, voiceDesc, spare: grammar.on && !!opensOn ? saidIsDone : \"\", ...playRules });"), "…and still built to fit the engine's prompt");
   // a shot in which something is done keeps its mid-line pause (cutting it out would make whoever moves jump)
   assert.ok(eng.includes("if (opts.moves) return t.path;"));
   assert.equal(eng.split("moves: clipMoves(prompt)").length - 1, 2, "the first render and a shot rolled again");
@@ -858,7 +859,9 @@ test("nobody smiles at what frightens them — said plainly, unless the script m
   // the clip is told it: a talking shot in its delivery, a shot nobody speaks in in its rules — behind the one switch
   const eng = read("app", "lib", "film-dialogue.server.ts");
   assert.ok(eng.includes("const face = staged && !silent ? faceNote({ horror, tone, visual: scene.visual, speaker, other: turnB ? turnB.speaker : otherName, mood: tmpl.faceMood }) : \"\";"));
-  assert.ok(eng.includes("NEVER flat or monotone.`}${face ? ` ${face}` : \"\"}${!horror && !silent && !single ? ` ${DO_WHAT_IS_SAID}` : \"\"}`;"));
+  // (…and what is said is done, said shorter with the grammar — tests/acted-fifth-review.test.ts; the old sentence without it)
+  assert.ok(eng.includes("NEVER flat or monotone.`}${face ? ` ${face}` : \"\"}${saidIsDone ? ` ${saidIsDone}` : \"\"}`;"));
+  assert.ok(eng.includes("const saidIsDone = !horror && !silent && !single ? (grammar.on ? (chainStaging ? SAID_IS_DONE : SAID_IS_DONE_FRAME) : DO_WHAT_IS_SAID) : \"\";"));
   assert.ok(eng.includes("const scared = staged ? faceNote({ horror, visual: scene.visual, speaker: spkA, other: spkB, mood: tmpl.faceMood }) : \"\";"));
   assert.ok(eng.includes("const staged = process.env.ACTED_STAGING !== \"off\";") && eng.includes("const horror = tmpl.key === \"horror\";"));
 });
@@ -1004,9 +1007,10 @@ test("the last shot of a horror film: the SAME place, the thing BARELY seen and 
   assert.ok(eng.includes("try { const drawn = await removeLetterbox(await persistRemote(await repRun(model, input, 180_000), \"jpg\")); seedAbs = drawn ? abs(await clothedOrDropped(drawn, aspect)) : undefined; }"));
   assert.ok(eng.includes("const implied = lastReveal && !revealed && !approvedFrames[i];"));
   // (`told`: the scene's own words, with any clause that has somebody TALK taken out of a wordless shot's — acted-grammar.ts → unspoken; a reveal's and a sighting's are eventAt(i) itself)
-  assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(eventAt(i)) : eventAt(i);"));
+  // (…and, in a shot one of the two is alone in, any clause that names the other — absentOut, tests/acted-fifth-review.test.ts)
+  assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(absentOut(eventAt(i))) : eventAt(i);"));
   assert.ok(eng.includes("playRules = silentRules(rules, { staging: chainStaging, event: told, eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, sides, unseen, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, face: scared, keepTwo: !horror, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });"));
-  assert.ok(eng.includes("others: !turnB && otherName && oSide ? [{ name: otherName, side: oSide }] : [], heard: !!heard, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });"));
+  assert.ok(eng.includes("others: !turnB && otherName && oSide && !(grammar.on && !heard && !!sSide && isTwoHander) ? [{ name: otherName, side: oSide }] : [], heard: !!heard, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });"));
 });
 
 /* ---- A CUT TO ANOTHER PLACE IS A STRAIGHT CUT ---- */

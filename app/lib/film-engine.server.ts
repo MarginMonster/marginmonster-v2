@@ -63,6 +63,8 @@ import { dealFresh, freshBrief, freshKeys, usedBefore, type Fresh, type Used } f
 import { MAX_FILM_PEOPLE, capCast, grammarBrief, grammarFor, pairsPart, pairsPlan, tidyBeats } from "./acted-grammar";
 // THE FIRST FILM, WATCHED (2026-12-01 — acted-grammar.ts, items 2–6 and 12): what its review adds to an acted brief
 import { FIGURE_PLAN, PLAN_SEEN, SOLO_PLAN, grammarOn, noFigure, reviewBrief, soloScene, soloSceneOf, tidyReview, withReview } from "./acted-grammar";
+import { FIGURE_EARLY_SHOTS, figureEarlyAsk, figureShownEarly, namedFigure, takeFigureEarly } from "./acted-grammar";
+import { figureInScript, figureTwo, partsFigure } from "./acted-grammar";
 import { ENDS_PLAN, namesOnce } from "./acted-grammar";
 import { storySize } from "./film-length";
 import { AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, DONE_STAYS_DONE, HEARD_BEFORE_SAID, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, ONE_TAKE, SEEN_AT_THE_END, SEEN_WHEN_SEEN, TWO_ALWAYS, ageAsk, ageOf, castAgeProblem, eventIdeas, happensBrief, ownTitle, repairAges, storyThreat, takeAgeFix, titleAsk, wordless, SOME_SHOTS_SILENT, HEARD_BEFORE_SAID_PLAIN, DONE_STAYS_DONE_PLAIN, FIGURE_AT_THE_END, FIGURE_SEEN, figureGenre } from "./acted-staging";
@@ -1309,6 +1311,40 @@ export async function previewFilmTreatment(opts: {
     }
   }
   let list = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);
+  // THE STORY'S OWN FIGURE IS SEEN EARLY — HELD IN CODE (item F, 2026-12-01 — acted-grammar.ts → figureShownEarly). The
+  // writer is told every fact the idea gives is SEEN in the first third (SOUND_OFF) and that a figure the idea shows from
+  // the start is seen that way in one of the first shots (FIGURE_FAR_AND_DARK) — and "The Pillow's Last Word" still opened
+  // on two people talking ABOUT the patient, who was not seen before the last shot. So, the way a line too long is sent
+  // back once (dialogue-fit.ts): a horror film of six shots or more that names its OWN figure (nobody picked a monster)
+  // and shows it in no VISUAL of its first third goes back ONCE — the first third only: the same shots, places and
+  // speakers, the same ending — for one of them to show the two SEEING it, far off, by its own name (which is what the
+  // engine films as a sighting, with the figure's own portrait: the same woman as the last shot's). Any trouble, or an
+  // answer that does not hold, and the script stays as written; what happened is said in the log. A film written in
+  // parts is not sent back (its plan is told PLAN_SEEN). Before the beats are tidied, so the answer is tidied with the rest.
+  if (acted && grammar.restraint && grammar.beats && !actedThreat && !inParts && list.length >= FIGURE_EARLY_SHOTS && typeof parsed.figure === "string" && !!parsed.figure.trim() && !noFigure(parsed.figure)) {
+    const fig = parsed.figure.replace(/\s+/g, " ").trim().slice(0, 80);
+    const beatsSaid = list.map((s) => (typeof s.beat === "string" ? s.beat : ""));
+    const seen = figureShownEarly({ visuals: list.map((s) => s.visual), figure: fig, beats: beatsSaid });
+    if (seen.at >= 0) console.log(`[film] the figure early — ${fig} is SEEN in shot ${seen.at + 1}, in the first third (${seen.third} shots): nothing asked`);
+    else {
+      // (WHO THE TWO ARE: the people the maker chose, else the film's speakers — the speakers of the first third alone gave
+      //  "VALENTINA and the second" where only one of them speaks there. The ask names the first two; every line that comes
+      //  back is held to all of them. Review, 2026-12-01 — acted-grammar.ts → figureTwo.)
+      const { two, speakers: lineBy } = figureTwo({ chosen: castChosen.filter((c) => c.kind !== "monster").map((c) => c.name), captions: list.map((s) => s.caption), third: seen.third });
+      try {
+        const entry = namedFigure({ figure: fig, cast: Array.isArray(parsed.cast) ? parsed.cast : [], speakers: lineBy })?.entry || "";
+        const raw = await anthropicText(`${figureEarlyAsk({ idea: typedIdea, figure: fig, entry, two, scenes: list, third: seen.third })}${langWordsLine}`, {
+          model: "claude-sonnet-5", maxTokens: 2500,
+          jsonSchema: { name: "figure_early", schema: { type: "object", properties: { scenes: { type: "array", items: { type: "object", properties: { visual: { type: "string" }, caption: { type: "string" }, beat: { type: "string" }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, who: { type: "array", items: { type: "string" } }, feel: { type: "string" }, tone: { type: "string" } }, required: ["visual", "caption", "beat"], additionalProperties: false } } }, required: ["scenes"], additionalProperties: false } },
+        });
+        const took = takeFigureEarly(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, { third: seen.third, figure: fig, speakers: lineBy });
+        if (took.took) { list = took.scenes; console.log(`[film] the figure early — ${fig} was in no VISUAL of the first ${seen.third} shots: the first third went back ONCE, and shot ${took.at + 1} now SHOWS it (${String(list[took.at]?.visual || "").slice(0, 140)})`); }
+        else console.error(`[film] the figure early — ${fig} is in no VISUAL of the first ${seen.third} shots; the rewrite was NOT taken (${took.why}): the script stays as written, and ${fig} is first seen late`);
+      } catch (e) {
+        console.error(`[film] the figure early — ${fig} is in no VISUAL of the first ${seen.third} shots; a rewrite could not be made, the script stays as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+      }
+    }
+  }
   // WHO SINGS EACH SCENE (a featured verse): the plan the writer was given (featPlan above) — the same
   // rule, dealt again for the scenes that actually came back, so it is the plan even if the writer
   // returned a scene short. The writer's own "singer" marks are not what decides it: when they differed
@@ -1681,7 +1717,16 @@ export async function previewFilmTreatment(opts: {
   const chosenKeys = castChosen.map((c) => firstWord(c.name)).filter(Boolean);
   // (two people or fewer chosen: the entry after the two; more: the first entry that is none of them)
   const thirdName = headOf((cast || []).filter((e, k) => (chosenKeys.length > 2 || k >= 2) && !chosenKeys.includes(firstWord(headOf(e))))[0]);
-  const figureSaid = !(acted && grammar.restraint && !actedThreat) ? "" : saidFigure ? (noFigure(saidFigure) ? "none" : saidFigure) : inParts ? thirdName || "none" : "";
+  // (THE ENDING IS NOT LOST — item G of the fifth film's review, 2026-12-01: a film written in PARTS whose plan named no third
+  //  entry was given "none" — and the engine filmed an unseen ending under a last VISUAL of "A tall figure in a stained,
+  //  torn housecoat stands facing the corner". It is "none" only when no VISUAL — the last first — shows anybody besides
+  //  the people; else nothing is said, and the engine reads the figure off the script as it does for a film written in one
+  //  answer that names none — acted-grammar.ts → figureInScript, partsFigure.)
+  const shownInParts = acted && grammar.restraint && !actedThreat && inParts && !saidFigure && !thirdName
+    ? figureInScript({ visuals: list.map((s) => s.visual), people: [...castChosen.map((c) => c.name), ...(cast || []).slice(0, 2).map(headOf)], cast: cast || [] })
+    : null;
+  const figureSaid = !(acted && grammar.restraint && !actedThreat) ? "" : saidFigure ? (noFigure(saidFigure) ? "none" : saidFigure) : inParts ? partsFigure(thirdName, shownInParts) : "";
+  if (shownInParts) console.log(`[film] whose figure — the plan named no third entry, but shot ${shownInParts.at + 1}'s VISUAL shows "${shownInParts.who.slice(0, 60)}": NOT "none" — the engine reads the figure off the script, as for a film written in one answer`);
   if (figureSaid) console.log(`[film] whose figure — ${figureSaid === "none" ? "NONE: the idea has nobody to fear, the film ends on what is found" : `the story's own: ${figureSaid}`}`);
   return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }

@@ -107,18 +107,19 @@ test("the writer is told a shot with no line has no talking in it — with the b
 test("every clip's ONE sound sentence says what may be heard, and rules out what nobody wrote", () => {
   const rules = clipRules({ cartoon: false, sing: false, horror: true });
   const spoken = soundRule(rules.steady, { words: ["a dim corridor at night", "OMAR sets the chart down."] });
-  assert.ok(spoken.startsWith("The camera stays LOCKED and level — no rotation, tilt, flip or zoom. Heard: only the one spoken voice, this place's own faint steady room sound and what is done in the shot — "));
-  assert.ok(spoken.endsWith("no phone ringing, no alarm, no beeping, no music, no announcement, no other voices, no crowd."));
+  assert.ok(spoken.startsWith("The camera stays LOCKED and level — no rotation, tilt, flip or zoom. Heard: only the one voice, faint room sound and what is done in the shot — "));
+  // (ONE "no" over the whole list since the fourth film's review, item E: 143 characters where it was 200)
+  assert.ok(spoken.endsWith("no phone, alarm, beeping, music, announcement, other voices or crowd."));
   assert.ok(!spoken.includes("The ONLY audio is the spoken voice"), "it takes the old sentence's place: one sound sentence, not two");
   assert.ok(spoken.length - rules.steady.length < 120, `it costs ${spoken.length - rules.steady.length} characters`);
   // what the story's own words name is not ruled out
-  assert.ok(!soundRule(rules.steady, { words: ["a ward bay with a heart monitor beside the bed"] }).includes("no beeping"));
-  assert.ok(!soundRule(rules.steady, { words: ["MEI's phone rings on the counter."] }).includes("no phone ringing"));
-  assert.ok(soundRule(rules.steady, { words: ["MEI's phone rings on the counter."] }).includes("no alarm, no beeping, no music"));
+  assert.ok(!soundRule(rules.steady, { words: ["a ward bay with a heart monitor beside the bed"] }).includes("beeping"));
+  assert.ok(!soundRule(rules.steady, { words: ["MEI's phone rings on the counter."] }).includes("phone"));
+  assert.ok(soundRule(rules.steady, { words: ["MEI's phone rings on the counter."] }).includes("no alarm, beeping, music"));
   // a wordless shot: its own sentence, and still no voice at all
   const quiet = silentRules(rules, { staging: "depth", event: "OMAR sets the chart down." });
   const hush = soundRule(quiet.steady, { silent: true, words: [] });
-  assert.ok(hush.includes("Heard: only this place's own steady room sound and what is done in the shot. No voice at all — no phone ringing, no alarm, no beeping, no music, no announcement, no other voices, no crowd."));
+  assert.ok(hush.includes("Heard: only the room's own steady sound and what is done in the shot. No voice — no phone, alarm, beeping, music, announcement, other voices or crowd."));
   assert.ok(!hush.includes("The only sound is the place itself") && !QUOTES.test(hush));
   // a cartoon, a sung shot, and a shot whose sound line is not the usual one keep what they had
   const sung = clipRules({ cartoon: false, sing: true });
@@ -134,7 +135,7 @@ test("a long line's clip still fits the 2,500 clamp with the sound line in it �
   const voice = drawnTalk({ speaker: "VALENTINA", side: "left", other: "OMAR", otherSide: "right", line, deliver: "Deliver it quietly, barely holding it together — put that exact emotion and energy into the voice, expressively, NEVER flat or monotone. Neither VALENTINA nor OMAR smiles at any moment: both faces show fear." });
   const { prompt } = fitClipPrompt({ voice, voiceDesc: " VALENTINA's voice is warm and clear (a bright female voice); keep this exact voice in every shot.", ...staged, steady });
   assert.ok(prompt.length <= KLING_PROMPT_MAX, String(prompt.length));
-  assert.ok(prompt.includes("Heard: only the one spoken voice") && prompt.includes("no other voices, no crowd."), "the sound line is never what gives way");
+  assert.ok(prompt.includes("Heard: only the one voice") && prompt.includes("other voices or crowd."), "the sound line is never what gives way");
   assert.ok(prompt.includes(`"${line}"`), "the line is whole");
 });
 
@@ -149,8 +150,9 @@ test("film-dialogue.server.ts: the posture deal, note and gate; still lips; the 
   assert.ok(eng.includes("floorPoseSeen(await lookAt(abs(tryUrl), floorPoseAsk))") && eng.includes("[testmovie] posture gate — "), "the gate, and its line in the log");
   assert.ok(eng.includes("postureGate = postureOn && !castHasCreature && !storyIsLow(whereAt[i],"), "never when the story's own words have somebody low");
   assert.ok(eng.includes("if (stillLips) playRules = { ...playRules, look: `${STILL_LIPS} ${playRules.look}`, lookTight: `${STILL_LIPS} ${playRules.lookTight}`, lookShort: `${STILL_LIPS} ${playRules.lookShort}` };"), "it leads the look-note in every size: read straight after NOBODY SPEAKS");
-  assert.ok(eng.indexOf("if (stillLips) playRules") < eng.indexOf("const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS"));
+  assert.ok(eng.indexOf("if (stillLips) playRules") > 0 && eng.indexOf("if (stillLips) playRules") < eng.indexOf("? { ...fitClipPrompt({ voice: NOBODY_SPEAKS, voiceDesc: \"\", ...playRules })"));
   assert.ok(eng.includes("const stillLips = silent && quietOn && beat !== \"insert\" && beat !== \"react\";"));
-  assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(eventAt(i)) : eventAt(i);"));
+  // (…and in a shot one of the two is alone in, nothing that names the other — tests/acted-fifth-review.test.ts)
+  assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(absentOut(eventAt(i))) : eventAt(i);"));
   assert.ok(eng.includes("soundRule(playRules.steady, { silent, words: [opts.topic, whereAt[i], scene.visual, scene.caption] })") && eng.includes("[testmovie] the sound line — "));
 });

@@ -136,9 +136,9 @@ test("A CUT-IN IS SHOWN THE HEAD OF A STOCK PORTRAIT ONLY — its sweater dresse
   for (const yes of ["/avatars/omar_0.jpg", "https://test.invalid/avatars/mei_3.jpg?v=2", "/avatars/raj_1.png"]) assert.ok(g.STOCK_PORTRAIT.test(yes), yes);
   for (const no of ["/uploads/test-face.jpg", "/renders/facecut-1-abcd.jpg", "/avatars/omar.jpg", ""]) assert.ok(!g.STOCK_PORTRAIT.test(no), no);
   const eng = fs.readFileSync(path.join(process.cwd(), "app", "lib", "film-dialogue.server.ts"), "utf8").replace(/\r\n/g, "\n");
-  assert.ok(eng.includes("const soloFace = drawn ? faceFor(speaker) : await faceCutFor(speaker);") && eng.includes("designUrls: [soloFace], aspect,"));
-  assert.ok(eng.includes("const overFace = await faceCutFor(speaker);") && eng.includes("designUrls: [overFace], aspect,"));
-  assert.ok(eng.includes("designUrls: [await faceCutFor(who)], aspect }));"), "the silent close-up too");
+  assert.ok(eng.includes("const soloFace = drawn ? faceFor(speaker) : await calmFaceFor(speaker);") && eng.includes("designUrls: [soloFace], aspect,"));
+  assert.ok(eng.includes("const overFace = await calmFaceFor(speaker);") && eng.includes("designUrls: [overFace], aspect,"));
+  assert.ok(eng.includes("designUrls: [await calmFaceFor(who)], aspect }));"), "the silent close-up too");
   assert.ok(eng.includes("if (!STOCK_PORTRAIT.test(src)) return src;"), "an upload is shown as its maker framed it");
   assert.ok(eng.includes("return ok ? next : \"\";"), "another top twice: the shot is made without the cut-in");
 });

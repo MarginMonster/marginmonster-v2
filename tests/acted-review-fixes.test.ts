@@ -133,7 +133,7 @@ test("a one-person place in the engine: never re-anchored with both photos, neve
   const kept = "if (soloBy[locKey] && masters[locKey]?.url && !soloMasters[locKey]?.url) {";
   assert.ok(eng.includes(kept) && eng.indexOf(kept) < eng.indexOf("const solo = await soloMasterFor(locKey, where, action);"));
   // its picture is never "the picture that first showed the thing" when no picture of the thing was bound into it
-  assert.ok(eng.includes("if (soloName && !threat && firstShown?.url === master?.url) firstShown = null;"));
+  assert.ok(eng.includes("if (soloName && !runSolo && !threat && firstShown?.url === master?.url) firstShown = null;"));
   // "Both faces fit this moment" is one face there
   assert.ok(eng.includes(".replace(/^Both faces fit this moment/, (m) => (soloName ? \"The face fits this moment\" : m));"));
 });

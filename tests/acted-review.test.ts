@@ -20,11 +20,11 @@ const QUOTES = /["“”«»„‟‹›‘‚‛`´]/;
 /* ───────── 2 · the feeling of a line ───────── */
 
 test("the feeling of a shot: the writer's own word for it, else its tone — and a smile only for a joke or a warm line", () => {
-  assert.deepEqual(feelingOf({ feel: "annoyed, too tired to argue.", tone: "flatly" }), { feel: "annoyed, too tired to argue", smile: false, from: "feel" });
-  assert.deepEqual(feelingOf({ tone: "wearily, with a thin edge of irritation" }), { feel: "as somebody speaking wearily, with a thin edge of irritation", smile: false, from: "tone" });
+  assert.deepEqual(feelingOf({ feel: "annoyed, too tired to argue.", tone: "flatly" }), { feel: "annoyed, too tired to argue", smile: false, joke: false, from: "feel" });
+  assert.deepEqual(feelingOf({ tone: "wearily, with a thin edge of irritation" }), { feel: "as somebody speaking wearily, with a thin edge of irritation", smile: false, joke: false, from: "tone" });
   assert.equal(feelingOf({ tone: "teasing, half a laugh in it" }).smile, true);
   assert.equal(feelingOf({ feel: "relieved", tone: "quietly" }).smile, true);
-  assert.deepEqual(feelingOf({}), { feel: "", smile: false, from: "" });
+  assert.deepEqual(feelingOf({}), { feel: "", smile: false, joke: false, from: "" });
   assert.ok(!QUOTES.test(feelingOf({ feel: 'she says "no"' }).feel), "nothing quoted reaches a clip");
 });
 
@@ -36,7 +36,8 @@ test("the face is said to the picture and to the clip — underplayed: no grin, 
   assert.ok(heldFace("MEI", feelingOf({ tone: "teasing" })).includes("At most a small, real smile — never a wide grin."));
   assert.ok(heldFace("MEI", feelingOf({})).includes("what this moment is, quietly"), "a shot with nothing written still has a face that is not blank");
   const clip = heldClip("VALENTINA", f);
-  assert.equal(clip, "VALENTINA's face is UNDERPLAYED (annoyed, too tired to argue): held in, in the eyes and the set of the mouth — no grin, no bulging eyes, no pout, never blank.");
+  // (said in fewer words since the fourth film's review, item E — tests/acted-fourth-review.test.ts holds the budget)
+  assert.equal(clip, "VALENTINA's face is UNDERPLAYED (annoyed, too tired to argue): in the eyes and the set of the mouth — no grin, never blank.");
   assert.ok(heldClip("MEI", feelingOf({ tone: "teasing" })).includes("a small smile at most"));
   assert.ok(!QUOTES.test(clip) || !/["“”]/.test(clip));
 });
@@ -60,9 +61,9 @@ test("a spoken shot's prompt with the feeling, the voice and the living listener
   //  the tighter note still says what happens and that the listener lives)
   assert.ok(["", "the look-note's extra wording"].includes(fitted.gaveUp), fitted.gaveUp);
   assert.ok(fitted.prompt.includes("As the line is spoken, this happens once: VALENTINA sets the chart down on the counter"));
-  assert.ok(fitted.prompt.includes("light, natural Latin American accent") && fitted.prompt.includes("OMAR is ALIVE while listening") && fitted.prompt.includes("UNDERPLAYED"));
+  assert.ok(fitted.prompt.includes("light, natural Latin American accent") && fitted.prompt.includes("OMAR listens ALIVE") && fitted.prompt.includes("UNDERPLAYED"));
   // …and the old long talking directions (a shot that is not staged): the look-note steps down first, the voice sentence stays
-  const long = `In this two-shot BOTH people are visible, but the ONLY one who speaks is the person on the LEFT side of the frame — that is VALENTINA. ${"The person on the RIGHT does NOT speak. ".repeat(18)}${deliver}`;
+  const long = `In this two-shot BOTH people are visible, but the ONLY one who speaks is the person on the LEFT side of the frame — that is VALENTINA. ${"The person on the RIGHT does NOT speak. ".repeat(22)}${deliver}`;
   const tight = fitClipPrompt({ voice: long, voiceDesc, ...aliveRules(rules, { listener: "OMAR", speaker: "VALENTINA" }) });
   assert.ok(tight.prompt.length <= KLING_PROMPT_MAX);
   assert.ok(tight.gaveUp && !/voice timbre/.test(tight.gaveUp), `the look-note gives way before the voice sentence: ${tight.gaveUp}`);
@@ -74,14 +75,14 @@ test("a spoken shot's prompt with the feeling, the voice and the living listener
 test("the listener is alive: the keep-note is about faces, clothes and place only, and one sentence says so", () => {
   const rules = clipRules({ cartoon: false, sing: false });
   const a = aliveRules(rules, { listener: "OMAR", speaker: "MEI" });
-  assert.equal(listenerAlive("OMAR", "MEI"), "OMAR is ALIVE while listening: breathing, a shift of weight, eyes on MEI, a small reaction that fits the line — never a frozen figure, never pulling focus.");
+  assert.equal(listenerAlive("OMAR", "MEI"), "OMAR listens ALIVE — breathing, a shift of weight, eyes on MEI — never frozen.");
   for (const note of [a.look, a.lookTight]) {
-    assert.ok(note.startsWith("Keep everyone's FACE, hair and clothes, and the place, as in the starting image —"), note.slice(0, 90));
+    assert.ok(note.startsWith("As in the starting image —"), note.slice(0, 90));
     assert.ok(!note.includes("Keep EVERYONE and the setting EXACTLY") && note.endsWith(listenerAlive("OMAR", "MEI")));
     assert.ok(note.includes("never morphing") || note.includes("Do NOT morph"), "who they are is still held");
   }
   assert.ok(!/nobody moves except to talk/i.test(a.lookShort) && a.lookShort.endsWith("OMAR listens alive, never frozen."));
-  assert.ok(aliveRules(rules, {}).look.includes("Whoever is not speaking is ALIVE while listening"), "an exchange: whoever is not speaking");
+  assert.ok(aliveRules(rules, {}).look.includes("Whoever is not speaking listens ALIVE"), "an exchange: whoever is not speaking");
   assert.ok(a.look.length - rules.look.length < 175, `one short sentence: ${a.look.length - rules.look.length}`);
   assert.equal(a.steady, rules.steady);
   // run AFTER the staging's own rules, which find their place by the old words
@@ -93,9 +94,9 @@ test("the listener is alive: the keep-note is about faces, clothes and place onl
 
 test("one sentence a speaker: who, pitch, warmth, pace — and the accent said outright, read only off their own words", () => {
   const v = voiceSentence({ name: "VALENTINA", gender: "f", desc: "a glamorous Latina woman in her late twenties with voluminous dark waves" });
-  assert.equal(v, " VALENTINA's voice, the SAME in every shot: a woman in her late twenties, a clear, mid-pitched voice, bright and sure of itself, unhurried, pausing at commas, speaking American English with a light, natural Latin American accent — the same light accent in every line, never stronger, never gone.");
+  assert.equal(v, " VALENTINA's voice, the SAME in every shot: a woman in her late twenties, a clear, mid-pitched voice, bright and sure of itself, unhurried; American English with a light, natural Latin American accent, never stronger, never gone.");
   const o = voiceSentence({ name: "OMAR", gender: "m", desc: "a calm man in his forties with short dark hair and a trimmed beard" });
-  assert.ok(o.includes("a man in his forties, a low, even voice, calm and level") && o.endsWith("speaking with a neutral American accent in every line."));
+  assert.ok(o.includes("a man in his forties, a low, even voice, calm and level") && o.endsWith("unhurried; a neutral American accent."));
   assert.equal(voiceSentence({ name: "MEI", desc: "a woman in her thirties" }), voiceSentence({ name: "MEI", desc: "a woman in her thirties" }), "the same words every time");
   assert.ok(voiceSentence({ name: "RAJ", gender: "m", desc: "an elderly man with white hair" }).includes("a man in his seventies, a deep, slightly rough voice"));
   assert.ok(voiceSentence({ name: "MEI", gender: "f", desc: "", timbre: "Warm and friendly." }).includes("a woman, warm and friendly,"), "a catalog voice's own blurb is its timbre");
@@ -155,7 +156,8 @@ test("the sound-off rules: facts seen early, a line never against its picture, a
   for (const must of ["WATCHED WITH THE SOUND OFF", "FIRST THIRD of the film", "A LINE NEVER SAYS WHAT ITS OWN PICTURE CONTRADICTS", "THE FIRST SHOT IN EVERY PLACE", "SEEN BEING FOUND"]) assert.ok(SOUND_OFF.includes(must), must);
   assert.ok(!SOUND_OFF_PART.includes("FIRST THIRD") && SOUND_OFF_PART.includes("SEEN BEING FOUND"), "one scene of a long film is not asked what only a whole film can be");
   assert.ok(PLAN_SEEN.includes("scene 1 or 2"));
-  for (const must of ["\"solo\": \"NAME\"", "At most ONE such place, in the MIDDLE", "never the film's first place, never its last", "no shot has \"solo\""]) assert.ok(SOLO_PLACE_RULE.includes(must), must);
+  // (since the fourth film's review, item A: alone FIRST and the other then comes in is allowed — a stretch, not only a place)
+  for (const must of ["\"solo\": \"NAME\"", "ALONE, THEN THE OTHER COMES IN", "A PLACE OF THEIR OWN", "At most ONE such stretch", "never the film's FIRST shot and never its LAST", "no shot has \"solo\""]) assert.ok(SOLO_PLACE_RULE.includes(must), must);
   assert.ok(SOLO_PLAN.includes("\"NAME ALONE:\"") && SOLO_PLAN.includes("never the first and never the last"));
 });
 
@@ -280,8 +282,8 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   // 2 — the single, the over-the-shoulder and the clip carry the shot's feeling; a photographed single has a film's look
   assert.ok(eng.includes("const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });"));
   assert.ok(eng.includes("const filmSoloPicture: typeof filmSoloPictureOf = (o) => `${filmSoloPictureOf(o)}${grammar.beats ? ` ${heldFace(o.name, shotFeeling)}` : \"\"}${wearNote(o.name)}`;") && eng.includes("grammar.beats ? heldFace(speaker, shotFeeling) : \"\""));
-  assert.ok(eng.includes("const faceNote: typeof faceNoteOf = (o) => {") && eng.includes("${heldClip(o.speaker, shotFeeling)}") && eng.includes("look: `${FILM_SOLO_LOOK}"));
-  assert.ok(eng.includes("const shotPlanOf: typeof shotPlanOfIn = (s) => (soloName ? \"two\" : shotPlanOfIn(s));"), "no cut-in in a one-person place");
+  assert.ok(eng.includes("const faceNote: typeof faceNoteOf = (o) => {") && eng.includes("${heldClip(o.speaker, shotFeeling, { noSmileSaid: ") && eng.includes("look: `${FILM_SOLO_LOOK}"));
+  assert.ok(eng.includes("const shotPlanOf: typeof shotPlanOfIn = (s) => (soloName || afterRun ? \"two\" : soloMarkedPlan(shotPlanOfIn(s), soloMarked));"), "no cut-in in a one-person place");
   assert.ok(eng.includes("console.log(`[testmovie] shot ${i + 1}: the feeling — "));
   // 3 — the story's own figure stands in front of the old ways of finding one; "none" asks for no reveal picture; far and dark
   assert.ok(eng.includes("const storyThreat: typeof storyThreatOf = (o) => (noThing ? null : storysOwn || storyThreatOf(o));"));
@@ -291,7 +293,8 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   assert.ok(!eng.includes("farReveal("), "one build of the far reveal");
   assert.ok(eng.includes("console.log(`[testmovie] whose figure — "));
   // 4 — the solo place: only a photographed two-hander with beats; its picture stands in for the place's; nobody else is told of
-  assert.ok(eng.includes("const soloBy: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon && !castHasCreature"));
+  // (worked out a little earlier since the fourth film's review, beside the solo STRETCH — the same call, the same films)
+  assert.ok(eng.includes("const soloWhole: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon && !castHasCreature") && eng.includes("const soloBy: Record<string, string> = soloWhole;"));
   assert.ok(eng.includes("if (soloBy[locKey]) {") && eng.includes("delete soloBy[locKey];") && eng.includes("await ckpt({ ckSoloMasters: JSON.stringify(soloMasters) });"));
   assert.ok(eng.includes("const soloSpoken = !!soloName && !silent && !!speaker && !single;") && eng.includes("if (soloSpoken) single = false;\n    if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"));
   assert.ok(eng.includes("faceNoteOf(soloName && !(\"tone\" in o) ? { ...o, speaker: soloName, other: \"\" } : o)"), "a wordless shot there names only the one who is there");

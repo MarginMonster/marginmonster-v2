@@ -458,12 +458,14 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   // A BEAT WHOSE PICTURE CAME KEEPS ITS BEAT. (`else { … beat = null }` hung off `if (pic && tr === "location")`: every
   // insert, close-up and move that was not the first shot of a new place was seeded from its picture and then told the
   // wordless two-shot's rules.)
-  assert.ok(eng.includes(`      if (pic && tr === "location") twoFrame = master.url;\n`));
+  assert.ok(eng.includes(`      if (pic && tr === "location") twoFrame = runSolo ? soloRunPic : master.url;\n`));
   assert.ok(eng.includes("      if (!pic) { if (beat !== \"react\" || photoCuts) console.error(`[testmovie] shot ${i + 1}: the ${beat}'s picture did not come — the shot is a wordless shot of the two`); beat = null; }\n"));
   assert.ok(!/twoFrame = master\.url;\s*else\b/.test(eng), "no else hangs off the new-place line");
   // a place whose FIRST shot is an insert is drawn — and its staging dealt — from the first shot there that is not one
-  assert.ok(eng.includes(`if (!beatsOn || beatOf(scenesArr[i]) !== "insert") return i;`));
-  assert.ok(eng.includes(`return scenesArr.findIndex((s, j) => j > i && locKeyAt(j) === locKeyAt(i) && beatOf(s) !== "insert");`));
+  // (…and, since the fifth film's review, a place whose first shot has the two still on the way down its stair is drawn from
+  //  the shot where they have arrived — placeShotAt; tests/acted-fifth-review.test.ts)
+  assert.ok(eng.includes(`if (!beatsOn) return i;\n    if (beatOf(scenesArr[i]) !== "insert") return (locFirst.get(locKeyAt(i)) ?? i) === i ? placeShotAt(i) : i;`));
+  assert.ok(eng.includes(`return placeShotAt(scenesArr.findIndex((s, j) => j > i && locKeyAt(j) === locKeyAt(i) && beatOf(s) !== "insert"));`));
   assert.ok(eng.includes(`(lastReveal && tr === "location") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);`));
   assert.ok(eng.includes(`scene: scenesArr[masterSceneAt(first)]?.visual || "",`));
   assert.ok(eng.includes("const beatSecs = beatsOn ? fillBeats(beatSeconds(scenesArr), scenesArr) : [];"));
@@ -476,7 +478,7 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   assert.ok(eng.includes("const quiet = grammarOn() && clipSilent(rawPrompt);"));
   assert.ok(eng.includes("const dur = quiet ? Math.max(3, Math.min(12, Math.round(durationSec) || 5)) : Math.max(5, Math.min(KLING_DUR, Math.round(durationSec) || KLING_DUR));"));
   // the insert is drawn from the place as it now is, looked at, and its first picture is kept (the motif)
-  assert.ok(eng.includes("const placePic = abs(shownAt(i) || master.url)!;"));
+  assert.ok(eng.includes("const placePic = abs(runSolo ? soloRunPic : shownAt(i) || master.url)!;"));
   assert.ok(eng.includes("sceneUrl: placePic, designUrls: first ? [abs(first)] : [], aspect"));
   assert.ok(eng.includes("if (pic && !nobodySeen(await lookAt(abs(pic), nobodySeenAsk(hand)))) {"));
   assert.ok(eng.includes("if (!first) { inserts[thingKey(thing)] = pic; await ckpt({ ckInserts: JSON.stringify(inserts) }); }"));
@@ -486,9 +488,10 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   assert.ok(eng.includes("if (i > 0 && cutBack) { softSeams.add(i); hardSeams.add(i); }"));
   // its rules replace the wordless shot's, and the prompt still opens on NOBODY SPEAKS
   assert.ok(eng.includes("if (beat === \"insert\" && insertOf) playRules = insertRules(rules, insertOf);"));
-  assert.ok(eng.includes("else if (beat === \"react\") playRules = reactRules(rules, { name: beatOn, feeling: scene.visual });"));
-  assert.ok(eng.includes("else if (beat === \"move\") playRules = moveRules(rules, { name: beatOn, run: moveRuns(scene.visual), event: scene.visual });"));
-  assert.ok(eng.includes("const fitted = fitClipPrompt({ voice: silent ? NOBODY_SPEAKS : `${opensOn}${voiceLine}`"));
+  // (the scene's words, with nothing in them that names one of the two who is not in the shot — absentOut, tests/acted-fifth-review.test.ts)
+  assert.ok(eng.includes("else if (beat === \"react\") playRules = reactRules(rules, { name: beatOn, feeling: absentOut(scene.visual) });"));
+  assert.ok(eng.includes("else if (beat === \"move\") playRules = moveRules(rules, { name: beatOn, run: moveRuns(scene.visual), event: absentOut(scene.visual) });"));
+  assert.ok(eng.includes("const fitted = silent\n      ? { ...fitClipPrompt({ voice: NOBODY_SPEAKS, voiceDesc: \"\", ...playRules }), refit: false, spared: false }"));
   // the writer's planned seed for a spoken shot wins; with none, the engine's own rule deals the cut as before
   assert.ok(eng.includes("const planned = beatsOn && photoCuts && !silent ? shotPlanOf(scene) : null;"));
   assert.ok(eng.includes("&& (planned ? planned === \"single\" && tr !== \"location\" : soloShot({ index: i, last: treatment.scenes.length - 1, firstOfPlace: tr === \"location\", event: eventAt(i), other: otherOf, solosBefore: soloRun }))) {"));

@@ -51,7 +51,7 @@ test("the engine: drawn from the shot's own start picture, looked at, and never 
   const at = eng.indexOf("const deed = deedOf(eventAt(i), [spkA, spkB]);");
   assert.ok(at > eng.indexOf("const changing = !!placeChange && changesState(placeBefore, placeChange);") && at < eng.indexOf("const chained = i > 0 && !!prevFrameUrl && seedAbs === abs(prevFrameUrl);"));
   assert.ok(eng.includes('if (!endImage && !changing && staged && !cartoon && isTwoHander && process.env.ACTED_DEEDS !== "off" && master?.url && stagingOf(master)'));
-  assert.ok(eng.includes("&& !single && !revealed && !lastReveal && !sighted && !approvedFrames[i] && !opened) {"));
+  assert.ok(eng.includes("&& !single && !runSolo && !revealed && !lastReveal && !sighted && !approvedFrames[i] && !opened) {"));
   const block = eng.slice(at, eng.indexOf("// Does this shot CONTINUE the last one", at));
   assert.ok(block.includes("image_input: [seedAbs]") && block.includes("clothedOrDropped(done, aspect)"));
   assert.ok(eng.includes("if (deedLine) playRules = { ...playRules, steady: `${playRules.steady} ${deedLine}` };"));

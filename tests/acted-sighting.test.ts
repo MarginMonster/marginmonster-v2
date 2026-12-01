@@ -310,7 +310,7 @@ test("the engine: the thing's one picture before the first shot, the sighting's 
   // THE SIGHTING: after the reveal (which owns the last shot), before the seed branches; on the reveal's editor ladder,
   // from the place AS IT NOW IS, the thing's own picture second where it is the film's thing
   const reveal = eng.indexOf("if (!seedAbs && lastReveal && master?.url && stagingOf(master)) {", loop);
-  const sight = eng.indexOf("if (!seedAbs && sightOn && !lastReveal && master?.url && stagingOf(master)) {", loop);
+  const sight = eng.indexOf("if (!seedAbs && sightOn && !lastReveal && !runSolo && master?.url && stagingOf(master)) {", loop);
   const branches = eng.indexOf("if (!seedAbs && master?.url) {", loop);
   assert.ok(reveal > loop && sight > reveal && branches > sight);
   assert.ok(eng.includes("const s = sightingOf({ moment: eventAt(i), startedFrom: startedFrom(i, tr), speakers: [spkA, spkB], cast: thingCast, names: peopleNames, last: lastReveal, cartoon, approved: !!approvedFrames[i] });"));
