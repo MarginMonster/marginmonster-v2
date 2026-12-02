@@ -26,6 +26,7 @@ import { characterVoice } from "./character-voices";
 import { chainClipVoice } from "./character-voice.server";
 import { mirrorRender } from "./object-storage.server";
 import { levelFilm } from "./film-loudness.server";
+import { finishFilm, finishOf } from "./film-finish.server";
 import { captionFilm } from "./film-captions.server";
 import { captionStyleOf, type CaptionStyle } from "./narrated-core";
 import { normalizeContentLang } from "./content-lang";
@@ -100,6 +101,8 @@ async function finishCut(film: Film, shopId: string, parts: Array<{ shot: Shot; 
   await assembleTestMovie(parts.map((p) => p.path), outPath, undefined, soft, film.aspect, hard);
   if (!(fs.existsSync(outPath) && ffprobeDuration(outPath) > 1)) return "off";
   try { await levelFilm(outPath); } catch { /* left as it was */ }
+  // (…and FINISHED as it was made — film-finish.server.ts: its meta.finish, each shot's own place; a film made without one is cut as before)
+  await finishFilm(outPath, finishOf(film.meta, parts.map((p) => p.shot)), { clips: parts.map((p) => p.path), soft, hard, captions: captionStyleOf(film.meta.captions, "off") !== "off" });
   const style = captionStyleOf(film.meta.captions, "off");
   if (style === "off") return "off";
   const lang = (await db.shop.findFirst({ where: { id: shopId }, select: { contentLang: true } }))?.contentLang;
