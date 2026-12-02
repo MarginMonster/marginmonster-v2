@@ -193,7 +193,8 @@ test("B · wired: only a horror film's standing figure, never at the cloth; thre
   const src = read("app/lib/film-dialogue.server.ts");
   // (repair, 2026-12-02: its wall test as the reveal's own picture and clip make it — never a face in a wall seen from behind)
   assert.match(src, /const towardOn = !!askOne && revealTowardOn\(\) && grammar\.restraint && !plain && !cloth && !tent && !!spkA && !!spkB && revealPart\(eventAt\(i\), \{ creature: creatureRef \|\| revealSeen, outdoors, cloth: false \}\) === "figure";/);
-  assert.match(src, /if \(revealedToward\) playRules = towardClipNotes\(playRules, \{ stay: REVEAL_STAY, react: REVEAL_REACT \}\);/);
+  // (round 6's repair: …and turned away in its clip when its picture is — `away`, behind ACTED_REVEAL_FACING)
+  assert.ok(src.includes("if (revealedToward) playRules = towardClipNotes(playRules, { stay: REVEAL_STAY, react: REVEAL_REACT, ...(revealFacingOn() && revealFacing(eventAt(i)) ? { away: true } : {}) });"));
 });
 
 test("D · a thing in hand, named; read once; said to a later clip in the same place", () => {

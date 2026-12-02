@@ -299,7 +299,8 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   // (worked out a little earlier since the fourth film's review, beside the solo STRETCH — the same call, the same films)
   assert.ok(eng.includes("const soloWhole: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon && !castHasCreature") && eng.includes("const soloBy: Record<string, string> = soloWhole;"));
   assert.ok(eng.includes("if (soloBy[locKey]) {") && eng.includes("delete soloBy[locKey];") && eng.includes("await ckpt({ ckSoloMasters: JSON.stringify(soloMasters) });"));
-  assert.ok(eng.includes("const soloSpoken = !!soloName && !silent && !!speaker && !single;") && eng.includes("if (soloSpoken) single = false;\n    if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"));
+  assert.ok(eng.includes("const soloSpoken = !!soloName && !silent && !!speaker && !single;") && eng.includes("if (soloSpoken) single = false;\n    const twoBefore = twoFrame;\n    if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"));
+  // (the frame before it is kept for a sighting that lost one of the two — round 6, tests/acted-round6-picture.test.ts)
   assert.ok(eng.includes("faceNoteOf(soloName && !(\"tone\" in o) ? { ...o, speaker: soloName, other: \"\" } : o)"), "a wordless shot there names only the one who is there");
   assert.ok(eng.includes("const otherName = soloName ? \"\" : ") && eng.includes("const otherOf = soloName ? \"\" : "));
   assert.ok(eng.includes("console.log(`[testmovie] a SOLO place — "));

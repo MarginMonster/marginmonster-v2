@@ -23,7 +23,7 @@
  *  D · A SINGLE WITH SOMEBODY AT ITS EDGE has that edge cut off — a closer frame of the same picture, the speaker's side
  *      kept — and is looked at again for one face before it is drawn again (edgeTrimCrop). `ACTED_EDGE_TRIM=off`: drawn
  *      again, then dropped, as before. */
-import { HEAD_CROP, type IdentityRead } from "./acted-grammar.ts";
+import { HEAD_CROP, identityDiffs, parseIdentityRead, type IdentityRead } from "./acted-grammar.ts";
 import { SEATED_NOTE, STANDS_NOTE, clipEvent, stagedTwoShot } from "./acted-staging.ts";
 
 const one = (s: unknown): string => (typeof s === "string" ? s : "").replace(/\s+/g, " ").trim();
@@ -119,14 +119,15 @@ export function splitWhoElse(scene: string | null | undefined): { scene: string;
 /** WHO SOMEBODY IS, IN SHORT — their portrait's read facts (acted-grammar.ts → IdentityRead) as a place's picture is told
  *  them on its FIRST draw: "JAMAL: short dark hair; a full beard and moustache, never shaved." "" when nothing is known.
  *  (A MEDIUM length gives no length word, as identityWords: VALENTINA's waves read MEDIUM in her photo, LONG in a frame.) */
-export function identityShort(name: string, held: IdentityRead | null | undefined): string {
+export function identityShort(name: string, held: IdentityRead | null | undefined, /** THE STORY'S OWN WORDS RESTYLE THIS ONE'S HAIR (round 6, fix 4 — acted-grammar.ts → storyRestyles of heldOwnWords): nothing is said of how it is worn, loose or tied. Unset: as before. */ restyled?: boolean): string {
   const n = one(name);
   if (!n || !held) return "";
   const parts: string[] = [];
   const len = held.length === "long" ? "long" : held.length === "short" ? "short" : "";
   const colour = held.colour === "dark" ? "dark" : held.colour === "light" ? "light" : held.colour === "grey" ? "grey" : "";
   const hair = [len, colour, "hair"].filter(Boolean).join(" ");
-  if (held.worn === "loose" && held.length !== "short") parts.push(`${hair} worn LOOSE and down, never tied back`);
+  if (restyled) { if (len || colour) parts.push(hair); }
+  else if (held.worn === "loose" && held.length !== "short") parts.push(`${hair} worn LOOSE and down, never tied back`);
   else if (held.worn === "tied") parts.push(`${hair} tied back`);
   else if (len || colour) parts.push(hair);
   const beard = held.beard === "full" ? (held.moustache && held.moustache !== "none" ? "a full beard and moustache" : "a full beard") : held.beard === "stubble" ? "stubble" : "";
@@ -136,8 +137,8 @@ export function identityShort(name: string, held: IdentityRead | null | undefine
   return parts.length ? `${n}: ${parts.join("; ")}.` : "";
 }
 /** …of the two of a place, as one line ("" when nothing is known of either). */
-export function factsShort(people: ReadonlyArray<{ name: string; held: IdentityRead | null | undefined }>): string {
-  const said = people.map((p) => identityShort(p.name, p.held)).filter(Boolean);
+export function factsShort(people: ReadonlyArray<{ name: string; held: IdentityRead | null | undefined; /** (round 6, fix 4: identityShort's `restyled`) */ restyled?: boolean }>): string {
+  const said = people.map((p) => identityShort(p.name, p.held, p.restyled)).filter(Boolean);
   return said.length ? `AS IN THEIR PHOTOS — ${said.join(" ")}` : "";
 }
 /** HOW THEY ARE HELD UP, IN SHORT (acted-staging.ts → postureNote's two notes); anything else as it is. */
@@ -544,11 +545,40 @@ export function revealSpot(moment: unknown): string {
   const s = m ? m[0].replace(/[\s,]+$/, "").slice(0, 120) : "";
   return s ? `${s[0].toLowerCase()}${s.slice(1)}` : "";
 }
-/** …and which way it faces, when the words say: "facing the wall" → its back half to us. */
-export function revealFacing(moment: unknown): string {
+/** …and which way it faces, when the words say: "facing the wall" → its back half to us. (Round 6, fix 8 — the eighth
+ *  film's last shot, "stands pressed flat to the wall, facing it", gave "" and the patient peeked out at the two, lit:
+ *  "pressed (flat) to / against the wall or the corner" and "…wall, facing it" now say the same — never "her back pressed
+ *  against the wall", which faces the room. `ACTED_REVEAL_FACING=off`: the round-2 words only.) */
+export const revealFacingOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_REVEAL_FACING);
+const TURNED_AWAY = "turned AWAY from the camera, its face to the wall: only the back of its head and its hair show, never its face";
+const PRESSED_TO_WALL = /\bpressed\s+(?:(?:flat|close|hard|tight)\s+)?(?:to|against|into)\s+(?:the|a|its|her|his)\s+(?:wall|corner)\b/i;
+const BACK_TO_WALL = /\b(?:back|backs|spine|shoulders?)\s+(?:(?:pressed|flat)\s+)?(?:to|against)\b|\b(?:back|backs|spine|shoulders?)\s+pressed\b/i;
+const WALL_FACING_IT = /\b(?:wall|corner)\s*,\s*facing\s+it\b/i;
+export function revealFacing(moment: unknown, env: Record<string, string | undefined> = process.env): string {
   const m = one(moment);
-  if (/\bfacing\s+(?:the|a|its)\s+(?:wall|corner)\b|\b(?:its|her|his)\s+back\s+(?:turned|to)\b|\bback\s+to\s+(?:us|the room|them)\b/i.test(m)) return "turned AWAY from the camera, its face to the wall: only the back of its head and its hair show, never its face";
+  if (/\bfacing\s+(?:the|a|its)\s+(?:wall|corner)\b|\b(?:its|her|his)\s+back\s+(?:turned|to)\b|\bback\s+to\s+(?:us|the room|them)\b/i.test(m)) return TURNED_AWAY;
+  if (revealFacingOn(env) && (WALL_FACING_IT.test(m) || (PRESSED_TO_WALL.test(m) && !BACK_TO_WALL.test(m)))) return TURNED_AWAY;
   return "";
+}
+/** A FAR, UNLIT FIGURE'S WORDS, without the clause that lights it ("…, her thin white hair catching the lamp's weak light"
+ *  — said beside "unlit, away from every lamp", the editor lit her by the lamp). Every other word as written. */
+const LIT_CLAUSE = /\b(?:catch(?:es|ing)?|lit\s+by|bathed\s+in|in\s+the\s+glow\s+of|glow(?:s|ing)?\s+in|gleam(?:s|ing)?\s+in|shin(?:es|ing)\s+in)\b[^,.;!?]*\b(?:light|lamp|lamplight|glow|moonlight|torchlight)\b/i;
+export function unlitMoment(moment: unknown): string {
+  const m = one(moment);
+  if (!LIT_CLAUSE.test(m)) return m;
+  return m.split(/(?<=[.!?])\s+/).map((s) => {
+    const stop = /[.!?]$/.test(s) ? s.slice(-1) : "";
+    const parts = s.replace(/[.!?]$/, "").split(/\s*,\s*/);
+    if (parts.length < 2) return s;
+    // (a lit clause goes from its start to the end of its light; what follows it — "as Valentina and Jamal freeze…" — stays)
+    const kept = [parts[0], ...parts.slice(1).map((p) => {
+      const hit = LIT_CLAUSE.exec(p);
+      if (!hit) return p;
+      const tail = p.slice((hit.index ?? 0) + hit[0].length).replace(/^\s+/, "");
+      return /^(?:as|while|when|until|and)\s/i.test(tail) ? tail : "";
+    }).filter(Boolean)];
+    return `${kept.join(", ").replace(/[\s,]+$/, "")}${stop}`;
+  }).join(" ");
 }
 /** The references of a reveal seen from behind the two, in this order (an absent one is not counted). */
 export function revealTowardRefs(o: { thing?: string | null; two?: string | null }): { thing: number; two: number } {
@@ -558,18 +588,19 @@ export function revealTowardRefs(o: { thing?: string | null; two?: string | null
 /** WHAT THE REVEAL IS ASKED, SEEN FROM BEHIND THE TWO. `thingRef` / `twoRef`: the number of the thing's picture and of the
  *  two's first picture among the references (0: not handed over — the editor that takes one picture). `thingKind` as
  *  acted-staging.ts → ThingRef. Never longer than `max`. */
-export function revealTowardPicture(o: { nameA: string; nameB: string; lookA?: string | null; lookB?: string | null; facts?: string | null; moment: string; twoRef?: number; thingRef?: number; thingKind?: "creature" | "figure" | "scene" | null; thingName?: string | null; thingLook?: string | null; outdoors?: boolean; max?: number }): string {
+export function revealTowardPicture(o: { nameA: string; nameB: string; lookA?: string | null; lookB?: string | null; facts?: string | null; moment: string; twoRef?: number; thingRef?: number; thingKind?: "creature" | "figure" | "scene" | null; thingName?: string | null; thingLook?: string | null; outdoors?: boolean; max?: number; /** the switches (round 6 — revealFacingOn); unset: the process's */ env?: Record<string, string | undefined> }): string {
   const a = one(o.nameA) || "the first of the two", b = one(o.nameB) || "the second of the two";
   const place = o.outdoors ? "this place" : "this room";
   const spot = revealSpot(o.moment) || (o.outdoors ? "at the darkest far edge of this place" : "in the darkest far corner of this room");
-  const facing = revealFacing(o.moment);
+  const facing = revealFacing(o.moment, o.env);
   const look = (n: string, l: string | null | undefined): string => { const w = one(l).replace(/["“”]/g, "'").slice(0, 150); return w ? `${n} — ${w}` : n; };
   const who = o.thingRef
     ? o.thingKind === "creature" ? `the creature in reference image ${o.thingRef} — that exact creature (its look, never its pose), nothing else of that picture`
     : o.thingKind === "scene" ? `the far-off figure in reference image ${o.thingRef} — that exact figure, the same hair and clothes (its look, never its pose); never the two people in that picture, nothing else of it`
     : `the figure in reference image ${o.thingRef} — that exact figure, the same hair and clothes (its look, never its pose), nothing else of that picture`
     : one(o.thingLook) ? `${one(o.thingName) || "the figure"}: ${one(o.thingLook).replace(/["“”]/g, "'").slice(0, 160)}` : one(o.thingName) || "a figure";
-  const moment = clipEvent(o.moment, 260).replace(/["“”]/g, "'").replace(/[\s.;,]+$/, "");
+  // (round 6, fix 8: the figure is unlit, far off — the clause that lights it is not said: unlitMoment)
+  const moment = clipEvent(revealFacingOn(o.env) ? unlitMoment(o.moment) : o.moment, 260).replace(/["“”]/g, "'").replace(/[\s.;,]+$/, "");
   const parts = (withMoment: boolean, withLooks: boolean): string => [
     `A NEW CAMERA ANGLE ON THE VERY NEXT INSTANT of a live-action horror film. Reference image 1 is ${place} a moment ago: the same place — its walls, floor, furniture, lamp and light — now seen from a new camera position.`,
     `THE CAMERA IS BEHIND ${a} AND ${b}, at their shoulder height, a few steps behind them, a WIDE frame with the whole of ${place} beyond them in view: in the FOREGROUND, large, sharp and dark against ${place}, are the two of them seen from BEHIND — the backs of their heads and their shoulders, at most the edge of a cheek in profile — frozen where they stand, both turned toward the far dark part of ${place}, staring into it.`,
@@ -588,10 +619,17 @@ export function revealTowardPicture(o: { nameA: string; nameB: string; lookA?: s
  *  toward it. Those sentences are said as the picture is. */
 export const TOWARD_STAY = "Both of them stay where they are in the foreground, seen from behind, frozen, facing it — neither turns to the camera.";
 export const TOWARD_REACT = "Both of them FREEZE where they stand, staring at it — whatever their hands were doing stops dead; nobody screams, nobody runs, nobody turns to the camera.";
-export function towardClipNotes<T extends { look: string; lookTight: string; lookShort: string }>(notes: T, said: { stay: string; react: string }): T {
-  const fix = (s: string): string => s.split(said.stay).join(TOWARD_STAY).split(said.react).join(TOWARD_REACT).replace(/\bIn the dark behind them stands\b/g, "Far beyond them, in the darkest part of the place, stands");
+export function towardClipNotes<T extends { look: string; lookTight: string; lookShort: string }>(notes: T, said: { stay: string; react: string; /** its picture turned it AWAY (revealFacing — the repair of round 6): its clip says so too, and it does not move */ away?: boolean }): T {
+  const turned = (s: string): string => (said.away ? s.replace(REVEAL_FACE_LIT, REVEAL_TURNED_AWAY).replace(REVEAL_HEAD_TILTS, "It does not move at all.") : s);
+  const fix = (s: string): string => turned(s.split(said.stay).join(TOWARD_STAY).split(said.react).join(TOWARD_REACT).replace(/\bIn the dark behind them stands\b/g, "Far beyond them, in the darkest part of the place, stands"));
   return { ...notes, look: fix(notes.look), lookTight: fix(notes.lookTight), lookShort: fix(notes.lookShort) };
 }
+/** (THE REVEAL TURNED AWAY, IN ITS CLIP — the repair of round 6, fix 8: the eighth film's last picture had the patient's back to us,
+ *  and its clip still said "only the pale shape of its face in the light … it tilts slowly to one side" — told so, the engine
+ *  may turn her round to the two) */
+const REVEAL_FACE_LIT = /only the pale shape of its face in the light(?:, a little too high up)?\./g;
+const REVEAL_HEAD_TILTS = /Only its HEAD moves: it tilts slowly to one side\./g;
+export const REVEAL_TURNED_AWAY = "turned away from us, its face to the wall: only the back of its head and its hair show, and it never turns round.";
 
 /* ---- G · A HELD THING KEEPS ITS LOOK IN ITS PLACE ----
  * The seventh film: JAMAL stirs a brown paper cup at the nurses' station in shot 1; three shots later, in the same place,
@@ -676,4 +714,236 @@ export function namesVoicedSound(words: unknown, o: { wordless?: boolean } = {})
 const NON_VOICE_SOUND = /(?<![\p{L}])(?:knock\w*|bang\w*|slam\w*|thud\w*|thump\w*|crash\w*|creak\w*|clatter\w*|clang\w*|clank\w*|clunk\w*|rattl\w*|rings?|ringing|rang|buzz\w*|beep\w*|scrap(?:e|es|ed|ing)|scratch\w*|footsteps?|steps|click\w*|snap(?:s|ped|ping)?|tap(?:s|ped|ping)?|drip\w*|shatter\w*|smash\w*|crack(?:s|ed|ing|le|les|led|ling)?|boom\w*|rumbl\w*|alarm\w*|siren\w*|chime\w*|bells?|tick\w*|noise\w*|sounds?|sting|thunder\w*|gunshots?|shots? rings?|blast\w*|pound\w*|hammer\w*)(?![\p{L}])/iu;
 export function namesSound(words: unknown): boolean {
   return NON_VOICE_SOUND.test(String(words ?? ""));
+}
+
+/* ═══════════════════ THE EIGHTH FILM'S PICTURES (2026-12-02, "The Note Under Nine") — ROUND 6 ═══════════════════
+ * Looked at frame by frame: shot 12 over JAMAL's shoulder was an older stranger the log called "IS VALENTINA"; the
+ * sighting's take dropped VALENTINA inside its own 8 s and its last frame was handed on as "the last frame that had the
+ * two" — shot 5 then gave her line to a picture of JAMAL alone and her deed to the patient; the patient got up and left
+ * long before the story said so; VALENTINA's ponytail was read "loose" in the wide frame; the reveal's patient faced the
+ * two, lit, though the words had her pressed to the wall facing it; and the patient's portrait came with its own room.
+ * Pure helpers for film-dialogue.server.ts (tests/acted-round6-picture.test.ts); each behind its own switch.
+ *
+ *  I · WHOSE FACE IT IS — READ AND LOGGED ONLY (`ACTED_FACE_SAME=off`: not read). The face turned to us, cut out, beside
+ *      the CALM head, one strict question. Proven on new faces (proofs6/report-face-gate): no age gap separates a stranger
+ *      from the right face and the reader says NO to every real JAMAL — so it is NEVER a reason to draw again or to choose
+ *      a try; the answer is written in the log for the next film to be judged by.
+ *  J · WHO IS SEEN (whoSeenAsk / parseWhoSeen): are both of the two in a picture — and is the figure? Asked of the LAST
+ *      frame a take hands on, of a spoken shot's seed, of a deed's picture (`ACTED_SIGHT_HOLD`, `ACTED_SPEAKER_SEEN`).
+ *  K · THE HAIR, READ CLOSE (`ACTED_HAIR_CROP=off`): a wide frame's read called a ponytail "loose"; the same person cut
+ *      out (head and shoulders, half a head-width each side, never past the middle between the two) reads TIED.
+ *  L · THE FIGURE'S PORTRAIT ON NOTHING (`ACTED_FIGURE_PLAIN=off`): drawn on a plain backdrop and cut to the figure, so no
+ *      room of its own rides into the pictures it is handed to. */
+export const faceSameOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_FACE_SAME);
+export const sightHoldOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_SIGHT_HOLD);
+export const speakerSeenOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_SPEAKER_SEEN);
+/** A WORDLESS SHOT OF A HORROR FILM, AND A SIGHTING, KEEP THEIR TWO (acted-staging.ts → KEEP_TWO): the eighth film's shot 2
+ *  cut away inside its own take and VALENTINA was gone. `ACTED_KEEP_TWO=off`: only a film that is not horror, never a sighting. */
+export const keepTwoOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_KEEP_TWO);
+export const hairCropOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_HAIR_CROP);
+export const figurePlainOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_FIGURE_PLAIN);
+/** THE SIGHTING KEEPS ITS PLACE (the owner, 2026-12-02: the patient "appears inside an invented room … they look out of
+ *  place" — acted-staging.ts → sightingPicture `keepPlace`). `ACTED_SIGHT_PLACE=off`: the sighting's words as before. */
+export const sightPlaceOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_SIGHT_PLACE);
+// (fix 7's switch, ACTED_NAMED_FIGURE=old, is the writer's own: acted-grammar.ts → namedFigureOn — one switch for the page and the engine)
+/** A CAST ROW THAT IS THE SCRIPT'S OWN FIGURE (round 6, fix 7): no photo, no line of its own, and the name the script gives
+ *  its figure ("PATIENT" for "THE PATIENT IN BED NINE" — by the word a name goes by, as the engine keys names: the first
+ *  word that is not "the"). Such a row is never one of the film's people. */
+export function isFigureRow(row: { name?: string | null; faceUrl?: string | null }, o: { figure?: string | null; speakers?: ReadonlyArray<string | null | undefined> }): boolean {
+  const tok = (n: unknown): string => { const w = one(n).toLowerCase().split(/[\s,]+/).filter(Boolean); return w.find((x) => x !== "the") || w[0] || ""; };
+  const k = tok(row.name), f = tok(o.figure);
+  return !row.faceUrl && !!k && !!f && k === f && !(o.speakers || []).some((s) => tok(s) === k);
+}
+
+/* ---- I · WHOSE FACE IT IS ---- */
+
+/** THE QUESTION, word for word as it was tried (diag8/fault2 "final-jamal"; proofs6/face-same-holdout: 16 answers of 16
+ *  ended on its three fixed lines). The LEFT side is the face cut out of the film's picture; the RIGHT, the actor's calm head. */
+export const FACE_SAME_ASK = "This image holds TWO face pictures side by side, divided by a white bar: LEFT and RIGHT. The RIGHT one is an actor's own portrait photo. The LEFT one is a frame from a film that is meant to show THAT SAME ACTOR. Light, expression, make-up, hairstyle, clothes and camera angle may all differ — ignore them. Judge only the FACE: its shape and jawline, the eyes and brows, the nose (bridge and width), the mouth and lips, the cheekbones, and the apparent age. First write, for LEFT and for RIGHT, in a few words each: apparent age in years, face shape, eyes and brows, nose, mouth. Then say what differs. Answer NO if the LEFT face would be taken by a viewer for a DIFFERENT person — another actor who merely shares the hair colour and skin tone, or one who looks clearly older or younger (more than about eight years) — and YES only if a viewer would accept it as the same actor. End with EXACTLY these three lines and nothing after them:\nLEFT AGE: one whole number of years\nRIGHT AGE: one whole number of years\nSAME: YES or NO";
+export type FaceSame = { same: boolean; ageLeft: number | null; ageRight: number | null };
+/** Its fixed lines (the last of each, the prose before them aside); null when there is no SAME line. */
+export function parseFaceSame(text: unknown): FaceSame | null {
+  let same: boolean | null = null, ageLeft: number | null = null, ageRight: number | null = null;
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const l = raw.replace(/[*_`#>]+/g, " ").trim().toUpperCase();
+    const s = /^SAME\s*[:=–—-]\s*(YES|NO)\b/.exec(l);
+    if (s) same = s[1] === "YES";
+    const a = /^(LEFT|RIGHT)\s+AGE\s*[:=–—-]\s*~?\s*(\d{1,3})\b/.exec(l);
+    if (a) { if (a[1] === "LEFT") ageLeft = Number(a[2]); else ageRight = Number(a[2]); }
+  }
+  return same === null ? null : { same, ageLeft, ageRight };
+}
+/** What the log says of one read — never a verdict: nothing is drawn again or chosen on it. */
+export function faceSameLine(r: FaceSame | null | undefined, o: { who: string; what: string; calm: boolean }): string {
+  const ref = `${one(o.who)}'s ${o.calm ? "CALM head" : "portrait head"}`;
+  if (!r) return `face read — the ${o.what}'s face beside ${ref}: could not be read (LOG ONLY)`;
+  const ages = r.ageLeft != null && r.ageRight != null ? ` (ages ${r.ageLeft} vs ${r.ageRight}, ${Math.abs(r.ageLeft - r.ageRight)} apart)` : "";
+  return `face read — the ${o.what}'s face beside ${ref}: ${r.same ? "the SAME person" : "NOT the same person"}${ages} — LOG ONLY: nothing is drawn again or chosen on it (the reader says NO to the right JAMAL too)`;
+}
+/** WHERE THE FACE TURNED TO US IS, in one film frame (a single, an over-the-shoulder) — four numbers. Not yet tried on the
+ *  reader: a box that cannot be read, or makes no sense, is no read (logged). */
+export const FACE_TOWARD_BOX_ASK =
+  "This is a frame of a film. Find the face of the ONE person who FACES the camera — never anyone seen from behind, or only as a shoulder or the back of a head at the edge of the frame. Say where that person's HEAD is, in percent of the picture: 0 is the top edge (or the left edge), 100 the bottom edge (or the right edge). The head is the hair and the face only — never a hand or an arm, even one raised to the head. Answer in EXACTLY 4 lines, each the label, a colon and ONE whole number, nothing else:\nHAIR TOP: the highest point of their hair or head\nCHIN: the lowest point of their chin — or of the beard, when there is one\nLEFT: the leftmost point of their hair or head\nRIGHT: the rightmost point of their hair or head";
+/** a box's four numbers off `prefix`ed lines ("" one face; "LEFT " / "RIGHT " a two-person read) — loose limits: a head
+ *  in a wide frame is 13–35 points tall (proofs6/report-hair-crop) */
+function boxLines(text: unknown, prefix: "" | "LEFT" | "RIGHT"): FaceBox | null {
+  const got: Partial<FaceBox> = {};
+  const keys: Record<string, keyof FaceBox> = { "HAIR TOP": "top", TOP: "top", CHIN: "chin", LEFT: "left", "FAR LEFT": "left", RIGHT: "right", "FAR RIGHT": "right" };
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const l = raw.replace(/[*_`#>]+/g, " ").replace(/^[\s\-•\d.)]+(?=[A-Z])/i, "").trim().toUpperCase();
+    const m = (prefix ? new RegExp(`^${prefix}\\s+(HAIR\\s+TOP|TOP|CHIN|FAR\\s+LEFT|FAR\\s+RIGHT)\\s*[:=–—-]\\s*(\\d{1,3}(?:\\.\\d+)?)`) : /^(HAIR\s+TOP|TOP|CHIN|LEFT|RIGHT)\s*[:=–—-]\s*(\d{1,3}(?:\.\d+)?)/).exec(l);
+    const k = m ? keys[m[1].replace(/\s+/g, " ")] : undefined;
+    if (k && !(k in got)) got[k] = Number(m![2]);
+  }
+  const { top, chin, left, right } = got;
+  if ([top, chin, left, right].some((v) => typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 100)) return null;
+  if (chin! - top! < 3 || right! - left! < 2) return null;
+  return { top: top!, chin: chin!, left: left!, right: right! };
+}
+export function parseFaceTowardBox(text: unknown): FaceBox | null {
+  return boxLines(text, "");
+}
+/** WHERE EACH OF THE TWO HEADS IS, in one look (proofs6/crop-read — its wording; parsed on 5 pictures of 5). */
+export const FACES_BOX_ASK =
+  "Two people are the main subject of this picture: one on the LEFT of the frame and one on the RIGHT. Say where EACH one's HEAD is, in percent of the picture: 0 is the top edge (or the left edge), 100 the bottom edge (or the right edge). The head is the hair and the face only — never a hand or an arm, even one raised on or over the head, and never the other person. Answer in EXACTLY 8 lines, each the label, a colon and ONE whole number, nothing else — first the 4 lines for the person on the LEFT of the frame, then the same 4 for the person on the RIGHT:\nLEFT HAIR TOP: the highest point of their hair or head\nLEFT CHIN: the lowest point of their chin — or of the beard, when there is one\nLEFT FAR LEFT: the leftmost point of their hair or head\nLEFT FAR RIGHT: the rightmost point of their hair or head\nRIGHT HAIR TOP: (the same, for the person on the RIGHT)\nRIGHT CHIN: (the same)\nRIGHT FAR LEFT: (the same)\nRIGHT FAR RIGHT: (the same)";
+/** { left, right } — a side null when its numbers are missing or make no sense; both null when the two sides cross. */
+export function parseFacesBox(text: unknown): { left: FaceBox | null; right: FaceBox | null } {
+  const L = boxLines(text, "LEFT"), R = boxLines(text, "RIGHT");
+  if (L && R && (L.left + L.right) / 2 >= (R.left + R.right) / 2) return { left: null, right: null };
+  return { left: L, right: R };
+}
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+/** ffmpeg's crop of [x0, x1] × [y0, y1] (fractions), each number taken DOWN to three places — never past the picture's edge */
+const cropIn = (x0: number, y0: number, x1: number, y1: number): string => {
+  const d = (n: number): number => Math.floor(n * 1000 + 1e-9) / 1000;
+  const x = d(x0), y = d(y0);
+  return `crop=iw*${d(x1 - x)}:ih*${d(y1 - y)}:iw*${x}:ih*${y}`;
+};
+/** THE FACE, CUT OUT for the face read: the head the box gives, a little more each side (the reader's boxes run loose). */
+export function faceCropOf(b: FaceBox | null | undefined): string | null {
+  if (!b) return null;
+  const w = (b.right - b.left) / 100, h = (b.chin - b.top) / 100;
+  const x0 = clamp01(b.left / 100 - 0.15 * w), x1 = clamp01(b.right / 100 + 0.15 * w);
+  const y0 = clamp01(b.top / 100 - 0.1 * h), y1 = clamp01(b.chin / 100 + 0.1 * h);
+  return x1 - x0 > 0.01 && y1 - y0 > 0.01 ? cropIn(x0, y0, x1, y1) : null;
+}
+/** ONE OF THE TWO, HEAD AND SHOULDERS (the hair read close — proofs6/report-hair-crop's tighter cut, 8 of 10 crops one
+ *  person): 0.15 of the head's height above it, two head-heights below the chin, HALF a head-width each side — never past
+ *  the middle between the two heads' centres. null: no box for that side. */
+export function bustCropOf(boxes: { left: FaceBox | null; right: FaceBox | null }, side: "left" | "right"): string | null {
+  const b = boxes[side];
+  if (!b) return null;
+  const hw = (b.right - b.left) / 100, hh = (b.chin - b.top) / 100;
+  let x0 = clamp01(b.left / 100 - 0.5 * hw), x1 = clamp01(b.right / 100 + 0.5 * hw);
+  const other = boxes[side === "left" ? "right" : "left"];
+  if (other) {
+    const mid = ((b.left + b.right) / 2 + (other.left + other.right) / 2) / 200;
+    if (side === "left") x1 = Math.min(x1, mid); else x0 = Math.max(x0, mid);
+  }
+  const y0 = clamp01(b.top / 100 - 0.15 * hh), y1 = clamp01(b.chin / 100 + 2 * hh);
+  return x1 - x0 > 0.01 && y1 - y0 > 0.01 ? cropIn(x0, y0, x1, y1) : null;
+}
+/** ffmpeg -filter_complex of the face read's one image: input 0 (the picture) cut to the face, input 1 (the head), each
+ *  512 high, a 20-pixel white bar between — how the proof's side-by-sides were made. */
+export function faceSameFilter(crop: string): string {
+  return `[0]${crop},scale=-2:512,setsar=1,pad=iw+20:512:0:0:white[l];[1]scale=-2:512,setsar=1[r];[l][r]hstack=inputs=2`;
+}
+
+/* ---- J · WHO IS SEEN ---- */
+
+/** The engine's own "are both of them in it" question (film-dialogue.server.ts, the wordless shot's last frame) — word for
+ *  word when no figure is asked about; with one, a second fixed line: is the figure anywhere in the picture. */
+export function whoSeenAsk(o: { a: string; b: string; figure?: string | null }): string {
+  const lead = `Person A is: ${one(o.a)}. Person B is: ${one(o.b)}.`;
+  const f = one(o.figure).replace(/["“”]/g, "'").slice(0, 220);
+  if (!f) return `${lead} Are BOTH of them clearly visible in this image, each with their face in view? Answer YES or NO and nothing else.`;
+  return `${lead} Answer TWO questions about this image, in EXACTLY 2 lines, each the label, a colon and YES or NO, nothing else:\nBOTH: are BOTH of them clearly visible, each with their face in view?\nFIGURE: is ${f} anywhere in the picture — however small and far off, down a hall or through a door, sitting or standing?`;
+}
+export type WhoSeen = { both: boolean | null; figure: boolean | null };
+/** Its answer: the BOTH and FIGURE lines, or a bare YES / NO for "both" (the one-question form). null: nothing readable. */
+export function parseWhoSeen(text: unknown): WhoSeen | null {
+  let both: boolean | null = null, figure: boolean | null = null;
+  const t = String(text ?? "");
+  for (const raw of t.split(/\r?\n/)) {
+    const l = raw.replace(/[*_`#>]+/g, " ").trim().toUpperCase();
+    const m = /^(BOTH|FIGURE)\s*[:=–—-]\s*(YES|NO)\b/.exec(l);
+    if (m) { if (m[1] === "BOTH") both = m[2] === "YES"; else figure = m[2] === "YES"; }
+  }
+  if (both === null && figure === null) {
+    const bare = /^\s*[*_`]*\s*(YES|NO)\b/i.exec(t);
+    if (bare) both = bare[1].toUpperCase() === "YES";
+  }
+  return both === null && figure === null ? null : { both, figure };
+}
+/** Both of the two are in it — unless the read plainly said NO (a read that cannot be made never costs a shot). */
+export const bothSeen = (r: WhoSeen | null | undefined): boolean => !r || r.both !== false;
+
+/* ---- K · THE HAIR, READ CLOSE ---- */
+
+/** The read of the cut-out (proofs6/crop-read: 3 loose three-quarter views read LOOSE and not gathered; the ponytail at
+ *  3.2 s read TIED and gathered 4 times of 4) — identityAsk's lines with HAIR GATHERED asked before HAIR WORN, and LOOSE
+ *  told so that a hanging ponytail is not it. Asked of the cut-out only, never of a whole frame. */
+export const HAIR_CROP_ASK = "Look at the ONE person in this picture. Answer in EXACTLY 7 lines, each one the label below, a colon and ONE of the words offered for it — nothing else, no other words:\nMOUSTACHE: NONE, STUBBLE or FULL (hair on the upper lip)\nBEARD: NONE, STUBBLE or FULL (hair on the chin, the jaw and the cheeks)\nGLASSES: YES or NO (glasses worn on the face)\nHAIR LENGTH: SHORT (above the chin), MEDIUM (from the chin to the shoulders) or LONG (past the shoulders)\nHAIR GATHERED: YES or NO. YES when ANY of the hair is pulled back and gathered behind or on top of the head (a ponytail, a bun, a clip, a braid), however little of it shows: seen from the side or three-quarters, hair lying smooth from the hairline back to a tail or a knot behind the head or at the nape is YES. NO only when the hair falls free around the face and over the shoulders or down the back, or is too short to gather\nHAIR WORN: LOOSE (falling free around the face and over the shoulders, not gathered), TIED (pulled back or up: a ponytail, a bun, a braid) or SHORT (too short to tie)\nHAIR COLOUR: DARK (black or dark brown), LIGHT (blonde, red or light brown) or GREY (grey or white)\nJudge only what is SEEN, never the expression, the pose or the light. Long hair pulled back behind the head is TIED, even when the tie itself is hidden. Stubble is a short shadow of hair; a beard or a moustache that is plainly grown is FULL.";
+export type CropRead = IdentityRead & { gathered?: "yes" | "no" };
+export function parseHairCrop(text: unknown): CropRead | null {
+  const base = parseIdentityRead(text) as CropRead | null;
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const m = /^HAIR\s+GATHERED\s*[:=–—-]\s*([A-Z]+)/.exec(raw.replace(/[*_`#>]+/g, " ").replace(/^[\s\-•\d.)]+/, "").toUpperCase());
+    const v = m ? (m[1] === "YES" ? "yes" : m[1] === "NO" ? "no" : undefined) : undefined;
+    if (v) return { ...(base || {}), gathered: v };
+  }
+  return base;
+}
+/** Is the close read wanted for this person: their portrait reads hair worn LOOSE, and not SHORT (what a ponytail hides) — a
+ *  length its two reads disagreed on (agreedRead drops it: VALENTINA's waves read medium once and long once) is no reason to
+ *  skip it (the repair of round 6). */
+export const hairCropWanted = (held: IdentityRead | null | undefined): boolean => !!held && held.worn === "loose" && held.length !== "short";
+/** WHAT THE CLOSE READ FINDS NOT AS THE PORTRAIT — the engine's compare with hair on, and: held LOOSE against a cut-out
+ *  either line of which says gathered. */
+export function hairCropDiffs(held: IdentityRead | null | undefined, seen: CropRead | null | undefined): string[] {
+  const out = identityDiffs(held, seen, { hair: true });
+  if (held && seen && !out.includes("hair worn") && held.worn === "loose" && (seen.worn === "tied" || seen.gathered === "yes") && seen.worn !== "short") out.push("hair worn");
+  return out;
+}
+/** WHICH SIDE EACH OF THE TWO IS ON, as the pair read has it (the way round with fewer differences — identityPairDiffs's own
+ *  choice); null when both ways differ alike (it cannot be told). */
+export function pairSides(left: IdentityRead | null | undefined, right: IdentityRead | null | undefined, a: IdentityRead | null | undefined, b: IdentityRead | null | undefined, o: { hair?: boolean } = {}): "a-left" | "a-right" | null {
+  if (!left || !right || !a || !b) return null;
+  const n1 = identityDiffs(a, left, o).length + identityDiffs(b, right, o).length;
+  const n2 = identityDiffs(a, right, o).length + identityDiffs(b, left, o).length;
+  return n1 === n2 ? null : n1 < n2 ? "a-left" : "a-right";
+}
+
+/* ---- L · THE FIGURE'S PORTRAIT ON NOTHING ---- */
+
+/** Said LAST, after the format's look line ("dark … at night", which won: the patient's portrait came in a dark room with a
+ *  rainy window, a desk lamp and a nightstand — and that room rode into the sighting with her; proofs6/report-figure-misc). */
+export const PLAIN_BACKDROP = "THE BACKGROUND IS EMPTY, whatever the look above says: this one figure stands alone against a plain, flat, even grey studio backdrop — no room, no wall, no window, no door, no bed, no furniture, no lamp and nothing else behind or around them; lit evenly enough that the whole figure, head to feet, is clearly seen.";
+export function onPlainBackdrop(prompt: string): string {
+  const p = one(prompt);
+  return p ? `${p} ${PLAIN_BACKDROP}` : p;
+}
+/** WHERE THE WHOLE FIGURE IS in its portrait — one read, four numbers; the portrait is then cut to it. */
+export const FIGURE_BOX_ASK = "This is a full-length portrait of ONE figure. Say where the WHOLE figure is, in percent of the picture: 0 is the top edge (or the left edge), 100 the bottom edge (or the right edge) — from the top of the head or hair to the lowest point of the feet or the clothes, and from the leftmost to the rightmost point of the body, the arms or the clothes. Answer in EXACTLY 4 lines, each the label, a colon and ONE whole number, nothing else:\nTOP: the highest point of the figure\nBOTTOM: the lowest point of the figure\nLEFT: the leftmost point of the figure\nRIGHT: the rightmost point of the figure";
+export type FigureBox = { top: number; bottom: number; left: number; right: number };
+export function parseFigureBox(text: unknown): FigureBox | null {
+  const got: Partial<FigureBox> = {};
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const m = /^(TOP|BOTTOM|LEFT|RIGHT)\s*[:=–—-]\s*(\d{1,3}(?:\.\d+)?)/.exec(raw.replace(/[*_`#>]+/g, " ").replace(/^[\s\-•\d.)]+(?=[A-Z])/i, "").trim().toUpperCase());
+    const k = m ? (m[1].toLowerCase() as keyof FigureBox) : undefined;
+    if (k && !(k in got)) got[k] = Number(m![2]);
+  }
+  const { top, bottom, left, right } = got;
+  if ([top, bottom, left, right].some((v) => typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 100)) return null;
+  if (bottom! - top! < 30 || right! - left! < 8) return null;
+  return { top: top!, bottom: bottom!, left: left!, right: right! };
+}
+/** …the cut: the figure and a narrow margin (3% of the picture above and below, 6% each side) — null: nothing worth cutting
+ *  (it already fills the picture). */
+export function figureCropOf(b: FigureBox | null | undefined): string | null {
+  if (!b) return null;
+  const x0 = clamp01(b.left / 100 - 0.06), x1 = clamp01(b.right / 100 + 0.06);
+  const y0 = clamp01(b.top / 100 - 0.03), y1 = clamp01(b.bottom / 100 + 0.03);
+  if (x1 - x0 > 0.9 && y1 - y0 > 0.9) return null;
+  return cropIn(x0, y0, x1, y1);
 }

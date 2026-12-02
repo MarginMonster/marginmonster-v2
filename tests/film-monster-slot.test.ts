@@ -277,9 +277,10 @@ test("after a script: the row shows the film's thing — the monster picked, or 
   assert.ok(row.includes(`<span className="mm-thing-err" role="status">{t("It wouldn't draw just now — the film draws it when it's made.")}</span>`));
   // the threat is the row's — never a talking row with a voice, never one of "1/2 cast"
   assert.ok(ui.includes("const entries = (Array.isArray(tr2.cast) ? tr2.cast : []).filter((entry) => entry !== thingEntry).slice(0, 8);"));
-  assert.ok(ui.includes("const thingEntry = monsterOn && !narrated ? scriptThing(tr2, pickedMonster?.name)?.entry : undefined;"));
+  // (round 6: …and the figure the script NAMES first, by the loader's switch — tests/acted-round6-writer.test.ts)
+  assert.ok(ui.includes("const thingEntry = monsterOn && !narrated ? scriptThing(tr2, pickedMonster?.name, null, undefined, d.namedFigure && { stars: pickedStars.map((r) => r.name) })?.entry : undefined;"));
   // (with the idea and the cast's people, as the film is given them — so a thing with no cast line is found too)
-  assert.ok(state.includes("const storyThing = monsterOn && !narrated && !pickedMonster && treatment ? scriptThing(treatment, null, topic, cast.map((c) => c.name)) : null;"));
+  assert.ok(state.includes("const storyThing = monsterOn && !narrated && !pickedMonster && treatment ? scriptThing(treatment, null, topic, cast.map((c) => c.name), d.namedFigure && { stars: pickedStars.map((r) => r.name) }) : null;"));
 });
 
 test("\"See it · free\": ONE new intent beside the portrait intent — free, guarded like the page's other stills, on the engine's own recipe", () => {
@@ -299,7 +300,9 @@ test("\"See it · free\": ONE new intent beside the portrait intent — free, gu
   assert.ok(intent.includes('if (tmpl.key !== "horror" || !castEntry(threatEntry).name) return json('));
   // THE ENGINE'S OWN RECIPE — S7's threatPortrait — on the told stories' ladder, tall; no second recipe here
   assert.ok(intent.includes('const { threatPortrait } = await import("../lib/acted-staging");'));
-  assert.ok(intent.includes("const prompt = threatPortrait(threatEntry, tmpl.sceneHint);"));
+  // (round 6's repair: on a plain backdrop, as the engine draws the script's own figure — ACTED_FIGURE_PLAIN=off: threatPortrait's words alone)
+  assert.ok(intent.includes("const base = threatPortrait(threatEntry, tmpl.sceneHint);"));
+  assert.ok(intent.includes("const prompt = figurePlainOn() && !/this ONE creature alone/.test(base) ? onPlainBackdrop(base) : base;"));
   assert.ok(intent.includes("for (const model of pic.STORY_LADDER) {"));
   assert.ok(intent.includes("pic.storyPictureInput(model, { prompt, refs: [], aspect: pic.PORTRAIT_ASPECT })"));
   assert.ok(!/A (clean|realistic)[^"]*portrait/.test(intent), "no portrait words of its own");

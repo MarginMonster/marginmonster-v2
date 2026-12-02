@@ -102,7 +102,8 @@ test("the writer is told one may go off alone only in a film the engine films th
   assert.equal(namedFigure({ figure: "RAJ", cast, speakers: ["OMAR", "VALENTINA", "RAJ"] }), null);
   assert.equal(namedFigure({ figure: "the old patient in bed nine", cast, speakers: ["OMAR", "VALENTINA", "RAJ"] })?.entry, cast[3]);
   const film = read("app/lib/film-dialogue.server.ts");
-  assert.ok(film.includes("namedFigure({ figure: figureSaid, cast: treatment.cast, speakers: [spkA, spkB, ...allSpeakers, ...peopleNames] })"));
+  // (…the people with a PHOTO — round 6, fix 7: a faceless row of the script's own figure never hides it; ACTED_NAMED_FIGURE=old: as before)
+  assert.ok(film.includes("namedFigure({ figure: figureSaid, cast: treatment.cast, speakers: namedFigureOn() ? [spkA, spkB, ...allSpeakers, ...castActors.filter((c) => c.role !== \"threat\" && !!c.faceUrl).map((c) => c.name)] : [spkA, spkB, ...allSpeakers, ...peopleNames] })"));
 });
 
 test("the far reveal is ONE build — the reveal's own: coherent, inside what both editors read, a chosen creature too", () => {

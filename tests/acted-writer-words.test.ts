@@ -348,7 +348,8 @@ test("W3: the writer is told, and the engine holds it in the existing rewrite �
   for (const must of ["A VOICE NOBODY SEES IS NEVER IN A CAST MEMBER'S MOUTH", "REPEATS a fragment of it as reported speech", "\"He says I'm touching my headphones. Right now.\"", "the shot has NO line — a \"react\" or a \"hold\"", "No VISUAL has a voice or a caller speaking."]) assert.ok(UNSEEN_VOICE.includes(must), must);
   assert.equal(unseenVoiceOn({ ACTED_UNSEEN_VOICE: "off" }), false);
   assert.equal(unseenVoiceOn({}), true);
-  assert.ok(engine.includes("const voices = unseenVoiceOn();") && engine.includes("region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}) });"));
+  // (…round 6's `once` rides the same call — tests/acted-round6-writer.test.ts)
+  assert.ok(engine.includes("const voices = unseenVoiceOn();") && engine.includes("region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}) });"));
   assert.ok(engine.includes("const unseenVoice = grammar.beats && unseenVoiceOn() ? UNSEEN_VOICE : \"\";"));
   // one held ask — no second one for voices
   assert.equal((engine.match(/name: "held_rewrite"/g) || []).length, 1);

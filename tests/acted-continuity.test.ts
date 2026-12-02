@@ -94,7 +94,8 @@ test("the engine: each place keeps its latest still of the two, and every fresh 
   assert.ok(eng.includes("const placeLeft = (i: number): string => (carryOn && i < scenesArr.length ? placeStillAt(placeLast[locKeyAt(i)], { i, arrived: arrivedAt(i), drawnAt: drawnAt(i) }) : \"\");"));
   assert.ok(eng.includes("const drawnAt = (i: number): number => { for (let j = i - 1; j >= arrivedAt(i); j--) if (changes[j]?.url || sightings[j]?.url) return j; return -1; };"), "the same span shownAt looks back over");
   // kept: the frame a shot OF THE TWO ended on — never a cut-in's, one alone, or a frame that lost one of them — and on the job
-  assert.ok(eng.includes("if (carryOn && master?.url && prevFrameUrl && !soloName && !runSolo && !single && !overShoulder && !twoLost) {\n      placeLast[locKeyAt(i)] = { url: prevFrameUrl, at: i };\n      await ckpt({ ckPlaceLast: JSON.stringify(placeLast) });"));
+  // (…nor a sighting's last frame — round 6, ACTED_SIGHT_HOLD: tests/acted-round6-picture.test.ts)
+  assert.ok(eng.includes("if (carryOn && master?.url && prevFrameUrl && !soloName && !runSolo && !single && !overShoulder && !twoLost && !(sightHold && sighted)) {\n      placeLast[locKeyAt(i)] = { url: prevFrameUrl, at: i };\n      await ckpt({ ckPlaceLast: JSON.stringify(placeLast) });"));
   assert.ok(eng.indexOf("placeLast[locKeyAt(i)] = { url: prevFrameUrl, at: i };") > eng.indexOf("if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"), "after the cut-in hands its frame back");
   assert.ok(eng.includes("if (!both) { twoLost = true; prevFrameUrl = (carryOn && i + 1 < scenesArr.length ? placeLeft(i + 1) || shownAt(i + 1) : \"\") || master.url; }"));
   assert.ok(eng.includes("placeStillsKept((await keptOnJob(\"ckPlaceLast\")) ?? null, { before: clips.length, onDisk })"), "a restart reads back only finished shots' stills");

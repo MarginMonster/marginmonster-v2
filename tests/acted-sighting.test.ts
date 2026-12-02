@@ -293,10 +293,12 @@ test("the engine: the thing's one picture before the first shot, the sighting's 
   assert.ok(eng.includes("|| threatFromWords({ visuals: scenesArr.map((s) => s.visual), said: scenesArr.map((s) => s.caption), idea: opts.topic, speakers: [spkA, spkB], cast: treatment.cast, names: peopleNames });"));
   // (every list of NAMES the staging reads is the film's people's — never its thing: "the woman in the lake" as a name made
   //  heardIn read "the", "in", "woman" and "lake" as names, and a voice from the water came out seen — monster row review)
-  assert.ok(eng.includes('const peopleNames = castActors.filter((c) => c.role !== "threat").map((c) => c.name);'));
+  // (…nor a faceless row that IS the script's own figure — round 6, fix 7: tests/acted-round6-picture.test.ts)
+  assert.ok(eng.includes('const peopleNames = castActors.filter((c) => c.role !== "threat" && !figureRow(c)).map((c) => c.name);'));
   assert.ok(!eng.includes("castActors.map((c) => c.name)"), "no list of names with the thing in it");
   assert.equal(heardIn("A voice calls their names softly from the water.", ["Mara", "Jonah"])?.unseen, true);
-  assert.ok(eng.includes("for (const model of kept ? [] : STORY_LADDER) {") && eng.includes("storyPictureInput(model, { prompt: plain ? figurePortrait(own.entry, tmpl.sceneHint) : threatPortrait(own.entry, tmpl.sceneHint), refs: [], aspect: PORTRAIT_ASPECT })"), "the told stories' portrait recipe and ladder");
+  // (…said on a plain backdrop where it is a person — round 6, fix 7, ACTED_FIGURE_PLAIN: tests/acted-round6-picture.test.ts)
+  assert.ok(eng.includes("for (const model of kept ? [] : STORY_LADDER) {") && eng.includes("const portraitAsk = plain ? figurePortrait(own.entry, tmpl.sceneHint) : threatPortrait(own.entry, tmpl.sceneHint);") && eng.includes("storyPictureInput(model, { prompt: onNothing ? onPlainBackdrop(portraitAsk) : portraitAsk, refs: [], aspect: PORTRAIT_ASPECT })"), "the told stories' portrait recipe and ladder");
   assert.ok(eng.includes("img = (await clothedOrDropped(drawn, PORTRAIT_ASPECT)) || \"\";"), "looked at for an unclothed figure");
   assert.ok(eng.includes("if (!kept) await ckpt({ ckThreat: JSON.stringify(threat) });"), "kept: a restarted film does not draw it twice");
   assert.ok(eng.includes("k.from === \"story\" && k.entry === own.entry && onDisk(k.img)"), "…and a kept one is only taken for the same thing, still on disk");
@@ -330,7 +332,9 @@ test("the engine: the thing's one picture before the first shot, the sighting's 
   assert.ok(eng.includes("if (i > 0 && !chained && (tr === \"location\" || revealed || !!sighted)) hardSeams.add(i);"));
   assert.ok(eng.includes("(tr === \"angle\" && !sighted) ? null : stagingOf(master);"));
   assert.ok(eng.includes("&& !implied && !revealed && !sighted ? heardIn("));
-  assert.equal(eng.split("sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name });").length - 1, 2, "said to a talking shot and to one nobody speaks in");
+  // (…with the sighted one HELD where its words give it no going — round 6, ACTED_SIGHT_HOLD: tests/acted-round6-picture.test.ts)
+  assert.equal(eng.split("sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name, ").length - 1, 2, "said to a talking shot and to one nobody speaks in");
+  assert.equal(eng.split("...(sightHoldOn() ? { hold: true } : {}) });").length - 1, 2);
   // what was seen stays seen: a new angle or a re-anchor in that place grows out of the place AS IT NOW IS
   assert.equal(eng.split("abs(prevFrameUrl || shownAt(i) || master.url)!, [faceFor(spkA), faceFor(spkB)]").length - 1, 2);
   // a place whose first scene has the thing in view is drawn with its picture; the first picture that showed it is kept

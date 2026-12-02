@@ -130,6 +130,8 @@ import { lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFo
 import { filmSeconds, grammarOn, lengthFitOn } from "../lib/acted-grammar";
 // (…and only where the engine fits the length at all: a photographed acted film with the beats — ACTED_STAGING=off, none)
 import { grammarFor } from "../lib/acted-grammar";
+// (round 6, the eighth film: the figure a script NAMES is its thing, never a talking row — scriptThing; ACTED_NAMED_FIGURE=old: as before)
+import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { priceWay } from "../lib/film-length";
 import { sungFilmMinutes } from "../lib/film-length";
@@ -352,6 +354,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     storyMotion: storyMotionOn(),
     // the script board's total is the ENGINE's own sum (acted-grammar.ts → filmSeconds) — ACTED_LENGTH_FIT=off: as it was
     lengthFit: grammarOn() && lengthFitOn() && grammarFor({ dialogue: true }).beats,
+    // the figure a script NAMES ("figure" + its own cast line) is the film's thing first (scriptThing) — ACTED_NAMED_FIGURE=old,
+    // or ACTED_GRAMMAR=off: found as before
+    namedFigure: grammarOn() && namedFigureOn(),
     defaultNarrator: (await import("../lib/narrated-story.server")).DEFAULT_NARRATOR,
   });
 };
@@ -772,7 +777,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const pic = await import("../lib/story-picture");
       const { repRun, persistRemote } = await import("../lib/image-generation.server");
       const { anthropicVision } = await import("../lib/anthropic.server");
-      const prompt = threatPortrait(threatEntry, tmpl.sceneHint);
+      // (…on a plain backdrop, as the engine draws the script's own figure — the repair of round 6: drawn here without it, the
+      //  patient came in a room of her own, was posted as the film's thing, and that room rode into the sighting. A creature
+      //  keeps its own recipe's plain dark wall. ACTED_FIGURE_PLAIN=off: as before. The engine's cut to the figure needs a
+      //  read and stays the engine's own.)
+      const { figurePlainOn, onPlainBackdrop } = await import("../lib/acted-picture");
+      const base = threatPortrait(threatEntry, tmpl.sceneHint);
+      const prompt = figurePlainOn() && !/this ONE creature alone/.test(base) ? onPlainBackdrop(base) : base;
       const bare = async (u: string) => {
         try { return pic.parseUnclothed(String((await anthropicVision(pic.unclothedPrompt(), [absOf(u)], { maxTokens: 120, model: "claude-sonnet-4-6" })) || "")); }
         catch { return { unclothed: false, who: "" }; } // (a look that cannot be made keeps the picture — as the engine's)
@@ -1385,8 +1396,14 @@ function castCardSummary(cast: Array<{ name: string; faceUrl: string | null }>) 
  *  else the maker's idea — acted-staging.ts → threatFromWords, as the film does since the ninth lake film, whose
  *  writer listed only the two who talk. Without it this row said "A monster we pick" with nothing to see, for the
  *  very film that drew its woman wrong. `idea` = the idea box, `names` = the cast's people, as the film is given.
- *  Such an entry is no line of the script's, so it never takes a talking row away.) */
-function scriptThing(tr: { scenes?: ReadonlyArray<{ visual?: string; caption?: string }>; cast?: ReadonlyArray<string> } | null | undefined, picked?: string | null, idea?: string | null, names?: ReadonlyArray<string>): { entry: string; name: string; look: string } | null {
+ *  Such an entry is no line of the script's, so it never takes a talking row away.)
+ *  (Round 6, the eighth film — `named` (the loader's namedFigure: ACTED_NAMED_FIGURE, ACTED_GRAMMAR): the figure the script
+ *  NAMES — its "figure" and that figure's own cast line (acted-grammar.ts → namedFigure, as the engine reads it) — is tried
+ *  FIRST. "THE PATIENT IN BED NINE, an old woman … who never speaks" was found by neither storyThreat nor threatFromWords, so
+ *  the Cast card posted her as a third TALKING row, PATIENT, with no face and an auto-picked voice, and the engine — finding a
+ *  cast member of that name — never drew her one portrait: shot 2's woman and shot 13's were two different women. `stars`:
+ *  the people the maker picked — never the figure, as the engine has it: one with a photo is a star.) */
+function scriptThing(tr: { scenes?: ReadonlyArray<{ visual?: string; caption?: string }>; cast?: ReadonlyArray<string>; figure?: string | null } | null | undefined, picked?: string | null, idea?: string | null, names?: ReadonlyArray<string>, named?: { stars?: ReadonlyArray<string> } | false | null): { entry: string; name: string; look: string } | null {
   const cast = (tr?.cast || []).filter((e): e is string => typeof e === "string" && !!e.trim());
   const scenes = tr?.scenes || [];
   // (who talks: the speaker of each line, read the way the page reads a line — "Mara: …")
@@ -1397,6 +1414,12 @@ function scriptThing(tr: { scenes?: ReadonlyArray<{ visual?: string; caption?: s
     return own ? { entry: own, ...castEntry(own) } : null;
   }
   if (!cast.length && !scenes.length) return null;
+  // (the figure the script names, by its own line — the line exactly as the cast has it, so the Cast step leaves it out)
+  const fig = named ? namedFigure({ figure: tr?.figure, cast, speakers: [...speakers, ...(named.stars || [])] }) : null;
+  if (fig) {
+    const entry = cast.find((e) => e.replace(/\s+/g, " ").trim() === fig.entry) || fig.entry;
+    return { entry, name: fig.name, look: castEntry(entry).look };
+  }
   const found = storyThreat({ cast, speakers, last: scenes[scenes.length - 1]?.visual })
     || (scenes.length ? threatFromWords({ visuals: scenes.map((s) => s?.visual), said: scenes.map((s) => s?.caption), idea, speakers, cast, names: names || [] }) : null);
   return found ? { entry: found.entry, name: found.name, look: castEntry(found.entry).look } : null;
@@ -2170,7 +2193,8 @@ export default function FilmStudio() {
     // …and the pick now reads the character's AGE as well as gender (a child gets the young voice, an
     // elder the mature one) — see autoCastVoices.
     // (…and a Horror film's THING is not one of them: it never speaks — it is the Cast step's monster row, 2026-11-25)
-    const thingEntry = monsterOn && !narrated ? scriptThing(tr2, pickedMonster?.name)?.entry : undefined;
+    // (…and the figure the script NAMES is that thing — round 6: no faceless PATIENT row with a voice)
+    const thingEntry = monsterOn && !narrated ? scriptThing(tr2, pickedMonster?.name, null, undefined, d.namedFigure && { stars: pickedStars.map((r) => r.name) })?.entry : undefined;
     const entries = (Array.isArray(tr2.cast) ? tr2.cast : []).filter((entry) => entry !== thingEntry).slice(0, 8);
     const picks = autoCastVoices(entries.map((entry) => ({ desc: entry, voiceId: null, auto: true })));
     return entries.map((entry, k) => ({
@@ -2550,7 +2574,7 @@ export default function FilmStudio() {
   // changes its look does not (review, 2026-11-25: "the woman in the lake" written again in a black veil would have
   // kept the white nightgown's picture, and been sent with the veil's words); a story started over loses it.
   // (the idea and the cast's people go in as the film is given them — scriptThing → threatFromWords)
-  const storyThing = monsterOn && !narrated && !pickedMonster && treatment ? scriptThing(treatment, null, topic, cast.map((c) => c.name)) : null;
+  const storyThing = monsterOn && !narrated && !pickedMonster && treatment ? scriptThing(treatment, null, topic, cast.map((c) => c.name), d.namedFigure && { stars: pickedStars.map((r) => r.name) }) : null;
   const [threatFace, setThreatFace] = useState<{ name: string; entry: string; url: string } | null>(null);
   const [threatErr, setThreatErr] = useState("");
   useEffect(() => { if (!treatment) { setThreatFace(null); setThreatErr(""); } }, [treatment]);

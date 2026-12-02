@@ -97,7 +97,8 @@ test("A: the writer may have one of the two alone FIRST and the other then come 
 test("A: the engine — the stretch has one person in every picture and clip, and the cut back is to the room's own picture", () => {
   const eng = read("app/lib/film-dialogue.server.ts");
   // worked out before any place is drawn, in the films the one-person place is for; never where a frame was approved
-  assert.ok(eng.includes("const r = soloRunOf({ pair: [spkA, spkB], places: scenesArr.map((_, j) => locKeyAt(j)), leads, solos: scenesArr.map((s) => s.solo), empty: scenesArr.map((s) => beatOf(s) === \"insert\"), whole: soloWhole });"));
+  // (…and its shots' words — round 6, fix 6: the stretch ends before a shot where the other comes in; ACTED_SOLO_OWN=off: as before)
+  assert.ok(eng.includes("const r = soloRunOf({ pair: [spkA, spkB], places: scenesArr.map((_, j) => locKeyAt(j)), leads, solos: scenesArr.map((s) => s.solo), empty: scenesArr.map((s) => beatOf(s) === \"insert\"), whole: soloWhole, visuals: scenesArr.map((s) => s.visual) });"));
   assert.ok(eng.indexOf("soloRunOf({ pair") < eng.indexOf("const dealt = dealStagings("), "the room's picture of the two is dealt its staging from the right shot");
   assert.ok(eng.includes("if (soloRunPlan && locKeyAt(i) === soloRunPlan.place) return soloRunPlan.master;"), "the room is drawn from its first two-person shot");
   // drawn ONCE, at its first shot, from the room's picture; kept on the job; a picture that will not come says so

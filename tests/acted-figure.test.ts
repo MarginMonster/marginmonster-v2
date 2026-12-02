@@ -163,9 +163,12 @@ test("the ENGINE: a genre's figure runs the horror film's sighting and reveal, a
   // the same pictures, the same editors — in plain words
   assert.equal(eng.split("tent, state: placeNow, plain })").length - 1, 2, "the reveal's two asks");
   // (…the reveal's ask now passes through fromNow — the sixth film's item 4: tests/acted-continuity.test.ts)
-  assert.equal(eng.split("state: placeNow, plain }) : askOne;").length - 1 + eng.split("state: placeNow, plain })).prompt : askOne;").length - 1, 2, "…and the sighting's");
-  assert.equal(eng.split("cloth, plain, figure: threat?.name });").length - 1, 2, "the clip of a talking shot and of a wordless one");
-  assert.ok(eng.includes("prompt: plain ? figurePortrait(own.entry, tmpl.sceneHint) : threatPortrait(own.entry, tmpl.sceneHint)"));
+  // (…the sighting's two asks also keep its place — round 6, the owner's note: tests/acted-round6-picture.test.ts)
+  assert.equal(eng.split("state: placeNow, plain, ...(keepPlace ? { keepPlace, room } : {}) }) : askOne;").length - 1 + eng.split("state: placeNow, plain })).prompt : askOne;").length - 1, 2, "…and the sighting's");
+  // (…and both clips are told the sighted one stays put, the wordless one that it keeps its two — round 6)
+  assert.equal(eng.split("cloth, plain, figure: threat?.name, ").length - 1, 2, "the clip of a talking shot and of a wordless one");
+  // (…and the portrait, on a plain backdrop — round 6, fix 7)
+  assert.ok(eng.includes("const portraitAsk = plain ? figurePortrait(own.entry, tmpl.sceneHint) : threatPortrait(own.entry, tmpl.sceneHint);"));
   // never a shadow on the cloth for a figure
   assert.ok(eng.includes("const cloth = !plain && placeOn &&") && eng.includes("const sightShadow = !plain && placeOn &&"));
 });

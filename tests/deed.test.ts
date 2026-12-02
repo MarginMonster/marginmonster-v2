@@ -48,7 +48,9 @@ test("its clip is told where it ends — and the take's tail is kept", () => {
 
 test("the engine: drawn from the shot's own start picture, looked at, and never where a shot already has its end", () => {
   const eng = read("app", "lib", "film-dialogue.server.ts");
-  const at = eng.indexOf("const deed = deedOf(eventAt(i), [spkA, spkB]);");
+  // (…found, then drawn only onto a picture that has its doer — round 6, ACTED_SPEAKER_SEEN: tests/acted-round6-picture.test.ts)
+  const at = eng.indexOf("const deedFound = deedOf(eventAt(i), [spkA, spkB]);");
+  assert.ok(eng.includes("const deed = doerSeen ? deedFound : null;"));
   assert.ok(at > eng.indexOf("const changing = !!placeChange && changesState(placeBefore, placeChange);") && at < eng.indexOf("const chained = i > 0 && !!prevFrameUrl && seedAbs === abs(prevFrameUrl);"));
   assert.ok(eng.includes('if (!endImage && !changing && staged && !cartoon && isTwoHander && process.env.ACTED_DEEDS !== "off" && master?.url && stagingOf(master)'));
   assert.ok(eng.includes("&& !single && !runSolo && !revealed && !lastReveal && !sighted && !approvedFrames[i] && !opened) {"));

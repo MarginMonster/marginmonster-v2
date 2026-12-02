@@ -555,7 +555,7 @@ const lockOf = (note: string): string => {
  *  two stay where they are and the camera does not move; `implied` = …whose thing could not be drawn into its
  *  picture: the scene's words are not said at all, and the two react to something never seen
  *  (REVEAL_UNSEEN_REACT). */
-export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown; event?: string | null; eventMax?: number; others?: ReadonlyArray<{ name: string; side: string }>; heard?: boolean; /** the slow push-in (FILM_PUSH_IN) is wanted: a film that is not a horror film */ pushIn?: boolean; reveal?: boolean; drawn?: boolean; creature?: boolean; outdoors?: boolean; seen?: boolean; implied?: boolean; /** a SIGHTING this film drew into its picture (sightingOf): what is seen is told to be there, far off, and does what the words say, slowly — sightingClip */ sighted?: boolean; /** …who it is, as the words call it */ sight?: string | null; /** …only its SHADOW on the shut tent's cloth (sightingClip) */ shadow?: boolean; /** the drawn reveal is OUTSIDE, in the cloth (revealClip) */ cloth?: boolean; /** a film that is NOT horror: the reveal and the sighting are of its FIGURE, in plain words (FIGURE_*) */ plain?: boolean; /** …the figure's name, for its drawn reveal */ figure?: string | null }): T {
+export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown; event?: string | null; eventMax?: number; others?: ReadonlyArray<{ name: string; side: string }>; heard?: boolean; /** the slow push-in (FILM_PUSH_IN) is wanted: a film that is not a horror film */ pushIn?: boolean; reveal?: boolean; drawn?: boolean; creature?: boolean; outdoors?: boolean; seen?: boolean; implied?: boolean; /** a SIGHTING this film drew into its picture (sightingOf): what is seen is told to be there, far off, and does what the words say, slowly — sightingClip */ sighted?: boolean; /** …who it is, as the words call it */ sight?: string | null; /** …only its SHADOW on the shut tent's cloth (sightingClip) */ shadow?: boolean; /** the drawn reveal is OUTSIDE, in the cloth (revealClip) */ cloth?: boolean; /** a film that is NOT horror: the reveal and the sighting are of its FIGURE, in plain words (FIGURE_*) */ plain?: boolean; /** …the figure's name, for its drawn reveal */ figure?: string | null; /** THE SIGHTED ONE STAYS PUT (round 6 — sightingClip `hold`; and no "background stays gently alive" beside it) */ hold?: boolean }): T {
   if (!isActedStaging(o.staging)) return base;
   const spec = ACTED_STAGINGS[o.staging];
   if (o.implied) {
@@ -573,7 +573,7 @@ export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown
   // (A SIGHTING — sightingOf: what is seen is in the picture, far off; the two stay where they are and the camera does
   //  not travel away from it. Never also a sound the shot opens on: "nobody else appears" would be untrue.)
   const sighted = !drawn && !!o.sighted && !!said;
-  const event = drawn ? revealClip(said, { creature: o.creature, outdoors: o.outdoors, seen: o.seen, cloth: o.cloth, ...(o.plain ? { plain: true, who: o.figure } : {}) }) : sighted ? sightingClip(said, o.sight, o.shadow, o.plain) : said;
+  const event = drawn ? revealClip(said, { creature: o.creature, outdoors: o.outdoors, seen: o.seen, cloth: o.cloth, ...(o.plain ? { plain: true, who: o.figure } : {}) }) : sighted ? sightingClip(said, o.sight, o.shadow, o.plain, o.hold) : said;
   const heard = !!o.heard && !!event && !drawn && !sighted;
   const who = event && !heard && !drawn
     ? (o.others || []).map((p) => {
@@ -595,7 +595,8 @@ export function stagedRules<T extends ClipNotes>(base: T, o: { staging?: unknown
   //  lookAtPicture, has already turned them toward it)
   const eye = target ? ` They look at ${target} when they speak of it, not at the camera.` : "";
   const rest = event ? "Nothing else" : "Nothing";
-  const alive = /background stays/.test(base.look) ? " The background stays gently alive." : "";
+  // (…never beside a sighted one that stays put: it is in that background — round 6, `hold`)
+  const alive = /background stays/.test(base.look) && !(sighted && o.hold) ? " The background stays gently alive." : "";
   // (a drawn reveal — and a sighting: the two stay where they are and the camera does not move — nothing may come
   //  nearer the lens)
   const clip = drawn || sighted ? REVEAL_STAY : spec.clip;
@@ -726,12 +727,12 @@ const unquoted = (s: string): string => s.replace(/["“”«»„‟‹›‘�
  *  must not smile (faceNote) — every one of them in words with no quotation mark in them either. */
 /** A wordless shot keeps its two people: one take of THEM doing it — never a cut away to the thing. */
 export const KEEP_TWO = "Both of them stay in the picture for the whole shot, as they stand now: one take, no cut away, no close-up of a thing, nothing written shown large.";
-export function silentRules<T extends ClipNotes>(base: T, o: { staging?: unknown; event?: string | null; eventMax?: number; sides?: ReadonlyArray<{ name: string; side: string }>; unseen?: boolean; reveal?: boolean; drawn?: boolean; creature?: boolean; outdoors?: boolean; seen?: boolean; implied?: boolean; face?: string | null; /** a SIGHTING this film drew (stagedRules → sighted) */ sighted?: boolean; sight?: string | null; /** …only its SHADOW on the shut tent's cloth; the drawn reveal in the cloth (stagedRules) */ shadow?: boolean; cloth?: boolean; /** a film that is NOT horror: its FIGURE, in plain words; and the figure's name (stagedRules) */ plain?: boolean; figure?: string | null; /** a wordless shot of a film that is not horror: the two stay in it (KEEP_TWO) */ keepTwo?: boolean } = {}): T {
+export function silentRules<T extends ClipNotes>(base: T, o: { staging?: unknown; event?: string | null; eventMax?: number; sides?: ReadonlyArray<{ name: string; side: string }>; unseen?: boolean; reveal?: boolean; drawn?: boolean; creature?: boolean; outdoors?: boolean; seen?: boolean; implied?: boolean; face?: string | null; /** a SIGHTING this film drew (stagedRules → sighted) */ sighted?: boolean; sight?: string | null; /** …only its SHADOW on the shut tent's cloth; the drawn reveal in the cloth (stagedRules) */ shadow?: boolean; cloth?: boolean; /** a film that is NOT horror: its FIGURE, in plain words; and the figure's name (stagedRules) */ plain?: boolean; figure?: string | null; /** a wordless shot of a film that is not horror: the two stay in it (KEEP_TWO) */ keepTwo?: boolean; /** …a SIGHTING keeps its two too (round 6 — ACTED_KEEP_TWO: the eighth film's sighting cut away inside its own take) */ keepSighted?: boolean; /** THE SIGHTED ONE STAYS PUT (round 6 — sightingClip `hold`; and no "background stays gently alive" beside it) */ hold?: boolean } = {}): T {
   const spec = isActedStaging(o.staging) ? ACTED_STAGINGS[o.staging] : null;
   const said = o.implied ? "" : clipEvent(o.event, o.eventMax && o.eventMax > 0 ? o.eventMax : EVENT_MAX);
   const drawn = !!o.reveal && !!o.drawn && !!said;
   const sighted = !drawn && !!o.sighted && !!said;
-  const event = drawn ? (o.plain ? unquoted(revealClip(said, { plain: true, who: o.figure })) : revealClip(said, { creature: o.creature, outdoors: o.outdoors, seen: o.seen, cloth: o.cloth })) : unquoted(sighted ? sightingClip(said, o.sight, o.shadow, o.plain) : said);
+  const event = drawn ? (o.plain ? unquoted(revealClip(said, { plain: true, who: o.figure })) : revealClip(said, { creature: o.creature, outdoors: o.outdoors, seen: o.seen, cloth: o.cloth })) : unquoted(sighted ? sightingClip(said, o.sight, o.shadow, o.plain, o.hold) : said);
   const who = event && !drawn
     ? (o.sides || []).map((p) => {
         const name = unquoted(oneLine(p?.name));
@@ -750,11 +751,12 @@ export function silentRules<T extends ClipNotes>(base: T, o: { staging?: unknown
   const after = `${event && o.unseen && !drawn && !sighted ? ` ${HEARD_UNSEEN}` : ""}${drawn ? ` ${react}` : event && o.reveal ? ` ${moves} ${react}` : ""}${o.face ? ` ${unquoted(oneLine(o.face))}` : ""}`;
   const does = event ? `${who ? `${who} ` : ""}${SILENT_EVENT_LEAD} ${event}${after}` : o.implied ? `${unseenReact}${after}` : `Only small natural movement: breathing, a look, a shift of weight.${after}`;
   const rest = event ? "Nothing else" : "Nothing";
-  const alive = /background stays/.test(base.look) ? " The background stays gently alive." : "";
+  // (…never beside a sighted one that stays put: it is in that background — round 6, `hold`)
+  const alive = /background stays/.test(base.look) && !(sighted && o.hold) ? " The background stays gently alive." : "";
   const travels = drawn || sighted ? undefined : spec?.camera;
   // (2026-11-28, a Thriller test with our cast: its wordless shot cut away to a newspaper filling the frame, printed in
   //  gibberish, nobody in it — and the next shot grew out of that frame: another train, another man)
-  const two = o.keepTwo && !drawn && !sighted ? ` ${KEEP_TWO}` : "";
+  const two = o.keepTwo && !drawn && (!sighted || !!o.keepSighted) ? ` ${KEEP_TWO}` : "";
   const lock = (note: string): string => (travels ? lockOf(note).replace(/\bbackground\b/g, "place") : lockOf(note));
   const camera = (travels ? cameraOf(base.steady, travels) : base.steady).replace(/\s*(?:The ONLY audio is|Keep ONLY the sung vocal)[\s\S]*$/, "").trim();
   return {
@@ -1727,11 +1729,15 @@ export const SIGHT_SHADOW = "ONLY ITS SHADOW: thrown from OUTSIDE onto the thin 
  *  in water dressed in the same sentence — dressedInWater), lit only by the lights there (NOTHING_GLOWS), photographed
  *  (CREATURE_REAL for a creature, else PHOTOGRAPHED), mostly hidden (TAKE_HIDDEN); out of doors nothing is built into
  *  the place. The reveal's own words wherever it is the same idea. "" when there is no moment. */
-export function sightingPicture(o: { moment: string | null | undefined; sides?: ReadonlyArray<{ name: string; side: string }>; seen?: string | null; outdoors?: boolean; mood?: string | null; creature?: boolean; ref?: ThingRef | null; name?: string | null; /** the tent's door is SHUT (place-state.ts → shutCloth): only its SHADOW on the cloth — SIGHT_SHADOW */ shadow?: boolean; /** the place as it now is (place-state.ts → stateNow) */ state?: string | null; /** a film that is NOT horror: its FIGURE, seen plainly far off (figureSightingPicture) — never a shadow, never in the dark */ plain?: boolean }): string {
+export function sightingPicture(o: { moment: string | null | undefined; sides?: ReadonlyArray<{ name: string; side: string }>; seen?: string | null; outdoors?: boolean; mood?: string | null; creature?: boolean; ref?: ThingRef | null; name?: string | null; /** the tent's door is SHUT (place-state.ts → shutCloth): only its SHADOW on the cloth — SIGHT_SHADOW */ shadow?: boolean; /** the place as it now is (place-state.ts → stateNow) */ state?: string | null; /** a film that is NOT horror: its FIGURE, seen plainly far off (figureSightingPicture) — never a shadow, never in the dark */ plain?: boolean; /** THE PLACE KEPT AS IT IS (round 6, the owner's note — ACTED_SIGHT_PLACE): nothing is built into it; seen through a door, the one they see is in their OWN room beyond a door already there (sightPlaceNote) */ keepPlace?: boolean; /** …that room, in the story's own words for it (figureRoomOf) */ room?: string | null }): string {
   const moment = clipEvent(o.moment, REVEAL_MOMENT_MAX);
   if (!moment) return "";
   const sides = (o.sides || []).map((p) => ({ name: oneLine(p?.name), side: oneLine(p?.side).toLowerCase() })).filter((p) => p.name && (p.side === "left" || p.side === "right"));
-  const who = sides.length ? ` ${sides.map((p) => `${p.name} is the one on the ${p.side}`).join("; ")}.` : "";
+  const who0 = sides.length ? ` ${sides.map((p) => `${p.name} is the one on the ${p.side}`).join("; ")}.` : "";
+  // (round 6: the place's own architecture first — it is what the eighth film's edit replaced — then who is who; `said`: the
+  //  room beyond a door whole, by its name only, the place kept with no room beyond it, or nothing of the place at all — the
+  //  words before round 6: fitSighting)
+  const whoAt = (said: PlaceSaid): string => (o.keepPlace && !o.shadow && said !== "none" ? ` ${sightPlaceNote({ moment: said === "kept" ? "" : o.moment, room: o.room, outdoors: o.outdoors, short: said === "short" })}${who0}` : who0);
   const seen = oneLine(o.seen).replace(/"/g, "'").slice(0, 240);
   if (o.plain) {
     // EVERY GENRE'S FIGURE (above, FIGURE_GENRES): the same picture, in plain words — a person far off, in the place's
@@ -1742,11 +1748,8 @@ export function sightingPicture(o: { moment: string | null | undefined; sides?: 
     const mood = oneLine(o.mood);
     const state = oneLine(o.state).slice(0, 420);
     const now = state ? ` The place as it now is, and it stays exactly so: ${state}` : "";
-    const make = (m: string, withMood: boolean) => `${KEEP_FRAME_PLAIN}${who} Add one person — who the two of them SEE at this moment of the story (its words say WHO and WHERE): ${dressedInWater(m)} Show them like this, and no nearer: ${FIGURE_FAR}.${look}${refNote}${o.outdoors ? OUT_OF_DOORS : ""}${now} ${FIGURE_TURN}${withMood && mood ? ` ${mood}` : ""} ${DRESSED} ${NOTHING_GLOWS} ${FIGURE_REAL} No text anywhere.`;
-    let p = make(moment, true);
-    if (p.length > SIGHT_PICTURE_MAX) p = make(moment, false);
-    if (p.length > SIGHT_PICTURE_MAX) p = make(clipEvent(moment, Math.max(80, moment.length - (p.length - SIGHT_PICTURE_MAX))), false);
-    return p;
+    const make = (m: string, withMood: boolean, said: PlaceSaid = "full") => `${KEEP_FRAME_PLAIN}${whoAt(said)} Add one person — who the two of them SEE at this moment of the story (its words say WHO and WHERE): ${dressedInWater(m)} Show them like this, and no nearer: ${FIGURE_FAR}.${look}${refNote}${o.outdoors ? OUT_OF_DOORS : ""}${now} ${FIGURE_TURN}${withMood && mood ? ` ${mood}` : ""} ${DRESSED} ${NOTHING_GLOWS} ${FIGURE_REAL} No text anywhere.`;
+    return fitSighting(make, moment);
   }
   // (a shadow has no face: no picture of it rides along, and its look is the SHAPE of what the words say — S12)
   const ref = o.shadow ? null : o.ref === "creature" || o.ref === "figure" || o.ref === "scene" ? o.ref : null;
@@ -1759,21 +1762,69 @@ export function sightingPicture(o: { moment: string | null | undefined; sides?: 
   const now = state ? ` The place as it now is, and it stays exactly so: ${state}` : "";
   // (a shadow in the words is drawn as a shadow — the told stories' own sentence, story-picture.ts → SHADOW_SHAPE)
   // (…and WHILE THE TENT IS SHUT nothing is seen through it: what they see is its SHADOW on the cloth — SIGHT_SHADOW)
-  const make = (m: string, withMood: boolean) => `${KEEP_FRAME}${who} Add one thing — what the two of them SEE at this moment of the story (its words say WHAT it is and WHERE): ${dressedInWater(m)} Show it like this, and no nearer: ${o.shadow ? SIGHT_SHADOW : SIGHT_FAR}.${shadowNote(m) && !o.shadow ? ` ${SHADOW_SHAPE}` : ""}${look}${refNote}${o.outdoors ? OUT_OF_DOORS : ""}${now} ${o.shadow ? SIGHT_TURN_SHADOW : SIGHT_TURN}${withMood && mood ? ` ${mood}` : ""} ${DRESSED} ${NOTHING_GLOWS} ${REVEAL_REAL} ${creature ? CREATURE_REAL : PHOTOGRAPHED} ${TAKE_HIDDEN} No text anywhere.`;
-  // (inside what both editors read: the format's face mood gives way first, then the moment is said shorter)
-  let p = make(moment, true);
-  if (p.length > SIGHT_PICTURE_MAX) p = make(moment, false);
-  if (p.length > SIGHT_PICTURE_MAX) p = make(clipEvent(moment, Math.max(80, moment.length - (p.length - SIGHT_PICTURE_MAX))), false);
-  return p;
+  const make = (m: string, withMood: boolean, said: PlaceSaid = "full") => `${KEEP_FRAME}${whoAt(said)} Add one thing — what the two of them SEE at this moment of the story (its words say WHAT it is and WHERE): ${dressedInWater(m)} Show it like this, and no nearer: ${o.shadow ? SIGHT_SHADOW : SIGHT_FAR}.${shadowNote(m) && !o.shadow ? ` ${SHADOW_SHAPE}` : ""}${look}${refNote}${o.outdoors ? OUT_OF_DOORS : ""}${now} ${o.shadow ? SIGHT_TURN_SHADOW : SIGHT_TURN}${withMood && mood ? ` ${mood}` : ""} ${DRESSED} ${NOTHING_GLOWS} ${REVEAL_REAL} ${creature ? CREATURE_REAL : PHOTOGRAPHED} ${TAKE_HIDDEN} No text anywhere.`;
+  // (inside what both editors read: the format's face mood gives way first, then the room beyond a door is said by its name
+  //  only — round 6 — then the moment is said shorter)
+  return fitSighting(make, moment);
+}
+/** (how much of the place a sighting's ask says — sightPlaceNote: the room beyond a door whole, by its name only, the place
+ *  kept with nothing of a room beyond, or nothing of it at all) */
+type PlaceSaid = "full" | "short" | "kept" | "none";
+/** (a sighting's ask inside SIGHT_PICTURE_MAX: the whole of it; the room beyond a door by its name only; then without the
+ *  format's face mood — the room said whole again, else by name; then only that the place is kept, with the mood, then
+ *  without; and when none of that fits, EXACTLY the steps before round 6 — nothing of the place: the mood gives way, then the
+ *  moment is said shorter — so the ask is never longer than it was before round 6 (the repair of round 6, after a review found
+ *  it could run to 3,035). With no place said, exactly the steps it always took.) */
+function fitSighting(make: (m: string, withMood: boolean, said?: PlaceSaid) => string, moment: string): string {
+  let p = "";
+  for (const [mood, said] of [[true, "full"], [true, "short"], [false, "full"], [false, "short"], [true, "kept"], [false, "kept"], [true, "none"], [false, "none"]] as Array<[boolean, PlaceSaid]>) { p = make(moment, mood, said); if (p.length <= SIGHT_PICTURE_MAX) return p; }
+  return make(clipEvent(moment, Math.max(80, moment.length - (p.length - SIGHT_PICTURE_MAX))), false, "none");
 }
 /** What a sighting's picture may run to — what the reveal's is held under (both editors read it). */
 export const SIGHT_PICTURE_MAX = 2400;
+/* ---- THE SIGHTING KEEPS ITS PLACE (round 6 — the owner, of the eighth film's frames, 2026-12-02) ----
+ * "the patient appears inside an invented room … they look out of place". Told to add her "through the open door down the
+ * hall", the editor replaced the corridor's far end — its double doors in shot 1 — with a lit grey box-room holding a bed.
+ * So the place's own architecture is said to stay exactly as it is, nothing built into it; and when the words put the one
+ * they see in ANOTHER room seen from here, it is seen through a door already along the side of the place, partly open —
+ * the room beyond is THEIR room as the story names it, dim, never brighter than where the two are, and only a slice of it. */
+export const SIGHT_PLACE_KEPT = "THE PLACE STAYS EXACTLY AS IN THE PHOTO — its walls, doors and far end; nothing is built into it: no new room, wall, doorway or window.";
+/** Do the words put what is seen in another room, seen through a door from here? */
+export function seenThroughDoor(words: string | null | undefined): boolean {
+  return /\b(?:through|beyond|past)\s+(?:the|an?|her|his|its|their)\s+(?:(?:open|half-open|opened|partly\s+open|ajar|cracked)\s+)?(?:door|doorway)\b/i.test(oneLine(words));
+}
+/** WHOSE ROOM IT IS, in the story's own words: the one other place of the film whose WHERE shares the most words with the
+ *  figure's name ("THE PATIENT IN BED NINE" → "room nine, a dark hospital patient room…"); "" when none shares one. */
+export function figureRoomOf(o: { name: string | null | undefined; wheres: ReadonlyArray<string | null | undefined>; here?: string | null }): string {
+  const name = oneLine(o.name).toLowerCase();
+  const keys = [...new Set(name.split(/[^\p{L}\p{N}]+/u).filter((k) => k && !FIGURE_NAME_STOP.has(k) && !/^(?:old|young|pale|tall|small|thin|woman|man|lady|girl|boy|child|figure|thing|shape|stranger)$/.test(k)))];
+  if (!keys.length) return "";
+  const here = oneLine(o.here).toLowerCase();
+  let best = "", most = 0;
+  for (const w of o.wheres) {
+    const where = oneLine(w);
+    if (!where || where.toLowerCase() === here) continue;
+    const hits = keys.filter((k) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(k)}(?![\\p{L}\\p{N}])`, "iu").test(where)).length;
+    if (hits > most) { most = hits; best = where; }
+  }
+  return best;
+}
+/** What the sighting's picture is told of its place (and, seen through a door, of the room beyond it). `short`: that room by
+ *  its name only ("room nine") — when the whole ask would not fit, before the moment's own words are cut. */
+export function sightPlaceNote(o: { moment: string | null | undefined; room?: string | null; outdoors?: boolean; short?: boolean }): string {
+  if (o.outdoors) return "THE PLACE STAYS EXACTLY AS IN THE PHOTO: nothing is built into it.";
+  if (!seenThroughDoor(o.moment)) return SIGHT_PLACE_KEPT;
+  const said = oneLine(o.room).replace(/["“”]/g, "'");
+  const room = (o.short ? said.split(/[,;—–(]/)[0].trim().slice(0, 60) : clipEvent(said, 70)).replace(/[\s.;,]+$/, "");
+  const bed = /\bbed\b/i.test(`${oneLine(o.moment)} ${said}`);
+  return `${SIGHT_PLACE_KEPT} They are in ANOTHER room, through a door ALREADY in the photo along this place's side, now partly open: their own room${room ? ` (${room})` : ""}, dim, never brighter than here; only a slice shows past the door frame — its edge, ${bed ? "the foot of a bed" : "a little of the room"}, their small shape.`;
+}
 
 /** THE CLIP OF A SIGHTING: what is in its picture, and the ONE thing it does — what the scene's words say it does,
  *  slowed: a few slow steps at most, never running, never reaching, never at the camera, never growing. (No quotation
  *  marks: a shot nobody speaks in has none.) */
 export const SIGHT_MOVES = "What they see stays FAR OFF, small and half in the dark: it does only what these words say it does, SLOWLY — a few slow steps at most — never running, never reaching, never coming near the camera and never growing; they look toward it, never at the camera.";
-export const sightingClip = (said: string | null | undefined, who?: string | null, shadow?: boolean, /** a film that is not horror: its FIGURE, plainly (FIGURE_FAR_MOVES) — never a shadow */ plain?: boolean): string => {
+export const sightingClip = (said: string | null | undefined, who?: string | null, shadow?: boolean, /** a film that is not horror: its FIGURE, plainly (FIGURE_FAR_MOVES) — never a shadow */ plain?: boolean, /** THE SIGHTED ONE STAYS PUT (round 6, fix 5 — ACTED_SIGHT_HOLD): words with no verb of going for it are SIGHT_HOLDS */ hold?: boolean): string => {
   const s = oneLine(said);
   if (!s) return "";
   const w = oneLine(who).replace(/["“”«»]/g, "");
@@ -1781,8 +1832,90 @@ export const sightingClip = (said: string | null | undefined, who?: string | nul
   // (its SHADOW on the shut tent's cloth — never the scene's own words, which put it out by the water: told them, the
   //  engine draws it there, through a door that is shut — S12)
   if (shadow) return `On the cloth wall behind them, thrown from outside, is the shadow of ${w || "something standing close outside"}. ${SIGHT_SHADOW_MOVES}`;
+  if (hold && !figureGoes(s, w)) return SIGHT_HOLDS(w);
   return `${w ? `Far off beyond them, already in the picture, is ${w}. ` : ""}${s} ${SIGHT_MOVES}`;
 };
+/* ---- THE SIGHTED ONE STAYS PUT (round 6, fix 5 — the eighth film, "The Note Under Nine") ----
+ * Shot 2's words had the patient SIT far down the hall, "facing her dark corner"; its clip was told she does "only what
+ * these words say it does, SLOWLY — a few slow steps at most", and the background "stays gently alive": she swung her
+ * legs out at 13 s, stood at 14.6 s and was gone by 16 s; her bed was empty in shot 3 and she walked the corridor in
+ * shot 5 — before the story's discovery. Where the sighting's own words give it no verb of going, the clip is told it
+ * does not move at all (one real take, proofs6/kling-hold: still for 5 s — that take also had an end frame, which froze
+ * the whole shot; the end frame is NOT sent), and every later shot there, until the story moves it or leaves the place,
+ * is told it stays (figureStays) — or, when its start picture does not show it, is never told of it (withoutFigure). */
+/** what makes it GO: a verb of going in its own clause (never the two's: "as they turn to watch her" is theirs) */
+const FIGURE_GOES = /\b(?:walk\w*|step\w*|turn\w*|ris(?:e|es|ing)|rose|come\w*|came|mov(?:e|es|ed|ing)|drift\w*|wad(?:e|es|ing)|leav(?:e|es|ing)|reach\w*|crawl\w*|run\w*|ran|approach\w*|head(?:s|ed|ing)?\s+(?:to|for|toward)|gets?\s+up|stand(?:s|ing)?\s+up|lean\w*|wave\w*|beckon\w*|vanish\w*|disappear\w*|gone|slips?\s+(?:away|out)|shuffl\w*|limp\w*|stagger\w*|lurch\w*)\b/i;
+/** Does the sighted one GO in these words? Read from its name on to the end of its clause (the whole words when the name
+ *  is not in them). */
+export function figureGoes(words: string | null | undefined, who: string | null | undefined): boolean {
+  const s = oneLine(words), w = oneLine(who);
+  const at = w ? s.toLowerCase().indexOf(w.toLowerCase()) : -1;
+  if (at >= 0) return FIGURE_GOES.test(s.slice(at).split(CLAUSE_BREAK)[0]);
+  // (named another way — "the old woman in bed nine": the clauses that name it; none: every word)
+  const named = s.split(/\s*[,;.!?]\s*|\s+(?=(?:where|while|as)\s)/).filter((c) => figureNamedIn(c, w));
+  return FIGURE_GOES.test(named.length ? named.join(" ") : s);
+}
+export const SIGHT_HOLDS = (who: string | null | undefined): string => {
+  const w = oneLine(who).replace(/["“”«»]/g, "") || "what they see";
+  return `Far off beyond them, already in the picture, is ${w}, exactly as the starting picture has them. ${w} does not move at all from the first frame to the last: the same pose, the same spot, facing the same way as in the starting picture — never standing up, never turning, never a single step, never leaving the picture. Only the two of them move: they breathe and keep their eyes on that far-off figure; they look toward it, never at the camera.`;
+};
+/** …said to every LATER clip in the place whose start picture shows them, in the rules the prompt fitter keeps whole */
+export const figureStays = (who: string | null | undefined): string => {
+  const w = oneLine(who).replace(/["“”«»]/g, "") || "The one far off";
+  return `${w} stays exactly as before, far off: the same pose in the same spot — never standing up, never turning, never a single step, never leaving.`;
+};
+/** …and to a cut-in drawn from a picture that shows them */
+export const figureKept = (who: string | null | undefined): string => {
+  const w = oneLine(who).replace(/["“”«»]/g, "") || "the one far off";
+  return `Far off beyond them, ${w} is exactly where reference image 1 has them — the same pose, the same place; never gone, never moved.`;
+};
+const FIGURE_NAME_STOP = new Set(["the", "a", "an", "in", "of", "on", "at", "by", "with", "to", "from", "and", "her", "his", "their", "its"]);
+/** Do these words name the sighted one? Its whole name; else two of its name's words ("the old woman in bed nine" is THE
+ *  PATIENT IN BED NINE) — one, when its name has only one. */
+export function figureNamedIn(words: string | null | undefined, who: string | null | undefined): boolean {
+  const s = oneLine(words).toLowerCase(), w = oneLine(who).toLowerCase();
+  if (!s || !w) return false;
+  if (s.includes(w)) return true;
+  const keys = [...new Set(w.split(/[^\p{L}\p{N}]+/u).filter((k) => k && !FIGURE_NAME_STOP.has(k)))];
+  const hits = keys.filter((k) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(k)}(?![\\p{L}\\p{N}])`, "u").test(s)).length;
+  return keys.length <= 1 ? hits >= 1 : hits >= 2;
+}
+/** UNTIL WHEN THE SIGHTED ONE IS HELD: the first later shot that leaves the place, or whose own words have it go or be gone
+ *  — the index of that shot (the length of the film when none). `from` = the sighting. */
+export function figureHeldUntil(o: { visuals: ReadonlyArray<string | null | undefined>; places: ReadonlyArray<string>; figure: string | null | undefined; from: number }): number {
+  const n = o.places.length;
+  for (let j = o.from + 1; j < n; j++) {
+    if (o.places[j] !== o.places[o.from]) return j;
+    const v = oneLine(o.visuals[j]);
+    if (!figureNamedIn(v, o.figure)) continue;
+    if (figureGoes(v, o.figure) || /\b(?:empty|gone|vanish\w*|disappear\w*|nobody|no one)\b/i.test(v)) return j;
+  }
+  return n;
+}
+/** A CLIP'S WORDS WITHOUT THE SIGHTED ONE (its start picture does not show them — told of them, the engine draws them in):
+ *  the clause naming them taken out, and what only goes on about them after it ("…, facing her corner"); a sentence whose
+ *  MAIN clause (the first that is not a lead-in — "Through the open door down the hall") names them goes whole. The words
+ *  as they are otherwise. */
+const LEAD_IN = /^(?:through|in|at|on|down|up|beyond|past|across|behind|beside|near|from|inside|outside|under|over|by|with|after|before|as|while|when|where|then|now|suddenly|slowly|far)\b/i;
+export function withoutFigure(words: string | null | undefined, who: string | null | undefined): string {
+  const s = oneLine(words);
+  if (!s || !figureNamedIn(s, who)) return s;
+  return s.split(/(?<=[.!?])\s+/).map((sentence) => {
+    const stop = /[.!?]$/.test(sentence) ? sentence.slice(-1) : "";
+    const parts = sentence.replace(/[.!?]$/, "").split(/(\s*,\s*|\s+(?=(?:where|while|as)\s))/);
+    const segs = parts.filter((_, k) => k % 2 === 0);
+    const main = segs.find((p) => !LEAD_IN.test(p.trim())) ?? segs[0];
+    if (figureNamedIn(main, who)) return "";
+    const kept: string[] = [parts[0]];
+    let dropping = false;
+    for (let k = 1; k + 1 < parts.length; k += 2) {
+      const seg = parts[k + 1];
+      dropping = figureNamedIn(seg, who) || (dropping && /^\s*(?:[\p{L}]+ing|her|his|their|its)\b/iu.test(seg));
+      if (!dropping) kept.push(parts[k], seg);
+    }
+    return `${kept.join("").replace(/[\s,]+$/, "")}${stop}`;
+  }).filter(Boolean).join(" ");
+}
 export const SIGHT_SHADOW_MOVES = "Only its shadow moves, slowly along the cloth: nothing comes in, the cloth does not tear, the shut door stays shut, nothing is seen through it, and nothing comes toward the camera; they look toward it, never at the camera.";
 /** EVERY GENRE'S FIGURE, SIGHTED (sightingPicture / sightingClip with `plain`): where they are, how the two take it, and
  *  what they do in the clip — a person far off, plainly, at an ordinary pace. */
@@ -2749,8 +2882,35 @@ export function worldWardrobeAsk(o: { names: string[]; title?: string | null; lo
   return `A short film is set in an old world of its own, before engines and electricity. Its actors were photographed in modern clothes; the film must dress them for its world.\n\n${story}\n\nFor each of these people, say what they WEAR in this story: ${o.names.join(", ")}.\nONE phrase each, 10 to 18 words: hand-made everyday clothes of that world that fit who they are in the story — wool, linen, leather, fur; used and mended — named garment by garment with their colours. Fully and modestly clothed from neck to boots. The two must be told apart at a glance: different colours, different garments. No armour unless the story makes them a soldier, no crown unless a ruler, nothing that glows, nothing modern (no zip, no glasses, no watch), nothing written on anything. NOTHING ON THE HEAD — no hat, hood, headcloth, scarf or veil: their hair and face stay exactly as they are.\nAnswer with exactly one line per person and nothing else, in this form:\nNAME: what they wear`;
 }
 
+/* ---- EACH TOP SAID ONE WAY (round 6, fix 9 — the eighth film: "forest green scrubs with the sleeves rolled to his
+ * elbows" — scrub tops are short-sleeved, rolled sleeves are long ones; each place's picture is drawn afresh from these
+ * words, and the station drew plain short sleeves while room nine drew a grey long-sleeved shirt under the top, pushed
+ * up. Drawn with "forest green short-sleeved scrubs, nothing worn under the top", room nine had the station's bare arms
+ * (diag8/fault6, 3 draws). A sleeves read was tried as a guard and missed the layer 6 times of 6: words only.) ---- */
+/** THE SWITCH: `ACTED_PLAIN_SLEEVES=off` — the wardrobe's phrases as the story's answer gave them. */
+export const plainSleevesOn = (env: Record<string, string | undefined> = process.env): boolean => (env.ACTED_PLAIN_SLEEVES || "").trim().toLowerCase() !== "off";
+const SLEEVES_ROLLED = /,?\s*(?:with\s+)?(?:(?:his|her|their|the)\s+)?sleeves?\s+(?:rolled|pushed|shoved|turned)(?:\s+up)?(?:\s+(?:to|past|above|at|below)\s+(?:(?:his|her|their|the)\s+)?(?:elbows?|forearms?))?/i;
+const SLEEVES_SAID = /\b(?:short|long|three-quarter)[- ]sleeved?\b|\bsleeveless\b|\b(?:short|long) sleeves?\b/i;
+const SHORT_SLEEVED_KIND = /\b(scrub top|scrubs|t-?shirt|tee|polo(?: shirt)?)\b/i;
+// (…and the under-layers said by name — the repair of round 6: "navy scrubs with a fitted long-sleeved white undershirt" was
+//  told "nothing worn under the top" beside its own undershirt)
+const LAYERED = /\b(?:over|under|beneath|underneath|layered|undershirt|under-?shirt|thermal|turtleneck|base\s?layer)\b/i;
+/** ONE wardrobe phrase with each top said ONE way: no "sleeves rolled up" (a short-sleeved kind — scrubs, a tee, a polo —
+ *  is said short-sleeved; any other top keeps "long sleeves rolled to the elbows", once, where it was said); a short-
+ *  sleeved kind that names no sleeves is said short-sleeved; and where sleeves were rolled or the top is such a kind, with
+ *  nothing layered with it, nothing is worn under it. Any other phrase as it is. */
+export function plainSleeves(worn: string | null | undefined): string {
+  let w = oneLine(worn);
+  if (!w) return w;
+  const rolled = SLEEVES_ROLLED.test(w);
+  const kind = SHORT_SLEEVED_KIND.exec(w);
+  if (rolled) w = w.replace(SLEEVES_ROLLED, kind ? "" : " with long sleeves rolled to the elbows").replace(/\s{2,}/g, " ").replace(/\s+,/g, ",").trim();
+  if (!SLEEVES_SAID.test(w) && kind) w = w.replace(SHORT_SLEEVED_KIND, `short-sleeved ${kind[1]}`);
+  if ((rolled || kind) && !LAYERED.test(w)) w = `${w.replace(/[\s,;.]+$/, "")}, nothing worn under the top`;
+  return w;
+}
 /** The answer, read: each name's phrase (lower-cased first names as keys). A name with no usable line is left out. */
-export function parseWorldWardrobe(text: string | null | undefined, names: string[], /** a story set today wears today's clothes */ today?: boolean): Record<string, string> {
+export function parseWorldWardrobe(text: string | null | undefined, names: string[], /** a story set today wears today's clothes */ today?: boolean, /** each top said one way (plainSleeves — ACTED_PLAIN_SLEEVES) */ plain: boolean = plainSleevesOn()): Record<string, string> {
   const out: Record<string, string> = {};
   const lines = String(text || "").split(/\r?\n/).map((l) => l.replace(/^[\s*•\-–—\d.)]+/, "").replace(/\*+/g, "").trim()).filter(Boolean);
   for (const n of names) {
@@ -2772,7 +2932,8 @@ export function parseWorldWardrobe(text: string | null | undefined, names: strin
     const NOT_WORN = /\b(?:bare ?feet|feet bare|over the back of|nearby|chair|hanging (?:on|from)|barefoot(?:ed)?|bare-footed|floor|floorboards?|boards|ground|gripping|standing|kneeling|holding|carrying|clutching)\b/i;
     const worn = NOT_WORN.test(bare) ? bare.split(/,\s*(?:and\s+)?|\s+and\s+/).filter((part) => !NOT_WORN.test(part)).join(", ") : bare;
     if (worn.length < 16) continue;
-    out[key] = worn.charAt(0).toLowerCase() + worn.slice(1);
+    const said1 = plain ? plainSleeves(worn) : worn;
+    out[key] = said1.charAt(0).toLowerCase() + said1.slice(1);
   }
   return out;
 }

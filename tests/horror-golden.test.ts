@@ -26,7 +26,8 @@ test("the engine's horror branches read as they did: its thing, its sighting, it
   assert.ok(eng.includes("const lastReveal = staged && (horror || endsOnFigure) && i > 0 && i === treatment.scenes.length - 1 && !!eventAt(i);"));
   assert.ok(eng.includes("const endsOnFigure = sightOn && plain && !!threatEntry"), "a horror film never ends on a 'figure'");
   assert.ok(eng.includes("const own = plain ? ownFigure() : storyThreat({ cast: treatment.cast, speakers: [spkA, spkB], last: scenesArr[scenesArr.length - 1]?.visual })\n        || threatFromWords("));
-  assert.ok(eng.includes("prompt: plain ? figurePortrait(own.entry, tmpl.sceneHint) : threatPortrait(own.entry, tmpl.sceneHint), refs: []"));
+  // (…said on a plain backdrop where it is a person — round 6, fix 7, ACTED_FIGURE_PLAIN)
+  assert.ok(eng.includes("const portraitAsk = plain ? figurePortrait(own.entry, tmpl.sceneHint) : threatPortrait(own.entry, tmpl.sceneHint);") && eng.includes("prompt: onNothing ? onPlainBackdrop(portraitAsk) : portraitAsk, refs: []"));
   assert.ok(eng.includes("(plain ? undefined : castActors.find((c) => !!c.faceUrl && isCreature(c) && !speaks(c)))"));
   assert.ok(eng.includes("const isTheThing = (entry: string, who = \"\"): boolean => (!entry ? !plain && couldBeThing(who, thingWords) : !!threatEntry && lineName(entry) === lineName(threatEntry));"));
   assert.ok(eng.includes("const cloth = !plain && placeOn && (clothPlace(whereAt[i], eventAt(i)) || shutCloth(placeBefore));"));

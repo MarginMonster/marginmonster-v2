@@ -78,6 +78,8 @@ import { ideaInThisScene, otherComesIn, planFigureHeld, pointsOnlyHere } from ".
 // cast from the plan's own words, the opening hold, the inserts the idea is owed, nobody in an insert, every hour agreeing, a line
 // that points at what its picture shows, a question asked, a line true to its picture
 import { LINE_NEVER_DENIES, clockAtTurn, hoursAgree, insertsOwned, personInserts, planFigureCast, questionsAsked, scriptTruthOn, timesHeld, turnOf } from "./acted-grammar";
+// (round 6: nobody arrives twice, nothing is said twice — heldFaults' `once`)
+import { arriveOnceOn } from "./acted-grammar";
 // (round 5's repair: a horror film's wordless shot 1 is its opening hold, in code)
 import { openingHold } from "./acted-grammar";
 // THE SIXTH FILM'S WORDS (2026-12-01 — acted-grammar.ts): names said whole and never a long one as an address (ACTED_NAME_FORMS),
@@ -1560,7 +1562,12 @@ export async function previewFilmTreatment(opts: {
     //  through a door is no R5)
     heldFigure = heldAs;
     if (truthOn) list = truthFixed(list, heldAs);
-    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}) });
+    // (…and ROUND 6's (acted-grammar.ts → arriveOnceOn, arrivesTwice, saidTwice): nobody comes into the same place twice with no exit
+    //  between — the eighth film's JAMAL, in room nine in shots 9 AND 10 — and two lines next to each other never say the same words —
+    //  its "read it with me", twice; ARRIVE and AGAIN go back in this same ONE rewrite, the later shot only. ACTED_ARRIVE_ONCE=off: not
+    //  checked. The people: those the maker chose, and whoever speaks a line.)
+    const once = arriveOnceOn() ? { people: [...chosenPeople, ...list.map((s) => (/^\s*([^:]{1,40}):/.exec(typeof s.caption === "string" ? s.caption : "") || [])[1] || "")] } : null;
+    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}) });
     const faults = check(list);
     if (!faults.length) console.log(`[film] held — ${heldAs ? `${heldAs.slice(0, 50)} is seen${early && list.length >= FIGURE_EARLY_SHOTS ? " early and" : ""} at the end` : "the ending is seen, not said"}${threat.length ? `, which is where the threat lives ("${String(list[list.length - 1]?.where || "").slice(0, 50)}")` : " (nothing says where the threat lives: its place is not checked)"}: nothing asked`);
     else if (heldAsks >= 2) console.error(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 400)} — NOT asked (two asks already spent): the script stays as written`);

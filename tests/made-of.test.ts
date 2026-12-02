@@ -101,7 +101,8 @@ test("the engine says it beside every picture, looks at the portrait, and gives 
   assert.ok(eng.includes("action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(\" \") || undefined;"), "the place's picture");
   assert.ok(eng.includes("face: !!faceFor(speaker), now: ownDeed ? cutDeed!.words : \"\" })) + (madeOf ? ` ${madeOf}` : \"\"),"), "a single");
   assert.ok(eng.includes("kept: [keptSo, madeOf].filter(Boolean).join(\" \"), comp }),"), "the two from a new camera");
-  assert.ok(eng.includes("kept: [placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");
+  // (round 6's repair: a sighted one held in the deed's start picture is said FIRST — deedKeeps; "" otherwise, as before)
+  assert.ok(eng.includes("kept: [deedKeeps, placeNow, madeOf].filter(Boolean).join(\" \"), outdoors });"), "the deed's picture");
   assert.ok(eng.includes("if (img && photo && !(await drawnHairIsTheirs(photo, abs(img)))) {"));
   assert.ok(eng.includes("look: tmpl.sceneHint, hair, who, wear: wornBy[k] })"));
   assert.ok(eng.includes("for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {"));

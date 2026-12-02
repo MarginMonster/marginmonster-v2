@@ -154,6 +154,7 @@ test("film-dialogue.server.ts: the posture deal, note and gate; still lips; the 
   assert.ok(eng.indexOf("if (stillLips) playRules") > 0 && eng.indexOf("if (stillLips) playRules") < eng.indexOf("? { ...fitClipPrompt({ voice: NOBODY_SPEAKS, voiceDesc: \"\", ...playRules })"));
   assert.ok(eng.includes("const stillLips = silent && quietOn && beat !== \"insert\" && beat !== \"react\";"));
   // (…and in a shot one of the two is alone in, nothing that names the other — tests/acted-fifth-review.test.ts)
-  assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(absentOut(eventAt(i))) : eventAt(i);"));
+  // (…of the shot's own words, clipWords — round 6: eventAt(i), less a held sighted one its start picture does not show)
+  assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(absentOut(clipWords)) : clipWords;"));
   assert.ok(eng.includes("soundRule(playRules.steady, { silent, words: [opts.topic, whereAt[i], scene.visual, scene.caption] })") && eng.includes("[testmovie] the sound line — "));
 });

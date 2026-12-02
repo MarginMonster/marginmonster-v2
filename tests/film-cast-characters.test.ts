@@ -44,7 +44,8 @@ test("the dialogue engine treats a cartoon or monster cast member as what it is"
   //  it is where those faces are cut from)
   assert.ok(eng.includes("const firstSeen = !castLooks[firstName(sp)] && !!firstFaces[firstName(sp)];"));
   assert.ok(eng.includes(`const there = creatureNamed(sp) || firstSeen ? await characterIsIn(abs(tryUrl), faceFor(sp)) : await castIsIn(abs(tryUrl), castLooks[firstName(sp)] || "", false);`));
-  assert.ok(eng.includes(`parseStoryCast(String((await anthropicVision(storyCastPrompt(1), [twoShotAbs, picture], { maxTokens: 400, model: "claude-sonnet-4-6" })) || ""), 1)`));
+  // (…with room for its answer, and one that cannot be read SAID — round 6, ACTED_FACE_SAME; off: 400, as before)
+  assert.ok(eng.includes(`const raw = String((await anthropicVision(storyCastPrompt(1), [twoShotAbs, picture], { maxTokens: roomy ? 1024 : 400, model: "claude-sonnet-4-6" })) || "");`) && eng.includes("const said = parseStoryCast(raw, 1);"));
   assert.ok(eng.includes("return said ? said[0] : true;"), "a look that cannot be read never blocks a film");
   assert.ok(eng.includes("Two characters are together in this image. Character A is:"));
   // a shot composed from cast pictures is locked as a mixed cast
