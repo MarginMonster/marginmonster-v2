@@ -149,7 +149,10 @@ test("the film's shape, the cast's faces and the page's own length reach the boa
   assert.ok(board.includes("<button type=\"button\" className=\"fk-face\" onClick={() => props.onSpeaker(b.idx)}"));
   assert.ok(!/tapStory|castCardRef/.test(mount));
   // the total is the page's own estimate of the spoken length; a long line shows its quiet mark by the same measure
-  assert.ok(mount.includes("totalSeconds={treatment.scenes.reduce((a, s) => { const line = parseBeat(s.caption).line; return a + (line ? estimateSpeakSeconds(line) : seenOf(s) ? wordlessSeconds(s) : 0); }, 0)}"));
+  // (…the ENGINE's own sum of the script with ACTED_LENGTH_FIT — acted-grammar.ts → filmSeconds, the sixth review; off: as it was)
+  // (…for a format that has the beats, and each place's clock the sum of its shots in that same count — the repair, 2026-12-02)
+  assert.ok(mount.includes("totalSeconds={boardFit ? filmSeconds(treatment.scenes).total : treatment.scenes.reduce((a, s) => { const line = parseBeat(s.caption).line; return a + (line ? estimateSpeakSeconds(line) : seenOf(s) ? wordlessSeconds(s) : 0); }, 0)}"));
+  assert.ok(mount.includes("shotSeconds={boardFit ? filmSeconds(treatment.scenes).shots : undefined}"));
   assert.ok(mount.includes("secondsOf={estimateSpeakSeconds} maxSeconds={CLIP_MAX_SECONDS}"));
   // RUN: the estimate over the made-up script is the sum of its lines'
   assert.equal(SCRIPT.map((s) => parseBeat(s.caption).line).join("|"), "The lamp went out again.|Then somebody is up there.|Listen.|Count the steps with me.");

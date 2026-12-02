@@ -53,6 +53,8 @@ test("the engine: drawn from the shot's own start picture, looked at, and never 
   assert.ok(eng.includes('if (!endImage && !changing && staged && !cartoon && isTwoHander && process.env.ACTED_DEEDS !== "off" && master?.url && stagingOf(master)'));
   assert.ok(eng.includes("&& !single && !runSolo && !revealed && !lastReveal && !sighted && !approvedFrames[i] && !opened) {"));
   const block = eng.slice(at, eng.indexOf("// Does this shot CONTINUE the last one", at));
-  assert.ok(block.includes("image_input: [seedAbs]") && block.includes("clothedOrDropped(done, aspect)"));
+  // (…and, since the sixth film, the thing an insert showed as its SECOND image when its words name it — none: the start
+  //  picture alone, as before: tests/acted-continuity.test.ts)
+  assert.ok(block.includes("image_input: [seedAbs, ...deedThing]") && block.includes("clothedOrDropped(done, aspect)"));
   assert.ok(eng.includes("if (deedLine) playRules = { ...playRules, steady: `${playRules.steady} ${deedLine}` };"));
 });

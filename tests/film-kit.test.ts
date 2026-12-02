@@ -1173,3 +1173,14 @@ test("A PLANNED WORDLESS BEAT says what is seen and for how long — the board s
   assert.ok(board.includes('{b.seen ? <span className="fk-seen">{b.seen}</span> : t("Seen, not said")}'));
   assert.ok(board.includes("(x.line ? secondsOf(x.line) : x.secs || 0)"), "a place's clock counts its planned beats");
 });
+
+test("…and with the ENGINE's own count (shotSeconds — the repair, 2026-12-02) each place's clock is the sum of ITS shots, so the places add up to the total", () => {
+  const clocks = (html: string) => sheets(html).map((s) => (s.match(/title="Estimated spoken length of this scene">≈ (\d+:\d\d)</) || [])[1]);
+  // LIGHTHOUSE: the kitchen is shots 1–2, the stairs 3–4, the lamp room 5–6, the rocks 7–9
+  const shots = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  assert.deepEqual(clocks(draw(SceneBoard, boardProps({ shotSeconds: shots, totalSeconds: 45 }))), ["0:03", "0:07", "0:11", "0:24"]);
+  assert.equal([3, 7, 11, 24].reduce((a, b) => a + b, 0), 45);
+  // unset: each place counts its lines and planned beats, exactly as before
+  const before = clocks(draw(SceneBoard, boardProps()));
+  assert.deepEqual(before, flowOf(LIGHTHOUSE).map((loc) => filmClock(loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + (x.line ? x.line.split(/\s+/).filter(Boolean).length * 0.5 : x.secs || 0), 0), 0))));
+});

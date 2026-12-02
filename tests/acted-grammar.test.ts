@@ -489,7 +489,8 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   assert.ok(eng.includes("const quiet = grammarOn() && clipSilent(rawPrompt);"));
   assert.ok(eng.includes("const dur = quiet ? Math.max(3, Math.min(12, Math.round(durationSec) || 5)) : Math.max(5, Math.min(KLING_DUR, Math.round(durationSec) || KLING_DUR));"));
   // the insert is drawn from the place as it now is, looked at, and its first picture is kept (the motif)
-  assert.ok(eng.includes("const placePic = abs(runSolo ? soloRunPic : shownAt(i) || master.url)!;"));
+  // (…as the film LEFT the place in this visit, since the sixth film — placeLeft: tests/acted-continuity.test.ts)
+  assert.ok(eng.includes("const placePic = abs(runSolo ? soloRunPic : placeLeft(i) || shownAt(i) || master.url)!;"));
   assert.ok(eng.includes("sceneUrl: placePic, designUrls: first ? [abs(first)] : [], aspect"));
   assert.ok(eng.includes("if (pic && !nobodySeen(await lookAt(abs(pic), nobodySeenAsk(hand)))) {"));
   assert.ok(eng.includes("if (!first) { inserts[thingKey(thing)] = pic; await ckpt({ ckInserts: JSON.stringify(inserts) }); }"));
@@ -543,13 +544,17 @@ test("THE FILM LANDS ON ITS LENGTH, never digital silence, and a horror film end
   const film = [sc("hold", 8), sc(), sc(), sc("insert"), sc(), sc(), sc("insert"), sc(), sc("react"), sc(), sc(), sc("react"), sc()];
   const base = g.beatSeconds(film);
   assert.deepEqual(base.filter((x) => x > 0), [8, 3, 3, 5, 5]);
-  const filled = g.fillBeats(base, film);
+  // (as this fill was made — ACTED_LENGTH_FIT=off, `fit: false`: every spoken shot counted as 5 s. With the switch, the default,
+  //  each is counted as it is cut and the beats also give seconds back — fitBeats, tests/acted-writer-words.test.ts)
+  const off = { fit: false };
+  const filled = g.fillBeats(base, film, undefined, off);
   // 8 spoken × 5 = 40, the slider said 13 × 5.8 = 75: the beats may take 35 — and take what their limits allow (12+4+4+8+8 = 36 → 35)
   assert.equal(filled.reduce((a, b) => a + b, 0), 35);
   assert.equal(filled[0], 11, "a second at a time, the hold first each round");
   for (let i = 0; i < film.length; i++) { const k = g.beatOf(film[i]); assert.ok(k ? filled[i] <= g.BEAT_SECONDS[k].max && filled[i] >= base[i] : filled[i] === 0, `shot ${i + 1}`); }
-  assert.deepEqual(g.fillBeats([0, 0], [sc(), sc()]), [0, 0], "a film with no beats is left alone");
-  assert.deepEqual(g.fillBeats(base, film, 40), base, "one already long enough is left alone");
+  assert.deepEqual(g.fillBeats([0, 0], [sc(), sc()], undefined, off), [0, 0], "a film with no beats is left alone");
+  assert.deepEqual(g.fillBeats(base, film, 40, off), base, "one already long enough is left alone");
+  assert.deepEqual(g.fillBeats([0, 0], [sc(), sc()]), [0, 0], "…with the switch too");
   // the room tone: the picture copied, the clip no longer, a low bed under its own sound
   const args = g.roomToneArgs({ input: "in.mp4", output: "out.mp4" });
   const fc = args[args.indexOf("-filter_complex") + 1];

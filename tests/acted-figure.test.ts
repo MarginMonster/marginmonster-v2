@@ -162,7 +162,8 @@ test("the ENGINE: a genre's figure runs the horror film's sighting and reveal, a
   assert.ok(eng.includes("const lastReveal = staged && (horror || endsOnFigure) && i > 0 && i === treatment.scenes.length - 1 && !!eventAt(i);"));
   // the same pictures, the same editors — in plain words
   assert.equal(eng.split("tent, state: placeNow, plain })").length - 1, 2, "the reveal's two asks");
-  assert.equal(eng.split("state: placeNow, plain }) : askOne;").length - 1, 2, "…and the sighting's");
+  // (…the reveal's ask now passes through fromNow — the sixth film's item 4: tests/acted-continuity.test.ts)
+  assert.equal(eng.split("state: placeNow, plain }) : askOne;").length - 1 + eng.split("state: placeNow, plain })).prompt : askOne;").length - 1, 2, "…and the sighting's");
   assert.equal(eng.split("cloth, plain, figure: threat?.name });").length - 1, 2, "the clip of a talking shot and of a wordless one");
   assert.ok(eng.includes("prompt: plain ? figurePortrait(own.entry, tmpl.sceneHint) : threatPortrait(own.entry, tmpl.sceneHint)"));
   // never a shadow on the cloth for a figure

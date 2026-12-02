@@ -30,6 +30,11 @@
 import { CAMERA_IS_DEALT, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, SEEN_AT_THE_END, TWO_ALWAYS, clipEvent, silentRules, wordless, type ClipNotes } from "./acted-staging.ts";
 import { figureIn, storyIsLow } from "./acted-staging.ts";
 import { fitClipPrompt, type ClipRules } from "./clip-prompt.ts";
+// (the sixth film's length — a spoken shot is as long as its line, as the engine sizes it: lengthFitOn, filmSeconds)
+import { SILENT_SHOT_SECONDS } from "./acted-staging.ts";
+// (…and a shot that OPENS ON A SOUND runs that much longer: acted-staging.ts → heardIn, HEARD_FIRST_SECONDS — heardShots)
+import { HEARD_FIRST_SECONDS, heardIn, sceneEvent } from "./acted-staging.ts";
+import { estimateSpeakSeconds } from "./speech-meter.ts";
 
 /** THE ONE SWITCH. ACTED_GRAMMAR=off: every acted film is written and made exactly as it was on 2026-11-30. */
 export const grammarOn = (env: Record<string, string | undefined> = process.env): boolean => (env.ACTED_GRAMMAR || "").trim().toLowerCase() !== "off";
@@ -141,7 +146,8 @@ export const SPOKEN_SHOT_SECONDS = 5;
  *  trimmed to their lines, so that film ran 63.5 s of 75. What the spoken shots leave is given to the beats, a second
  *  at a time, the hold first, then the close-ups, then the inserts — each to its own most (BEAT_SECONDS) and no further;
  *  a film with no beats, or already long enough, is left as it is. `target` = shots × BEAT_SHOT_SECONDS. */
-export function fillBeats(secs: ReadonlyArray<number>, scenes: ReadonlyArray<BeatScene | null | undefined>, target?: number): number[] {
+export function fillBeats(secs: ReadonlyArray<number>, scenes: ReadonlyArray<BeatScene | null | undefined>, target?: number, o: { /** ACTED_LENGTH_FIT (lengthFitOn — the default): every other shot is counted as long as it is cut (shotSeconds), and beats that would run the film long give their seconds back — fitBeats. false: as before */ fit?: boolean } = {}): number[] {
+  if (o.fit ?? lengthFitOn()) return fitBeats(secs, scenes, target);
   const out = secs.slice();
   const kinds = scenes.map((s) => beatOf(s));
   const want = Math.floor(target && target > 0 ? target : scenes.length * BEAT_SHOT_SECONDS);
@@ -153,6 +159,208 @@ export function fillBeats(secs: ReadonlyArray<number>, scenes: ReadonlyArray<Bea
     if (!gave) break;
   }
   return out;
+}
+
+/* ---- THE SIXTH FILM'S LENGTH — THE FILM RUNS WHAT ITS SLIDER SAID, COUNTED AS IT IS CUT (2026-12-01) ----
+ * "The Quiet of Bed Nine" was made at "13 shots ≈ 1:15" and ran 83.1 s: 10% long. fillBeats counted every spoken shot as
+ * SPOKEN_SHOT_SECONDS (5 s — measured on the first film, whose lines were short) and gave the beats whatever that left, so its
+ * hold, close-ups and inserts went to their most — while its spoken shots ran longer than 5 s. Measured on the sixth film
+ * itself (its sound transcribed and its quiet found — scratchpad picture-round/writer-words): its lines 2 to 5 ran 18.5 s of
+ * film (from the breath after line 1 to the breath after line 5) against 17.7 s of estimateSpeakSeconds — 0.2 s a shot more;
+ * its lines 6 to 9, with the note's 4-second insert between them, about 25.2 s against 18.9 + 4 — 0.57 a shot more. A spoken
+ * shot is its line's estimate and about 0.4 s (the 0.45 s breath the trim keeps after the last word, the lead-in a continuing
+ * take keeps, less a dissolve's frames) — which is also film-length.ts's own 5.8 s for a line of 16.5 words. So, with
+ * ACTED_LENGTH_FIT on (the default — off: fillBeats exactly as before):
+ *   · every shot is counted the way it is cut: a beat its seconds, a spoken shot spokenShotSeconds, a shot with no line that
+ *     is no beat SILENT_SHOT_SECONDS;
+ *   · what that leaves under the slider's length goes to the beats as before, and what it runs OVER is taken back from them,
+ *     a second at a time, the hold first, down to each beat's least (fitBeats);
+ *   · the page's estimate of a script, the writer's check of it and the engine's beats are that ONE sum (filmSeconds);
+ *   · the writer is told the clock — what each kind of shot runs, and the total to land within 5% (lengthFitBrief) — and a
+ *     script still more than 8% long once its beats are at their least goes back ONCE for shorter lines (shorterPick,
+ *     shorterAsk, takeShorter — film-engine.server.ts). */
+/** THE SWITCH. Read where it is safe to (a page in the browser has no `process`). */
+export const lengthFitOn = (env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {}): boolean => (env.ACTED_LENGTH_FIT || "").trim().toLowerCase() !== "off";
+/** What a spoken shot keeps beyond its line's own estimate (speech-meter.ts → estimateSpeakSeconds): measured, 0.2 to 0.57. */
+export const SPOKEN_EXTRA_SECONDS = 0.4;
+/** The most a spoken shot can run: the longest take (speech-meter.ts → CLIP_MAX_SECONDS). */
+const SPOKEN_MOST = 10;
+// (a line with no spaces between its words — Chinese, Japanese, Korean — cannot be counted in words: the shot is counted as before)
+const UNCOUNTED = /[぀-ヿ㐀-鿿가-힯]/;
+/** HOW LONG A SHOT WITH A LINE RUNS IN THE CUT — its line's estimate and SPOKEN_EXTRA_SECONDS, ten at most; a caption with no
+ *  line, SILENT_SHOT_SECONDS; a line that cannot be counted in words, SPOKEN_SHOT_SECONDS. */
+export function spokenShotSeconds(caption: unknown): number {
+  const c = one(caption);
+  if (wordless(c)) return SILENT_SHOT_SECONDS;
+  const m = /^[^:]{1,40}:\s*([\s\S]*)$/.exec(c);
+  const line = (m ? m[1] : c).trim();
+  if (UNCOUNTED.test(line)) return SPOKEN_SHOT_SECONDS;
+  return Math.round(Math.min(SPOKEN_MOST, estimateSpeakSeconds(line) + SPOKEN_EXTRA_SECONDS) * 100) / 100;
+}
+/** THE SPOKEN SHOTS THAT OPEN ON A SOUND (the repair of the sixth review's length, 2026-12-02 — the live radio script's "A low,
+ *  even voice fills the speaker" and "The phone rings twice": film-dialogue.server.ts makes such a take heardSeconds long, the
+ *  sound and then the line, and keeps its head — so on film it runs HEARD_FIRST_SECONDS more than its line, and the sum ran
+ *  about 11% under what was cut). By scene: a shot with a line whose own words are a sound (acted-staging.ts → heardIn, with
+ *  the script's own people: its speakers and every `who`; its words as the engine reads them — sceneEvent) and that the writer
+ *  did not plan as a "single" (a single's take is told no sound first). */
+export function heardShots(scenes: ReadonlyArray<BeatScene | null | undefined>): boolean[] {
+  const names = new Set<string>();
+  for (const s of scenes) {
+    const m = /^([^:]{1,40}):/.exec(one(s?.caption));
+    if (m && one(m[1])) names.add(one(m[1]));
+    for (const w of Array.isArray(s?.who) ? s!.who! : []) if (one(w)) names.add(one(w));
+  }
+  let at = "";
+  const places = scenes.map((s) => (at = one(s?.where).toLowerCase().slice(0, 60) || at));
+  const visuals = scenes.map((s) => s?.visual), wheres = scenes.map((s) => s?.where);
+  return scenes.map((s, i) => !!s && !wordless(s.caption) && shotPlanOf(s) !== "single" && !!heardIn(sceneEvent(visuals, places, wheres, i), [...names]));
+}
+/** EVERY SHOT THAT IS NOT A BEAT, AS IT IS CUT — spokenShotSeconds, and a shot that opens on a sound HEARD_FIRST_SECONDS more
+ *  (heardShots), ten at most. By scene (a beat's entry is unused: its seconds are the beat's). */
+export function cutShotSeconds(scenes: ReadonlyArray<BeatScene | null | undefined>): number[] {
+  const heard = heardShots(scenes);
+  return scenes.map((s, i) => { const t = spokenShotSeconds(s?.caption); return heard[i] ? Math.round(Math.min(SPOKEN_MOST, t + HEARD_FIRST_SECONDS) * 100) / 100 : t; });
+}
+/** fillBeats with ACTED_LENGTH_FIT: the beats as `secs` has them, and every other shot as it is cut; under the length, the
+ *  beats take the rest (the hold first, each to its most); OVER it, they give seconds back (the hold first, each to its least).
+ *  Within half a second of the length: as they are. */
+export function fitBeats(secs: ReadonlyArray<number>, scenes: ReadonlyArray<BeatScene | null | undefined>, target?: number): number[] {
+  const out = secs.slice();
+  const kinds = scenes.map((s) => beatOf(s));
+  const want = Math.floor(target && target > 0 ? target : scenes.length * BEAT_SHOT_SECONDS);
+  const cut = cutShotSeconds(scenes);
+  let left = want - scenes.reduce((a, _s, i) => a + (kinds[i] ? out[i] || 0 : cut[i]), 0);
+  const order: Beat[] = ["hold", "react", "move", "insert"];
+  while (left >= 0.5) {
+    let gave = false;
+    for (const k of order) for (let i = 0; i < out.length && left >= 0.5; i++) if (kinds[i] === k && out[i] > 0 && out[i] < BEAT_SECONDS[k].max) { out[i]++; left--; gave = true; }
+    if (!gave) break;
+  }
+  while (left <= -0.5) {
+    let took = false;
+    for (const k of order) for (let i = 0; i < out.length && left <= -0.5; i++) if (kinds[i] === k && out[i] > BEAT_SECONDS[k].min) { out[i]--; left++; took = true; }
+    if (!took) break;
+  }
+  return out;
+}
+/** THE ONE SUM — how long each shot of a script runs in the cut, and the whole (to a tenth), against the length its slider
+ *  said (`target`: shots × BEAT_SHOT_SECONDS, as fillBeats). The page's estimate, the writer's check and the engine's beats. */
+export function filmSeconds(scenes: ReadonlyArray<BeatScene | null | undefined>, o: { target?: number } = {}): { shots: number[]; total: number; target: number } {
+  const kinds = scenes.map((s) => beatOf(s));
+  const beats = fitBeats(beatSeconds(scenes), scenes, o.target);
+  const cut = cutShotSeconds(scenes);
+  const shots = scenes.map((_s, i) => (kinds[i] ? beats[i] : cut[i]));
+  return { shots, total: Math.round(shots.reduce((a, b) => a + b, 0) * 10) / 10, target: Math.floor(o.target && o.target > 0 ? o.target : scenes.length * BEAT_SHOT_SECONDS) };
+}
+/** …and the script as WRITTEN — its beats at their own seconds (beatSeconds), nothing fitted: what the writer handed in. */
+export function writtenSeconds(scenes: ReadonlyArray<BeatScene | null | undefined>): number {
+  const kinds = scenes.map((s) => beatOf(s));
+  const beats = beatSeconds(scenes);
+  const cut = cutShotSeconds(scenes);
+  return Math.round(scenes.reduce((a, _s, i) => a + (kinds[i] ? beats[i] : cut[i]), 0) * 10) / 10;
+}
+/** THE BEATS' SECONDS, WRITTEN INTO THE SCRIPT as they will be filmed (fitBeats) — so the storyboard shows what is made.
+ *  `changed`: the shots whose "secs" moved. */
+export function fitBeatSecs<T extends BeatScene>(scenes: ReadonlyArray<T>, o: { target?: number } = {}): { scenes: T[]; changed: number[] } {
+  const kinds = scenes.map((s) => beatOf(s));
+  // (…written in AGAIN until fitting them once more moves nothing: beatSeconds' budget trims the longest beat first and fitBeats
+  //  gives back in film order, so one write could land on seconds the engine — fitting the written script again — films
+  //  otherwise: the board said 7/6/6 and the film was cut 6/7/6. Three rounds were the most any of 3,911 scripts needed.)
+  let now: T[] = scenes.slice();
+  for (let round = 0; round < 6; round++) {
+    const beats = fitBeats(beatSeconds(now), now, o.target);
+    let moved = false;
+    now = now.map((s, i) => { if (!kinds[i] || Number(s.secs) === beats[i]) return s; moved = true; return { ...s, secs: beats[i] } as T; });
+    if (!moved) break;
+  }
+  const changed = scenes.map((s, i) => (kinds[i] && Number(s.secs) !== Number(now[i].secs) ? i : -1)).filter((i) => i >= 0);
+  return { scenes: scenes.map((s, i) => (changed.includes(i) ? now[i] : s)), changed };
+}
+/** What a line of so many words runs in the cut — a line as the writer writes one (a pause every six words, a full stop). */
+export const lineSeconds = (words: number): number => spokenShotSeconds(`A: ${Array.from({ length: Math.max(1, Math.round(words)) }, (_, j) => (j % 6 === 5 ? "word," : "word")).join(" ").replace(/,$/, "")}.`);
+/** THE CLOCK, said to the writer of an acted film with the beats (ACTED_LENGTH_FIT): the real seconds of each kind of shot, and
+ *  the total to land within 5% — the whole film's, or (`size` shots from shot `from` + 1) one scene's share of it. */
+export function lengthFitBrief(o: { shots: number; from?: number; size?: number }): string {
+  const n = Math.max(1, Math.round(Number(o.shots) || 0));
+  const all = Math.floor(n * BEAT_SHOT_SECONDS);
+  const win = (x: number): string => `${Math.round(x * 0.95)} to ${Math.round(x * 1.05)}`;
+  const k = Math.round(Number(o.size) || 0);
+  const scene = k > 0 && k < n;
+  const a = Math.max(0, Math.round(Number(o.from) || 0)) + 1;
+  const mine = Math.round(k * BEAT_SHOT_SECONDS);
+  const lead = scene
+    ? `THE CLOCK — this film is timed shot by shot exactly as it will be cut: all of it comes to about ${all} seconds, and THIS scene (${k === 1 ? `shot ${a}` : `shots ${a} to ${a + k - 1}`}) to about ${mine} of them (${win(mine)}).`
+    : `THE CLOCK — this film is timed shot by shot exactly as it will be cut, and all of it comes to about ${all} seconds (${win(all)}).`;
+  return `${lead} A shot with a line runs as long as the line takes to say, plus a breath: 12 words ≈ ${lineSeconds(12).toFixed(1)} seconds, 15 words ≈ ${lineSeconds(15).toFixed(1)}, 18 words ≈ ${lineSeconds(18).toFixed(1)}. A "hold" runs its "secs" (${BEAT_SECONDS.hold.min} to ${BEAT_SECONDS.hold.max}), a silent close-up ("react") ${BEAT_SECONDS.react.min} to ${BEAT_SECONDS.react.max}, a "move" ${BEAT_SECONDS.move.min} to ${BEAT_SECONDS.move.max}, an "insert" ${BEAT_SECONDS.insert.min} to ${BEAT_SECONDS.insert.max}, and any other shot with no line ${SILENT_SHOT_SECONDS}. Add ${scene ? "this scene's" : "your"} shots up before you answer and land inside that window: when it comes out long, take words out of the longest lines first, then seconds off the holds — never a shot; when it comes out short, a hold may run longer.`;
+}
+/** The three lengths a line that must be shorter is asked for, in spoken words. */
+export const SHORTER_VERSIONS: readonly [number, number, number] = [10, 12, 14];
+const saidOf = (caption: unknown): { name: string; said: string } => { const c = one(caption); const m = /^([^:]{1,40}):\s*([\s\S]*)$/.exec(c); return m ? { name: m[1].trim(), said: m[2].trim() } : { name: "", said: c }; };
+const wordsIn = (s: string): number => (s.match(/\S+/g) || []).length;
+/** WHICH LINES GO BACK SHORTER — the longest spoken ones first, until what they could give (each down to the shortest version
+ *  asked for) covers `over` seconds. A line already that short, or one that cannot be counted, never goes. In film order. */
+export function shorterPick(captions: ReadonlyArray<string | null | undefined>, over: number): number[] {
+  if (!(over > 0)) return [];
+  const floor = lineSeconds(SHORTER_VERSIONS[0]);
+  const rows = captions.map((c, i) => ({ i, said: saidOf(c).said, secs: wordless(c) ? 0 : spokenShotSeconds(c) }))
+    .filter((r) => r.secs > 0 && !UNCOUNTED.test(r.said) && wordsIn(r.said) > SHORTER_VERSIONS[0])
+    .sort((x, y) => y.secs - x.secs || x.i - y.i);
+  const out: number[] = [];
+  let could = 0;
+  for (const r of rows) { if (could >= over) break; out.push(r.i); could += Math.max(0, r.secs - floor); }
+  return out.sort((x, y) => x - y);
+}
+/** THE ONE ASK for shorter lines: every line shown in order (a rewrite keeps the thread), the picked ones marked, each asked for
+ *  at THREE lengths (the way a line too long is: dialogue-fit.ts — the code picks). */
+export function shorterAsk(captions: ReadonlyArray<string | null | undefined>, pick: ReadonlyArray<number>, o: { total: number; target: number }): string {
+  const [a, b, c] = SHORTER_VERSIONS;
+  const sheet = captions.map((l, i) => `${i + 1}. ${pick.includes(i) ? `[SHORTER — ${wordsIn(saidOf(l).said)} words] ` : ""}${one(l) || "(no line)"}`).join("\n");
+  return (
+    `These are the lines of a short acted film, in order, one speaker per line, each written as "NAME: what they say" ("(no line)" is a shot nobody speaks in). ` +
+    `The film is timed by its lines and runs about ${Math.round(o.total)} seconds; it must come to ${Math.round(o.target)}. The lines marked [SHORTER] are to be cut down.\n\n` +
+    `${sheet}\n\n` +
+    `For EVERY marked line write THREE shorter versions of it — the SAME speaker, the same meaning, facts and feeling, in the language the line is written in, at about ${a}, ${b} and ${c} spoken words. Whatever the next line answers or reacts to must still be said in each. Cut words — never squeeze them, never add a name.\n` +
+    `Return "lines": exactly ${captions.length} entries, one for each line above in the same order. The entry for a marked line is the list of its three versions, shortest first, each as "NAME: what they say" and nothing else (no numbers, no marks). The entry for any other line is an EMPTY list.`
+  );
+}
+/** …AND WHAT COMES BACK, TAKEN: of each picked line's versions, only the SAME speaker's, still a line (8 words or more) and
+ *  shorter than it was. Each picked line takes its LONGEST such version; then, while the film is still `over` seconds long by
+ *  what they gave, the line now longest steps down to its next. A wrong number of entries, or a line with no usable version:
+ *  as it was. `took`: the lines changed. */
+export function takeShorter(captions: ReadonlyArray<string | null | undefined>, pick: ReadonlyArray<number>, back: unknown, o: { over: number }): { captions: string[]; took: number[] } {
+  const base = captions.map((x) => x || "");
+  if (!Array.isArray(back) || back.length !== captions.length) return { captions: base, took: [] };
+  const options = new Map<number, string[]>();
+  for (const i of pick) {
+    if (i < 0 || i >= base.length) continue;
+    const was = saidOf(base[i]);
+    const had = wordsIn(was.said);
+    const r = back[i];
+    const vs = (Array.isArray(r) ? r : [r])
+      .filter((v): v is string => typeof v === "string")
+      .map((v) => saidOf(v.replace(/^\s*\d+\.\s*/, "").replace(/^\s*\[[^\]]*\]\s*/, "")))
+      .filter((v) => v.name.toLowerCase() === was.name.toLowerCase() && wordsIn(v.said) >= 8 && wordsIn(v.said) < had)
+      .sort((x, y) => wordsIn(y.said) - wordsIn(x.said))
+      .map((v) => (was.name ? `${was.name}: ${v.said}` : v.said));
+    if (vs.length) options.set(i, vs);
+  }
+  const at = new Map<number, number>();
+  let saved = 0;
+  for (const [i, vs] of options) { at.set(i, 0); saved += spokenShotSeconds(base[i]) - spokenShotSeconds(vs[0]); }
+  while (saved < o.over) {
+    let best = -1;
+    let most = -1;
+    for (const [i, vs] of options) { const k = at.get(i) || 0; const s = spokenShotSeconds(vs[k]); if (k + 1 < vs.length && s > most) { best = i; most = s; } }
+    if (best < 0) break;
+    const vs = options.get(best)!;
+    const k = at.get(best) || 0;
+    saved += spokenShotSeconds(vs[k]) - spokenShotSeconds(vs[k + 1]);
+    at.set(best, k + 1);
+  }
+  const out = base.slice();
+  const took: number[] = [];
+  for (const [i, vs] of options) { out[i] = vs[at.get(i) || 0]; took.push(i); }
+  return { captions: out, took: took.sort((x, y) => x - y) };
 }
 
 /** THE ROOM TONE under a shot (ffmpeg's arguments): a faint low bed of air — brown noise, 50–500 Hz, about −40 dB —
@@ -554,6 +762,72 @@ export const SOUND_NOT_A_CALL: ReadonlyArray<[string, string]> = [
   ["(a knock at the door, footsteps, a voice, a crash, a phone ringing)", "(a knock at the door, footsteps, a crash, a phone ringing — never a voice on a phone, a radio or a speaker: that is never heard, A VOICE ON A PHONE above)"],
 ];
 
+/* ---- A VOICE NOBODY SEES IS NEVER IN A CAST MEMBER'S MOUTH (the sixth review's W3, 2026-12-01) ----
+ * VOICE_ON_A_LINE is said, and the live radio script still had the caller's sentence — "Now you're lifting your right hand to
+ * your headphones, touching the left ear cup, just like that" — as VALENTINA's line, over "A low, even voice fills the speaker
+ * as Valentina slowly lifts her hand toward her headphones": the host narrating herself in the second person. The engine voices
+ * only the cast. So, with ACTED_UNSEEN_VOICE on (the default; off — none of it):
+ *   · the writer is told the two ways such words are carried (UNSEEN_VOICE): one of the two REPEATS a fragment, as reported
+ *     speech in their own voice ("He says I'm touching my headphones. Right now."), or the shot has no line — the two listen;
+ *   · and a horror script is checked for the plain cases (unseenVoiceShots): a line that narrates its OWN speaker's action in
+ *     the second person ("you're lifting…" over a VISUAL in which the speaker lifts) with a phone, a radio or a call in the
+ *     picture; or a spoken shot whose VISUAL has a voice or a caller speaking. Those shots go back in the ONE held rewrite
+ *     (heldFaults → "VOICE", heldAsk, takeHeld) — never an ask of their own. */
+/** THE SWITCH. */
+export const unseenVoiceOn = (env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {}): boolean => (env.ACTED_UNSEEN_VOICE || "").trim().toLowerCase() !== "off";
+/** …said to the writer of an acted film with the beats. */
+export const UNSEEN_VOICE =
+  "A VOICE NOBODY SEES IS NEVER IN A CAST MEMBER'S MOUTH — a caller, a voice on a phone, a radio, an intercom or a speaker, a voice in the dark: only the cast are ever heard, so those words are never written as a line of theirs, and never as if they were the speaker's own (the host saying \"Now you're lifting your right hand to your headphones\" is the host narrating herself). Carry them ONE of two ways: the one who hears it REPEATS a fragment of it as reported speech, in their own voice, as themselves (\"He says I'm touching my headphones. Right now.\"); or the shot has NO line — a \"react\" or a \"hold\" in which the two LISTEN and we see what the words do to them, the voice only implied. No VISUAL has a voice or a caller speaking.";
+/** a phone, a radio, a call — what an unseen voice comes through */
+const CALL_THING = /\b(?:phones?|telephones?|cellphones?|radios?|callers?|calls?|line|speakers?|intercoms?|headphones?|headsets?|earpieces?|receivers?|handsets?|walkie-talkies?|walkies?|voicemail|answering machine|broadcast|microphones?|mics?|on (?:the )?air)\b/i;
+/** a VISUAL in which a voice, or the caller, SPEAKS (never "her voice", "Valentina's voice": the speaker's own — and never "in a
+ *  low voice", "with a calm voice": how somebody speaks, as acted-staging.ts → heardIn reads it; the repair, 2026-12-02) */
+const VOICE_SPEAKS: readonly RegExp[] = [
+  /(?<!\b(?:in|with)\s+)\b(?:a|an|the|that|same|one)\s+(?:[\p{L}-]+,?\s+){0,3}voice(?!['’]s)\b[^.;:!?]{0,80}?\b(?:fills|filling|comes|coming|says|saying|speaks|speaking|whispers|whispering|crackles|crackling|answers|answering|asks|asking|describes|describing|tells|telling|murmurs|murmuring|calls|calling|hisses|hissing|repeats|repeating|counts|counting|rasps|rasping|echoes|echoing|reads|reading|narrates|narrating|laughs|laughing|sings|singing|names|naming)\b/iu,
+  /(?<!\b(?:in|with)\s+)\b(?:a|an|the)\s+(?:[\p{L}-]+,?\s+){0,3}voice\s+(?:on|from|over|through|in|out of)\s+(?:the|a|an|her|his|their)\s+(?:[\p{L}-]+\s+){0,2}(?:phone|telephone|radio|speakers?|line|intercom|receiver|handset|headphones|headset|earpiece|dark|darkness|monitor|walkie|static)\b/iu,
+  /\bthe caller\b[^.;:!?]{0,60}?\b(?:says|speaks|whispers|describes|tells|asks|answers|repeats|counts|narrates|laughs)\b/iu,
+];
+/** "you're lifting" — a line telling its listener what they are doing right now (the -ing word is caught) */
+const YOU_DOING = /(?<![\p{L}])(?:(says|said|saying|tells|told|telling|asks|asked|thinks|thought|knows|knew|sees|saw|swears|swore)\s+(?:that\s+)?)?you(?:['’]re| are)\s+(?:(?:now|just|slowly|still|already|really)\s+)?(\p{L}{4,}ing)\b/giu;
+/** the bare verb of an -ing word, to find it in a VISUAL: "lifting" → "lift", "sitting" → "sit", "staring" → "star" */
+const stemOf = (ing: string): string => { const s = ing.toLowerCase().replace(/ing$/, ""); return /([bdgmnprt])\1$/.test(s) ? s.slice(0, -1) : s; };
+/** THE SHOTS WHERE AN UNSEEN VOICE SPEAKS THROUGH ONE OF THE CAST — by shot (0-based), with why, in plain words. Only a shot
+ *  with a line: (a) the line tells its own SPEAKER what they are doing ("you're lifting…", not reported — "he says you're…"
+ *  is a report) and the VISUAL has the speaker doing just that with a phone, a radio or a call in it; (b) its VISUAL has a
+ *  voice or the caller speaking. */
+export function unseenVoiceShots(scenes: ReadonlyArray<{ visual?: string | null; caption?: string | null } | null | undefined>): Array<{ at: number; why: string }> {
+  const out: Array<{ at: number; why: string }> = [];
+  scenes.forEach((s, i) => {
+    const cap = one(s?.caption);
+    if (!cap || wordless(cap)) return;
+    const m = /^([^:]{1,40}):\s*([\s\S]*)$/.exec(cap);
+    if (!m) return;
+    const who = one(m[1]);
+    const line = m[2];
+    const visual = one(s?.visual);
+    const speaks = VOICE_SPEAKS.map((re) => re.exec(visual)?.[0] || "").find(Boolean) || "";
+    let self = "";
+    if (CALL_THING.test(visual) && who) {
+      const name = new RegExp(`(?<![\\p{L}])${escRe(who)}(?![\\p{L}])`, "iu").exec(visual);
+      if (name) {
+        const after = visual.slice(name.index + name[0].length).split(/[.;]|,\s*(?:as|while|and)\s/)[0].split(/\s+/).slice(0, 8).join(" ");
+        YOU_DOING.lastIndex = 0;
+        for (let y = YOU_DOING.exec(line); y; y = YOU_DOING.exec(line)) {
+          const stem = stemOf(y[2]);
+          // (…and it is the voice telling its listener's OWN BODY what it does — "you're lifting YOUR right hand": "your" within
+          //  three words of the -ing word. "You're listening to Night Line", "You're shaking." and "You're scaring me" are said
+          //  to somebody, and were all sent back — the repair, 2026-12-02)
+          const yours = /^\s+(?:\S+\s+){0,2}your\b/iu.test(line.slice(y.index + y[0].length));
+          if (!y[1] && yours && stem.length >= 3 && new RegExp(`(?<![\\p{L}])${escRe(stem)}\\p{L}*`, "iu").test(after)) { self = y[0]; break; }
+        }
+      }
+    }
+    if (!self && !speaks) return;
+    out.push({ at: i, why: self ? `${who} says "${noQuotes(self).slice(0, 60)}…" of what ${who} is doing — an unseen voice's words in ${who}'s own mouth` : `its VISUAL has a voice speaking ("${noQuotes(speaks).slice(0, 60)}") while ${who} has the line` });
+  });
+  return out;
+}
+
 /** A HORROR film's rule for lines, in place of "EVERY shot has a line": the quiet shots are its beats. */
 export const horrorLines = (ends: boolean): string =>
   `Most shots have a line — and in a horror film the quiet ones carry the dread. A shot has NO line (CAPTION "") only when it is one of the special BEATS (THE FILM'S GRAMMAR, below)${ends ? " — and the LAST shot of this film has none either (THE LAST SHOT, below)" : ""}. Every other CAPTION has a line.`;
@@ -854,7 +1128,9 @@ export function spokenForms(name: string): string[] {
  *  …AND ITS SHORT FORM IS THE SAME NAME (the writer lab, round 2): NAMES_SPOKEN tells the writer to say "Val" for Valentina, and
  *  the hold knew only "Valentina" — the live radio film said "Val" in two lines and none was taken out. A name of three syllables
  *  or more is also heard as any of its own first three letters or more (spokenForms); each is that person's one use. */
-export function namesOnce<T extends { caption?: string | null }>(scenes: ReadonlyArray<T>, names: ReadonlyArray<string | null | undefined>): { scenes: T[]; cut: number } {
+export function namesOnce<T extends { caption?: string | null }>(scenes: ReadonlyArray<T>, names: ReadonlyArray<string | null | undefined>, o: NamesHeldOptions = {}): { scenes: T[]; cut: number; swapped?: number } {
+  // (the sixth film, 2026-12-01 — ACTED_NAME_FORMS: a long name is never an address, a nickname is never said: namesHeld, below)
+  if (o.forms) return namesHeld(scenes, names, o);
   const own = Array.from(new Set(names.map((x) => one(x)).filter((x) => x.length >= 2)));
   if (!own.length) return { scenes: scenes.slice(), cut: 0 };
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -867,6 +1143,8 @@ export function namesOnce<T extends { caption?: string | null }>(scenes: Readonl
     let line = m[2];
     for (const n of own) {
       const key = n.toLowerCase();
+      // (namesHeld's call only: a name in a list of the cast is the sentence's own use — kept, and counted as said)
+      if (o.listAmong && inNameList(m[2], n, o.listAmong)) { said.add(key); continue; }
       // (the name, or its short form — longest first, so "Valentina" is never read as "Val" and the rest)
       const as = `(?:${spokenForms(n).map(esc).join("|")})`;
       const word = new RegExp(`(?<![\\p{L}\\p{N}])${as}(?![\\p{L}\\p{N}'’])`, "giu");
@@ -895,6 +1173,154 @@ export function namesOnce<T extends { caption?: string | null }>(scenes: Readonl
     return line === m[2] ? s : ({ ...s, caption: `${m[1]}${line}` } as T);
   });
   return { scenes: out, cut };
+}
+
+/* ---- 12b · A LONG NAME IS NEVER AN ADDRESS, AND NOBODY GETS A NICKNAME (the sixth film, 2026-12-01) ----
+ * "The Quiet of Bed Nine": the engine's voice said "Domitina" for "You keep checking that same screen, Valentina" — the
+ * owner: Valentina's name "keeps getting garbled". NAMES_SPOKEN told the writer to say a long name in its short form, so the
+ * live radio script said "Val" twice — a nickname the cast never had, and still the name's own first sound. Now
+ * (ACTED_NAME_FORMS=off: NAMES_SPOKEN and namesOnce exactly as before):
+ *   · the writer is told a name is said WHOLE, never shortened, and a long one (three syllables or more) is never said TO
+ *     the person — only where a sentence is ABOUT them, and once (NAMES_SPOKEN_WHOLE);
+ *   · and in code (namesHeld): a long name used as an ADDRESS ("Valentina, …", "…, Valentina.", "Hey Valentina, …",
+ *     "Valentina?") is taken out every time, the first time too; its first use that the sentence NEEDS (subject, object)
+ *     stays, and a later one becomes "she"/"her" (or "he"/"him") where that is plainly safe — at the head of a sentence, or
+ *     straight after a preposition or a verb — else it stays; a SHORT FORM that is a strict prefix of a longer cast name
+ *     ("Val", "Jam") is taken out wherever it is an address — never a name somebody in the cast really has ("Mei", "Raj",
+ *     "Jun"), and never a word people call each other ("Man", "Doc"); a name of fewer syllables keeps namesOnce's rule. */
+/** THE SWITCH for 12b. */
+export const nameFormsOn = (env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {}): boolean => (env.ACTED_NAME_FORMS || "").trim().toLowerCase() !== "off";
+/** Said in the place of NAMES_SPOKEN with ACTED_NAME_FORMS on (reviewBrief's `nameForms`). */
+export const NAMES_SPOKEN_WHOLE =
+  "NAMES ARE RARELY SPOKEN — people who know each other almost never say each other's names. In the LINES of this film a name is spoken AT MOST ONCE in the whole film, and never as the LAST word of a line. A name is always said WHOLE: never shortened and never a nickname (Valentina is never \"Val\", Alexander never \"Alex\"). A name of three or more syllables is NEVER said TO the person it belongs to — no \"Valentina, …\", no \"…, Valentina.\", no \"Hey Valentina\" — it is said only where a sentence is ABOUT them, once at most. This is about the words that are SPOKEN only: the NAME before the colon of every CAPTION, \"cast\", \"who\" and every VISUAL keep the full name exactly as it is.";
+export type NamesHeldOptions = { /** ACTED_NAME_FORMS (nameFormsOn): the sixth film's rules — namesHeld */ forms?: boolean; /** who is a woman ("f") or a man ("m"), by name: the pronoun a long name's later use becomes (unknown: it stays) */ genders?: Readonly<Record<string, "f" | "m" | null | undefined>> | null; /** (namesHeld's own call of namesOnce) the WHOLE cast: a name a comma joins to another of these is a LIST, never an address — inNameList */ listAmong?: ReadonlyArray<string | null | undefined> | null };
+/** A NAME IN A LIST OF THE CAST — "It was the three of us that night: me, Omar, Valentina.", "Omar, Valentina and me": the
+ *  comma beside the name joins it to ANOTHER cast name, so it is the list's comma, never an address's. Such a name is never
+ *  cut and never made "she"/"her" (the repair's own find, 2026-12-02: that line came out "…: me."). */
+export function inNameList(line: string, name: unknown, all: ReadonlyArray<string | null | undefined>): boolean {
+  const n = one(name);
+  const others = Array.from(new Set(all.map((x) => one(x)).filter((x) => x.length >= 2 && x.toLowerCase() !== n.toLowerCase())));
+  if (!n || !others.length) return false;
+  const me = escRe(n), them = `(?:${others.map(escRe).join("|")})`;
+  const A = "(?<![\\p{L}\\p{N}])", B = "(?![\\p{L}\\p{N}'’])", J = "\\s*,\\s*(?:(?:and|or)\\s+)?";
+  return new RegExp(`${A}${them}${B}${J}${me}${B}|${A}${me}${B}${J}${them}${B}`, "iu").test(line);
+}
+/** A LONG NAME: one word of three syllables or more (spokenForms' own rule) — "Valentina"; never "Jamal", "Omar" or "Mei". */
+export const longName = (name: unknown): boolean => { const n = one(name); return /^\p{L}+$/u.test(n) && (n.toLowerCase().match(/[aeiouy]+/g) || []).length >= 3; };
+// (words people call each other, or say to anybody — never taken for a nickname, whatever name they begin)
+const CALLED_ANYBODY = new Set(["man", "mom", "mum", "mam", "dad", "son", "sis", "bro", "kid", "hon", "honey", "doc", "sir", "pal", "mate", "dude", "babe", "baby", "boss", "god", "lord", "yes", "yeah", "now", "wait", "look", "come", "stop", "hey", "okay", "please", "well", "right", "sure", "fine", "good", "great", "love", "dear", "bud", "buddy", "guys", "girl", "boy", "nan", "nana", "gran", "aunt", "uncle", "chief", "nurse", "miss", "mister", "mama", "papa", "mommy", "daddy", "darling", "friend", "brother", "sister", "kiddo", "sweetie", "listen", "hold", "run", "help", "stay", "quiet", "enough", "sorry", "thanks", "again", "here", "there", "what", "who", "why", "how", "see", "hello", "oma", "opa",
+  // (…and the everyday words a stock name begins with — ANDRE "And? What did the caller say?", THEO "The— the door", DIEGO, HASAN,
+  //  MAYA, POPPY, CARLOS, SUNNY, KEEPER, PETE: never cut as a nickname — the repair, 2026-12-02)
+  "and", "the", "but", "die", "her", "his", "has", "can", "did", "was", "may", "pop", "car", "sun", "keep", "pet"]);
+/** A CAST NAME'S INVENTED SHORT FORMS — its strict first letters, three or more ("Val" … "Valentin" for VALENTINA, "Jam" and
+ *  "Jama" for JAMAL), never one that is the whole name of somebody in `all` (a cast with MEI and MEIRA: "Mei" is MEI) and
+ *  never a word people call each other ("Man" for MANUEL). One-word names only. */
+export function shortFormsOf(name: unknown, all: ReadonlyArray<string | null | undefined> = []): string[] {
+  const n = one(name);
+  if (!/^\p{L}+$/u.test(n) || n.length < 4) return [];
+  const whole = new Set(all.map((x) => one(x).toLowerCase()).filter(Boolean));
+  const out: string[] = [];
+  for (let k = n.length - 1; k >= 3; k--) {
+    const f = n.slice(0, k);
+    const low = f.toLowerCase();
+    if (!whole.has(low) && !CALLED_ANYBODY.has(low)) out.push(f);
+  }
+  return out;
+}
+// (what may stand before a name said as an address — "Hey Valentina, …" keeps its "Hey")
+const ADDRESS_LEAD = "(?:hey|oh|look|listen|okay|ok|come on|please|wait|no|yes|god|right|honey)";
+// (what may stand before a name that is the OBJECT of the sentence — "I told Valentina", "with Valentina": a pronoun reads there)
+// (never a word that can open a clause — "before Valentina gets back", "like Valentina said", "I knew Valentina would": a pronoun
+//  there is "her gets back")
+const OBJECT_BEFORE = "(?:to|with|for|at|about|from|of|on|behind|near|without|beside|told|tell|tells|ask|asked|asks|call|called|calls|heard|hear|hears|saw|see|sees|seen|let|help|helped|need|needs|needed|want|wants|wanted|trust|trusted|found|find|finds|leave|left|meet|met|warn|warned|show|showed|give|gave|wake|woke|follow|followed|watch|watched|keep|kept|take|took|bring|brought)";
+// (…and never when the name is the SUBJECT of a clause that verb opens — "I heard Valentina is leaving", "I saw Valentina was
+//  crying", "We found Valentina had locked the door", "I heard Valentina left": a verb of its own, or a word that only stands
+//  before one, comes next. The name then stays — the repair, 2026-12-02)
+const CLAUSE_AFTER = "(?:and|or|is|was|were|has|had|have|would|will|could|can|did|does|do|should|might|must|may|isn['’]t|wasn['’]t|weren['’]t|hasn['’]t|hadn['’]t|haven['’]t|didn['’]t|doesn['’]t|don['’]t|won['’]t|can['’]t|wouldn['’]t|couldn['’]t|shouldn['’]t|never|always|already|just|still|also|even|only|really|left|went|came|said|told|knew|got|ran|fell|felt|kept|made|took|thought|lost|gave|sat|stood|slept|woke|saw|heard|found|\\p{L}+ed)";
+/** A NAME (or a short form) SAID AS AN ADDRESS, taken out of one line — at its head or a sentence's ("Valentina, …",
+ *  "Valentina? …", "Hey Valentina, …" — the "Hey" stays), or after a comma ("…, Valentina." / "…, Valentina, …"). A name
+ *  with no comma or stop beside it is part of the sentence and stays. `took`: how many went. */
+export function dropAddress(line: string, form: string): { line: string; took: number } {
+  const f = escRe(one(form));
+  if (!f) return { line, took: 0 };
+  let out = line;
+  let took = 0;
+  const head = new RegExp(`(^\\s*|[.!?…]\\s+)(${ADDRESS_LEAD},?\\s+)?${f}(?![\\p{L}\\p{N}'’])\\s*([,!.?…—–-]+)\\s*`, "iu");
+  const mid = new RegExp(`\\s*,\\s*${f}(?![\\p{L}\\p{N}'’])\\s*(?=[,.!?…]|$)`, "iu");
+  for (let k = 0; k < 6; k++) {
+    // (the word before the name keeps the stop the name had: "Oh, Valentina." is "Oh.", "Yes, Valentina?" is "Yes?" — never "Oh,"
+    //  with the question lost; a comma after the name is a comma — "Hey Valentina, the line's lit" is "Hey, the line's lit")
+    const a = out.replace(head, (_hit, lead: string, intj: string | undefined, stop: string) => `${lead}${intj ? `${intj.replace(/[,\s]+$/, "")}${/[.!?…]/.test(stop) ? stop.replace(/[,—–-]+/g, "") : ","} ` : ""}`);
+    const b = a.replace(mid, "");
+    if (b === out) break;
+    took += (a !== out ? 1 : 0) + (b !== a ? 1 : 0);
+    out = b;
+  }
+  return { line: out, took };
+}
+/** …and the line tidied after it: no doubled space, no space before a stop, no ", ." — and a capital where a sentence opens. */
+const tidyLine = (s: string): string => {
+  const t = s.replace(/\s{2,}/g, " ").replace(/\s+([,.!?…])/g, "$1").replace(/([,])\s*([.!?…])/g, "$2").replace(/^[\s,]+/, "").trim();
+  return (t.charAt(0).toUpperCase() + t.slice(1)).replace(/([.!?…]\s+)(\p{Ll})/gu, (_h, gap: string, ch: string) => `${gap}${ch.toUpperCase()}`);
+};
+/** namesOnce with ACTED_NAME_FORMS on — see 12b above. In the LINES only; a speaker label is never touched, and a line that
+ *  would be left with no words keeps what it had (a shout of a name is the line). `cut`: addresses taken out; `swapped`: later
+ *  uses of a long name said as "she"/"her" instead. */
+export function namesHeld<T extends { caption?: string | null }>(scenes: ReadonlyArray<T>, names: ReadonlyArray<string | null | undefined>, o: NamesHeldOptions = {}): { scenes: T[]; cut: number; swapped: number } {
+  const own = Array.from(new Set(names.map((x) => one(x)).filter((x) => x.length >= 2)));
+  if (!own.length) return { scenes: scenes.slice(), cut: 0, swapped: 0 };
+  const genderOf = (n: string): "f" | "m" | null => {
+    const g = o.genders ? Object.entries(o.genders).find(([k]) => one(k).toLowerCase() === n.toLowerCase())?.[1] : null;
+    return g === "f" || g === "m" ? g : null;
+  };
+  // (the name as a line writes it: "Valentina", "VALENTINA" or "valentina" — a sentence's own capital is read off the line)
+  const anyCase = (n: string): string => `(?:${Array.from(new Set([n.charAt(0).toUpperCase() + n.slice(1).toLowerCase(), n.toUpperCase(), n.toLowerCase()])).map(escRe).join("|")})`;
+  const said = new Set<string>();
+  let cut = 0;
+  let swapped = 0;
+  const out = scenes.map((s) => {
+    const cap = typeof s.caption === "string" ? s.caption : "";
+    const m = /^(\s*[^:]{1,40}:\s*)([\s\S]*)$/.exec(cap);
+    if (!m || !m[2].trim()) return s;
+    const speaker = one(m[1].replace(/:\s*$/, "")).toLowerCase();
+    let line = m[2];
+    const take = (r: { line: string; took: number }): void => { if (r.took && /[\p{L}]/u.test(r.line)) { line = tidyLine(r.line); cut += r.took; } };
+    for (const n of own) {
+      // 1) an invented short form said as an address goes, every time — of ANY cast name ("Val", "Jam")
+      for (const f of shortFormsOf(n, own)) take(dropAddress(line, f));
+      // (a name in a LIST of the cast — "me, Omar, Valentina" — is the sentence's own use: never cut, never "she"; it counts
+      //  as said — inNameList)
+      if (inNameList(m[2], n, own)) { said.add(n.toLowerCase()); continue; }
+      if (!longName(n)) {
+        // (…and a shorter name said to somebody as the LAST word of a line — NAMES_SPOKEN's "never as the LAST word", where the
+        //  sixth film's voice said "Domitina" — goes, its first use too: "…over there, Jamal." is "…over there.")
+        // (a ONE-word name only: a cast entry of several words — the figure, "the old patient in bed nine" — said at a line's end
+        //  is the words that say who "her" is, and its first use stays, as namesOnce keeps it — the repair, 2026-12-02)
+        const tail = new RegExp(`\\s*,\\s*${escRe(n)}(?![\\p{L}\\p{N}'’])\\s*(?=[.!?…]*\\s*$)`, "iu");
+        if (!/\s/.test(n) && tail.test(line)) take({ line: line.replace(tail, ""), took: 1 });
+        continue;
+      }
+      const key = n.toLowerCase();
+      // 2) a LONG name said as an address goes — the first time too (never her own name in her own mouth: "Valentina. Night
+      //    Line, you're on the air." is a host saying who she is, not an address — the repair, 2026-12-02)
+      if (speaker !== key) take(dropAddress(line, n));
+      if (!new RegExp(`(?<![\\p{L}\\p{N}])${escRe(n)}(?![\\p{L}\\p{N}])`, "iu").test(line)) continue;
+      // 3) …what is left is the sentence's own use: the first in the film stays; a later one is "she"/"her" where that is
+      //    plainly safe (the head of a sentence before a lower-case word; straight after a preposition or a verb) — else it stays
+      if (!said.has(key)) { said.add(key); continue; }
+      const g = genderOf(n);
+      if (!g || speaker === key) continue;
+      const subj = g === "f" ? "She" : "He", obj = g === "f" ? "her" : "him";
+      let next = line.replace(new RegExp(`(^\\s*|[.!?…]\\s+)${anyCase(n)}(?![\\p{L}\\p{N}'’])(?=\\s+(?!and\\b|or\\b)\\p{Ll})`, "gu"), (_h, lead: string) => `${lead}${subj}`);
+      next = next.replace(new RegExp(`(?<![\\p{L}\\p{N}])(${OBJECT_BEFORE})\\s+${anyCase(n)}(?![\\p{L}\\p{N}'’])(?!\\s+${CLAUSE_AFTER}(?![\\p{L}\\p{N}'’]))`, "giu"), (_h, before: string) => `${before} ${obj}`);
+      if (next !== line) { swapped++; line = next; }
+    }
+    return line === m[2] ? s : ({ ...s, caption: `${m[1]}${line}` } as T);
+  });
+  // 4) a name of fewer syllables ("Jamal", "Mei"): namesOnce's own rule, word for word — its first use stays wherever it is,
+  //    a later address goes
+  const shorter = namesOnce(out, own.filter((n) => !longName(n)), { listAmong: own });
+  return { scenes: shorter.scenes, cut: cut + shorter.cut, swapped };
 }
 
 /* ═══════════════════ ITEMS 2–6 OF THE SAME REVIEW ═══════════════════
@@ -1151,7 +1577,7 @@ export const ENDS_PLAN =
  *  SCENE of a long film; `also` = what else a scene or a plan is told; `shots` = how many shots a film written in ONE answer
  *  has (unsaid: as before); `none` = the scene that ends a long film whose plan cast nobody to fear. "" when there is
  *  nothing to say. */
-export function reviewBrief(o: { size?: string; beats?: boolean; solo?: boolean; horror?: boolean; ownFigure?: boolean; ends?: boolean; names?: boolean; part?: boolean; /** ONE SCENE of a long film that OPENS it (its first): it holds the film's first third, so it is told what a whole film is told of it — SOUND_OFF_OPENING (2026-12-01, the thirteen-shot nurse film) */ opens?: boolean; also?: ReadonlyArray<string>; /** (the writer lab, round 1) a film written in one answer this many shots long: below FIGURE_EARLY_SHOTS it is told SOUND_OFF_SHORT and the last-shot half of FIGURE_FAR_AND_DARK — the early look is nothing a film of four can carry, and nothing holds it there (heldFaults: R2 from six shots) */ shots?: number; /** (the writer lab, round 1) the ending of a long film whose plan cast NOBODY to fear: no "THE FIGURE IN THE LAST SHOT" — endsScene says its ending */ none?: boolean }): string {
+export function reviewBrief(o: { size?: string; beats?: boolean; solo?: boolean; horror?: boolean; ownFigure?: boolean; ends?: boolean; names?: boolean; part?: boolean; /** ONE SCENE of a long film that OPENS it (its first): it holds the film's first third, so it is told what a whole film is told of it — SOUND_OFF_OPENING (2026-12-01, the thirteen-shot nurse film) */ opens?: boolean; also?: ReadonlyArray<string>; /** (the writer lab, round 1) a film written in one answer this many shots long: below FIGURE_EARLY_SHOTS it is told SOUND_OFF_SHORT and the last-shot half of FIGURE_FAR_AND_DARK — the early look is nothing a film of four can carry, and nothing holds it there (heldFaults: R2 from six shots) */ shots?: number; /** (the writer lab, round 1) the ending of a long film whose plan cast NOBODY to fear: no "THE FIGURE IN THE LAST SHOT" — endsScene says its ending */ none?: boolean; /** (the sixth film — ACTED_NAME_FORMS, nameFormsOn) `names` is said as NAMES_SPOKEN_WHOLE: whole names only, a long one never an address. Unset: NAMES_SPOKEN, as before */ nameForms?: boolean }): string {
   const short = !o.part && Number(o.shots) > 0 && Number(o.shots) < FIGURE_EARLY_SHOTS;
   return [
     one(o.size) ? String(o.size).trim() : "",
@@ -1160,7 +1586,7 @@ export function reviewBrief(o: { size?: string; beats?: boolean; solo?: boolean;
     o.beats && o.solo ? SOLO_PLACE_RULE : "",
     o.beats ? FEEL_FIELD : "",
     o.beats ? READ_ON_DIGITAL : "",
-    o.names ? NAMES_SPOKEN : "",
+    o.names ? (o.nameForms ? NAMES_SPOKEN_WHOLE : NAMES_SPOKEN) : "",
     o.horror && o.ownFigure ? OWN_FIGURE : "",
     // (the scene that ENDS a long film is told the last-shot half only: the early look was its first scene's to give —
     //  figureEarlyScene — and "in the FIRST THIRD of the film" is nothing a last scene can act on; nor a SHORT film, which
@@ -1176,7 +1602,7 @@ export function withReview(written: string, block: string): string {
   const mark = "Also give musicMood";
   // (…and where the block says NAMES ARE RARELY SPOKEN, the CAPTION rule's own "use the cast's names" goes: the two stood in one
   //  brief, and the live radio film said "Val" twice and "Jamal" once — the writer lab, round 2)
-  const w = block.includes(NAMES_SPOKEN) ? written.replace(CAPTION_USES_NAMES, () => "; make each line") : written;
+  const w = block.includes(NAMES_SPOKEN) || block.includes(NAMES_SPOKEN_WHOLE) ? written.replace(CAPTION_USES_NAMES, () => "; make each line") : written;
   return w.includes(mark) ? w.replace(mark, () => `${block}${mark}`) : `${w}${w.endsWith("\n") ? "" : "\n"}${block}`;
 }
 /** The CAPTION rule's words that told every acted film to say the cast's names (film-engine.server.ts). */
@@ -1368,6 +1794,150 @@ export const calmFaceAsk = "Look at this person's face. Is the mouth CLOSED — 
  *  off passed, and would have been shown to EVERY cut-in of the film (the owner: "his mustache is gone in one scene").
  *  Passes unless the answer is a plain NO (lookSaysYes). */
 export const calmSameAsk = "Image 2 is a photo of one person and image 1 is an edit of that same photo. Is the hair the same length, colour and style in both, and are a beard, a moustache, stubble and glasses each present in both or absent in both? Ignore the mouth and the expression. Answer YES or NO and nothing else.";
+
+/* ---- THE SIXTH FILM ("The Quiet of Bed Nine", 2026-12-01) — WHO THEY ARE IS READ, ONE PICTURE AT A TIME ----
+ * calmSameAsk, above — two images, "is the hair the same … each present in both or absent in both?" — said NO to a
+ * faithful calm edit of JAMAL four times out of four: the same man, the same hair, beard and moustache, the mouth shut.
+ * So the calm face was never used and the portraits' grins came back. And nothing ever put the FIRST picture of a place
+ * beside the portrait: VALENTINA (long loose waves in her photo) wore a ponytail at the nurses' station.
+ * A question about TWO pictures is a judgement; a question about ONE picture is a fact. So each picture is asked, by
+ * itself, a few short questions with fixed answers — moustache, beard, glasses, hair length, hair worn loose or tied,
+ * hair colour — and the ANSWERS are compared in code (identityDiffs). The portrait is read once (twice, and only what
+ * both reads agree on is held: agreedRead); a picture that cannot be read is compared on nothing and passes, as every
+ * look here passes when it cannot be made. `ACTED_IDENTITY_READS=off` (or the grammar's own switch): none of it — the
+ * two-image questions, exactly as before. */
+/** THE SWITCH for everything below. */
+export const identityReadsOn = (env: Record<string, string | undefined> = process.env): boolean => (env.ACTED_IDENTITY_READS || "").trim().toLowerCase() !== "off";
+export type IdentityRead = {
+  moustache?: "none" | "stubble" | "full";
+  beard?: "none" | "stubble" | "full";
+  glasses?: "yes" | "no";
+  length?: "short" | "medium" | "long";
+  worn?: "loose" | "tied" | "short";
+  colour?: "dark" | "light" | "grey";
+  /** how much of the TOP a cut-in shows (asked of a cut-in only — identityAsk({ top: true })) */
+  top?: "none" | "collar" | "chest";
+};
+const READ_LINES: ReadonlyArray<readonly [label: string, words: string]> = [
+  ["MOUSTACHE", "NONE, STUBBLE or FULL (hair on the upper lip)"],
+  ["BEARD", "NONE, STUBBLE or FULL (hair on the chin, the jaw and the cheeks)"],
+  ["GLASSES", "YES or NO (glasses worn on the face)"],
+  ["HAIR LENGTH", "SHORT (above the chin), MEDIUM (from the chin to the shoulders) or LONG (past the shoulders)"],
+  ["HAIR WORN", "LOOSE (hanging free, down), TIED (pulled back or up: a ponytail, a bun, a braid) or SHORT (too short to tie)"],
+  ["HAIR COLOUR", "DARK (black or dark brown), LIGHT (blonde, red or light brown) or GREY (grey or white)"],
+];
+const TOP_LINE = ["TOP SEEN", "NONE (no clothing in the picture), COLLAR (only a neckline, a collar or a sliver of the garment at the bottom edge) or CHEST (the chest and shoulders of the garment are plainly seen)"] as const;
+const READ_RULES = "Judge only what is SEEN, never the expression, the pose or the light. Long hair pulled back behind the head is TIED, even when the tie itself is hidden. Stubble is a short shadow of hair; a beard or a moustache that is plainly grown is FULL.";
+/** THE READ OF ONE PERSON — a portrait, a calm edit, a cut-in, a one-person place. `who`: whom to look at, when the
+ *  picture may hold more ("the woman"); `top`: also how much of their top is seen (a cut-in). */
+export function identityAsk(o: { who?: string | null; top?: boolean } = {}): string {
+  const lines = o.top ? [...READ_LINES, TOP_LINE] : READ_LINES;
+  const who = noQuotes(one(o.who));
+  return `Look at ${who ? `${who} in this picture` : "the ONE person in this picture"}. Answer in EXACTLY ${lines.length} lines, each one the label below, a colon and ONE of the words offered for it — nothing else, no other words:\n${lines.map(([l, w]) => `${l}: ${w}`).join("\n")}\n${READ_RULES}`;
+}
+/** WHOM an over-the-shoulder's read looks at: the one turned to us, never the shoulder in front. */
+export const OVER_WHO = "the person who FACES the camera (not the one seen from behind at the edge of the frame)";
+/** …and of the TWO people of a place's picture, in one look: six lines for the one on the LEFT, six for the one on the
+ *  RIGHT. Which side is whom is not asked — identityPairDiffs tries both ways round. */
+export function identityPairAsk(): string {
+  return `Two people are the main subject of this picture: one on the LEFT of the frame and one on the RIGHT. Answer for EACH of them, in EXACTLY ${READ_LINES.length * 2} lines — first the ${READ_LINES.length} lines for the person on the LEFT, each line starting with the word LEFT, then the same ${READ_LINES.length} for the person on the RIGHT, each starting with RIGHT — each line the label, a colon and ONE of the words offered for it, nothing else:\n${READ_LINES.map(([l, w]) => `LEFT ${l}: ${w}`).join("\n")}\n${READ_LINES.map(([l]) => `RIGHT ${l}: (the same words)`).join("\n")}\n${READ_RULES}`;
+}
+const READ_VALUES: Record<string, Record<string, string>> = {
+  moustache: { NONE: "none", NO: "none", CLEAN: "none", STUBBLE: "stubble", SHADOW: "stubble", LIGHT: "stubble", FULL: "full", YES: "full", THICK: "full" },
+  beard: { NONE: "none", NO: "none", CLEAN: "none", STUBBLE: "stubble", SHADOW: "stubble", LIGHT: "stubble", FULL: "full", YES: "full", THICK: "full", TRIMMED: "full", GOATEE: "full" },
+  glasses: { YES: "yes", NO: "no", NONE: "no" },
+  length: { SHORT: "short", MEDIUM: "medium", LONG: "long" },
+  worn: { LOOSE: "loose", DOWN: "loose", FREE: "loose", TIED: "tied", PONYTAIL: "tied", BUN: "tied", BRAID: "tied", BRAIDED: "tied", UP: "tied", BACK: "tied", SHORT: "short" },
+  colour: { DARK: "dark", BLACK: "dark", BROWN: "dark", LIGHT: "light", BLONDE: "light", BLOND: "light", RED: "light", AUBURN: "light", GREY: "grey", GRAY: "grey", WHITE: "grey", SILVER: "grey" },
+  top: { NONE: "none", COLLAR: "collar", SLIVER: "collar", NECKLINE: "collar", CHEST: "chest", SHOULDERS: "chest" },
+};
+const READ_KEYS: Record<string, keyof IdentityRead> = { MOUSTACHE: "moustache", MUSTACHE: "moustache", BEARD: "beard", GLASSES: "glasses", "HAIR LENGTH": "length", "HAIR WORN": "worn", "HAIR COLOUR": "colour", "HAIR COLOR": "colour", "TOP SEEN": "top" };
+/** WHAT A READ SAID — line by line, forgiving of markdown, case and spelling ("MUSTACHE", "HAIR COLOR"), never of an
+ *  answer that is not one of the words: that field is simply not known. `side` "LEFT"/"RIGHT": that person's lines of a
+ *  pair read. null when nothing at all could be read (the read is compared on nothing). */
+export function parseIdentityRead(text: unknown, side: "LEFT" | "RIGHT" | "" = ""): IdentityRead | null {
+  const out: IdentityRead = {};
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const m = /^(?:(LEFT|RIGHT)\s+)?(MOUSTACHE|MUSTACHE|BEARD|GLASSES|HAIR\s+LENGTH|HAIR\s+WORN|HAIR\s+COLOU?R|TOP\s+SEEN)\s*[:=–—-]\s*([A-Z]+)/.exec(raw.replace(/[*_`#>]+/g, " ").replace(/^[\s\-•\d.)]+/, "").toUpperCase());
+    if (!m || (m[1] || "") !== side) continue;
+    const key = READ_KEYS[m[2].replace(/\s+/g, " ")];
+    const v = key ? READ_VALUES[key]?.[m[3]] : undefined;
+    if (key && v && !(key in out)) (out as Record<string, string>)[key] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** A PORTRAIT IS READ TWICE and only what both reads agree on is held: one stray answer about a stock face must not be
+ *  held against every picture of them. One read that came back: that one. */
+export function agreedRead(a: IdentityRead | null, b: IdentityRead | null): IdentityRead | null {
+  if (!a || !b) return a || b || null;
+  const out: IdentityRead = {};
+  for (const k of Object.keys(a) as Array<keyof IdentityRead>) if (a[k] && a[k] === b[k]) (out as Record<string, string>)[k] = a[k] as string;
+  return Object.keys(out).length ? out : null;
+}
+/** WHAT IS NOT THE SAME — the portrait's facts (`held`) beside a picture's (`seen`); [] when nothing differs or nothing can
+ *  be compared. Tolerant where a reader wavers: a beard or moustache differs only FULL against NONE (stubble sits
+ *  between, either way); hair length only SHORT against LONG; long hair read "too short to tie" is hair cut or pinned
+ *  up; loose against tied only when both are long enough to be either. `hair` false: the story restyles it — hair is
+ *  not compared (storyRestyles). `colour`: compared only when asked (the same light — a calm edit); dark against light,
+ *  never grey (salt and pepper reads either way). `close`: two pictures of the same head in the same framing (a calm
+ *  edit beside the head it was edited from) — a beard or moustache differs when one has it and the other has NONE,
+ *  stubble included (the stock JAMAL's moustache reads as STUBBLE: an edit that shaved it off must not pass). Tried on
+ *  the real reader (Replicate's Claude Sonnet 4.6), 2026-12-01: the same JAMAL reads moustache STUBBLE in his photo and
+ *  NONE in a wide frame, so a WIDE picture is never held to the close rule. */
+export function identityDiffs(held: IdentityRead | null | undefined, seen: IdentityRead | null | undefined, o: { hair?: boolean; colour?: boolean; close?: boolean } = {}): string[] {
+  if (!held || !seen) return [];
+  const out: string[] = [];
+  const far = (x?: string, y?: string, a = "none", b = "full") => (x === a && y === b) || (x === b && y === a);
+  const facial = (x?: string, y?: string) => (o.close ? !!x && !!y && (x === "none") !== (y === "none") : far(x, y));
+  if (facial(held.moustache, seen.moustache)) out.push("moustache");
+  if (facial(held.beard, seen.beard)) out.push("beard");
+  if (held.glasses && seen.glasses && held.glasses !== seen.glasses) out.push("glasses");
+  if (o.hair !== false) {
+    if (far(held.length, seen.length, "short", "long") || (held.length === "long" && seen.worn === "short")) out.push("hair length");
+    if ((held.worn === "loose" || held.worn === "tied") && (seen.worn === "loose" || seen.worn === "tied") && held.worn !== seen.worn) out.push("hair worn");
+    if (o.colour && far(held.colour, seen.colour, "dark", "light")) out.push("hair colour");
+  }
+  return out;
+}
+/** THE TWO OF A PLACE'S PICTURE beside their two portraits: both ways round (left = a, or left = b), and the way with
+ *  FEWER differences is taken — a wrong guess at the sides can only hide a difference, never invent one. `sure` false:
+ *  both ways differ alike (two people who read the same), so the differences cannot be pinned on one — both are named.
+ *  Asked only with BOTH portraits read: with one missing, "fewer differences" would simply pick the other person. */
+export function identityPairDiffs(left: IdentityRead | null | undefined, right: IdentityRead | null | undefined, a: IdentityRead | null | undefined, b: IdentityRead | null | undefined, o: { hair?: boolean } = {}): { a: string[]; b: string[]; sure: boolean } {
+  const one1 = { a: identityDiffs(a, left, o), b: identityDiffs(b, right, o) };
+  const two = { a: identityDiffs(a, right, o), b: identityDiffs(b, left, o) };
+  const n1 = one1.a.length + one1.b.length, n2 = two.a.length + two.b.length;
+  if (n1 === n2 && n1 > 0 && (one1.a.join() !== two.a.join() || one1.b.join() !== two.b.join())) return { a: [...new Set([...one1.a, ...two.a])], b: [...new Set([...one1.b, ...two.b])], sure: false };
+  return { ...(n2 < n1 ? two : one1), sure: true };
+}
+/** A read in a few words, for the log: "moustache full · beard full · glasses no · hair short, short, dark". */
+export function identityLine(r: IdentityRead | null | undefined): string {
+  if (!r) return "(could not be read)";
+  return [r.moustache && `moustache ${r.moustache}`, r.beard && `beard ${r.beard}`, r.glasses && `glasses ${r.glasses}`, (r.length || r.worn || r.colour) && `hair ${[r.length, r.worn, r.colour].filter(Boolean).join(", ")}`, r.top && `top seen: ${r.top}`].filter(Boolean).join(" · ");
+}
+/** THE PORTRAIT'S FACTS SPELLED OUT — what a place's picture drawn again is told of {name} (only the facts that `what`
+ *  names, when given). "" when nothing is known. */
+export function identityWords(name: string, held: IdentityRead | null | undefined, what?: ReadonlyArray<string>): string {
+  const n = one(name) || "this person";
+  if (!held) return "";
+  const on = (k: string) => !what || what.includes(k);
+  const said: string[] = [];
+  const colour = held.colour === "dark" ? "dark " : held.colour === "light" ? "light " : held.colour === "grey" ? "grey " : "";
+  if (on("hair worn") || on("hair length") || on("hair colour")) {
+    if (held.length === "long" || held.length === "medium") {
+      // (a MEDIUM read gives no length word: VALENTINA's waves read MEDIUM in her photo and LONG in every frame of her —
+      //  "shoulder-length" could cut them)
+      const len = held.length === "long" ? "long " : "";
+      said.push(held.worn === "tied" ? `${n}'s ${len}${colour}hair is tied back, as in ${n}'s photo` : held.worn === "loose" ? `${n}'s ${len}${colour}hair is worn LOOSE and down${held.length === "long" ? " over the shoulders" : ""}, exactly as in ${n}'s photo — NOT tied back: no ponytail, no bun, no braid` : `${n}'s ${len}${colour}hair is exactly as in ${n}'s photo, the same length`);
+    } else if (held.length === "short") said.push(`${n}'s ${colour}hair is SHORT, as in ${n}'s photo`);
+  }
+  const facial = [held.beard === "full" ? "a full beard" : held.beard === "stubble" ? "stubble" : "", held.moustache === "full" ? "a moustache" : held.moustache === "stubble" ? "a thin moustache" : ""].filter(Boolean);
+  if ((on("beard") || on("moustache")) && facial.length) said.push(`${n} has ${facial.join(" AND ")}, exactly as in ${n}'s photo — never shaved off`);
+  else if ((on("beard") || on("moustache")) && held.beard === "none" && held.moustache === "none" && what) said.push(`${n}'s face is clean-shaven, as in ${n}'s photo — no beard, no moustache`);
+  if (on("glasses") && held.glasses === "yes") said.push(`${n} wears glasses, as in ${n}'s photo`);
+  else if (on("glasses") && held.glasses === "no" && what) said.push(`${n} wears NO glasses`);
+  return said.length ? `${said.join("; ")}.` : "";
+}
 
 /* ---- D · NO DISSOLVE BETWEEN TWO ANGLES ---- */
 
@@ -2178,7 +2748,7 @@ export const ideaInThisScene = (plain?: boolean): string =>
 
 /* ---- THE WHOLE SCRIPT, HELD (R2–R5) ---- */
 
-export type HeldRule = "R2" | "R3" | "R4" | "R5";
+export type HeldRule = "R2" | "R3" | "R4" | "R5" | /** an unseen voice's words in a cast member's mouth (heldFaults' `voices` — unseenVoiceShots) */ "VOICE";
 export type HeldFault = { rule: HeldRule; shots: number[]; why: string };
 export type HeldScene = { visual?: string | null; caption?: string | null; where?: string | null; beat?: string | null; solo?: unknown; thing?: string | null; tone?: string | null };
 /** A line that POINTS at a corner, a door, "here" — said only where that very corner or door is (ENDS_WHERE_IT_LIVES). */
@@ -2201,7 +2771,7 @@ const shots = (from: number, to: number): number[] => Array.from({ length: Math.
  *   R4 (`threat`: the places the threat lives in) — the last two shots are there. Rewritten: the last two;
  *   R5 — no line that points ("that corner", "behind you", "down here") outside the threat's places. Rewritten: those.
  *  R4 and R5 are not checked when nothing says where the threat lives, or the film has one place. [] when all hold. */
-export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefined>; figure?: string | null; early?: boolean; shows?: boolean; threat?: ReadonlyArray<string | null | undefined>; region?: number }): HeldFault[] {
+export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefined>; figure?: string | null; early?: boolean; shows?: boolean; threat?: ReadonlyArray<string | null | undefined>; region?: number; /** (ACTED_UNSEEN_VOICE — unseenVoiceOn) VOICE: a shot where an unseen voice speaks through one of the cast (unseenVoiceShots). Rewritten: those. Unset: not checked, as before */ voices?: boolean }): HeldFault[] {
   const s = o.scenes;
   const n = s.length;
   const out: HeldFault[] = [];
@@ -2228,6 +2798,10 @@ export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefin
     // (a pointing line in the last two shots of an ending in the wrong place is R4's: those shots move to where it points)
     const pointing = shots(0, n).filter((i) => POINTS_AT.test(lineOfCaption(s[i]?.caption)) && !threat.includes(wh[i]) && !(away.length && end.includes(i)));
     if (pointing.length) out.push({ rule: "R5", shots: pointing, why: pointing.map((i) => `shot ${i + 1} says "${(POINTS_AT.exec(lineOfCaption(s[i]?.caption)) || [""])[0]}" in "${one(s[i]?.where) || wh[i]}"`).join("; ") });
+  }
+  if (o.voices) {
+    const v = unseenVoiceShots(s);
+    if (v.length) out.push({ rule: "VOICE", shots: v.map((x) => x.at), why: v.map((x) => `shot ${x.at + 1}: ${x.why}`).join("; ") });
   }
   return out;
 }
@@ -2277,6 +2851,9 @@ export function heldAsk(o: { idea: unknown; figure?: string | null; entry?: stri
         : `· THE ENDING IS SAID, NOT SEEN — ${f.why}. Shot ${n} has NO line (CAPTION "", no "tone"): its VISUAL is what the two SEE at the end. The film's last words are shot ${n - 1}'s.`);
     } else if (f.rule === "R4") {
       said.push(`· THE ENDING IS IN THE WRONG PLACE — ${f.why}: the threat lives in "${place}". Set shots ${n - 1} and ${n} THERE — their WHERE becomes exactly "${place}" — with ${a} AND ${b} there in both: shot ${n - 1}'s VISUAL has them already there, at the very thing the film has circled (the corner, the bed, the door), the same place the film showed before.`);
+    } else if (f.rule === "VOICE") {
+      // (the sixth review's W3 — UNSEEN_VOICE: only the cast are ever heard)
+      said.push(`· A VOICE NOBODY SEES SPEAKS THROUGH ONE OF THE TWO — ${f.why}. Only ${a} and ${b} are ever heard: a caller, a voice on a phone, a radio or an intercom, a voice in the dark make no sound in this film, and their words are never a line of ${a}'s or ${b}'s as if they were their own. Rewrite ${f.shots.length > 1 ? "each such shot" : "that shot"} ONE of two ways: (a) the one who hears it REPEATS a fragment of it as reported speech, in their own voice, as themselves ("He says I'm touching my headphones. Right now.") — the same speaker; or (b) it has NO line (CAPTION "", no "tone"): "beat" "react" with "who" the one listening, or "hold" ("secs" 5 or 6) — the two LISTEN, and we see what the words do to them. Its VISUAL keeps its WHERE and has no voice or caller speaking: the phone, the radio, the speaker is simply there.`);
     } else {
       said.push(`· A LINE POINTS AT WHAT IS NOT THERE — ${f.why}: rewrite ${f.shots.length > 1 ? "each such line" : "that line"} so that what it points at is in the place it is said and in its picture — or so it points at nothing. Its shot keeps its WHERE.`);
     }
@@ -2284,7 +2861,7 @@ export function heldAsk(o: { idea: unknown; figure?: string | null; entry?: stri
   const ask = `This is a ${n}-shot horror short film, shot by shot. Its idea: ${noQuotes(one(o.idea)).slice(0, 400)}\n${sheet}\n` +
     `${fig && one(o.entry) ? `The film's figure is ${fig} (${noQuotes(one(o.entry)).slice(0, 220)}).\n` : ""}` +
     `WHAT IS WRONG, and what to do:\n${said.join("\n")}\n` +
-    `REWRITE ONLY shots ${list}. KEEP everything else: the same story, in the same order; every line keeps its speaker (${a} or ${b}) and stays about as long; a rewritten shot keeps its WHERE unless it is told otherwise above. Nobody new, nothing new set up. No VISUAL has a quotation mark, and nobody talks in a shot with no line.\n` +
+    `REWRITE ONLY shots ${list}. KEEP everything else: the same story, in the same order; every line keeps its speaker (${a} or ${b}) and stays about as long${o.faults.some((f) => f.rule === "VOICE") ? " (or has no line, where that is told above)" : ""}; a rewritten shot keeps its WHERE unless it is told otherwise above. Nobody new, nothing new set up. No VISUAL has a quotation mark, and nobody talks in a shot with no line.\n` +
     `Return "scenes": exactly ${asked.length} objects, one for each of shots ${list}, in that order, each with "shot" (its number), "visual", "caption" ("NAME: the line", or "" for no line) and "beat" ("hold", "insert", "react", "move", "two", "single" or "over"; "" for the last shot) — and, where the shot has them, "secs", "thing", "reads", "who", "feel", "tone".`;
   return { ask, shots: asked };
 }
@@ -2344,6 +2921,8 @@ export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: un
     { rules: rules.filter((r) => r === "R3" || r === "R4"), at: asked.filter((i) => ending.has(i)) },
     { rules: rules.filter((r) => r === "R2"), at: o.faults.filter((f) => f.rule === "R2").flatMap((f) => f.shots).filter((i) => !ending.has(i)) },
     { rules: rules.filter((r) => r === "R5"), at: o.faults.filter((f) => f.rule === "R5").flatMap((f) => f.shots).filter((i) => !ending.has(i)) },
+    // (an unseen voice's shots — the sixth review's W3: their own region, last; a shot of the ending too, taken on top of it)
+    { rules: rules.filter((r) => r === "VOICE"), at: o.faults.filter((f) => f.rule === "VOICE").flatMap((f) => f.shots) },
   ].filter((g) => g.rules.length && g.at.length);
   const apply = (at: ReadonlySet<number>): T[] => scenes.map((s, i) => (at.has(i) ? made.get(i)! : s));
   const fails = (s: T[]): Set<HeldRule> => new Set(o.check(s).map((f) => f.rule));
@@ -2364,4 +2943,183 @@ export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: un
   if (!took.size) return keep(notes.join("; ") || "the rewrite does not hold");
   const now = apply(took);
   return { scenes: now, fixed, still: [...fails(now)], why: notes.join("; ") };
+}
+
+/* ═══════════════════ THE SIXTH FILM, ITEMS 4 AND 5 — THE FILM REMEMBERS WHERE IT IS, AND WHAT IT SHOWED (2026-12-01) ═══════════════════
+ * "The Quiet of Bed Nine", watched. (4) Its last shot jumped back to the two SEATED at the nurses' station with their
+ * coffee cups, VALENTINA smiling — the shot before had them standing, frightened, the cups gone: the reveal is an edit
+ * of the place's FIRST picture (its master — "drawn into the place's own picture"), and only a change or a sighting
+ * drawn there (shownAt) ever moved that picture on. (5) The note under the pillow was a small, pale-yellow folded note in
+ * its insert; when it was held again it was a BLUE card, then a big yellow sheet: no later picture was ever shown the
+ * insert's own picture of it (only a second insert of the SAME words was — the motif).
+ * So (4) the film keeps, for each place, the LATEST still it has of the two there (the last frame a shot of the two
+ * ended on — never a cut-in's, never a frame that lost one of them), and a fresh picture drawn later in that same visit —
+ * the reveal, a sighting, an insert's place, the stretch alone, a re-anchor that would not come — starts from it, not from
+ * the master; the reveal is told it is the very next instant, and the faces are held. (5) A thing an insert showed is
+ * known by its KEY WORD (the note), and every later picture whose words name it — a single, an over-the-shoulder, a
+ * silent close-up, a move, a deed, a second insert — is handed the insert's own picture with "the same note as in the
+ * reference picture — the same colour, size and writing". A photographed, staged film with the grammar's beats;
+ * `ACTED_CONTINUITY=off`: none of it, every picture exactly as before. */
+/** THE SWITCH for both. */
+export const continuityOn = (env: Record<string, string | undefined> = process.env): boolean => (env.ACTED_CONTINUITY || "").trim().toLowerCase() !== "off";
+
+/* ---- 4 · THE REVEAL STARTS FROM THE MOMENT BEFORE IT ---- */
+
+/** The latest still of the two in a place: its address, and the shot whose take ended on it. */
+export type PlaceStill = { url: string; at: number };
+/** WHICH STILL A FRESH PICTURE OF SHOT `i` STARTS FROM — the place's latest still, when it is of THIS visit to the place
+ *  (taken at or after `arrived`, the shot the film came there), before this shot, and newer than the latest change or
+ *  sighting DRAWN there (`drawnAt`, -1 none — that drawn picture is what the place became, and is kept as it was). ""
+ *  when there is none: the caller starts from the drawn picture, else the master, as before. (A film that comes BACK to a
+ *  place starts its visit from the place's own picture, as a visit always has — place-state.ts counts since arrival too.) */
+export function placeStillAt(still: PlaceStill | null | undefined, o: { i: number; arrived: number; drawnAt: number }): string {
+  if (!still || typeof still.url !== "string" || !still.url || !Number.isFinite(still.at)) return "";
+  return still.at >= o.arrived && still.at < o.i && still.at > o.drawnAt ? still.url : "";
+}
+/** …read back off the job after a restart (`ckPlaceLast`): only a still of a shot that is still FINISHED (`before`: the
+ *  shots kept) and still on disk. Anything else is not kept — the place then starts from its picture, as before. */
+export function placeStillsKept(raw: unknown, o: { before: number; onDisk: (u: string) => boolean }): Record<string, PlaceStill> {
+  const out: Record<string, PlaceStill> = {};
+  let r: unknown = raw;
+  if (typeof r === "string") { try { r = JSON.parse(r); } catch { return out; } }
+  if (!r || typeof r !== "object") return out;
+  for (const [k, v] of Object.entries(r as Record<string, unknown>)) {
+    const s = v as { url?: unknown; at?: unknown } | null;
+    if (s && typeof s.url === "string" && typeof s.at === "number" && Number.isInteger(s.at) && s.at >= 0 && s.at < o.before && o.onDisk(s.url)) out[k] = { url: s.url, at: s.at };
+  }
+  return out;
+}
+/** WHAT THE REVEAL IS TOLD when it is drawn into the latest still: it is the very next instant — nobody has moved, and
+ *  what was put down stays put down (said right after "both people exactly as they are … the same faces, hair and
+ *  clothes", which every reveal and a genre's figure begin with — acted-staging.ts → KEEP_FRAME, KEEP_FRAME_PLAIN)… */
+export const REVEAL_FROM_NOW = "This photo is the film's moment just before this one, and this is the very next instant: nobody has moved since — whoever stands still stands and whoever sits still sits, each in the same spot on the same side of the frame, every hand holding what it holds; every cup, paper, chair and light stays exactly where it is in this photo, and nothing is put back the way the place first looked.";
+export const REVEAL_FROM_NOW_SHORT = "This is the very next instant after this photo: nobody has moved, sat down or stood up, every hand holds what it holds, and every cup, paper and chair stays where it is.";
+/** …and, in a horror film, the faces (the sixth film's last shot had her SMILING over her coffee): the fear of the film so
+ *  far, held in — FEAR_HELD, the words every frightened picture of the grammar is given. */
+export const REVEAL_NOW_FACES = `Nobody smiles — no grin, no teeth. ${FEAR_HELD}`;
+const KEPT_AS_THEY_ARE = "with the same faces, hair and clothes.";
+/** THE REVEAL'S ASK, DRAWN INTO THE LATEST STILL: the words above put right after the place's keep-the-frame sentence
+ *  (at the head, when an ask has none), inside what both editors read (`max` — acted-staging.ts → REVEAL_PICTURE_MAX):
+ *  the whole of it; else the short sentence and "nobody smiles"; else the short sentence alone; else the ask as it was
+ *  (`said` ""), whose picture is still the right one. `afraid`: a horror film's reveal (never a genre's figure, which may
+ *  come in to a smile). "" stays "" — the ending nobody sees asks for no picture. */
+export function revealFromNow(ask: string, o: { afraid?: boolean; max: number }): { prompt: string; said: "full" | "short" | "" } {
+  if (!ask) return { prompt: ask, said: "" };
+  const at = ask.indexOf(KEPT_AS_THEY_ARE);
+  const put = (words: string): string => (at >= 0 ? `${ask.slice(0, at + KEPT_AS_THEY_ARE.length)} ${words}${ask.slice(at + KEPT_AS_THEY_ARE.length)}` : `${words} ${ask}`);
+  const tries: Array<[string, "full" | "short"]> = [
+    [o.afraid ? `${REVEAL_FROM_NOW} ${REVEAL_NOW_FACES}` : REVEAL_FROM_NOW, "full"],
+    [o.afraid ? `${REVEAL_FROM_NOW_SHORT} Nobody smiles.` : REVEAL_FROM_NOW_SHORT, "short"],
+    [REVEAL_FROM_NOW_SHORT, "short"],
+  ];
+  for (const [words, said] of tries) { const p = put(words); if (p.length <= o.max) return { prompt: p, said }; }
+  return { prompt: ask, said: "" };
+}
+
+/* ---- 5 · THE SAME THING, EVERY TIME IT IS SEEN ---- */
+
+/** (what an insert's thing is never carried as: a place's fixtures, a body, the light — a later shot that names "the bed"
+ *  is not shown the insert's close-up of the pillow as a reference) */
+const NOT_A_PROP = new Set(["thing", "things", "object", "objects", "item", "items", "bed", "beds", "bedside", "door", "doors", "doorway", "window", "windows", "wall", "walls", "floor", "floors", "ceiling", "corridor", "corridors", "hallway", "hallways", "hall", "room", "rooms", "stairs", "staircase", "stairway", "step", "steps", "curtain", "curtains", "blinds", "desk", "desks", "table", "tables", "counter", "chair", "chairs", "sofa", "couch", "sink", "mirror", "light", "lights", "lamp", "shadow", "shadows", "sound", "silence", "dark", "darkness", "hand", "hands", "finger", "fingers", "face", "faces", "eye", "eyes", "ward", "station", "place", "space", "view", "air", "corner", "end", "side", "top", "bottom", "edge", "front", "back", "close", "closeup", "close-up", "shot", "insert"]);
+/** the words that lead an insert's thing, before the thing itself: "a", "her", "the old patient's" */
+const THING_LEADS = new Set(["the", "a", "an", "her", "his", "their", "its", "my", "your", "our", "this", "that", "these", "those", "one", "some", "two", "three", "same"]);
+/** …and the words that come AFTER the thing: where it is, what it reads, what holds it */
+const THING_ENDS = new Set(["in", "on", "under", "underneath", "beneath", "below", "above", "over", "at", "by", "beside", "near", "next", "with", "without", "from", "of", "inside", "into", "onto", "against", "behind", "between", "across", "along", "through", "to", "for", "that", "which", "who", "where", "while", "as", "and", "or", "tucked", "lying", "left", "resting", "sitting", "standing", "hanging", "held", "holding", "taped", "pinned", "stuck", "wedged", "placed", "propped", "clipped", "slipped", "lodged", "jammed", "reading", "reads", "showing", "shows", "saying", "says", "scrawled", "marked", "labelled", "labeled", "half", "mounted"]);
+/** (how much of a thing — "a scrap of paper", "a set of keys": the thing is what comes after "of") */
+const THING_MEASURES = new Set(["set", "pair", "piece", "scrap", "slip", "sheet", "stack", "bundle", "bunch", "pile", "handful", "strip", "roll", "lock"]);
+/** (a COLOUR, or a light or a sound the thing gives, said straight AFTER it — "the phone line blinking red on the console", "a
+ *  clock glowing green": the key word is the word before them. Only at the END of the thing's words, so "a small blinking light"
+ *  is still a light — the repair, 2026-12-02: the live writer's console insert was known as "red", and "the red glow" of a
+ *  later close-up was handed that insert's picture) */
+const THING_COLOURS = new Set(["red", "green", "blue", "yellow", "white", "black", "orange", "purple", "pink", "grey", "gray", "amber", "silver", "gold", "golden", "brown"]);
+const THING_GIVES = new Set(["blinking", "glowing", "flashing", "flickering", "pulsing", "buzzing", "ringing", "vibrating", "humming", "beeping", "ticking", "dangling", "swinging", "lit"]);
+/** (…and what is never a thing: "the hospital bed, blanket still shaped like a body, nobody in it" is not a "nobody") */
+const NOT_A_THING = new Set([...THING_COLOURS, "nobody", "noone", "nothing", "someone", "somebody", "something", "anyone", "anybody", "anything", "everyone", "everybody", "everything"]);
+const thingWords = (s: string): string[] => s.toLowerCase().replace(/[^\p{L}\p{N}\s'’-]/gu, " ").split(/\s+/).map((w) => w.replace(/^['’-]+|['’-]+$/g, "")).filter(Boolean);
+const headOfWords = (words: string[]): string => {
+  let s = 0, end = words.length;
+  for (let round = 0; round < 3; round++) {
+    while (s < words.length - 1 && THING_LEADS.has(words[s])) s++;
+    end = words.length;
+    for (let k = s + 1; k < words.length; k++) if (THING_ENDS.has(words[k])) { end = k; break; }
+    if (!(THING_MEASURES.has(words[end - 1] || "") && words[end] === "of" && end + 1 < words.length)) break;
+    s = end + 1;
+  }
+  while (end - 1 > s && (THING_COLOURS.has(words[end - 1]) || THING_GIVES.has(words[end - 1]))) end--;
+  const head = (words[end - 1] || "").replace(/['’]s$/, "");
+  return head.length >= 3 && !/^\d/.test(head) && !NOT_A_PROP.has(head) && !THING_LEADS.has(head) && !NOT_A_THING.has(head) ? head : "";
+};
+/** THE THING'S KEY WORD — the noun an insert's thing is: "a small folded note tucked under the pillow" → "note"; "wall
+ *  clock reading 2:30" → "clock"; "the bed nine chart clipped to the rail" → "chart"; "a scrap of paper" → "paper". Only
+ *  the words before the first comma, colon or dash ("an empty bed, nobody in the frame") — unless they are ONE word, when
+ *  the comma may be between two words that describe the thing ("the smooth, undisturbed bedsheet" is a bedsheet): the whole.
+ *  "" when it is a fixture of the place or nothing a hand could be shown again (NOT_A_PROP), a colour or a "nobody". */
+export function thingHead(thing: unknown): string {
+  const parts = noQuotes(one(thing)).split(/[,;:—–(]/);
+  const first = thingWords(parts[0]);
+  const bare = first.findIndex((w) => !THING_LEADS.has(w));
+  return parts.length > 1 && bare >= 0 && first.length - bare === 1 ? headOfWords(thingWords(parts.join(" "))) : headOfWords(first);
+}
+/** (the noun and its plural: "note" / "notes", "box" / "boxes", "diary" / "diaries") */
+const nounWords = (head: string): string => {
+  const stem = /(?:x|ch|sh|ss)es$/.test(head) ? head.slice(0, -2) : /ies$/.test(head) ? `${head.slice(0, -3)}y` : /[^s]s$/.test(head) ? head.slice(0, -1) : head;
+  return /[^aeiou]y$/.test(stem) ? `${escRe(stem.slice(0, -1))}(?:y|ies)` : `${escRe(stem)}(?:s|es)?`;
+};
+/** DO THESE WORDS NAME THAT THING? As a thing — "the note", "her crumpled yellow note", "a nurse's note" — never as a
+ *  verb ("she notes the time", "JAMAL watches"). */
+export function namesThing(words: unknown, head: string): boolean {
+  const h = one(head).toLowerCase();
+  if (!h) return false;
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...THING_LEADS].join("|")})\\s+(?:[\\p{L}\\p{N}'’-]+\\s+){0,3}${nounWords(h)}(?![\\p{L}\\p{N}])`, "iu").test(one(words));
+}
+/** The thing an earlier insert showed, as the engine keeps it: the insert's words (thingKey), its key word, its first picture. */
+export type ShownThing = { key: string; head: string; url: string };
+/** EACH INSERT'S KEY WORD, READ OFF ITS OWN WORDS — by its thingKey. A key has lost its commas, so read off the key "the
+ *  hospital bed, blanket still shaped like a body, nobody in it" was a "nobody" (the repair, 2026-12-02): the engine reads the
+ *  script's own words once and hands this to thingSeenAgain and motifOf. */
+export function insertHeads(scenes: ReadonlyArray<BeatScene | null | undefined>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const s of scenes) { const key = beatOf(s) === "insert" ? thingKey(s?.thing) : ""; if (key && !(key in out)) out[key] = thingHead(s?.thing); }
+  return out;
+}
+/** (a key's key word: the one read off its insert's own words, else off the key itself) */
+const headOfKey = (key: string, heads?: Readonly<Record<string, string>> | null): string => (heads && Object.prototype.hasOwnProperty.call(heads, key) ? heads[key] : thingHead(key));
+/** THE THING THESE WORDS SHOW AGAIN — of the things the film's inserts have shown so far (`shown`: thingKey → its first
+ *  picture, in the order they were drawn), the first whose key word the words name. null: none. `heads`: insertHeads. */
+export function thingSeenAgain(shown: Readonly<Record<string, string>>, words: unknown, heads?: Readonly<Record<string, string>> | null): ShownThing | null {
+  for (const [key, url] of Object.entries(shown || {})) {
+    const head = headOfKey(key, heads);
+    if (url && head && namesThing(words, head)) return { key, head, url };
+  }
+  return null;
+}
+/** THE SECOND INSERT OF A THING IS DRAWN FROM THE FIRST — by its words (the motif: thingKey), else by its key word: the
+ *  insert of "a small folded note tucked under the pillow" is the first picture of "the crumpled note in a hand". */
+export function motifOf(shown: Readonly<Record<string, string>>, thing: unknown, heads?: Readonly<Record<string, string>> | null): ShownThing | null {
+  const key = thingKey(thing);
+  const head = thingHead(thing);
+  if (key && shown?.[key]) return { key, head, url: shown[key] };
+  if (!head) return null;
+  for (const [k, url] of Object.entries(shown || {})) if (url && headOfKey(k, heads) === head) return { key: k, head, url };
+  return null;
+}
+/** HOW MANY PICTURES A DRAWN SHOT IS HANDED (image-generation.server.ts → renderDrawnShot keeps the scene and the first two
+ *  after it: `.slice(0, 3)`) — tests/acted-continuity.test.ts holds the two together. */
+export const DRAWN_SHOT_REFS = 3;
+/** WHERE THE THING'S PICTURE GOES among a drawn shot's pictures: after the ones it already has (the scene is picture 1;
+ *  a picture that is not there is not counted — renderDrawnShot drops it), and its number there; `n` 0 and the list as
+ *  it was when there is no room — a face is never pushed out for a thing. */
+export function withThingRef(designUrls: ReadonlyArray<string | null | undefined>, thingUrl: string | null | undefined, most = DRAWN_SHOT_REFS): { designUrls: Array<string | null | undefined>; n: number } {
+  const have = designUrls.filter((u) => !!u).length;
+  if (!thingUrl || 1 + have + 1 > most) return { designUrls: [...designUrls], n: 0 };
+  return { designUrls: [...designUrls, thingUrl], n: 1 + have + 1 };
+}
+/** …and what the picture is told of it (`where`: "reference image 3", "the SECOND image"): where it shows, it is THAT one
+ *  — the same colour, size and writing (a thing that reads a time keeps its look; what it reads may differ) — and nothing
+ *  else of that picture (the pillow, the bed) comes in. Never a quotation mark. */
+export function sameThingNote(head: string, where: string, o: { reads?: boolean } = {}): string {
+  const h = noQuotes(one(head)).toLowerCase();
+  const w = noQuotes(one(where));
+  if (!h || !w) return "";
+  return `Where the ${h} shows in this picture, it is the same ${h} as in ${w} — the same colour, size and ${o.reads ? "shape; only what it reads may differ" : "writing"} — never a different one; nothing else of ${w} comes into this picture.`;
 }

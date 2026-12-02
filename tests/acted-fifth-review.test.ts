@@ -53,7 +53,9 @@ const house = {
 test("C repaired: the calm face is looked at beside the head it was edited from — the beard, the moustache, the glasses, the hair", () => {
   for (const must of ["image 1 is an edit of that same photo", "the hair the same length, colour and style", "a beard, a moustache, stubble and glasses each present in both or absent in both", "Ignore the mouth and the expression", "Answer YES or NO and nothing else."]) assert.ok(calmSameAsk.includes(must), must);
   // kept only when all THREE looks say so — calm, the same person, the same hair and beard — and the log says which failed
-  assert.ok(eng.includes("const same = theirs ? lookSaysYes(await lookTwo(abs(pic), head, calmSameAsk)) : false;"));
+  // (with ACTED_IDENTITY_READS on, the sixth film's repair reads each picture by itself instead — calmHeld,
+  //  tests/acted-identity-reads.test.ts; with it off, the two-image question exactly as here)
+  assert.ok(eng.includes("const same = theirs ? (readsOn ? await calmHeld(abs(pic), head, src, n.trim()) : lookSaysYes(await lookTwo(abs(pic), head, calmSameAsk))) : false;"));
   assert.ok(eng.includes("if (calm && theirs && same) made = pic;"));
   assert.ok(eng.includes("calm, but the hair, beard, moustache or glasses changed"));
 });

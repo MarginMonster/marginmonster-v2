@@ -74,6 +74,10 @@ import { storySize } from "./film-length";
 // (the writer lab, round 3: every SCENE of a long film is told its size, the idea's rule and where a line may point; the plan's
 //  one-alone scene may share its place with the next; somebody the idea has only as dead is no figure)
 import { ideaInThisScene, otherComesIn, planFigureHeld, pointsOnlyHere } from "./acted-grammar";
+// THE SIXTH FILM'S WORDS (2026-12-01 — acted-grammar.ts): names said whole and never a long one as an address (ACTED_NAME_FORMS),
+// the film's length counted as it is cut and held to its slider (ACTED_LENGTH_FIT), and an unseen voice never in a cast member's
+// mouth (ACTED_UNSEEN_VOICE)
+import { UNSEEN_VOICE, filmSeconds, fitBeatSecs, lengthFitBrief, lengthFitOn, nameFormsOn, shorterAsk, shorterPick, takeShorter, unseenVoiceOn, writtenSeconds } from "./acted-grammar";
 import { sceneSize } from "./film-length";
 import { AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, DONE_STAYS_DONE, HEARD_BEFORE_SAID, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, ONE_TAKE, SEEN_AT_THE_END, SEEN_WHEN_SEEN, TWO_ALWAYS, ageAsk, ageOf, castAgeProblem, eventIdeas, happensBrief, ownTitle, repairAges, storyThreat, takeAgeFix, titleAsk, wordless, SOME_SHOTS_SILENT, HEARD_BEFORE_SAID_PLAIN, DONE_STAYS_DONE_PLAIN, FIGURE_AT_THE_END, FIGURE_SEEN, figureGenre } from "./acted-staging";
 // (2026-11-25) films up to five minutes: one limit for every story format, and a long script written in parts
@@ -1187,7 +1191,15 @@ export async function previewFilmTreatment(opts: {
     //  75-second film was never told its last shot lands the punch line.)
     const sizeOfScene = (p: PartOf, small?: boolean): string => sceneSize(filmShots, { index: p.index, parts: p.plan.parts.length, from: partSizes.slice(0, p.index).reduce((a, b) => a + b, 0), size: partSizes[p.index] || 0, small });
     // (A FILM FOR SMALL CHILDREN is told its size and that names are rarely spoken, as below — in words with no "scare")
-    if (tmpl.childSafe) return reviewBrief({ size: part === "plan" || !part ? storySize(filmShots, { small: true, long: part === "plan" }) : sizeOfScene(part, true), names: part !== "plan" });
+    // (THE SIXTH FILM, 2026-12-01 — every acted film's names are said WHOLE, a long one never as an address: acted-grammar.ts →
+    //  NAMES_SPOKEN_WHOLE, `nameForms`; ACTED_NAME_FORMS=off, NAMES_SPOKEN as before)
+    const nameForms = nameFormsOn();
+    if (tmpl.childSafe) return reviewBrief({ size: part === "plan" || !part ? storySize(filmShots, { small: true, long: part === "plan" }) : sizeOfScene(part, true), names: part !== "plan", nameForms });
+    // (…and a film with the beats is told THE CLOCK — each kind of shot's real seconds and the total to land within 5%:
+    //  acted-grammar.ts → lengthFitBrief, ACTED_LENGTH_FIT — and that a voice nobody sees is never a cast member's own line:
+    //  UNSEEN_VOICE, ACTED_UNSEEN_VOICE)
+    const clock = (p: PartOf | null): string => (grammar.beats && lengthFitOn() ? lengthFitBrief(p ? { shots: filmShots, from: partSizes.slice(0, p.index).reduce((a, b) => a + b, 0), size: partSizes[p.index] || 0 } : { shots: filmShots }) : "");
+    const unseenVoice = grammar.beats && unseenVoiceOn() ? UNSEEN_VOICE : "";
     const ownFigure = grammar.restraint && !actedThreat;
     // (THE IDEA'S OWN ANIMAL — the dog that will not go near the door: in the film, one animal, never a "cast" entry —
     //  acted-grammar.ts → ideaAnimal, ownAnimal; the writer lab, round 2)
@@ -1219,13 +1231,13 @@ export async function previewFilmTreatment(opts: {
       const points = horrorFilm && grammar.beats && part.index !== lastScene ? pointsOnlyHere(part.away) : "";
       // (…and an animal that IS the figure — the plan cast it, as FIGURE_PLAN asks — is not told it is "never a cast entry")
       const animalSaid = figureEntry && animalEntry(figureEntry) ? "" : animal;
-      return reviewBrief({ size: sizeOfScene(part), beats: grammar.beats, part: true, opens: part.index === 0, horror: horrorFilm, ends: part.index === lastScene, names: true, ...(none && part.index === lastScene ? { none: true } : {}), also: [ideaInThisScene(plainWords), alone ? soloScene(alone, two.find((n) => n !== alone)) : "", comesIn, early, points, ending, animalSaid] });
+      return reviewBrief({ size: sizeOfScene(part), beats: grammar.beats, part: true, opens: part.index === 0, horror: horrorFilm, ends: part.index === lastScene, names: true, nameForms, ...(none && part.index === lastScene ? { none: true } : {}), also: [ideaInThisScene(plainWords), alone ? soloScene(alone, two.find((n) => n !== alone)) : "", comesIn, early, points, ending, animalSaid, clock(part), unseenVoice] });
     }
     // (a film written in one answer is told its length too: below six shots it is told what a SHORT film can carry —
     //  acted-grammar.ts → reviewBrief's `shots`, the writer lab, round 1)
     // (…and a horror film whose idea FEARS its animal is told to make it the figure, with a "cast" entry (OWN_FIGURE) — never also
     //  that it is "never a cast entry": acted-grammar.ts → ideaAnimalFeared, the repair pass)
-    return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true, shots: filmShots, also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? "" : animal] });
+    return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true, nameForms, shots: filmShots, also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? "" : animal, clock(null), unseenVoice] });
   };
   const promptFor = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => withReview(promptPaired(scenes, camPlan, part), reviewFor(part));
   const promptPaired = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
@@ -1444,6 +1456,11 @@ export async function previewFilmTreatment(opts: {
     }
   }
   let list = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);
+  // (THE SIXTH FILM'S NAMES — ACTED_NAME_FORMS: how namesOnce holds them — acted-grammar.ts → namesHeld: a long name is never an
+  //  address, a nickname is never said, and a long name said again is "she"/"he" by the gender the page sent; off: {} — as before)
+  //  (…and "she"/"he" only in a film whose lines are ENGLISH: in Spanish "Valentina no contesta…" became "She no contesta…" — with
+  //  no genders namesHeld swaps nothing; the repair, 2026-12-02)
+  const nameHold = nameFormsOn() ? { forms: true, genders: langCode === "en" ? Object.fromEntries((opts.castGenders || []).filter((c) => c && c.name).map((c) => [c.name, c.gender])) : {} } : {};
   // THE STORY'S OWN FIGURE IS SEEN EARLY — HELD IN CODE (item F, 2026-12-01 — acted-grammar.ts → figureShownEarly). The
   // writer is told every fact the idea gives is SEEN in the first third (SOUND_OFF) and that a figure the idea shows from
   // the start is seen that way in one of the first shots (FIGURE_FAR_AND_DARK) — and "The Pillow's Last Word" still opened
@@ -1493,7 +1510,10 @@ export async function previewFilmTreatment(opts: {
     // (the early look is held only for a figure the idea SHOWS from the start — acted-grammar.ts → figureFromStart: a caller
     //  who is only heard, or somebody dead, gets its one look at the end. The writer lab, round 1.)
     const early = !!fig && figureFromStart(topic, fig, planEntry || namedFigure({ figure: fig, cast: castSaid, speakers: chosenPeople })?.entry);
-    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined });
+    // (…and, the sixth review's W3, a voice nobody sees that speaks through one of the cast — acted-grammar.ts → unseenVoiceShots,
+    //  "VOICE": its shots go back in this same one rewrite; ACTED_UNSEEN_VOICE=off, not checked)
+    const voices = unseenVoiceOn();
+    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}) });
     const faults = check(list);
     if (!faults.length) console.log(`[film] held — ${heldAs ? `${heldAs.slice(0, 50)} is seen${early && list.length >= FIGURE_EARLY_SHOTS ? " early and" : ""} at the end` : "the ending is seen, not said"}${threat.length ? `, which is where the threat lives ("${String(list[list.length - 1]?.where || "").slice(0, 50)}")` : " (nothing says where the threat lives: its place is not checked)"}: nothing asked`);
     else if (heldAsks >= 2) console.error(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 400)} — NOT asked (two asks already spent): the script stays as written`);
@@ -1569,8 +1589,10 @@ export async function previewFilmTreatment(opts: {
       // (…and a NAME IS SPOKEN ONCE, held in code — acted-grammar.ts → namesOnce: the writer is told and still wrote
       //  "Jamal! Jamal, get in here", and a spoken name is where the voice engine garbles)
       {
-        const once = namesOnce(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])]);
-        if (once.cut) { list = once.scenes; console.log(`[film] names — ${once.cut} spoken name${once.cut === 1 ? "" : "s"} after the first taken out of the lines`); }
+        const once = namesOnce(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])], nameHold);
+        if (once.cut) { list = once.scenes; console.log(`[film] names — ${once.cut} spoken name${once.cut === 1 ? "" : "s"} ${"forms" in nameHold ? "taken out of the lines (a long name or a nickname said as an address; a shorter name's addresses after its first, or as a line's last word)" : "after the first taken out of the lines"}`); }
+        // (the sixth film: a long name said again where the sentence needs it is "she"/"her" — acted-grammar.ts → namesHeld)
+        if (once.swapped) { list = once.scenes; console.log(`[film] names — ${once.swapped} later use${once.swapped === 1 ? "" : "s"} of a long name said as she/her or he/him`); }
       }
       const alone = list.map((s, i) => (s.solo ? `${i + 1}:${s.solo}` : "")).filter(Boolean);
       if (alone.length) console.log(`[film] solo place — the writer has one of the two alone in shots ${alone.join(" ")}`);
@@ -1677,6 +1699,46 @@ export async function previewFilmTreatment(opts: {
     while (nextPart < spans.length) { const k = nextPart++; done[k] = await checkPart(spans[k]); await alive(); }
   }));
   list = done.flatMap((d) => d.list);
+  // THE FILM RUNS WHAT ITS SLIDER SAID (the sixth film, 2026-12-01: "13 shots ≈ 1:15" ran 83.1 s — acted-grammar.ts → filmSeconds,
+  // the ONE sum the page's estimate and the engine's beats are). On the script as it now stands, every shot counted the way it is
+  // cut: (1) the beats' seconds are written in as they will be filmed — taken back first when the script runs long (fitBeatSecs);
+  // (2) still more than 8% over once they are at their least, the longest lines go back ONCE, each asked for at three shorter
+  // lengths, and the code takes the versions that land it (shorterPick, shorterAsk, takeShorter) — then the beats are fitted again.
+  // Any trouble: the lines as written. An acted film with the beats; ACTED_LENGTH_FIT=off: nothing here.
+  if (acted && grammar.beats && lengthFitOn() && tmpl.dialogue && !narrated && list.length) {
+    const asWritten = writtenSeconds(list);
+    const beatsFit = fitBeatSecs(list);
+    if (beatsFit.changed.length) list = beatsFit.scenes;
+    let now = filmSeconds(list);
+    console.log(`[film] length — written ${asWritten} s for ${now.target} s; ${beatsFit.changed.length ? `the beats' seconds set as they will be filmed (shots ${beatsFit.changed.map((i) => i + 1).join(", ")}): ` : ""}${now.total} s as it will be cut`);
+    if (now.total > now.target * 1.08) {
+      const captions = list.map((s) => s.caption || "");
+      const pick = shorterPick(captions, now.total - now.target);
+      if (pick.length) {
+        try {
+          const raw = await anthropicText(shorterAsk(captions, pick, { total: now.total, target: now.target }), {
+            model: "claude-sonnet-5", maxTokens: 2000,
+            jsonSchema: { name: "dialogue_shorter", schema: { type: "object", properties: { lines: { type: "array", items: { type: "array", items: { type: "string" } } } }, required: ["lines"], additionalProperties: false } },
+          });
+          const took = takeShorter(captions, pick, (JSON.parse(raw) as { lines?: unknown }).lines, { over: now.total - now.target });
+          if (took.took.length) {
+            list = fitBeatSecs(list.map((s, i) => (took.took.includes(i) ? { ...s, caption: took.captions[i] } : s))).scenes;
+            const was = now.total;
+            now = filmSeconds(list);
+            console.log(`[film] length — ${was} s is over ${now.target} s by more than 8%: lines ${took.took.map((i) => i + 1).join(", ")} went back ONCE and came in shorter (${took.took.map((i) => saidWords(captions[i])).join(", ")} → ${took.took.map((i) => saidWords(took.captions[i])).join(", ")} words): ${now.total} s`);
+          } else console.error(`[film] length — ${now.total} s is over ${now.target} s by more than 8%: lines ${pick.map((i) => i + 1).join(", ")} went back ONCE and no usable shorter version came: kept as written`);
+        } catch (e) {
+          console.error(`[film] length — ${now.total} s is over ${now.target} s by more than 8%: shorter lines could not be asked for, kept as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+        }
+      }
+    }
+  }
+  // (…and the sixth film's names, held once more on the lines as they now are: a line rewritten since — for the one on screen,
+  //  to fit its shot, shorter — may have a long name as an address again. ACTED_NAME_FORMS=off: nothing here.)
+  if (acted && grammar.beats && "forms" in nameHold) {
+    const again = namesOnce(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])], nameHold);
+    if (again.cut || again.swapped) { list = again.scenes; console.log(`[film] names — on the lines as rewritten: ${again.cut} more address${again.cut === 1 ? "" : "es"} taken out${again.swapped ? `, ${again.swapped} said as she/her or he/him` : ""}`); }
+  }
   const castNotes = done.map((d) => d.castNote).filter((n): n is NonNullable<FilmTreatment["castFit"]> => !!n);
   const lineNotes = done.map((d) => d.lineNote).filter((n): n is NonNullable<FilmTreatment["lineFit"]> => !!n);
   // (what happened to the whole script: every part's count, and the last thing that went wrong)

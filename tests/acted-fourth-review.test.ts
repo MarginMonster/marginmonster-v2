@@ -101,7 +101,8 @@ test("A: the engine — the stretch has one person in every picture and clip, an
   assert.ok(eng.indexOf("soloRunOf({ pair") < eng.indexOf("const dealt = dealStagings("), "the room's picture of the two is dealt its staging from the right shot");
   assert.ok(eng.includes("if (soloRunPlan && locKeyAt(i) === soloRunPlan.place) return soloRunPlan.master;"), "the room is drawn from its first two-person shot");
   // drawn ONCE, at its first shot, from the room's picture; kept on the job; a picture that will not come says so
-  assert.ok(eng.includes("soloRunPic = await drawSoloRun(runPlan, master, abs(shownAt(i) || master.url)!);") && eng.includes("await ckpt({ ckSoloRun: JSON.stringify({ url: soloRunPic, who: runPlan.who, from: runPlan.from }) });"));
+  // (…the room AS THE FILM LEFT IT in this visit first, since the sixth film — placeLeft: tests/acted-continuity.test.ts)
+  assert.ok(eng.includes("soloRunPic = await drawSoloRun(runPlan, master, abs(placeLeft(i) || shownAt(i) || master.url)!);") && eng.includes("await ckpt({ ckSoloRun: JSON.stringify({ url: soloRunPic, who: runPlan.who, from: runPlan.from }) });"));
   assert.ok(eng.includes("are filmed with the two in the room, as before"));
   assert.ok(eng.includes("await keptOnJob(\"ckSoloRun\")") && eng.includes("picked up after a restart with no picture of it kept"));
   // LOOKED at: one person, their face, the same room; once more
@@ -111,11 +112,11 @@ test("A: the engine — the stretch has one person in every picture and clip, an
   assert.ok(eng.includes("const sideFor: ReturnType<typeof sideForMaster> = runSolo ? () => \"\" : sideForMaster(master);"));
   assert.ok(eng.includes("const soloName = runSolo || ("), "everything a one-person place is told, the stretch is told");
   assert.ok(eng.includes("if (runSolo) chainStaging = null;") && eng.includes("&& !lastReveal && !runSolo && master?.url && stagingOf(master)) {") && eng.includes("&& !single && !runSolo && !revealed"));
-  assert.ok(eng.includes("const placePic = abs(runSolo ? soloRunPic : shownAt(i) || master.url)!;"), "an insert in the stretch is cut from the stretch's own picture");
+  assert.ok(eng.includes("const placePic = abs(runSolo ? soloRunPic : placeLeft(i) || shownAt(i) || master.url)!;"), "an insert in the stretch is cut from the stretch's own picture");
   // a cut planned for a solo shot, and for the shot the other arrives in, is the two's own picture — never over a shoulder
   assert.ok(eng.includes("(s) => (soloName || afterRun ? \"two\" : soloMarkedPlan(shotPlanOfIn(s), soloMarked));"));
   // …and that shot is a straight cut to the room's own picture
-  assert.ok(eng.includes("prevFrameUrl = undefined; twoFrame = shownAt(i) || master.url; sinceAnchor = 0;"));
+  assert.ok(eng.includes("prevFrameUrl = undefined; twoFrame = placeLeft(i) || shownAt(i) || master.url; sinceAnchor = 0;"));
 });
 
 /* ───────── B · a cut-in is that actor ───────── */
@@ -137,7 +138,8 @@ test("B: the engine looks at every photographed single and over-the-shoulder aga
   const eng = read("app/lib/film-dialogue.server.ts");
   assert.ok(eng.includes("const first = await characterIsIn(abs(pic), photo);") && eng.includes("return cutInVerdict(false, second).keep === \"second\" && next ? next : \"\";"));
   // the redraw is looked at for its top again: a cut-in is never kept in another top
-  assert.ok(eng.includes("const second = next ? (await characterIsIn(abs(next), photo)) && (await topSame(next, who)) : null;"));
+  // (…told what it is — an over-the-shoulder's read looks at the face to us: the sixth film, acted-identity-reads.test.ts)
+  assert.ok(eng.includes("const second = next ? (await characterIsIn(abs(next), photo)) && (await topSame(next, who, what)) : null;"));
   assert.ok(eng.includes("if (pic && !drawn) pic = await faceLooked(pic, speaker, \"single\","));
   assert.ok(eng.includes("if (pic) pic = await faceLooked(pic, speaker, \"over-the-shoulder shot\", overAsk);"));
   // …after the top's own look, before the shot takes the picture as its seed

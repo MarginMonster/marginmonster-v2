@@ -93,6 +93,13 @@ import { calmFaceAsk, calmFacePicture, cutInLine, cutInVerdict, deliverLine, sam
 // named · what is said is done, in fewer words · the voice stays said · the dog is in the picture · the place is where
 // they have arrived · down the stairs upright
 import { SAID_IS_DONE, SAID_IS_DONE_FRAME, alsoInPlace, calmSameAsk, faceBeside, fitSpoken, placeShotOf, soloMarkedPlan, soloRunKept, stairsNote, withoutAbsent } from "./acted-grammar";
+// THE SIXTH FILM (acted-grammar.ts → identityReadsOn): who they are is READ off one picture at a time and compared in code
+import { OVER_WHO, agreedRead, identityAsk, identityDiffs, identityLine, identityPairAsk, identityPairDiffs, identityReadsOn, identityWords, parseIdentityRead, type IdentityRead } from "./acted-grammar";
+// THE SIXTH FILM, ITEMS 4 AND 5 (acted-grammar.ts → continuityOn): a fresh picture starts from the place AS THE FILM LEFT
+// IT (the reveal above all), and a thing an insert showed is the same thing every time it is drawn again
+import { continuityOn, motifOf, namesThing, placeStillAt, placeStillsKept, readsOf, revealFromNow, sameThingNote, thingSeenAgain, withThingRef, type PlaceStill, type ShownThing } from "./acted-grammar";
+import { insertHeads } from "./acted-grammar";
+import { REVEAL_PICTURE_MAX } from "./acted-staging";
 import { revealPicture as revealPictureOf, storyThreat as storyThreatOf, threatFromWords as threatFromWordsOf, threatPortrait as threatPortraitOf } from "./acted-staging";
 import { genderOfDescription } from "./avatar-voice-catalog";
 import { animeStyleOf, drawnLead } from "./anime-styles";
@@ -103,6 +110,11 @@ import { PORTRAIT_ASPECT, STORY_LADDER, castEntry, fitStoryPrompt, storyPictureI
 import { clothedEditOn, keepClothed } from "./clothed.server";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
+/** WHAT A PORTRAIT'S FACE IS (acted-grammar.ts → identityAsk), by the portrait's address ("#head": its head crop) — read
+ *  once per process: a stock portrait never changes. A portrait that could not be read is not kept (read again next time). */
+const identityHeldCache = new Map<string, IdentityRead>();
+/** the reads are asked of the model the look against the portrait is asked of (characterIsIn) — the model they were tried on */
+const IDENTITY_READ_MODEL = "claude-sonnet-4-6";
 const VEO_POLL_MS = 10 * 60_000;
 // FULL Veo-3 (not the "fast" tier) for the Test Movie: better multi-speaker
 // dialogue, lip-sync and VOICE consistency. Film is free during build, so we
@@ -1210,7 +1222,9 @@ export async function generateTestMovie(opts: {
       // (…and the same hair, beard, moustache, stubble and glasses as the head it was edited from — the look above calls two
       //  faces the same person on hair colour, skin tone and age alone: a calm face with his moustache gone passed it, and
       //  would have been shown to every cut-in of the film. Repair, 2026-12-01 — acted-grammar.ts → calmSameAsk.)
-      const same = theirs ? lookSaysYes(await lookTwo(abs(pic), head, calmSameAsk)) : false;
+      // (…asked as two-image YES/NO it refused a faithful edit four times of four — the sixth film: with the reads on, each
+      //  picture is read by itself and the facts compared — calmHeld, below)
+      const same = theirs ? (readsOn ? await calmHeld(abs(pic), head, src, n.trim()) : lookSaysYes(await lookTwo(abs(pic), head, calmSameAsk))) : false;
       console.log(`[testmovie] the calm face of ${n.trim()} — try ${attempt + 1}: ${!calm ? "still smiling or showing teeth" : !theirs ? "calm, but not clearly the same person as the portrait" : !same ? "calm, but the hair, beard, moustache or glasses changed" : "the mouth closed, the same person, the same hair and beard: KEPT for every cut-in of this film"}${calm && theirs && same ? "" : attempt ? " — NOT kept: cut-ins are shown the portrait's head, as before" : " — drawn again"}`);
       if (calm && theirs && same) made = pic;
     }
@@ -1248,9 +1262,66 @@ export async function generateTestMovie(opts: {
   /** what a place's picture is told of the hair of the people in it ("" when nothing is held) */
   const hairNoteFor = (...names: string[]): string => hairHeld(names.filter(Boolean).map((n) => ({ name: n.trim(), hair: hairBy[nameKey(n)] })));
   /** One question of TWO images, in the order given — "" when it cannot be asked (a look that cannot be made never costs a shot). */
-  const lookTwo = async (firstAbs: string | undefined, secondAbs: string | undefined, question: string): Promise<string> => {
+  const lookTwo = async (firstAbs: string | undefined, secondAbs: string | undefined, question: string, model?: string): Promise<string> => {
     if (!firstAbs || !secondAbs) return "";
-    try { const { anthropicVision } = await import("./anthropic.server"); return String((await anthropicVision(question, [firstAbs, secondAbs], { maxTokens: 4 })) || ""); } catch { return ""; }
+    try { const { anthropicVision } = await import("./anthropic.server"); return String((await anthropicVision(question, [firstAbs, secondAbs], { maxTokens: 4, ...(model ? { model } : {}) })) || ""); } catch { return ""; }
+  };
+  // WHO THEY ARE, READ ONE PICTURE AT A TIME (the sixth film, "The Quiet of Bed Nine", 2026-12-01 — acted-grammar.ts →
+  // identityAsk, identityDiffs). The two-image questions asked of the everyday model said NO to pictures that were right:
+  // the calm face (calmSameAsk) was refused four times of four, so the portraits' grins came back; and both of JAMAL's
+  // cut-ins were dropped on the top question (sameTopAsk) — drawn again the way the engine draws them, both wore the
+  // place's own scrubs. Nothing put a place's first picture beside the portrait: VALENTINA (long loose waves) wore a
+  // ponytail at the nurses' station. So each picture is asked BY ITSELF a few questions with fixed answers — moustache,
+  // beard, glasses, hair length, worn loose or tied, colour — the portrait once per process (read twice: only what both
+  // reads agree on is held), and the answers are compared in code. A read that cannot be made compares nothing and passes,
+  // as every look here does. A photographed film with the hold (holdOn); `ACTED_IDENTITY_READS=off`: none of it.
+  const readsOn = holdOn && identityReadsOn();
+  /** (the story's own words restyle somebody's hair: hair is not compared — the same words hairHeld obeys) */
+  const readsHair = !storyRestyles(opts.topic, ...treatment.scenes.map((s) => `${s.visual || ""} ${s.where || ""}`), ...(treatment.cast || []));
+  /** one picture, one read — its raw answer ("" when it cannot be made) */
+  const readOf = async (picAbs: string | undefined, ask: string): Promise<string> => {
+    if (!picAbs) return "";
+    try { const { anthropicVision } = await import("./anthropic.server"); return String((await anthropicVision(ask, [picAbs], { maxTokens: 160, model: IDENTITY_READ_MODEL })) || ""); }
+    catch (e) { console.error(`[testmovie] a read of who is in a picture could not be made: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return ""; }
+  };
+  /** A PORTRAIT's facts (`key`: its address, "#head" for its head crop) — read twice, only what both agree on is held, kept
+   *  for the process; null when it could not be read (read again the next time it is wanted). BOTH reads must come back: one
+   *  alone (the other call failed) is never held, nor kept — one stray answer kept for the process would hold a clean-shaven
+   *  OMAR against every picture of him until a restart (the repair, 2026-12-02); this film compares that face on nothing. */
+  const heldRead = async (picAbs: string | undefined, key: string): Promise<IdentityRead | null> => {
+    if (!picAbs || !key) return null;
+    const known = identityHeldCache.get(key);
+    if (known) return known;
+    const [x, y] = await Promise.all([readOf(picAbs, identityAsk()), readOf(picAbs, identityAsk())]);
+    const readA = parseIdentityRead(x), readB = parseIdentityRead(y);
+    const held = readA && readB ? agreedRead(readA, readB) : null;
+    if (!(readA && readB) && (readA || readB)) console.log(`[testmovie] a portrait was read only once (the other read did not come back) — not held: compared on nothing this time`);
+    if (held) identityHeldCache.set(key, held);
+    return held;
+  };
+  /** A PICTURE's facts, one entry per side asked ("" one person; "LEFT", "RIGHT" the two of a place) — asked ONCE more when
+   *  nothing in the answer can be read; still nothing: nulls (compared on nothing — it passes) */
+  const seenReads = async (picAbs: string | undefined, ask: string, sides: ReadonlyArray<"LEFT" | "RIGHT" | "">): Promise<Array<IdentityRead | null>> => {
+    let reads: Array<IdentityRead | null> = sides.map(() => null);
+    for (let t = 0; t < 2 && picAbs && reads.every((r) => !r); t++) { const raw = await readOf(picAbs, ask); reads = sides.map((s) => parseIdentityRead(raw, s)); }
+    return reads;
+  };
+  /** whose face is held to a portrait: a photographed PERSON of the cast — never a creature, the threat, an upload of a
+   *  character, or a face the story invented (firstFaces) */
+  const portraitOf = (n: string | null | undefined): string | undefined => {
+    if (!readsOn || !n) return undefined;
+    const c = castActors.find((x) => !!x.faceUrl && firstName(x.name) === firstName(n));
+    return c && !isCreature(c) && c.role !== "threat" && (!c.kind || c.kind === "person") ? abs(c.faceUrl) : undefined;
+  };
+  const portraitRead = async (n: string | null | undefined): Promise<IdentityRead | null> => { const p = portraitOf(n); return p ? heldRead(p, p) : null; };
+  /** THE CALM FACE beside the head it was edited from (calmFaceFor): the head's facts against the edit's, on the CLOSE rule
+   *  (a beard or moustache there in one and NONE in the other) and on hair colour — the same photo, the same light. */
+  const calmHeld = async (picAbs: string | undefined, headAbs: string, src: string, name: string): Promise<boolean> => {
+    const held = await heldRead(headAbs, `${src}#head`);
+    const [seen] = await seenReads(picAbs, identityAsk(), [""]);
+    const diffs = identityDiffs(held, seen, { close: true, colour: true });
+    console.log(`[testmovie] the calm face of ${name}, read beside the head it was edited from — head: ${identityLine(held)} | edit: ${identityLine(seen)}${!held || !seen ? " — could not be compared: passed" : diffs.length ? ` — NOT the same: ${diffs.join(", ")}` : " — the same"}`);
+    return !diffs.length;
   };
   /** …and STILL LIPS and THE SOUND LINE (items 8 and 9 of the same review, below): a spoken or wordless acted film with the grammar */
   const quietOn = grammar.on && !cartoon && !sing;
@@ -1305,12 +1376,27 @@ export async function generateTestMovie(opts: {
     // (the moment as the place's picture is told it — each try adds how its people are held up: postureNote)
     const placeAction = action;
     let floored = false;
+    // HELD TO THEIR PORTRAITS (the sixth film — readsOn): every try that passed the looks below is READ — both people in one
+    // look — and put beside their portraits' facts. Hair worn loose against tied, hair cut, a beard or a moustache gone,
+    // glasses: drawn ONCE more with the portrait's facts spelled out at the head of its moment (`idSay` — the hair line
+    // said at the END of the moment is past what the picture model is given of it: renderSideBySideTwoShot keeps its first
+    // 560 characters); still not as the photos — the better of the two is kept and the log says "[film] held". Only when
+    // BOTH of the two are photographed people whose portraits could be read (each read tells only which side is less like
+    // whom). Every place's picture, the first one too; the look at a later place beside the FIRST (sameHairAsk) is then
+    // not asked — the portrait is the one reference, and the first place may itself be the one that was wrong.
+    const idHeld = readsOn && !creatureNamed(spkA) && !creatureNamed(spkB) ? await Promise.all([portraitRead(spkA), portraitRead(spkB)]) : [null, null];
+    const idOn = !!idHeld[0] && !!idHeld[1];
+    let idSay = "";
+    let idFirst: { url: string; drawnAs: ActedStaging | undefined; misses: number } | null = null;
+    /** (its address again, as a plain string — the type checker cannot follow `url` back through idFirst) */
+    let idFirstUrl = "";
+    let idDone = false;
     // (a DRAWN film gets a fourth try: its opening picture stood Mei with her back to us after two looks — "The Hour She Named")
     for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {
       // (a picture that came back with somebody on the floor is drawn again with both on their feet: `floored`)
       const staging = attempt === 2 && !url ? undefined : floored && dealt === "levels" ? "depth" : dealt;
       const posture = postureOn && !castHasCreature ? postureNote({ staging, where, scene: postureScene, stand: floored }) : "";
-      const action = [placeAction, posture].filter(Boolean).join(" ") || undefined;
+      const action = [idSay, placeAction, posture].filter(Boolean).join(" ") || undefined;
       const tryUrl = await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
@@ -1341,15 +1427,46 @@ export async function generateTestMovie(opts: {
       // THE SAME HAIR AND FACE AS THE FILM'S FIRST PLACE (item 14): a later place's picture that passed the looks above is
       // put beside the first place's — the same hair, worn the same way, the same people at the same age — and drawn again
       // when the look says no; the last try is kept either way, and the log says so.
-      if (castOk && facesOk && firstPlace?.url) {
+      if (castOk && facesOk && firstPlace?.url && !idOn) {
         const sameHair = lookSaysYes(await lookTwo(abs(tryUrl), abs(firstPlace.url), sameHairAsk([spkA, spkB])));
         const lastTry = attempt >= (drawn ? 3 : 2);
         console.log(`[testmovie] the same hair in every place — ${locKey.slice(0, 40)}, try ${attempt + 1}: ${sameHair ? "both as the film first showed them" : `somebody's hair or face is NOT as in the film's first place — ${lastTry ? "KEPT (the last try): LOOK at this place's picture" : "redrawing"}`}`);
         if (!sameHair && !lastTry) continue;
       }
+      // HELD TO THEIR PORTRAITS (above — readsOn): read, compared, drawn once more; the better of the two kept
+      if (castOk && facesOk && idOn && !idDone) {
+        const lastTry = attempt >= (drawn ? 3 : 2);
+        const [left, right] = await seenReads(abs(tryUrl), identityPairAsk(), ["LEFT", "RIGHT"]);
+        const d = identityPairDiffs(left, right, idHeld[0], idHeld[1], { hair: readsHair });
+        const misses = d.a.length + d.b.length;
+        const what = `${nameOf(spkA)} ${d.a.join(", ") || "as the photo"}; ${nameOf(spkB)} ${d.b.join(", ") || "as the photo"}${d.sure ? "" : " (which of the two could not be told)"}`;
+        if (!left && !right) console.log(`[testmovie] held to the portraits — ${locKey.slice(0, 40)}, try ${attempt + 1}: the picture could not be read — passed`);
+        else if (!misses) console.log(`[testmovie] held to the portraits — ${locKey.slice(0, 40)}, try ${attempt + 1}: both as their photos (left: ${identityLine(left)} | right: ${identityLine(right)})`);
+        else if (!idFirst && !lastTry) {
+          idFirst = { url: tryUrl, drawnAs, misses };
+          idFirstUrl = tryUrl;
+          const told: string = [d.a.length ? identityWords(nameOf(spkA), idHeld[0], d.a) : "", d.b.length ? identityWords(nameOf(spkB), idHeld[1], d.b) : ""].filter(Boolean).join(" ");
+          idSay = told;
+          console.log(`[testmovie] held to the portraits — ${locKey.slice(0, 40)}, try ${attempt + 1}: NOT as their photos (${what}; left: ${identityLine(left)} | right: ${identityLine(right)}) — drawn again, told: ${idSay || "(nothing more to say)"}`);
+          continue;
+        } else {
+          // (still not as the photos, or the last try: the one with FEWER differences is kept — the redraw when they tie)
+          const first: { url: string; drawnAs: ActedStaging | undefined; misses: number } | null = idFirst;
+          const keepFirst: boolean = !!first && first.misses < misses;
+          if (keepFirst && first) { url = idFirstUrl; drawnAs = first.drawnAs; }
+          console.log(`[film] held — ${locKey.slice(0, 40)}, try ${attempt + 1}: STILL not as their photos (${what}) — ${keepFirst ? "the first picture is KEPT (fewer differences)" : "this picture is KEPT"}: LOOK at this place's picture`);
+        }
+        idDone = true;
+      }
       if (castOk && facesOk) break;
       if (!facesOk) { console.log(`[testmovie] master two-shot try ${attempt + 1}: somebody's face is turned away from the camera — redrawing`); continue; }
       console.log(`[testmovie] master two-shot try ${attempt + 1}: a cast member doesn't match their photo — redrawing`);
+    }
+    // (the picture drawn again for the portraits' sake did not come, or did not pass the looks above: the first — which
+    //  passed every look but that one — is kept, and the log says so)
+    if (idFirst && !idDone) {
+      url = idFirst.url; drawnAs = idFirst.drawnAs; castOk = true;
+      console.log(`[film] held — ${locKey.slice(0, 40)}: the picture drawn again for the portraits did not come or did not pass — the first is KEPT, NOT as their photos: LOOK at this place's picture`);
     }
     if (!url) return undefined;
     if (!castOk) console.error("[testmovie] master two-shot: cast still not a clear match after 3 tries — keeping the last");
@@ -1912,6 +2029,9 @@ export async function generateTestMovie(opts: {
   /** THE MOTIF: the first picture drawn of each thing an insert shows, by the thing's name — checkpointed the moment it
    *  is drawn (`ckInserts`), so a restarted film shows the same clock. */
   const inserts: Record<string, string> = {};
+  /** …and each thing's KEY WORD, read off the script's own words (acted-grammar.ts → insertHeads: an insert's key has lost
+   *  its commas — read off the key, "the hospital bed, …, nobody in it" was a "nobody") */
+  const headsOfInserts = insertHeads(scenesArr);
   /** …and what each shot was FILMED as (null: an ordinary shot) — for the piece's record. Shots a restart found
    *  finished are read off the script. */
   const filmedBeats: (Beat | null)[] = clips.map((_, i) => (beatsOn ? beatOf(scenesArr[i]) : null));
@@ -1964,6 +2084,24 @@ export async function generateTestMovie(opts: {
    *   new angle, sighting and the reveal there grows out of it. A change drawn in the same shot as a sighting is an edit
    *   of that sighting's picture: it is the later of the two.) */
   const shownAt = (i: number): string => { for (let j = i - 1; j >= arrivedAt(i); j--) { if (changes[j]?.url) return changes[j].url; if (sightings[j]?.url) return sightings[j].url; } return ""; };
+  /* THE PLACE AS THE FILM LEFT IT (the sixth film, "The Quiet of Bed Nine", item 4 — acted-grammar.ts → placeStillAt). Its
+   * last shot jumped back to the two SEATED with their coffee cups, VALENTINA smiling, when the shot before had them
+   * standing, frightened, the cups gone: the reveal is an edit of the place's picture, and shownAt only ever moved that on
+   * for a change or a sighting DRAWN there — never for what the takes themselves did. So each place keeps its LATEST STILL
+   * of the two (`placeLast`: the last frame a shot of the two ended on — never a cut-in's, never one alone in the place,
+   * never a frame that lost one of them; checkpointed, `ckPlaceLast`), and a fresh picture drawn later in the SAME visit
+   * — the reveal, a sighting, an insert's place, the stretch alone and the cut back from it, a re-anchor that would not
+   * come — starts from it (placeLeft), else from what shownAt says, else the master, as before. A move does not change
+   * that: its picture is one of them walking away, and the latest still of the two is the frame before it. A photographed,
+   * staged film with the beats; `ACTED_CONTINUITY=off`: placeLeft is always "" — every picture as before. */
+  const carryOn = beatsOn && !cartoon && continuityOn();
+  const placeLast: Record<string, PlaceStill> = carryOn && jobId ? placeStillsKept((await keptOnJob("ckPlaceLast")) ?? null, { before: clips.length, onDisk }) : {};
+  /** (the shot whose change or sighting shownAt(i) would give — -1 none) */
+  const drawnAt = (i: number): number => { for (let j = i - 1; j >= arrivedAt(i); j--) if (changes[j]?.url || sightings[j]?.url) return j; return -1; };
+  /** THE PLACE OF SHOT i AS THE FILM LEFT IT, in this visit — "" when it has no newer still than its picture */
+  const placeLeft = (i: number): string => (carryOn && i < scenesArr.length ? placeStillAt(placeLast[locKeyAt(i)], { i, arrived: arrivedAt(i), drawnAt: drawnAt(i) }) : "");
+  /** (the drawn-shot editor itself — inside each shot it is handed the thing an insert showed, item 5: withAgain, below) */
+  const renderDrawnShotOf = renderDrawnShot;
   /** Does the picture the place now is (shownAt, else its master) have the film's thing far off in it? (A change that shut
    *  a door of cloth has hidden what was outside; a shadow on the cloth is not the thing.) */
   const thingFarAt = (i: number): boolean => {
@@ -2099,10 +2237,17 @@ export async function generateTestMovie(opts: {
       notes: [actedRealism(false, moment, where, tmpl.ownWorld).trim(), madeOf, clearAir(where, moment, opts.topic), hairNoteFor(who)].filter(Boolean).join(" "),
     });
     let kept = "";
+    // (…HELD TO THE PORTRAIT — readsOn, the sixth film: a one-person place's picture that is them is read beside their
+    //  portrait's facts; hair worn otherwise, cut, a beard or glasses changed draws it once more with the facts spelled
+    //  out at the head of the ask; still not — the one with fewer differences is kept, "[film] held". Never with the
+    //  story's figure in the picture: the read is of ONE person.)
+    const soloHeld = thingIn ? null : await portraitRead(who);
+    let soloSay = "";
+    let soloFirst: { pic: string; misses: number } | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       let pic = "";
       for (const model of STORY_LADDER) {
-        try { const made = await removeLetterbox(await persistRemote(await repRun(model, storyPictureInput(model, { prompt, refs, aspect }), 180_000), "jpg")); pic = made ? (await clothedOrDropped(made, aspect)) || "" : ""; }
+        try { const made = await removeLetterbox(await persistRemote(await repRun(model, storyPictureInput(model, { prompt: soloSay ? `${soloSay} ${prompt}` : prompt, refs, aspect }), 180_000), "jpg")); pic = made ? (await clothedOrDropped(made, aspect)) || "" : ""; }
         catch (e) { console.error(`[testmovie] the solo place's picture on ${model} did not come: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
         if (pic) break;
       }
@@ -2112,7 +2257,23 @@ export async function generateTestMovie(opts: {
       const alone = thingIn || !/^\s*no\b/i.test(await lookAt(abs(pic), oneFigureAsk));
       const theirs = !alone || !face ? true : await characterIsIn(abs(pic), face);
       console.log(`[testmovie] solo place "${locKey.slice(0, 40)}" — try ${attempt + 1}: ${!alone ? "NOT one person (somebody else was drawn in) — drawn again" : !theirs ? `one person, but not clearly ${who} — ${attempt ? "kept (the last try)" : "drawn again"}` : `${who} alone, and it is them${thingIn ? `; ${threat?.name} bound in from its own picture` : ""}`}`);
-      if (alone) kept = pic;
+      if (alone && theirs && soloHeld) {
+        const [seen] = await seenReads(abs(pic), identityAsk(), [""]);
+        const diffs = identityDiffs(soloHeld, seen, { hair: readsHair });
+        if (!diffs.length) console.log(`[testmovie] solo place "${locKey.slice(0, 40)}" — held to ${who}'s portrait: as the photo${seen ? ` (${identityLine(seen)})` : " (could not be read — passed)"}`);
+        else if (!soloFirst && !attempt) {
+          soloFirst = { pic, misses: diffs.length };
+          soloSay = identityWords(who, soloHeld, diffs);
+          kept = pic;
+          console.log(`[testmovie] solo place "${locKey.slice(0, 40)}" — held to ${who}'s portrait: NOT as the photo (${diffs.join(", ")}; ${identityLine(seen)}) — drawn again, told: ${soloSay || "(nothing more to say)"}`);
+          continue;
+        } else {
+          if (soloFirst && soloFirst.misses < diffs.length) pic = soloFirst.pic;
+          console.log(`[film] held — solo place "${locKey.slice(0, 40)}": ${who} STILL not as the photo (${diffs.join(", ")}) — ${pic === soloFirst?.pic ? "the first picture is KEPT (fewer differences)" : "this picture is KEPT"}: LOOK at this place's picture`);
+        }
+      }
+      // (…a picture drawn again for the portrait that is not them, or not alone, never replaces the first, which was)
+      if (alone && (theirs || !soloFirst)) kept = pic;
       if (alone && theirs) break;
     }
     if (!kept) return undefined;
@@ -2211,6 +2372,36 @@ export async function generateTestMovie(opts: {
     //  is filmed from, and to its clip. acted-grammar.ts → feelingOf)
     const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });
     if (grammar.beats && !silent) console.log(`[testmovie] shot ${i + 1}: the feeling — ${shotFeeling.from ? `${shotFeeling.feel} (the writer's ${shotFeeling.from}${shotFeeling.smile ? "; a small smile allowed" : "; no smile"})` : "none written: a quiet, held-in face"}`);
+    // THE SAME THING AGAIN (the sixth film, item 5 — acted-grammar.ts → thingSeenAgain). Its insert showed a small, pale-
+    // yellow folded note under the pillow; held again, the note was a BLUE card, then a big yellow sheet — nothing drawn
+    // later was ever shown the insert's own picture of it. A shot whose words name a thing an earlier insert showed (by
+    // its key word: "the crumpled note" is the note) hands that first picture to every picture drawn for it whose own ask
+    // names the thing — a single's own deed, a silent close-up's moment, a deed — with "the same note as in the reference
+    // picture — the same colour, size and writing" (withAgain, below). An insert's own thing is its motif (motifOf).
+    // ACTED_CONTINUITY=off: none.
+    const againRaw: ShownThing | null = carryOn && beatOf(scene) !== "insert" ? thingSeenAgain(inserts, scene.visual, headsOfInserts) : null;
+    const thingAgain: ShownThing | null = againRaw && onDisk(againRaw.url) ? againRaw : null;
+    /** (does the thing's first insert READ something — a time: its look is kept, what it reads may differ) */
+    const againReads = !!thingAgain && scenesArr.some((s) => beatOf(s) === "insert" && thingKey(s.thing) === thingAgain.key && !!readsOf(s.reads));
+    /** a drawn shot's pictures with the thing's first picture after them, the words that go with it, and its number — the
+     *  list as it was, no words and 0 when there is no thing, or no room (acted-grammar.ts → withThingRef: a face is never
+     *  pushed out) */
+    const withAgain = (designs: Array<string | null | undefined>): { designUrls: Array<string | null | undefined>; note: string; n: number } => {
+      const r = thingAgain ? withThingRef(designs, abs(thingAgain.url)) : null;
+      return r?.n && thingAgain ? { designUrls: r.designUrls, note: ` ${sameThingNote(thingAgain.head, `reference image ${r.n}`, { reads: againReads })}`, n: r.n } : { designUrls: designs, note: "", n: 0 };
+    };
+    if (thingAgain) console.log(`[testmovie] shot ${i + 1}: its words name the ${thingAgain.head} an insert showed — a picture drawn for this shot whose ask names it is handed that insert's picture of it (a shot that only carries on from the last frame draws none)`);
+    // …EVERY DRAWN SHOT OF THIS SHOT — the single, the over-the-shoulder, the silent close-up and the move are all drawn on
+    // this one editor: here it is handed the thing as its next picture, with the words, when the picture's own ask names
+    // the thing (a close-up's moment, a single's own deed) — a third picture handed to an ask that never mentions it only
+    // competes with the scene it is cut from (a test single with it drew another corner of the station once in two). The
+    // way filmSoloPicture and reactPicture are wrapped below. No thing, or an ask that does not name it: the same call as before.
+    const renderDrawnShot: typeof renderDrawnShotOf = (o) => {
+      if (!thingAgain || !namesThing(o.prompt, thingAgain.head)) return renderDrawnShotOf(o);
+      const r = withAgain([...(o.designUrls || [])]);
+      console.log(`[testmovie] shot ${i + 1}: ${r.n ? `the ${thingAgain.head} rides along — the insert's picture of it is this picture's reference ${r.n}` : `no room for the ${thingAgain.head}'s picture (the scene and two more are all a drawn shot takes) — drawn as before`}`);
+      return renderDrawnShotOf({ ...o, prompt: `${o.prompt}${r.note}`, designUrls: r.designUrls });
+    };
 
     // SEED by transition (see the LOCATION MASTERS note above):
     //  • location (clip 0 / scene change): the location's side-by-side MASTER — a clean cut
@@ -2258,7 +2449,8 @@ export async function generateTestMovie(opts: {
     const runPlan = soloRunPlan;
     if (runPlan && inSoloRun(i) && master?.url) {
       if (!soloRunPic && i === runPlan.from) {
-        soloRunPic = await drawSoloRun(runPlan, master, abs(shownAt(i) || master.url)!);
+        // (…from the place AS THE FILM LEFT IT, when this visit has a still of the two newer than its picture — placeLeft)
+        soloRunPic = await drawSoloRun(runPlan, master, abs(placeLeft(i) || shownAt(i) || master.url)!);
         // (kept either way: a picture that would not come is kept as an empty url, so a restart does not draw it again)
         await ckpt({ ckSoloRun: JSON.stringify({ url: soloRunPic, who: runPlan.who, from: runPlan.from }) });
         if (!soloRunPic) console.error(`[testmovie] the SOLO stretch's picture did not come — shots ${runPlan.from + 1}–${runPlan.to + 1} are filmed with the two in the room, as before (${runPlan.other} will be SEEN where the script has ${runPlan.who} alone: LOOK — no line of it is cut over ${runPlan.other}'s shoulder)`);
@@ -2274,7 +2466,7 @@ export async function generateTestMovie(opts: {
     // come in. Nothing of the stretch is carried into it (its last frame holds one person).
     const afterRun = !!runPlan && !!soloRunPic && i === runPlan.to + 1 && locKeyAt(i) === runPlan.place && !!master?.url;
     if (afterRun && master?.url) {
-      prevFrameUrl = undefined; twoFrame = shownAt(i) || master.url; sinceAnchor = 0;
+      prevFrameUrl = undefined; twoFrame = placeLeft(i) || shownAt(i) || master.url; sinceAnchor = 0;
       console.log(`[testmovie] shot ${i + 1}: ${runPlan!.other} has come in — a STRAIGHT CUT to the room's own picture of the two (the stretch ${runPlan!.who} was alone in is over)`);
     }
     // (in the stretch nobody has a SIDE: one person is in the picture — a clip told "JAMAL is on the left" may draw him)
@@ -2316,10 +2508,36 @@ export async function generateTestMovie(opts: {
     const reactPicture: typeof reactPictureOf = (o) => `${reactPictureOf(o)}${wearNote(o.name)}`;
     // …and a single or an over-the-shoulder is LOOKED at after the draw, beside the place's picture: is the top the same
     // colour and kind? No → drawn once more (`again`); the second is kept either way, and the log says which.
+    // THE CUT-IN, READ BY ITSELF (the sixth film — readsOn). Both of JAMAL's cut-ins were dropped here ("STILL another
+    // top"), so he never had a single: the top question was two images on the everyday model. Drawn again the way the
+    // engine draws them (from his head crop, and from his calm face), both wore the place's charcoal scrubs, and the reads
+    // passed them. So a cut-in is first READ alone: its face's facts beside the portrait's (a beard, a moustache, glasses —
+    // never the hair, which a cut-in takes from the place's picture), and HOW MUCH of the top it shows. A top that barely
+    // shows (a collar, a sliver at the edge) is not judged at all; one that shows is asked the same question as before, of
+    // the model the reads are asked of. Not right → drawn once more; still not → not kept, as before.
+    const cutInJudge = async (p: string, who: string, what: string, place: string, ask: string): Promise<{ ok: boolean; why: string }> => {
+      const [seen] = await seenReads(abs(p), identityAsk({ top: true, ...(/shoulder/.test(what) ? { who: OVER_WHO } : {}) }), [""]);
+      const diffs = identityDiffs(await portraitRead(who), seen, { hair: false });
+      if (diffs.length) return { ok: false, why: `${who}'s ${diffs.join(", ")} NOT as in ${who}'s photo (${identityLine(seen)})` };
+      if (seen?.top === "none" || seen?.top === "collar") return { ok: true, why: `shows ${seen.top === "none" ? "no top" : "only a collar of the top"} — the top is not judged; ${who}'s face as in the photo` };
+      const same = lookSaysYes(await lookTwo(abs(p), place, ask, IDENTITY_READ_MODEL));
+      return { ok: same, why: same ? `wears what ${who} wears in the place's picture` : `is NOT in the top ${who} wears in the place's picture` };
+    };
+    const cutInHeld = async (pic: string, who: string, what: string, again: () => Promise<string | null>, place: string, ask: string): Promise<string> => {
+      const first = await cutInJudge(pic, who, what, place, ask);
+      console.log(`[testmovie] shot ${i + 1}: the ${what}, read by itself — ${first.why}${first.ok ? "" : " — drawn again"}`);
+      if (first.ok) return pic;
+      const next = await again();
+      if (!next) { console.error(`[testmovie] shot ${i + 1}: the ${what}'s second picture did not come — the first is KEPT: LOOK at ${who} in this shot`); return pic; }
+      const second = await cutInJudge(next, who, what, place, ask);
+      console.log(`[testmovie] shot ${i + 1}: the ${what}, drawn again and read — ${second.why}${second.ok ? "" : " — NOT KEPT: the shot is made without this cut-in"}`);
+      return second.ok ? next : "";
+    };
     const topHeld = async (pic: string, who: string, what: string, again: () => Promise<string | null>): Promise<string> => {
       const place = abs(master?.url);
       if (!holdOn || !place) return pic;
       const ask = sameTopAsk({ name: who, side: sideFor(who) });
+      if (readsOn) return cutInHeld(pic, who, what, again, place, ask);
       if (lookSaysYes(await lookTwo(abs(pic), place, ask))) { console.log(`[testmovie] shot ${i + 1}: the ${what} wears what ${who} wears in the place's picture`); return pic; }
       console.log(`[testmovie] shot ${i + 1}: the ${what} is NOT in the top ${who} wears in the place's picture — drawn again`);
       const next = await again();
@@ -2336,7 +2554,7 @@ export async function generateTestMovie(opts: {
     // looked at against the photo (characterIsIn — the look the place's own picture is given), drawn once more when it is
     // not them — that one looked at for its top again — and a cut-in that is STILL not them is NOT kept: the shot is made
     // without it, as when its picture does not come. ACTED_HOLD=off: not looked at.
-    const topSame = async (pic: string, who: string): Promise<boolean> => !holdOn || !abs(master?.url) || lookSaysYes(await lookTwo(abs(pic), abs(master?.url), sameTopAsk({ name: who, side: sideFor(who) })));
+    const topSame = async (pic: string, who: string, what = ""): Promise<boolean> => !holdOn || !abs(master?.url) || (readsOn ? (await cutInJudge(pic, who, what, abs(master?.url)!, sameTopAsk({ name: who, side: sideFor(who) }))).ok : lookSaysYes(await lookTwo(abs(pic), abs(master?.url), sameTopAsk({ name: who, side: sideFor(who) }))));
     const faceLooked = async (pic: string, who: string, what: string, again: () => Promise<string | null>): Promise<string> => {
       const photo = faceFor(who);
       if (!holdOn || !photo) return pic;
@@ -2344,7 +2562,7 @@ export async function generateTestMovie(opts: {
       console.log(`[testmovie] shot ${i + 1}: ${cutInLine(what, who, first)}`);
       if (first) return pic;
       const next = await again();
-      const second = next ? (await characterIsIn(abs(next), photo)) && (await topSame(next, who)) : null;
+      const second = next ? (await characterIsIn(abs(next), photo)) && (await topSame(next, who, what)) : null;
       console.log(`[testmovie] shot ${i + 1}: ${cutInLine(what, who, false, second)}`);
       return cutInVerdict(false, second).keep === "second" && next ? next : "";
     };
@@ -2426,14 +2644,23 @@ export async function generateTestMovie(opts: {
       // (…and since S12 the reveal is drawn into the place AS IT NOW IS — shownAt: the tent zipped shut, the bag against
       //  its door. It was the PRISTINE master on all three editors, and both lake films' reveals stood the woman in the
       //  open doorway of a tent their stories had zipped shut. Whether THAT picture has the thing far off: thingFarAt.)
-      const revealBase = abs(shownAt(i) || master.url);
+      // (…and since the sixth film (item 4 — placeLeft, above) into the place AS THE FILM LEFT IT: the last still of the two
+      //  there in this visit. It was the station's FIRST picture — the two seated with their coffee cups, VALENTINA smiling —
+      //  one shot after they stood, frightened, the cups gone. Its ask is told it is the very next instant: nobody has
+      //  moved, nothing is put back, and in a horror film nobody smiles (acted-grammar.ts → revealFromNow). Whether the
+      //  thing is already far off in it is what the place's picture says, as before: the still grew out of that picture.)
+      const revealNow = placeLeft(i);
+      const revealBase = abs(revealNow || shownAt(i) || master.url);
       const placeFirst = locFirst.get(locKeyAt(i)) ?? i;
       const away = shownAt(i) ? thingFarAt(i) : placeFirst !== i && thingInMaster(placeFirst, false);
       // (at a tent, or when its door of cloth was shut, it is OUTSIDE — its face pressed into the cloth: acted-staging.ts →
       //  revealPart "fabric"; and the place as it now is, said, so that it stays so)
       // (…and a genre's FIGURE in plain words — a person come in, plainly seen: acted-staging.ts → figureRevealPicture)
-      const askOne = revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, away, cloth, tent, state: placeNow, plain });
-      const ask = ref ? revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, ref: ref.kind, name: threat?.name, away, cloth, tent, state: placeNow, plain }) : askOne;
+      const fromNow = (p: string): { prompt: string; said: "full" | "short" | "" } => (revealNow ? revealFromNow(p, { afraid: !plain, max: REVEAL_PICTURE_MAX }) : { prompt: p, said: "" });
+      const nowOne = fromNow(revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, away, cloth, tent, state: placeNow, plain }));
+      const askOne = nowOne.prompt;
+      const ask = ref ? fromNow(revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, ref: ref.kind, name: threat?.name, away, cloth, tent, state: placeNow, plain })).prompt : askOne;
+      if (revealNow && askOne) console.log(`[testmovie] shot ${i + 1}: the reveal starts from the place AS THE FILM LEFT IT — the last still of the two there (${revealNow}), not its first picture; ${nowOne.said === "full" ? `told it is the very next instant, nobody moved${!plain ? ", nobody smiles, fear held in" : ""}` : nowOne.said ? "told it is the very next instant, in short (the ask was long)" : "told nothing more (the ask was already as long as the editors read)"}`);
       // ON THE STRONGER EDITOR. Drawn from a frame of the owner's second film, nine rounds of it and looked at:
       // the everyday picture model (the one this used, and the one that drew the mannequin's arm) made every
       // thing it added look stuck on — a white bony claw, a cartoon eyeball, a face in a black cut-out over the
@@ -2476,7 +2703,8 @@ export async function generateTestMovie(opts: {
       if (s && (!plain || isTheThing(s.entry, s.who))) {
         let pic = sightings[i]?.url && sightings[i].words === s.words ? sightings[i].url : "";
         if (!pic) {
-          const base = abs(shownAt(i) || master.url);
+          // (…from the place AS THE FILM LEFT IT in this visit, when it has a newer still of the two — placeLeft, item 4)
+          const base = abs(placeLeft(i) || shownAt(i) || master.url);
           const theThing = isTheThing(s.entry, s.who);
           // (while the tent is shut what they see is its SHADOW on the cloth — a shadow has no face: no picture rides along, S12)
           const ref = theThing && !sightShadow ? thingRef() : null;
@@ -2575,7 +2803,8 @@ export async function generateTestMovie(opts: {
     if (beat && beat !== "hold" && master?.url) {
       // (cut from the place as it now is; a close-up or a move, from the last frame that had the two when there is one)
       // (in the solo stretch: from the stretch's own picture, and the last frame of the one alone — never the two's)
-      const placePic = abs(runSolo ? soloRunPic : shownAt(i) || master.url)!;
+      // (…the place AS THE FILM LEFT IT in this visit, when it has a newer still of the two — placeLeft, item 4)
+      const placePic = abs(runSolo ? soloRunPic : placeLeft(i) || shownAt(i) || master.url)!;
       const fromTwo = runSolo ? abs(twoFrame || prevFrameUrl || soloRunPic)! : tr === "location" ? placePic : abs(twoFrame || prevFrameUrl || shownAt(i) || master.url)!;
       const named = [spkA, spkB].filter((n) => !!n && new RegExp(`(?<![\\p{L}\\p{N}])${n.trim().split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(scene.visual || ""));
       // (in a ONE-PERSON place a close-up or a move is of the one who is there)
@@ -2584,7 +2813,12 @@ export async function generateTestMovie(opts: {
       if (beat === "insert") {
         const thing = String(scene.thing || "");
         const hand = insertHasHand(thing, scene.visual);
-        const first = inserts[thingKey(thing)] && onDisk(inserts[thingKey(thing)]) ? inserts[thingKey(thing)] : "";
+        const sameWords = inserts[thingKey(thing)] && onDisk(inserts[thingKey(thing)]) ? inserts[thingKey(thing)] : "";
+        // (…and by its KEY WORD — the sixth film, item 5: "the crumpled note in a hand" is the note the insert of "a small
+        //  folded note tucked under the pillow" drew; told in other words it was another note. acted-grammar.ts → motifOf)
+        const sameHead = !sameWords && carryOn ? motifOf(inserts, thing, headsOfInserts) : null;
+        const first = sameWords || (sameHead && onDisk(sameHead.url) ? sameHead.url : "");
+        if (sameHead && first) console.log(`[testmovie] shot ${i + 1}: the insert's ${sameHead.head} is the one an earlier insert showed ("${sameHead.key.slice(0, 50)}") — drawn from that picture`);
         // WHAT IS READ IS ON A DIGITAL DISPLAY (acted-grammar.ts → digitalRead, 2026-12-01): the first film's "wall clock …
         // reads 2:28" came back an analog face at about 2:13. A clock that reads a time is drawn as a red-digit one.
         const digital = digitalRead(thing, scene.reads);
@@ -2728,8 +2962,8 @@ export async function generateTestMovie(opts: {
           abs(prevFrameUrl || shownAt(i) || master.url)!, [faceFor(spkA), faceFor(spkB)].filter((u): u is string => !!u), aspect,
         ));
         // (a re-anchor that will not come falls back to the place AS IT NOW IS — never the pristine master, where the door
-        //  the story zipped shut is open again: review of S12)
-        seedAbs = abs(reangled) || abs(shownAt(i) || master.url); sinceAnchor = 0; softSeams.add(i); if (drawn) hardSeams.add(i);
+        //  the story zipped shut is open again: review of S12; and since the sixth film, AS THE FILM LEFT IT — placeLeft)
+        seedAbs = abs(reangled) || abs(placeLeft(i) || shownAt(i) || master.url); sinceAnchor = 0; softSeams.add(i); if (drawn) hardSeams.add(i);
       } else {
         seedAbs = abs(prevFrameUrl) || abs(master.url); sinceAnchor++;
       }
@@ -2801,11 +3035,18 @@ export async function generateTestMovie(opts: {
       && !single && !runSolo && !revealed && !lastReveal && !sighted && !approvedFrames[i] && !opened) {
       const deed = deedOf(eventAt(i), [spkA, spkB]);
       if (deed) {
-        const ask = deedPicture({ deed: deed.words, sides: [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) })), kept: [placeNow, madeOf].filter(Boolean).join(" "), outdoors });
+        const deedAsk = deedPicture({ deed: deed.words, sides: [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) })), kept: [placeNow, madeOf].filter(Boolean).join(" "), outdoors });
+        // (…and when its words name a thing an insert showed — the sixth film, item 5 — that insert's picture is its SECOND
+        //  image, and it is told so: the note handed over is the note the film showed. Both editors take two pictures.
+        //  Drawn from the station's own frame and looked at: asked the old way, JAMAL held out a WHITE card; handed the
+        //  insert, the same small pale-yellow handwritten note the pillow had.)
+        const deedThing = thingAgain && deedAsk && namesThing(deedAsk, thingAgain.head) ? [abs(thingAgain.url)!] : [];
+        const ask = deedThing.length && thingAgain ? `${deedAsk} ${sameThingNote(thingAgain.head, "the SECOND image", { reads: againReads })}` : deedAsk;
+        if (deedThing.length && thingAgain) console.log(`[testmovie] shot ${i + 1}: its deed is handed the ${thingAgain.head} the insert showed, as its second image`);
         let pic = "";
         for (const [model, input] of [
-          ["google/nano-banana-pro", { prompt: ask, image_input: [seedAbs], aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }],
-          ["bytedance/seedream-4.5", { prompt: fitStoryPrompt(ask), image_input: [seedAbs], aspect_ratio: aspect, size: "2K", max_images: 1 }],
+          ["google/nano-banana-pro", { prompt: ask, image_input: [seedAbs, ...deedThing], aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }],
+          ["bytedance/seedream-4.5", { prompt: fitStoryPrompt(ask), image_input: [seedAbs, ...deedThing], aspect_ratio: aspect, size: "2K", max_images: 1 }],
         ] as Array<[string, Record<string, unknown>]>) {
           if (!ask || pic) break;
           try {
@@ -3135,6 +3376,8 @@ export async function generateTestMovie(opts: {
     //  chain is kept whenever the wordless shot's last frame still shows BOTH of the two; only a frame that lost one of
     //  them sends the next shot back to its place's own picture)
     filmedBeats.push(beat);
+    /** (its last frame lost one of the two — below: never the place's latest still) */
+    let twoLost = false;
     // (never asked of an insert, a close-up or a move: the frame handed on is already the last one that had the two)
     if (silent && !horror && !soloName && master?.url && prevFrameUrl && !(beat && beat !== "hold")) {
       let both = false;
@@ -3144,7 +3387,17 @@ export async function generateTestMovie(opts: {
         both = ans.trim().toUpperCase().startsWith("YES");
       } catch { both = false; }
       console.log(`[testmovie] shot ${i + 1}: wordless — its last frame ${both ? "still shows the two: the next shot grows out of it" : "lost one of the two: the next shot starts from the place's own picture"}`);
-      if (!both) prevFrameUrl = master.url;
+      // (…as the film LEFT it, since the sixth film — the last still of the two there in this visit, else what was drawn
+      //  there, else its first picture: placeLeft, item 4)
+      if (!both) { twoLost = true; prevFrameUrl = (carryOn && i + 1 < scenesArr.length ? placeLeft(i + 1) || shownAt(i + 1) : "") || master.url; }
+    }
+    // THE PLACE AS THE FILM LEFT IT (the sixth film, item 4 — placeLeft, above): the frame this shot of the two ended on is
+    // its place's latest still — never a cut-in's (a single, an over-the-shoulder, an insert, a close-up or a move hand on
+    // the frame before them), never a shot one of them is alone in, never a frame that lost one of the two. Kept on the
+    // job beside the shot (a restart reads only the stills of shots still finished — placeStillsKept).
+    if (carryOn && master?.url && prevFrameUrl && !soloName && !runSolo && !single && !overShoulder && !twoLost) {
+      placeLast[locKeyAt(i)] = { url: prevFrameUrl, at: i };
+      await ckpt({ ckPlaceLast: JSON.stringify(placeLast) });
     }
     // (the shot is FINISHED, and is never paid for again: its clip, the frame the next one grows out of, and what
     //  it was — in one write, so that a restart never finds a clip without its record)

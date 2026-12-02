@@ -70,6 +70,9 @@ export type SceneBoardProps = {
   title?: string;
   /** The whole film's spoken seconds. */
   totalSeconds: number;
+  /** …and each shot's, by its index into the flat script, when the total is the engine's own sum (acted-grammar.ts →
+   *  filmSeconds): each place's clock is then the sum of ITS shots, so the places add up to the total. Unset: as before. */
+  shotSeconds?: ReadonlyArray<number>;
   /** How long a line takes to say, and the longest one shot holds. */
   secondsOf: (text: string) => number;
   maxSeconds: number;
@@ -186,7 +189,7 @@ function BlankSheet({ n, glyph, drawing, t }: { n: number; glyph: JSX.Element | 
 /* ---- the board ---------------------------------------------------------------------------------------- */
 
 export function SceneBoard(props: SceneBoardProps) {
-  const { flow, speakers, faceOf, displayName, backdrops, notes, sketches, sketching, noting, aspect, title, totalSeconds, secondsOf, maxSeconds, t } = props;
+  const { flow, speakers, faceOf, displayName, backdrops, notes, sketches, sketching, noting, aspect, title, totalSeconds, shotSeconds, secondsOf, maxSeconds, t } = props;
   const busy = !!props.busy;
   // the bubble being typed in (its scene index), and its text while it is
   const [editing, setEditing] = useState<number | null>(null);
@@ -335,7 +338,9 @@ export function SceneBoard(props: SceneBoardProps) {
           const sketch = sketches[li] || null;
           const lit = backdrops.find((bd) => backdropIs(loc.where, bd.key));
           // (a shot with no line still takes its time on screen: the writer's seconds for a planned beat)
-          const secs = loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + (x.line ? secondsOf(x.line) : x.secs || 0), 0), 0);
+          const secs = shotSeconds
+            ? loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + (shotSeconds[x.idx] || 0), 0), 0)
+            : loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + (x.line ? secondsOf(x.line) : x.secs || 0), 0), 0);
           const lastAngle = loc.angles[loc.angles.length - 1];
           return (
             <li className="fk-cell" key={li}>

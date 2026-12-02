@@ -126,6 +126,10 @@ import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine
 import { LengthSlider } from "../components/film/LengthSlider";
 import { filmClock, seenOf, wordlessSeconds } from "../lib/film-flow";
 import { lengthStops, maxShots, renderMinutes, scriptParts, secondsFor, tokensFor, type FilmWay } from "../lib/film-length";
+// (the sixth film, 2026-12-01: the board's total is the engine's own sum of the script — every shot as it is cut)
+import { filmSeconds, grammarOn, lengthFitOn } from "../lib/acted-grammar";
+// (…and only where the engine fits the length at all: a photographed acted film with the beats — ACTED_STAGING=off, none)
+import { grammarFor } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { priceWay } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
@@ -345,6 +349,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     narratedScenes: { min: NARRATED_MIN_SCENES, max: NARRATED_MAX_SCENES, def: NARRATED_DEFAULT_SCENES },
     // a story's pictures move (story-motion.ts) — the estimate beside Generate says what that takes
     storyMotion: storyMotionOn(),
+    // the script board's total is the ENGINE's own sum (acted-grammar.ts → filmSeconds) — ACTED_LENGTH_FIT=off: as it was
+    lengthFit: grammarOn() && lengthFitOn() && grammarFor({ dialogue: true }).beats,
     defaultNarrator: (await import("../lib/narrated-story.server")).DEFAULT_NARRATOR,
   });
 };
@@ -2233,6 +2239,9 @@ export default function FilmStudio() {
   const hero = lyricOn ? LYRIC_HERO : heroById(heroId);
   // The Veo dialogue pipeline supports the per-scene storyboard (approve each frame).
   const isStoryboard = !!tmpl?.dialogue; // any dialogue card (Short Film, Moral, Horror) → the chat-flow UI + dialogue engine
+  // (the board counts a script the ENGINE's way — acted-grammar.ts → filmSeconds — only for a format that HAS the beats: a
+  //  photographed acted film; a kids', cartoon, anime or sung one is counted as it always was — the repair, 2026-12-02)
+  const boardFit = !!d.lengthFit && !tmpl?.cartoon && !tmpl?.drawn && !tmpl?.sung && !tmpl?.lipSyncSinger;
   // Test Movie can render its spoken dialogue on either engine: Veo (default,
   // short cinematic beats) or Kling 3 Omni (longer single takes, native lip-sync).
   // Only submitted for testmovie; the action ignores it for every other template.
@@ -5925,7 +5934,8 @@ export default function FilmStudio() {
             sketches={sketchesFor(flow, sketchByWhere)} sketching={sketchFetcher.state !== "idle"}
             noting={notingPlace} busy={writing} rewriteArmed={wipeArm === "rewrite"}
             aspect={filmAspect} title={treatment.title}
-            totalSeconds={treatment.scenes.reduce((a, s) => { const line = parseBeat(s.caption).line; return a + (line ? estimateSpeakSeconds(line) : seenOf(s) ? wordlessSeconds(s) : 0); }, 0)}
+            totalSeconds={boardFit ? filmSeconds(treatment.scenes).total : treatment.scenes.reduce((a, s) => { const line = parseBeat(s.caption).line; return a + (line ? estimateSpeakSeconds(line) : seenOf(s) ? wordlessSeconds(s) : 0); }, 0)}
+            shotSeconds={boardFit ? filmSeconds(treatment.scenes).shots : undefined}
             secondsOf={estimateSpeakSeconds} maxSeconds={CLIP_MAX_SECONDS}
             onLine={(i, text) => mutateScenes((ss) => setLine(ss, i, text, speakerNames))}
             onSpeaker={(i) => mutateScenes((ss) => cycleSpeaker(ss, i, speakerNames))}

@@ -314,7 +314,8 @@ test("the engine: the thing's one picture before the first shot, the sighting's 
   const branches = eng.indexOf("if (!seedAbs && master?.url) {", loop);
   assert.ok(reveal > loop && sight > reveal && branches > sight);
   assert.ok(eng.includes("const s = sightingOf({ moment: eventAt(i), startedFrom: startedFrom(i, tr), speakers: [spkA, spkB], cast: thingCast, names: peopleNames, last: lastReveal, cartoon, approved: !!approvedFrames[i] });"));
-  assert.ok(eng.includes("const base = abs(shownAt(i) || master.url);"));
+  // (…the place AS THE FILM LEFT IT in this visit first, since the sixth film — placeLeft: tests/acted-continuity.test.ts)
+  assert.ok(eng.includes("const base = abs(placeLeft(i) || shownAt(i) || master.url);"));
   const pro = eng.indexOf("[\"google/nano-banana-pro\", { prompt: ask, image_input: [base, ...(ref ? [ref.url] : [])], aspect_ratio: aspect, output_format: \"jpg\", resolution: \"2K\" }],", sight);
   const kontext = eng.indexOf("[\"black-forest-labs/flux-kontext-pro\", { prompt: askOne, input_image: base, aspect_ratio: aspect, output_format: \"jpg\", output_quality: 92 }],", sight);
   const seedream = eng.indexOf("[\"bytedance/seedream-4.5\", { prompt: fitStoryPrompt(ask), image_input: [base, ...(ref ? [ref.url] : [])], aspect_ratio: aspect, size: \"2K\", max_images: 1 }],", sight);

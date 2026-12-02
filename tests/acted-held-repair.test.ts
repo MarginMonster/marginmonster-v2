@@ -139,7 +139,8 @@ test("3 · the same huge black dog watching them is the figure when the ending s
   assert.equal(writer.split("figureEntryOf(").length - 1, 3, "the helper, the hold, the treatment's figure — no other reading");
   // …and an animal that IS the figure is not told it is "never a cast entry"
   assert.ok(writer.includes("const animalSaid = figureEntry && animalEntry(figureEntry) ? \"\" : animal;"));
-  assert.ok(writer.includes("also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? \"\" : animal]"));
+  // (…then THE CLOCK and UNSEEN_VOICE — the sixth review's W2 and W3, tests/acted-writer-words.test.ts)
+  assert.ok(writer.includes("also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? \"\" : animal, clock(null), unseenVoice]"));
 });
 
 /* ───────── 4 · the figure in view, read by what the clause says of HER ───────── */

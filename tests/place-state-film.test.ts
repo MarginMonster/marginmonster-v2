@@ -73,11 +73,13 @@ test("the place as it now is: every later picture there grows out of the change,
   // shownAt — the latest of the sightings AND the changes drawn there since the film came to the place
   assert.ok(eng.includes("const shownAt = (i: number): string => { for (let j = i - 1; j >= arrivedAt(i); j--) { if (changes[j]?.url) return changes[j].url; if (sightings[j]?.url) return sightings[j].url; } return \"\"; };"));
   // …so a re-anchor, a new angle, a sighting and THE REVEAL grow out of it (the reveal used the pristine master)
-  assert.ok(eng.includes("const revealBase = abs(shownAt(i) || master.url);"));
+  // (…and since the sixth film, AS THE FILM LEFT IT in this visit when it has a newer still of the two — placeLeft:
+  //  tests/acted-continuity.test.ts; with ACTED_CONTINUITY=off placeLeft is "" and this is shownAt, as before)
+  assert.ok(eng.includes("const revealBase = abs(revealNow || shownAt(i) || master.url);"));
   assert.ok(!eng.includes("image_input: [abs(master.url)") && !eng.includes("input_image: abs(master.url)"), "no editor is handed the pristine master any more");
   assert.equal(eng.split("abs(prevFrameUrl || shownAt(i) || master.url)!, [faceFor(spkA), faceFor(spkB)]").length - 1, 2);
   // (…and a re-anchor that will not come falls back to the place as it now is, never the pristine master — review of S12)
-  assert.ok(eng.includes("seedAbs = abs(reangled) || abs(shownAt(i) || master.url); sinceAnchor = 0; softSeams.add(i);"));
+  assert.ok(eng.includes("seedAbs = abs(reangled) || abs(placeLeft(i) || shownAt(i) || master.url); sinceAnchor = 0; softSeams.add(i);"));
   assert.ok(!eng.includes("seedAbs = abs(reangled) || abs(master.url);"));
   assert.ok(eng.includes("const keptSo = placeNow ? ` The place as it is when this moment begins: ${placeNow}` : \"\";"));
   // the clip: where it ends, and what stays — in the camera-and-sound rules the prompt builder keeps whole

@@ -84,7 +84,8 @@ test("a film for small children is told its size with no scare in the words", ()
   assert.ok(storySize(13, { small: true, long: true }).includes("The PLAN carries this"));
   const eng = read("app/lib/film-engine.server.ts");
   // (…and each SCENE of a long one its scene's size, in the same words with no scare — film-length.ts → sceneSize, the writer lab, round 3)
-  assert.ok(eng.includes("if (tmpl.childSafe) return reviewBrief({ size: part === \"plan\" || !part ? storySize(filmShots, { small: true, long: part === \"plan\" }) : sizeOfScene(part, true), names: part !== \"plan\" });"));
+  // (…its names said whole with ACTED_NAME_FORMS — the sixth review, tests/acted-writer-words.test.ts)
+  assert.ok(eng.includes("if (tmpl.childSafe) return reviewBrief({ size: part === \"plan\" || !part ? storySize(filmShots, { small: true, long: part === \"plan\" }) : sizeOfScene(part, true), names: part !== \"plan\", nameForms });"));
 });
 
 test("the writer is told one may go off alone only in a film the engine films that way; a chosen person is never the figure", () => {

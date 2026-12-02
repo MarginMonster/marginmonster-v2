@@ -989,10 +989,12 @@ test("the last shot of a horror film: the SAME place, the thing BARELY seen and 
   // (…`away`: the place's own picture already has the thing far off — one of it, come close: REVEAL_MOVED, review 2026-11-25)
   // (…since S12 the picture it is drawn into is the place AS IT NOW IS — shownAt, the tent zipped shut — and whether THAT
   //  picture has it far off is thingFarAt; at the cloth, and in the place's state: tests/place-state-reveal.test.ts)
-  assert.ok(eng.includes("const askOne = revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, away, cloth, tent, state: placeNow, plain });"));
+  // (…and since the sixth film the ask is told it is the very next instant when it is drawn into the place AS THE FILM
+  //  LEFT IT — fromNow, acted-grammar.ts → revealFromNow; with no such still it is the ask as before: tests/acted-continuity.test.ts)
+  assert.ok(eng.includes("const nowOne = fromNow(revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, away, cloth, tent, state: placeNow, plain }));") && eng.includes("const askOne = nowOne.prompt;"));
   assert.ok(eng.includes("const away = shownAt(i) ? thingFarAt(i) : placeFirst !== i && thingInMaster(placeFirst, false);"));
   assert.ok(eng.includes("const revealSides = [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) }));"));
-  assert.ok(eng.includes("const revealBase = abs(shownAt(i) || master.url);"));
+  assert.ok(eng.includes("const revealNow = placeLeft(i);") && eng.includes("const revealBase = abs(revealNow || shownAt(i) || master.url);"));
   const pro = eng.indexOf("[\"google/nano-banana-pro\", { prompt: ask, image_input: [revealBase, ...(thingFace ? [thingFace] : [])], aspect_ratio: aspect, output_format: \"jpg\", resolution: \"2K\" }],");
   const kontext = eng.indexOf("[\"black-forest-labs/flux-kontext-pro\", { prompt: askOne, input_image: revealBase, aspect_ratio: aspect, output_format: \"jpg\", output_quality: 92 }],");
   assert.ok(pro > at && kontext > pro, "the place's picture (as it now is) is the first reference picture, on nano-banana-pro, then flux-kontext-pro");
@@ -1002,7 +1004,7 @@ test("the last shot of a horror film: the SAME place, the thing BARELY seen and 
   // picture the same way (its portrait, else the picture that first showed it) — tests/acted-sighting.test.ts
   assert.ok(eng.includes("const ref = thingRef();") && eng.includes("const thingFace = cloth ? undefined : ref?.url;") && eng.includes("const creatureRef = ref?.kind === \"creature\";"));
   assert.ok(!eng.includes("(scene.visual || \"\").toLowerCase().includes(c.name.trim().toLowerCase())"), "never only when the last scene names it");
-  assert.ok(eng.includes("const ask = ref ? revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, ref: ref.kind, name: threat?.name, away, cloth, tent, state: placeNow, plain }) : askOne;"));
+  assert.ok(eng.includes("const ask = ref ? fromNow(revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, ref: ref.kind, name: threat?.name, away, cloth, tent, state: placeNow, plain })).prompt : askOne;"));
   // (…and LOOKED at before it is used, as every film picture is: clothed, or dropped for the next editor — 2026-11-25, S8)
   assert.ok(eng.includes("try { const drawn = await removeLetterbox(await persistRemote(await repRun(model, input, 180_000), \"jpg\")); seedAbs = drawn ? abs(await clothedOrDropped(drawn, aspect)) : undefined; }"));
   assert.ok(eng.includes("const implied = lastReveal && !revealed && !approvedFrames[i];"));
@@ -1451,7 +1453,8 @@ test("the reveal is the thing the film already showed, in that shot's words; not
   assert.ok(eng.includes("const seen = creatureRef ? \"\" : (othersIn(eventAt(i))[0] || seenBefore(eventAt(i), treatment.scenes.slice(0, i).map((s) => s.visual || \"\")) || (ref?.kind === \"scene\" ? firstShown?.words || \"\" : \"\") || (cloth ? threat?.look || \"\" : \"\"));"), "(the story's own cast line for it first, when the moment names it)");
   // (…and whether the place's own picture already has it far off — REVEAL_MOVED, review 2026-11-25)
   // (…and, since S12, at the cloth and in the place as it now is: tests/place-state-reveal.test.ts)
-  assert.ok(eng.includes("creature: creatureRef, seen, outdoors, away, cloth, tent, state: placeNow, plain });"));
+  // (…the ask now passes through fromNow — the sixth film's item 4: tests/acted-continuity.test.ts)
+  assert.ok(eng.includes("creature: creatureRef, seen, outdoors, away, cloth, tent, state: placeNow, plain }));"));
   // nothing glows that is not a light — in every picture of a photographed film
   assert.ok(st.NOTHING_GLOWS.includes("a pale figure is lit only by the lights that are there, never from within"));
   assert.ok(st.actedRealism(false, "x").endsWith(` ${st.NOTHING_GLOWS}`) && st.actedRealism(true, "x") === "");
