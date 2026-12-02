@@ -305,6 +305,31 @@ export function planSchema(way: FilmWay): Record<string, unknown> {
 const oneLine = (v: unknown): string => String(typeof v === "string" ? v : "").replace(/\s+/g, " ").trim();
 const sameWords = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
+/** A PLACE'S WORDS, CUT WHOLE (round 6c, E1 — 2026-12-02: a WHERE was cut at its 120th letter, mid-word — "…against the dark
+ *  skyline, c", "…tall windows letting in bright aft", "…shiny blue be"). Longer than `max`, it is cut at the last comma before
+ *  `max` (when that is within 25 letters of it), else at the last space — never inside a word — and what is left hanging at the
+ *  end ("and", "with", "the", "between", a comma) goes. At most `max` characters, and the same words always come back the same: a WHERE is
+ *  its place's key, and the plan, the script, the board and the editor all cut with this. Pure, no imports (the page reads this
+ *  file too). ACTED_WHERE_WORDS=off: `.slice(0, max)`, as before. */
+export function whereCut(v: string, max = 120, env?: Record<string, string | undefined>): string {
+  const e = env || (typeof process !== "undefined" ? process.env : {});
+  if (String(e.ACTED_WHERE_WORDS || "").trim().toLowerCase() === "off") return v.slice(0, max);
+  if (v.length <= max) return v;
+  const tidy = (x: string): string => {
+    let t = x.replace(/[\s,;:—–-]+$/, "");
+    for (let k = 0; k < 4; k++) { const u = t.replace(/\s+(?:and|or|but|with|without|the|a|an|of|in|on|at|to|by|for|from|its|her|his|their|our|into|onto|as|while|where|which|that|under|over|through|letting|between|beside|toward|towards|against|among|beneath|across|along|like|than|until|is|are|was|were)$/i, "").replace(/[\s,;:—–-]+$/, ""); if (u === t) break; t = u; }
+    return t;
+  };
+  const head = v.slice(0, max);
+  if (/[\s,;]/.test(v[max])) return tidy(head) || head;
+  const comma = Math.max(head.lastIndexOf(","), head.lastIndexOf(";"));
+  const space = head.lastIndexOf(" ");
+  // (the repair of round 6c: the comma only when it is near the end — at most 25 letters before `max`; an earlier one dropped up
+  //  to half the place, "…, a little wooden bridge painted a shiny blue" with it — else the last space)
+  const at = comma >= max - 25 ? comma : space > 0 ? space : max;
+  return tidy(v.slice(0, at)) || head;
+}
+
 /** WHAT THE PLANNER IS ASKED FOR — the part of its brief that is about a LONG film (the idea, the cast and the
  *  format's own rules are said around it by film-engine.server.ts, in the words every film is written from).
  *  `sizes` = scriptParts(); `ending` = how this format's last part ends, when it has a way of its own ("" = as its
@@ -347,10 +372,10 @@ export function takePlan(raw: unknown, o: { way: FilmWay; parts: number }): Film
   if (!a) return null;
   const list = (v: unknown): string[] => (Array.isArray(v) ? v : []).map(oneLine).filter(Boolean);
   const cast = list(a.cast).map((c) => c.slice(0, 400)).slice(0, 5);
-  const places = list(a.places).map((p) => p.slice(0, o.way === "acted" ? 120 : 400)).filter((p, k, all) => all.findIndex((x) => sameWords(x, p)) === k);
+  const places = list(a.places).map((p) => (o.way === "acted" ? whereCut(p) : p.slice(0, 400))).filter((p, k, all) => all.findIndex((x) => sameWords(x, p)) === k);
   const said = (Array.isArray(a.parts) ? a.parts : []).map((p) => {
     const e = p && typeof p === "object" ? (p as Record<string, unknown>) : {};
-    return { where: oneLine(e.where).slice(0, 120), what: oneLine(e.what).slice(0, 600) };
+    return { where: whereCut(oneLine(e.where)), what: oneLine(e.what).slice(0, 600) };
   }).filter((p) => p.what.length > 12);
   if (!cast.length || said.length < o.parts) return null;
   const parts = said.slice(0, o.parts);

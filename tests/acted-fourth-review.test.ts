@@ -367,9 +367,10 @@ test("F: the engine films such a shot as a SIGHTING — her own portrait drawn f
   // (since the thirteen-shot nurse film, 2026-12-01: held on the WHOLE script whichever way it was written — a film written in
   //  parts too — with the ending's rules beside it, in ONE ask: acted-grammar.ts → heldFaults/heldAsk/takeHeld,
   //  tests/acted-parts-held.test.ts. The figure-early rule itself is heldFaults' R2, at FIGURE_EARLY_SHOTS and up.)
-  assert.ok(eng.includes("if (acted && grammar.restraint && grammar.beats && list.length >= 2) {"));
+  // (round 6c: every acted genre is held there — horror's own rules horror's alone: tests/acted-writer-round6c.test.ts)
+  assert.ok(eng.includes("if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld)) {") && eng.includes("const horrorHeld = !!grammar.restraint;"));
   assert.ok(!eng.includes("!actedThreat && !inParts && list.length >= FIGURE_EARLY_SHOTS"), "a film written in parts is held too");
   // (…held to every one of the film's own people — figureTwo, tests/acted-fifth-review.test.ts)
-  assert.ok(eng.includes("const took = takeHeld(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, { faults, speakers: lineBy, place, check });"));
+  assert.ok(eng.includes("const took = takeHeld(list, answer.scenes, { faults, speakers: lineBy, place, check, ...(counted ? { added: answer.added } : {}) });"));
   assert.ok(eng.includes("the script stays as written"));
 });

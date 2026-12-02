@@ -243,7 +243,8 @@ test("F repaired: the two named in the ask are the place's two — not \"VALENTI
   assert.deepEqual(figureTwo({ chosen: ["RAJ", "MEI", "VALENTINA", "JAMAL"], captions: ["", "VALENTINA: a", "JAMAL: b", "RAJ: c", "MEI: d", ""], third: 3 }).speakers, ["RAJ", "MEI", "VALENTINA", "JAMAL"]);
   assert.ok(writer.includes("const { two, speakers: lineBy } = figureTwo({ chosen: castChosen.filter((c) => c.kind !== \"monster\").map((c) => c.name), captions: list.map((s) => s.caption), third: seen.third });"));
   // (the ask is held to them — since 2026-12-01 the one held ask of the whole script: acted-grammar.ts → takeHeld)
-  assert.ok(writer.includes("{ faults, speakers: lineBy, place, check }"));
+  // (round 6c: …and COUNT's added shots ride the same call)
+  assert.ok(writer.includes("{ faults, speakers: lineBy, place, check, ...(counted ? { added: answer.added } : {}) }"));
 });
 
 /* ───────── G · the ending is not lost ───────── */

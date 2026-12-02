@@ -137,6 +137,10 @@ import { revealFacing, revealFacingOn, type CropRead } from "./acted-picture";
 // (…and the writer's half of the round, called here — acted-grammar.ts: whose close-up it is (2), whose words restyle whose
 //  hair (4), the stretch alone from its own first moment (6), the script's own figure (7))
 import { heldOwnWords, namedFigureOn, reactSubjectOn, restyleScopeOn, soloRunOwn, subjectFirst } from "./acted-grammar";
+// (ROUND 6c: a WHERE cut whole, never mid-word — E1, film-length.ts → whereCut; a sighting whose take lost somebody is taken once
+//  more, with no end frame, and the better take kept — W7, acted-grammar.ts → sightRetakeOn, sightRetakePick, frameWhole)
+import { whereCut } from "./film-length";
+import { sightRetakeOn, sightRetakePick } from "./acted-grammar";
 // THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS): a board's seed job runs THESE steps up to each place's picture and
 // stops (`seedsOnly`); a film made from that board takes its pictures and checks each against its script (placeFor, below)
 import { OWN_RENDER, drawnAsPrint, enginePlaceWheres, filmBoardSeedsOn, placeKeyOf, placePrint, seedHash, seedPrintsOf, type SeedPrint } from "./film-seeds";
@@ -4179,8 +4183,45 @@ export async function generateTestMovie(opts: {
     //  never happens in a cartoon: sightOn asks !cartoon.)
     if (sightHold && (horror || !!sighted) && !soloName && !runSolo && master?.url && prevFrameUrl && (silent || !!sighted) && !(beat && beat !== "hold") && i + 1 < scenesArr.length) {
       const holding = sighted && figureHold && figureHold.from === i ? figureHold : null;
-      const seen = await whoSeen(prevFrameUrl, holding ? `${holding.who}${holding.look ? ` (${holding.look})` : ""}` : undefined);
-      const kept = bothSeen(seen) && !(holding && seen?.figure === false);
+      const heldWho = holding ? `${holding.who}${holding.look ? ` (${holding.look})` : ""}` : undefined;
+      let seen = await whoSeen(prevFrameUrl, heldWho);
+      let kept = bothSeen(seen) && !(holding && seen?.figure === false);
+      // A SIGHTING THAT LOST SOMEBODY IS TAKEN ONCE MORE (round 6c, W7 — the owner, 2026-12-02: "Fix all"; ACTED_SIGHT_RETAKE=off:
+      // as before). Its take's last frame lost one of the two, or the sighted one held there: the same shot is filmed ONCE more —
+      // the same picture, words and length, and NO end frame (never "frozen like a picture") — trimmed and voiced as the first
+      // was, its last frame read the same way, and the take whose last frame has everyone it should is kept (sightRetakePick: the
+      // second only when its frame has more of them). Both reads are said in the log. Any trouble: the first take, as before.
+      if (!kept && sighted && sightRetakeOn()) {
+        const read = (r: typeof seen): string => (r ? `both ${r.both === null ? "unread" : r.both ? "seen" : "NOT seen"}${holding ? `, ${holding.who} ${r.figure === null ? "unread" : r.figure ? "seen" : "NOT seen"}` : ""}` : "not read");
+        console.log(`[testmovie] shot ${i + 1}: the sighting's take lost somebody on its last frame (${read(seen)}) — taken ONCE more, with no end frame`);
+        try {
+          await say(alive);
+          const againUrl = await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}-again`, clipSecs, aspect, undefined, alive, undefined);
+          await say(alive);
+          const againRaw = path.join(RENDERS(), `tm-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.mp4`);
+          await download(againUrl, againRaw);
+          if (!(fs.existsSync(againRaw) && ffprobeDuration(againRaw) > 1)) throw new Error("the second take did not download");
+          const talkedAgain = { on: false };
+          const dryAgain = await trimClip(againRaw, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(prompt), silent, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), sounds: namesSound(scene.visual), talked: talkedAgain, ...(silent || sing || turnB ? {} : { line }) });
+          const outAgain = soloVoice?.acting.chain ? await chainClipVoice(dryAgain, soloVoice.acting.chain) : dryAgain;
+          const frameAgain = (await extractLastFrame(outAgain)) || undefined;
+          const seenAgain = frameAgain ? await whoSeen(frameAgain, heldWho) : null;
+          const pick = sightRetakePick(seen, seenAgain, !!holding);
+          console.log(`[testmovie] shot ${i + 1}: the sighting, taken twice — the first take's last frame: ${read(seen)}; the second's: ${read(seenAgain)} — the ${pick === "second" ? "SECOND" : "FIRST"} take is kept`);
+          if (pick === "second" && frameAgain) {
+            const at = clips.length - 1;
+            clips[at] = outAgain;
+            shotEnds[at] = null;
+            if (talkedAgain.on) talkedAt.add(at); else talkedAt.delete(at);
+            prevFrameUrl = frameAgain; lastClipFrame = frameAgain;
+            if (!single && !overShoulder) twoFrame = frameAgain;
+            seen = seenAgain;
+            kept = bothSeen(seen) && !(holding && seen?.figure === false);
+          }
+        } catch (e) {
+          console.error(`[testmovie] shot ${i + 1}: the sighting could not be taken again — the first take stays: ${e instanceof Error ? e.message.slice(0, 120) : e}`);
+        }
+      }
       if (!kept) {
         twoLost = true;
         const still = sighted ? sightings[i]?.url || "" : "";
@@ -4362,7 +4403,7 @@ export async function generateTestMovie(opts: {
         // THE STAGING (acted-staging.ts): how the two were placed in each location, in the order the film
         // first visits them — what each place's picture was ASKED for (null: the close two-shot, as before).
         // A film with no staged place at all carries no such list.
-        ...(locOrder.some((k) => stagingOf(masters[k])) ? { staging: locOrder.map((k) => ({ where: (whereAt[locFirst.get(k) ?? 0] || "").slice(0, 120), as: stagingOf(masters[k]) })) } : {}),
+        ...(locOrder.some((k) => stagingOf(masters[k])) ? { staging: locOrder.map((k) => ({ where: whereCut(whereAt[locFirst.get(k) ?? 0] || ""), as: stagingOf(masters[k]) })) } : {}),
         // Per-shot timeline for the section editor: each rendered shot's /renders URL +
         // the line it speaks, so the editor can list, preview and (later) re-edit each one.
         shots: clips.map((c, i) => ({

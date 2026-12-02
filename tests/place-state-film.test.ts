@@ -65,7 +65,8 @@ test("the shot ENDS on it: the end frame threads to both Kling hosts, is kept wi
   assert.ok(edit.includes("  end?: string };"), "the shot editor's Shot keeps it");
   assert.equal(edit.split("endImage: shot.end || undefined }").length - 1, 3, "every path that renders a shot again passes it");
   // its tail — where the change is done — is kept, by the first take and by a re-roll alike (read off its prompt)
-  assert.equal(eng.split("keepTail: clipEndsOnChange(prompt)").length - 1, 2);
+  // (round 6c, W7: …and a sighting taken once more is trimmed as its first take was — ACTED_SIGHT_RETAKE)
+  assert.equal(eng.split("keepTail: clipEndsOnChange(prompt)").length - 1, 3);
   assert.ok(eng.includes("if (opts.keepTail) return t.path;"));
 });
 

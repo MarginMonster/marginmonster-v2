@@ -406,9 +406,13 @@ test("THE RESUME: a film picked up after a restart never pays for a finished sho
   // the only loop that renders a take starts after them (the take is the paid call; the other call of it is the
   // editor's re-roll of one shot, renderDialogueClipTo)
   const film = src.slice(src.indexOf("export async function generateTestMovie("));
-  assert.equal(film.split("await dialogueClip(").length - 1, 1);
+  // (round 6c, W7 — ACTED_SIGHT_RETAKE: a sighting whose take lost somebody is taken ONCE more, in the same pass of the loop and
+  //  before that shot's checkpoint — so a restart still never pays for a finished shot)
+  assert.equal(film.split("await dialogueClip(").length - 1, 2);
   const loop = film.indexOf("for (let i = clips.length; i < treatment.scenes.length; i++) {");
   assert.ok(loop > 0 && film.indexOf("await dialogueClip(") > loop);
+  const again = film.indexOf("await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}-again`");
+  assert.ok(again > loop && again < film.indexOf("await ckpt({ ckClips: clips, ckLastStill: prevFrameUrl, ckShots: shotsKept() });"), "the retake is that shot's, before it is written down");
   // every finished shot is written down the moment it is finished: its clip, the frame the next grows out of, and
   // what it was — in ONE write, so that a restart never finds a clip without its record
   assert.ok(src.includes("await ckpt({ ckClips: clips, ckLastStill: prevFrameUrl, ckShots: shotsKept() });"));

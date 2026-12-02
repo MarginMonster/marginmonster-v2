@@ -59,7 +59,8 @@ test("1 · an idea that names no place: R4 is not held — the early look's WHER
   const old = held([STATION]);
   assert.deepEqual(old.map((f) => f.rule), ["R4"]);
   // the writer: the threat is what the WHEREs name, and nothing else
-  assert.ok(writer.includes("const named = threatPlacesIn(wheres, topic);\n    const threat = named;"));
+  // (round 6c: a film that is not horror has no threat's places — horror's R4/R5 are horror's alone)
+  assert.ok(writer.includes("const named = horrorHeld ? threatPlacesIn(wheres, topic) : [];\n    const threat = named;"));
   assert.ok(!writer.includes("figAt"), "no fallback to where the figure was first seen");
   assert.ok(writer.includes("(nothing says where the threat lives: its place is not checked)"), "said in the log");
 });

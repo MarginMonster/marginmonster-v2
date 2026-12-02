@@ -60,7 +60,8 @@ test("the writer gives and holds the early look only for such a figure — a par
   assert.ok(writer.includes("const early = !!fig && figureFromStart(topic, fig, planEntry || namedFigure({ figure: fig, cast: castSaid, speakers: chosenPeople })?.entry);"));
   // (…and the sixth review's unseen voices, with ACTED_UNSEEN_VOICE — tests/acted-writer-words.test.ts; and round 5's `truth`; and
   //  round 6's `once` — tests/acted-round6-writer.test.ts)
-  assert.ok(writer.includes("heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}) })"));
+  // (round 6c: …beside `every` — only with ACTED_EVERY_GENRE on, its repair — and, for a film that is not horror, `plain`)
+  assert.ok(writer.includes("heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}), ...(everyOn ? { every } : {}), ...(horrorHeld ? {} : { plain: true }) })"));
   // a caller's film: never asked for the early look, still held to its ending (R3: the last shot wordless and showing him)
   const radio = [
     { where: "a cramped radio studio at night", beat: "hold", caption: "", visual: "RAJ adjusts his headphones at the desk while MEI watches the call board through the glass." },

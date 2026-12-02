@@ -349,7 +349,7 @@ test("W3: the writer is told, and the engine holds it in the existing rewrite �
   assert.equal(unseenVoiceOn({ ACTED_UNSEEN_VOICE: "off" }), false);
   assert.equal(unseenVoiceOn({}), true);
   // (…round 6's `once` rides the same call — tests/acted-round6-writer.test.ts)
-  assert.ok(engine.includes("const voices = unseenVoiceOn();") && engine.includes("region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}) });"));
+  assert.ok(engine.includes("const voices = unseenVoiceOn();") && engine.includes("region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}), ...(everyOn ? { every } : {}), ...(horrorHeld ? {} : { plain: true }) });"));
   assert.ok(engine.includes("const unseenVoice = grammar.beats && unseenVoiceOn() ? UNSEEN_VOICE : \"\";"));
   // one held ask — no second one for voices
   assert.equal((engine.match(/name: "held_rewrite"/g) || []).length, 1);

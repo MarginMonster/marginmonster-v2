@@ -82,6 +82,14 @@ import { LINE_NEVER_DENIES, clockAtTurn, hoursAgree, insertsOwned, personInserts
 import { arriveOnceOn } from "./acted-grammar";
 // (round 5's repair: a horror film's wordless shot 1 is its opening hold, in code)
 import { openingHold } from "./acted-grammar";
+// ROUND 6c (acted-grammar.ts — each behind its own switch): the held checks that are no genre's own for EVERY acted genre
+// (ACTED_EVERY_GENRE), the film as long as was asked (ACTED_COUNT_HELD), a place said by its name (ACTED_PLACE_SHORT), an act set
+// where its words put the two (ACTED_PLAN_PLACE) — and a WHERE cut whole (film-length.ts → whereCut, ACTED_WHERE_WORDS)
+import { everyGenreOn, placeLineShort, planPlaceByWords } from "./acted-grammar";
+// (…and round 6b's free place-by-words fix for every acted genre, not horror's alone — the repair of round 6c; the log says only
+//  what each switch checked)
+import { absentUnnamedOn, countHeldOn, exitSeenOn, placeByWords, placeWordsOn, positionsHeldOn, propsHeldOn } from "./acted-grammar";
+import { whereCut } from "./film-length";
 // THE SIXTH FILM'S WORDS (2026-12-01 — acted-grammar.ts): names said whole and never a long one as an address (ACTED_NAME_FORMS),
 // the film's length counted as it is cut and held to its slider (ACTED_LENGTH_FIT), and an unseen voice never in a cast member's
 // mouth (ACTED_UNSEEN_VOICE)
@@ -1290,6 +1298,9 @@ export async function previewFilmTreatment(opts: {
   // (the writer is asked AGAIN, beyond its script, at most twice for what is held below — a plan that ends away from where the
   //  threat lives, and the shots of a script that do not hold — each said in the log as "[film] held — …")
   let heldAsks = 0;
+  // (round 6c, W6 — the parts of a long film that came back short even when asked again, and how many shots each lacks: the held
+  //  rewrite ADDS them there — acted-grammar.ts → countFaults)
+  const shortParts: Array<{ part: number; k: number }> = [];
   // (a long film's job says it is at work as each of its answers comes back — `beat`, above; a beat that fails is
   //  skipped, and a film written in one answer never beats)
   const alive = async (): Promise<void> => { if (inParts) try { await opts.beat?.(); } catch { /* skipped */ } };
@@ -1368,6 +1379,17 @@ export async function previewFilmTreatment(opts: {
         console.log(`[film] held — the plan's last scene SHOWS the idea's own figure, but its cast is only the two: "${cast3.added.slice(0, 100)}" is its third entry, made from the plan's own words`);
       }
     }
+    // AN ACT IS SET WHERE ITS OWN WORDS PUT THE TWO (round 6c, W8 — acted-grammar.ts → planPlaceByWords; ACTED_PLAN_PLACE=off: the
+    // plan as it came). "The Corner Keeps Her": act 2 was set in the hallway while its own words had her "check bed nine and find the
+    // bed empty… under the pillow", and its scene contorted itself to the hallway — "an empty bed wheeled into the hallway". An act
+    // whose words have the two AT a bed is set in the room that bed is in, BEFORE any scene is written. Every acted genre; no ask.
+    if (!narrated && grammar.beats) {
+      const pp = planPlaceByWords(plan, { idea: topic });
+      if (pp.moved.length) {
+        plan = pp.plan;
+        console.log(`[film] plan — ${pp.moved.map((m) => `scene ${m.part + 1} is set in "${m.to.slice(0, 50)}", not "${m.from.slice(0, 50)}": its own words have the two at its bed ("${m.why.slice(0, 90)}")`).join(" · ")}`);
+      }
+    }
     const planned: FilmPlan = plan;
     console.log(`[film] a ${scenes}-${narrated ? "scene story" : "shot film"} is written in ${partSizes.length} parts (${partSizes.join(", ")})${narrated ? "" : ` — its places: ${planned.parts.map((p) => p.where.slice(0, 30)).join(" | ").slice(0, 300)}`}`);
     // 2) THE PARTS, in order
@@ -1410,6 +1432,8 @@ export async function previewFilmTreatment(opts: {
         }
       }
       if (!got.length) throw new Error(`[film] part ${j + 1} of ${partSizes.length} came back empty`);
+      // (round 6c, W6: a part short even when asked again — where the film's missing shots go, for COUNT below)
+      if (got.length < n) shortParts.push({ part: j, k: n - got.length });
       spans.push([all.length, all.length + got.length]);
       seenAs.push(...cams.slice(0, got.length));
       // (an acted scene is in the ONE place its plan gave it — the same words every time the film is there, so
@@ -1494,7 +1518,8 @@ export async function previewFilmTreatment(opts: {
   //  drama's waving girl made a horror hold. And a horror film's wordless shot 1 not marked "hold" is its opening hold — openingHold —
   //  with no paid ask.)
   const truthOn = acted && grammar.beats && grammar.restraint && scriptTruthOn();
-  const turnAt = truthOn ? turnOf(list, { idea: topic, acts }) : -1;
+  // (…`let`: round 6c's COUNT may add shots in the held rewrite, and the turn is read again on the script as it then is)
+  let turnAt = truthOn ? turnOf(list, { idea: topic, acts }) : -1;
   let heldFigure = "";
   const truthFixed = (l: typeof list, figure: string): typeof list => {
     const h = openingHold(l);
@@ -1527,20 +1552,44 @@ export async function previewFilmTreatment(opts: {
   // else kept — and come in, region by region, only when they then hold and break nothing that held. Still wrong: the script
   // as written, and the log says what. (A creature the maker picked is held to R3's line, R4 and R5; it is added to the last
   // shot's words below.)
-  if (acted && grammar.restraint && grammar.beats && list.length >= 2) {
+  // ROUND 6c — THE WHOLE PLACE LINE IN A VISUAL IS SAID BY ITS NAME (acted-grammar.ts → placeLineShort; ACTED_PLACE_SHORT=off: as
+  // written): "The Corner Keeps Her" had "…reading it in room nine, a quiet patient room with one dark corner the light never
+  // reaches" in four shots — "…reading it in room nine". In code, before the script is held; every acted film with the beats.
+  if (acted && grammar.beats) {
+    const p = placeLineShort(list);
+    if (p.changed.length) { list = p.scenes; console.log(`[film] place — shot${p.changed.length > 1 ? "s" : ""} ${p.changed.map((i) => i + 1).join(", ")}: the whole line of ${p.changed.length > 1 ? "their" : "its"} place was in the picture's words — now its name`); }
+  }
+  // ROUND 6c — EVERY ACTED GENRE IS HELD (acted-grammar.ts → everyGenreOn; ACTED_EVERY_GENRE=off: horror only, as before). The
+  // Comedy room's best man had his friend arrive twice and leave unseen; the Drama room asked for 13 shots and got 11 — and nothing
+  // here held them: this was horror's only. Now a film of any acted genre with the beats is held to the checks that are no genre's
+  // own (heldFaults' `every`, plus ARRIVE, AGAIN and the unseen VOICE), in the same ONE rewrite under the same cap; horror's own
+  // (R2–R5: a figure, an ending seen, the threat's place) are horror's alone (`plain`) — a quiet drama is never asked for them.
+  const horrorHeld = !!grammar.restraint;
+  const everyHeld = acted && grammar.beats && !horrorHeld && everyGenreOn();
+  // (the repair of round 6c — round 6b's free fix, every acted genre: a shot is SET where its words put them (acted-grammar.ts →
+  //  placeByWords; ACTED_PLACE_WORDS=off: as written). Horror's runs inside truthFixed (personInserts); a comedy's "pushes open the
+  //  door marked 214", then three shots at the honeymoon bed set in the hallway, were neither moved nor asked — PLACE reads the
+  //  script as if moved. Before the hold, and again after it, as horror's.)
+  const placedEvery = (l: typeof list, when: string): typeof list => {
+    const pw = placeByWords(l, { people: castChosen.filter((c) => c.kind !== "monster").map((c) => c.name) });
+    if (pw.moved.length) console.log(`[film] place${when} — shot${pw.moved.length > 1 ? "s" : ""} ${pw.moved.map((m) => m.at + 1).join(", ")} ${pw.moved.length > 1 ? "are" : "is"} set in "${String(pw.moved[0].to).slice(0, 50)}": ${pw.moved.length > 1 ? "their" : "its"} words put them there (the way in: shot ${pw.moved[0].door + 1})`);
+    return pw.moved.length || pw.unsolo.length ? pw.scenes : l;
+  };
+  if (everyHeld && list.length >= 3) list = placedEvery(list, "");
+  if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld)) {
     const chosenPeople = castChosen.filter((c) => c.kind !== "monster").map((c) => c.name);
     const castSaid = Array.isArray(parsed.cast) ? parsed.cast : [];
-    const saidFigure = typeof parsed.figure === "string" && !!parsed.figure.trim() && !noFigure(parsed.figure) ? parsed.figure.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    const saidFigure = horrorHeld && typeof parsed.figure === "string" && !!parsed.figure.trim() && !noFigure(parsed.figure) ? parsed.figure.replace(/\s+/g, " ").trim().slice(0, 80) : "";
     // (the plan's figure as its scenes were told it — read off the plan's own last scene, so an animal the idea fears is held as
     //  the ending it was asked for: planFigureEntry's rule)
-    const planEntry = inParts && !actedThreat ? figureEntryOf(castSaid, castChosen.map((c) => c.name), { ending: acts?.[acts.length - 1]?.what, idea: topic }) : "";
-    const fig = actedThreat ? "" : saidFigure || entryName(planEntry);
+    const planEntry = horrorHeld && inParts && !actedThreat ? figureEntryOf(castSaid, castChosen.map((c) => c.name), { ending: acts?.[acts.length - 1]?.what, idea: topic }) : "";
+    const fig = actedThreat || !horrorHeld ? "" : saidFigure || entryName(planEntry);
     // (a long film whose plan cast nobody to fear may still SHOW somebody AT ITS END — the engine then reads its figure off the
     //  script, figureInScript — and its last shot is held to show them. Only the last two shots are read: the repair pass,
     //  2026-12-01 — "outside, an old man walks a dog past the house in the rain" in shot 2 of the house film made a stranger its
     //  figure, and R3 asked the writer to end on him, against "never invent a stranger" and the NO FIGURE ending it was told.)
-    const shownBy = !actedThreat && !fig && inParts ? figureInScript({ visuals: list.slice(-2).map((s) => s.visual), people: [...chosenPeople, ...castSaid.slice(0, 2).map((e) => entryName(e))], cast: castSaid }) : null;
-    const none = !actedThreat && !fig && !shownBy && (inParts || noFigure(parsed.figure));
+    const shownBy = horrorHeld && !actedThreat && !fig && inParts ? figureInScript({ visuals: list.slice(-2).map((s) => s.visual), people: [...chosenPeople, ...castSaid.slice(0, 2).map((e) => entryName(e))], cast: castSaid }) : null;
+    const none = horrorHeld && !actedThreat && !fig && !shownBy && (inParts || noFigure(parsed.figure));
     const beatsSaid = list.map((s) => (typeof s.beat === "string" ? s.beat : ""));
     const seen = figureShownEarly({ visuals: list.map((s) => s.visual), figure: fig, beats: beatsSaid });
     // (where the threat lives: a place the script's WHEREs name as the idea does — and nothing else. Never where the figure was
@@ -1548,7 +1597,7 @@ export async function previewFilmTreatment(opts: {
     //  the repair pass, 2026-12-01: "the old patient never sleeps and never blinks" named no place, the nurses' station became the
     //  threat's, and a good ending in her room was sent back to the station. Nothing named: R4 and R5 are not held, and the log says so.)
     const wheres = list.map((s) => s.where || "");
-    const named = threatPlacesIn(wheres, topic);
+    const named = horrorHeld ? threatPlacesIn(wheres, topic) : [];
     const threat = named;
     const heldAs = fig || shownBy?.who || "";
     // (the early look is held only for a figure the idea SHOWS from the start — acted-grammar.ts → figureFromStart: a caller
@@ -1567,9 +1616,26 @@ export async function previewFilmTreatment(opts: {
     //  its "read it with me", twice; ARRIVE and AGAIN go back in this same ONE rewrite, the later shot only. ACTED_ARRIVE_ONCE=off: not
     //  checked. The people: those the maker chose, and whoever speaks a line.)
     const once = arriveOnceOn() ? { people: [...chosenPeople, ...list.map((s) => (/^\s*([^:]{1,40}):/.exec(typeof s.caption === "string" ? s.caption : "") || [])[1] || "")] } : null;
-    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}) });
+    // (…and ROUND 6c's (acted-grammar.ts → everyFaults — each behind its own switch): a thing that changes with nobody changing it
+    //  (PROPS), somebody somewhere else in the room with no step taken (POSITIONS), the other leaving unseen before a stretch alone
+    //  there (EXIT), the absent one in a shot of that stretch (ABSENT), a film shorter than was asked — its missing shots ADDED where
+    //  a part came back short (COUNT); and, for a film that is not horror, round 6b's PLACE and HOURS, which horror holds through
+    //  `truth`. The people: the maker's, the cast's first two, and every speaker.)
+    // (…a horror film's missing shots go BEFORE its held ending — its last line, then the ending seen — never between them: the
+    //  repair of round 6c)
+    const shortAt = shortParts.filter((x) => spans[x.part]).map((x) => ({ after: x.part === spans.length - 1 ? Math.max(0, list.length - (horrorHeld ? 3 : 2)) : spans[x.part][1] - 1, k: x.k }));
+    const every = { people: [...chosenPeople, ...castSaid.slice(0, 2).map((e) => entryName(e)), ...list.map((s) => (/^\s*([^:]{1,40}):/.exec(typeof s.caption === "string" ? s.caption : "") || [])[1] || "")], idea: topic, turn: truthOn ? turnAt : turnOf(list, { idea: topic, acts }), want: scenes, at: shortAt };
+    // (…`every` only with ACTED_EVERY_GENRE on — the repair of round 6c: off, a horror film is held as before, too)
+    const everyOn = everyGenreOn();
+    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}), ...(everyOn ? { every } : {}), ...(horrorHeld ? {} : { plain: true }) });
     const faults = check(list);
-    if (!faults.length) console.log(`[film] held — ${heldAs ? `${heldAs.slice(0, 50)} is seen${early && list.length >= FIGURE_EARLY_SHOTS ? " early and" : ""} at the end` : "the ending is seen, not said"}${threat.length ? `, which is where the threat lives ("${String(list[list.length - 1]?.where || "").slice(0, 50)}")` : " (nothing says where the threat lives: its place is not checked)"}: nothing asked`);
+    // (a film that is not horror is called what it is in the ask — "a 13-shot comedy short film" — never "horror"; a movie category's
+    //  own word (film-genres.ts → GENRE_FILMS), "drama" for the Drama Film, "moral" for the Moral Story — any other: "a short film")
+    const genreWord = String(tmpl.name || tmpl.key || "").replace(/\s+(?:film|story)$/i, "").trim().toLowerCase();
+    const genre = horrorHeld ? undefined : tmpl.key === "testmovie" ? "drama" : tmpl.key === "moral" || GENRE_FILMS.some((g) => g.key === tmpl.key) ? genreWord : "";
+    // (…and the log claims only what was checked: each round 6c check behind its own switch)
+    const checked = [once ? "no arrival twice, nothing said twice" : "", voices ? "no unseen voice in a mouth" : "", placeWordsOn() ? "every shot where its words put them" : "", propsHeldOn() ? "every thing as it was left" : "", positionsHeldOn() ? "everybody where they were" : "", exitSeenOn() ? "every exit seen" : "", absentUnnamedOn() ? "nobody absent in the picture" : "", countHeldOn() ? `${list.length} shots of ${scenes}` : ""].filter(Boolean).join(", ");
+    if (!faults.length) console.log(horrorHeld ? `[film] held — ${heldAs ? `${heldAs.slice(0, 50)} is seen${early && list.length >= FIGURE_EARLY_SHOTS ? " early and" : ""} at the end` : "the ending is seen, not said"}${threat.length ? `, which is where the threat lives ("${String(list[list.length - 1]?.where || "").slice(0, 50)}")` : " (nothing says where the threat lives: its place is not checked)"}: nothing asked` : `[film] held — the ${genre || "acted"} film's script holds (${checked || "nothing is checked"}): nothing asked`);
     else if (heldAsks >= 2) console.error(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 400)} — NOT asked (two asks already spent): the script stays as written`);
     else {
       heldAsks++;
@@ -1579,15 +1645,27 @@ export async function previewFilmTreatment(opts: {
       const { two, speakers: lineBy } = figureTwo({ chosen: castChosen.filter((c) => c.kind !== "monster").map((c) => c.name), captions: list.map((s) => s.caption), third: seen.third });
       const place = faults.some((f) => f.rule === "R4") ? threatPlaceFor(list, threat) : "";
       const entry = fig ? planEntry || namedFigure({ figure: fig, cast: castSaid, speakers: lineBy })?.entry || "" : "";
-      const asked = heldAsk({ idea: topic, figure: heldAs, entry, two, scenes: list, faults, place, none, threat });
-      console.log(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 500)} — shots ${asked.shots.map((i) => i + 1).join(", ")} go back ONCE${place ? ` (the ending to "${place.slice(0, 50)}")` : ""}`);
+      const asked = heldAsk({ idea: topic, figure: heldAs, entry, two, scenes: list, faults, place, none, threat, ...(genre === undefined ? {} : { genre }) });
+      // (round 6c — COUNT: the answer may carry "added", the new shots, each after the shot it was told)
+      const counted = faults.some((f) => f.rule === "COUNT");
+      const shotItem = { type: "object", properties: { shot: { type: "number" }, visual: { type: "string" }, caption: { type: "string" }, beat: { type: "string" }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, who: { type: "array", items: { type: "string" } }, feel: { type: "string" }, tone: { type: "string" } }, required: ["shot", "visual", "caption"], additionalProperties: false };
+      const addedItem = { type: "object", properties: { after: { type: "number" }, visual: { type: "string" }, caption: { type: "string" }, beat: { type: "string" }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, who: { type: "array", items: { type: "string" } }, feel: { type: "string" }, tone: { type: "string" } }, required: ["after", "visual", "caption"], additionalProperties: false };
+      console.log(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 500)} — shots ${asked.shots.map((i) => i + 1).join(", ")} go back ONCE${place ? ` (the ending to "${place.slice(0, 50)}")` : ""}${counted ? ` (and ${faults.filter((f) => f.rule === "COUNT").flatMap((f) => f.add || []).reduce((t, a) => t + a.k, 0)} shots are ADDED)` : ""}`);
       try {
         const raw = await anthropicText(`${asked.ask}${langWordsLine}`, {
           model: "claude-sonnet-5", maxTokens: 3000,
-          jsonSchema: { name: "held_rewrite", schema: { type: "object", properties: { scenes: { type: "array", items: { type: "object", properties: { shot: { type: "number" }, visual: { type: "string" }, caption: { type: "string" }, beat: { type: "string" }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, who: { type: "array", items: { type: "string" } }, feel: { type: "string" }, tone: { type: "string" } }, required: ["shot", "visual", "caption"], additionalProperties: false } } }, required: ["scenes"], additionalProperties: false } },
+          jsonSchema: { name: "held_rewrite", schema: { type: "object", properties: { scenes: { type: "array", items: shotItem }, ...(counted ? { added: { type: "array", items: addedItem } } : {}) }, required: ["scenes"], additionalProperties: false } },
         });
-        const took = takeHeld(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, { faults, speakers: lineBy, place, check });
+        const answer = JSON.parse(raw) as { scenes?: unknown; added?: unknown };
+        const took = takeHeld(list, answer.scenes, { faults, speakers: lineBy, place, check, ...(counted ? { added: answer.added } : {}) });
         if (took.fixed.length) { list = took.scenes; console.log(`[film] held — the rewrite was taken: ${took.fixed.join(", ")} now hold${list.length ? ` (the last shot: ${String(list[list.length - 1]?.visual || "").slice(0, 140)})` : ""}`); }
+        // (COUNT's shots went in: each part's span and each act's count grow where they went, and the turn is read again)
+        if (took.fixed.includes("COUNT") && took.inserted?.length) {
+          for (const ins of took.inserted.slice().sort((x, y) => y.after - x.after)) spans = spans.map(([a, b]): [number, number] => (ins.after < a ? [a + ins.k, b + ins.k] : ins.after < b ? [a, b + ins.k] : [a, b]));
+          if (acts && acts.length === spans.length) acts = acts.map((x, j) => ({ ...x, scenes: spans[j][1] - spans[j][0] }));
+          if (truthOn) turnAt = turnOf(list, { idea: topic, acts });
+          console.log(`[film] held — COUNT: ${took.inserted.map((x) => `${x.k} shot${x.k > 1 ? "s" : ""} added after shot ${x.after + 1}`).join(", ")} — the film is ${list.length} shots, as asked`);
+        }
         if (took.still.length) console.error(`[film] held — STILL WRONG, ${took.fixed.length ? "that part of " : ""}the script stays as written for ${took.still.join(", ")}: ${(took.why || "the rewrite did not put it right").slice(0, 300)}`);
       } catch (e) {
         console.error(`[film] held — a rewrite could not be made, the script stays as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
@@ -1612,7 +1690,7 @@ export async function previewFilmTreatment(opts: {
     //  last shot is written without a line; and a writer that marks one as "(silence)" or "—" instead of
     //  leaving it empty must not have that spoken, or drawn as a caption.)
     caption: s.caption && !(acted && wordless(s.caption)) ? dropOrgEndorsementPossessive(s.caption) : undefined,
-    where: typeof s.where === "string" && s.where.trim() ? s.where.trim().slice(0, 120) : undefined,
+    where: typeof s.where === "string" && s.where.trim() ? whereCut(s.where.trim()) : undefined,
     // (an ACTED film's writer no longer chooses the camera — acted-staging.ts. Whatever it put here is not
     //  kept, so every beat of a place stays ONE continuous take, as when it was told 'EXACTLY "wide two-shot"';
     //  an angle the maker adds by hand in the storyboard is theirs, and is kept as it always was.)
@@ -1635,6 +1713,14 @@ export async function previewFilmTreatment(opts: {
   // insert has its thing and shows nothing gory, the first shot may only be a hold, the last is never a beat, one move a
   // film, and only the last shot of a horror film or a thriller may carry the button. A format without beats loses them all.
   if (acted && grammar.on) {
+    // (ROUND 6c: on the script as the hold left it — a rewrite may have pasted its place's whole line into a picture's words
+    //  again: placeLineShort, as before the hold)
+    if (grammar.beats) {
+      const p = placeLineShort(list);
+      if (p.changed.length) { list = p.scenes; console.log(`[film] place — shot${p.changed.length > 1 ? "s" : ""} ${p.changed.map((i) => i + 1).join(", ")} (as rewritten): the whole line of ${p.changed.length > 1 ? "their" : "its"} place was in the picture's words — now its name`); }
+    }
+    // (the repair of round 6c: …and set where its words put them, on the script as the hold left it — as horror's truthFixed does)
+    if (everyHeld && list.length >= 3) list = placedEvery(list, " (as rewritten)");
     // (ROUND 5: on the script as the hold left it — a rewrite may have written an insert of somebody, or a clock with no reading)
     if (truthOn) list = truthFixed(list, heldFigure);
     const held = tidyBeats(list, { beats: grammar.beats, button: grammar.button, names: [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])] });

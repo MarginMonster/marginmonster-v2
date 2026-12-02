@@ -169,7 +169,8 @@ test("heldAsk: the shots rewritten to SHOW the figure early are told no line the
   assert.ok(heldAsk({ idea: NURSE, figure: "the old patient in bed nine", two: ["VALENTINA", "JAMAL"], scenes: mixed, faults: r2, threat: [NINE] }).ask.includes("And no line in shots 1, 2, 3 POINTS"));
   assert.ok(heldAsk({ idea: NURSE, figure: "the old patient in bed nine", two: ["VALENTINA", "JAMAL"], scenes, faults: r2 }).ask.includes("POINTS — \"that corner\", \"behind you\", \"that door\", \"in here\", \"down here\", \"that's her corner\" — at what is not in its own picture"));
   assert.ok(!heldAsk({ idea: NURSE, figure: "the old patient in bed nine", two: ["VALENTINA", "JAMAL"], scenes: scenes.map((s) => ({ ...s, where: NINE })), faults: r2, threat: [NINE] }).ask.includes("POINTS —"), "all of them there: nothing to say");
-  assert.ok(writer.includes("const asked = heldAsk({ idea: topic, figure: heldAs, entry, two, scenes: list, faults, place, none, threat });"));
+  // (round 6c: …and a film that is not horror is called what it is — `genre`)
+  assert.ok(writer.includes("const asked = heldAsk({ idea: topic, figure: heldAs, entry, two, scenes: list, faults, place, none, threat, ...(genre === undefined ? {} : { genre }) });"));
 });
 
 /* ───────── a moved last scene, said from inside ───────── */

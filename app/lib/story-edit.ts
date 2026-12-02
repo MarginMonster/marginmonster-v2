@@ -20,6 +20,8 @@ import { castCardsOf, castStillIn, castToken, placesOf, placesStillIn, type Stor
 import { stillCameraOf, storyCameraOf, storyIsStill, type StillCamera } from "./story-motion.ts";
 // (a character's cast entry ends with what they always have — 2026-11-26, SPEC-S16)
 import { fitEntry } from "./character-mark.ts";
+// (a WHERE cut whole, never mid-word — round 6c, E1: film-length.ts → whereCut)
+import { whereCut } from "./film-length.ts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -88,7 +90,7 @@ export function storyToEditFrom(
   const scenes: EditScene[] = tr.scenes.filter(isObj).slice(0, EDIT_MAX_SCENES).map((s) => ({
     visual: oneLine(str(s.visual)).slice(0, 600),
     caption: oneLine(str(s.caption)).slice(0, 600),
-    ...(str(s.where) ? { where: oneLine(str(s.where)).slice(0, 120) } : {}),
+    ...(str(s.where) ? { where: whereCut(oneLine(str(s.where))) } : {}),
     ...(str(s.shot) ? { shot: oneLine(str(s.shot)).slice(0, 60) } : {}),
     ...(str(s.tone) ? { tone: oneLine(str(s.tone)).slice(0, 60) } : {}),
     ...(s.kind === "perform" || s.kind === "broll" ? { kind: s.kind } : {}),

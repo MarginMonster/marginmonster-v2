@@ -317,7 +317,8 @@ test("ACTED_SCRIPT_TRUTH=off: none of it — heldFaults holds what it held, the 
   }
   // (a horror film's only — round 5's repair: grammar.restraint, horrorFilm)
   assert.ok(engine.includes("const truthOn = acted && grammar.beats && grammar.restraint && scriptTruthOn();"));
-  assert.ok(engine.includes("const turnAt = truthOn ? turnOf(list, { idea: topic, acts }) : -1;"));
+  // (round 6c: `let` — COUNT may add shots in the held rewrite, and the turn is read again on the script as it then is)
+  assert.ok(engine.includes("let turnAt = truthOn ? turnOf(list, { idea: topic, acts }) : -1;"));
   assert.ok(engine.includes("const truthSaid = (p: PartOf | null): string[] => (horrorFilm && grammar.beats && scriptTruthOn() ? ["));
   assert.ok(engine.includes("...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {})"));
 });

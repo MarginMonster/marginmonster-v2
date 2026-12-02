@@ -121,7 +121,9 @@ test("the LAST scene is told its ending in plain words: where the threat lives, 
   assert.ok(setUp.some((x) => x === "the insert of a red-digit clock on the station wall (shot 12, reading 2:31)"), "a motif once, with what it read last");
   assert.ok(setUp.some((x) => x.startsWith("the insert of a folded note under the pillow (shot 8")) && setUp.length <= 4);
   const e = endsScene({ threat: NINE, here: NINE, figure: FIGURE, setUp });
-  for (const must of [`THE THREAT LIVES HERE, in "${NINE}"`, "Its LAST TWO shots are here, with BOTH of the two", `points at something IN "${NINE}"`, "THE LAST SHOT has NO line: its VISUAL SHOWS the old patient in bed nine", "The old patient in bed nine keeps the \"cast\" entry", "WHAT THE FILM SET UP — this scene pays it off:"]) assert.ok(e.includes(must), must);
+  // (round 6c's repair, W3 — ACTED_PLACE_SHORT: a line points at something IN the place by its NAME, "room nine" — its whole line
+  //  came back pasted into the ending's VISUALs; where the threat lives keeps its WHERE whole)
+  for (const must of [`THE THREAT LIVES HERE, in "${NINE}"`, "Its LAST TWO shots are here, with BOTH of the two", `points at something IN "room nine"`, "THE LAST SHOT has NO line: its VISUAL SHOWS the old patient in bed nine", "The old patient in bed nine keeps the \"cast\" entry", "WHAT THE FILM SET UP — this scene pays it off:"]) assert.ok(e.includes(must), must);
   // a plan that cast nobody to fear: OWN_FIGURE's "none" ending, never "the thing this story has been circling"
   const none = endsScene({ threat: NINE, here: NINE, none: true });
   assert.ok(none.includes("THIS FILM HAS NO FIGURE") && none.includes("that very thing IN the picture with them") && !none.includes("VISUAL SHOWS"));
@@ -260,7 +262,8 @@ test("the ONE ask: the whole script shown, what is wrong said plainly, only the 
   for (const must of [
     "13. WHERE: the nurses' station on a dim hospital ward at night", "THING: a red-digit clock on the station wall (reads 2:29)",
     "THE FIGURE IS NEVER SEEN EARLY", "never shot 1, never the first shot in its WHERE", "names VALENTINA and JAMAL AND the old patient in bed nine",
-    "THE ENDING IS NOT SEEN", "Shot 13 has NO line (CAPTION \"\", no \"tone\")", `in the DARK part of "${NINE}"`, "Shot 12 has the film's LAST line",
+    // (round 6c's repair, W3: R3 says the ending's place by its NAME; R4's "WHERE becomes exactly" keeps the full label, below)
+    "THE ENDING IS NOT SEEN", "Shot 13 has NO line (CAPTION \"\", no \"tone\")", `in the DARK part of "room nine"`, "Shot 12 has the film's LAST line",
     "THE ENDING IS IN THE WRONG PLACE", `their WHERE becomes exactly "${NINE}"`, "A LINE POINTS AT WHAT IS NOT THERE",
     "REWRITE ONLY shots 1, 2, 3, 4, 5, 12, 13.", "every line keeps its speaker (VALENTINA or JAMAL)", "Return \"scenes\": exactly 7 objects",
   ]) assert.ok(ask.includes(must), must);
@@ -314,17 +317,18 @@ test("what comes back is HELD: taken whole when it all holds; region by region w
 /* ───────── the writer, read off its source ───────── */
 
 test("the writer: the whole script is held whichever way it was written, once, before the beats are tidied, and only with the grammar", () => {
-  const at = writer.indexOf("if (acted && grammar.restraint && grammar.beats && list.length >= 2) {");
+  // (round 6c: every acted genre is held there, horror's own rules horror's alone — tests/acted-writer-round6c.test.ts)
+  const at = writer.indexOf("if (acted && grammar.beats && list.length >= 2 && (horrorHeld || everyHeld)) {");
   assert.ok(at > 0 && at < writer.indexOf("const held = tidyBeats(list,"), "before the beats are tidied, so the answer is tidied with the rest");
   assert.ok(at < writer.indexOf("const checkPart = async"), "…and before the lines are fitted, so a rewritten line is fitted too");
   assert.ok(!writer.slice(at, at + 9000).includes("!inParts &&"), "a film written in parts is held too");
-  assert.ok(writer.includes("const fig = actedThreat ? \"\" : saidFigure || entryName(planEntry);"), "a long film's figure: its plan's entry after the two");
+  assert.ok(writer.includes("const fig = actedThreat || !horrorHeld ? \"\" : saidFigure || entryName(planEntry);"), "a long film's figure: its plan's entry after the two");
   // (where the threat lives is what the script's WHEREs name as the idea does — never where the figure was first seen from far
   //  off, the TWO's place: the repair pass, 2026-12-01)
-  assert.ok(writer.includes("const named = threatPlacesIn(wheres, topic);\n    const threat = named;") && !writer.includes("figAt"));
+  assert.ok(writer.includes("const named = horrorHeld ? threatPlacesIn(wheres, topic) : [];\n    const threat = named;") && !writer.includes("figAt"));
   assert.ok(writer.includes("const early = !!fig && figureFromStart(topic, fig, ") && writer.includes("early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined"));
   assert.ok(writer.includes("jsonSchema: { name: \"held_rewrite\","));
-  assert.ok(writer.includes("const took = takeHeld(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, { faults, speakers: lineBy, place, check });"));
+  assert.ok(writer.includes("const took = takeHeld(list, answer.scenes, { faults, speakers: lineBy, place, check, ...(counted ? { added: answer.added } : {}) });"));
   // the plan, held: horror with the grammar's beats, asked again ONCE, else moved in code
   const p = writer.indexOf("const away = planEndsAway(plan, topic);");
   assert.ok(p > writer.indexOf("if (!plan) throw new Error(") && p < writer.indexOf("const planned: FilmPlan = plan;"));

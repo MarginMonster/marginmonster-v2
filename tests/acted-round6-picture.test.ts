@@ -285,8 +285,9 @@ test("fix 3 · the engine: the frame a take hands on is read — in horror too, 
   assert.ok(hand.includes("if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"));
   // (a horror film's wordless shot, or a sighting, only — round 6's repair: every other film keeps the old look, byte for byte)
   assert.ok(hand.includes("if (sightHold && (horror || !!sighted) && !soloName && !runSolo && master?.url && prevFrameUrl && (silent || !!sighted) && !(beat && beat !== \"hold\") && i + 1 < scenesArr.length) {"), "horror or a sighting");
-  assert.ok(hand.includes("const seen = await whoSeen(prevFrameUrl, holding ?"));
-  assert.ok(hand.includes("const kept = bothSeen(seen) && !(holding && seen?.figure === false);"));
+  // (round 6c, W7: `let` — a sighting that lost somebody may be taken once more, and its second read kept: ACTED_SIGHT_RETAKE)
+  assert.ok(hand.includes("const heldWho = holding ? `${holding.who}${holding.look ? ` (${holding.look})` : \"\"}` : undefined;") && hand.includes("let seen = await whoSeen(prevFrameUrl, heldWho);"));
+  assert.ok(hand.includes("let kept = bothSeen(seen) && !(holding && seen?.figure === false);"));
   assert.ok(hand.includes("? (still && bothSeen(await whoSeen(still)) ? still : \"\") || twoBefore || master.url"), "a sighting: its own still, else the frame before it");
   assert.ok(hand.includes("prevFrameUrl = back; twoFrame = back;"), "the frame the next cut-in is drawn from too");
   assert.ok(hand.includes("} else if (silent && !horror && !soloName && master?.url && prevFrameUrl && !(beat && beat !== \"hold\")) {"), "off: the old look, as it was");

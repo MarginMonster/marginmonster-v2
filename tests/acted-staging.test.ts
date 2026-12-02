@@ -500,9 +500,11 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   assert.ok(eng.includes("? { ...fitClipPrompt({ voice: NOBODY_SPEAKS, voiceDesc: \"\", ...playRules }), refit: false, spared: false }\n      : fitSpoken({ lead: opensOn, talk: voiceLine, voiceDesc, spare: grammar.on && !!opensOn ? saidIsDone : \"\", ...playRules });"), "…and still built to fit the engine's prompt");
   // a shot in which something is done keeps its mid-line pause (cutting it out would make whoever moves jump)
   assert.ok(eng.includes("if (opts.moves) return t.path;"));
-  assert.equal(eng.split("moves: clipMoves(prompt)").length - 1, 2, "the first render and a shot rolled again");
+  // (round 6c, W7: …and a sighting taken once more, trimmed as its first take was — ACTED_SIGHT_RETAKE)
+  assert.equal(eng.split("moves: clipMoves(prompt)").length - 1, 3, "the first render, a sighting taken again, and a shot rolled again");
   // ON THE PIECE: which staging each location got, and which each shot was played in
-  assert.ok(eng.includes("...(locOrder.some((k) => stagingOf(masters[k])) ? { staging: locOrder.map((k) => ({ where: (whereAt[locFirst.get(k) ?? 0] || \"\").slice(0, 120), as: stagingOf(masters[k]) })) } : {}),"));
+  // (round 6c, E1: its WHERE cut whole, never mid-word — film-length.ts → whereCut)
+  assert.ok(eng.includes("...(locOrder.some((k) => stagingOf(masters[k])) ? { staging: locOrder.map((k) => ({ where: whereCut(whereAt[locFirst.get(k) ?? 0] || \"\"), as: stagingOf(masters[k]) })) } : {}),"));
   assert.ok(eng.includes("staging: shotStaged[i] || undefined,"));
   assert.ok(eng.includes("shotSeeds.push(seedAbs); shotPrompts.push(prompt); shotDurs.push(clipSecs); shotChained.push(chained); shotStaged.push(chainStaging);"));
 });
@@ -794,7 +796,8 @@ test("a sound shot is longer by the sound, keeps its head, and is only made wher
   assert.ok(eng.includes("const heard = !silent && chainStaging && !implied && !revealed && !sighted ? heardIn(eventAt(i), [spkA, spkB, ...peopleNames]) : null;"), "a staged picture in a film whose shots happen: where the scene is told at all (and never a reveal that could not be drawn — its words are not said; nor a sighting — what they see IS in its picture, 2026-11-25)");
   assert.ok(eng.includes("const voiceLine = single\n      ? soloTalk({ speaker, line, deliver })\n      : heard\n      ? heardTalk({"));
   // the trims: nothing before the line is cut or played fast — the first take and a re-rolled one alike
-  assert.equal(eng.split("keepHead: clipHearsFirst(prompt)").length - 1, 2);
+  // (round 6c, W7: a sighting taken once more keeps its head as its first take did)
+  assert.equal(eng.split("keepHead: clipHearsFirst(prompt)").length - 1, 3);
   // (…named `headed` since S12: a shot that ends on a change of its place then keeps its tail too — `plan`)
   assert.ok(eng.includes("const headed = opts.keepHead ? { ...planned, cutHead: 0, retime: null } : planned;") && eng.includes("const plan = opts.keepTail ? { ...headed, endAt: dur } : headed;"));
 });
