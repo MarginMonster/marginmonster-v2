@@ -16,6 +16,11 @@
  *             two. It used to wait behind whatever film was rendering (see STORY_MARK below).
  *   picture — pictures, songs, presenter and companion forges: a remote model and a single frame drawn here.
  *   desk    — words and network only: catalogue imports, the brand profile, blog posts, emails, launches.
+ *   seeds   — an acted film's board: the film's real opening picture of each place, drawn before Generate
+ *             (film-seeds.ts — DRAW_FILM_SEEDS). Remote pictures and reads, a single-frame cut at most — and two to
+ *             fifteen minutes of them, one place after another: in the picture lane it would hold every member's
+ *             image ad, song and presenter forge behind it (critique 5d, 2026-12-02), in the render lane it would wait
+ *             an hour behind a film. One board at a time, members taking turns.
  * What takes the memory is still never doubled: every encode waits its turn (ffmpeg-turn.ts). Measured
  * on the live server, 2026-11-23 (limit 2,048 MB): idle about 110 MB; a story's encode about 360 MB with
  * a picture being made beside it; the highest minute of another member's render 538 MB.
@@ -25,9 +30,9 @@
  *
  * Pure: no database, no clock of its own. The queue (job-queue.server.ts) asks it. */
 
-export type Lane = "render" | "story" | "picture" | "desk";
+export type Lane = "render" | "story" | "picture" | "desk" | "seeds";
 
-export const LANES: readonly Lane[] = ["render", "story", "picture", "desk"];
+export const LANES: readonly Lane[] = ["render", "story", "picture", "desk", "seeds"];
 
 /** HOW A STORY JOB IS KNOWN. A narrated story and a faceless video are GENERATE_VIDEO_AD jobs like a film;
  *  what tells them apart is inside the payload, where the database cannot reason — but it can look for a
@@ -65,10 +70,14 @@ export const DESK_TYPES: readonly string[] = [
   "DECISIONING_PASS",
 ];
 
+/** An acted film's board of seeds (film-seeds.ts) — its own lane, beside everything else. */
+export const SEED_TYPES: readonly string[] = ["DRAW_FILM_SEEDS"];
+
 /** The lane a job runs in. `payload` is the job's payload as stored (text); without it a video job is a render. */
 export function laneOf(type: string, payload?: string | null): Lane {
   if (PICTURE_TYPES.includes(type)) return "picture";
   if (DESK_TYPES.includes(type)) return "desk";
+  if (SEED_TYPES.includes(type)) return "seeds";
   if (type === "GENERATE_VIDEO_AD" && typeof payload === "string" && payload.includes(STORY_MARK)) return "story";
   return "render";
 }
@@ -85,11 +94,12 @@ export type LaneWhere = {
 export function laneWhere(lane: Lane): LaneWhere {
   if (lane === "picture") return { type: { in: [...PICTURE_TYPES] } };
   if (lane === "desk") return { type: { in: [...DESK_TYPES] } };
+  if (lane === "seeds") return { type: { in: [...SEED_TYPES] } };
   if (lane === "story") return { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } };
   // NOT (a video job AND marked): the mark means something on that kind of job only. Written as a bare
   // "payload does not contain the mark", a job of any OTHER kind that carried the text would have been
   // selected by no lane at all, and waited for ever.
-  return { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES] }, NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } };
+  return { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES] }, NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } };
 }
 
 export type Waiting = { id: string; shopId: string; createdAt: Date | number | string; attempts?: number; updatedAt?: Date | number | string };

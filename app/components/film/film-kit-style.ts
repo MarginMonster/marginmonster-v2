@@ -108,6 +108,24 @@ export const FILM_KIT_CSS = `
 .fk-blank.is-drawing .fk-blank-line{opacity:1;animation:fk-draw 1.9s ease-in-out infinite;}
 .fk-blank.is-drawing .fk-blank-glyph{animation:fk-breathe 1.9s ease-in-out infinite;}
 .fk-blank-say{position:absolute;left:0;right:0;top:14px;text-align:center;font:800 10px/1 Poppins,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#7F7763;}
+/* THE SCENE'S REAL PICTURE (FILM_BOARD_SEEDS, 2026-12-02): the film's own opening picture of the place, IN COLOUR, as it
+   will be filmed — nothing laid over it, no grey, no blend, no blur (that was the sketch's look, above). It fills the
+   film-shaped panel; the slate strip covers its foot, so its middle sits a little high. It comes in once, softly, when it
+   has loaded (until then the sheet's own paper shows — never a flat box); one drawn from what has since changed is faded,
+   with Redraw centred on it. A tap shows it big. */
+.fk-seed{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;border:0;padding:0;background:transparent;cursor:zoom-in;overflow:hidden;}
+.fk-seed img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 40%;opacity:0;transition:opacity .5s ease;}
+.fk-seed.is-in img{opacity:1;}
+.fk-seed.is-stale img{opacity:.36;}
+.fk-seed:focus-visible{outline-offset:-3px;}
+.fk-redo{position:absolute;z-index:1;left:50%;top:42%;transform:translate(-50%,-50%);min-height:36px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:0 16px;background:#14201A;color:#FFFDF7;font:800 12.5px/1 Poppins,sans-serif;white-space:nowrap;box-shadow:0 6px 16px -6px rgba(20,32,26,.6);transition:background .14s;}
+.fk-redo::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%);}
+.fk-redo:disabled{opacity:.5;}
+.fk-redo:focus-visible{outline-color:#E7C879;}
+/* …and before it is there: the plain sheet and one calm word. While it is drawn, a soft light breathes on the paper. */
+.fk-wait-say{position:relative;z-index:1;max-width:86%;margin-bottom:22px;text-align:center;font:700 12px/1.35 Poppins,sans-serif;color:#4A554E;}
+.fk-wait.is-busy::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 46% at 50% 42%,rgba(231,200,121,.42),rgba(231,200,121,0) 72%);animation:fk-breathe 2.6s ease-in-out infinite;}
+.fk-wait .fk-redo{position:relative;left:auto;top:auto;transform:none;margin-bottom:22px;}
 
 /* the corner: earlier, later, remove (asked twice). 32px drawn, 44px to the finger, 12px apart */
 .fk-tools{position:absolute;top:8px;inset-inline-end:8px;display:flex;gap:12px;}
@@ -333,6 +351,7 @@ export const FILM_KIT_CSS = `
   .fk-note-dice:hover:not(:disabled){background:#23352B;border-color:#23352B;box-shadow:0 6px 12px -6px rgba(20,32,26,.6);}
   .fk-note-dice:hover:not(:disabled) svg{transform:rotate(18deg);}
   .fk-quiet:hover:not(:disabled){background:#F1EEE2;color:var(--fk-ink);}
+  .fk-redo:hover:not(:disabled){background:#23352B;}
   .fk-new:hover:not(:disabled){border-color:var(--fk-mark);background:rgba(127,160,140,.1);}
   .fk-new:hover:not(:disabled) .fk-new-plus{transform:rotate(90deg);}
   .fk-nudge-more:hover:not(:disabled){border-color:var(--fk-green);background:#F3F9F4;}
@@ -367,5 +386,6 @@ export const FILM_KIT_CSS = `
   .fk *,.fk *::before,.fk *::after{animation:none!important;transition:none!important;}
   .fk-sketch{filter:grayscale(1) contrast(1.3);opacity:1;transform:none;}
   .fk-blank.is-drawing .fk-blank-line{stroke-dashoffset:0;}
+  .fk-seed.is-in img{opacity:1;}
 }
 `;

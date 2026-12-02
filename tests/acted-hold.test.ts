@@ -105,7 +105,10 @@ test("the engine: read once and kept, said to every place and every cut-in, look
   assert.ok(mf > 0 && said > mf && said < drawnAt, "said before the place is drawn");
   assert.ok(eng.includes("clearAir(where, moment, opts.topic), hairNoteFor(who)].filter(Boolean).join(\" \"),"), "the one-person place");
   // …and a LATER place is put beside the first, on every try but the last
-  assert.ok(eng.includes("const firstPlace = hairSaid ? locOrder.filter((k) => k !== locKey).map((k) => masters[k]).find((m) => !!m?.url) : undefined;"));
+  // (…the places BEFORE it once its places came from a board — film-seeds.ts, critique 18; every other film: every other place,
+  //  as before — tests/film-seeds-engine.test.ts)
+  assert.ok(eng.includes("const firstPlace = hairSaid ? placesBefore(locKey).map((k) => masters[k]).find((m) => !!m?.url) : undefined;"));
+  assert.ok(eng.includes("const placesBefore = (locKey: string): string[] => (fromBoard ? locOrder.slice(0, Math.max(0, locOrder.indexOf(locKey))) : locOrder.filter((k) => k !== locKey));"));
   const look = eng.indexOf("lookSaysYes(await lookTwo(abs(tryUrl), abs(firstPlace.url), sameHairAsk([spkA, spkB])))", mf);
   assert.ok(look > drawnAt && look < eng.indexOf("if (castOk && facesOk) break;", mf), "looked at before the picture is taken");
   // (repair 2026-12-02, tests/acted-picture-round2-repair.test.ts: the try it sends back is marked, never the one kept first)

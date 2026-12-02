@@ -161,7 +161,11 @@ const SCRIPTS: Array<[string, FlowScene[]]> = [["four places", LIGHTHOUSE], ["no
 /* ---- film-flow: the grouping ------------------------------------------------------------------------- */
 
 test("the script is grouped exactly as the page grouped it — places, then angles, then lines", () => {
-  for (const [name, ss] of SCRIPTS) assert.deepEqual(flowOf(ss), PAGE.flow(ss), name);
+  // (UPDATED 2026-12-02, the review: the film's LAST shot with no line and no label now also says what is seen in it — its
+  //  ending — which the page's grouping never read; the grouping is compared without that reading, which is held below)
+  const grouping = (f: FlowLoc[]): FlowLoc[] => f.map((l) => ({ ...l, angles: l.angles.map((a) => ({ ...a, beats: a.beats.map(({ seen: _s, secs: _n, ...b }) => b) })) }));
+  for (const [name, ss] of SCRIPTS) assert.deepEqual(grouping(flowOf(ss)), PAGE.flow(ss), name);
+  for (const [name, ss] of SCRIPTS.filter(([n]) => n !== "four places")) assert.deepEqual(flowOf(ss), PAGE.flow(ss), `${name}: nothing to read`);
   assert.deepEqual(flowOf(null), []);
   assert.deepEqual(flowOf(undefined), []);
   // what that grouping IS, on the four-place script: the shot with no place of its own is in the stairs…
@@ -170,8 +174,9 @@ test("the script is grouped exactly as the page grouped it — places, then angl
   // …the lamp room is two angles (its own take, then the close-up), every other place one…
   assert.deepEqual(flow.map((l) => l.angles.map((a) => a.shot)), [[WIDE], [WIDE], [WIDE, "close-up on Odo"], [WIDE]]);
   assert.equal(WIDE, "wide two-shot");
-  // …and a shot nobody speaks in is a line with no speaker and no words
-  assert.deepEqual(flow[3].angles[0].beats[2], { idx: 8, speaker: "", line: "" } satisfies FlowBeat);
+  // …and a shot nobody speaks in is a line with no speaker and no words — the film's last, its ending: what is seen in it
+  // (UPDATED 2026-12-02, the review: it was `{ idx: 8, speaker: "", line: "" }`)
+  assert.deepEqual(flow[3].angles[0].beats[2], { idx: 8, speaker: "", line: "", seen: "A wet handprint on the inside of the boat's lantern glass", secs: 5 } satisfies FlowBeat);
   // a script with no places written is one place, named from the first thing seen
   assert.deepEqual(flowOf(OLD).map((l) => l.where), ["A dim test diner"]);
   // a place the film comes back to is a place again: three, not two
@@ -940,8 +945,13 @@ test("…the lines: a conversation in TEXT — bubbles beside faces, sides by sp
 test("…a shot with no line is \"Seen, not said\", and a close-up is a small tag between the bubbles", () => {
   const html = draw(SceneBoard, boardProps());
   const rocks = sheets(html)[3];
-  assert.equal(count(html, "Seen, not said"), 1);
-  assert.ok(/<div class="fk-line is-unsaid"[^>]*><button type="button" class="fk-unsaid" title="Tap to give this shot a line">.*Seen, not said<\/button>/.test(rocks), rocks.slice(-1800));
+  // (UPDATED 2026-12-02, the review: the rocks' wordless shot is the film's LAST — its ending — so it says what is seen in it,
+  //  still the same tap to give it a line; it was "Seen, not said" (count 1). A wordless shot in the middle still is:)
+  assert.equal(count(html, "Seen, not said"), 0);
+  assert.ok(/<div class="fk-line is-unsaid"[^>]*><button type="button" class="fk-unsaid" title="Tap to give this shot a line">.*<span class="fk-seen">A wet handprint on the inside of the boat&#x27;s lantern glass<\/span>/.test(rocks), rocks.slice(-1800));
+  const middle = draw(SceneBoard, boardProps({ scenes: [...LIGHTHOUSE, { visual: "Odo looks back at the lighthouse", where: ROCKS, caption: "Odo: Row." }] }));
+  assert.equal(count(middle, "Seen, not said"), 1);
+  assert.ok(/<div class="fk-line is-unsaid"[^>]*><button type="button" class="fk-unsaid" title="Tap to give this shot a line">.*Seen, not said<\/button>/.test(sheets(middle)[3]));
   assert.ok(rocks.includes('aria-label="Remove this shot"'));
   // a line somebody added and never typed is one too (it is filmed with nobody speaking)
   const blank = draw(SceneBoard, boardProps({ scenes: [{ visual: "v", where: "w", caption: "Wren: Hello." }, { visual: "v", where: "w", caption: "Odo: " }] }));
@@ -1177,12 +1187,15 @@ test("A PLANNED WORDLESS BEAT says what is seen and for how long — the board s
   assert.equal(wordlessSeconds({ visual: "x", beat: "hold", secs: 40 }), 12, "never longer than one take");
   assert.equal(seenOf({ visual: "Somebody left this line empty.", caption: "" }), "", "a shot that is not a planned beat says nothing new");
   assert.equal(seenOf({ visual: "x", beat: "two" }), "", "a spoken shot's planned picture is not a beat");
-  const flow = flowOf([hold, { visual: "They talk.", caption: "OMAR: Test line.", where: "the test ward" }, clock, { visual: "Nothing planned.", caption: "", where: "the test ward" }]);
+  // (UPDATED 2026-12-02, the review: "Nothing planned." was the film's last shot here — which is now read as its ending — so a
+  //  spoken shot follows it, and the ending is held on its own below)
+  const flow = flowOf([hold, { visual: "They talk.", caption: "OMAR: Test line.", where: "the test ward" }, clock, { visual: "Nothing planned.", caption: "", where: "the test ward" }, { visual: "They go.", caption: "MEI: Go.", where: "the test ward" }]);
   const beats = flow[0].angles[0].beats;
   assert.deepEqual(beats[0], { idx: 0, speaker: "", line: "", seen: "OMAR and MEI stand under a test light as it buzzes once.", secs: 8 });
   assert.deepEqual(beats[1], { idx: 1, speaker: "OMAR", line: "Test line." });
   assert.deepEqual(beats[2], { idx: 2, speaker: "", line: "", seen: "A wall clock above the test station — 2:28", secs: 3 });
   assert.deepEqual(beats[3], { idx: 3, speaker: "", line: "" }, "left as it always was");
+  assert.deepEqual(flowOf([hold, { visual: "Nothing planned.", caption: "", where: "the test ward" }])[0].angles[0].beats[1], { idx: 1, speaker: "", line: "", seen: "Nothing planned.", secs: 5 }, "…unless it is the film's last: its ending");
   const board = fs.readFileSync(path.join(process.cwd(), "app/components/film/SceneBoard.tsx"), "utf8");
   assert.ok(board.includes('{b.seen ? <span className="fk-seen">{b.seen}</span> : t("Seen, not said")}'));
   assert.ok(board.includes("(x.line ? secondsOf(x.line) : x.secs || 0)"), "a place's clock counts its planned beats");

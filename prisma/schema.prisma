@@ -713,6 +713,8 @@ enum JobType {
   IMPORT_CATALOG
   // re-roll one shot of a finished film (shot editor) — and the admin engine test
   REGEN_SHOT
+  // an acted film's board: the film's real opening picture of each place, drawn before Generate (film-seeds.ts)
+  DRAW_FILM_SEEDS
 }
 
 enum JobStatus {

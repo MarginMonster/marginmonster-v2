@@ -2,7 +2,7 @@
  * archive. Same engine, no Polaris/App Bridge; styled to match the landing. */
 
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs } from "@remix-run/node";
-import { Link, Outlet, useLoaderData, useLocation, useNavigate, useSubmit } from "@remix-run/react";
+import { Link, Outlet, useLoaderData, useLocation, useNavigate, useSubmit, type ShouldRevalidateFunction } from "@remix-run/react";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { getWebIdentity } from "../lib/web-auth.server";
 import { isAdminEmail } from "../lib/admin.server";
@@ -43,6 +43,12 @@ const readModeCookie = (cookie: string | null): ShellMode | null => {
 const writeModeCookie = (m: ShellMode) => {
   try { document.cookie = `emMode=${m}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`; } catch { /* a nicety */ }
 };
+
+// (the film board asking how its scene pictures are coming on — every few seconds while they are drawn — changes nothing the
+//  shell shows: it never reloads the sign-in, the achievements or the "is ready" count. The review of 2026-12-02: a board
+//  of six minutes reloaded the shell forty-two times. web.film.tsx → BOARD_INTENTS; film-seeds.ts → SEED_INTENTS.state.)
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultShouldRevalidate }) =>
+  formData?.get("intent") === "filmSeedsState" ? false : defaultShouldRevalidate;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const id = await getWebIdentity(request);

@@ -7,6 +7,7 @@ import {
   isRouteErrorResponse,
   useLoaderData,
   useRouteError,
+  type ShouldRevalidateFunction,
 } from "@remix-run/react";
 import { json } from "@remix-run/node";
 import { useEffect, useRef } from "react";
@@ -85,6 +86,11 @@ function applySecurityHeaders(request: Request, headers: Headers): void {
     headers.set("X-Frame-Options", "DENY");
   }
 }
+
+// (the film board's "how are the pictures coming on?" — every few seconds while they are drawn — never changes the page's
+//  language: with the shell (web.tsx) and the film page, no loader reloads for it at all — the review of 2026-12-02)
+export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, defaultShouldRevalidate }) =>
+  formData?.get("intent") === "filmSeedsState" ? false : defaultShouldRevalidate;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const headers = new Headers();

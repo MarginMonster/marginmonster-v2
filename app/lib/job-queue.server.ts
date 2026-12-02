@@ -3,8 +3,12 @@
 
 import type { BrandProfile, Job, Prisma } from "@prisma/client";
 import { AsyncLocalStorage } from "node:async_hooks";
+import fs from "node:fs";
+import path from "node:path";
 import { db } from "../db.server";
 import { LANES, LANE_LOOKAHEAD, aheadInLine, claimNext, laneOf, laneWhere, storyKindOf, type Lane } from "./job-lanes";
+// THE BOARD'S SEEDS (film-seeds.ts): its job, its hand-over to the film, what the board is told
+import { OWN_RENDER, SEED_JOB, SEED_JOBS_A_DAY, SEED_REDRAWS_A_PLACE, filmBoardSeedsOn, placeKeys, placeOrder, redrawsUsed, seedBuild, seedPlacesLeft, seedRootOf, seedsAllowedFor, seedsStateOf, seedsToTake, type FilmSeedsState, type SeedScene } from "./film-seeds";
 import { asJob } from "./ffmpeg-turn";
 import { STALLED_REASON, STOP_MARKS, onReclaim, stalledLog, withoutStallMarks } from "./job-stall";
 import { STOP_MARK_DEADLINE_MS, jobsHere, markStopped, runBeating, settleWithin, splitOwn, stopSwitch } from "./job-beat";
@@ -64,10 +68,12 @@ const slots: Record<Lane, { until: number; token: number }> = {
   story: { until: 0, token: 0 },
   picture: { until: 0, token: 0 },
   desk: { until: 0, token: 0 },
+  // (an acted film's board of seeds — film-seeds.ts: its own lane, job-lanes.ts)
+  seeds: { until: 0, token: 0 },
 };
 // When each member last had a job START in each lane — members take turns
 // (job-lanes.ts → takeTurns). In memory: a restart only forgets whose turn it was.
-const lastServed: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map() };
+const lastServed: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map(), seeds: new Map() };
 
 /** WHERE A WAITING JOB STANDS: how many jobs will start before it in its lane (job-lanes.ts →
  *  aheadInLine). A piece that has not begun was shown as "Rendering · ~3 min left", counting down an
@@ -101,7 +107,7 @@ export async function placesInLine(jobs: Array<{ id: string; type: string; paylo
 /** Which lanes have a job in hand right now — for the status page. */
 export function lanesHeld(): Record<Lane, boolean> {
   const now = Date.now();
-  return { render: now < slots.render.until, story: now < slots.story.until, picture: now < slots.picture.until, desk: now < slots.desk.until };
+  return { render: now < slots.render.until, story: now < slots.story.until, picture: now < slots.picture.until, desk: now < slots.desk.until, seeds: now < slots.seeds.until };
 }
 
 // Pre-paid generations (tokens spent at enqueue — Studio pieces AND questline
@@ -751,6 +757,269 @@ async function runClaimedJob(lane: Lane, claimed: Job, hold: (ms: number) => voi
   return true;
 }
 
+/** WHAT AN ACTED FILM IS MADE WITH — the options generateTestMovie gets, built from a job's payload. ONE builder: the film
+ *  (GENERATE_VIDEO_AD) and its board of seeds (DRAW_FILM_SEEDS — film-seeds.ts) build theirs from these same lines, so a
+ *  place's seed is drawn from exactly what the film would draw it from. */
+type TestMovieOpts = Parameters<typeof import("./film-dialogue.server").generateTestMovie>[0];
+async function testMovieOpts(shopId: string, payload: Record<string, unknown>): Promise<TestMovieOpts> {
+  const ft = payload.filmTemplate as string | undefined;
+  return {
+    shopId,
+    template: ft,
+    topic: (payload.filmTopic as string) || (payload.topic as string) || "",
+    sceneCount: typeof payload.filmScenes === "number" ? payload.filmScenes : undefined,
+    section: (payload.section as string) || "creator",
+    jobId: payload.__jobId as string | undefined,
+    resume: {
+      ckTreatment: (payload.ckTreatment as string | undefined) ?? (payload.approvedTreatment as string | undefined),
+      ckCastRef: payload.ckCastRef as string | undefined,
+      ckClips: payload.ckClips as string[] | undefined,
+      ckLastStill: payload.ckLastStill as string | undefined,
+      ckPanels: payload.ckPanels as string | undefined,
+      ckMasters: payload.ckMasters as string | undefined,
+      ckCastLooks: payload.ckCastLooks as string | undefined,
+      // (THE BOARD'S SEEDS — film-seeds.ts: each place's print, and the faces the story invented as its first place
+      //  showed them; absent on every film not made from a board, which is then made exactly as before)
+      ckSeedPrints: payload.ckSeedPrints as string | undefined,
+      ckFirstFaces: payload.ckFirstFaces as string | undefined,
+    },
+    // Per-scene storyboard frames the merchant generated + approved in the UI.
+    approvedFrames: payload.approvedFrames as (string | null)[] | undefined,
+    // Locked cast (face + voice per character) the merchant cast in the UI.
+    cast: payload.cast as Array<{ name: string; faceUrl?: string | null; voiceId?: string | null; kind?: "person" | "cartoon" | "monster"; look?: string }> | undefined,
+    // "Lock these voices": re-voice each line with the voice picked for that character.
+    lockVoices: payload.filmLockVoices === true,
+    castGenders: Array.isArray(payload.filmCastGenders) ? (payload.filmCastGenders as Array<{ name: string; gender: "m" | "f" }>) : undefined,
+    // Captions on the finished film: "bold" / "subtitles" (unset = none).
+    captions: typeof payload.filmCaptions === "string" ? payload.filmCaptions : undefined,
+    // THE OUTFIT SWITCH (acted-staging.ts): "keep" their picture's clothes, or "story" — dressed for it
+    outfits: typeof payload.filmOutfitMode === "string" ? payload.filmOutfitMode : undefined,
+    // Swappable renderer: Kling 3 Omni is the DEFAULT (owner A/B win); "veo"
+    // switches to premium Veo 3. Identical pipeline either way.
+    dialogueEngine: payload.dialogueEngine === "veo" ? "veo" : "kling3",
+    // (a cheaper engine on trial — set only for an operator's film: web.film.tsx)
+    trialEngine: typeof payload.filmTrialEngine === "string" ? payload.filmTrialEngine : undefined,
+    // Output shape: 9:16 vertical (default) · 16:9 landscape (YouTube/TV/film) · 1:1.
+    aspect: payload.filmAspect === "16:9" || payload.filmAspect === "1:1" ? payload.filmAspect : "9:16",
+    // NEXT EPISODE: the series it continues (film-series.ts; checked again here)
+    series: (await import("./film-series")).seriesFromPayload(payload.filmSeries),
+  };
+}
+
+/* THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS): an acted film's real opening picture of each place, drawn by its own
+ * job before Generate, and handed to the film when it starts. The rows are read and written HERE only, always by this
+ * shop's id and this kind of job: a member is never shown another's pictures, and a picture address is never taken from a
+ * page (critique 3, 7). */
+// (the kind of job, as a filter — written loosely: a database client generated before the kind existed does not know it)
+const SEED_ROW = { type: SEED_JOB } as unknown as Prisma.JobWhereInput;
+const SEED_DAY_MS = 24 * 60 * 60_000;
+/** How long a film waits, when it starts, for a place its board is drawing right then (critique 8: one place is 0.5–2.5
+ *  minutes; past this it is drawn by the film, and the seed that lands later is not used). The film's row beats meanwhile. */
+const SEED_WAIT_MS = 3 * 60_000;
+/** A /renders file of ours that is on this server's disk (the engine's own test — film-dialogue.server.ts → onDisk). */
+const renderHere = (rel: string): boolean => OWN_RENDER.test(rel || "") && fs.existsSync(path.join(process.cwd(), "data", "renders", path.basename(rel)));
+const seedList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x) : []);
+
+/** Is this one of this shop's own seed jobs? (Generate's `seedsFrom` — the action asks before it queues the film.) */
+export async function ownSeedJob(shopId: string, id: string | null | undefined): Promise<boolean> {
+  if (!id || typeof id !== "string" || id.length > 64) return false;
+  try { return !!(await db.job.findFirst({ where: { id, shopId, ...SEED_ROW }, select: { id: true } })); } catch { return false; }
+}
+
+/** A seed job counts as ALIVE while its row was touched this recently (job-beat.ts: a running job's beat, once a minute). */
+const SEED_ALIVE_MS = 90_000;
+
+/** STOP A SEED JOB — a newer board was asked for, or the film it was drawn for has started. `seedsStop` is written onto its
+ *  row (pinned to the payload read — never a blind write), a job still waiting is ended there and then, and with `wait` a
+ *  job drawing a place is given SEED_WAIT_MS to land it (critique 8) — only while it is ALIVE (its beat touched it in the
+ *  last SEED_ALIVE_MS) and has a PLACE in flight (`seedsAt`): a row left running by a process that died, or a board still
+ *  reading its cast, has nothing coming, and the one film lane waited three minutes for it (the review of 2026-12-02).
+ *  Its row as it then is; null: not this shop's seed job. */
+async function stopSeedJob(id: string, shopId: string, why: string, wait: boolean): Promise<{ payload: string; status: string } | null> {
+  const read = () => db.job.findFirst({ where: { id, shopId, ...SEED_ROW }, select: { payload: true, status: true, updatedAt: true } });
+  let row = await read();
+  for (let t = 0; t < 4 && row && (row.status === "PENDING" || row.status === "IN_PROGRESS"); t++) {
+    let p: Record<string, unknown>;
+    try { p = JSON.parse(row.payload) as Record<string, unknown>; } catch { break; }
+    if (p.seedsStop) break;
+    const stopped = await db.job.updateMany({ where: { id, payload: row.payload }, data: { payload: JSON.stringify({ ...p, seedsStop: true, seedsStopBy: why }) } });
+    if (stopped.count === 1) break;
+    row = await read();
+  }
+  // (a job that has not started never will: ended now, its try never spent — this shop's SEED job only, never a job of
+  //  another kind that happens to have the id it was handed)
+  if (row) await db.job.updateMany({ where: { id, shopId, ...SEED_ROW, status: "PENDING" }, data: { status: "COMPLETED", processedAt: new Date() } }).catch(() => undefined);
+  row = await read();
+  const until = Date.now() + SEED_WAIT_MS;
+  const drawingAPlace = (r: { status: string; payload: string; updatedAt?: Date | string | null }): boolean =>
+    r.status === "IN_PROGRESS" && Date.now() - new Date(r.updatedAt ?? 0).getTime() < SEED_ALIVE_MS && /"seedsAt":"[^"]/.test(r.payload);
+  while (wait && row && drawingAPlace(row) && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 5_000));
+    row = await read();
+  }
+  return row;
+}
+
+/** THE FILM TAKES ITS BOARD'S SEEDS, when it starts (runJob → the acted film): the seed job is stopped and waited for, read
+ *  again by this shop's id, and what it drew for THIS film's inputs on THIS deploy is copied (film-seeds.ts → seedsToTake:
+ *  only places with a print, only our own files that exist) — into the film's row, with `seedsTaken`, so a restart neither
+ *  copies again nor loses them. What it returns is merged into the payload the film is built from. Anything that goes
+ *  wrong: nothing copied, and the film draws every place as it always has. */
+async function takeBoardSeeds(o: { jobId: string; shopId: string; from: string; filmPrint: string }): Promise<Record<string, unknown>> {
+  const taken: Record<string, unknown> = { seedsTaken: true };
+  try {
+    // (a place in flight is waited for only when the board could be TAKEN — this film's inputs, this deploy: one drawn for
+    //  another script, or before a deploy, is stopped and the film goes on at once, never holding the lane for a picture it
+    //  would refuse — the review of 2026-12-02)
+    const peek = await db.job.findFirst({ where: { id: o.from, shopId: o.shopId, ...SEED_ROW }, select: { payload: true } });
+    let fits = false;
+    try { const p = JSON.parse(peek?.payload || "{}") as Record<string, unknown>; fits = !!o.filmPrint && p.filmPrint === o.filmPrint && p.seedBuild === seedBuild(); } catch { /* not a board */ }
+    const seed = await stopSeedJob(o.from, o.shopId, "the film started", fits);
+    let patch = seed ? seedsToTake(seed.payload, { filmPrint: o.filmPrint, build: seedBuild(), onDisk: renderHere }) : null;
+    // (A REDRAW THAT NEVER BEGAN: it copies its board's other places only when it STARTS — critique 6 — and the film has just
+    //  ended it, or it stopped before it copied. The board showed those places from the board it was asked from; the film
+    //  takes them from there, as the redraw would have: all but the redraw's own, read by this shop's id.)
+    let fromBase = false;
+    if (!patch && seed) {
+      let sp: Record<string, unknown> = {};
+      try { sp = JSON.parse(seed.payload) as Record<string, unknown>; } catch { sp = {}; }
+      if (typeof sp.seedsBase === "string" && sp.seedsBase && !sp.seedsCopied) {
+        const base = await stopSeedJob(sp.seedsBase, o.shopId, "the film started", false);
+        patch = base ? seedsToTake(base.payload, { filmPrint: o.filmPrint, build: seedBuild(), onDisk: renderHere, except: seedList(sp.redraw) }) : null;
+        fromBase = !!patch;
+      }
+    }
+    if (patch) Object.assign(taken, patch);
+    const places = patch?.ckSeedPrints ? Object.keys(JSON.parse(patch.ckSeedPrints) as Record<string, unknown>) : [];
+    console.log(`[seeds] film ${o.jobId}: ${!seed ? "its board is not this shop's seed job — every place drawn by the film" : places.length ? `takes its board's picture of ${places.length} place(s)${fromBase ? " (kept from the board its waiting redraw was asked from)" : ""} — ${places.map((k) => `"${k.slice(0, 40)}"`).join(", ")}${seed.status === "IN_PROGRESS" ? " (a place still being drawn there is drawn by the film)" : ""}` : "its board's seeds do not fit it (another script's inputs, another deploy, or none drawn) — every place drawn by the film"}`);
+  } catch (e) {
+    console.error(`[seeds] film ${o.jobId}: its board's seeds could not be taken — every place drawn by the film: ${e instanceof Error ? e.message.slice(0, 160) : e}`);
+  }
+  try { const { checkpointJob } = await import("./ugc-ad-pipeline.server"); await checkpointJob(o.jobId, taken); } catch { /* the copy rides in memory; a restart takes it again */ }
+  return taken;
+}
+
+export type SeedsRefusal = "switch-off" | "format" | "base" | "budget" | "redraws";
+/** ASK FOR A BOARD OF SEEDS (the page's drawFilmSeeds — film-seeds.ts). `film` is the payload Generate's action would queue
+ *  the film with (parsed exactly as Generate parses it); `filmPrint` is filmPrintOf(the posted form). A whole board stops
+ *  every earlier board of this shop still waiting or drawing (critique 5a); a REDRAW names its base (this shop's own seed
+ *  job — critique 7) and the places to draw again, and keeps the base's others — copied when it starts (critique 6).
+ *  Refused: the switch is off; not an acted film; a base that is not this shop's; today's places used (admins: no limit);
+ *  a place already drawn again twice for this script. Never the daily film cap — a board is not a film (critique 22).
+ *  ONE ASK AT A TIME PER SHOP (the review of 2026-12-02): the allowance is read, then the job queued — ten asks sent at once
+ *  all read "24 left" and all ten boards were drawn. The app runs as one process (render.yaml: one web service), so a
+ *  chain of promises per shop holds them in line. */
+type SeedsAsk = { shopId: string; film: Record<string, unknown>; filmPrint: string; redraw?: string[]; seedsBase?: string; admin?: boolean };
+type SeedsAnswer = { jobId: string; left: number } | { refused: SeedsRefusal; left?: number };
+const seedAsks = new Map<string, Promise<unknown>>();
+export function queueFilmSeeds(o: SeedsAsk): Promise<SeedsAnswer> {
+  const run = (seedAsks.get(o.shopId) ?? Promise.resolve()).then(() => queueFilmSeedsNow(o));
+  const done = run.catch(() => undefined);
+  seedAsks.set(o.shopId, done);
+  void done.then(() => { if (seedAsks.get(o.shopId) === done) seedAsks.delete(o.shopId); });
+  return run;
+}
+async function queueFilmSeedsNow(o: SeedsAsk): Promise<SeedsAnswer> {
+  if (!filmBoardSeedsOn()) return { refused: "switch-off" };
+  const { filmTemplate } = await import("./film-engine.server");
+  if (o.film.contentType !== "film" || !seedsAllowedFor(filmTemplate(typeof o.film.filmTemplate === "string" ? o.film.filmTemplate : undefined), o.film.filmMode)) return { refused: "format" };
+  // the script's own places, counted here (never a number the page sends)
+  let scenes: Array<Record<string, unknown>> = [];
+  try { const t = typeof o.film.approvedTreatment === "string" ? JSON.parse(o.film.approvedTreatment) : o.film.approvedTreatment; scenes = Array.isArray(t?.scenes) ? t.scenes : []; } catch { scenes = []; }
+  const keys = placeOrder(placeKeys(scenes as SeedScene[], typeof o.film.filmTopic === "string" ? o.film.filmTopic : ""));
+  if (!keys.length) return { refused: "format" };
+  let redraw = [...new Set((o.redraw || []).filter((k) => typeof k === "string" && keys.includes(k)))];
+  let root = "";
+  const since = new Date(Date.now() - SEED_DAY_MS);
+  // (boards ASKED for today, drawn or not — SEED_JOBS_A_DAY (film-seeds.ts); asked before an earlier board is stopped, so
+  //  an ask refused here leaves the board on the page drawing)
+  if (!o.admin && (await db.job.count({ where: { shopId: o.shopId, ...SEED_ROW, createdAt: { gte: since } } })) >= SEED_JOBS_A_DAY) return { refused: "budget", left: 0 };
+  if (o.seedsBase || (o.redraw && o.redraw.length)) {
+    if (!o.seedsBase || !redraw.length) return { refused: "base" };
+    const base = await db.job.findFirst({ where: { id: o.seedsBase, shopId: o.shopId, ...SEED_ROW }, select: { id: true, payload: true } });
+    if (!base) return { refused: "base" };
+    root = seedRootOf(base.payload, base.id);
+  } else {
+    const live = await db.job.findMany({ where: { shopId: o.shopId, ...SEED_ROW, status: { in: ["PENDING", "IN_PROGRESS"] } }, select: { id: true } });
+    for (const j of live) await stopSeedJob(j.id, o.shopId, "a newer board", false);
+  }
+  const rows = await db.job.findMany({ where: { shopId: o.shopId, ...SEED_ROW, createdAt: { gte: since } }, select: { id: true, status: true, payload: true } });
+  const left = seedPlacesLeft(rows, !!o.admin);
+  if (root && !o.admin) {
+    const chain = await db.job.findMany({ where: { shopId: o.shopId, ...SEED_ROW, createdAt: { gte: since }, payload: { contains: `"seedsRoot":${JSON.stringify(root)}` } }, select: { status: true, payload: true } });
+    // (only the place TAPPED refuses the ask — the page sends it first; another place already drawn again twice is left out
+    //  of this one, so one scene at its limit never stops every other scene being redrawn: the review of 2026-12-02)
+    const capped = new Set(redraw.filter((k) => redrawsUsed(chain, root, k) >= SEED_REDRAWS_A_PLACE));
+    if (capped.has(redraw[0])) return { refused: "redraws", left };
+    redraw = redraw.filter((k) => !capped.has(k));
+  }
+  const want = redraw.length || keys.length;
+  if (want > left) return { refused: "budget", left };
+  // (only what the film's pictures are drawn from — testMovieOpts reads no more. Nothing of a checkpoint rides in from a
+  //  request, and nothing of a film's billing or campaign: a board that fails is never a refund nor a campaign's drop)
+  const film = Object.fromEntries(Object.entries(o.film).filter(([k]) => SEED_FILM_FIELDS.includes(k)));
+  const jobId = await enqueueJob(o.shopId, "DRAW_FILM_SEEDS", {
+    ...film,
+    seedPlaces: want,
+    filmPrint: o.filmPrint,
+    seedBuild: seedBuild(),
+    ...(root ? { seedsBase: o.seedsBase, redraw, seedsRoot: root } : {}),
+  });
+  return { jobId, left: left - want };
+}
+/** (the fields of a film's payload a board is drawn from: what testMovieOpts reads, and what says it is an acted film) */
+const SEED_FILM_FIELDS: readonly string[] = ["contentType", "section", "filmTemplate", "filmMode", "filmTopic", "topic", "filmScenes", "approvedTreatment", "approvedFrames", "cast", "filmLockVoices", "filmCastGenders", "filmCaptions", "filmOutfitMode", "dialogueEngine", "filmTrialEngine", "filmAspect", "filmSeries"];
+
+/** WHAT THE BOARD IS TOLD (the page's filmSeedsState — film-seeds.ts → seedsStateOf): this shop's own seed job only. */
+export async function filmSeedsState(jobId: string | null | undefined, shopId: string, admin = false): Promise<FilmSeedsState | null> {
+  if (!jobId || typeof jobId !== "string" || jobId.length > 64) return null;
+  const row = await db.job.findFirst({ where: { id: jobId, shopId, ...SEED_ROW }, select: { id: true, status: true, payload: true } });
+  if (!row) return null;
+  const rows = admin ? [] : await db.job.findMany({ where: { shopId, ...SEED_ROW, createdAt: { gte: new Date(Date.now() - SEED_DAY_MS) } }, select: { id: true, status: true, payload: true } });
+  return seedsStateOf(row.payload, row.status, { buildNow: seedBuild(), jobId: row.id, budgetLeft: seedPlacesLeft(rows, admin) });
+}
+
+/** THE SEED JOB ITSELF (runJob → DRAW_FILM_SEEDS): the film engine's own steps up to each place's picture, and no further
+ *  (film-dialogue.server.ts → generateTestMovie, `seedsOnly`). A redraw first takes its base's other places (critique 6 —
+ *  when it STARTS: the base, in this same lane, has finished by then; one still drawing elsewhere is stopped and waited for). */
+async function drawFilmSeeds(shopId: string, shop: { activePlan: unknown } | null, payload: Record<string, unknown>): Promise<void> {
+  const jobId = typeof payload.__jobId === "string" ? payload.__jobId : "";
+  if (!jobId) return;
+  const { checkpointJob } = await import("./ugc-ad-pipeline.server");
+  if (!filmBoardSeedsOn()) { await checkpointJob(jobId, { seedsNone: "switch-off" }); return; }
+  if (payload.seedsStop) { console.log(`[seeds] ${jobId}: stopped before it began (${String(payload.seedsStopBy || "a newer board")})`); return; }
+  // (ASKED FOR ON ANOTHER BUILD — it waited in line through a deploy, or is picked up again after the restart, or the owner
+  //  changed a picture switch: a seed of another build is never taken (film-seeds.ts → seedsToTake), so every place would
+  //  be drawn, and counted against the member's day, for nothing. Stopped; the board shows "Redraw all". A restart runs this
+  //  from the top, so this one line catches both — the review of 2026-12-02.)
+  if (payload.seedBuild !== seedBuild()) {
+    await checkpointJob(jobId, { seedsStop: true, seedsStopBy: "a new deploy" });
+    console.log(`[seeds] ${jobId}: asked for on another build — nothing drawn`);
+    return;
+  }
+  const { filmTemplate } = await import("./film-engine.server");
+  if (!seedsAllowedFor(filmTemplate(typeof payload.filmTemplate === "string" ? payload.filmTemplate : undefined), payload.filmMode)) { await checkpointJob(jobId, { seedsNone: "not-two" }); return; }
+  try {
+    if (!shop?.activePlan) throw new Error("no plan");
+    const { assertCapability } = await import("./capabilities.server");
+    assertCapability(shop.activePlan as Parameters<typeof assertCapability>[0], "creatorvideo");
+  } catch {
+    await checkpointJob(jobId, { seedsNone: "plan" });
+    return;
+  }
+  const redraw = seedList(payload.redraw);
+  if (typeof payload.seedsBase === "string" && payload.seedsBase && !payload.seedsCopied) {
+    const base = await stopSeedJob(payload.seedsBase, shopId, "a redraw of it began", true);
+    const patch = base ? seedsToTake(base.payload, { filmPrint: typeof payload.filmPrint === "string" ? payload.filmPrint : "", build: typeof payload.seedBuild === "string" ? payload.seedBuild : "", onDisk: renderHere, except: redraw }) : null;
+    const got: Record<string, unknown> = { ...(patch || {}), seedsCopied: true };
+    await checkpointJob(jobId, got);
+    Object.assign(payload, got);
+    console.log(`[seeds] ${jobId}: a redraw of ${redraw.map((k) => `"${k.slice(0, 40)}"`).join(", ")} — ${patch ? "the board's other places kept" : "nothing kept from the board it redraws (another script's inputs or another deploy)"}`);
+  }
+  const { generateTestMovie } = await import("./film-dialogue.server");
+  await generateTestMovie({ ...(await testMovieOpts(shopId, payload)), seedsOnly: true, ...(redraw.length ? { seedsRedraw: redraw } : {}) });
+}
+
 async function runJob(
   type: string,
   shopId: string,
@@ -1311,43 +1580,15 @@ async function runJob(
           // "testprocess" = the hybrid lip-sync pipeline (silent performed shot + cast-voice
           // TTS + sync-3 on the speaker); "testmovie" = the Veo-native path, unchanged.
           const { generateTestMovie } = await import("./film-dialogue.server");
-          filmAssetId = await generateTestMovie({
-            shopId,
-            template: ft,
-            topic: (payload.filmTopic as string) || (payload.topic as string) || "",
-            sceneCount: typeof payload.filmScenes === "number" ? payload.filmScenes : undefined,
-            section: (payload.section as string) || "creator",
-            jobId: payload.__jobId as string | undefined,
-            resume: {
-              ckTreatment: (payload.ckTreatment as string | undefined) ?? (payload.approvedTreatment as string | undefined),
-              ckCastRef: payload.ckCastRef as string | undefined,
-              ckClips: payload.ckClips as string[] | undefined,
-              ckLastStill: payload.ckLastStill as string | undefined,
-              ckPanels: payload.ckPanels as string | undefined,
-              ckMasters: payload.ckMasters as string | undefined,
-              ckCastLooks: payload.ckCastLooks as string | undefined,
-            },
-            // Per-scene storyboard frames the merchant generated + approved in the UI.
-            approvedFrames: payload.approvedFrames as (string | null)[] | undefined,
-            // Locked cast (face + voice per character) the merchant cast in the UI.
-            cast: payload.cast as Array<{ name: string; faceUrl?: string | null; voiceId?: string | null; kind?: "person" | "cartoon" | "monster"; look?: string }> | undefined,
-            // "Lock these voices": re-voice each line with the voice picked for that character.
-            lockVoices: payload.filmLockVoices === true,
-            castGenders: Array.isArray(payload.filmCastGenders) ? (payload.filmCastGenders as Array<{ name: string; gender: "m" | "f" }>) : undefined,
-            // Captions on the finished film: "bold" / "subtitles" (unset = none).
-            captions: typeof payload.filmCaptions === "string" ? payload.filmCaptions : undefined,
-            // THE OUTFIT SWITCH (acted-staging.ts): "keep" their picture's clothes, or "story" — dressed for it
-            outfits: typeof payload.filmOutfitMode === "string" ? payload.filmOutfitMode : undefined,
-            // Swappable renderer: Kling 3 Omni is the DEFAULT (owner A/B win); "veo"
-            // switches to premium Veo 3. Identical pipeline either way.
-            dialogueEngine: payload.dialogueEngine === "veo" ? "veo" : "kling3",
-            // (a cheaper engine on trial — set only for an operator's film: web.film.tsx)
-            trialEngine: typeof payload.filmTrialEngine === "string" ? payload.filmTrialEngine : undefined,
-            // Output shape: 9:16 vertical (default) · 16:9 landscape (YouTube/TV/film) · 1:1.
-            aspect: payload.filmAspect === "16:9" || payload.filmAspect === "1:1" ? payload.filmAspect : "9:16",
-            // NEXT EPISODE: the series it continues (film-series.ts; checked again here)
-            series: (await import("./film-series")).seriesFromPayload(payload.filmSeries),
-          });
+          // THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS): an acted film made from a board whose places were drawn
+          // takes those pictures NOW, when it starts — not when it was queued, so seeds that landed while it waited in line
+          // come too. Copied into ITS OWN payload, here, before its options are built (critique 1: the engine reads the
+          // places and the looks from what it is handed), and into its row (a restart keeps them; `seedsTaken` — never
+          // twice). Only the acted film: never a told, sung or lip-synced one (critique 19). Off: nothing is copied.
+          if (ft !== "testprocess" && seedsAllowedFor(ftLookup(ft), payload.filmMode) && typeof payload.seedsFrom === "string" && payload.seedsFrom && !payload.seedsTaken && filmBoardSeedsOn() && typeof payload.__jobId === "string") {
+            Object.assign(payload, await takeBoardSeeds({ jobId: payload.__jobId, shopId, from: payload.seedsFrom, filmPrint: typeof payload.boardPrint === "string" ? payload.boardPrint : "" }));
+          }
+          filmAssetId = await generateTestMovie(await testMovieOpts(shopId, payload));
         } else if ((payload.filmTemplate as string | undefined) === "avatardialogue") {
           // ISOLATED audio-driven pipeline — locked actors + fixed voices (HeyGen).
           const { generateAvatarDialogue } = await import("./film-dialogue-avatar.server");
@@ -1884,6 +2125,13 @@ async function runJob(
 
     case "DECISIONING_PASS": {
       await runDecisioningPass();
+      break;
+    }
+
+    case "DRAW_FILM_SEEDS": {
+      // AN ACTED FILM'S BOARD (film-seeds.ts): the film's real opening picture of each place, drawn before Generate — the
+      // engine's own steps up to each place's picture, and nothing after (no clip, no voice, no piece).
+      await drawFilmSeeds(shopId, shop, payload);
       break;
     }
 

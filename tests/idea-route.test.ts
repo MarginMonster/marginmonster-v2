@@ -138,7 +138,8 @@ test("THE IDEA, READ (2026-11-26 — \"not routing things properly now\"): the s
   assert.deepEqual(routeFromRead({ genre: "thriller", kids: false, song: false, camera: null, anime: false }, "a train, a newspaper", { ...o, current: "acted", held: true }), { way: "acted", heroId: "thrillerfilm" });
   // the page: read once the member stops typing, never reloading the page, and used only while the box says what was read
   const ui = fs.readFileSync(path.join(root, "app", "routes", "web.film.tsx"), "utf8");
-  assert.ok(ui.includes('const BOARD_INTENTS = new Set(["sketchFilmScenes", "rewriteFilmScene", "readIdea"]);'));
+  // (2026-12-02: with the board's real scene pictures — asked for, and asked after — beside it; film-seeds.ts)
+  assert.ok(ui.includes('const BOARD_INTENTS = new Set(["sketchFilmScenes", "rewriteFilmScene", "readIdea", "drawFilmSeeds", "filmSeedsState"]);'));
   assert.ok(ui.includes('readFetcher.submit({ intent: "readIdea", idea }, { method: "post" }); }, 900);'));
   assert.ok(ui.includes("const ideaRead = readFetcher.data && readFetcher.data.text === idea ? readFetcher.data.read || null : null;"));
   assert.ok(ui.includes("ideaRead ? routeFromRead(ideaRead, topic, routeOpts) : routeIdea(topic, routeOpts);"));

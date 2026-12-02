@@ -27,7 +27,7 @@ import { nameTok } from "./character-prompts.ts";
 
 /** What the board needs of a shot. The page's own Scene has more fields (a music video's `kind`, `singer`);
  *  every function here is generic over them and hands them back untouched. */
-export type FlowScene = { visual: string; caption?: string; where?: string; shot?: string; tone?: string; /** the writer's planned wordless beat (acted-grammar.ts) */ beat?: string; thing?: string; reads?: string; secs?: number };
+export type FlowScene = { visual: string; caption?: string; where?: string; shot?: string; tone?: string; /** the writer's planned wordless beat (acted-grammar.ts) */ beat?: string; thing?: string; reads?: string; secs?: number; /** the film's planned ENDING on its last shot ("blackout" — acted-grammar.ts → buttonOf) */ button?: string };
 
 /** One spoken line, by its place in the flat list. */
 export type FlowBeat = { idx: number; speaker: string; line: string; /** a shot with no line: what is SEEN in it, when the writer planned it as a beat */ seen?: string; /** …and how long a wordless shot runs */ secs?: number };
@@ -35,10 +35,15 @@ export type FlowBeat = { idx: number; speaker: string; line: string; /** a shot 
 /** A wordless shot's length when the writer gave none: an insert is a glance, anything else a breath (acted-staging.ts: SILENT_SHOT_SECONDS). */
 export const WORDLESS_SECONDS = { insert: 3, other: 5 } as const;
 /** What a planned wordless beat shows, in the writer's own words — an insert is its thing (and what it reads); a hold, a
- *  silent close-up or a move is what happens in it. "" for a shot that is not a planned beat. */
+ *  silent close-up or a move is what happens in it. "" for a shot that is not a planned beat.
+ *  THE PLANNED ENDING IS A PLANNED BEAT TOO (the UI audit of 2026-12-02): a horror film's last shot — the reveal — is
+ *  wordless and carries `button` ("blackout") instead of a `beat`, and the board showed only "Seen, not said": the
+ *  scariest shot of the film was the one its maker could not read. A wordless shot with a button says what is seen in
+ *  it, like any planned beat; a shot somebody simply left without a line (no beat, no button) is as it always was. */
 export function seenOf(s: FlowScene): string {
   const beat = (s.beat || "").trim().toLowerCase();
-  if (!["insert", "react", "hold", "move"].includes(beat)) return "";
+  const ending = !!(s.button || "").trim();
+  if (!["insert", "react", "hold", "move"].includes(beat) && !ending) return "";
   const thing = (s.thing || "").replace(/\s+/g, " ").trim();
   const reads = (s.reads || "").replace(/\s+/g, " ").trim();
   const words = beat === "insert" && thing ? `${thing.charAt(0).toUpperCase()}${thing.slice(1)}${reads ? ` — ${reads}` : ""}` : (s.visual || "").replace(/\s+/g, " ").trim();
@@ -73,7 +78,7 @@ export const whereOf = (s: FlowScene, prev: string): string =>
 export function flowOf(scenes: ReadonlyArray<FlowScene> | null | undefined): FlowLoc[] {
   const locs: FlowLoc[] = [];
   let prevWhere = "";
-  (scenes || []).forEach((s, idx) => {
+  (scenes || []).forEach((s, idx, all) => {
     const where = whereOf(s, prevWhere);
     prevWhere = where;
     const shot = (s.shot || "").trim() || WIDE;
@@ -84,7 +89,11 @@ export function flowOf(scenes: ReadonlyArray<FlowScene> | null | undefined): Flo
     if (!ang || ang.shot !== shot) { ang = { shot, beats: [], lastIdx: idx }; loc.angles.push(ang); }
     ang.lastIdx = idx;
     const { speaker, line } = parseBeat(s.caption);
-    const seen = line ? "" : seenOf(s);
+    // (THE FILM'S LAST SHOT with no line and nobody's label on it is its ending whether or not the writer marked it — a
+    //  horror film ends on the blackout either way (acted-grammar.ts → buttonOf), and it is filmed from these words: it says
+    //  what is seen, as a marked one does. A line somebody added and left empty has a label, and stays "Seen, not said".
+    //  The review of 2026-12-02.)
+    const seen = line ? "" : seenOf(idx === all.length - 1 && !speaker && !(s.button || "").trim() ? { ...s, button: "end" } : s);
     // (only a PLANNED beat carries these: a shot somebody simply left without a line is what it always was)
     ang.beats.push({ idx, speaker, line, ...(seen ? { seen, secs: wordlessSeconds(s) } : {}) });
   });

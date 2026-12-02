@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DESK_TYPES, LANES, LANE_LOOKAHEAD, PICTURE_TYPES, RETRY_REST_MS, STORY_MARK, aheadInLine, claimNext, laneOf, laneWhere, lineOrder, resting, storyKindOf, takeTurns, type LaneWhere } from "../app/lib/job-lanes.ts";
+import { DESK_TYPES, LANES, LANE_LOOKAHEAD, PICTURE_TYPES, RETRY_REST_MS, SEED_TYPES, STORY_MARK, aheadInLine, claimNext, laneOf, laneWhere, lineOrder, resting, storyKindOf, takeTurns, type LaneWhere } from "../app/lib/job-lanes.ts";
 import { FFMPEG_TURN_WAIT_MS, TURN_BEAT_MS, asJob, ffmpegTurn, ffmpegTurnAlways, ffmpegTurns, inJob } from "../app/lib/ffmpeg-turn.ts";
 import { queuedJob, queuedKindFits, stageFailureFits, stageJobFits, stageKindFits, stagePieceFits } from "../app/lib/stage-kind.ts";
 import { KEEP_MINUTES, foldSample, memoryNow, oneNumber, statLine } from "../app/lib/memwatch.server.ts";
@@ -35,8 +35,8 @@ const JOB_TYPES = enumBody.split("\n").map((l) => l.trim()).filter((l) => /^[A-Z
 
 test("every kind of job has a lane, and the lists name only kinds that exist", () => {
   assert.ok(JOB_TYPES.length >= 17, `read ${JOB_TYPES.length} job types out of the schema`);
-  for (const t of [...PICTURE_TYPES, ...DESK_TYPES]) assert.ok(JOB_TYPES.includes(t), `${t} is not a job type — the database would refuse the lane's filter`);
-  assert.equal(new Set([...PICTURE_TYPES, ...DESK_TYPES]).size, PICTURE_TYPES.length + DESK_TYPES.length, "no kind is in two lanes");
+  for (const t of [...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES]) assert.ok(JOB_TYPES.includes(t), `${t} is not a job type — the database would refuse the lane's filter`);
+  assert.equal(new Set([...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES]).size, PICTURE_TYPES.length + DESK_TYPES.length + SEED_TYPES.length, "no kind is in two lanes");
   // THE RENDER LANE IS WHAT IS LEFT. Pinned by name: a new kind of job lands here by default, and this
   // list failing is the moment to decide whether it really encodes video.
   const render = JOB_TYPES.filter((t) => laneOf(t) === "render").sort();
@@ -48,7 +48,11 @@ test("every kind of job has a lane, and the lists name only kinds that exist", (
   assert.equal(laneOf("GENERATE_BRAND_PROFILE"), "desk");
   assert.equal(laneOf("SEND_WELCOME"), "desk");
   assert.equal(laneOf("SOMETHING_NOBODY_LISTED"), "render", "the careful lane is the default");
-  assert.deepEqual([...LANES], ["render", "story", "picture", "desk"]);
+  // (an acted film's board of seeds runs in a lane of its own — film-seeds.ts, 2026-12-02: never behind a film, never in front
+  //  of a member's picture)
+  assert.equal(laneOf("DRAW_FILM_SEEDS"), "seeds");
+  assert.deepEqual([...SEED_TYPES], ["DRAW_FILM_SEEDS"]);
+  assert.deepEqual([...LANES], ["render", "story", "picture", "desk", "seeds"]);
 });
 
 /** What the database does with a lane's filter, done here: type (a name, a list, or "not in" a list), the
@@ -65,8 +69,9 @@ function selects(where: LaneWhere, job: { type: string; payload?: string | null 
 test("a lane's filter selects its own jobs — every job by exactly one lane", () => {
   assert.deepEqual(laneWhere("picture"), { type: { in: [...PICTURE_TYPES] } });
   assert.deepEqual(laneWhere("desk"), { type: { in: [...DESK_TYPES] } });
+  assert.deepEqual(laneWhere("seeds"), { type: { in: [...SEED_TYPES] } });
   assert.deepEqual(laneWhere("story"), { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } });
-  assert.deepEqual(laneWhere("render"), { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES] }, NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } });
+  assert.deepEqual(laneWhere("render"), { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES] }, NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } });
   const story = JSON.stringify({ section: "creator", contentType: "film", filmMode: "narrated", filmTemplate: "horror", __lane: "story" });
   const film = JSON.stringify({ section: "creator", contentType: "film", filmTemplate: "horror" });
   // every kind of job, with a film's payload, with a story's, and with none: one lane each, and the one laneOf names

@@ -137,6 +137,9 @@ import { revealFacing, revealFacingOn, type CropRead } from "./acted-picture";
 // (…and the writer's half of the round, called here — acted-grammar.ts: whose close-up it is (2), whose words restyle whose
 //  hair (4), the stretch alone from its own first moment (6), the script's own figure (7))
 import { heldOwnWords, namedFigureOn, reactSubjectOn, restyleScopeOn, soloRunOwn, subjectFirst } from "./acted-grammar";
+// THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS): a board's seed job runs THESE steps up to each place's picture and
+// stops (`seedsOnly`); a film made from that board takes its pictures and checks each against its script (placeFor, below)
+import { OWN_RENDER, drawnAsPrint, enginePlaceWheres, filmBoardSeedsOn, placeKeyOf, placePrint, seedHash, seedPrintsOf, type SeedPrint } from "./film-seeds";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 /** WHERE A STOCK PORTRAIT'S HEAD IS (acted-picture.ts → FACE_BOX_ASK), read once per process for a portrait that is not
@@ -834,7 +837,12 @@ export async function generateTestMovie(opts: {
   sceneCount?: number;
   section?: string;
   jobId?: string;
-  resume?: { ckTreatment?: string; ckCastRef?: string; ckClips?: string[]; ckLastStill?: string; ckPanels?: string; ckSideShot?: string; ckMasters?: string; ckCastLooks?: string; /** what each finished shot was (below → ShotKept) — read from the job's own row when the worker does not hand it over */ ckShots?: string; /** each picture of a change done to a place (below — S12) — read from the job's own row when the worker does not hand it over */ ckChanges?: string; /** the film's thing's portrait, and each sighting's picture (below) — read from the job's own row when the worker does not hand them over */ ckThreat?: string; ckSightings?: string };
+  resume?: { ckTreatment?: string; ckCastRef?: string; ckClips?: string[]; ckLastStill?: string; ckPanels?: string; ckSideShot?: string; ckMasters?: string; ckCastLooks?: string; /** THE BOARD'S SEEDS (film-seeds.ts): each place's print as the board drew it — a film made from a board checks its places against these (placeFor) */ ckSeedPrints?: string; /** …and the faces the story invented, as the board's first place showed them (/renders addresses) */ ckFirstFaces?: string; /** what each finished shot was (below → ShotKept) — read from the job's own row when the worker does not hand it over */ ckShots?: string; /** each picture of a change done to a place (below — S12) — read from the job's own row when the worker does not hand it over */ ckChanges?: string; /** the film's thing's portrait, and each sighting's picture (below) — read from the job's own row when the worker does not hand them over */ ckThreat?: string; ckSightings?: string };
+  /** THE BOARD'S SEEDS (film-seeds.ts — the DRAW_FILM_SEEDS job): run this film's own steps up to each place's picture, in
+   *  the film's order, and stop there — no clip, no voice, no piece. Returns "". */
+  seedsOnly?: boolean;
+  /** …a REDRAW: only these places (engine place keys) are drawn; the others came from the board it redraws */
+  seedsRedraw?: string[];
   /** Per-scene APPROVED storyboard frames (relative /renders URLs), index-aligned
    *  with the treatment's scenes. A present entry overrides the auto-seed/chain for
    *  that scene so it lands exactly as the merchant staged it. */
@@ -902,8 +910,23 @@ export async function generateTestMovie(opts: {
   const alive = () => ckpt({ ckBeat: Date.now() });
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   const abs = (u: string | null | undefined): string | undefined => (u ? (u.startsWith("http") ? u : `${base}${u}`) : undefined);
+  // THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS). `fromBoard`: this run is a board's seed job (`seedsOnly`), or a
+  // film that took a board's seeds when it started (their prints ride in `ckSeedPrints` — still checked after a restart,
+  // whatever the switch says by then). Neither — every film not made from a board — and nothing below changes.
+  const fromBoard = (!!opts.seedsOnly && filmBoardSeedsOn()) || !!resume.ckSeedPrints;
+  /** a seed job told to stop (a newer board, or its film has started): asked before each paid step, never in a film */
+  const seedsStopped = async (): Promise<boolean> => {
+    if (!opts.seedsOnly || !jobId) return false;
+    try {
+      const row = await db.job.findUnique({ where: { id: jobId }, select: { payload: true } });
+      if ((JSON.parse(row?.payload || "{}") as Record<string, unknown>).seedsStop) { console.log(`[seeds] ${jobId}: told to stop — nothing more is drawn`); return true; }
+    } catch { /* not readable: carry on */ }
+    return false;
+  };
 
   // 1) SCRIPT — dialogue beats (caption = "NAME: line"). Approved words win.
+  // (a board's seeds are drawn from the script on the page, never one written here: with none, nothing is drawn)
+  if (opts.seedsOnly && !resume.ckTreatment && !opts.treatment?.scenes?.length) { await ckpt({ seedsNone: "no-script" }); return ""; }
   let treatment: FilmTreatment;
   if (resume.ckTreatment) treatment = JSON.parse(resume.ckTreatment);
   else if (opts.treatment && opts.treatment.scenes?.length) treatment = opts.treatment;
@@ -918,6 +941,8 @@ export async function generateTestMovie(opts: {
   const want = filmShots(tmpl.key, false, opts.sceneCount ?? treatment.scenes.length);
   treatment.scenes = treatment.scenes.slice(0, want);
   await ckpt({ ckTreatment: JSON.stringify(treatment) });
+  // (a seed job stopped before it began draws nothing — critique 5a: not the wardrobe, not the anime drawings, not the figure)
+  if (await seedsStopped()) return "";
 
   // Locked cast (faces + voices) the merchant cast in the UI — drives per-shot
   // identity conditioning and the Veo voice pin.
@@ -1020,6 +1045,8 @@ export async function generateTestMovie(opts: {
       return !/^\s*no\b/i.test(v || "");
     } catch { return true; }
   };
+  // (a seed job told to stop meanwhile: the paid drawings of our actors are not begun — critique 5a)
+  if (drawn && (await seedsStopped())) return "";
   if (drawn) {
     for (const c of castActors) {
       const k = nameKey(c.name);
@@ -1102,7 +1129,8 @@ export async function generateTestMovie(opts: {
   // 2) CAST REFERENCE still (photoreal) — establishes the characters' look; the
   //    first scene seeds from it, then the chain carries continuity.
   let castRefAbs = abs(resume.ckCastRef);
-  if (!castRefAbs && castBible) {
+  // (a board's seed job never draws it: only a film that is not two to a place ever uses it, and that film has no seeds)
+  if (!castRefAbs && castBible && !opts.seedsOnly) {
     try {
       const ref = await renderCreativeSeed(`${tmpl.sceneHint}. A ${drawn ? "hand-drawn 2D anime" : cartoon ? "bright, glossy 3D-animated cartoon" : "photorealistic cinematic"} group shot of the characters together in the scene, clear faces. ${castBible}`, aspect);
       if (ref) { await ckpt({ ckCastRef: ref }); castRefAbs = abs(ref); }
@@ -1189,7 +1217,20 @@ export async function generateTestMovie(opts: {
       if (r.status === 0 && fs.existsSync(path.join(RENDERS(), name))) firstFaces[k] = abs(`/renders/${name}`) || "";
     }
     if (Object.keys(firstFaces).length) console.log(`[testmovie] the two as the film first showed them — cut from its first master: ${Object.keys(firstFaces).join(", ")}`);
+    // (A BOARD'S SEED JOB keeps them — as /renders addresses (critique 20) — so the film made from its board, and a redraw of
+    //  its first place, show the faces its seeds show: film-seeds.ts → SEED_KEYS)
+    if (opts.seedsOnly && Object.keys(firstFaces).length) await ckpt({ ckFirstFaces: JSON.stringify(Object.fromEntries(Object.entries(firstFaces).map(([k, v]) => [k, base && v.startsWith(base) ? v.slice(base.length) : v]))) });
   };
+  // THE FACES A BOARD'S SEEDS SHOWED (film-seeds.ts): a film made from a board — or a redraw of one — has its first place's
+  // picture already, so nothing above ever cuts them; they come with the seeds, each one still a file of ours on this disk.
+  // (Read here, from what the worker hands over — never through keptOnJob, which is not there yet: critique 1.)
+  if (fromBoard && resume.ckFirstFaces) {
+    try {
+      const r = JSON.parse(resume.ckFirstFaces) as Record<string, unknown>;
+      for (const [k, v] of Object.entries(r && typeof r === "object" ? r : {})) if (typeof v === "string" && OWN_RENDER.test(v) && fs.existsSync(path.join(RENDERS(), path.basename(v)))) firstFaces[k] = abs(v) || "";
+      if (Object.keys(firstFaces).length) console.log(`[testmovie] the two as the board's seeds showed them: ${Object.keys(firstFaces).join(", ")}`);
+    } catch { /* cut again from the first place, as any film */ }
+  }
   const cleanSetting = (s: string) => (((s || "").split(/[.;]/)[0] || "")
     .replace(/\b(two[- ]?shot|wide shot|close[- ]?up|medium shot|over[- ]the[- ]shoulder|establishing|shot)\b/gi, "")
     .replace(/^\s*(across|of)\s+/i, "a ").replace(/\s+/g, " ").trim().slice(0, 130) || "a cinematic interior");
@@ -1538,6 +1579,12 @@ export async function generateTestMovie(opts: {
   const quietOn = grammar.on && !cartoon && !sing;
   let postureScene = "";
   let postureGate = false;
+  /** THE PLACES A PLACE'S PICTURE MAY TAKE AFTER — the hair it is held to (firstPlace), the two it is carried from
+   *  (carryFrom), the clothes a one-person place wears (soloMasterFor → before): every other place that has a picture, as
+   *  always. With a board's seeds (fromBoard) every place may have its picture before the film begins, so only the places
+   *  BEFORE it in the film's order count — a seed drawn again never takes after a later place (critique 18). A film drawn
+   *  shot by shot has pictures only of earlier places: the same answer. */
+  const placesBefore = (locKey: string): string[] => (fromBoard ? locOrder.slice(0, Math.max(0, locOrder.indexOf(locKey))) : locOrder.filter((k) => k !== locKey));
   const masterFor = async (locKey: string, where: string, roomRef?: string, action?: string, thingIn?: boolean): Promise<Master | undefined> => {
     if (!isTwoHander) return undefined;
     // (A PLACE WHERE ONE OF THE TWO IS ALONE has a ONE-person picture — soloMasterFor, below; one that will not come, or
@@ -1551,6 +1598,8 @@ export async function generateTestMovie(opts: {
     if (soloBy[locKey]) {
       const solo = await soloMasterFor(locKey, where, action);
       if (solo) return solo;
+      // (…a seed job that left it because it was told to stop does not go on to draw the two there instead)
+      if (opts.seedsOnly && (await seedsStopped())) return undefined;
       console.error(`[testmovie] solo place "${locKey.slice(0, 40)}": its one-person picture did not come — the place is drawn with the two, as before`);
       delete soloBy[locKey];
     }
@@ -1571,7 +1620,7 @@ export async function generateTestMovie(opts: {
     //  LATER place's picture is looked at against the film's FIRST: `firstPlace`, below)
     const hairSaid = hairNoteFor(spkA, spkB);
     if (hairSaid) action = [action, hairSaid].filter(Boolean).join(" ");
-    const firstPlace = hairSaid ? locOrder.filter((k) => k !== locKey).map((k) => masters[k]).find((m) => !!m?.url) : undefined;
+    const firstPlace = hairSaid ? placesBefore(locKey).map((k) => masters[k]).find((m) => !!m?.url) : undefined;
     // The master two-shot is the WHOLE film's seed — nano-banana occasionally returns null,
     // which hard-killed the render with "no seed frame". Retry a few times before giving up.
     // …and a master that doesn't LOOK like the people who were cast is the wrong film from its first
@@ -1662,7 +1711,7 @@ export async function generateTestMovie(opts: {
     const placeCarry = postureOn && placeCarryOn() && !castHasCreature && !creatureNamed(spkA) && !creatureNamed(spkB) && !!faceA && !!faceB;
     const pairKeys = [firstName(spkA), firstName(spkB)].sort().join("|");
     const carryFrom: Master | undefined = placeCarry && !roomRef
-      ? locOrder.filter((k) => k !== locKey).map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join("|") === pairKeys)
+      ? placesBefore(locKey).map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join("|") === pairKeys)
       : undefined;
     if (carryFrom) console.log(`[testmovie] "${locKey.slice(0, 40)}" — drawn with the film's first place's picture as the reference of the two (the same faces, the same clothes, now here)`);
     /** a picture drawn from `refs` on the place two-shot's OWN ladder (removeLetterbox; the one clothed look) — null: none
@@ -1707,6 +1756,9 @@ export async function generateTestMovie(opts: {
     let heldWrong = false;
     // (a DRAWN film gets a fourth try: its opening picture stood Mei with her back to us after two looks — "The Hour She Named")
     for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {
+      // (THE BOARD'S SEEDS: a seed job told to stop — its film has started, and waited its while for this place — leaves the
+      //  place at its next try; the film draws it, and it is never drawn twice. Never in a film: only a seed job asks.)
+      if (opts.seedsOnly && attempt > 0 && (await seedsStopped())) return undefined;
       // (a picture that came back with somebody on the floor is drawn again with both on their feet: `floored`)
       // (its type said: whether this try is drawn from the first place's picture turns on it — the checker cannot follow it round)
       const staging: ActedStaging | undefined = attempt === 2 && !url ? undefined : floored && dealt === "levels" ? "depth" : dealt;
@@ -1898,13 +1950,15 @@ export async function generateTestMovie(opts: {
   // Per-scene LOCATION + ANGLE, and the transition that opens each beat. `where` defaults to
   // the prior beat's location (else the opening visual); `shot` defaults to the wide two-shot.
   const scenesArr = treatment.scenes;
-  const whereAt: string[] = [];
+  // (THE PLACE RULE lives in ONE file — film-seeds.ts → enginePlaceWheres, placeKeyOf — so the board looks each place's seed
+  //  up by exactly the key the film draws it under: its own `where`, else the shot before it's, else the first shot's
+  //  visual or the idea; lower-cased, spaces collapsed, 60 characters. The same words as ever, moved, not changed.)
+  const whereAt: string[] = enginePlaceWheres(scenesArr, opts.topic);
   const shotAt: string[] = [];
   for (let i = 0; i < scenesArr.length; i++) {
-    whereAt[i] = (scenesArr[i].where || "").trim() || (i > 0 ? whereAt[i - 1] : ((scenesArr[0]?.visual || opts.topic || "a cinematic interior")));
     shotAt[i] = (scenesArr[i].shot || "").trim() || "wide two-shot";
   }
-  const locKeyAt = (i: number) => whereAt[i].toLowerCase().replace(/\s+/g, " ").trim().slice(0, 60) || "loc";
+  const locKeyAt = (i: number) => placeKeyOf(whereAt[i]);
   const transitionAt = (i: number): "location" | "angle" | "continue" => {
     if (i === 0) return "location";
     if (locKeyAt(i) !== locKeyAt(i - 1)) return "location";
@@ -1934,6 +1988,13 @@ export async function generateTestMovie(opts: {
   } else if (allSpeakers.length > 2) {
     // (the old path, said out loud: it used to happen without a word)
     console.error(`[testmovie] CAST — ${allSpeakers.length} people speak (${allSpeakers.join(", ")}) and they could not be put two to a place: this film is made as ONE chained take, with no picture of its places`);
+  }
+  // (a board's seed job for a film that is not two to a place stops here, before any more is read or drawn: such a film has
+  //  no place pictures at all — the board stays plain, and promises nothing: film-seeds.ts → sheetSeed)
+  if (opts.seedsOnly && !isTwoHander) {
+    console.log(`[seeds] ${jobId}: not a film of two to a place — it has no place pictures, so the board stays plain`);
+    await ckpt({ seedsNone: "not-two" });
+    return "";
   }
 
   // THE STAGING (acted-staging.ts). The owner, 2026-11-24, of a Horror Film made on the live site: "Unrealistic
@@ -2169,7 +2230,8 @@ export async function generateTestMovie(opts: {
   };
   const revoiceJobs: Promise<void>[] = [];
   // start learning any new voices right away (a first-time voice takes ~6 minutes)
-  for (let i = 0; i < treatment.scenes.length; i++) { const v = clipVoiceAt(i); if (v) void voiceModelFor(v); }
+  // (…never for a board's seed job: it makes no clip — the film made from it starts them)
+  if (!opts.seedsOnly) for (let i = 0; i < treatment.scenes.length; i++) { const v = clipVoiceAt(i); if (v) void voiceModelFor(v); }
 
   // Per-shot render inputs recorded for the section editor's Phase-3 regenerate (each shot's
   // seed + clip prompt + duration). For clips restored from a resume: what was kept of them (`ckShots`, above).
@@ -2268,6 +2330,10 @@ export async function generateTestMovie(opts: {
   // drawn, and then took ITS two for the faces. The first place's master is checkpointed; they are cut from it again.
   if (clips.length && masters[locKeyAt(0)]?.url) {
     try { await cutFirstFaces(masters[locKeyAt(0)]); } catch (e) { console.error(`[testmovie] the first faces could not be cut again after a restart — each new place draws the two from words: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  } else if (fromBoard && masters[locKeyAt(0)]?.url) {
+    // (…and A FILM MADE FROM A BOARD, before its first shot: its first place's picture came with the seeds and is never drawn
+    //  here, so the faces the story invented are cut from it now — unless they came with the seeds too)
+    try { await cutFirstFaces(masters[locKeyAt(0)]); } catch (e) { console.error(`[testmovie] the first faces could not be cut from the board's first place — each new place draws the two from words: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
   }
   let sinceAnchor = clips.length; // resume-safe-ish: force an early re-anchor after a restart
   // What changes a picture or a clip today rides the one switch the staging does (ACTED_STAGING=off: every
@@ -2396,6 +2462,8 @@ export async function generateTestMovie(opts: {
         //  then cut to itself by one read of where it is. A creature keeps its own recipe's plain dark wall. ACTED_FIGURE_PLAIN=off: as before.)
         const portraitAsk = plain ? figurePortrait(own.entry, tmpl.sceneHint) : threatPortrait(own.entry, tmpl.sceneHint);
         const onNothing = figurePlainOn() && !/this ONE creature alone/.test(portraitAsk);
+        // (a seed job told to stop meanwhile: the figure's portrait is not drawn — critique 5a)
+        if (!kept && (await seedsStopped())) return "";
         for (const model of kept ? [] : STORY_LADDER) {
           try {
             const drawn = await persistRemote(await repRun(model, storyPictureInput(model, { prompt: onNothing ? onPlainBackdrop(portraitAsk) : portraitAsk, refs: [], aspect: PORTRAIT_ASPECT }), 150_000), "jpg");
@@ -2716,7 +2784,8 @@ export async function generateTestMovie(opts: {
     const moment = String(action || "");
     const face = faceFor(who);
     // (what they wear: the film's latest picture of the two — its side of it is theirs)
-    const before = [...locOrder].reverse().map((k) => masters[k]).find((m) => !!m?.url);
+    // (…of a place BEFORE this one when the places came from a board — placesBefore, critique 18)
+    const before = [...(fromBoard ? placesBefore(locKey) : locOrder)].reverse().map((k) => masters[k]).find((m) => !!m?.url);
     const seen = threat ? figureIn(moment, { speakers: [spkA, spkB], cast: thingCast, names: peopleNames }) : null;
     const thingIn = !!threat && ((!!seen && isTheThing(seen.entry, seen.who)) || (!!lineName(threat.entry) && moment.toLowerCase().includes(lineName(threat.entry))));
     const refs = [face, before ? abs(before.url) : undefined, thingIn && threat ? abs(threat.img) || threat.img : undefined].filter((u): u is string => !!u);
@@ -2738,6 +2807,8 @@ export async function generateTestMovie(opts: {
     let soloSay = "";
     let soloFirst: { pic: string; misses: number } | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
+      // (a seed job told to stop leaves the place at its next try — as masterFor's tries do; never in a film)
+      if (opts.seedsOnly && attempt > 0 && (await seedsStopped())) return undefined;
       let pic = "";
       for (const model of STORY_LADDER) {
         try { const made = await removeLetterbox(await persistRemote(await repRun(model, storyPictureInput(model, { prompt: soloSay ? `${soloSay} ${prompt}` : prompt, refs, aspect }), 180_000), "jpg")); pic = made ? (await clothedOrDropped(made, aspect)) || "" : ""; }
@@ -2842,6 +2913,138 @@ export async function generateTestMovie(opts: {
     }
     if (filmVoices.size) console.log(`[testmovie] voices — ${[...filmVoices.values()].map((s) => s.trim()).join(" | ").slice(0, 900)}`);
   }
+  /* THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS): each place's print as a board drew it (`ckSeedPrints`), read once;
+   * {} for every film not made from a board. */
+  const boardPrints: Record<string, SeedPrint> = fromBoard ? seedPrintsOf(resume.ckSeedPrints) : {};
+  /** WHAT PLACE k's PICTURE IS DRAWN FROM, NOW (fromBoard only — at the place's first shot): its own words (placePrint: what
+   *  the board shows a seed as stale by) and what this film draws it AS (drawnAsPrint: the two or one alone and who, the
+   *  thing bound in, its first place, the reveal's place, a room, the scene) — critique 9: the decisions a place's words do
+   *  not show (which place is the one-person place, a place's two in a film of four, whose figure) are this film's own. */
+  const seedPrintAt = (i: number, k: string, lastReveal: boolean, tr: string): SeedPrint => {
+    const solo = !!soloBy[k];
+    const at = masterSceneAt(i);
+    return {
+      words: placePrint(scenesArr, k, { topic: opts.topic, solo }),
+      drawn: drawnAsPrint({
+        solo: solo ? soloBy[k] : null,
+        pair: [spkA, spkB],
+        thing: solo || thingInMaster(i, lastReveal) ? (threat ? `${threat.from}:${threat.entry}:${seedHash(threat.img)}` : "in view") : "",
+        first: locOrder[0] === k,
+        reveal: lastReveal && tr === "location",
+        room: (i === 0 && !!approvedFrames[0]) || !!roomFor(k),
+        scene: at < 0 ? "" : scenesArr[at]?.visual || "",
+      }),
+      ...(solo ? { solo: true } : {}),
+    };
+  };
+  /* THE PICTURE OF SHOT i's PLACE — ONE piece of code for the film and for its board (film-seeds.ts). How the shot is cut
+   * into (tr), whether it is the reveal (lastReveal), whether the film's thing is in view in the place's first scene, the
+   * scene its picture is drawn from, how its people are held up, what else the place has in it — and then masterFor, which
+   * draws the picture the first time and hands it back every time after. The film calls it for every shot (the loop below);
+   * a board's seed job calls it for each place's first shot, in the film's order, and stops (`seedsOnly`, below). Moved here
+   * whole from the top of the shot loop on 2026-12-02 — not a word of it changed; what is new is marked THE BOARD'S SEEDS. */
+  const placeFor = async (i: number): Promise<{ tr: "location" | "angle" | "continue"; lastReveal: boolean; master: Master | undefined; print: SeedPrint | null }> => {
+    const scene = treatment.scenes[i];
+    const tr = transitionAt(i);
+    // (THE LAST SHOT THAT IS THE REVEAL: a horror film's, always; any other genre's when it ends on its figure — above)
+    const lastReveal = staged && (horror || endsOnFigure) && i > 0 && i === treatment.scenes.length - 1 && !!eventAt(i);
+    // THE BOARD'S SEEDS — A SEED THAT NO LONGER FITS IS DROPPED (a film made from a board; the place's first shot). Its print
+    // is put beside what this film would draw the place from now: different — its words were edited, its two or its one
+    // alone changed, the thing, the reveal, the scene — and the board's picture, its one-person picture and its print go
+    // together, in ONE checkpoint (critique 3: a restart never brings it back), and the place is drawn again just below, in
+    // the staging it was dealt. A print whose picture did not come with the seeds goes too: what the film draws there
+    // itself is then trusted, as every picture a film draws is. The same: the board's picture is the place's picture.
+    const placeKey = locKeyAt(i);
+    const firstHere = (locFirst.get(placeKey) ?? i) === i;
+    const print = fromBoard && firstHere ? seedPrintAt(i, placeKey, lastReveal, tr) : null;
+    if (print && !opts.seedsOnly && boardPrints[placeKey]) {
+      const was = boardPrints[placeKey];
+      const pic = !!(masters[placeKey]?.url || soloMasters[placeKey]?.url);
+      if (!pic || was.words !== print.words || was.drawn !== print.drawn) {
+        delete boardPrints[placeKey];
+        if (pic) { delete masters[placeKey]; delete soloMasters[placeKey]; }
+        // (…and its STAGING DEALT AGAIN from its words as they are now: it was dealt, before the shots, as the seed's picture
+        //  was drawn — a corridor drawn walking stayed walking after its words were edited to two standing apart, and a place
+        //  dealt two levels kept somebody sitting where there is now nothing to sit on. Its neighbours keep theirs. The review
+        //  of 2026-12-02; a film made from a board only — this whole check is.)
+        if (pic && stagingAt.size) {
+          try {
+            const n = locOrder.indexOf(placeKey);
+            const d = dealStagings(locOrder.map((k, m) => { const f = locFirst.get(k) ?? 0; return { where: whereAt[f], scene: scenesArr[masterSceneAt(f)]?.visual || "", ...(m === n ? (approvedFrames[f] ? { has: null } : {}) : { has: stagingAt.get(k) ?? null }) }; }), { aspect, upright: postureOn })[n] ?? null;
+            stagingAt.set(placeKey, drawn && d === "levels" ? "depth" : d);
+          } catch { /* the staging it was dealt */ }
+        }
+        await ckpt({ ckMasters: JSON.stringify(masters), ckSoloMasters: JSON.stringify(soloMasters), ckSeedPrints: JSON.stringify(boardPrints) });
+        console.log(`[seeds] "${placeKey.slice(0, 40)}" — ${!pic ? "no picture of it came with the board: drawn by the film" : `the board's picture no longer fits ${was.words !== print.words ? "the place's own words" : "what the film draws there now (who is in it, the thing, the reveal, a room or the scene it is drawn from)"}: drawn again`}`);
+      } else console.log(`[seeds] "${placeKey.slice(0, 40)}" — the board's picture IS this place's picture (taken as it was shown; nothing drawn)`);
+    }
+    // the master of a location is drawn from the first scene set there: that scene's picture says what the shot shows
+    // — EXCEPT a horror film's last shot in a place of its own: that place is drawn with only the two in it, and the
+    // thing is added to it by THE REVEAL below. (Drawn from the scene's words, the boy's parents' bedroom came with
+    // the werewolf already in it, half out of the wall — the owner: "what the fuck is that plot?", 2026-11-24.)
+    // (…and where that first scene has the film's THING in view, its own picture rides along: thingInMaster)
+    const thingHere = !masters[locKeyAt(i)]?.url && thingInMaster(i, lastReveal);
+    // (…and a place whose first shot is an INSERT — "an empty bed, nobody in the frame" — is drawn from the first shot
+    //  there that is NOT one: the picture of a place is the picture of its two, and an insert's words have nobody in them.
+    //  With no such shot the place is drawn from its WHERE alone.)
+    const masterAt = masterSceneAt(i);
+    const masterWords = masterAt < 0 ? undefined : treatment.scenes[masterAt]?.visual;
+    uprightNow = castHasCreature ? "" : uprightNote(masterWords, treatment.scenes.filter((_, j) => j !== i && j !== masterAt && locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));
+    // (the posture note and its look, for the place about to be drawn: its picture's own scene, and every word of the place)
+    postureScene = masterWords || "";
+    postureGate = postureOn && !castHasCreature && !storyIsLow(whereAt[i], ...treatment.scenes.filter((_, j) => locKeyAt(j) === locKeyAt(i)).map((s) => s.visual))
+      // (…nor when its words have somebody sitting or lying ON THE GROUND — a campfire, a body on the floor: the story said so)
+      && !storyOnGround(whereAt[i], ...treatment.scenes.filter((_, j) => locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));
+    // (…and what ELSE the place has in it that its picture's own shot does not name — the fifth film's review: the ANIMAL a
+    //  later shot there shows, where it is (item H: MEI talked to a dog that was in no picture — acted-grammar.ts →
+    //  alsoInPlace), and on a staircase, that whoever is on it is upright (item K — stairsNote). Said only to a picture about
+    //  to be drawn, in a film with the beats.)
+    placeAlsoNow = beatsOn && !masters[locKeyAt(i)]?.url && masterAt >= 0
+      ? [alsoInPlace({ visuals: scenesArr.map((s) => s.visual), places: scenesArr.map((_, j) => locKeyAt(j)), at: masterAt, names: [spkA, spkB, ...peopleNames] }), drawn || castHasCreature ? "" : stairsNote(whereAt[i], masterWords)].filter(Boolean).join(" ")
+      : "";
+    if (placeAlsoNow && !(lastReveal && tr === "location")) console.log(`[testmovie] "${locKeyAt(i).slice(0, 40)}" — its picture is also told: ${placeAlsoNow.slice(0, 200)}`);
+    const master = await masterFor(locKeyAt(i), whereAt[i], i === 0 ? abs(approvedFrames[0]) : undefined, (lastReveal && tr === "location") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);
+    if (thingHere && master?.url && !firstShown) firstShown = { url: master.url, words: scene.visual || "" };
+    // (THE BOARD'S SEEDS — critique 2: a place whose picture came from the board was not drawn here, so the line above never
+    //  saw the thing in it; the picture that first showed the thing is that seed all the same — the fallback the sightings
+    //  and the reveal are drawn from when the thing has no portrait)
+    if (fromBoard && !thingHere && firstHere && master?.url && !firstShown && thingInMaster(i, lastReveal)) firstShown = { url: master.url, words: scene.visual || "" };
+    return { tr, lastReveal, master, print };
+  };
+  /* THE BOARD'S SEED JOB ENDS HERE (film-seeds.ts — DRAW_FILM_SEEDS, `seedsOnly`). Every place's picture, in the film's own
+   * order and one after another (a later place is drawn from the first one's two; a one-person place wears what the place
+   * before it wears), through placeFor — the same lines the film runs — each kept on the job's row the moment it lands,
+   * with its print. A redraw draws only its own places (the board's others were copied in when it began). Told to stop —
+   * a newer board, or the film has started — it stops before the next place. Then nothing more: no clip, no voice, no
+   * piece. A film that is not two to a place has no place pictures: the board stays plain. */
+  if (opts.seedsOnly) {
+    if (!isTwoHander) {
+      console.log(`[seeds] ${jobId}: not a film of two to a place — it has no place pictures, so the board stays plain`);
+      await ckpt({ seedsNone: "not-two" });
+      return "";
+    }
+    const only = opts.seedsRedraw?.length ? new Set(opts.seedsRedraw) : null;
+    // (what THIS job drew — the member's allowance counts it, never a place copied in: film-seeds.ts → seedPlacesUsed)
+    let drew: string[] = [];
+    try { const r = JSON.parse((await keptOnJob("ckSeedDrawn")) ?? "[]"); if (Array.isArray(r)) drew = r.filter((x): x is string => typeof x === "string"); } catch { /* none yet */ }
+    for (const k of locOrder) {
+      if (only && !only.has(k)) continue;
+      if (await seedsStopped()) break;
+      const i = locFirst.get(k) ?? 0;
+      // (TWO TO A PLACE: the two of THIS place — as the shot loop sets them)
+      if (pairMode) [spkA, spkB] = pairAt(i)!;
+      const had = !!(masters[k]?.url || soloMasters[k]?.url);
+      await ckpt({ seedsAt: k });
+      const { master, print } = await placeFor(i);
+      if (!master?.url || !print) { console.log(`[seeds] "${k.slice(0, 40)}" — its picture did not come: it is drawn when the film is made`); continue; }
+      boardPrints[k] = print;
+      if (!had && !drew.includes(k)) drew.push(k);
+      await ckpt({ ckSeedPrints: JSON.stringify(boardPrints), ckSeedDrawn: JSON.stringify(drew) });
+      console.log(`[seeds] "${k.slice(0, 40)}" — ${had ? "already drawn" : "drawn"}${soloMasters[k]?.url ? ` (${soloBy[k]} alone)` : ""}: ${master.url}`);
+    }
+    await ckpt({ seedsAt: undefined });
+    return "";
+  }
   for (let i = clips.length; i < treatment.scenes.length; i++) {
     const scene = treatment.scenes[i];
     // (TWO TO A PLACE: the two of THIS shot's place — above)
@@ -2905,36 +3108,9 @@ export async function generateTestMovie(opts: {
     //    continues exactly where the last ended and the 0.18s crossfade is invisible.
     // The merchant's APPROVED storyboard frame always wins. A flat treatment is one
     // location of "continue" beats → beat 0 = master, the rest chain (validated behaviour).
-    const tr = transitionAt(i);
-    // (THE LAST SHOT THAT IS THE REVEAL: a horror film's, always; any other genre's when it ends on its figure — above)
-    const lastReveal = staged && (horror || endsOnFigure) && i > 0 && i === treatment.scenes.length - 1 && !!eventAt(i);
-    // the master of a location is drawn from the first scene set there: that scene's picture says what the shot shows
-    // — EXCEPT a horror film's last shot in a place of its own: that place is drawn with only the two in it, and the
-    // thing is added to it by THE REVEAL below. (Drawn from the scene's words, the boy's parents' bedroom came with
-    // the werewolf already in it, half out of the wall — the owner: "what the fuck is that plot?", 2026-11-24.)
-    // (…and where that first scene has the film's THING in view, its own picture rides along: thingInMaster)
-    const thingHere = !masters[locKeyAt(i)]?.url && thingInMaster(i, lastReveal);
-    // (…and a place whose first shot is an INSERT — "an empty bed, nobody in the frame" — is drawn from the first shot
-    //  there that is NOT one: the picture of a place is the picture of its two, and an insert's words have nobody in them.
-    //  With no such shot the place is drawn from its WHERE alone.)
-    const masterAt = masterSceneAt(i);
-    const masterWords = masterAt < 0 ? undefined : treatment.scenes[masterAt]?.visual;
-    uprightNow = castHasCreature ? "" : uprightNote(masterWords, treatment.scenes.filter((_, j) => j !== i && j !== masterAt && locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));
-    // (the posture note and its look, for the place about to be drawn: its picture's own scene, and every word of the place)
-    postureScene = masterWords || "";
-    postureGate = postureOn && !castHasCreature && !storyIsLow(whereAt[i], ...treatment.scenes.filter((_, j) => locKeyAt(j) === locKeyAt(i)).map((s) => s.visual))
-      // (…nor when its words have somebody sitting or lying ON THE GROUND — a campfire, a body on the floor: the story said so)
-      && !storyOnGround(whereAt[i], ...treatment.scenes.filter((_, j) => locKeyAt(j) === locKeyAt(i)).map((s) => s.visual));
-    // (…and what ELSE the place has in it that its picture's own shot does not name — the fifth film's review: the ANIMAL a
-    //  later shot there shows, where it is (item H: MEI talked to a dog that was in no picture — acted-grammar.ts →
-    //  alsoInPlace), and on a staircase, that whoever is on it is upright (item K — stairsNote). Said only to a picture about
-    //  to be drawn, in a film with the beats.)
-    placeAlsoNow = beatsOn && !masters[locKeyAt(i)]?.url && masterAt >= 0
-      ? [alsoInPlace({ visuals: scenesArr.map((s) => s.visual), places: scenesArr.map((_, j) => locKeyAt(j)), at: masterAt, names: [spkA, spkB, ...peopleNames] }), drawn || castHasCreature ? "" : stairsNote(whereAt[i], masterWords)].filter(Boolean).join(" ")
-      : "";
-    if (placeAlsoNow && !(lastReveal && tr === "location")) console.log(`[testmovie] "${locKeyAt(i).slice(0, 40)}" — its picture is also told: ${placeAlsoNow.slice(0, 200)}`);
-    const master = await masterFor(locKeyAt(i), whereAt[i], i === 0 ? abs(approvedFrames[0]) : undefined, (lastReveal && tr === "location") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);
-    if (thingHere && master?.url && !firstShown) firstShown = { url: master.url, words: scene.visual || "" };
+    // (how the shot is cut into, whether it is the reveal, and its place's picture — placeFor, above the shots: the very
+    //  lines that stood here, moved whole on 2026-12-02 so that a board's seed job runs them too — film-seeds.ts)
+    const { tr, lastReveal, master } = await placeFor(i);
     // A SHOT OF THE SOLO STRETCH (item A — soloRunPlan, above): its ONE picture is drawn at the stretch's first shot, from
     // the place's picture of the two as it now is. `runSolo`: who is alone in this shot — "" for every other shot, and
     // for the whole stretch when its picture did not come (it is then filmed with the two, as before).

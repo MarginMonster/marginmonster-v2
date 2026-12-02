@@ -8,9 +8,10 @@
  * So the same script, the same edits (lib/film-flow.ts — nothing here keeps a script of its own), shown as
  * what a director is handed:
  *
- *   EACH PLACE IS A SHEET   pinned to a board. Its top is the scene's PICTURE: a pencil sketch in the film's
- *                           shape (lib/film-sketch.ts), developing in when it arrives; until then a drawn
- *                           sheet of storyboard paper, never a grey box. Across its lower edge, a slate
+ *   EACH PLACE IS A SHEET   pinned to a board. Its top is the scene's PICTURE: since 2026-12-02 the film's own
+ *                           opening picture of the place, in colour, in the film's shape (FILM_BOARD_SEEDS —
+ *                           `seeds`; the pencil sketches are gone: "Remove the scribble bullshit"); until it
+ *                           is there, a plain sheet of storyboard paper, never a grey box. Across its lower edge, a slate
  *                           strip: a clapper tag ("SC 1") and the place in the story's own words. Tap the
  *                           strip to retype the place, or to pick a backdrop from a row that is hidden
  *                           until asked for.
@@ -44,6 +45,30 @@ import { backdropIs, filmClock, sideOf, type FlowLoc } from "../../lib/film-flow
 export type BoardBackdrop = { key: string; label: string; where?: string };
 export type BoardNote = { key: string; label: string };
 export type BoardAspect = "16:9" | "9:16" | "1:1";
+/** WHAT A PLACE'S PICTURE SLOT SHOWS once the film's real scene pictures are on the board (FILM_BOARD_SEEDS — the page
+ *  works it out from the seed job and lib/film-seeds.ts; the board only draws it):
+ *    seed     the film's own opening picture of the place — `src` the small copy for the sheet, `full` for the big view;
+ *             `stale` when what it was drawn from has changed since ("place": its words or people; "film": the cast,
+ *             the shape, the outfits, the idea, a new deploy) — it fades, with Redraw (or Redraw all) on it
+ *    drawing  being drawn now · next  waiting its turn · draw  none yet, and one can be drawn (a new or renamed place)
+ *    later    none will be drawn before Generate — the render draws it then (the day's drawings are used up)
+ *  A place with no entry (null) is the plain sheet it was before — and so is every place of a film that has no place
+ *  pictures at all (not a two-hander): nothing is promised that will not happen. */
+export type BoardSeed =
+  | { show: "seed"; src: string; full: string; stale?: "place" | "film" }
+  | { show: "drawing" | "next" | "draw" | "later" };
+
+/** A sheet's slot, from the page's reading of its place (lib/film-seeds.ts → sheetSeed — passed in, this file imports
+ *  nothing of the page's): a picture is one of OUR renders, shown small from its thumbnail (routes/seedthumb.$file.tsx)
+ *  and big from itself; faded when what it was drawn from changed — for the whole film (`filmStale`: "Redraw all") or for
+ *  its own place ("Redraw"). "plain", and anything else, is the plain sheet. */
+export function boardSeedOf(s: { kind: string; url?: string; stale?: boolean }, filmStale = false): BoardSeed | null {
+  if (s.kind === "seed") {
+    const m = /^\/renders\/([A-Za-z0-9._-]+)$/.exec(s.url || "");
+    return m ? { show: "seed", src: `/seedthumb/${m[1]}`, full: `/renders/${m[1]}`, ...(s.stale ? { stale: filmStale ? ("film" as const) : ("place" as const) } : {}) } : null;
+  }
+  return s.kind === "drawing" ? { show: "drawing" } : s.kind === "next" ? { show: "next" } : s.kind === "missing" ? { show: "draw" } : s.kind === "atGenerate" ? { show: "later" } : null;
+}
 type T = (source: string, params?: Record<string, string | number>) => string;
 
 export type SceneBoardProps = {
@@ -63,6 +88,14 @@ export type SceneBoardProps = {
   sketches: (string | null)[];
   /** Sketches are being drawn. */
   sketching: boolean;
+  /** THE FILM'S REAL SCENE PICTURES, one entry (or none) per place in the board's order — unset or null: the plain sheet. */
+  seeds?: ReadonlyArray<BoardSeed | null>;
+  /** A scene's picture tapped: the page shows it big (its full picture). */
+  onZoom?: (url: string) => void;
+  /** "Redraw" on a faded picture, or "Draw" on a place that has none yet (a place index). */
+  onRedraw?: (placeIndex: number) => void;
+  /** Pictures are being drawn (or asked for) right now: Redraw and Draw wait for them. */
+  seedsBusy?: boolean;
   /** The place the writer is rewriting, or null. */
   noting: number | null;
   /** The film's shape. */
@@ -195,10 +228,47 @@ function BlankSheet({ n, glyph, drawing, t }: { n: number; glyph: JSX.Element | 
   );
 }
 
+/* THE SCENE'S REAL PICTURE (FILM_BOARD_SEEDS, 2026-12-02). The owner: "It needs to use the actual scene seeds … manually
+ * review the scene seeds … before it generates a video". So the slot holds the very picture the film is shot from — the
+ * cast's own faces, the story's clothes, in colour, in the film's shape — and Generate films from exactly it. It comes in
+ * once it has loaded (a soft fade, never the sketch's grey or blur); a tap shows it big. The sheet loads the small copy;
+ * if that will not load, the full picture; if neither will, the plain sheet with "Draw" — never a broken picture. */
+function SeedPic({ seed, n, held, onZoom, onRedraw, t }: { seed: Extract<BoardSeed, { show: "seed" }>; n: number; held: boolean; onZoom?: (url: string) => void; onRedraw: () => void; t: T }) {
+  const ref = useRef<HTMLImageElement | null>(null);
+  const [src, setSrc] = useState(seed.src);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { const el = ref.current; if (el && el.complete && el.naturalWidth > 0) setReady(true); }, [src]);
+  // (neither will load — a phone between networks: the sheet offers to draw it again, never a bare sheet with no way out)
+  if (failed) return <SeedWait show="draw" n={n} held={held} onRedraw={onRedraw} t={t} />;
+  return (
+    <>
+      <button type="button" className={`fk-seed${ready ? " is-in" : ""}${seed.stale ? " is-stale" : ""}`} onClick={() => onZoom?.(seed.full)} aria-label={t("See scene {n} big", { n })}>
+        <img ref={ref} src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setReady(true)} onError={() => { if (src !== seed.full) setSrc(seed.full); else setFailed(true); }} />
+      </button>
+      {/* (a faded picture: what it was drawn from has changed — Redraw, centred on it, where every film has room for it) */}
+      {seed.stale && <button type="button" className="fk-redo" onClick={onRedraw} disabled={held} title={t("Changed since it was drawn")}>{seed.stale === "film" ? t("Redraw all") : t("Redraw")}</button>}
+    </>
+  );
+}
+
+/** …and before it is there: the plain sheet, with one calm word — being drawn (a soft light breathing on the paper, no
+ *  pencil), next in line, a place that can be drawn, or one the render draws when Generate is pressed. */
+function SeedWait({ show, n, held, onRedraw, t }: { show: Exclude<BoardSeed["show"], "seed">; n: number; held: boolean; onRedraw: () => void; t: T }) {
+  return (
+    <div className={`fk-blank fk-wait${show === "drawing" ? " is-busy" : ""}`}>
+      <span className="fk-blank-n" aria-hidden="true">{n}</span>
+      {show === "draw"
+        ? <button type="button" className="fk-redo" onClick={onRedraw} disabled={held}>{t("Draw")}</button>
+        : <span className="fk-wait-say">{show === "drawing" ? t("Drawing this scene…") : show === "next" ? t("Up next") : t("Drawn when you press Generate")}</span>}
+    </div>
+  );
+}
+
 /* ---- the board ---------------------------------------------------------------------------------------- */
 
 export function SceneBoard(props: SceneBoardProps) {
-  const { flow, speakers, faceOf, displayName, backdrops, notes, sketches, sketching, noting, aspect, title, totalSeconds, shotSeconds, secondsOf, maxSeconds, t } = props;
+  const { flow, speakers, faceOf, displayName, backdrops, notes, sketches, sketching, seeds, noting, aspect, title, totalSeconds, shotSeconds, secondsOf, maxSeconds, t } = props;
   const busy = !!props.busy;
   // the bubble being typed in (its scene index), and its text while it is
   const [editing, setEditing] = useState<number | null>(null);
@@ -345,6 +415,7 @@ export function SceneBoard(props: SceneBoardProps) {
           const isNoting = noting === li;
           const isOpen = openPlace === li && !held;
           const sketch = SKETCHES_DRAWN ? sketches[li] || null : null;
+          const seed = seeds?.[li] || null;
           const lit = backdrops.find((bd) => backdropIs(loc.where, bd.key));
           // (a shot with no line still takes its time on screen: the writer's seconds for a planned beat)
           const secs = shotSeconds
@@ -360,7 +431,11 @@ export function SceneBoard(props: SceneBoardProps) {
                 <div className="fk-pic">
                   <div className="fk-sheet">
                     <div className="fk-panel">
-                      {sketch
+                      {seed
+                        ? seed.show === "seed"
+                          ? <SeedPic key={seed.src} seed={seed} n={li + 1} held={held || !!props.seedsBusy} onZoom={props.onZoom} onRedraw={() => props.onRedraw?.(li)} t={t} />
+                          : <SeedWait show={seed.show} n={li + 1} held={held || !!props.seedsBusy} onRedraw={() => props.onRedraw?.(li)} t={t} />
+                        : sketch
                         ? <Sketch key={sketch} url={sketch} alt={t("Storyboard sketch of scene {n}", { n: li + 1 })} fallback={<BlankSheet n={li + 1} glyph={lit ? backdropGlyph(lit.key) : null} drawing={false} t={t} />} />
                         : <BlankSheet n={li + 1} glyph={lit ? backdropGlyph(lit.key) : null} drawing={sketching} t={t} />}
                     </div>

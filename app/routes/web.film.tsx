@@ -117,6 +117,10 @@ import { FILM_KIT_CSS } from "../components/film/film-kit-style";
 // replaced: "Scene design also comes across as fucking boring and a chore") — the script grouped into places
 // (film-flow.ts: every edit a function of the flat list), a pencil sketch per place, one-tap director's notes
 import { SceneBoard, SKETCHES_DRAWN } from "../components/film/SceneBoard";
+// (2026-12-02) …and on each sheet the film's REAL opening picture of that place, drawn as its own job after Start and
+// filmed from exactly (the owner: "It needs to use the actual scene seeds"; film-seeds.ts — FILM_BOARD_SEEDS)
+import { SEED_INTENTS, filmBoardSeedsOn, filmPrintOf, placeKeys, placeOrder, seedsAllowedFor, sheetSeed, staleSeeds, type FilmSeedsState } from "../lib/film-seeds";
+import { boardSeedOf, type BoardSeed } from "../components/film/SceneBoard";
 import { addCloseUp, addLine, addScene, cycleSpeaker, flowOf, movePlace, parseBeat, removeAngle, removeLine, removePlace, setAngleShot, setLine, setWhere, speakersOf } from "../lib/film-flow";
 import { keepSketches, placesForSketch, sketchKey, sketchesFor, unsketched, type SketchPlace } from "../lib/film-sketch";
 import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine } from "../lib/film-rewrite";
@@ -151,7 +155,9 @@ export const meta: MetaFunction = ({ matches }) => {
 // the voices, the Archive's stories and their jobs) — and the sketches are asked for BY THEMSELVES, a second
 // after every script and every renamed place. Those two do not reload the page's data; everything else does.
 // (…and the guide box's reading of an idea — asked each time the member stops typing — never reloads the page)
-const BOARD_INTENTS = new Set(["sketchFilmScenes", "rewriteFilmScene", "readIdea"]);
+// (…nor do the board's real scene pictures: asking for them, and asking how they are coming on — every few seconds while
+//  they are drawn — film-seeds.ts → SEED_INTENTS)
+const BOARD_INTENTS = new Set(["sketchFilmScenes", "rewriteFilmScene", "readIdea", "drawFilmSeeds", "filmSeedsState"]);
 // (…nor does stepping through a door or back to the lobby — ?room= alone changed, film-rooms.ts → roomStepOnly: the room
 //  is already on the page)
 export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, formMethod, currentUrl, nextUrl, defaultShouldRevalidate }) =>
@@ -357,6 +363,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // the figure a script NAMES ("figure" + its own cast line) is the film's thing first (scriptThing) — ACTED_NAMED_FIGURE=old,
     // or ACTED_GRAMMAR=off: found as before
     namedFigure: grammarOn() && namedFigureOn(),
+    // THE BOARD'S REAL SCENE PICTURES (film-seeds.ts — FILM_BOARD_SEEDS=off: the board is the plain sheet, nothing is drawn)
+    boardSeeds: filmBoardSeedsOn(),
     defaultNarrator: (await import("../lib/narrated-story.server")).DEFAULT_NARRATOR,
   });
 };
@@ -562,6 +570,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ error: tr(lang, "Your plan doesn't include video yet — upgrade to make films.") });
   }
 
+  // HOW THE BOARD'S REAL SCENE PICTURES ARE COMING ON (filmSeedsState — film-seeds.ts, FILM_BOARD_SEEDS): asked by the page
+  // every few seconds while a seed job draws. THIS shop's own seed job only (job-queue.server.ts → filmSeedsState reads the
+  // row by its id AND this shop's id, and only places with a print and a picture of ours) — never another member's pictures.
+  // Nothing is drawn, written or charged.
+  if (intent === "filmSeedsState") {
+    const { filmSeedsState } = await import("../lib/job-queue.server");
+    const jobId = ((form.get("jobId") as string) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+    const seeds = filmBoardSeedsOn() && jobId ? await filmSeedsState(jobId, shop.id, isAdminEmail(account.email)) : null;
+    // (an admin's day has no end: said as a number the page can carry)
+    return json({ seeds: seeds && !Number.isFinite(seeds.budgetLeft) ? { ...seeds, budgetLeft: 9999 } : seeds });
+  }
+
   // THE GUIDE BOX'S READING (idea-route.ts → ideaReadAsk, 2026-11-26 — the owner: "not routing things properly now"): what
   // KIND of film an idea typed at the top is, read by the small model once the member stops typing. Free to the member —
   // nothing is written, drawn or charged; the answer is only the guess under the box. `text` comes back as it was sent, so
@@ -631,7 +651,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const writeLang = askedLang || shop.contentLang;
   // NEXT EPISODE: the series this story continues (story formats only — never a music video)
   const seriesFrom = ((form.get("seriesFrom") as string) || "").trim();
-  const seriesHit = seriesFrom && tmpl.dialogue && !tmpl.lipSyncSinger && !tmpl.sung && (intent === "previewFilmTreatment" || intent === "previewFilmScenes" || intent === "film")
+  // (…and for the board's real scene pictures — drawn for the episode exactly as its film will be: its carried faces, rooms
+  //  and opening frame; without it every seed of a Next Episode was drawn without them and thrown away by the film)
+  const seriesHit = seriesFrom && tmpl.dialogue && !tmpl.lipSyncSinger && !tmpl.sung && (intent === "previewFilmTreatment" || intent === "previewFilmScenes" || intent === "film" || intent === "drawFilmSeeds")
     ? await seriesBriefFor(shop.id, seriesFrom, { template: tmpl.key, narrated })
     : null;
   const series = seriesHit?.brief || null;
@@ -1066,17 +1088,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // treatment's length if one was approved, else the slider), so the quote the
   // merchant saw == the debit. The queue's refundPrepaidOnce returns chargedTokens
   // on terminal failure; this catch covers a charge that never gets a job row.
-  if (intent === "film") {
+  if (intent === "film" || intent === "drawFilmSeeds") {
+    const seedsOnly = intent === "drawFilmSeeds";
     // FREE FILMS, CAPPED — OFF until the owner turns it on. While films cost 0 tokens (plan-config
     // FILM_BASE / FILM_PER_SCENE), one account could render hundreds of dollars of acted films a day (Kling
     // ≈ $0.28 a second). FILM_FREE_DAILY_CAP=<n> in the environment limits each account to n films in any
     // 24 hours. Admins are never capped, and the cap stops applying the moment films have a price.
+    // (…and never for the board's pictures: a board is not a film — it has a budget of its own, below)
     const freeCap = parseInt(process.env.FILM_FREE_DAILY_CAP || "", 10);
-    if (Number.isFinite(freeCap) && freeCap > 0 && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {
+    if (!seedsOnly && Number.isFinite(freeCap) && freeCap > 0 && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {
       const made = await db.job.count({
         where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }, payload: { contains: '"contentType":"film"' } },
       });
       if (made >= freeCap) return json({ error: tr(lang, "You've made {n} films in the last 24 hours. Movie Maker is free while we finish it, so it's limited to {n} a day for now — come back tomorrow for more.", { n: freeCap }) });
+    }
+    // THE BOARD'S REAL SCENE PICTURES (drawFilmSeeds — film-seeds.ts, FILM_BOARD_SEEDS): asked with the Generate form itself
+    // and read below EXACTLY as the film is — the cast and its thing, the shape, the outfits, the script, the series — then
+    // handed to a seed job as the film's own payload, so the picture on a sheet is the picture the film would draw. Free.
+    // An acted film's only, with a script (the review's finding 4: never a told, sung, lip-synced or drawn-and-told one);
+    // anything else is answered "none", and the board stays the plain sheet.
+    const noSeeds = (none: FilmSeedsState["none"], budgetLeft = 0): FilmSeedsState => ({ jobId: "", status: "done", places: {}, drawing: "", wanted: [], none, filmPrint: "", fresh: true, budgetLeft });
+    if (seedsOnly) {
+      const none: FilmSeedsState["none"] = !filmBoardSeedsOn() ? "switch-off"
+        : !seedsAllowedFor(tmpl, narrated ? "narrated" : undefined) || (tmpl.drawn && !drawnActed) ? "not-two"
+        : !((form.get("approvedTreatment") as string) || "").trim() ? "no-script" : "";
+      if (none) return json({ seeds: noSeeds(none) });
     }
     const approvedRaw = ((form.get("approvedTreatment") as string) || "").trim();
     let approvedTreatment: string | undefined;
@@ -1234,11 +1270,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const editFrom = ((form.get("editFrom") as string) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
     const edited = narrated && editFrom ? await editCarryFor(shop.id, editFrom, shop.contentLang) : null;
 
-    let unbacked = 0, unbackedFromExtra = 0;
-    try {
-      const { fromExtra } = await spendTokens(shop.id, cost);
-      unbacked = cost; unbackedFromExtra = fromExtra;
-      await enqueueJob(shop.id, "GENERATE_VIDEO_AD", {
+    // WHAT THE FILM IS MADE OF — the job's payload, but for what it was paid (below). One object: the film is queued with
+    // it, and so is the board's seed job (drawFilmSeeds), so a seed is drawn from exactly what the film would draw it from.
+    const filmJob: Record<string, unknown> = {
         section: "creator", contentType: "film",
         filmTemplate: tmpl.key, filmTopic: topic, filmScenes: scenes,
         approvedTreatment,
@@ -1286,6 +1320,46 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ...(filmTrialEngine ? { filmTrialEngine } : {}),
         ...(tmpl.needsProduct ? { filmProductTitle: productTitle, filmProductImageUrl: productImageUrl, filmProductDescription: productDescription } : {}),
         productTitle: (productTitle || topic || tmpl.name).slice(0, 60),
+    };
+
+    // THE BOARD'S PICTURES ARE QUEUED HERE — free, with the film's own payload (job-queue.server.ts → queueFilmSeeds: a
+    // budget of their own, admins none; a whole board stops every earlier one of this shop still drawing; a redraw names
+    // this shop's own seed job as its base and only places of this script, each at most twice). What comes back is the
+    // board as it starts. A redraw that cannot be had says so in one calm line; a board over the day's budget leaves every
+    // sheet saying it is drawn when Generate is pressed; anything else that is not an acted script: the plain sheet.
+    if (seedsOnly) {
+      const { queueFilmSeeds, filmSeedsState } = await import("../lib/job-queue.server");
+      const admin = isAdminEmail(account.email);
+      const seedsBase = ((form.get("seedsBase") as string) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+      let redraw: string[] = [];
+      try { const a = JSON.parse(((form.get("redraw") as string) || "").trim() || "[]"); if (Array.isArray(a)) redraw = a.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.slice(0, 60)).slice(0, 40); } catch { /* none */ }
+      // (an admin's day has no end: said as a number the page can carry)
+      const said = (s: FilmSeedsState | null): FilmSeedsState | null => (s && !Number.isFinite(s.budgetLeft) ? { ...s, budgetLeft: 9999 } : s);
+      try {
+        const got = await queueFilmSeeds({ shopId: shop.id, film: filmJob, filmPrint: filmPrintOf((n) => form.get(n)), ...(seedsBase ? { seedsBase, redraw } : {}), admin });
+        if ("jobId" in got) return json({ seedJob: got.jobId, seeds: said(await filmSeedsState(got.jobId, shop.id, admin)) });
+        if (seedsBase) return json({ error: tr(lang, "Drawn when you press Generate") });
+        return json({ seeds: noSeeds(got.refused === "budget" ? "" : got.refused === "switch-off" ? "switch-off" : "not-two") });
+      } catch (e) {
+        console.error("[film] the board's pictures were not queued:", e instanceof Error ? e.message.slice(0, 200) : e);
+        return json(seedsBase ? { error: tr(lang, "Drawn when you press Generate") } : { seeds: noSeeds("plan") });
+      }
+    }
+    // THE BOARD THE FILM IS SHOT FROM (FILM_BOARD_SEEDS): the seed job whose pictures it takes — this shop's own seed job
+    // (job-queue.server.ts → ownSeedJob), for an acted script only (the review's finding 19: never a told, sung or
+    // lip-synced film's) — and the print of the inputs the film is made with. The worker takes the seeds when the film
+    // starts, and only when that print is the board's (takeBoardSeeds). Off, or none: the payload is what it always was.
+    const seedsAsked = ((form.get("seedsFrom") as string) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+    const seedsFrom = seedsAsked && approvedTreatment && filmBoardSeedsOn() && seedsAllowedFor(tmpl, narrated ? "narrated" : undefined) && !(tmpl.drawn && !drawnActed)
+      && (await (await import("../lib/job-queue.server")).ownSeedJob(shop.id, seedsAsked)) ? seedsAsked : "";
+
+    let unbacked = 0, unbackedFromExtra = 0;
+    try {
+      const { fromExtra } = await spendTokens(shop.id, cost);
+      unbacked = cost; unbackedFromExtra = fromExtra;
+      await enqueueJob(shop.id, "GENERATE_VIDEO_AD", {
+        ...filmJob,
+        ...(seedsFrom ? { seedsFrom, boardPrint: filmPrintOf((n) => form.get(n)) } : {}),
         prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: "web",
       });
       unbacked = 0;
@@ -4561,6 +4635,181 @@ export default function FilmStudio() {
   }, [rewriteFetcher.state, rewriteFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
   // (the line about a failed note goes by itself)
   useEffect(() => { if (!noteFail) return; const id = window.setTimeout(() => setNoteFail(null), 7000); return () => window.clearTimeout(id); }, [noteFail]);
+
+  /* THE BOARD'S REAL SCENE PICTURES (FILM_BOARD_SEEDS, 2026-12-02 — lib/film-seeds.ts). The owner: "Remove the scribble
+   * bullshit" … "It needs to use the actual scene seeds" … "You can also manually review the scene seeds and view what the
+   * editor is writing live before it generates a video". After Start each place's sheet shows the film's own opening
+   * picture of that place — drawn as its own job (DRAW_FILM_SEEDS) by the film engine's own steps: the cast's real faces,
+   * the story's clothes, in colour, a one-person place its one-person picture — and Generate films from exactly those
+   * (`seedsFrom`, on the Generate form: the worker copies them into the film's own checkpoints when it starts, and the
+   * render draws again only a place that has changed since).
+   *   ASKED ONCE PER SCRIPT: when a new script arrives (Start, Rewrite all) — a moment later, once its cast is on the
+   *     page — with the Generate form as it then stands, the very fields the film is sent with. Never while typing. A
+   *     later change only FADES what it touched (film-seeds.ts → sheetSeed: a place's own words → "Redraw"; the cast, the
+   *     shape, the outfits, the idea, a new deploy → "Redraw all"); a tap draws it again (and with it every other faded
+   *     place, and any place that has none).
+   *   HOW IT IS COMING ON is asked while it draws: every 4 seconds for a minute, then 8, then 15 — never while the page
+   *     is hidden, and the board changes only when what came back did (the review's finding 15).
+   *   OFF (FILM_BOARD_SEEDS=off, or a film that is not acted): nothing is asked, every sheet is the plain sheet it was, and
+   *     the Generate form sends exactly what it sent. */
+  const seedsOn = !!d.boardSeeds && actedScript && seedsAllowedFor(tmpl, narrated ? "narrated" : undefined);
+  const seedsOnNow = useRef(false);
+  seedsOnNow.current = seedsOn;
+  // (the Generate form — its fields are what a board is drawn with, and what a film's print is read from)
+  const genForm = (): HTMLFormElement | null => (typeof document === "undefined" ? null : document.querySelector<HTMLFormElement>(".fs-go-card form"));
+  const genField = (n: string): string => { const el: unknown = genForm()?.elements.namedItem(n); return el && typeof el === "object" && "value" in el ? String((el as { value: unknown }).value ?? "") : ""; };
+  const [boardSeeds, setBoardSeeds] = useState<FilmSeedsState | null>(null);
+  // (while a redraw waits to start, the places it keeps are shown from the board it was asked from)
+  const seedsKept = useRef<FilmSeedsState | null>(null);
+  const [seedJob, setSeedJob] = useState<string | null>(null);
+  const [printNow, setPrintNow] = useState("");
+  const seedAsk = useFetcher<{ seedJob?: string; seeds?: FilmSeedsState; error?: string }>();
+  const seedPoll = useFetcher<{ seeds?: FilmSeedsState }>();
+  const seedAskIdle = useRef(true);
+  seedAskIdle.current = seedAsk.state === "idle";
+  const seedPollIdle = useRef(true);
+  seedPollIdle.current = seedPoll.state === "idle";
+  // (which script the board's pictures are for: one more each time a script arrives or goes — an answer asked for an
+  //  earlier one is dropped)
+  const seedScript = useRef(0);
+  const seedAskGen = useRef(-1);
+  const seedAskPlace = useRef<number | null>(null);
+  // (the place a Redraw was tapped on — the first of the places it asks for)
+  const seedAskKey = useRef("");
+  // (REFUSED REDRAWS — the place drawn again twice already, or the day's drawings used: that sheet says the render draws it
+  //  when Generate is pressed, and offers no Redraw to be refused again — the review of 2026-12-02)
+  const [seedRefused, setSeedRefused] = useState<string[]>([]);
+  // (A PLACE RENAMED: its new key → the key its picture was drawn under — the sheet keeps that picture, faded, until it is
+  //  drawn under its new name; every other edit fades a picture, and a full stop in a place's name wiped it to bare paper)
+  const renamedFrom = useRef<Record<string, string>>({});
+  // (what the board was last told, as text: a poll that brings nothing new changes nothing — the review's finding 15)
+  const seedsSeen = useRef("");
+  // the film's print NOW — read off the Generate form after each render, as the action reads the posted one
+  useEffect(() => {
+    if (!seedsOn) return;
+    const p = filmPrintOf(genField);
+    if (p !== printNow) setPrintNow(p);
+  });
+  const askSeeds = (redraw?: { base: string; keys: string[]; place: number }) => {
+    const f = genForm();
+    if (!f || !seedsOnNow.current || !seedAskIdle.current) return;
+    const fd = new FormData(f);
+    fd.set("intent", SEED_INTENTS.draw);
+    fd.delete("seedsFrom");
+    if (redraw) { fd.set("seedsBase", redraw.base); fd.set("redraw", JSON.stringify(redraw.keys)); }
+    seedAskGen.current = seedScript.current;
+    seedAskPlace.current = redraw ? redraw.place : null;
+    seedAskKey.current = redraw ? redraw.keys[0] || "" : "";
+    // (a whole new board starts its own count of redraws: nothing of it is refused yet)
+    if (!redraw) setSeedRefused([]);
+    seedAsk.submit(fd, { method: "post" });
+  };
+  // a new script: the old board's pictures go, and the new one's are asked for once its cast is on the page
+  useEffect(() => {
+    const tr2 = treatmentFetcher.data?.treatment;
+    if (!tr2?.scenes?.length) return;
+    seedScript.current += 1;
+    setBoardSeeds(null); setSeedJob(null); seedsKept.current = null;
+    setSeedRefused([]); renamedFrom.current = {};
+    if (!d.boardSeeds) return;
+    const gen = seedScript.current;
+    let id = 0;
+    // (an ask for the script before it still on its way: this one goes when that one is back — the server then stops
+    //  the earlier board)
+    const ask = (tries: number) => {
+      if (gen !== seedScript.current) return;
+      if (!seedAskIdle.current && tries > 0) { id = window.setTimeout(() => ask(tries - 1), 1500); return; }
+      askSeeds();
+    };
+    id = window.setTimeout(() => ask(8), 1500);
+    return () => window.clearTimeout(id);
+  }, [treatmentFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!treatment) { seedScript.current += 1; setBoardSeeds(null); setSeedJob(null); seedsKept.current = null; } }, [!treatment]); // eslint-disable-line react-hooks/exhaustive-deps
+  // what the ask answered: the job that draws them (and the board as it starts) — or why none will be drawn
+  useEffect(() => {
+    const got = seedAsk.data;
+    if (seedAsk.state !== "idle" || !got || seedAskGen.current < 0) return;
+    const gen = seedAskGen.current;
+    seedAskGen.current = -1;
+    if (gen !== seedScript.current) return; // (asked for a script since replaced)
+    // (a whole board that will not be drawn leaves no job behind it: Generate is then sent with none)
+    if (got.seedJob) setSeedJob(got.seedJob);
+    else if (seedAskPlace.current === null) setSeedJob(null);
+    if (got.seeds) { seedsSeen.current = JSON.stringify(got.seeds); setBoardSeeds(got.seeds); }
+    // (a redraw that cannot be had — the place drawn again twice already, or the day's drawings used: said ON THAT SHEET,
+    //  "Drawn when you press Generate", with no Redraw left on it to be refused again — the review of 2026-12-02)
+    if (got.error && seedAskPlace.current !== null) {
+      seedsKept.current = null;
+      const k = seedAskKey.current;
+      if (k) setSeedRefused((r) => (r.includes(k) ? r : [...r, k]));
+      else setNoteFail({ place: seedAskPlace.current, text: got.error });
+    }
+  }, [seedAsk.state, seedAsk.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const seedActive = !!seedJob && (!boardSeeds || boardSeeds.jobId !== seedJob || boardSeeds.status === "waiting" || boardSeeds.status === "drawing");
+  useEffect(() => {
+    if (!seedJob || !seedActive) return;
+    let gone = false;
+    let id = 0;
+    const t0 = Date.now();
+    const ask = () => { if (!gone && seedPollIdle.current && !document.hidden) seedPoll.submit({ intent: SEED_INTENTS.state, jobId: seedJob }, { method: "post" }); };
+    // (…and a board not done in 45 minutes is no longer asked after: the page stays as it was last told)
+    const next = () => { const el = Date.now() - t0; if (el > 45 * 60_000) return; id = window.setTimeout(() => { ask(); next(); }, el < 60_000 ? 4000 : el < 180_000 ? 8000 : 15_000); };
+    next();
+    const back = () => { if (!document.hidden) ask(); };
+    document.addEventListener("visibilitychange", back);
+    return () => { gone = true; window.clearTimeout(id); document.removeEventListener("visibilitychange", back); };
+  }, [seedJob, seedActive]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const got = seedPoll.data?.seeds;
+    if (seedPoll.state !== "idle" || !got || got.jobId !== seedJob) return;
+    const k = JSON.stringify(got);
+    if (k === seedsSeen.current) return;
+    seedsSeen.current = k;
+    setBoardSeeds(got);
+  }, [seedPoll.state, seedPoll.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the board as it is shown: a redraw that has not started yet keeps showing the places it keeps
+  const seedsShown: FilmSeedsState | null = (() => {
+    const kept = seedsKept.current;
+    if (!boardSeeds || !kept || !(boardSeeds.status === "waiting" || boardSeeds.status === "drawing")) return boardSeeds;
+    const places = { ...boardSeeds.places };
+    for (const [k, v] of Object.entries(kept.places)) if (!places[k] && !boardSeeds.wanted.includes(k)) places[k] = v;
+    return { ...boardSeeds, places };
+  })();
+  const seedsBusy = seedAsk.state !== "idle" || seedActive;
+  const filmStale = !!seedsShown && (!seedsShown.fresh || (!!printNow && seedsShown.filmPrint !== printNow));
+  /** Each sheet's picture slot, from the board's state (film-seeds.ts → sheetSeed; SceneBoard.tsx → boardSeedOf): a
+   *  /renders picture shown small from its thumbnail (seedthumb.$file.tsx) and big from itself. */
+  const boardSeedList: (BoardSeed | null)[] | undefined = seedsOn
+    ? flow.map((loc): BoardSeed | null => {
+      const s = sheetSeed({ state: seedsShown, scenes: treatment?.scenes, topic, firstIdx: loc.firstIdx, filmPrintNow: printNow || seedsShown?.filmPrint || "", on: seedsOn });
+      // (a place RENAMED shows the picture it had, faded — its Redraw draws it under its new name)
+      const was = s.kind === "missing" || s.kind === "atGenerate" ? seedsShown?.places[renamedFrom.current[s.key] || ""] : undefined;
+      const shown = was ? { kind: "seed", url: was.url, stale: true } : s;
+      // (a redraw of it was refused: the render draws it at Generate — no Redraw left to be refused again)
+      if (!filmStale && s.kind !== "plain" && seedRefused.includes(s.key) && (s.kind === "missing" || (s.kind === "seed" && s.stale) || !!was)) return { show: "later" };
+      return boardSeedOf(shown, filmStale);
+    })
+    : undefined;
+  /** "Redraw" (or "Draw") on a sheet: that place drawn again — with every other faded place and every place that has none,
+   *  in one job; the others are kept. "Redraw all" (the film's own inputs changed, or a deploy): a new board. */
+  const redrawSeeds = (li: number) => {
+    const st = seedsShown;
+    const loc = flow[li];
+    if (!st || !loc || !treatment || seedsBusy) return;
+    if (filmStale || !st.jobId) { seedsKept.current = null; askSeeds(); return; }
+    const keys = placeKeys(treatment.scenes, topic);
+    const want = [...new Set([keys[loc.firstIdx], ...staleSeeds(st, treatment.scenes, topic, printNow || st.filmPrint), ...placeOrder(keys).filter((k) => !st.places[k])])].filter(Boolean);
+    seedsKept.current = st;
+    askSeeds({ base: st.jobId, keys: want, place: li });
+  };
+  /** A place's name edited (onWhere): its new key remembers the key its picture was drawn under — the edit itself unchanged. */
+  const renamed = (before: Scene[], li: number, after: Scene[]): Scene[] => {
+    const at = flowOf(before)[li]?.firstIdx;
+    if (at === undefined) return after;
+    const was = placeKeys(before, topic)[at], now = placeKeys(after, topic)[at];
+    if (was && now && was !== now) renamedFrom.current[now] = renamedFrom.current[was] || was;
+    return after;
+  };
   // Render (or re-roll) one scene's storyboard photo. Reuses a prior approved frame
   // as the style reference so faces + wardrobe stay consistent across shots.
   // The locked cast faces for the characters whose name appears in a shot — so the
@@ -5958,6 +6207,7 @@ export default function FilmStudio() {
             flow={flow} speakers={speakerNames} faceOf={faceOf} displayName={displayName}
             backdrops={[...backdropsOf(template)]} notes={notesOf(template).map(({ key, label }) => ({ key, label }))}
             sketches={sketchesFor(flow, sketchByWhere)} sketching={sketchFetcher.state !== "idle"}
+            seeds={boardSeedList} onZoom={setZoomImg} onRedraw={redrawSeeds} seedsBusy={seedsBusy}
             noting={notingPlace} busy={writing} rewriteArmed={wipeArm === "rewrite"}
             aspect={filmAspect} title={treatment.title}
             totalSeconds={boardFit ? filmSeconds(treatment.scenes).total : treatment.scenes.reduce((a, s) => { const line = parseBeat(s.caption).line; return a + (line ? estimateSpeakSeconds(line) : seenOf(s) ? wordlessSeconds(s) : 0); }, 0)}
@@ -5970,11 +6220,20 @@ export default function FilmStudio() {
             onCloseUp={(i) => mutateScenes((ss) => addCloseUp(ss, i, speakerNames))}
             onAngleShot={(i, text) => mutateScenes((ss) => setAngleShot(ss, i, text))}
             onRemoveAngle={(i) => mutateScenes((ss) => removeAngle(ss, i))}
-            onWhere={(li, where) => mutateScenes((ss) => setWhere(ss, li, where))}
+            onWhere={(li, where) => mutateScenes((ss) => renamed(ss, li, setWhere(ss, li, where)))}
             onMove={(li, dir) => mutateScenes((ss) => movePlace(ss, li, dir))}
             onRemovePlace={(li) => mutateScenes((ss) => removePlace(ss, li))}
             onAddScene={() => mutateScenes((ss) => addScene(ss, speakerNames))}
             onNote={noteScene} onRewriteAll={() => orArm("rewrite", true, writeTreatment)} t={t} />
+          {/* a scene's real picture, tapped: the page's own big view (the markup storyboard() mounts for the told story's
+              stills — that one is not mounted beside an acted board) */}
+          {seedsOn && zoomImg && typeof document !== "undefined" && createPortal(
+            <div className="mm-lightbox" onClick={() => setZoomImg(null)} role="dialog" aria-label={t("Scene preview")}>
+              <img src={zoomImg} alt="" onClick={(e) => e.stopPropagation()} />
+              <button type="button" className="mm-lightbox-x" onClick={() => setZoomImg(null)} aria-label={t("Close")}>✕</button>
+            </div>,
+            document.body,
+          )}
           {wipeArm === "rewrite" && <p className="mm-note mm-shape-warn" role="status">{t("A rewrite replaces every line, your edits too. The cast you picked stays.")}</p>}
           {treatmentFetcher.data?.error && <p className="fs-err fs-boarderr">{treatmentFetcher.data.error}</p>}
           {/* a note that could not be carried out: one calm line, at the foot of the screen wherever the member
@@ -6106,6 +6365,9 @@ export default function FilmStudio() {
           {isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) && <input type="hidden" name="cast" value={JSON.stringify([...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== "person" ? { kind: c.kind, look: c.look || "" } : {}) })), ...(thingPost ? [thingPost] : [])])} />}
           {isStoryboard && !narrated && lockVoices && cast.some((c) => c.voiceId) && <input type="hidden" name="filmLockVoices" value="1" />}
           {isStoryboard && series && <input type="hidden" name="seriesFrom" value={series.from} />}
+          {/* (THE BOARD'S REAL SCENE PICTURES — FILM_BOARD_SEEDS: the job that drew them, so the film is shot from exactly
+              those; an acted script's only — never a told, sung or lip-synced film's, and nothing at all when it is off) */}
+          {seedsOn && seedJob && <input type="hidden" name="seedsFrom" value={seedJob} />}
           {isStoryboard && narrated && editing && <input type="hidden" name="editFrom" value={editing.from} />}
           {isStoryboard && narrated && pictures === "still" && <input type="hidden" name="filmPictures" value="still" />}
           {/* (…and how its stills move, when its maker picked other than Gentle — a picture's own rides on its scene) */}
@@ -6787,6 +7049,14 @@ ${CAST_ID_CSS}
 .fs-len-topic{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line,#E4DFCF);font-size:13px;font-weight:700;color:var(--ink2,#55605A);flex-wrap:wrap;}
 /* THE LANGUAGE A STORY IS TOLD IN — under the idea box: the same pill as the Studio's "Writing in" (one setting) */
 .fs-toldin{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;font-weight:700;color:var(--ink2,#55605A);flex-wrap:wrap;}
+/* …its pill stands on the CREAM idea card in both themes (the UI audit of 2026-12-02: the dark shell's pill — cream words
+   on a 7% cream fill, made for the dark header — put an invisible "EN" there). Here only: white, in ink, its globe the
+   house green (the dark shell's pale gold globe was 1.6:1 on the white — the review of 2026-12-02); the shared picker
+   everywhere else is untouched. */
+.fs-toldin .lt .lt-btn{background:#fff;color:#14201A;}
+.fs-toldin .lt .lt-btn:hover,.fs-toldin .lt .lt-btn[aria-expanded="true"]{color:#14201A;}
+.fs-toldin .lt .lt-btn .lt-caret{color:#4A554E;}
+.fs-toldin .lt .lt-btn .lt-glyph{color:#0C7A46;}
 .mm-hint{font-size:12.5px;color:var(--ink2,#4A554E);margin:18px 4px 10px;display:flex;align-items:center;gap:7px;}
 /* The cards are a horizontal SLIDER (swipe through them like a wheel) — one row, so tapping a card
    opens its options directly beneath the row (adjacent), never buried under the other cards. */

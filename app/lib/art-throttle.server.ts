@@ -13,6 +13,7 @@
  *                   merchant generation job is pending or running.
  */
 
+import type { Prisma } from "@prisma/client";
 import { db } from "../db.server";
 
 /** True when a merchant generation is queued or running — background art
@@ -23,9 +24,11 @@ export async function merchantBusy(): Promise<boolean> {
     // art was drawn beside a member's song, a presenter being forged, a video edit and a re-rolled
     // shot — the same competition for the same provider this exists to prevent. A job scheduled for
     // later (a campaign's drop next week, a win-back email in 45 days) is not somebody waiting.
+    // (…and an acted film's board of seeds — film-seeds.ts: a member watching each place's picture land on the same
+    //  picture models. Its kind is written loosely: a database client generated before the kind existed does not know it.)
     const n = await db.job.count({
       where: {
-        type: { in: ["GENERATE_VIDEO_AD", "GENERATE_IMAGE_AD", "GENERATE_BLOG_POST", "GENERATE_SONG", "EDIT_VIDEO", "REGEN_SHOT", "FORGE_CUSTOM_AVATAR", "FORGE_COMPANION"] },
+        type: { in: ["GENERATE_VIDEO_AD", "GENERATE_IMAGE_AD", "GENERATE_BLOG_POST", "GENERATE_SONG", "EDIT_VIDEO", "REGEN_SHOT", "FORGE_CUSTOM_AVATAR", "FORGE_COMPANION", "DRAW_FILM_SEEDS"] as unknown as Prisma.EnumJobTypeFilter["in"] },
         OR: [{ status: "IN_PROGRESS" }, { status: "PENDING", OR: [{ runAt: null }, { runAt: { lte: new Date() } }] }],
       },
     });

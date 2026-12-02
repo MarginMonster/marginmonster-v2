@@ -78,7 +78,9 @@ test("every edit the old editor made still goes through mutateScenes — and the
     "onCloseUp={(i) => mutateScenes((ss) => addCloseUp(ss, i, speakerNames))}",
     "onAngleShot={(i, text) => mutateScenes((ss) => setAngleShot(ss, i, text))}",
     "onRemoveAngle={(i) => mutateScenes((ss) => removeAngle(ss, i))}",
-    "onWhere={(li, where) => mutateScenes((ss) => setWhere(ss, li, where))}",
+    // (UPDATED 2026-12-02, the review: the same edit, its scenes handed through `renamed` — which only notes the place's
+    //  old key, so its picture stays on the sheet, faded; it was `mutateScenes((ss) => setWhere(ss, li, where))`)
+    "onWhere={(li, where) => mutateScenes((ss) => renamed(ss, li, setWhere(ss, li, where)))}",
     // NEW: a place moved earlier or later, a place removed (the board asks twice itself)
     "onMove={(li, dir) => mutateScenes((ss) => movePlace(ss, li, dir))}",
     "onRemovePlace={(li) => mutateScenes((ss) => removePlace(ss, li))}",
@@ -261,7 +263,8 @@ test("review of 2026-11-25: Generate waits for a note being written, and the boa
   assert.ok(ui.indexOf("const [notingPlace, setNotingPlace] = useState<number | null>(null);") < ui.indexOf("disabled={!canGo || storySent || notingPlace !== null}"));
   // a sketch or a note moves nothing the loader reads: its answer does not re-run the loader; everything else does
   // (…and the guide box's reading of an idea too — tests/idea-route.test.ts)
-  assert.ok(page.includes("const BOARD_INTENTS = new Set([\"sketchFilmScenes\", \"rewriteFilmScene\", \"readIdea\"]);"));
+  // (…and the board's real scene pictures, asked for and asked after — film-seeds.ts, 2026-12-02)
+  assert.ok(page.includes("const BOARD_INTENTS = new Set([\"sketchFilmScenes\", \"rewriteFilmScene\", \"readIdea\", \"drawFilmSeeds\", \"filmSeedsState\"]);"));
   // (2026-11-29: the rule gained one line ABOVE the board's — a step through a room's door, ?room= alone, reloads nothing
   //  either (tests/film-rooms.test.ts); the board's own line is the line it was, and a form's answer never takes the new one)
   assert.ok(page.includes("export const shouldRevalidate: ShouldRevalidateFunction = ({ formData, formMethod, currentUrl, nextUrl, defaultShouldRevalidate }) =>\n  !formMethod && roomStepOnly(currentUrl, nextUrl) ? false :\n  BOARD_INTENTS.has(String(formData?.get(\"intent\") || \"\")) ? false : defaultShouldRevalidate;"));
