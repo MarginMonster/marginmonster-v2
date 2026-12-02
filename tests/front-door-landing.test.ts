@@ -98,8 +98,10 @@ test("a phone fetches only the clips it shows", () => {
     assert.ok(/<source src="\/showcase\/flank-(left|right)\.mp4\?v=2" type="video\/mp4" media="\(min-width:1024px\)" \/>/.test(w), w);
   }
   assert.match(decl(".lz-flank", "@media (min-width:1024px)"), /display:block/, "the wings show from 1024px — the width their source is taken at");
-  // the hero clip itself is untouched
-  assert.ok(markup.includes('src="/showcase/hero-cut.mp4?v=2"') && markup.includes('poster="/showcase/hero-cut-cover.jpg?v=1"'));
+  // the hero clip is still one plain src (its poster is now the clip's own "wall of finished ads" frame, and
+  // the clip is the re-cut without the invented review tile — the owner's calls, 2026-12-02; held in
+  // front-door-owner-calls.test.ts and front-door-review2.test.ts)
+  assert.ok(markup.includes('src="/landing/hero-cut.mp4?v=1"') && markup.includes('poster="/landing/hero-wall.jpg?v=1"'));
   // the two showcase clips wait for their cards
   const show = [...markup.matchAll(/<video className="lz-show-vid"[^>]*\/>/g)].map((m) => m[0]);
   assert.equal(show.length, 2);

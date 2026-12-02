@@ -56,10 +56,11 @@ export default function Terms() {
 
         <h2 id="trial"><a className="anchor" href="#trial">Free trial</a></h2>
         <p>
-          Every plan starts with a <strong>7-day free trial</strong>. During the trial you can
-          use every generator your plan unlocks, limited to your plan&rsquo;s token allowance. If
-          you cancel before the trial ends you are charged nothing. If you do not cancel, the
-          plan you selected begins and your card is charged on day 7.
+          Your <strong>first paid plan</strong> starts with a <strong>7-day free trial</strong> — once per
+          account, with a card on file. During the trial you can use every generator your plan
+          unlocks, up to 400 tokens. If you cancel before the trial ends you are charged nothing.
+          If you do not cancel, the plan you selected begins and your card is charged on day 7.
+          A free account needs no card and never expires.
         </p>
 
         <h2 id="billing"><a className="anchor" href="#billing">Subscriptions and billing</a></h2>

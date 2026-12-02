@@ -36,7 +36,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
  * so the server-rendered head is English — same as the server-rendered body. */
 const TITLE = "EasyMode — make anything, market everything";
 const DESCRIPTION =
-  "A creative studio that turns any prompt into images, videos, songs and faceless clips — plus a marketing autopilot that turns your store's products into ads and auto-posts them. No store needed to create.";
+  "A creative studio that turns any prompt into images, videos, short films, songs and faceless clips — plus a marketing autopilot that turns your store's products into ads and auto-posts them. No store needed to create.";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
   const origin = data?.origin || "https://easymodeapp.com";
@@ -152,6 +152,30 @@ export default function Index() {
     vids.forEach((v) => io.observe(v));
     return () => io.disconnect();
   }, []);
+  // TAP FOR SOUND. The hero clip is voiced, but a page may only autoplay it muted — so nobody heard it.
+  // Sound comes on ONLY on a tap (the clip or the button under it): it plays once from the top, then the
+  // clip goes back to its silent loop. A second tap mutes it again.
+  const heroRef = useRef<HTMLVideoElement>(null);
+  const [heroSound, setHeroSound] = useState(false);
+  const silenceHero = () => {
+    const v = heroRef.current;
+    setHeroSound(false);
+    if (!v) return;
+    v.muted = true;
+    v.loop = true;
+    v.play().catch(() => { /* stays a still */ });
+  };
+  const toggleHeroSound = () => {
+    const v = heroRef.current;
+    if (!v) return;
+    if (!v.muted) { silenceHero(); return; }
+    v.loop = false;
+    v.currentTime = 0;
+    v.muted = false;
+    setHeroSound(true);
+    v.play().catch(() => silenceHero());
+  };
+  const HS = t.heroSound || LANDING_I18N.en.heroSound!;
   // `history` lets Retry resend the exact failed turn; `sendChat` wraps it for
   // the composer + chips (which append a fresh user message first).
   const runChat = async (next: { role: "user" | "assistant"; content: string }[]) => {
@@ -260,11 +284,19 @@ export default function Index() {
               >
                 <source src="/showcase/flank-left.mp4?v=2" type="video/mp4" media="(min-width:1024px)" />
               </video>
+              {/* (the poster is the clip's own "wall of finished ads" frame — it was a small candle photo in a big
+                  black box wherever the clip can't play: Low Power, reduce motion) */}
+              {/* (/landing/hero-cut.mp4 is /showcase/hero-cut.mp4 with the wall's invented "Verified Buyer" review
+                  tile, 6.3–9.6 s, covered by the same green-bottle still the poster uses — audio and every other
+                  frame as they were. The original file is untouched.) */}
               <video
+                ref={heroRef}
                 className="lz-herovid"
-                src="/showcase/hero-cut.mp4?v=2"
-                poster="/showcase/hero-cut-cover.jpg?v=1"
+                src="/landing/hero-cut.mp4?v=1"
+                poster="/landing/hero-wall.jpg?v=1"
                 autoPlay muted loop playsInline
+                onClick={toggleHeroSound}
+                onEnded={silenceHero}
                 aria-label="Paste a product link, get a wall of finished ads — the EasyMode pipeline in 15 seconds"
               />
               <video
@@ -279,6 +311,15 @@ export default function Index() {
             {/* One lit marquee lamp (the lobby's own bulb and chase curve) where a grey ▶ read as a play button
                 that did nothing. The words are unchanged; every language's ▶ is dropped here. */}
             <span className="lz-herotag"><i className="lz-lamp" aria-hidden="true" />{(t.heroTag || LANDING_I18N.en.heroTag || "").replace(/^▶\s*/, "")}</span>
+            {/* (the label itself says on/off, so no aria-pressed — both together read "Sound on · tap to mute, pressed") */}
+            <button type="button" className={heroSound ? "lz-sound on" : "lz-sound"} onClick={toggleHeroSound}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8"
+                   strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 9.6v4.8h3.4l4.6 3.9V5.7L7.4 9.6z" />
+                {heroSound ? <path d="M15.6 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8" /> : <path d="m16 9.5 5 5m0-5-5 5" />}
+              </svg>
+              {heroSound ? HS.off : HS.on}
+            </button>
           </div>
 
           <div className="lz-stats">
@@ -437,12 +478,16 @@ export default function Index() {
           <span className="lz-eyebrow">{t.show.eyebrow}</span>
           <h2>{t.show.h2}</h2>
           <p className="lz-show-sub">{t.show.sub}</p>
+          {/* Eight pieces. The "Social Proof" card is gone: an invented review signed "Verified Buyer" is not
+              something to show as real (FTC). The Viral Post is its own copy with the stray "i" painted out —
+              /ad-templates/format-tweet.jpg is the app's picker art and stays as it is. On a phone the two
+              moving pieces each take a full row and the six stills sit two-up. */}
           <div className="lz-show-grid" ref={showRef}>
-            <figure className="lz-show-card" key="commercial">
+            <figure className="lz-show-card wide" key="commercial">
               <video className="lz-show-vid" src="/showcase/commercial.mp4?v=3" poster="/showcase/commercial-cover.jpg?v=2" preload="none" muted loop playsInline aria-label="EasyMode-generated commercial" />
               <figcaption><b>Commercial</b><span>A cinematic story ad — script, scenes &amp; voice by EasyMode</span></figcaption>
             </figure>
-            <figure className="lz-show-card" key="creator-faceless">
+            <figure className="lz-show-card wide" key="creator-faceless">
               <video className="lz-show-vid" src="/showcase/creator-faceless.mp4" poster="/showcase/creator-faceless.jpg" preload="none" muted loop playsInline aria-label="An EasyMode faceless creator video" />
               <figcaption><b>Faceless video</b><span>From a prompt — script, voice &amp; word-synced captions. No store needed.</span></figcaption>
             </figure>
@@ -452,8 +497,7 @@ export default function Index() {
               "/style-tiles/anthemcover.jpg?v=4",
               "/ad-templates/format-magazine.jpg?v=1",
               "/heroes/product.jpg?v=2",
-              "/ad-templates/format-review.jpg?v=1",
-              "/ad-templates/format-tweet.jpg?v=1",
+              "/landing/viral-post.jpg?v=1",
             ].map((src, i) => (
               <figure className="lz-show-card" key={src}>
                 <span className="lz-show-img" style={{ backgroundImage: `url(${src})` }} />
@@ -482,7 +526,7 @@ export default function Index() {
               <span className="lz-price-ribbon">{t.price.ribbon}</span>
               <div className="lz-entry-name">{CREATOR_TIER.name}</div>
               <div className="lz-entry-amt">${CREATOR_TIER.price}<small>{t.price.perMo}</small></div>
-              <div className="lz-entry-tag">{E.creator.tagline}</div>
+              <div className="lz-entry-tag">{E.creator.tagline.replace("{N}", CREATOR_TIER.monthlyTokens.toLocaleString())}</div>
               <ul className="lz-entry-feats">{E.creator.feats.map((f) => <li key={f}>{f}</li>)}</ul>
               <a className="lz-entry-cta" href="/web/signup">{E.creator.cta} →</a>
             </div>
@@ -491,7 +535,8 @@ export default function Index() {
           <div className="lz-price-grid">
             {MARKETING_TIERS.map((tier) => (
               <div className={`lz-price-card${tier.highlight ? " feat" : ""}`} key={tier.key}>
-                {tier.highlight && <span className="lz-price-ribbon">{t.price.ribbon}</span>}
+                {/* one "Most popular" on the page — Creator's; the highlighted store plan is "Best for stores" */}
+                {tier.highlight && <span className="lz-price-ribbon">{t.price.storeRibbon || LANDING_I18N.en.price.storeRibbon}</span>}
                 <div className="lz-price-name">{tier.name}</div>
                 <div className="lz-price-amt">${tier.price}<small>{t.price.perMo}</small></div>
                 <div className="lz-price-alt">{t.price.yearAlt.replace("{Y}", annualPrice(tier).toLocaleString())}</div>
@@ -615,6 +660,14 @@ html,body{margin:0;padding:0}
 .lz-eyebrow{font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--green);display:block;margin-bottom:22px;}
 .lz-hero h1{font-family:Poppins,sans-serif;font-weight:800;font-size:clamp(34px,6.4vw,58px);line-height:1.05;letter-spacing:-.03em;margin:0 0 20px;text-wrap:balance;color:var(--ink);}
 .lz-grad{background:linear-gradient(100deg,var(--green2),#12A85E 45%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;}
+/* ONE gold glint across the brand words on load — light passing over a gilt title, once, then still. The
+   glint is a second layer three times the words' width, parked past their right edge at rest; it crosses
+   once, left to right. Reduce motion: no glint — the layer stays parked, so nothing shows. */
+.lz-grad{background-image:linear-gradient(100deg,transparent 43%,#E9B949 47.5%,#FFF0C4 50%,#E9B949 52.5%,transparent 57%),linear-gradient(100deg,var(--green2),#12A85E 45%,var(--gold));
+  background-size:300% 100%,100% 100%;background-repeat:no-repeat;background-position:0 0,0 0;
+  animation:lz-glint 1.6s cubic-bezier(.35,.1,.25,1) .6s 1 both;}
+@keyframes lz-glint{from{background-position:100% 0,0 0}to{background-position:0 0,0 0}}
+@media (prefers-reduced-motion:reduce){.lz-grad{animation:none}}
 .lz-sub{font-size:clamp(15px,2.2vw,18px);line-height:1.62;color:var(--ink2);max-width:600px;margin:0 auto 30px;}
 .lz-ctas{display:flex;flex-direction:column;align-items:center;gap:11px;}
 .lz-cta{position:relative;overflow:hidden;display:inline-flex;isolation:isolate;text-decoration:none;border-radius:15px;padding:2px;
@@ -684,11 +737,21 @@ html,body{margin:0;padding:0}
   box-shadow:0 0 5px 1px rgba(255,190,90,.8),0 0 12px 3px rgba(255,160,50,.34);animation:lz-lamp 2.4s linear infinite;}
 @keyframes lz-lamp{0%{opacity:.56}6%,26%{opacity:1}54%,100%{opacity:.56}}
 @media (prefers-reduced-motion:reduce){.lz-lamp{animation:none;opacity:1}}
+/* TAP FOR SOUND — the clip is voiced; this (or a tap on the clip) is the only thing that unmutes it.
+   The pill is 36px to the eye, 44px to the finger (the header's invisible hit-area trick). */
+.lz-herovid{cursor:pointer;}
+.lz-sound{position:relative;display:flex;align-items:center;gap:6px;width:fit-content;margin:8px auto 0;min-height:36px;padding:0 14px 0 12px;
+  border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--green);font:700 12px Inter,sans-serif;cursor:pointer;
+  box-shadow:0 2px 6px rgba(20,32,26,.06);transition:border-color .12s,color .12s;}
+.lz-sound::after{content:"";position:absolute;inset:-4px -2px;}
+.lz-sound:hover{border-color:var(--green2);}
+.lz-sound.on{color:var(--gold-deep);border-color:rgba(176,133,38,.5);}
 /* (each link was a 15px-tall line at 3.8:1; now a 45px row at full ink, the same 18px apart) */
 .lz-footlinks{display:flex;gap:0 8px;flex-wrap:wrap;justify-content:center;margin-top:6px;}
 .lz-footlinks a{font-size:12.5px;font-weight:700;color:var(--ink2,#3d4340);text-decoration:none;display:inline-block;padding:15px 5px;}
 .lz-footlinks a:hover{opacity:1;text-decoration:underline;}
-@media (prefers-reduced-motion: reduce){.lz-herovid{display:none}.lz-flank{display:none}.lz-heroshow::after{content:"";display:block;aspect-ratio:9/16;border-radius:22px;background:url('/showcase/hero-cut-cover.jpg?v=1') center/cover;}}
+/* reduce motion: the clip's still stands where the clip stood — above its caption (an ::after came last, under it) */
+@media (prefers-reduced-motion: reduce){.lz-herovid{display:none}.lz-flank{display:none}.lz-sound{display:none}.lz-heroshow{display:flex;flex-direction:column;}.lz-heroshow::after{content:"";display:block;order:-1;width:100%;max-width:340px;align-self:center;aspect-ratio:9/16;border-radius:22px;background:url('/landing/hero-wall.jpg?v=1') center/cover;}}
 .lz-stats{display:inline-flex;align-items:center;gap:24px;margin-top:42px;padding:16px 28px;border-radius:16px;
   background:linear-gradient(178deg,#FEFDF9,#F7F6EB);border:1px solid #D7DCCB;
   box-shadow:0 10px 30px rgba(20,32,26,.07),inset 0 1px 0 rgba(255,255,255,.85);}
@@ -795,7 +858,18 @@ html,body{margin:0;padding:0}
 .lz-show,.lz-price,.lz-faq{max-width:1000px;margin:72px auto 0;padding:0 26px;text-align:center;}
 .lz-show h2,.lz-price h2,.lz-faq h2,.lz-chat h2{font-family:Poppins,sans-serif;font-weight:800;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em;margin:10px 0 8px;color:var(--ink);text-wrap:balance;}
 .lz-show-sub{font-size:15.5px;color:var(--ink2);margin:0 auto 28px;max-width:56ch;line-height:1.55;}
-.lz-show-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;}
+/* Eight pieces: four across, two even rows (auto-fit left 5 + 3 on a desktop and one card a row — 30% of
+   the page — on a phone). A phone goes two-up, the two moving pieces each a full row, so no card is orphaned. */
+.lz-show-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+/* (four across needs ~860px: under it the cards were ~140px wide, captions ran to four lines and the faceless
+   clip's burnt-in words sat on its card caption — so a small tablet goes two-up too, the clips side by side) */
+@media(max-width:860px){.lz-show-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}}
+@media(max-width:620px){
+  .lz-show-card.wide{grid-column:1/-1;aspect-ratio:4/5;}
+}
+/* the faceless clip burns its word-captions in at ~73% of its height — centred, they ran under the card's own
+   caption ("DOESN'T JUST FIND" over "Faceless video"); held to the bottom they sit just above it */
+.lz-show-vid[src*="creator-faceless"]{object-position:center bottom;}
 .lz-show-card{position:relative;margin:0;aspect-ratio:3/4;background:#0F1512;border:1px solid #D7DCCB;border-radius:18px;overflow:hidden;box-shadow:0 3px 12px rgba(20,32,26,.06);transition:transform .12s,box-shadow .12s;}
 .lz-show-card:hover{transform:translateY(-4px);box-shadow:0 16px 40px rgba(12,122,70,.14);}
 .lz-show-img{position:absolute;inset:0;display:block;background-size:cover;background-position:center 20%;}
