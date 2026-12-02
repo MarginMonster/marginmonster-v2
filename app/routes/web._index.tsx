@@ -3,7 +3,7 @@
 
 import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs } from "@remix-run/node";
 import { Form, useActionData, useLoaderData, useNavigation, useSearchParams, useSubmit, useNavigate, useOutletContext, Link } from "@remix-run/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { db } from "../db.server";
 import { Ico } from "../lib/icons";
@@ -543,8 +543,11 @@ export default function WebDashboard() {
   // fixed top-center toast that's always visible: success auto-clears after a
   // few seconds, errors stay until dismissed.
   const [toast, setToast] = useState<{ kind: "err" | "ok"; msg: string } | null>(null);
+  // A saved voice folds its form away (VoiceFold); saving an update folds it again.
+  const voiceFoldRef = useRef<HTMLDetailsElement | null>(null);
   useEffect(() => {
     if (!actionData) return;
+    if ("voiceSaved" in actionData) voiceFoldRef.current?.removeAttribute("open");
     if (err) setToast({ kind: "err", msg: err });
     else if (ok) setToast({ kind: "ok", msg: ok });
     else if (referralApplied) setToast({ kind: "ok", msg: t("Code applied ✓ — your bonus tokens land when your paid plan starts.") });
@@ -564,6 +567,11 @@ export default function WebDashboard() {
     // No "or article": the maker this opens has Video and Image tabs, and no Article tab.
     { key: "content", label: t("Make your first piece"), hint: t("A video or image ad"), done: d.launch.content, href: "/web/studio" },
   ];
+  // A voice is saved when it has what the brand form requires (about OR tone). hasBrand alone is not that: a Brand
+  // Kit logo or an empty Kit save makes the profile with voiceJson "{}", and that store must still see the form open.
+  const voiceSet = !!(d.brand?.about || d.brand?.tone);
+  // Both numbered steps done → the headings drop their "1 ·" / "2 ·" together (never a "2" on its own).
+  const setupDone = voiceSet && !!d.tier;
   const doneCount = steps.filter((s) => s.done).length;
   const allDone = doneCount === steps.length;
   const nextKey = steps.find((s) => !s.done)?.key;
@@ -579,7 +587,7 @@ export default function WebDashboard() {
         <p className="wd-hero-sub">{firstName ? t("Hey {name} — what are we making today?", { name: firstName }) : t("What are we making today?")}</p>
         <form className="wd-hero-ask" onSubmit={(e) => { e.preventDefault(); askHelpurr(); }}>
           <span className="wd-hero-spark" aria-hidden="true"><Ico n="sparkle" size={17} /></span>
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={t("Ask Helpurr anything — or tell it what to make…")} aria-label={t("Ask Helpurr")} />
+          <input value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={t("Ask Helpurr anything…")} aria-label={t("Ask Helpurr")} />
           <button type="submit" className="wd-hero-send" aria-label={t("Ask Helpurr")}><Ico n="bolt" size={18} /></button>
         </form>
         <div className="wd-hero-chips">
@@ -688,7 +696,8 @@ export default function WebDashboard() {
           <div className="wdw-row">
             <div className="wdw-st"><div className="n">{d.week.made}</div><div className="k">{t("Made")}</div></div>
             <div className="wdw-st"><div className="n">{d.week.posted}</div><div className="k">{t("Posted")}</div></div>
-            <div className="wdw-st"><div className="n">{d.week.toReview}</div><div className="k">{t("To review")}</div></div>
+            {/* (no "To review" tile: that number is every un-kept piece ever, not this week's, and the Archive
+                link just below already says it — the same 545 twice read like a backlog) */}
           </div>
           {d.week.toReview > 0 && (
             <Link className="wdw-review" to="/web/archive">
@@ -722,8 +731,11 @@ export default function WebDashboard() {
       })()}
 
       {/* ── Next best move ─────────────────────────────────────────────── */}
+      {/* Creator and the Ad Maker share /web/studio and the shell's mode picks one, so this bare link opened
+          whichever was used last: "Make a product video" could land in Creator on "Make an image". It sets the
+          Ad Maker the way the hero door does, and asks for its tab (an article has no tab there — bare link). */}
       {d.nextMove && (
-        <Link className="wd-next" to="/web/studio">
+        <Link className="wd-next" to={d.nextMove.kind === "blog" ? "/web/studio" : `/web/studio?tab=${d.nextMove.kind}`} onClick={() => setMode("marketing")}>
           <div className="wdn-tag">{t("Your next move")}</div>
           <div className="wdn-row">
             <span className="wdn-kind"><Ico n={d.nextMove.kind === "video" ? "video" : d.nextMove.kind === "image" ? "image" : "article"} size={22} /></span>
@@ -738,7 +750,8 @@ export default function WebDashboard() {
 
       {/* ── Brand voice ────────────────────────────────────────────────── */}
       <div id="brand" className="wb-card" style={{ marginBottom: 22, scrollMarginTop: 80 }}>
-        <div className="wb-price-name" role="heading" aria-level={2}>{t("1 · Brand voice")} {d.hasBrand && "✓"}</div>
+        {/* "1 ·" and "2 ·" are setup steps: with both done (voice saved, plan on) they read like a wizard still running */}
+        <div className="wb-price-name" role="heading" aria-level={2}>{setupDone ? t("Brand voice") : t("1 · Brand voice")} {d.hasBrand && "✓"}</div>
         <p className="wb-note" style={{ margin: "6px 0 0" }}>{t("Every script, caption and article is written in your voice.")}</p>
         {/* the whole kit — logo, colours, fonts, read off the store in seconds — lives on its own page */}
         <Link to="/web/brand" className="wd-kitlink"><Ico n="palette" size={14} /> {t("Open your Brand Kit — logo, colours and fonts from your store")} →</Link>
@@ -751,6 +764,7 @@ export default function WebDashboard() {
             </div>
           </div>
         )}
+        <VoiceFold done={voiceSet} label={t("Update brand voice")} foldRef={voiceFoldRef}>
         <Form method="post">
           <input type="hidden" name="intent" value="brand" />
           {/* The server accepts "about" OR "tone", but an empty form trips a
@@ -772,10 +786,11 @@ export default function WebDashboard() {
             <button className="wb-btn ghost" disabled={busy}>{d.hasBrand ? t("Update brand voice") : t("Save brand voice")}</button>
           </div>
         </Form>
+        </VoiceFold>
       </div>
 
       {/* ── Plans ──────────────────────────────────────────────────────── */}
-      <div id="plans" className="wb-price-name" role="heading" aria-level={2} style={{ marginBottom: 10, scrollMarginTop: 80 }}>{t("2 · Your plan")}</div>
+      <div id="plans" className="wb-price-name" role="heading" aria-level={2} style={{ marginBottom: 10, scrollMarginTop: 80 }}>{setupDone ? t("Your plan") : t("2 · Your plan")}</div>
       {!d.billingOn && <div className="wb-err">{t("Billing is coming online — plans can't be purchased on the web quite yet.")}</div>}
       <div className="wd-toggle" role="group" aria-label={t("Billing period")}>
         <button type="button" className={annual ? "" : "on"} onClick={() => setAnnual(false)}>{t("Monthly")}</button>
@@ -1014,7 +1029,7 @@ export default function WebDashboard() {
       )}
 
       <p className="wb-note" style={{ marginTop: 26 }}>
-        {t("Ready to create?")} <Link to="/web/studio">{t("Start creating")} →</Link>
+        {t("Ready to create?")} <Link to="/web/studio" className="wd-endlink">{t("Start creating")} →</Link>
       </p>
     </div>
   );
@@ -1024,6 +1039,22 @@ export default function WebDashboard() {
  * ink #14201A, green #12A85E, gold #B08526/#E7C879). */
 /** How many tiles the front door has — the phone carousel's loop length and its "2/6" chip read it. */
 const TILES = 6;
+
+/** Brand voice, once saved, is a finished step: the readout chips above say what it is, and the whole filled
+ *  form under them (every value a second time, and a live button) read like something still to do — ~450px of a
+ *  phone page on every visit. Done → the same form behind one "Update brand voice" button, which hides while it
+ *  is open so the form's own button is the only one. Not done → the form, open, exactly as before.
+ *  (The button that opens it hides, so focus moves to the opened form rather than falling to the page — the form
+ *  itself, not its first field, so a phone does not pop its keyboard.) */
+function VoiceFold({ done, label, foldRef, children }: { done: boolean; label: string; foldRef: Ref<HTMLDetailsElement>; children: ReactNode }) {
+  if (!done) return <>{children}</>;
+  return (
+    <details className="wd-voice-edit" ref={foldRef} tabIndex={-1} onToggle={(e) => { if (e.currentTarget.open) e.currentTarget.focus({ preventScroll: true }); }}>
+      <summary className="wb-btn ghost">{label}</summary>
+      {children}
+    </details>
+  );
+}
 
 /* (`v` is the still's cache version and `cv` the clip's: both files are served "immutable" for a year, so a
    picture that is replaced must change its number — here, on its section's own header, and in the sign-in
@@ -1072,7 +1103,9 @@ const DASH_CSS = `
 .wd-hero-ask:focus-within{border-color:var(--green);box-shadow:0 10px 30px rgba(12,122,70,.18);}
 .wd-hero-spark{flex:0 0 auto;display:grid;place-items:center;color:var(--gold,#B08526);}
 .wd-hero-ask input{flex:1;border:0;background:none;outline:none;font:inherit;font-size:16px;color:var(--ink);min-width:0;}
-.wd-hero-ask input::placeholder{color:#97a19a;}
+/* (The hint was "Ask Helpurr anything — or tell it what to make…", cut to "…— or te" in a phone's ~217px box; the
+   chips under it say the "what to make" half. #97a19a on the card was 2.6:1 — this is 4.6:1.) */
+.wd-hero-ask input::placeholder{color:#6B766F;}
 .wd-hero-send{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;color:#fff;display:grid;place-items:center;
   background:linear-gradient(135deg,var(--green2,#12A85E) 40%,var(--green));box-shadow:0 3px 10px rgba(12,122,70,.3);transition:filter .12s,transform .12s;}
 .wd-hero-send:hover{filter:brightness(1.07);transform:translateY(-1px);}
@@ -1100,9 +1133,10 @@ const DASH_CSS = `
 .wd-path-img:hover .wd-path-hero{transform:scale(1.04);}
 .wd-path-img{overflow:hidden;}
 .wd-path-body{display:flex;flex-direction:column;gap:3px;padding:13px 15px 14px;min-width:0;}
-.wd-path-eyebrow{font-weight:800;font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--green);margin-bottom:1px;}
+/* (11.5px, the smallest label on the page: at 10px "FREE ROAM" was the hardest word to read on a phone) */
+.wd-path-eyebrow{font-weight:800;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--green);margin-bottom:1px;}
 /* Creator card keeps its gold identity (its art is warm/gold); --gold-deep passes
-   AA at 9.5px where --gold would not. Social stays green. */
+   AA at this size where --gold would not. Social stays green. */
 .wd-hero-cards>:nth-child(6n+1) .wd-path-eyebrow{color:var(--gold-deep,#7E5E13);}
 .wd-path-body b{font-weight:800;font-size:16px;line-height:1.2;color:var(--ink);font-family:Poppins,sans-serif;}
 .wd-path-body i{font-style:normal;font-size:12.5px;color:var(--ink2);line-height:1.4;}
@@ -1157,18 +1191,22 @@ const DASH_CSS = `
 .wdl-lab{display:flex;flex-direction:column;min-width:0;}
 .wdl-lab b{font-size:12.5px;font-weight:700;color:var(--ink);}
 .wdl-lab em{font-style:normal;font-size:11px;color:var(--ink2);}
-.wdl-go{margin-left:auto;flex:0 0 auto;font-family:Poppins,sans-serif;font-weight:800;font-size:12px;color:var(--green2);white-space:nowrap;}
+.wdl-go{margin-left:auto;flex:0 0 auto;font-family:Poppins,sans-serif;font-weight:800;font-size:12px;color:var(--green);white-space:nowrap;}
 /* this-week block */
 .wd-week{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin:0 0 22px;box-shadow:0 2px 8px rgba(20,32,26,.05);}
 .wdw-big{font-family:Poppins,sans-serif;font-weight:700;font-size:16px;color:var(--ink);margin-bottom:12px;}
 .wdw-big b{color:var(--green);}
+/* the week's number lands like a score — once, as the page opens */
+.wdw-big b{display:inline-block;animation:wdPop .55s cubic-bezier(.2,1.5,.4,1) .25s both;}
+@keyframes wdPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.wdw-big b{animation:none;}}
 .wdw-row{display:flex;gap:10px;flex-wrap:wrap;}
 .wdw-st{flex:1;min-width:90px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:10px 14px;text-align:center;}
 .wdw-st .n{font-family:Poppins,sans-serif;font-weight:800;font-size:20px;color:var(--ink);}
 .wdw-st .k{font-size:11px;color:var(--ink2);font-weight:600;letter-spacing:.03em;text-transform:uppercase;}
 .wdw-review{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-weight:700;font-size:13px;color:var(--green);text-decoration:none;}
 .wdw-review:hover{text-decoration:underline}
-.wdw-review .rv-n{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--green2);color:#fff;font-size:12px;font-weight:800;}
+.wdw-review .rv-n{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--green);color:#fff;font-size:12px;font-weight:800;}
 /* results tiles */
 .wd-wins{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 20px;margin:0 0 22px;box-shadow:0 2px 8px rgba(20,32,26,.05);}
 .wdw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;}
@@ -1179,7 +1217,7 @@ const DASH_CSS = `
 .wd-next{display:block;background:linear-gradient(165deg,#FDFCF7,#F3F8F1);border:1px solid rgba(18,168,94,.4);border-radius:18px;
   padding:16px 20px;margin:0 0 22px;text-decoration:none;color:var(--ink);box-shadow:0 2px 10px rgba(12,122,70,.08);transition:transform .12s,box-shadow .12s;}
 .wd-next:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(12,122,70,.14);}
-.wdn-tag{display:inline-block;font-family:Poppins,sans-serif;font-weight:800;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+.wdn-tag{display:inline-block;font-family:Poppins,sans-serif;font-weight:800;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;
   color:var(--gold-deep);background:rgba(231,200,121,.28);border:1px solid rgba(176,133,38,.3);border-radius:999px;padding:3px 10px;}
 .wdn-row{display:flex;align-items:center;gap:14px;margin:10px 0;}
 .wdn-kind{flex:0 0 auto;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:#fff;border:1px solid var(--line);}
@@ -1191,12 +1229,13 @@ const DASH_CSS = `
 .wd-toggle button{border:0;background:none;cursor:pointer;font-family:Poppins,sans-serif;font-weight:700;font-size:13px;color:var(--ink2);
   padding:7px 16px;border-radius:999px;}
 .wd-toggle button.on{background:linear-gradient(165deg,#12A85E,#0B6B3E);color:#fff;box-shadow:0 2px 8px rgba(12,122,70,.25);}
-.wd-toggle button span{font-size:10.5px;font-weight:800;color:#E7C879;margin-left:5px;}
-.wd-toggle button:not(.on) span{color:var(--gold);}
+.wd-toggle button span{font-size:11.5px;font-weight:800;color:#E7C879;margin-left:5px;}
+/* gold-deep: --gold on white was 3.4:1 for this small bold note, gold-deep is 6.0:1 */
+.wd-toggle button:not(.on) span{color:var(--gold-deep,#7E5E13);}
 .wd-plancard{position:relative;}
 .wd-plancard.hot{border-color:rgba(18,168,94,.5);box-shadow:0 6px 18px rgba(12,122,70,.12);}
 .wd-ribbon{position:absolute;top:-11px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:Poppins,sans-serif;
-  font-weight:800;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:4px 14px;border-radius:999px;
+  font-weight:800;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:4px 14px;border-radius:999px;
   background:linear-gradient(165deg,#12A85E,#0B6B3E);box-shadow:0 3px 8px rgba(12,122,70,.3);}
 .wd-ribbon.gold{background:linear-gradient(165deg,#C98F12,#8a6207);box-shadow:0 3px 8px rgba(176,133,38,.35);}
 .wd-tagline{font-size:12.5px;color:var(--ink2);line-height:1.45;margin:4px 0 2px;}
@@ -1236,12 +1275,16 @@ const DASH_CSS = `
 /* brand voice readout */
 .wd-voice{margin:12px 0 2px;}
 .wdv-quote{font-family:Poppins,sans-serif;font-weight:700;font-size:15px;color:var(--ink);margin-bottom:8px;}
-.wd-kitlink{display:inline-flex;align-items:center;gap:6px;margin:10px 0 2px;min-height:40px;padding:0 14px;border-radius:999px;background:#EAF6EF;border:1px solid #BFE2CD;color:var(--green,#0C7A46);font:700 13px/1.2 Poppins,sans-serif;text-decoration:none;}
+.wd-kitlink{display:inline-flex;align-items:center;gap:6px;margin:10px 0 2px;min-height:44px;padding:6px 14px;border-radius:999px;background:#EAF6EF;border:1px solid #BFE2CD;color:var(--green,#0C7A46);font:700 13px/1.2 Poppins,sans-serif;text-decoration:none;}
 .wd-kitlink:hover{background:#DDF0E5;}
 .wdv-chips{display:flex;gap:8px;flex-wrap:wrap;}
 .wdv-chip{font-size:12px;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-weight:600;
   max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .wdv-chip.tone{color:#0A3D26;background:#EAF6EF;border-color:#BFE2CD;max-width:min(260px,100%);}
+/* the saved voice's form, folded behind one button (VoiceFold) */
+.wd-voice-edit>summary{list-style:none;margin-top:14px;}
+.wd-voice-edit>summary::-webkit-details-marker{display:none;}
+.wd-voice-edit[open]>summary{display:none;}
 /* Action-feedback toast — fixed top-center so confirmation/errors from any
    control on the page are seen, not stranded at the body top. Reuses the
    .wb-ok/.wb-err colours; this only repositions + adds the dismiss ✕. */
@@ -1256,6 +1299,8 @@ const DASH_CSS = `
 @media(prefers-reduced-motion:reduce){.wd-toast{animation:none}}
 /* ── 44px tap-target floor (mobile touch) ── */
 .wdw-review{min-height:44px}
+/* the page's last link was a 35px line of text */
+.wd-endlink{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:620px){
   .wdl-x{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0}
   .wd-toggle button{min-height:44px}
