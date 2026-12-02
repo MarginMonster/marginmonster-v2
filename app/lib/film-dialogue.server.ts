@@ -37,6 +37,7 @@ import { ensureVoiceModel, revoiceClip, revoiceClipFromSample } from "./singing-
 import { castSampleByFace, castVoicesOn } from "./cast-voice-sample";
 import { checkpointJob, download, ffprobeDuration, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { joinWhole, pictureFrames, streamSeconds } from "./film-join.server";
+import { filmFinishFor, finishFilm, guardTakeCut, pauseCutJumps, roomToneArgsFor } from "./film-finish.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { ANIME_DIALOGUE_ENGINE, TRIAL_DIALOGUE_ENGINES, trialEngineOf } from "./fal-video-body";
 import { clampKlingPrompt, clipRules, fitClipPrompt } from "./clip-prompt";
@@ -144,6 +145,9 @@ import { sightRetakeOn, sightRetakePick } from "./acted-grammar";
 // THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS): a board's seed job runs THESE steps up to each place's picture and
 // stops (`seedsOnly`); a film made from that board takes its pictures and checks each against its script (placeFor, below)
 import { OWN_RENDER, drawnAsPrint, enginePlaceWheres, filmBoardSeedsOn, placeKeyOf, placePrint, seedHash, seedPrintsOf, type SeedPrint } from "./film-seeds";
+// (round 9 — the cast's own faces in every place's picture: acted-picture.ts M; each place's verdict: film-seeds.ts → PlaceCheck)
+import { ANCHOR_FAR_MIN, ANCHOR_HEAD_MIN, STANDS_ANCHOR, anchorFacesOn, anchorRefs, biggestTry, headShares, headsTooSmall } from "./acted-picture";
+import { placeChecksOf, type PlaceCheck } from "./film-seeds";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 /** WHERE A STOCK PORTRAIT'S HEAD IS (acted-picture.ts → FACE_BOX_ASK), read once per process for a portrait that is not
@@ -698,6 +702,7 @@ async function collapseInteriorPause(inPath: string, words?: TimedWord[] | null)
     const { keep1, start2 } = cut;
     // Both kept halves must be substantial, and the excised span worth cutting.
     if (keep1 < 0.6 || dur - start2 < 0.6 || start2 - keep1 < 0.5) return inPath;
+    if (await pauseCutJumps(inPath, keep1, start2)) return inPath;
     const out = inPath.replace(/\.mp4$/i, "-nogap.mp4");
     const fc = [
       `[0:v]trim=0:${keep1},setpts=PTS-STARTPTS[v0]`,
@@ -1316,7 +1321,7 @@ export async function generateTestMovie(opts: {
       return !/^\s*no\b/i.test(v || "");
     } catch { return true; }
   };
-  type Master = { url: string; aOnLeft: boolean; a: string; b: string; /** how the two are staged in this picture (acted-staging.ts) — absent where nothing fitted, and on every master drawn before 2026-11-24 */ staging?: string; /** kept with neither try finding BOTH of the two as their photos (ACTED_PLACE_CARRY — masterFor): no later place is drawn from it */ strangers?: boolean };
+  type Master = { url: string; aOnLeft: boolean; a: string; b: string; /** how the two are staged in this picture (acted-staging.ts) — absent where nothing fitted, and on every master drawn before 2026-11-24 */ staging?: string; /** kept with neither try finding BOTH of the two as their photos (ACTED_PLACE_CARRY — masterFor): no later place is drawn from it */ strangers?: boolean; /** ROUND 9 (ACTED_ANCHOR_FACES): kept with faces too small to recognise — no later place is drawn from it */ small?: boolean; /** ROUND 9 (ACTED_ANCHOR_FACES): the place this picture was carried from — a redraw of that place on the board brings this one along */ from?: string };
   const masters: Record<string, Master> = {};
   try { const r = resume.ckMasters ? JSON.parse(resume.ckMasters) : null; if (r && typeof r === "object") Object.assign(masters, r); } catch { /* ignore */ }
   /** THE STAGING each location is dealt (acted-staging.ts) — filled in below, once the film's locations are
@@ -1564,7 +1569,7 @@ export async function generateTestMovie(opts: {
    *  in `picRel` (where `crop` says, else where one read of the face turned to us puts it) cut out and put beside `who`'s
    *  CALM head, and asked the strict question. Its answer is WRITTEN IN THE LOG and nothing else: on new faces no rule on it
    *  told a stranger from the right face (proofs6/report-face-gate), so it never draws again and never chooses a try. */
-  const faceSameLogged = async (picRel: string | null | undefined, who: string | null | undefined, what: string, crop?: string | null): Promise<void> => {
+  const faceSameLogged = async (picRel: string | null | undefined, who: string | null | undefined, what: string, crop?: string | null, /** ROUND 9 (3a): where the answer is WRITTEN DOWN as well as logged — the place's verdict, for an admin's eyes (film-seeds.ts → PlaceCheck.faceSame); never a decision, never the board's badge */ noted?: (said: "same" | "not" | "unread") => void): Promise<void> => {
     if (!faceSameOn() || !holdOn || !picRel || !who || !portraitOf(who)) return;
     try {
       // (the calm head when the film has ALREADY made it, else the portrait's head — a read that decides nothing never pays
@@ -1573,11 +1578,32 @@ export async function generateTestMovie(opts: {
       if (!head) return;
       const calm = !!calmFaces[firstName(who)];
       const cut = crop !== undefined ? crop : faceCropOf(parseFaceTowardBox(await readWith(abs(picRel), FACE_TOWARD_BOX_ASK, 60)));
-      if (!cut) { console.log(`[testmovie] face read — the ${what}: where ${who.trim()}'s face is could not be read — not compared (LOG ONLY)`); return; }
+      if (!cut) { noted?.("unread"); console.log(`[testmovie] face read — the ${what}: where ${who.trim()}'s face is could not be read — not compared (LOG ONLY)`); return; }
       const pair = await ffPicture([picRel, head], faceSameFilter(cut), true, "facesame");
-      if (!pair) { console.log(`[testmovie] face read — the ${what}: the side-by-side could not be made — not compared (LOG ONLY)`); return; }
-      console.log(`[testmovie] ${faceSameLine(parseFaceSame(await readWith(abs(pair), FACE_SAME_ASK, 1024)), { who: who.trim(), what, calm })} — ${pair}`);
-    } catch (e) { console.error(`[testmovie] face read — the ${what}: not made (${e instanceof Error ? e.message.slice(0, 120) : e})`); }
+      if (!pair) { noted?.("unread"); console.log(`[testmovie] face read — the ${what}: the side-by-side could not be made — not compared (LOG ONLY)`); return; }
+      const read = parseFaceSame(await readWith(abs(pair), FACE_SAME_ASK, 1024));
+      noted?.(read ? (read.same ? "same" : "not") : "unread");
+      console.log(`[testmovie] ${faceSameLine(read, { who: who.trim(), what, calm })} — ${pair}`);
+    } catch (e) { noted?.("unread"); console.error(`[testmovie] face read — the ${what}: not made (${e instanceof Error ? e.message.slice(0, 120) : e})`); }
+  };
+  /** ROUND 9 (3a — film-seeds.ts → PlaceCheck): EACH PLACE'S VERDICT, WRITTEN ON THE JOB ROW (ckPlaceChecks) — how many tries,
+   *  how the picture was kept, how big its faces are, whether it was carried, what the log-only face read said — so it can
+   *  be read through the app (an admin's board state), never only in Render's log. The verdicts already on the row (a
+   *  restart; a board's, taken by its film) are read once and kept. Changes no picture. */
+  const placeChecks: Record<string, PlaceCheck> = {};
+  let placeChecksRead = false;
+  const notePlace = async (key: string, check: PlaceCheck): Promise<void> => {
+    try {
+      if (!placeChecksRead) { placeChecksRead = true; Object.assign(placeChecks, placeChecksOf((await keptOnJob("ckPlaceChecks")) ?? "{}")); }
+      placeChecks[key] = check;
+      await ckpt({ ckPlaceChecks: JSON.stringify(placeChecks) });
+    } catch (e) { console.error(`[testmovie] the place's verdict was not written: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  };
+  /** a PHOTOGRAPHED person of the cast — a portrait that is a person's, never a creature, the threat or a character (the
+   *  same rule as portraitOf, whatever the reads' switch says) */
+  const photographedPerson = (n: string | null | undefined): boolean => {
+    const c = n ? castActors.find((x) => !!x.faceUrl && firstName(x.name) === firstName(n)) : undefined;
+    return !!c && !isCreature(c) && c.role !== "threat" && (!c.kind || c.kind === "person");
   };
   /** …and STILL LIPS and THE SOUND LINE (items 8 and 9 of the same review, below): a spoken or wordless acted film with the grammar */
   const quietOn = grammar.on && !cartoon && !sing;
@@ -1713,11 +1739,22 @@ export async function generateTestMovie(opts: {
     // exactly as before. ACTED_PLACE_CARRY=off: every place drawn as before.
     // (`placeCarry` — not the film's continuity switch, `carryOn`, further down: this one is the place's own)
     const placeCarry = postureOn && placeCarryOn() && !castHasCreature && !creatureNamed(spkA) && !creatureNamed(spkB) && !!faceA && !!faceB;
+    // ROUND 9 — THE CAST'S OWN FACES IN EVERY PLACE'S PICTURE (acted-picture.ts M; the ninth film's board drew strangers for
+    // VALENTINA and JAMAL, head to toe in a dark corridor, and room nine was drawn from them). Two PHOTOGRAPHED people of the
+    // cast, with the grammar; never a creature, a cartoon or a drawn film. M1: asked for from the waist up, each try that
+    // passed the looks MEASURED (too small → drawn again; all too small → the biggest kept, marked `small`, never carried
+    // from); M2: the photos first (renderSideBySideTwoShot → photoLead); M3: a carried place shown the photos' own heads.
+    // ACTED_ANCHOR_FACES=off: every place's picture asked, referenced, tried and kept exactly as before.
+    const anchorOn = postureOn && anchorFacesOn() && !castHasCreature && !creatureNamed(spkA) && !creatureNamed(spkB) && photographedPerson(spkA) && photographedPerson(spkB) && !!faceA && !!faceB;
     const pairKeys = [firstName(spkA), firstName(spkB)].sort().join("|");
+    // (…and a place kept with faces too small to recognise is never what a later place is drawn from — round 9, M1)
     const carryFrom: Master | undefined = placeCarry && !roomRef
-      ? placesBefore(locKey).map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join("|") === pairKeys)
+      ? placesBefore(locKey).map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join("|") === pairKeys && !m.small)
       : undefined;
     if (carryFrom) console.log(`[testmovie] "${locKey.slice(0, 40)}" — drawn with the film's first place's picture as the reference of the two (the same faces, the same clothes, now here)`);
+    /** (round 9, 3a/3d: WHICH place it is carried from — written with the picture when the kept try was drawn from it) */
+    const carryKey = carryFrom ? placesBefore(locKey).find((k) => masters[k] === carryFrom) || "" : "";
+    const carriedUrls = new Set<string>();
     /** a picture drawn from `refs` on the place two-shot's OWN ladder (removeLetterbox; the one clothed look) — null: none
      *  would come. (Repair, 2026-12-02: it was the story's ladder, whose second rung — Seedream — cuts the ask to 3,853 of its
      *  7,717 characters and lost what reference 1 is NOT, who is who and the night; renderSideBySideTwoShot never used it.) */
@@ -1733,8 +1770,18 @@ export async function generateTestMovie(opts: {
     };
     /** the two heads a carried picture is shown — each one's CALM head where it came (calmFaceFor: no portrait's grin in a
      *  frightened place), else the head (no garment of the portrait's — faceCutFor) */
-    const carryHeads = async (): Promise<[string, string] | null> => {
+    const carryHeads = async (): Promise<string[] | null> => {
       const [hA, hB] = [await calmFaceFor(spkA), await calmFaceFor(spkB)];
+      // (ROUND 9 — M3: …and after them each one's OWN PHOTO's head — pixel-true, free, it cannot drift: the FACES. The ninth
+      //  film's room nine was shown only generated images of the two — the first place's picture and the calm edits)
+      // (…but a calm head that did not come IS the photo's head — calmFaceFor hands it back: then the photos alone, never the
+      //  same head twice and never told it is the face AT REST, the portrait's grin in a frightened place — repair of round 9,
+      //  review-render; acted-picture.ts → anchorRefs(false): [place, photo A, photo B, thing?])
+      if (anchorOn) {
+        const [fA, fB] = [await faceCutFor(spkA), await faceCutFor(spkB)];
+        if (!hA || !hB || !fA || !fB) return null;
+        return hA !== fA && hB !== fB ? [hA, hB, fA, fB] : [fA, fB];
+      }
       return hA && hB ? [hA, hB] : null;
     };
     /** THIS place's picture, drawn from the first place's (above) — in the staging and with the moment any try has */
@@ -1745,10 +1792,14 @@ export async function generateTestMovie(opts: {
       const thingRef = thingIn && threat ? abs(threat.img) || threat.img : "";
       // (the moment as renderSideBySideTwoShot gives a staged picture it: dressed where it is in water, its first 560 characters)
       const moment = dressedInWater(act || "").replace(/\s+/g, " ").trim().slice(0, MOMENT_STAGED);
+      // (the calm heads did not come: the photos are 2 and 3, the thing 4 — carryHeads)
+      const bare = anchorOn && heads.length === 2;
       const prompt = carryTwoPicture({
         staging, setting, nameA: nameOf(spkA), nameB: nameOf(spkB), sideA: sideForMaster(from)(spkA), sideB: sideForMaster(from)(spkB),
         lookA: castLooks[firstName(spkA)], lookB: castLooks[firstName(spkB)], act: moment, mood: tmpl.faceMood, look: genreLook(tmpl.key, tmpl.sceneHint), comp, ownWorld: tmpl.ownWorld,
-        thingNote: thingRef && threat ? thingBound({ name: threat.name, refNo: CARRY_THING, look: threat.look, ...(plain ? { plain: true } : {}) }) : "",
+        thingNote: thingRef && threat ? thingBound({ name: threat.name, refNo: anchorOn ? anchorRefs(!bare).thing : CARRY_THING, look: threat.look, ...(plain ? { plain: true } : {}) }) : "",
+        ...(anchorOn ? { anchor: true } : {}),
+        ...(bare ? { noCalm: true } : {}),
       });
       return prompt ? drawOnLadder(prompt, [fromAbs, ...heads, ...(thingRef ? [thingRef] : [])], "a later place's picture, drawn from the first place's") : null;
     };
@@ -1758,6 +1809,16 @@ export async function generateTestMovie(opts: {
     //  strangers is: no later place is drawn from it (carryFrom), nor the reveal's two (firstTwo). Repair, 2026-12-02: a
     //  first place kept with a ponytail for loose hair was the reference every later place was told to copy the hair of.)
     let heldWrong = false;
+    // (ROUND 9 — M1: every try that passed every other look, with how big its faces are; whether one was big enough — or its
+    //  size could not be read, which passes; and how the place's picture was kept, for its verdict — 3a)
+    const sized: Array<{ url: string; drawnAs: ActedStaging | undefined; share: number | null; heldWrong: boolean }> = [];
+    let sizeOk = false;
+    let keptHow: PlaceCheck["kept"] = "passed";
+    /** (the last try, kept with a LIKENESS look it failed — the hair or face not as the first place: "KEPT (the last try)") */
+    let lastLookUrl = "";
+    /** (…and the last try kept with somebody on the floor — the posture look: written in the verdict for an admin's eyes as
+     *  `floor`, never as "last": a posture is no doubt about whose faces they are — repair of round 9, both reviews) */
+    let floorUrl = "";
     // (a DRAWN film gets a fourth try: its opening picture stood Mei with her back to us after two looks — "The Hour She Named")
     for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {
       // (THE BOARD'S SEEDS: a seed job told to stop — its film has started, and waited its while for this place — leaves the
@@ -1769,14 +1830,15 @@ export async function generateTestMovie(opts: {
       const posture: string = postureOn && !castHasCreature ? postureNote({ staging, where, scene: postureScene, stand: floored }) : "";
       // (FACTS FIRST, above: the redraw's own words for what was wrong, then both short, then how they stand — then the scene)
       const action: string | undefined = factsOn
-        ? placeMoment({ head: [idSay, factsSaid, postureShort(posture), sceneParts.whoElse], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE }) || undefined
+        ? placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE }) || undefined
         : [idSay, placeAction, posture].filter(Boolean).join(" ") || undefined;
       const tryUrl: string | null = carryFrom && staging
         ? await carryDraw(carryFrom, staging, action, nightSetting(cleanSetting(where), opts.topic, action))
-        : await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
+        : await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), ...(anchorOn ? { photoLead: true } : {}), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
       if (!tryUrl) continue;
+      if (carryFrom && staging) carriedUrls.add(tryUrl);
       // (kept by reference: a look below that SENDS IT BACK marks it — bestPlaceTry keeps a try no look sent back first)
       const tried: PlaceTry & { drawnAs: ActedStaging | undefined } = { n: attempt + 1, url: tryUrl, seen: 0, misses: null, drawnAs: staging };
       placeTries.push(tried);
@@ -1802,6 +1864,7 @@ export async function generateTestMovie(opts: {
         const lastTry = attempt >= (drawn ? 3 : 2);
         console.log(`[testmovie] posture gate — ${locKey.slice(0, 40)} (${staging || "as it always was"}), try ${attempt + 1}: ${onFloor ? `somebody is on the floor and the story did not say so — ${lastTry ? "KEPT (the last try): LOOK at this place's picture" : "redrawing with both on their feet"}` : "nobody on the floor"}`);
         if (onFloor && !lastTry) { floored = true; tried.rejected = true; continue; }
+        if (onFloor) floorUrl = tryUrl;
       }
       // THE SAME HAIR AND FACE AS THE FILM'S FIRST PLACE (item 14): a later place's picture that passed the looks above is
       // put beside the first place's — the same hair, worn the same way, the same people at the same age — and drawn again
@@ -1811,6 +1874,29 @@ export async function generateTestMovie(opts: {
         const lastTry = attempt >= (drawn ? 3 : 2);
         console.log(`[testmovie] the same hair in every place — ${locKey.slice(0, 40)}, try ${attempt + 1}: ${sameHair ? "both as the film first showed them" : `somebody's hair or face is NOT as in the film's first place — ${lastTry ? "KEPT (the last try): LOOK at this place's picture" : "redrawing"}`}`);
         if (!sameHair && !lastTry) { tried.rejected = true; continue; }
+        if (!sameHair) lastLookUrl = tryUrl;
+      }
+      // ROUND 9 — M1: THE FACES, MEASURED (acted-picture.ts → headShares, ANCHOR_HEAD_MIN, ANCHOR_FAR_MIN). A try that passed the
+      // looks above is measured by the read of where both heads are (facesBoxOfPic — the read the hair read close and the
+      // face read make of the same picture anyway): the NEARER head under 17% of the picture's shorter side, or the farther
+      // under 12%, is drawn again — the ninth film's corridor (11–15%) held strangers, the eighth film's station (17–21%) the
+      // right faces. (Repair of round 9, review-render: the line was the SMALLER head at 17% — the eighth station's far head
+      // read 17%, and the one a staging puts a few steps back is drawn at 13–16%; and the size was read AFTER the reads
+      // against the portraits below, so a try sent back for it had paid for those first: it is read before them now.) Every
+      // try too small: the biggest is kept (after the tries). A size that cannot be read passes, as every look does — but on
+      // the last try, when an earlier try WAS measured, an unread one does not win over it: it joins them, and the biggest
+      // MEASURED is kept (marked small — the board says so).
+      let sizedNow: (typeof sized)[number] | null = null;
+      if (castOk && facesOk && anchorOn) {
+        const { small: share, big } = headShares(await facesBoxOfPic(tryUrl), aspect);
+        const lastTry = attempt >= (drawn ? 3 : 2);
+        const tooSmall = headsTooSmall(share, big);
+        const unreadLast = share === null && lastTry && sized.length > 0;
+        if (tooSmall || unreadLast) { sizedNow = { url: tryUrl, drawnAs: staging, share, heldWrong: false }; sized.push(sizedNow); }
+        else sizeOk = true;
+        const pc = (v: number | null) => `${Math.round((v ?? 0) * 100)}%`;
+        console.log(`[testmovie] the faces' size — ${locKey.slice(0, 40)}, try ${attempt + 1}: ${share === null ? (unreadLast ? "could not be read — the last try: an earlier try's measured faces are not passed over for it" : "could not be read — passed") : `the nearer head is ${pc(big)} and the farther ${pc(share)} of the picture's shorter side (at least ${pc(ANCHOR_HEAD_MIN)} and ${pc(ANCHOR_FAR_MIN)}) — ${!tooSmall ? "large enough" : lastTry ? "too small to recognise a face, and this was the last try" : "too small to recognise a face — drawn again"}`}`);
+        if (tooSmall && !lastTry) continue;
       }
       // HELD TO THEIR PORTRAITS (above — readsOn): read, compared, drawn once more; the better of the two kept
       if (castOk && facesOk && idOn && !idDone) {
@@ -1839,6 +1925,8 @@ export async function generateTestMovie(opts: {
         }
         idDone = true;
       }
+      // (the last try, measured too small, was read against the portraits just now: what they found goes with it)
+      if (sizedNow) sizedNow.heldWrong = heldWrong;
       if (castOk && facesOk) break;
       if (!facesOk) { tried.rejected = true; console.log(`[testmovie] master two-shot try ${attempt + 1}: somebody's face is turned away from the camera — redrawing`); continue; }
       console.log(`[testmovie] master two-shot try ${attempt + 1}: a cast member doesn't match their photo — redrawing`);
@@ -1850,7 +1938,19 @@ export async function generateTestMovie(opts: {
       heldWrong = true;
       console.log(`[film] held — ${locKey.slice(0, 40)}: the picture drawn again for the portraits did not come or did not pass — the first is KEPT, NOT as their photos: LOOK at this place's picture${placeCarry ? " — no later place is drawn from it" : ""}`);
     }
+    // ROUND 9 — M1: EVERY TRY'S FACES TOO SMALL (no try was large enough; some passed every other look): the one with the
+    // BIGGEST faces is kept — never the last because it came last, and never a try another look sent back — and the place
+    // is marked `small` (below): no later place is drawn from it, and the board says it may not look like them.
+    let smallKept = false;
+    if (anchorOn && !sizeOk && sized.length) {
+      const big = biggestTry(sized)!;
+      url = big.url; drawnAs = big.drawnAs; castOk = true; heldWrong = big.heldWrong;
+      smallKept = true;
+      console.log(`[film] held — ${locKey.slice(0, 40)}: every try's faces too small to recognise (${sized.map((s) => (s.share === null ? "unread" : `${Math.round(s.share * 100)}%`)).join(", ")}) — the biggest is KEPT: LOOK at this place's picture — no later place is drawn from it`);
+    }
     if (!url) return undefined;
+    // (round 9, 3a: no try passed the look in words — the closest is kept with the carry on, the last without)
+    if (!castOk) keptHow = placeCarry && placeTries.length ? "closest" : "last";
     // NEVER KEPT SILENTLY (the seventh film — acted-picture.ts → bestPlaceTry, keepTwoPicture). Every try failed the look
     // and the last was kept: room nine's strangers. Each try is now looked at against BOTH portraits (characterIsIn — a story
     // dresses people for the part, so clothes do not count there) and read beside the portraits' facts; the try that finds
@@ -1879,12 +1979,17 @@ export async function generateTestMovie(opts: {
         const fromAbs = abs(carryFrom.url);
         const prompt = keepTwoPicture({
           nameA: nameOf(spkA), nameB: nameOf(spkB), sideA: sideForMaster(carryFrom)(spkA), setting: nightSetting(cleanSetting(where), opts.topic, sceneSaid), moment: sceneSaid,
-          posture: postureShort(postureOn ? postureNote({ staging: dealt, where, scene: postureScene }) : "") || STANDS_SHORT,
+          posture: postureShort(postureOn ? postureNote({ staging: dealt, where, scene: postureScene }) : "", anchorOn) || (anchorOn ? STANDS_ANCHOR : STANDS_SHORT),
           notes: [factsSaid, actedRealism(false, sceneSaid, where, tmpl.ownWorld).trim(), madeOf, airSaid].filter(Boolean).join(" "), comp,
+          // (round 9 — M3: the FACES from the photos' own heads, the clothes from the first place's picture; the calm heads did
+          //  not come — the photos are 2 and 3: carryHeads)
+          ...(anchorOn ? { anchor: true } : {}),
+          ...(anchorOn && heads?.length === 2 ? { noCalm: true } : {}),
         });
         const kept = heads && fromAbs ? await drawOnLadder(prompt, [fromAbs, ...heads], "the two put into this place from the first place's picture") : null;
         await say(alive);
         if (kept) {
+          carriedUrls.add(kept);
           const t = { n: placeTries.length + 1, url: kept, seen: 0, misses: null, drawnAs: dealt };
           await scoreTry(t);
           placeTries.push(t);
@@ -1930,15 +2035,42 @@ export async function generateTestMovie(opts: {
     //  each place in the staging its picture was drawn in, not in one dealt afresh)
     // (WHOSE FACES THEY ARE — round 6, fix 1: the picture KEPT for this place, each of the two cut out by one read of where
     //  both heads are and put beside their calm head: READ AND LOGGED ONLY — never a redraw, never a try chosen on it)
+    // (…and its answer WRITTEN DOWN with the place's verdict, for an admin's eyes — round 9, 3a; still never a decision)
+    const faceSaid: Record<string, "same" | "not" | "unread"> = {};
     if (faceSameOn() && readsOn && url && !creatureNamed(spkA) && !creatureNamed(spkB) && portraitOf(spkA) && portraitOf(spkB)) {
       const boxes = await facesBoxOfPic(url);
-      for (const [sp, left] of [[spkA, aOnLeft], [spkB, !aOnLeft]] as Array<[string, boolean]>) await faceSameLogged(url, sp, `picture of "${locKey.slice(0, 32)}" (${left ? "left" : "right"})`, faceCropOf(boxes[left ? "left" : "right"]));
+      for (const [sp, left] of [[spkA, aOnLeft], [spkB, !aOnLeft]] as Array<[string, boolean]>) await faceSameLogged(url, sp, `picture of "${locKey.slice(0, 32)}" (${left ? "left" : "right"})`, faceCropOf(boxes[left ? "left" : "right"]), (said) => { faceSaid[nameOf(sp)] = said; });
     }
     masters[locKey] = { url, aOnLeft, a: firstName(spkA), b: firstName(spkB), ...(drawnAs ? { staging: drawnAs } : {}) };
     // (a place kept with neither try finding both as their photos is marked — no later place is drawn from it: carryFrom —
     //  and so is one the reads found NOT as their photos and kept all the same: heldWrong. ACTED_PLACE_CARRY=off: neither)
     if (strangers || (heldWrong && placeCarry)) masters[locKey].strangers = true;
+    // ROUND 9 — THE KEPT PICTURE'S FACES, MEASURED (M1): too small to recognise a face — `small`, kept WITH the picture: no
+    // later place is drawn from it (carryFrom), and the board says so. Where it was carried from — `from`, with it too: a
+    // redraw of that place brings this one along (3d — job-queue.server.ts → queueFilmSeedsNow). With the switch off nothing
+    // new is read: a box this place's other reads already made is measured for its verdict, and nothing is marked.
+    // (both heads: the nearer held to ANCHOR_HEAD_MIN, the farther to ANCHOR_FAR_MIN — acted-picture.ts → headsTooSmall)
+    const keptShares = anchorOn || facesBoxes.has(url) ? headShares(await facesBoxOfPic(url), aspect) : { small: null, big: null };
+    const keptShare = keptShares.small;
+    const small = anchorOn && headsTooSmall(keptShare, keptShares.big);
+    const fromKey = carriedUrls.has(url) ? carryKey : "";
+    if (small) masters[locKey].small = true;
+    if (anchorOn && fromKey) masters[locKey].from = fromKey;
     await ckpt({ ckMasters: JSON.stringify(masters) });
+    // (3a — THE PLACE'S VERDICT, on the row: how many tries, how it was kept, its faces' size, the marks, the log-only face read)
+    await notePlace(locKey, {
+      tries: placeTries.length,
+      kept: keptHow !== "passed" ? keptHow : smallKept || small || heldWrong ? "closest" : url === lastLookUrl ? "last" : "passed",
+      headShare: keptShare,
+      ...(typeof keptShares.big === "number" ? { nearShare: keptShares.big } : {}),
+      ...(url === floorUrl ? { floor: true } : {}),
+      ...(small ? { small: true } : {}),
+      ...(masters[locKey].strangers ? { strangers: true } : {}),
+      ...(Object.keys(faceSaid).length ? { faceSame: faceSaid } : {}),
+      ...(fromKey ? { from: fromKey } : {}),
+      who: [nameOf(spkA), nameOf(spkB)],
+      ...(anchorOn ? { anchor: true } : {}),
+    });
     // (the first master drawn: the two invented characters' faces from now on — see cutFirstFaces)
     try { await cutFirstFaces(masters[locKey]); } catch (e) { console.error(`[testmovie] the first faces could not be cut — each place draws them from words: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     return masters[locKey];
@@ -2810,6 +2942,8 @@ export async function generateTestMovie(opts: {
     const soloHeld = thingIn ? null : await portraitRead(who);
     let soloSay = "";
     let soloFirst: { pic: string; misses: number } | null = null;
+    // (round 9, 3a — the one-person place's verdict: how many pictures came, whether the one kept is them, still not as the photo)
+    let soloTries = 0, keptTheirs = true, soloStillNot = false;
     for (let attempt = 0; attempt < 2; attempt++) {
       // (a seed job told to stop leaves the place at its next try — as masterFor's tries do; never in a film)
       if (opts.seedsOnly && attempt > 0 && (await seedsStopped())) return undefined;
@@ -2821,6 +2955,7 @@ export async function generateTestMovie(opts: {
       }
       await say(alive);
       if (!pic) continue;
+      soloTries++;
       // (ONE face to check: exactly one figure — unless the story's own figure is in this first shot — and it is theirs)
       const alone = thingIn || !/^\s*no\b/i.test(await lookAt(abs(pic), oneFigureAsk));
       const theirs = !alone || !face ? true : await characterIsIn(abs(pic), face);
@@ -2837,16 +2972,22 @@ export async function generateTestMovie(opts: {
           continue;
         } else {
           if (soloFirst && soloFirst.misses < diffs.length) pic = soloFirst.pic;
+          soloStillNot = true;
           console.log(`[film] held — solo place "${locKey.slice(0, 40)}": ${who} STILL not as the photo (${diffs.join(", ")}) — ${pic === soloFirst?.pic ? "the first picture is KEPT (fewer differences)" : "this picture is KEPT"}: LOOK at this place's picture`);
         }
       }
       // (…a picture drawn again for the portrait that is not them, or not alone, never replaces the first, which was)
       if (alone && (theirs || !soloFirst)) kept = pic;
+      if (kept === pic) keptTheirs = theirs;
       if (alone && theirs) break;
     }
     if (!kept) return undefined;
     soloMasters[locKey] = { url: kept, who };
     await ckpt({ ckSoloMasters: JSON.stringify(soloMasters) });
+    // (round 9, 3a — the one-person place's verdict on the row: not clearly them on the last try — "last"; still not as the
+    //  photo, or the first kept for fewer differences — "closest")
+    const soloWho = (castActors.find((c) => firstName(c.name) === firstName(who))?.name || who || "").trim();
+    await notePlace(locKey, { tries: soloTries, kept: !keptTheirs ? "last" : soloStillNot || (!!soloFirst && kept === soloFirst.pic) ? "closest" : "passed", solo: true, who: soloWho ? [soloWho] : [] });
     return asMaster(kept);
   };
   const carriedRoom = new Map<string, string>();
@@ -3353,7 +3494,8 @@ export async function generateTestMovie(opts: {
       //  and nothing seen of it before, "a face in the wall" is a FACE there, never a small figure far off. Repair, 2026-12-02)
       const towardOn = !!askOne && revealTowardOn() && grammar.restraint && !plain && !cloth && !tent && !!spkA && !!spkB && revealPart(eventAt(i), { creature: creatureRef || revealSeen, outdoors, cloth: false }) === "figure";
       const twoKeys = [firstName(spkA), firstName(spkB)].sort().join("|");
-      const firstTwo = towardOn ? locOrder.map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join("|") === twoKeys) : undefined;
+      // (…nor from one whose faces were too small to recognise — `small`, ACTED_ANCHOR_FACES only: repair of round 9)
+      const firstTwo = towardOn ? locOrder.map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join("|") === twoKeys && !m.small) : undefined;
       const twoUrl = abs(firstTwo?.url);
       const towardRefs = revealTowardRefs({ thing: thingFace, two: twoUrl });
       const towardWith = { nameA: spkA, nameB: spkB, lookA: castLooks[firstName(spkA)], lookB: castLooks[firstName(spkB)], moment: eventAt(i), thingKind: ref?.kind ?? null, thingName: threat?.name, thingLook: threat?.look, outdoors, max: REVEAL_PICTURE_MAX };
@@ -4140,7 +4282,8 @@ export async function generateTestMovie(opts: {
     // (…and a shot TWO speak in is never ended on its joined line — repair, 2026-12-02: spoken in the other order, VALENTINA's
     //  "She" matched JAMAL's "She's", both edges passed, and the take was ended after her line, his whole line cut off)
     const talked = { on: false };
-    const dry = await trimClip(rawPath, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(prompt), silent, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), sounds: namesSound(scene.visual), talked, ...(silent || sing || turnB ? {} : { line }) });
+    const trimmed = await trimClip(rawPath, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(prompt), silent, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), sounds: namesSound(scene.visual), talked, ...(silent || sing || turnB ? {} : { line }) });
+    const dry = await guardTakeCut(trimmed, { shot: i + 1, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing, onHeadCut: () => { if (chained) { softSeams.add(i); hardSeams.add(i); } } });
     // A CREATURE'S LINES get its creature chain — the same one its voice-over goes through — laid over
     // this clip's own audio, in sync with the picture. Only on a shot where the creature is the ONE who
     // speaks: the chain is over the whole track, and a second speaker would be dragged through it too.
@@ -4202,7 +4345,8 @@ export async function generateTestMovie(opts: {
           await download(againUrl, againRaw);
           if (!(fs.existsSync(againRaw) && ffprobeDuration(againRaw) > 1)) throw new Error("the second take did not download");
           const talkedAgain = { on: false };
-          const dryAgain = await trimClip(againRaw, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(prompt), silent, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), sounds: namesSound(scene.visual), talked: talkedAgain, ...(silent || sing || turnB ? {} : { line }) });
+          const trimmedAgain = await trimClip(againRaw, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(prompt), silent, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), sounds: namesSound(scene.visual), talked: talkedAgain, ...(silent || sing || turnB ? {} : { line }) });
+          const dryAgain = await guardTakeCut(trimmedAgain, { shot: i + 1, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing });
           const outAgain = soloVoice?.acting.chain ? await chainClipVoice(dryAgain, soloVoice.acting.chain) : dryAgain;
           const frameAgain = (await extractLastFrame(outAgain)) || undefined;
           const seenAgain = frameAgain ? await whoSeen(frameAgain, heldWho) : null;
@@ -4282,7 +4426,7 @@ export async function generateTestMovie(opts: {
         if (/-rt\.mp4$/i.test(clips[k])) { laid++; continue; }
         const dur = ffprobeDuration(clips[k]);
         const out = clips[k].replace(/\.mp4$/i, "-rt.mp4");
-        const r = await runFfmpeg(roomToneArgs({ input: clips[k], output: out }));
+        const r = await runFfmpeg(await roomToneArgsFor({ input: clips[k], output: out }));
         if (r.status === 0 && fs.existsSync(out) && Math.abs(ffprobeDuration(out) - dur) < 0.12) { clips[k] = out; laid++; }
       } catch { /* this shot keeps its own sound */ }
     }
@@ -4301,11 +4445,13 @@ export async function generateTestMovie(opts: {
   // 4) ASSEMBLE — concat the clips keeping the dialogue audio.
   const outName = `tm-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.mp4`;
   const outPath = path.join(RENDERS(), outName);
-  const filmFrames = await assembleTestMovie(clips, outPath, jobId, softSeams, aspect, hardSeams);
+  const finishing = filmFinishFor({ genre: tmpl.key, beats: grammar.beats, button: grammar.button, title: treatment.title || "", drawn: cartoon, sing, cast: opts.cast, shots: clips.map((_, i) => ({ place: locKeyAt(i), where: whereAt[i] || "", beat: filmedBeats[i] || "", wordless: wordless(treatment.scenes[i]?.caption) })) });
+  let filmFrames = await assembleTestMovie(clips, outPath, jobId, softSeams, aspect, hardSeams);
   // 4a) LOUDNESS — an acted film's sound is whatever the video model performed, and it came out much
   // quieter than a narrated story (-24 dB against -18 on the first two made side by side). Levelled to
   // the same loudness; never fatal.
   try { const { levelFilm } = await import("./film-loudness.server"); await levelFilm(outPath); } catch (e) { console.error(`[testmovie] loudness not levelled: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  filmFrames = await finishFilm(outPath, finishing, { clips, soft: softSeams, hard: hardSeams, frames: filmFrames, review: true, captions: captionStyleOf(opts.captions, "off") !== "off" && !sing, beat: alive });
   // 4b) CAPTIONS (the maker's choice): each shot's line, as written, in time with its voice. A sung
   // film has its own lyric treatment; this is for spoken ones. It can never cost the film.
   let captioned: string = "off";
@@ -4381,6 +4527,7 @@ export async function generateTestMovie(opts: {
         //  An acted film's thing is not one of its cast: meta.threat carries it to the next part — carryRecord keeps it out,
         //  a next episode matched "the woman in the lake" by "woman" and gave her portrait to a new "woman next door")
         ...nextPart,
+        ...(finishing ? { finish: finishing.finish } : {}),
         ...(opts.series ? { series: seriesMeta(opts.series) } : {}),
         // THE POSTER: its cover on the shelf — the cast's portraits under the title (story-poster.ts)
         ...(poster ? { poster } : {}),
@@ -4430,6 +4577,7 @@ export async function generateTestMovie(opts: {
           // the cut INTO this shot is a straight one (another place, or a horror film's reveal) — so that a
           // re-cut of the film (film-edit.server.ts → finishCut) can keep it one instead of dissolving
           ...(hardSeams.has(i) ? { cut: "hard" } : {}),
+          ...(finishing?.shots[i] || {}),
         })),
       }),
     },

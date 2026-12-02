@@ -126,6 +126,21 @@ export const FILM_KIT_CSS = `
 .fk-wait-say{position:relative;z-index:1;max-width:86%;margin-bottom:22px;text-align:center;font:700 12px/1.35 Poppins,sans-serif;color:#4A554E;}
 .fk-wait.is-busy::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 46% at 50% 42%,rgba(231,200,121,.42),rgba(231,200,121,0) 72%);animation:fk-breathe 2.6s ease-in-out infinite;}
 .fk-wait .fk-redo{position:relative;left:auto;top:auto;transform:none;margin-bottom:22px;}
+/* NOT THEM? REDRAW (ACTED_ANCHOR_FACES, round 9): on every picture, its lower corner, just above the slate strip (the strip
+   covers the picture's last 24px; the corner tools hold the top). Dark glass like the tools, the count in gold; it wraps to
+   two lines in a tall film's narrow panel rather than leave it. When the engine doubts the picture, the same control turns
+   gold and says so — one line, no second bar across the faces (repair of round 9). Armed (none left: "Tap again — drawn
+   fresh at Generate"), it turns the remove tool's red. It never stops a tap on the picture: only the button takes the
+   finger. The same colours in both themes — they sit on the picture, not on the page. */
+.fk-them{position:absolute;z-index:1;inset-inline-start:8px;bottom:30px;max-width:calc(100% - 16px);display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;}
+.fk-again{pointer-events:auto;position:relative;min-height:34px;max-width:100%;display:inline-flex;flex-wrap:wrap;align-items:center;gap:1px 7px;border:0;border-radius:17px;padding:5px 12px;background:rgba(20,32,26,.78);color:#FFFDF7;font:800 11.5px/1.2 Poppins,sans-serif;text-align:start;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 4px 12px -4px rgba(0,0,0,.55);transition:background .14s;}
+.fk-again::after{content:"";position:absolute;left:0;right:0;top:50%;min-height:44px;height:100%;transform:translateY(-50%);}
+.fk-again small{font:700 10.5px/1.2 Poppins,sans-serif;color:#E7C879;white-space:nowrap;}
+.fk-again:disabled{opacity:.5;}
+.fk-again:focus-visible{outline-color:#E7C879;}
+.fk-them.is-doubt .fk-again{background:#E7C879;color:#14201A;}
+.fk-them.is-doubt .fk-again small{color:#5C430C;}
+.fk-them .fk-again.is-arm{background:#C0392B;color:#FFFFFF;}
 
 /* the corner: earlier, later, remove (asked twice). 32px drawn, 44px to the finger, 12px apart */
 .fk-tools{position:absolute;top:8px;inset-inline-end:8px;display:flex;gap:12px;}
@@ -362,6 +377,9 @@ export const FILM_KIT_CSS = `
   .fk-note-dice:hover:not(:disabled) svg{transform:rotate(18deg);}
   .fk-quiet:hover:not(:disabled){background:#F1EEE2;color:var(--fk-ink);}
   .fk-redo:hover:not(:disabled){background:#23352B;}
+  .fk-again:hover:not(:disabled){background:#14201A;}
+  .fk-them.is-doubt .fk-again:hover:not(:disabled){background:#F0D592;}
+  .fk-them .fk-again.is-arm:hover:not(:disabled){background:#A93226;}
   .fk-new:hover:not(:disabled){border-color:var(--fk-mark);background:rgba(127,160,140,.1);}
   .fk-new:hover:not(:disabled) .fk-new-plus{transform:rotate(90deg);}
   .fk-nudge-more:hover:not(:disabled){border-color:var(--fk-green);background:#F3F9F4;}

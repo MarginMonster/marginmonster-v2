@@ -38,6 +38,9 @@
  *                   redrawsUsed(rows, root, key) · seedRootOf(payload, id)
  *   the hand-over   seedsToTake(seedPayload, { filmPrint, build, onDisk, except? }) — the checkpoints a film (or a redraw)
  *                   takes from a seed job: only places that have a print, only /renders files that exist
+ *   round 9         PlaceCheck · placeChecksOf(json) · placeDoubt(check) — the engine's verdict on a place's picture (3a) and
+ *                   the board's doubt (3c, never the face read) · carriedAlong(masters, redraw, order) — the places a redraw
+ *                   brings along (3d) · seedsSkipOf(raw) — the places Generate leaves out (3b, past the redraws)
  *
  * SERVER SIDE (job-queue.server.ts — the page's action calls these; it never reads or writes a seed job's row itself):
  *   queueFilmSeeds({ shopId, film, filmPrint, redraw?, seedsBase?, admin? })
@@ -97,6 +100,9 @@ export type SeedJobFields = {
   seedsNone?: SeedNone;
   /** JSON: the place keys THIS job drew (not copied) — what the budget counts */
   ckSeedDrawn?: string;
+  /** ROUND 9 (3d — ACTED_ANCHOR_FACES): the places a redraw draws ALONG with its own — each one carried from a place being
+   *  drawn again (carriedAlong). Drawn in the same job, counted against the day's places, never against their own redraws. */
+  seedsAlong?: string[];
 };
 export type SeedNone = "not-two" | "no-script" | "switch-off" | "plan";
 
@@ -105,12 +111,21 @@ export type SeedNone = "not-two" | "no-script" | "switch-off" | "plan";
  *  hidden input is rendered only with an acted script — critique 19); `boardPrint`: filmPrintOf(the posted form). The worker
  *  copies the seeds when the film STARTS, only when boardPrint equals the seed job's filmPrint and the deploy is the same,
  *  and writes `seedsTaken` (never twice). No seedsFrom, or no boardPrint: the film draws every place itself, as before. */
-export type FilmSeedFields = { seedsFrom?: string; boardPrint?: string; seedsTaken?: boolean };
+export type FilmSeedFields = { seedsFrom?: string; boardPrint?: string; seedsTaken?: boolean; /** ROUND 9 (3b): places the member turned down after their redraws were used — never taken from the board; the film draws them itself (with ACTED_ANCHOR_FACES on, the places carried from them too). Parsed by seedsSkipOf. */ seedsSkip?: string[] };
+/** THE PLACES GENERATE LEAVES OUT (FilmSeedFields.seedsSkip) from the form's hidden JSON: at most 24 engine place keys, each a
+ *  string of 1–60 characters, once each; anything else is no list ([]). */
+export function seedsSkipOf(raw: unknown): string[] {
+  let v: unknown = raw;
+  if (typeof v === "string") { try { v = JSON.parse(v); } catch { return []; } }
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= 60))].slice(0, 24);
+}
 
 /** The checkpoints a seed job hands a film (and a redraw hands on): the place pictures, the cast's looks (with the story's
  *  wardrobe, the anime drawings and the hair read — so every later picture wears what the seeds wear), the figure's
- *  portrait, the calm heads, the faces the story invented (cut from the first place), and each place's print. */
-export const SEED_KEYS = ["ckMasters", "ckSoloMasters", "ckCastLooks", "ckThreat", "ckCalmFaces", "ckFirstFaces", "ckSeedPrints"] as const;
+ *  portrait, the calm heads, the faces the story invented (cut from the first place), each place's print — and (round 9)
+ *  the engine's verdict on each place's picture (ckPlaceChecks: PlaceCheck), which travels with its place. */
+export const SEED_KEYS = ["ckMasters", "ckSoloMasters", "ckCastLooks", "ckThreat", "ckCalmFaces", "ckFirstFaces", "ckSeedPrints", "ckPlaceChecks"] as const;
 export type SeedKey = (typeof SEED_KEYS)[number];
 
 /* ---- places: the engine's rule ------------------------------------------------------------------------------------- */
@@ -304,8 +319,107 @@ export function seedPrintsOf(json: unknown): Record<string, SeedPrint> {
 
 /* ---- state: what the board is told ---------------------------------------------------------------------------------- */
 
-/** One place's seed, as the board gets it. `url` is a /renders address of this shop's own job row — never one the page sent. */
-export type SeedPlace = { url: string; print: string; solo: boolean };
+/** One place's seed, as the board gets it. `url` is a /renders address of this shop's own job row — never one the page sent.
+ *  (Round 9: `doubt` — the names this picture might not look like, only when the engine's OWN verdict is unsure: placeDoubt;
+ *  `from` — the place it was carried from, with ACTED_ANCHOR_FACES on. Both absent when there is nothing to say. `who` — the
+ *  people the ENGINE drew in it, as the cast names them, left to right in the picture (its verdict's own, PlaceCheck.who,
+ *  with the master's sides): the big view's photos are theirs, never guessed from the lines — repair of round 9.) */
+export type SeedPlace = { url: string; print: string; solo: boolean; doubt?: string[]; from?: string; who?: string[] };
+
+/* ---- ROUND 9: the engine's verdict on each place's picture (3a) ------------------------------------------------------- *
+ * The ninth film's board drew strangers for VALENTINA and JAMAL and nothing on the page knew: the verdicts stayed in the
+ * Render log. masterFor / soloMasterFor (film-dialogue.server.ts) now write each place's verdict on the job row
+ * (ckPlaceChecks[key]); the board is told the engine's own doubt (placeDoubt — never the Sonnet face read, which says NO to
+ * every real JAMAL), and an admin the whole verdict. No switch: it changes no picture. */
+export type PlaceCheck = {
+  /** pictures drawn for the place (every try that came back) */
+  tries: number;
+  /** passed every look · the closest of tries that failed a look · the last try, kept with a look failed */
+  kept: "passed" | "closest" | "last";
+  /** the smaller of the two heads, hair top to chin, as a share of the picture's shorter side (acted-picture.ts → headShare); null: not read */
+  headShare?: number | null;
+  /** …and the bigger (the nearer one) — acted-picture.ts → headShares; held to its own line (headsTooSmall). Repair of round 9 */
+  nearShare?: number;
+  /** kept with somebody on the floor (the posture look failed on the last try) — for an admin's eyes; never a doubt about
+   *  whose faces they are, so never the board's badge. Repair of round 9 */
+  floor?: boolean;
+  /** every try's faces too small to recognise (ACTED_ANCHOR_FACES): the biggest was kept — never carried from */
+  small?: boolean;
+  /** kept with the two NOT both found as their photos — never carried from */
+  strangers?: boolean;
+  /** the LOG-ONLY face read of the kept picture, per person — for an admin's eyes; never a badge, never a decision */
+  faceSame?: Record<string, "same" | "not" | "unread">;
+  /** the place it was carried from */
+  from?: string;
+  /** a one-person place */
+  solo?: boolean;
+  /** the people in it, as the cast names them — what a doubt names */
+  who: string[];
+  /** drawn with ACTED_ANCHOR_FACES on */
+  anchor?: boolean;
+};
+const KEPT_AS: ReadonlyArray<PlaceCheck["kept"]> = ["passed", "closest", "last"];
+const SAME_AS: ReadonlyArray<string> = ["same", "not", "unread"];
+/** ckPlaceChecks read back — anything that is not a verdict is left out (a row is never trusted to hold the right shape). */
+export function placeChecksOf(json: unknown): Record<string, PlaceCheck> {
+  const v = jsonObj(json);
+  const out: Record<string, PlaceCheck> = {};
+  for (const [k, raw] of Object.entries(v)) {
+    const r = jsonObj(raw);
+    const kept = KEPT_AS.find((x) => x === r.kept);
+    if (!kept || !k) continue;
+    const who = Array.isArray(r.who) ? r.who.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim().slice(0, 40)).slice(0, 4) : [];
+    const share = typeof r.headShare === "number" && Number.isFinite(r.headShare) ? Math.round(r.headShare * 1000) / 1000 : r.headShare === null ? null : undefined;
+    const same = jsonObj(r.faceSame);
+    const faceSame: Record<string, "same" | "not" | "unread"> = {};
+    for (const [n, a] of Object.entries(same)) if (typeof a === "string" && SAME_AS.includes(a)) faceSame[n.slice(0, 40)] = a as "same" | "not" | "unread";
+    out[k] = {
+      tries: Math.max(0, Math.floor(Number(r.tries) || 0)),
+      kept,
+      who,
+      ...(share !== undefined ? { headShare: share } : {}),
+      ...(typeof r.nearShare === "number" && Number.isFinite(r.nearShare) ? { nearShare: Math.round(r.nearShare * 1000) / 1000 } : {}),
+      ...(r.floor === true ? { floor: true } : {}),
+      ...(r.small === true ? { small: true } : {}),
+      ...(r.strangers === true ? { strangers: true } : {}),
+      ...(Object.keys(faceSame).length ? { faceSame } : {}),
+      ...(typeof r.from === "string" && r.from ? { from: r.from } : {}),
+      ...(r.solo === true ? { solo: true } : {}),
+      ...(r.anchor === true ? { anchor: true } : {}),
+    };
+  }
+  return out;
+}
+/** THE ENGINE'S OWN DOUBT about a place's picture (the board's badge, 3c): the people in it, when it was kept with strangers,
+ *  as the closest or the last of its tries, or with faces too small to recognise; [] when it passed. NEVER the face read —
+ *  and never the posture look (`floor`: somebody on the floor is no doubt about whose faces they are; "last" is written only
+ *  for a likeness look — film-dialogue.server.ts → masterFor, repair of round 9). */
+export function placeDoubt(c: PlaceCheck | null | undefined): string[] {
+  if (!c) return [];
+  return c.strangers || c.small || c.kept !== "passed" ? [...c.who] : [];
+}
+/** Has a seed job's ckMasters / ckSoloMasters (`json`) a picture of ours for place `key`? (round 9 repair: a place drawn for
+ *  the FIRST time in a redraw is not one of its redraws — job-queue.server.ts → queueFilmSeedsNow) */
+export function hasPicture(json: unknown, key: string): boolean {
+  return !!ownRender(jsonObj(jsonObj(json)[key]).url);
+}
+/** ROUND 9 (3d): THE PLACES CARRIED FROM ONE BEING DRAWN AGAIN — every place (of `order`, the film's) whose picture says it
+ *  was carried from a place in `redraw` (its master's `from`, ACTED_ANCHOR_FACES), and from those in turn; never one already
+ *  in `redraw`. In the film's order (a redraw draws in the film's order: the new place before what is carried from it). */
+export function carriedAlong(masters: unknown, redraw: ReadonlyArray<string>, order: ReadonlyArray<string>): string[] {
+  const m = jsonObj(masters);
+  const going = new Set(redraw);
+  const along: string[] = [];
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const k of order) {
+      if (going.has(k)) continue;
+      const from = jsonObj(m[k]).from;
+      if (typeof from === "string" && going.has(from)) { going.add(k); along.push(k); grew = true; }
+    }
+  }
+  return order.filter((k) => along.includes(k));
+}
 export type FilmSeedsState = {
   jobId: string;
   /** waiting: in line · drawing · done (finished, stopped or superseded) · failed */
@@ -322,6 +436,11 @@ export type FilmSeedsState = {
   fresh: boolean;
   /** places this member may still have drawn today (SEED_NO_LIMIT for an admin) */
   budgetLeft: number;
+  /** ROUND 9 (3b): redraws left for this script, per place key (SEED_REDRAWS_A_PLACE less those had; SEED_NO_LIMIT for an
+   *  admin; a key not in it: none had) — only when the server says (filmSeedsState) */
+  redrawsLeft?: Record<string, number>;
+  /** ROUND 9 (3a): the engine's verdict per place — ADMINS ONLY (seedsStateOf's `admin`); a member is told `doubt` alone */
+  checks?: Record<string, PlaceCheck>;
 };
 
 const jsonObj = (v: unknown): Record<string, unknown> => {
@@ -339,24 +458,35 @@ export const OWN_RENDER = /^\/renders\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 /** a /renders address of ours ("" anything else — an outside address is never shown or taken) */
 const ownRender = (u: unknown): string => (typeof u === "string" && OWN_RENDER.test(u.split(/[?#]/)[0]) ? u.split(/[?#]/)[0] : "");
 
-/** A seed job's row → what the board is told. Only places that have a print AND a picture of ours. */
-export function seedsStateOf(payload: unknown, status: string, o: { buildNow: string; jobId?: string; budgetLeft?: number }): FilmSeedsState {
+/** A seed job's row → what the board is told. Only places that have a print AND a picture of ours. (Round 9: each place's
+ *  `doubt` from the engine's own verdict; `admin` — the verdicts themselves; `redrawsLeft` — as the server counted them.) */
+export function seedsStateOf(payload: unknown, status: string, o: { buildNow: string; jobId?: string; budgetLeft?: number; admin?: boolean; redrawsLeft?: Record<string, number> }): FilmSeedsState {
   const p = jsonObj(payload);
   const prints = seedPrintsOf(p.ckSeedPrints);
   const masters = jsonObj(p.ckMasters);
   const solos = jsonObj(p.ckSoloMasters);
+  const checksAll = placeChecksOf(p.ckPlaceChecks);
   const places: Record<string, SeedPlace> = {};
+  const checks: Record<string, PlaceCheck> = {};
   for (const [k, pr] of Object.entries(prints)) {
     const s = jsonObj(solos[k]);
     const m = jsonObj(masters[k]);
     const url = ownRender(s.url) || ownRender(m.url);
-    if (url) places[k] = { url, print: pr.words, solo: !!pr.solo };
+    if (!url) continue;
+    const doubt = placeDoubt(checksAll[k]);
+    const from = !ownRender(s.url) && typeof m.from === "string" && m.from ? m.from : "";
+    // (who is in it, left to right: the verdict's two as the engine named them [A, B], turned round when B stood on the left)
+    const said = checksAll[k]?.who || [];
+    const who = !ownRender(s.url) && m.aOnLeft === false && said.length === 2 ? [said[1], said[0]] : said;
+    places[k] = { url, print: pr.words, solo: !!pr.solo, ...(doubt.length ? { doubt } : {}), ...(from ? { from } : {}), ...(who.length ? { who: [...who] } : {}) };
+    if (checksAll[k]) checks[k] = checksAll[k];
   }
   const st = String(status || "").toUpperCase();
   const none = (["not-two", "no-script", "switch-off", "plan"] as const).find((x) => x === p.seedsNone) || "";
   // (what it set out to draw: a redraw, its places; a whole board, the places of the script IT was asked with — a place
   //  renamed or added on the page since is never drawn by it, so it is not "Up next" there: the review of 2026-12-02)
-  const redraw = strList(p.redraw);
+  // (…and a redraw's places carried along with its own — round 9, 3d: their sheets say "Next" as the tapped one's does)
+  const redraw = [...strList(p.redraw), ...strList(p.seedsAlong).filter((k) => !strList(p.redraw).includes(k))];
   const own = jsonObj(p.ckTreatment ?? p.approvedTreatment);
   const wanted = redraw.length ? redraw : placeOrder(placeKeys(Array.isArray(own.scenes) ? (own.scenes as SeedScene[]) : [], typeof p.filmTopic === "string" && p.filmTopic ? p.filmTopic : typeof p.topic === "string" ? p.topic : ""));
   return {
@@ -369,6 +499,8 @@ export function seedsStateOf(payload: unknown, status: string, o: { buildNow: st
     filmPrint: typeof p.filmPrint === "string" ? p.filmPrint : "",
     fresh: typeof p.seedBuild === "string" && p.seedBuild === o.buildNow,
     budgetLeft: Number.isFinite(o.budgetLeft) ? Math.max(0, Math.floor(o.budgetLeft as number)) : SEED_NO_LIMIT,
+    ...(o.redrawsLeft ? { redrawsLeft: { ...o.redrawsLeft } } : {}),
+    ...(o.admin ? { checks } : {}),
   };
 }
 
@@ -450,12 +582,27 @@ export function redrawsUsed(rows: ReadonlyArray<SeedJobRow>, root: string, key: 
 
 /* ---- the hand-over --------------------------------------------------------------------------------------------------- */
 
+/** A HAND-OVER (seedsToTake's) WITHOUT SOME PLACES (round 9 — 3b's seedsSkip, 3d's places carried along): their pictures,
+ *  prints and verdicts left out, the rest as it was; null when no place is left (nothing is then taken, as seedsToTake). */
+export function withoutPlaces(patch: Partial<Record<SeedKey, string>> | null, keys: ReadonlyArray<string>): Partial<Record<SeedKey, string>> | null {
+  if (!patch || !keys.length) return patch;
+  const drop = new Set(keys);
+  const out: Partial<Record<SeedKey, string>> = { ...patch };
+  for (const ck of ["ckMasters", "ckSoloMasters", "ckSeedPrints", "ckPlaceChecks"] as const) {
+    if (out[ck] === undefined) continue;
+    const kept = Object.fromEntries(Object.entries(jsonObj(out[ck])).filter(([k]) => !drop.has(k)));
+    if (Object.keys(kept).length) out[ck] = JSON.stringify(kept);
+    else delete out[ck];
+  }
+  return out.ckSeedPrints ? out : null;
+}
+
 /** WHAT A FILM (OR A REDRAW) TAKES FROM A SEED JOB — its checkpoints, as strings, ready to be merged into the taker's payload.
  *  Nothing (null) when the seed job was drawn for other inputs (`filmPrint`) or on another deploy (`build`), or has no place
  *  to give. Only places with a print (critique 3: a picture with no print is never trusted), whose picture is a /renders
  *  file of ours that exists (`onDisk`); `except`: places left out (a redraw's own). The looks, the figure, the calm heads and
  *  the invented faces travel only with at least one place — they are what the places were drawn with. */
-export function seedsToTake(seed: unknown, o: { filmPrint: string; build: string; onDisk: (rel: string) => boolean; except?: ReadonlyArray<string> }): Partial<Record<SeedKey, string>> | null {
+export function seedsToTake(seed: unknown, o: { filmPrint: string; build: string; onDisk: (rel: string) => boolean; except?: ReadonlyArray<string>; /** ROUND 9 repair (a REDRAW only — job-queue.server.ts → drawFilmSeeds): when every place is drawn again (on a two-place board, "Not them? Redraw" on the first place brings the second along), still hand on what is the CAST's, not a place's — the story's wardrobe and the looks (ckCastLooks), the figure's portrait (ckThreat), the calm heads (ckCalmFaces) — so one tap is not a new board with new clothes, a new patient and new calm heads (review-render, round 9). Never the faces cut from the first place (ckFirstFaces): it is being drawn again. */ castOnly?: boolean }): Partial<Record<SeedKey, string>> | null {
   const p = jsonObj(seed);
   if (!o.filmPrint || p.filmPrint !== o.filmPrint || p.seedBuild !== o.build) return null;
   const skip = new Set(o.except || []);
@@ -477,8 +624,9 @@ export function seedsToTake(seed: unknown, o: { filmPrint: string; build: string
     if (su) keptSolos[k] = { url: su, who: typeof s.who === "string" ? s.who : "" };
     keptPrints[k] = pr;
   }
-  if (!Object.keys(keptPrints).length) return null;
-  const out: Partial<Record<SeedKey, string>> = {
+  const noPlace = !Object.keys(keptPrints).length;
+  if (noPlace && !o.castOnly) return null;
+  const out: Partial<Record<SeedKey, string>> = noPlace ? {} : {
     ckMasters: JSON.stringify(keptMasters),
     ckSeedPrints: JSON.stringify(keptPrints),
   };
@@ -498,9 +646,16 @@ export function seedsToTake(seed: unknown, o: { filmPrint: string; build: string
   const keptCalm: Record<string, string> = {};
   for (const [k, v] of Object.entries(calm)) if (typeof v === "string" && (v === "" || there(v) || /^https?:\/\//.test(v))) keptCalm[k] = v;
   if (Object.keys(keptCalm).length) out.ckCalmFaces = JSON.stringify(keptCalm);
+  // (no place kept — `castOnly`: the cast's own and nothing of a place's; nothing at all: nothing taken)
+  if (noPlace) return Object.keys(out).length ? out : null;
   const faces = jsonObj(p.ckFirstFaces);
   const keptFaces: Record<string, string> = {};
   for (const [k, v] of Object.entries(faces)) { const r = there(v); if (r) keptFaces[k] = r; }
   if (Object.keys(keptFaces).length) out.ckFirstFaces = JSON.stringify(keptFaces);
+  // (round 9 — each kept place's verdict travels with it: a redraw's board, and the film, still say what it went through)
+  const verdicts = placeChecksOf(p.ckPlaceChecks);
+  const keptChecks: Record<string, PlaceCheck> = {};
+  for (const k of Object.keys(keptPrints)) if (verdicts[k]) keptChecks[k] = verdicts[k];
+  if (Object.keys(keptChecks).length) out.ckPlaceChecks = JSON.stringify(keptChecks);
   return out;
 }

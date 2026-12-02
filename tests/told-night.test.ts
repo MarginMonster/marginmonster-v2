@@ -191,7 +191,12 @@ test("WIRING: decided once a scene, from its words, its narration, its place and
   assert.ok(nar.includes("only: scenes, castRef: castToken(kept, carried.places) || null, idea: o.idea });"));
   // the acted master's own night look is untouched
   const img = read("app", "lib", "image-generation.server.ts");
-  assert.ok(img.includes("if (!cartoon && NIGHT_SAID.test(`${setting} ${action}`)) {") && img.includes("storyPictureInput(used, { prompt: `${NIGHT_FIRST} ${staged || prompt}`, refs, aspect: ar })"));
+  // (UPDATED 2026-12-02, round 9: the ask is `ask` — `staged || prompt` unless the photos are asked first, photoLead; it was
+  //  `${NIGHT_FIRST} ${staged || prompt}`)
+  assert.ok(img.includes("if (!cartoon && NIGHT_SAID.test(`${setting} ${action}`)) {") && img.includes("storyPictureInput(used, { prompt: `${NIGHT_FIRST} ${ask}`, refs, aspect: ar })"));
+  // (UPDATED again 2026-12-02, round 9 repair: with the photos first a staged ask says its staging from the waist up —
+  //  acted-staging.ts → waistUpStaged; unset, `staged || prompt` exactly)
+  assert.ok(img.includes("const ask = photoFirst ? `${photoFirst} ${staged ? waistUpStaged(staged, opts.staging) : prompt}` : staged || prompt;"));
 });
 
 test("the page hands the IDEA to every told picture it draws — the storyboard, a re-roll, a recast — and the flag says why (lead, 2026-11-25)", () => {

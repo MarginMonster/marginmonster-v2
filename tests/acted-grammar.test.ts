@@ -510,7 +510,7 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   assert.ok(eng.includes("&& (planned ? planned === \"over\" : overCount++ % 2 === 0)) {"));
   // the button: the treatment's call, the format's leave, the whole script made, before the join
   const btn = eng.indexOf("const button = clips.length === treatment.scenes.length ? buttonOf(treatment, grammar.button, horror) : null;");
-  assert.ok(btn > 0 && btn < eng.indexOf("const filmFrames = await assembleTestMovie(clips, outPath, jobId, softSeams, aspect, hardSeams);"));
+  assert.ok(btn > 0 && btn < eng.indexOf("filmFrames = await assembleTestMovie(clips, outPath, jobId, softSeams, aspect, hardSeams);"));
   // two to a place: only with more than two speakers, and said in the log and on the piece
   assert.ok(eng.includes("const spread = grammar.pairs && allSpeakers.length > 2"));
   assert.ok(eng.includes("if (pairMode) [spkA, spkB] = pairAt(i)!;"));

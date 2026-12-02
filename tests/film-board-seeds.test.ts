@@ -273,7 +273,9 @@ test("THE PAGE, the review of 2026-12-02: a refused redraw says so on its sheet;
   // a redraw that cannot be had: that sheet says "Drawn when you press Generate" — no Redraw left to be refused again, and
   // no line at the foot of the screen that does not say no or why
   const got = between(ui, "    // (a redraw that cannot be had", "}, [seedAsk.state, seedAsk.data]);");
-  assert.ok(got.includes("if (k) setSeedRefused((r) => (r.includes(k) ? r : [...r, k]));"));
+  // (round 9 repair: refused ON the picture the board shows — refuse(key, url); the list is the same list as before)
+  assert.ok(got.includes("if (k) refuse(k, boardSeeds?.places[k]?.url || \"\");"));
+  assert.ok(ui.includes("const refuse = (k: string, url: string) => { refusedAt.current[k] = url; setSeedRefused((r) => [...r.filter((x) => x !== k), k]); };"));
   assert.ok(ui.includes("seedAskKey.current = redraw ? redraw.keys[0] || \"\" : \"\";"), "the place TAPPED — the first it asks for");
   assert.ok(ui.includes("if (!redraw) setSeedRefused([]);"), "a whole new board (Redraw all) starts its own count");
   const list = between(ui, "  const boardSeedList: (BoardSeed | null)[] | undefined = seedsOn\n", "    : undefined;");
@@ -308,7 +310,9 @@ test("GENERATE carries the seed job for an acted script only — and the film's 
   // the action: this shop's own seed job, an acted script's only, the switch on — and the print of what the film is made with
   assert.ok(action.includes("const seedsFrom = seedsAsked && approvedTreatment && filmBoardSeedsOn() && seedsAllowedFor(tmpl, narrated ? \"narrated\" : undefined) && !(tmpl.drawn && !drawnActed)\n      && (await (await import(\"../lib/job-queue.server\")).ownSeedJob(shop.id, seedsAsked)) ? seedsAsked : \"\";"));
   const film = between(action, "      await enqueueJob(shop.id, \"GENERATE_VIDEO_AD\", {", "});").slice("      await enqueueJob(shop.id, \"GENERATE_VIDEO_AD\", {".length);
-  assert.equal(film.trim(), "...filmJob,\n        ...(seedsFrom ? { seedsFrom, boardPrint: filmPrintOf((n) => form.get(n)) } : {}),\n        prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: \"web\",", "OFF or none: the very payload — every line of it in filmJob, in its order, then what it was paid");
+  // (UPDATED 2026-12-02, round 9 — ACTED_ANCHOR_FACES: one line more, the places the member turned down with no redraw left
+  //  (`seedsSkip`, only with a seed job and the switch on — empty otherwise, and then nothing is added: tests/film-board-anchor.test.ts))
+  assert.equal(film.trim(), "...filmJob,\n        ...(seedsFrom ? { seedsFrom, boardPrint: filmPrintOf((n) => form.get(n)) } : {}),\n        ...(seedsSkip.length ? { seedsSkip } : {}),\n        prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: \"web\",", "OFF or none: the very payload — every line of it in filmJob, in its order, then what it was paid");
   // RUN the payload's tail as the action builds it: no seed job → nothing added, the same keys in the same order
   const tail = (seedsFrom: string, filmJob: Record<string, unknown>) => ({ ...filmJob, ...(seedsFrom ? { seedsFrom, boardPrint: "P" } : {}), prePaid: true, chargedTokens: 0, chargedFromExtra: 0, initiator: "web" });
   const job = { section: "creator", contentType: "film", filmTemplate: "horror", filmTopic: "TEST", filmScenes: 6 };

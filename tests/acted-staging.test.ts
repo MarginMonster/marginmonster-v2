@@ -201,7 +201,12 @@ test("the master's whole prompt in a staging: the scene's moment IN the picture,
   assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA)"));
   assert.ok(img.includes("? `THE LOOK, in its light and colour only: ${grade} — both faces well lit and sharp, ${comp}, no on-screen text, no watermark.`"), "the close two-shot too");
   // (…drawn on the good model first, the everyday one only if it will not: story-picture.ts → STORY_MODEL)
-  assert.ok(img.includes("for (const m of [STORY_MODEL, STORY_LAST_MODEL]) {") && img.includes("try { url = await repRun(m, storyPictureInput(m, { prompt: staged || prompt, refs, aspect: ar }), 150_000); used = m; break; }"));
+  // (UPDATED 2026-12-02, round 9 — the photos first: the ask is `staged || prompt` exactly as before unless the caller asks
+  //  for photoLead (ACTED_ANCHOR_FACES, photographed people only — tests/acted-anchor-faces.test.ts); it was `prompt: staged || prompt`)
+  assert.ok(img.includes("for (const m of [STORY_MODEL, STORY_LAST_MODEL]) {") && img.includes("try { url = await repRun(m, storyPictureInput(m, { prompt: ask, refs, aspect: ar }), 150_000); used = m; break; }"));
+  // (UPDATED again 2026-12-02, round 9 repair — with the photos first, a staged ask says its staging from the waist up:
+  //  acted-staging.ts → waistUpStaged; unset, the ask is still exactly `staged || prompt`)
+  assert.ok(img.includes("const ask = photoFirst ? `${photoFirst} ${staged ? waistUpStaged(staged, opts.staging) : prompt}` : staged || prompt;"));
   // (…and a staged picture of a photographed film is told today's world, a lived-in home and what a shadow is)
   const sp = await import("../app/lib/story-picture.ts");
   const real = stagedTwoShot({ staging: "levels", ...parts, act: "Beyond the window a tall dark shadow stands under the old tree while Dana grips the torch" });
@@ -797,7 +802,10 @@ test("a sound shot is longer by the sound, keeps its head, and is only made wher
   assert.ok(eng.includes("const voiceLine = single\n      ? soloTalk({ speaker, line, deliver })\n      : heard\n      ? heardTalk({"));
   // the trims: nothing before the line is cut or played fast — the first take and a re-rolled one alike
   // (round 6c, W7: a sighting taken once more keeps its head as its first take did)
-  assert.equal(eng.split("keepHead: clipHearsFirst(prompt)").length - 1, 3);
+  // (UPDATED 2026-12-02, round 9 — the film finishing pass's hooks H3/H3b: the cut guard after each trim keeps the head too,
+  //  2 more — `guardTakeCut(trimmed, { …, keepHead: clipHearsFirst(prompt), … })`; it was 3)
+  assert.equal(eng.split("keepHead: clipHearsFirst(prompt)").length - 1, 5);
+  assert.equal(eng.split("guardTakeCut(").length - 1, 2);
   // (…named `headed` since S12: a shot that ends on a change of its place then keeps its tail too — `plan`)
   assert.ok(eng.includes("const headed = opts.keepHead ? { ...planned, cutHead: 0, retime: null } : planned;") && eng.includes("const plan = opts.keepTail ? { ...headed, endAt: dur } : headed;"));
 });
@@ -1030,7 +1038,7 @@ test("a cut to another place, and to the reveal, is a straight cut; a shot that 
   assert.deepEqual(SEAM_FRAMES, { soft: 5, reframe: 10, hard: 0 }, "dissolves of whole frames (0.167 s, 0.333 s); a straight cut none");
   // (…and the cut to a SIGHTING — the film cuts to what they see, 2026-11-25)
   assert.ok(eng.includes("if (i > 0 && !chained && (tr === \"location\" || revealed || !!sighted)) hardSeams.add(i);"));
-  assert.ok(eng.includes("const filmFrames = await assembleTestMovie(clips, outPath, jobId, softSeams, aspect, hardSeams);"));
+  assert.ok(eng.includes("filmFrames = await assembleTestMovie(clips, outPath, jobId, softSeams, aspect, hardSeams);"));
   assert.ok(eng.includes("export async function assembleTestMovie(clips: string[], outPath: string, jobId?: string, softSeams?: Set<number>, aspect: \"9:16\" | \"16:9\" | \"1:1\" = \"9:16\", hardSeams?: Set<number>): Promise<number> {"), "optional: a caller that passes none cuts as before");
   assert.ok(eng.includes("...(hardSeams.has(i) ? { cut: \"hard\" } : {}),"), "kept on the piece, so a re-cut can keep it");
   assert.ok(!/HARD_CUT_SECONDS|fadeFor|buildXfade/.test(eng), "no one-frame dissolve left to miss");

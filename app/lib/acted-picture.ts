@@ -32,6 +32,9 @@ const isOff = (v: string | undefined): boolean => (v || "").trim().toLowerCase()
 export const placeCarryOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_PLACE_CARRY);
 export const headFitOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_HEAD_FIT);
 export const factsFirstOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_FACTS_FIRST);
+/** ROUND 9 — THE CAST'S OWN FACES IN EVERY PLACE'S PICTURE (section M, at the end of this file). `ACTED_ANCHOR_FACES=off`:
+ *  every place's picture asked, referenced, tried and kept exactly as before. */
+export const anchorFacesOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_ANCHOR_FACES);
 
 /* ---- B · THE HEAD, CUT WHERE THE FACE IS ---- */
 
@@ -144,9 +147,12 @@ export function factsShort(people: ReadonlyArray<{ name: string; held: IdentityR
 /** HOW THEY ARE HELD UP, IN SHORT (acted-staging.ts → postureNote's two notes); anything else as it is. */
 export const STANDS_SHORT = "Both stand upright on their feet — nobody squats, crouches, kneels or sits on the floor.";
 export const SEATED_SHORT = "Whoever is lower sits on a real seat that belongs here — nobody squats, crouches or kneels on the floor.";
-export function postureShort(note: string | null | undefined): string {
+/** (round 9, ACTED_ANCHOR_FACES: the words that stop squatting stay; "on their feet" — which invited the feet into the
+ *  frame, the ninth film's white clogs — goes) */
+export const STANDS_ANCHOR = "Both stand upright — nobody squats, crouches, kneels or sits on the floor.";
+export function postureShort(note: string | null | undefined, /** ACTED_ANCHOR_FACES (round 9): STANDS_ANCHOR for STANDS_SHORT. Unset: as before. */ anchor?: boolean): string {
   const n = one(note);
-  return n === STANDS_NOTE ? STANDS_SHORT : n === SEATED_NOTE ? SEATED_SHORT : n;
+  return n === STANDS_NOTE ? (anchor ? STANDS_ANCHOR : STANDS_SHORT) : n === SEATED_NOTE ? SEATED_SHORT : n;
 }
 /** What the picture model is given of a place's moment (image-generation.server.ts → renderSideBySideTwoShot cuts it
  *  there): a staged picture's 560 characters, the close two-shot's 240. */
@@ -194,15 +200,23 @@ export const CARRY_FROM = 1, CARRY_HEAD_A = 2, CARRY_HEAD_B = 3, CARRY_THING = 4
 const sideWord = (s: string | null | undefined): string => (s === "left" ? "on the LEFT of" : s === "right" ? "on the RIGHT of" : "in");
 /** Who one of the two is, in a later place's picture: the one on their side of the first place's picture (reference 1)
  *  and the face of their own photo's head — in exactly the clothes of reference 1. */
-export function carryPerson(o: { name: string; side?: "left" | "right" | "" | null; head: number; look?: string | null }): string {
+export function carryPerson(o: { name: string; side?: "left" | "right" | "" | null; head: number; look?: string | null; /** ROUND 9 (ACTED_ANCHOR_FACES): the number of this one's face AT REST — `head` is then their own photo's head (the FACE), this the EXPRESSION only. Unset: as before. */ calm?: number; /** ROUND 9 (ACTED_ANCHOR_FACES) with NO calm head (it did not come): `head` is their own photo's head — the FACE only, the expression this moment's own, never the photo's smile; reference 1 gives the clothes and where they stand. Unset: as before. */ anchor?: boolean }): string {
   const n = one(o.name) || "this person";
   const look = one(o.look).replace(/["“”]/g, "'").slice(0, 200);
+  if (o.calm || o.anchor) return `${n}${look ? ` (${look})` : ""} — the SAME person as the one ${sideWord(o.side)} reference image ${CARRY_FROM} (which gives ${n}'s clothes and where ${n} stands), with the FACE of reference image ${o.head}, ${n}'s own photo — face, skin tone, age and the hair as it grows there — and ${o.calm ? `the expression of reference image ${o.calm}, ${n}'s face at rest` : "this moment's own expression, never the photo's smile"}; the hair worn as in reference image ${CARRY_FROM} (loose or tied), wearing EXACTLY what ${n} wears in reference image ${CARRY_FROM} — the same garments in the same colours, nothing added, nothing swapped`;
   return `${n}${look ? ` (${look})` : ""} — the SAME person as the one ${sideWord(o.side)} reference image ${CARRY_FROM}, with the face of reference image ${o.head}, ${n}'s own photo: the same face, the same hair worn the same way (its colour, length, and loose or tied), skin tone, apparent age and build, wearing EXACTLY what ${n} wears in reference image ${CARRY_FROM} — the same garments in the same colours, nothing added, nothing swapped`;
 }
 /** What reference 1 is (and is not), and who is who — said where a staged picture says its room and its faces. */
-export function carryNotes(o: { nameA: string; nameB: string; setting: string }): { roomNote: string; faceNote: string } {
+export function carryNotes(o: { nameA: string; nameB: string; setting: string; /** ROUND 9 (ACTED_ANCHOR_FACES): the references are [the earlier place, A at rest, B at rest, A's photo, B's photo] — reference 1 gives the clothes and who stands where, never a face. Unset: as before. */ anchor?: boolean; /** …with NO calm heads (they did not come): [the earlier place, A's photo, B's photo] — anchorRefs(false) */ noCalm?: boolean }): { roomNote: string; faceNote: string } {
   const a = one(o.nameA) || "the first person", b = one(o.nameB) || "the second person";
   const setting = one(o.setting).slice(0, 140) || "this place";
+  if (o.anchor) {
+    const r = anchorRefs(!o.noCalm);
+    return {
+      roomNote: ` Reference image ${CARRY_FROM} is a frame from EARLIER in this same film, in ANOTHER place: it gives what these two WEAR and who stands where, and nothing else — never their faces. Copy NOTHING else of it — not its room, walls, furniture, counter, desk, screens, lights or windows, not their poses and not its framing: the place here is ${setting}, drawn as that place.`,
+      faceNote: ` WHO IS WHO: reference image ${r.faceA} is ${a}'s own photo and ONLY ${a}'s; reference image ${r.faceB} is ${b}'s own photo and ONLY ${b}'s — the photos give the FACES (face, skin tone, age, the hair as it grows), never the clothes${r.calmA ? `. Reference images ${r.calmA} and ${r.calmB} are ${a}'s and ${b}'s faces at rest — the EXPRESSION only.` : " and never the photo's smile."} Where a face in reference image ${CARRY_FROM} differs from the photo, the PHOTO is right. Never one's look given to the other.`,
+    };
+  }
   return {
     roomNote: ` Reference image ${CARRY_FROM} is a frame from EARLIER in this same film, in ANOTHER place: it shows WHO these two are and WHAT they wear, and nothing else. Copy NOTHING else of it — not its room, walls, furniture, counter, desk, screens, lights or windows, not their poses and not its framing: the place here is ${setting}, drawn as that place.`,
     faceNote: ` WHO IS WHO: reference image ${CARRY_HEAD_A} is ${a}'s face and ONLY ${a}'s; reference image ${CARRY_HEAD_B} is ${b}'s face and ONLY ${b}'s — the photos give the FACES only, never the clothes. These are the SAME two people as in reference image ${CARRY_FROM}, in the same clothes, now in this place: never a different face, skin tone, hair colour, hairstyle or age, and never one's look given to the other.`,
@@ -214,41 +228,62 @@ export function carryNotes(o: { nameA: string; nameB: string; setting: string })
  *  right and VALENTINA a stranger with her hair tied back; with these words first, three draws of three had her hair loose
  *  — two plainly her, one with curlier hair than hers — and JAMAL right in all four; drawn from the station's frame with
  *  the patient far down its corridor, the patient was not carried into room nine.) */
-export function carryLead(o: { nameA: string; nameB: string; sideA?: "left" | "right" | "" | null; sideB?: "left" | "right" | "" | null; setting: string }): string {
+export function carryLead(o: { nameA: string; nameB: string; sideA?: "left" | "right" | "" | null; sideB?: "left" | "right" | "" | null; setting: string; /** ROUND 9 (ACTED_ANCHOR_FACES): reference 1 gives the clothes and who stands where; the FACES are the photos (4, 5). Unset: as before. */ anchor?: boolean; /** …with NO calm heads: the photos are 2 and 3, the expression the moment's own — anchorRefs(false) */ noCalm?: boolean }): string {
   const a = one(o.nameA) || "the first person", b = one(o.nameB) || "the second person";
   const at = (n: string, s: string | null | undefined): string => (s === "left" || s === "right" ? `${n} (on the ${s.toUpperCase()} there)` : n);
   const setting = one(o.setting).slice(0, 140) || "another place";
+  if (o.anchor) {
+    const r = anchorRefs(!o.noCalm);
+    return `THE SAME TWO PEOPLE, NOW IN ANOTHER PLACE: reference image ${CARRY_FROM} is an earlier frame of this film with ${at(a, o.sideA)} and ${at(b, o.sideB)} in it — it gives their CLOTHES and who stands where. Their FACES are their own photos: ${a} is the person in reference image ${r.faceA} and ${b} the person in reference image ${r.faceB}. Copy each one's FACE exactly as the photo shows it — face shape, jaw, eyes, brows, nose, mouth, skin tone and age — and their hair as it grows there (its texture, volume and length, the beard's own length and shape), worn exactly as in reference image ${CARRY_FROM} (loose stays loose and down, tied stays tied); ${r.calmA ? `references ${r.calmA} and ${r.calmB} are their faces at rest — the EXPRESSION only` : "each with this moment's own expression, never the photo's smile"}. The same clothes in the same colours as reference image ${CARRY_FROM} — now in ${setting}. Only the place, how they stand and the camera change; nobody else's face, hair or age.`;
+  }
   return `THE SAME TWO PEOPLE, NOW IN ANOTHER PLACE: reference image ${CARRY_FROM} is an earlier frame of this film with ${at(a, o.sideA)} and ${at(b, o.sideB)} in it. Draw exactly those two people again — the same faces, skin tone and age, the same hair worn exactly as it is in reference image ${CARRY_FROM} (loose stays loose and down, tied stays tied), the same clothes in the same colours — now in ${setting}. Only the place, how they stand and the camera change; nobody else's face, hair or age.`;
 }
 /** THE WHOLE ASK of a later place's picture — carryLead, then acted-staging.ts → stagedTwoShot (its staging, moment, mood
  *  and look as any place's) — references: 1 the first place's picture, 2 and 3 the two heads, 4 the film's thing when it
- *  is in view (`thingNote`, bound to reference 4). "" when there is no staging (the place is drawn as before). */
-export function carryTwoPicture(o: { staging: unknown; setting: string; nameA: string; nameB: string; sideA?: "left" | "right" | "" | null; sideB?: "left" | "right" | "" | null; lookA?: string | null; lookB?: string | null; act?: string; mood?: string; look?: string; comp: string; ownWorld?: boolean; thingNote?: string }): string {
-  const notes = carryNotes({ nameA: o.nameA, nameB: o.nameB, setting: o.setting });
+ *  is in view (`thingNote`, bound to reference 4). "" when there is no staging (the place is drawn as before).
+ *  ROUND 9 (`anchor` — ACTED_ANCHOR_FACES): references 1 the earlier place (the clothes, who stands where), 2 and 3 the two
+ *  CALM heads (the expression), 4 and 5 their own photos' heads (the FACES), 6 the thing — and the waist-up frame said
+ *  right after the lead (ANCHOR_FRAME), the staging's own framing from the waist up too (acted-staging.ts → WAIST_UP).
+ *  `noCalm` (the calm heads did not come — calmFaceFor fell back to the photo's head): references 1 the earlier place, 2 and
+ *  3 their own photos' heads (the FACES, never the photo's smile), 4 the thing — anchorRefs(false). */
+export function carryTwoPicture(o: { staging: unknown; setting: string; nameA: string; nameB: string; sideA?: "left" | "right" | "" | null; sideB?: "left" | "right" | "" | null; lookA?: string | null; lookB?: string | null; act?: string; mood?: string; look?: string; comp: string; ownWorld?: boolean; thingNote?: string; anchor?: boolean; noCalm?: boolean }): string {
+  const bare = !!o.anchor && !!o.noCalm;
+  const notes = carryNotes({ nameA: o.nameA, nameB: o.nameB, setting: o.setting, ...(o.anchor ? { anchor: true } : {}), ...(bare ? { noCalm: true } : {}) });
   const staged = stagedTwoShot({
     staging: o.staging, setting: one(o.setting).slice(0, 140) || "a cinematic interior",
-    personA: carryPerson({ name: o.nameA, side: o.sideA, head: CARRY_HEAD_A, look: o.lookA }),
-    personB: carryPerson({ name: o.nameB, side: o.sideB, head: CARRY_HEAD_B, look: o.lookB }),
+    personA: carryPerson(bare ? { name: o.nameA, side: o.sideA, head: CARRY_HEAD_A, anchor: true, look: o.lookA } : o.anchor ? { name: o.nameA, side: o.sideA, head: ANCHOR_FACE_A, calm: ANCHOR_CALM_A, look: o.lookA } : { name: o.nameA, side: o.sideA, head: CARRY_HEAD_A, look: o.lookA }),
+    personB: carryPerson(bare ? { name: o.nameB, side: o.sideB, head: CARRY_HEAD_B, anchor: true, look: o.lookB } : o.anchor ? { name: o.nameB, side: o.sideB, head: ANCHOR_FACE_B, calm: ANCHOR_CALM_B, look: o.lookB } : { name: o.nameB, side: o.sideB, head: CARRY_HEAD_B, look: o.lookB }),
     act: o.act, mood: o.mood, consistency: TWO_DISTINCT, roomNote: notes.roomNote, faceNote: notes.faceNote, thingNote: o.thingNote || "", comp: o.comp, ownWorld: o.ownWorld, look: o.look,
+    ...(o.anchor ? { waistUp: true } : {}),
   });
-  return staged ? `${carryLead({ nameA: o.nameA, nameB: o.nameB, sideA: o.sideA, sideB: o.sideB, setting: o.setting })} ${staged}` : "";
+  const lead = carryLead({ nameA: o.nameA, nameB: o.nameB, sideA: o.sideA, sideB: o.sideB, setting: o.setting, ...(o.anchor ? { anchor: true } : {}), ...(bare ? { noCalm: true } : {}) });
+  return staged ? (o.anchor ? `${lead} ${ANCHOR_FRAME} ${staged}` : `${lead} ${staged}`) : "";
 }
 /** THE LAST RESORT (every try of a later place failed the look against the photos for somebody): the SAME two, copied
  *  from the first place's picture — faces, hair, clothes — put into the new place, which is all that is drawn anew; they
- *  stand as its moment has them. References: 1 the first place's picture, 2 and 3 the two heads. */
-export function keepTwoPicture(o: { nameA: string; nameB: string; sideA?: "left" | "right" | "" | null; setting: string; moment?: string | null; posture?: string | null; notes?: string | null; comp: string }): string {
+ *  stand as its moment has them. References: 1 the first place's picture, 2 and 3 the two heads.
+ *  ROUND 9 (`anchor`): the references of carryTwoPicture's anchor — the clothes copied from 1, the FACES from the photos (4, 5),
+ *  the expression from the calm heads (2, 3) — and the waist-up frame. `noCalm`: the FACES from the photos (2, 3), the
+ *  expression the moment's own — anchorRefs(false). */
+export function keepTwoPicture(o: { nameA: string; nameB: string; sideA?: "left" | "right" | "" | null; setting: string; moment?: string | null; posture?: string | null; notes?: string | null; comp: string; anchor?: boolean; noCalm?: boolean }): string {
   const a = one(o.nameA) || "the first person", b = one(o.nameB) || "the second person";
   const sideA = o.sideA === "right" ? "right" : "left", sideB = sideA === "left" ? "right" : "left";
   const moment = clipEvent(o.moment, 200).replace(/[\s.]+$/, "");
   const setting = one(o.setting).slice(0, 140) || "another place";
+  const r = anchorRefs(!o.noCalm);
   return [
     `Reference image ${CARRY_FROM} is a frame of a film with two people in it: ${a} on the ${sideA} and ${b} on the ${sideB}.`,
-    `Make the NEXT place of the same film: these SAME two people, copied from reference image ${CARRY_FROM} — the very same faces, skin tone, hair (its colour and length, worn the same way), age and build, and the very same clothes in the same colours — now in ${setting}.`,
+    o.anchor
+      ? `Make the NEXT place of the same film: these SAME two people — the very same clothes in the same colours and the hair worn the same way as in reference image ${CARRY_FROM}, and each one's FACE, skin tone, age and hair as it grows from their own photo (${a}: reference image ${r.faceA}; ${b}: reference image ${r.faceB}) — now in ${setting}.`
+      : `Make the NEXT place of the same film: these SAME two people, copied from reference image ${CARRY_FROM} — the very same faces, skin tone, hair (its colour and length, worn the same way), age and build, and the very same clothes in the same colours — now in ${setting}.`,
+    o.anchor ? ANCHOR_FRAME : "",
     `EVERYTHING around them is that place, drawn as that place with its own walls, floor, furniture and light; NOTHING of reference image ${CARRY_FROM}'s room is left in it — none of its counters, desks, screens, windows or walls.`,
     moment ? `The moment: ${moment}.` : "",
     one(o.posture),
     `${a} stays on the ${sideA} and ${b} on the ${sideB}, both faces toward the camera, turned three-quarters, sharp and well lit, a natural distance apart in a medium shot, ${one(o.comp) || "the frame's own composition"}.`,
-    `Reference images ${CARRY_HEAD_A} and ${CARRY_HEAD_B} are ${a}'s and ${b}'s own photos — their FACES only, never their clothes.`,
+    o.anchor
+      ? `Reference images ${r.faceA} and ${r.faceB} are ${a}'s and ${b}'s own photos — their FACES, never their clothes${r.calmA ? "" : " and never the photo's smile"}; where a face in reference image ${CARRY_FROM} differs from the photo, the photo is right.${r.calmA ? ` Reference images ${r.calmA} and ${r.calmB} are their faces at rest — the EXPRESSION only.` : ""}`
+      : `Reference images ${CARRY_HEAD_A} and ${CARRY_HEAD_B} are ${a}'s and ${b}'s own photos — their FACES only, never their clothes.`,
     TWO_DISTINCT,
     one(o.notes),
     `Photoreal, a real photographed film frame. No caption, no subtitle, no watermark.`,
@@ -946,4 +981,94 @@ export function figureCropOf(b: FigureBox | null | undefined): string | null {
   const y0 = clamp01(b.top / 100 - 0.03), y1 = clamp01(b.bottom / 100 + 0.03);
   if (x1 - x0 > 0.9 && y1 - y0 > 0.9) return null;
   return cropIn(x0, y0, x1, y1);
+}
+
+/* ═══════════════════ THE NINTH FILM'S BOARD (2026-12-02) — ROUND 9: THE CAST'S OWN FACES IN EVERY PLACE ═══════════════════
+ * The live board drew strangers for VALENTINA and JAMAL (the places were right): the corridor's two were drawn head to toe
+ * in the dark — heads 11–15% of the frame's height, her face about 85 px of a 2752 × 1536 picture — and passed every look
+ * that decides (hair, beard and clothes in words); room nine was then drawn FROM that picture. The 7th and 8th films' good
+ * first places had heads at 33–40% and 17–21%. The fix has three parts, all behind `ACTED_ANCHOR_FACES` (anchorFacesOn,
+ * above), for two PHOTOGRAPHED people of the cast only — never a creature, a cartoon or a drawn film:
+ *
+ *  M1 · THE ANCHOR FRAME, MEASURED. Every two-person place picture is asked for from the WAIST UP (ANCHOR_FRAME — and the
+ *       staging's own framing too, acted-staging.ts → WAIST_UP), and each try that passed the other looks is MEASURED
+ *       (film-dialogue.server.ts → facesBoxOfPic → headShares): the nearer head under ANCHOR_HEAD_MIN of the picture's
+ *       shorter side, or the farther under ANCHOR_FAR_MIN, is drawn again; every try too small — the biggest is kept and the
+ *       place is marked `small`: no later place is carried from it. A box that cannot be read passes, as every look does.
+ *  M2 · THE PHOTOS FIRST (anchorLead): the first place's ask OPENS with who the two are by their photos — the 12-02 test
+ *       draws behind carryLead found the binding first fixed VALENTINA in later places; the first place never had it.
+ *  M3 · THE PIXEL-TRUE HEADS IN A CARRIED PLACE: [the earlier place, calm A, calm B, head A, head B, thing?] — reference 1
+ *       gives the clothes and who stands where, the photos' heads the FACES, the calm heads the EXPRESSION (carryTwoPicture /
+ *       keepTwoPicture `anchor`), so a drifted first place can no longer hand its faces on. When a calm head did not come:
+ *       [the earlier place, head A, head B, thing?], the expression the moment's own (`noCalm`, anchorRefs(false)). */
+
+/** M1 — the frame, said right after the binding (renderSideBySideTwoShot's photoLead; carryTwoPicture / keepTwoPicture
+ *  `anchor`). The camera moves closer; the two stay as far apart as their staging says (the owner's 11-24 "too close" was
+ *  about the distance between them). */
+export const ANCHOR_FRAME = "A medium shot from the WAIST UP — no knees, no feet, no floor along the bottom of the frame; both faces large.";
+/** M1 — the NEARER (bigger) of the two heads, hair top to chin, at least this share of the picture's SHORTER side (about
+ *  261 px at nano-banana-pro's 2K, in 16:9 or 9:16 alike): between the ninth film's strangers (11–15%) and the eighth's
+ *  station (17–21%, the right faces). (Repair of round 9, review-render: it was the SMALLER head against this line — the
+ *  eighth station's far head itself read 17%, one point from being sent back, and a staging that puts one of the two two or
+ *  three steps back — depth, levels, doing — draws that one at about 13–16%: every try of such a place would have been
+ *  "too small".) */
+export const ANCHOR_HEAD_MIN = 0.17;
+/** M1 — …and the FARTHER (smaller) head at least this share: the one a staging puts a few steps back may be smaller, never
+ *  as small as the ninth film's corridor (11%). One head read alone is held to ANCHOR_HEAD_MIN (it may be the near one). */
+export const ANCHOR_FAR_MIN = 0.12;
+/** a picture's width over its height, from its aspect ("16:9" → 1.78; a number as it is; anything else: 9:16) */
+const ratioOf = (aspect: string | number | null | undefined): number => {
+  if (typeof aspect === "number" && Number.isFinite(aspect) && aspect > 0) return aspect;
+  const m = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(String(aspect || "").trim());
+  return m && Number(m[1]) > 0 && Number(m[2]) > 0 ? Number(m[1]) / Number(m[2]) : 9 / 16;
+};
+/** M1 — HOW BIG THE FACES ARE: the smaller of the two heads the read found (FACES_BOX_ASK → parseFacesBox), hair top to chin,
+ *  as a share of the picture's shorter side. One side read: that one (the other is no bigger than unknown — a share under
+ *  the line is still under it). Neither: null (not read — it passes). */
+export function headShare(boxes: { left: FaceBox | null; right: FaceBox | null } | null | undefined, aspect: string | number | null | undefined): number | null {
+  return headShares(boxes, aspect).small;
+}
+/** M1 — BOTH heads' sizes, as headShare measures them: the smaller (`small`, what headShare says) and the bigger (`big`, the
+ *  nearer one). One side read: both that one. Neither: both null. */
+export function headShares(boxes: { left: FaceBox | null; right: FaceBox | null } | null | undefined, aspect: string | number | null | undefined): { small: number | null; big: number | null } {
+  const r = ratioOf(aspect);
+  const tall = Math.max(1, 1 / r);
+  const heights = [boxes?.left, boxes?.right].filter((b): b is FaceBox => !!b).map((b) => ((b.chin - b.top) / 100) * tall);
+  const at = (v: number) => Math.round(v * 1000) / 1000;
+  return heights.length ? { small: at(Math.min(...heights)), big: at(Math.max(...heights)) } : { small: null, big: null };
+}
+/** M1 — the faces of a try are too small to recognise (null — not read — never is): the nearer head under ANCHOR_HEAD_MIN, or
+ *  the farther under ANCHOR_FAR_MIN. `big` unsaid (or no bigger): the one share is held to ANCHOR_HEAD_MIN, as before. */
+export const headsTooSmall = (share: number | null | undefined, big?: number | null): boolean =>
+  typeof share === "number" && (typeof big === "number" && big > share ? big < ANCHOR_HEAD_MIN || share < ANCHOR_FAR_MIN : share < ANCHOR_HEAD_MIN);
+/** M1 — EVERY TRY TOO SMALL: the one with the biggest faces among those that passed every other look (the later one on a
+ *  tie: it was told more); null: none. */
+export function biggestTry<T extends { share: number | null }>(tries: ReadonlyArray<T>): T | null {
+  let best: T | null = null;
+  for (const t of tries) if (t && (!best || (t.share ?? 0) >= (best.share ?? 0))) best = t;
+  return best;
+}
+/** M2 — THE PHOTOS FIRST: what the first place's ask opens with (renderSideBySideTwoShot's `photoLead`), each one bound to
+ *  their photo by its number in that call's own references. `dressed`: the story dresses them (else they wear the photo's
+ *  clothes, and only the expression and the place change). */
+export function anchorLead(o: { nameA: string; nameB: string; refA: number; refB: number; dressed?: boolean }): string {
+  const a = one(o.nameA) || "the first person", b = one(o.nameB) || "the second person";
+  const change = o.dressed ? "Only the expression (this moment's own, never the photo's studio smile), the clothes and the place change" : "Only the expression (this moment's own, never the photo's studio smile) and the place change — each wears exactly what their photo shows";
+  return `THE TWO ACTORS, FROM THEIR PHOTOS: ${a} is the person in reference image ${o.refA} and ${b} the person in reference image ${o.refB}. Copy each one's FACE exactly as the photo shows it — face shape, jaw, eyes, brows, nose, mouth, skin tone and age — and their HAIR exactly as it grows there: its texture (waves, curls, coils), volume, height and length, and the beard's own length and shape. ${change}; no word below changes a face.`;
+}
+/** M1 + M2 — the whole opening of the first place's ask: the binding, then the frame. */
+export function anchorOpening(o: { nameA: string; nameB: string; refA: number; refB: number; dressed?: boolean }): string {
+  return `${anchorLead(o)} ${ANCHOR_FRAME}`;
+}
+/** M3 — the references of a carried place (and of its last resort): 1 the earlier place, 2 and 3 the calm heads, 4 and 5 the
+ *  photos' heads, 6 the film's thing. */
+export const ANCHOR_CALM_A = 2, ANCHOR_CALM_B = 3, ANCHOR_FACE_A = 4, ANCHOR_FACE_B = 5, ANCHOR_THING = 6;
+/** M3 — the numbers of a carried place's references, with the calm heads (`calm`: [place, calm A, calm B, photo A, photo B,
+ *  thing]) or without them — when a calm head did not come, calmFaceFor hands back the photo's own head, and the same head
+ *  would have gone in twice and been told it was the face AT REST (the portrait's grin — review-render, round 9): then
+ *  [place, photo A, photo B, thing], the expression the moment's own. */
+export function anchorRefs(calm: boolean): { faceA: number; faceB: number; calmA: number; calmB: number; thing: number } {
+  return calm
+    ? { faceA: ANCHOR_FACE_A, faceB: ANCHOR_FACE_B, calmA: ANCHOR_CALM_A, calmB: ANCHOR_CALM_B, thing: ANCHOR_THING }
+    : { faceA: CARRY_HEAD_A, faceB: CARRY_HEAD_B, calmA: 0, calmB: 0, thing: CARRY_THING };
 }

@@ -53,10 +53,14 @@ export type BoardAspect = "16:9" | "9:16" | "1:1";
  *    drawing  being drawn now · next  waiting its turn · draw  none yet, and one can be drawn (a new or renamed place)
  *    later    none will be drawn before Generate — the render draws it then (the day's drawings are used up)
  *  A place with no entry (null) is the plain sheet it was before — and so is every place of a film that has no place
- *  pictures at all (not a two-hander): nothing is promised that will not happen. */
+ *  pictures at all (not a two-hander): nothing is promised that will not happen.
+ *  THE CAST'S OWN FACES (ACTED_ANCHOR_FACES, round 9 — the page sets these only while it is on; unset, the slot is the one
+ *  it was, byte for byte): on a picture, `left` — "Not them? Redraw" with how many redraws the place has left (0: a tap
+ *  hands it to Generate, which draws it fresh) — and `doubt`, the names the ENGINE's own verdict is unsure of ("Might not
+ *  look like {names}"); on "later", `fresh` — a picture the member turned down: "Drawn fresh when you press Generate". */
 export type BoardSeed =
-  | { show: "seed"; src: string; full: string; stale?: "place" | "film" }
-  | { show: "drawing" | "next" | "draw" | "later" };
+  | { show: "seed"; src: string; full: string; stale?: "place" | "film"; left?: number; doubt?: string }
+  | { show: "drawing" | "next" | "draw" | "later"; fresh?: boolean };
 
 /** A sheet's slot, from the page's reading of its place (lib/film-seeds.ts → sheetSeed — passed in, this file imports
  *  nothing of the page's): a picture is one of OUR renders, shown small from its thumbnail (routes/seedthumb.$file.tsx)
@@ -70,6 +74,51 @@ export function boardSeedOf(s: { kind: string; url?: string; stale?: boolean }, 
   return s.kind === "drawing" ? { show: "drawing" } : s.kind === "next" ? { show: "next" } : s.kind === "missing" ? { show: "draw" } : s.kind === "atGenerate" ? { show: "later" } : null;
 }
 type T = (source: string, params?: Record<string, string | number>) => string;
+
+/* ---- THE CAST'S OWN FACES (ACTED_ANCHOR_FACES, round 9): what the page adds to a slot while the switch is on. Pure, so the
+ * page and its tests run the same lines; the page calls none of them while it is off. ---------------------------------- */
+
+/** A sheet's slot with the cast's own faces: a picture gets "Not them? Redraw" with what is left of its redraws (`left`;
+ *  Infinity — an admin — no count) and the ENGINE's doubt (`doubt`, the names said; never on a faded picture, whose Redraw is
+ *  already the call); a picture the member turned down with none left, or whose redraw was refused (`refused`), is "Drawn
+ *  fresh when you press Generate". Under Redraw all (`filmStale`: a deploy, the cast, shape or outfits changed — a new board
+ *  is asked and every count starts again) the picture is the slot it was: its centred "Redraw all" is the one call, never a
+ *  count that means nothing or a "0 left" that draws a whole board (repair of round 9, review-customer). Anything that is not
+ *  a picture is the slot it was. */
+export function withFaces(b: BoardSeed | null, o: { refused: boolean; filmStale: boolean; left: number; doubt: string }): BoardSeed | null {
+  if (!b || b.show !== "seed" || o.filmStale) return b;
+  if (o.refused) return { show: "later", fresh: true };
+  return { ...b, left: o.left, ...(o.doubt && !b.stale ? { doubt: o.doubt } : {}) };
+}
+/** Was this place turned down — or carried from one that was (`fromOf`: the place its picture was drawn from, lib/film-seeds.ts →
+ *  SeedPlace.from)? The film draws a turned-down place again, and every place carried from it with it (job-queue.server.ts →
+ *  takeBoardSeeds), so the board says so on each of them. */
+export function turnedDown(key: string, refused: ReadonlyArray<string>, fromOf: (key: string) => string | undefined): boolean {
+  const seen = new Set<string>();
+  for (let at = key; at && !seen.has(at); at = fromOf(at) || "") {
+    if (refused.includes(at)) return true;
+    seen.add(at);
+  }
+  return false;
+}
+/** What is left of a place's redraws, as the board says it: the server's own count (lib/film-seeds.ts → redrawsLeft); a place
+ *  it does not list has had none (`most`); `unlimited` and over (an admin's day has no end): Infinity, said with no count. */
+export function redrawsLeftSaid(v: unknown, most: number, unlimited: number): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) return most;
+  return v >= unlimited ? Infinity : Math.max(0, Math.floor(v));
+}
+/** Names as one phrase, as the page shows them: "VALENTINA", "VALENTINA and JAMAL", "A, B and C". */
+export function namesSaid(names: ReadonlyArray<string>, shown: (name: string) => string, t: T): string {
+  const n = [...new Set(names.map((x) => shown(String(x || "").trim())).filter(Boolean))];
+  return n.length < 2 ? n[0] || "" : t("{a} and {b}", { a: n.slice(0, -1).join(", "), b: n[n.length - 1] });
+}
+/** WHO IS IN A PLACE'S PICTURE, for the big view's photos: the place's speakers, by the names the page shows; a one-person
+ *  place, its one; two to a place, its two — the film's pair, in the board's order, when its lines name fewer. */
+export function placePeople(loc: FlowLoc | undefined, o: { solo: boolean; speakers: ReadonlyArray<string>; shown: (name: string) => string }): string[] {
+  if (!loc) return [];
+  const here = [...new Set(loc.angles.flatMap((g) => g.beats.map((b) => b.speaker)).filter(Boolean).map(o.shown))];
+  return o.solo ? here.slice(0, 1) : [...new Set([...here, ...o.speakers.map(o.shown)])].slice(0, 2);
+}
 
 export type SceneBoardProps = {
   /** The script, grouped (flowOf(treatment.scenes)). */
@@ -92,7 +141,7 @@ export type SceneBoardProps = {
   seeds?: ReadonlyArray<BoardSeed | null>;
   /** A scene's picture tapped: the page shows it big (its full picture). */
   onZoom?: (url: string) => void;
-  /** "Redraw" on a faded picture, or "Draw" on a place that has none yet (a place index). */
+  /** "Redraw" on a faded picture, "Draw" on a place that has none yet, or "Not them? Redraw" (a place index). */
   onRedraw?: (placeIndex: number) => void;
   /** Pictures are being drawn (or asked for) right now: Redraw and Draw wait for them. */
   seedsBusy?: boolean;
@@ -248,19 +297,51 @@ function SeedPic({ seed, n, held, onZoom, onRedraw, t }: { seed: Extract<BoardSe
       </button>
       {/* (a faded picture: what it was drawn from has changed — Redraw, centred on it, where every film has room for it) */}
       {seed.stale && <button type="button" className="fk-redo" onClick={onRedraw} disabled={held} title={t("Changed since it was drawn")}>{seed.stale === "film" ? t("Redraw all") : t("Redraw")}</button>}
+      {seed.left !== undefined && <NotThem left={seed.left} doubt={seed.stale ? "" : seed.doubt || ""} n={n} held={held} onRedraw={onRedraw} t={t} />}
     </>
   );
 }
 
+/* NOT THEM? REDRAW (ACTED_ANCHOR_FACES, round 9). The owner's rule is that the faces are the cast's, and the member is the
+ * last face check: the ninth film's board drew strangers for VALENTINA and JAMAL, every check passed them, and a fresh
+ * picture had no button at all. So EVERY picture — fresh or faded, two people or one — carries one quiet control at its
+ * lower corner, above the slate strip (the corner tools hold the top): "Not them? Redraw", with what is left of the place's
+ * two redraws. When the ENGINE's own verdict doubts the picture (faces too small, kept as the closest of its tries, carried
+ * from strangers — never the face read, which says no to every real JAMAL), that same control turns gold and says so —
+ * "Might not be them? Redraw" — with the names in its label (and in the line above Generate): ONE line on the picture, never
+ * a second bar across the faces the member has to judge (repair of round 9, review-customer: on a phone the badge ran under
+ * both chins and over JAMAL's beard). With none left it says what a tap does — "Not them? Draw it at Generate" — and asks
+ * once more before it does it ("Tap again — drawn fresh at Generate"): the film then draws that place fresh, and the page
+ * drops it from the hand-over. 44px to the finger; one line in the film's narrowest panel. */
+function NotThem({ left, doubt, n, held, onRedraw, t }: { left: number; doubt: string; n: number; held: boolean; onRedraw: () => void; t: T }) {
+  // (an admin's day has no end — Infinity: no count)
+  const none = Number.isFinite(left) && left <= 0;
+  const count = !Number.isFinite(left) || none ? "" : left === 1 ? t("1 left") : t("{n} left", { n: Math.max(0, Math.floor(left)) });
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const id = setTimeout(() => setArmed(false), 3800); return () => clearTimeout(id); }, [armed]);
+  useEffect(() => { if (held) setArmed(false); }, [held]);
+  const label = none ? (armed ? t("Tap again — drawn fresh at Generate") : t("Not them? Draw it at Generate")) : doubt ? t("Might not be them? Redraw") : t("Not them? Redraw");
+  const doubtSaid = doubt ? t("Might not look like {names}", { names: doubt }) : "";
+  const said = [doubtSaid, none ? label : t("Not them? Redraw scene {n}", { n }), count].filter(Boolean).join(" — ");
+  return (
+    <div className={`fk-them${doubt ? " is-doubt" : ""}`}>
+      <button type="button" className={`fk-again${armed ? " is-arm" : ""}`} onClick={() => { if (none && !armed) { setArmed(true); return; } setArmed(false); onRedraw(); }} disabled={held} aria-label={said} title={doubtSaid || undefined}>
+        <span>{label}</span>{count && <small className="fk-num">{count}</small>}
+      </button>
+    </div>
+  );
+}
+
 /** …and before it is there: the plain sheet, with one calm word — being drawn (a soft light breathing on the paper, no
- *  pencil), next in line, a place that can be drawn, or one the render draws when Generate is pressed. */
-function SeedWait({ show, held, onRedraw, t }: { show: Exclude<BoardSeed["show"], "seed">; n: number; held: boolean; onRedraw: () => void; t: T }) {
+ *  pencil), next in line, a place that can be drawn, or one the render draws when Generate is pressed (`fresh`: a picture
+ *  the member turned down with no redraw left — ACTED_ANCHOR_FACES). */
+function SeedWait({ show, fresh, held, onRedraw, t }: { show: Exclude<BoardSeed["show"], "seed">; fresh?: boolean; n: number; held: boolean; onRedraw: () => void; t: T }) {
   // (no faint scene number here: the slate strip just below already says "SC n" — UI audit 2026-12-02)
   return (
     <div className={`fk-blank fk-wait${show === "drawing" ? " is-busy" : ""}`}>
       {show === "draw"
         ? <button type="button" className="fk-redo" onClick={onRedraw} disabled={held}>{t("Draw")}</button>
-        : <span className="fk-wait-say">{show === "drawing" ? t("Drawing this scene…") : show === "next" ? t("Up next") : t("Drawn when you press Generate")}</span>}
+        : <span className="fk-wait-say">{show === "drawing" ? t("Drawing this scene…") : show === "next" ? t("Up next") : fresh ? t("Drawn fresh when you press Generate") : t("Drawn when you press Generate")}</span>}
     </div>
   );
 }
@@ -456,7 +537,7 @@ export function SceneBoard(props: SceneBoardProps) {
                       {seed
                         ? seed.show === "seed"
                           ? <SeedPic key={seed.src} seed={seed} n={li + 1} held={held || !!props.seedsBusy} onZoom={props.onZoom} onRedraw={() => props.onRedraw?.(li)} t={t} />
-                          : <SeedWait show={seed.show} n={li + 1} held={held || !!props.seedsBusy} onRedraw={() => props.onRedraw?.(li)} t={t} />
+                          : <SeedWait show={seed.show} fresh={seed.fresh} n={li + 1} held={held || !!props.seedsBusy} onRedraw={() => props.onRedraw?.(li)} t={t} />
                         : sketch
                         ? <Sketch key={sketch} url={sketch} alt={t("Storyboard sketch of scene {n}", { n: li + 1 })} fallback={<BlankSheet n={li + 1} glyph={lit ? backdropGlyph(lit.key) : null} drawing={false} t={t} />} />
                         : <BlankSheet n={li + 1} glyph={lit ? backdropGlyph(lit.key) : null} drawing={sketching} t={t} />}

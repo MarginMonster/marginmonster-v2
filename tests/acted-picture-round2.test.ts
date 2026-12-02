@@ -193,7 +193,9 @@ test("film-dialogue.server.ts: the head cut, facts first, the carried place, nev
   assert.ok(eng.includes("const factsSaid = factsOn && idOn ? factsShort("));
   // (repair, 2026-12-02: the story's description of anybody else is said whole, after the facts and the posture — splitWhoElse)
   assert.ok(eng.includes("const sceneParts = splitWhoElse(sceneSaid);"));
-  assert.ok(eng.includes("placeMoment({ head: [idSay, factsSaid, postureShort(posture), sceneParts.whoElse], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE })"));
+  // (UPDATED 2026-12-02, round 9: postureShort is told whether ACTED_ANCHOR_FACES holds — "on their feet" goes; unset or
+  //  off, the same words — tests/acted-anchor-faces.test.ts; it was `postureShort(posture)`)
+  assert.ok(eng.includes("placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE })"));
   assert.ok(eng.includes(": [idSay, placeAction, posture].filter(Boolean).join(\" \") || undefined;"));
   const sceneAt = eng.indexOf("const sceneSaid = action || \"\";");
   assert.ok(sceneAt > 0 && sceneAt < eng.indexOf("action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(\" \") || undefined;"), "the scene's own words, before the notes join them");

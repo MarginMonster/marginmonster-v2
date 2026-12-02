@@ -75,7 +75,12 @@ test("a film's master is looked at before it is kept: drawn again clothes-first,
   assert.ok(cl.includes('return parseUnclothed(String((await anthropicVision(unclothedPrompt(), [ref], { maxTokens: 120, model: "claude-sonnet-4-6" })) || ""));'));
   assert.ok(cl.includes("} catch { return NOBODY; }"), "a look that cannot be made keeps the picture");
   // once more with the clothes said first, on the model that drew it; then the edit, on the good model, of THAT picture
-  assert.ok(src.includes("redraw: () => repRun(used, storyPictureInput(used, { prompt: `${CLOTHED_FIRST} ${staged || prompt}`, refs, aspect: ar }), 150_000),"));
+  // (UPDATED 2026-12-02, round 9: `ask` is `staged || prompt`, opened with the photos only when the caller asks — photoLead;
+  //  it was `${CLOTHED_FIRST} ${staged || prompt}`)
+  assert.ok(src.includes("redraw: () => repRun(used, storyPictureInput(used, { prompt: `${CLOTHED_FIRST} ${ask}`, refs, aspect: ar }), 150_000),"));
+  // (UPDATED again 2026-12-02, round 9 repair: with the photos first, a staged ask says its staging from the waist up —
+  //  acted-staging.ts → waistUpStaged; unset, `staged || prompt` exactly)
+  assert.ok(src.includes("const ask = photoFirst ? `${photoFirst} ${staged ? waistUpStaged(staged, opts.staging) : prompt}` : staged || prompt;"));
   assert.ok(src.includes("edit: (u, who) => repRun(STORY_MODEL, storyPictureInput(STORY_MODEL, { prompt: clothedEdit(who), refs: [u], aspect: ar }), 150_000),"));
   assert.ok(cl.includes("const edited = await o.edit(ref(o.url), seen.who);"), "the edit is of the picture as first drawn, told where that figure is");
   // a redraw or an edit replaces the picture only when ITS look is clean — except the last resort, which is kept and said
@@ -99,7 +104,8 @@ test("NIGHT IS NIGHT, LOOKED AT: a night film's master whose sky reads as dusk o
   // asked only of a photographed film whose place or moment says night — and BEFORE the clothed look
   const night = src.indexOf("if (!cartoon && NIGHT_SAID.test(`${setting} ${action}`)) {");
   assert.ok(night > 0 && night < src.indexOf("url = (await keepClothed({"));
-  assert.ok(src.includes("storyPictureInput(used, { prompt: `${NIGHT_FIRST} ${staged || prompt}`, refs, aspect: ar })"));
+  // (UPDATED 2026-12-02, round 9: `ask` — see the clothed test above; it was `${NIGHT_FIRST} ${staged || prompt}`)
+  assert.ok(src.includes("storyPictureInput(used, { prompt: `${NIGHT_FIRST} ${ask}`, refs, aspect: ar })"));
   assert.ok(src.includes("if (again && (await night(again))) url = again;"), "the redraw is kept only if ITS sky is night");
 });
 

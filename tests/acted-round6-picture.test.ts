@@ -137,7 +137,10 @@ test("fix 1 · the engine reads the face and LOGS it: beside the calm head; neve
   assert.ok(fn.includes("const calm = !!calmFaces[firstName(who)];"));
   assert.ok(fn.includes("faceCropOf(parseFaceTowardBox(await readWith(abs(picRel), FACE_TOWARD_BOX_ASK, 60)))"));
   assert.ok(fn.includes("ffPicture([picRel, head], faceSameFilter(cut), true, \"facesame\")"));
-  assert.ok(fn.includes("faceSameLine(parseFaceSame(await readWith(abs(pair), FACE_SAME_ASK, 1024))"));
+  // (UPDATED 2026-12-02, round 9 — 3a: the answer is also WRITTEN DOWN with the place's verdict, for an admin's eyes —
+  //  `noted`; still never a decision. It was `faceSameLine(parseFaceSame(await readWith(abs(pair), FACE_SAME_ASK, 1024))`)
+  assert.ok(fn.includes("const read = parseFaceSame(await readWith(abs(pair), FACE_SAME_ASK, 1024));") && fn.includes("faceSameLine(read, { who: who.trim(), what, calm })"));
+  assert.ok(fn.includes("noted?.(read ? (read.same ? \"same\" : \"not\") : \"unread\");"));
   // (a cut-in is still kept or dropped on the old look only — cutInVerdict of characterIsIn — and its face is logged)
   const looked = between("const faceLooked = async (", "\n    };\n");
   assert.ok(looked.includes("await faceSameLogged(pic, who, `shot ${i + 1}'s ${what}`);"));

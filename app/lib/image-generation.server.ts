@@ -16,6 +16,8 @@ import { anthropicText, anthropicVision } from "./anthropic.server";
 import { artLog } from "./art-log.server";
 import { characterInRef } from "./character-prompts";
 import { DRAWN_FILM, DRAWN_FLAT, DRAWN_FRAME, DRAWN_NO_WRITING, DRESSED_FOR_STORY, DRESSED_FOR_WORLD, drawnCastDesign, drawnCastPortrait, stagedTwoShot, thingBound } from "./acted-staging";
+import { anchorLead, anchorOpening } from "./acted-picture";
+import { waistUpStaged } from "./acted-staging";
 import { CLOTHED_FIRST, NIGHT_FIRST, NIGHT_SAID, STORY_LAST_MODEL, STORY_MODEL, clothedEdit, dressedInWater, nightLookPrompt, parseNightLook, storyPictureInput } from "./story-picture";
 import { keepClothed } from "./clothed.server";
 import { merchantBusy, releaseArtSlot, takeArtSlot } from "./art-throttle.server";
@@ -4954,7 +4956,7 @@ export async function renderDrawnShot(opts: { prompt: string; sceneUrl: string; 
 // room are identical by construction and never drift. Seeded 9:16 to match the clips.
 // (2026-11-24: with a `staging` — acted-staging.ts — the two are placed at a natural distance in a medium
 // shot instead of chest-up and close; both faces are still in it, and it is still the one seed of its place.)
-export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null; faceA?: string | null; faceB?: string | null; descA: string; descB: string; nameA?: string; nameB?: string; lookA?: string; lookB?: string; /** a cast member who is not a person (a cartoon character, a monster) is bound to its picture as a CHARACTER, not as a face-hair-and-age */ creatureA?: boolean; creatureB?: boolean; /** how the people look, where the format has a say (a horror cast does not grin) */ mood?: string; /** what the scene shows (who holds what, what is happening) — drawn inside the same two-shot framing */ action?: string; /** THE FILM'S THING (acted-staging.ts → thingBound), where this place's first scene has it in view: its one picture, after the cast's, bound by name like a cast member's photo — so the woman in the lake is the same woman in every picture of her (2026-11-25). Only in a STAGED picture: the close two-shot's own prompt is left letter for letter */ thing?: { url: string; name: string; look?: string; /** a genre's FIGURE (not horror): bound in plain words — thingBound */ plain?: boolean } | null; /** a genre whose world is its own (Fantasy — film-genres.ts → ownWorld): a STAGED picture is told everybody is clothed and NOT that its places look the way they look today (acted-staging.ts → actedRealism, 2026-11-25) */ ownWorld?: boolean; /** THE OUTFIT SWITCH (acted-staging.ts → dressesCast, 2026-11-29): a chosen actor wears what their LOOK says (the story's clothes), not the photo's. Unsaid: as `ownWorld` */ dressed?: boolean; /** a NEW genre's light and colour (film-genres.ts → genreLook) */ genreLook?: string; /** HOW THE TWO ARE STAGED (acted-staging.ts): where each one is and where the camera is — a natural distance, the room around them, what the scene calls for IN the picture. None (or not a staging) → the close two-shot this always drew, word for word */ staging?: string | null; setting: string; style?: "photoreal" | "cartoon" | "anime"; /** AN ACTED ANIME (2026-11-28): the style's whole look — with style "anime", the picture is a DRAWN frame in it */ drawnLook?: string; aspect?: "9:16" | "16:9" | "1:1" }): Promise<string | null> {
+export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null; faceA?: string | null; faceB?: string | null; descA: string; descB: string; nameA?: string; nameB?: string; lookA?: string; lookB?: string; /** a cast member who is not a person (a cartoon character, a monster) is bound to its picture as a CHARACTER, not as a face-hair-and-age */ creatureA?: boolean; creatureB?: boolean; /** how the people look, where the format has a say (a horror cast does not grin) */ mood?: string; /** what the scene shows (who holds what, what is happening) — drawn inside the same two-shot framing */ action?: string; /** THE FILM'S THING (acted-staging.ts → thingBound), where this place's first scene has it in view: its one picture, after the cast's, bound by name like a cast member's photo — so the woman in the lake is the same woman in every picture of her (2026-11-25). Only in a STAGED picture: the close two-shot's own prompt is left letter for letter */ thing?: { url: string; name: string; look?: string; /** a genre's FIGURE (not horror): bound in plain words — thingBound */ plain?: boolean } | null; /** a genre whose world is its own (Fantasy — film-genres.ts → ownWorld): a STAGED picture is told everybody is clothed and NOT that its places look the way they look today (acted-staging.ts → actedRealism, 2026-11-25) */ ownWorld?: boolean; /** THE OUTFIT SWITCH (acted-staging.ts → dressesCast, 2026-11-29): a chosen actor wears what their LOOK says (the story's clothes), not the photo's. Unsaid: as `ownWorld` */ dressed?: boolean; /** ROUND 9 — THE PHOTOS FIRST (acted-picture.ts → anchorOpening; film-dialogue.server.ts → masterFor, ACTED_ANCHOR_FACES, photographed people only): the ask — and its night and clothed redraws — OPENS with who the two are by their photos (numbered by this call's own references), then the waist-up frame. Unset: the ask exactly as before */ photoLead?: boolean; /** a NEW genre's light and colour (film-genres.ts → genreLook) */ genreLook?: string; /** HOW THE TWO ARE STAGED (acted-staging.ts): where each one is and where the camera is — a natural distance, the room around them, what the scene calls for IN the picture. None (or not a staging) → the close two-shot this always drew, word for word */ staging?: string | null; setting: string; style?: "photoreal" | "cartoon" | "anime"; /** AN ACTED ANIME (2026-11-28): the style's whole look — with style "anime", the picture is a DRAWN frame in it */ drawnLook?: string; aspect?: "9:16" | "16:9" | "1:1" }): Promise<string | null> {
   try {
     if (!process.env.REPLICATE_API_TOKEN) return null;
     const refs = [opts.roomRefUrl, opts.faceA, opts.faceB, opts.staging ? opts.thing?.url : null].filter((u): u is string => !!u).slice(0, 4);
@@ -5036,14 +5038,27 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
     // reference picture is the same text as above. No staging → the prompt above, unchanged.
     // (The moment has more room here than the 240 characters above: a film's last scene may be written longer — and
     //  since 2026-11-25 it carries the story's own description of anybody else it names, the woman in the lake.)
+    // ROUND 9 — THE PHOTOS FIRST (acted-picture.ts → anchorOpening; ACTED_ANCHOR_FACES). The ninth film's corridor: the first
+    // binding of a face to its photo sat ~890 characters into a ~6,200-character ask (WHO IS WHO at ~5,760), behind the
+    // place, the staging and the facts in words — and a stranger with the right hair category was drawn. With `photoLead`
+    // (two photographed people, each bound to a reference here) the ask opens with who the two are by their photos, then the
+    // waist-up frame — and the staging says its own framing from the waist up too (acted-staging.ts → WAIST_UP: it said
+    // "knees up" after "WAIST UP — no knees" — review-render, round 9). The close two-shot (no staging) opens with the
+    // binding alone: its own "CHEST UP and fairly CLOSE" is closer still. Every other word is as it was; the references and
+    // their cap of 4 are unchanged. Unset: as before.
+    const photoOn = !!opts.photoLead && !cartoon && !anyCreature && !!opts.faceA && !!opts.faceB && refNo(opts.faceA) > 0 && refNo(opts.faceB) > 0;
     const staged = opts.staging ? stagedTwoShot({ staging: opts.staging, cartoon, setting, personA, personB, act: action.replace(/\s+/g, " ").trim().slice(0, 560), mood, look: opts.genreLook, consistency: consistencyNote, roomNote, faceNote, thingNote, comp, ownWorld: opts.ownWorld, ...(drawnLook ? { drawn: drawnLook } : {}) }) : "";
+    const photoFirst = photoOn
+      ? (staged ? anchorOpening : anchorLead)({ nameA, nameB, refA: refNo(opts.faceA), refB: refNo(opts.faceB), dressed })
+      : "";
+    const ask = photoFirst ? `${photoFirst} ${staged ? waistUpStaged(staged, opts.staging) : prompt}` : staged || prompt;
     // ON THE GOOD MODEL (story-picture.ts → STORY_MODEL), the everyday one only if it will not draw it. An acted
     // film's master is the picture every clip of it is filmed FROM — and it was still drawn on the everyday model
     // after the owner called that one "a poop engine for the stills" and every told story moved off it (2026-11-24).
     let url: string | null = null;
     let used = "";
     for (const m of [STORY_MODEL, STORY_LAST_MODEL]) {
-      try { url = await repRun(m, storyPictureInput(m, { prompt: staged || prompt, refs, aspect: ar }), 150_000); used = m; break; }
+      try { url = await repRun(m, storyPictureInput(m, { prompt: ask, refs, aspect: ar }), 150_000); used = m; break; }
       catch (e) { artLog("image-ad", `two-shot on ${m} failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     }
     if (!url) return null;
@@ -5059,7 +5074,7 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
       if (!(await night(url))) {
         artLog("image-ad", "two-shot: a night scene drawn as dusk or day — drawn again, night first");
         try {
-          const again = await repRun(used, storyPictureInput(used, { prompt: `${NIGHT_FIRST} ${staged || prompt}`, refs, aspect: ar }), 150_000);
+          const again = await repRun(used, storyPictureInput(used, { prompt: `${NIGHT_FIRST} ${ask}`, refs, aspect: ar }), 150_000);
           if (again && (await night(again))) url = again;
         } catch (e) { artLog("image-ad", `two-shot: the night redraw failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
       }
@@ -5070,13 +5085,13 @@ export async function renderSideBySideTwoShot(opts: { roomRefUrl?: string | null
     const shot = url;
     url = (await keepClothed({
       url: shot,
-      redraw: () => repRun(used, storyPictureInput(used, { prompt: `${CLOTHED_FIRST} ${staged || prompt}`, refs, aspect: ar }), 150_000),
+      redraw: () => repRun(used, storyPictureInput(used, { prompt: `${CLOTHED_FIRST} ${ask}`, refs, aspect: ar }), 150_000),
       edit: (u, who) => repRun(STORY_MODEL, storyPictureInput(STORY_MODEL, { prompt: clothedEdit(who), refs: [u], aspect: ar }), 150_000),
       still: "keep",
       log: (l) => artLog("image-ad", `two-shot: ${l}`),
     })) || shot;
     const durable = await persistRemote(url, "jpg");
-    artLog("image-ad", `side-by-side two-shot rendered on ${used} (refs x${refs.length}${staged ? `, staged ${opts.staging}` : ""})`);
+    artLog("image-ad", `side-by-side two-shot rendered on ${used} (refs x${refs.length}${staged ? `, staged ${opts.staging}` : ""}${photoFirst ? (staged ? ", the photos first, waist up" : ", the photos first") : ""})`);
     return durable;
   } catch (e) {
     artLog("image-ad", `side-by-side two-shot failed — ${e instanceof Error ? e.message.slice(0, 120) : e}`);

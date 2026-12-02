@@ -122,7 +122,29 @@ const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 /** (i) The words a staging adds to the master picture's prompt ("" for none: the picture is drawn as it
  *  always was). */
-export const stagingPicture = (staging: unknown): string => (isActedStaging(staging) ? `${ACTED_STAGINGS[staging].picture} ${FACES}` : "");
+export const stagingPicture = (staging: unknown, /** ROUND 9 (ACTED_ANCHOR_FACES): the staging's own framing said from the waist up — WAIST_UP. Unset: as before. */ waistUp?: boolean): string => (isActedStaging(staging) ? `${waistUp ? waistUpPicture(staging) : ACTED_STAGINGS[staging].picture} ${FACES}` : "");
+/** ROUND 9 — THE STAGING'S OWN FRAMING, FROM THE WAIST UP (ACTED_ANCHOR_FACES — acted-picture.ts → ANCHOR_FRAME). The ask opens
+ *  "A medium shot from the WAIST UP — no knees, no feet…", and a staging then said "both seen from about the knees up" (walk),
+ *  "the other … from about the knees up" (depth, doing, levels), "the lower one seen whole" (levels), "or from the knees up
+ *  when the space between them is wide" (apart): the same ask said both (review-render, round 9). Here only how much of them
+ *  is seen changes — every distance, side and step back is said as it was. A staging with nothing to change (across: "from
+ *  the table top up") is its own words. */
+const WAIST_UP: Record<ActedStaging, ReadonlyArray<readonly [string, string]>> = {
+  apart: [["both seen from about the waist up, or from the knees up when the space between them is wide.", "both seen from about the waist up, however wide the space between them."]],
+  depth: [["toward the other side, seen from about the knees up, with real space between them", "toward the other side, also seen from about the waist up, with real space between them"]],
+  levels: [["the lower one seen whole or from the waist up, the one on their feet from about the knees up.", "both seen from about the waist up — the lower one and the one on their feet."]],
+  across: [],
+  walk: [["A MEDIUM shot: both seen from about the knees up,", "A MEDIUM shot: both seen from about the waist up,"]],
+  doing: [["the busy one seen from about the waist up, the other from about the knees up.", "the busy one and the other both seen from about the waist up."]],
+};
+export const waistUpPicture = (staging: ActedStaging): string => WAIST_UP[staging].reduce((s, [was, now]) => s.replace(was, now), ACTED_STAGINGS[staging].picture);
+/** …a staged picture's whole ask (stagedTwoShot's) with its staging said from the waist up — the very words
+ *  `stagedTwoShot({ …, waistUp: true })` gives (image-generation.server.ts → renderSideBySideTwoShot, whose own call stays as
+ *  it was). Not a staging, or its words not found: the ask as it is. */
+export function waistUpStaged(staged: string, staging: unknown): string {
+  const was = stagingPicture(staging);
+  return was && staged.includes(was) ? staged.replace(was, () => stagingPicture(staging, true)) : staged;
+}
 /** (ii) The words it adds to a clip's prompt about how the two move ("" for none). */
 export const stagingClip = (staging: unknown): string => (isActedStaging(staging) ? ACTED_STAGINGS[staging].clip : "");
 
@@ -413,8 +435,11 @@ export function stagedTwoShot(o: {
   look?: string;
   /** AN ACTED ANIME (2026-11-28): the style's whole look (the template's sceneHint) — the frame is DRAWN in it */
   drawn?: string;
+  /** ROUND 9 (ACTED_ANCHOR_FACES): the staging's framing from the waist up (WAIST_UP) — the ask opened with the waist-up line.
+   *  Unset: the staging's words as before */
+  waistUp?: boolean;
 }): string {
-  const stage = stagingPicture(o.staging);
+  const stage = stagingPicture(o.staging, o.waistUp);
   if (!stage) return "";
   const lead = o.drawn
     ? `${DRAWN_FRAME} — ${oneLine(o.drawn)}`

@@ -9,6 +9,8 @@ import { db } from "../db.server";
 import { LANES, LANE_LOOKAHEAD, aheadInLine, claimNext, laneOf, laneWhere, storyKindOf, type Lane } from "./job-lanes";
 // THE BOARD'S SEEDS (film-seeds.ts): its job, its hand-over to the film, what the board is told
 import { OWN_RENDER, SEED_JOB, SEED_JOBS_A_DAY, SEED_REDRAWS_A_PLACE, filmBoardSeedsOn, placeKeys, placeOrder, redrawsUsed, seedBuild, seedPlacesLeft, seedRootOf, seedsAllowedFor, seedsStateOf, seedsToTake, type FilmSeedsState, type SeedScene } from "./film-seeds";
+import { SEED_NO_LIMIT, carriedAlong, hasPicture, seedsSkipOf, withoutPlaces } from "./film-seeds";
+import { anchorFacesOn } from "./acted-picture";
 import { asJob } from "./ffmpeg-turn";
 import { STALLED_REASON, STOP_MARKS, onReclaim, stalledLog, withoutStallMarks } from "./job-stall";
 import { STOP_MARK_DEADLINE_MS, jobsHere, markStopped, runBeating, settleWithin, splitOwn, stopSwitch } from "./job-beat";
@@ -865,7 +867,7 @@ async function stopSeedJob(id: string, shopId: string, why: string, wait: boolea
  *  only places with a print, only our own files that exist) — into the film's row, with `seedsTaken`, so a restart neither
  *  copies again nor loses them. What it returns is merged into the payload the film is built from. Anything that goes
  *  wrong: nothing copied, and the film draws every place as it always has. */
-async function takeBoardSeeds(o: { jobId: string; shopId: string; from: string; filmPrint: string }): Promise<Record<string, unknown>> {
+async function takeBoardSeeds(o: { jobId: string; shopId: string; from: string; filmPrint: string; /** ROUND 9 (3b — FilmSeedFields.seedsSkip): places the member turned down past their redraws: never taken */ skip?: string[] }): Promise<Record<string, unknown>> {
   const taken: Record<string, unknown> = { seedsTaken: true };
   try {
     // (a place in flight is waited for only when the board could be TAKEN — this film's inputs, this deploy: one drawn for
@@ -886,8 +888,19 @@ async function takeBoardSeeds(o: { jobId: string; shopId: string; from: string; 
       if (typeof sp.seedsBase === "string" && sp.seedsBase && !sp.seedsCopied) {
         const base = await stopSeedJob(sp.seedsBase, o.shopId, "the film started", false);
         patch = base ? seedsToTake(base.payload, { filmPrint: o.filmPrint, build: seedBuild(), onDisk: renderHere, except: seedList(sp.redraw) }) : null;
+        // (round 9, 3d: …and never the places that redraw was to draw ALONG with its own — carried from them)
+        patch = withoutPlaces(patch, seedList(sp.seedsAlong));
         fromBase = !!patch;
       }
+    }
+    // ROUND 9 (3b): A PLACE TURNED DOWN PAST ITS REDRAWS ("Drawn fresh when you press Generate") is never taken — the film
+    // draws it itself; with ACTED_ANCHOR_FACES on, so is every place carried from it (its people were copied from the
+    // picture turned down). No list: the hand-over as it was.
+    const skip = o.skip || [];
+    if (patch && skip.length) {
+      const dropped = [...skip, ...(anchorFacesOn() ? carriedAlong(patch.ckMasters, skip, Object.keys(JSON.parse(patch.ckMasters || "{}") as Record<string, unknown>)) : [])];
+      patch = withoutPlaces(patch, dropped);
+      console.log(`[seeds] film ${o.jobId}: turned down on the board — drawn by the film: ${dropped.map((k) => `"${k.slice(0, 40)}"`).join(", ")}`);
     }
     if (patch) Object.assign(taken, patch);
     const places = patch?.ckSeedPrints ? Object.keys(JSON.parse(patch.ckSeedPrints) as Record<string, unknown>) : [];
@@ -910,7 +923,7 @@ export type SeedsRefusal = "switch-off" | "format" | "base" | "budget" | "redraw
  *  all read "24 left" and all ten boards were drawn. The app runs as one process (render.yaml: one web service), so a
  *  chain of promises per shop holds them in line. */
 type SeedsAsk = { shopId: string; film: Record<string, unknown>; filmPrint: string; redraw?: string[]; seedsBase?: string; admin?: boolean };
-type SeedsAnswer = { jobId: string; left: number } | { refused: SeedsRefusal; left?: number };
+type SeedsAnswer = { jobId: string; left: number; /** round 9 (3d): the places drawn along with a redraw's own */ along?: string[] } | { refused: SeedsRefusal; left?: number };
 const seedAsks = new Map<string, Promise<unknown>>();
 export function queueFilmSeeds(o: SeedsAsk): Promise<SeedsAnswer> {
   const run = (seedAsks.get(o.shopId) ?? Promise.resolve()).then(() => queueFilmSeedsNow(o));
@@ -930,6 +943,9 @@ async function queueFilmSeedsNow(o: SeedsAsk): Promise<SeedsAnswer> {
   if (!keys.length) return { refused: "format" };
   let redraw = [...new Set((o.redraw || []).filter((k) => typeof k === "string" && keys.includes(k)))];
   let root = "";
+  // (round 9, 3d: the base's places as it drew or kept them — which of them were carried from which; and which have a picture)
+  let baseMasters: unknown = null;
+  let baseSolos: unknown = null;
   const since = new Date(Date.now() - SEED_DAY_MS);
   // (boards ASKED for today, drawn or not — SEED_JOBS_A_DAY (film-seeds.ts); asked before an earlier board is stopped, so
   //  an ask refused here leaves the board on the page drawing)
@@ -939,6 +955,8 @@ async function queueFilmSeedsNow(o: SeedsAsk): Promise<SeedsAnswer> {
     const base = await db.job.findFirst({ where: { id: o.seedsBase, shopId: o.shopId, ...SEED_ROW }, select: { id: true, payload: true } });
     if (!base) return { refused: "base" };
     root = seedRootOf(base.payload, base.id);
+    try { baseMasters = (JSON.parse(base.payload) as Record<string, unknown>).ckMasters ?? null; } catch { baseMasters = null; }
+    try { baseSolos = (JSON.parse(base.payload) as Record<string, unknown>).ckSoloMasters ?? null; } catch { baseSolos = null; }
   } else {
     const live = await db.job.findMany({ where: { shopId: o.shopId, ...SEED_ROW, status: { in: ["PENDING", "IN_PROGRESS"] } }, select: { id: true } });
     for (const j of live) await stopSeedJob(j.id, o.shopId, "a newer board", false);
@@ -953,6 +971,18 @@ async function queueFilmSeedsNow(o: SeedsAsk): Promise<SeedsAnswer> {
     if (capped.has(redraw[0])) return { refused: "redraws", left };
     redraw = redraw.filter((k) => !capped.has(k));
   }
+  // ROUND 9 (3d — ACTED_ANCHOR_FACES): A PLACE DRAWN AGAIN BRINGS ALONG EVERY PLACE CARRIED FROM IT. Room nine was drawn from
+  // the corridor's two (acted-picture.ts → carryTwoPicture): the corridor drawn again with the right faces would have left
+  // room nine with the old strangers, their hair and their clothes. Those places are drawn in the same job, after it (the
+  // film's order), counted against the day's places — never against their own two redraws (`seedsAlong`, not `redraw`).
+  // (…and a place the board has NO picture of yet — new, renamed, or never come — is drawn with them, but it is its FIRST
+  //  picture, not a redraw: it goes beside the carried places, so its own count still says "2 left" — repair of round 9,
+  //  review-customer. ACTED_ANCHOR_FACES=off: every asked place counts, as before.)
+  const pictured = (k: string): boolean => [baseMasters, baseSolos].some((m) => hasPicture(m, k));
+  const first = root && anchorFacesOn() ? redraw.filter((k) => !pictured(k)) : [];
+  const own = redraw.filter((k) => !first.includes(k));
+  const along = [...first, ...(root && redraw.length && anchorFacesOn() ? carriedAlong(baseMasters, redraw, keys).filter((k) => !first.includes(k)) : [])];
+  redraw.push(...along.filter((k) => !redraw.includes(k)));
   const want = redraw.length || keys.length;
   if (want > left) return { refused: "budget", left };
   // (only what the film's pictures are drawn from — testMovieOpts reads no more. Nothing of a checkpoint rides in from a
@@ -963,9 +993,9 @@ async function queueFilmSeedsNow(o: SeedsAsk): Promise<SeedsAnswer> {
     seedPlaces: want,
     filmPrint: o.filmPrint,
     seedBuild: seedBuild(),
-    ...(root ? { seedsBase: o.seedsBase, redraw, seedsRoot: root } : {}),
+    ...(root ? { seedsBase: o.seedsBase, redraw: own, seedsRoot: root, ...(along.length ? { seedsAlong: along } : {}) } : {}),
   });
-  return { jobId, left: left - want };
+  return { jobId, left: left - want, ...(along.length ? { along } : {}) };
 }
 /** (the fields of a film's payload a board is drawn from: what testMovieOpts reads, and what says it is an acted film) */
 const SEED_FILM_FIELDS: readonly string[] = ["contentType", "section", "filmTemplate", "filmMode", "filmTopic", "topic", "filmScenes", "approvedTreatment", "approvedFrames", "cast", "filmLockVoices", "filmCastGenders", "filmCaptions", "filmOutfitMode", "dialogueEngine", "filmTrialEngine", "filmAspect", "filmSeries"];
@@ -976,7 +1006,14 @@ export async function filmSeedsState(jobId: string | null | undefined, shopId: s
   const row = await db.job.findFirst({ where: { id: jobId, shopId, ...SEED_ROW }, select: { id: true, status: true, payload: true } });
   if (!row) return null;
   const rows = admin ? [] : await db.job.findMany({ where: { shopId, ...SEED_ROW, createdAt: { gte: new Date(Date.now() - SEED_DAY_MS) } }, select: { id: true, status: true, payload: true } });
-  return seedsStateOf(row.payload, row.status, { buildNow: seedBuild(), jobId: row.id, budgetLeft: seedPlacesLeft(rows, admin) });
+  // ROUND 9: each place's redraws left for this script (3b — "2 left"; the same count queueFilmSeeds refuses on: a day's
+  // asks of this script's chain), and — an ADMIN only — the engine's verdict on each place (3a: `checks`). A member is told
+  // only the engine's own doubt (`doubt` on the place — film-seeds.ts → placeDoubt).
+  const st = seedsStateOf(row.payload, row.status, { buildNow: seedBuild(), jobId: row.id, budgetLeft: seedPlacesLeft(rows, admin), admin });
+  const root = seedRootOf(row.payload, row.id);
+  const keys = [...new Set([...Object.keys(st.places), ...st.wanted])];
+  st.redrawsLeft = Object.fromEntries(keys.map((k) => [k, admin ? SEED_NO_LIMIT : Math.max(0, SEED_REDRAWS_A_PLACE - redrawsUsed(rows, root, k))]));
+  return st;
 }
 
 /** THE SEED JOB ITSELF (runJob → DRAW_FILM_SEEDS): the film engine's own steps up to each place's picture, and no further
@@ -1007,14 +1044,17 @@ async function drawFilmSeeds(shopId: string, shop: { activePlan: unknown } | nul
     await checkpointJob(jobId, { seedsNone: "plan" });
     return;
   }
-  const redraw = seedList(payload.redraw);
+  // (…and the places it draws ALONG with its own — round 9, 3d: carried from one of them; never copied from the base)
+  const redraw = [...seedList(payload.redraw), ...seedList(payload.seedsAlong).filter((k) => !seedList(payload.redraw).includes(k))];
   if (typeof payload.seedsBase === "string" && payload.seedsBase && !payload.seedsCopied) {
     const base = await stopSeedJob(payload.seedsBase, shopId, "a redraw of it began", true);
-    const patch = base ? seedsToTake(base.payload, { filmPrint: typeof payload.filmPrint === "string" ? payload.filmPrint : "", build: typeof payload.seedBuild === "string" ? payload.seedBuild : "", onDisk: renderHere, except: redraw }) : null;
+    // (round 9 repair: every place drawn again — a two-place board's "Not them?" on its first, the second along — still takes
+    //  the CAST's own from the board: its wardrobe, the figure's portrait, the calm heads; ACTED_ANCHOR_FACES only)
+    const patch = base ? seedsToTake(base.payload, { ...(anchorFacesOn() ? { castOnly: true } : {}), filmPrint: typeof payload.filmPrint === "string" ? payload.filmPrint : "", build: typeof payload.seedBuild === "string" ? payload.seedBuild : "", onDisk: renderHere, except: redraw }) : null;
     const got: Record<string, unknown> = { ...(patch || {}), seedsCopied: true };
     await checkpointJob(jobId, got);
     Object.assign(payload, got);
-    console.log(`[seeds] ${jobId}: a redraw of ${redraw.map((k) => `"${k.slice(0, 40)}"`).join(", ")} — ${patch ? "the board's other places kept" : "nothing kept from the board it redraws (another script's inputs or another deploy)"}`);
+    console.log(`[seeds] ${jobId}: a redraw of ${redraw.map((k) => `"${k.slice(0, 40)}"`).join(", ")} — ${patch?.ckSeedPrints ? "the board's other places kept" : patch ? "every place drawn again — the cast's own looks, figure and calm heads kept from the board" : "nothing kept from the board it redraws (another script's inputs or another deploy)"}`);
   }
   const { generateTestMovie } = await import("./film-dialogue.server");
   await generateTestMovie({ ...(await testMovieOpts(shopId, payload)), seedsOnly: true, ...(redraw.length ? { seedsRedraw: redraw } : {}) });
@@ -1586,7 +1626,7 @@ async function runJob(
           // places and the looks from what it is handed), and into its row (a restart keeps them; `seedsTaken` — never
           // twice). Only the acted film: never a told, sung or lip-synced one (critique 19). Off: nothing is copied.
           if (ft !== "testprocess" && seedsAllowedFor(ftLookup(ft), payload.filmMode) && typeof payload.seedsFrom === "string" && payload.seedsFrom && !payload.seedsTaken && filmBoardSeedsOn() && typeof payload.__jobId === "string") {
-            Object.assign(payload, await takeBoardSeeds({ jobId: payload.__jobId, shopId, from: payload.seedsFrom, filmPrint: typeof payload.boardPrint === "string" ? payload.boardPrint : "" }));
+            Object.assign(payload, await takeBoardSeeds({ jobId: payload.__jobId, shopId, from: payload.seedsFrom, filmPrint: typeof payload.boardPrint === "string" ? payload.boardPrint : "", skip: seedsSkipOf(payload.seedsSkip) }));
           }
           filmAssetId = await generateTestMovie(await testMovieOpts(shopId, payload));
         } else if ((payload.filmTemplate as string | undefined) === "avatardialogue") {

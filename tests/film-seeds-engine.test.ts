@@ -130,7 +130,9 @@ test("the faces the story invented travel with the seeds — as /renders address
 test("a seed drawn again never takes after a LATER place (critique 18) — and a film not from a board looks where it always looked", () => {
   assert.ok(film.includes("const placesBefore = (locKey: string): string[] => (fromBoard ? locOrder.slice(0, Math.max(0, locOrder.indexOf(locKey))) : locOrder.filter((k) => k !== locKey));"));
   assert.ok(film.includes("const firstPlace = hairSaid ? placesBefore(locKey).map((k) => masters[k]).find((m) => !!m?.url) : undefined;"));
-  assert.ok(film.includes("? placesBefore(locKey).map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join(\"|\") === pairKeys)"));
+  // (UPDATED 2026-12-02, round 9: …nor a place kept with faces too small to recognise — `small`, set only with
+  //  ACTED_ANCHOR_FACES (tests/acted-anchor-faces.test.ts); it was `… === pairKeys)`)
+  assert.ok(film.includes("? placesBefore(locKey).map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join(\"|\") === pairKeys && !m.small)"));
   assert.ok(film.includes("const before = [...(fromBoard ? placesBefore(locKey) : locOrder)].reverse().map((k) => masters[k]).find((m) => !!m?.url);"));
 });
 
@@ -165,7 +167,9 @@ test("FILM_BOARD_SEEDS=off, or a film not made from a board: every new line is b
 
 test("the worker: a film takes its board's seeds when it STARTS, into its own payload before its options are built (critique 1, 8, 19)", () => {
   const branch = q.slice(q.indexOf("} else if (ft === \"testprocess\" || isDialogueFilm) {"), q.indexOf("} else if ((payload.filmTemplate as string | undefined) === \"avatardialogue\") {"));
-  const take = branch.indexOf("Object.assign(payload, await takeBoardSeeds({ jobId: payload.__jobId, shopId, from: payload.seedsFrom, filmPrint: typeof payload.boardPrint === \"string\" ? payload.boardPrint : \"\" }));");
+  // (UPDATED 2026-12-02, round 9 — 3b: the places the member turned down past their redraws ride along, parsed — seedsSkipOf;
+  //  it was `…filmPrint: typeof payload.boardPrint === "string" ? payload.boardPrint : "" }));`)
+  const take = branch.indexOf("Object.assign(payload, await takeBoardSeeds({ jobId: payload.__jobId, shopId, from: payload.seedsFrom, filmPrint: typeof payload.boardPrint === \"string\" ? payload.boardPrint : \"\", skip: seedsSkipOf(payload.seedsSkip) }));");
   const opts = branch.indexOf("filmAssetId = await generateTestMovie(await testMovieOpts(shopId, payload));");
   assert.ok(take > 0 && opts > take, "copied, THEN the options are built from the payload");
   assert.equal(q.split("takeBoardSeeds({").length - 1, 1, "only the acted film's branch (never a told, sung or lip-synced one)");

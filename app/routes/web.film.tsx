@@ -120,7 +120,10 @@ import { SceneBoard, SKETCHES_DRAWN } from "../components/film/SceneBoard";
 // (2026-12-02) …and on each sheet the film's REAL opening picture of that place, drawn as its own job after Start and
 // filmed from exactly (the owner: "It needs to use the actual scene seeds"; film-seeds.ts — FILM_BOARD_SEEDS)
 import { SEED_INTENTS, filmBoardSeedsOn, filmPrintOf, placeKeys, placeOrder, seedsAllowedFor, sheetSeed, staleSeeds, type FilmSeedsState } from "../lib/film-seeds";
+// (round 9 — ACTED_ANCHOR_FACES) …and the cast's own faces on it: what is left of a place's redraws, and the places Generate leaves out
+import { SEED_NO_LIMIT, SEED_REDRAWS_A_PLACE, seedsSkipOf } from "../lib/film-seeds";
 import { boardSeedOf, type BoardSeed } from "../components/film/SceneBoard";
+import { namesSaid, placePeople, redrawsLeftSaid, turnedDown, withFaces } from "../components/film/SceneBoard";
 import { addCloseUp, addLine, addScene, cycleSpeaker, flowOf, movePlace, parseBeat, removeAngle, removeLine, removePlace, setAngleShot, setLine, setWhere, speakersOf } from "../lib/film-flow";
 import { keepSketches, placesForSketch, sketchKey, sketchesFor, unsketched, type SketchPlace } from "../lib/film-sketch";
 import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine } from "../lib/film-rewrite";
@@ -365,6 +368,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     namedFigure: grammarOn() && namedFigureOn(),
     // THE BOARD'S REAL SCENE PICTURES (film-seeds.ts — FILM_BOARD_SEEDS=off: the board is the plain sheet, nothing is drawn)
     boardSeeds: filmBoardSeedsOn(),
+    // …and the CAST'S OWN FACES on it (ACTED_ANCHOR_FACES, round 9 — acted-picture.ts): "Not them? Redraw" on every picture,
+    // the engine's own doubt, the cast's photos under the big view. =off: the board it was
+    anchorFaces: (await import("../lib/acted-picture")).anchorFacesOn(),
     defaultNarrator: (await import("../lib/narrated-story.server")).DEFAULT_NARRATOR,
   });
 };
@@ -1352,6 +1358,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const seedsAsked = ((form.get("seedsFrom") as string) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
     const seedsFrom = seedsAsked && approvedTreatment && filmBoardSeedsOn() && seedsAllowedFor(tmpl, narrated ? "narrated" : undefined) && !(tmpl.drawn && !drawnActed)
       && (await (await import("../lib/job-queue.server")).ownSeedJob(shop.id, seedsAsked)) ? seedsAsked : "";
+    // …LESS THE PLACES THE MEMBER TURNED DOWN with no redraw left (ACTED_ANCHOR_FACES, round 9): never taken from the board —
+    // the film draws them itself (takeBoardSeeds; film-seeds.ts → seedsSkipOf reads the list). Off, or none: nothing added.
+    const seedsSkip = seedsFrom && (await import("../lib/acted-picture")).anchorFacesOn() ? seedsSkipOf(form.get("seedsSkip")) : [];
 
     let unbacked = 0, unbackedFromExtra = 0;
     try {
@@ -1360,6 +1369,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       await enqueueJob(shop.id, "GENERATE_VIDEO_AD", {
         ...filmJob,
         ...(seedsFrom ? { seedsFrom, boardPrint: filmPrintOf((n) => form.get(n)) } : {}),
+        ...(seedsSkip.length ? { seedsSkip } : {}),
         prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: "web",
       });
       unbacked = 0;
@@ -4696,6 +4706,12 @@ export default function FilmStudio() {
   // (REFUSED REDRAWS — the place drawn again twice already, or the day's drawings used: that sheet says the render draws it
   //  when Generate is pressed, and offers no Redraw to be refused again — the review of 2026-12-02)
   const [seedRefused, setSeedRefused] = useState<string[]>([]);
+  // (…and the PICTURE each was refused or turned down on — ACTED_ANCHOR_FACES: a place is turned down only while the board
+  //  still shows that picture. Room nine turned down, then drawn again ALONG with the corridor it was carried from, is a NEW
+  //  picture — shown, and taken by the film — never a paid draw left hidden and skipped: repair of round 9, review-customer)
+  const refusedAt = useRef<Record<string, string>>({});
+  // (always a new list: the same place turned down again on its NEW picture must show at once)
+  const refuse = (k: string, url: string) => { refusedAt.current[k] = url; setSeedRefused((r) => [...r.filter((x) => x !== k), k]); };
   // (A PLACE RENAMED: its new key → the key its picture was drawn under — the sheet keeps that picture, faded, until it is
   //  drawn under its new name; every other edit fades a picture, and a full stop in a place's name wiped it to bare paper)
   const renamedFrom = useRef<Record<string, string>>({});
@@ -4713,6 +4729,7 @@ export default function FilmStudio() {
     const fd = new FormData(f);
     fd.set("intent", SEED_INTENTS.draw);
     fd.delete("seedsFrom");
+    fd.delete("seedsSkip");
     if (redraw) { fd.set("seedsBase", redraw.base); fd.set("redraw", JSON.stringify(redraw.keys)); }
     seedAskGen.current = seedScript.current;
     seedAskPlace.current = redraw ? redraw.place : null;
@@ -4758,7 +4775,7 @@ export default function FilmStudio() {
     if (got.error && seedAskPlace.current !== null) {
       seedsKept.current = null;
       const k = seedAskKey.current;
-      if (k) setSeedRefused((r) => (r.includes(k) ? r : [...r, k]));
+      if (k) refuse(k, boardSeeds?.places[k]?.url || "");
       else setNoteFail({ place: seedAskPlace.current, text: got.error });
     }
   }, [seedAsk.state, seedAsk.data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -4794,6 +4811,32 @@ export default function FilmStudio() {
   })();
   const seedsBusy = seedAsk.state !== "idle" || seedActive;
   const filmStale = !!seedsShown && (!seedsShown.fresh || (!!printNow && seedsShown.filmPrint !== printNow));
+  /* THE CAST'S OWN FACES (ACTED_ANCHOR_FACES, round 9 — PLAN 3b/3c). The ninth film's board drew strangers for VALENTINA and
+   * JAMAL; every check passed them, a fresh picture had no button, and Generate films from exactly the board's pictures. The
+   * owner: the faces must be the cast's, and he looks at every scene picture before Generate. So, only while it is on:
+   *   NOT THEM? REDRAW on every picture, fresh or faded, with what is left of the place's two redraws (the server's own count,
+   *     film-seeds.ts → redrawsLeft; an admin's day has no end: no count). None left: a tap asks for nothing (nothing is spent
+   *     past the limit) — the sheet says "Drawn fresh when you press Generate" and Generate leaves that place out of the
+   *     hand-over (`seedsSkip`): the film draws it itself, never the picture the member said was not them.
+   *   THE DOUBT only from the ENGINE's own verdict (film-seeds.ts → SeedPlace.doubt: kept as strangers, as the closest or the
+   *     last try, faces drawn too small) — never the face read, which says no to every real JAMAL. "Might not look like
+   *     {names}" on the picture, its Redraw lit, and one line above Generate while a redraw is left. Never a blocker.
+   *   THE BIG VIEW shows the cast's own photos under the picture, named: the owner's portrait | picture check in one look.
+   * Off: none of it — the board, its big view and the Generate form are the ones before it. */
+  const anchorOn = seedsOn && !!d.anchorFaces;
+  const sheetKeys = anchorOn ? placeKeys(treatment?.scenes, topic) : [];
+  // (the places turned down NOW: refused on the picture the board still shows — a place drawn again since, along with
+  //  another, is its new picture's again — refusedAt)
+  const refusedNow = anchorOn ? seedRefused.filter((k) => (seedsShown?.places[k]?.url || "") === (refusedAt.current[k] ?? "")) : seedRefused;
+  // (redraws left for a place: the server's own count — a key it does not list has had none; an admin: no count. While a
+  //  redraw waits to start, the places it keeps are counted as the board it was asked from counted them)
+  const leftOf = (k: string): number => redrawsLeftSaid(seedsShown?.redrawsLeft?.[k] ?? seedsKept.current?.redrawsLeft?.[k], SEED_REDRAWS_A_PLACE, SEED_NO_LIMIT);
+  // (each sheet by its ENGINE place key, as sheetSeed keys it — SceneBoard.tsx → withFaces; a place carried from one turned
+  //  down is drawn again with it by the film, and says so too — turnedDown)
+  const facesOn = (b: BoardSeed | null, li: number): BoardSeed | null => {
+    const k = sheetKeys[flow[li]?.firstIdx ?? -1] || "";
+    return k ? withFaces(b, { refused: turnedDown(k, refusedNow, (x) => seedsShown?.places[x]?.from), filmStale, left: leftOf(k), doubt: namesSaid(seedsShown?.places[k]?.doubt || [], displayName, t) }) : b;
+  };
   /** Each sheet's picture slot, from the board's state (film-seeds.ts → sheetSeed; SceneBoard.tsx → boardSeedOf): a
    *  /renders picture shown small from its thumbnail (seedthumb.$file.tsx) and big from itself. */
   const boardSeedList: (BoardSeed | null)[] | undefined = seedsOn
@@ -4806,7 +4849,33 @@ export default function FilmStudio() {
       if (!filmStale && s.kind !== "plain" && seedRefused.includes(s.key) && (s.kind === "missing" || (s.kind === "seed" && s.stale) || !!was)) return { show: "later" };
       return boardSeedOf(shown, filmStale);
     })
+      // (the cast's own faces — ACTED_ANCHOR_FACES; off: each sheet's slot exactly as above)
+      .map((b, li) => (anchorOn ? facesOn(b, li) : b))
     : undefined;
+  /** ONE LINE ABOVE GENERATE (ACTED_ANCHOR_FACES): the first scene whose picture the engine doubts and that can still be drawn
+   *  again — never a blocker; a tap takes the member to that picture (its "Not them? Redraw" focused), nothing is drawn. */
+  const doubtAt = anchorOn && boardSeedList ? boardSeedList.findIndex((b) => b?.show === "seed" && !!b.doubt && (b.left ?? 0) > 0) : -1;
+  const doubtSeed = doubtAt >= 0 ? boardSeedList?.[doubtAt] : null;
+  const seeSheet = (li: number) => {
+    const cell = typeof document === "undefined" ? null : document.querySelectorAll<HTMLElement>(".fk-wall > .fk-cell")[li];
+    if (!cell) return;
+    const still = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    cell.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
+    cell.querySelector<HTMLButtonElement>(".fk-again")?.focus({ preventScroll: true });
+  };
+  /** THE BIG VIEW'S FACES (ACTED_ANCHOR_FACES): under a scene's picture, the cast's own photos, named — the people of that
+   *  place (a one-person place: its one; two to a place: its two, the film's pair when the lines name fewer). */
+  const zoomCast: Array<{ name: string; face: string }> = (() => {
+    if (!anchorOn || !zoomImg || !boardSeedList) return [];
+    const li = boardSeedList.findIndex((b) => b?.show === "seed" && b.full === zoomImg);
+    const loc = li >= 0 ? flow[li] : undefined;
+    if (!loc) return [];
+    const place = seedsShown?.places[sheetKeys[loc.firstIdx] || ""];
+    const solo = !!place?.solo;
+    // (who the ENGINE drew there, left to right — film-seeds.ts → SeedPlace.who; a board from before it: guessed from the lines)
+    const drawnWho = (place?.who || []).map(displayName);
+    return (drawnWho.length ? drawnWho : placePeople(loc, { solo, speakers: speakerNames, shown: displayName })).map((name) => ({ name, face: faceOf(name) || "" })).filter((c) => !!c.face);
+  })();
   /** "Redraw" (or "Draw") on a sheet: that place drawn again — with every other faded place and every place that has none,
    *  in one job; the others are kept. "Redraw all" (the film's own inputs changed, or a deploy): a new board. */
   const redrawSeeds = (li: number) => {
@@ -4815,6 +4884,10 @@ export default function FilmStudio() {
     if (!st || !loc || !treatment || seedsBusy) return;
     if (filmStale || !st.jobId) { seedsKept.current = null; askSeeds(); return; }
     const keys = placeKeys(treatment.scenes, topic);
+    // ("Not them? Redraw" with none left — ACTED_ANCHOR_FACES: nothing is asked, nothing spent; the sheet says the film draws
+    //  it fresh when Generate is pressed, and Generate leaves it out of the hand-over)
+    const tapped = keys[loc.firstIdx] || "";
+    if (anchorOn && tapped && st.places[tapped] && leftOf(tapped) <= 0) { refuse(tapped, st.places[tapped].url); return; }
     const want = [...new Set([keys[loc.firstIdx], ...staleSeeds(st, treatment.scenes, topic, printNow || st.filmPrint), ...placeOrder(keys).filter((k) => !st.places[k])])].filter(Boolean);
     seedsKept.current = st;
     askSeeds({ base: st.jobId, keys: want, place: li });
@@ -6247,6 +6320,14 @@ export default function FilmStudio() {
           {seedsOn && zoomImg && typeof document !== "undefined" && createPortal(
             <div className="mm-lightbox" onClick={() => setZoomImg(null)} role="dialog" aria-label={t("Scene preview")}>
               <img src={zoomImg} alt="" onClick={(e) => e.stopPropagation()} />
+              {/* (the cast's own photos under it, named — ACTED_ANCHOR_FACES: the faces to hold the picture to) */}
+              {zoomCast.length > 0 && (
+                <div className="fs-zoomcast" role="group" aria-label={t("The cast's own photos")} onClick={(e) => e.stopPropagation()}>
+                  {zoomCast.map((c) => (
+                    <figure key={c.name}><span><img src={c.face} alt="" draggable={false} /></span><figcaption dir="auto">{c.name}</figcaption></figure>
+                  ))}
+                </div>
+              )}
               <button type="button" className="mm-lightbox-x" onClick={() => setZoomImg(null)} aria-label={t("Close")}>✕</button>
             </div>,
             document.body,
@@ -6387,6 +6468,9 @@ export default function FilmStudio() {
           {/* (THE BOARD'S REAL SCENE PICTURES — FILM_BOARD_SEEDS: the job that drew them, so the film is shot from exactly
               those; an acted script's only — never a told, sung or lip-synced film's, and nothing at all when it is off) */}
           {seedsOn && seedJob && <input type="hidden" name="seedsFrom" value={seedJob} />}
+          {/* (…less the places the member turned down on it with no redraw left — ACTED_ANCHOR_FACES: the film draws those
+              fresh, never the picture they said was not them) */}
+          {anchorOn && seedJob && refusedNow.length > 0 && <input type="hidden" name="seedsSkip" value={JSON.stringify(refusedNow)} />}
           {isStoryboard && narrated && editing && <input type="hidden" name="editFrom" value={editing.from} />}
           {isStoryboard && narrated && pictures === "still" && <input type="hidden" name="filmPictures" value="still" />}
           {/* (…and how its stills move, when its maker picked other than Gentle — a picture's own rides on its scene) */}
@@ -6394,6 +6478,11 @@ export default function FilmStudio() {
           {/* (2026-11-25, review of the scene board: while a director's note is being written, Generate waits — sent
               then, the film was made from the script WITHOUT the note just tapped, and the new lines landed a
               moment later on a page that no longer said "sent": a second press made a second render) */}
+          {doubtSeed && doubtSeed.show === "seed" && doubtSeed.doubt && !storySent && !generating && (
+            <button type="button" className="fs-doubt" onClick={() => seeSheet(doubtAt)}>
+              {t("Scene {n} may not look like {names} — Redraw first?", { n: doubtAt + 1, names: doubtSeed.doubt })}
+            </button>
+          )}
           <button type="submit" className={`fs-go${storySent ? " is-sent" : ""}`} disabled={!canGo || storySent || notingPlace !== null}>
             {generating ? <>… {t("Starting your film")}</> : storySent ? <><Ico n="check" size={16} /> {t("Rendering — it lands in your Archive")}</> : <><Ico n="film" size={16} /> {cost > 0 ? t("Generate {name} · {cost} Tokens", { name: t(heroTitle), cost }) : t("Generate {name} · Free", { name: t(heroTitle) })}</>}
           </button>
@@ -6805,6 +6894,11 @@ ${CAST_ID_CSS}
 .fs-go::after{content:"";position:absolute;top:0;left:-65%;width:45%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.4),transparent);transform:skewX(-18deg);animation:fssheen 5s ease-in-out infinite;pointer-events:none;z-index:0;}
 .fs-go:disabled::after{display:none;}
 @keyframes fssheen{0%,55%{left:-65%}78%,100%{left:125%}}
+/* (ACTED_ANCHOR_FACES, round 9) ONE LINE ABOVE GENERATE while the engine doubts a scene's picture and it can still be drawn
+   again: quiet amber, a tap shows that picture — never a blocker, Generate under it is as it was */
+.fs-doubt{display:block;width:100%;min-height:44px;margin:0 0 10px;border:1px solid #EBD9A8;border-radius:12px;padding:10px 14px;background:#FFF7E3;color:#7A5A12;font:700 13px/1.4 Poppins,sans-serif;text-align:start;cursor:pointer;transition:border-color .14s,background .14s;}
+.fs-doubt:hover{border-color:#D9B65A;background:#FFF1CF;}
+.fs-doubt:focus-visible{outline:2px solid var(--green,#0C7A46);outline-offset:2px;}
 .fs-cost{font-size:12.5px;color:var(--ink2,#4A554E);margin:10px 0 0;text-align:center;}
 .fs-bal{font-weight:700;color:var(--green,#0C7A46);}
 .fs-bal.low{color:#B3421E;}
@@ -7652,6 +7746,18 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-lightbox img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 20px 60px -10px rgba(0,0,0,.7);}
 .mm-lightbox-x{position:fixed;top:18px;right:18px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;}
 .mm-lightbox-x:hover{background:rgba(255,255,255,.3);}
+/* (ACTED_ANCHOR_FACES, round 9) THE CAST'S OWN PHOTOS under a scene's big picture, named: the faces to hold it to, in one
+   look. The picture gives up the room they need; each photo is cut to the head (a portrait's top), as large as the screen
+   allows. A tap on them leaves the big view open. */
+.mm-lightbox:has(> .fs-zoomcast){flex-direction:column;gap:14px;}
+.mm-lightbox:has(> .fs-zoomcast) > img{max-height:calc(100% - 168px);}
+.fs-zoomcast{display:flex;justify-content:center;gap:14px;max-width:100%;cursor:default;}
+.fs-zoomcast figure{margin:0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;}
+.fs-zoomcast span{display:block;width:120px;height:120px;border-radius:14px;overflow:hidden;background:#23352B;box-shadow:0 0 0 2px rgba(255,253,247,.85),0 12px 28px -8px rgba(0,0,0,.7);}
+.mm-lightbox .fs-zoomcast img{display:block;width:100%;height:100%;max-width:none;max-height:none;border-radius:0;box-shadow:none;object-fit:cover;object-position:50% 0;transform:scale(1.25);transform-origin:50% 15%;}
+.fs-zoomcast figcaption{max-width:120px;color:#FFFDF7;font:800 12px/1.2 Poppins,sans-serif;letter-spacing:.06em;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+@media(max-width:480px){.fs-zoomcast span{width:104px;height:104px;}.fs-zoomcast figcaption{max-width:104px;}.mm-lightbox:has(> .fs-zoomcast) > img{max-height:calc(100% - 150px);}}
+@media(min-width:900px){.fs-zoomcast span{width:150px;height:150px;}.fs-zoomcast figcaption{max-width:150px;}.mm-lightbox:has(> .fs-zoomcast) > img{max-height:calc(100% - 198px);}}
 /* (the big view of a story character's portrait: keep them in your cast) */
 .mm-lightbox-keep{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;min-height:48px;max-width:calc(100vw - 32px);padding:0 22px;border-radius:999px;border:0;background:var(--green,#0C7A46);color:#fff;font-family:Poppins,sans-serif;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.5);}
 .mm-lightbox-keep:hover{background:var(--green2,#12A85E);}
