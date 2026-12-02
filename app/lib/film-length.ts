@@ -107,11 +107,32 @@ function sizeWords(shots: number, o: { per?: number; long?: boolean } = {}): str
   const secs = secondsFor("acted", n, o.per);
   const lead = `THE LENGTH IS THE STORY'S SIZE — this film runs about ${secs} seconds: ${n} shot${n === 1 ? "" : "s"}, and not one more. Write a story that BEGINS, TURNS and LANDS ITS ENDING inside exactly that — the ending is in the LAST shot, and it is an ending: the punch line, the scare, the answer, the choice made.`;
   const size = n <= 4
-    ? ` At this length it is ONE situation, ONE turn and ONE landing — a joke and its punch line, one scare, one reveal. The first shot is already in the middle of it: nobody is introduced, nothing is explained. Nothing is set up that is not paid off before the end, and it is never the first act of a longer story: when the idea is bigger than ${secs} seconds, tell the ONE moment of it that matters and finish that.`
+    // (…but the brief's ALWAYS THE SAME TWO asks an idea with somebody alone to make plain why the second one is there: that
+    //  one thing is said, in few words — the writer lab, round 1, 2026-12-01)
+    ? ` At this length it is ONE situation, ONE turn and ONE landing — a joke and its punch line, one scare, one reveal. The first shot is already in the middle of it: nobody is introduced, nothing is explained — but for the few words that say why the second one is there, when the idea has somebody alone. Nothing is set up that is not paid off before the end, and it is never the first act of a longer story: when the idea is bigger than ${secs} seconds, tell the ONE moment of it that matters and finish that.`
     : n <= 8
     ? ` At this length it is ONE story in three steps: the trouble is plain by shot 2, something TURNS it near the middle (what one of them learns, finds or decides), and the last two shots land it. One place or two, one thing at stake — no second problem, and nothing set up that is not paid off.`
     : ` At this length there is room for more BEATS, not more talk: a beginning, a turn at about the middle that makes the second half another film than the first, and an ending the whole of it has been heading for. Every shot changes something — what one of them knows, wants or has; a shot that only says again what the last one said is cut. Everything set up is paid off, and the last shot is the ending — not a pause before more.`;
   return `${lead}${size}${o.long ? " The PLAN carries this: its last scene is the ending, and no scene before it settles what the story is about." : ""}`;
+}
+/* …AND TO EACH SCENE OF A LONG FILM (the writer lab, round 3, 2026-12-01). The plan was told the film's size, and not one of
+ * its scenes: the scene that ENDS a 75-second film was never told that its last shot lands the punch line, nor how long the
+ * film it ends is. Each scene is told the whole film's length, which of its shots it is — and, by where it stands, what that
+ * part of a story of this size does: the first is already in the trouble, a middle one changes one thing and settles nothing,
+ * the last LANDS the ending in its last shot. Said with the grammar, as storySize is (film-engine.server.ts). */
+export function sceneSize(shots: number, o: { /** this scene, counted from 0 */ index: number; /** how many scenes the film has */ parts: number; /** how many shots come before this scene */ from: number; /** this scene's own shots */ size: number; per?: number; small?: boolean }): string {
+  const n = Math.max(1, Math.round(Number(shots) || 0));
+  const secs = secondsFor("acted", n, o.per);
+  const k = Math.max(1, Math.round(Number(o.size) || 0));
+  const a = Math.max(0, Math.round(Number(o.from) || 0)) + 1;
+  const last = o.index >= o.parts - 1;
+  const lead = `THE LENGTH IS THE STORY'S SIZE — the whole film runs about ${secs} seconds: ${n} shots, and not one more. This scene is ${k === 1 ? `shot ${a}` : `shots ${a} to ${a + k - 1}`} of them — about ${secondsFor("acted", k, o.per)} seconds.`;
+  const what = last
+    ? ` It ENDS the film: the story's ending — ${o.small ? "the punch line, the surprise, the answer" : "the punch line, the scare, the answer"} — LANDS in its LAST shot, and it is an ending, the strongest picture of the film. Everything the film set up is paid off in this scene; nothing new is set up, and nothing is left for after it.`
+    : o.index === 0
+    ? " It OPENS the film: the trouble is already under way — nobody is introduced, nothing is explained — and nothing in it is settled."
+    : " It carries the film on: ONE thing changes here — what one of them learns, finds or decides — and nothing is settled for good.";
+  return `${lead}${what}`;
 }
 
 /* ---- THE PRICE ----
@@ -327,15 +348,18 @@ export function takePlan(raw: unknown, o: { way: FilmWay; parts: number }): Film
  *  that has only the plan repeats what a scene already established, and contradicts what it cannot see (the plan
  *  says what a scene is, never the name somebody gave the dog); `seenAs` (acted) = the VISUAL this part's place
  *  was first drawn from, when the film has been there before. */
-export function partBrief(way: FilmWay, o: { plan: FilmPlan; index: number; shots: number; idea?: string; said?: ReadonlyArray<ReadonlyArray<string>>; seenAs?: string }): string {
+export function partBrief(way: FilmWay, o: { plan: FilmPlan; index: number; shots: number; idea?: string; said?: ReadonlyArray<ReadonlyArray<string>>; seenAs?: string; /** (an ACTED film with the grammar's beats, 2026-12-01) `said` holds EVERY shot of the scenes before — its line, or what a shot with no line SHOWS (acted-grammar.ts → shotAsSaid): a scene handed the lines alone never knew the clock read 2:29 or that the patient had been seen */ shown?: boolean }): string {
   const k = o.plan.parts.length;
   const j = Math.max(0, Math.min(k - 1, o.index));
   const unit = way === "acted" ? "SCENE" : "PART";
   const idea = oneLine(o.idea).replace(/"/g, "'");
   const sheet = o.plan.parts.map((p, i) => `  ${i + 1}. ${way === "acted" ? `[${p.where}] ` : ""}${p.what}`).join("\n");
   const said = (o.said || []).slice(0, j).map((lines) => (lines || []).map((l) => oneLine(l).slice(0, 320)).filter(Boolean));
+  const shown = way === "acted" && !!o.shown;
   const before = said.some((lines) => lines.length)
-    ? `WHAT HAS BEEN ${way === "acted" ? "SAID" : "TOLD"} — ${way === "acted" ? "every line of the scenes" : "the storyteller's words for the parts"} before this one, as written. They ARE the ${way === "acted" ? "film" : "story"} so far: carry on from them, contradict none of them, and say none of them again.\n` +
+    ? (shown
+      ? "WHAT HAS BEEN SAID AND SHOWN — every shot of the scenes before this one, as written: its line, or — for a shot with no line — what it shows. They ARE the film so far: carry on from them, contradict none of them, say none of them again, and when a thing they showed comes back, call it by the same words.\n"
+      : `WHAT HAS BEEN ${way === "acted" ? "SAID" : "TOLD"} — ${way === "acted" ? "every line of the scenes" : "the storyteller's words for the parts"} before this one, as written. They ARE the ${way === "acted" ? "film" : "story"} so far: carry on from them, contradict none of them, and say none of them again.\n`) +
       said.map((lines, i) => (way === "acted" ? `  scene ${i + 1}:\n${lines.map((l) => `    ${l}`).join("\n")}` : `  part ${i + 1}: ${lines.join(" ")}`)).join("\n") +
       `\nThis ${unit.toLowerCase()} begins AFTER the last of that.\n`
     : "";

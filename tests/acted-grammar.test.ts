@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  BEAT_SECONDS, BEAT_SHOT_SECONDS, BUTTON_BLACK_SECONDS, BUTTON_GENRES, BUTTON_RULE, FELT_BEFORE_SEEN, GRAMMAR_BEATS, HORROR_RHYTHM, HORROR_RHYTHM_SHOTS, BUTTON_ENDS, SEED_PLAN, MAX_FILM_PEOPLE, TRUE_TO_THE_IDEA, shotPlanOf,
+  BEAT_SECONDS, BEAT_SHOT_SECONDS, BUTTON_BLACK_SECONDS, BUTTON_GENRES, BUTTON_RULE, FELT_BEFORE_SEEN, GRAMMAR_BEATS, GRAMMAR_BEATS_SHORT_HORROR, HORROR_RHYTHM, HORROR_RHYTHM_SHOTS, BUTTON_ENDS, SEED_PLAN, MAX_FILM_PEOPLE, TRUE_TO_THE_IDEA, LINE_SHORT_HORROR, shotPlanOf,
   beatOf, beatSeconds, beatWho, buttonArgs, buttonOf, capCast, grammarBrief, grammarFor, grammarOn, horrorLines, insertHasHand, insertPicture, insertRules,
   insertSafe, movePicture, moveRules, moveRuns, nobodySeen, nobodySeenAsk, pairsByPlace, pairsPart, pairsPlan, reactPicture, reactRules, readsOf, thingKey, tidyBeats, twoPerPlace,
 } from "../app/lib/acted-grammar.ts";
@@ -393,10 +393,21 @@ test("a horror film's writer: the quiet shots are its beats, the threat is felt 
   assert.equal(HORROR_RHYTHM_SHOTS, 6);
   for (const shots of [2, 4, 5, undefined]) {
     const short = grammarBrief(ACTED_BRIEF(LINE_IN_EVERY_SHOT_BUT_THE_LAST), { horror: true, ends: true, beats: true, restraint: true, button: true, people: [], shots });
-    assert.ok(short.includes(LINE_IN_EVERY_SHOT_BUT_THE_LAST) && !short.includes(horrorLines(true)) && !short.includes(HORROR_RHYTHM), `${shots} shots: every shot but the last has a line`);
+    // (…every shot but the last has a line — and, the writer lab, round 2, ONE insert may be silent: LINE_SHORT_HORROR)
+    assert.ok(short.includes(LINE_SHORT_HORROR) && !short.includes(LINE_IN_EVERY_SHOT_BUT_THE_LAST) && !short.includes(horrorLines(true)) && !short.includes(HORROR_RHYTHM), `${shots} shots: every shot but the last has a line, but one insert`);
     assert.ok(short.includes("never comes BACK to a place it has left"), "…and it stays where it is");
-    assert.ok(short.includes(GRAMMAR_BEATS) && short.endsWith(`${FELT_BEFORE_SEEN}\n${TRUE_TO_THE_IDEA}\n${BUTTON_ENDS}\n`), "the beats are still offered; restraint and the button stand");
+    assert.ok(short.endsWith(`${FELT_BEFORE_SEEN}\n${TRUE_TO_THE_IDEA}\n${BUTTON_ENDS}\n`), "restraint and the button stand");
+    // (…and its beats are said to be ONE insert at most, matching its CAPTION rule: "one or none in a film of four" stood beside
+    //  "No other CAPTION is ever left empty" — the writer lab, round 1 — and "NONE" beside "an object … seen being found, in a shot
+    //  of its own" — round 2)
+    assert.ok(short.includes(GRAMMAR_BEATS_SHORT_HORROR) && !short.includes(GRAMMAR_BEATS), `${shots} shots: the beats are said, as one insert at most`);
   }
+  assert.ok(GRAMMAR_BEATS_SHORT_HORROR !== GRAMMAR_BEATS && GRAMMAR_BEATS_SHORT_HORROR.includes("A HORROR film this short has ONE of them at most: ONE \"insert\"") && GRAMMAR_BEATS_SHORT_HORROR.includes("BOTH of the two speak") && !GRAMMAR_BEATS_SHORT_HORROR.includes("one or none in a film of four"));
+  assert.ok(LINE_SHORT_HORROR.includes("the LAST shot of this film has none (THE LAST SHOT, below)") && LINE_SHORT_HORROR.includes("No other CAPTION is ever left empty."));
+  for (const k of ['"beat": "insert"', '"beat": "react"', '"beat": "hold"', "never the last shot"]) assert.ok(GRAMMAR_BEATS_SHORT_HORROR.includes(k), k);
+  // a film long enough for the rhythm, and a film that is not horror: the beats as they were
+  assert.ok(grammarBrief(ACTED_BRIEF(LINE_IN_EVERY_SHOT_BUT_THE_LAST), { horror: true, ends: true, beats: true, shots: 6 }).includes(GRAMMAR_BEATS));
+  assert.ok(grammarBrief(ACTED_BRIEF(SOME_SHOTS_SILENT), { horror: false, ends: true, beats: true, shots: 4 }).includes(GRAMMAR_BEATS));
   assert.ok(grammarBrief(ACTED_BRIEF(LINE_IN_EVERY_SHOT_BUT_THE_LAST), { horror: true, ends: true, beats: true, shots: 6 }).includes(HORROR_RHYTHM));
   assert.ok(HORROR_RHYTHM.includes("A film of six or seven shots keeps the same shape, smaller") && HORROR_RHYTHM.includes("never fewer than THREE spoken shots, and BOTH of the two speak"));
   assert.ok(!/four to six shots/.test(HORROR_RHYTHM));
@@ -511,7 +522,8 @@ test("the writer: the brief's source is untouched, the grammar is laid over the 
   const eng = read("app/lib/film-engine.server.ts");
   assert.ok(eng.includes("const grammar = grammarFor(narrated ? null : tmpl);"), "never a told story");
   assert.ok(eng.includes("const pickedCap = grammar.pairs ? capCast(pickedAll) : { kept: pickedAll.slice(0, 4), dropped: [] as string[] };"), "off: the list cut at four, as it was");
-  assert.ok(eng.includes("const captionLine = acted && grammar.on\n    ? grammarBrief(captionWritten, { horror: tmpl.key === \"horror\", ends, beats: grammar.beats, restraint: grammar.restraint, button: grammar.button, people: grammarPeople, shots: filmShots })\n    : captionWritten;"));
+  // (…and ONE SCENE of a long film is told its own rhythm — `part`, 2026-12-01: tests/acted-parts-held.test.ts)
+  assert.ok(eng.includes("const captionLine = acted && grammar.on\n    ? grammarBrief(captionWritten, { horror: tmpl.key === \"horror\", ends, beats: grammar.beats, restraint: grammar.restraint, button: grammar.button, people: grammarPeople, shots: filmShots, part: one ? { opens, ends, shots: scenes, ...(ends && noFigureIn(one) ? { none: true } : {}) } : null })\n    : captionWritten;"));
   assert.ok(eng.includes("  const filmShots = scenes;\n"), "the WHOLE film's shots — the horror rhythm is not said to a film of four");
   assert.ok(eng.includes("const TREATMENT_SCHEMA = acted && grammar.on ? TREATMENT_SCHEMA_GRAMMAR : TREATMENT_SCHEMA_PLAIN;"));
   assert.ok(eng.includes("...(acted && grammar.on ? { beat: s.beat, who: s.who, secs: s.secs, thing: s.thing, reads: s.reads, button: s.button } : {}),"));

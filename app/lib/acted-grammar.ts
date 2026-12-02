@@ -27,7 +27,7 @@
  * Everything here is pure (tests/acted-grammar.test.ts). film-dialogue.server.ts films it; film-engine.server.ts
  * tells the writer. Never a kids' format (grammarFor), never a cartoon or a drawn film (their pictures are not
  * photographed, and none of this was drawn in their styles). */
-import { CAMERA_IS_DEALT, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, TWO_ALWAYS, clipEvent, silentRules, wordless, type ClipNotes } from "./acted-staging.ts";
+import { CAMERA_IS_DEALT, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, SEEN_AT_THE_END, TWO_ALWAYS, clipEvent, silentRules, wordless, type ClipNotes } from "./acted-staging.ts";
 import { figureIn, storyIsLow } from "./acted-staging.ts";
 import { fitClipPrompt, type ClipRules } from "./clip-prompt.ts";
 
@@ -193,8 +193,12 @@ export function tidyBeats<T extends BeatScene>(scenes: ReadonlyArray<T>, o: { be
     const who = (Array.isArray(s.who) ? s.who : []).map((n) => names.find((k) => nameKey(k) === nameKey(n)) || "").filter((n, k, a) => !!n && a.indexOf(n) === k).slice(0, 3);
     const asked = Math.round(Number(s.secs));
     const lim = BEAT_SECONDS[kind];
+    // (an insert has NOBODY in it, and its words are what its picture and clip are told: they name nobody — insertWords)
+    const words = kind === "insert" ? insertWords(s.visual, names) : one(s.visual);
+    if (kind === "insert" && words !== one(s.visual)) notes.push(`shot ${i + 1}: the insert's words named somebody — nobody is in an insert`);
     return {
       ...plain, beat: kind,
+      ...(kind === "insert" && words !== one(s.visual) ? { visual: words || noQuotes(one(s.thing)) } : {}),
       ...(who.length ? { who } : {}),
       ...(Number.isFinite(asked) && asked > 0 ? { secs: Math.max(lim.min, Math.min(lim.max, asked)) } : {}),
       ...(kind === "insert" ? { thing: noQuotes(one(s.thing)).slice(0, 90), ...(readsOf(s.reads) ? { reads: readsOf(s.reads) } : {}) } : {}),
@@ -202,6 +206,25 @@ export function tidyBeats<T extends BeatScene>(scenes: ReadonlyArray<T>, o: { be
     } as T;
   });
   return { scenes: out, notes };
+}
+
+/** AN INSERT'S WORDS NAME NOBODY (the writer lab, round 2 — the live radio film's insert: "Close on the studio phone system
+ *  screen, JAMAL's finger tapping it"): an insert's VISUAL is told to its picture and its clip, and a name there can draw the
+ *  person in. One of the film's people (a one-word name: "JAMAL", never "the old patient in bed nine") said with a hand —
+ *  "JAMAL's finger" — becomes "a finger" (ONE hand may hold or touch the thing: insertHasHand); with another thing of theirs,
+ *  "the" thing; and any clause that still names them goes (withoutAbsent). Words that name nobody come back as they came. */
+const PERSON_WORD = /^\p{Lu}[\p{L}'’-]*$/u;
+const HAND_PART = "hands?|fingers?|fingertips?|palms?|fists?|thumbs?|wrists?";
+export function insertWords(visual: unknown, names: ReadonlyArray<string | null | undefined>): string {
+  const was = one(visual);
+  let v = was;
+  for (const n of names.map((x) => one(x)).filter((x) => x.length >= 2 && PERSON_WORD.test(x))) {
+    if (!namedIn(n, v)) continue;
+    v = v.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escRe(n)}['’]s\\s+(${HAND_PART})(?![\\p{L}])`, "giu"), "a $1")
+      .replace(new RegExp(`(?<![\\p{L}\\p{N}])${escRe(n)}['’]s\\s+(?=\\p{L})`, "giu"), "the ");
+    v = withoutAbsent(v, n);
+  }
+  return v === was ? was : v.charAt(0).toUpperCase() + v.slice(1);
 }
 
 /** The same thing, named the same way, is the same object: what a motif is kept by. */
@@ -486,14 +509,50 @@ export function pairsByPlace(o: { leads: ReadonlyArray<string | null | undefined
 
 /* ───────────────────────── WHAT THE WRITER IS TOLD ───────────────────────── */
 
+/** The hold's last sentence in GRAMMAR_BEATS — the one a SHORT horror film is not told (GRAMMAR_BEATS_SHORT_HORROR). */
+export const HOLD_MAY_OPEN = " A hold MAY be the FIRST shot of the film — a quiet opening before anybody says a word.";
 /** The four beats, said to the writer of a photographed acted film (after what a CAPTION is). */
 export const GRAMMAR_BEATS =
   "THE FILM'S GRAMMAR — a real film is not only two people talking, and a shot with NO line (its CAPTION \"\") may be one of four special BEATS. Give such a shot a fifth field, \"beat\", and write its VISUAL as that one thing:\n" +
   "  · \"beat\": \"insert\" — a close shot of ONE THING with NOBODY in the frame: a clock on the wall, a note in a hand, an empty bed, a phone lying face-up, a door handle. Also give \"thing\": the object in at most 12 words, said in the SAME words every time the film shows it (it is then filmed as the very same object) — and, only for a TIME or a short NUMBER on a clock or a phone screen that matters to the story, \"reads\": the digits it shows (\"2:30\"). That is the ONLY writing this film can show: a note or a letter is handwriting nobody can read — what it says is said by one of the two, in a line. About three seconds. Never a wound, blood or a body; a weapon is only ever seen lying there or carried — never used on anybody.\n" +
   "  · \"beat\": \"react\" — a silent close-up of ONE of the two: \"who\": [\"NAME\"]. They do not speak; its VISUAL says what crosses their face as they take in what was just said or seen.\n" +
-  "  · \"beat\": \"hold\" — the two in the place, held: nobody speaks, and ONE slow thing is done (one of them turns and walks to the door; she sits down on the edge of the bed). Give \"secs\": 6 to 12. A hold MAY be the FIRST shot of the film — a quiet opening before anybody says a word.\n" +
+  "  · \"beat\": \"hold\" — the two in the place, held: nobody speaks, and ONE slow thing is done (one of them turns and walks to the door; she sits down on the edge of the bed). Give \"secs\": 6 to 12." + HOLD_MAY_OPEN + "\n" +
   "  · \"beat\": \"move\" — ONE of the two (\"who\": [\"NAME\"]) walks, or runs, away from us through the place (a corridor, a path, a street), seen from behind. One in a film at most, and it ENDS its place: the shot after it has a new WHERE.\n" +
   "Use them the way a film does: two to four in a film of eight shots or more, one or none in a film of four; never two of the same kind in a row; never the last shot; an insert comes straight after the line or the look that makes us want to see the thing. THE FILM'S LENGTH IS FIXED: a long hold is paid for by inserts — each insert buys a hold about three more seconds — so a film with one hold and no insert holds for five. A shot with no \"beat\" is filmed as every shot always was.";
+/** …said to a HORROR film shorter than HORROR_RHYTHM_SHOTS, which keeps a line in every shot but the last (its CAPTION rule,
+ *  LINE_IN_EVERY_SHOT_BUT_THE_LAST): "one or none in a film of four" beside "No other CAPTION is ever left empty" was two
+ *  rules the writer could only half keep (the writer lab, round 1, 2026-12-01). It is told: none — and what a beat is,
+ *  for the spoken shots' "beat" below it. */
+// (…and the writer lab, round 2: "NONE of them" stood beside "AN OBJECT THE STORY TURNS ON IS SEEN BEING FOUND — in a hand, in a
+//  shot of its own" — the note under the pillow could not be found in a four-shot film, and three lines of 15–18 words made
+//  twenty seconds all talk. It is told ONE insert at most, and that both of the two still speak: what the round-1 rule was
+//  there to keep — a two-hander, whose place is drawn from a shot with both of them.)
+// (…and the writer lab, round 3: the hold's own "A hold MAY be the FIRST shot of the film" stood in the same brief as "ONE of them at
+//  most: ONE insert", "Every other shot but the last has a line" and the size's "The first shot is already in the middle of it" — a
+//  quiet opening would spend a quarter of a 23-second film before the trouble starts. A film this short is not told it.)
+export const GRAMMAR_BEATS_SHORT_HORROR = GRAMMAR_BEATS.replace(
+  "Use them the way a film does: two to four in a film of eight shots or more, one or none in a film of four;",
+  "A HORROR film this short has ONE of them at most: ONE \"insert\" of the thing its moment turns on (the note in a hand, the empty bed, the door standing open), straight after the line that makes us want to see it — never the first shot, never the last, and never the shot before the last (that one has the film's last line). Every other shot but the last has a line (its CAPTION rule, above), and BOTH of the two speak. In a longer film they are used the way a film does:",
+).replace(HOLD_MAY_OPEN, "");
+/** …and that film's CAPTION rule, in the place of LINE_IN_EVERY_SHOT_BUT_THE_LAST: the one insert it may have is said there too. */
+export const LINE_SHORT_HORROR = "EVERY shot has a line, with ONE exception: the LAST shot of this film has none (THE LAST SHOT, below) — and the film MAY have ONE silent \"insert\" (THE FILM'S GRAMMAR, below). No other CAPTION is ever left empty.";
+
+/** A VOICE ON A LINE IS REPORTED (the writer lab, round 2 — the live radio film, build 659aad3e). The CAPTION rule says anyone
+ *  else "is never heard; one of the two reports it" — and a caller is the whole of that idea, so the host SPOKE the caller's
+ *  words: "VALENTINA: Now you're lifting your right hand to your headphones, touching the left ear cup, just like that", over
+ *  "a low, even voice fills the speaker". She narrated her own move in the second person; with the sound on or off, nobody can
+ *  tell what is going on. The engine has no third voice (film-genres.ts: "a voice on the phone is never heard"), so the
+ *  writer is told how such a voice is carried: in the hearer's own words, as themselves. Said after the CAPTION rule's own
+ *  sentence about reporting (REPORTS_IT), with the grammar. */
+export const REPORTS_IT = "one of the two reports it (\"He says he can't thank us enough!\").";
+export const VOICE_ON_A_LINE = " A VOICE ON A PHONE, A RADIO OR A SPEAKER is never heard either: whoever hears it says what it said in their OWN words, as themselves (\"He says I just took my glasses off. I did.\") — never its words as if they were their own (\"Now you're lifting your hand to your headphones\" is the caller's sentence, never the host's) — and no VISUAL has a voice coming out of anything.";
+/** THE SOUND RULE'S EXAMPLES (acted-staging.ts → HEARD_BEFORE_SAID, HEARD_BEFORE_SAID_PLAIN, word for word), without "a voice" (the
+ *  writer lab, round 3): the same brief said "no VISUAL has a voice coming out of anything" and listed "a voice" as a sound whose
+ *  VISUAL begins with "what is heard … and where it comes from" — the live radio film's "A low, even voice fills the speaker". */
+export const SOUND_NOT_A_CALL: ReadonlyArray<[string, string]> = [
+  ["(a knock, footsteps, a voice, a bang, a scrape)", "(a knock, footsteps, a bang, a scrape — never a voice on a phone, a radio or a speaker: that is never heard, A VOICE ON A PHONE above)"],
+  ["(a knock at the door, footsteps, a voice, a crash, a phone ringing)", "(a knock at the door, footsteps, a crash, a phone ringing — never a voice on a phone, a radio or a speaker: that is never heard, A VOICE ON A PHONE above)"],
+];
 
 /** A HORROR film's rule for lines, in place of "EVERY shot has a line": the quiet shots are its beats. */
 export const horrorLines = (ends: boolean): string =>
@@ -506,8 +565,12 @@ export const FELT_BEFORE_SEEN =
 
 /** …AND THE PICTURE IS TRUE TO THE IDEA'S OWN FACTS (a horror film; 2026-12-01 — a customer's film that night: the story
  *  said "her bed is empty", a patient was drawn in a second bed, and the ending's figure simply stood beside the cast). */
+// (the writer lab, round 2: its example said "a patient who is gone is in no picture" — and the nurse film's own figure IS the
+//  patient whose bed is found empty, so the same brief told the writer to show her in the last shot and in no picture: the
+//  reported film never showed her. Somebody gone is gone from where they were; a figure who is gone is seen where the figure
+//  is seen.)
 export const TRUE_TO_THE_IDEA =
-  "THE PICTURE KEEPS THE IDEA'S OWN FACTS — what the idea says is empty, gone, shut, dark or alone is exactly that in EVERY VISUAL: an empty bed is empty and there is no second bed with somebody in it, a patient who is gone is in no picture, a room that is empty has nobody in it. No VISUAL adds anybody beyond this film's own cast — the two (or each place's two) and the thing; when the idea has somebody ALONE, the second of the two is the one the rule about this film's two, above, brings in — somebody who belongs there — and nobody else. And at the end the thing is never simply standing beside the two like one of the cast: it is where THE LAST SHOT puts it, barely seen, and the two are afraid of it.";
+  "THE PICTURE KEEPS THE IDEA'S OWN FACTS — what the idea says is empty, gone, shut, dark or alone is exactly that in EVERY VISUAL: an empty bed is empty and there is no second bed with somebody in it, somebody who is gone is never back where they were, a room that is empty has nobody in it. No VISUAL adds anybody beyond this film's own cast — the two (or each place's two) and the thing; when the idea has somebody ALONE, the second of the two is the one the rule about this film's two, above, brings in — somebody who belongs there — and nobody else. And at the end the thing is never simply standing beside the two like one of the cast: it is where THE LAST SHOT puts it, barely seen, and the two are afraid of it — and when the one the idea says is GONE is this film's own figure (a patient whose bed is found empty; a child missing from her room), that is exactly where they are seen: gone from their place, and there, at the end.";
 
 /** THE SEED OF A SPOKEN SHOT, planned by the writer (shotPlanOf) — said right after the silent beats. */
 export const SEED_PLAN =
@@ -542,18 +605,22 @@ export const BUTTON_RULE =
  *    · button: offered to the writing that ENDS the film;
  *    · people (more than two chosen): "ALWAYS THE SAME TWO" becomes two to a place, and the two sentences that keep a
  *      film in one place and forbid it to come back are taken out. */
-export function grammarBrief(written: string, o: { horror?: boolean; ends?: boolean; beats?: boolean; restraint?: boolean; button?: boolean; people?: ReadonlyArray<string>; /** how many shots the WHOLE film has (not one scene of a long one) */ shots?: number }): string {
+export function grammarBrief(written: string, o: { horror?: boolean; ends?: boolean; beats?: boolean; restraint?: boolean; button?: boolean; people?: ReadonlyArray<string>; /** how many shots the WHOLE film has (not one scene of a long one) */ shots?: number; /** ONE SCENE of a long film (2026-12-01): whether it opens the film or ends it, and its own shots — its rhythm is the scene's (horrorRhythmScene), and a scene that does not end the film is not pointed at a LAST SHOT it is not told of (FELT_BEFORE_SEEN_PART). `none` (the writer lab, round 1): the scene that ENDS it has NO figure — its plan cast nobody to fear — and is told THE LAST SHOT and the restraint without one (NONE_AT_THE_END, FELT_NONE). Unset: the whole film's words, exactly as before. */ part?: { opens: boolean; ends: boolean; shots: number; none?: boolean } | null }): string {
   let b = written;
   if (!b.includes(CAMERA_IS_DEALT)) return b; // not an acted film's brief
   // (the horror film's RHYTHM — the opening hold, a shot in three silent — only in a film long enough: HORROR_RHYTHM_SHOTS)
   const rhythm = !!o.horror && !!o.beats && (o.shots ?? 0) >= HORROR_RHYTHM_SHOTS;
   if (o.beats) {
     if (rhythm) b = b.replace(LINE_IN_EVERY_SHOT_BUT_THE_LAST, () => horrorLines(true)).replace(LINE_IN_EVERY_SHOT, () => horrorLines(false));
+    // (a SHORT horror film may have ONE insert — its CAPTION rule says so too: GRAMMAR_BEATS_SHORT_HORROR, the writer lab, round 2)
+    else if (o.horror) b = b.replace(LINE_IN_EVERY_SHOT_BUT_THE_LAST, () => LINE_SHORT_HORROR);
     // (the writer plans every shot's seed: the silent beats, then the spoken shots' — said before THE CAMERA IS NOT YOURS,
     //  which still holds for everything else: lens, distance, how the two are staged in a place)
     // (…and, said just before them: a shot with no line has no TALKING in it — SILENT_IS_SILENT, the lips of the first
     //  film's wordless opening hold)
-    b = b.replace(CAMERA_IS_DEALT, () => `${SILENT_IS_SILENT}\n${GRAMMAR_BEATS}\n${SEED_PLAN}\n${CAMERA_IS_DEALT}`);
+    // (…and a SHORT horror film keeps a line in every shot but the last — so its beats are none, said so: "one or none in a
+    //  film of four" stood beside "No other CAPTION is ever left empty" — the writer lab, round 1)
+    b = b.replace(CAMERA_IS_DEALT, () => `${SILENT_IS_SILENT}\n${o.horror && !rhythm ? GRAMMAR_BEATS_SHORT_HORROR : GRAMMAR_BEATS}\n${SEED_PLAN}\n${CAMERA_IS_DEALT}`);
     // (a horror film goes back to the ward when its story does — HORROR_RHYTHM says so; the picture of a place is still
     //  drawn once, and coming back to it shows the same picture)
     if (rhythm) b = b.replace(" For the same reason the film never comes BACK to a place it has left.", "");
@@ -564,10 +631,24 @@ export function grammarBrief(written: string, o: { horror?: boolean; ends?: bool
       .replace(" For the same reason the film never comes BACK to a place it has left.", "")
       .replace(/Keep the WHOLE conversation in ONE location[^\n]*\n/, "");
   }
+  // (the ending of a long film with NO figure: THE LAST SHOT is the thing found, never "a tall shape in the dark")
+  const none = !!o.horror && !!o.part?.ends && !!o.part.none && !!NONE_AT_THE_END;
+  if (none) b = b.replace(SEEN_AT_THE_END, () => NONE_AT_THE_END);
+  // (…and with a figure, THE LAST SHOT puts it where THE FIGURE IN THE LAST SHOT does — far, dark, its own shape — and lets it
+  //  keep its "cast" entry: SEEN_AT_THE_END_FAR, the writer lab, round 2)
+  else if (o.horror && o.beats) b = b.replace(SEEN_AT_THE_END, () => SEEN_AT_THE_END_FAR);
+  // (a voice on a phone is reported, never spoken as the speaker's own — VOICE_ON_A_LINE, the writer lab, round 2)
+  b = b.replace(REPORTS_IT, () => `${REPORTS_IT}${VOICE_ON_A_LINE}`);
+  // (…and the sound rule no longer lists "a voice" as a SOUND whose VISUAL begins with it, where it comes from — beside "no VISUAL has
+  //  a voice coming out of anything", that was a caller's voice filling the speaker: the writer lab, round 3)
+  if (b.includes(VOICE_ON_A_LINE)) for (const [was, now] of SOUND_NOT_A_CALL) b = b.replace(was, () => now);
   const end = b.endsWith("\n") ? "" : "\n";
-  if (o.restraint && o.horror) b += `${end}${FELT_BEFORE_SEEN}\n${TRUE_TO_THE_IDEA}\n`;
+  // (the scene that OPENS a long film may give the early look — it is told the one clear look is not that: FELT_BEFORE_SEEN_OPENING)
+  if (o.restraint && o.horror) b += `${end}${none ? FELT_NONE : o.part && !o.part.ends ? (o.part.opens ? FELT_BEFORE_SEEN_OPENING : FELT_BEFORE_SEEN_PART) : FELT_BEFORE_SEEN}\n${none ? TRUE_TO_THE_IDEA_NONE : TRUE_TO_THE_IDEA}\n`;
   // (THE REFERENCE'S RHYTHM, for a horror film with beats — and its ending is the button, not an offer of one)
-  if (rhythm) b += `${b.endsWith("\n") ? "" : "\n"}${HORROR_RHYTHM}\n`;
+  // (…and ONE SCENE of a long film is told the rhythm of a scene: the whole film's counts — "opens on a hold", "at least TWO
+  //  inserts", "never fewer than THREE spoken shots" — told to a three-shot last scene are a film it cannot be)
+  if (rhythm) b += `${b.endsWith("\n") ? "" : "\n"}${o.part ? horrorRhythmScene(o.part) : HORROR_RHYTHM}\n`;
   if (o.button && o.ends) b += `${b.endsWith("\n") ? "" : "\n"}${o.horror ? BUTTON_ENDS : BUTTON_RULE}\n`;
   return b;
 }
@@ -754,13 +835,25 @@ export const deliverLine = (tone: unknown): string => { const t = noQuotes(one(t
 export const NAMES_SPOKEN =
   "NAMES ARE RARELY SPOKEN — people who know each other almost never say each other's names. In the LINES of this film a name is spoken AT MOST ONCE in the whole film (the first time one of them addresses the other), never as the LAST word of a line, and a name of three or more syllables is spoken in its everyday short form (Valentina is called \"Val\", Alexander \"Alex\"). This is about the words that are SPOKEN only: the NAME before the colon of every CAPTION, \"cast\", \"who\" and every VISUAL keep the full name exactly as it is.";
 
+/** HOW A NAME MAY BE SPOKEN: itself, and — a one-word name of three syllables or more (NAMES_SPOKEN: "Valentina is called
+ *  Val") — each of its own first letters, three or more ("Valentin" … "Val"). Longest first. A name of more than one word, or
+ *  of fewer syllables ("Jamal", "Omar"), is only itself. */
+export function spokenForms(name: string): string[] {
+  const n = one(name);
+  if (!/^\p{L}+$/u.test(n) || (n.toLowerCase().match(/[aeiouy]+/g) || []).length < 3) return n ? [n] : [];
+  return [n, ...Array.from({ length: Math.max(0, n.length - 3) }, (_, k) => n.slice(0, n.length - 1 - k))];
+}
+
 /** A NAME IS SPOKEN ONCE — HELD IN CODE. The writer is told (NAMES_SPOKEN) and the first script written after the rule
  *  still had "Jamal! Jamal, get in here, please, right now!"; and a spoken name is where the voice engine garbles (one
  *  film heard "Tundushi", "Tundit" and "Tunday"). In the LINES only (what follows "NAME:" in a CAPTION): after each
  *  name's FIRST spoken use in the film, a later use that only ADDRESSES somebody — set off from the sentence by a comma,
  *  an exclamation mark or a full stop ("Jamal, read it", "Read it, Jamal.", "Jamal!") — is taken out, with its
  *  punctuation; a name that is PART of the sentence ("Jamal already left") stays, and so does every speaker label.
- *  A line that would be left with no words keeps its name (a shout of a name is the line). */
+ *  A line that would be left with no words keeps its name (a shout of a name is the line).
+ *  …AND ITS SHORT FORM IS THE SAME NAME (the writer lab, round 2): NAMES_SPOKEN tells the writer to say "Val" for Valentina, and
+ *  the hold knew only "Valentina" — the live radio film said "Val" in two lines and none was taken out. A name of three syllables
+ *  or more is also heard as any of its own first three letters or more (spokenForms); each is that person's one use. */
 export function namesOnce<T extends { caption?: string | null }>(scenes: ReadonlyArray<T>, names: ReadonlyArray<string | null | undefined>): { scenes: T[]; cut: number } {
   const own = Array.from(new Set(names.map((x) => one(x)).filter((x) => x.length >= 2)));
   if (!own.length) return { scenes: scenes.slice(), cut: 0 };
@@ -774,12 +867,14 @@ export function namesOnce<T extends { caption?: string | null }>(scenes: Readonl
     let line = m[2];
     for (const n of own) {
       const key = n.toLowerCase();
-      const word = new RegExp(`(?<![\\p{L}\\p{N}])${esc(n)}(?![\\p{L}\\p{N}'’])`, "giu");
+      // (the name, or its short form — longest first, so "Valentina" is never read as "Val" and the rest)
+      const as = `(?:${spokenForms(n).map(esc).join("|")})`;
+      const word = new RegExp(`(?<![\\p{L}\\p{N}])${as}(?![\\p{L}\\p{N}'’])`, "giu");
       if (!word.test(line)) continue;
       // a vocative: at the head ("Jamal, …" / "Jamal! …"), in the middle (", Jamal, …") or at the tail ("…, Jamal.")
-      const head = new RegExp(`^(\\s*)${esc(n)}\\s*[,!.…—-]+\\s*`, "iu");
-      const mid = new RegExp(`\\s*,\\s*${esc(n)}\\s*(?=[,.!?…]|$)`, "giu");
-      const alone = new RegExp(`(?<=[.!?…]\\s)${esc(n)}\\s*[,!.…]+\\s*`, "giu");
+      const head = new RegExp(`^(\\s*)${as}\\s*[,!.…—-]+\\s*`, "iu");
+      const mid = new RegExp(`\\s*,\\s*${as}\\s*(?=[,.!?…]|$)`, "giu");
+      const alone = new RegExp(`(?<=[.!?…]\\s)${as}\\s*[,!.…]+\\s*`, "giu");
       let next = line;
       let took = 0;
       const take = (re: RegExp, keepFirst: boolean) => {
@@ -867,12 +962,16 @@ export const FEEL_FIELD =
 export const OWN_FIGURE =
   "WHOSE FIGURE IT IS — nobody chose a creature for this film, so what the two fear is THE IDEA'S OWN and nothing else. Return one more field beside \"title\": \"figure\".\n" +
   "  · When the idea HAS somebody or something to fear (the old patient in bed nine; the neighbour who never leaves his window; the woman in the lake): \"figure\" is its name exactly as the idea calls it, and it has a \"cast\" entry after the two that STARTS with that same name — its look taken from the IDEA and nothing added to it: how old, the hair, the build, what it WEARS (a patient wears a hospital gown) and at most one thing that is off about it. A PERSON the idea names is a person — never a monster, a zombie or a corpse. Every VISUAL that shows it calls it by that name.\n" +
-  "  · When the idea has NOBODY and NOTHING to fear in it — only a place, a sound, a thing that is found — \"figure\" is \"none\": this film shows NO figure in any shot. Its LAST shot is then not a thing in the dark: it is the two, where they are, stopped dead by what they have FOUND or SEEN (the empty chair, the open door, the note), and the shot BEFORE it is an \"insert\" of that very thing. Never invent a creature, a ghost or a stranger the idea did not have.";
+  // (…and its ending is said ONE way, the way THE LAST SHOT says it — the film's last line in the shot before the last.
+  //  "The shot BEFORE it is an insert" stood here, beside "the last words of the film are the line of the shot BEFORE it":
+  //  no shot can be both. And THE LAST SHOT's "a tall shape in the dark" is this film's found thing, never somebody —
+  //  the writer lab, round 1, 2026-12-01)
+  "  · When the idea has NOBODY and NOTHING to fear in it — only a place, a sound, a thing that is found — \"figure\" is \"none\": this film shows NO figure in any shot. Its LAST shot is then not a thing in the dark: it is the two, where they are, stopped dead by what they have FOUND or SEEN — that very thing IN the picture with them (the empty chair, the open door, the note in a hand) — and the film's last line is the shot before it, as THE LAST SHOT says. In such a film, wherever THE LAST SHOT and the rules after it speak of \"the thing\", a shape in the dark or a figure at the end, that is THIS thing found — never somebody. Never invent a creature, a ghost or a stranger the idea did not have.";
 /** …the same, to a long film's PLAN (it chooses the cast every scene is handed). */
 export const FIGURE_PLAN = "WHOSE FIGURE IT IS — nobody chose a creature for this film, so what the two fear is THE IDEA'S OWN and nothing else. When the idea HAS somebody or something to fear (the old patient in bed nine; the woman in the lake), \"cast\" has a THIRD entry after the two: its name exactly as the idea calls it, then its look taken from the IDEA and nothing added — how old, the hair, the build, what it WEARS, at most one thing that is off about it; a PERSON the idea names is a person, never a monster, a zombie or a corpse. When the idea has nobody and nothing to fear in it, \"cast\" is the two and NOBODY else, and the last scene ends on what the two FIND or SEE — never on a creature, a ghost or a stranger the idea did not have. And whenever the film's ENDING SHOWS somebody or something besides the two (a figure standing in the corner), that one IS the third \"cast\" entry — it is REQUIRED, and the last scene's \"what\" names it by that entry's name.";
 /** …and, to every horror film with the grammar: where its figure is seen. Said late, as THE LAST SHOT's correction. */
 export const FIGURE_FAR_AND_DARK =
-  "WHERE THE FIGURE IS SEEN — a figure the idea SHOWS from the start (a patient in her bed, staring at the corner) is SEEN that way, plainly, in one of the first shots: that is not the scare, it is the fact the film is about; the scare is what CHANGES. Write that early shot — in the FIRST THIRD of the film, never shot 1 — as the two SEEING it from where they stand: its VISUAL names the two AND the figure by its \"cast\" name, far from them (through the open door, across the ward); a \"hold\" or a shot with a line, never an \"insert\" (nobody is in an insert) and never \"solo\". And ONE correction to THE LAST SHOT: when the figure stands in the open at the end it is FAR from the two and in the DARK part of the place — at the far end of the corridor, in the unlit corner, beyond the doorway — small in the frame and still; never in the light, never beside, between or right behind them. The two fit it: either they have not seen it and are still, or they see it and are afraid — nobody smiles.";
+  "WHERE THE FIGURE IS SEEN — a figure the idea SHOWS from the start (a patient in her bed, staring at the corner; a neighbour at his window, watching) is SEEN that way, plainly, in one of the first shots: that is not the scare, it is the fact the film is about; the scare is what CHANGES. (A figure the idea has only HEARD — a voice, a caller — or dead is not one: it gets its ONE look at the end.) Write that early shot — in the FIRST THIRD of the film, never shot 1 — as the two SEEING it from where they stand: its VISUAL names the two AND the figure by its \"cast\" name, far from them (through an open door, across the room or the street); a \"hold\" or a shot with a line, never an \"insert\" (nobody is in an insert) and never \"solo\". And ONE correction to THE LAST SHOT: when the figure stands in the open at the end it is FAR from the two and in the DARK part of the place — at the far end of the corridor, in the unlit corner, beyond the doorway — small in the frame and still; never in the light, never beside, between or right behind them. The two fit it: either they have not seen it and are still, or they see it and are afraid — nobody smiles.";
 /** Does the treatment say this film has NO figure ("figure": "none")? */
 export const noFigure = (figure: unknown): boolean => /^(?:none|nobody|nothing|no one|no figure)\.?$/i.test(one(figure));
 /** THE STORY'S OWN FIGURE, as its writer named it: the "cast" line (not one of the two who talk) whose name is the
@@ -897,7 +996,9 @@ export function namedFigure(o: { figure?: unknown; cast?: ReadonlyArray<string |
 
 export const SOUND_OFF =
   "WATCHED WITH THE SOUND OFF, THE FILM IS STILL FOLLOWED — a picture is drawn from its VISUAL and from nothing else, so:\n" +
-  "  · EVERY FACT THE IDEA GIVES IS SEEN, in a shot of its own, in the FIRST THIRD of the film: who it is about, where, and what is wrong (the idea says a patient only stares at the dark corner of her room, so an early shot SHOWS her in her bed, staring at that corner). A fact that is only talked about was never in the film.\n" +
+  // (its examples are of more than one story — every idea was sent the nurse film's own, and its corner and stare could
+  //  leak into a film that has none: the writer lab, round 1)
+  "  · EVERY FACT THE IDEA GIVES IS SEEN, in a shot of its own, in the FIRST THIRD of the film: who it is about, where, and what is wrong, the way the idea has it (a patient who only stares at the corner of her room: an early shot SHOWS her in her bed, staring at it; a door they locked that now stands open: an early shot SHOWS it standing open). Somebody the idea has only HEARD, or dead, is not shown for it: what is seen is what they leave (the blinking phone line, the empty chair). A fact that is only talked about was never in the film.\n" +
   "  · A LINE NEVER SAYS WHAT ITS OWN PICTURE CONTRADICTS: write the VISUAL so that it shows what the line says (a line about flat sheets is said over a bed whose VISUAL says the sheets lie flat and empty; a line about an empty bed, over an empty bed).\n" +
   // (…and they have ARRIVED there, and what the place's later shots turn on is in it — items H and I of the fifth film's
   //  review: the basement was drawn from "Omar steps down first", so "Nobody's down here, it's just boxes and that old
@@ -906,6 +1007,17 @@ export const SOUND_OFF =
   "  · AN OBJECT THE STORY TURNS ON IS SEEN BEING FOUND — in a hand, in a shot of its own, before anybody speaks of it.";
 /** …to ONE SCENE of a long film (written scene by scene): the same, without what only a whole film can be asked. */
 export const SOUND_OFF_PART = SOUND_OFF.split("\n").filter((l) => !l.includes("EVERY FACT THE IDEA GIVES IS SEEN")).join("\n");
+/** …and to a SHORT film (fewer than FIGURE_EARLY_SHOTS: four shots are about 23 seconds). "Every fact the idea gives, in a
+ *  shot of its own, in the first third" is shots 1 and 2 — while its size says "tell the ONE moment of it that matters"
+ *  (film-length.ts → storySize): the nurse idea's four facts cannot all be in two shots, and nothing held which rule broke
+ *  (the writer lab, round 1, 2026-12-01). A short film SHOWS its one moment, and leaves the rest of the idea out. */
+// (…and its found object, in the shots a film this short has — the writer lab, round 2: "in a shot of its own" was a beat the
+//  film was told it had none of; it now has ONE insert at most — GRAMMAR_BEATS_SHORT_HORROR)
+export const SOUND_OFF_SHORT = SOUND_OFF.split("\n").map((l) => (l.includes("EVERY FACT THE IDEA GIVES IS SEEN")
+  ? "  · WHAT IS WRONG IS SEEN — a film this short tells ONE moment of the idea, and that moment is SEEN, not only said: what the two are facing (the empty bed, the note in a hand, the door standing open) is in a VISUAL before anybody speaks of it. Only what that one moment needs is shown; the rest of the idea is left out, never crammed in."
+  : l.includes("AN OBJECT THE STORY TURNS ON IS SEEN BEING FOUND")
+  ? "  · AN OBJECT THE STORY TURNS ON IS SEEN BEING FOUND — in a hand: in the film's ONE insert, or in the VISUAL of the very shot whose line first speaks of it — never only talked about."
+  : l)).join("\n");
 /** …and to a long film's PLAN. */
 export const PLAN_SEEN = "EVERY FACT THE IDEA GIVES IS SEEN EARLY — who it is about, where, and what is wrong are SHOWN in scene 1 or 2 (their \"what\" says what we SEE there), never only talked about; and an object the story turns on is SEEN being found, in the scene where it is found. Each scene's \"where\" is the place the two are IN for that scene (the basement, among the boxes) — never the way between two places (the stairs down to it), unless the whole scene happens on it.";
 // (2026-12-01, item A of the fourth film's review: it said "that place is a ONE-PERSON place … never the film's last" —
@@ -917,7 +1029,17 @@ export const SOLO_PLACE_RULE =
   "  · ALONE, THEN THE OTHER COMES IN — the stretch is in a place the two are then BOTH in (she goes into room nine alone; he comes when she calls). The FIRST shot after the stretch has the same WHERE and no \"solo\", its \"beat\" is \"two\", and its VISUAL SHOWS THE OTHER ARRIVE — coming in through the door to the one who was alone — before anything else happens: the arrival is SEEN, never skipped.\n" +
   "  · A PLACE OF THEIR OWN — every shot in that WHERE is \"solo\", and the two are together in other places before it and after it.\n" +
   "At most ONE such stretch in the film, its shots one after another; never the film's FIRST shot and never its LAST — the two are together before it and together again after it. If the story never has one of them alone, no shot has \"solo\".";
-export const SOLO_PLAN = "ONE SCENE MAY HAVE ONE OF THE TWO ALONE — when the story has one of them go somewhere by themselves (she goes into room nine; he goes down to the cellar), that is a scene of its own in a place of its own, and its \"what\" BEGINS with the words \"NAME ALONE:\" (the name of the one who goes). At most ONE such scene, never the first and never the last: the two are together before it and together again after it. Every other scene has both of them.";
+// (…and the writer lab, round 3: "a scene of its own in a place of its own" could not hold beside THE LAST SCENE IS WHERE THE
+//  THREAT LIVES when the one who goes alone goes INTO that place — one nurse finds the bed in room nine empty, and the film ends in
+//  room nine: three scenes in two places left the planner a rule to break. The engine films both shapes — a place of one's own, and
+//  ALONE, THEN THE OTHER COMES IN (soloRunOf) — and the plan is now told both.)
+export const SOLO_PLAN = "ONE SCENE MAY HAVE ONE OF THE TWO ALONE — when the story has one of them go somewhere by themselves (she goes into room nine; he goes down to the cellar), that is a scene of its own, and its \"what\" BEGINS with the words \"NAME ALONE:\" (the name of the one who goes). Its place is EITHER a place of its own, OR the place the NEXT scene is set in too: the other comes in after them, and the next scene OPENS on that arrival, seen (she finds the bed empty alone; he comes in when she calls) — the one time two scenes in a row may share a place. At most ONE such scene, never the first and never the last: the two are together before it and together again after it. Every other scene has both of them.";
+/** …and the scene AFTER it, when it is set in the same place: the other comes in, seen, in its first shot (SOLO_PLACE_RULE's
+ *  "ALONE, THEN THE OTHER COMES IN"; the engine films the two scenes as one stretch and its end — soloRunOf). */
+export const otherComesIn = (alone: string, other?: string | null): string => {
+  const a = noQuotes(one(alone)) || "the one who was alone", b = noQuotes(one(other)) || "the other one";
+  return `THE OTHER COMES IN — in the scene before this one ${a} was here ALONE. This scene's FIRST shot has no "solo": its "beat" is "two", and its VISUAL SHOWS ${b} ARRIVE — coming in to ${a}, who is already here — before anything else happens: the arrival is SEEN, never skipped. From then on both of them are here, and nobody is "solo".`;
+};
 /** Which of the two a plan's scene has ALONE (its "what" begins "NAME ALONE:") — "" for a scene of both. */
 export function soloSceneOf(what: unknown, names: ReadonlyArray<string | null | undefined>): string {
   const m = /^\s*([\p{L}][\p{L}'’ .-]{0,30}?)\s+ALONE\s*[:—–-]/u.exec(one(what));
@@ -1011,8 +1133,9 @@ export const READ_ON_DIGITAL =
  *  feel like banger at the end … she says 'she stared into the corner right behind you', but they are back in the lobby —
  *  not the room where the woman was looking"). Said last to a horror film with the grammar; ENDS_PLAN to a long film's plan. */
 export const ENDS_WHERE_IT_LIVES =
-  "THE ENDING PAYS OFF THE SETUP WHERE THE SETUP LIVES — AND IT IS THE STRONGEST PICTURE OF THE FILM. The film asks ONE question (what is she staring at, in the corner of her room?) and its LAST shot ANSWERS it, in one simple, clear, frightening picture.\n" +
-  "· THE LAST TWO SHOTS ARE WHERE THE STORY'S OWN THREAT LIVES — the room, the corner, the door the idea names (the idea says a patient stares at the dark corner of HER room: the film ends IN that room, at THAT corner) — with BOTH of the two there. Never back where the film began, unless the idea puts the threat there. (One of them MAY have gone in there alone earlier — then the other has come in, and been SEEN coming in, before these two shots: nobody is alone in them.)\n" +
+  // (its examples are of more than one story: the nurse film's own were sent to every idea — the writer lab, round 1)
+  "THE ENDING PAYS OFF THE SETUP WHERE THE SETUP LIVES — AND IT IS THE STRONGEST PICTURE OF THE FILM. The film asks ONE question — the idea's own (what is making the sound in the attic? what is she staring at, in the corner of her room?) — and its LAST shot ANSWERS it, in one simple, clear, frightening picture.\n" +
+  "· THE LAST TWO SHOTS ARE WHERE THE STORY'S OWN THREAT LIVES — the room, the corner, the door the idea names (an idea about a sound in the attic ends IN the attic; one about a patient who stares at the corner of HER room ends IN that room, at THAT corner) — with BOTH of the two there. Never back where the film began, unless the idea puts the threat there. (One of them MAY have gone in there alone earlier — then the other has come in, and been SEEN coming in, before these two shots: nobody is alone in them.)\n" +
   "· A LINE NEVER POINTS AT WHAT IS NOT IN THE PICTURE: \"behind you\", \"that corner\", \"this door\" are said only in the place where that very corner or door IS, and its VISUAL shows it. What a line says about the place the two stand in is literally true of that place.\n" +
   "· The last line (the shot before the last) does not explain the ending: it sets it. Then the last shot is the picture itself — the answer, seen, held — and the film goes dark. Nothing after it, and no line over it.";
 export const ENDS_PLAN =
@@ -1025,18 +1148,24 @@ export const ENDS_PLAN =
  *  film-length.ts → storySize (said to every acted film); `beats` = the film has the grammar's beats (photographed,
  *  staged): the sound-off rules, the feel field, what is read; `solo` = it may send one of its two off alone (exactly two
  *  people, written in one answer); `horror` + `ownFigure` = nobody picked a monster; `names` = NAMES_SPOKEN; `part` = ONE
- *  SCENE of a long film; `also` = what else a scene or a plan is told. "" when there is nothing to say. */
-export function reviewBrief(o: { size?: string; beats?: boolean; solo?: boolean; horror?: boolean; ownFigure?: boolean; ends?: boolean; names?: boolean; part?: boolean; also?: ReadonlyArray<string> }): string {
+ *  SCENE of a long film; `also` = what else a scene or a plan is told; `shots` = how many shots a film written in ONE answer
+ *  has (unsaid: as before); `none` = the scene that ends a long film whose plan cast nobody to fear. "" when there is
+ *  nothing to say. */
+export function reviewBrief(o: { size?: string; beats?: boolean; solo?: boolean; horror?: boolean; ownFigure?: boolean; ends?: boolean; names?: boolean; part?: boolean; /** ONE SCENE of a long film that OPENS it (its first): it holds the film's first third, so it is told what a whole film is told of it — SOUND_OFF_OPENING (2026-12-01, the thirteen-shot nurse film) */ opens?: boolean; also?: ReadonlyArray<string>; /** (the writer lab, round 1) a film written in one answer this many shots long: below FIGURE_EARLY_SHOTS it is told SOUND_OFF_SHORT and the last-shot half of FIGURE_FAR_AND_DARK — the early look is nothing a film of four can carry, and nothing holds it there (heldFaults: R2 from six shots) */ shots?: number; /** (the writer lab, round 1) the ending of a long film whose plan cast NOBODY to fear: no "THE FIGURE IN THE LAST SHOT" — endsScene says its ending */ none?: boolean }): string {
+  const short = !o.part && Number(o.shots) > 0 && Number(o.shots) < FIGURE_EARLY_SHOTS;
   return [
     one(o.size) ? String(o.size).trim() : "",
     ...(o.also || []).map((s) => String(s || "").trim()),
-    o.beats ? (o.part ? SOUND_OFF_PART : SOUND_OFF) : "",
+    o.beats ? (o.part ? (o.opens ? SOUND_OFF_OPENING : SOUND_OFF_PART) : short ? SOUND_OFF_SHORT : SOUND_OFF) : "",
     o.beats && o.solo ? SOLO_PLACE_RULE : "",
     o.beats ? FEEL_FIELD : "",
     o.beats ? READ_ON_DIGITAL : "",
     o.names ? NAMES_SPOKEN : "",
     o.horror && o.ownFigure ? OWN_FIGURE : "",
-    o.horror && o.beats && o.ends !== false ? FIGURE_FAR_AND_DARK : "",
+    // (the scene that ENDS a long film is told the last-shot half only: the early look was its first scene's to give —
+    //  figureEarlyScene — and "in the FIRST THIRD of the film" is nothing a last scene can act on; nor a SHORT film, which
+    //  gives its figure one look, at the end; and an ending with NO figure is told of none)
+    o.horror && o.beats && o.ends !== false && !(o.part && o.none) ? (o.part || short ? FIGURE_AT_LAST : FIGURE_FAR_AND_DARK) : "",
     o.horror && o.beats && o.ends !== false ? ENDS_WHERE_IT_LIVES : "",
   ].filter(Boolean).map((s) => `${s}\n`).join("");
 }
@@ -1045,8 +1174,13 @@ export function reviewBrief(o: { size?: string; beats?: boolean; solo?: boolean;
 export function withReview(written: string, block: string): string {
   if (!block) return written;
   const mark = "Also give musicMood";
-  return written.includes(mark) ? written.replace(mark, () => `${block}${mark}`) : `${written}${written.endsWith("\n") ? "" : "\n"}${block}`;
+  // (…and where the block says NAMES ARE RARELY SPOKEN, the CAPTION rule's own "use the cast's names" goes: the two stood in one
+  //  brief, and the live radio film said "Val" twice and "Jamal" once — the writer lab, round 2)
+  const w = block.includes(NAMES_SPOKEN) ? written.replace(CAPTION_USES_NAMES, () => "; make each line") : written;
+  return w.includes(mark) ? w.replace(mark, () => `${block}${mark}`) : `${w}${w.endsWith("\n") ? "" : "\n"}${block}`;
 }
+/** The CAPTION rule's words that told every acted film to say the cast's names (film-engine.server.ts). */
+export const CAPTION_USES_NAMES = "; use the cast's names, and make each line";
 /** A scene's "solo" and "feel", held to what is filmed: "solo" is one of the film's own names (else it goes); "feel" a
  *  few plain words with no quotation mark. Run after tidyBeats. */
 export function tidyReview<T extends { solo?: unknown; feel?: unknown }>(scenes: ReadonlyArray<T>, names: ReadonlyArray<string | null | undefined>): T[] {
@@ -1496,6 +1630,25 @@ export function alsoInPlace(o: { visuals: ReadonlyArray<string | null | undefine
   return said.length ? `Also in this place, in this very picture: ${said.join("; ")}.` : "";
 }
 
+/* ---- THE IDEA'S OWN ANIMAL (the writer lab, round 2) ----
+ * "…and the dog will not go near it" is a fact of the idea (the lab's R11 looks for it) — and the cast rule says "no dogs, cats",
+ * and nothing gave the dog a look: the writer may drop it, or a different dog may be drawn in every shot. The rule against
+ * animals is about animals nobody asked for; the idea's own is IN the film, the same animal every time, and never a "cast"
+ * entry (a third entry is the film's figure — figureEntryOf leaves animals out, and the engine reads it as the thing feared). */
+/** The idea's own animal, in its words ("the dog") — "" when it has none. */
+export function ideaAnimal(idea: unknown): string {
+  for (const clause of one(idea).split(/[.;:!?,—–]+/)) {
+    const m = ANIMAL_NP.exec(clause);
+    if (m && !ANIMAL_GONE.test(clause) && !/\bhot\s+dogs?\b/i.test(m[0])) return noQuotes(m[0]).replace(/\s+/g, " ").trim();
+  }
+  return "";
+}
+/** …and what the writer of a photographed acted film is told of it. */
+export const ownAnimal = (animal: string): string => {
+  const a = noQuotes(one(animal));
+  return a ? `THE IDEA'S OWN ANIMAL — the idea has ${a}: it IS in this film (the rule against animals is about animals nobody asked for), a real animal doing what the idea says. It is the SAME animal every time: every VISUAL that shows it calls it by the SAME few words — the idea's own word and ONE plain look, said the first time and kept ("the big black dog") — and the FIRST shot of a place it is in names it there. It is never given a name the idea did not give it, never a "cast" entry, and it never speaks.` : "";
+};
+
 /* ---- I · A PLACE'S PICTURE IS THE PLACE ITS WHERE NAMES ---- */
 
 const STAIR_PLACE = /\b(?:stairs?|staircase|stairway|stairwell|ladder|cellar|basement|attic|loft)\b/i;
@@ -1526,4 +1679,689 @@ export const STAIRS_UPRIGHT = "Whoever is on the stairs is UPRIGHT, a hand on th
  *  story's own words have somebody crouch or hunch (acted-staging.ts → storyIsLow: the story said so). */
 export function stairsNote(...words: ReadonlyArray<string | null | undefined>): string {
   return STAIRS.test(words.map((w) => one(w)).join(" . ")) && !storyIsLow(...words) ? STAIRS_UPRIGHT : "";
+}
+
+/* ═══════════════════ A FILM WRITTEN IN PARTS IS TOLD — AND HELD — AS ONE (2026-12-01, the thirteen-shot nurse film) ═══════════════════
+ * "Two night-shift nurses on a quiet hospital ward: the old patient in bed nine never speaks, she only stares at the dark
+ * corner of her room. At 2:30 one nurse finds her bed empty, and a note under the pillow" — thirteen shots, VALENTINA and
+ * JAMAL, written in three parts. The patient was never shown, only talked about, and the last shot was a SPOKEN line at the
+ * nurses' station — "That's her corner, the one she never stopped looking at" — the owner's "back in the lobby" again. Every
+ * film of seven shots or more (every one-minute film) is written in parts, and what a film written in one answer is told
+ * and held to did not all reach one:
+ *   · its PLAN's own rules sent the last scene back where the film began (three scenes in two places, never two in a row in
+ *     one place: A, B, A) — planEndsHere says where the film comes back to, planEndsAway holds the plan to it;
+ *   · its first scene was never told to show the figure (figureEarlyScene, SOUND_OFF_OPENING), and its last scene was told
+ *     an ending in rules but never, in plain words, where the threat lives and what was set up (endsScene, setUpOf);
+ *   · a scene was handed the LINES of the scenes before it and nothing they SHOWED — the clock, the note (shotAsSaid);
+ *   · every scene was told the whole film's rhythm (horrorRhythmScene) and pointed at a LAST SHOT it was never told of
+ *     (FELT_BEFORE_SEEN_PART);
+ *   · its figure was handed to every scene as one of "the two" (figureEntryOf);
+ *   · and nothing CHECKED an ending, in either kind of film. heldFaults checks the whole script however it was written — R2
+ *     the figure seen early (never shot 1), R3 the last shot wordless and showing it, R4 the last two shots where the threat
+ *     lives (threatPlacesIn), R5 no "that corner / behind you / down here" said anywhere else — the writer lab's own rules;
+ *     the shots that must change go back ONCE (heldAsk), and come in only when they then pass and break nothing else
+ *     (takeHeld).
+ * Pure (tests/acted-parts-held.test.ts); all of it rides ACTED_GRAMMAR. */
+
+/* ---- what each scene of a long film owns ---- */
+
+const LAST_SHOT_TURN = " And ONE correction to THE LAST SHOT: ";
+const LAST_HALF = FIGURE_FAR_AND_DARK.slice(FIGURE_FAR_AND_DARK.indexOf(LAST_SHOT_TURN) + LAST_SHOT_TURN.length);
+/** FIGURE_FAR_AND_DARK, HALVED — a film written in one answer is told it whole, word for word as before. Its first half (the
+ *  figure seen early, in the first third)… */
+export const FIGURE_SEEN_EARLY = FIGURE_FAR_AND_DARK.slice(0, FIGURE_FAR_AND_DARK.indexOf(LAST_SHOT_TURN));
+/** …and its second (where the figure stands at the end), said on its own to the scene that ENDS a long film. */
+export const FIGURE_AT_LAST = `THE FIGURE IN THE LAST SHOT — ${LAST_HALF.charAt(0).toUpperCase()}${LAST_HALF.slice(1)}`;
+
+/** THE FIRST SCENE OF A LONG FILM OWNS THE EARLY LOOK: it holds the film's first third (a first scene is four to six shots;
+ *  the first third of a film of seven shots or more is three or more). `name`: the figure as its "cast" entry names it;
+ *  `upTo`: the last of this scene's shots still in the film's first third. */
+export function figureEarlyScene(o: { name: string; upTo: number }): string {
+  const n = noQuotes(one(o.name)) || "the film's figure";
+  const k = Math.max(2, Math.round(Number(o.upTo) || 2));
+  return `WHERE THE FIGURE IS SEEN — THIS SCENE OPENS THE FILM, and ${n} is SEEN in it the way the idea has ${n} at the start (as a patient in her bed, staring at the corner, or a neighbour at his window, would be): plainly — that is not the scare, it is the fact the film is about; the scare is what CHANGES. Write ${k === 2 ? "shot 2 of this scene" : `ONE of this scene's shots 2 to ${k}`} — never its first shot (the place's picture is drawn from that one) — as the two SEEING ${n} from where they stand: its VISUAL names the two AND ${n} by the "cast" name, far from them (through an open door, across the room or the street), doing what the idea says; a "hold" or a shot with a line, never an "insert" (nobody is in an insert) and never "solo". It is the ONE early look the film gives: no other shot of this scene shows ${n}.`;
+}
+/* ---- WHO IS SEEN FROM THE START (the writer lab, round 1, 2026-12-01) ----
+ * The early look (figureEarlyScene, said to a long film's first scene; heldFaults R2, held on every script) is for "a figure
+ * the idea SHOWS from the start" — FIGURE_FAR_AND_DARK and PLAN_FIGURE_SEEN say so — and the code that gave it and held it
+ * had no such condition: a radio host's caller ("a listener who describes, exactly, what the host is doing right now") was
+ * to be SEEN in shots 2 to 3, and a held rewrite sent them back for it; a late grandmother would have been shown "doing what
+ * the idea says". */
+const UNSEEN_IN_IDEA = /(?<![\p{L}])(?:call(?:s|ed|ing|er|ers)?|phon(?:e|es|ed|ing)|voices?|heard|hears?|hearing|messages?|texts?|letters?|whisper(?:s|ed|ing)?|unseen|invisible|hidden|never (?:been )?seen)(?![\p{L}])/iu;
+const GONE_BEFORE = "(?:late|dead|deceased|departed|drowned|murdered|missing|vanished|lost|buried)";
+const DEAD_IN_IDEA = /(?<![\p{L}])(?:died|dies|dead|death|grave|funeral|buried|ghost of|missing|vanished|disappeared)(?![\p{L}])/iu;
+/** DOES THE IDEA SHOW ITS FIGURE FROM THE START — so that the film shows it early, the way the idea has it? Yes when the idea
+ *  NAMES it (`figure`'s one word, figureHead — the plan and the treatment are told to call it as the idea does) in a clause
+ *  that does not have it only HEARD (a call, a voice, a message) or gone (late, dead, missing). No when the idea never names
+ *  it (it is the writer's own) — its one look is the last shot's. `entry`: its "cast" line, read when its name is one the
+ *  idea does not use ("MRS. HALE, the old patient in bed nine, …" — the idea's "patient" is in it). */
+export function figureFromStart(idea: unknown, figure: unknown, entry?: unknown): boolean {
+  if (!figureHead(figure) || noFigure(figure)) return false;
+  const text = one(idea);
+  const clauses = text.split(/[.;:!?,—–]+/).map((c) => c.trim()).filter(Boolean);
+  for (const said of [one(figure), ...one(entry).split(/[,;:—–(]/).slice(1)]) {
+    const head = figureHead(said);
+    if (!head || head.length < 3) continue;
+    const named = new RegExp(`(?<![\\p{L}\\p{N}])${escRe(head)}(?:s|es)?(?:['’]s)?(?![\\p{L}\\p{N}])`, "iu");
+    // (the FIRST clause that names it is how the idea has it at the start: "…stares at the corner. At 2:30 she is missing")
+    const first = clauses.find((c) => named.test(c));
+    if (!first) continue;
+    const gone = new RegExp(`(?<![\\p{L}])${GONE_BEFORE}\\s+(?:[\\p{L}'’-]+\\s+){0,2}?${escRe(head)}`, "iu");
+    return !gone.test(first) && !UNSEEN_IN_IDEA.test(first) && !DEAD_IN_IDEA.test(first);
+  }
+  return false;
+}
+/* ---- SOMEBODY THE IDEA HAS ONLY AS DEAD IS NOT THE FIGURE (the writer lab, round 3, 2026-12-01) ----
+ * A long film's figure is the plan's cast entry after the two (figureEntryOf) — and the planner of "two sisters clearing out
+ * their LATE grandmother's house find a door … wallpapered over" listed THE GRANDMOTHER there. The engine then made her the
+ * figure, and the held ending (R3) demanded she be SHOWN in the last shot, "far from the two, small and still": a ghost-grandmother
+ * ending the idea never had, against FIGURE_PLAN's "when the idea has nobody … to fear, cast is the two". Somebody the idea names
+ * ONLY as dead — "late", "dead", "buried", never as seen, heard, walking or haunting — whom the plan's own LAST scene does not show
+ * either, is no figure: the entry goes, and the film ends on what is found. A plan whose ending shows them keeps them (FIGURE_PLAN:
+ * "whenever the film's ENDING SHOWS somebody … that one IS the third cast entry"). */
+const HAUNTS = /(?<![\p{L}])(?:ghosts?|haunt\w*|spirits?|appear\w*|return\w*|comes? back|came back|walk\w*|seen|sees?|saw|watch\w*|stand\w*|wait\w*|whisper\w*|voices?|calls?|calling|knock\w*|moves?|moved|alive)(?![\p{L}])/iu;
+/** Does the idea name this figure ONLY as somebody dead or gone before it begins ("their late grandmother's house")? */
+export function deadOnlyInIdea(idea: unknown, figure: unknown): boolean {
+  const head = figureHead(figure);
+  if (!head || head.length < 3 || noFigure(figure)) return false;
+  const named = new RegExp(`(?<![\\p{L}\\p{N}])${escRe(head)}(?:s|es)?(?:['’]s)?(?![\\p{L}\\p{N}])`, "iu");
+  const said = one(idea).split(/[.;:!?,—–]+/).map((c) => c.trim()).filter((c) => named.test(c));
+  if (!said.length) return false;
+  const gone = new RegExp(`(?<![\\p{L}])${GONE_BEFORE}\\s+(?:[\\p{L}'’-]+\\s+){0,2}?${escRe(head)}`, "iu");
+  return said.every((c) => (gone.test(c) || DEAD_IN_IDEA.test(c)) && !HAUNTS.test(c));
+}
+/** A long film's PLAN, its figure held: the cast entry after the two is dropped when the idea has that one only as dead and no
+ *  scene of the plan shows them (figureSeenIn). `dropped`: the entry that went ("" — the plan as it came). */
+export function planFigureHeld<P extends { cast: string[]; parts: ReadonlyArray<{ where?: string; what?: string }> }>(plan: P, o: { chosen: ReadonlyArray<string | null | undefined>; idea: unknown }): { plan: P; dropped: string } {
+  const entry = figureEntryOf(plan.cast, o.chosen, { ending: plan.parts[plan.parts.length - 1]?.what, idea: o.idea });
+  if (!entry) return { plan, dropped: "" };
+  const name = entryName(entry);
+  // (…kept when ANY scene of the plan shows them — the repair pass, 2026-12-01: a middle scene's "in the dark, the grandmother
+  //  stands at the far wall, watching her" was handed on after her entry was dropped, with no portrait, while the last scene was
+  //  told "THIS FILM HAS NO FIGURE")
+  if (!deadOnlyInIdea(o.idea, name) || plan.parts.some((p) => figureSeenIn(p?.what, name))) return { plan, dropped: "" };
+  return { plan: { ...plan, cast: plan.cast.filter((e) => one(e) !== entry) }, dropped: entry };
+}
+/** SOUND_OFF for the scene that OPENS a long film: what the idea gives is seen in IT — it is the film's first third. */
+// (…what of it is HERE — the writer lab, round 3: "every fact … in THIS scene" stood beside "IT IS SET IN 'the kitchen' … nobody
+//  leaves", while its plan was told the facts are seen "in scene 1 or 2" and the threat's place may first be reached in scene 2.
+//  A kitchen scene had to show the basement door standing open, and a station scene the patient staring at her corner, from
+//  another room — which is where "that corner" and "that door" get said away from them. What this scene cannot see is the scene
+//  the plan takes the two to it.)
+export const SOUND_OFF_OPENING = SOUND_OFF.split("\n").map((l) => (l.includes("EVERY FACT THE IDEA GIVES IS SEEN")
+  ? "  · EVERY FACT THE IDEA GIVES IS SEEN, in a shot of its own, AS SOON AS THE FILM IS WHERE IT IS — and this scene opens the film: what the idea gives that is HERE (in this scene's place, or in plain view from it: through an open door, across the room) is SEEN in this scene — who it is about, where, and what is wrong, the way the idea has it (a patient who only stares at the corner of her room: a shot SHOWS her in her bed, staring at it; a door they locked that now stands open: a shot SHOWS it standing open). What the idea puts in a place this scene cannot see is seen in the scene the plan takes the two there — never shown from here, and never pointed at from here as if it were in view. Somebody the idea has only HEARD, or dead, is not shown for it: what is seen is what they leave (the blinking phone line, the empty chair). A fact that is only talked about was never in the film."
+  : l)).join("\n");
+/** FELT_BEFORE_SEEN for a scene that does NOT end the film: the one clear look is the last scene's (this one is told of no
+ *  LAST SHOT to point at). */
+export const FELT_BEFORE_SEEN_PART = FELT_BEFORE_SEEN.replace("its last shot (THE LAST SHOT)", "the film's last shot, in its LAST scene — never in this one");
+/** …and for the scene that OPENS a long film (the writer lab, round 2): it may be the scene that gives the EARLY look
+ *  (figureEarlyScene — "the old patient in bed nine is SEEN in it … Write ONE of this scene's shots 2 to 5 as the two SEEING
+ *  her"), and "never in this one" told it the opposite in the same brief. The one clear look is still the last scene's; the
+ *  early look is not that look — it is the fact the film is about, once, far off. */
+export const FELT_BEFORE_SEEN_OPENING = FELT_BEFORE_SEEN
+  .replace("its last shot (THE LAST SHOT)", "the film's last shot, in its LAST scene — not in this one")
+  .replace("When the IDEA has its people see it earlier (WHEN THEY SEE IT, WE SEE IT), that is ONE glimpse — far off, small, half in the dark — in ONE shot;", "When the idea SHOWS its figure from the start, or has its people see it earlier (WHEN THEY SEE IT, WE SEE IT), that is NOT that look: it is ONE early look — far off and small — in ONE shot of this scene (WHERE THE FIGURE IS SEEN, below, when this film has one);");
+/* ---- THE ENDING OF A FILM WITH NO FIGURE (the writer lab, round 1, 2026-12-01) ----
+ * The scene that ends a long film whose plan cast nobody to fear was told, in one brief: "THIS FILM HAS NO FIGURE … the shot
+ * before it is an insert" (endsScene), "the last words of the film are the line of the shot BEFORE it" and "a tall shape
+ * standing in the dark with only its face in the light" (THE LAST SHOT), "ONE clear look at the thing … its last shot"
+ * (FELT_BEFORE_SEEN) and "THE FIGURE IN THE LAST SHOT" (FIGURE_AT_LAST). A figure invented at the end breaks "never invent
+ * a creature". Such a scene is told its ending ONE way: the last line in the shot before the last, the last shot the thing
+ * FOUND, with the two — and nobody. */
+const NONE_TURN = ": the thing is found where the two already are";
+/** THE LAST SHOT, for that scene: its first half as written (no line, the same place), then what it shows — what was found. */
+export const NONE_AT_THE_END = SEEN_AT_THE_END.includes(NONE_TURN)
+  ? `${SEEN_AT_THE_END.slice(0, SEEN_AT_THE_END.indexOf(NONE_TURN))}. THIS FILM HAS NO FIGURE: what the last shot shows is what the two have FOUND or SEEN — the open door on the dark, the empty bed, the note in a hand — IN the picture with the two of them, who are stopped dead by it, still and afraid; neither of them smiles. Nobody and nothing else is in it: no shape in the dark, no face, no creature, no ghost, no stranger.`
+  : "";
+/* ---- THE LAST SHOT, AS THE FIGURE IN THE LAST SHOT HAS IT (the writer lab, round 2) ----
+ * One brief said where the ending's figure stands three ways: THE LAST SHOT (acted-staging.ts → SEEN_AT_THE_END) "right behind
+ * one of them in the dark", "a tall shape … with only its face in the light", and "When it is not one of the two, it has no
+ * "cast" entry"; THE FIGURE IN THE LAST SHOT, later, "never in the light, never beside, between or right behind them"; and
+ * WHOSE FIGURE IT IS / the plan / each scene's cast, that it HAS a "cast" entry. "A tall shape" is no frail old woman, and no
+ * mannequin; the live radio film ended on "a tall flat shadow … pressed to the glass, faceless", no cast entry, no figure — nobody
+ * can say who it is. With the grammar's beats a horror film's THE LAST SHOT says it ONE way: far, in the dark, its own shape,
+ * called by its "cast" name when it has one. (SEEN_AT_THE_END itself is untouched: a drawn film and ACTED_GRAMMAR=off keep it.) */
+const FAR_TURNS: ReadonlyArray<[string, string]> = [
+  [", or right behind one of them in the dark — never in another room;", ", or far from the two in the DARK part of the place — never in another room;"],
+  ["and a tall shape in the gap with only its face in the light;", "and it in the gap — the shape its own look gives it — its face only just caught at the edge of the light;"],
+  ["anywhere else, a tall shape standing in the dark with only its face in the light — never a hand, an arm or a body reaching out into the light — never at the edge of the picture.",
+    "anywhere else, it stands FAR from the two in the DARK part of the place (the unlit corner, the far end of the corridor, beyond the doorway), small in the frame and still, in the shape its own look gives it (a small old woman is small; a mannequin is a mannequin — never a tall shape it is not) — never in the light, never beside, between or right behind them, never a hand, an arm or a body reaching out — never at the edge of the picture."],
+  ["When it is not one of the two, it has no \"cast\" entry: say what it is, and the one or two things that are wrong with it, in that VISUAL (which may run to 40 words).",
+    "When it is not one of the two, say what it is, and the one or two things that are wrong with it, in that VISUAL (which may run to 40 words) — and when it has a \"cast\" entry, call it by that entry's name."],
+];
+export const SEEN_AT_THE_END_FAR = FAR_TURNS.reduce((s, [a, b]) => s.replace(a, b), SEEN_AT_THE_END);
+
+/** THE THREAT IS FELT — and, in that film, never seen. */
+export const FELT_NONE = `THE THREAT IS FELT, NEVER SEEN — this film has NO figure: no shot shows anybody or anything to fear. Everything in it is what the trouble leaves behind and what it does to the two: a sound from out of sight, a stare held too long, an empty bed, a door that was shut and now is not, a clock, a note — and its last shot is the thing that matters most of these, FOUND (THE LAST SHOT). ${FELT_BEFORE_SEEN.slice(FELT_BEFORE_SEEN.indexOf("A weapon, if the story has one"))}`;
+/** TRUE_TO_THE_IDEA without its last sentence (where the thing stands at the end — there is none). */
+export const TRUE_TO_THE_IDEA_NONE = TRUE_TO_THE_IDEA.replace(/ And at the end the thing is never simply standing[\s\S]*$/, "");
+/** THE RHYTHM OF ONE SCENE of a long horror film, in the place of HORROR_RHYTHM (whose counts are a whole film's). */
+export function horrorRhythmScene(o: { opens: boolean; ends: boolean; shots: number }): string {
+  const n = Math.max(1, Math.round(Number(o.shots) || 0));
+  return "THE RHYTHM OF THIS SCENE — the film is cut like a real horror short, not like a conversation, and this scene is one stretch of it. " +
+    (o.opens ? "It OPENS the film on a \"hold\": the place, the two in it, nobody speaking, one slow thing done. " : "It does NOT open on a hold (the film opened on one): it cuts straight in, the two already there. ") +
+    "About ONE SHOT IN THREE has no line — a hold, a silent close-up, an insert — and after two or three lines, cut to something silent. " +
+    (n >= 4 ? "It has ONE \"insert\" at least. " : "") +
+    "THE MOTIF: the film's one returning thing (the clock, the note, the empty bed) is shown in the SAME \"thing\" words every time, CHANGED each time it comes back (a clock that read 2:30 reads 2:31) — when a scene before this one showed it (WHAT HAS BEEN SAID AND SHOWN, above), show it in ITS words. " +
+    "One \"move\" in the whole film at most. Most shots have a line, and BOTH of the two speak in this scene — unless it is the scene one of them is alone in." +
+    (o.ends ? " Its LAST shot is the film's: THE LAST SHOT, below." : "");
+}
+
+/** The name a "cast" entry starts with ("the old patient in bed nine, a frail woman…" → "the old patient in bed nine"). */
+export const entryName = (e: unknown): string => (one(e).split(/[,:—–(]/)[0] || "").trim();
+const ANIMAL_WORD = "dog|pupp(?:y|ies)|cat|kitten|hound|retriever|terrier|labrador|spaniel|collie|beagle|bird|parrot|horse|pony|goat|rabbit|animal|pet";
+const ANIMAL_NAME = new RegExp(`(?<![\\p{L}])(?:${ANIMAL_WORD})s?(?![\\p{L}])`, "iu");
+const ANIMAL_LOOK = new RegExp(`^[\\s,:—–(-]*(?:(?:an?|the|their|his|her)\\s+)?(?:[\\p{L}'’-]+\\s+){0,3}?(?:${ANIMAL_WORD})s?(?![\\p{L}])`, "iu");
+/** Is this "cast" entry an ANIMAL (by its name, or the look after it: "Biscuit, a nervous golden retriever")? */
+export const animalEntry = (e: unknown): boolean => { const x = one(e); const n = entryName(x); return !!n && (ANIMAL_NAME.test(n) || ANIMAL_LOOK.test(x.slice(n.length))); };
+/** What an animal does in the idea that makes it a WITNESS to the trouble, not the trouble ("the dog will not go near it"). */
+const ANIMAL_REACTS = /^\s*(?:[\p{L}'’-]+\s+){0,2}?(?:will not|won['’]?t|refuses?|refused|barks?|barking|barked|growls?|growling|growled|whines?|whining|whined|whimpers?|whimpering|whimpered|hiss(?:es|ing|ed)?|hides?|hiding|hid|cowers?|cowering|cowered|(?:is|was|gets?) (?:afraid|scared|terrified|spooked|nervous)|backs? away|backed away|runs? off|ran off|bolts?|bolted|flees|fled|bristles?|bristling)(?![\p{L}])/iu;
+/** THE IDEA'S OWN ANIMAL WHEN IT IS WHAT THE TWO FEAR — "the same huge black dog watching them from the treeline", "a black cat
+ *  that sits on the porch every night" — in the idea's words; "" when the idea has no animal, or has it only REACTING to the
+ *  trouble (the dog that will not go near the basement door is a witness). */
+export function ideaAnimalFeared(idea: unknown): string {
+  for (const clause of one(idea).split(/[.;:!?,—–]+/)) {
+    const m = ANIMAL_NP.exec(clause);
+    if (!m || ANIMAL_GONE.test(clause) || /\bhot\s+dogs?\b/i.test(m[0])) continue;
+    return ANIMAL_REACTS.test(clause.slice(m.index + m[0].length)) ? "" : noQuotes(m[0]).replace(/\s+/g, " ").trim();
+  }
+  return "";
+}
+/** THE FIGURE'S ENTRY in a cast as a plan or a script returned it — the rule the treatment's own figure is read by: the first
+ *  entry after the two (two people chosen, or fewer), else the first that is none of the people chosen — and never an ANIMAL
+ *  (the dog that will not go near the basement door is a witness, not what they fear)… "" when there is none. */
+// (…unless the idea FEARS that animal and the film's ENDING SHOWS it — FIGURE_PLAN: "whenever the film's ENDING SHOWS somebody or
+//  something besides the two, that one IS the third cast entry". The repair pass, 2026-12-01: "Two hikers keep seeing the same huge
+//  black dog watching them from the treeline…" had its plan cast the dog third, as told — and every scene was then told "NO
+//  FIGURE … no creature", while the held ending read the dog off the script and demanded it in the last shot. `ending`: the plan's
+//  last scene's "what", or the script's last VISUAL; `idea`: the maker's idea. Without them: never an animal, as before.)
+export function figureEntryOf(cast: ReadonlyArray<unknown> | null | undefined, chosen: ReadonlyArray<string | null | undefined>, o?: { ending?: unknown; idea?: unknown }): string {
+  const first = (n: string): string => n.trim().toLowerCase().split(/\s+/)[0] || "";
+  const keys = chosen.map((c) => first(one(c))).filter(Boolean);
+  const list = (Array.isArray(cast) ? cast : []).map((e) => one(e)).filter(Boolean);
+  const after = list.filter((e, k) => (keys.length > 2 || k >= 2) && !keys.includes(first(entryName(e))));
+  const feared = !!o && !!ideaAnimalFeared(o.idea);
+  return after.find((e) => !animalEntry(e)) || (feared ? after.find((e) => animalEntry(e) && figureSeenIn(o?.ending, entryName(e))) : "") || "";
+}
+
+/* ---- WHERE THE THREAT LIVES ---- */
+
+// ("suite": a hotel's locked suite is the threat's own place — the repair pass, 2026-12-01: with no word for it, "Two night clerks at
+//  an old hotel … calling the front desk from a suite that has been locked for years" was read by its setting, the hotel LOBBY)
+const THREAT_ROOMS = ["basement", "cellar", "attic", "loft", "closet", "wardrobe", "cupboard", "nursery", "bathroom", "bedroom", "kitchen", "pantry", "laundry", "storeroom", "garage", "barn", "shed", "boathouse", "greenhouse", "chapel", "church", "morgue", "elevator", "lift", "stairwell", "crawlspace", "tunnel", "bunker", "cave", "mine", "well", "lake", "pond", "river", "woods", "forest", "field", "yard", "garden", "porch", "cemetery", "graveyard", "pool", "pier", "dock", "beach", "lighthouse", "cabin", "tent", "car", "van", "bus", "train", "office", "classroom", "library", "mirror", "suite"];
+const THREAT_SPOTS = ["room", "corner", "door", "doorway", "bed", "window", "wall", "hallway", "hall", "corridor", "stairs", "staircase", "landing", "ward", "floor", "ceiling"];
+/** (one word for one place: a plan's "cellar" is the idea's "basement") */
+const SAME_ROOM_WORD: Record<string, string[]> = { basement: ["cellar"], cellar: ["basement"], attic: ["loft"], loft: ["attic"], woods: ["forest"], forest: ["woods"], lift: ["elevator"], elevator: ["lift"], graveyard: ["cemetery"], cemetery: ["graveyard"], closet: ["wardrobe", "cupboard"], wardrobe: ["closet"], cupboard: ["closet"] };
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+const escRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const wordIn = (text: string, w: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${escRe(w)}(?:s|es)?(?![\\p{L}\\p{N}])`, "iu").test(text);
+/** WHAT THE IDEA'S TROUBLE NAMES AS ITS PLACE — read off what the idea says AFTER its setup (the words before its first colon:
+ *  "on a quiet hospital ward" is where the two are, not where the threat is): `rooms` a place of its own (the basement, the
+ *  lake), `ids` a numbered one ("bed nine" → nine, 9), `spots` a part of one said as somebody's or the one ("her room", "the
+ *  dark corner"), and `said` the idea's own words for them. */
+export function threatWordsOf(idea: unknown): { rooms: string[]; ids: string[]; spots: string[]; said: string[] } {
+  const text = one(idea);
+  const colon = text.indexOf(":");
+  const setup = colon > 0 ? text.slice(0, colon) : "";
+  const rest = colon > 0 ? text.slice(colon + 1) : text;
+  const rooms: string[] = [], ids: string[] = [], spots: string[] = [], said: string[] = [];
+  const tied = (w: string): RegExpExecArray | null => new RegExp(`(?<![\\p{L}])(?:the|a|an|her|his|their|its|my|our|this|that)\\s+(?:[\\p{L}'’-]+\\s+){0,2}?${escRe(w)}s?(?![\\p{L}])`, "iu").exec(rest);
+  for (const [list, into] of [[THREAT_ROOMS, rooms], [THREAT_SPOTS, spots]] as const) {
+    for (const w of list) {
+      const m = tied(w);
+      if (!m || wordIn(setup, w)) continue;
+      into.push(w);
+      if (list === THREAT_ROOMS) said.push(m[0].trim());
+    }
+  }
+  for (const m of rest.matchAll(/\b(bed|room|ward|floor|cabin|apartment|flat|unit|cell|stall|locker|door|car|carriage|seat|row|suite)\s+(?:number\s+|no\.?\s*)?(\d{1,3}|[a-z]+)\b/gi)) {
+    const id = m[2].toLowerCase();
+    const k = NUMBER_WORDS.indexOf(id);
+    if (/^\d+$/.test(id)) ids.push(id, ...(NUMBER_WORDS[Number(id)] ? [NUMBER_WORDS[Number(id)]] : []));
+    else if (k >= 0) ids.push(id, String(k));
+    else continue;
+    said.push(m[0].trim());
+  }
+  return { rooms, ids: Array.from(new Set(ids)), spots, said: Array.from(new Set(said)) };
+}
+/** WHICH OF A FILM'S PLACES (its WHEREs, or a plan's places) THE THREAT LIVES IN — read off each label's head (its words before
+ *  the first comma: "the nurses' station, the corridor to room nine beyond" is the nurses' station). A label naming the
+ *  idea's own place (the basement) or its number (room NINE) is one; failing any, the labels naming most of the idea's
+ *  spots (her ROOM, the CORNER). Several may be: the hallway by the basement door and the basement both are. [] when none. */
+export function threatPlacesIn(labels: ReadonlyArray<string | null | undefined>, idea: unknown): string[] {
+  const w = threatWordsOf(idea);
+  const distinct: string[] = [];
+  for (const l of labels) { const x = one(l); if (x && !distinct.some((d) => d.toLowerCase() === x.toLowerCase())) distinct.push(x); }
+  const head = (l: string): string => (l.split(/[,;]|\s[—–-]\s/)[0] || "").trim();
+  const roomWords = w.rooms.flatMap((r) => [r, ...(SAME_ROOM_WORD[r] || [])]);
+  // (A ROOM OR A NUMBER IS MATCHED ON THE LABEL'S OWN PLACE — the repair pass, 2026-12-01: "the nurses' station opposite room
+  //  nine" named room nine, so a plan that ended back at the station — the reported fault — was read as ending where the threat
+  //  lives, and was never held; "the corridor outside room nine" is not her room either. What the label says it is NEAR goes —
+  //  except the threat room's own way in: "the upstairs hallway by the basement door" IS at the door the idea's threat is.)
+  const own = (l: string): string => {
+    const h = head(l);
+    const m = /\s+(?:opposite|outside|beside|across from|next to|near|facing|by|behind)\s([\s\S]*)$/i.exec(h);
+    if (!m) return h;
+    return roomWords.some((x) => wordIn(m[1], x)) && /(?<![\p{L}])(?:door|doorway|stairs?|steps|staircase|stairway|hatch|trapdoor|entrance)(?![\p{L}])/iu.test(m[1]) ? h : h.slice(0, m.index);
+  };
+  const strongWords = [...roomWords, ...w.ids];
+  const strong = distinct.filter((l) => strongWords.some((x) => wordIn(own(l), x)));
+  if (strong.length) return strong;
+  const count = (l: string): number => w.spots.filter((x) => wordIn(head(l), x)).length;
+  const best = Math.max(0, ...distinct.map(count));
+  if (best) return distinct.filter((l) => count(l) === best);
+  // (…and failing those, THE PLACE THE IDEA IS SET IN, by its own word — the writer lab, round 2: "a late-night radio host keeps
+  //  getting calls…" and "an empty shopping mall" name no room, number or spot, so their films' last scenes were told no "THE
+  //  THREAT LIVES HERE" and R4 was not held: the studio, the mall's concourse)
+  // (…read off the idea's TROUBLE, never its setup, and only for an idea whose trouble names no room or number of its own — the
+  //  repair pass, 2026-12-01: "Two night clerks at an old hotel: a guest keeps calling the front desk from a suite that has been
+  //  locked for years" had its HOTEL read as the threat's place, so a plan that ended in the locked suite was moved to the hotel
+  //  LOBBY in code, and R4 sent a good ending there: the owner's "back in the lobby", made by the check. threatWordsOf leaves the
+  //  setup out the same way.)
+  if (w.rooms.length || w.ids.length) return [];
+  const text = one(idea);
+  const colon = text.indexOf(":");
+  const setup = colon > 0 ? text.slice(0, colon) : "";
+  const rest = colon > 0 ? text.slice(colon + 1) : text;
+  const set = Object.keys(SETTING_WORDS).filter((k) => wordIn(rest, k) && !wordIn(setup, k)).flatMap((k) => SETTING_WORDS[k]);
+  return set.length ? distinct.filter((l) => set.some((x) => wordIn(head(l), x))) : [];
+}
+/** A place an idea may be SET in that no room of THREAT_ROOMS is — and the words its places are labelled by. */
+const SETTING_WORDS: Record<string, string[]> = {
+  radio: ["radio", "studio", "booth", "on air"], studio: ["studio", "booth"], mall: ["mall", "concourse", "atrium", "food court"],
+  store: ["store", "shop", "aisle"], supermarket: ["supermarket", "aisle", "store"], warehouse: ["warehouse"], hotel: ["hotel", "lobby"], motel: ["motel"],
+  museum: ["museum", "gallery", "exhibit"], factory: ["factory"], school: ["school", "classroom"], theatre: ["theatre", "theater", "stage", "auditorium"],
+  theater: ["theater", "theatre", "stage", "auditorium"], cinema: ["cinema", "auditorium"], gym: ["gym"], ship: ["ship", "deck"], subway: ["subway", "platform"],
+};
+const samePlace = (a: unknown, b: unknown): boolean => !!one(a) && one(a).toLowerCase() === one(b).toLowerCase();
+/** A place's label as the WRITER is shown it — to be copied letter for letter, so only a double quote goes (the apostrophe
+ *  of "the nurses' station" stays: these words reach no picture or clip). */
+const dq = (s: unknown): string => one(s).replace(/["“”]/g, "'");
+
+/* ---- THE PLAN ENDS WHERE THE THREAT LIVES ---- */
+
+/** THE PLAN'S OWN RULES, said so that its LAST scene can be where the threat lives. As planBrief words them a film of three
+ *  scenes in two places "comes BACK to a place it has been" and is "never in the same place two scenes in a row" — so its
+ *  last scene could only be where it began: the nurses' station, again. Said on the finished plan brief (film-length.ts →
+ *  planBrief stays word for word) of an acted film with the grammar's beats: a scene is so many SHOTS, not "spoken lines" (it
+ *  has silent beats, and a horror film's last shot has no line) — and, a horror film's (`threat`, the default), where it ends.
+ *  `scenes`/`places`: the plan's counts. */
+export function planEndsHere(written: string, o: { scenes: number; places: number; threat?: boolean; /** the plan is told ONE SCENE MAY HAVE ONE OF THE TWO ALONE (SOLO_PLAN): its "two scenes in a row are never in the same place" says the one exception (the writer lab, round 3) */ solo?: boolean } | null | undefined): string {
+  if (!o) return written;
+  if (o.solo) return soloMayShare(planEndsHere(written, { ...o, solo: false }));
+  const back = "The film comes BACK to a place it has been at least once (people go home; they return to where it happened) — and two scenes in a row are never in the same place.";
+  const own = "Each scene is in a place of its own.";
+  const aba = o.scenes === 3 && o.places === 2;
+  // (…and ONE PLACE IS ENOUGH for an idea that happens in one — the writer lab, round 2: a radio host's calls happen in one studio,
+  //  and "Each scene is in a place of its own" sent half of a 46-second film to a break room; the live film relabelled the same
+  //  studio "now lit only by the blinking console lights" to make it a second place, and its light jumped mid-call)
+  const shots = written
+    .replace(/(\d+(?: or \d+)?) spoken lines long\./, (_m, k: string) => `${k} shots long — most of them a spoken line, some silent.`)
+    .replace(PLACES_IDEAS_OWN, () => `${PLACES_IDEAS_OWN} ${ONE_PLACE_ENOUGH}`);
+  if (o.threat === false) return shots;
+  // (three scenes in two places: the threat's place holds two of them — scenes 1 and 3 when the idea has the two there from the
+  //  start, scenes 2 and 3 when they only come to it. "Scenes 1 and 3" alone, as it was, made a house whose basement door
+  //  stands open either open IN the basement — before its own event — or never go down: the writer lab, round 1)
+  return shots
+    .replace(back, () => `The film comes BACK to a place it has been — and the place it comes back to at the END is WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names): the LAST scene is set there.${aba ? " With three scenes in two places that place holds TWO of them: scenes 1 and 3 when the idea has the two there from the start (the film opens where the threat lives, goes away from it in scene 2, and comes back to it); scenes 2 and 3 when the idea has them COME to it (they reach it in scene 2 and are still there at the end — the one time two scenes in a row share a place). Otherwise" : ""} ${aba ? "two" : "Two"} scenes in a row are never in the same place.`)
+    .replace(own, () => "Each scene is in a place of its own — and the LAST scene's place is WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names).");
+}
+/** "Two scenes in a row are never in the same place" — with the one exception SOLO_PLAN makes. */
+export const SOLO_MAY_SHARE = " — but for the scene one of them is ALONE in, which may share its place with the scene right after it (ONE SCENE MAY HAVE ONE OF THE TWO ALONE, below).";
+const soloMayShare = (s: string): string => s.replace(/([Tt]wo scenes in a row are never in the same place)\./, (_m, said: string) => `${said}${SOLO_MAY_SHARE}`);
+/** The words of planBrief's "places" that ONE_PLACE_ENOUGH is said after (film-length.ts, word for word). */
+const PLACES_IDEAS_OWN = "never somewhere the idea does not go.";
+export const ONE_PLACE_ENOUGH = "ONE PLACE IS ENOUGH: when the WHOLE idea happens in one place (a radio studio, one car, a stuck lift), \"places\" has that ONE place and EVERY scene's \"where\" is it, letter for letter — never the same place again under another label, never a room the idea does not go to. The number of places above, and what is said below about going from place to place, are for an idea that moves.";
+/** …said to a horror film's plan with the grammar's beats: the figure the idea shows from the start is seen in scene 1. */
+export const PLAN_FIGURE_SEEN = "THE FIGURE IS SEEN IN SCENE 1 — when the idea shows its figure from the start (a patient in her bed, staring at the corner; a neighbour at his window), and not only as a voice or as somebody dead, scene 1's \"what\" says the two SEE it there — by its \"cast\" name, from far off, after the scene's first moment — doing what the idea says: it is the fact the film is about, not the scare. And the LAST scene's \"what\" says where it is seen at the end.";
+/** DOES THE PLAN END AWAY FROM THE THREAT? null when it ends where the threat lives, or when nothing says where that is.
+ *  `threat`: the place of the plan's own it should end in (the one the film was in last before its ending, where it set it
+ *  up); "" when no place of the plan is that place but the idea names one (`words`, the idea's own). */
+export function planEndsAway(plan: { parts?: ReadonlyArray<{ where?: string | null } | null> | null } | null | undefined, idea: unknown): { last: string; threat: string; words: string[] } | null {
+  const wheres = (plan?.parts || []).map((p) => one(p?.where));
+  if (wheres.length < 2 || !wheres[wheres.length - 1]) return null;
+  const last = wheres[wheres.length - 1];
+  const threat = threatPlacesIn(wheres, idea);
+  if (threat.some((t) => samePlace(t, last))) return null;
+  if (threat.length) return { last, threat: [...wheres.slice(0, -1)].reverse().find((x) => threat.some((t) => samePlace(t, x))) || threat[0], words: [] };
+  const w = threatWordsOf(idea);
+  return w.rooms.length || w.ids.length ? { last, threat: "", words: w.said.slice(0, 3) } : null;
+}
+/** …the one line the plan is asked again with. */
+export function planEndsAsk(away: { last: string; threat: string; words: ReadonlyArray<string> }, o: { scenes: number; places: number }): string {
+  const aba = o.scenes === 3 && o.places === 2;
+  return away.threat
+    ? `\nIMPORTANT — your last plan ended in "${dq(away.last)}", but the idea's threat lives in "${dq(away.threat)}". Write the plan again: the LAST scene's "where" is "${dq(away.threat)}", copied letter for letter${aba ? " — and so is scene 1's or scene 2's (three scenes, two places)" : ""} — with BOTH of the two there, and the film's last picture there.`
+    : `\nIMPORTANT — no scene of your last plan is set where the idea's threat lives (${away.words.map((x) => dq(x)).join("; ")}). Write the plan again: one of "places" IS that place, in the idea's own words, and the LAST scene is set there, with BOTH of the two.`;
+}
+/** …and when the plan still ends away: its last scene is set where the threat lives, in code (two scenes in a row in one place
+ *  is a film that stays there; a film that ends in the wrong room is the fault itself). Its "what" was written for the place it
+ *  had — "Back at the station they realise what she was staring at" handed to a scene set in room nine is the "back in the
+ *  lobby" fault written into the brief (the writer lab, round 1) — so it is said first, in the line itself, that all of it
+ *  happens HERE: the scene's writer is told "write it as its line of the plan says". */
+export function endsMoved<P extends { places: string[]; parts: Array<{ where: string; what: string }> }>(plan: P, threat: string): P {
+  const k = plan.parts.length;
+  const place = plan.places.find((p) => samePlace(p, threat)) || one(threat);
+  const was = one(plan.parts[k - 1]?.where);
+  // (…and the line's own words that set it in the place it had — "Back at the station they realise…" — are said HERE: told "ALL
+  //  of it happens HERE" and then "Back at the station", the scene was in room nine and at the station at once — the writer lab,
+  //  round 2: placeSaidHere)
+  const what = (p: { what: string }): string => (was && !samePlace(was, place) ? `NOT in "${dq(was)}" — ALL of it happens HERE, where the threat lives, with BOTH of the two here from the scene's first shot; whatever the rest of this line sets anywhere else happens here instead: ${placeSaidHere(p.what, was, place)}` : p.what);
+  return { ...plan, places: plan.places.some((p) => samePlace(p, place)) ? plan.places : [...plan.places, place], parts: plan.parts.map((p, i) => (i === k - 1 ? { ...p, where: place, what: what(p) } : p)) };
+}
+
+/** THE WORD A PLACE IS CALLED BY IN A SENTENCE — the last noun of its label's head, before any "on / in / at …" ("the nurses'
+ *  station on a dim hospital ward at night" → station; "the kitchen of a big old house" → kitchen). "" for none. */
+const LABEL_FILLER = new Set(["the", "a", "an", "dim", "dark", "old", "big", "small", "quiet", "empty", "cramped", "little", "night", "late", "same"]);
+export function placeWord(label: unknown): string {
+  const head = (one(label).split(/[,;]|\s[—–-]\s/)[0] || "").replace(/\s+(?:on|in|at|of|by|near|with|under|beside|behind|inside|outside|off|from|beyond|above|below|where)\s[\s\S]*$/i, "");
+  const words = head.split(/\s+/).map((w) => w.replace(/[^\p{L}]/gu, "").toLowerCase()).filter((w) => w.length >= 3 && !LABEL_FILLER.has(w));
+  return words[words.length - 1] || "";
+}
+/** A PLAN'S LINE, MOVED: what set it in the place it had ("Back at the station they realise…", "they run to the kitchen") is said
+ *  HERE ("Here they realise…"). A line that does not say that place comes back as it came. */
+// (…and `now`, the place it is moved TO — the writer lab, round 3: "they … look toward room nine" was handed, as it was, to a scene
+//  set IN room nine; a line written from the station looks at room nine from outside it. Said from inside: "around them, here".)
+export function placeSaidHere(what: unknown, was: unknown, now?: unknown): string {
+  const w = one(what), word = placeWord(was);
+  if (!w || !word) return w;
+  const at = new RegExp(`(?<![\\p{L}])(?:back\\s+)?(?:at|in|inside|into|to)\\s+(?:the|a|an|her|his|their)\\s+(?:[\\p{L}'’-]+\\s+){0,3}?${escRe(word)}(?:s|es)?(?![\\p{L}])`, "giu");
+  let out = w.replace(at, "here");
+  const there = placeWord(now);
+  if (there && there !== word) {
+    const toward = new RegExp(`(?<![\\p{L}])(?:toward|towards|over at|across at)\\s+(?:(?:the|a|an|her|his|their)\\s+)?(?:[\\p{L}'’-]+\\s+){0,3}?${escRe(there)}(?:s|es)?(?![\\p{L}'’])`, "giu");
+    const into = new RegExp(`(?<![\\p{L}])(?:back\\s+)?(?:at|in|inside|into|to|through)\\s+(?:(?:the|a|an|her|his|their)\\s+)?(?:[\\p{L}'’-]+\\s+){0,3}?${escRe(there)}(?:s|es)?(?![\\p{L}'’])`, "giu");
+    out = out.replace(toward, "around them, here").replace(into, "here");
+  }
+  return out.replace(/(^|[.!?]\s+)here\b/g, (_m, gap: string) => `${gap}Here`);
+}
+
+/* ---- WHAT THE SCENES BEFORE SHOWED ---- */
+
+/** THE FIGURE IN VIEW in a VISUAL: named, in a clause that does not say it is gone, its bed empty, where it lay, a photo of it
+ *  or a thing of hers ("the old patient's bed"). Clauses, not sentences: "In the dark corner of room nine, beyond the empty
+ *  bed, the old patient stands" shows her. */
+export function figureSeenIn(visual: unknown, figure: unknown): boolean {
+  const head = figureHead(figure);
+  if (!head || noFigure(figure)) return false;
+  const esc = escRe(head);
+  const named = new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?:['’]s|s)?(?![\\p{L}\\p{N}])`, "iu");
+  // (…a thing of hers with a word or two before it is hers too: "the old patient's EMPTY bed")
+  const hers = new RegExp(`(?<![\\p{L}\\p{N}])${esc}['’]s\\s+(?:[\\p{L}'’-]+\\s+){0,2}?(?:bed|room|door|chair|chart|name|file|pillow|window|house|note|things|corner|belongings|slippers|photo|bag|blanket|sheets|wristband|tray|cup|locker|curtain|side|place)(?![\\p{L}\\p{N}])`, "giu");
+  // WHAT SAYS SHE IS NOT THERE, whatever else the clause says: a photo of her, talk of her, a search for her, where SHE lay.
+  // (…the "where" one only when it is about HER — the repair pass, 2026-12-01: "the old patient stands in the far dark corner where
+  //  her bed used to be" was read as her gone, and a good last shot went back for a rewrite)
+  const away = new RegExp(`\\b(?:no sign|not there|last seen|photo(?:graph)?s? of|pictures? of|talk(?:s|ing)? about|remember(?:s|ing)?|imagin(?:e|es|ing))\\b|\\bwhere\\b[^,.;]{0,40}${esc}[^,.;]{0,30}\\b(?:was|lay|lies|sat|stood|had been|used to)\\b|\\b(?:search\\w*|look\\w*|hunt\\w*|call\\w*|ask\\w*)\\s+(?:[\\p{L}'’-]+\\s+){0,3}?(?:for|about)\\s+(?:[\\p{L}'’-]+\\s+){0,3}?${esc}`, "iu");
+  // WHAT SAYS SHE IS GONE — unless the same clause has HER there, doing something (standing, sitting, staring): "the old patient
+  // stands in the dark corner of the EMPTY room" and "the MISSING patient stands with her back to them" show her; "the empty bed of
+  // the missing patient" does not. (An idea about an empty bed and a missing patient is written in these very words: each of those
+  // endings was read as not showing her, and R3 sent a correct last shot back — the repair pass, 2026-12-01.)
+  const gone = /\b(?:empty|gone|missing|vanished|nowhere|absent|no longer|vacant)\b/i;
+  const there = new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?:['’]s)?\\s+(?:(?!(?:no|not|never|longer)\\b)[\\p{L}'’-]+\\s+){0,3}?(?:stands?|standing|sits?|sitting|lies|lying|crouch(?:es|ing)?|waits?|waiting|watch(?:es|ing)?|stares?|staring|turns?|turning|tilts?|tilting|faces?|facing|looms?|hovers?|leans?|leaning|peers?|peering|appears?|is there)(?![\\p{L}])`, "iu");
+  return one(visual).split(/(?<=[.!?;])\s+|,\s+|\s+[—–]\s+/).some((c) => { const w = c.replace(hers, " "); return named.test(w) && !away.test(w) && (!gone.test(w) || there.test(w)); });
+}
+const lineOfCaption = (caption: unknown): string => { const c = one(caption); if (wordless(c)) return ""; const m = /^[^:]{1,40}:\s*([\s\S]*)$/.exec(c); return (m ? m[1] : c).trim(); };
+/** ONE EARLIER SHOT, as a later scene of a long film is handed it: its line — or, with no line, what it SHOWS ("(no line —
+ *  insert: a red-digit clock on the station wall, reading 2:29)") — and, when its VISUAL shows the figure, that it does. */
+export function shotAsSaid(s: { caption?: string | null; beat?: string | null; thing?: string | null; reads?: string | null; visual?: string | null } | null | undefined, figure?: string | null): string {
+  if (!s) return "";
+  const seen = figure && figureSeenIn(s.visual, figure) ? ` [SEEN: ${noQuotes(clipEvent(s.visual, 160)).replace(/[\s.]+$/, "")}]` : "";
+  if (!wordless(s.caption)) return `${one(s.caption)}${seen}`;
+  const b = one(s.beat).toLowerCase();
+  const what = b === "insert" && one(s.thing) ? `${noQuotes(one(s.thing))}${readsOf(s.reads) ? `, reading ${readsOf(s.reads)}` : ""}` : noQuotes(clipEvent(s.visual, 160)).replace(/[\s.]+$/, "");
+  return what ? `(no line — ${BEATS.includes(b as Beat) ? b : "silent"}: ${what})${seen}` : "";
+}
+/** WHAT THE FILM SET UP, for the scene that pays it off: where the figure was SEEN, and each thing an insert showed (a motif
+ *  once, with what it read last). Four at most. */
+export function setUpOf(scenes: ReadonlyArray<{ visual?: string | null; beat?: string | null; thing?: string | null; reads?: string | null } | null | undefined>, figure?: string | null): string[] {
+  const out: string[] = [];
+  const fig = noFigure(figure) ? "" : one(figure);
+  const at = fig ? scenes.findIndex((s) => !!s && one(s.beat).toLowerCase() !== "insert" && figureSeenIn(s.visual, fig)) : -1;
+  if (at >= 0) out.push(`${noQuotes(fig)} was SEEN in shot ${at + 1}: ${noQuotes(clipEvent(scenes[at]?.visual, 150)).replace(/[\s.]+$/, "")}`);
+  const things = new Map<string, string>();
+  scenes.forEach((s, i) => {
+    if (!s || one(s.beat).toLowerCase() !== "insert" || !one(s.thing)) return;
+    const key = thingKey(s.thing);
+    const was = things.get(key);
+    things.set(key, `${was ? `${was.split(" (shot")[0]}` : noQuotes(one(s.thing))} (shot ${i + 1}${readsOf(s.reads) ? `, reading ${readsOf(s.reads)}` : ""})`);
+  });
+  for (const t of things.values()) out.push(`the insert of ${t}`);
+  return out.slice(0, 4);
+}
+/** THE SCENE THAT ENDS A LONG FILM, TOLD IN PLAIN WORDS where the threat lives, what its last two shots are, and what the
+ *  film set up for it to pay off. `threat`: the place the threat lives in, when this scene is set there (the plan is held
+ *  to it: planEndsAway); `figure`: the figure's name ("" with none); `none`: the plan cast nobody to fear (OWN_FIGURE's
+ *  "none" ending — it used to be told SEEN_AT_THE_END, "the thing this story has been circling", instead). */
+export function endsScene(o: { threat?: string | null; here?: string | null; figure?: string | null; none?: boolean; setUp?: ReadonlyArray<string> }): string {
+  const here = dq(o.here);
+  const threat = dq(o.threat);
+  const fig = noFigure(o.figure) ? "" : dq(o.figure);
+  const Fig = fig.charAt(0).toUpperCase() + fig.slice(1);
+  const set = (o.setUp || []).map((s) => one(s)).filter(Boolean);
+  return [
+    "THIS SCENE ENDS THE FILM — IN PLAIN WORDS:",
+    threat && samePlace(threat, here)
+      ? `· THE THREAT LIVES HERE, in "${threat}": this scene is set where the film's question lives. Its LAST TWO shots are here, with BOTH of the two in them.`
+      : `· Its LAST TWO shots are in "${here}", with BOTH of the two in them.`,
+    `· Every line in this scene that POINTS — "that corner", "behind you", "this door", "in here" — points at something IN "${here}", and its VISUAL shows it.`,
+    fig
+      ? `· THE LAST SHOT has NO line: its VISUAL SHOWS ${fig}, by that name — the answer to the film's question, seen — far from the two, in the dark part of this place, small and still; the two are there, afraid of it. The shot before it has the film's last line: it sets the ending and does not explain it. ${Fig} keeps the "cast" entry given above.`
+      : o.none
+      // (the film's last line is the shot before the last — THE LAST SHOT, ENDS_WHERE_IT_LIVES; "the shot before it is an
+      //  insert" stood here too, and no shot is both: the writer lab, round 1)
+      ? "· THIS FILM HAS NO FIGURE — nobody and nothing is shown that the idea did not have. Its LAST shot has NO line: the two, where they are, stopped dead by what they have FOUND or SEEN — that very thing IN the picture with them (the empty bed, the open door, the note in a hand). The shot before it has the film's last line: it sets the ending and does not explain it. Where that thing is first found, it is SEEN in an \"insert\" of its own — never only talked about."
+      : "· THE LAST SHOT has NO line: it is the answer to the film's question, seen.",
+    set.length ? `· WHAT THE FILM SET UP — this scene pays it off: ${set.join("; ")}.` : "",
+  ].filter(Boolean).join("\n");
+}
+
+/* ---- WHAT EVERY OTHER SCENE OF A LONG FILM IS TOLD (the writer lab, round 3, 2026-12-01) ----
+ * The scene that ENDS a long horror film was the only one told that a line points only at what is in its own place
+ * (ENDS_WHERE_IT_LIVES, endsScene) — and the reported nurse film's "That's her corner, the one she never stopped looking at" was
+ * said at the nurses' station, in a scene that was told nothing of it. Nor was any scene told THE IDEA IS THE STORY: the plan
+ * was, and each scene had the idea only as a quotation. */
+
+/** A LINE POINTS ONLY AT WHAT IS HERE — said to a scene of a long horror film that does not end it. `away`: the place the idea's
+ *  threat lives, when this scene is set somewhere else; "" — the rule in general words (this scene is there, or nothing says
+ *  where that is). Held in code on the joined script (heldFaults → R5, POINTS_AT). */
+export function pointsOnlyHere(away?: string | null): string {
+  const there = dq(away);
+  return there
+    ? `A LINE POINTS ONLY AT WHAT IS HERE — this scene is NOT set where the idea's threat lives ("${there}"). So no line in it says "that corner", "this door" or "that door", "behind you", "in here", "down here" or "that's her corner": what is in another place is called by its name (the room, the bed, the door it is), never pointed at as if it were in view.`
+    : "A LINE POINTS ONLY AT WHAT IS HERE — \"behind you\", \"that corner\", \"this door\", \"in here\" are said only in the place where that very corner or door IS, and that shot's VISUAL shows it; what is in another place is called by its name, never pointed at as if it were in view.";
+}
+/** THE IDEA IS THE STORY, for ONE SCENE of a long film (premise-rules.ts → PREMISE_WINS is its plan's): its events are real, in
+ *  order, in the scene the plan gives them; its threat stays what it named. `plain`: a genre that is not a frightening one (no
+ *  "threat" in its words — premise-rules.ts → frightens). */
+export const ideaInThisScene = (plain?: boolean): string =>
+  `THE IDEA IS THE STORY — in this scene too. Every event the idea names happens FOR REAL, in the idea's order, in the scene the plan gives it — never as a figure of speech, never left out, never swapped for another — and when this scene's line of the plan has one of them, it is SEEN happening here (the time the idea names, on a clock; a bed found empty; a door found standing open; a thing found where the idea puts it). ${plain ? "Whatever the idea says the trouble is, it is exactly that" : "Whatever the idea says the threat is, it is exactly that — never anything it did not name"}, and nothing the idea says is made untrue (what it says is empty stays empty; somebody it sends away stays away).`;
+
+/* ---- THE WHOLE SCRIPT, HELD (R2–R5) ---- */
+
+export type HeldRule = "R2" | "R3" | "R4" | "R5";
+export type HeldFault = { rule: HeldRule; shots: number[]; why: string };
+export type HeldScene = { visual?: string | null; caption?: string | null; where?: string | null; beat?: string | null; solo?: unknown; thing?: string | null; tone?: string | null };
+/** A line that POINTS at a corner, a door, "here" — said only where that very corner or door is (ENDS_WHERE_IT_LIVES). */
+// ("in here" and "this door" are not in it — the repair pass, 2026-12-01: they always mean the speaker's OWN place, so "It's
+//  freezing in here" and "Did you lock this door" said in the kitchen about the kitchen were held as pointing away, and two good
+//  lines went back for a paid rewrite)
+export const POINTS_AT = /\b(?:this|that) corner\b|\bbehind you\b|\bthat door\b|\bdown here\b|\b(?:that|this)(?:['’]s| is)\s+(?:her|his|their|the)\s+(?:corner|door|room|bed)\b/i;
+/** Every shot's place, a WHERE left blank being the place before it (the engine reads it so). */
+const placesOf = (scenes: ReadonlyArray<HeldScene | null | undefined>): string[] => {
+  const out: string[] = [];
+  scenes.forEach((s, i) => { out[i] = one(s?.where).toLowerCase() || (i ? out[i - 1] : ""); });
+  return out;
+};
+const shots = (from: number, to: number): number[] => Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k);
+/** WHAT IS STILL WRONG WITH A HORROR SCRIPT, as it will be watched — whichever way it was written:
+ *   R2 (`early`: the story's own figure the idea SHOWS from the start — figureFromStart — a film of FIGURE_EARLY_SHOTS or more) — the figure is SEEN, in a shot that is not an
+ *      insert, nobody's alone and not the first of its place, in the first third; and NOT in shot 1. Rewritten: the first
+ *      `region` shots (the first third, or the first scene of a long film when that is shorter);
+ *   R3 — the last shot has no line; with a figure (`shows`), its VISUAL shows it. Rewritten: the last two;
+ *   R4 (`threat`: the places the threat lives in) — the last two shots are there. Rewritten: the last two;
+ *   R5 — no line that points ("that corner", "behind you", "down here") outside the threat's places. Rewritten: those.
+ *  R4 and R5 are not checked when nothing says where the threat lives, or the film has one place. [] when all hold. */
+export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefined>; figure?: string | null; early?: boolean; shows?: boolean; threat?: ReadonlyArray<string | null | undefined>; region?: number }): HeldFault[] {
+  const s = o.scenes;
+  const n = s.length;
+  const out: HeldFault[] = [];
+  if (!n) return out;
+  const fig = noFigure(o.figure) ? "" : one(o.figure);
+  const wh = placesOf(s);
+  const beat = (i: number): string => one(s[i]?.beat).toLowerCase();
+  if (o.early && fig && n >= FIGURE_EARLY_SHOTS) {
+    const third = Math.min(n, Math.max(2, Math.ceil(n / 3)));
+    const region = Math.max(2, Math.min(third, Math.round(Number(o.region) || third)));
+    const shown = (i: number): boolean => beat(i) !== "insert" && figureSeenIn(s[i]?.visual, fig);
+    const ok = shots(1, third).some((i) => shown(i) && wh.indexOf(wh[i]) !== i && !nameKey(s[i]?.solo));
+    if (shown(0) || !ok) out.push({ rule: "R2", shots: shots(0, region), why: shown(0) ? `${fig} is in shot 1 — the place's picture is drawn from it, and the figure would stand in every shot there` : `${fig} is not SEEN in ${third === 2 ? "shot 2" : `any of shots 2 to ${third}`} — only talked about` });
+  }
+  const last = n - 1;
+  const spoken = lineOfCaption(s[last]?.caption);
+  const unseen = !!fig && o.shows !== false && !figureSeenIn(s[last]?.visual, fig);
+  if (spoken || unseen) out.push({ rule: "R3", shots: shots(Math.max(0, n - 2), n), why: [spoken ? `the last shot has a spoken line ("${noQuotes(spoken).slice(0, 80)}")` : "", unseen ? `the last shot does not show ${fig}` : ""].filter(Boolean).join("; and ") });
+  const threat = (o.threat || []).map((t) => one(t).toLowerCase()).filter(Boolean);
+  if (threat.length && new Set(wh.filter(Boolean)).size > 1) {
+    const end = shots(Math.max(0, n - 2), n);
+    const away = end.filter((i) => !threat.includes(wh[i]));
+    if (away.length) out.push({ rule: "R4", shots: end, why: `shot${away.length > 1 ? "s" : ""} ${away.map((i) => i + 1).join(" and ")} ${away.length > 1 ? "are" : "is"} in "${one(s[away[0]]?.where) || wh[away[0]]}"${wh[away[away.length - 1]] === wh[0] ? " — back where the film began" : ""}, not where the threat lives` });
+    // (a pointing line in the last two shots of an ending in the wrong place is R4's: those shots move to where it points)
+    const pointing = shots(0, n).filter((i) => POINTS_AT.test(lineOfCaption(s[i]?.caption)) && !threat.includes(wh[i]) && !(away.length && end.includes(i)));
+    if (pointing.length) out.push({ rule: "R5", shots: pointing, why: pointing.map((i) => `shot ${i + 1} says "${(POINTS_AT.exec(lineOfCaption(s[i]?.caption)) || [""])[0]}" in "${one(s[i]?.where) || wh[i]}"`).join("; ") });
+  }
+  return out;
+}
+/** Which of the threat's places the ending is moved to: the one the film was in last before its last two shots (where it set
+ *  the ending up), else the first. "" when there is none. */
+export function threatPlaceFor(scenes: ReadonlyArray<HeldScene | null | undefined>, threat: ReadonlyArray<string | null | undefined>): string {
+  const own = threat.map((t) => one(t)).filter(Boolean);
+  for (let i = scenes.length - 3; i >= 0; i--) { const hit = own.find((t) => samePlace(t, scenes[i]?.where)); if (hit) return one(scenes[i]?.where); }
+  return own[0] || "";
+}
+/** THE ONE ASK that sends the shots that must change back to the writer — the whole script shown, what is wrong said
+ *  plainly, ONLY those shots rewritten (the way a line too long is sent back once: dialogue-fit.ts). `place`: the threat's
+ *  WHERE, letter for letter, for an ending in the wrong place. `shots`: the shots asked for (0-based). */
+export function heldAsk(o: { idea: unknown; figure?: string | null; entry?: string | null; two: ReadonlyArray<string>; scenes: ReadonlyArray<HeldScene & { thing?: string | null; reads?: string | null }>; faults: ReadonlyArray<HeldFault>; place?: string | null; none?: boolean; /** the places the threat lives in (heldFaults' `threat`): the early shots rewritten for R2 are told a line points only there (the writer lab, round 3) */ threat?: ReadonlyArray<string | null | undefined> }): { ask: string; shots: number[] } {
+  const n = o.scenes.length;
+  const fig = noFigure(o.figure) ? "" : dq(o.figure);
+  const [a, b] = [one(o.two[0]) || "the first of the two", one(o.two[1]) || "the second"];
+  const place = dq(o.place);
+  const asked = Array.from(new Set(o.faults.flatMap((f) => f.shots))).filter((i) => i >= 0 && i < n).sort((x, y) => x - y);
+  const list = asked.map((i) => i + 1).join(", ");
+  const sheet = o.scenes.map((s, i) => `${i + 1}. WHERE: ${one(s.where) || "(the same place)"} | BEAT: ${one(s.beat) || "-"}${one(s.thing) ? ` | THING: ${one(s.thing)}${readsOf(s.reads) ? ` (reads ${readsOf(s.reads)})` : ""}` : ""} | CAPTION: ${one(s.caption) || "(no line)"} | VISUAL: ${one(s.visual)}`).join("\n");
+  const where = (i: number): string => dq(o.scenes[i]?.where) || "the same place";
+  const r4 = o.faults.find((f) => f.rule === "R4");
+  const endPlace = r4 && place ? `"${place}"` : `"${where(n - 1)}"`;
+  const said: string[] = [];
+  for (const f of o.faults) {
+    if (f.rule === "R2") {
+      const r = f.shots.length;
+      // (…and what those shots may point at: the rewrite meant to show the patient from the nurses' station was told nothing of
+      //  R5, so a station line about "her corner" could come back in it — and the region, failing R5, was dropped with the
+      //  patient still unseen. The writer lab, round 3.)
+      const threatAt = (o.threat || []).map((t) => one(t)).filter(Boolean);
+      const wh = placesOf(o.scenes);
+      const away = threatAt.length ? f.shots.filter((i) => !threatAt.some((t) => t.toLowerCase() === wh[i])) : f.shots;
+      const points = away.length
+        ? ` And no line in ${away.length === f.shots.length ? `shots 1 to ${r}` : `shot${away.length > 1 ? "s" : ""} ${away.map((i) => i + 1).join(", ")}`} POINTS — "that corner", "behind you", "that door", "in here", "down here", "that's her corner"${threatAt.length ? `: ${away.length > 1 ? "they are" : "it is"} not set where the threat lives ("${dq(threatAt[0])}")` : " — at what is not in its own picture"}; from there ${fig} and what is in another place are called by name, never pointed at.`
+        : "";
+      // (…and its inserts stay: the scenes after them were written on them — takeHeld keeps them whatever comes back)
+      const inserts = f.shots.filter((i) => one(o.scenes[i]?.beat).toLowerCase() === "insert" && !!one(o.scenes[i]?.thing));
+      const keepInserts = inserts.length ? ` Every "insert" in these shots (shot${inserts.length > 1 ? "s" : ""} ${inserts.map((i) => i + 1).join(", ")}) stays exactly as it is — the same THING, the same reading: the film comes back to it later.` : "";
+      said.push(`· THE FIGURE IS NEVER SEEN EARLY — ${f.why}. A fact only talked about was never in the film. REWRITE shots 1 to ${r} so that exactly ONE of them — never shot 1, never the first shot in its WHERE — SHOWS ${fig} the way the idea has ${fig} at the start, doing what the idea says, SEEN BY THE TWO from where they stand: that VISUAL names ${a} and ${b} AND ${fig}, by exactly that name, far from the two (through the open door, across the room), small in the frame. It keeps its WHERE, has no "solo", and is a "hold" (CAPTION "", "secs" 6 to 9) or a shot with a line — never an "insert" or a "react". No other of shots 1 to ${r} shows ${fig}.${keepInserts}${points}`);
+    } else if (f.rule === "R3") {
+      said.push(fig
+        ? `· THE ENDING IS NOT SEEN — ${f.why}. A horror film ends on what is SEEN. Shot ${n} has NO line (CAPTION "", no "tone"): its VISUAL is the answer to the film's question, seen — ${fig}, by that name, in the DARK part of ${endPlace}, FAR from the two, small and still; ONE slow thing (an eye turns to them, the head tilts — never coming nearer, never reaching); ${a} and ${b} are there, afraid — nobody smiles. Shot ${n - 1} has the film's LAST line: it sets the ending, never explains it, and points only at what is in ${endPlace}.`
+        : o.none
+        ? `· THE ENDING IS SAID, NOT SEEN — ${f.why}. Shot ${n} has NO line (CAPTION "", no "tone"): ${a} and ${b}, where they are, stopped dead by what they have FOUND or SEEN — and the film's last words are shot ${n - 1}'s.`
+        : `· THE ENDING IS SAID, NOT SEEN — ${f.why}. Shot ${n} has NO line (CAPTION "", no "tone"): its VISUAL is what the two SEE at the end. The film's last words are shot ${n - 1}'s.`);
+    } else if (f.rule === "R4") {
+      said.push(`· THE ENDING IS IN THE WRONG PLACE — ${f.why}: the threat lives in "${place}". Set shots ${n - 1} and ${n} THERE — their WHERE becomes exactly "${place}" — with ${a} AND ${b} there in both: shot ${n - 1}'s VISUAL has them already there, at the very thing the film has circled (the corner, the bed, the door), the same place the film showed before.`);
+    } else {
+      said.push(`· A LINE POINTS AT WHAT IS NOT THERE — ${f.why}: rewrite ${f.shots.length > 1 ? "each such line" : "that line"} so that what it points at is in the place it is said and in its picture — or so it points at nothing. Its shot keeps its WHERE.`);
+    }
+  }
+  const ask = `This is a ${n}-shot horror short film, shot by shot. Its idea: ${noQuotes(one(o.idea)).slice(0, 400)}\n${sheet}\n` +
+    `${fig && one(o.entry) ? `The film's figure is ${fig} (${noQuotes(one(o.entry)).slice(0, 220)}).\n` : ""}` +
+    `WHAT IS WRONG, and what to do:\n${said.join("\n")}\n` +
+    `REWRITE ONLY shots ${list}. KEEP everything else: the same story, in the same order; every line keeps its speaker (${a} or ${b}) and stays about as long; a rewritten shot keeps its WHERE unless it is told otherwise above. Nobody new, nothing new set up. No VISUAL has a quotation mark, and nobody talks in a shot with no line.\n` +
+    `Return "scenes": exactly ${asked.length} objects, one for each of shots ${list}, in that order, each with "shot" (its number), "visual", "caption" ("NAME: the line", or "" for no line) and "beat" ("hold", "insert", "react", "move", "two", "single" or "over"; "" for the last shot) — and, where the shot has them, "secs", "thing", "reads", "who", "feel", "tone".`;
+  return { ask, shots: asked };
+}
+/** …AND WHAT COMES BACK, HELD — region by region: the first third (R2), the ending (R3, R4: the last two shots), the lines
+ *  that pointed away (R5). A region comes in only when its own rules then pass and nothing that passed before now fails
+ *  (`check` = heldFaults with the film's own options); the ending first. Each answered shot keeps whatever the answer did not
+ *  give, keeps its WHERE (the ending's shots move to `place` when the ending was in the wrong place), has a line by one of
+ *  the film's own `speakers` or none; the ending's shots are nobody's alone. Anything else: the script as written, and
+ *  `still` says what is still wrong. */
+export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: unknown, o: { faults: ReadonlyArray<HeldFault>; speakers: ReadonlyArray<string | null | undefined>; place?: string | null; check: (s: T[]) => HeldFault[] }): { scenes: T[]; fixed: HeldRule[]; still: HeldRule[]; why: string } {
+  const n = scenes.length;
+  const rules = Array.from(new Set(o.faults.map((f) => f.rule)));
+  const keep = (why: string) => ({ scenes: scenes.slice(), fixed: [] as HeldRule[], still: rules, why });
+  const asked = Array.from(new Set(o.faults.flatMap((f) => f.shots))).filter((i) => i >= 0 && i < n).sort((x, y) => x - y);
+  if (!Array.isArray(back)) return keep("no shots came back");
+  const got = new Map<number, Record<string, unknown>>();
+  for (const r of back) { const x = r as Record<string, unknown> | null; const i = Math.round(Number(x?.shot)) - 1; if (x && typeof x === "object" && asked.includes(i) && !got.has(i)) got.set(i, x); }
+  if (got.size < asked.length && back.length === asked.length) asked.forEach((i, k) => { const x = back[k] as Record<string, unknown> | null; if (x && typeof x === "object") got.set(i, x); });
+  if (asked.some((i) => !got.has(i))) return keep(`it came back with ${got.size} of the ${asked.length} shots asked for`);
+  const own = o.speakers.map((s) => nameKey(s)).filter(Boolean);
+  const str = (v: unknown): string | undefined => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : undefined);
+  const r4 = o.faults.find((f) => f.rule === "R4");
+  const ending = new Set(o.faults.filter((f) => f.rule === "R3" || f.rule === "R4").flatMap((f) => f.shots));
+  const made = new Map<number, T>();
+  for (const i of asked) {
+    const r = got.get(i)!;
+    // (AN INSERT BEFORE THE ENDING STAYS AS IT WAS — the repair pass, 2026-12-01: an R2 answer turned a thirteen-shot film's shot 4,
+    //  "a red-digit clock on the station wall" reading 2:29, into the early look, and it was taken — the later scene that showed
+    //  the same clock at 2:31, handed that setup, was left paying off nothing. Taken only as the same insert: its thing, its reading.)
+    const was = scenes[i] as HeldScene & { reads?: string | null };
+    if (!ending.has(i) && one(was.beat).toLowerCase() === "insert" && one(was.thing)
+      && !(one(str(r.beat)).toLowerCase() === "insert" && thingKey(r.thing) === thingKey(was.thing) && readsOf(r.reads) === readsOf(was.reads))) {
+      made.set(i, scenes[i]);
+      continue;
+    }
+    const visual = str(r.visual);
+    if (!visual) return keep(`shot ${i + 1} came back without a VISUAL`);
+    const caption = str(r.caption) ?? "";
+    const silent = wordless(caption);
+    if (!silent) {
+      const who = nameKey((/^\s*([^:]{1,40}):/.exec(caption) || [])[1]);
+      if (!who || (own.length && !own.includes(who))) return keep(`shot ${i + 1}'s line is not one of the film's own people's`);
+    }
+    const { beat: _b, secs: _s, thing: _t, reads: _r, who: _w, ...rest } = scenes[i] as Record<string, unknown>;
+    const out: Record<string, unknown> = {
+      ...rest, visual, caption: silent ? "" : caption,
+      ...(str(r.beat) ? { beat: str(r.beat) } : {}), ...(Number(r.secs) > 0 ? { secs: Number(r.secs) } : {}),
+      ...(str(r.thing) ? { thing: str(r.thing) } : {}), ...(str(r.reads) ? { reads: str(r.reads) } : {}), ...(Array.isArray(r.who) ? { who: r.who } : {}),
+      ...(str(r.feel) ? { feel: str(r.feel) } : {}), ...(str(r.tone) ? { tone: str(r.tone) } : {}),
+    };
+    if (silent) delete out.tone;
+    if (ending.has(i)) delete out.solo;
+    if (r4 && r4.shots.includes(i) && one(o.place)) out.where = one(o.place);
+    made.set(i, out as unknown as T);
+  }
+  const regions: Array<{ rules: HeldRule[]; at: number[] }> = [
+    { rules: rules.filter((r) => r === "R3" || r === "R4"), at: asked.filter((i) => ending.has(i)) },
+    { rules: rules.filter((r) => r === "R2"), at: o.faults.filter((f) => f.rule === "R2").flatMap((f) => f.shots).filter((i) => !ending.has(i)) },
+    { rules: rules.filter((r) => r === "R5"), at: o.faults.filter((f) => f.rule === "R5").flatMap((f) => f.shots).filter((i) => !ending.has(i)) },
+  ].filter((g) => g.rules.length && g.at.length);
+  const apply = (at: ReadonlySet<number>): T[] => scenes.map((s, i) => (at.has(i) ? made.get(i)! : s));
+  const fails = (s: T[]): Set<HeldRule> => new Set(o.check(s).map((f) => f.rule));
+  const before = new Set(rules);
+  const holds = (s: T[], want: ReadonlyArray<HeldRule>): boolean => { const after = fails(s); return want.every((r) => !after.has(r)) && [...after].every((r) => before.has(r)); };
+  // (all of it, when it all holds)
+  const whole = apply(new Set(asked));
+  if (holds(whole, rules)) return { scenes: whole, fixed: rules, still: [], why: "" };
+  // (else region by region — the ending first; a region comes in only on top of what already came in, and holds with it)
+  const took = new Set<number>();
+  const fixed: HeldRule[] = [];
+  const notes: string[] = [];
+  for (const g of regions) {
+    const at = new Set([...took, ...g.at]);
+    if (holds(apply(at), [...fixed, ...g.rules])) { g.at.forEach((i) => took.add(i)); fixed.push(...g.rules); }
+    else notes.push(`${g.rules.join("/")}: ${[...fails(apply(new Set(g.at)))].filter((r) => g.rules.includes(r)).join(", ") || "it broke what held"} still wrong in the rewrite`);
+  }
+  if (!took.size) return keep(notes.join("; ") || "the rewrite does not hold");
+  const now = apply(took);
+  return { scenes: now, fixed, still: [...fails(now)], why: notes.join("; ") };
 }

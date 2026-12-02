@@ -494,7 +494,10 @@ test("A LONG ACTED FILM'S OWN THREAT, cast by its plan, is handed to each part a
   const eng = engine();
   // (…and since 2026-11-26 every other acted genre's FIGURE — the third entry, said apart the same way: acted-figure.test.ts)
   assert.ok(eng.includes("const figurePlan = !narrated && figureGenre(tmpl.key) && one!.plan.cast.length > 2;"));
-  assert.ok(eng.includes("const thing = !narrated && one!.plan.cast.length > 2 ? (figurePlan ? { entry: one!.plan.cast[2] } : storyThreat({ cast: one!.plan.cast })) : null;"));
+  // (…and a horror film's OWN figure, with the grammar, by the rule the treatment's figure is read by — "the old patient in
+  //  bed nine" is no figure word, and storyThreat handed her to every scene as one of THE TWO: acted-grammar.ts → figureEntryOf)
+  assert.ok(eng.includes("const thing = !narrated && one!.plan.cast.length > 2 ? (figurePlan ? { entry: one!.plan.cast[2] } : ownThing ? { entry: ownThing } : storyThreat({ cast: one!.plan.cast })) : null;"));
+  assert.ok(eng.includes("const ownThing = !narrated && tmpl.key === \"horror\" && grammar.restraint && !actedThreat && one!.plan.cast.length > 2 ? planFigureEntry(one!.plan) : \"\";"));
   assert.ok(eng.includes("const two = thing ? one!.plan.cast.filter((e) => e !== thing.entry).join(\"; \") : chosen;"));
   assert.ok(eng.includes("`\\nTHE TWO who carry the whole film are already chosen — ${two}. Return them as \"cast\" exactly as they are here.${thing ? figurePlan ? ` After them \"cast\" has the film's own figure, also exactly as it is here: ${thing.entry} — they are NOT one of the two, they never speak, and they are in a VISUAL only where the rules below put them.` : ` After them \"cast\" has the film's own threat, also exactly as it is here: ${thing.entry} — it is NOT one of the two, it never speaks, and it is in a VISUAL only where the rules below put it.` : \"\"} Every shot's VISUAL has these same two in it,"));
 });
@@ -534,8 +537,12 @@ test("THE WRITER IN PARTS: a long film is planned, then written a part at a time
   assert.ok(eng.includes("try { plan = takePlan(JSON.parse(raw), { way, parts: partSizes.length }); } catch { plan = null; }"));
   assert.ok(eng.includes("if (!plan) throw new Error(`[film] a ${scenes}-${narrated ? \"scene story\" : \"shot film\"} could not be planned in ${partSizes.length} parts`);"));
   // each part told the plan, where it stands, and EVERY line the parts before it wrote
-  assert.ok(eng.includes("const ask = promptFor(n, cams, { plan: planned, index: j, said: spans.map(([a, b]) => all.slice(a, b).map((s) => s.caption || \"\").filter(Boolean)), ...(first ? { seenAs: first.visual } : {}) });"));
-  assert.ok(eng.includes("type PartOf = { plan: FilmPlan; index: number; /** the lines already written, part by part */ said: string[][]; seenAs?: string };"));
+  // (…with the grammar's beats, EVERY SHOT — its line, or what a shot with no line shows — and the scene that ends a horror
+  //  film told where the threat lives and what was set up: acted-grammar.ts → shotAsSaid, setUpOf, endsScene)
+  // (…and, the writer lab, round 3, a horror scene that does not end the film is told where the threat lives when it is elsewhere)
+  assert.ok(eng.includes("const ask = promptFor(n, cams, { plan: planned, index: j, said: spans.map(([a, b]) => all.slice(a, b).map((s) => (shotsHanded ? shotAsSaid(s, planFigure) : s.caption || \"\")).filter(Boolean)), ...(first ? { seenAs: first.visual } : {}), ...(threatHere ? { threat: threatHere } : {}), ...(endsHere ? { setUp: setUpOf(all, planFigure) } : {}), ...(threatAway ? { away: threatAway } : {}) });"));
+  assert.ok(eng.includes("const shotsHanded = acted && grammar.beats;"), "ACTED_GRAMMAR=off: the lines alone, as before");
+  assert.ok(eng.includes("type PartOf = { plan: FilmPlan; index: number; /** the lines already written, part by part */ said: string[][]; seenAs?: string; "));
   // an acted scene is in the ONE place its plan gave it — the same words every time the film is there
   assert.ok(eng.includes("all.push(...got.map((s) => (narrated ? s : { ...s, where: planned.parts[j].where })));"));
   // a film short enough for one answer is written by the brief exactly as it was

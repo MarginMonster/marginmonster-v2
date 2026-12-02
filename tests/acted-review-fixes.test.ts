@@ -11,7 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { digitalRead, namedFigure, soloPlaces } from "../app/lib/acted-grammar.ts";
+import { digitalRead, figureEntryOf, namedFigure, soloPlaces } from "../app/lib/acted-grammar.ts";
 import { REVEAL_FAR_FACES, REVEAL_FAR_SAME, REVEAL_FAR_WHERE, REVEAL_PICTURE_MAX, SEATED_NOTE, STANDS_NOTE, postureNote, revealPicture, storyIsLow, storyOnGround } from "../app/lib/acted-staging.ts";
 import { storySize } from "../app/lib/film-length.ts";
 
@@ -83,13 +83,19 @@ test("a film for small children is told its size with no scare in the words", ()
   assert.ok(storySize(4).includes("the punch line, the scare"), "every other film: as it was");
   assert.ok(storySize(13, { small: true, long: true }).includes("The PLAN carries this"));
   const eng = read("app/lib/film-engine.server.ts");
-  assert.ok(eng.includes("if (tmpl.childSafe) return reviewBrief({ size: part === \"plan\" || !part ? storySize(filmShots, { small: true, long: part === \"plan\" }) : \"\", names: part !== \"plan\" });"));
+  // (…and each SCENE of a long one its scene's size, in the same words with no scare — film-length.ts → sceneSize, the writer lab, round 3)
+  assert.ok(eng.includes("if (tmpl.childSafe) return reviewBrief({ size: part === \"plan\" || !part ? storySize(filmShots, { small: true, long: part === \"plan\" }) : sizeOfScene(part, true), names: part !== \"plan\" });"));
 });
 
 test("the writer is told one may go off alone only in a film the engine films that way; a chosen person is never the figure", () => {
   const eng = read("app/lib/film-engine.server.ts");
   assert.ok(eng.includes("const twoOnly = grammarPeople.length <= 2 && !actedThreat && !picked.some((c) => c.kind === \"monster\" || c.kind === \"cartoon\");"));
-  assert.ok(eng.includes("const thirdName = headOf((cast || []).filter((e, k) => (chosenKeys.length > 2 || k >= 2) && !chosenKeys.includes(firstWord(headOf(e))))[0]);"));
+  // (the rule — after the two; with more than two chosen, the first that is none of them; never an animal — is one function
+  //  since 2026-12-01, read the same way by a long film's scenes and its held ending: acted-grammar.ts → figureEntryOf)
+  // (…an animal only when the idea fears it and the last shot shows it: the repair pass, 2026-12-01)
+  assert.ok(eng.includes("const thirdName = headOf(figureEntryOf(cast || [], castChosen.map((c) => c.name), { ending: list[list.length - 1]?.visual, idea: topic }));"));
+  assert.equal(figureEntryOf(["OMAR, a night porter", "VALENTINA, a nurse", "RAJ, a doctor", "the old patient in bed nine, a thin woman"], ["OMAR", "VALENTINA", "RAJ"]), "the old patient in bed nine, a thin woman");
+  assert.equal(figureEntryOf(["OMAR, a night porter", "VALENTINA, a nurse", "RAJ, a doctor"], ["OMAR", "VALENTINA", "RAJ"]), "", "nobody the maker chose");
   // the engine's side of the same: nobody the maker chose is the story's own figure
   const cast = ["OMAR, a night porter", "VALENTINA, a nurse", "RAJ, a doctor", "the old patient in bed nine, a thin woman in a hospital gown"];
   assert.equal(namedFigure({ figure: "RAJ", cast, speakers: ["OMAR", "VALENTINA", "RAJ"] }), null);

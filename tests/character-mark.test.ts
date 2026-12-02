@@ -351,7 +351,8 @@ test("wiring that cannot run here (no writer, no picture model locally) — pinn
   assert.ok(fn.includes("    ideaLine +\n    // EVERY CHARACTER IS OUR OWN"));
   assert.ok(fn.includes("    castLine +\n    threatBrief +\n    // WHAT THEY ALWAYS HAVE, and their moves (character-mark.ts → markWriter): a told story only\n    markBrief +\n"), "whole: right after the cast and the threat");
   assert.ok(fn.includes("      ideaLine +\n      // (every character our own") && fn.includes("      castLine +\n      threatBrief +\n      markBrief +\n      `\\n${AGES_FIT_RELATION}` +"), "the plan");
-  assert.ok(fn.includes("seenAs: one!.seenAs }) +\n    // (every part is told") && fn.includes("    partCast +\n    partThreat +\n    markBrief +\n"), "each part");
+  // (…the part's brief told, since 2026-12-01, that the scenes before it are handed whole — every shot, with the grammar's beats)
+  assert.ok(fn.includes("seenAs: one!.seenAs, ...(acted && grammar.beats ? { shown: true } : {}) }) +\n    // (every part is told") && fn.includes("    partCast +\n    partThreat +\n    markBrief +\n"), "each part");
   // the answer: the cast normalised; a chosen face keeps only its card's; a move only where somebody has one; the scrub
   // (…a tag the writer wrote anyway, outside a drawn story, is taken off — a chosen face's card's goes back on below)
   assert.ok(fn.includes("const cast = Array.isArray(parsed.cast) ? parsed.cast.filter((c) => typeof c === \"string\" && c.trim()).slice(0, 5).map((e) => (narrated ? normalizeCastEntry(inventMarks ? e : setMarkIn(e, null), markFmt, 400, keepNames) : e)) : undefined;"));

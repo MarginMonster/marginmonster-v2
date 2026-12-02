@@ -361,8 +361,12 @@ test("F: the engine films such a shot as a SIGHTING — her own portrait drawn f
   const eng = read("app/lib/film-engine.server.ts");
   const at = eng.indexOf("const seen = figureShownEarly({ visuals: list.map((s) => s.visual), figure: fig, beats: beatsSaid });");
   assert.ok(at > 0 && at < eng.indexOf("const held = tidyBeats(list,"));
-  assert.ok(eng.includes("if (acted && grammar.restraint && grammar.beats && !actedThreat && !inParts && list.length >= FIGURE_EARLY_SHOTS && typeof parsed.figure === \"string\" && !!parsed.figure.trim() && !noFigure(parsed.figure)) {"));
+  // (since the thirteen-shot nurse film, 2026-12-01: held on the WHOLE script whichever way it was written — a film written in
+  //  parts too — with the ending's rules beside it, in ONE ask: acted-grammar.ts → heldFaults/heldAsk/takeHeld,
+  //  tests/acted-parts-held.test.ts. The figure-early rule itself is heldFaults' R2, at FIGURE_EARLY_SHOTS and up.)
+  assert.ok(eng.includes("if (acted && grammar.restraint && grammar.beats && list.length >= 2) {"));
+  assert.ok(!eng.includes("!actedThreat && !inParts && list.length >= FIGURE_EARLY_SHOTS"), "a film written in parts is held too");
   // (…held to every one of the film's own people — figureTwo, tests/acted-fifth-review.test.ts)
-  assert.ok(eng.includes("const took = takeFigureEarly(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, { third: seen.third, figure: fig, speakers: lineBy });"));
+  assert.ok(eng.includes("const took = takeHeld(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, { faults, speakers: lineBy, place, check });"));
   assert.ok(eng.includes("the script stays as written"));
 });

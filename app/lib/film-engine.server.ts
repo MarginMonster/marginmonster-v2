@@ -63,13 +63,21 @@ import { dealFresh, freshBrief, freshKeys, usedBefore, type Fresh, type Used } f
 import { MAX_FILM_PEOPLE, capCast, grammarBrief, grammarFor, pairsPart, pairsPlan, tidyBeats } from "./acted-grammar";
 // THE FIRST FILM, WATCHED (2026-12-01 — acted-grammar.ts, items 2–6 and 12): what its review adds to an acted brief
 import { FIGURE_PLAN, PLAN_SEEN, SOLO_PLAN, grammarOn, noFigure, reviewBrief, soloScene, soloSceneOf, tidyReview, withReview } from "./acted-grammar";
-import { FIGURE_EARLY_SHOTS, figureEarlyAsk, figureShownEarly, namedFigure, takeFigureEarly } from "./acted-grammar";
+import { FIGURE_EARLY_SHOTS, figureShownEarly, namedFigure } from "./acted-grammar";
 import { figureInScript, figureTwo, partsFigure } from "./acted-grammar";
-import { ENDS_PLAN, namesOnce } from "./acted-grammar";
+import { ENDS_PLAN, ideaAnimal, namesOnce, ownAnimal } from "./acted-grammar";
+import { figureFromStart } from "./acted-grammar";
+// A FILM WRITTEN IN PARTS IS TOLD — AND HELD — AS ONE (2026-12-01, the thirteen-shot nurse film): what each scene owns, the
+// plan's ending place, and R2–R5 checked on the whole script, whichever way it was written
+import { PLAN_FIGURE_SEEN, animalEntry, endsMoved, endsScene, entryName, figureEarlyScene, figureEntryOf, heldAsk, heldFaults, ideaAnimalFeared, planEndsAsk, planEndsAway, planEndsHere, setUpOf, shotAsSaid, takeHeld, threatPlaceFor, threatPlacesIn } from "./acted-grammar";
 import { storySize } from "./film-length";
+// (the writer lab, round 3: every SCENE of a long film is told its size, the idea's rule and where a line may point; the plan's
+//  one-alone scene may share its place with the next; somebody the idea has only as dead is no figure)
+import { ideaInThisScene, otherComesIn, planFigureHeld, pointsOnlyHere } from "./acted-grammar";
+import { sceneSize } from "./film-length";
 import { AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, DONE_STAYS_DONE, HEARD_BEFORE_SAID, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, ONE_TAKE, SEEN_AT_THE_END, SEEN_WHEN_SEEN, TWO_ALWAYS, ageAsk, ageOf, castAgeProblem, eventIdeas, happensBrief, ownTitle, repairAges, storyThreat, takeAgeFix, titleAsk, wordless, SOME_SHOTS_SILENT, HEARD_BEFORE_SAID_PLAIN, DONE_STAYS_DONE_PLAIN, FIGURE_AT_THE_END, FIGURE_SEEN, figureGenre } from "./acted-staging";
 // (2026-11-25) films up to five minutes: one limit for every story format, and a long script written in parts
-import { clampShots, maxShots, minShots, partBrief, planBrief, planSchema, scriptParts, takePlan, type FilmPlan, type FilmWay } from "./film-length";
+import { clampShots, filmPlaces, maxShots, minShots, partBrief, planBrief, planSchema, scriptParts, takePlan, type FilmPlan, type FilmWay } from "./film-length";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 // i2v clips routinely run a few minutes on fal/Replicate; give each a generous
@@ -723,6 +731,16 @@ export async function previewFilmTreatment(opts: {
   // (names that must stay usable: the cast the maker chose, and a series' own people)
   const keptNames = [...picked.map((c) => c.name), ...(series?.characters || []).map((c) => String(c).split(/[,:—–(]/)[0].trim()).filter(Boolean)];
   const fresh: Fresh | null = storyFormat ? dealFresh(tmpl.key, Math.random, { ...usedByMaker, names: usedByMaker.names.filter((n) => !keptNames.some((k) => k.toLowerCase() === n.toLowerCase())) }, keptNames) : null;
+  // (AN ACTED HORROR FILM WITH THE GRAMMAR ENDS ON THE IDEA'S OWN QUESTION, answered — acted-grammar.ts → ENDS_WHERE_IT_LIVES,
+  //  ENDS_PLAN — so it is dealt no "how it ends": "the rescue is the trap" for an idea with no rescue, "the one telling it is the
+  //  danger" for a film with no teller, "the last line turns to whoever is listening" beside a last shot with no line. The
+  //  writer lab, round 2. Its kind of horror is still dealt.)
+  if (fresh && !narrated && !!tmpl.dialogue && tmpl.key === "horror" && grammar.beats) delete fresh.ending;
+  // (…nor, when the maker typed an idea, its KIND of horror: "the figure at the foot of the bed that only one person can see"
+  //  was dealt to an idea whose engine verdict was "whose figure — NONE", and "a double" or "a job that pays far too well" to
+  //  ideas that are neither — a second premise beside the idea, in a film of 23 seconds. A starter dealt for an empty idea box
+  //  is an idea too (nudgeFor, above): it has a premise of its own. The writer lab, round 3.)
+  if (fresh && !narrated && !!tmpl.dialogue && tmpl.key === "horror" && grammar.beats && topic.trim()) delete fresh.kind;
   const freshLine = fresh
     ? freshBrief({ template: tmpl.key, fresh, used: { ...usedByMaker, names: usedByMaker.names.filter((n) => !keptNames.some((k) => k.toLowerCase() === n.toLowerCase())) }, narrated, open: !series, english: langCode === "en", small: !!tmpl.childSafe, language: langName })
     : "";
@@ -903,7 +921,15 @@ export async function previewFilmTreatment(opts: {
    *  PLAN of a long one ("plan"), or for ONE PART of it: `scenes` shots, seen as `camPlan` says, standing where
    *  `part` says in the plan. (Not indented, on purpose: every line down to `return prompt` is the brief as it has
    *  been written, failure by failure — it reads the same in a blame, and merges with a change to any one line.) */
-  type PartOf = { plan: FilmPlan; index: number; /** the lines already written, part by part */ said: string[][]; seenAs?: string };
+  type PartOf = { plan: FilmPlan; index: number; /** the lines already written, part by part */ said: string[][]; seenAs?: string; /** (the scene that ENDS a long horror film, with the grammar's beats — acted-grammar.ts → endsScene) the place the threat lives in, when this scene is set there, and what the scenes before it set up */ threat?: string; setUp?: string[]; /** (a scene of a long horror film with the grammar's beats that does NOT end it — acted-grammar.ts → pointsOnlyHere) the place the threat lives in, when this scene is set somewhere else; the writer lab, round 3 */ away?: string };
+  // (a long HORROR film with the grammar whose plan cast NOBODY to fear — nobody picked a monster, and its cast has no entry
+  //  after the two: OWN_FIGURE's "none". The scene that ends it is told its ending without a figure — acted-grammar.ts →
+  //  grammarBrief's part.none, reviewBrief's none, endsScene — the writer lab, round 1, 2026-12-01)
+  // (THE PLAN'S FIGURE, read by ONE rule wherever a long film's scenes are told it or held to it: the entry after the two — an
+  //  ANIMAL only when the idea fears it and the plan's own ending shows it, as FIGURE_PLAN asks: acted-grammar.ts → figureEntryOf.
+  //  The repair pass, 2026-12-01: "the same huge black dog watching them" was cast third, and every scene was told "no creature".)
+  const planFigureEntry = (plan: FilmPlan): string => figureEntryOf(plan.cast, castChosen.map((c) => c.name), { ending: plan.parts[plan.parts.length - 1]?.what, idea: topic });
+  const noFigureIn = (p: PartOf): boolean => acted && tmpl.key === "horror" && grammar.restraint && grammar.beats && !actedThreat && !planFigureEntry(p.plan);
   const promptAsWritten = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
   const one = part && part !== "plan" ? part : null;
   // (a whole film opens and ends in the one answer; of a long film's parts only the first opens it, only the last ends it)
@@ -989,8 +1015,9 @@ export async function previewFilmTreatment(opts: {
   // grammar changes in it — the four beats, a horror film's restraint, the button offered to the ending, two to a place
   // when more than two people were chosen. Made on the finished words, so the brief's own source stays as it was written;
   // a format with no grammar (and every film with ACTED_GRAMMAR=off) gets `captionWritten` back untouched.
+  // (…and ONE SCENE of a long film is told its own rhythm, not the whole film's counts — acted-grammar.ts → horrorRhythmScene)
   const captionLine = acted && grammar.on
-    ? grammarBrief(captionWritten, { horror: tmpl.key === "horror", ends, beats: grammar.beats, restraint: grammar.restraint, button: grammar.button, people: grammarPeople, shots: filmShots })
+    ? grammarBrief(captionWritten, { horror: tmpl.key === "horror", ends, beats: grammar.beats, restraint: grammar.restraint, button: grammar.button, people: grammarPeople, shots: filmShots, part: one ? { opens, ends, shots: scenes, ...(ends && noFigureIn(one) ? { none: true } : {}) } : null })
     : captionWritten;
   // CHILDREN STAY CHILDREN (premise-rules.ts). Both lines below used to end "recast any … as an adult" — and the
   // tester's two children, and his boy, came back grown-ups.
@@ -1056,7 +1083,11 @@ export async function previewFilmTreatment(opts: {
     // (how this format's last part ends, in the words its own brief ends a film with)
     const ending = narrated
       ? (tmpl.key === "moral" ? "and says the lesson in one clear closing line" : tmpl.key === "horror" ? "on the chilling twist — one that leaves every fact of the idea TRUE and turns on something the story already told" : "")
-      : (tmpl.key === "horror" ? "on what the two SEE: the thing the film has circled, found where they already are, with no line said over it" : tmpl.key === "moral" ? "on its lesson, landed plainly by what one of the two does or says" : "");
+      : (tmpl.key === "horror" ? (grammar.beats
+        // (with the grammar: the ending's place is where the THREAT lives — "where they already are" sent the nurse film's
+        //  last scene back to the nurses' station: acted-grammar.ts → planEndsHere)
+        ? "on what the two SEE: the thing the film has circled, found in the place the idea's threat lives, with no line said over it"
+        : "on what the two SEE: the thing the film has circled, found where they already are, with no line said over it") : tmpl.key === "moral" ? "on its lesson, landed plainly by what one of the two does or says" : "");
     return (
       `Write the PLAN of ${brief}.\n` +
       (series ? seriesWriterBrief(series) : "") +
@@ -1068,7 +1099,11 @@ export async function previewFilmTreatment(opts: {
       markBrief +
       `\n${AGES_FIT_RELATION}` +
       genderLine +
-      planBrief(way, { sizes: partSizes, ending, placesAsk: narrated ? PLACES_ARE : undefined, ...(lookWords ? { placeExample: whereEx } : {}) }) +
+      // (an acted film with the grammar's beats: a scene is so many SHOTS, some of them silent — and a horror film's comes back
+      //  at the END to where the threat lives: acted-grammar.ts → planEndsHere; any other plan, its brief word for word)
+      // (…and when the plan is told ONE SCENE MAY HAVE ONE OF THE TWO ALONE — reviewFor's twoOnly — its "never two scenes in a row in
+      //  one place" says the one exception: the scene after the alone one may share its place — SOLO_PLAN, the writer lab, round 3)
+      planEndsHere(planBrief(way, { sizes: partSizes, ending, placesAsk: narrated ? PLACES_ARE : undefined, ...(lookWords ? { placeExample: whereEx } : {}) }), !narrated && grammar.beats ? { scenes: partSizes.length, places: filmPlaces(partSizes.length), threat: tmpl.key === "horror", solo: grammarPeople.length <= 2 && !actedThreat && !picked.some((c) => c.kind === "monster" || c.kind === "cartoon") } : null) +
       // (an acted genre's FIGURE is chosen with the cast, by the plan — acted-staging.ts → FIGURE_SEEN)
       (!narrated && figureGenre(tmpl.key) ? `${FIGURE_SEEN}\n` : "") +
       (lookWords ? `Every place in "places" says this film's light and time of day in its own words — ${lookWords}.\n` : "") +
@@ -1094,7 +1129,12 @@ export async function previewFilmTreatment(opts: {
   // (…and in every other acted genre, its FIGURE — acted-staging.ts → FIGURE_SEEN: the third entry, after the two, said
   //  apart the same way; never a horror film's, whose thing is read as it always was)
   const figurePlan = !narrated && figureGenre(tmpl.key) && one!.plan.cast.length > 2;
-  const thing = !narrated && one!.plan.cast.length > 2 ? (figurePlan ? { entry: one!.plan.cast[2] } : storyThreat({ cast: one!.plan.cast })) : null;
+  // (…and a HORROR film nobody picked a monster for, with the grammar: its figure is the entry FIGURE_PLAN told the plan to
+  //  put after the two — read as the treatment's own figure is (acted-grammar.ts → figureEntryOf). storyThreat knows a
+  //  threat only by a figure word, and "the old patient in bed nine" is none: she was handed to every scene as one of THE
+  //  TWO, "every shot's VISUAL has these same two in it" — the thirteen-shot nurse film, 2026-12-01.)
+  const ownThing = !narrated && tmpl.key === "horror" && grammar.restraint && !actedThreat && one!.plan.cast.length > 2 ? planFigureEntry(one!.plan) : "";
+  const thing = !narrated && one!.plan.cast.length > 2 ? (figurePlan ? { entry: one!.plan.cast[2] } : ownThing ? { entry: ownThing } : storyThreat({ cast: one!.plan.cast })) : null;
   const two = thing ? one!.plan.cast.filter((e) => e !== thing.entry).join("; ") : chosen;
   const partCast = narrated
     ? `\nTHE CAST of the whole story is already chosen — ${chosen}. Return them as "cast" exactly as they are here. Call each of them by that exact name in every VISUAL they are in, never rename them, and give nobody else a name.${noSlop}${chosenThreat(threatNames, false)}`
@@ -1105,7 +1145,7 @@ export async function previewFilmTreatment(opts: {
     : `\nTHE THREAT — chosen by the maker: ${picked.filter((c) => threatNames.includes(c.name)).map((c) => `${c.name}${c.desc ? ` — ${c.desc}` : ""}`).join("; ")}. It is NOT one of the two, it has no "cast" entry, and it is NOT SEEN in this scene: it is only heard, or glimpsed far off, the way the idea says.`;
   return (
     `Write ONE ${narrated ? "PART" : "SCENE"} of ${brief}.\n` +
-    partBrief(way, { plan: one!.plan, index: one!.index, shots: scenes, idea: topic.slice(0, IDEA_MAX), said: one!.said, seenAs: one!.seenAs }) +
+    partBrief(way, { plan: one!.plan, index: one!.index, shots: scenes, idea: topic.slice(0, IDEA_MAX), said: one!.said, seenAs: one!.seenAs, ...(acted && grammar.beats ? { shown: true } : {}) }) +
     // (every part is told the cast is our own, and — told — what they always have: the plan's cast carries its tags, and
     //  each part's VISUALs name the thing and mark its move scenes: SPEC-S16)
     (storyFormat ? `${ORIGINAL_CAST}\n` : "") +
@@ -1142,16 +1182,50 @@ export async function previewFilmTreatment(opts: {
     //  there — film-dialogue.server.ts → soloBy, `!castHasCreature` — so a writer told it may write one would have its
     //  "alone" scene filmed with the other standing in the room, the very fault the rule is there to end. Review, 2026-12-01.)
     const twoOnly = grammarPeople.length <= 2 && !actedThreat && !picked.some((c) => c.kind === "monster" || c.kind === "cartoon");
+    // (EVERY SCENE OF A LONG FILM is told its size too — the whole film's length, which of its shots it is, and what that part of
+    //  a story this size does: film-length.ts → sceneSize. Until the writer lab, round 3, only its PLAN was: the scene that ends a
+    //  75-second film was never told its last shot lands the punch line.)
+    const sizeOfScene = (p: PartOf, small?: boolean): string => sceneSize(filmShots, { index: p.index, parts: p.plan.parts.length, from: partSizes.slice(0, p.index).reduce((a, b) => a + b, 0), size: partSizes[p.index] || 0, small });
     // (A FILM FOR SMALL CHILDREN is told its size and that names are rarely spoken, as below — in words with no "scare")
-    if (tmpl.childSafe) return reviewBrief({ size: part === "plan" || !part ? storySize(filmShots, { small: true, long: part === "plan" }) : "", names: part !== "plan" });
+    if (tmpl.childSafe) return reviewBrief({ size: part === "plan" || !part ? storySize(filmShots, { small: true, long: part === "plan" }) : sizeOfScene(part, true), names: part !== "plan" });
     const ownFigure = grammar.restraint && !actedThreat;
-    if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", horrorFilm && grammar.beats ? ENDS_PLAN : ""] });
+    // (THE IDEA'S OWN ANIMAL — the dog that will not go near the door: in the film, one animal, never a "cast" entry —
+    //  acted-grammar.ts → ideaAnimal, ownAnimal; the writer lab, round 2)
+    const animal = grammar.beats ? ownAnimal(ideaAnimal(topic)) : "";
+    if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", horrorFilm && grammar.beats && ownFigure ? PLAN_FIGURE_SEEN : "", horrorFilm && grammar.beats ? ENDS_PLAN : ""] });
     if (part) {
       const two = part.plan.cast.slice(0, 2).map((e) => (e.split(/[,:—–(]/)[0] || "").trim());
       const alone = grammar.beats && twoOnly ? soloSceneOf(part.plan.parts[part.index]?.what, two) : "";
-      return reviewBrief({ beats: grammar.beats, part: true, horror: horrorFilm, ends: part.index === part.plan.parts.length - 1, names: true, also: [alone ? soloScene(alone, two.find((n) => n !== alone)) : ""] });
+      // WHAT EACH SCENE OWNS (acted-grammar.ts — 2026-12-01, the thirteen-shot nurse film): the FIRST scene holds the film's
+      // first third — it is told what a whole film is told of it (SOUND_OFF's facts seen early: `opens`) and, in a horror film
+      // with a figure of its own, that the EARLY LOOK is its to give (figureEarlyScene); the LAST scene is told its ending in
+      // plain words — where the threat lives, its two last shots, what the film set up (endsScene).
+      const lastScene = part.plan.parts.length - 1;
+      const figureEntry = horrorFilm && grammar.beats && ownFigure ? planFigureEntry(part.plan) : "";
+      // (…only a figure the idea SHOWS from the start — never a caller who is only heard, nor somebody dead: figureFromStart.
+      //  The writer lab, round 1: a radio host's caller was told to be SEEN in shots 2 to 3.)
+      const early = figureEntry && part.index === 0 && filmShots >= FIGURE_EARLY_SHOTS && figureFromStart(topic, entryName(figureEntry), figureEntry) ? figureEarlyScene({ name: entryName(figureEntry), upTo: Math.min(partSizes[0] || 0, Math.max(2, Math.ceil(filmShots / 3))) }) : "";
+      const none = ownFigure && !figureEntry;
+      const ending = horrorFilm && grammar.beats && part.index === lastScene ? endsScene({ threat: part.threat, here: part.plan.parts[lastScene]?.where, figure: entryName(figureEntry), none, setUp: part.setUp }) : "";
+      // (THE WRITER LAB, ROUND 3 — what every scene is told besides: THE IDEA IS THE STORY, in this scene too (its plan was told it,
+      //  and no scene was); in a horror film, a scene that does not end it points only at what is in its own place (the ending
+      //  scene was the only one told — and "That's her corner" was said at the station); and the scene right after the alone one,
+      //  in the same place, opens on the other coming in — SOLO_PLAN's second shape: acted-grammar.ts → ideaInThisScene,
+      //  pointsOnlyHere, otherComesIn)
+      const prev = part.index > 0 ? part.plan.parts[part.index - 1] : null;
+      const wasAlone = prev && grammar.beats && twoOnly ? soloSceneOf(prev.what, two) : "";
+      const sameAsPrev = !!prev && (prev.where || "").trim().toLowerCase() === (part.plan.parts[part.index]?.where || "").trim().toLowerCase();
+      const comesIn = wasAlone && !alone && sameAsPrev ? otherComesIn(wasAlone, two.find((n) => n !== wasAlone)) : "";
+      const points = horrorFilm && grammar.beats && part.index !== lastScene ? pointsOnlyHere(part.away) : "";
+      // (…and an animal that IS the figure — the plan cast it, as FIGURE_PLAN asks — is not told it is "never a cast entry")
+      const animalSaid = figureEntry && animalEntry(figureEntry) ? "" : animal;
+      return reviewBrief({ size: sizeOfScene(part), beats: grammar.beats, part: true, opens: part.index === 0, horror: horrorFilm, ends: part.index === lastScene, names: true, ...(none && part.index === lastScene ? { none: true } : {}), also: [ideaInThisScene(plainWords), alone ? soloScene(alone, two.find((n) => n !== alone)) : "", comesIn, early, points, ending, animalSaid] });
     }
-    return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true });
+    // (a film written in one answer is told its length too: below six shots it is told what a SHORT film can carry —
+    //  acted-grammar.ts → reviewBrief's `shots`, the writer lab, round 1)
+    // (…and a horror film whose idea FEARS its animal is told to make it the figure, with a "cast" entry (OWN_FIGURE) — never also
+    //  that it is "never a cast entry": acted-grammar.ts → ideaAnimalFeared, the repair pass)
+    return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true, shots: filmShots, also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? "" : animal] });
   };
   const promptFor = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => withReview(promptPaired(scenes, camPlan, part), reviewFor(part));
   const promptPaired = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
@@ -1188,6 +1262,9 @@ export async function previewFilmTreatment(opts: {
   // (where each part's scenes are in the finished script — one span, the whole of it, for a film written in one answer)
   let spans: Array<[number, number]> = [];
   let acts: FilmTreatment["acts"];
+  // (the writer is asked AGAIN, beyond its script, at most twice for what is held below — a plan that ends away from where the
+  //  threat lives, and the shots of a script that do not hold — each said in the log as "[film] held — …")
+  let heldAsks = 0;
   // (a long film's job says it is at work as each of its answers comes back — `beat`, above; a beat that fails is
   //  skipped, and a film written in one answer never beats)
   const alive = async (): Promise<void> => { if (inParts) try { await opts.beat?.(); } catch { /* skipped */ } };
@@ -1214,11 +1291,59 @@ export async function previewFilmTreatment(opts: {
     }
     // (never a shorter film than was asked for, written the old way: the maker is told, and tries again)
     if (!plan) throw new Error(`[film] a ${scenes}-${narrated ? "scene story" : "shot film"} could not be planned in ${partSizes.length} parts`);
+    // THE LAST SCENE IS WHERE THE THREAT LIVES — HELD (acted-grammar.ts → planEndsAway; 2026-12-01, the thirteen-shot nurse
+    // film: three scenes in two places, never two in a row in one place — its plan could only end back at the nurses'
+    // station, and every shot of a last scene is set where its plan put it). A horror plan with the grammar's beats that ends
+    // away from the place the idea's threat lives goes back ONCE, told so; still away, its last scene is set there in code.
+    if (!narrated && tmpl.key === "horror" && grammar.beats) {
+      const away = planEndsAway(plan, topic);
+      if (away) {
+        heldAsks++;
+        console.log(`[film] held — the plan ends in "${away.last.slice(0, 60)}", ${away.threat ? `but the idea's threat lives in "${away.threat.slice(0, 60)}"` : `and no scene of it is where the idea's threat lives (${away.words.join("; ").slice(0, 80)})`}: the plan goes back ONCE`);
+        try {
+          const raw = await down((extra) => anthropicText(`${promptFor(scenes, camPlan, "plan")}${extra}${planEndsAsk(away, { scenes: partSizes.length, places: filmPlaces(partSizes.length) })}`, {
+            model: "claude-sonnet-5", maxTokens: 800 + partSizes.length * 140,
+            jsonSchema: { name: "film_plan", schema: planSchema(way) },
+          }));
+          let again: FilmPlan | null = null;
+          try { again = takePlan(JSON.parse(raw), { way, parts: partSizes.length }); } catch { again = null; }
+          if (again && !planEndsAway(again, topic)) {
+            plan = again;
+            console.log(`[film] held — the plan, asked again, ends where the threat lives: ${again.parts.map((p) => p.where.slice(0, 30)).join(" | ").slice(0, 300)}`);
+          } else console.error(`[film] held — the plan asked again ${again ? `still ends in "${(again.parts[again.parts.length - 1]?.where || "").slice(0, 60)}"` : "came back no plan"}: the first plan is kept`);
+        } catch (e) {
+          console.error(`[film] held — the plan could not be asked again, the first is kept: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+        }
+        await alive();
+        const still = planEndsAway(plan, topic);
+        if (still?.threat) {
+          plan = endsMoved(plan, still.threat);
+          console.log(`[film] held — the LAST scene is set where the threat lives, "${still.threat.slice(0, 60)}" (the plan had "${still.last.slice(0, 60)}")`);
+        } else if (still) console.error(`[film] held — no place of the plan is where the idea's threat lives (${still.words.join("; ").slice(0, 80)}): where the film ends is not held`);
+      }
+    }
+    // SOMEBODY THE IDEA HAS ONLY AS DEAD IS NO FIGURE (acted-grammar.ts → planFigureHeld; the writer lab, round 3): a plan that put
+    // "their late grandmother" after the two had her made the figure, and its held ending SHOWN her — an ending the idea never had.
+    // Her entry goes when the idea names her only as dead and the plan's own last scene does not show her.
+    if (acted && tmpl.key === "horror" && grammar.restraint && grammar.beats && !actedThreat) {
+      const held = planFigureHeld(plan, { chosen: castChosen.map((c) => c.name), idea: topic });
+      if (held.dropped) {
+        plan = held.plan;
+        console.log(`[film] held — "${entryName(held.dropped).slice(0, 50)}" is no figure: the idea has them only as dead, and the plan's last scene does not show them — the cast is the two`);
+      }
+    }
     const planned: FilmPlan = plan;
     console.log(`[film] a ${scenes}-${narrated ? "scene story" : "shot film"} is written in ${partSizes.length} parts (${partSizes.join(", ")})${narrated ? "" : ` — its places: ${planned.parts.map((p) => p.where.slice(0, 30)).join(" | ").slice(0, 300)}`}`);
     // 2) THE PARTS, in order
     const all: FilmScene[] = [];
     const seenAs: ReturnType<typeof planShots> = [];
+    // (with the grammar's beats a scene is handed EVERY SHOT before it — its line, or what a shot with no line SHOWS, and where
+    //  the figure was seen: acted-grammar.ts → shotAsSaid — and the scene that ENDS a horror film is told, in plain words,
+    //  where the threat lives and what the film set up for it: endsScene, setUpOf)
+    const shotsHanded = acted && grammar.beats;
+    const endsTold = acted && tmpl.key === "horror" && grammar.beats;
+    const planFigure = endsTold && grammar.restraint && !actedThreat ? entryName(planFigureEntry(planned)) : "";
+    const threatOfPlan = endsTold ? threatPlacesIn(planned.parts.map((p) => p.where), topic) : [];
     for (let j = 0; j < partSizes.length; j++) {
       const n = partSizes[j];
       const from = partSizes.slice(0, j).reduce((a, b) => a + b, 0);
@@ -1226,8 +1351,16 @@ export async function previewFilmTreatment(opts: {
       // (the film has been in this place before: its picture was drawn from the first shot written there —
       //  acted-staging.ts → ONE_TAKE — and this scene is told so)
       const first = narrated ? undefined : all.find((s) => s.where === planned.parts[j].where);
+      const endsHere = endsTold && j === partSizes.length - 1;
+      const threatHere = endsHere && threatOfPlan.some((t) => t.toLowerCase() === planned.parts[j].where.toLowerCase()) ? planned.parts[j].where : "";
+      // (a scene that does NOT end the film and is set away from where the threat lives is told that place by name — no line there
+      //  points at it: acted-grammar.ts → pointsOnlyHere; the place the film ends in, when it is one of the threat's, else the first)
+      const lastWhere = planned.parts[partSizes.length - 1]?.where || "";
+      const threatAway = endsTold && !endsHere && threatOfPlan.length && !threatOfPlan.some((t) => t.toLowerCase() === planned.parts[j].where.toLowerCase())
+        ? threatOfPlan.find((t) => t.toLowerCase() === lastWhere.toLowerCase()) || threatOfPlan[0]
+        : "";
       // (…and it is handed EVERY line the parts before it wrote, not a summary of them: film-length.ts → partBrief)
-      const ask = promptFor(n, cams, { plan: planned, index: j, said: spans.map(([a, b]) => all.slice(a, b).map((s) => s.caption || "").filter(Boolean)), ...(first ? { seenAs: first.visual } : {}) });
+      const ask = promptFor(n, cams, { plan: planned, index: j, said: spans.map(([a, b]) => all.slice(a, b).map((s) => (shotsHanded ? shotAsSaid(s, planFigure) : s.caption || "")).filter(Boolean)), ...(first ? { seenAs: first.visual } : {}), ...(threatHere ? { threat: threatHere } : {}), ...(endsHere ? { setUp: setUpOf(all, planFigure) } : {}), ...(threatAway ? { away: threatAway } : {}) });
       let got: FilmScene[] = [];
       for (let go = 0; go < 2 && got.length < n; go++) {
         try {
@@ -1319,29 +1452,71 @@ export async function previewFilmTreatment(opts: {
   // and shows it in no VISUAL of its first third goes back ONCE — the first third only: the same shots, places and
   // speakers, the same ending — for one of them to show the two SEEING it, far off, by its own name (which is what the
   // engine films as a sighting, with the figure's own portrait: the same woman as the last shot's). Any trouble, or an
-  // answer that does not hold, and the script stays as written; what happened is said in the log. A film written in
-  // parts is not sent back (its plan is told PLAN_SEEN). Before the beats are tidied, so the answer is tidied with the rest.
-  if (acted && grammar.restraint && grammar.beats && !actedThreat && !inParts && list.length >= FIGURE_EARLY_SHOTS && typeof parsed.figure === "string" && !!parsed.figure.trim() && !noFigure(parsed.figure)) {
-    const fig = parsed.figure.replace(/\s+/g, " ").trim().slice(0, 80);
+  // answer that does not hold, and the script stays as written; what happened is said in the log. Before the beats are
+  // tidied, so the answer is tidied with the rest.
+  // …AND THE WHOLE OF A HORROR SCRIPT IS HELD, HOWEVER IT WAS WRITTEN (2026-12-01, the thirteen-shot nurse film — acted-grammar.ts
+  // → heldFaults, heldAsk, takeHeld). The check above was a film-written-in-one-answer's only (a film written in parts has no
+  // "figure" of its own, and every film of seven shots or more is written in parts), and NOTHING checked an ending: that film
+  // never showed its patient and ended on a SPOKEN line back at the nurses' station. Now, on the script as it will be watched —
+  // a long film's joined parts are just a script — R2 the story's own figure is seen in the first third and not in shot 1
+  // (a film of FIGURE_EARLY_SHOTS or more; its figure is the one the script says, or its plan's entry after the two), R3 the
+  // last shot has no line and shows the figure, R4 the last two shots are where the idea's threat lives (threatPlacesIn — a
+  // place its WHERE names, else where the figure is seen), R5 nothing pointing ("that corner", "behind you", "down here") is
+  // said anywhere else. When one fails, the shots that must change go back ONCE — the same shot count and cast, everything
+  // else kept — and come in, region by region, only when they then hold and break nothing that held. Still wrong: the script
+  // as written, and the log says what. (A creature the maker picked is held to R3's line, R4 and R5; it is added to the last
+  // shot's words below.)
+  if (acted && grammar.restraint && grammar.beats && list.length >= 2) {
+    const chosenPeople = castChosen.filter((c) => c.kind !== "monster").map((c) => c.name);
+    const castSaid = Array.isArray(parsed.cast) ? parsed.cast : [];
+    const saidFigure = typeof parsed.figure === "string" && !!parsed.figure.trim() && !noFigure(parsed.figure) ? parsed.figure.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    // (the plan's figure as its scenes were told it — read off the plan's own last scene, so an animal the idea fears is held as
+    //  the ending it was asked for: planFigureEntry's rule)
+    const planEntry = inParts && !actedThreat ? figureEntryOf(castSaid, castChosen.map((c) => c.name), { ending: acts?.[acts.length - 1]?.what, idea: topic }) : "";
+    const fig = actedThreat ? "" : saidFigure || entryName(planEntry);
+    // (a long film whose plan cast nobody to fear may still SHOW somebody AT ITS END — the engine then reads its figure off the
+    //  script, figureInScript — and its last shot is held to show them. Only the last two shots are read: the repair pass,
+    //  2026-12-01 — "outside, an old man walks a dog past the house in the rain" in shot 2 of the house film made a stranger its
+    //  figure, and R3 asked the writer to end on him, against "never invent a stranger" and the NO FIGURE ending it was told.)
+    const shownBy = !actedThreat && !fig && inParts ? figureInScript({ visuals: list.slice(-2).map((s) => s.visual), people: [...chosenPeople, ...castSaid.slice(0, 2).map((e) => entryName(e))], cast: castSaid }) : null;
+    const none = !actedThreat && !fig && !shownBy && (inParts || noFigure(parsed.figure));
     const beatsSaid = list.map((s) => (typeof s.beat === "string" ? s.beat : ""));
     const seen = figureShownEarly({ visuals: list.map((s) => s.visual), figure: fig, beats: beatsSaid });
-    if (seen.at >= 0) console.log(`[film] the figure early — ${fig} is SEEN in shot ${seen.at + 1}, in the first third (${seen.third} shots): nothing asked`);
+    // (where the threat lives: a place the script's WHEREs name as the idea does — and nothing else. Never where the figure was
+    //  first SEEN: that early look is from far off, "through an open door, across the room", so its WHERE is where the TWO stand —
+    //  the repair pass, 2026-12-01: "the old patient never sleeps and never blinks" named no place, the nurses' station became the
+    //  threat's, and a good ending in her room was sent back to the station. Nothing named: R4 and R5 are not held, and the log says so.)
+    const wheres = list.map((s) => s.where || "");
+    const named = threatPlacesIn(wheres, topic);
+    const threat = named;
+    const heldAs = fig || shownBy?.who || "";
+    // (the early look is held only for a figure the idea SHOWS from the start — acted-grammar.ts → figureFromStart: a caller
+    //  who is only heard, or somebody dead, gets its one look at the end. The writer lab, round 1.)
+    const early = !!fig && figureFromStart(topic, fig, planEntry || namedFigure({ figure: fig, cast: castSaid, speakers: chosenPeople })?.entry);
+    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined });
+    const faults = check(list);
+    if (!faults.length) console.log(`[film] held — ${heldAs ? `${heldAs.slice(0, 50)} is seen${early && list.length >= FIGURE_EARLY_SHOTS ? " early and" : ""} at the end` : "the ending is seen, not said"}${threat.length ? `, which is where the threat lives ("${String(list[list.length - 1]?.where || "").slice(0, 50)}")` : " (nothing says where the threat lives: its place is not checked)"}: nothing asked`);
+    else if (heldAsks >= 2) console.error(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 400)} — NOT asked (two asks already spent): the script stays as written`);
     else {
+      heldAsks++;
       // (WHO THE TWO ARE: the people the maker chose, else the film's speakers — the speakers of the first third alone gave
       //  "VALENTINA and the second" where only one of them speaks there. The ask names the first two; every line that comes
       //  back is held to all of them. Review, 2026-12-01 — acted-grammar.ts → figureTwo.)
       const { two, speakers: lineBy } = figureTwo({ chosen: castChosen.filter((c) => c.kind !== "monster").map((c) => c.name), captions: list.map((s) => s.caption), third: seen.third });
+      const place = faults.some((f) => f.rule === "R4") ? threatPlaceFor(list, threat) : "";
+      const entry = fig ? planEntry || namedFigure({ figure: fig, cast: castSaid, speakers: lineBy })?.entry || "" : "";
+      const asked = heldAsk({ idea: topic, figure: heldAs, entry, two, scenes: list, faults, place, none, threat });
+      console.log(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 500)} — shots ${asked.shots.map((i) => i + 1).join(", ")} go back ONCE${place ? ` (the ending to "${place.slice(0, 50)}")` : ""}`);
       try {
-        const entry = namedFigure({ figure: fig, cast: Array.isArray(parsed.cast) ? parsed.cast : [], speakers: lineBy })?.entry || "";
-        const raw = await anthropicText(`${figureEarlyAsk({ idea: typedIdea, figure: fig, entry, two, scenes: list, third: seen.third })}${langWordsLine}`, {
-          model: "claude-sonnet-5", maxTokens: 2500,
-          jsonSchema: { name: "figure_early", schema: { type: "object", properties: { scenes: { type: "array", items: { type: "object", properties: { visual: { type: "string" }, caption: { type: "string" }, beat: { type: "string" }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, who: { type: "array", items: { type: "string" } }, feel: { type: "string" }, tone: { type: "string" } }, required: ["visual", "caption", "beat"], additionalProperties: false } } }, required: ["scenes"], additionalProperties: false } },
+        const raw = await anthropicText(`${asked.ask}${langWordsLine}`, {
+          model: "claude-sonnet-5", maxTokens: 3000,
+          jsonSchema: { name: "held_rewrite", schema: { type: "object", properties: { scenes: { type: "array", items: { type: "object", properties: { shot: { type: "number" }, visual: { type: "string" }, caption: { type: "string" }, beat: { type: "string" }, secs: { type: "number" }, thing: { type: "string" }, reads: { type: "string" }, who: { type: "array", items: { type: "string" } }, feel: { type: "string" }, tone: { type: "string" } }, required: ["shot", "visual", "caption"], additionalProperties: false } } }, required: ["scenes"], additionalProperties: false } },
         });
-        const took = takeFigureEarly(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, { third: seen.third, figure: fig, speakers: lineBy });
-        if (took.took) { list = took.scenes; console.log(`[film] the figure early — ${fig} was in no VISUAL of the first ${seen.third} shots: the first third went back ONCE, and shot ${took.at + 1} now SHOWS it (${String(list[took.at]?.visual || "").slice(0, 140)})`); }
-        else console.error(`[film] the figure early — ${fig} is in no VISUAL of the first ${seen.third} shots; the rewrite was NOT taken (${took.why}): the script stays as written, and ${fig} is first seen late`);
+        const took = takeHeld(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, { faults, speakers: lineBy, place, check });
+        if (took.fixed.length) { list = took.scenes; console.log(`[film] held — the rewrite was taken: ${took.fixed.join(", ")} now hold${list.length ? ` (the last shot: ${String(list[list.length - 1]?.visual || "").slice(0, 140)})` : ""}`); }
+        if (took.still.length) console.error(`[film] held — STILL WRONG, ${took.fixed.length ? "that part of " : ""}the script stays as written for ${took.still.join(", ")}: ${(took.why || "the rewrite did not put it right").slice(0, 300)}`);
       } catch (e) {
-        console.error(`[film] the figure early — ${fig} is in no VISUAL of the first ${seen.third} shots; a rewrite could not be made, the script stays as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+        console.error(`[film] held — a rewrite could not be made, the script stays as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
       }
     }
   }
@@ -1713,10 +1888,11 @@ export async function previewFilmTreatment(opts: {
   // (never one of the PEOPLE the maker chose: with three or four of them picked, the plan's third "cast" entry is a person
   //  — taken as the figure, that actor was the film's thing, drawn in the dark at its end. Review, 2026-12-01.)
   const headOf = (e: unknown): string => (String(e || "").split(/[,:—–(]/)[0] || "").trim();
-  const firstWord = (n: string): string => n.trim().toLowerCase().split(/\s+/)[0] || "";
-  const chosenKeys = castChosen.map((c) => firstWord(c.name)).filter(Boolean);
-  // (two people or fewer chosen: the entry after the two; more: the first entry that is none of them)
-  const thirdName = headOf((cast || []).filter((e, k) => (chosenKeys.length > 2 || k >= 2) && !chosenKeys.includes(firstWord(headOf(e))))[0]);
+  // (two people or fewer chosen: the entry after the two; more: the first entry that is none of them — and never an animal: the
+  //  dog that will not go near the basement door is a witness, not the thing drawn in the dark at the end. The one rule the
+  //  scenes of a long film and its held ending read the figure by — acted-grammar.ts → figureEntryOf, 2026-12-01.)
+  // (…an animal only when the idea fears it and the last shot SHOWS it: figureEntryOf's `ending` — the repair pass, 2026-12-01)
+  const thirdName = headOf(figureEntryOf(cast || [], castChosen.map((c) => c.name), { ending: list[list.length - 1]?.visual, idea: topic }));
   // (THE ENDING IS NOT LOST — item G of the fifth film's review, 2026-12-01: a film written in PARTS whose plan named no third
   //  entry was given "none" — and the engine filmed an unseen ending under a last VISUAL of "A tall figure in a stained,
   //  torn housecoat stands facing the corner". It is "none" only when no VISUAL — the last first — shows anybody besides
