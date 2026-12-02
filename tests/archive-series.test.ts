@@ -494,7 +494,15 @@ test("a card on a phone: its cover, its title, when — and ONE badge, on the co
   assert.ok(page.includes('<span className="wa-title">{openSeries && a.series ? episodeOwnLabel(a.title) : a.title}</span>'));
   // (2026-11-25: a film that can be continued ends this line with its mark — "Make it a series" / "Episode N" —
   //  and on a phone its date is the short one beside it: tests/make-it-a-series.test.ts)
-  assert.ok(page.includes('<div className={`s${markHere(a.next) ? " has-next" : ""}`}><span className="wa-kind">{a.isVideo ? t(a.family ? COVER_LABEL[a.family] : "Video") : a.isAudio ? t("Music") : t("Image ad")} · </span><span className="wa-date" suppressHydrationWarning>{new Date(a.when).toLocaleDateString()}</span>{markHere(a.next) && <>{shortDate(a.when)}{nextMarkOf(a.next!)}</>}</div>'));
+  // (UPDATED 2026-12-02, UI audit S20: under a cover that prints the title the card drops its title line and says its kind
+  //  — `is-titled`; a tile showing its first frame keeps its title)
+  assert.ok(page.includes('{!titled && <span className="wa-title">{openSeries && a.series ? episodeOwnLabel(a.title) : a.title}</span>}'));
+  // (UPDATED 2026-12-02, round 8 review: only a picture the tile draws counts — a render that is gone keeps its title line;
+  //  and under a titled card on a phone the dot sits beside the date, not 8px from it)
+  assert.ok(page.includes('const titled = !(openSeries && a.series) && coverSaysTitle({ family: a.family, picture: a.isVideo && a.media ? a.poster : null, title: a.title });'));
+  assert.ok(css.includes(".wb-asset .s.is-titled .wa-kind{display:inline;}"));
+  assert.ok(css.includes(".wb-asset .s.has-next.is-titled .wa-kind{margin-inline-end:-4px;}"));
+  assert.ok(page.includes('<div className={`s${markHere(a.next) ? " has-next" : ""}${titled ? " is-titled" : ""}`}><span className="wa-kind">{a.isVideo ? t(a.family ? COVER_LABEL[a.family] : "Video") : a.isAudio ? t("Music") : t("Image ad")} · </span><span className="wa-date" suppressHydrationWarning>{new Date(a.when).toLocaleDateString()}</span>{markHere(a.next) && <>{shortDate(a.when)}{nextMarkOf(a.next!)}</>}</div>'));
   assert.ok(phone.includes(".wa-kind{display:none;}"));
   assert.ok(phone.includes(".wa-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}"));
   // nothing on it is smaller than it was: the title is the wide screen's 13px, the date 11px

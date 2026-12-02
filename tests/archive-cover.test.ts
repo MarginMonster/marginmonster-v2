@@ -345,7 +345,9 @@ test("the server draws one piece at a time, from what the piece has, and a failu
   assert.ok(srv.includes("const name = path.basename(p);") && srv.includes("name.includes(\"..\")"));
   // where each family's picture comes from: a story's own still, an acted film's cast or shots, an ad's
   // keyframes, a take's still — and last, always, frames from inside the video (above its captions)
-  for (const s of ["case \"story\": tries.push(() => storyStill(meta, body, names)); break;", "case \"film\": tries.push(() => castPortraits(meta), () => fromShots(meta)); break;", "tries.push(() => fromVideo(media, captioned));"]) assert.ok(srv.includes(s), s);
+  // (UPDATED 2026-12-02, UI audit S26 — the owner's "Fix all": a THRILLER's cover is drawn from its own shots, never the cast's
+  //  smiling stock portraits; every other acted film as before; a horror film's has always been its own shots)
+  for (const s of ["case \"story\": tries.push(() => storyStill(meta, body, names)); break;", "case \"film\": if (!kind.unsmiling) tries.push(() => castPortraits(meta)); tries.push(() => fromShots(meta)); break;", "case \"horror\": tries.push(() => (told ? storyStill(meta, body, names) : fromShots(meta))); break;", "tries.push(() => fromVideo(media, captioned));"]) assert.ok(srv.includes(s), s);
   // the pipelines are not touched: none of them knows covers exist
   for (const f of ["film-dialogue.server.ts", "film-engine.server.ts", "narrated-story.server.ts", "music-video-pipeline.server.ts", "take.server.ts", "ugc-ad-pipeline.server.ts", "commercial-ad-pipeline.server.ts", "faceless-video.server.ts"]) {
     assert.ok(!read("app", "lib", f).includes("archive-cover"), f);
@@ -489,10 +491,48 @@ test("the server: a held family is never drawn, an ad's packshot is a photo of o
   assert.ok(srv.includes("const shot = kind.family === \"ad\" ? [meta.productImageUrl, meta.endcardUrl].map((u) => localFile(u)).find((f) => !!f && /\\.(jpe?g|png|webp)$/i.test(f)) || null : null;"), "a picture on this disk — never a fetch");
   assert.ok(srv.includes("const inputs = [...source.inputs, ...(packshot?.picture && shot ? [\"-i\", shot] : [])];"));
   assert.ok(srv.includes("...(kind.family === \"creator\" ? { channel: creatorChannel(meta, body) } : {}),"));
-  assert.ok(srv.includes("const file = coverName(name, a.id, kind.family);"));
-  assert.ok(srv.includes("if (had && had.v >= COVER_VERSION[kind.family] &&"));
+  // (UPDATED 2026-12-02, UI audit S26: the version is the piece's KIND's — coverVersion: a family's, an unsmiling film's its own)
+  assert.ok(srv.includes("const file = coverName(name, a.id, kind.family, coverVersion(kind));"));
+  assert.ok(srv.includes("if (had && had.v >= coverVersion(kind) &&"));
   // the loader asks by the family's own version too (coverAsk)
   const ask = (family: CoverFamily, v: number) => coverAsk({ kind: { family, kids: false }, media: "/renders/x.mp4", expired: false, poster: null, cover: { v } });
   assert.equal(ask("music", COVER_VERSION.music), false);
   assert.equal(ask("music", COVER_VERSION.music - 1), true);
+});
+
+test("UI AUDIT 2026-12-02 (the owner's \"Fix all\"): a thriller is not billed with smiling faces; a card under a titled cover does not say the title again", async () => {
+  const { COVER_UNSMILING_V, coverVersion, coverSaysTitle } = await import("../app/lib/archive-cover.ts");
+  // S26 — an acted THRILLER: the same marquee (style A), drawn from its own shots; its own version, so only its covers redraw
+  const thriller = coverKind(V("Thriller Film — The Test Signal", { kind: "testmovie", template: "thriller" }, { style: "TESTMOVIE" }))!;
+  assert.equal(thriller.family, "film");
+  assert.equal(thriller.unsmiling, true);
+  assert.equal(coverKind(V("Thriller Film — An Older Test", {}, {}))!.unsmiling, true, "one made before templates were written: by its name");
+  for (const t of ["Drama Film — The Test Kitchen", "Comedy Film — A Test Mixup", "Kids Cartoon — Test Day"]) assert.ok(!coverKind(V(t, { kind: "testmovie" }))!.unsmiling, t);
+  assert.equal(fam(V("Thriller Film — The Test Signal", { kind: "testmovie", template: "thriller" })), "film", "still the film family");
+  assert.equal(COVER_UNSMILING_V, 2);
+  assert.equal(coverVersion(thriller), COVER_UNSMILING_V);
+  for (const f of COVER_FAMILIES) assert.equal(coverVersion({ family: f, kids: false }), COVER_VERSION[f], `${f}: its own version, untouched`);
+  // a thriller's cover drawn from the smiling portraits (design 1) is drawn again; every other acted film's stays
+  const ask = (kind: Parameters<typeof coverAsk>[0]["kind"], v: number) => coverAsk({ kind, media: "/renders/tm-1-abc.mp4", expired: false, poster: "/renders/tm-1-poster.jpg", cover: { v } });
+  assert.equal(ask(thriller, COVER_VERSION.film), true, "the thriller's smiling cover is drawn again");
+  assert.equal(ask(thriller, COVER_UNSMILING_V), false, "…once");
+  assert.equal(ask({ family: "film", kids: false }, COVER_VERSION.film), false, "a drama's cover is never redrawn for this");
+  assert.equal(ask({ family: "horror", kids: false }, COVER_VERSION.horror), false, "a horror cover (its own shots already) is never redrawn for this");
+  assert.ok(coverName("/renders/tm-1.mp4", "p", "film", coverVersion(thriller)).endsWith("-cover2.jpg"));
+  assert.ok(coverName("/renders/tm-1.mp4", "p", "film").endsWith(`-cover${COVER_VERSION.film}.jpg`), "a drama's name as it was");
+  // S20 — the shelf's card: a cover or poster that sets the title already says it; a first frame does not
+  assert.equal(coverSaysTitle({ family: "horror", picture: "/renders/tm-1-abc-k3-cover1.jpg", title: "Horror Film — The Test Note" }), true);
+  assert.equal(coverSaysTitle({ family: "film", picture: "/renders/tm-1-poster.jpg", title: "Drama Film — The Test Kitchen" }), true);
+  assert.equal(coverSaysTitle({ family: "horror", picture: null, title: "Horror Film — The Test Note" }), false, "the first frame has no title on it");
+  assert.equal(coverSaysTitle({ family: null, picture: "/renders/x.jpg", title: "An image ad" }), false);
+  assert.equal(coverSaysTitle({ family: "story", picture: "/renders/n-1-poster.jpg", title: "Short Story — اردو کہانی" }), false, "a title no cover can draw is left off it — the card says it");
+  assert.equal(coverSaysTitle({ family: "film", picture: "/renders/x-cover1.jpg", title: "Drama Film — " }), false, "nothing but the kind: nothing on the cover");
+  // (round 8 review: only the poster families set the title big enough to read on a phone tile — the others keep their line)
+  assert.equal(coverSaysTitle({ family: "story", picture: "/renders/n-1-poster.jpg", title: "Short Story — The Test Lantern" }), true);
+  for (const [family, title] of [["footage", "Found Footage — The Test Basement"], ["music", "Music Video — Test Hearts"], ["ad", "Commercial — The Test Cream"], ["creator", "Faceless Video — Test Tips"]] as const) {
+    assert.equal(coverSaysTitle({ family, picture: "/renders/x-k3-cover1.jpg", title }), false, `${family}: its cover's title is too small on a phone — the card keeps its line`);
+  }
+  // …and a long title is set at a film or horror cover's small sizes (under 12 px on a phone tile): the card keeps its line
+  assert.equal(coverSaysTitle({ family: "horror", picture: "/renders/tm-1-abc-k3-cover1.jpg", title: "Horror Film — The Test Nurse Who Never Left the Ward on Floor Nine" }), false);
+  assert.equal(COVER_UNSMILING_V, COVER_VERSION.film + 1, "a thriller's version is always one above the film family's");
 });

@@ -31,7 +31,7 @@
  * holds the rules that cannot be seen in a photograph. */
 export const FILM_KIT_CSS = `
 /* ---- the colours. Dark first; the light theme changes only what is AROUND the cards. ---- */
-.fk{--fk-green:#0C7A46;--fk-green2:#1FA463;--fk-ink:#14201A;--fk-ink2:#4A554E;--fk-ink3:#75827A;--fk-cream:#FDFCF7;--fk-line:#E4DFCF;--fk-mint:#EAF6EF;--fk-gold:#E7C879;--fk-paper:#F4EFE1;
+.fk{--fk-green:#0C7A46;--fk-green2:#1FA463;--fk-ink:#14201A;--fk-ink2:#4A554E;--fk-ink3:#5F6B63;--fk-cream:#FDFCF7;--fk-line:#E4DFCF;--fk-mint:#EAF6EF;--fk-gold:#E7C879;--fk-paper:#F4EFE1;
   --fk-wall:#0C2217;--fk-wall-lit:radial-gradient(900px 360px at 50% -140px,rgba(36,120,78,.34),rgba(36,120,78,0) 70%);--fk-wall-edge:rgba(231,200,121,.36);--fk-on-wall:#FFFDF7;--fk-on-wall2:#C9C2AE;--fk-mark:#E7C879;--fk-mark-ink:#14201A;
   --fk-edge:rgba(231,200,121,.62);--fk-drop:0 3px 5px rgba(0,0,0,.42),0 20px 32px -18px rgba(0,0,0,.72);--fk-pin:#E7C879;--fk-pin-deep:#9A7420;
   font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fk-ink);box-sizing:border-box;-webkit-text-size-adjust:100%;}
@@ -134,6 +134,9 @@ export const FILM_KIT_CSS = `
 .fk-tool:disabled{opacity:.34;}
 .fk-tool:focus-visible{outline-color:#E7C879;}
 .fk-rm.is-arm{padding:0 10px;background:#C0392B;}
+/* (…earlier and later say so in words: over the scene's real picture a bare ↓ read as "download this picture" — UI audit
+   2026-12-02, the owner's "Fix all") */
+.fk-mv{padding-inline:8px 10px;}
 /* (side by side on a wide board, "earlier" is to the left) */
 @container fkboard (min-width:800px){.fk-mv svg{transform:rotate(-90deg);}}
 
@@ -176,6 +179,8 @@ export const FILM_KIT_CSS = `
 .fk-line.right .fk-who{color:#8A6A1C;}
 .fk-line.is-edit.right .fk-who{align-self:flex-end;}
 .fk-who:disabled{opacity:1;}
+/* (to a finger the name is a label — a 13px live button beside the 44px face that does the same; a mouse keeps it) */
+@media(hover:none){.fk-who{pointer-events:none;}}
 /* a bubble at rest is TEXT (a button that looks like speech); typed in, it is the same bubble, lit */
 .fk-bubble{display:block;max-width:100%;min-height:44px;margin:0;border:1.5px solid var(--fk-line);border-radius:16px;border-end-start-radius:5px;padding:9px 13px;background:#fff;color:var(--fk-ink);font:500 14px/1.45 Inter,sans-serif;text-align:start;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;transition:border-color .14s,box-shadow .14s,background .3s;}
 .fk-line.right .fk-bubble{background:var(--fk-mint);border-color:#B7DCC8;border-radius:16px;border-end-end-radius:5px;}
@@ -185,6 +190,9 @@ export const FILM_KIT_CSS = `
 .fk-x{flex:none;align-self:center;position:relative;width:26px;height:26px;border:0;border-radius:50%;padding:0;background:transparent;color:#B9B29E;display:grid;place-items:center;transition:color .14s,background .14s;}
 .fk-x::after{content:"";position:absolute;inset:-9px;}
 .fk-x:disabled{opacity:.4;}
+/* the × that takes a line out is there for the line being typed in (or one a keyboard is on) — at rest, thirteen of them
+   were the faintest and most final thing on the sheet, and one tap took a line with no undo (UI audit 2026-12-02) */
+.fk-line:not(.is-edit):not(:focus-within) .fk-x{opacity:0;pointer-events:none;}
 /* the seconds: a meter only while typing; at rest, a quiet mark on a line that runs long */
 .fk-meter{display:flex;align-items:center;gap:8px;padding:1px 4px 0;}
 .fk-meter-bar{position:relative;flex:1;max-width:150px;height:4px;border-radius:3px;background:#E7EFEA;overflow:hidden;}
@@ -206,7 +214,7 @@ export const FILM_KIT_CSS = `
 .fk-unsaid:has(.fk-seen){height:auto;min-height:36px;padding-block:7px;border-radius:14px;text-align:start;align-items:flex-start;line-height:1.35;font-style:italic;}
 .fk-unsaid:has(.fk-seen) svg{flex:none;margin-top:2px;}
 .fk-seen{min-width:0;overflow-wrap:anywhere;}
-.fk-seen-s{flex:none;margin-inline-start:4px;font-style:normal;font-size:11px;opacity:.7;}
+.fk-seen-s{flex:none;margin-inline-start:4px;font-style:normal;font-size:11px;opacity:1;color:var(--fk-ink3);}
 .fk-line.is-unsaid .fk-x{position:absolute;inset-inline-end:0;}
 /* a close-up: a small camera tag between the bubbles */
 .fk-cam{align-self:center;max-width:100%;display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 4px 3px 11px;background:#14201A;color:#FFFDF7;font:700 11.5px/1 Poppins,sans-serif;}
@@ -222,7 +230,7 @@ export const FILM_KIT_CSS = `
 
 /* ---- directing is one tap ---- */
 .fk-notes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:12px 12px 2px;border-top:1px dashed var(--fk-line);}
-.fk-notes-ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#14201A;color:#E7C879;}
+.fk-notes-ic{flex:none;width:22px;height:30px;display:grid;place-items:center;color:var(--fk-ink3);}
 .fk-note{position:relative;min-height:36px;display:inline-flex;align-items:center;gap:6px;border:1.5px solid #CDE8DA;border-radius:999px;padding:0 13px;background:#F3F9F4;color:var(--fk-green);font:800 12.5px/1 Poppins,sans-serif;white-space:nowrap;transition:transform .12s,background .14s,border-color .14s,box-shadow .14s,opacity .14s;}
 /* (an ::after is measured from inside the border: 33px of chip + 6 above and below is the 44 a finger needs) */
 .fk-note::after{content:"";position:absolute;inset:-6px -2px;}
@@ -256,6 +264,8 @@ export const FILM_KIT_CSS = `
 .fk-new-plus{width:46px;height:46px;margin-bottom:7px;border-radius:50%;display:grid;place-items:center;background:var(--fk-mark);color:var(--fk-mark-ink);transition:transform .2s;}
 .fk-new:focus-visible{outline-color:var(--fk-mark);}
 .fk-new:disabled{opacity:.5;}
+/* (one column — a phone: a frame to step into, not the biggest shape above Generate — UI audit 2026-12-02) */
+@container fkboard (width < 780px){.fk-new{aspect-ratio:auto;min-height:0;max-height:none;padding:16px 14px;}.fk-new-plus{width:34px;height:34px;margin-bottom:4px;}}
 .fk-board.is-busy .fk-slate-rw{opacity:1;}
 
 /* =====================================================================================================

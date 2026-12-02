@@ -267,7 +267,8 @@ test("after a script: the row shows the film's thing — the monster picked, or 
   assert.ok(row.includes('<div className={`mm-thing${thing.img ? " has-face" : ""}${thing.picked ? " is-picked" : ""}`} role="group" aria-label={t("The monster")}>'));
   // its face (keyed by picture, so a new look develops in again), its name, its look in one short line
   assert.ok(row.includes('? <img key={thing.img} className="mm-thing-img" src={thing.img} alt={thing.name} />'));
-  assert.ok(row.includes('<b className="mm-thing-name">{thing.name || t("A monster we pick")}</b>'));
+  // (UPDATED 2026-12-02, UI audit S19: a written figure's descriptive name is said in sentence case — thingSaid, below)
+  assert.ok(row.includes('<b className="mm-thing-name">{thing.name ? thingSaid(thing, true) : t("A monster we pick")}</b>'));
   assert.ok(row.includes(`<span className="mm-thing-look">{thing.picked ? t("It never speaks — the story is about it.") : thing.look || t("It is drawn from the script's own words, when it shows.")}</span>`));
   // ONE button, only for the script's own threat: "See it · free", then "Another look" — nothing else is offered
   assert.ok(row.includes('{thing.see && (\n                          <button type="button" className="mm-thing-see" disabled={threatDrawing} onClick={seeThreat}>'));
@@ -339,7 +340,21 @@ test("a drawn portrait IS the film's thing: it is sent with the threat, and the 
 test("THE CARD tells the truth: after the stars, \"and the Drowned Bride\" / \"and a monster we pick\" — with its little face", () => {
   const line = between(ui, "        const thingLine = thing ? (", "        ) : null;");
   assert.ok(line.includes('{thing.img && <span className="mm-cast-thingface" style={{ backgroundImage: `url(${thing.img})` }} aria-hidden="true" />}'));
-  assert.ok(line.includes('{thing.name ? t("and {name}", { name: thing.name }) : t("and a monster we pick")}'));
+  // (UPDATED 2026-12-02, UI audit S19: "and THE OLD PATIENT IN BED NINE" was shouted — the name is said through thingSaid)
+  assert.ok(line.includes('{thing.name ? t("and {name}", { name: thingSaid(thing) }) : t("and a monster we pick")}'));
+  const { thingSaid } = compile<{ thingSaid: (thing: { name: string; picked: boolean }, start?: boolean) => string }>(between(ui, "function thingSaid(", "\n}\n") + "\n}\n", ["thingSaid"], {});
+  assert.equal(thingSaid({ name: "THE OLD PATIENT IN BED NINE", picked: false }), "the old patient in bed nine", "a description is said, not shouted");
+  assert.equal(thingSaid({ name: "THE OLD PATIENT IN BED NINE", picked: false }, true), "The old patient in bed nine", "…and starts the monster row's sentence");
+  assert.equal(thingSaid({ name: "PALE TEST WOMAN BY THE WATER", picked: false }), "pale test woman by the water", "more than three words is a description too");
+  assert.equal(thingSaid({ name: "ETTA", picked: false }), "ETTA", "a name stays a name");
+  assert.equal(thingSaid({ name: "ETTA", picked: false }, true), "ETTA");
+  assert.equal(thingSaid({ name: "the Drowned Bride", picked: true }), "the Drowned Bride", "a picked monster's own name is as it was picked");
+  // (round 8 review: a written name already in lower case still starts the row with a capital; a name that is not shouted
+  //  keeps its own capitals)
+  assert.equal(thingSaid({ name: "the test woman in the lake", picked: false }, true), "The test woman in the lake");
+  assert.equal(thingSaid({ name: "the test woman in the lake", picked: false }), "the test woman in the lake");
+  assert.equal(thingSaid({ name: "Test Mary Of Elm Street", picked: false }), "Test Mary Of Elm Street", "a proper name is not shouting");
+  assert.equal(thingSaid({ name: "the Drowned Bride", picked: true }, true), "the Drowned Bride", "…on the row too");
   // after a script: right under the names; before one: after the stars (the STARS — a monster is not one of them)
   const afterCard = between(card, "{scripted ? (<>", "              </>) : (<>");
   assert.ok(afterCard.includes('<span className="mm-val mm-cast-names">{castSum.names}</span>\n                {thingLine}'));

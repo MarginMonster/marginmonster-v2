@@ -166,8 +166,11 @@ test("WHILE IT IS DRAWN: a calm word on the plain sheet — being drawn, up next
   const st = stateOf({ drawn: [], at: K1 });
   assert.deepEqual(slots(st), [{ show: "drawing" }, { show: "next" }]);
   const two = sheets(draw(boardProps({ seeds: slots(st) })));
-  assert.ok(two[0].includes('<div class="fk-panel"><div class="fk-blank fk-wait is-busy"><span class="fk-blank-n" aria-hidden="true">1</span><span class="fk-wait-say">Drawing this scene…</span></div></div>'), two[0].slice(0, 600));
-  assert.ok(two[1].includes('<div class="fk-panel"><div class="fk-blank fk-wait"><span class="fk-blank-n" aria-hidden="true">2</span><span class="fk-wait-say">Up next</span></div></div>'));
+  // (UPDATED 2026-12-02, UI audit S18: the faint scene number is gone from a waiting sheet — "SC n" on the strip just below
+  //  already says it; the plain sheet keeps its own)
+  assert.ok(two[0].includes('<div class="fk-panel"><div class="fk-blank fk-wait is-busy"><span class="fk-wait-say">Drawing this scene…</span></div></div>'), two[0].slice(0, 600));
+  assert.ok(two[1].includes('<div class="fk-panel"><div class="fk-blank fk-wait"><span class="fk-wait-say">Up next</span></div></div>'));
+  assert.ok(!two.some((sh) => sh.includes("fk-blank-n")));
   // the first place lands: it shows; the second is now being drawn
   assert.deepEqual(slots(stateOf({ drawn: [K1], at: K2 })).map((x) => x?.show), ["seed", "drawing"]);
   // a job still in line: every place "Up next"
@@ -389,7 +392,10 @@ test("AUDIT 1: the film's LAST shot — the reveal, wordless, with its ending �
 });
 
 test("AUDIT 2: the \"Told in\" pill reads on the cream idea card in both themes — scoped to it, the shared picker untouched", () => {
-  assert.ok(css.includes(".fs-toldin .lt .lt-btn{background:#fff;color:#14201A;}"));
+  // (UPDATED 2026-12-02, UI audit S14: `position:relative;` first, and a 44px finger area in the light theme too — the dark
+  //  shell's ".wb .lt-btn::after" gave it one there only)
+  assert.ok(css.includes(".fs-toldin .lt .lt-btn{position:relative;background:#fff;color:#14201A;}"));
+  assert.ok(css.includes(".fs-toldin .lt .lt-btn::after{content:\"\";position:absolute;inset:-7px -3px;}"));
   assert.ok(css.includes(".fs-toldin .lt .lt-btn:hover,.fs-toldin .lt .lt-btn[aria-expanded=\"true\"]{color:#14201A;}"), "the dark shell's cream hover words lose here too");
   assert.ok(css.includes(".fs-toldin .lt .lt-btn .lt-caret{color:#4A554E;}"));
   // (UPDATED 2026-12-02, the review: the globe is the house green on the white pill — the dark shell's pale gold one was

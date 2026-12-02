@@ -269,7 +269,12 @@ test("on a phone a step card's kicker keeps clear of its number — and no card 
   const css = sheetOf("FS_STYLE");
   const phone = between(css, "@media(max-width:560px){\n  .mm-story .mm-grid > .mm-card .mm-step{", "\n}\n");
   assert.ok(phone.includes("top:10px;right:10px;width:22px;height:22px;font-size:11.5px;}"));
-  assert.ok(phone.includes(".mm-story .mm-grid > .mm-card .mm-card-kick{font-size:10px;}"));
+  // (UPDATED 2026-12-02, UI audit S24 — the owner's "Fix all": a story card's kicker is hidden at every width — it said each
+  //  title twice, below the 11px floor — so the phone's smaller kicker is gone; the number's float still keeps the title clear)
+  assert.ok(!phone.includes(".mm-card-kick"));
+  assert.ok(css.includes(".mm-story .mm-grid > .mm-card .mm-card-kick{display:none;}"));
+  assert.ok(ui.includes('<span className="mm-val">{shapeName}</span>') && ui.includes('t("Recommended · Kling 3")') && !ui.includes('t("Kling 3 · recommended")'));
+  assert.equal(count(dict, `\n  ${JSON.stringify("Recommended · Kling 3")}:`), 5);
   assert.ok(phone.includes(".mm-story .mm-grid > .mm-card .mm-card-ttl{flex:1 1 auto;}"));
   assert.ok(phone.includes(".mm-story .mm-grid > .mm-card .mm-card-ttl::before{content:\"\";float:right;width:18px;height:16px;}"));
   // (a right-to-left card has its icon on the number's side, not its words)
@@ -371,7 +376,10 @@ test("the cost line is the ESTIMATE, with 'free while we finish films' beside it
   assert.equal(tokensFor("acted", secondsFor("acted", maxShots("acted"))), 1500);
   assert.equal(tokensFor("narrated", secondsFor("narrated", maxShots("narrated"))), 750);
   // the page's FREE badges stay
-  assert.ok(ui.includes("t(\"Generate {name} · Free\", { name: t(heroTitle) })") && ui.includes("t(\"Free while we get this section dialed in — pricing comes later\")"));
+  // (UPDATED 2026-12-02, UI audit S23 — the owner's "Fix all": the footnote no longer hints the section is unfinished)
+  assert.ok(ui.includes("t(\"Generate {name} · Free\", { name: t(heroTitle) })") && ui.includes("t(\"Free for now — pricing comes later.\")"));
+  assert.equal(count(dict, `\n  ${JSON.stringify("Free for now — pricing comes later.")}:`), 5);
+  assert.ok(!ui.includes("Free while we get this section dialed in") && !dict.includes("Free while we get this section dialed in"));
 });
 
 test("the action holds a story to the slider's own numbers (filmShots); the Music Video and the Kids Music Video keep theirs", () => {
@@ -451,7 +459,8 @@ test("a long film says so in the Generate area: past twenty minutes, one calm li
   assert.ok(ui.includes("const [renderLo, renderHi] = lenMinutes(scenes);\n  const renderAbout = (renderLo + renderHi) / 2;\n  const longRender = isStoryboard && renderAbout > LONG_RENDER_MINUTES;"));
   // said ONCE: in the estimate's own place (its range is on the slider), never a second line saying it again
   const go = between(ui, "<div className={`fs-eta${longRender ? \" is-long\" : \"\"}`} aria-live=\"polite\"", "</Form>");
-  assert.ok(go.includes("<span aria-hidden=\"true\">⏱</span> {longRender\n              ? t(\"About {time} to render — we'll keep it in your Archive\", { time: waitSaid(renderAbout, t) })\n              : <>{t(\"Est. render time\")} <b>{filmEta("));
+  // (UPDATED 2026-12-02, UI audit S5: "— we'll keep it in your Archive" wrapped onto a line that started with "—")
+  assert.ok(go.includes("<span aria-hidden=\"true\">⏱</span> {longRender\n              ? t(\"About {time} to render. It waits in your Archive.\", { time: waitSaid(renderAbout, t) })\n              : <>{t(\"Est. render time\")} <b>{filmEta("));
   assert.equal(count(ui, "About {time} to render"), 1);
   // ONE estimate: the slider's minutes, "Est. render time" and this line are all storyMinutes (renderMinutes)
   assert.ok(ui.includes("const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" });"));
@@ -474,7 +483,7 @@ test("a long film says so in the Generate area: past twenty minutes, one calm li
   assert.equal(waitSaid(44, enT), "45 min");
   assert.equal(waitSaid(60, enT), "1 h");
   assert.equal(waitSaid(66, enT), "1 h 5 min");
-  for (const k of ["About {time} to render — we'll keep it in your Archive", "{n} min", "{h} h {m} min", "{h} h"]) assert.equal(count(dict, `\n  ${JSON.stringify(k)}:`), 5, k);
+  for (const k of ["About {time} to render. It waits in your Archive.", "{n} min", "{h} h {m} min", "{h} h"]) assert.equal(count(dict, `\n  ${JSON.stringify(k)}:`), 5, k);
   // calm: no amber — a sentence, centred, wrapping as one
   const css = sheetOf("FS_STYLE");
   const rule = css.slice(css.indexOf(".fs-eta.is-long{"), css.indexOf("}", css.indexOf(".fs-eta.is-long{")));

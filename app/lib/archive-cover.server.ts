@@ -28,7 +28,7 @@ import { ffmpegBin, ffprobeBin, resolveTextFont } from "./ugc-ad-pipeline.server
 import { mirrorRender } from "./object-storage.server";
 import { posterOf, posterScene } from "./story-poster";
 import {
-  COVER_HELD, COVER_VERSION, bestFrame, coverGraph, coverKind, coverName, coverOf, coverText, coverWords, creatorChannel, frameStats, frameTimes,
+  COVER_HELD, bestFrame, coverGraph, coverKind, coverName, coverOf, coverText, coverVersion, coverWords, creatorChannel, frameStats, frameTimes,
   framesGraph, localMedia, posterIsCover, safeBox, seedOf, type CoverKind, type CoverPicture, type CoverSpec,
 } from "./archive-cover";
 
@@ -229,7 +229,9 @@ async function sourceFor(kind: CoverKind, meta: Obj, body: Obj, media: string, n
   switch (kind.family) {
     case "story": tries.push(() => storyStill(meta, body, names)); break;
     case "horror": tries.push(() => (told ? storyStill(meta, body, names) : fromShots(meta))); break;
-    case "film": tries.push(() => castPortraits(meta), () => fromShots(meta)); break;
+    // (a THRILLER — and a horror film, above — is billed from its own shots: the stock portraits are big toothy smiles, which
+    //  contradict the film; its frames show the cast as the film shows them. UI audit 2026-12-02, the owner's "Fix all".)
+    case "film": if (!kind.unsmiling) tries.push(() => castPortraits(meta)); tries.push(() => fromShots(meta)); break;
     case "ad": {
       const keys = [...(Array.isArray(body.keyframeUrls) ? body.keyframeUrls : []), body.keyframeUrl].map((u) => localFile(u)).filter((f): f is string => !!f && /\.(jpe?g|png|webp)$/i.test(f));
       if (keys.length) tries.push(() => bestOf(keys.map((file) => ({ file })), false));
@@ -281,7 +283,7 @@ async function planCover(o: { shopId: string; assetId: string }): Promise<CoverR
   if (body.needsRegen === true) return { ok: false, why: "expired" };
   if (posterOf(meta) && posterIsCover(kind.family)) return { ok: false, why: "has-poster" };
   const had = coverOf(meta);
-  if (had && had.v >= COVER_VERSION[kind.family] && fs.existsSync(path.join(RENDERS(), path.basename(had.src)))) return { ok: true, cover: had.src };
+  if (had && had.v >= coverVersion(kind) && fs.existsSync(path.join(RENDERS(), path.basename(had.src)))) return { ok: true, cover: had.src };
   const media = path.join(RENDERS(), name);
   if (!fs.existsSync(media)) return { ok: false, why: "missing" };
   return { draw: () => drawCover(o, a, { meta, body, piece, kind, audio, name, media }) };
@@ -312,7 +314,7 @@ async function drawCover(o: { shopId: string; assetId: string }, a: { id: string
   try { font = await resolveTextFont(coverText(spec)); } catch (e) { return { ok: false, why: `font: ${e instanceof Error ? e.message.slice(0, 120) : e}` }; }
   const graph = coverGraph({ ...spec, font });
 
-  const file = coverName(name, a.id, kind.family);
+  const file = coverName(name, a.id, kind.family, coverVersion(kind));
   const out = path.join(RENDERS(), file);
   const part = `${out}.${process.pid}-${Date.now()}.part`;
   const inputs = [...source.inputs, ...(packshot?.picture && shot ? ["-i", shot] : [])];

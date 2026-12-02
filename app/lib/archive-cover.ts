@@ -51,7 +51,18 @@ export const COVER_VERSION: Readonly<Record<CoverFamily, number>> = { story: COV
 
 export type CoverFamily = "story" | "film" | "horror" | "music" | "ad" | "creator" | "footage";
 export const COVER_FAMILIES: ReadonlyArray<CoverFamily> = ["story", "film", "horror", "music", "ad", "creator", "footage"];
-export type CoverKind = { family: CoverFamily; /** a kids' format: the same family in candy colours */ kids: boolean };
+export type CoverKind = {
+  family: CoverFamily; /** a kids' format: the same family in candy colours */ kids: boolean;
+  /** an acted THRILLER: the same marquee (style A, his pick), drawn from the film's own shots — never the cast's stock
+   *  portraits, every one of them a big toothy smile (UI audit 2026-12-02, the owner's "Fix all") */
+  unsmiling?: boolean;
+};
+/** …and its own design version: raised from the film family's, so a thriller's cover drawn from the smiling portraits is
+ *  drawn again from its own shots — and no other acted film's cover is touched. (A horror film's cover has always been
+ *  drawn from its own shots — sourceFor in archive-cover.server.ts: its version stays.) */
+export const COVER_UNSMILING_V = COVER_VERSION.film + 1;
+/** The design version a piece's cover is kept at: its family's — an unsmiling film's its own. */
+export const coverVersion = (kind: CoverKind): number => (kind.family === "film" && kind.unsmiling ? COVER_UNSMILING_V : COVER_VERSION[kind.family] ?? COVER_V);
 
 /** What the shelf calls each family under a video's tile (a wide screen's line) — English source words, run
  *  through t(). A track keeps its "Music": it is on a tab of its own, where every piece is music. */
@@ -105,7 +116,10 @@ export function coverKind(p: CoverPiece): CoverKind | null {
   if (kind === "narrated" || style === "NARRATED" || kind === "film" || style === "FILM" || new RegExp(`^(?:(moral|short|kids|${GENRE_WORDS}) story|${ANIME_NAMES})\\b`, "i").test(title)) return { family: "story", kids };
   // ACTED: the cast speak on camera — and the tests of it
   if (kind === "testmovie" || kind === "avatardialogue" || kind === "enginetest" || style === "TESTMOVIE" || style === "AVATARDIALOGUE" || style === "ENGINETEST"
-    || new RegExp(`^(short|moral|${GENRE_WORDS}) film\\b|^kids cartoon\\b|^dialogue\\b|^engine test\\b`, "i").test(title)) return { family: "film", kids };
+    || new RegExp(`^(short|moral|${GENRE_WORDS}) film\\b|^kids cartoon\\b|^dialogue\\b|^engine test\\b`, "i").test(title)) {
+    // (a THRILLER is not billed with smiling faces: its cover is drawn from its own shots — CoverKind.unsmiling)
+    return tmpl === "thriller" || /^thriller film\b/i.test(title) ? { family: "film", kids, unsmiling: true } : { family: "film", kids };
+  }
   // CREATOR: a faceless video, a described Creator video (the pipeline stamps `creative`; an older one is
   // known by the brief every such video was built from), an edited clip — and a presenter with no product
   // (the talking head: the Ad Maker's "No product")
@@ -162,14 +176,28 @@ export function coverWords(p: CoverPiece, kind: CoverKind): { title: string; nam
  *  stays under the tile, where the page draws it. */
 export const canDraw = (s: string): boolean => [...String(s || "")].every((ch) => !/\p{L}/u.test(ch) || /\p{Script=Latin}/u.test(ch) || hasWide(ch));
 
+/** DOES THE TILE'S PICTURE ALREADY SAY THE PIECE'S TITLE? (UI audit 2026-12-02: a card said it twice — "The Note Under
+ *  Nine" in big type on its cover, "Horror Film — The Note Under Nine" under it.) Every family's cover sets the piece's own
+ *  title, and so does a film's or a story's poster — when its letters can be drawn (canDraw; otherwise the title is left
+ *  off the picture and the page says it). A tile that shows its first frame (no cover, no poster) has no title on it.
+ *  (Round 8 review: only the POSTER families — a story, an acted film, a horror film — set it big enough to read on a
+ *  phone's 171 px tile; a found-footage, music, ad or Creator cover sets it at 9–12 px there, so those cards keep their
+ *  title line. And a title past 38 letters is set at a film or horror cover's small sizes — 11 px or less on a phone
+ *  tile — so it keeps its line too.) */
+export function coverSaysTitle(o: { family: CoverFamily | null; picture: string | null | undefined; title: string | null | undefined }): boolean {
+  if (!o.family || !o.picture || !(o.family === "story" || o.family === "film" || o.family === "horror")) return false;
+  const t = billable(coverWords({ type: "VIDEO_AD", title: o.title }, { family: o.family, kids: false }).title);
+  return !!t && t.length <= 38 && canDraw(t);
+}
+
 /* ---- THE RECORD ON THE PIECE ---- */
 
 /** Where a cover is kept, beside the piece's own media: "mv-…-abc.mp4" → "mv-…-abc-k3x9a2-cover1.jpg" — one
  *  dot (the renders route serves nothing else), the design's version, and a tag of the PIECE (two pieces made
  *  from one file — drawn by the harness on 2026-11-24 — wrote over each other's covers; the tag is a hash, so
  *  the piece's id cannot be read back out of the name). */
-export const coverName = (media: string, piece: string, family: CoverFamily): string =>
-  `${String(media || "").split(/[?#]/)[0].split("/").pop()!.replace(/\.[a-z0-9]+$/i, "").replace(/[^a-zA-Z0-9_-]/g, "")}-${seedOf(`cover:${piece}`).toString(36)}-cover${COVER_VERSION[family] ?? COVER_V}.jpg`;
+export const coverName = (media: string, piece: string, family: CoverFamily, v: number = COVER_VERSION[family] ?? COVER_V): string =>
+  `${String(media || "").split(/[?#]/)[0].split("/").pop()!.replace(/\.[a-z0-9]+$/i, "").replace(/[^a-zA-Z0-9_-]/g, "")}-${seedOf(`cover:${piece}`).toString(36)}-cover${v}.jpg`;
 
 /** A piece's cover as its meta keeps it (`meta.cover`) — one of OUR renders, and which design drew it. */
 export function coverOf(meta: unknown): { src: string; v: number } | null {
@@ -199,7 +227,7 @@ export function coverAsk(o: { kind: CoverKind | null; media: string | null | und
   if (!o.kind || o.expired || !localMedia(o.media)) return false;
   if (COVER_HELD.has(o.kind.family)) return false;
   if (o.poster && posterIsCover(o.kind.family)) return false;
-  return !o.cover || o.cover.v < (COVER_VERSION[o.kind.family] ?? COVER_V);
+  return !o.cover || o.cover.v < coverVersion(o.kind);
 }
 
 /* ---- THE PICTURE ---- */

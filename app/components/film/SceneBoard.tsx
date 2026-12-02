@@ -254,10 +254,10 @@ function SeedPic({ seed, n, held, onZoom, onRedraw, t }: { seed: Extract<BoardSe
 
 /** …and before it is there: the plain sheet, with one calm word — being drawn (a soft light breathing on the paper, no
  *  pencil), next in line, a place that can be drawn, or one the render draws when Generate is pressed. */
-function SeedWait({ show, n, held, onRedraw, t }: { show: Exclude<BoardSeed["show"], "seed">; n: number; held: boolean; onRedraw: () => void; t: T }) {
+function SeedWait({ show, held, onRedraw, t }: { show: Exclude<BoardSeed["show"], "seed">; n: number; held: boolean; onRedraw: () => void; t: T }) {
+  // (no faint scene number here: the slate strip just below already says "SC n" — UI audit 2026-12-02)
   return (
     <div className={`fk-blank fk-wait${show === "drawing" ? " is-busy" : ""}`}>
-      <span className="fk-blank-n" aria-hidden="true">{n}</span>
       {show === "draw"
         ? <button type="button" className="fk-redo" onClick={onRedraw} disabled={held}>{t("Draw")}</button>
         : <span className="fk-wait-say">{show === "drawing" ? t("Drawing this scene…") : show === "next" ? t("Up next") : t("Drawn when you press Generate")}</span>}
@@ -268,7 +268,7 @@ function SeedWait({ show, n, held, onRedraw, t }: { show: Exclude<BoardSeed["sho
 /* ---- the board ---------------------------------------------------------------------------------------- */
 
 export function SceneBoard(props: SceneBoardProps) {
-  const { flow, speakers, faceOf, displayName, backdrops, notes, sketches, sketching, seeds, noting, aspect, title, totalSeconds, shotSeconds, secondsOf, maxSeconds, t } = props;
+  const { flow, speakers, faceOf, displayName, backdrops, notes, sketches, sketching, seeds, noting, aspect, title, shotSeconds, secondsOf, maxSeconds, t } = props;
   const busy = !!props.busy;
   // the bubble being typed in (its scene index), and its text while it is
   const [editing, setEditing] = useState<number | null>(null);
@@ -287,9 +287,21 @@ export function SceneBoard(props: SceneBoardProps) {
   const [noteKey, setNoteKey] = useState<string | null>(null);
   const [fresh, setFresh] = useState<number | null>(null);
   const taken = useRef<{ place: number; lines: string; back: number } | null>(null);
+  /* EVERY NEW TAKE CLAPS (UI audit 2026-12-02 — the owner's standing ask for details that make it feel alive): a note's
+   * new lines glowed for a second and then looked exactly like before. Now the sheet's clapper tag counts it — "SC 1 ·
+   * TAKE 2" — and claps again (the tag is drawn anew, so its own fk-clap plays; under less motion it simply changes).
+   * Kept by the place's words; a note that failed changes no lines and counts no take; a new script (Rewrite all brings
+   * a new title) starts every place at take one. */
+  const [takes, setTakes] = useState<Record<string, number>>({});
+  useEffect(() => { setTakes({}); }, [title]);
+  // (…and so does the whole script being written again, whatever title it comes back with — review 2026-12-02)
+  useEffect(() => { if (busy) setTakes({}); }, [busy]);
 
   const total = flow.reduce((a, l) => a + l.angles.reduce((b, g) => b + g.beats.length, 0), 0);
   const linesOf = (loc: FlowLoc | undefined) => (loc ? loc.angles.map((g) => g.beats.map((b) => `${b.speaker}:${b.line}`).join("\n")).join("\n") : "");
+  // (a take is kept by the place's words AND which time the story comes round to them: a film that goes back to the ward
+  //  has two ward sheets, and a note on one is not a take on the other — review 2026-12-02)
+  const takeKey = (li: number) => { const w = flow[li]?.where || ""; return `${w}#${flow.slice(0, li).filter((l) => l.where === w).length}`; };
 
   /* THE NEW LINES GLOW — for a second, when the writer hands a sheet back and its lines are not the ones it
    * took. The page may put the new lines into the script a render AFTER it stops saying "rewriting" (it
@@ -306,7 +318,11 @@ export function SceneBoard(props: SceneBoardProps) {
   useEffect(() => {
     const was = taken.current;
     if (!was || noting !== null) return;
-    if (linesOf(flow[was.place]) !== was.lines) { taken.current = null; setFresh(was.place); }
+    if (linesOf(flow[was.place]) !== was.lines) {
+      taken.current = null; setFresh(was.place);
+      const w = takeKey(was.place);
+      setTakes((m) => ({ ...m, [w]: (m[w] || 1) + 1 }));
+    }
     else if (was.back && Date.now() - was.back > 1200) taken.current = null;
   });
   useEffect(() => {
@@ -322,6 +338,9 @@ export function SceneBoard(props: SceneBoardProps) {
     try { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } catch { /* a nicety */ }
   }, [editing]);
   useLayoutEffect(() => { if (editing !== null) grow(box.current); }, [editing, draft]);
+  // (an EMPTY box opened — a silent shot — keeps the height its placeholder gave it while it is open, so the first letter
+  //  typed does not pull everything below it up — review 2026-12-02)
+  useLayoutEffect(() => { const el = box.current; if (editing !== null && el && !el.value) el.style.minHeight = `${el.scrollHeight + 2}px`; }, [editing]);
 
   // "remove?" forgets it was asked
   useEffect(() => {
@@ -397,13 +416,15 @@ export function SceneBoard(props: SceneBoardProps) {
     <section className={`fk fk-board${busy ? " is-busy" : ""}`} data-aspect={aspect} aria-label={t("Storyboard")}>
       {/* THE SLATE: the film's own, across the top of the board */}
       <header className="fk-slate">
-        <span className="fk-slate-sticks" aria-hidden="true" />
+        <span className="fk-slate-sticks" key={title || ""} aria-hidden="true" />
         <div className="fk-slate-row">
           <div className="fk-slate-ttl">
             <i>{t("Production")}</i>
             <b>{title && title.trim() ? title : t("Untitled film")}</b>
           </div>
-          <div className="fk-slate-meta">{sceneCount} <span aria-hidden="true">·</span> <span className="fk-num" title={t("Estimated spoken length of the whole film")}>≈ {filmClock(totalSeconds)}</span></div>
+          {/* (the scene count only: the film's length is said once, on the Length card — two clocks drifted apart after the
+              first edit; each sheet keeps its own clock. UI audit 2026-12-02, the owner's "Fix all") */}
+          <div className="fk-slate-meta">{sceneCount}</div>
           <button type="button" className={`fk-slate-rw${props.rewriteArmed ? " is-arm" : ""}`} onClick={() => { settle(); props.onRewriteAll(); }} disabled={held}>
             <Ico n="refresh" size={13} /> {props.rewriteArmed ? t("Tap again to rewrite") : t("Rewrite all")}
           </button>
@@ -422,6 +443,7 @@ export function SceneBoard(props: SceneBoardProps) {
             ? loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + (shotSeconds[x.idx] || 0), 0), 0)
             : loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + (x.line ? secondsOf(x.line) : x.secs || 0), 0), 0);
           const lastAngle = loc.angles[loc.angles.length - 1];
+          const take = takes[takeKey(li)] || 1;
           return (
             <li className="fk-cell" key={li}>
               <div className="fk-cut" aria-hidden="true">
@@ -442,15 +464,15 @@ export function SceneBoard(props: SceneBoardProps) {
                   </div>
                   {flow.length > 1 && (
                     <div className="fk-tools">
-                      {li > 0 && <button type="button" className="fk-tool fk-mv" onClick={() => { settle(); props.onMove(li, -1); }} disabled={held} aria-label={t("Move scene {n} earlier", { n: li + 1 })} title={t("Earlier")}><Up /></button>}
-                      {li < flow.length - 1 && <button type="button" className="fk-tool fk-mv" onClick={() => { settle(); props.onMove(li, 1); }} disabled={held} aria-label={t("Move scene {n} later", { n: li + 1 })} title={t("Later")}><Down /></button>}
+                      {li > 0 && <button type="button" className="fk-tool fk-mv" onClick={() => { settle(); props.onMove(li, -1); }} disabled={held} aria-label={t("Move scene {n} earlier", { n: li + 1 })} title={t("Earlier")}><Up /><span>{t("Earlier")}</span></button>}
+                      {li < flow.length - 1 && <button type="button" className="fk-tool fk-mv" onClick={() => { settle(); props.onMove(li, 1); }} disabled={held} aria-label={t("Move scene {n} later", { n: li + 1 })} title={t("Later")}><Down /><span>{t("Later")}</span></button>}
                       <button type="button" className={`fk-tool fk-rm${armed === li ? " is-arm" : ""}`} onClick={() => removePlace(li)} disabled={held} aria-label={armed === li ? t("Tap again to remove scene {n} and its lines", { n: li + 1 }) : t("Remove scene {n}", { n: li + 1 })}>
                         <Ico n="trash" size={14} />{armed === li && <span>{t("Remove?")}</span>}
                       </button>
                     </div>
                   )}
                   <button type="button" className="fk-strip" onClick={() => toggleSlate(li)} disabled={held} aria-expanded={isOpen} title={t("Change where this scene happens")}>
-                    <span className="fk-tag"><i aria-hidden="true" />{t("SC {n}", { n: li + 1 })}</span>
+                    <span className="fk-tag" key={`take-${take}`}><i aria-hidden="true" />{t("SC {n}", { n: li + 1 })}{take > 1 && <> · {t("TAKE {n}", { n: take })}</>}</span>
                     <span className="fk-place" dir="auto">{loc.where}</span>
                     <span className="fk-strip-ic" aria-hidden="true"><Ico n={isOpen ? "check" : "pencil"} size={14} /></span>
                   </button>
@@ -496,6 +518,9 @@ export function SceneBoard(props: SceneBoardProps) {
                         const state = s > maxSeconds ? "over" : s > maxSeconds * 0.92 ? "warn" : "";
                         const face = faceOf(b.speaker);
                         const name = b.speaker ? displayName(b.speaker) : "";
+                        // (a run of lines from one person names them once, as a chat does: the face beside each is still the control —
+                        //  also while one of them is typed in, so the box under the finger never drops to make room for a name)
+                        const runOn = bi > 0 && !!ang.beats[bi - 1].line && ang.beats[bi - 1].speaker === b.speaker;
                         // A SHOT WITH NO LINE IS SEEN, NOT SAID — and the board says so, because that is how it is filmed:
                         // a horror film ends on one (acted-staging.ts), and a line somebody added and never typed is
                         // one too. It is not an empty box asking to be filled in; a tap gives it a line.
@@ -515,9 +540,9 @@ export function SceneBoard(props: SceneBoardProps) {
                               {!face && <span aria-hidden="true">{(name || "?").slice(0, 1).toUpperCase()}</span>}
                             </button>
                             <div className="fk-say">
-                              {name && <button type="button" className="fk-who" onClick={() => props.onSpeaker(b.idx)} disabled={!swap} tabIndex={-1} aria-hidden="true">{name}</button>}
+                              {name && !runOn && <button type="button" className="fk-who" onClick={() => props.onSpeaker(b.idx)} disabled={!swap} tabIndex={-1} aria-hidden="true">{name}</button>}
                               {isEdit ? (
-                                <textarea ref={box} className="fk-bubble fk-bubble-in" dir="auto" rows={1} value={draft} maxLength={400} placeholder={t("What do they say?")} aria-label={t("What {name} says", { name: name || "?" })}
+                                <textarea ref={box} className="fk-bubble fk-bubble-in" dir="auto" rows={1} value={draft} maxLength={400} placeholder={b.seen ? t("Add a line — or tap away to keep this shot silent") : t("What do they say?")} aria-label={t("What {name} says", { name: name || "?" })}
                                   onChange={(e) => typeLine(b.idx, e.target.value)} onBlur={closeLine} onKeyDown={(e) => lineKeys(e, b.idx)} />
                               ) : (
                                 <button type="button" className="fk-bubble" dir="auto" onClick={() => openLine(b.idx, b.line)} disabled={held} title={t("Tap to edit this line")}>
@@ -535,7 +560,7 @@ export function SceneBoard(props: SceneBoardProps) {
                                 </span>
                               ) : null}
                             </div>
-                            {total > 1 && <button type="button" className="fk-x" onClick={() => { settle(); props.onRemoveLine(b.idx); }} disabled={held} aria-label={t("Remove this line")}><Ico n="x" size={13} /></button>}
+                            {total > 1 && <button type="button" className="fk-x" onMouseDown={(e) => e.preventDefault()} onClick={() => { settle(); props.onRemoveLine(b.idx); }} disabled={held} aria-label={t("Remove this line")}><Ico n="x" size={13} /></button>}
                           </div>
                         );
                       })}
@@ -555,7 +580,7 @@ export function SceneBoard(props: SceneBoardProps) {
 
                 <div className="fk-foot">
                   <button type="button" className="fk-quiet" onClick={() => { settle(); openWhenAdded(lastAngle.lastIdx + 1); props.onAddLine(lastAngle.lastIdx); }} disabled={held}><Plus /> {t("line")}</button>
-                  <button type="button" className="fk-quiet" onClick={() => { settle(); openWhenAdded(loc.lastIdx + 1); props.onCloseUp(loc.lastIdx); }} disabled={held}><Ico n="video" size={13} /> {t("close-up")}</button>
+                  <button type="button" className="fk-quiet" onClick={() => { settle(); openWhenAdded(loc.lastIdx + 1); props.onCloseUp(loc.lastIdx); }} disabled={held}><Plus /> {t("close-up")}</button>
                   <span className="fk-foot-len fk-num" title={t("Estimated spoken length of this scene")}>≈ {filmClock(secs)}</span>
                 </div>
               </article>

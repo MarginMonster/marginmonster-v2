@@ -849,9 +849,12 @@ const sheets = (html: string) => html.split("<article").slice(1).map((s) => s.sp
 test("THE SCENE BOARD (\"boring and a chore\" → a board): a slate, a sheet per place, a dashed frame for the next one", () => {
   const html = draw(SceneBoard, boardProps());
   assert.ok(html.startsWith('<section class="fk fk-board" data-aspect="16:9" aria-label="Storyboard">'), html.slice(0, 120));
-  // the slate: the film's title, "4 scenes · ≈ 0:26", Rewrite all
+  // the slate: the film's title, "4 scenes", Rewrite all
+  // (UPDATED 2026-12-02, UI audit S22 — the owner's "Fix all": the slate's "≈ 0:26" is gone; the Length card says the film's
+  //  length, and each sheet keeps its own clock)
   assert.ok(html.includes("<i>Production</i><b>TEST — The Lighthouse</b>"));
-  assert.ok(html.includes('<div class="fk-slate-meta">4 scenes <span aria-hidden="true">·</span> <span class="fk-num" title="Estimated spoken length of the whole film">≈ 0:26</span></div>'), html.slice(0, 900));
+  assert.ok(html.includes('<div class="fk-slate-meta">4 scenes</div>'), html.slice(0, 900));
+  assert.ok(!html.split("</header>")[0].includes("≈"), "no clock on the slate");
   assert.ok(/<button type="button" class="fk-slate-rw">.*Rewrite all<\/button>/.test(html.split("</header>")[0]));
   assert.ok(draw(SceneBoard, boardProps({ title: "  " })).includes("<b>Untitled film</b>"));
   assert.ok(draw(SceneBoard, boardProps({ rewriteArmed: true })).includes("Tap again to rewrite"), "the page's \"asked first\" shows on the button");
@@ -999,6 +1002,8 @@ test("…quiet tools: \"+ line\" and \"close-up\" at the foot; earlier / later /
   }
   const has = (sheet: string) => ["earlier", "later"].map((w) => sheet.includes(`aria-label="Move scene ${four.indexOf(sheet) + 1} ${w}"`));
   assert.deepEqual(four.map(has), [[false, true], [true, true], [true, true], [true, false]], "the first cannot go earlier, the last cannot go later");
+  // (UI audit 2026-12-02, S25 — the owner's "Fix all": over the scene's real picture a bare ↓ read as "download"; the arrows say their words)
+  assert.ok(/<\/svg><span>Earlier<\/span><\/button>/.test(four[1]) && /<\/svg><span>Later<\/span><\/button>/.test(four[1]), four[1].slice(0, 1200));
   assert.equal(count(html, 'class="fk-tool fk-rm" aria-label="Remove scene'), 4);
   assert.equal(count(html, "Remove?"), 0, "removing a scene is asked twice: nothing is armed until it is tapped");
   // a script of one place has nothing to move and nothing that may be removed
@@ -1131,6 +1136,10 @@ test("…a finger, a phone, and less motion", () => {
   assert.ok(rule(".fk-tool").includes("height:32px;min-width:32px;"));
   assert.ok(rule(".fk-tools").includes("gap:12px;"), "…and the three are far enough apart that their 44s do not overlap");
   assert.equal(rule(".fk-x::after"), 'content:"";position:absolute;inset:-9px;');              // 26 + 18
+  // (UI audit 2026-12-02, S2: the × is there for the line being typed in, or one a keyboard is on — never at rest; and a
+  //  press on it keeps the open box focused, so the line does not close under the finger before the tap lands)
+  assert.equal(rule(".fk-line:not(.is-edit):not(:focus-within) .fk-x"), "opacity:0;pointer-events:none;");
+  assert.ok(read("app", "components", "film", "SceneBoard.tsx").includes('className="fk-x" onMouseDown={(e) => e.preventDefault()}'));
   assert.equal(rule(".fk-cam-x::after"), 'content:"";position:absolute;inset:-10px;');         // 24 + 20
   assert.equal(rule(".fk-face::after"), 'content:"";position:absolute;inset:-3px;');           // 38 + 6
   assert.equal(rule(".fk-note::after"), 'content:"";position:absolute;inset:-6px -2px;');      // 33 inside its border + 12
@@ -1187,6 +1196,12 @@ test("A PLANNED WORDLESS BEAT says what is seen and for how long — the board s
   assert.equal(wordlessSeconds({ visual: "x", beat: "hold", secs: 40 }), 12, "never longer than one take");
   assert.equal(seenOf({ visual: "Somebody left this line empty.", caption: "" }), "", "a shot that is not a planned beat says nothing new");
   assert.equal(seenOf({ visual: "x", beat: "two" }), "", "a spoken shot's planned picture is not a beat");
+  // THE ENDING IS READ WHOLE (UI audit 2026-12-02, S1): a 140-character reveal was cut at 120, and the cut fell on "as it slides
+  //  toward them", which is the scare itself
+  const ending = { visual: "In the dark corner the test figure stands facing the wall, thin white hair hanging still, one eye catching a glint as it slides toward them.", caption: "", where: "the test ward", button: "blackout" };
+  assert.equal(seenOf(ending), ending.visual, "the planned ending is read whole: its last words are the scare");
+  assert.equal(seenOf({ ...ending, button: "" }), "", "no beat and no button: as it always was");
+  assert.equal(wordlessSeconds(ending), 5);
   // (UPDATED 2026-12-02, the review: "Nothing planned." was the film's last shot here — which is now read as its ending — so a
   //  spoken shot follows it, and the ending is held on its own below)
   const flow = flowOf([hold, { visual: "They talk.", caption: "OMAR: Test line.", where: "the test ward" }, clock, { visual: "Nothing planned.", caption: "", where: "the test ward" }, { visual: "They go.", caption: "MEI: Go.", where: "the test ward" }]);
@@ -1210,4 +1225,63 @@ test("…and with the ENGINE's own count (shotSeconds — the repair, 2026-12-02
   // unset: each place counts its lines and planned beats, exactly as before
   const before = clocks(draw(SceneBoard, boardProps()));
   assert.deepEqual(before, flowOf(LIGHTHOUSE).map((loc) => filmClock(loc.angles.reduce((a, g) => a + g.beats.reduce((b, x) => b + (x.line ? x.line.split(/\s+/).filter(Boolean).length * 0.5 : x.secs || 0), 0), 0))));
+});
+
+test("UI AUDIT 2026-12-02 on the board: a run names its speaker once, a silent shot's box says what it is for, every new take claps, the quiet marks read", () => {
+  // S6: Wren, Wren, Odo, Wren in one take — her name once for the run, every line keeps its face (the control)
+  const run: FlowScene[] = [
+    { visual: "v", where: KITCHEN, caption: "Wren: One test line." },
+    { visual: "v", where: KITCHEN, caption: "Wren: A second test line." },
+    { visual: "v", where: KITCHEN, caption: "Odo: Odo answers." },
+    { visual: "v", where: KITCHEN, caption: "Wren: Wren again." },
+  ];
+  const html = draw(SceneBoard, boardProps({ scenes: run }));
+  assert.equal(count(html, 'class="fk-who"'), 3, "Wren · Odo · Wren — never Wren twice in a row");
+  assert.equal(count(html, 'class="fk-face"'), 4, "every line keeps its face");
+  const board = read("app", "components", "film", "SceneBoard.tsx");
+  assert.ok(board.includes("const runOn = bi > 0 && !!ang.beats[bi - 1].line && ang.beats[bi - 1].speaker === b.speaker;"));
+  // (UPDATED 2026-12-02, round 8 review: the line being typed in a run no longer brings its name back — the box under the
+  //  finger dropped 15 px for it; the face and the box's own label say who speaks)
+  assert.ok(board.includes('{name && !runOn && <button type="button" className="fk-who"'), "a run is named once, typed in or not");
+  // S7: a silent shot opened to type in says what the empty box is for
+  assert.ok(board.includes('placeholder={b.seen ? t("Add a line — or tap away to keep this shot silent") : t("What do they say?")}'));
+  // (round 8 review: that placeholder runs to two or three lines on a phone — the opened empty box keeps that height while
+  //  it is open, so the first letter typed does not pull everything below it up 23–47 px)
+  assert.ok(board.includes("useLayoutEffect(() => { const el = box.current; if (editing !== null && el && !el.value) el.style.minHeight = `${el.scrollHeight + 2}px`; }, [editing]);"));
+  // S9: "close-up" adds a shot — a plus, never a play-video glyph
+  assert.ok(!board.includes('<Ico n="video" size={13} /> {t("close-up")}') && board.includes('<Plus /> {t("close-up")}'));
+  // S11: EVERY NEW TAKE CLAPS — a note's new lines count a take on the sheet's clapper tag, which is drawn anew (its own
+  //  fk-clap plays again; less motion: it simply changes); a new script starts every place at take one; at rest nothing new
+  assert.ok(board.includes("const [takes, setTakes] = useState<Record<string, number>>({});") && board.includes("useEffect(() => { setTakes({}); }, [title]);"));
+  assert.ok(board.includes("useEffect(() => { if (busy) setTakes({}); }, [busy]);"), "Rewrite all starts over at take one, whatever title it brings");
+  assert.ok(board.includes("setTakes((m) => ({ ...m, [w]: (m[w] || 1) + 1 }));"));
+  // (UPDATED 2026-12-02, round 8 review: a take is kept by the place's words AND which time the story comes round to them —
+  //  ward → corridor → ward was "SC 1 · TAKE 2 … SC 3 · TAKE 2" after one note on SC 1, and both clapped)
+  assert.ok(board.includes('const takeKey = (li: number) => { const w = flow[li]?.where || ""; return `${w}#${flow.slice(0, li).filter((l) => l.where === w).length}`; };'));
+  assert.ok(board.includes("const w = takeKey(was.place);") && board.includes("const take = takes[takeKey(li)] || 1;"));
+  assert.ok(board.includes('<span className="fk-tag" key={`take-${take}`}><i aria-hidden="true" />{t("SC {n}", { n: li + 1 })}{take > 1 && <> · {t("TAKE {n}", { n: take })}</>}</span>'));
+  {
+    const flowOfTest = [{ where: "the test ward" }, { where: "the test corridor" }, { where: "the test ward" }];
+    const takeKey = (li: number) => { const w = flowOfTest[li]?.where || ""; return `${w}#${flowOfTest.slice(0, li).filter((l) => l.where === w).length}`; };
+    assert.deepEqual(flowOfTest.map((_, li) => takeKey(li)), ["the test ward#0", "the test corridor#0", "the test ward#1"], "the ward's two sheets keep two counts");
+  }
+  assert.equal(count(draw(SceneBoard, boardProps()), "TAKE"), 0, "take one says nothing");
+  assert.ok(FILM_KIT_CSS.includes(".fk-tag i{") && FILM_KIT_CSS.includes("animation:fk-clap .5s"), "the clap it replays is the tag's own");
+  // S18: a waiting sheet does not repeat "SC n" with a faint number
+  const seedWait = board.slice(board.indexOf("function SeedWait"), board.indexOf("/* ---- the board"));
+  assert.ok(seedWait.length > 100 && !seedWait.includes("fk-blank-n"));
+  // S8, S10, S16, S17 — the quiet marks
+  const rules = rulesOf(FILM_KIT_CSS);
+  const rule = (sel: string, at = "") => { const r = rules.find((x) => x.sel === sel && x.at === at); assert.ok(r, `${at} ${sel}`); return r!.body; };
+  assert.equal(rule(".fk-notes-ic"), "flex:none;width:22px;height:30px;display:grid;place-items:center;color:var(--fk-ink3);", "the megaphone labels the row — New take stays the one dark chip");
+  // (UPDATED 2026-12-02, round 8 review: `width < 780px`, so a board 779.5 px wide — between the old max-width:779px and the
+  //  two columns' min-width:780px — is never left out of both)
+  assert.equal(rule(".fk-new", "@container fkboard (width < 780px)"), "aspect-ratio:auto;min-height:0;max-height:none;padding:16px 14px;", "one column: a frame to step into, not the biggest shape above Generate");
+  assert.equal(rule(".fk-new-plus", "@container fkboard (width < 780px)"), "width:34px;height:34px;margin-bottom:4px;");
+  assert.equal(rule(".fk-who", "@media(hover:none)"), "pointer-events:none;", "to a finger the name is a label; the face swaps");
+  assert.ok(rule(".fk-seen-s").endsWith("opacity:1;color:var(--fk-ink3);"));
+  assert.ok(rule(".fk").includes("--fk-ink3:#5F6B63;"));
+  const lum = (hex: string) => { const c = hex.match(/\w\w/g)!.map((h) => parseInt(h, 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const bg of ["FDFCF7", "FFFFFF", "F4EFE1"]) assert.ok(ratio("5F6B63", bg) >= 4.5, `the third ink on #${bg}`);
 });

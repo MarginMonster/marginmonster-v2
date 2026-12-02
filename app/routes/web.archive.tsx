@@ -83,7 +83,7 @@ import { sungFilmMinutes } from "../lib/film-length";
 import { cleanFootageOutline, footageFilmEta, momentSeconds } from "../lib/footage-film";
 import type { CameraLook } from "../lib/camera-dress";
 // (2026-11-24) …and every other video and track wears a cover in its family's style, made by the Archive itself
-import { COVER_LABEL, coverAsk, coverKind, coverOf, type CoverFamily } from "../lib/archive-cover";
+import { COVER_LABEL, coverAsk, coverKind, coverOf, coverSaysTitle, type CoverFamily } from "../lib/archive-cover";
 import { coverFailedLately } from "../lib/archive-cover.server";
 // (2026-11-24) a series is ONE card on the shelf — its cover, and how many episodes are inside
 import { archiveShelf, episodeOwnLabel, episodesOf, seriesNeedle, seriesOnShelf, seriesRefs, seriesTags, type SeriesItem } from "../lib/archive-series";
@@ -2145,6 +2145,10 @@ button.wa-colchip.wa-coladd{font-size:12px;}
    and on a phone the date gives up its year. An older episode's mark is plainer: it only says which it is. */
 .wb-asset .s.has-next{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:3px;margin:2px 0 -2px;}
 .s.has-next .wa-kind,.wa-date-short{display:none;}
+/* (…but under a cover that prints the title the card has no title line, so the kind is said, phone and wide — UI audit 2026-12-02) */
+.wb-asset .s.is-titled .wa-kind{display:inline;}
+/* (its trailing space is lost at the end of a flex item, so the row's 8px gap stood between "·" and the date) */
+.wb-asset .s.has-next.is-titled .wa-kind{margin-inline-end:-4px;}
 .wa-next{position:relative;margin-inline-start:auto;display:inline-flex;align-items:center;gap:2px;min-height:18px;box-sizing:border-box;max-width:100%;padding:0 9px;border-radius:999px;background:#EAF6EF;color:var(--green,#0C7A46);box-shadow:inset 0 0 0 1px #BFE2CD;font:800 11px/1 Poppins,sans-serif;letter-spacing:.01em;text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent;}
 .wa-next::before{content:"";position:absolute;inset:-19px -8px -7px;}
 .wa-next svg{flex:0 0 auto;}
@@ -3464,6 +3468,10 @@ export default function WebArchive() {
             // (its face: the cover made for it, else its poster — the viewer opens the piece itself)
             const a = faceOf(c.a);
             const [cc, cl] = chipFor(a);
+            // (its cover or poster already prints the title in big type: under it the card says only what it is and when —
+            //  "Horror · 12/2" — UI audit 2026-12-02; the title stays the picture's name for a screen reader. Inside an open
+            //  series an episode keeps its own name. Only a picture the tile DRAWS counts: a render that is gone draws none.)
+            const titled = !(openSeries && a.series) && coverSaysTitle({ family: a.family, picture: a.isVideo && a.media ? a.poster : null, title: a.title });
             return (
               <div className={`wb-asset${selecting && picked.has(a.id) ? " wa-picked" : ""}${madeCovers[a.id] ? " wa-fresh" : ""}`} key={a.id} data-cover-ask={askFor(c.a)}>
                 {/* a film's own POSTER catches the light: once as the shelf comes up (one after another), and
@@ -3518,7 +3526,7 @@ export default function WebArchive() {
                   {/* (…and how many the series has so far — "Episode 2 of 3": inside its series that IS an older
                       episode's mark, the next one's tile being right there at the end of this shelf. 2026-11-25) */}
                   {openSeries && a.series && <span className="wa-epno">{a.next ? t("Episode {n} of {total}", { n: a.series.episode, total: a.next.of }) : t("Episode {n}", { n: a.series.episode })}</span>}
-                  <span className="wa-title">{openSeries && a.series ? episodeOwnLabel(a.title) : a.title}</span>
+                  {!titled && <span className="wa-title">{openSeries && a.series ? episodeOwnLabel(a.title) : a.title}</span>}
                   {/* Rendered on the server in UTC and on the client in the
                       viewer's zone, so these two disagree for anything made
                       after early evening local time. That mismatch aborted
@@ -3530,7 +3538,7 @@ export default function WebArchive() {
                       "Make it a series", "Episode N →" on a series' latest, "Episode 3 of 4" on an older one. It takes
                       no line of its own, so the card is never taller for it: the kind is said by the title already,
                       and on a phone the date gives up its year to make room. */}
-                  <div className={`s${markHere(a.next) ? " has-next" : ""}`}><span className="wa-kind">{a.isVideo ? t(a.family ? COVER_LABEL[a.family] : "Video") : a.isAudio ? t("Music") : t("Image ad")} · </span><span className="wa-date" suppressHydrationWarning>{new Date(a.when).toLocaleDateString()}</span>{markHere(a.next) && <>{shortDate(a.when)}{nextMarkOf(a.next!)}</>}</div>
+                  <div className={`s${markHere(a.next) ? " has-next" : ""}${titled ? " is-titled" : ""}`}><span className="wa-kind">{a.isVideo ? t(a.family ? COVER_LABEL[a.family] : "Video") : a.isAudio ? t("Music") : t("Image ad")} · </span><span className="wa-date" suppressHydrationWarning>{new Date(a.when).toLocaleDateString()}</span>{markHere(a.next) && <>{shortDate(a.when)}{nextMarkOf(a.next!)}</>}</div>
                   <div className="wa-tileacts">
                     <span className={`wa-chip ${cc}`}>{cl}</span>
                     {a.media && <a className="wa-icon" href={a.media} download={dlName(a.title, a.isVideo, a.isAudio)} title={t("Download")}><Ico n="download" /></a>}

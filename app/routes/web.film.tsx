@@ -1522,6 +1522,19 @@ function thingCastEntry(thing: { name: string; img: string | null; look: string;
   return { name: thing.name.trim().slice(0, 80), faceUrl: thing.img, voiceId: null, ...(thing.picked ? { kind: "monster" as const } : {}), look: thing.look.replace(/\s+/g, " ").trim().slice(0, 220), role: "threat" };
 }
 
+/** …AND AS THE CARD AND THE ROW SAY IT (UI audit 2026-12-02): a script names its figure in capitals, as it names its
+ *  speakers, and a figure whose "name" is a description — it starts with the/a/an, or runs past three words — was shouted
+ *  on the Cast card: "and THE OLD PATIENT IN BED NINE". Such a name is said in lower case ("and the old patient in bed
+ *  nine"; the monster row, which starts with it, "The old patient in bed nine"); a short name ("ETTA") and a picked
+ *  monster's own name stay as they are. Display only — the film is given the name exactly as it is.
+ *  (Round 8 review: only a SHOUTED name is lowered — "Bloody Mary Of Elm Street" keeps its capitals — and a written name
+ *  that starts the row always starts it with a capital: "the woman in the lake" → "The woman in the lake".) */
+function thingSaid(thing: { name: string; picked: boolean }, start = false): string {
+  const n = thing.name.replace(/\s+/g, " ").trim();
+  const said = !thing.picked && n === n.toUpperCase() && (/^(the|a|an) /i.test(n) || n.split(" ").length > 3) ? n.toLowerCase() : n;
+  return start && !thing.picked ? `${said.charAt(0).toUpperCase()}${said.slice(1)}` : said;
+}
+
 // Backdrop presets — like the avatar-AI backdrop picker: tap one to set a scene's location (the `where`), or
 // type your own. Each story GENRE has its own nine (film-genres.ts → backdropsOf): one list offered everywhere
 // asked a Kids Cartoon about a lost bandana whether it happens in a Bar, a Diner or a Warehouse, and offered a
@@ -2853,6 +2866,10 @@ export default function FilmStudio() {
   useEffect(() => {
     const tr2 = treatmentFetcher.data?.treatment;
     if (tr2 && tr2.scenes?.length) { setTreatment(tr2); setScenes(tr2.scenes.length); setFrames([]); setCast((prev) => keepCasting(castFromSeries(castFromPicked(deriveCast(tr2))), prev)); setIdeaChanged(false); }
+    // (…and once a script is there, steps 5 and 6 — Captions, and the Narrator or Engine — stand ticked beside the other four:
+    //  each already holds its default, and a grey "5" and "6" read as "not done yet". Still a tap from being changed. UI audit
+    //  2026-12-02, the owner's "Fix all".)
+    if (tr2 && tr2.scenes?.length && isStoryboard) setStoryDone((sd) => (sd.captions && sd.voice ? sd : { ...sd, captions: true, voice: true }));
   }, [treatmentFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
   // THE NUDGE COMES BACK (nudgeFill): the server wrote from a starter it dealt — the box now holds it, said in
   // the member's language, to be read and changed. Only while the box is what was sent (typed since: theirs).
@@ -5693,7 +5710,7 @@ export default function FilmStudio() {
         )}
         {wipeNote("bump:")}
       </div>
-      <div className="mm-hint"><span aria-hidden="true">✎</span> {isStoryboard ? t("Tap each step to set it — we've filled in smart defaults, so you can breeze through and just make it.") : t("Tell us the idea — we write it and film it. Set anything below, or just hit the button.")}</div>
+      <div className="mm-hint"><span aria-hidden="true">✎</span> {isStoryboard ? (actedScript ? t("Your script is below — tap any line to change it. Nothing is spent until you Generate.") : t("Tap each step to set it — we've filled in smart defaults, so you can breeze through and just make it.")) : t("Tell us the idea — we write it and film it. Set anything below, or just hit the button.")}</div>
 
       {/* ───────── The STORY builder — the Music Video's card flow, for the story formats ───────── */}
       {isStoryboard && (() => {
@@ -5714,7 +5731,7 @@ export default function FilmStudio() {
         const thingLine = thing ? (
           <span className={`mm-cast-thing${thing.img ? " has-face" : ""}`}>
             {thing.img && <span className="mm-cast-thingface" style={{ backgroundImage: `url(${thing.img})` }} aria-hidden="true" />}
-            <span className="mm-cast-thingname">{thing.name ? t("and {name}", { name: thing.name }) : t("and a monster we pick")}</span>
+            <span className="mm-cast-thingname">{thing.name ? t("and {name}", { name: thingSaid(thing) }) : t("and a monster we pick")}</span>
           </span>
         ) : null;
         const voiceTile = (id: string, label: string, blurb: string) => (
@@ -5824,7 +5841,7 @@ export default function FilmStudio() {
             <button type="button" style={{ order: 7 }} className={`mm-card${storyCard === "shape" ? " on" : ""}${storyDone.shape ? " done" : ""}`} onClick={() => tapStory("shape")}>
               <span className="mm-step" aria-hidden="true">{storyDone.shape ? <Ico n="check" size={13} /> : 3 + stepAt}</span>
               <span className="mm-card-top"><span className="mm-card-ico c3"><Ico n="expand" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The frame")}</span><b>{t("Shape")}</b></span></span>
-              <span className="mm-val">{shapeName} · {filmAspect}</span>
+              <span className="mm-val">{shapeName}</span>
             </button>
             {/* 4 · Captions */}
             <button type="button" style={{ order: 9 }} className={`mm-card${storyCard === "captions" ? " on" : ""}${storyDone.captions ? " done" : ""}`} onClick={() => tapStory("captions")}>
@@ -5839,7 +5856,7 @@ export default function FilmStudio() {
                 ? <><span className="mm-card-top"><span className="mm-card-ico c5"><Ico n="headphones" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The voice")}</span><b>{t("Narrator")}</b></span></span>
                     <span className="mm-val">{narratorName ? t(narratorName) : t("Our pick")}{!narrPick ? <> · {t("our pick for this format")}</> : null}</span></>
                 : <><span className="mm-card-top"><span className="mm-card-ico c5"><Ico n="sliders" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The lens")}</span><b>{t("Engine")}</b></span></span>
-                    <span className="mm-val">{dialogueEngine === "veo" ? t("Veo 3 · premium") : t("Kling 3 · recommended")}</span></>}
+                    <span className="mm-val">{dialogueEngine === "veo" ? t("Veo 3 · premium") : t("Recommended · Kling 3")}</span></>}
             </button>
             {/* (The pictures — still or moving — were a sixth card here, "The pictures · Motion", until 2026-11-25: the
                 last of six, with no price on it, and the owner never met it. They are chosen in the Length step now,
@@ -5954,7 +5971,7 @@ export default function FilmStudio() {
                       </span>
                       <span className="mm-thing-main">
                         <span className="mm-thing-kick">{t("The monster")}</span>
-                        <b className="mm-thing-name">{thing.name || t("A monster we pick")}</b>
+                        <b className="mm-thing-name">{thing.name ? thingSaid(thing, true) : t("A monster we pick")}</b>
                         <span className="mm-thing-look">{thing.picked ? t("It never speaks — the story is about it.") : thing.look || t("It is drawn from the script's own words, when it shows.")}</span>
                         {thing.see && (
                           <button type="button" className="mm-thing-see" disabled={threatDrawing} onClick={seeThreat}>
@@ -6333,7 +6350,9 @@ export default function FilmStudio() {
 
       {/* Step 3 — generate (the only paid step) */}
       <div className="fs-card fs-go-card">
-        <div className="fs-lbl"><span className="fs-n">{isStoryboard ? <Ico n="film" size={13} /> : 3}</span> {t("Generate")}</div>
+        {/* (a story builder's card starts with its button: a "Generate" heading above "Generate Horror Film · Free" said the
+            word twice — UI audit 2026-12-02; the other formats keep their "3 · Generate") */}
+        {!isStoryboard && <div className="fs-lbl"><span className="fs-n">3</span> {t("Generate")}</div>}
         {/* (THE WRITER'S NUDGE: Generate with nothing written and an empty box would have the writer make one up —
             the box asks instead; with a script or a storyboard on the page, the writer is not called at all) */}
         <Form method="post" onSubmit={(e) => { if (!treatment && !seeds && noIdeaYet()) { e.preventDefault(); return; } sigAtSubmit.current = storySig; }}>
@@ -6382,14 +6401,14 @@ export default function FilmStudio() {
               and that it is kept for them while they do something else. Its range is on the Length slider.) */}
           <div className={`fs-eta${longRender ? " is-long" : ""}`} aria-live="polite" title={t("A rough estimate — longer films and lip-sync take more time.")}>
             <span aria-hidden="true">⏱</span> {longRender
-              ? t("About {time} to render — we'll keep it in your Archive", { time: waitSaid(renderAbout, t) })
+              ? t("About {time} to render. It waits in your Archive.", { time: waitSaid(renderAbout, t) })
               : <>{t("Est. render time")} <b>{filmEta({ lipSyncSinger: tmpl?.lipSyncSinger, dialogue: isStoryboard, per: lenPer, narrated, moves: d.storyMotion && pictures !== "still", scenes, engine: dialogueEngine })}</b></>}
           </div>
         </Form>
         <p className="fs-cost">
           {cost > 0
             ? <>{t("{base} + {per}/scene × {n} = {cost} Tokens", { base: d.base, per: d.perScene, n: scenes, cost })}{" · "}<span className={affordable ? "fs-bal" : "fs-bal low"}>{t("you have {n}", { n: d.tokens })}</span></>
-            : t("Free while we get this section dialed in — pricing comes later")}
+            : t("Free for now — pricing comes later.")}
         </p>
         {!treatment && <p className="fs-hint">{narrated ? t("Tip: write and draw it above first so you see exactly what renders — or Generate straight away and we'll write it, draw it and tell it for you.") : t("Tip: write the treatment above first so you see exactly what renders — but you can Generate straight away and we'll script it for you.")}</p>}
         {!d.hasPlan && <p className="fs-err">{t("Pick a plan on the Dashboard first — film runs on tokens.")}</p>}
@@ -6397,7 +6416,7 @@ export default function FilmStudio() {
         {d.hasPlan && tmpl?.needsProduct && !productReady && <p className="fs-err">{t("Add your product above to generate a skit.")}</p>}
         {actionData?.error && <p className="fs-err">{actionData.error}</p>}
         {actionData?.ok && (<>
-          <Slate title={slateTitle(seeds?.treatment?.title || treatment?.title || (series ? `${series.title} — ${t("Episode {n}", { n: series.episode })}` : ""), topic, t(hero?.name || "Film"))} format={t(hero?.name || "Film")} scenes={scenes} />
+          <Slate title={slateTitle(seeds?.treatment?.title || treatment?.title || (series ? `${series.title} — ${t("Episode {n}", { n: series.episode })}` : ""), topic, t(hero?.name || "Film"))} format={t(hero?.name || "Film")} scenes={isStoryboard && !narrated && flow.length ? flow.length : scenes} />
           <p className="fs-ok"><Ico n="check" size={14} /> {t("Rolling! Your film is rendering — it'll land in your Archive when it's done. You can keep working.")}</p>
         </>)}
       </div>
@@ -6990,6 +7009,8 @@ ${CAST_ID_CSS}
 .mm-topic textarea.mm-topic-grow{resize:none;overflow:hidden;field-sizing:content;min-height:0;display:block;}
 .mm-topic input:focus,.mm-topic textarea:focus{outline:0;border-color:var(--green,#0C7A46);box-shadow:0 0 0 3px rgba(12,122,70,.12);}
 .mm-topic input::placeholder,.mm-topic textarea::placeholder{color:var(--ink3,#9AA39B);}
+/* (a phone: the idea box is 16px — below that, iOS zooms the whole page on focus and stays zoomed; UI audit 2026-12-02) */
+@media(max-width:640px){.mm-topic input,.mm-topic textarea{font-size:16px;}}
 /* a music video kept from last time: one card, one tap to pick it up */
 .mm-kept{display:flex;align-items:center;gap:12px;margin:14px 0 2px;padding:10px 12px;border:1.5px solid #B9E0C8;background:#F0F8F3;border-radius:16px;}
 .mm-kept-pic{flex:none;width:42px;height:56px;border-radius:9px;object-fit:cover;background:#20302A;}
@@ -7053,7 +7074,9 @@ ${CAST_ID_CSS}
    on a 7% cream fill, made for the dark header — put an invisible "EN" there). Here only: white, in ink, its globe the
    house green (the dark shell's pale gold globe was 1.6:1 on the white — the review of 2026-12-02); the shared picker
    everywhere else is untouched. */
-.fs-toldin .lt .lt-btn{background:#fff;color:#14201A;}
+.fs-toldin .lt .lt-btn{position:relative;background:#fff;color:#14201A;}
+/* (…and 44px to the finger in both themes, nothing moved: the dark shell gave it this, the light had a 32px pill) */
+.fs-toldin .lt .lt-btn::after{content:"";position:absolute;inset:-7px -3px;}
 .fs-toldin .lt .lt-btn:hover,.fs-toldin .lt .lt-btn[aria-expanded="true"]{color:#14201A;}
 .fs-toldin .lt .lt-btn .lt-caret{color:#4A554E;}
 .fs-toldin .lt .lt-btn .lt-glyph{color:#0C7A46;}
@@ -7254,7 +7277,7 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-card.done{border-color:#7FC9A1 !important;background:linear-gradient(180deg,#EDF8F1,#fff) !important;}
 .mm-card.done.on{border-color:#0C7A46 !important;}
 /* step badge: the number, then a green check once the step is set */
-.mm-step{position:absolute;top:12px;right:12px;width:25px;height:25px;border-radius:50%;background:#EFF1EE;color:var(--ink3,#9AA39B);font-weight:800;font-size:12.5px;display:grid;place-items:center;font-family:Poppins,sans-serif;transition:background .2s,color .2s;}
+.mm-step{position:absolute;top:12px;right:12px;width:25px;height:25px;border-radius:50%;background:#EFF1EE;color:var(--ink3,#5F6B63);font-weight:800;font-size:12.5px;display:grid;place-items:center;font-family:Poppins,sans-serif;transition:background .2s,color .2s;}
 .mm-card.done .mm-step{background:#0C7A46 !important;color:#fff !important;}
 .mm-card.done .mm-step svg{stroke:#fff;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round;}
 @media (max-width:300px){.mm-grid{grid-template-columns:1fr;}.mm-card-wide{grid-column:auto;}}
@@ -7270,7 +7293,7 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-card-ico.c5{background:linear-gradient(135deg,#7E57C2,#53389E);}
 .mm-card-face{width:40px;height:40px;border-radius:12px;flex:none;background:#EAF6EF center/cover no-repeat;box-shadow:0 6px 14px -6px rgba(0,0,0,.35),0 0 0 2px #fff;}
 .mm-card-ttl{display:block;min-width:0;}
-.mm-card-kick{display:block;font-size:10.5px;font-weight:800;color:var(--ink3,#9AA39B);text-transform:uppercase;letter-spacing:.06em;}
+.mm-card-kick{display:block;font-size:10.5px;font-weight:800;color:var(--ink3,#5F6B63);text-transform:uppercase;letter-spacing:.06em;}
 .mm-card-ttl b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.01em;color:var(--ink,#14201A);line-height:1.15;}
 .mm-card-edit{position:absolute;top:13px;right:13px;width:26px;height:26px;border-radius:50%;background:var(--mint,#EAF6EF);color:var(--green,#0C7A46);display:grid;place-items:center;border:1px solid #D4EBDD;}
 .mm-card-edit svg{stroke:currentColor;stroke-width:2;fill:none;}
@@ -7318,6 +7341,9 @@ a.mm-pace-auto{text-decoration:none;}
    title floated in the middle of its height. The story builder's cards start from the top, so the titles
    of a row stand on one line.) */
 .mm-story .mm-grid > .mm-card{display:flex;flex-direction:column;justify-content:flex-start;}
+/* (…and a story card is its title: the kickers over them — "THE KIND / Genre" … "THE LENS / Engine" — said each title twice,
+   below the page's 11px floor. UI audit 2026-12-02, the owner's "Fix all". The music video's cards keep theirs.) */
+.mm-story .mm-grid > .mm-card .mm-card-kick{display:none;}
 /* (…and on a phone a card's kicker keeps clear of its step number, which sits over the card's top corner: at 390px
    the Captions card's "THE WORDS" ran into its "4" — seen 2026-11-25 — and Spanish, French and German kickers ran
    up to 18px under theirs. The number is a little smaller and nearer the corner, the kicker a half-point smaller,
@@ -7326,7 +7352,6 @@ a.mm-pace-auto{text-decoration:none;}
    number sits by the right edge — in a right-to-left page the icon's side, not the kicker's.) */
 @media(max-width:560px){
   .mm-story .mm-grid > .mm-card .mm-step{top:10px;right:10px;width:22px;height:22px;font-size:11.5px;}
-  .mm-story .mm-grid > .mm-card .mm-card-kick{font-size:10px;}
   .mm-story .mm-grid > .mm-card .mm-card-ttl{flex:1 1 auto;}
   .mm-story .mm-grid > .mm-card .mm-card-ttl::before{content:"";float:right;width:18px;height:16px;}
   [dir=rtl] .mm-story .mm-grid > .mm-card .mm-card-ttl::before{content:none;}

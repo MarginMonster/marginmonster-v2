@@ -47,7 +47,7 @@ export function seenOf(s: FlowScene): string {
   const thing = (s.thing || "").replace(/\s+/g, " ").trim();
   const reads = (s.reads || "").replace(/\s+/g, " ").trim();
   const words = beat === "insert" && thing ? `${thing.charAt(0).toUpperCase()}${thing.slice(1)}${reads ? ` — ${reads}` : ""}` : (s.visual || "").replace(/\s+/g, " ").trim();
-  return words.length > 120 ? `${words.slice(0, 117).replace(/[\s,;:.]+\S*$/, "")}…` : words;
+  return words.length > 160 ? `${words.slice(0, 157).replace(/[\s,;:.]+\S*$/, "")}…` : words;
 }
 /** How long a shot with no line runs: the writer's seconds (3–12), else a glance for an insert, a breath for the rest. */
 export function wordlessSeconds(s: FlowScene): number {
