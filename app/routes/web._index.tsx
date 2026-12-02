@@ -50,9 +50,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     db.asset.count({ where: { shopId: shop.id, status: "PENDING" } }),
   ]);
 
+  const brandVoice = shop.brandProfile
+    ? (() => { try { return JSON.parse(shop.brandProfile.voiceJson || "{}") as { tone?: string; tagline?: string; about?: string }; } catch { return null; } })()
+    : null;
+
   const linked = linkedFromCache(shop.socialsJson);
   const launch = {
-    brand: !!shop.brandProfile,
+    // "Set your brand voice" is done when a voice is written — the brand action's own rule (about OR tone), the
+    // same one the page's voiceSet reads. A profile row is not that: a Brand Kit logo makes one with voiceJson "{}".
+    brand: !!(brandVoice?.about || brandVoice?.tone),
     plan: !!shop.activePlan?.active,
     social: linked.length > 0,
     content: contentCount > 0,
@@ -108,10 +114,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       }
     } catch { /* non-fatal — the card just won't render */ }
   }
-
-  const brandVoice = shop.brandProfile
-    ? (() => { try { return JSON.parse(shop.brandProfile.voiceJson || "{}") as { tone?: string; tagline?: string; about?: string }; } catch { return null; } })()
-    : null;
 
   return json({
     // Local-part, not the whole address, when no name is set — "Welcome,
@@ -569,6 +571,8 @@ export default function WebDashboard() {
   ];
   // A voice is saved when it has what the brand form requires (about OR tone). hasBrand alone is not that: a Brand
   // Kit logo or an empty Kit save makes the profile with voiceJson "{}", and that store must still see the form open.
+  // The same rule draws the heading's ✓ and names the form's button (Save / Update); the loader's launch.brand
+  // reads it off the same voice for the tracker's "Set your brand voice" step.
   const voiceSet = !!(d.brand?.about || d.brand?.tone);
   // Both numbered steps done → the headings drop their "1 ·" / "2 ·" together (never a "2" on its own).
   const setupDone = voiceSet && !!d.tier;
@@ -688,16 +692,13 @@ export default function WebDashboard() {
       {/* ── This week ──────────────────────────────────────────────────── */}
       {d.launch.plan && (
         <div className="wd-week">
+          {/* The sentence carries the week on its own. A "Made" and a "Posted" tile under it said its two numbers a
+              second time, and a "To review" tile said the Archive link's (every un-kept piece ever, not this week's).
+              When it speaks is unchanged: a week with nothing new made keeps its nudge, never a score of "0". */}
           <div className="wdw-big">
             {d.week.made > 0
               ? <>{t("This week you made")} <b>{d.week.made}</b> {d.week.made === 1 ? t("piece") : t("pieces")}{d.week.posted > 0 ? <> {t("and posted")} <b>{d.week.posted}</b></> : null}.</>
               : <>{t("Nothing made this week yet — your next piece is one click away.")}{" "}<Link className="wdw-review" to="/web/studio">{t("Start creating")} →</Link></>}
-          </div>
-          <div className="wdw-row">
-            <div className="wdw-st"><div className="n">{d.week.made}</div><div className="k">{t("Made")}</div></div>
-            <div className="wdw-st"><div className="n">{d.week.posted}</div><div className="k">{t("Posted")}</div></div>
-            {/* (no "To review" tile: that number is every un-kept piece ever, not this week's, and the Archive
-                link just below already says it — the same 545 twice read like a backlog) */}
           </div>
           {d.week.toReview > 0 && (
             <Link className="wdw-review" to="/web/archive">
@@ -751,7 +752,7 @@ export default function WebDashboard() {
       {/* ── Brand voice ────────────────────────────────────────────────── */}
       <div id="brand" className="wb-card" style={{ marginBottom: 22, scrollMarginTop: 80 }}>
         {/* "1 ·" and "2 ·" are setup steps: with both done (voice saved, plan on) they read like a wizard still running */}
-        <div className="wb-price-name" role="heading" aria-level={2}>{setupDone ? t("Brand voice") : t("1 · Brand voice")} {d.hasBrand && "✓"}</div>
+        <div className="wb-price-name" role="heading" aria-level={2}>{setupDone ? t("Brand voice") : t("1 · Brand voice")} {voiceSet && "✓"}</div>
         <p className="wb-note" style={{ margin: "6px 0 0" }}>{t("Every script, caption and article is written in your voice.")}</p>
         {/* the whole kit — logo, colours, fonts, read off the store in seconds — lives on its own page */}
         <Link to="/web/brand" className="wd-kitlink"><Ico n="palette" size={14} /> {t("Open your Brand Kit — logo, colours and fonts from your store")} →</Link>
@@ -783,7 +784,7 @@ export default function WebDashboard() {
             {Object.entries(d.langs).map(([code, name]) => <option key={code} value={code}>{String(name).replace(/ \(.*\)$/, "")}</option>)}
           </select>
           <div style={{ marginTop: 14 }}>
-            <button className="wb-btn ghost" disabled={busy}>{d.hasBrand ? t("Update brand voice") : t("Save brand voice")}</button>
+            <button className="wb-btn ghost" disabled={busy}>{voiceSet ? t("Update brand voice") : t("Save brand voice")}</button>
           </div>
         </Form>
         </VoiceFold>
@@ -882,9 +883,11 @@ export default function WebDashboard() {
 
       {/* Creator is now INCLUDED FREE on every marketing plan (see the feature
           lists above). This card is the STANDALONE path — the creative tools on
-          their own, for people who want no marketing plan — and a quick way in
-          once Creator is active on their account. */}
-      {d.billingOn && (d.hasCreator ? (
+          their own, for people who want no marketing plan. Drawn as "included ✓"
+          only for the standalone Creator plan itself, where its Cancel lives: a
+          marketing subscriber was told Creator is theirs a third time here (their
+          plan's bullet, the first door, the nav already say it). */}
+      {d.billingOn && (d.tier === "CREATOR" ? (
         <div className="wb-card wd-solo">
           <span className="wd-solo-emoji" aria-hidden="true"><Ico n="palette" size={28} /></span>
           <div className="wd-solo-txt">
@@ -1027,10 +1030,8 @@ export default function WebDashboard() {
           )}
         </div>
       )}
-
-      <p className="wb-note" style={{ marginTop: 26 }}>
-        {t("Ready to create?")} <Link to="/web/studio" className="wd-endlink">{t("Start creating")} →</Link>
-      </p>
+      {/* (no "Ready to create? Start creating →" line to end on: the hero's Ask box and doors and the dock's own
+          buttons already say it, and it was the third way to the same maker on one page) */}
     </div>
   );
 }
@@ -1097,6 +1098,9 @@ const DASH_CSS = `
 .wd-hero-word{font-family:Poppins,sans-serif;font-weight:800;font-size:clamp(28px,5.5vw,42px);color:var(--ink);margin:6px 0 2px;letter-spacing:-.01em;line-height:1;}
 .wd-hero-word b{color:var(--gold);font-weight:800;}
 .wd-hero-sub{font-size:14.5px;color:var(--ink2);margin:0 0 18px;}
+/* A phone's header already shows the EasyMode logo, so the wordmark said it twice, one above the other. On a phone
+   it stays the page's h1 for a screen reader and is not drawn; Helpurr's greeting sits under the crest instead. */
+@media(max-width:680px){.wd-hero-word{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}.wd-hero-sub{margin-top:8px;}}
 .wd-hero-ask{display:flex;align-items:center;gap:8px;width:min(620px,100%);background:var(--card);
   border:1.5px solid var(--line2,#D7DCCB);border-radius:999px;padding:7px 8px 7px 16px;
   box-shadow:0 8px 26px rgba(12,122,70,.1),0 2px 6px rgba(20,32,26,.05);transition:border-color .14s,box-shadow .14s;}
@@ -1194,16 +1198,12 @@ const DASH_CSS = `
 .wdl-go{margin-left:auto;flex:0 0 auto;font-family:Poppins,sans-serif;font-weight:800;font-size:12px;color:var(--green);white-space:nowrap;}
 /* this-week block */
 .wd-week{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin:0 0 22px;box-shadow:0 2px 8px rgba(20,32,26,.05);}
-.wdw-big{font-family:Poppins,sans-serif;font-weight:700;font-size:16px;color:var(--ink);margin-bottom:12px;}
+.wdw-big{font-family:Poppins,sans-serif;font-weight:700;font-size:16px;color:var(--ink);}
 .wdw-big b{color:var(--green);}
 /* the week's number lands like a score — once, as the page opens */
 .wdw-big b{display:inline-block;animation:wdPop .55s cubic-bezier(.2,1.5,.4,1) .25s both;}
 @keyframes wdPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.wdw-big b{animation:none;}}
-.wdw-row{display:flex;gap:10px;flex-wrap:wrap;}
-.wdw-st{flex:1;min-width:90px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:10px 14px;text-align:center;}
-.wdw-st .n{font-family:Poppins,sans-serif;font-weight:800;font-size:20px;color:var(--ink);}
-.wdw-st .k{font-size:11px;color:var(--ink2);font-weight:600;letter-spacing:.03em;text-transform:uppercase;}
 .wdw-review{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-weight:700;font-size:13px;color:var(--green);text-decoration:none;}
 .wdw-review:hover{text-decoration:underline}
 .wdw-review .rv-n{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--green);color:#fff;font-size:12px;font-weight:800;}
@@ -1236,7 +1236,9 @@ const DASH_CSS = `
 .wd-plancard.hot{border-color:rgba(18,168,94,.5);box-shadow:0 6px 18px rgba(12,122,70,.12);}
 .wd-ribbon{position:absolute;top:-11px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:Poppins,sans-serif;
   font-weight:800;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:4px 14px;border-radius:999px;
-  background:linear-gradient(165deg,#12A85E,#0B6B3E);box-shadow:0 3px 8px rgba(12,122,70,.3);}
+  background:linear-gradient(165deg,#0C7A46,#0A5C35);box-shadow:0 3px 8px rgba(12,122,70,.3);}
+/* ("Most popular": white on the brand green is 5.4:1 and 8.1:1 at the deep end — from #12A85E it was 3.1:1. The gold
+   "Best value" below keeps its colours: it matches the gold "Buy for $…" button under it, which the shell styles.) */
 .wd-ribbon.gold{background:linear-gradient(165deg,#C98F12,#8a6207);box-shadow:0 3px 8px rgba(176,133,38,.35);}
 .wd-tagline{font-size:12.5px;color:var(--ink2);line-height:1.45;margin:4px 0 2px;}
 .wd-trial{margin-top:8px;font-size:11.5px;color:var(--ink2);}
@@ -1299,8 +1301,6 @@ const DASH_CSS = `
 @media(prefers-reduced-motion:reduce){.wd-toast{animation:none}}
 /* ── 44px tap-target floor (mobile touch) ── */
 .wdw-review{min-height:44px}
-/* the page's last link was a 35px line of text */
-.wd-endlink{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:620px){
   .wdl-x{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0}
   .wd-toggle button{min-height:44px}

@@ -39,8 +39,8 @@ test("2 · the Archive count is said once, and not inside the This-week numbers"
   // "545 TO REVIEW" (every un-kept piece ever) sat beside two this-week tiles, over "545 new pieces in your
   // Archive →". The link stays; the tile is gone.
   assert.ok(!dash.includes('{t("To review")}'));
-  assert.ok(dash.includes('<div className="wdw-st"><div className="n">{d.week.made}</div><div className="k">{t("Made")}</div></div>'));
-  assert.ok(dash.includes('<div className="wdw-st"><div className="n">{d.week.posted}</div><div className="k">{t("Posted")}</div></div>'));
+  // (the Made / Posted tiles went too, on the owner's call: the sentence says both numbers — dashboard-owner-calls 3)
+  assert.ok(!dash.includes('className="wdw-st"'));
   assert.equal(count("<span className=\"rv-n\">{d.week.toReview}</span>"), 1);
   assert.ok(dash.includes('{d.week.toReview === 1 ? t("new piece in your Archive") : t("new pieces in your Archive")} →'), "the Archive's own word for them");
   // the loader still counts them (dashboard-fixes 11 pins the week object)
@@ -65,7 +65,8 @@ test("3 · a saved brand voice folds its form behind one button; a new store sti
   assert.ok(card.length > 0, "the fold wraps the brand form");
   assert.ok(card.includes('<input type="hidden" name="intent" value="brand" />'));
   for (const name of ['name="about"', 'name="tone"', 'name="tagline"', 'name="contentLang"']) assert.ok(card.includes(name), name);
-  assert.ok(card.includes('{d.hasBrand ? t("Update brand voice") : t("Save brand voice")}'));
+  // (named by the same rule as the fold — a Kit-only profile is not a saved voice: dashboard-owner-calls 6)
+  assert.ok(card.includes('{voiceSet ? t("Update brand voice") : t("Save brand voice")}'));
   // the readout chips stay outside it, on show
   assert.ok(dash.indexOf('<div className="wd-voice">') < dash.indexOf("<VoiceFold "));
   // a save closes it again
@@ -100,17 +101,18 @@ test("5 · no label on the page is under 11px", () => {
 test("6 · the setup numbers go once both steps are done", () => {
   // (a voice written, not just a profile row — see 3)
   assert.ok(dash.includes("const setupDone = voiceSet && !!d.tier;"));
-  assert.ok(dash.includes('{setupDone ? t("Brand voice") : t("1 · Brand voice")} {d.hasBrand && "✓"}'));
+  assert.ok(dash.includes('{setupDone ? t("Brand voice") : t("1 · Brand voice")} {voiceSet && "✓"}'));
   assert.ok(dash.includes('{setupDone ? t("Your plan") : t("2 · Your plan")}'));
   // never a "2 ·" without its "1 ·": both headings read the same switch
   assert.equal(count("setupDone ?"), 2);
 });
 
-test("7–8 · the Brand Kit link and the last link on the page are full 44px taps", () => {
+test("7–8 · the Brand Kit link is a full 44px tap (and the page's last link is gone)", () => {
   assert.ok(rule(".wd-kitlink").includes("min-height:44px;"));
   assert.ok(!rule(".wd-kitlink").includes("min-height:40px"));
-  assert.ok(dash.includes('{t("Ready to create?")} <Link to="/web/studio" className="wd-endlink">{t("Start creating")} →</Link>'));
-  assert.equal(rule(".wd-endlink"), "display:inline-flex;align-items:center;min-height:44px");
+  // "Ready to create? Start creating →" was made a 44px tap here, then deleted on the owner's call — dashboard-owner-calls 4
+  assert.ok(!dash.includes('{t("Ready to create?")}'));
+  assert.ok(!dash.includes("wd-endlink"));
 });
 
 test("9 · three small labels pass contrast — colour only", () => {
@@ -132,5 +134,5 @@ test("what this pass did NOT touch: billing buttons, prices, the Creator card", 
   assert.equal(count('<button className="wb-btn ghost" disabled={busy}>{t("Cancel plan")}</button>'), 2);
   assert.ok(dash.includes('{annual ? <>${tier.yearly.toLocaleString("en-US")}<small>{t("/yr")}</small></> : <>${tier.price}<small>{t("/mo")}</small></>}'));
   assert.ok(dash.includes('<b>{t("Creator section — included with your plan")} ✓</b>'));
-  assert.ok(dash.includes('<h1 className="wd-hero-word">Easy<b>Mode</b></h1>'), "the hero wordmark is the owner's call");
+  assert.ok(dash.includes('<h1 className="wd-hero-word">Easy<b>Mode</b></h1>'), "the hero wordmark stays the page's h1 (the owner's call hides it on a phone, in CSS only: dashboard-owner-calls 1)");
 });
