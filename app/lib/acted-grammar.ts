@@ -2790,7 +2790,9 @@ export type HeldRule = "R2" | "R3" | "R4" | "R5" | /** an unseen voice's words i
   | /** (`every`) somebody is somewhere else in the room with no step taken (positionFaults) */ "POSITIONS"
   | /** (`every`) the other one leaves the room unseen before a stretch alone there (exitFaults) */ "EXIT"
   | /** (`every`) a shot of a stretch alone has the other one in it (absentFaults) */ "ABSENT"
-  | /** (`every`) the film has fewer shots than were asked for — the missing ones are ADDED (countFaults) */ "COUNT";
+  | /** (`every`) the film has fewer shots than were asked for — the missing ones are ADDED (countFaults) */ "COUNT"
+  | /** (`every` — round 11, W10) a note, a letter, a message the film finds is never read: no line says what it says (noteFaults) */ "NOTE"
+  | /** (`every` — round 11, W11) a line says the one it is said to called, shouted or texted, and nobody did (calledFaults) */ "CALLED";
 /** `ask`: (round 5) what the one rewrite is told of it, in full — said as it is by heldAsk. `add`: (round 6c, COUNT only) where the
  *  missing shots go — after shot `after` (0-based), `k` of them */
 export type HeldFault = { rule: HeldRule; shots: number[]; why: string; ask?: string; add?: Array<{ after: number; k: number }> };
@@ -3008,6 +3010,9 @@ export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: un
     // (round 6c — a thing that changed by itself, somebody somewhere else with no step taken, an exit nobody saw, the absent one in
     //  the picture: each its own region, never a shot of the ending)
     ...(["PROPS", "POSITIONS", "EXIT", "ABSENT"] as const).map((r) => ({ rules: rules.filter((x) => x === r), at: o.faults.filter((f) => f.rule === r).flatMap((f) => f.shots).filter((i) => !ending.has(i)) })),
+    // (round 11 — a note never read, a call nobody made: each its own region, last; a line, so a shot of the ending too, taken on
+    //  top of it — the one answer for that shot either way, as ARRIVE and AGAIN)
+    ...(["NOTE", "CALLED"] as const).map((r) => ({ rules: rules.filter((x) => x === r), at: o.faults.filter((f) => f.rule === r).flatMap((f) => f.shots) })),
   ].filter((g) => g.rules.length && g.at.length);
   const apply = (at: ReadonlySet<number>): T[] => scenes.map((s, i) => (at.has(i) ? made.get(i)! : s));
   const fails = (s: T[]): Set<HeldRule> => new Set(o.check(s).map((f) => f.rule));
@@ -3033,8 +3038,8 @@ export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: un
   return { scenes: now, fixed, still: [...fails(now)], why: notes.join("; ") };
 }
 /** The rules a region's rewrite may bring in NEW and still be taken: readings of words (round 6's ARRIVE and AGAIN; round 6c's
- *  PROPS, POSITIONS, EXIT and ABSENT) — each still held inside its own region. */
-const SOFT_RULES: readonly HeldRule[] = ["ARRIVE", "AGAIN", "PROPS", "POSITIONS", "EXIT", "ABSENT"];
+ *  PROPS, POSITIONS, EXIT and ABSENT; round 11's NOTE and CALLED) — each still held inside its own region. */
+const SOFT_RULES: readonly HeldRule[] = ["ARRIVE", "AGAIN", "PROPS", "POSITIONS", "EXIT", "ABSENT", "NOTE", "CALLED"];
 /** (takeHeld, with COUNT — round 6c) the regions as takeHeld takes them, without COUNT; then the ADDED shots. */
 function takeCounted<T extends HeldScene>(scenes: ReadonlyArray<T>, back: unknown, o: { faults: ReadonlyArray<HeldFault>; speakers: ReadonlyArray<string | null | undefined>; place?: string | null; check: (s: T[]) => HeldFault[]; added?: unknown; count: HeldFault }): { scenes: T[]; fixed: HeldRule[]; still: HeldRule[]; why: string; inserted?: Array<{ after: number; k: number }> } {
   const rest = o.faults.filter((f) => f.rule !== "COUNT");
@@ -5113,6 +5118,9 @@ function everyFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people
   out.push(...positionFaults(s, { people: o.people }));
   out.push(...exitFaults(s, { people: o.people }));
   out.push(...absentFaults(s, { people: o.people }));
+  // (round 11 — a found note never read, a call nobody made: each behind its own switch, ACTED_NOTE_READ / ACTED_CALL_HEARD)
+  out.push(...noteFaults(s, { people: o.people, plain: o.plain }));
+  out.push(...calledFaults(s, { people: o.people, plain: o.plain }));
   out.push(...countFaults(s, { want: o.want, at: o.at, plain: o.plain }));
   return out;
 }
@@ -5295,4 +5303,286 @@ export function figureRenamed(text: unknown, from: unknown, to: unknown): string
   const f = one(from), n = one(to);
   if (!t || !f || !n || f.toLowerCase() === n.toLowerCase()) return t;
   return t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escRe(f).replace(/['’]/g, "['’]").replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "giu"), n);
+}
+
+/* ═══════════════════ ROUND 11 — A FOUND NOTE IS READ; A CALL NOBODY MADE; THE PLACE'S CLOCK; A HORROR POSTER THAT DOES NOT BEAM (2026-12-02) ═══════════════════
+ * The live film of 14:00Z on build b0aafe07, "The Corner's Own Note" (FOLLOWUPS.md W10, W11), and the 12-02 board:
+ *   W10 · THE NOTE IS NEVER READ — its insert said "its handwriting unreadable scrawl", and no line ever said what the note says (the
+ *         plan's act 3 had it: "simply reads 'She let…'"). A note, a letter, an envelope, a message the film FINDS — an insert of it,
+ *         or a shot whose hands find, lift, unfold or read it — is READ from then on: a line says what it says ("It says…", "She wrote
+ *         my name"), or an insert of it reads what the film can show (a time, a number — readsOf: words on paper are never drawn
+ *         legible, insertPicture). Never: NOTE, in the one held rewrite — the first line after it is shown says it (noteFaults —
+ *         ACTED_NOTE_READ).
+ *   W11 · A CALL NOBODY MADE — shot 10, "You called my name like something was wrong": nobody had called (shot 9's line was to the
+ *         empty room). A line that says the one it is said TO called, shouted or texted — said by somebody the film showed before,
+ *         who has just come in or was away while the other was alone, or "just" — needs that call earlier in the film: a line that
+ *         calls (their name, "come here", "in here", "help"), or a picture with a call, a voice, a shout, a phone. Never: CALLED, in
+ *         the same rewrite — that line speaks only of what the film has shown (calledFaults — ACTED_CALL_HEARD).
+ *   CLOCK · THE PLACE'S CLOCK IS ITS INSERT'S CLOCK — the board drew the station with a round analog wall clock at about 3:40 while
+ *         the script's insert is "a digital clock mounted above the nurses station" reading 2:30: a place with a clock insert has its
+ *         picture told that clock, in the insert's own words (as the insert is drawn: digitalRead) and its reading, and that it is
+ *         the place's ONLY clock (placeClockNote — ACTED_CLOCK_SAME; film-dialogue.server.ts tells every picture of the place).
+ *   POSTER · THE HORROR SHELF POSTER BEAMS — a horror or a thriller film's poster billed its cast's stock portraits, every one a big
+ *         toothy smile: its faces are the film's own CALM heads (film-dialogue.server.ts → calmFaceFor), the cover drawn exactly as
+ *         before — style A, story-poster.server.ts (posterCalmFor, posterCalmCast — ACTED_POSTER_CALM, OFF unless set =on: the
+ *         review found the calm HEAD crops put the title across the faces — see posterCalmOn).
+ * Pure (tests/acted-round11.test.ts). Each switch =off: as before, byte for byte. */
+
+/** THE SWITCH for W10: ACTED_NOTE_READ=off — no NOTE. */
+export const noteReadOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_NOTE_READ);
+/** THE SWITCH for W11: ACTED_CALL_HEARD=off — no CALLED. */
+export const callHeardOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CALL_HEARD);
+/** THE SWITCH for the place's clock: ACTED_CLOCK_SAME=off — a place's picture is told nothing of its clock, as before. */
+export const clockSameOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CLOCK_SAME);
+/** THE SWITCH for the poster — OFF UNLESS SET (ACTED_POSTER_CALM=on): every poster billed with the cast's portraits, as before.
+ *  (The review of round 11: a calm head is an edit of the measured HEAD crop, roughly square, and the poster scales each picture to
+ *  its panel's full height — the band, the names and the title land across the eyes, noses and mouths. On only once somebody has
+ *  LOOKED at a real poster drawn with it.) */
+export const posterCalmOn = (env?: Record<string, string | undefined>): boolean => one(envOf(env).ACTED_POSTER_CALM).toLowerCase() === "on";
+
+/* ---- W10 · A FOUND NOTE IS READ ---- */
+
+/** the things a film may FIND that say something, one of each (never "notes" — a nurse's notes on a chart) */
+const NOTE_NOUN = "note|letter|envelope|postcard|text\\s+message|message";
+/** …named AS A THING: "the note", "a folded handwritten note", "the patient's letter" — never "the message light", "a note of panic" */
+const NOTE_THING = new RegExp(`(?<![\\p{L}\\p{N}])(?:the|a|an|her|his|their|its|my|your|our|this|that|one|same|[\\p{L}]+['’]s)\\s+((?:[\\p{L}\\p{N}'’-]+\\s+){0,3}?)(${NOTE_NOUN})(?![\\p{L}\\p{N}'’-])(?!\\s+(?:of|lights?|pads?|boards?|books?|cards?|machines?|buttons?|tones?|icons?|bars?|stands?|holders?|alerts?|banks?|centers?|centres?|systems?)(?![\\p{L}]))`, "giu");
+/** (a note that is a SOUND: "a high note", "the final note") */
+const NOTE_SOUNDED = /(?:^|\s)(?:high|low|sour|single|sustained|long|final|last|wrong|false|flat|sharp|piano|musical|deep|soft|shrill|bass|top|grace|clear|bright)\s*$/i;
+/** THE NOTE-LIKE THING THESE WORDS NAME AS A THING — "note", "letter", "envelope", "postcard", "message"; "" none. */
+export function noteNamed(words: unknown): string {
+  for (const m of one(words).matchAll(NOTE_THING)) {
+    const noun = m[2].toLowerCase().replace(/\s+/g, " ");
+    if (noun === "note" && NOTE_SOUNDED.test(m[1])) continue;
+    return noun === "text message" ? "message" : noun;
+  }
+  return "";
+}
+/** a VISUAL whose hands FIND it — find, lift, pull out, unfold, open, read, pick up, hold up, spot, peel, clutch */
+const FINDS_IT = /(?<![\p{L}])(?:finds?|found|finding|discovers?|discovered|discovering|lifts?|lifting|lifted|pulls?|pulling|pulled|unfolds?|unfolding|unfolded|opens?|opening|opened|reads?|reading|picks?\s+up|picking\s+up|picked\s+up|holds?\s+(?:up|out)|holding\s+(?:up|out)|takes?\s+out|taking\s+out|slides?\s+out|tugs?|tugging|tugged|spots?|spotting|spotted|notices?|noticing|noticed|peels?|peeling|peeled|unrolls?|unseals?|tears?\s+open|rips?\s+open|stares?\s+(?:down\s+)?at|staring\s+(?:down\s+)?at|scans?|scanning|traces?|tracing|clutch(?:es|ing|ed)?)(?![\p{L}])/iu;
+/** (the repair of round 11 — the review's false finds) …and the find said AFTER the thing: "the note unfolded in her hand" */
+const FOUND_AFTER = /^\s+(?:[\p{L}'’-]+\s+)?(?:unfolded|opened|found|discovered|clutched|lifted|pulled|spread|held|in\s+(?:her|his|their|[\p{L}]+['’]s)\s+(?:hand|hands|fingers|grip|lap))(?![\p{L}])/iu;
+/** (a note being WRITTEN — "jots a quick note", "leaves a note" — is none the film finds: said right before the thing) */
+const NOTE_WRITTEN = /(?<![\p{L}])(?:jots?|jotting|jotted|scribbles?|scribbling|scribbled|writes?|writing|wrote|makes?|making|made|adds?|adding|added|pens?|penning|penned|types?|typing|typed|composes?|composing|composed|drafts?|drafting|drafted|leaves?|leaving|left)\s*$/iu;
+/** (a letter that is a MARK — "the letter carved into the cellar door", "a capital letter" — is never read out) */
+const LETTER_MARK = /^\s+(?:[\p{L}'’-]+\s+)?(?:carved|etched|scratched|painted|engraved|stamped|burned|burnt|chiseled|chiselled|gouged|scored|stitched|sewn|embroidered|chalked|daubed|smeared|scrawled|written)\s+(?:in|into|on|onto|across|over|along|above|below)(?![\p{L}])/iu;
+const LETTER_SHAPE = /(?:^|\s)(?:capital|single|block|initial|lowercase|uppercase|upper-case|giant|huge|bold|carved)\s*$/i;
+/** (an envelope says something only when the words have writing on it or a written thing in it — never "opens the envelope and
+ *  spreads the photographs") */
+const WRITTEN_WORDS = /(?<![\p{L}])(?:written|writing|handwrit\p{L}*|addressed|scrawl\p{L}*|inscribed|signed|letter|note|card|words?|names?|postmark\p{L}*)(?![\p{L}])/iu;
+/** THE NOTE-LIKE THING THESE WORDS NAME as one that SAYS something (noteNamed's, held to the round-11 repair): never a note being
+ *  written, a letter that is a mark, or an envelope with nothing written on or in it. `found`: only one a FINDS_IT verb governs — the
+ *  verb at most three words before it ("pulls out a folded note", "lifts the pillow, revealing a note"), or said right after it ("the
+ *  note unfolded in her hand"). "" none. */
+function noteSaying(words: unknown, o: { found?: boolean } = {}): string {
+  const t = one(words);
+  for (const m of t.matchAll(NOTE_THING)) {
+    const raw = m[2].toLowerCase().replace(/\s+/g, " ");
+    if (raw === "note" && NOTE_SOUNDED.test(m[1])) continue;
+    const noun = raw === "text message" ? "message" : raw;
+    const at = m.index ?? 0;
+    const before = t.slice(0, at);
+    const after = t.slice(at + m[0].length);
+    if (NOTE_WRITTEN.test(before)) continue;
+    if (noun === "letter" && (LETTER_MARK.test(after) || LETTER_SHAPE.test(m[1]))) continue;
+    if (noun === "envelope" && !WRITTEN_WORDS.test(`${before} ${m[1]} ${after}`)) continue;
+    if (o.found && !FINDS_IT.test(before.split(/\s+/).filter(Boolean).slice(-4).join(" ")) && !FOUND_AFTER.test(after)) continue;
+    return noun;
+  }
+  return "";
+}
+/** A LINE THAT SAYS WHAT IT SAYS — "It says the corner was never empty", "The note says…", "She wrote my name", "It's addressed to
+ *  me", "Dear Jamal" — never "tell me what it says", "it says nothing", "she wrote this" */
+const SAYS_WHAT = new RegExp([
+  `(?<![\\p{L}])(?<!\\bwhat\\s+(?:[\\p{L}]+\\s+)?)(?:it|this|that|this\\s+one|the\\s+(?:${NOTE_NOUN}|card|paper|page|writing|handwriting|words?|text|line))\\s+(?:only\\s+|just\\s+|simply\\s+|actually\\s+|really\\s+|still\\s+|even\\s+)?(?:says|said|reads|goes|spells(?:\\s+out)?)(?![\\p{L}])(?!\\s*(?:nothing|anything)(?![\\p{L}]))`,
+  `(?<![\\p{L}])(?:she|he|they|somebody|someone|whoever)\\s+(?:wrote|writes|has\\s+written|had\\s+written|signed)\\s+(?!(?:this|it|that|these|those|them|something|anything)(?![\\p{L}]))[\\p{L}\\p{N}]`,
+  `(?<![\\p{L}])(?:it|this)(?:['’]s|\\s+is)\\s+(?:just\\s+|only\\s+)?(?:addressed\\s+to|signed\\s+[\\p{L}]|(?:my|your|our|her|his|their)\\s+name)`,
+  `(?<![\\p{L}])(?:dear\\s+[\\p{L}]|to\\s+whoever\\s+finds)`,
+  // (the repair of round 11: read with its subject dropped — "Says she was never alone in this room" — or told as what it asks —
+  //  "She wants us to stop checking the corner", "He's warning us")
+  `^[\\s"“‘'—–-]*says\\s+(?!who(?![\\p{L}]))[\\p{L}\\p{N}"“‘']`,
+  `(?<![\\p{L}])(?:she|he|they|it|whoever)\\s+(?:wants|wanted)\\s+(?:us|me|you|him|her|them)\\s+to(?![\\p{L}])`,
+  `(?<![\\p{L}])(?:she|he|they|it|whoever)(?:['’]s|\\s+is|\\s+was|\\s+were|['’]re|\\s+are)\\s+(?:telling|warning|asking|begging)\\s+(?:us|me|you)(?![\\p{L}])`,
+].join("|"), "iu");
+/** …or quotes its words: "…'She let me go.'" */
+const QUOTES_IT = /(?:^|[\s:,(—–-])["“‘'](?=[\p{L}\p{N}])[^"“”‘’]{3,}?["”’'](?=$|[\s.,!?;:—–)])/u;
+/** Does this LINE say what a note says? */
+export const saysWhatItSays = (line: unknown): boolean => { const l = lineOfCaption(line); return !!l && (SAYS_WHAT.test(l) || QUOTES_IT.test(l)); };
+/** …and a film that takes it AWAY unread — pocketed, hidden, burned, torn up, slid up a sleeve, "the letter is gone" — means it never
+ *  to be read: that is its story (round 6c's good twist, "the letter slid up her sleeve"), and NOTE never asks it */
+const NOTE_TAKEN = new RegExp(`(?<![\\p{L}])(?:(?:pockets?|pocketing|pocketed|hides?|hiding|hid|burns?|burning|burned|burnt|shreds?|shredding|shredded|snatch(?:es|ing|ed)?|steals?|stealing|stole|swipes?|swiping|swiped|crumples?|crumpling|crumpled|(?:tears?|tearing|tore|rips?|ripping|ripped)\\s+up)\\s+(?:up\\s+)?(?:the|that|her|his|their|a)\\s+(?:[\\p{L}'’-]+\\s+){0,2}?(?:${NOTE_NOUN})|(?:slides?|sliding|slid|slips?|slipping|slipped|tucks?|tucking|tucked|stuffs?|stuffing|stuffed)\\s+(?:the|that|her|his|their|a)\\s+(?:[\\p{L}'’-]+\\s+){0,2}?(?:${NOTE_NOUN})\\s+(?:up|into|in|under|inside)\\s+(?:her|his|their|a|the)\\s+(?:sleeve|pocket|coat|jacket|bag|purse|drawer|boot)|(?:the|that|her|his|their)\\s+(?:[\\p{L}'’-]+\\s+){0,2}?(?:${NOTE_NOUN})\\s+(?:is|was|['’]s)\\s+(?:gone|missing|nowhere))(?![\\p{L}])`, "iu");
+/** (the repair of round 11) …said with "it" — "folds it and pockets it", "slips it inside his jacket", "holds it to the lamp's flame
+ *  until it burns": read only in a VISUAL that names the note itself */
+const NOTE_TAKEN_IT = /(?<![\p{L}])(?:(?:pockets?|pocketing|pocketed|hides?|hiding|hid|burns?|burning|burned|burnt|shreds?|shredding|shredded|crumples?|crumpling|crumpled|(?:tears?|tearing|tore|rips?|ripping|ripped)\s+up)\s+it|(?:slides?|sliding|slid|slips?|slipping|slipped|tucks?|tucking|tucked|stuffs?|stuffing|stuffed|puts?|putting)\s+it\s+(?:away|(?:up|into|in|under|inside)\s+(?:her|his|their|a|the)\s+(?:sleeve|pocket|coat|jacket|bag|purse|drawer|boot))|(?:holds?|holding|held|puts?|putting|touches?|touching|touched)\s+it\s+to\s+(?:the|a|her|his|their)\s+(?:[\p{L}'’]+\s+){0,2}?(?:flame|fire|candle|lighter|match)|sets?\s+it\s+(?:alight|on\s+fire|ablaze)|until\s+it\s+burns)(?![\p{L}])/iu;
+/** NOTE — what heldFaults holds with `every` (noteReadOn): a note, a letter, an envelope, a postcard or a message the film FINDS (an
+ *  insert of it, or a VISUAL that has it as a thing and hands that find it — never in the last shot, which is the ending's) is READ
+ *  from that shot on — a line says what it says (saysWhatItSays), or an insert of it reads what the film can show (readsOf). Never:
+ *  the first spoken shot after the one that shows it close (else after the find; else the find's own line) BY SOMEBODY WHO HAS IT
+ *  (the round-11 repair: named with it, or its finder) is asked to say it — never a horror film's last shot (`plain` false: its
+ *  ending has no line), never a shot CALLED or ARRIVE asks. [] when it is read, when the film takes it away unread (NOTE_TAKEN,
+ *  NOTE_TAKEN_IT), or there is no such shot. */
+export function noteFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people?: ReadonlyArray<string | null | undefined>; plain?: boolean; env?: Record<string, string | undefined> } = {}): HeldFault[] {
+  const n = s.length;
+  if (!noteReadOn(o.env) || n < 2) return [];
+  const isInsert = (i: number): boolean => insertShot(s[i]) && !!one(s[i]?.thing);
+  // (the repair of round 11: an insert's note is one that says something — noteSaying; a VISUAL's, one its hands FIND — the verb
+  //  governs the note, never anywhere in the shot)
+  const noteInsert = (i: number): string => (isInsert(i) ? noteSaying(s[i]?.thing) || (["note", "letter", "postcard", "message"].includes(thingHead(s[i]?.thing)) ? thingHead(s[i]?.thing) : "") : "");
+  const noteFound = (i: number): string => (isInsert(i) ? "" : noteSaying(s[i]?.visual, { found: true }));
+  let at = -1, noun = "";
+  for (let i = 0; i < n - 1 && at < 0; i++) { const w = noteInsert(i) || noteFound(i); if (w) { at = i; noun = w; } }
+  if (at < 0) return [];
+  const spoken = (i: number): boolean => !!lineOfCaption(s[i]?.caption);
+  for (let i = at; i < n; i++) {
+    if (noteInsert(i) && readsOf(s[i]?.reads)) return [];
+    if (spoken(i) && saysWhatItSays(s[i]?.caption)) return [];
+    // (taken away unread: the film means it so — NOTE_TAKEN; …and said with "it", in a VISUAL that names the note — the find's own
+    //  shot too: "Omar reads the letter, folds it and pockets it")
+    if (i > at && (NOTE_TAKEN.test(one(s[i]?.visual)) || NOTE_TAKEN.test(lineOfCaption(s[i]?.caption)))) return [];
+    if (NOTE_TAKEN_IT.test(one(s[i]?.visual)) && noteNamed(s[i]?.visual)) return [];
+  }
+  const close = (() => { for (let i = at; i < n; i++) if (noteInsert(i)) return i; return -1; })();
+  // (the repair of round 11: the line asked is one whose speaker HAS the note — named in the find's VISUAL, its solo or its line, or
+  //  the close-up's solo; from then on anybody a VISUAL that has the note names: handed it, reading it over a shoulder — never
+  //  somebody who has only just come in; and never a shot CALLED or ARRIVE is asking too: one shot, one rewrite)
+  const people = peopleOf(s, o.people);
+  const has = new Set<string>();
+  const hold = (who: unknown): void => { const k = nameKey(who); if (k) has.add(k); };
+  const holders = (i: number): void => { for (const p of people) if (namedIn(p, one(s[i]?.visual))) hold(p); };
+  holders(at); hold(s[at]?.solo); hold(speakerOf(s[at]));
+  if (close >= 0) hold(s[close]?.solo);
+  // (a note first seen in an INSERT — no hands, no names — is the one the shot before it is looking at)
+  if (isInsert(at) && at > 0) { holders(at - 1); hold(s[at - 1]?.solo); hold(speakerOf(s[at - 1])); }
+  const busy = new Set<number>([...calledFaults(s, { people: o.people, plain: o.plain, env: o.env }).flatMap((f) => f.shots), ...arrivesTwice(s, people, placesOf(s)).map((a) => a.again)]);
+  const may = (i: number): boolean => i >= 0 && i < n && spoken(i) && !isInsert(i) && !(o.plain === false && i === n - 1) && !busy.has(i);
+  const from = close >= 0 ? close : at;
+  let j = -1;
+  for (let i = at + 1; i < n && j < 0; i++) {
+    if (noteNamed(s[i]?.visual)) holders(i);
+    if (i > from && may(i) && has.has(nameKey(speakerOf(s[i])))) j = i;
+  }
+  if (j < 0 && close < 0 && may(at)) j = at;
+  if (j < 0) return [];
+  const who = speakerOf(s[j]);
+  const why = `the ${noun} found in shot ${at + 1}${close >= 0 && close !== at ? ` (shown close in shot ${close + 1})` : ""} is never read — no line says what it says${close >= 0 && one(s[close]?.reads) ? ", and its insert's words are never drawn legible" : ""}`;
+  return [{ rule: "NOTE", shots: [j], why, ask: `· THE ${noun.toUpperCase()} IS NEVER READ — ${why}. What the film finds, the viewer must hear: REWRITE shot ${j + 1}'s line${who ? ` (${who}'s)` : ""} — the same speaker, about as long — so that it SAYS WHAT THE ${noun.toUpperCase()} SAYS, read out in a few plain words of the ${noun}'s own ("It says …"), the line's own moment kept around it. What it says comes from the idea and the story so far and sets up what follows — nobody new, no new threat. Its VISUAL stays as it is, and so does every insert.` }];
+}
+
+/* ---- W11 · A CALL NOBODY MADE ---- */
+
+/** a line that says the one it is said TO called, shouted or texted the speaker. `now`: the words themselves say it just happened
+ *  ("Why did you scream?", "I heard you call", "Was that you shouting?"); the others ("You called my name", "Got your text") only
+ *  when the speaker has just come in — read with the shots around them (calledFaults). Never "you called it" (a guess come true),
+ *  never "you called me a liar". */
+const YOU_CALLED: ReadonlyArray<{ re: RegExp; now: boolean }> = [
+  { re: /(?<![\p{L}])you\s+(?:just\s+)?(?:called|shouted|yelled|screamed|hollered|cried\s+out)\s+(?:out\s+)?(?:my\s+name|for\s+(?:me|help|us)|to\s+(?:me|us))(?![\p{L}])/iu, now: false },
+  { re: /(?<![\p{L}])you\s+(?:just\s+)?(?:called|shouted|yelled|screamed|hollered|cried\s+out)(?:\s+(?:out|me|us))?\s*(?:[,.!?;:—–]|$)/iu, now: false },
+  { re: /(?<![\p{L}])you\s+(?:just\s+)?(?:called|paged|texted|messaged|buzzed|rang)\s+(?:me|us)(?![\p{L}])(?!\s+(?:a|an|the|by|names?)(?![\p{L}]))/iu, now: false },
+  { re: /(?<![\p{L}])(?:got|get|saw|read)\s+your\s+(?:text|message|page|call|voicemail)(?![\p{L}])|(?<![\p{L}])your\s+(?:text|message|page|call|shout|scream|voicemail)\s+(?:said|says|sounded)(?![\p{L}])/iu, now: false },
+  // (…and the answer to a call said without the word: "I came as fast as I could" — the writer lab's live-after/nurse-13, shot 10,
+  //  Jamal hurrying in to a Valentina who had called nobody)
+  { re: /(?<![\p{L}])(?:i|we)\s+(?:came|got\s+here|ran|rushed|hurried)\s+as\s+(?:fast|quick|quickly|soon)\s+as\s+(?:i|we)\s+could(?![\p{L}])/iu, now: false },
+  { re: /(?<![\p{L}])you\s+were\s+(?:calling|shouting|yelling|screaming)(?![\p{L}])/iu, now: true },
+  { re: /(?<![\p{L}])(?:i|we)\s+(?:just\s+)?heard\s+you\s+(?:call|calling|shout|shouting|yell|yelling|scream|screaming|cry\s+out|crying\s+out|say\s+my\s+name|saying\s+my\s+name)(?![\p{L}])/iu, now: true },
+  { re: /(?<![\p{L}])why\s+(?:did|were)\s+you\s+(?:call|calling|shout|shouting|yell|yelling|scream|screaming|text|texting|page|paging)(?![\p{L}])/iu, now: true },
+  { re: /(?<![\p{L}])(?:was|is)\s+(?:that|it)\s+you\s+(?:calling|shouting|yelling|screaming)(?![\p{L}])/iu, now: true },
+];
+/** "you JUST called", "a second ago" — said as having just happened */
+const JUST_NOW = /(?<![\p{L}])(?:just|just\s+now|a\s+(?:second|minute|moment)\s+ago)(?![\p{L}])/iu;
+/** somebody comes in — ARRIVES, and the ways a writer says it that it does not: "reaches", "comes running", "hurries over" */
+const CAME_IN = /(?<![\p{L}])(?:reaches|appears\s+(?:in|at)|comes\s+running|runs\s+up|hurries\s+(?:up|over|down)|rushes\s+(?:up|over))(?![\p{L}])/iu;
+/** a PICTURE with a call in it — somebody calls out or for somebody, a cry, a shout, a scream, a voice, a phone that rings or buzzes */
+const CALL_SEEN = /(?<![\p{L}])(?:(?:calls?|calling|called)\s+(?:out|for|to|after|down|up|across|back|his|her|their|[\p{L}]+['’]s\s+name)|cr(?:y|ies|ied|ying)\s+out|shouts?|shouting|shouted|yells?|yelling|yelled|screams?|screaming|screamed|shrieks?|shrieking|hollers?|hollering|a\s+(?:voice|cry|shout|scream|call)(?![\p{L}])|(?:call|cry|shout|scream|voice)\s+(?:from|of|in|down|across)(?![\p{L}])|(?:phone|pager|cellphone|mobile|radio|intercom)\s+(?:buzz|ring|vibrat|chim|light|beep|ping|crackl)\p{L}*|texts?\s+(?:arrives?|comes?\s+in|from)|call\s+(?:button|light|bell))/iu;
+/** (the repair of round 11 — calls the review found the film SHOWED and CALL_SEEN missed) a number dialled, a text typed or sent, a
+ *  phone that buzzes, rings or lights up a few words on, a phone pressed to an ear, an alarm that blares, a crash */
+const CALL_SHOWN = /(?<![\p{L}])(?:dial(?:s|ed|led|ing|ling)?|(?:types?|typing|typed|sends?|sending|sent|fires?\s+off|firing\s+off|fired\s+off|thumbs?\s+out)\s+(?:a|the|her|his|their|one|another)\s+(?:[\p{L}-]+\s+)?(?:text|message|page)|(?:hits?|hitting|presses?|pressing|pressed|taps?|tapping|tapped)\s+send|(?:cell|cellphone|phone|mobile|pager)(?:\s+[\p{L}'’]+){0,3}?\s+(?:(?:buzz|ring|rang|vibrat|chim|beep|ping)\p{L}*|light(?:s|ed)?\s+up|lit\s+up|flash(?:es|ed|ing)?(?!light))|(?:presses?|pressing|pressed|holds?|holding|held|lifts?|lifting|lifted|raises?|raising|raised|jams?|jamming|jammed)\s+(?:the|a|her|his|their)\s+(?:phone|receiver|cell|mobile|radio|walkie)\s+to\s+(?:her|his|their)\s+ear|alarms?\s+(?:blares?|blaring|blared|sounds?|sounding|sounded|goes\s+off|going\s+off|went\s+off|shrieks?|shrieking|shrieked|wails?|wailing|wailed|rings?|ringing|rang|beeps?|beeping|beeped|screams?|screaming)|(?:a|the)\s+(?:loud\s+|sudden\s+|distant\s+)?(?:crash|bang|smash)(?![\p{L}])|crash(?:es|ed|ing)\s+(?:to|onto|into|down|over)|monitors?\s+(?:alarm|shriek|scream|wail|flatlin)\p{L}*)(?![\p{L}])/iu;
+/** (…and somebody called, texted, phoned or paged BY NAME — "texts Mei", "phones her" — when it is the one who answers) */
+const contactedIn = (who: string, text: string): boolean => {
+  const k = nameKey(who);
+  if (!k) return false;
+  try { return new RegExp(`(?<![\\p{L}])(?:phones?|phoned|phoning|calls?|called|calling|dials?|dialed|dialled|dialing|dialling|texts?|texted|texting|messages?|messaged|messaging|pages?|paged|paging|rings?|rang|buzz(?:es|ed)?|radios?|radioed|wakes?|woke)\\s+(?:up\\s+)?(?:${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|him|her|them)(?![\\p{L}\\p{N}])`, "iu").test(text); } catch { return false; }
+};
+/** a LINE that calls — "come here", "in here", "help", "hello?", "where are you" — or says it will */
+const CALL_SAID = /(?<![\p{L}])(?:come\s+(?:here|quick|quickly|look|in|back|see|now)|get\s+(?:in|over|out)\s+here|over\s+here|in\s+here|help|hello|anybody|anyone\s+there|are\s+you\s+there|where\s+are\s+you|can\s+you\s+come|i\s+need\s+you|hurry|(?:text|texting|message|messaging|page|paging|call|calling)\s+(?:you|him|her|them))(?![\p{L}])/iu;
+/** CALLED — what heldFaults holds with `every` (callHeardOn): a line by somebody the film showed before, saying the one it is said to
+ *  called, shouted or texted them (YOU_CALLED) — when its own words say it just happened, or its speaker has just come in (this shot's
+ *  VISUAL or the one before has them arrive), or was away while the other was alone (the shot before is a stretch alone of another) —
+ *  with no call anywhere before it: no line by somebody else that calls (CALL_SAID, or the speaker's own name), and no picture with a
+ *  call in it, its own included (CALL_SEEN). Asked: that line, to speak only of what the film has shown — never a horror film's last
+ *  shot (R3's: its ending has no line). [] when every such call was made. */
+export function calledFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people?: ReadonlyArray<string | null | undefined>; plain?: boolean; env?: Record<string, string | undefined> } = {}): HeldFault[] {
+  const n = s.length;
+  if (!callHeardOn(o.env) || n < 2) return [];
+  const people = peopleOf(s, o.people);
+  const out: HeldFault[] = [];
+  for (let j = 1; j < n; j++) {
+    if (o.plain === false && j === n - 1) continue;
+    const line = lineOfCaption(s[j]?.caption);
+    const who = speakerOf(s[j]);
+    if (!line || !who) continue;
+    const hit = YOU_CALLED.find((x) => x.re.test(line));
+    if (!hit) continue;
+    const said = (hit.re.exec(line) || [""])[0].replace(/[\s,.!?;:—–]+$/, "");
+    const me = people.find((p) => nameKey(p) === nameKey(who)) || who;
+    // (somebody the film showed before — a call before the film began is no call it owes)
+    const before = Array.from({ length: j }, (_, k) => k).some((k) => namedIn(me, one(s[k]?.visual)) || nameKey(speakerOf(s[k])) === nameKey(me));
+    if (!before) continue;
+    const arrived = [j, j - 1].some((k) => (ARRIVES.test(one(s[k]?.visual)) || CAME_IN.test(one(s[k]?.visual))) && namedIn(me, one(s[k]?.visual)));
+    const away = !!nameKey(s[j - 1]?.solo) && nameKey(s[j - 1]?.solo) !== nameKey(me);
+    if (!hit.now && !arrived && !away && !JUST_NOW.test(line)) continue;
+    // (the round-11 repair: …or a call the film SHOWED — dialled, texted, a phone that buzzes, an alarm — CALL_SHOWN, contactedIn)
+    const shown = (k: number): boolean => { const v = one(s[k]?.visual); return CALL_SEEN.test(v) || CALL_SHOWN.test(v) || contactedIn(me, v); };
+    const heard = shown(j) || Array.from({ length: j }, (_, k) => k).some((k) => {
+      if (shown(k)) return true;
+      const l = lineOfCaption(s[k]?.caption);
+      return !!l && nameKey(speakerOf(s[k])) !== nameKey(me) && (CALL_SAID.test(l) || namedIn(me, l));
+    });
+    if (heard) continue;
+    const why = `shot ${j + 1}'s line says "${noQuotes(said).slice(0, 60)}", and nobody did — no line before it calls ${me}, and no picture has a call, a voice or a phone in it`;
+    out.push({ rule: "CALLED", shots: [j], why, ask: `· A CALL NOBODY MADE — ${why}. A line speaks only of what the film has shown: REWRITE shot ${j + 1}'s line — the same speaker, about as long — so that it never says anybody called, shouted, texted or sent for ${me}: ${me} came on their own, for what they saw or felt (the time, the silence, the open door), and the line says THAT, or what they see now. Its VISUAL stays as it is.` });
+  }
+  return out;
+}
+
+/* ---- CLOCK · THE PLACE'S CLOCK IS ITS INSERT'S CLOCK ---- */
+
+/** WHAT A PLACE'S PICTURE IS TOLD OF ITS CLOCK (clockSameOn): the first clock this place OWNS — a clock is the place's where its first
+ *  insert is set (`places`: each shot's place, `at`: this one) — a clock, never a watch on a wrist — in the insert's own words, as the
+ *  insert is drawn (a clock that reads a time and is not already a display is drawn as a red-digit one: digitalRead), with its
+ *  reading when every insert of it agrees; and, said FIRST, that it is the picture's ONLY clock. "" — no clock of this place's, or the
+ *  switch off. Short: it is said in a place picture's first 560 characters (acted-picture.ts → placeMoment). */
+export function placeClockNote(scenes: ReadonlyArray<BeatScene | null | undefined>, o: { places: ReadonlyArray<string | null | undefined>; at: string; env?: Record<string, string | undefined> }): string {
+  if (!clockSameOn(o.env) || !one(o.at)) return "";
+  const here = one(o.at);
+  const clocks = scenes.map((_, i) => i).filter((i) => beatOf(scenes[i]) === "insert" && clockThing(scenes[i]?.thing) && /\bclock\b/i.test(one(scenes[i]?.thing)));
+  // (the round-11 repair: a clock belongs to the place of its FIRST insert — "the digital wall clock behind the nurses station"
+  //  shown again inside the stretch in room nine is still the station's, and room nine's picture is never told it)
+  const ownerOf = (i: number): string => { const key = thingKey(scenes[i]?.thing); return one(o.places[clocks.find((c) => thingKey(scenes[c]?.thing) === key) ?? i]); };
+  const mine = clocks.filter((i) => ownerOf(i) === here);
+  if (!mine.length) return "";
+  const s = scenes[mine[0]]!;
+  const dig = digitalRead(s.thing, s.reads);
+  const thing = (dig ? dig.thing.split(" — ")[0] : noQuotes(one(s.thing))).replace(/[\s.,;:]+$/, "").slice(0, 120);
+  // (…and its reading only when EVERY insert of it, and every clock insert set here, reads that same time — the picture is drawn
+  //  once and every shot there is drawn from it: 2:25 and then 2:30 is no reading at all, its digits too small to read)
+  const times = new Set(clocks.filter((i) => mine.includes(i) || one(o.places[i]) === here).map((i) => readsOf(scenes[i]?.reads)).filter(Boolean));
+  const reads = times.size === 1 ? readsOf(s.reads) : "";
+  const digital = !!dig || ALREADY_DIGITAL.test(one(s.thing));
+  // (the forbidding words FIRST and short: a place picture's head cuts a long note at its last whole clause — the review: on a
+  //  redraw "no other clock" was what was cut)
+  return `ONE CLOCK IN THE PICTURE${digital ? ", never a round one with hands" : ""}: ${thing}${reads ? `, reading ${reads}` : digital && times.size > 1 ? ", its digits too small to read from here" : ""}.`;
+}
+
+/* ---- POSTER · A HORROR OR THRILLER POSTER DOES NOT BEAM ---- */
+
+/** the genres whose poster is billed with the film's calm heads */
+export const POSTER_CALM_GENRES: readonly string[] = ["horror", "thriller"];
+/** Is this film's poster billed with its calm heads? (posterCalmOn, and a genre of POSTER_CALM_GENRES) */
+export const posterCalmFor = (genre: unknown, env?: Record<string, string | undefined>): boolean => posterCalmOn(env) && POSTER_CALM_GENRES.includes(one(genre).toLowerCase());
+/** THE CAST A POSTER BILLS — each one's face the film's CALM head where it has one (`calm`: their name as cast → that picture's
+ *  address), else their own portrait, as before; names, order and everything else as they came. */
+export function posterCalmCast<T extends { name?: string | null; faceUrl?: string | null }>(cast: ReadonlyArray<T> | null | undefined, calm: Readonly<Record<string, string>>): T[] {
+  return (cast || []).map((c) => {
+    const u = c && Object.prototype.hasOwnProperty.call(calm, one(c.name)) ? one(calm[one(c.name)]) : "";
+    return u ? { ...c, faceUrl: u } : c;
+  });
 }

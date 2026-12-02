@@ -209,7 +209,10 @@ test("an acted film makes its poster from pictures already on the disk — and n
   assert.ok(srv.includes("if (/^https:\\/\\/[^\\s\"']+$/.test(raw)) return raw;"), "…else its https address; never plain http, never a local path of the caller's choosing");
   // made once the film itself is safe on disk, inside a try: a film without a poster is still a film
   const film = read("app", "lib", "film-dialogue.server.ts");
-  const at = film.indexOf("try { poster = await makeCastPoster({ cast: opts.cast, title: treatment.title || opts.topic || \"\", videoName: outName }); }");
+  // (UPDATED 2026-12-02, round 11: the cast it bills is `posterCast` — the maker's cast, a horror or thriller film's with its calm
+  //  heads for faces only with ACTED_POSTER_CALM=on (off unless set — the repair of round 11); else, or any other genre:
+  //  opts.cast as before — tests/acted-round11.test.ts)
+  const at = film.indexOf("try { poster = await makeCastPoster({ cast: posterCast, title: treatment.title || opts.topic || \"\", videoName: outName }); }");
   assert.ok(at > film.indexOf("try { await mirrorRender(outName, outBuf); } catch { /* non-fatal */ }") && at < film.indexOf("const asset = await db.asset.create({", at), "after the film is stored, before its record is written");
   assert.ok(film.slice(at - 120, at).includes("if (process.env.STORY_POSTER !== \"off\") {"), "the same one switch turns it off");
   assert.ok(film.includes("catch (e) { console.error(`[testmovie] no poster (the shelf shows the first frame): ${e instanceof Error ? e.message.slice(0, 160) : e}`); }"));

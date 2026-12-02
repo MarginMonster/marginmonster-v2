@@ -90,6 +90,9 @@ import { everyGenreOn, placeLineShort, planPlaceByWords } from "./acted-grammar"
 // (…and round 6b's free place-by-words fix for every acted genre, not horror's alone — the repair of round 6c; the log says only
 //  what each switch checked)
 import { absentUnnamedOn, countHeldOn, exitSeenOn, placeByWords, placeWordsOn, positionsHeldOn, propsHeldOn } from "./acted-grammar";
+// ROUND 11 (acted-grammar.ts → noteFaults, calledFaults — inside heldFaults' `every`, each behind its own switch): a note the film
+// finds is read (ACTED_NOTE_READ), and a line never answers a call nobody made (ACTED_CALL_HEARD) — the log says what was checked
+import { callHeardOn, noteReadOn } from "./acted-grammar";
 import { whereCut } from "./film-length";
 // THE SIXTH FILM'S WORDS (2026-12-01 — acted-grammar.ts): names said whole and never a long one as an address (ACTED_NAME_FORMS),
 // the film's length counted as it is cut and held to its slider (ACTED_LENGTH_FIT), and an unseen voice never in a cast member's
@@ -1654,6 +1657,9 @@ export async function previewFilmTreatment(opts: {
     //  there (EXIT), the absent one in a shot of that stretch (ABSENT), a film shorter than was asked — its missing shots ADDED where
     //  a part came back short (COUNT); and, for a film that is not horror, round 6b's PLACE and HOURS, which horror holds through
     //  `truth`. The people: the maker's, the cast's first two, and every speaker.)
+    // (…and ROUND 11's, in the same `every`: a note, a letter, a message the film finds and nobody ever reads out (NOTE — "The
+    //  Corner's Own Note" showed its note "unreadable scrawl" and never said what it says), and a line that answers a call nobody
+    //  made (CALLED — "You called my name like something was wrong", and nobody had). Each asks ONE line, in this same rewrite.)
     // (…a horror film's missing shots go BEFORE its held ending — its last line, then the ending seen — never between them: the
     //  repair of round 6c)
     const shortAt = shortParts.filter((x) => spans[x.part]).map((x) => ({ after: x.part === spans.length - 1 ? Math.max(0, list.length - (horrorHeld ? 3 : 2)) : spans[x.part][1] - 1, k: x.k }));
@@ -1667,7 +1673,7 @@ export async function previewFilmTreatment(opts: {
     const genreWord = String(tmpl.name || tmpl.key || "").replace(/\s+(?:film|story)$/i, "").trim().toLowerCase();
     const genre = horrorHeld ? undefined : tmpl.key === "testmovie" ? "drama" : tmpl.key === "moral" || GENRE_FILMS.some((g) => g.key === tmpl.key) ? genreWord : "";
     // (…and the log claims only what was checked: each round 6c check behind its own switch)
-    const checked = [once ? "no arrival twice, nothing said twice" : "", voices ? "no unseen voice in a mouth" : "", placeWordsOn() ? "every shot where its words put them" : "", propsHeldOn() ? "every thing as it was left" : "", positionsHeldOn() ? "everybody where they were" : "", exitSeenOn() ? "every exit seen" : "", absentUnnamedOn() ? "nobody absent in the picture" : "", countHeldOn() ? `${list.length} shots of ${scenes}` : ""].filter(Boolean).join(", ");
+    const checked = [once ? "no arrival twice, nothing said twice" : "", voices ? "no unseen voice in a mouth" : "", placeWordsOn() ? "every shot where its words put them" : "", propsHeldOn() ? "every thing as it was left" : "", positionsHeldOn() ? "everybody where they were" : "", exitSeenOn() ? "every exit seen" : "", absentUnnamedOn() ? "nobody absent in the picture" : "", noteReadOn() ? "every found note read" : "", callHeardOn() ? "no call nobody made" : "", countHeldOn() ? `${list.length} shots of ${scenes}` : ""].filter(Boolean).join(", ");
     if (!faults.length) console.log(horrorHeld ? `[film] held — ${heldAs ? `${heldAs.slice(0, 50)} is seen${early && list.length >= FIGURE_EARLY_SHOTS ? " early and" : ""} at the end` : "the ending is seen, not said"}${threat.length ? `, which is where the threat lives ("${String(list[list.length - 1]?.where || "").slice(0, 50)}")` : " (nothing says where the threat lives: its place is not checked)"}: nothing asked` : `[film] held — the ${genre || "acted"} film's script holds (${checked || "nothing is checked"}): nothing asked`);
     else if (heldAsks >= 2) console.error(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 400)} — NOT asked (two asks already spent): the script stays as written`);
     else {

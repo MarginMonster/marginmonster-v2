@@ -142,6 +142,12 @@ import { heldOwnWords, namedFigureOn, reactSubjectOn, restyleScopeOn, soloRunOwn
 //  more, with no end frame, and the better take kept — W7, acted-grammar.ts → sightRetakeOn, sightRetakePick, frameWhole)
 import { whereCut } from "./film-length";
 import { sightRetakeOn, sightRetakePick } from "./acted-grammar";
+// ROUND 11 (acted-grammar.ts): a place's picture is told the clock its insert shows, and that it is the place's only clock
+// (placeClockNote — ACTED_CLOCK_SAME); a horror or thriller poster is billed with the film's calm heads (posterCalmFor,
+// posterCalmCast — ACTED_POSTER_CALM)
+import { placeClockNote, posterCalmCast, posterCalmFor } from "./acted-grammar";
+// (…and the poster bills its first POSTER_CAST_MAX — story-poster.ts: the calm heads are looked for only for them)
+import { POSTER_CAST_MAX } from "./story-poster";
 // THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS): a board's seed job runs THESE steps up to each place's picture and
 // stops (`seedsOnly`); a film made from that board takes its pictures and checks each against its script (placeFor, below)
 import { OWN_RENDER, drawnAsPrint, enginePlaceWheres, filmBoardSeedsOn, placeKeyOf, placePrint, seedHash, seedPrintsOf, type SeedPrint } from "./film-seeds";
@@ -1436,15 +1442,24 @@ export async function generateTestMovie(opts: {
    *  Not a stock portrait, or ACTED_HOLD=off: the portrait as before. */
   const calmFaces: Record<string, string> = {};
   let calmRead = false;
+  const readCalm = async (): Promise<void> => {
+    if (calmRead) return;
+    calmRead = true;
+    try { const r = JSON.parse((await keptOnJob("ckCalmFaces")) ?? "null"); if (r && typeof r === "object") for (const [key, v] of Object.entries(r as Record<string, unknown>)) if (typeof v === "string" && (!v || onDisk(v))) calmFaces[key] = v; } catch { /* made again */ }
+  };
+  /** (ROUND 11's repair — the poster's) a calm head this film ALREADY made, read from its checkpoint when no cut-in asked for one
+   *  yet; NEVER one drawn: undefined for one never made, or one that would not come */
+  const calmFaceKept = async (n: string): Promise<string | undefined> => {
+    await readCalm();
+    const v = calmFaces[firstName(n)];
+    return v ? abs(v) : undefined;
+  };
   const calmFaceFor = async (n: string | null | undefined): Promise<string | undefined> => {
     const head = await faceCutFor(n);
     const src = n ? faceFor(n) : undefined;
     if (!head || !n || !src || !holdOn || head === src || !STOCK_PORTRAIT.test(src)) return head;
     const k = firstName(n);
-    if (!calmRead) {
-      calmRead = true;
-      try { const r = JSON.parse((await keptOnJob("ckCalmFaces")) ?? "null"); if (r && typeof r === "object") for (const [key, v] of Object.entries(r as Record<string, unknown>)) if (typeof v === "string" && (!v || onDisk(v))) calmFaces[key] = v; } catch { /* made again */ }
-    }
+    await readCalm();
     if (k in calmFaces) return calmFaces[k] ? abs(calmFaces[k]) : head;
     let made = "";
     for (let attempt = 0; attempt < 2 && !made; attempt++) {
@@ -1615,6 +1630,8 @@ export async function generateTestMovie(opts: {
    *  BEFORE it in the film's order count — a seed drawn again never takes after a later place (critique 18). A film drawn
    *  shot by shot has pictures only of earlier places: the same answer. */
   const placesBefore = (locKey: string): string[] => (fromBoard ? locOrder.slice(0, Math.max(0, locOrder.indexOf(locKey))) : locOrder.filter((k) => k !== locKey));
+  /** (ROUND 11 — what the picture of the place `locKey` is told of its clock: acted-grammar.ts → placeClockNote; "" none) */
+  const clockOf = (locKey: string): string => placeClockNote(treatment.scenes, { places: treatment.scenes.map((_, j) => locKeyAt(j)), at: locKey });
   const masterFor = async (locKey: string, where: string, roomRef?: string, action?: string, thingIn?: boolean): Promise<Master | undefined> => {
     if (!isTwoHander) return undefined;
     // (A PLACE WHERE ONE OF THE TWO IS ALONE has a ONE-person picture — soloMasterFor, below; one that will not come, or
@@ -1640,6 +1657,13 @@ export async function generateTestMovie(opts: {
     // (the place's picture STANDS UP: a low pose of its first moment is the clip's to act — uprightNote, set by the caller)
     if (action && uprightNow) action = `${action} ${uprightNow}`;
     if (action && placeAlsoNow) action = `${action} ${placeAlsoNow}`;
+    // ROUND 11 — THE PLACE'S CLOCK IS ITS INSERT'S CLOCK (acted-grammar.ts → placeClockNote; ACTED_CLOCK_SAME=off: ""). The 12-02
+    // board drew the station with a round analog wall clock at about 3:40, while its insert is "a digital clock mounted above the
+    // nurses station" reading 2:30: a place with a clock insert is told THAT clock, in the insert's words and with its reading, and
+    // no other. Said after the facts at the head of the moment (placeMoment), where a long scene never cuts it off — with
+    // ACTED_FACTS_FIRST on (the moment as it was, with it off: tests/acted-identity-reads.test.ts).
+    const clockSaid = postureOn && factsFirstOn() ? clockOf(locKey) : "";
+    if (clockSaid) console.log(`[testmovie] "${locKey.slice(0, 40)}" — its picture is told its clock: ${clockSaid.slice(0, 200)}`);
     // (FACTS FIRST — acted-picture.ts → placeMoment: the scene's own words, and each note said after them, kept apart)
     const sceneSaid = action || "";
     const airSaid = clearAir(where, action, opts.topic);
@@ -1830,7 +1854,7 @@ export async function generateTestMovie(opts: {
       const posture: string = postureOn && !castHasCreature ? postureNote({ staging, where, scene: postureScene, stand: floored }) : "";
       // (FACTS FIRST, above: the redraw's own words for what was wrong, then both short, then how they stand — then the scene)
       const action: string | undefined = factsOn
-        ? placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE }) || undefined
+        ? placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE }) || undefined
         : [idSay, placeAction, posture].filter(Boolean).join(" ") || undefined;
       const tryUrl: string | null = carryFrom && staging
         ? await carryDraw(carryFrom, staging, action, nightSetting(cleanSetting(where), opts.topic, action))
@@ -2932,7 +2956,9 @@ export async function generateTestMovie(opts: {
       thing: thingIn && threat ? { refNo: refs.length, name: threat.name, look: threat.look } : null,
       face: heldFace(who, feelingOf({ feel: scenesArr[firstAt]?.feel, tone: scenesArr[firstAt]?.tone })),
       genreLook: genreLook(tmpl.key, tmpl.sceneHint), comp, stands: !storyIsLow(moment) && !/\b(?:sits?|sitting|seated|lies|lying)\b/i.test(moment),
-      notes: [actedRealism(false, moment, where, tmpl.ownWorld).trim(), madeOf, clearAir(where, moment, opts.topic), hairNoteFor(who)].filter(Boolean).join(" "),
+      // (ROUND 11: …and the clock its insert shows, the place's only one — placeClockNote; ACTED_CLOCK_SAME=off: "" — held to the
+      //  same switches as the two's picture (clockSaid): a film told it in one place's picture is told it in every one)
+      notes: [actedRealism(false, moment, where, tmpl.ownWorld).trim(), madeOf, postureOn && factsFirstOn() ? clockOf(locKey) : "", clearAir(where, moment, opts.topic), hairNoteFor(who)].filter(Boolean).join(" "),
     });
     let kept = "";
     // (…HELD TO THE PORTRAIT — readsOn, the sixth film: a one-person place's picture that is them is read beside their
@@ -4479,8 +4505,30 @@ export async function generateTestMovie(opts: {
   // side by side under the title — as its cover on the shelf. Only a cast the maker PICKED has portraits.
   // It never fails the film: without one the shelf shows the first frame, as it always did.
   let poster: string | null = null;
+  // ROUND 11 — A HORROR OR THRILLER POSTER DOES NOT BEAM (acted-grammar.ts → posterCalmFor, posterCalmCast; ACTED_POSTER_CALM —
+  // OFF unless set =on: the portraits, as before). Every stock portrait is a big toothy smile, and a horror film's poster billed its
+  // two grinning over its title. The cover is drawn exactly as before (story-poster.server.ts — style A); only its faces come from
+  // the film: each one's CALM head — the one its cut-ins were shown.
+  // (The review of round 11: a calm head is the measured HEAD crop, so the poster's full-height panels put the band, the names and
+  //  the title across the faces — hence off until somebody LOOKs at a real one. And: only the people the poster BILLS — the first
+  //  POSTER_CAST_MAX distinct pictured, as makeCastPoster takes them — and only a calm head the film ALREADY made (calmFaceKept:
+  //  none is drawn here, after the film is stored); only when EVERY billed one has one — never a tight calm head beside a half-body
+  //  portrait; the threat, and a creature, never have one.)
+  let posterCast = opts.cast;
+  if (process.env.STORY_POSTER !== "off" && posterCalmFor(tmpl.key) && opts.cast?.length) {
+    const billed = opts.cast.filter((c) => !!String(c?.name || "").trim() && !!c?.faceUrl).filter((c, k, a) => a.findIndex((x) => x.faceUrl === c.faceUrl) === k).slice(0, POSTER_CAST_MAX);
+    const calm: Record<string, string> = {};
+    const without: string[] = [];
+    for (const c of billed) {
+      const n = String(c.name).trim();
+      const head = c.role === "threat" || isCreature(c) ? undefined : await calmFaceKept(n).catch(() => undefined);
+      if (head) calm[n] = head; else without.push(n);
+    }
+    if (!without.length) posterCast = posterCalmCast(opts.cast, calm);
+    console.log(`[testmovie] the poster of a ${tmpl.key} film — ${!without.length ? `billed with the film's calm heads: ${Object.keys(calm).join(", ")}` : `billed with the portraits, as before: no calm head of ${without.join(", ")}`}`);
+  }
   if (process.env.STORY_POSTER !== "off") {
-    try { poster = await makeCastPoster({ cast: opts.cast, title: treatment.title || opts.topic || "", videoName: outName }); }
+    try { poster = await makeCastPoster({ cast: posterCast, title: treatment.title || opts.topic || "", videoName: outName }); }
     catch (e) { console.error(`[testmovie] no poster (the shelf shows the first frame): ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
   }
 

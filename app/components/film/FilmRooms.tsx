@@ -290,7 +290,7 @@ export function RoomCastTray({ casting, open, onClose, t }: { casting: RoomCasti
   );
 }
 
-export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, onPick, starters, cast, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, casting, summary, t }: {
+export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, onPick, starters, cast, drawn, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, casting, summary, t }: {
   room: Room;
   framed?: boolean;
   away?: boolean;
@@ -303,6 +303,9 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
   onPick: (key: string) => void;
   starters: ReadonlyArray<string>;
   cast: ReadonlyArray<RoomFace>;
+  /** THE KIDS HALL with no stock cartoon to show (lib/film-rooms.ts → kidsHallFaces, KIDS_HALL_CAST): "Who's in it" shows
+   *  no faces, and says the characters are drawn for them. Not given: as it was. */
+  drawn?: boolean;
   stillOf: (media: string) => string;
   onBack: () => void;
   onStart: () => void;
@@ -354,7 +357,7 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
      always was. A PHASE-ONE room leads with what is seen (the tellings, each playing three seconds of itself), then who
      is in it, then the idea, then how long and what shape; a step that is not there (no cast to show, no slider handed
      in) takes no number, so the ones that are count 1, 2, 3 … with no gap. */
-  const hasCast = !cams && ((phase1 && !!casting) || cast.length > 0);
+  const hasCast = !cams && ((phase1 && !!casting) || cast.length > 0 || (!phase1 && !!drawn));
   const steps = (phase1 ? ["pick", "cast", "idea", "len"] : ["idea", "pick", "cast"]).filter((k) => (k === "pick" ? picks.length > 0 : k === "cast" ? hasCast : k === "len" ? !!length : true));
   const no = (k: string) => steps.indexOf(k) + 1;
 
@@ -415,6 +418,12 @@ export function FilmRoom({ room, framed, away, topic, ideaMax, onTopic, pick, on
             ))}
           </div>
           <p className="fr-note">{t("You pick the cast in the next step.")}</p>
+        </section>
+      ) : !cams && !phase1 && drawn ? (
+        /* (THE KIDS HALL with no stock cartoon for the telling picked: no faces at all — never a grown-up over a cartoon) */
+        <section aria-labelledby="fr-h-cast">
+          <h2 className="fr-h" id="fr-h-cast"><em aria-hidden="true">{no("cast")}</em> {t("Who's in it")}</h2>
+          <p className="fr-note" data-drawn="">{t("We draw the characters for you.")}</p>
         </section>
       ) : null;
 

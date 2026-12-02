@@ -549,3 +549,194 @@ export function shelfFilms(
   }
   return out;
 }
+
+/** A SWITCH OF THE SERVER'S, read in the loader: on unless it says "off" (any case, any spaces) — the page's own way
+ *  (FILM_HUBS). FILM_DRAFT_KEEP and KIDS_HALL_CAST, below, are read through it. */
+export const switchOn = (v: unknown): boolean => String(v ?? "").trim().toLowerCase() !== "off";
+
+/* ---- THE KIDS HALL (KIDS_HALL_CAST — 2026-12-02, the follow-ups' E3: "the Kids room's 'WHO'S IN IT' revolves MEI /
+ * VALENTINA / OMAR (photoreal adults) above 'You pick the cast in the next step', then the cartoon is written with
+ * invented cartoon characters"). A plain room's "Who's in it" is a LOOK at the stock cast — their turning figures. Over a
+ * kids' cartoon that look is the approved stock CARTOONS (stock-characters.ts: Pip, Coco, Dot — the ones the cartoon's
+ * Cast step offers first, web.film.tsx → rosterFor), never photoreal grown-ups; where the telling picked offers none
+ * (the sing-along's Cast step offers people), no faces at all, and one line: KIDS_DRAWN. KIDS_HALL_CAST=off (the
+ * loader's `kidsHallCast`): the stock people, as it was. Nothing below makes, prices, spends or stores anything. ---- */
+export const KIDS_DRAWN = "We draw the characters for you.";
+/** The faces the Kids hall shows: of what the picked telling's Cast step offers (`offered`, in its order), the stock
+ *  cartoons with a turning figure — the customer's own, a person or a monster never — nobody twice, `max` at most. */
+export function kidsHallFaces<T extends { id: string; kind?: string | null; custom?: boolean | null; spin?: unknown }>(offered: ReadonlyArray<T>, max = 3): T[] {
+  const out: T[] = [];
+  for (const r of offered) {
+    if (out.length >= Math.max(0, Math.floor(Number(max) || 0))) break;
+    if (!r || !r.id || r.kind !== "cartoon" || r.custom || !r.spin || out.some((x) => x.id === r.id)) continue;
+    out.push(r);
+  }
+  return out;
+}
+
+/* ---- A STORY ROOM'S DRAFT IS KEPT (FILM_DRAFT_KEEP — 2026-12-02, the follow-ups' E4: "A RELOAD LOSES THE WHOLE SCRIPT:
+ * after a deploy (or any refresh) the Horror room comes back empty — the writer's script, the edits and the board's
+ * pictures are gone, though the board job and its pictures still exist on the server") ----
+ * What a story's maker built in a room is written to THIS browser, per room, as it changes: the script (the treatment,
+ * with the edits), the idea, the length, the cast picked (and the monster), the way it is told (the hero, and the rung a
+ * told one is on), the shape, the script's characters with the faces given them, the thing's picture when "See it" drew
+ * one, and the board's seed job. On the next visit to that room it is OFFERED — one quiet strip, "Pick up where you left
+ * off" over the film's {title}, Restore and × — and never put back unasked. It is forgotten when the film is sent, when
+ * the maker starts over in that room (the script thrown away), and after FILM_DRAFT_HOURS.
+ * A convenience of this browser and no more: nothing in it is secret (no key, no token — the addresses of pictures,
+ * roster ids, and a job id the server answers only for this shop's own job), a browser that keeps nothing offers
+ * nothing, and anything stored that is not this shape is nothing. Pure: no storage and no clock of its own — the page
+ * hands both in. FILM_DRAFT_KEEP=off (the loader's `filmDraftKeep`): nothing is read, written or offered.
+ * (The repair of round 11: each draft is tagged with its shop — offered only to that shop; the board's turned-down places
+ * and the steps' picks ride along; a told story keeps the script AS EDITED on its storyboard.) */
+export const FILM_DRAFT_KEY = "mm-film-draft-v1";
+/** How long a kept draft is offered back. */
+export const FILM_DRAFT_HOURS = 48;
+/** The most every room's drafts together may weigh as text (a script is a few kilobytes); the oldest go first. */
+export const FILM_DRAFT_MAX_CHARS = 400_000;
+/** The most rooms kept at once. */
+export const FILM_DRAFT_ROOMS = 8;
+/** The idea box's own cap (premise-rules.ts → IDEA_MAX). */
+const DRAFT_IDEA_MAX = 1200;
+export type FilmDraftCastRow = { name: string; desc: string; faceUrl: string | null; voiceId: string | null; autoVoice?: boolean; kind?: "person" | "cartoon" | "monster"; look?: string };
+/** The script as the page holds it: kept whole (the board's pictures are printed from its cast lines and its figure),
+ *  only checked for the shape the board reads — a scene each, with its words. */
+export type FilmDraftScript = { title?: string; scenes: Array<Record<string, unknown>>; musicMood: string; cast?: string[]; [k: string]: unknown };
+export type FilmDraft = {
+  v: 1;
+  /** when it was last written (ms) */
+  at: number;
+  /** the way it is told: the hero (film-heroes.ts) — and, for a told one, the rung it is on */
+  heroId: string;
+  rung: StoryPictures | null;
+  topic: string;
+  /** the length: shots, or told scenes */
+  scenes: number;
+  aspect: "16:9" | "9:16" | "1:1";
+  /** the cast picked (roster ids, in their places), and the film's monster */
+  stars: string[];
+  monster: string | null;
+  treatment: FilmDraftScript;
+  /** the script's characters, with the faces and voices given them */
+  cast: FilmDraftCastRow[];
+  /** the thing "See it" drew, for the script line it was drawn from */
+  thing: { name: string; entry: string; url: string } | null;
+  /** the board's seed job (film-seeds.ts): its pictures are read again from it */
+  seedJob: string | null;
+  /** (the repair of round 11) the board's places the maker turned down — or whose redraw was refused — each with the
+   *  picture it was turned down on: put back with the job, so the film still never takes a face the maker said was not them */
+  refused: Record<string, string>;
+  /** (the repair of round 11) what the maker chose in the builder's steps — the captions, the narrator, the engine, the
+   *  voices held, the still camera — so the steps Restore ticks hold what was ticked; the page checks each one again */
+  picks: { captions: string; narrator: string; engine: string; lockVoices: boolean; camera: string };
+  /** (the repair of round 11) whose it is — an opaque tag of the shop (the loader's `filmDraftOwner`): a browser shared by
+   *  two shops never offers one the other's script */
+  owner: string;
+};
+export type FilmDrafts = Record<string, FilmDraft>;
+const ROOM_KEY = /^[a-z0-9]{1,40}$/;
+const JOB_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const HERO_ID = /^[A-Za-z0-9_-]{1,60}$/;
+const OWNER = /^[A-Za-z0-9_-]{1,64}$/;
+const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
+const objectOf = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+/** (a cast description as long as the writer's cast line may be — the form's own box takes 400 typed) */
+const DRAFT_DESC_MAX = 1200;
+const draftCastRow = (v: unknown): FilmDraftCastRow | null => {
+  const r = objectOf(v);
+  const name = r ? text(r.name, 60).trim() : "";
+  const desc = r ? text(r.desc, DRAFT_DESC_MAX) : "";
+  const faceUrl = r ? text(r.faceUrl, 2000) : "";
+  // (a character added with "+ Add" and described, or given a face, but not yet named is kept: the repair of round 11)
+  if (!r || (!name && !desc.trim() && !faceUrl)) return null;
+  const kind = r.kind === "person" || r.kind === "cartoon" || r.kind === "monster" ? r.kind : undefined;
+  return {
+    name, desc, faceUrl: faceUrl || null, voiceId: text(r.voiceId, 200) || null,
+    ...(typeof r.autoVoice === "boolean" ? { autoVoice: r.autoVoice } : {}), ...(kind ? { kind } : {}), ...(typeof r.look === "string" ? { look: text(r.look, 220) } : {}),
+  };
+};
+/** One room's kept draft, read back — or null when there is none worth offering: not this shape, from the future, older
+ *  than FILM_DRAFT_HOURS, or without a script that has a scene with words. Only the shapes the page expects come back. */
+export function readFilmDraft(raw: unknown, now: number): FilmDraft | null {
+  const j = objectOf(raw);
+  if (!j || j.v !== 1 || typeof j.at !== "number" || !Number.isFinite(j.at) || !(now - j.at >= 0) || now - j.at > FILM_DRAFT_HOURS * 3_600_000) return null;
+  const heroId = text(j.heroId, 60);
+  const tr = objectOf(j.treatment);
+  if (!HERO_ID.test(heroId) || !tr) return null;
+  // (a scene is one the board reads — its words a string; its line a string, or none — and the script's cast lines, when
+  //  there, are lines: anything else under this key is not this shape, and is nothing — the repair of round 11)
+  const scenes = (Array.isArray(tr.scenes) ? tr.scenes : []).slice(0, 64).filter((s): s is Record<string, unknown> => !!objectOf(s) && typeof (s as { visual?: unknown }).visual === "string" && ((s as { caption?: unknown }).caption == null || typeof (s as { caption?: unknown }).caption === "string"));
+  if (!scenes.length) return null;
+  if (tr.cast != null && (!Array.isArray(tr.cast) || tr.cast.some((c) => typeof c !== "string"))) return null;
+  const id = (v: unknown): string => (typeof v === "string" && v.length > 0 && v.length <= 120 ? v : "");
+  const n = Number(j.scenes);
+  const pk = objectOf(j.picks);
+  const refusedIn = objectOf(j.refused);
+  return {
+    v: 1, at: j.at, heroId,
+    rung: j.rung === "still" || j.rung === "moving" ? j.rung : null,
+    topic: text(j.topic, DRAFT_IDEA_MAX),
+    scenes: Number.isInteger(n) && n >= 1 && n <= 64 ? n : scenes.length,
+    aspect: j.aspect === "9:16" || j.aspect === "1:1" ? j.aspect : "16:9",
+    stars: (Array.isArray(j.stars) ? j.stars : []).map(id).filter((x, i, all) => !!x && all.indexOf(x) === i).slice(0, 4),
+    monster: id(j.monster) || null,
+    treatment: { ...tr, scenes, musicMood: text(tr.musicMood, 400) } as FilmDraftScript,
+    cast: (Array.isArray(j.cast) ? j.cast : []).slice(0, 8).map(draftCastRow).filter((c): c is FilmDraftCastRow => !!c),
+    thing: (() => { const t = objectOf(j.thing); const url = t ? text(t.url, 2000) : ""; const entry = t ? text(t.entry, 600) : ""; return t && url && entry ? { name: text(t.name, 80), entry, url } : null; })(),
+    seedJob: typeof j.seedJob === "string" && JOB_ID.test(j.seedJob) ? j.seedJob : null,
+    refused: Object.fromEntries(Object.entries(refusedIn || {}).filter(([k, u]) => k.length > 0 && k.length <= 200 && typeof u === "string" && u.length <= 2000).slice(0, 40)) as Record<string, string>,
+    picks: { captions: pk ? text(pk.captions, 40) : "", narrator: pk ? text(pk.narrator, 120) : "", engine: pk ? text(pk.engine, 40) : "", lockVoices: pk?.lockVoices === true, camera: pk ? text(pk.camera, 40) : "" },
+    owner: OWNER.test(text(j.owner, 64)) ? text(j.owner, 64) : "",
+  };
+}
+/** Every room's kept draft, read back (the browser's text, or what it parsed to): anything not that shape, and any room
+ *  whose draft is too old or broken, is simply not there — never thrown. */
+export function readFilmDrafts(raw: unknown, now: number): FilmDrafts {
+  let v: unknown = raw;
+  if (typeof raw === "string") { if (raw.length > FILM_DRAFT_MAX_CHARS) return {}; try { v = JSON.parse(raw); } catch { return {}; } }
+  const all = objectOf(v);
+  const out: FilmDrafts = {};
+  if (!all) return out;
+  for (const [room, e] of Object.entries(all).slice(0, 40)) {
+    if (!ROOM_KEY.test(room)) continue;
+    const d = readFilmDraft(e, now);
+    if (d) out[room] = d;
+  }
+  return out;
+}
+/** The drafts with one room's put in, stamped `now` (the other rooms kept as they were). A room key or a draft that is
+ *  not one changes nothing. */
+export function putFilmDraft(all: FilmDrafts | null | undefined, room: string, d: Omit<FilmDraft, "v" | "at">, now: number): FilmDrafts {
+  const next = readFilmDrafts(all || {}, now);
+  if (!ROOM_KEY.test(room)) return next;
+  const one = readFilmDraft({ ...d, v: 1, at: now }, now);
+  if (one) next[room] = one;
+  return next;
+}
+/** The drafts without one room's. */
+export function dropFilmDraft(all: FilmDrafts | null | undefined, room: string): FilmDrafts {
+  const next: FilmDrafts = { ...(all || {}) };
+  delete next[room];
+  return next;
+}
+/** What is written to the browser: the newest rooms first, as many as fit FILM_DRAFT_ROOMS and FILM_DRAFT_MAX_CHARS. */
+export function packFilmDrafts(all: FilmDrafts): string {
+  const out: FilmDrafts = {};
+  let size = 2;
+  for (const [room, d] of Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, FILM_DRAFT_ROOMS)) {
+    const one = JSON.stringify(room).length + 1 + JSON.stringify(d).length + 1;
+    if (size + one > FILM_DRAFT_MAX_CHARS) continue;
+    out[room] = d;
+    size += one;
+  }
+  return JSON.stringify(out);
+}
+/** The {title} of the line that offers a draft back: the script's own title — or, with none, the idea's first words. */
+export function filmDraftTitle(d: Pick<FilmDraft, "treatment" | "topic">, max = 60): string {
+  const said = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim();
+  const t = said(d.treatment?.title) || said(d.topic);
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const at = cut.lastIndexOf(" ");
+  return `${(at > max / 2 ? cut.slice(0, at) : cut).replace(/[\s,.;:—–-]+$/, "")}…`;
+}

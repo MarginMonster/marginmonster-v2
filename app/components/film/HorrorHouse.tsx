@@ -57,7 +57,7 @@
  * hall's dark here and nowhere else). */
 
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, MouseEvent } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import type { FilmRoom as Room, RoomFilm } from "../../lib/film-rooms";
 import { HALL_LIT, HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, REVOLVE_MS, monsterAt } from "../../lib/film-rooms";
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
@@ -240,7 +240,7 @@ const CHECK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><pa
  *  angle they stand at, in frames of their kit — a little toward the middle. */
 const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: -2 }, { pos: "d", turn: 2 }] as const;
 
-export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, casting, summary, t }: {
+export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -279,6 +279,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   /** the cast, picked here — the page's own cast state and taps */
   casting?: RoomCasting | null;
   summary?: string;
+  /** (the page's — FILM_DRAFT_KEEP) a draft kept from last time, offered: the studio's first thing, so the hall, fitted to
+   *  the screen, keeps its place. Not given: as it was. */
+  offer?: ReactNode;
   t: T;
 }) {
   const root = useRef<HTMLDivElement | null>(null);
@@ -747,6 +750,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       <section className="fh-room" aria-label={t("The studio")}>
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
+            {offer}
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(HOUSE_HEADS[room.key] || room.name)}</h2></header>
 
             <div className="fh-sec">

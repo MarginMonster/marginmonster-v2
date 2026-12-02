@@ -230,7 +230,9 @@ test("the room reads top to bottom as one page: tellings → cast → idea → l
   assert.ok(roomView.includes("{phase1 ? <>{pickStep}{castStep}{ideaStep}{lenStep}</> : <>{ideaStep}{pickStep}{castStep}</>}"));
   // each step is there once, and wears the number of its place (no gap where a step is not shown)
   for (const k of ["ideaStep", "pickStep", "castStep", "lenStep"]) assert.equal(count(roomView, `const ${k} = `), 1, k);
-  for (const k of ["idea", "pick", "cast", "len"]) assert.equal(count(roomView, `<em aria-hidden="true">{no("${k}")}</em>`), k === "cast" ? 2 : 1, k);
+  // (UPDATED 2026-12-02, KIDS_HALL_CAST: the cast step has a third branch — the Kids hall with no stock cartoon for the
+  //  telling picked: its heading and "We draw the characters for you.", no faces. tests/film-draft-keep.test.ts draws it.)
+  for (const k of ["idea", "pick", "cast", "len"]) assert.equal(count(roomView, `<em aria-hidden="true">{no("${k}")}</em>`), k === "cast" ? 3 : 1, k);
   assert.ok(roomView.includes("const no = (k: string) => steps.indexOf(k) + 1;"));
   // then the choices read back, Start, and found footage after it
   const at = (s: string) => { const i = roomView.indexOf(s); assert.ok(i > 0, s); return i; };

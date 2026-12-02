@@ -326,7 +326,8 @@ test("W5 · takeHeld — the thriller's rewrite is taken when it holds; a new PO
   const took = takeHeld(THRILLER.scenes, back, { faults, speakers: ["Radek", "Cordelia"], check });
   assert.deepEqual([took.fixed.sort(), took.still], [["POSITIONS", "PROPS"], []]);
   assert.equal(took.scenes[6].visual, back[1].visual);
-  assert.ok(grammarSrc.includes('const SOFT_RULES: readonly HeldRule[] = ["ARRIVE", "AGAIN", "PROPS", "POSITIONS", "EXIT", "ABSENT"];'));
+  // (UPDATED 2026-12-02, round 11: round 11's NOTE and CALLED are soft too — tests/acted-round11.test.ts)
+  assert.ok(grammarSrc.includes('const SOFT_RULES: readonly HeldRule[] = ["ARRIVE", "AGAIN", "PROPS", "POSITIONS", "EXIT", "ABSENT", "NOTE", "CALLED"];'));
 });
 
 /* ═════════ E1 · A WHERE CUT WHOLE ═════════ */

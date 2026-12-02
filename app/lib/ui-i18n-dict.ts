@@ -3750,6 +3750,9 @@ const es: Record<string, string> = {
   "That size didn't render — try again.": "Ese tamaño no se generó: inténtalo de nuevo.",
   "This video is no longer on our storage — make it again first.": "Este video ya no está en nuestro almacenamiento: vuelve a crearlo primero.",
   "Videos longer than five minutes can't be resized here.": "Los videos de más de cinco minutos no se pueden redimensionar aquí.",
+  "We draw the characters for you.": "Dibujamos los personajes por ti.",
+  "Pick up where you left off": "Sigue donde lo dejaste",
+  "Restore": "Restaurar",
 };
 
 const fr: Record<string, string> = {
@@ -7475,6 +7478,9 @@ const fr: Record<string, string> = {
   "That size didn't render — try again.": "Ce format n'a pas pu être créé — réessaie.",
   "This video is no longer on our storage — make it again first.": "Cette vidéo n'est plus sur notre stockage — refais-la d'abord.",
   "Videos longer than five minutes can't be resized here.": "Les vidéos de plus de cinq minutes ne peuvent pas être redimensionnées ici.",
+  "We draw the characters for you.": "On dessine les personnages pour toi.",
+  "Pick up where you left off": "Reprends là où tu t'étais arrêté",
+  "Restore": "Restaurer",
 };
 
 const de: Record<string, string> = {
@@ -11210,6 +11216,9 @@ const de: Record<string, string> = {
   "That size didn't render — try again.": "Dieses Format wurde nicht erstellt — versuch es noch mal.",
   "This video is no longer on our storage — make it again first.": "Dieses Video ist nicht mehr in unserem Speicher — erstelle es zuerst neu.",
   "Videos longer than five minutes can't be resized here.": "Videos über fünf Minuten können hier nicht umformatiert werden.",
+  "We draw the characters for you.": "Wir zeichnen die Figuren für dich.",
+  "Pick up where you left off": "Mach weiter, wo du aufgehört hast",
+  "Restore": "Wiederherstellen",
 };
 
 const zh: Record<string, string> = {
@@ -14997,6 +15006,9 @@ const zh: Record<string, string> = {
   "That size didn't render — try again.": "这个尺寸没有生成成功，请重试。",
   "This video is no longer on our storage — make it again first.": "这个视频已不在我们的存储中——请先重新制作。",
   "Videos longer than five minutes can't be resized here.": "超过五分钟的视频无法在这里调整尺寸。",
+  "We draw the characters for you.": "角色由我们为你来画。",
+  "Pick up where you left off": "从上次停下的地方继续",
+  "Restore": "恢复",
 };
 
 const ur: Record<string, string> = {
@@ -18773,6 +18785,9 @@ const ur: Record<string, string> = {
   "That size didn't render — try again.": "یہ سائز نہیں بنا — دوبارہ کوشش کریں۔",
   "This video is no longer on our storage — make it again first.": "یہ ویڈیو اب ہمارے اسٹوریج میں نہیں — پہلے اسے دوبارہ بنائیں۔",
   "Videos longer than five minutes can't be resized here.": "پانچ منٹ سے لمبی ویڈیوز کا سائز یہاں نہیں بدلا جا سکتا۔",
+  "We draw the characters for you.": "کردار ہم آپ کے لیے بناتے ہیں۔",
+  "Pick up where you left off": "جہاں چھوڑا تھا وہیں سے جاری رکھیں",
+  "Restore": "بحال کریں",
 };
 
 export const UI_DICT: Partial<Record<UiLang, Record<string, string>>> = { es, fr, de, zh, ur };

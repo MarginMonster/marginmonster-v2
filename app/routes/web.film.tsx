@@ -81,6 +81,10 @@ import type { RoomShape } from "../components/film/FilmRooms";
 // handlers as the room it replaces; "Your films" is read off the story films the loader already has (shelfFilms).
 import { castSaid, isHouse, shelfFilms } from "../lib/film-rooms";
 import { HALL_LIT, hallCast, hallHandBack, hallStand, keptStopsRevolve, revolveOrder, revolvePair, revolves } from "../lib/film-rooms";
+// (a story room's draft, kept in this browser and offered back — FILM_DRAFT_KEEP; the Kids hall's cartoons — KIDS_HALL_CAST)
+import { FILM_DRAFT_KEY, dropFilmDraft, filmDraftTitle, kidsHallFaces, packFilmDrafts, putFilmDraft, readFilmDrafts, roomOfHero, switchOn, type FilmDraft, type FilmDrafts } from "../lib/film-rooms";
+// (…its owner tag: the board's own pure hash — film-seeds.ts)
+import { seedHash } from "../lib/film-seeds";
 import { FILM_HOUSE_CSS, FilmHouse } from "../components/film/HorrorHouse";
 import { storyHeroOf } from "../lib/film-series";
 import { posterOf } from "../lib/story-poster";
@@ -371,6 +375,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // …and the CAST'S OWN FACES on it (ACTED_ANCHOR_FACES, round 9 — acted-picture.ts): "Not them? Redraw" on every picture,
     // the engine's own doubt, the cast's photos under the big view. =off: the board it was
     anchorFaces: (await import("../lib/acted-picture")).anchorFacesOn(),
+    // A STORY ROOM'S DRAFT IS KEPT in this browser and offered back after a reload (film-rooms.ts → FILM_DRAFT_KEY) —
+    // FILM_DRAFT_KEEP=off: nothing is kept, read or offered, as it was
+    filmDraftKeep: switchOn(process.env.FILM_DRAFT_KEEP),
+    // …each draft tagged with whose it is — an opaque hash of the shop, never its id (film-rooms.ts → FilmDraft.owner): a
+    // browser two shops share never offers one the other's script (the repair of round 11)
+    filmDraftOwner: seedHash(`film-draft:${shop.id}`),
+    // THE KIDS HALL shows the stock cartoons, or no faces (film-rooms.ts → kidsHallFaces) — KIDS_HALL_CAST=off: the stock
+    // people, as it was
+    kidsHallCast: switchOn(process.env.KIDS_HALL_CAST),
     defaultNarrator: (await import("../lib/narrated-story.server")).DEFAULT_NARRATOR,
   });
 };
@@ -2354,7 +2367,15 @@ export default function FilmStudio() {
     window.requestAnimationFrame(() => document.querySelector(`.fr-door[data-room="${ringDoor}"]`)?.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // WHO'S IN IT is a look at the stock cast — their turning figures — and no more: the cast is picked in the builder
-  const roomCast: RoomFace[] = hubs ? d.roster.filter((r) => r.kind === "person" && !r.custom && !!r.card?.spin).slice(0, 3).map((r) => ({ id: r.id, name: r.name, spin: r.card!.spin as RoomFace["spin"] })) : [];
+  // (THE KIDS HALL — KIDS_HALL_CAST, 2026-12-02: the stock CARTOONS the picked telling's Cast step offers — film-rooms.ts →
+  //  kidsHallFaces — or, where it offers none, no faces and "We draw the characters for you." (`roomDrawn`); never the
+  //  photoreal people over a kids' cartoon. Off, or any other room: the stock people, as it was.)
+  const kidsHall = hubs && !!d.kidsHallCast && room?.kind === "kids";
+  const kidsTelling = kidsHall && room ? room.options.find((op) => op.key === roomPick) || defaultOption(room) : null;
+  const kidsFaces = kidsTelling ? kidsHallFaces(rosterFor(kidsTelling.tmpl).map((r) => ({ id: r.id, name: r.name, kind: r.kind, custom: r.custom, spin: r.card?.spin || null }))) : [];
+  const roomDrawn = kidsHall && kidsFaces.length === 0;
+  const roomCast: RoomFace[] = !hubs ? [] : kidsHall ? kidsFaces.map((r) => ({ id: r.id, name: r.name, spin: r.spin as RoomFace["spin"] }))
+    : d.roster.filter((r) => r.kind === "person" && !r.custom && !!r.card?.spin).slice(0, 3).map((r) => ({ id: r.id, name: r.name, spin: r.card!.spin as RoomFace["spin"] }));
   const [heroId, setHeroId] = useState(() => FILM_HEROES.find((h) => h.tmpl === (d.templates[0]?.key || "musicvideo"))?.id || "musicvideo");
   // THE LYRIC VIDEO is open (its own builder, not a film template's — so the format it was opened over stays as it was)
   const [lyricOn, setLyricOn] = useState(false);
@@ -4801,6 +4822,169 @@ export default function FilmStudio() {
     seedsSeen.current = k;
     setBoardSeeds(got);
   }, [seedPoll.state, seedPoll.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* A STORY ROOM'S DRAFT IS KEPT (film-rooms.ts → FILM_DRAFT_KEY; FILM_DRAFT_KEEP — 2026-12-02, the follow-ups' E4: "A
+   * RELOAD LOSES THE WHOLE SCRIPT … though the board job and its pictures still exist on the server").
+   *   WRITTEN to this browser, under the room the film's hero is made in, a moment after each change while a story's script
+   *     is on the page: the script with its edits, the idea, the length, the picks and the monster, the hero and its rung,
+   *     the shape, the script's characters with their faces, the thing "See it" drew, the board's seed job. Never for a next
+   *     episode or a story opened to edit (each has its own way back).
+   *   FORGOTTEN when the film is sent (Generate queued it), when the maker starts over IN THAT ROOM (the script thrown away:
+   *     another cast, length, genre or format, a new language, "Start over"), and after FILM_DRAFT_HOURS.
+   *   OFFERED on the next visit, never put back unasked: ONE quiet line — in the room, above it (in the Horror house, the
+   *     studio's first thing); in its builder, above the board's place while no script is there — "Pick up where you left
+   *     off" over the film's {title}, Restore and ✕. ✕ puts it away
+   *     for this visit (it is still kept). Restore puts it ALL back the way an edit of a story is opened (startEdit: the
+   *     setup first, the script a moment later, past the effects that clear a script when the cast or the telling
+   *     changes) and READS THE BOARD'S JOB AGAIN (filmSeedsState): its pictures come back, and those the film's inputs
+   *     have moved past since fade as they would (a new deploy: "Redraw all"). A job the server no longer answers for is
+   *     simply not put back — the board is the plain sheet, and Generate draws every place itself.
+   *   OFF (FILM_DRAFT_KEEP=off): nothing is read, written or offered — the page as it was. */
+  const draftOn = hubs && !!d.filmDraftKeep;
+  const [drafts, setDrafts] = useState<FilmDrafts>({});
+  /** the rooms whose offer was put away (✕) or taken (Restore) on this visit */
+  const [draftAway, setDraftAway] = useState<string[]>([]);
+  useEffect(() => {
+    if (!draftOn) return;
+    try { setDrafts(readFilmDrafts(window.localStorage.getItem(FILM_DRAFT_KEY), Date.now())); } catch { /* a private window: nothing kept, nothing offered */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** the room this builder's film is kept under — the room its hero is made in — and whether this film is one to keep */
+  const draftRoom = draftOn && !lyricOn ? roomOfHero(rooms, heroId)?.key ?? null : null;
+  const draftKeeps = !!draftRoom && isStoryboard && !tmpl?.lipSyncSinger && !series && !editing;
+  /** the script that was sent: not written down again */
+  const draftSent = useRef<Treatment | null>(null);
+  /** a restored board's job while the server is asked about it (its pictures are put back only for the script restored) —
+   *  with the places the maker had turned down on it (the repair of round 11) */
+  const draftJob = useRef<{ job: string; gen: number; refused: Record<string, string> } | null>(null);
+  const draftSeedRead = useFetcher<{ seeds?: FilmSeedsState | null }>();
+  const storeDrafts = (change: (all: FilmDrafts) => FilmDrafts) => {
+    try { window.localStorage.setItem(FILM_DRAFT_KEY, packFilmDrafts(change(readFilmDrafts(window.localStorage.getItem(FILM_DRAFT_KEY), Date.now())))); } catch { /* not kept; the page is as it was */ }
+  };
+  const forgetDraft = (key: string) => { storeDrafts((all) => dropFilmDraft(all, key)); setDrafts((all) => dropFilmDraft(all, key)); };
+  useEffect(() => {
+    if (!draftKeeps || !draftRoom || !treatment || draftSent.current === treatment) return;
+    const key = draftRoom;
+    // (a restored board's job, while the server is still being asked about it, is kept too)
+    const asking = draftJob.current;
+    const askingNow = !seedJob && !!asking && asking.gen === seedScript.current;
+    // (the repair of round 11: a told story's script AS EDITED on its storyboard — the one Generate sends; the places the maker
+    //  turned down, each on the picture it was turned down on; the steps' picks; and whose it is)
+    const kept: Omit<FilmDraft, "v" | "at"> = {
+      heroId, rung: narrated ? pictures : null, topic, scenes, aspect: filmAspect, stars: storyPick, monster: storyMonster,
+      treatment: seeds?.treatment ?? treatment, cast, thing: threatFace, seedJob: seedJob || (askingNow && asking ? asking.job : null),
+      refused: askingNow && asking ? asking.refused : Object.fromEntries(seedRefused.map((k) => [k, refusedAt.current[k] ?? ""])),
+      picks: { captions: capPick, narrator: narrPick, engine: dialogueEngine, lockVoices, camera: stillCamera },
+      owner: d.filmDraftOwner || "",
+    };
+    const id = window.setTimeout(() => {
+      if (draftSent.current && draftSent.current === scriptNow.current) return;
+      storeDrafts((all) => putFilmDraft(all, key, kept, Date.now()));
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [draftKeeps, draftRoom, treatment, seeds?.treatment, topic, scenes, storyPick.join(","), storyMonster, heroId, pictures, filmAspect, cast, threatFace, seedJob, seedRefused.map((k) => `${k}=${refusedAt.current[k] ?? ""}`).join(","), capPick, narrPick, dialogueEngine, stillCamera]); // eslint-disable-line react-hooks/exhaustive-deps
+  // …forgotten when the maker starts over: a script that was on the page, kept, and is thrown away
+  const draftWas = useRef<{ key: string | null; had: boolean }>({ key: null, had: false });
+  useEffect(() => {
+    const was = draftWas.current;
+    draftWas.current = { key: draftKeeps ? draftRoom : null, had: !!treatment };
+    if (!draftOn || !was.had || !was.key || treatment || restoring.current) return;
+    // (…started over IN THAT ROOM: a film of another room's begun — its Start, its tile — leaves this room's draft kept and
+    //  offered; the repair of round 11)
+    if ((roomOfHero(rooms, heroId)?.key ?? null) !== was.key) return;
+    forgetDraft(was.key);
+  }, [!treatment]); // eslint-disable-line react-hooks/exhaustive-deps
+  // …and when the film is sent
+  useEffect(() => {
+    if (!draftOn || !draftKeeps || !draftRoom || !actionData?.ok || actionData.queued !== "film") return;
+    draftSent.current = scriptNow.current;
+    forgetDraft(draftRoom);
+  }, [actionData]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** THE OFFER: the kept draft of the room open (or of this builder's room, while it has no script), for a hero this page
+   *  is still offered — never over work on the page, a script being written, a next episode or a story being edited */
+  const draftKey = !draftOn || pageHasWork || writing || series || editing || anim === "in" ? null : entered ? (draftKeeps ? draftRoom : null) : room ? room.key : null;
+  const draftOffer: FilmDraft | null = (() => {
+    const k = draftKey && !draftAway.includes(draftKey) ? drafts[draftKey] : undefined;
+    // (…and only this shop's: a browser two shops share never offers one the other's script — the repair of round 11)
+    return k && k.owner === (d.filmDraftOwner || "") && heroes.some((h) => h.id === k.heroId) ? k : null;
+  })();
+  const restoreFilmDraft = () => {
+    const k = draftOffer;
+    const key = draftKey;
+    const h = k ? heroById(k.heroId) : null;
+    if (!k || !key || !h) return;
+    setDraftAway((a) => [...a, key]);
+    // (a room's Start that was waiting for an idea must not write a new script under the one coming back)
+    roomWrites.current = false;
+    const wasIn = entered;
+    const reduce = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!wasIn) setAnim("in");
+    window.setTimeout(() => {
+      // (the hero's own defaults — its length and shape — must not land on top of the draft's)
+      restoring.current = true;
+      window.setTimeout(() => { restoring.current = false; }, 600);
+      setLyricOn(false);
+      switchHero(h.id);
+      if (k.rung) setPictures(k.rung);
+      const nt = d.templates.find((x) => x.key === h.tmpl);
+      const tells = !!nt?.dialogue && h.told === "narrated" && (d.narratable || []).includes(h.tmpl);
+      const mon = !!nt?.dialogue && h.tmpl === "horror";
+      // (held to who the Cast step offers now: a presenter deleted since is simply not there)
+      const back = cleanRoomCast({ cast: k.stars, monster: k.monster }, { stars: rosterFor(h.tmpl).filter((x) => !mon || x.kind !== "monster").map((x) => x.id), monsters: mon ? rosterFor(h.tmpl).filter((x) => x.kind === "monster").map((x) => x.id) : [], max: tells ? 3 : 2 });
+      setStoryPick(back.cast); setStoryMonster(back.monster);
+      setScenes(tells ? Math.max(d.narratedScenes.min, Math.min(d.narratedScenes.max, k.scenes)) : Math.max(nt?.minScenes || 1, Math.min(nt?.maxScenes || k.scenes, k.scenes)));
+      setFilmAspect(k.aspect);
+      setTopic(k.topic); setIdeaChanged(false);
+      setStoryCard(null);
+      // (the steps' picks as they were — each checked again, as startEdit checks a story's: the repair of round 11)
+      const pk = k.picks;
+      if (CAPTION_STYLES.some((c) => c.key === pk.captions)) setCapPick(pk.captions as CaptionStyle);
+      if (pk.narrator && (CHARACTER_VOICES.some((v) => v.id === pk.narrator) || d.voices.some((v) => v.id === pk.narrator) || d.myVoices.some((v) => v.voiceId === pk.narrator))) setNarrPick(pk.narrator);
+      if (pk.engine === "veo" || pk.engine === "kling3") setDialogueEngine(pk.engine);
+      setLockVoices(pk.lockVoices);
+      if ((STILL_CAMERAS as ReadonlyArray<string>).includes(pk.camera)) setStillCamera(pk.camera as StillCamera);
+      setStoryDone({ genre: true, cast: true, length: true, shape: true, captions: true, voice: true });
+      // (the builder is the room's: dark from a dark room, and the room come back to shows this telling)
+      const r = roomOfHero(rooms, h.id);
+      if (r) setFromRoom(r.key);
+      const op = r && r.key === roomKey ? r.options.find((o) => o.heroId === h.id && (!k.rung || !o.rung || o.rung === k.rung)) : undefined;
+      if (op) setRoomPick(op.key);
+      // The script goes in a moment LATER: the effects that clear it when the cast or the telling changes run on the
+      // changes just made, and would take it away again (startEdit's own way).
+      window.setTimeout(() => {
+        setTreatment(k.treatment as unknown as Treatment);
+        setCast(k.cast);
+        setThreatFace(k.thing);
+        setEntered(true); setAnim(""); setZoomKey(null);
+        // THE BOARD'S PICTURES: its job read again — put back only while this script is still the one on the page
+        if (k.seedJob && d.boardSeeds) {
+          draftJob.current = { job: k.seedJob, gen: seedScript.current, refused: k.refused };
+          draftSeedRead.submit({ intent: SEED_INTENTS.state, jobId: k.seedJob }, { method: "post" });
+        }
+      }, 160);
+    }, wasIn || reduce ? 0 : 400);
+  };
+  useEffect(() => {
+    const want = draftJob.current;
+    if (draftSeedRead.state !== "idle" || !want) return;
+    draftJob.current = null;
+    const got = draftSeedRead.data?.seeds;
+    if (!got || got.jobId !== want.job || want.gen !== seedScript.current || seedJob) return;
+    seedsSeen.current = JSON.stringify(got);
+    setBoardSeeds(got);
+    setSeedJob(want.job);
+    // (…and the places the maker turned down on it, each on the picture it was turned down on: Generate still skips them —
+    //  seedsSkip; a place drawn again since shows its new picture, as it would have — refusedNow. The repair of round 11)
+    refusedAt.current = { ...want.refused };
+    setSeedRefused(Object.keys(want.refused));
+  }, [draftSeedRead.state, draftSeedRead.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const draftLine = draftOffer && draftKey ? (
+    <div className="fs-keep" role="status">
+      {/* (two short lines in the strip's own 44 px — the words small, the film's title bold under them: at 390 px the one
+          line left no room for the title, and in French and German none at all — the repair of round 11) */}
+      <span className="fs-keep-t" dir="auto"><small className="fs-keep-k">{t("Pick up where you left off")}</small><b className="fs-keep-n">{filmDraftTitle(draftOffer)}</b></span>
+      <button type="button" className="fs-keep-go" onClick={restoreFilmDraft}>{t("Restore")}</button>
+      <button type="button" className="fs-keep-x" onClick={() => setDraftAway((a) => [...a, draftKey])} aria-label={t("Not now")} title={t("Not now")}>✕</button>
+    </div>
+  ) : null;
   // the board as it is shown: a redraw that has not started yet keeps showing the places it keeps
   const seedsShown: FilmSeedsState | null = (() => {
     const kept = seedsKept.current;
@@ -5143,6 +5327,10 @@ export default function FilmStudio() {
           </section>
         ) : null;
       })()}
+      {/* A STORY ROOM'S DRAFT, OFFERED (FILM_DRAFT_KEEP): one quiet line above the room — never put back unasked. (In the
+          Horror house it is the studio's first thing — FilmHouse's `offer`: above the hall it pushed the house, fitted to
+          the screen, 70 px down. The repair of round 11.) */}
+      {!entered && !house && draftLine}
       <div className="fs-switch">
         {/* THE LOBBY — a door per room — or THE ROOM behind the door that was tapped (film-rooms.ts, FilmRooms.tsx). The
             light cream theme whatever the app's switch says; Horror's room, and Caught on Cam's, run dark. `framed`: its
@@ -5153,7 +5341,7 @@ export default function FilmStudio() {
           <FilmHouse key={room.key} room={room} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
-            onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}
+            onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
@@ -5161,7 +5349,7 @@ export default function FilmStudio() {
         ) : (
           <FilmRoom key={room.key} room={room} framed={(theme === "dark") !== !!room.dark} away={anim === "in"} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
-            onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea}
+            onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} drawn={roomDrawn}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
@@ -6266,6 +6454,8 @@ export default function FilmStudio() {
         );
       })()}
 
+      {/* A STORY ROOM'S DRAFT, OFFERED (FILM_DRAFT_KEEP): one quiet line above the board's place while no script is there */}
+      {entered && draftLine}
       {/* Step 2 — write + edit the scene FREE. Dialogue (Test Movie) gets the COMBINED
           conversation flow (one place, chat-style); other templates keep the classic
           treatment preview. */}
@@ -7115,6 +7305,19 @@ ${CAST_ID_CSS}
 .mm-kept-go:hover{filter:brightness(1.07);}
 .mm-kept-x{flex:none;position:relative;width:30px;height:30px;border-radius:50%;border:1px solid var(--line,#E4DFCF);background:#fff;color:var(--ink2,#55605A);font-size:11px;cursor:pointer;}
 .mm-kept-x::after{content:"";position:absolute;inset:-7px;}
+/* a story room's draft kept from last time (FILM_DRAFT_KEEP): ONE quiet line — no card, no picture — Restore, or put it away.
+   A slim strip of its own cream, so it reads the same on the light page and on the dark (the cream over the dark the
+   theater's tickets are): nothing of it waits on the theme. */
+.fs-keep{display:flex;align-items:center;gap:4px;margin:8px 0 16px;padding:0;padding-inline-start:14px;border:1px solid var(--line,#E4DFCF);border-radius:14px;background:#FFFDF7;font-family:Poppins,sans-serif;font-size:12.5px;font-weight:600;line-height:1.3;color:var(--ink2,#4B5A51);}
+.fs-keep-t{flex:1;min-width:0;display:flex;flex-direction:column;}
+.fs-keep-k,.fs-keep-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fs-keep-k{font-size:11px;font-weight:600;}
+.fs-keep-n{font-weight:800;color:var(--ink,#14201A);}
+/* (in the Horror house the strip is the studio's first thing — the hall keeps its height: the repair of round 11) */
+.fh .fh-pane > .fs-keep{margin:0 0 14px;}
+.fh .fs-keep .fs-keep-go{padding:0 10px;color:var(--green,#0C7A46);}
+.fs-keep-go{flex:none;min-height:44px;padding:0 10px;border:0;background:none;color:var(--green,#0C7A46);font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+.fs-keep-x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:inherit;font-size:12px;cursor:pointer;}
 /* NEXT EPISODE (film-series.ts): a small row above the posters — up to three of the member's own story
    films, one tap from their next episode. One line of compact cards, swiped sideways on a phone. */
 .fs-eps{margin:16px 0 0;transition:opacity .32s ease;}

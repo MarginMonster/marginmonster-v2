@@ -406,7 +406,8 @@ test("repair · takeHeld: a good rewrite of the ending is taken even when it bri
   const was = takeHeld(ends, back, { faults: off(ends), speakers: PAIR, check: off });
   assert.deepEqual([was.fixed, was.still], [["R3"], []]);
   // (round 6c: the soft rules are one list — ARRIVE and AGAIN, and round 6c's PROPS, POSITIONS, EXIT and ABSENT)
-  assert.ok(grammarSrc.includes("[...after].every((r) => before.has(r) || SOFT_RULES.includes(r))") && grammarSrc.includes('const SOFT_RULES: readonly HeldRule[] = ["ARRIVE", "AGAIN", "PROPS", "POSITIONS", "EXIT", "ABSENT"];'));
+  // (UPDATED 2026-12-02, round 11: …and round 11's NOTE and CALLED — tests/acted-round11.test.ts)
+  assert.ok(grammarSrc.includes("[...after].every((r) => before.has(r) || SOFT_RULES.includes(r))") && grammarSrc.includes('const SOFT_RULES: readonly HeldRule[] = ["ARRIVE", "AGAIN", "PROPS", "POSITIONS", "EXIT", "ABSENT", "NOTE", "CALLED"];'));
 });
 
 test("repair · subjectFirst: a clause put first is not the subject's — the silent close-up is VALENTINA's", () => {
