@@ -1515,6 +1515,16 @@ const seenWords = (text: unknown, names: ReadonlyArray<string | null | undefined
   const h = t ? heardIn(t, names) : null;
   return h?.unseen ? oneLine(t.replace(h.sound, " ")).replace(/^[\s,;:.—–-]+/, "") : t;
 };
+/** A ROLE'S WORD SAID AS A THING'S (round 5's repair, 2026-12-02 — the hotel replay: its plan cast THE GUEST, and "Jamal drags
+ *  the heavy GUEST LEDGER across the counter" drew the guest standing in the lobby at shot 3, five shots before the ending shows
+ *  him): the words after a role's word that make it a thing — "the guest ledger", "the patient monitor", "the caller line", "the
+ *  patient call bell" (never "the girl calls"). The engine reads them the same way (acted-grammar.ts → figureSeenIn). */
+export const ROLE_AS_THING_WORDS = "ledger|book|log|register|list|card|chart|file|record|records|room|rooms|suite|wing|seat|house|bathroom|toilet|lounge|area|entrance|name|names|pass|badge|bracelet|wristband|key|keys|towel|services|bell|phone|line|form|forms|notes|history|monitor|monitors|gown|tag|tags|call\\s+(?:button|bell|light)s?";
+/** …as a lookahead put straight after a role's name in a pattern (with the u flag or without): "guest" in "the guest ledger" is
+ *  not matched; in "the guest waits" it is. */
+export const ROLE_AS_THING = `(?!\\s+(?:${ROLE_AS_THING_WORDS})\\b)`;
+/** (its switch: ACTED_GRAMMAR=off or ACTED_SCRIPT_TRUTH=off — a cast name is matched wherever it is said, as before) */
+const roleAsThingOn = (): boolean => { const env: Record<string, string | undefined> = typeof process !== "undefined" && process.env ? process.env : {}; return !["ACTED_GRAMMAR", "ACTED_SCRIPT_TRUTH"].some((k) => (env[k] || "").trim().toLowerCase() === "off"); };
 type Figure = { noun: string; who: string; entry: string };
 /** Every figure a scene's (seen) words put in the picture: a cast entry that is neither of the two who talk (by its
  *  name), or a figure word — never one somebody owns ("Mara's face", "her shadow"), never one a speaker's own cast line
@@ -1528,6 +1538,8 @@ function figuresIn(text: string, o: { speakers: ReadonlyArray<string | null | un
   const others = entries.filter((e) => !speakerKeys.includes(nameKeyOf(entryNameOf(e))));
   const speakerNouns = new Set(entries.filter((e) => speakerKeys.includes(nameKeyOf(entryNameOf(e)))).flatMap((e) => (e.match(THING_WORDS) || []).map(nounOf)));
   const out: Figure[] = [];
+  // (…never a role's word said as a thing's: "the guest ledger" is no GUEST — ROLE_AS_THING, round 5's repair)
+  const asThing = roleAsThingOn() ? ROLE_AS_THING : "";
   for (const clause of t.split(CLAUSE_BREAK).map((c) => c.trim()).filter(Boolean)) {
     if (NOT_THERE.test(clause)) continue;
     // a cast entry by its own name ("the woman in the lake")
@@ -1535,7 +1547,7 @@ function figuresIn(text: string, o: { speakers: ReadonlyArray<string | null | un
       const nm = entryNameOf(e).replace(/^(?:the|a|an)\s+/i, "");
       if (!nm) continue;
       let hit = false;
-      try { hit = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(nm)}(?![\\p{L}\\p{N}])`, "iu").test(clause); } catch { /* a name no pattern can be made of is not looked for */ }
+      try { hit = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(nm)}(?![\\p{L}\\p{N}])${asThing}`, "iu").test(clause); } catch { /* a name no pattern can be made of is not looked for */ }
       if (hit) out.push({ noun: nounOf((nm.match(THING_WORDS) || [nameKeyOf(nm)])[0]), who: entryNameOf(e), entry: e });
     }
     const words = clause.split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}'’]+$/gu, "")).filter(Boolean);

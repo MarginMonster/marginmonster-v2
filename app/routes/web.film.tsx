@@ -116,7 +116,7 @@ import { FILM_KIT_CSS } from "../components/film/film-kit-style";
 // (2026-11-25) THE SCENE BOARD: an acted film's script as a storyboard you direct (the owner, of the editor it
 // replaced: "Scene design also comes across as fucking boring and a chore") — the script grouped into places
 // (film-flow.ts: every edit a function of the flat list), a pencil sketch per place, one-tap director's notes
-import { SceneBoard } from "../components/film/SceneBoard";
+import { SceneBoard, SKETCHES_DRAWN } from "../components/film/SceneBoard";
 import { addCloseUp, addLine, addScene, cycleSpeaker, flowOf, movePlace, parseBeat, removeAngle, removeLine, removePlace, setAngleShot, setLine, setWhere, speakersOf } from "../lib/film-flow";
 import { keepSketches, placesForSketch, sketchKey, sketchesFor, unsketched, type SketchPlace } from "../lib/film-sketch";
 import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine } from "../lib/film-rewrite";
@@ -132,6 +132,7 @@ import { filmSeconds, grammarOn, lengthFitOn } from "../lib/acted-grammar";
 import { grammarFor } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { priceWay } from "../lib/film-length";
+import { sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
 
@@ -4478,7 +4479,8 @@ export default function FilmStudio() {
   const sketchTried = useRef<Set<string>>(new Set());
   const placesKey = flow.map((l) => l.where).join("|");
   useEffect(() => {
-    if (!actedScript || sketchFetcher.state !== "idle") return;
+    // (no pencil sketches since 2026-12-02 — the owner: "Remove the scribble bullshit"; SceneBoard → SKETCHES_DRAWN)
+    if (!SKETCHES_DRAWN || !actedScript || sketchFetcher.state !== "idle") return;
     const id = window.setTimeout(() => {
       const places = unsketched(placesForSketch(scriptNow.current?.scenes), sketchByWhere, sketchTried.current);
       if (!places.length) return;
@@ -6172,17 +6174,15 @@ function filmEta(opts: { lipSyncSinger?: boolean; dialogue?: boolean; narrated?:
     [lo, hi] = storyMinutes("narrated", n, { moves: opts.moves, per: opts.per });
   } else if (opts.lipSyncSinger) {
     // The scenes are filmed three at a time. MEASURED 2026-11-21: a 30-second video of six five-second
-    // scenes took 11 min 46 s start to finish (about four minutes a wave of three, plus the song, the
-    // segments and the cut); ten-second scenes have run about nine minutes a wave (a 2:00 video ≈ 40 min).
-    const waves = Math.ceil(n / 3);
-    const half = opts.sceneSec === 5;
-    lo = Math.round((half ? 4 : 5) + waves * (half ? 3 : 7)); hi = Math.round((half ? 6 : 8) + waves * (half ? 4.5 : 10));
+    // scenes took 11 min 46 s start to finish; ten-second scenes about nine minutes a wave of three
+    // (film-length.ts → sungFilmMinutes — the range the Archive counts a music video down from too)
+    [lo, hi] = sungFilmMinutes(n, { lipSync: true, sceneSec: opts.sceneSec });
   } else if (opts.dialogue) {
-    // AN ACTED FILM: the same range as its slider — its shots made one after another, 2.5 to 3 minutes each, as the
-    // films of 2026-11-25 took (it was 3.5 a shot here, a guess, and said 14–23 min of a 4-shot film that takes 12–17)
+    // AN ACTED FILM: the same range as its slider — its shots made one after another, 3 + 3.5 to 8 + 6.2 minutes a shot,
+    // as measured 2026-12-02 (film-length.ts → renderMinutes: thirteen-shot films took 49 to 80 minutes)
     [lo, hi] = storyMinutes("acted", n, { veo: opts.engine === "veo" });
   } else {
-    lo = Math.round(4 + n * 1.2); hi = Math.round(7 + n * 2); // sung / other (parallel scenes)
+    [lo, hi] = sungFilmMinutes(n); // sung / other (parallel scenes)
   }
   return lo === hi ? `~${lo} min` : `~${lo}–${hi} min`;
 }

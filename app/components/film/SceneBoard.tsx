@@ -154,6 +154,11 @@ const grow = (el: HTMLTextAreaElement | null) => {
 
 /* ---- the picture -------------------------------------------------------------------------------------- */
 
+/** Whether the board draws its pencil sketches (lib/film-sketch.ts). OFF since 2026-12-02 — the owner: "Remove the
+ *  scribble bullshit"; the board is to show the film's actual scene seeds instead. The page asks for no sketch and the
+ *  sheet stays plain while this is false. */
+export const SKETCHES_DRAWN = false;
+
 /** A sketch DEVELOPS in: it is there, blurred and faint, and comes sharp — once, when its picture has loaded
  *  (also when it was already in the browser's cache, which fires no load event the page can hear).
  *  A sketch that will not load (a /renders file gone after a disk change, a network drop) is NOT shown as a
@@ -171,6 +176,10 @@ function Sketch({ url, alt, fallback }: { url: string; alt: string; fallback: JS
  *  when the place is one of the genre's backdrops — that backdrop's drawing in pencil. While sketches are
  *  being drawn, a pencil line draws itself across the foot of the frame. */
 function BlankSheet({ n, glyph, drawing, t }: { n: number; glyph: JSX.Element | null; drawing: boolean; t: T }) {
+  // THE OWNER, 2026-12-02, of the pencil storyboard: "Remove the scribble bullshit … It needs to use the actual scene
+  // seeds." Until the film's real pictures are on the board, a place's sheet is plain: its number and nothing drawn —
+  // no pencil figures, no scribbled line, no "Sketching…". (FILM_SKETCHES=on on the page brings the sketches back.)
+  if (!SKETCHES_DRAWN) return <div className="fk-blank" aria-hidden="true"><span className="fk-blank-n">{n}</span></div>;
   return (
     <div className={`fk-blank${drawing ? " is-drawing" : ""}`}>
       <svg className="fk-blank-rule" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -335,7 +344,7 @@ export function SceneBoard(props: SceneBoardProps) {
         {flow.map((loc, li) => {
           const isNoting = noting === li;
           const isOpen = openPlace === li && !held;
-          const sketch = sketches[li] || null;
+          const sketch = SKETCHES_DRAWN ? sketches[li] || null : null;
           const lit = backdrops.find((bd) => backdropIs(loc.where, bd.key));
           // (a shot with no line still takes its time on screen: the writer's seconds for a planned beat)
           const secs = shotSeconds

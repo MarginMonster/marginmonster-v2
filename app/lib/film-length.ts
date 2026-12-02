@@ -185,6 +185,11 @@ export function tokensFor(way: PriceWay, seconds: number): number {
  * which grows with the film as the shots do). A long film adds nothing of another kind — its join is made in
  * parts, each the size of a short film's — but a provider that stumbles once in fifty shots does so here, so the
  * top of the range is wider: 2 + 2.5 a shot, to 4 + 3.2 a shot.
+ * …MEASURED AGAIN on today's engine (2026-12-02): thirteen-shot acted films took 49 minutes (the seventh film, Dec 1) to
+ * 70–80 (the ones before it) — the cut-ins, the calm faces, the inserts, the holds, the voice conversion and the redraws
+ * each add their own pass — while this page said 37–46 for thirteen shots, under every one of them. It is now 3 + 3.5 a
+ * shot to 8 + 6.2 a shot (thirteen shots: 49–89 minutes; four: 17–33). laneMinutes stays half again the top, so a lane
+ * is never given back while a film is still being made.
  *
  * NARRATED (narrated-story.server.ts): the voice and the listen once; the pictures FOUR at a time; the clips that
  * move them THREE at a time, each then brought to the story's size one at a time; one cut (past twelve scenes, six
@@ -196,7 +201,7 @@ export function tokensFor(way: PriceWay, seconds: number): number {
  * 1 second of work for every second of film, on top. */
 export function renderMinutes(way: FilmWay, shots: number, o: { /** a told story's pictures move (the default) */ moves?: boolean; per?: number } = {}): [number, number] {
   const n = Math.max(1, Math.round(Number(shots) || 0));
-  if (way === "acted") return [Math.round(2 + n * 2.5), Math.round(4 + n * 3.2)];
+  if (way === "acted") return [Math.round(3 + n * 3.5), Math.round(8 + n * 6.2)];
   const moves = o.moves !== false;
   const made = 60 + n * 12 + (moves ? 20 + Math.ceil(n / 3) * 30 + n * 4 : 0);
   const film = n * pace(way, o.per);
@@ -204,10 +209,27 @@ export function renderMinutes(way: FilmWay, shots: number, o: { /** a told story
   return [lo, Math.max(lo + 1, Math.round((made * 1.35 + film) / 60))];
 }
 
+/** HOW LONG A SUNG FILM TAKES, in minutes — the Film page's own ranges (web.film.tsx → filmEta), kept here so the Archive counts
+ *  a music video down from them, never from an acted film's (round 5's repair, 2026-12-02: a six-scene music video measured at
+ *  11 min 46 s was counted down from 35 minutes once the acted range grew). A LIP-SYNCED music video: its scenes filmed three at a
+ *  time — MEASURED 2026-11-21: six five-second scenes took 11 min 46 s (about four minutes a wave of three, plus the song, the
+ *  segments and the cut); ten-second scenes about nine minutes a wave (a 2:00 video ≈ 40 min). Any other sung film: its scenes
+ *  at once. */
+export function sungFilmMinutes(scenes: number, o: { /** a lip-synced music video */ lipSync?: boolean; /** its scenes' seconds */ sceneSec?: number } = {}): [number, number] {
+  const n = Math.max(1, Math.round(Number(scenes) || 0));
+  if (o.lipSync) {
+    const waves = Math.ceil(n / 3);
+    const half = o.sceneSec === 5;
+    return [Math.round((half ? 4 : 5) + waves * (half ? 3 : 7)), Math.round((half ? 6 : 8) + waves * (half ? 4.5 : 10))];
+  }
+  return [Math.round(4 + n * 1.2), Math.round(7 + n * 2)];
+}
+
 /** HOW LONG A FILM MAY HOLD ITS LANE, in minutes (job-queue.server.ts → processNextJob). The worker renders one film
  *  at a time — two at once is the memory spike that restarted the server — and frees the lane after 70 minutes in
  *  case a render never settles: "the ceiling must sit ABOVE the longest legitimate render". A five-minute acted film
- *  is two to three hours of honest work, so a film's own ceiling is half again the top of its own range. */
+ *  is three to five and a half hours of honest work (measured 2026-12-02: renderMinutes), and a thirteen-shot one up to
+ *  an hour and a half — past the 70 minutes — so a film's own ceiling is half again the top of its own range. */
 export const laneMinutes = (way: FilmWay, shots: number, o: { moves?: boolean; per?: number } = {}): number =>
   Math.ceil(renderMinutes(way, shots, o)[1] * 1.5);
 

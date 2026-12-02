@@ -64,7 +64,7 @@ test("THE IDEA IS THE STORY, in every scene: its events are real, in order, in t
 
 test("the writer: each scene is told its size, the idea, where a line may point and who comes in — and only with the grammar", () => {
   assert.ok(writer.includes("const sizeOfScene = (p: PartOf, small?: boolean): string => sceneSize(filmShots, { index: p.index, parts: p.plan.parts.length, from: partSizes.slice(0, p.index).reduce((a, b) => a + b, 0), size: partSizes[p.index] || 0, small });"));
-  assert.ok(writer.includes("return reviewBrief({ size: sizeOfScene(part), beats: grammar.beats, part: true,") && writer.includes("also: [ideaInThisScene(plainWords), alone ? soloScene(alone, two.find((n) => n !== alone)) : \"\", comesIn, early, points, ending, animalSaid, clock(part), unseenVoice]"));
+  assert.ok(writer.includes("return reviewBrief({ size: sizeOfScene(part), beats: grammar.beats, part: true,") && writer.includes("also: [ideaInThisScene(plainWords), alone ? soloScene(alone, two.find((n) => n !== alone)) : \"\", comesIn, early, points, ending, animalSaid, clock(part), unseenVoice, ...truthSaid(part)]"));
   assert.ok(writer.includes("const points = horrorFilm && grammar.beats && part.index !== lastScene ? pointsOnlyHere(part.away) : \"\";"));
   assert.ok(writer.includes("const comesIn = wasAlone && !alone && sameAsPrev ? otherComesIn(wasAlone, two.find((n) => n !== wasAlone)) : \"\";"));
   // all of it inside reviewFor, which says nothing with ACTED_GRAMMAR=off

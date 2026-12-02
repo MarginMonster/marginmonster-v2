@@ -249,7 +249,8 @@ test("W2: the writer is told the clock — the real seconds of each kind of shot
   assert.ok(scene.includes("all of it comes to about 75 seconds, and THIS scene (shots 6 to 9) to about 23 of them (22 to 24)") && scene.includes("Add this scene's shots up"));
   // said by the engine to a film with the beats, the whole film's or one scene's
   assert.ok(engine.includes("const clock = (p: PartOf | null): string => (grammar.beats && lengthFitOn() ? lengthFitBrief("));
-  assert.ok(engine.includes("animalSaid, clock(part), unseenVoice] });") && engine.includes("? \"\" : animal, clock(null), unseenVoice] });"));
+  // (round 5 adds ...truthSaid after them — acted-grammar.ts → insertsOwned, hoursAgree, LINE_NEVER_DENIES)
+  assert.ok(engine.includes("animalSaid, clock(part), unseenVoice, ...truthSaid(part)] });") && engine.includes("? \"\" : animal, clock(null), unseenVoice, ...truthSaid(null)] });"));
 });
 
 test("W2: a script still more than 8% long goes back ONCE — its longest lines, at three shorter lengths; the code takes what lands it", () => {
@@ -347,7 +348,7 @@ test("W3: the writer is told, and the engine holds it in the existing rewrite �
   for (const must of ["A VOICE NOBODY SEES IS NEVER IN A CAST MEMBER'S MOUTH", "REPEATS a fragment of it as reported speech", "\"He says I'm touching my headphones. Right now.\"", "the shot has NO line — a \"react\" or a \"hold\"", "No VISUAL has a voice or a caller speaking."]) assert.ok(UNSEEN_VOICE.includes(must), must);
   assert.equal(unseenVoiceOn({ ACTED_UNSEEN_VOICE: "off" }), false);
   assert.equal(unseenVoiceOn({}), true);
-  assert.ok(engine.includes("const voices = unseenVoiceOn();") && engine.includes("region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}) });"));
+  assert.ok(engine.includes("const voices = unseenVoiceOn();") && engine.includes("region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}) });"));
   assert.ok(engine.includes("const unseenVoice = grammar.beats && unseenVoiceOn() ? UNSEEN_VOICE : \"\";"));
   // one held ask — no second one for voices
   assert.equal((engine.match(/name: "held_rewrite"/g) || []).length, 1);

@@ -145,7 +145,8 @@ test("film-dialogue.server.ts: the posture deal, note and gate; still lips; the 
   const eng = read("app/lib/film-dialogue.server.ts");
   assert.ok(eng.includes("const postureOn = grammar.on && !cartoon;") && eng.includes("const quietOn = grammar.on && !cartoon && !sing;"), "ACTED_GRAMMAR=off: none of it");
   assert.ok(eng.includes("}), { aspect, upright: postureOn });"), "TWO LEVELS is dealt only where there is a seat");
-  assert.ok(eng.includes("const staging = attempt === 2 && !url ? undefined : floored && dealt === \"levels\" ? \"depth\" : dealt;"), "a redraw after the gate stands both up");
+  // (its type written out since the seventh film's carried place — tests/acted-picture-round2.test.ts)
+  assert.ok(eng.includes("const staging: ActedStaging | undefined = attempt === 2 && !url ? undefined : floored && dealt === \"levels\" ? \"depth\" : dealt;"), "a redraw after the gate stands both up");
   assert.ok(eng.includes("postureNote({ staging, where, scene: postureScene, stand: floored })"));
   assert.ok(eng.includes("floorPoseSeen(await lookAt(abs(tryUrl), floorPoseAsk))") && eng.includes("[testmovie] posture gate — "), "the gate, and its line in the log");
   assert.ok(eng.includes("postureGate = postureOn && !castHasCreature && !storyIsLow(whereAt[i],"), "never when the story's own words have somebody low");

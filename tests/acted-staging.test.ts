@@ -474,7 +474,8 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   // DRAWN: the location's master is asked for in it — and a staged try that draws nothing never costs a film its seed
   assert.ok(eng.includes("const dealt = stagingAt.get(locKey) || undefined;"));
   // (…a picture that came back with somebody on the floor is drawn again with both on their feet: the posture gate, 2026-12-01)
-  assert.ok(eng.includes("const staging = attempt === 2 && !url ? undefined : floored && dealt === \"levels\" ? \"depth\" : dealt;"));
+  // (its type written out since the seventh film's carried place — tests/acted-picture-round2.test.ts)
+  assert.ok(eng.includes("const staging: ActedStaging | undefined = attempt === 2 && !url ? undefined : floored && dealt === \"levels\" ? \"depth\" : dealt;"));
   // (…and, since 2026-11-25, the film's THING by its own picture where the place's first scene has it in view — tests/acted-sighting.test.ts)
   assert.ok(eng.includes("creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));"));
   // KEPT with the picture (and so in the checkpoint a restarted film is picked up from)
@@ -1317,16 +1318,17 @@ test("the writer is told: each one's age said plainly, and related people the ri
   assert.ok(engine.includes("    castLine +\n") && engine.includes("(storyFormat ? `\\n${AGES_FIT_RELATION}` : \"\") +"), "told with the cast, in every story format");
   // checked on the cast as it stands after the names are enforced, a cast of two only
   const nameFix = engine.indexOf("outTitle = apply(outTitle);");
-  const check = engine.indexOf("const problem = castAgeProblem({ idea: topic, cast, lines: spoken });");
+  // (…the two: round 5's repair holds them when a horror plan added its figure as a third — tests/acted-writer-round5-repair.test.ts)
+  const check = engine.indexOf("const problem = castAgeProblem({ idea: topic, cast: two, lines: spoken });");
   assert.ok(nameFix > 0 && check > nameFix);
   // (a cast the writer invented: people the maker picked are drawn from their own photos, at their own ages)
   // (…a chosen creature that is an acted film's threat is not one of the cast: the pair the writer invented
   //  around it is checked like any invented pair — premise-rules.ts → chosenThreat)
-  assert.ok(engine.includes("if (storyFormat && !castPicked.length && cast && cast.length === 2) {"));
+  assert.ok(engine.includes("if (storyFormat && !castPicked.length && cast && (cast.length === 2 || (truthOn && cast.length > 2))) {"));
   assert.ok(engine.includes("const castChosen = actedThreat ? picked.filter((c) => !threatNames.includes(c.name)) : picked;") && engine.includes("const castPicked = castChosen;"));
   assert.ok(engine.includes("const want = castPicked.length ? castPicked[i]?.name : i === 0 ? artistName : castNames[i - 1];"), "names are held to the chosen PEOPLE only — never the boy renamed after the creature");
-  assert.ok(engine.includes("fixed = takeAgeFix(cast, (JSON.parse(raw) as { cast?: unknown }).cast, { idea: topic, lines: spoken });"));
-  assert.ok(engine.includes("const now = fixed || repairAges(cast, problem);"), "never filmed as written: put right here when asking again did not");
+  assert.ok(engine.includes("fixed = takeAgeFix(two, (JSON.parse(raw) as { cast?: unknown }).cast, { idea: topic, lines: spoken });"));
+  assert.ok(engine.includes("const now = fixed || repairAges(two, problem);"), "never filmed as written: put right here when asking again did not");
   assert.ok(engine.includes("...(ageNote ? { ageFit: ageNote } : {})"), "…and what happened rides on the treatment");
   // …and two close in age LOOK it (the third film's sisters: one drawn about sixty, with grey hair in a bun)
   assert.ok(AGES_FIT_RELATION.endsWith("Two who are close in age by what they are (sisters, brothers, cousins, a couple) LOOK it: no grey or white hair on either of them unless both are past sixty."));

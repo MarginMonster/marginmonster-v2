@@ -865,7 +865,21 @@ test("THE SCENE BOARD (\"boring and a chore\" → a board): a slate, a sheet per
   assert.equal(NEW_TAKE_KEY, NEW_TAKE.key);
 });
 
-test("…the picture: a sketch where there is one, a drawn sheet where there is not — never a grey box", () => {
+test("…the picture: NO pencil sketch since 2026-12-02 (the owner: \"Remove the scribble bullshit\") — a plain sheet with its number, even while asked", () => {
+  assert.equal((loadTsx(["app", "components", "film", "SceneBoard.tsx"], kit) as { SKETCHES_DRAWN: boolean }).SKETCHES_DRAWN, false);
+  for (const props of [boardProps(), boardProps({ sketching: true })]) {
+    const html = draw(SceneBoard, props);
+    const four = sheets(html);
+    four.forEach((sh, i) => {
+      assert.ok(!sh.includes("<img"), `sheet ${i + 1} shows no sketch`);
+      assert.ok(sh.includes(`<div class="fk-blank" aria-hidden="true"><span class="fk-blank-n">${i + 1}</span></div>`), `sheet ${i + 1} is plain`);
+      assert.ok(!sh.includes("fk-blank-glyph") && !sh.includes("fk-blank-line") && !sh.includes("fk-blank-rule"), "nothing drawn in pencil");
+    });
+    assert.ok(!html.includes("Sketching…"));
+  }
+});
+
+test.skip("…the picture (pencil sketches, OFF since 2026-12-02): a sketch where there is one, a drawn sheet where there is not — never a grey box", () => {
   const html = draw(SceneBoard, boardProps());
   const four = sheets(html);
   assert.ok(four[0].includes('<img class="fk-sketch" src="/renders/img-test-1.jpg" alt="Storyboard sketch of scene 1" loading="lazy"'));

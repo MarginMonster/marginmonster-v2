@@ -34,6 +34,8 @@ import { fitClipPrompt, type ClipRules } from "./clip-prompt.ts";
 import { SILENT_SHOT_SECONDS } from "./acted-staging.ts";
 // (…and a shot that OPENS ON A SOUND runs that much longer: acted-staging.ts → heardIn, HEARD_FIRST_SECONDS — heardShots)
 import { HEARD_FIRST_SECONDS, heardIn, sceneEvent } from "./acted-staging.ts";
+// (round 5's repair: a role's word said as a thing's — "the guest ledger" — one list, read the same by the engine and the renderer)
+import { ROLE_AS_THING_WORDS } from "./acted-staging.ts";
 import { estimateSpeakSeconds } from "./speech-meter.ts";
 
 /** THE ONE SWITCH. ACTED_GRAMMAR=off: every acted film is written and made exactly as it was on 2026-11-30. */
@@ -2668,7 +2670,13 @@ export function figureSeenIn(visual: unknown, figure: unknown): boolean {
   // endings was read as not showing her, and R3 sent a correct last shot back — the repair pass, 2026-12-01.)
   const gone = /\b(?:empty|gone|missing|vanished|nowhere|absent|no longer|vacant)\b/i;
   const there = new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?:['’]s)?\\s+(?:(?!(?:no|not|never|longer)\\b)[\\p{L}'’-]+\\s+){0,3}?(?:stands?|standing|sits?|sitting|lies|lying|crouch(?:es|ing)?|waits?|waiting|watch(?:es|ing)?|stares?|staring|turns?|turning|tilts?|tilting|faces?|facing|looms?|hovers?|leans?|leaning|peers?|peering|appears?|is there)(?![\\p{L}])`, "iu");
-  return one(visual).split(/(?<=[.!?;])\s+|,\s+|\s+[—–]\s+/).some((c) => { const w = c.replace(hers, " "); return named.test(w) && !away.test(w) && (!gone.test(w) || there.test(w)); });
+  // (ROUND 5 — a role's word as a thing's: "the heavy GUEST LEDGER", "the patient monitor", "the caller line" are none of them the
+  //  figure. The hotel replay: its plan cast THE GUEST, and "Jamal drags the heavy guest ledger" was read as the guest SEEN in shot 3.
+  //  ACTED_SCRIPT_TRUTH=off: as before)
+  //  (…round 5's repair: one list with the renderer's — acted-staging.ts → ROLE_AS_THING_WORDS — and "call" only as a call BUTTON,
+  //  BELL or LIGHT: "the little girl CALLS Mei's name" shows her, and R3 sent a correct ending back)
+  const compound = scriptTruthOn() ? new RegExp(`(?<![\\p{L}\\p{N}])${esc}\\s+(?:${ROLE_AS_THING_WORDS})(?![\\p{L}])`, "giu") : null;
+  return one(visual).split(/(?<=[.!?;])\s+|,\s+|\s+[—–]\s+/).some((c) => { const w = compound ? c.replace(hers, " ").replace(compound, " ") : c.replace(hers, " "); return named.test(w) && !away.test(w) && (!gone.test(w) || there.test(w)); });
 }
 const lineOfCaption = (caption: unknown): string => { const c = one(caption); if (wordless(c)) return ""; const m = /^[^:]{1,40}:\s*([\s\S]*)$/.exec(c); return (m ? m[1] : c).trim(); };
 /** ONE EARLIER SHOT, as a later scene of a long film is handed it: its line — or, with no line, what it SHOWS ("(no line —
@@ -2748,9 +2756,13 @@ export const ideaInThisScene = (plain?: boolean): string =>
 
 /* ---- THE WHOLE SCRIPT, HELD (R2–R5) ---- */
 
-export type HeldRule = "R2" | "R3" | "R4" | "R5" | /** an unseen voice's words in a cast member's mouth (heldFaults' `voices` — unseenVoiceShots) */ "VOICE";
-export type HeldFault = { rule: HeldRule; shots: number[]; why: string };
-export type HeldScene = { visual?: string | null; caption?: string | null; where?: string | null; beat?: string | null; solo?: unknown; thing?: string | null; tone?: string | null };
+export type HeldRule = "R2" | "R3" | "R4" | "R5" | /** an unseen voice's words in a cast member's mouth (heldFaults' `voices` — unseenVoiceShots) */ "VOICE"
+  | /** (heldFaults' `truth` — scriptTruthOn, round 5) a horror film of HORROR_RHYTHM_SHOTS or more that does not open on a wordless hold */ "R8"
+  | /** (`truth`) the idea's time never on a clock insert at the turn */ "CLOCK" | /** (`truth`) the idea's findable thing never in an insert */ "FOUND"
+  | /** (`truth`) a horror film of INSERTS_FROM_SHOTS or more with fewer than two inserts */ "INSERTS" | /** (`truth`) a line that says the opposite of its own picture */ "DENIES";
+/** `ask`: (round 5) what the one rewrite is told of it, in full — said as it is by heldAsk */
+export type HeldFault = { rule: HeldRule; shots: number[]; why: string; ask?: string };
+export type HeldScene = { visual?: string | null; caption?: string | null; where?: string | null; beat?: string | null; solo?: unknown; thing?: string | null; tone?: string | null; /** (round 5: what a clock insert reads — truthFaults' CLOCK) */ reads?: string | null };
 /** A line that POINTS at a corner, a door, "here" — said only where that very corner or door is (ENDS_WHERE_IT_LIVES). */
 // ("in here" and "this door" are not in it — the repair pass, 2026-12-01: they always mean the speaker's OWN place, so "It's
 //  freezing in here" and "Did you lock this door" said in the kitchen about the kitchen were held as pointing away, and two good
@@ -2771,7 +2783,7 @@ const shots = (from: number, to: number): number[] => Array.from({ length: Math.
  *   R4 (`threat`: the places the threat lives in) — the last two shots are there. Rewritten: the last two;
  *   R5 — no line that points ("that corner", "behind you", "down here") outside the threat's places. Rewritten: those.
  *  R4 and R5 are not checked when nothing says where the threat lives, or the film has one place. [] when all hold. */
-export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefined>; figure?: string | null; early?: boolean; shows?: boolean; threat?: ReadonlyArray<string | null | undefined>; region?: number; /** (ACTED_UNSEEN_VOICE — unseenVoiceOn) VOICE: a shot where an unseen voice speaks through one of the cast (unseenVoiceShots). Rewritten: those. Unset: not checked, as before */ voices?: boolean }): HeldFault[] {
+export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefined>; figure?: string | null; early?: boolean; shows?: boolean; threat?: ReadonlyArray<string | null | undefined>; region?: number; /** (ACTED_UNSEEN_VOICE — unseenVoiceOn) VOICE: a shot where an unseen voice speaks through one of the cast (unseenVoiceShots). Rewritten: those. Unset: not checked, as before */ voices?: boolean; /** (ACTED_SCRIPT_TRUTH — scriptTruthOn, round 5) the maker's idea, and the shot its time comes in (turnOf): R5 lets a line point at what its own picture shows through a door; R8, CLOCK, FOUND, INSERTS and DENIES are held (truthFaults). Unset: as before */ truth?: { idea: unknown; turn?: number } | null }): HeldFault[] {
   const s = o.scenes;
   const n = s.length;
   const out: HeldFault[] = [];
@@ -2796,13 +2808,16 @@ export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefin
     const away = end.filter((i) => !threat.includes(wh[i]));
     if (away.length) out.push({ rule: "R4", shots: end, why: `shot${away.length > 1 ? "s" : ""} ${away.map((i) => i + 1).join(" and ")} ${away.length > 1 ? "are" : "is"} in "${one(s[away[0]]?.where) || wh[away[0]]}"${wh[away[away.length - 1]] === wh[0] ? " — back where the film began" : ""}, not where the threat lives` });
     // (a pointing line in the last two shots of an ending in the wrong place is R4's: those shots move to where it points)
-    const pointing = shots(0, n).filter((i) => POINTS_AT.test(lineOfCaption(s[i]?.caption)) && !threat.includes(wh[i]) && !(away.length && end.includes(i)));
+    // (…unless that very shot's VISUAL shows what it points at from where they are — "through the open door … staring into the
+    //  dark corner": round 5, item 6 — pointsInView; `truth` only)
+    const pointing = shots(0, n).filter((i) => POINTS_AT.test(lineOfCaption(s[i]?.caption)) && !threat.includes(wh[i]) && !(away.length && end.includes(i)) && !(o.truth && pointsInView(lineOfCaption(s[i]?.caption), s[i]?.visual)));
     if (pointing.length) out.push({ rule: "R5", shots: pointing, why: pointing.map((i) => `shot ${i + 1} says "${(POINTS_AT.exec(lineOfCaption(s[i]?.caption)) || [""])[0]}" in "${one(s[i]?.where) || wh[i]}"`).join("; ") });
   }
   if (o.voices) {
     const v = unseenVoiceShots(s);
     if (v.length) out.push({ rule: "VOICE", shots: v.map((x) => x.at), why: v.map((x) => `shot ${x.at + 1}: ${x.why}`).join("; ") });
   }
+  if (o.truth) out.push(...truthFaults(s, { idea: o.truth.idea, turn: o.truth.turn, figure: fig }));
   return out;
 }
 /** Which of the threat's places the ending is moved to: the one the film was in last before its last two shots (where it set
@@ -2851,6 +2866,9 @@ export function heldAsk(o: { idea: unknown; figure?: string | null; entry?: stri
         : `· THE ENDING IS SAID, NOT SEEN — ${f.why}. Shot ${n} has NO line (CAPTION "", no "tone"): its VISUAL is what the two SEE at the end. The film's last words are shot ${n - 1}'s.`);
     } else if (f.rule === "R4") {
       said.push(`· THE ENDING IS IN THE WRONG PLACE — ${f.why}: the threat lives in "${place}". Set shots ${n - 1} and ${n} THERE — their WHERE becomes exactly "${place}" — with ${a} AND ${b} there in both: shot ${n - 1}'s VISUAL has them already there, at the very thing the film has circled (the corner, the bed, the door), the same place the film showed before.`);
+    } else if (f.rule !== "R5" && f.rule !== "VOICE" && f.ask) {
+      // (round 5 — R8, CLOCK, FOUND, INSERTS, DENIES: each fault says its own instruction — truthFaults)
+      said.push(f.ask);
     } else if (f.rule === "VOICE") {
       // (the sixth review's W3 — UNSEEN_VOICE: only the cast are ever heard)
       said.push(`· A VOICE NOBODY SEES SPEAKS THROUGH ONE OF THE TWO — ${f.why}. Only ${a} and ${b} are ever heard: a caller, a voice on a phone, a radio or an intercom, a voice in the dark make no sound in this film, and their words are never a line of ${a}'s or ${b}'s as if they were their own. Rewrite ${f.shots.length > 1 ? "each such shot" : "that shot"} ONE of two ways: (a) the one who hears it REPEATS a fragment of it as reported speech, in their own voice, as themselves ("He says I'm touching my headphones. Right now.") — the same speaker; or (b) it has NO line (CAPTION "", no "tone"): "beat" "react" with "who" the one listening, or "hold" ("secs" 5 or 6) — the two LISTEN, and we see what the words do to them. Its VISUAL keeps its WHERE and has no voice or caller speaking: the phone, the radio, the speaker is simply there.`);
@@ -2861,7 +2879,7 @@ export function heldAsk(o: { idea: unknown; figure?: string | null; entry?: stri
   const ask = `This is a ${n}-shot horror short film, shot by shot. Its idea: ${noQuotes(one(o.idea)).slice(0, 400)}\n${sheet}\n` +
     `${fig && one(o.entry) ? `The film's figure is ${fig} (${noQuotes(one(o.entry)).slice(0, 220)}).\n` : ""}` +
     `WHAT IS WRONG, and what to do:\n${said.join("\n")}\n` +
-    `REWRITE ONLY shots ${list}. KEEP everything else: the same story, in the same order; every line keeps its speaker (${a} or ${b}) and stays about as long${o.faults.some((f) => f.rule === "VOICE") ? " (or has no line, where that is told above)" : ""}; a rewritten shot keeps its WHERE unless it is told otherwise above. Nobody new, nothing new set up. No VISUAL has a quotation mark, and nobody talks in a shot with no line.\n` +
+    `REWRITE ONLY shots ${list}. KEEP everything else: the same story, in the same order; every line keeps its speaker (${a} or ${b}) and stays about as long${o.faults.some((f) => f.rule === "R8" || f.rule === "CLOCK" || f.rule === "FOUND" || f.rule === "INSERTS") ? " (or has no line, or carries another shot's words, where that is told above)" : o.faults.some((f) => f.rule === "VOICE") ? " (or has no line, where that is told above)" : ""}; a rewritten shot keeps its WHERE unless it is told otherwise above. Nobody new, nothing new set up. No VISUAL has a quotation mark, and nobody talks in a shot with no line.\n` +
     `Return "scenes": exactly ${asked.length} objects, one for each of shots ${list}, in that order, each with "shot" (its number), "visual", "caption" ("NAME: the line", or "" for no line) and "beat" ("hold", "insert", "react", "move", "two", "single" or "over"; "" for the last shot) — and, where the shot has them, "secs", "thing", "reads", "who", "feel", "tone".`;
   return { ask, shots: asked };
 }
@@ -2923,6 +2941,9 @@ export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: un
     { rules: rules.filter((r) => r === "R5"), at: o.faults.filter((f) => f.rule === "R5").flatMap((f) => f.shots).filter((i) => !ending.has(i)) },
     // (an unseen voice's shots — the sixth review's W3: their own region, last; a shot of the ending too, taken on top of it)
     { rules: rules.filter((r) => r === "VOICE"), at: o.faults.filter((f) => f.rule === "VOICE").flatMap((f) => f.shots) },
+    // (round 5 — each of truthFaults' own, never a shot of the ending: the opening hold, the clock, the found thing, the inserts, a
+    //  line that denies its picture)
+    ...(["R8", "CLOCK", "FOUND", "INSERTS", "DENIES"] as const).map((r) => ({ rules: rules.filter((x) => x === r), at: o.faults.filter((f) => f.rule === r).flatMap((f) => f.shots).filter((i) => !ending.has(i)) })),
   ].filter((g) => g.rules.length && g.at.length);
   const apply = (at: ReadonlySet<number>): T[] => scenes.map((s, i) => (at.has(i) ? made.get(i)! : s));
   const fails = (s: T[]): Set<HeldRule> => new Set(o.check(s).map((f) => f.rule));
@@ -3122,4 +3143,674 @@ export function sameThingNote(head: string, where: string, o: { reads?: boolean 
   const w = noQuotes(one(where));
   if (!h || !w) return "";
   return `Where the ${h} shows in this picture, it is the same ${h} as in ${w} — the same colour, size and ${o.reads ? "shape; only what it reads may differ" : "writing"} — never a different one; nothing else of ${w} comes into this picture.`;
+}
+
+/* ═══════════════════ THE LIVE LAB, READ AS A VIEWER — ROUND 5 (2026-12-02) ═══════════════════
+ * Five scripts the LIVE writer wrote on build e7bdad7f through the customer's Horror room (the writer lab's live-after/: the
+ * nurse idea at 13 shots twice — the second rendered as the seventh film — and at 4; the house idea at 8; the hotel idea at 8).
+ * The engine's hold asked nothing of four of them. Read as a viewer, they still had:
+ *   1 · the hotel plan's LAST act shows "a GUEST, an elderly man in a buttoned nightshirt" — and its cast was only the two, so the
+ *       film had no figure and ended on a phone off the hook: the entry is made from the plan's own words (planFigureCast);
+ *   2 · an eight-shot horror film that opens on a spoken line (heldFaults R8);
+ *   3 · one insert in thirteen shots, the idea's 2:30 never on a clock, its note never shown close (clockAtTurn; CLOCK, FOUND and
+ *       INSERTS; insertsOwned, told to each scene);
+ *   4 · the figure written as an INSERT (personInserts: a hold, the figure far and dark);
+ *   5 · "Almost nine o'clock check" (bed NINE taken for the hour), "Three a.m. silence" before a 2:30 clock (timesHeld);
+ *   6 · "watching that corner" held as pointing away when its own picture looks through the open door at it (pointsInView);
+ *   7 · "So why is it just standing open like that." (questionsAsked);
+ *   8 · "There's nothing under here" over a hand pulling a note out from under the pillow (deniesPicture; DENIES).
+ * All pure (tests/acted-writer-round5.test.ts). ACTED_SCRIPT_TRUTH=off (scriptTruthOn) — or ACTED_GRAMMAR=off — none of it. */
+
+/** THE SWITCH for all of round 5. */
+export const scriptTruthOn = (env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {}): boolean => (env.ACTED_SCRIPT_TRUTH || "").trim().toLowerCase() !== "off";
+
+/* ---- 1 · THE IDEA'S OWN FIGURE, BY ITS ROLE ---- */
+
+/** The roles an idea's own figure goes by — somebody (or a doll, a mannequin) who is not one of the two. */
+const ROLE_FIGURES = ["guest", "caller", "listener", "tenant", "lodger", "visitor", "passenger", "hitchhiker", "neighbour", "neighbor", "stranger", "intruder", "child", "kid", "girl", "boy", "baby", "doll", "mannequin", "patient", "woman", "man", "lady", "figure", "nun", "priest", "clown", "scarecrow", "twin"];
+/** (things that come in a set: "the mannequins have moved") */
+const SET_FIGURES = new Set(["doll", "mannequin", "clown", "scarecrow"]);
+/** (a role said with a count is the cast's: "two nurses", "one guest of the two") */
+const COUNTED_BEFORE = /(?<![\p{L}])(?:two|one|both|each|other|three|four|pair of)\s+(?:[\p{L}'’-]+\s+){0,2}$/iu;
+/** THE IDEA'S OWN FIGURE, by the role it names it with — the first of ROLE_FIGURES said in its trouble (after its setup), never
+ *  one the setup has (the two's own role) or one said with a count. "a guest keeps calling the front desk…" → "guest". "" none. */
+export function ideaFigureWord(idea: unknown): string {
+  const text = one(idea);
+  const colon = text.indexOf(":");
+  const setup = colon > 0 ? text.slice(0, colon) : "";
+  const rest = colon > 0 ? text.slice(colon + 1) : text;
+  let at = Infinity, word = "";
+  for (const w of ROLE_FIGURES) {
+    if (wordIn(setup, w)) continue;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escRe(w)}${SET_FIGURES.has(w) ? "s?" : ""}(?:['’]s)?(?![\\p{L}\\p{N}])`, "giu");
+    for (let m = re.exec(rest); m; m = re.exec(rest)) {
+      if (COUNTED_BEFORE.test(rest.slice(Math.max(0, m.index - 30), m.index))) continue;
+      // (…nor a role's word said as a thing's — "the BABY MONITOR keeps picking up a woman humming": the woman is the figure, and the
+      //  baby was cast as it. "the woman's house" is still hers. Round 5's repair — acted-staging.ts → ROLE_AS_THING_WORDS)
+      if (!/['’]s$/.test(m[0]) && ROLE_THING_NEXT.test(rest.slice(m.index + m[0].length))) continue;
+      if (m.index < at) { at = m.index; word = w; }
+      break;
+    }
+  }
+  return word;
+}
+const ROLE_THING_NEXT = new RegExp(`^\\s+(?:${ROLE_AS_THING_WORDS})(?![\\p{L}])`, "iu");
+/** THE LOOK a plan's words give a figure: what is said of it straight after it ("a GUEST, an elderly man in a buttoned
+ *  nightshirt, standing…" → "an elderly man in a buttoned nightshirt"), else the words before it ("a thin, upright figure"). */
+export function figureLookIn(words: unknown, word: string): string {
+  const w = one(words);
+  const m = new RegExp(`(?<![\\p{L}])(?:an?|the|that|this|one)\\s+((?:[\\p{L}'’-]+,?\\s+){0,3}?)${escRe(word)}s?(?![\\p{L}])`, "iu").exec(w);
+  if (!m) return "";
+  const appo = /^\s*[,—–]\s*((?:an?|the)\s+[^,.;:!?—–]{3,120})/iu.exec(w.slice(m.index + m[0].length));
+  if (appo) return noQuotes(appo[1]).replace(/\s+(?:who|that|which|standing|sitting|stands|sits|waiting|watching|staring)\b[\s\S]*$/i, "").trim();
+  const mods = one(m[1]).replace(/,\s*$/, "");
+  return mods ? noQuotes(`${/^[aeiou]/i.test(mods) ? "an" : "a"} ${mods} ${word}`) : "";
+}
+/** A LONG FILM'S PLAN THAT SHOWS THE IDEA'S OWN FIGURE AT ITS END AND CASTS ONLY THE TWO (the hotel plan: "they turn to see a
+ *  GUEST, an elderly man in a buttoned nightshirt, standing perfectly still at the far end of the hallway" — and "cast" the two):
+ *  FIGURE_PLAN's "whenever the film's ENDING SHOWS somebody … that one IS the third cast entry", kept in code with no extra ask —
+ *  the entry is made from the plan's OWN words: the idea's role as its name ("THE GUEST"), and the look its last act gives it.
+ *  Every scene is then told it, and figureEntryOf, partsFigure and the treatment's `figure` and `cast` read it as the figure.
+ *  `added`: the entry ("" — the plan as it came: it has a figure, or its last act shows none of the idea's). */
+export function planFigureCast<P extends { cast: string[]; parts: ReadonlyArray<{ where?: string; what?: string }> }>(plan: P, o: { chosen: ReadonlyArray<string | null | undefined>; idea: unknown }): { plan: P; added: string } {
+  const parts = Array.isArray(plan.parts) ? plan.parts : [];
+  const ending = one(parts[parts.length - 1]?.what);
+  if (!ending || !Array.isArray(plan.cast) || plan.cast.length < 2 || figureEntryOf(plan.cast, o.chosen, { ending, idea: o.idea })) return { plan, added: "" };
+  const word = ideaFigureWord(o.idea);
+  if (!word || !figureSeenIn(ending, word)) return { plan, added: "" };
+  const look = figureLookIn(ending, word).slice(0, 160).replace(/[\s,;]+$/, "");
+  const entry = `THE ${word.toUpperCase()}${look ? `, ${look}` : ""}`;
+  return { plan: { ...plan, cast: [...plan.cast, entry] }, added: entry };
+}
+
+/* ---- 5 · EVERY HOUR AGREES ---- */
+
+/** A time as a line or an idea says it — where, and what it is (`h` 0–23 as said, `half` its am/pm when said). */
+export type SaidTime = { at: number; end: number; text: string; h: number; m: number; half: "am" | "pm" | ""; form: "digits" | "words" | "oclock" | "ampm" | "part" | "past" | "named"; hour: string; suffix: string };
+const HOUR_TOKEN = "(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+const hourOf = (w: string): number => { const x = w.toLowerCase(); return /^\d+$/.test(x) ? Number(x) : NUMBER_WORDS.indexOf(x); };
+const MINUTE_OF: Record<string, number> = { "oh five": 5, ten: 10, fifteen: 15, twenty: 20, "twenty five": 25, thirty: 30, "thirty five": 35, forty: 40, "forty five": 45, fifty: 50, "fifty five": 55 };
+const MINUTE_SAID: Record<number, string> = { 5: "oh-five", 10: "ten", 15: "fifteen", 20: "twenty", 25: "twenty-five", 30: "thirty", 35: "thirty-five", 40: "forty", 45: "forty-five", 50: "fifty", 55: "fifty-five" };
+/** (a number that counts something is no hour: "nine thirty-year-olds", "two fifteen minutes later") */
+const NOT_AN_HOUR_AFTER = /^\s+(?:minutes?|mins?|seconds?|secs?|hours?|days?|nights?|weeks?|months?|years?|times|percent|feet|foot|metres?|meters?|miles?|people|of|more|and|or)\b/i;
+/** EVERY TIME SAID IN THESE WORDS — "2:30", "two-thirty", "nine o'clock", "Three a.m.", "three in the morning", "half past two",
+ *  "midnight" — in order. Nothing else: "bed nine", "nine years", "two of us" are not times. */
+export function timesIn(text: unknown): SaidTime[] {
+  const t = one(text);
+  const out: SaidTime[] = [];
+  const take = (re: RegExp, make: (m: RegExpExecArray) => Omit<SaidTime, "at" | "end" | "text"> | null): void => {
+    for (let m = re.exec(t); m; m = re.exec(t)) {
+      const at = m.index, end = m.index + m[0].length;
+      if (out.some((x) => at < x.end && end > x.at)) continue;
+      const got = make(m);
+      if (got && got.h >= 0 && got.h <= 24 && got.m >= 0 && got.m < 60) out.push({ at, end, text: m[0], ...got });
+    }
+  };
+  // three in the morning · nine o'clock at night
+  // (never "tonight": "Just the ONE TONIGHT, and now she's gone" counts patients — round 5's repair; "nine o'clock tonight" is still
+  //  nine o'clock, below)
+  take(new RegExp(`(?<![\\p{L}\\d])${HOUR_TOKEN}((?:\\s+o['’]?\\s?clock)?\\s+(in the morning|at night|in the evening|in the afternoon))(?![\\p{L}])`, "giu"),
+    (m) => { const h = hourOf(m[1]); const p = m[3].toLowerCase(); return { h, m: 0, half: p === "in the morning" || (p === "at night" && h < 6) ? "am" : "pm", form: "part", hour: m[1], suffix: m[2] }; });
+  // Three a.m. · 2:30 am
+  take(new RegExp(`(?<![\\p{L}\\d:])${HOUR_TOKEN}(?::(\\d{2}))?(\\s*([ap])\\.?\\s?m(?![\\p{L}])\\.?)`, "giu"),
+    (m) => ({ h: hourOf(m[1]), m: m[2] ? Number(m[2]) : 0, half: m[4].toLowerCase() === "a" ? "am" : "pm", form: "ampm", hour: m[1], suffix: m[3] }));
+  // nine o'clock
+  take(new RegExp(`(?<![\\p{L}\\d])${HOUR_TOKEN}(\\s+o['’]?\\s?clock)(?![\\p{L}])`, "giu"), (m) => ({ h: hourOf(m[1]), m: 0, half: "", form: "oclock", hour: m[1], suffix: m[2] }));
+  // half past two · quarter to three · ten past nine
+  take(new RegExp(`(?<![\\p{L}])(half|quarter|twenty|ten|five|twenty-five)\\s+(past|after|to|till)\\s+${HOUR_TOKEN}(?![\\p{L}\\d])`, "giu"), (m) => {
+    const k = m[1].toLowerCase(); const mins = k === "half" ? 30 : k === "quarter" ? 15 : k === "twenty-five" ? 25 : k === "twenty" ? 20 : k === "ten" ? 10 : 5;
+    const h = hourOf(m[3]); const to = /^(?:to|till)$/i.test(m[2]);
+    return { h: to ? (h + 11) % 12 || 12 : h, m: to ? 60 - mins : mins, half: "", form: "past", hour: m[3], suffix: "" };
+  });
+  // 2:30
+  take(/(?<![\d:])(\d{1,2}):(\d{2})(?!\d)/g, (m) => ({ h: Number(m[1]), m: Number(m[2]), half: "", form: "digits", hour: m[1], suffix: "" }));
+  // two-thirty · nine fifteen
+  take(/(?<![\p{L}\d-])(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[- ](oh[- ]five|ten|fifteen|twenty(?:[- ]five)?|thirty(?:[- ]five)?|forty(?:[- ]five)?|fifty(?:[- ]five)?)(?![\p{L}\d-])/giu, (m) => {
+    if (NOT_AN_HOUR_AFTER.test(t.slice(m.index + m[0].length))) return null;
+    return { h: hourOf(m[1]), m: MINUTE_OF[m[2].toLowerCase().replace(/-/g, " ")] ?? -1, half: "", form: "words", hour: m[1], suffix: "" };
+  });
+  take(/(?<![\p{L}])(midnight|noon|midday)(?![\p{L}])/giu, (m) => (m[1].toLowerCase() === "midnight" ? { h: 0, m: 0, half: "", form: "named", hour: "", suffix: "" } : { h: 12, m: 0, half: "pm", form: "named", hour: "", suffix: "" }));
+  return out.sort((a, b) => a.at - b.at);
+}
+/** WHERE A TIME FALLS IN A NIGHT, in minutes from midnight: an hour said with no am/pm from six to eleven is the evening before
+ *  (nine o'clock comes before 2:30), one to five the small hours; "midnight" is 0. */
+export const nightKey = (x: { h: number; m: number; half?: string }): number => {
+  let h = x.h % 12;
+  if (x.half === "pm") h += 12;
+  const k = x.half ? (h >= 12 ? h - 24 : h) : (h >= 6 ? h - 12 : h);
+  return k * 60 + x.m;
+};
+/** THE IDEA'S TIME ("At 2:30 one nurse finds…" → 2:30) — null when it names none. */
+export function ideaTime(idea: unknown): SaidTime | null {
+  return timesIn(idea)[0] || null;
+}
+/** …as a clock shows it: "2:30". */
+export const clockReads = (x: { h: number; m: number }): string => `${x.h % 12 || 12}:${String(x.m).padStart(2, "0")}`;
+/** …and as a line says it: "two-thirty", "nine o'clock". */
+export function timeSpoken(x: { h: number; m: number }): string {
+  const h = x.h % 12 || 12;
+  return x.m === 0 ? `${NUMBER_WORDS[h]} o'clock` : MINUTE_SAID[x.m] ? `${NUMBER_WORDS[h]}-${MINUTE_SAID[x.m]}` : clockReads(x);
+}
+/** (words that have a time only coming — "ticking toward 2:30", "almost two-thirty": the time has not happened there yet) */
+const NEARING = /(?:toward|towards|until|till|before|nearly|almost|near|approaching|close to|by)\s+(?:the\s+|her\s+|his\s+|their\s+)?$/i;
+const happensIn = (text: string, k: number): boolean => timesIn(text).some((x) => nightKey(x) === k && !NEARING.test(text.slice(Math.max(0, x.at - 22), x.at)));
+/** THE TURN — the shot the idea's time HAPPENS in: the first shot of the plan's part whose "what" has it happen ("she goes in at
+ *  2:30", "for her 2:30 check" — never "the clock ticking toward 2:30"), else the first shot whose line says it. -1: the idea
+ *  names no time, or nothing says where it comes. `acts`: a long film's parts, with how many shots each came back with. */
+export function turnOf(scenes: ReadonlyArray<{ caption?: string | null } | null | undefined>, o: { idea: unknown; acts?: ReadonlyArray<{ what?: string | null; scenes?: number | null } | null | undefined> | null }): number {
+  const t = ideaTime(o.idea);
+  if (!t || !scenes.length) return -1;
+  const k = nightKey(t);
+  let from = 0;
+  for (const a of o.acts || []) {
+    if (happensIn(one(a?.what), k)) return Math.min(from, scenes.length - 1);
+    from += Math.max(0, Math.round(Number(a?.scenes) || 0));
+  }
+  return scenes.findIndex((s) => happensIn(lineOfCaption(s?.caption), k));
+}
+/** A time said AS another one: in its own form ("Three a.m." → "Two a.m."; "three in the morning" → "two in the morning"). */
+function timeSaidAs(x: SaidTime, to: { h: number; m: number }): string {
+  const h = to.h % 12 || 12;
+  const hourWord = /^\d+$/.test(x.hour) ? String(h) : NUMBER_WORDS[h];
+  let s: string;
+  if (x.form === "ampm") s = `${hourWord}${to.m ? `:${String(to.m).padStart(2, "0")}` : ""}${x.suffix}`;
+  else if (x.form === "part") s = `${to.m ? timeSpoken(to) : hourWord}${x.suffix.replace(/^\s+o['’]?\s?clock/i, "")}`;
+  else if (x.form === "oclock" && !to.m) s = `${hourWord}${x.suffix}`;
+  else if (x.form === "digits") s = clockReads(to);
+  else s = timeSpoken(to);
+  return /^\p{Lu}/u.test(x.text) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+/** (round 5's repair — a time still to come: what its clause says before it — "NEXT check is at three a.m.", "I'LL take", "DUE at") */
+const TIME_AHEAD = /\b(?:next|will|won['’]t|gonna|going to|due|later|tomorrow|planned|scheduled)\b|['’]ll\b/i;
+/** (…or what the time is FOR, said straight after it: "the three o'clock ROUND", "four a.m. MEDS") */
+const TIME_FOR = /^\s+(?:rounds?|checks?|meds|medication|medicine|dose|doses|shift|appointment|visit|feeds?|feeding|bus|train|meeting|alarm)\b/i;
+/** (…and a claim of the time NOW, said straight before it: "It's only two o'clock", "it is already", "now") */
+const TIME_NOW = /(?:it['’]s|it is|now|already)\s+(?:only\s+|just\s+|almost\s+)?$/i;
+/** EVERY HOUR A LINE SAYS AGREES WITH THE IDEA'S TIME AND THE STORY'S ORDER — in code, the words around it kept:
+ *   · a number the idea gives a room or a bed said as an hour ("Almost nine o'clock check" in a film of bed nine and 2:30) is
+ *     the idea's time ("Almost two-thirty check");
+ *   · before the turn (turnOf), an hour later than the idea's ("Three a.m. silence" before 2:30) is the hour before it ("Two a.m.
+ *     silence"); after the turn, an hour earlier than it is the idea's — never "until three" (a time to come), and after the turn
+ *     never "since midnight" (a time gone).
+ *  Nothing else changes; an idea with no time: nothing. `changed`: what was, and what is now, by shot (0-based).
+ *  ROUND 5'S REPAIR (2026-12-02 — the review read it on correct lines): an hour is changed only where it is wrong NOW. The room's
+ *  number only in the shot before the turn and the turn's own ("Almost nine o'clock check" — never "since nine o'clock", "my shift
+ *  ends at nine o'clock" hours earlier); before the turn never a time still to come ("NEXT check is at three a.m.", "I'LL take the
+ *  three o'clock ROUND", "meds DUE at four"); after it only a claim of the time now ("It's only two o'clock" — never "I checked her
+ *  at midnight", "the midnight round"). */
+export function timesHeld<T extends { caption?: string | null }>(scenes: ReadonlyArray<T>, o: { idea: unknown; turn?: number }): { scenes: T[]; changed: Array<{ at: number; was: string; now: string }> } {
+  const t = ideaTime(o.idea);
+  const changed: Array<{ at: number; was: string; now: string }> = [];
+  if (!t) return { scenes: scenes.slice(), changed };
+  const ids = threatWordsOf(o.idea).ids;
+  const kt = nightKey(t);
+  // (the story's order is a NIGHT's — an idea set by day, "at 3 p.m.", is held only to its room's number never being the hour)
+  const night = !t.half || (t.half === "pm" && t.h % 12 >= 6) || (t.half === "am" && t.h % 12 < 6);
+  const turnSaid = Number.isFinite(Number(o.turn)) ? Math.round(Number(o.turn)) : -1;
+  const turn = night ? turnSaid : -1;
+  const out = scenes.map((s, i) => {
+    const cap = one(s?.caption);
+    if (!cap || wordless(cap)) return s;
+    const m = /^([^:]{1,40}:\s*)([\s\S]*)$/.exec(cap);
+    const head = m ? m[1] : "";
+    const line = m ? m[2] : cap;
+    let now = line;
+    for (const x of timesIn(line).reverse()) {
+      const before = line.slice(Math.max(0, x.at - 14), x.at);
+      // (round 5's repair: the clause the time is said in, up to it — and the words straight after it)
+      const clause = line.slice(0, x.at).split(/[,.;:!?—–]/).pop() || "";
+      const after = line.slice(x.end);
+      const k = nightKey(x);
+      let to: { h: number; m: number } | null = null;
+      // (an hour of another day is no hour of this night: "nine o'clock tomorrow", "at three last night")
+      if (/^\s*,?\s*(?:tomorrow|yesterday|last\b|next\b|the next|the other|ago\b|on (?:mon|tues|wednes|thurs|fri|satur|sun)day)/i.test(line.slice(x.end, x.end + 20))) continue;
+      const roomHour = x.form !== "named" && x.form !== "past" && x.h % 12 !== t.h % 12 && (ids.includes(String(x.h)) || ids.includes(NUMBER_WORDS[x.h] || "-"));
+      if (roomHour && turnSaid >= 0 && i >= turnSaid - 1 && i <= turnSaid && !/(?:since|until|till|from)\s+$/i.test(before) && !TIME_AHEAD.test(clause)) to = t;
+      else if (/(?:until|till|by|before|after)\s+$/i.test(before)) to = null;
+      else if (turn >= 0 && i < turn && k > kt) to = TIME_AHEAD.test(clause) || TIME_FOR.test(after) ? null : t.m > 0 ? { h: t.h, m: Math.min(x.m, t.m) } : { h: (t.h + 11) % 12 || 12, m: x.m };
+      else if (turn >= 0 && i > turn && k < kt && TIME_NOW.test(line.slice(Math.max(0, x.at - 24), x.at))) to = t;
+      if (!to) continue;
+      const said = to === t && (x.form === "oclock" || x.form === "words" || x.form === "named" || x.form === "part") ? (() => { const w = timeSpoken(t); return /^\p{Lu}/u.test(x.text) ? w.charAt(0).toUpperCase() + w.slice(1) : w; })() : timeSaidAs(x, to);
+      now = `${now.slice(0, x.at)}${said}${now.slice(x.end)}`;
+    }
+    if (now === line) return s;
+    changed.push({ at: i, was: line, now });
+    return { ...s, caption: `${head}${now}` };
+  });
+  return { scenes: out, changed };
+}
+/** (round 5's repair — a CLOCK insert's own key word is a clock or a watch, or a part of one: "the clock's face", "the station clock's
+ *  red digits". Never a thing that only has the word: "the porcelain doll on the sill, its glass eyes seeming to WATCH the bed" was set
+ *  to read 2:30, and its picture drawn with a time on it.) */
+const CLOCK_HEAD = /^(?:clocks?|watch(?:es)?|wristwatch(?:es)?|timepieces?|faces?|hands?|dials?|digits?|numbers?|numerals?|displays?|readouts?|screens?)$/;
+const clockThing = (thing: unknown): boolean => { const t = one(thing); if (!CLOCKLIKE.test(t)) return false; const h = thingHead(t); return !h || CLOCK_HEAD.test(h); };
+/** THE CLOCK AT THE TURN READS THE IDEA'S TIME (the seventh film's station clock had no "reads", and was drawn at 2:28): the last
+ *  clock insert at or before the turn, three shots back at most, reads it exactly; a clock insert before the turn that reads
+ *  later is a minute before it, one after the turn that reads earlier a minute after it. `changed`: by shot (0-based). */
+export function clockAtTurn<T extends { beat?: string | null; thing?: string | null; reads?: string | null; visual?: string | null }>(scenes: ReadonlyArray<T>, o: { idea: unknown; turn: number }): { scenes: T[]; changed: number[] } {
+  const t = ideaTime(o.idea);
+  const out = scenes.slice();
+  const changed: number[] = [];
+  if (!t || !(o.turn >= 0)) return { scenes: out, changed };
+  const kt = nightKey(t);
+  const isClock = (s: T | undefined): boolean => !!s && one(s.beat).toLowerCase() === "insert" && clockThing(s.thing);
+  // (…and its VISUAL says what it now reads — "A red-digit clock … reads 2:29" beside a reading of 2:30 is two times told to one picture)
+  // (round 5's repair: …also when it had no reading, or the right one, and its VISUAL says another time — "reads 2:28" was told to the
+  //  picture beside "It reads exactly 2:30")
+  const set = (i: number, reads: string): void => {
+    const was = readsOf(out[i]?.reads);
+    const visual = one(out[i]?.visual);
+    // (the picture's own time by what it reads: "its hands at half past two" IS 2:30, and stays as it is)
+    const shown = timesIn(visual)[0];
+    const said = was && visual.includes(was) ? was : shown && clockReads(shown) !== reads ? shown.text : "";
+    const redraw = !!said && said !== reads;
+    if (was === reads && !redraw) return;
+    out[i] = { ...out[i], reads, ...(redraw ? { visual: visual.split(said).join(reads) } : {}) };
+    changed.push(i);
+  };
+  let at = -1;
+  for (let i = Math.min(o.turn, out.length - 1); i >= Math.max(0, o.turn - 3); i--) if (isClock(out[i])) { at = i; break; }
+  if (at >= 0) set(at, clockReads(t));
+  const by = (d: number): { h: number; m: number } => { const k = (((kt + d) % 720) + 720) % 720; return { h: Math.floor(k / 60) || 12, m: k % 60 }; };
+  out.forEach((s, i) => {
+    if (i === at || !isClock(s)) return;
+    const r = timesIn(readsOf(s.reads))[0];
+    if (!r) return;
+    if (i < o.turn && nightKey(r) > kt) set(i, clockReads(by(-1)));
+    else if (i > o.turn && nightKey(r) < kt) set(i, clockReads(by(1)));
+  });
+  return { scenes: out, changed };
+}
+
+/* ---- 3 · THE INSERTS THE IDEA IS OWED ---- */
+
+/** A horror film this long has at least two inserts (HORROR_RHYTHM: "A film of EIGHT shots or more has at least TWO inserts"). */
+export const INSERTS_FROM_SHOTS = 8;
+/** What an idea may have the two FIND — a thing a hand can hold up to the camera. */
+const FINDABLE = ["note", "letter", "envelope", "photo", "photograph", "polaroid", "key", "phone", "diary", "journal", "locket", "ring", "necklace", "tape", "cassette", "card", "drawing", "map", "book", "toy", "shoe", "glove", "watch", "badge", "wristband"];
+/** (a thing the film calls by another word is the same thing: the idea's note is the letter in her hand) */
+const FOUND_SAME: Record<string, string[]> = {
+  note: ["note", "letter", "paper", "page", "slip", "message"], letter: ["letter", "note", "envelope", "paper"], envelope: ["envelope", "letter"],
+  photo: ["photo", "photograph", "picture", "polaroid"], photograph: ["photograph", "photo", "picture", "polaroid"], polaroid: ["polaroid", "photo", "photograph"],
+  phone: ["phone", "receiver", "handset", "cellphone", "mobile"], diary: ["diary", "journal", "notebook"], journal: ["journal", "diary", "notebook"], tape: ["tape", "cassette"], cassette: ["cassette", "tape"],
+};
+/** THE THING THE IDEA HAS FOUND ("…and a note under the pillow" → "note") — said as a thing, in its trouble. "" none. */
+export function ideaObject(idea: unknown): string {
+  const text = one(idea);
+  const colon = text.indexOf(":");
+  const rest = colon > 0 ? text.slice(colon + 1) : text;
+  let at = Infinity, word = "";
+  for (const w of FINDABLE) {
+    const k = thingNamedAt(rest, w);
+    if (k >= 0 && k < at) { at = k; word = w; }
+  }
+  return word;
+}
+/** WHERE THESE WORDS FIRST NAME THAT THING AS A THING — its own key word (thingHead), never a verb: "the shelf turns to WATCH them"
+ *  is no watch (the shelf's words end at "to"); "his old watch", "a folded note" are. -1 none. (Round 5's repair: three ideas where
+ *  something turns to watch the two asked the film to show "The two sisters watch" close, with nobody in the frame.) */
+function thingNamedAt(words: unknown, w: string): number {
+  const text = one(words);
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...THING_LEADS].join("|")})\\s+(?:[\\p{L}\\p{N}'’-]+\\s+){0,3}?${nounWords(w)}(?![\\p{L}\\p{N}])`, "giu");
+  const own = new RegExp(`^${nounWords(w)}$`, "iu");
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (own.test(thingHead(m[0]))) return m.index;
+    re.lastIndex = m.index + 1;
+  }
+  return -1;
+}
+/** a VISUAL in which somebody comes in */
+const ARRIVES = /\b(?:steps?|stepping|comes?|coming|walks?|walking|hurries|hurrying|rushes|rushing|bursts?|bursting|runs?|running)\s+(?:back\s+)?(?:in|into|through the door)\b|\b(?:arrives?|arriving|enters?|entering|joins?|joining)\b/i;
+/** the words a shot's VISUAL has the two handle or find a thing with — what an insert of it may show */
+const HANDLED = /\b(?:(?:finds?|found|finding|holds?|holding|held|lifts?|lifting|lifted|picks?\s+up|picking\s+up|pulls?|pulling|pulled|unfolds?|unfolding|unfolded|opens?|opening|flips?|flipping|touch(?:es|ing)?|taps?|tapping|drags?|dragging|checks?|checking|scans?|scanning|reads?|reading|reach(?:es|ing)?\s+(?:for|toward|towards)|sets?\s+down|setting\s+down|catches|catching|lands?\s+on)\s+(?:out\s+|up\s+|open\s+)?|(?:runs?|running|ran|slides?|sliding|slid|presses?|pressing|pressed|rests?|resting|sweeps?|sweeping|shines?|shining|points?|pointing)\s+(?:his|her|their|a|the)\s+(?:hand|hands|fingers?|palm|flashlight|torch|light|beam)\s+(?:over|along|across|on|onto|against|to|at|under)\s+)((?:a|an|the|her|his|their)\s+[^,.;:!?]{2,60})/iu;
+/** what a VISUAL handles, as an insert's "thing" might say it ("the lock plate on the open door") — "" none */
+const handledIn = (visual: unknown): string => {
+  const m = HANDLED.exec(one(visual));
+  return m ? noQuotes(m[1]).replace(/\s+(?:and|as|while|then|but|before|until|so|with)\s[\s\S]*$/i, "").split(/\s+/).slice(0, 10).join(" ") : "";
+};
+/** THE INSERTS, THE OPENING HOLD AND A LINE TRUE TO ITS PICTURE — what heldFaults holds with `truth` (round 5), each with what the
+ *  one rewrite is told (`ask`). The shots asked are never the last two (the ending's), never shot 1 for an insert, never one that
+ *  shows the figure, never beside an insert (no two in a row):
+ *   R8 (HORROR_RHYTHM_SHOTS or more) — shot 1 is a wordless "hold"; its line, if it had one, goes to the next spoken shot;
+ *   CLOCK (INSERTS_FROM_SHOTS or more; the idea names a time; the turn is known) — a clock insert reads it, at the turn;
+ *   FOUND (the same; the idea names a thing that is found, and a VISUAL finds it) — an insert of it;
+ *   INSERTS (the same) — at least two inserts, counting those CLOCK and FOUND ask for;
+ *   DENIES — no line says the opposite of its own picture (deniesPicture). */
+function truthFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { idea: unknown; turn?: number; figure?: string }): HeldFault[] {
+  const n = s.length;
+  const out: HeldFault[] = [];
+  if (!n) return out;
+  const beat = (i: number): string => one(s[i]?.beat).toLowerCase();
+  const spoken = (i: number): boolean => !!lineOfCaption(s[i]?.caption);
+  const insert = (i: number): boolean => i >= 0 && i < n && beat(i) === "insert" && !!one(s[i]?.thing);
+  const fig = noFigure(o.figure) ? "" : one(o.figure);
+  const lastTwo = (i: number): boolean => i >= n - 2;
+  const free = (i: number): boolean => i > 0 && i < n && !lastTwo(i) && !insert(i) && !(fig && figureSeenIn(s[i]?.visual, fig));
+  const planned: number[] = [];
+  // (…and never a shot in which somebody ARRIVES — the other coming in after a stretch alone is SEEN: SOLO_PLACE_RULE)
+  const canInsert = (i: number): boolean => free(i) && !ARRIVES.test(one(s[i]?.visual)) && !insert(i - 1) && !insert(i + 1) && !planned.some((k) => Math.abs(k - i) <= 1);
+  const used = new Set<number>();
+  /** the spoken shot beside `k` that carries its line: after it, else before it */
+  const carrier = (k: number): number => [k + 1, k - 1].find((j) => free(j) && spoken(j) && !used.has(j) && !planned.includes(j)) ?? -1;
+  const becomes = (k: number, what: string): { shots: number[]; said: string } => {
+    const j = spoken(k) ? carrier(k) : -1;
+    planned.push(k); used.add(k); if (j >= 0) used.add(j);
+    return {
+      shots: j >= 0 ? [k, j].sort((a, b) => a - b) : [k],
+      said: `Shot ${k + 1} becomes an "insert" (CAPTION "", "beat" "insert"): ${what}, close, with NOBODY in the frame (one hand may hold it). ${j >= 0 ? `Shot ${j + 1} keeps what happens in it and, if the story needs it, also says what shot ${k + 1}'s line said — the same speaker or the other, still one line of about the same length.` : spoken(k) ? `What shot ${k + 1}'s line said is left out, or said in the line nearest it.` : ""}`.trim(),
+    };
+  };
+  // R8 — the opening hold
+  // (round 5's repair: a wordless shot 1 is the opening hold — openingHold marks it in code, with no paid ask — so only a SPOKEN
+  //  shot 1, or one that is an insert of a thing, is asked)
+  if (n >= HORROR_RHYTHM_SHOTS && (spoken(0) || beat(0) === "insert")) {
+    const said = lineOfCaption(s[0]?.caption);
+    const j = said ? [1, 2].find((i) => i < n && !lastTwo(i) && spoken(i) && !insert(i)) : undefined;
+    const why = said ? `shot 1 has a spoken line ("${noQuotes(said).slice(0, 70)}")` : `shot 1 is ${beat(0) ? `a "${beat(0)}"` : "an ordinary shot"}, not a wordless hold`;
+    used.add(0); if (j !== undefined) used.add(j);
+    out.push({ rule: "R8", shots: j !== undefined ? [0, j] : [0], why, ask: `· THE FILM DOES NOT OPEN ON A HOLD — ${why}. A horror short opens on a wordless "hold": REWRITE shot 1 as one — CAPTION "", "beat" "hold", "secs" 6 to 9: the two in this place, nobody speaking, lips together, ONE slow thing done (what its VISUAL already has them doing).${j !== undefined ? ` What its line said, if the story needs it, is said in shot ${j + 1}'s line instead — the same speaker or the other, still one line of about the same length; shot ${j + 1} keeps what happens in it.` : ""}` });
+  }
+  const turn = Number.isFinite(Number(o.turn)) ? Math.round(Number(o.turn)) : -1;
+  const t = ideaTime(o.idea);
+  let owed = 0;
+  // CLOCK — the idea's time, on a clock, at the turn
+  if (n >= INSERTS_FROM_SHOTS && t && turn >= 0 && turn < n) {
+    const want = clockReads(t);
+    const isClock = (i: number): boolean => insert(i) && clockThing(s[i]?.thing);
+    const ok = s.some((_, i) => isClock(i) && i <= turn + 1 && (readsOf(s[i]?.reads) === want || (!readsOf(s[i]?.reads) && i >= turn - 3 && i <= turn)));
+    if (!ok) {
+      const tries = [turn - 1, turn - 2, turn].filter((i) => canInsert(i) && !used.has(i));
+      const k = tries.find((i) => !spoken(i)) ?? tries[0];
+      if (k !== undefined) {
+        const named = s.map((x) => /\b(?:a|an|the)\s+((?:[\p{L}'’-]+\s+){0,2})clock\b/iu.exec(one(x?.visual))).find(Boolean);
+        const clock = named ? `the ${one(named[1])} clock`.replace(/\s+/g, " ") : "the clock on the wall";
+        const b = becomes(k, `${clock}, its hands (or its digits) at ${want} — "thing": "${clock}", "reads": "${want}"`);
+        const why = `the idea's time, ${want}, is never on a clock — its turn (shot ${turn + 1}) comes with no clock showing it`;
+        out.push({ rule: "CLOCK", shots: b.shots, why, ask: `· THE IDEA'S TIME IS NEVER SEEN — ${why}. ${b.said}` });
+        owed++;
+      }
+    }
+  }
+  // FOUND — the thing the idea has found, close
+  const obj = ideaObject(o.idea);
+  if (n >= INSERTS_FROM_SHOTS && obj) {
+    const same = FOUND_SAME[obj] || [obj];
+    // (…as a thing: "The two sisters WATCH the shelf" finds no watch — round 5's repair, thingNamedAt)
+    const names = (w: unknown): boolean => same.some((x) => thingNamedAt(w, x) >= 0);
+    const has = s.some((x, i) => insert(i) && (names(x?.thing) || same.includes(thingHead(x?.thing))));
+    const find = s.findIndex((x, i) => !insert(i) && names(x?.visual));
+    if (!has && find >= 0) {
+      const tries = [find + 1, find, find + 2].filter((i) => canInsert(i) && !used.has(i));
+      const k = tries.find((i) => !spoken(i)) ?? tries[0];
+      if (k !== undefined) {
+        const np = new RegExp(`(?<![\\p{L}])(?:a|an|the|her|his|their)\\s+(?:[\\p{L}'’-]+\\s+){0,3}?(?:${same.map(nounWords).join("|")})(?![\\p{L}])`, "iu").exec(one(s[find]?.visual));
+        const thing = noQuotes(np ? np[0] : `the ${obj}`).replace(/^(?:her|his|their)\s/i, "the ");
+        const b = becomes(k, `${thing}${insertHasHand("", s[find]?.visual) ? " in a hand" : ""} — "thing": "${thing}"`);
+        const why = `the ${obj} the idea names is found in shot ${find + 1} but never shown close`;
+        out.push({ rule: "FOUND", shots: b.shots, why, ask: `· WHAT IS FOUND IS NEVER SEEN CLOSE — ${why}. ${b.said}` });
+        owed++;
+      }
+    }
+  }
+  // INSERTS — two at least
+  if (n >= INSERTS_FROM_SHOTS) {
+    const have = s.filter((_, i) => insert(i)).length;
+    const need = 2 - have - owed;
+    if (need > 0) {
+      const asks: string[] = [], shotsAsked: number[] = [];
+      for (let k = 0; k < need; k++) {
+        const pick = Array.from({ length: n }, (_, i) => i).filter((i) => canInsert(i) && !used.has(i) && (!spoken(i) ? beat(i) === "react" || beat(i) === "hold" : !!handledIn(s[i]?.visual)))
+          .sort((a, b) => Number(spoken(a)) - Number(spoken(b)) || b - a)[0];
+        if (pick === undefined) break;
+        const thing = handledIn(s[pick]?.visual);
+        const b = becomes(pick, thing ? `${thing} — "thing" in at most 12 words, the same words each time it is shown` : `the thing this moment turns on (what the shot before it makes us want to see) — and "thing"`);
+        asks.push(b.said); shotsAsked.push(...b.shots);
+      }
+      if (shotsAsked.length) {
+        const why = `${have} insert${have === 1 ? "" : "s"} in a ${n}-shot horror film — it has at least two`;
+        out.push({ rule: "INSERTS", shots: Array.from(new Set(shotsAsked)).sort((a, b) => a - b), why, ask: `· TOO FEW INSERTS — ${why}. ${asks.join(" ")}` });
+      }
+    }
+  }
+  // DENIES — a line says the opposite of its own picture
+  const denied = s.map((_, i) => i).filter((i) => !used.has(i) && deniesPicture(s[i]?.caption, s[i]?.visual));
+  if (denied.length) {
+    const why = denied.map((i) => `shot ${i + 1}'s VISUAL has ${deniesPicture(s[i]?.caption, s[i]?.visual)}, and its line says "${noQuotes(lineOfCaption(s[i]?.caption)).slice(0, 60)}"`).join("; ");
+    out.push({ rule: "DENIES", shots: denied, why, ask: `· A LINE SAYS THE OPPOSITE OF ITS PICTURE — ${why}. A line never says the opposite of what its own picture shows: rewrite ${denied.length > 1 ? "each such line" : "that line"} so it fits the picture — the same speaker, about as long. Its VISUAL stays as it is.` });
+  }
+  return out;
+}
+
+/* ---- 4 · NOBODY IS IN AN INSERT ---- */
+
+/** AN INSERT OF SOMEBODY IS NO INSERT (the house film's shot 6: "insert", thing "the thin figure standing motionless at the
+ *  bottom of the stairs" — an insert is a close shot of a THING, nobody in the frame, and the figure stays far and dark): such a
+ *  shot — its thing the film's figure, or a person by a figure word (acted-staging.ts → figureIn) — becomes a "hold" of the two,
+ *  still, looking toward where it is, the figure far from them in the dark there; a "react" of the first of them when a hold is
+ *  beside it. Never the last shot (the ending's own). `people`: the film's people, read as each place's two by who speaks there. */
+export function personInserts<T extends HeldScene & { secs?: number | null; who?: ReadonlyArray<string | null | undefined> | null; reads?: string | null }>(scenes: ReadonlyArray<T>, o: { figure?: string | null; people: ReadonlyArray<string | null | undefined>; /** (round 5's repair) the film's cast lines: a figure with one of its own is described there, so beside a hold its insert may be a react; with none, its insert's words are its only look, and it stays a hold */ cast?: ReadonlyArray<string | null | undefined> | null }): { scenes: T[]; changed: number[] } {
+  const out = scenes.slice();
+  const changed: number[] = [];
+  const fig = noFigure(o.figure) ? "" : one(o.figure);
+  const people = o.people.map((p) => one(p)).filter(Boolean);
+  const wh = placesOf(scenes);
+  const title = (n: string): string => (/^\p{Lu}+$/u.test(n) ? n.charAt(0) + n.slice(1).toLowerCase() : n);
+  const speakerOf = (s: T | null | undefined): string => (/^\s*([^:]{1,40}):/.exec(one(s?.caption)) || [])[1]?.trim() || "";
+  const uniq = (xs: string[]): string[] => xs.filter((x, k, a) => !!x && a.findIndex((y) => nameKey(y) === nameKey(x)) === k);
+  // WHO IS THERE (round 5's repair — Valentina alone in room nine, and the hold had "Valentina and Jamal" standing there): the
+  // place's own run of shots up to this one — who speaks in it, then who its pictures name. Nobody yet: who speaks in the rest of
+  // the run; else, as before, who speaks in that place anywhere and the film's people.
+  const twoAt = (i: number): string[] => {
+    let a = i, b = i;
+    while (a > 0 && wh[a - 1] === wh[i]) a--;
+    while (b < scenes.length - 1 && wh[b + 1] === wh[i]) b++;
+    const upTo = scenes.slice(a, i);
+    const here = uniq([...upTo.map(speakerOf), ...upTo.flatMap((s) => people.filter((p) => namedIn(p, one(s?.visual))))]);
+    const later = uniq(scenes.slice(i + 1, b + 1).map(speakerOf));
+    const names = here.length ? here : later.length ? later : uniq([...scenes.map((s, k) => (wh[k] === wh[i] ? speakerOf(s) : "")), ...people]);
+    return names.slice(0, 2).map(title);
+  };
+  scenes.forEach((s, i) => {
+    if (i === scenes.length - 1 || one(s?.beat).toLowerCase() !== "insert") return;
+    const thing = one(s?.thing) || one(s?.visual);
+    // (a figure word that is a thing — "a small wooden figure on the shelf", "a figure carved into the door" — stays an insert)
+    const madeThing = /\b(?:carved|drawn|painted|sketched|scratched|etched|wooden|porcelain|plastic|ceramic|toy|figurine|statue|statuette|photo|photograph|picture|drawing|painting|portrait|poster|reflection|outline|shape of)\b/i.test(thing);
+    const person = fig && figureSeenIn(thing, fig) ? fig : madeThing ? "" : figureIn(thing, { speakers: people })?.who || "";
+    if (!person) return;
+    // (…and a thing OF the figure is a thing — round 5's repair: "the little girl's muddy footprints on the hall runner", "the
+    //  guest's handwriting in the old ledger" were made holds with the figure standing in them, a sighting the script never had.
+    //  When the figure is said only as whose the thing is, the insert stays — unless what is hers is part of HER: "the little
+    //  girl's face at the window", "the goat's yellow eye" are the figure seen close.)
+    if (person === fig) {
+      const poss = new RegExp(`(?<![\\p{L}\\p{N}])${escRe(figureHead(fig))}['’]s\\s+`, "iu");
+      const p = poss.exec(thing);
+      if (p && !figureSeenIn(thing.replace(new RegExp(poss.source, "giu"), " "), fig)) {
+        const after = thing.slice(p.index + p[0].length);
+        const part = after.split(/\s+/).slice(0, 3).some((w) => FIGURE_PART.test(w.replace(/[^\p{L}]/gu, "")));
+        if (!part && thingHead(after)) return;
+      }
+    }
+    const two = twoAt(i);
+    const at = /\b(?:at|in|on|by|beyond|behind|down|across|near|inside|under|against|outside)\s+(the\s+[^,.;:!?]{2,60})/i.exec(thing.slice(Math.max(0, thing.toLowerCase().indexOf(figureHead(person) || "\u0000"))));
+    const place = at ? noQuotes(at[1]).replace(/\s+(?:and|as|while|facing|staring|watching|unmoving)\b[\s\S]*$/i, "").trim() : "";
+    const who = person.replace(/^(?:a|an)\s+/i, "the ");
+    const { thing: _t, reads: _r, who: _w, secs: _s, beat: _b, ...rest } = s as Record<string, unknown>;
+    const holdBeside = [i - 1, i + 1].some((k) => one(scenes[k]?.beat).toLowerCase() === "hold");
+    // (round 5's repair: a react drops the figure from the shot — only for a figure its own cast line describes; the house film's
+    //  figure had none, and its insert was the one place it was said to wear a grey coat)
+    const described = (o.cast || []).some((e) => { const n = entryName(e); return !!n && !people.some((p) => nameKey(p) === nameKey(n)) && (nameKey(n) === nameKey(person) || figureHead(n) === figureHead(person)); });
+    // (…and the hold keeps the insert's OWN words when they show the figure from afar — "far down at the bottom of the LIT stairs the
+    //  thin figure stands motionless in the GREY COAT" — never "in the dark there" on stairs just lit; a close shot's words are no far
+    //  look, and the sentence below stands in)
+    const own = one(s?.visual).replace(/[.\s]+$/, "");
+    // (…the figure ITSELF in them: "the goat's yellow eye presses to the glass" is a part of it, seen close)
+    const shows = !!own && !/\b(?:close|close-up|closeup|extreme|macro|fills? the frame)\b/i.test(own) && (person === fig ? figureSeenIn(own.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escRe(figureHead(fig))}['’]s\\s+`, "giu"), " "), fig) : !!figureIn(own, { speakers: people }));
+    const far = shows ? `${/^(?:the|a|an|far|down|at|in|on|beyond|across|through|behind|near|below|above|out|somewhere|just|deep|high|from|there|inside|outside|under|past|still|half)\b/i.test(own) ? own.charAt(0).toLowerCase() + own.slice(1) : own}, small and still` : `far from them, in the dark there, ${who} stands small and still`;
+    const stand = two.length >= 2 ? `${two[0]} and ${two[1]} stand still where they are` : two[0] ? `${two[0]} stands still` : "They stand still where they are";
+    out[i] = (holdBeside && two[0] && described
+      ? { ...rest, caption: "", beat: "react", who: [two[0]], visual: `${two[0]} stares toward ${place || "the dark"}, frozen, breath held.` }
+      : { ...rest, caption: "", beat: "hold", secs: 6, visual: `${stand}, looking toward ${place || "the dark"}: ${far}.` }) as unknown as T;
+    changed.push(i);
+  });
+  return { scenes: out, changed };
+}
+/** (what of the figure IS the figure, seen close: "the girl's FACE", "the goat's yellow EYE" — never her footprints or her shoe) */
+const FIGURE_PART = /^(?:face|faces|eye|eyes|hand|hands|head|feet|foot|leg|legs|arm|arms|finger|fingers|mouth|smile|teeth|lips|hair|skin|neck|back|shoulder|shoulders|silhouette|shadow|outline|breath)$/i;
+
+/* ---- 2 · THE OPENING HOLD, IN CODE (round 5's repair) ---- */
+
+/** A HORROR FILM'S WORDLESS FIRST SHOT IS ITS OPENING HOLD (round 5's repair, 2026-12-02 — a clean film whose shot 1 had no line but
+ *  was marked "two", or nothing, spent a paid rewrite on R8, "not a wordless hold"; a viewer sees the same wordless opening either
+ *  way). A film of HORROR_RHYTHM_SHOTS or more whose shot 1 has no line and is no insert is marked "hold" (7 seconds) — no ask. A
+ *  spoken shot 1, or an insert, is still R8's; a film already opening on a hold comes back as it came. */
+export function openingHold<T extends HeldScene & { secs?: number | null }>(scenes: ReadonlyArray<T>): { scenes: T[]; changed: boolean } {
+  const out = scenes.slice();
+  const s = out[0];
+  const beat = one(s?.beat).toLowerCase();
+  if (out.length < HORROR_RHYTHM_SHOTS || !s || lineOfCaption(s.caption) || beat === "hold" || beat === "insert") return { scenes: out, changed: false };
+  out[0] = { ...s, beat: "hold", secs: 7 };
+  return { scenes: out, changed: true };
+}
+
+/* ---- 6 · A LINE MAY POINT AT WHAT ITS OWN PICTURE SHOWS ---- */
+
+/** a VISUAL that looks from where the two are into another place — through a door, a window, down a corridor */
+const VIEW_THROUGH = /\b(?:through|past|beyond|across|down|into|from)\s+(?:the|an?|her|his|its|their)\s+(?:[\p{L}'’-]+\s+){0,2}?(?:door(?:way)?|window|glass|gap|hall(?:way)?|corridor|threshold|curtain|crack)s?\b/iu;
+/** DOES THIS SHOT'S PICTURE SHOW WHAT ITS LINE POINTS AT, from where the two are? "that corner" over "…look down the corridor
+ *  where, through the open door, Patient In Bed Nine sits upright, staring into the dark corner" does (the seventh film's shot 3:
+ *  held as R5, its rewrite kept it, and it was right). "behind you" and "down here" never point that far; a line whose picture
+ *  shows no way through to it ("That's her corner" at the station, over "JAMAL looks down the dark ward") does not. */
+export function pointsInView(line: unknown, visual: unknown): boolean {
+  const m = POINTS_AT.exec(one(line));
+  const noun = m ? (/(corner|door|room|bed)/i.exec(m[0]) || [])[1]?.toLowerCase() : "";
+  if (!noun) return false;
+  const named = new RegExp(`(?<![\\p{L}])${noun}s?(?![\\p{L}])`, "iu");
+  return one(visual).split(/(?<=[.!?;])\s+/).some((sentence) => {
+    const v = VIEW_THROUGH.exec(sentence);
+    return !!v && named.test(noun === "door" ? sentence.slice(v.index) : sentence.slice(v.index + v[0].length));
+  });
+}
+
+/* ---- 8 · A LINE NEVER DENIES ITS OWN PICTURE ---- */
+
+/** a VISUAL that has a thing FOUND, pulled out, picked up or held up — and what */
+const FOUND_IN_PICTURE = /\b(?:finds?|found|finding|discovers?|discovered|uncovers?|uncovered|unfolds?|unfolded|unfolding|(?:pulls?|pulled|pulling|draws?|drew|drawing|takes?|took|taking|lifts?|lifted|lifting|slides?|slid|sliding)\s+out|(?:picks?|picked|picking|holds?|held|holding)\s+up)\s+((?:a|an|the|her|his|their)\s+[^,.;:!?]{3,60})/iu;
+/** a line that says nothing is THERE ("There's nothing under here", "nothing in here") — or that one thing is not ("there's no note") */
+const NOTHING_THERE = /(?<![\p{L}])(?:there(?:['’]s| is| was)\s+nothing(?=\s*(?:[,.!?;—–]|$|\s+(?:under|in|inside|here|there|behind|at all|left)\b))|nothing(?:['’]s| is| was)?\s+(?:under|in|inside|behind)\s+(?:here|there|it|the)\b)/iu;
+const NO_THING = /(?<![\p{L}])there(?:['’]s| is| was)\s+no\s+(\p{L}{3,})/iu;
+/** (round 5's repair — NOTHING_THERE only where the line says WHERE nothing is, and the picture finds its thing THERE: "nothing UNDER
+ *  here" over a hand sliding UNDER the pillow; "nothing IN the drawer" over a photo slid out of the DRAWER. A bare "There's nothing."
+ *  — "No signal at all up here", "It's the house settling" — or "nothing in her FILE" over a chart picked up, is about something else.) */
+const NOTHING_AT = /(?<![\p{L}])nothing(?:['’]s| is| was)?\s+(?:(?:at all|left|else)\s+)?(under|underneath|beneath|in|inside|behind)\s+(here|there|it|(?:the|this|that|her|his|their|my|your|its)(?:\s+[\p{L}'’-]+){1,2})(?![\p{L}])/iu;
+const NOT_A_PLACE_WORD = /^(?:about|for|from|with|this|that|now|anymore|either|yet|and|but|at|all)$/i;
+function nothingWhereFound(line: string, visual: unknown): boolean {
+  if (!NOTHING_THERE.test(line)) return false;
+  const m = NOTHING_AT.exec(line);
+  if (!m) return false;
+  const v = one(visual);
+  const obj = m[2].toLowerCase();
+  // ("nothing in THE DRAWER": the picture has that drawer)
+  if (!/^(?:here|there|it)$/.test(obj)) return obj.split(/\s+/).slice(1).some((w) => w.length >= 3 && !NOT_A_PLACE_WORD.test(w) && wordIn(v, w));
+  // ("nothing UNDER HERE": the picture's hand is under something too)
+  const prep = m[1].toLowerCase();
+  const group = /^(?:under|underneath|beneath)$/.test(prep) ? "under|underneath|beneath" : /^(?:in|inside)$/.test(prep) ? "in|inside|into" : "behind";
+  return new RegExp(`(?<![\\p{L}])(?:${group})(?![\\p{L}])`, "iu").test(v);
+}
+/** DOES THIS LINE SAY THE OPPOSITE OF ITS OWN PICTURE? The seventh film's shot 8: "Valentina's hand slides under the pillow and
+ *  pulls out a folded note" — "There's nothing under here, there shouldn't be anything under here at all." Only the plain case is
+ *  held: the picture has a thing found (pulled out, picked up, held up, unfolded), and the line says nothing is there, or that
+ *  that very thing is not. Returns what the picture has ("a folded note"), "" when the line and its picture agree. */
+export function deniesPicture(caption: unknown, visual: unknown): string {
+  const line = lineOfCaption(caption);
+  if (!line) return "";
+  const f = FOUND_IN_PICTURE.exec(one(visual));
+  // (the thing's own key word — "a folded note, her fingers trembling" → note: thingHead, which is "" for a fixture or a nobody)
+  const head = f ? thingHead(f[1]) : "";
+  if (!head) return "";
+  // (round 5's repair: what a speaker takes out or picks up of their OWN — "Omar takes out HIS flashlight", "pulls out HER phone" —
+  //  is never something found: "There's nothing there, Mei" over it is true, and a clean film was sent back for a paid rewrite)
+  if (/^(?:his|her|their)\s/i.test(f![1])) return "";
+  const words = noQuotes(f![1]).split(/\s+/);
+  const what = words.slice(0, Math.max(1, words.findIndex((w) => w.toLowerCase().replace(/[^\p{L}'’-]/gu, "").replace(/['’]s$/, "") === head) + 1)).join(" ");
+  if (nothingWhereFound(line, visual)) return what;
+  const no = NO_THING.exec(line);
+  const sing = (w: string): string => w.toLowerCase().replace(/s$/, "");
+  return no && (FOUND_SAME[head] || [head]).map(sing).includes(sing(no[1])) ? what : "";
+}
+/** …said to the writer (prompt; DENIES holds the plain case in code). */
+export const LINE_NEVER_DENIES = "A LINE NEVER SAYS THE OPPOSITE OF ITS OWN PICTURE — what a shot's VISUAL shows (a note pulled out from under the pillow, a door standing open, somebody there) is never what its line says is not there: \"There's nothing under here\" is never said over a hand pulling a note out from under the pillow.";
+
+/* ---- 7 · A QUESTION IS ASKED ---- */
+
+const ASK_AUX = "is|are|was|were|am|do|does|did|can|could|will|would|should|shall|has|had|may|might|isn['’]t|aren['’]t|wasn['’]t|weren['’]t|doesn['’]t|didn['’]t|can['’]t|couldn['’]t|won['’]t|wouldn['’]t|shouldn['’]t|haven['’]t|hasn['’]t|hadn['’]t";
+const ASK_SUBJECT = "i|you|we|they|he|she|it|there|that|this|these|those|the|a|an|your|my|our|her|his|their|its|anyone|anybody|someone|somebody|nobody|no one|everyone|everything|anything|something|nothing";
+/** (what a line may start with before its question: "So why…", "Okay, where…", "Omar, why…") */
+const ASK_LEAD = /^(?:(?:so|and|but|then|okay|ok|well|now|wait|oh|hey|look|listen|honestly|seriously|come on|god|alright|right|sorry|please|just|still)\s*,?\s+)+|^\p{Lu}[\p{L}'’-]+,\s+/iu;
+/** IS THIS SENTENCE A QUESTION? Opening with "why", "who", "whose" or "whom"; with "where", "when", "what" or "how" and a verb
+ *  that asks ("where did", "what is", "how long", "what happened", "where's"); or with a verb that asks and who it asks of ("is
+ *  it", "did you", "can anyone"). Never "What a night", "How strange", "When I got there, she was gone", "Do it now", "Don't
+ *  move", "Have a look", "What's done is done"; and a tag ("…, right", "…, isn't it") asks too. */
+export function asksQuestion(sentence: unknown): boolean {
+  const raw = one(sentence).replace(/[.\s]+$/, "");
+  let s = raw;
+  for (let k = 0; k < 3; k++) { const m = ASK_LEAD.exec(s); if (!m) break; s = s.slice(m[0].length); }
+  const low = s.toLowerCase();
+  if (/,\s*(?:right|okay|ok|isn['’]t (?:it|she|he|there|that)|aren['’]t (?:they|you|we)|wasn['’]t (?:it|she|he)|didn['’]t (?:you|she|he|they|it|we)|don['’]t (?:you|they|we)|doesn['’]t (?:it|she|he)|won['’]t (?:you|she|he|it|they)|can['’]t (?:you|we|she|he|it))$/i.test(raw)) return true;
+  if (/^what\s+(?:a|an)\b/.test(low) || /^what['’]s\s+\S+\s+(?:is|was)\b/.test(low)) return false;
+  // (round 5's repair — a clause that only NAMES a question, then a plain statement, is a statement: "Who she was before all this,
+  //  nobody here remembers", "Why she stares at that corner, nobody knows", "What happened here, I honestly can't tell you", "Should
+  //  anything happen, buzz me at the desk". A wh-word with its verb straight after it still asks: "Why is it open, you think". And
+  //  "Would you look at that" is no question.)
+  if (/^would you (?:look at|believe|listen to|get a load of) (?:that|this|him|her|them|it)$/.test(low)) return false;
+  if (/^[^,]+,\s+(?:nobody|no one|i|we|you|they|he|she|it|buzz|call|come|tell|let)(?![\p{L}])/u.test(low)
+    && (new RegExp(`^(?:why|who|whose|whom|what|where|when|how)\\s+(?!(?:${ASK_AUX}|long|many|much|far|often|old|come|about|else)\\b)`).test(low) || /^(?:should|had|were)\s/.test(low))) return false;
+  if (/^(?:why|who|whose|whom)\b/.test(low)) return true;
+  if (/^(?:where|when|what|how|who)['’](?:s|re|d|ll)\b/.test(low)) return true;
+  if (new RegExp(`^(?:where|when|which)\\s+(?:${ASK_AUX})\\b`, "i").test(low)) return true;
+  if (new RegExp(`^what\\s+(?:${ASK_AUX}|happened|happens|now|else|if|about|kind|time|room|bed|door)\\b`, "i").test(low)) return true;
+  if (new RegExp(`^how\\s+(?:${ASK_AUX}|long|many|much|far|often|old|come|else|about)\\b`, "i").test(low)) return true;
+  if (/^do\s+(?:it|that|this|not|something|nothing|as)\b/.test(low) || /^(?:have|has|had)\s+(?:a|an|the|some)\b/.test(low)) return false;
+  const aux = new RegExp(`^(?:${ASK_AUX}|have)\\s+`, "i").exec(s);
+  if (!aux) return false;
+  const next = s.slice(aux[0].length);
+  // (…of whom: a subject — "is it", "did you", "can anyone" — or somebody by name, "Is Jamal here" — the name by its capital)
+  return new RegExp(`^(?:${ASK_SUBJECT})(?![\\p{L}'’])`, "iu").test(next) || /^\p{Lu}[\p{L}'’-]+/u.test(next);
+}
+/** A QUESTION SAID FLAT ENDS IN "?" (the house film: "So why is it just standing open like that."): each sentence of a line that
+ *  asks (asksQuestion) and ends in one ".", ends in "?" — nothing else of the line changes. A caption with no line comes back as
+ *  it came. */
+export function questionsAsked(caption: unknown): string {
+  const c = one(caption);
+  if (!c || wordless(c)) return typeof caption === "string" ? caption : "";
+  const m = /^([^:]{1,40}:\s*)([\s\S]*)$/.exec(c);
+  const head = m ? m[1] : "";
+  const line = m ? m[2] : c;
+  const now = line.split(/(?<=[.!?…])\s+/).map((p) => (/[^.]\.$/.test(p) && asksQuestion(p) ? `${p.slice(0, -1)}?` : p)).join(" ");
+  return now === line ? (typeof caption === "string" ? caption : c) : `${head}${now}`;
+}
+
+/* ---- WHAT THE WRITER IS TOLD OF IT ---- */
+
+/** THE INSERTS A SCENE OWNS (a long horror film's scene — `what` its line of the plan — or a whole film written in one answer):
+ *  the idea's time on a clock just before it happens, when it happens there; the idea's found thing close, the shot after it is
+ *  found, when it is found there. "" when neither is this scene's — or the film is shorter than INSERTS_FROM_SHOTS. */
+export function insertsOwned(o: { idea: unknown; shots: number; what?: unknown; part?: boolean }): string {
+  if (!(Number(o.shots) >= INSERTS_FROM_SHOTS)) return "";
+  const t = ideaTime(o.idea), obj = ideaObject(o.idea);
+  const w = one(o.what);
+  const timeHere = !!t && (!o.part || happensIn(w, nightKey(t)));
+  const objHere = !!obj && (!o.part || (FOUND_SAME[obj] || [obj]).some((x) => wordIn(w, x)));
+  const said: string[] = [];
+  if (t && timeHere) said.push(`the idea's time, ${clockReads(t)}, comes in ${o.part ? "this scene" : "this film"}: just before it happens — or as it does — an "insert" of the clock shows it ("thing": the clock, "reads": "${clockReads(t)}")`);
+  if (obj && objHere) said.push(`the ${obj} the idea names is found ${o.part ? "in this scene" : "in this film"}: the shot right after it is found is an "insert" of it — the ${obj} itself, close (one hand may hold it), never anybody's face`);
+  return said.length ? `THE INSERTS ${o.part ? "THIS SCENE OWES" : "THIS FILM OWES"} THE IDEA — ${said.join("; and ")}.` : "";
+}
+/** EVERY HOUR AGREES — said when the idea gives a time, or a number to a room or a bed. "" otherwise. */
+export function hoursAgree(idea: unknown): string {
+  const t = ideaTime(idea);
+  const ids = threatWordsOf(idea).ids.filter((x) => /^[a-z]+$/i.test(x));
+  if (!t && !ids.length) return "";
+  const time = t ? ` the idea's time is ${clockReads(t)}: no line and no clock says an hour that is not it or that runs against the story's order — before it happens it is not yet ${clockReads(t)}, after it, it is later (never "three a.m." before a clock that reads ${clockReads(t)})` : "";
+  const room = ids.length ? `${t ? ";" : ""} a number the idea gives a room or a bed is that room's or bed's, never an hour ("bed ${ids[0]}", never "${ids[0]} o'clock")` : "";
+  return `EVERY HOUR AGREES —${time}${room}.`;
 }

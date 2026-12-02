@@ -74,6 +74,12 @@ import { storySize } from "./film-length";
 // (the writer lab, round 3: every SCENE of a long film is told its size, the idea's rule and where a line may point; the plan's
 //  one-alone scene may share its place with the next; somebody the idea has only as dead is no figure)
 import { ideaInThisScene, otherComesIn, planFigureHeld, pointsOnlyHere } from "./acted-grammar";
+// THE LIVE LAB, READ AS A VIEWER — ROUND 5 (2026-12-02, acted-grammar.ts; ACTED_SCRIPT_TRUTH=off: none of it): the idea's own figure
+// cast from the plan's own words, the opening hold, the inserts the idea is owed, nobody in an insert, every hour agreeing, a line
+// that points at what its picture shows, a question asked, a line true to its picture
+import { LINE_NEVER_DENIES, clockAtTurn, hoursAgree, insertsOwned, personInserts, planFigureCast, questionsAsked, scriptTruthOn, timesHeld, turnOf } from "./acted-grammar";
+// (round 5's repair: a horror film's wordless shot 1 is its opening hold, in code)
+import { openingHold } from "./acted-grammar";
 // THE SIXTH FILM'S WORDS (2026-12-01 — acted-grammar.ts): names said whole and never a long one as an address (ACTED_NAME_FORMS),
 // the film's length counted as it is cut and held to its slider (ACTED_LENGTH_FIT), and an unseen voice never in a cast member's
 // mouth (ACTED_UNSEEN_VOICE)
@@ -1204,6 +1210,11 @@ export async function previewFilmTreatment(opts: {
     // (THE IDEA'S OWN ANIMAL — the dog that will not go near the door: in the film, one animal, never a "cast" entry —
     //  acted-grammar.ts → ideaAnimal, ownAnimal; the writer lab, round 2)
     const animal = grammar.beats ? ownAnimal(ideaAnimal(topic)) : "";
+    // (ROUND 5 — acted-grammar.ts → insertsOwned, hoursAgree, LINE_NEVER_DENIES: the inserts the idea is owed — its time on a clock,
+    //  its found thing close — every hour agreeing with the idea's, and a line never saying the opposite of its picture. Each scene
+    //  of a long film, and a film written in one answer; never the plan. ACTED_SCRIPT_TRUTH=off: nothing.)
+    //  (…a HORROR film's only — round 5's repair: a thriller, a comedy, a drama were told its rules too)
+    const truthSaid = (p: PartOf | null): string[] => (horrorFilm && grammar.beats && scriptTruthOn() ? [insertsOwned({ idea: topic, shots: filmShots, ...(p ? { what: p.plan.parts[p.index]?.what, part: true } : {}) }), hoursAgree(topic), LINE_NEVER_DENIES] : []);
     if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", horrorFilm && grammar.beats && ownFigure ? PLAN_FIGURE_SEEN : "", horrorFilm && grammar.beats ? ENDS_PLAN : ""] });
     if (part) {
       const two = part.plan.cast.slice(0, 2).map((e) => (e.split(/[,:—–(]/)[0] || "").trim());
@@ -1231,13 +1242,13 @@ export async function previewFilmTreatment(opts: {
       const points = horrorFilm && grammar.beats && part.index !== lastScene ? pointsOnlyHere(part.away) : "";
       // (…and an animal that IS the figure — the plan cast it, as FIGURE_PLAN asks — is not told it is "never a cast entry")
       const animalSaid = figureEntry && animalEntry(figureEntry) ? "" : animal;
-      return reviewBrief({ size: sizeOfScene(part), beats: grammar.beats, part: true, opens: part.index === 0, horror: horrorFilm, ends: part.index === lastScene, names: true, nameForms, ...(none && part.index === lastScene ? { none: true } : {}), also: [ideaInThisScene(plainWords), alone ? soloScene(alone, two.find((n) => n !== alone)) : "", comesIn, early, points, ending, animalSaid, clock(part), unseenVoice] });
+      return reviewBrief({ size: sizeOfScene(part), beats: grammar.beats, part: true, opens: part.index === 0, horror: horrorFilm, ends: part.index === lastScene, names: true, nameForms, ...(none && part.index === lastScene ? { none: true } : {}), also: [ideaInThisScene(plainWords), alone ? soloScene(alone, two.find((n) => n !== alone)) : "", comesIn, early, points, ending, animalSaid, clock(part), unseenVoice, ...truthSaid(part)] });
     }
     // (a film written in one answer is told its length too: below six shots it is told what a SHORT film can carry —
     //  acted-grammar.ts → reviewBrief's `shots`, the writer lab, round 1)
     // (…and a horror film whose idea FEARS its animal is told to make it the figure, with a "cast" entry (OWN_FIGURE) — never also
     //  that it is "never a cast entry": acted-grammar.ts → ideaAnimalFeared, the repair pass)
-    return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true, nameForms, shots: filmShots, also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? "" : animal, clock(null), unseenVoice] });
+    return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true, nameForms, shots: filmShots, also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? "" : animal, clock(null), unseenVoice, ...truthSaid(null)] });
   };
   const promptFor = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => withReview(promptPaired(scenes, camPlan, part), reviewFor(part));
   const promptPaired = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | "plan" | null): string => {
@@ -1342,6 +1353,17 @@ export async function previewFilmTreatment(opts: {
       if (held.dropped) {
         plan = held.plan;
         console.log(`[film] held — "${entryName(held.dropped).slice(0, 50)}" is no figure: the idea has them only as dead, and the plan's last scene does not show them — the cast is the two`);
+      }
+    }
+    // THE IDEA'S OWN FIGURE, CAST FROM THE PLAN'S OWN WORDS (acted-grammar.ts → planFigureCast; round 5, the live hotel plan): a plan
+    // whose LAST act shows the idea's figure ("they turn to see a GUEST, an elderly man in a buttoned nightshirt") and casts only the
+    // two had no figure — every scene was told so, and the film ended on a phone off the hook. FIGURE_PLAN's third entry is made
+    // from those words, with no extra ask; every scene is then told it, and the held ending holds it.
+    if (acted && tmpl.key === "horror" && grammar.restraint && grammar.beats && !actedThreat && scriptTruthOn()) {
+      const cast3 = planFigureCast(plan, { chosen: castChosen.map((c) => c.name), idea: topic });
+      if (cast3.added) {
+        plan = cast3.plan;
+        console.log(`[film] held — the plan's last scene SHOWS the idea's own figure, but its cast is only the two: "${cast3.added.slice(0, 100)}" is its third entry, made from the plan's own words`);
       }
     }
     const planned: FilmPlan = plan;
@@ -1461,6 +1483,26 @@ export async function previewFilmTreatment(opts: {
   //  (…and "she"/"he" only in a film whose lines are ENGLISH: in Spanish "Valentina no contesta…" became "She no contesta…" — with
   //  no genders namesHeld swaps nothing; the repair, 2026-12-02)
   const nameHold = nameFormsOn() ? { forms: true, genders: langCode === "en" ? Object.fromEntries((opts.castGenders || []).filter((c) => c && c.name).map((c) => [c.name, c.gender])) : {} } : {};
+  // ROUND 5 (acted-grammar.ts — ACTED_SCRIPT_TRUTH, scriptTruthOn): an acted film with the beats knows the shot its idea's time comes
+  // in (turnOf — a long film's part that has it happen, else the first line that says it), and, before its script is held and again
+  // before its beats are tidied, nobody is in an insert (personInserts: the figure written as one is a hold, far and dark) and the
+  // clock at that turn reads the idea's time (clockAtTurn). Off: none of it.
+  // (…a HORROR film's only — grammar.restraint — round 5's repair, 2026-12-02: the shipped thriller starter "Only one of them was told
+  //  the meeting had been moved" had its "eleven o'clock" said as "twelve", a comedy's alarm clock set to the ceremony's 3:00, and a
+  //  drama's waving girl made a horror hold. And a horror film's wordless shot 1 not marked "hold" is its opening hold — openingHold —
+  //  with no paid ask.)
+  const truthOn = acted && grammar.beats && grammar.restraint && scriptTruthOn();
+  const turnAt = truthOn ? turnOf(list, { idea: topic, acts }) : -1;
+  let heldFigure = "";
+  const truthFixed = (l: typeof list, figure: string): typeof list => {
+    const h = openingHold(l);
+    if (h.changed) console.log(`[film] truth — shot 1 has no line: it is the opening hold ("hold", 7 s), with no ask`);
+    const p = personInserts(h.scenes, { figure, people: castChosen.filter((c) => c.kind !== "monster").map((c) => c.name), cast: parsed && Array.isArray(parsed.cast) ? parsed.cast : [] });
+    if (p.changed.length) console.log(`[film] truth — shot${p.changed.length > 1 ? "s" : ""} ${p.changed.map((i) => i + 1).join(", ")}: an insert of somebody is no insert — now ${p.changed.map((i) => `a ${p.scenes[i]?.beat}`).join(", ")}, the figure far and dark`);
+    const c = clockAtTurn(p.scenes, { idea: topic, turn: turnAt });
+    if (c.changed.length) console.log(`[film] truth — the clock at shot${c.changed.length > 1 ? "s" : ""} ${c.changed.map((i) => i + 1).join(", ")} now reads ${c.changed.map((i) => c.scenes[i]?.reads).join(", ")} (the idea's time comes at shot ${turnAt + 1})`);
+    return c.scenes;
+  };
   // THE STORY'S OWN FIGURE IS SEEN EARLY — HELD IN CODE (item F, 2026-12-01 — acted-grammar.ts → figureShownEarly). The
   // writer is told every fact the idea gives is SEEN in the first third (SOUND_OFF) and that a figure the idea shows from
   // the start is seen that way in one of the first shots (FIGURE_FAR_AND_DARK) — and "The Pillow's Last Word" still opened
@@ -1513,7 +1555,12 @@ export async function previewFilmTreatment(opts: {
     // (…and, the sixth review's W3, a voice nobody sees that speaks through one of the cast — acted-grammar.ts → unseenVoiceShots,
     //  "VOICE": its shots go back in this same one rewrite; ACTED_UNSEEN_VOICE=off, not checked)
     const voices = unseenVoiceOn();
-    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}) });
+    // (…and ROUND 5's: nobody in an insert and the clock at the turn first, then the opening hold, the inserts the idea is owed and a
+    //  line true to its picture held in this same ONE rewrite — heldFaults' `truth`; a line pointing at what its own picture shows
+    //  through a door is no R5)
+    heldFigure = heldAs;
+    if (truthOn) list = truthFixed(list, heldAs);
+    const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}) });
     const faults = check(list);
     if (!faults.length) console.log(`[film] held — ${heldAs ? `${heldAs.slice(0, 50)} is seen${early && list.length >= FIGURE_EARLY_SHOTS ? " early and" : ""} at the end` : "the ending is seen, not said"}${threat.length ? `, which is where the threat lives ("${String(list[list.length - 1]?.where || "").slice(0, 50)}")` : " (nothing says where the threat lives: its place is not checked)"}: nothing asked`);
     else if (heldAsks >= 2) console.error(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 400)} — NOT asked (two asks already spent): the script stays as written`);
@@ -1581,6 +1628,8 @@ export async function previewFilmTreatment(opts: {
   // insert has its thing and shows nothing gory, the first shot may only be a hold, the last is never a beat, one move a
   // film, and only the last shot of a horror film or a thriller may carry the button. A format without beats loses them all.
   if (acted && grammar.on) {
+    // (ROUND 5: on the script as the hold left it — a rewrite may have written an insert of somebody, or a clock with no reading)
+    if (truthOn) list = truthFixed(list, heldFigure);
     const held = tidyBeats(list, { beats: grammar.beats, button: grammar.button, names: [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])] });
     list = held.scenes;
     // ("solo" is one of the film's own names or it goes; "feel" a few plain words — acted-grammar.ts → tidyReview)
@@ -1739,6 +1788,17 @@ export async function previewFilmTreatment(opts: {
     const again = namesOnce(list, [...castChosen.map((c) => c.name), ...(Array.isArray(parsed.cast) ? parsed.cast.map((e) => String(e || "").split(/[,:—–(]/)[0] || "") : [])], nameHold);
     if (again.cut || again.swapped) { list = again.scenes; console.log(`[film] names — on the lines as rewritten: ${again.cut} more address${again.cut === 1 ? "" : "es"} taken out${again.swapped ? `, ${again.swapped} said as she/her or he/him` : ""}`); }
   }
+  // ROUND 5, ON THE LINES AS THEY NOW STAND (acted-grammar.ts → timesHeld, questionsAsked): every hour a line says agrees with the
+  // idea's time and the story's order — the bed's NINE is never "nine o'clock", nothing is "three a.m." before the 2:30 clock — and a
+  // question said flat ends in "?". In code, the words around them kept; ACTED_SCRIPT_TRUTH=off: nothing.
+  if (truthOn) {
+    const times = timesHeld(list, { idea: topic, turn: turnAt });
+    if (times.changed.length) { list = times.scenes; console.log(`[film] truth — ${times.changed.map((c) => `shot ${c.at + 1}: "${c.was.slice(0, 70)}" → "${c.now.slice(0, 70)}"`).join(" · ").slice(0, 500)}`); }
+    // (an English film's lines: the asking words are English ones)
+    const asked: number[] = [];
+    if (langCode === "en") list = list.map((s, i) => { const q = s.caption ? questionsAsked(s.caption) : s.caption; if (q && q !== s.caption) { asked.push(i); return { ...s, caption: q }; } return s; });
+    if (asked.length) console.log(`[film] truth — a question said flat now ends in "?": shot${asked.length > 1 ? "s" : ""} ${asked.map((i) => i + 1).join(", ")}`);
+  }
   const castNotes = done.map((d) => d.castNote).filter((n): n is NonNullable<FilmTreatment["castFit"]> => !!n);
   const lineNotes = done.map((d) => d.lineNote).filter((n): n is NonNullable<FilmTreatment["lineFit"]> => !!n);
   // (what happened to the whole script: every part's count, and the last thing that went wrong)
@@ -1835,23 +1895,27 @@ export async function previewFilmTreatment(opts: {
   // Only a cast the WRITER invented: people the maker picked are drawn from their own photos (film-dialogue
   // keeps the written look of anybody with a cast photo out of every prompt), and their ages are the maker's.
   let ageNote: FilmTreatment["ageFit"];
-  if (storyFormat && !castPicked.length && cast && cast.length === 2) {
+  // (…and with the idea's own figure cast third — round 5's planFigureCast adds THE GUEST with no extra ask — the check holds the TWO:
+  //  two sisters written "in her fifties" and "in her twenties" were drawn as written once the cast had three. Round 5's repair;
+  //  a horror film with the switch on only — off, a cast of three is not checked, as before)
+  if (storyFormat && !castPicked.length && cast && (cast.length === 2 || (truthOn && cast.length > 2))) {
+    const two = cast.slice(0, 2);
     const spoken = list.map((s) => s.caption || "");
-    const problem = castAgeProblem({ idea: topic, cast, lines: spoken });
+    const problem = castAgeProblem({ idea: topic, cast: two, lines: spoken });
     if (problem) {
       let fixed: string[] | null = null;
       try {
-        const raw = await anthropicText(ageAsk(cast, problem), {
+        const raw = await anthropicText(ageAsk(two, problem), {
           model: "claude-sonnet-5", maxTokens: 600,
           jsonSchema: { name: "cast_ages", schema: { type: "object", properties: { cast: { type: "array", items: { type: "string" } } }, required: ["cast"], additionalProperties: false } },
         });
-        fixed = takeAgeFix(cast, (JSON.parse(raw) as { cast?: unknown }).cast, { idea: topic, lines: spoken });
+        fixed = takeAgeFix(two, (JSON.parse(raw) as { cast?: unknown }).cast, { idea: topic, lines: spoken });
       } catch (e) {
         console.error(`[film] the cast's ages could not be asked for again — put right here: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
       }
       const how: "rewritten" | "repaired" = fixed ? "rewritten" : "repaired";
-      const now = fixed || repairAges(cast, problem);
-      for (let i = 0; i < cast.length; i++) cast[i] = now[i];
+      const now = fixed || repairAges(two, problem);
+      for (let i = 0; i < two.length; i++) cast[i] = now[i];
       ageNote = { relation: problem.relation, was: problem.ages.map((a) => a.said), now: now.map((e) => ageOf(e)?.said || ""), how };
       console.log(`[film] the cast are ${AGE_RULES[problem.relation].says} but were written "${problem.ages[0].said}" and "${problem.ages[1].said}" — ${how}: "${ageNote.now.join('" and "')}"`);
     }

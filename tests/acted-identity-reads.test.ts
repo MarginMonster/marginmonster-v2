@@ -165,7 +165,8 @@ test("the engine: one switch; the calm face, every place's picture and every cut
   const readAt = eng.indexOf("await seenReads(abs(tryUrl), identityPairAsk(), [\"LEFT\", \"RIGHT\"])", mf);
   const breakAt = eng.indexOf("if (castOk && facesOk) break;", mf);
   assert.ok(mf > 0 && drawnAt > mf && readAt > drawnAt && readAt < breakAt, "read before the picture is taken");
-  assert.ok(eng.includes("const action = [idSay, placeAction, posture].filter(Boolean).join(\" \") || undefined;"));
+  // (…the moment as it was, with ACTED_FACTS_FIRST=off — tests/acted-picture-round2.test.ts)
+  assert.ok(eng.includes(": [idSay, placeAction, posture].filter(Boolean).join(\" \") || undefined;"));
   assert.ok(eng.includes("const idOn = !!idHeld[0] && !!idHeld[1];"), "only with both portraits read");
   assert.ok(eng.includes("if (castOk && facesOk && firstPlace?.url && !idOn) {"), "the look beside the first place only when the portraits cannot be read");
   assert.ok(eng.includes("console.log(`[film] held — ${locKey.slice(0, 40)}, try ${attempt + 1}: STILL not as their photos"));

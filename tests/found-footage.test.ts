@@ -239,7 +239,9 @@ test("the Archive's in-progress card expects a take to take about eight and a ha
   assert.ok(src.includes("if (n < 2) return TAKE_TYPICAL_SEC;"));
   assert.ok(src.includes("const [lo, hi] = footageFilmEta(o || { camera: cam, moments: Array.from({ length: n }, () => ({ when: \"\", line: \"\", seconds: momentSeconds(cam, undefined) })) });"));
   // …and an ACTED film's, since films run to five minutes, is film-length's own (fifty-two shots is hours, not 52 minutes)
-  assert.ok(src.includes("? Math.max(600, actedTypicalSec(typeof p.filmScenes === \"number\" ? p.filmScenes : 8))"));
+  // (…for an ACTED film only — a music video has its own range: round 5's repair, tests/acted-writer-round5-repair.test.ts)
+  assert.ok(src.includes("? Math.max(600, filmTypicalSec(p as Record<string, unknown>))"));
+  assert.ok(src.includes("const n = typeof p.filmScenes === \"number\" ? p.filmScenes : 8;") && src.includes("if (t.dialogue && !t.sung && !t.lipSyncSinger) return actedTypicalSec(n);"));
   assert.ok(src.includes("const actedTypicalSec = (shots: number): number => { const [lo, hi] = renderMinutes(\"acted\", shots); return Math.round(((lo + hi) / 2) * 60); };"));
 });
 

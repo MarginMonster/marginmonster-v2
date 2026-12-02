@@ -460,13 +460,15 @@ test("a long film says so in the Generate area: past twenty minutes, one calm li
   // RUN: who sees it
   const about = (way: "acted" | "narrated", n: number, o?: { moves?: boolean; per?: number; veo?: boolean }) => { const [lo, hi] = storyMinutes(way, n, o); return (lo + hi) / 2; };
   assert.deepEqual(storyMinutes("acted", 4), renderMinutes("acted", 4));
-  assert.ok(about("acted", 4) <= 20, "a short acted film: no line");
-  assert.ok(about("acted", 6) <= 20 && about("acted", 7) > 20, "from seven shots (about forty seconds) it is said");
-  assert.equal(waitSaid(about("acted", 7), enT), "25 min");
-  assert.equal(waitSaid(about("acted", 52), enT), "2 h 30 min");
+  // (the acted minutes measured again 2026-12-02 — film-length.ts → renderMinutes: 3 + 3.5 a shot to 8 + 6.2 a shot)
+  assert.ok(about("acted", 2) <= 20, "a two-shot acted film: no line");
+  assert.ok(about("acted", 2) <= 20 && about("acted", 3) > 20, "from three shots it is said — four shots are about twenty-five minutes");
+  assert.equal(waitSaid(about("acted", 4), enT), "25 min");
+  assert.equal(waitSaid(about("acted", 7), enT), "40 min");
+  assert.equal(waitSaid(about("acted", 52), enT), "4 h 20 min");
   assert.ok(about("narrated", maxShots("narrated")) <= 20, "a told story, even five minutes of it, is under twenty");
   // (Veo, never timed, kept the seventh slower the page has always said)
-  assert.deepEqual(storyMinutes("acted", 52, { veo: true }), [Math.round((132 * 8) / 7), Math.round((170 * 8) / 7)]);
+  assert.deepEqual(storyMinutes("acted", 52, { veo: true }), [Math.round((185 * 8) / 7), Math.round((330 * 8) / 7)]);
   assert.deepEqual(storyMinutes("narrated", 6, { veo: true }), renderMinutes("narrated", 6));
   // said as people say it, to the nearest five minutes
   assert.equal(waitSaid(44, enT), "45 min");

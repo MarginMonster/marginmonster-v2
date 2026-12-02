@@ -265,8 +265,8 @@ test("the writer: the review rides ACTED_GRAMMAR, the schema has its fields, the
   assert.ok(eng.includes("const promptFor = (scenes: number, camPlan: ReturnType<typeof planShots>, part: PartOf | \"plan\" | null): string => withReview(promptPaired(scenes, camPlan, part), reviewFor(part));"));
   // (…the idea's own animal said as "never a cast entry" only when the idea does not FEAR it — OWN_FIGURE makes a feared one the
   //  figure, with an entry: the repair pass, 2026-12-01)
-  // (…the names said whole, THE CLOCK and UNSEEN_VOICE — the sixth review, tests/acted-writer-words.test.ts)
-  assert.ok(eng.includes("return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true, nameForms, shots: filmShots, also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? \"\" : animal, clock(null), unseenVoice] });"));
+  // (…the names said whole, THE CLOCK and UNSEEN_VOICE — the sixth review, tests/acted-writer-words.test.ts; and round 5's truthSaid)
+  assert.ok(eng.includes("return reviewBrief({ size: storySize(filmShots), beats: grammar.beats, solo: twoOnly, horror: horrorFilm, ownFigure, names: true, nameForms, shots: filmShots, also: [horrorFilm && ownFigure && ideaAnimalFeared(topic) ? \"\" : animal, clock(null), unseenVoice, ...truthSaid(null)] });"));
   assert.ok(eng.includes("size: storySize(filmShots, { long: true })") && eng.includes("grammar.beats && twoOnly ? SOLO_PLAN : \"\"") && eng.includes("ownFigure ? FIGURE_PLAN : \"\""));
   assert.ok(eng.includes("const ownFigure = grammar.restraint && !actedThreat;"), "only when nobody picked a monster");
   assert.ok(eng.includes("feel: { type: \"string\" }, solo: { type: \"string\" }") && eng.includes("figure: { type: \"string\" },"));

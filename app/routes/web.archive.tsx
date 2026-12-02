@@ -79,6 +79,7 @@ import { posterOf } from "../lib/story-poster";
 import { lyricEtaMinutes } from "../lib/lyric-video";
 // (how long a long acted film and a found-footage film take, by their own estimates — both pure files)
 import { renderMinutes } from "../lib/film-length";
+import { sungFilmMinutes } from "../lib/film-length";
 import { cleanFootageOutline, footageFilmEta, momentSeconds } from "../lib/footage-film";
 import type { CameraLook } from "../lib/camera-dress";
 // (2026-11-24) …and every other video and track wears a cover in its family's style, made by the Archive itself
@@ -404,6 +405,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   /** An acted film's typical making time: the middle of its own range (film-length.ts → renderMinutes). Since films run
    *  to five minutes, fifty-two shots is two to three hours — a minute a shot said "taking longer" two hours early. */
   const actedTypicalSec = (shots: number): number => { const [lo, hi] = renderMinutes("acted", shots); return Math.round(((lo + hi) / 2) * 60); };
+  /** A FILM's: the acted range only for an ACTED film — the lane rule's own test (job-queue.server.ts): a music video, lip-synced
+   *  or sung, is none, and was counted down from the acted range (35 minutes for one measured at 11 min 46 s, once that range was
+   *  measured again on 2026-12-02). It has the Film page's own range: film-length.ts → sungFilmMinutes. (Round 5's repair.) */
+  const { filmTemplate } = await import("../lib/film-engine.server");
+  const filmTypicalSec = (p: Record<string, unknown>): number => {
+    const n = typeof p.filmScenes === "number" ? p.filmScenes : 8;
+    const t = filmTemplate(typeof p.filmTemplate === "string" ? p.filmTemplate : undefined);
+    if (t.dialogue && !t.sung && !t.lipSyncSinger) return actedTypicalSec(n);
+    const [lo, hi] = sungFilmMinutes(n, { lipSync: !!t.lipSyncSinger, sceneSec: typeof p.filmSceneSeconds === "number" ? p.filmSceneSeconds : undefined });
+    return Math.round(((lo + hi) / 2) * 60);
+  };
   /** A found-footage piece's: one moment is a take; a film of two or more, the middle of its own range. */
   const takeTypicalSec = (p: Record<string, unknown>): number => {
     const o = typeof p.takeOutline === "string" ? cleanFootageOutline(p.takeOutline) : null;
@@ -456,7 +468,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       //  asked for it over STILL pictures, the ladder's simple rung, which is the quick one)
       ? storyTypicalSeconds(typeof p.filmScenes === "number" ? p.filmScenes : 6, storyMotionOn(p.filmPictures))
       : (j.type === "GENERATE_VIDEO_AD" && p.contentType === "film")
-      ? Math.max(600, actedTypicalSec(typeof p.filmScenes === "number" ? p.filmScenes : 8))
+      ? Math.max(600, filmTypicalSec(p as Record<string, unknown>))
       : (j.type === "GENERATE_VIDEO_AD" && p.contentType === "commercial") ? COMMERCIAL_TYPICAL_SEC
       // A FOUND-FOOTAGE TAKE: its pictures, one long engine roll and its encodes — about eight and a half
       // minutes end to end (a house take rolled through the real server path: 506 s, 2026-11-24). At the

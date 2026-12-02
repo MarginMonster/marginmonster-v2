@@ -204,9 +204,13 @@ test("THE STILL RUNG: a told story over its still pictures is the cheapest — 1
 });
 
 test("how long it takes: acted shots one after another; a told story by the sum the page already counts down from", () => {
-  // ACTED: 2.5 to 3 minutes a shot (measured 2026-11-25), a little wider at the top
-  assert.deepEqual(renderMinutes("acted", 5), [15, 20]);
-  assert.deepEqual(renderMinutes("acted", 52), [132, 170]);
+  // ACTED: 3 + 3.5 a shot to 8 + 6.2 a shot (measured again 2026-12-02: thirteen shots took 49 to 80 minutes on today's engine)
+  assert.deepEqual(renderMinutes("acted", 5), [21, 39]);
+  assert.deepEqual(renderMinutes("acted", 13), [49, 89]);
+  assert.deepEqual(renderMinutes("acted", 4), [17, 33]);
+  assert.deepEqual(renderMinutes("acted", 52), [185, 330]);
+  // (never under a measured thirteen-shot film: 49 at the least, 80 at the most)
+  assert.ok(renderMinutes("acted", 13)[0] <= 49 && renderMinutes("acted", 13)[1] >= 80);
   const eng = read("app", "lib", "film-dialogue.server.ts");
   assert.ok(eng.includes("for (let i = clips.length; i < treatment.scenes.length; i++) {"), "one shot after another: each is seeded from the last frame of the one before");
   // NARRATED: never under what the page's own measured sum says, for any length it could be before today
@@ -514,10 +518,12 @@ test("A LONG FILM HOLDS ITS LANE: the worker does not start the next film beside
   // the ceiling after which a lane is given back (one render at a time: two at once restarted the server)
   const q = read("app", "lib", "job-queue.server.ts");
   assert.ok(q.includes("const RENDER_SLOT_MS = 70 * 60_000;"));
-  // a short film's own ceiling is under it (nothing changes); a five-minute one is well over it
+  // a short film's own ceiling is under it (nothing changes); a thirteen-shot one is over it now (measured 2026-12-02: up to
+  // 80 minutes — the 70-minute slot would have been given back mid-film), and a five-minute one well over it
   assert.ok(laneMinutes("acted", 6) * 60_000 <= 70 * 60_000);
-  assert.equal(laneMinutes("acted", 6), 35);
-  assert.equal(laneMinutes("acted", 52), 255);
+  assert.equal(laneMinutes("acted", 6), 68);
+  assert.equal(laneMinutes("acted", 13), 134);
+  assert.equal(laneMinutes("acted", 52), 495);
   for (let n = 1; n <= maxShots("acted"); n++) assert.ok(laneMinutes("acted", n) >= renderMinutes("acted", n)[1], `${n}`);
   // the slot is still reserved before the first await, and released only by its owner (tests/job-lanes.test.ts)…
   assert.ok(q.includes("const slot = slots[lane];\n  if (Date.now() < slot.until) return false;\n  const myToken = ++slot.token;\n  slot.until = Date.now() + RENDER_SLOT_MS;"));

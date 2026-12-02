@@ -47,7 +47,7 @@ const SCRIPT: FlowScene[] = [
 ];
 
 test("the board IS the script editor: mounted where the old one was, for the same films, once a script exists", () => {
-  assert.ok(page.includes("import { SceneBoard } from \"../components/film/SceneBoard\";"));
+  assert.ok(page.includes("import { SceneBoard, SKETCHES_DRAWN } from \"../components/film/SceneBoard\";"));
   assert.equal(count(ui, "<SceneBoard\n"), 1);
   // the same condition as the old editor (an acted story — the narrated one has its storyboard), with a script
   const at = ui.indexOf("<SceneBoard\n");
@@ -167,7 +167,8 @@ test("SKETCHES: one free intent — asked when a script arrives and when a place
   assert.ok(act.includes("return json({ sketches: places.length ? await sketchPlaces(places, sketchAspect(form.get(\"filmAspect\")), undefined, shop.id) : [] });"));
   assert.ok(!/spendTokens|enqueueJob/.test(act), "free, and nothing is made of the film");
   // the page: one debounced effect — on the places' WORDS (placesKey), not on every edit; 900ms after the last
-  const fx = between(ui, "  useEffect(() => {\n    if (!actedScript || sketchFetcher.state !== \"idle\") return;", "}, [placesKey, sketchFetcher.state, actedScript]);");
+  // (no sketch is asked for while SKETCHES_DRAWN is false — the owner, 2026-12-02: "Remove the scribble bullshit")
+  const fx = between(ui, "  useEffect(() => {\n    // (no pencil sketches since 2026-12-02 — the owner: \"Remove the scribble bullshit\"; SceneBoard → SKETCHES_DRAWN)\n    if (!SKETCHES_DRAWN || !actedScript || sketchFetcher.state !== \"idle\") return;", "}, [placesKey, sketchFetcher.state, actedScript]);");
   assert.ok(ui.includes("const placesKey = flow.map((l) => l.where).join(\"|\");"));
   assert.ok(fx.includes("const places = unsketched(placesForSketch(scriptNow.current?.scenes), sketchByWhere, sketchTried.current);"));
   assert.ok(fx.includes("places.forEach((p) => sketchTried.current.add(sketchKey(p.where)));"), "a failed sketch is not asked for again and again");

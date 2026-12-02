@@ -108,7 +108,8 @@ test("the engine: read once and kept, said to every place and every cut-in, look
   assert.ok(eng.includes("const firstPlace = hairSaid ? locOrder.filter((k) => k !== locKey).map((k) => masters[k]).find((m) => !!m?.url) : undefined;"));
   const look = eng.indexOf("lookSaysYes(await lookTwo(abs(tryUrl), abs(firstPlace.url), sameHairAsk([spkA, spkB])))", mf);
   assert.ok(look > drawnAt && look < eng.indexOf("if (castOk && facesOk) break;", mf), "looked at before the picture is taken");
-  assert.ok(eng.includes("if (!sameHair && !lastTry) continue;") && eng.includes("KEPT (the last try): LOOK at this place's picture"));
+  // (repair 2026-12-02, tests/acted-picture-round2-repair.test.ts: the try it sends back is marked, never the one kept first)
+  assert.ok(eng.includes("if (!sameHair && !lastTry) { tried.rejected = true; continue; }") && eng.includes("KEPT (the last try): LOOK at this place's picture"));
   // the cast-match look itself is inside masterFor's loop — it runs on every place's picture, not the first only
   const castLook = eng.indexOf("await castIsIn(abs(tryUrl), castLooks[firstName(sp)] || \"\", false)", mf);
   assert.ok(castLook > drawnAt && castLook < look);
@@ -125,7 +126,9 @@ test("the engine: read once and kept, said to every place and every cut-in, look
   assert.ok(eng.includes("const reactPicture: typeof reactPictureOf = (o) => `${reactPictureOf(o)}${wearNote(o.name)}`;"));
   // …and the single and the over-the-shoulder are looked at beside the place's picture, and drawn once more
   assert.ok(eng.includes("const ask = sameTopAsk({ name: who, side: sideFor(who) });") && eng.includes("const place = abs(master?.url);"));
-  assert.ok(eng.includes("if (pic && !drawn) pic = await topHeld(pic, speaker, \"single\", async () => { const p = await removeLetterbox(await soloAsk()); return p && (await onlyOneSeen(abs(p))) ? p : null; });"));
+  // (…a redraw with a second face at its edge has that edge cut off first — ACTED_EDGE_TRIM, tests/acted-picture-round2.test.ts;
+  //  edgeCut answers null with the switch off: as before)
+  assert.ok(eng.includes("if (pic && !drawn) pic = await topHeld(pic, speaker, \"single\", async () => { const p = await removeLetterbox(await soloAsk()); return p && (await onlyOneSeen(abs(p))) ? p : p ? await edgeCut(p) : null; });"));
   assert.ok(eng.includes("if (pic) pic = await topHeld(pic, speaker, \"over-the-shoulder shot\", overAsk);"));
   assert.ok(eng.includes("STILL another top — NOT KEPT: the shot is made without this cut-in"));
 });
