@@ -2781,7 +2781,9 @@ export type HeldRule = "R2" | "R3" | "R4" | "R5" | /** an unseen voice's words i
   | /** (`truth`) the idea's time never on a clock insert at the turn */ "CLOCK" | /** (`truth`) the idea's findable thing never in an insert */ "FOUND"
   | /** (`truth`) a horror film of INSERTS_FROM_SHOTS or more with fewer than two inserts */ "INSERTS" | /** (`truth`) a line that says the opposite of its own picture */ "DENIES"
   | /** (heldFaults' `once` — arriveOnceOn, round 6) somebody comes into the same place twice with no exit between (arrivesTwice) */ "ARRIVE"
-  | /** (`once`) two lines next to each other say the same words (saidTwice) */ "AGAIN";
+  | /** (`once`) two lines next to each other say the same words (saidTwice) */ "AGAIN"
+  | /** (`truth`, with placeWordsOn — round 6b) a shot whose words put them at another place's own things, set where they are not (placeFaults) */ "PLACE"
+  | /** (`truth`, with clockStoryOn — round 6b) a clock reads the idea's time and a line after it says the time is still coming (hoursFaults) */ "HOURS";
 /** `ask`: (round 5) what the one rewrite is told of it, in full — said as it is by heldAsk */
 export type HeldFault = { rule: HeldRule; shots: number[]; why: string; ask?: string };
 export type HeldScene = { visual?: string | null; caption?: string | null; where?: string | null; beat?: string | null; solo?: unknown; thing?: string | null; tone?: string | null; /** (round 5: what a clock insert reads — truthFaults' CLOCK) */ reads?: string | null };
@@ -2841,6 +2843,10 @@ export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefin
   }
   if (o.truth) out.push(...truthFaults(s, { idea: o.truth.idea, turn: o.truth.turn, figure: fig }));
   if (o.once) out.push(...onceFaults(s, o.once.people));
+  // (round 6b — with `truth`: a shot set where its words do not put them, and a clock a line after it contradicts. Each behind its
+  //  own switch: ACTED_PLACE_WORDS=off, ACTED_CLOCK_STORY=off — not checked, as before)
+  if (o.truth && placeWordsOn()) out.push(...placeFaults(s));
+  if (o.truth && clockStoryOn()) out.push(...hoursFaults(s, { idea: o.truth.idea, turn: o.truth.turn }));
   return out;
 }
 /** Which of the threat's places the ending is moved to: the one the film was in last before its last two shots (where it set
@@ -2970,6 +2976,9 @@ export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: un
     // (round 6 — an arrival made twice, the same words said twice: each its own region, last; a shot of the ending too, taken on
     //  top of it — onceFaults)
     ...(["ARRIVE", "AGAIN"] as const).map((r) => ({ rules: rules.filter((x) => x === r), at: o.faults.filter((f) => f.rule === r).flatMap((f) => f.shots) })),
+    // (round 6b — a shot set where its words do not put them, a line that says the time is still coming after a clock has shown
+    //  it: each its own region, never a shot of the ending — placeFaults, hoursFaults)
+    ...(["PLACE", "HOURS"] as const).map((r) => ({ rules: rules.filter((x) => x === r), at: o.faults.filter((f) => f.rule === r).flatMap((f) => f.shots).filter((i) => !ending.has(i)) })),
   ].filter((g) => g.rules.length && g.at.length);
   const apply = (at: ReadonlySet<number>): T[] => scenes.map((s, i) => (at.has(i) ? made.get(i)! : s));
   const fails = (s: T[]): Set<HeldRule> => new Set(o.check(s).map((f) => f.rule));
@@ -3414,8 +3423,17 @@ const CLOCK_HEAD = /^(?:clocks?|watch(?:es)?|wristwatch(?:es)?|timepieces?|faces
 const clockThing = (thing: unknown): boolean => { const t = one(thing); if (!CLOCKLIKE.test(t)) return false; const h = thingHead(t); return !h || CLOCK_HEAD.test(h); };
 /** THE CLOCK AT THE TURN READS THE IDEA'S TIME (the seventh film's station clock had no "reads", and was drawn at 2:28): the last
  *  clock insert at or before the turn, three shots back at most, reads it exactly; a clock insert before the turn that reads
- *  later is a minute before it, one after the turn that reads earlier a minute after it. `changed`: by shot (0-based). */
-export function clockAtTurn<T extends { beat?: string | null; thing?: string | null; reads?: string | null; visual?: string | null }>(scenes: ReadonlyArray<T>, o: { idea: unknown; turn: number }): { scenes: T[]; changed: number[] } {
+ *  later is a minute before it, one after the turn that reads earlier a minute after it. `changed`: by shot (0-based).
+ *  (ROUND 6b — ACTED_CLOCK_STORY, clockStoryOn: the clock agrees with the story. "The Pillow's Cold Note" showed the same station
+ *  clock at 2:30 in shot 4 — BEFORE the turn — and again in shot 7, "its red digits changed since last shown", with "It's almost
+ *  half past" said between them. When a clock comes just AFTER the turn (the shot after it, or — round 6b's repair — the one after
+ *  that) and one came before it, and a line between them says the time is still coming, or it is the same clock (the same place)
+ *  reading the idea's time again and no line between them says it IS that time, the LATER one is the
+ *  turn's: it reads the idea's time, and the one before reads earlier — what a line after it says the time is ("It's 2:15"), else
+ *  five minutes before when a line says it is nearly come ("almost half past" → 2:25), else a quarter of an hour before. Any
+ *  clock before the turn's that reads the idea's time or later reads earlier the same way; a clock shown again after it reads
+ *  later than the one before it. Off: exactly as round 5 left it.) */
+export function clockAtTurn<T extends { beat?: string | null; thing?: string | null; reads?: string | null; visual?: string | null }>(scenes: ReadonlyArray<T>, o: { idea: unknown; turn: number; env?: Record<string, string | undefined> }): { scenes: T[]; changed: number[] } {
   const t = ideaTime(o.idea);
   const out = scenes.slice();
   const changed: number[] = [];
@@ -3438,8 +3456,19 @@ export function clockAtTurn<T extends { beat?: string | null; thing?: string | n
   };
   let at = -1;
   for (let i = Math.min(o.turn, out.length - 1); i >= Math.max(0, o.turn - 3); i--) if (isClock(out[i])) { at = i; break; }
+  // (round 6b: the clock just after the turn is the turn's, when the story says the one before came too early — clockStoryOn)
+  const story = clockStoryOn(o.env);
+  let before = -1;
+  // (the repair of round 6b: the first clock one OR two shots after the turn — "almost half past", the turn, her walk in, room
+  //  nine's clock at 2:30 — truthFaults' CLOCK takes it there too, with the switch on)
+  const post = story ? ([o.turn + 1, o.turn + 2].find((i) => i < out.length && isClock(out[i])) ?? -1) : -1;
+  if (story && at >= 0 && post >= 0 && clockTooEarly(out, { idea: o.idea, pre: at, post })) { before = at; at = post; }
   if (at >= 0) set(at, clockReads(t));
   const by = (d: number): { h: number; m: number } => { const k = (((kt + d) % 720) + 720) % 720; return { h: Math.floor(k / 60) || 12, m: k % 60 }; };
+  if (story) {
+    clockStory(out, { idea: o.idea, turn: o.turn, at, before, set: (i, x) => set(i, clockReads(x)), by });
+    return { scenes: out, changed };
+  }
   out.forEach((s, i) => {
     if (i === at || !isClock(s)) return;
     const r = timesIn(readsOf(s.reads))[0];
@@ -3545,7 +3574,8 @@ function truthFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { idea: 
   if (n >= INSERTS_FROM_SHOTS && t && turn >= 0 && turn < n) {
     const want = clockReads(t);
     const isClock = (i: number): boolean => insert(i) && clockThing(s[i]?.thing);
-    const ok = s.some((_, i) => isClock(i) && i <= turn + 1 && (readsOf(s[i]?.reads) === want || (!readsOf(s[i]?.reads) && i >= turn - 3 && i <= turn)));
+    // (round 6b's repair: with ACTED_CLOCK_STORY on, clockAtTurn may make the clock two shots after the turn the turn's — it shows it)
+    const ok = s.some((_, i) => isClock(i) && i <= turn + (clockStoryOn() ? 2 : 1) && (readsOf(s[i]?.reads) === want || (!readsOf(s[i]?.reads) && i >= turn - 3 && i <= turn)));
     if (!ok) {
       const tries = [turn - 1, turn - 2, turn].filter((i) => canInsert(i) && !used.has(i));
       const k = tries.find((i) => !spoken(i)) ?? tries[0];
@@ -3615,8 +3645,15 @@ function truthFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { idea: 
  *  bottom of the stairs" — an insert is a close shot of a THING, nobody in the frame, and the figure stays far and dark): such a
  *  shot — its thing the film's figure, or a person by a figure word (acted-staging.ts → figureIn) — becomes a "hold" of the two,
  *  still, looking toward where it is, the figure far from them in the dark there; a "react" of the first of them when a hold is
- *  beside it. Never the last shot (the ending's own). `people`: the film's people, read as each place's two by who speaks there. */
-export function personInserts<T extends HeldScene & { secs?: number | null; who?: ReadonlyArray<string | null | undefined> | null; reads?: string | null }>(scenes: ReadonlyArray<T>, o: { figure?: string | null; people: ReadonlyArray<string | null | undefined>; /** (round 5's repair) the film's cast lines: a figure with one of its own is described there, so beside a hold its insert may be a react; with none, its insert's words are its only look, and it stays a hold */ cast?: ReadonlyArray<string | null | undefined> | null }): { scenes: T[]; changed: number[] } {
+ *  beside it. Never the last shot (the ending's own). `people`: the film's people, read as each place's two by who speaks there.
+ *  (ROUND 6b — ACTED_PLACE_WORDS, placeWordsOn: FIRST, every shot is set where its own words put them — placeByWords: after a shot
+ *  that takes them in at a place's own door, the shots whose words have them at that place's own things are set there, and one
+ *  of the two alone follows them in. It runs here because this is the first of the script's free fixes film-engine.server.ts
+ *  calls — before the held check and again before the beats are tidied — so it needs no wiring of its own. `placed`: the shots
+ *  it moved (0-based), not counted in `changed`. Off: the script's places as written.) */
+export function personInserts<T extends HeldScene & { secs?: number | null; who?: ReadonlyArray<string | null | undefined> | null; reads?: string | null }>(given: ReadonlyArray<T>, o: { figure?: string | null; people: ReadonlyArray<string | null | undefined>; /** (round 5's repair) the film's cast lines: a figure with one of its own is described there, so beside a hold its insert may be a react; with none, its insert's words are its only look, and it stays a hold */ cast?: ReadonlyArray<string | null | undefined> | null; env?: Record<string, string | undefined> }): { scenes: T[]; changed: number[]; placed?: number[] } {
+  const placedBy = placeWordsOn(o.env) ? placeByWords(given, { people: o.people, env: o.env }) : null;
+  const scenes: ReadonlyArray<T> = placedBy ? placedBy.scenes : given;
   const out = scenes.slice();
   const changed: number[] = [];
   const fig = noFigure(o.figure) ? "" : one(o.figure);
@@ -3680,7 +3717,7 @@ export function personInserts<T extends HeldScene & { secs?: number | null; who?
       : { ...rest, caption: "", beat: "hold", secs: 6, visual: `${stand}, looking toward ${place || "the dark"}: ${far}.` }) as unknown as T;
     changed.push(i);
   });
-  return { scenes: out, changed };
+  return placedBy && placedBy.moved.length ? { scenes: out, changed, placed: placedBy.moved.map((m) => m.at) } : { scenes: out, changed };
 }
 /** (what of the figure IS the figure, seen close: "the girl's FACE", "the goat's yellow EYE" — never her footprints or her shoe) */
 const FIGURE_PART = /^(?:face|faces|eye|eyes|hand|hands|head|feet|foot|leg|legs|arm|arms|finger|fingers|mouth|smile|teeth|lips|hair|skin|neck|back|shoulder|shoulders|silhouette|shadow|outline|breath)$/i;
@@ -4087,4 +4124,371 @@ function onceFaults(s: ReadonlyArray<HeldScene | null | undefined>, people: Read
     out.push({ rule: "AGAIN", shots: [d.again], why, ask: `· THE SAME WORDS TWICE — ${why}: the second line says nothing new. REWRITE shot ${d.again + 1}'s line — the same speaker, about as long (wherever this rewrite puts it) — so that it moves the moment on, in words of its own: what is said next, never "${noQuotes(d.words).slice(0, 60)}" again and nothing else shot ${d.first + 1}'s line already said.` });
   }
   return out;
+}
+
+/* ═══════════════════ ROUND 6b — WHERE ITS WORDS PUT THEM, AND A CLOCK THAT AGREES WITH THE STORY (2026-12-02) ═══════════════════
+ * "The Pillow's Cold Note" — the live writer's script on build 6a782d57, written through the customer's Horror room (the writer
+ * lab's live-after2/nurse-13e.json). The engine's hold asked nothing of it and the lab's grader passed it; watched as a viewer, it
+ * has two faults the film would show:
+ *   F1 · THE WRONG PLACE — its scene "VALENTINA ALONE: … she steps into room nine to find the bed empty, the blanket flat and cold
+ *        … She lifts the pillow" was set in the CORRIDOR. Shot 6 pushes open the door marked nine; shot 8, "Valentina stands in the
+ *        doorway staring at the flat, cold blanket", and shot 9's insert, "lifts the pillow and pulls out a folded note", would be
+ *        drawn in the corridor, and shot 10 jumps to "beside the empty bed in room nine". So, in code with no ask (placeByWords —
+ *        run inside personInserts, the first of the script's free fixes film-engine.server.ts already calls): after a shot that
+ *        takes them in at a place's own door, the shots whose words have them at that place's OWN things — its bed, the bed's
+ *        pillow and blanket — are set there. The shot at the door stays where it is, and so does every look in from outside
+ *        ("through the open door they see…" is the sighting) and a thing of the place they left (the station's clock). The one of
+ *        the two alone there is alone THERE: the "solo" marks left behind go, so the stretch the engine films alone (soloRunOf —
+ *        its first marked shot opens it, and it never crosses a place) is the one in that room, the other arriving after it,
+ *        never standing in it before he comes in. A shot whose words still put them at another place's things, with no way in
+ *        before it, goes back in the ONE rewrite (heldFaults' PLACE).
+ *   F2 · THE CLOCK DISAGREES WITH THE STORY — the idea's time is 2:30; shot 4's station clock read 2:30 BEFORE the turn, then "it's
+ *        almost time to round" and "It's almost half past" were said, and shot 7 showed the same clock, "its red digits changed
+ *        since last shown" — at 2:30 again. clockAtTurn now makes the later clock the turn's (2:30) and the earlier one read what
+ *        the story says (2:25: "almost half past"); a clock shown again reads later than before. A clock that reads the time while
+ *        a line after it still says it is coming, with no later clock to take the time, goes back in the ONE rewrite (HOURS).
+ * Pure (tests/acted-writer-round6b.test.ts). ACTED_PLACE_WORDS=off and ACTED_CLOCK_STORY=off: as before, byte for byte. */
+
+/** THE SWITCH for F1: ACTED_PLACE_WORDS=off — no shot is moved (placeByWords) and heldFaults holds no PLACE. */
+export const placeWordsOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_PLACE_WORDS);
+/** THE SWITCH for F2: ACTED_CLOCK_STORY=off — clockAtTurn as round 5 left it, and heldFaults holds no HOURS. */
+export const clockStoryOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CLOCK_STORY);
+
+/* ---- F1 · THE PLACE ITS WORDS PUT THEM IN ---- */
+
+/** What belongs to a room and stays in it — never a door, a wall, a floor, a window or a light: every place has those. Singular. */
+const PLACE_FIXTURE = /^(?:bed|cot|crib|cradle|gurney|stretcher|wheelchair|corner|closet|wardrobe|cupboard|cabinet|shelf|shelve|desk|counter|station|chair|armchair|sofa|couch|bench|table|sink|bathtub|bath|tub|shower|toilet|mirror|fireplace|hearth|furnace|boiler|staircase|stairwell|stair|banister|altar|pew|nightstand|dresser|bookcase|bunk|console|switchboard|monitor|machine|pillow|blanket|sheet|bedsheet|mattress|cover|duvet|quilt|bedclothe|bedrail|headboard|bedside|bedframe|linen)$/;
+/** …and the bed's own: a hand at the pillow is where the bed is */
+export const BED_OWN: readonly string[] = ["pillow", "blanket", "sheet", "bedsheet", "mattress", "cover", "duvet", "quilt", "bedclothe", "bedrail", "headboard", "bedside", "bedframe", "linen"];
+/** (the words that open a thing's name, and those that end it) */
+const NP_OPEN = new Set(["the", "a", "an", "her", "his", "their", "its", "one", "that", "this", "each", "every"]);
+const NP_CLOSE = new Set([...THING_ENDS, "of", "and", "or", "but", "where", "when", "is", "are", "was", "were", "has", "have", "had", "who", "which"]);
+const singularOf = (w: string): string => (/(?:ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2) : /ss$/.test(w) ? w : /s$/.test(w) ? w.slice(0, -1) : w);
+/** THE FIXTURES THESE WORDS NAME AS THINGS — "the flat, cold blanket", "the nurses' station", "her dark corner" — never a word with
+ *  no "the" or "her" before it ("The Old Patient In Bed Nine" is her name; "covers her mouth" is a deed). Singular, in order. */
+export function fixturesNamed(text: unknown): string[] {
+  const toks = one(text).toLowerCase().match(/[\p{L}\p{N}'’-]+|[.;:!?]/gu) || [];
+  const out: string[] = [];
+  for (let i = 0; i < toks.length; i++) {
+    if (!NP_OPEN.has(toks[i])) continue;
+    for (let k = i + 1; k <= i + 4 && k < toks.length; k++) {
+      const w = toks[k];
+      if (/^[.;:!?]$/.test(w) || NP_OPEN.has(w) || NP_CLOSE.has(w)) break;
+      const s = singularOf(w.replace(/['’]s?$/, ""));
+      if (PLACE_FIXTURE.test(s) && !out.includes(s)) out.push(s);
+    }
+  }
+  return out;
+}
+/** A PLACE AS ITS WHERE NAMES IT — "room nine, a dim hospital room with one bed, …" → its name "room nine" (the words before the
+ *  first comma, past "the inside of", up to where they say where it is: "the corridor OUTSIDE room nine" is a corridor), its noun
+ *  "room", its number "nine"; and the fixtures the whole WHERE names (bed, corner). */
+export type PlaceNamed = { label: string; name: string; noun: string; id: string; fixtures: string[] };
+export function placeNamed(label: unknown): PlaceNamed {
+  const l = noQuotes(one(label));
+  const head = (l.split(/[,;:—–(]/)[0] || "").trim().toLowerCase()
+    .replace(/^(?:the\s+)?(?:inside|interior)\s+of\s+/, "")
+    .replace(/\s+(?:at|in|on|of|outside|inside|by|near|beside|behind|under|above|below|with|beyond|off|along|from|down|up|across|over|past|where|that|which)\s[\s\S]*$/, "")
+    .replace(/^(?:(?:the|a|an|this|that|same|one)\s+)+/, "").trim();
+  const words = head.split(/\s+/).filter(Boolean);
+  const last = words[words.length - 1] || "";
+  const id = words.length > 1 && (/^\d{1,3}$/.test(last) || NUMBER_WORDS.includes(last)) ? last : "";
+  const noun = id ? words[words.length - 2] : singularOf(last.replace(/['’]s?$/, ""));
+  return { label: one(label), name: id ? `${noun} ${id}` : head, noun, id, fixtures: fixturesNamed(l) };
+}
+/** (a number said as a word or as digits: "nine" or "9") */
+const idSaid = (id: string): string => { const k = NUMBER_WORDS.indexOf(id); return /^\d+$/.test(id) ? (NUMBER_WORDS[Number(id)] ? `${id}|${NUMBER_WORDS[Number(id)]}` : id) : k >= 0 ? `${escRe(id)}|${k}` : escRe(id); };
+/** the place by its name, as words say it: "room nine" ("room 9", "room number nine"); one with no number, "the basement" */
+const placeNameRe = (p: PlaceNamed): string => (p.id
+  ? `(?:the\\s+)?${escRe(p.noun)}\\s+(?:number\\s+)?(?:${idSaid(p.id)})(?![\\p{L}\\p{N}])`
+  : `(?:the|a|an|her|his|their)\\s+(?:[\\p{L}'’-]+\\s+){0,2}?${escRe(p.noun)}(?:s|es)?(?![\\p{L}\\p{N}])`);
+/** (…said as an owner it is not where they are: "waits in room nine's doorway" is at its threshold, in the corridor — the repair
+ *  of round 6b) */
+const NOT_POSSESSIVE = "(?![’']s(?![\\p{L}]))";
+/** …and its own door: "the door marked nine", "the door of room nine", "room nine's door", "the basement door" */
+const placeDoorRe = (p: PlaceNamed): string => (p.id
+  ? `(?:(?:the|a|its)\\s+(?:[\\p{L}'’-]+\\s+){0,2}?door\\s+(?:(?:marked|numbered|labell?ed|of|to|for|into)\\s+)?(?:${escRe(p.noun)}\\s+)?(?:number\\s+)?(?:${idSaid(p.id)})|(?:the\\s+)?${escRe(p.noun)}\\s+(?:${idSaid(p.id)})['’]s\\s+(?:[\\p{L}'’-]+\\s+)?door)(?![\\p{L}\\p{N}])`
+  : `(?:(?:the|a|its)\\s+(?:[\\p{L}'’-]+\\s+)?${escRe(p.noun)}\\s+door|(?:the|a)\\s+door\\s+(?:of|to|into)\\s+(?:the\\s+)?(?:[\\p{L}'’-]+\\s+){0,2}?${escRe(p.noun)})(?![\\p{L}\\p{N}])`);
+const GOES = "(?:steps?|stepping|stepped|walks?|walking|walked|goes|going|went|slips?|slipping|slipped|heads?|heading|headed|moves?|moving|moved|creeps?|creeping|crept|edges?|edging|edged|comes?|coming|came|hurries|hurrying|hurried|rushes|rushing|rushed|runs?|running|ran|ducks?|ducking|ducked|tiptoes?|tiptoeing|tiptoed|ventures?|venturing|ventured|strides?|striding|strode|pushes|pushing|pushed)\\s+(?:(?:back|alone|quickly|slowly|cautiously|carefully|inside)\\s+){0,2}";
+const OPENS = "(?:push(?:es|ing|ed)?|eas(?:es|ing|ed|e)|open(?:s|ing|ed)?|swing(?:s|ing)?|swung|nudg(?:es|ing|ed|e)|shoulder(?:s|ing|ed)?|unlock(?:s|ing|ed)?|crack(?:s|ing|ed)?)\\s+(?:open\\s+)?";
+/** DO THESE WORDS TAKE SOMEBODY IN — at that place's own door, or by its name? "pushing open the door marked nine", "steps into
+ *  room nine", "enters the basement": the way in. That shot is at the threshold, and stays where it is set. */
+export function goesInto(visual: unknown, p: PlaceNamed): boolean {
+  const v = one(visual);
+  if (!v || !p.noun) return false;
+  return new RegExp(`(?<![\\p{L}])(?:${GOES}(?:in|into|inside)\\s+|(?:enters?|entering|entered)\\s+)${placeNameRe(p)}`, "iu").test(v)
+    || new RegExp(`(?<![\\p{L}])(?:${OPENS}|${GOES}through\\s+)${placeDoorRe(p)}`, "iu").test(v);
+}
+/** A LOOK IN FROM WHERE THEY STAND — never them inside it: "through the open door they see…", "toward room nine", "from the
+ *  doorway", "down the corridor", "peers in". */
+const LOOKS_IN = /(?<![\p{L}])(?:through\s+(?:[\p{L}'’-]+\s+){0,3}?(?:door|doorway|window|glass|gap|crack|opening|pane|curtain)s?|(?:from|across|down|along)\s+(?:the|her|his|their)\s+(?:[\p{L}'’-]+\s+){0,2}?(?:doorway|threshold|corridor|hall|hallway|ward|landing)|toward|towards|(?:peers?|peering|peeks?|peeking|looks?|looking|glances?|glancing|gazes?|gazing)\s+(?:in|into|inside|through))(?![\p{L}])/iu;
+/** (once they are inside, no look keeps a shot outside — the repair of round 6b: "Hearing Jamal's call FROM THE CORRIDOR, she
+ *  turns TOWARD the door" is a shot in the room; only the place they left's own things, the other's shot, or a step out do) */
+/** somebody steps back out — what comes after is not inside */
+const STEPS_OUT = /(?<![\p{L}])(?:(?:steps?|stepping|backs?|backing|walks?|walking|hurries|hurrying|rushes|rushing|stumbles?|stumbling|comes?|coming|goes|going|runs?|running|retreats?|retreating)\s+(?:back\s+)?out|leaves|leaving|exits?|exiting)(?![\p{L}])/iu;
+/** (a name only CALLED for is not there: "she calls out for Jamal" — nor one only HEARD, the repair of round 6b: "Hearing Jamal's
+ *  distant call from the corridor", "Jamal's voice") */
+const calledFor = (visual: string, name: string): boolean => new RegExp(`(?:calls?|calling|called|shouts?|shouting|yells?|yelling|cries|crying|hears?|hearing|heard)\\b[^.;]{0,25}${escRe(name)}|${escRe(name)}['’]s\\s+(?:[\\p{L}-]+\\s+){0,2}?(?:call|calls|voice|shout|shouts|cry|cries|footsteps)(?![\\p{L}])`, "iu").test(visual);
+export type PlaceMove = { at: number; to: string; from: string; door: number; why: string };
+/** A SHOT IS SET WHERE ITS WORDS PUT THEM. For each place the film goes to next (B, straight after a run of shots set in A): when a
+ *  shot of that run takes somebody in at B's own door or by B's name (goesInto — "pushing open the door marked nine"), the shots
+ *  after it whose own words (the VISUAL, and an insert's THING) have them at B's OWN things — what B's WHERE and B's own shots
+ *  name and A's WHERE does not (its bed, its corner), and the bed's own pillow, blanket and sheet — or "in room nine", are set in
+ *  B, from the first of them on; so is a shot after that first one that names none of A's own things, when it is known who went in
+ *  alone (the "solo" marks of the shots with B's things; with none, the one the way in names, or its speaker). Never moved: the shot
+ *  at the door (unless its own words already have them at B's things); a look in from where they stand before the first (the
+ *  sighting); a shot whose words name A's own things (the station's clock); anything from a shot that has somebody step back out;
+ *  a shot of the other's. When the one alone is back at A's own things in a shot of their own with no step out ("hurries back to
+ *  the nurses' station"), nothing of that run moves (PLACE asks). When a shot of the one alone, marked "solo", went in, that one's
+ *  marks on the shots left in A go (`unsolo`): the stretch the engine films alone (soloRunOf — its FIRST marked shot opens it, and
+ *  it never crosses a place) is then the one in B, where the other arrives after it. `moved`: each shot moved, where from and to,
+ *  the shot at the door, and the thing that put it there ("" — nothing of A's, after one that did). (Round 6b's repair: the rules
+ *  after "Never moved" as they now stand.) ACTED_PLACE_WORDS=off: the script as it came. */
+export function placeByWords<T extends HeldScene>(scenes: ReadonlyArray<T>, o: { people?: ReadonlyArray<string | null | undefined> | null; env?: Record<string, string | undefined> } = {}): { scenes: T[]; moved: PlaceMove[]; unsolo: number[] } {
+  const out = scenes.slice();
+  const moved: PlaceMove[] = [];
+  const unsolo: number[] = [];
+  const n = scenes.length;
+  if (!placeWordsOn(o.env) || n < 3) return { scenes: out, moved, unsolo };
+  const wh = placesOf(scenes);
+  const runs: Array<{ from: number; to: number; key: string }> = [];
+  wh.forEach((k, i) => { const r = runs[runs.length - 1]; if (r && r.key === k) r.to = i; else runs.push({ from: i, to: i, key: k }); });
+  const label = (k: string): string => one(scenes[wh.indexOf(k)]?.where);
+  const visual = (i: number): string => one(scenes[i]?.visual);
+  const words = (i: number): string => `${visual(i)} ${one(scenes[i]?.thing)}`;
+  const speaker = (i: number): string => nameKey((/^\s*([^:]{1,40}):/.exec(one(scenes[i]?.caption)) || [])[1]);
+  const people = [...(o.people || []).map((p) => one(p)), ...scenes.map((s) => (/^\s*([^:]{1,40}):/.exec(one(s?.caption)) || [])[1] || "")].filter((p, x, a) => !!nameKey(p) && a.findIndex((q) => nameKey(q) === nameKey(p)) === x);
+  for (let r = 0; r + 1 < runs.length; r++) {
+    const A = runs[r], B = runs[r + 1];
+    if (!A.key || !B.key) continue;
+    const pa = placeNamed(label(A.key)), pb = placeNamed(label(B.key));
+    if (!pb.noun || (pa.noun === pb.noun && pa.id === pb.id)) continue;
+    // (the way in: the last shot of the run that takes them in at B's door — what comes after a shot that has them step back out
+    //  is not inside, below)
+    let door = -1;
+    for (let i = A.from; i <= A.to; i++) if (goesInto(visual(i), pb)) door = i;
+    if (door < 0 || door >= A.to) continue;
+    // (B's own things: its WHERE's and what its own shots name — never a look from them — less what A's WHERE has too)
+    const aLabel = new Set(fixturesNamed(pa.label));
+    const bOwn = new Set([...pb.fixtures, ...shots(0, n).filter((i) => wh[i] === B.key && !LOOKS_IN.test(visual(i))).flatMap((i) => fixturesNamed(words(i)))]);
+    const bThings = [...bOwn].filter((x) => !aLabel.has(x));
+    if (bThings.includes("bed")) bThings.push(...BED_OWN.filter((x) => !aLabel.has(x) && !bThings.includes(x)));
+    // (A's own things: its WHERE's, and what its shots up to the door name, that are not B's)
+    const aThings = [...new Set([...aLabel, ...shots(A.from, door + 1).flatMap((i) => fixturesNamed(words(i)))])].filter((x) => !bOwn.has(x) && !(bThings.includes("bed") && BED_OWN.includes(x)));
+    const named = (i: number, things: ReadonlyArray<string>): string => fixturesNamed(words(i)).find((x) => things.includes(x)) || "";
+    const ofA = (i: number): boolean => !!named(i, aThings) || (!!pa.noun && new RegExp(`(?<![\\p{L}])(?:the|this|that)\\s+(?:[\\p{L}'’-]+\\s+){0,2}?${escRe(pa.noun)}(?:s|es)?(?![\\p{L}])`, "iu").test(words(i)));
+    const inB = (i: number): string => (LOOKS_IN.test(visual(i)) || ofA(i) ? "" : named(i, bThings) || (new RegExp(`(?<![\\p{L}])(?:in|inside)\\s+${placeNameRe(pb)}${NOT_POSSESSIVE}`, "iu").test(words(i)) ? pb.name : ""));
+    let first = -1;
+    // (the repair of round 6b: a way in whose own words already have them at B's things — "steps into room nine and finds bed nine
+    //  empty, its sheets flat" — is inside, and goes in with the rest)
+    for (let i = inB(door) ? door : door + 1; i <= A.to && !STEPS_OUT.test(visual(i)); i++) if (inB(i)) { first = i; break; }
+    if (first < 0) continue;
+    // (whose stretch it is: the one the shots with B's things are marked "solo" for — and then a shot of the other's stays. The
+    //  repair: nothing marked — the one the way in takes in, when its words name one, else the one who speaks in it)
+    const marks = new Set(shots(first, A.to + 1).filter((i) => !!inB(i)).map((i) => nameKey(scenes[i]?.solo)).filter(Boolean));
+    const inDoor = people.filter((p) => namedIn(p, visual(door)) && !calledFor(visual(door), p));
+    const alone = marks.size === 1 ? [...marks][0] : marks.size ? "" : inDoor.length === 1 ? nameKey(inDoor[0]) : !inDoor.length ? speaker(door) : "";
+    const otherHere = (i: number): boolean => !!alone && ((!!speaker(i) && speaker(i) !== alone) || people.some((p) => nameKey(p) !== alone && namedIn(p, visual(i)) && !calledFor(visual(i), p)));
+    const insertAt = (i: number): boolean => one(scenes[i]?.beat).toLowerCase() === "insert";
+    // (the repair: once inside, a shot goes in unless it names the place they left's own THINGS, is the other's, or has a step
+    //  out — "from the corridor", "toward the corridor" is where they hear or look FROM; with nobody known to be alone, only a shot
+    //  whose own words have them at B's things goes. And the one alone back at A's own things in a shot of their own, with no
+    //  step "out" — "hurries back to the nurses' station" — makes nothing certain: nothing of this run moves, PLACE asks)
+    const go: number[] = [];
+    let back = false;
+    for (let i = first; i <= A.to && !STEPS_OUT.test(visual(i)); i++) {
+      if (!!alone && !insertAt(i) && !!named(i, aThings) && !otherHere(i)) { back = true; break; }
+      if (inB(i) || (!!alone && !named(i, aThings) && !otherHere(i))) go.push(i);
+    }
+    if (back) continue;
+    for (const i of go) {
+      out[i] = { ...out[i], where: label(B.key) };
+      moved.push({ at: i, to: label(B.key), from: label(A.key), door, why: inB(i) });
+    }
+    // (the repair: the marks left behind go only when a shot of the one alone, with them in it — not an insert — went in: else the
+    //  stretch there would be an insert, or nothing, and the walk to the door would be filmed with the two)
+    if (alone && go.some((i) => !insertAt(i) && nameKey(scenes[i]?.solo) === alone)) for (let i = A.from; i <= A.to; i++) {
+      if (go.includes(i) || nameKey(out[i]?.solo) !== alone) continue;
+      const { solo: _solo, ...rest } = out[i] as T & { solo?: unknown };
+      out[i] = rest as unknown as T;
+      unsolo.push(i);
+    }
+  }
+  return { scenes: out, moved, unsolo };
+}
+/** a hand or a body AT a thing — never a look */
+const TOUCHES = "(?:lift(?:s|ing|ed)?|pull(?:s|ing|ed)?(?:\\s+(?:out|back|up|aside))?|touch(?:es|ing|ed)?|smooth(?:s|ing|ed)?|press(?:es|ing|ed)?|grip(?:s|ping|ped)?|pat(?:s|ting|ted)?|straighten(?:s|ing|ed)?|tuck(?:s|ing|ed)?|strip(?:s|ping|ped)?|fold(?:s|ing|ed)?\\s+back|turn(?:s|ing|ed)?\\s+down|feel(?:s|ing)?|felt|(?:reach(?:es|ing|ed)?|slid(?:es|ing|e)?\\s+(?:her|his|their|a)\\s+hand)\\s+(?:under|beneath|into|across|over|for)|(?:sits?|sitting|sat|lies|lying|lay|kneels?|kneeling|knelt|crouch(?:es|ing|ed)?|perch(?:es|ing|ed)?|leans?|leaning|leaned|bends?|bending|bent|stands?|standing|stood|climbs?|climbing|climbed)\\s+(?:down\\s+)?(?:on|onto|beside|by|at|over|next\\s+to|against|in))";
+/** (somebody IN a place by its name: "stands alone in room nine") */
+const STAYS_IN = "(?:stands?|standing|stood|waits?|waiting|sits?|sitting|sat|kneels?|kneeling|knelt|freezes?|freezing|froze|stops?|stopping|stopped|is|are|alone|already|still)\\s+(?:(?:alone|already|still|now|back)\\s+)?(?:in|inside)\\s+";
+/** THE THING OF ANOTHER PLACE THESE WORDS HAVE SOMEBODY AT — "lifts the pillow", "kneels beside the bed" — its word; "" none. */
+function touchesThing(words: string, things: ReadonlyArray<string>): string {
+  if (!things.length) return "";
+  const m = new RegExp(`(?<![\\p{L}])${TOUCHES}\\s+(?:the|a|an|her|his|their|its)\\s+(?:[\\p{L}\\p{N}'’-]+,?\\s+){0,3}?(${things.map((x) => `${escRe(x)}(?:s|es)?`).join("|")})(?![\\p{L}])`, "iu").exec(words);
+  return m ? singularOf(m[1].toLowerCase()) : "";
+}
+/** PLACE — what heldFaults holds with `truth` (placeWordsOn): once placeByWords has set what it can where it belongs, a shot — never
+ *  one of the last two (R4 holds where the ending is), never an insert — set in one place whose own words have somebody AT another place's own
+ *  things (its bed, when that place's WHERE names one and this one's does not, and the bed's own: "lifts the pillow", "kneels beside
+ *  the bed") or IN it by name ("stands alone in room nine" — never "in room nine's doorway"); never a look in from where they stand,
+ *  nor the shot at its door. Its ask: make what it shows
+ *  happen where it is set — the one rewrite keeps every WHERE. */
+export function placeFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { env?: Record<string, string | undefined> } = {}): HeldFault[] {
+  const n = s.length;
+  if (!placeWordsOn(o.env) || n < 3) return [];
+  const fixed = placeByWords(s.map((x) => x || {}), { env: o.env }).scenes;
+  const wh = placesOf(fixed);
+  const keys = wh.filter((k, i) => !!k && wh.indexOf(k) === i);
+  if (keys.length < 2) return [];
+  const said = new Map(keys.map((k) => [k, placeNamed(fixed[wh.indexOf(k)]?.where)] as const));
+  const hits: Array<{ i: number; a: PlaceNamed; b: PlaceNamed; at: string }> = [];
+  for (let i = 0; i < n - 2; i++) {
+    const a = said.get(wh[i]);
+    const v = one(fixed[i]?.visual), w = `${v} ${one(fixed[i]?.thing)}`;
+    // (never an insert: nobody is in it, and the one rewrite can neither move it nor change its thing — takeHeld keeps an insert
+    //  before the ending as it was unless the answer is the same insert)
+    if (!a || LOOKS_IN.test(v) || one(fixed[i]?.beat).toLowerCase() === "insert") continue;
+    for (const k of keys) {
+      const b = said.get(k)!;
+      if (k === wh[i] || !b.noun || (a.noun === b.noun && a.id === b.id) || goesInto(v, b)) continue;
+      // (the repair of round 6b: only the other place's BED and the bed's own things — never a corner, a chair, shelves: every
+      //  place has those, and "Jamal leans in the corner by the supply cart" in the corridor went back for a paid rewrite)
+      const things = b.fixtures.includes("bed") && !a.fixtures.includes("bed") ? ["bed", ...BED_OWN.filter((x) => !a.fixtures.includes(x))] : [];
+      const at = touchesThing(w, things) || (new RegExp(`(?<![\\p{L}])${STAYS_IN}${placeNameRe(b)}${NOT_POSSESSIVE}`, "iu").test(w) ? b.name : "");
+      if (at) { hits.push({ i, a, b, at }); break; }
+    }
+  }
+  if (!hits.length) return [];
+  const why = hits.map((h) => `shot ${h.i + 1} is set in "${h.a.name}", and its words have them ${h.at === h.b.name ? `in "${h.b.name}"` : `at the ${h.at} of "${h.b.name}"`}`).join("; ");
+  return [{ rule: "PLACE", shots: hits.map((h) => h.i), why, ask: `· A SHOT IS NOT WHERE ITS WORDS PUT THEM — ${why}. A shot's picture is drawn in the place it is SET in: REWRITE ${hits.length > 1 ? "each such shot" : "that shot"} so that what it shows happens there — from where they stand, what belongs to another place is only SEEN, through its open door, far off, never touched, sat on or lifted; or the shot shows something of its own place instead. It keeps its WHERE and its speaker, and its line stays about as long.` }];
+}
+
+/* ---- F2 · THE CLOCK AGREES WITH THE STORY ---- */
+
+type ClockScene = { beat?: string | null; thing?: string | null; reads?: string | null; visual?: string | null };
+const captionOf = (s: unknown): string => lineOfCaption((s as { caption?: unknown } | null | undefined)?.caption);
+/** (the time is still coming: "almost", "nearly", "not yet" — before the time itself) */
+const NOT_YET = /(?<![\p{L}])(?:almost|nearly|not yet|just before|close to|coming up on|nearing|approaching|getting on for)\s+/giu;
+/** DOES THIS LINE SAY THE IDEA'S TIME IS STILL COMING — "It's almost half past" (an idea at half past), "nearly two-thirty", "not
+ *  yet 2:30"; `loose`, also "it's almost time". */
+export function timeNotYet(line: unknown, idea: unknown, o: { loose?: boolean } = {}): boolean {
+  const t = ideaTime(idea);
+  const l = one(line);
+  if (!t || !l) return false;
+  for (const m of l.matchAll(NOT_YET)) {
+    const after = l.slice((m.index ?? 0) + m[0].length).replace(/^(?:it['’]?s\s+|the\s+)/i, "");
+    const x = timesIn(after)[0];
+    // (a whole time said there is that time alone — the repair of round 6b: "almost half past THREE" is no 2:30 still coming)
+    if (x && x.at === 0) { if (nightKey(x) === nightKey(t)) return true; continue; }
+    if (t.m === 30 && /^half\s+past(?![\p{L}])/iu.test(after)) return true;
+    if (t.m === 15 && /^(?:a\s+)?quarter\s+past(?![\p{L}])/iu.test(after)) return true;
+    if (t.m === 45 && /^(?:a\s+)?quarter\s+(?:to|till)(?![\p{L}])/iu.test(after)) return true;
+    if (o.loose && /^time(?![\p{L}])/iu.test(after)) return true;
+  }
+  return false;
+}
+/** (the same clock, shown again: the same words, or the same key word — "the station clock", "a digital wall clock behind it" — IN
+ *  THE SAME PLACE: the repair of round 6b — the station clock and room nine's wall clock are both "clock", and two clocks) */
+const sameClock = (s: ReadonlyArray<ClockScene | null | undefined>, i: number, j: number): boolean => {
+  const a = s[i]?.thing, b = s[j]?.thing;
+  const ka = thingKey(a); if (ka && ka === thingKey(b)) return true;
+  const ha = thingHead(a); if (!ha || ha !== thingHead(b)) return false;
+  const wh = placesOf(s as ReadonlyArray<HeldScene | null | undefined>);
+  return !wh[i] || !wh[j] || wh[i] === wh[j];
+};
+/** (a clock whose own words say it STOPPED is never read later when shown again — "still frozen at 2:30, not one digit changed") */
+const CLOCK_STOPPED = /(?<![\p{L}])(?:stopp(?:ed|s)|frozen|freez(?:es|ing)|stuck|dead|still\s+(?:reads?|at|on|shows?|says?)|hasn['’]?t\s+moved|not\s+(?:one|a)\s+(?:digit|second|minute))(?![\p{L}])/iu;
+const clockStopped = (x: ClockScene | null | undefined): boolean => CLOCK_STOPPED.test(`${one(x?.visual)} ${one(x?.thing)}`);
+/** (a line that says it IS the idea's time now — "Half past two, right on time", "It's 2:30" — never "almost": the repair of round 6b) */
+function saysTimeNow(line: string, idea: unknown): boolean {
+  const t = ideaTime(idea);
+  if (!t || !line) return false;
+  return timesIn(line).some((x) => nightKey(x) === nightKey(t) && (x.at === 0 || TIME_NOW.test(line.slice(Math.max(0, x.at - 24), x.at))) && !/(?:almost|nearly)\s+$/i.test(line.slice(Math.max(0, x.at - 12), x.at)));
+}
+/** (clockAtTurn) IS THE CLOCK BEFORE THE TURN TOO EARLY TO BE THE TURN'S, with another clock just after it (`post`)? When a line
+ *  between them says the time is still coming ("It's almost half past", "it's almost time"), or the later one is the SAME clock
+ *  and already reads the idea's time — the writer put the time on it: the same thing shown twice reads differently, later. Never
+ *  when a line between them says it IS the idea's time ("Half past two, right on time"): then the one before was right. */
+function clockTooEarly(s: ReadonlyArray<ClockScene | null | undefined>, o: { idea: unknown; pre: number; post: number }): boolean {
+  const t = ideaTime(o.idea);
+  if (!t) return false;
+  for (let j = o.pre + 1; j < o.post; j++) if (timeNotYet(captionOf(s[j]), o.idea, { loose: true })) return true;
+  for (let j = o.pre + 1; j < o.post; j++) if (saysTimeNow(captionOf(s[j]), o.idea)) return false;
+  const r = timesIn(readsOf(s[o.post]?.reads))[0];
+  return !!r && nightKey(r) === nightKey(t) && sameClock(s, o.pre, o.post);
+}
+/** (clockStory) WHAT A CLOCK BEFORE THE TURN READS, in minutes of the night: the time a line after it (before `until`) says it is
+ *  NOW, when that is before the idea's ("It's 2:15"); else five minutes before the idea's when a line there says it is nearly come
+ *  ("It's almost half past", "it's almost time"); else a quarter of an hour before. After `floor` (an earlier clock's reading),
+ *  and before the idea's time. */
+function earlierKey(s: ReadonlyArray<ClockScene | null | undefined>, o: { idea: unknown; i: number; until: number; floor: number | null }): number {
+  const kt = nightKey(ideaTime(o.idea)!);
+  let said: number | null = null, near = false;
+  for (let j = o.i + 1; j < Math.min(o.until, s.length); j++) {
+    const l = captionOf(s[j]);
+    const x = timesIn(l).find((y) => nightKey(y) < kt && TIME_NOW.test(l.slice(Math.max(0, y.at - 24), y.at)));
+    // (the repair of round 6b: "It's ALMOST 2:20" is not 2:20 yet — the clock reads a couple of minutes before it)
+    if (x && said === null) said = nightKey(x) - (/(?:almost|nearly)\s+$/i.test(l.slice(Math.max(0, x.at - 12), x.at)) ? 2 : 0);
+    if (timeNotYet(l, o.idea, { loose: true })) near = true;
+  }
+  let k = said !== null ? said : near ? kt - 5 : kt - 15;
+  if (o.floor !== null && k <= o.floor) k = o.floor + 1;
+  return Math.min(k, kt - 1);
+}
+/** (clockAtTurn, with clockStoryOn) EVERY OTHER CLOCK, IN THE STORY'S ORDER — `at`: the turn's clock, which reads the idea's time
+ *  (-1: none); `before`: the clock it was taken from. Before the turn's clock (with none, up to the turn): one that reads the
+ *  idea's time or later — or `before`, reading nothing earlier — reads what the story says (earlierKey); one shown again reads
+ *  later than before it. After it: one that reads earlier than the idea's time reads a minute after it (round 5), and one shown
+ *  again reads later than the one before it — a minute. */
+function clockStory(s: ReadonlyArray<ClockScene | null | undefined>, o: { idea: unknown; turn: number; at: number; before: number; set: (i: number, x: { h: number; m: number }) => void; by: (d: number) => { h: number; m: number } }): void {
+  const t = ideaTime(o.idea);
+  if (!t) return;
+  const kt = nightKey(t);
+  const isClock = (i: number): boolean => one(s[i]?.beat).toLowerCase() === "insert" && clockThing(s[i]?.thing);
+  const readKey = (i: number): number | null => { const r = timesIn(readsOf(s[i]?.reads))[0]; return r ? nightKey(r) : null; };
+  const edge = o.at >= 0 ? o.at : o.turn + 0.5;
+  let prev: { key: number; i: number } | null = null;
+  for (let i = 0; i < s.length; i++) {
+    if (!isClock(i)) continue;
+    const k = readKey(i);
+    // (…a clock the story has STOPPED is not "shown again, later" — the repair of round 6b)
+    const again = !!prev && sameClock(s, prev.i, i) && !clockStopped(s[i]);
+    if (i !== o.at && i < edge) {
+      if ((k !== null && k >= kt) || (i === o.before && k === null)) o.set(i, o.by(earlierKey(s, { idea: o.idea, i, until: o.at >= 0 ? o.at : o.turn + 1, floor: prev ? prev.key : null }) - kt));
+      else if (k !== null && again && prev && k <= prev.key && prev.key + 1 < kt) o.set(i, o.by(prev.key + 1 - kt));
+    } else if (i !== o.at && k !== null) {
+      let to: number | null = k < kt ? kt + 1 : null;
+      if (again && prev && (to ?? k) <= prev.key) to = prev.key + 1;
+      if (to !== null) o.set(i, o.by(to - kt));
+    }
+    const now = readKey(i);
+    if (now !== null) prev = { key: now, i };
+  }
+}
+/** HOURS — what heldFaults holds with `truth` (clockStoryOn): a clock insert that reads the idea's time or later, and a line after it
+ *  — up to the shot after the turn, before the next clock, never one of the last two shots — that still says the time is coming
+ *  ("It's almost half past", "nearly two-thirty"). clockAtTurn reads such a clock earlier when a clock just after the turn can show
+ *  the time instead; this is the case it could not mend: the line is rewritten to agree. */
+export function hoursFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { idea: unknown; turn?: number; env?: Record<string, string | undefined> }): HeldFault[] {
+  const t = ideaTime(o.idea);
+  const turn = Number.isFinite(Number(o.turn)) ? Math.round(Number(o.turn)) : -1;
+  const n = s.length;
+  if (!clockStoryOn(o.env) || !t || turn < 0) return [];
+  const kt = nightKey(t);
+  const isClock = (i: number): boolean => i >= 0 && i < n && one(s[i]?.beat).toLowerCase() === "insert" && clockThing(s[i]?.thing);
+  const asked: number[] = [], said: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = isClock(i) ? timesIn(readsOf(s[i]?.reads))[0] : undefined;
+    if (!r || nightKey(r) < kt) continue;
+    for (let j = i + 1; j <= Math.min(turn + 1, n - 3) && !isClock(j); j++) {
+      const l = lineOfCaption(s[j]?.caption);
+      if (l && timeNotYet(l, o.idea) && !asked.includes(j)) { asked.push(j); said.push(`shot ${i + 1}'s clock reads ${clockReads(r)}, and shot ${j + 1}'s line says it is not that time yet ("${noQuotes(l).slice(0, 60)}")`); }
+    }
+  }
+  if (!asked.length) return [];
+  const why = said.join("; ");
+  return [{ rule: "HOURS", shots: asked, why, ask: `· THE CLOCK AND THE LINES DISAGREE — ${why}. Once a clock has shown the time, no line says it is still coming: REWRITE ${asked.length > 1 ? "each such line" : "that line"} so it agrees with the clock — by then it IS ${clockReads(t)} — the same speaker, about as long. Its VISUAL stays as it is.` }];
+}
+/** THE CLOCK INSERTS OF A SCRIPT — an "insert" whose thing is a clock or a watch (round 5's clockThing). 0-based. */
+export function clockInserts(scenes: ReadonlyArray<ClockScene | null | undefined>): number[] {
+  return scenes.map((s, i) => (one(s?.beat).toLowerCase() === "insert" && clockThing(s?.thing) ? i : -1)).filter((i) => i >= 0);
 }
