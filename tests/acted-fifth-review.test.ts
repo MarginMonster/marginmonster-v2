@@ -79,7 +79,8 @@ test("A repaired: a shot one of the two is alone in never names the other — no
   // (…its words are the shot's own — clipWords: eventAt(i), less the sighted one where its start picture does not show them,
   //  round 6: tests/acted-round6-picture.test.ts)
   assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(absentOut(clipWords)) : clipWords;"));
-  assert.ok(eng.includes("const clipWords = heldFig && heldShown === false ? withoutFigure(eventAt(i), heldFig.who) : eventAt(i);"));
+  // (round 12's repair: …or a sighting not used because she could not be seen — sightUnseen)
+  assert.ok(eng.includes("const clipWords = heldFig && heldShown === false ? withoutFigure(eventAt(i), heldFig.who) : sightUnseen ? withoutFigure(eventAt(i), sightUnseen) : eventAt(i);"));
   assert.ok(eng.includes("moment: beatOf(first) === \"insert\" ? \"\" : withoutAbsent(first?.visual, run.other)"));
   assert.ok(eng.includes("now: absentOut(scene.visual) })") && eng.includes("feeling: absentOut(scene.visual) });") && eng.includes("event: absentOut(scene.visual) });") && eng.includes("visual: absentOut(scene.visual), reads: scene.reads,"));
   assert.ok(eng.includes("other: soloName ? \"\" : [spkA, spkB].find((n) => !!n && nameTok(n) !== nameTok(who)) || \"\""));

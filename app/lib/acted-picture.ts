@@ -714,6 +714,31 @@ export function propNote(prop: string, look: string): string {
  * smiles" was said). Nothing named what a line like that invites: the half-laugh of somebody scared. A spoken shot whose
  * feeling may not smile, in a horror film or on a frightened feel, is told so in one short sentence, with the delivery the
  * prompt builder never drops. `ACTED_NO_GRIN=off`: not said. */
+/* ---- ROUND 12 · WHERE THE DOOR IS (the ninth film's sighting — acted-staging.ts → sightEyes) ----
+ * The sighting was an edit of the station as the hold left it, whose only door stood at the far LEFT edge; told the patient was
+ * "through a door ALREADY in the photo" and that both heads had turned "toward it … faces in view", the editor built a NEW door
+ * straight between their heads. The door's side is read ONCE off that picture (one image, one word back) and the two are told it is
+ * there. A door in the middle, behind the people, or none: "" — they are told only "to ONE SIDE". ACTED_SIGHT_EYES=off: not read. */
+export const DOOR_SIDE_ASK = "Look at this film frame. Is there a DOOR or a DOORWAY in it, open or shut? Answer with ONE word: LEFT if the most clearly visible one is in the left third of the picture, RIGHT if it is in the right third, MIDDLE if it is in the middle third or straight behind the people, NONE if there is no door at all.";
+export function parseDoorSide(text: unknown): "left" | "right" | "middle" | "" {
+  const t = String(text ?? "").trim().toUpperCase();
+  // (the repair: MIDDLE is said as it is — acted-staging.ts → sightEyes "middle"; "" only for NONE or no read)
+  return /^\W*LEFT\b/.test(t) ? "left" : /^\W*RIGHT\b/.test(t) ? "right" : /^\W*MIDDLE\b/.test(t) ? "middle" : "";
+}
+/* ---- THE REPAIR OF ROUND 12 · CAN SHE BE SEEN (ACTED_SIGHT_SEEN — acted-grammar.ts → sightSeenOn) ----
+ * The review of round 12 on the ninth film's base frame: a posed sighting puts her lying, small and far, through a door at the
+ * frame's edge — and nothing checked that she could be seen; the clip then told Kling she was there, and told of a figure the
+ * still does not show, the engine draws one (round 6's own lesson). A sighting drawn with its own pose is READ once (one image,
+ * one word back); NO → drawn once more; NO again → not used: the shot is made from its place's picture, and its clip is never
+ * told of the one it would have shown (withoutFigure). A read that does not come is no verdict: the picture is kept. */
+export function sightSeenAsk(kind: "lying" | "seated"): string {
+  return `Look at this film frame. Far off in it — beyond the people in front, or through a door — is there a person ${kind === "lying" ? "LYING in a bed" : "SITTING"} that a viewer would notice at a glance (a head, a face, a body)? Answer with ONE word: YES or NO.`;
+}
+/** true YES, false NO, null no read */
+export function parseSightSeen(text: unknown): boolean | null {
+  const t = String(text ?? "").trim().toUpperCase();
+  return /^\W*YES\b/.test(t) ? true : /^\W*NO\b/.test(t) ? false : null;
+}
 export const noGrinOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_NO_GRIN);
 export const NO_GRIN = "No smirk and no nervous laugh: the corners of the mouth stay down the whole shot, even on the last word.";
 /** Is it said? Only where the shot's feeling may not smile (acted-grammar.ts → feelingOf `smile`), in a horror film or on a

@@ -38,6 +38,8 @@ import { HEARD_FIRST_SECONDS, heardIn, sceneEvent } from "./acted-staging.ts";
 import { ROLE_AS_THING_WORDS } from "./acted-staging.ts";
 // (round 6's repair: whose words restyle whose hair, clause by clause — the figure named by two of its name's words)
 import { figureNamedIn } from "./acted-staging.ts";
+// (round 12: the sighting's own pose — acted-staging.ts → sightPose; sightAsk, below)
+import { sightPose, type SightPose } from "./acted-staging.ts";
 import { estimateSpeakSeconds } from "./speech-meter.ts";
 
 /** THE ONE SWITCH. ACTED_GRAMMAR=off: every acted film is written and made exactly as it was on 2026-11-30. */
@@ -231,13 +233,20 @@ export function cutShotSeconds(scenes: ReadonlyArray<BeatScene | null | undefine
 export function fitBeats(secs: ReadonlyArray<number>, scenes: ReadonlyArray<BeatScene | null | undefined>, target?: number): number[] {
   const out = secs.slice();
   const kinds = scenes.map((s) => beatOf(s));
+  // (ROUND 12 — THE OPENING HOLD IS NEVER PADDED — openHoldOn, below: shot 1's hold runs what it was written, OPEN_HOLD_MOST at
+  //  most, and the fill passes it by)
+  // (…THE REPAIR: nor is any other hold — the review found the freed seconds moved into the next hold: 13f's last hold before the
+  //  reveal went 9 → 12 s, 13c's wordless sighting hold 8 → 10. The slack goes to the close-ups, moves and inserts, or the film
+  //  runs short.)
+  const opening = kinds[0] === "hold" && openHoldOn();
+  if (opening && out[0] > OPEN_HOLD_MOST) out[0] = OPEN_HOLD_MOST;
   const want = Math.floor(target && target > 0 ? target : scenes.length * BEAT_SHOT_SECONDS);
   const cut = cutShotSeconds(scenes);
   let left = want - scenes.reduce((a, _s, i) => a + (kinds[i] ? out[i] || 0 : cut[i]), 0);
   const order: Beat[] = ["hold", "react", "move", "insert"];
   while (left >= 0.5) {
     let gave = false;
-    for (const k of order) for (let i = 0; i < out.length && left >= 0.5; i++) if (kinds[i] === k && out[i] > 0 && out[i] < BEAT_SECONDS[k].max) { out[i]++; left--; gave = true; }
+    for (const k of order) for (let i = 0; i < out.length && left >= 0.5; i++) if (kinds[i] === k && !(opening && k === "hold") && out[i] > 0 && out[i] < BEAT_SECONDS[k].max) { out[i]++; left--; gave = true; }
     if (!gave) break;
   }
   while (left <= -0.5) {
@@ -1367,8 +1376,14 @@ export function heldFace(name: unknown, f: { feel: string; smile: boolean; joke?
  *  the sentence before it already says this one does not smile (acted-staging.ts → faceNote, a horror film) — "no grin"
  *  is then not said twice (item E). A feeling of FEAR is capped as the smile is (item J): the eyes a little wider, and
  *  never the open-mouthed grimace the fifth film's MEI gave for "There's someone standing there". */
-export function heldClip(name: unknown, f: { feel: string; smile: boolean; joke?: boolean }, o: { noSmileSaid?: boolean } = {}): string {
+export function heldClip(name: unknown, f: { feel: string; smile: boolean; joke?: boolean }, o: { noSmileSaid?: boolean; /** ROUND 12 — ALONE, ACTED INWARD (soloInward; ACTED_SOLO_INWARD): no bad face named — Kling O3 has no negative prompt, so "a gaping mouth, a gasp" beside the line is a word for one; the positive sentence after it says the mouth. Unset: as before */ inward?: boolean } = {}): string {
   const n = noQuotes(one(name)) || "The speaker";
+  if (o.inward) {
+    // (…and a feeling's own smiling words are not said beside it either: "unnerved, half-amused disbelief" is "unnerved")
+    const feel = f.feel.split(/\s*,\s*/).filter((p) => p && !MAY_SMILE.test(p)).join(", ");
+    // (the repair: "the breath held" beside a spoken line is the cue for the very gasp this was for — nobody speaks holding it)
+    return `${n}'s face is UNDERPLAYED${feel ? ` (${feel})` : ""}: ${feelsFear(f) ? "the eyes a little wider, the voice kept quiet and even" : "in the eyes and the set of the mouth"} — never blank.`;
+  }
   const cap = !f.smile && o.noSmileSaid ? "" : `${smileCap(f, true)}, `;
   return feelsFear(f)
     ? `${n}'s face is UNDERPLAYED${f.feel ? ` (${f.feel})` : ""}: the eyes a little wider — ${cap}never a gaping mouth, a gasp or a scream face.`
@@ -1754,16 +1769,19 @@ export function soloRunOf(o: { pair: ReadonlyArray<string | null | undefined>; p
  *  the room" the picture of the two has them in; `gone` — the hands empty, the thing nowhere in the picture, not found yet. The
  *  eighth film's stretch was drawn from shot 10's picture — "holding the note out", seated — and opened, in shot 6, on her
  *  sitting with the note that is found in shot 8. Neither given: the words as before, byte for byte.) */
-export function soloRunPicture(o: { name: string; absent: string; side?: "left" | "right" | "" | null; moment?: string | null; faceRef?: boolean; face?: string | null; notes?: string | null; gone?: ReadonlyArray<string> | null; stands?: boolean }): string {
+export function soloRunPicture(o: { name: string; absent: string; side?: "left" | "right" | "" | null; moment?: string | null; faceRef?: boolean; face?: string | null; notes?: string | null; gone?: ReadonlyArray<string> | null; stands?: boolean; /** ROUND 12 — WHAT THE FIRST MOMENT HAS THEM LOOK AT (inwardLook; ACTED_SOLO_FACES), with `stands`: they stand at its side, turned toward it — never facing the camera with it behind them (the ninth film's stretch stood her facing us, the empty bed at her back). Unset: as before */ faces?: string | null }): string {
   const n = one(o.name) || "the one who is here", x = one(o.absent) || "the other one";
-  const moment = noQuotes(clipEvent(o.moment, 170)).replace(/[\s.!?;,]+$/, "");
+  const faces = noQuotes(one(o.faces)).replace(/[\s.!?;,]+$/, "");
+  // (ROUND 12's repair: standing at the side of what they look at, the picture is never told the arrival — "steps into room nine
+  //  and stops short" beside it drew a startled freeze, the first frame of the take: arrivalOut)
+  const moment = noQuotes(clipEvent(faces && o.stands ? arrivalOut(o.moment) : o.moment, 170)).replace(/[\s.!?;,]+$/, "");
   const gone = (o.gone || []).map((g) => noQuotes(one(g))).filter(Boolean);
   const changed = !!o.stands || gone.length > 0;
   const list = gone.length > 1 ? `${gone.slice(0, -1).join(", ")} or ${gone[gone.length - 1]}` : gone[0] || "";
   return [
     `Reference image 1 is a frame of a film, with two people in it. Make THIS EXACT PICTURE again — the same room, its furniture and things in the same places, the same light, colour grade, lens and framing — with ONE change: ${x} is NOT in it. The room where ${x} stood is simply the room: the wall, the floor and the furniture that were behind ${x}, carried on naturally — no figure, no shadow, no outline and no blur where ${x} was.`,
     o.stands
-      ? `ONLY ${n} is here${o.side ? ` — the one on the ${o.side} side of reference image 1` : ""}: the same person, in exactly the same clothes and hair, the face clearly seen — but ${n} has JUST WALKED IN: STANDING upright on both feet, a step inside the room, never sitting, crouching or leaning; any chair in the room stands empty${moment ? `. At this moment: ${moment}` : ""}.`
+      ? `ONLY ${n} is here${o.side ? ` — the one on the ${o.side} side of reference image 1` : ""}: the same person, in exactly the same clothes and hair, the face clearly seen — but ${n} has JUST WALKED IN: STANDING upright on both feet, ${faces ? `at the side of ${faces}, turned toward it, three-quarters to us, the eyes on it — never facing the camera with it behind; never` : "a step inside the room, never"} sitting, crouching or leaning; any chair in the room stands empty${moment ? `. At this moment: ${moment}` : ""}.`
       : `ONLY ${n} is here${o.side ? ` — the one on the ${o.side} side of reference image 1` : ""}: the same person, in exactly the same clothes and hair, in the same part of the room, the face clearly seen${moment ? `. At this moment: ${moment}` : ""}.`,
     gone.length ? `${n}'s hands are EMPTY, and there is NO ${list.replace(/^the /, "").replace(/, the /g, ", ").replace(/ or the /, " or ")} anywhere in this picture — not in a hand, on a lap, on the bed or on any surface: at this moment it has not been found yet.` : "",
     o.faceRef ? `Reference image 2 is ${n}'s own photo: the same face, exactly — with the face of this moment.` : "",
@@ -5585,4 +5603,263 @@ export function posterCalmCast<T extends { name?: string | null; faceUrl?: strin
     const u = c && Object.prototype.hasOwnProperty.call(calm, one(c.name)) ? one(calm[one(c.name)]) : "";
     return u ? { ...c, faceUrl: u } : c;
   });
+}
+
+/* ═══════════════════ ROUND 12 — THE NINTH FILM ("The Corner Before Nine", live 0fc95fcf, 2026-12-02) ═══════════════════
+ * Made through the app as a customer; the best film yet, and four faults a viewer feels (scratchpad ninth-film/diag/PLAN.md):
+ *   1 · THE SIGHTING — the patient STOOD facing the lens through the door ("She hasn't moved an inch…"), and the two looked at
+ *       each other, a door built between their heads: ACTED_SIGHT_POSE, ACTED_SIGHT_EYES (acted-staging.ts → sightPose,
+ *       sightEyes, sightingBehindPicture; sightAsk below).
+ *   2 · THE GRIN AND THE GASP — alone in room nine she gasped open-mouthed and grinned "What is this?" to the lens:
+ *       ACTED_SOLO_INWARD (soloInward, heldClip `inward`, arrivalOut) and ACTED_SOLO_FACES (soloRunPicture `faces`).
+ *   3 · THE POSTURE JUMP — the stretch stood her up; the room's picture of the two sat her in a chair, and the arrival cut to
+ *       it: ACTED_RUN_POSTURE (runStands, RUN_STANDS). (ACTED_ARRIVAL_CARRY — seeding the arrival from the stretch's last frame
+ *       — is NOT built: the plan marks it unproven, for a later round.)
+ *   4 · THE OPENING HOLD — 12 s of two people staring, nothing done, nothing heard, afraid before anything happened:
+ *       ACTED_OPEN_HOLD (fitBeats — OPEN_HOLD_MOST; openHoldNotes) and ACTED_OPEN_CALM (its clip's calm face and one thing done).
+ * Every switch =off: every word, picture and length as before (tests/horror-golden.json unchanged with them off). */
+
+/** THE SWITCHES. ACTED_SIGHT_POSE=off — the sighting's figure as before (no pose, its whole portrait); ACTED_SIGHT_EYES: "on" (the
+ *  default), "behind" (a wordless sighting from behind the two), "off" (SIGHT_TURN, as before). */
+export const sightPoseOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_SIGHT_POSE);
+export const sightEyesMode = (env?: Record<string, string | undefined>): "on" | "behind" | "off" => {
+  const v = one(envOf(env).ACTED_SIGHT_EYES).toLowerCase();
+  return v === "off" ? "off" : v === "behind" ? "behind" : "on";
+};
+/** THE REPAIR'S SWITCH — CAN SHE BE SEEN (acted-picture.ts → sightSeenAsk): a sighting drawn with its own pose is read once, drawn
+ *  once more on a NO, and not used on a second NO (its clip never told of the one it would have shown). Only with ACTED_SIGHT_POSE
+ *  (no pose, nothing to read). ACTED_SIGHT_SEEN=off: no read — the picture as it came. */
+export const sightSeenOn = (env?: Record<string, string | undefined>): boolean => sightPoseOn(env) && !switchOff(envOf(env).ACTED_SIGHT_SEEN);
+/** Its picture's HEAD AND SHOULDERS — the top 30% of a full-length portrait (an ffmpeg crop, no model): a bust cannot be pasted
+ *  in standing. Only of a portrait this film DREW of its figure (head to feet), never a cast photo or a creature. */
+export const FIGURE_BUST_CROP = "crop=iw:ih*0.3:0:0";
+/** WHAT A SIGHTING IS ASKED WITH (the engine and the probes the same way): the options sightingPicture is given (`opts` — spread
+ *  beside keepPlace), its pose, whether its second picture is the bust (`bust`: a lying or seated pose, a figure's drawn portrait),
+ *  and whether it is drawn from behind the two (`behind`: ACTED_SIGHT_EYES=behind on a WORDLESS sighting only — a spoken one keeps
+ *  "on": its speaker's mouth must be seen). Both switches off: {} — the ask as before. */
+export function sightAsk(o: { words: unknown; who: unknown; entry?: unknown; spoken?: boolean; refKind?: "creature" | "figure" | "scene" | null; /** the figure's portrait was DRAWN by this film AND cut to the figure (the figure-box read worked — film-dialogue.server.ts → Threat `cut`): only then is its top the head and shoulders */ drawnPortrait?: boolean; doorSide?: "left" | "right" | "middle" | "" | null; env?: Record<string, string | undefined> }): { opts: { pose?: SightPose; eyes?: "on"; doorSide?: "left" | "right" | "middle" | "" }; pose: SightPose | null; bust: boolean; behind: boolean; eyes: "on" | "behind" | "off" } {
+  const pose = sightPoseOn(o.env) ? sightPose(one(o.words), one(o.who), one(o.entry)) : null;
+  const mode = sightEyesMode(o.env);
+  const behind = mode === "behind" && !o.spoken;
+  const eyes = mode === "off" ? "off" : behind ? "behind" : "on";
+  const side = o.doorSide === "left" || o.doorSide === "right" || o.doorSide === "middle" ? o.doorSide : "";
+  const opts: { pose?: SightPose; eyes?: "on"; doorSide?: "left" | "right" | "middle" | "" } = {
+    ...(pose ? { pose } : {}),
+    ...(eyes === "on" ? { eyes: "on" as const, ...(side ? { doorSide: side } : {}) } : {}),
+  };
+  return { opts, pose, bust: !!pose && o.refKind === "figure" && !!o.drawnPortrait, behind, eyes };
+}
+
+/* ---- 2 · ALONE, SHE ACTS INWARD ---- */
+
+/** THE SWITCHES. ACTED_SOLO_INWARD=off — a line said alone is told its face as before (NO_GRIN, heldClip's fear clause, the shot's
+ *  whole words); ACTED_SOLO_FACES=off — the stretch's picture as before. */
+export const soloInwardOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_SOLO_INWARD);
+export const soloFacesOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_SOLO_FACES);
+/** IS THIS LINE CALLED TO SOMEBODY — round 11's CALL_SAID ("come in here", "hello", "hurry"), or a name said first, as somebody
+ *  is called ("Jamal, you need to come in here", "Etta? It's just me"): `names` — who may be called (the absent one, the figure). */
+export function callsOut(line: unknown, names?: ReadonlyArray<unknown> | null): boolean {
+  const l = one(line);
+  if (!l) return false;
+  if (CALL_SAID.test(l) || SOLO_CALLED.test(l)) return true;
+  const head = /^[\s"“'‘]*([\p{L}'’-]+)\s*[,?!—–]/u.exec(l);
+  if (!head) return false;
+  const h = head[1].toLowerCase();
+  return (names || []).some((n) => { const w = one(n); return !!w && [w.split(/\s+/)[0], ...spokenForms(w.split(/\s+/)[0])].some((f) => f.toLowerCase() === h); });
+}
+/** (…and — the repair — what is said OUT to somebody unseen or to the thing itself: "Somebody, open this door", "Who's there?", "Get
+ *  away from me", "Stay back", "Leave me alone", "Let me out") */
+const SOLO_CALLED = /(?<![\p{L}])(?:(?:somebody|someone)\s*[,!?]|(?:who['’]?s\s+there|who\s+is\s+there|get\s+away|stay\s+(?:back|away)|leave\s+me|let\s+me\s+(?:out|go|in))(?![\p{L}]))/iu;
+/** (…and a line said LOUD — its tone, or a "!" — is never told "quiet": the repair, "Get away from me! GET AWAY!" was told to be
+ *  said to nobody beside "Deliver it terrified, shouting") */
+const SOLO_LOUD = /\b(?:shout\w*|scream\w*|yell\w*|frantic\w*|hysteric\w*|panick?\w*|bellow\w*|roar\w*|cries\s+out|crying\s+out|loud\w*)\b/i;
+/** (a line said into a phone, a radio or an intercom is said TO somebody) */
+const ON_A_LINE = /\b(?:phone|cellphone|radio|walkie(?:-talkie)?|intercom|receiver|headset|pager)\b/i;
+/** WHAT THE ONE ALONE LOOKS AT in these words — "staring at bed nine's sheets thrown back and empty" → "bed nine's sheets thrown
+ *  back and empty"; "" none. */
+const INWARD_LOOK = /\b(?:star(?:e|es|ing)|look(?:s|ing)?|gaz(?:e|es|ing)|peer(?:s|ing)?|glanc(?:e|es|ing))(?:\s+(?:down|up|over|back|again|blankly|hard|fixedly|fixed|still))?\s+(?:at|into|toward|towards|over)\s+([^,.;:!?]{3,90})/iu;
+export function inwardLook(words: unknown): string {
+  const w = one(words);
+  const m = INWARD_LOOK.exec(w);
+  if (!m) return "";
+  const np = m[1].split(/\s+(?=(?:as|while|when|before|until|then|so|but)\s)/i)[0].split(/\s+/).slice(0, 8).join(" ").replace(/^(?:a|an)\s+/i, "the ").replace(/[\s'’]+$/, "");
+  return inwardThing(noQuotes(np).trim(), w.slice(m.index));
+}
+/** (THE REPAIR — the review of round 12: "staring at the flat, cold blanket" gave "the eyes on the flat", and "finds the bed flat and
+ *  empty" "the eyes on the bed flat". A phrase of two words at most that ends on such a word is no place for the eyes: the room's
+ *  own thing those words go on to name ("the blanket", "the bed"), else the phrase as it was.) */
+const INWARD_ADJ = /\b(?:flat|cold|empty|bare|dark|still|open|neat|smooth|rumpled|unmade|stripped|tidy|white|pale|grey|gray|damp|wet|crumpled|cool|warm|quiet|untouched|undisturbed|made|thrown)$/i;
+const INWARD_THING = /\b(bed|cot|crib|blanket|sheets?|pillow|mattress|window|door|desk|table|mirror|wardrobe|closet|cabinet|sink|fireplace|crate|cradle|coffin|chair|note|letter|envelope|photograph|photo|floor|corner|wall)\b/i;
+function inwardThing(np: string, rest: string): string {
+  const bare = np.replace(/^the\s+/i, "");
+  if (!bare || bare.split(/\s+/).length > 2 || !INWARD_ADJ.test(bare)) return np;
+  const t = INWARD_THING.exec(rest);
+  return t ? `the ${t[1].toLowerCase()}` : np;
+}
+/** …what the stretch's PICTURE is told they stand beside: the room's own thing ("the bed"), else those words. (The repair: a
+ *  bed's own blanket, sheet, pillow or mattress is the bed.) */
+export function inwardFixture(words: unknown): string {
+  const look = inwardLook(words);
+  if (!look) return "";
+  const f = /\b(bed|cot|crib|window|door|desk|table|mirror|wardrobe|closet|cabinet|sink|fireplace|crate|cradle|coffin)\b/i.exec(look);
+  if (!f && /\b(?:blankets?|sheets?|pillows?|mattress)\b/i.test(look)) return "the bed";
+  return f ? `the ${f[1].toLowerCase()}` : look.slice(0, 60);
+}
+/** (what a hand takes up in these words — "lifts the pillow") */
+const INWARD_TAKES = new RegExp(`\\b(?:lifts?|lifting|pulls?|pulling|takes?|taking|touches|touching|smooths?|smoothing|turns?\\s+over|turning\\s+over)\\s+${SOLO_NP}`, "giu");
+/** (…and what is found with no article — "finds bed nine empty") */
+const INWARD_FINDS = /\b(?:finds?|found|discovers?|sees?)\s+([^,.;:!?]{3,60})/iu;
+/** …and where the eyes are while the line is said: what they look at, else what they find, hold or take up, else "" */
+export function inwardEyes(words: unknown): string {
+  const look = inwardLook(words);
+  if (look) return look;
+  const w = one(words);
+  const m = [...w.matchAll(SOLO_FOUND)][0] || [...w.matchAll(SOLO_HELD)][0] || [...w.matchAll(INWARD_TAKES)][0];
+  if (m) return inwardThing(noQuotes(m[1]).replace(/^(?:a|an|her|his|their)\s+/i, "the ").trim(), w.slice(m.index ?? 0));
+  const f = INWARD_FINDS.exec(w);
+  return f ? inwardThing(noQuotes(f[1].split(/\s+(?=(?:as|while|when|before|until|then|and)\s)/i)[0]).trim(), w.slice(f.index)) : "";
+}
+/** ALONE, SHE ACTS INWARD (the ninth film, 2026-12-02 — shots 6 and 8: alone in room nine, finding the empty bed and the note,
+ *  VALENTINA gasped open-mouthed at 31.2 s and grinned "What is this?" with an open palm to the lens at 42.4 s, though she was
+ *  told "No smirk and no nervous laugh" and "never a gaping mouth, a gasp or a scream face". Kling O3 has no negative prompt: every
+ *  bad face named is a word beside the line, and a woman alone saying a question aloud plays it OUTWARD, to somebody who is not
+ *  there). A spoken shot with ONE person in it — a solo stretch or a one-person place — in a horror film or wherever the face may
+ *  not smile, and never a line called to somebody (callsOut) or said into a phone: ONE positive sentence that names no bad face —
+ *  said to nobody, low and inward, the eyes on what the words give her, the mouth level. "" — not this shot (or the switch off). */
+/*  (THE REPAIR, 2026-12-02 — the two reviews of round 12: (1) it reached every genre — a drama's "furious" line and a comedy's
+ *   "exasperated" one, alone, were told "low and inward": a HORROR film's only, as the ninth film's fault was; (2) a LOUD line —
+ *   its tone shouting or screaming, or a "!" — and a line called out ("Who's there?", "Get away from me", "Somebody, open this
+ *   door") keep the words before; (3) "low and inward … to nobody" pulls a plot line toward a whisper: said aloud, quiet but clear;
+ *   (4) "the lips close between the words" and a mouth fixed "the whole shot" invite a staccato, masked delivery: between the
+ *   SENTENCES, a blink, a swallow; (5) "what is in front of them", said of one woman: "something in the room".) */
+export function soloInward(o: { name: unknown; words: unknown; line: unknown; callers?: ReadonlyArray<unknown> | null; horror?: boolean; smile?: boolean; /** the scene's own words have them smile (acted-staging.ts → smilesIn): the face is left to them */ smiles?: boolean; /** how the line is said (its tone): a loud one is left as before */ tone?: unknown; env?: Record<string, string | undefined> }): string {
+  if (!soloInwardOn(o.env)) return "";
+  const n = noQuotes(one(o.name));
+  if (!n || o.smiles || !o.horror) return "";
+  if (callsOut(o.line, o.callers) || ON_A_LINE.test(one(o.words))) return "";
+  if (SOLO_LOUD.test(one(o.tone)) || /!/.test(one(o.line))) return "";
+  const eyes = inwardEyes(o.words);
+  return `${n} is alone and says it aloud to nobody — quiet but clear, every word heard — the eyes on ${eyes || "something in the room"}, never to the camera, no hand held out to anybody. The brows stay drawn together, the lips close between the sentences — a blink, a swallow — and the corners of the mouth stay level.`;
+}
+/** THE STRETCH'S FIRST SHOT, ITS PICTURE ALREADY STANDING INSIDE (soloRunOwn `stands`): its words without the arrival — "steps into
+ *  room nine and stops short, staring at…" was acted again mid-line as a startle (the 31.2 s gasp). "Valentina steps into room nine
+ *  and stops short, staring at bed nine's sheets" → "Valentina, staring at bed nine's sheets"; "" when nothing but the arrival is
+ *  left. Words with no arrival: as they are. */
+/* (THE REPAIR — the review of round 12: the arrival's span ran on over what the hand holds — "walks into the room holding the
+ *  flashlight high and sweeps it over the empty bed" left "Valentina sweeps it over the empty bed", nothing for "it" to mean — and
+ *  "enters, her flashlight shaking, and sees…" left a dangling "and". The span stops before a "holding …" or "with …" clause, which
+ *  is kept between commas; the first ", and" after a cut is said as a comma.) */
+const ARRIVAL_SAID = /\b(?:(?:steps?|stepping|walks?|walking|comes?|coming|hurries|hurrying|rushes|rushing|bursts?|bursting|edges?|edging|creeps?|creeping|slips?|slipping|pushes|pushing)\s+(?:back\s+|quickly\s+|slowly\s+|alone\s+)?(?:in|inside|into|through)|enters?|entering|arrives?|arriving)\b[^,.;!?]*?(?=\s+and\s|\s+(?:holding|carrying|clutching|gripping|with)\s|\s*[,.;!?]|$)/giu;
+export function arrivalOut(words: unknown): string {
+  const w = one(words);
+  if (!w) return "";
+  const out = w
+    .replace(ARRIVAL_SAID, "\u0000")
+    // ("Valentina [walks into the room] holding the flashlight high and sweeps it…" → "Valentina, holding the flashlight high, sweeps it…")
+    .replace(/\u0000\s+((?:holding|carrying|clutching|gripping|with)\s[^,.;!?]*?)\s+and\s+/gu, ", $1, ")
+    // ("Valentina [enters], her flashlight shaking, and sees…" → "Valentina, her flashlight shaking, sees…")
+    .replace(/\u0000(\s*,[^,.;!?]*),\s+and\s+/gu, "$1, ")
+    // (what followed the arrival goes on from the name: "Valentina [steps into room nine] and finds…" → "Valentina finds…")
+    .replace(/\u0000\s+and\s+/gu, " ")
+    .replace(/\u0000/gu, " ")
+    .replace(/\b(?:and\s+)?(?:stops?|stopping)\s+short\b/giu, " ")
+    .replace(/\s+and\s*(?=[,.;!?]|$)/giu, "")
+    .replace(/\s+([,.;!?])/g, "$1")
+    .replace(/([,;])\s*([,;.!?])/g, "$2")
+    .replace(/^\s*[,;]\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (out === w) return w;
+  // (only a name left — "Valentina." — is no moment)
+  return /^[\p{L}'’-]+[\s.,;!?]*$/u.test(out) ? "" : out;
+}
+
+/* ---- 3 · THE TWO'S PICTURE STANDS WHERE THE STRETCH STANDS ---- */
+
+/** THE SWITCH: ACTED_RUN_POSTURE=off — the room's picture of the two is told its posture as before. */
+export const runPostureOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_RUN_POSTURE);
+/** DOES THE ROOM'S PICTURE OF THE TWO STAND? (the ninth film's cut at 49.60 s: the stretch stood VALENTINA up — soloRunOwn `stands`
+ *  — and the room's picture of the two, drawn before it with "Whoever is lower sits on a real seat that belongs here", sat her in
+ *  the chair; the arrival cuts straight to that picture.) True when the stretch's first shot has the one alone on their feet
+ *  (soloRunOwn's own reading), no later shot of the stretch seats them, and the words the two's picture is drawn from seat nobody. */
+export function runStands(o: { run: SoloRun | null | undefined; visuals: ReadonlyArray<unknown>; empty?: ReadonlyArray<boolean | null | undefined> | null; env?: Record<string, string | undefined> }): boolean {
+  const run = o.run;
+  if (!run || !runPostureOn(o.env) || !soloOwnOn(o.env)) return false;
+  const first = one(o.visuals[run.from]);
+  const seats = (w: string): boolean => SOLO_SEATED.test(w) || RUN_SEATS.test(w);
+  if (!SOLO_ON_FEET.test(first) || seats(first)) return false;
+  const later = o.visuals.slice(run.from + 1, run.to + 1).filter((_, k) => !o.empty?.[run.from + 1 + k]).map(one);
+  return !later.some(seats) && !(run.master >= 0 && seats(one(o.visuals[run.master])));
+}
+/** (…and somebody who TAKES a seat — "sinks into the chair", "perches on the edge of the bed", "takes a seat") */
+const RUN_SEATS = /\b(?:perch(?:es|ed|ing)?|slump(?:s|ed|ing)?|takes?\s+a\s+seat|took\s+a\s+seat|(?:sinks?|sinking|sank|drops?|dropping|dropped|settles?|settled|settling|collapses?|collapsed|collapsing|lowers?\s+(?:her|him|them)sel(?:f|ves)|lowering\s+(?:her|him|them)sel(?:f|ves))\s+(?:down\s+|back\s+)?(?:into|onto|on|in)\s+(?:a|the|her|his|their)\s+(?:[\p{L}'’-]+\s+){0,2}?(?:chair|seat|armchair|wheelchair|stool|bench|sofa|couch|bed|edge|floor))\b/iu;
+/** …what that picture is told in place of the seated sentence (STANDS_SHORT only forbids the FLOOR: a hospital room has a chair). */
+export const RUN_STANDS = "Both stand upright — nobody sits: any chair here stands empty.";
+
+/* ---- 4 · THE OPENING HOLD ---- */
+
+/** THE SWITCHES. ACTED_OPEN_HOLD=off — the opening hold is padded to its most, as before (fitBeats), and its clip told as before;
+ *  ACTED_OPEN_CALM=off — only its clip as before (its length still fitted). */
+export const openHoldOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_OPEN_HOLD);
+export const openCalmOn = (env?: Record<string, string | undefined>): boolean => openHoldOn(env) && !switchOff(envOf(env).ACTED_OPEN_CALM);
+/** The most an OPENING hold runs (openingHold writes 7; R8's ask says 6 to 9): the ninth film's ran 12 s — fitBeats gave it the
+ *  film's slack "the hold first, each to its most", whatever the writer wrote. */
+export const OPEN_HOLD_MOST = 8;
+/** (something is DONE or HEARD in these words: a hand's deed, a look, a move, a sound — "Jamal slowly stamps a chart", "fluorescent
+ *  light buzzing as a distant monitor beeps once") */
+const OPEN_DOING = /\b(?:tap(?:s|ped|ping)?|stamp(?:s|ed|ing)?|rub(?:s|bed|bing)?|stretch(?:es|ed|ing)?|yawn\w*|sip(?:s|ped|ping)?|drink(?:s|ing)?|writ(?:e|es|ing)|scribbl\w*|typ(?:es|ing)|flip(?:s|ped|ping)?|turn(?:s|ed|ing)|sets?\s+(?:down|aside)|setting\s+(?:down|aside)|lays?\s+(?:down|aside)|puts?\s+(?:down|away)|picks?\s+up|lift(?:s|ed|ing)|push(?:es|ed|ing)|pull(?:s|ed|ing)|opens|closes|shuts|hum(?:s|ming)|buzz(?:es|ed|ing)|beep(?:s|ed|ing)|tick(?:s|ed|ing)|flicker(?:s|ed|ing)|click(?:s|ed|ing)|creak(?:s|ed|ing)|drip(?:s|ped|ping)|rattl\w*|ring(?:s|ing)|glanc(?:e|es|ed|ing)|look(?:s|ed|ing)\s+(?:up|down|over|toward|towards|at)|nod(?:s|ded|ding)|shift(?:s|ed|ing)|wheel(?:s|ed|ing)|walk(?:s|ed|ing)|steps?\s+(?:into|inside|forward|aside|toward|towards)|stepped|stepping|eas(?:es|ed|ing)|wipe(?:s|d)?|wiping|fold(?:s|ed|ing)|sort(?:s|ed|ing)|check(?:s|ed|ing)|pour(?:s|ed|ing)|stir(?:s|red|ring)|scroll(?:s|ed|ing)|sigh(?:s|ed|ing)|lean(?:s|ed|ing)|reach(?:es|ed|ing)|slid(?:e|es|ing)|drop(?:s|ped|ping)|toss(?:es|ed|ing)|shuffl\w*|blow(?:s|ing)|whistl\w*|rain(?:s|ing)?|wind\s+(?:moans|howls|rattles|whistles))\b/i;
+/** Is something done or heard in an opening hold's words? */
+export const openHoldDone = (words: unknown): boolean => OPEN_DOING.test(one(words));
+/** (the place's own small sound, when its words name what makes it — never one the sound line rules out: a monitor's beep only
+ *  where a monitor is named, which is what lets it be heard) */
+const PLACE_SOUNDS: ReadonlyArray<[RegExp, string]> = [
+  [/\b(?:fluorescent|strip[- ]lights?|ceiling lights?|overhead lights?|tube lights?)\b/i, "the faint hum of the lights overhead"],
+  [/\bmonitors?\b/i, "a monitor's soft beep, far off"],
+  [/\bclock\b/i, "the soft tick of the clock"],
+  [/\brain\b/i, "rain against the window"],
+  [/\b(?:wind|storm|gale)\b/i, "the wind outside"],
+  [/\b(?:fridge|refrigerator|freezer|vending machine)\b/i, "a low electric hum"],
+  [/\b(?:camp ?fire|bonfire|fireplace|hearth)\b/i, "the soft crackle of the fire"],
+  [/\b(?:waves?|surf|shore)\b/i, "the waves, far off"],
+  [/\bcrickets?\b/i, "crickets outside"],
+];
+/** THE CALM BEFORE (the face): a horror film's wordless face note — "both faces show fear" — said of a hold before anything has
+ *  happened is "nothing has happened yet". A note with none of those words comes back as it came. */
+export function calmBefore(face: unknown, /** the place or the moment is at night (a night shift is tired) */ night = false): string {
+  const calm = night ? "calm, quiet and tired" : "calm and quiet";
+  return one(face)
+    .replace(/: both faces show fear\.$/, `: nothing has happened yet — both are ${calm}.`)
+    .replace(/: the face shows fear\.$/, `: nothing has happened yet — ${calm}.`)
+    .replace(/: every face shows fear\.$/, `: nothing has happened yet — every face is ${calm}.`);
+}
+/** (night, in the place's or the moment's own words) */
+const OPEN_NIGHT = /\b(?:night|nighttime|midnight|night[- ]shift|after dark|[1-4]\s?(?::\d\d\s?)?a\.?m\.?|small hours)\b/i;
+/** THE OPENING HOLD'S CLIP (the ninth film: 12 s, both seated, both staring screen-right at nothing, no sound but the room tone,
+ *  "both faces show fear" before the story gave a reason): `face` — the calm before (calmBefore), unless the hold's own words or
+ *  feel are afraid; `done` — where its words have nothing done or heard (openHoldDone), ONE small ordinary thing done, and the
+ *  place's own small sound when its words name what makes it. Both "" with ACTED_OPEN_CALM off (or ACTED_OPEN_HOLD). */
+/* (THE REPAIR — the review of round 12: the deed reached every genre's opening hold — a romance's "dance slowly on the sand", a
+ *  drama's "sit in silence, holding hands", an action's "sprint down the alley" — and a horror hold that hides ("hide under the
+ *  stairs, holding their breath") was told "calm and quiet" and "lets out a slow breath". Now: hiding, huddling, crouching, a
+ *  held breath, listening, running are afraid; the deed is added only where the fear face WAS turned calm (a horror film's) and
+ *  the words are a plain sit, stand or wait; and the glance has somewhere to go — "along the place" let it go to the lens.) */
+const OPEN_AFRAID = /\b(?:hid(?:e|es|ing|den)|huddl\w*|crouch\w*|cower\w*|cringe\w*|hold(?:s|ing)?\s+(?:their|her|his|its)\s+breath|flee\w*|fled|run(?:s|ning)?|ran|sprint\w*|scrambl\w*)\b/i;
+const OPEN_PLAIN = /\b(?:sit|sits|sat|sitting|seated|stand|stands|stood|standing|wait|waits|waited|waiting)\b/i;
+/** (…and listening is something done — heard — though not afraid: nothing added to it) */
+const OPEN_LISTEN = /\blisten\w*/i;
+export function openHoldNotes(o: { words: unknown; where?: unknown; a: unknown; b: unknown; feel?: unknown; face?: unknown; env?: Record<string, string | undefined> }): { face: string; done: string } {
+  if (!openCalmOn(o.env)) return { face: "", done: "" };
+  const words = one(o.words), a = noQuotes(one(o.a)), b = noQuotes(one(o.b));
+  const afraid = feelsFear({ feel: `${one(o.feel)} ${words}` }) || OPEN_AFRAID.test(words);
+  const night = OPEN_NIGHT.test(`${one(o.where)} . ${words}`);
+  const was = one(o.face);
+  const face = afraid || !was ? "" : calmBefore(was, night) !== was ? calmBefore(was, night) : "";
+  if (!face || !OPEN_PLAIN.test(words) || openHoldDone(words) || OPEN_LISTEN.test(words) || !a) return { face, done: "" };
+  const heard = PLACE_SOUNDS.find(([re]) => re.test(`${one(o.where)} . ${words}`));
+  const breath = night ? "a slow, tired breath" : "a slow breath";
+  const along = /\b(?:corridor|hall(?:way)?|ward|passage|aisle)\b/i.test(`${one(o.where)} . ${words}`) ? "down the corridor" : "off to one side";
+  const deed = b
+    ? `${a} lets out ${breath} and rubs the back of the neck; ${b} glances once ${along}, then back`
+    : `${a} lets out ${breath} and rubs the back of the neck, then glances once ${along}`;
+  return { face, done: `One small, ordinary thing is done${night ? ", as on any quiet night" : ""}: ${deed}.${heard ? ` Under it, the place's own small sound: ${heard[1]}.` : ""}` };
 }

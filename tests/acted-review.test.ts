@@ -292,7 +292,8 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   assert.ok(eng.includes("const storyThreat: typeof storyThreatOf = (o) => (noThing ? null : storysOwn || storyThreatOf(o));"));
   assert.ok(eng.includes("const threatPortrait: typeof threatPortraitOf = (entry, hint) => (storysOwn && !storysOwn.creature ? figurePortrait(entry, hint) : threatPortraitOf(entry, hint));"));
   assert.ok(eng.includes("const figureSaid = grammar.restraint && !plain ? String(treatment.figure || \"\")"), "an old treatment says nothing, and is read as it was");
-  assert.ok(eng.includes("const revealPicture: typeof revealPictureOf = (o) => (unseenEnding ? \"\" : revealPictureOf(grammar.restraint && !o.plain ? { ...o, far: true } : o));"));
+  // (round 12's repair: the wrapper also hands on `awayPosed` — a sighting there drew it lying or sitting; unset: the same object)
+  assert.ok(eng.includes("const revealPicture: typeof revealPictureOf = (o) => (unseenEnding ? \"\" : revealPictureOf({ ...(grammar.restraint && !o.plain ? { ...o, far: true } : o), ...(revealAwayPosed && o.away ? { awayPosed: revealAwayPosed } : {}) }));"));
   assert.ok(!eng.includes("farReveal("), "one build of the far reveal");
   assert.ok(eng.includes("console.log(`[testmovie] whose figure — "));
   // 4 — the solo place: only a photographed two-hander with beats; its picture stands in for the place's; nobody else is told of

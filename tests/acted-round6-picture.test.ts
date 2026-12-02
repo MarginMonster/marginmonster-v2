@@ -382,7 +382,8 @@ test("fix 5 · held until the film leaves the station; a later clip there is tol
   assert.match(figureKept(FIGURE), /reference image 1 has them — the same pose, the same place; never gone, never moved\./);
   // the engine: held from the sighting, told in the rules the fitter keeps whole, the words without her when not shown
   assert.ok(ENG.includes("const held = holdFrom(i, { who: s.who, entry: s.entry, shadow: !!sightings[i]?.shadow });"));
-  assert.ok(ENG.includes("const clipWords = heldFig && heldShown === false ? withoutFigure(eventAt(i), heldFig.who) : eventAt(i);"));
+  // (round 12's repair: …and a sighting that could not be seen at a glance twice leaves its one out the same way — sightUnseen)
+  assert.ok(ENG.includes("const clipWords = heldFig && heldShown === false ? withoutFigure(eventAt(i), heldFig.who) : sightUnseen ? withoutFigure(eventAt(i), sightUnseen) : eventAt(i);"));
   assert.ok(ENG.includes("if (heldFig && heldShown === true) playRules = { ...playRules, steady: `${playRules.steady} ${figureStays(heldFig.who)}` };"));
   assert.ok(ENG.includes("playRules = stagedRules(rules, { staging: chainStaging, event: clipWords,") && ENG.includes("actLead(clipWords)"));
   assert.ok(ENG.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(absentOut(clipWords)) : clipWords;"));

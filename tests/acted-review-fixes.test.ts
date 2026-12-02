@@ -128,7 +128,8 @@ test("the far reveal is ONE build — the reveal's own: coherent, inside what bo
   assert.ok(revealPicture(own).includes("In the dark close behind OMAR, the one on the right, well inside the picture, ") && !revealPicture(own).includes(REVEAL_FAR_WHERE));
   // the engine asks for it that way, and the grammar's own rewrite is gone
   const eng = read("app/lib/film-dialogue.server.ts");
-  assert.ok(eng.includes("(unseenEnding ? \"\" : revealPictureOf(grammar.restraint && !o.plain ? { ...o, far: true } : o));"));
+  // (round 12's repair: …with `awayPosed` handed on beside it — unset, the same object as before)
+  assert.ok(eng.includes("(unseenEnding ? \"\" : revealPictureOf({ ...(grammar.restraint && !o.plain ? { ...o, far: true } : o), ...(revealAwayPosed && o.away ? { awayPosed: revealAwayPosed } : {}) }));"));
   assert.ok(!eng.includes("farReveal(") && !read("app/lib/acted-grammar.ts").includes("export function farReveal"));
 });
 

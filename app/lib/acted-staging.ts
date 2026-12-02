@@ -1037,6 +1037,13 @@ export function faceNote(o: { horror?: boolean; tone?: string | null; visual?: s
   // (nobody named, in a horror film, and nobody the script makes smile)
   return o.horror && !speaker && !other && !SMILE.test(tone) ? "Nobody smiles at any moment: every face shows fear." : "";
 }
+/** Do the scene's own words have `name` smile ("Ylva smiles at the wall")? — faceNote's own reading, for a caller that must leave
+ *  such a face to the script (round 12 — acted-grammar.ts → soloInward). */
+export function smilesIn(visual: string | null | undefined, name: string | null | undefined): boolean {
+  const n = oneLine(name);
+  if (!n) return false;
+  try { return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(n)}(?![\\p{L}\\p{N}])[^.;!?,]{0,32}?${SMILE.source}`, "iu").test(oneLine(visual)); } catch { return false; }
+}
 
 /* ---- THE LAST SHOT OF A HORROR FILM: SEEN, IN THE SAME ROOM ----
  * The same film again: its last shot was told "a WHERE of its own", so the film drew a whole new room for it
@@ -1311,11 +1318,16 @@ export const REVEAL_MOVED = "The one already standing far off in this picture is
 export const REVEAL_MOVED_CLOTH = "The one already standing far off in this picture is gone from there: it is this one, now at the cloth — there is only ONE of it in the picture.";
 /** `cloth` = the reveal has it OUTSIDE, its face in the cloth (revealPart): its picture lends its FACE, never the whole
  *  of it standing in the tent — the lake films' reveals drew the woman standing in the doorway between them. */
-export function thingRefNote(ref: ThingRef | null | undefined, o: { name?: string | null; near?: boolean; seen?: string | null; cloth?: boolean; /** a film that is not horror: its FIGURE is a person, plainly seen (FIGURE_REF_*) — a creature the maker cast is said as it always was */ plain?: boolean } = {}): string {
+export function thingRefNote(ref: ThingRef | null | undefined, o: { name?: string | null; near?: boolean; seen?: string | null; cloth?: boolean; /** a film that is not horror: its FIGURE is a person, plainly seen (FIGURE_REF_*) — a creature the maker cast is said as it always was */ plain?: boolean; /** ROUND 12 — A SIGHTING WITH ITS OWN POSE (sightPose; ACTED_SIGHT_POSE): its picture gives WHO it is, never its pose. Unset: as before */ posed?: boolean } = {}): string {
   const name = oneLine(o.name);
   const seen = oneLine(o.seen).replace(/"/g, "'").slice(0, 240);
   if (o.plain && ref === "figure") return `It is the SAME person this film already showed: the one in the SECOND picture — that exact person, the same face, hair and clothes — ${o.near ? "now here with the two of them" : "far off"}; never a different face, and nothing else of the second picture comes with them.`;
   if (o.plain && ref === "scene") return `It is the SAME person this film already showed: the far-off person in the SECOND picture${seen ? ` — "${seen}"` : ""} — never the two people in that picture: that exact person, the same face, hair and clothes, ${o.near ? "now here with the two of them" : "far off"}; never a different face, and nothing else of the second picture comes with them.`;
+  // (ROUND 12 — the ninth film's sighting copied "that exact figure" off a standing wardrobe portrait: the patient stood up
+  //  beyond the foot rail, facing the lens. With a pose of its own (sightPose), the picture lends WHO it is — the reveal's own
+  //  lesson, acted-picture.ts → revealTowardPicture "(its look, never its pose)")
+  if (o.posed && !o.near && !o.cloth && ref === "figure") return `It is the figure in the SECOND picture — WHO it is only: its face, hair and clothes, never its pose; nothing else of that picture comes with it.`;
+  if (o.posed && !o.near && !o.cloth && ref === "scene") return `It is the far-off figure in the SECOND picture${seen ? ` ("${seen}")` : ""} — WHO it is only: its face, hair and clothes, never its pose, never the two people there; nothing else of that picture comes with it.`;
   const where = o.near ? "now close behind them" : "far off";
   if (o.cloth && o.near && ref === "creature") return `What is found is ${name || "it"}: the creature in the SECOND picture — ONLY its face, that exact face, pressing into the cloth from OUTSIDE the way this says; never the whole creature, never inside; everything else in the first picture stays exactly as it is.`;
   if (o.cloth && o.near && (ref === "figure" || ref === "scene")) return `It is the SAME one this film already showed: ONLY the FACE of the ${ref === "scene" ? "far-off figure" : "figure"} in the SECOND picture${ref === "scene" && seen ? ` ("${seen}")` : ""} — that exact face — pressing into the cloth from OUTSIDE; never the whole figure, never inside.`;
@@ -1325,7 +1337,7 @@ export function thingRefNote(ref: ThingRef | null | undefined, o: { name?: strin
   return "";
 }
 
-export function revealPicture(o: { moment: string | null | undefined; mood?: string | null; sides?: ReadonlyArray<{ name: string; side: string }>; /** the thing is a creature the maker chose, drawn from its own picture */ creature?: boolean; /** how the film showed the thing before, in that shot's words (seenBefore) */ seen?: string | null; /** the place is out of doors (openAirPlace) */ outdoors?: boolean; /** the thing's own picture rides along as the SECOND image (thingRefNote) — never said to an editor that takes one picture */ ref?: ThingRef | null; /** …and its name, for a creature */ name?: string | null; /** the place's own picture already has it, far off (REVEAL_MOVED) */ away?: boolean; /** at a tent, a moment pressing on cloth, or a shut cloth door: OUTSIDE, its face in the cloth (revealPart) */ cloth?: boolean; /** …and the place is a tent */ tent?: boolean; /** THE PLACE AS IT NOW IS — what was done to it, in plain sentences (place-state.ts → stateNow): the picture it is drawn into shows it, and it stays so */ state?: string | null; /** a film that is NOT horror: its FIGURE comes in, a person plainly seen (figureRevealPicture) — never a thing in the dark */ plain?: boolean; /** SHOWN ONCE, LATE, FAR (2026-12-01 — REVEAL_FAR_WHERE): a figure that stands is at the dark far end of the place, small, never beside the two — and the two have not seen it. Unset: close behind one of them, as every film before */ far?: boolean }): string {
+export function revealPicture(o: { moment: string | null | undefined; mood?: string | null; sides?: ReadonlyArray<{ name: string; side: string }>; /** the thing is a creature the maker chose, drawn from its own picture */ creature?: boolean; /** how the film showed the thing before, in that shot's words (seenBefore) */ seen?: string | null; /** the place is out of doors (openAirPlace) */ outdoors?: boolean; /** the thing's own picture rides along as the SECOND image (thingRefNote) — never said to an editor that takes one picture */ ref?: ThingRef | null; /** …and its name, for a creature */ name?: string | null; /** the place's own picture already has it, far off (REVEAL_MOVED) */ away?: boolean; /** ROUND 12 (the repair): …drawn there LYING or SITTING by a sighting with its own pose (sightPose) — never said "already standing". Unset: as before */ awayPosed?: "lying" | "seated" | null; /** at a tent, a moment pressing on cloth, or a shut cloth door: OUTSIDE, its face in the cloth (revealPart) */ cloth?: boolean; /** …and the place is a tent */ tent?: boolean; /** THE PLACE AS IT NOW IS — what was done to it, in plain sentences (place-state.ts → stateNow): the picture it is drawn into shows it, and it stays so */ state?: string | null; /** a film that is NOT horror: its FIGURE comes in, a person plainly seen (figureRevealPicture) — never a thing in the dark */ plain?: boolean; /** SHOWN ONCE, LATE, FAR (2026-12-01 — REVEAL_FAR_WHERE): a figure that stands is at the dark far end of the place, small, never beside the two — and the two have not seen it. Unset: close behind one of them, as every film before */ far?: boolean }): string {
   if (o.plain) return figureRevealPicture(o);
   const moment = clipEvent(o.moment, REVEAL_MOMENT_MAX);
   if (!moment) return "";
@@ -1389,7 +1401,10 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
   //  thingInMaster — the one out there is the one that has come close: kept, as "keep everything" says, the place would
   //  have two of it. Review, 2026-11-25: the shore film's reveal is an edit of the shore's picture, the woman already
   //  standing in the lake in it.)
-  const moved = o.away ? ` ${far ? REVEAL_FAR_SAME : cloth ? REVEAL_MOVED_CLOTH : REVEAL_MOVED}` : "";
+  // (THE REPAIR of round 12: where that place's sighting drew it LYING or SITTING — sightPose, `awayPosed` — it is never said
+  //  "already standing": told so, the editor could draw two of it, or leave it seated)
+  const posedAt = (s: string): string => (o.awayPosed ? s.replace("The one already standing far off in this picture", `The one already far off in this picture, ${o.awayPosed === "lying" ? "lying" : "sitting"} there,`).replace("IS this one:", "IS this one — now up on its feet:") : s);
+  const moved = o.away ? ` ${posedAt(far ? REVEAL_FAR_SAME : cloth ? REVEAL_MOVED_CLOTH : REVEAL_MOVED)}` : "";
   // (THE PLACE AS IT NOW IS — S12: the picture this is drawn into is the place after what was done to it, the door
   //  zipped shut; said, so that it stays so. At the cloth it is OUTSIDE: never inside, never in what is shut.)
   const state = oneLine(o.state).slice(0, 420);
@@ -1754,15 +1769,21 @@ export const SIGHT_SHADOW = "ONLY ITS SHADOW: thrown from OUTSIDE onto the thin 
  *  in water dressed in the same sentence — dressedInWater), lit only by the lights there (NOTHING_GLOWS), photographed
  *  (CREATURE_REAL for a creature, else PHOTOGRAPHED), mostly hidden (TAKE_HIDDEN); out of doors nothing is built into
  *  the place. The reveal's own words wherever it is the same idea. "" when there is no moment. */
-export function sightingPicture(o: { moment: string | null | undefined; sides?: ReadonlyArray<{ name: string; side: string }>; seen?: string | null; outdoors?: boolean; mood?: string | null; creature?: boolean; ref?: ThingRef | null; name?: string | null; /** the tent's door is SHUT (place-state.ts → shutCloth): only its SHADOW on the cloth — SIGHT_SHADOW */ shadow?: boolean; /** the place as it now is (place-state.ts → stateNow) */ state?: string | null; /** a film that is NOT horror: its FIGURE, seen plainly far off (figureSightingPicture) — never a shadow, never in the dark */ plain?: boolean; /** THE PLACE KEPT AS IT IS (round 6, the owner's note — ACTED_SIGHT_PLACE): nothing is built into it; seen through a door, the one they see is in their OWN room beyond a door already there (sightPlaceNote) */ keepPlace?: boolean; /** …that room, in the story's own words for it (figureRoomOf) */ room?: string | null }): string {
+export function sightingPicture(o: { moment: string | null | undefined; sides?: ReadonlyArray<{ name: string; side: string }>; seen?: string | null; outdoors?: boolean; mood?: string | null; creature?: boolean; ref?: ThingRef | null; name?: string | null; /** the tent's door is SHUT (place-state.ts → shutCloth): only its SHADOW on the cloth — SIGHT_SHADOW */ shadow?: boolean; /** the place as it now is (place-state.ts → stateNow) */ state?: string | null; /** a film that is NOT horror: its FIGURE, seen plainly far off (figureSightingPicture) — never a shadow, never in the dark */ plain?: boolean; /** THE PLACE KEPT AS IT IS (round 6, the owner's note — ACTED_SIGHT_PLACE): nothing is built into it; seen through a door, the one they see is in their OWN room beyond a door already there (sightPlaceNote) */ keepPlace?: boolean; /** …that room, in the story's own words for it (figureRoomOf) */ room?: string | null;
+  /** ROUND 12 — ITS OWN POSE (ACTED_SIGHT_POSE — sightPose): said straight after where it is; its picture lends WHO it is, never its pose; the room's slice shows it in the bed. Unset: as before */ pose?: SightPose | null;
+  /** ROUND 12 — BOTH LOOK THE SAME WAY, AT IT (ACTED_SIGHT_EYES "on" — sightEyes): it is to ONE side, never straight behind them or between their heads. Unset: SIGHT_TURN, as before */ eyes?: "on" | null;
+  /** …the side the door it is seen through is on, read off the picture this is an edit of (acted-picture.ts → DOOR_SIDE_ASK); "middle" straight behind them; "" not known */ doorSide?: "left" | "right" | "middle" | "" | null }): string {
   const moment = clipEvent(o.moment, REVEAL_MOMENT_MAX);
   if (!moment) return "";
   const sides = (o.sides || []).map((p) => ({ name: oneLine(p?.name), side: oneLine(p?.side).toLowerCase() })).filter((p) => p.name && (p.side === "left" || p.side === "right"));
   const who0 = sides.length ? ` ${sides.map((p) => `${p.name} is the one on the ${p.side}`).join("; ")}.` : "";
+  // (ROUND 12: a pose and the eyes are horror's sighting words only — never a shadow on the cloth, never a genre's plain figure)
+  const posed = !o.plain && !o.shadow && o.pose && o.pose.words ? o.pose : null;
+  const eyes = !o.plain && !o.shadow && o.eyes === "on";
   // (round 6: the place's own architecture first — it is what the eighth film's edit replaced — then who is who; `said`: the
   //  room beyond a door whole, by its name only, the place kept with no room beyond it, or nothing of the place at all — the
   //  words before round 6: fitSighting)
-  const whoAt = (said: PlaceSaid): string => (o.keepPlace && !o.shadow && said !== "none" ? ` ${sightPlaceNote({ moment: said === "kept" ? "" : o.moment, room: o.room, outdoors: o.outdoors, short: said === "short" })}${who0}` : who0);
+  const whoAt = (said: PlaceSaid): string => (o.keepPlace && !o.shadow && said !== "none" ? ` ${sightPlaceNote({ moment: said === "kept" ? "" : o.moment, room: o.room, outdoors: o.outdoors, short: said === "short", ...(posed ? { pose: posed } : {}) })}${who0}` : who0);
   const seen = oneLine(o.seen).replace(/"/g, "'").slice(0, 240);
   if (o.plain) {
     // EVERY GENRE'S FIGURE (above, FIGURE_GENRES): the same picture, in plain words — a person far off, in the place's
@@ -1780,17 +1801,36 @@ export function sightingPicture(o: { moment: string | null | undefined; sides?: 
   const ref = o.shadow ? null : o.ref === "creature" || o.ref === "figure" || o.ref === "scene" ? o.ref : null;
   // (its look in words only where no picture of it rides along — the picture is the look)
   const look = seen && !ref ? (o.shadow ? ` Whose shadow it is, as this story has it — only its OUTLINE shows, never its face: "${seen}".` : ` What it looks like, as this story has it: "${seen}".`) : "";
-  const refNote = ref ? ` ${thingRefNote(ref, { name: o.name, seen })}` : "";
+  const refNote = ref ? ` ${thingRefNote(ref, { name: o.name, seen, ...(posed ? { posed: true } : {}) })}` : "";
   const mood = oneLine(o.mood);
   const creature = !!o.creature || ref === "creature";
   const state = oneLine(o.state).slice(0, 420);
   const now = state ? ` The place as it now is, and it stays exactly so: ${state}` : "";
+  // (ROUND 12: the pose straight after where it is; the turn of the two's heads as `eyes` says; and — the pose said, the room it
+  //  takes paid for — DRESSED without its water clause where the moment has no water in it: DRESSED_DRY)
+  // (THE REPAIR: with a pose it is small and far but plainly THERE — "well inside the picture" kept — and photographed so it reads
+  //  at a glance (sightPosedSeen) in place of "easy to miss at first" and "most of it lost in the dark"; the eyes said in the
+  //  picture's terms, the one nearer the door turned to it and the other looking past them — sightEyes `sides`)
+  const far = `${eyes ? (posed ? SIGHT_FAR_POSED : SIGHT_FAR_ASIDE) : posed ? SIGHT_FAR.replace("small in the frame and half in the dark", "small in the frame, yet plainly there") : SIGHT_FAR}${posed ? `. ${posed.words}` : ""}`;
+  const turn = eyes ? sightEyes({ side: o.doorSide, door: !!o.keepPlace && seenThroughDoor(o.moment), sides }) : SIGHT_TURN;
+  const dressed = posed && !WATER_WORD.test(oneLine(o.moment)) ? DRESSED_DRY : DRESSED;
+  const real = creature ? CREATURE_REAL : PHOTOGRAPHED;
+  const shown = posed ? `${sightPosedSeen({ kind: posed.kind, door: seenThroughDoor(o.moment) })} ${real}` : `${REVEAL_REAL} ${real} ${TAKE_HIDDEN}`;
   // (a shadow in the words is drawn as a shadow — the told stories' own sentence, story-picture.ts → SHADOW_SHAPE)
   // (…and WHILE THE TENT IS SHUT nothing is seen through it: what they see is its SHADOW on the cloth — SIGHT_SHADOW)
-  const make = (m: string, withMood: boolean, said: PlaceSaid = "full") => `${KEEP_FRAME}${whoAt(said)} Add one thing — what the two of them SEE at this moment of the story (its words say WHAT it is and WHERE): ${dressedInWater(m)} Show it like this, and no nearer: ${o.shadow ? SIGHT_SHADOW : SIGHT_FAR}.${shadowNote(m) && !o.shadow ? ` ${SHADOW_SHAPE}` : ""}${look}${refNote}${o.outdoors ? OUT_OF_DOORS : ""}${now} ${o.shadow ? SIGHT_TURN_SHADOW : SIGHT_TURN}${withMood && mood ? ` ${mood}` : ""} ${DRESSED} ${NOTHING_GLOWS} ${REVEAL_REAL} ${creature ? CREATURE_REAL : PHOTOGRAPHED} ${TAKE_HIDDEN} No text anywhere.`;
+  const make = (m: string, withMood: boolean, said: PlaceSaid = "full") => `${KEEP_FRAME}${whoAt(said)} Add one thing — what the two of them SEE at this moment of the story (its words say WHAT it is and WHERE): ${dressedInWater(m)} Show it like this, and no nearer: ${o.shadow ? SIGHT_SHADOW : far}.${shadowNote(m) && !o.shadow ? ` ${SHADOW_SHAPE}` : ""}${look}${refNote}${o.outdoors ? OUT_OF_DOORS : ""}${now} ${o.shadow ? SIGHT_TURN_SHADOW : turn}${withMood && mood ? ` ${mood}` : ""} ${dressed} ${NOTHING_GLOWS} ${shown} No text anywhere.`;
   // (inside what both editors read: the format's face mood gives way first, then the room beyond a door is said by its name
   //  only — round 6 — then the moment is said shorter)
-  return fitSighting(make, moment);
+  // (ROUND 12: with its pose or the eyes said, the room beyond a door is kept by its name and the MOMENT said shorter before the
+  //  room is given up — the pose says what the moment's tail did, and "where that door already is" needs its door)
+  return fitSighting(make, moment, (!!posed || eyes) && !!o.keepPlace && seenThroughDoor(o.moment), oneLine(o.name));
+}
+/** (THE REPAIR — the review of round 12: the keepRoom step clipped the moment by the whole overshoot, down to "Through the open
+ *  door of room nine across the corridor, Valentina." — nobody seen. A moment said shorter is kept only when it still has three
+ *  quarters of its words and still names the one seen (its `who`, when known).) */
+export function sightMomentKept(whole: string, cut: string, who?: string | null): boolean {
+  const n = (s: string): number => oneLine(s).split(/\s+/).filter(Boolean).length;
+  return !!oneLine(cut) && n(cut) >= 0.75 * n(whole) && (!oneLine(who) || figureNamedIn(cut, who));
 }
 /** (how much of the place a sighting's ask says — sightPlaceNote: the room beyond a door whole, by its name only, the place
  *  kept with nothing of a room beyond, or nothing of it at all) */
@@ -1800,9 +1840,19 @@ type PlaceSaid = "full" | "short" | "kept" | "none";
  *  without; and when none of that fits, EXACTLY the steps before round 6 — nothing of the place: the mood gives way, then the
  *  moment is said shorter — so the ask is never longer than it was before round 6 (the repair of round 6, after a review found
  *  it could run to 3,035). With no place said, exactly the steps it always took.) */
-function fitSighting(make: (m: string, withMood: boolean, said?: PlaceSaid) => string, moment: string): string {
+function fitSighting(make: (m: string, withMood: boolean, said?: PlaceSaid) => string, moment: string, /** ROUND 12 (a pose or the eyes said, seen through a door): before the room is given up, it is said by its name with the moment said shorter — the face mood first. Unset: the steps as before */ keepRoom = false, /** …the one seen, as the ask names it: a shorter moment must still name them (sightMomentKept) */ who = ""): string {
   let p = "";
-  for (const [mood, said] of [[true, "full"], [true, "short"], [false, "full"], [false, "short"], [true, "kept"], [false, "kept"], [true, "none"], [false, "none"]] as Array<[boolean, PlaceSaid]>) { p = make(moment, mood, said); if (p.length <= SIGHT_PICTURE_MAX) return p; }
+  for (const [mood, said] of [[true, "full"], [true, "short"], [false, "full"], [false, "short"], [true, "kept"], [false, "kept"], [true, "none"], [false, "none"]] as Array<[boolean, PlaceSaid]>) {
+    if (keepRoom && mood && said === "kept") for (const withMood of [true, false]) {
+      const whole = make(moment, withMood, "short");
+      const cut = clipEvent(moment, Math.max(80, moment.length - (whole.length - SIGHT_PICTURE_MAX)));
+      // (the repair: never a stub that no longer says who is seen — the room is given up first, as before)
+      if (!sightMomentKept(moment, cut, who)) continue;
+      const q = make(cut, withMood, "short");
+      if (q.length <= SIGHT_PICTURE_MAX) return q;
+    }
+    p = make(moment, mood, said); if (p.length <= SIGHT_PICTURE_MAX) return p;
+  }
   return make(clipEvent(moment, Math.max(80, moment.length - (p.length - SIGHT_PICTURE_MAX))), false, "none");
 }
 /** What a sighting's picture may run to — what the reveal's is held under (both editors read it). */
@@ -1836,13 +1886,20 @@ export function figureRoomOf(o: { name: string | null | undefined; wheres: Reado
 }
 /** What the sighting's picture is told of its place (and, seen through a door, of the room beyond it). `short`: that room by
  *  its name only ("room nine") — when the whole ask would not fit, before the moment's own words are cut. */
-export function sightPlaceNote(o: { moment: string | null | undefined; room?: string | null; outdoors?: boolean; short?: boolean }): string {
+export function sightPlaceNote(o: { moment: string | null | undefined; room?: string | null; outdoors?: boolean; short?: boolean; /** ROUND 12 — its own pose (sightPose; ACTED_SIGHT_POSE): the slice shows it IN the bed, never beside it. Unset: as before */ pose?: SightPose | null }): string {
   if (o.outdoors) return "THE PLACE STAYS EXACTLY AS IN THE PHOTO: nothing is built into it.";
   if (!seenThroughDoor(o.moment)) return SIGHT_PLACE_KEPT;
   const said = oneLine(o.room).replace(/["“”]/g, "'");
   const room = (o.short ? said.split(/[,;—–(]/)[0].trim().slice(0, 60) : clipEvent(said, 70)).replace(/[\s.;,]+$/, "");
   const bed = /\bbed\b/i.test(`${oneLine(o.moment)} ${said}`);
-  return `${SIGHT_PLACE_KEPT} They are in ANOTHER room, through a door ALREADY in the photo along this place's side, now partly open: their own room${room ? ` (${room})` : ""}, dim, never brighter than here; only a slice shows past the door frame — its edge, ${bed ? "the foot of a bed" : "a little of the room"}, their small shape.`;
+  // (ROUND 12 — the ninth film: "the foot of a bed, their small shape" is exactly where she was drawn, standing behind the foot
+  //  rail. With a pose: the bed, and their small shape lying — or sitting up — IN it.)
+  const slice = o.pose && o.pose.bed && bed
+    ? `the bed, and their small shape ${o.pose.kind === "lying" ? "lying" : "sitting up"} in it`
+    : o.pose && o.pose.kind === "seated" && !o.pose.bed ? `${bed ? "the foot of a bed" : "a little of the room"}, their small shape seated there`
+    : `${bed ? "the foot of a bed" : "a little of the room"}, their small shape`;
+  // (the repair: with a pose the door stands WELL open — "partly open" left the ninth film's patient a sliver at the frame's edge)
+  return `${SIGHT_PLACE_KEPT} They are in ANOTHER room, through a door ALREADY in the photo along this place's side, now ${o.pose ? "well" : "partly"} open: their own room${room ? ` (${room})` : ""}, dim, never brighter than here; only a slice shows past the door frame — its edge, ${slice}.`;
 }
 
 /** THE CLIP OF A SIGHTING: what is in its picture, and the ONE thing it does — what the scene's words say it does,
@@ -1879,6 +1936,167 @@ export function figureGoes(words: string | null | undefined, who: string | null 
   // (named another way — "the old woman in bed nine": the clauses that name it; none: every word)
   const named = s.split(/\s*[,;.!?]\s*|\s+(?=(?:where|while|as)\s)/).filter((c) => figureNamedIn(c, w));
   return FIGURE_GOES.test(named.length ? named.join(" ") : s);
+}
+/* ═══════════ ROUND 12 — THE NINTH FILM'S SIGHTING ("The Corner Before Nine", 2026-12-02) ═══════════
+ * Shot 3: "Through the open door of room nine, Valentina and Jamal see the old patient in bed nine staring at the corner." —
+ * and Valentina says "She hasn't moved an inch…". The sighting stood the patient upright beyond the foot rail, arms down,
+ * facing the lens (the only picture of WHO she is was a standing wardrobe portrait, and the edit was told "that exact figure";
+ * no word said how she is), which also spent the ending's image; and the two talked to EACH OTHER with a door built straight
+ * between their heads ("only their heads have turned toward it … faces in view" of a thing straight behind them can only be
+ * done by turning inward). So:
+ *   · ACTED_SIGHT_POSE — the sighting's OWN words are read for a pose (sightPose): lying, or sitting, and which way the face
+ *     turns; said straight after where it is; its picture lends WHO it is, never its pose (thingRefNote `posed`), and is its
+ *     head and shoulders only (film-dialogue.server.ts — an ffmpeg crop); the slice of its room shows it IN the bed
+ *     (sightPlaceNote `pose`); the room is paid for by DRESSED without its water clause (DRESSED_DRY) where no water is named.
+ *   · ACTED_SIGHT_EYES — "on" (the default): both look the SAME way, at it, to ONE side — the door's side when the picture's
+ *     door was read (sightEyes) — never straight behind them or between their heads; a spoken sighting keeps both pairs of eyes
+ *     on it while the line is said (sightEyesTalk). "behind": a WORDLESS sighting is drawn from behind the two, the reveal's
+ *     cure (sightingBehindPicture) — never a spoken one: its speaker's mouth must be seen. "off": as before.
+ * Every option unset: every word as before, byte for byte (tests/horror-golden.json). */
+/** How the one they see IS in the sighting's own words: lying or sitting; in a bed or not; and `words`, the sentence said. */
+export type SightPose = { kind: "lying" | "seated"; bed: boolean; words: string };
+const POSE_LYING = /\b(?:lies|lying|lay|laid|asleep|sleeping|sleeps|under\s+(?:the|her|his|their)\s+(?:sheets?|blankets?|covers))\b/i;
+const POSE_SEATED = /\b(?:sits?|sitting|seated|sat|propped(?:\s+up)?|upright\s+in\s+(?:(?:the|her|his|their)\s+)?bed)\b/i;
+const POSE_BED = /\b(?:in|on)\s+(?:(?:the|her|his|their)\s+)?bed\b/i;
+/** (on its feet — never a pose: "stands", "gets up", "rises"; the verbs of going are figureGoes')
+ *  (repair: …or on the way out of the bed — "swinging her legs out of bed", "climbing out of bed", "is getting out of bed") */
+const POSE_STANDS = /\b(?:stand(?:s|ing)?|stood|on\s+(?:her|his|their|its)\s+feet|get(?:s|ting)?\s+(?:up|out)|got\s+(?:up|out)|ris(?:e|es|ing|en)|rose|out\s+of\s+(?:(?:the|her|his|their|its)\s+)?bed|climb\w*|swing\w*\s+(?:(?:her|his|their|its)\s+)?legs)\b/i;
+/** (which way the face turns: "staring at the corner", "facing her dark corner", "staring fixed into the dark corner of her room",
+ *  "eyes fixed on the corner") */
+const POSE_FACES = /\b(?:(?:star(?:e|es|ing)|look(?:s|ing)?|gaz(?:e|es|ing)|fac(?:e|es|ing)|peer(?:s|ing)?)(?:\s+(?:fixed|fixedly|blankly|still|straight|only|always|hard|unblinking))?|(?:eyes|gaze)\s+(?:fixed|locked|set))\s+(?:at|to|toward|towards|into|on)\s+(?:the|her|his|their|its)\s+((?:[\p{L}'’-]+\s+){0,2}?)(corner|wall|window|ceiling)\b/iu;
+/** (the sighted one's name taken out of words that call them another way — the repair: "the old patient in bed nine at the
+ *  window", with THE PATIENT IN BED NINE, kept the name's own "in bed nine" and read it as a bed she lies in. Its whole name, and
+ *  its own numbered bed or room: "in bed nine", "from room four") */
+function poseNameOut(text: string, who: string): string {
+  let t = who ? text.replace(new RegExp(escapeRe(who), "giu"), " ") : text;
+  const own = /\b(?:in|from)\s+(?:bed|room)\s+[\p{L}\p{N}]+/iu.exec(who);
+  if (own) t = t.replace(new RegExp(own[0].split(/\s+/).map(escapeRe).join("\\s+"), "giu"), " ");
+  return t;
+}
+/** (somewhere that is not the bed — a name's own "in bed nine" is then who she is, not where: "THE PATIENT IN BED NINE watches from the doorway") */
+const POSE_ELSEWHERE = /\b(?:in|at|by|from|inside|near|beside|across|down)\s+(?:the|a|an|her|his|their)\s+(?:[\p{L}'’-]+\s+){0,2}?(?:door(?:way)?|corridor|hall(?:way)?|stairs?|staircase|chair|landing|end|window|corner)\b/iu;
+/** her / his / their — what a cast line (first) or the words say this one is */
+export function pronounOf(...texts: Array<string | null | undefined>): "her" | "his" | "their" {
+  for (const t of texts) {
+    const s = oneLine(t);
+    if (/\b(?:she|her|woman|women|girl|lady|mother|grandmother|grandma|granny|wife|daughter|sister|aunt|widow|nun|bride|queen|matron|mrs|miss)\b/i.test(s)) return "her";
+    if (/\b(?:he|him|his|man|men|boy|father|grandfather|grandpa|husband|son|brother|uncle|widower|priest|king|mr)\b/i.test(s)) return "his";
+  }
+  return "their";
+}
+/** THE SIGHTED ONE'S POSE, in the sighting's own words (`words`; `who` as the words call them; `entry` its cast line, for her /
+ *  his). Read from where the words name them to the end of that sentence; null — no pose said, as before — when they stand or
+ *  go there (figureGoes, or a standing verb in their own clause), or nothing says lying, sitting or in a bed. A name's own
+ *  "in bed nine" counts unless the words put them somewhere else. The ninth film's shot 3 → lying in the bed, the face turned
+ *  toward the corner of the room. */
+export function sightPose(words: string | null | undefined, who: string | null | undefined, entry?: string | null): SightPose | null {
+  const s = oneLine(words), w = oneLine(who).replace(/["“”«»]/g, "");
+  if (!s || figureGoes(s, w)) return null;
+  const at = w ? s.toLowerCase().indexOf(w.toLowerCase()) : -1;
+  let scope = "";
+  if (at >= 0) scope = s.slice(at).split(/(?<=[.!?])\s+/)[0];
+  else {
+    for (const sentence of s.split(/(?<=[.!?])\s+/)) {
+      const parts = sentence.split(/\s*[,;]\s*|\s+(?=(?:where|while|as)\s)/);
+      const k = parts.findIndex((c) => figureNamedIn(c, w));
+      if (k < 0) continue;
+      // (from the first word of their name in that clause on: "Valentina and Jamal stand and see the old patient…" is theirs)
+      const keys = [...new Set(w.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x && !FIGURE_NAME_STOP.has(x)))];
+      const first = Math.min(...keys.map((x) => { const m = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(x)}(?![\\p{L}\\p{N}])`, "iu").exec(parts[k]); return m ? m.index : Infinity; }));
+      scope = [Number.isFinite(first) ? parts[k].slice(first) : parts[k], ...parts.slice(k + 1)].join(", ");
+      break;
+    }
+  }
+  if (!scope) scope = s;
+  const own = scope.split(CLAUSE_BREAK)[0] || scope;
+  if (POSE_STANDS.test(own)) return null;
+  // (the name's own words taken out — its whole name, and its own "in bed nine" however the words call them: what is left says
+  //  where they are)
+  const unnamed = poseNameOut(own, w);
+  const bedSaid = POSE_BED.test(unnamed) || (POSE_BED.test(own) && !POSE_ELSEWHERE.test(unnamed.replace(new RegExp(POSE_FACES.source, "giu"), " ")));
+  const kind: SightPose["kind"] | null = POSE_LYING.test(own) ? "lying" : POSE_SEATED.test(own) ? "seated" : bedSaid ? "lying" : null;
+  if (!kind) return null;
+  const chair = /\b(?:chair|armchair|wheelchair|stool|bench|sofa|couch)\b/i.test(unnamed);
+  const bed = !chair && (bedSaid || /\bbed\b/i.test(unnamed) || (kind === "seated" && /\b(?:sitting|sits?)\s+up\b|\bpropped\b/i.test(unnamed)));
+  const pr = pronounOf(entry, own);
+  const subj = pr === "her" ? "SHE IS" : pr === "his" ? "HE IS" : "THEY ARE";
+  const f = POSE_FACES.exec(own);
+  const target = f ? `the ${f[1].toLowerCase()}${f[2].toLowerCase()}${/^(?:corner|wall)$/i.test(f[2]) && !/^\s*of\b/i.test(own.slice((f.index ?? 0) + f[0].length)) ? " of the room" : ""}` : "";
+  // (repair: "away from … the camera" asked for the back of her head — never toward the door or the camera; seen in profile:
+  //  sightingPicture → sightPosedSeen)
+  const face = !f ? "" : /ceiling/i.test(f[2]) ? `, ${pr} face turned up toward the ceiling — never toward the door or the camera` : `, ${pr} face turned toward ${target} — never toward the door or the camera`;
+  // (…and sitting with no seat named is on one already there — never on the floor)
+  const body = kind === "lying"
+    ? bed ? `lying in the bed, head on the pillow, the sheet to ${pr} chest${face}; never standing, never out of the bed` : `lying down, still, where these words put ${pr === "her" ? "her" : pr === "his" ? "him" : "them"}${face}; never standing`
+    : bed ? `sitting up in the bed, propped against the pillow, the sheet over ${pr} legs${face}; never standing, never out of the bed` : `sitting, still, ${chair ? "in the chair" : "on a seat already there — a chair or the edge of a bed"}${face}; never standing`;
+  return { kind, bed, words: `HOW ${subj}: ${body}` };
+}
+/** (DRESSED, said where no water is named and room is wanted — the water clause is for a figure standing in a lake) */
+export const DRESSED_DRY = "Everyone in the picture is fully clothed in ordinary clothes.";
+const WATER_WORD = /\b(?:lake|water|sea|river|pond|pool|shallows|marsh|swamp|reeds|tide|surf|waves|bath|bathtub|tub|shower|soaked|dripping|wet)\b/i;
+/** BOTH LOOK THE SAME WAY, AT IT (ACTED_SIGHT_EYES "on"): to ONE side — the door's side, when the picture's door was read —
+ *  never straight behind them or between their heads, where "faces in view" can only be done by turning to each other. */
+/*  (THE REPAIR, 2026-12-02 — the review of round 12 on the ninth film's own base frame: its one door stands at the far LEFT edge,
+ *   behind VALENTINA's chair. "it is to the LEFT … heads turned to it, faces in view" sent JAMAL's eyes across VALENTINA's face —
+ *   a viewer sees him look at HER — and "to the LEFT" of two people facing the camera can be read as THEIR left. So: the side is
+ *   the PICTURE's, and when the two are known by side, the one nearer the door turns to it in profile and the other looks PAST
+ *   them — eyes on the door, never on their face. A door read in the MIDDLE (straight behind them) is said as it is: both look
+ *   back at it, heads apart — "to ONE SIDE … never between their heads" told the editor to build a second door.) */
+export function sightEyes(o: { side?: "left" | "right" | "middle" | "" | null; door?: boolean; /** who is on which side of the picture (sightingPicture's `sides`) */ sides?: ReadonlyArray<{ name: string; side: string }> | null } = {}): string {
+  if (o.side === "middle" && o.door) return "Both look the SAME way, at it: it is deep beyond them, through the door already there behind them; both turn their heads to look back at it, heads apart, eyes on the door — never on each other's face, neither at the camera.";
+  const side = o.side === "left" || o.side === "right" ? o.side : "";
+  const sides = (o.sides || []).map((p) => ({ name: oneLine(p?.name), side: oneLine(p?.side).toLowerCase() }));
+  const near = side ? sides.find((p) => p.name && p.side === side) : undefined;
+  const far = side ? sides.find((p) => p.name && (p.side === "left" || p.side === "right") && p.side !== side) : undefined;
+  if (side && near && far) return `Both look the SAME way, at it: it is ${o.door ? "through the door " : ""}on the ${side.toUpperCase()} side of the picture; ${near.name}, nearer it, turns to it in profile; ${far.name} looks past ${near.name} at it, never at ${near.name}'s face; neither at the camera.`;
+  const where = side ? `on the ${side.toUpperCase()} side of the picture${o.door ? ", through the door already there" : ""}` : `to ONE SIDE${o.door ? ", where that door already is" : ""}`;
+  return `Both look the SAME way, at it — never at each other: it is ${where}, never straight behind them or between their heads; heads turned to it, three-quarters, faces in view, neither at the camera.`;
+}
+/** …and where it is, said with them (SIGHT_FAR without "seen past them" — the words that put it straight behind them; the repair:
+ *  "and well inside the picture" kept — dropped, the ninth film's patient could sit on the frame's very edge) */
+const SIGHT_FAR_ASIDE = "FAR OFF beyond the two of them: deep in the picture, small in the frame and half in the dark — never between them and the camera, never nearer than these words put it, and well inside the picture";
+/** …and when it has its own POSE (the repair — the review of round 12: lying face away, half in the dark, through a sliver of door
+ *  at the frame's edge, "easy to miss at first" and "most of it lost in the dark" — nothing a viewer could read as a person):
+ *  small and far, but plainly THERE… */
+const SIGHT_FAR_POSED = "FAR OFF beyond the two of them: deep in the picture and small in the frame, yet plainly there — never between them and the camera, never nearer than these words put it, and well inside the picture";
+/** …photographed so that it reads at a glance, in place of REVEAL_REAL's "easy to miss at first" and TAKE_HIDDEN's "most of it is
+ *  lost in the dark" (its "no blood, no gore" kept) */
+export function sightPosedSeen(o: { kind: SightPose["kind"]; door?: boolean }): string {
+  return `Dim, yet a person ${o.kind === "lying" ? "lying" : "sitting"} there reads at a glance: the head and the pale face in profile, caught by the ${o.door ? "light from the doorway" : "place's own light"}. No blood, no gore, no wounds.`;
+}
+/** …and a SPOKEN sighting's talk: both keep their eyes on it while the line is said — the speaker never on the other, the other
+ *  never turned to the speaker (said in the rules the prompt builder keeps whole). */
+export function sightEyesTalk(o: { who: string | null | undefined; speaker: string | null | undefined; other?: string | null; pr?: "her" | "his" | "their" }): string {
+  const w = oneLine(o.who).replace(/["“”«»]/g, "") || "what they see", s = oneLine(o.speaker), t = oneLine(o.other);
+  if (!s) return "";
+  // (the repair: said short — on a long line it cost most of the look-note, and the style tag)
+  return t ? `Both watch ${w} as it is said, never each other.` : `${s} watches ${w}, never the camera.`;
+}
+/** ACTED_SIGHT_EYES=behind — A WORDLESS SIGHTING DRAWN FROM BEHIND THE TWO (the reveal's own cure, acted-picture.ts →
+ *  revealTowardPicture): no head has to turn, so none turns the wrong way. Never a spoken sighting (its speaker's mouth must be
+ *  seen): the engine asks this only of a shot nobody speaks in. `ref`: the one they see has its own picture as reference image 2. */
+export function sightingBehindPicture(o: { moment: string | null | undefined; names: ReadonlyArray<string>; ref?: ThingRef | null; seen?: string | null; pose?: SightPose | null; room?: string | null; door?: boolean; outdoors?: boolean; max?: number }): string {
+  const moment = clipEvent(o.moment, 260).replace(/["“”]/g, "'").replace(/[\s.;,]+$/, "");
+  if (!moment) return "";
+  const [a = "the first of the two", b = "the second of the two"] = o.names.map(oneLine).filter(Boolean);
+  const place = o.outdoors ? "this place" : "this room";
+  const seen = oneLine(o.seen).replace(/["“”]/g, "'").slice(0, 160);
+  const room = oneLine(o.room).replace(/["“”]/g, "'").split(/[,;—–(]/)[0].trim().slice(0, 60);
+  const who = o.ref === "creature" ? "the creature in reference image 2 — that exact creature (its look, never its pose), nothing else of that picture"
+    : o.ref === "figure" || o.ref === "scene" ? `${o.ref === "scene" ? "the far-off figure" : "the figure"} in reference image 2 — WHO it is: that face, hair and clothes (its look, never its pose), nothing else of that picture`
+    : seen ? `the one these words say — ${seen}` : "the one these words say";
+  const through = o.door ? `, through the door already in ${place}, partly open: their own room${room ? ` (${room})` : ""}, dim — only a slice of it` : "";
+  const parts = (withRoom: boolean): string => [
+    `A NEW CAMERA ANGLE ON THIS SAME INSTANT of a live-action horror film. Reference image 1 is ${place} a moment ago: the same place — its walls, doors, floor, furniture and light, nothing built into it — now seen from a new camera position.`,
+    `THE CAMERA IS BEHIND ${a} AND ${b}, at their shoulder height, a few steps behind them: in the FOREGROUND, large, sharp and dark against ${place}, the two of them seen from BEHIND — the backs of their heads and their shoulders, at most the edge of a cheek — still where they are, both looking the SAME way, at it. They are the SAME two people as in reference image 1 — the same hair, skin tone and build, the same clothes in the same colours.`,
+    `What they see, at this moment of the story: ${moment}.`,
+    `FAR BEYOND THEM, deep in the picture${withRoom ? through : ""}, is ${who}.${o.pose?.words ? ` ${o.pose.words}.` : ""} It is SMALL and FAR in the frame, half in the dark, never beside or between the two, never near the camera, never looking at the camera.`,
+    `Only the place's own dim light; nothing glows. Nobody smiles; no face turns to the camera. ${DRESSED_DRY}`,
+    `Photographed: a real film frame with the grain and colour of reference image 1. No text anywhere.`,
+  ].join(" ");
+  const max = o.max || SIGHT_PICTURE_MAX;
+  const p = parts(true);
+  return p.length <= max ? p : parts(false).slice(0, max);
 }
 export const SIGHT_HOLDS = (who: string | null | undefined): string => {
   const w = oneLine(who).replace(/["“”«»]/g, "") || "what they see";
