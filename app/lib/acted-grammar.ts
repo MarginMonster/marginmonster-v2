@@ -5204,3 +5204,95 @@ const frameScore = (r: FrameRead, holding: boolean): number => (!r || (r.both !=
 export function sightRetakePick(first: FrameRead, second: FrameRead, holding: boolean): "first" | "second" {
   return frameScore(second, holding) > frameScore(first, holding) ? "second" : "first";
 }
+
+/* ---- ONE NAME FOR THE IDEA'S OWN FIGURE (2026-12-02 — the live nurse films of 14:00Z and 14:10Z, build b0aafe07) ----
+ * The same idea and the same plan brief as round 6 — but the shop had by then rendered two nurse films whose third "cast" entry
+ * was "THE PATIENT IN BED NINE", so the plan was told "Never one of these, which this maker's stories have already used …: THE
+ * PATIENT IN BED NINE" (story-variety.ts → freshBrief, fed by usedBefore) beside FIGURE_PLAN's "its name exactly as the idea
+ * calls it" and the chosen cast's "The idea's own names for those roles are never used". It glued them: "THE PATIENT IN BED
+ * NINE's role, named here as CORDELIA, a frail woman…" and "THE PATIENT IN BED NINE's own patient (as the idea names her: the
+ * old patient in bed nine)". Everything before an entry's first comma is the figure's NAME (entryName), so that whole head went
+ * to every scene, to the held ending ("by exactly that name"), to the treatment's figure and the Cast card — and VISUALs that
+ * called her Cordelia were "not SEEN": R2 and R3 spent the film's one held ask on a fault that was not there.
+ *   · the idea's own words never go on the never-list (story-variety.ts → namesToAvoid; film-engine.server.ts);
+ *   · the plan is told, straight after FIGURE_PLAN, that the figure's name is said ONE way (FIGURE_ONE_NAME);
+ *   · and a glued entry the writer sends anyway is made ONE name in code, with no ask (castFigureNamed, figureUnglued): the name
+ *     its own scenes use — the second name when they use it, else the idea's role — its look kept.
+ * Pure (tests/acted-figure-name.test.ts). ACTED_FIGURE_NAME=off: all three as before, byte for byte. */
+
+/** THE SWITCH: ACTED_FIGURE_NAME=off — the never-list as it was, no FIGURE_ONE_NAME, and a glued figure entry left as it came. */
+export const figureNameOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_FIGURE_NAME);
+/** …said to a long film's PLAN, straight after FIGURE_PLAN (film-engine.server.ts → promptFor "plan"). */
+export const FIGURE_ONE_NAME = "THE FIGURE'S NAME — the idea's own figure is the role left over once the two have theirs, and its \"cast\" entry STARTS with the idea's own words for it (the old patient in bed nine), said once, with nothing joined to them: no second name, no possessive. The NAMES hand and the names never to be used again are for the people YOU invent — never for this one.";
+/** (a role said as somebody's: "X's role", "X's part") */
+const GLUED_ROLE = /^(.*?\S)\s*['’]s\s+(?:role|part)$/iu;
+/** (…or as somebody's own SAME thing: "THE PATIENT IN BED NINE's own patient" — "the farmer's own son" is somebody else) */
+const GLUED_OWN = /^(.*?\S)\s*['’]s\s+own\s+([\p{L}'’-]+(?:\s+[\p{L}'’-]+){0,2})$/iu;
+/** (a second name given "here": "named here as CORDELIA", "called here Cordelia", "known here as Cordelia") */
+const GLUED_GIVEN = /[\s,;—–-]*\b(?:named|called|known)\s+here\s+(?:as\s+)?(\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*){0,2})/u;
+/** (the idea's words said about it, in brackets: "(as the idea names her: the old patient in bed nine)") */
+const GLUED_IDEA = /\s*\(\s*(?:(?:named|called|known)\s+)?as the idea (?:names|calls)(?:\s+(?:her|him|it|them))?\s*[:,—–-]?\s*([^)]*)\)/iu;
+/** (…or without them: ", named as the idea names it,") */
+const GLUED_IDEA_BARE = /[\s,;—–-]*\b(?:(?:named|called|known)\s+)?as the idea (?:names|calls)(?:\s+(?:her|him|it|them))?(?=[\s,;.)—–-]|$)/iu;
+/** (a first name standing alone straight after a glued head: "X's role — CORDELIA — a frail woman") */
+const BARE_NAME = /^\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*){0,2}$/u;
+/** Are these words said in `text`, whole, in any case? */
+const saysWords = (text: string, words: string): boolean => {
+  const w = one(words);
+  return !!w && new RegExp(`(?<![\\p{L}\\p{N}])${escRe(w).replace(/['’]/g, "['’]").replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "iu").test(text);
+};
+/** A FIGURE'S "cast" ENTRY (or its "figure"), made ONE name when the writer glued two. `seen`: the words its film calls it by —
+ *  the plan's scenes ("what"), or the script's VISUALs. The name is the first of [the second name given, the head without its
+ *  "'s role", the idea's words] those words say whole, else the first whose one word (figureHead) they say, else the first; a
+ *  first name keeps the idea's role beside it ("CORDELIA, the patient in bed nine, a frail woman…"); the look is kept as written.
+ *  `head`: the glued head as written (the words to say `name` in place of); `was`: the entry as it came — "" (and `entry`
+ *  unchanged) when nothing in it is glued. */
+export function figureUnglued(entry: unknown, o: { seen?: ReadonlyArray<unknown> } = {}): { entry: string; name: string; head: string; was: string } {
+  const e = one(entry);
+  const head = entryName(e);
+  const role = GLUED_ROLE.exec(head);
+  const own = role ? null : GLUED_OWN.exec(head);
+  const glued = role ? role[1] : own && figureHead(own[1]) === figureHead(own[2]) ? own[1] : "";
+  let rest = e.slice(head.length);
+  const given = GLUED_GIVEN.exec(rest);
+  const said = GLUED_IDEA.exec(rest);
+  const bare = !said && GLUED_IDEA_BARE.test(rest);
+  // (a name standing alone after a glued head: the segment straight after it — never "a …"/"the …", which is the look)
+  const next = glued && !given ? one(rest.replace(/^[\s,:—–(-]+/, "").split(/[,:—–()]/)[0]) : "";
+  const alone = next && BARE_NAME.test(next) && !/^(?:the|a|an)\s/i.test(next) ? next : "";
+  if (!glued && !given && !said && !bare) return { entry: e, name: head, head, was: "" };
+  if (given) rest = rest.replace(GLUED_GIVEN, "");
+  if (said) rest = rest.replace(GLUED_IDEA, "");
+  if (bare) rest = rest.replace(GLUED_IDEA_BARE, "");
+  if (alone) rest = rest.replace(/^[\s,:—–(-]+/, "").slice(alone.length);
+  const look = rest.replace(/^[\s,;:—–(-]+/, "").replace(/[\s,;:—–(-]+$/, "").replace(/\s+/g, " ").trim();
+  const base = one(glued || head);
+  const idea = said ? one(said[1]).replace(/[.,;:—–-]+$/, "").trim() : "";
+  const cands = [one(given ? given[1] : alone), base, idea].filter(Boolean);
+  const seen = (o.seen || []).map((s) => one(s)).join(" \n ");
+  const name = cands.find((c) => saysWords(seen, c)) || cands.find((c) => saysWords(seen, figureHead(c))) || cands[0] || head;
+  // (a first name keeps the idea's role beside it, the way the good live entries had it: "GOLDIE, the old patient in bed nine, …")
+  const roleWords = [idea, base].find((c) => c && figureHead(c) !== figureHead(name)) || "";
+  const roleSaid = roleWords && !/\p{Ll}/u.test(roleWords) ? roleWords.toLowerCase() : roleWords;
+  const out = [name, roleSaid, look].filter(Boolean).join(", ");
+  return out === e ? { entry: e, name: head, head, was: "" } : { entry: out, name, head, was: e };
+}
+/** A CAST WITH ITS FIGURE'S ENTRY MADE ONE NAME (figureUnglued) — the entry figureEntryOf reads as the figure, and nothing else.
+ *  `name`: the figure's name as it now stands ("" — no figure entry); `was`: the entry as it came ("" — nothing was glued). */
+export function castFigureNamed(cast: ReadonlyArray<string> | null | undefined, o: { chosen: ReadonlyArray<string | null | undefined>; idea?: unknown; seen?: ReadonlyArray<unknown>; ending?: unknown }): { cast: string[]; name: string; head: string; was: string } {
+  const list = Array.isArray(cast) ? [...cast] : [];
+  const entry = figureEntryOf(list, o.chosen, { ending: o.ending, idea: o.idea });
+  if (!entry) return { cast: list, name: "", head: "", was: "" };
+  const f = figureUnglued(entry, { seen: o.seen });
+  const at = list.findIndex((e) => one(e) === entry);
+  if (!f.was || at < 0) return { cast: list, name: entryName(entry), head: entryName(entry), was: "" };
+  return { cast: list.map((e, i) => (i === at ? f.entry : e)), name: f.name, head: f.head, was: f.was };
+}
+/** `text` with a glued figure head said as its one name ("…they see THE PATIENT IN BED NINE's role in her bed" → "…they see
+ *  CORDELIA in her bed"). Unchanged when there is nothing to change. */
+export function figureRenamed(text: unknown, from: unknown, to: unknown): string {
+  const t = typeof text === "string" ? text : "";
+  const f = one(from), n = one(to);
+  if (!t || !f || !n || f.toLowerCase() === n.toLowerCase()) return t;
+  return t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escRe(f).replace(/['’]/g, "['’]").replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "giu"), n);
+}

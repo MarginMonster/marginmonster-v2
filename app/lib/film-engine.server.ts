@@ -57,7 +57,7 @@ import { DRAMA_BRIEF, GENRE_FILMS, backdropsOf, genreLook, genreTemplate, nudgeF
 import { ANIME_STYLES, DRAWN_WORLD, animeBrief, animeTemplate } from "./anime-styles";
 import { tellerVisual } from "./character-series";
 import { planShots, shotInWords, shotListBrief } from "./story-shots";
-import { dealFresh, freshBrief, freshKeys, usedBefore, type Fresh, type Used } from "./story-variety";
+import { dealFresh, freshBrief, freshKeys, namesToAvoid, usedBefore, type Fresh, type Used } from "./story-variety";
 // (2026-11-24) an acted film: every shot is something that HAPPENS, and the camera is dealt, not written
 // THE FILM'S GRAMMAR (acted-grammar.ts, 2026-12-01): beats, the button, a horror film's restraint, two to a place
 import { MAX_FILM_PEOPLE, capCast, grammarBrief, grammarFor, pairsPart, pairsPlan, tidyBeats } from "./acted-grammar";
@@ -78,6 +78,7 @@ import { ideaInThisScene, otherComesIn, planFigureHeld, pointsOnlyHere } from ".
 // cast from the plan's own words, the opening hold, the inserts the idea is owed, nobody in an insert, every hour agreeing, a line
 // that points at what its picture shows, a question asked, a line true to its picture
 import { LINE_NEVER_DENIES, clockAtTurn, hoursAgree, insertsOwned, personInserts, planFigureCast, questionsAsked, scriptTruthOn, timesHeld, turnOf } from "./acted-grammar";
+import { FIGURE_ONE_NAME, castFigureNamed, figureNameOn, figureRenamed, figureUnglued } from "./acted-grammar";
 // (round 6: nobody arrives twice, nothing is said twice — heldFaults' `once`)
 import { arriveOnceOn } from "./acted-grammar";
 // (round 5's repair: a horror film's wordless shot 1 is its opening hold, in code)
@@ -750,7 +751,12 @@ export async function previewFilmTreatment(opts: {
   }
   // (names that must stay usable: the cast the maker chose, and a series' own people)
   const keptNames = [...picked.map((c) => c.name), ...(series?.characters || []).map((c) => String(c).split(/[,:—–(]/)[0].trim()).filter(Boolean)];
-  const fresh: Fresh | null = storyFormat ? dealFresh(tmpl.key, Math.random, { ...usedByMaker, names: usedByMaker.names.filter((n) => !keptNames.some((k) => k.toLowerCase() === n.toLowerCase())) }, keptNames) : null;
+  // (…and the IDEA'S OWN WORDS are never on the never-list — story-variety.ts → namesToAvoid, 2026-12-02: two rendered nurse films had
+  //  cast "THE PATIENT IN BED NINE", so every later plan of that idea was told "Never one of these …: THE PATIENT IN BED NINE" beside
+  //  FIGURE_PLAN's "its name exactly as the idea calls it", and answered "THE PATIENT IN BED NINE's role, named here as CORDELIA".
+  //  ACTED_FIGURE_NAME=off: the list as before, the chosen cast's names only kept off it)
+  const avoidNames = namesToAvoid(usedByMaker.names, { keep: keptNames, idea: figureNameOn() ? topic : "" });
+  const fresh: Fresh | null = storyFormat ? dealFresh(tmpl.key, Math.random, { ...usedByMaker, names: avoidNames }, keptNames) : null;
   // (AN ACTED HORROR FILM WITH THE GRAMMAR ENDS ON THE IDEA'S OWN QUESTION, answered — acted-grammar.ts → ENDS_WHERE_IT_LIVES,
   //  ENDS_PLAN — so it is dealt no "how it ends": "the rescue is the trap" for an idea with no rescue, "the one telling it is the
   //  danger" for a film with no teller, "the last line turns to whoever is listening" beside a last shot with no line. The
@@ -762,7 +768,7 @@ export async function previewFilmTreatment(opts: {
   //  is an idea too (nudgeFor, above): it has a premise of its own. The writer lab, round 3.)
   if (fresh && !narrated && !!tmpl.dialogue && tmpl.key === "horror" && grammar.beats && topic.trim()) delete fresh.kind;
   const freshLine = fresh
-    ? freshBrief({ template: tmpl.key, fresh, used: { ...usedByMaker, names: usedByMaker.names.filter((n) => !keptNames.some((k) => k.toLowerCase() === n.toLowerCase())) }, narrated, open: !series, english: langCode === "en", small: !!tmpl.childSafe, language: langName })
+    ? freshBrief({ template: tmpl.key, fresh, used: { ...usedByMaker, names: avoidNames }, narrated, open: !series, english: langCode === "en", small: !!tmpl.childSafe, language: langName })
     : "";
   // (a story told in parts is planned a part at a time: each opens by showing where we are and ends on somebody —
   //  and a plan is dealt for twenty-four scenes at most)
@@ -1225,7 +1231,7 @@ export async function previewFilmTreatment(opts: {
     //  of a long film, and a film written in one answer; never the plan. ACTED_SCRIPT_TRUTH=off: nothing.)
     //  (…a HORROR film's only — round 5's repair: a thriller, a comedy, a drama were told its rules too)
     const truthSaid = (p: PartOf | null): string[] => (horrorFilm && grammar.beats && scriptTruthOn() ? [insertsOwned({ idea: topic, shots: filmShots, ...(p ? { what: p.plan.parts[p.index]?.what, part: true } : {}) }), hoursAgree(topic), LINE_NEVER_DENIES] : []);
-    if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", horrorFilm && grammar.beats && ownFigure ? PLAN_FIGURE_SEEN : "", horrorFilm && grammar.beats ? ENDS_PLAN : ""] });
+    if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", ownFigure && figureNameOn() ? FIGURE_ONE_NAME : "", horrorFilm && grammar.beats && ownFigure ? PLAN_FIGURE_SEEN : "", horrorFilm && grammar.beats ? ENDS_PLAN : ""] });
     if (part) {
       const two = part.plan.cast.slice(0, 2).map((e) => (e.split(/[,:—–(]/)[0] || "").trim());
       const alone = grammar.beats && twoOnly ? soloSceneOf(part.plan.parts[part.index]?.what, two) : "";
@@ -1390,6 +1396,18 @@ export async function previewFilmTreatment(opts: {
         console.log(`[film] plan — ${pp.moved.map((m) => `scene ${m.part + 1} is set in "${m.to.slice(0, 50)}", not "${m.from.slice(0, 50)}": its own words have the two at its bed ("${m.why.slice(0, 90)}")`).join(" · ")}`);
       }
     }
+    // ONE NAME FOR THE IDEA'S OWN FIGURE (acted-grammar.ts → castFigureNamed; 2026-12-02, the live nurse films of 14:00Z and 14:10Z):
+    // a plan that glued two names — "THE PATIENT IN BED NINE's role, named here as CORDELIA, a frail woman…" — had that whole head
+    // read as the figure's NAME by every scene, the held ending and the Cast card. It is made ONE name here, before any scene is
+    // asked, with no extra ask: the name the plan's own scenes use, its look kept — and said that way in the plan's scenes.
+    // ACTED_FIGURE_NAME=off: as it came.
+    if (acted && grammar.restraint && !actedThreat && figureNameOn()) {
+      const named = castFigureNamed(plan.cast, { chosen: castChosen.map((c) => c.name), idea: topic, seen: plan.parts.map((p) => p.what), ending: plan.parts[plan.parts.length - 1]?.what });
+      if (named.was) {
+        plan = { ...plan, cast: named.cast, parts: plan.parts.map((p) => ({ ...p, what: figureRenamed(p.what, named.head, named.name) })) };
+        console.log(`[film] held — the figure's name was two names glued, "${entryName(named.was).slice(0, 80)}": it is "${named.name.slice(0, 60)}", the name the plan's own scenes use — its look kept`);
+      }
+    }
     const planned: FilmPlan = plan;
     console.log(`[film] a ${scenes}-${narrated ? "scene story" : "shot film"} is written in ${partSizes.length} parts (${partSizes.join(", ")})${narrated ? "" : ` — its places: ${planned.parts.map((p) => p.where.slice(0, 30)).join(" | ").slice(0, 300)}`}`);
     // 2) THE PARTS, in order
@@ -1448,6 +1466,21 @@ export async function previewFilmTreatment(opts: {
     try { parsed = await write(prompt + extra); break; } catch (e) { lastErr = e; }
   }
   if (!parsed) throw lastErr instanceof Error ? lastErr : new Error("[film] treatment writer refused");
+  // …AND ON THE SCRIPT (acted-grammar.ts → castFigureNamed, figureUnglued): a film written in ONE answer returns its own "cast" and
+  // "figure" — a glued one is made one name here, before the held check, the treatment's figure and the Cast card read it: the
+  // name its own VISUALs use, its look kept, and a VISUAL that wrote the glued head says that name. (A long film's plan was made
+  // one name above: this finds nothing.) ACTED_FIGURE_NAME=off: as it came.
+  if (acted && grammar.restraint && !actedThreat && figureNameOn()) {
+    const seenWords = (parsed.scenes || []).map((s) => s?.visual);
+    const named = castFigureNamed(Array.isArray(parsed.cast) ? parsed.cast : [], { chosen: castChosen.map((c) => c.name), idea: topic, seen: seenWords, ending: seenWords[seenWords.length - 1] });
+    const saidAs = typeof parsed.figure === "string" ? figureUnglued(parsed.figure, { seen: seenWords }) : null;
+    if (named.was || saidAs?.was) {
+      const name = named.name || saidAs?.name || "";
+      const from = [named.was ? named.head : "", saidAs?.was ? saidAs.head : ""].filter((h) => !!h && h !== name);
+      parsed = { ...parsed, ...(named.was ? { cast: named.cast } : {}), ...(saidAs?.was && name ? { figure: name } : {}), scenes: (parsed.scenes || []).map((s) => (s && typeof s.visual === "string" ? { ...s, visual: from.reduce((v, h) => figureRenamed(v, h, name), s.visual) } : s)) };
+      console.log(`[film] held — the figure's name was two names glued, "${(named.was ? entryName(named.was) : saidAs?.was || "").slice(0, 80)}": it is "${name.slice(0, 60)}", the name its own VISUALs use — its look kept`);
+    }
+  }
   // A music video is EXACTLY the picked number of scenes (its length was picked to the second, and with
   // five-second scenes there can be 24 of them). A writer that came back short is asked once more, told
   // so; if it is short again the fuller answer is kept and the video is that much shorter.

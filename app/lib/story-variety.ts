@@ -298,3 +298,22 @@ export function usedBefore(rows: ReadonlyArray<{ bodyJson?: unknown }>): Used {
   }
   return { names: names.slice(0, 40), openers: openers.slice(0, 8), keys: keys.slice(0, 16), titles: titles.slice(0, 8) };
 }
+
+/** THE NAMES A STORY IS TOLD NEVER TO USE AGAIN — what this maker's stories used (usedBefore), less the names that must stay
+ *  usable: `keep` (the cast the maker chose, a series' own people) and, given the maker's `idea`, every one the IDEA ITSELF says.
+ *  (2026-12-02, the live nurse films: two rendered films of one idea had cast "THE PATIENT IN BED NINE", so every later plan of
+ *  that idea was told "Never one of these …: THE PATIENT IN BED NINE" beside FIGURE_PLAN's "its name exactly as the idea calls
+ *  it" — and glued the two: "THE PATIENT IN BED NINE's role, named here as CORDELIA". The idea's own words are the idea's, not a
+ *  name an earlier story used up.) A name is the idea's when the idea says it, word for word, without its "the"/"a" and an "old",
+ *  "young" or "little" before it. No `idea`: `keep` only, as before. */
+export function namesToAvoid(names: ReadonlyArray<string>, o: { keep?: ReadonlyArray<string | null | undefined>; idea?: unknown } = {}): string[] {
+  const keep = (o.keep || []).map((k) => oneLine(k).toLowerCase()).filter(Boolean);
+  const idea = oneLine(o.idea);
+  const said = (n: string): boolean => {
+    const bare = oneLine(n).replace(/^(?:the|a|an)\s+/i, "").replace(/^(?:old|young|little)\s+/i, "").trim();
+    if (!bare) return false;
+    const words = bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    return new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`, "iu").test(idea);
+  };
+  return names.filter((n) => !keep.includes(n.toLowerCase()) && !(idea && said(n)));
+}
