@@ -134,6 +134,24 @@ export default function Index() {
   const [chatErr, setChatErr] = useState<{ role: "user" | "assistant"; content: string }[] | null>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = chatScrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [chatMsgs, chatBusy]);
+  // The two showcase clips sit ~5,800px down a phone. As autoPlay they downloaded with the page (3.6 MB) and
+  // started before the hero clip did. Now each is fetched when its card comes near, plays only while in view,
+  // and never for "reduce motion" — the lobby's rule. (A browser without IntersectionObserver plays them, as before.)
+  const showRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = showRef.current;
+    if (!box) return;
+    try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch { /* old browser */ }
+    const vids = Array.from(box.querySelectorAll("video"));
+    const play = (v: HTMLVideoElement) => { v.muted = true; v.play().catch(() => { /* stays a still */ }); };
+    if (!("IntersectionObserver" in window)) { vids.forEach(play); return; }
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      const v = e.target as HTMLVideoElement;
+      if (e.isIntersecting) play(v); else v.pause();
+    }), { rootMargin: "300px 0px" });
+    vids.forEach((v) => io.observe(v));
+    return () => io.disconnect();
+  }, []);
   // `history` lets Retry resend the exact failed turn; `sendChat` wraps it for
   // the composer + chips (which append a fresh user message first).
   const runChat = async (next: { role: "user" | "assistant"; content: string }[]) => {
@@ -232,13 +250,16 @@ export default function Index() {
               {/* Desktop-only wings — one phone alone on a wide stage read as
                   a stand-in. Two more formats flank it: an avatar presenter
                   and a cinematic product highlight, both muted loops. */}
+              {/* (the wings are display:none under 1024px, but a src made every phone fetch them anyway —
+                  1.2 MB racing the hero clip. A <source media> is only taken where the wings show.) */}
               <video
                 className="lz-flank"
-                src="/showcase/flank-left.mp4?v=2"
                 poster="/showcase/flank-left.jpg?v=1"
                 autoPlay muted loop playsInline
                 aria-label="An EasyMode avatar presenter ad"
-              />
+              >
+                <source src="/showcase/flank-left.mp4?v=2" type="video/mp4" media="(min-width:1024px)" />
+              </video>
               <video
                 className="lz-herovid"
                 src="/showcase/hero-cut.mp4?v=2"
@@ -248,13 +269,16 @@ export default function Index() {
               />
               <video
                 className="lz-flank"
-                src="/showcase/flank-right.mp4?v=2"
                 poster="/showcase/flank-right.jpg?v=1"
                 autoPlay muted loop playsInline
                 aria-label="An EasyMode cinematic product highlight"
-              />
+              >
+                <source src="/showcase/flank-right.mp4?v=2" type="video/mp4" media="(min-width:1024px)" />
+              </video>
             </div>
-            <span className="lz-herotag">{t.heroTag || LANDING_I18N.en.heroTag}</span>
+            {/* One lit marquee lamp (the lobby's own bulb and chase curve) where a grey ▶ read as a play button
+                that did nothing. The words are unchanged; every language's ▶ is dropped here. */}
+            <span className="lz-herotag"><i className="lz-lamp" aria-hidden="true" />{(t.heroTag || LANDING_I18N.en.heroTag || "").replace(/^▶\s*/, "")}</span>
           </div>
 
           <div className="lz-stats">
@@ -413,13 +437,13 @@ export default function Index() {
           <span className="lz-eyebrow">{t.show.eyebrow}</span>
           <h2>{t.show.h2}</h2>
           <p className="lz-show-sub">{t.show.sub}</p>
-          <div className="lz-show-grid">
+          <div className="lz-show-grid" ref={showRef}>
             <figure className="lz-show-card" key="commercial">
-              <video className="lz-show-vid" src="/showcase/commercial.mp4?v=3" poster="/showcase/commercial-cover.jpg?v=2" autoPlay muted loop playsInline aria-label="EasyMode-generated commercial" />
+              <video className="lz-show-vid" src="/showcase/commercial.mp4?v=3" poster="/showcase/commercial-cover.jpg?v=2" preload="none" muted loop playsInline aria-label="EasyMode-generated commercial" />
               <figcaption><b>Commercial</b><span>A cinematic story ad — script, scenes &amp; voice by EasyMode</span></figcaption>
             </figure>
             <figure className="lz-show-card" key="creator-faceless">
-              <video className="lz-show-vid" src="/showcase/creator-faceless.mp4" poster="/showcase/creator-faceless.jpg" autoPlay muted loop playsInline aria-label="An EasyMode faceless creator video" />
+              <video className="lz-show-vid" src="/showcase/creator-faceless.mp4" poster="/showcase/creator-faceless.jpg" preload="none" muted loop playsInline aria-label="An EasyMode faceless creator video" />
               <figcaption><b>Faceless video</b><span>From a prompt — script, voice &amp; word-synced captions. No store needed.</span></figcaption>
             </figure>
             {[
@@ -450,7 +474,7 @@ export default function Index() {
           <div className="lz-entry">
             <div className="lz-entry-card">
               <div className="lz-entry-name">{E.free.name}</div>
-              <div className="lz-entry-amt">{E.free.amt}<small>forever</small></div>
+              <div className="lz-entry-amt">{E.free.amt}<small>{E.free.per || "forever"}</small></div>
               <ul className="lz-entry-feats">{E.free.feats.map((f) => <li key={f}>{f}</li>)}</ul>
               <a className="lz-entry-cta ghost" href="/web/signup">{E.free.cta} →</a>
             </div>
@@ -579,6 +603,9 @@ html,body{margin:0;padding:0}
   background:linear-gradient(165deg,#12A85E,#0B6B3E);box-shadow:0 5px 14px rgba(12,122,70,.28);transition:filter .12s;}
 .lz-navlink{font-weight:700;font-size:13px;color:var(--ink2);text-decoration:none;white-space:nowrap;flex:0 0 auto;}
 .lz-navlink:hover{color:var(--ink)}
+/* the language pill (31px) and Log in (35px) get 44px to the finger, nothing moved — the lobby's own rule */
+.lz-nav .lt-btn,.lz-navlink{position:relative;}
+.lz-nav .lt-btn::after,.lz-navlink::after{content:"";position:absolute;inset:-7px -3px;}
 .lz-lang{display:inline-flex;align-items:center;gap:5px;font-size:14px;}
 .lz-lang select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;
   padding:6px 8px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
@@ -621,10 +648,10 @@ html,body{margin:0;padding:0}
     linear-gradient(165deg,#12A85E,#0B6B3E);}
 @keyframes lz-medallion{to{transform:rotate(360deg)}}
 /* Every green button on the page carries the same gold rule + rosette. */
-.lz-navcta,.lz-price-cta{position:relative;isolation:isolate;overflow:hidden;}
-.lz-navcta::before,.lz-price-cta::before{content:"";position:absolute;inset:4px;border:1px solid rgba(255,210,74,.42);
+.lz-navcta,.lz-price-cta,.lz-entry-cta:not(.ghost){position:relative;isolation:isolate;overflow:hidden;}
+.lz-navcta::before,.lz-price-cta::before,.lz-entry-cta:not(.ghost)::before{content:"";position:absolute;inset:4px;border:1px solid rgba(255,210,74,.42);
   border-radius:8px;pointer-events:none;}
-.lz-price-cta::before{border-radius:9px;}
+.lz-price-cta::before,.lz-entry-cta:not(.ghost)::before{border-radius:9px;}
 @media (prefers-reduced-motion:reduce){.lz-cta::after,.lz-navcta::after,.lz-price-cta::after{animation:none}}
 .lz-cta::before{content:"";position:absolute;inset:6px;border:1px solid rgba(255,210,74,.45);border-radius:11px;pointer-events:none;z-index:1;}
 .lz-cta:hover{filter:brightness(1.05)}
@@ -651,8 +678,15 @@ html,body{margin:0;padding:0}
   .lz-flank{display:block;}
 }
 .lz-herotag{display:block;margin-top:12px;font-size:12px;font-weight:700;color:var(--ink2,#3d4340);opacity:.85;text-align:center;letter-spacing:.02em;}
-.lz-footlinks{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:6px;}
-.lz-footlinks a{font-size:12.5px;font-weight:700;color:var(--ink2,#3d4340);text-decoration:none;opacity:.75;}
+/* the lobby's tungsten lamp (AuthLobby .lb-rail i), one bulb on its 2.4s chase curve */
+.lz-lamp{display:inline-block;width:7px;height:7px;margin-inline-end:8px;vertical-align:1px;border-radius:50%;
+  background:radial-gradient(circle at 42% 36%,#FFFDF2 0,#FFF1BD 22%,#FFC95A 50%,#E08A1E 78%,#9A5410 100%);
+  box-shadow:0 0 5px 1px rgba(255,190,90,.8),0 0 12px 3px rgba(255,160,50,.34);animation:lz-lamp 2.4s linear infinite;}
+@keyframes lz-lamp{0%{opacity:.56}6%,26%{opacity:1}54%,100%{opacity:.56}}
+@media (prefers-reduced-motion:reduce){.lz-lamp{animation:none;opacity:1}}
+/* (each link was a 15px-tall line at 3.8:1; now a 45px row at full ink, the same 18px apart) */
+.lz-footlinks{display:flex;gap:0 8px;flex-wrap:wrap;justify-content:center;margin-top:6px;}
+.lz-footlinks a{font-size:12.5px;font-weight:700;color:var(--ink2,#3d4340);text-decoration:none;display:inline-block;padding:15px 5px;}
 .lz-footlinks a:hover{opacity:1;text-decoration:underline;}
 @media (prefers-reduced-motion: reduce){.lz-herovid{display:none}.lz-flank{display:none}.lz-heroshow::after{content:"";display:block;aspect-ratio:9/16;border-radius:22px;background:url('/showcase/hero-cut-cover.jpg?v=1') center/cover;}}
 .lz-stats{display:inline-flex;align-items:center;gap:24px;margin-top:42px;padding:16px 28px;border-radius:16px;
@@ -692,7 +726,7 @@ html,body{margin:0;padding:0}
 .lz-chat-ava img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated;}
 .lz-chat-ava.sm{width:28px;height:28px;}
 .lz-chat-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:2px;}
-.lz-chat-chips button{font:600 12.5px Inter,sans-serif;color:var(--green,#0C7A46);background:#F0FAF4;border:1px solid #BFE2CD;border-radius:999px;padding:8px 13px;cursor:pointer;transition:background .12s;}
+.lz-chat-chips button{font:600 12.5px Inter,sans-serif;color:var(--green,#0C7A46);background:#F0FAF4;border:1px solid #BFE2CD;border-radius:999px;padding:8px 13px;min-height:44px;cursor:pointer;transition:background .12s;}
 .lz-chat-chips button:hover{background:#E2F3E9;}
 .lz-cmsg{display:flex;gap:9px;align-items:flex-end;max-width:85%;}
 .lz-cmsg.user{margin-left:auto;flex-direction:row-reverse;}
@@ -702,8 +736,9 @@ html,body{margin:0;padding:0}
 .lz-chat-in{display:flex;gap:6px;align-items:center;margin:14px 16px 16px;padding:5px 7px 5px 22px;border:1px solid var(--line,#E4DFCF);border-radius:30px;background:#fff;box-shadow:0 1px 6px rgba(20,32,26,.07);transition:box-shadow .16s,border-color .16s;}
 .lz-chat-in:focus-within{box-shadow:0 6px 22px rgba(20,32,26,.13);border-color:var(--green2,#12A85E);}
 /* Composer is a textarea (Enter sends, Shift+Enter = newline) to match the
-   in-app chat — it grows with field-sizing where supported, else scrolls. */
-.lz-chat-in textarea{flex:1;min-width:0;border:0;padding:11px 0;font:inherit;font-size:15.5px;line-height:1.4;color:var(--ink,#14201A);background:none;resize:none;max-height:120px;overflow-y:auto;field-sizing:content;}
+   in-app chat — it grows with field-sizing where supported, else scrolls.
+   16px, not 15.5: an iPhone zooms the whole page into any field under 16px. */
+.lz-chat-in textarea{flex:1;min-width:0;border:0;padding:11px 0;font:inherit;font-size:16px;line-height:1.4;color:var(--ink,#14201A);background:none;resize:none;max-height:120px;overflow-y:auto;field-sizing:content;}
 .lz-chat-in textarea:focus{outline:none;}
 .lz-chat-in textarea::placeholder{color:var(--ink2,#8A968E);}
 .lz-chat-in button{flex:0 0 auto;width:40px;height:40px;border:0;border-radius:50%;background:linear-gradient(165deg,#12A85E,#0B6B3E);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;transition:transform .12s,box-shadow .12s;}
@@ -729,7 +764,7 @@ html,body{margin:0;padding:0}
 @media(max-width:620px){.lz-chat{padding:0 16px;}.lz-cmsg{max-width:92%;}}
 .lz-powered{max-width:900px;margin:44px auto 0;padding:0 26px;text-align:center;}
 .lz-autopost{max-width:900px;margin:40px auto 0;padding:0 26px;text-align:center;}
-.lz-ap-points{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 10px;margin:16px 0 0;padding:0;}
+.lz-ap-points{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 10px;margin:16px 0 18px;padding:0;}
 .lz-ap-points li{font-size:12.5px;font-weight:700;color:var(--ink2,#3d4340);border:1px solid var(--line,#e4e1d5);
   border-radius:999px;padding:7px 13px;background:rgba(255,255,255,.6);}
 .lz-ap-points li::before{content:"✓";margin-right:7px;color:#1f7a4d;font-weight:900;}
@@ -758,12 +793,15 @@ html,body{margin:0;padding:0}
 .lz-card h3{font-family:Poppins,sans-serif;font-weight:700;font-size:16px;margin:0 0 7px;letter-spacing:-.01em;color:var(--ink);}
 .lz-card p{font-size:13.5px;line-height:1.55;color:var(--ink2);margin:0;}
 .lz-show,.lz-price,.lz-faq{max-width:1000px;margin:72px auto 0;padding:0 26px;text-align:center;}
-.lz-show h2,.lz-price h2,.lz-faq h2{font-family:Poppins,sans-serif;font-weight:800;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em;margin:10px 0 8px;color:var(--ink);text-wrap:balance;}
+.lz-show h2,.lz-price h2,.lz-faq h2,.lz-chat h2{font-family:Poppins,sans-serif;font-weight:800;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em;margin:10px 0 8px;color:var(--ink);text-wrap:balance;}
 .lz-show-sub{font-size:15.5px;color:var(--ink2);margin:0 auto 28px;max-width:56ch;line-height:1.55;}
 .lz-show-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;}
 .lz-show-card{position:relative;margin:0;aspect-ratio:3/4;background:#0F1512;border:1px solid #D7DCCB;border-radius:18px;overflow:hidden;box-shadow:0 3px 12px rgba(20,32,26,.06);transition:transform .12s,box-shadow .12s;}
 .lz-show-card:hover{transform:translateY(-4px);box-shadow:0 16px 40px rgba(12,122,70,.14);}
 .lz-show-img{position:absolute;inset:0;display:block;background-size:cover;background-position:center 20%;}
+/* The magazine's type runs edge to edge, so a 3:4 crop of its square cut the
+   cover mid-word ("ASYMOD"). It shows whole; its white page fills the band above. */
+.lz-show-img[style*="format-magazine"]{background-size:contain;background-repeat:no-repeat;background-position:center bottom;background-color:#fff;}
 .lz-show-card figcaption{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 11px;text-align:left;background:linear-gradient(180deg,rgba(8,12,10,0),rgba(8,12,10,.55) 40%,rgba(8,12,10,.86));}
 .lz-show-card b{display:block;font-family:Poppins,sans-serif;font-size:13.5px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);}
 .lz-show-card span:not(.lz-show-img){font-size:11.5px;color:rgba(255,255,255,.88);line-height:1.4;display:block;text-shadow:0 1px 2px rgba(0,0,0,.4);}
@@ -808,10 +846,12 @@ html,body{margin:0;padding:0}
 .lz-price-split span{font:700 13px Poppins,sans-serif;white-space:nowrap;}
 @media(max-width:640px){.lz-entry{grid-template-columns:1fr;max-width:420px;}}
 .lz-faq-list{max-width:660px;margin:26px auto 0;display:flex;flex-direction:column;gap:10px;text-align:left;}
-.lz-faq details{background:linear-gradient(178deg,#FEFDF9,#F7F6EB);border:1px solid #D7DCCB;border-radius:14px;padding:15px 18px;
+/* The padding lives on the question, not the card, so a tap anywhere on the
+   card opens it (it was only the 21px line of text). Same look, open or shut. */
+.lz-faq details{background:linear-gradient(178deg,#FEFDF9,#F7F6EB);border:1px solid #D7DCCB;border-radius:14px;padding:0;
   box-shadow:0 2px 8px rgba(20,32,26,.05),inset 0 1px 0 rgba(255,255,255,.8);}
-.lz-faq summary{cursor:pointer;font-family:Poppins,sans-serif;font-weight:700;font-size:14.5px;color:var(--ink);}
-.lz-faq p{font-size:13.5px;line-height:1.6;color:var(--ink2);margin:10px 0 2px;}
+.lz-faq summary{cursor:pointer;padding:15px 18px;font-family:Poppins,sans-serif;font-weight:700;font-size:14.5px;color:var(--ink);}
+.lz-faq p{font-size:13.5px;line-height:1.6;color:var(--ink2);margin:-5px 18px 17px;}
 .lz-compare{max-width:920px;margin:72px auto 0;padding:0 26px;text-align:center;}
 .lz-vsname{color:var(--green2,#12A85E);}
 .lz-compare h2{font-family:Poppins,sans-serif;font-weight:800;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em;margin:10px 0 8px;color:var(--ink);text-wrap:balance;}
@@ -850,10 +890,20 @@ html,body{margin:0;padding:0}
 .lz-rose-hero{right:-120px;top:-70px;width:440px;height:440px;opacity:.34;z-index:-1;}
 @media(max-width:620px){.lz-rose-hero{right:-150px;top:-40px;width:400px;height:400px;opacity:.28;}}
 .lz-rose-band{right:-110px;top:50%;width:430px;height:430px;margin-top:-215px;opacity:.3;}
-.lz-rose-vs{right:-90px;bottom:-100px;width:310px;height:310px;opacity:.26;}
-.lz-band-in>*{position:relative;z-index:1;}
+.lz-rose-vs{right:-155px;bottom:-155px;width:310px;height:310px;opacity:.26;}
+/* On a phone or an upright tablet the band's rosette sits square behind the
+   words, the hollow centre a dark hole in the paragraph; on a phone the vs one
+   does the same to the list. There each becomes a small
+   corner flourish, as the hero's does. (Wider, the vs one is centred on its
+   bottom corner: anywhere further in, its hollow lands on "anything" or
+   "products".) */
+@media(max-width:960px){.lz-rose-band{right:-150px;top:-150px;margin-top:0;width:300px;height:300px;opacity:.2;}}
+@media(max-width:620px){.lz-rose-vs{right:-150px;top:-150px;bottom:auto;width:300px;height:300px;opacity:.2;}}
+/* (:not(.lz-rose) — the bare ">*" also caught the rosettes, made them relative
+   inline spans, and an inline span ignores its width: both measured 0x0.) */
+.lz-band-in>*:not(.lz-rose){position:relative;z-index:1;}
 .lz-band-in .lz-rose{z-index:0;}
-.lz-vs-col.us>*{position:relative;z-index:1;}
+.lz-vs-col.us>*:not(.lz-rose){position:relative;z-index:1;}
 .lz-vs-col.us .lz-rose{z-index:0;}
 @media (prefers-reduced-motion:reduce){.lz-rose{animation:none}}
 .lz-band{max-width:1000px;margin:64px auto 0;padding:0 26px;}
@@ -868,7 +918,7 @@ html,body{margin:0;padding:0}
 .lz-band-in p{font-size:15.5px;color:rgba(220,240,225,.82);margin:0 auto 26px;max-width:480px;line-height:1.55;}
 .lz-foot{max-width:1000px;margin:56px auto 0;padding:24px 26px 40px;display:flex;align-items:center;justify-content:space-between;
   border-top:1px solid var(--line);flex-wrap:wrap;gap:12px;}
-.lz-copy{font-size:12.5px;color:var(--ink2);opacity:.8}
+.lz-copy{font-size:12.5px;color:var(--ink2);}
 /* The mark: the raw tile is deep green and reads as a dark blob on cream, so
    it's set in a gold-rimmed crest and lifted — an emblem, not a smudge. */
 .lz-crest{position:relative;flex:0 0 auto;display:inline-grid;place-items:center;border-radius:9px;overflow:hidden;

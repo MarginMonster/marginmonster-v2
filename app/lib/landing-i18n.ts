@@ -61,7 +61,8 @@ export interface LandingCopy {
    *  plan-config; only the copy lives here. */
   entry?: {
     h2: string; sub: string; storeHdr: string;
-    free: { name: string; amt: string; feats: string[]; cta: string };
+    /** `per` is the word after "$0" ("forever") — it was hard-coded English in every language. */
+    free: { name: string; amt: string; per?: string; feats: string[]; cta: string };
     creator: { tagline: string; feats: string[]; cta: string };
   };
 }
@@ -143,7 +144,7 @@ const EN: LandingCopy = {
     eyebrow: "Questions",
     h2: "The stuff people ask.",
     items: [
-      { q: "How do tokens work?", a: "Your plan unlocks WHICH generators you can use (Starter: images & articles; Studio & Anthem: every generator, video through Anthem). Tokens meter HOW MUCH you generate — every plan refills monthly, and you can top up any time. Tokens never unlock a generator your plan doesn't include." },
+      { q: "How do tokens work?", a: "Your plan unlocks WHICH generators you can use (Starter: images & articles; Studio & Legend: every generator, video through Anthem). Tokens meter HOW MUCH you generate — every plan refills monthly, and you can top up any time. Tokens never unlock a generator your plan doesn't include." },
       { q: "What does the free trial include?", a: "7 days with every generator unlocked — real videos, cartoon styles, even your Anthem — on your plan's token allowance, up to 400. Cancel before day 7 and you pay nothing." },
       { q: "What happens if I downgrade?", a: "Everything you've kept or posted stays in your archive. Only NEW generation is gated by your current plan." },
       { q: "Is the content labeled as AI?", a: "Yes — every post EasyMode publishes carries the #EasyModeAi tag, keeping your store on the right side of AI-disclosure norms and FTC guidance." },
@@ -197,7 +198,7 @@ const EN: LandingCopy = {
     h2: "Start free. Go unlimited for $6.99.",
     sub: "Chat with Helpurr and make a couple of things a day, free — no card. Go unlimited on Creator, or add store marketing anytime.",
     storeHdr: "Selling a store? Add marketing.",
-    free: { name: "Free", amt: "$0", feats: ["Chat with Helpurr, free", "2 AI images a day", "Edit your own photos", "No card, no catch"], cta: "Start free" },
+    free: { name: "Free", amt: "$0", per: "forever", feats: ["Chat with Helpurr, free", "2 AI images a day", "Edit your own photos", "No card, no catch"], cta: "Start free" },
     creator: { tagline: "Everything free — now unlimited.", feats: ["Unlimited AI images", "AI videos, faceless clips & cartoons", "AI music from a prompt", "Top up with token packs anytime"], cta: "Start creating" },
   },
 };
@@ -279,7 +280,7 @@ const ES: LandingCopy = {
     eyebrow: "Preguntas",
     h2: "Lo que todos preguntan.",
     items: [
-      { q: "¿Cómo funcionan los tokens?", a: "Tu plan desbloquea QUÉ generadores puedes usar (Starter: imágenes y artículos; Studio y Anthem: todos los generadores). Los tokens miden CUÁNTO generas — cada plan se recarga mensualmente y puedes comprar más cuando quieras. Los tokens nunca desbloquean un generador que tu plan no incluye." },
+      { q: "¿Cómo funcionan los tokens?", a: "Tu plan desbloquea QUÉ generadores puedes usar (Starter: imágenes y artículos; Studio y Legend: todos los generadores). Los tokens miden CUÁNTO generas — cada plan se recarga mensualmente y puedes comprar más cuando quieras. Los tokens nunca desbloquean un generador que tu plan no incluye." },
       { q: "¿Qué incluye la prueba gratis?", a: "7 días con todos los generadores desbloqueados — videos reales, estilos cartoon e incluso tu Anthem — con la asignación de tokens de tu plan, hasta 400. Cancela antes del día 7 y no pagas nada." },
       { q: "¿Qué pasa si bajo de plan?", a: "Todo lo que guardaste o publicaste queda en tu archivo. Solo la NUEVA generación depende de tu plan actual." },
       { q: "¿El contenido se marca como IA?", a: "Sí — cada publicación de EasyMode lleva la etiqueta #EasyModeAi, manteniendo tu tienda en regla con las normas de divulgación de IA." },
@@ -331,7 +332,7 @@ const ES: LandingCopy = {
     h2: "Empieza gratis. Hazlo ilimitado por $6.99.",
     sub: "Chatea con Helpurr y crea un par de cosas al día, gratis — sin tarjeta. Pásate a ilimitado con Creator, o añade marketing para tu tienda cuando quieras.",
     storeHdr: "¿Vendes en una tienda? Súmale marketing.",
-    free: { name: "Free", amt: "$0", feats: ["Chatea con Helpurr, gratis", "2 imágenes con AI al día", "Edita tus propias fotos", "Sin tarjeta, sin truco"], cta: "Empieza gratis" },
+    free: { name: "Free", amt: "$0", per: "para siempre", feats: ["Chatea con Helpurr, gratis", "2 imágenes con AI al día", "Edita tus propias fotos", "Sin tarjeta, sin truco"], cta: "Empieza gratis" },
     creator: { tagline: "Todo lo gratis — ahora sin límites.", feats: ["Imágenes con AI ilimitadas", "Videos con AI, clips sin rostro y dibujos", "Música con AI desde una idea", "Recarga con packs de tokens cuando quieras"], cta: "Empieza a crear" },
   },
   powered: { eyebrow: "Impulsado por IA de frontera", note: "Claude, Nano Banana, Seedream, Kling y MiniMax, conectados en un solo flujo y apuntando a tu catálogo. Cada anuncio se crea, se verifica contra la foto real de tu producto y lo apruebas tú antes de publicarse." },
@@ -415,7 +416,7 @@ const FR: LandingCopy = {
     eyebrow: "Questions",
     h2: "Ce qu'on nous demande.",
     items: [
-      { q: "Comment fonctionnent les tokens ?", a: "Votre formule débloque QUELS générateurs vous pouvez utiliser (Starter : images et articles ; Studio et Anthem : tous les générateurs). Les tokens mesurent COMBIEN vous générez — chaque formule se recharge tous les mois, et vous pouvez en acheter à tout moment. Les tokens ne débloquent jamais un générateur absent de votre formule." },
+      { q: "Comment fonctionnent les tokens ?", a: "Votre formule débloque QUELS générateurs vous pouvez utiliser (Starter : images et articles ; Studio et Legend : tous les générateurs). Les tokens mesurent COMBIEN vous générez — chaque formule se recharge tous les mois, et vous pouvez en acheter à tout moment. Les tokens ne débloquent jamais un générateur absent de votre formule." },
       { q: "Que comprend l'essai gratuit ?", a: "7 jours avec tous les générateurs débloqués — vraies vidéos, styles cartoon et même votre Anthem — avec l'allocation de tokens de votre plan, jusqu'à 400. Annulez avant le 7e jour et vous ne payez rien." },
       { q: "Que se passe-t-il si je rétrograde ?", a: "Tout ce que vous avez gardé ou publié reste dans vos archives. Seule la NOUVELLE génération dépend de votre formule actuelle." },
       { q: "Le contenu est-il signalé comme IA ?", a: "Oui — chaque publication d'EasyMode porte le tag #EasyModeAi, gardant votre boutique en règle avec les normes de transparence sur l'IA." },
@@ -467,7 +468,7 @@ const FR: LandingCopy = {
     h2: "Commence gratuitement. Illimité pour $6.99.",
     sub: "Discute avec Helpurr et crée deux-trois choses par jour, gratuitement — sans carte. Passe en illimité avec Creator, ou ajoute le marketing de ta boutique quand tu veux.",
     storeHdr: "Tu as une boutique ? Ajoute le marketing.",
-    free: { name: "Free", amt: "$0", feats: ["Discute avec Helpurr, gratuitement", "2 images AI par jour", "Retouche tes propres photos", "Sans carte, sans piège"], cta: "Commencer gratuitement" },
+    free: { name: "Free", amt: "$0", per: "pour toujours", feats: ["Discute avec Helpurr, gratuitement", "2 images AI par jour", "Retouche tes propres photos", "Sans carte, sans piège"], cta: "Commencer gratuitement" },
     creator: { tagline: "Tout le gratuit — désormais illimité.", feats: ["Images AI illimitées", "Vidéos AI, clips sans visage et dessins animés", "Musique AI à partir d'une idée", "Recharge avec des packs de tokens quand tu veux"], cta: "Commencer à créer" },
   },
   powered: { eyebrow: "Propulsé par une IA de pointe", note: "Claude, Nano Banana, Seedream, Kling et MiniMax, réunis en un seul pipeline branché sur votre catalogue. Chaque publicité est créée, vérifiée face à la vraie photo de votre produit, puis validée par vous avant sa diffusion." },
@@ -551,7 +552,7 @@ const DE: LandingCopy = {
     eyebrow: "Fragen",
     h2: "Was alle wissen wollen.",
     items: [
-      { q: "Wie funktionieren Tokens?", a: "Dein Plan schaltet frei, WELCHE Generatoren du nutzen kannst (Starter: Bilder & Artikel; Studio & Anthem: alle Generatoren). Tokens messen, WIE VIEL du erzeugst — jeder Plan lädt monatlich auf, und du kannst jederzeit nachkaufen. Tokens schalten nie einen Generator frei, den dein Plan nicht enthält." },
+      { q: "Wie funktionieren Tokens?", a: "Dein Plan schaltet frei, WELCHE Generatoren du nutzen kannst (Starter: Bilder & Artikel; Studio & Legend: alle Generatoren). Tokens messen, WIE VIEL du erzeugst — jeder Plan lädt monatlich auf, und du kannst jederzeit nachkaufen. Tokens schalten nie einen Generator frei, den dein Plan nicht enthält." },
       { q: "Was ist im Gratis-Test enthalten?", a: "7 Tage mit allen Generatoren freigeschaltet — echte Videos, Cartoon-Styles und sogar dein Anthem — mit dem Token-Guthaben deines Plans, bis zu 400. Kündige vor Tag 7 und zahlst nichts." },
       { q: "Was passiert beim Downgrade?", a: "Alles, was du behalten oder gepostet hast, bleibt in deinem Archiv. Nur NEUE Generierungen richten sich nach deinem aktuellen Plan." },
       { q: "Wird der Content als KI gekennzeichnet?", a: "Ja — jeder Post von EasyMode trägt den Tag #EasyModeAi und hält deinen Shop damit konform mit KI-Kennzeichnungsnormen." },
@@ -603,7 +604,7 @@ const DE: LandingCopy = {
     h2: "Starte gratis. Für $6.99 wird's unbegrenzt.",
     sub: "Chatte mit Helpurr und erstelle täglich ein paar Dinge, gratis — ohne Karte. Mit Creator wird alles unbegrenzt, oder füge jederzeit Shop-Marketing hinzu.",
     storeHdr: "Du hast einen Shop? Pack Marketing dazu.",
-    free: { name: "Free", amt: "$0", feats: ["Chatte mit Helpurr, gratis", "2 AI-Bilder pro Tag", "Bearbeite deine eigenen Fotos", "Keine Karte, kein Haken"], cta: "Gratis starten" },
+    free: { name: "Free", amt: "$0", per: "für immer", feats: ["Chatte mit Helpurr, gratis", "2 AI-Bilder pro Tag", "Bearbeite deine eigenen Fotos", "Keine Karte, kein Haken"], cta: "Gratis starten" },
     creator: { tagline: "Alles Gratis — jetzt unbegrenzt.", feats: ["Unbegrenzte AI-Bilder", "AI-Videos, gesichtslose Clips & Cartoons", "AI-Musik aus einem Prompt", "Jederzeit mit Token-Paketen aufladen"], cta: "Loslegen und erstellen" },
   },
   powered: { eyebrow: "Angetrieben von Frontier-KI", note: "Claude, Nano Banana, Seedream, Kling und MiniMax, zu einer Pipeline verbunden und auf deinen Katalog gerichtet. Jede Anzeige wird erstellt, gegen dein echtes Produktfoto geprüft und geht erst nach deiner Freigabe live." },
@@ -687,7 +688,7 @@ const ZH: LandingCopy = {
     eyebrow: "常见问题",
     h2: "大家常问的。",
     items: [
-      { q: "代币是怎么用的？", a: "套餐决定你能用哪些生成器（Starter：图片和文章；Studio 与 Anthem：全部生成器）。代币决定你能生成多少 — 每月自动补充，也可随时充值。代币永远不能解锁套餐之外的生成器。" },
+      { q: "代币是怎么用的？", a: "套餐决定你能用哪些生成器（Starter：图片和文章；Studio 与 Legend：全部生成器）。代币决定你能生成多少 — 每月自动补充，也可随时充值。代币永远不能解锁套餐之外的生成器。" },
       { q: "免费试用包含什么？", a: "7 天全部生成器解锁 — 真正的视频、卡通风格、甚至你的 Anthem — 按你所选套餐的代币额度，最多 400。第 7 天前取消则分文不付。" },
       { q: "降级会怎样？", a: "你保留或发布过的内容都保留在档案库里。只有新的生成受当前套餐限制。" },
       { q: "内容会标注为 AI 吗？", a: "会 — EasyMode 发布的每条内容都带 #EasyModeAi 标签，让你的店铺符合 AI 披露规范。" },
@@ -739,7 +740,7 @@ const ZH: LandingCopy = {
     h2: "免费开始，$6.99 畅享无限。",
     sub: "和 Helpurr 聊天，每天免费做上几样东西——无需信用卡。升级 Creator 畅享无限，或随时加上店铺营销。",
     storeHdr: "在经营店铺？加上营销吧。",
-    free: { name: "Free", amt: "$0", feats: ["和 Helpurr 聊天，免费", "每天 2 张 AI 图片", "编辑你自己的照片", "无需信用卡，绝无套路"], cta: "免费开始" },
+    free: { name: "Free", amt: "$0", per: "永久", feats: ["和 Helpurr 聊天，免费", "每天 2 张 AI 图片", "编辑你自己的照片", "无需信用卡，绝无套路"], cta: "免费开始" },
     creator: { tagline: "免费的一切——如今无限畅享。", feats: ["无限 AI 图片", "AI 视频、无人出镜短片和卡通", "一句话生成 AI 音乐", "随时用代币包充值"], cta: "开始创作" },
   },
   powered: { eyebrow: "由前沿 AI 驱动", note: "Claude、Nano Banana、Seedream、Kling 和 MiniMax 等前沿模型接入同一条流水线，直连你的商品目录。每条广告生成后都会与你的真实产品图核对，发布前由你亲自审核。" },
@@ -781,52 +782,52 @@ const UR: LandingCopy = {
   },
   "features": [
     {
-      "icon": "پیلیٹ",
+      "icon": "palette",
       "title": "ایک پرامپٹ سے کچھ بھی بنائیں",
       "body": "ایک آئیڈیا لکھیں — کسی بھی آرٹ اسٹائل میں مکمل تصویر، ایک مختصر ویڈیو، یا ایک اوریجنل گانا حاصل کریں۔ نہ اسٹور، نہ کیمرہ، نہ کوئی بریف۔"
     },
     {
-      "icon": "جادوئی چھڑی",
+      "icon": "wand",
       "title": "اپنی تصاویر خود ایڈٹ کریں",
       "body": "ایک تصویر اپ لوڈ کریں اور اسے نیا اسٹائل دیں، کارٹون بنائیں، بیک گراؤنڈ بدلیں یا کوالٹی بہتر کریں — بس تبدیلی بیان کریں۔"
     },
     {
-      "icon": "ویڈیو",
+      "icon": "video",
       "title": "ایسی UGC ویڈیوز جو فروخت کریں",
       "body": "AI پریزینٹرز آپ کی پروڈکٹ ہاتھ میں پکڑ کر اس کی تعریف کرتے ہیں — TikTok، Reels & Shorts کے لیے عمودی فارمیٹ میں۔"
     },
     {
-      "icon": "کارٹون",
+      "icon": "cartoon",
       "title": "وائرل انداز کے کارٹون اشتہارات",
       "body": "آپ کی پروڈکٹ انہی فارمیٹس میں جو انٹرنیٹ پہلے ہی شیئر کرتا ہے — dream anime، باکسڈ ایکشن فگر، پیپر کرافٹ، کلے میشن — یا ایک Anthem جو آپ کا اوتار کیمرے پر گاتا ہے۔"
     },
     {
-      "icon": "SEO",
+      "icon": "seo",
       "title": "آٹو پائلٹ پر SEO آرٹیکلز",
       "body": "خریدار کی نیت پر مبنی آرٹیکلز، آپ کے لیے تیار شدہ HTML میں لکھے گئے، جو مہینے بہ مہینے مفت Google ٹریفک لاتے ہیں۔"
     },
     {
-      "icon": "پوسٹ",
+      "icon": "post",
       "title": "آپ کے لیے خودکار پوسٹ",
       "body": "ہر نیا مواد ایک شیڈول پر TikTok، Instagram & Facebook پر جاتا ہے — کیپشنز اور ہیش ٹیگز ایسے لکھے گئے کہ دور تک پہنچیں۔"
     },
     {
-      "icon": "آٹو",
+      "icon": "auto",
       "title": "ون-ٹیپ آٹو پائلٹ",
       "body": "ایک مقصد چنیں۔ EasyMode پورے مہینے کا مواد تیار کرتا ہے، اسے لانچ کرتا ہے، اور جو کامیاب ہو اسے بڑھاتا ہے۔"
     },
     {
-      "icon": "سینما",
+      "icon": "cinema",
       "title": "سنیمائی کمرشلز",
       "body": "وائس اوور اور پیک شاٹ اختتام کے ساتھ ایک کئی مناظر پر مشتمل کہانی والا اشتہار — بڑے بجٹ والی TV انرجی، صرف ایک پروڈکٹ فوٹو سے تیار۔"
     },
     {
-      "icon": "ڈھال",
+      "icon": "shield",
       "title": "پروڈکٹ کے عین مطابق، گارنٹی شدہ",
       "body": "ہر اشتہار آپ کی اصل پروڈکٹ فوٹو کے مطابق کوالٹی کے لیے جانچا جاتا ہے — غلط آرٹ ورک، غلط ٹیکسٹ یا غلط سائز کبھی جاری نہیں ہوتا۔"
     },
     {
-      "icon": "بجلی",
+      "icon": "bolt",
       "title": "کلک ٹریکنگ + Boost",
       "body": "ہر پوسٹ کے ساتھ ایک ٹریک شدہ لنک ہوتا ہے — دیکھیں کون سا مواد کلکس کماتا ہے، پھر جیتنے والے کو دو ٹیپس میں بوسٹ کریں۔"
     }
@@ -903,7 +904,7 @@ const UR: LandingCopy = {
     "items": [
       {
         "q": "tokens کیسے کام کرتے ہیں؟",
-        "a": "آپ کا پلان یہ کھولتا ہے کہ آپ کون سے جنریٹرز استعمال کر سکتے ہیں (Starter: امیجز اور آرٹیکلز؛ Studio اور Anthem: ہر جنریٹر، ویڈیو سے لے کر Anthem تک)۔ Tokens یہ طے کرتے ہیں کہ آپ کتنا بناتے ہیں — ہر پلان ماہانہ دوبارہ بھرتا ہے، اور آپ جب چاہیں top up کر سکتے ہیں۔ Tokens کبھی ایسا جنریٹر نہیں کھولتے جو آپ کے پلان میں شامل نہ ہو۔"
+        "a": "آپ کا پلان یہ کھولتا ہے کہ آپ کون سے جنریٹرز استعمال کر سکتے ہیں (Starter: امیجز اور آرٹیکلز؛ Studio اور Legend: ہر جنریٹر، ویڈیو سے لے کر Anthem تک)۔ Tokens یہ طے کرتے ہیں کہ آپ کتنا بناتے ہیں — ہر پلان ماہانہ دوبارہ بھرتا ہے، اور آپ جب چاہیں top up کر سکتے ہیں۔ Tokens کبھی ایسا جنریٹر نہیں کھولتے جو آپ کے پلان میں شامل نہ ہو۔"
       },
       {
         "q": "مفت ٹرائل میں کیا کچھ شامل ہے؟",
@@ -980,7 +981,7 @@ const UR: LandingCopy = {
     "h2": "مفت شروع کریں۔ صرف $6.99 میں لامحدود کر لیں۔",
     "sub": "Helpurr سے بات کریں اور روزانہ چند چیزیں مفت بنائیں — بغیر کارڈ کے۔ Creator کے ساتھ لامحدود ہو جائیں، یا جب چاہیں اسٹور مارکیٹنگ شامل کریں۔",
     "storeHdr": "اسٹور چلا رہے ہیں؟ مارکیٹنگ شامل کریں۔",
-    "free": { "name": "Free", "amt": "$0", "feats": ["Helpurr سے بات کریں، مفت", "روزانہ 2 AI تصاویر", "اپنی تصاویر میں ترمیم کریں", "نہ کارڈ، نہ کوئی جھنجھٹ"], "cta": "مفت شروع کریں" },
+    "free": { "name": "Free", "amt": "$0", "per": "ہمیشہ کے لیے", "feats": ["Helpurr سے بات کریں، مفت", "روزانہ 2 AI تصاویر", "اپنی تصاویر میں ترمیم کریں", "نہ کارڈ، نہ کوئی جھنجھٹ"], "cta": "مفت شروع کریں" },
     "creator": { "tagline": "ہر مفت چیز — اب لامحدود۔", "feats": ["لامحدود AI تصاویر", "AI ویڈیوز، بے چہرہ کلپس اور کارٹون", "ایک جملے سے AI موسیقی", "جب چاہیں ٹوکن پیک سے ری چارج کریں"], "cta": "تخلیق شروع کریں" }
   }
 };
