@@ -5342,8 +5342,9 @@ export function figureRenamed(text: unknown, from: unknown, to: unknown): string
  *         the place's ONLY clock (placeClockNote — ACTED_CLOCK_SAME; film-dialogue.server.ts tells every picture of the place).
  *   POSTER · THE HORROR SHELF POSTER BEAMS — a horror or a thriller film's poster billed its cast's stock portraits, every one a big
  *         toothy smile: its faces are the film's own CALM heads (film-dialogue.server.ts → calmFaceFor), the cover drawn exactly as
- *         before — style A, story-poster.server.ts (posterCalmFor, posterCalmCast — ACTED_POSTER_CALM, OFF unless set =on: the
- *         review found the calm HEAD crops put the title across the faces — see posterCalmOn).
+ *         before — style A, story-poster.server.ts (posterCalmFor, posterCalmCast — ACTED_POSTER_CALM: the review found the calm
+ *         HEAD crops put the title across the faces, so it was left off; round 13 frames each head as a portrait first —
+ *         story-poster.ts → posterHeadFrame — and it is ON unless set =off; see posterCalmOn).
  * Pure (tests/acted-round11.test.ts). Each switch =off: as before, byte for byte. */
 
 /** THE SWITCH for W10: ACTED_NOTE_READ=off — no NOTE. */
@@ -5352,11 +5353,13 @@ export const noteReadOn = (env?: Record<string, string | undefined>): boolean =>
 export const callHeardOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CALL_HEARD);
 /** THE SWITCH for the place's clock: ACTED_CLOCK_SAME=off — a place's picture is told nothing of its clock, as before. */
 export const clockSameOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CLOCK_SAME);
-/** THE SWITCH for the poster — OFF UNLESS SET (ACTED_POSTER_CALM=on): every poster billed with the cast's portraits, as before.
+/** THE SWITCH for the poster: ACTED_POSTER_CALM=off — every poster billed with the cast's portraits, as before.
  *  (The review of round 11: a calm head is an edit of the measured HEAD crop, roughly square, and the poster scales each picture to
- *  its panel's full height — the band, the names and the title land across the eyes, noses and mouths. On only once somebody has
- *  LOOKED at a real poster drawn with it.) */
-export const posterCalmOn = (env?: Record<string, string | undefined>): boolean => one(envOf(env).ACTED_POSTER_CALM).toLowerCase() === "on";
+ *  its panel's full height — the band, the names and the title landed across the eyes, noses and mouths, so it was left OFF.
+ *  ROUND 13 (2026-12-02): each calm head is framed as a portrait first — story-poster.ts → posterHeadFrame, its chin at 550 of the
+ *  1000, above the highest the words ever reach (610), at every share; posters drawn locally from JAMAL's real calm head and a
+ *  stand-in for VALENTINA's cut from a film frame, and LOOKED at (tests/poster-calm.test.ts) — so ON unless set =off.) */
+export const posterCalmOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_POSTER_CALM);
 
 /* ---- W10 · A FOUND NOTE IS READ ---- */
 

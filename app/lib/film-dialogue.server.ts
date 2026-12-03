@@ -148,6 +148,9 @@ import { sightRetakeOn, sightRetakePick } from "./acted-grammar";
 import { placeClockNote, posterCalmCast, posterCalmFor } from "./acted-grammar";
 // (…and the poster bills its first POSTER_CAST_MAX — story-poster.ts: the calm heads are looked for only for them)
 import { POSTER_CAST_MAX } from "./story-poster";
+// ROUND 13 (story-poster.ts → posterHeadFrame): a calm head is framed as a portrait before the poster bills it — its face where a
+// portrait's face is, above the words
+import { posterHeadFrame } from "./story-poster";
 // THE BOARD'S SEEDS (film-seeds.ts — FILM_BOARD_SEEDS): a board's seed job runs THESE steps up to each place's picture and
 // stops (`seedsOnly`); a film made from that board takes its pictures and checks each against its script (placeFor, below)
 import { OWN_RENDER, drawnAsPrint, enginePlaceWheres, filmBoardSeedsOn, placeKeyOf, placePrint, seedHash, seedPrintsOf, type SeedPrint } from "./film-seeds";
@@ -4677,14 +4680,17 @@ export async function generateTestMovie(opts: {
   // It never fails the film: without one the shelf shows the first frame, as it always did.
   let poster: string | null = null;
   // ROUND 11 — A HORROR OR THRILLER POSTER DOES NOT BEAM (acted-grammar.ts → posterCalmFor, posterCalmCast; ACTED_POSTER_CALM —
-  // OFF unless set =on: the portraits, as before). Every stock portrait is a big toothy smile, and a horror film's poster billed its
-  // two grinning over its title. The cover is drawn exactly as before (story-poster.server.ts — style A); only its faces come from
-  // the film: each one's CALM head — the one its cut-ins were shown.
+  // ON unless set =off since round 13; =off: the portraits, as before). Every stock portrait is a big toothy smile, and a horror
+  // film's poster billed its two grinning over its title. The cover is drawn exactly as before (story-poster.server.ts — style A);
+  // only its faces come from the film: each one's CALM head — the one its cut-ins were shown.
   // (The review of round 11: a calm head is the measured HEAD crop, so the poster's full-height panels put the band, the names and
-  //  the title across the faces — hence off until somebody LOOKs at a real one. And: only the people the poster BILLS — the first
-  //  POSTER_CAST_MAX distinct pictured, as makeCastPoster takes them — and only a calm head the film ALREADY made (calmFaceKept:
-  //  none is drawn here, after the film is stored); only when EVERY billed one has one — never a tight calm head beside a half-body
-  //  portrait; the threat, and a creature, never have one.)
+  //  the title across the faces — it was left off. And: only the people the poster BILLS — the first POSTER_CAST_MAX distinct
+  //  pictured, as makeCastPoster takes them — and only a calm head the film ALREADY made (calmFaceKept: none is drawn here, after
+  //  the film is stored); only when EVERY billed one has one — never a tight calm head beside a half-body portrait; the threat, and
+  //  a creature, never have one.)
+  // (ROUND 13 — THE REPAIR: each calm head is FRAMED AS A PORTRAIT first (story-poster.ts → posterHeadFrame — one local ffmpeg
+  //  frame, no model): set in the poster's own 800×1000 frame where a portrait's face is, its chin at 550, above the highest the
+  //  words ever reach (610) at every share. A head that cannot be framed is a head the poster does not have: the portraits.)
   let posterCast = opts.cast;
   if (process.env.STORY_POSTER !== "off" && posterCalmFor(tmpl.key) && opts.cast?.length) {
     const billed = opts.cast.filter((c) => !!String(c?.name || "").trim() && !!c?.faceUrl).filter((c, k, a) => a.findIndex((x) => x.faceUrl === c.faceUrl) === k).slice(0, POSTER_CAST_MAX);
@@ -4695,8 +4701,13 @@ export async function generateTestMovie(opts: {
       const head = c.role === "threat" || isCreature(c) ? undefined : await calmFaceKept(n).catch(() => undefined);
       if (head) calm[n] = head; else without.push(n);
     }
+    // (framed only once every billed one has a calm head — nothing is drawn, or stored, for a poster billed with the portraits)
+    if (!without.length) for (const n of Object.keys(calm)) {
+      const framed = await ffPicture([calm[n]], posterHeadFrame(), true, "posterhead");
+      if (framed) calm[n] = framed; else without.push(`${n} (the head could not be framed)`);
+    }
     if (!without.length) posterCast = posterCalmCast(opts.cast, calm);
-    console.log(`[testmovie] the poster of a ${tmpl.key} film — ${!without.length ? `billed with the film's calm heads: ${Object.keys(calm).join(", ")}` : `billed with the portraits, as before: no calm head of ${without.join(", ")}`}`);
+    console.log(`[testmovie] the poster of a ${tmpl.key} film — ${!without.length ? `billed with the film's calm heads, each framed as a portrait (its chin above the words): ${Object.keys(calm).join(", ")}` : `billed with the portraits, as before: no calm head to bill for ${without.join(", ")}`}`);
   }
   if (process.env.STORY_POSTER !== "off") {
     try { poster = await makeCastPoster({ cast: posterCast, title: treatment.title || opts.topic || "", videoName: outName }); }

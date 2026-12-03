@@ -242,14 +242,17 @@ test("POSTER · a horror or thriller poster is billed with the film's calm heads
   assert.deepEqual([...POSTER_CALM_GENRES], ["horror", "thriller"]);
   // (UPDATED 2026-12-02, the repair of round 11: OFF UNLESS SET =on — the calm HEAD crops put the poster's title across the faces;
   //  on only once somebody has LOOKED at a real one — tests/acted-round11-repair.test.ts)
+  // (UPDATED 2026-12-02, round 13: each calm head is framed as a portrait first — story-poster.ts → posterHeadFrame — and posters
+  //  drawn from the film's own calm heads were LOOKED at: ON unless set =off — tests/poster-calm.test.ts)
   const on = { ACTED_POSTER_CALM: "on" };
   assert.equal(posterCalmFor("horror", on), true);
   assert.equal(posterCalmFor("thriller", on), true);
   for (const g of ["comedy", "drama", "testmovie", "kids", "", undefined]) assert.equal(posterCalmFor(g, on), false, String(g));
-  assert.equal(posterCalmFor("horror", {}), false, "unset: off");
+  assert.equal(posterCalmFor("horror", {}), true, "unset: on");
+  for (const g of ["comedy", "drama", "testmovie", "kids", "", undefined]) assert.equal(posterCalmFor(g, {}), false, `unset, ${String(g)}: the portraits`);
   assert.equal(posterCalmFor("horror", { ACTED_POSTER_CALM: "off" }), false);
   assert.equal(posterCalmOn({ ACTED_POSTER_CALM: "off" }), false);
-  assert.equal(posterCalmOn({}), false);
+  assert.equal(posterCalmOn({}), true);
   assert.equal(posterCalmOn(on), true);
   const cast = [{ name: "VALENTINA", faceUrl: "/avatars/valentina_1.jpg", role: "lead" }, { name: "JAMAL", faceUrl: "/avatars/jamal_2.jpg" }];
   const calm = posterCalmCast(cast, { VALENTINA: "https://example.test/renders/calm-v.jpg" });
@@ -265,5 +268,13 @@ test("POSTER · a horror or thriller poster is billed with the film's calm heads
   assert.ok(dialogue.includes("try { poster = await makeCastPoster({ cast: posterCast, title: treatment.title || opts.topic || \"\", videoName: outName }); }"));
   assert.ok(dialogue.includes("let posterCast = opts.cast;"), "off, or any other genre: the maker's cast as it came");
   // (style A — story-poster.server.ts and story-poster.ts — is not touched by this round)
-  assert.ok(!read("app", "lib", "story-poster.server.ts").includes("calm") && !read("app", "lib", "story-poster.ts").includes("calm"));
+  // (UPDATED 2026-12-02, round 13: story-poster.ts now ALSO frames a calm head as a portrait — posterHeadFrame, its own new function;
+  //  the dress and the cast graph — style A — are untouched (pinned in tests/story-poster.test.ts), and story-poster.server.ts still
+  //  knows nothing of calm heads)
+  assert.ok(!read("app", "lib", "story-poster.server.ts").includes("calm"));
+  const composer = read("app", "lib", "story-poster.ts");
+  for (const fn of ["export function castPosterGraph(", "export function posterDress("]) {
+    const at = composer.indexOf(fn);
+    assert.ok(at > 0 && !composer.slice(at, composer.indexOf("\n}\n", at)).includes("calm") && !composer.slice(at, composer.indexOf("\n}\n", at)).includes("posterHead"), fn);
+  }
 });

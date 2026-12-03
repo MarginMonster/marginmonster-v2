@@ -192,6 +192,55 @@ export function castPosterGraph(n: number, layout: PosterLayout, font: string): 
   return `${parts.join(";")};${joined}${posterDress(layout, font)}`;
 }
 
+/* A HEAD IS BILLED WHERE A PORTRAIT'S FACE IS (round 13, 2026-12-02). A horror or thriller film's poster bills the film's CALM
+ * heads (film-dialogue.server.ts → posterCalmFor) instead of the stock portraits' big smiles — and a calm head is not framed like a
+ * portrait: it is a square of the head alone, the top of the hair to just below the chin, filling it. castPosterGraph scales every
+ * picture to its share's full height, so the face filled the poster from top to bottom and the billing and the title were drawn
+ * across the mouths (the review of round 11, drawn and LOOKED at). So a head is first FRAMED AS A PORTRAIT IS: set in the poster's
+ * own 800×1000 frame at the size and place a stock portrait's head has on the poster — the top of the hair near the top, the chin
+ * a little past half way (a portrait's head is 0.0–0.06 to 0.5–0.6 of its height) — and the frame around it filled from the
+ * head's own edges, out of focus, fading to dark below it, where the words go. castPosterGraph then takes it like any portrait:
+ * the frame is the poster's own shape, so every share (one, two, three) crops only its sides and the head stays where it was set;
+ * the dress, the shares and everything else are style A's, untouched. The head's foot is at 550, its fade below gone by 590; the
+ * highest the words ever reach is the gold rule at 610 (two 84-px title lines, the billing and a two-line episode) — every layout
+ * and share is checked (tests/poster-calm.test.ts). */
+
+/** WHERE A HEAD IS SET in the 800×1000 frame: its top, and its size (a square) — chin at POSTER_HEAD_TOP + POSTER_HEAD_SIZE = 550 */
+export const POSTER_HEAD_TOP = 30;
+export const POSTER_HEAD_SIZE = 520;
+/** …and under its foot, the head's own last row drawn down this far and faded out over it — gone by 590, above the words (610).
+ *  (The review of round 13: the head's own last 14% faded into its blur, and a chin low in the square — the real calm heads put
+ *  it at 0.92–0.97 — lost its edge. Now nothing of the head is faded at the foot: the fade is below it.) */
+export const POSTER_HEAD_FADE = 40;
+
+/** The -filter_complex graph that frames ONE head (input 0) as a portrait: an 800×1000 picture, the head at POSTER_HEAD_TOP, in the
+ *  middle, POSTER_HEAD_SIZE square. A head that is not square (a calm head is drawn 1:1) is first cut to a square — the middle of a
+ *  wide one, the top of a tall one (a head is at its top) — never a sharp inset on a blur of itself. Around it: its own edge pixels
+ *  drawn out to the frame's edges and blurred, most of all up and down (the backdrop's colour at the sides and above, one soft
+ *  gradient — never a stripe where hair or a shirt touched the square's edge; below, whatever it wears), the head's top and sides
+ *  melted into that; under its foot its own last row runs on POSTER_HEAD_FADE px, fading out; and below the head the frame darkens
+ *  to almost black, so the words stand on dark ground, as they do under a portrait. */
+export function posterHeadFrame(): string {
+  const W = POSTER_W, H = POSTER_H, S = POSTER_HEAD_SIZE, T = POSTER_HEAD_TOP, E = POSTER_HEAD_FADE;
+  const X = Math.round((W - S) / 2);
+  // (the feather, in px of the head: 10% at the top, 22% at the sides — the hair melting into the backdrop; only a poster of one
+  //  shows the sides whole, a share of two their inner half, a share of three none — and none at the foot: there the head runs on
+  //  below itself, its own last row, opaque at the foot and gone E px further down, so a chin at the very foot stays sharp)
+  const top = Math.round(S * 0.1), side = Math.round(S * 0.22);
+  const alpha = `a='255*clip(min(min((H-1-Y)/${E},(Y+1)/${top}),min((X+1)/${side},(W-X)/${side})),0,1)'`;
+  // (below the head: the picture kept at 1 down to 20 px above its foot, then darkened to a tenth of itself 260 px further down —
+  //  in RGB, every channel by the same factor, as the dress's own foot is, so nothing turns a colour)
+  const from = T + S - 20;
+  const keep = `(1-0.9*pow(clip((Y-${from})/260,0,1),0.7))`;
+  return [
+    `[0:v]crop=w='min(iw,ih)':h='min(iw,ih)':x='(iw-ow)/2':y=0,scale=${S}:${S},setsar=1,split=2[h][hb]`,
+    // (the backdrop's blur: 60 px across, 120 px up and down — a smeared edge column's bands become one gradient)
+    `[hb]pad=${W}:${H}:${X}:${T},fillborders=left=${X}:right=${W - S - X}:top=${T}:bottom=${H - T - S}:mode=smear,gblur=sigma=60:sigmaV=120[bg]`,
+    `[h]pad=${S}:${S + E}:0:0,fillborders=bottom=${E}:mode=smear,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':${alpha}[fg]`,
+    `[bg][fg]overlay=${X}:${T},format=gbrp,geq=r='r(X,Y)*${keep}':g='g(X,Y)*${keep}':b='b(X,Y)*${keep}'`,
+  ].join(";");
+}
+
 /** THE DRESS: what is laid over an 800×1000 picture that is already there — a dark foot rising under the
  *  words, a gold rule, the billing, the title, the episode. `font` is a font file path. */
 export function posterDress(layout: PosterLayout, font: string): string {

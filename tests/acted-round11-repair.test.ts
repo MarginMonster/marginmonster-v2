@@ -184,10 +184,12 @@ test("CLOCK · the forbidding words first: on a redraw the cut keeps them", () =
 
 /* ═════════ POSTER ═════════ */
 
-test("POSTER · off unless =on; the billed people only; a calm head the film already made, never one drawn; all or none", () => {
+test("POSTER · on unless =off since round 13 (it was off unless =on); the billed people only; a calm head the film already made, never one drawn; all or none", () => {
   const dialogue = read("app", "lib", "film-dialogue.server.ts");
   const grammar = read("app", "lib", "acted-grammar.ts");
-  assert.ok(grammar.includes("export const posterCalmOn = (env?: Record<string, string | undefined>): boolean => one(envOf(env).ACTED_POSTER_CALM).toLowerCase() === \"on\";"));
+  // (UPDATED 2026-12-02, round 13: ON unless set =off — each calm head is framed as a portrait first, story-poster.ts →
+  //  posterHeadFrame; tests/poster-calm.test.ts. It was: `one(envOf(env).ACTED_POSTER_CALM).toLowerCase() === "on"`.)
+  assert.ok(grammar.includes("export const posterCalmOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_POSTER_CALM);"));
   // the billed: the first POSTER_CAST_MAX distinct pictured, as makeCastPoster takes them
   assert.ok(dialogue.includes('import { POSTER_CAST_MAX } from "./story-poster";'));
   assert.ok(dialogue.includes(".filter((c, k, a) => a.findIndex((x) => x.faceUrl === c.faceUrl) === k).slice(0, POSTER_CAST_MAX);"));
