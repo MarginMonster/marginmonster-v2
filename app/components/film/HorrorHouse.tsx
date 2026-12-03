@@ -180,10 +180,12 @@ function HallFigure({ spin, name, base, hot, nudge, calm, asleep = false }: { sp
     const phase = (Math.abs(base) * 1.9 + n * 0.13) % 6;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      if (now - last < 70) return; // (about fourteen pictures a second is all a standing figure needs)
+      // (2026-12-03, the owner: "the characters standing there look pretty robotic — they cycle through poses, maybe make
+      //  it faster": 14 pictures a second stepped visibly; now 25, and the sway's breath is quicker)
+      if (now - last < 40) return;
       last = now;
-      turn += (goal.current - turn) * 0.24;
-      const i = nearestLoaded(base + Math.sin((now - t0) / 2600 + phase) * 1.5 + turn, loaded, n);
+      turn += (goal.current - turn) * 0.3;
+      const i = nearestLoaded(base + Math.sin((now - t0) / 1600 + phase) * 1.5 + turn, loaded, n);
       if (i >= 0 && i !== shown && ref.current) { shown = i; const src = spinFrame(spin, i); ref.current.src = src; if (lit.current) lit.current.src = src; }
     };
     raf = requestAnimationFrame(tick);
@@ -400,7 +402,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       idle = window.setTimeout(() => {
         if (!document.hidden) run(Math.random() > 0.35 ? [[0.25, 55], [1, 75], [0.1, 45]] : [[0.5, 420], [1, 60], [0.2, 50]]);
         again();
-      }, 7000 + Math.random() * 6500);
+        // (2026-12-03, the owner: "the light in room flickers too frequently, looks bad" — it was every 7–13.5 s, and the
+        //  swaps below each flickered too: now a flicker of its own only every 25–45 s)
+      }, 25000 + Math.random() * 20000);
     };
     again();
     // NOW AND THEN THE LIGHT GOES OUT for half a second — and in what is left of it the thing is one step closer, out
@@ -414,7 +418,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
           ids.push(window.setTimeout(() => el.removeAttribute("data-near"), 450));
         }
         blackout();
-      }, 20000 + Math.random() * 20000);
+      }, 70000 + Math.random() * 50000);
     };
     blackout();
     return () => { ids.forEach((id) => window.clearTimeout(id)); window.clearTimeout(idle); window.clearTimeout(dark); flick.current = () => {}; el.removeAttribute("data-near"); light(1); };
@@ -429,7 +433,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     const id = window.setInterval(() => {
       if (document.hidden) return;
       const el = root.current;
-      flick.current([[0.5, 150], [1, 70], [0.62, 50]]);
+      flick.current([[0.72, 160]]); // (a soft dip that hides the swap — never a flicker of its own: the owner, 2026-12-03)
       el?.setAttribute("data-cut", "");
       cutId = window.setTimeout(() => setBeat((b) => b + 1), 90);
       backId = window.setTimeout(() => el?.removeAttribute("data-cut"), 200);
@@ -448,7 +452,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       const a = autoNow.current;
       const el = root.current;
       if (!a || document.hidden || !seenNow.current || el?.classList.contains("is-arriving") || (hotNow.current || "").startsWith("fig:")) return;
-      flick.current([[0.5, 120], [0.14, 190], [0.55, 90], [1, 60], [0.7, 40]]);
+      flick.current([[0.7, 140], [0.55, 160]]); // (a soft dip that hides the swap — never a flicker of its own: the owner, 2026-12-03)
       swapId = window.setTimeout(() => { setLeaving(a.stand.slice()); a.onTurn(); }, 150);
       doneId = window.setTimeout(() => setLeaving([]), 150 + 700);
     }, REVOLVE_MS);
@@ -1017,7 +1021,7 @@ export const FILM_HOUSE_CSS = `
 /* (the cut from one to the next: for a blink nobody is in the doorway at all) */
 .fh[data-cut] .fh-mon{opacity:0;}
 /* looked at (or its tray open): it LEANS OUT of the dark — nearer, brighter, at once */
-.fh .fh-hall[data-hot=mon] .fh-mon,.fh .fh-hall:has(.fh-d-mon.on) .fh-mon{transform:translateX(calc(-50% + var(--fh-px,0) * 4%)) translateY(3%) scale(1.2);}
+.fh .fh-hall[data-hot=mon] .fh-mon,.fh .fh-hall:has(.fh-d-mon.on) .fh-mon{transform:translateX(calc(-50% + var(--fh-px,0) * 4%)) translateY(5%) scale(1.06);}
 .fh .fh-hall[data-hot=mon] .fh-mon-pic,.fh .fh-hall:has(.fh-d-mon.on) .fh-mon-pic{filter:brightness(.9) saturate(.9) contrast(1.08);}
 .fh .fh-hall[data-hot=mon] .fh-gap::after,.fh .fh-hall:has(.fh-d-mon.on) .fh-gap::after{opacity:.35;}
 .fh .fh-eyes{position:absolute;left:50.6%;top:43.6%;display:flex;gap:1cqw;pointer-events:none;translate:calc(var(--fh-px,0) * .5cqw) calc(var(--fh-py,0) * .3cqw);}

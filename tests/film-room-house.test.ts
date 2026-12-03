@@ -299,13 +299,15 @@ test("the view: films play only while looked at, the entrance is one class, and 
   assert.ok(css.includes(".fh .fh-set{translate:calc(var(--fh-px,0) * -7px) calc(var(--fh-py,0) * -4px);}"), "the plate moves a few pixels against the pointer");
   assert.ok(css.includes(".fh .fh-cast{pointer-events:none;translate:calc(var(--fh-px,0) * -13px) calc(var(--fh-py,0) * -7px);}"), "…the cast a few more");
   assert.ok(css.includes("translate:calc(var(--fh-px,0) * 4px) calc(var(--fh-py,0) * 2px);}"), "…and the name least (it gives most of the plate's move back)");
-  // THE DARK, NOW AND THEN: every 20–40 s, half a second — and the thing is out of its doorway while it lasts
-  assert.ok(code.includes("}, 20000 + Math.random() * 20000);") && code.includes('if (!document.hidden && !el.classList.contains("is-arriving")) {'));
+  // THE DARK, NOW AND THEN: every 70–120 s since 2026-12-03 (the owner: "flickers too frequently"; it was 20–40 s), half a
+  // second — and the thing is out of its doorway while it lasts
+  assert.ok(code.includes("}, 70000 + Math.random() * 50000);") && code.includes('if (!document.hidden && !el.classList.contains("is-arriving")) {'));
   assert.ok(code.includes("run([[0.02, 170], [0.34, 120], [0.02, 190]]);") && code.includes('ids.push(window.setTimeout(() => el.setAttribute("data-near", ""), 140));') && code.includes('ids.push(window.setTimeout(() => el.removeAttribute("data-near"), 450));'));
   assert.ok(css.includes(".fh[data-near] .fh-near{opacity:1;}") && css.includes(".fh[data-near] .fh-mon,.fh[data-near] .fh-lurk,.fh[data-near] .fh-eyes{opacity:0;}"));
   // THE CUT FROM ONE MONSTER TO THE NEXT hides in the doorway, not in the whole hall: the bulb only stutters (never
   // under half), so no sign or name plate a customer is reading goes out every 4.6 s — the doorway is empty for a blink
-  assert.ok(code.includes("flick.current([[0.5, 150], [1, 70], [0.62, 50]]);") && code.includes('el?.setAttribute("data-cut", "");') && code.includes('backId = window.setTimeout(() => el?.removeAttribute("data-cut"), 200);'));
+  // (2026-12-03, the owner: "flickers too frequently" — the cut's dip is one soft value now, never a stutter)
+  assert.ok(code.includes("flick.current([[0.72, 160]]);") && code.includes('el?.setAttribute("data-cut", "");') && code.includes('backId = window.setTimeout(() => el?.removeAttribute("data-cut"), 200);'));
   assert.ok(css.includes(".fh[data-cut] .fh-mon{opacity:0;}"));
   // the shell around the house is NOT this sheet's: every rule in it names the house (the dark of the header and the
   // page's ground is the Movie Maker's own theater, which the page mounts for a house as it does for a dark builder)
@@ -470,7 +472,8 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   // THE FAR DOORWAY'S MARKER BOWS OUT WHILE THE THING IS OUT (looked at, or its tray open): leaning out — a fifth
   // bigger, from its feet — its face came up under the marker, a dot between its eyes. In every hall: on the door
   // frame instead, the marker sat on its brow, for leaning out it fills the doorway to the top.
-  assert.ok(css.includes(".fh .fh-hall[data-hot=mon] .fh-mon,.fh .fh-hall:has(.fh-d-mon.on) .fh-mon{transform:translateX(calc(-50% + var(--fh-px,0) * 4%)) translateY(3%) scale(1.2);}"), "it still leans out");
+  // (2026-12-03, the owner: "monsters head get cutoff by doorway top on hover" — it leans out less: 1.06, a little lower)
+  assert.ok(css.includes(".fh .fh-hall[data-hot=mon] .fh-mon,.fh .fh-hall:has(.fh-d-mon.on) .fh-mon{transform:translateX(calc(-50% + var(--fh-px,0) * 4%)) translateY(5%) scale(1.06);}"), "it still leans out");
   assert.ok(css.includes(".fh .fh-hall[data-hot=mon] .fh-d-mon:not(:disabled) .fh-dot,.fh .fh-hall:has(.fh-d-mon.on) .fh-d-mon .fh-dot{opacity:0;}") && /\.fh \.fh-dot\{[^}]*transition:background \.2s ease,box-shadow \.2s ease,opacity \.15s ease;\}/.test(css));
   assert.equal(count(css, ".fh-d-mon .fh-dot{opacity:1;}"), 0, "nowhere is it put back while the thing is out");
   // THE KEYBOARD ON A DOOR: no gold rectangle round the door's box (the one box left on the photograph — it cut
@@ -804,7 +807,8 @@ test("the cast revolves until the customer picks: one figure a turn, a dip of th
   // not while the tab is hidden, the hall is off the screen, the way in is playing, or the pointer is on one of them
   assert.ok(fx.includes('if (!a || document.hidden || !seenNow.current || el?.classList.contains("is-arriving") || (hotNow.current || "").startsWith("fig:")) return;'));
   // THE CHANGE: the hall's own flicker (--fh-lit), and in its dip ONE turn — the one who stood there is kept to fade out
-  assert.ok(fx.includes("flick.current([[0.5, 120], [0.14, 190], [0.55, 90], [1, 60], [0.7, 40]]);"));
+  // (2026-12-03: a soft dip, never a flicker of its own — the owner: "flickers too frequently")
+  assert.ok(fx.includes("flick.current([[0.7, 140], [0.55, 160]]);"));
   assert.ok(fx.includes("swapId = window.setTimeout(() => { setLeaving(a.stand.slice()); a.onTurn(); }, 150);"));
   assert.ok(css.includes(".fh .fh-fig-swap.is-in{animation:fhSwapIn .56s ease both;}") && css.includes(".fh .fh-fig-swap.is-out{animation:fhSwapOut .44s ease both;pointer-events:none;}"));
   assert.ok(css.includes("@keyframes fhSwapIn{from{opacity:0;}to{opacity:1;}}") && css.includes("@keyframes fhSwapOut{from{opacity:1;}to{opacity:0;}}"), "a cross-fade and nothing else: no slide, no spin");
