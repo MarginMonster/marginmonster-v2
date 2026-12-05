@@ -505,7 +505,12 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   //  12.9% of a door 69.5% tall is 8.97, 60.7% of one 70% tall is 42.49)
   assert.ok(hung.includes("  .fh .fh-d-ff{height:min(69.5%,calc(var(--fh-hh) * .64 + 15cqh - 6px));}\n  .fh .fh-d-films{height:min(70%,calc(var(--fh-hh) * .64 + 16.5cqh - 6px));}"));
   assert.ok(Math.abs(0.129 * 69.5 - 8.97) < 0.01 && Math.abs(0.607 * 70 - 42.49) < 0.01 && 36 - 21 === 15 && 36 - 19.5 === 16.5);
-  assert.ok(hung.includes(".fh .fh-d-ff .fh-sign{left:max(36.1%,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 6px + var(--sw) / 2));top:calc(8.97cqh - 5px);}") && hung.includes(".fh .fh-d-films .fh-sign{left:min(59.2%,calc((100cqw + var(--fh-hw)) / 2 - 73.6cqw - 6px - var(--sw) / 2));top:calc(42.49cqh - 5px);}"));
+  assert.ok(hung.includes(".fh .fh-d-ff .fh-sign{left:max(36.1%,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 16px + var(--sw) / 2));top:calc(8.97cqh - 5px);}") && hung.includes(".fh .fh-d-films .fh-sign{left:min(59.2%,calc((100cqw + var(--fh-hw)) / 2 - 73.6cqw - 16px - var(--sw) / 2));top:calc(42.49cqh - 5px);}"));
+  // His 12-03 notes: the camera's marker sits ON the photographed camera, and
+  // the room's name leaves the camera uncovered.
+  assert.ok(hung.includes(".fh .fh-d-ff .fh-dot{translate:calc(10.3cqw - max(5.2cqw,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 16px + var(--sw) / 2))) -10.8cqh;}"));
+  assert.ok(css.includes("--cam:radial-gradient(ellipse 3cqw 3.5cqw at calc(18.7% - var(--fh-px,0) * 11px) calc(19.2% - var(--fh-py,0) * 6px)"));
+  assert.ok(css.includes("@supports (mask-composite:intersect){.fh .fh-title{-webkit-mask-image:var(--blb),var(--cam);mask-image:var(--blb),var(--cam);-webkit-mask-composite:source-in;mask-composite:intersect;}}"));
   assert.ok(hung.includes("display:flex;min-height:0;text-align:center;--sw:clamp(160px,19cqw,208px);--lead:18px;translate:-50% 0;}") && hung.includes(".fh .fh-d-mon .fh-sign{bottom:calc(75.7% - 5px);--lead:18px;}"));
   assert.ok(!/chain|iron arm|::after/.test(hung) && !css.includes("--hang") && !css.includes("--cast:"), "nothing hangs: no arm, no chains, no plaque");
   // LOOKED AT (or its wing open) a small VIDEO CARD folds out under the words — the camera door's is the security

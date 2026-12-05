@@ -364,8 +364,11 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       const me = el.getBoundingClientRect();
       el.style.setProperty("--fh-top", `${Math.max(0, Math.ceil(me.top + window.scrollY))}px`);
       if (box) {
-        el.style.setProperty("--fh-gl", `${Math.max(0, Math.round(box.left))}px`);
-        el.style.setProperty("--fh-gr", `${Math.max(0, Math.round(document.documentElement.clientWidth - box.right))}px`);
+        // (rounded DOWN, and measured in the page's own measure whatever it is scrolled to sideways: rounded to the nearest
+        //  the two could add a pixel to the page's width — 1266 in a 1265 window — and a page a pixel too wide can be
+        //  pushed sideways: 2026-12-03)
+        el.style.setProperty("--fh-gl", `${Math.max(0, Math.floor(box.left + window.scrollX))}px`);
+        el.style.setProperty("--fh-gr", `${Math.max(0, Math.floor(document.documentElement.clientWidth - box.right - window.scrollX))}px`);
       }
     };
     fit();
@@ -1000,6 +1003,14 @@ export const FILM_HOUSE_CSS = `
 .fh .fh-title b{position:absolute;left:50%;top:max(var(--top),calc(23.6cqh - var(--tf) * .74));transform:translateX(-50%);display:block;font-weight:900;font-size:var(--tf);line-height:.74;letter-spacing:-.045em;white-space:nowrap;text-transform:uppercase;color:transparent;
   background:radial-gradient(ellipse 64% 140% at 50% 122%,#FFFDF0 0,#F8F2DD 30%,#d0d1bc 60%,#8b9683 100%);-webkit-background-clip:text;background-clip:text;filter:brightness(1) blur(0) drop-shadow(0 0 max(1.5px,.2cqw) rgba(255,74,61,.6)) drop-shadow(0 0 3.4cqw rgba(255,74,61,.34));}
 .fh .fh-title::after{content:"";position:absolute;left:calc(var(--bx) - max(.75px,.085cqw));top:10.8%;width:max(1.5px,.17cqw);height:11.5%;background:#0a0705;}
+/* THE CAMERA OVER THE DOOR HANGS IN FRONT OF THE NAME TOO (2026-12-03, the owner: "horror is slightly cutting off the
+   image of the camera for 'caught on camera'"): the name's first letter stood on the photograph's own security camera —
+   the dome over the camera door, 18.7% across the plate and 19.2% down. A second hole in the name's mask, where the
+   camera is: the letter passes behind it, as it passes behind the bulb. The hole gives back what the name (4px, 2px)
+   and the plate (−7px, −4px) move against the pointer, so it stays on the camera. The bulb's hole is said again as it
+   is above; a browser that cannot intersect two masks keeps the first alone. */
+.fh .fh-title{--cam:radial-gradient(ellipse 3cqw 3.5cqw at calc(18.7% - var(--fh-px,0) * 11px) calc(19.2% - var(--fh-py,0) * 6px),transparent 0,transparent 70%,#000 100%);--blb:radial-gradient(ellipse 1.5cqw 4.4cqw at var(--bx) calc(25.2% - var(--fh-py,0) * 2px),transparent 0,transparent 88%,#000 100%);}
+@supports (mask-composite:intersect){.fh .fh-title{-webkit-mask-image:var(--blb),var(--cam);mask-image:var(--blb),var(--cam);-webkit-mask-composite:source-in;mask-composite:intersect;}}
 
 /* THE FAR DOORWAY (46.3–58.6% across, 37.6–69.8% down — pitch black), and what stands inside it. Its sides are the
    door frame's, cut hard; its FOOT is not an edge at all — in the photograph the floorboards run on into the dark and
@@ -1319,8 +1330,15 @@ export const FILM_HOUSE_CSS = `
      percent of the door, so they stay where they were: 30% and 62% down the plate.) */
   .fh .fh-d-ff{height:min(69.5%,calc(var(--fh-hh) * .64 + 15cqh - 6px));}
   .fh .fh-d-films{height:min(70%,calc(var(--fh-hh) * .64 + 16.5cqh - 6px));}
-  .fh .fh-d-ff .fh-sign{left:max(36.1%,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 6px + var(--sw) / 2));top:calc(8.97cqh - 5px);}
-  .fh .fh-d-films .fh-sign{left:min(59.2%,calc((100cqw + var(--fh-hw)) / 2 - 73.6cqw - 6px - var(--sw) / 2));top:calc(42.49cqh - 5px);}
+  .fh .fh-d-ff .fh-sign{left:max(36.1%,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 16px + var(--sw) / 2));top:calc(8.97cqh - 5px);}
+  .fh .fh-d-films .fh-sign{left:min(59.2%,calc((100cqw + var(--fh-hw)) / 2 - 73.6cqw - 16px - var(--sw) / 2));top:calc(42.49cqh - 5px);}
+  /* (2026-12-03, the owner: "Caught on Camera gets cut off on hover" — the words kept 6px from the hall's side, and the
+     plate moves 7px against the pointer: 16px now. "The red dot for the interactive hover also needs to be up by the
+     camera": the camera door's MARKER sits on the camera itself — the dome over the door, 18.9% across the plate and
+     19.2% down — and its hairline runs down from there to the words, which stay on the door where they were. The
+     hairline is a finger wide to the pointer, so the way from the camera to the words lights the door too.) */
+  .fh .fh-d-ff .fh-dot{translate:calc(10.3cqw - max(5.2cqw,calc((100cqw - var(--fh-hw)) / 2 - 8.6cqw + 16px + var(--sw) / 2))) -10.8cqh;}
+  .fh .fh-d-ff .fh-dot::before{height:calc(var(--lead) + 10.8cqh);width:21px;margin-left:-10.5px;border-inline:10px solid transparent;box-sizing:border-box;background-clip:padding-box;box-shadow:none;}
   .fh .fh-d-ff .fh-sign-t,.fh .fh-d-films .fh-sign-t{padding-inline-start:.16em;}
   .fh .fh-d-ff .fh-sign small{-webkit-line-clamp:3;}
   .fh .fh-d-mon .fh-sign{bottom:calc(75.7% - 5px);--lead:18px;}
