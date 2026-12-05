@@ -27,8 +27,11 @@ test("H3 / H3b · FILM_CUT_GUARD — a take's own cut near an end, after the tri
   // the trim's own line kept byte for byte (renamed) — tests/acted-picture-round2-repair.test.ts pins its ending
   assert.ok(eng.includes("    const trimmed = await trimClip(rawPath, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(prompt), silent, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), sounds: namesSound(scene.visual), talked, ...(silent || sing || turnB ? {} : { line }) });\n    const dry = await guardTakeCut(trimmed, { shot: i + 1, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing, onHeadCut: () => { if (chained) { softSeams.add(i); hardSeams.add(i); } } });"));
   assert.ok(eng.includes("          const trimmedAgain = await trimClip(againRaw, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(prompt), silent, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), sounds: namesSound(scene.visual), talked: talkedAgain, ...(silent || sing || turnB ? {} : { line }) });\n          const dryAgain = await guardTakeCut(trimmedAgain, { shot: i + 1, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing });"), "the sighting's second take — no onHeadCut: it may not be the take kept");
-  assert.equal(once("guardTakeCut("), 2);
-  assert.equal(once("skip: cartoon || sing"), 2);
+  // (RAISED ON PURPOSE, round 14 · S3 — ACTED_TAKE_LOOK: a held horror line's single that grins is taken ONCE more, and that
+  //  third take is trimmed and guarded as the other two are — `guardTakeCut(trimmedFirm, { …, skip: cartoon || sing })`, with no
+  //  onHeadCut, as the sighting's second take has none. Both were 2. tests/acted-round14-take-look.test.ts pins the new lines.)
+  assert.equal(once("guardTakeCut("), 3);
+  assert.equal(once("skip: cartoon || sing"), 3);
   // the guarded take is what the rest of the shot is made from — its voice and its last frame
   const g = eng.indexOf("const dry = await guardTakeCut(trimmed,");
   assert.ok(g > 0 && eng.indexOf("extractLastFrame(", g) > g);

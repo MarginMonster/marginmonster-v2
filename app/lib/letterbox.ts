@@ -38,3 +38,33 @@ export function letterboxCrop(frame: { w: number; h: number }, crop: CropBox): C
     h: letter ? crop.h : frame.h, y: letter ? crop.y : 0,
   };
 }
+
+/* THIN BLACK BARS ARE BARS TOO (the eleventh film, "The Woman Who Wouldn't Blink", 2026-12-05). Both of its place pictures came
+ * back with PURE black along the top and the bottom — 24 px of 1,536 on the station, 22 on room nine: 1.4–1.6 % each — and
+ * `letterboxCrop` takes only bars of 2 % each and 6 % together (below that, a merely dark edge would be cut). Every picture grown
+ * from those two carried a 14–16 px bar at 1080p and every other shot had none, so the top edge popped at six cuts.
+ * A thin bar is told from a dark edge by being PURE black: the engine's first `cropdetect` runs at limit=24, where a dark room
+ * is eaten unevenly (room nine: 24 px off the top, 80 off the bottom); a second pass at THIN_BARS_LIMIT sees only true black
+ * (`crop=2752:1492:0:22` — 22 and 22). `thinBarsCrop` is asked of THAT pass's box. */
+
+/** THE SWITCH: ACTED_THIN_BARS=off — only bars of 2 % and more are cut, as before. */
+export const thinBarsOn = (env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {}): boolean => String(env.ACTED_THIN_BARS || "").trim().toLowerCase() !== "off";
+/** cropdetect's `limit` for the second pass: what counts as black (of 255) — pure black only */
+export const THIN_BARS_LIMIT = 3;
+/** a thin bar is at least this share of the height (under it, a rounding line), and under `letterboxCrop`'s own least */
+export const THIN_BAR_MIN = 0.004;
+export const THIN_BAR_MAX = 0.02;
+/** The crop for THIN pure-black bars along the top and the bottom, or null. Asked of a `cropdetect` box made at THIN_BARS_LIMIT.
+ *  Both bars there, each THIN_BAR_MIN–THIN_BAR_MAX of the height, about the same size (within 4 px or a quarter), and the whole
+ *  WIDTH kept by that pass (a box cut at a side is no clean letterbox: a dark wall, a doorway). Sides are never cut here. */
+export function thinBarsCrop(frame: { w: number; h: number }, crop: CropBox): CropBox | null {
+  if (!(frame.w > 0) || !(frame.h > 0)) return null;
+  const top = crop.y, bottom = frame.h - crop.h - crop.y;
+  const left = crop.x, right = frame.w - crop.w - crop.x;
+  if ([top, bottom, left, right].some((v) => !(v >= 0))) return null;
+  if (left !== 0 || right !== 0) return null;
+  const lo = frame.h * THIN_BAR_MIN, hi = frame.h * THIN_BAR_MAX;
+  if (top < lo || bottom < lo || top >= hi || bottom >= hi) return null;
+  if (Math.abs(top - bottom) > Math.max(4, 0.25 * Math.max(top, bottom))) return null;
+  return { w: frame.w, x: 0, h: crop.h, y: crop.y };
+}

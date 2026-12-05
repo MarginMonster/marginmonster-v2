@@ -408,7 +408,10 @@ test("THE RESUME: a film picked up after a restart never pays for a finished sho
   const film = src.slice(src.indexOf("export async function generateTestMovie("));
   // (round 6c, W7 — ACTED_SIGHT_RETAKE: a sighting whose take lost somebody is taken ONCE more, in the same pass of the loop and
   //  before that shot's checkpoint — so a restart still never pays for a finished shot)
-  assert.equal(film.split("await dialogueClip(").length - 1, 2);
+  // (RAISED ON PURPOSE, round 14 · S3 — ACTED_TAKE_LOOK: a held horror line's single that grins is taken ONCE more, in the same
+  //  pass of the loop and before that shot's checkpoint, exactly as the sighting's retake is — tests/acted-round14-take-look.test.ts
+  //  pins where it stands. It was 2.)
+  assert.equal(film.split("await dialogueClip(").length - 1, 3);
   const loop = film.indexOf("for (let i = clips.length; i < treatment.scenes.length; i++) {");
   assert.ok(loop > 0 && film.indexOf("await dialogueClip(") > loop);
   const again = film.indexOf("await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}-again`");

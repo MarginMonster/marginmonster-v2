@@ -122,8 +122,14 @@ test("the still of a joking line in a horror film: capped at a closed-mouth half
   assert.ok(heldFace("JAMAL", f).includes("At most a small, real smile — never a wide grin."), "off: as before");
   assert.ok(heldFace("JAMAL", { ...f, joke: false }).includes("At most a closed-mouth half-smile: the lips together, no teeth showing, no laugh — never a grin."));
   // (the repair: only a light line's still, and never "what JAMAL feels: amused" beside the cap — horrorStill)
-  assert.deepEqual(horrorStill(f), { feel: "a little nervous underneath", smile: true, joke: false });
-  assert.ok(heldFace("JAMAL", horrorStill(f)).startsWith("THE FACE — what JAMAL feels in this shot: a little nervous underneath. ") && heldFace("JAMAL", horrorStill(f)).includes("At most a closed-mouth half-smile"));
+  // (CHANGED ON PURPOSE — round 14 · S3, ACTED_STILL_LEVEL: the eleventh film's shot 4 still, told this half-smile, smirked, and its
+  //  clip — told the level mouth — opened the smirk into a grin. With the switch on (the default) a light line's still may not
+  //  smile at all: `smile` false. It was `smile: true`; round 13's value stays pinned under ACTED_STILL_LEVEL=off, as does the
+  //  half-smile sentence the still was then told — tests/acted-round14-faces.test.ts pins the new still's words.)
+  assert.deepEqual(horrorStill(f), { feel: "a little nervous underneath", smile: false, joke: false });
+  const R13 = { ACTED_STILL_LEVEL: "off" };
+  assert.deepEqual(horrorStill(f, R13), { feel: "a little nervous underneath", smile: true, joke: false });
+  assert.ok(heldFace("JAMAL", horrorStill(f, R13)).startsWith("THE FACE — what JAMAL feels in this shot: a little nervous underneath. ") && heldFace("JAMAL", horrorStill(f, R13)).includes("At most a closed-mouth half-smile"));
   assert.ok(ENG.includes("const stillFeeling = horrorLightHere ? horrorStill(shotFeeling) : shotFeeling;"));
   assert.ok(ENG.includes("${grammar.beats ? ` ${heldFace(o.name, stillFeeling)}` : \"\"}") && ENG.includes("grammar.beats ? heldFace(speaker, stillFeeling) : \"\""));
 });

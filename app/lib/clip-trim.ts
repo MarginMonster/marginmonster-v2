@@ -67,6 +67,38 @@ export const TAIL_KEEP_LAST = 1.0;
 /** …and when the take itself ran out before that (the line finished on its last frames), the final
  *  frame is held for up to this long to make up the difference. */
 export const END_HOLD_MAX = 0.8;
+/* ROUND 14 · S3 — A HORROR LINE IS GIVEN A SECOND OF HELD LOOK (ACTED_BREATH). The eleventh film, "The Woman Who Wouldn't Blink",
+ * 2026-12-05, came out 58 s where 75 were asked: every spoken take was cut 0.12 s before its first word and 0.45 s after its
+ * last, and the engine says a 15-word line in about 3.5 s — so a horror film went line, cut, line, cut, with no look held on
+ * anybody. In a horror film a spoken take that did NOT talk on after its line, and is not the film's last shot (which holds
+ * its own beat), keeps a second after its last word and a little more before its first. It is acting time that is already in
+ * the take — the look, held — never padding: no frame is frozen or repeated, and a take that has less quiet than this keeps
+ * what it has. Never a take that talked on (its tail is gated and cut as before), never a chained take's lead (played fast,
+ * as before — the pad is only where the lead is CUT). ACTED_BREATH=off: every take trimmed as before. */
+/** A held horror line keeps this much after its last word… */
+export const TAIL_KEEP_HELD = 1.0;
+/** …and starts this long before its first (only where the lead-in is cut — a clip that opens on a new picture). */
+export const LEAD_PAD_HELD = 0.3;
+/** THE SWITCH: ACTED_BREATH=off — no held look; the trims as before. */
+export const breathOn = (env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {}): boolean => String(env.ACTED_BREATH || "").trim().toLowerCase() !== "off";
+/** WHY NO LOOK WAS HELD — OR WHY "HELD" SAYS TOO LITTLE (ROUND 14 · S4 — the review of S3). The engine's one line of what the
+ *  trim did with a horror line's look names three causes — held; "talked on"; else "its words were not heard back" — and that
+ *  last one was said of takes whose words WERE heard: two speak in the shot (its trim is never handed a joined line, so nothing
+ *  can say the take did not talk on); the voice gate is off (no take is heard for talking on); the line's last written word was
+ *  not heard as written (nothing says where the line ends); and "HELD: a second kept after its last word" was said of a take
+ *  that keeps its WHOLE tail (it ends on a change of its place). The real reason, for a line of its own beside that one; "" where
+ *  that line is right as it stands. */
+export function breathWhy(o: { held?: boolean; on?: boolean; two?: boolean; gateOff?: boolean; /** the take keeps its whole tail — it ends on a change of its place (trimClip `keepTail`) */ wholeTail?: boolean; unheard?: boolean }): string {
+  if (o.held) return o.wholeTail ? "the take keeps its WHOLE tail (it ends on a change of its place): nothing after its line is cut, so more than the held second is there" : "";
+  if (o.on) return o.wholeTail ? "the take talked on after its line and keeps its WHOLE tail (it ends on a change of its place): gated to the line, never ended early" : "";
+  if (o.two) return "no held look because TWO speak in this shot: its trim is never handed their joined line, so nothing says the take did not talk on";
+  if (o.gateOff) return "no held look because the voice gate is off (ACTED_VOICE_GATE): no take is heard for talking on";
+  if (o.unheard) return "no held look because the line's last written word was not heard as written: nothing says where the line ends";
+  return "";
+}
+/** How a clip is trimmed: `chained` — seeded from the clip before it; `last` — the film's last shot; `tailKeep` / `leadPad` — a
+ *  held line's own (ROUND 14: TAIL_KEEP_HELD, LEAD_PAD_HELD), unset: TAIL_KEEP and LEAD_PAD, as before. */
+export type TrimHow = { chained: boolean; last?: boolean; tailKeep?: number; leadPad?: number };
 
 export type TrimPlan = {
   /** Drop everything before this point (0 = keep the start). Only for a clip that opens on a new picture. */
@@ -81,26 +113,35 @@ export type TrimPlan = {
 
 /** Decide the trim for one clip of length `dur` from its silence runs. `chained` = this clip was seeded
  *  from the previous clip's last frame, so its first frames must survive. */
-export function planClipTrim(runs: SilenceRun[], dur: number, opts: { chained: boolean; last?: boolean }): TrimPlan {
+export function planClipTrim(runs: SilenceRun[], dur: number, opts: TrimHow): TrimPlan {
   // a last shot with no quiet at all after its line still gets its hold
   const none: TrimPlan = { cutHead: 0, retime: null, endAt: dur, holdEnd: opts.last && dur > 0 ? END_HOLD_MAX : 0 };
   if (!(dur > 0) || !runs.length) return none;
-  const tailKeep = opts.last ? TAIL_KEEP_LAST : TAIL_KEEP;
+  // (ROUND 14 — a held line's own tail; never the film's last shot, which holds its own beat)
+  const tailKeep = opts.last ? TAIL_KEEP_LAST : opts.tailKeep != null && opts.tailKeep > 0 ? opts.tailKeep : TAIL_KEEP;
+  // (…and its own pad before the first word — only where the lead-in is CUT: a chained take's lead is played fast, as before;
+  //  nor the film's last shot's)
+  const leadPad = !opts.chained && !opts.last && opts.leadPad != null && opts.leadPad > 0 ? opts.leadPad : LEAD_PAD;
 
   // Lead-in: a silence that starts at (or right by) the top of the clip and ends well before its end.
   const first = runs[0];
   const lead = first.start <= 0.3 && first.end !== null && first.end > 0.35 && first.end < dur - 0.5 ? first.end : 0;
-  const leadEnd = lead > 0 ? Math.max(0, lead - LEAD_PAD) : 0;
+  const leadEnd = lead > 0 ? Math.max(0, lead - leadPad) : 0;
+  // (ROUND 14 · S4 — the review of S3: the guard below — "the last quiet starts more than a second after the lead-in" — moved
+  //  with the held pad, so a two- or three-word line came out SHORTER when held: quiet to 1.0 s, words to 1.8 s, quiet to the
+  //  end of a 5 s take was left whole plain (1.8 is not past 0.88 + 1.0) and cut to 2.8 s held (it is past 0.7 + 1.0). The guard
+  //  stands on the lead end as LEAD_PAD gives it, whatever pad cuts the head; with no held pad the two are the same number.)
+  const guardLead = lead > 0 ? Math.max(0, lead - LEAD_PAD) : 0;
 
   // Dead tail: the LAST silence, when it reaches the end of the clip — open, or closed at the end.
   const last = runs[runs.length - 1];
   const reachesEnd = last.end === null || last.end >= dur - 0.15;
   let endAt = dur;
-  if (reachesEnd && last.start > leadEnd + 1.0 && last.start < dur - 0.3) endAt = Math.min(dur, last.start + tailKeep);
+  if (reachesEnd && last.start > guardLead + 1.0 && last.start < dur - 0.3) endAt = Math.min(dur, last.start + tailKeep);
   // The film's last shot: however much quiet the take has after its line, make it up to a full beat.
   let holdEnd = 0;
   if (opts.last) {
-    const quiet = reachesEnd && last.start > leadEnd + 1.0 ? Math.max(0, endAt - last.start) : 0;
+    const quiet = reachesEnd && last.start > guardLead + 1.0 ? Math.max(0, endAt - last.start) : 0;
     const need = Math.min(END_HOLD_MAX, TAIL_KEEP_LAST - quiet);
     if (need > 0.15) holdEnd = need;
   }
@@ -160,7 +201,7 @@ export const QUIET_CONFIRM = 0.6;
 
 /** The trim from the heard words — or null when the measured silence doesn't back it up (then the caller
  *  trims on silence alone, as before). `measured` = silencedetect runs of the same clip. */
-export function planFromWords(words: TimedWord[], measured: SilenceRun[], dur: number, opts: { chained: boolean; last?: boolean }): TrimPlan | null {
+export function planFromWords(words: TimedWord[], measured: SilenceRun[], dur: number, opts: TrimHow): TrimPlan | null {
   if (words.length < 2) return null;
   const plan = planClipTrim(silencesFromWords(words, dur), dur, opts);
   const head = plan.retime ? plan.retime.leadEnd : plan.cutHead;

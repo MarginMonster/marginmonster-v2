@@ -41,7 +41,12 @@ test("2a · shot 8: the head bent toward the pillow, A HAND ON IT — the deed's
 
 test("2a · a look, not a thing taken up: the head turned toward it — and 'both hands low and still' only where the words give the hands nothing to do", () => {
   // the tenth film's shot 6: she pushes the door open (a hand deed) and nothing is found to look at
-  assert.match(soloInward({ name: "VALENTINA", words: S6.visual, line: S6.line, callers: CALLERS, horror: true, env: ON }), /— the head turned toward something in the room, the eyes on it\. The brows/);
+  // (CHANGED ON PURPOSE — round 14 · S3, ACTED_SOLO_STEPS: "stops before the bed" IS something to look at. The eleventh film's shot 6
+  //  — the same moment, "steps up to the bed" — was told this "something in the room" and she strolled at the camera, smiling.
+  //  With the switch on (the default) the eyes go where the feet go: "the bed"; round 13's words stay pinned under =off. The
+  //  hand deed still keeps "both hands low and still" out of it, as this test is for.)
+  assert.match(soloInward({ name: "VALENTINA", words: S6.visual, line: S6.line, callers: CALLERS, horror: true, env: { ACTED_SOLO_STEPS: "off" } }), /— the head turned toward something in the room, the eyes on it\. The brows/);
+  assert.match(soloInward({ name: "VALENTINA", words: S6.visual, line: S6.line, callers: CALLERS, horror: true, env: ON }), /— the head turned toward the bed, the eyes on it\. The brows/);
   // the writer lab's 13e shot 8: staring at the blanket, nothing in hand
   assert.match(soloInward({ name: "VALENTINA", words: "Valentina stands in the doorway staring at the flat, cold blanket where a body should be.", line: "Her bed's empty. The blanket's not even warm, like nobody's been in it all night.", callers: CALLERS, horror: true, env: ON }), /— the head turned toward the blanket, the eyes on it, both hands low and still\./);
   // 13d shot 8 (lifts the pillow and pulls out a folded note) and 13g shot 8 (lifts the pillow, fingers close on a note)

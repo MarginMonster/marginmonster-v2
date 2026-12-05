@@ -69,7 +69,10 @@ test("the shot ENDS on it: the end frame threads to both Kling hosts, is kept wi
   // (UPDATED 2026-12-02, round 9 — the film finishing pass's hooks H3/H3b: the cut guard after each trim keeps the tail too,
   //  2 more — `guardTakeCut(trimmed, { …, keepTail: clipEndsOnChange(prompt), … })`; it was 3)
   assert.equal(eng.split("keepTail: clipEndsOnChange(prompt)").length - 1, 5);
-  assert.equal(eng.split("guardTakeCut(").length - 1, 2);
+  // (RAISED ON PURPOSE, round 14 · S3 — ACTED_TAKE_LOOK: a single that grins is taken once more; its take is trimmed and guarded
+  //  too, its tail kept as its OWN prompt says — `keepTail: clipEndsOnChange(firmPrompt)`, pinned in
+  //  tests/acted-round14-take-look.test.ts — so the count above stands. It was 2.)
+  assert.equal(eng.split("guardTakeCut(").length - 1, 3);
   assert.ok(eng.includes("if (opts.keepTail) return t.path;"));
 });
 

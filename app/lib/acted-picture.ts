@@ -527,6 +527,15 @@ function talkedOn(words: ReadonlyArray<HeardWord> | null | undefined, line: stri
 export function talksOn(words: ReadonlyArray<HeardWord> | null | undefined, line: string): boolean {
   return !!talkedOn(words, line);
 }
+/** WAS THE LINE'S ENDING HEARD — its last written word matched among the heard ones, the words this line as written (lineEdges
+ *  `tail`: the test talkedOn and voiceAfterLineRun stand on)? ROUND 14 · S4 — the review of S3 (ACTED_BREATH; the eleventh film,
+ *  "The Woman Who Wouldn't Blink", 2026-12-05): talksOn answers false BOTH for a take that did not talk on and for one whose
+ *  line's ending was never heard as written — a name the timer spelled its own way, another speaker's words — and "did not talk
+ *  on" was taken from it: such a take was held a second past a last word nobody timed. Only a take whose ending WAS heard is
+ *  held (film-dialogue.server.ts → trimClip). */
+export function lineEndHeard(words: ReadonlyArray<HeardWord> | null | undefined, line: string): boolean {
+  return lineEdges(lineSpanFromWords(words, line))?.tail === true;
+}
 /* ---- ROUND 13 · A VOICE AFTER THE LINE, IN THE SPEAKER'S OWN PITCH (ACTED_STRAY_VOICE) ----
  * The tenth film's shot 8: "What?" — her own take's reaction to the pillow rising by itself, 1.1 s after "…haven't even moved.", as
  * loud as her line (−10 dB peak) and in her pitch (205–235 Hz; the line's median 203). The word timer wrote no word for the 0.25 s
@@ -700,6 +709,45 @@ export function revealTowardRefs(o: { thing?: string | null; two?: string | null
   const thing = o.thing ? 2 : 0;
   return { thing, two: o.two ? (thing ? 3 : 2) : 0 };
 }
+/* (ROUND 14 — THE REVEAL FROM BEHIND SHOWS THEM BOTH, AND IS LOOKED AT: ACTED_REVEAL_BACKS. The eleventh film, "The Woman Who
+ *  Wouldn't Blink", 2026-12-05: its last picture — the two from behind, the patient far off — came back as TWO short-haired MEN;
+ *  VALENTINA was gone. Image 1 was the last frame of shot 10's take, handed on unread: JAMAL's back filling it, her face hidden
+ *  behind him. And nothing looked at who was in the result — its one look is for an unclothed figure. Test draws afterwards, the
+ *  same words from a picture that shows them both, came back right: so the words stay (revealTowardPicture, below, byte for
+ *  byte) and two things are added. The picture it is drawn FROM is one that shows both of the two (the engine: each candidate
+ *  through whoSeen, else the place's own picture). And the picture that comes back is READ once, coarsely — one image, one word:
+ *  a clear NO → drawn ONCE more through the same editors and looks, the second kept only when it reads YES, else the FIRST. The
+ *  picture is never dropped for this read: without it the last shot is seeded from the very frame that lost her. A read that
+ *  does not come, or an unclear answer: kept. `ACTED_REVEAL_BACKS=off`: the base, the draw and the picture as before, no read.) */
+export const revealBacksOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_REVEAL_BACKS);
+/** (a cast member's sex as the film knows it — the page's own word for them, else read off their look; null: not known) */
+export type CastSex = "f" | "m" | null | undefined;
+/** A WOMAN-AND-MAN CAST — one of each, both known. Any other (two women, two men, a sex the film does not know) is asked the
+ *  COUNT only: from behind, a coarse read cannot tell two of a kind apart, and a guess would buy a redraw. */
+export const womanAndMan = (a: CastSex, b: CastSex): boolean => (a === "f" && b === "m") || (a === "m" && b === "f");
+export const REVEAL_BACKS_PAIR_ASK = "Look at this film frame. The people NEAREST the camera are seen from behind: look only at them, never at anyone small and far off beyond them. Are the two people nearest the camera ONE WOMAN and ONE MAN? Judge by hair, build and clothes. Answer NO only when it is plain — both are men, both are women, or only one person is nearest the camera. Answer with ONE word: YES or NO.";
+export const REVEAL_BACKS_COUNT_ASK = "Look at this film frame. The people NEAREST the camera are seen from behind: look only at them, never at anyone small and far off beyond them. Are there TWO people nearest the camera? Answer NO only when it is plain — only one person is nearest the camera, or more than two are. Answer with ONE word: YES or NO.";
+/** The one question asked of the reveal's still, for this cast. */
+export function revealBacksAsk(a: CastSex, b: CastSex): string {
+  return womanAndMan(a, b) ? REVEAL_BACKS_PAIR_ASK : REVEAL_BACKS_COUNT_ASK;
+}
+/** Its answer: true YES, false a clear NO, null no read — nothing came, or an unclear answer (kept, never drawn again). */
+export function parseRevealBacks(text: unknown): boolean | null {
+  const t = String(text ?? "").trim().toUpperCase();
+  return /^\W*YES\b/.test(t) ? true : /^\W*NO\b/.test(t) ? false : null;
+}
+/** IS IT DRAWN ONCE MORE? Only on a clear NO. */
+export const revealBacksAgain = (first: boolean | null | undefined): boolean => first === false;
+/** WHICH PICTURE IS KEPT: the second only when the first read a clear NO and the second reads YES; in every other case — the
+ *  second did not come (`undefined`), was not read (null) or read NO too — the FIRST. Never neither. */
+export function revealBacksKeep(first: boolean | null | undefined, second: boolean | null | undefined): "first" | "second" {
+  return first === false && second === true ? "second" : "first";
+}
+/** …and what the shot's record says of it (film-dialogue.server.ts → lookNote, `backs`), in a few words. */
+export function revealBacksSaid(first: boolean | null | undefined, second?: boolean | null): string {
+  if (first !== false) return first === true ? "YES" : "no read - kept";
+  return second === undefined ? "NO - the second picture did not come: the first is kept" : `NO - drawn once more: ${second === true ? "YES" : `${second === false ? "NO" : "no read"} - the first is kept`}`;
+}
 /** WHAT THE REVEAL IS ASKED, SEEN FROM BEHIND THE TWO. `thingRef` / `twoRef`: the number of the thing's picture and of the
  *  two's first picture among the references (0: not handed over — the editor that takes one picture). `thingKind` as
  *  acted-staging.ts → ThingRef. Never longer than `max`. */
@@ -800,10 +848,15 @@ export function propNote(prop: string, look: string): string {
  * straight between their heads. The door's side is read ONCE off that picture (one image, one word back) and the two are told it is
  * there. A door in the middle, behind the people, or none: "" — they are told only "to ONE SIDE". ACTED_SIGHT_EYES=off: not read. */
 export const DOOR_SIDE_ASK = "Look at this film frame. Is there a DOOR or a DOORWAY in it, open or shut? Answer with ONE word: LEFT if the most clearly visible one is in the left third of the picture, RIGHT if it is in the right third, MIDDLE if it is in the middle third or straight behind the people, NONE if there is no door at all.";
-export function parseDoorSide(text: unknown): "left" | "right" | "middle" | "" {
+export function parseDoorSide(text: unknown, /** the switches (round 14 — ACTED_SIGHT_AHEAD); anything but a record of them: the process's */ env?: unknown): "left" | "right" | "middle" | "" {
   const t = String(text ?? "").trim().toUpperCase();
+  // (ROUND 14 — ACTED_SIGHT_AHEAD: a reader that answers CENTER / CENTRE means the middle. It was read as no door at all, and the
+  //  two were told "to ONE SIDE … never straight behind them" of a door straight behind them. Off: "" for it, as before.)
+  // (S4 — the review of S2: only a PLAIN object is a record of switches — an array is an object too, and one handed over by a
+  //  caller that maps a list — (text, index, list) — would have been read as the switches: the process's then)
+  const centre = /^\W*CENT(?:ER|RE)\b/.test(t) && !isOff(((env && typeof env === "object" && !Array.isArray(env) ? env : process.env) as Record<string, string | undefined>).ACTED_SIGHT_AHEAD);
   // (the repair: MIDDLE is said as it is — acted-staging.ts → sightEyes "middle"; "" only for NONE or no read)
-  return /^\W*LEFT\b/.test(t) ? "left" : /^\W*RIGHT\b/.test(t) ? "right" : /^\W*MIDDLE\b/.test(t) ? "middle" : "";
+  return /^\W*LEFT\b/.test(t) ? "left" : /^\W*RIGHT\b/.test(t) ? "right" : /^\W*MIDDLE\b/.test(t) || centre ? "middle" : "";
 }
 /* ---- THE REPAIR OF ROUND 12 · CAN SHE BE SEEN (ACTED_SIGHT_SEEN — acted-grammar.ts → sightSeenOn) ----
  * The review of round 12 on the ninth film's base frame: a posed sighting puts her lying, small and far, through a door at the
@@ -829,12 +882,226 @@ export function sightGazeAsk(kind?: "lying" | "seated" | null): string {
   // (the repair — the viewer's review: a picture with both faces turned clean away from the camera read YES; each face must still show)
   return `Look at this film frame. ${who} Are BOTH people in front looking AT that person — eyes and faces aimed into the doorway, not at a wall, the floor, each other or the camera — with each face still at least partly in view, not only the back of a head? Answer with ONE word: YES or NO.`;
 }
+/* ---- ROUND 14 · HAVE THEY TURNED TO THE DOOR AHEAD OF THEM (ACTED_SIGHT_AHEAD — acted-grammar.ts → sightAheadOn) ----
+ * The eleventh film, "The Woman Who Wouldn't Blink", 2026-12-05 — shot 3: its sighting's door was read MIDDLE, straight behind the
+ * two, and its still came back with both heads twisted round to the lens. Nothing read it for the eyes: the gaze read above is made
+ * only for a door on one side, and it asks for "each face still at least partly in view" — which the right picture of a door
+ * straight ahead (the two TURNED to it, seen from behind and a little to the side: acted-staging.ts → sightAheadEyes) would fail.
+ * So an ahead sighting has its own question, of a spoken AND a wordless one — one image, one word back, read by parseSightAhead:
+ * since the calibration below the question asks for the fault itself, so a YES — somebody looks back at us — is NOT turned, and
+ * a NO is turned. Not turned → drawn once more, never more than one more in all, and the new one kept only when it reads turned
+ * and she can still be seen; else the FIRST is kept — and then its clip is told the words as before, the door "in the MIDDLE
+ * of the picture", never the ahead words over a picture that did not turn. A read that does not come: kept, as turned. */
+/*  (THE CALIBRATION OF S2's READ, 2026-12-05 — the question asks for the FAULT itself. The first words — "Are BOTH people in front
+ *   turned TOWARD that doorway … with NO face turned to the camera?" — were put to six real pictures with a small hosted reader and
+ *   answered NO to ALL of them, the two proven right draws included: a face in PROFILE is taken for a face turned to the camera,
+ *   so every film would have bought a redraw and then the NO path. Asked whether anybody LOOKS BACK AT THE CAMERA, the same
+ *   pictures separate: the eleventh film's failed still (seed03 — both twisted round to the lens) YES; the two proven draws NO,
+ *   NO; three draws of the ask the engine now builds NO, NO and — her face three-quarters to us — YES; the station's own picture
+ *   and the reveal seen from behind NO. So the answer is read the other way round — parseSightAhead: YES, somebody looks back at
+ *   us, is NOT turned to the door — and everything after it keeps its meaning. `kind` stays for its callers; it no longer
+ *   changes the words.) */
+export function sightAheadAsk(_kind?: "lying" | "seated" | null): string {
+  return "Look at this film frame. Look only at the people nearest the camera. Is any of them LOOKING BACK AT THE CAMERA — the face turned toward us, the eyes on the lens or on something on our side? A face seen from the side, or the back of a head, is NOT looking at the camera. Answer with ONE word: YES or NO.";
+}
+/** HAVE THE TWO TURNED TO THE DOOR — the answer to sightAheadAsk, read the other way round: YES (somebody looks back at the camera)
+ *  → false, NOT turned; NO → true, turned; anything else → null, no read (kept, as turned). */
+export function parseSightAhead(text: unknown): boolean | null {
+  const t = String(text ?? "").trim().toUpperCase();
+  return /^\W*YES\b/.test(t) ? false : /^\W*NO\b/.test(t) ? true : null;
+}
+/** IS IT DRAWN ONCE MORE? Only on a clear NO, and only when no second picture was drawn for this sighting already (`draws` — the
+ *  "can she be seen" read may have bought one): a sighting is never drawn more than twice in all. */
+export const sightAheadAgain = (first: boolean | null | undefined, draws: number): boolean => first === false && draws < 2;
+/** WHICH PICTURE IS KEPT: the second only when the first read a clear NO, the second reads YES and the one they see can still be
+ *  seen in it (`seenSecond` — a clear NO there costs it; no read of it: kept); in every other case — the second did not come
+ *  (`undefined`), was not read (null), read NO too, or lost her — the FIRST. Never neither: she is never lost over the turn. */
+export function sightAheadKeep(first: boolean | null | undefined, second: boolean | null | undefined, seenSecond?: boolean | null): "first" | "second" {
+  return first === false && second === true && seenSecond !== false ? "second" : "first";
+}
+/** WHAT THE KEPT STILL READ, for its clip (acted-staging.ts → sightDoorAt, sightEyesTalk `ahead`): "yes" — the two are turned to
+ *  the door (the first read YES, or no answer came; or the second was kept): the ahead words. "no" — the first read a clear NO and
+ *  is the one kept: the words as before, its door "in the MIDDLE of the picture". */
+/*  (THE REVIEW OF S2 — A NO THAT STANDS, OVER A PICTURE THAT DID TURN SOMEBODY: `backToUs`. The first picture was drawn with the
+ *   ask that puts the listener's back to us. Kept after a NO as any faces-in-view sighting, one that turned only ONE of the two —
+ *   or a right picture the read got wrong — had its clip told "faces in view" over a back, its take's last frame read for two
+ *   faces (NO) and the take bought once more from the same still, which cannot come back with a face the still never had, and
+ *   the still itself called the place as it now is. So the first picture, kept after a NO, is looked at once with the engine's
+ *   own memoised reader (whoSeen): a clear "not both faces in view" → `backToUs` → kept APART and told exactly as a YES is.
+ *   Both faces seen — the eleventh film's own still, seed03 — or a read that does not come: the NO, as it was.) */
+export function sightAheadTold(first: boolean | null | undefined, second?: boolean | null, seenSecond?: boolean | null, backToUs?: boolean): "yes" | "no" {
+  return first !== false || sightAheadKeep(first, second, seenSecond) === "second" || backToUs === true ? "yes" : "no";
+}
+/** …and what the shot's record says of it (film-dialogue.server.ts → lookNote, `ahead`), in a few words. `second` undefined: the
+ *  second picture did not come; `notAgain`: a second picture had already been drawn for this sighting, so none was asked for;
+ *  `backToUs`: the first picture, kept after a NO, has a back to us — kept apart (the review of S2, above). */
+export function sightAheadSaid(first: boolean | null | undefined, second?: boolean | null, o: { seenSecond?: boolean | null; notAgain?: boolean; backToUs?: boolean } = {}): string {
+  if (first !== false) return first === true ? "YES" : "no read - kept";
+  const kept = o.backToUs ? "the first is kept - but a back is to us in it (not both faces in view): kept apart, as turned" : "the first is kept, its door said in the MIDDLE of the picture";
+  if (o.notAgain) return `NO - not drawn again (a second picture was already drawn): ${kept}`;
+  if (second === undefined) return `NO - the second picture did not come: ${kept}`;
+  if (second === true) return o.seenSecond === false ? `NO - drawn once more: YES, but the one they see cannot be seen - ${kept}` : "NO - drawn once more: YES";
+  return `NO - drawn once more: ${second === false ? "NO" : "no read"} - ${kept}`;
+}
+/** THE SPEAKER'S OWN FACE RIDES ALONG (the plan's note on the two test draws: the woman's profile drifts from the cast — nothing
+ *  but the frame and the figure's picture was passed): where the draw takes a list of pictures and the figure's is the second,
+ *  the speaker's CALM head is the third, and the still says whose face it is. Not proven by a draw of its own, so it has its own
+ *  switch: ACTED_SIGHT_AHEAD_FACE=off — the two pictures the test draws were made from, no word of a third. */
+export const sightAheadFaceOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_SIGHT_AHEAD_FACE);
+/** (her / his, as an ahead sighting's still says it of one of the two — a sex the film does not know: "their", which it leaves unsaid) */
+export const prOfSex = (sex: CastSex): "her" | "his" | "their" => (sex === "f" ? "her" : sex === "m" ? "his" : "their");
 export const noGrinOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_NO_GRIN);
 export const NO_GRIN = "No smirk and no nervous laugh: the corners of the mouth stay down the whole shot, even on the last word.";
 /** Is it said? Only where the shot's feeling may not smile (acted-grammar.ts → feelingOf `smile`), in a horror film or on a
  *  frightened feel, to a speaker who is a person (never a creature). */
 export function noGrinFor(o: { on?: boolean; speaker?: string | null; creature?: boolean; smile?: boolean; horror?: boolean; afraid?: boolean }): string {
   return o.on !== false && one(o.speaker) && !o.creature && !o.smile && (o.horror || o.afraid) ? NO_GRIN : "";
+}
+/* ---- ROUND 14 · S3 · THE TAKE ITSELF IS LOOKED AT FOR A GRIN (ACTED_TAKE_LOOK) ----
+ * The eleventh film, "The Woman Who Wouldn't Blink", 2026-12-05 — shot 11, a single of JAMAL, "There's nothing in that corner,
+ * there never was, I'll prove it to you right now.": from a serious still the take grinned wide, teeth bared, at 2.75–3.05 s.
+ * Everything round 13 says was said to it. Nothing ever looked at a take's ACTING — the engine reads stills and last frames —
+ * and the same held sentence gave no grin in shots 2 and 5: words only change the odds. So a held horror line's take is looked
+ * at. Calibrated on that film's stored takes (scratchpad r14/calib/take-look.mjs): a frame every 0.4 s from 0.15 s, six to a
+ * sheet; on FULL frames the reader missed shot 11's grin, with each frame cut to the top 62% and the middle 70% it read YES on
+ * both sheets, and NO on shots 5, 8 and 12 — and it missed the brief grins of shot 4 (an over-the-shoulder, the face small and
+ * to one side) and shot 6 (a wide walk). So it is a net for the blatant grin in a CLOSE shot, not a guarantee:
+ *   · a SINGLE (a horror film's spoken, photographed line of one person; never a creature's, a sighting's, a line the scene's
+ *     own words smile through, a loud one, or a light one): its seed still is read first, one tile, the same cut — a still that
+ *     already smiles is drawn once more through its own draw path, and its clip is then not taken again (a second take cannot
+ *     cure a smile its picture starts on); else the trimmed take is read, and on a YES it is taken ONCE more with the firm face
+ *     (acted-grammar.ts → firmDeliver), the second kept only when it reads a clear NO. One retake a shot, TWO a film.
+ *   · an OVER-THE-SHOULDER: read and recorded, never drawn or taken again (its face is too small for the read to be trusted).
+ * A read that does not come is no verdict: nothing is drawn or taken again for it. ACTED_TAKE_LOOK=look: every read is made
+ * and recorded, nothing is drawn or taken again; =off: no read at all — every step as before. */
+export const takeLookMode = (env: Record<string, string | undefined> = process.env): "on" | "look" | "off" => {
+  const v = (env.ACTED_TAKE_LOOK || "").trim().toLowerCase();
+  return v === "off" ? "off" : v === "look" ? "look" : "on";
+};
+/** The one question, of a sheet of the take's frames and of its seed still alike (the words that were calibrated). */
+export const TAKE_LOOK_ASK = "These are frames, in order (left to right, top row first), from ONE shot of a horror film in which a frightened or serious line is spoken. A mouth open to speak is NOT a smile. In ANY frame is anyone SMILING, GRINNING or LAUGHING — the corners of the mouth pulled up and back, the cheeks lifted, the teeth bared in a smile? Answer with ONE word: YES or NO.";
+/** Its answer: true — YES, somebody smiles; false — a clear NO; null — no read (nothing came, or an unclear answer). */
+export function parseTakeLook(text: unknown): boolean | null {
+  const t = String(text ?? "").trim().toUpperCase();
+  return /^\W*YES\b/.test(t) ? true : /^\W*NO\b/.test(t) ? false : null;
+}
+/** THE FRAMES LOOKED AT: one every TAKE_LOOK_STEP s from TAKE_LOOK_FROM s of the TRIMMED take, never its last 0.05 s, at most
+ *  TAKE_LOOK_MOST. (The grin of shot 11 lasted 0.3 s: six frames spread over a take miss it more often than they catch it.) */
+/*  (ROUND 14 · S4 — the review of S3: TAKE_LOOK_MOST was 12 — two sheets, the first 4.55 s of a take — and a horror line's take,
+ *   its look HELD (ACTED_BREATH: a second after the last word, 0.3 s before the first), now runs to about 5.8 s: the held look,
+ *   where a face relaxes into a smile, was never read. 18 — a third sheet, to 6.95 s; the step stays 0.4 s. A third sheet is
+ *   asked only of a take longer than 5.0 s whose first two both read NO — the repair's correction: it said 4.6 s, but the
+ *   thirteenth frame stands at 4.95 s and must be 0.05 s short of the end.) */
+export const TAKE_LOOK_FROM = 0.15;
+export const TAKE_LOOK_STEP = 0.4;
+export const TAKE_LOOK_MOST = 18;
+/** …six to a sheet, three across and two down */
+export const TAKE_LOOK_PER_SHEET = 6;
+export function takeLookTimes(dur: number): number[] {
+  const times: number[] = [];
+  if (!(dur > 0)) return times;
+  for (let k = 0; k < TAKE_LOOK_MOST; k++) {
+    const t = +(TAKE_LOOK_FROM + k * TAKE_LOOK_STEP).toFixed(2);
+    if (!(t < dur - 0.05)) break;
+    times.push(t);
+  }
+  return times;
+}
+/** (ROUND 14 · THE REPAIR — THE LENGTH THE FRAMES ARE ASKED WITHIN: the take's PICTURE, where it is shorter than its container. A
+ *  clip's sound runs a few hundredths of a second past its picture (the eleventh film's shot 12: container 4.266 s, picture
+ *  4.25 s, last frame at 4.208 s), and a frame asked after the last picture's own time is no frame — the sheet it stands on
+ *  is then not made at all. `picture`: the picture stream's length (film-join.server.ts → streamSeconds `video`); null, NaN
+ *  or 0 — not measured: the container's, as before. By the picture's length every time takeLookTimes gives is at or before
+ *  the last frame, at 24 and at 30 frames a second (a frame lasts under the 0.05 s the times stop short of the end).) */
+export function takeLookWithin(container: number, picture: number | null | undefined): number {
+  const c = container > 0 ? container : 0;
+  return typeof picture === "number" && picture > 0 ? Math.min(c, picture) : c;
+}
+/** …sheet by sheet: one sheet for up to six frames, two when over six, three when over twelve (S4); a sheet short of six shows
+ *  its last frame again (a sheet is always 3 × 2). [] for a take too short to have a frame. */
+export function takeLookSheets(dur: number): number[][] {
+  const times = takeLookTimes(dur);
+  const sheets: number[][] = [];
+  for (let k = 0; k < times.length; k += TAKE_LOOK_PER_SHEET) {
+    const part = times.slice(k, k + TAKE_LOOK_PER_SHEET);
+    while (part.length < TAKE_LOOK_PER_SHEET) part.push(part[part.length - 1]);
+    sheets.push(part);
+  }
+  return sheets;
+}
+/** EACH FRAME IS CUT TO ITS FACE before it is read (ffmpeg): a single's — the top 62% and the middle 70% of the frame; an
+ *  over-the-shoulder's — the top 62%, its whole width (the face is to one side) — then 640 px wide. */
+export const TAKE_LOOK_TILE = "crop=iw*0.7:ih*0.62:iw*0.15:0,scale=640:-2";
+export const TAKE_LOOK_TILE_OVER = "crop=iw:ih*0.62:0:0,scale=640:-2";
+export const takeLookTile = (over?: boolean): string => (over ? TAKE_LOOK_TILE_OVER : TAKE_LOOK_TILE);
+/** …and six of them laid on one sheet — the filter graph over six inputs (each the take, sought to its frame), out as [sheet]. */
+export function takeLookSheetFilter(over?: boolean): string {
+  const tile = takeLookTile(over);
+  const cut = Array.from({ length: TAKE_LOOK_PER_SHEET }, (_, k) => `[${k}:v]${tile}[f${k}]`).join(";");
+  return `${cut};[f0][f1][f2]hstack=3[a];[f3][f4][f5]hstack=3[b];[a][b]vstack[sheet]`;
+}
+/** WHAT THE SHEETS SAID, TOGETHER: YES when any sheet reads YES; NO only when every sheet read a clear NO; else no read. */
+export function takeLookRead(sheets: ReadonlyArray<boolean | null | undefined>): boolean | null {
+  if (sheets.some((s) => s === true)) return true;
+  return sheets.length > 0 && sheets.every((s) => s === false) ? false : null;
+}
+/** IS THIS SHOT LOOKED AT, AND MAY IT BE TAKEN AGAIN — the gate, told of the shot. "retake": a SINGLE, with the switch on — read,
+ *  and taken once more on a YES; "look": read and recorded only — an over-the-shoulder, or a single with ACTED_TAKE_LOOK=look;
+ *  "": not this shot — no read is made. Only a horror film's spoken, photographed line of ONE speaker who is a person; never a
+ *  sighting, a line the scene's own words have them smile through, a loud one, or a light one (its feeling may smile, or it is
+ *  said dry and tired — acted-grammar.ts → horrorLight). */
+export function takeLookFor(o: { mode?: "on" | "look" | "off"; horror?: boolean; spoken?: boolean; photographed?: boolean; oneSpeaker?: boolean; single?: boolean; over?: boolean; creature?: boolean; sighted?: boolean; smiles?: boolean; loud?: boolean; light?: boolean }): "retake" | "look" | "" {
+  if (!o.mode || o.mode === "off") return "";
+  if (!o.horror || !o.spoken || !o.photographed || !o.oneSpeaker || o.creature || o.sighted || o.smiles || o.loud || o.light) return "";
+  if (o.single) return o.mode === "look" ? "look" : "retake";
+  return o.over ? "look" : "";
+}
+/** No more than this many takes are made again for a grin in one film (about a dollar each). */
+export const TAKE_LOOK_FILM_MAX = 2;
+/** (the takes already made again for a grin in this film, counted off its shots' own records — so a film picked up after a
+ *  restart counts the same: every `grin` that says a second take was asked for) */
+export function takeLookRetakes(looks: ReadonlyArray<Record<string, string> | null | undefined>): number {
+  return looks.filter((l) => /^YES - (?:taken again|the second take did not come)/.test(String(l?.grin || ""))).length;
+}
+/** THE SEED STILL — is it drawn once more? Only on a clear YES (it smiles), and only where a shot may be redone ("retake"). */
+export const stillLookAgain = (first: boolean | null | undefined, gate: "retake" | "look" | ""): boolean => first === true && gate === "retake";
+/** …and which still is kept: the second only when the first smiled and the second reads a clear NO; in every other case — it did
+ *  not come or was not kept by its own looks (`undefined`), was not read (null), or smiles too — the FIRST. Never neither. */
+export function stillLookKeep(first: boolean | null | undefined, second: boolean | null | undefined): "first" | "second" {
+  return first === true && second === false ? "second" : "first";
+}
+/** …what the shot's record says of it (film-dialogue.server.ts → lookNote, `still`). `second` undefined: the second picture did
+ *  not come, or its own looks did not keep it. */
+export function stillLookSaid(first: boolean | null | undefined, second?: boolean | null, o: { gate?: "retake" | "look" | "" } = {}): string {
+  if (first !== true) return first === false ? "NO" : "no read";
+  if (o.gate !== "retake") return "YES - read only: not drawn again";
+  if (second === undefined) return "YES - the second picture did not come (or was not this one, alone, in this top): the first is kept";
+  return second === false ? "YES - drawn again: NO" : `YES - drawn again: ${second === true ? "YES" : "no read"} - the first is kept`;
+}
+/** THE TAKE — what is done about a grin: "retake" — taken ONCE more; else why it is not: "look" — this shot is read only (an
+ *  over-the-shoulder, or ACTED_TAKE_LOOK=look); "still" — its seed still already smiled (and was drawn again where it may be:
+ *  a second take cannot cure a smile the picture starts on, and a shot is redone once for one reason); "cap" — TAKE_LOOK_FILM_MAX
+ *  takes were already made again in this film. "" — no grin was read (a clear NO, or no read): nothing is done. */
+export function takeLookNext(first: boolean | null | undefined, o: { gate: "retake" | "look" | ""; stillSmiled?: boolean; retakes?: number }): "retake" | "look" | "still" | "cap" | "" {
+  if (first !== true) return "";
+  if (o.gate !== "retake") return "look";
+  if (o.stillSmiled) return "still";
+  return (o.retakes || 0) >= TAKE_LOOK_FILM_MAX ? "cap" : "retake";
+}
+/** …and which take is kept: the second only when the first grinned and the second reads a clear NO; in every other case — it did
+ *  not come (`undefined`), was not read (null), or grins too — the FIRST. */
+export function takeLookKeep(first: boolean | null | undefined, second: boolean | null | undefined): "first" | "second" {
+  return first === true && second === false ? "second" : "first";
+}
+/** …what the shot's record says of it (film-dialogue.server.ts → lookNote, `grin`). `not`: why a grin was not taken again
+ *  (takeLookNext); `second` undefined: the second take did not come. */
+export function takeLookSaid(first: boolean | null | undefined, second?: boolean | null, o: { not?: "look" | "still" | "cap" | "" } = {}): string {
+  if (first !== true) return first === false ? "NO" : "no read";
+  if (o.not === "look") return "YES - read only: not taken again";
+  if (o.not === "still") return "YES - not taken again: its still already smiled";
+  if (o.not === "cap") return `YES - not taken again: ${TAKE_LOOK_FILM_MAX} takes were already made again in this film`;
+  if (second === undefined) return "YES - the second take did not come: the first is kept";
+  return second === false ? "YES - taken again: NO" : `YES - taken again: ${second === true ? "YES" : "no read"} - the first is kept`;
 }
 
 /** A WORDLESS SHOT WHOSE OWN WORDS NAME A VOICED SOUND keeps its vocal (the split hears a moan or a breath as a voice).
@@ -1027,6 +1294,40 @@ export function parseWhoSeen(text: unknown): WhoSeen | null {
 }
 /** Both of the two are in it — unless the read plainly said NO (a read that cannot be made never costs a shot). */
 export const bothSeen = (r: WhoSeen | null | undefined): boolean => !r || r.both !== false;
+/** ROUND 14 — A SPOKEN TWO-SHOT'S LAST FRAME IS LOOKED AT BEFORE IT IS HANDED ON (ACTED_HANDON_SEEN). The eleventh film, "The
+ *  Woman Who Wouldn't Blink", 2026-12-05: shot 10's take ended with JAMAL's back filling the frame and VALENTINA's face hidden
+ *  behind him. That frame was handed on as "the last frame that had the two" and kept as room nine's latest still: shot 11's
+ *  single was cut from it (the back it showed drawn as a belted grey ROBE) and the reveal was drawn from it (two men). Only a
+ *  wordless shot's or a sighting's last frame was read (ACTED_SIGHT_HOLD). A SPOKEN shot of the two's is now read too — the
+ *  same memoised whoSeen, about a cent — when what follows takes something from it: one that lost a face is not the frame the
+ *  next cut-in is drawn from (the frame of the two before it, else the place's own picture), nor the place's latest still. The
+ *  real last frame is left as it is for a shot that carries straight on. `ACTED_HANDON_SEEN=off`: handed on unread, as before. */
+export const handOnSeenOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_HANDON_SEEN);
+/** IS IT READ? Told of the shot AFTER it. Only when that one is `here` — in the same place — and is NOT a plain carry-on of the
+ *  same two: a line the writer planned as the two of them (`plan` "two" — acted-grammar.ts → shotPlanOf), under the same camera
+ *  (`tr` "continue"), that is not the film's last shot (the reveal's), a sighting, a shot one of them is alone in, nor due a
+ *  fresh angle (`anchor`). So: a cut-in, a wordless beat, a new angle, a sighting, the reveal, a script that plans nothing — read.
+ *  (Of a film no line is ever cut into, the engine says "two".) Another place next: nothing of this frame is handed on, and
+ *  it is not read. */
+export function handOnRead(next: { here?: boolean; tr?: string | null; spoken?: boolean; plan?: string | null; last?: boolean; alone?: boolean; sighting?: boolean; anchor?: boolean }): boolean {
+  if (!next.here) return false;
+  return !(next.tr === "continue" && !!next.spoken && next.plan === "two" && !next.last && !next.alone && !next.sighting && !next.anchor);
+}
+/** …AND WHAT THE READS DECIDED IS KEPT ON THE SHOT (round 14 — the eleventh film was diagnosed without its server's log: which
+ *  frame a picture grew out of, and what a look had said of it, had to be worked out from the frames). A shot's `look` is one
+ *  small object of short strings — { handOn: "lost a face - the place's own picture is handed on", backs: "NO - drawn once
+ *  more: YES" } — kept beside its prompt. Read back off a record: only its string values, each cut short; null when there is
+ *  none — an older record, or a film made with the switches off, has no `look` at all. */
+export function shotLookOf(raw: unknown): Record<string, string> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) { const s = one(v).slice(0, 200); if (k && s) out[k] = s; }
+  return Object.keys(out).length ? out : null;
+}
+/** (one more thing a read decided, put on a shot's `look` — the same key said again replaces what it said) */
+export function shotLookWith(look: Record<string, string> | null | undefined, key: string, said: unknown): Record<string, string> | null {
+  return shotLookOf({ ...(look || {}), [key]: said });
+}
 
 /* ---- K · THE HAIR, READ CLOSE ---- */
 
