@@ -357,9 +357,22 @@ export type PlaceCheck = {
   who: string[];
   /** drawn with ACTED_ANCHOR_FACES on */
   anchor?: boolean;
+  /** ROUND 15 (ACTED_PLACE_SMILE): what the place's smile look read of the KEPT picture — "yes" smiling, "no", "unread" (not
+   *  read: no clear answer, or a picture the look never reached) — for an admin's eyes; never a doubt about whose faces they
+   *  are, so never the board's badge. Absent: not looked at. (The twelfth film, "The Pillow's Secret", 2026-12-05: its board
+   *  kept a corridor with VALENTINA grinning, and nothing said so.) */
+  smile?: PlaceSmile;
+  /** …and how many of its tries were drawn again for a smile (absent: none) */
+  grinsSent?: number;
 };
+/** ROUND 15 — the smile look's verdict on a place's KEPT picture: three states, so "not read" is never shown as "not smiling". */
+export type PlaceSmile = "yes" | "no" | "unread";
+/** …from the look's own read (acted-picture.ts → parseTakeLook): YES, NO, anything else — or no read at all — unread. */
+export const placeSmileWord = (read: boolean | null | undefined): PlaceSmile => (read === true ? "yes" : read === false ? "no" : "unread");
 const KEPT_AS: ReadonlyArray<PlaceCheck["kept"]> = ["passed", "closest", "last"];
 const SAME_AS: ReadonlyArray<string> = ["same", "not", "unread"];
+/** (round 15: the smile verdict's three words — anything else on a row is left out) */
+const SMILE_AS: ReadonlyArray<PlaceSmile> = ["yes", "no", "unread"];
 /** ckPlaceChecks read back — anything that is not a verdict is left out (a row is never trusted to hold the right shape). */
 export function placeChecksOf(json: unknown): Record<string, PlaceCheck> {
   const v = jsonObj(json);
@@ -386,6 +399,9 @@ export function placeChecksOf(json: unknown): Record<string, PlaceCheck> {
       ...(typeof r.from === "string" && r.from ? { from: r.from } : {}),
       ...(r.solo === true ? { solo: true } : {}),
       ...(r.anchor === true ? { anchor: true } : {}),
+      // (round 15 — ACTED_PLACE_SMILE: the smile look's verdict, when it ran; a row is never trusted to hold the right shape)
+      ...(typeof r.smile === "string" && SMILE_AS.includes(r.smile as PlaceSmile) ? { smile: r.smile as PlaceSmile } : {}),
+      ...(typeof r.grinsSent === "number" && Number.isFinite(r.grinsSent) && r.grinsSent >= 1 ? { grinsSent: Math.min(9, Math.floor(r.grinsSent)) } : {}),
     };
   }
   return out;

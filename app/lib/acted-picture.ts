@@ -25,6 +25,8 @@
  *      again, then dropped, as before. */
 import { HEAD_CROP, identityDiffs, parseIdentityRead, type IdentityRead } from "./acted-grammar.ts";
 import { SEATED_NOTE, STANDS_NOTE, clipEvent, stagedTwoShot } from "./acted-staging.ts";
+// (round 15 · S5 — the hold's faces drawn again end on the house line about light: ACTED_HOLD_HANDON, at the end of this file)
+import { NOTHING_GLOWS } from "./acted-staging.ts";
 
 const one = (s: unknown): string => (typeof s === "string" ? s : "").replace(/\s+/g, " ").trim();
 const isOff = (v: string | undefined): boolean => (v || "").trim().toLowerCase() === "off";
@@ -311,7 +313,7 @@ export function edgeTrimCrop(side: "left" | "right", size?: { w: number; h: numb
 /** ONE TRY of a place's picture as it is scored: how many of the two the look against their own photo found in it
  *  (`seen`, 0–2), and how many of the portraits' facts its read found different (`misses`; null: not read, or it could
  *  not be read). */
-export type PlaceTry = { n: number; url: string; seen: number; misses?: number | null; /** SENT BACK by a look the scoring below cannot see — a face turned away from the camera, somebody on the floor, hair not as the film's first place has it (repair, 2026-12-02: such a try ranked first and was logged "both found as their photos" — the "Dryer Number Seven" failure the faces look exists to stop) */ rejected?: boolean };
+export type PlaceTry = { n: number; url: string; seen: number; misses?: number | null; /** SENT BACK by a look the scoring below cannot see — a face turned away from the camera, somebody on the floor, hair not as the film's first place has it (repair, 2026-12-02: such a try ranked first and was logged "both found as their photos" — the "Dryer Number Seven" failure the faces look exists to stop) */ rejected?: boolean; /** ROUND 15 (ACTED_PLACE_SMILE): read SMILING by the place's smile look — never a rejection: it breaks only a full tie (the twelfth film, "The Pillow's Secret", 2026-12-05) */ grin?: boolean };
 /** THE TRY TO KEEP when no try passed every look: a try no look sent back before any that one did; then the most people
  *  found as their photos; then the fewest differences in the reads (an unread try after every read one); then the later
  *  try (it was told more). null: no try. */
@@ -321,6 +323,9 @@ export function bestPlaceTry<T extends PlaceTry>(tries: ReadonlyArray<T>): T | n
   for (const t of tries) {
     if (!t || !t.url) continue;
     if (best && !!t.rejected !== !!best.rejected) { if (!t.rejected) best = t; continue; }
+    // (ROUND 15 — ACTED_PLACE_SMILE: as many found and as few differences — the one NOT smiling; likeness always first. The twelfth
+    //  film's corridor was drawn grinning. No try carries `grin` with the switch off: ranked exactly as before.)
+    if (best && t.seen === best.seen && miss(t) === miss(best) && !!t.grin !== !!best.grin) { if (!t.grin) best = t; continue; }
     if (!best || t.seen > best.seen || (t.seen === best.seen && (miss(t) < miss(best) || (miss(t) === miss(best) && t.n > best.n)))) best = t;
   }
   return best;
@@ -1103,6 +1108,81 @@ export function takeLookSaid(first: boolean | null | undefined, second?: boolean
   if (second === undefined) return "YES - the second take did not come: the first is kept";
   return second === false ? "YES - taken again: NO" : `YES - taken again: ${second === true ? "YES" : "no read"} - the first is kept`;
 }
+/* ---- ROUND 15 · S2 · THE TAKE LOOK READS FRAMES, NOT SHEETS (ACTED_TAKE_FRAMES) ----
+ * The twelfth film, "The Pillow's Secret", 2026-12-05. Its reviewers found grins round 14's take look had read NO: shot 4's RETAKE
+ * (a toothy grin of about a second, 0.3–1.15 s of the cut clip), shot 7 (a soft pursed smile, 1.2–2.2 s, and a closing smirk) — and
+ * shot 10, VALENTINA alone at the empty bed, grinned into the lens and was never looked at: it is the SOLO STRETCH, whose spoken
+ * shot hands its own frame on as a shot of the two does, so the take look never saw it as a single. Replayed on the cut shot clips
+ * (scratchpad r15/calib/TAKE-LOOK.md): the engine's own sheets — six small face tiles to a picture — read every one of those
+ * grins NO, with its ask and with a smirk-aware one, and with a tighter crop; the SAME reader on ONE frame, whole, 1280 px wide,
+ * with the calibrated still ask (SMILE-ASK.md — 31 of 31 stills right) read shot 4's grin at 0.95 s and shot 7's smile at 1.25
+ * and 1.65 s YES, and ten serious talking frames NO. The sheet was the fault: six small faces are read leniently.
+ *   · THE TAKE: each time takeLookTimes gives (unchanged — from 0.15 s every 0.4 s, at most 18, within the picture's length) is
+ *     cut as ONE frame of the trimmed take, whole, `scale=1280:-2`, and read on its own — lookAt (Haiku, four tokens), with
+ *     TAKE_FRAME_ASK — in order, stopping at the FIRST YES (its time is said); an unclear answer is no verdict for that frame
+ *     (null), and the frames together are read as the sheets were (takeLookRead: YES when one reads YES, NO only when every one
+ *     read a clear NO). Known miss: a closed-lip smirk with the eyes shut (1 frame of 17 in the calibration).
+ *   · THE SEED STILL (film-dialogue.server.ts → stillLooked): the same — the whole still at 1280 px, lookAt, TAKE_FRAME_ASK.
+ *   · THE SOLO STRETCH's spoken shots: looked at as a single is (takeFramesStretch), and taken once more on a grin through the
+ *     single's own retake — the same picture, length and end frame, its own stretch rules riding along, and (the repair) what
+ *     its one alone was told — acted inward, or a call kept in the frame — told again beside the firm face (takeFramesAlone).
+ * Everything else as round 14: the gate (takeLookFor), the retake rules, TAKE_LOOK_FILM_MAX, the record's `grin` and `still`. About
+ * 3–4 cents a take on Haiku (fewer: it stops at the first YES). ACTED_TAKE_FRAMES=off: the sheets, the tile and the read of
+ * round 14, exactly — no frame cut, no frame read, no stretch shot looked at. */
+export const takeFramesOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_TAKE_FRAMES);
+/** The one question, of each frame of a take and of a seed still alike — SMILE-ASK.md "The wording to SHIP", word for word. */
+export const TAKE_FRAME_ASK = "This is ONE frame of a horror film. Look closely at every person's face, one at a time. Is anyone SMILING in any way — a grin, a laugh, a smirk or a half-smile, even with the lips closed: the corners of the mouth turned up, the cheeks lifted? A mouth open in fear, or open to speak, is NOT a smile; a level, tense or frightened mouth is NOT a smile. Answer with ONE word: YES or NO.";
+/** …of the picture as the calibration sent it: the WHOLE frame, nothing cut away, 1280 px wide (ffmpeg). */
+export const TAKE_FRAME_CUT = "scale=1280:-2";
+/** (a reader that does not answer at all — no words came back — this many frames in a row is not asked again for that take: the
+ *  look that cannot be made never costs a shot, nor eighteen waits for a reader that is down. Its verdict: no read.) */
+export const TAKE_FRAMES_DRY = 2;
+/** WHAT A TAKE'S FRAMES SAID, in a few words — the shot's record (`frames`) and its one log line. `times`: every time the take
+ *  has; `reads`: what each frame read, in order, as far as the reading went (true — YES, false — a clear NO, null — no verdict). */
+export function takeFramesSaid(times: ReadonlyArray<number>, reads: ReadonlyArray<boolean | null | undefined>): string {
+  const n = times.length;
+  if (!n) return "no read - the take is too short to have a frame";
+  const yes = reads.findIndex((r) => r === true);
+  if (yes >= 0) return `YES at ${Number(times[yes]).toFixed(2)} s - reading stopped (${yes + 1} of ${n} frames read)`;
+  const unclear = reads.filter((r) => r !== true && r !== false).length;
+  if (!unclear && reads.length === n) return `NO in all ${n} frames`;
+  return `no read - ${unclear} of ${reads.length} frames read gave no clear answer${reads.length < n ? ` (${n - reads.length} not asked: the reader did not answer)` : ""}`;
+}
+/** IS THIS A SOLO STRETCH'S SPOKEN SHOT, LOOKED AT AS A SINGLE? With the switch on: a shot of the stretch (`stretch` — who is alone
+ *  in it is named) whose line is said by the one alone (`spoken` — film-dialogue.server.ts → soloSpoken), not already a cut-in
+ *  (a single or an over-the-shoulder is looked at as itself). The gate it then meets is the single's (takeLookFor). */
+export function takeFramesStretch(o: { on?: boolean; stretch?: boolean; spoken?: boolean; single?: boolean; over?: boolean }): boolean {
+  return o.on !== false && !!o.stretch && !!o.spoken && !o.single && !o.over;
+}
+/** ROUND 15 · S2 — THE REPAIR (the review of S2): WHAT A SOLO STRETCH SHOT TAKEN AGAIN KEEPS of the words its one alone was told.
+ *  The single's retake builds the prompt again with the firm face in place of the first take's face words — and in the stretch
+ *  those words held more than a face. The twelfth film ("The Pillow's Secret", 2026-12-05), shot 10: its retake would have lost
+ *  "VALENTINA is alone, thinking aloud — … the head turned toward something in the room, the eyes on it" and been told "the eyes
+ *  fixed;" on nothing — in a one-person close shot, the lens (the ninth film's fault); a call said alone (the tenth film's shot 9
+ *  shape) would have lost the doorway and "stays inside the room, in the frame, to the end of the shot" — and a take that walks
+ *  out of its frame reads a clear NO for a smile, and is kept. `inward` (acted-grammar.ts → soloInward): kept whole — it names no
+ *  feel in brackets and no mask. `call` (soloCall): from "<NAME> calls it out" to its end, its voice ("raised just enough to
+ *  carry", or "low, every word heard") said beside the way out — never its "face is UNDERPLAYED (…)", the held face the firm one
+ *  replaces, nor "the brows drawn together, the mouth open only as far as the words need", which the firm face says in its own
+ *  words (and the prompt keeps its fuller look-note). A call in another shape: all of it, as the first take had it. "" — neither
+ *  was told. */
+export function takeFramesAlone(o: { inward?: unknown; call?: { face?: unknown; toward?: unknown } | null }): string {
+  const flat = (s: unknown): string => (typeof s === "string" ? s : "").replace(/\s+/g, " ").trim();
+  const inward = flat(o.inward);
+  if (inward) return inward;
+  const face = flat(o.call?.face);
+  if (!face) return "";
+  // (the sentence the call is said in: from the last full stop before "calls it out")
+  const at = face.search(/[^\s.!?][^.!?]*\bcalls it out\b/);
+  if (at < 0) return face;
+  const kept = face.slice(at).replace(/;\s*the brows drawn together, the mouth open only as far as the words need(?=\.)/, "");
+  const voice = /\bthe voice (?:raised just enough to carry|low, every word heard)\b/.exec(face.slice(0, at));
+  const toward = flat(o.call?.toward);
+  const way = toward ? kept.indexOf(` calls it out ${toward}`) : -1;
+  if (!voice || way < 0) return kept;
+  const end = way + ` calls it out ${toward}`.length;
+  return `${kept.slice(0, end)}, ${voice[0]}${kept.slice(end)}`;
+}
 
 /** A WORDLESS SHOT WHOSE OWN WORDS NAME A VOICED SOUND keeps its vocal (the split hears a moan or a breath as a voice).
  *  (Repair, 2026-12-02: an animal's voice — a bark, a whine, a yelp, a roar, a purr — a snore, a screech, a death rattle, a
@@ -1487,4 +1567,279 @@ export function anchorRefs(calm: boolean): { faceA: number; faceB: number; calmA
   return calm
     ? { faceA: ANCHOR_FACE_A, faceB: ANCHOR_FACE_B, calmA: ANCHOR_CALM_A, calmB: ANCHOR_CALM_B, thing: ANCHOR_THING }
     : { faceA: CARRY_HEAD_A, faceB: CARRY_HEAD_B, calmA: 0, calmB: 0, thing: CARRY_THING };
+}
+
+/* ---- ROUND 15 · S3 · THE PLACE'S PICTURE IS LOOKED AT FOR A SMILE (ACTED_PLACE_SMILE) ----
+ * The twelfth film, "The Pillow's Secret", 2026-12-05. Its board drew the corridor five times: draw 1 had VALENTINA grinning,
+ * draw 3 both of them — in a horror film whose every face is told "nobody smiles" — and nothing ever looked at a place's
+ * picture for a smile (round 14's look reads a single's still and a take, never the place the whole film is cut from). The
+ * calibration (scratchpad r15/calib/SMILE-ASK.md): the WHOLE frame, 1280 px wide, on Claude Haiku 4.5 with the still ask the
+ * take look now reads too (TAKE_FRAME_ASK) — 31 of 31 stills right, the closed-mouth smirk the first wording missed included,
+ * inserts with no face NO (safe on any still). Fifteen test draws of the carried corridor drew no grin, with today's words or
+ * with new ones (CARRY-DRAWS.md): whatever made the board's grins, the LOOK is the tool that catches one.
+ *   · WHERE (placeSmileFor): masterFor's tries — every place's picture of the two, the first place too — in a horror film with
+ *     the grammar's beats, photographed, no creature in the cast or the pair, the film's thing not in this place's first
+ *     moment, and no smile in the place's own words (acted-staging.ts → smileSaid).
+ *   · WHEN: a try that passed the looks before it (the cast in words, both faces, posture, the same hair, the size) — the
+ *     cheaper sendings-back first; the read against the portraits after it, so a try sent back for a smile has not paid for it.
+ *   · YES on a try before the last: drawn again, marked `grin` (never `rejected` — a rejected grin with the right faces lost
+ *     to strangers in bestPlaceTry), and told PLACE_NO_SMILE at the head of its moment when nothing else is said there (the
+ *     portraits' words fill that head, and the two together cut the clock's note). YES on the last try: kept, as every look
+ *     keeps its last. NO, an unclear answer, no picture to read: passed.
+ *   · AFTER THE TRIES (placeSmileBack): the try sent back ONLY for a smile is put beside the picture kept — a smile is never
+ *     traded for a stranger.
+ * ACTED_PLACE_SMILE=off: nothing cut, nothing read, nothing drawn again, nothing said, nothing ranked otherwise. */
+export const placeSmileOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_PLACE_SMILE);
+/** The one question of a place's picture — SMILE-ASK.md "The wording to SHIP", word for word (the take look's TAKE_FRAME_ASK). */
+export const PLACE_SMILE_ASK = "This is ONE frame of a horror film. Look closely at every person's face, one at a time. Is anyone SMILING in any way — a grin, a laugh, a smirk or a half-smile, even with the lips closed: the corners of the mouth turned up, the cheeks lifted? A mouth open in fear, or open to speak, is NOT a smile; a level, tense or frightened mouth is NOT a smile. Answer with ONE word: YES or NO.";
+/** …of the picture as the calibration sent it: the WHOLE frame, nothing cut away, 1280 px wide (ffmpeg -vf). */
+export const PLACE_SMILE_TILE = "scale=1280:-2";
+/** What a try drawn again for a smile is told first in its moment. Never "both mouths closed": a mouth open in fear or to
+ *  speak is no smile (the ask's own rule), and a place may hold a third person (the skeptic of round 15, minor 5). */
+export const PLACE_NO_SMILE = "Nobody smiles or grins: no teeth bared in a smile.";
+/** IS THIS PLACE'S PICTURE LOOKED AT FOR A SMILE? The switch; a horror film with the grammar's beats; photographed (never a
+ *  drawn film or a cartoon); no creature in the cast or the pair; the film's thing not in this place's first moment; and no
+ *  smile in the place's own words (`smilesHere` — acted-staging.ts → smileSaid: the script made that smile). */
+export function placeSmileFor(o: { on?: boolean; horror?: boolean; beats?: boolean; photographed?: boolean; creature?: boolean; thingInView?: boolean; smilesHere?: boolean }): boolean {
+  return !!o.on && !!o.horror && !!o.beats && !!o.photographed && !o.creature && !o.thingInView && !o.smilesHere;
+}
+/** What one read of a try decided, for its "[testmovie]" line. `untold`: drawn again with the portraits' words already at the
+ *  head of its moment — the no-smile words are not added there (the two together cut the clock's note: never cut). */
+export function placeSmileSaid(read: boolean | null | undefined, o: { last?: boolean; untold?: boolean } = {}): string {
+  if (read === true) return o.last ? "SMILING — KEPT (the last try): LOOK at this place's picture" : o.untold ? "SMILING — drawn again (the portraits' words head its moment: the no-smile words are not added, never to cut what follows them)" : `SMILING — drawn again, told: ${PLACE_NO_SMILE}`;
+  return read === false ? "nobody smiling" : "no read — passed";
+}
+/** THE TRY SENT BACK ONLY FOR A SMILE, BESIDE THE PICTURE KEPT (the skeptic of round 15, important 1 — a smile is never traded
+ *  for a stranger). The looks in the loop never compare FACES — the cast look reads clothes in words, the portraits' read hair
+ *  and beards — so a serious stranger can pass where a right-faced grin was sent back. Both are looked at against each one's
+ *  own photo (characterIsIn — what bestPlaceTry ranks by): the smiling try is KEPT when more of the two are seen in it; and,
+ *  when the picture kept failed a likeness look (`why`), also when as many are seen and the reads against the portraits find
+ *  no difference in it, cannot read it, or find fewer than in the picture kept. Otherwise — a tie — the picture kept stays. */
+export function placeSmileBack(o: { keptSeen: number; backSeen: number; why?: string; backMisses?: number | null; keptMisses?: number | null }): boolean {
+  if (o.backSeen > o.keptSeen) return true;
+  if (!o.why || o.backSeen < o.keptSeen) return false;
+  const back = typeof o.backMisses === "number" ? o.backMisses : null;
+  const kept = typeof o.keptMisses === "number" ? o.keptMisses : null;
+  return back === null || back === 0 || (kept !== null && back < kept);
+}
+/** …its log line (after "[film] held — <place>: "): both seen counts, the reads when they were made (`backMisses` undefined:
+ *  not read), and what is kept. */
+export function placeSmileBackSaid(o: { back: number; kept?: number | null; why?: string; keptSeen: number; backSeen: number; backMisses?: number | null; keptMisses?: number | null; swapped: boolean }): string {
+  const of = (n: number): string => `${n} of the two`;
+  const kept = o.kept ? `try ${o.kept}` : "the picture kept";
+  const diffs = (n: number): string => `${n} difference${n === 1 ? "" : "s"}`;
+  const reads = o.backMisses === undefined ? "" : o.backMisses === null ? "; its faces could not be read against the portraits" : `; the reads find ${diffs(o.backMisses)} from their photos in it${typeof o.keptMisses === "number" ? ` (${diffs(o.keptMisses)} in ${kept})` : ""}`;
+  return `try ${o.back}, sent back ONLY for a smile, is seen as ${of(o.backSeen)} and ${kept}${o.why ? ` (kept ${o.why})` : ""} as ${of(o.keptSeen)}${reads} — ${o.swapped ? `try ${o.back} is KEPT, SMILING: LOOK at this place's picture` : `${kept} stays`}`;
+}
+
+/* ---- ROUND 15 · S4 · A PLACE COME BACK TO IS AS THE STORY LEFT IT (ACTED_RETURN_STATE) ----
+ * The twelfth film, "The Pillow's Secret", 2026-12-05: VALENTINA, alone in room nine, found bed nine EMPTY (shot 10); JAMAL came
+ * in (shot 12) and the film cut straight to the board's room-nine picture — the old patient lying in that bed, JAMAL bent at
+ * the door handle. The arrival rule cut to the place's picture of the two on purpose, and nothing knew the bed was empty. The
+ * FIRST shot back in a place — the arrival after a solo stretch, or a return from another place — is now drawn as the story
+ * left the place, when BOTH gates say the film's figure is gone from it:
+ *   · its WORDS (acted-staging.ts → figureGoneSince — tight: an empty bed said as such, or the figure as the subject of a verb
+ *     of leaving; the shot that comes back putting it in view again: not gone);
+ *   · its PIXELS (returnStateFire): the picture the viewer LAST saw of the place (the stretch's own picture; else the place's
+ *     latest still from an earlier visit) read WITHOUT the figure, and the place's own picture read WITH it — whoSeen, the
+ *     engine's memoised read, about 2 cents. A word that misfires where the viewer last saw the figure costs those 2 cents and
+ *     never an edit.
+ * Then ONE picture (returnStatePicture), in the shape the test draws proved (scratchpad r15/calib/RETURN-DRAWS.md — 4 of 4
+ * right: the bed empty, the patient gone, JAMAL upright, the note in hand, nobody smiling):
+ *   · an ARRIVAL → the stretch's own picture (image 1 — the room as the viewer saw it a second before: no jump at the cut) with
+ *     the other one added from the place's picture of the two (image 2);
+ *   · a return from ANOTHER place → the place's picture of the two, edited: the figure named ONLY by its look, never "whoever
+ *     else" (a second patient or a doctor in that picture stays).
+ * Read after the draw: both of the two seen and the figure NOT (returnStateKeep — a read that cannot be made keeps nothing);
+ * drawn once more at most. Kept on the job either way (an empty url for one not kept). ACTED_RETURN_STATE=off: nothing read,
+ * nothing drawn — every picture as before. */
+export const returnStateOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_RETURN_STATE);
+/** What the place's words say once the figure's bed is empty — the edit's, and every later picture's there (placeNow). */
+export const RETURN_BED_EMPTY = "The bed is EMPTY: nobody lies in it — its blanket pulled back off the mattress, the sheets flat and bare.";
+/** (the test draws' own sentence — the horror clip's, said of a picture) */
+export const RETURN_REAL = "Anyone in the picture — the living and the dead alike — is clothed, and lit only by the lights already there: nothing glows from within.";
+/** DRAW IT? The words have the figure gone (`gone`), the picture the viewer last saw of the place reads WITHOUT it (`last`
+ *  false), and the place's own picture reads WITH it (`master` true). A read that could not be made (null) never draws. */
+export function returnStateFire(o: { gone: boolean; last: boolean | null | undefined; master: boolean | null | undefined }): boolean {
+  return !!o.gone && o.last === false && o.master === true;
+}
+/** KEEP IT? Both of the two plainly seen in it, and the figure plainly NOT — never a read that could not be made. */
+export const returnStateKeep = (r: WhoSeen | null | undefined): boolean => !!r && r.both === true && r.figure === false;
+/** (a person named by the first words of a look) */
+const LOOK_PERSON = /\b(?:woman|man|girl|boy|child|kid|lady|gentleman|figure|person|patient|nurse|doctor|stranger|priest|nun|soldier|teenager|teen|toddler|baby|widow|widower|grandmother|grandfather|grandma|grandpa|mother|father|sister|brother|bride|groom|ghost|corpse)$/i;
+/** (what they wear, as the look says it: "in a hospital gown") */
+const LOOK_WEAR = /\b(?:in|wearing)\s+(?:(?:a|an|the|her|his|their)\s+)?((?:[a-z-]+\s+){0,2}?(?:gown|nightgown|nightdress|nightshirt|dress|robe|bathrobe|pajamas|pyjamas|coat|raincoat|overcoat|shirt|uniform|scrubs|sweater|cardigan|hoodie|suit|jacket|veil|cloak|shawl|habit|smock|apron))\b/i;
+/** THE FIGURE, NAMED ONLY BY ITS LOOK — the edit takes out that one, never "whoever else": "an elderly woman, thin and silver-
+ *  haired, lying rigid in a hospital gown, …" → "the elderly woman in the hospital gown" (the test draw's own words). "" when
+ *  the look does not open on a person (the place is then not edited — a figure nobody can name is never taken out). */
+export function figureByLook(look: string | null | undefined): string {
+  const l = one(look).replace(/["“”«»]/g, "");
+  const head = (l.split(/[,;:(—–]/)[0] || "").split(/\s+(?:in|wearing|with|who|that|holding)\s+/i)[0].trim().replace(/^(?:an?|the)\s+/i, "");
+  if (!head || head.split(/\s+/).length > 5 || !LOOK_PERSON.test(head)) return "";
+  const wear = LOOK_WEAR.exec(l);
+  return `the ${head.toLowerCase()}${wear ? ` in the ${wear[1].toLowerCase()}` : ""}`;
+}
+/** THE PICTURE OF THE PLACE AS THE STORY LEFT IT — the test draws' two asks (r15/calib/return/ask-a.txt, ask-b.txt):
+ *  `from` "stretch" — an edit of the stretch's own picture (the FIRST image, `stayer` alone in it) with `arriver` added from the
+ *  place's picture of the two (the SECOND image — `arriverSide` of it; `arriverSex` for "the man"/"the woman"); `arrives`: the
+ *  shot's words have them come in (else its `moment` is said); `holds`: the thing `stayer` holds (the caller adds whose picture
+ *  it is). `from` "place" — an edit of the place's picture: `sides`, and `gone`, the figure by its look (figureByLook — "" draws
+ *  nothing); its `moment`. `bed`: the figure's bed is empty. `kept`: what the place's words already keep (a door shut). "": not
+ *  enough to ask it. */
+export function returnStatePicture(o: { from: "stretch" | "place"; bed: boolean; sides?: ReadonlyArray<{ name: string; side: string }>; gone?: string; stayer?: string; arriver?: string; arriverSide?: string; arriverSex?: CastSex; arrives?: boolean; holds?: string; moment?: string; kept?: string; horror?: boolean }): string {
+  const moment = one(o.moment);
+  const said = moment ? `At this moment: ${/[.!?]$/.test(moment) ? moment : `${moment}.`}` : "";
+  const kept = one(o.kept) ? `Already so, and kept exactly so: ${one(o.kept)}` : "";
+  const last = `${o.horror ? "Nobody smiles. " : ""}One photograph of one instant — never panels or a before-and-after. No text anywhere.`;
+  if (o.from === "stretch") {
+    const s = one(o.stayer), a = one(o.arriver);
+    if (!s || !a) return "";
+    const noun = o.arriverSex === "m" ? "man" : o.arriverSex === "f" ? "woman" : "person";
+    const side = o.arriverSide === "left" || o.arriverSide === "right" ? `on the ${o.arriverSide.toUpperCase()} of the SECOND image` : "in the SECOND image";
+    const pron = o.arriverSex === "m" ? "He" : o.arriverSex === "f" ? "She" : a;
+    const holds = one(o.holds);
+    return [
+      `Edit the FIRST image, a frame from a live-action film. Keep its camera and framing, its light, the room and every piece of its furniture exactly where they are, and ${s} with the same face, hair and clothes.${o.bed ? " The bed stays EMPTY, as it is: nobody lies in it." : ""}`,
+      `Add ${a} to it: the ${noun} ${side} — the same face, skin, hair${o.arriverSex === "m" ? ", beard" : ""} and the same clothes as there.`,
+      o.arrives ? `${pron} has JUST come in: upright on both feet, a few steps inside the room, turned toward ${s}, hands free. ${s} stays in the same spot, upright${holds ? `, holding the ${holds} in both hands` : ""}.` : said,
+      "Nobody else is in the picture. Nothing else in the room is added, removed or moved.",
+      kept,
+      RETURN_REAL,
+      last,
+    ].filter(Boolean).join(" ");
+  }
+  const gone = one(o.gone);
+  if (!gone) return "";
+  const left = (o.sides || []).find((x) => x.side === "left")?.name, right = (o.sides || []).find((x) => x.side === "right")?.name;
+  return [
+    "Edit this photo, a frame from a live-action film. Keep the camera and the framing, the light, the room and every piece of its furniture exactly where they are, and both people with the same faces, hair and clothes.",
+    left && right ? `${left} is the one on the left; ${right} is the one on the right; each stays on that side.` : "",
+    `WHAT THE STORY HAS CHANGED HERE SINCE THIS PICTURE: ${o.bed ? `${RETURN_BED_EMPTY} ` : ""}${gone[0].toUpperCase()}${gone.slice(1)}${o.bed ? " who lay in that bed" : ""} is not in the room.`,
+    said,
+    kept,
+    "Nothing else in the room is added, removed or moved.",
+    RETURN_REAL,
+    last,
+  ].filter(Boolean).join(" ");
+}
+/** WHAT THE FIRST SHOT BACK DECIDED — the shot's record (`state`) and its one log line. `at`: the shot whose words had the figure
+ *  go; `last` / `master`: what the two pixel reads said of the figure (undefined: not read — `last` with no picture to read);
+ *  `tries`: each draw, whether a picture came and what its read said; `noLook`: a return from another place whose figure has
+ *  no look to be named by. */
+export function returnStateSaid(o: { at: number; last?: boolean | null; master?: boolean | null; from?: "stretch" | "place"; tries?: ReadonlyArray<{ came: boolean; read: WhoSeen | null | undefined }>; noLook?: boolean }): string {
+  const head = `gone since shot ${o.at + 1} by its words`;
+  const yn = (b: boolean | null | undefined): string => (b === true ? "YES" : b === false ? "NO" : "unread");
+  if (o.last !== false) return `${head} - not drawn: ${o.last === undefined ? "no picture of how the film last showed the place" : o.last === true ? "the film last showed the place WITH them" : "the picture the film last showed could not be read"}`;
+  if (o.master !== true) return `${head} - not drawn: the place's own picture ${o.master === false ? "does not show them" : "could not be read for them"}`;
+  if (o.noLook) return `${head} - not drawn: no look to name them by`;
+  const tries = o.tries || [];
+  const kept = tries.findIndex((t) => t.came && returnStateKeep(t.read));
+  const from = o.from === "stretch" ? "the stretch's picture, the other added" : "the place's picture";
+  if (kept >= 0) return `${head} - drawn from ${from}: try ${kept + 1} KEPT (both seen, them not)`;
+  const reads = tries.map((t, n) => `try ${n + 1}: ${!t.came ? "no picture" : !t.read ? "no read" : `both ${yn(t.read.both)}, them ${yn(t.read.figure)}`}`).join("; ");
+  return `${head} - drawn from ${from}, NOT kept (${reads || "nothing drawn"}) - the place's own picture, as before`;
+}
+
+/* ---- ROUND 15 · S5 · THE SHOT AFTER A WORDLESS HOLD STARTS WHERE THE HOLD ENDED (ACTED_HOLD_HANDON) ----
+ * The twelfth film, "The Pillow's Secret", 2026-12-05. Shot 1 — a wordless hold, the two easing room nine's door open — was
+ * filmed walking to the bed, and its last frame had VALENTINA's back to us: the round-6 look (ACTED_SIGHT_HOLD) rightly would
+ * not hand it on. But every fallback it had — the place's latest still, the change picture shot 1 drew from the take's START,
+ * the place's own picture — is a picture from BEFORE the take: shot 2 opened back at the door, JAMAL bent at the handle, and
+ * walked to the bed all over again. A hold that moves the two and ends with a face turned away always rewound. Now (the
+ * skeptic's better fix — scratchpad r15/twelfth-review/REVIEWS-twelfth.md, fault "rewind"):
+ *   · A REAL FRAME FIRST (holdBackTimes): the trimmed take is read BACKWARD from its end — a frame every 0.4 s within its last
+ *     1.5 s, whole and at its own size, by the engine's own who-is-seen look (whoSeen, about a cent each) — and the latest one
+ *     READ as showing both is handed on, the take cut there: the next shot continues it (a seamless join — no edit, no
+ *     identity risk). Never where the take ends on a picture it was held to, or on what it does to its place.
+ *   · ONLY THEN THE SAME INSTANT DRAWN AGAIN (holdFacesAsk): asked first whether both are still IN the picture, faces aside
+ *     (holdPresentAsk — one gone: nobody is painted back in); the whole body turns, never a head twisted on a back; the two
+ *     PORTRAITS give the faces, never the place's picture (it carries the very pose the take walked away from); kept only on
+ *     a POSITIVE both-read (holdHandedOn), and handed to the next shot only — never the place's latest still.
+ *   · NEVER when the next shot is the reveal or a sighting (both are drawn from the hold's real frame and want the backs, or a
+ *     turn), in another place, one of them alone, or a frame the maker approved (holdBackWhyNot).
+ * What it decided goes on the shot's record under its own key, `hold` (holdSaid) — never `handOn`, which the restart rule
+ * reads. ACTED_HOLD_HANDON=off: nothing read, cut, drawn or noted — every hold hands on what it handed on before. */
+export const holdHandOnOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_HOLD_HANDON);
+/** How far back from a take's end a real frame may be handed on (the skeptic's "the last ~1.5 s"). */
+export const HOLD_BACK_SECS = 1.5;
+/** …one frame read every this many seconds (as the take look samples a take). */
+export const HOLD_BACK_STEP = 0.4;
+/** A take's "last frame" is this far before its end (extractLastFrame cuts it at -sseof -0.2): the frame read at `t` is the one
+ *  handed on, and the take is kept to `t` + this — as every take hands on its last frame. */
+export const HOLD_LAST_AT = 0.2;
+/** …and a hold is never cut shorter than this many seconds. */
+export const HOLD_KEEP_MIN = 2.0;
+/** THE TIMES A HOLD'S TAKE IS READ AT, latest first: HOLD_BACK_STEP apart, back from the frame already read (HOLD_LAST_AT before
+ *  its end), within its last HOLD_BACK_SECS, never leaving it shorter than HOLD_KEEP_MIN. [] for a take too short to cut. */
+export function holdBackTimes(dur: number): number[] {
+  const out: number[] = [];
+  if (!(dur > 0) || !Number.isFinite(dur)) return out;
+  for (let k = 1; k < 100; k++) {
+    const t = Math.round((dur - HOLD_LAST_AT - k * HOLD_BACK_STEP) * 100) / 100;
+    if (dur - t > HOLD_BACK_SECS + 1e-9 || t + HOLD_LAST_AT < HOLD_KEEP_MIN - 1e-9) break;
+    out.push(t);
+  }
+  return out;
+}
+/** WHY A HOLD WHOSE LAST FRAME LOST A FACE IS NOT LOOKED BACK — "" when it is. `own`: the frame read was its take's own last
+ *  frame (a cut-in hands on another); `here`: the next shot is in the same place, `tr` how it is cut to; `reveal`, `sighting`,
+ *  `alone`, `approved`: what the next shot is. */
+export function holdBackWhyNot(o: { own?: boolean; here?: boolean; tr?: string | null; reveal?: boolean; sighting?: boolean; alone?: boolean; approved?: boolean }): string {
+  if (!o.own) return "the frame it hands on is not its own take's";
+  if (!o.here || o.tr === "location") return "the next shot is in another place";
+  if (o.reveal) return "the next shot is the reveal";
+  if (o.sighting) return "the next shot is a sighting";
+  if (o.alone) return "one of them is alone in the next shot";
+  if (o.approved) return "the next shot starts from a frame the maker approved";
+  return "";
+}
+/** ARE BOTH STILL IN THE PICTURE, faces aside? (the skeptic: whoSeen's NO cannot tell a face turned away from a person who has
+ *  walked out of the frame — the eighth film's case — and an edit told both stand where they stand would paint them back in) */
+export function holdPresentAsk(o: { a: string; b: string }): string {
+  return `Person A is: ${one(o.a)}. Person B is: ${one(o.b)}. Faces aside: are BOTH of them IN this image — each one somewhere in the frame, even with their back to us or their face turned away or hidden? Answer YES or NO and nothing else.`;
+}
+/** …its answer: true or false; null when nothing readable came back. */
+export function holdPresentRead(text: unknown): boolean | null {
+  const r = parseWhoSeen(text);
+  return r ? r.both : null;
+}
+const holdUnquote = (s: unknown): string => one(s).replace(/["“”«»„‟‹›‘‚‛`´]/g, "");
+/** THE SAME INSTANT, BOTH FACES IN — the edit of the hold's last frame (the FIRST photo), with the two portraits (the SECOND is
+ *  `a`, the THIRD `b`) for their faces only. The whole body turns with the face (the skeptic: VALENTINA's back was to us — a
+ *  head and shoulders turned "a little" is a head twisted on a back); where they stand, every door, the light: kept. `sides`:
+ *  who is on which side; `wears`: what each wears, in the film's own words (a portrait's clothes are not the film's); `kept`:
+ *  what the place's words keep (a door open), 320 characters at most. Never a quotation mark. "" without both names.
+ *  A SLIGHTLY TIGHTER two-shot (the review's investigator's ask; the review of S5): the next shot starts on it with a straight
+ *  cut, and the same framing with the bodies swung round is a jump cut — a closer camera is a cut to a new set-up, as the owner
+ *  accepted, and the faces, tiny in the twelfth film's wide, are big enough for the both-read that keeps it. */
+export function holdFacesAsk(o: { a?: string | null; b?: string | null; sides?: ReadonlyArray<{ name: string; side: string }>; wears?: { a?: string | null; b?: string | null }; kept?: string | null }): string {
+  const a = holdUnquote(o.a), b = holdUnquote(o.b);
+  if (!a || !b) return "";
+  const sides = (o.sides || []).map((p) => ({ name: holdUnquote(p?.name), side: one(p?.side).toLowerCase() })).filter((p) => p.name && (p.side === "left" || p.side === "right"));
+  const who = sides.length ? ` ${sides.map((p) => `${p.name} is the one on the ${p.side}`).join("; ")}.` : "";
+  const wear = (n: string, w: unknown): string => { const s = holdUnquote(w).replace(/[\s.;,]+$/, "").slice(0, 140); return s ? ` ${n} wears ${s}.` : ""; };
+  const kept = holdUnquote(o.kept).slice(0, 320);
+  return `Edit the FIRST photo, the last frame of a take from a live-action film: a slightly tighter two-shot of this very instant. Keep the place, the light and everything in it exactly as they are, every door as it stands, and both people EXACTLY WHERE THEY STAND in it, each on their own side, with the same hair and clothes.${who} The SECOND photo is ${a} and the THIRD photo is ${b}: each one's FACE only — never their clothes, their pose or where they stand.${wear(a, o.wears?.a)}${wear(b, o.wears?.b)} Change ONE thing: whoever has their back or their face turned away from us has turned round toward the other, body and head together — the face three-quarters to us and the body turned with it, never straight at the camera — so that BOTH faces are in view. Nobody steps anywhere, nothing is added and nobody else appears.${kept ? ` Already so, and kept exactly so: ${kept}` : ""} Nobody smiles. ${NOTHING_GLOWS} One photograph of one instant — never panels or a before-and-after. No text anywhere.`;
+}
+/** THE PICTURE HANDED ON — only on a POSITIVE read of both (round 14's review of S1: a substitute frame needs one); else "". */
+export const holdHandedOn = (faced: string | null | undefined, read: WhoSeen | null | undefined): string => (faced && read?.both === true ? faced : "");
+/** WHAT A WORDLESS HOLD'S HAND-ON DECIDED — the shot's record (`hold`) and its log line. `read`: the take's last frame as read;
+ *  `why`: not looked back (holdBackWhyNot); `real`: the real frame handed on — its time, and the seconds cut off the take's
+ *  end; `uncut`: the time of a real frame read as both where the take could not be cut; `back`: how many real frames were
+ *  read; `noCut`: why the take's end is not cut at all; `present`: the in-the-picture read (undefined: not asked); `drawn`:
+ *  what the same instant drawn again came to. */
+export function holdSaid(o: { read: WhoSeen | null | undefined; why?: string; real?: { at: number; off: number } | null; uncut?: number; back?: number; noCut?: string; present?: boolean | null; drawn?: "faced" | "not both" | "none" | "not photographed" }): string {
+  if (o.read?.both === true) return "both seen - handed on";
+  if (o.read?.both !== false) return "not read - handed on";
+  const place = "the place's picture is handed on";
+  if (o.why) return `lost a face - not looked back: ${o.why} - ${place}`;
+  if (o.real) return `lost a face - a real frame at ${o.real.at.toFixed(2)} s has both: the take is cut there (${o.real.off.toFixed(2)} s off its end) and that frame is handed on`;
+  const head = o.noCut ? `lost a face - its end is not cut (${o.noCut})`
+    : typeof o.uncut === "number" ? `lost a face - a real frame at ${o.uncut.toFixed(2)} s had both, but the take could not be cut there`
+    : o.back ? `lost a face - no real frame in its last ${HOLD_BACK_SECS} s read as both (${o.back} read)` : "lost a face - no real frame to read back";
+  if (o.drawn === "not photographed") return `${head}; not drawn again (no portraits to draw the faces from) - ${place}`;
+  if (o.present === false) return `${head}; one of the two is out of the picture: nobody is painted back in - ${place}`;
+  if (o.present !== true) return `${head}; whether both are still in it could not be read: nothing is drawn - ${place}`;
+  if (o.drawn === "faced") return `${head}; the same instant, drawn again with both faces in, is handed on (a straight cut)`;
+  return `${head}; the same instant ${o.drawn === "not both" ? "drawn again was not read as both" : "could not be drawn again"} - ${place}`;
 }

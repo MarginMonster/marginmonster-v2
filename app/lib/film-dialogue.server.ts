@@ -230,7 +230,57 @@ import { sightThirdSaid } from "./acted-staging";
 // PICTURE's length, never its container's (acted-picture.ts → takeLookWithin — ACTED_TAKE_LOOK). What else the repair changed
 // stands where it acts, each under the switch of its piece, marked "THE REPAIR".
 import { takeLookWithin } from "./acted-picture";
+// ROUND 15 · FALSE DEEDS: a deed word used as a NOUN ("under the humming fluorescent lights") is not a deed — deedOf reads the
+// switch itself (acted-staging.ts → deedNounsOn, ACTED_DEED_NOUNS); these say, on the log and the shot's record, what it turned away.
+import { deedNounOf, deedNounsOn } from "./acted-staging";
+// ROUND 15 · S2 — THE TAKE LOOK READS FRAMES, NOT SHEETS (the twelfth film, "The Pillow's Secret", 2026-12-05: six small faces to
+// a sheet passed shot 4's grin and shot 7's smile, and shot 10 — the solo stretch — was never looked at). Each sampled time of a
+// take is ONE whole frame at 1280 px, read on Haiku (lookAt) with the calibrated still ask, and so is a seed still; the stretch's
+// spoken shots are looked at as singles (acted-picture.ts → takeFramesOn, TAKE_FRAME_ASK, TAKE_FRAME_CUT, takeFramesSaid,
+// takeFramesStretch — ACTED_TAKE_FRAMES). The pinned reads of round 14 are left word for word; each says where it now reaches.
+import { TAKE_FRAME_ASK, TAKE_FRAME_CUT, TAKE_FRAMES_DRY, takeFramesOn, takeFramesSaid, takeFramesStretch, takeLookTimes } from "./acted-picture";
+// (ROUND 15 · S2 — THE REPAIR, the review of S2: a solo stretch shot taken again keeps what its one alone was told — takeFramesAlone)
+import { takeFramesAlone } from "./acted-picture";
+// ROUND 15 · S3 — THE PLACE'S PICTURE IS LOOKED AT FOR A SMILE (the twelfth film, "The Pillow's Secret", 2026-12-05: its board
+// drew the corridor with VALENTINA grinning, and with both grinning, and nothing looked). Each try of a place's picture of the
+// two that passed the looks before it is read whole at 1280 px on Haiku (lookAt) with the calibrated still ask; a smile before
+// the last try is drawn again; a smile is never traded for a stranger after the tries (acted-picture.ts → placeSmileOn,
+// placeSmileFor, PLACE_SMILE_ASK, PLACE_SMILE_TILE, PLACE_NO_SMILE, placeSmileSaid, placeSmileBack — ACTED_PLACE_SMILE); never
+// where the place's own words put a smile in it (acted-staging.ts → smileSaid).
+import { PLACE_NO_SMILE, PLACE_SMILE_ASK, PLACE_SMILE_TILE, placeSmileBack, placeSmileBackSaid, placeSmileFor, placeSmileOn, placeSmileSaid } from "./acted-picture";
+import { smileSaid } from "./acted-staging";
+// (…and what it read of the KEPT picture goes on the place's verdict — "yes", "no" or "unread", and how many tries a smile sent
+//  back: for an admin's eyes, never the board's badge — film-seeds.ts → PlaceCheck.smile, placeSmileWord)
+import { placeSmileWord } from "./film-seeds";
+// ROUND 15 · S4 — A PLACE COME BACK TO IS AS THE STORY LEFT IT (the twelfth film, "The Pillow's Secret", 2026-12-05: shot 12 cut
+// back to the board's room-nine picture — the old patient in her bed — one shot after VALENTINA had found that bed empty). The
+// first shot back is drawn as the story left the place when its words AND its pixels say the figure is gone, and every fallback
+// in that visit hands back that picture, never the place's first (acted-staging.ts → figureGoneSince; acted-picture.ts →
+// returnStateOn, returnStateFire, returnStatePicture, returnStateKeep, returnStateSaid, figureByLook — ACTED_RETURN_STATE).
+import { RETURN_BED_EMPTY, figureByLook, returnStateFire, returnStateKeep, returnStateOn, returnStatePicture, returnStateSaid } from "./acted-picture";
+import { figureGoneSince, figureNamedIn } from "./acted-staging";
+import { arrivesIn } from "./acted-grammar";
+// ROUND 15 · S5 — THE SHOT AFTER A WORDLESS HOLD STARTS WHERE THE HOLD ENDED (the twelfth film, "The Pillow's Secret", 2026-12-05:
+// shot 1's take walked the two to the bed and ended with VALENTINA's back to us — and shot 2 opened back at the door, on a picture
+// from before the take). A hold whose last frame lost a face hands on a REAL frame of its own take, from its last 1.5 s, read as
+// showing both — the take cut there; only then the same instant drawn again, both faces turned in (acted-picture.ts →
+// holdHandOnOn, holdBackTimes, holdBackWhyNot, holdPresentAsk, holdPresentRead, holdFacesAsk, holdHandedOn, holdSaid — ACTED_HOLD_HANDON).
+import { HOLD_LAST_AT, holdBackTimes, holdBackWhyNot, holdFacesAsk, holdHandOnOn, holdHandedOn, holdPresentAsk, holdPresentRead, holdSaid } from "./acted-picture";
+// ROUND 15 · S6 — HORROR LINES WITH SILENCE IN THEM (the twelfth film, "The Pillow's Secret", 2026-12-05: every line said at 4.2–4.7
+// words a second, and shot 12's "barely a whisper, dread rising" spoken in full voice). A horror line on Kling 3 is told to begin
+// right away and say it LOW and SLOW — or to WHISPER it, where its writer's tone says so — with a silent breath between its
+// sentences; it is given the seconds that takes, and its trim keeps that breath (acted-slow.ts → slowLinesOn, slowAsk, slowFits,
+// slowTakeSeconds, slowHeardSeconds, slowTalk, slowFitPick, slowRegister, slowSaid, slowPaceSaid — ACTED_SLOW_LINES,
+// ACTED_HUSHED_LINES; clip-trim.ts → slowPauseCut, paceOf — ACTED_SLOW_PAUSE). The pinned calls — the take's seconds, both fits,
+// the three trims — are left word for word: the shot wraps the pure ones under their own names, as it wraps firmDeliver.
+import { slowAsk, slowFitPick, slowFits, slowHeardSeconds, slowLinesOn, slowPaceSaid, slowRegister, slowSaid, slowTakeSeconds, slowTalk } from "./acted-slow";
+import { paceOf, slowPauseCut, slowPauseOn } from "./clip-trim";
 const firmDeliverOf = firmDeliver;
+// (ROUND 15 · S6 — the pure ones, under the names the shot's own wrappers take: acted-slow.ts)
+const meterSecondsOf = clipSecondsFor;
+const heardSecondsOf = heardSeconds;
+const fitSpokenOf = fitSpoken;
+const trimClipOf = trimClip;
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 /** WHERE A STOCK PORTRAIT'S HEAD IS (acted-picture.ts → FACE_BOX_ASK), read once per process for a portrait that is not
@@ -567,6 +617,11 @@ async function trimClip(rawPath: string, opts: { chained: boolean; last: boolean
   }
   const held = opts.talked?.breath === true && !opts.talked.on && !opts.last && voiceGateOn() && !!opts.line && !!words && endCap == null;
   if (held && opts.talked) opts.talked.held = true;
+  // ROUND 15 · S6 — A SLOW HORROR LINE'S PACE, AS HEARD (clip-trim.ts → paceOf; the twelfth film's lines ran at 4.2–4.7 words a
+  // second): `slow` is handed in only for a horror line the film told to say it low and slow (ACTED_SLOW_LINES — the shot's own
+  // trimClip, which wraps this one). Its heard words, their span, their rate and its longest pause go back on `talked`, for the
+  // shot's one line and its record. Not handed in: nothing here.
+  if (opts.talked && "slow" in opts.talked && opts.talked.slow === true && words) Object.assign(opts.talked, { pace: paceOf(words) });
   // (a shot that OPENS ON A SOUND keeps everything before its first word: that is where the sound is. Cut,
   //  the knock is gone; played fast, three slow knocks become three quick ones — the owner's "knocking fast")
   const t = await trimTrailingSilence(rawPath, { ...opts, words, ...(endCap != null ? { endCap } : {}), ...(held ? { held: true } : {}) });
@@ -579,6 +634,10 @@ async function trimClip(rawPath: string, opts: { chained: boolean; last: boolean
   // with a door being pulled open, or the two of them walking, it would make them jump.
   if (opts.moves) return t.path;
   const moved = words ? words.map((w) => ({ start: w.start - t.shift, end: w.end - t.shift })).filter((w) => w.end > 0 && (endCap == null || w.start < endCap - t.shift)) : null;
+  // (ROUND 15 · S6 — …and a slow line keeps the silent breath between its sentences it was told to leave: a pause up to
+  //  SLOW_PAUSE_MOST stays whole, a longer one is cut to SLOW_PAUSE_KEEP — never the 0.34 s below (clip-trim.ts → slowPauseCut).
+  //  ACTED_SLOW_PAUSE=off, or not a slow line: cut as before.)
+  if (opts.talked && "slow" in opts.talked && opts.talked.slow === true && slowPauseOn()) return collapseInteriorPause(t.path, moved, slowPauseCut);
   return collapseInteriorPause(t.path, moved);
 }
 
@@ -846,7 +905,7 @@ async function trimTrailingSilence(inPath: string, opts: { chained?: boolean; la
  *  result stays valid. Returns a NEW path, or the original if there's nothing to do.
  *  `words` = the line's heard words on THIS clip's timeline: the pause is then the longest gap between
  *  two words (a breath or a click inside it no longer splits it into two "short" pauses). */
-async function collapseInteriorPause(inPath: string, words?: TimedWord[] | null): Promise<string> {
+async function collapseInteriorPause(inPath: string, words?: TimedWord[] | null, /** ROUND 15 · S6 — a slow horror line's own cut (clip-trim.ts → slowPauseCut, ACTED_SLOW_PAUSE): the cut found, as that line keeps it — null, the pause stays whole. Unset: as before */ shape?: (c: { keep1: number; start2: number }) => { keep1: number; start2: number } | null): Promise<string> {
   try {
     const dur = ffprobeDuration(inPath);
     if (!(dur > 3)) return inPath; // too short for a mid-clip pause to matter
@@ -865,6 +924,8 @@ async function collapseInteriorPause(inPath: string, words?: TimedWord[] | null)
         .sort((a, b) => b.len - a.len);
       if (runs.length) cut = { keep1: +(runs[0].start + 0.22).toFixed(2), start2: +runs[0].end.toFixed(2) }; // a short natural beat of the pause stays
     }
+    // (ROUND 15 · S6 — a slow line's breath between its sentences: kept whole up to SLOW_PAUSE_MOST, else cut to SLOW_PAUSE_KEEP)
+    if (cut && shape) cut = shape(cut);
     if (!cut) return inPath;
     const { keep1, start2 } = cut;
     // Both kept halves must be substantial, and the excised span worth cutting.
@@ -1576,6 +1637,48 @@ export async function generateTestMovie(opts: {
       return `/renders/${name}`;
     } catch { return ""; }
   };
+  /** ROUND 15 · S2 — ONE FRAME OF A TAKE, WHOLE (acted-picture.ts → TAKE_FRAME_CUT; ACTED_TAKE_FRAMES): the take sought to `t`, the
+   *  frame scaled to 1280 px wide with nothing cut away — the picture the smile read was calibrated on. The twelfth film ("The
+   *  Pillow's Secret", 2026-12-05): six small faces to a sheet were read leniently, and shot 4's grin and shot 7's smile passed.
+   *  Kept with the renders; its /renders address, "" when it cannot be made (that frame then has no read: no verdict). */
+  const takeFrame = async (clipPath: string, t: number): Promise<string> => {
+    try {
+      if (!clipPath || !fs.existsSync(clipPath) || !(t >= 0)) return "";
+      const name = `look-${Date.now()}-${crypto.randomBytes(5).toString("hex")}.jpg`;
+      const out = path.join(RENDERS(), name);
+      const r = await runFfmpeg(["-y", "-ss", t.toFixed(2), "-i", clipPath, "-vf", TAKE_FRAME_CUT, "-frames:v", "1", "-q:v", "3", out]);
+      if (r.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 2_000) return "";
+      try { await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
+      return `/renders/${name}`;
+    } catch { return ""; }
+  };
+  /** ROUND 15 · S5 — ONE REAL FRAME OF A HOLD'S TAKE, AS IT WOULD BE HANDED ON (acted-picture.ts → holdBackTimes; ACTED_HOLD_HANDON):
+   *  the take sought to `t`, the frame whole and at its own size — as extractLastFrame cuts a take's last frame. The twelfth film
+   *  ("The Pillow's Secret", 2026-12-05): shot 1's last frame had VALENTINA's back to us, and shot 2 rewound to a picture from
+   *  before the take. Kept with the renders; its /renders address, "" when it cannot be made (that frame then has no read). */
+  const holdFrame = async (clipPath: string, t: number): Promise<string> => {
+    try {
+      if (!clipPath || !fs.existsSync(clipPath) || !(t >= 0)) return "";
+      const name = `tmf-${Date.now()}-${crypto.randomBytes(5).toString("hex")}.jpg`;
+      const out = path.join(RENDERS(), name);
+      const r = await runFfmpeg(["-y", "-ss", t.toFixed(2), "-i", clipPath, "-frames:v", "1", "-q:v", "2", out]);
+      if (r.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 2_000) return "";
+      try { await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
+      return `/renders/${name}`;
+    } catch { return ""; }
+  };
+  /** …and the take CUT to its first `end` seconds, re-encoded as a trim is (frame-accurate) — the new clip's path; "" when it
+   *  cannot be made or does not come out about that long (the take is then left whole). */
+  const holdCut = async (clipPath: string, end: number): Promise<string> => {
+    try {
+      if (!clipPath || !fs.existsSync(clipPath) || !(end > 1)) return "";
+      const out = clipPath.replace(/\.mp4$/i, "") + `-held${crypto.randomBytes(3).toString("hex")}.mp4`;
+      const r = await runFfmpeg(["-y", "-i", clipPath, "-t", end.toFixed(2), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out]);
+      if (r.status !== 0 || !fs.existsSync(out)) return "";
+      const d = ffprobeDuration(out);
+      return d > 0.8 && Math.abs(d - end) < 0.4 ? out : "";
+    } catch { return ""; }
+  };
   /** one picture, one read, on the reads' model, with room for `maxTokens` — its raw answer ("" when it cannot be made) */
   const readWith = async (picAbs: string | undefined, ask: string, maxTokens: number): Promise<string> => {
     if (!picAbs) return "";
@@ -1920,6 +2023,9 @@ export async function generateTestMovie(opts: {
     /** (its address again, as a plain string — the type checker cannot follow `url` back through idFirst) */
     let idFirstUrl = "";
     let idDone = false;
+    /** (ROUND 15 · S3 — ACTED_PLACE_SMILE: the differences the portraits' read found in the picture KEPT NOT as their photos —
+     *  what a try sent back only for a smile is weighed against after the tries: placeSmileBack. Read only there.) */
+    let keptMisses: number | null = null;
     // FACTS FIRST (the seventh film — acted-picture.ts → placeMoment). The portraits' facts were said only to a REDRAW, and
     // the hair line and the posture note at the END of the moment — past the 560 characters (240 for the close two-shot) the
     // picture model is given of it. With the grammar on a photographed film: who the two are (their portraits' read facts,
@@ -2024,6 +2130,17 @@ export async function generateTestMovie(opts: {
     /** (…and the last try kept with somebody on the floor — the posture look: written in the verdict for an admin's eyes as
      *  `floor`, never as "last": a posture is no doubt about whose faces they are — repair of round 9, both reviews) */
     let floorUrl = "";
+    // ROUND 15 · S3 — THE PLACE'S PICTURE, LOOKED AT FOR A SMILE (acted-picture.ts → placeSmileFor; ACTED_PLACE_SMILE). The twelfth
+    // film ("The Pillow's Secret", 2026-12-05): its board's corridor came back with VALENTINA grinning, then with both. A horror
+    // film with the beats, photographed, no creature, the film's thing not in this place's first moment, and no smile in the
+    // place's own words (smileSaid: "A little girl in a nightgown grins from the doorway" is the script's smile). `smileReads`:
+    // what each try read (the verdict's `smile` — the KEPT picture's); `grinBack`: the first try sent back for a smile (after the
+    // tries: never traded for a stranger); `grinsSent`: how many were. With the switch off smileLook is false: none is set.
+    // (tmpl.key, not `horror` — declared later in the film; masterFor serves the first place and every later one alike)
+    const smileLook = placeSmileFor({ on: placeSmileOn(), horror: tmpl.key === "horror", beats: grammar.beats, photographed: !drawn && !cartoon, creature: castHasCreature || creatureNamed(spkA) || creatureNamed(spkB), thingInView: !!thingIn && !!threat, smilesHere: smileSaid(sceneSaid) });
+    const smileReads = new Map<string, boolean | null>();
+    let grinBack: { n: number; url: string; drawnAs: ActedStaging | undefined } | null = null;
+    let grinsSent = 0;
     // (a DRAWN film gets a fourth try: its opening picture stood Mei with her back to us after two looks — "The Hour She Named")
     for (let attempt = 0; attempt < (drawn ? 4 : 3); attempt++) {
       // (THE BOARD'S SEEDS: a seed job told to stop — its film has started, and waited its while for this place — leaves the
@@ -2105,6 +2222,29 @@ export async function generateTestMovie(opts: {
         console.log(`[testmovie] the faces' size — ${locKey.slice(0, 40)}, try ${attempt + 1}: ${share === null ? (unreadLast ? "could not be read — the last try: an earlier try's measured faces are not passed over for it" : "could not be read — passed") : `the nearer head is ${pc(big)} and the farther ${pc(share)} of the picture's shorter side (at least ${pc(ANCHOR_HEAD_MIN)} and ${pc(ANCHOR_FAR_MIN)}) — ${!tooSmall ? "large enough" : lastTry ? "too small to recognise a face, and this was the last try" : "too small to recognise a face — drawn again"}`}`);
         if (tooSmall && !lastTry) continue;
       }
+      // ROUND 15 · S3 — THE PLACE'S PICTURE, LOOKED AT FOR A SMILE (acted-picture.ts → PLACE_SMILE_ASK, PLACE_SMILE_TILE, placeSmileSaid;
+      // ACTED_PLACE_SMILE — smileLook, above). The twelfth film ("The Pillow's Secret", 2026-12-05): the board's corridor came back
+      // grinning, twice in five draws, and nothing looked. A try that passed the looks above is cut WHOLE, 1280 px wide, and read
+      // by lookAt (Haiku, four tokens — the model the ask was calibrated on, 31 of 31 stills) — before the read against the
+      // portraits, so a try sent back for a smile has not paid for it. YES before the last try: marked `grin` (never `rejected`),
+      // remembered (grinBack — after the tries a smile is never traded for a stranger), and drawn again, told PLACE_NO_SMILE first
+      // in its moment when nothing else is said there (beside the portraits' words it cuts the clock's note). YES on the last
+      // try: kept, as every look keeps its last. NO, or no clear answer: passed. One line per read; the kept one's on the verdict.
+      if (castOk && facesOk && smileLook) {
+        const lastTry = attempt >= (drawn ? 3 : 2);
+        const tile = await ffPicture([tryUrl], PLACE_SMILE_TILE, false, "smile");
+        const grin = tile ? parseTakeLook(await lookAt(abs(tile), PLACE_SMILE_ASK)) : null;
+        smileReads.set(tryUrl, grin);
+        const untold = grin === true && !lastTry && !!idSay && idSay !== PLACE_NO_SMILE;
+        console.log(`[testmovie] the place's picture, looked at for a smile — ${locKey.slice(0, 40)} (${staging || "as it always was"}), try ${attempt + 1}: ${placeSmileSaid(grin, { last: lastTry, untold })}${tile ? ` — ${tile}` : ""}`);
+        if (grin === true) tried.grin = true;
+        if (grin === true && !lastTry) {
+          grinsSent++;
+          if (!grinBack) grinBack = { n: attempt + 1, url: tryUrl, drawnAs: staging };
+          if (!idSay) idSay = PLACE_NO_SMILE;
+          continue;
+        }
+      }
       // HELD TO THEIR PORTRAITS (above — readsOn): read, compared, drawn once more; the better of the two kept
       if (castOk && facesOk && idOn && !idDone) {
         const lastTry = attempt >= (drawn ? 3 : 2);
@@ -2120,6 +2260,9 @@ export async function generateTestMovie(opts: {
           idFirstUrl = tryUrl;
           const told: string = [d.a.length ? identityWords(nameOf(spkA), idHeld[0], d.a) : "", d.b.length ? identityWords(nameOf(spkB), idHeld[1], d.b) : ""].filter(Boolean).join(" ");
           idSay = told;
+          // (ROUND 15 · S3 — ACTED_PLACE_SMILE: a place a smile sent back keeps its no-smile words through this redraw ONLY when the
+          //  portraits give it none of theirs — the two together cut the clock's note at the head of the moment: never cut)
+          if (grinsSent && !told) idSay = PLACE_NO_SMILE;
           console.log(`[testmovie] held to the portraits — ${locKey.slice(0, 40)}, try ${attempt + 1}: NOT as their photos (${what}; left: ${identityLine(left)} | right: ${identityLine(right)}) — drawn again, told: ${idSay || "(nothing more to say)"}`);
           continue;
         } else {
@@ -2129,6 +2272,8 @@ export async function generateTestMovie(opts: {
           if (keepFirst && first) { url = idFirstUrl; drawnAs = first.drawnAs; }
           heldWrong = true;
           console.log(`[film] held — ${locKey.slice(0, 40)}, try ${attempt + 1}: STILL not as their photos (${what}) — ${keepFirst ? "the first picture is KEPT (fewer differences)" : "this picture is KEPT"}: LOOK at this place's picture${placeCarry ? " — no later place is drawn from it" : ""}`);
+          // (ROUND 15 · S3 — ACTED_PLACE_SMILE: the kept one's differences, which a try sent back only for a smile is weighed against)
+          if (smileLook) keptMisses = keepFirst && first ? first.misses : misses;
         }
         idDone = true;
       }
@@ -2144,6 +2289,8 @@ export async function generateTestMovie(opts: {
       url = idFirst.url; drawnAs = idFirst.drawnAs; castOk = true;
       heldWrong = true;
       console.log(`[film] held — ${locKey.slice(0, 40)}: the picture drawn again for the portraits did not come or did not pass — the first is KEPT, NOT as their photos: LOOK at this place's picture${placeCarry ? " — no later place is drawn from it" : ""}`);
+      // (ROUND 15 · S3 — ACTED_PLACE_SMILE: …and its differences, for placeSmileBack below)
+      if (smileLook) keptMisses = idFirst.misses;
     }
     // ROUND 9 — M1: EVERY TRY'S FACES TOO SMALL (no try was large enough; some passed every other look): the one with the
     // BIGGEST faces is kept — never the last because it came last, and never a try another look sent back — and the place
@@ -2154,6 +2301,41 @@ export async function generateTestMovie(opts: {
       url = big.url; drawnAs = big.drawnAs; castOk = true; heldWrong = big.heldWrong;
       smallKept = true;
       console.log(`[film] held — ${locKey.slice(0, 40)}: every try's faces too small to recognise (${sized.map((s) => (s.share === null ? "unread" : `${Math.round(s.share * 100)}%`)).join(", ")}) — the biggest is KEPT: LOOK at this place's picture — no later place is drawn from it`);
+    }
+    // ROUND 15 · S3 — A SMILE IS NEVER TRADED FOR A STRANGER (acted-picture.ts → placeSmileBack, placeSmileBackSaid; the skeptic of
+    // round 15, important 1 — ACTED_PLACE_SMILE: grinBack stays null with the switch off). The looks in the loop never compare
+    // FACES — the cast look reads clothes in words, the portraits' read hair and beards — so once a right-faced grin was sent
+    // back, a serious stranger with the right hair could pass and be kept "passed" (the twelfth film's fourth corridor draw:
+    // another JAMAL). When the try sent back ONLY for a smile is not the picture kept, both are looked at against each one's
+    // photo (characterIsIn — what bestPlaceTry ranks by): the smiling try is KEPT when more of the two are seen in it — or, the
+    // picture kept having failed a likeness look, as many, and the portraits' read finds it with no difference, cannot read
+    // it, or finds fewer than in the picture kept. A tie keeps the picture kept. Not when no try passed the look in words with
+    // the carry on: every try, the smiling one among them, is weighed just below (bestPlaceTry — likeness first, the smile
+    // only on a full tie). One line either way.
+    const grinTry: { n: number; url: string; drawnAs: ActedStaging | undefined } | null = grinBack;
+    if (url && grinTry && url !== grinTry.url && !(!castOk && placeCarry && placeTries.length)) {
+      let why = !castOk ? "not as their looks in words" : heldWrong ? "NOT as their photos" : smallKept ? "with every try's faces too small" : url === lastLookUrl ? "with hair not as the film's first place" : "";
+      if (!why && anchorOn) { const s = headShares(await facesBoxOfPic(url), aspect); if (headsTooSmall(s.small, s.big)) why = "with its faces too small"; }
+      const seenOf = async (u: string): Promise<number> => (await Promise.all([spkA, spkB].map((sp) => characterIsIn(abs(u), faceFor(sp))))).filter(Boolean).length;
+      const keptSeen = await seenOf(url);
+      const backSeen = await seenOf(grinTry.url);
+      // (the portraits' read of the smiling try — only where it decides: the picture kept failed a likeness look, as many seen —
+      //  read as a try's score reads, the hair read close included, so the two counts are counted alike; nothing read: null)
+      let backMisses: number | null | undefined;
+      if (why && backSeen === keptSeen) {
+        backMisses = null;
+        if (idOn) {
+          const [left, right] = await seenReads(abs(grinTry.url), identityPairAsk(), ["LEFT", "RIGHT"]);
+          const d = identityPairDiffs(left, right, idHeld[0], idHeld[1], { hair: readsHair });
+          if (!left && !right) backMisses = null;
+          else { await hairClose(grinTry.url, left, right, d); backMisses = d.a.length + d.b.length; }
+        }
+      }
+      const swapped = placeSmileBack({ keptSeen, backSeen, why, backMisses, keptMisses });
+      const said = placeSmileBackSaid({ back: grinTry.n, kept: placeTries.find((t) => t.url === url)?.n ?? null, why, keptSeen, backSeen, backMisses, keptMisses, swapped });
+      if (swapped) { url = grinTry.url; drawnAs = grinTry.drawnAs; castOk = true; heldWrong = false; smallKept = false; }
+      if (swapped || why) console.log(`[film] held — ${locKey.slice(0, 40)}: ${said}`);
+      else console.log(`[testmovie] the place's picture, looked at for a smile — ${locKey.slice(0, 40)}: ${said}`);
     }
     if (!url) return undefined;
     // (round 9, 3a: no try passed the look in words — the closest is kept with the carry on, the last without)
@@ -2273,6 +2455,10 @@ export async function generateTestMovie(opts: {
       headShare: keptShare,
       ...(typeof keptShares.big === "number" ? { nearShare: keptShares.big } : {}),
       ...(url === floorUrl ? { floor: true } : {}),
+      ...(smileLook ? { smile: placeSmileWord(smileReads.get(url)) } : {}),
+      ...(grinsSent ? { grinsSent } : {}),
+      // (ROUND 15 · S3 — the two above: what the smile look read of the picture KEPT — a last resort, or a try that never reached
+      //  the look, is "unread" — and how many tries a smile sent back; with ACTED_PLACE_SMILE off neither is written)
       ...(small ? { small: true } : {}),
       ...(masters[locKey].strangers ? { strangers: true } : {}),
       ...(Object.keys(faceSaid).length ? { faceSame: faceSaid } : {}),
@@ -3018,6 +3204,32 @@ export async function generateTestMovie(opts: {
   const drawnAt = (i: number): number => { for (let j = i - 1; j >= arrivedAt(i); j--) if (changes[j]?.url || sightings[j]?.url) return j; return -1; };
   /** THE PLACE OF SHOT i AS THE FILM LEFT IT, in this visit — "" when it has no newer still than its picture */
   const placeLeft = (i: number): string => (carryOn && i < scenesArr.length ? placeStillAt(placeLast[locKeyAt(i)], { i, arrived: arrivedAt(i), drawnAt: drawnAt(i) }) : "");
+  /* ROUND 15 · S4 — THE PLACE AS THE STORY LEFT IT (ACTED_RETURN_STATE — the first shot back draws it: in the shot loop, below).
+   * The twelfth film ("The Pillow's Secret", 2026-12-05): shot 12 — JAMAL come in after VALENTINA's stretch alone, in which she
+   * found bed nine EMPTY — cut to the board's room-nine picture, the old patient lying in that bed. Each place's picture as the
+   * story left it is kept by its place (`returnPics` — the shot it was drawn at; `bed`: the figure's bed is empty), on the job
+   * (ckReturnState — an EMPTY url for one drawn and not kept: a restart neither draws nor reads it again). In the visit that
+   * drew it, from that shot on: it is what a fallback that would hand back the place's first picture hands back (returnPicAt),
+   * and the place's words say the bed is empty (goneNow → placeNow). Off: none read back; both always "". */
+  const returnOn = returnStateOn();
+  const returnPics: Record<string, { url: string; at: number; bed: boolean }> = {};
+  if (returnOn && jobId) {
+    try { const r = JSON.parse((await keptOnJob("ckReturnState")) ?? "null"); if (r && typeof r === "object") for (const [k, v] of Object.entries(r as Record<string, { url?: unknown; at?: unknown; bed?: unknown }>)) if (v && typeof v.url === "string" && (!v.url || onDisk(v.url)) && typeof v.at === "number" && v.at <= clips.length) returnPics[k] = { url: v.url, at: v.at, bed: v.bed === true }; } catch { /* drawn again */ }
+  }
+  /** (the film's figure, as whoSeen is asked about it — the same form as a held sighting's: its name, and its look) */
+  const returnFigure = threat?.name || (threatEntry ? lineName(threatEntry) : "");
+  const returnLook = threat?.look || (threatEntry ? castEntry(threatEntry).look || "" : "");
+  const returnAsk = returnFigure ? `${returnFigure}${returnLook ? ` (${returnLook})` : ""}` : "";
+  /** (the picture kept for shot i's place in THIS visit, drawn at shot i or before it — null: none, or one not kept) */
+  const returnKept = (i: number): { url: string; at: number; bed: boolean } | null => {
+    if (!returnOn || i < 0 || i >= scenesArr.length) return null;
+    const r = returnPics[locKeyAt(i)];
+    return r && r.url && r.at <= i && r.at >= arrivedAt(i) ? r : null;
+  };
+  const returnPicAt = (i: number): string => returnKept(i)?.url || "";
+  const goneNow = (i: number): string => (returnKept(i)?.bed ? RETURN_BED_EMPTY : "");
+  /** (what shownAt says, else that picture — handed to the pinned cut-in lines in its name: the beat's block, below) */
+  const returnShownAt = (i: number): string => shownAt(i) || returnPicAt(i);
   // A HELD THING KEEPS ITS LOOK IN ITS PLACE (acted-picture.ts → propNote — the seventh film's brown paper cup came back BLUE
   // three shots later at the same station: the clip was told "his cup" and made one). A thing in hand that an EARLIER shot in
   // the same place named is read ONCE off the place's first picture (else its latest still) — its colour, material and size —
@@ -3574,6 +3786,9 @@ export async function generateTestMovie(opts: {
       if (i > 0 && !twoFrame && tr !== "location" && master?.url && /^lost a face/.test(shotLooks[i - 1]?.handOn || "")) {
         twoFrame = master.url;
         console.log(`[testmovie] shot ${i + 1}: picked up after a restart — shot ${i}'s last frame had LOST a face (its record: ${shotLooks[i - 1]?.handOn}): the frame a cut-in here is drawn from is the place's own picture, never that frame`);
+        // (ROUND 15 · S4 — ACTED_RETURN_STATE: …the place's picture as the story left it, when this visit drew one — the twelfth
+        //  film's room nine with its bed empty, never its first picture with the patient in it again. Off: "", nothing here.)
+        if (returnPicAt(i)) { twoFrame = returnPicAt(i); console.log(`[testmovie] shot ${i + 1}: …that is the place as the story left it, drawn at shot ${(returnKept(i)?.at ?? i) + 1} (ACTED_RETURN_STATE)`); }
       }
     }
     // A SHOT OF THE SOLO STRETCH (item A — soloRunPlan, above): its ONE picture is drawn at the stretch's first shot, from
@@ -3627,6 +3842,98 @@ export async function generateTestMovie(opts: {
     //  picture that first showed it" — the reveal would be told "the far-off figure in the SECOND picture" of a frame
     //  that holds only the one who is alone, and draw THEM in the dark)
     if (soloName && !runSolo && !threat && firstShown?.url === master?.url) firstShown = null;
+    // ROUND 15 · S4 — THE FIRST SHOT BACK IS THE PLACE AS THE STORY LEFT IT (ACTED_RETURN_STATE — acted-staging.ts → figureGoneSince;
+    // acted-picture.ts → returnStateFire, returnStatePicture, returnStateKeep, returnStateSaid). The twelfth film ("The Pillow's
+    // Secret", 2026-12-05): shot 12, JAMAL come in after VALENTINA's stretch alone — in which she found bed nine EMPTY — cut straight
+    // to the board's room-nine picture, the old patient lying in that bed. A photographed film's arrival after a solo stretch, or its
+    // return from another place, with the film's figure known (sightOn; no creature cast): when the WORDS have the figure gone (tight — an empty bed said
+    // as such, or the figure leaving; the shot's own words putting it back in view: not gone), and the PIXELS agree — the picture
+    // the viewer last saw of the place (the stretch's own; else the place's latest still, from an earlier visit) reads WITHOUT the
+    // figure, the place's own picture WITH it — ONE picture is drawn: the stretch's picture with the other one added from the
+    // place's picture (an arrival — the room the viewer saw a second before, no jump at the cut), else the place's picture edited,
+    // the figure named only by its look (r15/calib/RETURN-DRAWS.md: 4 of 4 right). Read after: both seen, the figure NOT; once
+    // more at most; kept on the job either way. It seeds this shot (returnSeed, at the seed branches) and is the frame of the two
+    // handed on. Off: nothing read, nothing drawn, returnSeed "" — every picture as before.
+    let returnSeed = "";
+    const returnCut = tr === "location" && i > 0 && (locFirst.get(locKeyAt(i)) ?? i) !== i;
+    if (returnOn && carryOn && sightOn && !pairMode && !drawn && !castHasCreature && !!returnAsk && !!master?.url && !approvedFrames[i] && !runSolo && !soloName && !lastReveal && (afterRun || returnCut)) {
+      const k = locKeyAt(i);
+      const nowWords = eventAt(i) || scene.visual || "";
+      const keptBefore = returnPics[k];
+      if (keptBefore && keptBefore.at === i) {
+        // (a film picked up after a restart: what this shot decided before it stopped — never drawn, nor read, again)
+        returnSeed = keptBefore.url;
+        const said = keptBefore.url ? "kept before a restart - the place as the story left it" : "not kept before a restart - the place's own picture, as before";
+        lookNote(i, "state", said);
+        console.log(`[testmovie] shot ${i + 1}: back in "${k.slice(0, 40)}" — ${said} (ACTED_RETURN_STATE)`);
+      } else {
+        const gone = figureGoneSince({
+          visuals: scenesArr.map((s) => s.visual), places: scenesArr.map((_, j) => locKeyAt(j)), figure: returnFigure, from: masterSceneAt(locFirst.get(k) ?? i), to: i, names: [spkA, spkB, ...peopleNames],
+          inView: (v) => { const f = figureIn(v, { speakers: [spkA, spkB], cast: thingCast, names: peopleNames }); return !!f && isTheThing(f.entry, f.who); },
+        });
+        if (!gone) console.log(`[testmovie] shot ${i + 1}: back in "${k.slice(0, 40)}" — its words never have ${returnFigure} leave it: the place's own picture, as before (ACTED_RETURN_STATE — nothing read)`);
+        else {
+          // (THE PICTURE THE VIEWER LAST SAW OF IT — an arrival: the stretch's own; a return: the stretch's, when this place's stretch
+          //  came after its latest still, else that still — from an earlier visit; none: nothing is drawn)
+          const stretchLast = !!soloRunPlan && !!soloRunPic && soloRunPlan.place === k && soloRunPlan.to < i && (!placeLast[k] || placeLast[k].at < soloRunPlan.from);
+          const lastSeen = afterRun || stretchLast ? soloRunPic : placeLast[k]?.url || "";
+          const last = lastSeen ? (await whoSeen(lastSeen, returnAsk))?.figure ?? null : undefined;
+          const there = last === false ? (await whoSeen(master.url, returnAsk))?.figure ?? null : undefined;
+          const from: "stretch" | "place" = afterRun ? "stretch" : "place";
+          const byLook = from === "place" ? figureByLook(returnLook) : "";
+          const fire = returnStateFire({ gone: true, last, master: there }) && (from === "stretch" || !!byLook);
+          const tries: Array<{ came: boolean; read: WhoSeen | null }> = [];
+          let kept = "";
+          if (fire) {
+            // (the arrival, as its words say it; what the place's words keep — the door the one coming in comes through left out;
+            //  the thing an insert showed, held by the one who found it in the stretch, its picture handed over as the deed's is)
+            const arrives = afterRun && !!runPlan && arrivesIn(nowWords, runPlan.other);
+            const st = stateAt(i);
+            const keptWords = stateNow(arrives && st ? { ...st, openings: st.openings.filter((x) => !/\bdoors?\b/i.test(x.what)) } : st);
+            const moment = clipEvent(nowWords, 170);
+            const momentSaid = figureNamedIn(moment, returnFigure) ? "" : moment;
+            const thing = thingAgain && namesThing(nowWords, thingAgain.head) ? thingAgain : null;
+            const holds = !!thing && arrives && !!runPlan && scenesArr.slice(runPlan.from, runPlan.to + 1).some((s) => namesThing(s.visual, thing.head));
+            const thingShown = !!thing && (holds || (!arrives && !!momentSaid && namesThing(momentSaid, thing.head)));
+            const arriverG = afterRun && runPlan ? (opts.castGenders || []).find((x) => nameTok(x.name) === nameTok(runPlan.other))?.gender : undefined;
+            const arriverSex = arriverG === "f" || arriverG === "m" ? arriverG : afterRun && runPlan ? genderOfDescription(castLooks[firstName(runPlan.other)] || "") : null;
+            const ask = returnStatePicture({
+              from, bed: gone.bed, sides: [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) })), gone: byLook,
+              stayer: runPlan?.who, arriver: runPlan?.other, arriverSide: afterRun && runPlan ? sideFor(runPlan.other) : "", arriverSex, arrives, holds: holds && thing ? thing.head : "",
+              moment: momentSaid, kept: keptWords, horror,
+            });
+            const images = from === "stretch" ? [abs(soloRunPic)!, abs(master.url)!] : [abs(master.url)!];
+            const full = thingShown && thing ? `${ask} ${sameThingNote(thing.head, images.length === 2 ? "the THIRD image" : "the SECOND image", { reads: againReads })}` : ask;
+            const input = [...images, ...(thingShown && thing ? [abs(thing.url)!] : [])];
+            console.log(`[testmovie] shot ${i + 1}: back in "${k.slice(0, 40)}" — ${returnFigure} is gone (shot ${gone.at + 1}: ${gone.words.slice(0, 100)}), the picture the film last showed of it does not have them and the place's own does: drawn as the story left it — ${from === "stretch" ? `the stretch's picture with ${runPlan?.other} added from the place's picture${arrives ? ", just come in" : ""}` : `the place's picture, ${byLook} taken out`}${gone.bed ? ", the bed empty" : ""}${thingShown && thing ? `, the ${thing.head} the insert showed handed over` : ""}`);
+            for (let attempt = 0; attempt < 2 && !kept && !!ask; attempt++) {
+              let pic = "";
+              for (const [model, input2] of [
+                ["google/nano-banana-pro", { prompt: full, image_input: input, aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }],
+                ["bytedance/seedream-4.5", { prompt: fitStoryPrompt(full), image_input: input, aspect_ratio: aspect, size: "2K", max_images: 1 }],
+              ] as Array<[string, Record<string, unknown>]>) {
+                if (pic) break;
+                try { const made = await removeLetterbox(await persistRemote(await repRun(model, input2, 180_000), "jpg")); pic = made ? (await clothedOrDropped(made, aspect)) || "" : ""; }
+                catch (e) { console.error(`[testmovie] shot ${i + 1}: the place as the story left it, on ${model}, did not come: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+              }
+              await say(alive);
+              const read = pic ? await whoSeen(pic, returnAsk) : null;
+              tries.push({ came: !!pic, read });
+              if (pic && returnStateKeep(read)) kept = pic;
+            }
+            // (kept either way: one not kept is an empty url — a restart neither draws it again nor reads it)
+            returnPics[k] = { url: kept, at: i, bed: gone.bed };
+            await ckpt({ ckReturnState: JSON.stringify(returnPics) });
+            returnSeed = kept;
+          }
+          const said = returnStateSaid({ at: gone.at, last, master: there, from, tries, noLook: from === "place" && !byLook });
+          lookNote(i, "state", said);
+          console.log(`[testmovie] shot ${i + 1}: back in "${k.slice(0, 40)}" — ${returnFigure}: ${said}${kept ? ` — ${kept}` : fire ? " (LOOK at this shot: it starts from the place's first picture)" : ""}`);
+        }
+      }
+      // (…and it is the frame of the two a cut-in here is drawn from)
+      if (returnSeed) twoFrame = returnSeed;
+    }
     // (…where a line is never cut into as a single or over a shoulder — there is nobody to cut away from: its shot is the
     //  place's own one-person picture, carried on. Said to the cut's own rules as a planned "two", the plan that cuts nothing.)
     // (…and the first shot after a solo stretch is the two of them — the arrival is SEEN — whatever its writer planned)
@@ -3761,6 +4068,12 @@ export async function generateTestMovie(opts: {
       console.log(`[testmovie] shot ${i + 1}: ${cutInLine(what, who, false, second)}`);
       return cutInVerdict(false, second).keep === "second" && next ? next : "";
     };
+    // ROUND 15 · S2 — THE REPAIR (the review of S2; acted-picture.ts → takeFramesAlone; ACTED_TAKE_FRAMES): what this shot's one alone
+    // is told by faceNote below — acted inward, or a call kept in the frame — kept to be told AGAIN to a solo stretch shot taken once
+    // more for a grin: the single's retake builds the face anew, and the twelfth film's ("The Pillow's Secret", 2026-12-05) shot 10
+    // would have lost "alone, thinking aloud … the head turned toward something in the room" for "the eyes fixed;" on nothing.
+    // Set only with the switch on; read only by a stretch shot taken again (stretchTaken).
+    let stretchAlone = "";
     const faceNote: typeof faceNoteOf = (o) => {
       // (a wordless shot in a ONE-PERSON place names only the one who is there: a clip told of somebody absent may draw them)
       const said = faceNoteOf(soloName && !("tone" in o) ? { ...o, speaker: soloName, other: "" } : o)
@@ -3784,6 +4097,8 @@ export async function generateTestMovie(opts: {
         : "";
       if (inward) {
         console.log(`[testmovie] shot ${i + 1}: alone — acted inward (said aloud to nobody, quiet but clear; no smile${shotFeeling.smile ? " — the feeling's smile is not allowed alone in a horror film" : ""}): ${inward.slice(0, 160)}`);
+        // (ROUND 15 · S2 — the repair: kept for a solo stretch shot taken again — stretchAlone, above)
+        if (takeFramesOn()) stretchAlone = takeFramesAlone({ inward });
         return `${said ? `${faceBeside(said)} ` : ""}${heldClip(o.speaker, { ...shotFeeling, smile: false }, { noSmileSaid: true, inward: true })} ${inward}`;
       }
       // ROUND 13 — ALONE, A CALL (acted-grammar.ts → soloCall; the tenth film's shot 9, "I need you in here right now…": skipped by
@@ -3798,6 +4113,8 @@ export async function generateTestMovie(opts: {
         : null;
       if (call) {
         console.log(`[testmovie] shot ${i + 1}: alone — a call, ${call.toward} (the head to it, the mouth no wider than the words, kept in the frame to the end)`);
+        // (ROUND 15 · S2 — the repair: the call's way out and its frame, kept for a solo stretch shot taken again — stretchAlone, above)
+        if (takeFramesOn()) stretchAlone = takeFramesAlone({ call });
         return `${said ? `${faceBeside(said)} ` : ""}${call.face}`;
       }
       // ROUND 13 — A HORROR LINE, ONE POSITIVE FACE (acted-grammar.ts → horrorFace; the tenth film's JAMAL beamed through "I swear she
@@ -3869,7 +4186,10 @@ export async function generateTestMovie(opts: {
     // THE PLACE AS IT NOW IS (S12, above): what was done to it before this shot, in words — and whether what is outside
     // must stay OUTSIDE, at the cloth: a tent, a moment that presses on cloth, a door of cloth shut.
     const placeBefore = stateAt(i);
-    const placeNow = stateNow(placeBefore);
+    // (ROUND 15 · S4 — ACTED_RETURN_STATE: …and, in a visit whose first shot drew the place as the story left it with the figure's
+    //  bed empty, "The bed is EMPTY…" — so the deed's end picture, a re-anchor, a sighting and the reveal here keep it so, as the
+    //  twelfth film's shot 12 and its reveal did not. Off: goneNow is "" — the words exactly as before.)
+    const placeNow = [stateNow(placeBefore), goneNow(i)].filter(Boolean).join(" ");
     // (a genre's FIGURE is a person seen plainly: never a shadow on cloth, never a face pressed in it — `plain`)
     const cloth = !plain && placeOn && (clothPlace(whereAt[i], eventAt(i)) || shutCloth(placeBefore));
     const tent = /\btents?\b/i.test(`${whereAt[i]} ${eventAt(i)}`);
@@ -3907,7 +4227,9 @@ export async function generateTestMovie(opts: {
       const revealNow = placeLeft(i);
       const revealBase = abs(revealNow || shownAt(i) || master.url);
       const placeFirst = locFirst.get(locKeyAt(i)) ?? i;
-      const away = shownAt(i) ? thingFarAt(i) : placeFirst !== i && thingInMaster(placeFirst, false);
+      // (ROUND 15 · S4 — ACTED_RETURN_STATE: never "already far off" in a visit drawn as the story left it — the figure was taken out of
+      //  that picture; the twelfth film's reveal would be told the patient stands there already. Off: returnPicAt is "" — as before.)
+      const away = shownAt(i) ? thingFarAt(i) : placeFirst !== i && thingInMaster(placeFirst, false) && !returnPicAt(i);
       // (ROUND 12's repair: a sighting here drew it LYING or SITTING — it is never said "already standing": revealPicture
       //  `awayPosed`, handed to both asks by the revealPicture wrapper above)
       const awayPosed = away && shownAt(i) ? thingFarPose(i) : null;
@@ -3964,6 +4286,14 @@ export async function generateTestMovie(opts: {
       }
       // (the review of S1: with no later still of this visit to consider there was no note at all — the record says that too)
       if (backsOn && !(revealNow || shownAt(i))) baseNote = "the place's own picture (no later still this visit)";
+      // (ROUND 15 · S4 — ACTED_RETURN_STATE: drawn from behind out of the place's FIRST picture — no still of this visit, or none
+      //  read with both — when this visit was drawn as the story left it: from that picture instead, read with both when it was
+      //  kept. The twelfth film's reveal would have had the old patient back in her bed beside her own corner. Off: as before.)
+      if (towardOn && towardBase === abs(master.url) && returnPicAt(i)) {
+        towardBase = abs(returnPicAt(i))!;
+        if (backsOn) baseNote += " - in its place, the place as the story left it";
+        console.log(`[testmovie] shot ${i + 1}: the reveal from behind is drawn from the place as the story left it (drawn at shot ${(returnKept(i)?.at ?? i) + 1}), never its first picture (ACTED_RETURN_STATE)`);
+      }
       const towardInput = [towardBase, ...(thingFace ? [thingFace] : []), ...(twoUrl ? [twoUrl] : [])];
       if (towardOn) console.log(`[testmovie] shot ${i + 1}: the reveal is seen FROM BEHIND THE TWO — their backs in the foreground, facing it; it small and far ${revealSpot(eventAt(i)) || "in the darkest far part of the place"}${twoUrl ? "; the two as the film's first picture of them has them" : ""}`);
       // ON THE STRONGER EDITOR. Drawn from a frame of the owner's second film, nine rounds of it and looked at:
@@ -4078,6 +4408,10 @@ export async function generateTestMovie(opts: {
         let aheadKept = !pic && !behindHere && sightAheadOn() && !!sightBehind[i]?.ahead && !!sightBehind[i].url && sightBehind[i].words === s.words;
         if (aheadKept) pic = sightBehind[i].url;
         if (!pic) {
+          // (ROUND 15 · S4 — ACTED_RETURN_STATE: a sighting in a visit drawn as the story left it, with no newer still of the two, is
+          //  drawn into THAT picture, never the place's first — the twelfth film's patient would be in her bed AND far off. The
+          //  line below is pinned word for word: here `shownAt` also gives that picture. Off: returnPicAt is "" — shownAt itself.)
+          const shownAt = returnShownAt;
           // (…from the place AS THE FILM LEFT IT in this visit, when it has a newer still of the two — placeLeft, item 4)
           const base = abs(placeLeft(i) || shownAt(i) || master.url);
           const theThing = isTheThing(s.entry, s.who);
@@ -4330,11 +4664,22 @@ export async function generateTestMovie(opts: {
     }) : "");
     /** (this shot's seed still was read as SMILING: its take is looked at and recorded, never taken again — takeLookNext "still") */
     let stillSmiled = false;
+    /** ROUND 15 · S2 — HOW A SEED STILL IS CUT AND READ FOR A SMILE (acted-picture.ts → TAKE_FRAME_CUT, TAKE_FRAME_ASK; ACTED_TAKE_FRAMES):
+     *  the WHOLE still, 1280 px wide, read by lookAt (Haiku, four tokens) with the calibrated still ask — the twelfth film ("The
+     *  Pillow's Secret", 2026-12-05) showed one small face read leniently. The ask and the room handed in are the round-14 tile's:
+     *  with the switch on the calibrated ask is asked in their place. Off: the round-14 tile and readWith, exactly. */
+    const stillCut = (o?: boolean): string => (takeFramesOn() ? TAKE_FRAME_CUT : takeLookTile(o));
+    const stillRead = (picAbs: string | undefined, ask: string, maxTokens: number): Promise<string> => (takeFramesOn() ? lookAt(picAbs, TAKE_FRAME_ASK) : readWith(picAbs, ask, maxTokens));
     /** THE SEED STILL, LOOKED AT (one tile, cut as the take's frames are): a still that smiles is drawn ONCE more through its own
      *  draw path (`again` — null when its picture did not come, or its own looks did not keep it) and the second kept only on a
      *  clear NO; a read-only shot's is never drawn again. What it read is logged in one line and noted on the shot (`still`). */
     const stillLooked = async (pic: string, gate: "retake" | "look", over: boolean, again: () => Promise<string | null>): Promise<string> => {
       const what = over ? "over-the-shoulder shot" : "single";
+      // (ROUND 15 · S2 — ACTED_TAKE_FRAMES: the read below is pinned word for word, so the shot hands it these two under the names it
+      //  calls — as it wraps the firm delivery: the still is cut by stillCut and read by stillRead, above. Off, they are the round-14
+      //  tile and readWith themselves.)
+      const takeLookTile = stillCut;
+      const readWith = stillRead;
       const smiles = async (p: string): Promise<boolean | null> => { const tile = await ffPicture([p], takeLookTile(over), false, "look"); return tile ? parseTakeLook(await readWith(abs(tile), TAKE_LOOK_ASK, 8)) : null; };
       const first = await smiles(pic);
       let second: boolean | null | undefined;
@@ -4418,6 +4763,11 @@ export async function generateTestMovie(opts: {
     let beatOn = "";
     let insertOf: { thing: string; reads?: string; hand: boolean } | null = null;
     if (beat && beat !== "hold" && master?.url) {
+      // (ROUND 15 · S4 — ACTED_RETURN_STATE: an insert, close-up or move in a visit drawn as the story left it — the first shot back
+      //  too — is cut from THAT picture, never the place's first: the two lines below are pinned word for word, so here "the place
+      //  as it now is" (shownAt) is what was drawn there, else the place as the story left it — the twelfth film's room nine with its
+      //  bed empty. Off: returnPicAt is "" and this is shownAt itself.)
+      const shownAt = returnShownAt;
       // (cut from the place as it now is; a close-up or a move, from the last frame that had the two when there is one)
       // (in the solo stretch: from the stretch's own picture, and the last frame of the one alone — never the two's)
       // (…the place AS THE FILM LEFT IT in this visit, when it has a newer still of the two — placeLeft, item 4)
@@ -4498,6 +4848,8 @@ export async function generateTestMovie(opts: {
       // (a beat that is the FIRST shot of a new place hands on THAT place's own picture — the last frame that had the two
       //  is still the place before's)
       if (pic && tr === "location") twoFrame = runSolo ? soloRunPic : master.url;
+      // (ROUND 15 · S4 — ACTED_RETURN_STATE: …the place as the story left it, when the first shot back drew one. Off: as above.)
+      if (pic && tr === "location" && !runSolo && returnPicAt(i)) twoFrame = returnPicAt(i);
       // (ONLY when the picture did not come. This was an `else` of the line above until the review of 2026-12-01: every
       //  beat that was not the first shot of a new place had its picture, then lost its rules — tests/acted-grammar.test.ts)
       if (!pic) { if (beat !== "react" || photoCuts) console.error(`[testmovie] shot ${i + 1}: the ${beat}'s picture did not come — the shot is a wordless shot of the two`); beat = null; }
@@ -4544,6 +4896,9 @@ export async function generateTestMovie(opts: {
     //  the place's picture of the two, in which the other stands)
     if (!seedAbs && runSolo) { seedAbs = (i > (runPlan?.from ?? i) ? abs(prevFrameUrl) : undefined) || abs(soloRunPic); sinceAnchor = 0; }
     if (!seedAbs && soloName && master?.url && tr !== "location") { seedAbs = abs(prevFrameUrl) || abs(master.url); sinceAnchor++; }
+    // (ROUND 15 · S4 — ACTED_RETURN_STATE: the first shot back starts from the place as the story left it — drawn above, returnSeed —
+    //  a straight cut, never the board's picture with the twelfth film's patient back in her bed. Off: "", the branches below as before.)
+    if (!seedAbs && returnSeed) { seedAbs = abs(returnSeed); sinceAnchor = 0; if (i > 0) softSeams.add(i); }
     if (!seedAbs && master?.url) {
       if (tr === "location") {
         seedAbs = abs(master.url); sinceAnchor = 0; if (i > 0) softSeams.add(i);
@@ -4625,6 +4980,9 @@ export async function generateTestMovie(opts: {
           if (u && abs(u) !== seedAbs && bothSeen(await whoSeen(u, heldAsk))) { seedAbs = abs(u)!; fell = what; break; }
         }
         if (!fell) { seedAbs = abs(master.url)!; fell = "the place's own picture of the two"; }
+        // (ROUND 15 · S4 — ACTED_RETURN_STATE: …in a visit drawn as the story left it, THAT picture — read with both when it was kept —
+        //  never the place's first, where the twelfth film's patient lay in the bed shot 10 found empty. Off: as the line above.)
+        if (fell === "the place's own picture of the two" && returnPicAt(i)) { seedAbs = abs(returnPicAt(i))!; fell = "the place's picture as the story left it"; lookNote(i, "stateBack", "start frame lost a face - starts from the place as the story left it"); }
         sinceAnchor = 0; softSeams.add(i); hardSeams.add(i);
         console.log(`[testmovie] shot ${i + 1}: its start frame has NOT both of the two (${speaker}'s line would play over a picture without them) — it starts from ${fell} instead, a straight cut`);
       }
@@ -4690,6 +5048,13 @@ export async function generateTestMovie(opts: {
     if (!endImage && !changing && staged && !cartoon && isTwoHander && process.env.ACTED_DEEDS !== "off" && master?.url && stagingOf(master)
       && !single && !runSolo && !revealed && !lastReveal && !sighted && !approvedFrames[i] && !opened) {
       const deedFound = deedOf(eventAt(i), [spkA, spkB]);
+      // (round 15 — ACTED_DEED_NOUNS: the twelfth film's corridor, "under the humming fluorescent lights", was drawn a deed's end
+      //  picture with a hand on its clock. A deed word used as a noun is no deed now; when that is what turned one away, it is said.)
+      const deedNoun = !deedFound && deedNounsOn() ? deedNounOf(eventAt(i), [spkA, spkB]) : "";
+      if (deedNoun) {
+        console.log(`[testmovie] shot ${i + 1}: no deed is drawn — "${deedNoun}" is a thing in its words, not something done (ACTED_DEED_NOUNS)`);
+        lookNote(i, "deed", `none - "${deedNoun}" is a thing, not a deed`);
+      }
       // (…and never onto a picture without its doer — round 6, fix 3, ACTED_SPEAKER_SEEN: the eighth film's watch went to the
       //  patient, the only woman in a frame that had lost VALENTINA. Its start picture is the place's own, or shows both.)
       const doerSeen = !deedFound || !speakerSeenOn() || seedAbs === abs(master.url) || bothSeen(await whoSeen(seedAbs, heldAsk));
@@ -4867,6 +5232,34 @@ export async function generateTestMovie(opts: {
       : speaker
       ? `${sSide ? `In this two-shot BOTH people are visible, but the ONLY one who speaks is the person on the ${sSide.toUpperCase()} side of the frame — that is ${speaker}. The person on the ${oSide.toUpperCase()} does NOT speak. ` : ""}There is ONLY ONE voice in this entire clip — ${speaker}'s. ${speaker}${sSide ? ` (on the ${sSide})` : ""} says exactly this one line and nothing else: "${line}". Say it through exactly ONCE, word for word — do NOT repeat, echo, loop or restate any word or phrase, and add no words that are not in the line. The MOMENT the line is finished, ${speaker} stops speaking and simply holds a natural, quiet expression for the rest of the shot — no extra, improvised or filler words. ${deliver} Speak CLEARLY and crisply — every word fully articulated and intelligible, no mumbling, slurring or trailing off — BEGIN speaking right away and keep a natural, connected pace, in accurate lip-sync. ONLY ${speaker}'s mouth moves. The OTHER character${oSide ? ` (on the ${oSide})` : ""} is COMPLETELY SILENT the whole time — absolutely no talking, murmuring, mumbling, whispering, muttering or background speech of any kind; their mouth stays closed and still, only listening and reacting. Do NOT generate any second voice, murmur or gibberish anywhere in the clip — one clear voice only. Keep ${speaker}'s voice the SAME as in every other shot.`
       : `Exactly ONE voice in the whole clip saying this line clearly and expressively (never monotone), every word articulate, no mumbling, beginning right away: "${line}". Say it through ONCE only — do NOT repeat, loop or restate any word, and add no words not in the line; the instant it is finished, stop speaking and hold a natural quiet expression for the rest of the shot. ${deliver} The other character is completely silent — mouth closed, only listening.`;
+    // ROUND 15 · S6 — HORROR LINES WITH SILENCE IN THEM (acted-slow.ts; the twelfth film, "The Pillow's Secret", 2026-12-05: its lines
+    // ran at 4.2–4.7 words a second, and shot 12's "barely a whisper, dread rising" was said in full voice, as loud as the loudest
+    // line). The engine's speed inside a phrase is fixed; what words move is the breath between the sentences, the level and the
+    // start (scratchpad r15/calib/PACE-TAKES.md). A horror line on Kling 3 — never drawn, cartoon or sung, a creature's, a loud one,
+    // or a call said alone that is not whispered (slowAsk) — that the longest take can hold so (slowFits) is told to begin right
+    // away and say it LOW and SLOW with a silent breath between its sentences, or to WHISPER it where its tone says so (slowTalk,
+    // slowRegister); it is given the seconds that takes (slowTakeSeconds, slowHeardSeconds), and its trim keeps that breath (`slow`
+    // on `talked` — clip-trim.ts → slowPauseCut). The pinned lines below — the take's seconds, the fit, the three trims — are left
+    // word for word: these names wrap the pure ones (meterSecondsOf, heardSecondsOf, fitSpokenOf, trimClipOf). One too long to say
+    // slowly is said and sized as before, and says so. ACTED_SLOW_LINES=off: slowHere is false — every wrapper is the pure one.
+    const slowAsked = grammar.restraint && slowLinesOn() && slowAsk({ engine: dialogueEngine, drawn, cartoon, sing, silent, speaker, line, tone, loud: saidLoud(tone, line), creature: creatureNamed(speaker) || (!!turnB && creatureNamed(turnB.speaker)), callAlone: !!soloName && fnm(speaker) === fnm(soloName) && callsOut(line, [absentHere, threat?.name || "", ...peopleNames]) });
+    const slowHere = slowAsked && slowFits(line, { heard: !!heard });
+    const clipSecondsFor = (l: string): number => (slowHere ? slowTakeSeconds(l) : meterSecondsOf(l));
+    const heardSeconds = (l: string): number => (slowHere ? slowHeardSeconds(l) : heardSecondsOf(l));
+    // (the words: the calibrated sentence in place of the rush one; where they cost the prompt something, a whisper's two extras give
+    //  way first — slowFitPick)
+    const fitSpoken: typeof fitSpokenOf = (p) => {
+      if (!slowHere) return fitSpokenOf(p);
+      const full = fitSpokenOf({ ...p, talk: slowTalk(p.talk, { name: speaker, tone }) });
+      return full.gaveUp ? slowFitPick(full, fitSpokenOf({ ...p, talk: slowTalk(p.talk, { name: speaker, tone, tight: true }) })) : full;
+    };
+    // (…and the trim: the same `talked` object — held, on, voice, unheard still reach the caller — told it is a slow line)
+    const trimClip: typeof trimClipOf = (p, o) => trimClipOf(p, slowHere && o.talked ? { ...o, talked: Object.assign(o.talked, { slow: true }) } : o);
+    if (slowAsked) {
+      const slowNote = slowSaid({ here: slowHere, register: slowRegister(tone), asked: heard ? heardSeconds(line) : clipSecondsFor(line), meter: heard ? heardSecondsOf(line) : meterSecondsOf(line), line, heard: !!heard });
+      lookNote(i, "slow", slowNote);
+      console.log(`[testmovie] shot ${i + 1}: a horror line ${slowNote}`);
+    }
     // LIGHT PROMPT — the SEED frame already carries the faces, room and staging, so the
     // prompt only drives the TALKING and tells Veo to HOLD the frame. Re-describing the
     // scene + both characters in text (scene.visual / STAGING / castBible) made Veo redraw
@@ -5123,6 +5516,10 @@ export async function generateTestMovie(opts: {
     //  line of its own beside it — clip-trim.ts → breathWhy; "" where the line above is right: nothing more is said.)
     const breathReal = breathHere ? breathWhy({ held: "held" in talked && talked.held === true, on: talked.on, two: !!turnB, gateOff: !voiceGateOn(), wholeTail: clipEndsOnChange(prompt), unheard: "unheard" in talked && talked.unheard === true }) : "";
     if (breathReal) console.log(`[testmovie] shot ${i + 1}: a horror line — more exactly than the line above: ${breathReal}`);
+    // (ROUND 15 · S6 — ACTED_SLOW_LINES: what the trim heard of a slow line — its words, their rate, its longest pause and what the
+    //  trim did with it — in one line, and on the shot's record: the next film's pace is measured the way the twelfth's was)
+    const paceSaid = slowHere && "pace" in talked ? slowPaceSaid(talked.pace, { pauseOn: slowPauseOn() }) : "";
+    if (paceSaid) { lookNote(i, "pace", paceSaid); console.log(`[testmovie] shot ${i + 1}: a slow line, as heard — ${paceSaid}`); }
     // A CREATURE'S LINES get its creature chain — the same one its voice-over goes through — laid over
     // this clip's own audio, in sync with the picture. Only on a shot where the creature is the ONE who
     // speaks: the chain is over the whole track, and a second speaker would be dragged through it too.
@@ -5243,15 +5640,102 @@ export async function generateTestMovie(opts: {
           console.error(`[testmovie] shot ${i + 1}: the sighting could not be taken again — the first take stays: ${e instanceof Error ? e.message.slice(0, 120) : e}`);
         }
       }
+      // ROUND 15 · S5 — THE SHOT AFTER A WORDLESS HOLD STARTS WHERE THE HOLD ENDED (acted-picture.ts → holdBackWhyNot, holdBackTimes,
+      // holdPresentAsk, holdFacesAsk, holdHandedOn, holdSaid; ACTED_HOLD_HANDON). The twelfth film ("The Pillow's Secret", 2026-12-05):
+      // shot 1, the two easing room nine's door open, was filmed walking to the bed and ended with VALENTINA's back to us — read NO
+      // above, and rightly not handed on; but what was handed on instead was the change picture drawn from the take's START, and
+      // shot 2 opened back at the door, JAMAL bent at the handle, and walked to the bed all over again: every fallback below is a
+      // picture from BEFORE the take. So a wordless hold whose last frame plainly lost a face — its next shot here, never the
+      // reveal, a sighting, one of them alone or a frame the maker approved — is looked back:
+      //   (1) its trimmed take read BACKWARD, a frame every 0.4 s in its last 1.5 s (whoSeen — the next shot's speaker-seen read of
+      //       the same frame is then a memo hit), the latest READ as both handed on and the take cut there: a real frame, the join
+      //       seamless (`continues`), and the place's latest still as any last frame of the two is;
+      //   (2) else — asked first whether both are still in the picture at all (one gone: never painted back in) — the same instant
+      //       drawn again, the whole body turned, the portraits as the faces and never the place's picture, kept only on a
+      //       POSITIVE both-read, and handed to the next shot alone: `twoLost` stays true (a redraw is never the place's still).
+      // What it decided: one line, and the shot's record under `hold`; a hold read as both, or not read, is noted too, so that the
+      // record says what every hold handed on. Off: none of it — `faced` stays "", and the hand-on below is as it was.
+      let faced = "";
+      if (holdHandOnOn() && !sighted) {
+        const lost = seen;
+        let holdNote = "";
+        if (lost?.both !== false) holdNote = holdSaid({ read: lost });
+        else {
+          const why = holdBackWhyNot({
+            own: !single && !overShoulder && prevFrameUrl === lastClipFrame, here: locKeyAt(i + 1) === locKeyAt(i), tr: transitionAt(i + 1),
+            reveal: horror && i + 1 === scenesArr.length - 1, alone: inSoloRun(i + 1) || !!scenesArr[i + 1].solo, approved: !!approvedFrames[i + 1],
+            sighting: sightOn && !!sightingOf({ moment: eventAt(i + 1), startedFrom: startedFrom(i + 1, transitionAt(i + 1)), speakers: [spkA, spkB], cast: thingCast, names: peopleNames, cartoon, approved: !!approvedFrames[i + 1] }),
+          });
+          if (why) holdNote = holdSaid({ read: lost, why });
+          else {
+            // (1) A REAL FRAME OF ITS OWN TAKE — never where the take ends on a picture it was held to, or on what it does to its place
+            const at = clips.length - 1;
+            const take = clips[at];
+            // (…but a hold that OPENS something is free, as above — it is never held to its picture — though its words still say
+            //  "By the end of the shot the door stands open": its tail is cut like any other. The twelfth film's own shot 1 is one;
+            //  the review of S5 found it skipped straight to the redraw, no real frame read.)
+            const noCut = endImage ? "it ends on a picture it was held to" : clipEndsOnChange(prompt) && placeChange?.now !== "open" ? "it ends on what it does to its place" : "";
+            const dur = noCut ? 0 : ffprobeDuration(take);
+            let back = 0;
+            let real: { at: number; off: number } | null = null;
+            let uncut: number | undefined;
+            for (const t of noCut ? [] : holdBackTimes(dur)) {
+              back++;
+              const frame = await holdFrame(take, t);
+              const read = frame ? await whoSeen(frame) : null;
+              if (read?.both !== true) continue;
+              const cut = await holdCut(take, t + HOLD_LAST_AT);
+              if (!cut) { uncut = t; break; }
+              clips[at] = cut;
+              prevFrameUrl = frame; lastClipFrame = frame; twoFrame = frame;
+              seen = read; kept = true;
+              real = { at: t, off: Math.max(0, dur - (t + HOLD_LAST_AT)) };
+              break;
+            }
+            if (real) holdNote = holdSaid({ read: lost, real });
+            else {
+              // (2) THE SAME INSTANT DRAWN AGAIN, BOTH FACES IN — a photographed pair with both portraits, both still in the picture
+              const photo = !drawn && !cartoon && !!spkA && !!spkB && !!faceFor(spkA) && !!faceFor(spkB) && !creatureNamed(spkA) && !creatureNamed(spkB);
+              let present: boolean | null | undefined;
+              let made: "faced" | "not both" | "none" | "not photographed" | undefined = photo ? undefined : "not photographed";
+              if (photo) {
+                present = holdPresentRead(await readWith(abs(prevFrameUrl), holdPresentAsk({ a: bibleFor(spkA), b: bibleFor(spkB) }), 8));
+                if (present === true) {
+                  // (named faceAsk, not ask: the story-picture pin counts the acted engine's own `fitStoryPrompt(ask)` Seedream asks — round 15)
+                  const faceAsk = holdFacesAsk({ a: spkA, b: spkB, sides: [spkA, spkB].map((n) => ({ name: n, side: sideFor(n) })), wears: { a: wornBy[nameKey(spkA)], b: wornBy[nameKey(spkB)] }, kept: stateNow(stateAt(i + 1)) });
+                  const faces = [abs(prevFrameUrl)!, faceFor(spkA)!, faceFor(spkB)!];
+                  let pic = "";
+                  await say(alive);
+                  for (const [model, input] of [
+                    ["google/nano-banana-pro", { prompt: faceAsk, image_input: faces, aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }],
+                    ["bytedance/seedream-4.5", { prompt: fitStoryPrompt(faceAsk), image_input: faces, aspect_ratio: aspect, size: "2K", max_images: 1 }],
+                  ] as Array<[string, Record<string, unknown>]>) {
+                    if (!faceAsk || pic) break;
+                    try {
+                      const got = await removeLetterbox(await persistRemote(await repRun(model, input, 180_000), "jpg"));
+                      pic = got ? (await clothedOrDropped(got, aspect)) || "" : "";
+                    } catch (e) { console.error(`[testmovie] shot ${i + 1}: the hold's last instant, both faces in, on ${model} did not come: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+                  }
+                  faced = holdHandedOn(pic, pic ? await whoSeen(pic) : null);
+                  made = faced ? "faced" : pic ? "not both" : "none";
+                }
+              }
+              holdNote = holdSaid({ read: lost, back, noCut, uncut, present, drawn: made });
+            }
+          }
+          console.log(`[testmovie] shot ${i + 1}: wordless — its last frame ${holdNote} (ACTED_HOLD_HANDON)`);
+        }
+        if (holdNote) lookNote(i, "hold", holdNote);
+      }
       if (!kept) {
         twoLost = true;
         const still = sighted ? sightings[i]?.url || "" : "";
-        const back = sighted
+        const back = faced || (sighted
           ? (still && bothSeen(await whoSeen(still)) ? still : "") || twoBefore || master.url
-          : (carryOn ? placeLeft(i + 1) || shownAt(i + 1) : "") || master.url;
+          : (carryOn ? placeLeft(i + 1) || shownAt(i + 1) : "") || master.url);
         prevFrameUrl = back; twoFrame = back;
       }
-      console.log(`[testmovie] shot ${i + 1}: ${sighted ? "the sighting" : "wordless"} — its last frame ${kept ? `still shows the two${holding ? ` and ${holding.who}` : ""}: the next shot grows out of it` : `lost ${seen?.both === false ? "one of the two" : holding?.who || "somebody"}: NOT handed on — the next shot starts from ${sighted && prevFrameUrl === sightings[i]?.url ? "the sighting's own still" : "the place's picture of the two"}`}`);
+      console.log(`[testmovie] shot ${i + 1}: ${sighted ? "the sighting" : "wordless"} — its last frame ${kept ? `still shows the two${holding ? ` and ${holding.who}` : ""}: the next shot grows out of it` : `lost ${seen?.both === false ? "one of the two" : holding?.who || "somebody"}: NOT handed on — the next shot starts from ${faced ? "the same instant, drawn again with both faces in (a straight cut — ACTED_HOLD_HANDON)" : sighted && prevFrameUrl === sightings[i]?.url ? "the sighting's own still" : "the place's picture of the two"}`}`);
     } else if (silent && !horror && !soloName && master?.url && prevFrameUrl && !(beat && beat !== "hold")) {
       let both = false;
       try {
@@ -5264,6 +5748,10 @@ export async function generateTestMovie(opts: {
       //  there, else its first picture: placeLeft, item 4)
       if (!both) { twoLost = true; prevFrameUrl = (carryOn && i + 1 < scenesArr.length ? placeLeft(i + 1) || shownAt(i + 1) : "") || master.url; }
     }
+    // (ROUND 15 · S4 — ACTED_RETURN_STATE: a last frame that lost one of the two — or a sighting's, kept apart — in a visit drawn as the
+    //  story left it, hands on THAT picture where the lines above fell back to the place's first — the twelfth film's patient back in
+    //  her bed. Off: nothing here.)
+    if ((twoLost || sightedAhead) && master?.url && prevFrameUrl === master.url && returnPicAt(i)) { prevFrameUrl = returnPicAt(i); if (twoFrame === master.url) twoFrame = prevFrameUrl; lookNote(i, "stateBack", "lost one of the two - the place as the story left it is handed on"); console.log(`[testmovie] shot ${i + 1}: …the place's picture handed on is the place as the story left it (drawn at shot ${(returnKept(i)?.at ?? i) + 1}), never its first (ACTED_RETURN_STATE)`); }
     // ROUND 14 — A SPOKEN SHOT OF THE TWO'S LAST FRAME IS LOOKED AT TOO (acted-picture.ts → handOnSeenOn, handOnRead; ACTED_HANDON_SEEN).
     // The eleventh film ("The Woman Who Wouldn't Blink", 2026-12-05): shot 10's take ended on JAMAL's back filling the frame,
     // VALENTINA's face hidden behind him. Unread, it was handed on as the frame of the two and kept as room nine's latest still:
@@ -5297,6 +5785,9 @@ export async function generateTestMovie(opts: {
         const handedOn = `${sure ? "the frame of the two before it" : "the place's own picture"}${also ? ` (${also})` : ""}`;
         lookNote(i, "handOn", `lost a face - ${handedOn} is handed on`);
         console.log(`[testmovie] shot ${i + 1}: spoken, the two — its last frame LOST a face: not what the next cut-in is drawn from, nor the place's latest still — ${handedOn} is handed on (a shot that carries straight on still grows out of the real last frame)`);
+        // (ROUND 15 · S4 — ACTED_RETURN_STATE: "the place's own picture", in a visit drawn as the story left it, is THAT picture — read
+        //  with both when it was kept — never the place's first, the twelfth film's patient back in her bed. Off: as the lines above.)
+        if (twoFrame === master.url && returnPicAt(i)) { twoFrame = returnPicAt(i); lookNote(i, "stateBack", "lost a face - the place as the story left it is handed on"); console.log(`[testmovie] shot ${i + 1}: …the place's own picture here is the place as the story left it (drawn at shot ${(returnKept(i)?.at ?? i) + 1}) — that is handed on (ACTED_RETURN_STATE)`); }
       } else {
         lookNote(i, "handOn", handed?.both === true ? "both seen" : "not read - handed on");
         console.log(`[testmovie] shot ${i + 1}: spoken, the two — its last frame ${handed?.both === true ? "still shows them both" : "could not be read"}: handed on`);
@@ -5311,6 +5802,18 @@ export async function generateTestMovie(opts: {
       placeLast[locKeyAt(i)] = { url: prevFrameUrl, at: i };
       await ckpt({ ckPlaceLast: JSON.stringify(placeLast) });
     }
+    // ROUND 15 · S2 — THE SOLO STRETCH'S SPOKEN SHOTS ARE LOOKED AT TOO (acted-picture.ts → takeFramesStretch; ACTED_TAKE_FRAMES). The
+    // twelfth film ("The Pillow's Secret", 2026-12-05): shot 10, VALENTINA alone at the empty bed, grinned into the lens through
+    // "…like nobody's even been lying here all night" and was never looked at — a line in the stretch is filmed as a single
+    // (soloSpoken) but hands its OWN last frame on, as a shot of the two does, so `single` is false again by here. It is looked at
+    // AS A SINGLE: the gate below is the single's (horror, spoken, photographed, one person speaking — never a loud or a light
+    // line, a creature's or one the scene's own words smile through), and on a grin it is taken ONCE more through the single's own
+    // retake — the same picture, length and end frame; its look-note rides in its prompt (playRules), the firm face takes the place
+    // of its held face, and (the repair) what its one alone was told — acted inward, or a call kept in the frame — is told again
+    // beside it (stretchAlone, at the retake); kept only on a clear NO — the frame it hands on then the kept take's (below). Its picture is not looked at here (a stretch's is drawn by its own
+    // path, never the single's). `single` is set back after the look. Off: `stretchTaken` is false — nothing runs for it.
+    const stretchTaken = takeFramesStretch({ on: takeFramesOn(), stretch: !!runSolo, spoken: soloSpoken, single, over: overShoulder });
+    if (stretchTaken) single = true;
     // ROUND 14 · S3 — THE TAKE IS LOOKED AT FOR A GRIN (acted-picture.ts → takeLookFor, takeLookSheets, TAKE_LOOK_ASK; ACTED_TAKE_LOOK).
     // The eleventh film ("The Woman Who Wouldn't Blink", 2026-12-05): shot 11, a single of JAMAL — "There's nothing in that corner,
     // there never was, I'll prove it to you right now." — grinned wide at 2.75–3.05 s from a serious still, told everything round
@@ -5327,6 +5830,36 @@ export async function generateTestMovie(opts: {
     const lookAs = single ? lookGate("single") : overShoulder ? lookGate("over") : "";
     if (lookAs) {
       const overHere = !single;
+      if (stretchTaken) console.log(`[testmovie] shot ${i + 1}: in the SOLO stretch — ${speaker}'s take is looked at for a grin as a single's is (${lookAs === "retake" ? "taken ONCE more on a grin, through the single's own retake" : "read and recorded only"}) — ACTED_TAKE_FRAMES`);
+      // (ROUND 15 · S2 — THE TAKE LOOK READS FRAMES, NOT SHEETS (acted-picture.ts → TAKE_FRAME_ASK, TAKE_FRAME_CUT, takeFramesSaid;
+      //  ACTED_TAKE_FRAMES). The twelfth film ("The Pillow's Secret", 2026-12-05): its reviewers found a toothy grin of about a second
+      //  in shot 4's RETAKE and a soft smile in shot 7 — both read NO on the sheets: six small faces to a picture are read leniently.
+      //  The same reader on ONE frame, whole, 1280 px wide, with the calibrated still ask read both YES and ten serious talking
+      //  frames NO (scratchpad r15/calib/TAKE-LOOK.md). So each time takeLookTimes gives — the same times, within the same length —
+      //  is cut as one frame (takeFrame) and read on its own by lookAt (Haiku, four tokens), in order, stopping at the FIRST YES;
+      //  an unclear answer is no verdict for that frame (null), and the frames together are read as the sheets were (takeLookRead).
+      //  A reader that gives no answer at all TAKE_FRAMES_DRY frames in a row is not asked again for that take: no read. What it
+      //  read: one line and the shot's record, `frames` — the verdict itself stays `grin`, below. Off: the sheets, as before.)
+      const framesRead: string[] = [];
+      const framesGrin = async (clip: string, dur: number): Promise<boolean | null> => {
+        const times = takeLookTimes(dur);
+        const reads: Array<boolean | null> = [];
+        let dry = 0;
+        for (const t of times) {
+          const frame = await takeFrame(clip, t);
+          const answer = frame ? await lookAt(abs(frame), TAKE_FRAME_ASK) : "";
+          const read = answer ? parseTakeLook(answer) : null;
+          reads.push(read);
+          if (read === true) break;
+          dry = frame && !answer.trim() ? dry + 1 : 0;
+          if (dry >= TAKE_FRAMES_DRY) break;
+        }
+        const said = takeFramesSaid(times, reads);
+        framesRead.push(`${framesRead.length ? "second take" : "take"}: ${said}`);
+        lookNote(i, "frames", framesRead.join(" · "));
+        console.log(`[testmovie] shot ${i + 1}: the ${framesRead.length > 1 ? "second " : ""}take's frames, each read on its own, whole at 1280 px — ${said}`);
+        return takeLookRead(reads);
+      };
       /** (a take's sheets, read: YES — somebody grins in a frame; NO — every sheet read a clear NO; null — no verdict) */
       const grinIn = async (clip: string): Promise<boolean | null> => {
         let dur = 0;
@@ -5338,6 +5871,8 @@ export async function generateTestMovie(opts: {
         //  for, is then never kept. About two takes in a hundred. By the picture's length the last frame asked is always one
         //  the take has, at 24 and at 30 frames a second — acted-picture.ts → takeLookWithin. Not measured: the container's.)
         try { dur = takeLookWithin(dur, streamSeconds(clip).video); } catch { /* the container's length, as before */ }
+        // (ROUND 15 · S2 — ACTED_TAKE_FRAMES: the same times, each frame read on its own, whole — framesGrin, above; off: the sheets)
+        if (takeFramesOn()) return framesGrin(clip, dur);
         const reads: Array<boolean | null> = [];
         for (const times of takeLookSheets(dur)) {
           const sheet = await takeSheet(clip, times, overHere);
@@ -5359,6 +5894,11 @@ export async function generateTestMovie(opts: {
           //  IS fear — the feel, or a fear word in the tone: firmAfraid; any other held line — a stern one, an angry one — "is
           //  serious and the face shows only that". The call below is left word for word: it now reaches this wrapper.)
           const firmDeliver: typeof firmDeliverOf = (o) => firmDeliverOf({ ...o, afraid: firmAfraid(shotFeeling, tone) });
+          // (ROUND 15 · S2 — THE REPAIR, the review of S2: a SOLO STRETCH shot taken again is told again what its one alone was told —
+          //  acted inward, or the call's way out and "stays inside the room, in the frame" (stretchAlone; acted-picture.ts →
+          //  takeFramesAlone): the firm face below replaces only the held face. The twelfth film's shot 10 would have been told "the
+          //  eyes fixed;" on nothing. Said in the rules the fitter keeps whole, so the pinned call below reaches it word for word.)
+          if (stretchTaken && stretchAlone) { playRules = { ...playRules, steady: `${playRules.steady} ${stretchAlone}` }; console.log(`[testmovie] shot ${i + 1}: the solo stretch's second take is told again what ${speaker} alone was told: ${stretchAlone.slice(0, 200)}`); }
           // (the prompt is FITTED again — never a sentence swapped inside the first: the firm words may be longer, and Kling reads 2,500)
           const firmFit = fitSpoken({ lead: opensOn, talk: soloTalk({ speaker, line, deliver: firmDeliver({ name: speaker, tone, eyes: faceEyes(absentOut(scene.visual), otherName, speaker, true) }) }), voiceDesc, spare: grammar.on && !!opensOn ? saidIsDone : "", ...playRules });
           const firmPrompt = firmFit.prompt;
@@ -5388,6 +5928,9 @@ export async function generateTestMovie(opts: {
             if (prevFrameUrl === firstFrame) prevFrameUrl = frameFirm;
             lastClipFrame = frameFirm;
             secondKept = true;
+            // (ROUND 15 · S2 — ACTED_TAKE_FRAMES: a SOLO STRETCH shot hands on its own last frame as a shot of the two does — `twoFrame`
+            //  too, which an insert, a close-up or a move later in the stretch is cut from: the kept take's, never the first's)
+            if (stretchTaken && twoFrame === firstFrame) twoFrame = frameFirm;
           }
         } catch (e) {
           secondGrin = undefined;
@@ -5398,6 +5941,8 @@ export async function generateTestMovie(opts: {
       lookNote(i, "grin", grinSaid);
       console.log(`[testmovie] shot ${i + 1}: the ${overHere ? "over-the-shoulder shot's" : "single's"} take, looked at for a grin — ${grinSaid}${grinNext === "retake" ? (secondKept ? " — taken twice: the SECOND take is kept" : ` — the FIRST take is kept: LOOK at ${speaker}'s mouth in this shot`) : firstGrin === true ? ` — LOOK at ${speaker}'s mouth in this shot` : ""}`);
     }
+    // (ROUND 15 · S2 — …the stretch shot looked at as a single is a stretch shot again: it handed its own frame on, above)
+    if (stretchTaken) single = false;
     // (the shot is FINISHED, and is never paid for again: its clip, the frame the next one grows out of, and what
     //  it was — in one write, so that a restart never finds a clip without its record)
     await ckpt({ ckClips: clips, ckLastStill: prevFrameUrl, ckShots: shotsKept() });

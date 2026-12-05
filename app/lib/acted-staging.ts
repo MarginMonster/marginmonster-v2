@@ -2357,16 +2357,41 @@ export function changePicture(o: { change: PlaceChange | null | undefined; sides
 const DEED_VERB = /\b(?:press(?:es)?|push(?:es)?|pulls?|lifts?|sets?|lays?|puts?|places?|drops?|picks? up|hands? (?:it|him|her|them|over|back|[A-Z][a-z]+)|holds? out|slides?|opens?|shuts?|closes?|folds?|unfolds?|pours?|unties|unknots|wraps?|unwraps?|takes?|gives?|tears?|lights?|hangs?|hooks?|tucks?|wipes?|stacks?|zips?|unzips?|locks?|unlocks?|snaps?|empties|fills?|cuts?|ties|untie|knots?|loosens?|tightens?|rolls? up|buttons?|unbuttons?|pockets?|lowers?|raises?|turns? (?:it|the|over)|spreads?|smooths?)\b/i;
 /** (a sound, a look, a walk — not something a hand finishes) */
 const NOT_A_DEED = /\b(?:knock(?:s|ing)?|footsteps?|a voice|whispers?|listens?|stares?|glances?|looks? (?:at|up|away|back|over)|watch(?:es)?|walks?|runs?|climbs?|hurr(?:y|ies)|strides?|paces?)\b/i;
+/* ═══════════ ROUND 15 — A DEED WORD USED AS A NOUN IS NOT A DEED (ACTED_DEED_NOUNS) ═══════════
+ * The twelfth film, "The Pillow's Secret" (2026-12-05): shot 6's words — "Valentina and Jamal walk together down the
+ * corridor, their footsteps echoing under the humming fluorescent lights" — were read as VALENTINA doing something, for
+ * "lights" is a deed word. The take was handed an END picture of the deed done, "the hand that did it still on it", and the
+ * only thing in the corridor for a hand to be on was its clock: a stranger's arm set a second clock on the sill, and the
+ * wall clock went (shots 6 to 9). A deed word with an article, a possessive or a describing word right before it is a
+ * thing, not something done: that one word is blanked in what deedOf READS — the word before it stays, so "Jamal turns the
+ * lights off" is still a deed — and the words handed on are the scene's own, unchanged. ACTED_DEED_NOUNS=off: as before. */
+export const deedNounsOn = (env?: Record<string, string | undefined>): boolean =>
+  ((env || (typeof process !== "undefined" && process.env ? process.env : {})).ACTED_DEED_NOUNS || "").trim().toLowerCase() !== "off";
+/** (the word before — kept — and the deed word used as a noun) */
+const DEED_NOUN = /\b(the|a|an|its|their|his|her|fluorescent|overhead|ceiling|string|street|neon|hallway|corridor|humming|flickering|buzzing|dim|bright|emergency|exit|warning|harsh|pale)\s+(?:lights|sets|hangs|stacks|locks|snaps|cuts|takes|turns|tears|fills)\b/gi;
+/** A scene's words with every deed word used as a noun blanked ("under the humming fluorescent   ."); the rest as it was. */
+export function deedNounsBlanked(words: string): string {
+  return String(words || "").replace(DEED_NOUN, (_all: string, before: string) => `${before} `);
+}
 /** THE DEED of a shot: its scene's own words, when they have one of the two do something with their hands. null: none. */
-export function deedOf(event: string | null | undefined, names: ReadonlyArray<string | null | undefined>): { words: string; by: string } | null {
+export function deedOf(event: string | null | undefined, names: ReadonlyArray<string | null | undefined>, /** (round 15) the switches — process.env when not given */ env?: Record<string, string | undefined>): { words: string; by: string } | null {
   const ev = clipEvent(event, 220);
-  if (!ev || !DEED_VERB.test(ev)) return null;
+  // (round 15 — ACTED_DEED_NOUNS: what is READ has its deed words used as nouns blanked; off: the words themselves, as before)
+  const read = ev && deedNounsOn(env) ? deedNounsBlanked(ev) : ev;
+  if (!read || !DEED_VERB.test(read)) return null;
   // (somebody of the two must be the one who does it: named in the words)
-  const by = names.map((n) => oneLine(n).split(/\s+/)[0]).filter(Boolean).find((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(ev)) || "";
+  const by = names.map((n) => oneLine(n).split(/\s+/)[0]).filter(Boolean).find((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(read)) || "";
   if (!by) return null;
   // (words that are ONLY a sound, a look or a walk are not a deed; a deed beside one still is)
-  if (NOT_A_DEED.test(ev) && !DEED_VERB.test(ev.replace(NOT_A_DEED, " "))) return null;
+  if (NOT_A_DEED.test(read) && !DEED_VERB.test(read.replace(NOT_A_DEED, " "))) return null;
   return { words: ev, by };
+}
+/** …and the words that turned a deed away (round 15 — for the engine's log line and the shot's record): the deed words used
+ *  as nouns, when the scene's words are a deed with ACTED_DEED_NOUNS off and none with it on; "" otherwise. Pure. */
+export function deedNounOf(event: string | null | undefined, names: ReadonlyArray<string | null | undefined>): string {
+  const ev = clipEvent(event, 220);
+  if (!ev || deedOf(event, names, {}) || !deedOf(event, names, { ACTED_DEED_NOUNS: "off" })) return "";
+  return [...ev.matchAll(DEED_NOUN)].map((m) => oneLine(m[0])).slice(0, 2).join(", ");
 }
 /** WHAT A THING IS MADE OF (2026-11-29). "The Hour She Named" was about a WOODEN practice sword, and every closer picture
  *  drew a real sheathed blade: a picture model draws the finest version of a noun unless it is told. The story's own words
@@ -3354,4 +3379,81 @@ export function outfitMode(v: unknown): OutfitMode | null {
 }
 export function dressesCast(mode: OutfitMode | null | undefined, ownWorld: boolean | undefined): boolean {
   return mode === "story" ? true : mode === "keep" ? false : !!ownWorld;
+}
+
+/* ═══════════ ROUND 15 · S3 — A SMILE THE PLACE'S OWN WORDS PUT IN IT (ACTED_PLACE_SMILE — acted-picture.ts → placeSmileFor) ═══════════
+ * The twelfth film, "The Pillow's Secret" (2026-12-05): its board drew the corridor with VALENTINA grinning (draw 1) and with
+ * both of them grinning (draw 3), and nothing looked. A place's picture is now looked at for a smile and drawn again on one —
+ * but never where the place's own words put a smile in the picture. smilesIn needs one of the two NAMED just before the smile
+ * word, and let through words that do: "Both nurses smile weakly at each other…", "…while the old patient at the end of the
+ * corridor smiles at them", "They share a tired smile…", "A little girl in a nightgown grins from the doorway behind Valentina
+ * and Jamal" (a creepy smile — common in horror, and not the film's thing). Each would read YES, buy two draws for nothing,
+ * and be told "nobody smiles" against its own scene. ANY smile word in the place's words turns the look off. "beams" (in
+ * faceNote's SMILE) is left out: a flashlight beams. Pure — the switch is the look's own. */
+export const SMILE_SAID = /\b(?:smil(?:e|es|ed|ing)|grin(?:s|ned|ning)?|smirk(?:s|ed|ing)?|laugh(?:s|ed|ing)?|chuckl(?:e|es|ed|ing)|giggl(?:e|es|ed|ing))\b/i;
+/** Do these words — a place's moment, its scene and whoever else is in it — have anybody smile, grin, smirk or laugh? */
+export const smileSaid = (t: string | null | undefined): boolean => SMILE_SAID.test(String(t || "").replace(/\s+/g, " "));
+
+/* ═══════════ ROUND 15 · S4 — A PLACE COME BACK TO IS AS THE STORY LEFT IT (ACTED_RETURN_STATE — acted-picture.ts → returnStateOn) ═══════════
+ * The twelfth film, "The Pillow's Secret" (2026-12-05): VALENTINA, alone in room nine, pulled back the blanket of bed nine and
+ * found it EMPTY (shot 10); JAMAL came in (shot 12) — and the film cut straight to the board's picture of room nine, the old
+ * patient lying in that bed. Nothing in the engine knew the bed was empty. WHETHER THE WORDS HAVE THE FIGURE GONE from a place
+ * the film comes back to is read here — TIGHTLY: a false hit takes somebody OUT of a picture (the review's skeptic ran the first
+ * reader — figureGoes and a bag of words — on eleven ordinary lines with the patient still in bed, and ten came back "gone"):
+ *   · an empty bed said AS SUCH — "an empty bed", "bed nine is (completely) empty", "the bed's empty", "the sheets … completely
+ *     empty", "the sheets are bare" — never another bed ("the empty bed next to hers", "the other bed is empty");
+ *   · or the figure, named in the clause, as the SUBJECT of a verb of leaving — "is gone", "is missing", "vanishes", "climbs
+ *     (slowly) out of bed", "leaves the room" — never a nurse's verb in a clause that names the bed ("steps to bed nine"), never
+ *     "has gone quiet", never with one of the two named between the figure and the verb ("watches Jamal leave the room");
+ * from the shot the place's picture was drawn from up to the shot that comes back; a shot in another place in between is skipped
+ * (the film comes back), and a later shot there whose words put the figure back in view — the return shot's OWN words too —
+ * means it is not gone. Pure: the engine's pixel gate (acted-picture.ts → returnStateFire) decides together with it. */
+/** an empty bed, said as such (a "sheets … completely empty" may run over commas — the twelfth film's "the sheets flat, cold,
+ *  and completely empty"; nothing else does) */
+export const RETURN_EMPTY_BED = /\b(?:empty|emptied|unoccupied|vacant|stripped)\s+(?:hospital\s+)?beds?\b|\bbeds?(?:\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+|[a-z])\b)?(?:['’]s|\s+(?:is|lies|stands|sits|now))?\s+(?:(?:completely|totally|still|now)\s+)?(?:empty|vacant|unoccupied)\b|\b(?:sheets?|mattress)\b[^.;!?]{0,50}?\b(?:completely|totally|utterly)\s+empty\b|\b(?:sheets?|mattress)\s+(?:is\s+|are\s+|lies\s+|lie\s+)?(?:empty|bare)\b/i;
+/** …never another bed than the figure's */
+export const RETURN_OTHER_BED = /\b(?:other|second|next|neighbou?ring|spare|far|another)\s+(?:empty\s+)?beds?\b|\bbeds?\s+(?:next\s+to|beside|across\s+from|opposite)\b/i;
+/** a verb of LEAVING (read in one clause; "is gone" only at the clause's end or before "from") — never "has gone quiet" */
+export const RETURN_LEAVES = /\b(?:is|has)\s+(?:now\s+)?gone(?=\s*$|\s+(?:from|now|again|already)\b)|\b(?:is|are)\s+(?:now\s+)?(?:missing|nowhere)\b|\bmissing\s+from\b|\b(?:vanish(?:es|ed)?|disappear(?:s|ed)?)\b|\b(?:climbs?|climbed|gets?|got|slips?|slipped|crawls?|crawled|rises?|rose)\s+(?:[a-z]+ly\s+)?out\s+of\s+(?:(?:the|her|his|their|its)\s+)?bed\b|\b(?:leaves?|left)\s+(?:(?:the|her|his|their|its)\s+)?(?:bed|room)\b|\bno\s+longer\s+in\s+(?:(?:the|her|his|their|its)\s+)?bed\b/i;
+/** (a clause: up to a mark, or before a word that starts another) */
+const RETURN_CLAUSE = /\s*[,;:.!?—–]\s*|\s+(?=(?:and|but|while|as|when|whereas|then|yet|until|before|after|so)\s)/i;
+/** Is the figure, named in the clause, the one who LEAVES in these words? Its last name-word before the verb, with neither of
+ *  `names` (the two) between it and the verb. */
+export function figureLeavesIn(words: string | null | undefined, figure: string | null | undefined, names: ReadonlyArray<string | null | undefined> = []): boolean {
+  const fig = oneLine(figure).toLowerCase();
+  if (!fig) return false;
+  const keys = [fig, ...new Set(fig.split(/[^\p{L}\p{N}]+/u).filter((k) => k && !FIGURE_NAME_STOP.has(k)))];
+  const tokens = names.map((n) => oneLine(n).split(/\s+/)[0]).filter(Boolean);
+  for (const clause of oneLine(words).split(RETURN_CLAUSE)) {
+    const m = RETURN_LEAVES.exec(clause);
+    if (!m) continue;
+    const before = clause.slice(0, m.index);
+    if (!figureNamedIn(before, fig)) continue;
+    const low = before.toLowerCase();
+    let end = -1;
+    for (const k of keys) for (const hit of low.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(k)}(?![\\p{L}\\p{N}])`, "gu"))) end = Math.max(end, (hit.index ?? 0) + hit[0].length);
+    const between = before.slice(Math.max(0, end));
+    if (tokens.some((t) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(t)}(?![\\p{L}\\p{N}])`, "iu").test(between))) continue;
+    return true;
+  }
+  return false;
+}
+/** WHEN THE FIGURE WENT: the last shot (in the place, after `from`, before `to`) whose words empty its bed or have it leave —
+ *  `bed`: a bed is in it (said empty, or the words or the figure's own name have one); `why`: which. null: not gone by `to`. */
+export type FigureGone = { at: number; words: string; bed: boolean; why: "bed" | "leaves" };
+export function figureGoneSince(o: { visuals: ReadonlyArray<string | null | undefined>; places: ReadonlyArray<string>; figure: string | null | undefined; from: number; to: number; names?: ReadonlyArray<string | null | undefined>; inView?: (words: string) => boolean }): FigureGone | null {
+  const fig = oneLine(o.figure);
+  if (!fig || o.from < 0 || o.to <= o.from || o.to >= o.places.length) return null;
+  let gone: FigureGone | null = null;
+  for (let j = o.from + 1; j <= o.to; j++) {
+    // (another place is skipped, never a stop: the film comes back)
+    if (o.places[j] !== o.places[o.to]) continue;
+    const v = oneLine(o.visuals[j]);
+    const bed = RETURN_EMPTY_BED.test(v) && !RETURN_OTHER_BED.test(v);
+    const leaves = !bed && figureLeavesIn(v, fig, o.names || []);
+    if (j < o.to && (bed || leaves)) { gone = { at: j, words: v, bed: bed || /\bbeds?\b/i.test(`${v} ${fig}`), why: bed ? "bed" : "leaves" }; continue; }
+    // (…and words that put it back in view — the shot that comes back too — mean it is not gone)
+    if (gone && !bed && o.inView?.(v)) gone = null;
+  }
+  return gone;
 }

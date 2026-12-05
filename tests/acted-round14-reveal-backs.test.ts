@@ -130,8 +130,13 @@ test("the engine · the base: each candidate kept only when both are seen in it,
   assert.ok(ENG.indexOf("const revealBase = abs(revealNow || shownAt(i) || master.url);") < towardOn && towardOn > 0 && firstTwo > towardOn && backsOn > firstTwo && input > backsOn, "in order");
   // switch off (or a reveal not seen from behind): `towardBase` IS `revealBase`, and the reads are inside the one `if` it opens
   const guard = ENG.slice(backsOn, input);
-  assert.equal(count(ENG, "towardBase = "), 3, "set to revealBase, then only inside the guard");
-  assert.equal(count(guard, "towardBase = "), 3);
+  // (raised on purpose by round 15 · S4 — ACTED_RETURN_STATE, the twelfth film "The Pillow's Secret": it was 3 and 3. The fourth is
+  //  the return state's own line after the guard — a base that fell to the place's FIRST picture is, in a visit drawn as the story
+  //  left it, that picture instead; "" with its switch off, so with both switches off `towardBase` is still `revealBase`. Pinned
+  //  in tests/acted-round15-return-state.test.ts.)
+  assert.equal(count(ENG, "towardBase = "), 4, "set to revealBase, then only inside the guard — and the return state's line after it");
+  assert.equal(count(guard, "towardBase = "), 4);
+  assert.equal(count(guard, "      if (towardOn && towardBase === abs(master.url) && returnPicAt(i)) {\n        towardBase = abs(returnPicAt(i))!;"), 1);
   assert.equal(count(ENG, "revealBacksOn()"), 1);
   // the candidates, in order: the place as the film left it, then as it now is — each through the engine's memoised whoSeen
   assert.ok(guard.includes("for (const [what, u] of [[\"the place as the film left it\", revealNow], [\"the place as it now is\", shownAt(i)]] as Array<[string, string]>) {\n          if (!u) continue;\n          if (bothSeen(await whoSeen(u))) { towardBase = abs(u); from = what; break; }\n          lost.push(what);\n        }\n        if (!from) towardBase = abs(master.url);"));

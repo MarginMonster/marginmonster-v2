@@ -1008,7 +1008,10 @@ test("the last shot of a horror film: the SAME place, the thing BARELY seen and 
   // (…and since the sixth film the ask is told it is the very next instant when it is drawn into the place AS THE FILM
   //  LEFT IT — fromNow, acted-grammar.ts → revealFromNow; with no such still it is the ask as before: tests/acted-continuity.test.ts)
   assert.ok(eng.includes("const nowOne = fromNow(revealPicture({ moment: eventAt(i), mood: tmpl.faceMood, sides: revealSides, creature: creatureRef, seen, outdoors, away, cloth, tent, state: placeNow, plain }));") && eng.includes("const askOne = nowOne.prompt;"));
-  assert.ok(eng.includes("const away = shownAt(i) ? thingFarAt(i) : placeFirst !== i && thingInMaster(placeFirst, false);"));
+  // (raised on purpose by round 15 · S4 — ACTED_RETURN_STATE, the twelfth film "The Pillow's Secret": it ended "…thingInMaster(placeFirst,
+  //  false);". A visit drawn as the story left it had the figure taken OUT of the place's picture, so it is never "already far off"
+  //  there; returnPicAt is "" with that switch off — `away` exactly as before. tests/acted-round15-return-state.test.ts.)
+  assert.ok(eng.includes("const away = shownAt(i) ? thingFarAt(i) : placeFirst !== i && thingInMaster(placeFirst, false) && !returnPicAt(i);"));
   assert.ok(eng.includes("const revealSides = [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) }));"));
   assert.ok(eng.includes("const revealNow = placeLeft(i);") && eng.includes("const revealBase = abs(revealNow || shownAt(i) || master.url);"));
   const pro = eng.indexOf("[\"google/nano-banana-pro\", { prompt: ask, image_input: [revealBase, ...(thingFace ? [thingFace] : [])], aspect_ratio: aspect, output_format: \"jpg\", resolution: \"2K\" }],");

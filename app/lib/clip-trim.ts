@@ -233,6 +233,45 @@ export function interiorCutFromWords(words: TimedWord[], measured: SilenceRun[],
   return { keep1, start2 };
 }
 
+/* ROUND 15 · S6 — THE BREATH BETWEEN A SLOW LINE'S SENTENCES IS KEPT (ACTED_SLOW_PAUSE). The twelfth film, "The Pillow's Secret"
+ * (2026-12-05), rushed every horror line at 4.2–4.7 words a second; a horror line is now told to leave a silent breath between its
+ * sentences (acted-slow.ts → slowTalk), and the calibration takes gave one of 1.6–2.2 s (scratchpad r15/calib/PACE-TAKES.md). The
+ * cut above takes any pause over PAUSE_MIN down to PAUSE_KEEP + LEAD_PAD — 0.34 s — so it would cut out the very silence the words
+ * asked for. Inside a slow line (the film hands the trim `talked.slow`) a pause up to SLOW_PAUSE_MOST stays whole, and a longer one
+ * is cut to SLOW_PAUSE_KEEP heard. Every other take is cut as before. ACTED_SLOW_PAUSE=off: a slow line's pause is cut as before. */
+/** THE SWITCH: ACTED_SLOW_PAUSE=off — a slow line's pause is cut as every other take's. */
+export const slowPauseOn = (env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {}): boolean => String(env.ACTED_SLOW_PAUSE || "").trim().toLowerCase() !== "off";
+/** Inside a slow line, a pause up to this long is the breath between its sentences: kept whole… */
+export const SLOW_PAUSE_MOST = 2.4;
+/** …and a longer one is cut to this much silence heard (not 0.34 s). */
+export const SLOW_PAUSE_KEEP = 1.2;
+/** A cut interiorCutFromWords (or the silence fallback) found, as a slow line keeps it: null — the pause stays whole (it is a breath
+ *  of SLOW_PAUSE_MOST or less); else the same pause cut to SLOW_PAUSE_KEEP heard (resuming where it did, LEAD_PAD before the next
+ *  word). The pause is read back off the cut: keep1 = its start + PAUSE_KEEP, start2 = its end − LEAD_PAD. */
+export function slowPauseCut(cut: { keep1: number; start2: number } | null): { keep1: number; start2: number } | null {
+  if (!cut) return null;
+  const pause = +(cut.start2 - cut.keep1 + PAUSE_KEEP + LEAD_PAD).toFixed(2);
+  if (pause <= SLOW_PAUSE_MOST) return null;
+  const keep1 = +(cut.keep1 - PAUSE_KEEP + SLOW_PAUSE_KEEP - LEAD_PAD).toFixed(2);
+  const start2 = cut.start2;
+  if (start2 - keep1 < 0.5) return null;
+  return { keep1, start2 };
+}
+/** HOW FAST A LINE WAS SAID, from its heard words: how many, from the first word's start to the last word's end, words a second
+ *  over that span, and the longest pause between two words. Null with fewer than two words. (ROUND 15 · S6 — logged for each slow
+ *  line, so the next film's pace is measured the way the twelfth's was.) */
+export function paceOf(words: ReadonlyArray<TimedWord> | null | undefined): { words: number; span: number; rate: number; gap: number } | null {
+  const w = (words || []).filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start).slice().sort((a, b) => a.start - b.start);
+  if (w.length < 2) return null;
+  let lastEnd = w[0].end, gap = 0;
+  for (let i = 1; i < w.length; i++) {
+    gap = Math.max(gap, w[i].start - lastEnd);
+    lastEnd = Math.max(lastEnd, w[i].end);
+  }
+  const span = lastEnd - w[0].start;
+  return { words: w.length, span: +span.toFixed(2), rate: span > 0 ? +(w.length / span).toFixed(2) : 0, gap: +Math.max(0, gap).toFixed(2) };
+}
+
 /** How far a word heard at time t in the raw clip moves once the plan is applied (it moves earlier by
  *  the cut head, or by what the sped-up lead-in saved). Words are all after the lead-in. */
 export function planShift(plan: TrimPlan): number {
