@@ -35,7 +35,7 @@ import { MV_DRAFT_KEY, draftScenes, packDraft, readDraft, type MvDraft } from ".
 import { FILM_HEROES, heroById, heroesFor } from "../lib/film-heroes";
 import { CAPTION_STYLES, captionStyleOf, entryName, namedIn, type CaptionStyle } from "../lib/narrated-core";
 import { DESIGNED_VOICES, LIVE_AVATARS, OUTFITS, STOCK_CHARACTERS, avatarImg, type Avatar } from "../lib/avatars";
-import { stockCut, stockLooks, stockSpin, type Spin } from "../lib/presenter-kits";
+import { customSpin, stockCut, stockLooks, stockSpin, type Spin } from "../lib/presenter-kits";
 import { CastFigure, CastHoverCard, CastIdCard, CAST_ID_CSS, castAgeText, castSentence, idCardOf, useCastPeek, type CastCardSource } from "../components/CastIdCard";
 import { SPIN_STAGE_CSS } from "../components/SpinStage";
 import { useModalA11y } from "../lib/use-modal-a11y";
@@ -250,10 +250,19 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       cut: stockCut(a.id, 0), spin: stockSpin(a.id, 0),
     };
   };
+  // THE SHOP'S OWN FACES STAND AS THEMSELVES (the owner, 2026-12-03, of a face of his own shown on a stock body in
+  // a hall: "it needs to cycle through avatars foreal when you change them"). A presenter the shop made has a kit of
+  // its own — the full-body turn its creation paid for — and a room's hall stands THAT figure, as it does the stock
+  // cast's. Read only: nothing is built or charged from here. `OWN_FIGURES=off` is the hall as it was.
+  const ownFigure = (c: (typeof custom)[number]): Spin | null => {
+    if (process.env.OWN_FIGURES === "off" || c.status !== "ready") return null;
+    const s = c.spins.find((x) => x.look === 0);
+    return s && s.state === "ready" ? customSpin(c.rowId, { n: s.frames, w: s.frameW, h: s.frameH, dir: s.dir }, 0, s.updatedAt.getTime()) : null;
+  };
   const roster = favouritesFirst([
-    ...custom.filter((c) => !!c.img && c.status !== "failed").map((c) => ({ id: c.id, name: c.name, img: c.img, custom: true, gender: c.gender === "f" ? "f" : "m", voiceId: c.voiceId || null, sing: !!c.voiceId && !isCharacterVoice(c.voiceId), kind: (c.kind || "person") as "person" | "cartoon" | "monster", look: (c.desc || "").slice(0, 220), card: null })),
-    ...LIVE_AVATARS.map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), custom: false, gender: a.gender, voiceId: stockVoice[a.id] || null, sing: builtInCanSing(a), kind: "person" as const, look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
-    ...STOCK_CHARACTERS.map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), custom: false, gender: a.gender, voiceId: stockVoice[a.id] || a.voiceId || null, sing: false, kind: (a.kind || "person") as "person" | "cartoon" | "monster", look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
+    ...custom.filter((c) => !!c.img && c.status !== "failed").map((c) => ({ id: c.id, name: c.name, img: c.img, figure: ownFigure(c), custom: true, gender: c.gender === "f" ? "f" : "m", voiceId: c.voiceId || null, sing: !!c.voiceId && !isCharacterVoice(c.voiceId), kind: (c.kind || "person") as "person" | "cartoon" | "monster", look: (c.desc || "").slice(0, 220), card: null })),
+    ...LIVE_AVATARS.map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), figure: null as Spin | null, custom: false, gender: a.gender, voiceId: stockVoice[a.id] || null, sing: builtInCanSing(a), kind: "person" as const, look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
+    ...STOCK_CHARACTERS.map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), figure: null as Spin | null, custom: false, gender: a.gender, voiceId: stockVoice[a.id] || a.voiceId || null, sing: false, kind: (a.kind || "person") as "person" | "cartoon" | "monster", look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
   ], favs).slice(0, 70);
   // NEXT EPISODE (film-series.ts): this shop's most recent finished STORY films — one per series, by its
   // latest episode — each with what its next episode is set up as. (Only this shop's own films.)
@@ -3322,7 +3331,7 @@ export default function FilmStudio() {
   }, [roomKey, roomPick, entered]); // eslint-disable-line react-hooks/exhaustive-deps
   const roomHero = phaseHero(room, roomPick);
   const roomSynced = !!room && !!roomHero && roomHero === heroId && !lyricOn && isStoryboard && !castDrawn;
-  const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: (r.card?.spin as RoomPickFace["spin"]) || null });
+  const roomFace = (r: RosterFace): RoomPickFace => ({ id: r.id, name: r.name, img: r.img, spin: ((r.card?.spin || r.figure) as RoomPickFace["spin"]) || null });
   /** a slot takes a face — the same face again steps out, as a second tap on it does in the Cast step; null = "We
    *  invent them": the one in that slot is un-picked */
   /* THE HALL'S OWN CAST (film-rooms.ts → HALL_LIT, hallStand, revolvePair; 2026-12-01 — the owner: "would it be better
