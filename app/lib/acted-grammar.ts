@@ -3964,18 +3964,31 @@ export function questionsAsked(caption: unknown): string {
 
 /* ---- WHAT THE WRITER IS TOLD OF IT ---- */
 
+/** (round 14) THE THINGS THE SCENES BEFORE THIS ONE SHOWED IN AN INSERT, read off the lines a scene is handed — shotAsSaid's "(no
+ *  line — insert: a folded note, now unfolded in a hand)", its reading and its "[SEEN: …]" left off */
+const insertsHanded = (said: ReadonlyArray<ReadonlyArray<string | null | undefined> | null | undefined> | null | undefined): string[] =>
+  (said || []).flatMap((lines) => (lines || []).map((l) => (/^\(no line — insert: ([\s\S]*?)(?:, reading [\d:.\-\/]+)?\)(?: \[SEEN: [\s\S]*\])?$/u.exec(one(l)) || [])[1] || "")).filter(Boolean);
 /** THE INSERTS A SCENE OWNS (a long horror film's scene — `what` its line of the plan — or a whole film written in one answer):
  *  the idea's time on a clock just before it happens, when it happens there; the idea's found thing close, the shot after it is
  *  found, when it is found there. "" when neither is this scene's — or the film is shorter than INSERTS_FROM_SHOTS. */
-export function insertsOwned(o: { idea: unknown; shots: number; what?: unknown; part?: boolean }): string {
+export function insertsOwned(o: { idea: unknown; shots: number; what?: unknown; part?: boolean; /** (round 14 — ACTED_NOTE_TOLD) ONE SCENE of a long film: the lines it is handed from the scenes before it, scene by scene (shotAsSaid) — a note one of them already shows in an insert is not "found in this scene" again */ said?: ReadonlyArray<ReadonlyArray<string | null | undefined> | null | undefined> | null; env?: Record<string, string | undefined> }): string {
   if (!(Number(o.shots) >= INSERTS_FROM_SHOTS)) return "";
   const t = ideaTime(o.idea), obj = ideaObject(o.idea);
   const w = one(o.what);
   const timeHere = !!t && (!o.part || happensIn(w, nightKey(t)));
   const objHere = !!obj && (!o.part || (FOUND_SAME[obj] || [obj]).some((x) => wordIn(w, x)));
+  // (ROUND 14 — the eleventh film, "The Woman Who Wouldn't Blink", 2026-12-05: its third scene's line of the plan only NAMED the
+  //  note, and so that scene was told "the note the idea names is found in this scene" — one scene after its insert, and against
+  //  noteStillUnread's "the scenes before this one found a note". A note, a letter or an envelope a handed line already shows in an
+  //  insert — read as the held check reads an insert of it: FOUND — is not found again. ACTED_NOTE_TOLD=off, or no lines handed:
+  //  as before. The review of it: the handed insert is a note only as noteUnread's own note-insert test reads one — a thing that
+  //  SAYS something (noteSaying), or one whose key word is note, letter, postcard or message — never by the idea's looser words
+  //  for it (FOUND_SAME: paper, page, slip): "a paper cup of coffee gone cold", "a sheet of paper on the desk" and "the open page
+  //  of the patient chart" had each counted as the note already shown, and the scene that FINDS it lost its insert.)
+  const shown = !!obj && !!o.part && !!noteNamed(`the ${obj}`) && noteToldOn(o.env) && insertsHanded(o.said).some((thing) => !!noteSaying(thing) || ["note", "letter", "postcard", "message"].includes(thingHead(thing)));
   const said: string[] = [];
   if (t && timeHere) said.push(`the idea's time, ${clockReads(t)}, comes in ${o.part ? "this scene" : "this film"}: just before it happens — or as it does — an "insert" of the clock shows it ("thing": the clock, "reads": "${clockReads(t)}")`);
-  if (obj && objHere) said.push(`the ${obj} the idea names is found ${o.part ? "in this scene" : "in this film"}: the shot right after it is found is an "insert" of it — the ${obj} itself, close (one hand may hold it), never anybody's face`);
+  if (obj && objHere && !shown) said.push(`the ${obj} the idea names is found ${o.part ? "in this scene" : "in this film"}: the shot right after it is found is an "insert" of it — the ${obj} itself, close (one hand may hold it), never anybody's face`);
   return said.length ? `THE INSERTS ${o.part ? "THIS SCENE OWES" : "THIS FILM OWES"} THE IDEA — ${said.join("; and ")}.` : "";
 }
 /** EVERY HOUR AGREES — said when the idea gives a time, or a number to a room or a bed. "" otherwise. */
@@ -4703,6 +4716,48 @@ export function placeLineShort<T extends { visual?: string | null; where?: strin
   return { scenes: out, changed };
 }
 
+/** THE SWITCH for a bed said twice (the eleventh film, "The Woman Who Wouldn't Blink", 2026-12-05): ACTED_BED_ONCE=off — every
+ *  VISUAL as it came. */
+export const bedOnceOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_BED_ONCE);
+/** (a bed's number, read WHOLE — "9", "nine", "twenty-one" — never the head of a longer one: "twenty one", "9-B", "9.5", "nine
+ *  hundred" are left as written, never cut open) */
+const BED_UNITS = NUMBER_WORDS.slice(1, 10).join("|");
+const BED_NO = `(?:\\d{1,3}|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-(?:${BED_UNITS}))?(?!\\s+(?:${BED_UNITS})(?![\\p{L}]))|${NUMBER_WORDS.slice(0, 20).join("|")})`;
+/** (round 14's review — nor a number that is the hour of a time or the first of several, each cut open before: "the bed in bed
+ *  9:30" → "the bed:30", "bed 9/10" → "the bed/10" (a ":" or a "/" straight after it — BED_IN_BED's own), "bed nine o'clock" →
+ *  "the bed o'clock" (either apostrophe), "bed 9, 10 and 11" → "the bed, 10 and 11", and so "bed 9 and 10", "bed nine or ten",
+ *  "bed 9–11", "bed 9 / 10". After a comma, "and" or "or" a FIGURE always is a second number; a number WORD only when it is
+ *  itself an item of the list — ", ten and eleven", never the prose of a VISUAL: ", one hand on the pillow", "and two nurses
+ *  beside it"; a dash only before a figure — "bed nine — its sheets flat" is prose) */
+const BED_NO_ALONE = `(?!\\s+o['’]?clock(?![\\p{L}]))(?!\\s*\\/)(?!\\s*[–—]\\s*\\d)(?!(?:\\s*,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or)\\s+)(?:\\d|(?:${NUMBER_WORDS.join("|")}|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-(?:${BED_UNITS}))?(?![\\p{L}\\p{N}'’-])(?=\\s*,|\\s+(?:and|or)(?![\\p{L}])|\\s*[.;:!?]|\\s*$)))`;
+/** (" in bed <number>" said straight after a bed's own noun phrase: "the empty bed in bed nine", "her narrow, unmade bed in bed
+ *  number nine" — never bare "bed nine", "the empty bed in room nine", an owner "bed nine's bay", "a bunk bed in bedroom nine") */
+const BED_IN_BED = new RegExp(`(?<![\\p{L}\\p{N}])((?:the|a|an|her|his|their|that|this)\\s+(?:[\\p{L}'’-]+,?\\s+){0,3}?bed)\\s+in\\s+bed\\s+(?:number\\s+)?${BED_NO}(?![\\p{L}\\p{N}'’:/-])(?!\\.\\d)(?!\\s+(?:hundred|thousand)(?![\\p{L}]))${BED_NO_ALONE}`, "giu");
+/** A BED IS SAID ONCE — the eleventh film ("The Woman Who Wouldn't Blink", 2026-12-05) had "the empty bed in bed nine" in seven
+ *  VISUALs, shots 6 to 12: the writer's own wording — no brief, no ask and no step of this file makes it — the bed glued to the
+ *  figure's name, "the old patient in bed nine"; written in scene 2 and handed on, word for word, as the picture scene 3's place
+ *  was drawn from (film-length.ts → partBrief's `seenAs`). In code, with no ask: " in bed <number>" straight after a bed's own
+ *  noun phrase is taken out of a shot's VISUAL — "…steps up to the bed in bed nine, its sheets thrown back" → "…steps up to the
+ *  bed, its sheets thrown back"; "the empty bed in bed nine" → "the empty bed" (never "bed nine", which still reads as the
+ *  figure's name, nor "her empty bed", which reads as the nurse's). Only a VISUAL: never a line, a WHERE, an insert's "thing" or
+ *  "reads", a cast entry — and the figure's own name has no bed before it. NOTHING at all in a film one of whose places is itself
+ *  NAMED "bed nine, …": there " in bed nine" is the place's name, and placeByWords reads it (`places`: the plan's places, for a
+ *  scene whose shots have no WHERE of their own yet). `changed`: the shots whose VISUAL changed (0-based). ACTED_BED_ONCE=off: as
+ *  they came, the same objects. */
+export function bedSaidOnce<T extends { visual?: string | null; where?: string | null }>(scenes: ReadonlyArray<T>, o: { places?: ReadonlyArray<string | null | undefined>; env?: Record<string, string | undefined> } = {}): { scenes: T[]; changed: number[] } {
+  const out = scenes.slice();
+  const changed: number[] = [];
+  if (!bedOnceOn(o.env)) return { scenes: out, changed };
+  if ([...(o.places || []), ...scenes.map((s) => s?.where)].some((w) => placeNamed(w).noun === "bed")) return { scenes: out, changed };
+  scenes.forEach((s, i) => {
+    const v = typeof s?.visual === "string" ? s.visual : "";
+    if (!v) return;
+    const now = v.replace(BED_IN_BED, "$1");
+    if (now !== v) { out[i] = { ...s, visual: now }; changed.push(i); }
+  });
+  return { scenes: out, changed };
+}
+
 /* ---- the people of a script, and who a clause is about ---- */
 
 /** the speaker of a shot, as its caption names them */
@@ -5355,6 +5410,12 @@ export const noteSoonOn = (env?: Record<string, string | undefined>): boolean =>
 /** How many spoken shots after a found note is shown its reading may wait (the ninth film read its note in the second: "Read it with
  *  me." / "It says stop checking the corner."). */
 export const NOTE_SOON = 2;
+/** THE SWITCH for a note left unread ACROSS TWO SCENES (round 14 — the eleventh film, "The Woman Who Wouldn't Blink", 2026-12-05:
+ *  thirteen shots written as three scenes, its note shown close in the LAST shot of scene 2, and scene 3 — another answer, told
+ *  nothing of it — read it in its third line): ACTED_NOTE_TOLD=off — the scene that begins with a note still unread is told
+ *  nothing, and insertsOwned says what it said, as before, byte for byte. Told only while the rule is HELD (noteReadOn, noteSoonOn):
+ *  noteUnread, noteStillUnread. */
+export const noteToldOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_NOTE_TOLD) && noteReadOn(env) && noteSoonOn(env);
 /** THE SWITCH for W11: ACTED_CALL_HEARD=off — no CALLED. */
 export const callHeardOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CALL_HEARD);
 /** THE SWITCH for the place's clock: ACTED_CLOCK_SAME=off — a place's picture is told nothing of its clock, as before. */
@@ -5507,6 +5568,104 @@ export function noteFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { 
   }
   const why = `the ${noun} found in shot ${at + 1}${close >= 0 && close !== at ? ` (shown close in shot ${close + 1})` : ""} is never read — no line says what it says${close >= 0 && one(s[close]?.reads) ? ", and its insert's words are never drawn legible" : ""}`;
   return [{ rule: "NOTE", shots: [j], why, ask: `· THE ${noun.toUpperCase()} IS NEVER READ — ${why}. What the film finds, the viewer must hear: REWRITE shot ${j + 1}'s line${who ? ` (${who}'s)` : ""} — the same speaker, about as long — so that it SAYS WHAT THE ${noun.toUpperCase()} SAYS, read out in a few plain words of the ${noun}'s own ("It says …"), the line's own moment kept around it. What it says comes from the idea and the story so far and sets up what follows — nobody new, no new threat. Its VISUAL stays as it is, and so does every insert.` }];
+}
+
+/** A NOTE THE SHOTS SO FAR FOUND AND NO LINE HAS YET READ OUT (round 14 — the eleventh film, "The Woman Who Wouldn't Blink",
+ *  2026-12-05: its note was shown close in shot 9, the LAST shot of its second scene, and the third scene — a separate answer,
+ *  handed "(no line — insert: a folded note, now unfolded in a hand)" and not a word that it was still unread — read it in its
+ *  third line). For the scene of a long film that BEGINS with it open. noteFaults' own reading of the script — the first insert of
+ *  a note, or a VISUAL whose hands find one; read by a line that says what it says, by an insert that reads, or taken away unread —
+ *  over EVERY shot given (a scene's last shot is not the film's), and crediting the line of the shot right before a note first seen
+ *  in an insert. `who`: the one who HAS it, taken as noteFaults takes it — the close-up's "solo", else the find's (a note first seen
+ *  in an insert: the shot before it), else the ONE of the film's people the find's VISUAL names; "" when that is nobody, or more
+ *  than one — never the find shot's speaker ("Omar pulls a folded note out of the drawer." / "MEI: What is that?" is Omar's) —
+ *  and "" too once a later VISUAL that names the note names ANOTHER of them: it may have changed hands ("Mei takes the note").
+ *  null: none found, read, taken away, or already NOTE_SOON spoken shots late (the held check's, then). ACTED_NOTE_TOLD=off: null. */
+export type NoteOpen = { noun: string; at: number; close: number; who: string; waited: number };
+export function noteUnread(s: ReadonlyArray<HeldScene | null | undefined>, o: { people?: ReadonlyArray<string | null | undefined>; env?: Record<string, string | undefined> } = {}): NoteOpen | null {
+  const n = s.length;
+  if (!noteToldOn(o.env) || !n) return null;
+  const isInsert = (i: number): boolean => insertShot(s[i]) && !!one(s[i]?.thing);
+  const noteInsert = (i: number): string => (isInsert(i) ? noteSaying(s[i]?.thing) || (["note", "letter", "postcard", "message"].includes(thingHead(s[i]?.thing)) ? thingHead(s[i]?.thing) : "") : "");
+  const noteFound = (i: number): string => (isInsert(i) ? "" : noteSaying(s[i]?.visual, { found: true }));
+  let at = -1, noun = "";
+  for (let i = 0; i < n && at < 0; i++) { const w = noteInsert(i) || noteFound(i); if (w) { at = i; noun = w; } }
+  if (at < 0) return null;
+  const spoken = (i: number): boolean => !!lineOfCaption(s[i]?.caption);
+  // (a note first seen in an insert: the line of the shot right before it may already have read it — said over the hands that
+  //  open it)
+  if (isInsert(at) && at > 0 && spoken(at - 1) && saysWhatItSays(s[at - 1]?.caption)) return null;
+  for (let i = at; i < n; i++) {
+    if (noteInsert(i) && readsOf(s[i]?.reads)) return null;
+    if (spoken(i) && saysWhatItSays(s[i]?.caption)) return null;
+    if (i > at && (NOTE_TAKEN.test(one(s[i]?.visual)) || NOTE_TAKEN.test(lineOfCaption(s[i]?.caption)))) return null;
+    if (NOTE_TAKEN_IT.test(one(s[i]?.visual)) && noteNamed(s[i]?.visual)) return null;
+  }
+  const close = (() => { for (let i = at; i < n; i++) if (noteInsert(i)) return i; return -1; })();
+  const from = close >= 0 ? close : at;
+  let waited = 0;
+  for (let i = from + 1; i < n; i++) if (spoken(i) && !isInsert(i)) waited++;
+  if (waited >= NOTE_SOON) return null;
+  // (who has it: a "solo" that is one of the film's own names, in the film's spelling — else the one name the find's words have)
+  const people = peopleOf(s, o.people);
+  const person = (v: unknown): string => people.find((p) => nameKey(p) === nameKey(v)) || "";
+  const find = isInsert(at) ? at - 1 : at;
+  const named = find >= 0 ? people.filter((p) => namedIn(p, one(s[find]?.visual))) : [];
+  const had = (close >= 0 ? person(s[close]?.solo) : "") || person(s[at]?.solo) || (find >= 0 ? person(s[find]?.solo) : "") || (named.length === 1 ? named[0] : "");
+  // (round 14's review — found by one and then TAKEN by the other: "Omar pulls a folded note out of the drawer." / "Mei takes the
+  //  note from his hand and unfolds it under the lamp." named OMAR, who no longer has it. A later VISUAL that names the note and
+  //  another of the film's people — taking it, handed it, come in beside it — and nobody is named: the sentence is told with no name)
+  const passed = !!had && s.some((x, i) => i > at && !!noteNamed(x?.visual) && people.some((p) => nameKey(p) !== nameKey(had) && namedIn(p, one(x?.visual))));
+  const who = passed ? "" : had;
+  return { noun, at, close, who, waited };
+}
+/** (round 14's review) a READING of it in a scene's line of the plan — "reads the note", "reads him the letter", "reads the one line
+ *  over her shoulder"; and, counted only in a line that names the note itself (m[1]), "reads it", "reads the single shaky line" */
+const NOTE_READ_BY = new RegExp(`(?<![\\p{L}])(?:reads?|reading)\\s+(?:(?:[\\p{L}'’-]+\\s+)?(?:the|that|this|her|his|their|a|an|[\\p{L}]+['’]s)\\s+(?:[\\p{L}\\p{N}'’-]+\\s+){0,2}?(?:${NOTE_NOUN})|(?:[\\p{L}\\p{N}'’-]+\\s+){0,6}?over\\s+(?:her|his|their|[\\p{L}]+['’]s)\\s+shoulders?|(it|(?:the|that|this|her|his|their|a|an|[\\p{L}]+['’]s)\\s+(?:[\\p{L}\\p{N}'’-]+\\s+){0,2}?(?:card|paper|page|writing|handwriting|words?|text|lines?)))(?![\\p{L}\\p{N}'’-])`, "giu");
+/** …and is it ANOTHER of the film's people who reads it there, not the one who has it? Two recorded plans of the nurse idea have
+ *  the one who comes in read it — "Jamal reaches Valentina in room nine and reads the note over her shoulder, …" (round 6b's
+ *  PILLOW), "JAMAL reads the note over VALENTINA's shoulder: it says the corner was never empty …" (round 6c's CORNER) — and that
+ *  scene was told both "as its line of the plan says" and "This scene's FIRST line — VALENTINA's, who has it — SAYS WHAT THE NOTE
+ *  SAYS". The reader: the name said straight before the verb ("VALENTINA reads", "asks VALENTINA to read"); else the first of the
+ *  film's people the verb's own clause names — never as an owner ("VALENTINA's hands shake as JAMAL leans in and reads") — else the
+ *  clause before's ("JAMAL comes in, reading"); and whoever reads "over VALENTINA's shoulder" is not VALENTINA. A reader these
+ *  words do not name (a bare "she reads it") is nobody else: the sentence stands as it was. */
+function noteReadByOther(what: unknown, holder: unknown, people: ReadonlyArray<string | null | undefined> | null | undefined): boolean {
+  const w = one(what), h = nameKey(holder);
+  if (!w || !h) return false;
+  if (new RegExp(`(?<![\\p{L}])(?:reads?|reading)\\s+(?:[\\p{L}\\p{N}'’-]+\\s+){0,6}?over\\s+${escRe(h)}['’]s\\s+shoulders?(?![\\p{L}])`, "iu").test(w)) return true;
+  const keys = [h, ...(people || []).map((p) => nameKey(p))].filter((k, i, a) => !!k && a.indexOf(k) === i);
+  if (keys.length < 2) return false;
+  // (which of them these words name first — never as an owner; and which is said last, straight before the verb)
+  const first = (text: string): string => keys.map((k) => ({ k, at: new RegExp(`(?<![\\p{L}\\p{N}])${escRe(k)}(?![\\p{L}\\p{N}]|['’]s(?![\\p{L}]))`, "iu").exec(text)?.index ?? -1 })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0]?.k || "";
+  const straight = (lead: string): string => keys.map((k) => ({ k, at: new RegExp(`(?<![\\p{L}\\p{N}])${escRe(k)}\\s+(?:(?:to|then|now|also|[\\p{L}]+ly)\\s+){0,2}$`, "iu").exec(lead)?.index ?? -1 })).filter((x) => x.at >= 0).sort((a, b) => b.at - a.at)[0]?.k || "";
+  const named = !!noteNamed(w);
+  for (const m of w.matchAll(NOTE_READ_BY)) {
+    if (m[1] && !named) continue;
+    const lead = w.slice(0, m.index ?? 0).split(/[.!?;:](?=\s)/).pop() || "";
+    let reader = straight(lead);
+    for (const clause of lead.split(",").reverse()) { if (reader) break; reader = first(clause); }
+    if (reader && reader !== h) return true;
+  }
+  return false;
+}
+/** …and what the scene that begins with it open is told — said LAST of its rules (withReview). `next`: the coming scene — its line
+ *  of the plan (`what`), the film's people, and `many` when more than two were chosen (a scene then has two OF them). NOTHING is
+ *  told when the plan takes the note away in the coming scene (NOTE_TAKEN, NOTE_TAKEN_IT — pocketed, hidden, burned: that is its
+ *  story), nor when the coming scene is the OTHER one's alone scene ("JAMAL ALONE: …" while VALENTINA has it: every line there is
+ *  JAMAL's). The one who has it is named only when known — and, with more than two people, only when the coming scene's line of
+ *  the plan names them; and never when that line has ANOTHER of the film's people read it ("JAMAL reads the note over VALENTINA's
+ *  shoulder" — noteReadByOther): else the sentence is told with no name. "" none. No quotation mark but its own example's. */
+export function noteStillUnread(u: NoteOpen | null | undefined, next: { what?: unknown; people?: ReadonlyArray<string | null | undefined>; many?: boolean } = {}): string {
+  if (!u) return "";
+  const w = one(next.what);
+  if (NOTE_TAKEN.test(w) || (NOTE_TAKEN_IT.test(w) && !!noteNamed(w))) return "";
+  const alone = soloSceneOf(w, [...(next.people || []), u.who]);
+  if (alone && nameKey(alone) !== nameKey(u.who)) return "";
+  const who = u.who && (!next.many || namedIn(u.who, w)) && !noteReadByOther(w, u.who, next.people) ? noQuotes(u.who) : "";
+  const N = u.noun.toUpperCase();
+  const a = /^[aeiou]/i.test(u.noun) ? "an" : "a";
+  return `THE ${N} IS STILL UNREAD — the scenes before this one found ${a} ${u.noun} (${u.close >= 0 ? `shown close in shot ${u.close + 1}` : `found in shot ${u.at + 1}`}) and no line has said what it says. This scene's FIRST line${who ? ` — ${who}'s, who has it —` : ""} SAYS WHAT THE ${N} SAYS: a few plain words of the ${u.noun}'s own, said as "It says …", inside a line of the usual length. Whatever else this scene opens on (somebody coming in) is in that shot's VISUAL; nothing else is said first, and no later line is the first to tell it. Its words are the plan's own, when the plan gives them in quotation marks; else they come from the idea and the story so far — nobody new, no new threat.`;
 }
 
 /* ---- W11 · A CALL NOBODY MADE ---- */

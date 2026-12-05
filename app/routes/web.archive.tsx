@@ -265,6 +265,23 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const operator = isAdminEmail(account.email);
   const lang = readUiLang(request);
 
+  // FOR THE OPERATOR ONLY: ?shots=<a film> answers with each shot's own record and nothing else — the still it was made
+  // from, the exact words its take was asked with, its length, and what the engine's reads decided for it (`look`:
+  // film-dialogue.server.ts → shotLooks) — so a film that came out wrong can be diagnosed from what it was really told,
+  // without the server's log. (The eleventh film, 2026-12-05: four faults were traced from prompts REBUILT by hand because
+  // the real ones could not be read.) This shop's own film only; anyone else asking gets the Archive as ever.
+  const shotsOf = new URL(request.url).searchParams.get("shots");
+  if (shotsOf && operator) {
+    const film = await db.asset.findFirst({ where: { id: shotsOf.slice(0, 64), shopId: shop.id }, select: { id: true, title: true, metaJson: true } });
+    let shots: unknown = null;
+    try {
+      const m = JSON.parse(film?.metaJson || "{}");
+      if (Array.isArray(m.shots)) shots = m.shots.slice(0, 80).map((s: Record<string, unknown>, k: number) => ({ n: k + 1, url: s?.url ?? null, caption: s?.caption ?? null, seed: s?.seed ?? null, prompt: s?.prompt ?? null, dur: s?.dur ?? null, chained: s?.chained ?? null, look: s?.look ?? null }));
+    } catch { shots = null; }
+    // (typed as nothing, so the page's own data keeps its one shape)
+    return json({ shotsOf: film?.id || null, title: film?.title || null, shots }) as never;
+  }
+
   // FOR THE OPERATOR ONLY: ?timing=<a piece> answers with what that piece's narration timing was made
   // from (narrated-core → timingRecord) and nothing else — so a caption that came up wrong on the server
   // can be worked out again on a desk, word for word. Anyone else asking gets the Archive as ever.

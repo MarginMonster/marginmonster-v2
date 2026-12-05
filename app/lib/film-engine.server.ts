@@ -87,12 +87,19 @@ import { openingHold } from "./acted-grammar";
 // (ACTED_EVERY_GENRE), the film as long as was asked (ACTED_COUNT_HELD), a place said by its name (ACTED_PLACE_SHORT), an act set
 // where its words put the two (ACTED_PLAN_PLACE) — and a WHERE cut whole (film-length.ts → whereCut, ACTED_WHERE_WORDS)
 import { everyGenreOn, placeLineShort, planPlaceByWords } from "./acted-grammar";
+// ROUND 14 (acted-grammar.ts → bedSaidOnce; ACTED_BED_ONCE=off: every VISUAL as written): the eleventh film, "The Woman Who Wouldn't
+// Blink" (2026-12-05), had "the empty bed in bed nine" in seven shots — a bed is said once, in code, with no ask
+import { bedSaidOnce } from "./acted-grammar";
 // (…and round 6b's free place-by-words fix for every acted genre, not horror's alone — the repair of round 6c; the log says only
 //  what each switch checked)
 import { absentUnnamedOn, countHeldOn, exitSeenOn, placeByWords, placeWordsOn, positionsHeldOn, propsHeldOn } from "./acted-grammar";
 // ROUND 11 (acted-grammar.ts → noteFaults, calledFaults — inside heldFaults' `every`, each behind its own switch): a note the film
 // finds is read (ACTED_NOTE_READ), and a line never answers a call nobody made (ACTED_CALL_HEARD) — the log says what was checked
 import { callHeardOn, noteReadOn } from "./acted-grammar";
+// ROUND 14 (acted-grammar.ts → noteUnread, noteStillUnread — ACTED_NOTE_TOLD): the scene of a long film that BEGINS with a found
+// note nobody has read out is told so, last of its rules — its FIRST line reads it. The eleventh film, "The Woman Who Wouldn't
+// Blink" (2026-12-05): its note was shown close in the last shot of scene 2, and scene 3, another answer, read it in its third line
+import { noteStillUnread, noteUnread } from "./acted-grammar";
 // ROUND 13 — 1b: a horror script's stock actor is not written as the joker (castPlain — ACTED_CAST_PLAIN); the roster's own looks
 import { castPlain } from "./acted-grammar";
 import { AVATARS } from "./avatars";
@@ -1241,7 +1248,9 @@ export async function previewFilmTreatment(opts: {
     //  its found thing close — every hour agreeing with the idea's, and a line never saying the opposite of its picture. Each scene
     //  of a long film, and a film written in one answer; never the plan. ACTED_SCRIPT_TRUTH=off: nothing.)
     //  (…a HORROR film's only — round 5's repair: a thriller, a comedy, a drama were told its rules too)
-    const truthSaid = (p: PartOf | null): string[] => (horrorFilm && grammar.beats && scriptTruthOn() ? [insertsOwned({ idea: topic, shots: filmShots, ...(p ? { what: p.plan.parts[p.index]?.what, part: true } : {}) }), hoursAgree(topic), LINE_NEVER_DENIES] : []);
+    //  (ROUND 14 — a scene is handed the lines of the scenes before it, `said`: a note one of them already shows in an insert is not
+    //   "found in this scene" again — the eleventh film's scene 3. insertsOwned's `said`; ACTED_NOTE_TOLD=off: as before)
+    const truthSaid = (p: PartOf | null): string[] => (horrorFilm && grammar.beats && scriptTruthOn() ? [insertsOwned({ idea: topic, shots: filmShots, ...(p ? { what: p.plan.parts[p.index]?.what, part: true, said: p.said } : {}) }), hoursAgree(topic), LINE_NEVER_DENIES] : []);
     if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", ownFigure && figureNameOn() ? FIGURE_ONE_NAME : "", horrorFilm && grammar.beats && ownFigure ? PLAN_FIGURE_SEEN : "", horrorFilm && grammar.beats ? ENDS_PLAN : ""] });
     if (part) {
       const two = part.plan.cast.slice(0, 2).map((e) => (e.split(/[,:—–(]/)[0] || "").trim());
@@ -1448,10 +1457,19 @@ export async function previewFilmTreatment(opts: {
         : "";
       // (…and it is handed EVERY line the parts before it wrote, not a summary of them: film-length.ts → partBrief)
       const ask = promptFor(n, cams, { plan: planned, index: j, said: spans.map(([a, b]) => all.slice(a, b).map((s) => (shotsHanded ? shotAsSaid(s, planFigure) : s.caption || "")).filter(Boolean)), ...(first ? { seenAs: first.visual } : {}), ...(threatHere ? { threat: threatHere } : {}), ...(endsHere ? { setUp: setUpOf(all, planFigure) } : {}), ...(threatAway ? { away: threatAway } : {}) });
+      // (ROUND 14 — A NOTE THE SCENES BEFORE THIS ONE FOUND AND NOBODY HAS READ OUT: the eleventh film's note was shown close in the
+      //  last shot of scene 2, and scene 3 — this loop's next answer — was handed its insert and not a word that it was still
+      //  unread; it read it in its third line. That scene is told so, LAST of its rules: its FIRST line reads it out. The one who
+      //  has it is named as the held check names them; nothing is told in the OTHER one's alone scene, nor when this scene's line
+      //  of the plan takes the note away: acted-grammar.ts → noteUnread, noteStillUnread. ACTED_NOTE_TOLD=off: `ask` as it was.)
+      const noteCast = [...grammarPeople, ...planned.cast.slice(0, 2).map((e) => entryName(e))];
+      const noteOpen = shotsHanded && j > 0 ? noteStillUnread(noteUnread(all, { people: noteCast }), { what: planned.parts[j]?.what, people: noteCast, many: grammarPeople.length > 2 }) : "";
+      const askNote = noteOpen ? withReview(ask, `${noteOpen}\n`) : ask;
+      if (noteOpen) console.log(`[film] told — scene ${j + 1} begins with a found note nobody has read out: its first line is asked to say what it says`);
       let got: FilmScene[] = [];
       for (let go = 0; go < 2 && got.length < n; go++) {
         try {
-          const t = await down((extra) => write(`${ask}${extra}${go ? `\nIMPORTANT: your last answer had ${got.length} ${narrated ? "scenes" : "shots"}. Return EXACTLY ${n} — count them before you answer.` : ""}`));
+          const t = await down((extra) => write(`${askNote}${extra}${go ? `\nIMPORTANT: your last answer had ${got.length} ${narrated ? "scenes" : "shots"}. Return EXACTLY ${n} — count them before you answer.` : ""}`));
           const came = (t.scenes || []).filter((s) => s && s.visual).slice(0, n);
           if (came.length > got.length) got = came;
           await alive();
@@ -1465,6 +1483,11 @@ export async function previewFilmTreatment(opts: {
       if (got.length < n) shortParts.push({ part: j, k: n - got.length });
       spans.push([all.length, all.length + got.length]);
       seenAs.push(...cams.slice(0, got.length));
+      // (ROUND 14 — A BED IS SAID ONCE, scene by scene: the eleventh film's scene 2 wrote "the bed in bed nine", and the next scene
+      //  was handed those words as the picture its place was drawn from — `first`, above — and wrote them three times more. Cleaned
+      //  here, before they are handed on: acted-grammar.ts → bedSaidOnce, told the plan's places, since these shots get their WHERE
+      //  only in the line below. ACTED_BED_ONCE=off: as written.)
+      if (acted && grammar.beats) { const bed = bedSaidOnce(got, { places: planned.parts.map((p) => p.where) }); if (bed.changed.length) got = bed.scenes; }
       // (an acted scene is in the ONE place its plan gave it — the same words every time the film is there, so
       //  that it is the same picture: other words are read as another place)
       all.push(...got.map((s) => (narrated ? s : { ...s, where: planned.parts[j].where })));
@@ -1602,6 +1625,11 @@ export async function previewFilmTreatment(opts: {
   if (acted && grammar.beats) {
     const p = placeLineShort(list);
     if (p.changed.length) { list = p.scenes; console.log(`[film] place — shot${p.changed.length > 1 ? "s" : ""} ${p.changed.map((i) => i + 1).join(", ")}: the whole line of ${p.changed.length > 1 ? "their" : "its"} place was in the picture's words — now its name`); }
+    // ROUND 14 — A BED IS SAID ONCE (acted-grammar.ts → bedSaidOnce; ACTED_BED_ONCE=off: as written): the eleventh film, "The Woman
+    // Who Wouldn't Blink" (2026-12-05), had "the empty bed in bed nine" in seven shots — "the empty bed". In code, before the script
+    // is held: a film written in one answer is cleaned here first (one written scene by scene, each scene as it came — above).
+    const bed = bedSaidOnce(list);
+    if (bed.changed.length) { list = bed.scenes; console.log(`[film] bed — shot${bed.changed.length > 1 ? "s" : ""} ${bed.changed.map((i) => i + 1).join(", ")}: a bed said twice ("the bed in bed nine") — now once`); }
   }
   // ROUND 6c — EVERY ACTED GENRE IS HELD (acted-grammar.ts → everyGenreOn; ACTED_EVERY_GENRE=off: horror only, as before). The
   // Comedy room's best man had his friend arrive twice and leave unseen; the Drama room asked for 13 shots and got 11 — and nothing
@@ -1765,6 +1793,9 @@ export async function previewFilmTreatment(opts: {
     if (grammar.beats) {
       const p = placeLineShort(list);
       if (p.changed.length) { list = p.scenes; console.log(`[film] place — shot${p.changed.length > 1 ? "s" : ""} ${p.changed.map((i) => i + 1).join(", ")} (as rewritten): the whole line of ${p.changed.length > 1 ? "their" : "its"} place was in the picture's words — now its name`); }
+      // (ROUND 14: …and a bed said twice again by the rewrite — bedSaidOnce, as before the hold)
+      const bed = bedSaidOnce(list);
+      if (bed.changed.length) { list = bed.scenes; console.log(`[film] bed — shot${bed.changed.length > 1 ? "s" : ""} ${bed.changed.map((i) => i + 1).join(", ")} (as rewritten): a bed said twice ("the bed in bed nine") — now once`); }
     }
     // (the repair of round 6c: …and set where its words put them, on the script as the hold left it — as horror's truthFixed does)
     if (everyHeld && list.length >= 3) list = placedEvery(list, " (as rewritten)");
