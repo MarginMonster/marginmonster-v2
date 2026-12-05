@@ -88,7 +88,8 @@ test("1 · ACTED_SIGHT_POSE + ACTED_SIGHT_EYES: the ask says how she is, WHO the
   assert.deepEqual(off, { opts: {}, pose: null, bust: false, behind: false, eyes: "off" });
   assert.equal(sightingPicture({ ...base, ...off.opts }), old);
   for (const door of ["", "left"] as const) {
-    const on = sightAsk({ words: s.words, who: s.who, entry: s.entry, spoken: true, refKind: "figure", drawnPortrait: true, doorSide: door, env: ON });
+    // (round 13's ACTED_SIGHT_GAZE off: round 12's own eyes words — the new ones are held in tests/acted-round13-gaze.test.ts)
+    const on = sightAsk({ words: s.words, who: s.who, entry: s.entry, spoken: true, refKind: "figure", drawnPortrait: true, doorSide: door, env: { ...ON, ACTED_SIGHT_GAZE: "off" } });
     assert.equal(on.bust, true, "her drawn portrait → its head and shoulders");
     assert.equal(on.eyes, "on");
     const ask = sightingPicture({ ...base, ...on.opts });
@@ -155,14 +156,16 @@ test("1 · the bust is only ever a portrait this film DREW of its figure; =behin
 /* ═════ 2 · ALONE, SHE ACTS INWARD ═════ */
 
 test("2 · ACTED_SOLO_INWARD: alone, one positive sentence — said low, to nobody, the eyes on what she found; never a call, never the bad faces named", () => {
-  const six = soloInward({ name: "VALENTINA", words: NINTH[5].visual, line: "She was right here at midnight. I watched her. She never gets up on her own.", callers: ["JAMAL", FIGURE], horror: true, smile: false });
+  // (round 13's ACTED_SOLO_HANDS off: round 12's own sentence — the new one is held in tests/acted-round13-alone.test.ts)
+  const R12 = { ACTED_SOLO_HANDS: "off" };
+  const six = soloInward({ name: "VALENTINA", words: NINTH[5].visual, line: "She was right here at midnight. I watched her. She never gets up on her own.", callers: ["JAMAL", FIGURE], horror: true, smile: false, env: R12 });
   // (the repair: said aloud, quiet but clear — never pulled toward a whisper; the lips close between the SENTENCES, a blink, a swallow)
   assert.equal(six, "VALENTINA is alone and says it aloud to nobody — quiet but clear, every word heard — the eyes on bed nine's sheets thrown back and empty, never to the camera, no hand held out to anybody. The brows stay drawn together, the lips close between the sentences — a blink, a swallow — and the corners of the mouth stay level.");
   for (const bad of ["smirk", "laugh", "gasp", "gaping", "scream", "grin"]) assert.ok(!six.includes(bad), bad);
   // shot 8: its feeling allowed a smile ("half-amused") — in a horror film, alone, it does not
   const f8 = feelingOf({ feel: NINTH[7].feel });
   assert.equal(f8.smile, true);
-  assert.match(soloInward({ name: "VALENTINA", words: NINTH[7].visual, line: "What is this? Why would she leave something under here for anyone to find?", callers: ["JAMAL"], horror: true, smile: f8.smile }), /the eyes on the folded note,/);
+  assert.match(soloInward({ name: "VALENTINA", words: NINTH[7].visual, line: "What is this? Why would she leave something under here for anyone to find?", callers: ["JAMAL"], horror: true, smile: f8.smile, env: R12 }), /the eyes on the folded note,/);
   assert.equal(heldClip("VALENTINA", { ...f8, smile: false }, { noSmileSaid: true, inward: true }), "VALENTINA's face is UNDERPLAYED (unnerved): in the eyes and the set of the mouth — never blank.");
   const fear = heldClip("VALENTINA", feelingOf({ feel: "shocked, trying to stay calm" }), { noSmileSaid: true, inward: true });
   // (the repair: never "the breath held" beside a spoken line — the cue for the gasp)

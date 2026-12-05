@@ -159,7 +159,9 @@ test("R6 · V4–V6 · V9 · alone: a horror film's only, never loud or called o
   // …but a line about somebody is no call
   assert.notEqual(soloInward({ ...nine, words: "Valentina stares at the empty bed.", line: "Someone was here. Someone took her.", tone: "low, shaken", horror: true }), "");
   // said aloud, quiet but clear; the lips close between the sentences; no breath held; never "the whole shot"
-  const six = soloInward({ ...nine, words: "Valentina steps into room nine and stops short, staring at bed nine's sheets thrown back and empty.", line: "She was right here at midnight. I watched her. She never gets up on her own.", tone: "unsettled, low", horror: true });
+  // (round 13's ACTED_SOLO_HANDS off: round 12's own sentence — the new one is held in tests/acted-round13-alone.test.ts)
+  const R12 = { ACTED_SOLO_HANDS: "off" };
+  const six = soloInward({ ...nine, words: "Valentina steps into room nine and stops short, staring at bed nine's sheets thrown back and empty.", line: "She was right here at midnight. I watched her. She never gets up on her own.", tone: "unsettled, low", horror: true, env: R12 });
   assert.ok(six.includes("says it aloud to nobody — quiet but clear, every word heard —") && six.includes("the lips close between the sentences — a blink, a swallow —"), six);
   for (const no of ["low and inward", "between the words", "the whole shot", "whisper"]) assert.ok(!six.includes(no), no);
   assert.ok(!heldClip("VALENTINA", feelingOf({ feel: "shocked" }), { noSmileSaid: true, inward: true }).includes("breath"));
@@ -168,7 +170,7 @@ test("R6 · V4–V6 · V9 · alone: a horror film's only, never loud or called o
   assert.equal(inwardEyes("Valentina steps into room nine and finds the bed flat and empty."), "the bed");
   assert.equal(inwardEyes("Valentina stares at bed nine's sheets thrown back and empty."), "bed nine's sheets thrown back and empty");
   assert.equal(inwardFixture("Valentina stares at the flat, cold blanket where a body should be."), "the bed", "a bed's own blanket is the bed");
-  assert.match(soloInward({ ...nine, words: "Valentina waits in room nine.", line: "She never gets up on her own.", horror: true }), /the eyes on something in the room,/);
+  assert.match(soloInward({ ...nine, words: "Valentina waits in room nine.", line: "She never gets up on her own.", horror: true, env: R12 }), /the eyes on something in the room,/);
 });
 
 test("V8 · R10 · the stretch's picture is never told its arrival; arrivalOut leaves no dangling words", () => {

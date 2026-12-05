@@ -15,6 +15,8 @@ import {
   parsePropLook, propLookAsk, propLookOn, propNote, revealFacing, revealSpot, revealTowardOn, revealTowardPicture, revealTowardRefs, sameWord, strayTailCut,
   towardClipNotes, voiceGate, voiceGateOn, voicedRuns, wordKey, wordMaxSeconds,
 } from "../app/lib/acted-picture.ts";
+// (ROUND 13 — the tenth film's stray "What?": ACTED_STRAY_VOICE, at the end of this file)
+import { STRAY_VOICE, strayVoiceOn, talksOn, voiceAfterLine, voiceAfterLineRun } from "../app/lib/acted-picture.ts";
 
 const read = (p: string) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const nums = (s: string) => s.split(",").map(Number);
@@ -223,4 +225,94 @@ test("D · a frightened face never grins: said where the feeling may not smile, 
   assert.equal(noGrinFor({ on: false, speaker: "JAMAL", horror: true }), "");
   assert.ok(NO_GRIN.length < 120 && NO_GRIN.length < KLING_PROMPT_MAX);
   assert.ok(!/["“”]/.test(NO_GRIN));
+});
+
+/* ═════ ROUND 13 · 4 — A VOICE AFTER THE LINE, IN THE SPEAKER'S OWN PITCH (ACTED_STRAY_VOICE) ═════
+ * The tenth film's shot 8 (film 34.40–40.48 s; scratchpad tenth-film/diag/stray.md): "What?" in her own voice at 39.00–39.25 s,
+ * −10 dB peak, 1.1 s after "…the sheets haven't even moved." — the take's own reaction to the pillow lifting by itself. WhisperX
+ * wrote no word for it, talksOn said no, and the gate never ran. tests/fixtures/tenth-shot8.pcm is that shot's sound off the film
+ * (16 kHz mono, 16-bit); the line's word times are where it was heard (35.08–37.98 s, "moved." from 37.22 s). */
+const R = 16000;
+/** 16-bit mono at R: parts that are a harmonic voice (`harm`) or a pure tone, over a faint noise floor; `hz2`: the pitch glides
+ *  from hz to hz2 over the part (a voice moves — the repair) */
+function sound(parts: Array<{ from: number; to: number; hz: number; hz2?: number; harm: boolean; amp: number }>, dur: number): Buffer {
+  const n = Math.round(dur * R), b = Buffer.alloc(n * 2);
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff - 0.5; };
+  for (let i = 0; i < n; i++) {
+    const t = i / R;
+    let v = 0.0005 * rnd();
+    for (const p of parts) if (t >= p.from && t < p.to) {
+      // (the phase of a linear glide: 2π(hz·τ + (hz2 − hz)·τ²/2D), τ from the part's start)
+      const tau = t - p.from, D = p.to - p.from;
+      const ph = 2 * Math.PI * (p.hz2 ? p.hz * tau + ((p.hz2 - p.hz) * tau * tau) / (2 * D) : p.hz * t);
+      if (p.harm) for (let h = 1; h <= 5; h++) v += (p.amp / h) * Math.sin(ph * h);
+      else v += p.amp * Math.sin(ph);
+    }
+    b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32767))), i * 2);
+  }
+  return b;
+}
+const SYN_LINE = "one two three four five";
+const SYN_WORDS = SYN_LINE.split(" ").map((w, k) => ({ word: w, start: 0.5 + k * 0.4, end: 0.8 + k * 0.4 }));
+const SPOKEN = { from: 0.5, to: 2.4, hz: 200, harm: true, amp: 0.1 };
+
+test("13 · the switch: ACTED_STRAY_VOICE on unless off", () => {
+  assert.equal(strayVoiceOn({}), true);
+  assert.equal(strayVoiceOn({ ACTED_STRAY_VOICE: "off" }), false);
+  assert.equal(STRAY_VOICE.floor, 0.12);
+});
+
+test("13 · a voice in the line's own pitch after it is found; a 100 Hz drone, a click, or nothing is not", () => {
+  // a 200 Hz voice says the line; 0.22 s rising 212 → 234 Hz a second after it — the "What?" (the tenth film's ran 213–232 Hz)
+  const WHAT = { from: 3.4, to: 3.62, hz: 212, hz2: 234, harm: true, amp: 0.1 };
+  const after = voiceAfterLineRun({ words: SYN_WORDS, line: SYN_LINE, pcm: sound([SPOKEN, WHAT], 5) });
+  assert.ok(after && after.start >= 3.3 && after.end <= 3.7 && Math.abs(after.lineHz - 200) < 5 && after.lo > 205 && after.hi >= STRAY_VOICE.move * after.lo, JSON.stringify(after));
+  // (THE REPAIR — both reviews: a steady tone in the speaker's own band is no voice — a held note, a drone beside a man's line, a
+  //  monitor's beep: each would have bought a split and a gate)
+  assert.equal(STRAY_VOICE.move, 1.03);
+  assert.equal(voiceAfterLine({ words: SYN_WORDS, line: SYN_LINE, pcm: sound([SPOKEN, { from: 3.4, to: 3.62, hz: 220, harm: true, amp: 0.1 }], 5) }), false, "a held note in her pitch does not move");
+  assert.equal(voiceAfterLine({ words: SYN_WORDS, line: SYN_LINE, pcm: sound([SPOKEN, { from: 3.0, to: 4.5, hz: 247, harm: true, amp: 0.1 }], 5) }), false, "a held score note");
+  const MAN = { from: 0.5, to: 2.4, hz: 116, harm: true, amp: 0.1 };
+  assert.equal(voiceAfterLine({ words: SYN_WORDS, line: SYN_LINE, pcm: sound([MAN, { from: 3.0, to: 4.5, hz: 100, harm: false, amp: 0.05 }], 5) }), false, "a 100 Hz drone after a man's line");
+  assert.equal(voiceAfterLine({ words: SYN_WORDS, line: SYN_LINE, pcm: sound([SPOKEN, { from: 3.2, to: 3.6, hz: 500, harm: false, amp: 0.1 }], 5) }), false, "a monitor's beep");
+  assert.equal(voiceAfterLine({ words: SYN_WORDS, line: SYN_LINE, pcm: sound([SPOKEN, { from: 3.0, to: 4.5, hz: 100, harm: false, amp: 0.1 }], 5) }), false, "a drone");
+  const click = sound([SPOKEN], 5);
+  for (let i = 0; i < 80; i++) click.writeInt16LE(Math.round((i % 2 ? 1 : -1) * 20000 * Math.exp(-i / 20)), (Math.round(3.5 * R) + i) * 2);
+  assert.equal(voiceAfterLine({ words: SYN_WORDS, line: SYN_LINE, pcm: click }), false, "a click");
+  assert.equal(voiceAfterLine({ words: SYN_WORDS, line: SYN_LINE, pcm: sound([SPOKEN], 5) }), false, "nothing after the line");
+  // the line's last written word not heard: no span to look after
+  assert.equal(voiceAfterLine({ words: SYN_WORDS.slice(0, 1), line: SYN_LINE, pcm: sound([SPOKEN, WHAT], 5) }), false);
+  // …and the voice right after the line (inside STRAY_VOICE.after) is the line's own tail, not a stray
+  assert.equal(voiceAfterLine({ words: SYN_WORDS, line: SYN_LINE, pcm: sound([{ ...SPOKEN, to: 2.6 }], 5) }), false);
+});
+
+test("13 · the tenth film's shot 8, its real sound: the stray is found at 39.11–39.23 s in her pitch — and the words alone never found it", () => {
+  const pcm = fs.readFileSync(new URL("./fixtures/tenth-shot8.pcm", import.meta.url));
+  const line = "There's something under her pillow, and the sheets haven't even moved.";
+  const ws = line.split(" ");
+  // heard 35.08–37.98 s (film) → 0.68–3.58 s in the shot; "moved." 37.22–37.98 → 2.82–3.58
+  const words = ws.map((w, k) => (k < ws.length - 1 ? { word: w, start: 0.68 + (k * 2.14) / (ws.length - 1), end: 0.68 + ((k + 0.8) * 2.14) / (ws.length - 1) } : { word: w, start: 2.82, end: 3.58 }));
+  assert.equal(talksOn(words, line), false, "what happened: the timer wrote no word after the line");
+  const run = voiceAfterLineRun({ words, line, pcm })!;
+  assert.ok(run, "found");
+  assert.deepEqual([+(34.4 + run.start).toFixed(2), +(34.4 + run.end).toFixed(2)], [39.11, 39.23]);
+  assert.ok(run.lo > 205 && run.hi < 240 && Math.abs(run.lineHz - 203) < 6, JSON.stringify(run));
+});
+
+test("13 · wired: only where talksOn said no, its sound read once, flagged shots gated at the lower floor; =off: talksOn alone, as before", () => {
+  const eng = read("app/lib/film-dialogue.server.ts");
+  // (the round-2 pin's own prefix holds: tests/acted-picture-round2-repair.test.ts)
+  assert.ok(eng.includes("opts.talked.on = talksOn((words as Array<TimedWord & { word?: string }>).map((w) => ({ word: String(w.word || \"\"), start: w.start, end: w.end })), opts.line) || voiceRanOn(pcmOf, words, opts.line, opts.talked);"));
+  // (the repair — the render review: the take is decoded ONCE — trimClip's `pcmOf` — for this read and for strayTailCut both)
+  assert.ok(eng.includes("function voiceRanOn(pcmOf: () => Buffer | null, words: TimedWord[], line: string, talked: { on: boolean; voice?: boolean }): boolean {\n  if (!strayVoiceOn()) return false;"));
+  assert.ok(eng.includes("const run = voiceAfterLineRun({ words: heard, line, pcm });") && eng.includes("talked.voice = true;"));
+  assert.ok(eng.includes("  const pcmOf = (): Buffer | null => {"));
+  // never an end cut for it (only gated): voiceRanOn never touches endCap
+  const fn = eng.slice(eng.indexOf("function voiceRanOn("), eng.indexOf("async function trimClip("));
+  assert.ok(!fn.includes("endCap"));
+  assert.ok(eng.includes("if (\"voice\" in talked && talked.voice === true) { strayVoiceAt.add(clips.length);"));
+  assert.ok(eng.includes("if (\"voice\" in talkedAgain && talkedAgain.voice === true) strayVoiceAt.add(at); else strayVoiceAt.delete(at);"));
+  assert.ok(eng.includes("const gated = await gateClipVoice(clips[idx], line, base, `shot ${idx + 1}`, strayVoiceAt.has(idx) ? STRAY_VOICE.floor : 0.2);"));
+  assert.ok(eng.includes("if (gate.stray < floor) return clipPath;") && eng.includes("/** the least stray worth a gate (ROUND 13: a take flagged by its sound alone — voiceRanOn — STRAY_VOICE.floor: the tenth film's syllable was 0.25 s) */ floor = 0.2): Promise<string> {"));
 });

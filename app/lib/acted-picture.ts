@@ -527,6 +527,86 @@ function talkedOn(words: ReadonlyArray<HeardWord> | null | undefined, line: stri
 export function talksOn(words: ReadonlyArray<HeardWord> | null | undefined, line: string): boolean {
   return !!talkedOn(words, line);
 }
+/* ---- ROUND 13 · A VOICE AFTER THE LINE, IN THE SPEAKER'S OWN PITCH (ACTED_STRAY_VOICE) ----
+ * The tenth film's shot 8: "What?" — her own take's reaction to the pillow rising by itself, 1.1 s after "…haven't even moved.", as
+ * loud as her line (−10 dB peak) and in her pitch (205–235 Hz; the line's median 203). The word timer wrote no word for the 0.25 s
+ * syllable, so talksOn said no, the gate never ran, and the cast-voice step turned the stray into her cast voice. Asked of the take's
+ * own sound, with no word at all: once the line can end (its last written word heard — lineEdges — and STRAY_VOICE.after past it,
+ * beyond what the gate keeps), are STRAY_VOICE.frames or more 20 ms frames in a row VOICED in the line's own pitch — normalized
+ * autocorrelation r ≥ 0.8 over 40 ms, F0 within 0.7–1.45× the line's median, each step within 8% (a held pitch, never a drone's
+ * octave jumps), within 12 dB of the line's level? Then the take is gated as one that talked on (film-dialogue.server.ts →
+ * trimClip, gateAt) — never ended early (the pillow and the note ARE the shot). Measured on the tenth film (stray/voice-after.mjs):
+ * once in nine spoken shots — shot 8 — and never on shot 9's 100 Hz drone, a click, or shot 4's tail as he leaves. */
+export const strayVoiceOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_STRAY_VOICE);
+/* (THE REPAIR — both reviews of round 13: a steady tone in the speaker's band passed for a voice — a drone at 100 Hz after a man's
+ *  line, a monitor's 500 Hz beep read at 250 Hz, a held note: each would buy a split and a gate. A voice MOVES: the tenth film's
+ *  "What?" ran 205–235 Hz (×1.15); a drone, a beep or a held note stays within the pitch read's own step (one lag, ≤ 1.5 %). A run
+ *  whose highest pitch is under `move` × its lowest is no voice.) */
+export const STRAY_VOICE = { win: 0.04, hop: 0.02, r: 0.8, lo: 0.7, hi: 1.45, step: 0.08, db: 12, frames: 4, after: 0.35, minHz: 50, maxHz: 400, floor: 0.12, move: 1.03 } as const;
+type PitchFrame = { t: number; db: number; f0: number; r: number };
+/** (40 ms windows every 20 ms: the level, and the pitch by normalized autocorrelation — the period, never a multiple of it: the
+ *  shortest lag within 5% of the best that is a peak. A window under `floorDb` is not looked at for a pitch.) */
+function pitchFrames(x: Float32Array, rate: number, from: number, to: number, floorDb = -Infinity): PitchFrame[] {
+  const W = Math.round(rate * STRAY_VOICE.win), H = Math.round(rate * STRAY_VOICE.hop);
+  const minLag = Math.max(2, Math.floor(rate / STRAY_VOICE.maxHz)), maxLag = Math.ceil(rate / STRAY_VOICE.minHz);
+  const end = Math.min(x.length, Math.round(to * rate));
+  const rs = new Float64Array(maxLag + 2);
+  const out: PitchFrame[] = [];
+  for (let s = Math.max(0, Math.round(from * rate)); s + W + maxLag <= end; s += H) {
+    let e = 0;
+    for (let i = 0; i < W; i++) e += x[s + i] * x[s + i];
+    const db = 10 * Math.log10(e / W + 1e-12);
+    if (!(db > floorDb)) { out.push({ t: s / rate, db, f0: 0, r: 0 }); continue; }
+    let best = 0, bestLag = 0;
+    rs.fill(0);
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let c = 0, e2 = 0;
+      for (let i = 0; i < W; i++) { const b = x[s + i + lag]; c += x[s + i] * b; e2 += b * b; }
+      const r = c / Math.sqrt(e * e2 + 1e-12);
+      rs[lag] = r;
+      if (r > best) { best = r; bestLag = lag; }
+    }
+    let lag = bestLag;
+    for (let k = minLag; k < bestLag; k++) if (rs[k] >= 0.95 * best && rs[k] >= rs[k - 1] && rs[k] >= rs[k + 1]) { lag = k; break; }
+    out.push({ t: s / rate, db, f0: lag ? rate / lag : 0, r: lag ? rs[lag] : 0 });
+  }
+  return out;
+}
+const medianOf = (a: number[]): number => { const s = [...a].sort((p, q) => p - q); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
+/** …where it is: the run's start and end (s, in the take), its lowest and highest pitch, and the line's own pitch; null — none, or
+ *  the line's last written word was not heard (no span to look after), or the line itself has no voiced frames. `pcm`: the take's
+ *  sound as 16-bit little-endian mono samples at `rate`. */
+export function voiceAfterLineRun(o: { words: ReadonlyArray<HeardWord> | null | undefined; line: string; pcm: Uint8Array | null | undefined; rate?: number }): { start: number; end: number; lo: number; hi: number; lineHz: number } | null {
+  const rate = o.rate || 16000;
+  const span = lineSpanFromWords(o.words, o.line);
+  const edge = lineEdges(span);
+  if (!span || !edge || !edge.tail || !o.pcm || o.pcm.byteLength < 4) return null;
+  const view = new DataView(o.pcm.buffer, o.pcm.byteOffset, o.pcm.byteLength);
+  const n = o.pcm.byteLength >> 1;
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) x[i] = view.getInt16(i * 2, true) / 32768;
+  const inLine = pitchFrames(x, rate, span.start, span.end).filter((f) => f.r >= STRAY_VOICE.r);
+  if (inLine.length < STRAY_VOICE.frames) return null;
+  const lineHz = medianOf(inLine.map((f) => f.f0)), level = medianOf(inLine.map((f) => f.db));
+  const after = pitchFrames(x, rate, span.end + STRAY_VOICE.after, n / rate, level - STRAY_VOICE.db);
+  const ok = after.map((f) => f.r >= STRAY_VOICE.r && f.f0 >= STRAY_VOICE.lo * lineHz && f.f0 <= STRAY_VOICE.hi * lineHz && f.db > level - STRAY_VOICE.db);
+  for (let k = 0; k < after.length;) {
+    if (!ok[k]) { k++; continue; }
+    let j = k;
+    while (j + 1 < after.length && ok[j + 1] && Math.abs(after[j + 1].f0 / after[j].f0 - 1) <= STRAY_VOICE.step) j++;
+    if (j - k + 1 >= STRAY_VOICE.frames) {
+      const run = after.slice(k, j + 1).map((f) => f.f0);
+      const lo = Math.min(...run), hi = Math.max(...run);
+      if (hi >= STRAY_VOICE.move * lo) return { start: Math.round(after[k].t * 1000) / 1000, end: Math.round((after[j].t + STRAY_VOICE.win) * 1000) / 1000, lo, hi, lineHz };
+    }
+    k = j + 1;
+  }
+  return null;
+}
+/** …as a yes or no (film-dialogue.server.ts → trimClip: such a take's vocal is gated, at STRAY_VOICE.floor). */
+export function voiceAfterLine(o: { words: ReadonlyArray<HeardWord> | null | undefined; line: string; pcm: Uint8Array | null | undefined; rate?: number }): boolean {
+  return !!voiceAfterLineRun(o);
+}
 /** How long after the drop the take's sound is looked at for the voice coming back. */
 export const TALK_BACK_LOOK = 2;
 /** THE TAKE ENDS WITH ITS LINE (the same seventh-film shot): gated, the stray words are gone but the mouth that said them
@@ -738,6 +818,16 @@ export function sightSeenAsk(kind: "lying" | "seated"): string {
 export function parseSightSeen(text: unknown): boolean | null {
   const t = String(text ?? "").trim().toUpperCase();
   return /^\W*YES\b/.test(t) ? true : /^\W*NO\b/.test(t) ? false : null;
+}
+/* ---- ROUND 13 · ARE THEY LOOKING AT HER (ACTED_SIGHT_GAZE — acted-grammar.ts → sightGazeOn) ----
+ * The tenth film's sighting still was read once — "can she be seen" (YES) — and kept with both heads turned onto the corridor's
+ * wall. A spoken sighting through a door is now read for the eyes too (one image, one word back; parseSightSeen): NO → drawn once
+ * more, and the new one kept only when its gaze reads YES and she can still be seen; else the first is kept — she is never lost
+ * over the eyes, and a sighting is never drawn more than twice in all. */
+export function sightGazeAsk(kind?: "lying" | "seated" | null): string {
+  const who = kind === "lying" ? "A person lies in a bed seen through a door." : kind === "seated" ? "A person sits far off, seen through a door." : "Someone is seen far off, through a door.";
+  // (the repair — the viewer's review: a picture with both faces turned clean away from the camera read YES; each face must still show)
+  return `Look at this film frame. ${who} Are BOTH people in front looking AT that person — eyes and faces aimed into the doorway, not at a wall, the floor, each other or the camera — with each face still at least partly in view, not only the back of a head? Answer with ONE word: YES or NO.`;
 }
 export const noGrinOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_NO_GRIN);
 export const NO_GRIN = "No smirk and no nervous laugh: the corners of the mouth stay down the whole shot, even on the last word.";

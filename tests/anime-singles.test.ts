@@ -66,7 +66,8 @@ test("a drawn two-shot's prompt FITS with its acting and its style in it (the li
   assert.ok(f.prompt.includes("anime mouth shapes") && f.prompt.includes("this happens once"));
   const eng = read("app", "lib", "film-dialogue.server.ts");
   // (…and so does a photographed film's staged shot: its log said the same words)
-  assert.ok(eng.includes("      : speaker && isTwoHander && (drawn || (!!sSide && !!chainStaging))\n      ? drawnTalk({ speaker, side: sSide, other: otherName, otherSide: oSide, line, deliver })"));
+  // (round 13 — ACTED_SIGHT_GAZE: in a spoken sighting the listener's eyes are on the one they see — drawnTalk `listen`)
+  assert.ok(eng.includes("      : speaker && isTwoHander && (drawn || (!!sSide && !!chainStaging))\n      ? drawnTalk({ speaker, side: sSide, other: otherName, otherSide: oSide, line, deliver, ...(sightGaze ? { listen: `eyes on ${sightGaze.them}` } : {}) })"));
   const real = clipRules({ cartoon: false, sing: false });
   const realStaged = st.stagedRules(real, { staging: "depth", event: "Tunde presses the shirt flat against the folding counter, smoothing a crease that will not come out.", others: [{ name: "VALENTINA", side: "right" }] });
   const rv = st.drawnTalk({ speaker: "TUNDE", side: "left", other: "VALENTINA", otherSide: "right", line: "So if I keep it, tomorrow is already decided and I can't bend it anymore?", deliver });

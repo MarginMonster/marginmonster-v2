@@ -170,6 +170,19 @@ import { DOOR_SIDE_ASK, parseDoorSide } from "./acted-picture";
 import { sightPoseOn, sightSeenOn } from "./acted-grammar";
 import { sightPose } from "./acted-staging";
 import { parseSightSeen, sightSeenAsk } from "./acted-picture";
+// ROUND 13 — THE TENTH FILM (acted-grammar.ts, its block "ROUND 13"): a horror line, one positive face (horrorFace, horrorTone,
+// faceEyes — ACTED_HORROR_FACE); alone, the hands said where they are and a call said toward the way out (soloCall —
+// ACTED_SOLO_HANDS, ACTED_SOLO_CALL); the sighting's eyes land on her (sightGazeOn; acted-staging.ts → sightGazeAt, sightEyesTalk
+// `gaze`, drawnTalk `listen`; acted-picture.ts → sightGazeAsk — ACTED_SIGHT_GAZE); a voice after the line in the speaker's own
+// pitch is gated (acted-picture.ts → voiceAfterLineRun, STRAY_VOICE — ACTED_STRAY_VOICE)
+import { faceEyes, horrorFace, horrorFaceOn, horrorTone, sightGazeOn, soloCall } from "./acted-grammar";
+import { sightGazeAt } from "./acted-staging";
+// (ROUND 13'S REPAIR — the two reviews: only a LIGHT line is said dry and tired, its still capped — horrorLight, horrorStill — and
+//  only where horrorFace itself would say it (never loud — saidLoud); a call alone is never also given horrorFace — callsOut; the
+//  sighted one placed once in its clip — sightDoorAt)
+import { callsOut, horrorLight, horrorStill, saidLoud } from "./acted-grammar";
+import { sightDoorAt } from "./acted-staging";
+import { STRAY_VOICE, sightGazeAsk, strayVoiceOn, voiceAfterLineRun } from "./acted-picture";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 /** WHERE A STOCK PORTRAIT'S HEAD IS (acted-picture.ts → FACE_BOX_ASK), read once per process for a portrait that is not
@@ -423,9 +436,29 @@ async function heardWords(clipPath: string): Promise<TimedWord[] | null> {
   }
 }
 
+/** ROUND 13 — A VOICE AFTER THE LINE (acted-picture.ts → voiceAfterLine; ACTED_STRAY_VOICE): the tenth film's shot 8 said "What?"
+ *  in her own voice 1.1 s after its line, and the word timer wrote no word for it — so the take was never gated. Read on the take's
+ *  own 16 kHz sound — for every spoken take, the last and one that keeps its tail too: is a voice in the speaker's own pitch heard
+ *  after the line can end? Then `talked.voice` is set (gateAt then takes out a stray as short as STRAY_VOICE.floor). Never throws;
+ *  the switch off: false, nothing read. */
+function voiceRanOn(pcmOf: () => Buffer | null, words: TimedWord[], line: string, talked: { on: boolean; voice?: boolean }): boolean {
+  if (!strayVoiceOn()) return false;
+  try {
+    // (the repair — the render review: the take is decoded ONCE, here and for strayTailCut — trimClip's `pcmOf`)
+    const pcm = pcmOf();
+    if (!pcm) return false;
+    const heard = (words as Array<TimedWord & { word?: string }>).map((w) => ({ word: String(w.word || ""), start: w.start, end: w.end }));
+    const run = voiceAfterLineRun({ words: heard, line, pcm });
+    if (!run) return false;
+    talked.voice = true;
+    console.log(`[testmovie] a take's voice runs on after its line, no word written for it — ${run.start.toFixed(2)}–${run.end.toFixed(2)} s at ${Math.round(run.lo)}–${Math.round(run.hi)} Hz (the line at ${Math.round(run.lineHz)} Hz): its vocal will be gated to the written line`);
+    return true;
+  } catch { return false; }
+}
+
 /** A raw take → the clip that goes in the film: dead air off both ends, then the one long mid-line pause
  *  taken down to a beat — both decided on the heard words where they come back. */
-async function trimClip(rawPath: string, opts: { chained: boolean; last: boolean; /** something is DONE in this shot (acted-staging.ts → clipMoves) */ moves?: boolean; /** nobody speaks in this shot (acted-staging.ts → clipSilent) */ silent?: boolean; /** the shot OPENS ON A SOUND (acted-staging.ts → clipHearsFirst) */ keepHead?: boolean; /** the shot ENDS ON A CHANGE of its place (place-state.ts → clipEndsOnChange) */ keepTail?: boolean; /** the WRITTEN line(s) of the shot — the take ends with them (acted-picture.ts → strayTailCut) */ line?: string; /** the shot's own words name a sound that is not a voice (acted-picture.ts → namesSound): its tail is cut on heard words only */ sounds?: boolean; /** SET here when the take talked on after its line (acted-picture.ts → talksOn): only such a take has its vocal gated (gateAt) */ talked?: { on: boolean } }): Promise<string> {
+async function trimClip(rawPath: string, opts: { chained: boolean; last: boolean; /** something is DONE in this shot (acted-staging.ts → clipMoves) */ moves?: boolean; /** nobody speaks in this shot (acted-staging.ts → clipSilent) */ silent?: boolean; /** the shot OPENS ON A SOUND (acted-staging.ts → clipHearsFirst) */ keepHead?: boolean; /** the shot ENDS ON A CHANGE of its place (place-state.ts → clipEndsOnChange) */ keepTail?: boolean; /** the WRITTEN line(s) of the shot — the take ends with them (acted-picture.ts → strayTailCut) */ line?: string; /** the shot's own words name a sound that is not a voice (acted-picture.ts → namesSound): its tail is cut on heard words only */ sounds?: boolean; /** SET here when the take talked on after its line (acted-picture.ts → talksOn): only such a take has its vocal gated (gateAt) — `voice`: SET when only its sound said so (ROUND 13, voiceRanOn) */ talked?: { on: boolean; voice?: boolean } }): Promise<string> {
   // A SHOT NOBODY SPEAKS IN IS KEPT WHOLE. Every trim below looks for where the SPEECH starts and stops: the
   // listen (there are no words to hear), the lead-in before "the first word" (cut, or played fast), the tail
   // after "the last word", the hold after a last line, the pause in the middle of a line. With no line, the
@@ -438,13 +471,26 @@ async function trimClip(rawPath: string, opts: { chained: boolean; last: boolean
   // the line, so no mouth moves to words that are not there. Never a take that ends on a change of its place, nor the
   // film's last shot (it holds a beat). ACTED_VOICE_GATE=off: the tail is found as before.
   let endCap: number | undefined;
+  // (the take's sound at 16 kHz, decoded once when first asked for — by voiceRanOn and strayTailCut both: the render review of
+  //  round 13. null — the decode failed)
+  let pcmGot: Buffer | null | undefined;
+  const pcmOf = (): Buffer | null => {
+    if (pcmGot !== undefined) return pcmGot;
+    try {
+      const r = spawnSync("ffmpeg", withThreadCap(["-v", "error", "-i", rawPath, "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]), { maxBuffer: 1 << 27, timeout: 60_000 });
+      pcmGot = r.status === 0 && r.stdout ? r.stdout : null;
+    } catch { pcmGot = null; }
+    return pcmGot;
+  };
   // (…and whether it talked on at all, the last shot and a shot that keeps its tail too: only such a take has its vocal
   //  gated later — gateAt; a take with nothing after its line keeps its own breaths, and is not split for nothing)
-  if (voiceGateOn() && opts.line && words && opts.talked) opts.talked.on = talksOn((words as Array<TimedWord & { word?: string }>).map((w) => ({ word: String(w.word || ""), start: w.start, end: w.end })), opts.line);
+  // (ROUND 13 — …or, with no word written for it, its own SOUND says a voice in the speaker's pitch ran on after the line: the tenth
+  //  film's "What?" — voiceRanOn, below. Never ended early for it: only gated. ACTED_STRAY_VOICE=off: the words alone, as before.)
+  if (voiceGateOn() && opts.line && words && opts.talked) opts.talked.on = talksOn((words as Array<TimedWord & { word?: string }>).map((w) => ({ word: String(w.word || ""), start: w.start, end: w.end })), opts.line) || voiceRanOn(pcmOf, words, opts.line, opts.talked);
   if (voiceGateOn() && opts.line && words && !opts.keepTail && !opts.last) {
     try {
-      const pcm = spawnSync("ffmpeg", withThreadCap(["-v", "error", "-i", rawPath, "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]), { maxBuffer: 1 << 27, timeout: 60_000 });
-      const levels = pcm.status === 0 && pcm.stdout ? levelsOf(pcm.stdout) : [];
+      const pcm = pcmOf();
+      const levels = pcm ? levelsOf(pcm) : [];
       const heard = (words as Array<TimedWord & { word?: string }>).map((w) => ({ word: String(w.word || ""), start: w.start, end: w.end }));
       const cut = levels.length ? strayTailCut({ words: heard, line: opts.line, levels, dur: ffprobeDuration(rawPath), sound: !!opts.sounds }) : null;
       if (cut != null) { endCap = cut + TAIL_KEEP; console.log(`[testmovie] a take talked on after its line — it ends at ${endCap.toFixed(2)} s, a breath after the line (the line's last word heard at ${cut.toFixed(2)} s)`); }
@@ -471,7 +517,7 @@ async function trimClip(rawPath: string, opts: { chained: boolean; last: boolean
  *  before and after it — then laid back over everything else, the picture stream-copied, the clip exactly as long. `line` ""
  *  = a shot nobody speaks in: its vocal goes entirely. Returns a NEW clip (`tmg-…`), or the clip as it was when there is
  *  nothing stray in it, the line's words were not heard, or anything fails (the take keeps its sound, as before). */
-async function gateClipVoice(clipPath: string, line: string, base: string, tag: string): Promise<string> {
+async function gateClipVoice(clipPath: string, line: string, base: string, tag: string, /** the least stray worth a gate (ROUND 13: a take flagged by its sound alone — voiceRanOn — STRAY_VOICE.floor: the tenth film's syllable was 0.25 s) */ floor = 0.2): Promise<string> {
   if (!base || !process.env.REPLICATE_API_TOKEN) return clipPath;
   const id = `${Date.now()}-${crypto.randomBytes(5).toString("hex")}`;
   const src = path.join(RENDERS(), `vgsrc-${id}.mp3`);
@@ -491,7 +537,7 @@ async function gateClipVoice(clipPath: string, line: string, base: string, tag: 
     const seconds = ffprobeDuration(clipPath);
     const gate = voiceGate({ words, line, levels, dur: seconds });
     if (!gate) { console.log(`[testmovie] ${tag}: the line's words were not heard in its vocal — the vocal is kept whole`); return clipPath; }
-    if (gate.stray < 0.2) return clipPath;
+    if (gate.stray < floor) return clipPath;
     const out = path.join(RENDERS(), `tmg-${id}.mp4`);
     // (the two parts pulled back onto the picture's time — the split hands them back 25 ms late, the limiter adds 5 — and
     //  freed of the split's steady offset: acted-picture.ts → gateMixFilter)
@@ -2374,6 +2420,8 @@ export async function generateTestMovie(opts: {
   //  before the cut — and on the seventh film the gate took out of the shots that had not talked on nothing but the split's
   //  bleed and breaths, no heard word. A shot picked up from a checkpoint is not known to have: it is left as it is.)
   const talkedAt = new Set<number>();
+  // (ROUND 13 — …of which these were told so by their SOUND alone — trimClip → voiceRanOn, ACTED_STRAY_VOICE: gated at STRAY_VOICE.floor)
+  const strayVoiceAt = new Set<number>();
   const gateAt = async (idx: number): Promise<void> => {
     if (!voiceGateOn() || sing || gateTried.has(idx) || !clips[idx] || /^(?:tmg|tmv)-/.test(path.basename(clips[idx])) || shotVoice[idx]) return;
     gateTried.add(idx);
@@ -2387,7 +2435,7 @@ export async function generateTestMovie(opts: {
     if (turns.some((t, k) => k > 0 && !!t.speaker && !!t.line && firstName(t.speaker) !== firstName(lead))) return;
     if (line && !gateCanMatch(line)) { console.log(`[testmovie] shot ${idx + 1}: its line is written without spaces between its words — the gate cannot match them (nor the take be ended with its line); its vocal is kept whole`); return; }
     if (line && !talkedAt.has(idx)) return;
-    const gated = await gateClipVoice(clips[idx], line, base, `shot ${idx + 1}`);
+    const gated = await gateClipVoice(clips[idx], line, base, `shot ${idx + 1}`, strayVoiceAt.has(idx) ? STRAY_VOICE.floor : 0.2);
     if (gated !== clips[idx]) { clips[idx] = gated; await ckpt({ ckClips: clips, ckShots: shotsKept() }); }
   };
   const revoiceAt = async (idx: number): Promise<void> => {
@@ -2682,10 +2730,12 @@ export async function generateTestMovie(opts: {
   /** WHAT EACH SIGHTING DREW (by shot), kept the moment it is drawn — a restarted film does not draw it twice, and the
    *  shots after it in its place, and the reveal, still have it. */
   /** (`shadow`: only its shadow on a shut tent's cloth was drawn — S12: never the picture of the thing itself) */
-  type Sighted = { url: string; words: string; who: string; entry: string; shadow?: boolean };
+  /** (ROUND 13 — `side`: the side of the picture the door it was seen through is on, as read off the picture it was drawn from —
+   *  DOOR_SIDE_ASK — told to its clip: ACTED_SIGHT_GAZE) */
+  type Sighted = { url: string; words: string; who: string; entry: string; shadow?: boolean; side?: "left" | "right" | "middle" };
   const sightings: Record<number, Sighted> = {};
   if (sightOn) {
-    try { const r = JSON.parse(resume.ckSightings ?? (await keptOnJob("ckSightings")) ?? "null"); if (r && typeof r === "object") for (const [k, v] of Object.entries(r as Record<string, Sighted>)) if (v && typeof v.url === "string" && onDisk(v.url)) sightings[Number(k)] = { url: v.url, words: String(v.words || ""), who: String(v.who || ""), entry: String(v.entry || ""), ...(v.shadow === true ? { shadow: true } : {}) }; } catch { /* none kept */ }
+    try { const r = JSON.parse(resume.ckSightings ?? (await keptOnJob("ckSightings")) ?? "null"); if (r && typeof r === "object") for (const [k, v] of Object.entries(r as Record<string, Sighted>)) if (v && typeof v.url === "string" && onDisk(v.url)) sightings[Number(k)] = { url: v.url, words: String(v.words || ""), who: String(v.who || ""), entry: String(v.entry || ""), ...(v.shadow === true ? { shadow: true } : {}), ...(v.side === "left" || v.side === "right" || v.side === "middle" ? { side: v.side } : {}) }; } catch { /* none kept */ }
   }
   /** ROUND 12 — WHAT A SIGHTING DRAWN FROM BEHIND THE TWO DREW (ACTED_SIGHT_EYES=behind — a wordless sighting only): kept apart
    *  from `sightings`, so that no later picture of the place grows out of it (its two have their backs to us); checkpointed the
@@ -3392,7 +3442,13 @@ export async function generateTestMovie(opts: {
     //  photographed film with the grammar; a wordless shot's faces are told as they were.)
     // (…and THE PICTURE of a photographed single carries it too: the film's single for an annoyed line was drawn as a big
     //  grin, and the clip then played the grin — acted-grammar.ts → heldFace)
-    const filmSoloPicture: typeof filmSoloPictureOf = (o) => `${filmSoloPictureOf(o)}${grammar.beats ? ` ${heldFace(o.name, shotFeeling)}` : ""}${wearNote(o.name)}`;
+    // (ROUND 13 — ACTED_HORROR_FACE: in a horror film a joking line's still is capped at a closed-mouth half-smile, never "a small,
+    //  real smile" — the tenth film's shot 4 single already smiled on its first frame, and the clip widened it)
+    // (the repair — both reviews: only a LIGHT line — never a warm, tender or relieved one — and only where horrorFace itself would
+    //  say it: not the scene's own smile, not a loud line; its still without "amused" beside the cap — horrorLight, horrorStill)
+    const horrorLightHere = horror && horrorFaceOn() && !!speaker && horrorLight(shotFeeling, scene.tone) && !smilesIn(scene.visual, speaker) && !saidLoud(scene.tone, line);
+    const stillFeeling = horrorLightHere ? horrorStill(shotFeeling) : shotFeeling;
+    const filmSoloPicture: typeof filmSoloPictureOf = (o) => `${filmSoloPictureOf(o)}${grammar.beats ? ` ${heldFace(o.name, stillFeeling)}` : ""}${wearNote(o.name)}`;
     // A CUT-IN WEARS WHAT THE WIDE WEARS (item 13): a single, an over-the-shoulder and a silent close-up are drawn from the
     // place's picture AND the actor's own photo — and the photo's clothes won (his navy top). Each is told, as a fixed
     // sentence, what its person wears (the film's wardrobe line, "@worn:"; with outfits kept, what the frame shows)…
@@ -3488,6 +3544,45 @@ export async function generateTestMovie(opts: {
       if (inward) {
         console.log(`[testmovie] shot ${i + 1}: alone — acted inward (said aloud to nobody, quiet but clear; no smile${shotFeeling.smile ? " — the feeling's smile is not allowed alone in a horror film" : ""}): ${inward.slice(0, 160)}`);
         return `${said ? `${faceBeside(said)} ` : ""}${heldClip(o.speaker, { ...shotFeeling, smile: false }, { noSmileSaid: true, inward: true })} ${inward}`;
+      }
+      // ROUND 13 — ALONE, A CALL (acted-grammar.ts → soloCall; the tenth film's shot 9, "I need you in here right now…": skipped by
+      // the inward words as a call, it was told "never a gaping mouth, a gasp or a scream face" and nothing of where the call goes —
+      // she shouted, pleading past the lens, and backed out of an empty frame). Said toward the way out, the mouth no wider than the
+      // words, the one alone kept in the frame — in place of heldClip and NO_GRIN, and BEFORE horrorFace (the plan's correction A:
+      // "the lips close between the sentences" is no call). ACTED_SOLO_CALL=off: as before.
+      // (the repair — both reviews: never a loud call, never a line said to the thing itself or one that only holds "in here" or
+      //  "help" — a call FOR the one who is away: `tone`, `absent`)
+      const call = grammar.beats && "tone" in o && !!o.speaker && !creatureNamed(String(o.speaker)) && !!soloName && fnm(String(o.speaker)) === fnm(soloName)
+        ? soloCall({ name: o.speaker, words: absentOut(scene.visual), line, callers: [absentHere, threat?.name || "", ...peopleNames], horror: !!o.horror, smiles: smilesIn(scene.visual, String(o.speaker)), feel: shotFeeling, where: whereAt[i], tone: o.tone, absent: absentHere })
+        : null;
+      if (call) {
+        console.log(`[testmovie] shot ${i + 1}: alone — a call, ${call.toward} (the head to it, the mouth no wider than the words, kept in the frame to the end)`);
+        return `${said ? `${faceBeside(said)} ` : ""}${call.face}`;
+      }
+      // ROUND 13 — A HORROR LINE, ONE POSITIVE FACE (acted-grammar.ts → horrorFace; the tenth film's JAMAL beamed through "I swear she
+      // hasn't blinked once…" and "Hold the fort…" — told "Deliver it light, joking…" and "a small smile at most", both no-grin
+      // sentences off — and pulled a comic "uh-oh" on the note, told "the eyes a little wider … the corners of the mouth stay down").
+      // Every spoken line of a horror film's people, but a loud one or one the scene's own words have them smile through: ONE
+      // positive sentence, no bad face named — a light line dry and tired, at most a faint half-smile gone by the last word; any
+      // other held, the mouth level. Its eyes: in a sighting, on the one they see — never on the other speaker (the plan's
+      // correction B); else where the words have them look (faceEyes). ACTED_HORROR_FACE=off: as before.
+      // (the repair — both reviews: a look is the speaker's own, and a single never names the one off-frame — faceEyes `speaker`,
+      //  `single`; a line said ALONE that calls out is never given horrorFace — the call is soloCall's, or the old words with its
+      //  switch off — nor is any line alone with ACTED_SOLO_INWARD off (its words before, as its switch promises); a light line in a
+      //  sighting, or where the scene's face note says nobody smiles, is held — never a half-smile — and keeps that note)
+      const horrorEyes = (): string => (sighted
+        ? sightGazeAt({ who: sighted.who, entry: sighted.entry, words: sighted.words, bed: !!sightAsk({ words: sighted.words, who: sighted.who, entry: sighted.entry, spoken: true }).pose?.bed })
+        : faceEyes(absentOut(scene.visual), String(o.other || ""), String(o.speaker || ""), single));
+      const aloneHere = !!soloName && fnm(String(o.speaker || "")) === fnm(soloName);
+      const callAlone = aloneHere && (!soloInwardOn() || callsOut(line, [absentHere, threat?.name || "", ...peopleNames]));
+      const heldNow = !!sighted || /\bsmiles? at any moment\b/.test(said);
+      const held = grammar.beats && "tone" in o && !!o.horror && !!o.speaker && !creatureNamed(String(o.speaker)) && !smilesIn(scene.visual, String(o.speaker)) && horrorFaceOn() && !callAlone
+        ? horrorFace({ name: o.speaker, feel: shotFeeling, eyes: horrorEyes(), tone: o.tone, line, held: heldNow })
+        : "";
+      if (held) {
+        const light = shotFeeling.smile && !heldNow;
+        console.log(`[testmovie] shot ${i + 1}: a horror line — one positive face (${light ? "light: a faint tired half-smile at most, gone by the last word" : "held, the mouth level"}): ${held.slice(0, 200)}`);
+        return `${!light && said ? `${faceBeside(said)} ` : ""}${held}`;
       }
       const noGrin = noGrinFor({ on: noGrinOn(), speaker: String(o.speaker || ""), creature: creatureNamed(String(o.speaker || "")), smile: shotFeeling.smile, horror: !!o.horror, afraid: feelsFear(shotFeeling) });
       return grammar.beats && "tone" in o && !!o.speaker && !creatureNamed(String(o.speaker)) ? `${said ? `${faceBeside(said)} ` : ""}${heldClip(o.speaker, shotFeeling, { noSmileSaid: /\bsmiles? at any moment\b/.test(said) })}${noGrin ? ` ${noGrin}` : ""}` : said;
@@ -3697,7 +3792,10 @@ export async function generateTestMovie(opts: {
           const behindAsk = (withRef: boolean): string => (behindHere ? sightingBehindPicture({ moment: s.words, names: [spkA, spkB].filter((n): n is string => !!n), ref: withRef && ref ? ref.kind : null, seen: look, pose: sightNew.pose, room, door: keepPlace && seenThroughDoor(s.words), outdoors }) : "");
           const askOne = behindAsk(false) || sightingPicture({ moment: s.words, sides: sightSides, seen: look, ...sightNew.opts, outdoors, mood: tmpl.faceMood, creature, shadow: sightShadow, state: placeNow, plain, ...(keepPlace ? { keepPlace, room } : {}) });
           const ask = ref ? behindAsk(true) || sightingPicture({ moment: s.words, sides: sightSides, seen: look, ...sightNew.opts, outdoors, mood: tmpl.faceMood, creature, ref: ref.kind, name: threat?.name, state: placeNow, plain, ...(keepPlace ? { keepPlace, room } : {}) }) : askOne;
+          // (ROUND 13: how many pictures were drawn for this sighting — never more than one more, whatever reads it)
+          let sightDraws = 0;
           const drawSight = async (): Promise<string> => {
+            sightDraws++;
             let got = "";
             for (const [model, input] of [
               ["google/nano-banana-pro", { prompt: ask, image_input: [base, ...(ref ? [ref.url] : [])], aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }],
@@ -3728,12 +3826,32 @@ export async function generateTestMovie(opts: {
               else { pic = ""; sightUnseen = s.who; console.error(`[testmovie] shot ${i + 1}: the sighting — ${s.who} still cannot be seen at a glance${again ? "" : " (the second picture did not come)"}: NOT used — the shot is made from its place's picture, and its clip is not told of ${s.who}`); }
             } else console.log(`[testmovie] shot ${i + 1}: the sighting — ${s.who} ${first ? "reads at a glance (YES)" : "was not read (no answer): kept"}`);
           }
+          // ROUND 13 — ARE THEY LOOKING AT HER (acted-picture.ts → sightGazeAsk; ACTED_SIGHT_GAZE). The tenth film's still read "can she
+          // be seen" YES and was kept with both heads turned onto the corridor's wall. A SPOKEN sighting through a door is read for the
+          // eyes too (one image, one word back): NO → drawn once more — only when no second picture was drawn for it already, never
+          // more than one more in all — and the new one kept only when its eyes read YES and she can still be seen; else the FIRST is
+          // kept: she is never lost over the eyes. A read that does not come: kept.
+          // (the repair — the render review: read only where the still WAS told the gaze sentence — the door read LEFT or RIGHT, the
+          //  place kept, both people on a side — acted-staging.ts → sightEyes; else a NO would buy a redraw with the same ask)
+          const gazeSaid = (doorSide === "left" || doorSide === "right") && keepPlace && sightSides.some((p) => p.side === doorSide) && sightSides.some((p) => (p.side === "left" || p.side === "right") && p.side !== doorSide);
+          if (pic && sightNew.opts.gaze && gazeSaid && !silent && !behindHere && !plain && !sightShadow && seenThroughDoor(s.words)) {
+            const gazeAsk = sightGazeAsk(sightNew.pose?.kind);
+            const eyesRead = parseSightSeen(await readWith(abs(pic), gazeAsk, 8));
+            if (eyesRead === false && sightDraws < 2) {
+              console.log(`[testmovie] shot ${i + 1}: the sighting — gaze (NO): drawn once more`);
+              const again = await drawSight();
+              const eyesAgain = again ? parseSightSeen(await readWith(abs(again), gazeAsk, 8)) : null;
+              const seenAgain = again && eyesAgain === true && sightNew.pose && sightSeenOn() ? parseSightSeen(await readWith(abs(again), sightSeenAsk(sightNew.pose.kind), 8)) : null;
+              if (again && eyesAgain === true && seenAgain !== false) { pic = again; console.log(`[testmovie] shot ${i + 1}: the sighting's second picture — gaze (YES)${seenAgain ? ", she reads at a glance (YES)" : ""}: KEPT`); }
+              else console.log(`[testmovie] shot ${i + 1}: the sighting's second picture — ${!again ? "did not come" : eyesAgain === true ? "she cannot be seen at a glance (NO)" : `gaze (${eyesAgain === false ? "NO" : "no read"})`}: the FIRST is kept`);
+            } else console.log(`[testmovie] shot ${i + 1}: the sighting — gaze (${eyesRead === true ? "YES" : eyesRead === false ? "NO — not drawn again: a second picture was already drawn for it" : "no read: kept"})`);
+          }
           if (pic && behindHere) {
             // (ROUND 12: drawn from behind the two — kept apart; no later picture here grows out of it)
             sightBehind[i] = { url: pic, words: s.words, who: s.who, entry: s.entry };
             await ckpt({ ckSightBehind: JSON.stringify(sightBehind) });
           } else if (pic) {
-            sightings[i] = { url: pic, words: s.words, who: s.who, entry: s.entry, ...(sightShadow ? { shadow: true } : {}) };
+            sightings[i] = { url: pic, words: s.words, who: s.who, entry: s.entry, ...(sightShadow ? { shadow: true } : {}), ...(sightNew.opts.gaze && doorSide ? { side: doorSide } : {}) };
             await ckpt({ ckSightings: JSON.stringify(sightings) });
           }
         }
@@ -3930,7 +4048,7 @@ export async function generateTestMovie(opts: {
       const heldHere = figureHold && i > figureHold.from && i < figureHold.until && locKeyAt(i) === figureHold.place ? figureHold : null;
       const overKeeps = heldHere && (await whoSeen(overFrom, `${heldHere.who}${heldHere.look ? ` (${heldHere.look})` : ""}`))?.figure === true ? figureKept(heldHere.who) : "";
       const overAsk = async () => removeLetterbox(await renderDrawnShot({
-        prompt: filmOverShoulderPicture({ where: whereAt[i], speaker, speakerSide: photoOverSide, other: otherOf, face: !!faceFor(speaker), kept: [keptSo, madeOf, grammar.beats ? heldFace(speaker, shotFeeling) : "", overKeeps].filter(Boolean).join(" ") }),
+        prompt: filmOverShoulderPicture({ where: whereAt[i], speaker, speakerSide: photoOverSide, other: otherOf, face: !!faceFor(speaker), kept: [keptSo, madeOf, grammar.beats ? heldFace(speaker, stillFeeling) : "", overKeeps].filter(Boolean).join(" ") }),
         sceneUrl: abs(overFrom)!, designUrls: [overFace], aspect,
       }));
       let pic = await overAsk();
@@ -4216,7 +4334,10 @@ export async function generateTestMovie(opts: {
     //  acted-grammar.ts → SAID_IS_DONE; its 252 characters cost every non-horror two-shot its look-note. Repair of E.)
     const saidIsDone = !horror && !silent && !single ? (grammar.on ? (chainStaging ? SAID_IS_DONE : SAID_IS_DONE_FRAME) : DO_WHAT_IS_SAID) : "";
     const deliver = `${tone
-      ? grammar.beats && !!speaker && !creatureNamed(speaker) ? deliverLine(tone)
+      // (ROUND 13 — ACTED_HORROR_FACE: a light line in a horror film is said with its smiling parts out — "light, joking to break
+      //  tension" → "light": Kling played "joking" with a laughing face — acted-grammar.ts → horrorTone)
+      //  (the repair: only a LIGHT line, where horrorFace would say it — horrorLightHere, above; a tender or a loud one as written)
+      ? grammar.beats && !!speaker && !creatureNamed(speaker) ? deliverLine(horrorLightHere ? horrorTone(tone) : tone)
       : `Deliver it ${tone} — put that exact emotion and energy into the voice, expressively, NEVER flat or monotone.`
       : `Deliver it with the REAL emotion the words carry — an angry line sounds angry, a threat sounds menacing, hurt shows as hurt — with natural intonation and emphasis, NEVER flat or monotone.`}${face ? ` ${face}` : ""}${saidIsDone ? ` ${saidIsDone}` : ""}`;
     // A SOUND THEY HEAR (acted-staging.ts → heardIn). When this shot's scene is a sound — a knock, footsteps, a
@@ -4228,6 +4349,16 @@ export async function generateTestMovie(opts: {
     // is in its picture instead of the scene's words — acted-staging.ts → revealClip.)
     // (…nor a SIGHTING: what they see is in its picture, so "nobody else appears" would be untrue — stagedRules → sighted)
     const heard = !silent && chainStaging && !implied && !revealed && !sighted ? heardIn(eventAt(i), [spkA, spkB, ...peopleNames]) : null;
+    // ROUND 13 — WHERE THE ONE THEY SEE IS (ACTED_SIGHT_GAZE — acted-staging.ts → sightGazeAt): in a spoken sighting, "her in the bed",
+    // through the door on the picture's side (read off the picture it was drawn from: sightings[i].side). The tenth film's clip placed
+    // her "far off beyond them" — the empty corridor — and its listener, told "listening and reacting", looked down: the listener's
+    // eyes are on her (drawnTalk `listen`), and both pairs are told where she is (sightEyesTalk `gaze`, below). Off: as before.
+    const sightGazeAsked = sighted && !silent && !plain && !sightedShadow && !turnB && !!speaker ? sightAsk({ words: sighted.words, who: sighted.who, entry: sighted.entry, spoken: true }) : null;
+    const sightGaze = sighted && sightGazeAsked && sightGazeAsked.eyes === "on" && sightGazeAsked.opts.gaze
+      // (the repair — both reviews: the listener's words never a bare "her", which came straight after "only VALENTINA's mouth moves":
+      //  "her in the bed", else the sighted one's name — sightGazeAt `named`)
+      ? { at: sightGazeAt({ who: sighted.who, entry: sighted.entry, words: sighted.words, bed: !!sightGazeAsked.pose?.bed }), them: sightGazeAt({ who: sighted.who, entry: sighted.entry, words: sighted.words, bed: !!sightGazeAsked.pose?.bed, named: true }), door: seenThroughDoor(sighted.words), side: (sightings[i]?.side || "") as "left" | "right" | "middle" | "" }
+      : null;
     const voiceLine = single
       ? soloTalk({ speaker, line, deliver })
       : heard
@@ -4239,7 +4370,7 @@ export async function generateTestMovie(opts: {
       : (turnB && turnB.speaker && turnB.line)
       ? `This two-shot is a short back-and-forth between TWO people, one speaking at a time. FIRST, ${turnA.speaker}${sSide ? ` (on the ${sSide} side of the frame)` : ""} says, in accurate lip-sync: "${turnA.line}". THEN ${turnB.speaker}${sideB ? ` (on the ${sideB} side)` : ""} replies, in accurate lip-sync: "${turnB.line}". ONLY ONE person speaks at a time: ${turnA.speaker} goes FIRST — only ${turnA.speaker}'s mouth moves while ${turnB.speaker} stays silent, listening and reacting — THEN ${turnB.speaker} answers — only ${turnB.speaker}'s mouth moves while ${turnA.speaker} stays silent, listening. There are exactly TWO distinct voices: ${turnA.speaker}'s voice on the first line and ${turnB.speaker}'s voice on the second — they NEVER talk at the same time, never overlap, and NO third voice, murmur or gibberish appears anywhere. Each person says their line exactly ONCE, word for word, clearly and articulately, beginning right away with no long pauses, so the two lines fill the whole shot back-to-back. ${deliver}`
       : speaker && isTwoHander && (drawn || (!!sSide && !!chainStaging))
-      ? drawnTalk({ speaker, side: sSide, other: otherName, otherSide: oSide, line, deliver })
+      ? drawnTalk({ speaker, side: sSide, other: otherName, otherSide: oSide, line, deliver, ...(sightGaze ? { listen: `eyes on ${sightGaze.them}` } : {}) })
       : speaker
       ? `${sSide ? `In this two-shot BOTH people are visible, but the ONLY one who speaks is the person on the ${sSide.toUpperCase()} side of the frame — that is ${speaker}. The person on the ${oSide.toUpperCase()} does NOT speak. ` : ""}There is ONLY ONE voice in this entire clip — ${speaker}'s. ${speaker}${sSide ? ` (on the ${sSide})` : ""} says exactly this one line and nothing else: "${line}". Say it through exactly ONCE, word for word — do NOT repeat, echo, loop or restate any word or phrase, and add no words that are not in the line. The MOMENT the line is finished, ${speaker} stops speaking and simply holds a natural, quiet expression for the rest of the shot — no extra, improvised or filler words. ${deliver} Speak CLEARLY and crisply — every word fully articulated and intelligible, no mumbling, slurring or trailing off — BEGIN speaking right away and keep a natural, connected pace, in accurate lip-sync. ONLY ${speaker}'s mouth moves. The OTHER character${oSide ? ` (on the ${oSide})` : ""} is COMPLETELY SILENT the whole time — absolutely no talking, murmuring, mumbling, whispering, muttering or background speech of any kind; their mouth stays closed and still, only listening and reacting. Do NOT generate any second voice, murmur or gibberish anywhere in the clip — one clear voice only. Keep ${speaker}'s voice the SAME as in every other shot.`
       : `Exactly ONE voice in the whole clip saying this line clearly and expressively (never monotone), every word articulate, no mumbling, beginning right away: "${line}". Say it through ONCE only — do NOT repeat, loop or restate any word, and add no words not in the line; the instant it is finished, stop speaking and hold a natural quiet expression for the rest of the shot. ${deliver} The other character is completely silent — mouth closed, only listening.`;
@@ -4292,7 +4423,9 @@ export async function generateTestMovie(opts: {
       playRules = { ...rules, look: SOLO_LOOK, lookTight: SOLO_LOOK_TIGHT, lookShort: SOLO_LOOK_TIGHT };
     } else if (chainStaging) {
       try {
-        playRules = stagedRules(rules, { staging: chainStaging, event: clipWords, eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, others: !turnB && otherName && oSide && !(grammar.on && !heard && !!sSide && isTwoHander) ? [{ name: otherName, side: oSide }] : [], heard: !!heard, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name, ...(sightHoldOn() ? { hold: true } : {}) });
+        // (ROUND 13'S REPAIR — ACTED_SIGHT_GAZE: a spoken sighting through a door says where she is ONCE, "through the door at the LEFT
+        //  of the picture", never also "far off beyond them" — acted-staging.ts → sightingClip `at`)
+        playRules = stagedRules(rules, { staging: chainStaging, event: clipWords, eventMax: i === treatment.scenes.length - 1 ? EVENT_MAX_LAST : undefined, others: !turnB && otherName && oSide && !(grammar.on && !heard && !!sSide && isTwoHander) ? [{ name: otherName, side: oSide }] : [], heard: !!heard, reveal: lastReveal, drawn: revealed, creature: revealedCreature, outdoors, seen: revealSeen, implied, sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name, ...(sightHoldOn() ? { hold: true } : {}), ...(sightGaze && sightDoorAt(sightGaze) ? { sightAt: sightDoorAt(sightGaze) } : {}) });
       } catch (e) {
         // (never a shot lost to its staging: it is told what a shot was always told)
         console.error(`[testmovie] shot ${i + 1}: staging words not built — the shot is told to hold, as before: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
@@ -4337,7 +4470,7 @@ export async function generateTestMovie(opts: {
     // the ninth film's take kept its picture's heads — VALENTINA said "She hasn't moved an inch…" to JAMAL, who watched her ("stays
     // SILENT … listening and reacting"). Said in the camera-and-sound rules, which the prompt builder keeps whole.
     if (sighted && !silent && !plain && !sightedShadow && !turnB && !!speaker && sightAsk({ words: sighted.words, who: sighted.who, entry: sighted.entry, spoken: true }).eyes === "on") {
-      const eyesSaid = sightEyesTalk({ who: sighted.who, speaker, other: otherName, pr: pronounOf(sighted.entry, sighted.words) });
+      const eyesSaid = sightEyesTalk({ who: sighted.who, speaker, other: otherName, pr: pronounOf(sighted.entry, sighted.words), ...(sightGaze ? { gaze: sightGaze } : {}) });
       if (eyesSaid) { playRules = { ...playRules, steady: `${playRules.steady} ${eyesSaid}` }; console.log(`[testmovie] shot ${i + 1}: the sighting is spoken — ${eyesSaid}`); }
     }
     // (…and one drawn from BEHIND the two — ACTED_SIGHT_EYES=behind, a wordless one: its clip says so, as the reveal's does)
@@ -4484,6 +4617,8 @@ export async function generateTestMovie(opts: {
     const soloVoice = turnB || silent ? null : characterVoice(castActors.find((c) => fnm(c.name) === fnm(speaker))?.voiceId);
     const outPath = soloVoice?.acting.chain ? await chainClipVoice(dry, soloVoice.acting.chain) : dry;
     if (outPath !== dry && soloVoice) { shotVoice[clips.length] = soloVoice.id; voicesLocked++; }
+    // (ROUND 13 — told by its sound alone that a voice ran on after the line: voiceRanOn, ACTED_STRAY_VOICE)
+    if ("voice" in talked && talked.voice === true) { strayVoiceAt.add(clips.length); console.log(`[testmovie] shot ${i + 1}: a voice nobody wrote runs on after the line in ${speaker || "the speaker"}'s own pitch — its vocal is gated to the written line before it is voiced`); }
     if (talked.on) talkedAt.add(clips.length);
     clips.push(outPath);
     shotSeeds.push(seedAbs); shotPrompts.push(prompt); shotDurs.push(clipSecs); shotChained.push(chained); shotStaged.push(chainStaging); shotEnds.push(endImage || null);
@@ -4557,6 +4692,7 @@ export async function generateTestMovie(opts: {
             clips[at] = outAgain;
             shotEnds[at] = null;
             if (talkedAgain.on) talkedAt.add(at); else talkedAt.delete(at);
+            if ("voice" in talkedAgain && talkedAgain.voice === true) strayVoiceAt.add(at); else strayVoiceAt.delete(at);
             prevFrameUrl = frameAgain; lastClipFrame = frameAgain;
             if (!single && !overShoulder) twoFrame = frameAgain;
             seen = seenAgain;

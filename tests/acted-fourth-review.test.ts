@@ -264,7 +264,8 @@ test("E: each thing is said once — the voice, the smile, the listener's side, 
   assert.equal(deliverLine(""), "");
   // the engine: the short delivery where the face is told its feeling; the voice once; the listener's side once
   const eng = read("app/lib/film-dialogue.server.ts");
-  assert.ok(eng.includes("? grammar.beats && !!speaker && !creatureNamed(speaker) ? deliverLine(tone)"));
+  // (round 13 — ACTED_HORROR_FACE: a light line in a horror film is said with its smiling parts out — acted-grammar.ts → horrorTone)
+  assert.ok(eng.includes("? grammar.beats && !!speaker && !creatureNamed(speaker) ? deliverLine(horrorLightHere ? horrorTone(tone) : tone)"));
   // (talkOnce rides inside acted-grammar.ts → fitSpoken since the repair: the voice said once, and never left unsaid)
   assert.ok(eng.includes("fitSpoken({ lead: opensOn, talk: voiceLine, voiceDesc, spare: grammar.on && !!opensOn ? saidIsDone : \"\", ...playRules })"));
   assert.ok(eng.includes("others: !turnB && otherName && oSide && !(grammar.on && !heard && !!sSide && isTwoHander) ? [{ name: otherName, side: oSide }] : [],"));

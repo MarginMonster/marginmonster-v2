@@ -284,7 +284,9 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   assert.ok(eng.indexOf("playRules = aliveRules(playRules,") > eng.indexOf("playRules = stagedRules(rules,"));
   // 2 — the single, the over-the-shoulder and the clip carry the shot's feeling; a photographed single has a film's look
   assert.ok(eng.includes("const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });"));
-  assert.ok(eng.includes("const filmSoloPicture: typeof filmSoloPictureOf = (o) => `${filmSoloPictureOf(o)}${grammar.beats ? ` ${heldFace(o.name, shotFeeling)}` : \"\"}${wearNote(o.name)}`;") && eng.includes("grammar.beats ? heldFace(speaker, shotFeeling) : \"\""));
+  // (round 13 — ACTED_HORROR_FACE: the stills of a horror film's joking line are capped at a closed-mouth half-smile — stillFeeling)
+  assert.ok(eng.includes("const stillFeeling = horrorLightHere ? horrorStill(shotFeeling) : shotFeeling;"));
+  assert.ok(eng.includes("const filmSoloPicture: typeof filmSoloPictureOf = (o) => `${filmSoloPictureOf(o)}${grammar.beats ? ` ${heldFace(o.name, stillFeeling)}` : \"\"}${wearNote(o.name)}`;") && eng.includes("grammar.beats ? heldFace(speaker, stillFeeling) : \"\""));
   assert.ok(eng.includes("const faceNote: typeof faceNoteOf = (o) => {") && eng.includes("${heldClip(o.speaker, shotFeeling, { noSmileSaid: ") && eng.includes("look: `${FILM_SOLO_LOOK}"));
   assert.ok(eng.includes("const shotPlanOf: typeof shotPlanOfIn = (s) => (soloName || afterRun ? \"two\" : soloMarkedPlan(shotPlanOfIn(s), soloMarked));"), "no cut-in in a one-person place");
   assert.ok(eng.includes("console.log(`[testmovie] shot ${i + 1}: the feeling — "));

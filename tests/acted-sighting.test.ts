@@ -326,7 +326,8 @@ test("the engine: the thing's one picture before the first shot, the sighting's 
   // its picture is checkpointed the moment it is drawn, and a restarted film takes it back
   assert.ok(eng.includes("let pic = sightings[i]?.url && sightings[i].words === s.words ? sightings[i].url : \"\";"));
   // (…and since S12 whether it was only its shadow on a shut tent's cloth — never then the thing's picture)
-  assert.ok(eng.includes("sightings[i] = { url: pic, words: s.words, who: s.who, entry: s.entry, ...(sightShadow ? { shadow: true } : {}) };\n            await ckpt({ ckSightings: JSON.stringify(sightings) });"));
+  // (…and since round 13 the side of the picture its door is on — ACTED_SIGHT_GAZE: told to its clip)
+  assert.ok(eng.includes("sightings[i] = { url: pic, words: s.words, who: s.who, entry: s.entry, ...(sightShadow ? { shadow: true } : {}), ...(sightNew.opts.gaze && doorSide ? { side: doorSide } : {}) };\n            await ckpt({ ckSightings: JSON.stringify(sightings) });"));
   assert.ok(eng.includes("seedAbs = abs(pic); sighted = s; sinceAnchor = 0;"));
   // the cut into it is a straight one; its staging is the place's; it is never also a sound shot; its clip is told so
   assert.ok(eng.includes("if (i > 0 && !chained && (tr === \"location\" || revealed || !!sighted)) hardSeams.add(i);"));
@@ -334,7 +335,9 @@ test("the engine: the thing's one picture before the first shot, the sighting's 
   assert.ok(eng.includes("&& !implied && !revealed && !sighted ? heardIn("));
   // (…with the sighted one HELD where its words give it no going — round 6, ACTED_SIGHT_HOLD: tests/acted-round6-picture.test.ts)
   assert.equal(eng.split("sighted: !!sighted, sight: sighted?.who, shadow: sightedShadow, cloth, plain, figure: threat?.name, ").length - 1, 2, "said to a talking shot and to one nobody speaks in");
-  assert.equal(eng.split("...(sightHoldOn() ? { hold: true } : {}) });").length - 1, 2);
+  assert.equal(eng.split("...(sightHoldOn() ? { hold: true } : {})").length - 1, 2);
+  // (round 13's repair — the viewer's review: the spoken sighting is told WHERE the door is — sightDoorAt)
+  assert.ok(eng.includes("...(sightHoldOn() ? { hold: true } : {}), ...(sightGaze && sightDoorAt(sightGaze) ? { sightAt: sightDoorAt(sightGaze) } : {}) });"));
   // what was seen stays seen: a new angle or a re-anchor in that place grows out of the place AS IT NOW IS
   assert.equal(eng.split("abs(prevFrameUrl || shownAt(i) || master.url)!, [faceFor(spkA), faceFor(spkB)]").length - 1, 2);
   // a place whose first scene has the thing in view is drawn with its picture; the first picture that showed it is kept

@@ -5640,15 +5640,15 @@ export const FIGURE_BUST_CROP = "crop=iw:ih*0.3:0:0";
  *  beside keepPlace), its pose, whether its second picture is the bust (`bust`: a lying or seated pose, a figure's drawn portrait),
  *  and whether it is drawn from behind the two (`behind`: ACTED_SIGHT_EYES=behind on a WORDLESS sighting only — a spoken one keeps
  *  "on": its speaker's mouth must be seen). Both switches off: {} — the ask as before. */
-export function sightAsk(o: { words: unknown; who: unknown; entry?: unknown; spoken?: boolean; refKind?: "creature" | "figure" | "scene" | null; /** the figure's portrait was DRAWN by this film AND cut to the figure (the figure-box read worked — film-dialogue.server.ts → Threat `cut`): only then is its top the head and shoulders */ drawnPortrait?: boolean; doorSide?: "left" | "right" | "middle" | "" | null; env?: Record<string, string | undefined> }): { opts: { pose?: SightPose; eyes?: "on"; doorSide?: "left" | "right" | "middle" | "" }; pose: SightPose | null; bust: boolean; behind: boolean; eyes: "on" | "behind" | "off" } {
+export function sightAsk(o: { words: unknown; who: unknown; entry?: unknown; spoken?: boolean; refKind?: "creature" | "figure" | "scene" | null; /** the figure's portrait was DRAWN by this film AND cut to the figure (the figure-box read worked — film-dialogue.server.ts → Threat `cut`): only then is its top the head and shoulders */ drawnPortrait?: boolean; doorSide?: "left" | "right" | "middle" | "" | null; env?: Record<string, string | undefined> }): { opts: { pose?: SightPose; eyes?: "on"; doorSide?: "left" | "right" | "middle" | ""; /** ROUND 13 — ACTED_SIGHT_GAZE: the eyes said as what they land on (acted-staging.ts → sightEyes `gaze`) */ gaze?: true }; pose: SightPose | null; bust: boolean; behind: boolean; eyes: "on" | "behind" | "off" } {
   const pose = sightPoseOn(o.env) ? sightPose(one(o.words), one(o.who), one(o.entry)) : null;
   const mode = sightEyesMode(o.env);
   const behind = mode === "behind" && !o.spoken;
   const eyes = mode === "off" ? "off" : behind ? "behind" : "on";
   const side = o.doorSide === "left" || o.doorSide === "right" || o.doorSide === "middle" ? o.doorSide : "";
-  const opts: { pose?: SightPose; eyes?: "on"; doorSide?: "left" | "right" | "middle" | "" } = {
+  const opts: { pose?: SightPose; eyes?: "on"; doorSide?: "left" | "right" | "middle" | ""; gaze?: true } = {
     ...(pose ? { pose } : {}),
-    ...(eyes === "on" ? { eyes: "on" as const, ...(side ? { doorSide: side } : {}) } : {}),
+    ...(eyes === "on" ? { eyes: "on" as const, ...(side ? { doorSide: side } : {}), ...(sightGazeOn(o.env) ? { gaze: true as const } : {}) } : {}),
   };
   return { opts, pose, bust: !!pose && o.refKind === "figure" && !!o.drawnPortrait, behind, eyes };
 }
@@ -5742,6 +5742,11 @@ export function soloInward(o: { name: unknown; words: unknown; line: unknown; ca
   if (callsOut(o.line, o.callers) || ON_A_LINE.test(one(o.words))) return "";
   if (SOLO_LOUD.test(one(o.tone)) || /!/.test(one(o.line))) return "";
   const eyes = inwardEyes(o.words);
+  // (ROUND 13 — ACTED_SOLO_HANDS: where the head and the hands ARE, in place of the gesture named — soloHands, below)
+  // (…and eyes the words FIX on something — "clutching the note, eyes fixed on the dark corner" — are there, never on the thing in
+  //  the hand: soloHands `look`)
+  const fixedOn = soloHandsOn(o.env) ? eyesFixedOn(o.words) : "";
+  if (soloHandsOn(o.env)) return `${n} is alone, thinking aloud — quiet but clear, every word heard — ${soloHands(o.words, fixedOn || eyes, !!fixedOn)}. The brows stay drawn together, the lips close between the sentences — a blink, a swallow — and the corners of the mouth stay level.${soloLeaves(o.words) ? ` ${n} stays in the frame to the end of the shot.` : ""}`;
   return `${n} is alone and says it aloud to nobody — quiet but clear, every word heard — the eyes on ${eyes || "something in the room"}, never to the camera, no hand held out to anybody. The brows stay drawn together, the lips close between the sentences — a blink, a swallow — and the corners of the mouth stay level.`;
 }
 /** THE STRETCH'S FIRST SHOT, ITS PICTURE ALREADY STANDING INSIDE (soloRunOwn `stands`): its words without the arrival — "steps into
@@ -5865,4 +5870,301 @@ export function openHoldNotes(o: { words: unknown; where?: unknown; a: unknown; 
     ? `${a} lets out ${breath} and rubs the back of the neck; ${b} glances once ${along}, then back`
     : `${a} lets out ${breath} and rubs the back of the neck, then glances once ${along}`;
   return { face, done: `One small, ordinary thing is done${night ? ", as on any quiet night" : ""}: ${deed}.${heard ? ` Under it, the place's own small sound: ${heard[1]}.` : ""}` };
+}
+
+/* ═══════════════════ ROUND 13 — THE TENTH FILM ("The Last Round at Nine", live af48be1a, 2026-12-02) ═══════════════════
+ * Made through the app as a customer (scratchpad tenth-film/VERDICT.md; diag/PLAN.md, grin.md, alone.md, eyes.md, stray.md):
+ *   1 · JAMAL GRINS — he beamed through "I swear she hasn't blinked once…", grinned through "Hold the fort…", and pulled a comic
+ *       raised-brow "uh-oh" reading the note: a line the writer tagged light ("light, joking to break tension") was told to smile
+ *       ("Deliver it light, joking…", "a small smile at most") and never told not to; a frightened one was told "the eyes a little
+ *       wider … the corners of the mouth stay down" — the "uh-oh" itself. ACTED_HORROR_FACE (horrorFace, horrorTone, faceEyes).
+ *   2 · ALONE, OUTWARD — both palms held out (told "no hand held out to anybody"), a call shouted with a pleading look past the
+ *       lens, and the room left empty as she backed out of frame: ACTED_SOLO_HANDS (soloInward → soloHands), ACTED_SOLO_CALL
+ *       (soloCall).
+ *   3 · THE SIGHTING'S EYES on a wall — the still said a head angle and a side of the picture, never what the eyes land on:
+ *       ACTED_SIGHT_GAZE (sightGazeOn, sightAsk `gaze`; acted-staging.ts → sightEyes / sightEyesTalk `gaze`, drawnTalk `listen`;
+ *       acted-picture.ts → sightGazeAsk).
+ *   4 · A STRAY "What?" in her own voice after her line: ACTED_STRAY_VOICE (acted-picture.ts → voiceAfterLine).
+ * Every switch =off: every word and step as before (tests/horror-golden.json unchanged with them off). */
+
+/* ---- 1 · A HORROR LINE, ONE POSITIVE FACE ---- */
+
+/** THE SWITCH: ACTED_HORROR_FACE=off — a horror film's spoken faces as before: heldClip + NO_GRIN in the clip, the tone as written
+ *  in the delivery, "a small, real smile" allowed in a joking line's still. */
+export const horrorFaceOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_HORROR_FACE);
+/** (a part of a tone or a feel that lets the face smile, or makes the line a joke — feelingOf's own words) */
+const smilingPart = (p: string): boolean => MAY_SMILE.test(p) || SAID_AS_A_JOKE.test(p);
+/** HOW A LIGHT LINE IN A HORROR FILM IS SAID — its tone with its smiling parts out (said to deliverLine): "light, joking to break
+ *  tension" → "light"; "gently teasing, masking his own unease" → "masking his own unease"; nothing left → "dry and tired". */
+export function horrorTone(tone: unknown): string {
+  return noQuotes(one(tone)).replace(/[\s.]+$/, "").split(/\s*,\s*/).filter((p) => p && !smilingPart(p)).join(", ") || "dry and tired";
+}
+/** (THE REPAIR — the viewer's review of round 13: "You're okay. I've got you, you're safe now." (tender, relieved) was said "dry and
+ *  tired" with serious eyes, and a fond opening line lost its warmth. The tenth film's fault was a LIGHT line — a joke, teasing,
+ *  amused, playful, wry; a warm, tender, fond or relieved line keeps the words before.) */
+const LIGHT_LINE = /\b(?:jok\w*|kidding|teas\w*|laugh\w*|amus\w*|playful\w*|grin\w*|smirk\w*|wisecrack\w*|quip\w*|deadpan|light|lightly|light-hearted|lighthearted|wry|wryly|humou?r\w*|banter\w*|cheek\w*|sarcas\w*)\b/i;
+/** IS THIS HORROR LINE LIGHT — let smile by its writer (feelingOf `smile`) because it jokes, teases or is amused, never because it is
+ *  warm? Only such a line is said dry and tired (horrorFace), its tone without its smiling parts (horrorTone), its still capped
+ *  (horrorStill). */
+export const horrorLight = (f: { feel: string; smile: boolean }, tone?: unknown): boolean => !!f.smile && LIGHT_LINE.test(`${one(f.feel)} ${one(tone)}`);
+/** …a light line's STILL (a single, an over-the-shoulder): capped at a closed-mouth half-smile, its feeling's smiling words out —
+ *  never "what JAMAL feels: amused" beside the cap (the viewer's review). */
+export const horrorStill = (f: { feel: string; smile: boolean; joke?: boolean }): { feel: string; smile: boolean; joke: boolean } => ({ feel: one(f.feel).split(/\s*,\s*/).filter((p) => p && !smilingPart(p)).join(", "), smile: f.smile, joke: false });
+/** Is the line said LOUD — its tone shouting or screaming, or a "!" in it (soloInward's and horrorFace's own test)? */
+export const saidLoud = (tone: unknown, line: unknown): boolean => SOLO_LOUD.test(one(tone)) || /!/.test(one(line));
+/** (a look that passes somebody or something on the way — "stares past Valentina toward the room's dark corner", "glancing once
+ *  toward room nine's open door" — which inwardLook, a look verb straight before at / toward, does not read) */
+const LOOK_ON_THE_WAY = /\b(?:star(?:e|es|ing)|look(?:s|ing)?|gaz(?:e|es|ing)|peer(?:s|ing)?|glanc(?:e|es|ing))\s+(?:[\p{L}'’-]+\s+){1,3}?(?:at|into|toward|towards)\s+([^,.;:!?]{3,90})/iu;
+/** (…a head, a face or the eyes turned or lifted toward something — "turns her head slowly toward the dark corner by the window",
+ *  "her eyes lifting toward the corner"; what it names starts with an article, a possessive or a name) */
+const HEAD_TOWARD = /\b(?:head|face|eyes|gaze)\s+(?:[\p{L}'’-]+\s+){0,2}?(?:to|toward|towards|at|on)\s+((?:the|a|an|her|his|their|its|\p{Lu})[^,.;:!?]{2,90})/u;
+/** (…and words that say where somebody looks, read or not) */
+const LOOK_SAID = /\b(?:look\w*|star(?:e|es|ed|ing)|gaz(?:e|es|ed|ing)|glanc\w*|peer\w*|watch\w*|eyes?)\b/i;
+/** (what the eyes are on, without the way a hand moves it: "the note fully" → "the note", "the cardigan straight" → "the cardigan") */
+const eyesOn = (np: string): string => np.replace(/(\S)\s+(?:fully|slowly|carefully|gently|tightly|tight|again|straight|loosely|closely|intently|steadily)$/i, "$1").trim();
+/* (THE REPAIR — the two reviews of round 13: faceEyes read ANY look in the words as the speaker's — the writer lab's JAMAL was given
+ *  VALENTINA's glance at room nine's door and Goldie's "eyes fixed on the corner"; VALENTINA's turn "to face the dark corner" before
+ *  the reveal lost to the note she held, and JAMAL's "just breathe" went to the note he took from her. Now: a look is the speaker's
+ *  only when its clause is theirs — their name heads it, alone or with the other's ("Valentina and Jamal turn…", "both"), never
+ *  another name or a "who"; a turn of the head or the body counts as a look; a thing held is where the eyes are only when it is READ
+ *  ("unfolds the note", "both of them reading it"); in doubt, "" — the eyes left to them. A SINGLE never names the one off-frame.) */
+/** (a turn of the head or the whole body TO something — "turns her whole body to face the dark corner", "turn together toward the
+ *  corner it now lights") */
+const TURN_TO = /\b[Tt]urn(?:s|ed|ing)?\b(?:\s+[\p{L}'’-]+){0,4}?\s+(?:to\s+face|toward|towards|to)\s+((?:the|a|an|her|his|their|its|\p{Lu})[^,.;:!?]{2,90})/gu;
+/** ("keeps her eyes on room nine's open door") */
+const KEEPS_EYES = /\b(?:keeps?|keeping|kept|holds?|holding|fixes|fixing)\s+(?:her|his|their)\s+eyes\s+(?:fixed\s+|locked\s+|trained\s+)?(?:on|upon)\s+([^,.;:!?]{3,90})/giu;
+/** ("Jamal watching her") */
+const WATCHES = /\b[Ww]atch(?:es|ing|ed)?\s+((?:the|a|an|her|him|them|his|their|its|\p{Lu})[^,.;:!?]{0,90})/gu;
+/** (a thing READ — "unfolds the note", "check her watch"; its head word must be a thing one reads) */
+const READ_NP = new RegExp(`\\b(?:read(?:s|ing)?|scan(?:s|ning)?|stud(?:ies|ying)|unfold(?:s|ing)?|check(?:s|ing)?)\\s+(?:(?:over|through)\\s+)?${SOLO_NP}`, "giu");
+/** (…or "reading it": the thing read is the last such thing named before it) */
+const READ_IT = /\b(?:read(?:s|ing)?|scan(?:s|ning)?|stud(?:ies|ying)|unfold(?:s|ing)?)\s+it\b/giu;
+const READABLE = /^(?:note|notes|letter|chart|charts|page|pages|card|paper|papers|file|folder|clipboard|screen|phone|message|text|photo|photograph|picture|book|diary|journal|list|label|sign|map|watch|clock|monitor|monitors|report|form|record|records|log|notebook|envelope|newspaper|tablet|display|readout|words|writing)$/i;
+const READABLE_NP = /\b(?:the|a|an|her|his|their)\s+(?:[\p{L}'’-]+\s+){0,2}?(note|letter|chart|page|card|paper|file|folder|clipboard|screen|phone|message|photo|photograph|picture|book|diary|journal|list|label|map|report|form|notebook|envelope|newspaper|tablet)\b/giu;
+/** (a capital word that is no one's name — the start of a sentence, a place) */
+const NOT_A_NAME = /^(?:the|a|an|her|his|their|its|it|this|that|these|those|there|here|through|as|when|while|in|on|at|with|hearing|seeing|both|then|now|behind|beside|outside|inside|above|below|under|over|down|up|from|after|before|every|one|someone|something|somebody|nobody|no|only|still|across|beyond|near|by|for|of|to|into|out|and|but|so|yet|just|even|all|each|neither|none|everyone|everything|somewhere|far|close|again|once|later|meanwhile|room|bed|ward|station|hall|nine|ten|eight|seven|six|five|four|three|two)$/i;
+/** (a name straight after one of these is who the deed is done TO, never who looks) */
+const OBJECT_OF = /^(?:to|at|toward|towards|past|with|beside|behind|from|for|after|of|on|by|into|onto|near|around|over|under|reaches|reaching|joins|joining|meets|meeting|follows|following|watching|watches|watched|nodding|nods|helps|helping|hands|handing|grabs|grabbing|holds|holding|pulls|pulling|tells|telling|asks|asking|shows|showing|calls|calling)$/i;
+/** WHOSE IS THE LOOK that starts at `at` in these words: the speaker's (their name heads its clause, alone or with another, or
+ *  "both"), another's (another name heads it, or a "who" after another name), or "?" (a he / she / they, or no subject at all). */
+function lookOwner(w: string, at: number, speaker: string): "speaker" | "other" | "?" {
+  const me = nameKey(speaker);
+  const toks = (w.slice(0, at).split(/[.!?;]\s+/).pop() || "").match(/[\p{L}'’-]+|,/gu) || [];
+  const key = (t: string): string => t.replace(/['’]s$/i, "").toLowerCase();
+  const isName = (k: number): boolean => { const t = String(toks[k] || ""); return k >= 0 && /^\p{Lu}/u.test(t) && !NOT_A_NAME.test(key(t)) && !(k === 0 && /ly$/i.test(t)); };
+  for (let k = toks.length - 1; k >= 0; k--) {
+    const t = toks[k];
+    if (/^(?:who|whose)$/i.test(t)) { let j = k - 1; if (toks[j] === ",") j--; return isName(j) ? (key(toks[j]) === me ? "speaker" : "other") : "?"; }
+    if (/^both$/i.test(t)) return "speaker";
+    if (/^(?:he|she|they)$/i.test(t)) return "?";
+    if (!isName(k)) continue;
+    if (k > 0 && OBJECT_OF.test(toks[k - 1])) continue;
+    const who = [key(t)];
+    for (let j = k - 1; j >= 1 && /^(?:and|,)$/i.test(toks[j]) && isName(j - 1); j -= 2) who.push(key(toks[j - 1]));
+    return who.includes(me) ? "speaker" : "other";
+  }
+  return "?";
+}
+/** WHERE THE SPEAKER'S EYES ARE while a horror line of the two is said (horrorFace): the first look, or turn, of the speaker's own
+ *  in the shot's words (lookOwner); else a thing the speaker READS; else — where the words say nothing of where anybody looks — the
+ *  one they speak to (`other`); "" where the words say a look that is not the speaker's or cannot be read (it is left to them:
+ *  "not looking away from room nine's open door" is never told "on JAMAL"). `speaker` unset: every look is taken as theirs. `single`:
+ *  one person in the frame — never the other's name, never "her" / "him" for them, and no fall-back to them (the render review:
+ *  a single's prompt says "ONE person only"). A sighting's eyes are never read here: they are the sighted one's
+ *  (film-dialogue.server.ts — the plan's correction B). */
+export function faceEyes(words: unknown, other?: unknown, speaker?: unknown, single?: boolean): string {
+  const w = one(words);
+  const sp = noQuotes(one(speaker)), ot = noQuotes(one(other));
+  const mine = (at: number): boolean => !sp || lookOwner(w, at, sp) === "speaker";
+  const named = (s: string, n: string): boolean => { const k = nameKey(n); return !!k && new RegExp(`(?<![\\p{L}])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(s); };
+  // (each look, by where it starts: the first of the speaker's own wins)
+  const looks: Array<{ at: number; np: string }> = [];
+  for (const re of [new RegExp(INWARD_LOOK.source, "giu"), TURN_TO, new RegExp(LOOK_ON_THE_WAY.source, "giu"), new RegExp(HEAD_TOWARD.source, "gu"), new RegExp(EYES_HELD.source, "giu"), KEEPS_EYES, WATCHES]) {
+    re.lastIndex = 0;
+    for (const m of w.matchAll(re)) if (m[1]) looks.push({ at: m.index ?? 0, np: m[1] });
+  }
+  looks.sort((a, b) => a.at - b.at);
+  let doubt = looks.length > 0;
+  for (const l of looks) {
+    if (!mine(l.at)) continue;
+    const way = noQuotes(l.np.split(/\s+(?=(?:as|while|when|before|until|then|so|but|and)\s)/i)[0].split(/\s+/).slice(0, 8).join(" ")).replace(/^(?:a|an)\s+/i, "the ").replace(/[\s'’]+$/, "").trim();
+    // ("staring past Valentina at the bed's flat, undisturbed sheets" → "the bed", as inwardLook says it — inwardThing)
+    const at = eyesOn(inwardThing(way, w.slice(l.at)));
+    if (!at || (sp && named(at, sp))) continue;
+    // ("watching her": the one spoken to — never in a single)
+    if (/^(?:her|him|them)$/i.test(at)) { if (ot && !single) return ot; continue; }
+    if (single && ot && named(at, ot)) { doubt = true; continue; }
+    return at;
+  }
+  // (…a thing the speaker reads)
+  for (const m of w.matchAll(READ_NP)) {
+    if (!READABLE.test(m[2] || "") || !mine(m.index ?? 0)) continue;
+    return eyesOn(noQuotes(m[1]).replace(/^(?:a|an|her|his|their)\s+/i, "the ").trim());
+  }
+  for (const m of w.matchAll(READ_IT)) {
+    if (!mine(m.index ?? 0)) continue;
+    const before = [...w.slice(0, m.index ?? 0).matchAll(READABLE_NP)].pop();
+    if (before) return `the ${before[1].toLowerCase()}`;
+  }
+  if (doubt || LOOK_SAID.test(w) || single) return "";
+  return ot;
+}
+/** A HORROR LINE'S FACE, IN ONE POSITIVE SENTENCE (ACTED_HORROR_FACE). Round 12's lesson alone (soloInward — Kling O3 has no
+ *  negative prompt: a bad face named is a word for one), said of every spoken line of a horror film's people: no "smile", "joke",
+ *  "grin", "laugh" or "smirk" asked or forbidden, no "the eyes a little wider", no "corners … stay down". A line the writer let
+ *  smile (feelingOf `smile`) is said dry and tired, the face not light — at most a faint half-smile at one corner, gone by the
+ *  last word; any other is held — the brows drawn, the eyes steady, a blink, a swallow, the mouth level (soloInward's own shipped
+ *  words). `eyes`: where they look (faceEyes, or the sighted one). "" — the switch off, no name, or a LOUD line (its tone shouting
+ *  or screaming, or a "!" in it — soloInward's own "loud"): the words before. */
+/*  (THE REPAIR — the two reviews of round 13: (1) a WARM line the writer let smile — tender, fond, relieved — keeps the words before
+ *   (only a light one is said dry and tired: horrorLight); (2) `held`: a light line in a SIGHTING (he beamed there) or where the scene's
+ *   own face note says nobody smiles is held, never offered a half-smile; (3) a frightened held line keeps its fear in the eyes and
+ *   "never blank" — heldClip's own words, without the "a little wider" of the comic "uh-oh"; (4) "gone again by the last word"
+ *   follows the half-smile, never the eyes' target.) */
+export function horrorFace(o: { name: unknown; feel: { feel: string; smile: boolean }; eyes?: unknown; tone?: unknown; line?: unknown; /** hold the face even on a light line: a sighting, or the scene's face note says nobody smiles */ held?: boolean; env?: Record<string, string | undefined> }): string {
+  if (!horrorFaceOn(o.env)) return "";
+  const n = noQuotes(one(o.name));
+  if (!n || SOLO_LOUD.test(one(o.tone)) || /!/.test(one(o.line))) return "";
+  if (o.feel.smile && !horrorLight(o.feel, o.tone)) return "";
+  const feel = one(o.feel.feel).split(/\s*,\s*/).filter((p) => p && !smilingPart(p)).join(", ");
+  const eyes = noQuotes(one(o.eyes));
+  const lead = `${n}'s face is UNDERPLAYED${feel ? ` (${feel})` : ""}.`;
+  return o.feel.smile && !o.held
+    ? `${lead} ${n} says it dry and tired — the words are light, the face is not: at most a faint half-smile at one corner of the mouth, gone again by the last word; the lips together, the eyes serious${eyes ? ` and on ${eyes}` : ""}.`
+    : `${lead} The brows stay drawn together, the eyes steady${eyes ? ` on ${eyes}` : ""}${feelsFear(o.feel) ? ", the fear held in them" : ""}, never blank; the lips close between the sentences — a blink, a swallow — and the corners of the mouth stay level.`;
+}
+
+/* ---- 2 · ALONE: WHERE THE HANDS ARE, AND A CALL ---- */
+
+/** THE SWITCHES. ACTED_SOLO_HANDS=off — the inward sentence as round 12 said it ("…never to the camera, no hand held out to
+ *  anybody"); ACTED_SOLO_CALL=off — a line called out alone is told its face as before (heldClip's fear clause, NO_GRIN). */
+export const soloHandsOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_SOLO_HANDS);
+export const soloCallOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_SOLO_CALL);
+/** (a hand that DOES something in these words — lifts, pulls, holds, opens…) */
+const HAND_DEED = /\b(?:lift(?:s|ing|ed)?|pull(?:s|ing|ed)?|push(?:es|ing|ed)?|tak(?:e|es|ing)|took|grab(?:s|bing|bed)?|hold(?:s|ing)?|held|touch(?:es|ing|ed)?|reach(?:es|ing|ed)?|pick(?:s|ing|ed)?\s+up|tuck(?:s|ing|ed)?|smooth(?:s|ing|ed)?|unfold(?:s|ing|ed)?|fold(?:s|ing|ed)?|wav(?:e|es|ing|ed)|press(?:es|ing|ed)?|clutch(?:es|ing|ed)?|grip(?:s|ping|ped)?|clasp(?:s|ing|ed)?|carr(?:y|ies|ying|ied)|rais(?:e|es|ing|ed)|lower(?:s|ing|ed)?|open(?:s|ing|ed)|clos(?:es|ing)|shut(?:s|ting)?|turn(?:s|ing|ed)?\s+over|uncover(?:s|ing|ed)?|tug(?:s|ging|ged)?|yank(?:s|ing|ed)?)\b/i;
+/** (what a hand is never on: a step, a breath, a look) */
+const NOT_IN_HAND = /\b(?:step|steps|breath|breaths|look|looks|glance|moment|seat|pause|beat|sip|turn)$/i;
+/** WHERE THE HEAD AND THE HANDS ARE, alone (ACTED_SOLO_HANDS — the tenth film's shot 8: told "no hand held out to anybody", she held
+ *  both palms out at 36.8 s, and the pillow rose by itself after the line). Positive words, so the deed's hands ride in the talking
+ *  directions the prompt builder never cuts. A thing taken up (the words give a hand something to do, and the eyes found a thing,
+ *  not a look): "the head bent toward the pillow, both hands on it, the eyes on it"; else "the head turned toward …, the eyes on
+ *  it" — with "both hands low and still" only where the words give the hands nothing to do. */
+/* (THE REPAIR — the viewer's review of round 13: "both hands on it" fought the deed's own hand — "lifts the pillow and pulls a folded
+ *  note out from under it, her hand shaking" — so the hands are not counted where the words give ONE hand; and a light held up
+ *  "toward the dark corner" took the eyes — the eyes go where it points.) */
+/** (one hand in the words: "her hand shaking", "one hand") */
+const ONE_HAND = /\b(?:her|his|their|one)\s+(?:free\s+|left\s+|right\s+)?hand\b(?!s)/i;
+/** (a light held up — the eyes go where it shines) */
+const LIGHT_HELD = /\b(?:flashlight|torch|lantern|candle|lamp|phone)$/i;
+const LIGHT_AT = /\b(?:toward|towards|at|into|across|over|on)\s+((?:the|a|an|her|his|their)\s+[^,.;:!?]{2,60})/i;
+export function soloHands(words: unknown, eyes?: unknown, /** `eyes` is a LOOK the words say (soloInward — "eyes fixed on…"), never a thing taken up */ look?: boolean): string {
+  const w = one(words);
+  const e = eyesOn(noQuotes(one(eyes)));
+  const deed = HAND_DEED.test(w);
+  // ("holds the flashlight up toward the dark corner" → the head turned toward the dark corner, the light held on it)
+  if (e && LIGHT_HELD.test(e)) {
+    const from = w.toLowerCase().indexOf(e.replace(/^the\s+/i, "").toLowerCase());
+    const shone = from >= 0 ? LIGHT_AT.exec(w.slice(from)) : null;
+    const at = shone ? eyesOn(noQuotes(shone[1].split(/\s+(?=(?:as|while|when|before|until|then|so|but|and)\s)/i)[0]).replace(/^(?:a|an)\s+/i, "the ").replace(/[\s'’]+$/, "").trim()) : "";
+    if (at) return `the head turned toward ${at}, ${e.replace(/^the\s+/i, "the ")} held up on it, the eyes on it`;
+  }
+  if (e && deed && !look && !inwardLook(w) && !NOT_IN_HAND.test(e)) return `the head bent toward ${e}, ${ONE_HAND.test(w) ? "a hand" : "both hands"} on it, the eyes on it`;
+  return `the head turned toward ${e || "something in the room"}, the eyes on it${deed ? "" : ", both hands low and still"}`;
+}
+/** (…and a move toward the way out in the words — "backs toward the doorway", "heads for the door": the tenth film's shot 9 played
+ *  it as an exit, the room empty 43.75–44.65 s) */
+const EXIT_MOVE = /\b(?:back(?:s|ing|ed)?|step(?:s|ping|ped)?|walk(?:s|ing|ed)?|mov(?:e|es|ing|ed)|edg(?:e|es|ing|ed)|retreat(?:s|ing|ed)?|head(?:s|ing|ed)|hurr(?:y|ies|ying|ied)|rush(?:es|ing|ed)?|run(?:s|ning)?|ran)\b[^.;!?]{0,40}?\b(?:toward|towards|to|into|out|through|for)\b[^.;!?]{0,25}?\b(?:door|doorway|hall|hallway|corridor|exit)\b/i;
+/** (…unless the words themselves take them OUT — "runs out through the door into the corridor", "walks into the hallway": a written
+ *  exit is the script's, never held back — the viewer's review of round 13) */
+const EXIT_WRITTEN = /\b(?:out\s+(?:of|through|into|the)\b|leav(?:e|es|ing)\b|exit(?:s|ing)?\b|disappear\w*|vanish\w*|through\s+the\s+(?:door|doorway)\b|into\s+the\s+(?:hall|hallway|corridor)\b)/i;
+/** Do the words of a shot alone move the one alone toward the way out? (soloInward then keeps them in the frame — ACTED_SOLO_HANDS) */
+export const soloLeaves = (words: unknown): boolean => EXIT_MOVE.test(one(words)) && !EXIT_WRITTEN.test(one(words));
+/** (the words of a way out — a door, a doorway, a hall, a corridor: the call goes toward the doorway) */
+const CALL_WAY = /\b(?:doors?|doorways?|halls?|hallways?|corridors?)\b/i;
+/** ("eyes fixed on the dark corner behind the empty bed" — where the eyes are held, which inwardLook does not read) */
+const EYES_HELD = /\beyes\s+(?:fixed|locked|glued|riveted|set|trained|still|kept|held)\s+(?:on|upon)\s+([^,.;:!?]{3,90})/iu;
+/** …what those eyes are fixed on, as it is said to the clip ("the dark corner behind the empty bed"); "" where the words fix them on nothing */
+function eyesFixedOn(words: unknown): string {
+  const held = EYES_HELD.exec(one(words));
+  return held ? eyesOn(noQuotes(held[1].split(/\s+(?=(?:as|while|when|before|until|then|so|but|and)\s)/i)[0].split(/\s+/).slice(0, 8).join(" ")).replace(/[\s'’]+$/, "").trim()) : "";
+}
+/** (a place that is no room — a corridor, a street, a wood: "stays right there", never "inside the room") */
+const NO_ROOM = /\b(?:hall|hallway|corridor|street|road|alley|lane|woods?|forest|field|yard|garden|beach|shore|lake|park|parking|stairs?|stairwell|staircase|car|tent|outside|outdoors|porch|roof)\b/i;
+/** A CALL, ALONE (ACTED_SOLO_CALL — the tenth film's shot 9, "I need you in here right now…": a call, so round 12's inward words
+ *  were skipped by design, and the old ones named "a gaping mouth, a gasp or a scream face"; nothing said where the call goes, so
+ *  she pleaded up past the lens; and "backs toward the doorway" became an exit that left the room empty for 0.9 s). A horror line
+ *  the one alone CALLS (callsOut), never into a phone, never one the scene's own words have them smile through: the face held —
+ *  the eyes a little wider when afraid, the voice raised just enough to carry, no bad face named — the call said TOWARD the way
+ *  out (the doorway, when the words name a door, doorway, hall or corridor; else the side of the room), the eyes going back to
+ *  what the words hold them on between the words, the mouth open only as far as the words need, and the one alone kept IN the
+ *  frame to the end. Said in place of heldClip and NO_GRIN, BEFORE horrorFace ("the lips close between the sentences" is no call).
+ *  null — not this shot, or the switch off. `toward`: where the call goes, for the log. */
+/*  (THE REPAIR — the two reviews of round 13: (1) a LOUD call — its tone shouting or screaming, or a "!" — keeps the words before, as
+ *   soloInward and horrorFace do ("Jamal! JAMAL, get in here, now!" was told "raised just enough to carry"); (2) a call is one FOR the
+ *   one who is away — their name in it, or CALL_FOR ("I need you in here", "come here", "where are you") — never a line said to the
+ *   thing itself ("Who's there?", "Stay back" was aimed at the doorway, the face turned off the figure) nor a sentence that only holds
+ *   callsOut's "in here", "help" or "call him" ("It's so cold in here", "I couldn't help her"): those keep the words before; (3) a
+ *   whispered call is never told the voice is raised; (4) the place is read by its head ("room nine, … the hall light" is a room),
+ *   and in a corridor the call goes down it; (5) fear is held in the eyes, never "a little wider" — the comic "uh-oh".) */
+/** (a call FOR somebody to come — never "in here" or "help" inside a sentence about something else) */
+const CALL_FOR = /(?<![\p{L}])(?:come\s+(?:here|quick|quickly|look|in|back|see|now)|get\s+(?:in|over|out)\s+here|over\s+here|need\s+you|can\s+you\s+come|are\s+you\s+(?:there|out\s+there)|where\s+are\s+you|hurry)(?![\p{L}])/iu;
+/** (a voice kept down: "whispering", "hushed", "under her breath") */
+const CALL_QUIET = /\b(?:whisper\w*|hush\w*|murmur\w*|under\s+(?:her|his|their)\s+breath|barely\s+audible|low|quiet\w*|soft\w*)\b/i;
+export function soloCall(o: { name: unknown; words: unknown; line: unknown; callers?: ReadonlyArray<unknown> | null; horror?: boolean; /** the scene's own words have them smile (acted-staging.ts → smilesIn) */ smiles?: boolean; feel: { feel: string; smile: boolean }; /** the shot's place ("room nine, a dim hospital room") */ where?: unknown; /** how the line is said (its tone): a loud call keeps the words before */ tone?: unknown; /** the one who is away (the call is FOR them) */ absent?: unknown; env?: Record<string, string | undefined> }): { face: string; toward: string } | null {
+  if (!soloCallOn(o.env)) return null;
+  const n = noQuotes(one(o.name));
+  if (!n || o.smiles || !o.horror) return null;
+  const w = one(o.words);
+  if (!callsOut(o.line, o.callers) || ON_A_LINE.test(w)) return null;
+  if (saidLoud(o.tone, o.line)) return null;
+  const line = one(o.line);
+  const away = one(o.absent).split(/\s+/)[0];
+  const forThem = !!away && [away, ...spokenForms(away)].some((f) => { try { return new RegExp(`(?<![\\p{L}])${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(line); } catch { return false; } });
+  if (!forThem && !CALL_FOR.test(line)) return null;
+  const head = one(o.where).split(/[,;(—–]/)[0];
+  const inRoom = !NO_ROOM.test(head);
+  const hall = /\b(hallway|hall|corridor)\b/i.exec(head);
+  const toward = CALL_WAY.test(`${w} ${line}`) && !hall ? "toward the doorway" : hall ? `down the ${hall[1].toLowerCase()}` : inRoom ? "toward the side of the room" : "to one side";
+  const held = EYES_HELD.exec(w);
+  const back = eyesOn(held ? noQuotes(held[1].split(/\s+(?=(?:as|while|when|before|until|then|so|but|and)\s)/i)[0].split(/\s+/).slice(0, 8).join(" ")).replace(/[\s'’]+$/, "").trim() : inwardLook(w) || inwardEyes(w));
+  const feel = one(o.feel.feel).split(/\s*,\s*/).filter((p) => p && !smilingPart(p)).join(", ");
+  const voice = CALL_QUIET.test(one(o.tone)) ? "the voice low, every word heard" : "the voice raised just enough to carry";
+  const face = `${n}'s face is UNDERPLAYED${feel ? ` (${feel})` : ""}: ${feelsFear(o.feel) ? "the fear held in the eyes" : "in the eyes and the set of the mouth"}, ${voice} — never blank. ${n} calls it out ${toward} — the head turned to it${back ? `, the eyes going back to ${back} between the words` : ""}; the brows drawn together, the mouth open only as far as the words need. ${n} stays ${inRoom ? "inside the room" : "right there"}, in the frame, to the end of the shot.`;
+  return { face, toward };
+}
+
+/* ---- 3 · THE SIGHTING'S EYES LAND ON HER ---- */
+
+/** THE SWITCH: ACTED_SIGHT_GAZE=off — a sighting's eyes said as round 12 said them (a head angle and a side of the picture), its
+ *  still never read for where the two look, its clip's eyes and its listener as before. Only with ACTED_SIGHT_EYES "on" (sightAsk). */
+export const sightGazeOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_SIGHT_GAZE);
+
+/* ---- 1b · A HORROR SCRIPT'S STOCK ACTOR IS NOT WRITTEN AS THE JOKER (ACTED_CAST_PLAIN) ---- */
+
+/** THE SWITCH: ACTED_CAST_PLAIN=off — every chosen actor's look told to a horror film's writer exactly as the roster has it. */
+export const castPlainOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CAST_PLAIN);
+/** (a smile, a grin, a laugh in a look — "with a big joyful laugh", "laugh lines", "laughing eyes") */
+const CAST_SMILE = /\b(?:smil\w*|grin\w*|laugh\w*|smirk\w*|beam\w*|chuckl\w*|giggl\w*)\b/i;
+/** A STOCK ACTOR'S LOOK, TOLD TO A HORROR FILM'S WRITER, WITHOUT ITS SMILE (the tenth film: JAMAL's roster line is "a magnetic Black man
+ *  in his early thirties with a big joyful laugh" — an ad persona's — and the writer made him the joker: 8 of his 33 lines in the
+ *  writer lab's nurse scripts were tagged to smile, against 3 of VALENTINA's 54 — round 13's ACTED_HORROR_FACE is the cure, this the
+ *  cause). Only the words the WRITER is handed (film-engine.server.ts → "THE CAST IS ALREADY CHOSEN"), never the portrait; only a
+ *  horror film; only a look that holds a stock roster line (`stock` — avatars.ts → AVATARS' descs): from each "with …" clause, the
+ *  parts that smile ("with short hair and a confident grin" → "with short hair"; "with a big joyful laugh" → gone). Anything else:
+ *  exactly as it came. */
+export function castPlain(desc: unknown, o: { horror?: boolean; stock?: ReadonlyArray<unknown> | null; env?: Record<string, string | undefined> } = {}): string {
+  const d = typeof desc === "string" ? desc : "";
+  if (!castPlainOn(o.env) || !o.horror || !CAST_SMILE.test(d)) return d;
+  const low = d.toLowerCase();
+  if (!(o.stock || []).some((s) => { const t = one(s).toLowerCase(); return t.length > 12 && low.includes(t); })) return d;
+  const out = d.replace(/\bwith\s+([^,;.()—–]+)/gi, (all: string, body: string) => {
+    const parts = body.trim().split(/\s*,\s*|\s+and\s+/).filter(Boolean);
+    // (the repair — both reviews: a look detail tied to the smile is kept — "a sunny freckled smile" keeps "freckles", "laugh lines"
+    //  are an age mark, "fine lines at the eyes")
+    const told = parts.map((p) => (!CAST_SMILE.test(p) ? p : /\blaugh\s+lines\b/i.test(p) ? "fine lines at the eyes" : /\bfreckl/i.test(p) ? "freckles" : ""));
+    if (told.every((p, i) => p === parts[i])) return all;
+    const kept = told.filter(Boolean);
+    return kept.length ? `with ${kept.length > 1 ? `${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}` : kept[0]} ` : " ";
+  });
+  return out.replace(/\s+([,.;])/g, "$1").replace(/\s{2,}/g, " ").replace(/[\s,]+$/, "").trim();
 }
