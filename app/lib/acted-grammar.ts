@@ -5349,6 +5349,12 @@ export function figureRenamed(text: unknown, from: unknown, to: unknown): string
 
 /** THE SWITCH for W10: ACTED_NOTE_READ=off — no NOTE. */
 export const noteReadOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_NOTE_READ);
+/** THE SWITCH for a note read LATE (the eleventh film, 2026-12-04): ACTED_NOTE_SOON=off — a note any later line reads counts as read,
+ *  as before. On: the line that says what it says is the find's own or one of the first NOTE_SOON spoken shots after it is shown. */
+export const noteSoonOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_NOTE_SOON);
+/** How many spoken shots after a found note is shown its reading may wait (the ninth film read its note in the second: "Read it with
+ *  me." / "It says stop checking the corner."). */
+export const NOTE_SOON = 2;
 /** THE SWITCH for W11: ACTED_CALL_HEARD=off — no CALLED. */
 export const callHeardOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CALL_HEARD);
 /** THE SWITCH for the place's clock: ACTED_CLOCK_SAME=off — a place's picture is told nothing of its clock, as before. */
@@ -5453,9 +5459,11 @@ export function noteFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { 
   for (let i = 0; i < n - 1 && at < 0; i++) { const w = noteInsert(i) || noteFound(i); if (w) { at = i; noun = w; } }
   if (at < 0) return [];
   const spoken = (i: number): boolean => !!lineOfCaption(s[i]?.caption);
+  // (READ, BUT LATE — noteSoonOn: the first line that says what it says is kept here and judged below; off: any such line is "read")
+  let saidAt = -1;
   for (let i = at; i < n; i++) {
     if (noteInsert(i) && readsOf(s[i]?.reads)) return [];
-    if (spoken(i) && saysWhatItSays(s[i]?.caption)) return [];
+    if (spoken(i) && saysWhatItSays(s[i]?.caption)) { if (!noteSoonOn(o.env)) return []; saidAt = i; break; }
     // (taken away unread: the film means it so — NOTE_TAKEN; …and said with "it", in a VISUAL that names the note — the find's own
     //  shot too: "Omar reads the letter, folds it and pockets it")
     if (i > at && (NOTE_TAKEN.test(one(s[i]?.visual)) || NOTE_TAKEN.test(lineOfCaption(s[i]?.caption)))) return [];
@@ -5484,6 +5492,19 @@ export function noteFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { 
   if (j < 0 && close < 0 && may(at)) j = at;
   if (j < 0) return [];
   const who = speakerOf(s[j]);
+  if (saidAt >= 0) {
+    // READ, BUT LATE (the eleventh film, 2026-12-04 — "The Woman Who Wouldn't Blink": the note shown close in shot 9, then "Maybe she
+    // only wandered off…" and "There's nothing in that corner…" said over it, and only shot 12 — "The note said we only stopped
+    // looking, so why does the light not want to stay on" — told what it says, in a line nobody could follow). It is read IN TIME when
+    // the line that says it is the find's own, or one of the first NOTE_SOON spoken shots after it is shown; else the first line of
+    // somebody who has it is asked to read it out — never a call for the one who is away (that line has its own work).
+    const after: number[] = [];
+    for (let i = from + 1; i < n; i++) if (spoken(i) && !isInsert(i)) after.push(i);
+    const nth = after.indexOf(saidAt);
+    if (saidAt <= from || nth < NOTE_SOON || j >= saidAt || callsOut(lineOfCaption(s[j]?.caption), people)) return [];
+    const late = `the ${noun} found in shot ${at + 1}${close >= 0 && close !== at ? ` (shown close in shot ${close + 1})` : ""} is read too late — only shot ${saidAt + 1}'s line says what it says, ${nth} spoken shots after it is shown`;
+    return [{ rule: "NOTE", shots: [j, saidAt], why: late, ask: `· THE ${noun.toUpperCase()} IS READ TOO LATE — ${late}. What the film finds, the viewer must hear AT ONCE: REWRITE shot ${j + 1}'s line${who ? ` (${who}'s)` : ""} — the same speaker, about as long — so that it SAYS WHAT THE ${noun.toUpperCase()} SAYS, read out in a few plain words of the ${noun}'s own ("It says …"): one whole thought a viewer follows with nothing else told. Shot ${saidAt + 1}'s line then no longer reads it out — REWRITE it too, the same speaker, about as long, as what that moment is. What it says comes from the idea and the story so far and sets up what follows — nobody new, no new threat. Their VISUALS stay as they are, and so does every insert.` }];
+  }
   const why = `the ${noun} found in shot ${at + 1}${close >= 0 && close !== at ? ` (shown close in shot ${close + 1})` : ""} is never read — no line says what it says${close >= 0 && one(s[close]?.reads) ? ", and its insert's words are never drawn legible" : ""}`;
   return [{ rule: "NOTE", shots: [j], why, ask: `· THE ${noun.toUpperCase()} IS NEVER READ — ${why}. What the film finds, the viewer must hear: REWRITE shot ${j + 1}'s line${who ? ` (${who}'s)` : ""} — the same speaker, about as long — so that it SAYS WHAT THE ${noun.toUpperCase()} SAYS, read out in a few plain words of the ${noun}'s own ("It says …"), the line's own moment kept around it. What it says comes from the idea and the story so far and sets up what follows — nobody new, no new threat. Its VISUAL stays as it is, and so does every insert.` }];
 }
