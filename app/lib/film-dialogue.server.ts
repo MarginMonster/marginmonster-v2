@@ -5719,7 +5719,9 @@ export async function generateTestMovie(opts: {
     //  Omar's hands") was asked for its padded beat — 8 s in "Fluent by Monday" (2026-12-06), and Kling filled it with a 6-second
     //  push into an eye, a page turned to cloud and a snap nobody saw. A wordless deed reads in a few seconds or not at all, so its
     //  take is asked for at most 4 s (HANDOFF/plans/SCENE-TAKES-DESIGN.md H10). The owner: "get videos buttoned up".
-    if ((process.env.ACTED_SHORT_DEEDS || "").trim().toLowerCase() !== "off" && photoCuts && silent && !!cutDeed && (beatSecs[i] || 0) > 4) { console.log(`[testmovie] shot ${i + 1}: a silent deed — 4 s, not ${beatSecs[i]} (ACTED_SHORT_DEEDS)`); beatSecs[i] = 4; }
+    //  (…and outside horror EVERY silent moment, not only a deed: "One Umbrella, No Argument" (2026-12-06) gave a 7 s "his gaze
+    //  drifts" look the same creep into the eyes. Horror keeps its long held beats — the suspense is the hold.)
+    if ((process.env.ACTED_SHORT_DEEDS || "").trim().toLowerCase() !== "off" && photoCuts && silent && (!!cutDeed || !horror) && (beatSecs[i] || 0) > 4) { console.log(`[testmovie] shot ${i + 1}: a silent ${cutDeed ? "deed" : "moment"} — 4 s, not ${beatSecs[i]} (ACTED_SHORT_DEEDS)`); beatSecs[i] = 4; }
     const beatTake = beatsOn && silent && !lastReveal ? beatSecs[i] || 0 : 0;
     if (beatTake) console.log(`[testmovie] shot ${i + 1}: ${beat || "a beat without its picture"} — ${beatTake} s`);
     const clipSecs = beatTake || (silent ? SILENT_SHOT_SECONDS : heard ? heardSeconds(line) : clipSecondsFor(line));
