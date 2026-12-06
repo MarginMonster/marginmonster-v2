@@ -269,7 +269,11 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
   const { assembleTestMovie } = await import("./film-dialogue.server");
   const { streamSeconds, pictureFrames } = await import("./film-join.server");
   const { joinCheck, FILM_FPS } = await import("./acted-staging");
-  const clips = [...f.clips];
+  let clips = [...f.clips];
+  // the room's own sound under each clip (lean-ambience.ts — the owner: "no ambient sound… the only audio is vocals").
+  // Before the end fade, so the bed fades with the film. Never fatal: a clip without one is left as it was.
+  try { const { withAmbience } = await import("./lean-ambience.server"); clips = await withAmbience({ clips, calls, jobId: o.jobId }); }
+  catch (e) { console.error(`[lean] room sound not laid: ${why(e)}`); }
   // the very end fades (picture and sound) — never fatal: the film then ends as the clip does
   try {
     const last = clips[clips.length - 1];
