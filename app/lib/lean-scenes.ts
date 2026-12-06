@@ -144,13 +144,32 @@ export function leanGlobalLine(genre: string | null | undefined): string {
   const look = GENRE_LOOK[String(genre || "")] || "natural light, filmic composition";
   return `The look: ${look}. ${LEAN_REALISM}`;
 }
+/** NEVER TOLD TO READ FLAT (natural-lines.ts → NO_FLAT_TONE; the owner 2026-12-06: "its still kind of flat"): Kling acts
+ *  "(flat, urgent)" flat. The word goes; what else the direction says stays ("quiet, flat with dread" → "quiet, with dread"). */
+const FLAT_WORDS = /\b(?:flat(?:ly)?|monotone|monotonous(?:ly)?|deadpan|emotionless(?:ly)?|expressionless(?:ly)?|toneless(?:ly)?|affectless)\b/gi;
+export function unflat(words: string): string {
+  return String(words || "").replace(FLAT_WORDS, "").replace(/\s{2,}/g, " ").replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/^[\s,;:-]+|[\s,;:-]+$/g, "").replace(/^(?:and|but)\s+/i, "").replace(/\b(?:and|but|with)$/i, "").trim().replace(/[\s,;:-]+$/g, "");
+}
+
+/** ANYONE SEEN IS A REAL PERSON (natural-lines.ts → SEEN_PLAINLY): "a man's silhouette steps through" was drawn by Kling as a
+ *  flat black cut-out in a bright office. Outside horror (whose half-seen thing is on purpose) the silhouette goes and the
+ *  person stays: "a man's silhouette" → "a man", "the silhouette of the client" → "the client", any other → "a person". */
+export function plainPeople(visual: string, genre?: string | null): string {
+  if (String(genre || "") === "horror") return visual;
+  return String(visual || "")
+    .replace(/\bsilhouetted\b/gi, "seen clearly")
+    .replace(/\b(?:an?|the)\s+(?:dark\s+|black\s+|shadowy\s+)?silhouette\s+of\s+/gi, "")
+    .replace(/\b((?:an?|the|his|her|their)\s+[^.,;:]{0,40}?)['’]s\s+(?:dark\s+|black\s+|shadowy\s+)?silhouette\b/gi, "$1")
+    .replace(/\b(?:an?\s+)?(?:dark\s+|black\s+|shadowy\s+)?silhouettes?\b/gi, "a person");
+}
+
 /** A shot's OWN feeling and delivery, from the writer's fields for that shot (acted-grammar.ts → feelingOf reads the same
  *  two): `feel` — what the one we look at feels ("quietly unsettled", "hopeful"); `tone` — how the line is said ("soft,
  *  puzzled"). A few plain words each, no quotation mark; the same words twice are said once. */
 export function shotFeeling(s: { feel?: unknown; tone?: unknown }): { feel: string; tone: string } {
   const f = feelingOf({ feel: s.feel, tone: s.tone });
-  const feel = f.from === "feel" ? f.feel.slice(0, 60) : "";
-  const tone = oneLine(s.tone).replace(/["“”]/g, "").replace(/[\s.;,]+$/, "").slice(0, 60);
+  const feel = unflat(f.from === "feel" ? f.feel.slice(0, 60) : "");
+  const tone = unflat(oneLine(s.tone).replace(/["“”]/g, "").replace(/[\s.;,]+$/, "").slice(0, 60));
   return { feel, tone: tone && tone.toLowerCase() !== feel.toLowerCase() ? tone : "" };
 }
 
@@ -340,7 +359,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const feeling = kind === "insert" ? { feel: "", tone: "" } : shotFeeling(s);
       const prompt = shotWords({
         frame, kind, turns,
-        visual: kind === "insert" ? String(s.visual || s.thing || "") : String(s.visual || ""),
+        visual: kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre),
         feel: feeling.feel,
         tone: kind === "spoken" ? feeling.tone : "",
         where: d.where,

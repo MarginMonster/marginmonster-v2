@@ -45,3 +45,39 @@ test("the writer's brief: the talk rule on every acted film, the old window kept
   const route = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
   assert.match(route, /const args = \{ shopId: shop\.id, template: tmpl\.key, topic, freeLines,/);
 });
+
+/* ---- "its still kind of flat" + the client drawn as a black cut-out (2026-12-06) ---- */
+import { NO_FLAT_TONE, SEEN_PLAINLY } from "../app/lib/natural-lines.ts";
+import { plainPeople, shotFeeling, unflat } from "../app/lib/lean-scenes.ts";
+
+test("a TONE never asks for a flat read — the writer is told, and the lean engine takes the word out", () => {
+  assert.match(NO_FLAT_TONE, /never says "flat", "monotone" or "deadpan"/);
+  // the three TONEs "Fluent in Panic" was written with
+  assert.equal(unflat("flat, urgent"), "urgent");
+  assert.equal(unflat("quiet, flat with dread"), "quiet, with dread");
+  assert.equal(unflat("flat, already resigned"), "already resigned");
+  assert.equal(unflat("deadpan"), "");
+  assert.equal(unflat("monotone and tired"), "tired");
+  assert.equal(unflat("soft, barely a whisper"), "soft, barely a whisper", "anything else is kept");
+  assert.equal(unflat("deflated, a flatmate's sigh"), "deflated, a flatmate's sigh", "only the word itself");
+  assert.equal(shotFeeling({ feel: "alarmed, bracing", tone: "quiet, flat with dread" }).tone, "quiet, with dread");
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.match(src, /never flat or monotone\.\$\{talkEnglish \? ` \$\{NO_FLAT_TONE\}` : ""\}/);
+});
+
+test("anyone seen is a real person — never a silhouette — outside horror", () => {
+  assert.match(SEEN_PLAINLY, /NEVER a silhouette, a shadow, a dark shape or an outline/);
+  // the shot that made the black cut-out
+  assert.equal(plainPeople("Far off through the glass partition, the office doors swing open and a man's silhouette steps through, right on time.", "comedy"),
+    "Far off through the glass partition, the office doors swing open and a man steps through, right on time.");
+  assert.equal(plainPeople("The silhouette of the client appears at the door.", "drama"), "the client appears at the door.");
+  assert.equal(plainPeople("A dark silhouette waits by the lift.", "thriller"), "a person waits by the lift.");
+  assert.equal(plainPeople("Omar, silhouetted against the window, turns.", "romance"), "Omar, seen clearly against the window, turns.");
+  assert.equal(plainPeople("Mei pours coffee.", "comedy"), "Mei pours coffee.");
+  // horror's half-seen thing is on purpose
+  assert.equal(plainPeople("A tall silhouette stands at the end of the hall.", "horror"), "A tall silhouette stands at the end of the hall.");
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes('${tmpl.key !== "horror" ? `${SEEN_PLAINLY}\\n` : ""}'));
+  const lean = readFileSync(new URL("../app/lib/lean-scenes.ts", import.meta.url), "utf8");
+  assert.match(lean, /plainPeople\(String\(s\.visual \|\| ""\), o\.genre\)/);
+});

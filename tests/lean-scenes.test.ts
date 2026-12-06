@@ -293,7 +293,8 @@ test("a comedy's SAD shot is not told to be funny; its funny shot is funny by it
   const calls = leanCalls({ scenes, people: OFFICE, genre: "comedy" });
   const shots = calls.flatMap((c) => c.shots);
   assert.ok(!FUNNY.test(leanGlobalLine("comedy")), leanGlobalLine("comedy"));
-  assert.match(shots[0].prompt, /@Element1, heartbroken, holding it in, says \(flat, quiet\): "They said no/);
+  // ("flat" is taken out of a TONE — lean-scenes.ts → unflat; the owner, 2026-12-06: "its still kind of flat")
+  assert.match(shots[0].prompt, /@Element1, heartbroken, holding it in, says \(quiet\): "They said no/);
   assert.ok(!FUNNY.test(shots[0].prompt), shots[0].prompt);
   assert.ok(!FUNNY.test(shots[1].prompt), shots[1].prompt);
   assert.match(shots[2].prompt, /laughing despite himself, says \(teasing\)/);

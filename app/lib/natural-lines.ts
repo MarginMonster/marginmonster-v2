@@ -30,6 +30,17 @@ export function talkLikePeople(o: { child?: boolean } = {}): string {
   );
 }
 
+/** NEVER A FLAT READ (2026-12-06 — the owner: "its still kind of flat"). "Fluent in Panic" had three of its eight TONEs
+ *  written "flat, urgent", "quiet, flat with dread", "flat, already resigned" — and Kling read them flat, as told. Said
+ *  after the TONE rule (English films). The lean engine also takes the word out of any TONE (lean-scenes.ts → shotFeeling). */
+export const NO_FLAT_TONE = "A TONE never says \"flat\", \"monotone\" or \"deadpan\" — even a dry line has an attitude you can HEAR (dry, wry, sarcastic, clipped, fed up, barely holding a laugh).";
+
+/** ANYONE SEEN IS A REAL PERSON (2026-12-06). The same film's client walked in as a flat BLACK CUT-OUT in a bright office:
+ *  its VISUAL said "a man's silhouette steps through" — the figure rule's "far off and small" (acted-staging.ts → FIGURE_SEEN)
+ *  is a horror film's way of showing its threat, and a comedy took it. Said after the figure rules in every acted film but
+ *  horror (whose hidden, half-seen thing is on purpose). */
+export const SEEN_PLAINLY = "ANYONE SEEN IS A REAL PERSON — in this film, whoever comes into view (the figure, a client, a passer-by) is seen PLAINLY, lit by the place's own light, their age, face and clothes said in the VISUAL (\"a grey-haired man in a navy suit steps through the doors\"). NEVER a silhouette, a shadow, a dark shape or an outline.";
+
 /** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
  *  (dialogue-fit.ts) still cuts a line that runs too long. */
 export const FREE_LINES =
