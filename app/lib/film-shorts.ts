@@ -37,7 +37,8 @@ export const shortsOn = (env: Record<string, string | undefined>, admin: boolean
 
 /** HOW EACH GENRE'S SHORT LOOKS, IS SHOT AND SOUNDS — by genre room key (film-rooms.ts → roomKeyOf). */
 export const SHORT_LOOKS: Readonly<Record<string, { look: string; camera: string; sound: string }>> = {
-  horror: { look: "lit by one weak practical light that falls off into deep shadow, grain, crushed blacks", camera: "handheld at eye level, held on it as it comes, a small shake of fear", sound: "the place's own sounds, close and loud — scraping, breathing, creaking wood" },
+  // (the owner, of the remade crawl-space Short, 2026-12-06: "Still not real enough" — a horror Short is PHONE FOOTAGE in the dark)
+  horror: { look: "filmed on a phone in the dark: only the phone's own flashlight, a harsh white circle that falls off fast into black, heavy low-light noise and grain, focus hunting, real dirt, pipes, insulation and cobwebs, the figure half in shadow and off-centre, never posed", camera: "a phone held in a shaking hand at chest height, the flashlight beam jerking as the person backs away, slight motion blur", sound: "the place's own sounds, close and loud — scraping, breathing, creaking wood" },
   thriller: { look: "cold low-key light, hard contrast, a single source", camera: "a slow, steady push in toward the subject", sound: "near-silent room tone, then one sharp real sound — a footstep, a door, a click" },
   drama: { look: "soft natural window light, warm and real", camera: "close and steady at eye level, on the face and the hands", sound: "the room's own quiet — breath, cloth, a chair, a cup set down" },
   comedy: { look: "bright, clean everyday light, the whole gag in view", camera: "a locked-off medium shot, the gag happening in full view", sound: "the real clatter and thud of the gag, and the room around it" },
@@ -160,6 +161,8 @@ export function shortStillPrompt(a: Pick<ShortAsk, "idea" | "room" | "aspect">):
     `The moment is already under way and reads at a glance: the subject large in frame, ${g.look}.`,
     c.look,
     "Real people, real animals and real things in a real place — photographed, never CGI, never a 3D render, never an illustration.",
+    // ("Realism is the focus for all films" / "Still not real enough", the owner, 2026-12-06: a Short must look FILMED, not made)
+    "It must look like a real, unedited frame from someone's phone video — not a film still, not a render: imperfect framing, the subject not centred, the noise and grain the light really gives, real dirt and clutter, nothing posed or polished.",
     "Everyone in it is fully clothed. No blood, no gore.",
     "No text, no captions, no subtitles, no logos and no watermark anywhere in the picture.",
   ].filter(Boolean).join(" ");
