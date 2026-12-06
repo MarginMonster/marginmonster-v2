@@ -30,6 +30,17 @@ import { finishFilm, finishOf } from "./film-finish.server";
 import { captionFilm } from "./film-captions.server";
 import { captionStyleOf, type CaptionStyle } from "./narrated-core";
 import { normalizeContentLang } from "./content-lang";
+// OUR ACTORS AS KLING ELEMENTS ON A RE-ROLL TOO (2026-12-06 — take-elements.ts, take-elements.server.ts): a shot rolled again is
+// asked as the film's own takes were — with the stock actors its stored prompt names — inside the film's cast, read off the piece
+// (meta.cast, meta.template). The re-roll's pinned call is left word for word: it reaches the wrapper under the import's name.
+// It hands over the people its original take was made with (the shot's record, look.elements), and never binds the stock voice
+// of a character whose voice the maker chose.
+import { elementsNoteNames, takeCastOf } from "./take-elements";
+import { takeCastRun, withTakeCast } from "./take-elements.server";
+import { filmTemplate } from "./film-engine.server";
+import { isCharacterVoice } from "./character-voices";
+import { isPersonalVoice } from "./avatar-voice-catalog";
+const renderDialogueClipToOf = renderDialogueClipTo;
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const toLocal = (u: string) => path.join(RENDERS(), path.basename((u || "").split("?")[0]));
@@ -238,6 +249,21 @@ export async function regenerateFilmShot(opts: { assetId: string; shopId: string
   // (…but a BEAT of a Veo film was filmed on Kling, and is rolled again on it: Shot.engine)
   const engine: "veo" | "kling3" = film.meta.engine === "veo" && shot.engine !== "kling3" ? "veo" : "kling3";
   const dur =typeof shot.dur === "number" && shot.dur > 0 ? shot.dur : 8;
+  // (OUR ACTORS AS ELEMENTS — the film's cast as it was made: an acted film's piece that names its template only, the template
+  //  read for a drawn, cartoon or sung film, which never hands its actors over. A piece with no template is rolled exactly as
+  //  before — never filmTemplate's default, which is the Music Video. ACTED_ELEMENTS=off: null, the re-roll as it always was.)
+  const tmpl = film.meta.kind === "testmovie" && typeof film.meta.template === "string" && film.meta.template ? filmTemplate(film.meta.template) : null;
+  // (a voice the maker chose stays theirs — castVoiceOf's rule as far as a piece can tell it: their own clone, a creature's, and
+  //  a catalog voice in a film whose shots carry one — "Lock these voices" was on; the voice picked FOR an actor of ours is not
+  //  kept on the piece, so in such a film theirs is left unbound too)
+  const shotVoices = film.shots.map((s) => s.voice || "").filter(Boolean);
+  const lockedFilm = shotVoices.some((v) => !v.startsWith("sample:") && !v.startsWith("ttv-") && !isPersonalVoice(v) && !isCharacterVoice(v));
+  const voiceIsTheirs = (v: unknown): boolean => typeof v === "string" && !!v && (isCharacterVoice(v) || (!v.startsWith("ttv-") && (isPersonalVoice(v) || lockedFilm)));
+  const castIn = (Array.isArray(film.meta.cast) ? film.meta.cast : []).map((c: { voiceId?: unknown } | null) => (c && typeof c === "object" ? { ...c, ownVoice: voiceIsTheirs(c.voiceId) } : c));
+  // (…and the people its original take was handed over with, by its record — over the shoulder that was the speaker alone)
+  const wasWith = elementsNoteNames((shot as { look?: Record<string, unknown> }).look?.elements);
+  const takeCast = tmpl ? takeCastRun(takeCastOf({ cast: castIn, drawn: !!tmpl.drawn, cartoon: !!tmpl.cartoon || !!tmpl.drawn, sing: !!tmpl.sing || !!tmpl.sung, aspect: film.aspect }), { only: wasWith.length ? wasWith : null }) : null;
+  const renderDialogueClipTo: typeof renderDialogueClipToOf = (...a) => withTakeCast(takeCast, () => renderDialogueClipToOf(...a));
 
   let newClip: string;
   try {

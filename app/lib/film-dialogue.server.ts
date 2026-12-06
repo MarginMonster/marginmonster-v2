@@ -295,6 +295,18 @@ const meterSecondsOf = clipSecondsFor;
 const heardSecondsOf = heardSeconds;
 const fitSpokenOf = fitSpoken;
 const trimClipOf = trimClip;
+// OUR ACTORS, HANDED TO KLING AS ELEMENTS (2026-12-06 — take-elements.ts, take-elements.server.ts; ACTED_ELEMENTS,
+// ACTED_ELEMENT_VOICES). The owner: "Build actors into the engine, fix it properly … Keep in mind we already have a cast section
+// and 3D picture model of each avatar with voice also." Kling was handed the still and the words, never the actor, and inside a
+// take the face drifted off the still (the thirteenth film's shot 6: Facenet 0.52–0.76 against VALENTINA's portrait). Handed her
+// pictures as @Element1 on the bench it held (0.39–0.45), at the same price. Each take of a photographed acted film now asks
+// fal's Omni reference endpoint FIRST with the stock actors it shows — named outside the spoken line, the one person of a
+// one-person shot, never anyone seen from behind — with their pictures and their bound voice (never over a voice the maker
+// chose), and anything wrong makes it exactly as today (klingDialogueClip). The film's cast reaches the take through a context its takes are asked in: the
+// pinned take calls are left word for word and reach the film's own wrapper under the module function's name (generateTestMovie).
+import { takeCastOf } from "./take-elements";
+import { elementsTake, takeCastRun, withTakeCast } from "./take-elements.server";
+const dialogueClipOf = dialogueClip;
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 /** WHERE A STOCK PORTRAIT'S HEAD IS (acted-picture.ts → FACE_BOX_ASK), read once per process for a portrait that is not
@@ -432,6 +444,11 @@ async function klingDialogueClip(seedAbs: string, rawPrompt: string, stage: stri
     const rid = await falVideoSubmit(model, { startImage: seedAbs, prompt, generateAudio: true, durationSec: dur, ...(endImage ? { endImage } : {}) });
     return await falVideoPoll(model, rid, VEO_POLL_MS);
   };
+  // OUR ACTORS AS ELEMENTS, FIRST (2026-12-06 — take-elements.server.ts → elementsTake). In an acted film's take, the stock actors
+  // its prompt names are handed to fal's Omni reference endpoint for this host (pro or standard; Replicate has none) with their
+  // pictures and their bound voice, from the same still, to the same end frame, for the same seconds. Nobody to hand over, the
+  // switch off, refused, failed or timed out: nothing comes back, and the take is made below by today's hosts in today's order.
+  const withCast = await elementsTake({ host, seed: seedAbs, prompt, dur, endImage, stage, alive, wait: VEO_POLL_MS }); if (withCast) return withCast;
   // The picked host first; then the SAME model elsewhere, cheapest first; fal's Kling 3 Pro (a different
   // model) only as the last resort, as before. A refused or failed render is not billed, so a fallback
   // never pays twice for one shot.
@@ -1219,6 +1236,24 @@ export async function generateTestMovie(opts: {
     if (pick) { c.voiceId = pick; autoVoiced.add(pick); }
   }
   if (autoVoiced.size) console.log(`[testmovie] our actors' voices for this film: ${[...autoVoiced].join(", ")}`);
+  // OUR ACTORS AS KLING ELEMENTS (2026-12-06 — take-elements.ts → takeCastOf; the take: klingDialogueClip). Who of this film's
+  // cast is handed to Kling with their pictures and voice: each cast by a stock PORTRAIT that has element pictures
+  // (public/cast-elements/<id>/), in a photographed film that is not sung — never a shop's own presenter, a monster or creature,
+  // the film's thing, a drawn or cartoon film. None (or ACTED_ELEMENTS=off): null, and every take is asked exactly as before.
+  // ONE run for the whole film, so two failed asks in a row stop it for the rest of the film.
+  // (…a voice the maker gave a character stays THEIRS — their own clone, a catalog voice they locked, a creature's: castVoiceOf's
+  //  own rule, below, re-voices their singles into it, so their element never carries the stock voice — one character, one voice.
+  //  An actor of ours with no voice of the maker's — their designed ttv- voice, the one picked for them here (autoVoiced) — is
+  //  re-voiced into their own stock sample, which is what the bound voice is made from.)
+  const voiceIsTheirs = (v: string | null | undefined): boolean => !!v && (isCharacterVoice(v) || (!v.startsWith("ttv-") && !autoVoiced.has(v) && (!!opts.lockVoices || isPersonalVoice(v))));
+  // (…and the shot's record says what came of each take — lookNote "elements"; and over the shoulder, the listener whose back is
+  //  to us is never handed over — shotBacks, set where the over-the-shoulder is cut)
+  const shotBacks = new Map<number, string>();
+  const takeCast = takeCastRun(takeCastOf({ cast: castActors.map((c) => ({ ...c, ownVoice: voiceIsTheirs(c.voiceId) })), drawn, cartoon, sing, aspect }), { note: (k, said) => lookNote(k, "elements", said), leaveOut: (k) => (shotBacks.has(k) ? [shotBacks.get(k)!] : []) });
+  if (takeCast) console.log(`[testmovie] our actors go to Kling as elements, each take with whoever it names: ${takeCast.cast.map((c) => `${c.name} (${c.id})${c.ownVoice ? " — a voice of the maker's: pictures only" : ""}`).join(", ")}`);
+  // (every take of this film is asked inside it: the three pinned take calls below reach this wrapper under the module
+  //  function's name, as the shot's trims and fits reach theirs — and so will any take added beside them)
+  const dialogueClip: typeof dialogueClipOf = (...a) => withTakeCast(takeCast, () => dialogueClipOf(...a));
   // THE FILM'S PEOPLE, BY NAME — never its thing (the monster row's review, 2026-11-25): a drawn threat posted as a cast
   // entry named "the woman in the lake" made heardIn read "the", "in", "woman" and "lake" as people's names, and "a voice
   // calls their names softly from the water" came out SEEN. Every list of names the staging reads is the people's.
@@ -4950,6 +4985,9 @@ export async function generateTestMovie(opts: {
         console.log(`[testmovie] shot ${i + 1}: over ${otherOf}'s shoulder — ${speaker}'s face to us (photographed)`);
       } else console.error(`[testmovie] shot ${i + 1}: the over-the-shoulder picture did not come — the shot runs on as before`);
     }
+    // (OUR ACTORS AS ELEMENTS — take-elements.server.ts: over the shoulder the listener is a back and a shoulder; their frontal
+    //  picture would gain nothing and could turn them round to the lens, so only the speaker is handed to Kling)
+    if (overShoulder && otherOf) shotBacks.set(i, otherOf);
     // A LINE SAID IN A ONE-PERSON PLACE is filmed as a one-person shot: told what a single is told (one person, one voice,
     // nobody else in the frame) — but it is no cut-in: it starts from the place's own picture or carries on from the last
     // frame there, and hands its own last frame on (`soloSpoken`, where the chain is advanced).
