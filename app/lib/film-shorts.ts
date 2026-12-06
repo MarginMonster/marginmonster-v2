@@ -38,7 +38,9 @@ export const shortsOn = (env: Record<string, string | undefined>, admin: boolean
 /** HOW EACH GENRE'S SHORT LOOKS, IS SHOT AND SOUNDS — by genre room key (film-rooms.ts → roomKeyOf). */
 export const SHORT_LOOKS: Readonly<Record<string, { look: string; camera: string; sound: string }>> = {
   // (the owner, of the remade crawl-space Short, 2026-12-06: "Still not real enough" — a horror Short is PHONE FOOTAGE in the dark)
-  horror: { look: "filmed on a phone in the dark: only the phone's own flashlight, a harsh white circle that falls off fast into black, heavy low-light noise and grain, focus hunting, real dirt, pipes, insulation and cobwebs, the figure half in shadow and off-centre, never posed", camera: "a phone held in a shaking hand at chest height, the flashlight beam jerking as the person backs away, slight motion blur", sound: "the place's own sounds, close and loud — scraping, breathing, creaking wood" },
+  // (…and of the references he sent, @negativespacepict-style phone horror: "The monster you sent is far too polished and genuinely
+  //  not scary or offputting" — the frame is mostly DARK, the flashlight blows out the near surfaces, the thing is only a glimpse)
+  horror: { look: "first-person phone footage in near-total darkness: only the phone's flashlight, blowing out the dirt and wood a few inches away and falling off into black, heavy noise and grain, focus hunting, the frame mostly dark; whatever is there is only a GLIMPSE at the very edge of the beam — partly hidden, never fully lit, never centred, never posed", camera: "first-person, the phone in the filmer's own shaking hand as they crawl, the beam swinging, jerky, motion blur, the frame tilting", sound: "the place's own sounds, close and loud — scraping, breathing, creaking wood" },
   thriller: { look: "cold low-key light, hard contrast, a single source", camera: "a slow, steady push in toward the subject", sound: "near-silent room tone, then one sharp real sound — a footstep, a door, a click" },
   drama: { look: "soft natural window light, warm and real", camera: "close and steady at eye level, on the face and the hands", sound: "the room's own quiet — breath, cloth, a chair, a cup set down" },
   comedy: { look: "bright, clean everyday light, the whole gag in view", camera: "a locked-off medium shot, the gag happening in full view", sound: "the real clatter and thud of the gag, and the room around it" },
@@ -157,7 +159,7 @@ const CREATURE_WORDS = /\b(?:demon\w*|monster\w*|creature\w*|ghost\w*|entit(?:y|
 export const shortCreature = (idea: string): { look: string; moves: string } => CREATURE_WORDS.test(idea)
   ? {
       look: "The creature is HUMAN-LIKE and wrong, never a fantasy monster: a real, gaunt, hairless person with pale grey-white real skin, limbs a little too long, joints bending the wrong way, ribs showing, a blank face with dark sunken eyes and a mouth slightly open — photographed like a real person in that light. No horns, no glowing eyes, no claws, no costume, no prosthetics, no CGI.",
-      moves: "It moves WRONG — the way a person never moves: jerky, too fast then frozen still, its head tilted too far, its eyes never leaving the camera.",
+      moves: "It is only ever SEEN IN GLIMPSES — a pale face or a too-long hand at the edge of the light, then darkness — and it moves WRONG: jerky, too fast then frozen still, its head tilted too far, its eyes never leaving the camera.",
     }
   : { look: "", moves: "" };
 

@@ -125,7 +125,7 @@ test("the request: one moment, a genre with a Short, 5–10 s (8), vertical unle
 test("the brief the roll gets: one moment, the hook in the first second, camera and sound said plainly, nobody speaks, no words on screen, a loop", () => {
   const ask = { idea: "In a basement crawl space, a demon crawls toward the camera on all fours", room: "horror", seconds: 8, aspect: "9:16" as const };
   const d = shortDirection(ask, "@Image1");
-  for (const must of ["One continuous 8-second shot with no cuts, starting exactly on @Image1.", `ONE MOMENT: ${ask.idea}.`, "THE HOOK LANDS IN THE FIRST SECOND", "CAMERA: a phone held in a shaking hand", "SOUND: real sound only", "no music, no narrator, nobody speaks", "so it can loop", "No on-screen text, captions, subtitles or logos."]) assert.ok(d.includes(must), must);
+  for (const must of ["One continuous 8-second shot with no cuts, starting exactly on @Image1.", `ONE MOMENT: ${ask.idea}.`, "THE HOOK LANDS IN THE FIRST SECOND", "CAMERA: first-person, the phone in the filmer", "SOUND: real sound only", "no music, no narrator, nobody speaks", "so it can loop", "No on-screen text, captions, subtitles or logos."]) assert.ok(d.includes(must), must);
   assert.ok(shortDirection({ ...ask, idea: "x".repeat(5000) }, "<<<image_1>>>").length <= 2400, "far under Kling's 2,500");
   assert.ok(shortDirection({ ...ask, room: "comedy", idea: "A grandma dances to the music in the kitchen" }, "@Image1").includes("the music the moment itself has in it"), "music only where asked");
   const still = shortStillPrompt(ask);
