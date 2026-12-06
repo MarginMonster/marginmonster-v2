@@ -23,9 +23,15 @@ export type GateMode = "on" | "record" | "off";
  *  is recorded, nothing is swapped, drawn, dropped or retaken; anything else — "on". The default is ON (the owner, 2026-12-05:
  *  "do whatever needed… even big changes"): a question the calibration has not cleared ships as "record" in GATE_STATUS, so only
  *  calibrated questions ever spend. */
+/** WATCH, DON'T STEER — the default is "record" (2026-12-06). The owner, the day the gate went live: "There can be grins in
+ *  horror movies homie" and "a patient back in bed is extremely specific yo, we plan to have millions of films made with all
+ *  realms of generations and requests". The gate's acting questions came from ONE test story (the night nurse, room nine): it
+ *  now reads and LOGS every still and take — the data on what goes wrong across every kind of film — and retakes or redraws
+ *  nothing. SHOT_GATE unset or "record": watch; "off": nothing at all; any other value ("on"): it acts as built (retakes,
+ *  repairs). */
 export function shotGateMode(env: Record<string, string | undefined> = process.env): GateMode {
   const v = (env.SHOT_GATE || "").trim().toLowerCase();
-  return v === "off" ? "off" : v === "record" ? "record" : "on";
+  return v === "off" ? "off" : v === "" || v === "record" ? "record" : "on";
 }
 
 /* ---- THE QUESTIONS, word for word ---- */

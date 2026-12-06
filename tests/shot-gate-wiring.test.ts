@@ -200,7 +200,9 @@ test("the count pins: kept by construction — and the one raised on purpose", (
 /* ═════ SHOT_GATE=off: THE GATE TOUCHES NOTHING ═════ */
 
 test("SHOT_GATE: on unless off; record reads; off — every block guarded, and the gate itself hands back what it is given, touching nothing", async () => {
-  assert.equal(shotGateMode({}), "on");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "There can be grins in horror movies" and "a patient back in bed is extremely
+  //  specific … millions of films … all realms of generations and requests": the default only WATCHES. It was "on".)
+  assert.equal(shotGateMode({}), "record");
   assert.equal(shotGateMode({ SHOT_GATE: "on" }), "on");
   assert.equal(shotGateMode({ SHOT_GATE: " Record " }), "record");
   assert.equal(shotGateMode({ SHOT_GATE: "off" }), "off");

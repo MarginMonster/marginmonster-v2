@@ -41,8 +41,11 @@ function twelfth(scenes: SheetScene[] = TWELFTH, o: { photographed?: boolean } =
 const KINDS: StillKind[] = ["place", "fresh", "over", "single", "chain", "place", "single", "insert", "chain", "solo", "insert", "return", "reveal"];
 
 test("SHOT_GATE: on unless off; record reads and records only", () => {
-  assert.equal(shotGateMode({}), "on");
-  for (const v of ["on", "ON", "yes", "1", "gate", ""]) assert.equal(shotGateMode({ SHOT_GATE: v }), "on", v);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "There can be grins in horror movies" and "a patient back in bed is extremely
+  //  specific … millions of films … all realms of generations and requests": unset, the gate only WATCHES. It was "on", "" too.)
+  assert.equal(shotGateMode({}), "record");
+  assert.equal(shotGateMode({ SHOT_GATE: "" }), "record");
+  for (const v of ["on", "ON", "yes", "1", "gate"]) assert.equal(shotGateMode({ SHOT_GATE: v }), "on", v);
   for (const v of ["off", " OFF ", "Off"]) assert.equal(shotGateMode({ SHOT_GATE: v }), "off", v);
   for (const v of ["record", " Record "]) assert.equal(shotGateMode({ SHOT_GATE: v }), "record", v);
 });
