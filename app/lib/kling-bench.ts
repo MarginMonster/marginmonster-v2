@@ -1,0 +1,47 @@
+/* The Kling bench's rules (routes/web.lab.kling.tsx), kept pure so they are tested: which endpoints it may call, and the
+ * check that every file a request names is OUR file. */
+
+/** The only requests the bench makes: the acted take as it is made today, the same take with the cast handed to Kling as
+ *  ELEMENTS (both tiers), and the call that turns a voice sample into a Kling voice id. */
+export const BENCH_ENDPOINTS: readonly string[] = [
+  "fal-ai/kling-video/o3/pro/image-to-video",
+  "fal-ai/kling-video/o3/pro/reference-to-video",
+  "fal-ai/kling-video/o3/standard/reference-to-video",
+  "fal-ai/kling-video/create-voice",
+];
+
+/** Requests one server process will make before it refuses (a runaway loop costs at most this many takes). */
+export const BENCH_MAX_SUBMITS = 40;
+
+const OUR_PATH = /^\/(?:renders|kits|avatars|voices|cast-elements)\/[\w.~\-/]+\.(?:jpe?g|png|webp|mp4|mp3|wav|m4a)$/i;
+const FAL_FILES = /^(?:[\w-]+\.)*fal\.media$/i;
+
+/** Every string in the request that looks like a file: a path of ours becomes a full URL on our site; a full URL must
+ *  already be on our site or fal's file store. Anything else refuses the whole request. Text (prompts) passes as it is. */
+export function benchBody(raw: unknown, base: string): { ok: true; input: Record<string, unknown> } | { ok: false; error: string } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "input must be a JSON object" };
+  let ourHost = "";
+  try { ourHost = new URL(base).host; } catch { return { ok: false, error: "this server does not know its own address" }; }
+  let bad = "";
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") {
+      const s = v.trim();
+      if (s.startsWith("/")) {
+        if (s.startsWith("//") || !OUR_PATH.test(s.split("?")[0])) { bad = bad || s; return v; }
+        return base + s;
+      }
+      if (/^https?:\/\//i.test(s)) {
+        let host = "";
+        try { host = new URL(s).host; } catch { bad = bad || s; return v; }
+        if (host !== ourHost && !FAL_FILES.test(host)) bad = bad || s;
+        return s;
+      }
+      return v;
+    }
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
+    return v;
+  };
+  const input = walk(raw) as Record<string, unknown>;
+  return bad ? { ok: false, error: `not one of our files: ${bad.slice(0, 120)}` } : { ok: true, input };
+}
