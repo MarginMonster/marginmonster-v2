@@ -5547,7 +5547,7 @@ export default function FilmStudio() {
           const res = shortFetcher.data;
           return (
             <section id="fs-short" className={`fs-short${room.dark || house ? " is-dark" : ""}`} aria-labelledby="fs-short-h">
-              <style>{SHORT_CSS}</style>
+              <style dangerouslySetInnerHTML={{ __html: SHORT_CSS }} />
               <h2 id="fs-short-h">{t("Your Short")}</h2>
               {idea.length >= 8 ? (
                 <dl>
