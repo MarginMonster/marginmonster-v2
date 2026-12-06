@@ -1428,6 +1428,34 @@ async function runJob(
         }
         break;
       }
+      // A SHORT (2026-12-06, film-shorts.ts — an operator's, FILM_SHORTS): one picture and ONE Kling 3 Omni roll with
+      // its own sound, from a Movie Maker room. A take's own steps without the found footage (film-shorts.server.ts).
+      // Resume-safe through its ck… fields; gated like the films, at "creatorvideo".
+      if (payload.contentType === "short") {
+        if (!shop?.activePlan) throw new Error("Shop missing active plan");
+        {
+          const { assertCapability } = await import("./capabilities.server");
+          assertCapability(shop.activePlan, "creatorvideo");
+        }
+        const { shortJob } = await import("./film-shorts");
+        const asked = shortJob({ idea: payload.shortIdea, room: payload.shortRoom, seconds: payload.shortSeconds, aspect: payload.shortAspect });
+        if (!asked.ok) throw new Error(`[short] ${asked.error}`);
+        const ck = (k: string) => (typeof payload[k] === "string" ? (payload[k] as string) : undefined);
+        const shortAssetId = await (await import("./film-shorts.server")).generateShort({
+          ...asked.ask, shopId, section: (payload.section as string) || "creator", jobId: payload.__jobId as string | undefined,
+          resume: { ckShortStill: ck("ckShortStill"), ckRoll: ck("ckRoll"), ckRaw: ck("ckRaw"), ckHost: ck("ckHost") },
+        });
+        try {
+          const takes = await db.asset.count({ where: { shopId, type: "VIDEO_AD" } });
+          if (takes >= 1) await unlockAchievement(shopId, "FIRST_TAKE");
+          await checkCreationAchievements(shopId);
+        } catch { /* non-fatal */ }
+        if (payload.prePaid) {
+          try { await maybeTickQuestline(payload, shopId, true, shortAssetId); }
+          catch (e) { console.error("[job] short accounting failed (non-fatal):", e); }
+        }
+        break;
+      }
       // FOUND FOOTAGE (2026-11-24) — ONE TAKE, from the found-footage builder (routes/web.found-footage.tsx):
       // a scare caught on a phone, a camcorder, no overlay or a body cam (take.server.ts), or on a house's own
       // camera (house-take.server.ts — the shop's house is kept on its takes). A render-lane job like a film's:

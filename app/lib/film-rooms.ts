@@ -34,6 +34,8 @@ import type { StoryPictures } from "./story-motion.ts";
 import { priceWay, secondsFor, tokensFor } from "./film-length.ts";
 // (…and a length said as the Length slider says it — the slider's own clock)
 import { filmClock } from "./film-flow.ts";
+// (a Short's starters — film-shorts.ts imports only this file's types)
+import { SHORT_KEY, shortStarters } from "./film-shorts.ts";
 
 export type RoomKind = "genre" | "anime" | "kids" | "music" | "cam";
 /** One thing a room can start: a hero of the page, on a rung. In a genre room its key is the WAY it is told ("still",
@@ -195,6 +197,8 @@ export function roomStarters(room: FilmRoom, pick: string | null | undefined, da
     const own = HERO_STARTERS.only.filter((s) => (room.kind === "cam" ? s.route.way === "cam" : room.options.some((op) => op.heroId === s.route.heroId))).map((s) => s.text);
     return [...own, ...ROOM_STARTERS[room.kind]].slice(0, 3);
   }
+  // (a Short — film-shorts.ts, an operator's: its own three, one moment each)
+  if (pick === SHORT_KEY && room.options.some((x) => x.key === SHORT_KEY)) return shortStarters(room.key);
   const op = room.options.find((x) => x.key === pick) || defaultOption(room);
   return op ? dealStarters(op.tmpl, day, 3, { acted: op.acted }) : [];
 }

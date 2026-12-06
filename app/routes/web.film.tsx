@@ -89,6 +89,22 @@ import { FILM_HOUSE_CSS, FilmHouse } from "../components/film/HorrorHouse";
 // THE GENRE HOUSES (film-houses.ts — the owner, 2026-12-06: "interactive hubs similar to horror for all of the themes …
 // with a 'special'"): Horror's house, stamped onto a genre room for an operator, its own scene, pieces and sheet
 import { genreHouseKeys, houseUp, sceneOf, type SpecialItem } from "../lib/film-houses";
+// SHORTS (film-shorts.ts — an operator's, FILM_SHORTS): one punchy clip, a fourth telling in every genre room
+import { SHORT_KEY, SHORT_SECONDS, shortCost, shortJob, shortPreview, shortStarters, shortsOn, withShorts } from "../lib/film-shorts";
+/** A Short's preview panel (below the room it was picked in): cream, or dark under a dark room or a house; phone-first. */
+const SHORT_CSS = `.fs-short{margin:16px;padding:16px;border-radius:18px;background:#FBF7EE;color:#14201A;border:1px solid rgba(12,122,70,.25)}
+.fs-short.is-dark{background:#101A14;color:#EEF3EE;border-color:rgba(255,255,255,.14)}
+.fs-short h2{margin:0 0 10px;font-size:18px;font-weight:700}
+.fs-short dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:14px;line-height:1.4}
+.fs-short dt{font-weight:600;opacity:.75}
+.fs-short dd{margin:0}
+.fs-short-cost{font-size:12px;opacity:.75;margin:10px 0 0}
+.fs-short-err{color:#C0392B;margin:10px 0 0}
+.fs-short-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fs-short-row button{min-height:44px;padding:0 14px;border-radius:14px;border:0;font:inherit;font-weight:600;cursor:pointer;background:rgba(12,122,70,.14);color:inherit}
+.fs-short-row .fs-short-go{flex:1 1 160px;background:#0C7A46;color:#fff;font-weight:700}
+.fs-short-row button:disabled{opacity:.6;cursor:default}
+@media(max-width:420px){.fs-short dl{grid-template-columns:1fr}.fs-short dt{margin-top:4px}}`;
 import { GENRE_PARTS } from "../components/film/GenreHouseParts";
 import { GENRE_HOUSE_CSS } from "../components/film/genre-house-css";
 // "DON'T KNOW" (dont-know.ts — the owner, 2026-12-06: "a 'Don't Know' section … it will push and provide ideas for
@@ -363,6 +379,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     lyricVideo: isAdminEmail(account.email),
     // FOUND FOOTAGE's door (its builder, web.found-footage.tsx, is operators-only too — it 404s for anyone else)
     foundFootage: isAdminEmail(account.email),
+    // SHORTS (film-shorts.ts): the Short card in every genre room — an operator's, while FILM_SHORTS is not "off"
+    filmShorts: shortsOn(process.env, isAdminEmail(account.email)),
     // THE WAY A LINK OPENS ON (?way=still|told|acted|anime|kids|sung|cam — film-heroes.ts → wayParamOf): read here so the
     // first paint is already right; a way this account is not offered falls back to the Story on the page
     openWay: wayParamOf(new URL(request.url).searchParams.get("way")),
@@ -614,6 +632,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (!shop.activePlan?.active) return json({ error: tr(lang, "Pick a plan on the Dashboard first — film runs on tokens.") });
   if (!capabilitiesFor(shop.activePlan).has("creatorvideo")) {
     return json({ error: tr(lang, "Your plan doesn't include video yet — upgrade to make films.") });
+  }
+
+  // A SHORT (film-shorts.ts — an operator's, FILM_SHORTS): ONE moment of a genre room, queued as ONE job — one picture
+  // and one Kling roll with its sound (film-shorts.server.ts). The page's words are held to film-shorts.ts's rules.
+  if (intent === "short") {
+    if (!shortsOn(process.env, isAdminEmail(account.email))) return json({ error: "Not found" }, { status: 404 });
+    const job = shortJob({ idea: form.get("shortIdea"), room: form.get("shortRoom"), seconds: form.get("shortSeconds"), aspect: form.get("shortAspect") });
+    if (!job.ok) return json({ error: tr(lang, job.error) }, { status: 400 });
+    const making = await db.job.count({ where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"contentType":"short"' } } });
+    if (making >= 3) return json({ error: tr(lang, "Three Shorts are already being made — wait for one to land in your Archive.") });
+    try { return json({ ok: true as const, shortJob: await enqueueJob(shop.id, "GENERATE_VIDEO_AD", job.payload) }); }
+    catch (e) { console.error("[short] could not be queued:", e instanceof Error ? e.message : e); return json({ error: tr(lang, "Couldn't start the render — try again in a moment.") }); }
   }
 
   // HOW THE BOARD'S REAL SCENE PICTURES ARE COMING ON (filmSeedsState — film-seeds.ts, FILM_BOARD_SEEDS): asked by the page
@@ -2380,6 +2410,8 @@ export default function FilmStudio() {
   const hubs = d.filmHubs;
   const rooms = hubs ? filmRooms(shelves, { lyric: d.lyricVideo, cam: d.foundFootage }) : [];
   houseUp(rooms, d.genreHouses);
+  // (…and, for an operator while FILM_SHORTS is on, the Short as a fourth telling of every genre room — film-shorts.ts)
+  withShorts(rooms, !!d.filmShorts);
   const [searchParams] = useSearchParams();
   const urlRoom = searchParams.get("room");
   // (a link's way — ?way=still|told|acted — is the telling a room opens with; ?way=anime|kids|sung|cam rings its door)
@@ -3483,7 +3515,8 @@ export default function FilmStudio() {
       per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || "English_Trustworth_Man"] : undefined,
     }, estimateFilmTokens);
   };
-  const roomRates = room?.phase1 ? room.options.map((op) => ({ key: op.key, rate: roomRateOf(op) })).filter((x) => !!x.rate) : [];
+  // (a Short is not a story's telling: it has no per-second figure of a film's — its preview says what it is)
+  const roomRates = room?.phase1 ? room.options.filter((op) => op.key !== SHORT_KEY).map((op) => ({ key: op.key, rate: roomRateOf(op) })).filter((x) => !!x.rate) : [];
   // THE CHOICES, READ BACK above Start: "Horror · Acted Film · 23 seconds · MEI & OMAR vs. HOWL" — and, by THE CAST RULE
   // (2026-11-30, the owner: "Cast it from your avatars or we cast it for you … same for monsters"), a place nobody was
   // picked for is cast by us, never "invented": "a cast we pick for you", "vs. a monster we pick" (castSaid) — the
@@ -3593,7 +3626,25 @@ export default function FilmStudio() {
       setNarrPick(r.voiceId);
     },
   } : null;
+  /* A SHORT (film-shorts.ts — an operator's, FILM_SHORTS). Its Start enters no builder: it opens the Short's PREVIEW
+   * under the room — the shot read back in plain words, free — and only "Make it" there queues the one job. */
+  const shortFetcher = useFetcher<{ ok?: boolean; shortJob?: string; error?: string }>();
+  const [shortOpen, setShortOpen] = useState(false);
+  const shortPicked = !!room && roomPick === SHORT_KEY && room.options.some((op) => op.key === SHORT_KEY);
+  useEffect(() => { if (!shortPicked) setShortOpen(false); }, [shortPicked, roomKey]);
+  /** "Surprise me" for a Short: one of the genre's three, never the one already in the box while there is another */
+  const surpriseShort = () => {
+    const all = shortStarters(room?.key).map((s) => t(s));
+    const fresh = all.filter((s) => s !== topic.trim());
+    const from = fresh.length ? fresh : all;
+    if (from.length) setTopic(from[Math.floor(Math.random() * from.length)]);
+  };
   const startRoom = () => {
+    if (shortPicked) {
+      setShortOpen(true);
+      window.requestAnimationFrame(() => document.getElementById("fs-short")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      return;
+    }
     const go = room ? roomStart(room, roomPick) : null;
     if (!go) return;
     if ("href" in go) { handOffIdea(); navigate(go.href); return; }
@@ -5487,6 +5538,39 @@ export default function FilmStudio() {
           <FilmLobby rooms={rooms} ring={ringDoor} framed={theme === "dark"} away={anim === "in"} stillOf={stillOf} onOpen={openRoom}
             dontKnow={d.dontKnow ? { pics: HOUSE_PLATES, onOpen: () => navigate("/web/ideas") } : null} t={t} />
         ))}
+        {/* A SHORT'S PREVIEW (film-shorts.ts — an operator's): the shot read back, free; "Make it" queues the one job */}
+        {!entered && hubs && room && shortPicked && shortOpen ? (() => {
+          const idea = topic.trim();
+          const p = shortPreview({ idea, room: room.key, seconds: SHORT_SECONDS.def, aspect: "9:16" });
+          const cost = shortCost(SHORT_SECONDS.def);
+          const busy = shortFetcher.state !== "idle";
+          const res = shortFetcher.data;
+          return (
+            <section id="fs-short" className={`fs-short${room.dark || house ? " is-dark" : ""}`} aria-labelledby="fs-short-h">
+              <style>{SHORT_CSS}</style>
+              <h2 id="fs-short-h">{t("Your Short")}</h2>
+              {idea.length >= 8 ? (
+                <dl>
+                  <dt>{t("What happens")}</dt><dd>{p.hook}</dd>
+                  <dt>{t("Camera")}</dt><dd>{t(p.camera)}</dd>
+                  <dt>{t("Sound")}</dt><dd>{t(p.sound)}</dd>
+                  <dt>{t("Length")}</dt><dd>{t("{n} seconds", { n: p.seconds })} · {t(p.shape)} · {t("one shot, no cuts")}</dd>
+                </dl>
+              ) : <p>{t("Say what happens, in a few words.")}</p>}
+              <p className="fs-short-cost">{t("One roll ≈ ${d} ({n} s on Kling 3 Omni) — rolled once more only if it speaks or cuts", { d: cost.pro.toFixed(2), n: p.seconds })}</p>
+              <div className="fs-short-row">
+                <button type="button" onClick={surpriseShort}><span aria-hidden="true">✦</span> {t("Surprise me")}</button>
+                <button type="button" onClick={() => setShortOpen(false)}>{t("Change it")}</button>
+                <button type="button" className="fs-short-go" disabled={busy || idea.length < 8}
+                  onClick={() => shortFetcher.submit({ intent: "short", shortIdea: idea, shortRoom: room.key, shortSeconds: String(SHORT_SECONDS.def), shortAspect: "9:16" }, { method: "post" })}>
+                  {busy ? t("Starting…") : res?.ok ? t("Make another") : t("Make it")} <span aria-hidden="true">▶</span>
+                </button>
+              </div>
+              {res?.ok ? <p className="fs-ok" role="status">{t("Rolling! Your Short lands in your Archive in about {n} min.", { n: 5 })} <a href="/web/archive">{t("Open the Archive")}</a></p>
+                : res?.error ? <p className="fs-short-err" role="alert">{res.error}</p> : null}
+            </section>
+          );
+        })() : null}
         {!entered && !hubs && (
           <div className={`fs-shelves${anim === "in" ? " throw" : ""}`}>
             {/* THE ROWS (film-heroes.ts → homeRows — 2026-11-26, that evening). The owner, of the ways and their genre posters

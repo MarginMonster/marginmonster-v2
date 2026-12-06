@@ -45,8 +45,10 @@ export const STORY_MARK = '"__lane":"story"';
 /** Is this the payload of a story job — and which kind? THE SAME TWO TESTS THE WORKER USES to choose the
  *  pipeline (job-queue → runJob): a faceless video; a film told by a narrator, in a format that can be.
  *  `canNarrate` is film-engine's (handed in: this file knows no formats). */
-export function storyKindOf(p: { contentType?: unknown; filmMode?: unknown; filmTemplate?: unknown }, canNarrate: (template: string | undefined) => boolean): "faceless" | "narrated" | "take" | null {
+export function storyKindOf(p: { contentType?: unknown; filmMode?: unknown; filmTemplate?: unknown }, canNarrate: (template: string | undefined) => boolean): "faceless" | "narrated" | "take" | "short" | null {
   if (p.contentType === "faceless") return "faceless";
+  // (a SHORT — film-shorts.ts: one picture and one roll, a take's size — never waits behind a whole acted film)
+  if (p.contentType === "short") return "short";
   // (a FOUND-FOOTAGE TAKE too: one twelve-second clip and an overlay — it waited in the render lane behind a whole
   //  acted film, a quarter of an hour for a five-minute take; the owner, 2026-11-25: "hurry up")
   if (p.contentType === "take") return "take";
