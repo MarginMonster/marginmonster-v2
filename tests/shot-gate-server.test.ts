@@ -177,7 +177,11 @@ test("the bars of a take (S0): thin top AND bottom bars of 0.5–2 % are bars, a
   assert.equal(barsOf(f, { w: 1928, h: 1072 - 40, x: 0, y: 30 }), null, "30 and 10: not the same size");
   assert.deepEqual(barsOf({ w: 640, h: 360 }, { w: 640, h: 320, x: 0, y: 20 }), { top: 20, bottom: 20, share: 20 / 360 }, "a letterbox (letterboxCrop's)");
   assert.equal(barsOf({ w: 0, h: 0 }, { w: 1, h: 1, x: 0, y: 0 }), null);
-  assert.ok(barsCropArgs({ input: "a.mp4", output: "b.mp4", frame: { w: 1280, h: 720 }, top: 10, bottom: 10 }).includes("crop=iw:ih-20:0:10,scale=1280:720,setsar=1"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.6; it was
+  //  "crop=iw:ih-20:0:10,…": the height alone was cropped and scaled back, every face stretched tall. The sides go by the same
+  //  share, centred: 1244 × 700 is 1280 × 720's shape.)
+  assert.ok(barsCropArgs({ input: "a.mp4", output: "b.mp4", frame: { w: 1280, h: 720 }, top: 10, bottom: 10 }).includes("crop=1244:700:18:10,scale=1280:720,setsar=1"));
+  assert.ok(Math.abs(1244 / 700 - 1280 / 720) < 0.002, "the picture keeps its shape");
 });
 
 test("what of a frozen take is kept: each run cut to 0.5 s, never under 2.5 s of take in all", () => {
@@ -706,7 +710,10 @@ test("G4 stamps the frames a shot hands on with the moment it ENDS in: the shot 
   assert.deepEqual(momentAt(r.deps.sheet as ShotSheet, 10), { place: ck.moments[urlKey(handed)].place, who: "none", bed: "empty" });
   // …the shot's background record reads landed on its record before its checkpoint
   await gate.audit(0, null, []);
-  assert.ok(/^s\[C:1 T:- D:- H:N\]$/.test(r.looks[0]!.gateRec ?? ""), r.looks[0]?.gateRec);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.6; it was "s[C:1 T:- D:- H:N]":
+  //  the clock, its time and the door were asked of every still. Room nine's first shot sets up no clock (its clock insert is
+  //  none of this place's) and no door in its words: only the hand is asked.)
+  assert.ok(/^s\[H:N\]$/.test(r.looks[0]!.gateRec ?? ""), r.looks[0]?.gateRec);
 });
 
 /* ════════ RECORD MODE, AND A GATE THAT THROWS ════════ */

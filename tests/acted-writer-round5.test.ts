@@ -232,7 +232,12 @@ test("5 · the bed's NINE is never the hour, and nothing is 'three in the mornin
   // (…and by night: an hour of another day is no hour of this night)
   assert.equal(timesHeld([{ caption: "JAMAL: She was fine at nine o'clock last night, I checked." }], { idea: n13.idea, turn: 5 }).changed.length, 0);
   // the writer is told; the engine holds it on the lines as they finally stand
-  assert.equal(hoursAgree(n13.idea), "EVERY HOUR AGREES — the idea's time is 2:30: no line and no clock says an hour that is not it or that runs against the story's order — before it happens it is not yet 2:30, after it, it is later (never \"three a.m.\" before a clock that reads 2:30); a number the idea gives a room or a bed is that room's or bed's, never an hour (\"bed nine\", never \"nine o'clock\").");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "a patient back in bed is extremely specific yo" — overfit audit §4.3; it was "a
+  //  number the idea gives a room or a bed is that room's or bed's" with "bed …" said for ANY number. The example is the idea's
+  //  own words for it now — here "bed nine", a cabin's "cabin six")
+  assert.equal(hoursAgree(n13.idea), "EVERY HOUR AGREES — the idea's time is 2:30: no line and no clock says an hour that is not it or that runs against the story's order — before it happens it is not yet 2:30, after it, it is later (never \"three a.m.\" before a clock that reads 2:30); a number the idea gives a room, a bed or a seat is that one's own, never an hour (\"bed nine\", never \"nine o'clock\").");
+  assert.ok(hoursAgree("Two friends rent cabin six by the lake. At midnight someone knocks.").includes("(\"cabin six\", never \"six o'clock\")"));
+  assert.ok(hoursAgree("A ghost rides in Carriage Four of the last train.").includes("(\"carriage four\", never \"four o'clock\")"));
   assert.equal(hoursAgree(LIVE["house-8"].idea), "");
   assert.ok(engine.includes("const times = timesHeld(list, { idea: topic, turn: turnAt });"));
   assert.ok(engine.indexOf("const times = timesHeld(") > engine.indexOf("const again = namesOnce(list,"), "after the last names pass: on the lines as they finally stand");

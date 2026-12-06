@@ -42,6 +42,13 @@ test("=off: a note any later line reads counts as read, as before", () => {
   assert.deepEqual(noteFaults(ELEVENTH, { people: PAIR, plain: false, env: { ACTED_NOTE_SOON: "off" } }), []);
 });
 
+test("a film that is not horror (`plain`): a note read LATE is read — a mystery's letter at the twist, a love letter at the climax (THE OVERFIT AUDIT, 2026-12-06 — §3.3, the owner: 'millions of films … all realms')", () => {
+  assert.deepEqual(noteFaults(ELEVENTH, { people: PAIR, plain: true, env: {} }), [], "read at any point is read");
+  // a note NEVER read is still asked in every genre (ACTED_NOTE_READ stays on)
+  const never = withLine(11, "VALENTINA: So why does the light not want to stay on.");
+  assert.equal(noteFaults(never, { people: PAIR, plain: true, env: {} }).length, 1);
+});
+
 test("read in time: the first or the second spoken shot after it is shown — or the insert reads — is no fault", () => {
   // the first line after the close-up reads it
   assert.deepEqual(noteFaults(withLine(9, "VALENTINA: It says she never left this room, Jamal."), { people: PAIR, plain: false, env: {} }), []);

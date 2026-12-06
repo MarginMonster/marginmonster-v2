@@ -178,12 +178,17 @@ test("a film written in one answer below six shots: its ONE moment seen, its fig
 /* ───────── examples of more than one story ───────── */
 
 test("the rules every idea is sent give examples of more than one story — the nurse film's corner is not THE question", () => {
-  assert.ok(ENDS_WHERE_IT_LIVES.includes("The film asks ONE question — the idea's own (what is making the sound in the attic? what is she staring at, in the corner of her room?)"));
-  assert.ok(ENDS_WHERE_IT_LIVES.includes("an idea about a sound in the attic ends IN the attic"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "a patient back in bed is extremely specific yo" — overfit audit §4.3; its second
+  //  question was "what is she staring at, in the corner of her room?" — the nurse film's own, still)
+  assert.ok(ENDS_WHERE_IT_LIVES.includes("The film asks ONE question — the idea's own (what is making the sound in the attic? who keeps opening the back door?)"));
+  assert.ok(ENDS_WHERE_IT_LIVES.includes("an idea about a sound in the attic ends IN the attic") && !/patient|staring at the corner/.test(ENDS_WHERE_IT_LIVES));
   assert.ok(!ENDS_WHERE_IT_LIVES.includes("The film asks ONE question (what is she staring at"));
   assert.ok(SOUND_OFF.includes("a door they locked that now stands open: an early shot SHOWS it standing open"));
+  // (…and SOUND_OFF's own examples no longer the nurse film's patient and flat sheets — and the setup only, never the twist)
+  assert.ok(!/patient|sheets|empty bed/.test(SOUND_OFF) && SOUND_OFF.includes("never its turn, its twist or its ending"));
   const early = figureEarlyScene({ name: "THE LISTENER", upTo: 3 });
-  assert.ok(early.includes("as a patient in her bed, staring at the corner, or a neighbour at his window, would be") && early.includes("through an open door, across the room or the street") && !early.includes("across the ward"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.3; it was "as a patient in her bed, staring at the corner, or a neighbour …")
+  assert.ok(early.includes("as a woman at the end of the pier, staring at the water, or a neighbour at his window, would be") && early.includes("through an open door, across the room or the street") && !early.includes("across the ward"));
   assert.ok(FIGURE_FAR_AND_DARK.includes("a neighbour at his window, watching") && !FIGURE_FAR_AND_DARK.includes("across the ward"));
   assert.ok(ENDS_PLAN.includes("the room, the corner, the door it names"), "the plan's own words were never one story's");
 });

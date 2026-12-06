@@ -221,10 +221,19 @@ test("CLOCK · the station is told its insert's clock — the insert's own words
   // off: nothing, as before
   assert.equal(placeClockNote(OWN_NOTE, { places, at: STATION, env: { ACTED_CLOCK_SAME: "off" } }), "");
   assert.equal(clockSameOn({ ACTED_CLOCK_SAME: "off" }), false);
+  // (the overfit audit's review, 2026-12-06 — §3.5; the owner: "millions of films … all realms": a world of its own — `digital:
+  //  false` — is told its clock in the insert's own words, as its insert is drawn: never a red-LED clock in a Fantasy tavern)
+  const tavern = [{ where: "the tavern", beat: "insert", thing: "the old clock above the hearth", reads: "11:58", visual: "x" }];
+  const fantasy = placeClockNote(tavern, { places: ["the tavern"], at: "the tavern", digital: false });
+  assert.equal(fantasy, "ONE CLOCK IN THE PICTURE: the old clock above the hearth, reading 11:58.");
+  assert.ok(!/LED|never a round one with hands/.test(fantasy));
+  assert.ok(/LED/.test(placeClockNote(tavern, { places: ["the tavern"], at: "the tavern" })), "any other world: as before");
 });
 
 test("CLOCK · every picture of the place is told it — the two's (facts first) and the one alone's", () => {
-  assert.ok(dialogue.includes("const clockOf = (locKey: string): string => placeClockNote(treatment.scenes, { places: treatment.scenes.map((_, j) => locKeyAt(j)), at: locKey });"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.5, its review; it was
+  //  `…, at: locKey });` — a Fantasy place picture was still told a red-LED clock while its insert was drawn as written)
+  assert.ok(dialogue.includes("const clockOf = (locKey: string): string => placeClockNote(treatment.scenes, { places: treatment.scenes.map((_, j) => locKeyAt(j)), at: locKey, digital: !tmpl.ownWorld });"));
   assert.ok(dialogue.includes("const clockSaid = postureOn && factsFirstOn() ? clockOf(locKey) : \"\";"));
   assert.ok(dialogue.includes("placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE })"));
   // (ACTED_FACTS_FIRST=off: the moment as it was — tests/acted-identity-reads.test.ts)

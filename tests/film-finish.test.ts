@@ -354,6 +354,12 @@ test("the sound pass: the layers move with the film's own loudness, the beds lea
   assert.match(g, /volume=-15\.00dB/, "−13 dB, moved by the film's own −2");
   assert.ok(!/acompressor|sidechaincompress/.test(g), "a bed alone touches nothing of the film's own sound");
   assert.match(g, /\[film\]\[bed0\]\[bed1\]amix=inputs=3:normalize=0:duration=first\[mix\]/);
+  // (the overfit audit, 2026-12-06 — §3.12, the owner: "millions of films … all realms": the 120 Hz light hum is the hospital
+  //  ward's — laid only under a SCORE (a horror or thriller film with its button); a bed alone is the place's air)
+  assert.ok(!/2\*PI\*120\*t/.test(g) && !/hum\]/.test(g), "no light hum under a bed alone");
+  const withScore = F.soundMixArgs({ input: "i.mp4", output: "o.wav", seconds: 75.4, end: 74.533, offsetDb: -2, bed: true, spans: [{ from: 0, to: 35.6, kind: "hall" }, { from: 35.6, to: 75.4, kind: "room" }], score: true, revealAt: null, blackout: true });
+  const gs = withScore[withScore.indexOf("-filter_complex") + 1];
+  assert.equal((gs.match(/hum\]amix=inputs=2/g) || []).length, 2, "the hall's and the room's hum, under the score");
   const s = F.soundMixArgs({ input: "i.mp4", output: "o.wav", seconds: 75.4, end: 74.533, offsetDb: 0, bed: false, spans: [], score: true, revealAt: 70.367, blackout: true });
   const sg = s[s.indexOf("-filter_complex") + 1];
   assert.match(sg, /volume=-14\.00dB,volume='if\(lt\(t,70\.367\),1,1\+2\.16\*\(t-70\.367\)\/\(74\.533-70\.367\)\)':eval=frame/);

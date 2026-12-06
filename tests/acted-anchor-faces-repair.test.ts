@@ -156,7 +156,9 @@ test("R4 · no calm head: the photos alone — [place, photo A, photo B, thing] 
   assert.equal(keepTwoPicture({ nameA: "OMAR", nameB: "MEI", sideA: "left", setting: ROOM, moment: ACT, posture: STANDS_ANCHOR, notes: "x", comp: COMP, noCalm: true }), keepTwoPicture({ nameA: "OMAR", nameB: "MEI", sideA: "left", setting: ROOM, moment: ACT, posture: STANDS_ANCHOR, notes: "x", comp: COMP }));
   // the engine: the calm heads only when BOTH came (calmFaceFor hands back the photo's head when one did not)
   const eng = read("app/lib/film-dialogue.server.ts");
-  assert.ok(eng.includes("return hA !== fA && hB !== fB ? [hA, hB, fA, fB] : [fA, fB];"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.9; it was
+  //  "return hA !== fA && hB !== fB ? …" — the faces at rest in every genre; a held (horror) film's only now)
+  assert.ok(eng.includes("return grammar.restraint && hA !== fA && hB !== fB ? [hA, hB, fA, fB] : [fA, fB];"));
   assert.ok(eng.includes("const bare = anchorOn && heads.length === 2;") && eng.includes("...(bare ? { noCalm: true } : {}),"));
   assert.ok(eng.includes("...(anchorOn && heads?.length === 2 ? { noCalm: true } : {}),"), "the last resort too");
   assert.ok(eng.includes("return made ? abs(made) : head;"), "calmFaceFor's fallback is the very head faceCutFor gives");

@@ -144,7 +144,14 @@ test("9 · only a take that talked on is gated (and a wordless one): told by tri
   assert.ok(eng.includes("if (voiceGateOn() && opts.line && words && opts.talked) opts.talked.on = talksOn("));
   assert.ok(eng.includes("const talked = { on: false };"));
   assert.ok(eng.includes("if (talked.on) talkedAt.add(clips.length);\n    clips.push(outPath);"), "recorded under the index the clip is pushed at");
-  assert.ok(eng.includes("if (line && !talkedAt.has(idx)) return;"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.4; it was
+  //  `if (line && !talkedAt.has(idx)) return;` — a take flagged by its SOUND alone (strayVoiceAt) was gated in every genre, and a
+  //  laugh, a sigh or an "mm-hm" after a comedy or romance line was silenced. Now that is gated in a held (horror) film only.)
+  // (RAISED ON PURPOSE AGAIN — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.4 and §4.5, their review;
+  //  it was `(strayVoiceAt.has(idx) && !grammar.restraint)`, with a laughing or sobbing TONE returning before this guard in every
+  //  genre — extra WORDS heard after such a line went uncut. Now the tone lets off only a take flagged by its sound alone.)
+  assert.ok(eng.includes("if (line && (!talkedAt.has(idx) || (strayVoiceAt.has(idx) && (!grammar.restraint || LAUGH_TONE.test(String(sc?.tone || \"\")))))) return;"));
+  assert.ok(eng.includes("const LAUGH_TONE = /\\b(?:laugh\\w*|chuckl\\w*|giggl\\w*|snicker\\w*|cackl\\w*|sob(?:s|bing)?|sniffl\\w*)\\b/i;"));
   assert.ok(eng.includes("sounds: namesSound(scene.visual), talked,"));
   assert.ok(eng.includes("dur: ffprobeDuration(rawPath), sound: !!opts.sounds })"));
   // the old guard of the end cut is unchanged — the last shot and a shot that keeps its tail are never cut
@@ -168,7 +175,9 @@ test("16 · a line written without spaces is said to be out of the gate's reach 
   assert.equal(gateCanMatch("Val, that corner."), true);
   assert.equal(gateCanMatch("Ella no se ha movido."), true);
   const eng = read("app/lib/film-dialogue.server.ts");
-  assert.ok(eng.indexOf("if (line && !gateCanMatch(line))") < eng.indexOf("if (line && !talkedAt.has(idx)) return;"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.4 (and its review); it was
+  //  "if (line && !talkedAt.has(idx)) return;" — the talked-on guard's text, as in test 9)
+  assert.ok(eng.indexOf("if (line && !gateCanMatch(line))") < eng.indexOf("if (line && (!talkedAt.has(idx) || (strayVoiceAt.has(idx) && (!grammar.restraint || LAUGH_TONE.test(String(sc?.tone || \"\")))))) return;"));
 });
 
 test("6 · 15 · the voiced-sound words: an animal, a name called, a count — and never \"sight\", \"single\", \"pants\" or a spoken shot's own voice", () => {
@@ -190,7 +199,13 @@ test("6 · 15 · the voiced-sound words: an animal, a name called, a count — a
   assert.ok(namesVoicedSound("a low moan drifts from the dark corner"));
   assert.ok(namesVoicedSound("she breathes hard against the door"));
   const eng = read("app/lib/film-dialogue.server.ts");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was
+  //  `{ wordless: !line })) return;` — a line whose TONE laughs, chuckles or sobs has that sound in its take, and is not gated)
+  // (…the review of §4.5, the owner, 2026-12-06: 'millions of films … all realms': the tone test no longer returns here, before
+  //  the talked-on guard — this line is back to what it was, and the tone lets off only a sound-alone flag: LAUGH_TONE, test 9)
   assert.ok(eng.includes("if (namesVoicedSound(`${sc?.visual || \"\"} ${eventAt(idx)}`, { wordless: !line })) return;"));
+  // (…and a grunt, a cheer, a yawn, a whoop are voices too — the overfit audit §4.5)
+  for (const v of ["He grunts as he lifts the crate.", "The crowd cheers as she crosses the line.", "Pip yawns and rubs his eyes.", "They whoop and hug."]) assert.ok(namesVoicedSound(v, { wordless: true }), v);
 });
 
 test("5 · facts first keeps the story's description of anybody else whole — no open bracket (probe p3)", () => {

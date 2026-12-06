@@ -9,7 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { GRAMMAR_BEATS, SILENT_IS_SILENT, STILL_LIPS, floorPoseAsk, floorPoseSeen, grammarBrief, moveRules, soundRule, unspoken } from "../app/lib/acted-grammar.ts";
+import { GRAMMAR_BEATS, SILENT_IS_SILENT, STILL_LIPS, floorPoseAsk, floorPoseSeen, grammarBrief, mouthBusy, moveRules, soundRule, unspoken } from "../app/lib/acted-grammar.ts";
 import { CAMERA_IS_DEALT, NOBODY_SPEAKS, SEATED_NOTE, SOME_SHOTS_SILENT, STANDS_NOTE, clipSilent, dealStagings, drawnTalk, hasSeat, postureNote, silentRules, stagedRules, stagingsFor, storyIsLow } from "../app/lib/acted-staging.ts";
 import { KLING_PROMPT_MAX, clipRules, fitClipPrompt } from "../app/lib/clip-prompt.ts";
 
@@ -152,7 +152,15 @@ test("film-dialogue.server.ts: the posture deal, note and gate; still lips; the 
   assert.ok(eng.includes("postureGate = postureOn && !castHasCreature && !storyIsLow(whereAt[i],"), "never when the story's own words have somebody low");
   assert.ok(eng.includes("if (stillLips) playRules = { ...playRules, look: `${STILL_LIPS} ${playRules.look}`, lookTight: `${STILL_LIPS} ${playRules.lookTight}`, lookShort: `${STILL_LIPS} ${playRules.lookShort}` };"), "it leads the look-note in every size: read straight after NOBODY SPEAKS");
   assert.ok(eng.indexOf("if (stillLips) playRules") > 0 && eng.indexOf("if (stillLips) playRules") < eng.indexOf("? { ...fitClipPrompt({ voice: NOBODY_SPEAKS, voiceDesc: \"\", ...playRules })"));
-  assert.ok(eng.includes("const stillLips = silent && quietOn && beat !== \"insert\" && beat !== \"react\";"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+  //  overfit audit §4.2; it was `const stillLips = silent && quietOn && beat !== "insert" && beat !== "react";` — "lips
+  //  TOGETHER" blocked a laugh, a sip, a bite or a kiss the shot's own words wrote)
+  assert.ok(eng.includes("const stillLips = silent && quietOn && beat !== \"insert\" && beat !== \"react\" && !mouthBusy(scene.visual);"));
+  for (const w of ["Mei laughs and shakes her head.", "Omar sips his coffee.", "She bites into the apple.", "They kiss under the umbrella.", "He chuckles to himself."]) assert.equal(mouthBusy(w), true, w);
+  for (const w of ["Omar sets the cup down on the table.", "Valentina looks down the corridor.", ""]) assert.equal(mouthBusy(w), false, w);
+  // (…and a laugh is no talk: unspoken keeps it — it was taken out as talk)
+  assert.equal(unspoken("MEI laughs, and OMAR shakes his head."), "MEI laughs, and OMAR shakes his head.");
+  assert.equal(unspoken("MEI laughs and RAJ whispers to OMAR."), "MEI laughs.");
   // (…and in a shot one of the two is alone in, nothing that names the other — tests/acted-fifth-review.test.ts)
   // (…of the shot's own words, clipWords — round 6: eventAt(i), less a held sighted one its start picture does not show)
   assert.ok(eng.includes("const told = quietOn && !lastReveal && !sighted ? unspoken(absentOut(clipWords)) : clipWords;"));

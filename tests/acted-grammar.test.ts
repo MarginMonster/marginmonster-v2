@@ -10,6 +10,7 @@ import {
   BEAT_SECONDS, BEAT_SHOT_SECONDS, BUTTON_BLACK_SECONDS, BUTTON_GENRES, BUTTON_RULE, FELT_BEFORE_SEEN, GRAMMAR_BEATS, GRAMMAR_BEATS_SHORT_HORROR, HORROR_RHYTHM, HORROR_RHYTHM_SHOTS, BUTTON_ENDS, SEED_PLAN, MAX_FILM_PEOPLE, TRUE_TO_THE_IDEA, LINE_SHORT_HORROR, shotPlanOf,
   beatOf, beatSeconds, beatWho, buttonArgs, buttonOf, capCast, grammarBrief, grammarFor, grammarOn, horrorLines, insertHasHand, insertPicture, insertRules,
   insertSafe, movePicture, moveRules, moveRuns, nobodySeen, nobodySeenAsk, pairsByPlace, pairsPart, pairsPlan, reactPicture, reactRules, readsOf, thingKey, tidyBeats, twoPerPlace,
+  REACT_ONLY_THAT, SILENT_BY_BEATS,
 } from "../app/lib/acted-grammar.ts";
 import { CAMERA_IS_DEALT, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, NOBODY_SPEAKS, ONE_TAKE, SOME_SHOTS_SILENT, TWO_ALWAYS, clipSilent } from "../app/lib/acted-staging.ts";
 import { KLING_PROMPT_MAX, clipRules, fitClipPrompt } from "../app/lib/clip-prompt.ts";
@@ -250,6 +251,12 @@ test("a silent close-up is the LISTENER's unless the scene says who — and its 
   assert.ok(prompt.includes("MEI's mouth stays CLOSED the whole time — the lips pressed together from the first frame to the last, never parting: no words, no voice. What we watch: MEI's eyes widen as the old woman says she never left."));
   assert.ok(prompt.includes("The camera pushes in very slowly toward the eyes") && !prompt.includes("The camera stays LOCKED"));
   assert.ok(prompt.includes("No voice at all. No music.") && prompt.includes("The lips never part."));
+  // (the overfit audit, 2026-12-06 — §4.2, the owner: "millions of films … all realms": the startle is a frightened close-up's;
+  //  one whose feeling is not fear is told only what its words say crosses the face; unset: as before)
+  const calm = reactRules(RULES, { name: "MEI", feeling: "MEI watches him pour her coffee, a slow fond look", afraid: false }).look;
+  assert.ok(calm.includes(`What we watch: MEI watches him pour her coffee, a slow fond look. ${REACT_ONLY_THAT} Nothing else moves.`) && !/breath catches|eyes widen a little/.test(calm));
+  assert.ok(reactRules(RULES, { name: "MEI", feeling: "MEI stares at the open door", afraid: true }).look.includes("The eyes widen a little; a swallow; the breath catches. Nothing else moves."));
+  assert.equal(reactRules(RULES, { name: "MEI", feeling: "MEI stares" }).look, reactRules(RULES, { name: "MEI", feeling: "MEI stares", afraid: true }).look, "unset: as before");
 });
 
 test("a move starts from one figure seen from behind, going away from a camera that holds", () => {
@@ -384,7 +391,8 @@ test("a horror film's writer: the quiet shots are its beats, the threat is felt 
   const thriller = grammarBrief(ACTED_BRIEF(SOME_SHOTS_SILENT), { horror: false, ends: true, beats: true, restraint: false, button: true });
   assert.ok(thriller.endsWith(`${BUTTON_RULE}\n`) && !thriller.includes(HORROR_RHYTHM) && thriller.includes("never comes BACK to a place it has left"));
   // (it may not forbid the SECOND of the two: ALWAYS THE SAME TWO gives an idea with somebody alone a second person)
-  assert.ok(TRUE_TO_THE_IDEA.includes("an empty bed is empty") && TRUE_TO_THE_IDEA.includes("No VISUAL adds anybody beyond this film's own cast — the two (or each place's two) and the thing"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.3; it was "an empty bed is empty")
+  assert.ok(TRUE_TO_THE_IDEA.includes("an empty room, seat or bed has nobody in it") && !TRUE_TO_THE_IDEA.includes("second bed") && TRUE_TO_THE_IDEA.includes("No VISUAL adds anybody beyond this film's own cast — the two (or each place's two) and the thing"));
   assert.ok(TRUE_TO_THE_IDEA.includes("when the idea has somebody ALONE, the second of the two is the one the rule about this film's two, above, brings in"));
   assert.ok(!TRUE_TO_THE_IDEA.includes("a person the idea does not have") && !TRUE_TO_THE_IDEA.includes("alone in has nobody else"), "the two sentences that wrote the second actor out");
   assert.ok(TWO_ALWAYS.includes("ALONE"), "the rule it points at is still the one that brings the second person in");
@@ -416,7 +424,11 @@ test("a horror film's writer: the quiet shots are its beats, the threat is felt 
   assert.ok(mid.includes(horrorLines(false)) && !mid.includes(LINE_IN_EVERY_SHOT) && !mid.includes(BUTTON_RULE) && mid.includes(FELT_BEFORE_SEEN));
   // a comedy: beats, and neither the restraint nor the button
   const comedy = grammarBrief(ACTED_BRIEF(SOME_SHOTS_SILENT), { horror: false, ends: true, beats: true, restraint: false, button: false });
-  assert.ok(comedy.includes(GRAMMAR_BEATS) && comedy.includes(SOME_SHOTS_SILENT) && !comedy.includes(FELT_BEFORE_SEEN) && !comedy.includes(BUTTON_RULE));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was
+  //  `comedy.includes(SOME_SHOTS_SILENT)`: "with both still in the picture … never the first shot" beside the beats — now SILENT_BY_BEATS)
+  assert.ok(comedy.includes(GRAMMAR_BEATS) && !comedy.includes(SOME_SHOTS_SILENT) && comedy.includes(SILENT_BY_BEATS) && !comedy.includes(FELT_BEFORE_SEEN) && !comedy.includes(BUTTON_RULE));
+  // (…and with no beats, a comedy keeps SOME_SHOTS_SILENT exactly)
+  assert.ok(grammarBrief(ACTED_BRIEF(SOME_SHOTS_SILENT), { horror: false, ends: true, beats: false }).includes(SOME_SHOTS_SILENT));
 });
 
 test("what the writer is told keeps the bounds: one look at the thing, late; nothing gory; a weapon never used on anybody", () => {
@@ -501,7 +513,13 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   // its rules replace the wordless shot's, and the prompt still opens on NOBODY SPEAKS
   assert.ok(eng.includes("if (beat === \"insert\" && insertOf) playRules = insertRules(rules, insertOf);"));
   // (the scene's words, with nothing in them that names one of the two who is not in the shot — absentOut, tests/acted-fifth-review.test.ts)
-  assert.ok(eng.includes("else if (beat === \"react\") playRules = reactRules(rules, { name: beatOn, feeling: absentOut(scene.visual) });"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.2; it was
+  //  `reactRules(rules, { name: beatOn, feeling: absentOut(scene.visual) });` — the nurse film's startle on every close-up.
+  //  `afraid` now says whether the close-up's feeling is fear.)
+  // (RAISED ON PURPOSE AGAIN — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.2, its review; it was
+  //  `afraid: feelsFear(shotFeeling) || feelsFear({ feel: scene.visual })` — a HORROR react close-up whose feel is "unsettled" or
+  //  "stunned" lost the startle proven on a test take. In horror, every react that does not smile keeps it.)
+  assert.ok(eng.includes("else if (beat === \"react\") playRules = reactRules(rules, { name: beatOn, feeling: absentOut(scene.visual), afraid: (horror && !shotFeeling.smile) || feelsFear(shotFeeling) || feelsFear({ feel: scene.visual }) });"));
   assert.ok(eng.includes("else if (beat === \"move\") playRules = moveRules(rules, { name: beatOn, run: moveRuns(scene.visual), event: absentOut(scene.visual) });"));
   assert.ok(eng.includes("const fitted = silent\n      ? { ...fitClipPrompt({ voice: NOBODY_SPEAKS, voiceDesc: \"\", ...playRules }), refit: false, spared: false }"));
   // the writer's planned seed for a spoken shot wins; with none, the engine's own rule deals the cut as before

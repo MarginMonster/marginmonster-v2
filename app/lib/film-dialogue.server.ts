@@ -77,10 +77,11 @@ import { uprightNote } from "./acted-staging";
 // NOBODY SITS ON NOTHING · STILL LIPS · THE SOUND LINE (2026-12-01 — the first film watched: items 1, 8 and 9)
 import { postureNote, storyIsLow } from "./acted-staging";
 import { storyOnGround } from "./acted-staging";
-import { STILL_LIPS, floorPoseAsk, floorPoseSeen, soundRule, unspoken } from "./acted-grammar";
+import { STILL_LIPS, floorPoseAsk, floorPoseSeen, mouthBusy, soundRule, unspoken } from "./acted-grammar";
 // THE SAME REVIEW, items 2–6 and 10–12: the feeling of a line · whose figure · a one-person place · what is read ·
 // the listener is alive · one voice per person (acted-grammar.ts)
 import { FILM_SOLO_LOOK, FILM_SOLO_LOOK_TIGHT, aliveRules, digitalRead, feelingOf, heldClip, heldFace, namedFigure, noFigure, soloPlacePicture, soloPlaces, voiceSentence } from "./acted-grammar";
+import { listenerBusy } from "./acted-grammar"; // (the overfit audit, 2026-12-06 — §4.5: the listener's eyes on their own work)
 import { KEEP_TWO, actedRealism } from "./acted-staging";
 // (the film's thing as it was always found, drawn and revealed — under other names, so that the story's OWN figure can
 //  stand in front of them where the film is made, with every line that calls them left word for word: WHOSE FIGURE IT IS)
@@ -134,6 +135,7 @@ import { dressedInWater } from "./story-picture";
 // the sighting keeps its place · each top said one way
 import { FACES_BOX_ASK, FACE_SAME_ASK, FACE_TOWARD_BOX_ASK, FIGURE_BOX_ASK, HAIR_CROP_ASK, bothSeen, bustCropOf, faceCropOf, faceSameFilter, faceSameLine, faceSameOn, figureCropOf, figurePlainOn, hairCropDiffs, hairCropOn, hairCropWanted, isFigureRow, keepTwoOn, onPlainBackdrop, pairSides, parseFaceSame, parseFaceTowardBox, parseFacesBox, parseFigureBox, parseHairCrop, parseWhoSeen, sightHoldOn, sightPlaceOn, speakerSeenOn, whoSeenAsk, type WhoSeen } from "./acted-picture";
 import { figureGoes, figureHeldUntil, figureKept, figureRoomOf, figureStays, seenThroughDoor, withoutFigure } from "./acted-staging";
+import { figureDoes, revealSaidNear } from "./acted-staging"; // (the overfit audit, 2026-12-06 — §4.5)
 // (the repair of round 6: each top said one way in a photographed film only; the reveal turned away in its CLIP too)
 import { plainSleevesOn } from "./acted-staging";
 import { revealFacing, revealFacingOn, type CropRead } from "./acted-picture";
@@ -157,7 +159,7 @@ import { posterHeadFrame } from "./story-poster";
 // stops (`seedsOnly`); a film made from that board takes its pictures and checks each against its script (placeFor, below)
 import { OWN_RENDER, drawnAsPrint, enginePlaceWheres, filmBoardSeedsOn, placeKeyOf, placePrint, seedHash, seedPrintsOf, type SeedPrint } from "./film-seeds";
 // (round 9 — the cast's own faces in every place's picture: acted-picture.ts M; each place's verdict: film-seeds.ts → PlaceCheck)
-import { ANCHOR_FAR_MIN, ANCHOR_HEAD_MIN, STANDS_ANCHOR, anchorFacesOn, anchorRefs, biggestTry, headShares, headsTooSmall } from "./acted-picture";
+import { ANCHOR_FAR_MIN, ANCHOR_HEAD_MIN, STANDS_ANCHOR, anchorFacesOn, anchorMoving, anchorRefs, biggestTry, headShares, headsTooSmall } from "./acted-picture";
 import { placeChecksOf, type PlaceCheck } from "./film-seeds";
 // ROUND 12 — THE NINTH FILM (acted-grammar.ts, its block "ROUND 12"): the sighting lies in its bed and both look at it
 // (sightAsk, FIGURE_BUST_CROP, sightEyesMode — ACTED_SIGHT_POSE, ACTED_SIGHT_EYES; acted-staging.ts → sightEyesTalk,
@@ -280,6 +282,12 @@ import { takeLookNext as takeLookNextOf } from "./acted-picture";
 //  doorway running away behind the two, none of the shots framed against a wall had one: acted-grammar.ts → closedBackFor,
 //  ACTED_CLOSED_BACK — said with the place's notes where `airSaid` is set)
 import { closedBackFor } from "./acted-grammar";
+// (THE OVERFIT AUDIT's review, 2026-12-06 — §3.2: a horror place dealt "walk" keeps only "nobody else"; the owner: "millions of
+//  films … all realms" — where airSaid is set)
+import { closedBackWalk } from "./acted-grammar";
+// (THE OVERFIT AUDIT's review, 2026-12-06 — §4.5: a Fantasy or Sci-Fi picture whose words name a glow is never told "nothing glows";
+//  the owner: "millions of films … all realms" — every place picture and insert, as the clip already was)
+import { glowAllowed } from "./acted-staging";
 // ROUND 15 · S6 — HORROR LINES WITH SILENCE IN THEM (the twelfth film, "The Pillow's Secret", 2026-12-05: every line said at 4.2–4.7
 // words a second, and shot 12's "barely a whisper, dread rising" spoken in full voice). A horror line on Kling 3 is told to begin
 // right away and say it LOW and SLOW — or to WHISPER it, where its writer's tone says so — with a silent breath between its
@@ -1968,7 +1976,9 @@ export async function generateTestMovie(opts: {
    *  shot by shot has pictures only of earlier places: the same answer. */
   const placesBefore = (locKey: string): string[] => (fromBoard ? locOrder.slice(0, Math.max(0, locOrder.indexOf(locKey))) : locOrder.filter((k) => k !== locKey));
   /** (ROUND 11 — what the picture of the place `locKey` is told of its clock: acted-grammar.ts → placeClockNote; "" none) */
-  const clockOf = (locKey: string): string => placeClockNote(treatment.scenes, { places: treatment.scenes.map((_, j) => locKeyAt(j)), at: locKey });
+  // (THE OVERFIT AUDIT's review, 2026-12-06 — §3.5, the place half; the owner: "millions of films … all realms": a world of its own
+  //  is told its clock as its insert is drawn — never a red-LED clock in a Fantasy tavern; `digital: !tmpl.ownWorld`)
+  const clockOf = (locKey: string): string => placeClockNote(treatment.scenes, { places: treatment.scenes.map((_, j) => locKeyAt(j)), at: locKey, digital: !tmpl.ownWorld });
   const masterFor = async (locKey: string, where: string, roomRef?: string, action?: string, thingIn?: boolean): Promise<Master | undefined> => {
     if (!isTwoHander) return undefined;
     // (A PLACE WHERE ONE OF THE TWO IS ALONE has a ONE-person picture — soloMasterFor, below; one that will not come, or
@@ -2006,7 +2016,16 @@ export async function generateTestMovie(opts: {
     // (THE SHOT GATE · CLOSED_BACK — the twelfth film's four strangers all stood in a corridor or a doorway running away behind the
     //  two: the place's picture is told a near wall, a window or a shut door behind them, a corridor framed across — never "nobody
     //  else" where its words put somebody there; none in the open air. ACTED_CLOSED_BACK=off: clearAir's words alone, as before)
-    const airSaid = [clearAir(where, action, opts.topic), closedBackFor(where, process.env, { scene: action || "", others: thingIn })].filter(Boolean).join(" ");
+    // (THE OVERFIT AUDIT, 2026-12-06 — §3.2. The owner: "we plan to have millions of films made with all realms of generations and
+    //  requests". Strangers in the corridor read as GHOSTS only in the twelfth nurse film; everywhere else people in the background
+    //  and depth are normal — a café or an office came out empty, and a hallway walk-and-talk contradicted its own walking staging.
+    //  So the closed background is a horror film's only, and never where the place was dealt "walk".)
+    // (…but a HORROR walk keeps its "nobody else" — the review of §3.2: the twelfth film's walker behind shot 6 stood in exactly
+    //  a walk's picture, "Valentina and Jamal walk together down the corridor", and the gate's COUNT only records. The wall /
+    //  corridor-across half stays off a walk: its staging has the way they came stretch away behind them. acted-grammar.ts →
+    //  closedBackWalk; any other genre: nothing.)
+    const backSaid = tmpl.key === "horror" ? closedBackFor(where, process.env, { scene: action || "", others: thingIn }) : "";
+    const airSaid = [clearAir(where, action, opts.topic), stagingAt.get(locKey) === "walk" ? closedBackWalk(backSaid) : backSaid].filter(Boolean).join(" ");
     // (what the story's things are made of is said beside the place's picture too: madeOf — and, in a photographed
     //  film, that the air is clear unless the story's own words name smoke, steam or fog: clearAir)
     action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(" ") || undefined;
@@ -2115,7 +2134,11 @@ export async function generateTestMovie(opts: {
     // passed the looks MEASURED (too small → drawn again; all too small → the biggest kept, marked `small`, never carried
     // from); M2: the photos first (renderSideBySideTwoShot → photoLead); M3: a carried place shown the photos' own heads.
     // ACTED_ANCHOR_FACES=off: every place's picture asked, referenced, tried and kept exactly as before.
-    const anchorOn = postureOn && anchorFacesOn() && !castHasCreature && !creatureNamed(spkA) && !creatureNamed(spkB) && photographedPerson(spkA) && photographedPerson(spkB) && !!faceA && !!faceB;
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.2, the owner: "millions of films … all realms of generations and requests": never a
+    //  place whose moment is a fight, a dance, a chase, a run, a climb or a jump — waist-up with big heads is two people standing
+    //  still; acted-picture.ts → anchorMoving. Such a place is drawn as it was before the anchor.)
+    const anchorOn = postureOn && anchorFacesOn() && !anchorMoving(sceneSaid) && !castHasCreature && !creatureNamed(spkA) && !creatureNamed(spkB) && photographedPerson(spkA) && photographedPerson(spkB) && !!faceA && !!faceB;
+    if (postureOn && anchorFacesOn() && anchorMoving(sceneSaid)) console.log(`[testmovie] "${locKey.slice(0, 40)}" — its moment moves the whole body (a fight, a dance, a chase, a run, a climb or a jump): not drawn waist-up for big heads`);
     const pairKeys = [firstName(spkA), firstName(spkB)].sort().join("|");
     // (…and a place kept with faces too small to recognise is never what a later place is drawn from — round 9, M1)
     const carryFrom: Master | undefined = placeCarry && !roomRef
@@ -2148,9 +2171,13 @@ export async function generateTestMovie(opts: {
       //  same head twice and never told it is the face AT REST, the portrait's grin in a frightened place — repair of round 9,
       //  review-render; acted-picture.ts → anchorRefs(false): [place, photo A, photo B, thing?])
       if (anchorOn) {
+        // (THE OVERFIT AUDIT, 2026-12-06 — §3.9. The owner: "There can be grins in horror movies homie" / "millions of films … all
+        //  realms of generations and requests". The face AT REST came from the frightened nurse film; in a comedy or a romance the
+        //  second place's warm or exasperated moment came out blank. A held (horror) film only: every other genre takes the
+        //  photos for who they are, and "this moment's own expression" — carryDraw's `bare`.)
         const [fA, fB] = [await faceCutFor(spkA), await faceCutFor(spkB)];
         if (!hA || !hB || !fA || !fB) return null;
-        return hA !== fA && hB !== fB ? [hA, hB, fA, fB] : [fA, fB];
+        return grammar.restraint && hA !== fA && hB !== fB ? [hA, hB, fA, fB] : [fA, fB];
       }
       return hA && hB ? [hA, hB] : null;
     };
@@ -2166,7 +2193,12 @@ export async function generateTestMovie(opts: {
       const bare = anchorOn && heads.length === 2;
       const prompt = carryTwoPicture({
         staging, setting, nameA: nameOf(spkA), nameB: nameOf(spkB), sideA: sideForMaster(from)(spkA), sideB: sideForMaster(from)(spkB),
-        lookA: castLooks[firstName(spkA)], lookB: castLooks[firstName(spkB)], act: moment, mood: tmpl.faceMood, look: genreLook(tmpl.key, tmpl.sceneHint), comp, ownWorld: tmpl.ownWorld,
+        // (THE OVERFIT AUDIT, 2026-12-06 — §4.1, the owner: "There can be grins in horror movies homie": a place whose own words
+        //  smile is drawn without the genre's face mood — smileSaid; the renderSideBySideTwoShot ask below, the same)
+        lookA: castLooks[firstName(spkA)], lookB: castLooks[firstName(spkB)], act: moment, mood: smileSaid(sceneSaid) ? "" : tmpl.faceMood, look: genreLook(tmpl.key, tmpl.sceneHint), comp, ownWorld: tmpl.ownWorld,
+        // (THE OVERFIT AUDIT's review, 2026-12-06 — §4.5, the owner: "millions of films … all realms": a Fantasy or Sci-Fi place
+        //  whose words name a glow is never told "nothing glows" — glowAllowed; the same for every picture of a place below)
+        glow: glowAllowed(tmpl.key, where, sceneSaid),
         thingNote: thingRef && threat ? thingBound({ name: threat.name, refNo: anchorOn ? anchorRefs(!bare).thing : CARRY_THING, look: threat.look, ...(plain ? { plain: true } : {}) }) : "",
         ...(anchorOn ? { anchor: true } : {}),
         ...(bare ? { noCalm: true } : {}),
@@ -2217,7 +2249,7 @@ export async function generateTestMovie(opts: {
         : [idSay, placeAction, posture].filter(Boolean).join(" ") || undefined;
       const tryUrl: string | null = carryFrom && staging
         ? await carryDraw(carryFrom, staging, action, nightSetting(cleanSetting(where), opts.topic, action))
-        : await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), ...(anchorOn ? { photoLead: true } : {}), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
+        : await removeLetterbox(await renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), ...(anchorOn ? { photoLead: true } : {}), lookA: faceA ? castLooks[firstName(spkA)] : undefined, lookB: faceB ? castLooks[firstName(spkB)] : undefined, glow: glowAllowed(tmpl.key, where, sceneSaid), genreLook: genreLook(tmpl.key, tmpl.sceneHint), creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: smileSaid(sceneSaid) ? "" : tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));
       // (a picture came back, or did not — either way the film is at work, and says so: see `say`)
       await say(alive);
       if (!tryUrl) continue;
@@ -2428,8 +2460,11 @@ export async function generateTestMovie(opts: {
         const prompt = keepTwoPicture({
           nameA: nameOf(spkA), nameB: nameOf(spkB), sideA: sideForMaster(carryFrom)(spkA), setting: nightSetting(cleanSetting(where), opts.topic, sceneSaid), moment: sceneSaid,
           // (the repair: RUN_STANDS only where a posture is said at all — postureOn, as the tries above)
-          posture: (runStandsHere && postureOn ? RUN_STANDS : "") || postureShort(postureOn ? postureNote({ staging: dealt, where, scene: postureScene }) : "", anchorOn) || (anchorOn ? STANDS_ANCHOR : STANDS_SHORT),
-          notes: [factsSaid, actedRealism(false, sceneSaid, where, tmpl.ownWorld).trim(), madeOf, airSaid].filter(Boolean).join(" "), comp,
+          // (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests":
+          //  two sat ACROSS A TABLE were told "Both stand upright" here — postureNote says nothing for that staging, and the fallback
+          //  stood them up. A table's two keep their seats.)
+          posture: (runStandsHere && postureOn ? RUN_STANDS : "") || postureShort(postureOn ? postureNote({ staging: dealt, where, scene: postureScene }) : "", anchorOn) || (dealt === "across" ? "" : anchorOn ? STANDS_ANCHOR : STANDS_SHORT),
+          notes: [factsSaid, actedRealism(false, sceneSaid, where, tmpl.ownWorld, glowAllowed(tmpl.key, where, sceneSaid)).trim(), madeOf, airSaid].filter(Boolean).join(" "), comp,
           // (round 9 — M3: the FACES from the photos' own heads, the clothes from the first place's picture; the calm heads did
           //  not come — the photos are 2 and 3: carryHeads)
           ...(anchorOn ? { anchor: true } : {}),
@@ -2784,6 +2819,8 @@ export async function generateTestMovie(opts: {
   const talkedAt = new Set<number>();
   // (ROUND 13 — …of which these were told so by their SOUND alone — trimClip → voiceRanOn, ACTED_STRAY_VOICE: gated at STRAY_VOICE.floor)
   const strayVoiceAt = new Set<number>();
+  // (a line whose TONE laughs, chuckles, giggles or sobs — its take has that sound after the words: the overfit audit §4.5)
+  const LAUGH_TONE = /\b(?:laugh\w*|chuckl\w*|giggl\w*|snicker\w*|cackl\w*|sob(?:s|bing)?|sniffl\w*)\b/i;
   const gateAt = async (idx: number): Promise<void> => {
     if (!voiceGateOn() || sing || gateTried.has(idx) || !clips[idx] || /^(?:tmg|tmv)-/.test(path.basename(clips[idx])) || shotVoice[idx]) return;
     gateTried.add(idx);
@@ -2796,7 +2833,16 @@ export async function generateTestMovie(opts: {
     const lead = turns[0]?.speaker || "";
     if (turns.some((t, k) => k > 0 && !!t.speaker && !!t.line && firstName(t.speaker) !== firstName(lead))) return;
     if (line && !gateCanMatch(line)) { console.log(`[testmovie] shot ${idx + 1}: its line is written without spaces between its words — the gate cannot match them (nor the take be ended with its line); its vocal is kept whole`); return; }
-    if (line && !talkedAt.has(idx)) return;
+    // (THE OVERFIT AUDIT, 2026-12-06 — §3.4. The owner: "we plan to have millions of films made with all realms of generations and
+    //  requests". The stray-voice catch was tuned on ONE horror take — the tenth film's "What?" — and it cannot tell a stray word
+    //  from a laugh, a sob, a sigh or an "mm-hm": in comedy, romance, drama and kids' cartoons that sound after the line IS the
+    //  performance, and the face laughed with no sound. A take flagged by its SOUND alone — strayVoiceAt, all this catch ever
+    //  flags — is gated in a held (horror) film only; extra WORDS heard after the line are still cut in every genre.)
+    // (…and THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests":
+    //  a line whose TONE laughs, chuckles, giggles or sobs has that sound in its take — a take flagged by its SOUND alone is left
+    //  as it is then, in horror too. The review of §4.5: it returned before this guard, so extra WORDS heard after such a line went
+    //  uncut, and horror's stray-voice catch (the tenth film's "What?") never ran on it. Only the sound-alone flag is let off now.)
+    if (line && (!talkedAt.has(idx) || (strayVoiceAt.has(idx) && (!grammar.restraint || LAUGH_TONE.test(String(sc?.tone || "")))))) return;
     const gated = await gateClipVoice(clips[idx], line, base, `shot ${idx + 1}`, strayVoiceAt.has(idx) ? STRAY_VOICE.floor : 0.2);
     if (gated !== clips[idx]) { clips[idx] = gated; await ckpt({ ckClips: clips, ckShots: shotsKept() }); }
   };
@@ -3194,7 +3240,8 @@ export async function generateTestMovie(opts: {
    *  is never told of them. null: nobody is held. */
   let figureHold: { who: string; look: string; place: string; from: number; until: number } | null = null;
   const holdFrom = (j: number, s: { who: string; entry?: string; shadow?: boolean } | null | undefined): typeof figureHold => {
-    if (!s || !s.who || s.shadow || plain || !sightHoldOn() || figureGoes(clipEvent(eventAt(j), EVENT_MAX), s.who)) return null;
+    // (…nor one whose sighting has it DO something in place — rock, knock, wave: figureDoes, the overfit audit §4.5)
+    if (!s || !s.who || s.shadow || plain || !sightHoldOn() || figureGoes(clipEvent(eventAt(j), EVENT_MAX), s.who) || figureDoes(clipEvent(eventAt(j), EVENT_MAX), s.who)) return null;
     const until = figureHeldUntil({ visuals: scenesArr.map((x) => x.visual), places: scenesArr.map((_, k) => locKeyAt(k)), figure: s.who, from: j });
     return { who: s.who, look: s.entry ? castEntry(s.entry).look || "" : "", place: locKeyAt(j), from: j, until };
   };
@@ -3509,7 +3556,8 @@ export async function generateTestMovie(opts: {
       genreLook: genreLook(tmpl.key, tmpl.sceneHint), comp, stands: !storyIsLow(moment) && !/\b(?:sits?|sitting|seated|lies|lying)\b/i.test(moment),
       // (ROUND 11: …and the clock its insert shows, the place's only one — placeClockNote; ACTED_CLOCK_SAME=off: "" — held to the
       //  same switches as the two's picture (clockSaid): a film told it in one place's picture is told it in every one)
-      notes: [actedRealism(false, moment, where, tmpl.ownWorld).trim(), madeOf, postureOn && factsFirstOn() ? clockOf(locKey) : "", clearAir(where, moment, opts.topic), hairNoteFor(who)].filter(Boolean).join(" "),
+      // (…and a Fantasy or Sci-Fi place whose words name a glow is never told "nothing glows" — the overfit audit's review, §4.5)
+      notes: [actedRealism(false, moment, where, tmpl.ownWorld, glowAllowed(tmpl.key, where, moment)).trim(), madeOf, postureOn && factsFirstOn() ? clockOf(locKey) : "", clearAir(where, moment, opts.topic), hairNoteFor(who)].filter(Boolean).join(" "),
     });
     let kept = "";
     // (…HELD TO THE PORTRAIT — readsOn, the sixth film: a one-person place's picture that is them is read beside their
@@ -3723,8 +3771,12 @@ export async function generateTestMovie(opts: {
     //  later shot there shows, where it is (item H: MEI talked to a dog that was in no picture — acted-grammar.ts →
     //  alsoInPlace), and on a staircase, that whoever is on it is upright (item K — stairsNote). Said only to a picture about
     //  to be drawn, in a film with the beats.)
+    // (THE OVERFIT AUDIT's review, 2026-12-06 — §3.7, the PLACE half. The owner: "millions of films … all realms". The clip's
+    //  stairs note went horror-only, but the place picture — the still every clip there starts from — still told an action chase
+    //  down a stairwell, a dance down a grand staircase, a bride late for her wedding "UPRIGHT, a hand on the rail, stepping
+    //  carefully". A horror film's only now, as the clip's.)
     placeAlsoNow = beatsOn && !masters[locKeyAt(i)]?.url && masterAt >= 0
-      ? [alsoInPlace({ visuals: scenesArr.map((s) => s.visual), places: scenesArr.map((_, j) => locKeyAt(j)), at: masterAt, names: [spkA, spkB, ...peopleNames] }), drawn || castHasCreature ? "" : stairsNote(whereAt[i], masterWords)].filter(Boolean).join(" ")
+      ? [alsoInPlace({ visuals: scenesArr.map((s) => s.visual), places: scenesArr.map((_, j) => locKeyAt(j)), at: masterAt, names: [spkA, spkB, ...peopleNames] }), drawn || castHasCreature || !horror ? "" : stairsNote(whereAt[i], masterWords)].filter(Boolean).join(" ")
       : "";
     if (placeAlsoNow && !(lastReveal && tr === "location")) console.log(`[testmovie] "${locKeyAt(i).slice(0, 40)}" — its picture is also told: ${placeAlsoNow.slice(0, 200)}`);
     const master = await masterFor(locKeyAt(i), whereAt[i], i === 0 ? abs(approvedFrames[0]) : undefined, (lastReveal && tr === "location") || masterAt < 0 ? undefined : withLooks(masterWords), thingHere);
@@ -3793,7 +3845,7 @@ export async function generateTestMovie(opts: {
           cast: thingCast, castNames: gateNames,
           inView: (v: string) => { const f = figureIn(v, { speakers: allSpeakers, cast: thingCast, names: peopleNames }); return !!f && isTheThing(f.entry, f.who); },
           masterAt: Object.fromEntries(locOrder.map((k) => [k, masterSceneAt(locFirst.get(k) ?? 0)])),
-          restraint: grammar.restraint, photographed: !drawn && !cartoon, twoHander: isTwoHander, creature: castHasCreature,
+          restraint: grammar.restraint, photographed: !drawn && !cartoon, twoHander: isTwoHander, creature: castHasCreature, ownWorld: !!tmpl.ownWorld,
           looks: Object.fromEntries(gateNames.map((n) => [n, castLooks[nameKey(n)] || ""])),
           wear: Object.fromEntries(gateNames.filter((n) => !!wornBy[nameKey(n)]).map((n) => [n, wornBy[nameKey(n)]])),
         },
@@ -3839,7 +3891,12 @@ export async function generateTestMovie(opts: {
     const line = turns.map((t) => t.line).join(" ").replace(/\s+/g, " ").trim();
     // (THE FEELING THIS SHOT IS PLAYED WITH — the writer's own "feel" for it, else its TONE: said to the picture its line
     //  is filmed from, and to its clip. acted-grammar.ts → feelingOf)
-    const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.2. The owner: "There can be grins in horror movies homie" / "millions of films … all
+    //  realms of generations and requests". Even an allowed smile was capped at "a closed-mouth half-smile, no teeth" — the nurse
+    //  films' cap — in every genre: outside horror a smile the line allows is a REAL one (`joke`: smileCap's "a small, real
+    //  smile"). And a LOUD line is never capped as fear (`loud` — acted-grammar.ts → feelsFear): no "never a scream face" beside
+    //  a scream.)
+    const shotFeeling = ((f) => ({ ...(tmpl.key === "horror" || !f.smile ? f : { ...f, joke: true }), loud: saidLoud(scene.tone, line) }))(feelingOf({ feel: scene.feel, tone: scene.tone }));
     if (grammar.beats && !silent) console.log(`[testmovie] shot ${i + 1}: the feeling — ${shotFeeling.from ? `${shotFeeling.feel} (the writer's ${shotFeeling.from}${shotFeeling.smile ? "; a small smile allowed" : "; no smile"})` : "none written: a quiet, held-in face"}`);
     // THE SAME THING AGAIN (the sixth film, item 5 — acted-grammar.ts → thingSeenAgain). Its insert showed a small, pale-
     // yellow folded note under the pillow; held again, the note was a BLUE card, then a big yellow sheet — nothing drawn
@@ -4059,6 +4116,9 @@ export async function generateTestMovie(opts: {
     //  real smile" — the tenth film's shot 4 single already smiled on its first frame, and the clip widened it)
     // (the repair — both reviews: only a LIGHT line — never a warm, tender or relieved one — and only where horrorFace itself would
     //  say it: not the scene's own smile, not a loud line; its still without "amused" beside the cap — horrorLight, horrorStill)
+    // (THE OVERFIT AUDIT, 2026-12-06 — §2.2, the owner: "There can be grins in horror movies homie". horrorLight is false unless
+    //  ACTED_HORROR_LIGHT=on, so by default a joking horror line keeps its tone (no horrorTone below), its own still (no
+    //  horrorStill) and the ordinary small-smile face — "dry and tired" was the nurse film's night-shift voice.)
     const horrorLightHere = horror && horrorFaceOn() && !!speaker && horrorLight(shotFeeling, scene.tone) && !smilesIn(scene.visual, speaker) && !saidLoud(scene.tone, line);
     const stillFeeling = horrorLightHere ? horrorStill(shotFeeling) : shotFeeling;
     const filmSoloPicture: typeof filmSoloPictureOf = (o) => `${filmSoloPictureOf(o)}${grammar.beats ? ` ${heldFace(o.name, stillFeeling)}` : ""}${wearNote(o.name)}`;
@@ -4250,7 +4310,9 @@ export async function generateTestMovie(opts: {
         console.log(`[testmovie] shot ${i + 1}: a horror line — one positive face (${light ? "light: a faint tired half-smile at most, gone by the last word" : "held, the mouth level"}): ${held.slice(0, 200)}`);
         return `${!light && said ? `${faceBeside(said)} ` : ""}${held}`;
       }
-      const noGrin = noGrinFor({ on: noGrinOn(), speaker: String(o.speaker || ""), creature: creatureNamed(String(o.speaker || "")), smile: shotFeeling.smile, horror: !!o.horror, afraid: feelsFear(shotFeeling) });
+      // (THE OVERFIT AUDIT, 2026-12-06 — §3.6, the owner: "There can be grins in horror movies homie": NO_GRIN is a horror film's
+      //  frightened line only (acted-picture.ts → noGrinFor), and never where the scene's own words have the speaker smile)
+      const noGrin = noGrinFor({ on: noGrinOn(), speaker: String(o.speaker || ""), creature: creatureNamed(String(o.speaker || "")), smile: shotFeeling.smile || smilesIn(scene.visual, String(o.speaker || "")), horror: !!o.horror, afraid: feelsFear(shotFeeling) });
       return grammar.beats && "tone" in o && !!o.speaker && !creatureNamed(String(o.speaker)) ? `${said ? `${faceBeside(said)} ` : ""}${heldClip(o.speaker, shotFeeling, { noSmileSaid: /\bsmiles? at any moment\b/.test(said) })}${noGrin ? ` ${noGrin}` : ""}` : said;
     };
     let seedAbs = abs(approvedFrames[i]);
@@ -4280,9 +4342,14 @@ export async function generateTestMovie(opts: {
     //  characters past that limit — gone. Review, 2026-12-01.)
     // (ROUND 12's repair — set by the reveal below when a sighting in its place drew the thing lying or sitting: thingFarPose)
     let revealAwayPosed: "lying" | "seated" | null = null;
-    const revealPicture: typeof revealPictureOf = (o) => (unseenEnding ? "" : revealPictureOf({ ...(grammar.restraint && !o.plain ? { ...o, far: true } : o), ...(revealAwayPosed && o.away ? { awayPosed: revealAwayPosed } : {}) }));
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": every
+    //  horror ending was drawn far, small and pale — "it is right behind her" and a monster the maker PICKED too. Words that put it
+    //  close (revealSaidNear) and a picked monster keep their own place; any other figure is far, as before.)
+    const revealNear = revealSaidNear(eventAt(i)) || threat?.from === "cast";
+    const revealPicture: typeof revealPictureOf = (o) => (unseenEnding ? "" : revealPictureOf({ ...(grammar.restraint && !o.plain && !revealNear ? { ...o, far: true } : o), ...(revealAwayPosed && o.away ? { awayPosed: revealAwayPosed } : {}) }));
     if (lastReveal && unseenEnding) console.log(`[testmovie] shot ${i + 1}: the ending is UNSEEN — the script's idea has nobody to fear, so no figure is drawn: the two react to what they have found (the "reveal's picture did not come" line below is this, on purpose)`);
-    else if (lastReveal && grammar.restraint && !plain) console.log(`[testmovie] shot ${i + 1}: the reveal — ${threat ? `${threat.name} (${threat.from === "cast" ? "the maker's pick" : "the story's own"})` : "what the last scene's words show"}, asked for FAR from the two, in the dark, small in the frame; nobody smiles (a face in a wall, a door, a window or cloth stays where the story put it)`);
+    // (…the log says which: a reveal kept close by its words or the maker's pick is never "asked for FAR" — the review of §4.5)
+    else if (lastReveal && grammar.restraint && !plain) console.log(`[testmovie] shot ${i + 1}: the reveal — ${threat ? `${threat.name} (${threat.from === "cast" ? "the maker's pick" : "the story's own"})` : "what the last scene's words show"}, ${revealNear ? "kept close, where its words or the maker's pick put it" : "asked for FAR from the two, in the dark, small in the frame"}; neither of the two smiles (a face in a wall, a door, a window or cloth stays where the story put it)`);
     let revealed = false;
     let revealedCreature = false;
     /** (the reveal was drawn from BEHIND THE TWO — its clip is told so: acted-picture.ts → towardClipNotes) */
@@ -4360,7 +4427,8 @@ export async function generateTestMovie(opts: {
       // ACTED_REVEAL_TOWARD=off: drawn into the place's picture, its camera kept, as before.
       // (its wall test as the reveal's own picture and clip make it — revealPicture, revealClip: with no picture of the thing
       //  and nothing seen of it before, "a face in the wall" is a FACE there, never a small figure far off. Repair, 2026-12-02)
-      const towardOn = !!askOne && revealTowardOn() && grammar.restraint && !plain && !cloth && !tent && !!spkA && !!spkB && revealPart(eventAt(i), { creature: creatureRef || revealSeen, outdoors, cloth: false }) === "figure";
+      // (…and never for a reveal kept close — revealNear, the overfit audit §4.5: "FAR BEYOND THEM … SMALL" is this picture's whole ask)
+      const towardOn = !!askOne && revealTowardOn() && grammar.restraint && !plain && !revealNear && !cloth && !tent && !!spkA && !!spkB && revealPart(eventAt(i), { creature: creatureRef || revealSeen, outdoors, cloth: false }) === "figure";
       const twoKeys = [firstName(spkA), firstName(spkB)].sort().join("|");
       // (…nor from one whose faces were too small to recognise — `small`, ACTED_ANCHOR_FACES only: repair of round 9)
       const firstTwo = towardOn ? locOrder.map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join("|") === twoKeys && !m.small) : undefined;
@@ -4765,8 +4833,11 @@ export async function generateTestMovie(opts: {
     // smirked before its clip opened the smirk into a grin. `lookGate`: is this shot looked at — "retake": a single (its still
     // drawn once more, or its take taken once more, on a YES); "look": read and recorded only (an over-the-shoulder, or
     // ACTED_TAKE_LOOK=look); "": not this shot — no read is made. The switch off: "" for every shot, and nothing below runs.
+    // (THE OVERFIT AUDIT, 2026-12-06 — §2.1: the owner, "There can be grins in horror movies homie". Even with ACTED_TAKE_LOOK=on,
+    //  only a FRIGHTENED line — its feel, or a fear word in its tone: firmAfraid — may be taken again for a grin; a joking, stern
+    //  or bravado line is read and recorded only, "look". The default is already "look": acted-picture.ts → takeLookMode.)
     const lookGate = (kind: "single" | "over" | ""): "retake" | "look" | "" => (kind ? takeLookFor({
-      mode: takeLookMode(), horror: horror && grammar.beats, spoken: !silent, photographed: !drawn && !cartoon, oneSpeaker: !turnB && !!speaker,
+      mode: ((m) => (m === "on" && !firmAfraid(shotFeeling, scene.tone) ? "look" : m))(takeLookMode()), horror: horror && grammar.beats, spoken: !silent, photographed: !drawn && !cartoon, oneSpeaker: !turnB && !!speaker,
       single: kind === "single", over: kind === "over", creature: !!speaker && creatureNamed(speaker), sighted: !!sighted,
       smiles: !!speaker && smilesIn(scene.visual, speaker), loud: saidLoud(scene.tone, line), light: shotFeeling.smile || horrorLightHere,
     }) : "");
@@ -4899,9 +4970,13 @@ export async function generateTestMovie(opts: {
         if (sameHead && first) console.log(`[testmovie] shot ${i + 1}: the insert's ${sameHead.head} is the one an earlier insert showed ("${sameHead.key.slice(0, 50)}") — drawn from that picture`);
         // WHAT IS READ IS ON A DIGITAL DISPLAY (acted-grammar.ts → digitalRead, 2026-12-01): the first film's "wall clock …
         // reads 2:28" came back an analog face at about 2:13. A clock that reads a time is drawn as a red-digit one.
-        const digital = digitalRead(thing, scene.reads);
+        // (THE OVERFIT AUDIT, 2026-12-06 — §3.5, the owner: "millions of films … all realms of generations and requests": never in
+        //  a genre whose world is its OWN — Fantasy is set before electricity — where the clock is drawn as its words say)
+        const digital = tmpl.ownWorld ? null : digitalRead(thing, scene.reads);
         if (digital) console.log(`[testmovie] shot ${i + 1}: a DIGITAL read — "${thing.slice(0, 60)}" reads ${scene.reads}: drawn as ${digital.thing.slice(0, 70)} (LOOK: its digits must say exactly ${scene.reads})`);
-        const draw = async () => removeLetterbox(await renderDrawnShot({ prompt: insertPicture({ thing, where: whereAt[i], visual: absentOut(scene.visual), reads: scene.reads, motif: !!first, hand, holder: hand && named.length ? who : "", digital: true }) + (madeOf ? ` ${madeOf}` : ""), sceneUrl: placePic, designUrls: first ? [abs(first)] : [], aspect }));
+        // (THE OVERFIT AUDIT's review, 2026-12-06 — §4.5, the owner: "millions of films … all realms": a Fantasy or Sci-Fi insert
+        //  whose words name a glow — a glowing amulet, a rune, a hologram — is never told "nothing glows": glowAllowed)
+        const draw = async () => removeLetterbox(await renderDrawnShot({ prompt: insertPicture({ thing, where: whereAt[i], visual: absentOut(scene.visual), reads: scene.reads, motif: !!first, hand, holder: hand && named.length ? who : "", digital: !tmpl.ownWorld, glow: glowAllowed(tmpl.key, thing, scene.visual) }) + (madeOf ? ` ${madeOf}` : ""), sceneUrl: placePic, designUrls: first ? [abs(first)] : [], aspect }));
         pic = await draw();
         if (pic && !nobodySeen(await lookAt(abs(pic), nobodySeenAsk(hand)))) {
           console.log(`[testmovie] shot ${i + 1}: the insert has somebody in it — drawn again`);
@@ -5314,7 +5389,9 @@ export async function generateTestMovie(opts: {
     //  too much, not too little": the speaker's face is told the shot's own feeling — the writer's "feel", else its TONE —
     //  held in, in the eyes and the set of the mouth; never a grin unless the line is a joke or warm, never bulging eyes
     //  or a pout, never blank. It rides in `face`, with the delivery, which the prompt builder never drops: faceNote, above.)
-    const face = staged && !silent ? faceNote({ horror, tone, visual: scene.visual, speaker, other: turnB ? turnB.speaker : otherName, mood: tmpl.faceMood }) : "";
+    // (the review of the overfit audit §4.1, 2026-12-06 — `feel`: a horror line whose FEEL is fear keeps the fear note whatever its
+    //  tone; the owner: "There can be grins in horror movies homie" — a joke still follows its tone)
+    const face = staged && !silent ? faceNote({ horror, tone, visual: scene.visual, speaker, other: turnB ? turnB.speaker : otherName, mood: tmpl.faceMood, feel: scene.feel }) : "";
     // (THE PROMPT IN BUDGET — item E, acted-grammar.ts → deliverLine: where the face is told its own feeling (heldClip), the
     //  delivery asks the emotion of the VOICE in one short sentence — 55 characters back for the look-note)
     // (…and WHAT IS SAID IS DONE, in a film that is not horror, in fewer words: a staged shot already keeps both in frame —
@@ -5335,7 +5412,10 @@ export async function generateTestMovie(opts: {
     // at all: a staged picture, in a film whose shots happen. (Never a reveal this film drew: its clip is told what
     // is in its picture instead of the scene's words — acted-staging.ts → revealClip.)
     // (…nor a SIGHTING: what they see is in its picture, so "nobody else appears" would be untrue — stagedRules → sighted)
-    const heard = !silent && chainStaging && !implied && !revealed && !sighted ? heardIn(eventAt(i), [spkA, spkB, ...peopleNames]) : null;
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests":
+    //  outside horror only a CUE — a knock, a ring, a shout — opens the shot on its sound; "soft music drifts…" is the place's
+    //  own air, and the shot opens as any other: acted-staging.ts → heardIn `cueOnly`, heardIsCue)
+    const heard = !silent && chainStaging && !implied && !revealed && !sighted ? heardIn(eventAt(i), [spkA, spkB, ...peopleNames], { cueOnly: !horror }) : null;
     // ROUND 14 — THE DOOR STRAIGHT AHEAD, IN THE CLIP (ACTED_SIGHT_AHEAD — acted-staging.ts → sightDoorAt, sightEyesTalk `ahead`). The
     // eleventh film's clip said "Through the door behind them, already in the picture, is the old patient…" and "Both keep their
     // eyes on her in the bed through the door behind them": with both heads twisted round to the lens the door WAS behind their
@@ -5413,7 +5493,11 @@ export async function generateTestMovie(opts: {
     void STAGING; void HOLD_STILL; // (kept defined for the seed/scene-frame paths; not in the clip prompt)
     // The standing rules (look / style / camera+audio / no-text) come from clipRules — written short so
     // the whole prompt fits what Kling reads. (The long NO_TEXT above stays for the image prompts.)
-    const rules = clipRules({ cartoon, sing, horror, noGlow: tmpl.key === "fantasy" || tmpl.key === "scifi", ...(drawn ? { drawn: animeStyleOf(tmpl.key)?.short || "hand-drawn anime" } : {}) });
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": "nothing
+    //  glows" took away the spell, the hologram, the portal and the laser a Fantasy or Sci-Fi shot's own words asked for. Where the
+    //  shot's words name one, it is not said.)
+    const glowSaid = /\b(?:glow\w*|magic\w*|spells?|enchant\w*|portals?|holo\w*|lasers?|beams?|neon|luminous|shimmer\w*|sparkl\w*|lightsabers?|force\s*fields?|runes?|wands?)\b/i.test(`${scene.visual || ""} ${eventAt(i)}`);
+    const rules = clipRules({ cartoon, sing, horror, noGlow: (tmpl.key === "fantasy" || tmpl.key === "scifi") && !glowSaid, ...(drawn ? { drawn: animeStyleOf(tmpl.key)?.short || "hand-drawn anime" } : {}) });
     // IN A STAGING (acted-staging.ts) the look-note no longer ends "The speakers hold their places": it says
     // how the two move in that staging and — in a film written as things that HAPPEN (treatment.events) — the
     // ONE thing this scene's own words say is done while the line is spoken. (The owner, 2026-11-24: "there
@@ -5494,7 +5578,8 @@ export async function generateTestMovie(opts: {
     // (THE PROMPT IN BUDGET — item E: in such a shot the staged note above is not told `others` — "Jamal is on the left." —
     //  where the talking directions already place the listener: "JAMAL, on the LEFT, stays SILENT", drawnTalk.)
     if (grammar.on && !cartoon && !sing && !silent && !single && !soloName && !revealed && !sighted && !lastReveal && isTwoHander) {
-      playRules = aliveRules(playRules, { listener: turnB ? "" : otherName, speaker: turnB ? "" : speaker });
+      // (…and where the shot's words put the listener's hands to work, the eyes go to that work — listenerBusy, the overfit audit §4.5)
+      playRules = aliveRules(playRules, { listener: turnB ? "" : otherName, speaker: turnB ? "" : speaker, busy: !turnB && listenerBusy(`${scene.visual || ""} ${eventAt(i)}`, otherName) });
       if (i === clips.length) console.log(`[testmovie] the listener is alive — every spoken shot of the two is told: ${turnB ? "whoever is not speaking" : otherName || "whoever is not speaking"} breathes, shifts, watches the speaker (never a frozen figure)`);
     }
     // ROUND 12 — A SPOKEN SIGHTING KEEPS BOTH PAIRS OF EYES ON WHAT THEY SEE (ACTED_SIGHT_EYES "on" — acted-staging.ts → sightEyesTalk):
@@ -5526,7 +5611,11 @@ export async function generateTestMovie(opts: {
     // cannot be built leave the shot told what a wordless shot is told, above.
     try {
       if (beat === "insert" && insertOf) playRules = insertRules(rules, insertOf);
-      else if (beat === "react") playRules = reactRules(rules, { name: beatOn, feeling: absentOut(scene.visual) });
+      // (THE OVERFIT AUDIT, 2026-12-06 — §4.2, the owner: "millions of films … all realms": the startle — eyes widen, a swallow, the
+      //  breath catches — only where the close-up's feeling is fear: its feel, or a fear word in its words; acted-grammar.ts → reactRules)
+      // (…and in a HORROR film every react close-up that does not smile keeps it — the review of §4.2: a horror react whose feel is
+      //  "unsettled" or "stunned" lost the startle proven on a test take; the audit's §4.2 is smiles in every OTHER genre)
+      else if (beat === "react") playRules = reactRules(rules, { name: beatOn, feeling: absentOut(scene.visual), afraid: (horror && !shotFeeling.smile) || feelsFear(shotFeeling) || feelsFear({ feel: scene.visual }) });
       else if (beat === "move") playRules = moveRules(rules, { name: beatOn, run: moveRuns(scene.visual), event: absentOut(scene.visual) });
       else if (beat === "hold") playRules = { ...playRules, steady: pushInOf(playRules.steady) };
     } catch (e) { console.error(`[testmovie] shot ${i + 1}: the ${beat}'s rules were not built — it is told what a wordless shot is told: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
@@ -5551,7 +5640,11 @@ export async function generateTestMovie(opts: {
     // is told how a person goes down stairs in the dark — in the fullest look-note (and, in a shot nobody speaks in, which
     // has the room, the tighter one too): never at the cost of anything else. A photographed film with the beats; never a
     // reveal, an insert or a close-up, and never where the story's own words have somebody crouch.
-    const stairsHere = beatsOn && !drawn && !cartoon && !lastReveal && !revealed && beat !== "insert" && beat !== "react" ? stairsNote(whereAt[i], eventAt(i)) : "";
+    // (THE OVERFIT AUDIT, 2026-12-06 — §3.7. The owner: "we plan to have millions of films made with all realms of generations and
+    //  requests". "A hand on the rail, stepping carefully" is how a person goes down stairs IN THE DARK — a horror film's: an action
+    //  chase down a stairwell, a comedy tumble or two people sitting on the stairs talking were told it too. A horror film's only,
+    //  and never where its words have somebody sit, run, rush, fall, tumble, slide or jump — stairsNote.)
+    const stairsHere = horror && beatsOn && !drawn && !cartoon && !lastReveal && !revealed && beat !== "insert" && beat !== "react" ? stairsNote(whereAt[i], eventAt(i)) : "";
     if (stairsHere) {
       playRules = { ...playRules, look: `${playRules.look} ${stairsHere}`, ...(silent ? { lookTight: `${playRules.lookTight} ${stairsHere}` } : {}) };
       console.log(`[testmovie] shot ${i + 1}: on a staircase — told whoever is on the stairs is upright, a hand on the rail`);
@@ -5580,7 +5673,10 @@ export async function generateTestMovie(opts: {
     // …AND NOBODY MOUTHS IN A SHOT NOBODY SPEAKS IN (acted-grammar.ts → STILL_LIPS): said right after NOBODY SPEAKS in
     // every wordless shot that has people in it — a hold, a wordless shot of the two, a move, the reveal. (An insert has
     // nobody; a silent close-up's own rules already hold its one mouth shut twice.)
-    const stillLips = silent && quietOn && beat !== "insert" && beat !== "react";
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.2, the owner: "There can be grins in horror movies homie" / "millions of films … all
+    //  realms": never where the shot's own words have a mouth laugh, sip, bite or kiss — acted-grammar.ts → mouthBusy)
+    const stillLips = silent && quietOn && beat !== "insert" && beat !== "react" && !mouthBusy(scene.visual);
+    if (!stillLips && silent && quietOn && beat !== "insert" && beat !== "react") console.log(`[testmovie] shot ${i + 1}: no still lips — its words have a mouth laugh, sip, bite or kiss`);
     if (stillLips) console.log(`[testmovie] shot ${i + 1}: still lips — told that every mouth stays shut and what the people do is silent`);
     // Voice timbre ("X's voice is warm…") rides separately so the fitter can drop it last of all.
     const voiceDesc = (turnB && turnB.speaker && turnB.line) ? `${voiceDescFor(turnA.speaker)}${voiceDescFor(turnB.speaker)}` : speaker ? speakerVoiceDesc : "";
@@ -5787,7 +5883,10 @@ export async function generateTestMovie(opts: {
           // (ROUND 14 · S3 — ACTED_BREATH: trimmed as its first take was — the look held, where the film asks it)
           if (breathHere) holdBreath(talkedAgain);
           const trimmedAgain = await trimClip(againRaw, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(prompt), silent, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), sounds: namesSound(scene.visual), talked: talkedAgain, ...(silent || sing || turnB ? {} : { line }) });
-          const dryAgain = await guardTakeCut(trimmedAgain, { shot: i + 1, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing });
+          // (THE OVERFIT AUDIT, 2026-12-06 — §4.5: a retake whose head was cut lost the seam fix the first take gets — its own
+          //  onHeadCut is noted, and the seam is fixed only if THIS take is the one kept, below: it may not be)
+          let againHeadCut = false;
+          const dryAgain = await guardTakeCut(trimmedAgain, { shot: i + 1, keepHead: clipHearsFirst(prompt), keepTail: clipEndsOnChange(prompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing, onHeadCut: () => { againHeadCut = true; } });
           const outAgain = soloVoice?.acting.chain ? await chainClipVoice(dryAgain, soloVoice.acting.chain) : dryAgain;
           const frameAgain = (await extractLastFrame(outAgain)) || undefined;
           const seenAgain = frameAgain ? await whoSeen(frameAgain, heldWho) : null;
@@ -5799,6 +5898,7 @@ export async function generateTestMovie(opts: {
             shotEnds[at] = null;
             if (talkedAgain.on) talkedAt.add(at); else talkedAt.delete(at);
             if ("voice" in talkedAgain && talkedAgain.voice === true) strayVoiceAt.add(at); else strayVoiceAt.delete(at);
+            if (againHeadCut && chained) { softSeams.add(i); hardSeams.add(i); } // (the kept retake's own cut head — the overfit audit, §4.5)
             prevFrameUrl = frameAgain; lastClipFrame = frameAgain;
             if (!single && !overShoulder) twoFrame = frameAgain;
             seen = seenAgain;
@@ -5870,7 +5970,10 @@ export async function generateTestMovie(opts: {
                 present = holdPresentRead(await readWith(abs(prevFrameUrl), holdPresentAsk({ a: bibleFor(spkA), b: bibleFor(spkB) }), 8));
                 if (present === true) {
                   // (named faceAsk, not ask: the story-picture pin counts the acted engine's own `fitStoryPrompt(ask)` Seedream asks — round 15)
-                  const faceAsk = holdFacesAsk({ a: spkA, b: spkB, sides: [spkA, spkB].map((n) => ({ name: n, side: sideFor(n) })), wears: { a: wornBy[nameKey(spkA)], b: wornBy[nameKey(spkB)] }, kept: stateNow(stateAt(i + 1)) });
+                  // (THE OVERFIT AUDIT, 2026-12-06 — §3.10, the owner: "There can be grins in horror movies homie" / "millions of films …
+                  //  all realms": "Nobody smiles." is said to a horror film's hand-off only — a sighting in any other genre keeps
+                  //  each face's own feeling: acted-picture.ts → holdFacesAsk `horror`)
+                  const faceAsk = holdFacesAsk({ a: spkA, b: spkB, sides: [spkA, spkB].map((n) => ({ name: n, side: sideFor(n) })), wears: { a: wornBy[nameKey(spkA)], b: wornBy[nameKey(spkB)] }, kept: stateNow(stateAt(i + 1)), horror });
                   const faces = [abs(prevFrameUrl)!, faceFor(spkA)!, faceFor(spkB)!];
                   let pic = "";
                   await say(alive);
@@ -6080,7 +6183,9 @@ export async function generateTestMovie(opts: {
           const talkedFirm = { on: false };
           if (breathHere) holdBreath(talkedFirm);
           const trimmedFirm = await trimClip(firmRaw, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(firmPrompt), silent, keepHead: clipHearsFirst(firmPrompt), keepTail: clipEndsOnChange(firmPrompt), sounds: namesSound(scene.visual), talked: talkedFirm, ...(silent || sing || turnB ? {} : { line }) });
-          const dryFirm = await guardTakeCut(trimmedFirm, { shot: i + 1, keepHead: clipHearsFirst(firmPrompt), keepTail: clipEndsOnChange(firmPrompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing });
+          // (THE OVERFIT AUDIT, 2026-12-06 — §4.5: …and so did the firm retake — noted, and fixed only if it is the take kept, below)
+          let firmHeadCut = false;
+          const dryFirm = await guardTakeCut(trimmedFirm, { shot: i + 1, keepHead: clipHearsFirst(firmPrompt), keepTail: clipEndsOnChange(firmPrompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing, onHeadCut: () => { firmHeadCut = true; } });
           const outFirm = soloVoice?.acting.chain ? await chainClipVoice(dryFirm, soloVoice.acting.chain) : dryFirm;
           const frameFirm = (await extractLastFrame(outFirm)) || undefined;
           if (!frameFirm) throw new Error("the second take's last frame could not be cut");
@@ -6092,6 +6197,7 @@ export async function generateTestMovie(opts: {
             shotPrompts[at] = firmPrompt;
             if (talkedFirm.on) talkedAt.add(at); else talkedAt.delete(at);
             if ("voice" in talkedFirm && talkedFirm.voice === true) strayVoiceAt.add(at); else strayVoiceAt.delete(at);
+            if (firmHeadCut && chained) { softSeams.add(i); hardSeams.add(i); } // (the kept retake's own cut head — the overfit audit, §4.5)
             // (a single hands on the frame of the two before it; only where it handed on its OWN last frame is that the kept take's)
             if (prevFrameUrl === firstFrame) prevFrameUrl = frameFirm;
             lastClipFrame = frameFirm;
@@ -6171,7 +6277,10 @@ export async function generateTestMovie(opts: {
   // 4) ASSEMBLE — concat the clips keeping the dialogue audio.
   const outName = `tm-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.mp4`;
   const outPath = path.join(RENDERS(), outName);
-  const finishing = filmFinishFor({ genre: tmpl.key, beats: grammar.beats, button: grammar.button, title: treatment.title || "", drawn: cartoon, sing, cast: opts.cast, shots: clips.map((_, i) => ({ place: locKeyAt(i), where: whereAt[i] || "", beat: filmedBeats[i] || "", wordless: wordless(treatment.scenes[i]?.caption) })) });
+  // (THE OVERFIT AUDIT, 2026-12-06 — §3.12, the owner: "millions of films … all realms of generations and requests": the score's
+  //  drone played under EVERY thriller — its grammar has a button — even one whose last shot never went to black. Now only a film
+  //  that actually ends on the blackout: `buttoned`.)
+  const finishing = filmFinishFor({ genre: tmpl.key, beats: grammar.beats, button: buttoned, title: treatment.title || "", drawn: cartoon, sing, cast: opts.cast, shots: clips.map((_, i) => ({ place: locKeyAt(i), where: whereAt[i] || "", beat: filmedBeats[i] || "", wordless: wordless(treatment.scenes[i]?.caption) })) });
   let filmFrames = await assembleTestMovie(clips, outPath, jobId, softSeams, aspect, hardSeams);
   // 4a) LOUDNESS — an acted film's sound is whatever the video model performed, and it came out much
   // quieter than a narrated story (-24 dB against -18 on the first two made side by side). Levelled to

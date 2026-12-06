@@ -199,8 +199,11 @@ test("an address after 'Oh', 'Yes', 'Hey' leaves a whole line — the stop and t
     { caption: "JAMAL: Listen, Valentina, it's nothing." },
     { caption: "JAMAL: Hey Valentina, the line's lit up again." },
   ], ["VALENTINA", "JAMAL"], { genders: G });
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was "JAMAL: Okay. Okay.
+  //  Breathe." — a long name was never said to its owner, not even once. The FIRST address that is not the line's last word now
+  //  stays — "Okay, Valentina. Breathe." — every one at a line's end still goes, and so does every one after it.)
   assert.deepEqual(said(r), [
-    "JAMAL: Oh.", "JAMAL: Please.", "JAMAL: Hey.", "JAMAL: Yes?", "JAMAL: Okay. Okay. Breathe.", "JAMAL: Hey! Over here.", "JAMAL: No. Don't.",
+    "JAMAL: Oh.", "JAMAL: Please.", "JAMAL: Hey.", "JAMAL: Yes?", "JAMAL: Okay. Okay, Valentina. Breathe.", "JAMAL: Hey! Over here.", "JAMAL: No. Don't.",
     "JAMAL: Listen, it's nothing.", "JAMAL: Hey, the line's lit up again.",
   ]);
   assert.deepEqual(dropAddress("Look, Val, the trace.", "Val"), { line: "Look, the trace.", took: 1 }, "the writer's own case, as before");

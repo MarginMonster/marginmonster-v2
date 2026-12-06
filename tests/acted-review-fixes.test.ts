@@ -85,7 +85,9 @@ test("a film for small children is told its size with no scare in the words", ()
   const eng = read("app/lib/film-engine.server.ts");
   // (…and each SCENE of a long one its scene's size, in the same words with no scare — film-length.ts → sceneSize, the writer lab, round 3)
   // (…its names said whole with ACTED_NAME_FORMS — the sixth review, tests/acted-writer-words.test.ts)
-  assert.ok(eng.includes("if (tmpl.childSafe) return reviewBrief({ size: part === \"plan\" || !part ? storySize(filmShots, { small: true, long: part === \"plan\" }) : sizeOfScene(part, true), names: part !== \"plan\", nameForms });"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.8; it was `names: part !== "plan"`
+  //  — a kids' cartoon was told names are rarely spoken, where toddlers learn who is who by hearing them)
+  assert.ok(eng.includes("if (tmpl.childSafe) return reviewBrief({ size: part === \"plan\" || !part ? storySize(filmShots, { small: true, long: part === \"plan\" }) : sizeOfScene(part, true), names: false, nameForms });"));
 });
 
 test("the writer is told one may go off alone only in a film the engine films that way; a chosen person is never the figure", () => {
@@ -129,7 +131,9 @@ test("the far reveal is ONE build — the reveal's own: coherent, inside what bo
   // the engine asks for it that way, and the grammar's own rewrite is gone
   const eng = read("app/lib/film-dialogue.server.ts");
   // (round 12's repair: …with `awayPosed` handed on beside it — unset, the same object as before)
-  assert.ok(eng.includes("(unseenEnding ? \"\" : revealPictureOf({ ...(grammar.restraint && !o.plain ? { ...o, far: true } : o), ...(revealAwayPosed && o.away ? { awayPosed: revealAwayPosed } : {}) }));"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was
+  //  `grammar.restraint && !o.plain ?` — every horror ending far, small and pale, "right behind her" and a picked monster too)
+  assert.ok(eng.includes("(unseenEnding ? \"\" : revealPictureOf({ ...(grammar.restraint && !o.plain && !revealNear ? { ...o, far: true } : o), ...(revealAwayPosed && o.away ? { awayPosed: revealAwayPosed } : {}) }));"));
   assert.ok(!eng.includes("farReveal(") && !read("app/lib/acted-grammar.ts").includes("export function farReveal"));
 });
 

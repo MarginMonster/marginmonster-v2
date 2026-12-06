@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { SEATED_NOTE, STANDS_NOTE, stagedTwoShot } from "../app/lib/acted-staging.ts";
 import {
   ANCHOR_CALM_A, ANCHOR_CALM_B, ANCHOR_FACE_A, ANCHOR_FACE_B, ANCHOR_FRAME, ANCHOR_HEAD_MIN, ANCHOR_THING, CARRY_THING, STANDS_ANCHOR, STANDS_SHORT, TWO_DISTINCT,
-  anchorFacesOn, anchorLead, anchorOpening, biggestTry, carryLead, carryNotes, carryPerson, carryTwoPicture, headShare, headsTooSmall, keepTwoPicture, parseFacesBox, postureShort,
+  anchorFacesOn, anchorLead, anchorMoving, anchorOpening, biggestTry, carryLead, carryNotes, carryPerson, carryTwoPicture, headShare, headsTooSmall, keepTwoPicture, parseFacesBox, postureShort,
 } from "../app/lib/acted-picture.ts";
 import { seedBuild } from "../app/lib/film-seeds.ts";
 
@@ -133,7 +133,12 @@ const eng = read("app/lib/film-dialogue.server.ts");
 const mf = eng.slice(eng.indexOf("const masterFor = async ("), eng.indexOf("const sideForMaster = "));
 
 test("film-dialogue: who it is for — two PHOTOGRAPHED people of the cast, with the grammar; never a creature, a cartoon or a drawn film", () => {
-  assert.ok(mf.includes("const anchorOn = postureOn && anchorFacesOn() && !castHasCreature && !creatureNamed(spkA) && !creatureNamed(spkB) && photographedPerson(spkA) && photographedPerson(spkB) && !!faceA && !!faceB;"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.2; it was
+  //  `const anchorOn = postureOn && anchorFacesOn() && !castHasCreature && …` — a fight, a dance or a chase was drawn waist-up
+  //  for big heads too. Such a moment (anchorMoving) is drawn as before the anchor.)
+  assert.ok(mf.includes("const anchorOn = postureOn && anchorFacesOn() && !anchorMoving(sceneSaid) && !castHasCreature && !creatureNamed(spkA) && !creatureNamed(spkB) && photographedPerson(spkA) && photographedPerson(spkB) && !!faceA && !!faceB;"));
+  for (const w of ["Mei and Omar fight over the last parachute.", "They dance in the empty ballroom.", "Omar chases Mei down the alley.", "Both run for the train.", "Mei climbs the fence.", "Omar jumps the gap between the roofs."]) assert.equal(anchorMoving(w), true, w);
+  for (const w of ["Mei runs a hand through her hair at the counter.", "Mei and Omar stand at the nurses' station.", "A run-down motel room, the two on the bed's edge.", ""]) assert.equal(anchorMoving(w), false, w);
   assert.ok(eng.includes("const postureOn = grammar.on && !cartoon;") && eng.includes("const cartoon = !!tmpl.cartoon || drawn;"), "a cartoon and a drawn film are never `postureOn`");
   assert.ok(eng.includes("return !!c && !isCreature(c) && c.role !== \"threat\" && (!c.kind || c.kind === \"person\");"), "photographedPerson: a person's portrait");
   // every new behaviour in masterFor turns on anchorOn (or on what only anchorOn sets)
@@ -141,13 +146,18 @@ test("film-dialogue: who it is for — two PHOTOGRAPHED people of the cast, with
     "renderSideBySideTwoShot({ roomRefUrl: roomRef, faceA, faceB, descA: bibleFor(spkA), descB: bibleFor(spkB), nameA: nameOf(spkA), nameB: nameOf(spkB), ...(anchorOn ? { photoLead: true } : {}), lookA:",
     "postureShort(posture, anchorOn)",
     // (repair of round 9: a calm head that did not come is the photo's own head — the photos alone then, anchorRefs(false))
-    "const [fA, fB] = [await faceCutFor(spkA), await faceCutFor(spkB)];\n        if (!hA || !hB || !fA || !fB) return null;\n        return hA !== fA && hB !== fB ? [hA, hB, fA, fB] : [fA, fB];",
+    // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.9; it was
+    //  `return hA !== fA && hB !== fB ? …` in every genre — a comedy's or a romance's later place was drawn with the faces AT
+    //  REST. The calm heads are a held (horror) film's only now: `grammar.restraint && …`.)
+    "const [fA, fB] = [await faceCutFor(spkA), await faceCutFor(spkB)];\n        if (!hA || !hB || !fA || !fB) return null;\n        return grammar.restraint && hA !== fA && hB !== fB ? [hA, hB, fA, fB] : [fA, fB];",
     "refNo: anchorOn ? anchorRefs(!bare).thing : CARRY_THING",
     "if (castOk && facesOk && anchorOn) {",
     "if (anchorOn && !sizeOk && sized.length) {",
     "const small = anchorOn && headsTooSmall(keptShare, keptShares.big);",
     "if (anchorOn && fromKey) masters[locKey].from = fromKey;",
-    "|| (anchorOn ? STANDS_ANCHOR : STANDS_SHORT),",
+    // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was
+    //  "|| (anchorOn ? STANDS_ANCHOR : STANDS_SHORT)," — two sat ACROSS A TABLE were stood up by the fallback)
+    "|| (dealt === \"across\" ? \"\" : anchorOn ? STANDS_ANCHOR : STANDS_SHORT),",
   ]) assert.ok(mf.includes(s), s);
   assert.equal(mf.split("...(anchorOn ? { anchor: true } : {})").length - 1, 3, "the carried ask, the last resort, the verdict");
   // off, nothing new is READ: the kept picture's size only from a box this place's own reads already made

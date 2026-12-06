@@ -151,8 +151,13 @@ export function takeLookArgs(file: string, log: string): string[] {
  *  "It's always been empty." was cut out of a take whose exposure had drifted, and the picture jumped 64.6 → 69.1 Y in
  *  one frame, the framing with it). Brightness on both sides of the cut, 0–255. */
 export const PAUSE_JUMP_Y = 3;
+/** …and a share of the brightness itself (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms
+ *  of generations and requests": 3 Y was measured in the dark ward, about 4.5% of 65 Y; in a bright kitchen or a beach at 180 Y
+ *  the picture breathes more than that between two frames, and the pause was never cut. The jump is now the larger of 3 Y and
+ *  4% of the two frames' brightness — the same 3 Y in the dark, the eighth film's 64.6 → 69.1 still a jump.) */
+export const PAUSE_JUMP_SHARE = 0.04;
 export const brightnessJumps = (before: number | null, after: number | null): boolean =>
-  before != null && after != null && Number.isFinite(before) && Number.isFinite(after) && Math.abs(after - before) > PAUSE_JUMP_Y;
+  before != null && after != null && Number.isFinite(before) && Number.isFinite(after) && Math.abs(after - before) > Math.max(PAUSE_JUMP_Y, PAUSE_JUMP_SHARE * ((before + after) / 2));
 /** One frame's brightness (signalstats YAVG) — the frame at or just after `at`. */
 export function frameYArgs(file: string, at: number): string[] {
   return ["-v", "info", "-nostats", "-ss", Math.max(0, at).toFixed(3), "-i", file, "-frames:v", "1", "-an", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG", "-f", "null", "-"];
@@ -694,7 +699,10 @@ export const SOUND_RATE = 44100;
 const BED_LEAD = 0.4;
 /** The bed of one place, as a filter chain from nothing to [outL]: decorrelated stereo pink air shaped to the kind of
  *  place, its hum, in `lead` s before its cut and out `lead` s after the next (finishing/proto/layers.sh, steps 1–2). */
-function bedChain(o: { kind: PlaceKind; from: number; to: number; last: boolean; end: number; total: number; nth: number; offsetDb: number; outL: string }): string {
+/*  (THE OVERFIT AUDIT, 2026-12-06 — §3.12. The owner: "we plan to have millions of films made with all realms of generations and
+ *   requests". The 120 Hz light hum is the hospital ward's — wrong for a candlelit fantasy hall, a car or a sunny kitchen. `hum`:
+ *   only then is it laid under the air; soundMixArgs passes the SCORE's flag — a horror or thriller film that ends on its button.) */
+function bedChain(o: { kind: PlaceKind; from: number; to: number; last: boolean; end: number; total: number; nth: number; offsetDb: number; outL: string; hum?: boolean }): string {
   const R = SOUND_RATE;
   const start = o.from > 0 ? Math.max(0, o.from - BED_LEAD) : 0;
   const stop = o.last ? o.end : Math.min(o.total, o.to + BED_LEAD + 0.2);
@@ -705,7 +713,7 @@ function bedChain(o: { kind: PlaceKind; from: number; to: number; last: boolean;
     : o.kind === "room"
       ? `highpass=f=70,lowpass=f=2500,volume=${(-14.5 + o.offsetDb).toFixed(2)}dB`
       : `highpass=f=120,lowpass=f=3500,tremolo=f=0.11:d=0.35,volume=${(-15 + o.offsetDb).toFixed(2)}dB`;
-  const hum = o.kind === "hall"
+  const hum = !o.hum ? "" : o.kind === "hall"
     ? `aevalsrc=exprs='0.020*sin(2*PI*120*t)+0.011*sin(2*PI*240*t)+0.008*sin(2*PI*360*t)+0.005*sin(2*PI*480*t)+0.003*sin(2*PI*600*t)+0.002*sin(2*PI*840*t)|0.014*sin(2*PI*120*t)+0.008*sin(2*PI*240*t)+0.006*sin(2*PI*360*t)+0.004*sin(2*PI*480*t)+0.002*sin(2*PI*600*t)+0.0015*sin(2*PI*840*t)':s=${R}:d=${d},volume=${(-13 + o.offsetDb).toFixed(2)}dB`
     : o.kind === "room"
       ? `aevalsrc=exprs='0.010*sin(2*PI*120*t)+0.004*sin(2*PI*240*t)|0.010*sin(2*PI*120*t)+0.004*sin(2*PI*240*t)':s=${R}:d=${d},volume=${(-14.5 + o.offsetDb).toFixed(2)}dB`
@@ -776,7 +784,8 @@ export function soundMixArgs(o: {
     const nth: Record<PlaceKind, number> = { hall: 0, room: 0, outdoor: 0 };
     const spans = o.spans.filter((s) => s.from < o.end);
     spans.forEach((s, k) => {
-      g.push(bedChain({ kind: s.kind, from: s.from, to: Math.min(s.to, o.end), last: k === spans.length - 1, end: o.end, total: o.seconds, nth: nth[s.kind]++, offsetDb: o.offsetDb, outL: `bed${k}` }));
+      // (§3.12 — the light hum only under a score: a horror or thriller film with its button; every other bed is the air alone)
+      g.push(bedChain({ kind: s.kind, from: s.from, to: Math.min(s.to, o.end), last: k === spans.length - 1, end: o.end, total: o.seconds, nth: nth[s.kind]++, offsetDb: o.offsetDb, outL: `bed${k}`, hum: o.score }));
       mix.push(`bed${k}`);
     });
   }

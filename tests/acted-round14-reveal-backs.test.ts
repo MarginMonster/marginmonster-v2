@@ -123,7 +123,9 @@ test("NOT in this round: the reveal's own words are as they were — who they ar
 test("the engine · the base: each candidate kept only when both are seen in it, else the place's own picture — off: revealBase, no read", () => {
   // the lines it sits beside are as they were
   assert.ok(ENG.includes("const revealNow = placeLeft(i);") && ENG.includes("const revealBase = abs(revealNow || shownAt(i) || master.url);"));
-  const towardOn = ENG.indexOf("const towardOn = !!askOne && revealTowardOn() && grammar.restraint && !plain && !cloth && !tent && !!spkA && !!spkB && revealPart(eventAt(i), { creature: creatureRef || revealSeen, outdoors, cloth: false }) === \"figure\";");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was `!plain && !cloth`:
+  //  a reveal its words put close, or a picked monster, is never the far one seen from behind — `!revealNear`)
+  const towardOn = ENG.indexOf("const towardOn = !!askOne && revealTowardOn() && grammar.restraint && !plain && !revealNear && !cloth && !tent && !!spkA && !!spkB && revealPart(eventAt(i), { creature: creatureRef || revealSeen, outdoors, cloth: false }) === \"figure\";");
   const firstTwo = ENG.indexOf("const firstTwo = towardOn ? locOrder.map((k) => masters[k]).find((m) => !!m?.url && !m.strangers && [m.a, m.b].sort().join(\"|\") === twoKeys && !m.small) : undefined;", towardOn);
   const backsOn = ENG.indexOf("      const backsOn = towardOn && revealBacksOn();\n      let towardBase = revealBase;\n      if (backsOn && (revealNow || shownAt(i))) {\n", firstTwo);
   const input = ENG.indexOf("      const towardInput = [towardBase, ...(thingFace ? [thingFace] : []), ...(twoUrl ? [twoUrl] : [])];\n", backsOn);

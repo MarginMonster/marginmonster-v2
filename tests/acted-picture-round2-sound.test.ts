@@ -194,7 +194,10 @@ test("B · the reveal's clip is told the two face it, their backs to us", () => 
 test("B · wired: only a horror film's standing figure, never at the cloth; three editors, the ladder as before", () => {
   const src = read("app/lib/film-dialogue.server.ts");
   // (repair, 2026-12-02: its wall test as the reveal's own picture and clip make it — never a face in a wall seen from behind)
-  assert.match(src, /const towardOn = !!askOne && revealTowardOn\(\) && grammar\.restraint && !plain && !cloth && !tent && !!spkA && !!spkB && revealPart\(eventAt\(i\), \{ creature: creatureRef \|\| revealSeen, outdoors, cloth: false \}\) === "figure";/);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was `!plain && !cloth` —
+  //  a reveal whose words put it close ("right behind her") or a monster the maker picked is never the camera-from-behind FAR one)
+  assert.match(src, /const towardOn = !!askOne && revealTowardOn\(\) && grammar\.restraint && !plain && !revealNear && !cloth && !tent && !!spkA && !!spkB && revealPart\(eventAt\(i\), \{ creature: creatureRef \|\| revealSeen, outdoors, cloth: false \}\) === "figure";/);
+  assert.ok(src.includes("const revealNear = revealSaidNear(eventAt(i)) || threat?.from === \"cast\";"));
   // (round 6's repair: …and turned away in its clip when its picture is — `away`, behind ACTED_REVEAL_FACING)
   assert.ok(src.includes("if (revealedToward) playRules = towardClipNotes(playRules, { stay: REVEAL_STAY, react: REVEAL_REACT, ...(revealFacingOn() && revealFacing(eventAt(i)) ? { away: true } : {}) });"));
 });
@@ -217,9 +220,13 @@ test("D · a thing in hand, named; read once; said to a later clip in the same p
 });
 
 test("D · a frightened face never grins: said where the feeling may not smile, never to a creature", () => {
-  assert.equal(noGrinFor({ speaker: "JAMAL", smile: false, horror: true }), NO_GRIN);
-  assert.equal(noGrinFor({ speaker: "JAMAL", smile: false, afraid: true }), NO_GRIN);
-  assert.equal(noGrinFor({ speaker: "JAMAL", smile: true, horror: true }), "");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.6; it was `horror || afraid`:
+  //  any horror line that may not smile, and a frightened feel in ANY genre — a romance "stunned" at a proposal — were told the
+  //  corners of the mouth stay down. Now a horror film's frightened line only.)
+  assert.equal(noGrinFor({ speaker: "JAMAL", smile: false, horror: true, afraid: true }), NO_GRIN);
+  assert.equal(noGrinFor({ speaker: "JAMAL", smile: false, horror: true }), "", "a horror line that is not frightened: no NO_GRIN");
+  assert.equal(noGrinFor({ speaker: "JAMAL", smile: false, afraid: true }), "", "a frightened feel outside horror: no NO_GRIN");
+  assert.equal(noGrinFor({ speaker: "JAMAL", smile: true, horror: true, afraid: true }), "");
   assert.equal(noGrinFor({ speaker: "JAMAL", smile: false }), "");
   assert.equal(noGrinFor({ speaker: "THE THING", creature: true, horror: true }), "");
   assert.equal(noGrinFor({ on: false, speaker: "JAMAL", horror: true }), "");

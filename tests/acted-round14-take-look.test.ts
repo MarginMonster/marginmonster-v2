@@ -53,14 +53,18 @@ const single = (deliver: string, voiceDesc: string, line = LINE11) => {
 
 /* ═════ THE READ ═════ */
 
-test("the switch: on unless off — and its 'look' mode, which reads and records and never redoes anything", () => {
-  assert.equal(takeLookMode({}), "on");
+test("the switch: 'look' unless 'on' or 'off' (overfit audit §2.1) — its 'look' mode reads and records and never redoes anything", () => {
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+  //  overfit audit §2.1; it was "on" when unset (and for any other word): a horror grin was redrawn and retaken by default. It
+  //  WATCHES now — unset or any word but "on" is "look": read and recorded, never redone. "on" still acts; "off" reads nothing.)
+  assert.equal(takeLookMode({}), "look");
   assert.equal(takeLookMode({ ACTED_TAKE_LOOK: "on" }), "on");
+  assert.equal(takeLookMode({ ACTED_TAKE_LOOK: " ON " }), "on");
   assert.equal(takeLookMode({ ACTED_TAKE_LOOK: "look" }), "look");
   assert.equal(takeLookMode({ ACTED_TAKE_LOOK: " LOOK " }), "look");
   assert.equal(takeLookMode({ ACTED_TAKE_LOOK: "off" }), "off");
   assert.equal(takeLookMode({ ACTED_TAKE_LOOK: " Off " }), "off");
-  assert.equal(takeLookMode({ ACTED_TAKE_LOOK: "anything else" }), "on");
+  assert.equal(takeLookMode({ ACTED_TAKE_LOOK: "anything else" }), "look");
 });
 
 test("the ask, word for word — the words that told shot 11's grin from a mouth open to speak — and its one-word answer", () => {
@@ -272,7 +276,13 @@ test("how the second take is said: the writer's tone with its hiding parts out �
 test("shot 11's prompt: the first take as it was REALLY sent — and the second, fitted again: the firm words whole, inside Kling's 2,500, nothing given up", () => {
   // the first take, rebuilt from the pure pieces: byte for byte what the piece's own record says the take was told
   const feel = feelingOf({ tone: TONE11, feel: FEEL11 });
-  const said = faceNote({ horror: true, tone: TONE11, visual: "Jamal turns back toward Valentina.", speaker: "JAMAL", other: "VALENTINA" });
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was
+  //  faceNote({ …tone: TONE11… }) with no feel — a spoken horror line whose TONE is not afraid ("forcing steadiness into his voice")
+  //  follows its tone. The audit's review gave faceNote the line's FEEL (the engine passes `feel: scene.feel`): JAMAL's feel,
+  //  "scared but refusing to show it", is fear, so the take's "Nobody smiles at any moment." is what the engine says again.)
+  const said = faceNote({ horror: true, tone: TONE11, visual: "Jamal turns back toward Valentina.", speaker: "JAMAL", other: "VALENTINA", feel: FEEL11 });
+  assert.equal(faceBeside(said), "Nobody smiles at any moment.");
+  assert.equal(faceBeside(faceNote({ horror: true, tone: TONE11, visual: "Jamal turns back toward Valentina.", speaker: "JAMAL", other: "VALENTINA" })), "Both faces fit this moment.", "with no feel: the tone alone");
   const face = `${faceBeside(said)} ${horrorFace({ name: "JAMAL", feel, eyes: "", tone: TONE11, line: LINE11, held: true, env: {} })}`;
   const first = single(`${deliverLine(TONE11)} ${face}`, JAM);
   assert.equal(first.prompt, REAL11);
@@ -333,7 +343,10 @@ test("the engine · the pieces it is built from: the imports, and a sheet helper
 });
 
 test("the engine · the gate, told of the shot — and the switch off: no read is made, nothing takes another value", () => {
-  const gate = LOOP.indexOf("    const lookGate = (kind: \"single\" | \"over\" | \"\"): \"retake\" | \"look\" | \"\" => (kind ? takeLookFor({\n      mode: takeLookMode(), horror: horror && grammar.beats, spoken: !silent, photographed: !drawn && !cartoon, oneSpeaker: !turnB && !!speaker,\n      single: kind === \"single\", over: kind === \"over\", creature: !!speaker && creatureNamed(speaker), sighted: !!sighted,\n      smiles: !!speaker && smilesIn(scene.visual, speaker), loud: saidLoud(scene.tone, line), light: shotFeeling.smile || horrorLightHere,\n    }) : \"\");\n");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §2.1, its "frightened
+  //  lines only" refinement; it was `mode: takeLookMode(),` — with ACTED_TAKE_LOOK=on any held line could be retaken for a grin;
+  //  now only a frightened one (firmAfraid), any other is read and recorded only)
+  const gate = LOOP.indexOf("    const lookGate = (kind: \"single\" | \"over\" | \"\"): \"retake\" | \"look\" | \"\" => (kind ? takeLookFor({\n      mode: ((m) => (m === \"on\" && !firmAfraid(shotFeeling, scene.tone) ? \"look\" : m))(takeLookMode()), horror: horror && grammar.beats, spoken: !silent, photographed: !drawn && !cartoon, oneSpeaker: !turnB && !!speaker,\n      single: kind === \"single\", over: kind === \"over\", creature: !!speaker && creatureNamed(speaker), sighted: !!sighted,\n      smiles: !!speaker && smilesIn(scene.visual, speaker), loud: saidLoud(scene.tone, line), light: shotFeeling.smile || horrorLightHere,\n    }) : \"\");\n");
   assert.ok(gate > 0);
   assert.ok(LOOP.indexOf("    let stillSmiled = false;\n", gate) > gate);
   // one switch read, in one place; every read and every redo stands behind what the gate answers
@@ -412,9 +425,16 @@ test("the engine · the ONE retake: its prompt FITTED again with the firm face, 
   assert.equal(count(ENG, "`testmovie-${i}-firm`"), 1, "once: no loop — one retake a shot");
   assert.equal(count(ENG, "`testmovie-${i}-again`"), 1);
   assert.equal(count(LOOP, "await dialogueClip("), 3, "the take, the sighting's retake, the grin's");
-  // trimmed and guarded as the first was — by ITS OWN prompt and with its own `talked`; no onHeadCut (it may not be the take kept)
-  const trim = block.indexOf("          const talkedFirm = { on: false };\n          if (breathHere) holdBreath(talkedFirm);\n          const trimmedFirm = await trimClip(firmRaw, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(firmPrompt), silent, keepHead: clipHearsFirst(firmPrompt), keepTail: clipEndsOnChange(firmPrompt), sounds: namesSound(scene.visual), talked: talkedFirm, ...(silent || sing || turnB ? {} : { line }) });\n          const dryFirm = await guardTakeCut(trimmedFirm, { shot: i + 1, keepHead: clipHearsFirst(firmPrompt), keepTail: clipEndsOnChange(firmPrompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing });\n          const outFirm = soloVoice?.acting.chain ? await chainClipVoice(dryFirm, soloVoice.acting.chain) : dryFirm;\n", take);
+  // trimmed and guarded as the first was — by ITS OWN prompt and with its own `talked`
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was
+  //  `skip: cartoon || sing });` with NO onHeadCut: a kept retake whose head was cut lost the seam fix. Its own onHeadCut now only
+  //  NOTES the cut (`firmHeadCut`), and the seam is fixed only where this take is the one kept — it may not be.)
+  const trim = block.indexOf("          const talkedFirm = { on: false };\n          if (breathHere) holdBreath(talkedFirm);\n          const trimmedFirm = await trimClip(firmRaw, { chained, last: i === treatment.scenes.length - 1, moves: clipMoves(firmPrompt), silent, keepHead: clipHearsFirst(firmPrompt), keepTail: clipEndsOnChange(firmPrompt), sounds: namesSound(scene.visual), talked: talkedFirm, ...(silent || sing || turnB ? {} : { line }) });\n", take);
   assert.ok(trim > take);
+  const guardFirm = block.indexOf("          const dryFirm = await guardTakeCut(trimmedFirm, { shot: i + 1, keepHead: clipHearsFirst(firmPrompt), keepTail: clipEndsOnChange(firmPrompt), last: i === treatment.scenes.length - 1, skip: cartoon || sing, onHeadCut: () => { firmHeadCut = true; } });\n          const outFirm = soloVoice?.acting.chain ? await chainClipVoice(dryFirm, soloVoice.acting.chain) : dryFirm;\n", trim);
+  assert.ok(guardFirm > trim);
+  const keptFirm = block.indexOf("if (takeLookKeep(firstGrin, secondGrin) === \"second\") {", guardFirm);
+  assert.ok(keptFirm > guardFirm && block.indexOf("if (firmHeadCut && chained) { softSeams.add(i); hardSeams.add(i); }", keptFirm) > keptFirm, "the seam is fixed only where the retake is the one kept");
   // (the count pins it raises on purpose: guardTakeCut 2 → 3, `skip: cartoon || sing` 2 → 3 — and the two it leaves alone)
   assert.equal(count(ENG, "guardTakeCut("), 3);
   // (RAISED ON PURPOSE — the shot gate, 2026-12-05: G3's retake is guarded as the take is, its options said once more in the shot,
@@ -496,9 +516,14 @@ test("the review · 2 — the firm face opens with 'is frightened' only where th
   const fit = block.indexOf("          const firmFit = fitSpoken({ lead: opensOn, talk: soloTalk({ speaker, line, deliver: firmDeliver({ name: speaker, tone, eyes: faceEyes(absentOut(scene.visual), otherName, speaker, true) }) }), voiceDesc, spare: grammar.on && !!opensOn ? saidIsDone : \"\", ...playRules });\n");
   assert.ok(wrap > block.indexOf("        try {\n") && fit > wrap, "inside the retake's own block, before the call");
   assert.equal(count(ENG, "firmDeliverOf("), 1);
-  assert.equal(count(ENG, "firmAfraid("), 1);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §2.1; it was 1: the
+  //  gate now asks it too — only a frightened line may be taken again for a grin)
+  assert.equal(count(ENG, "firmAfraid("), 2);
   // the shot's feeling and tone are what its first take was told with
-  assert.ok(ENG.includes("    const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });\n") && ENG.includes("    const tone = (scene.tone || \"\").trim();\n"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.2; it was
+  //  "    const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });\n" — the same feeling, now with a real smile
+  //  outside horror and `loud` beside it)
+  assert.ok(ENG.includes("    const shotFeeling = ((f) => ({ ...(tmpl.key === \"horror\" || !f.smile ? f : { ...f, joke: true }), loud: saidLoud(scene.tone, line) }))(feelingOf({ feel: scene.feel, tone: scene.tone }));\n") && ENG.includes("    const tone = (scene.tone || \"\").trim();\n"));
 });
 
 test("the review · 3 — a leftover that says only that the voice is FLAT is nothing left: FIRM_TONE, never 'Deliver it flat … never flat or monotone'", () => {

@@ -82,7 +82,10 @@ test("A repaired: a shot one of the two is alone in never names the other — no
   // (round 12's repair: …or a sighting not used because she could not be seen — sightUnseen)
   assert.ok(eng.includes("const clipWords = heldFig && heldShown === false ? withoutFigure(eventAt(i), heldFig.who) : sightUnseen ? withoutFigure(eventAt(i), sightUnseen) : eventAt(i);"));
   assert.ok(eng.includes("moment: beatOf(first) === \"insert\" ? \"\" : withoutAbsent(first?.visual, run.other)"));
-  assert.ok(eng.includes("now: absentOut(scene.visual) })") && eng.includes("feeling: absentOut(scene.visual) });") && eng.includes("event: absentOut(scene.visual) });") && eng.includes("visual: absentOut(scene.visual), reads: scene.reads,"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.2; it was
+  //  "feeling: absentOut(scene.visual) });" — the close-up is now also told whether its feeling is fear (`afraid`), after the
+  //  same absentOut words)
+  assert.ok(eng.includes("now: absentOut(scene.visual) })") && eng.includes("feeling: absentOut(scene.visual), afraid: ") && eng.includes("event: absentOut(scene.visual) });") && eng.includes("visual: absentOut(scene.visual), reads: scene.reads,"));
   assert.ok(eng.includes("other: soloName ? \"\" : [spkA, spkB].find((n) => !!n && nameTok(n) !== nameTok(who)) || \"\""));
   assert.ok(eng.includes("its words named ${absentHere}, who is not in it"));
 });
@@ -337,7 +340,21 @@ test("K: whoever is on the stairs is upright, a hand on the rail — unless the 
   assert.ok(STAIRS_UPRIGHT.includes("UPRIGHT, a hand on the rail, stepping carefully — never hunched or crouched forward"));
   assert.equal(stairsNote(HALL, house.visuals[0]), "");
   assert.equal(stairsNote("the cellar stairs", "Mei crouches on the bottom step, peering into the dark."), "", "the story said so");
+  // (the overfit audit, 2026-12-06 — §3.7, the owner: "millions of films … all realms": somebody who sits, runs, rushes, falls,
+  //  tumbles, slides or jumps on the stairs is told no careful step — a thing that "runs" or "falls" there is no person)
+  for (const v of ["Mei and Omar sit on the stairs, sharing a sandwich.", "Omar races down the stairwell two steps at a time.", "Mei rushes up the staircase.", "Omar trips and tumbles down the last three stairs.", "Mei slides down the banister.", "Omar jumps the last four steps.", "They are sitting on the stairs, talking."]) assert.equal(stairsNote(STAIR, v), "", v);
+  for (const v of ["Moonlight falls across the stairs as Omar steps down.", "The staircase runs up into the dark; Mei climbs it slowly."]) assert.equal(stairsNote(STAIR, v), STAIRS_UPRIGHT, v);
+  // (…and only when a PERSON does it — the review of §3.7, the owner, 2026-12-06: 'millions of films … all realms': a racing
+  //  heart, a chill, a torch beam, a silent house or a startle is no person running, falling, sitting or jumping down the stairs)
+  for (const v of ["MEI and OMAR creep down the basement stairs, hearts racing.", "OMAR goes down the cellar stairs first, a chill running down his back.", "MEI climbs the attic stairs as her torch beam falls across the dusty steps.", "The old house sits silent as MEI and OMAR go down the stairs.", "MEI jumps as the door slams at the top of the stairs.", "OMAR jumps at the sound and starts down the stairs."]) assert.equal(stairsNote(STAIR, v), STAIRS_UPRIGHT, v);
+  for (const v of ["MEI and OMAR run down the stairs.", "OMAR, terrified, runs down the stairs.", "Racing down the stairs, MEI looks back.", "The two quickly race up the stairs.", "MEI turns and runs up the stairs.", "OMAR flees down the stairwell.", "MEI chases the thief down the stairs."]) assert.equal(stairsNote(STAIR, v), "", v);
   // the engine: the place's picture and the clip (the fullest look-note; the tighter one too in a shot nobody speaks in)
-  assert.ok(eng.includes("drawn || castHasCreature ? \"\" : stairsNote(whereAt[i], masterWords)"));
-  assert.ok(eng.includes("const stairsHere = beatsOn && !drawn && !cartoon && !lastReveal && !revealed && beat !== \"insert\" && beat !== \"react\" ? stairsNote(whereAt[i], eventAt(i)) : \"\";"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.7, its review; it was
+  //  `drawn || castHasCreature ? "" : stairsNote(whereAt[i], masterWords)` in every genre — the place picture every clip there
+  //  starts from still told an action chase down a stairwell to step carefully, a hand on the rail. A horror film's only now.)
+  assert.ok(eng.includes("drawn || castHasCreature || !horror ? \"\" : stairsNote(whereAt[i], masterWords)"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.7; it was
+  //  `const stairsHere = beatsOn && …` in every genre — an action chase down a stairwell was told to step carefully, a hand on
+  //  the rail. The clip's note is a horror film's only now.)
+  assert.ok(eng.includes("const stairsHere = horror && beatsOn && !drawn && !cartoon && !lastReveal && !revealed && beat !== \"insert\" && beat !== \"react\" ? stairsNote(whereAt[i], eventAt(i)) : \"\";"));
 });

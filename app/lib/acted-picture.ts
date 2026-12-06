@@ -37,6 +37,16 @@ export const factsFirstOn = (env: Record<string, string | undefined> = process.e
 /** ROUND 9 — THE CAST'S OWN FACES IN EVERY PLACE'S PICTURE (section M, at the end of this file). `ACTED_ANCHOR_FACES=off`:
  *  every place's picture asked, referenced, tried and kept exactly as before. */
 export const anchorFacesOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_ANCHOR_FACES);
+/*  (THE OVERFIT AUDIT, 2026-12-06 — §4.2. The owner: "we plan to have millions of films made with all realms of generations and
+ *   requests". Every first picture of a place was drawn from the WAIST UP and redrawn until the heads were big — the two nurses
+ *   standing at a station. A fight, a dance, a chase, a run, a climb or a jump is a WHOLE BODY moving: a place whose moment is
+ *   one is drawn as it was before the anchor (anchorMoving; film-dialogue.server.ts → anchorOn). "Runs a hand through her hair"
+ *   is nobody running.) */
+// (…the review of §4.2: "jumpy" is a feeling, and "MEI jumps as the door slams" a startle — neither is a whole body moving; a
+//  horror place told one lost its head-size anchor and its faces came out small)
+const ANCHOR_MOVING = /\b(?:fight(?:s|ing)?|fought|brawl\w*|punch(?:es|ed|ing)?|wrestl\w*|danc(?:e|es|ed|ing)|chas(?:e|es|ed|ing)|run(?!-)|runs|running|ran|sprint\w*|climb\w*|jump(?:s|ed|ing)?\b(?!\s+(?:at|as|when|back)\b)|leap(?:s|t|ed|ing)?)\b/i;
+const HAND_RUN = /\b(?:run|runs|running|ran)\s+(?:a|his|her|their|one|both)\s+(?:hands?|fingers?|thumbs?|eyes?)\b/gi;
+export const anchorMoving = (words: unknown): boolean => ANCHOR_MOVING.test(one(words).replace(HAND_RUN, " "));
 
 /* ---- B · THE HEAD, CUT WHERE THE FACE IS ---- */
 
@@ -248,7 +258,7 @@ export function carryLead(o: { nameA: string; nameB: string; sideA?: "left" | "r
  *  right after the lead (ANCHOR_FRAME), the staging's own framing from the waist up too (acted-staging.ts → WAIST_UP).
  *  `noCalm` (the calm heads did not come — calmFaceFor fell back to the photo's head): references 1 the earlier place, 2 and
  *  3 their own photos' heads (the FACES, never the photo's smile), 4 the thing — anchorRefs(false). */
-export function carryTwoPicture(o: { staging: unknown; setting: string; nameA: string; nameB: string; sideA?: "left" | "right" | "" | null; sideB?: "left" | "right" | "" | null; lookA?: string | null; lookB?: string | null; act?: string; mood?: string; look?: string; comp: string; ownWorld?: boolean; thingNote?: string; anchor?: boolean; noCalm?: boolean }): string {
+export function carryTwoPicture(o: { staging: unknown; setting: string; nameA: string; nameB: string; sideA?: "left" | "right" | "" | null; sideB?: "left" | "right" | "" | null; lookA?: string | null; lookB?: string | null; act?: string; mood?: string; look?: string; comp: string; ownWorld?: boolean; /** (the overfit audit's review, 2026-12-06 — §4.5; the owner: "millions of films … all realms") a Fantasy or Sci-Fi place whose words name a glow: never "nothing glows" — stagedTwoShot `glow` */ glow?: boolean; thingNote?: string; anchor?: boolean; noCalm?: boolean }): string {
   const bare = !!o.anchor && !!o.noCalm;
   const notes = carryNotes({ nameA: o.nameA, nameB: o.nameB, setting: o.setting, ...(o.anchor ? { anchor: true } : {}), ...(bare ? { noCalm: true } : {}) });
   const staged = stagedTwoShot({
@@ -256,6 +266,7 @@ export function carryTwoPicture(o: { staging: unknown; setting: string; nameA: s
     personA: carryPerson(bare ? { name: o.nameA, side: o.sideA, head: CARRY_HEAD_A, anchor: true, look: o.lookA } : o.anchor ? { name: o.nameA, side: o.sideA, head: ANCHOR_FACE_A, calm: ANCHOR_CALM_A, look: o.lookA } : { name: o.nameA, side: o.sideA, head: CARRY_HEAD_A, look: o.lookA }),
     personB: carryPerson(bare ? { name: o.nameB, side: o.sideB, head: CARRY_HEAD_B, anchor: true, look: o.lookB } : o.anchor ? { name: o.nameB, side: o.sideB, head: ANCHOR_FACE_B, calm: ANCHOR_CALM_B, look: o.lookB } : { name: o.nameB, side: o.sideB, head: CARRY_HEAD_B, look: o.lookB }),
     act: o.act, mood: o.mood, consistency: TWO_DISTINCT, roomNote: notes.roomNote, faceNote: notes.faceNote, thingNote: o.thingNote || "", comp: o.comp, ownWorld: o.ownWorld, look: o.look,
+    ...(o.glow ? { glow: true } : {}),
     ...(o.anchor ? { waistUp: true } : {}),
   });
   const lead = carryLead({ nameA: o.nameA, nameB: o.nameB, sideA: o.sideA, sideB: o.sideB, setting: o.setting, ...(o.anchor ? { anchor: true } : {}), ...(bare ? { noCalm: true } : {}) });
@@ -869,8 +880,10 @@ export function parseDoorSide(text: unknown, /** the switches (round 14 — ACTE
  * still does not show, the engine draws one (round 6's own lesson). A sighting drawn with its own pose is READ once (one image,
  * one word back); NO → drawn once more; NO again → not used: the shot is made from its place's picture, and its clip is never
  * told of the one it would have shown (withoutFigure). A read that does not come is no verdict: the picture is kept. */
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "a patient back in bed is extremely specific yo": "LYING in a bed" was asked of
+//  a sighting whose words had somebody lying on a floor, a sofa or the grass — and NO sent a right picture back. LYING down.)
 export function sightSeenAsk(kind: "lying" | "seated"): string {
-  return `Look at this film frame. Far off in it — beyond the people in front, or through a door — is there a person ${kind === "lying" ? "LYING in a bed" : "SITTING"} that a viewer would notice at a glance (a head, a face, a body)? Answer with ONE word: YES or NO.`;
+  return `Look at this film frame. Far off in it — beyond the people in front, or through a door — is there a person ${kind === "lying" ? "LYING down" : "SITTING"} that a viewer would notice at a glance (a head, a face, a body)? Answer with ONE word: YES or NO.`;
 }
 /** true YES, false NO, null no read */
 export function parseSightSeen(text: unknown): boolean | null {
@@ -957,10 +970,14 @@ export const sightAheadFaceOn = (env: Record<string, string | undefined> = proce
 export const prOfSex = (sex: CastSex): "her" | "his" | "their" => (sex === "f" ? "her" : sex === "m" ? "his" : "their");
 export const noGrinOn = (env: Record<string, string | undefined> = process.env): boolean => !isOff(env.ACTED_NO_GRIN);
 export const NO_GRIN = "No smirk and no nervous laugh: the corners of the mouth stay down the whole shot, even on the last word.";
-/** Is it said? Only where the shot's feeling may not smile (acted-grammar.ts → feelingOf `smile`), in a horror film or on a
+/** Is it said? Only where the shot's feeling may not smile (acted-grammar.ts → feelingOf `smile`), in a horror film AND on a
  *  frightened feel, to a speaker who is a person (never a creature). */
+/*  (THE OVERFIT AUDIT, 2026-12-06 — §3.6. The owner: "There can be grins in horror movies homie" / "millions of films … all
+ *   realms of generations and requests". It was `horror || afraid`: a romance "stunned" at a proposal, a kid "trembling with
+ *   excitement", were told "the corners of the mouth stay down" in every genre, and in horror it could contradict a grin the
+ *   script itself wrote. Now a horror film's frightened line only.) */
 export function noGrinFor(o: { on?: boolean; speaker?: string | null; creature?: boolean; smile?: boolean; horror?: boolean; afraid?: boolean }): string {
-  return o.on !== false && one(o.speaker) && !o.creature && !o.smile && (o.horror || o.afraid) ? NO_GRIN : "";
+  return o.on !== false && one(o.speaker) && !o.creature && !o.smile && (o.horror && o.afraid) ? NO_GRIN : "";
 }
 /* ---- ROUND 14 · S3 · THE TAKE ITSELF IS LOOKED AT FOR A GRIN (ACTED_TAKE_LOOK) ----
  * The eleventh film, "The Woman Who Wouldn't Blink", 2026-12-05 — shot 11, a single of JAMAL, "There's nothing in that corner,
@@ -979,9 +996,14 @@ export function noGrinFor(o: { on?: boolean; speaker?: string | null; creature?:
  *   · an OVER-THE-SHOULDER: read and recorded, never drawn or taken again (its face is too small for the read to be trusted).
  * A read that does not come is no verdict: nothing is drawn or taken again for it. ACTED_TAKE_LOOK=look: every read is made
  * and recorded, nothing is drawn or taken again; =off: no read at all — every step as before. */
+/*  (THE OVERFIT AUDIT, 2026-12-06 — §2.1. The owner: "There can be grins in horror movies homie", and "we plan to have millions
+ *   of films made with all realms of generations and requests". This check was built from ONE take — JAMAL's bravado grin in the
+ *   eleventh nurse film — and putting the shot gate on "record" never stood it down. So it WATCHES by default: unset, or any word
+ *   but "on", is "look" — every grin is still read and written down, nothing is redrawn or taken again. ACTED_TAKE_LOOK=on: it
+ *   acts, as it did; =off: no read at all.) */
 export const takeLookMode = (env: Record<string, string | undefined> = process.env): "on" | "look" | "off" => {
   const v = (env.ACTED_TAKE_LOOK || "").trim().toLowerCase();
-  return v === "off" ? "off" : v === "look" ? "look" : "on";
+  return v === "off" ? "off" : v === "on" ? "on" : "look";
 };
 /** The one question, of a sheet of the take's frames and of its seed still alike (the words that were calibrated). */
 export const TAKE_LOOK_ASK = "These are frames, in order (left to right, top row first), from ONE shot of a horror film in which a frightened or serious line is spoken. A mouth open to speak is NOT a smile. In ANY frame is anyone SMILING, GRINNING or LAUGHING — the corners of the mouth pulled up and back, the cheeks lifted, the teeth bared in a smile? Answer with ONE word: YES or NO.";
@@ -1189,7 +1211,10 @@ export function takeFramesAlone(o: { inward?: unknown; call?: { face?: unknown; 
  *  gurgle, a croak, a sniffle, a squeal were missed, and their vocal part went; "sight", "single", "pants", "pantry",
  *  "sober" and "her voice drops" — a spoken shot's own voice — were taken for one. Whole words now; "calls out" is SPEECH, below: in a spoken shot it is
  *  the line itself.) */
-const VOICED_SOUND = /(?<![\p{L}])(?:scream\w*|shriek\w*|moan\w*|groan\w*|sob(?:s|bed|bing)?|cr(?:y|ies|ied|ying)|wail\w*|whimper\w*|laugh\w*|giggl\w*|chuckl\w*|hum|hums|humm\w*|sing(?:s|ing|er|ers)?|sang|sung|lullab\w*|whisper\w*|murmur\w*|mutter\w*|(?<!(?:her|his|their|its|my|your|our)\s+)voices?|breath\w*|gasp\w*|pant(?:ed|ing)|wheez\w*|hiss\w*|growl\w*|snarl\w*|howl\w*|chant\w*|shout\w*|yell\w*|sigh(?:s|ed|ing)?|cough\w*|retch\w*|choke\w*|choking|whistl\w*|bark\w*|whin(?:e|es|ed|ing)|whinn\w*|yelp\w*|roar\w*|snor\w*|screech\w*|rattl\w*|gurgl\w*|croak\w*|sniff\w*|squeal\w*|squeak\w*|purr\w*|meow\w*|mew(?:s|ed|ing)?|chirp\w*|neigh(?:s|ed|ing)?|bleat\w*|hoot\w*|cackl\w*|snickers?|snickered|snickering)(?![\p{L}])/iu;
+/* (…and THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": a
+ *  grunt, a cheer, a yawn, a whoop, a holler — an action film's effort, a sports film's win, a kids' film's yawn — were not on
+ *  the list, and their wordless shots went silent. They are voices.) */
+const VOICED_SOUND = /(?<![\p{L}])(?:grunt\w*|cheer(?:s|ed|ing)?|yawn\w*|whoop\w*|holler\w*|scream\w*|shriek\w*|moan\w*|groan\w*|sob(?:s|bed|bing)?|cr(?:y|ies|ied|ying)|wail\w*|whimper\w*|laugh\w*|giggl\w*|chuckl\w*|hum|hums|humm\w*|sing(?:s|ing|er|ers)?|sang|sung|lullab\w*|whisper\w*|murmur\w*|mutter\w*|(?<!(?:her|his|their|its|my|your|our)\s+)voices?|breath\w*|gasp\w*|pant(?:ed|ing)|wheez\w*|hiss\w*|growl\w*|snarl\w*|howl\w*|chant\w*|shout\w*|yell\w*|sigh(?:s|ed|ing)?|cough\w*|retch\w*|choke\w*|choking|whistl\w*|bark\w*|whin(?:e|es|ed|ing)|whinn\w*|yelp\w*|roar\w*|snor\w*|screech\w*|rattl\w*|gurgl\w*|croak\w*|sniff\w*|squeal\w*|squeak\w*|purr\w*|meow\w*|mew(?:s|ed|ing)?|chirp\w*|neigh(?:s|ed|ing)?|bleat\w*|hoot\w*|cackl\w*|snickers?|snickered|snickering)(?![\p{L}])/iu;
 /** …and the words that name SPEECH heard: in a shot NOBODY speaks in they are somebody heard and not seen — "her name is
  *  called", "says Jamal's name", "Her name echoes", "A child counts", "speaks, too low"; in a spoken shot they are its own
  *  line ("she says") and never a reason to keep a stray voice. Never one said NOT to be ("Nobody says a word", "Neither of
@@ -1658,6 +1683,9 @@ export const returnStateOn = (env: Record<string, string | undefined> = process.
 export const RETURN_BED_EMPTY = "The bed is EMPTY: nobody lies in it — its blanket pulled back off the mattress, the sheets flat and bare.";
 /** (the test draws' own sentence — the horror clip's, said of a picture) */
 export const RETURN_REAL = "Anyone in the picture — the living and the dead alike — is clothed, and lit only by the lights already there: nothing glows from within.";
+/** …and in a film that is not horror (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of
+ *  generations and requests": "the living and the dead alike" was said to a comedy's friend who stormed out). */
+export const RETURN_REAL_PLAIN = "Everyone in the picture is clothed, and lit only by the lights already there.";
 /** DRAW IT? The words have the figure gone (`gone`), the picture the viewer last saw of the place reads WITHOUT it (`last`
  *  false), and the place's own picture reads WITH it (`master` true). A read that could not be made (null) never draws. */
 export function returnStateFire(o: { gone: boolean; last: boolean | null | undefined; master: boolean | null | undefined }): boolean {
@@ -1666,7 +1694,10 @@ export function returnStateFire(o: { gone: boolean; last: boolean | null | undef
 /** KEEP IT? Both of the two plainly seen in it, and the figure plainly NOT — never a read that could not be made. */
 export const returnStateKeep = (r: WhoSeen | null | undefined): boolean => !!r && r.both === true && r.figure === false;
 /** (a person named by the first words of a look) */
-const LOOK_PERSON = /\b(?:woman|man|girl|boy|child|kid|lady|gentleman|figure|person|patient|nurse|doctor|stranger|priest|nun|soldier|teenager|teen|toddler|baby|widow|widower|grandmother|grandfather|grandma|grandpa|mother|father|sister|brother|bride|groom|ghost|corpse)$/i;
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": only the
+//  ward's and the ghost story's nouns named a figure — a neighbour, a landlord, a guest, a husband who left was never named, and
+//  the place was never shown without them. Any plain word for a person now.)
+const LOOK_PERSON = /\b(?:woman|man|girl|boy|child|kid|lady|gentleman|figure|person|patient|nurse|doctor|stranger|priest|nun|soldier|teenager|teen|toddler|baby|widow|widower|grandmother|grandfather|grandma|grandpa|mother|father|sister|brother|bride|groom|ghost|corpse|neighbou?r|landlord|landlady|tenant|guest|visitor|friend|husband|wife|son|daughter|uncle|aunt|cousin|boss|waiter|waitress|clerk|driver|officer|guard|cop|janitor|caretaker|teacher|student|boyfriend|girlfriend|partner|twin|hiker|sailor|fisherman|farmer|hunter|clown|monk|keeper|watchman|chef|cook|singer|dancer)$/i;
 /** (what they wear, as the look says it: "in a hospital gown") */
 const LOOK_WEAR = /\b(?:in|wearing)\s+(?:(?:a|an|the|her|his|their)\s+)?((?:[a-z-]+\s+){0,2}?(?:gown|nightgown|nightdress|nightshirt|dress|robe|bathrobe|pajamas|pyjamas|coat|raincoat|overcoat|shirt|uniform|scrubs|sweater|cardigan|hoodie|suit|jacket|veil|cloak|shawl|habit|smock|apron))\b/i;
 /** THE FIGURE, NAMED ONLY BY ITS LOOK — the edit takes out that one, never "whoever else": "an elderly woman, thin and silver-
@@ -1704,7 +1735,7 @@ export function returnStatePicture(o: { from: "stretch" | "place"; bed: boolean;
       o.arrives ? `${pron} has JUST come in: upright on both feet, a few steps inside the room, turned toward ${s}, hands free. ${s} stays in the same spot, upright${holds ? `, holding the ${holds} in both hands` : ""}.` : said,
       "Nobody else is in the picture. Nothing else in the room is added, removed or moved.",
       kept,
-      RETURN_REAL,
+      o.horror ? RETURN_REAL : RETURN_REAL_PLAIN,
       last,
     ].filter(Boolean).join(" ");
   }
@@ -1718,7 +1749,7 @@ export function returnStatePicture(o: { from: "stretch" | "place"; bed: boolean;
     said,
     kept,
     "Nothing else in the room is added, removed or moved.",
-    RETURN_REAL,
+    o.horror ? RETURN_REAL : RETURN_REAL_PLAIN,
     last,
   ].filter(Boolean).join(" ");
 }
@@ -1812,14 +1843,20 @@ const holdUnquote = (s: unknown): string => one(s).replace(/["“”«»„‟�
  *  A SLIGHTLY TIGHTER two-shot (the review's investigator's ask; the review of S5): the next shot starts on it with a straight
  *  cut, and the same framing with the bodies swung round is a jump cut — a closer camera is a cut to a new set-up, as the owner
  *  accepted, and the faces, tiny in the twelfth film's wide, are big enough for the both-read that keeps it. */
-export function holdFacesAsk(o: { a?: string | null; b?: string | null; sides?: ReadonlyArray<{ name: string; side: string }>; wears?: { a?: string | null; b?: string | null }; kept?: string | null }): string {
+/*  (THE OVERFIT AUDIT, 2026-12-06 — §3.10. The owner: "There can be grins in horror movies homie" / "we plan to have millions of
+ *   films made with all realms of generations and requests". "Nobody smiles." and NOTHING_GLOWS were said to every genre's
+ *   hand-off picture after a wordless hold — a comedy's or a romance's two were drawn straight-faced. `horror`: as before; any
+ *   other film: "Each face keeps the feeling it has in the FIRST photo." — the take's own face, whatever it was.) */
+export const HOLD_FACES_KEPT = "Each face keeps the feeling it has in the FIRST photo.";
+export function holdFacesAsk(o: { a?: string | null; b?: string | null; sides?: ReadonlyArray<{ name: string; side: string }>; wears?: { a?: string | null; b?: string | null }; kept?: string | null; /** (§3.10) a horror film: "Nobody smiles." and NOTHING_GLOWS; otherwise HOLD_FACES_KEPT */ horror?: boolean }): string {
   const a = holdUnquote(o.a), b = holdUnquote(o.b);
   if (!a || !b) return "";
   const sides = (o.sides || []).map((p) => ({ name: holdUnquote(p?.name), side: one(p?.side).toLowerCase() })).filter((p) => p.name && (p.side === "left" || p.side === "right"));
   const who = sides.length ? ` ${sides.map((p) => `${p.name} is the one on the ${p.side}`).join("; ")}.` : "";
   const wear = (n: string, w: unknown): string => { const s = holdUnquote(w).replace(/[\s.;,]+$/, "").slice(0, 140); return s ? ` ${n} wears ${s}.` : ""; };
   const kept = holdUnquote(o.kept).slice(0, 320);
-  return `Edit the FIRST photo, the last frame of a take from a live-action film: a slightly tighter two-shot of this very instant. Keep the place, the light and everything in it exactly as they are, every door as it stands, and both people EXACTLY WHERE THEY STAND in it, each on their own side, with the same hair and clothes.${who} The SECOND photo is ${a} and the THIRD photo is ${b}: each one's FACE only — never their clothes, their pose or where they stand.${wear(a, o.wears?.a)}${wear(b, o.wears?.b)} Change ONE thing: whoever has their back or their face turned away from us has turned round toward the other, body and head together — the face three-quarters to us and the body turned with it, never straight at the camera — so that BOTH faces are in view. Nobody steps anywhere, nothing is added and nobody else appears.${kept ? ` Already so, and kept exactly so: ${kept}` : ""} Nobody smiles. ${NOTHING_GLOWS} One photograph of one instant — never panels or a before-and-after. No text anywhere.`;
+  const faces = o.horror ? ` Nobody smiles. ${NOTHING_GLOWS}` : ` ${HOLD_FACES_KEPT}`;
+  return `Edit the FIRST photo, the last frame of a take from a live-action film: a slightly tighter two-shot of this very instant. Keep the place, the light and everything in it exactly as they are, every door as it stands, and both people EXACTLY WHERE THEY STAND in it, each on their own side, with the same hair and clothes.${who} The SECOND photo is ${a} and the THIRD photo is ${b}: each one's FACE only — never their clothes, their pose or where they stand.${wear(a, o.wears?.a)}${wear(b, o.wears?.b)} Change ONE thing: whoever has their back or their face turned away from us has turned round toward the other, body and head together — the face three-quarters to us and the body turned with it, never straight at the camera — so that BOTH faces are in view. Nobody steps anywhere, nothing is added and nobody else appears.${kept ? ` Already so, and kept exactly so: ${kept}` : ""}${faces} One photograph of one instant — never panels or a before-and-after. No text anywhere.`;
 }
 /** THE PICTURE HANDED ON — only on a POSITIVE read of both (round 14's review of S1: a substitute frame needs one); else "". */
 export const holdHandedOn = (faced: string | null | undefined, read: WhoSeen | null | undefined): string => (faced && read?.both === true ? faced : "");

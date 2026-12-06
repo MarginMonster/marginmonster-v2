@@ -591,7 +591,10 @@ export const GENRE_FILMS: readonly GenreFilm[] = [
     narrated: "a short NARRATED THRILLER — a storyteller's voice, tight and plain: the threat is a person or a situation, never the supernatural; a clock or a secret from the first lines, every scene closer to it, and an ending that turns on something the story already told",
     sceneHint: `a photorealistic live-action film scene from a thriller — night, or a room with the blinds drawn, lit by one hard practical source (a desk lamp, a street light through glass), a 50mm lens at eye level, cold steel-blue shadow against sodium-orange light, deep blacks, fine film grain; ${NOTHING_TO_READ}`,
     musicHint: "taut thriller score — a low pulse, ticking percussion, held strings",
-    faceMood: "Everybody in it looks watchful or under strain — nobody smiles, grins or laughs.",
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.1, the owner: "There can be grins in horror movies homie" / "millions of films … all
+    //  realms": "nobody smiles, grins or laughs" was put on every thriller place picture — its one happy scene too. Strain when
+    //  the moment is tense.)
+    faceMood: "Everybody in it looks watchful or under strain when the moment is tense — nobody poses for the camera.",
   },
   {
     key: "action",
@@ -602,7 +605,8 @@ export const GENRE_FILMS: readonly GenreFilm[] = [
     narrated: "a short NARRATED ACTION STORY — a storyteller's voice at a run: a physical goal, an obstacle, and something that HAPPENS in every scene (a chase on foot, a climb, a crossing, a getaway); no gunfire and no gore; it ends in one move, won or lost",
     sceneHint: `a photorealistic live-action film scene from an action film — hard low sun or floodlight, a 24mm lens low and close to the people, teal shadow and warm skin, dust or rain in the air, a fast shutter that freezes the movement; ${NOTHING_TO_READ}`,
     musicHint: "driving action score — fast drums, low brass, urgent strings",
-    faceMood: "Everybody in it looks set and out of breath — nobody smiles or poses.",
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.1: "nobody smiles" left action no grin at a goal reached; the posing is what it was for)
+    faceMood: "Everybody in it looks set and out of breath — nobody poses for the camera.",
   },
   {
     key: "romance",
@@ -644,7 +648,8 @@ export const GENRE_FILMS: readonly GenreFilm[] = [
     narrated: "a short NARRATED MYSTERY — a storyteller's voice that opens on the question: a clue in every scene, one wrong answer on the way, and a solution that was in plain sight in an earlier scene",
     sceneHint: `a photorealistic live-action film scene from a mystery — pools of lamplight in a dim room, or flat grey daylight through rain, a 40mm lens with the object that matters sharp in the foreground, muted greens, browns and brass, soft shadow; ${NOTHING_TO_READ}`,
     musicHint: "quiet, curious mystery score — plucked bass, vibraphone, brushed drums",
-    faceMood: "Everybody in it looks curious or guarded — nobody grins or laughs.",
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.1: a mystery's "I've got it!" may grin — "nobody grins or laughs" is gone)
+    faceMood: "Everybody in it looks curious or guarded.",
   },
 ];
 

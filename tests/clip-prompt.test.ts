@@ -146,7 +146,11 @@ test("A HORROR FILM'S CLIPS: whoever is in the shot, the thing in the dark too, 
   for (const r of [staged, silent]) for (const k of ["look", "lookTight", "lookShort"] as const) assert.ok(r[k].includes(HORROR_CLIP_REAL), `${k}: ${r[k].slice(0, 80)}`);
   // and the film asks for it in a horror film
   const fs = await import("node:fs");
-  assert.ok(fs.readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8").includes("const rules = clipRules({ cartoon, sing, horror, noGlow: tmpl.key === \"fantasy\" || tmpl.key === \"scifi\", ...(drawn ? { drawn: animeStyleOf(tmpl.key)?.short || \"hand-drawn anime\" } : {}) });"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was `noGlow: tmpl.key ===
+  //  "fantasy" || tmpl.key === "scifi"` — "nothing glows" took the spell, the hologram and the portal a shot's own words asked for)
+  const src = fs.readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("const rules = clipRules({ cartoon, sing, horror, noGlow: (tmpl.key === \"fantasy\" || tmpl.key === \"scifi\") && !glowSaid, ...(drawn ? { drawn: animeStyleOf(tmpl.key)?.short || \"hand-drawn anime\" } : {}) });"));
+  assert.ok(src.includes("const glowSaid = /\\b(?:glow\\w*|magic\\w*|spells?|enchant\\w*|portals?|holo\\w*|lasers?|"));
 });
 
 test("A FANTASY'S AND A SCI-FI FILM'S CLIPS: nothing glows unless it is a real light — and it survives a staged or wordless shot's trim", async () => {

@@ -271,7 +271,9 @@ test("the engine: where it is said (read off the source) — new lines beside th
   // the parts loop: after the ask is built — that line as it was — and before the scene is written with it
   const ask = engine.indexOf("const ask = promptFor(n, cams, { plan: planned, index: j, said: spans.map(([a, b]) => all.slice(a, b).map((s) => (shotsHanded ? shotAsSaid(s, planFigure) : s.caption || \"\")).filter(Boolean)), ...(first ? { seenAs: first.visual } : {}), ...(threatHere ? { threat: threatHere } : {}), ...(endsHere ? { setUp: setUpOf(all, planFigure) } : {}), ...(threatAway ? { away: threatAway } : {}) });");
   const cast = engine.indexOf("const noteCast = [...grammarPeople, ...planned.cast.slice(0, 2).map((e) => entryName(e))];");
-  const open = engine.indexOf("const noteOpen = shotsHanded && j > 0 ? noteStillUnread(noteUnread(all, { people: noteCast }), { what: planned.parts[j]?.what, people: noteCast, many: grammarPeople.length > 2 }) : \"\";");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.3; it was
+  //  `shotsHanded && j > 0 ?` — every genre's scene after a find was told to open by reading the note; now a horror film's only)
+  const open = engine.indexOf("const noteOpen = shotsHanded && j > 0 && tmpl.key === \"horror\" ? noteStillUnread(noteUnread(all, { people: noteCast }), { what: planned.parts[j]?.what, people: noteCast, many: grammarPeople.length > 2 }) : \"\";");
   const told = engine.indexOf("const askNote = noteOpen ? withReview(ask, `${noteOpen}\\n`) : ask;");
   const write = engine.indexOf("const t = await down((extra) => write(`${askNote}${extra}${go ? ");
   assert.ok(ask >= 0 && cast > ask && open > cast && told > open && write > told);

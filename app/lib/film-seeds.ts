@@ -280,6 +280,20 @@ export const SEED_RECIPE = "1";
 /** The engine's picture switches (ACTED_*, ANIME_*, STORY_*, CAST_*): read when a picture is drawn, and changed on Render
  *  by a restart on the SAME commit — so they are part of the build a seed was drawn on. */
 export const SEED_SWITCHES = /^(ACTED_|ANIME_|STORY_|CAST_)/;
+/** …but never one that no place's picture reads (THE OVERFIT AUDIT, 2026-12-06 — §4.7, the owner: "millions of films made with all
+ *  realms of generations and requests"): turning the take look, a voice switch, the breath or the poster on or off marked EVERY
+ *  saved board stale ("Redraw all") though not one place picture would come out different. The voice, the trim, the line's pace,
+ *  the writer's cast words, the poster and the story's motion are left out of the print. (Keying boards on SEED_RECIPE instead of
+ *  the commit — so a deploy that does not touch places stops staling them — is left for later.)
+ *  (…and the two switches the audit itself added — its review, 2026-12-06: ACTED_HORROR_LIGHT is read only by a spoken line's own
+ *  still, voice and clip (acted-grammar.ts → horrorLight), ACTED_PLAN_ENDS_HELD only by the writer's plan (film-engine.server.ts).
+ *  Turning either "on" — the documented way back to round 13 — would have staled every saved board, the very fault of §4.7.) */
+export const SEED_SWITCHES_NOT_PICTURE: ReadonlySet<string> = new Set([
+  "ACTED_SLOW_LINES", "ACTED_HUSHED_LINES", "ACTED_SLOW_PAUSE", "ACTED_TAKE_LOOK", "ACTED_CAST_PLAIN", "ACTED_POSTER_CALM",
+  "ACTED_VOICE_GATE", "ACTED_VOICE_PLAIN", "ACTED_ELEMENT_VOICES", "ACTED_STRAY_VOICE", "ACTED_BREATH", "ACTED_EDGE_TRIM",
+  "ACTED_LENGTH_FIT", "STORY_POSTER", "STORY_MOTION", "CAST_VOICES",
+  "ACTED_HORROR_LIGHT", "ACTED_PLAN_ENDS_HELD",
+]);
 /** The deploy a seed was drawn on: the recipe, Render's commit (art-status.tsx reads the same variable) and the engine's
  *  picture switches as they are set (a print of them — never their values). A board drawn before a deploy, or before the
  *  owner turned a picture recipe off, is stale after it — the owner judges engine fixes by films. Only the server calls it
@@ -287,7 +301,7 @@ export const SEED_SWITCHES = /^(ACTED_|ANIME_|STORY_|CAST_)/;
 export function seedBuild(env?: Env): string {
   const e = envOf(env);
   const commit = String(e.RENDER_GIT_COMMIT || "").trim().slice(0, 12) || "local";
-  const flags = Object.entries(e).filter(([k]) => SEED_SWITCHES.test(k)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v ?? ""}`).join(";");
+  const flags = Object.entries(e).filter(([k]) => SEED_SWITCHES.test(k) && !SEED_SWITCHES_NOT_PICTURE.has(k)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v ?? ""}`).join(";");
   return `${SEED_RECIPE}@${commit}${flags ? `#${seedHash(flags)}` : ""}`;
 }
 

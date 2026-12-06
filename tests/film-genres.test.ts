@@ -342,7 +342,10 @@ test("a genre is a promise about what happens and how it ends — and a look tha
     for (const text of [g.brief, g.narrated, g.sceneHint, g.musicHint]) assert.ok(!/cinematic/i.test(text), `${g.key}: "cinematic" says nothing`);
     assert.ok(/NO readable text/.test(g.sceneHint), `${g.key}: nothing written in a picture`);
     assert.ok(g.musicHint.length >= 30 && /score|underscore/.test(g.musicHint), g.key);
-    if (g.faceMood) assert.ok(/^Everybody in it /.test(g.faceMood) && /nobody /.test(g.faceMood) && g.faceMood.endsWith("."), g.key);
+    // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+    //  overfit audit §4.1; it was `/nobody /.test(g.faceMood)` — every mood forbade something, and thriller, action and mystery
+    //  forbade the smile itself. Mystery's is now "Everybody in it looks curious or guarded." with no "nobody"; no mood forbids a smile.)
+    if (g.faceMood) assert.ok(/^Everybody in it /.test(g.faceMood) && !/nobody (?:smiles|grins)/.test(g.faceMood) && g.faceMood.endsWith("."), g.key);
   }
   // each one's own promise
   assert.ok(by.comedy.brief.includes("ONE comic engine") && by.comedy.brief.includes("pushed further three times") && by.comedy.brief.includes("nobody winks at the camera") && by.comedy.brief.includes("the last line is the button"));

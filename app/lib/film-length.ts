@@ -337,6 +337,8 @@ export function whereCut(v: string, max = 120, env?: Record<string, string | und
  *  format's own rules are said around it by film-engine.server.ts, in the words every film is written from).
  *  `sizes` = scriptParts(); `ending` = how this format's last part ends, when it has a way of its own ("" = as its
  *  kind of story ends); `placesAsk` (told) = the engine's own words for what a story's places are. */
+/** …unless the idea keeps the two in ONE place (the overfit audit, §4.4: a long elevator comedy stays in its elevator). */
+export const ONE_PLACE_KEPT = "All of that unless the IDEA keeps the two in ONE place — then every scene is set there.";
 export function planBrief(way: FilmWay, o: { sizes: ReadonlyArray<number>; per?: number; ending?: string; placesAsk?: string; /** an ACTED film's example place — a new genre's own (film-genres.ts → backdropsOf); unsaid: the night diner every acted film had (review of item 5, 2026-11-26: a long Comedy was still primed with it) */ placeExample?: string }): string {
   const k = o.sizes.length;
   const shots = o.sizes.reduce((a, b) => a + b, 0);
@@ -346,13 +348,18 @@ export function planBrief(way: FilmWay, o: { sizes: ReadonlyArray<number>; per?:
   const last = `The LAST ${way === "acted" ? "scene" : "part"} ends ${way === "acted" ? "the film" : "the story"}${ending ? ` ${ending}` : " the way its kind of story ends"} — and nothing before it does: no earlier ${way === "acted" ? "scene" : "part"} settles what the story is about.`;
   if (way === "acted") {
     const P = filmPlaces(k);
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.4, the owner: "millions of films made with all realms of generations and requests": a long
+    //  film's plan was told "the 3 PLACES" and "two scenes in a row are never in the same place" — a long elevator comedy could not
+    //  stay in its elevator. AT MOST that many, and the idea that keeps the two in ONE place keeps them there.)
     return (
       `\nTHIS IS THE PLAN OF A LONGER FILM — about ${clock}, in ${k} SCENES. A scene is ONE conversation between the two in ONE place, ${Math.min(...o.sizes) === Math.max(...o.sizes) ? `${o.sizes[0]}` : `${Math.min(...o.sizes)} or ${Math.max(...o.sizes)}`} spoken lines long. You do not write the lines now: you say what each scene IS, and the lines are written from it. Return:\n` +
-      `• "places" — the ${P} PLACE${P === 1 ? "" : "S"} this film is set in, each a short vivid label a set could be built from (e.g. "${oneLine(o.placeExample) || "a dim old diner at night, rain on the windows"}"). They are the IDEA's own: a film the idea sets in one house has its places IN that house — its kitchen, its stairs, its porch — never somewhere the idea does not go.\n` +
+      `• "places" — at most ${P} PLACE${P === 1 ? "" : "S"} this film is set in, each a short vivid label a set could be built from (e.g. "${oneLine(o.placeExample) || "a dim old diner at night, rain on the windows"}"). They are the IDEA's own: a film the idea sets in one house has its places IN that house — its kitchen, its stairs, its porch — never somewhere the idea does not go.\n` +
       `• "parts" — EXACTLY ${k} entries, the scenes in order. Each has "where": ONE of the places, copied letter for letter; and "what": two or three plain sentences — what each of the two wants here, the ONE thing that is said, found or done that changes it, and how the scene ends. A scene's last sentence is what the next scene starts from.\n` +
       `HOW A FILM THIS LONG HOLDS: scene 1 opens with the trouble already under way — nobody is introduced, nobody explains what both already know. Every scene changes something: what one of them knows, wants or has. ` +
       (turn ? `Scene ${turn} is THE TURN — what the two believed is shown to be wrong, or what one of them wants changes — so the second half is not more of the first. ` : "") +
-      (P < k ? `The film comes BACK to a place it has been at least once (people go home; they return to where it happened) — and two scenes in a row are never in the same place. ` : k > 1 ? `Each scene is in a place of its own. ` : "") +
+      // (…the two sentences kept word for word — acted-grammar.ts → planEndsHere lays a horror plan's ending over them — and the
+      //  idea's ONE place said after them)
+      (P < k ? `The film comes BACK to a place it has been at least once (people go home; they return to where it happened) — and two scenes in a row are never in the same place. ${ONE_PLACE_KEPT} ` : k > 1 ? `Each scene is in a place of its own. ${ONE_PLACE_KEPT} ` : "") +
       `The same two people carry every scene. ${last}\n`
     );
   }

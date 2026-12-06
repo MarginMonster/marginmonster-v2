@@ -317,7 +317,9 @@ export const FILM_TEMPLATES: Record<string, FilmTemplate> = {
     brief: "a short SUSPENSEFUL HORROR STORY: a creepy, atmospheric scene where a small cast speak their own tense dialogue, building dread to a chilling twist; unsettling and spooky, NOT gory or graphically violent",
     sceneHint: "a dark, moody, cinematic horror scene, photorealistic like a frame from a live-action horror film — deep shadows that hide more than they show, shot on 35mm at night, underexposed, film grain, eerie atmosphere, cold desaturated color grade, practical effects (never CGI, never an illustration), suspenseful; unsettling but not graphically gory",
     musicHint: "tense, eerie, suspenseful horror score — low drones, uneasy strings",
-    faceMood: "Every living person in it looks tense, wary or afraid — nobody smiles, grins or laughs.",
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.1. The owner: "There can be grins in horror movies homie". "Nobody smiles, grins or
+    //  laughs" was put on EVERY horror place picture — the nervous joke before the scare included. Fear when the moment frightens.)
+    faceMood: "Every living person in it looks tense, wary or afraid when the moment frightens them — a nervous grin or a joke between them before that is fine.",
     defaultScenes: 4,
     minScenes: 2,
     maxScenes: ACTED_MAX_SHOTS,
@@ -795,7 +797,8 @@ export async function previewFilmTreatment(opts: {
   // …and AN ACTED FILM'S SHOTS HAPPEN (acted-staging.ts). The KIND of thing that happens in a shot is shown
   // to its writer by a few examples DEALT for this film — a fixed example comes back as the story.
   const acted = !!tmpl.dialogue && !narrated;
-  const actIdeas = acted ? eventIdeas(Math.random, 4, !!tmpl.childSafe) : [];
+  // (the overfit audit, 2026-12-06 — §4.4: a genre that does not frighten is never dealt the dark ones — plainWords)
+  const actIdeas = acted ? eventIdeas(Math.random, 4, !!tmpl.childSafe, plainWords) : [];
   // …AND A NEW GENRE'S OWN LIGHT, with every place (film-genres.ts → genreLook); its WHERE example one of its own places,
   // dealt — every acted film's was "a dim old diner at night". "" and the diner, as before, for every other template.
   const lookWords = acted ? genreLook(tmpl.key, tmpl.sceneHint) : "";
@@ -1047,7 +1050,10 @@ export async function previewFilmTreatment(opts: {
       //  the film draws what a VISUAL says was done, and keeps it: acted-staging.ts, place-state.ts)
       `${plainWords ? DONE_STAYS_DONE_PLAIN : DONE_STAYS_DONE}\n` +
       // (…and so is its place: a scene of a long film is told where it is set — film-length.ts → partBrief)
-      (one ? "" : `Keep the WHOLE conversation in ONE location unless the story genuinely moves the SAME characters somewhere else — only then start a NEW "where" (a real scene change; everyone is present in the new place). Prefer one flowing location over cutting between places — but when the IDEA moves them ("he ran to his parents' room"), that IS such a move: the shots that come after it are in the new place — and the move happens BEFORE the last shot, never in it: the last shot is in the same place as the shot before it (THE LAST SHOT, below).\n`) +
+      // (THE OVERFIT AUDIT, 2026-12-06 — §4.4, the owner: "millions of films made with all realms of generations and requests":
+      //  "the move happens BEFORE the last shot" is horror's — its LAST SHOT is the reveal, in the place before it. A comedy may end
+      //  on the walk out of the door; every other genre is told the move only.)
+      (one ? "" : `Keep the WHOLE conversation in ONE location unless the story genuinely moves the SAME characters somewhere else — only then start a NEW "where" (a real scene change; everyone is present in the new place). Prefer one flowing location over cutting between places — but when the IDEA moves them ("he ran to his parents' room"), that IS such a move: the shots that come after it are in the new place${tmpl.key === "horror" ? " — and the move happens BEFORE the last shot, never in it: the last shot is in the same place as the shot before it (THE LAST SHOT, below)" : ""}.\n`) +
       // (a horror film ends on something SEEN — said last, so it is read as the exception to the line above)
       // (…the FILM does: only the scene that ends a long one is told how it ends)
       (tmpl.key === "horror" ? `${SEEN_WHEN_SEEN}\n${ends ? `${SEEN_AT_THE_END}\n` : ""}` : "") +
@@ -1240,11 +1246,14 @@ export async function previewFilmTreatment(opts: {
     //  a story this size does: film-length.ts → sceneSize. Until the writer lab, round 3, only its PLAN was: the scene that ends a
     //  75-second film was never told its last shot lands the punch line.)
     const sizeOfScene = (p: PartOf, small?: boolean): string => sceneSize(filmShots, { index: p.index, parts: p.plan.parts.length, from: partSizes.slice(0, p.index).reduce((a, b) => a + b, 0), size: partSizes[p.index] || 0, small });
-    // (A FILM FOR SMALL CHILDREN is told its size and that names are rarely spoken, as below — in words with no "scare")
+    // (A FILM FOR SMALL CHILDREN is told its size, as below — in words with no "scare"; no longer that names are rarely spoken: §3.8 below)
     // (THE SIXTH FILM, 2026-12-01 — every acted film's names are said WHOLE, a long one never as an address: acted-grammar.ts →
     //  NAMES_SPOKEN_WHOLE, `nameForms`; ACTED_NAME_FORMS=off, NAMES_SPOKEN as before)
     const nameForms = nameFormsOn();
-    if (tmpl.childSafe) return reviewBrief({ size: part === "plan" || !part ? storySize(filmShots, { small: true, long: part === "plan" }) : sizeOfScene(part, true), names: part !== "plan", nameForms });
+    // (THE OVERFIT AUDIT, 2026-12-06 — §3.8, the owner: "millions of films … all realms of generations and requests": "names are
+    //  rarely spoken" fixed the voice engine garbling names in live-action films — a kids' cartoon is where toddlers learn who
+    //  is who by HEARING the names. A film for small children is told its size only.)
+    if (tmpl.childSafe) return reviewBrief({ size: part === "plan" || !part ? storySize(filmShots, { small: true, long: part === "plan" }) : sizeOfScene(part, true), names: false, nameForms });
     // (…and a film with the beats is told THE CLOCK — each kind of shot's real seconds and the total to land within 5%:
     //  acted-grammar.ts → lengthFitBrief, ACTED_LENGTH_FIT — and that a voice nobody sees is never a cast member's own line:
     //  UNSEEN_VOICE, ACTED_UNSEEN_VOICE)
@@ -1367,9 +1376,14 @@ export async function previewFilmTreatment(opts: {
     // film: three scenes in two places, never two in a row in one place — its plan could only end back at the nurses'
     // station, and every shot of a last scene is set where its plan put it). A horror plan with the grammar's beats that ends
     // away from the place the idea's threat lives goes back ONCE, told so; still away, its last scene is set there in code.
+    // (THE OVERFIT AUDIT, 2026-12-06 — §2.4. The owner: "we plan to have millions of films made with all realms of generations and
+    //  requests". The word-matcher that guesses where the threat lives grew out of the nurse, hotel and radio stories, and across
+    //  millions of ideas it guesses wrong — "wet footprints lead from the bathroom to her bed" would order a plan that ends in her
+    //  bedroom into the bathroom — and the writer is already told the rule in its brief (ENDS_PLAN). So by default it is RECORD
+    //  ONLY: the mismatch is logged, the plan is neither asked again nor moved. ACTED_PLAN_ENDS_HELD=on: held, as before.)
     if (!narrated && tmpl.key === "horror" && grammar.beats) {
       const away = planEndsAway(plan, topic);
-      if (away) {
+      if (away && (process.env.ACTED_PLAN_ENDS_HELD || "").trim().toLowerCase() === "on") {
         heldAsks++;
         console.log(`[film] held — the plan ends in "${away.last.slice(0, 60)}", ${away.threat ? `but the idea's threat lives in "${away.threat.slice(0, 60)}"` : `and no scene of it is where the idea's threat lives (${away.words.join("; ").slice(0, 80)})`}: the plan goes back ONCE`);
         try {
@@ -1392,7 +1406,7 @@ export async function previewFilmTreatment(opts: {
           plan = endsMoved(plan, still.threat);
           console.log(`[film] held — the LAST scene is set where the threat lives, "${still.threat.slice(0, 60)}" (the plan had "${still.last.slice(0, 60)}")`);
         } else if (still) console.error(`[film] held — no place of the plan is where the idea's threat lives (${still.words.join("; ").slice(0, 80)}): where the film ends is not held`);
-      }
+      } else if (away) console.log(`[film] record only — plan ends in "${away.last.slice(0, 60)}", threat read as "${(away.threat || away.words.join("; ")).slice(0, 60)}"`);
     }
     // SOMEBODY THE IDEA HAS ONLY AS DEAD IS NO FIGURE (acted-grammar.ts → planFigureHeld; the writer lab, round 3): a plan that put
     // "their late grandmother" after the two had her made the figure, and its held ending SHOWN her — an ending the idea never had.
@@ -1473,7 +1487,10 @@ export async function previewFilmTreatment(opts: {
       //  has it is named as the held check names them; nothing is told in the OTHER one's alone scene, nor when this scene's line
       //  of the plan takes the note away: acted-grammar.ts → noteUnread, noteStillUnread. ACTED_NOTE_TOLD=off: `ask` as it was.)
       const noteCast = [...grammarPeople, ...planned.cast.slice(0, 2).map((e) => entryName(e))];
-      const noteOpen = shotsHanded && j > 0 ? noteStillUnread(noteUnread(all, { people: noteCast }), { what: planned.parts[j]?.what, people: noteCast, many: grammarPeople.length > 2 }) : "";
+      // (THE OVERFIT AUDIT, 2026-12-06 — §3.3, the owner: "millions of films … all realms of generations and requests": a horror
+      //  film's only — a mystery's letter read at the twist, a love letter at the climax, waits for its moment. ACTED_NOTE_READ
+      //  still has every genre's found note read at some point.)
+      const noteOpen = shotsHanded && j > 0 && tmpl.key === "horror" ? noteStillUnread(noteUnread(all, { people: noteCast }), { what: planned.parts[j]?.what, people: noteCast, many: grammarPeople.length > 2 }) : "";
       const askNote = noteOpen ? withReview(ask, `${noteOpen}\n`) : ask;
       if (noteOpen) console.log(`[film] told — scene ${j + 1} begins with a found note nobody has read out: its first line is asked to say what it says`);
       let got: FilmScene[] = [];
@@ -1709,14 +1726,24 @@ export async function previewFilmTreatment(opts: {
     // (…a horror film's missing shots go BEFORE its held ending — its last line, then the ending seen — never between them: the
     //  repair of round 6c)
     const shortAt = shortParts.filter((x) => spans[x.part]).map((x) => ({ after: x.part === spans.length - 1 ? Math.max(0, list.length - (horrorHeld ? 3 : 2)) : spans[x.part][1] - 1, k: x.k }));
+    // (THE OVERFIT AUDIT, 2026-12-06 — §3.11, the owner: "millions of films … all realms of generations and requests". PROPS' GONE
+    //  half sent back a key, a ring, a letter or a map that vanished with nobody seen taking it — in a mystery or a thriller that
+    //  deletes the plot, in fantasy or sci-fi the magic. `gone` false there: those genres keep their vanishings; the open/shut
+    //  half stays in every genre.)
+    const gone = !["mystery", "thriller", "fantasy", "scifi"].includes(String(tmpl.key));
     // (…and THE SHOT GATE'S WRITER RULES — acted-grammar.ts → simpleRules, simpleFaults, each behind its own switch: a hold that walks
     //  (HOLD_MOVES), a thing from nowhere (PLACED), a walk in or out (WALK — and EXIT and POSITIONS asked for the cut), a horror reveal's
     //  spot never seen empty (REVEAL_SET), news on a screen or a radio (NEWS_SAID): the twelfth film, "The Pillow's Secret", 2026-12-05.
     //  In `every`, in this same ONE rewrite; every switch off: `every` exactly as before)
+    // (THE OVERFIT AUDIT, 2026-12-06 — §3.1: PLACED, WALK and NEWS_SAID now hold a horror film only, as REVEAL_SET did — `horror`
+    //  below; acted-grammar.ts → simpleRules)
     const simple = simpleRules({ horror: horrorHeld });
-    const every = { people: [...chosenPeople, ...castSaid.slice(0, 2).map((e) => entryName(e)), ...list.map((s) => (/^\s*([^:]{1,40}):/.exec(typeof s.caption === "string" ? s.caption : "") || [])[1] || "")], idea: topic, turn: truthOn ? turnAt : turnOf(list, { idea: topic, acts }), want: scenes, at: shortAt, ...(simple ? { simple } : {}) };
+    const every = { people: [...chosenPeople, ...castSaid.slice(0, 2).map((e) => entryName(e)), ...list.map((s) => (/^\s*([^:]{1,40}):/.exec(typeof s.caption === "string" ? s.caption : "") || [])[1] || "")], idea: topic, gone, turn: truthOn ? turnAt : turnOf(list, { idea: topic, acts }), want: scenes, at: shortAt, ...(simple ? { simple } : {}) };
     // (…`every` only with ACTED_EVERY_GENRE on — the repair of round 6c: off, a horror film is held as before, too)
-    const everyOn = everyGenreOn();
+    // (THE OVERFIT AUDIT, 2026-12-06 — section 2's note: `every` now carries horror's OWN checks too — REVEAL_SET, and PLACED, WALK
+    //  and NEWS_SAID now horror-only (§3.1) — so ACTED_EVERY_GENRE=off silently stripped them from horror. It is the switch for the
+    //  OTHER genres: a horror film keeps `every` whatever it says.)
+    const everyOn = everyGenreOn() || horrorHeld;
     const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}), ...(everyOn ? { every } : {}), ...(horrorHeld ? {} : { plain: true }) });
     const faults = check(list);
     // (a film that is not horror is called what it is in the ask — "a 13-shot comedy short film" — never "horror"; a movie category's

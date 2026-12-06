@@ -100,7 +100,10 @@ export function takeRewrites(captions: ReadonlyArray<string | null | undefined>,
 /** A line with fewer spoken words than this goes back too (2026-11-26). No take is shorter than five seconds
  *  (speech-meter.ts → CLIP_MIN_SECONDS) and a line under ten words does not fill one: the slack is what the engine
  *  pads with silence or looped words. */
-export const LINE_WORDS_SHORT = 10;
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.4, the owner: "millions of films made with all realms of generations and requests": every line
+//  under ten words was sent back to be padded to 14–18 — a comedy's comeback, an action film's command, a romance's "I know."
+//  became speeches. Only a line under SIX goes back now; the heard-words trim (clip-trim.ts → TAIL_GUARD_HEARD) ends a short take.)
+export const LINE_WORDS_SHORT = 6;
 /** The three lengths every short line is asked for, in words. */
 export const LINE_LONGER: readonly [number, number, number] = [14, 16, 18];
 

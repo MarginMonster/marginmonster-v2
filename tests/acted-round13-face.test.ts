@@ -18,6 +18,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENG = fs.readFileSync(path.join(root, "app", "lib", "film-dialogue.server.ts"), "utf8").replace(/\r\n/g, "\n");
 const OFF = { ACTED_HORROR_FACE: "off" };
 const ON: Record<string, string> = {};
+/** (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+ *  overfit audit §2.2; it was the default: a light horror line said "dry and tired". That rule now has its own switch,
+ *  ACTED_HORROR_LIGHT, OFF unless "on" — round 13's light-line words are pinned below under it; the new default is pinned in
+ *  "the new default" test.) */
+const LIGHT_ON: Record<string, string> = { ACTED_HORROR_LIGHT: "on" };
 /** the writer lab's light lines for JAMAL — tone, feel */
 const LIGHT: Array<[string, string]> = [
   ["light, joking to break tension", "amused, a little nervous underneath"], // 13e (and the tenth film's own idea)
@@ -61,7 +66,7 @@ test("a light line: dry and tired, at most a faint half-smile at one corner, gon
   for (const [tone, feel] of LIGHT) {
     const f = feelingOf({ feel, tone });
     assert.equal(f.smile, true, `${tone} / ${feel}`);
-    const face = horrorFace({ name: "JAMAL", feel: f, eyes: "VALENTINA", tone, line: "She hasn't moved an inch in three hours, I timed her on my break.", env: ON });
+    const face = horrorFace({ name: "JAMAL", feel: f, eyes: "VALENTINA", tone, line: "She hasn't moved an inch in three hours, I timed her on my break.", env: LIGHT_ON });
     assert.ok(face.includes("half-smile at one corner") && face.includes("lips together") && face.includes("gone again by the last word"), face);
     for (const b of BAD) assert.ok(!face.includes(b), `${b}: ${face}`);
     // …and its delivery never jokes
@@ -69,20 +74,38 @@ test("a light line: dry and tired, at most a faint half-smile at one corner, gon
     assert.ok(!/jok|teas|laugh|amused|playful|warm/i.test(said), said);
   }
   // the words whole — "gone again by the last word" follows the half-smile, never the eyes' target (the repair)
-  assert.equal(horrorFace({ name: "JAMAL", feel: feelingOf({ tone: LIGHT[0][0], feel: LIGHT[0][1] }), eyes: "VALENTINA", tone: LIGHT[0][0], line: "Hold the fort, I'll be two minutes.", env: ON }),
+  assert.equal(horrorFace({ name: "JAMAL", feel: feelingOf({ tone: LIGHT[0][0], feel: LIGHT[0][1] }), eyes: "VALENTINA", tone: LIGHT[0][0], line: "Hold the fort, I'll be two minutes.", env: LIGHT_ON }),
     "JAMAL's face is UNDERPLAYED (a little nervous underneath). JAMAL says it dry and tired — the words are light, the face is not: at most a faint half-smile at one corner of the mouth, gone again by the last word; the lips together, the eyes serious and on VALENTINA.");
   // the tenth film's shot 2 — a SIGHTING, where he beamed: held, never offered a half-smile (the repair — `held`), its eyes on the one they see
-  assert.equal(horrorFace({ name: "JAMAL", feel: feelingOf({ tone: LIGHT[0][0], feel: LIGHT[0][1] }), eyes: "her in the bed", tone: LIGHT[0][0], line: "I swear she hasn't blinked once since I checked on her an hour ago.", held: true, env: ON }),
+  assert.equal(horrorFace({ name: "JAMAL", feel: feelingOf({ tone: LIGHT[0][0], feel: LIGHT[0][1] }), eyes: "her in the bed", tone: LIGHT[0][0], line: "I swear she hasn't blinked once since I checked on her an hour ago.", held: true, env: LIGHT_ON }),
     "JAMAL's face is UNDERPLAYED (a little nervous underneath). The brows stay drawn together, the eyes steady on her in the bed, never blank; the lips close between the sentences — a blink, a swallow — and the corners of the mouth stay level.");
   // A WARM LINE IS NOT A LIGHT ONE (the repair — the viewer's review: "You're okay. I've got you, you're safe now." was said dry and tired):
   // tender, fond, relieved keep the words before — no horrorFace, the tone as written
   for (const [tone, feel] of [["tender, relieved", "relief flooding in"], ["fond, nostalgic", "warm, calm"]] as Array<[string, string]>) {
     const w = feelingOf({ tone, feel });
     assert.equal(w.smile, true, tone);
-    assert.equal(horrorLight(w, tone), false, tone);
-    assert.equal(horrorFace({ name: "VALENTINA", feel: w, eyes: "JAMAL", tone, line: "You're okay. I've got you, you're safe now.", env: ON }), "", tone);
+    assert.equal(horrorLight(w, tone, LIGHT_ON), false, tone);
+    assert.equal(horrorFace({ name: "VALENTINA", feel: w, eyes: "JAMAL", tone, line: "You're okay. I've got you, you're safe now.", env: LIGHT_ON }), "", tone);
   }
-  for (const [tone, feel] of LIGHT) assert.equal(horrorLight(feelingOf({ tone, feel }), tone), true, tone);
+  for (const [tone, feel] of LIGHT) assert.equal(horrorLight(feelingOf({ tone, feel }), tone, LIGHT_ON), true, tone);
+});
+
+test("the new default (overfit audit §2.2 — the owner, 2026-12-06: 'There can be grins in horror movies homie'): a joking horror line keeps its tone and the ordinary face", () => {
+  // ACTED_HORROR_LIGHT unset (or anything but "on"): no line is light — no "dry and tired", no horrorFace for a line the writer let smile
+  for (const env of [{}, { ACTED_HORROR_LIGHT: "off" }, { ACTED_HORROR_LIGHT: "yes" }] as Array<Record<string, string>>) {
+    for (const [tone, feel] of LIGHT) {
+      const f = feelingOf({ feel, tone });
+      assert.equal(horrorLight(f, tone, env), false, `${JSON.stringify(env)} ${tone}`);
+      assert.equal(horrorFace({ name: "JAMAL", feel: f, eyes: "VALENTINA", tone, line: "Hold the fort, I'll be two minutes.", env }), "", tone);
+    }
+  }
+  assert.equal(horrorLight(feelingOf({ tone: LIGHT[0][0], feel: LIGHT[0][1] }), LIGHT[0][0], { ACTED_HORROR_LIGHT: " ON " }), true, "on, read loosely");
+  // …so the clip's old words carry it: "a small smile at most", and its voice keeps the writer's tone (horrorTone is never asked)
+  const f = feelingOf({ tone: LIGHT[0][0], feel: LIGHT[0][1] });
+  assert.ok(heldClip("JAMAL", f, { noSmileSaid: false }).includes("a small smile at most"));
+  assert.equal(deliverLine(LIGHT[0][0]), "Deliver it light, joking to break tension — that emotion in the VOICE, never flat or monotone.");
+  // frightened and held lines keep their held face whatever the switch says
+  for (const [tone, feel] of HELD) assert.ok(horrorFace({ name: "JAMAL", feel: feelingOf({ feel, tone }), eyes: "the note", tone, line: "It says stop checking the corner.", env: ON }).includes("the corners of the mouth stay level."), tone);
 });
 
 test("a frightened or held line: brows drawn, eyes steady, a blink, a swallow, the mouth level — never the 'uh-oh' (eyes wider, corners down)", () => {
@@ -95,8 +118,12 @@ test("a frightened or held line: brows drawn, eyes steady, a blink, a swallow, t
   }
   assert.ok(horrorFace({ name: "JAMAL", feel: feelingOf({ tone: HELD[0][0], feel: HELD[0][1] }), eyes: "the note", tone: HELD[0][0], line: "It says stop checking the corner.", env: ON }).includes("the eyes steady on the note, the fear held in them, never blank;"));
   // the clip's face beside it keeps "Nobody smiles at any moment." (who does not smile) and nothing else
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was
+  //  "Nobody smiles at any moment." for "hushed, unsettled" too — a spoken horror line whose tone is not afraid follows its tone:
+  //  "Both faces fit this moment." A frightened tone keeps "Nobody smiles at any moment.")
   const said = faceNote({ horror: true, tone: "hushed, unsettled", visual: "Jamal lowers the note.", speaker: "JAMAL", other: "VALENTINA" });
-  assert.equal(faceBeside(said), "Nobody smiles at any moment.");
+  assert.equal(faceBeside(said), "Both faces fit this moment.");
+  assert.equal(faceBeside(faceNote({ horror: true, tone: "hushed, frightened", visual: "Jamal lowers the note.", speaker: "JAMAL", other: "VALENTINA" })), "Nobody smiles at any moment.");
 });
 
 test("left as before: the switch off, a loud line (its tone or a '!'), no name — and every old piece unchanged", () => {
@@ -109,7 +136,9 @@ test("left as before: the switch off, a loud line (its tone or a '!'), no name �
   // the words the switch off says (the HEAD strings — grin.md's probe of af48be1a)
   assert.equal(heldClip("JAMAL", f, { noSmileSaid: false }), "JAMAL's face is UNDERPLAYED (amused, a little nervous underneath): in the eyes and the set of the mouth — a small smile at most, never blank.");
   const dread = feelingOf({ tone: "hushed, unsettled", feel: "cold dread creeping in" });
-  assert.equal(`${heldClip("JAMAL", dread, { noSmileSaid: true })} ${noGrinFor({ on: true, speaker: "JAMAL", smile: false, horror: true })}`, "JAMAL's face is UNDERPLAYED (cold dread creeping in): the eyes a little wider — never a gaping mouth, a gasp or a scream face. No smirk and no nervous laugh: the corners of the mouth stay down the whole shot, even on the last word.");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.6; it was noGrinFor without
+  //  `afraid`: NO_GRIN went on every horror line that may not smile — now a horror film's FRIGHTENED line, as this dread is)
+  assert.equal(`${heldClip("JAMAL", dread, { noSmileSaid: true })} ${noGrinFor({ on: true, speaker: "JAMAL", smile: false, horror: true, afraid: true })}`, "JAMAL's face is UNDERPLAYED (cold dread creeping in): the eyes a little wider — never a gaping mouth, a gasp or a scream face. No smirk and no nervous laugh: the corners of the mouth stay down the whole shot, even on the last word.");
   assert.ok(NO_GRIN.includes("nervous laugh"));
   assert.equal(deliverLine("light, joking to break tension"), "Deliver it light, joking to break tension — that emotion in the VOICE, never flat or monotone.");
   // smilesIn: the script's own smile is left to it (the wrapper does not ask horrorFace then)
@@ -186,7 +215,8 @@ test("a light horror line's whole clip still fits Kling's 2,500 (the tenth film'
   const line = "I swear she hasn't blinked once since I checked on her an hour ago.";
   const visual = "Through the open door, Valentina and Jamal both see the old patient in bed nine facing the dark corner, unmoving.";
   const f = feelingOf({ tone: LIGHT[0][0], feel: LIGHT[0][1] });
-  const face = horrorFace({ name: "JAMAL", feel: f, eyes: "her in the bed", tone: LIGHT[0][0], line, held: true, env: ON });
+  const face = horrorFace({ name: "JAMAL", feel: f, eyes: "her in the bed", tone: LIGHT[0][0], line, held: true, env: LIGHT_ON });
+  assert.ok(face.length > 0, "(§2.2 — round 13's held light face, measured with ACTED_HORROR_LIGHT=on)");
   const talk = drawnTalk({ speaker: "JAMAL", side: "right", other: "VALENTINA", otherSide: "left", line, deliver: `${deliverLine(horrorTone(LIGHT[0][0]))} ${face}`, listen: "eyes on her" });
   const rules = clipRules({ cartoon: false, sing: false, horror: true });
   let play = stagedRules(rules, { staging: "apart", event: visual, others: [], sighted: true, sight: "the old patient in bed nine", hold: true });
