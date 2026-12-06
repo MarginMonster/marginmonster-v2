@@ -53,7 +53,16 @@ export type FalVideoOpts = {
    *  words, from a still with the door open, the engine never finished "zips the tent door shut" — the owner's tent
    *  films. Sent only when given, and to no other engine. */
   endImage?: string;
+  /** OUR ACTORS AS KLING ELEMENTS (2026-12-06 — take-elements.ts): each stock actor in an acted take, as fal's Omni REFERENCE
+   *  endpoint takes them — the frontal picture, 1–3 more angles, and the Kling voice bound to them when one was made — named
+   *  in the prompt @Element1, @Element2… (at most three with a first frame: Kling 3.0 Omni's own limit). Read by that
+   *  endpoint only; given them, it is also sent the take's end frame and the still's own frame, square included. Without
+   *  them every body below is exactly what it was. */
+  elements?: FalElement[];
 };
+/** One element, as fal's schema (KlingV3ComboElementInput, read 2026-12-05) has it: `frontal_image_url`,
+ *  `reference_image_urls` ("1-3 images supported. At least one image is required"), `voice_id` (from create-voice). */
+export type FalElement = { frontalImage: string; referenceImages: string[]; voiceId?: string };
 
 /** What every motion clip is told NOT to do when its caller names nothing more specific. */
 export const DEFAULT_NEGATIVE_PROMPT =
@@ -155,6 +164,24 @@ export function falVideoBody(model: string, opts: FalVideoOpts): Record<string, 
       // THE OMNI REFERENCE ENDPOINT (fal's schema, read 2026-11-24): the first frame is `start_image_url`
       // (not `image_url`), the reference pictures are `image_urls` (at most four), and — having no single
       // seed to take its shape from — it is told the frame.
+      // OUR ACTORS AS ELEMENTS (2026-12-06 — take-elements.ts; FalVideoOpts.elements): an acted take asked here with its
+      // actors is the take as today's image-to-video asks it — the still, the frame it ENDS on (S12: a shut door stays shut;
+      // fal's schema has end_image_url here too), sound, the length — plus the actors, and the still's own frame, square
+      // included (the schema's enum is 16:9 | 9:16 | 1:1, its default 16:9). The thirteenth film's shot 6 on the bench: her
+      // face held through the take (Facenet 0.39–0.45 against 0.70–0.76 today), the costume held, the line said word for word.
+      // No elements: the body below, exactly as before.
+      const els = (opts.elements || []).filter((e) => !!e && !!e.frontalImage && (e.referenceImages || []).some(Boolean)).slice(0, 3);
+      if (els.length) {
+        return {
+          prompt: opts.prompt,
+          start_image_url: opts.startImage,
+          ...(opts.endImage ? { end_image_url: opts.endImage } : {}),
+          elements: els.map((e) => ({ frontal_image_url: e.frontalImage, reference_image_urls: e.referenceImages.filter(Boolean).slice(0, 3), ...(e.voiceId ? { voice_id: e.voiceId } : {}) })),
+          duration: String(klingThreeSeconds(opts.durationSec)),
+          generate_audio: opts.generateAudio === true,
+          aspect_ratio: opts.aspect === "16:9" || opts.aspect === "1:1" ? opts.aspect : "9:16",
+        };
+      }
       const refs = (opts.referenceImages || []).filter(Boolean).slice(0, 4);
       return {
         prompt: opts.prompt,
