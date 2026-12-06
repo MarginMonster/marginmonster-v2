@@ -150,8 +150,11 @@ test("the making: a take's own roll without the found footage — and the queue 
 
 test("grain and distortion: a horror Short is finished like phone night footage; other rooms and SHORT_GRAIN=off untouched", async () => {
   const { shortGrain } = await import("../app/lib/film-shorts.ts");
-  const g = shortGrain("horror", {});
+  const g = shortGrain("horror", "", {});
   for (const f of ["noise=", "chromashift=", "gblur=", "vignette="]) assert.ok(g.includes(f), f);
-  assert.equal(shortGrain("comedy", {}), "");
-  assert.equal(shortGrain("horror", { SHORT_GRAIN: "off" }), "");
+  assert.equal(shortGrain("comedy", "", {}), "");
+  assert.equal(shortGrain("horror", "", { SHORT_GRAIN: "off" }), "");
+  // (the grain follows the IDEA — the owner: "Why would every single one get the same grain")
+  assert.equal(shortGrain("horror", "a cinematic tripod shot of a figure in the hallway", {}), "", "a clean picture asked: no grain");
+  assert.ok(shortGrain("comedy", "caught on a security cam: the dog steals the cake", {}).includes("noise="), "footage asked in any room: grain");
 });

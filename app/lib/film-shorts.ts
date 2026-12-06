@@ -57,8 +57,16 @@ export const SHORT_LOOKS: Readonly<Record<string, { look: string; camera: string
 export const SHORT_GRAIN: Readonly<Record<string, string>> = {
   horror: "noise=alls=34:allf=t+u,chromashift=cbh=3:crh=-3,gblur=sigma=0.7,eq=contrast=1.12:brightness=-0.04:saturation=0.8,vignette=PI/4",
 };
-export const shortGrain = (room: string, env: Record<string, string | undefined> = process.env): string =>
-  (env.SHORT_GRAIN || "").trim().toLowerCase() === "off" ? "" : SHORT_GRAIN[room] || "";
+// (…and then: "Why would every single one get the same grain" — so the grain follows the IDEA: an idea that asks for a clean or
+//  cinematic picture gets none; an idea that asks for footage (a phone, a camcorder, a security camera, VHS) gets it in any room;
+//  a horror idea that names no camera gets it, because its fallback IS phone footage.)
+const CLEAN_PICTURE = /\b(?:cinematic|tripod|drone|steadicam|35\s?mm|film camera|4k|studio|crisp|clean|polished|daylight)\b/i;
+const FOOTAGE_PICTURE = /\b(?:grain\w*|vhs|camcorder|found footage|security cam\w*|cctv|night vision|old (?:tape|video)|bodycam|body cam|dashcam|doorbell cam\w*|phone (?:video|footage|camera))\b/i;
+export const shortGrain = (room: string, idea = "", env: Record<string, string | undefined> = process.env): string => {
+  if ((env.SHORT_GRAIN || "").trim().toLowerCase() === "off" || CLEAN_PICTURE.test(idea)) return "";
+  if (FOOTAGE_PICTURE.test(idea)) return SHORT_GRAIN.horror;
+  return SHORT_GRAIN[room] || "";
+};
 /** The rooms that have a Short — every genre room. */
 export const SHORT_ROOMS: readonly string[] = Object.keys(SHORT_LOOKS);
 

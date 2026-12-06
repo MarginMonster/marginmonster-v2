@@ -74,7 +74,7 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
   const outName = `short-${stamp()}.mp4`;
   const outPath = path.join(dir, outName);
   // (a horror Short gets its grain and distortion here — film-shorts.ts → shortGrain; a pass that fails keeps the clean copy)
-  const grain = shortGrain(o.room);
+  const grain = shortGrain(o.room, o.idea);
   let grained = false;
   if (grain) {
     try {
