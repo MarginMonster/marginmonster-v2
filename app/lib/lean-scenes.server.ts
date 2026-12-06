@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, leanAllowed, leanCalls, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds,
+  LEAN_ENGINES, aspectOfSize, leanAllowed, leanCalls, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
@@ -195,7 +195,10 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
 
   // 2) THE VOICES (Kling 4 only — Flash takes none): each stock actor's Kling voice, made once
   const voices: Record<string, string> = {};
-  if (engine.voices) {
+  // (LEAN_STOCK_VOICES — lean-scenes.ts → leanStockVoices: "kling", the default, binds none — Kling's own voice for a stock
+  //  actor; the owner 2026-12-06: "Klings own voices sound better honestly". A voice the maker chose never reaches this path:
+  //  leanCastOf sends that film to today's engine, which re-voices every line in it.)
+  if (engine.voices && leanStockVoices() === "clone") {
     const ids = [...new Set(calls.flatMap((c) => c.elements.filter((e) => c.voiced.includes(e.name)).map((e) => e.id)))];
     for (const id of ids) voices[id] = await deps.voiceFor(id).catch(() => "");
     const none = ids.filter((id) => !voices[id]);

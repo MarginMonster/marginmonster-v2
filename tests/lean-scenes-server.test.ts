@@ -9,6 +9,9 @@ import { fileURLToPath } from "node:url";
 import { callKey, leanFilm, leanKeptOf, leanRefusal, type LeanDeps, type LeanFilmIn, type LeanFinishIn } from "../app/lib/lean-scenes.server.ts";
 import { enginePlaceWheres, placeKeyOf, placePrint } from "../app/lib/film-seeds.ts";
 import type { LeanScriptShot } from "../app/lib/lean-scenes.ts";
+// (these tests make the lean film with each stock actor's Kling CLONE bound — LEAN_STOCK_VOICES=clone; the default, Kling's own
+//  voice with none bound, is pinned in tests/lean-stock-voices.test.ts)
+process.env.LEAN_STOCK_VOICES = "clone";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TWELFTH = JSON.parse(fs.readFileSync(path.join(here, "fixtures", "twelfth-script.json"), "utf8")) as LeanScriptShot[];

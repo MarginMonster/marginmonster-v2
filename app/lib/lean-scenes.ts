@@ -33,6 +33,16 @@ export function leanMode(env: Env = process.env): LeanMode {
   const v = String(env.ACTED_LEAN ?? "").trim().toLowerCase();
   return v === "off" ? "off" : v === "on" ? "on" : "admin";
 }
+/** A STOCK ACTOR'S VOICE on the lean engine (2026-12-06). The owner, hearing the same two lines with OMAR's bound clone and
+ *  with Kling's own voices: "Klings own voices sound better honestly" — the clones copy their sample's reading, and some were
+ *  read flat (OMAR's spans 4 semitones). His worry — "cartoon characters or uniquely casted voices that have lisp or desired
+ *  sound that customer is trying to replicate" — never reaches this path: a voice the maker chose, a cartoon or a creature
+ *  sends the film to today's engine (leanCastOf), which re-voices every line in that voice.
+ *  LEAN_STOCK_VOICES: "clone" — bind each stock actor's Kling clone (as before); anything else (unset included) — "kling":
+ *  no voice is bound, Kling voices each actor from their picture. */
+export function leanStockVoices(env: Env = process.env): "kling" | "clone" {
+  return String(env.LEAN_STOCK_VOICES ?? "").trim().toLowerCase() === "clone" ? "clone" : "kling";
+}
 /** Whether this film may be made lean, by the switch and who started it. */
 export const leanAllowed = (mode: LeanMode, startedByAdmin: boolean): boolean => mode === "on" || (mode === "admin" && startedByAdmin);
 
