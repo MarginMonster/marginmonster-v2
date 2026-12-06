@@ -918,7 +918,14 @@ async function trimTrailingSilence(inPath: string, opts: { chained?: boolean; la
       const d = ffprobeDuration(result);
       const held = result.replace(/\.mp4$/i, "-hold.mp4");
       const h = holdEnd.toFixed(2);
-      const fc = `[0:v]tpad=stop_mode=clone:stop_duration=${h}[v];[0:a]afade=t=out:st=${Math.max(0, d - 0.12).toFixed(2)}:d=0.12,apad=pad_dur=${h}[a]`;
+      // (ROUND 16 · THE END FADES, ACTED_END_FADE on unless "off": "Fluent by Monday" (2026-12-06) ended on a frozen frame and
+      //  a hard cut to silence. The picture now goes to black over the held beat — starting while the take still moves — and
+      //  its sound fades with it. The owner: "get videos buttoned up".)
+      const fade = (process.env.ACTED_END_FADE || "").trim().toLowerCase() !== "off";
+      const endFadeAt = Math.max(0, d - 0.4).toFixed(2), endFadeLong = (holdEnd + 0.4).toFixed(2);
+      const fc = fade
+        ? `[0:v]tpad=stop_mode=clone:stop_duration=${h},fade=t=out:st=${endFadeAt}:d=${endFadeLong}[v];[0:a]afade=t=out:st=${endFadeAt}:d=${endFadeLong},apad=pad_dur=${h}[a]`
+        : `[0:v]tpad=stop_mode=clone:stop_duration=${h}[v];[0:a]afade=t=out:st=${Math.max(0, d - 0.12).toFixed(2)}:d=0.12,apad=pad_dur=${h}[a]`;
       const r = await runFfmpeg(["-y", "-i", result, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", ...ENC, held]);
       if (r.status === 0 && usable(held) && ffprobeDuration(held) > d + 0.1) result = held;
     } catch { /* the film just ends where the take does */ }
@@ -5612,6 +5619,11 @@ export async function generateTestMovie(opts: {
     // (…and A BEAT is as long as the script's beats were settled at — beatSeconds, above: a 3-second insert, a 12-second
     //  hold, and never more between them than that many ordinary shots. Settled by the SCRIPT, so a beat whose picture did
     //  not come is still that long: the film is never longer than its slider said.)
+    // ROUND 16 · SHORT DEEDS (ACTED_SHORT_DEEDS, on unless "off"): a SILENT deed filmed on its own ("Mei closes the phrasebook in
+    //  Omar's hands") was asked for its padded beat — 8 s in "Fluent by Monday" (2026-12-06), and Kling filled it with a 6-second
+    //  push into an eye, a page turned to cloud and a snap nobody saw. A wordless deed reads in a few seconds or not at all, so its
+    //  take is asked for at most 4 s (HANDOFF/plans/SCENE-TAKES-DESIGN.md H10). The owner: "get videos buttoned up".
+    if ((process.env.ACTED_SHORT_DEEDS || "").trim().toLowerCase() !== "off" && photoCuts && silent && !!cutDeed && (beatSecs[i] || 0) > 4) { console.log(`[testmovie] shot ${i + 1}: a silent deed — 4 s, not ${beatSecs[i]} (ACTED_SHORT_DEEDS)`); beatSecs[i] = 4; }
     const beatTake = beatsOn && silent && !lastReveal ? beatSecs[i] || 0 : 0;
     if (beatTake) console.log(`[testmovie] shot ${i + 1}: ${beat || "a beat without its picture"} — ${beatTake} s`);
     const clipSecs = beatTake || (silent ? SILENT_SHOT_SECONDS : heard ? heardSeconds(line) : clipSecondsFor(line));
