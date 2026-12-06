@@ -10,6 +10,16 @@ export const BENCH_ENDPOINTS: readonly string[] = [
   "fal-ai/kling-video/create-voice",
 ];
 
+/** …and KLING 4 (2026-12-06 — the lean scene engine, lean-scenes.ts): a whole scene as one call, tried by hand first —
+ *  `kling/v4/reference-to-video` (multi_prompt, elements with voice_id, 1080p, $0.235 a second) and its Flash (one prompt,
+ *  no voices, 720p, $0.094). A list of its own beside the pinned one above; the bench takes either (benchEndpointOk). */
+export const BENCH_KLING4_ENDPOINTS: readonly string[] = [
+  "kling/v4/reference-to-video",
+  "kling/v4/flash/reference-to-video",
+];
+/** Is this one of the bench's endpoints? */
+export const benchEndpointOk = (endpoint: string): boolean => BENCH_ENDPOINTS.includes(endpoint) || BENCH_KLING4_ENDPOINTS.includes(endpoint);
+
 /** Requests one server process will make before it refuses (a runaway loop costs at most this many takes). */
 export const BENCH_MAX_SUBMITS = 40;
 

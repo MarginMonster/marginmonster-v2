@@ -1142,6 +1142,9 @@ export async function generateTestMovie(opts: {
   dialogueEngine?: "veo" | "kling3";
   /** A cheaper engine ON TRIAL (an operator's film only — fal-video-body.ts → TRIAL_DIALOGUE_ENGINES); "" = none. */
   trialEngine?: string;
+  /** THE ENGINE STEP'S PICK (film-engine-choice.ts): "kling4" / "kling4flash" — the lean path (lean-scenes.server.ts); any
+   *  other — this engine. Unset: ACTED_LEAN decides. */
+  filmEngine?: string;
   /** Output aspect ratio: "9:16" vertical (Shorts/TikTok, default), "16:9" landscape
    *  (YouTube/TV/film — horizontal room for groups + cinematic blocking), or "1:1". */
   aspect?: "9:16" | "16:9" | "1:1";
@@ -1269,6 +1272,11 @@ export async function generateTestMovie(opts: {
   // (every take of this film is asked inside it: the three pinned take calls below reach this wrapper under the module
   //  function's name, as the shot's trims and fits reach theirs — and so will any take added beside them)
   const dialogueClip: typeof dialogueClipOf = (...a) => withTakeCast(takeCast, () => dialogueClipOf(...a));
+  // THE LEAN SCENE ENGINE (2026-12-06 — lean-scenes.ts, lean-scenes.server.ts; ACTED_LEAN: "admin" by default, "on", "off"). The
+  // owner, of bench clips made as ONE Kling call per scene: "Fix our shit. Run it through Kling 4." A photographed acted film of
+  // stock and invented people is made as one Kling 4 call per scene from the board's place pictures, and returns here; anything
+  // else, or anything that goes wrong in it (logged), and the film is made below exactly as today.
+  { const lean = await (await import("./lean-scenes.server")).leanFilm({ shopId: opts.shopId, jobId, section: opts.section, topic: opts.topic, template: tmpl, treatment, cast: castActors.map((c) => ({ ...c, ownVoice: voiceIsTheirs(c.voiceId) })), posterCast: opts.cast, photoreal: !drawn && !cartoon && !sing, engine: dialogueEngine, chosen: opts.filmEngine, aspect, captions: opts.captions, series: opts.series, seedsOnly: opts.seedsOnly, resume, ckpt }); if (lean) return lean; }
   // THE FILM'S PEOPLE, BY NAME — never its thing (the monster row's review, 2026-11-25): a drawn threat posted as a cast
   // entry named "the woman in the lake" made heardIn read "the", "in", "woman" and "lake" as people's names, and "a voice
   // calls their names softly from the water" came out SEEN. Every list of names the staging reads is the people's.

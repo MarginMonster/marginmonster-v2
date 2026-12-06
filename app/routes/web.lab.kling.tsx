@@ -4,7 +4,7 @@
  * film page's admin-only readCastStill: nothing here is shown to a customer, nothing is saved, and every other account
  * gets a 404.
  *
- *   POST intent=submit  endpoint=<one of BENCH_ENDPOINTS>  input=<JSON body for that endpoint>   → { ok, id }
+ *   POST intent=submit  endpoint=<one of BENCH_ENDPOINTS or BENCH_KLING4_ENDPOINTS>  input=<JSON body for that endpoint>   → { ok, id }
  *   POST intent=result  endpoint=…  id=<request id>                                              → { ok, status, result? }
  *
  * Every picture, clip or sound the body names must be OUR file: a path under /renders/, /kits/, /avatars/, /voices/ or /cast-elements/ (made into a
@@ -15,7 +15,7 @@ import type { ActionFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { isAdminEmail } from "../lib/admin.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
-import { benchBody, BENCH_ENDPOINTS, BENCH_MAX_SUBMITS } from "../lib/kling-bench";
+import { benchBody, benchEndpointOk, BENCH_ENDPOINTS, BENCH_KLING4_ENDPOINTS, BENCH_MAX_SUBMITS } from "../lib/kling-bench";
 
 let submits = 0;
 
@@ -29,7 +29,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await request.formData();
   const intent = String(form.get("intent") || "").trim();
   const endpoint = String(form.get("endpoint") || "").trim();
-  if (!BENCH_ENDPOINTS.includes(endpoint)) return json({ error: `endpoint must be one of ${BENCH_ENDPOINTS.join(", ")}` }, { status: 400 });
+  if (!benchEndpointOk(endpoint)) return json({ error: `endpoint must be one of ${[...BENCH_ENDPOINTS, ...BENCH_KLING4_ENDPOINTS].join(", ")}` }, { status: 400 });
   const auth = { Authorization: `Key ${key}` };
 
   if (intent === "submit") {

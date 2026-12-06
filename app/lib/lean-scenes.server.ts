@@ -1,0 +1,421 @@
+/* THE LEAN SCENE ENGINE — the server part (2026-12-06; the pure rules are lean-scenes.ts — read its header first).
+ *
+ * generateTestMovie (film-dialogue.server.ts) asks leanFilm FIRST, once its script and cast are settled. leanFilm answers the
+ * piece's id — the film was made here — or null: nothing was made, and the film is made exactly as today, below it.
+ *
+ * WHEN IT RUNS. ACTED_LEAN "off": never (nothing is read, asked or written). Otherwise: a photographed acted film (not a
+ * drawn, cartoon or sung one) on the Kling engine (not Veo, not an engine on trial), not a board's seed job, not a film
+ * today's engine has already begun (its clips are checkpointed), whose whole cast is our stock actors or people the story
+ * invented (lean-scenes.ts → leanCastOf) — and EITHER the maker picked a Kling 4 engine on the page (film-engine-choice.ts:
+ * the page offers it only to whom FILM_ENGINE_CHOICE allows), OR nobody picked and ACTED_LEAN allows it ("on": every film;
+ * "admin", the default: a film whose shop belongs to an ADMIN_EMAILS account). A pick of Kling 3, Veo or an engine on trial
+ * is today's engine.
+ *
+ * HOW A FILM IS MADE:
+ *   1. THE PLACE PICTURES. Each place's picture is the BOARD's (the film's checkpointed masters — ckMasters — or its
+ *      one-person picture, ckSoloMasters), unless the place's words changed since the board drew it (film-seeds.ts →
+ *      placePrint). A place with none is drawn once (film-dialogue.server.ts → renderSceneFrame, the storyboard's own
+ *      picture, from the place's first shot and the faces of our actors there) and kept (ckLean.places).
+ *   2. THE CALLS (lean-scenes.ts → leanCalls): one per scene, split past the engine's longest call.
+ *   3. EACH CALL on fal (kling/v4/reference-to-video, or its Flash): the place picture as the first frame, the stock actors as
+ *      elements — their element pictures (public/cast-elements/<id>/) and, on Kling 4, their Kling voice (take-elements.server.ts
+ *      → klingVoiceFor: made once by fal's create-voice; fal's Kling 4 schema names that same endpoint for its voice_id) — the
+ *      shots, 1080p. Three in flight at once. Each request id is checkpointed the moment it is bought (ckLean.calls), so a
+ *      restart waits on it again instead of buying it twice; each clip is checkpointed when it is on disk.
+ *   4. ONE CALL FAILS (refused, failed, timed out, a clip that does not download) → the WHOLE film is made today's way at once
+ *      (the calls still in flight are not waited on): logged, written down (ckLean.failed — a restart never tries lean again)
+ *      and null. Nothing is re-voiced, trimmed or sped up.
+ *   5. THE FILM: the clips joined in order with straight cuts (assembleTestMovie — the acted film's own join), levelled
+ *      (film-loudness.server.ts → levelFilm), a short fade at the very end (the last clip's last 0.6 s, picture and sound),
+ *      the maker's captions if asked, the poster, and the piece written as an acted film is (kind "testmovie", its template,
+ *      shots, poster, series record) — with `lean` in its meta: the engine, each call's request id, shots and seconds. */
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {
+  LEAN_ENGINES, aspectOfSize, leanAllowed, leanCalls, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds,
+  type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanScriptShot,
+} from "./lean-scenes.ts";
+import { ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
+import { placePrint, seedPrintsOf } from "./film-seeds.ts";
+
+type Env = Record<string, string | undefined>;
+type Ckpt = (patch: Record<string, unknown>) => Promise<void>;
+type FilmAspect = "9:16" | "16:9" | "1:1";
+
+/** What generateTestMovie hands over — everything a lean film is made from. */
+export type LeanFilmIn = {
+  shopId: string;
+  jobId?: string;
+  section?: string;
+  topic?: string;
+  template: { key: string; name: string; sceneHint?: string };
+  treatment: { title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string };
+  /** the film's cast as the engine settled it (castActors), each with ownVoice: a voice the maker chose */
+  cast: ReadonlyArray<NonNullable<LeanCastIn> & { voiceId?: string | null; look?: string | null }>;
+  /** the cast as the maker posted it — billed on the poster */
+  posterCast?: ReadonlyArray<{ name?: string | null; faceUrl?: string | null }> | null;
+  photoreal: boolean;
+  /** the film's engine as today's path names it: "kling3", "veo", "trial:<key>" */
+  engine: string;
+  /** what the maker picked on the page (film-engine-choice.ts), "" for nothing */
+  chosen?: string | null;
+  aspect: FilmAspect;
+  captions?: string;
+  series?: { id: string; title: string; episode: number } | null;
+  seedsOnly?: boolean;
+  resume: { ckMasters?: string; ckSeedPrints?: string; ckClips?: string[] };
+  ckpt: Ckpt;
+};
+
+/** What a lean film keeps on its job's row (ckLean), so a restart picks it up and never buys a call twice. */
+export type LeanKept = { engine?: string; places: Record<string, string>; calls: Record<string, { rid?: string; clip?: string }>; failed?: string };
+export const leanKeptOf = (raw: unknown): LeanKept => {
+  let v: unknown = raw;
+  if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = null; } }
+  const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const places: Record<string, string> = {};
+  for (const [k, u] of Object.entries((r.places && typeof r.places === "object" ? r.places : {}) as Record<string, unknown>)) if (typeof u === "string" && u) places[k] = u;
+  const calls: LeanKept["calls"] = {};
+  for (const [k, c] of Object.entries((r.calls && typeof r.calls === "object" ? r.calls : {}) as Record<string, unknown>)) {
+    const x = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
+    calls[k] = { ...(typeof x.rid === "string" && x.rid ? { rid: x.rid } : {}), ...(typeof x.clip === "string" && x.clip ? { clip: x.clip } : {}) };
+  }
+  return { ...(typeof r.engine === "string" ? { engine: r.engine } : {}), places, calls, ...(typeof r.failed === "string" && r.failed ? { failed: r.failed } : {}) };
+};
+
+/** A call's place in ckLean: its scene and part ("3.0") — the same for the same script after a restart. */
+export const callKey = (c: Pick<LeanCall, "scene" | "part">): string => `${c.scene}.${c.part}`;
+
+export type LeanDeps = {
+  env: () => Env;
+  base: () => string;
+  falEnabled: () => boolean;
+  /** the shop's account is on ADMIN_EMAILS */
+  isAdminShop: (shopId: string) => Promise<boolean>;
+  /** a key of the job's own row (ckSoloMasters, ckLean) */
+  kept: (jobId: string | undefined, key: string) => Promise<string | undefined>;
+  voiceFor: (id: string) => Promise<string>;
+  /** a /renders picture's width and height ([0, 0] when it cannot be read) */
+  sizeOf: (url: string) => Promise<[number, number]>;
+  drawPlace: (o: { visual: string; sceneHint: string; faces: string[]; names: string[]; aspect: FilmAspect }) => Promise<string | null>;
+  submit: (model: string, body: Record<string, unknown>) => Promise<string>;
+  poll: (model: string, requestId: string, maxMs: number) => Promise<string>;
+  /** the clip at `url`, downloaded into the render folder — its local path */
+  fetchClip: (url: string, tag: string) => Promise<string>;
+  onDisk: (localPath: string) => boolean;
+  finish: (o: LeanFinishIn) => Promise<string>;
+  log: (line: string) => void;
+};
+/** How long one call is waited on: a 30-second Kling 4 call took ~6½ minutes on the bench; fal's queue adds its own. */
+export const LEAN_WAIT_MS = 30 * 60_000;
+/** Calls in flight at once. */
+export const LEAN_PARALLEL = 3;
+
+const why = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 300);
+const parse = (s: string | undefined | null): Record<string, unknown> => { try { const v = JSON.parse(String(s || "")); return v && typeof v === "object" ? (v as Record<string, unknown>) : {}; } catch { return {}; } };
+const absOf = (base: string, u: string): string => (/^https?:\/\//.test(u) ? u : `${base}${u.startsWith("/") ? "" : "/"}${u}`);
+
+/** THE LEAN FILM, or null — "make it today's way". Never throws: anything that goes wrong is logged and is a null. */
+export async function leanFilm(o: LeanFilmIn, deps: LeanDeps = liveDeps): Promise<string | null> {
+  let mode: ReturnType<typeof leanMode>;
+  try { mode = leanMode(deps.env()); } catch { return null; }
+  if (mode === "off") return null;
+  try { return await leanFilmRun(o, mode, deps); }
+  catch (e) {
+    deps.log(`[lean] not made lean — made today's way: ${why(e)}`);
+    try { await o.ckpt({ ckLean: JSON.stringify({ ...leanKeptOf(await deps.kept(o.jobId, "ckLean")), failed: why(e).slice(0, 200) }) }); } catch { /* the record is only a record */ }
+    return null;
+  }
+}
+
+/** Why this film is not one for the lean path ("" — it is), before anything is read or asked. */
+export function leanRefusal(o: Pick<LeanFilmIn, "seedsOnly" | "photoreal" | "engine" | "resume" | "chosen">): string {
+  if (o.seedsOnly) return "a board's seed job";
+  if (o.chosen && !leanEngineOf(o.chosen)) return `the maker picked ${o.chosen}`;
+  if (!o.photoreal) return "not a photographed film (drawn, cartoon or sung)";
+  if (o.engine !== "kling3") return `its engine is ${o.engine}`;
+  if (o.resume.ckClips?.length) return "today's engine has already begun it";
+  return "";
+}
+
+async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps): Promise<string | null> {
+  const refused = leanRefusal(o);
+  if (refused) { if (!o.seedsOnly) deps.log(`[lean] not this film — ${refused}: today's engine`); return null; }
+  const chosen = leanEngineOf(o.chosen);
+  // (a Kling 4 engine the maker PICKED was offered to them by the page's own switch; nothing picked: ACTED_LEAN decides)
+  if (!chosen && !leanAllowed(mode, mode === "admin" ? await deps.isAdminShop(o.shopId).catch(() => false) : false)) return null;
+  const cast = leanCastOf(o.cast);
+  if (!cast.ok) { deps.log(`[lean] not this film — ${cast.why}: today's engine`); return null; }
+  const kept = leanKeptOf(await deps.kept(o.jobId, "ckLean"));
+  if (kept.failed) { deps.log(`[lean] this film's lean run failed before (${kept.failed.slice(0, 120)}) — today's engine`); return null; }
+  const engine: LeanEngine = chosen || (kept.engine ? leanEngineOf(kept.engine) : null) || LEAN_ENGINES.kling4;
+  const base = deps.base();
+  if (!base || !deps.falEnabled()) { deps.log("[lean] no fal key or no site address — today's engine"); return null; }
+  const scenes = o.treatment.scenes || [];
+  if (!scenes.length) return null;
+
+  // 1) THE PLACE PICTURES — the board's, unless its place's words changed since; else drawn once and kept
+  const masters = parse(o.resume.ckMasters) as Record<string, { url?: unknown; a?: unknown; b?: unknown; aOnLeft?: unknown }>;
+  const solos = parse(await deps.kept(o.jobId, "ckSoloMasters")) as Record<string, { url?: unknown; who?: unknown }>;
+  const prints = seedPrintsOf(o.resume.ckSeedPrints);
+  const present: Record<string, string[]> = {};
+  const sides: Record<string, { left: string; right: string }> = {};
+  for (const [k, m] of Object.entries(masters)) {
+    const a = typeof m?.a === "string" ? m.a : "", b = typeof m?.b === "string" ? m.b : "";
+    if (a || b) present[k] = [a, b].filter(Boolean);
+    if (a && b) sides[k] = m.aOnLeft === false ? { left: b, right: a } : { left: a, right: b };
+  }
+  for (const [k, s] of Object.entries(solos)) if (!present[k] && typeof s?.who === "string" && s.who) present[k] = [s.who];
+  const calls = leanCalls({ scenes, people: cast.people, genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
+  if (!calls.length) return null;
+  deps.log(`[lean] ${engine.name} — ${calls.length} call(s), ${leanSeconds(calls)} s, ≈ $${leanCost(calls, engine.perSecond).toFixed(2)}: ${calls.map((c) => `scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} ${c.seconds}s (${c.shots.length} shots)`).join(" · ")}`);
+  const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls } };
+  const save = async (): Promise<void> => { try { await o.ckpt({ ckLean: JSON.stringify(state), ckBeat: Date.now() }); } catch { /* a beat that fails is skipped */ } };
+  await save();
+  const pictures: Record<string, string> = {};
+  for (const c of calls) {
+    const k = c.placeKey;
+    if (pictures[k]) continue;
+    const p = prints[k];
+    const stale = !!p && p.words !== placePrint(scenes, k, { topic: o.topic, solo: !!p.solo });
+    const board = !stale ? (typeof masters[k]?.url === "string" ? (masters[k].url as string) : typeof solos[k]?.url === "string" ? (solos[k].url as string) : "") : "";
+    if (board) { pictures[k] = board; deps.log(`[lean] "${k.slice(0, 40)}" — the board's picture is the first frame`); continue; }
+    if (state.places[k]) { pictures[k] = state.places[k]; continue; }
+    // (none, or its words changed since the board drew it: drawn once, from the place's first shot that is not an insert)
+    const at = scenes.findIndex((s, i) => calls.some((x) => x.placeKey === k && x.shots.some((sh) => sh.index === i)) && s.beat !== "insert");
+    const visual = `${String(scenes[at >= 0 ? at : c.shots[0].index]?.visual || "").trim()} — ${c.where}`;
+    const here = c.elements.map((p2) => o.cast.find((m) => nameToken(m.name) === nameToken(p2.name))).filter((m): m is NonNullable<typeof m> => !!m && !!m.faceUrl);
+    const drawn = await deps.drawPlace({ visual, sceneHint: o.template.sceneHint || "", faces: here.map((m) => absOf(base, String(m.faceUrl))), names: here.map((m) => String(m.name)), aspect: o.aspect });
+    if (!drawn) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
+    deps.log(`[lean] "${k.slice(0, 40)}" — ${stale ? "its words changed since the board drew it" : "no board picture"}: drawn`);
+    pictures[k] = state.places[k] = drawn;
+    await save();
+  }
+
+  // 2) THE VOICES (Kling 4 only — Flash takes none): each stock actor's Kling voice, made once
+  const voices: Record<string, string> = {};
+  if (engine.voices) {
+    const ids = [...new Set(calls.flatMap((c) => c.elements.filter((e) => c.voiced.includes(e.name)).map((e) => e.id)))];
+    for (const id of ids) voices[id] = await deps.voiceFor(id).catch(() => "");
+    const none = ids.filter((id) => !voices[id]);
+    if (none.length) deps.log(`[lean] no Kling voice for ${none.join(", ")} — their element goes without one`);
+  }
+  const aspects: Record<string, LeanAspect> = {};
+  for (const k of Object.keys(pictures)) { const [w, h] = await deps.sizeOf(pictures[k]).catch(() => [0, 0] as [number, number]); aspects[k] = aspectOfSize(w, h, o.aspect); }
+  const filesFor = (id: string) => ({ frontalImage: elementFileUrl(base, id, ELEMENT_PICTURES.front), referenceImages: ELEMENT_PICTURES.refs.map((f) => elementFileUrl(base, id, f)) });
+
+  // 3) THE CALLS — three in flight; the first that fails ends the lean film
+  const clips: string[] = new Array(calls.length).fill("");
+  const run = { failed: "" };
+  const one = async (i: number): Promise<void> => {
+    const c = calls[i];
+    const key = callKey(c);
+    const had = state.calls[key] || {};
+    if (had.clip && deps.onDisk(had.clip)) { clips[i] = had.clip; return; }
+    let rid = had.rid || "";
+    if (!rid) {
+      const body = leanRequestBody(c, { startImage: absOf(base, pictures[c.placeKey]), filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine });
+      rid = await deps.submit(engine.model, body);
+      state.calls[key] = { rid };
+      await save();
+      deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} asked — ${engine.model} ${rid} (${c.seconds} s, ${c.elements.length} element(s)${engine.voices && c.voiced.some((n) => { const p = c.elements.find((e) => e.name === n); return !!p && !!voices[p.id]; }) ? ", voices bound" : ""})`);
+    }
+    const url = await deps.poll(engine.model, rid, LEAN_WAIT_MS);
+    const clip = await deps.fetchClip(url, `${c.scene}-${c.part}`);
+    clips[i] = clip;
+    state.calls[key] = { rid, clip };
+    await save();
+  };
+  let next = 0;
+  // (the first failure ends the wait at once — the film goes to today's engine without waiting on the calls still in flight;
+  //  those finish on their own and keep the record, which says the run failed: a restart never tries it again)
+  let failedNow: () => void = () => {};
+  const failure = new Promise<void>((resolve) => { failedNow = resolve; });
+  const lane = async (): Promise<void> => {
+    while (!run.failed && next < calls.length) {
+      const i = next++;
+      try { await one(i); }
+      catch (e) {
+        if (!run.failed) {
+          run.failed = `a call failed (${engine.name}${engine.voices && Object.values(voices).some(Boolean) ? ", with bound voices" : ""}) — scene ${calls[i].scene + 1}${calls[i].part ? `.${calls[i].part + 1}` : ""}: ${why(e)}`;
+          state.failed = why(run.failed).slice(0, 200);
+          await save();
+          failedNow();
+        }
+      }
+    }
+  };
+  await Promise.race([Promise.all(Array.from({ length: Math.min(LEAN_PARALLEL, calls.length) }, lane)), failure]);
+  if (run.failed) throw new Error(run.failed);
+
+  // 4) THE FILM
+  const id = await deps.finish({ o, calls, clips, engine, rids: calls.map((c) => state.calls[callKey(c)]?.rid || ""), pictures });
+  deps.log(`[lean] made — ${calls.length} call(s), ${leanSeconds(calls)} s on ${engine.name}: piece ${id}`);
+  return id;
+}
+
+/* ---- the live film's finishing ---- */
+
+export type LeanFinishIn = { o: LeanFilmIn; calls: LeanCall[]; clips: string[]; engine: LeanEngine; rids: string[]; pictures: Record<string, string> };
+const RENDERS = () => path.join(process.cwd(), "data", "renders");
+const localOf = (u: string): string => path.join(RENDERS(), path.basename(String(u).split(/[?#]/)[0]));
+/** The seconds of fade at the very end of a lean film (its last clip's picture and sound). */
+export const LEAN_END_FADE = 0.6;
+
+async function finishLive(f: LeanFinishIn): Promise<string> {
+  const { o, calls, engine } = f;
+  const { runFfmpeg, ffprobeDuration } = await import("./ugc-ad-pipeline.server");
+  const { assembleTestMovie } = await import("./film-dialogue.server");
+  const { streamSeconds, pictureFrames } = await import("./film-join.server");
+  const { joinCheck, FILM_FPS } = await import("./acted-staging");
+  const clips = [...f.clips];
+  // the very end fades (picture and sound) — never fatal: the film then ends as the clip does
+  try {
+    const last = clips[clips.length - 1];
+    const d = ffprobeDuration(last);
+    if (d > LEAN_END_FADE + 1) {
+      const out = last.replace(/\.mp4$/i, "-end.mp4");
+      const st = (d - LEAN_END_FADE).toFixed(2);
+      const r = await runFfmpeg(["-y", "-i", last, "-vf", `fade=t=out:st=${st}:d=${LEAN_END_FADE}`, "-af", `afade=t=out:st=${st}:d=${LEAN_END_FADE}`, "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out]);
+      if (r.status === 0 && fs.existsSync(out) && Math.abs(ffprobeDuration(out) - d) < 0.15) clips[clips.length - 1] = out;
+    }
+  } catch (e) { console.error(`[lean] the end fade could not be made: ${why(e)}`); }
+  const outName = `tm-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.mp4`;
+  const outPath = path.join(RENDERS(), outName);
+  // (every cut between calls a straight one — the cuts inside a call are Kling's own)
+  const hard = new Set(clips.map((_, i) => i).filter((i) => i > 0));
+  const frames = await assembleTestMovie(clips, outPath, o.jobId, undefined, o.aspect, hard);
+  try { const { levelFilm } = await import("./film-loudness.server"); await levelFilm(outPath); } catch (e) { console.error(`[lean] loudness not levelled: ${why(e)}`); }
+  // the maker's captions: each shot's line, timed by the shot lengths asked, stretched to each call's real length
+  let captioned = "off";
+  const { captionStyleOf } = await import("./narrated-core");
+  const wantCaptions = captionStyleOf(o.captions, "off");
+  if (wantCaptions !== "off") {
+    try {
+      const { captionFilm } = await import("./film-captions.server");
+      const { normalizeContentLang } = await import("./content-lang");
+      const { db } = await import("../db.server");
+      const lang = (await db.shop.findUnique({ where: { id: o.shopId }, select: { contentLang: true } }))?.contentLang;
+      const lines: string[] = [];
+      const durs: number[] = [];
+      calls.forEach((c, i) => {
+        let real = 0; try { real = pictureFrames(clips[i]) / FILM_FPS; } catch { real = c.seconds; }
+        const k = real > 0 && c.seconds > 0 ? real / c.seconds : 1;
+        for (const s of c.shots) { lines.push(s.turns.map((t) => t.line).join(" ")); durs.push(s.seconds * k); }
+      });
+      captioned = await captionFilm({ filmPath: outPath, style: wantCaptions, jobId: o.jobId, lang: normalizeContentLang(lang), lines, clipDurs: durs });
+    } catch (e) { console.error(`[lean] captions not drawn: ${why(e)}`); }
+  }
+  const whole = joinCheck({ ...streamSeconds(outPath), frames });
+  if (!whole.ok) throw new Error(`the finished film is not whole — ${whole.why}`);
+  const buf = fs.readFileSync(outPath);
+  try { const { mirrorRender } = await import("./object-storage.server"); await mirrorRender(outName, buf); } catch { /* non-fatal */ }
+  let poster: string | null = null;
+  if (process.env.STORY_POSTER !== "off") {
+    try { const { makeCastPoster } = await import("./story-poster.server"); poster = await makeCastPoster({ cast: o.posterCast || o.cast, title: o.treatment.title || o.topic || "", videoName: outName }); }
+    catch (e) { console.error(`[lean] no poster: ${why(e)}`); }
+  }
+  const { carryRecord, seriesMeta } = await import("./film-series");
+  const { heroName } = await import("./film-heroes");
+  const { trimTitle } = await import("./text-trim");
+  const ownRel = (u: string): string => { const s = String(u || ""); return s.startsWith("/renders/") ? s.split(/[?#]/)[0] : ""; };
+  const places = [...new Set(calls.map((c) => c.placeKey))].map((k) => ({ name: k, where: calls.find((c) => c.placeKey === k)?.where || "", img: ownRel(f.pictures[k] || "") })).filter((p) => !!p.img);
+  // (who was cast, each place's picture and where it ended — what "Make it a series" carries on; leanCastOf let no creature,
+  //  cartoon or thing this far, so every one of them is a person)
+  const people = o.cast.filter((c) => !!String(c.name || "").trim()).map((c) => ({ name: String(c.name).trim(), faceUrl: c.faceUrl ?? null, voiceId: c.voiceId ?? null, ...(c.look ? { look: String(c.look) } : {}) }));
+  const nextPart = carryRecord({ cast: people, castLines: o.treatment.cast, places, lastPlace: calls[calls.length - 1]?.placeKey || null });
+  const { db } = await import("../db.server");
+  const asset = await db.asset.create({
+    data: {
+      shopId: o.shopId,
+      type: "VIDEO_AD",
+      status: "PENDING",
+      title: `${heroName(o.template.key, false, o.template.name)} — ${trimTitle(o.treatment.title || o.topic || "dialogue scene", 60)}`,
+      bodyJson: JSON.stringify({ style: "TESTMOVIE", videoUrl: `/renders/${outName}`, prompt: o.topic || "", treatment: o.treatment }),
+      metaJson: JSON.stringify({
+        kind: "testmovie", template: o.template.key, section: o.section || "creator",
+        scenes: clips.length, aspect: o.aspect,
+        // (the Archive and the shot editor know "kling3" as Kling; what made it is said in `lean`)
+        engine: "kling3", host: "fal", voicesLocked: false, captions: captioned,
+        ...nextPart,
+        ...(o.series ? { series: seriesMeta(o.series) } : {}),
+        ...(poster ? { poster } : {}),
+        lean: {
+          engine: engine.key, model: engine.model, resolution: engine.resolution, seconds: leanSeconds(calls), cost: leanCost(calls, engine.perSecond),
+          calls: calls.map((c, i) => ({ scene: c.scene, part: c.part, place: c.placeKey, shots: c.shots.map((s) => s.index), seconds: c.seconds, requestId: f.rids[i] || "", elements: c.elements.map((e) => e.name), voiced: engine.voices ? c.voiced : [] })),
+        },
+        // each CALL is a shot here (its own cuts are inside it); no seed or prompt — the editor says it cannot re-roll one
+        shots: clips.map((c, i) => ({
+          url: `/renders/${path.basename(c)}`,
+          caption: calls[i].shots.flatMap((s) => s.turns.map((t) => `${t.speaker ? `${t.speaker}: ` : ""}${t.line}`)).join(" ").slice(0, 200),
+          dur: calls[i].seconds,
+          lean: true,
+          ...(i > 0 ? { cut: "hard" } : {}),
+        })),
+      }),
+    },
+  });
+  return asset.id;
+}
+
+/* ---- the live dependencies ---- */
+
+async function falQueueSubmit(model: string, body: Record<string, unknown>): Promise<string> {
+  const key = process.env.FAL_KEY;
+  if (!key) throw new Error("FAL_KEY not set");
+  const res = await fetch(`https://queue.fal.run/${model}`, { method: "POST", headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`fal ${model} submit ${res.status}: ${(await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300)}`);
+  const id = String(((await res.json()) as { request_id?: string }).request_id || "");
+  if (!id) throw new Error(`fal ${model}: no request id`);
+  return id;
+}
+
+const liveDeps: LeanDeps = {
+  env: () => process.env,
+  base: () => (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""),
+  // (fal-video.server.ts → falEnabled, word for word)
+  falEnabled: () => !!process.env.FAL_KEY,
+  isAdminShop: async (shopId) => {
+    const { db } = await import("../db.server");
+    const { isAdminEmail } = await import("./admin.server");
+    const web = await db.connection.findFirst({ where: { kind: "web", externalId: shopId }, include: { account: true } });
+    if (web?.account) return isAdminEmail(web.account.email);
+    const shop = await db.shop.findUnique({ where: { id: shopId }, select: { domain: true } });
+    if (!shop) return false;
+    const sh = await db.connection.findFirst({ where: { kind: "shopify", externalId: shop.domain }, include: { account: true } });
+    return !!sh?.account && isAdminEmail(sh.account.email);
+  },
+  kept: async (jobId, key) => {
+    if (!jobId) return undefined;
+    const { db } = await import("../db.server");
+    const row = await db.job.findUnique({ where: { id: jobId }, select: { payload: true } });
+    const v = parse(row?.payload)[key];
+    return typeof v === "string" ? v : undefined;
+  },
+  voiceFor: async (id) => (await import("./take-elements.server")).klingVoiceFor(id),
+  sizeOf: async (url) => {
+    const local = String(url).startsWith("/renders/") ? localOf(url) : "";
+    if (!local || !fs.existsSync(local)) return [0, 0];
+    const { runFfmpeg } = await import("./ugc-ad-pipeline.server");
+    const probe = await runFfmpeg(["-i", local, "-frames:v", "1", "-f", "null", "-"]);
+    const m = /Video:[^\n]*?\b(\d{2,5})x(\d{2,5})\b/.exec(probe.stderr);
+    return m ? [Number(m[1]), Number(m[2])] : [0, 0];
+  },
+  drawPlace: async (p) => {
+    const { renderSceneFrame } = await import("./film-dialogue.server");
+    return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each exactly as in their reference photo.` : "", castRefUrls: p.faces, aspect: p.aspect });
+  },
+  submit: falQueueSubmit,
+  poll: async (model, rid, maxMs) => (await import("./fal-video.server")).falVideoPoll(model, rid, maxMs),
+  fetchClip: async (url, tag) => {
+    const { download, ffprobeDuration } = await import("./ugc-ad-pipeline.server");
+    const file = path.join(RENDERS(), `lean-${Date.now()}-${tag.replace(/[^\w-]/g, "")}-${crypto.randomBytes(4).toString("hex")}.mp4`);
+    await download(url, file);
+    if (!(fs.existsSync(file) && ffprobeDuration(file) > 1)) throw new Error("the clip did not download");
+    return file;
+  },
+  onDisk: (p) => !!p && fs.existsSync(p),
+  finish: finishLive,
+  log: (line) => console.log(line),
+};

@@ -1,0 +1,70 @@
+/* THE ENGINE, A REAL CHOICE (2026-12-06). The owner, of the lean Kling 4 films: "Needs to be selectable also afterwards for
+ * customers (Kling options, and other populars)" — "Also do it, let's go". The acted builder's Engine step ("The lens ·
+ * Engine", web.film.tsx) offered Kling 3 or Veo 3; with the choice on it offers every engine an acted film can be made on,
+ * each with what it costs us a second:
+ *   Kling 4        — the lean path (lean-scenes.server.ts): one Kling 4 call per scene, 1080p, voices bound. Recommended,
+ *                    and what is picked when nothing else is.
+ *   Kling 4 Flash  — the same lean path on Kling 4 Flash: faster, cheaper drafts, 720p, no bound voices.
+ *   Kling 3        — today's engine (a take per shot on Kling 3 Omni, fal pro).
+ *   Veo 3          — today's engine on Veo (the page's old second choice).
+ *   Seedance 1.5 · PixVerse v6 · Wan 2.6 Flash — today's engine with a cheaper dialogue engine (fal-video-body.ts →
+ *                    TRIAL_DIALOGUE_ENGINES, until now an operator's hand-posted trial only).
+ * FILM_ENGINE_CHOICE: "admin" (the default) — offered to ADMIN_EMAILS accounts only; "on" — to every customer; "off" — to
+ * nobody (the page is as it was, and nothing new reaches the job). ACTED_LEAN=off still stops every lean film: a pick of
+ * Kling 4 is then made on today's engine.
+ *
+ * PURE: the page, its action and the tests read it. What a pick puts on the film's job is engineJobFields — read by
+ * job-queue.server.ts → testMovieOpts (filmEngine) and, as today, dialogueEngine / filmTrialEngine. */
+import { TRIAL_DIALOGUE_ENGINES } from "./fal-video-body.ts";
+import { LEAN_ENGINES } from "./lean-scenes.ts";
+
+export type FilmEngineKey = "kling4" | "kling4flash" | "kling3" | "veo" | "seedance15" | "pixverse6" | "wan26f";
+export type FilmEngineOption = {
+  key: FilmEngineKey;
+  name: string;
+  blurb: string;
+  /** what one second of film costs us on it (fal's pages, read 2026-11-30 and 2026-12-06; Veo's NOT read — see below) */
+  perSecond: number;
+  tag?: "recommended" | "premium" | "draft";
+};
+/** The engines, in the order the page shows them. */
+export const FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
+  { key: "kling4", name: "Kling 4", blurb: "Each scene in one take — the best faces, voices and continuity.", perSecond: LEAN_ENGINES.kling4.perSecond, tag: "recommended" },
+  { key: "kling4flash", name: "Kling 4 Flash", blurb: "Faster, cheaper drafts at 720p. Voices are not held from scene to scene.", perSecond: LEAN_ENGINES.kling4flash.perSecond, tag: "draft" },
+  { key: "kling3", name: "Kling 3", blurb: "A take for every shot, with natural lip-sync.", perSecond: 0.14 },
+  // (Veo 3.1 with sound on fal: $0.40 a second is fal's list price as remembered, NOT read from its page this time — check it)
+  { key: "veo", name: "Veo 3", blurb: "Short, glossy, cinematic beats.", perSecond: 0.4, tag: "premium" },
+  { key: "seedance15", name: TRIAL_DIALOGUE_ENGINES.seedance15.name, blurb: "A cheaper engine with its own speech, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.seedance15.perSecond },
+  { key: "pixverse6", name: TRIAL_DIALOGUE_ENGINES.pixverse6.name, blurb: "A cheaper engine with its own speech, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.pixverse6.perSecond },
+  { key: "wan26f", name: TRIAL_DIALOGUE_ENGINES.wan26f.name, blurb: "The cheapest — 5, 10 or 15 second takes, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.wan26f.perSecond },
+];
+/** What is picked when nothing else is. */
+export const DEFAULT_FILM_ENGINE: FilmEngineKey = "kling4";
+
+/** A posted engine key, or "" when it is none of ours. */
+export function filmEngineOf(raw: unknown): FilmEngineKey | "" {
+  const k = typeof raw === "string" ? raw.trim() : "";
+  return FILM_ENGINE_OPTIONS.some((o) => o.key === k) ? (k as FilmEngineKey) : "";
+}
+export const filmEngineOption = (key: unknown): FilmEngineOption | null => FILM_ENGINE_OPTIONS.find((o) => o.key === filmEngineOf(key)) || null;
+
+type Env = Record<string, string | undefined>;
+export type EngineChoiceMode = "admin" | "on" | "off";
+/** FILM_ENGINE_CHOICE: "off" — offered to nobody; "on" — to every customer; anything else (unset included) — "admin". */
+export function filmEngineChoiceMode(env: Env = process.env): EngineChoiceMode {
+  const v = String(env.FILM_ENGINE_CHOICE ?? "").trim().toLowerCase();
+  return v === "off" ? "off" : v === "on" ? "on" : "admin";
+}
+/** Is the choice offered to this account? */
+export const engineChoiceOffered = (mode: EngineChoiceMode, admin: boolean): boolean => mode === "on" || (mode === "admin" && admin);
+
+/** What a pick puts on the film's job: `filmEngine` (the lean path reads it), the engine today's path is told
+ *  (`dialogueEngine`: "veo" or "kling3"), and — for the cheaper engines — `filmTrialEngine`, which today's path already reads. */
+export function engineJobFields(key: FilmEngineKey): { filmEngine: FilmEngineKey; dialogueEngine: "veo" | "kling3"; filmTrialEngine?: string } {
+  if (key === "veo") return { filmEngine: key, dialogueEngine: "veo" };
+  if (key === "seedance15" || key === "pixverse6" || key === "wan26f") return { filmEngine: key, dialogueEngine: "kling3", filmTrialEngine: key };
+  return { filmEngine: key, dialogueEngine: "kling3" };
+}
+
+/** A price a second as the page shows it: "$0.235/s", "$0.05/s". */
+export const perSecondLabel = (n: number): string => `$${Number(n.toFixed(3))}/s`;

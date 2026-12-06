@@ -1,0 +1,401 @@
+/* THE LEAN SCENE ENGINE — the pure part (2026-12-06). The owner, of two bench clips made as ONE Kling call for three shots
+ * with a plain short prompt and one clean start picture (HANDOFF/films/kling3-vs-kling4.mp4, multishot-test-mei-omar.mp4):
+ * "Why do those both look so much better than the films were making in the app lol" — then "Fix our shit. Run it through
+ * Kling 4." The app's films are 9–13 separate Kling 3 takes, each told ~2,500 characters of stacked rules, each from a
+ * redrawn still, then trimmed, sped up, re-voiced and joined. This is LESS engine: one Kling 4 call per scene.
+ *
+ * What is decided here, and only here (no server, no fal, no database — the server part is lean-scenes.server.ts):
+ *   - THE SWITCH: ACTED_LEAN — "admin" (the default: only a film an admin account started), "on" (everyone), "off" (none:
+ *     today's engine, byte for byte).
+ *   - WHO CAN BE MADE THIS WAY: a cast of our stock actors (each with element pictures) and people the story invented (no
+ *     picture of their own) — never a shop's own face, a creature, a cartoon, the film's thing, or a voice the maker chose.
+ *   - THE CALLS: a SCENE is a run of consecutive shots in one place (the engine's own place rule: film-seeds.ts). Each scene
+ *     is ONE call to fal's `kling/v4/reference-to-video`, split into more when its shots pass Kling 4's 30 seconds. Each
+ *     shot is told plainly and briefly: its framing, who is in it, the speaker as `@ElementN says: "<line>"`, what happens in
+ *     one sentence; and the call is told ONE global line — the genre's look and the realism words. No rule stacks.
+ *   - THE BODY of each call (leanRequestBody): the scene's place picture as the first frame, the stock actors in the call as
+ *     elements (their bound Kling voice on at most three), 1080p, the still's own frame.
+ *
+ * Kling 4 on fal (schema kling_v4_reference-to-video.json, read 2026-12-06): `multi_prompt` shots of 1–30 s, each prompt
+ * ≤ 512 characters, the video as long as the shots add up to; `duration` 3–30; `elements` ≤ 7, "Up to 3 elements may carry
+ * a voice_id"; `resolution` 720p | 1080p | 4k; aspect 16:9 | 9:16 | 1:1 | 4:3 | 3:4 | 21:9 | auto. $0.235 a second at 1080p. */
+import { enginePlaceWheres, placeKeyOf, SPEAKER_LABEL } from "./film-seeds.ts";
+import { wordless } from "./acted-staging.ts";
+import { feelingOf } from "./acted-grammar.ts";
+import { ELEMENT_CAST_IDS, nameToken, stockIdOfFace } from "./take-elements.ts";
+
+/* ---- the switch ---------------------------------------------------------------------------------------------------- */
+
+type Env = Record<string, string | undefined>;
+export type LeanMode = "admin" | "on" | "off";
+/** ACTED_LEAN: "off" — none; "on" — every film; anything else (unset included) — "admin": only a film an admin started. */
+export function leanMode(env: Env = process.env): LeanMode {
+  const v = String(env.ACTED_LEAN ?? "").trim().toLowerCase();
+  return v === "off" ? "off" : v === "on" ? "on" : "admin";
+}
+/** Whether this film may be made lean, by the switch and who started it. */
+export const leanAllowed = (mode: LeanMode, startedByAdmin: boolean): boolean => mode === "on" || (mode === "admin" && startedByAdmin);
+
+/* ---- the endpoint, its limits, its price --------------------------------------------------------------------------- */
+
+export const LEAN_MODEL = "kling/v4/reference-to-video";
+export const LEAN_RESOLUTION = "1080p";
+/** fal's price for Kling 4 at 1080p with no video input, per second of output (read 2026-12-06). */
+export const LEAN_PER_SECOND = 0.235;
+/** THE TWO KLING 4 ENGINES THE LEAN PATH RUNS ON (fal's schemas, read 2026-12-06). Kling 4: shots as `multi_prompt`, 3–30 s a
+ *  call, 1080p, voices bound to elements. Kling 4 FLASH — the faster, cheaper draft: ONE `prompt` (no multi_prompt in its
+ *  schema: the shots are written "Shot 1 (3s): …" in it, as Kling's own guide writes them), 3–20 s a call, 720p only, and
+ *  "Flash does not accept voices" — each call voices its people anew. */
+export type LeanEngineKey = "kling4" | "kling4flash";
+export type LeanEngine = { key: LeanEngineKey; model: string; name: string; resolution: "1080p" | "720p"; maxSeconds: number; voices: boolean; multiPrompt: boolean; perSecond: number };
+export const LEAN_ENGINES: Readonly<Record<LeanEngineKey, LeanEngine>> = {
+  kling4: { key: "kling4", model: LEAN_MODEL, name: "Kling 4", resolution: "1080p", maxSeconds: 30, voices: true, multiPrompt: true, perSecond: LEAN_PER_SECOND },
+  kling4flash: { key: "kling4flash", model: "kling/v4/flash/reference-to-video", name: "Kling 4 Flash", resolution: "720p", maxSeconds: 20, voices: false, multiPrompt: false, perSecond: 0.094 },
+};
+export const leanEngineOf = (key: unknown): LeanEngine | null => (key === "kling4" || key === "kling4flash" ? LEAN_ENGINES[key] : null);
+export const CALL_MAX_SECONDS = 30;
+export const CALL_MIN_SECONDS = 3;
+export const SHOT_MIN_SECONDS = 2;
+export const SHOT_MAX_SECONDS = 8;
+export const SHOT_PROMPT_MAX = 512;
+export const ELEMENTS_MAX_K4 = 7;
+export const VOICES_MAX_K4 = 3;
+/** How fast a planned line is said, for its shot's length: ~2.6 words a second, and a second more. */
+export const WORDS_PER_SECOND = 2.6;
+export const SILENT_SECONDS = 3;
+
+/* ---- who can be made this way -------------------------------------------------------------------------------------- */
+
+export type LeanCastIn = { name?: string | null; faceUrl?: string | null; kind?: string | null; role?: string | null; ownVoice?: boolean | null } | null | undefined;
+/** One of the film's people as the calls see them: `id` — the stock actor's id (their element pictures and voice), "" for a
+ *  person the story invented (no picture of their own: the place picture is all Kling has of them). */
+export type LeanPerson = { name: string; id: string };
+/** EVERY cast member a stock actor with element pictures, or a person the story invented — else why not. A stock actor whose
+ *  voice the maker chose (ownVoice: their clone, a voice they locked) is not: the lean film has no re-voice step. */
+export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined): { ok: true; people: LeanPerson[] } | { ok: false; why: string } {
+  const people: LeanPerson[] = [];
+  for (const c of cast || []) {
+    const name = String(c?.name || "").replace(/\s+/g, " ").trim();
+    if (!name) continue;
+    if (c?.role === "threat") return { ok: false, why: `${name} is the film's thing` };
+    if (c?.kind === "cartoon" || c?.kind === "monster") return { ok: false, why: `${name} is a ${c.kind}` };
+    const face = String(c?.faceUrl || "").trim();
+    let id = "";
+    if (face) {
+      id = stockIdOfFace(face);
+      if (!id || !ELEMENT_CAST_IDS.includes(id)) return { ok: false, why: `${name}'s picture is not one of our stock actors with element pictures` };
+      if (c?.ownVoice) return { ok: false, why: `${name} speaks in a voice the maker chose` };
+    }
+    if (!people.some((p) => nameToken(p.name) === nameToken(name))) people.push({ name, id });
+  }
+  return { ok: true, people };
+}
+
+/* ---- the script, read ------------------------------------------------------------------------------------------------ */
+
+/** A shot of the film's script, as the writer gives it (film-engine.server.ts → FilmScene; the fixtures' shape). */
+export type LeanScriptShot = { visual?: string | null; caption?: string | null; where?: string | null; beat?: string | null; tone?: string | null; feel?: string | null; thing?: string | null; reads?: string | null; solo?: unknown };
+export type LeanTurn = { speaker: string; line: string };
+/** The spoken turns of a caption ("NAME: line", more than one when the writer ran two together) — the engine's own speaker
+ *  label (film-seeds.ts → SPEAKER_LABEL, the same as film-dialogue.server.ts → splitExchange). [] when nobody speaks. */
+export function turnsOf(caption: string | null | undefined): LeanTurn[] {
+  const c = String(caption || "").replace(/\s+/g, " ").trim();
+  if (!c || wordless(c)) return [];
+  const re = new RegExp(SPEAKER_LABEL.source, SPEAKER_LABEL.flags);
+  const marks: Array<{ name: string; idx: number; end: number }> = [];
+  for (let m = re.exec(c); m; m = re.exec(c)) marks.push({ name: m[1], idx: m.index, end: re.lastIndex });
+  if (!marks.length) return [{ speaker: "", line: c }];
+  const out: LeanTurn[] = [];
+  for (let k = 0; k < marks.length; k++) {
+    const line = c.slice(marks[k].end, k + 1 < marks.length ? marks[k + 1].idx : c.length).trim();
+    if (line) out.push({ speaker: marks[k].name.trim(), line });
+  }
+  return out;
+}
+const wordsIn = (s: string): number => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+/** A shot's length: a spoken one ≈ its words at 2.6 a second and one second more, 2–8; a silent one or an insert, 3. */
+export function shotSeconds(turns: ReadonlyArray<LeanTurn>): number {
+  if (!turns.length) return SILENT_SECONDS;
+  const words = turns.reduce((n, t) => n + wordsIn(t.line), 0);
+  return Math.max(SHOT_MIN_SECONDS, Math.min(SHOT_MAX_SECONDS, Math.round(words / WORDS_PER_SECOND + 1)));
+}
+
+/* ---- the words a call is told -------------------------------------------------------------------------------------- */
+
+/** The genre's LOOK in a few words — its light, colour and camera only (the movie categories: film-genres.ts; the acted
+ *  formats: film-engine.server.ts). NEVER a mood: the owner, 2026-12-06 — "we may need some tweaks for emotion and context
+ *  (horror, sad moment in horror, hopeful scene in horror, or in comedy - funny, sad etc)". A horror film's sad beat is not
+ *  told everyone is afraid, nor a comedy's sad beat that it is funny: each shot carries its OWN feeling (shotWords). */
+const GENRE_LOOK: Readonly<Record<string, string>> = {
+  comedy: "bright, warm, even light, everything in focus",
+  thriller: "night, one hard practical light, cold blue shadow, deep blacks",
+  action: "hard low sun, dust in the air, a low camera close to the people",
+  romance: "soft window light, warm tones, the background soft",
+  scifi: "cool overcast light, clean real architecture a few years from now",
+  fantasy: "real locations, firelight or grey daylight, earth colours",
+  mystery: "pools of lamplight, muted greens and browns",
+  horror: "low light and deep shadow, cold desaturated colour",
+  moral: "natural daylight, real homes and streets",
+  testmovie: "natural light, filmic composition",
+};
+export const LEAN_REALISM = "Photorealistic live action, real places and real worn everyday objects, natural sound, no music, no on-screen text.";
+/** THE ONE GLOBAL LINE of a call: the genre's look, then the realism words — never one mood for every shot. */
+export function leanGlobalLine(genre: string | null | undefined): string {
+  const look = GENRE_LOOK[String(genre || "")] || "natural light, filmic composition";
+  return `The look: ${look}. ${LEAN_REALISM}`;
+}
+/** A shot's OWN feeling and delivery, from the writer's fields for that shot (acted-grammar.ts → feelingOf reads the same
+ *  two): `feel` — what the one we look at feels ("quietly unsettled", "hopeful"); `tone` — how the line is said ("soft,
+ *  puzzled"). A few plain words each, no quotation mark; the same words twice are said once. */
+export function shotFeeling(s: { feel?: unknown; tone?: unknown }): { feel: string; tone: string } {
+  const f = feelingOf({ feel: s.feel, tone: s.tone });
+  const feel = f.from === "feel" ? f.feel.slice(0, 60) : "";
+  const tone = oneLine(s.tone).replace(/["“”]/g, "").replace(/[\s.;,]+$/, "").slice(0, 60);
+  return { feel, tone: tone && tone.toLowerCase() !== feel.toLowerCase() ? tone : "" };
+}
+
+export type LeanFrame = "wide" | "medium" | "close-up" | "over-the-shoulder" | "insert";
+export type LeanShot = {
+  /** the shot's index in the script */
+  index: number;
+  kind: "spoken" | "silent" | "insert";
+  frame: LeanFrame;
+  turns: LeanTurn[];
+  seconds: number;
+  /** the shot's words, as sent (≤ 512 characters) */
+  prompt: string;
+};
+export type LeanCall = {
+  /** the place's key (film-seeds.ts → placeKeyOf) — its picture is the call's first frame */
+  placeKey: string;
+  where: string;
+  /** which scene of the film (a run of shots in one place), from 0 */
+  scene: number;
+  /** which call of that scene, from 0 (a scene over 30 seconds is split) */
+  part: number;
+  shots: LeanShot[];
+  seconds: number;
+  /** the people handed to Kling as elements, in element order (@Element1 is the first) */
+  elements: LeanPerson[];
+  /** …the names among them whose element carries their Kling voice (at most three: the speakers first) */
+  voiced: string[];
+  /** the shots as fal's multi_prompt */
+  multiPrompt: Array<{ prompt: string; duration: number }>;
+};
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const oneLine = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim();
+/** The first sentence of some words, at most `max` characters (cut at a word). */
+function sentence(s: unknown, max: number): string {
+  const t = oneLine(s);
+  if (!t) return "";
+  const first = (/^.*?[.!?](?=\s|$)/.exec(t)?.[0] || t).trim();
+  if (first.length <= max) return first.replace(/[.!?]+$/, "");
+  // (too long: cut at its last clause that fits — a comma, a semicolon, a dash — else at a word)
+  const cut = first.slice(0, max);
+  const clause = Math.max(cut.lastIndexOf(", "), cut.lastIndexOf("; "), cut.lastIndexOf(" — "), cut.lastIndexOf(" – "));
+  return (clause >= Math.floor(max * 0.4) ? cut.slice(0, clause) : cut.replace(/\s+\S*$/, "")).replace(/[,;:—–-]+$/, "").trim();
+}
+/** A place's words, short: its first clause. */
+const placeShort = (where: string): string => sentence(String(where || "").split(/[,;]/)[0], 90) || "the place";
+
+/** Call-local names: each element person as "@ElementN", anyone else by their name as the script writes it. */
+function tagger(elements: ReadonlyArray<LeanPerson>): { tag: (name: string) => string; swap: (text: string) => string } {
+  const tags = new Map<string, string>();
+  elements.forEach((p, k) => tags.set(nameToken(p.name), `@Element${k + 1}`));
+  const tag = (name: string): string => tags.get(nameToken(name)) || oneLine(name);
+  // (a name in the words — "Valentina lifts…", "JAMAL's" — becomes its element's tag; nothing inside quotes is touched)
+  const swap = (text: string): string => {
+    let out = oneLine(text);
+    for (const [tok, t] of tags) {
+      if (!tok) continue;
+      out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])${escapeRe(tok)}(?![\\p{L}\\p{N}_])`, "giu"), t);
+    }
+    return out;
+  };
+  return { tag, swap };
+}
+
+/** Who the words of some shots name (whole word, any case; never inside a spoken line), in the order they first come. */
+function namedIn(texts: ReadonlyArray<string>, people: ReadonlyArray<LeanPerson>): LeanPerson[] {
+  const hits: Array<{ p: LeanPerson; at: number }> = [];
+  const all = texts.map((t) => String(t || "").replace(/"[^"]*"|“[^”]*”/g, (q) => " ".repeat(q.length))).join(" \n ");
+  for (const p of people) {
+    const tok = nameToken(p.name);
+    if (!tok) continue;
+    const m = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRe(tok)}(?![\\p{L}\\p{N}_])`, "iu").exec(all);
+    if (m) hits.push({ p, at: m.index });
+  }
+  return hits.sort((a, b) => a.at - b.at).map((h) => h.p);
+}
+
+/** One shot's words: framing, who, the action in one sentence, the line — and THIS shot's own feeling and delivery, from the
+ *  writer's fields for it (shotFeeling): the speaker as `@Element1, close to tears, says (barely a whisper): "…"`, a silent
+ *  shot's people with what they feel ("Medium shot of @Element1 and @Element2, hopeful."). Nothing is said of a feeling the
+ *  shot's own words do not give. Kept within 512 characters — the action is shortened first, never the line. */
+function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTurn[]; visual: string; feel: string; tone: string; where: string; onScreen: string[]; listener: string; lead: string; sides?: { left: string; right: string } | null; tag: (n: string) => string; swap: (t: string) => string }): string {
+  const speaker = o.turns[0]?.speaker ? o.tag(o.turns[0].speaker) : "";
+  const who = o.onScreen.length ? (o.onScreen.length === 1 ? o.onScreen[0] : `${o.onScreen.slice(0, -1).join(", ")} and ${o.onScreen[o.onScreen.length - 1]}`) : "";
+  const feel = oneLine(o.feel);
+  const tone = oneLine(o.tone);
+  // (a silent shot's feeling rides with its people in the framing; a line's rides with its speaker, below)
+  const silentFeel = o.kind === "silent" && feel ? `, ${feel}` : "";
+  // (who is where, in the wide: the sides the place's picture has them on, when both of the two are in it)
+  const where2 = o.sides && o.onScreen.length === 2 && o.onScreen.includes(o.sides.left) && o.onScreen.includes(o.sides.right) ? `${o.sides.left} on the left, ${o.sides.right} on the right` : "";
+  const head = (action: string): string => {
+    switch (o.frame) {
+      // (the wide says who is in frame unless its action already names every one of them)
+      case "wide": return `Wide shot of ${placeShort(o.where)}${where2 ? `, ${where2}` : who && !o.onScreen.every((w) => action.includes(w)) ? `, ${who} in frame` : ""}${silentFeel}.`;
+      case "close-up": return `Close-up of ${speaker || who || "the person"}${silentFeel}.`;
+      case "over-the-shoulder": return `Over-the-shoulder shot from behind ${o.listener}, on ${speaker}.`;
+      case "insert": return "Close-up insert, no faces:";
+      default: return `Medium shot${who ? ` of ${who}` : ""}${silentFeel}.`;
+    }
+  };
+  // the line, with how it is said: the first speaker's feeling before "says", the delivery after it
+  const said = o.turns.map((t, k) => `${t.speaker ? o.tag(t.speaker) : "Someone"}${k === 0 && feel ? `, ${feel},` : ""} says${k === 0 && tone ? ` (${tone})` : ""}: "${oneLine(t.line).replace(/["“”]/g, "'")}"`).join(" ");
+  const tail = o.kind === "silent" ? " Nobody speaks." : "";
+  const build = (actionMax: number): string => {
+    const action = actionMax > 0 ? sentence(o.swap(o.visual), actionMax) : "";
+    return oneLine(`${o.lead ? `${o.lead} ` : ""}${head(action)}${action ? ` ${action}.` : ""}${said ? ` ${said}` : ""}${tail}`);
+  };
+  for (const max of [240, 180, 120, 70, 0]) {
+    const w = build(max);
+    if (w.length <= SHOT_PROMPT_MAX) return w;
+  }
+  return build(0).slice(0, SHOT_PROMPT_MAX);
+}
+
+/** THE CALLS FOR A FILM: each scene (a run of shots in one place) one call, split where its shots pass the engine's longest
+ *  call (Kling 4: 30 seconds; Flash: 20). `present`: who the place's picture shows, by place key (the board's two, or its
+ *  one) — handed over as elements with the people its shots name; `sides`: which of the two the picture has on the left. */
+export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number }): LeanCall[] {
+  const scenes = o.scenes || [];
+  const wheres = enginePlaceWheres(scenes, o.topic);
+  const keys = wheres.map(placeKeyOf);
+  const global = leanGlobalLine(o.genre);
+  const byTok = (n: string): LeanPerson | undefined => o.people.find((p) => nameToken(p.name) === nameToken(n));
+  const CALL_MAX = Math.max(CALL_MIN_SECONDS + SHOT_MAX_SECONDS, Math.min(CALL_MAX_SECONDS, Math.floor(o.maxSeconds ?? CALL_MAX_SECONDS)));
+
+  // 1) the scenes, then the calls: shots added while the call stays within 30 seconds
+  type Draft = { placeKey: string; where: string; scene: number; part: number; idx: number[]; secs: number[] };
+  const drafts: Draft[] = [];
+  let scene = -1;
+  for (let i = 0; i < scenes.length; i++) {
+    const secs = shotSeconds(scenes[i]?.beat === "insert" ? [] : turnsOf(scenes[i]?.caption));
+    const prev = drafts[drafts.length - 1];
+    const samePlace = i > 0 && keys[i] === keys[i - 1];
+    if (!samePlace) scene++;
+    if (prev && samePlace && prev.secs.reduce((a, b) => a + b, 0) + secs <= CALL_MAX) { prev.idx.push(i); prev.secs.push(secs); continue; }
+    drafts.push({ placeKey: keys[i], where: wheres[i], scene, part: prev && samePlace ? prev.part + 1 : 0, idx: [i], secs: [secs] });
+  }
+
+  // 2) each call's people and words
+  return drafts.map((d) => {
+    const shots = d.idx.map((i) => scenes[i] || {});
+    const turnsAt = shots.map((s) => (s.beat === "insert" ? [] : turnsOf(s.caption)));
+    // who is in it: the speakers and the people its shots' words name, in the order they come; then whoever the place's
+    // picture shows. Only stock actors are elements — at most 7; the speakers' voices first, at most 3.
+    const texts = shots.flatMap((s, k) => [...turnsAt[k].map((t) => `${t.speaker}:`), String(s.visual || "")]);
+    const seen: LeanPerson[] = [];
+    for (const p of namedIn(texts, o.people)) if (!seen.includes(p)) seen.push(p);
+    for (const n of o.present?.[d.placeKey] || []) { const p = byTok(n); if (p && !seen.includes(p)) seen.push(p); }
+    const speakers = new Set(turnsAt.flat().map((t) => nameToken(t.speaker)).filter(Boolean));
+    // (more than 7 of ours: whoever SPEAKS is kept first — in the order they come — then the rest as they come)
+    const ours = seen.filter((p) => !!p.id);
+    const keep = new Set([...new Set([...ours.filter((p) => speakers.has(nameToken(p.name))), ...ours])].slice(0, ELEMENTS_MAX_K4));
+    const elements = ours.filter((p) => keep.has(p));
+    const voiced = [...elements.filter((p) => speakers.has(nameToken(p.name))), ...elements.filter((p) => !speakers.has(nameToken(p.name)))].slice(0, VOICES_MAX_K4).map((p) => p.name);
+    const { tag, swap } = tagger(elements);
+    // (who the place's picture shows, as the call calls them — the wide names them when its own words name nobody)
+    const presentHere = (o.present?.[d.placeKey] || []).map((n) => byTok(n)).filter((p): p is LeanPerson => !!p).map((p) => tag(p.name));
+    const side = o.sides?.[d.placeKey];
+    const sides = side && byTok(side.left) && byTok(side.right) ? { left: tag(byTok(side.left)!.name), right: tag(byTok(side.right)!.name) } : null;
+
+    // a call of less than 3 seconds: its last shot is held longer (Kling 4 makes 3 to 30)
+    const secs = [...d.secs];
+    const short = CALL_MIN_SECONDS - secs.reduce((a, b) => a + b, 0);
+    if (short > 0) secs[secs.length - 1] = Math.min(SHOT_MAX_SECONDS, secs[secs.length - 1] + short);
+
+    let spoken = 0;
+    const leanShots: LeanShot[] = shots.map((s, k) => {
+      const turns = turnsAt[k];
+      const kind: LeanShot["kind"] = s.beat === "insert" ? "insert" : turns.length ? "spoken" : "silent";
+      // the framing, picked simply: the call's first shot wide; a line a close-up or over-the-shoulder, in turn (over the
+      // shoulder only with somebody there to look past); a silent shot medium; an insert an insert
+      // (the call's FIRST shot is always the wide — its first frame is the place's picture — even when the writer opened
+      //  the scene on an insert: the thing is then what the wide's action shows)
+      let frame: LeanFrame;
+      if (k === 0) frame = "wide";
+      else if (kind === "insert") frame = "insert";
+      else if (kind === "spoken") frame = spoken++ % 2 === 1 ? "over-the-shoulder" : "close-up";
+      // (a silent REACTION — the writer's "react" beat — is a face: a close-up; any other silent shot medium)
+      else frame = s.beat === "react" ? "close-up" : "medium";
+      const speakerTok = nameToken(turns[0]?.speaker || "");
+      const others = seen.filter((p) => nameToken(p.name) !== speakerTok);
+      if (frame === "over-the-shoulder" && (!speakerTok || !others.length)) frame = "close-up";
+      const listener = others.length ? tag(others[0].name) : "";
+      const named = namedIn([String(s.visual || ""), ...turns.map((t) => `${t.speaker}:`)], o.people).map((p) => tag(p.name));
+      // (THIS shot's own feeling and delivery — never the genre's: an insert is a thing, and has none)
+      const feeling = kind === "insert" ? { feel: "", tone: "" } : shotFeeling(s);
+      const prompt = shotWords({
+        frame, kind, turns,
+        visual: kind === "insert" ? String(s.visual || s.thing || "") : String(s.visual || ""),
+        feel: feeling.feel,
+        tone: kind === "spoken" ? feeling.tone : "",
+        where: d.where,
+        onScreen: frame === "wide" && !named.length ? presentHere : named,
+        listener,
+        lead: k === 0 ? global : "",
+        sides: frame === "wide" ? sides : null,
+        tag, swap,
+      });
+      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt };
+    });
+    const seconds = secs.reduce((a, b) => a + b, 0);
+    return { placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })) };
+  });
+}
+
+/* ---- the request ------------------------------------------------------------------------------------------------------- */
+
+export type LeanAspect = "9:16" | "16:9" | "1:1" | "4:3" | "3:4";
+/** The frame closest to a still's own width and height (Kling 4's own choices); `fallback` when it cannot be measured. */
+export function aspectOfSize(w: number, h: number, fallback: LeanAspect = "9:16"): LeanAspect {
+  if (!(w > 0 && h > 0)) return fallback;
+  const r = w / h;
+  const all: Array<[LeanAspect, number]> = [["9:16", 9 / 16], ["3:4", 3 / 4], ["1:1", 1], ["4:3", 4 / 3], ["16:9", 16 / 9]];
+  return all.reduce((best, x) => (Math.abs(Math.log(x[1] / r)) < Math.abs(Math.log(best[1] / r)) ? x : best))[0];
+}
+
+export type LeanElementFiles = { frontalImage: string; referenceImages: string[] };
+/** THE BODY OF ONE CALL, as fal's kling/v4/reference-to-video takes it: the shots (multi_prompt), their total length, the
+ *  place picture as the first frame, the stock actors as elements — each one's Kling voice bound when it has one, at most
+ *  three — 1080p, the frame. */
+export function leanRequestBody(call: LeanCall, o: { startImage: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine }): Record<string, unknown> {
+  const engine = o.engine || LEAN_ENGINES.kling4;
+  let voices = 0;
+  const elements = call.elements.map((p) => {
+    const f = o.filesFor(p.id);
+    // (Flash takes no voices: never sent one)
+    const v = engine.voices && call.voiced.includes(p.name) && voices < VOICES_MAX_K4 ? String(o.voiceFor?.(p.id) || "") : "";
+    if (v) voices++;
+    return { frontal_image_url: f.frontalImage, reference_image_urls: f.referenceImages.filter(Boolean).slice(0, 3), ...(v ? { voice_id: v } : {}) };
+  });
+  return {
+    ...(engine.multiPrompt
+      ? { multi_prompt: call.multiPrompt.map((s) => ({ prompt: s.prompt, duration: s.duration })) }
+      : { prompt: flashPrompt(call) }),
+    duration: call.seconds,
+    start_image_url: o.startImage,
+    ...(elements.length ? { elements } : {}),
+    resolution: engine.resolution,
+    aspect_ratio: o.aspect,
+  };
+}
+/** Kling 4 Flash's one prompt: the call's shots in order, each as Kling's guide writes a shot — "Shot 1 (3s): …". */
+export const flashPrompt = (call: LeanCall): string => call.shots.map((s, k) => `Shot ${k + 1} (${s.seconds}s): ${s.prompt}`).join("\n");
+
+/** What the calls cost at fal's 1080p price. */
+export const leanSeconds = (calls: ReadonlyArray<LeanCall>): number => calls.reduce((n, c) => n + c.seconds, 0);
+export const leanCost = (calls: ReadonlyArray<LeanCall>, perSecond = LEAN_PER_SECOND): number => Math.round(leanSeconds(calls) * perSecond * 100) / 100;

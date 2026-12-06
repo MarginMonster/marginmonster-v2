@@ -5,6 +5,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BENCH_ENDPOINTS, BENCH_MAX_SUBMITS, benchBody } from "../app/lib/kling-bench.ts";
+import { BENCH_KLING4_ENDPOINTS, benchEndpointOk } from "../app/lib/kling-bench.ts";
+import { LEAN_ENGINES } from "../app/lib/lean-scenes.ts";
 
 const BASE = "https://easymodeapp.com";
 
@@ -65,4 +67,30 @@ test("anything that is not our file refuses the whole request", () => {
   assert.equal(benchBody([], BASE).ok, false);
   assert.equal(benchBody("x", BASE).ok, false);
   assert.equal(benchBody({}, "").ok, false);
+});
+
+/* ---- KLING 4 on the bench (2026-12-06 — the lean scene engine, lean-scenes.ts) ---- */
+
+test("Kling 4 (and its Flash) can be tried by hand on the bench — the lean path's own endpoints, nothing else", () => {
+  assert.deepEqual([...BENCH_KLING4_ENDPOINTS], ["kling/v4/reference-to-video", "kling/v4/flash/reference-to-video"]);
+  assert.deepEqual([...BENCH_KLING4_ENDPOINTS], [LEAN_ENGINES.kling4.model, LEAN_ENGINES.kling4flash.model]);
+  for (const e of [...BENCH_ENDPOINTS, ...BENCH_KLING4_ENDPOINTS]) assert.equal(benchEndpointOk(e), true, e);
+  for (const e of ["kling/v4/image-to-video", "kling/v4/text-to-video", "fal-ai/kling-video/v4/pro/reference-to-video", "", "kling/v4/reference-to-video/extra"]) assert.equal(benchEndpointOk(e), false, e);
+});
+
+test("a Kling 4 scene body passes the bench's file check: our place picture and our element pictures become full URLs", () => {
+  const r = benchBody({
+    multi_prompt: [{ prompt: "Wide shot of the office. @Element1 says: \"Monday.\"", duration: 4 }, { prompt: "Close-up of @Element2.", duration: 3 }],
+    duration: 7,
+    start_image_url: "/renders/tm-master-1.jpg",
+    elements: [{ frontal_image_url: "/cast-elements/mei/front.jpg?v=1", reference_image_urls: ["/cast-elements/mei/q-left.jpg?v=1"], voice_id: "958076419534371472" }],
+    resolution: "1080p",
+    aspect_ratio: "9:16",
+  }, BASE);
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+  assert.equal(r.input.start_image_url, "https://easymodeapp.com/renders/tm-master-1.jpg");
+  assert.equal((r.input.elements as Array<Record<string, unknown>>)[0].frontal_image_url, "https://easymodeapp.com/cast-elements/mei/front.jpg?v=1");
+  assert.equal((r.input.elements as Array<Record<string, unknown>>)[0].voice_id, "958076419534371472");
+  assert.equal(r.input.duration, 7);
 });

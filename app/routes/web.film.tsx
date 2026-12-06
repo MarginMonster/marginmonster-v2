@@ -20,6 +20,7 @@ import { LangToggle } from "../components/LangToggle";
 import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
+import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
 import { enqueueJob } from "../lib/job-queue.server";
@@ -381,6 +382,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     foundFootage: isAdminEmail(account.email),
     // SHORTS (film-shorts.ts): the Short card in every genre room — an operator's, while FILM_SHORTS is not "off"
     filmShorts: shortsOn(process.env, isAdminEmail(account.email)),
+    // THE ENGINE, A REAL CHOICE (film-engine-choice.ts — FILM_ENGINE_CHOICE: an operator's unless "on"; "off": nobody)
+    engineChoice: engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)),
     // THE WAY A LINK OPENS ON (?way=still|told|acted|anime|kids|sung|cam — film-heroes.ts → wayParamOf): read here so the
     // first paint is already right; a way this account is not offered falls back to the Story on the page
     openWay: wayParamOf(new URL(request.url).searchParams.get("way")),
@@ -1293,6 +1296,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const dialogueEngine = ((form.get("dialogueEngine") as string) || "").trim() === "veo" ? "veo" : "kling3";
     // (A CHEAPER ENGINE ON TRIAL — an operator's film only; nothing on the page sends it: fal-video-body.ts)
     const filmTrialEngine = isAdminEmail(account.email) ? trialEngineOf(((form.get("filmTrialEngine") as string) || "").trim()) : "";
+    // THE ENGINE, A REAL CHOICE (film-engine-choice.ts): the Engine step's pick, read only from an account it is offered to — an
+    // acted film's only. What it puts on the job (engineJobFields) is spread after dialogueEngine below, so it is what is made.
+    const engineJob = !narrated && engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)) && filmEngineOf(form.get("filmEngine"))
+      ? engineJobFields(filmEngineOf(form.get("filmEngine")) as FilmEngineKey) : null;
     const filmAspectRaw = ((form.get("filmAspect") as string) || "").trim();
     const filmAspect = filmAspectRaw === "16:9" || filmAspectRaw === "1:1" ? filmAspectRaw : "9:16";
     // Music Video genre (rap/pop/rock/rnb/country) — only the lip-sync Music Video reads it.
@@ -1407,6 +1414,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ...(edited ? { filmLang: edited.lang, ...(edited.translatedFrom ? { filmTranslatedFrom: edited.translatedFrom } : {}), ...(edited.musicFile ? { ckMusic: edited.musicFile } : {}) } : {}),
         dialogueEngine, filmAspect,
         ...(filmTrialEngine ? { filmTrialEngine } : {}),
+        ...(engineJob || {}),
         ...(tmpl.needsProduct ? { filmProductTitle: productTitle, filmProductImageUrl: productImageUrl, filmProductDescription: productDescription } : {}),
         productTitle: (productTitle || topic || tmpl.name).slice(0, 60),
     };
@@ -2462,6 +2470,10 @@ export default function FilmStudio() {
   // short cinematic beats) or Kling 3 Omni (longer single takes, native lip-sync).
   // Only submitted for testmovie; the action ignores it for every other template.
   const [dialogueEngine, setDialogueEngine] = useState<"veo" | "kling3">("kling3");
+  // THE ENGINE, A REAL CHOICE (film-engine-choice.ts): offered to whom the loader says (d.engineChoice) — Kling 4 unless
+  // another is picked; a pick of Veo also sets the engine everything else on the page reads (its time, its estimate)
+  const [filmEngine, setFilmEngine] = useState<FilmEngineKey>(DEFAULT_FILM_ENGINE);
+  const pickEngine = (k: FilmEngineKey): void => { setFilmEngine(k); setDialogueEngine(engineJobFields(k).dialogueEngine); };
   const [filmAspect, setFilmAspect] = useState<"9:16" | "16:9" | "1:1">("16:9");
   // Music Video output shape — its OWN state (defaults to the owner-validated 9:16; the picker lets them
   // choose 16:9 / 1:1). Kept separate from the dialogue-flow filmAspect so neither changes the other.
@@ -6331,7 +6343,9 @@ export default function FilmStudio() {
                 ? <><span className="mm-card-top"><span className="mm-card-ico c5"><Ico n="headphones" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The voice")}</span><b>{t("Narrator")}</b></span></span>
                     <span className="mm-val">{narratorName ? t(narratorName) : t("Our pick")}{!narrPick ? <> · {t("our pick for this format")}</> : null}</span></>
                 : <><span className="mm-card-top"><span className="mm-card-ico c5"><Ico n="sliders" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The lens")}</span><b>{t("Engine")}</b></span></span>
-                    <span className="mm-val">{dialogueEngine === "veo" ? t("Veo 3 · premium") : t("Recommended · Kling 3")}</span></>}
+                    {d.engineChoice
+                      ? <span className="mm-val">{t(filmEngineOption(filmEngine)?.name || "Kling 4")} · {perSecondLabel(filmEngineOption(filmEngine)?.perSecond ?? 0)}</span>
+                      : <span className="mm-val">{dialogueEngine === "veo" ? t("Veo 3 · premium") : t("Recommended · Kling 3")}</span>}</>}
             </button>
             {/* (The pictures — still or moving — were a sixth card here, "The pictures · Motion", until 2026-11-25: the
                 last of six, with no price on it, and the owner never met it. They are chosen in the Length step now,
@@ -6649,7 +6663,20 @@ export default function FilmStudio() {
                 {narrPick && <button type="button" className="mm-pace-auto" onClick={() => setNarrPick("")}><Ico n="refresh" size={12} /> {t("Back to our pick for this format")}</button>}
               </div>
             )}
-            {storyCard === "voice" && !narrated && (
+            {storyCard === "voice" && !narrated && d.engineChoice && (
+              <div className="mm-opts mm-opts-grid" style={{ order: 12 }}>
+                <div className="mm-opts-h">{t("Which engine?")}</div>
+                <div className="mm-opts-sub">{t("Same film, a different AI behind the lens — each priced by the second of film. Each one is tagged in your Archive, so you can run two and compare.")}</div>
+                <div className="mm-toldpick" role="group" aria-label={t("Render engine")}>
+                  {FILM_ENGINE_OPTIONS.map((o) => (
+                    <button key={o.key} type="button" className={`mm-told${filmEngine === o.key ? " on" : ""}`} aria-pressed={filmEngine === o.key} onClick={() => pickEngine(o.key)}>
+                      <b>{t(o.name)} · {perSecondLabel(o.perSecond)}</b><small>{t(o.blurb)}</small>{o.tag ? <em>{t(o.tag === "recommended" ? "best · recommended" : o.tag === "draft" ? "drafts" : "premium")}</em> : null}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {storyCard === "voice" && !narrated && !d.engineChoice && (
               <div className="mm-opts mm-opts-grid" style={{ order: 12 }}>
                 <div className="mm-opts-h">{t("Which camera?")}</div>
                 <div className="mm-opts-sub">{t("Same film, a different AI behind the lens. Each one is tagged in your Archive, so you can run both and compare.")}</div>
@@ -6844,6 +6871,7 @@ export default function FilmStudio() {
           <input type="hidden" name="intent" value="film" />
           <input type="hidden" name="template" value={template} />
           {isStoryboard && <input type="hidden" name="dialogueEngine" value={dialogueEngine} />}
+          {isStoryboard && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}
           {isStoryboard && <input type="hidden" name="filmAspect" value={filmAspect} />}
           {narrated && <input type="hidden" name="filmMode" value="narrated" />}
           {narrated && seeds?.castRef && <input type="hidden" name="filmCastRef" value={seeds.castRef} />}

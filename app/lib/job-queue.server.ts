@@ -801,6 +801,8 @@ async function testMovieOpts(shopId: string, payload: Record<string, unknown>): 
     dialogueEngine: payload.dialogueEngine === "veo" ? "veo" : "kling3",
     // (a cheaper engine on trial — set only for an operator's film: web.film.tsx)
     trialEngine: typeof payload.filmTrialEngine === "string" ? payload.filmTrialEngine : undefined,
+    // (THE ENGINE, A REAL CHOICE — film-engine-choice.ts: the Engine step's pick; Kling 4 and its Flash are the lean path)
+    filmEngine: typeof payload.filmEngine === "string" ? payload.filmEngine : undefined,
     // Output shape: 9:16 vertical (default) · 16:9 landscape (YouTube/TV/film) · 1:1.
     aspect: payload.filmAspect === "16:9" || payload.filmAspect === "1:1" ? payload.filmAspect : "9:16",
     // NEXT EPISODE: the series it continues (film-series.ts; checked again here)

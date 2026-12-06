@@ -1,0 +1,221 @@
+/* THE LEAN SCENE ENGINE — the server part (app/lib/lean-scenes.server.ts, 2026-12-06): when a film is made lean, what each
+ * Kling 4 call is sent, that a restart never buys a call twice, and that ONE failed call hands the WHOLE film back to today's
+ * engine (null) — written down, so a restart does not try again. Every fal, database and ffmpeg step is a stand-in here. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { callKey, leanFilm, leanKeptOf, leanRefusal, type LeanDeps, type LeanFilmIn, type LeanFinishIn } from "../app/lib/lean-scenes.server.ts";
+import { enginePlaceWheres, placeKeyOf, placePrint } from "../app/lib/film-seeds.ts";
+import type { LeanScriptShot } from "../app/lib/lean-scenes.ts";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const TWELFTH = JSON.parse(fs.readFileSync(path.join(here, "fixtures", "twelfth-script.json"), "utf8")) as LeanScriptShot[];
+const KEYS = [...new Set(enginePlaceWheres(TWELFTH).map(placeKeyOf))];
+const BASE = "https://easymodeapp.com";
+
+type Stand = { deps: LeanDeps; asked: Array<{ model: string; body: Record<string, unknown> }>; polled: string[]; drawn: string[]; finished: LeanFinishIn[]; logs: string[]; admin: string[] };
+function stand(o: { env?: Record<string, string>; admin?: boolean; kept?: Record<string, string>; failPoll?: (rid: string) => boolean; draw?: string | null; onDisk?: (p: string) => boolean } = {}): Stand {
+  const s: Stand = { asked: [], polled: [], drawn: [], finished: [], logs: [], admin: [], deps: null as unknown as LeanDeps };
+  let n = 0;
+  s.deps = {
+    env: () => o.env ?? {},
+    base: () => BASE,
+    falEnabled: () => true,
+    isAdminShop: async (id) => { s.admin.push(id); return !!o.admin; },
+    kept: async (_job, key) => o.kept?.[key],
+    voiceFor: async (id) => (id === "valentina" ? "958076419534371472" : id === "tunde" ? "958081200487287468" : ""),
+    sizeOf: async () => [1080, 1920],
+    drawPlace: async (p) => { s.drawn.push(p.visual); return o.draw === undefined ? `/renders/lean-place-${s.drawn.length}.jpg` : o.draw; },
+    submit: async (model, body) => { s.asked.push({ model, body }); return `rid-${++n}`; },
+    poll: async (_m, rid) => { s.polled.push(rid); if (o.failPoll?.(rid)) throw new Error(`fal video ${rid}: failed in queue`); return `https://v3b.fal.media/files/${rid}.mp4`; },
+    fetchClip: async (url) => `/data/renders/${path.basename(url)}`,
+    onDisk: o.onDisk ?? (() => true),
+    finish: async (f) => { s.finished.push(f); return "asset-lean-1"; },
+    log: (l) => s.logs.push(l),
+  };
+  return s;
+}
+const masters = JSON.stringify(Object.fromEntries(KEYS.map((k, i) => [k, { url: `/renders/tm-master-${i}.jpg`, a: "valentina", b: "jamal", aOnLeft: i % 2 === 0 }])));
+function film(o: Partial<LeanFilmIn> = {}): LeanFilmIn & { written: Array<Record<string, unknown>> } {
+  const written: Array<Record<string, unknown>> = [];
+  return {
+    shopId: "shop-1", jobId: "job-1", topic: "the old patient in bed nine",
+    template: { key: "horror", name: "Horror Story", sceneHint: "a dark scene" },
+    treatment: { title: "The Pillow's Secret", scenes: TWELFTH, cast: ["VALENTINA, a nurse", "JAMAL, a nurse"] },
+    cast: [{ name: "Valentina", faceUrl: "/avatars/valentina_0.jpg" }, { name: "Jamal", faceUrl: "/avatars/tunde_0.jpg" }],
+    photoreal: true, engine: "kling3", aspect: "9:16",
+    resume: { ckMasters: masters },
+    ckpt: async (p) => { written.push(p); },
+    written,
+    ...o,
+  } as LeanFilmIn & { written: Array<Record<string, unknown>> };
+}
+const lastLean = (f: { written: Array<Record<string, unknown>> }) => leanKeptOf([...f.written].reverse().find((p) => typeof p.ckLean === "string")?.ckLean);
+
+test("ACTED_LEAN=off: nothing is read, asked or written — today's engine, byte for byte", async () => {
+  const s = stand({ env: { ACTED_LEAN: "off" }, admin: true });
+  const throwing = new Proxy(s.deps, { get: (t, k) => (k === "env" ? t.env : () => { throw new Error(`asked ${String(k)}`); }) });
+  const f = film();
+  assert.equal(await leanFilm(f, throwing as LeanDeps), null);
+  assert.equal(f.written.length, 0);
+  // …even when the maker picked Kling 4: the switch off is the kill switch
+  assert.equal(await leanFilm(film({ chosen: "kling4" }), throwing as LeanDeps), null);
+});
+
+test("ACTED_LEAN unset (admin): an admin's film is made lean; anybody else's is today's, with nothing bought", async () => {
+  const no = stand({ admin: false });
+  assert.equal(await leanFilm(film(), no.deps), null);
+  assert.deepEqual(no.admin, ["shop-1"]);
+  assert.equal(no.asked.length, 0);
+  const yes = stand({ admin: true });
+  const f = film();
+  assert.equal(await leanFilm(f, yes.deps), "asset-lean-1");
+  assert.equal(yes.asked.length, 3, "one call per scene");
+  assert.ok(yes.asked.every((a) => a.model === "kling/v4/reference-to-video"));
+  // ACTED_LEAN=on: every film, and nobody's account is looked up
+  const on = stand({ env: { ACTED_LEAN: "on" }, admin: false });
+  assert.equal(await leanFilm(film(), on.deps), "asset-lean-1");
+  assert.deepEqual(on.admin, []);
+});
+
+test("each call: the board's place picture first, both nurses as elements with their bound voices, 1080p, the still's frame", async () => {
+  const s = stand({ admin: true });
+  await leanFilm(film(), s.deps);
+  const [first] = s.asked;
+  const body = first.body;
+  assert.equal(body.start_image_url, `${BASE}/renders/tm-master-0.jpg`);
+  assert.equal(body.resolution, "1080p");
+  assert.equal(body.aspect_ratio, "9:16");
+  assert.equal(body.duration, 26);
+  const els = body.elements as Array<{ frontal_image_url: string; reference_image_urls: string[]; voice_id?: string }>;
+  assert.deepEqual(els.map((e) => e.frontal_image_url), [`${BASE}/cast-elements/valentina/front.jpg?v=1`, `${BASE}/cast-elements/tunde/front.jpg?v=1`]);
+  assert.deepEqual(els.map((e) => e.voice_id), ["958076419534371472", "958081200487287468"]);
+  assert.equal(els[0].reference_image_urls.length, 3);
+  const shots = body.multi_prompt as Array<{ prompt: string; duration: number }>;
+  assert.equal(shots.length, 5);
+  assert.ok(shots.every((x) => x.prompt.length <= 512));
+  // the board's sides reach the wide: picture 0 has VALENTINA (@Element1) on the left
+  assert.ok(!("prompt" in body));
+  // the second place's picture is its own
+  assert.equal(s.asked[1].body.start_image_url, `${BASE}/renders/tm-master-1.jpg`);
+  // the finish is handed every clip, in order, with each call's request id
+  const [fin] = s.finished;
+  assert.deepEqual(fin.rids, ["rid-1", "rid-2", "rid-3"]);
+  assert.equal(fin.clips.length, 3);
+  assert.equal(fin.engine.key, "kling4");
+});
+
+test("ONE call fails → the whole film goes to today's engine (null), written down — and a restart never tries lean again", async () => {
+  const s = stand({ admin: true, failPoll: (rid) => rid === "rid-2" });
+  const f = film();
+  assert.equal(await leanFilm(f, s.deps), null);
+  assert.equal(s.finished.length, 0, "no film is finished from part of its calls");
+  const kept = lastLean(f);
+  assert.match(String(kept.failed), /a call failed \(Kling 4, with bound voices\) — scene 2: fal video rid-2: failed in queue/);
+  assert.ok(s.logs.some((l) => /not made lean — made today's way/.test(l)));
+  // the restart: its job's row says so
+  const again = stand({ admin: true, kept: { ckLean: JSON.stringify(kept) } });
+  assert.equal(await leanFilm(film(), again.deps), null);
+  assert.equal(again.asked.length, 0);
+  assert.ok(again.logs.some((l) => /failed before/.test(l)));
+});
+
+test("the first failure hands the film back at once — never waiting on a call still in flight", async () => {
+  const s = stand({ admin: true, failPoll: (rid) => rid === "rid-2" });
+  // the first scene's call never comes back
+  const poll = s.deps.poll;
+  s.deps.poll = (m, rid, ms) => (rid === "rid-1" ? new Promise<string>(() => {}) : poll(m, rid, ms));
+  const f = film();
+  const t0 = Date.now();
+  assert.equal(await leanFilm(f, s.deps), null);
+  assert.ok(Date.now() - t0 < 2000);
+  assert.match(String(lastLean(f).failed), /^a call failed \(Kling 4, with bound voices\) — scene 2: /);
+});
+
+test("a place picture that cannot be had (no board picture, the draw fails) hands the film to today's engine", async () => {
+  const s = stand({ admin: true, draw: null });
+  const f = film({ resume: {} });
+  assert.equal(await leanFilm(f, s.deps), null);
+  assert.equal(s.asked.length, 0, "nothing bought");
+  assert.match(String(lastLean(f).failed), /could not be drawn/);
+});
+
+test("no board picture: each place is drawn ONCE (from its first shot that is not an insert) and kept for a restart", async () => {
+  const s = stand({ admin: true });
+  const f = film({ resume: {} });
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  assert.equal(s.drawn.length, 2, "two places — the room comes back, drawn once");
+  assert.ok(s.drawn[0].startsWith("Valentina and Jamal ease the door open"));
+  assert.equal(s.asked[0].body.start_image_url, `${BASE}/renders/lean-place-1.jpg`);
+  assert.equal(s.asked[2].body.start_image_url, `${BASE}/renders/lean-place-1.jpg`, "the same room, the same picture");
+  assert.deepEqual(Object.keys(lastLean(f).places).sort(), [...KEYS].sort());
+});
+
+test("a board picture whose place's words changed since it was drawn is not used — drawn again", async () => {
+  const prints = Object.fromEntries(KEYS.map((k) => [k, { words: placePrint(TWELFTH, k, {}), drawn: "x" }]));
+  prints[KEYS[1]].words = "stale";
+  const s = stand({ admin: true });
+  await leanFilm(film({ resume: { ckMasters: masters, ckSeedPrints: JSON.stringify(prints) } }), s.deps);
+  assert.equal(s.drawn.length, 1);
+  assert.equal(s.asked[0].body.start_image_url, `${BASE}/renders/tm-master-0.jpg`);
+  assert.equal(s.asked[1].body.start_image_url, `${BASE}/renders/lean-place-1.jpg`);
+});
+
+test("a restart: a call whose clip is on disk is not asked again; one with only its request id is waited on, never bought twice", async () => {
+  const calls = { "0.0": { rid: "old-1", clip: "/data/renders/old-1.mp4" }, "1.0": { rid: "old-2" } };
+  const s = stand({ admin: true, kept: { ckLean: JSON.stringify({ engine: "kling4", places: {}, calls }) } });
+  assert.equal(await leanFilm(film(), s.deps), "asset-lean-1");
+  assert.equal(s.asked.length, 1, "only the third scene is bought");
+  assert.deepEqual(s.polled.sort(), ["old-2", "rid-1"]);
+  assert.deepEqual(s.finished[0].rids, ["old-1", "old-2", "rid-1"]);
+  assert.equal(callKey({ scene: 2, part: 1 }), "2.1");
+});
+
+test("the maker's pick: Kling 4 Flash runs the lean path on Flash — one prompt, no voices, 720p, calls ≤ 20 s; Kling 3 / Veo / a trial engine are today's", async () => {
+  const s = stand({ admin: false });
+  assert.equal(await leanFilm(film({ chosen: "kling4flash" }), s.deps), "asset-lean-1");
+  assert.deepEqual(s.admin, [], "a pick was offered by the page's own switch: no account lookup");
+  assert.ok(s.asked.every((a) => a.model === "kling/v4/flash/reference-to-video"));
+  for (const a of s.asked) {
+    assert.equal(a.body.resolution, "720p");
+    assert.ok(typeof a.body.prompt === "string" && !("multi_prompt" in a.body));
+    assert.ok(Number(a.body.duration) <= 20);
+    assert.ok((a.body.elements as Array<Record<string, unknown>>).every((e) => !("voice_id" in e)));
+  }
+  for (const chosen of ["kling3", "veo", "seedance15"]) {
+    const t = stand({ admin: true });
+    assert.equal(await leanFilm(film({ chosen }), t.deps), null, chosen);
+    assert.equal(t.asked.length, 0);
+  }
+});
+
+test("not a lean film: a board's seed job, a drawn/cartoon/sung film, Veo or a trial engine, a film today's engine began, a cast that is not ours", async () => {
+  assert.equal(leanRefusal({ seedsOnly: true, photoreal: true, engine: "kling3", resume: {} }), "a board's seed job");
+  assert.match(leanRefusal({ photoreal: false, engine: "kling3", resume: {} }), /not a photographed film/);
+  assert.match(leanRefusal({ photoreal: true, engine: "veo", resume: {} }), /veo/);
+  assert.match(leanRefusal({ photoreal: true, engine: "trial:wan26f", resume: {} }), /trial:wan26f/);
+  assert.match(leanRefusal({ photoreal: true, engine: "kling3", resume: { ckClips: ["/data/renders/a.mp4"] } }), /already begun/);
+  assert.match(leanRefusal({ photoreal: true, engine: "kling3", resume: {}, chosen: "kling3" }), /picked kling3/);
+  assert.equal(leanRefusal({ photoreal: true, engine: "kling3", resume: {}, chosen: "kling4" }), "");
+  for (const o of [{ seedsOnly: true }, { photoreal: false }, { engine: "veo" }, { resume: { ckMasters: masters, ckClips: ["x.mp4"] } }, { cast: [{ name: "Sam", faceUrl: "/renders/upload.jpg" }] }, { cast: [{ name: "Howl", faceUrl: "/avatars/howl_0.jpg", kind: "monster" }] }]) {
+    const s = stand({ admin: true });
+    assert.equal(await leanFilm(film(o as Partial<LeanFilmIn>), s.deps), null, JSON.stringify(o));
+    assert.equal(s.asked.length, 0);
+  }
+});
+
+test("an invented person and a stock actor: only the stock actor is an element; the invented one is spoken for by name", async () => {
+  const s = stand({ admin: true });
+  const scenes: LeanScriptShot[] = [
+    { visual: "Valentina hands the old patient a cup of water.", caption: "VALENTINA: Small sips, there you go.", where: "a dim hospital patient room", feel: "tender" },
+    { visual: "The old patient grips her wrist.", caption: "AGNES: You should not have come back tonight.", where: "a dim hospital patient room", feel: "urgent, frightened" },
+  ];
+  const f = film({ treatment: { scenes }, cast: [{ name: "Valentina", faceUrl: "/avatars/valentina_0.jpg" }, { name: "Agnes" }], resume: {} });
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  const body = s.asked[0].body;
+  assert.equal((body.elements as unknown[]).length, 1);
+  const shots = body.multi_prompt as Array<{ prompt: string }>;
+  assert.match(shots[1].prompt, /AGNES, urgent, frightened, says: "You should not have come back tonight\."/);
+});
