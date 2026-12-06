@@ -238,7 +238,8 @@ test("the view: films play only while looked at, the entrance is one class, and 
   assert.ok(code.includes("const io = new IntersectionObserver((seen) => setHallSeen(!!seen[seen.length - 1]?.isIntersecting));") && view.includes("if (calm || asleep || typeof window === \"undefined\") return;"), "off the screen: the loop stops and the cast stand still");
   assert.ok(plate.includes('document.addEventListener("visibilitychange", go);') && plate.includes('onError={(e) => { e.currentTarget.style.display = "none"; }}'));
   assert.ok(!/autoPlay|controls/.test(plate));
-  assert.ok(code.includes("<HallPlate still={set.still} loop={set.loop} calm={calm} asleep={!hallSeen} />") && code.includes("const set = HOUSE_SETS[room.key] || HOUSE_SETS.horror;"));
+  // RAISED ON PURPOSE (owner 2026-12-06: "We need interactive hubs similar to horror for all of the themes and unique to the themes with a 'special' similar to caught on film section in horror"); old value: const set = HOUSE_SETS[room.key] || HOUSE_SETS.horror;
+  assert.ok(code.includes("<HallPlate still={set.still} loop={set.loop} calm={calm} asleep={!hallSeen} />") && code.includes("const set = scene?.set || HOUSE_SETS[room.key] || HOUSE_SETS.horror;"));
   // the three tellings' samples, the cameras, the tapes — the little monitor that folds out of the left door's sign,
   // and the newest tape, in the shelf's
   assert.equal(count(code, "<HouseClip "), 5);

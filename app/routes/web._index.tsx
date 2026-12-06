@@ -20,6 +20,9 @@ import { capabilitiesFor } from "../lib/capabilities.server";
 import { linkedFromCache } from "../lib/social-provider.server";
 import { parseSocialStats, sumStats } from "../lib/social-insights.server";
 import { externalOrigin } from "../lib/origin.server";
+// "DON'T KNOW" (dont-know.ts, web.ideas.tsx): an operator's, behind its switch — the gold way in under the ask bar
+import { isAdminEmail } from "../lib/admin.server";
+import { switchOn } from "../lib/film-rooms";
 
 // Merchants keep several of these open at once; an untitled tab is just a URL.
 export const meta = ({ matches }: { matches: Array<{ id: string; data: unknown }> }) => {
@@ -157,6 +160,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     packs: TOKEN_PACKS.map((p) => ({ tokens: p.tokens, price: p.price, best: !!(p as { best?: boolean }).best })),
     // Cancelled but still inside the period they paid for.
     cancelPending: !!shop.activePlan?.cancelAtPeriodEnd,
+    // "DON'T KNOW" (the owner, 2026-12-06: "a 'Don't Know' section, for people who don't know what … they want to do"):
+    // the way into its page, under the ask bar — an operator's, behind DONT_KNOW, as the page is (web.ideas.tsx)
+    dontKnow: isAdminEmail(account.email) && switchOn(process.env.DONT_KNOW),
   });
 };
 
@@ -597,6 +603,8 @@ export default function WebDashboard() {
         <div className="wd-hero-chips">
           {heroChips.map((c) => <button key={c} type="button" onClick={() => openHelpurr(c)}>{c}</button>)}
         </div>
+        {/* "DON'T KNOW" — one gold pill, its own page (not a seventh card, not Helpurr's): an operator's, behind its switch */}
+        {d.dontKnow ? <Link className="wd-dk" to="/web/ideas"><span className="wd-dk-spark" aria-hidden="true">✦</span>{t("Don't know what to make? Get ideas")}<span className="wd-dk-go" aria-hidden="true">›</span></Link> : null}
         <div className="wd-hero-paths">
           <span className="wd-hero-paths-h">{t("…or drive it yourself")}</span>
           <div className="wd-hero-cards" ref={cardsRef}>
@@ -1116,6 +1124,14 @@ const DASH_CSS = `
 .wd-hero-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px;}
 .wd-hero-chips button{border:1px solid var(--line2,#D7DCCB);background:var(--card);color:var(--ink2);font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;padding:7px 14px;border-radius:999px;transition:border-color .14s,color .14s;}
 .wd-hero-chips button:hover{border-color:var(--green);color:var(--ink);}
+/* "DON'T KNOW" (an operator's, behind DONT_KNOW): one gold pill under the ask bar — a light runs across it now and then */
+.wd-dk{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:12px;padding:0 18px 0 14px;border-radius:999px;text-decoration:none;font-weight:700;font-size:13.5px;color:#14201A;background:linear-gradient(180deg,#F3D98C,#E7C879);box-shadow:inset 0 -2px 0 rgba(20,32,26,.12),0 8px 20px -10px rgba(176,133,38,.85);}
+.wd-dk::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 48%,transparent 66%);translate:-120% 0;animation:wdDkSheen 7s ease-in-out 1.2s infinite;pointer-events:none;}
+.wd-dk-spark{color:#7E5E13;font-size:14px;}
+.wd-dk-go{font-size:18px;line-height:1;margin-top:-2px;}
+.wd-dk:hover{filter:brightness(1.05);}
+@keyframes wdDkSheen{0%,70%{translate:-120% 0}100%{translate:120% 0}}
+@media(prefers-reduced-motion:reduce){.wd-dk::after{animation:none;display:none;}}
 .wd-hero-paths{width:min(900px,100%);margin-top:22px;}
 .wd-hero-paths-h{display:block;font-weight:800;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2);margin-bottom:9px;}
 /* Six doors, three across — every one the same size, none hidden. (The grid was built for five: two wide

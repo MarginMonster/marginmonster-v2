@@ -72,6 +72,8 @@ export type FilmRoom = {
    *  telling says what a second of it comes to (and shows three seconds of itself), Start says the total, and the
    *  builder opens with Genre, Cast, Length and Shape already done */
   phase1?: boolean;
+  /** a GENRE HOUSE, stamped for an operator by the page (film-houses.ts → houseUp): drawn as a house like Horror */
+  house?: boolean;
   /** the heading of its second step */
   pick: string;
   options: RoomOption[];
@@ -375,9 +377,10 @@ export const packRoomCast = (all: RoomCastMemory): string => JSON.stringify(read
 
 /** The rooms drawn as a house. */
 export const HOUSE_ROOMS: readonly string[] = ["horror"];
-/** Is this room drawn as a house? Only one that is phase one AND dark AND named. */
-export const isHouse = (room: Pick<FilmRoom, "key" | "phase1" | "dark"> | null | undefined): boolean =>
-  !!room && !!room.phase1 && !!room.dark && HOUSE_ROOMS.includes(room.key);
+/** Is this room drawn as a house? Only one that is phase one AND dark AND named — here, or stamped a genre house by the
+ *  page for an operator (film-houses.ts → houseUp, `house`). */
+export const isHouse = (room: Pick<FilmRoom, "key" | "phase1" | "dark" | "house"> | null | undefined): boolean =>
+  !!room && !!room.phase1 && !!room.dark && (HOUSE_ROOMS.includes(room.key) || room.house === true);
 /** The studio's heading in a house, by room — one line each, said through t(). */
 export const HOUSE_HEADS: Readonly<Record<string, string>> = { horror: "Make a horror film" };
 /** THE SET of a house, by room (2026-11-30, the owner of the drawn hallway: "try a realism one, this one is pretty
@@ -536,13 +539,15 @@ export type RoomFilm = { id: string; title: string; video: string; poster: strin
 export function shelfFilms(
   rows: ReadonlyArray<{ id: string; title?: string | null; tmpl?: string | null; video?: string | null; poster?: string | null; told: RoomFilm["told"] }>,
   limit = 6,
+  /** the genre houses this page draws too (film-houses.ts → genreHouseKeys: an operator's) — their shelves as well */
+  extra: readonly string[] = [],
 ): Record<string, RoomFilm[]> {
   const out: Record<string, RoomFilm[]> = {};
   const max = Math.max(0, Math.floor(Number(limit) || 0));
   for (const r of rows) {
     const key = roomKeyOfTmpl(r.tmpl);
     const video = String(r.video || "").trim();
-    if (!key || !HOUSE_ROOMS.includes(key) || !video || !r.id) continue;
+    if (!key || !(HOUSE_ROOMS.includes(key) || extra.includes(key)) || !video || !r.id) continue;
     const list = out[key] || (out[key] = []);
     if (list.length >= max || list.some((f) => f.id === r.id)) continue;
     list.push({ id: r.id, title: String(r.title || "").replace(/\s+/g, " ").trim().slice(0, 80), video, poster: r.poster ? String(r.poster) : null, told: r.told });

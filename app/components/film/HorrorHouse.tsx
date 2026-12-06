@@ -57,8 +57,9 @@
  * hall's dark here and nowhere else). */
 
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from "react";
 import type { FilmRoom as Room, RoomFilm } from "../../lib/film-rooms";
+import type { GenreScene, SpecialItem } from "../../lib/film-houses";
 import { HALL_LIT, HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, REVOLVE_MS, monsterAt } from "../../lib/film-rooms";
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
 import { RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomShape } from "./FilmRooms";
@@ -67,8 +68,32 @@ import { nearestLoaded } from "../../lib/spin-frames";
 import { lengthEnergy } from "../../lib/length-energy";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
-type Wing = "studio" | "ff" | "films";
+type Wing = "studio" | "ff" | "films" | "ideas";
 type Tray = { slot: number | "monster"; from: "hall" | "studio" } | null;
+
+/* THE GENRE HOUSES (lib/film-houses.ts — the owner, 2026-12-06: "We need interactive hubs similar to horror for all of
+ * the themes and unique to the themes with a 'special' similar to caught on film section in horror"). A genre house is
+ * THIS house, handed a `scene`: its own photograph, light and words — and its own pieces (GenreHouseParts.tsx: the
+ * special's door and wing, and the scene's light), handed in by the page with it, so this file imports nothing new and
+ * Horror, handed no scene, is drawn exactly as it was. In a genre house the far doorway holds no monster, the special
+ * is the left door (its wing is the camera door's own, "ff"), and the light dips in the house's own way. */
+/** The handlers that light a thing while it is looked at (the pointer, or the keyboard) — the house's own `lit()`. */
+export type HouseLit = { onPointerEnter: (e: { pointerType: string }) => void; onPointerLeave: () => void; onFocus: () => void; onBlur: () => void };
+/** Drama's special: who of the hall's cast tells the film (a narrated one), in their own voice — the page's state. */
+export type HouseTeller = { id: string | null; faces: ReadonlyArray<RoomPickFace>; onPick: (id: string | null) => void };
+export type HouseParts = {
+  SpecialDoor: ComponentType<{ scene: GenreScene; on: boolean; hot: boolean; calm: boolean; lit: HouseLit; onOpen: () => void; t: T }>;
+  SpecialWing: ComponentType<{ scene: GenreScene; topic: string; hot: string | null; hovers: boolean; calm: boolean; lit: (id: string) => HouseLit; teller?: HouseTeller | null; onTake: (item: SpecialItem) => void; onBack: () => void; t: T }>;
+  SceneLights: ComponentType<{ scene: GenreScene; plane: "set" | "cast"; calm: boolean; seen: boolean; flick: { current: (seq: ReadonlyArray<readonly [number, number]>) => void } }>;
+  /** ("DON'T KNOW", lib/dont-know.ts — an operator's) the far door, "Stuck for an idea?", and the wing it opens */
+  IdeasDoor?: ComponentType<{ on: boolean; lit: HouseLit; onOpen: () => void; t: T }>;
+  IdeasWing?: ComponentType<{ scene: GenreScene; ideas: ReadonlyArray<HouseIdea>; hot: string | null; hovers: boolean; calm: boolean; lit: (id: string) => HouseLit; onTake: (item: SpecialItem) => void; onBack: () => void; t: T }>;
+};
+/** One of a genre house's ideas (lib/dont-know.ts → wingIdeas): a special's card in shape — and, for the other house a
+ *  walk goes to, that house's name and line. */
+export type HouseIdea = SpecialItem & { from?: { name: string; line: string } };
+/** (a genre house's far doorway holds no monster: nobody cycles there) */
+const NO_FACES: ReadonlyArray<RoomPickFace> = [];
 
 const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
 const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
@@ -113,7 +138,7 @@ function HallPlate({ still, loop, calm, asleep = false }: { still: string; loop?
  *  or — on a phone — it is the one picked and on screen). Muted, looping, inline; nothing is fetched until it first
  *  plays (preload none, and no `poster` on the video: that would be fetched at once); when it stops it is the poster
  *  again. It is a picture, not a control: taps go to what it sits in. */
-function HouseClip({ src, poster, live, calm }: { src: string; poster?: string | null; live: boolean; calm: boolean }) {
+export function HouseClip({ src, poster, live, calm }: { src: string; poster?: string | null; live: boolean; calm: boolean }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     const v = ref.current;
@@ -242,7 +267,7 @@ const CHECK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><pa
  *  angle they stand at, in frames of their kit — a little toward the middle. */
 const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: -2 }, { pos: "d", turn: 2 }] as const;
 
-export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, casting, summary, offer, t }: {
+export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -278,6 +303,14 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   shape?: RoomShape | null;
   total?: string;
   surprise?: { armed: boolean; onTap: () => void } | null;
+  /** A GENRE HOUSE (lib/film-houses.ts): its scene, its own pieces (GenreHouseParts.tsx), where its special's cards go
+   *  (the page's handler: the house stores and sends nothing) and, for Drama, who tells it. No scene: Horror, as it was. */
+  scene?: GenreScene;
+  parts?: HouseParts | null;
+  onSpecial?: (item: SpecialItem) => void;
+  teller?: HouseTeller | null;
+  /** ("DON'T KNOW" — an operator's) a genre house's ideas, behind its far door: given, the door is there */
+  ideas?: ReadonlyArray<HouseIdea> | null;
   /** the cast, picked here — the page's own cast state and taps */
   casting?: RoomCasting | null;
   summary?: string;
@@ -317,6 +350,11 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const hotNow = useRef<string | null>(null);
   hotNow.current = hot;
   const hold = () => autoNow.current?.onHold();
+  // (A GENRE HOUSE: its own pieces, its special — and no monster in its far doorway)
+  const G = scene && parts ? parts : null;
+  const special = G ? scene!.special : null;
+  const ideasShown = G?.IdeasDoor && G.IdeasWing && ideas?.length ? ideas : null;
+  const monsters = scene ? NO_FACES : castMonsters;
   const monsterRow = casting?.monster ?? null;
   const pickedMonster = monsterRow?.picked ?? null;
   const cycling = !pickedMonster && monsters.length > 1 && !calm;
@@ -327,7 +365,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const houseCam = cams.find((c) => c.key === "house") || cams[0] || null;
   const picks = room.options.map((op) => ({ key: op.key, name: op.name, short: op.short, tag: op.key === "told" ? op.tag || "" : "", pic: stillOf(op.media) }));
   // THE SET: the photograph the hall is, its loop, and what its shelf is called (lib/film-rooms.ts → HOUSE_SETS)
-  const set = HOUSE_SETS[room.key] || HOUSE_SETS.horror;
+  const set = scene?.set || HOUSE_SETS[room.key] || HOUSE_SETS.horror;
   const newest = films[0] || null;
   const name = t(room.name);
   // (how many letters the name has: the sheet sizes the name by it, so the one word spans the hall whatever it is)
@@ -403,7 +441,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     let idle = 0;
     const again = () => {
       idle = window.setTimeout(() => {
-        if (!document.hidden) run(Math.random() > 0.35 ? [[0.25, 55], [1, 75], [0.1, 45]] : [[0.5, 420], [1, 60], [0.2, 50]]);
+        // (a genre house flickers in its own way — its scene's `dip` — on the same clock)
+        if (!document.hidden) run(scene ? scene.dip : Math.random() > 0.35 ? [[0.25, 55], [1, 75], [0.1, 45]] : [[0.5, 420], [1, 60], [0.2, 50]]);
         again();
         // (2026-12-03, the owner: "the light in room flickers too frequently, looks bad" — it was every 7–13.5 s, and the
         //  swaps below each flickered too: now a flicker of its own only every 25–45 s)
@@ -423,7 +462,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         blackout();
       }, 70000 + Math.random() * 50000);
     };
-    blackout();
+    // (…the thing one step closer is Horror's: a genre house has its own moment instead — its SceneLights)
+    if (!scene) blackout();
     return () => { ids.forEach((id) => window.clearTimeout(id)); window.clearTimeout(idle); window.clearTimeout(dark); flick.current = () => {}; el.removeAttribute("data-near"); light(1); };
   }, [calm]);
   // THE MONSTER IN THE DOORWAY CYCLES while none is picked: a hard cut — the bulb stutters, the doorway is empty for a
@@ -533,6 +573,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     io.observe(el);
     return () => io.disconnect();
   }, [wing]);
+  // (a genre house's ideas taken away while their wing is open — the switch, another room: back to the studio)
+  useEffect(() => { if (wing === "ideas" && !ideasShown) setWing("studio"); }, [wing, !!ideasShown]); // eslint-disable-line react-hooks/exhaustive-deps
   // Escape closes what is open: the tray, then the wing
   useEffect(() => {
     if (!tray && wing === "studio") return;
@@ -630,7 +672,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   } as CSSProperties;
 
   return (
-    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}`} data-room={room.key} data-wing={wing} style={style}>
+    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}`} data-room={room.key} data-wing={wing} data-scene={scene?.key} style={style}>
       {/* ───────── THE HALL ───────── */}
       <section ref={hall} className="fh-hall" aria-label={name} data-hot={hot && hot.startsWith("door:") ? hot.slice(5) : undefined} data-mon={pickedMonster ? "picked" : shown ? "cast" : "none"}>
         {/* (the way back is the first thing the keyboard reaches in the hall, as it is the first thing seen in it) */}
@@ -644,11 +686,11 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
             {/* (light the photograph does not move by itself: the bulb's glow and its pool on the carpet — both go out
                 with the bulb — the red light under the left door, breathing, and the shelf's picture light) */}
             <i className="fh-emit fh-warm" aria-hidden="true" /><i className="fh-emit fh-pool" aria-hidden="true" />
-            {cams.length ? <i className="fh-emit fh-recpool" aria-hidden="true" /> : null}
+            {cams.length || special ? <i className="fh-emit fh-recpool" aria-hidden="true" /> : null}
             <i className="fh-emit fh-plight" aria-hidden="true" />
             {/* THE NAME: ONE word, flat to the screen, across the top of the hall — lit by the bulb, which hangs in front of it */}
             <div className="fh-title" aria-hidden="true"><b>{name}</b></div>
-            <div className="fh-gap" aria-hidden="true">
+            {scene ? null : (<div className="fh-gap" aria-hidden="true">
               {/* THE MONSTER, INSIDE THE FAR DOORWAY: one of the page's own — its kit's figure, or its portrait — almost
                   swallowed by the dark, with what is bright of its face let through (its eyes). None in the cast at all →
                   a shape in the dark, with eyes of its own. */}
@@ -659,9 +701,11 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 </span>
               ) : <i className="fh-lurk" />}
               {nextUp && nextUp.id !== shown?.id ? <img hidden src={nextUp.spin ? spinFrame(nextUp.spin, 0) : nextUp.img} alt="" decoding="async" /> : null}
-            </div>
-            {shown ? null : <i className="fh-eyes" aria-hidden="true"><b /><b /></i>}
+            </div>)}
+            {shown || scene ? null : <i className="fh-eyes" aria-hidden="true"><b /><b /></i>}
             <div className="fh-motes" aria-hidden="true">{MOTES.map((m, i) => <i key={i} style={m} />)}</div>
+            {/* (a genre house: its own light — and, now and then, its one living moment) */}
+            {G ? <G.SceneLights scene={scene!} plane="set" calm={calm} seen={hallSeen} flick={flick} /> : null}
 
             {/* THE WINGS ARE THE HALL'S OWN DOORS: the whole door is the button, and what it is is a HOTSPOT on it — a
                 small marker on the thing itself (`fh-dot`), a hairline, and its words straight on the photograph. No box. */}
@@ -681,8 +725,12 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                   ) : null}
                 </span>
               </button>
+            ) : G && special ? (
+              /* (a genre house: ITS special is the left door — the camera door's own place, wing and hotspot) */
+              <G.SpecialDoor scene={scene!} on={wing === "ff"} hot={hot === "door:ff"} calm={calm} lit={lit("door:ff")} onOpen={() => openWing(wing === "ff" ? "studio" : "ff")} t={t} />
             ) : null}
-            <button type="button" className={`fh-door fh-d-mon${tray?.slot === "monster" ? " on" : ""}`} data-slot="monster" disabled={!monsterRow} aria-expanded={tray?.slot === "monster"}
+            {/* (a genre house: no monster in its far doorway — its IDEAS are there, where the page hands them in) */}
+            {scene ? (G?.IdeasDoor && ideasShown ? <G.IdeasDoor on={wing === "ideas"} lit={lit("door:ideas")} onOpen={() => openWing(wing === "ideas" ? "studio" : "ideas")} t={t} /> : null) : <button type="button" className={`fh-door fh-d-mon${tray?.slot === "monster" ? " on" : ""}`} data-slot="monster" disabled={!monsterRow} aria-expanded={tray?.slot === "monster"}
               aria-label={monsterRow ? (pickedMonster ? t("{name} — tap to change", { name: pickedMonster.name }) : t("Choose your monster")) : t("The monster")} onClick={() => openTray("monster", "hall")} {...lit("door:mon")}>
               <span className="fh-sign">
                 <i className="fh-dot" aria-hidden="true" />
@@ -691,7 +739,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 <span key={pickedMonster?.id || "none"} className="fh-whisper">{pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}</span>
                 {monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("or we pick one for you")}</small> : null}
               </span>
-            </button>
+            </button>}
             <button type="button" className={`fh-door fh-d-films${wing === "films" ? " on" : ""}`} data-wing="films" aria-pressed={wing === "films"} onClick={() => openWing(wing === "films" ? "studio" : "films")} {...lit("door:films")}>
               <span className="fh-sign">
                 <i className="fh-dot" aria-hidden="true" />
@@ -710,14 +758,14 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
           {/* ── THE CAST, a step nearer than the set (the pointer moves them a little more) ── */}
           <div className="fh-plane fh-cast" data-n={figures.length}>
             {/* (the thing, OUT of its doorway: seen for a blink when the light goes — and, on the way in, mid-lunge) */}
-            <div className="fh-near" aria-hidden="true">
+            {scene ? (G ? <G.SceneLights scene={scene} plane="cast" calm={calm} seen={hallSeen} flick={flick} /> : null) : <div className="fh-near" aria-hidden="true">
               {shown ? (
                 <span className={`fh-near-fig${shown.spin ? "" : " is-flat"}`}>
                   <img className="fh-near-pic" src={monSrc} alt="" decoding="async" onError={hide} />
                   <img className="fh-near-glint" src={monSrc} alt="" decoding="async" onError={hide} />
                 </span>
               ) : <svg className="fh-it" viewBox="0 0 120 200">{IT}</svg>}
-            </div>
+            </div>}
             {/* THE CAST, STANDING ON THE CARPET — each one is the picker of their own place; at their feet a mark of
                 light on the carpet and, under it, their name on a slim pill of dark glass (`fh-plate`) */}
             {figures.map((f, i) => {
@@ -758,7 +806,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(HOUSE_HEADS[room.key] || room.name)}</h2></header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2></header>
 
             <div className="fh-sec">
               <div className="fh-lab"><i>01</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
@@ -857,6 +905,15 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
               </button>
             </div>
           </div>
+        ) : wing === "ff" && G && special ? (
+          /* (a genre house: the left door's wing is its SPECIAL — its cards go where the page says; a card that is only an
+              idea goes into this studio's own box) */
+          <G.SpecialWing key="special" scene={scene!} topic={topic} hot={hot} hovers={hovers} calm={calm} lit={lit} teller={teller} onBack={() => openWing("studio")}
+            onTake={(item) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); goTo("#fr-idea"); return; } onSpecial?.(item); }} t={t} />
+        ) : wing === "ideas" && G?.IdeasWing && ideasShown ? (
+          /* ("DON'T KNOW": the far door's wing — its ideas taken by the same hands as the special's) */
+          <G.IdeasWing key="ideas" scene={scene!} ideas={ideasShown} hot={hot} hovers={hovers} calm={calm} lit={lit} onBack={() => openWing("studio")}
+            onTake={(item) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); goTo("#fr-idea"); return; } onSpecial?.(item); }} t={t} />
         ) : wing === "ff" ? (
           <div className="fh-pane" key="ff">
             <button type="button" className="fh-backroom" onClick={() => openWing("studio")}><span aria-hidden="true">‹</span> {t("Back to the studio")}</button>

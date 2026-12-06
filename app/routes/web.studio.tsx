@@ -9,7 +9,9 @@
 import { HeroVideo } from "../components/HeroVideo";
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs } from "@remix-run/node";
 import { trimToWord, trimTitle } from "../lib/text-trim";
-import { Form, Link, useActionData, useFetcher, useLoaderData, useNavigation, useOutletContext, useRevalidator, useSearchParams, useSubmit } from "@remix-run/react";
+import { Form, Link, useActionData, useFetcher, useLoaderData, useNavigate, useNavigation, useOutletContext, useRevalidator, useSearchParams, useSubmit } from "@remix-run/react";
+// ("DON'T KNOW" — dont-know.ts, web.ideas.tsx: an idea brought here rides this tab's sessionStorage, the Movie Maker's handoff)
+import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import { LangToggle } from "../components/LangToggle";
 import { normalizeContentLang, CONTENT_LANG_NATIVE } from "../lib/content-lang";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -2543,6 +2545,24 @@ export default function WebStudio() {
   // ?prompt= lets the Creator home's prompt-first box prefill the describe/
   // topic field when it deep-links into a mode (image/edit/video/music).
   const [direction, setDirection] = useState(searchParams.get("prompt") || "");
+  /* AN IDEA BROUGHT FROM "DON'T KNOW" (dont-know.ts, web.ideas.tsx — the owner, 2026-12-06: "a 'Don't Know' section … it
+   * will push and provide ideas for everything"). "Make this" there leaves the idea in this TAB's sessionStorage — never
+   * the address, which says only `idea=1` — and it lands in the describe box here, once; read only where the address
+   * asks, removed once read, and the address tidied through the router. Nothing is made: Generate is still theirs. */
+  const navigateIdea = useNavigate();
+  const ideaBrought = useRef(false);
+  useEffect(() => {
+    if (ideaBrought.current || searchParams.get("idea") !== "1") return;
+    ideaBrought.current = true;
+    try {
+      const brought = readHandoff(window.sessionStorage.getItem(IDEA_HANDOFF_KEY), Date.now());
+      window.sessionStorage.removeItem(IDEA_HANDOFF_KEY);
+      if (brought) setDirection(brought.slice(0, 300));
+    } catch { /* a nicety: the maker is still the one asked for */ }
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("idea");
+    navigateIdea({ search: rest.toString() ? `?${rest.toString()}` : "" }, { replace: true, preventScrollReset: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Advanced prompting — default: EasyMode decides. Advanced reveals the 3 W's.
   const [advanced, setAdvanced] = useState(false);
   const [saySomething, setSaySomething] = useState("");
@@ -2632,8 +2652,14 @@ export default function WebStudio() {
     setImageUrl(hit.imageUrl || "");
     setPickedUrl(hit.url);
     setProdSource("store");
-    setTab("image");
-    setImageMode("product");
+    // (…on the tab the link ASKED for: a "Video ad" card of Don't Know says ?tab=video&product=… and opens the video ad
+    //  with the product picked — it landed on an image ad, the review of 2026-12-06. Helpurr's ?product= image link, with
+    //  no tab or ?tab=image, opens the Product-ad step exactly as before.)
+    const asked = searchParams.get("tab");
+    if (asked !== "video") {
+      setTab("image");
+      setImageMode("product");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // WHAT IS ON SCREEN, NOT WHAT IS IN THE DATABASE.

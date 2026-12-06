@@ -79,7 +79,7 @@ const plainTap = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.
 const roomImg = (r: Room, stillOf: (media: string) => string) => (r.media ? stillOf(r.media) : r.img || "");
 const hide = (e: { currentTarget: HTMLImageElement }) => { e.currentTarget.style.visibility = "hidden"; };
 
-export function FilmLobby({ rooms, ring, framed, away, stillOf, onOpen, t }: {
+export function FilmLobby({ rooms, ring, framed, away, stillOf, onOpen, dontKnow, t }: {
   rooms: ReadonlyArray<Room>;
   /** the door a link's way (?way=) rings */
   ring?: string | null;
@@ -88,6 +88,10 @@ export function FilmLobby({ rooms, ring, framed, away, stillOf, onOpen, t }: {
   away?: boolean;
   stillOf: (media: string) => string;
   onOpen: (key: string) => void;
+  /** "DON'T KNOW" (lib/dont-know.ts — the owner, 2026-12-06: "a 'Don't Know' section, for people who don't know what …
+   *  they want to do"): a card at the head of the doors — not a room — that flips through the houses' plates like
+   *  changing channels, and opens the ideas page (the page's own way there). Not given: the lobby as it was. */
+  dontKnow?: { pics: ReadonlyArray<string>; onOpen: () => void } | null;
   t: T;
 }) {
   return (
@@ -97,6 +101,21 @@ export function FilmLobby({ rooms, ring, framed, away, stillOf, onOpen, t }: {
         <p>{t("Pick a room. Everything for it is inside.")}</p>
       </header>
       <nav className="fr-doors" aria-label={t("What are we making?")}>
+        {dontKnow ? (
+          <a href="/web/ideas" className="fr-door fr-dk" aria-label={`${t("Don't know?")} · ${t("We'll pitch you something")}`}
+            onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); dontKnow.onOpen(); }}>
+            <span className="fr-dk-pics" aria-hidden="true" style={{ ["--n" as string]: dontKnow.pics.length } as CSSProperties}>
+              {dontKnow.pics.map((p, i) => <img key={p} src={p} alt="" loading={i < 2 ? "eager" : "lazy"} decoding="async" style={{ ["--i" as string]: i } as CSSProperties} onError={hide} />)}
+              <i className="fr-dk-static" />
+            </span>
+            <i className="fr-door-bar" aria-hidden="true" />
+            <span className="fr-door-t">
+              <b>{t("Don't know?")}</b>
+              <span className="fr-door-line">{t("We'll pitch you something")}</span>
+            </span>
+            <span className="fr-door-go" aria-hidden="true">›</span>
+          </a>
+        ) : null}
         {rooms.map((r, i) => (
           <a key={r.key} href={`/web/film?room=${r.key}`} data-room={r.key} className={`fr-door${i === 0 ? " is-first" : ""}${ring === r.key ? " is-ring" : ""}`}
             aria-label={[t(r.name), t(r.line), r.only ? t("Only on EasyMode") : ""].filter(Boolean).join(" · ")}
@@ -545,6 +564,27 @@ export const FILM_ROOMS_CSS = `
   .fr .fr-door.is-first .fr-door-t b{font-size:40px;}
   .fr .fr-door.is-first .fr-door-t{inset-inline-start:26px;bottom:20px;}
   .fr .fr-door.is-first::after,[dir="rtl"] .fr .fr-door.is-first::after{background:linear-gradient(0deg,var(--fr-card) 12%,rgba(var(--fr-card-rgb),.7) 32%,rgba(var(--fr-card-rgb),0) 60%);}
+}
+/* "DON'T KNOW" at the head of the doors (an operator's, behind DONT_KNOW): the Movie Maker's own dark green with a gold
+   edge, among the cream doors — and on its right the houses' plates, one after another every 1.5 seconds with a blink of
+   static between, like flipping channels (the first stands under them all; under less motion it is the one picture) */
+.fr .fr-door.fr-dk{height:112px;background:#0A1C13;color:#F4F1E6;box-shadow:0 0 0 1px rgba(231,200,121,.55),0 12px 26px -16px rgba(10,28,19,.85);}
+.fr .fr-door.fr-dk::after{background:linear-gradient(90deg,#0A1C13 36%,rgba(10,28,19,.8) 52%,rgba(10,28,19,0) 78%);}
+[dir="rtl"] .fr .fr-door.fr-dk::after{background:linear-gradient(270deg,#0A1C13 36%,rgba(10,28,19,.8) 52%,rgba(10,28,19,0) 78%);}
+.fr .fr-dk-pics{position:absolute;inset-inline-end:0;top:0;width:60%;height:100%;overflow:hidden;}
+.fr .fr-dk-pics img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;opacity:0;animation:frDkFlip 15s steps(1) infinite;animation-delay:calc(var(--i) * 1.5s);}
+.fr .fr-dk-pics img:first-child{opacity:1;animation:none;}
+.fr .fr-dk-static{position:absolute;inset:0;z-index:1;opacity:0;background:repeating-linear-gradient(0deg,rgba(244,241,230,.22) 0 1px,transparent 1px 3px),linear-gradient(90deg,rgba(231,200,121,.18),rgba(12,122,70,.18));animation:frDkStatic 1.5s linear infinite;}
+.fr .fr-dk .fr-door-bar{background:#E7C879;}
+.fr .fr-dk .fr-door-t b{color:#F3D98C;text-shadow:0 0 16px rgba(231,200,121,.45);}
+.fr .fr-dk .fr-door-line{color:#D8CFBA;}
+.fr .fr-dk .fr-door-go{background:#E7C879;color:#14201A;box-shadow:0 6px 14px -6px rgba(231,200,121,.9);}
+@keyframes frDkFlip{0%{opacity:1}10%{opacity:0}100%{opacity:0}}
+@keyframes frDkStatic{0%{opacity:.6}7%{opacity:.15}12%{opacity:0}100%{opacity:0}}
+@media(min-width:760px){
+  .fr .fr-door.fr-dk{grid-column:1 / -1;height:132px;}
+  .fr .fr-dk .fr-door-t b{font-size:28px;}
+  .fr .fr-dk-pics{width:56%;}
 }
 
 /* the room */
