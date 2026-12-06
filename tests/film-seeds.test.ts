@@ -261,7 +261,13 @@ test("the deploy: a board drawn before it is stale after it (critique 12)", () =
   assert.match(off, /^1@6a782d5721ea#[0-9a-f]{16}$/, "a print of the switches — never their values");
   assert.notEqual(off, seedBuild(commit));
   assert.notEqual(off, seedBuild({ ...commit, ACTED_PLACE_CARRY: "on" }));
-  for (const k of ["ANIME_ENGINE", "STORY_MOTION", "CAST_LOCK", "ACTED_STAGING"]) assert.notEqual(seedBuild({ ...commit, [k]: "off" }), seedBuild(commit), k);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.7; "STORY_MOTION" was in this
+  //  list: a switch no place picture reads staled every saved board. It and its kind are out of the print now.)
+  for (const k of ["ANIME_ENGINE", "CAST_LOCK", "ACTED_STAGING"]) assert.notEqual(seedBuild({ ...commit, [k]: "off" }), seedBuild(commit), k);
+  for (const k of ["STORY_MOTION", "STORY_POSTER", "CAST_VOICES", "ACTED_TAKE_LOOK", "ACTED_BREATH", "ACTED_VOICE_GATE", "ACTED_ELEMENT_VOICES", "ACTED_SLOW_LINES", "ACTED_EDGE_TRIM", "ACTED_LENGTH_FIT", "ACTED_POSTER_CALM", "ACTED_CAST_PLAIN", "ACTED_HORROR_LIGHT", "ACTED_PLAN_ENDS_HELD"]) assert.equal(seedBuild({ ...commit, [k]: "off" }), seedBuild(commit), `${k}: never read by a place's picture — no board goes stale`);
+  // (the overfit audit's review, 2026-12-06 — the owner: "millions of films … all realms": the audit's own two switches are flipped
+  //  to "on" — the way back to round 13 — and that stales no board either)
+  for (const k of ["ACTED_HORROR_LIGHT", "ACTED_PLAN_ENDS_HELD", "ACTED_TAKE_LOOK"]) assert.equal(seedBuild({ ...commit, [k]: "on" }), seedBuild(commit), `${k}=on`);
   assert.equal(seedBuild({ ...commit, ACTED_HOLD: "off", ACTED_CUTS: "on" }), seedBuild({ ACTED_CUTS: "on", ...commit, ACTED_HOLD: "off" }), "in any order");
   assert.equal(seedBuild({ ...commit, FILM_CAPTIONS: "x", SHOPIFY_API_KEY: "secret", NODE_ENV: "production" }), seedBuild(commit), "nothing else of the environment");
 });

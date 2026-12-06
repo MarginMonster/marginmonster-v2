@@ -340,7 +340,9 @@ test("fix 5 · shot 2's clip: the hold words, no 'gently alive', inside 2,500 �
   // (…and A SIGHTING AND A HORROR WORDLESS SHOT KEEP THEIR TWO — ACTED_KEEP_TWO: the take cut away inside itself)
   const two = shot2({ keepTwo: true, keepSighted: true, hold: true });
   assert.ok(two.prompt.includes(KEEP_TWO) && two.prompt.length <= KLING_PROMPT_MAX && !two.gaveUp, `${two.prompt.length}`);
-  assert.equal(two.prompt.length, 2122);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was 2122: KEEP_TWO lost
+  //  "as they stand now", which froze a wordless shot's own blocking — 19 characters shorter)
+  assert.equal(two.prompt.length, 2103);
   // (off — no hold, no keepSighted: byte for byte as before; keepTwo alone never reaches a sighting, as before)
   assert.equal(shot2({ keepTwo: false, hold: false, keepSighted: false }).prompt, old.prompt);
   assert.equal(shot2({ keepTwo: true }).prompt, old.prompt);

@@ -81,11 +81,15 @@ export type GateStatus = "gate" | "record";
  *    COUNT — faults only 3/4, and one false fault in the sweep (the eleventh's patient seen through her door, a figure the sheet
  *           cannot know): RECORD.
  *  Promoting one is this one line, once the next films' records clear the bar. */
+/*  (THE OVERFIT AUDIT, 2026-12-06 — §2.5. The owner: "There can be grins in horror movies homie", and "a patient back in bed is
+ *   extremely specific yo, we plan to have millions of films made with all realms of generations and requests". SMILE and IN
+ *   BED were tuned only on the eleventh and twelfth nurse films — the bed question exists for "the patient back in bed" — so
+ *   both are RECORD: still read and logged, never a redraw or a retake, even if SHOT_GATE=on is ever set.) */
 export const GATE_STATUS: Readonly<Record<GateQ, GateStatus>> = {
-  smile: "gate",
+  smile: "record",
   lens: "record",
   count: "record",
-  bed: "gate",
+  bed: "record",
 };
 /** LENS ON AN OVER-THE-SHOULDER (the skeptic): there the speaker's eyes sit just off the lens BY DESIGN — the eleventh film's
  *  shot 4, JAMAL a hand's width right of it. S0 read the over-the-shoulder takes (eleventh 04, twelfth 03) as controls: 42 of 42
@@ -356,11 +360,15 @@ export const NOOP_END_SSIM: number | null = null;
 export type Stamp = Moment & { phase: "board" | "return" | "start" | "end"; shot?: number };
 /** STATE: the picture's stamp shows another moment than the shot wants — by content, never by id. Unstamped, or another place:
  *  no verdict (the md5, SSIM and read checks stand in). */
-export const stateFault = (stamp: Moment | null | undefined, want: Moment | null | undefined): boolean => sameMoment(stamp, want) === false;
+/*  (THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "millions of films made with all realms of generations and requests": the
+ *   only "who" the sheet knew was the bed-nine patient's — gone, in bed — and somebody who COMES BACK IN ("here") was flagged, a
+ *   picture without them being exactly where a shot of them walking in starts. A shot that wants the figure "here" is no fault
+ *   of STATE or SAME-SEED.) */
+export const stateFault = (stamp: Moment | null | undefined, want: Moment | null | undefined): boolean => want?.who !== "here" && sameMoment(stamp, want) === false;
 /** SAME-SEED: the very picture (md5) or near enough (SSIM) of an earlier seed or master whose moment is not this shot's. */
 export function sameSeedFault(o: { md5Same?: boolean | null; ssim?: number | null; earlier?: Moment | null; want?: Moment | null }): boolean {
   const same = !!o.md5Same || (typeof o.ssim === "number" && o.ssim >= SAME_SEED_SSIM);
-  return same && sameMoment(o.earlier, o.want) === false;
+  return same && o.want?.who !== "here" && sameMoment(o.earlier, o.want) === false;
 }
 /** WAS THE PREVIOUS SHOT A TAKE OF THE TWO, HERE? (never a single, an over-the-shoulder, an insert or one of them alone — their
  *  last frames are of one person, or of nobody) */
@@ -551,13 +559,17 @@ export function repairAsk(kind: RepairKind, o: { people: ReadonlyArray<RepairPer
   }
   if (kind === "rewind") {
     if (people.length < 2) return "";
-    return holdFacesAsk({ a: people[0].name, b: people[1].name, sides, wears: { a: people[0].wear || null, b: people[1].wear || null }, kept: o.kept || null });
+    // (THE OVERFIT AUDIT, 2026-12-06 — §3.10, the owner: "There can be grins in horror movies homie": "Nobody smiles." is a horror
+    //  film's only — acted-picture.ts → holdFacesAsk `horror`)
+    return holdFacesAsk({ a: people[0].name, b: people[1].name, sides, wears: { a: people[0].wear || null, b: people[1].wear || null }, kept: o.kept || null, horror: o.horror });
   }
   if (!people.length) return "";
   const names = people.map((p) => p.name);
   if (kind === "count") {
     const fig = o.keepFigure && o.figure ? (figureByLook(o.figure.look) || unq(o.figure.who).toLowerCase()) : "";
-    const keep = [...people.map((p) => (p.look ? `${p.name} (${p.look})` : p.name)), ...(fig ? [`${fig} lying in the bed`] : [])];
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "a patient back in bed is extremely specific yo": the kept figure was
+    //  always "lying in the bed" — said of one standing in a corner or at a window too. "Exactly as they are … pose" below keeps it.)
+    const keep = [...people.map((p) => (p.look ? `${p.name} (${p.look})` : p.name)), ...(fig ? [fig] : [])];
     const keepNames = [...names, ...(fig ? [fig] : [])];
     return `Edit this picture. Change ONLY this: the only people in it are ${listOf(keep)}. Remove every other person — however small, far off, half hidden, in a doorway or seen only in part — and fill where they were with what is behind them: the same wall, floor, doorway or window. Keep ${listOf(keepNames)} exactly as they are: the same faces, hair, clothes, pose and place in the frame. Keep the camera, the framing and the light. Add nothing.`;
   }

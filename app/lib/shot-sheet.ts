@@ -130,6 +130,9 @@ export type SheetInput = {
   twoHander?: boolean;
   /** a creature in the cast */
   creature?: boolean;
+  /** a world of its own (Fantasy — FilmTemplate.ownWorld): its place's clock is recorded in its insert's own words, as the place
+   *  picture is told it (the overfit audit's review, 2026-12-06 — §3.5; the owner: "millions of films … all realms") */
+  ownWorld?: boolean;
   looks?: Readonly<Record<string, string>>;
   wear?: Readonly<Record<string, string>>;
   env?: Record<string, string | undefined>;
@@ -157,7 +160,13 @@ const word = (k: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${esc(k)}(?![
  *  object, "slips out a thin hand from under the blanket": she is still lying in her bed. Read as gone, the shots after it wanted
  *  her bed empty, and R-BED would have drawn her OUT of the bed she lies in — the S1 review's probe-walk and probe-hand lines.) */
 const OUT_TO = /out(?:\s+[a-z]+ly)?(?=\s*$|\s+and\b|\s+(?:of|from)\s+(?:the\s+|her\s+|his\s+|its\s+|their\s+)?(?:room|ward|door|doorway|building|house|bed|window|corridor|hall|hallway|sight|view|frame|picture)\b|\s+(?:through\s+)?(?:the|her|his|its|their)\s+(?:door|doorway|window)\b|\s+into\s+(?:the\s+)?(?:corridor|hall|hallway|night|dark|darkness)\b)/;
-export const GONE_WIDE = new RegExp(String.raw`\b(?:climbs?|climbed|clambers?|clambered|crawls?|crawled|slips?|slipped|sneaks?|sneaked|snuck|creeps?|crept)\s+(?:[a-z]+ly\s+)?${OUT_TO.source}|\b(?:walks?|walked|wanders?|wandered|shuffles?|shuffled|limps?|limped|staggers?|staggered|steps?|stepped)\s+(?:[a-z]+ly\s+)?(?:${OUT_TO.source}|off\b)|\b(?:gets?|got)\s+up\s+and\s+(?:leaves?|left|goes|went|walks?\s+(?:out|off)|wanders?\s+(?:out|off)|slips?\s+out)\b|\b(?:leaves?|left)(?=\s*$)|\b(?:leaves?|left)\s+(?:the\s+)?(?:ward|room|corridor|hallway|building|house)\b|\bhas\s+(?:already\s+)?left\b|\bis\s+no\s+longer\s+(?:there|here|in\s+the\s+room)\b`, "i");
+/* (THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "millions of films made with all realms of generations and requests": "turns
+ *  left", "the falling leaves" and "steps off the curb toward them" were read as the figure GONE — a word at a clause's end, and
+ *  "off", were enough. A direction or a leaf is no leaving, and stepping off a kerb, a step or a bus — or off TOWARD somebody —
+ *  is coming, not going.) */
+const OFF_NOT_GONE = String.raw`(?!\s+(?:the\s+|a\s+|her\s+|his\s+|its\s+|their\s+)?(?:curb|kerb|pavement|sidewalk|steps?|stairs?|stool|ladder|bus|train|tram|platform|porch|stage|path|road|boat|ramp|ledge|bottom\s+step)\b)(?![^,;.!?]*\b(?:toward|towards|closer|nearer)\b)`;
+const LEFT_NOT_GONE = String.raw`(?<!\b(?:turns?|turned|turning|veers?|veered|bears?|bore|keeps?|kept|swerves?|swerved|glances?|glanced|looks?|looked|the|on\s+the|to\s+the|falling|fallen|fall|dead|dry|autumn|green|tea|few|some|of|its|her|his|their)\s+)`;
+export const GONE_WIDE = new RegExp(String.raw`\b(?:climbs?|climbed|clambers?|clambered|crawls?|crawled|slips?|slipped|sneaks?|sneaked|snuck|creeps?|crept)\s+(?:[a-z]+ly\s+)?${OUT_TO.source}|\b(?:walks?|walked|wanders?|wandered|shuffles?|shuffled|limps?|limped|staggers?|staggered|steps?|stepped)\s+(?:[a-z]+ly\s+)?(?:${OUT_TO.source}|off\b${OFF_NOT_GONE})|\b(?:gets?|got)\s+up\s+and\s+(?:leaves?|left|goes|went|walks?\s+(?:out|off)|wanders?\s+(?:out|off)|slips?\s+out)\b|${LEFT_NOT_GONE}\b(?:leaves?|left)(?=\s*$)|\b(?:leaves?|left)\s+(?:the\s+)?(?:ward|room|corridor|hallway|building|house)\b|\bhas\s+(?:already\s+)?left\b|\bis\s+no\s+longer\s+(?:there|here|in\s+the\s+room)\b`, "i");
 /** (…and a bare "steps out" in a sentence that says where she comes out FROM — "From the shadows, the old patient steps out." —
  *  is her appearing too) */
 const APPEAR_FROM = /\b(?:from|out\s+of)\s+(?:under|beneath|behind|inside|within|(?:the\s+|a\s+|her\s+|its\s+)?(?:shadows?|dark|darkness|gloom|mist|fog|(?:dark\s+)?corners?|closet|wardrobe|cupboard|curtains?))\b/i;
@@ -220,7 +229,9 @@ export const lensSaid = (t: string | null | undefined): boolean => LENS_SAID.tes
 /** (the figure, lying or up — read in the words right AFTER its mention, its own name's rest taken off them: "the old patient in
  *  bed nine lies rigid" lies, "THE OLD PATIENT IN BED NINE stands pressed into the shadow" is up; the twelfth film's shot 1 has
  *  the two "step quietly toward bed nine" first — their step is never hers) */
-const LIES = /\b(?:lies|lying|lay|laid|asleep|sleeps|sleeping|tucked|propped|bedridden)\b|\b(?:back\s+)?in\s+(?:the\s+|her\s+|his\s+|its\s+|their\s+)?bed\b/i;
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "a patient back in bed is extremely specific yo": "lies about where he was" and
+//  "lies to her" were read as lying IN BED — a lie told is no lying down; and sheetOf reads it only where the place has a bed)
+const LIES = /\b(?:lies|lying|lay|laid|asleep|sleeps|sleeping|tucked|propped|bedridden)\b(?!\s+(?:about|to|for|through|under\s+oath)\b)|\b(?:back\s+)?in\s+(?:the\s+|her\s+|his\s+|its\s+|their\s+)?bed\b/i;
 const UP = /\b(?:stands?|standing|stood|sits?\s+up|sitting\s+up|walks?|walking|crouch\w*|pressed\s+into|steps?|stepping|shuffl\w*|wanders?|hovers?|looms?)\b/i;
 const PERSON_NOUN = /^(?:woman|man|girl|boy|child|kid|lady|figure|person|patient|nurse|doctor|stranger|priest|nun|soldier|ghost|mother|father|sister|brother|bride|widow|creature|thing|shape)$/i;
 const nounsOf = (t: string): string[] => one(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => PERSON_NOUN.test(w));
@@ -246,7 +257,10 @@ function figureLies(words: string, figure: string, look: string): boolean {
  *  lets a picture hold one more; one not counted that IS there buys a retake for nothing — the S1 review: a comedy's waitress,
  *  bartender, barista, driver, teacher went uncounted (the list knew only the twelfth film's hospital and police), so COUNT read
  *  3 > 2 on a correct picture, retook it and flagged it, shot after shot, until the film's retakes were gone.) */
-const PEOPLE = /\b(a|an|another|one|two|three|four|some|several|the|his|her|their|our|my|your|(?!(?:it|that|he|she|there|here|what|who|where|let)['’]s\b)\p{L}+['’]s)\s+(?:[a-z-]+\s+){0,2}?(man|woman|men|women|girl|girls|boy|boys|child|children|kid|kids|baby|babies|toddler|toddlers|teen|teens|teenager|teenagers|nurse|nurses|doctor|doctors|surgeon|surgeons|paramedic|paramedics|orderly|orderlies|guard|guards|bouncer|bouncers|stranger|strangers|visitor|visitors|patient|patients|person|people|figure|figures|officer|officers|cop|cops|detective|detectives|sheriff|deputy|janitor|priest|nun|soldier|soldiers|crowd|waiter|waiters|waitress|waitresses|bartender|bartenders|barman|barmaid|barista|baristas|cashier|cashiers|clerk|clerks|receptionist|receptionists|driver|drivers|cabbie|chef|chefs|cook|cooks|host|hosts|hostess|manager|boss|landlord|landlady|maid|nanny|butler|teacher|teachers|student|students|pupil|pupils|customer|customers|guest|guests|diners|patron|patrons|passenger|passengers|shopper|shoppers|tourist|tourists|passer-by|passers-by|passerby|passersby|pedestrian|pedestrians|worker|workers|neighbou?r|neighbou?rs|mom|moms|mum|mums|mother|mothers|dad|dads|father|fathers|parent|parents|husband|husbands|wife|wives|son|sons|daughter|daughters|sister|sisters|brother|brothers|grandmother|grandfather|grandma|grandpa|granny|aunt|uncle|cousin|cousins|lady|ladies|gentleman|gentlemen|guy|guys)(?![\p{L}'’])/giu;
+// (…and THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "millions of films made with all realms of generations and requests": an
+//  assistant, the fans, "a square full of tourists" still went uncounted — "full of", "crowded with", "packed with" are said of a
+//  crowd as often as "some", and a film's extras are its genre's own people.)
+const PEOPLE = /\b(a|an|another|one|two|three|four|some|several|many|other|full\s+of|crowded\s+with|packed\s+with|filled\s+with|lots\s+of|dozens\s+of|hundreds\s+of|the|his|her|their|our|my|your|(?!(?:it|that|he|she|there|here|what|who|where|let)['’]s\b)\p{L}+['’]s)\s+(?:[a-z-]+\s+){0,2}?(assistant|assistants|fans|spectator|spectators|onlooker|onlookers|bystander|bystanders|reporter|reporters|photographer|photographers|colleague|colleagues|coworker|coworkers|friend|friends|man|woman|men|women|girl|girls|boy|boys|child|children|kid|kids|baby|babies|toddler|toddlers|teen|teens|teenager|teenagers|nurse|nurses|doctor|doctors|surgeon|surgeons|paramedic|paramedics|orderly|orderlies|guard|guards|bouncer|bouncers|stranger|strangers|visitor|visitors|patient|patients|person|people|figure|figures|officer|officers|cop|cops|detective|detectives|sheriff|deputy|janitor|priest|nun|soldier|soldiers|crowd|waiter|waiters|waitress|waitresses|bartender|bartenders|barman|barmaid|barista|baristas|cashier|cashiers|clerk|clerks|receptionist|receptionists|driver|drivers|cabbie|chef|chefs|cook|cooks|host|hosts|hostess|manager|boss|landlord|landlady|maid|nanny|butler|teacher|teachers|student|students|pupil|pupils|customer|customers|guest|guests|diners|patron|patrons|passenger|passengers|shopper|shoppers|tourist|tourists|passer-by|passers-by|passerby|passersby|pedestrian|pedestrians|worker|workers|neighbou?r|neighbou?rs|mom|moms|mum|mums|mother|mothers|dad|dads|father|fathers|parent|parents|husband|husbands|wife|wives|son|sons|daughter|daughters|sister|sisters|brother|brothers|grandmother|grandfather|grandma|grandpa|granny|aunt|uncle|cousin|cousins|lady|ladies|gentleman|gentlemen|guy|guys)(?![\p{L}'’])/giu;
 const IMAGE_OF = /\b(?:photo|photograph|picture|painting|portrait|poster|drawing|image|doll|statue|reflection|shadow|silhouette|sign|chart|file|folder|note)\b/i;
 /** (a plural person-noun, "the guests", "their kids": at least two) */
 const PLURAL_NOUN = /(?:[^s]s|men|children|people|wives)$/i;
@@ -303,7 +317,7 @@ export function sheetOf(o: SheetInput): ShotSheet {
       const where = one(scenes[i]?.where);
       const masterAt = o.masterAt?.[k];
       let clock: string | null = null;
-      try { clock = placeClockNote(scenes, { places, at: k, env: o.env }) || null; } catch { clock = null; }
+      try { clock = placeClockNote(scenes, { places, at: k, env: o.env, ...(o.ownWorld ? { digital: false } : {}) }) || null; } catch { clock = null; }
       p = byKey[k] = {
         key: k, first: i, master: typeof masterAt === "number" && masterAt >= 0 && masterAt < n && places[masterAt] === k ? masterAt : i,
         visits: [], states: [], hasBed,
@@ -345,7 +359,8 @@ export function sheetOf(o: SheetInput): ShotSheet {
       if (startGone[j]) wasGone = true;
     }
     if (lastSeen < 0) return { figure: null, bed: emptyFromStart(p) ? "empty" : null, goneAt: null };
-    if (figureLies(visuals[lastSeen], fig.who, fig.look)) return { figure: "in_bed", bed: "occupied", goneAt: null };
+    // (…lying IN BED only where this place has a bed — the overfit audit, §4.6)
+    if (p.hasBed && figureLies(visuals[lastSeen], fig.who, fig.look)) return { figure: "in_bed", bed: "occupied", goneAt: null };
     return { figure: "here", bed: wasGone || emptyFromStart(p) ? "empty" : null, goneAt: null };
   };
 

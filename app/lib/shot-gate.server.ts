@@ -236,9 +236,15 @@ export function barsOf(frame: { w: number; h: number }, crop: CropBox): { top: n
   return { top: t, bottom: b, share: Math.max(t, b) / frame.h };
 }
 /** …cropped away and the picture scaled back to its own size (the sound copied). */
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "millions of films made with all realms of generations and requests": only the
+//  HEIGHT was cropped, and the picture scaled back to its own size stretched every face tall. The sides are cropped by the same
+//  share, centred, so the picture keeps its shape — then scaled back.)
 export function barsCropArgs(o: { input: string; output: string; frame: { w: number; h: number }; top: number; bottom: number }): string[] {
   const w = o.frame.w - (o.frame.w % 2), h = o.frame.h - (o.frame.h % 2);
-  return ["-y", "-v", "error", "-i", o.input, "-map", "0:v:0", "-map", "0:a?", "-vf", `crop=iw:ih-${o.top + o.bottom}:0:${o.top},scale=${w}:${h},setsar=1`,
+  const ch = Math.max(2, o.frame.h - o.top - o.bottom);
+  const cw = Math.max(2, Math.min(o.frame.w, Math.round((o.frame.w * ch) / o.frame.h / 2) * 2));
+  const x = Math.max(0, Math.floor((o.frame.w - cw) / 2));
+  return ["-y", "-v", "error", "-i", o.input, "-map", "0:v:0", "-map", "0:a?", "-vf", `crop=${cw}:${ch}:${x}:${o.top},scale=${w}:${h},setsar=1`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", o.output];
 }
 /** WHAT OF A FROZEN TAKE IS KEPT (FREEZE — the twelfth film's shot 5 stood frozen 3.83 s): each frozen run cut to FREEZE_CUT_TO s
@@ -597,9 +603,11 @@ function gateFor(deps: ShotGateDeps, mode: Exclude<GateMode, "off">, sheet0: Sho
       if (!file) return;
       const fig = sheet.figure;
       const figWho = fig ? `${fig.who}${fig.look ? ` (${fig.look})` : ""}` : null;
+      // (THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "a patient back in bed is extremely specific yo": "is anyone lying in a
+      //  bed" was asked of every place's picture — a beach, a car, a café. Only where the place has a bed; elsewhere: no.)
       const [count, bed, seen] = await Promise.all([
         askRaw(file, GATE_ASK.count, countFirst, br),
-        askRaw(file, GATE_ASK.bed, parseYesNo, br),
+        sheet.places[place]?.hasBed ? askRaw(file, GATE_ASK.bed, parseYesNo, br) : Promise.resolve(false),
         figWho ? seenOf(master, figWho, br).then((r) => r?.figure ?? null) : Promise.resolve(null),
       ]);
       const here = (sheet.places[place]?.states || []).some((s) => s.figure !== null);
@@ -614,7 +622,7 @@ function gateFor(deps: ShotGateDeps, mode: Exclude<GateMode, "off">, sheet0: Sho
   /* ---- ONE PICTURE, THE WHOLE START-STILL SET (G1; the skeptic: every candidate and every repair too) ---- */
   type Prev = { kind: StillKind | null; twoHere: boolean; ends: { first: string; last: string } | null };
   type Check = { faults: GateFault[]; hits: FaultHit[]; rec: FaultHit[]; unread: boolean; both: boolean | null | undefined; said: string[] };
-  const checkPic = async (u: string, c: { i: number; kind: StillKind; facts: ShotFacts; want: Moment | null; prev: Prev; needBoth: boolean; skipSmile?: boolean; br: Breaker }): Promise<Check> => {
+  const checkPic = async (u: string, c: { i: number; kind: StillKind; facts: ShotFacts; want: Moment | null; prev: Prev; needBoth: boolean; skipSmile?: boolean; br: Breaker; /** a picture offered IN PLACE of the seed (the ladder's, a repair's): REWIND vets it, a chain seed's own end never — the overfit audit, §4.6 */ vet?: boolean }): Promise<Check> => {
     const out: Check = { faults: [], hits: [], rec: [], unread: false, both: undefined, said: [] };
     const file = await cutPic(u);
     if (!file) { out.unread = true; out.said.push("the picture could not be cut"); return out; }
@@ -637,7 +645,13 @@ function gateFor(deps: ShotGateDeps, mode: Exclude<GateMode, "off">, sheet0: Sho
     if (REWIND_KINDS.has(c.kind) && c.prev.twoHere && c.prev.ends) {
       const toFirst = await ssimOf(file, c.prev.ends.first), toLast = await ssimOf(file, c.prev.ends.last);
       out.said.push(`rewind ${toFirst == null ? "?" : toFirst.toFixed(3)}/${toLast == null ? "?" : toLast.toFixed(3)}`);
-      if (rewindFault({ kind: c.kind, prevTwoHere: true, toFirst, toLast })) add({ fault: "REWIND", note: `${toFirst!.toFixed(3)} to the last take's start, ${toLast!.toFixed(3)} to its end` }, true);
+      // (THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "millions of films made with all realms of generations and requests": a
+      //  take whose camera PUSHES IN ends closer than it began, and a CHAIN seed — that take's own end, as the film kept it — read
+      //  nearer the take's wide start than its pushed-in last frame: "rewound", with nobody having moved. REWIND now vets only a
+      //  STAND-IN picture: a seed that is not the take's own end (a fresh, place or return picture — the twelfth film's shot 2) or
+      //  a picture offered in the seed's place (`vet`: the ladder's, a repair's). A chain seed's numbers are still said.)
+      const standIn = !!c.vet || c.kind !== "chain";
+      if (standIn && rewindFault({ kind: c.kind, prevTwoHere: true, toFirst, toLast })) add({ fault: "REWIND", note: `${toFirst!.toFixed(3)} to the last take's start, ${toLast!.toFixed(3)} to its end` }, true);
     }
     // THE FOUR QUESTIONS (SMILE not again on a single its own still-smile read already asked)
     const qs = GATE_QS.filter((q) => c.facts.ask[q] && !(q === "smile" && c.skipSmile));
@@ -698,40 +712,49 @@ function gateFor(deps: ShotGateDeps, mode: Exclude<GateMode, "off">, sheet0: Sho
     const br = readBreaker();
     const s = sheet.shots[i];
     const who = s?.named.find((nm) => s.wear[nm]);
+    // (THE OVERFIT AUDIT, 2026-12-06 — §4.6, the owner: "millions of films made with all realms of generations and requests": the
+    //  ward's clock and door were asked of EVERY still — a beach, a car — and their "?" and "0" filled the record. The clock and its
+    //  time only where the place's picture is told of a clock (SheetPlace.clock); the door only where the words have set one.)
+    const clockHere = !!s && !!sheet.places[s.place]?.clock;
+    const doorHere = !!s && !!s.door;
     const [wear, clocks, time, door, hand] = await Promise.all([
       who && s ? askRaw(file, GATE_REC_ASK.wear(sheet.people[who]?.look || who, s.wear[who]), parseYesNoNone, br) : Promise.resolve(undefined),
-      askRaw(file, GATE_REC_ASK.clocks, countFirst, br),
-      askRaw(file, GATE_REC_ASK.time, parseTime, br),
-      askRaw(file, GATE_REC_ASK.door, parseDoor, br),
+      clockHere ? askRaw(file, GATE_REC_ASK.clocks, countFirst, br) : Promise.resolve(undefined),
+      clockHere ? askRaw(file, GATE_REC_ASK.time, parseTime, br) : Promise.resolve(undefined),
+      doorHere ? askRaw(file, GATE_REC_ASK.door, parseDoor, br) : Promise.resolve(undefined),
       askRaw(file, GATE_REC_ASK.hand, parseYesNo, br),
     ]);
-    return gateRecSaid({ ...(wear !== undefined ? { wear } : {}), clocks, time, door, hand });
+    return gateRecSaid({ ...(wear !== undefined ? { wear } : {}), ...(clocks !== undefined ? { clocks } : {}), ...(time !== undefined ? { time } : {}), ...(door !== undefined ? { door } : {}), hand });
   });
   const recEnd = (i: number, endU: string, seedU: string): void => recLater(i, "e", async () => {
     const [e, s] = await Promise.all([cutPic(endU), cutPic(seedU)]);
     if (!e) return "";
     const br = readBreaker();
     const pair = s ? await pairOf(s, e, i, "end") : null;
+    // (the clock only where the place has one — the overfit audit, §4.6, as recStill)
+    const clockHere = !!sheet.shots[i] && !!sheet.places[sheet.shots[i].place]?.clock;
     const [newThing, clocks, hand, sim] = await Promise.all([
       pair ? askRaw(pair, GATE_REC_ASK.newThing, parseYesNo, br) : Promise.resolve(null),
-      askRaw(e, GATE_REC_ASK.clocks, countFirst, br),
+      clockHere ? askRaw(e, GATE_REC_ASK.clocks, countFirst, br) : Promise.resolve(undefined),
       askRaw(e, GATE_REC_ASK.hand, parseYesNo, br),
       s ? ssimOf(e, s) : Promise.resolve(null),
     ]);
-    return `${gateRecSaid({ newThing, clocks, hand })}${sim != null ? ` S:${sim.toFixed(2)}` : ""}`;
+    return `${gateRecSaid({ newThing, ...(clocks !== undefined ? { clocks } : {}), hand })}${sim != null ? ` S:${sim.toFixed(2)}` : ""}`;
   });
   const recTake = (i: number, frames: ReadonlyArray<string>): void => recLater(i, "t", async () => {
     const at = recFrames(frames.length).map((k) => frames[k]).filter(Boolean);
     if (!at.length) return "";
     const br = readBreaker();
     const pair = at.length > 1 ? await pairOf(at[0], at[at.length - 1], i, "take") : null;
+    // (the clock only where the place has one — the overfit audit, §4.6, as recStill)
+    const clockHere = !!sheet.shots[i] && !!sheet.places[sheet.shots[i].place]?.clock;
     const [newThing, clocks, hands] = await Promise.all([
       pair ? askRaw(pair, GATE_REC_ASK.newThing, parseYesNo, br) : Promise.resolve(null),
-      Promise.all(at.map((f) => askRaw(f, GATE_REC_ASK.clocks, countFirst, br))),
+      clockHere ? Promise.all(at.map((f) => askRaw(f, GATE_REC_ASK.clocks, countFirst, br))) : Promise.resolve(null),
       Promise.all(at.map((f) => askRaw(f, GATE_REC_ASK.hand, parseYesNo, br))),
     ]);
-    const c = clocks.filter((x): x is number => typeof x === "number");
-    return gateRecSaid({ newThing, clocks: c.length ? Math.max(...c) : null, hand: hands.some((h) => h === true) ? true : hands.every((h) => h === false) ? false : null });
+    const c = (clocks || []).filter((x): x is number => typeof x === "number");
+    return gateRecSaid({ newThing, ...(clocks ? { clocks: c.length ? Math.max(...c) : null } : {}), hand: hands.some((h) => h === true) ? true : hands.every((h) => h === false) ? false : null });
   });
 
   /* ---- a wrapped entry point: whatever throws leaves the shot as it came ---- */
@@ -798,7 +821,7 @@ function gateFor(deps: ShotGateDeps, mode: Exclude<GateMode, "off">, sheet0: Sho
           if (!onDisk(u)) { did.push(`${alt} not on disk`); continue; }
           const f = await cutPic(u);
           if (!f || (seedFile && md5(f) === md5(seedFile))) continue;
-          const c = await checkPic(u, { i, kind, facts, want, prev, needBoth: facts.needBoth, br });
+          const c = await checkPic(u, { i, kind, facts, want, prev, needBoth: facts.needBoth, br, vet: true });
           if (candidateOk({ faults: c.faults, unread: c.unread, both: c.both, needBoth: facts.needBoth })) {
             if (want) stamp(u, { ...want, phase: "start", shot: i });
             if (readsNow() === "all") recStill(i, u);
@@ -848,7 +871,7 @@ function gateFor(deps: ShotGateDeps, mode: Exclude<GateMode, "off">, sheet0: Sho
             let drawn: string | null | undefined = null;
             try { drawn = await deps.draw(ask, images); } catch (e) { did.push(`${R} did not come: ${msg(e)}`); }
             if (drawn) {
-              const c = await checkPic(drawn, { i, kind, facts, want, prev, needBoth: facts.needBoth, br });
+              const c = await checkPic(drawn, { i, kind, facts, want, prev, needBoth: facts.needBoth, br, vet: true });
               if (candidateOk({ faults: c.faults, unread: c.unread, both: c.both, needBoth: facts.needBoth })) {
                 c0.still = { url: urlKey(drawn), why: first.faults.join(" ") };
                 if (want) stamp(drawn, { ...want, phase: "start", shot: i });

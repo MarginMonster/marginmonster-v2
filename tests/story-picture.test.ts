@@ -153,16 +153,19 @@ test("the pipeline: words tidied, picture drawn, picture looked at, drawn again 
   assert.ok(w.includes("It is ONE moment only — a picture cannot show two times") && w.includes("at most ONE other person") && w.includes("nothing in it is WRITTEN"));
 });
 
-test("a horror cast does not grin: the format's own line reaches the narrated pictures and the acted two-shot", () => {
+test("a horror cast's mood: fear when the moment frightens them, a nervous grin before it is fine (overfit audit §4.1) — the format's own line reaches the narrated pictures and the acted two-shot", () => {
   const engine = read("app", "lib", "film-engine.server.ts");
-  assert.ok(engine.includes("faceMood: \"Every living person in it looks tense, wary or afraid — nobody smiles, grins or laughs.\","));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was
+  //  "Every living person in it looks tense, wary or afraid — nobody smiles, grins or laughs." on every horror place picture)
+  assert.ok(engine.includes("faceMood: \"Every living person in it looks tense, wary or afraid when the moment frightens them — a nervous grin or a joke between them before that is fine.\","));
   // only horror has a say (a kids' cartoon, a moral story and a short film keep whatever the scene calls for)
   assert.equal(engine.split("\n    faceMood: ").length - 1, 1);
   // (the camera line takes the frame's shape since 2026-11-26 — story-shots.ts → frameShapeLine; tests/full-frame.test.ts)
   assert.ok(read("app", "lib", "narrated-story.server.ts").includes("Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : \"\"}${cam ? ` ${cameraLine(cam, aspect)}` : \"\"} ${[...notes, ...(withPlace ? placeNotes : [])].join(\" \")}"));
   // (…the film's THING by its own picture rides after it since 2026-11-25 — tests/acted-sighting.test.ts — and the
   //  genre's own world after that: tests/clothed.test.ts)
-  assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was `action, mood: tmpl.faceMood, setting:` — a place whose words smile keeps no mood)
+  assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("action, mood: smileSaid(sceneSaid) ? \"\" : tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));"));
   const img = read("app", "lib", "image-generation.server.ts");
   assert.ok(img.includes("const mood = (opts.mood || \"\").replace(/\\s+/g, \" \").trim().slice(0, 160);"));
   assert.ok(img.includes("${moment}${mood ? ` ${mood}` : \"\"} ${consistencyNote}"));

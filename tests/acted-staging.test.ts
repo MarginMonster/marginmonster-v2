@@ -20,7 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  ACTED_STAGINGS, AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, EVENT_IDEAS, EVENT_IDEAS_SMALL, EVENT_MAX, EVENT_MAX_LAST, HEARD_AUDIO, HEARD_BEFORE_SAID,
+  ACTED_STAGINGS, AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, EVENT_IDEAS, EVENT_IDEAS_DARK, EVENT_IDEAS_SMALL, EVENT_MAX, EVENT_MAX_LAST, HEARD_AUDIO, HEARD_BEFORE_SAID,
   HEARD_FIRST_SECONDS, HEARD_NOT_DRAWN, HEARD_OPEN, HEARD_THEN, HEARD_UNSEEN, LINE_IN_EVERY_SHOT, LINE_IN_EVERY_SHOT_BUT_THE_LAST, NOBODY_SPEAKS, ONE_TAKE,
   FILM_FPS, JOIN_TOLERANCE, PICTURE_DESC_MAX, REVEAL_DIM, REVEAL_MOVES, REVEAL_PARTS, SOUND_NOT_DRAWN, SOUND_NOT_SHOWN, lookAtPicture, lookTarget, REVEAL_REACT, REVEAL_STAY, REVEAL_UNSEEN_REACT, SEAM_FRAMES, SEEN_AT_THE_END, FIGURE_SEEN, SEEN_WHEN_SEEN, SILENT_SHOT_SECONDS, TWO_ALWAYS,
   ageAsk, ageOf, castAgeProblem, clipEvent, clipFrames, clipHearsFirst, clipMoves, clipSilent, dealStagings, eventIdeas, faceNote, happensBrief, heardIn, heardSeconds,
@@ -192,7 +192,10 @@ test("the master's whole prompt in a staging: the scene's moment IN the picture,
   assert.equal(crypto.createHash("sha256").update(classic, "utf8").digest("hex"), "e8bb6ae6d7bcac2b9832b103383a6bad3754a8571fa7cc0d306df40bc6dbc062", "the two-shot's own prompt is not to change with this");
   // (since 2026-11-25 the film's THING rides along too, by its own picture, where the place's first scene has it in view —
   //  acted-staging.ts → thingBound; tests/acted-sighting.test.ts)
-  assert.ok(img.includes("const staged = opts.staging ? stagedTwoShot({ staging: opts.staging, cartoon, setting, personA, personB, act: action.replace(/\\s+/g, \" \").trim().slice(0, 560), mood, look: opts.genreLook, consistency: consistencyNote, roomNote, faceNote, thingNote, comp, ownWorld: opts.ownWorld, ...(drawnLook ? { drawn: drawnLook } : {}) }) : \"\";"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.5, its review; it was
+  //  `…personA, personB, act: …` — a Fantasy or Sci-Fi place whose words name a glow was still told "nothing glows". `glow` now
+  //  rides with the two; unset, every word as before.)
+  assert.ok(img.includes("const staged = opts.staging ? stagedTwoShot({ staging: opts.staging, cartoon, setting, personA, personB, ...(opts.glow ? { glow: true } : {}), act: action.replace(/\\s+/g, \" \").trim().slice(0, 560), mood, look: opts.genreLook, consistency: consistencyNote, roomNote, faceNote, thingNote, comp, ownWorld: opts.ownWorld, ...(drawnLook ? { drawn: drawnLook } : {}) }) : \"\";"));
   // (…and since 2026-11-26 a NEW genre's light and colour, in place of the fixed lighting — film-genres.ts → genreLook:
   //  "" for every other template, whose pictures stay as they were tuned)
   assert.ok(stagedTwoShot({ staging: "apart", ...parts, look: "x" }).endsWith("THE LOOK, in its light and colour only: x — both of them in sharp focus, both faces well lit, vertical composition, no on-screen text, no watermark."));
@@ -437,7 +440,11 @@ test("the writer: every shot is something that HAPPENS, the camera is dealt, and
   const engine = read("app", "lib", "film-engine.server.ts");
   // an ACTED film only (a told story and a song keep their own briefs), with its examples dealt for a little one when it is for them
   assert.ok(engine.includes("const acted = !!tmpl.dialogue && !narrated;"));
-  assert.ok(engine.includes("const actIdeas = acted ? eventIdeas(Math.random, 4, !!tmpl.childSafe) : [];"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was
+  //  `eventIdeas(Math.random, 4, !!tmpl.childSafe)` — a romance or a comedy was dealt "a floorboard levered up")
+  assert.ok(engine.includes("const actIdeas = acted ? eventIdeas(Math.random, 4, !!tmpl.childSafe, plainWords) : [];"));
+  for (let k = 0; k < 30; k++) assert.ok(!eventIdeas(Math.random, 6, false, true).some((e) => EVENT_IDEAS_DARK.includes(e)), "a genre that does not frighten is never dealt the dark ones");
+  assert.ok(EVENT_IDEAS_DARK.every((e) => EVENT_IDEAS.includes(e)));
   assert.ok(engine.includes("Return EXACTLY ${scenes} consecutive SHOTS. Each shot has FOUR fields:\\n` +\n      `• VISUAL — ${happensBrief(actIdeas)}\\n` +"));
   // what he was watching is no longer asked for
   for (const old of ["they STAY put", "a still, tense TALKING beat", "• SHOT —", "FIVE fields", "Every shot's VISUAL features these same two, described the same way."]) assert.ok(!engine.split("\n").some((l) => !l.trim().startsWith("//") && l.includes(old)), old);
@@ -482,7 +489,9 @@ test("the wiring: dealt per location, drawn into its master, said to its clips, 
   // (its type written out since the seventh film's carried place — tests/acted-picture-round2.test.ts)
   assert.ok(eng.includes("const staging: ActedStaging | undefined = attempt === 2 && !url ? undefined : floored && dealt === \"levels\" ? \"depth\" : dealt;"));
   // (…and, since 2026-11-25, the film's THING by its own picture where the place's first scene has it in view — tests/acted-sighting.test.ts)
-  assert.ok(eng.includes("creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was
+  //  `mood: tmpl.faceMood,` — a place whose own words smile was still told the genre's face mood. Now smileSaid drops it there.)
+  assert.ok(eng.includes("creatureA: creatureNamed(spkA), creatureB: creatureNamed(spkB), staging, action, mood: smileSaid(sceneSaid) ? \"\" : tmpl.faceMood, setting: nightSetting(cleanSetting(where), opts.topic, action), style: twoStyle, ...(drawn ? { drawnLook: tmpl.sceneHint } : {}), aspect, thing: thingIn && threat ? { url: abs(threat.img) || threat.img, name: threat.name, look: threat.look, ...(plain ? { plain: true } : {}) } : null, ownWorld: tmpl.ownWorld, dressed: dressFor }));"));
   // KEPT with the picture (and so in the checkpoint a restarted film is picked up from)
   assert.ok(eng.includes("masters[locKey] = { url, aOnLeft, a: firstName(spkA), b: firstName(spkB), ...(drawnAs ? { staging: drawnAs } : {}) };"));
   // one master per location is still the seed of every clip there, drawn from the first scene set there…
@@ -798,7 +807,9 @@ test("a sound shot is longer by the sound, keeps its head, and is only made wher
   }
   assert.equal(heardSeconds("Dagny, stop moving for a second. Tell me you heard that too."), 9);
   const eng = read("app", "lib", "film-dialogue.server.ts");
-  assert.ok(eng.includes("const heard = !silent && chainStaging && !implied && !revealed && !sighted ? heardIn(eventAt(i), [spkA, spkB, ...peopleNames]) : null;"), "a staged picture in a film whose shots happen: where the scene is told at all (and never a reveal that could not be drawn — its words are not said; nor a sighting — what they see IS in its picture, 2026-11-25)");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was `…peopleNames]) : null;`
+  //  — outside horror only a CUE opens the shot on its sound (heardIn `cueOnly`); "soft music drifts" is the place's own air)
+  assert.ok(eng.includes("const heard = !silent && chainStaging && !implied && !revealed && !sighted ? heardIn(eventAt(i), [spkA, spkB, ...peopleNames], { cueOnly: !horror }) : null;"), "a staged picture in a film whose shots happen: where the scene is told at all (and never a reveal that could not be drawn — its words are not said; nor a sighting — what they see IS in its picture, 2026-11-25)");
   assert.ok(eng.includes("const voiceLine = single\n      ? soloTalk({ speaker, line, deliver })\n      : heard\n      ? heardTalk({"));
   // the trims: nothing before the line is cut or played fast — the first take and a re-rolled one alike
   // (round 6c, W7: a sighting taken once more keeps its head as its first take did)
@@ -842,16 +853,27 @@ test("the writer: a sound comes before any word about it, what is heard is not s
 /* ---- NOBODY SMILES AT WHAT FRIGHTENS THEM ---- */
 
 test("nobody smiles at what frightens them — said plainly, unless the script makes the smile the horror", () => {
-  assert.equal(faceNote({ horror: true, tone: "quietly", speaker: "Ylva", other: "Dagny" }), "Neither Ylva nor Dagny smiles at any moment: both faces show fear.");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was
+  //  "Neither Ylva nor Dagny smiles at any moment: both faces show fear." on EVERY horror line, "quietly" and "calmly" ones too,
+  //  and "" on a warm one. A spoken horror line whose tone is not afraid now follows its tone, as every genre's does; a
+  //  frightened tone and a shot with no tone keep the fear note.)
+  assert.equal(faceNote({ horror: true, tone: "quietly", speaker: "Ylva", other: "Dagny" }), "Both faces fit this moment, which is quietly: nobody wears an expression that fights it.");
+  assert.equal(faceNote({ horror: true, tone: "terrified, barely a whisper", speaker: "Ylva", other: "Dagny" }), "Neither Ylva nor Dagny smiles at any moment: both faces show fear.");
   // the owner's film: the most frightening line, said smiling
   assert.equal(faceNote({ horror: true, tone: "with dawning horror", visual: "Ylva presses her palm to the wall while Dagny backs away.", speaker: "Ylva", other: "Dagny" }), "Neither Ylva nor Dagny smiles at any moment: both faces show fear.");
   // the smile IS the horror: the script says so — in the scene's words, or in how the line is said
-  assert.equal(faceNote({ horror: true, tone: "calmly", visual: "Ylva smiles at the wall, far too calm, as Dagny backs away.", speaker: "Ylva", other: "Dagny" }), "Dagny does not smile at any moment: the face shows fear.");
-  assert.equal(faceNote({ horror: true, tone: "with a slow, wrong smile", speaker: "Ylva", other: "Dagny" }), "Dagny does not smile at any moment: the face shows fear.");
-  assert.equal(faceNote({ horror: true, tone: "with a slow, wrong smile", visual: "Dagny grins at the wall.", speaker: "Ylva", other: "Dagny" }), "");
-  // the calm before it: a horror film's warm line is left to its words (the owner's film opened on a fond one)
-  assert.equal(faceNote({ horror: true, tone: "softly, fond and a little nostalgic", speaker: "Dagny", other: "Ylva" }), "");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; a line whose tone is not afraid follows its tone; it was "Dagny does not smile at any moment: the
+  //  face shows fear." for "calmly" and "with a slow, wrong smile". A frightened tone still names who must not smile.)
+  assert.equal(faceNote({ horror: true, tone: "calmly", visual: "Ylva smiles at the wall, far too calm, as Dagny backs away.", speaker: "Ylva", other: "Dagny" }), "Both faces fit this moment, which is calmly: nobody wears an expression that fights it.");
+  assert.equal(faceNote({ horror: true, tone: "with a slow, wrong smile", speaker: "Ylva", other: "Dagny" }), "Both faces fit this moment, which is with a slow, wrong smile: nobody wears an expression that fights it.");
+  assert.equal(faceNote({ horror: true, tone: "frightened, with a slow, wrong smile", speaker: "Ylva", other: "Dagny" }), "Dagny does not smile at any moment: the face shows fear.");
+  assert.equal(faceNote({ horror: true, tone: "frightened, with a slow, wrong smile", visual: "Dagny grins at the wall.", speaker: "Ylva", other: "Dagny" }), "");
+  // the calm before it: a horror film's warm line follows its words (the owner's film opened on a fond one)
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was "" — the warm line is now told its own tone, as any genre's)
+  assert.equal(faceNote({ horror: true, tone: "softly, fond and a little nostalgic", speaker: "Dagny", other: "Ylva" }), "Both faces fit this moment, which is softly, fond and a little nostalgic: nobody wears an expression that fights it.");
   assert.equal(faceNote({ horror: true, tone: "trying to sound reassuring, voice shaking", speaker: "Dagny", other: "Ylva" }), "Neither Dagny nor Ylva smiles at any moment: both faces show fear.", "…unless the warmth is put on over fear");
+  // (§4.1 — "shaking with laughter", "mock horror", "trembling with excitement": FEAR's word, no fear)
+  for (const tone of ["shaking with laughter", "in mock horror", "trembling with excitement"]) assert.equal(faceNote({ horror: true, tone, speaker: "Dagny", other: "Ylva" }), `Both faces fit this moment, which is ${tone}: nobody wears an expression that fights it.`, tone);
   assert.equal(faceNote({ horror: true, tone: "", speaker: "Dagny", other: "Ylva" }), "Neither Dagny nor Ylva smiles at any moment: both faces show fear.", "no tone: frightened, in a horror film");
   // any other film: a frightened line only, and only its speaker
   assert.equal(faceNote({ tone: "scared, voice shaking", speaker: "Pip", other: "Rosa" }), "Pip does not smile at any moment: the face shows fear.");
@@ -870,11 +892,20 @@ test("nobody smiles at what frightens them — said plainly, unless the script m
   assert.equal(faceNote({ visual: "Pip lifts the vase.", speaker: "Pip", other: "Rosa", mood: THRILL }), "", "no tone, nothing said: no blanket rule");
   assert.equal(faceNote({ tone: "scared, voice shaking", speaker: "Pip", other: "Rosa", mood: THRILL }), "Pip does not smile at any moment: the face shows fear.", "a frightened line is still told its fear");
   assert.equal(faceNote({ horror: true, tone: "quietly", speaker: "Ylva", other: "Dagny", mood: THRILL }), faceNote({ horror: true, tone: "quietly", speaker: "Ylva", other: "Dagny" }), "a horror film as it was");
-  assert.equal(faceNote({ horror: true, tone: "softly, fond and a little nostalgic", speaker: "Dagny", other: "Ylva", mood: THRILL }), "");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was "" — a horror film's warm line follows its tone now)
+  assert.equal(faceNote({ horror: true, tone: "softly, fond and a little nostalgic", speaker: "Dagny", other: "Ylva", mood: THRILL }), "Both faces fit this moment, which is softly, fond and a little nostalgic: nobody wears an expression that fights it.");
   assert.ok(quoteFree(faceNote({ tone: "coldly, “flat”", speaker: "Mara" })), "it goes into silent shots too");
   // the clip is told it: a talking shot in its delivery, a shot nobody speaks in in its rules — behind the one switch
   const eng = read("app", "lib", "film-dialogue.server.ts");
-  assert.ok(eng.includes("const face = staged && !silent ? faceNote({ horror, tone, visual: scene.visual, speaker, other: turnB ? turnB.speaker : otherName, mood: tmpl.faceMood }) : \"\";"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+  //  overfit audit §4.1, its review; it was `…, mood: tmpl.faceMood }) : "";` — the fear note read from the TONE only, and the
+  //  twelfth film's shot 9 (feel "alarmed, fighting panic", tone "flat, trying to stay calm") told both faces to look calm at the
+  //  scare. A horror line whose FEEL is fear keeps the fear note now.)
+  assert.ok(eng.includes("const face = staged && !silent ? faceNote({ horror, tone, visual: scene.visual, speaker, other: turnB ? turnB.speaker : otherName, mood: tmpl.faceMood, feel: scene.feel }) : \"\";"));
+  // (…the review of §4.1: in a horror film fear in the FEEL is fear, whatever the tone; never in another genre, never a mock one)
+  assert.equal(faceNote({ horror: true, tone: "flat, trying to stay calm", feel: "alarmed, fighting panic", speaker: "VALENTINA", other: "JAMAL" }), "Neither VALENTINA nor JAMAL smiles at any moment: both faces show fear.");
+  assert.equal(faceNote({ tone: "flat, trying to stay calm", feel: "alarmed, fighting panic", speaker: "Mei", other: "Omar" }), "Both faces fit this moment, which is flat, trying to stay calm: nobody wears an expression that fights it.");
+  assert.equal(faceNote({ horror: true, tone: "in mock horror", feel: "scared", speaker: "Mei", other: "Omar" }), "Both faces fit this moment, which is in mock horror: nobody wears an expression that fights it.");
   // (…and what is said is done, said shorter with the grammar — tests/acted-fifth-review.test.ts; the old sentence without it)
   assert.ok(eng.includes("NEVER flat or monotone.`}${face ? ` ${face}` : \"\"}${saidIsDone ? ` ${saidIsDone}` : \"\"}`;"));
   assert.ok(eng.includes("const saidIsDone = !horror && !silent && !single ? (grammar.on ? (chainStaging ? SAID_IS_DONE : SAID_IS_DONE_FRAME) : DO_WHAT_IS_SAID) : \"\";"));
@@ -1520,7 +1551,14 @@ test("a photographed film's night scene is the middle of the night", async () =>
   assert.ok(st.EVENING_LINE.includes("never bright daylight"));
   const src = fs.readFileSync(new URL("../app/lib/acted-staging.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   // (…and whether the genre's world is its own: Fantasy is clothed and never "today" — stream S8, 2026-11-25)
-  assert.ok(src.includes("${actedRealism(o.cartoon, act, o.setting, o.ownWorld)}"), "the staged master is told it, from its place and its moment");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.5, its review; it was
+  //  "${actedRealism(o.cartoon, act, o.setting, o.ownWorld)}" — a Fantasy or Sci-Fi place whose words name a glow was still told
+  //  "nothing glows" while its clip was let off it. `o.glow` now says where the story asks for one.)
+  assert.ok(src.includes("${actedRealism(o.cartoon, act, o.setting, o.ownWorld, o.glow)}"), "the staged master is told it, from its place and its moment");
+  // (…a glow the story asks for: NOTHING_GLOWS is not said; unset, as before)
+  assert.ok(!st.actedRealism(false, "Runes on the door glow blue.", "a wizard's tower", true, true).includes(st.NOTHING_GLOWS));
+  assert.equal(st.actedRealism(false, "Runes on the door glow blue.", "a wizard's tower", true, false), st.actedRealism(false, "Runes on the door glow blue.", "a wizard's tower", true));
+  assert.ok(st.glowAllowed("fantasy", "a wizard's tower", "Runes on the door glow blue.") && st.glowAllowed("scifi", "The hologram flickers.") && !st.glowAllowed("horror", "The lamp glows.") && !st.glowAllowed("fantasy", "a quiet tavern"));
 });
 
 test("OUT OF DOORS NOTHING IS BUILT INTO THE PLACE (\"She Smiles From the Shallows\", 2026-11-25): its last scene said \"through the tent wall\" — the editor built a plastered room on the lake shore with a grey ghoul in a hole — and the one the film already showed is drawn as itself", async () => {

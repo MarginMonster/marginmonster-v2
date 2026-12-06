@@ -13,6 +13,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), "utf8").replace(/\r\n/g, "\n");
 const golden = JSON.parse(read("tests", "horror-golden.json")) as Record<string, unknown>;
 
+// (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+//  overfit audit §4.1: two cases of horror-golden.json were rewritten. `faceHorror` (tone "whispering") was "Neither Testa nor
+//  Quill smiles at any moment: both faces show fear."; `faceHorrorWarm` (tone "warmly") was "". A spoken horror line whose tone
+//  is not afraid now follows its tone: "Both faces fit this moment, which is <tone>: nobody wears an expression that fights
+//  it." — acted-staging.ts → faceNote. Every other case is byte for byte as it was.)
 test("every horror prompt, picture and clip is byte-identical to before the figure generalization", () => {
   assert.deepEqual(Object.keys(HORROR_CASES).sort(), Object.keys(golden).sort(), "the same cases as the golden file");
   for (const [k, f] of Object.entries(HORROR_CASES)) assert.deepEqual(JSON.parse(JSON.stringify(f())), golden[k], `horror case ${k}`);

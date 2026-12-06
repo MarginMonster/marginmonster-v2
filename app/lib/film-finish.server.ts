@@ -228,7 +228,11 @@ export async function finishFilm(outPath: string, finished: FinishedFilm | null,
     const clipFrames = cut.clips.map((c) => d.pictureFrames(c));
     const seams: SeamKind[] = cut.clips.map((_, i) => (cut.hard?.has(i) ? "hard" : cut.soft?.has(i) ? "reframe" : "soft"));
     const lastClip = cut.clips[cut.clips.length - 1] || "";
-    const blackout = /-btn\.mp4$/i.test(lastClip) || (yOf((await d.run(frameYArgs(outPath, Math.max(0, frames / FILM_FPS - 0.3)))).stderr) ?? 99) <= 16.5;
+    // (THE OVERFIT AUDIT, 2026-12-06 — §3.12. The owner: "we plan to have millions of films made with all realms of generations and
+    //  requests". A dark LAST FRAME was read as the button's blackout in any film — a night-time scene of any genre that simply
+    //  ends dark. Guessed from the picture only where the finish has a SCORE: a horror or thriller film with its button; a take
+    //  named -btn is the blackout, as before.)
+    const blackout = /-btn\.mp4$/i.test(lastClip) || (!!finished?.finish.score && (yOf((await d.run(frameYArgs(outPath, Math.max(0, frames / FILM_FPS - 0.3)))).stderr) ?? 99) <= 16.5);
     const shape = shapeOf({ frames: clipFrames, seams, filmFrames: frames, blackout, shots: finished?.shots || [] });
 
     // THE REVIEW LIST: a straight cut between two pictures of one set-up

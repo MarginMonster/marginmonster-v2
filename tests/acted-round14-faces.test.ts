@@ -40,7 +40,11 @@ test("P6 · the switch: ACTED_STILL_LEVEL on unless off", () => {
 
 test("P6 · a light horror line's still may not smile: heldFace caps nothing and says the held face — off, round 13's half-smile", () => {
   const f = feelingOf({ tone: TONE4, feel: FEEL4 });
-  assert.deepEqual([f.smile, f.joke, horrorLight(f, TONE4)], [true, true, true], "shot 4 IS a light line: its still went through horrorStill");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+  //  overfit audit §2.2; it was `horrorLight(f, TONE4)` true by default. A light line is light only with ACTED_HORROR_LIGHT=on now;
+  //  by default no still goes through horrorStill, and a joking line keeps its own picture.)
+  assert.deepEqual([f.smile, f.joke, horrorLight(f, TONE4, { ACTED_HORROR_LIGHT: "on" })], [true, true, true], "shot 4 IS a light line under ACTED_HORROR_LIGHT=on: its still went through horrorStill");
+  assert.equal(horrorLight(f, TONE4, {}), false, "the default: not light — its still is its own");
   // on (the default, and an empty record of switches)
   assert.deepEqual(horrorStill(f), { feel: "forcing calm over nerves", smile: false, joke: false });
   assert.deepEqual(horrorStill(f, {}), { feel: "forcing calm over nerves", smile: false, joke: false });
@@ -61,7 +65,10 @@ test("P6 · a light horror line's still may not smile: heldFace caps nothing and
 test("P6 · the still and the clip now agree — and the engine's own line is as it was: the switch is read inside horrorStill", () => {
   // the clip of that line, held (its scene's face note says nobody smiles — every horror line): the level mouth
   const f = feelingOf({ tone: TONE4, feel: FEEL4 });
-  const clip = horrorFace({ name: "JAMAL", feel: f, eyes: "VALENTINA", tone: TONE4, line: "Maybe she sees something we don't, or maybe there's nothing there at all.", held: true, env: {} });
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §2.2; it was `env: {}`:
+  //  the held light face is round 13's rule, now measured under ACTED_HORROR_LIGHT=on; by default a joking line gets no horrorFace)
+  assert.equal(horrorFace({ name: "JAMAL", feel: f, eyes: "VALENTINA", tone: TONE4, line: "Maybe she sees something we don't, or maybe there's nothing there at all.", held: true, env: {} }), "");
+  const clip = horrorFace({ name: "JAMAL", feel: f, eyes: "VALENTINA", tone: TONE4, line: "Maybe she sees something we don't, or maybe there's nothing there at all.", held: true, env: { ACTED_HORROR_LIGHT: "on" } });
   assert.equal(clip, "JAMAL's face is UNDERPLAYED (forcing calm over nerves). The brows stay drawn together, the eyes steady on VALENTINA, never blank; the lips close between the sentences — a blink, a swallow — and the corners of the mouth stay level.");
   assert.equal(horrorTone(TONE4), "voice not quite steady");
   assert.ok(heldFace("JAMAL", horrorStill(f, {})).includes("No smile and no grin.") && !/half-smile/.test(heldFace("JAMAL", horrorStill(f, {}))));

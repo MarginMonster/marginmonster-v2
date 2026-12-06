@@ -55,7 +55,7 @@ test("W1: the live radio script's two 'Val's go — an invented nickname is neve
   assert.deepEqual({ ...r.scenes[3], caption: "" }, { ...RADIO[3], caption: "" });
 });
 
-test("W1: a LONG name said TO somebody goes, the first time too — at the head, the tail, the middle, after 'Hey', as a question — and the line stays a line", () => {
+test("W1: a LONG name said TO somebody — the first address that is not the line's last word stays (overfit audit §4.4); a repeat, or one at the tail, goes — at the head, the tail, the middle, after 'Hey', as a question — and the line stays a line", () => {
   const r = namesHeld([
     { caption: "JAMAL: You keep checking that same screen, Valentina." },
     { caption: "JAMAL: Valentina, read me the time on that clock." },
@@ -65,9 +65,12 @@ test("W1: a LONG name said TO somebody goes, the first time too — at the head,
     { caption: "JAMAL: Valentina!" },
     { caption: "JAMAL: Valentina, Valentina, wake up, the phone is ringing." },
   ], ["VALENTINA", "JAMAL"], { genders: G });
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was "JAMAL: Read me the
+  //  time on that clock." — a long name was never said to its owner, the first time too. The FIRST address that is not the line's
+  //  last word now stays; one at a line's end still goes, and so does every one after the first.)
   assert.deepEqual(said(r), [
     "JAMAL: You keep checking that same screen.",
-    "JAMAL: Read me the time on that clock.",
+    "JAMAL: Valentina, read me the time on that clock.",
     "JAMAL: Look at the monitor, her line just went flat.",
     "JAMAL: Hey, the line's lit up again.",
     "JAMAL: Are you still on the air?",
@@ -146,7 +149,10 @@ test("W1 off (ACTED_NAME_FORMS=off): namesOnce is exactly what it was, and the w
   assert.equal(nameFormsOn({ ACTED_NAME_FORMS: "off" }), false);
   assert.equal(nameFormsOn({}), true);
   // the rule as it is told
-  for (const must of ["AT MOST ONCE in the whole film", "never shortened and never a nickname", "Valentina is never \"Val\"", "NEVER said TO the person it belongs to", "keep the full name exactly as it is"]) assert.ok(NAMES_SPOKEN_WHOLE.includes(must), must);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was "NEVER said TO the
+  //  person it belongs to")
+  for (const must of ["AT MOST ONCE in the whole film", "never shortened and never a nickname", "Valentina is never \"Val\"", "may be said TO the person once, never as the last word of a line", "keep the full name exactly as it is"]) assert.ok(NAMES_SPOKEN_WHOLE.includes(must), must);
+  assert.ok(!NAMES_SPOKEN_WHOLE.includes("NEVER said TO the person"));
   assert.ok(!NAMES_SPOKEN_WHOLE.includes("short form"));
   const on = reviewBrief({ names: true, nameForms: true });
   assert.ok(on.includes(NAMES_SPOKEN_WHOLE) && !on.includes(NAMES_SPOKEN));
@@ -159,7 +165,9 @@ test("W1: the engine holds the names the sixth film's way — told, held after t
   assert.ok(engine.includes("const nameHold = nameFormsOn() ? { forms: true, genders: langCode === \"en\" ? Object.fromEntries((opts.castGenders || [])"));
   assert.ok(engine.includes("parsed.cast.map((e) => String(e || \"\").split(/[,:—–(]/)[0] || \"\") : [])], nameHold);"));
   assert.ok(engine.includes("if (acted && grammar.beats && \"forms\" in nameHold) {"));
-  assert.ok(engine.includes("const nameForms = nameFormsOn();") && engine.includes("names: part !== \"plan\", nameForms });") && engine.includes("names: true, nameForms,"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.8; it was
+  //  `names: part !== "plan", nameForms });` — a kids' cartoon is no longer told names are rarely spoken)
+  assert.ok(engine.includes("const nameForms = nameFormsOn();") && engine.includes("names: false, nameForms });") && engine.includes("names: true, nameForms,"));
 });
 
 /* ═════════ W2 · LENGTH ═════════ */

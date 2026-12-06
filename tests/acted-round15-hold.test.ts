@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { HOLD_BACK_SECS, HOLD_BACK_STEP, HOLD_KEEP_MIN, HOLD_LAST_AT, holdBackTimes, holdBackWhyNot, holdFacesAsk, holdHandOnOn, holdHandedOn, holdPresentAsk, holdPresentRead, holdSaid, shotLookWith, whoSeenAsk } from "../app/lib/acted-picture.ts";
+import { HOLD_BACK_SECS, HOLD_BACK_STEP, HOLD_FACES_KEPT, HOLD_KEEP_MIN, HOLD_LAST_AT, holdBackTimes, holdBackWhyNot, holdFacesAsk, holdHandOnOn, holdHandedOn, holdPresentAsk, holdPresentRead, holdSaid, shotLookWith, whoSeenAsk } from "../app/lib/acted-picture.ts";
 import { NOTHING_GLOWS, changePicture } from "../app/lib/acted-staging.ts";
 import { changeEndLine, changesState, clipEndsOnChange, placeChangeIn } from "../app/lib/place-state.ts";
 import { placeStillAt } from "../app/lib/acted-grammar.ts";
@@ -105,7 +105,10 @@ test("(2) asked first: are both still IN the picture, faces aside — a person w
 });
 
 test("(2) the same instant drawn again: the body turns with the face, the portraits give the faces, everything else kept", () => {
-  const ask = holdFacesAsk({ a: "VALENTINA", b: "JAMAL", sides: SIDES, kept: "The door stands open." });
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.10; it was
+  //  holdFacesAsk({ a, b, sides, kept }) saying "Nobody smiles." and NOTHING_GLOWS to every genre. Those are a horror film's
+  //  (`horror: true`, as the nurse film was); any other film is told HOLD_FACES_KEPT instead — below.)
+  const ask = holdFacesAsk({ a: "VALENTINA", b: "JAMAL", sides: SIDES, kept: "The door stands open.", horror: true });
   // (round 15, the review of S5: raised on purpose — a SLIGHTLY TIGHTER two-shot of the instant, the investigator's ask. Kept at the
   //  same framing, the straight cut to it from the hold's last frame was a jump cut: the same camera, the bodies swung round.)
   assert.ok(ask.startsWith("Edit the FIRST photo, the last frame of a take from a live-action film: a slightly tighter two-shot of this very instant. Keep the place, the light and everything in it exactly as they are, every door as it stands,"));
@@ -122,6 +125,11 @@ test("(2) the same instant drawn again: the body turns with the face, the portra
     NOTHING_GLOWS,
   ]) assert.ok(ask.includes(s), s);
   assert.ok(ask.endsWith("One photograph of one instant — never panels or a before-and-after. No text anywhere."));
+  // (§3.10 — any other genre: each face keeps its own feeling; no "Nobody smiles.", no NOTHING_GLOWS; every other word the same)
+  const plainAsk = holdFacesAsk({ a: "VALENTINA", b: "JAMAL", sides: SIDES, kept: "The door stands open." });
+  assert.equal(plainAsk, ask.replace(` Nobody smiles. ${NOTHING_GLOWS}`, ` ${HOLD_FACES_KEPT}`));
+  assert.ok(!plainAsk.includes("Nobody smiles") && !plainAsk.includes(NOTHING_GLOWS) && plainAsk.includes("Each face keeps the feeling it has in the FIRST photo."));
+  assert.equal(holdFacesAsk({ a: "VALENTINA", b: "JAMAL", sides: SIDES, kept: "The door stands open.", horror: false }), plainAsk);
   // (the skeptic: never "head and shoulders a little" — a head twisted on a back; never the place's picture as an image)
   assert.ok(!/a little|head and shoulders/i.test(ask));
   assert.ok(!/master|place's picture|the place's own/i.test(ask));
@@ -131,7 +139,7 @@ test("(2) the same instant drawn again: the body turns with the face, the portra
   assert.ok(worn.includes(" VALENTINA wears light blue scrubs under a navy knit cardigan, white clogs. JAMAL wears forest green scrubs. Change ONE thing:"));
   assert.ok(!worn.includes("Already so"), "nothing kept: not said");
   // never a quotation mark, whatever it is handed; what is kept 320 characters at most, each wear 140
-  const big = holdFacesAsk({ a: "VALENTINA", b: "JAMAL", sides: SIDES, wears: { a: `a "lucky" ${"x".repeat(400)}`, b: "y".repeat(400) }, kept: `The sign says "EXIT". ${"k".repeat(900)}` });
+  const big = holdFacesAsk({ a: "VALENTINA", b: "JAMAL", sides: SIDES, wears: { a: `a "lucky" ${"x".repeat(400)}`, b: "y".repeat(400) }, kept: `The sign says "EXIT". ${"k".repeat(900)}`, horror: true });
   assert.ok(!QUOTES.test(big));
   assert.ok(big.includes(` VALENTINA wears a lucky ${"x".repeat(140 - "a lucky ".length)}.`) && !big.includes("x".repeat(141 - "a lucky ".length)));
   assert.ok(big.includes(` JAMAL wears ${"y".repeat(140)}.`) && !big.includes("y".repeat(141)));
@@ -291,7 +299,9 @@ test("the engine: (2) asked whether both are in it, then drawn again from the fr
   assert.ok(draw.includes("[\"bytedance/seedream-4.5\", { prompt: fitStoryPrompt(faceAsk), image_input: faces, aspect_ratio: aspect, size: \"2K\", max_images: 1 }],"), "the Seedream rung is handed the fitted ask");
   assert.ok(draw.includes("if (!faceAsk || pic) break;"));
   assert.ok(draw.includes("const faces = [abs(prevFrameUrl)!, faceFor(spkA)!, faceFor(spkB)!];"), "the frame, then the two portraits");
-  assert.ok(draw.includes("const faceAsk = holdFacesAsk({ a: spkA, b: spkB, sides: [spkA, spkB].map((n) => ({ name: n, side: sideFor(n) })), wears: { a: wornBy[nameKey(spkA)], b: wornBy[nameKey(spkB)] }, kept: stateNow(stateAt(i + 1)) });"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.10; it was
+  //  `kept: stateNow(stateAt(i + 1)) });` — "Nobody smiles." in every genre's hand-off. Now the film's `horror` is passed.)
+  assert.ok(draw.includes("const faceAsk = holdFacesAsk({ a: spkA, b: spkB, sides: [spkA, spkB].map((n) => ({ name: n, side: sideFor(n) })), wears: { a: wornBy[nameKey(spkA)], b: wornBy[nameKey(spkB)] }, kept: stateNow(stateAt(i + 1)), horror });"));
   assert.ok(!BLOCK.includes("master"), "the place's own picture is never handed to the edit");
   assert.ok(draw.includes("const got = await removeLetterbox(await persistRemote(await repRun(model, input, 180_000), \"jpg\"));\n                      pic = got ? (await clothedOrDropped(got, aspect)) || \"\" : \"\";"));
   assert.ok(draw.includes("faced = holdHandedOn(pic, pic ? await whoSeen(pic) : null);"), "kept only on a positive both-read");

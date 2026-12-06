@@ -79,8 +79,26 @@ test("R2 · a name's own 'in bed nine' is never read as a bed she lies in — an
 
 test("V12 · seated with no seat named sits on one already there; 'eyes fixed on the corner' turns the face", () => {
   const g = sightPose("Through the open door, Valentina and Jamal see Goldie, who sits rigid, eyes fixed on the corner.", "Goldie", "GOLDIE, an old woman")!;
-  assert.equal(g.words, "HOW SHE IS: sitting, still, on a seat already there — a chair or the edge of a bed, her face turned toward the corner of the room — never toward the door or the camera; never standing");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'a patient back in bed is extremely specific yo … millions of films … all realms' —
+  //  overfit audit §4.5, its review; it was "on a seat already there — a chair or the edge of a bed, her face…" — the ward's seat
+  //  said to every sighting with no seat named)
+  assert.equal(g.words, "HOW SHE IS: sitting, still, on a seat already there, her face turned toward the corner of the room — never toward the door or the camera; never standing");
   assert.match(sightPose("Far off they see Goldie sitting in the chair by the window.", "Goldie", "an old woman")!.words, /^HOW SHE IS: sitting, still, in the chair/);
+});
+
+test("the overfit audit's review · 'sitting up' or 'propped' is IN BED only where bedding is named — never at a kitchen table or on a morgue's steel table", () => {
+  // (the owner, 2026-12-06: 'a patient back in bed is extremely specific yo, we plan to have millions of films made with all realms
+  //  of generations and requests')
+  for (const [w, who] of [
+    ["Through the doorway, MEI sees GUS sitting up at the kitchen table, staring at the wall.", "GUS"],
+    ["Across the room, OMAR sees MEI, who sits up, propped on one elbow at the counter.", "MEI"],
+    ["Through the glass, they see THE BODY sit up on the steel table.", "THE BODY"],
+  ] as const) {
+    const p = sightPose(w, who, "a man");
+    assert.ok(p && p.kind === "seated" && p.bed === false && !/pillow|sheet|bed/.test(p.words), `${w} → ${p?.words}`);
+  }
+  // …and bedding named is still a bed
+  assert.equal(sightPose("Through the open door, they see GOLDIE sitting up, propped against her pillows.", "GOLDIE", "an old woman")!.bed, true);
 });
 
 test("V1 · a posed sighting is plainly THERE: well inside the picture, the door well open, read at a glance — never 'easy to miss', never 'lost in the dark'", () => {
@@ -97,7 +115,9 @@ test("V1 · a posed sighting is plainly THERE: well inside the picture, the door
   assert.ok(was.includes("easy to miss at first") && was.includes(TAKE_HIDDEN) && was.includes("now partly open"));
   assert.match(sightPlaceNote({ moment: NINTH3, room: ROOM }), /now partly open/);
   // the read of what was drawn: one word back; no answer is no verdict
-  assert.ok(sightSeenAsk("lying").includes("LYING in a bed") && sightSeenAsk("seated").includes("SITTING"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "a patient back in bed is extremely specific yo" — overfit audit §4.5; it was
+  //  "LYING in a bed": a sighting of somebody lying on a floor, a sofa or the grass was read NO)
+  assert.ok(sightSeenAsk("lying").includes("LYING down") && !sightSeenAsk("lying").includes("in a bed") && sightSeenAsk("seated").includes("SITTING"));
   assert.deepEqual(["YES", " no.", "Yes, clearly", "maybe", ""].map(parseSightSeen), [true, false, true, null, null]);
   assert.equal(sightSeenOn({}), true);
   assert.equal(sightSeenOn({ ACTED_SIGHT_SEEN: "off" }), false);

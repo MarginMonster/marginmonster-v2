@@ -13,7 +13,9 @@ const eng = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.me
 test("a crouch in the first shot's words is not drawn into the place's picture", () => {
   assert.equal(uprightNote("TUNDE crouches at the closet door, ear to the wood.", ["VALENTINA reaches for the handle.", "The door swings open."]), UPRIGHT_NOTE);
   assert.equal(uprightNote("She kneels to tie the boy's shoe.", []), UPRIGHT_NOTE);
-  assert.ok(UPRIGHT_NOTE.includes("stand upright at their full height"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was "stand upright at
+  //  their full height" — it stood up two people a café table had seated. Upright, on their feet or a seat that belongs there.)
+  assert.ok(UPRIGHT_NOTE.includes("nobody crouches, kneels, ducks or bends down") && UPRIGHT_NOTE.includes("on their feet or on a seat that belongs in this place") && !UPRIGHT_NOTE.includes("both stand"));
 });
 
 test("no low pose, nothing said; sitting at a table is not a pose of the moment", () => {

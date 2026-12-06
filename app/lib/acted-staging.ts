@@ -68,6 +68,9 @@ const WALKING = /(?:\b[Tt]hey|\b[Bb]oth|\b[Tt]he two(?: of them)?|\p{Lu}[\p{L}'�
 const HANDLING = /\b(?:opens|opening|pulls|pulling|pushes|pushing|lifts|lifting|picks up|picking up|carries|carrying|drags|dragging|digs|digging|searches|searching|unlocks|unlocking|unwraps|unwrapping|unzips|unzipping|unpacks|unpacking|wipes|wiping|sweeps|sweeping|hammering|mends|mending|repairing|shovels|shovelling|shoveling|pries|prying|prises|prising|grips|gripping|grabs|grabbing|rummages|rummaging|empties|emptying|unscrews|unscrewing|scrubs|scrubbing|unfolds|unfolding|tugs|tugging|hauls|hauling|kneads|kneading|reaches (?:for|into)|reaching (?:for|into)|sets down|puts down)\b/i;
 /** The place has a table to sit at. */
 const TABLE = /\b(?:table|booth|diner|caf[eé]|desk|canteen|cafeteria|dining room)\b/i;
+/** (…and words that put a table or seats where "no table … outdoors" would take them out — stagedTwoShot, the overfit audit §4.5) */
+// (the review of §4.5, the owner: "millions of films … all realms": "café" never matched — é is no word letter to `\b`)
+const TABLE_OUTSIDE_SAID = /\b(?:tables?|booths?|chairs?|cafes?|bistro|terrace|patio|picnic|beer garden|food court|stalls?|benches?)\b|\bcafés?(?![A-Za-zÀ-ÿ])/i;
 /** A place that seats two people side by side and nowhere else — the inside of a car, a lift, a tent. No
  *  staging fits it: its picture is drawn as it always was. */
 const NO_ROOM = /\b(?:in|inside|into)\s+(?:(?:a|an|the|his|her|their|my|our|your)\s+)?(?:[\p{L}'’-]+\s+){0,2}?(?:car|truck|van|taxi|cab|jeep|pickup|limo|limousine|cockpit|canoe|rowboat|kayak|elevator|lift|tent|phone booth)\b(?!\s+(?:park|wash|lot|dealership|lobby|shaft|rank|stop))|\b(?:front|back|passenger|driver[’']?s) seats?\b/iu;
@@ -233,13 +236,17 @@ export const storyOnGround = (...words: Array<string | null | undefined>): boole
     return before ? somebody(before) : somebody(sentence);
   });
 });
-export const STANDS_NOTE = "Both are ON THEIR FEET, upright at full height: nobody squats, crouches, kneels or sits on the floor — there is nothing here to sit on.";
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": a café, a
+//  kitchen or an office whose words name no seat was told "there is nothing here to sit on" beside "they sit at a table" — the
+//  nurses' corridor's own fact, said of every place. The clause is gone; the note still keeps everybody off the floor.)
+export const STANDS_NOTE = "Both are ON THEIR FEET, upright at full height: nobody squats, crouches, kneels or sits on the floor.";
 export const SEATED_NOTE = "Whoever is lower SITS on a real seat that belongs in this place (a chair, a bench, the edge of a bed, a step) — nobody squats, crouches or kneels on the floor.";
 /** What a place's picture is told about how its people are held up ("" when the story's own words have somebody low,
  *  and for the two walking). `stand`: said after a picture came back with somebody on the floor — both stand. */
 export function postureNote(o: { staging?: unknown; where?: string | null; scene?: string | null; stand?: boolean }): string {
   // (a place with no staging — the inside of a car — is drawn as it always was: nobody is told to stand up in one)
-  if (!isActedStaging(o.staging) || storyIsLow(o.scene) || storyOnGround(o.where, o.scene) || o.staging === "walk") return "";
+  // (…and ACROSS A TABLE seats them itself — "both ON THEIR FEET" beside it was the contradiction: the overfit audit, §4.5)
+  if (!isActedStaging(o.staging) || storyIsLow(o.scene) || storyOnGround(o.where, o.scene) || o.staging === "walk" || o.staging === "across") return "";
   if (o.stand) return STANDS_NOTE;
   return hasSeat(o.where, o.scene) ? SEATED_NOTE : STANDS_NOTE;
 }
@@ -261,14 +268,25 @@ const HANDS = "Hands are empty unless the moment puts something in them — then
 /** (…and a genre whose world is its OWN — Fantasy, film-genres.ts → ownWorld — is told everybody is clothed and NOT
  *  that its places look the way they look today: "no cottage and no castle unless they name one" drew a fantasy as a
  *  modern flat. Found by the genres stream, 2026-11-25; the told stories choose it the same way.) */
-export function actedRealism(cartoon: boolean | undefined, moment: string | null | undefined, setting?: string | null, ownWorld?: boolean): string {
+/*  (THE OVERFIT AUDIT's review, 2026-12-06 — §4.5, the PICTURE half. The owner: "we plan to have millions of films made with all
+ *   realms of generations and requests". The clip of a Fantasy or Sci-Fi shot that names a glow, magic, a portal or a hologram was
+ *   let off "nothing glows" (film-dialogue.server.ts → clipRules noGlow), but its place picture and its insert were still told the
+ *   lake ghost's NOTHING_GLOWS: the start frame was drawn without the glowing runes, and the clip was left to invent them. `glow`
+ *   (true): NOTHING_GLOWS is not said; unset: as before.) */
+export function actedRealism(cartoon: boolean | undefined, moment: string | null | undefined, setting?: string | null, ownWorld?: boolean, glow?: boolean): string {
   if (cartoon) return "";
   // (…and EVENING IS EVENING, 2026-11-28: a film whose place said "evening" was drawn in full daylight — a genre's look
   //  asks for "bright even daylight", and nothing said otherwise. Only where the words do not already say night.)
   const when = `${setting || ""} ${moment || ""}`;
   const night = NIGHT_WORDS.test(when) ? ` ${NIGHT_LINE}` : EVENING_WORDS.test(when) ? ` ${EVENING_LINE}` : "";
-  return` ${ownWorld ? DRESSED : TODAY_LOOK}${shadowNote(String(moment || "")) ? ` ${SHADOW_SHAPE}` : ""} ${NOTHING_GLOWS}${night}`;
+  return` ${ownWorld ? DRESSED : TODAY_LOOK}${shadowNote(String(moment || "")) ? ` ${SHADOW_SHAPE}` : ""}${glow ? "" : ` ${NOTHING_GLOWS}`}${night}`;
 }
+/** WORDS THAT NAME A GLOW THE STORY ASKS FOR — a spell, a portal, a hologram, a laser (the overfit audit §4.5): in Fantasy and
+ *  Sci-Fi, "nothing glows" is then not said — to the clip (film-dialogue.server.ts → glowSaid), the place picture (actedRealism
+ *  `glow`) or the insert (acted-grammar.ts → insertPicture `glow`). */
+export const GLOW_SAID = /\b(?:glow\w*|magic\w*|spells?|enchant\w*|portals?|holo\w*|lasers?|beams?|neon|luminous|shimmer\w*|sparkl\w*|lightsabers?|force\s*fields?|runes?|wands?)\b/i;
+/** (may this film's pictures glow where their words say so? Fantasy and Sci-Fi, and words that name one: GLOW_SAID) */
+export const glowAllowed = (genre: unknown, ...words: ReadonlyArray<string | null | undefined>): boolean => (genre === "fantasy" || genre === "scifi") && GLOW_SAID.test(words.map((w) => oneLine(w)).join(" . "));
 /** NIGHT IS NIGHT (2026-11-25): both acted lake films — "wake at 3am" — were lit like a blue dusk, the lake bright
  *  behind the tent. Said when the place or the moment says it is night. */
 const NIGHT_WORDS = /\b(?:night|nighttime|midnight|3\s?am|2\s?am|4\s?am|three in the morning|after dark|pitch[- ]dark|pitch black|moonlight|moonlit)\b/i;
@@ -431,6 +449,9 @@ export function stagedTwoShot(o: {
   comp: string;
   /** a genre whose world is its own (Fantasy): clothed, never "today" — actedRealism */
   ownWorld?: boolean;
+  /** (the overfit audit's review, 2026-12-06 — §4.5) a Fantasy or Sci-Fi place whose words name a glow (glowAllowed): never told
+   *  "nothing glows" — actedRealism `glow`. Unset: as before */
+  glow?: boolean;
   /** a NEW genre's light and colour (film-genres.ts → genreLook) */
   look?: string;
   /** AN ACTED ANIME (2026-11-28): the style's whole look (the template's sceneHint) — the frame is DRAWN in it */
@@ -470,7 +491,11 @@ export function stagedTwoShot(o: {
   // (two who are RELATED, drawn from words alone, are told so — and their ages — in the picture of the two of
   //  them: kinNote. Anybody bound to a reference picture is drawn from it, and nothing is said about them here.)
   const kin = o.faceNote ? "" : kinNote(o.personA, o.personB);
-  return `${lead}: BOTH people together in ${o.setting}, in the middle of a scene. ${stage} ${o.personA} on one side and ${o.personB} on the other, both faces prominent and in focus — each in their own half of the frame, never one directly in front of the other.${kin ? ` ${kin}` : ""} This is NOT an over-the-shoulder shot: neither person is turned fully away, cropped out, or blurred in the foreground; both are equally sharp. Both are in the SAME space — NOT separated by any window, glass pane, partition, railing, counter, doorway or divider BETWEEN them; if the setting has a window it stays in the BACKGROUND behind or beside them, never between them and never splitting the frame down the middle. Nothing is added to the place that does not belong in it — no table, booth or chairs on a street, in a hallway or outdoors.${moment}${mood ? ` ${mood}` : ""}${actedRealism(o.cartoon, act, o.setting, o.ownWorld)} ${o.consistency} ${HANDS}${o.roomNote || ""}${o.faceNote || ""}${o.thingNote || ""} ${tail}`;
+  // (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": "no
+  //  table, booth or chairs … outdoors" banned the pavement café, the picnic and the terrace their own words had set. Where the
+  //  place or the moment names one, it belongs there.)
+  const tableSaid = TABLE_OUTSIDE_SAID.test(`${oneLine(o.setting)} . ${act}`);
+  return `${lead}: BOTH people together in ${o.setting}, in the middle of a scene. ${stage} ${o.personA} on one side and ${o.personB} on the other, both faces prominent and in focus — each in their own half of the frame, never one directly in front of the other.${kin ? ` ${kin}` : ""} This is NOT an over-the-shoulder shot: neither person is turned fully away, cropped out, or blurred in the foreground; both are equally sharp. Both are in the SAME space — NOT separated by any window, glass pane, partition, railing, counter, doorway or divider BETWEEN them; if the setting has a window it stays in the BACKGROUND behind or beside them, never between them and never splitting the frame down the middle. Nothing is added to the place that does not belong in it${tableSaid ? "." : " — no table, booth or chairs on a street, in a hallway or outdoors."}${moment}${mood ? ` ${mood}` : ""}${actedRealism(o.cartoon, act, o.setting, o.ownWorld, o.glow)} ${o.consistency} ${HANDS}${o.roomNote || ""}${o.faceNote || ""}${o.thingNote || ""} ${tail}`;
 }
 
 /* ---- THE CLIP ---- */
@@ -537,8 +562,16 @@ export function actLead(event: string | null | undefined): string {
   // (SHORT: the first render with it — "…Seven", third take — spent 240 characters here and the fitter gave up the
   //  look-note, the style tag and the END of the last shot's talking directions to pay for them)
   const ev = clipEvent(event, 90);
+  // (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": "real
+  //  body motion: they sit on a bench" had two people already seated sit down AGAIN. Words that only say how they already are —
+  //  seated, standing, lying, leaning, waiting — are said as that, never as a motion to make.)
+  if (ev && SETTLED_ONLY.test(ev) && !MOVED_TOO.test(ev)) return `From the FIRST frame, as they already are (nobody sits down or stands up again): ${ev.replace(/[\s.]+$/, "")} — alive, never a still pose with only a mouth moving. `;
   return ev ? `From the FIRST frame, real body motion: ${ev.replace(/[\s.]+$/, "")} — never a still pose with only a mouth moving. ` : "";
 }
+/** (words that only say where somebody already IS — actLead, the overfit audit §4.5: never "sits down", "stands up") */
+const SETTLED_ONLY = /\b(?:sits?|sitting|seated|sat|stands?|standing|stood|lies|lying|leans?|leaning|perch(?:es|ed|ing)?|waits?|waiting)\b(?!\s+(?:up|down|back\s+up))/i;
+/** (…and a motion beside it — "they sit on a bench and she hands him the cup" is still something done) */
+const MOVED_TOO = /\b(?:hands?|handing|hand(?:s|ed)?\s+over|gives?|giving|takes?|taking|picks?\s+up|picking\s+up|puts?|putting|sets?\s+down|setting\s+down|opens?|opening|closes?|closing|turns?|turning|reaches?|reaching|grabs?|grabbing|pours?|pouring|lifts?|lifting|walks?|walking|steps?|stepping|runs?|running|gets?\s+up|getting\s+up|rises?|rising|leaves?|leaving|enters?|entering|hugs?|hugging|kiss(?:es|ing)?|points?|pointing|shakes?|shaking|nods?|nodding|laughs?|laughing|throws?|throwing|drinks?|drinking|eats?|eating|writes?|writing|reads?|reading|types?|typing|holds?\s+up|slides?|sliding|pushes|pushing|pulls?|pulling|wipes?|wiping|unfolds?|unfolding|stirs?|stirring|cuts?|cutting)\b/i;
 /** THE AIR IS CLEAR (2026-11-29, the owner: "why the fuck is there smoke"): a night laundromat came back full of steam
  *  nobody asked for. Said to every photographed picture of an acted film, unless the story's own words name it. */
 const AIR_WORDS = /\b(?:smok(?:e|y|ing)|steam(?:y|ing)?|fog(?:gy)?|mist(?:y)?|haze|hazy|vapou?r|dust(?:y)?|incense|campfire|bonfire|fire|cigarettes?|kettle|blizzard|snow(?:ing|storm)?)\b/i;
@@ -555,9 +588,11 @@ const EVENT_LEAD = "As the line is spoken, this happens once:";
  *  standing still, where it cannot be seen; in a shot where somebody is moving it would make them jump —
  *  and in one that opens on a sound it would close the gaps between three slow knocks — so such a shot
  *  keeps its pause. */
+// (…and THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": an
+//  anime take whose camera GLIDES (DRAWN_CAMERA_LEAD) had its pauses cut — the push-in jumped at every cut. It keeps them too.)
 export const clipMoves = (prompt: string | null | undefined): boolean => {
   const p = String(prompt || "");
-  return p.includes(EVENT_LEAD) || p.includes(ACTED_STAGINGS.walk.clip) || p.includes(HEARD_MARK);
+  return p.includes(EVENT_LEAD) || p.includes(ACTED_STAGINGS.walk.clip) || p.includes(HEARD_MARK) || p.includes(DRAWN_CAMERA_LEAD);
 };
 const lockOf = (note: string): string => {
   const m = HOLDS.exec(note);
@@ -751,7 +786,10 @@ const unquoted = (s: string): string => s.replace(/["“”«»„‟‹›‘�
  *  scene's words are not said, and the two react to something never seen (REVEAL_UNSEEN_REACT); `face` = who
  *  must not smile (faceNote) — every one of them in words with no quotation mark in them either. */
 /** A wordless shot keeps its two people: one take of THEM doing it — never a cut away to the thing. */
-export const KEEP_TWO = "Both of them stay in the picture for the whole shot, as they stand now: one take, no cut away, no close-up of a thing, nothing written shown large.";
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": "as they
+//  stand now" froze a wordless shot's own blocking — the walk to the door, the sit at the table its words asked for. They stay IN
+//  the picture; what they do in it is the shot's.)
+export const KEEP_TWO = "Both of them stay in the picture for the whole shot: one take, no cut away, no close-up of a thing, nothing written shown large.";
 export function silentRules<T extends ClipNotes>(base: T, o: { staging?: unknown; event?: string | null; eventMax?: number; sides?: ReadonlyArray<{ name: string; side: string }>; unseen?: boolean; reveal?: boolean; drawn?: boolean; creature?: boolean; outdoors?: boolean; seen?: boolean; implied?: boolean; face?: string | null; /** a SIGHTING this film drew (stagedRules → sighted) */ sighted?: boolean; sight?: string | null; /** …only its SHADOW on the shut tent's cloth; the drawn reveal in the cloth (stagedRules) */ shadow?: boolean; cloth?: boolean; /** a film that is NOT horror: its FIGURE, in plain words; and the figure's name (stagedRules) */ plain?: boolean; figure?: string | null; /** a wordless shot of a film that is not horror: the two stay in it (KEEP_TWO) */ keepTwo?: boolean; /** …a SIGHTING keeps its two too (round 6 — ACTED_KEEP_TWO: the eighth film's sighting cut away inside its own take) */ keepSighted?: boolean; /** THE SIGHTED ONE STAYS PUT (round 6 — sightingClip `hold`; and no "background stays gently alive" beside it) */ hold?: boolean } = {}): T {
   const spec = isActedStaging(o.staging) ? ACTED_STAGINGS[o.staging] : null;
   const said = o.implied ? "" : clipEvent(o.event, o.eventMax && o.eventMax > 0 ? o.eventMax : EVENT_MAX);
@@ -858,7 +896,19 @@ const UNSEEN = /\b(?:from|inside|within|behind|beneath|under|underneath|below|ab
  *  scene (the clip would be told two things at once: that nobody's hand knocks, and that hers does) or does
  *  something forceful in it ("Mara kicks the door; it bangs against the wall" — CONTACT). `names`
  *  = the people of the film, so that a name at the start of a sentence is known for one. */
-export function heardIn(event: string | null | undefined, names: ReadonlyArray<string | null | undefined> = []): { sound: string; unseen: boolean } | null {
+/** IS A HEARD SOUND A CUE — something that happens, that a line answers (a knock, a bang, a scream, a ring, footsteps) — or only
+ *  the place's own air (music drifting, rain, a murmur of voices)? THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of
+ *  films made with all realms of generations and requests": "soft music drifts from the kitchen" opened a romance's shot on 2.5 s
+ *  of nothing, as a horror film's knock is waited for. Outside horror only a cue does (film-dialogue.server.ts). */
+const HEARD_AMBIENT = /\b(?:music|song|melody|tune|lullaby|singing|humming|hum|hums|rain|drizzle|wind|breeze|waves?|surf|traffic|birds?|birdsong|crickets?|cicadas?|chatter|murmur\w*|laughter|crackl\w*|radio|tv|television|applause|cheering)\b/i;
+const HEARD_CUE = /\b(?:knock\w*|rap(?:s|ping)?|tap(?:s|ping)?|thump\w*|thud\w*|bang\w*|footsteps?|footfalls?|scratch\w*|scrap(?:e|es|ing)|creak\w*|crash\w*|slam\w*|rings?|ringing|buzz\w*|beep\w*|alarm\w*|siren\w*|scream\w*|shriek\w*|shout\w*|calls?|calling|gunshots?|shots?|snap\w*|shatter\w*|smash\w*|doorbell|bell)\b/i;
+export const heardIsCue = (sound: string | null | undefined): boolean => { const s = oneLine(sound); return HEARD_CUE.test(s) || !HEARD_AMBIENT.test(s); };
+/** `cueOnly` (a film that is not horror — the overfit audit, §4.5): a sound that is only the place's air is no sound heard. */
+export function heardIn(event: string | null | undefined, names: ReadonlyArray<string | null | undefined> = [], o: { cueOnly?: boolean } = {}): { sound: string; unseen: boolean } | null {
+  const h = heardInAll(event, names);
+  return h && o.cueOnly && !heardIsCue(h.sound) ? null : h;
+}
+function heardInAll(event: string | null | undefined, names: ReadonlyArray<string | null | undefined> = []): { sound: string; unseen: boolean } | null {
   const text = oneLine(String(event || "").replace(/["“”«»]/g, ""));
   if (!text) return null;
   const known = new Set(names.map((n) => oneLine(n).toLowerCase()).filter(Boolean).flatMap((n) => [n, ...n.split(/\s+/)]));
@@ -924,10 +974,19 @@ export const SOUND_NOT_SHOWN = "Nothing glows, pulses or lights up with the soun
  *  outside yet looking towards the camera" — every staging turns both faces to the lens (the lip-sync needs
  *  them), and the window they were talking about stood behind them. So the thing a moment is about is put at the
  *  SIDE of the frame, near the camera: looking at it keeps their faces toward us. */
-const LOOK_THING = /\b(?:window|windows|door|doorway|curtain|curtains)\b/i;
+const LOOK_THING = /\b(?:window|windows|door|doorway|curtain|curtains)\b/gi;
+/* (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": a window
+ *  or a door said only as WHERE they are — "at a table by the window", "leaning against the door" — turned both pairs of eyes to
+ *  it, away from each other, in every genre. Only one the moment is about counts; one that only places them is passed over.) */
+// (never "against", "under": "knocks thud AGAINST the window", "light UNDER the door" — the moment IS about them)
+const LOOK_SETTING = /\b(?:by|beside|near|next\s+to|opposite|across\s+from|in\s+front\s+of|framed\s+(?:by|in))\s+(?:(?:the|a|an|her|his|their|its|one)\s+)?(?:[\p{L}'’-]+\s+){0,2}$/iu;
 export const lookTarget = (moment: string | null | undefined): string => {
-  const m = LOOK_THING.exec(oneLine(moment));
-  return m ? `the ${m[0].toLowerCase().replace(/(?<=w|n)s$/, "")}` : "";
+  const text = oneLine(moment);
+  for (const m of text.matchAll(LOOK_THING)) {
+    if (LOOK_SETTING.test(text.slice(0, m.index ?? 0))) continue;
+    return `the ${m[0].toLowerCase().replace(/(?<=w|n)s$/, "")}`;
+  }
+  return "";
 };
 export const lookAtPicture = (target: string): string =>
   target ? `WHAT THEY LOOK AT: ${target} this moment is about is at one SIDE of the frame, near the camera — beside them, never behind them — and both look toward it, turned three-quarters, so their faces stay toward us; nobody looks into the lens.` : "";
@@ -1007,10 +1066,16 @@ const WARM = /\b(?:warm(?:ly|th)?|fond(?:ly|ness)?|cheerful(?:ly)?|happ(?:y|ily)
  *  makes the smile the horror — a scene whose words have that one smiling
  *  ("Ylva smiles at the wall"), or a tone that says the line is said smiling. "" = nothing to say. It has no
  *  quotation mark in it (it goes into silent shots too). */
-export function faceNote(o: { horror?: boolean; tone?: string | null; visual?: string | null; speaker?: string | null; other?: string | null; /** the format's own faces (FilmTemplate.faceMood): said to a clip of a film that is not horror, on a line that is not afraid */ mood?: string | null }): string {
+export function faceNote(o: { horror?: boolean; tone?: string | null; visual?: string | null; speaker?: string | null; other?: string | null; /** the format's own faces (FilmTemplate.faceMood): said to a clip of a film that is not horror, on a line that is not afraid */ mood?: string | null; /** the line's own FEEL (the writer's "feel"): in a horror film, fear there is fear too — the review of §4.1 */ feel?: string | null }): string {
   const tone = oneLine(o.tone);
   const visual = oneLine(o.visual);
-  const afraid = FEAR.test(tone);
+  // (THE OVERFIT AUDIT, 2026-12-06 — §4.1, the owner: "There can be grins in horror movies homie": "shaking with laughter",
+  //  "mock horror", "trembling with excitement" are no fear — FEAR's word is there, the feeling is not)
+  // (…and in a HORROR film a line whose FEEL is fear is afraid whatever its tone says — the review of §4.1: a frightened person
+  //  hiding it writes a calm tone by design. The twelfth film's shot 9, feel "alarmed, fighting panic", tone "flat, trying to stay
+  //  calm" — the alarm trips, the bed is empty — told both faces "flat, trying to stay calm", and JAMAL, who has no held face of
+  //  his own, looked calm at the scare.)
+  const afraid = (FEAR.test(tone) || (!!o.horror && FEAR.test(oneLine(o.feel)))) && !/\b(?:mock|pretend\w*|fake\w*|with (?:laughter|excitement|joy|delight|anticipation))\b/i.test(tone);
   const smiles = (name: string): boolean => {
     try { return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(name)}(?![\\p{L}\\p{N}])[^.;!?,]{0,32}?${SMILE.source}`, "iu").test(visual); } catch { return false; }
   };
@@ -1021,7 +1086,11 @@ export function faceNote(o: { horror?: boolean; tone?: string | null; visual?: s
   // the writer already says how each line is said (its tone), and that — nothing more — is what the faces are told. A
   // thriller's Mei grinned through "the headline said an accident there"; a blanket "nobody smiles" would have killed a
   // thriller's one happy scene just the same.
-  if (!o.horror && !afraid) {
+  // (THE OVERFIT AUDIT, 2026-12-06 — §4.1. The owner: "There can be grins in horror movies homie". "Neither X nor Y smiles: both
+  //  faces show fear" went on EVERY horror line — the joke that breaks the tension, the fond line before the scare. Horror reads
+  //  the room too: a SPOKEN horror line whose tone is not afraid follows its tone, as every other genre's does; a wordless shot
+  //  (no tone) and a frightened line keep the fear note.)
+  if (!afraid && (!o.horror || !!tone)) {
     const said = tone.replace(/["“”«»]/g, "").replace(/[.\s]+$/, "");
     return said ? `Both faces fit this moment, which is ${said}: nobody wears an expression that fights it.` : "";
   }
@@ -1243,6 +1312,8 @@ const REVEAL_NO_HAND = "only that FACE shows — no hand, no fingers and no arm 
  *  look is the shot's words that showed it; never the generic figure's "too tall, too thin, candle wax", which drew the
  *  lake film's woman as a grey ghoul. */
 const SEEN_FIGURE = "it stands in the dark, almost all of it in shadow; only the pale shape of its face catches the light";
+/** (…a creature the maker picked: its own shape and size, as its picture has it — revealPicture, the overfit audit §4.5) */
+const CREATURE_FIGURE = "it stands there half in shadow — exactly itself, its own shape, size and colouring as its own picture shows it";
 const SEEN_FIGURE_CLIP = "In the dark behind them stands the one this film already showed, almost all of it in shadow: only the pale shape of its face in the light.";
 export const revealClip = (moment: string | null | undefined, o: { creature?: boolean; outdoors?: boolean; seen?: boolean; /** at a tent, or a shut cloth door: OUTSIDE, in the cloth (revealPart) */ cloth?: boolean; /** a film that is not horror: its FIGURE, plainly (figureRevealClip) — `who`, by name */ plain?: boolean; who?: string | null } = {}): string => {
   if (o.plain) return figureRevealClip(o.who);
@@ -1393,7 +1464,10 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
   // (…whose look is THOSE words: the generic thing's "too tall, too thin, candle-wax skin" would contradict them — told
   //  both, the editor drew the lake film's woman as a grey ghoul)
   const wrong = o.creature || seen ? "" : ` What is wrong with it: ${REVEAL_PARTS[part].wrong}.`;
-  const shows = seen && part === "figure" ? SEEN_FIGURE : REVEAL_PARTS[part].seen;
+  // (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": a
+  //  monster the maker PICKED — a werewolf, a clown — was still "a tall FIGURE … only the pale shape of its face", the bed-nine
+  //  patient's shape, beside its own picture. A picked creature stands as ITSELF.)
+  const shows = o.creature && part === "figure" ? CREATURE_FIGURE : seen && part === "figure" ? SEEN_FIGURE : REVEAL_PARTS[part].seen;
   // (out of doors nothing is built into the place: no wall, no plaster, no door, no window)
   const open = o.outdoors ? OUT_OF_DOORS : "";
   // (a thing already shown as a person-like figure is PHOTOGRAPHED, never "a practical-effects creature": told that,
@@ -1434,9 +1508,19 @@ export function revealPicture(o: { moment: string | null | undefined; mood?: str
  *  the lit corridor while one of them smiled — the owner: "the monster at the end seems like it shouldn't even be
  *  there"). Where a figure that STANDS is put when the film asks for `far`: the dark part of the place, small, never in
  *  the light beside the cast… */
+/** DO THE REVEAL'S OWN WORDS PUT IT CLOSE? — "right behind her", "over his shoulder", "inches from them". THE OVERFIT AUDIT,
+ *  2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": every horror ending was
+ *  drawn far, small and pale (the bed-nine patient's corner), the script's "it is right behind her" too. Words that put it close
+ *  keep it close (film-dialogue.server.ts: no `far`, no camera from behind for it).
+ *  (…but a bare "behind them" is NOT close — the review of §4.5, 2026-12-06: "Far down the corridor behind them, the pale woman
+ *  stands in the dark doorway" and "Behind them, at the far end of the hall…" read as near and brought back "Nine, She Never
+ *  Sleeps" — a pale figure right behind the two in the lit corridor. Only right / just / directly / close behind counts.) */
+export const revealSaidNear = (moment: string | null | undefined): boolean => /\b(?:(?:right|just|directly|close|inches|a step|a hand'?s width)\s+behind|over\s+(?:her|his|their)\s+shoulder|at\s+(?:her|his|their)\s+(?:shoulder|back|ear|neck)|inches\s+(?:from|away)|face\s+to\s+face|nose\s+to\s+nose|right\s+(?:beside|next\s+to|in\s+front\s+of)\s+(?:her|him|them))\b/i.test(oneLine(moment));
 export const REVEAL_FAR_WHERE = "FAR OFF, at the darkest far end of this place — well behind both of them, well away from every lamp, never beside or between them — and SMALL in the frame, no taller than a third of either of them,";
-/** …the two as that picture has them: they have not seen it, and nobody smiles… */
-export const REVEAL_FAR_FACES = "Neither of them has seen it yet: both are still and tense where they stand, listening, faces held in — nobody smiles, nobody looks at it, nobody looks at the camera.";
+/** …the two as that picture has them: they have not seen it… */
+/*  (THE OVERFIT AUDIT, 2026-12-06 — §4.1, the owner: "There can be grins in horror movies homie": "nobody smiles" here covered the
+ *   FIGURE too, whose own smile may be the horror; the two are "still and tense … faces held in" already. Dropped.) */
+export const REVEAL_FAR_FACES = "Neither of them has seen it yet: both are still and tense where they stand, listening, faces held in — nobody looks at it, nobody looks at the camera.";
 /** …and when the place's own picture already has it far off, it is that one. */
 export const REVEAL_FAR_SAME = "The one already standing far off in this picture IS this one: there is only ONE of it in the picture.";
 /** What a reveal's picture runs to at most — what both editors read (SIGHT_PICTURE_MAX is the same). */
@@ -1793,7 +1877,7 @@ export function sightingPicture(o: { moment: string | null | undefined; sides?: 
   // (round 6: the place's own architecture first — it is what the eighth film's edit replaced — then who is who; `said`: the
   //  room beyond a door whole, by its name only, the place kept with no room beyond it, or nothing of the place at all — the
   //  words before round 6: fitSighting)
-  const whoAt = (said: PlaceSaid): string => (o.keepPlace && !o.shadow && said !== "none" ? ` ${sightPlaceNote({ moment: said === "kept" ? "" : o.moment, room: o.room, outdoors: o.outdoors, short: said === "short", ...(posed ? { pose: posed } : {}), ...(ahead ? { ahead: true } : {}) })}${who0}` : who0);
+  const whoAt = (said: PlaceSaid): string => (o.keepPlace && !o.shadow && said !== "none" ? ` ${sightPlaceNote({ moment: said === "kept" ? "" : o.moment, room: o.room, outdoors: o.outdoors, short: said === "short", ...(posed ? { pose: posed } : {}), ...(ahead ? { ahead: true } : {}), ...(o.plain ? { plain: true } : {}) })}${who0}` : who0);
   const seen = oneLine(o.seen).replace(/"/g, "'").slice(0, 240);
   if (o.plain) {
     // EVERY GENRE'S FIGURE (above, FIGURE_GENRES): the same picture, in plain words — a person far off, in the place's
@@ -1914,7 +1998,7 @@ export function figureRoomOf(o: { name: string | null | undefined; wheres: Reado
 }
 /** What the sighting's picture is told of its place (and, seen through a door, of the room beyond it). `short`: that room by
  *  its name only ("room nine") — when the whole ask would not fit, before the moment's own words are cut. */
-export function sightPlaceNote(o: { moment: string | null | undefined; room?: string | null; outdoors?: boolean; short?: boolean; /** ROUND 12 — its own pose (sightPose; ACTED_SIGHT_POSE): the slice shows it IN the bed, never beside it. Unset: as before */ pose?: SightPose | null; /** ROUND 14 — ACTED_SIGHT_AHEAD: the door is the one straight behind the two in the photo (read MIDDLE) — never "along this place's side", a second place for it. Unset: as before */ ahead?: boolean }): string {
+export function sightPlaceNote(o: { moment: string | null | undefined; room?: string | null; outdoors?: boolean; short?: boolean; /** ROUND 12 — its own pose (sightPose; ACTED_SIGHT_POSE): the slice shows it IN the bed, never beside it. Unset: as before */ pose?: SightPose | null; /** ROUND 14 — ACTED_SIGHT_AHEAD: the door is the one straight behind the two in the photo (read MIDDLE) — never "along this place's side", a second place for it. Unset: as before */ ahead?: boolean; /** a film that is NOT horror: the room beyond is never said dim (the overfit audit, §4.5). Unset: as before */ plain?: boolean }): string {
   if (o.outdoors) return "THE PLACE STAYS EXACTLY AS IN THE PHOTO: nothing is built into it.";
   if (!seenThroughDoor(o.moment)) return SIGHT_PLACE_KEPT;
   const said = oneLine(o.room).replace(/["“”]/g, "'");
@@ -1929,8 +2013,12 @@ export function sightPlaceNote(o: { moment: string | null | undefined; room?: st
   // (the repair: with a pose the door stands WELL open — "partly open" left the ninth film's patient a sliver at the frame's edge)
   // (ROUND 14 — the eleventh film's shot 3: its door was straight behind the two, and "along this place's side" named a second
   //  place for it. `ahead`: "the door ALREADY in the photo behind the two" — the words of the test draws that came back right)
-  if (o.ahead) return `${SIGHT_PLACE_KEPT} They are in ANOTHER room, through the door ALREADY in the photo behind the two, now ${o.pose ? "well" : "partly"} open: their own room${room ? ` (${room})` : ""}, dim, never brighter than here; only a slice shows past the door frame — its edge, ${slice}.`;
-  return `${SIGHT_PLACE_KEPT} They are in ANOTHER room, through a door ALREADY in the photo along this place's side, now ${o.pose ? "well" : "partly"} open: their own room${room ? ` (${room})` : ""}, dim, never brighter than here; only a slice shows past the door frame — its edge, ${slice}.`;
+  // (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": a
+  //  comedy's or a drama's sighting through a door — the kid in the next room, the friend at the party — was drawn "dim, never
+  //  brighter than here", the dark ward's room. `plain`: a film that is not horror — the room beyond in its own light.)
+  const light = o.plain ? "in its own light" : "dim, never brighter than here";
+  if (o.ahead) return `${SIGHT_PLACE_KEPT} They are in ANOTHER room, through the door ALREADY in the photo behind the two, now ${o.pose ? "well" : "partly"} open: their own room${room ? ` (${room})` : ""}, ${light}; only a slice shows past the door frame — its edge, ${slice}.`;
+  return `${SIGHT_PLACE_KEPT} They are in ANOTHER room, through a door ALREADY in the photo along this place's side, now ${o.pose ? "well" : "partly"} open: their own room${room ? ` (${room})` : ""}, ${light}; only a slice shows past the door frame — its edge, ${slice}.`;
 }
 
 /** THE CLIP OF A SIGHTING: what is in its picture, and the ONE thing it does — what the scene's words say it does,
@@ -1946,7 +2034,8 @@ export const sightingClip = (said: string | null | undefined, who?: string | nul
   //  engine draws it there, through a door that is shut — S12)
   if (shadow) return `On the cloth wall behind them, thrown from outside, is the shadow of ${w || "something standing close outside"}. ${SIGHT_SHADOW_MOVES}`;
   const where = oneLine(at);
-  if (hold && !figureGoes(s, w)) return where ? sightHoldsAt(w, where) : SIGHT_HOLDS(w);
+  // (…and never one whose own words have it DO something in place — rock, knock, wave: figureDoes, the overfit audit §4.5)
+  if (hold && !figureGoes(s, w) && !figureDoes(s, w)) return where ? sightHoldsAt(w, where) : SIGHT_HOLDS(w);
   return `${w ? `${where ? `${where.charAt(0).toUpperCase()}${where.slice(1)}` : "Far off beyond them"}, already in the picture, is ${w}. ` : ""}${s} ${SIGHT_MOVES}`;
 };
 /* ---- THE SIGHTED ONE STAYS PUT (round 6, fix 5 — the eighth film, "The Note Under Nine") ----
@@ -1962,12 +2051,26 @@ const FIGURE_GOES = /\b(?:walk\w*|step\w*|turn\w*|ris(?:e|es|ing)|rose|come\w*|c
 /** Does the sighted one GO in these words? Read from its name on to the end of its clause (the whole words when the name
  *  is not in them). */
 export function figureGoes(words: string | null | undefined, who: string | null | undefined): boolean {
+  return figureClauseHas(FIGURE_GOES, words, who);
+}
+/** (the sighted one's own clause tested — figureGoes, figureDoes) */
+function figureClauseHas(re: RegExp, words: string | null | undefined, who: string | null | undefined): boolean {
   const s = oneLine(words), w = oneLine(who);
   const at = w ? s.toLowerCase().indexOf(w.toLowerCase()) : -1;
-  if (at >= 0) return FIGURE_GOES.test(s.slice(at).split(CLAUSE_BREAK)[0]);
+  if (at >= 0) return re.test(s.slice(at).split(CLAUSE_BREAK)[0]);
   // (named another way — "the old woman in bed nine": the clauses that name it; none: every word)
   const named = s.split(/\s*[,;.!?]\s*|\s+(?=(?:where|while|as)\s)/).filter((c) => figureNamedIn(c, w));
-  return FIGURE_GOES.test(named.length ? named.join(" ") : s);
+  return re.test(named.length ? named.join(" ") : s);
+}
+/* (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": the hold
+ *  was the bed-nine patient's — she must not get up — and it froze every far figure whose words give it no step: the old man who
+ *  ROCKS in his chair, the neighbour who KNOCKS on the glass, the girl who waves. A thing done in place is done; only a figure
+ *  given nothing to do is held still.) */
+// (a verb DONE, never a pose said in its past form: "her head tilted", "one arm raised", "hair brushed back" stay held)
+const FIGURE_DOES = /\b(?:rock(?:s|ing)?|knock(?:s|ing)?|rap(?:s|ping)?|tap(?:s|ping)?|bang(?:s|ing)?|pound(?:s|ing)?|scratch(?:es|ing)?|sway(?:s|ing)?|nod(?:s|ding)?|shak(?:e|es|ing)|trembl(?:e|es|ing)|twitch(?:es|ing)?|tilt(?:s|ing)|point(?:s|ing)|hum(?:s|ming)?|sing(?:s|ing)?|laugh(?:s|ing)?|comb(?:s|ing)|brush(?:es|ing)|knit(?:s|ting)?|sew(?:s|ing)?|rais(?:es|ing)|lift(?:s|ing)|pac(?:es|ing)|danc(?:es|ing)|clap(?:s|ping)?|wav(?:es|ing))\b/i;
+/** Does the sighted one DO something in place in these words (rock, knock, wave — figureGoes' own clause)? */
+export function figureDoes(words: string | null | undefined, who: string | null | undefined): boolean {
+  return figureClauseHas(FIGURE_DOES, words, who);
 }
 /* ═══════════ ROUND 12 — THE NINTH FILM'S SIGHTING ("The Corner Before Nine", 2026-12-02) ═══════════
  * Shot 3: "Through the open door of room nine, Valentina and Jamal see the old patient in bed nine staring at the corner." —
@@ -2049,7 +2152,12 @@ export function sightPose(words: string | null | undefined, who: string | null |
   const kind: SightPose["kind"] | null = POSE_LYING.test(own) ? "lying" : POSE_SEATED.test(own) ? "seated" : bedSaid ? "lying" : null;
   if (!kind) return null;
   const chair = /\b(?:chair|armchair|wheelchair|stool|bench|sofa|couch)\b/i.test(unnamed);
-  const bed = !chair && (bedSaid || /\bbed\b/i.test(unnamed) || (kind === "seated" && /\b(?:sitting|sits?)\s+up\b|\bpropped\b/i.test(unnamed)));
+  // (THE OVERFIT AUDIT's review, 2026-12-06. The owner: "a patient back in bed is extremely specific yo, we plan to have millions of
+  //  films made with all realms of generations and requests". "Sitting up" or "propped" with no bed named was read as IN BED — "GUS
+  //  sitting up at the kitchen table", "MEI sits up, propped on one elbow at the counter", a horror "the BODY sits up on the steel
+  //  table" were all told "sitting up in the bed, propped against the pillow, the sheet over their legs". Only where the words
+  //  name bedding: a pillow, a mattress, covers, a blanket, a sheet, a bunk or a cot.)
+  const bed = !chair && (bedSaid || /\bbed\b/i.test(unnamed) || (kind === "seated" && /\b(?:sitting|sits?)\s+up\b|\bpropped\b/i.test(unnamed) && /\b(?:pillows?|mattress(?:es)?|covers|blankets?|sheets?|bunks?|cots?)\b/i.test(unnamed)));
   const pr = pronounOf(entry, own);
   const subj = pr === "her" ? "SHE IS" : pr === "his" ? "HE IS" : "THEY ARE";
   const f = POSE_FACES.exec(own);
@@ -2058,9 +2166,11 @@ export function sightPose(words: string | null | undefined, who: string | null |
   //  sightingPicture → sightPosedSeen)
   const face = !f ? "" : /ceiling/i.test(f[2]) ? `, ${pr} face turned up toward the ceiling — never toward the door or the camera` : `, ${pr} face turned toward ${target} — never toward the door or the camera`;
   // (…and sitting with no seat named is on one already there — never on the floor)
+  // (…the overfit audit's review, 2026-12-06 — the owner: "a patient back in bed is extremely specific yo": its example was "a
+  //  chair or the edge of a bed", the ward's; a seat already there says it for any place)
   const body = kind === "lying"
     ? bed ? `lying in the bed, head on the pillow, the sheet to ${pr} chest${face}; never standing, never out of the bed` : `lying down, still, where these words put ${pr === "her" ? "her" : pr === "his" ? "him" : "them"}${face}; never standing`
-    : bed ? `sitting up in the bed, propped against the pillow, the sheet over ${pr} legs${face}; never standing, never out of the bed` : `sitting, still, ${chair ? "in the chair" : "on a seat already there — a chair or the edge of a bed"}${face}; never standing`;
+    : bed ? `sitting up in the bed, propped against the pillow, the sheet over ${pr} legs${face}; never standing, never out of the bed` : `sitting, still, ${chair ? "in the chair" : "on a seat already there"}${face}; never standing`;
   return { kind, bed, words: `HOW ${subj}: ${body}` };
 }
 /** (DRESSED, said where no water is named and room is wanted — the water clause is for a figure standing in a lake) */
@@ -2280,7 +2390,9 @@ export function figureHeldUntil(o: { visuals: ReadonlyArray<string | null | unde
     if (o.places[j] !== o.places[o.from]) return j;
     const v = oneLine(o.visuals[j]);
     if (!figureNamedIn(v, o.figure)) continue;
-    if (figureGoes(v, o.figure) || /\b(?:empty|gone|vanish\w*|disappear\w*|nobody|no one)\b/i.test(v)) return j;
+    // (…or DO something in place — the overfit audit, §4.5: "stays exactly as before … never a single step" froze a later shot's
+    //  rocking chair or knock on the glass)
+    if (figureGoes(v, o.figure) || figureDoes(v, o.figure) || /\b(?:empty|gone|vanish\w*|disappear\w*|nobody|no one)\b/i.test(v)) return j;
   }
   return n;
 }
@@ -2400,7 +2512,10 @@ const MADE_OF = /\b(wooden|bamboo|paper|cardboard|plastic|foam|rubber|toy|practi
 const NOT_A_THING = /^(?:and|with|for|the|that|this|room|floor|hall|yard|ground|session|match|day|night|time|deck|porch|steps?|stairs?|bridge|gate|door|wall|table|bench|house|shed|fence|pier|dock)$/i;
 /** A low pose of the MOMENT — crouching, kneeling, ducking — as against one a scene is set in (sitting at a table). */
 const LOW_POSE = /\b(?:crouch(?:es|ed|ing)?|squat(?:s|ted|ting)?|kneel(?:s|ed|ing)?|knelt|duck(?:s|ed|ing)?|crawl(?:s|ed|ing)?|hunch(?:es|ed|ing)?|stoop(?:s|ed|ing)?|bend(?:s|ing)? (?:down|low|over)|bent (?:down|low|over)|on (?:his|her|their|its) knees|on all fours|drops? to (?:a|one|his|her|their) knees?)\b/i;
-export const UPRIGHT_NOTE = "In THIS picture both stand upright at their full height — nobody crouches, kneels, ducks or bends down, whatever the moment's words say; that is acted in the shot, not drawn here.";
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": "both
+//  stand upright" stood up two people the story sat at a café table. It keeps them off the floor and lets a seat that belongs
+//  there seat them.)
+export const UPRIGHT_NOTE = "In THIS picture nobody crouches, kneels, ducks or bends down, whatever the moment's words say — both are upright, on their feet or on a seat that belongs in this place; that is acted in the shot, not drawn here.";
 /**
  * THE PLACE'S PICTURE STANDS UP. A place's picture is drawn from the first shot set there, and the rest of the film is
  * cut from it: a crouch in those words was a crouch in every shot that came back to it ("Three Knocks Past Midnight":
@@ -2546,9 +2661,16 @@ export const EVENT_IDEAS_SMALL: readonly string[] = [
   "a hat lifted off a hook", "a basket carried between two", "a lid lifted off a pot", "a present unwrapped",
   "a boat pushed out onto a pond", "a seed pressed into the soil",
 ];
-/** A few of them, no two the same. `rand` is a 0–1 source. */
-export function eventIdeas(rand: () => number = Math.random, n = 4, small = false): string[] {
-  const pool = (small ? EVENT_IDEAS_SMALL : EVENT_IDEAS).slice();
+/** …the dark ones among them — a search by torchlight, a thing under the floor (THE OVERFIT AUDIT, 2026-12-06 — §4.4, the owner:
+ *  "millions of films made with all realms of generations and requests": a romance or a comedy was dealt "a floorboard levered up"
+ *  and "a torch beam swung across a wall", and wrote them in). Dealt only to a genre that frightens. */
+export const EVENT_IDEAS_DARK: readonly string[] = [
+  "a torch beam swung across a wall", "a floorboard levered up", "a sheet pulled off a mirror", "a step back from something on the floor",
+  "a spade driven into the ground", "a window forced up",
+];
+/** A few of them, no two the same. `rand` is a 0–1 source. `plain`: a genre that does not frighten — never the dark ones. */
+export function eventIdeas(rand: () => number = Math.random, n = 4, small = false, plain = false): string[] {
+  const pool = (small ? EVENT_IDEAS_SMALL : EVENT_IDEAS).filter((e) => !plain || !EVENT_IDEAS_DARK.includes(e));
   const out: string[] = [];
   while (out.length < n && pool.length) out.push(pool.splice(Math.min(pool.length - 1, Math.max(0, Math.floor(rand() * pool.length))), 1)[0]);
   return out;
@@ -2758,6 +2880,10 @@ export function relationOf(o: { idea?: string | null; cast?: ReadonlyArray<strin
 export function castAgeProblem(o: { idea?: string | null; cast?: ReadonlyArray<string | null | undefined> | null; lines?: ReadonlyArray<string | null | undefined> }): { relation: AgeRelation; ages: [{ from: number; to: number; said: string }, { from: number; to: number; said: string }]; older: 0 | 1 } | null {
   const cast = (o.cast || []).map(oneLine).filter(Boolean);
   if (cast.length !== 2) return null;
+  // (THE OVERFIT AUDIT, 2026-12-06 — §4.4, the owner: "millions of films made with all realms of generations and requests": an idea
+  //  that gives the two ages ITSELF — "a 70-year-old widow and her 19-year-old grandson's best friend" — was "mended" to the
+  //  relation's usual gap. The maker's own ages stand.)
+  if ([...oneLine(o.idea).matchAll(new RegExp(AGE_SAID.source, AGE_SAID.flags.includes("g") ? AGE_SAID.flags : `${AGE_SAID.flags}g`))].length >= 2) return null;
   const relation = relationOf({ idea: o.idea, cast, lines: o.lines });
   if (!relation) return null;
   const a = ageOf(cast[0]), b = ageOf(cast[1]);
@@ -3308,10 +3434,13 @@ export function worldWardrobeAsk(o: { names: string[]; title?: string | null; lo
 export const plainSleevesOn = (env: Record<string, string | undefined> = process.env): boolean => (env.ACTED_PLAIN_SLEEVES || "").trim().toLowerCase() !== "off";
 const SLEEVES_ROLLED = /,?\s*(?:with\s+)?(?:(?:his|her|their|the)\s+)?sleeves?\s+(?:rolled|pushed|shoved|turned)(?:\s+up)?(?:\s+(?:to|past|above|at|below)\s+(?:(?:his|her|their|the)\s+)?(?:elbows?|forearms?))?/i;
 const SLEEVES_SAID = /\b(?:short|long|three-quarter)[- ]sleeved?\b|\bsleeveless\b|\b(?:short|long) sleeves?\b/i;
-const SHORT_SLEEVED_KIND = /\b(scrub top|scrubs|t-?shirt|tee|polo(?: shirt)?)\b/i;
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": a
+//  "polo neck" — a roll-neck sweater — was read as a polo shirt and said short-sleeved; and a jacket or a vest worn WITH a tee
+//  was told "nothing worn under the top" beside it. The scrubs rule was the nurses'; a jacket or a vest is a layer.)
+const SHORT_SLEEVED_KIND = /\b(scrub top|scrubs|t-?shirt|tee|polo(?![- ]?necks?\b)(?: shirt)?)\b/i;
 // (…and the under-layers said by name — the repair of round 6: "navy scrubs with a fitted long-sleeved white undershirt" was
 //  told "nothing worn under the top" beside its own undershirt)
-const LAYERED = /\b(?:over|under|beneath|underneath|layered|undershirt|under-?shirt|thermal|turtleneck|base\s?layer)\b/i;
+const LAYERED = /\b(?:over|under|beneath|underneath|layered|undershirt|under-?shirt|thermal|turtleneck|base\s?layer|jackets?|vests?|waistcoats?|gilets?|cardigans?|blazers?|coats?|overcoats?|hoodies?|fleeces?|overshirts?|bodywarmers?|shawls?|ponchos?|cloaks?|capes?)\b/i;
 /** ONE wardrobe phrase with each top said ONE way: no "sleeves rolled up" (a short-sleeved kind — scrubs, a tee, a polo —
  *  is said short-sleeved; any other top keeps "long sleeves rolled to the elbows", once, where it was said); a short-
  *  sleeved kind that names no sleeves is said short-sleeved; and where sleeves were rolled or the top is such a kind, with
@@ -3356,9 +3485,12 @@ export function parseWorldWardrobe(text: string | null | undefined, names: strin
 }
 
 /** How a chosen actor is bound to their photo in a world that is not today's: the face is the photo's, the clothes are not. */
-export const DRESSED_FOR_WORLD = "but DRESSED FOR THIS STORY'S WORLD as said in the brackets, never in the clothes of that photo: nothing modern on them";
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "millions of films made with all realms of generations and requests": "never in
+//  the clothes of that photo" took the hijab or the turban off an actor whose own photo wears one. A head covering of their own
+//  stays, in both.)
+export const DRESSED_FOR_WORLD = "but DRESSED FOR THIS STORY'S WORLD as said in the brackets, never in the clothes of that photo: nothing modern on them — only a head covering that photo shows them in (a hijab, a turban, a headscarf) stays exactly as it is";
 /** …and in a story set TODAY whose maker chose "fit the story": the face is the photo's, the clothes are the story's. */
-export const DRESSED_FOR_STORY = "but DRESSED FOR THIS STORY as said in the brackets, never in the clothes of that photo — and in those same clothes in every picture of the film";
+export const DRESSED_FOR_STORY = "but DRESSED FOR THIS STORY as said in the brackets, never in the clothes of that photo — only a head covering that photo shows them in (a hijab, a turban, a headscarf) stays exactly as it is — and in those same clothes in every picture of the film";
 /** What the fallback wears when the story cannot be asked, in a story set today: plain, and not the other's. */
 export const TODAY_WARDROBE_FALLBACK: readonly string[] = [
   "a plain charcoal crew-neck sweater over a white t-shirt, dark jeans and brown leather boots",
@@ -3414,7 +3546,11 @@ export const RETURN_EMPTY_BED = /\b(?:empty|emptied|unoccupied|vacant|stripped)\
 /** …never another bed than the figure's */
 export const RETURN_OTHER_BED = /\b(?:other|second|next|neighbou?ring|spare|far|another)\s+(?:empty\s+)?beds?\b|\bbeds?\s+(?:next\s+to|beside|across\s+from|opposite)\b/i;
 /** a verb of LEAVING (read in one clause; "is gone" only at the clause's end or before "from") — never "has gone quiet" */
-export const RETURN_LEAVES = /\b(?:is|has)\s+(?:now\s+)?gone(?=\s*$|\s+(?:from|now|again|already)\b)|\b(?:is|are)\s+(?:now\s+)?(?:missing|nowhere)\b|\bmissing\s+from\b|\b(?:vanish(?:es|ed)?|disappear(?:s|ed)?)\b|\b(?:climbs?|climbed|gets?|got|slips?|slipped|crawls?|crawled|rises?|rose)\s+(?:[a-z]+ly\s+)?out\s+of\s+(?:(?:the|her|his|their|its)\s+)?bed\b|\b(?:leaves?|left)\s+(?:(?:the|her|his|their|its)\s+)?(?:bed|room)\b|\bno\s+longer\s+in\s+(?:(?:the|her|his|their|its)\s+)?bed\b/i;
+// (THE OVERFIT AUDIT, 2026-12-06 — §4.5, the owner: "a patient back in bed is extremely specific yo": only BED words counted as
+//  leaving — the patient getting out of bed nine. Somebody who storms out, walks off, has left or goes out the door has left too.)
+export const RETURN_LEAVES = /\b(?:is|has)\s+(?:now\s+)?gone(?=\s*$|\s+(?:from|now|again|already)\b)|\b(?:is|are)\s+(?:now\s+)?(?:missing|nowhere)\b|\bmissing\s+from\b|\b(?:vanish(?:es|ed)?|disappear(?:s|ed)?)\b|\b(?:climbs?|climbed|gets?|got|slips?|slipped|crawls?|crawled|rises?|rose)\s+(?:[a-z]+ly\s+)?out\s+of\s+(?:(?:the|her|his|their|its)\s+)?bed\b|\b(?:leaves?|left)\s+(?:(?:the|her|his|their|its)\s+)?(?:bed|room)\b|\bno\s+longer\s+in\s+(?:(?:the|her|his|their|its)\s+)?bed\b|\b(?:storms?|stormed|stalks?|stalked|marches|marched|drives?|drove)\s+(?:[a-z]+ly\s+)?(?:out|off|away)\b|\b(?:walks?|walked|runs?|ran|rushes|rushed|hurries|hurried|wanders?|wandered|heads?|headed|slips?|slipped)\s+(?:[a-z]+ly\s+)?(?:off|away)\b|\b(?:has|had)\s+(?:already\s+)?(?:left(?!\s+(?:a|an|the|his|her|their|its|some|no|it|them|him)\b)|gone\s+(?:out|home|off|away))\b|\b(?:leaves|left)\s+(?:the\s+)?(?:house|building|party|bar|office|shop|cafe|kitchen|flat|apartment)\b|\b(?:leaves|left)\s+(?:the\s+)?café(?![A-Za-zÀ-ÿ])|\bgoes\s+out\s+(?:of\s+)?(?:the\s+)?(?:front\s+|back\s+)?(?:door|house)\b/i;
+// (the review of §4.5, the owner: "millions of films … all realms": "left the café" never matched — é is no word letter to `\b`)
+// (…only verbs that LEAVE: "walks out of the dark", "slips out a thin hand" are somebody appearing, or reaching — never gone)
 /** (a clause: up to a mark, or before a word that starts another) */
 const RETURN_CLAUSE = /\s*[,;:.!?—–]\s*|\s+(?=(?:and|but|while|as|when|whereas|then|yet|until|before|after|so)\s)/i;
 /** Is the figure, named in the clause, the one who LEAVES in these words? Its last name-word before the verb, with neither of

@@ -130,9 +130,11 @@ test("the writer's lines go through it for an acted film — not a narrated stor
  * "terse" ones, while every take is at least five seconds: a four-word button leaves dead air, which the engine
  * fills with silence or looped words. Only too-long lines were ever sent back. */
 test("a line too short for its shot goes back once, asked for at three LONGER lengths — in a new genre's film", () => {
-  assert.equal(LINE_WORDS_SHORT, 10);
-  // a two-word line and a nine-word one are short; fifteen is not; an empty line and an uncountable script are left alone
-  assert.deepEqual(linesTooShort(["MARA: Told you.", `JONAH: ${words(15)}`, "", "小皮：好", `MARA: ${words(9)}`]), [0, 4]);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was 10, and a nine-word
+  //  line was "short": a comedy's comeback, an action film's command, a romance's "I know." were padded into speeches)
+  assert.equal(LINE_WORDS_SHORT, 6);
+  // a two-word line and a five-word one are short; a nine-word one and fifteen are not; an empty line and an uncountable script are left alone
+  assert.deepEqual(linesTooShort(["MARA: Told you.", `JONAH: ${words(15)}`, "", "小皮：好", `MARA: ${words(9)}`, `JONAH: ${words(5)}`]), [0, 5]);
   assert.deepEqual(linesTooShort([null, undefined, "MARA:"]), [], "a wordless shot is not a short line");
   // the one request: every line in order, the short ones marked
   const lines = ["MARA: Told you.", `JONAH: ${words(15)}`];

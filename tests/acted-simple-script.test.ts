@@ -67,7 +67,9 @@ test("the twelfth script trips each rule on exactly the design's shots — HOLD_
   assert.deepEqual(f.map((x) => oneBased(x.shots)), [[1, 5], [2, 3, 9], [1, 5, 12], [5], [9]]);
   assert.match(f[3].why, /^shot 13 shows THE OLD PATIENT IN BED NINE at the corner, and no earlier shot of "dim hospital patient room" shows the corner empty$/);
   assert.match(f[0].ask!, /^· A HOLD MOVES SOMEBODY — /);
-  assert.ok(f[0].ask!.includes("(her hand tightens on the bed rail; he lifts his eyes to the light; she turns her head toward the door)"), "the still example");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.3; it was "(her hand tightens on
+  //  the bed rail; …)")
+  assert.ok(f[0].ask!.includes("(a hand tightens on what it holds; he lifts his eyes to the light; she turns her head toward the door)"), "the still example");
   assert.ok(f[0].ask!.includes('It stays a "hold" with no line, and keeps its WHERE and its "secs".'));
   assert.match(f[1].ask!, /^· A THING COMES FROM NOWHERE — .*REWRITE each such shot WITHOUT it/);
   assert.match(f[2].ask!, /^· SOMEBODY IS SEEN TO COME IN OR GO OUT — .*an arrival is a CUT to them already there, and a going is SAID in a line/);
@@ -212,12 +214,26 @@ test("takeHeld: each rule is its own region — and SOFT: a region that brings o
 /* ═════════ WHAT THE WRITER IS TOLD ═════════ */
 
 test("the hold's example moves nobody (ACTED_STILL_HOLDS) — swapped in the finished words; GRAMMAR_BEATS and GRAMMAR_BEATS_SHORT_HORROR untouched", () => {
-  // the constants are what they were at round 15 (81718a04), byte for byte
-  assert.equal(sha(GRAMMAR_BEATS), "135e6206dbf035aa");
-  assert.equal(sha(GRAMMAR_BEATS_SHORT_HORROR), "a2b10227083f926b");
+  // the constants, byte for byte
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "a patient back in bed is extremely specific yo … millions of films … all realms"
+  //  — overfit audit §4.3; they were "135e6206dbf035aa" and "a2b10227083f926b" at round 15 (81718a04): the insert examples lost
+  //  "an empty bed, a phone lying face-up" for keys, a cold cup and a coat, and the hold's example "she sits down on the edge of
+  //  the bed" for "she sets her cup down on the table" — HOLD_EXAMPLE_WALKS changed with it, word for word)
+  // (RAISED ON PURPOSE AGAIN — the owner, 2026-12-06: 'a patient back in bed is extremely specific yo … millions of films … all
+  //  realms' — overfit audit §4.3, its review; they were "dce1e6a1d3db93c3" and "00b48e333e7916e8": the "reads" example was the
+  //  nurse film's ("2:30"), now ("7:45"), and the short horror film's insert example was "the empty bed", now "a chair moved from
+  //  where it was left")
+  assert.equal(sha(GRAMMAR_BEATS), "d58102758ff61f33");
+  assert.equal(sha(GRAMMAR_BEATS_SHORT_HORROR), "822a29985a966886");
   assert.ok(GRAMMAR_BEATS.includes(HOLD_EXAMPLE_WALKS) && GRAMMAR_BEATS_SHORT_HORROR.includes(HOLD_EXAMPLE_WALKS));
-  assert.equal(HOLD_EXAMPLE_WALKS, "(one of them turns and walks to the door; she sits down on the edge of the bed)");
-  assert.equal(HOLD_EXAMPLE_STILL, "(her hand tightens on the bed rail; he lifts his eyes to the light; she turns her head toward the door) — a hold never moves anybody in, out of or across the place: they stay where the shot before left them");
+  assert.ok(!/\bbed\b/.test(GRAMMAR_BEATS), "no bed in any genre's beats");
+  assert.ok(!/\bbed\b/.test(GRAMMAR_BEATS_SHORT_HORROR) && !GRAMMAR_BEATS.includes("2:30"), "nor in a short horror film's; nor the nurse film's hour");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'a patient back in bed is extremely specific yo … millions of films … all realms' —
+  //  overfit audit §4.3; it was "(one of them turns and walks to the door; she sits down on the edge of the bed)")
+  assert.equal(HOLD_EXAMPLE_WALKS, "(one of them turns and walks to the door; she sets her cup down on the table)");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'a patient back in bed is extremely specific yo … millions of films … all realms' —
+  //  overfit audit §4.3; it was "(her hand tightens on the bed rail; he lifts …")
+  assert.equal(HOLD_EXAMPLE_STILL, "(a hand tightens on what it holds; he lifts his eyes to the light; she turns her head toward the door) — a hold never moves anybody in, out of or across the place: they stay where the shot before left them");
   // both use sites: the whole beats (a film of thirteen) and the short horror film's (four)
   for (const shots of [13, 4]) {
     const b = grammarBrief(ACTED_BRIEF(LINE_IN_EVERY_SHOT_BUT_THE_LAST), { horror: true, ends: true, beats: true, restraint: true, button: true, shots });
@@ -232,7 +248,9 @@ test("the hold's example moves nobody (ACTED_STILL_HOLDS) — swapped in the fin
 });
 
 test("a horror line is TWO short sentences (ACTED_TWO_SENTENCES) — the breath Kling gives comes only at a full stop", () => {
-  assert.equal(TWO_SENTENCES, "TWO SHORT SENTENCES — every line of this film is TWO short sentences with a full stop between them, about 6 to 9 words each and the 15 to 18 words the line has in all (\"The sheets on her bed are still warm. She was lying here a minute ago.\") — never one long sentence strung together with commas: a voice takes its breath only at a full stop, and that silence between the two sentences is where the dread is. A line too short to split (a short question, a word called out) stays one.");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "a patient back in bed is extremely specific yo" — overfit audit §4.3; its example
+  //  was "The sheets on her bed are still warm. She was lying here a minute ago." — still 8 + 7 words)
+  assert.equal(TWO_SENTENCES, "TWO SHORT SENTENCES — every line of this film is TWO short sentences with a full stop between them, about 6 to 9 words each and the 15 to 18 words the line has in all (\"I locked all the doors an hour ago. Now the back door is standing open.\") — never one long sentence strung together with commas: a voice takes its breath only at a full stop, and that silence between the two sentences is where the dread is. A line too short to split (a short question, a word called out) stays one.");
   // its own example keeps it: two sentences of 6 to 9 words, 15 to 18 in all
   const example = /\("([^"]+)"\)/.exec(TWO_SENTENCES)![1];
   const parts = example.split(/(?<=\.)\s+/).map((x) => x.split(/\s+/).length);
@@ -265,6 +283,13 @@ test("the switches: each on unless 'off'", () => {
   }
   assert.deepEqual(simpleRules({ horror: true, env: {} }), ALL_ON);
   assert.deepEqual(simpleRules({ horror: true, env: { ACTED_ON_A_CUT: "off" } }), { ...ALL_ON, cut: false });
+  // (THE OVERFIT AUDIT, 2026-12-06 — §3.1, the owner: 'millions of films … all realms of generations and requests': PLACED, WALK
+  //  and NEWS_SAID hold a horror film only, as REVEAL_SET did — a romance keeps "she walks in", a thriller its phone's text, a café
+  //  romance its handed mug. HOLD_MOVES stays in every genre.)
+  assert.deepEqual(simpleRules({ horror: false, env: {} }), { stillHolds: true, placed: false, cut: false, revealSet: false, newsSaid: false });
+  assert.deepEqual(simpleRules({ env: {} }), { stillHolds: true, placed: false, cut: false, revealSet: false, newsSaid: false });
+  const plainHeld = heldFaults({ ...heldOpts, plain: true, every: { people: VJ, want: 13, simple: simpleRules({ horror: false, env: {} }) } });
+  for (const r of ["PLACED", "WALK", "NEWS_SAID", "REVEAL_SET"]) assert.ok(!rules(plainHeld).includes(r), `${r} is horror's only`);
 });
 
 /* ═════════ THE BOARD: a closed background (the engine line is film-dialogue.server.ts's — S3) ═════════ */

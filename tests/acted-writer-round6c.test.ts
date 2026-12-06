@@ -78,6 +78,29 @@ test("W1 · PROPS — the folder: shut in shot 4, open in shot 7 with nobody ope
   assert.deepEqual(propFaults(THRILLER.scenes, { plain: true, env: { ACTED_PROPS_HELD: "off" } }), []);
 });
 
+test("W1 · GONE (THE OVERFIT AUDIT, 2026-12-06 — §3.11, the owner: 'millions of films … all realms'): a mystery's or a thriller's vanishing is its plot — `gone` false asks nothing of it; a taking shown LATER counts", () => {
+  // `gone` false (the engine: a mystery, a thriller, fantasy, sci-fi): the folder gone in shot 11 is asked nothing — its open/shut
+  // half is still held in every genre
+  const f = propFaults(THRILLER.scenes, { plain: true, gone: false });
+  assert.deepEqual(rules(f), ["PROPS"]);
+  assert.deepEqual(f[0].shots, [6], "only the folder that opened itself");
+  assert.ok(!/gone in shot/.test(f[0].why));
+  // unset: as before (both halves)
+  assert.deepEqual(propFaults(THRILLER.scenes, { plain: true })[0].shots, [6, 10]);
+  // the thief revealed LATER — in shot 12, after the folder is missed in shot 11 — counts as a taking SEEN
+  const opened = at(THRILLER.scenes, 6, { visual: "Cordelia rests her hand flat beside the lamp, opens the folder again and slides it an inch closer to Radek." });
+  assert.deepEqual(propFaults(opened, { plain: true })[0].shots, [10]);
+  const later = at(opened, 11, { visual: "Cordelia stands by the window with his leather folder tucked under her arm." });
+  assert.deepEqual(propFaults(later, { plain: true }), []);
+  // …and through heldFaults' `every` (the engine's way): `gone` false rides through everyFaults
+  const every = { people: [], idea: THRILLER.idea, want: 13 };
+  assert.deepEqual(heldFaults({ scenes: THRILLER.scenes, every: { ...every, gone: false }, plain: true }).find((x) => x.rule === "PROPS")?.shots, [6]);
+  assert.deepEqual(heldFaults({ scenes: THRILLER.scenes, every, plain: true }).find((x) => x.rule === "PROPS")?.shots, [6, 10]);
+  // the engine: those four genres are told so
+  assert.ok(engine.includes("const gone = ![\"mystery\", \"thriller\", \"fantasy\", \"scifi\"].includes(String(tmpl.key));"));
+  assert.ok(engine.includes("idea: topic, gone, turn: "));
+});
+
 /* ═════════ W2 · A PERSON STAYS WHERE THE FILM LAST SHOWED THEM ═════════ */
 
 test("W2 · POSITIONS — Radek seated (5) grips the door handle (6); Cordelia at the door (5) rests her hand by the lamp (7); Radek back at the desk (9) — no step taken", () => {
@@ -269,14 +292,25 @@ test("W8 · the plan — act 2 (\"she walks the hallway to check bed nine and fi
   assert.deepEqual(planPlaceByWords(plan, { idea: CORNER.idea, env: { ACTED_PLAN_PLACE: "off" } }).moved, []);
 });
 
-test("W8 · the scene — \"stands by an empty bed wheeled into the hallway\" is a PLACE fault, in the one rewrite; the bed's own shots stay", () => {
-  const f = placeFaults(CORNER.scenes);
+/** (THE OVERFIT AUDIT, 2026-12-06 — §2.3: CORNER's shot 8 with a round-6b PLACE fault that is no bed — she stands IN room nine
+ *  while the shot is set in the hallway — so the tests of PLACE itself keep a fault to find) */
+const CORNER_IN_NINE = at(CORNER.scenes, 7, { visual: "Valentina stands alone in room nine, the sheets flat and undisturbed, no body in it." });
+
+test("W8 · the scene — a bed wheeled into the hallway is no PLACE fault (overfit audit §2.3); somebody IN another place still is, in the one rewrite; the bed's own shots stay", () => {
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'a patient back in bed is extremely specific yo … millions of films … all realms' —
+  //  overfit audit §2.3; it was ["PLACE"] on shot 8, "…bring the bed of "room nine" into it — a room's bed never leaves it": a
+  //  bed that moves — a hospital drama, a moving-day comedy, "the empty bed rolls out into the corridor by itself" — is no fault
+  //  now, and spends no paid rewrite)
+  assert.deepEqual(placeFaults(CORNER.scenes), [], "the bed wheeled into the hallway is no PLACE fault");
+  assert.ok(!grammarSrc.includes("bedsBrought(fixed, wh, said)"), "nothing is brought");
+  // round 6b's own PLACE is untouched: somebody IN another place by its name is still a fault, in the one rewrite
+  const f = placeFaults(CORNER_IN_NINE);
   assert.deepEqual(rules(f), ["PLACE"]);
   assert.deepEqual(f[0].shots, [7]);
-  assert.match(f[0].why, /^shot 8 is set in "dim hospital ward hallway", and its words bring the bed of "room nine" into it — a room's bed never leaves it$/);
-  // ACTED_PLAN_PLACE=off: round 6b's PLACE as it was — and the switch for its own (ACTED_PLACE_WORDS) off, none of it
-  assert.deepEqual(placeFaults(CORNER.scenes, { env: { ACTED_PLAN_PLACE: "off" } }), []);
-  assert.deepEqual(placeFaults(CORNER.scenes, { env: { ACTED_PLACE_WORDS: "off" } }), []);
+  assert.match(f[0].why, /^shot 8 is set in "dim hospital ward hallway", and its words have them in "room nine"$/);
+  // ACTED_PLAN_PLACE=off changes nothing of it now; the switch for its own (ACTED_PLACE_WORDS) off, none of it
+  assert.deepEqual(placeFaults(CORNER_IN_NINE, { env: { ACTED_PLAN_PLACE: "off" } }), f);
+  assert.deepEqual(placeFaults(CORNER_IN_NINE, { env: { ACTED_PLACE_WORDS: "off" } }), []);
 });
 
 /* ═════════ W5 · EVERY GENRE, IN THE SAME ONE REWRITE ═════════ */
@@ -291,13 +325,17 @@ test("W5 · a thriller is held to PROPS and POSITIONS — never horror's R3: its
   withEnv(OFF, () => assert.deepEqual(heldFaults({ scenes: THRILLER.scenes, every, plain: true }), []));
   withEnv(OFF, () => assert.deepEqual(heldFaults({ scenes: CORNER.scenes, figure: "GOLDIE", every: { people: VJ, idea: CORNER.idea, want: 13 } }), heldFaults({ scenes: CORNER.scenes, figure: "GOLDIE" })));
   // a horror film: PLACE and HOURS stay `truth`'s — `every` never says them twice
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'a patient back in bed is extremely specific yo … millions of films … all realms' —
+  //  overfit audit §2.3; it was CORNER.scenes, whose only PLACE fault was its bed wheeled into the hallway — no fault now. The same
+  //  checks are made on CORNER_IN_NINE, whose shot 8 stands IN room nine: a PLACE fault that is no bed.)
   const truth = { idea: CORNER.idea, turn: 6 };
-  const horror = heldFaults({ scenes: CORNER.scenes, figure: "GOLDIE", truth, every: { people: VJ, idea: CORNER.idea, want: 13 } });
+  const horror = heldFaults({ scenes: CORNER_IN_NINE, figure: "GOLDIE", truth, every: { people: VJ, idea: CORNER.idea, want: 13 } });
   assert.equal(horror.filter((x) => x.rule === "PLACE").length, 1);
   // …and with no `truth` (ACTED_SCRIPT_TRUTH=off) a horror film holds neither, as before — `every` never brings them in
-  assert.equal(heldFaults({ scenes: CORNER.scenes, figure: "GOLDIE", every: { people: VJ, idea: CORNER.idea, want: 13 } }).filter((x) => x.rule === "PLACE" || x.rule === "HOURS").length, 0);
+  assert.equal(heldFaults({ scenes: CORNER_IN_NINE, figure: "GOLDIE", every: { people: VJ, idea: CORNER.idea, want: 13 } }).filter((x) => x.rule === "PLACE" || x.rule === "HOURS").length, 0);
   // …while a film that is not horror is held to them through `every`
-  assert.deepEqual(rules(heldFaults({ scenes: CORNER.scenes, every: { people: VJ, idea: CORNER.idea, want: 13 }, plain: true })), ["PLACE"]);
+  assert.deepEqual(rules(heldFaults({ scenes: CORNER_IN_NINE, every: { people: VJ, idea: CORNER.idea, want: 13 }, plain: true })), ["PLACE"]);
+  assert.deepEqual(rules(heldFaults({ scenes: CORNER.scenes, every: { people: VJ, idea: CORNER.idea, want: 13 }, plain: true })), [], "(§2.3) the wheeled bed: nothing");
   assert.equal(everyGenreOn({ ACTED_EVERY_GENRE: "off" }), false);
 });
 
@@ -390,7 +428,10 @@ test("the engine: every acted genre with the beats is held in the same ONE rewri
   assert.ok(engine.includes("const named = horrorHeld ? threatPlacesIn(wheres, topic) : [];"), "no threat's place outside horror");
   // (the repair of round 6c: `every` only with ACTED_EVERY_GENRE on — off, horror is held as before too)
   assert.ok(engine.includes("...(once ? { once } : {}), ...(everyOn ? { every } : {}), ...(horrorHeld ? {} : { plain: true }) });"));
-  assert.ok(engine.includes("const everyOn = everyGenreOn();"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit, section 2's note on
+  //  ACTED_EVERY_GENRE; it was `const everyOn = everyGenreOn();` — the switch for the other genres silently stripped horror's OWN
+  //  checks (REVEAL_SET, and PLACED, WALK and NEWS_SAID, horror-only since §3.1) from horror. A horror film keeps `every`.)
+  assert.ok(engine.includes("const everyOn = everyGenreOn() || horrorHeld;"));
   assert.equal((engine.match(/heldAsks\+\+/g) || []).length, 2, "no new ask");
   // COUNT: where a part came back short, and the parts' spans and acts grow where its shots went
   assert.ok(engine.includes("if (got.length < n) shortParts.push({ part: j, k: n - got.length });"));
@@ -569,7 +610,9 @@ test("the repair · W8 moves an act only for a bed they are AT — never one sai
     { where: hall, visual: "The two of them stop at the end of the corridor." },
   ];
   assert.deepEqual(placeFaults(spare), []);
-  assert.deepEqual(rules(placeFaults(CORNER.scenes)), ["PLACE"]);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'a patient back in bed is extremely specific yo … millions of films … all realms' —
+  //  overfit audit §2.3; it was ["PLACE"]: nurse-13f's "empty bed wheeled into the hallway" is no fault now either)
+  assert.deepEqual(rules(placeFaults(CORNER.scenes)), []);
 });
 
 test("the repair · COUNT in a horror film goes BEFORE its held ending (the last line, then the ending seen) — never between", () => {

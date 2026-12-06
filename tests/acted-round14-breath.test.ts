@@ -152,9 +152,14 @@ test("the review · 5 — the dead-tail guard stands on the lead end as LEAD_PAD
   near(held.cutHead, 1.0 - LEAD_PAD_HELD);
   assert.equal(held.endAt, 5, "as plain: the tail whole (it was 2.8)");
   assert.ok(plannedSeconds(held) > plannedSeconds(plain));
-  // the words-based path beside it, the same
+  // the words-based path beside it
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was "the same" — both
+  //  left the tail whole (5 s), a two-word line standing ~3 s silent. Read off HEARD words the guard is TAIL_GUARD_HEARD (0.4 s):
+  //  both are cut, each by its own tail — and the held one is still never the shorter.)
   const words = [{ start: 1.0, end: 1.35 }, { start: 1.4, end: 1.8 }];
-  assert.equal(planFromWords(words, short, 5, { chained: false, ...HELD })!.endAt, planFromWords(words, short, 5, { chained: false })!.endAt);
+  const wordsHeld = planFromWords(words, short, 5, { chained: false, ...HELD })!.endAt, wordsPlain = planFromWords(words, short, 5, { chained: false })!.endAt;
+  near(wordsPlain, 1.8 + TAIL_KEEP); near(wordsHeld, 1.8 + TAIL_KEEP_HELD);
+  assert.ok(wordsHeld > wordsPlain);
   // just past the guard, both are cut — each by its own tail
   const longer = parseSilences("silence_start: 0\nsilence_end: 1.0 | silence_duration: 1.0\nsilence_start: 1.95\nsilence_end: 5.0 | silence_duration: 3.05");
   near(planClipTrim(longer, 5, { chained: false }).endAt, 1.95 + TAIL_KEEP);

@@ -132,7 +132,10 @@ test("the story's own figure is the cast line its script names — a person stay
   assert.ok(noFigure("none") && noFigure(" None. ") && noFigure("nobody") && !noFigure("the old patient") && !noFigure(""));
   for (const must of ["THE IDEA'S OWN", "\"figure\"", "never a monster, a zombie or a corpse", "\"none\"", "Never invent a creature, a ghost or a stranger the idea did not have"]) assert.ok(OWN_FIGURE.includes(must), must);
   assert.ok(FIGURE_PLAN.includes("\"cast\" has a THIRD entry after the two") && FIGURE_PLAN.includes("NOBODY else"));
-  for (const must of ["FAR from the two", "DARK part of the place", "never in the light, never beside, between or right behind them", "nobody smiles", "plainly, in one of the first shots"]) assert.ok(FIGURE_FAR_AND_DARK.includes(must), must);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was
+  //  "nobody smiles" — which covered the figure too. Now the two do not smile; the figure itself may.)
+  for (const must of ["FAR from the two", "DARK part of the place", "never in the light, never beside, between or right behind them", "neither of the two smiles (the figure itself may)", "plainly, in one of the first shots"]) assert.ok(FIGURE_FAR_AND_DARK.includes(must), must);
+  assert.ok(!FIGURE_FAR_AND_DARK.includes("nobody smiles"));
 });
 
 test("a reveal's standing figure is moved far into the dark, and nobody smiles — a face in a wall stays where it is", () => {
@@ -221,6 +224,18 @@ test("a clock that reads a time is drawn as a red-digit one — the same object 
   assert.ok(READ_ON_DIGITAL.includes("Never a clock with hands") && READ_ON_DIGITAL.includes("the SAME object"));
 });
 
+test("an old or a grand clock is drawn as written; the writer is told 'digital' in a horror film only (THE OVERFIT AUDIT, 2026-12-06 — §3.5, the owner: 'millions of films … all realms')", () => {
+  for (const t of ["the grandfather clock in the hall", "the pendulum clock on the wall", "the church tower clock", "a cuckoo clock above the stove", "the mantel clock", "an antique clock on the shelf", "the brass clock on the desk", "his pocket watch", "the carriage clock", "the heirloom clock"]) {
+    assert.equal(digitalRead(t, "6:15"), null, t);
+  }
+  // any other clock that reads a time: the red digits, as before
+  assert.ok(digitalRead("the wall clock above the ward desk", "2:28")?.thing.startsWith("a DIGITAL clock with large red LED digits"));
+  // READ_ON_DIGITAL: a horror film with the beats only
+  assert.ok(reviewBrief({ beats: true, horror: true }).includes(READ_ON_DIGITAL));
+  assert.ok(!reviewBrief({ beats: true }).includes(READ_ON_DIGITAL), "a comedy, a romance, a period drama are not told it");
+  assert.ok(!reviewBrief({ beats: true, horror: false, names: true }).includes(READ_ON_DIGITAL));
+});
+
 /* ───────── 6 · the length is the story's size ───────── */
 
 test("the writer is told the film's length and what a story of that size is — at four shots, eight, and more", () => {
@@ -283,7 +298,10 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   assert.ok(eng.includes("if (grammar.on && !cartoon && !sing && !silent && !single && !soloName && !revealed && !sighted && !lastReveal && isTwoHander) {"));
   assert.ok(eng.indexOf("playRules = aliveRules(playRules,") > eng.indexOf("playRules = stagedRules(rules,"));
   // 2 — the single, the over-the-shoulder and the clip carry the shot's feeling; a photographed single has a film's look
-  assert.ok(eng.includes("const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+  //  overfit audit §4.2; it was `const shotFeeling = feelingOf({ feel: scene.feel, tone: scene.tone });` — outside horror an
+  //  allowed smile is now a real one (`joke`), and a loud line is never capped as fear (`loud`))
+  assert.ok(eng.includes("const shotFeeling = ((f) => ({ ...(tmpl.key === \"horror\" || !f.smile ? f : { ...f, joke: true }), loud: saidLoud(scene.tone, line) }))(feelingOf({ feel: scene.feel, tone: scene.tone }));"));
   // (round 13 — ACTED_HORROR_FACE: the stills of a horror film's joking line are capped at a closed-mouth half-smile — stillFeeling)
   assert.ok(eng.includes("const stillFeeling = horrorLightHere ? horrorStill(shotFeeling) : shotFeeling;"));
   assert.ok(eng.includes("const filmSoloPicture: typeof filmSoloPictureOf = (o) => `${filmSoloPictureOf(o)}${grammar.beats ? ` ${heldFace(o.name, stillFeeling)}` : \"\"}${wearNote(o.name)}`;") && eng.includes("grammar.beats ? heldFace(speaker, stillFeeling) : \"\""));
@@ -295,7 +313,9 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   assert.ok(eng.includes("const threatPortrait: typeof threatPortraitOf = (entry, hint) => (storysOwn && !storysOwn.creature ? figurePortrait(entry, hint) : threatPortraitOf(entry, hint));"));
   assert.ok(eng.includes("const figureSaid = grammar.restraint && !plain ? String(treatment.figure || \"\")"), "an old treatment says nothing, and is read as it was");
   // (round 12's repair: the wrapper also hands on `awayPosed` — a sighting there drew it lying or sitting; unset: the same object)
-  assert.ok(eng.includes("const revealPicture: typeof revealPictureOf = (o) => (unseenEnding ? \"\" : revealPictureOf({ ...(grammar.restraint && !o.plain ? { ...o, far: true } : o), ...(revealAwayPosed && o.away ? { awayPosed: revealAwayPosed } : {}) }));"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.5; it was
+  //  `grammar.restraint && !o.plain ?` — a reveal its words put close, or a picked monster, is not made far: `revealNear`)
+  assert.ok(eng.includes("const revealPicture: typeof revealPictureOf = (o) => (unseenEnding ? \"\" : revealPictureOf({ ...(grammar.restraint && !o.plain && !revealNear ? { ...o, far: true } : o), ...(revealAwayPosed && o.away ? { awayPosed: revealAwayPosed } : {}) }));"));
   assert.ok(!eng.includes("farReveal("), "one build of the far reveal");
   assert.ok(eng.includes("console.log(`[testmovie] whose figure — "));
   // 4 — the solo place: only a photographed two-hander with beats; its picture stands in for the place's; nobody else is told of
@@ -308,7 +328,12 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   assert.ok(eng.includes("const otherName = soloName ? \"\" : ") && eng.includes("const otherOf = soloName ? \"\" : "));
   assert.ok(eng.includes("console.log(`[testmovie] a SOLO place — "));
   // 5 — the digital read
-  assert.ok(eng.includes("const digital = digitalRead(thing, scene.reads);") && eng.includes("console.log(`[testmovie] shot ${i + 1}: a DIGITAL read — "));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.5; it was
+  //  `const digital = digitalRead(thing, scene.reads);` — a Fantasy film, set before electricity, had its clocks drawn as red LEDs)
+  assert.ok(eng.includes("const digital = tmpl.ownWorld ? null : digitalRead(thing, scene.reads);") && eng.includes("console.log(`[testmovie] shot ${i + 1}: a DIGITAL read — "));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.5, its review; it was
+  //  `…, digital: !tmpl.ownWorld })` — a Fantasy or Sci-Fi insert whose words name a glow was told "nothing glows")
+  assert.ok(eng.includes("holder: hand && named.length ? who : \"\", digital: !tmpl.ownWorld, glow: glowAllowed(tmpl.key, thing, scene.visual) })"), "an own-world genre's insert is drawn as its words say");
   // a one-person line is one voice in a one-person frame
   assert.ok(soloTalk({ speaker: "VALENTINA", line: "Just a quick check.", deliver: "Deliver it softly." }).startsWith("ONLY ONE person is in this shot — VALENTINA"));
 });

@@ -264,6 +264,9 @@ test("the ONE ask: the whole script shown, what is wrong said plainly, only the 
     "THE FIGURE IS NEVER SEEN EARLY", "never shot 1, never the first shot in its WHERE", "names VALENTINA and JAMAL AND the old patient in bed nine",
     // (round 6c's repair, W3: R3 says the ending's place by its NAME; R4's "WHERE becomes exactly" keeps the full label, below)
     "THE ENDING IS NOT SEEN", "Shot 13 has NO line (CAPTION \"\", no \"tone\")", `in the DARK part of "room nine"`, "Shot 12 has the film's LAST line",
+    // (the overfit audit §4.1 and its review, the owner, 2026-12-06: 'There can be grins in horror movies homie' — the figure does
+    //  the ONE thing its idea has it do, and the two are still afraid of it; the figure itself may smile)
+    "doing the ONE thing the idea has it do; VALENTINA and JAMAL are there, afraid of it — neither of the two smiles (the figure itself may).",
     "THE ENDING IS IN THE WRONG PLACE", `their WHERE becomes exactly "${NINE}"`, "A LINE POINTS AT WHAT IS NOT THERE",
     "REWRITE ONLY shots 1, 2, 3, 4, 5, 12, 13.", "every line keeps its speaker (VALENTINA or JAMAL)", "Return \"scenes\": exactly 7 objects",
   ]) assert.ok(ask.includes(must), must);
@@ -334,6 +337,11 @@ test("the writer: the whole script is held whichever way it was written, once, b
   assert.ok(p > writer.indexOf("if (!plan) throw new Error(") && p < writer.indexOf("const planned: FilmPlan = plan;"));
   assert.ok(writer.slice(p - 400, p).includes("if (!narrated && tmpl.key === \"horror\" && grammar.beats) {"));
   assert.ok(writer.includes("plan = endsMoved(plan, still.threat);"));
+  // (THE OVERFIT AUDIT, 2026-12-06 — §2.4, the owner: 'millions of films … all realms of generations and requests': the threat's
+  //  room is guessed by a word-matcher grown on the nurse, hotel and radio stories — by default it is RECORD ONLY, the mismatch
+  //  logged and the plan neither asked again nor moved; ACTED_PLAN_ENDS_HELD=on holds it as before)
+  assert.ok(writer.slice(p, p + 200).includes("if (away && (process.env.ACTED_PLAN_ENDS_HELD || \"\").trim().toLowerCase() === \"on\") {"));
+  assert.ok(writer.includes("} else if (away) console.log(`[film] record only — plan ends in \"${away.last.slice(0, 60)}\", threat read as \"${(away.threat || away.words.join(\"; \")).slice(0, 60)}\"`);"));
   // at most two asks beyond the script, each said in the log
   assert.ok(writer.includes("let heldAsks = 0;") && writer.split("heldAsks++;").length - 1 === 2 && writer.includes("else if (heldAsks >= 2)"));
   assert.ok(writer.split("[film] held — ").length - 1 >= 8);

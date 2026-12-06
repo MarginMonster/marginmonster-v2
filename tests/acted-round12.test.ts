@@ -162,14 +162,24 @@ test("2 · ACTED_SOLO_INWARD: alone, one positive sentence — said low, to nobo
   // (the repair: said aloud, quiet but clear — never pulled toward a whisper; the lips close between the SENTENCES, a blink, a swallow)
   assert.equal(six, "VALENTINA is alone and says it aloud to nobody — quiet but clear, every word heard — the eyes on bed nine's sheets thrown back and empty, never to the camera, no hand held out to anybody. The brows stay drawn together, the lips close between the sentences — a blink, a swallow — and the corners of the mouth stay level.");
   for (const bad of ["smirk", "laugh", "gasp", "gaping", "scream", "grin"]) assert.ok(!six.includes(bad), bad);
-  // shot 8: its feeling allowed a smile ("half-amused") — in a horror film, alone, it does not
+  // shot 8: its feeling allowed a smile ("half-amused") — in a horror film, alone, it keeps it now (overfit audit §4.1: the
+  //  writer's smile is no longer ignored there)
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was played
+  //  inward, the smile tag ignored, "the eyes on the folded note, …". A line the writer let smile keeps its smile now: "".
+  //  The same words with the smile not allowed are still played inward.)
   const f8 = feelingOf({ feel: NINTH[7].feel });
   assert.equal(f8.smile, true);
-  assert.match(soloInward({ name: "VALENTINA", words: NINTH[7].visual, line: "What is this? Why would she leave something under here for anyone to find?", callers: ["JAMAL"], horror: true, smile: f8.smile, env: R12 }), /the eyes on the folded note,/);
+  assert.equal(soloInward({ name: "VALENTINA", words: NINTH[7].visual, line: "What is this? Why would she leave something under here for anyone to find?", callers: ["JAMAL"], horror: true, smile: f8.smile, env: R12 }), "");
+  assert.match(soloInward({ name: "VALENTINA", words: NINTH[7].visual, line: "What is this? Why would she leave something under here for anyone to find?", callers: ["JAMAL"], horror: true, smile: false, env: R12 }), /the eyes on the folded note,/);
   assert.equal(heldClip("VALENTINA", { ...f8, smile: false }, { noSmileSaid: true, inward: true }), "VALENTINA's face is UNDERPLAYED (unnerved): in the eyes and the set of the mouth — never blank.");
-  const fear = heldClip("VALENTINA", feelingOf({ feel: "shocked, trying to stay calm" }), { noSmileSaid: true, inward: true });
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'millions of films … all realms' —
+  //  overfit audit §4.2; it was "shocked, trying to stay calm" read as FEAR — "shocked" and "stunned" are out of AFRAID (a romance
+  //  stunned at a proposal was capped as a frightened face). The fear branch is held with a frightened word; "shocked" now reads
+  //  in the eyes and the set of the mouth.)
+  const fear = heldClip("VALENTINA", feelingOf({ feel: "scared, trying to stay calm" }), { noSmileSaid: true, inward: true });
   // (the repair: never "the breath held" beside a spoken line — the cue for the gasp)
-  assert.equal(fear, "VALENTINA's face is UNDERPLAYED (shocked, trying to stay calm): the eyes a little wider, the voice kept quiet and even — never blank.");
+  assert.equal(fear, "VALENTINA's face is UNDERPLAYED (scared, trying to stay calm): the eyes a little wider, the voice kept quiet and even — never blank.");
+  assert.equal(heldClip("VALENTINA", feelingOf({ feel: "shocked, trying to stay calm" }), { noSmileSaid: true, inward: true }), "VALENTINA's face is UNDERPLAYED (shocked, trying to stay calm): in the eyes and the set of the mouth — never blank.");
   // never a line CALLED to somebody (shot 9; the writer lab's "Etta? It's just me…" and "In here, hurry…"), nor one into a phone
   assert.equal(soloInward({ name: "VALENTINA", words: NINTH[8].visual, line: "Jamal, you need to come in here right now. Please, just come look at this.", callers: ["JAMAL"], horror: true }), "");
   assert.equal(soloInward({ name: "VALENTINA", words: "Valentina steps into room nine and finds bed nine empty.", line: "Etta? It's just me, I'm here for the two thirty round, you can come out now.", callers: ["JAMAL", "ETTA"], horror: true }), "");
@@ -267,11 +277,14 @@ test("4 · ACTED_OPEN_CALM: the opening hold's clip — the calm before, and one
   const n = openHoldNotes({ words: NINTH[0].visual, where: STATION, a: "VALENTINA", b: "JAMAL", face: scared });
   assert.equal(n.face, "Neither VALENTINA nor JAMAL smiles at any moment: nothing has happened yet — both are calm, quiet and tired.");
   // (the repair: the glance has somewhere to go — "along the place" let it go to the lens)
-  assert.equal(n.done, "One small, ordinary thing is done, as on any quiet night: VALENTINA lets out a slow, tired breath and rubs the back of the neck; JAMAL glances once off to one side, then back.");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.3; it was "VALENTINA lets out a
+  //  slow, tired breath and rubs the back of the neck" — the night-shift nurse's own gesture, on every night horror's opening hold)
+  assert.equal(n.done, "One small, ordinary thing is done, as on any quiet night: VALENTINA shifts their weight and breathes out slowly; JAMAL glances once off to one side, then back.");
   // (by day nothing is "tired" or "night": "Omar and Mei sit on the porch steps in the afternoon sun")
   const day = openHoldNotes({ words: "Omar and Mei sit on the porch steps in the afternoon sun.", a: "OMAR", b: "MEI", face: scared });
   assert.equal(day.face, "Neither VALENTINA nor JAMAL smiles at any moment: nothing has happened yet — both are calm and quiet.");
-  assert.equal(day.done, "One small, ordinary thing is done: OMAR lets out a slow breath and rubs the back of the neck; MEI glances once off to one side, then back.");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.3; it was "OMAR lets out a slow breath and rubs the back of the neck")
+  assert.equal(day.done, "One small, ordinary thing is done: OMAR shifts their weight and breathes out slowly; MEI glances once off to one side, then back.");
   // the place's own small sound, when its words name what makes it
   assert.match(openHoldNotes({ words: NINTH[0].visual, where: "a quiet hospital ward corridor at night, dim fluorescent lights", a: "VALENTINA", b: "JAMAL", face: scared }).done, /Under it, the place's own small sound: the faint hum of the lights overhead\.$/);
   // its own words do something, or are heard (the writer lab's live scripts): nothing added

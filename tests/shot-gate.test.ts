@@ -77,10 +77,13 @@ test("the record-only questions, word for word (GATE-CALIB SAME WOMAN; gate-cali
   assert.ok(!/["“”]/.test(GATE_REC_ASK.wear('the "woman"', "a “cardigan”")));
 });
 
-test("which questions may act — S0's final table: SMILE and IN BED gate, LENS and COUNT record; R-BED, R-REWIND and R-LENS may be drawn", () => {
+test("which questions may act — S0's final table: SMILE and IN BED record (overfit audit §2.5), LENS and COUNT record; R-BED, R-REWIND and R-LENS may be drawn", () => {
   // (RAISED ON PURPOSE — the shot gate, S3 applies S0's calibration, gate/final/CALIB-RESULTS.md. It was the provisional table:
   //  all four "gate", LENS over a shoulder "record", only R-BED drawn)
-  assert.deepEqual({ ...GATE_STATUS }, { smile: "gate", lens: "record", count: "record", bed: "gate" });
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'a patient back in bed is extremely
+  //  specific yo … millions of films … all realms' — overfit audit §2.5; it was smile: "gate", bed: "gate" — both tuned only on the
+  //  eleventh and twelfth nurse films. All four record now: read and logged, never a redraw or a retake.)
+  assert.deepEqual({ ...GATE_STATUS }, { smile: "record", lens: "record", count: "record", bed: "record" });
   assert.equal(LENS_OVER, "gate");
   assert.deepEqual({ ...GATE_REPAIR }, { bed: true, rewind: true, count: false, lens: true, smile: false });
   assert.deepEqual({ ...GATE_DECIDE }, { smile: 1, bed: 1, lens: 2, count: 2 });
@@ -147,7 +150,9 @@ test("what each twelfth shot may hold — the head-count from the sheet: 3 in ro
   assert.equal(factsAt(s, 2, "over", { lensOver: "record", status: { lens: "gate" } }).decide.lens, false);
   // every asked calibrated question may act
   for (const f of facts) for (const q of GATE_QS) if (q !== "lens" || f.kind !== "over") assert.equal(f.decide[q], f.ask[q] && GATE_STATUS[q] === "gate", `${f.i} ${q}`);
-  const allGate = KINDS.map((k, i) => factsAt(s, i, k, { status: { lens: "gate", count: "gate" }, lensOver: "record" }));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §2.5; it was
+  //  `status: { lens: "gate", count: "gate" }` — SMILE and IN BED gated by default then; they record now, so all four are asked here)
+  const allGate = KINDS.map((k, i) => factsAt(s, i, k, { status: { smile: "gate", lens: "gate", count: "gate", bed: "gate" }, lensOver: "record" }));
   for (const f of allGate) for (const q of GATE_QS) if (q !== "lens" || f.kind !== "over") assert.equal(f.decide[q], f.ask[q], `${f.i} ${q} (all four gating)`);
   // the twelfth film's room nine is a film of two: BOTH is asked of what stands in for its shots of the two
   assert.deepEqual(facts.map((f) => f.needBoth), KINDS.map((k) => ["chain", "place", "fresh", "return", "approved", "opened"].includes(k)));
@@ -262,8 +267,12 @@ test("the S1 review: a room opened without naming the patient — the board's pi
   // …the head-count still holds her where the board's picture showed her, at the start and the end of the unnamed shots
   assert.deepEqual([0, 1].map((i) => [factsAt(s, i, "chain").maxPeople, factsAt(s, i, "chain", { end: true }).maxPeople]), [[3, 3], [3, 3]]);
   // …and once the words empty her bed, IN BED is asked and acts (the board's stamp has no verdict there; the read decides)
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'a patient back in bed is extremely specific yo … millions of films … all realms'
+  //  — overfit audit §2.5; it was [true, true, 2]: IN BED acted by default. It is asked and RECORDED now; it acts only where its
+  //  status is set to "gate", pinned below.)
   const gone = factsAt(s, 5, "place");
-  assert.deepEqual([gone.ask.bed, gone.decide.bed, gone.maxPeople], [true, true, 2]);
+  assert.deepEqual([gone.ask.bed, gone.decide.bed, gone.maxPeople], [true, false, 2]);
+  assert.equal(factsAt(s, 5, "place", { status: { bed: "gate" } }).decide.bed, true);
   assert.equal(stateFault(board, momentAt(s, 5)), false);
   // the twelfth film names her in its first shot: seed12 (≡ seed01) is still STATE and SAME-SEED at shot 12
   const t = twelfth();
@@ -515,9 +524,15 @@ test("the repair asks, exactly — R-BED is round 15's place draw; R-REWIND is S
   assert.equal(repairAsk("bed", { people: two, figure: { who: FIG, look: LOOK }, horror: true }), returnStatePicture({ from: "place", bed: true, sides: [{ name: "JAMAL", side: "left" }, { name: "VALENTINA", side: "right" }], gone: "the elderly woman in the hospital gown", horror: true }));
   assert.equal(repairAsk("bed", { people: two, figure: { who: FIG, look: "" } }), "", "a figure with no look is never taken out");
   assert.equal(repairAsk("rewind", { people: [{ ...two[0], wear: "navy scrubs" }, two[1]], kept: "The door stands open." }), holdFacesAsk({ a: "JAMAL", b: "VALENTINA", sides: [{ name: "JAMAL", side: "left" }, { name: "VALENTINA", side: "right" }], wears: { a: "navy scrubs", b: null }, kept: "The door stands open." }));
+  // (the overfit audit, 2026-12-06 — §3.10: the film's `horror` reaches holdFacesAsk — "Nobody smiles." a horror film's only)
+  assert.equal(repairAsk("rewind", { people: [{ ...two[0], wear: "navy scrubs" }, two[1]], kept: "The door stands open.", horror: true }), holdFacesAsk({ a: "JAMAL", b: "VALENTINA", sides: [{ name: "JAMAL", side: "left" }, { name: "VALENTINA", side: "right" }], wears: { a: "navy scrubs", b: null }, kept: "The door stands open.", horror: true }));
+  assert.ok(repairAsk("rewind", { people: two, horror: true }).includes("Nobody smiles.") && !repairAsk("rewind", { people: two }).includes("Nobody smiles."));
   assert.equal(repairAsk("rewind", { people: [two[0]] }), "");
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "a patient back in bed is extremely specific yo" — overfit audit §4.6; it was "…the
+  //  elderly woman in the hospital gown lying in the bed." — said of a kept figure standing in a corner too; "exactly as they are …
+  //  pose" keeps a lying one lying)
   assert.equal(repairAsk("count", { people: two, figure: { who: FIG, look: LOOK }, keepFigure: true }),
-    "Edit this picture. Change ONLY this: the only people in it are JAMAL (a man in navy scrubs), VALENTINA (a woman in lavender scrubs) and the elderly woman in the hospital gown lying in the bed. Remove every other person — however small, far off, half hidden, in a doorway or seen only in part — and fill where they were with what is behind them: the same wall, floor, doorway or window. Keep JAMAL, VALENTINA and the elderly woman in the hospital gown exactly as they are: the same faces, hair, clothes, pose and place in the frame. Keep the camera, the framing and the light. Add nothing.");
+    "Edit this picture. Change ONLY this: the only people in it are JAMAL (a man in navy scrubs), VALENTINA (a woman in lavender scrubs) and the elderly woman in the hospital gown. Remove every other person — however small, far off, half hidden, in a doorway or seen only in part — and fill where they were with what is behind them: the same wall, floor, doorway or window. Keep JAMAL, VALENTINA and the elderly woman in the hospital gown exactly as they are: the same faces, hair, clothes, pose and place in the frame. Keep the camera, the framing and the light. Add nothing.");
   assert.ok(repairAsk("count", { people: [...two, { name: "OMAR" }] }).includes("the only people in it are JAMAL (a man in navy scrubs), VALENTINA (a woman in lavender scrubs) and OMAR."));
   assert.equal(repairAsk("lens", { people: two }), "Edit this picture. Change ONLY this: nobody in it looks at the camera. JAMAL looks at VALENTINA; VALENTINA looks at JAMAL. Keep each of them exactly the same person: the same face, hair, clothes and pose. Keep everything else exactly: the framing, the room and the light. Add nothing.");
   assert.equal(repairAsk("lens", { people: [two[1]], single: true }), "Edit this picture. Change ONLY this: nobody in it looks at the camera. VALENTINA's eyes are on something off to one side, out of the picture, the face turned a little away from us. Keep each of them exactly the same person: the same face, hair, clothes and pose. Keep everything else exactly: the framing, the room and the light. Add nothing.");

@@ -98,7 +98,13 @@ export function breathWhy(o: { held?: boolean; on?: boolean; two?: boolean; gate
 }
 /** How a clip is trimmed: `chained` — seeded from the clip before it; `last` — the film's last shot; `tailKeep` / `leadPad` — a
  *  held line's own (ROUND 14: TAIL_KEEP_HELD, LEAD_PAD_HELD), unset: TAIL_KEEP and LEAD_PAD, as before. */
-export type TrimHow = { chained: boolean; last?: boolean; tailKeep?: number; leadPad?: number };
+export type TrimHow = { chained: boolean; last?: boolean; tailKeep?: number; leadPad?: number; /** the quiet was read off the HEARD words (planFromWords): the dead tail's guard is TAIL_GUARD_HEARD (the overfit audit, §4.4). Unset: TAIL_GUARD, as before */ heard?: boolean };
+/** The dead tail is cut only when the last quiet starts this long after the lead-in… */
+export const TAIL_GUARD = 1.0;
+/** …or, where the line's own words were heard, this long (THE OVERFIT AUDIT, 2026-12-06 — §4.4, the owner: "millions of films made
+ *  with all realms of generations and requests": a comedy's "I know." or an action film's "Go!" — heard, done by 0.9 s — never
+ *  passed the second's guard, and the take kept ~3 s of the actor standing there silent. Heard words say where the line ends.) */
+export const TAIL_GUARD_HEARD = 0.4;
 
 export type TrimPlan = {
   /** Drop everything before this point (0 = keep the start). Only for a clip that opens on a new picture. */
@@ -137,11 +143,12 @@ export function planClipTrim(runs: SilenceRun[], dur: number, opts: TrimHow): Tr
   const last = runs[runs.length - 1];
   const reachesEnd = last.end === null || last.end >= dur - 0.15;
   let endAt = dur;
-  if (reachesEnd && last.start > guardLead + 1.0 && last.start < dur - 0.3) endAt = Math.min(dur, last.start + tailKeep);
+  const tailGuard = opts.heard ? TAIL_GUARD_HEARD : TAIL_GUARD; // (the overfit audit, §4.4 — heard words: 0.4 s)
+  if (reachesEnd && last.start > guardLead + tailGuard && last.start < dur - 0.3) endAt = Math.min(dur, last.start + tailKeep);
   // The film's last shot: however much quiet the take has after its line, make it up to a full beat.
   let holdEnd = 0;
   if (opts.last) {
-    const quiet = reachesEnd && last.start > guardLead + 1.0 ? Math.max(0, endAt - last.start) : 0;
+    const quiet = reachesEnd && last.start > guardLead + tailGuard ? Math.max(0, endAt - last.start) : 0;
     const need = Math.min(END_HOLD_MAX, TAIL_KEEP_LAST - quiet);
     if (need > 0.15) holdEnd = need;
   }
@@ -203,7 +210,8 @@ export const QUIET_CONFIRM = 0.6;
  *  trims on silence alone, as before). `measured` = silencedetect runs of the same clip. */
 export function planFromWords(words: TimedWord[], measured: SilenceRun[], dur: number, opts: TrimHow): TrimPlan | null {
   if (words.length < 2) return null;
-  const plan = planClipTrim(silencesFromWords(words, dur), dur, opts);
+  // (…read off the heard words: the tail's guard is TAIL_GUARD_HEARD — the overfit audit, §4.4)
+  const plan = planClipTrim(silencesFromWords(words, dur), dur, { ...opts, heard: true });
   const head = plan.retime ? plan.retime.leadEnd : plan.cutHead;
   if (head > 0.15 && quietShare(measured, 0, head, dur) < QUIET_CONFIRM) return null;
   if (plan.endAt < dur - 0.2 && quietShare(measured, plan.endAt, dur, dur) < QUIET_CONFIRM) return null;

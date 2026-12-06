@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { takeLookNext } from "../app/lib/acted-picture.ts";
 import { clearAir } from "../app/lib/acted-staging.ts";
-import { CLOSED_BACK, CLOSED_BACK_BEHIND, closedBackFor } from "../app/lib/acted-grammar.ts";
+import { CLOSED_BACK, CLOSED_BACK_BEHIND, CLOSED_BACK_CORRIDOR, CLOSED_BACK_CORRIDOR_ACROSS, CLOSED_BACK_WALK, closedBackFor, closedBackWalk } from "../app/lib/acted-grammar.ts";
 import { laneMinutes, renderMinutes } from "../app/lib/film-length.ts";
 import { GATE_REPAIR, GATE_STATUS, LENS_OVER, NOOP_END_SSIM, REWIND_MARGIN, FREEZE_TOTAL, SAME_SEED_SSIM, shotGateMode } from "../app/lib/shot-gate.ts";
 import { makeShotGate, type ShotGateDeps } from "../app/lib/shot-gate.server.ts";
@@ -241,21 +241,42 @@ test("SHOT_GATE: on unless off; record reads; off — every block guarded, and t
 /* ═════ THE BOARD: CLOSED_BACK (ACTED_CLOSED_BACK) ═════ */
 
 test("CLOSED_BACK · said with the place's notes where airSaid is set — the notes line itself as pinned; ACTED_CLOSED_BACK=off: clearAir's words alone, byte for byte", () => {
-  const line = "    const airSaid = [clearAir(where, action, opts.topic), closedBackFor(where, process.env, { scene: action || \"\", others: thingIn })].filter(Boolean).join(\" \");\n";
-  assert.equal(count(ENG, line), 1);
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.2; it was
+  //  `closedBackFor(where, process.env, { scene: action || "", others: thingIn })` in every genre and every staging — the twelfth
+  //  nurse film's corridor strangers read as ghosts, but a café or an office came out empty and a hallway walk-and-talk
+  //  contradicted its own walking staging. Now a horror film's only, and never where the place was dealt "walk".)
+  // (RAISED ON PURPOSE AGAIN — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §3.2, its review; it was
+  //  `tmpl.key === "horror" && stagingAt.get(locKey) !== "walk" ? closedBackFor(…) : ""` on the one airSaid line — a horror walk
+  //  lost "nobody else" too, the very picture of the twelfth film's walker behind shot 6. Now a horror walk keeps "nobody
+  //  else" only (closedBackWalk); the wall half stays off a walk.)
+  const back = "    const backSaid = tmpl.key === \"horror\" ? closedBackFor(where, process.env, { scene: action || \"\", others: thingIn }) : \"\";\n";
+  const line = "    const airSaid = [clearAir(where, action, opts.topic), stagingAt.get(locKey) === \"walk\" ? closedBackWalk(backSaid) : backSaid].filter(Boolean).join(\" \");\n";
+  assert.equal(count(ENG, back + line), 1);
+  assert.ok(ENG.includes("import { closedBackWalk } from \"./acted-grammar\";\n"));
   assert.ok(ENG.includes("placeMoment({ head: [idSay, factsSaid, postureShort(posture, anchorOn), sceneParts.whoElse, clockSaid], scene: sceneParts.scene, notes: [madeOf, airSaid, hairSaid], budget: staging ? MOMENT_STAGED : MOMENT_CLOSE })"), "the notes line, as pinned");
   assert.ok(ENG.includes("action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(\" \") || undefined;"), "the place's own words, as pinned");
-  // evaluated from its own source: off — exactly what it was; on — the closed background after it
+  // evaluated from its own source: off — exactly what it was; on — the closed background after it (a horror film, not a walk)
+  const backExpr = /const backSaid = (.*);\n$/.exec(back)![1];
   const expr = /const airSaid = (.*);\n$/.exec(line)![1];
-  const airSaid = (where: string, action: string | undefined, env: Record<string, string>, thingIn?: boolean): string =>
-    new Function("clearAir", "closedBackFor", "where", "action", "opts", "thingIn", "process", `return ${expr};`)(clearAir, closedBackFor, where, action, { topic: "a hospital at night" }, thingIn, { env });
+  const airSaid = (where: string, action: string | undefined, env: Record<string, string>, thingIn?: boolean, key = "horror", staging: string | null = null): string =>
+    new Function("clearAir", "closedBackFor", "closedBackWalk", "where", "action", "opts", "thingIn", "process", "tmpl", "stagingAt", "locKey", `const backSaid = ${backExpr}; return ${expr};`)(clearAir, closedBackFor, closedBackWalk, where, action, { topic: "a hospital at night" }, thingIn, { env }, { key }, new Map([["here", staging]]), "here");
   for (const s of [...TWELFTH, ...ELEVENTH]) for (const action of [s.visual || "", undefined, `${s.visual} (Who else is in it, as the story describes them: a night porter.)`]) {
     const where = s.where || "";
     assert.equal(airSaid(where, action, { ACTED_CLOSED_BACK: "off" }), clearAir(where, action, "a hospital at night"), `${where} | ${action}`);
     const on = airSaid(where, action, {});
     const back = closedBackFor(where, {}, { scene: action || "", others: undefined });
     assert.equal(on, [clearAir(where, action, "a hospital at night"), back].filter(Boolean).join(" "));
+    // (§3.2 — any other genre: clearAir's words alone, a walk too; a horror place dealt "walk": "nobody else" only, where the
+    //  closed background would have said it)
+    for (const key of ["comedy", "romance", "drama", "thriller"]) for (const st of [null, "walk"]) assert.equal(airSaid(where, action, {}, undefined, key, st), clearAir(where, action, "a hospital at night"), `${key}: ${where} | ${action}`);
+    const walk = airSaid(where, action, {}, undefined, "horror", "walk");
+    assert.equal(walk, [clearAir(where, action, "a hospital at night"), back === CLOSED_BACK || back === CLOSED_BACK_CORRIDOR ? CLOSED_BACK_WALK : ""].filter(Boolean).join(" "), `walk: ${where} | ${action}`);
+    assert.ok(!walk.includes(CLOSED_BACK_BEHIND) && !walk.includes(CLOSED_BACK_CORRIDOR_ACROSS), "a walk is never told the wall");
   }
+  // the twelfth film's shot 6 — "Valentina and Jamal walk together down the corridor", dealt "walk": nobody else, still
+  const six = airSaid("the corridor outside room nine", "Valentina and Jamal walk together down the corridor.", {}, undefined, "horror", "walk");
+  assert.ok(six.includes(CLOSED_BACK_WALK) && /nobody else is anywhere/i.test(six), six);
+  assert.ok(!airSaid("the corridor outside room nine", "Valentina and Jamal walk together down the corridor.", {}, undefined, "comedy", "walk").includes(CLOSED_BACK_WALK));
   // the twelfth film's room nine keeps its patient: the wall, never "nobody else"
   const room = airSaid(TWELFTH[0].where || "", `${TWELFTH[0].visual} (Who else is in it, as the story describes them: THE OLD PATIENT IN BED NINE.)`, {});
   assert.ok(room.endsWith(CLOSED_BACK_BEHIND) && !room.includes(CLOSED_BACK));
@@ -270,8 +291,11 @@ test("the render minutes a gated film is said to take: 3 + 4.0 a shot to 8 + 8.7
   assert.deepEqual(renderMinutes("narrated", 6), [4, 6], "a told story, as it was");
 });
 
-test("S0's final calibration, applied: SMILE and IN BED gate, LENS and COUNT record; R-BED, R-REWIND, R-LENS drawn; the free checks' lines confirmed", () => {
-  assert.deepEqual({ ...GATE_STATUS }, { smile: "gate", lens: "record", count: "record", bed: "gate" });
+test("S0's final calibration, applied: SMILE and IN BED record (overfit audit §2.5), LENS and COUNT record; R-BED, R-REWIND, R-LENS drawn; the free checks' lines confirmed", () => {
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' / 'a patient back in bed is extremely
+  //  specific yo … millions of films … all realms' — overfit audit §2.5; it was smile: "gate", bed: "gate" — both tuned only on the
+  //  eleventh and twelfth nurse films. Every question now records; nothing is redrawn or retaken for them even with SHOT_GATE=on.)
+  assert.deepEqual({ ...GATE_STATUS }, { smile: "record", lens: "record", count: "record", bed: "record" });
   assert.equal(LENS_OVER, "gate");
   assert.deepEqual({ ...GATE_REPAIR }, { bed: true, rewind: true, count: false, lens: true, smile: false });
   assert.deepEqual([REWIND_MARGIN, FREEZE_TOTAL, SAME_SEED_SSIM, NOOP_END_SSIM], [0.15, 2.5, 0.98, null]);

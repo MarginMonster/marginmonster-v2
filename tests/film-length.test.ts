@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import {
   FILM_TOKENS_PER_SECOND, MAX_FILM_SECONDS, SHOT_SECONDS, WRITE_AT_ONCE, clampShots, clockLabel, filmPlaces, laneMinutes, lengthStops, maxShots, minShots, partBrief, planBrief, planSchema,
   priceWay, renderMinutes, scriptParts, secondsFor, takePlan, tokensFor, turnPart, type FilmWay,
+  ONE_PLACE_KEPT,
 } from "../app/lib/film-length.ts";
 import { TYPICAL_SHOT_SECONDS, clipSecondsFor, estimateSpeakSeconds } from "../app/lib/speech-meter.ts";
 import { MOTION_USD_PER_SECOND, motionSeconds, storyTypicalSeconds } from "../app/lib/story-motion.ts";
@@ -316,7 +317,9 @@ test("what the planner is asked: its scenes counted, a turn in the middle, place
   const nine = planBrief("acted", { sizes: scriptParts("acted", 52), ending: "on what the two SEE" });
   assert.ok(nine.includes("about 5:00, in 9 SCENES"));
   assert.ok(nine.includes("5 or 6 spoken lines long"));
-  assert.ok(nine.includes("the 5 PLACES this film is set in"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was "the 5 PLACES": a
+  //  long elevator comedy could not stay in its elevator. At most 5 — and the idea that keeps them in ONE place keeps them there.)
+  assert.ok(nine.includes("at most 5 PLACES this film is set in") && nine.includes(ONE_PLACE_KEPT));
   assert.ok(nine.includes("They are the IDEA's own: a film the idea sets in one house has its places IN that house"), "five places never take a story out of where its idea put it");
   assert.ok(nine.includes("\"parts\" — EXACTLY 9 entries"));
   assert.ok(nine.includes("Scene 5 is THE TURN"));
@@ -325,8 +328,9 @@ test("what the planner is asked: its scenes counted, a turn in the middle, place
   assert.ok(nine.includes("You do not write the lines now"));
   // two scenes: a place each, and no turn to name
   const two = planBrief("acted", { sizes: scriptParts("acted", 8) });
-  assert.ok(two.includes("in 2 SCENES") && two.includes("4 spoken lines long") && two.includes("the 2 PLACES"));
-  assert.ok(two.includes("Each scene is in a place of its own.") && !two.includes("THE TURN"));
+  // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.4; it was "the 2 PLACES")
+  assert.ok(two.includes("in 2 SCENES") && two.includes("4 spoken lines long") && two.includes("at most 2 PLACES"));
+  assert.ok(two.includes(`Each scene is in a place of its own. ${ONE_PLACE_KEPT}`) && !two.includes("THE TURN"));
   assert.ok(two.includes("The LAST scene ends the film the way its kind of story ends"));
   // a told story: pictures and parts, the engine's own words for its places, the same few characters
   const told = planBrief("narrated", { sizes: scriptParts("narrated", 32), ending: "and says the lesson in one clear closing line", placesAsk: "the ONE or TWO places this story keeps coming back to" });
