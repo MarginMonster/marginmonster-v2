@@ -469,15 +469,18 @@ test("a long film says so in the Generate area: past twenty minutes, one calm li
   // RUN: who sees it
   const about = (way: "acted" | "narrated", n: number, o?: { moves?: boolean; per?: number; veo?: boolean }) => { const [lo, hi] = storyMinutes(way, n, o); return (lo + hi) / 2; };
   assert.deepEqual(storyMinutes("acted", 4), renderMinutes("acted", 4));
-  // (the acted minutes measured again 2026-12-02 — film-length.ts → renderMinutes: 3 + 3.5 a shot to 8 + 6.2 a shot)
+  // (the acted minutes measured again 2026-12-02 — film-length.ts → renderMinutes: 3 + 3.5 a shot to 8 + 6.2 a shot; RAISED ON
+  //  PURPOSE for the shot gate, 2026-12-05, the twelfth film "The Pillow's Secret": every still, end frame and take of a gated film
+  //  is read and retaken where one fails — 3 + 4.0 a shot to 8 + 8.7 a shot. It was "25 min", "40 min", "4 h 20 min" and Veo's
+  //  [185, 330] × 8/7.)
   assert.ok(about("acted", 2) <= 20, "a two-shot acted film: no line");
-  assert.ok(about("acted", 2) <= 20 && about("acted", 3) > 20, "from three shots it is said — four shots are about twenty-five minutes");
-  assert.equal(waitSaid(about("acted", 4), enT), "25 min");
-  assert.equal(waitSaid(about("acted", 7), enT), "40 min");
-  assert.equal(waitSaid(about("acted", 52), enT), "4 h 20 min");
+  assert.ok(about("acted", 2) <= 20 && about("acted", 3) > 20, "from three shots it is said — four shots are about thirty minutes");
+  assert.equal(waitSaid(about("acted", 4), enT), "30 min");
+  assert.equal(waitSaid(about("acted", 7), enT), "50 min");
+  assert.equal(waitSaid(about("acted", 52), enT), "5 h 35 min");
   assert.ok(about("narrated", maxShots("narrated")) <= 20, "a told story, even five minutes of it, is under twenty");
   // (Veo, never timed, kept the seventh slower the page has always said)
-  assert.deepEqual(storyMinutes("acted", 52, { veo: true }), [Math.round((185 * 8) / 7), Math.round((330 * 8) / 7)]);
+  assert.deepEqual(storyMinutes("acted", 52, { veo: true }), [Math.round((211 * 8) / 7), Math.round((460 * 8) / 7)]);
   assert.deepEqual(storyMinutes("narrated", 6, { veo: true }), renderMinutes("narrated", 6));
   // said as people say it, to the nearest five minutes
   assert.equal(waitSaid(44, enT), "45 min");

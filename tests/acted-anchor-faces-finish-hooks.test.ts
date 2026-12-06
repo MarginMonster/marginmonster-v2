@@ -31,7 +31,10 @@ test("H3 / H3b · FILM_CUT_GUARD — a take's own cut near an end, after the tri
   //  third take is trimmed and guarded as the other two are — `guardTakeCut(trimmedFirm, { …, skip: cartoon || sing })`, with no
   //  onHeadCut, as the sighting's second take has none. Both were 2. tests/acted-round14-take-look.test.ts pins the new lines.)
   assert.equal(once("guardTakeCut("), 3);
-  assert.equal(once("skip: cartoon || sing"), 3);
+  // (RAISED ON PURPOSE — the shot gate, 2026-12-05: G3's one retake is guarded as the take is, through the gate's own pipeline —
+  //  its guard options, built by the shot from ITS prompt, say `skip: cartoon || sing` once more; guardTakeCut itself is called
+  //  inside shot-gate.server.ts, so its count stays 3. It was 3.)
+  assert.equal(once("skip: cartoon || sing"), 4);
   // the guarded take is what the rest of the shot is made from — its voice and its last frame
   const g = eng.indexOf("const dry = await guardTakeCut(trimmed,");
   assert.ok(g > 0 && eng.indexOf("extractLastFrame(", g) > g);

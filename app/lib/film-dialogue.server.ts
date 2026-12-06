@@ -266,6 +266,20 @@ import { arrivesIn } from "./acted-grammar";
 // showing both — the take cut there; only then the same instant drawn again, both faces turned in (acted-picture.ts →
 // holdHandOnOn, holdBackTimes, holdBackWhyNot, holdPresentAsk, holdPresentRead, holdFacesAsk, holdHandedOn, holdSaid — ACTED_HOLD_HANDON).
 import { HOLD_LAST_AT, holdBackTimes, holdBackWhyNot, holdFacesAsk, holdHandOnOn, holdHandedOn, holdPresentAsk, holdPresentRead, holdSaid } from "./acted-picture";
+// THE SHOT GATE (the twelfth film, "The Pillow's Secret", 2026-12-05: its shot 12 opened on the board's room-nine picture with the
+// patient back in the bed VALENTINA had found empty, shot 2 opened back at the door shot 1 walked away from, shot 5 stood frozen,
+// strangers walked through 6 and 9, and 3, 4, 7 and 10 grinned — nothing held a still, an end frame or a take against what the shot
+// was ALLOWED to show). Every start still (G1), end frame (G2) and finished take (G3) is now held against the film's continuity
+// sheet, and the take the film keeps is audited (G4) (shot-gate.server.ts → makeShotGate; shot-gate.ts → shotGateMode, stillKindOf —
+// SHOT_GATE: on unless "off"; "record": read and recorded, nothing changed). The gate owns the retakes when it is on: the take look's
+// own retake is read and recorded only (takeLookNextOf, shadowed in the shot as takeLookNext). Off: nothing of it runs.
+import { makeShotGate, type ShotGateDeps } from "./shot-gate.server";
+import { shotGateMode, stillKindOf } from "./shot-gate";
+import { takeLookNext as takeLookNextOf } from "./acted-picture";
+// (…and the board's place picture has a CLOSED BACKGROUND — the same film: all four of its strangers stood in a corridor or a
+//  doorway running away behind the two, none of the shots framed against a wall had one: acted-grammar.ts → closedBackFor,
+//  ACTED_CLOSED_BACK — said with the place's notes where `airSaid` is set)
+import { closedBackFor } from "./acted-grammar";
 // ROUND 15 · S6 — HORROR LINES WITH SILENCE IN THEM (the twelfth film, "The Pillow's Secret", 2026-12-05: every line said at 4.2–4.7
 // words a second, and shot 12's "barely a whisper, dread rising" spoken in full voice). A horror line on Kling 3 is told to begin
 // right away and say it LOW and SLOW — or to WHISPER it, where its writer's tone says so — with a silent breath between its
@@ -1947,7 +1961,10 @@ export async function generateTestMovie(opts: {
     if (clockSaid) console.log(`[testmovie] "${locKey.slice(0, 40)}" — its picture is told its clock: ${clockSaid.slice(0, 200)}`);
     // (FACTS FIRST — acted-picture.ts → placeMoment: the scene's own words, and each note said after them, kept apart)
     const sceneSaid = action || "";
-    const airSaid = clearAir(where, action, opts.topic);
+    // (THE SHOT GATE · CLOSED_BACK — the twelfth film's four strangers all stood in a corridor or a doorway running away behind the
+    //  two: the place's picture is told a near wall, a window or a shut door behind them, a corridor framed across — never "nobody
+    //  else" where its words put somebody there; none in the open air. ACTED_CLOSED_BACK=off: clearAir's words alone, as before)
+    const airSaid = [clearAir(where, action, opts.topic), closedBackFor(where, process.env, { scene: action || "", others: thingIn })].filter(Boolean).join(" ");
     // (what the story's things are made of is said beside the place's picture too: madeOf — and, in a photographed
     //  film, that the air is clear unless the story's own words name smoke, steam or fog: clearAir)
     action = [action, madeOf, clearAir(where, action, opts.topic)].filter(Boolean).join(" ") || undefined;
@@ -3710,6 +3727,55 @@ export async function generateTestMovie(opts: {
     await ckpt({ seedsAt: undefined });
     return "";
   }
+  // THE SHOT GATE · G0 — ONE GATE A FILM (shot-gate.server.ts → makeShotGate). The twelfth film, "The Pillow's Secret" (2026-12-05),
+  // shipped the patient back in an empty bed, time running backwards, a frozen tableau, strangers and grins: nothing held a picture
+  // against what its shot was ALLOWED to show. Its continuity sheet is made here, once, from the engine's own readers (shot-sheet.ts →
+  // sheetOf: the places as locKeyAt has them, the film's figure — its name, its look, and whether a shot's words put IT in view, as
+  // round 15's return state reads it — the cast, the two of each place); each place's picture is read at its first still. Its one
+  // "change only this" edit is the engine's own ladder, as a change of a place is drawn (nano-banana-pro, then Seedream 4.5,
+  // persisted, its bars taken off, looked at for clothes). A sung film is cut to its song: the gate is off for it. A drawn film is
+  // read and recorded only — nothing was calibrated on a drawing. SHOT_GATE=off: nothing is built, and the gate touches nothing;
+  // anything that throws while it is set up leaves the film as it was.
+  const gateOff: ShotGateDeps = { mode: "off", sheet: { scenes: [] } };
+  const gate = await makeShotGate(((): ShotGateDeps => {
+    if (shotGateMode() === "off" || sing) return gateOff;
+    try {
+      // (the film's people — never its thing: peopleNames, as every list of names the staging reads is)
+      const gateNames = [...allSpeakers, ...peopleNames].filter((n, k, all) => !!n && all.findIndex((m) => nameTok(m) === nameTok(n)) === k);
+      return {
+        jobId, n: treatment.scenes.length, ...(cartoon ? { mode: "record" as const } : {}),
+        sheet: {
+          scenes: treatment.scenes, placeAt: treatment.scenes.map((_, k) => locKeyAt(k)), topic: opts.topic,
+          figure: returnFigure ? { who: returnFigure, look: returnLook } : null,
+          names: [...allSpeakers, ...peopleNames], namesAt: pairMode ? treatment.scenes.map((_, k) => pairAt(k) ?? null) : undefined,
+          cast: thingCast, castNames: gateNames,
+          inView: (v: string) => { const f = figureIn(v, { speakers: allSpeakers, cast: thingCast, names: peopleNames }); return !!f && isTheThing(f.entry, f.who); },
+          masterAt: Object.fromEntries(locOrder.map((k) => [k, masterSceneAt(locFirst.get(k) ?? 0)])),
+          restraint: grammar.restraint, photographed: !drawn && !cartoon, twoHander: isTwoHander, creature: castHasCreature,
+          looks: Object.fromEntries(gateNames.map((n) => [n, castLooks[nameKey(n)] || ""])),
+          wear: Object.fromEntries(gateNames.filter((n) => !!wornBy[nameKey(n)]).map((n) => [n, wornBy[nameKey(n)]])),
+        },
+        keptOnJob, ckpt, lookNote, shotLooks, whoSeen, faceFor, bibleFor, abs, onDisk, localOf, dir: RENDERS(),
+        draw: async (gateAsk: string, images: string[]) => {
+          let pic = "";
+          for (const [model, input] of [
+            ["google/nano-banana-pro", { prompt: gateAsk, image_input: images, aspect_ratio: aspect, output_format: "jpg", resolution: "2K" }],
+            ["bytedance/seedream-4.5", { prompt: fitStoryPrompt(gateAsk), image_input: images, aspect_ratio: aspect, size: "2K", max_images: 1 }],
+          ] as Array<[string, Record<string, unknown>]>) {
+            if (!gateAsk || pic) break;
+            try {
+              const got = await removeLetterbox(await persistRemote(await repRun(model, input, 180_000), "jpg"));
+              pic = got ? (await clothedOrDropped(got, aspect)) || "" : "";
+            } catch (e) { console.error(`[testmovie] GATE — its one "change only this" edit on ${model} did not come: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+          }
+          return pic || null;
+        },
+      };
+    } catch (e) {
+      console.error(`[testmovie] GATE — it could not be set up, so the film is made as it was: ${e instanceof Error ? e.message.slice(0, 160) : e}`);
+      return gateOff;
+    }
+  })());
   for (let i = clips.length; i < treatment.scenes.length; i++) {
     const scene = treatment.scenes[i];
     // (TWO TO A PLACE: the two of THIS shot's place — above)
@@ -4987,6 +5053,21 @@ export async function generateTestMovie(opts: {
         console.log(`[testmovie] shot ${i + 1}: its start frame has NOT both of the two (${speaker}'s line would play over a picture without them) — it starts from ${fell} instead, a straight cut`);
       }
     }
+    // THE SHOT GATE · G1 — THE START STILL (shot-gate.server.ts → still). Every path a start still comes by ends above, so this is the
+    // one place every still passes: the twelfth film's shot 12 started on the board's picture of room nine, the patient lying in
+    // the bed shot 10 had found empty (seed12 is seed01, byte for byte), and shot 2 on a picture from BEFORE shot 1's take. The
+    // still is held against the sheet — its moment stamp, the same picture as another moment's, the previous take's start rather
+    // than its end, and the calibrated questions — and a fault is fixed with a picture the engine already has (each one put through
+    // the WHOLE check, BOTH for a shot of the two), else ONE "change only this" edit, else FLAGGED. What it starts on instead is a
+    // straight cut, and every word and picture below is built from it. Off: nothing here runs.
+    const gateKind = gate.mode === "off" ? null : stillKindOf({ approved: !!approvedFrames[i], opened, revealed, sighted, beat: beatOn ? beat : null, single, over: overShoulder, solo: runSolo || !!soloName, returned: !!returnSeed && seedAbs === abs(returnSeed), chained: !!prevFrameUrl && seedAbs === abs(prevFrameUrl), place: !!master?.url && seedAbs === abs(master.url) });
+    const gateStill = !gateKind ? null : await gate.still({
+      i, kind: gateKind, seed: seedAbs, names: [spkA, spkB], spoken: !silent && !!speaker, master: master?.url, lastFrame: lastClipFrame,
+      alts: { lastClipFrame, placeLeft: placeLeft(i), returnPicAt: returnPicAt(i), shownAt: shownAt(i), master: master?.url },
+      earlier: shotSeeds, stillRead: shotLooks[i]?.still, prevClip: i > 0 ? clips[i - 1] : null,
+      sides: Object.fromEntries([spkA, spkB].filter((n): n is string => !!n).map((n) => [n, sideFor(n)])), kept: stateNow(placeBefore) || null,
+    });
+    if (gateStill && gateStill.seed && gateStill.seed !== seedAbs) { seedAbs = gateStill.seed; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i); }
     const heldShown = heldFig ? ((await whoSeen(seedAbs, heldAsk))?.figure ?? null) : null;
     // (…and ROUND 12's repair: a sighting that could not be seen at a glance twice is not used, and its one is left out of the
     //  clip's words the same way — sightUnseen; unset: as before)
@@ -5085,6 +5166,25 @@ export async function generateTestMovie(opts: {
         }
         if (pic) { endImage = abs(pic); deedLine = deedEndLine(deed.words); console.log(`[testmovie] shot ${i + 1}: it ends on its deed done (${deed.by}) — ${deed.words.slice(0, 140)}`); }
         else console.error(`[testmovie] shot ${i + 1}: the picture of its deed did not come — the shot is made as it always was`);
+      }
+    }
+    // THE SHOT GATE · G2 — THE END FRAME (shot-gate.server.ts → end). The take morphs toward its end frame: the twelfth film's monitor
+    // popped in, and a deed's picture brought shot 6 a stranger's arm and a second clock. An end frame with a gating fault is dropped
+    // (free: the take ends where the engine takes it, and its "by the end" words go with a deed's); a CHANGE of the place (a door shut)
+    // is drawn once more first, through the gate's own ladder — dropped only if that fails too, and then the change is lost for the
+    // shots after it (shownAt forgets it), which the gate says. Off: nothing here runs.
+    if (gate.mode !== "off" && endImage) {
+      const gateChange = !deedLine && !!changes[i]?.url && abs(changes[i].url) === endImage;
+      const gateEnd = await gate.end({
+        i, end: endImage, seed: seedAbs, change: gateChange, deed: !!deedLine, words: gateChange ? changes[i].words : deedLine || null,
+        redraw: gateChange && placeChange ? { ask: changePicture({ change: placeChange, sides: [spkA, spkB].filter((n): n is string => !!n).map((n) => ({ name: n, side: sideFor(n) })), kept: stateNow(stateApart(placeBefore, placeChange)), outdoors }), images: [seedAbs] } : null,
+      });
+      if (!gateEnd.ok) {
+        if (gateChange) { delete changes[i]; await ckpt({ ckChanges: JSON.stringify(changes) }); }
+        endImage = undefined; deedLine = "";
+      } else if (gateEnd.redrawn && gateEnd.end && gateEnd.end !== endImage) {
+        endImage = gateEnd.end;
+        if (gateChange) { changes[i] = { ...changes[i], url: gateEnd.end }; await ckpt({ ckChanges: JSON.stringify(changes) }); }
       }
     }
     // Does this shot CONTINUE the last one (seeded from its final frame)? Then its opening frames are
@@ -5526,6 +5626,24 @@ export async function generateTestMovie(opts: {
     // (…and never on a shot nobody speaks in: it has no line to lay a voice over.)
     const soloVoice = turnB || silent ? null : characterVoice(castActors.find((c) => fnm(c.name) === fnm(speaker))?.voiceId);
     const outPath = soloVoice?.acting.chain ? await chainClipVoice(dry, soloVoice.acting.chain) : dry;
+    // THE SHOT GATE · G3 — THE TAKE (shot-gate.server.ts → take). The twelfth film's takes grinned (shots 3, 4, 7 and 10 — shot 3's
+    // for 0.2 s), looked into the lens (10), let a stranger walk through (6), stood frozen 3.83 s (5): the take is cut ONCE into a
+    // 0.2 s grid and read against the sheet; a fault gets ONE retake (the same still, words, length and end frame), trimmed, guarded
+    // and voiced as this one was — its trim and its guard told by ITS prompt (`p`) — and the better take is put IN PLACE of this one
+    // (copied over `dry` and `outPath` through a .gate.tmp and a rename, `talked` given the kept take's), so every line below runs on
+    // the take the film keeps; a wordless take's frozen runs are cut short, bars cropped away; whatever still fails is FLAGGED.
+    // (…and while the gate is ON it alone pays for a second take: the take look's grin, below, is read and recorded, never taken
+    //  again for the same fault — its one call reaches this wrapper under its own name. Record and off: as it was.)
+    const takeLookNext: typeof takeLookNextOf = (f, o) => { const r = takeLookNextOf(f, o); return gate.on && r === "retake" ? "look" : r; };
+    if (gateStill && gateKind) {
+      await gate.take({
+        i, kind: gateKind, path: outPath, dry, talked, secs: clipSecs, silent, stillFaults: gateStill.faults, breath: breathHere, chain: soloVoice?.acting.chain || null, seed: seedAbs, prompt,
+        make: (k: number) => say(alive).then(() => dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}-gate${k}`, clipSecs, aspect, undefined, alive, endImage)),
+        trim: trimClip,
+        trimOpts: (p: string, t: typeof talked) => ({ chained, last: i === treatment.scenes.length - 1, moves: clipMoves(p), silent, keepHead: clipHearsFirst(p), keepTail: clipEndsOnChange(p), sounds: namesSound(scene.visual), talked: t, ...(silent || sing || turnB ? {} : { line }) }),
+        guardOpts: (p: string) => ({ shot: i + 1, keepHead: clipHearsFirst(p), keepTail: clipEndsOnChange(p), last: i === treatment.scenes.length - 1, skip: cartoon || sing, onHeadCut: () => { if (chained) { softSeams.add(i); hardSeams.add(i); } } }),
+      });
+    }
     if (outPath !== dry && soloVoice) { shotVoice[clips.length] = soloVoice.id; voicesLocked++; }
     // (ROUND 13 — told by its sound alone that a voice ran on after the line: voiceRanOn, ACTED_STRAY_VOICE)
     if ("voice" in talked && talked.voice === true) { strayVoiceAt.add(clips.length); console.log(`[testmovie] shot ${i + 1}: a voice nobody wrote runs on after the line in ${speaker || "the speaker"}'s own pitch — its vocal is gated to the written line before it is voiced`); }
@@ -5943,6 +6061,17 @@ export async function generateTestMovie(opts: {
     }
     // (ROUND 15 · S2 — …the stretch shot looked at as a single is a stretch shot again: it handed its own frame on, above)
     if (stretchTaken) single = false;
+    // THE SHOT GATE · G4 — THE AUDIT (shot-gate.server.ts → audit), read-only, before the shot is written down. The take in the film
+    // may no longer be the one G3 passed — the sighting's second take is read and FLAGGED, never taken again; S5's hold cut is a cut
+    // of it, and only its first and last frames are cut again (the next shot's REWIND is measured against the take actually in the
+    // film). The frames this shot hands on are stamped with the moment it ENDS in (the twelfth film: the frame where the bed was just
+    // found empty must never carry the "in bed" of the shot's start) — never the place's own picture or one handed on before it. Its
+    // background record reads land on its record here, so the checkpoint below keeps them. Off: nothing here runs.
+    if (gate.mode !== "off") {
+      const gateBefore = [master?.url, returnPicAt(i), twoBefore].filter((u): u is string => !!u && u !== lastClipFrame).map((u) => abs(u));
+      const gateHanded = [lastClipFrame, prevFrameUrl, twoFrame, placeLast[locKeyAt(i)]?.at === i ? placeLast[locKeyAt(i)].url : ""].filter((u): u is string => !!u && !gateBefore.includes(abs(u)));
+      await gate.audit(i, clips[clips.length - 1], gateHanded, { cutOnly: !sighted && shotPrompts[clips.length - 1] === prompt });
+    }
     // (the shot is FINISHED, and is never paid for again: its clip, the frame the next one grows out of, and what
     //  it was — in one write, so that a restart never finds a clip without its record)
     await ckpt({ ckClips: clips, ckLastStill: prevFrameUrl, ckShots: shotsKept() });
@@ -6117,6 +6246,9 @@ export async function generateTestMovie(opts: {
         ...(Object.keys(sightings).length ? { sightings: Object.keys(sightings).map(Number).sort((a, b) => a - b) } : {}),
         // …and the shots that CHANGED their place, each ending on the picture of it (S12 — each shot's `end`, below)
         ...(Object.keys(changes).length ? { changes: Object.keys(changes).map(Number).sort((a, b) => a - b) } : {}),
+        // THE SHOT GATE · G5 — what it flagged, what it spent and the sheet it held the film to (the twelfth film's faults shipped
+        // unsaid; a gated film's never are — each shot's own gate* records ride its `look`, below). Off: no key.
+        ...(gate.mode !== "off" ? { gate: gate.summary() } : {}),
         // THE FILM'S GRAMMAR (acted-grammar.ts): which shots were filmed as a beat, and whether it ends on its button
         ...(filmedBeats.some(Boolean) || buttoned ? { grammar: { ...(filmedBeats.some(Boolean) ? { beats: filmedBeats.map((b, i) => (b ? { shot: i, beat: b } : null)).filter(Boolean) } : {}), ...(buttoned ? { button: "blackout" } : {}) } } : {}),
         // …and TWO TO A PLACE: who each place's two were, any line by a third person there, and anybody chosen who was
@@ -6165,5 +6297,7 @@ export async function generateTestMovie(opts: {
   // (the film is made and its shots are on the piece: the record a restart would have needed — every shot's
   //  prompt, a hundred kilobytes for a long film — is dropped from the job's row, which pages still read)
   await ckpt({ ckShots: undefined });
+  // THE SHOT GATE · G6 — its checkpoint (ckGate) dropped with the shots' record, and its own frames with it. Off: nothing.
+  if (gate.mode !== "off") { await ckpt({ ckGate: undefined }); gate.cleanup(); }
   return asset.id;
 }

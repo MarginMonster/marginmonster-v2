@@ -188,7 +188,10 @@ export function tokensFor(way: PriceWay, seconds: number): number {
  * …MEASURED AGAIN on today's engine (2026-12-02): thirteen-shot acted films took 49 minutes (the seventh film, Dec 1) to
  * 70–80 (the ones before it) — the cut-ins, the calm faces, the inserts, the holds, the voice conversion and the redraws
  * each add their own pass — while this page said 37–46 for thirteen shots, under every one of them. It is now 3 + 3.5 a
- * shot to 8 + 6.2 a shot (thirteen shots: 49–89 minutes; four: 17–33). laneMinutes stays half again the top, so a lane
+ * shot to 8 + 6.2 a shot (thirteen shots: 49–89 minutes; four: 17–33). …RAISED FOR THE SHOT GATE (2026-12-05, the twelfth film,
+ * "The Pillow's Secret" — shot-gate.server.ts: every still, end frame and take read, a repair or a retake where one fails; typically
+ * +12 to 20 minutes a thirteen-shot film, at worst the gate's own time guard, n × 150 s): 3 + 4.0 a shot to 8 + 8.7 a shot
+ * (thirteen shots: 55–121 minutes, its lane 182; four: 19–43). laneMinutes stays half again the top, so a lane
  * is never given back while a film is still being made.
  *
  * NARRATED (narrated-story.server.ts): the voice and the listen once; the pictures FOUR at a time; the clips that
@@ -201,7 +204,7 @@ export function tokensFor(way: PriceWay, seconds: number): number {
  * 1 second of work for every second of film, on top. */
 export function renderMinutes(way: FilmWay, shots: number, o: { /** a told story's pictures move (the default) */ moves?: boolean; per?: number } = {}): [number, number] {
   const n = Math.max(1, Math.round(Number(shots) || 0));
-  if (way === "acted") return [Math.round(3 + n * 3.5), Math.round(8 + n * 6.2)];
+  if (way === "acted") return [Math.round(3 + n * 4.0), Math.round(8 + n * 8.7)];
   const moves = o.moves !== false;
   const made = 60 + n * 12 + (moves ? 20 + Math.ceil(n / 3) * 30 + n * 4 : 0);
   const film = n * pace(way, o.per);

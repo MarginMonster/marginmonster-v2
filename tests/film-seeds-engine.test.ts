@@ -46,7 +46,13 @@ test("placeFor: the lines that drew each place's picture, moved whole; the film 
   assert.equal(film.slice(loop).split("await masterFor(").length - 1, 0, "the shot loop draws no place itself any more");
   assert.equal(film.split("await masterFor(").length - 1, 1, "ONE call of masterFor: in placeFor");
   // the seed pass: every place, in the film's order, one after another, through placeFor — and nothing after it
-  const pass = film.slice(seedPass, loop);
+  // (RAISED ON PURPOSE — the shot gate, 2026-12-05, the twelfth film "The Pillow's Secret": the gate is built once a film, between
+  //  the seed pass and the shot loop — a seed job returns before it and never builds one. So the seed pass ends at the gate's G0
+  //  anchor now; it was film.slice(seedPass, loop).)
+  const g0 = film.indexOf("  // THE SHOT GATE · G0 — ONE GATE A FILM");
+  const passReturns = film.indexOf("await ckpt({ seedsAt: undefined });\n    return \"\";\n  }", seedPass);
+  assert.ok(passReturns > seedPass && g0 > passReturns && g0 < loop, "the gate comes after the seed pass's return and before the shots");
+  const pass = film.slice(seedPass, g0);
   assert.ok(pass.includes("for (const k of locOrder) {"));
   assert.ok(pass.includes("const i = locFirst.get(k) ?? 0;"));
   assert.ok(pass.includes("if (pairMode) [spkA, spkB] = pairAt(i)!;"), "a film of four: each place's own two, as the shot loop sets them");

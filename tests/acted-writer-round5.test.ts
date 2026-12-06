@@ -299,8 +299,10 @@ test("8 · 'There's nothing under here' over a hand pulling out a note goes back
 /* ═════════ 9 · THE RENDER TIME ═════════ */
 
 test("9 · thirteen acted shots are said to take 49–89 minutes (measured 49 to 80); the lane is held past the top", () => {
-  assert.deepEqual(renderMinutes("acted", 13), [49, 89]);
-  assert.deepEqual(renderMinutes("acted", 4), [17, 33]);
+  // (RAISED ON PURPOSE — the shot gate, 2026-12-05: every still, end frame and take of a gated film is read, and a repair or a retake
+  //  is made where one fails — film-length.ts → renderMinutes, 3 + 4.0 a shot to 8 + 8.7 a shot. It was [49, 89] and [17, 33].)
+  assert.deepEqual(renderMinutes("acted", 13), [55, 121]);
+  assert.deepEqual(renderMinutes("acted", 4), [19, 43]);
   for (let n = 1; n <= maxShots("acted"); n++) assert.ok(laneMinutes("acted", n) >= renderMinutes("acted", n)[1], `${n}`);
   assert.ok(laneMinutes("acted", 13) > 80, "the 80-minute film keeps its lane");
   assert.deepEqual(renderMinutes("narrated", 6), [4, 6], "a told story, as it was");

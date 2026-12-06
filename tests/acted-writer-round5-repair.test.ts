@@ -346,7 +346,9 @@ test("15 · the Archive counts a music video down from a music video's range —
   assert.ok(read("app", "lib", "job-queue.server.ts").includes("if (t.dialogue && !t.sung && !t.lipSyncSinger) hold(laneMinutes(\"acted\", p.filmScenes) * 60_000);"));
   // the page's comment says the acted minutes it now uses
   assert.ok(page.includes("as measured 2026-12-02 (film-length.ts → renderMinutes"));
-  assert.deepEqual(renderMinutes("acted", 13), [49, 89]);
+  // (RAISED ON PURPOSE — the shot gate, 2026-12-05: a gated film reads every still and take, and retakes what fails —
+  //  film-length.ts → renderMinutes. It was [49, 89].)
+  assert.deepEqual(renderMinutes("acted", 13), [55, 121]);
 });
 
 /* ═════════ 16 · THE AGE CHECK HOLDS THE TWO ═════════ */

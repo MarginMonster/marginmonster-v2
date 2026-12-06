@@ -102,6 +102,12 @@ import { callHeardOn, noteReadOn } from "./acted-grammar";
 import { noteStillUnread, noteUnread } from "./acted-grammar";
 // ROUND 13 — 1b: a horror script's stock actor is not written as the joker (castPlain — ACTED_CAST_PLAIN); the roster's own looks
 import { castPlain } from "./acted-grammar";
+// THE SHOT GATE'S WRITER RULES (acted-grammar.ts → simpleRules, simpleFaults, simpleBrief — each behind its own switch): the twelfth
+// film, "The Pillow's Secret" (2026-12-05), asked Kling for 20 events inside takes and got 1 — a hold walks nobody (ACTED_STILL_HOLDS),
+// a thing is in its place's first shot (ACTED_PLACED), an arrival is a cut and a going is said (ACTED_ON_A_CUT), the reveal's spot is
+// seen empty first (ACTED_REVEAL_SET), no screen or radio carries the news (ACTED_NEWS_SAID) — in the ONE held rewrite; and a horror
+// line is two short sentences (ACTED_TWO_SENTENCES)
+import { simpleBrief, simpleRules, stillHoldsOn, twoSentencesOn } from "./acted-grammar";
 import { AVATARS } from "./avatars";
 import { whereCut } from "./film-length";
 // THE SIXTH FILM'S WORDS (2026-12-01 — acted-grammar.ts): names said whole and never a long one as an address (ACTED_NAME_FORMS),
@@ -1063,6 +1069,10 @@ export async function previewFilmTreatment(opts: {
   const captionLine = acted && grammar.on
     ? grammarBrief(captionWritten, { horror: tmpl.key === "horror", ends, beats: grammar.beats, restraint: grammar.restraint, button: grammar.button, people: grammarPeople, shots: filmShots, part: one ? { opens, ends, shots: scenes, ...(ends && noFigureIn(one) ? { none: true } : {}) } : null })
     : captionWritten;
+  // (THE SHOT GATE'S WRITER RULES, said — acted-grammar.ts → simpleBrief: the hold's example moves nobody (ACTED_STILL_HOLDS — the
+  //  twelfth film's opening hold walked the two in, its fifth walked them out) and a horror line is two short sentences, the breath
+  //  between them the only silence Kling gives (ACTED_TWO_SENTENCES). Both =off: the caption block exactly as grammarBrief made it)
+  const captionSaid = acted && grammar.on ? simpleBrief(captionLine, { stillHolds: grammar.beats && stillHoldsOn(), twoSentences: twoSentencesOn(), horror: tmpl.key === "horror" }) : captionLine;
   // CHILDREN STAY CHILDREN (premise-rules.ts). Both lines below used to end "recast any … as an adult" — and the
   // tester's two children, and his boy, came back grown-ups.
   const safetyLine = tmpl.childSafe
@@ -1101,7 +1111,7 @@ export async function previewFilmTreatment(opts: {
     (storyFormat ? `\n${AGES_FIT_RELATION}` : "") +
     genderLine +
     prodLine +
-    captionLine +
+    captionSaid +
     // HOW EACH SCENE IS SEEN (story-shots.ts), and what keeps this story unlike the last (story-variety.ts)
     shotListBrief(camPlan) +
     freshLine +
@@ -1197,7 +1207,7 @@ export async function previewFilmTreatment(opts: {
     partThreat +
     markBrief +
     genderLine +
-    captionLine +
+    captionSaid +
     shotListBrief(camPlan) +
     // (a told story's first part is dealt its opening, as a whole story is — story-variety.ts)
     (narrated && opens ? freshLine : "") +
@@ -1699,7 +1709,12 @@ export async function previewFilmTreatment(opts: {
     // (…a horror film's missing shots go BEFORE its held ending — its last line, then the ending seen — never between them: the
     //  repair of round 6c)
     const shortAt = shortParts.filter((x) => spans[x.part]).map((x) => ({ after: x.part === spans.length - 1 ? Math.max(0, list.length - (horrorHeld ? 3 : 2)) : spans[x.part][1] - 1, k: x.k }));
-    const every = { people: [...chosenPeople, ...castSaid.slice(0, 2).map((e) => entryName(e)), ...list.map((s) => (/^\s*([^:]{1,40}):/.exec(typeof s.caption === "string" ? s.caption : "") || [])[1] || "")], idea: topic, turn: truthOn ? turnAt : turnOf(list, { idea: topic, acts }), want: scenes, at: shortAt };
+    // (…and THE SHOT GATE'S WRITER RULES — acted-grammar.ts → simpleRules, simpleFaults, each behind its own switch: a hold that walks
+    //  (HOLD_MOVES), a thing from nowhere (PLACED), a walk in or out (WALK — and EXIT and POSITIONS asked for the cut), a horror reveal's
+    //  spot never seen empty (REVEAL_SET), news on a screen or a radio (NEWS_SAID): the twelfth film, "The Pillow's Secret", 2026-12-05.
+    //  In `every`, in this same ONE rewrite; every switch off: `every` exactly as before)
+    const simple = simpleRules({ horror: horrorHeld });
+    const every = { people: [...chosenPeople, ...castSaid.slice(0, 2).map((e) => entryName(e)), ...list.map((s) => (/^\s*([^:]{1,40}):/.exec(typeof s.caption === "string" ? s.caption : "") || [])[1] || "")], idea: topic, turn: truthOn ? turnAt : turnOf(list, { idea: topic, acts }), want: scenes, at: shortAt, ...(simple ? { simple } : {}) };
     // (…`every` only with ACTED_EVERY_GENRE on — the repair of round 6c: off, a horror film is held as before, too)
     const everyOn = everyGenreOn();
     const check = (s: typeof list): ReturnType<typeof heldFaults> => heldFaults({ scenes: s, figure: heldAs, early, shows: !actedThreat, threat, region: inParts ? partSizes[0] : undefined, ...(voices ? { voices } : {}), ...(truthOn ? { truth: { idea: topic, turn: turnAt } } : {}), ...(once ? { once } : {}), ...(everyOn ? { every } : {}), ...(horrorHeld ? {} : { plain: true }) });
@@ -1709,7 +1724,7 @@ export async function previewFilmTreatment(opts: {
     const genreWord = String(tmpl.name || tmpl.key || "").replace(/\s+(?:film|story)$/i, "").trim().toLowerCase();
     const genre = horrorHeld ? undefined : tmpl.key === "testmovie" ? "drama" : tmpl.key === "moral" || GENRE_FILMS.some((g) => g.key === tmpl.key) ? genreWord : "";
     // (…and the log claims only what was checked: each round 6c check behind its own switch)
-    const checked = [once ? "no arrival twice, nothing said twice" : "", voices ? "no unseen voice in a mouth" : "", placeWordsOn() ? "every shot where its words put them" : "", propsHeldOn() ? "every thing as it was left" : "", positionsHeldOn() ? "everybody where they were" : "", exitSeenOn() ? "every exit seen" : "", absentUnnamedOn() ? "nobody absent in the picture" : "", noteReadOn() ? "every found note read" : "", callHeardOn() ? "no call nobody made" : "", countHeldOn() ? `${list.length} shots of ${scenes}` : ""].filter(Boolean).join(", ");
+    const checked = [once ? "no arrival twice, nothing said twice" : "", voices ? "no unseen voice in a mouth" : "", placeWordsOn() ? "every shot where its words put them" : "", propsHeldOn() ? "every thing as it was left" : "", positionsHeldOn() ? "everybody where they were" : "", exitSeenOn() ? "every exit seen" : "", absentUnnamedOn() ? "nobody absent in the picture" : "", noteReadOn() ? "every found note read" : "", callHeardOn() ? "no call nobody made" : "", countHeldOn() ? `${list.length} shots of ${scenes}` : "", simple?.stillHolds ? "every hold still" : "", simple?.placed ? "every thing in its place's first shot" : "", simple?.cut ? "nobody walked in or out" : "", simple?.newsSaid ? "no news on a screen" : ""].filter(Boolean).join(", ");
     if (!faults.length) console.log(horrorHeld ? `[film] held — ${heldAs ? `${heldAs.slice(0, 50)} is seen${early && list.length >= FIGURE_EARLY_SHOTS ? " early and" : ""} at the end` : "the ending is seen, not said"}${threat.length ? `, which is where the threat lives ("${String(list[list.length - 1]?.where || "").slice(0, 50)}")` : " (nothing says where the threat lives: its place is not checked)"}: nothing asked` : `[film] held — the ${genre || "acted"} film's script holds (${checked || "nothing is checked"}): nothing asked`);
     else if (heldAsks >= 2) console.error(`[film] held — ${faults.map((f) => `${f.rule} ${f.why}`).join(" · ").slice(0, 400)} — NOT asked (two asks already spent): the script stays as written`);
     else {

@@ -417,7 +417,9 @@ test("the engine · the ONE retake: its prompt FITTED again with the firm face, 
   assert.ok(trim > take);
   // (the count pins it raises on purpose: guardTakeCut 2 → 3, `skip: cartoon || sing` 2 → 3 — and the two it leaves alone)
   assert.equal(count(ENG, "guardTakeCut("), 3);
-  assert.equal(count(ENG, "skip: cartoon || sing"), 3);
+  // (RAISED ON PURPOSE — the shot gate, 2026-12-05: G3's retake is guarded as the take is, its options said once more in the shot,
+  //  its guardTakeCut call inside shot-gate.server.ts — tests/shot-gate-wiring.test.ts. It was 3.)
+  assert.equal(count(ENG, "skip: cartoon || sing"), 4);
   assert.equal(count(ENG, "keepHead: clipHearsFirst(prompt)"), 5);
   assert.equal(count(ENG, "keepTail: clipEndsOnChange(prompt)"), 5);
   assert.equal(count(ENG, "keepHead: clipHearsFirst(firmPrompt)"), 2);

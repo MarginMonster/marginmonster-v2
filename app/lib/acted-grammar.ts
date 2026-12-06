@@ -2810,7 +2810,13 @@ export type HeldRule = "R2" | "R3" | "R4" | "R5" | /** an unseen voice's words i
   | /** (`every`) a shot of a stretch alone has the other one in it (absentFaults) */ "ABSENT"
   | /** (`every`) the film has fewer shots than were asked for — the missing ones are ADDED (countFaults) */ "COUNT"
   | /** (`every` — round 11, W10) a note, a letter, a message the film finds is never read: no line says what it says (noteFaults) */ "NOTE"
-  | /** (`every` — round 11, W11) a line says the one it is said to called, shouted or texted, and nobody did (calledFaults) */ "CALLED";
+  | /** (`every` — round 11, W11) a line says the one it is said to called, shouted or texted, and nobody did (calledFaults) */ "CALLED"
+  // (the shot gate's writer rules — heldFaults' `every.simple`, simpleFaults; the twelfth film, "The Pillow's Secret", 2026-12-05)
+  | /** (ACTED_STILL_HOLDS) a hold moves somebody in, out of or across the place */ "HOLD_MOVES"
+  | /** (ACTED_PLACED) a carried thing or a device no shot of that visit had before */ "PLACED"
+  | /** (ACTED_ON_A_CUT) somebody is seen to come in or go out */ "WALK"
+  | /** (ACTED_REVEAL_SET) the reveal's spot is never seen empty before */ "REVEAL_SET"
+  | /** (ACTED_NEWS_SAID) a screen, a monitor, a radio or a phone carries the news */ "NEWS_SAID";
 /** `ask`: (round 5) what the one rewrite is told of it, in full — said as it is by heldAsk. `add`: (round 6c, COUNT only) where the
  *  missing shots go — after shot `after` (0-based), `k` of them */
 export type HeldFault = { rule: HeldRule; shots: number[]; why: string; ask?: string; add?: Array<{ after: number; k: number }> };
@@ -2835,7 +2841,7 @@ const shots = (from: number, to: number): number[] => Array.from({ length: Math.
  *   R4 (`threat`: the places the threat lives in) — the last two shots are there. Rewritten: the last two;
  *   R5 — no line that points ("that corner", "behind you", "down here") outside the threat's places. Rewritten: those.
  *  R4 and R5 are not checked when nothing says where the threat lives, or the film has one place. [] when all hold. */
-export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefined>; figure?: string | null; early?: boolean; shows?: boolean; threat?: ReadonlyArray<string | null | undefined>; region?: number; /** (ACTED_UNSEEN_VOICE — unseenVoiceOn) VOICE: a shot where an unseen voice speaks through one of the cast (unseenVoiceShots). Rewritten: those. Unset: not checked, as before */ voices?: boolean; /** (ACTED_SCRIPT_TRUTH — scriptTruthOn, round 5) the maker's idea, and the shot its time comes in (turnOf): R5 lets a line point at what its own picture shows through a door; R8, CLOCK, FOUND, INSERTS and DENIES are held (truthFaults). Unset: as before */ truth?: { idea: unknown; turn?: number } | null; /** (ACTED_ARRIVE_ONCE — arriveOnceOn, round 6) ARRIVE: one of `people` comes into the same place twice with no exit between (arrivesTwice); AGAIN: two lines next to each other say the same words (saidTwice). Rewritten: the LATER shot only. Unset: not checked, as before */ once?: { people: ReadonlyArray<string | null | undefined> } | null; /** (round 6c — ACTED_EVERY_GENRE) a film that is not a horror one: R3 is not held (its ending may be a line) — and it is given no figure, no early look and no threat's places, so R2, R4 and R5 are not either. Unset: as before */ plain?: boolean; /** (round 6c) the checks that are no genre's own (everyFaults): PLACE and HOURS when `truth` has not held them, PROPS, POSITIONS, EXIT, ABSENT, COUNT — `people` the film's, `idea`/`turn` for HOURS, `want`/`at` the shots asked for and where a short part ends. Unset: not checked, as before */ every?: { people: ReadonlyArray<string | null | undefined>; idea?: unknown; turn?: number; want?: number | null; at?: ReadonlyArray<{ after: number; k: number }> | null } | null }): HeldFault[] {
+export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefined>; figure?: string | null; early?: boolean; shows?: boolean; threat?: ReadonlyArray<string | null | undefined>; region?: number; /** (ACTED_UNSEEN_VOICE — unseenVoiceOn) VOICE: a shot where an unseen voice speaks through one of the cast (unseenVoiceShots). Rewritten: those. Unset: not checked, as before */ voices?: boolean; /** (ACTED_SCRIPT_TRUTH — scriptTruthOn, round 5) the maker's idea, and the shot its time comes in (turnOf): R5 lets a line point at what its own picture shows through a door; R8, CLOCK, FOUND, INSERTS and DENIES are held (truthFaults). Unset: as before */ truth?: { idea: unknown; turn?: number } | null; /** (ACTED_ARRIVE_ONCE — arriveOnceOn, round 6) ARRIVE: one of `people` comes into the same place twice with no exit between (arrivesTwice); AGAIN: two lines next to each other say the same words (saidTwice). Rewritten: the LATER shot only. Unset: not checked, as before */ once?: { people: ReadonlyArray<string | null | undefined> } | null; /** (round 6c — ACTED_EVERY_GENRE) a film that is not a horror one: R3 is not held (its ending may be a line) — and it is given no figure, no early look and no threat's places, so R2, R4 and R5 are not either. Unset: as before */ plain?: boolean; /** (round 6c) the checks that are no genre's own (everyFaults): PLACE and HOURS when `truth` has not held them, PROPS, POSITIONS, EXIT, ABSENT, COUNT — `people` the film's, `idea`/`turn` for HOURS, `want`/`at` the shots asked for and where a short part ends. Unset: not checked, as before */ every?: { people: ReadonlyArray<string | null | undefined>; idea?: unknown; turn?: number; want?: number | null; at?: ReadonlyArray<{ after: number; k: number }> | null; /** (the shot gate's writer rules — simpleRules, simpleFaults) HOLD_MOVES, PLACED, WALK, REVEAL_SET, NEWS_SAID, and EXIT and POSITIONS asked for the cut. Unset: not checked, as before */ simple?: SimpleRules | null } | null }): HeldFault[] {
   const s = o.scenes;
   const n = s.length;
   const out: HeldFault[] = [];
@@ -2878,6 +2884,9 @@ export function heldFaults(o: { scenes: ReadonlyArray<HeldScene | null | undefin
   // (round 6c — every acted genre: the checks that are no genre's own, each behind its own switch — everyFaults)
   //  (PLACE and HOURS: a horror film's through `truth` alone, as round 6b made them — ACTED_SCRIPT_TRUTH=off holds neither, as before)
   if (o.every) out.push(...everyFaults(s, { ...o.every, people: o.every.people || [], plain: !!o.plain, truth: !!o.truth || !o.plain }));
+  // (the shot gate's writer rules — a script the models can film: the twelfth film, "The Pillow's Secret", 2026-12-05. Each behind
+  //  its own switch — simpleRules; unset: not checked, as before)
+  if (o.every?.simple) out.push(...simpleFaults(s, { ...o.every.simple, people: o.every.people || [], figure: fig, plain: !!o.plain }));
   return out;
 }
 /** Which of the threat's places the ending is moved to: the one the film was in last before its last two shots (where it set
@@ -3031,6 +3040,9 @@ export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: un
     // (round 11 — a note never read, a call nobody made: each its own region, last; a line, so a shot of the ending too, taken on
     //  top of it — the one answer for that shot either way, as ARRIVE and AGAIN)
     ...(["NOTE", "CALLED"] as const).map((r) => ({ rules: rules.filter((x) => x === r), at: o.faults.filter((f) => f.rule === r).flatMap((f) => f.shots) })),
+    // (the shot gate's writer rules — a hold that walks, a thing from nowhere, a walk in or out, the reveal's spot never seen empty,
+    //  news on a screen: each its own region, last; a shot of the ending too, taken on top of it — simpleFaults; the twelfth film)
+    ...SIMPLE_RULES.map((r) => ({ rules: rules.filter((x) => x === r), at: o.faults.filter((f) => f.rule === r).flatMap((f) => f.shots) })),
   ].filter((g) => g.rules.length && g.at.length);
   const apply = (at: ReadonlySet<number>): T[] => scenes.map((s, i) => (at.has(i) ? made.get(i)! : s));
   const fails = (s: T[]): Set<HeldRule> => new Set(o.check(s).map((f) => f.rule));
@@ -3058,6 +3070,12 @@ export function takeHeld<T extends HeldScene>(scenes: ReadonlyArray<T>, back: un
 /** The rules a region's rewrite may bring in NEW and still be taken: readings of words (round 6's ARRIVE and AGAIN; round 6c's
  *  PROPS, POSITIONS, EXIT and ABSENT; round 11's NOTE and CALLED) — each still held inside its own region. */
 const SOFT_RULES: readonly HeldRule[] = ["ARRIVE", "AGAIN", "PROPS", "POSITIONS", "EXIT", "ABSENT", "NOTE", "CALLED"];
+/** THE SHOT GATE'S WRITER RULES (simpleFaults — the twelfth film, "The Pillow's Secret", 2026-12-05), in the order heldFaults says
+ *  them: readings of words too, so each is SOFT — a region that brings one in NEW is still taken; each is held inside its own
+ *  region. (Joined to SOFT_RULES here, its own line left word for word; a rule that is switched off never fires, so nothing is
+ *  different with them all off.) */
+export const SIMPLE_RULES: readonly HeldRule[] = ["HOLD_MOVES", "PLACED", "WALK", "REVEAL_SET", "NEWS_SAID"];
+(SOFT_RULES as HeldRule[]).push(...SIMPLE_RULES);
 /** (takeHeld, with COUNT — round 6c) the regions as takeHeld takes them, without COUNT; then the ADDED shots. */
 function takeCounted<T extends HeldScene>(scenes: ReadonlyArray<T>, back: unknown, o: { faults: ReadonlyArray<HeldFault>; speakers: ReadonlyArray<string | null | undefined>; place?: string | null; check: (s: T[]) => HeldFault[]; added?: unknown; count: HeldFault }): { scenes: T[]; fixed: HeldRule[]; still: HeldRule[]; why: string; inserted?: Array<{ after: number; k: number }> } {
   const rest = o.faults.filter((f) => f.rule !== "COUNT");
@@ -5007,12 +5025,15 @@ const spotSaid = (at: string, word: string): string => (word === "seated" ? "sea
  *  seated" (5) → "Radek grips the door handle" (6). Read clause by clause, for each of `people` the clause is about; a look
  *  ("glances toward the door") puts nobody anywhere; a new WHERE starts again. The later shot is asked: it SHOWS them get there,
  *  or keeps them where they were. 0-based; [] when all hold. */
-export function positionFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people?: ReadonlyArray<string | null | undefined> | null; env?: Record<string, string | undefined> } = {}): HeldFault[] {
+export function positionFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people?: ReadonlyArray<string | null | undefined> | null; env?: Record<string, string | undefined>; /** (the shot gate — ACTED_ON_A_CUT) the ask keeps them where they were: nobody is walked across a place */ cut?: boolean } = {}): HeldFault[] {
   if (!positionsHeldOn(o.env) || s.length < 2) return [];
   const hits = positionsRead(s, o).hits;
   if (!hits.length) return [];
   const at = [...new Set(hits.map((h) => h.i))].sort((a, b) => a - b);
   const why = hits.map((h) => h.why).join("; ");
+  // (ON A CUT — the twelfth film, 2026-12-05: Kling did 1 of the 20 moves its script asked for inside a take. A step is never asked for:
+  //  they are kept where they were)
+  if (o.cut) return [{ rule: "POSITIONS", shots: at, why, ask: `· SOMEBODY IS SOMEWHERE ELSE WITH NO STEP TAKEN — ${why}. A person stays where the film last showed them, and nobody is ever seen walking across a place: REWRITE ${at.length > 1 ? "each such shot" : "that shot"} so that it keeps them where they were and has them do what the shot needs from there. It keeps its WHERE and its speaker, and its line stays about as long.` }];
   return [{ rule: "POSITIONS", shots: at, why, ask: `· SOMEBODY IS SOMEWHERE ELSE WITH NO STEP TAKEN — ${why}. A person stays where the film last showed them until a shot SHOWS them move: REWRITE ${at.length > 1 ? "each such shot" : "that shot"} so that its VISUAL shows them get there first (they cross back to it, get up and go to it) — or keeps them where they were and has them do what the shot needs from there. It keeps its WHERE and its speaker, and its line stays about as long.` }];
 }
 /** WHAT positionFaults JUDGED — `judged`: somebody was put somewhere in a shot after the film had already put them somewhere in that
@@ -5101,12 +5122,14 @@ const goesOff = (words: string, name: string): boolean => namedIn(name, words) &
  *  organist", "wait here"). A stretch alone that opens a NEW place is a cut: the one left behind stays where they were — never
  *  held. The comedy's best man alone at the vending machine (shots 6–9), his friend there with him in shot 5 and then not. The
  *  last shot the other was in is asked: at its end, they LEAVE, seen. 0-based; [] when it holds. */
-export function exitFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people?: ReadonlyArray<string | null | undefined> | null; env?: Record<string, string | undefined> } = {}): HeldFault[] {
+export function exitFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people?: ReadonlyArray<string | null | undefined> | null; env?: Record<string, string | undefined>; /** (the shot gate — ACTED_ON_A_CUT) the going is SAID in a line and is a cut, never walked: exitCut */ cut?: boolean } = {}): HeldFault[] {
   if (!exitSeenOn(o.env) || s.length < 3) return [];
   const r = exitRead(s, o);
   if (!r.unseen) return [];
   const { last, from, who, other, place } = r.unseen;
   const why = `${other} is in "${place}" in shot ${last + 1}, and from shot ${from + 1} ${who} is there ALONE — nobody sees ${other} go`;
+  // (ON A CUT — the twelfth film, 2026-12-05: its fifth shot walked the two out, and froze 3.8 s with nobody leaving. A going is said)
+  if (o.cut) return exitCut(s, { last, from, other, why });
   return [{ rule: "EXIT", shots: [last], why, ask: `· ${other} LEAVES UNSEEN — ${why}. Somebody leaves only when it is SEEN: REWRITE shot ${last + 1} so that, at its end, ${other} LEAVES — its VISUAL shows ${other} go out (through the door, off down the corridor, hurrying off to do what the story sends ${other} to do), and ${who} stays. It keeps its WHERE and its speaker, and its line stays about as long.` }];
 }
 /** WHAT exitFaults JUDGED — `judged`: a stretch alone goes on in the visit the other one was just in (an exit there is owed);
@@ -5183,13 +5206,13 @@ export function countFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: {
 /** THE GENRE-FREE CHECKS, in the order heldFaults says them — what any acted film is held to: PLACE and HOURS (round 6b's — for a
  *  film that is not horror; a horror film holds them through its own `truth`: `truth` here says they are held there), PROPS,
  *  POSITIONS, EXIT, ABSENT and COUNT. */
-function everyFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people: ReadonlyArray<string | null | undefined>; idea?: unknown; turn?: number; want?: number | null; at?: ReadonlyArray<{ after: number; k: number }> | null; plain: boolean; truth: boolean }): HeldFault[] {
+function everyFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: { people: ReadonlyArray<string | null | undefined>; idea?: unknown; turn?: number; want?: number | null; at?: ReadonlyArray<{ after: number; k: number }> | null; plain: boolean; truth: boolean; /** (the shot gate — ACTED_ON_A_CUT: `cut`) POSITIONS and EXIT ask for the cut, never the walk */ simple?: SimpleRules | null }): HeldFault[] {
   const out: HeldFault[] = [];
   if (!o.truth && placeWordsOn()) out.push(...placeFaults(s));
   if (!o.truth && clockStoryOn() && one(o.idea)) out.push(...hoursFaults(s, { idea: o.idea, turn: o.turn }));
   out.push(...propFaults(s, { plain: o.plain }));
-  out.push(...positionFaults(s, { people: o.people }));
-  out.push(...exitFaults(s, { people: o.people }));
+  out.push(...positionFaults(s, { people: o.people, ...(o.simple?.cut ? { cut: true } : {}) }));
+  out.push(...exitFaults(s, { people: o.people, ...(o.simple?.cut ? { cut: true } : {}) }));
   out.push(...absentFaults(s, { people: o.people }));
   // (round 11 — a found note never read, a call nobody made: each behind its own switch, ACTED_NOTE_READ / ACTED_CALL_HEARD)
   out.push(...noteFaults(s, { people: o.people, plain: o.plain }));
@@ -6605,4 +6628,424 @@ export function castPlain(desc: unknown, o: { horror?: boolean; stock?: Readonly
     return kept.length ? `with ${kept.length > 1 ? `${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}` : kept[0]} ` : " ";
   });
   return out.replace(/\s+([,.;])/g, "$1").replace(/\s{2,}/g, " ").replace(/[\s,]+$/, "").trim();
+}
+
+/* ═══════════════════ THE SHOT GATE'S WRITER RULES — A SCRIPT THE MODELS CAN FILM (2026-12-05) ═══════════════════
+ * The twelfth film, "The Pillow's Secret" (2026-12-05), watched against its script (REVIEWS-twelfth.md): of the 20 physical events
+ * its script asked for inside a take, Kling did 1 in full and 2 in part. Its opening hold had the two ease the door open and step in
+ * — shot 2 then began back at the door, time running backwards; shot 5's hold had the door swing shut behind them, and froze 3.8 s
+ * with nobody leaving; a monitor (shots 2 and 3) and a radio (shot 9) came from nowhere, and the radio carried the news; Jamal
+ * "hurries in" (12) and was simply there; and the corner the old patient stood in at the end was never once seen empty before.
+ * So — the shot gate's prevention (SHOT-GATE-DESIGN.md, section 10) — in the ONE held rewrite (heldFaults' `every.simple`, heldAsk,
+ * takeHeld; never a second round), each behind its own switch, each a reading of words (SOFT_RULES):
+ *   HOLD_MOVES (ACTED_STILL_HOLDS) — a hold whose VISUAL moves somebody in, out of or across the place;
+ *   PLACED     (ACTED_PLACED)      — a carried thing or a device a later shot of a visit names that the visit's first shot (its
+ *                                    VISUAL, its WHERE) or an insert there never had: that shot is rewritten without it;
+ *   WALK       (ACTED_ON_A_CUT)    — anybody seen to come in or go out, or a door swinging shut behind them: an arrival is a cut to
+ *                                    them already there, a going is said — and EXIT and POSITIONS ask for the cut, never the walk;
+ *   REVEAL_SET (ACTED_REVEAL_SET)  — a horror film's reveal: its spot (the corner, the doorway) is seen EMPTY in an earlier shot of
+ *                                    its place;
+ *   NEWS_SAID  (ACTED_NEWS_SAID)   — no screen, monitor, radio or phone carries the news: it is heard, and said.
+ * And what the writer is told (simpleBrief): a hold's example never walks anybody (ACTED_STILL_HOLDS — GRAMMAR_BEATS and
+ * GRAMMAR_BEATS_SHORT_HORROR stay as they are; the example is swapped where the brief is finished), and a horror line is two short
+ * sentences (ACTED_TWO_SENTENCES — round 15's pace takes: Kling says a phrase at its own fixed speed, and the silent breath comes
+ * only at a full stop). The board's place pictures get a closed background (ACTED_CLOSED_BACK — the sentence lives here, the
+ * engine says it: film-dialogue.server.ts). Pure (tests/acted-simple-script.test.ts). Each switch =off: as before, byte for byte. */
+
+/** THE SWITCH for HOLD_MOVES and the hold's example (simpleBrief): ACTED_STILL_HOLDS=off — a hold may walk, and is told it may. */
+export const stillHoldsOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_STILL_HOLDS);
+/** THE SWITCH for PLACED: ACTED_PLACED=off — a thing may come from nowhere, as before. */
+export const placedOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_PLACED);
+/** THE SWITCH for WALK and the cut asks of EXIT and POSITIONS: ACTED_ON_A_CUT=off — arrivals and goings are walked, and asked for. */
+export const onACutOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_ON_A_CUT);
+/** THE SWITCH for REVEAL_SET: ACTED_REVEAL_SET=off — the reveal's spot need not be seen empty first. */
+export const revealSetOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_REVEAL_SET);
+/** THE SWITCH for NEWS_SAID: ACTED_NEWS_SAID=off — a screen or a radio may carry the news, as before. */
+export const newsSaidOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_NEWS_SAID);
+/** THE SWITCH for TWO_SENTENCES: ACTED_TWO_SENTENCES=off — a horror film's brief as before. */
+export const twoSentencesOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_TWO_SENTENCES);
+/** THE SWITCH for CLOSED_BACK: ACTED_CLOSED_BACK=off — a place's picture is told nothing of what is behind the two (closedBackFor ""). */
+export const closedBackOn = (env?: Record<string, string | undefined>): boolean => !switchOff(envOf(env).ACTED_CLOSED_BACK);
+
+/** WHICH OF THE RULES HOLD A SCRIPT (heldFaults' `every.simple`): `cut` (ACTED_ON_A_CUT) is WALK, and EXIT and POSITIONS asked
+ *  for the cut. */
+export type SimpleRules = { stillHolds?: boolean; placed?: boolean; cut?: boolean; revealSet?: boolean; newsSaid?: boolean };
+/** …read off the switches; REVEAL_SET for a horror film only. null when every one is off — heldFaults is then called exactly as
+ *  before (film-engine.server.ts gives `every` no `simple`). */
+export function simpleRules(o: { horror?: boolean; env?: Record<string, string | undefined> } = {}): SimpleRules | null {
+  const r: SimpleRules = { stillHolds: stillHoldsOn(o.env), placed: placedOn(o.env), cut: onACutOn(o.env), revealSet: !!o.horror && revealSetOn(o.env), newsSaid: newsSaidOn(o.env) };
+  return Object.values(r).some(Boolean) ? r : null;
+}
+
+/* ---- what the writer is told ---- */
+
+/** THE HOLD'S EXAMPLE, as GRAMMAR_BEATS (and GRAMMAR_BEATS_SHORT_HORROR) says it — somebody walks to the door, sits down. The
+ *  twelfth film's opening hold walked the two in, and its fifth walked them out. */
+export const HOLD_EXAMPLE_WALKS = "(one of them turns and walks to the door; she sits down on the edge of the bed)";
+/** …and the example a hold is given instead (ACTED_STILL_HOLDS): one small thing, where they stand. */
+export const HOLD_EXAMPLE_STILL = "(her hand tightens on the bed rail; he lifts his eyes to the light; she turns her head toward the door) — a hold never moves anybody in, out of or across the place: they stay where the shot before left them";
+/** A HORROR LINE IS TWO SHORT SENTENCES (ACTED_TWO_SENTENCES). Round 15's pace takes (PACE-TAKES.md, 7 takes on Kling Omni): Kling
+ *  says a phrase at its own speed, about 4.5 words a second, whatever it is told; the silent breath a slow line is made of (0.4 s →
+ *  1.6–2.2 s) comes only between two sentences. The twelfth film's lines were one sentence strung on commas — no breath to take. */
+export const TWO_SENTENCES = "TWO SHORT SENTENCES — every line of this film is TWO short sentences with a full stop between them, about 6 to 9 words each and the 15 to 18 words the line has in all (\"The sheets on her bed are still warm. She was lying here a minute ago.\") — never one long sentence strung together with commas: a voice takes its breath only at a full stop, and that silence between the two sentences is where the dread is. A line too short to split (a short question, a word called out) stays one.";
+/** THE CAPTION BLOCK OF AN ACTED BRIEF (grammarBrief's finished words — film-engine.server.ts → captionLine), with the shot gate's
+ *  writer rules said in it: `stillHolds` — the hold's example swapped for HOLD_EXAMPLE_STILL (GRAMMAR_BEATS and
+ *  GRAMMAR_BEATS_SHORT_HORROR are never touched: the example is swapped in the finished words); `twoSentences` with `horror` —
+ *  TWO_SENTENCES, said last. A brief that is not an acted film's, or both off: exactly as it came. */
+export function simpleBrief(written: string, o: { stillHolds?: boolean; twoSentences?: boolean; horror?: boolean } = {}): string {
+  const two = !!o.twoSentences && !!o.horror;
+  if (!written.includes(CAMERA_IS_DEALT) || (!o.stillHolds && !two)) return written;
+  let b = written;
+  if (o.stillHolds) b = b.split(HOLD_EXAMPLE_WALKS).join(HOLD_EXAMPLE_STILL);
+  if (two) b += `${b.endsWith("\n") ? "" : "\n"}${TWO_SENTENCES}\n`;
+  return b;
+}
+
+/** THE BOARD'S PLACE PICTURE HAS A CLOSED BACKGROUND (ACTED_CLOSED_BACK — said with the place's notes by film-dialogue.server.ts,
+ *  which owns that line). The twelfth film: all four of its strangers (the walker behind shot 6, the face over her shoulder in 9,
+ *  the far figure of 7) stood in a corridor or a doorway running away behind the two; none of its 17 shots framed against a wall
+ *  had one. */
+export const CLOSED_BACK = "Behind the two is a near wall, a window, a curtain or a shut door to one side — never a corridor or an open doorway running away behind them, and nobody else anywhere in the picture.";
+/** …and a place that IS a corridor. */
+export const CLOSED_BACK_CORRIDOR = "They stand against one wall, framed across the corridor, not down it — and nobody else anywhere in the picture.";
+/** (a place that is a corridor, by its words) */
+const CORRIDOR_PLACE = /(?<![\p{L}])(?:corridors?|hallways?|passages?|passageways?)(?![\p{L}])/iu;
+/** …THE SAME, WITHOUT "NOBODY ELSE" — for a place whose picture HAS somebody else in it (the review of S4, 2026-12-05). The
+ *  twelfth film's room nine is drawn with the old patient lying in bed nine (its picture is told "Who else is in it, as the story
+ *  describes them: THE OLD PATIENT IN BED NINE…"), and shots 1 to 5 and the gate's bed reads need her there; a crowded bar, a
+ *  wedding, a dog by the fire are the story's too. Said, too, where the place's words were not given: "nobody else" is said only
+ *  of a picture whose words were read and name nobody. */
+export const CLOSED_BACK_BEHIND = "Behind the two is a near wall, a window, a curtain or a shut door to one side — never a corridor or an open doorway running away behind them.";
+/** …and a corridor's. */
+export const CLOSED_BACK_CORRIDOR_ACROSS = "They stand against one wall, framed across the corridor, not down it.";
+/** (a place in the open air or in a car — a forest clearing, a lake dock, a city street, a hospital parking lot: there is no near
+ *  wall, window or shut door to stand the two against, and nothing is said. Read against A_ROOM by inTheOpen: "a cabin at the
+ *  lake" is a cabin, "a narrow seaside hotel hallway" a hallway, "the porch outside the cabin" a porch.) */
+const OPEN_AIR = /(?<![\p{L}])(?:outside|outdoors?|open\s+air|forests?|woods|woodlands?|clearings?|jungles?|fields?|meadows?|farms?|farmland|\p{L}*yards?|gardens?|parks?|parking|car\s+parks?|(?:empty|vacant)\s+lots?|streets?|roads?|roadsides?|highways?|motorways?|alleys?|alleyways?|lanes?|sidewalks?|pavements?|bridges?|rooftops?|roofs?|beach(?:es)?|shores?|shoreline|lakes?|lakeside|lakeshore|rivers?|riverbanks?|riverside|creeks?|ponds?|seas?|seaside|oceans?|docks?|piers?|jett(?:y|ies)|harbou?rs?|marinas?|boats?|canoes?|porch(?:es)?|patios?|campsites?|campgrounds?|campfires?|deserts?|mountains?|mountainside|hills?|hillsides?|cliffs?|cemeter(?:y|ies)|trails?|swamps?|marsh(?:es)?|bayous?|islands?|cars?|trucks?|vans?|taxis?|jeeps?|bus|buses)(?![\p{L}])/iu;
+/** (a place that is a room, a building, a corridor — by its words) */
+const A_ROOM = /(?<![\p{L}])(?:rooms?|bedrooms?|bathrooms?|kitchens?|cabins?|cottages?|houses?|homes?|apartments?|offices?|lobb(?:y|ies)|halls?|hallways?|corridors?|passages?|passageways?|stairwells?|staircases?|wards?|clinics?|labs?|laborator(?:y|ies)|librar(?:y|ies)|classrooms?|church(?:es)?|chapels?|attics?|basements?|cellars?|garages?|barns?|sheds?|stores?|shops?|bars?|pubs?|diners?|restaurants?|caf[eé]s?|motels?|hotels?|studios?|gyms?|theat(?:er|re)s?|cinemas?|elevators?|closets?|cells?|tents?|morgues?)(?![\p{L}])/iu;
+/** (where a place's first phrase ends — "the corridor | outside room nine", "a cabin | at the lake", "room nine | , a dim…") */
+const PLACE_HEAD_END = /[,;:(—–]|\s-\s|\s(?:at|in|on|by|near|beside|behind|below|beneath|above|under|outside|inside|over|of|with|off|along|across|beyond|facing|overlooking|next|from|to|where|that|which|for|during|after|before)(?=\s)/i;
+/** (is a place in the open air? Its first phrase's LAST place-word decides — "a hospital parking lot", "the lake house" — and a
+ *  phrase that leads with "outside"; a first phrase with none: the first place-word in all its words) */
+function inTheOpen(where: string): boolean {
+  const head = where.split(PLACE_HEAD_END)[0];
+  if (/^\s*(?:(?:just|right)\s+)?(?:outside|outdoors|out\s+of\s+doors)(?![\p{L}])/iu.test(head)) return true;
+  const last = (re: RegExp): number => { let at = -1; for (const m of head.matchAll(new RegExp(re.source, "giu"))) at = m.index ?? at; return at; };
+  const o = last(OPEN_AIR), r = last(A_ROOM);
+  if (o >= 0 || r >= 0) return o > r;
+  const open = OPEN_AIR.exec(where), room = A_ROOM.exec(where);
+  return !!open && (!room || open.index < room.index);
+}
+/** (somebody else in a place's words: withLooks' "Who else is in it…", alsoInPlace's animal, a person's word, a busy place) */
+const OTHERS_SAID = /Who else is in it|Also in this place/i;
+const BUSY_PLACE = /(?<![\p{L}])(?:crowds?|crowded|busy|bustling|packed|thronged|teeming|full\s+of|part(?:y|ies)|weddings?|receptions?|concerts?|festivals?|funerals?|ceremon(?:y|ies))(?![\p{L}])/iu;
+const PERSON_SAID = /(?<![\p{L}])(?:m[ae]n|wom[ae]n|boys?|girls?|child|children|kids?|bab(?:y|ies)|toddlers?|teens?|teenagers?|persons?|people|strangers?|figures?|someone|somebody|everyone|everybody|others|crowds?|patients?|nurses?|doctors?|surgeons?|orderl(?:y|ies)|guards?|officers?|cops?|police(?:m[ae]n|wom[ae]n)?|soldiers?|priests?|nuns?|waiters?|waitress(?:es)?|bartenders?|clerks?|cashiers?|drivers?|teachers?|students?|workers?|staff|guests?|customers?|patrons?|diners?|passengers?|visitors?|tourists?|audiences?|congregations?|mourners?|dancers?|brides?|grooms?|mothers?|fathers?|moms?|mums?|dads?|grand(?:mother|father|ma|pa)s?|grann(?:y|ies)|sisters?|brothers?|sons?|daughters?|husbands?|wi(?:fe|ves)|aunts?|uncles?|cousins?|friends?|neighbou?rs?|colleagues?|coworkers?|managers?|owners?|landlords?|landlad(?:y|ies)|bosse?s?|receptionists?|janitors?|maids?|butlers?|chefs?|hosts?|hostess(?:es)?|creatures?|monsters?|ghosts?|demons?|zombies?|werewol(?:f|ves)|vampires?|witch(?:es)?)(?![\p{L}-])/giu;
+/** ("the two nurses", "both nurses" — the two themselves) */
+const THE_TWO_BEFORE = /(?<![\p{L}])(?:two|both|pair\s+of)\s+(?:[\p{L}'’-]+\s+){0,2}$/iu;
+/** ("the nurses' station", "a patient room", "a children's bedroom" — a thing of theirs, never them; "the old patient's eyes" is
+ *  her) */
+const THEIRS_AFTER = /^(?:['’]s?\s+(?!(?:eyes?|face|faces|hands?|arms?|legs?|feet|foot|head|heads|body|bodies|mouth|lips|hair|shoulders?|fingers?|gaze|stare|wrists?|chest|back|voice|breath|breathing|figure|silhouette|shadow|gown)(?![\p{L}]))|\s+(?:rooms?|stations?|desks?|charts?|call|lounge|area|quarters|entrance|wing|bay|records?|files?|gowns?|uniforms?|badges?|cart|trolley|rails?|lists?)(?![\p{L}]))/iu;
+/** (does a place's words put anybody but the two in its picture?) */
+function othersInPlace(words: string): boolean {
+  if (OTHERS_SAID.test(words) || BUSY_PLACE.test(words) || ANIMAL.test(words)) return true;
+  for (const m of words.matchAll(PERSON_SAID)) {
+    if (THE_TWO_BEFORE.test(words.slice(0, m.index)) || THEIRS_AFTER.test(words.slice((m.index ?? 0) + m[0].length))) continue;
+    return true;
+  }
+  return false;
+}
+/** WHICH OF THEM a place's picture is told, by its WHERE — "" with ACTED_CLOSED_BACK=off, and "" for a place in the open air or
+ *  in a car. `scene`: the words its picture is drawn from (film-dialogue.server.ts's `action` where `airSaid` is set — withLooks'
+ *  "Who else is in it" with it; "" for a place drawn from its WHERE alone). "…and nobody else anywhere in the picture" is said only
+ *  when those words were given and they, and the WHERE, name nobody but the two; else CLOSED_BACK_BEHIND (CLOSED_BACK_CORRIDOR_ACROSS).
+ *  `others`: anybody the caller knows is in the picture besides (sceneParts.whoElse, the thing drawn in it: thingHere) — "" or
+ *  false is nobody. */
+export const closedBackFor = (where: unknown, env?: Record<string, string | undefined>, o: { scene?: unknown; others?: unknown } = {}): string => {
+  if (!closedBackOn(env)) return "";
+  const w = one(where);
+  if (inTheOpen(w)) return "";
+  const told = o.others === true || !!one(o.others);
+  const alone = typeof o.scene === "string" && !told && !othersInPlace(`${w} ${one(o.scene)}`);
+  return CORRIDOR_PLACE.test(w) ? (alone ? CLOSED_BACK_CORRIDOR : CLOSED_BACK_CORRIDOR_ACROSS) : alone ? CLOSED_BACK : CLOSED_BACK_BEHIND;
+};
+
+/* ---- what the script is held to: the readings ---- */
+
+/** (a hold, a move — the beat the writer gave it) */
+const holdShot = (s: { beat?: unknown } | null | undefined): boolean => one(s?.beat).toLowerCase() === "hold";
+const moveShot = (s: { beat?: unknown } | null | undefined): boolean => one(s?.beat).toLowerCase() === "move";
+/** (no person going anywhere, just before the verb — the eyes, a hand, the light, a sound: "her eyes move to the door", "the lights
+ *  went out", "a chill runs down") */
+const NOT_A_BODY = /(?<![\p{L}])(?:eyes?|gaze|glances?|looks?|stare|attention|eyeline|focus|hands?|fingers?|fingertips?|arms?|head|light|lights|lamp|bulbs?|tube|candle|flame|fire|power|signal|shadows?|beam|glow|camera|chill|cold|dread|fear|sound|sounds|noise|voice|hum|alarm|wind|draft|draught|breeze|air|silence|smoke|mist|fog|tears?|water|time|clock|hour|minutes?|note|page|paper|curtain|doors?|cart|trolley|wheelchair|thought|words?|news|call|monitor|radio|phone|screen|feed|static|line)\s+(?:[\p{L}-]+ly\s+|then\s+)?$/iu;
+/** (the first match of `re` — a global one — that is somebody going somewhere: never a look, a hand, the light) */
+const bodyGoes = (re: RegExp, text: string): string => {
+  for (const m of text.matchAll(re)) if (!NOT_A_BODY.test(text.slice(0, m.index))) return m[0];
+  return "";
+};
+/** (somebody LEAVES a place — never "leaves the note on the tray") */
+const LEAVES_PLACE = String.raw`(?:leaves|leaving)(?=\s+(?:the\s+(?:[\p{L}'’-]+\s+)?(?:room|ward|station|corridor|hall|hallway|house|kitchen|office|building|place|cabin|chapel|apartment|flat|bedroom|basement|attic|garage|lobby|bar|cafe|shop|store)(?![\p{L}])|(?:through|out|for|without|together|alone|quietly|first)(?![\p{L}]))|\s*[.,;!?]|\s*$)`;
+/** (…where to: "step quietly toward", "moves across", "comes back in") */
+const TRAVEL_TO = String.raw`(?:(?:[\p{L}-]+ly|back|forward|alone|together|inside|outside)\s+){0,2}(?:in|into|inside|out|outside|toward|towards|to|forward|back|closer|away|up\s+to|over|through|across|along|down|past|around|off)(?![\p{L}])`;
+/** SOMEBODY GOES SOMEWHERE in these words — walks, steps toward, crosses to, comes in, leaves — never a turn of the head, never a
+ *  hand that moves */
+const TRAVEL = new RegExp(String.raw`(?<![\p{L}])(?:walks?|walking|walked|cross(?:es|ing|ed)?\s+(?:to|toward|towards|over|back|into|the\s+(?!arms(?![\p{L}])))|(?:steps?|stepping|stepped|moves?|moving|moved|goes|going|went|heads?|heading|headed|comes?|coming|came|runs?|running|ran|edges?|edging|edged|backs?|backing|backed)\s+${TRAVEL_TO}|hurries|hurrying|hurried|rush(?:es|ing|ed)|approach(?:es|ing|ed)?|paces|pacing|paced|wanders?|wandering|wandered|retreats?|retreating|retreated|creeps?|creeping|crept|tiptoeing|tiptoed|strides?|striding|strode|march(?:es|ing|ed)|arrives?|arriving|arrived|exits|exiting|exited|enters?(?!\s+(?:(?:the|her|his|their)\s+)?(?:[\p{L}-]+\s+)?(?:code|vitals|numbers?|data|dose|time|password|readings?|notes?|details)(?![\p{L}]))|entering|entered|${LEAVES_PLACE}|(?:makes?|making|made)\s+(?:her|his|their)\s+way)(?![\p{L}-])`, "giu");
+/** SOMEBODY COMES IN — enters, arrives, steps / walks / hurries in (arrivesIn's own verbs, ARRIVE_VERB, said of anybody), and with a
+ *  word or two of how between: "steps fully into the room" (the writer lab's nurse-13g, shot 10) */
+const WALK_IN = new RegExp(String.raw`(?<![\p{L}])(?:${ARRIVE_VERB}|(?:steps?|stepping|stepped|comes?|coming|came|walks?|walking|walked|hurries|hurrying|hurried|rushes|rushing|rushed|bursts?|bursting|slips?|slipping|slipped)\s+(?:[\p{L}-]+ly\s+){1,2}(?:in(?![\p{L}])(?!\s+(?:close|closer|a|an)(?![\p{L}]))|inside|into(?!\s+(?:view|(?:the|her|his|their)\s+(?:[\p{L}'’-]+\s+){0,2}(?:light|beam|glow|shadows?|chair|seat|pocket)(?![\p{L}])))))(?![\p{L}])`, "giu");
+/** …or opens the door and steps in: "ease the door open and step quietly toward bed nine" — the twelfth film's shot 1; "ease open the
+ *  door of room nine, Jamal wheeling the medication cart slowly inside" — the writer lab's "The Corner Keeps Her", shot 1 */
+const DOOR_IN = new RegExp(String.raw`(?<![\p{L}])(?:eas(?:e|es|ing|ed)|push(?:es|ing|ed)?|open(?:s|ing|ed)?|swing(?:s|ing)?|swung|nudg(?:e|es|ing|ed)|shoulder(?:s|ing|ed)?)\s+(?:open\s+(?:the|a|her|his|their)\s+(?:[\p{L}'’-]+\s+){0,2}?doors?(?![\p{L}])|(?:(?:the|a|her|his|their)\s+)?(?:[\p{L}'’-]+\s+){0,2}?doors?\s+(?:open|wider|wide)(?![\p{L}]))[^.;!?]{0,80}?(?:(?<![\p{L}])(?:and|then|to|as)\s+(?:(?:they|she|he|both|together)\s+)?(?:[\p{L}-]+ly\s+)?(?:steps?|stepping|walks?|walking|moves?|moving|slips?|slipping|edges?|edging|creeps?|creeping|comes?|coming|goes|going|tiptoes?|tiptoeing|heads?|heading|enters?|entering|hurries|hurrying)(?![\p{L}])|(?<![\p{L}])(?:wheel(?:s|ing|ed)?|push(?:es|ing|ed)?|roll(?:s|ing|ed)?|carr(?:y|ies|ying|ied))\s+(?:[\p{L}'’-]+\s+){0,4}?(?:in|inside|into)(?![\p{L}])|(?<![\p{L}])(?<!(?:look|looks|looking|peer|peers|peering|peek|peeks|peeking|glance|glances|glancing|see|sees|stare|stares|staring)\s+)(?:inside|in)(?=\s*[.,;!?]|\s*$))`, "giu");
+/** SOMEBODY GOES OUT — leaves, walks / hurries / slips out, away or off, heads for the door, steps toward the door (never "steps
+ *  away from the bed") */
+const WALK_OUT = new RegExp(String.raw`(?<![\p{L}])(?:${LEAVES_PLACE}|exits|exiting|exited|(?:steps?|stepping|stepped|walks?|walking|walked|moves?|moving|moved|heads?|heading|headed|goes|going|went|edges?|edging|edged|backs?|backing|backed|cross(?:es|ing|ed)?)\s+(?:(?:[\p{L}-]+ly|together|back|alone)\s+){0,2}(?:toward|towards|to)\s+(?:the|a)\s+(?:[\p{L}'’-]+\s+){0,2}?(?:doors?|doorway|exit)(?![\p{L}])|(?:goes|going|went|walks?|walking|walked|steps?|stepping|stepped|slips?|slipping|slipped|hurries|hurrying|hurried|rushes|rushing|rushed|runs?|running|ran|backs?|backing|backed|heads?|heading|headed|${OFF_VERBS})\s+(?:back\s+|quickly\s+|slowly\s+|quietly\s+)?(?:out|away|off)(?![\p{L}])(?!\s+from\s+(?:the|her|his|their)\s+(?:[\p{L}'’-]+\s+)?(?:bed|desk|table|window|counter|chair|door|wall|monitor|corner|note|body|edge|light|rail|sink|stove|glass|screen|cot|crib)(?![\p{L}]))|(?:heads?|heading|headed|makes?|making|made|bolts?|bolting|dash(?:es|ing)|sprints?|sprinting|races?|racing|runs?|running|hurries|hurrying|rushes|rushing)\s+(?:a\s+(?:run|dash|break|beeline)\s+)?for\s+(?:the|a)\s+(?:[\p{L}'’-]+\s+){0,2}?(?:doors?|doorway|exit|stairs|stairwell|lifts?|elevators?|street|car|corridor|hallway)(?![\p{L}])|(?:is|was|are|were)\s+gone\s+(?:through|out|down|off)(?![\p{L}]))`, "giu");
+/** …or a door swings shut behind them: "The door swings shut behind Valentina and Jamal" — the twelfth film's shot 5 */
+const DOOR_BEHIND = new RegExp(String.raw`(?<![\p{L}])doors?\s+(?:[\p{L}'’-]+\s+){0,3}?(?:swings?|swung|swinging|clicks?|clicking|clicked|closes?|closing|closed|shuts?|shutting|slams?|slamming|slammed|falls?|fell|thuds?|eases?|eased|sighs?|sighed|bangs?|banged|drifts?|drifted|thumps?)\s+(?:[\p{L}'’-]+\s+){0,2}?behind\s+(?!(?:the|a|an)(?![\p{L}]))|(?<![\p{L}])(?:pulls?|pulling|pulled|shuts?|shutting|closes?|closing|closed|eases?|easing|eased|slams?|slamming|slammed|draws?|drawing|drew|swings?|swung)\s+(?:the|a)\s+(?:[\p{L}'’-]+\s+)?doors?\s+(?:[\p{L}'’-]+\s+){0,2}?behind\s+(?!(?:the|a|an)(?![\p{L}]))`, "giu");
+/** IS SOMEBODY SEEN TO COME IN OR GO OUT in these words — and the words that say it. null: nobody. */
+export function walkSeen(visual: unknown): { way: "in" | "out"; said: string } | null {
+  const v = one(visual);
+  if (!v) return null;
+  const behind = bodyGoes(DOOR_BEHIND, v);
+  if (behind) return { way: "out", said: behind };
+  const door = bodyGoes(DOOR_IN, v);
+  if (door) return { way: "in", said: door };
+  const inn = bodyGoes(WALK_IN, v);
+  if (inn) return { way: "in", said: inn };
+  const out = bodyGoes(WALK_OUT, v);
+  return out ? { way: "out", said: out } : null;
+}
+/** HOLD_MOVES — the holds whose VISUAL moves somebody (a walk in or out, a step, a crossing): the twelfth film's shots 1 and 5. 0-based. */
+export function holdMovesRead(s: ReadonlyArray<HeldScene | null | undefined>): Array<{ i: number; said: string }> {
+  const out: Array<{ i: number; said: string }> = [];
+  s.forEach((x, i) => {
+    if (!holdShot(x)) return;
+    const v = one(x?.visual);
+    const said = walkSeen(v)?.said || bodyGoes(TRAVEL, v);
+    if (said) out.push({ i, said });
+  });
+  return out;
+}
+/** WALK — the shots in which somebody is seen to come in or go out: never an insert (nobody is in it), a "move" (it IS a walk away,
+ *  and ends its place), or a horror film's last shot (its ending is R3's). The twelfth film's shots 1, 5 and 12. 0-based. */
+export function walkRead(s: ReadonlyArray<HeldScene | null | undefined>, o: { plain?: boolean } = {}): Array<{ i: number; way: "in" | "out"; said: string }> {
+  const n = s.length;
+  const out: Array<{ i: number; way: "in" | "out"; said: string }> = [];
+  s.forEach((x, i) => {
+    if (insertShot(x) || moveShot(x) || (!o.plain && i === n - 1)) return;
+    const w = walkSeen(x?.visual);
+    if (w) out.push({ i, ...w });
+  });
+  return out;
+}
+
+/** THE THINGS PLACED holds — carried things and devices (SHOT-GATE-DESIGN.md, W2), as their words say them */
+const PLACED_WORDS = String.raw`monitors?|screens?|radios?|walkie-talkies?|walkies?|phones?|cellphones?|telephones?|receivers?|handsets?|clocks?|watch(?:es)?|wristwatch(?:es)?|notes?|letters?|papers?|cloths?|towels?|charts?|clipboards?|folders?|tablets?|lamps?|torch(?:es)?|flashlights?|keys?|cups?|mugs?|trays?`;
+const PLACED_THING = new RegExp(String.raw`(?<![\p{L}-])(?:${PLACED_WORDS})(?![\p{L}-])`, "giu");
+/** (one name for a thing however it is said: "walkie-talkies" → "walkie", "a mug" → "cup", "the flashlight" → "torch", the receiver
+ *  → "phone"; a note, a letter, a paper are one sheet of paper — "Valentina reads the note again … the paper shakes", the writer
+ *  lab's nurse-13, shot 9) */
+const placedKey = (w: string): string => {
+  const x = w.toLowerCase();
+  if (x.startsWith("walkie")) return "walkie";
+  if (/phones?$|^receivers?$|^handsets?$/.test(x)) return "phone";
+  if (/^(?:notes?|letters?|papers?)$/.test(x)) return "paper";
+  if (/^(?:torch|flashlight)/.test(x)) return "torch";
+  if (/^(?:cup|mug)/.test(x)) return "cup";
+  if (x.includes("watch")) return "watch";
+  return x.endsWith("s") ? x.slice(0, -1) : x;
+};
+/** (every thing these words have, however said — what a place's first shot, its WHERE and its inserts bring) */
+const thingsAny = (text: unknown): string[] => [...one(text).matchAll(PLACED_THING)].map((m) => placedKey(m[0]));
+/** (the word before a thing that makes it one: "the", "her", somebody's) */
+const THING_LEAD = /^(?:the|a|an|her|his|their|its|this|that|these|those|one|another|my|your|our|some|each|every|no)$/i;
+/** (…and the words that end the run of words before it — a verb's subject, a joining word) */
+const NOT_A_MODIFIER = /^(?:and|or|but|nor|while|as|then|than|when|where|who|whom|which|that|with|without|to|of|on|in|at|by|for|from|into|onto|beside|behind|under|over|near|past|is|are|was|were|be|been|being|has|have|had|does|do|did|it|she|he|they|them|him|we|you|i|not|never)$/i;
+/** THE CARRIED THINGS THESE WORDS NAME AS THINGS — "the monitor", "her radio", "Jamal's watch", "a folded note" — never a verb ("Jamal
+ *  notes the numbers", "she watches him"): a lead word ("the", "her", somebody's) with at most three plain words between. */
+function thingsNamed(text: unknown): Array<{ key: string; word: string; at: number }> {
+  const t = one(text);
+  const out: Array<{ key: string; word: string; at: number }> = [];
+  for (const m of t.matchAll(PLACED_THING)) {
+    const before = t.slice(0, m.index).split(/\s+/).filter(Boolean);
+    let ok = false;
+    for (let k = before.length - 1, used = 0; k >= 0 && used <= 3; k--, used++) {
+      const w = before[k];
+      if (/[^\p{L}'’-]$/u.test(w)) break;
+      const bare = w.replace(/^[^\p{L}]+/u, "");
+      if (THING_LEAD.test(bare) || /^[\p{L}-]+['’]s$/u.test(bare)) { ok = true; break; }
+      if (NOT_A_MODIFIER.test(bare) || /^\p{Lu}/u.test(bare)) break;
+    }
+    if (ok) out.push({ key: placedKey(m[0]), word: m[0].toLowerCase(), at: m.index ?? 0 });
+  }
+  return out;
+}
+/** (a thing FOUND in its own sentence is the story's, never from nowhere: "a folded note slides into view beneath it" — the eleventh
+ *  film's shot 8, the find the film turns on) */
+const FOUND_SAID = /(?<![\p{L}])(?:finds?|finding|found|discover(?:s|ed|ing)?|uncover(?:s|ed|ing)?|reveal(?:s|ed|ing)?|into\s+view|from\s+under|out\s+from|beneath|underneath|under\s+(?:the|her|his|its)\s+(?:pillow|mattress|sheets?|blanket|bed|door|chair)|tucked|hidden|turns?\s+up|pulls?\s+(?:out|free)|draws?\s+out|slips?\s+out)(?![\p{L}])/iu;
+const sentenceAt = (text: string, at: number): string => {
+  const a = Math.max(text.lastIndexOf(".", at), text.lastIndexOf(";", at), text.lastIndexOf("!", at), text.lastIndexOf("?", at));
+  const ends = [".", ";", "!", "?"].map((c) => text.indexOf(c, at)).filter((k) => k >= 0);
+  return text.slice(a + 1, ends.length ? Math.min(...ends) : text.length);
+};
+/** PLACED — in each visit to a place (a run of shots with one WHERE), a shot after its first that names a carried thing or a device
+ *  (PLACED_WORDS) its first shot's VISUAL, its WHERE, or an insert there before it never had. Never an insert itself: it SHOWS its
+ *  thing. The twelfth film: the monitor (2, 3), the radio (9). 0-based: `first` is the visit's first shot. */
+export function placedRead(s: ReadonlyArray<HeldScene | null | undefined>): Array<{ i: number; word: string; first: number }> {
+  const wh = placesOf(s);
+  const hits: Array<{ i: number; word: string; first: number }> = [];
+  let v = 0;
+  let known = new Set<string>();
+  for (let i = 0; i < s.length; i++) {
+    if (i === 0 || wh[i] !== wh[i - 1]) { v = i; known = new Set(thingsAny(`${one(s[i]?.visual)} . ${one(s[i]?.thing)} . ${wh[i]}`)); continue; }
+    if (insertShot(s[i])) { for (const k of thingsAny(`${one(s[i]?.visual)} . ${one(s[i]?.thing)}`)) known.add(k); continue; }
+    const said = new Set<string>();
+    const words = one(s[i]?.visual);
+    for (const t of thingsNamed(words)) {
+      if (known.has(t.key) || said.has(t.key)) continue;
+      if (FOUND_SAID.test(sentenceAt(words, t.at))) { known.add(t.key); continue; }
+      said.add(t.key);
+      hits.push({ i, word: t.word, first: v });
+    }
+  }
+  return hits;
+}
+
+/** (a device that could carry the news, what it does, and what news is) */
+const NEWS_DEVICE = String.raw`(?:radios?|walkie-talkies?|walkies?|phones?|cellphones?|telephones?|pagers?|intercoms?|monitors?|screens?|feeds?|tablets?|laptops?|televisions?|tvs?|cctv|speakers?|texts?|messages?)`;
+const NEWS_CARRY = String.raw`(?:crackl(?:es|ing|ed)|buzz(?:es|ing|ed)|beep(?:s|ing|ed)|flash(?:es|ing|ed)|show(?:s|ing|ed)|display(?:s|ing|ed)|reads|reading|lights?\s+up|lit\s+up|rings?|ringing|says|saying|said|reports?|reporting|announc(?:es|ing|ed)|blar(?:es|ing|ed)|chim(?:es|ing|ed)|pings?|pinging|pinged|vibrat(?:es|ing|ed)|carr(?:ies|ying|ied)|comes?\s+(?:through|over|in)|pops?\s+up|goes\s+off)`;
+const NEWS_WHAT = String.raw`(?:alerts?|alarms?|news|messages?|texts?|calls?|warnings?|codes?|emergenc(?:y|ies)|pages?|reports?|empty|missing|gone|nobody|no\s+one|vanished|moving|movement|figure|shape|flat\s*lines?|flatlin(?:es|ing|ed))`;
+/** A SCREEN, A MONITOR, A RADIO OR A PHONE CARRIES THE NEWS — "her radio … crackles with a bed-nine alert", "the monitor feed is showing
+ *  the bed completely empty", "an alert flashes on the monitor" (never the numbers read off a monitor) */
+const NEWS_ON: readonly RegExp[] = [
+  new RegExp(String.raw`(?<![\p{L}])${NEWS_DEVICE}(?![\p{L}])[^.;!?]{0,60}?(?<![\p{L}])${NEWS_CARRY}(?![\p{L}])[^.;!?]{0,60}?(?<![\p{L}])${NEWS_WHAT}(?![\p{L}])`, "iu"),
+  new RegExp(String.raw`(?<![\p{L}])${NEWS_WHAT}(?![\p{L}])[^.;!?]{0,40}?(?<![\p{L}])${NEWS_CARRY}(?![\p{L}])[^.;!?]{0,25}?(?<![\p{L}])(?:on|over|through|from|across|in)\s+(?:the|a|an|her|his|their)\s+(?:[\p{L}'’-]+\s+)?${NEWS_DEVICE}(?![\p{L}])`, "iu"),
+];
+/** NEWS_SAID — the shots (never an insert) whose VISUAL or line has a device carry the news: the twelfth film's shot 9. 0-based. */
+export function newsRead(s: ReadonlyArray<HeldScene | null | undefined>): Array<{ i: number; said: string }> {
+  const out: Array<{ i: number; said: string }> = [];
+  s.forEach((x, i) => {
+    if (insertShot(x)) return;
+    for (const text of [one(x?.visual), lineOfCaption(x?.caption)]) {
+      const m = NEWS_ON.map((re) => re.exec(text)?.[0] || "").find(Boolean);
+      if (m) { out.push({ i, said: m }); return; }
+    }
+  });
+  return out;
+}
+
+/** THE REVEAL'S SPOT, in the order it is looked for in the reveal's VISUAL */
+const REVEAL_SPOTS: ReadonlyArray<[string, string]> = [
+  ["corner", String.raw`corners?`],
+  ["doorway", String.raw`doorways?|thresholds?`],
+  ["window", String.raw`windows?`],
+  ["end of the corridor", String.raw`end\s+of\s+the\s+(?:[\p{L}'’-]+\s+)?(?:corridor|hall|hallway|ward|passage|passageway)`],
+  ["stairs", String.raw`stairs|stairwell|staircase|landing`],
+  ["closet", String.raw`closets?|wardrobes?|cupboards?`],
+  ["curtain", String.raw`curtains?`],
+  ["door", String.raw`doors?`],
+];
+const EMPTY_WORD = String.raw`(?:empty|bare|vacant|deserted|unoccupied)`;
+/** IS THE SPOT SEEN EMPTY in these words — "the empty corner", "the dark corner stands empty", "the corner opposite — empty", "nothing
+ *  in the corner", "the corner holds nothing" (never "the empty bed … the dark corner": the empty thing must be the spot) */
+function spotEmpty(text: unknown, spot: string): boolean {
+  const t = one(text);
+  if (!t) return false;
+  const S = `(?:${spot})`;
+  return [
+    String.raw`(?<![\p{L}])${EMPTY_WORD}\s+(?:[\p{L}'’-]+\s+){0,2}?${S}(?![\p{L}])`,
+    String.raw`(?<![\p{L}])${S}\s+(?:[\p{L}'’-]+\s+){0,4}?(?:is|stands?|standing|lies|lying|sits?|sitting|remains?|stays?|looks?|seems?|left|still)\s+(?:still\s+|completely\s+|quite\s+|utterly\s+|perfectly\s+)?${EMPTY_WORD}(?![\p{L}])`,
+    String.raw`(?<![\p{L}])${S}(?:\s+[\p{L}'’-]+){0,3}\s*(?:,|—|–)\s*(?:still\s+|completely\s+|quite\s+)?${EMPTY_WORD}(?![\p{L}])`,
+    String.raw`(?<![\p{L}])(?:nothing|nobody|no\s+one|no-one)\s+(?:is\s+|stands?\s+|there\s+|at\s+all\s+)?(?:in|at|by|inside)\s+(?:the|that|this|its|her|his|their)\s+(?:[\p{L}'’-]+\s+){0,2}?${S}(?![\p{L}])`,
+    String.raw`(?<![\p{L}])${S}\s+(?:[\p{L}'’-]+\s+){0,3}?(?:holds?|has|shows?)\s+(?:nothing|nobody|no\s+one)(?![\p{L}])`,
+  ].some((r) => new RegExp(r, "iu").test(t));
+}
+/** REVEAL_SET — a horror film's reveal (its last shot: "beat" "reveal", or a VISUAL that shows its figure), the spot it puts the
+ *  figure in (REVEAL_SPOTS), and whether an earlier shot of the same place shows that spot EMPTY (`set`, else -1). `target`: the shot
+ *  the one rewrite is asked to show it in — the place's latest hold before the reveal, else its latest shot that is no insert (-1:
+ *  none). The twelfth film: the reveal is shot 13, in "the dark corner"; no shot of room nine shows it empty; its shot 5 is asked.
+ *  null: no reveal, or no spot named. 0-based. */
+export function revealSetRead(s: ReadonlyArray<HeldScene | null | undefined>, o: { figure?: unknown } = {}): { reveal: number; spot: string; set: number; target: number } | null {
+  const n = s.length;
+  if (n < 3) return null;
+  const last = n - 1;
+  const v = one(s[last]?.visual);
+  const fig = noFigure(o.figure) ? "" : one(o.figure);
+  if (one(s[last]?.beat).toLowerCase() !== "reveal" && !(fig && figureSeenIn(v, fig))) return null;
+  const spot = REVEAL_SPOTS.find(([, re]) => new RegExp(String.raw`(?<![\p{L}])(?:${re})(?![\p{L}])`, "iu").test(v));
+  if (!spot) return null;
+  const wh = placesOf(s);
+  const here = shots(0, last).filter((j) => wh[j] === wh[last]);
+  if (!here.length) return null;
+  const set = here.find((j) => spotEmpty(`${one(s[j]?.visual)} . ${one(s[j]?.thing)}`, spot[1])) ?? -1;
+  const holds = here.filter((j) => holdShot(s[j]));
+  const others = here.filter((j) => !insertShot(s[j]));
+  const target = holds.length ? holds[holds.length - 1] : others.length ? others[others.length - 1] : -1;
+  return { reveal: last, spot: spot[0], set, target };
+}
+
+/** (a line that says where somebody is going — "I'll check the supply room", "I'm going to get help", "Go find the doctor") */
+const GOING_SAID = /(?<![\p{L}])(?:(?:i['’]m|i\s+am|we['’]re|we\s+are|she['’]s|he['’]s)\s+(?:just\s+)?(?:going|heading|off|popping|running|stepping|nipping)\s+(?:to|back|down|up|out|over|for|outside|across|after)(?![\p{L}])|(?:i['’]ll|i\s+will|we['’]ll|let\s+me)\s+(?:just\s+)?(?:go|head|run|check|look|see|get|fetch|find|call|grab|stall|be\s+(?:right\s+)?back)(?![\p{L}])|go\s+(?:and\s+)?(?:check|get|find|fetch|call|see|look)(?![\p{L}]))/iu;
+/** EXIT, ON A CUT (exitFaults with `cut` — ACTED_ON_A_CUT): the going is SAID, never walked — a line from the other's last shot to the
+ *  stretch's first that says where they are going holds it; else the last shot there with a line (that shot, when it has one) is
+ *  asked to say it, and the other is not seen leaving. */
+function exitCut(s: ReadonlyArray<HeldScene | null | undefined>, o: { last: number; from: number; other: string; why: string }): HeldFault[] {
+  if (shots(o.last, o.from + 1).some((i) => GOING_SAID.test(lineOfCaption(s[i]?.caption)))) return [];
+  const wh = placesOf(s);
+  let v = o.last;
+  while (v > 0 && wh[v - 1] === wh[o.last]) v--;
+  const spoken = shots(v, o.last + 1).filter((i) => !!lineOfCaption(s[i]?.caption));
+  const t = lineOfCaption(s[o.last]?.caption) ? o.last : spoken.length ? spoken[spoken.length - 1] : o.last;
+  return [{ rule: "EXIT", shots: [t], why: o.why, ask: `· ${o.other} LEAVES UNSEEN — ${o.why}. Nobody is ever seen walking out: a going is SAID, and then it is a cut. REWRITE shot ${t + 1} so that its line says where ${o.other} is going, in a few plain words — ${o.other}'s own when the line is ${o.other}'s ("I'll check the supply room."), else said to ${o.other} ("Go check the supply room.") — and ${o.other} is not seen leaving: its VISUAL keeps ${o.other} where the shot before left them, and the shots after it are without ${o.other}. It keeps its WHERE and its speaker, and its line stays about as long.` }];
+}
+
+/** THE SHOT GATE'S WRITER RULES, held (heldFaults' `every.simple`) — each with what the one rewrite is told (`ask`), in SIMPLE_RULES'
+ *  order. `figure`: the film's own (REVEAL_SET); `plain`: a film that is not horror (no REVEAL_SET; its last shot is held to WALK).
+ *  0-based; [] when all hold. */
+export function simpleFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: SimpleRules & { people?: ReadonlyArray<string | null | undefined> | null; figure?: unknown; plain?: boolean } = {}): HeldFault[] {
+  const out: HeldFault[] = [];
+  if (s.length < 2) return out;
+  const q = (x: string): string => noQuotes(one(x)).slice(0, 70);
+  const each = (at: number[], one1: string, many: string): string => (at.length > 1 ? many : one1);
+  if (o.stillHolds) {
+    const h = holdMovesRead(s);
+    if (h.length) {
+      const at = h.map((x) => x.i);
+      const why = h.map((x) => `shot ${x.i + 1} is a hold, and in it "${q(x.said)}"`).join("; ");
+      const example = HOLD_EXAMPLE_STILL.slice(0, HOLD_EXAMPLE_STILL.indexOf(")") + 1);
+      out.push({ rule: "HOLD_MOVES", shots: at, why, ask: `· A HOLD MOVES SOMEBODY — ${why}. A hold never moves anybody in, out of or across the place — the video engine cannot walk them there: the shot freezes, or the next one starts back where this one began. REWRITE ${each(at, "that hold", "each such hold")} so that they stay where the shot before left them (in the film's first shot: where they are in the next) and ONE small thing is done where they stand ${example}. It stays a "hold" with no line, and keeps its WHERE and its "secs".` });
+    }
+  }
+  if (o.placed) {
+    const p = placedRead(s);
+    if (p.length) {
+      const at = [...new Set(p.map((x) => x.i))];
+      const why = p.map((x) => `shot ${x.i + 1} brings in the ${x.word} — shot ${x.first + 1}, the first in "${placeNamed(s[x.first]?.where || "").name || "that place"}", never had it`).join("; ");
+      out.push({ rule: "PLACED", shots: at, why, ask: `· A THING COMES FROM NOWHERE — ${why}. The engine draws each place ONCE, from its first shot, so a thing that shot never had appears out of nowhere: REWRITE ${each(at, "that shot", "each such shot")} WITHOUT it — its VISUAL does what the shot needs with what is already there (the two, the place, what its first shot or an insert there showed). It keeps its WHERE and its speaker, and its line stays about as long.` });
+    }
+  }
+  if (o.cut) {
+    const w = walkRead(s, { plain: o.plain });
+    if (w.length) {
+      const at = w.map((x) => x.i);
+      const why = w.map((x) => `shot ${x.i + 1}: "${q(x.said)}" (${x.way === "in" ? "a way in" : "a way out"})`).join("; ");
+      out.push({ rule: "WALK", shots: at, why, ask: `· SOMEBODY IS SEEN TO COME IN OR GO OUT — ${why}. Nobody is ever seen walking into or out of a place, and no door swings shut behind anybody: an arrival is a CUT to them already there, and a going is SAID in a line — the shots after it are without them. REWRITE ${each(at, "that shot", "each such shot")} so that its VISUAL has everybody already where they are from its first moment, doing what the shot needs from there. It keeps its WHERE and its speaker, and its line stays about as long.` });
+    }
+  }
+  if (o.revealSet && !o.plain) {
+    const r = revealSetRead(s, { figure: o.figure });
+    if (r && r.set < 0 && r.target >= 0) {
+      const fig = noFigure(o.figure) ? "" : one(o.figure);
+      const why = `shot ${r.reveal + 1} shows ${fig || "the figure"} at the ${r.spot}, and no earlier shot of "${placeNamed(s[r.reveal]?.where || "").name || "that place"}" shows the ${r.spot} empty`;
+      out.push({ rule: "REVEAL_SET", shots: [r.target], why, ask: `· THE ${r.spot.toUpperCase()} IS NEVER SEEN EMPTY — ${why}. A reveal frightens only when we have already looked at that very spot and seen nothing there: REWRITE shot ${r.target + 1} so that its VISUAL also shows the ${r.spot} — EMPTY, nothing and nobody in it — taken in by the two, or by the picture itself. It keeps its WHERE, its beat, its speaker and its line.` });
+    }
+  }
+  if (o.newsSaid) {
+    const nw = newsRead(s);
+    if (nw.length) {
+      const at = nw.map((x) => x.i);
+      const why = nw.map((x) => `shot ${x.i + 1}: "${q(x.said)}"`).join("; ");
+      out.push({ rule: "NEWS_SAID", shots: at, why, ask: `· THE NEWS COMES THROUGH A SCREEN OR A RADIO — ${why}. In this film no screen, monitor, radio, phone or walkie-talkie carries what happens: REWRITE ${each(at, "that shot", "each such shot")} so that the news is HEARD — an alarm, a sound from out of sight — and SAID by one of the two in their own words; its VISUAL has them hear it and turn to it, with no screen, monitor, radio or phone in it. It keeps its WHERE and its speaker, and its line stays about as long.` });
+    }
+  }
+  return out;
 }
