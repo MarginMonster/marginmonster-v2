@@ -9,7 +9,7 @@ import { FREE_LINES, freeLinesFor, talkLikePeople } from "../app/lib/natural-lin
 
 test("the talk rule asks for real speech, fitted to who they are and the world they are in", () => {
   const t = talkLikePeople();
-  for (const w of [/contractions/i, /slang/i, /half-sentences/i, /never sound alike/i, /long ago or in another world/i, /never name a feeling/i, /language the lines are written in/i]) assert.match(t, w);
+  for (const w of [/contractions/i, /slang/i, /half-sentences/i, /never sound alike/i, /long ago or in another world/i, /never name a feeling/i]) assert.match(t, w);
   // general: never one genre's or one film's words
   assert.doesNotMatch(t, /\b(horror|comedy|romance|italian|boss|client|nurse)\b/i);
 });
@@ -37,9 +37,11 @@ test("free lines follow the lean switch: admin-only by default, everyone when on
 
 test("the writer's brief: the talk rule on every acted film, the old window kept word for word where lines are not free, no grow pass on free lines", () => {
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
-  assert.match(src, /\$\{talkLikePeople\(\{ child: !!tmpl\.childSafe \}\)\}/);
-  assert.match(src, /opts\.freeLines \? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words/);
-  assert.match(src, /!opts\.freeLines && GENRE_FILMS\.some/);
+  // ENGLISH ONLY — the owner can't spot-check the other languages: any other is written exactly as before
+  assert.match(src, /const talkEnglish = langCode === "en";\r?\n  const freeLines = !!opts\.freeLines && talkEnglish;/);
+  assert.match(src, /\(talkEnglish \? `\$\{talkLikePeople\(\{ child: !!tmpl\.childSafe \}\)\}\\n` : ""\)/);
+  assert.match(src, /\$\{freeLines \? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words/);
+  assert.match(src, /!freeLines && GENRE_FILMS\.some/);
   const route = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
   assert.match(route, /const args = \{ shopId: shop\.id, template: tmpl\.key, topic, freeLines,/);
 });

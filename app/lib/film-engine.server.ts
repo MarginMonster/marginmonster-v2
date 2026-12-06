@@ -754,6 +754,10 @@ export async function previewFilmTreatment(opts: {
   }
   const langCode = normalizeContentLang(shopLang);
   const langName = CONTENT_LANGS[langCode] || "English";
+  // (PEOPLE TALK LIKE PEOPLE — natural-lines.ts — in an ENGLISH film only: the owner, 2026-12-06, "This would be an English
+  //  exclusive problem… I can't speak the other languages to reference or spot check". Any other language: as before.)
+  const talkEnglish = langCode === "en";
+  const freeLines = !!opts.freeLines && talkEnglish;
   const langLine = langCode === "en" ? "" : `\nLANGUAGE: write every caption — the words that are spoken, narrated or sung — and the title in ${langName}. Keep every name exactly as given. Each "visual" and the musicMood stay in English: they are instructions for the picture and the music, never shown or said.`;
   /** the same, for an ask that is about the words alone (a re-fit of the lyrics) */
   const langWordsLine = langCode === "en" ? "" : ` The words stay in ${langName}.`;
@@ -1039,11 +1043,11 @@ export async function previewFilmTreatment(opts: {
     // the film itself (film-dialogue → dealStagings) — the writer does not choose it.
     ? `\nWrite it as a SHORT FILM SCENE with CHARACTER DIALOGUE. Return EXACTLY ${scenes} consecutive SHOTS. Each shot has FOUR fields:\n` +
       `• VISUAL — ${happensBrief(actIdeas)}\n` +
-      `• CAPTION — formatted EXACTLY as "NAME: what they say", ONE speaker per shot. ${opts.freeLines ? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words (~7-9 seconds of speech). This is a HARD window — NEVER a short one-liner (a line that doesn't fill the shot leaves dead air, which makes the AI voice stall or repeat words), and NEVER more than 18 words, because a longer line overruns the 10-second clip and gets cut off at the end. Count the words and stay inside 15-18."} The speaker ALTERNATES shot to shot, building a real back-and-forth with a clear turn at the end; use the cast's names, and make each line a genuine REPLY to the one before it (never a non-sequitur). ONLY the two people in the shot ever speak: the NAME before the colon is always one of their two names, the same single word every time. Anyone else the story needs — a shopkeeper, a parent, a stranger — is talked ABOUT or stands silent in the background, and is never heard; when what they say or do matters, one of the two reports it (\"He says he can't thank us enough!\"). ${tmpl.key === "horror" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}\n` +
+      `• CAPTION — formatted EXACTLY as "NAME: what they say", ONE speaker per shot. ${freeLines ? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words (~7-9 seconds of speech). This is a HARD window — NEVER a short one-liner (a line that doesn't fill the shot leaves dead air, which makes the AI voice stall or repeat words), and NEVER more than 18 words, because a longer line overruns the 10-second clip and gets cut off at the end. Count the words and stay inside 15-18."} The speaker ALTERNATES shot to shot, building a real back-and-forth with a clear turn at the end; use the cast's names, and make each line a genuine REPLY to the one before it (never a non-sequitur). ONLY the two people in the shot ever speak: the NAME before the colon is always one of their two names, the same single word every time. Anyone else the story needs — a shopkeeper, a parent, a stranger — is talked ABOUT or stands silent in the background, and is never heard; when what they say or do matters, one of the two reports it (\"He says he can't thank us enough!\"). ${tmpl.key === "horror" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}\n` +
       `• WHERE — the LOCATION this beat happens in, as a short vivid label (e.g. "${whereEx}"). EVERY shot has one, and while the place stays the same it is the SAME words, letter for letter — other words are read as another place.${lookWords ? ` Every WHERE says this film's light and time of day in its own words — ${lookWords}.` : ""}\n` +
       `• TONE — HOW this exact line is delivered: a short emotional direction for the voice (e.g. "coldly, with quiet menace", "voice rising in anger", "quietly, barely holding it together"). It must MATCH the words so the read is never flat or monotone.\n` +
       // (PEOPLE TALK LIKE PEOPLE — natural-lines.ts: the owner, 2026-12-06, "robot language… no slang… perfect English sentences")
-      `${talkLikePeople({ child: !!tmpl.childSafe })}\n` +
+      (talkEnglish ? `${talkLikePeople({ child: !!tmpl.childSafe })}\n` : "") +
       `${CAMERA_IS_DEALT}\n` +
       // (one scene of a long film: which places the film is set in, and whether it comes back to one, is its PLAN's)
       `${one ? ONE_TAKE.replace(NEVER_BACK, "") : ONE_TAKE}\n` +
@@ -1938,7 +1942,7 @@ export async function previewFilmTreatment(opts: {
   // seconds, and a short line leaves the slack the engine pads with silence or looped words. Sent back once at three
   // LONGER lengths; any trouble and the lines stay as written. (Drama, Horror, Moral and Kids are left as tuned.)
   // (not on the lean engine — natural-lines.ts: there a shot runs as long as its line, and "Wait." is a line)
-  if (tmpl.dialogue && !narrated && !opts.freeLines && GENRE_FILMS.some((g) => g.key === tmpl.key)) {
+  if (tmpl.dialogue && !narrated && !freeLines && GENRE_FILMS.some((g) => g.key === tmpl.key)) {
     const written = list.map((s) => s.caption || "");
     const short = linesTooShort(written);
     if (short.length) {

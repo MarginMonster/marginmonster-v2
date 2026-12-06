@@ -7,7 +7,11 @@
  *      LONGER (dialogue-fit.ts → growAsk). Every line came out the same shape: two tidy sentences.
  *   2. Nothing ever said HOW people talk. So they spoke like a textbook: "I am very happy. My company is very happy."
  *
- * TALK_LIKE_PEOPLE is said to every acted film, on either engine. FREE_LINES takes the place of the 15-18 window only in a
+ * ENGLISH ONLY (the owner, 2026-12-06: "This would be an English exclusive problem I would say, I can't speak the other
+ * languages to reference or spot check"): film-engine.server.ts says neither rule to a film written in another language —
+ * those are written exactly as before.
+ *
+ * TALK_LIKE_PEOPLE is said to every acted English film, on either engine. FREE_LINES takes the place of the 15-18 window only in a
  * film made on the lean engine (lean-scenes.ts), where a shot runs as long as its line (shotSeconds) — so a one-word line
  * is a short shot, not dead air — and there the grow pass is not run. General, never one film's fix: it names no genre,
  * era or story, and says the world of the story decides how its people speak. */
@@ -21,7 +25,6 @@ export function talkLikePeople(o: { child?: boolean } = {}): string {
   return (
     "HOW THEY TALK — like real people, never like a script read aloud. Contractions and loose everyday grammar; half-sentences, a thought cut off and restarted, a question answered with a question, a line that trails off, someone jumping in on the other's last word. " +
     "Each of the two talks the way THEY would — their age, where they are from, their work, their mood right now, and the world and time the story is set in: people of today use the everyday slang people like them really use; a story set long ago or in another world talks its own way, never in modern slang. The two never sound alike. " +
-    "In whatever language the lines are written in, write them the way its speakers really talk, not the way it is written down. " +
     "They never explain the story to each other, never name a feeling outright (\"I am very nervous\") — it shows in how they say things — and never call each other by name line after line. " +
     (o.child ? "This film is for children: no cursing at all." : "The odd mild curse only where these people would really say one.")
   );
