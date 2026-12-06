@@ -121,10 +121,11 @@ test("the request: one moment, a genre with a Short, 5–10 s (8), vertical unle
   assert.equal(storyKindOf({ contentType: "film", filmTemplate: "horror" }, canNarrate), null);
 });
 
+// (RAISED ON PURPOSE — the owner, 2026-12-06: "Still not real enough": a horror Short is phone-flashlight footage; it was "CAMERA: handheld at eye level".)
 test("the brief the roll gets: one moment, the hook in the first second, camera and sound said plainly, nobody speaks, no words on screen, a loop", () => {
   const ask = { idea: "In a basement crawl space, a demon crawls toward the camera on all fours", room: "horror", seconds: 8, aspect: "9:16" as const };
   const d = shortDirection(ask, "@Image1");
-  for (const must of ["One continuous 8-second shot with no cuts, starting exactly on @Image1.", `ONE MOMENT: ${ask.idea}.`, "THE HOOK LANDS IN THE FIRST SECOND", "CAMERA: handheld at eye level", "SOUND: real sound only", "no music, no narrator, nobody speaks", "so it can loop", "No on-screen text, captions, subtitles or logos."]) assert.ok(d.includes(must), must);
+  for (const must of ["One continuous 8-second shot with no cuts, starting exactly on @Image1.", `ONE MOMENT: ${ask.idea}.`, "THE HOOK LANDS IN THE FIRST SECOND", "CAMERA: a phone held in a shaking hand", "SOUND: real sound only", "no music, no narrator, nobody speaks", "so it can loop", "No on-screen text, captions, subtitles or logos."]) assert.ok(d.includes(must), must);
   assert.ok(shortDirection({ ...ask, idea: "x".repeat(5000) }, "<<<image_1>>>").length <= 2400, "far under Kling's 2,500");
   assert.ok(shortDirection({ ...ask, room: "comedy", idea: "A grandma dances to the music in the kitchen" }, "@Image1").includes("the music the moment itself has in it"), "music only where asked");
   const still = shortStillPrompt(ask);
@@ -145,4 +146,12 @@ test("the making: a take's own roll without the found footage — and the queue 
   const at = queue.indexOf('if (payload.contentType === "short") {');
   assert.ok(at > 0 && at < queue.indexOf('if (payload.contentType === "take") {'));
   assert.ok(queue.includes('(await import("./film-shorts.server")).generateShort({'));
+});
+
+test("grain and distortion: a horror Short is finished like phone night footage; other rooms and SHORT_GRAIN=off untouched", async () => {
+  const { shortGrain } = await import("../app/lib/film-shorts.ts");
+  const g = shortGrain("horror", {});
+  for (const f of ["noise=", "chromashift=", "gblur=", "vignette="]) assert.ok(g.includes(f), f);
+  assert.equal(shortGrain("comedy", {}), "");
+  assert.equal(shortGrain("horror", { SHORT_GRAIN: "off" }), "");
 });

@@ -17,7 +17,8 @@ import path from "node:path";
 import { db } from "../db.server";
 import { levelFilm } from "./film-loudness.server";
 import { mirrorRender } from "./object-storage.server";
-import { SHORT_LOOKS, shortDirection, shortStillPrompt, type ShortAsk } from "./film-shorts";
+import { SHORT_LOOKS, shortDirection, shortGrain, shortStillPrompt, type ShortAsk } from "./film-shorts";
+import { runFfmpeg } from "./ugc-ad-pipeline.server";
 import { betterRoll, rollFaulty, TAKE_REF } from "./take";
 import { cutsIn, drawClothed, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
@@ -72,7 +73,17 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
   // 3) the level, on a copy (a copy that will not level plays as rolled)
   const outName = `short-${stamp()}.mp4`;
   const outPath = path.join(dir, outName);
-  fs.copyFileSync(path.join(dir, rawName), outPath);
+  // (a horror Short gets its grain and distortion here — film-shorts.ts → shortGrain; a pass that fails keeps the clean copy)
+  const grain = shortGrain(o.room);
+  let grained = false;
+  if (grain) {
+    try {
+      const r = await runFfmpeg(["-y", "-i", path.join(dir, rawName), "-vf", grain, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", outPath]);
+      grained = r.status === 0 && fs.existsSync(outPath) && fs.statSync(outPath).size > 1000;
+      console.log(`[short] grain — ${grained ? "laid over" : "did not take, the clean roll is kept"}`);
+    } catch { grained = false; }
+  }
+  if (!grained) fs.copyFileSync(path.join(dir, rawName), outPath);
   try { await levelFilm(outPath); } catch { /* left as rolled */ }
   try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* the disk copy is what is used */ }
 

@@ -49,6 +49,14 @@ export const SHORT_LOOKS: Readonly<Record<string, { look: string; camera: string
   mystery: { look: "moody lamplight and fog, deep shadow", camera: "a slow reveal past something in the foreground", sound: "a ticking clock, rain, one creak" },
   moral: { look: "warm everyday daylight, real places", camera: "a steady medium shot at eye level", sound: "the street or the room as it is" },
 };
+/** GRAIN AND DISTORTION, laid over the finished roll (ffmpeg). The owner, of the remade crawl-space Short (2026-12-06): "Still not
+ *  real enough" … "Needs to be more distorted, grainy". A horror Short is finished like cheap phone night footage: heavy moving
+ *  grain, a colour fringe, a little softness, crushed contrast and a dark vignette. SHORT_GRAIN=off: the roll as made. */
+export const SHORT_GRAIN: Readonly<Record<string, string>> = {
+  horror: "noise=alls=34:allf=t+u,chromashift=cbh=3:crh=-3,gblur=sigma=0.7,eq=contrast=1.12:brightness=-0.04:saturation=0.8,vignette=PI/4",
+};
+export const shortGrain = (room: string, env: Record<string, string | undefined> = process.env): string =>
+  (env.SHORT_GRAIN || "").trim().toLowerCase() === "off" ? "" : SHORT_GRAIN[room] || "";
 /** The rooms that have a Short — every genre room. */
 export const SHORT_ROOMS: readonly string[] = Object.keys(SHORT_LOOKS);
 
