@@ -140,15 +140,29 @@ export type ShortAsk = { idea: string; room: string; seconds: number; aspect: "9
 
 /** THE FIRST FRAME the roll starts on — drawn like a take's scene: photographed, everyone clothed, no words in it — and
  *  the moment ALREADY UNDER WAY, so the hook is there on frame one. */
+/** A CREATURE IS A PERSON WHO IS WRONG. The owner, of the first Short (the crawl-space demon, 2026-12-06): "That demon reads
+ *  too ai, it needs to be Human like and off putting creepy." So when the idea names a demon, monster, creature, ghost, entity
+ *  (…) the picture and the roll are told what is frightening in a real photograph: a human body that is subtly wrong — never
+ *  horns, glowing eyes, a costume or a CGI beast. "" when the idea names none. */
+const CREATURE_WORDS = /\b(?:demon\w*|monster\w*|creature\w*|ghost\w*|entit(?:y|ies)|thing|figure|zombie\w*|ghoul\w*|wraith\w*|possessed|crawler\w*|witch\w*|spirit\w*)\b/i;
+export const shortCreature = (idea: string): { look: string; moves: string } => CREATURE_WORDS.test(idea)
+  ? {
+      look: "The creature is HUMAN-LIKE and wrong, never a fantasy monster: a real, gaunt, hairless person with pale grey-white real skin, limbs a little too long, joints bending the wrong way, ribs showing, a blank face with dark sunken eyes and a mouth slightly open — photographed like a real person in that light. No horns, no glowing eyes, no claws, no costume, no prosthetics, no CGI.",
+      moves: "It moves WRONG — the way a person never moves: jerky, too fast then frozen still, its head tilted too far, its eyes never leaving the camera.",
+    }
+  : { look: "", moves: "" };
+
 export function shortStillPrompt(a: Pick<ShortAsk, "idea" | "room" | "aspect">): string {
   const g = SHORT_LOOKS[a.room] || SHORT_LOOKS.drama;
+  const c = shortCreature(shortIdea(a.idea));
   return [
     `A single photographed frame — the very first frame of a ${a.aspect === "16:9" ? "widescreen" : "vertical"} social video: ${shortIdea(a.idea)}.`,
     `The moment is already under way and reads at a glance: the subject large in frame, ${g.look}.`,
+    c.look,
     "Real people, real animals and real things in a real place — photographed, never CGI, never a 3D render, never an illustration.",
     "Everyone in it is fully clothed. No blood, no gore.",
     "No text, no captions, no subtitles, no logos and no watermark anywhere in the picture.",
-  ].join(" ");
+  ].filter(Boolean).join(" ");
 }
 
 /** THE ROLL'S DIRECTION (`ref`: how the engine names the picture — take.ts → TAKE_REF): one moment, the hook in the
@@ -163,10 +177,11 @@ export function shortDirection(a: Pick<ShortAsk, "idea" | "room" | "seconds">, r
     "THE HOOK LANDS IN THE FIRST SECOND: the action is already moving on the first frame — no slow build, no establishing shot.",
     `CAMERA: ${g.camera}.`,
     `Keep every person, creature and thing exactly as in ${ref}.`,
+    shortCreature(idea).moves,
     `SOUND: real sound only — ${g.sound}; ${asksMusic(idea) ? "the music the moment itself has in it" : "no music"}, no narrator, nobody speaks.`,
     "The shot ends close to the way it began, so it can loop.",
     "No on-screen text, captions, subtitles or logos.",
-  ].join(" ");
+  ].filter(Boolean).join(" ");
 }
 
 /** THE PREVIEW the page shows before anything is spent — the shot read back in plain words (each said through t()). */
