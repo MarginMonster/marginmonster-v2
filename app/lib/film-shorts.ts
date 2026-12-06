@@ -158,7 +158,9 @@ export type ShortAsk = { idea: string; room: string; seconds: number; aspect: "9
 const CREATURE_WORDS = /\b(?:demon\w*|monster\w*|creature\w*|ghost\w*|entit(?:y|ies)|thing|figure|zombie\w*|ghoul\w*|wraith\w*|possessed|crawler\w*|witch\w*|spirit\w*)\b/i;
 export const shortCreature = (idea: string): { look: string; moves: string } => CREATURE_WORDS.test(idea)
   ? {
-      look: "The creature is HUMAN-LIKE and wrong, never a fantasy monster: a real, gaunt, hairless person with pale grey-white real skin, limbs a little too long, joints bending the wrong way, ribs showing, a blank face with dark sunken eyes and a mouth slightly open — photographed like a real person in that light. No horns, no glowing eyes, no claws, no costume, no prosthetics, no CGI.",
+      // (the owner, of the bald, pale, hairless version: "The character is the problem" — it read as a mannequin. What is
+      //  unsettling in real footage is an ORDINARY PERSON WHO SHOULD NOT BE THERE.)
+      look: "The thing is an ORDINARY-LOOKING PERSON WHO SHOULD NOT BE THERE, never a monster: a very thin, real man or woman in filthy, torn everyday clothes, long matted dark hair hanging over the face so the face is never clearly seen, dirty real skin, the body bent or crouched in a way that is wrong, the eyes just catching the flashlight through the hair — photographed like a real person in that light. Not bald, not pale-white, no horns, no glowing eyes, no claws, no costume, no make-up, no CGI.",
       moves: "It is only ever SEEN IN GLIMPSES — a pale face or a too-long hand at the edge of the light, then darkness — and it moves WRONG: jerky, too fast then frozen still, its head tilted too far, its eyes never leaving the camera.",
     }
   : { look: "", moves: "" };
