@@ -34,7 +34,7 @@
  * id Kling no longer takes never costs every film its elements. The re-voice after the take still runs where it ran. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
-  ELEMENT_CAST_IDS, ELEMENT_VOICE_FILE, KNOWN_KLING_VOICES, actedElementsOn, bindElements, elementFileUrl, elementOf, elementVoicesOn,
+  ELEMENT_CAST_IDS, ELEMENT_VOICE_FILE, KNOWN_KLING_VOICES, VOICE_SAMPLE_V, voiceFromCurrentSample, voiceSampleUrl, actedElementsOn, bindElements, elementFileUrl, elementOf, elementVoicesOn,
   elementsModelFor, elementsNote, inTake, seenFromBehind, voiceSentenceOut, type TakeCast, type TakeElement,
 } from "./take-elements.ts";
 import type { FalVideoOpts } from "./fal-video-body.ts";
@@ -224,11 +224,13 @@ export function klingVoiceFor(id: string, deps: VoiceDeps = liveVoiceDeps): Prom
       try {
         const kept = await deps.read(klingVoiceKey(id)).catch(() => null);
         const keptId = kept ? voiceIdOf(kept) : "";
-        if (keptId && !refused.has(keptId)) return keptId;
-        if (KNOWN_KLING_VOICES[id] && !refused.has(KNOWN_KLING_VOICES[id])) return KNOWN_KLING_VOICES[id];
+        // (a voice made from an OLDER sample of theirs is passed over — VOICE_SAMPLE_V: the sample was recorded again)
+        const keptCurrent = !!kept && voiceFromCurrentSample(id, srcOf(kept));
+        if (keptId && !refused.has(keptId) && keptCurrent) return keptId;
+        if (!VOICE_SAMPLE_V[id] && KNOWN_KLING_VOICES[id] && !refused.has(KNOWN_KLING_VOICES[id])) return KNOWN_KLING_VOICES[id];
         const base = deps.base();
         if (!base) return "";
-        const src = elementFileUrl(base, id, ELEMENT_VOICE_FILE);
+        const src = voiceSampleUrl(base, id);
         const voiceId = await deps.create(src);
         if (!/^\d{6,30}$/.test(voiceId)) throw new Error(`create-voice gave no voice id (${voiceId.slice(0, 40)})`);
         try { await deps.write(klingVoiceKey(id), JSON.stringify({ voiceId, src, madeAt: new Date(deps.now()).toISOString() })); }
@@ -249,6 +251,10 @@ export function klingVoiceFor(id: string, deps: VoiceDeps = liveVoiceDeps): Prom
 function voiceIdOf(value: string): string {
   try { const v = JSON.parse(value) as { voiceId?: unknown }; if (v && typeof v === "object" && typeof v.voiceId === "string") return /^\d{6,30}$/.test(v.voiceId) ? v.voiceId : ""; } catch { /* a bare id */ }
   return /^\d{6,30}$/.test(value.trim()) ? value.trim() : "";
+}
+/** (the sample a kept row's voice was made from — "" for a bare id) */
+function srcOf(value: string): string {
+  try { const v = JSON.parse(value) as { src?: unknown }; return v && typeof v === "object" && typeof v.src === "string" ? v.src : ""; } catch { return ""; }
 }
 /** (for a test: forget every voice this process made or failed to make) */
 export function forgetKlingVoices(): void { made.clear(); failedAt.clear(); refused.clear(); }

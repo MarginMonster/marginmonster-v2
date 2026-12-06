@@ -17,8 +17,12 @@ export const BENCH_KLING4_ENDPOINTS: readonly string[] = [
   "kling/v4/reference-to-video",
   "kling/v4/flash/reference-to-video",
 ];
+/** …and a stock actor's OWN designed voice (ttv-…, which lives only on our fal account) reading a script — to record a new
+ *  voice.mp3 for an actor whose sample was read flat (2026-12-06, the owner: "its still kind of flat" — OMAR's sample spans
+ *  4 semitones, and a Kling clone copies the reading it was made from). */
+export const BENCH_VOICE_ENDPOINTS: readonly string[] = ["fal-ai/minimax/speech-02-hd"];
 /** Is this one of the bench's endpoints? */
-export const benchEndpointOk = (endpoint: string): boolean => BENCH_ENDPOINTS.includes(endpoint) || BENCH_KLING4_ENDPOINTS.includes(endpoint);
+export const benchEndpointOk = (endpoint: string): boolean => BENCH_ENDPOINTS.includes(endpoint) || BENCH_KLING4_ENDPOINTS.includes(endpoint) || BENCH_VOICE_ENDPOINTS.includes(endpoint);
 
 /** Requests one server process will make before it refuses (a runaway loop costs at most this many takes). */
 export const BENCH_MAX_SUBMITS = 40;

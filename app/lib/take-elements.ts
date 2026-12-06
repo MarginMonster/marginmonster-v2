@@ -82,6 +82,16 @@ export function stockIdOfFace(faceUrl: string | null | undefined): string {
  *  (SHOPIFY_APP_URL, no trailing slash — as every seed the takes are handed). */
 export const elementFileUrl = (base: string, id: string, file: string): string => `${String(base || "").replace(/\/$/, "")}/cast-elements/${id}/${file}?v=${ELEMENTS_V}`;
 
+/** A RE-RECORDED VOICE SAMPLE (2026-12-06 — the owner: "its still kind of flat"). A Kling clone copies the reading it was
+ *  made from, and some samples were read flat (OMAR's spans 4 semitones; lively speech 8+). An actor whose voice.mp3 was
+ *  recorded again gets a number here: their sample's address carries it (`&s=<n>`, past the immutable cache), and a Kling
+ *  voice kept from an older sample — the database row, or KNOWN_KLING_VOICES — is passed over and made again from the new
+ *  one (take-elements.server.ts → klingVoiceFor). No number: as before. */
+export const VOICE_SAMPLE_V: Readonly<Record<string, number>> = {};
+export const voiceSampleUrl = (base: string, id: string): string => `${elementFileUrl(base, id, ELEMENT_VOICE_FILE)}${VOICE_SAMPLE_V[id] ? `&s=${VOICE_SAMPLE_V[id]}` : ""}`;
+/** Was a kept voice made from the actor's CURRENT sample? */
+export const voiceFromCurrentSample = (id: string, src: string): boolean => !VOICE_SAMPLE_V[id] || new RegExp(`[?&]s=${VOICE_SAMPLE_V[id]}(?:&|$)`).test(String(src || ""));
+
 /** ONE ACTOR AS AN ELEMENT (fal's KlingV3ComboElementInput — fal-video-body.ts → FalElement): the frontal picture and its
  *  three angles; `voiceId` only when a Kling voice was made for them. */
 export type TakeElement = FalElement;

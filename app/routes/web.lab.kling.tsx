@@ -15,7 +15,7 @@ import type { ActionFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { isAdminEmail } from "../lib/admin.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
-import { benchBody, benchEndpointOk, BENCH_ENDPOINTS, BENCH_KLING4_ENDPOINTS, BENCH_MAX_SUBMITS } from "../lib/kling-bench";
+import { benchBody, benchEndpointOk, BENCH_ENDPOINTS, BENCH_KLING4_ENDPOINTS, BENCH_MAX_SUBMITS, BENCH_VOICE_ENDPOINTS } from "../lib/kling-bench";
 
 let submits = 0;
 
@@ -29,7 +29,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await request.formData();
   const intent = String(form.get("intent") || "").trim();
   const endpoint = String(form.get("endpoint") || "").trim();
-  if (!benchEndpointOk(endpoint)) return json({ error: `endpoint must be one of ${[...BENCH_ENDPOINTS, ...BENCH_KLING4_ENDPOINTS].join(", ")}` }, { status: 400 });
+  if (!benchEndpointOk(endpoint)) return json({ error: `endpoint must be one of ${[...BENCH_ENDPOINTS, ...BENCH_KLING4_ENDPOINTS, ...BENCH_VOICE_ENDPOINTS].join(", ")}` }, { status: 400 });
   const auth = { Authorization: `Key ${key}` };
 
   if (intent === "submit") {

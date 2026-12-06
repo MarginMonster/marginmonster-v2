@@ -138,7 +138,7 @@ test("the WRITER: every acted genre but horror is told its figure — glimpsed w
   assert.ok(FIGURE_AT_THE_END.includes("SAME PLACE as the shot before it") && FIGURE_AT_THE_END.includes("its CAPTION is \"\""));
   for (const w of [FIGURE_SEEN, FIGURE_AT_THE_END]) assert.ok(!HORROR_WORDS.test(w), w);
   const eng = read("app", "lib", "film-engine.server.ts");
-  const at = eng.indexOf("(figureGenre(tmpl.key) ? `${FIGURE_SEEN}\\n${ends ? `${FIGURE_AT_THE_END}\\n` : \"\"}` : \"\")");
+  const at = eng.indexOf("(figureGenre(tmpl.key) ? `${FIGURE_SEEN}\\n${ends ? `${FIGURE_AT_THE_END}\\n` : \"\"}${tmpl.key !== \"horror\" ? `${SEEN_PLAINLY}\\n` : \"\"}` : \"\")");
   assert.ok(at > eng.indexOf("(tmpl.key === \"horror\" ? `${SEEN_WHEN_SEEN}"), "after horror's own, in the acted brief");
   // a wordless shot outside horror stays as it was
   assert.ok(eng.includes("${tmpl.key === \"horror\" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}"));

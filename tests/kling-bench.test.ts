@@ -78,6 +78,15 @@ test("Kling 4 (and its Flash) can be tried by hand on the bench — the lean pat
   for (const e of ["kling/v4/image-to-video", "kling/v4/text-to-video", "fal-ai/kling-video/v4/pro/reference-to-video", "", "kling/v4/reference-to-video/extra"]) assert.equal(benchEndpointOk(e), false, e);
 });
 
+test("an actor's own designed voice can read a script on the bench — that one speech endpoint, nothing else", async () => {
+  const { BENCH_VOICE_ENDPOINTS } = await import("../app/lib/kling-bench.ts");
+  assert.deepEqual([...BENCH_VOICE_ENDPOINTS], ["fal-ai/minimax/speech-02-hd"]);
+  assert.equal(benchEndpointOk("fal-ai/minimax/speech-02-hd"), true);
+  for (const e of ["fal-ai/minimax/speech-02-turbo", "fal-ai/minimax/voice-design", "fal-ai/minimax/voice-clone", "fal-ai/elevenlabs/tts"]) assert.equal(benchEndpointOk(e), false, e);
+  const r = benchBody({ text: "Wait, wait — he's here? Now?", voice_setting: { voice_id: "ttv-voice-2026072008252526-bvlGzgPZ", emotion: "surprised" }, output_format: "url" }, BASE);
+  assert.equal(r.ok, true, "text and a voice id are not files");
+});
+
 test("a Kling 4 scene body passes the bench's file check: our place picture and our element pictures become full URLs", () => {
   const r = benchBody({
     multi_prompt: [{ prompt: "Wide shot of the office. @Element1 says: \"Monday.\"", duration: 4 }, { prompt: "Close-up of @Element2.", duration: 3 }],
