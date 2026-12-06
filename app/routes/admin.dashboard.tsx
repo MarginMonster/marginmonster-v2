@@ -13,6 +13,7 @@ import { Link, useLoaderData } from "@remix-run/react";
 import { db } from "../db.server";
 import { isOwner } from "../lib/admin.server";
 import { PLAN_BY_KEY, resolveTierKey } from "../lib/plan-config";
+import { ADMIN_CSS, AdminBar } from "../components/admin/admin-kit";
 
 export const meta = () => [{ title: "Dev dashboard · EasyMode" }];
 
@@ -131,11 +132,16 @@ const LABEL: Record<string, string> = {
 export default function DevDashboard() {
   const { users, money: m, usage, generatedAt } = useLoaderData<typeof loader>();
   return (
-    <div className="dd-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+    <div className="adm">
+    <div className="adm-in dd-wrap">
+      <style dangerouslySetInnerHTML={{ __html: ADMIN_CSS + CSS }} />
+      <AdminBar here="dashboard" />
       <header className="dd-head">
-        <h1 className="dd-title">Dev dashboard</h1>
-        <p className="dd-sub">easymodeapp.com · as of {generatedAt} · <Link to="/admin/members">members →</Link></p>
+        <div>
+          <h1 className="dd-title">Dev dashboard</h1>
+          <p className="dd-sub">easymodeapp.com · as of {generatedAt}</p>
+        </div>
+        <Link to="/admin/members" className="adm-btn dd-members">Members &amp; what they made →</Link>
       </header>
 
       <div className="dd-cards">
@@ -190,6 +196,7 @@ export default function DevDashboard() {
         </section>
       </div>
     </div>
+    </div>
   );
 }
 
@@ -212,39 +219,39 @@ function Row({ k, v, sub, strong, neg }: { k: string; v: string; sub?: boolean; 
 }
 
 const CSS = `
-.dd-wrap{max-width:1100px;margin:0 auto;padding:28px 18px 64px;color:#14201A;font-family:Poppins,system-ui,sans-serif}
-.dd-head{margin-bottom:18px}
-.dd-title{font-size:30px;font-weight:700;margin:0;letter-spacing:-.01em}
-.dd-sub{margin:4px 0 0;color:#5a6b61;font-size:14px}
-.dd-sub a{color:#0C7A46;text-decoration:none;font-weight:600}
-.dd-cards{display:grid;grid-template-columns:repeat(6,1fr);gap:11px;margin-bottom:22px}
-.dd-card{background:#fff;border:1px solid #e3e9e4;border-radius:14px;padding:15px 16px}
-.dd-card-accent{background:#0C7A46;border-color:#0C7A46}
+.dd-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 18px}
+.dd-title{font:800 28px Poppins,system-ui,sans-serif;margin:18px 0 0;letter-spacing:-.015em;line-height:1.15}
+.dd-sub{margin:4px 0 0;color:var(--tx2);font-size:14px}
+.dd-members{flex:0 1 auto}
+.dd-cards{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:20px}
+.dd-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+.dd-card-accent{background:var(--green);border-color:var(--green)}
 .dd-card-accent .dd-card-val,.dd-card-accent .dd-card-lbl,.dd-card-accent .dd-card-sub{color:#fff}
 .dd-card-accent .dd-card-sub{opacity:.85}
-.dd-card-warn{background:#fdf6e3;border-color:#f0e2bf}
-.dd-card-val{font-size:25px;font-weight:700;line-height:1.05;letter-spacing:-.01em}
-.dd-card-lbl{margin-top:6px;font-size:12px;color:#5a6b61;font-weight:600}
-.dd-card-sub{margin-top:3px;font-size:11px;color:#8a978f}
-.dd-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.dd-panel{background:#fff;border:1px solid #e3e9e4;border-radius:16px;padding:18px 20px}
-.dd-wide{grid-column:1 / -1}
-.dd-h2{font-size:14px;font-weight:700;margin:0 0 12px;color:#14201A}
-.dd-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-bottom:1px solid #f0f3f0;font-size:14px}
+.dd-card-warn{border-color:var(--line2)}
+.dd-card-warn .dd-card-val{color:var(--gold)}
+.dd-card-val{font:700 24px Poppins,system-ui,sans-serif;line-height:1.05;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.dd-card-lbl{margin-top:6px;font-size:12px;color:var(--tx2);font-weight:600}
+.dd-card-sub{margin-top:3px;font-size:11px;color:var(--tx3)}
+.dd-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dd-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.dd-wide{grid-column:1 / -1;overflow-x:auto}
+.dd-h2{font:700 14.5px Poppins,system-ui,sans-serif;margin:0 0 10px;color:var(--tx)}
+.dd-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .dd-row:last-child{border-bottom:none}
-.dd-row-k{color:#4a554e}
+.dd-row-k{color:var(--tx2)}
 .dd-row-v{font-weight:700;font-variant-numeric:tabular-nums}
-.dd-dim{color:#8a978f}
-.dd-pos{color:#0C7A46}
-.dd-neg{color:#c0392b}
-.dd-note{font-size:12px;color:#8a978f;line-height:1.5;margin:12px 0 0}
+.dd-dim{color:var(--tx3)}
+.dd-pos{color:var(--mint)}
+.dd-neg{color:var(--red)}
+.dd-note{font-size:12px;color:var(--tx3);line-height:1.5;margin:12px 0 0}
 .dd-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
-.dd-tbl th{text-align:left;padding:8px 10px;background:#f4f7f4;color:#5a6b61;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #e3e9e4}
+.dd-tbl th{text-align:left;padding:8px 10px;background:rgba(255,253,247,.05);color:var(--tx2);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);white-space:nowrap}
 .dd-tbl th:not(:first-child){text-align:right}
-.dd-tbl td{padding:8px 10px;border-bottom:1px solid #eef2ee}
+.dd-tbl td{padding:8px 10px;border-bottom:1px solid var(--line)}
 .dd-tbl tr:last-child td{border-bottom:none}
 .dd-num{text-align:right;font-variant-numeric:tabular-nums}
-.dd-empty{color:#8a978f;text-align:center;padding:14px 0}
+.dd-empty{color:var(--tx3);text-align:center;padding:14px 0}
 @media (max-width:860px){.dd-cards{grid-template-columns:repeat(3,1fr)}.dd-grid{grid-template-columns:1fr}}
-@media (max-width:520px){.dd-cards{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.dd-cards{grid-template-columns:repeat(2,1fr)}.dd-members{width:100%}}
 `;

@@ -9,14 +9,20 @@
  *      /art-status and /api/diag.
  *
  * With NEITHER env set the route 404s for everyone, so its very existence
- * stays hidden by default. Read-only. */
+ * stays hidden by default. Read-only.
+ *
+ * 2026-12-05 restyle (his ask: "see testers and users things in a stylish manner simply"): a card per
+ * person instead of a 12-column table, each tagged User / Tester / You (rule in components/admin/admin-kit),
+ * with a filter for the two groups and one button into everything they made. */
 
-import type { LoaderFunctionArgs } from "@remix-run/node";
+import type { LoaderFunctionArgs, SerializeFrom } from "@remix-run/node";
 import { json } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
+import { useState } from "react";
 import { db } from "../db.server";
-import { isOwner } from "../lib/admin.server";
+import { isOwner, isAdminEmail } from "../lib/admin.server";
 import type { PlanType } from "@prisma/client";
+import { ADMIN_CSS, AdminBar, WhoTag, hostOf, placeOfTz, type Who } from "../components/admin/admin-kit";
 
 export const meta = () => [{ title: "Members · EasyMode" }];
 
@@ -43,6 +49,7 @@ type Row = {
   lang: string | null;
   tz: string | null;
   shopId: string | null;
+  who: Who; // derived from the fields above — no extra reads
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -75,6 +82,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const planLabel = plan
       ? planName(plan.type) + (plan.active ? "" : " (inactive)")
       : "Free";
+    // Tester = made at /admin/seed-beta: named "Beta Tester" there, and given an active Legend plan with
+    // no Stripe subscription and no trial (a paying Legend member always has a subscription on file).
+    const tester = a.name === "Beta Tester" || (!!plan && plan.type === "ANTHEM" && plan.active && !a.stripeSubId && !trialing);
+    const who: Who = isAdminEmail(a.email) ? "you" : tester ? "tester" : "user";
     return {
       email: a.email,
       name: a.name || "—",
@@ -93,6 +104,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       lang: shop?.contentLang ?? null,
       tz: shop?.timezone ?? null,
       shopId: shopId ?? null,
+      who,
     };
   });
 
@@ -123,132 +135,165 @@ function planName(t: PlanType): string {
   }
 }
 
+type Show = "all" | "user" | "tester";
+
 export default function AdminMembers() {
   const { rows, summary } = useLoaderData<typeof loader>();
-  return (
-    <div className="am-wrap">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <header className="am-head">
-        <h1 className="am-title">Members</h1>
-        <p className="am-sub">Everyone who's signed up on EasyMode · as of {summary.generatedAt}</p>
-      </header>
+  const [show, setShow] = useState<Show>("all");
+  const [q, setQ] = useState("");
 
-      <div className="am-cards">
-        <Card label="Total members" value={summary.total} />
-        <Card label="Paid" value={summary.paid} accent />
-        <Card label="Trialing" value={summary.trialing} />
-        <Card label="New this week" value={summary.newThisWeek} />
+  const users = rows.filter((r) => r.who === "user").length;
+  const testers = rows.filter((r) => r.who === "tester").length;
+  // Paying = a subscription on a plan that is still on, and past its trial.
+  const paying = rows.filter((r) => r.paid && r.planActive && !r.trialing).length;
+  const needle = q.trim().toLowerCase();
+  const list = rows.filter((r) =>
+    (show === "all" || r.who === show) &&
+    (!needle || r.email.toLowerCase().includes(needle) || r.name.toLowerCase().includes(needle)));
+
+  const tabs: { key: Show; label: string; n: number }[] = [
+    { key: "all", label: "Everyone", n: rows.length },
+    { key: "user", label: "Users", n: users },
+    { key: "tester", label: "Testers", n: testers },
+  ];
+
+  return (
+    <div className="adm">
+      <style dangerouslySetInnerHTML={{ __html: ADMIN_CSS + CSS }} />
+      <div className="adm-in">
+        <AdminBar here="members" />
+        <header>
+          <h1 className="adm-h1">Members</h1>
+          <p className="adm-sub">Everyone who has signed up, newest first · as of {summary.generatedAt}</p>
+        </header>
+
+        <div className="adm-stats">
+          <div className="adm-stat adm-stat-green"><b>{users}</b><span>Real users</span></div>
+          <div className="adm-stat adm-stat-gold"><b>{testers}</b><span>Testers</span></div>
+          <div className="adm-stat"><b>{paying}</b><span>Paying</span></div>
+          <div className="adm-stat"><b>{summary.trialing}</b><span>On a free trial</span></div>
+          <div className="adm-stat"><b>{summary.newThisWeek}</b><span>Joined this week</span></div>
+        </div>
+
+        {rows.length === 0 ? (
+          <p className="adm-empty">No members yet.</p>
+        ) : (
+          <>
+            <div className="am-tools">
+              <div className="am-tabs" role="tablist" aria-label="Show">
+                {tabs.map((t) => (
+                  <button key={t.key} type="button" role="tab" aria-selected={show === t.key}
+                    className={"am-tab am-tab-" + t.key} onClick={() => setShow(t.key)}>
+                    {t.label} <span className="am-tab-n">{t.n}</span>
+                  </button>
+                ))}
+              </div>
+              <input className="am-search" type="search" value={q} onChange={(e) => setQ(e.target.value)}
+                placeholder="Find by name or email" aria-label="Find a member by name or email" />
+            </div>
+
+            {list.length === 0 ? (
+              <p className="adm-empty">Nobody here matches.</p>
+            ) : (
+              <div className="am-list">
+                {list.map((r) => <MemberCard key={r.email} r={r} />)}
+              </div>
+            )}
+          </>
+        )}
+        <p className="adm-note">Testers are the logins made on the beta-tester page (a Legend plan given free, no card). “You” is your own admin login.</p>
+      </div>
+    </div>
+  );
+}
+
+type RowView = SerializeFrom<typeof loader>["rows"][number];
+
+function MemberCard({ r }: { r: RowView }) {
+  // A real name if they gave one; a tester's "Beta Tester" says nothing, so their email is the name.
+  const named = r.name !== "—" && r.name !== "Beta Tester";
+  const title = named ? r.name : r.email;
+  const initial = (title.trim()[0] || "?").toUpperCase();
+  const planText = r.plan === "Free" ? "Free" : r.plan.replace(" (inactive)", "") + (r.planActive ? " plan" : " · stopped");
+  const pct = r.tokensIncluded ? Math.min(100, Math.round(((r.tokensUsed || 0) / r.tokensIncluded) * 100)) : 0;
+  return (
+    <article className={"am-card am-card-" + r.who}>
+      <div className="am-top">
+        <span className={"am-ava am-ava-" + r.who} aria-hidden="true">{initial}</span>
+        <div className="am-id">
+          <div className="am-name" title={title}>{title}</div>
+          {named && <div className="am-mail" title={r.email}>{r.email}</div>}
+        </div>
+        <WhoTag who={r.who} />
       </div>
 
-      {rows.length === 0 ? (
-        <p className="am-empty">No members yet.</p>
-      ) : (
-        <div className="am-tablewrap">
-          <table className="am-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Email</th>
-                <th>Name</th>
-                <th>Joined</th>
-                <th>Plan</th>
-                <th>Tokens</th>
-                <th>Lvl</th>
-                <th>Lifetime</th>
-                <th>Store</th>
-                <th>Lang</th>
-                <th>Timezone</th>
-                <th>Made</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={r.email}>
-                  <td className="am-num">{i + 1}</td>
-                  <td className="am-email">{r.email}</td>
-                  <td>{r.name}</td>
-                  <td className="am-nowrap">{r.joined}</td>
-                  <td>
-                    <span className="am-plan">{r.plan}</span>
-                    {r.paid && <span className="am-badge am-badge-paid">paid</span>}
-                    {r.trialing && <span className="am-badge am-badge-trial">trial</span>}
-                  </td>
-                  <td className="am-nowrap">
-                    {r.tokensIncluded == null ? (
-                      "—"
-                    ) : (
-                      <>
-                        {r.tokensUsed}/{r.tokensIncluded}
-                        {r.tokensExtra ? <span className="am-extra"> +{r.tokensExtra}</span> : null}
-                      </>
-                    )}
-                  </td>
-                  <td className="am-num">{r.level ?? "—"}</td>
-                  <td className="am-num">{r.lifetimeSpent ?? "—"}</td>
-                  <td className="am-store">
-                    {r.store ? (
-                      <a href={r.store} target="_blank" rel="noreferrer">{hostOf(r.store)}</a>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="am-nowrap">{(r.lang || "—").toUpperCase()}</td>
-                  <td className="am-nowrap am-tz">{r.tz || "—"}</td>
-                  <td className="am-nowrap">{r.shopId ? <Link to={`/admin/member/${r.shopId}`} className="am-view">view →</Link> : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="am-chips">
+        <span className="adm-chip">{planText}</span>
+        {r.trialing ? <span className="adm-chip adm-chip-trial">On trial</span>
+          : r.paid && r.planActive ? <span className="adm-chip adm-chip-paid">Paying</span> : null}
+        <span className="adm-chip">Joined {r.joined}</span>
+      </div>
+
+      <div className="am-facts">
+        <div><b>{r.level ?? "—"}</b><span>Level</span></div>
+        <div><b>{r.lifetimeSpent == null ? "—" : r.lifetimeSpent.toLocaleString("en-US")}</b><span>Tokens spent</span></div>
+        <div>
+          <b>{r.tokensIncluded == null ? "—" : `${(r.tokensUsed || 0).toLocaleString("en-US")} / ${r.tokensIncluded.toLocaleString("en-US")}`}</b>
+          <span>Plan tokens used{r.tokensExtra ? <em> +{r.tokensExtra.toLocaleString("en-US")} extra</em> : null}</span>
+          {r.tokensIncluded != null && <i className="am-meter" aria-hidden="true"><i style={{ width: pct + "%" }} /></i>}
         </div>
-      )}
-    </div>
-  );
-}
+      </div>
 
-function Card({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
-  return (
-    <div className={"am-card" + (accent ? " am-card-accent" : "")}>
-      <div className="am-card-val">{value}</div>
-      <div className="am-card-lbl">{label}</div>
-    </div>
+      <div className="am-foot">
+        <div className="am-small">
+          {r.store && <a href={r.store} target="_blank" rel="noreferrer" className="am-store">{hostOf(r.store)} ↗</a>}
+          {r.lang && <span title="The language the AI writes in for them">Writes in {r.lang.toUpperCase()}</span>}
+          {r.tz && <span title={r.tz}>{placeOfTz(r.tz)} time</span>}
+        </div>
+        {r.shopId
+          ? <Link to={`/admin/member/${r.shopId}`} state={{ who: r.who }} className="adm-btn am-go">See what they made →</Link>
+          : <span className="am-nostudio">No studio yet</span>}
+      </div>
+    </article>
   );
-}
-
-/** "example.com" from a URL, falling back to the raw string. */
-function hostOf(url: string): string {
-  try { return new URL(url).host.replace(/^www\./, ""); } catch { return url; }
 }
 
 const CSS = `
-.am-wrap{max-width:1100px;margin:0 auto;padding:28px 18px 64px;color:#14201A;font-family:Poppins,system-ui,sans-serif}
-.am-head{margin-bottom:18px}
-.am-title{font-size:30px;font-weight:700;margin:0;letter-spacing:-.01em}
-.am-sub{margin:4px 0 0;color:#5a6b61;font-size:14px}
-.am-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
-.am-card{background:#fff;border:1px solid #e3e9e4;border-radius:14px;padding:16px 18px}
-.am-card-accent{background:#0C7A46;border-color:#0C7A46}
-.am-card-accent .am-card-val,.am-card-accent .am-card-lbl{color:#fff}
-.am-card-val{font-size:28px;font-weight:700;line-height:1}
-.am-card-lbl{margin-top:6px;font-size:12px;color:#5a6b61;font-weight:500}
-.am-tablewrap{background:#fff;border:1px solid #e3e9e4;border-radius:14px;overflow:auto}
-.am-table{width:100%;border-collapse:collapse;font-size:13px}
-.am-table th{text-align:left;padding:11px 12px;background:#f4f7f4;color:#5a6b61;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;border-bottom:1px solid #e3e9e4}
-.am-table td{padding:10px 12px;border-bottom:1px solid #eef2ee;vertical-align:middle}
-.am-table tr:last-child td{border-bottom:none}
-.am-table tbody tr:hover{background:#fafcfa}
-.am-num{text-align:right;font-variant-numeric:tabular-nums;color:#5a6b61}
-.am-nowrap{white-space:nowrap}
-.am-email{font-weight:600}
-.am-plan{font-weight:600}
-.am-extra{color:#0C7A46;font-weight:600}
-.am-tz{color:#5a6b61;font-size:12px}
-.am-store a{color:#0C7A46;text-decoration:none}
-.am-store a:hover{text-decoration:underline}
-.am-view{color:#0C7A46;text-decoration:none;font-weight:600;white-space:nowrap}
-.am-view:hover{text-decoration:underline}
-.am-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;vertical-align:middle}
-.am-badge-paid{background:#0C7A46;color:#fff}
-.am-badge-trial{background:#fdecc8;color:#8a5a00}
-.am-empty{color:#5a6b61;font-size:15px;padding:40px 0;text-align:center}
-@media (max-width:720px){.am-cards{grid-template-columns:repeat(2,1fr)}}
+.am-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.am-tabs{display:flex;gap:4px;background:rgba(255,253,247,.05);border:1px solid var(--line);border-radius:999px;padding:3px;flex:1 1 auto;max-width:420px}
+.am-tab{flex:1;min-height:40px;border:0;border-radius:999px;background:none;color:var(--tx2);font:600 13.5px Poppins,system-ui,sans-serif;cursor:pointer;white-space:nowrap;padding:0 10px}
+.am-tab:hover{color:var(--tx)}
+.am-tab[aria-selected=true]{background:var(--cream);color:var(--ink)}
+.am-tab-tester[aria-selected=true]{background:var(--gold)}
+.am-tab-user[aria-selected=true]{background:var(--green);color:#fff}
+.am-tab-n{opacity:.7;font-weight:500;margin-left:2px}
+.am-search{flex:1 1 220px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:400 15px Inter,system-ui,sans-serif;padding:0 14px}
+.am-search::placeholder{color:var(--tx3)}
+.am-search:focus{outline:none;border-color:var(--green2);box-shadow:0 0 0 3px rgba(31,164,99,.2)}
+.am-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.am-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+.am-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--green2)}
+.am-card-tester::before{background:var(--gold)}
+.am-card-you::before{background:var(--cream);opacity:.6}
+.am-top{display:flex;align-items:center;gap:12px;min-width:0}
+.am-ava{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 17px Poppins,system-ui,sans-serif;background:var(--green);color:#fff}
+.am-ava-tester{background:var(--gold);color:var(--ink)}
+.am-ava-you{background:var(--cream);color:var(--ink)}
+.am-id{min-width:0;flex:1}
+.am-name{font:700 15.5px Poppins,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.am-mail{font-size:12.5px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.am-chips{display:flex;flex-wrap:wrap;gap:6px}
+.am-facts{display:grid;grid-template-columns:auto auto 1fr;gap:6px 18px;padding:12px 0 0;border-top:1px solid var(--line)}
+.am-facts b{display:block;font:700 16px Poppins,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.am-facts span{display:block;font-size:11.5px;color:var(--tx3);margin-top:1px}
+.am-facts em{font-style:normal;color:var(--mint);font-weight:600}
+.am-meter{display:block;height:5px;border-radius:99px;background:rgba(255,253,247,.1);margin-top:6px;overflow:hidden}
+.am-meter i{display:block;height:100%;background:linear-gradient(90deg,var(--green2),var(--mint));border-radius:99px}
+.am-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:auto}
+.am-small{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--tx3);min-width:0}
+.am-store{color:var(--mint);text-decoration:none;font-weight:600}
+.am-store:hover{text-decoration:underline}
+.am-go{flex:1 0 auto;max-width:100%}
+.am-nostudio{font-size:12.5px;color:var(--tx3)}
+@media (max-width:420px){.am-list{grid-template-columns:1fr}.am-tabs{max-width:none;flex-basis:100%}.am-go{width:100%}.am-facts{gap:6px 14px}}
 `;
