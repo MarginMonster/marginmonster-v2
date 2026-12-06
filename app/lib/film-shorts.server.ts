@@ -78,7 +78,7 @@ export async function generateShort(o: ShortAsk & { shopId: string; section?: st
   let grained = false;
   if (grain) {
     try {
-      const r = await runFfmpeg(["-y", "-i", path.join(dir, rawName), "-vf", grain, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", outPath]);
+      const r = await runFfmpeg(["-y", "-i", path.join(dir, rawName), "-vf", grain, "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-maxrate", "6M", "-bufsize", "12M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", outPath]);
       grained = r.status === 0 && fs.existsSync(outPath) && fs.statSync(outPath).size > 1000;
       console.log(`[short] grain — ${grained ? "laid over" : "did not take, the clean roll is kept"}`);
     } catch { grained = false; }
