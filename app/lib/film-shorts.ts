@@ -160,7 +160,9 @@ export const shortCreature = (idea: string): { look: string; moves: string } => 
   ? {
       // (the owner, of the bald, pale, hairless version: "The character is the problem" — it read as a mannequin. What is
       //  unsettling in real footage is an ORDINARY PERSON WHO SHOULD NOT BE THERE.)
-      look: "The thing is an ORDINARY-LOOKING PERSON WHO SHOULD NOT BE THERE, never a monster: a very thin, real man or woman in filthy, torn everyday clothes, long matted dark hair hanging over the face so the face is never clearly seen, dirty real skin, the body bent or crouched in a way that is wrong, the eyes just catching the flashlight through the hair — photographed like a real person in that light. Not bald, not pale-white, no horns, no glowing eyes, no claws, no costume, no make-up, no CGI.",
+      // (…and then: "Shorts will be created uniquely and will have many different requests and variations" / "Why would every
+      //  horror short use this person?" — so this is a PRINCIPLE, never one fixed character: the idea says what the thing is)
+      look: "Whatever the thing is, it is exactly what the idea describes — and it must look REAL, as if truly photographed: real skin, real cloth, real light; never CGI, never a 3D render, never a costume, mask or fantasy monster, never horns or glowing eyes unless the idea asks. If it is human-like, it is a real person who is wrong for that place.",
       moves: "It is only ever SEEN IN GLIMPSES — a pale face or a too-long hand at the edge of the light, then darkness — and it moves WRONG: jerky, too fast then frozen still, its head tilted too far, its eyes never leaving the camera.",
     }
   : { look: "", moves: "" };
@@ -173,7 +175,7 @@ export function shortStillPrompt(a: Pick<ShortAsk, "idea" | "room" | "aspect">):
     // (a horror Short's first picture is the DARK SPACE, the thing barely there — version 3 drew it lit and centred, and the roll
     //  follows its first picture; the owner's references show a glimpse, never the creature posed in the beam)
     a.room === "horror"
-      ? `The moment is already under way: the dark space ahead in the flashlight, and only at the very edge of the light, half in the black, something pale is barely there — a hand, part of a face — never centred, never lit full-on, ${g.look}.`
+      ? `The moment is already under way, exactly as the idea sets it — its own place, camera and light come first. The frightening thing is never posed, centred or lit full-on like a portrait: it is half-seen, partly hidden, at the edge of what we can see. Where the idea says nothing about camera or light: ${g.look}.`
       : `The moment is already under way and reads at a glance: the subject large in frame, ${g.look}.`,
     c.look,
     "Real people, real animals and real things in a real place — photographed, never CGI, never a 3D render, never an illustration.",
@@ -194,7 +196,7 @@ export function shortDirection(a: Pick<ShortAsk, "idea" | "room" | "seconds">, r
     `One continuous ${shortSeconds(a.seconds)}-second shot with no cuts, starting exactly on ${ref}.`,
     `ONE MOMENT: ${idea}.`,
     "THE HOOK LANDS IN THE FIRST SECOND: the action is already moving on the first frame — no slow build, no establishing shot.",
-    `CAMERA: ${g.camera}.`,
+    `CAMERA: ${g.camera} — unless the idea names its own camera (a security camera, a dashcam, a tripod, daylight…), which always comes first.`,
     `Keep every person, creature and thing exactly as in ${ref}.`,
     shortCreature(idea).moves,
     `SOUND: real sound only — ${g.sound}; ${asksMusic(idea) ? "the music the moment itself has in it" : "no music"}, no narrator, nobody speaks.`,
