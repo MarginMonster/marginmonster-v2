@@ -168,7 +168,11 @@ export function shortStillPrompt(a: Pick<ShortAsk, "idea" | "room" | "aspect">):
   const c = shortCreature(shortIdea(a.idea));
   return [
     `A single photographed frame — the very first frame of a ${a.aspect === "16:9" ? "widescreen" : "vertical"} social video: ${shortIdea(a.idea)}.`,
-    `The moment is already under way and reads at a glance: the subject large in frame, ${g.look}.`,
+    // (a horror Short's first picture is the DARK SPACE, the thing barely there — version 3 drew it lit and centred, and the roll
+    //  follows its first picture; the owner's references show a glimpse, never the creature posed in the beam)
+    a.room === "horror"
+      ? `The moment is already under way: the dark space ahead in the flashlight, and only at the very edge of the light, half in the black, something pale is barely there — a hand, part of a face — never centred, never lit full-on, ${g.look}.`
+      : `The moment is already under way and reads at a glance: the subject large in frame, ${g.look}.`,
     c.look,
     "Real people, real animals and real things in a real place — photographed, never CGI, never a 3D render, never an illustration.",
     // ("Realism is the focus for all films" / "Still not real enough", the owner, 2026-12-06: a Short must look FILMED, not made)
