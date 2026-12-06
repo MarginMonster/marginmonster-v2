@@ -165,7 +165,7 @@ test("a line too short for its shot goes back once, asked for at three LONGER le
   assert.deepEqual(takeLonger(lines, [0], [[`MARA: ${words(16)}`], [`JONAH: ${words(18)}`]]), [`MARA: ${words(16)}`, lines[1]]);
   // the engine: for a NEW genre's acted film only (Drama, Horror, Moral and Kids are left as tuned), after the long ones
   const src = read("app", "lib", "film-engine.server.ts");
-  const at = src.indexOf("if (tmpl.dialogue && !narrated && GENRE_FILMS.some((g) => g.key === tmpl.key)) {\n    const written = list.map((s) => s.caption || \"\");\n    const short = linesTooShort(written);");
+  const at = src.indexOf("if (tmpl.dialogue && !narrated && !opts.freeLines && GENRE_FILMS.some((g) => g.key === tmpl.key)) {\n    const written = list.map((s) => s.caption || \"\");\n    const short = linesTooShort(written);");
   assert.ok(at > 0 && at > src.indexOf("const long = linesTooLong(written);") && at < src.indexOf("return { list, castNote, lineNote };"));
   assert.ok(src.includes("jsonSchema: { name: \"dialogue_grow\", schema: { type: \"object\", properties: { lines: { type: \"array\", items: { type: \"array\", items: { type: \"string\" } } } }, required: [\"lines\"], additionalProperties: false } },"));
   assert.ok(src.includes("const next = takeLonger(written, short, (JSON.parse(raw) as { lines?: unknown }).lines);"));

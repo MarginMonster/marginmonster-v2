@@ -20,6 +20,7 @@ import { LangToggle } from "../components/LangToggle";
 import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
+import { freeLinesFor } from "../lib/natural-lines";
 import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
@@ -799,7 +800,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const castNamesRaw = ((form.get("filmCastNames") as string) || "").trim();
     if (castNamesRaw) { try { const a = JSON.parse(castNamesRaw); if (Array.isArray(a)) castNames = a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 40)).slice(0, 4); } catch { /* ignore */ } }
     try {
-      const args = { shopId: shop.id, template: tmpl.key, topic, sceneCount: scenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      // (a film the lean engine will make is written in lines of any natural length — natural-lines.ts)
+      const freeLines = freeLinesFor({ admin: isAdminEmail(account.email), acted: !!tmpl.dialogue && !narrated && !tmpl.drawn && !tmpl.cartoon && !tmpl.lipSyncSinger });
+      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, sceneCount: scenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
       // the live site (2026-11-21) and the very same request then succeeded twelve times running.

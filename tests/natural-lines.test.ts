@@ -1,0 +1,45 @@
+/* PEOPLE TALK LIKE PEOPLE (natural-lines.ts, 2026-12-06 — the owner: "robot language… no slang… perfect English
+ * sentences"). Pins: the talk rule is general (no genre, story or era named as a rule of its own), says the story's world
+ * decides how people speak, and keeps children's films clean; the free line length is offered only where the lean engine
+ * will make the film (the same switch it obeys); and the writer's brief uses both. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { FREE_LINES, freeLinesFor, talkLikePeople } from "../app/lib/natural-lines.ts";
+
+test("the talk rule asks for real speech, fitted to who they are and the world they are in", () => {
+  const t = talkLikePeople();
+  for (const w of [/contractions/i, /slang/i, /half-sentences/i, /never sound alike/i, /long ago or in another world/i, /never name a feeling/i, /language the lines are written in/i]) assert.match(t, w);
+  // general: never one genre's or one film's words
+  assert.doesNotMatch(t, /\b(horror|comedy|romance|italian|boss|client|nurse)\b/i);
+});
+
+test("a children's film never curses; any other may, mildly, where those people would", () => {
+  assert.match(talkLikePeople({ child: true }), /no cursing at all/i);
+  assert.doesNotMatch(talkLikePeople({ child: true }), /mild curse/i);
+  assert.match(talkLikePeople(), /mild curse only where/i);
+});
+
+test("free line lengths: short lines allowed and mixed, still capped", () => {
+  assert.match(FREE_LINES, /a word or two/i);
+  assert.match(FREE_LINES, /MIX them/);
+  assert.match(FREE_LINES, /up to about 18 words/);
+  assert.doesNotMatch(FREE_LINES, /15-18/);
+});
+
+test("free lines follow the lean switch: admin-only by default, everyone when on, nobody when off, never a told film", () => {
+  assert.equal(freeLinesFor({ admin: true, acted: true, env: {} }), true);
+  assert.equal(freeLinesFor({ admin: false, acted: true, env: {} }), false);
+  assert.equal(freeLinesFor({ admin: false, acted: true, env: { ACTED_LEAN: "on" } }), true);
+  assert.equal(freeLinesFor({ admin: true, acted: true, env: { ACTED_LEAN: "off" } }), false);
+  assert.equal(freeLinesFor({ admin: true, acted: false, env: { ACTED_LEAN: "on" } }), false);
+});
+
+test("the writer's brief: the talk rule on every acted film, the old window kept word for word where lines are not free, no grow pass on free lines", () => {
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.match(src, /\$\{talkLikePeople\(\{ child: !!tmpl\.childSafe \}\)\}/);
+  assert.match(src, /opts\.freeLines \? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words/);
+  assert.match(src, /!opts\.freeLines && GENRE_FILMS\.some/);
+  const route = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
+  assert.match(route, /const args = \{ shopId: shop\.id, template: tmpl\.key, topic, freeLines,/);
+});

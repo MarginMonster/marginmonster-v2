@@ -1,0 +1,43 @@
+/* PEOPLE TALK LIKE PEOPLE (2026-12-06). The owner, of the first Kling 4 film ("Fluent Enough"): "I think the people are
+ * talking in robot language. There is no slang, they just monotonely say perfect English sentences."
+ *
+ * Two causes, both in what the writer was told (film-engine.server.ts → the acted CAPTION rule):
+ *   1. EVERY line had to be "a two-sentence beat of about 15-18 words … NEVER a short one-liner" — a window the old
+ *      engine needed (each line filled a take of about ten seconds) — and a line under six words was sent back to be made
+ *      LONGER (dialogue-fit.ts → growAsk). Every line came out the same shape: two tidy sentences.
+ *   2. Nothing ever said HOW people talk. So they spoke like a textbook: "I am very happy. My company is very happy."
+ *
+ * TALK_LIKE_PEOPLE is said to every acted film, on either engine. FREE_LINES takes the place of the 15-18 window only in a
+ * film made on the lean engine (lean-scenes.ts), where a shot runs as long as its line (shotSeconds) — so a one-word line
+ * is a short shot, not dead air — and there the grow pass is not run. General, never one film's fix: it names no genre,
+ * era or story, and says the world of the story decides how its people speak. */
+
+import { leanAllowed, leanMode } from "./lean-scenes.ts";
+
+type Env = Record<string, string | undefined>;
+
+/** HOW THEY TALK — every acted film. `child`: a film for children (no cursing at all). */
+export function talkLikePeople(o: { child?: boolean } = {}): string {
+  return (
+    "HOW THEY TALK — like real people, never like a script read aloud. Contractions and loose everyday grammar; half-sentences, a thought cut off and restarted, a question answered with a question, a line that trails off, someone jumping in on the other's last word. " +
+    "Each of the two talks the way THEY would — their age, where they are from, their work, their mood right now, and the world and time the story is set in: people of today use the everyday slang people like them really use; a story set long ago or in another world talks its own way, never in modern slang. The two never sound alike. " +
+    "In whatever language the lines are written in, write them the way its speakers really talk, not the way it is written down. " +
+    "They never explain the story to each other, never name a feeling outright (\"I am very nervous\") — it shows in how they say things — and never call each other by name line after line. " +
+    (o.child ? "This film is for children: no cursing at all." : "The odd mild curse only where these people would really say one.")
+  );
+}
+
+/** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
+ *  (dialogue-fit.ts) still cuts a line that runs too long. */
+export const FREE_LINES =
+  "Each line is as long as THIS person would really say it at this moment: a word or two (\"Wait.\" \"Seriously?\" \"No. No, no, no.\"), one quick sentence, or now and then a longer burst of up to about 18 words when someone is on a roll. MIX them — never every line the same length, never two tidy sentences line after line. The shot runs as long as its line, so a short line is never dead air.";
+
+/** Is this film written for the lean engine — so its lines may be any natural length? The same switch the lean path
+ *  obeys (lean-scenes.ts → leanAllowed): ACTED_LEAN "on" (everyone) or "admin" and an admin is writing. A film that then
+ *  goes to today's engine after all (a creature in its cast, another engine picked) keeps its lines: today's engine trims
+ *  a short take to what is heard (clip-trim.ts). */
+export function freeLinesFor(o: { admin: boolean; acted: boolean; env?: Env }): boolean {
+  if (!o.acted) return false;
+  const mode = leanMode(o.env ?? process.env);
+  return mode !== "off" && leanAllowed(mode, o.admin);
+}
