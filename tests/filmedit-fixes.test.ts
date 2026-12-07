@@ -44,7 +44,9 @@ test("Delete shot is two taps — and a delete that lands leaves nothing selecte
   // …and when any other edit starts: every quick edit goes out through submit(), Regenerate through regen()
   assert.ok(ui.includes("{ if (sel < 0) return; setArmedDel(null); fx.submit({ op, shotIndex: String(sel), ...extra }, { method: \"post\" }); };"));
   assert.ok(ui.includes("const regen = () => { if (sel < 0) return; setArmedDel(null); "));
-  assert.equal(ui.split("fx.submit(").length - 1, 2, "submit() and regen() are the only two ways an edit is sent");
+  // (in the shot editor — the scene editor of a Kling 4 film sends only a recast and an undo)
+  const shotUi = ui.slice(ui.indexOf("function ShotEditor()"));
+  assert.equal(shotUi.split("fx.submit(").length - 1, 2, "submit() and regen() are the only two ways an edit is sent");
   // a delete that lands leaves NOTHING selected: the selection is a position, and the same position is now
   // the next shot (it used to stay selected, with Delete live on it)
   assert.ok(ui.includes("useEffect(() => { if (d.shots.length < shotCount.current) setSel(-1); shotCount.current = d.shots.length; }, [d.shots.length]);"));

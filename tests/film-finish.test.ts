@@ -381,7 +381,8 @@ test("the editor's re-cut is finished the way the render was: finishFilm after t
   assert.ok(fin.includes("captions: captionStyleOf(film.meta.captions, \"off\") !== \"off\""), "a captioned film gets no splits");
   assert.match(src, /import \{ finishFilm, finishOf \} from "\.\/film-finish\.server";/);
   // saveCut keeps meta.finish: it writes the meta back with only its shots replaced
-  assert.ok(src.includes("metaJson: JSON.stringify({ ...film.meta, shots: next })"));
+  // (…or with what a recast changes beside them — film-recast.server.ts: who plays whom)
+  assert.ok(src.includes("metaJson: JSON.stringify({ ...(opts.meta ? opts.meta(film.meta, film.body) : film.meta), shots: next })"));
 });
 
 test("the server side never throws to its caller and never runs a pass with nothing on", () => {

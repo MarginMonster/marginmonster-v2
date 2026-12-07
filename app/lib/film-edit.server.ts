@@ -127,7 +127,7 @@ async function finishCut(film: Film, shopId: string, parts: Array<{ shot: Shot; 
 /** Re-cut the film with `change` applied to its CURRENT shot list and save it — without overwriting
  *  an edit that landed while this one was working. `change` returns the new list, or an error to stop.
  *  `listenMs` = how long the captions may wait to hear the voices (the quick edits answer a request). */
-async function saveCut(assetId: string, shopId: string, change: (shots: Shot[]) => Shot[] | { error: string }, opts: { listenMs?: number } = {}): Promise<CutResult> {
+export async function saveCut(assetId: string, shopId: string, change: (shots: Shot[]) => Shot[] | { error: string }, opts: { listenMs?: number; /** the rest of the film's record, changed with the cut (film-recast.server.ts: who plays whom) */ meta?: (meta: Record<string, unknown>, body: Record<string, unknown>) => Record<string, unknown> } = {}): Promise<CutResult> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const film = await loadFilm(assetId, shopId);
     if (!film) return { ok: false, error: "Film not found." };
@@ -151,7 +151,7 @@ async function saveCut(assetId: string, shopId: string, change: (shots: Shot[]) 
     // Pinned to the rows this cut was built from: if another edit saved first, this misses and we go again.
     const saved = await db.asset.updateMany({
       where: { id: film.id, bodyJson: film.bodyJson, metaJson: film.metaJson },
-      data: { bodyJson: JSON.stringify({ ...film.body, videoUrl }), metaJson: JSON.stringify({ ...film.meta, shots: next }) },
+      data: { bodyJson: JSON.stringify({ ...film.body, videoUrl }), metaJson: JSON.stringify({ ...(opts.meta ? opts.meta(film.meta, film.body) : film.meta), shots: next }) },
     });
     if (saved.count === 1) return { ok: true, videoUrl, shots: next };
     try { fs.rmSync(outPath, { force: true }); } catch { /* an unused cut — best-effort */ }

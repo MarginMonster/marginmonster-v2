@@ -266,6 +266,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
 
   // 3) THE CALLS — three in flight; the first that fails ends the lean film
   const clips: string[] = new Array(calls.length).fill("");
+  // (each call's request as sent — the scene editor re-films a scene from it, one person swapped)
+  const bodies: Array<Record<string, unknown> | null> = new Array(calls.length).fill(null);
   const run = { failed: "" };
   // (each call's own "done" — a part of a scene that is split waits on the part before it, and starts on its last frame:
   //  lean-scenes.ts → continuedFrom; the owner, "i seen a bad transition in there")
@@ -291,6 +293,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         if (frame) { start = absOf(base, frame); deps.log(`[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
       }
       const body = leanRequestBody(c, { placeImage: absOf(base, pictures[c.placeKey]), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine });
+      bodies[i] = body;
       rid = await deps.submit(engine.model, body);
       state.calls[key] = { rid };
       await save();
@@ -326,14 +329,14 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   if (run.failed) throw new Error(run.failed);
 
   // 4) THE FILM
-  const id = await deps.finish({ o, calls, clips, engine, rids: calls.map((c) => state.calls[callKey(c)]?.rid || ""), pictures });
+  const id = await deps.finish({ o, calls, clips, engine, rids: calls.map((c) => state.calls[callKey(c)]?.rid || ""), pictures, bodies });
   deps.log(`[lean] made — ${calls.length} call(s), ${leanSeconds(calls)} s on ${engine.name}: piece ${id}`);
   return id;
 }
 
 /* ---- the live film's finishing ---- */
 
-export type LeanFinishIn = { o: LeanFilmIn; calls: LeanCall[]; clips: string[]; engine: LeanEngine; rids: string[]; pictures: Record<string, string> };
+export type LeanFinishIn = { o: LeanFilmIn; calls: LeanCall[]; clips: string[]; engine: LeanEngine; rids: string[]; pictures: Record<string, string>; /** each call's request as it was sent (null: asked before a restart) — the scene editor re-films a scene from it */ bodies?: Array<Record<string, unknown> | null> };
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const localOf = (u: string): string => path.join(RENDERS(), path.basename(String(u).split(/[?#]/)[0]));
 /** The seconds of fade at the very end of a lean film (its last clip's picture and sound). */
@@ -423,7 +426,7 @@ async function finishLive(f: LeanFinishIn): Promise<string> {
         ...(poster ? { poster } : {}),
         lean: {
           engine: engine.key, model: engine.model, resolution: engine.resolution, seconds: leanSeconds(calls), cost: leanCost(calls, engine.perSecond),
-          calls: calls.map((c, i) => ({ scene: c.scene, part: c.part, place: c.placeKey, shots: c.shots.map((s) => s.index), seconds: c.seconds, requestId: f.rids[i] || "", elements: c.elements.map((e) => e.name), voiced: engine.voices ? c.voiced : [] })),
+          calls: calls.map((c, i) => ({ scene: c.scene, part: c.part, place: c.placeKey, where: c.where, shots: c.shots.map((s) => s.index), seconds: c.seconds, requestId: f.rids[i] || "", elements: c.elements.map((e) => e.name), voiced: engine.voices ? c.voiced : [], people: c.elements.map((e) => ({ name: e.name, id: e.id })), script: c.shots.map((s) => { const sc = (o.treatment.scenes || [])[s.index] || ({} as Record<string, unknown>); return { secs: s.seconds, caption: String((sc as { caption?: unknown }).caption || ""), visual: String((sc as { visual?: unknown }).visual || ""), staging: String((sc as { staging?: unknown }).staging || "") }; }), body: f.bodies?.[i] || null })),
         },
         // each CALL is a shot here (its own cuts are inside it); no seed or prompt — the editor says it cannot re-roll one
         shots: clips.map((c, i) => ({
@@ -451,7 +454,7 @@ async function falQueueSubmit(model: string, body: Record<string, unknown>): Pro
   return id;
 }
 
-const liveDeps: LeanDeps = {
+export const liveDeps: LeanDeps = {
   env: () => process.env,
   base: () => (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""),
   // (fal-video.server.ts → falEnabled, word for word)

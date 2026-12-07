@@ -1105,6 +1105,14 @@ async function runJob(
     case "REGEN_SHOT": {
       // ENGINE TEST (admin): the same shot on another Kling host, saved as its own piece — the film
       // is left exactly as it is.
+      // SWAP AN ACTOR (film-recast.server.ts): the scenes that person is in, filmed again with another of our actors
+      if (payload.recast && typeof payload.recast === "object") {
+        const rc = payload.recast as { name?: unknown; newId?: unknown; scene?: unknown };
+        const { recastFilm } = await import("./film-recast.server");
+        const t = await recastFilm({ assetId: String(payload.assetId || ""), shopId, name: String(rc.name || ""), newId: String(rc.newId || ""), ...(typeof rc.scene === "number" ? { scene: rc.scene } : {}) });
+        if (!t.ok) throw new Error(`[NO-RETRY] ${t.error || "The swap failed"}`);
+        break;
+      }
       const abHost = payload.abHost === "fal" || payload.abHost === "fal-std" || payload.abHost === "replicate" ? payload.abHost : null;
       if (abHost && payload.whole === true) {
         // …or the WHOLE film on that host, cut and finished like a render, kept as its own film
