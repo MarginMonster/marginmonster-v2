@@ -120,7 +120,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     // (the lift arrives: its doors' light swells and settles — a ding, never the lights going out)
     moment: { name: "lift ding", every: [30, 50], ms: 1300 },
     special: {
-      title: "Caught on camera", line: "House-cam moments and stand-up clips that look real.", pick: "Pick a funny moment", ready: false,
+      title: "Funny on camera", line: "House-cam moments and stand-up clips that look real.", pick: "Pick a funny moment", ready: false,
       items: [
         // (a house cam films an empty room until something happens in it: the kitchen, the hallway)
         clipCard("comedy", "fridge", "The dog learns to open the fridge", "house", "cctv"),
@@ -257,7 +257,58 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
       ],
     },
   },
+  /* THE THREE FORMAT ROOMS AS HOUSES (the owner, 2026-12-07: "Anime, needs a hub" — "Kids cartoons and music also need
+   * hubs"): the same bones, each its own photographed place drawn to the same layout, a steady light, its own special. */
+  anime: {
+    key: "anime", head: "Make an anime",
+    set: { still: "/film-rooms/anime-hall.jpg", loop: "", shelf: "Your anime films" },
+    glow: "#FF6FD8", leak: "#FFC2F0",
+    dip: [[0.7, 200], [1, 160]], steady: true,
+    moment: { name: "the city flickers on", every: [30, 55], ms: 1400 },
+    special: {
+      // (the hand-drawn duel left Action — "doesn't belong here" — and came home)
+      title: "Sword fight", line: "A hand-drawn duel. We draw the fighters.", pick: "Pick a duel", note: "No blood, and nobody gets hurt on screen.", ready: false,
+      items: [
+        { key: "rooftop", name: "Two swordswomen settle an old debt on a rooftop", idea: "Two swordswomen settle an old debt on a rooftop", still: `${L}film-still-animeblade-tall.jpg`, go: { kind: "walk", room: "anime", pick: "animeblade" } },
+        { key: "noodles", name: "A wandering swordsman guards a noodle stall", idea: "A wandering swordsman guards a noodle stall", still: `${L}card-blade-wanderer.jpg`, go: { kind: "walk", room: "anime", pick: "animeblade" } },
+        { key: "market", name: "The last duel at the night market", idea: "The last duel at the night market", still: `${L}card-blade-duel.jpg`, go: { kind: "walk", room: "anime", pick: "animeblade" } },
+      ],
+    },
+  },
+  kids: {
+    key: "kids", head: "Make a cartoon",
+    set: { still: "/film-rooms/kids-hall.jpg", loop: "", shelf: "Your cartoons" },
+    glow: "#FFC93C", leak: "#FFF1B8",
+    dip: [[0.8, 200], [1, 160]], steady: true,
+    moment: { name: "a bubble floats by", every: [25, 45], ms: 2400 },
+    special: {
+      title: "Bedtime stories", line: "A gentle cartoon to wind down the day.", pick: "Pick a story", ready: false,
+      items: [
+        boxCard("kids", "owl", "A sleepy owl counts the stars", "A sleepy owl counts the stars until she falls asleep."),
+        boxCard("kids", "dragon", "The little dragon who was scared of the dark", "The little dragon who was scared of the dark learns the night is full of friends."),
+        boxCard("kids", "sub", "Bath time for a tiny submarine", "Bath time for a tiny yellow submarine and its rubber-duck crew."),
+      ],
+    },
+  },
+  music: {
+    key: "music", head: "Make a music video",
+    set: { still: "/film-rooms/music-hall.jpg", loop: "", shelf: "Your music videos" },
+    glow: "#B98CFF", leak: "#FFC77A",
+    dip: [[0.7, 180], [1, 140]], steady: true,
+    moment: { name: "the stage lights swell", every: [25, 45], ms: 1600 },
+    special: {
+      // (real-looking concert clips — Found Footage on a phone, the idea handed over)
+      title: "Front row", line: "Concert clips from the crowd, filmed on a phone.", pick: "Pick a show", ready: false,
+      items: [
+        clipCard("music", "stadium", "Front row at a stadium show as the lights come up", "phone", "phone"),
+        clipCard("music", "subway", "A busker in the subway draws a crowd", "phone", "phone"),
+        clipCard("music", "openmic", "The quiet girl at open-mic night brings the house down", "phone", "phone"),
+      ],
+    },
+  },
 };
+/** The rooms a house may be stamped on: the story genres, and the three format rooms that now have a house of their own. */
+const HOUSE_KINDS: readonly string[] = ["genre", "anime", "kids", "music"];
 
 /** The houses an account is offered: none for anyone but an operator, none while the switch says "off" — and, where the
  *  switch is a comma list ("drama,comedy"), only those. Only rows of GENRE_HOUSES are ever named. */
@@ -273,7 +324,7 @@ export function genreHouseKeys(env: unknown, admin: boolean): string[] {
  *  builds them anew on every render). Nothing else is touched: Horror, Anime, Kids, Music and Caught on Cam never are. */
 export function houseUp(rooms: FilmRoom[], keys: readonly string[]): void {
   for (const r of rooms) {
-    if (r.kind !== "genre" || !keys.includes(r.key) || !GENRE_HOUSES[r.key]) continue;
+    if (!HOUSE_KINDS.includes(r.kind) || !keys.includes(r.key) || !GENRE_HOUSES[r.key]) continue;
     r.phase1 = true;
     r.dark = true;
     r.house = true;

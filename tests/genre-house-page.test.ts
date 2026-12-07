@@ -174,7 +174,7 @@ test("a genre house, DRAWN: its scene, its special at the left door, its shelf �
     const s = GENRE_HOUSES[key];
     const html = draw(key);
     assert.ok(html.startsWith(`<div id="fr-room" class="fh" data-room="${key}" data-wing="studio" data-scene="${key}"`), key);
-    for (const gone of ["fh-d-mon", "fh-eyes", "fh-lurk", "fh-mon-pic", "fh-near", "fh-gap", "Caught on camera", "Choose your monster", "HOWL"]) assert.ok(!html.includes(gone), `${key}: no ${gone}`);
+    for (const gone of ["fh-d-mon", "fh-eyes", "fh-lurk", "fh-mon-pic", "fh-near", "fh-gap", ">Caught on camera<", "Choose your monster", "HOWL"]) assert.ok(!html.includes(gone), `${key}: no ${gone}`);
     assert.ok(html.includes(`<img class="fh-set-pic" src="${s.set.still}" alt=""`), `${key}: its own photograph`);
     assert.ok(html.includes(`<span class="fh-sign-t">${s.special!.title}</span><small>${s.special!.line.replace(/'/g, "&#x27;")}</small>`), `${key}: its special's words`);
     assert.ok(html.includes(`<span class="fh-sign-t">${s.set.shelf}</span><small>1 film</small>`), `${key}: its shelf`);
@@ -204,22 +204,19 @@ test("a special's wing: a card per idea, where each goes — your own words firs
   }));
   const comedy = wing("comedy", { topic: "TEST idea" });
   assert.ok(comedy.indexOf('data-item="own"') < comedy.indexOf('data-item="fridge"') && comedy.includes("TEST idea"));
-  assert.equal(count(comedy, 'class="gh-card '), 4);
+  // (the owner's specials, 2026-12-07: your idea + the house cam's two + the stand-up and the sketch)
+  assert.equal(count(comedy, 'class="gh-card '), 5);
   assert.ok(comedy.includes('class="fh-vid gh-look-cctv"') && comedy.includes("Opens Caught on Cam"), "the place by the lobby's own name");
   assert.ok(!/camera maker|Character shows/.test(parts), "no name the customer is never shown");
   // the body cam's premise is set: no "your idea" card, however full the box
   const thriller = wing("thriller", { topic: "TEST idea" });
   assert.ok(!thriller.includes('data-item="own"') && thriller.includes('data-item="traffic"') && thriller.includes("AI dramatization"));
-  // Fantasy's cards go into the box; Action's and Romance's open their rooms
-  assert.ok(wing("fantasy").includes("Goes into your idea box") && wing("action").includes("Opens the Anime room") && wing("romance").includes("Opens the Music Video room"));
-  // Drama's: who of the hall's cast tells it — only those with a voice are handed in
-  const drama = wing("drama", { teller: { id: "mei", faces: [kit("tunde"), kit("mei")], onPick: nothing } });
-  assert.ok(drama.includes('data-teller="tunde"') && /data-teller="mei" class="fh-chip on" aria-pressed="true"/.test(drama) && drama.includes("Told by MEI"));
-  assert.ok(wing("drama", { teller: { id: null, faces: [], onPick: nothing } }).includes("Nobody here has a voice yet. Add someone who does."));
-  // Moral's: a show with the stock capybara — said as Channels really makes it (on its own, three a week at the slowest)
+  // real-looking clips open Caught on Cam; Drama's stage plays and Kids' bedtime stories go into the box; the duel is Anime's
+  assert.ok(wing("fantasy").includes("Opens Caught on Cam") && wing("action").includes("Opens Caught on Cam") && wing("romance").includes("Opens Caught on Cam"));
+  assert.ok(wing("drama").includes("Goes into your idea box") && wing("kids").includes("Goes into your idea box") && wing("anime").includes("Opens the Anime room"));
+  assert.ok(!wing("action").includes("Opens the Anime room"), "the anime duel left Action");
   const moral = wing("moral");
-  assert.ok(moral.includes("A show with Coco the capybara") && moral.includes('src="/avatars/coco_0.jpg"') && moral.includes("Opens Channels"));
-  assert.ok(moral.includes("3 a week at the slowest") && !/weekly|every week/i.test(moral), "no cadence Channels does not have");
+  assert.ok(moral.includes("A parcel thief") && moral.includes('src="/film-rooms/special/moral-thief.jpg"'));
 });
 
 test("the genre sheet: every rule names a scene, none names Horror, its keyframes are its own — and less motion stills it", () => {

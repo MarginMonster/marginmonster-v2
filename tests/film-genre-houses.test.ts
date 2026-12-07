@@ -26,13 +26,14 @@ const roomsOf = (o: { member?: boolean } = {}) => {
 };
 
 test("nine houses — the genre rooms, and none of the format rooms (Horror is Horror's own)", () => {
-  assert.deepEqual(KEYS, ["drama", "comedy", "thriller", "romance", "fantasy", "scifi", "action", "mystery", "moral"]);
-  const genre = roomsOf().filter((r) => r.kind === "genre").map((r) => r.key);
+  // (+ Anime, Kids and Music — the owner, 2026-12-07: "Anime, needs a hub", "Kids cartoons and music also need hubs")
+  assert.deepEqual(KEYS, ["drama", "comedy", "thriller", "romance", "fantasy", "scifi", "action", "mystery", "moral", "anime", "kids", "music"]);
+  const made = roomsOf().map((r) => r.key);
   for (const k of KEYS) {
-    assert.ok(genre.includes(k), `${k} is a genre room the page makes`);
+    assert.ok(made.includes(k), `${k} is a room the page makes`);
     assert.equal(GENRE_HOUSES[k].key, k);
   }
-  for (const k of ["horror", "cam", "anime", "kids", "music"]) assert.ok(!KEYS.includes(k), `${k} is not a genre house`);
+  for (const k of ["horror", "cam"]) assert.ok(!KEYS.includes(k), `${k} is not a genre house`);
 });
 
 test("the switch: an operator's only — off, a member, or a list that names them", () => {
@@ -43,7 +44,7 @@ test("the switch: an operator's only — off, a member, or a list that names the
   assert.deepEqual(genreHouseKeys("on", true), KEYS);
   assert.deepEqual(genreHouseKeys("drama,comedy", true), ["drama", "comedy"]);
   assert.deepEqual(genreHouseKeys(" Comedy , drama ", true), ["drama", "comedy"], "in the table's order, whatever the list's");
-  assert.deepEqual(genreHouseKeys("horror,drama,kids", true), ["drama"], "only rows of the table are ever named");
+  assert.deepEqual(genreHouseKeys("horror,drama,kids,cam", true), ["drama", "kids"], "only rows of the table are ever named");
 });
 
 test("the stamp: only the named genre rooms become houses — and with nothing named the rooms are exactly what they were", () => {
@@ -60,7 +61,9 @@ test("the stamp: only the named genre rooms become houses — and with nothing n
   assert.ok(drama.phase1 && drama.dark && drama.house, "drama is phase one, dark and a house");
   assert.equal(isHouse(drama), true);
   assert.deepEqual(drama.cameras, [], "a genre house has no cameras of its own: its special is its left door");
-  rooms.forEach((r, i) => { if (r.key !== "drama") assert.equal(JSON.stringify(r), plain[i], `${r.key} untouched`); });
+  // (Anime, Kids and Music are houses now too — 2026-12-07; Horror is its own, Caught on Cam never one)
+  for (const k of ["anime", "kids", "music"]) assert.ok(isHouse(rooms.find((r) => r.key === k)), `${k} is a house`);
+  rooms.forEach((r, i) => { if (!["drama", "anime", "kids", "music"].includes(r.key)) assert.equal(JSON.stringify(r), plain[i], `${r.key} untouched`); });
   // (named is not enough: a room that is phase one and dark but not stamped is not a house)
   assert.equal(isHouse({ key: "drama", phase1: true, dark: true }), false);
   assert.equal(isHouse({ key: "drama", phase1: true, house: true }), false);
@@ -90,7 +93,8 @@ test("each house's own light: one heavy word, its colours, its flicker and its m
   for (const k of KEYS) {
     const s = GENRE_HOUSES[k];
     const room = rooms.find((r) => r.key === k)!;
-    assert.ok(!/\s/.test(room.name), `${k}: the name is one word (${room.name})`);
+    // (Music's room is "Music Video" — two words, looked at in the hall at a phone's width, 2026-12-07)
+    if (k !== "music") assert.ok(!/\s/.test(room.name), `${k}: the name is one word (${room.name})`);
     assert.ok(hex.test(s.glow), `${k} glow`);
     for (const c of typeof s.leak === "string" ? [s.leak] : s.leak) assert.ok(hex.test(c), `${k} leak`);
     assert.ok(s.dip.length > 0 && s.dip.every(([v, ms]) => v >= 0 && v <= 1 && ms > 0 && ms <= 1000), `${k} dip`);

@@ -171,8 +171,53 @@ const SWAPS: Readonly<Record<string, readonly [string, string, string, string]>>
   moral: ["ghDusk2", ".9s", "ease-out", "@keyframes ghDusk2{0%{opacity:0;transform:translateY(4%)}100%{opacity:1;transform:none}}"],
 };
 
+/* THE THREE FORMAT HOUSES (2026-12-07 — "Anime, needs a hub", "Kids cartoons and music also need hubs"): their plates are
+   the Comedy plate redrawn in their theme, so its lamp, door edge and far opening are where Comedy's are. */
+const FORMAT_LOOKS: Readonly<Record<string, Look>> = {
+  anime: {
+    lamp: [50, 27.4, 5.2, 3.4], mark: null, edge: [22.4, 58],
+    grade: "saturate(1.1) hue-rotate(-6deg)",
+    // the city beyond the far opening glows and breathes
+    alive: "left:42%;top:36%;width:16%;height:34%;opacity:1;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,110,220,.24),transparent 70%);animation:ghRain 4s ease-in-out infinite;",
+    // THE CITY FLICKERS ON: a neon sign out there stutters awake (out there only — the hall's light never moves)
+    moment: "left:44%;top:37%;width:12%;height:30%;background:radial-gradient(ellipse 45% 40% at 50% 45%,rgba(120,230,255,.55),transparent 75%);",
+    keys: "@keyframes ghNeon{0%{opacity:0}8%{opacity:.9}12%{opacity:.2}20%{opacity:1}24%{opacity:.4}32%,75%{opacity:1}100%{opacity:0}}",
+    arrive: ".fh[data-scene=anime].is-arriving .fh-black{animation:ghComedyIn 1.05s cubic-bezier(.3,.7,.2,1) both;}",
+  },
+  kids: {
+    lamp: [50, 27.4, 5.2, 3.4], mark: null, edge: [22.4, 58],
+    grade: "saturate(1.12) brightness(1.06)",
+    // the sunny garden through the far door
+    alive: "left:42%;top:36%;width:16%;height:34%;opacity:1;background:radial-gradient(ellipse 50% 50% at 50% 60%,rgba(255,240,170,.26),transparent 70%);animation:ghRain 6s ease-in-out infinite;",
+    // A BUBBLE FLOATS BY, up from the floor and out of the picture
+    moment: "left:28%;top:62%;width:4.4%;height:3.6%;border-radius:50%;background:radial-gradient(circle at 34% 32%,rgba(255,255,255,.95) 0 8%,rgba(190,225,255,.35) 30%,rgba(255,200,240,.18) 62%,rgba(255,255,255,.55) 70%,transparent 73%);",
+    keys: "@keyframes ghBubble{0%{opacity:0;translate:0 0}10%{opacity:1}85%{opacity:1}100%{opacity:0;translate:180% -1100%}}",
+    arrive: ".fh[data-scene=kids].is-arriving .fh-black{animation:ghComedyIn .9s ease-out both;}.fh[data-scene=kids].is-arriving .fh-title b{animation:ghComedyName .7s cubic-bezier(.2,.9,.3,1.2) 1s both;}",
+  },
+  music: {
+    lamp: [50, 27.4, 5.2, 3.4], mark: null, edge: [22.4, 58],
+    grade: "saturate(1.05) sepia(.08)",
+    // the stage at the end of the hall, warm
+    alive: "left:42%;top:38%;width:16%;height:32%;opacity:1;background:radial-gradient(ellipse 50% 50% at 50% 60%,rgba(255,190,110,.24),transparent 70%);animation:ghRain 5s ease-in-out infinite;",
+    // THE STAGE LIGHTS SWELL, as if the band just walked on
+    moment: "left:38%;top:34%;width:24%;height:40%;background:radial-gradient(ellipse 50% 50% at 50% 55%,rgba(255,200,120,.5),rgba(200,140,255,.18) 50%,transparent 75%);",
+    keys: "",
+    arrive: ".fh[data-scene=music].is-arriving .fh-black{animation:ghComedyIn 1.05s ease-in-out both;}.fh[data-scene=music].is-arriving .fh-title b{animation:ghBloom .8s ease-out .95s both;}",
+  },
+};
+Object.assign(LOOKS as Record<string, Look>, FORMAT_LOOKS);
+Object.assign(SWAPS as Record<string, readonly [string, string, string, string]>, {
+  // a speed-line whoosh in from the side
+  anime: ["ghWhoosh", ".45s", "cubic-bezier(.2,.9,.2,1)", "@keyframes ghWhoosh{0%{opacity:0;transform:translateX(12%);filter:blur(5px) brightness(1.4)}100%{opacity:1;transform:none;filter:none}}"],
+  // a bounce, like a cartoon landing
+  kids: ["ghPop", ".62s", "cubic-bezier(.2,1.5,.4,1)", ""],
+  // on the beat: a pulse in
+  music: ["ghBeatIn", ".6s", "ease-out", "@keyframes ghBeatIn{0%{opacity:0;transform:scale(.92)}40%{opacity:1;transform:scale(1.04)}70%{transform:scale(.99)}100%{opacity:1;transform:none}}"],
+});
+
 /** Which moment's keyframes play, by house, while it carries `data-moment`. */
 const MOMENT_ANIM: Readonly<Record<string, string>> = {
+  anime: "ghNeon", kids: "ghBubble", music: "ghDing",
   drama: "ghDramaM", comedy: "ghDing", thriller: "ghSweep", romance: "ghBeat", fantasy: "ghTube", scifi: "ghUfo", action: "ghSearch", mystery: "ghBolt", moral: "ghWedge",
 };
 
