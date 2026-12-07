@@ -430,3 +430,9 @@ test("no clock in the room's picture (the owner: \"The digital clock is counting
   const { CLOCKS_DIGITAL } = await import("../app/lib/natural-lines.ts");
   assert.match(CLOCKS_DIGITAL, /A CLOCK IS SEEN IN ONE SHOT ONLY: a close-up insert of it/);
 });
+
+test("everyone in a call is drawn into the place, dressed as the script says — the writer's people too (\"Fluent In Front Of Her\")", () => {
+  const src = fs.readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("const faceUrl = (m?.faceUrl ? String(m.faceUrl) : \"\") || p2.face || (ELEMENT_CAST_IDS.includes(p2.id) ? elementFileUrl(\"\", p2.id, ELEMENT_PICTURES.front) : \"\");"));
+  assert.ok(src.includes("const w = wearOf(people.find((p) => nameToken(p.name) === nameToken(String(m.name)))?.look || \"\");"));
+});

@@ -250,8 +250,14 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     // (NO CLOCK IN THE ROOM'S PICTURE — the owner, 2026-12-07: "The digital clock is counting down instead of holding time": a
     //  clock drawn into the place is in every shot, and Kling redraws its digits each time. A clock is an insert's alone.)
     const visual = `${noClock(String(scenes[at >= 0 ? at : c.shots[0].index]?.visual || "").trim())} — ${noClock(c.where)}. No clock anywhere in the room.`;
-    const here = c.elements.map((p2) => o.cast.find((m) => nameToken(m.name) === nameToken(p2.name))).filter((m): m is NonNullable<typeof m> => !!m && !!m.faceUrl);
-    const drawn = await deps.drawPlace({ visual, sceneHint: o.template.sceneHint || "", faces: here.map((m) => absOf(base, String(m.faceUrl))), names: here.map((m) => { const w = people.find((p) => nameToken(p.name) === nameToken(String(m.name)))?.look || ""; return `${String(m.name)}${/^wearing /.test(w) ? ` (${w})` : ""}`; }), aspect: o.aspect });
+    // (EVERYONE in the call is drawn into the place, dressed as the script says — the writer's people too, played by our actors:
+    //  "Fluent In Front Of Her", 2026-12-07: the client was not in the place's picture, and Kling dressed her in her photo's tee)
+    const here = c.elements.map((p2) => {
+      const m = o.cast.find((x) => nameToken(x.name) === nameToken(p2.name));
+      const faceUrl = (m?.faceUrl ? String(m.faceUrl) : "") || p2.face || (ELEMENT_CAST_IDS.includes(p2.id) ? elementFileUrl("", p2.id, ELEMENT_PICTURES.front) : "");
+      return { name: p2.name, faceUrl };
+    }).filter((m) => !!m.faceUrl);
+    const drawn = await deps.drawPlace({ visual, sceneHint: o.template.sceneHint || "", faces: here.map((m) => absOf(base, String(m.faceUrl))), names: here.map((m) => { const w = wearOf(people.find((p) => nameToken(p.name) === nameToken(String(m.name)))?.look || ""); return `${String(m.name)}${w ? ` (${w})` : ""}`; }), aspect: o.aspect });
     if (!drawn) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
     deps.log(`[lean] "${k.slice(0, 40)}" — ${stale ? "its words changed since the board drew it" : "no board picture"}: drawn`);
     pictures[k] = state.places[k] = drawn;
