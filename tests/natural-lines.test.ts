@@ -138,6 +138,6 @@ test("the seating field is asked of a film the lean engine makes — and the wri
   assert.match(STAGING_FIELD, /^• STAGING — where the people of this shot are/);
   assert.match(STAGING_FIELD, /the SAME words, letter for letter/);
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
-  assert.ok(src.includes("(freeLines ? `${STAGING_FIELD}\n` : \"\") +"));
+  assert.ok(src.includes("(freeLines ? `${STAGING_FIELD}\\n` : \"\") +"));
   assert.ok(src.includes('staging: { type: "string" }'));
 });
