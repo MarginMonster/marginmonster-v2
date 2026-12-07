@@ -1894,6 +1894,9 @@ export async function previewFilmTreatment(opts: {
     ...(acted && grammar.on ? { beat: s.beat, who: s.who, secs: s.secs, thing: s.thing, reads: s.reads, button: s.button } : {}),
     // (…and what the review of the first film added: the shot's feeling, and who is alone in a one-person place — tidyReview)
     ...(acted && grammar.beats ? { feel: s.feel, solo: s.solo } : {}),
+    // (…and WHERE ITS PEOPLE ARE — natural-lines.ts → STAGING_FIELD. Asked for, required, written — and dropped right here:
+    //  "The Italian Hour", 2026-12-07, came back 12 of 12 shots with no seating although the writer had been made to give it)
+    ...(acted && typeof (s as { staging?: unknown }).staging === "string" && String((s as { staging?: unknown }).staging).trim() ? { staging: String((s as { staging?: unknown }).staging).replace(/\s+/g, " ").trim().slice(0, 240) } : {}),
   }));
   // THE WRITER'S BEATS, HELD TO WHAT IS FILMED (acted-grammar.ts → tidyBeats): only a shot nobody speaks in is a beat, an
   // insert has its thing and shows nothing gory, the first shot may only be a hold, the last is never a beat, one move a

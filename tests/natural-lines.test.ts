@@ -186,6 +186,16 @@ test("the payoff is HEARD and the film starts at once (\"Fluent In Trouble\": it
   assert.match(PAYOFF_LANDS, /THE PAYOFF IS HEARD: the turn is SAID out loud in a line/);
   assert.match(PAYOFF_LANDS, /never left only in the plan, a silent shot or a screen nobody reads/);
   assert.match(PAYOFF_LANDS, /the first line is spoken within its first 4 seconds — a wordless opening shot is 3 seconds at most/);
+  // ("The Italian Hour", 2026-12-07: the client's own reveal came out of OMAR's mouth — "He says he studied in London")
+  assert.match(PAYOFF_LANDS, /said BY THE ONE IT IS ABOUT when they are in the room/);
+  assert.match(PAYOFF_LANDS, /nobody relays it/);
+});
+
+test("a shot's seating survives the writer's tidy-up (\"The Italian Hour\": 12 of 12 shots lost it)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  const tidy = src.slice(src.indexOf("list = list.map((s, i) => ({\n    visual: s.visual,"));
+  assert.ok(tidy.slice(0, 6000).includes("{ staging: String((s as { staging?: unknown }).staging).replace(/\\s+/g, \" \").trim().slice(0, 240) }"));
 });
 
 test("nothing is read off a thing; the viewer follows from what is seen and heard — every acted film", async () => {
