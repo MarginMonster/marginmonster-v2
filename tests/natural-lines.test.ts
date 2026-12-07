@@ -215,3 +215,10 @@ test("a lean film's shots MUST say their seating (the strict answer format requi
   assert.ok(src.includes("const TREATMENT_SCHEMA = acted && grammar.on ? (freeLines ? TREATMENT_SCHEMA_STAGED : TREATMENT_SCHEMA_GRAMMAR) : TREATMENT_SCHEMA_PLAIN;"));
   assert.ok(src.includes("narrated ? 2400 : freeLines ? 3200 : 1500,"));
 });
+
+test("the third person may speak — and says their own reveal (\"The Italian Lifeline\": the client's reveal came out of Omar's and Mei's mouths)", async () => {
+  const { FIGURE_PRESENT } = await import("../app/lib/natural-lines.ts");
+  assert.doesNotMatch(FIGURE_PRESENT, /NEVER speak/);
+  assert.match(FIGURE_PRESENT, /two short lines at the most, each labelled with their name in capitals/);
+  assert.match(FIGURE_PRESENT, /THEY say it, in their own words; nobody relays it/);
+});

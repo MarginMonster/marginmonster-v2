@@ -786,3 +786,12 @@ test("stockForLook: the same sex, the nearest age, a shared hair word — never 
   assert.equal(stockForLook("a scruffy kid of eight", [], ROSTER), "", "a child: none");
   assert.equal(stockForLook("the landlord", [], ROSTER), "", "no sex said: none");
 });
+
+test("a person the story calls \"the client\" is @ElementN in the words, never \"the @ElementN\" — and their own line is theirs", async () => {
+  const L = await import("../app/lib/lean-scenes.ts");
+  const calls = L.leanCalls({ scenes: [{ caption: "OMAR: I NUMERI SONO FORTI!", visual: "Omar shouts across the table at the client.", where: "an office" }, { caption: "THE CLIENT: I lived in London ten years.", visual: "The client leans in, smiling.", where: "an office" }], people: [{ name: "OMAR", id: "omar" }, { name: "MEI", id: "mei" }, { name: "the client", id: "andres", look: "a silver-haired man in his fifties" }], targetSeconds: 10, genre: "comedy", topic: "x" });
+  const words = calls.flatMap((c) => c.multiPrompt.map((p) => p.prompt)).join("\n");
+  assert.ok(!/\bthe @Element\d/i.test(words), words);
+  assert.match(words, /@Element2 says to @Element1: "I lived in London ten years\."/);
+  assert.ok(calls.some((c) => c.voiced.includes("the client")));
+});
