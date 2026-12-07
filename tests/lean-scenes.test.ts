@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  CALL_MAX_SECONDS, LEAN_ENGINES, LEAN_REALISM, SHOT_PROMPT_MAX, aspectOfSize, flashPrompt, leanAllowed, leanCalls, leanCastOf, leanCost,
+  CALL_MAX_SECONDS, LEAN_ENGINES, LEAN_REALISM, LEAN_REALISM_SHORT, SHOT_PROMPT_MAX, aspectOfSize, flashPrompt, leanAllowed, leanCalls, leanCastOf, leanCost,
   leanEngineOf, leanGlobalLine, leanMode, leanRequestBody, leanSeconds, shotFeeling, shotSeconds, turnsOf, type LeanCall, type LeanPerson, type LeanScriptShot,
 } from "../app/lib/lean-scenes.ts";
 import { enginePlaceWheres, placeKeyOf } from "../app/lib/film-seeds.ts";
@@ -52,7 +52,12 @@ const everyCall = (calls: LeanCall[], max = CALL_MAX_SECONDS) => {
     }
   }
 };
-const covers = (calls: LeanCall[], n: number) => assert.deepEqual(calls.flatMap((c) => c.shots.map((s) => s.index)), Array.from({ length: n }, (_, i) => i), "every shot once, in order");
+// (the film's last call may end on the added silent REACTION close-up — it carries its line's index, so it is counted once)
+const isReaction = (c: LeanCall, k: number) => k > 0 && k === c.shots.length - 1 && c.shots[k].kind === "silent" && c.shots[k].index === c.shots[k - 1].index;
+const covers = (calls: LeanCall[], n: number) => {
+  assert.deepEqual(calls.flatMap((c) => c.shots.filter((_, k) => !isReaction(c, k)).map((s) => s.index)), Array.from({ length: n }, (_, i) => i), "every shot once, in order");
+  calls.slice(0, -1).forEach((c) => assert.ok(c.shots.every((_, k) => !isReaction(c, k)), "a reaction only in the film's last call"));
+};
 
 test("the switch: ACTED_LEAN — admin by default, on, off — and who it lets through", () => {
   assert.equal(leanMode({}), "admin");
@@ -105,12 +110,17 @@ test("the twelfth film's script: one call per scene, never over 30 s, every shot
   for (const c of calls) for (const s of c.shots) assert.equal(keys[s.index], c.placeKey);
   assert.deepEqual(calls.map((c) => c.scene), [0, 1, 2]);
   assert.deepEqual(calls.map((c) => c.seconds), [26, 23, 20]);
-  // both nurses are elements and both voices bound; no rule stacks — the realism words once a call, in its first shot
+  // both nurses are elements and both voices bound; no rule stacks — the realism words at most once a call, in its first shot
+  // (…a first shot that would pass 512 characters drops the genre's look, then shortens the realism words to
+  //  LEAN_REALISM_SHORT — "nobody looks into the camera" stays: shotWords. The corridor's and the room's opening lines are
+  //  that long)
+  const leadOf = (p: string) => (p.startsWith(`${leanGlobalLine("horror")} ${PLACE_REF} `) ? "full" : p.startsWith(`${LEAN_REALISM} ${PLACE_REF} `) ? "realism" : p.startsWith(`${LEAN_REALISM_SHORT} ${PLACE_REF} `) ? "short" : p.startsWith(`${PLACE_REF} `) ? "place" : "none");
+  assert.deepEqual(calls.map((c) => leadOf(c.shots[0].prompt)), ["full", "short", "short"]);
   for (const c of calls) {
     assert.deepEqual(c.elements.map((e) => e.id).sort(), ["tunde", "valentina"]);
     assert.equal(c.voiced.length, 2);
-    assert.ok(c.shots[0].prompt.startsWith(leanGlobalLine("horror")));
-    assert.ok(c.shots.slice(1).every((s) => !s.prompt.includes(LEAN_REALISM)));
+    assert.ok(c.shots[0].prompt.includes("Nobody looks into the camera; only the quoted lines are spoken."), c.shots[0].prompt);
+    assert.ok(c.shots.slice(1).every((s) => !s.prompt.includes(LEAN_REALISM) && !s.prompt.includes(LEAN_REALISM_SHORT)));
     assert.ok(c.shots.every((s) => !/EXACTLY|NEVER|Do NOT|ONLY ONE/.test(s.prompt)), "no rule stacks");
   }
   assert.equal(leanSeconds(calls), 69);
@@ -120,33 +130,40 @@ test("speaker tags: each line is `@ElementN says: \"<line>\"` — N the speaker'
   for (const [script, people] of [[TWELFTH, NURSES], [ELEVENTH, NURSES], [COMEDY, OFFICE]] as const) {
     const calls = leanCalls({ scenes: script, people, genre: "comedy" });
     for (const c of calls) for (const s of c.shots) {
-      if (s.kind !== "spoken") { assert.ok(!/ says: "/.test(s.prompt), `shot ${s.index} has no line`); continue; }
+      if (s.kind !== "spoken") { assert.ok(!/ says(?: to [^:"]+)?: "/.test(s.prompt), `shot ${s.index} has no line`); continue; }
       const t = s.turns[0];
       const n = c.elements.findIndex((e) => e.name === t.speaker) + 1;
       assert.ok(n > 0, `${t.speaker} is an element of the call`);
-      // (the tag, its own feeling between commas, "says", its delivery in brackets, the line word for word)
+      // (the tag, its own feeling between commas, "says to" the other element, its delivery in brackets, the line word for word)
       const line = t.line.replace(/["“”]/g, "'").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      assert.match(s.prompt, new RegExp(`@Element${n}(?:, [^"]+?,)? says(?: \\([^)"]+\\))?: "${line}"`), s.prompt);
+      const m = new RegExp(`@Element${n}(?:, [^"]+?,)? says(?: to @Element(\\d+))?(?: \\([^)"]+\\))?: "${line}"`).exec(s.prompt);
+      assert.ok(m, s.prompt);
+      // (said TO the other one of the two — never to the speaker; to nobody only when the shot has the speaker ALONE)
+      const src = script[s.index];
+      if (/\balone\b/i.test(String(src.visual || ""))) assert.equal(m![1], undefined, s.prompt);
+      else assert.ok(m![1] && Number(m![1]) !== n, s.prompt);
       // a name in the words is its tag; no name is left untagged
       for (const e of c.elements) assert.ok(!new RegExp(`\\b${e.name}\\b`, "i").test(s.prompt.replace(/"[^"]*"/g, "")), `${e.name} left as a name in: ${s.prompt}`);
     }
   }
 });
 
-test("framing, picked simply: a call's first shot wide; lines close-up / over-the-shoulder in turn; silent medium; an insert an insert", () => {
+test("framing: a scene's first shot wide; then the writer's beat — single/react close-up, over over-the-shoulder, two medium; silent medium; an insert an insert", () => {
   const calls = leanCalls({ scenes: TWELFTH, people: NURSES, genre: "horror" });
+  // (the twelfth's beats: hold two over single hold | two single insert two | single insert two reveal)
   assert.deepEqual(calls.map((c) => c.shots.map((s) => s.frame)), [
-    ["wide", "close-up", "over-the-shoulder", "close-up", "medium"],
-    ["wide", "close-up", "insert", "over-the-shoulder"],
-    ["wide", "insert", "close-up", "medium"],
+    ["wide", "medium", "over-the-shoulder", "close-up", "medium"],
+    ["wide", "close-up", "insert", "medium"],
+    ["wide", "insert", "medium", "medium"],
   ]);
   const over = calls[0].shots[2];
-  assert.match(over.prompt, /^Over-the-shoulder shot from behind @Element1, on @Element2/);
-  assert.match(calls[1].shots[2].prompt, /^Close-up insert, no faces: /);
+  assert.match(over.prompt, /^In @Image1\. Over-the-shoulder shot: @Element1's shoulder and the back of their head in the foreground, @Element2 facing them\. /);
+  assert.match(calls[1].shots[2].prompt, /^In @Image1\. Close-up insert, no faces: /);
   assert.match(calls[0].shots[4].prompt, /Nobody speaks\.$/);
   // a scene the writer opened on an insert still opens wide — its first frame is the place's picture
   const opened = leanCalls({ scenes: [{ visual: "A wall clock reads half past two.", where: "a ward corridor", beat: "insert", thing: "a wall clock" }, { visual: "Jamal looks up.", caption: "JAMAL: Half past already.", where: "a ward corridor" }], people: NURSES, present: { [placeKeyOf("a ward corridor")]: ["valentina", "jamal"] } });
-  assert.deepEqual(opened[0].shots.map((s) => [s.kind, s.frame]), [["insert", "wide"], ["spoken", "close-up"]]);
+  // (…and, the film's last line being spoken, the one it was said to reacts in a silent close-up)
+  assert.deepEqual(opened[0].shots.map((s) => [s.kind, s.frame]), [["insert", "wide"], ["spoken", "close-up"], ["silent", "close-up"]]);
   assert.match(opened[0].shots[0].prompt, /Wide shot of a ward corridor, @Element\d and @Element\d in frame\. A wall clock reads half past two\.$/);
 });
 
@@ -165,7 +182,8 @@ test("who is where: the wide names whom its shot names — and, when the board's
   // a one-person wide (the twelfth's room, VALENTINA alone at the bed) names her alone
   const twelfth = leanCalls({ scenes: TWELFTH, people: NURSES, genre: "horror" });
   assert.match(twelfth[2].shots[0].prompt, /Wide shot of a dim hospital patient room\. @Element1 steps alone to bed nine/);
-  assert.ok(!twelfth[2].shots[0].prompt.includes("@Element2"));
+  // (…and, ALONE, her line is said to nobody: JAMAL is not named anywhere in the shot)
+  assert.ok(!twelfth[2].shots[0].prompt.includes("@Element2"), twelfth[2].shots[0].prompt);
   // a wide whose action names nobody says who the place's picture shows
   const quiet = leanCalls({ scenes: [{ visual: "Rain runs down the window.", where: COMEDY[0].where }, ...COMEDY.slice(1, 2)], people: OFFICE, present: { [wheres[0]]: ["mei", "omar"] } });
   assert.match(quiet[0].shots[0].prompt, /Wide shot of an open-plan office on a Monday morning, @Element\d and @Element\d in frame\. Rain runs down the window\./);
@@ -177,8 +195,13 @@ test("a person the story invented speaks by name — no element, no voice — an
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].elements.map((e) => e.name), ["HANA", "ANDRES"]);
   assert.deepEqual(calls[0].voiced, ["HANA", "ANDRES"]);
-  assert.ok(calls[0].shots[2].prompt.includes(`ROSALIND, amused, says: "You two can drip inside, I've got tea on."`));
-  assert.ok(calls[0].shots[0].prompt.startsWith("The look: soft window light, warm tones, the background soft."));
+  assert.ok(calls[0].shots[2].prompt.includes(`ROSALIND, amused, says to @Element1: "You two can drip inside, I've got tea on."`), calls[0].shots[2].prompt);
+  // (its whole action does not fit beside the full lead: the genre's look goes first, the realism words stay — shotWords)
+  assert.ok(calls[0].shots[0].prompt.startsWith(`${LEAN_REALISM} ${PLACE_REF} Wide shot of a narrow bookshop doorway in heavy rain. @Element1 shakes the rain off her umbrella in the bookshop doorway as @Element2 steps in beside her.`), calls[0].shots[0].prompt);
+  // (a short opening keeps the look: the romance's own)
+  const [brief] = leanCalls({ scenes: [{ ...ROMANCE[0], visual: "Hana waits.", caption: "HANA: Hi." }], people: COUPLE, genre: "romance" });
+  assert.ok(brief.shots[0].prompt.startsWith(`${leanGlobalLine("romance")} ${PLACE_REF} `), brief.shots[0].prompt);
+  assert.ok(leanGlobalLine("romance").startsWith("The look: soft window light, warm tones, the background soft."));
 });
 
 test("a scene past 30 seconds is split into calls of the same scene — each within 30 (Flash: 20); a call under 3 s is held to 3", () => {
@@ -186,9 +209,12 @@ test("a scene past 30 seconds is split into calls of the same scene — each wit
   const calls = leanCalls({ scenes: long, people: OFFICE, genre: "comedy" });
   everyCall(calls);
   covers(calls, long.length);
-  assert.deepEqual(calls.map((c) => [c.scene, c.part, c.seconds]), [[0, 0, 24], [0, 1, 24], [0, 2, 16]]);
-  // every part of a split scene opens wide on the same place picture
-  assert.ok(calls.every((c) => c.shots[0].frame === "wide" && c.placeKey === calls[0].placeKey));
+  // (the last part ends on a line: +2 s for the silent reaction close-up)
+  assert.deepEqual(calls.map((c) => [c.scene, c.part, c.seconds]), [[0, 0, 24], [0, 1, 24], [0, 2, 18]]);
+  // every part of a split scene is the same place picture; only the scene's FIRST part opens wide — a part that carries on
+  // takes its own shot's framing (no beat here: the close-up)
+  assert.ok(calls.every((c) => c.placeKey === calls[0].placeKey));
+  assert.deepEqual(calls.map((c) => c.shots[0].frame), ["wide", "close-up", "close-up"]);
   const flash = leanCalls({ scenes: long, people: OFFICE, genre: "comedy", maxSeconds: LEAN_ENGINES.kling4flash.maxSeconds });
   everyCall(flash, 20);
   covers(flash, long.length);
@@ -203,7 +229,8 @@ test("every shot stays within 512 characters — the action is cut, never the li
   const [c] = leanCalls({ scenes: wordy, people: NURSES, genre: "horror" });
   const s = c.shots[0];
   assert.ok(s.prompt.length <= SHOT_PROMPT_MAX, String(s.prompt.length));
-  assert.ok(s.prompt.includes(`@Element1, afraid, says: "${"Listen to me, ".repeat(14)}please."`), "the line whole");
+  // (alone in the call: said to nobody; afraid — no smile)
+  assert.ok(s.prompt.includes(`@Element1, afraid, no smile, says: "${"Listen to me, ".repeat(14)}please."`), "the line whole");
 });
 
 test("at most 7 elements and 3 bound voices — whoever speaks is kept, and voiced, first", () => {
@@ -244,7 +271,8 @@ test("the request body: Kling 4 Flash — ONE prompt of its shots, no voices, 72
   const body = leanRequestBody(c, { placeImage: "https://x.test/a.jpg", filesFor: () => ({ frontalImage: "f", referenceImages: ["r"] }), voiceFor: () => "958000000000000001", aspect: "16:9", engine: flash });
   assert.ok(!("multi_prompt" in body));
   assert.equal(body.prompt, flashPrompt(c));
-  assert.match(String(body.prompt), /^Shot 1 \(\d+s\): The look: /);
+  // (the first shot's action is long: its genre look goes before its action is cut — the realism words and place stay)
+  assert.ok(String(body.prompt).startsWith(`Shot 1 (7s): ${LEAN_REALISM} ${PLACE_REF} Wide shot of `), String(body.prompt));
   assert.match(String(body.prompt), /\nShot 2 \(\d+s\): /);
   assert.equal(body.resolution, "720p");
   assert.ok((body.elements as Array<Record<string, unknown>>).every((e) => !("voice_id" in e)));
@@ -273,16 +301,18 @@ test("a horror film's SAD shot and HOPEFUL shot keep their own feeling — and n
   assert.ok(!FEAR.test(leanGlobalLine("horror")), leanGlobalLine("horror"));
   assert.ok(!/\bhorror\b/i.test(leanGlobalLine("horror")), "the genre's look, not its name");
   // the sad one: her own feeling before "says", her own delivery after it — and no fear in it
-  assert.match(shots[0].prompt, /@Element1, grieving, close to tears, says \(quiet, breaking\): "She used to hum/);
+  assert.match(shots[0].prompt, /@Element1, grieving, close to tears, says to @Element2 \(quiet, breaking\): "She used to hum/);
   assert.ok(!FEAR.test(shots[0].prompt.replace(leanGlobalLine("horror"), "")), shots[0].prompt);
   // the hopeful one, spoken
-  assert.match(shots[1].prompt, /@Element2, gentle, hopeful, says \(soft, steady\): "Then we find out/);
+  assert.match(shots[1].prompt, /@Element2, gentle, hopeful, says to @Element1 \(soft, steady\): "Then we find out/);
   assert.ok(!FEAR.test(shots[1].prompt));
   // the hopeful one, silent: the feeling rides with the two in the framing
-  assert.match(shots[2].prompt, /^Medium shot of @Element1 and @Element2, hopeful\. @Element1 and @Element2 stand at the window as the first grey light comes in\. Nobody speaks\.$/);
+  assert.match(shots[2].prompt, /^In @Image1\. Medium shot of @Element1 and @Element2, hopeful\. @Element1 and @Element2 stand at the window as the first grey light comes in\. Nobody speaks\.$/);
   assert.ok(!FEAR.test(shots[2].prompt));
-  // and the scare is afraid only where its own words say so
-  assert.match(shots[3].prompt, /@Element2, suddenly afraid, says \(a sharp whisper\): "Did you hear that\?"/);
+  // and the scare is afraid only where its own words say so — and does not smile
+  assert.match(shots[3].prompt, /@Element2, suddenly afraid, no smile, says to @Element1 \(a sharp whisper\): "Did you hear that\?"/);
+  // (horror ends on what is SEEN: no reaction shot after its last line)
+  assert.equal(shots.length, HORROR_MOODS.length);
 });
 
 test("a comedy's SAD shot is not told to be funny; its funny shot is funny by its own words only", () => {
@@ -295,10 +325,10 @@ test("a comedy's SAD shot is not told to be funny; its funny shot is funny by it
   const shots = calls.flatMap((c) => c.shots);
   assert.ok(!FUNNY.test(leanGlobalLine("comedy")), leanGlobalLine("comedy"));
   // ("flat" is taken out of a TONE — lean-scenes.ts → unflat; the owner, 2026-12-06: "its still kind of flat")
-  assert.match(shots[0].prompt, /@Element1, heartbroken, holding it in, says \(quiet\): "They said no/);
+  assert.match(shots[0].prompt, /@Element1, heartbroken, holding it in, says to @Element2 \(quiet\): "They said no/);
   assert.ok(!FUNNY.test(shots[0].prompt), shots[0].prompt);
   assert.ok(!FUNNY.test(shots[1].prompt), shots[1].prompt);
-  assert.match(shots[2].prompt, /laughing despite himself, says \(teasing\)/);
+  assert.match(shots[2].prompt, /laughing despite himself, says to @Element2 \(teasing\)/);
   // every genre's look is a look: no mood words, no laughter, no fear
   for (const g of ["comedy", "thriller", "action", "romance", "scifi", "fantasy", "mystery", "horror", "moral", "testmovie", "unknown"]) {
     const line = leanGlobalLine(g);
@@ -311,15 +341,16 @@ test("a shot with no feeling of its own is told none — the engine never invent
   const calls = leanCalls({ scenes: ELEVENTH, people: NURSES, genre: "horror" });
   for (const c of calls) for (const s of c.shots) {
     const src = ELEVENTH[s.index];
-    if (!src.feel && !src.tone && s.kind === "spoken") assert.match(s.prompt, /@Element\d says: "/, s.prompt);
+    if (!src.feel && !src.tone && s.kind === "spoken") assert.match(s.prompt, /@Element\d says to @Element\d: "/, s.prompt);
   }
   // a silent shot with no feel of its own: its people, and nothing said of how they feel
   const twelfth = leanCalls({ scenes: TWELFTH, people: NURSES, genre: "horror" });
-  assert.match(twelfth[0].shots[4].prompt, /^Medium shot of @Element1 and @Element2\. The door swings shut/);
+  assert.match(twelfth[0].shots[4].prompt, /^In @Image1\. Medium shot of @Element1 and @Element2\. The door swings shut/);
   // the writer's fields, read the engine's way (acted-grammar.ts → feelingOf): the face, then the voice; the same words once
   assert.deepEqual(shotFeeling({ feel: "hopeful.", tone: "hopeful" }), { feel: "hopeful", tone: "" });
   assert.deepEqual(shotFeeling({ tone: "low, uneasy" }), { feel: "", tone: "low, uneasy" });
-  assert.deepEqual(shotFeeling({ feel: "\"scared\"", tone: "" }), { feel: "scared", tone: "" });
+  // (a frightened face is told not to smile)
+  assert.deepEqual(shotFeeling({ feel: "\"scared\"", tone: "" }), { feel: "scared, no smile", tone: "" });
   assert.deepEqual(shotFeeling({}), { feel: "", tone: "" });
 });
 
@@ -342,7 +373,8 @@ test("every call's first shot names the place picture as @Image1 — and the bod
   const scene: LeanScriptShot[] = [{ visual: "Mei pours coffee.", caption: "MEI: Morning.", where: "a kitchen" }, { visual: "Omar yawns.", caption: "OMAR: Barely.", where: "a kitchen" }];
   const [c] = leanCalls({ scenes: scene, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "comedy" });
   assert.ok(c.shots[0].prompt.includes(PLACE_REF), c.shots[0].prompt);
-  assert.ok(c.shots.slice(1).every((s) => !s.prompt.includes("@Image1")), "said once, in the first shot");
+  // (said in full once, in the first shot; every later shot is anchored to it again — "In @Image1.")
+  assert.ok(c.shots.slice(1).every((s) => !s.prompt.includes(PLACE_REF) && s.prompt.startsWith("In @Image1. ")), "the full reference once; later shots anchored");
   const files = () => ({ frontalImage: "f", referenceImages: ["r"] });
   const first = leanRequestBody(c, { placeImage: "https://easymodeapp.com/renders/p.jpg", filesFor: files, aspect: "16:9" });
   assert.deepEqual(first.image_urls, ["https://easymodeapp.com/renders/p.jpg"]);
@@ -350,4 +382,237 @@ test("every call's first shot names the place picture as @Image1 — and the bod
   const carried = leanRequestBody(c, { placeImage: "https://easymodeapp.com/renders/p.jpg", startImage: "https://easymodeapp.com/renders/last.jpg", filesFor: files, aspect: "16:9" });
   assert.equal(carried.start_image_url, "https://easymodeapp.com/renders/last.jpg");
   assert.deepEqual(carried.image_urls, ["https://easymodeapp.com/renders/p.jpg"]);
+});
+
+/* ---- THE REVIEW OF "FOUND IN TRANSLATION CHAOS" (2026-12-06): what each shot is now told ---- */
+import { PLACE_AGAIN, REACTION_SECONDS } from "../app/lib/lean-scenes.ts";
+
+const KITCHEN = "a small kitchen";
+const two = (shots: Array<Partial<LeanScriptShot>>, where = KITCHEN): LeanScriptShot[] => shots.map((s) => ({ where, ...s }));
+
+test("1. the realism words: nobody looks into the camera, only the quoted lines are spoken — the global line ends with them", () => {
+  assert.equal(LEAN_REALISM, "Photorealistic live action, real places and real worn everyday objects, natural sound, no music, no on-screen text. Nobody looks into the camera; only the quoted lines are spoken.");
+  assert.equal(leanGlobalLine("comedy"), `The look: bright, warm, even light, everything in focus. ${LEAN_REALISM}`);
+  assert.equal(leanGlobalLine(null), `The look: natural light, filmic composition. ${LEAN_REALISM}`);
+});
+
+test("2. the place: every call's first shot leads with the global line and PLACE_REF; every later shot with PLACE_AGAIN", () => {
+  assert.equal(PLACE_REF, "Set in the place shown in @Image1.");
+  assert.equal(PLACE_AGAIN, "In @Image1.");
+  const calls = leanCalls({
+    scenes: [
+      ...two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }, { visual: "Omar yawns.", caption: "OMAR: Barely." }, { visual: "Mei sips." }]),
+      ...two([{ visual: "Omar locks the door.", caption: "OMAR: Keys." }, { visual: "Mei waits." }], "a front porch"),
+    ],
+    people: OFFICE, genre: "comedy",
+  });
+  assert.equal(calls.length, 2);
+  for (const c of calls) {
+    assert.ok(c.shots[0].prompt.startsWith(`${leanGlobalLine("comedy")} ${PLACE_REF} Wide shot of `), c.shots[0].prompt);
+    for (const s of c.shots.slice(1)) {
+      assert.ok(s.prompt.startsWith(`${PLACE_AGAIN} `), s.prompt);
+      assert.ok(!s.prompt.includes(PLACE_REF) && !s.prompt.includes(LEAN_REALISM), s.prompt);
+    }
+  }
+});
+
+test("3. a line is said TO the shot's listener — never to the speaker, and to nobody when the call has one person", () => {
+  const [c] = leanCalls({ scenes: two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }, { visual: "Omar yawns.", caption: "OMAR: Barely.", beat: "single" }]), people: OFFICE, genre: "horror" });
+  assert.deepEqual(c.elements.map((e) => e.name), ["MEI", "OMAR"]);
+  assert.ok(c.shots[0].prompt.endsWith(`Wide shot of a small kitchen. @Element1 pours coffee. @Element1 says to @Element2: "Morning."`), c.shots[0].prompt);
+  assert.equal(c.shots[1].prompt, `In @Image1. Close-up of @Element2. @Element2 yawns. @Element2 says to @Element1: "Barely."`);
+  // with a feeling and a delivery: the feeling before "says", the listener after it, the delivery last
+  const [f] = leanCalls({ scenes: two([{ visual: "Mei waits.", caption: "MEI: Well?" }, { visual: "Omar shrugs.", caption: "OMAR: Maybe.", beat: "single", feel: "sheepish", tone: "mumbled" }]), people: OFFICE, genre: "horror" });
+  assert.match(f.shots[1].prompt, /@Element2, sheepish, says to @Element1 \(mumbled\): "Maybe\."$/);
+  // alone: no " to "
+  const [solo] = leanCalls({ scenes: two([{ visual: "Omar nods.", caption: "OMAR: Fine." }]), people: OFFICE });
+  assert.deepEqual(solo.elements.map((e) => e.name), ["OMAR"]);
+  assert.ok(solo.shots[0].prompt.endsWith(`@Element1 says: "Fine."`), solo.shots[0].prompt);
+  assert.ok(!/ says to /.test(solo.shots[0].prompt));
+});
+
+test("4. over-the-shoulder draws the listener: their shoulder and the back of their head in the foreground, the speaker facing them", () => {
+  const [c] = leanCalls({ scenes: two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }, { visual: "Omar yawns.", caption: "OMAR: Barely.", beat: "over" }]), people: OFFICE, genre: "horror" });
+  assert.equal(c.shots[1].frame, "over-the-shoulder");
+  assert.equal(c.shots[1].prompt, `In @Image1. Over-the-shoulder shot: @Element1's shoulder and the back of their head in the foreground, @Element2 facing them. @Element2 yawns. @Element2 says to @Element1: "Barely."`);
+  // nobody to look past (one person in the call): a close-up instead
+  const [solo] = leanCalls({ scenes: two([{ visual: "Omar looks round.", caption: "OMAR: Hello?" }, { visual: "Omar sighs.", caption: "OMAR: Nobody.", beat: "over" }]), people: OFFICE, genre: "horror" });
+  assert.equal(solo.shots[1].frame, "close-up");
+  assert.match(solo.shots[1].prompt, /^In @Image1\. Close-up of @Element1\. /);
+});
+
+test("5. the writer's beat frames the shot — single/react close-up, over over-the-shoulder, two a medium of both; no beat the old alternation", () => {
+  const beats = (bs: Array<string | undefined>) => leanCalls({
+    scenes: two([{ visual: "Mei and Omar sit down.", caption: "MEI: So." }, ...bs.map((beat, i) => ({ visual: i % 2 ? "Mei leans in." : "Omar looks up.", caption: i % 2 ? "MEI: Go on." : "OMAR: Well.", ...(beat ? { beat } : {}) }))]),
+    people: OFFICE, genre: "horror",
+  })[0];
+  assert.deepEqual(beats(["single", "over", "two", "react"]).shots.map((s) => s.frame), ["wide", "close-up", "over-the-shoulder", "medium", "close-up"]);
+  assert.deepEqual(beats([undefined, undefined, undefined]).shots.map((s) => s.frame), ["wide", "close-up", "over-the-shoulder", "close-up"]);
+  // "two": a medium shot — of whom its words name (one here), and of both when they name both
+  assert.equal(beats(["two"]).shots[1].prompt, `In @Image1. Medium shot of @Element2. @Element2 looks up. @Element2 says to @Element1: "Well."`);
+  const both = leanCalls({ scenes: two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }, { visual: "Omar and Mei share the paper.", caption: "OMAR: Look at this.", beat: "two" }]), people: OFFICE, genre: "horror" })[0];
+  assert.equal(both.shots[1].frame, "medium");
+  assert.match(both.shots[1].prompt, /^In @Image1\. Medium shot of @Element2 and @Element1\. @Element2 and @Element1 share the paper\. /);
+  // a silent "react" beat is a face; any other silent shot medium
+  const silent = leanCalls({ scenes: two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }, { visual: "Omar blinks.", beat: "react" }, { visual: "Omar and Mei drink." }]), people: OFFICE, genre: "horror" })[0];
+  assert.deepEqual(silent.shots.map((s) => s.frame), ["wide", "close-up", "medium"]);
+  // the scene's first shot is wide whatever its beat
+  assert.equal(leanCalls({ scenes: two([{ visual: "Omar waits.", caption: "OMAR: Hi.", beat: "single" }]), people: OFFICE })[0].shots[0].frame, "wide");
+});
+
+test("5b. a part that carries a scene on (part 1) does not open wide — its first shot takes its own beat's framing", () => {
+  const line = `${"one more word in this long line ".repeat(3).trim()}.`; // 21 words → 8 s
+  const scene = two(Array.from({ length: 5 }, (_, i) => ({ visual: `Mei and Omar argue, beat ${i + 1}.`, caption: `${i % 2 ? "MEI" : "OMAR"}: ${line}`, beat: i === 3 ? "two" : "single" })), "a stuck elevator");
+  const calls = leanCalls({ scenes: scene, people: OFFICE, genre: "horror" });
+  assert.deepEqual(calls.map((c) => [c.scene, c.part]), [[0, 0], [0, 1]]);
+  assert.equal(calls[0].shots[0].frame, "wide");
+  assert.equal(calls[1].shots[0].frame, "medium", "the part's first shot is a \"two\": a medium, not a wide");
+  assert.ok(!calls[1].shots[0].prompt.includes("Wide shot"));
+  // …it still leads with the global line and the place reference
+  assert.ok(calls[1].shots[0].prompt.startsWith(`${leanGlobalLine("horror")} ${PLACE_REF} Medium shot of `), calls[1].shots[0].prompt);
+});
+
+test("6. an insert that reads something says what it reads, exactly, in clear digits", () => {
+  const [c] = leanCalls({ scenes: two([{ visual: "Mei waits.", caption: "MEI: Late." }, { visual: "a wall clock above the cooker", beat: "insert", thing: "a wall clock", reads: "2:30 AM" }, { visual: "Mei sighs." }]), people: OFFICE, genre: "horror" });
+  assert.equal(c.shots[1].kind, "insert");
+  // (a visual with no full stop of its own gets one before the reading — never "…cooker It reads…")
+  assert.equal(c.shots[1].prompt, "In @Image1. Close-up insert, no faces: a wall clock above the cooker. It reads exactly 2:30, in clear digits.");
+  // an insert with nothing to read is told nothing of digits
+  const [n] = leanCalls({ scenes: two([{ visual: "Mei waits.", caption: "MEI: Late." }, { visual: "A kettle starts to steam.", beat: "insert", thing: "a kettle" }]), people: OFFICE, genre: "horror" });
+  assert.ok(!/reads exactly/.test(n.shots[1].prompt));
+  // the real eleventh film's clock insert
+  const eleventh = leanCalls({ scenes: ELEVENTH, people: NURSES, genre: "horror" }).flatMap((x) => x.shots);
+  assert.equal(eleventh.find((s) => s.index === 6)!.prompt, "In @Image1. Close-up insert, no faces: a close shot of a digital clock on the wall above the empty bed in bed nine. It reads exactly 2:30, in clear digits.");
+});
+
+test("6b. an insert whose visual is a full sentence keeps its reading — after the action, never cut with it", () => {
+  const [c] = leanCalls({ scenes: two([{ visual: "Mei waits.", caption: "MEI: Late." }, { visual: "A wall clock above the cooker.", beat: "insert", thing: "a wall clock", reads: "2:30" }, { visual: "Mei sighs." }]), people: OFFICE, genre: "horror" });
+  assert.equal(c.shots[1].prompt, "In @Image1. Close-up insert, no faces: A wall clock above the cooker. It reads exactly 2:30, in clear digits.");
+  // (a two-sentence visual: its first sentence, then the reading)
+  const [d] = leanCalls({ scenes: two([{ visual: "Mei waits.", caption: "MEI: Late." }, { visual: "A wall clock above the cooker. Steam drifts past it.", beat: "insert", reads: "11:05" }]), people: OFFICE, genre: "horror" });
+  assert.equal(d.shots[1].prompt, "In @Image1. Close-up insert, no faces: A wall clock above the cooker. It reads exactly 11:05, in clear digits.");
+});
+
+test("7. a frightened or angry face is told \"no smile\"; a hopeful one is not", () => {
+  assert.deepEqual(shotFeeling({ feel: "panicked" }), { feel: "panicked, no smile", tone: "" });
+  assert.deepEqual(shotFeeling({ feel: "hopeful" }), { feel: "hopeful", tone: "" });
+  for (const f of ["afraid", "frightened", "horrified", "terrified", "desperate", "anxious", "worried", "cornered", "alarmed", "dreading it", "furious", "angry", "in a rising panic", "urgent, frightened"]) {
+    assert.equal(shotFeeling({ feel: f }).feel, `${f}, no smile`, f);
+  }
+  for (const f of ["calm", "amused", "warm, determined", "grieving, close to tears"]) assert.equal(shotFeeling({ feel: f }).feel, f, f);
+  // said once, never twice; a delivery alone (no feel) is not told it
+  assert.deepEqual(shotFeeling({ feel: "scared, no smile" }), { feel: "scared, no smile", tone: "" });
+  assert.deepEqual(shotFeeling({ tone: "panicked" }), { feel: "", tone: "panicked" });
+  // …and in the shot: before "says"
+  const [c] = leanCalls({ scenes: two([{ visual: "Omar grabs Mei's arm.", caption: "OMAR: The client is here!", feel: "panicked" }, { visual: "Mei smiles.", caption: "MEI: Then breathe.", feel: "hopeful", beat: "single" }]), people: OFFICE, genre: "horror" });
+  assert.match(c.shots[0].prompt, /@Element1, panicked, no smile, says to @Element2: "The client is here!"$/);
+  assert.match(c.shots[1].prompt, /@Element2, hopeful, says to @Element1: "Then breathe\."$/);
+});
+
+test("8. the film's last line lands on a face: a silent 2 s close-up of the one it was said to — never in horror, a call before the last, after a silent end, or past the cap", () => {
+  assert.equal(REACTION_SECONDS, 2);
+  const scene = two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }, { visual: "Omar yawns.", caption: "OMAR: You opened with a pun about pasta." }]);
+  const [c] = leanCalls({ scenes: scene, people: OFFICE, genre: "comedy" });
+  assert.equal(c.shots.length, 3);
+  const r = c.shots[2];
+  assert.deepEqual({ kind: r.kind, frame: r.frame, seconds: r.seconds, index: r.index, turns: r.turns }, { kind: "silent", frame: "close-up", seconds: 2, index: 1, turns: [] });
+  // (said by OMAR — @Element2 — so MEI, @Element1, reacts)
+  assert.equal(r.prompt, "In @Image1. Close-up of @Element1, taking in what was just said, reacting without a word. Nobody speaks.");
+  assert.equal(c.seconds, 2 + 4 + 2);
+  assert.deepEqual(c.multiPrompt.map((s) => s.duration), [2, 4, 2]);
+  assert.equal(c.multiPrompt[2].prompt, r.prompt);
+  // horror: none
+  assert.equal(leanCalls({ scenes: scene, people: OFFICE, genre: "horror" })[0].shots.length, 2);
+  // the film ends on a silent shot: none
+  assert.equal(leanCalls({ scenes: [...scene, { visual: "Mei laughs.", where: KITCHEN }], people: OFFICE, genre: "comedy" })[0].shots.length, 3);
+  // one person in the call: nobody to react
+  assert.equal(leanCalls({ scenes: two([{ visual: "Omar nods.", caption: "OMAR: Fine." }]), people: OFFICE, genre: "comedy" })[0].shots.length, 1);
+  // a call before the last never gets one, even ending on a line
+  const film = leanCalls({ scenes: [...scene, ...two([{ visual: "Mei and Omar walk out.", caption: "MEI: Come on." }, { visual: "Omar follows.", caption: "OMAR: Coming." }], "a front porch")], people: OFFICE, genre: "comedy" });
+  assert.equal(film.length, 2);
+  assert.deepEqual(film.map((x) => x.shots.length), [2, 3]);
+  assert.equal(film[0].shots[1].kind, "spoken");
+  // no room: a 29-second last call (8+8+8+5) is not pushed past 30
+  const w8 = `${"one more word in this long line ".repeat(3).trim()}.`; // 21 words → 8 s
+  const w5 = "one two three four five six seven eight nine ten."; // 10 words → 5 s
+  const full = two([{ visual: "Mei talks.", caption: `MEI: ${w8}` }, { visual: "Omar talks.", caption: `OMAR: ${w8}` }, { visual: "Mei talks.", caption: `MEI: ${w8}` }, { visual: "Omar talks.", caption: `OMAR: ${w5}` }]);
+  const [cap] = leanCalls({ scenes: full, people: OFFICE, genre: "comedy" });
+  assert.equal(cap.seconds, 29);
+  assert.equal(cap.shots.length, 4);
+  assert.ok(cap.shots.every((s) => s.kind === "spoken"));
+  // …while 28 seconds has room for it
+  const [room] = leanCalls({ scenes: full.map((s, i) => (i === 3 ? { ...s, caption: "OMAR: one two three four five six seven." } : s)), people: OFFICE, genre: "comedy" });
+  assert.deepEqual([room.seconds, room.shots.length], [30, 5]);
+});
+
+/* ---- the coordinator's second pass (2026-12-06): what goes first when a first shot is too long; the listener is the shot's ---- */
+const CAMERA = "Nobody looks into the camera; only the quoted lines are spoken.";
+const LONG_VISUAL = "Mei leans on the counter beside the kettle, turning a chipped mug in her hands while the morning radio mutters about traffic and rain on the ring road, and Omar watches from the doorway with his coat still half on.";
+const firstShot = (words: number) => {
+  const line = `${Array.from({ length: words }, (_, i) => `w${i}`).join(" ")}.`;
+  return leanCalls({ scenes: two([{ visual: LONG_VISUAL, caption: `MEI: ${line}` }]), people: OFFICE, genre: "comedy" })[0].shots[0].prompt;
+};
+
+test("too long: the genre's look goes first, then the realism words shrink to LEAN_REALISM_SHORT — the line never", () => {
+  assert.equal(LEAN_REALISM_SHORT, `Photorealistic live action. ${CAMERA}`);
+  // a short opening: the whole lead
+  assert.ok(firstShot(1).length <= SHOT_PROMPT_MAX);
+  const brief = leanCalls({ scenes: two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }]), people: OFFICE, genre: "comedy" })[0].shots[0].prompt;
+  assert.ok(brief.startsWith(`${leanGlobalLine("comedy")} ${PLACE_REF} Wide shot of a small kitchen. @Element1 pours coffee.`), brief);
+  // a long action: the look goes, the full realism words stay, the action whole
+  const p3 = firstShot(3);
+  assert.ok(p3.startsWith(`${LEAN_REALISM} ${PLACE_REF} Wide shot of a small kitchen. @Element1 leans on the counter`), p3);
+  assert.ok(p3.includes("with his coat still half on."), "the action whole");
+  // longer: the short realism words — the camera sentence kept
+  const p20 = firstShot(20);
+  assert.ok(p20.startsWith(`${LEAN_REALISM_SHORT} ${PLACE_REF} Wide shot of `), p20);
+  for (const n of [1, 3, 20, 30, 50, 70]) {
+    const p = firstShot(n);
+    assert.ok(p.length <= SHOT_PROMPT_MAX, `${n}: ${p.length}`);
+    assert.ok(p.includes(`"${Array.from({ length: n }, (_, i) => `w${i}`).join(" ")}."`), `${n}: the line whole`);
+    assert.ok(p.includes(PLACE_REF), `${n}: the place reference always`);
+  }
+});
+
+test("KNOWN ENGINE BUG — the camera sentence is dropped while the action could still be cut to make room for it", () => {
+  // (lean-scenes.ts shotWords tries every lead — PLACE_REF alone included — at each action length before cutting the action,
+  //  so a 30-word line keeps a 240-character action and loses "Nobody looks into the camera". Cutting the action to 180 fits
+  //  LEAN_REALISM_SHORT easily: the bare PLACE_REF should only come once the action is down to nothing)
+  const p30 = firstShot(30);
+  assert.ok(p30.includes(CAMERA), p30);
+});
+
+test("listener per shot: the other person THIS shot names wins; else the call's other person; nobody when the speaker is alone", () => {
+  const TRIO: LeanPerson[] = [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }, { name: "RAJ", id: "raj" }];
+  const [c] = leanCalls({
+    scenes: two([
+      { visual: "Mei pours coffee.", caption: "MEI: Morning." },
+      { visual: "Omar hands Raj a cup.", caption: "OMAR: Here, drink this.", beat: "single" },
+      { visual: "Omar yawns.", caption: "OMAR: Barely awake.", beat: "single" },
+      { visual: "Omar stands alone by the sink.", caption: "OMAR: Nobody listens.", beat: "single" },
+      { visual: "Raj shrugs.", caption: "RAJ: Fine by me.", beat: "single" },
+    ]),
+    people: TRIO, genre: "horror",
+  });
+  assert.deepEqual(c.elements.map((e) => e.name), ["MEI", "OMAR", "RAJ"]);
+  // named other: RAJ (@Element3), though MEI is the call's first other
+  assert.match(c.shots[1].prompt, /@Element2 says to @Element3: "Here, drink this\."$/);
+  // nobody else named: the call's other person (MEI, @Element1)
+  assert.match(c.shots[2].prompt, /@Element2 says to @Element1: "Barely awake\."$/);
+  // "alone": to nobody
+  assert.match(c.shots[3].prompt, /@Element2 says: "Nobody listens\."$/);
+  assert.ok(!/ says to /.test(c.shots[3].prompt));
+  // the call's other person for the speaker is the first who is not them (RAJ → MEI)
+  assert.match(c.shots[4].prompt, /@Element3 says to @Element1: "Fine by me\."$/);
+  // the twelfth film: VALENTINA, alone at the bed, says her line to nobody
+  const room = leanCalls({ scenes: TWELFTH, people: NURSES, genre: "horror" })[2].shots[0].prompt;
+  assert.match(room, /@Element1, unsettled, fighting panic, no smile, says \(shaky, trying to stay calm\): "The bed's empty/);
+});
+
+test("KNOWN ENGINE BUG — an \"over\" beat on a shot whose speaker is alone draws an over-the-shoulder with nobody's shoulder", () => {
+  // (lean-scenes.ts leanCalls falls back to a close-up only when the CALL has nobody else (others.length); the listener is now
+  //  per shot and "" when the visual says "alone", so the head reads "Over-the-shoulder shot: 's shoulder and the back of…")
+  const [c] = leanCalls({ scenes: two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }, { visual: "Omar stands alone by the sink.", caption: "OMAR: Barely.", beat: "over" }]), people: OFFICE, genre: "horror" });
+  assert.ok(!c.shots[1].prompt.includes("shot: 's shoulder"), c.shots[1].prompt);
+  assert.equal(c.shots[1].frame, "close-up", c.shots[1].prompt);
 });

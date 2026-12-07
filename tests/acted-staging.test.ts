@@ -844,7 +844,7 @@ test("the writer: a sound comes before any word about it, what is heard is not s
   // (…and every other acted genre's FIGURE, on the horror film's machinery — 2026-11-26. It replaced SEEN_FROM_THE_FIRST,
   //  said that morning to a thriller and a mystery only; anybody ELSE seen is still in view from a place's first shot:
   //  FIGURE_SEEN keeps those words. tests/acted-figure.test.ts holds the rest.)
-  const first = engine.indexOf("(figureGenre(tmpl.key) ? `${FIGURE_SEEN}\\n${ends ? `${FIGURE_AT_THE_END}\\n` : \"\"}${tmpl.key !== \"horror\" ? `${SEEN_PLAINLY}\\n` : \"\"}` : \"\")");
+  const first = engine.indexOf("(figureGenre(tmpl.key) ? `${tmpl.key === \"horror\" ? FIGURE_SEEN : FIGURE_PRESENT}\\n${ends ? `${FIGURE_AT_THE_END}\\n` : \"\"}${tmpl.key !== \"horror\" ? `${SEEN_PLAINLY}\\n` : \"\"}` : \"\")");
   assert.ok(first > seen, "said after the horror film's own");
   assert.ok(!engine.includes("${SEEN_FROM_THE_FIRST}") && !engine.includes("SEEN_FROM_THE_FIRST,"), "no longer said, nor imported");
   assert.ok(FIGURE_SEEN.includes("is IN VIEW from the FIRST VISUAL of the place where they are seen") && FIGURE_SEEN.includes("the film draws each place ONCE, and only the figure can come into it later"));

@@ -222,7 +222,8 @@ test("an invented person and a stock actor: only the stock actor is an element; 
   const body = s.asked[0].body;
   assert.equal((body.elements as unknown[]).length, 1);
   const shots = body.multi_prompt as Array<{ prompt: string }>;
-  assert.match(shots[1].prompt, /AGNES, urgent, frightened, says: "You should not have come back tonight\."/);
+  // (said TO the other one in the call — Valentina's element; frightened: no smile)
+  assert.match(shots[1].prompt, /AGNES, urgent, frightened, no smile, says to @Element1: "You should not have come back tonight\."/);
 });
 
 /* ---- a scene split into parts carries on from where it was left (2026-12-06 — the owner: "i seen a bad transition in

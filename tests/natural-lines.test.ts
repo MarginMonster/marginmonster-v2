@@ -126,3 +126,9 @@ test("every clock the writer writes is digital — acted AND told stories; a wor
   assert.ok(grammar.includes("a close shot of ONE THING with NOBODY in the frame: a digital clock on the wall"), "the insert example is digital");
   assert.ok(!grammar.includes("NOBODY in the frame: a clock on the wall"));
 });
+
+test("the PLAN is told the same: people seen plainly (not horror), strangers' distance, the payoff (not horror), digital clocks", () => {
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes('!horrorFilm ? SEEN_PLAINLY : "", BEHAVE_BY_RELATIONSHIP, !horrorFilm ? PAYOFF_LANDS : "", CLOCKS_DIGITAL] });'));
+  assert.ok(src.indexOf('!horrorFilm ? SEEN_PLAINLY : ""') > src.indexOf('if (part === "plan") return reviewBrief('));
+});

@@ -223,8 +223,10 @@ test("the hold's example moves nobody (ACTED_STILL_HOLDS) — swapped in the fin
   //  realms' — overfit audit §4.3, its review; they were "dce1e6a1d3db93c3" and "00b48e333e7916e8": the "reads" example was the
   //  nurse film's ("2:30"), now ("7:45"), and the short horror film's insert example was "the empty bed", now "a chair moved from
   //  where it was left")
-  assert.equal(sha(GRAMMAR_BEATS), "d58102758ff61f33");
-  assert.equal(sha(GRAMMAR_BEATS_SHORT_HORROR), "822a29985a966886");
+  //  (…and 2026-12-06: its insert example "a clock on the wall" is now "a digital clock on the wall" — natural-lines.ts →
+  //  CLOCKS_DIGITAL, the owner: "any clocks should be digital… tell this to the writer")
+  assert.equal(sha(GRAMMAR_BEATS), "f2974f95037a0837");
+  assert.equal(sha(GRAMMAR_BEATS_SHORT_HORROR), "9b262c97f9fcd24e");
   assert.ok(GRAMMAR_BEATS.includes(HOLD_EXAMPLE_WALKS) && GRAMMAR_BEATS_SHORT_HORROR.includes(HOLD_EXAMPLE_WALKS));
   assert.ok(!/\bbed\b/.test(GRAMMAR_BEATS), "no bed in any genre's beats");
   assert.ok(!/\bbed\b/.test(GRAMMAR_BEATS_SHORT_HORROR) && !GRAMMAR_BEATS.includes("2:30"), "nor in a short horror film's; nor the nurse film's hour");

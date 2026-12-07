@@ -138,12 +138,12 @@ test("the WRITER: every acted genre but horror is told its figure — glimpsed w
   assert.ok(FIGURE_AT_THE_END.includes("SAME PLACE as the shot before it") && FIGURE_AT_THE_END.includes("its CAPTION is \"\""));
   for (const w of [FIGURE_SEEN, FIGURE_AT_THE_END]) assert.ok(!HORROR_WORDS.test(w), w);
   const eng = read("app", "lib", "film-engine.server.ts");
-  const at = eng.indexOf("(figureGenre(tmpl.key) ? `${FIGURE_SEEN}\\n${ends ? `${FIGURE_AT_THE_END}\\n` : \"\"}${tmpl.key !== \"horror\" ? `${SEEN_PLAINLY}\\n` : \"\"}` : \"\")");
+  const at = eng.indexOf("(figureGenre(tmpl.key) ? `${tmpl.key === \"horror\" ? FIGURE_SEEN : FIGURE_PRESENT}\\n${ends ? `${FIGURE_AT_THE_END}\\n` : \"\"}${tmpl.key !== \"horror\" ? `${SEEN_PLAINLY}\\n` : \"\"}` : \"\")");
   assert.ok(at > eng.indexOf("(tmpl.key === \"horror\" ? `${SEEN_WHEN_SEEN}"), "after horror's own, in the acted brief");
   // a wordless shot outside horror stays as it was
   assert.ok(eng.includes("${tmpl.key === \"horror\" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}"));
   // a long film: the plan chooses the figure with the cast, and each part is told it apart from the two
-  assert.ok(eng.includes("(!narrated && figureGenre(tmpl.key) ? `${FIGURE_SEEN}\\n` : \"\") +"));
+  assert.ok(eng.includes("(!narrated && figureGenre(tmpl.key) ? `${tmpl.key === \"horror\" ? FIGURE_SEEN : FIGURE_PRESENT}\\n` : \"\") +"));
   assert.ok(eng.includes("const figurePlan = !narrated && figureGenre(tmpl.key) && one!.plan.cast.length > 2;"));
   assert.ok(eng.includes(" After them \"cast\" has the film's own figure, also exactly as it is here: ${thing.entry} — they are NOT one of the two, they never speak"));
 });

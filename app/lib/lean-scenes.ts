@@ -21,7 +21,7 @@
  * a voice_id"; `resolution` 720p | 1080p | 4k; aspect 16:9 | 9:16 | 1:1 | 4:3 | 3:4 | 21:9 | auto. $0.235 a second at 1080p. */
 import { enginePlaceWheres, placeKeyOf, SPEAKER_LABEL } from "./film-seeds.ts";
 import { wordless } from "./acted-staging.ts";
-import { feelingOf } from "./acted-grammar.ts";
+import { feelingOf, readsOf } from "./acted-grammar.ts";
 import { ELEMENT_CAST_IDS, nameToken, stockIdOfFace } from "./take-elements.ts";
 
 /* ---- the switch ---------------------------------------------------------------------------------------------------- */
@@ -71,6 +71,8 @@ export const CALL_MAX_SECONDS = 30;
 export const CALL_MIN_SECONDS = 3;
 export const SHOT_MIN_SECONDS = 2;
 export const SHOT_MAX_SECONDS = 8;
+/** The silent reaction close-up after a film's last spoken line (leanCalls — the last line lands on a face). */
+export const REACTION_SECONDS = 2;
 export const SHOT_PROMPT_MAX = 512;
 export const ELEMENTS_MAX_K4 = 7;
 export const VOICES_MAX_K4 = 3;
@@ -152,7 +154,11 @@ const GENRE_LOOK: Readonly<Record<string, string>> = {
   moral: "natural daylight, real homes and streets",
   testmovie: "natural light, filmic composition",
 };
-export const LEAN_REALISM = "Photorealistic live action, real places and real worn everyday objects, natural sound, no music, no on-screen text.";
+// (…"Nobody looks into the camera; only the quoted lines are spoken": three shots of "Found In Translation Chaos" were played
+//  to the lens, and a line nobody wrote — "What's he?" — was spoken; the review, 2026-12-06)
+export const LEAN_REALISM = "Photorealistic live action, real places and real worn everyday objects, natural sound, no music, no on-screen text. Nobody looks into the camera; only the quoted lines are spoken.";
+/** …its words kept when a first shot is too long for all of them (shotWords): what must never be lost. */
+export const LEAN_REALISM_SHORT = "Photorealistic live action. Nobody looks into the camera; only the quoted lines are spoken.";
 /** THE ONE GLOBAL LINE of a call: the genre's look, then the realism words — never one mood for every shot. */
 export function leanGlobalLine(genre: string | null | undefined): string {
   const look = GENRE_LOOK[String(genre || "")] || "natural light, filmic composition";
@@ -177,14 +183,19 @@ export function plainPeople(visual: string, genre?: string | null): string {
     .replace(/\b(?:an?\s+)?(?:dark\s+|black\s+|shadowy\s+)?silhouettes?\b/gi, "a person");
 }
 
+const UNSMILING = /\b(?:panic\w*|afraid|fear\w*|frightened|scared|terrified|horrified|desperate|desperation|anxious|worried|cornered|alarmed|dread\w*|furious|angry)\b/i;
+
 /** A shot's OWN feeling and delivery, from the writer's fields for that shot (acted-grammar.ts → feelingOf reads the same
  *  two): `feel` — what the one we look at feels ("quietly unsettled", "hopeful"); `tone` — how the line is said ("soft,
  *  puzzled"). A few plain words each, no quotation mark; the same words twice are said once. */
 export function shotFeeling(s: { feel?: unknown; tone?: unknown }): { feel: string; tone: string } {
   const f = feelingOf({ feel: s.feel, tone: s.tone });
-  const feel = unflat(f.from === "feel" ? f.feel.slice(0, 60) : "");
+  const felt = unflat(f.from === "feel" ? f.feel.slice(0, 60) : "");
+  // (NO GRIN ON A FRIGHTENED FACE — "Found In Translation Chaos" had OMAR grinning through "breathless, rising panic"; the
+  //  review, 2026-12-06. Said only where the shot's own feeling is fear, panic, desperation or anger.)
+  const feel = felt && UNSMILING.test(felt) && !/\bno smile\b/i.test(felt) ? `${felt}, no smile` : felt;
   const tone = unflat(oneLine(s.tone).replace(/["“”]/g, "").replace(/[\s.;,]+$/, "").slice(0, 60));
-  return { feel, tone: tone && tone.toLowerCase() !== feel.toLowerCase() ? tone : "" };
+  return { feel, tone: tone && tone.toLowerCase() !== felt.toLowerCase() ? tone : "" };
 }
 
 export type LeanFrame = "wide" | "medium" | "close-up" | "over-the-shoulder" | "insert";
@@ -266,7 +277,7 @@ function namedIn(texts: ReadonlyArray<string>, people: ReadonlyArray<LeanPerson>
  *  writer's fields for it (shotFeeling): the speaker as `@Element1, close to tears, says (barely a whisper): "…"`, a silent
  *  shot's people with what they feel ("Medium shot of @Element1 and @Element2, hopeful."). Nothing is said of a feeling the
  *  shot's own words do not give. Kept within 512 characters — the action is shortened first, never the line. */
-function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTurn[]; visual: string; feel: string; tone: string; where: string; onScreen: string[]; listener: string; lead: string; sides?: { left: string; right: string } | null; tag: (n: string) => string; swap: (t: string) => string }): string {
+function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTurn[]; visual: string; /** an insert's reading */ reads?: string; feel: string; tone: string; where: string; onScreen: string[]; listener: string; lead: string; sides?: { left: string; right: string } | null; tag: (n: string) => string; swap: (t: string) => string }): string {
   const speaker = o.turns[0]?.speaker ? o.tag(o.turns[0].speaker) : "";
   const who = o.onScreen.length ? (o.onScreen.length === 1 ? o.onScreen[0] : `${o.onScreen.slice(0, -1).join(", ")} and ${o.onScreen[o.onScreen.length - 1]}`) : "";
   const feel = oneLine(o.feel);
@@ -280,26 +291,37 @@ function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTur
       // (the wide says who is in frame unless its action already names every one of them)
       case "wide": return `Wide shot of ${placeShort(o.where)}${where2 ? `, ${where2}` : who && !o.onScreen.every((w) => action.includes(w)) ? `, ${who} in frame` : ""}${silentFeel}.`;
       case "close-up": return `Close-up of ${speaker || who || "the person"}${silentFeel}.`;
-      case "over-the-shoulder": return `Over-the-shoulder shot from behind ${o.listener}, on ${speaker}.`;
+      // (the listener DRAWN: "Sì, sì" was sent as "from behind @Element2, on @Element1" — Kling never drew the one behind, so
+      //  the camera sat where her head would be and OMAR spoke into the lens: the review of "Found In Translation Chaos")
+      case "over-the-shoulder": return `Over-the-shoulder shot: ${o.listener}'s shoulder and the back of their head in the foreground, ${speaker} facing them.`;
       case "insert": return "Close-up insert, no faces:";
       default: return `Medium shot${who ? ` of ${who}` : ""}${silentFeel}.`;
     }
   };
   // the line, with how it is said: the first speaker's feeling before "says", the delivery after it
-  const said = o.turns.map((t, k) => `${t.speaker ? o.tag(t.speaker) : "Someone"}${k === 0 && feel ? `, ${feel},` : ""} says${k === 0 && tone ? ` (${tone})` : ""}: "${oneLine(t.line).replace(/["“”]/g, "'")}"`).join(" ");
+  // (…said TO somebody: a line with nobody named to hear it was played into the lens, like an advert — the review of "Found In
+  //  Translation Chaos", 2026-12-06; the listener is the shot's other person, whoever speaks)
+  const to = (t: LeanTurn): string => { const s = t.speaker ? o.tag(t.speaker) : ""; const l = o.listener && o.listener !== s ? o.listener : ""; return l ? ` to ${l}` : ""; };
+  const said = o.turns.map((t, k) => `${t.speaker ? o.tag(t.speaker) : "Someone"}${k === 0 && feel ? `, ${feel},` : ""} says${to(t)}${k === 0 && tone ? ` (${tone})` : ""}: "${oneLine(t.line).replace(/["“”]/g, "'")}"`).join(" ");
   const tail = o.kind === "silent" ? " Nobody speaks." : "";
+  // (what an insert READS goes after its action, never inside it — sentence() keeps the action's first sentence only, and the
+  //  reading was cut away with the rest: the test review, 2026-12-06)
+  const reads = o.reads ? ` It reads exactly ${o.reads}, in clear digits.` : "";
   const build = (actionMax: number, lead = o.lead): string => {
     const action = actionMax > 0 ? sentence(o.swap(o.visual), actionMax) : "";
-    return oneLine(`${lead ? `${lead} ` : ""}${head(action)}${action ? ` ${action}.` : ""}${said ? ` ${said}` : ""}${tail}`);
+    return oneLine(`${lead ? `${lead} ` : ""}${head(action)}${action ? ` ${action}.` : ""}${reads}${said ? ` ${said}` : ""}${tail}`);
   };
-  for (const max of [240, 180, 120, 70, 0]) {
-    const w = build(max);
-    if (w.length <= SHOT_PROMPT_MAX) return w;
-  }
-  // (still too long with no action: the look sentence goes before the line ever does — the place reference stays, the
-  //  picture it names is in every call: PLACE_REF)
-  if (o.lead.includes(PLACE_REF)) { const w = build(0, PLACE_REF); if (w.length <= SHOT_PROMPT_MAX) return w; }
-  return build(0).slice(0, SHOT_PROMPT_MAX);
+  // (TOO LONG: what goes first — the genre's look, then the realism words but their "nobody looks into the camera", and only
+  //  then the action, down to nothing; the line never. A call's first shot carries the longest lead — the test review,
+  //  2026-12-06: two of the twelfth film's three calls lost the whole realism line, "nobody looks into the camera" with it)
+  // (order: the whole lead while the action keeps 180+; then the realism words without the look, the action shortened step
+  //  by step; then the action gone; the bare place line only when nothing else fits — so "Nobody looks into the camera" is
+  //  dropped last of all: the second test review, 2026-12-06)
+  const first = o.lead.includes(PLACE_REF);
+  const kept = first ? [`${LEAN_REALISM} ${PLACE_REF}`, `${LEAN_REALISM_SHORT} ${PLACE_REF}`] : [];
+  const tries: Array<[number, string]> = [[240, o.lead], [180, o.lead], ...[240, 180, 120, 70].flatMap((m) => kept.map((l): [number, string] => [m, l])), ...(first ? [] : [[120, o.lead], [70, o.lead]] as Array<[number, string]>), [0, o.lead], ...kept.map((l): [number, string] => [0, l]), ...(first ? [[0, PLACE_REF]] as Array<[number, string]> : [])];
+  for (const [max, lead] of tries) { const w = build(max, lead); if (w.length <= SHOT_PROMPT_MAX) return w; }
+  return build(0, first ? PLACE_REF : o.lead).slice(0, SHOT_PROMPT_MAX);
 }
 
 /** THE CALLS FOR A FILM: each scene (a run of shots in one place) one call, split where its shots pass the engine's longest
@@ -327,7 +349,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   }
 
   // 2) each call's people and words
-  return drafts.map((d) => {
+  return drafts.map((d, dn) => {
     const shots = d.idx.map((i) => scenes[i] || {});
     const turnsAt = shots.map((s) => (s.beat === "insert" ? [] : turnsOf(s.caption)));
     // who is in it: the speakers and the people its shots' words name, in the order they come; then whoever the place's
@@ -354,6 +376,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     if (short > 0) secs[secs.length - 1] = Math.min(SHOT_MAX_SECONDS, secs[secs.length - 1] + short);
 
     let spoken = 0;
+    // (who each shot's line is said to — the reaction after the last line is THEIR face)
+    const listenersAt: Array<LeanPerson | undefined> = [];
     const leanShots: LeanShot[] = shots.map((s, k) => {
       const turns = turnsAt[k];
       const kind: LeanShot["kind"] = s.beat === "insert" ? "insert" : turns.length ? "spoken" : "silent";
@@ -361,33 +385,59 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       // shoulder only with somebody there to look past); a silent shot medium; an insert an insert
       // (the call's FIRST shot is always the wide — its first frame is the place's picture — even when the writer opened
       //  the scene on an insert: the thing is then what the wide's action shows)
+      // (THE WRITER'S BEAT FRAMES THE SHOT — the review of "Found In Translation Chaos", 2026-12-06: the fixed alternation threw
+      //  the writer's staging away. "single" a close-up, "over" over the shoulder, "two" both in a medium shot, "react" a
+      //  close-up; no beat: the alternation as before. The wide only opens a SCENE — a part that carries one on starts on the
+      //  frame the part before ended on, so it takes its own shot's beat.)
+      const byBeat: LeanFrame | null = s.beat === "single" || s.beat === "react" ? "close-up" : s.beat === "over" ? "over-the-shoulder" : s.beat === "two" ? "medium" : null;
       let frame: LeanFrame;
-      if (k === 0) frame = "wide";
+      if (k === 0 && d.part === 0) frame = "wide";
       else if (kind === "insert") frame = "insert";
-      else if (kind === "spoken") frame = spoken++ % 2 === 1 ? "over-the-shoulder" : "close-up";
+      else if (kind === "spoken") { frame = byBeat || (spoken % 2 === 1 ? "over-the-shoulder" : "close-up"); spoken++; }
       // (a silent REACTION — the writer's "react" beat — is a face: a close-up; any other silent shot medium)
       else frame = s.beat === "react" ? "close-up" : "medium";
       const speakerTok = nameToken(turns[0]?.speaker || "");
       const others = seen.filter((p) => nameToken(p.name) !== speakerTok);
-      if (frame === "over-the-shoulder" && (!speakerTok || !others.length)) frame = "close-up";
-      const listener = others.length ? tag(others[0].name) : "";
-      const named = namedIn([String(s.visual || ""), ...turns.map((t) => `${t.speaker}:`)], o.people).map((p) => tag(p.name));
+      const namedPeople = namedIn([String(s.visual || ""), ...turns.map((t) => `${t.speaker}:`)], o.people);
+      const named = namedPeople.map((p) => tag(p.name));
+      // (THE LISTENER IS THIS SHOT'S — the other person its own words name; else the call's other person, unless the shot has
+      //  the speaker ALONE: "VALENTINA, alone at the bed, says to JAMAL" before he came in — the test review, 2026-12-06)
+      const hereOther = namedPeople.find((p) => nameToken(p.name) !== speakerTok);
+      const alone = /\balone\b/i.test(String(s.visual || ""));
+      const listenerP = hereOther || (others.length && !alone ? others[0] : undefined);
+      const listener = listenerP ? tag(listenerP.name) : "";
+      listenersAt[k] = listenerP;
+      // (over the shoulder only with THIS shot's listener to look past — else a close-up)
+      if (frame === "over-the-shoulder" && (!speakerTok || !listener)) frame = "close-up";
       // (THIS shot's own feeling and delivery — never the genre's: an insert is a thing, and has none)
       const feeling = kind === "insert" ? { feel: "", tone: "" } : shotFeeling(s);
       const prompt = shotWords({
         frame, kind, turns,
+        // (an insert that READS something says what it reads — the clock insert came out at the wrong time: the review)
         visual: kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre),
+        reads: kind === "insert" ? readsOf(s.reads) : "",
         feel: feeling.feel,
         tone: kind === "spoken" ? feeling.tone : "",
         where: d.where,
         onScreen: frame === "wide" && !named.length ? presentHere : named,
         listener,
-        lead: k === 0 ? `${global} ${PLACE_REF}` : "",
+        lead: k === 0 ? `${global} ${PLACE_REF}` : PLACE_AGAIN,
         sides: frame === "wide" ? sides : null,
         tag, swap,
       });
       return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt };
     });
+    // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
+    // table and the one it was aimed at never reacted). When a film's last shot is spoken — never horror's, whose last shot is
+    // what is SEEN — a silent close-up of the one it was said to is added after it, REACTION_SECONDS long.
+    const last = leanShots[leanShots.length - 1];
+    if (dn === drafts.length - 1 && last?.kind === "spoken" && o.genre !== "horror" && secs.reduce((a, b) => a + b, 0) + REACTION_SECONDS <= CALL_MAX) {
+      const them = listenersAt[leanShots.length - 1];
+      if (them) {
+        leanShots.push({ index: last.index, kind: "silent", frame: "close-up", turns: [], seconds: REACTION_SECONDS, prompt: `${PLACE_AGAIN} Close-up of ${tag(them.name)}, taking in what was just said, reacting without a word. Nobody speaks.` });
+        secs.push(REACTION_SECONDS);
+      }
+    }
     const seconds = secs.reduce((a, b) => a + b, 0);
     return { placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })) };
   });
@@ -409,7 +459,11 @@ export function aspectOfSize(w: number, h: number, fallback: LeanAspect = "9:16"
  *  element said. Now the place picture goes in as `image_urls` (@Image1): Kling takes the room, its furniture and light from
  *  it, and every face from the elements. Only a part that CARRIES ON a scene (continuedFrom) starts on a frame — the last
  *  frame of the part before, which Kling itself made with the elements' faces. Said once, in the first shot of every call. */
-export const PLACE_REF = "Set in the place shown in @Image1; its people are only the elements.";
+// (…and NOT "its people are only the elements": told so, Kling had nobody to give the client's hand to but MEI — OMAR shook
+//  her hand in the handshake meant for the client; the review of "Found In Translation Chaos". Every later shot of a call is
+//  anchored too — PLACE_AGAIN — so the room holds from cut to cut.)
+export const PLACE_REF = "Set in the place shown in @Image1.";
+export const PLACE_AGAIN = "In @Image1.";
 
 export type LeanElementFiles = { frontalImage: string; referenceImages: string[] };
 /** THE BODY OF ONE CALL, as fal's kling/v4/reference-to-video takes it: the shots (multi_prompt), their total length, the

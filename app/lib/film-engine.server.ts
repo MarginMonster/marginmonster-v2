@@ -45,7 +45,7 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, FREE_LINES, NO_FLAT_TONE, PAYOFF_LANDS, SEEN_PLAINLY, talkLikePeople } from "./natural-lines";
+import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, ONE_ACTION, PAYOFF_LANDS, SEEN_PLAINLY, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -1057,6 +1057,8 @@ export async function previewFilmTreatment(opts: {
       // (natural-lines.ts — the owner, 2026-12-06: "any clocks should be digital… tell this to the writer")
       `${CLOCKS_DIGITAL}\n` +
       (ends && tmpl.key !== "horror" ? `${PAYOFF_LANDS}\n` : "") +
+      // (natural-lines.ts → ONE_ACTION: the review of "Found In Translation Chaos" — a punchline played over hands)
+      `${ONE_ACTION}\n` +
       `${CAMERA_IS_DEALT}\n` +
       // (one scene of a long film: which places the film is set in, and whether it comes back to one, is its PLAN's)
       `${one ? ONE_TAKE.replace(NEVER_BACK, "") : ONE_TAKE}\n` +
@@ -1080,7 +1082,8 @@ export async function previewFilmTreatment(opts: {
       //  see them, and the film may end on them: acted-staging.ts → FIGURE_SEEN, FIGURE_AT_THE_END. It replaces the
       //  thriller's and mystery's SEEN_FROM_THE_FIRST of the same morning: anybody ELSE seen is still there from a place's
       //  first shot. The owner, 2026-11-26: "a clone of the best section we have with genre changing prompt suggestions".)
-      (figureGenre(tmpl.key) ? `${FIGURE_SEEN}\n${ends ? `${FIGURE_AT_THE_END}\n` : ""}${tmpl.key !== "horror" ? `${SEEN_PLAINLY}\n` : ""}` : "")
+      // (horror's figure is seen far off and small, on purpose; every other genre's is IN THE ROOM — natural-lines.ts → FIGURE_PRESENT)
+      (figureGenre(tmpl.key) ? `${tmpl.key === "horror" ? FIGURE_SEEN : FIGURE_PRESENT}\n${ends ? `${FIGURE_AT_THE_END}\n` : ""}${tmpl.key !== "horror" ? `${SEEN_PLAINLY}\n` : ""}` : "")
     : tmpl.sung
     ? `\nReturn EXACTLY ${scenes} scenes. Each scene = a VISUAL (${tmpl.sceneHint}, featuring the artist/cast performing) and a CAPTION that is the SUNG LYRIC LINE for that beat — one short, catchy, singable line (<=10 words) that rhymes and flows with the others. Read in order the captions ARE the song's lyrics: give the whole thing a clear, repeating, sing-along HOOK${tmpl.childSafe ? " a toddler can sing along to" : ""}, like a real ${tmpl.childSafe ? "preschool nursery sing-along" : "pop song"}.\n${VISUAL_STANDS_ALONE}\n`
     : tmpl.narrated
@@ -1184,7 +1187,7 @@ export async function previewFilmTreatment(opts: {
       //  one place" says the one exception: the scene after the alone one may share its place — SOLO_PLAN, the writer lab, round 3)
       planEndsHere(planBrief(way, { sizes: partSizes, ending, placesAsk: narrated ? PLACES_ARE : undefined, ...(lookWords ? { placeExample: whereEx } : {}) }), !narrated && grammar.beats ? { scenes: partSizes.length, places: filmPlaces(partSizes.length), threat: tmpl.key === "horror", solo: grammarPeople.length <= 2 && !actedThreat && !picked.some((c) => c.kind === "monster" || c.kind === "cartoon") } : null) +
       // (an acted genre's FIGURE is chosen with the cast, by the plan — acted-staging.ts → FIGURE_SEEN)
-      (!narrated && figureGenre(tmpl.key) ? `${FIGURE_SEEN}\n` : "") +
+      (!narrated && figureGenre(tmpl.key) ? `${tmpl.key === "horror" ? FIGURE_SEEN : FIGURE_PRESENT}\n` : "") +
       (lookWords ? `Every place in "places" says this film's light and time of day in its own words — ${lookWords}.\n` : "") +
       freshLine +
       (tmpl.key === "horror" ? `${WHAT_FRIGHTENS}\n` : "") +
@@ -1289,7 +1292,11 @@ export async function previewFilmTreatment(opts: {
     //  (ROUND 14 — a scene is handed the lines of the scenes before it, `said`: a note one of them already shows in an insert is not
     //   "found in this scene" again — the eleventh film's scene 3. insertsOwned's `said`; ACTED_NOTE_TOLD=off: as before)
     const truthSaid = (p: PartOf | null): string[] => (horrorFilm && grammar.beats && scriptTruthOn() ? [insertsOwned({ idea: topic, shots: filmShots, ...(p ? { what: p.plan.parts[p.index]?.what, part: true, said: p.said } : {}) }), hoursAgree(topic), LINE_NEVER_DENIES] : []);
-    if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", ownFigure && figureNameOn() ? FIGURE_ONE_NAME : "", horrorFilm && grammar.beats && ownFigure ? PLAN_FIGURE_SEEN : "", horrorFilm && grammar.beats ? ENDS_PLAN : ""] });
+    if (part === "plan") return reviewBrief({ size: storySize(filmShots, { long: true }), also: [grammar.beats ? PLAN_SEEN : "", grammar.beats && twoOnly ? SOLO_PLAN : "", ownFigure ? FIGURE_PLAN : "", ownFigure && figureNameOn() ? FIGURE_ONE_NAME : "", horrorFilm && grammar.beats && ownFigure ? PLAN_FIGURE_SEEN : "", horrorFilm && grammar.beats ? ENDS_PLAN : "",
+      // (THE PLAN IS TOLD WHAT THE SCENES ARE — natural-lines.ts. "Found In Translation Chaos", 2026-12-06: its scenes were told
+      //  SEEN_PLAINLY, but its PLAN wrote "the client's silhouette appears through the glass, far off", and the scenes followed
+      //  the plan. The arc, the people seen plainly, the distance strangers keep and the clocks are decided here first.)
+      !horrorFilm ? SEEN_PLAINLY : "", BEHAVE_BY_RELATIONSHIP, !horrorFilm ? PAYOFF_LANDS : "", CLOCKS_DIGITAL] });
     if (part) {
       const two = part.plan.cast.slice(0, 2).map((e) => (e.split(/[,:—–(]/)[0] || "").trim());
       const alone = grammar.beats && twoOnly ? soloSceneOf(part.plan.parts[part.index]?.what, two) : "";

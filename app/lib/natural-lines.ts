@@ -62,6 +62,16 @@ export const PAYOFF_LANDS = "THE PAYOFF LANDS — the story comes FULL CIRCLE in
  *  is a digital one, in its words — and a world before digital clocks has no clock in it. */
 export const CLOCKS_DIGITAL = "EVERY CLOCK IS DIGITAL — whenever a VISUAL (or an insert's thing) has a clock or a watch in it, write a DIGITAL one in so many words: a digital wall clock with glowing digits, a microwave or oven clock, a phone's lock screen, a smartwatch (\"a digital wall clock reading 8:47\"). Never a clock face with hands, never a wall clock, pocket watch or grandfather clock with hands. A story set before digital clocks existed (long ago, another world) shows no clock at all — the time is told by the light, a candle, a bell.";
 
+/** THE THIRD PERSON IS IN THE ROOM (2026-12-06 — the review of "Found In Translation Chaos": the client the whole joke was about
+ *  was never in the meeting — FIGURE_SEEN (acted-staging.ts) told every acted genre that a figure is seen "beyond the two, far
+ *  off and small", a horror film's way of showing its threat, and the plan wrote "the client's silhouette … far off"). Every
+ *  acted genre but horror is told THIS in its place; horror keeps FIGURE_SEEN. */
+export const FIGURE_PRESENT = "THE FILM'S THIRD PERSON — when this story turns on ONE more person besides the two (a client, a boss, a date, a neighbour, a stranger), add them to \"cast\" AFTER the two: their name as the story calls them (a name, or \"the client\"), their age said plainly and ONE fixed look, what they wear included. They NEVER speak and have no line — when what they say matters, one of the two says it. When the story puts them WITH the two (across the table, at the door, shaking a hand) they are IN THE SAME FRAME, close and plainly seen, called by the same name and the same look in every VISUAL that shows them — never far off, never only glimpsed in the background. A story with no such person has none — never invent one.";
+
+/** ONE THING PER SPOKEN SHOT (the same review: the punchline's shot packed three actions — she straightens, smooths the table,
+ *  he shakes the client's hand — and the camera followed the hands, so the line played over a tabletop). Every acted film. */
+export const ONE_ACTION = "ONE THING PER SPOKEN SHOT — a VISUAL with a line is ONE thing the speaker does, their face in view while they speak. A handshake, a hand-off, a hug or anything two people do together is a shot of its own with both faces in it, never packed under somebody's line.";
+
 /** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
  *  (dialogue-fit.ts) still cuts a line that runs too long. */
 export const FREE_LINES =
