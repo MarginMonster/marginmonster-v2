@@ -55,9 +55,10 @@ const LOOKS: Readonly<Record<string, Look>> = {
     grade: "saturate(1.05) brightness(1.04)",
     // THE CAMERA'S BLUE LIGHT over the door — it keeps glowing while the hall's timer light is off
     alive: "left:13.6%;top:22.8%;width:2%;height:1.6%;border-radius:50%;opacity:1;background:radial-gradient(circle,rgba(120,190,255,1) 0,rgba(80,150,255,.5) 35%,transparent 70%);filter:brightness(calc(1 + (1 - var(--fh-lit)) * 7));animation:ghLed 2.2s ease-in-out infinite;",
-    moment: "display:none;",
-    keys: "@keyframes ghLed{0%,100%{opacity:.55}50%{opacity:1}}@keyframes ghComedyIn{0%{opacity:1}30%{opacity:0}42%{opacity:1}68%{opacity:.2}76%,100%{opacity:0}}@keyframes ghComedyName{0%{opacity:0;translate:0 -18%}55%{opacity:1;translate:0 4%}72%{translate:0 -2%;rotate:-1.2deg}86%{rotate:.8deg}100%{opacity:1;translate:0 0;rotate:0deg}}",
-    arrive: ".fh[data-scene=comedy].is-arriving .fh-black{animation:ghComedyIn 1.05s step-end both;}.fh[data-scene=comedy].is-arriving .fh-title b{animation:ghComedyName .7s cubic-bezier(.2,.9,.3,1.2) 1s both;}",
+    // THE LIFT ARRIVES: the light between its doors swells and settles — a ding (the owner, 2026-12-07: no flicker here)
+    moment: "left:44%;top:37%;width:12%;height:32%;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(235,248,255,.7),rgba(200,230,255,.22) 45%,transparent 75%);",
+    keys: "@keyframes ghLed{0%,100%{opacity:.55}50%{opacity:1}}@keyframes ghDing{0%{opacity:0;scale:.9}18%{opacity:1;scale:1.06}40%{opacity:.75;scale:1}100%{opacity:0;scale:1}}@keyframes ghComedyIn{0%{opacity:1}100%{opacity:0}}@keyframes ghComedyName{0%{opacity:0;translate:0 -18%}55%{opacity:1;translate:0 4%}72%{translate:0 -2%;rotate:-1.2deg}86%{rotate:.8deg}100%{opacity:1;translate:0 0;rotate:0deg}}",
+    arrive: ".fh[data-scene=comedy].is-arriving .fh-black{animation:ghComedyIn 1.05s cubic-bezier(.3,.7,.2,1) both;}.fh[data-scene=comedy].is-arriving .fh-title b{animation:ghComedyName .7s cubic-bezier(.2,.9,.3,1.2) 1s both;}",
   },
   thriller: {
     // (NO hole: the strip light is a bright tube behind the name, and its cage showed through the I's hole — "THR LLER".
@@ -150,9 +151,29 @@ const LOOKS: Readonly<Record<string, Look>> = {
   },
 };
 
+/** HOW A STEADY HOUSE'S PEOPLE CHANGE (lib/film-houses.ts → steady — the owner, 2026-12-07: "comedy needs a different
+ *  feeling… same bones new layout to fit the themes"): no dip of the light hides the swap, so the one stepping in arrives
+ *  in the house's own way. [keyframes name, length, easing, the keyframes]. */
+const SWAPS: Readonly<Record<string, readonly [string, string, string, string]>> = {
+  // a sitcom pop: up from a squash, a little overshoot, settle
+  comedy: ["ghPop", ".62s", "cubic-bezier(.2,1.5,.4,1)", "@keyframes ghPop{0%{opacity:0;transform:translateY(6%) scale(.86,.8)}55%{opacity:1;transform:translateY(-2%) scale(1.04,1.06)}100%{opacity:1;transform:none}}"],
+  // a stage: the spot finds them
+  drama: ["ghSpot", "1s", "ease-out", "@keyframes ghSpot{0%{opacity:0;filter:brightness(2.2) contrast(.8)}60%{opacity:1}100%{opacity:1;filter:none}}"],
+  // a warm bloom out of a soft blur
+  romance: ["ghWarm", ".9s", "ease-out", "@keyframes ghWarm{0%{opacity:0;filter:blur(6px) brightness(1.4) sepia(.4)}100%{opacity:1;filter:none}}"],
+  // a shimmer, as if conjured
+  fantasy: ["ghConjure", ".9s", "ease-out", "@keyframes ghConjure{0%{opacity:0;filter:brightness(2.4) saturate(1.6) blur(3px);transform:scale(.96)}50%{opacity:.85}100%{opacity:1;filter:none;transform:none}}"],
+  // a hologram resolving: stepped, a sideways jitter, cyan, then solid
+  scifi: ["ghHolo", ".7s", "steps(7,end)", "@keyframes ghHolo{0%{opacity:0;transform:translateX(-3%);filter:hue-rotate(140deg) saturate(2)}30%{opacity:.5;transform:translateX(2%)}60%{opacity:.8;transform:translateX(-1%)}100%{opacity:1;transform:none;filter:none}}"],
+  // a whip: in from the side, fast
+  action: ["ghWhipIn", ".38s", "cubic-bezier(.2,.9,.2,1)", "@keyframes ghWhipIn{0%{opacity:0;transform:translateX(-14%) skewX(-8deg);filter:blur(4px)}100%{opacity:1;transform:none;filter:none}}"],
+  // dusk: they come up from the street, gently
+  moral: ["ghDusk2", ".9s", "ease-out", "@keyframes ghDusk2{0%{opacity:0;transform:translateY(4%)}100%{opacity:1;transform:none}}"],
+};
+
 /** Which moment's keyframes play, by house, while it carries `data-moment`. */
 const MOMENT_ANIM: Readonly<Record<string, string>> = {
-  drama: "ghDramaM", comedy: "", thriller: "ghSweep", romance: "ghBeat", fantasy: "ghTube", scifi: "ghUfo", action: "ghSearch", mystery: "ghBolt", moral: "ghWedge",
+  drama: "ghDramaM", comedy: "ghDing", thriller: "ghSweep", romance: "ghBeat", fantasy: "ghTube", scifi: "ghUfo", action: "ghSearch", mystery: "ghBolt", moral: "ghWedge",
 };
 
 function houseBlock(key: string): string {
@@ -189,7 +210,7 @@ function houseBlock(key: string): string {
 const keyframes = (): string => {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const k of Object.values(LOOKS)) for (const m of k.keys.match(/@keyframes [A-Za-z]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g) || []) {
+  for (const k of [...Object.values(LOOKS), ...Object.values(SWAPS).map((s) => ({ keys: s[3] }))]) for (const m of k.keys.match(/@keyframes [A-Za-z]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g) || []) {
     const name = /@keyframes ([A-Za-z]+)/.exec(m)![1];
     if (!seen.has(name)) { seen.add(name); out.push(m); }
   }
@@ -292,10 +313,13 @@ ${Object.keys(GENRE_HOUSES).map(houseBlock).join("\n")}
 ${Object.keys(GENRE_HOUSES).map((key) => `.fh[data-scene=${key}]{--gh-rgb-c:${rgb(GENRE_HOUSES[key].glow).split(" ").join(",")};}`).join("\n")}
 @keyframes ghName{0%{opacity:0;scale:1.18;filter:brightness(2.6) blur(.3cqw) drop-shadow(0 0 max(1.5px,.2cqw) rgb(var(--gh-rgb) / .9)) drop-shadow(0 0 3.4cqw rgb(var(--gh-rgb) / .8))}14%{opacity:1}44%{scale:.99}100%{opacity:1;scale:1;filter:brightness(1) blur(0) drop-shadow(0 0 max(1.5px,.2cqw) rgb(var(--gh-rgb) / .62)) drop-shadow(0 0 3.4cqw rgb(var(--gh-rgb) / .36))}}
 ${keyframes()}
+/* a STEADY house's people change in its own way (SWAPS) — never under a dip of the light */
+${Object.entries(SWAPS).map(([key, [name, len, ease]]) => `.fh[data-scene=${key}] .fh-fig-swap.is-in{animation:${name} ${len} ${ease} both;}`).join("\n")}
 /* less motion: the finished room — no moment, nothing alive that moves */
 @media(prefers-reduced-motion:reduce){
   .fh[data-scene] .gh-lights b{animation:none !important;}
   .fh[data-scene] .gh-m{display:none;}
+  .fh[data-scene] .fh-fig-swap.is-in{animation:none !important;}
 }
 .fh[data-scene].is-still .gh-m{display:none;}
 `;

@@ -226,7 +226,7 @@ function RoomCastPick({ casting, t }: { casting: RoomCasting; t: T }) {
       <div className="fr-cast fr-slots" style={cols}>
         {stars.map((c, i) => (
           <button type="button" key={i} data-slot={i} className={`fr-fig fr-slot${open === i ? " on" : ""}${c ? "" : " is-open"}`} aria-expanded={open === i}
-            aria-label={c ? t("{name} — tap to change", { name: c.name }) : t("We cast it for you — tap to pick")} onClick={() => setOpen(open === i ? null : i)}>
+            aria-label={c ? t("{name} — tap to change", { name: c.name }) : t("Recommended — tap to change")} onClick={() => setOpen(open === i ? null : i)}>
             {c ? (<>
               {c.spin ? <span className="fr-fig-turn" aria-hidden="true">↻</span> : null}
               <span className={`fr-fig-pic${c.spin ? "" : " is-flat"}`}>

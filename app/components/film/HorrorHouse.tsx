@@ -429,7 +429,10 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     let ids: number[] = [];
     const light = (v: number) => el.style.setProperty("--fh-lit", String(v));
     // (`data-near`: the thing is out of its doorway, one step closer — a mark of its own, as `data-hero` is, never a class)
+    // (a STEADY house's light never dips — lib/film-houses.ts → steady: no idle flicker, no dip under a swap or a moment)
+    const steady = !!scene?.steady;
     const run = (seq: ReadonlyArray<readonly [number, number]>) => {
+      if (steady) return;
       ids.forEach((id) => window.clearTimeout(id));
       ids = [];
       el.removeAttribute("data-near");
@@ -779,7 +782,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 {out ? <span key={`out:${out.id}`} className={`fh-fig-swap is-out${out.spin ? "" : " is-flat"}`} aria-hidden="true">{figureBody({ ...f, face: out }, i)}</span> : null}
                 <span key={`in:${f.face?.id}`} className={`fh-fig-swap${out ? " is-in" : ""}`}>{figureBody(f, i)}</span>
               </>) : figureBody(f, i);
-              const label = f.shade ? t("Add someone") : f.ours && f.face ? `${f.face.name} — ${t("We cast it for you — tap to pick")}` : f.face ? t("{name} — tap to change", { name: f.face.name }) : t("We cast it for you — tap to pick");
+              const label = f.shade ? t("Add someone") : f.ours && f.face ? `${f.face.name} — ${t("Recommended — tap to change")}` : f.face ? t("{name} — tap to change", { name: f.face.name }) : t("Recommended — tap to change");
               const mine = lit(`fig:${i}`);
               return f.slot !== null ? (
                 <button type="button" key={f.key} data-slot={f.slot} data-pos={spot.pos} className={cls} aria-expanded={tray?.slot === f.slot}
@@ -843,7 +846,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
 
             <div className="fh-sec">
               <div className="fh-lab"><i>03</i><span>{t("Who's in it")}</span>{/* (while the people in the hall are ones WE cast — the revolving pair — the line says so plainly, and how to change it) */}
-                <span className="fh-rule">{casting ? (figures.some((f) => f.ours) ? t("We cast it for you — tap to pick") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}</span></div>
+                <span className="fh-rule">{casting ? (figures.some((f) => f.ours) ? t("Recommended — tap to change") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}</span></div>
               {/* THE CAST LINE: who stands in the hall, said small — each is the same tap as their figure */}
               {casting && stars ? (
                 <div className="fh-castrow">
@@ -855,7 +858,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                     const who = s || ours;
                     return (
                       <button type="button" key={i} data-chip={i} className={`fh-chip${s ? "" : " is-open"}${ours ? " is-ours" : ""}${f?.shade && !s ? " is-add" : ""}${tray?.slot === i ? " on" : ""}`} aria-expanded={tray?.slot === i && tray.from === "studio"}
-                        aria-label={f?.shade ? t("Add someone") : ours ? `${ours.name} — ${t("We cast it for you — tap to pick")}` : s ? t("{name} — tap to change", { name: s.name }) : t("We cast it for you — tap to pick")} onClick={() => openTray(i, "studio")}>
+                        aria-label={f?.shade ? t("Add someone") : ours ? `${ours.name} — ${t("Recommended — tap to change")}` : s ? t("{name} — tap to change", { name: s.name }) : t("Recommended — tap to change")} onClick={() => openTray(i, "studio")}>
                         <i className="fh-chip-pic" aria-hidden="true">{who?.img ? <img key={who.id} src={who.img} alt="" loading="lazy" decoding="async" onError={hide} /> : PLUS}</i>
                         {/* (a place that can be added to is its + alone here — the hall's silhouette says the words) */}
                         {f?.shade && !s ? null : <b>{who ? who.name : t("We cast it for you")}</b>}

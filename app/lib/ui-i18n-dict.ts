@@ -984,7 +984,7 @@ const es: Record<string, string> = {
   // (2026-11-30) THE HOUSE — Horror's hub (HorrorHouse.tsx) and THE CAST RULE: "Cast it from your avatars, or we cast it for you" — same for monsters
   "Cast it from your avatars, or we cast it for you.": "Elige el reparto entre tus avatares, o lo elegimos por ti.",
   "We cast it for you": "Lo elegimos por ti",
-  "We cast it for you — tap to pick": "Lo elegimos por ti — toca para elegir",
+  "Recommended — tap to change": "Recomendado — toca para cambiar",
   "We pick one for you": "Elegimos uno por ti",
   "we pick the cast and the monster": "elegimos el reparto y el monstruo",
   "vs": "contra",
@@ -4864,7 +4864,7 @@ const fr: Record<string, string> = {
   // (2026-11-30) THE HOUSE — Horror's hub (HorrorHouse.tsx) and THE CAST RULE: "Cast it from your avatars, or we cast it for you" — same for monsters
   "Cast it from your avatars, or we cast it for you.": "Choisis le casting parmi tes avatars, ou on le fait pour toi.",
   "We cast it for you": "On choisit pour toi",
-  "We cast it for you — tap to pick": "On choisit pour toi — touche pour choisir",
+  "Recommended — tap to change": "Recommandé — touche pour changer",
   "We pick one for you": "On en choisit un pour toi",
   "we pick the cast and the monster": "on choisit le casting et le monstre",
   "vs": "contre",
@@ -8732,7 +8732,7 @@ const de: Record<string, string> = {
   // (2026-11-30) THE HOUSE — Horror's hub (HorrorHouse.tsx) and THE CAST RULE: "Cast it from your avatars, or we cast it for you" — same for monsters
   "Cast it from your avatars, or we cast it for you.": "Besetze mit deinen Avataren – oder wir besetzen für dich.",
   "We cast it for you": "Wir besetzen für dich",
-  "We cast it for you — tap to pick": "Wir besetzen für dich — zum Auswählen tippen",
+  "Recommended — tap to change": "Empfohlen — zum Ändern tippen",
   "We pick one for you": "Wir wählen eins für dich",
   "we pick the cast and the monster": "wir wählen Besetzung und Monster",
   "vs": "gegen",
@@ -12622,7 +12622,7 @@ const zh: Record<string, string> = {
   // (2026-11-30) THE HOUSE — Horror's hub (HorrorHouse.tsx) and THE CAST RULE: "Cast it from your avatars, or we cast it for you" — same for monsters
   "Cast it from your avatars, or we cast it for you.": "从你的角色里选演员，或者由我们替你选。",
   "We cast it for you": "我们替你选",
-  "We cast it for you — tap to pick": "我们替你选 — 点按自己选",
+  "Recommended — tap to change": "推荐 — 点按更换",
   "We pick one for you": "我们替你选一个",
   "we pick the cast and the monster": "演员和怪物都由我们来选",
   "vs": "VS",
@@ -16535,7 +16535,7 @@ const ur: Record<string, string> = {
   // (2026-11-30) THE HOUSE — Horror's hub (HorrorHouse.tsx) and THE CAST RULE: "Cast it from your avatars, or we cast it for you" — same for monsters
   "Cast it from your avatars, or we cast it for you.": "اپنے اوتاروں میں سے کاسٹ چُنیں، یا ہم آپ کے لیے چُن دیں گے۔",
   "We cast it for you": "ہم آپ کے لیے چُنتے ہیں",
-  "We cast it for you — tap to pick": "ہم آپ کے لیے چُنتے ہیں — خود چُننے کے لیے ٹیپ کریں",
+  "Recommended — tap to change": "تجویز کردہ — بدلنے کے لیے ٹیپ کریں",
   "We pick one for you": "ہم آپ کے لیے ایک چُن لیں گے",
   "we pick the cast and the monster": "کاسٹ اور مونسٹر ہم چُنیں گے",
   "vs": "بمقابلہ",

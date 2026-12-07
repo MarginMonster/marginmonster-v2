@@ -210,7 +210,7 @@ test("every room has a picture, a line and three starters — and every word of 
   // PHASE ONE's words (2026-11-29): the view's, and the one the page says in the line above Start
   // (2026-11-30, THE CAST RULE — the owner: "Cast it from your avatars or we cast it for you … same for monsters": a
   //  place nobody is picked for is said as cast by us — never "We invent them", "We invent it", "a monster we invent")
-  for (const w of ["≈ {n} tokens / second", "We cast it for you", "{name} — tap to change", "We cast it for you — tap to pick", "Swap {name}", "Pick who plays them", "in the film",
+  for (const w of ["≈ {n} tokens / second", "We cast it for you", "{name} — tap to change", "Recommended — tap to change", "Swap {name}", "Pick who plays them", "in the film",
     "Cast it from your avatars, or we cast it for you.", "Or film it as found footage", "Looks caught on a real camera. Opens its own maker.",
     // (2026-11-30, the repair pass: the monster's row and its tray say "We pick one for you" under "Choose your
     //  monster" — the owner, of "We cast the monster for you" beside the monsters' names: "doesn't make sense")
@@ -591,7 +591,7 @@ test("the revolve: the customer's own avatars first, one place a turn, nobody in
   assert.equal(REVOLVE_MS, 5000);
   // the page: the hall's clock counts the turns; a tap of the cast, a kept cast and a pick each stop it; never under a script
   assert.ok(ui.includes("const hallOn = roomSynced && !pageHasWork && isHouse(room);"));
-  assert.ok(ui.includes("const hallRevolves = hallOn && revolves({ count: hallOrder.length, picked: hallPicks.length, held: hallHeld, saved: hallSaved });"));
+  assert.ok(ui.includes("const hallRevolves = HALL_REVOLVES && hallOn && revolves({ count: hallOrder.length, picked: hallPicks.length, held: hallHeld, saved: hallSaved });"));
   assert.ok(ui.includes("onTurn: () => setHallTurn((n) => n + 1),") && ui.includes("onHold: () => setHallHeld(true),") && ui.includes("if (keptStopsRevolve(back)) setHallSaved(true);"));
   const star = ui.slice(ui.indexOf("  const roomStar = (slot: number, id: string | null) => {"), ui.indexOf("  const roomMonster = "));
   assert.ok(star.includes("setHallHeld(true);"));

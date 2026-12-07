@@ -102,7 +102,7 @@ test("THE CAST RULE, read back: the people, then \"vs.\" the monster — and a p
 
   // THE WORDS, in all five languages — and the house never says the old ones
   const said = (w: string) => assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
-  for (const w of ["Cast it from your avatars, or we cast it for you.", "We cast it for you", "We cast it for you — tap to pick", "a cast we pick for you", "vs. {name}",
+  for (const w of ["Cast it from your avatars, or we cast it for you.", "We cast it for you", "Recommended — tap to change", "a cast we pick for you", "vs. {name}",
     "vs. a monster we pick", "The studio", "Make a horror film", "Your films", "Nothing here yet. Make the first one.", "1 film", "{n} films", "Back to the studio",
     // (that evening: the hall's signs, in a customer's words)
     "Caught on camera", "Make it look like real phone or security video", "Pick a camera", "Your horror films", "Make your first one", "Choose your monster", "or we pick one for you", "Tap to change", "Monster: we pick",
@@ -137,7 +137,7 @@ test("THE CAST RULE, read back: the people, then \"vs.\" the monster — and a p
   assert.ok(code.includes('<span className="fh-sign-t">{t("Caught on camera")}</span>') && code.includes('<small>{t("Make it look like real phone or security video")}</small>'));
   assert.ok(code.includes('<small>{films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one")}</small>'));
   // (2026-12-01: …and while the people in the hall are ones WE cast — the revolving pair — it says that, and how to change it)
-  assert.ok(code.includes('{casting ? (figures.some((f) => f.ours) ? t("We cast it for you — tap to pick") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}'), "the rule sits with the cast");
+  assert.ok(code.includes('{casting ? (figures.some((f) => f.ours) ? t("Recommended — tap to change") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}'), "the rule sits with the cast");
 });
 
 test("the monster in the far doorway: every monster of the cast, one a beat, round and round", () => {
@@ -577,7 +577,7 @@ test("the house, DRAWN: the hall is the picker, the cast rule is said, and every
   assert.equal(count(html, 'class="fh-fig"'), 1);
   assert.equal(count(html, 'class="fh-fig is-open"'), 1);
   assert.ok(/<button type="button" data-slot="0" data-pos="a" class="fh-fig" aria-expanded="false" aria-label="TUNDE — tap to change">/.test(html));
-  assert.ok(/<button type="button" data-slot="1" data-pos="b" class="fh-fig is-open" aria-expanded="false" aria-label="We cast it for you — tap to pick">/.test(html));
+  assert.ok(/<button type="button" data-slot="1" data-pos="b" class="fh-fig is-open" aria-expanded="false" aria-label="Recommended — tap to change">/.test(html));
   assert.ok(/<img class="fh-fig-pic" src="\/kits\/tunde\/s-?\d+\.webp" alt="TUNDE"/.test(html), "their kit's own figure");
   assert.ok(html.includes('<span class="fh-plate"><b>TUNDE</b>') && html.includes('<span class="fh-plate"><b>We cast it for you</b></span>'), "under their feet: their name — or that we cast it");
   // THE RULE sits with the cast, once; the read-back says it the same way; nothing is "invented" anywhere
@@ -727,8 +727,8 @@ test("the hall holds four: two lit, and two SILHOUETTES that can be added to —
   for (const [slot, pos] of [[0, "a"], [1, "b"], [2, "c"], [3, "d"]]) assert.ok(html.includes(`<button type="button" data-slot="${slot}" data-pos="${pos}" class="fh-fig is-`), `${pos}`);
   // THE TWO AT THE FRONT ARE LIT: the ones we cast — on their own figures, named — and each still the picker of their place
   assert.equal(count(html, 'class="fh-fig is-ours"'), 2);
-  assert.ok(html.includes('<button type="button" data-slot="0" data-pos="a" class="fh-fig is-ours" aria-expanded="false" aria-label="TUNDE — We cast it for you — tap to pick">'));
-  assert.ok(html.includes('<button type="button" data-slot="1" data-pos="b" class="fh-fig is-ours" aria-expanded="false" aria-label="VALENTINA — We cast it for you — tap to pick">'));
+  assert.ok(html.includes('<button type="button" data-slot="0" data-pos="a" class="fh-fig is-ours" aria-expanded="false" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(html.includes('<button type="button" data-slot="1" data-pos="b" class="fh-fig is-ours" aria-expanded="false" aria-label="VALENTINA — Recommended — tap to change">'));
   assert.ok(/<span class="fh-fig-swap"><img class="fh-fig-pic" src="\/kits\/tunde\/s-?\d+\.webp" alt="TUNDE"/.test(html) && html.includes('<span class="fh-plate"><b class="fh-plate-in">TUNDE</b>'));
   assert.ok(!html.includes("fh-fig is-open") && !html.includes("fh-fig-plus"), "no place stands as the dark figure with a + while we cast it");
   // THE TWO BEHIND ARE SILHOUETTES: a REAL cast figure's own cut-out, all dark — never a drawn icon — and the same glass
@@ -788,20 +788,20 @@ test("the hall holds four: two lit, and two SILHOUETTES that can be added to —
 
   // THE STUDIO'S CHIPS ARE THE HALL'S PEOPLE, in the hall's order: ours by name on an open place's pill, a place that can
   // be added to as its + — and the line over them says plainly that we cast it
-  assert.ok(html.includes('<button type="button" data-chip="0" class="fh-chip is-open is-ours" aria-expanded="false" aria-label="TUNDE — We cast it for you — tap to pick">') && /data-chip="0"[^>]*><i class="fh-chip-pic" aria-hidden="true"><img src="\/avatars\/tunde_0\.jpg"[^>]*><\/i><b>TUNDE<\/b><\/button>/.test(html));
-  assert.ok(html.includes('<button type="button" data-chip="1" class="fh-chip is-open is-ours" aria-expanded="false" aria-label="VALENTINA — We cast it for you — tap to pick">'));
+  assert.ok(html.includes('<button type="button" data-chip="0" class="fh-chip is-open is-ours" aria-expanded="false" aria-label="TUNDE — Recommended — tap to change">') && /data-chip="0"[^>]*><i class="fh-chip-pic" aria-hidden="true"><img src="\/avatars\/tunde_0\.jpg"[^>]*><\/i><b>TUNDE<\/b><\/button>/.test(html));
+  assert.ok(html.includes('<button type="button" data-chip="1" class="fh-chip is-open is-ours" aria-expanded="false" aria-label="VALENTINA — Recommended — tap to change">'));
   assert.ok(html.includes('<button type="button" data-chip="2" class="fh-chip is-open is-add" aria-expanded="false" aria-label="Add someone">') && html.includes('<button type="button" data-chip="3" class="fh-chip is-open is-add" aria-expanded="false" aria-label="Add someone">'));
   const chips = [...html.matchAll(/data-chip="(\d)"[^>]*aria-label="([^"]*)"/g)].map((m) => m[2].split(" — ")[0]);
   const figs = [...html.matchAll(/data-slot="(\d)" data-pos="[a-d]"[^>]*aria-label="([^"]*)"/g)].map((m) => m[2].split(" — ")[0]);
   assert.deepEqual(chips, figs, "the same people, the same order");
   assert.deepEqual(figs, ["TUNDE", "VALENTINA", "Add someone", "Add someone"]);
-  assert.ok(html.includes('<span class="fh-rule">We cast it for you — tap to pick</span>') && !html.includes("Cast it from your avatars, or we cast it for you."));
+  assert.ok(html.includes('<span class="fh-rule">Recommended — tap to change</span>') && !html.includes("Cast it from your avatars, or we cast it for you."));
   assert.ok(filled.includes('<span class="fh-rule">Cast it from your avatars, or we cast it for you.</span>'), "…once they are the customer's own picks, the rule as it was");
 
   // THE WORDS, in all five languages
   const said = (w: string) => assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
   for (const w of ["Add someone", "Leave it empty", "we cast {names} for you"]) said(w);
-  for (const w of ["Add someone", "We cast it for you — tap to pick"]) assert.ok(view.includes(`t(${JSON.stringify(w)})`), w);
+  for (const w of ["Add someone", "Recommended — tap to change"]) assert.ok(view.includes(`t(${JSON.stringify(w)})`), w);
 });
 
 test("the cast revolves until the customer picks: one figure a turn, a dip of the bulb and a cross-fade — never under less motion", () => {
@@ -827,7 +827,7 @@ test("the cast revolves until the customer picks: one figure a turn, a dip of th
   assert.ok(!drawHouse({ pick: "told", still: true }, { stars: [null, null, null], ...ours("tunde", "valentina") }).includes("/kits/omar/s-3.webp"));
   // …whoever stands there at that moment is who the hall, the chips and the line above Start name
   const later = drawHouse({ pick: "told", summary: "Horror · Narrated Video · 38 seconds · we cast OMAR & MEI for you vs. a monster we pick" }, { stars: [null, null, null], ...ours("omar", "mei", { coming: kit("raj") }) });
-  assert.ok(later.includes('aria-label="OMAR — We cast it for you — tap to pick"') && later.includes('aria-label="MEI — We cast it for you — tap to pick"') && !later.includes('alt="TUNDE"'));
+  assert.ok(later.includes('aria-label="OMAR — Recommended — tap to change"') && later.includes('aria-label="MEI — Recommended — tap to change"') && !later.includes('alt="TUNDE"'));
   assert.equal(count(later, "we cast OMAR &amp; MEI for you vs. a monster we pick"), 1);
   // THE READ-BACK (film-rooms.ts → castSaid): ours are named, and said to be ours; picked, they are simply named
   const words = { open: "a cast we pick for you", vs: (n: string) => `vs. ${n}`, vsOpen: "vs. a monster we pick", bothOpen: "we pick the cast and the monster", ours: (n: string) => `we cast ${n} for you` };

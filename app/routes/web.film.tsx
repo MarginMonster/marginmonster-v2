@@ -24,6 +24,8 @@ import { freeLinesFor } from "../lib/natural-lines";
 import { OLD_SHOT_SECONDS, leanFiguresOf, leanShotCount, stockForLook } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { ELEMENT_CAST_IDS } from "../lib/take-elements";
+/** The hall's recommended people stand still (the owner, 2026-12-07: auto-swapping "seems busy"); true brings the revolving back. */
+const HALL_REVOLVES = false;
 import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
@@ -3500,7 +3502,9 @@ export default function FilmStudio() {
   /** everybody in the hall, in the hall's order — the picks, with the ones we cast in the lit places nobody picked */
   const hallIds = hallOn ? hallCast(hallPicks, hallPair, hallOrder, maxPick) : hallPicks;
   const hallFaces = hallIds.map((id) => d.roster.find((r) => r.id === id)).filter((r): r is RosterFace => !!r);
-  const hallRevolves = hallOn && revolves({ count: hallOrder.length, picked: hallPicks.length, held: hallHeld, saved: hallSaved });
+  // (NO LONGER REVOLVES — the owner, 2026-12-07: "no longer a fan of the actors swapping in or swapping out auto - it seems busy. They need
+  //  to be \"Reccomended\" then changeable upon the clicks". The recommended pair stands still; a tap changes them.)
+  const hallRevolves = HALL_REVOLVES && hallOn && revolves({ count: hallOrder.length, picked: hallPicks.length, held: hallHeld, saved: hallSaved });
   const roomStar = (slot: number, id: string | null) => {
     setHallHeld(true);
     const cur = pickedStars[slot]?.id;

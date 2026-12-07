@@ -67,6 +67,11 @@ export type GenreScene = {
   leak: string | readonly [string, string];
   /** what the idle flicker of the light is — Horror's timer (every 25–45 s), this house's shape: [level 0–1, ms] */
   dip: ReadonlyArray<readonly [number, number]>;
+  /** A STEADY LIGHT (the owner, 2026-12-07: "comedy hub has the light flicker that horror does (but that doesnt make sense
+   *  here)… a different feeling… same bones new layout to fit the themes"): its light never dips — no idle flicker, no dip
+   *  to hide a swap. Its people change in its own way (genre-house-css.ts → SWAPS). Only a house whose world HAS a failing
+   *  bulb — Thriller's car park, Mystery's storm — keeps Horror's. */
+  steady?: boolean;
   /** THE ONE LIVING DETAIL no other house has: its name, how often (seconds, from–to), how long (ms), and the dip of the
    *  hall's light that goes with it (if any) */
   moment: { name: string; every: readonly [number, number]; ms: number; dip?: ReadonlyArray<readonly [number, number]> };
@@ -83,7 +88,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     key: "drama", head: "Make a drama",
     set: { still: "/film-rooms/drama-hall.jpg", loop: "", shelf: "Your drama films" },
     glow: "#F5B041", leak: "#FFC873",
-    dip: [[0.6, 220], [1, 160]],
+    dip: [[0.6, 220], [1, 160]], steady: true,
     moment: { name: "ghost light", every: [40, 70], ms: 700, dip: [[0.05, 700]] },
     special: {
       title: "In their own words", line: "One of your cast tells it as 'I', in their own voice.", pick: "Who tells it?", note: "For narrated films.", ready: false,
@@ -101,8 +106,9 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     key: "comedy", head: "Make a comedy",
     set: { still: "/film-rooms/comedy-hall.jpg", loop: "", shelf: "Your comedy films" },
     glow: "#FFE04A", leak: "#FFD27A",
-    dip: [[0.55, 90], [1, 70], [0.7, 60]],
-    moment: { name: "timer light", every: [35, 60], ms: 1100, dip: [[0.06, 800], [1, 60], [0.5, 50]] },
+    dip: [[0.55, 90], [1, 70], [0.7, 60]], steady: true,
+    // (the lift arrives: its doors' light swells and settles — a ding, never the lights going out)
+    moment: { name: "lift ding", every: [30, 50], ms: 1300 },
     special: {
       title: "Caught on the house cam", line: "Funny moments, filmed like a real home security camera.", pick: "Pick a funny moment", ready: false,
       items: [
@@ -131,7 +137,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     key: "romance", head: "Make a love story",
     set: { still: "/film-rooms/romance-hall.jpg", loop: "", shelf: "Your love stories" },
     glow: "#FF7FA6", leak: "#FFB38A",
-    dip: [[0.7, 260], [1, 240]],
+    dip: [[0.7, 260], [1, 240]], steady: true,
     moment: { name: "heartbeat", every: [25, 45], ms: 900 },
     special: {
       title: "Our song", line: "The two of them sing a duet, music-video style.", pick: "Pick a duet", ready: false,
@@ -147,7 +153,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     key: "fantasy", head: "Make a fantasy film",
     set: { still: "/film-rooms/fantasy-hall.jpg", loop: "", shelf: "Your fantasy films" },
     glow: "#3FE39A", leak: "#EAF6FF",
-    dip: [[0.65, 180], [0.85, 120], [1, 140]],
+    dip: [[0.65, 180], [0.85, 120], [1, 140]], steady: true,
     moment: { name: "the door breathes", every: [40, 70], ms: 1600, dip: [[0.72, 400], [0.85, 300]] },
     special: {
       title: "Magic today", line: "Magic turns up in the world we live in now.", pick: "Pick some magic", ready: false,
@@ -164,7 +170,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     key: "scifi", head: "Make a sci-fi film",
     set: { still: "/film-rooms/scifi-hall.jpg", loop: "", shelf: "Your sci-fi films" },
     glow: "#4FF0E6", leak: "#4FF0E6",
-    dip: [[0.5, 120], [0.8, 80], [1, 100]],
+    dip: [[0.5, 120], [0.8, 80], [1, 100]], steady: true,
     moment: { name: "something in the sky", every: [30, 60], ms: 2200 },
     special: {
       title: "Sighting", line: "Something in the sky, filmed on a phone.", pick: "Pick a sighting", ready: false,
@@ -180,7 +186,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     key: "action", head: "Make an action film",
     set: { still: "/film-rooms/action-hall.jpg", loop: "", shelf: "Your action films" },
     glow: "#FF7A2E", leak: "#FFB067",
-    dip: [[0.6, 140], [1, 120]],
+    dip: [[0.6, 140], [1, 120]], steady: true,
     moment: { name: "searchlight", every: [30, 50], ms: 1500 },
     special: {
       title: "Sword fight", line: "A hand-drawn duel, anime style. We draw the fighters.", pick: "Pick a duel", note: "No blood, and nobody gets hurt on screen.", ready: false,
@@ -211,7 +217,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     key: "moral", head: "Make a story with a lesson",
     set: { still: "/film-rooms/moral-hall.jpg", loop: "", shelf: "Your stories with a lesson" },
     glow: "#B8E36B", leak: "#FFD08A",
-    dip: [[0.7, 300], [1, 260]],
+    dip: [[0.7, 300], [1, 260]], steady: true,
     moment: { name: "someone just left", every: [40, 70], ms: 1800 },
     special: {
       // (the words are what Channels really does: a show makes its episodes ON ITS OWN, three a week at the slowest —
