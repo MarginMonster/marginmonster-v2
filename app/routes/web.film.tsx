@@ -22,6 +22,7 @@ import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
 import { OLD_SHOT_SECONDS, leanShotCount } from "../lib/lean-scenes";
+import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
@@ -6923,6 +6924,21 @@ export default function FilmStudio() {
               {t("Scene {n} may not look like {names} — Redraw first?", { n: doubtAt + 1, names: doubtSeed.doubt })}
             </button>
           )}
+          {/* THE SCRIPT CHECK (script-check.ts — the owner, 2026-12-07: "accuracy buffs"): who speaks and how often, anybody
+              not in the cast, the writer's extra people, how long it runs, the seating — said before a token is spent */}
+          {isStoryboard && !narrated && (seeds?.treatment || treatment) && (() => {
+            const tr = (seeds?.treatment || treatment) as unknown as { scenes: CheckShot[]; cast?: string[]; targetSeconds?: number };
+            const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds });
+            return items.length ? (
+              <ul className="fs-check" aria-label={t("Script check")} style={{ listStyle: "none", margin: "0 0 10px", padding: "10px 12px", borderRadius: 12, border: "1px solid var(--line, #d9e2dc)", display: "grid", gap: 4, fontSize: 13.5 }}>
+                {items.map((it, k) => (
+                  <li key={k} style={{ display: "flex", gap: 8, alignItems: "baseline", color: it.ok ? "inherit" : "#b3261e", fontWeight: it.ok ? 400 : 600 }}>
+                    <span aria-hidden="true">{it.ok ? "✓" : "⚠"}</span><span>{it.text}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null;
+          })()}
           <button type="submit" className={`fs-go${storySent ? " is-sent" : ""}`} disabled={!canGo || storySent || notingPlace !== null}>
             {generating ? <>… {t("Starting your film")}</> : storySent ? <><Ico n="check" size={16} /> {t("Rendering — it lands in your Archive")}</> : <><Ico n="film" size={16} /> {cost > 0 ? t("Generate {name} · {cost} Tokens", { name: t(heroTitle), cost }) : t("Generate {name} · Free", { name: t(heroTitle) })}</>}
           </button>

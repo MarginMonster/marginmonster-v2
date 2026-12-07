@@ -1,0 +1,59 @@
+/* THE SCRIPT CHECK (script-check.ts, 2026-12-07 — the owner: "accuracy buffs"). Pinned on the two real scripts of the day:
+ * "The Interpreter Favor" (every line labelled OMAR — MEI never speaks) and "Fluent In Trouble" (right cast, no seating). */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { scriptCheck } from "../app/lib/script-check.ts";
+
+const CAST = ["MEI, a gentle East Asian woman", "OMAR, a warm Middle Eastern man", "the client, a silver-haired man in a charcoal suit"];
+
+test("the renamed-cast script is flagged: MEI never speaks", () => {
+  const scenes = [
+    { caption: "OMAR: I need you to sit next to me in there. Right now." },
+    { caption: "OMAR: In there, with the client who thinks you speak Italian?" },
+    { caption: "OMAR: Fine. But you're buying my lunch for the rest of the month." },
+  ];
+  const items = scriptCheck({ scenes, cast: CAST, chosen: ["MEI", "OMAR"], targetSeconds: 52 });
+  assert.deepEqual(items[0], { ok: true, text: "MEI 0 lines · OMAR 3 lines" });
+  assert.ok(items.some((i) => !i.ok && i.text === "MEI never speaks"), JSON.stringify(items));
+});
+
+test("a line by somebody not in the cast is flagged by name", () => {
+  const items = scriptCheck({ scenes: [{ caption: "MEI: Hi." }, { caption: "BOSS: Who's this?" }, { caption: "OMAR: Nobody." }], cast: CAST, chosen: ["MEI", "OMAR"] });
+  assert.equal(items[0].ok, false);
+  assert.ok(items.some((i) => !i.ok && i.text === "Lines by someone not in the cast: BOSS"));
+});
+
+test("the writer's extra people, how long it runs, and the seating", () => {
+  const scenes = [
+    { caption: "", secs: 4, staging: "Omar alone at his desk" },
+    { caption: "MEI: Why does this say 'I am a strong cheese'?", staging: "" },
+    { caption: "OMAR: I told the boss I speak Italian. Fluently.", staging: "" },
+    { beat: "insert", caption: "", secs: 3 },
+  ];
+  const items = scriptCheck({ scenes, cast: CAST, chosen: ["MEI", "OMAR"], targetSeconds: 52 });
+  assert.ok(items.some((i) => i.ok && i.text === "Also in it: the client (gets a face of their own)"));
+  assert.ok(items.some((i) => i.ok && /^Runs about 52 s of the 52 s asked \(held to the length asked\)$/.test(i.text)), JSON.stringify(items));
+  assert.ok(items.some((i) => !i.ok && i.text === "2 of 3 shots have no seating"), "an insert has nobody to seat");
+  // no length asked (today's engine): no length or seating line
+  const old = scriptCheck({ scenes, cast: CAST, chosen: ["MEI", "OMAR"] });
+  assert.ok(!old.some((i) => /Runs about|seating/.test(i.text)));
+  assert.deepEqual(scriptCheck({ scenes: [], cast: CAST }), []);
+});
+
+test("a clean script is all ticks", () => {
+  const scenes = [
+    { caption: "MEI: Why does this say cheese?", staging: "Mei and Omar at his desk" },
+    { caption: "OMAR: Long story.", staging: "Mei and Omar at his desk" },
+  ];
+  const items = scriptCheck({ scenes, cast: CAST.slice(0, 2), chosen: ["MEI", "OMAR"], targetSeconds: 8 });
+  assert.ok(items.every((i) => i.ok), JSON.stringify(items));
+});
+
+test("the storyboard shows it above Generate, for an acted film only", () => {
+  const page = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
+  const at = page.indexOf("const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds });");
+  assert.ok(at > 0);
+  assert.ok(at < page.indexOf("<button type=\"submit\" className={`fs-go${storySent ? \" is-sent\" : \"\"}`}", at));
+  assert.ok(page.lastIndexOf("{isStoryboard && !narrated && (seeds?.treatment || treatment) && (() => {", at) > 0);
+});
