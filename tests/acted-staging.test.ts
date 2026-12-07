@@ -445,7 +445,7 @@ test("the writer: every shot is something that HAPPENS, the camera is dealt, and
   assert.ok(engine.includes("const actIdeas = acted ? eventIdeas(Math.random, 4, !!tmpl.childSafe, plainWords) : [];"));
   for (let k = 0; k < 30; k++) assert.ok(!eventIdeas(Math.random, 6, false, true).some((e) => EVENT_IDEAS_DARK.includes(e)), "a genre that does not frighten is never dealt the dark ones");
   assert.ok(EVENT_IDEAS_DARK.every((e) => EVENT_IDEAS.includes(e)));
-  assert.ok(engine.includes("Return EXACTLY ${scenes} consecutive SHOTS. Each shot has FOUR fields:\\n` +\n      `• VISUAL — ${happensBrief(actIdeas)}\\n` +"));
+  assert.ok(engine.includes("Return EXACTLY ${scenes} consecutive SHOTS. Each shot has ${freeLines ? \"FIVE\" : \"FOUR\"} fields:\\n` +\n      `• VISUAL — ${happensBrief(actIdeas)}\\n` +"));
   // what he was watching is no longer asked for
   for (const old of ["they STAY put", "a still, tense TALKING beat", "• SHOT —", "FIVE fields", "Every shot's VISUAL features these same two, described the same way."]) assert.ok(!engine.split("\n").some((l) => !l.trim().startsWith("//") && l.includes(old)), old);
   // (the two's looks are said once, in "cast": a VISUAL is said to the video engine, and looks said there redraw a face)
