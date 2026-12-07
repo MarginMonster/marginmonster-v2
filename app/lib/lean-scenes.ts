@@ -169,9 +169,23 @@ export function stockForLook(look: string, taken: ReadonlyArray<string>, roster:
     for (const h of r.desc.match(HAIR) || []) if (hair.has(h.toLowerCase().slice(0, 4))) s += 8;
     // (where they are from outweighs a few years and a hair word: an Italian is never cast as East Asian when a fit exists)
     if (from) { const theirs = ORIGINS.find((o) => o.actor.test(r.desc))?.key || ""; s += theirs === from.key ? 40 : from.near?.includes(theirs) ? 20 : -40; }
+    // (never a LOOK-ALIKE of someone already in the film — Kling blends two similar faces in one shot: "two Omar's again")
+    if (taken.some((t) => { const d = roster.find((x) => x.id === t)?.desc; return !!d && looksAlike(d, r.desc); })) s -= 80;
     if (s > score) { score = s; best = r.id; }
   }
   return best;
+}
+
+/** TWO FACES KLING WILL BLEND (2026-12-07 — the owner: "there are two Omar's again": the client recast as COLE, "a rugged white man
+ *  in his early thirties", came out as a second OMAR, "a warm Middle Eastern man in his late thirties with a groomed beard"):
+ *  the same sex, fewer than 9 years apart, and the same kind of hair (dark, unless a description says silver, grey, blonde, red or
+ *  bald). Andres — silver at fifty-five — stood beside OMAR and held. */
+const hairKind = (desc: string): string => (/\b(silver|gr[ae]y|white-haired)/i.test(desc) ? "grey" : /\bblonde?\b/i.test(desc) ? "blonde" : /\b(red|ginger)\b/i.test(desc) ? "red" : /\bbald/i.test(desc) ? "bald" : "dark");
+export function looksAlike(a: string, b: string): boolean {
+  if (!a || !b || sexOf(a) !== sexOf(b)) return false;
+  const x = ageOf(a), y = ageOf(b);
+  if (x !== null && y !== null && Math.abs(x - y) >= 9) return false;
+  return hairKind(a) === hairKind(b);
 }
 
 /** WHAT A PERSON WEARS IN THIS FILM, from their cast entry — "wearing a white button-down shirt and grey trousers" — or "" when

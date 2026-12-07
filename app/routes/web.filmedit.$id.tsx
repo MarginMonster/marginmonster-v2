@@ -16,7 +16,7 @@ import { requireWebIdentity } from "../lib/web-auth.server";
 import { db } from "../db.server";
 import { editFilmShot, type ShotOp } from "../lib/film-edit.server";
 import { isAdminEmail } from "../lib/admin.server";
-import { turnsOf } from "../lib/lean-scenes";
+import { looksAlike, turnsOf } from "../lib/lean-scenes";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken } from "../lib/take-elements";
 
 export const meta: MetaFunction = () => [{ title: "Film Editor · EasyMode" }];
@@ -76,7 +76,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     });
   }
   const { AVATARS } = await import("../lib/avatars");
-  const roster = scenes.length ? AVATARS.filter((x) => ELEMENT_CAST_IDS.includes(x.id)).map((x) => ({ id: x.id, name: title(x.name), face: stockFace(x.id) })) : [];
+  const castIds = [...cast.values()].map((p) => p.id);
+  const descOf = (id: string) => AVATARS.find((x) => x.id === id)?.desc || "";
+  // (each actor says whom of the film's people they would look like — the picker never offers a look-alike: "two Omar's again")
+  const roster = scenes.length ? AVATARS.filter((x) => ELEMENT_CAST_IDS.includes(x.id)).map((x) => ({ id: x.id, name: title(x.name), face: stockFace(x.id), alike: castIds.filter((c) => c !== x.id && looksAlike(descOf(c), x.desc)) })) : [];
   return json({
     id: a.id,
     title: a.title || "Film",
@@ -286,7 +289,7 @@ function SceneEditor() {
               <button type="button" className="fe-x" onClick={() => setPick(null)} aria-label="Close">✕</button>
             </div>
             <div className="fe-grid">
-              {d.roster.filter((r) => r.id !== pick.person.id && !d.cast.some((c) => c.id === r.id)).map((r) => (
+              {d.roster.filter((r) => r.id !== pick.person.id && !d.cast.some((c) => c.id === r.id) && !r.alike.some((c) => c !== pick.person.id)).map((r) => (
                 <button type="button" key={r.id} className={`fe-actor${chosen === r.id ? " on" : ""}`} onClick={() => setChosen(r.id)}>
                   <span className="fe-face big"><img src={r.face} alt="" loading="lazy" /></span><b>{r.name}</b>
                 </button>

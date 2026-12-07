@@ -2337,7 +2337,7 @@ export async function previewFilmTreatment(opts: {
     try {
       const { headWriterAsk, takeHeadWriter, HEAD_WRITER_SCHEMA } = await import("./head-writer");
       const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: (cast || []).map(String), scenes: list, seconds: Number(opts.targetSeconds) || undefined }), {
-        model: "claude-sonnet-5", maxTokens: 4000,
+        model: "claude-opus-5", maxTokens: 4000,
         jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
       });
       const took = takeHeadWriter(list, JSON.parse(raw));

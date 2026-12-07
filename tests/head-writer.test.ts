@@ -12,10 +12,11 @@ const SCRIPT = [
 test("the head writer is asked to hold the premise, make it follow, make it land (funny for a comedy) — and keep the shape", () => {
   const ask = headWriterAsk({ idea: "A man who speaks no Italian pretends to", genre: "Comedy Film", cast: ["OMAR, a man", "THE CLIENT, an Italian woman"], scenes: SCRIPT, seconds: 52 });
   assert.match(ask, /THE PREMISE HOLDS/);
-  assert.match(ask, /it is FUNNY/);
+  assert.match(ask, /it is GENUINELY FUNNY/);
+  assert.match(ask, /CALLBACK/);
   assert.match(ask, /exactly 3 shots/);
   assert.match(ask, /2\. VISUAL: A close-up of a coffee cup\.\n   LINE: \(nobody speaks\)/);
-  assert.doesNotMatch(headWriterAsk({ idea: "x", genre: "Drama", cast: [], scenes: SCRIPT }), /it is FUNNY/);
+  assert.doesNotMatch(headWriterAsk({ idea: "x", genre: "Drama", cast: [], scenes: SCRIPT }), /FUNNY/);
 });
 
 test("a rewrite is taken only where it keeps the shape: same count, same speaker, a silent shot silent, no much longer line", () => {
@@ -38,4 +39,11 @@ test("the engine runs the pass on lean films only, and any trouble leaves the sc
   assert.ok(src.includes("if (freeLines && list.length) {"));
   assert.ok(src.includes("const took = takeHeadWriter(list, JSON.parse(raw));"));
   assert.ok(src.includes("} catch (e) { console.error(`[film] head writer pass skipped:"));
+});
+
+test("the head writer runs on Claude Opus 5 with thinking off (a forced tool call needs it; Opus 5.5 refuses forced tool calls)", () => {
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes('model: "claude-opus-5", maxTokens: 4000,'));
+  const api = readFileSync(new URL("../app/lib/anthropic.server.ts", import.meta.url), "utf8");
+  assert.ok(api.includes('if (!model.startsWith("claude-sonnet-5") && model !== "claude-opus-5") return {};'));
 });

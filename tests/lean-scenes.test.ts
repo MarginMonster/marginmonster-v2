@@ -827,3 +827,15 @@ test("a capitalised word and a colon inside a line is the line's words, not a ne
   assert.deepEqual(L.turnsOf("MEI: Hi. OMAR: Hello."), [{ speaker: "MEI", line: "Hi." }, { speaker: "OMAR", line: "Hello." }]);
   assert.deepEqual(L.turnsOf("THE CLIENT: I understood."), [{ speaker: "CLIENT", line: "I understood." }]);
 });
+
+test("no look-alikes in one film (the owner: \"there are two Omar's again\")", async () => {
+  const L = await import("../app/lib/lean-scenes.ts");
+  const omar = "a warm Middle Eastern man in his late thirties with a groomed beard";
+  const cole = "a rugged white man in his early thirties with a strong build and easy nod";
+  const andres = "a warm Latino man in his mid fifties with laugh lines and silvering temples";
+  assert.equal(L.looksAlike(omar, cole), true, "two dark-haired men a few years apart: Kling blends them");
+  assert.equal(L.looksAlike(omar, andres), false, "silver at fifty-five holds beside OMAR");
+  assert.equal(L.looksAlike(omar, "a gentle East Asian woman in her mid twenties"), false);
+  const roster = [{ id: "omar", desc: omar }, { id: "cole", desc: cole }, { id: "andres", desc: andres }];
+  assert.equal(L.stockForLook("a man in his thirties, wearing a suit", ["omar"], roster), "andres", "the look-alike is passed over");
+});

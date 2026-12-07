@@ -38,7 +38,9 @@ export interface AnthropicOptions {
  *  pass no effort and stay disabled, so the empty-answer regression above never
  *  recurs — it was only ever those. */
 function thinkingFieldFor(model: string, effort?: string): Record<string, unknown> {
-  if (!model.startsWith("claude-sonnet-5")) return {};
+  // (Claude Opus 5 runs adaptive thinking unless told otherwise, and a forced tool call — how this helper gets JSON back —
+  //  needs thinking off: the same as Sonnet 5. Opus 5.5 is NOT this: it refuses forced tool calls outright.)
+  if (!model.startsWith("claude-sonnet-5") && model !== "claude-opus-5") return {};
   if (effort) return { thinking: { type: "adaptive" }, output_config: { effort } };
   return { thinking: { type: "disabled" } };
 }
