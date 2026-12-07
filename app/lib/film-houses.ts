@@ -213,7 +213,9 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
       title: "Caught on camera: action", line: "Stunts, blasts and storms that look real.", pick: "Pick a clip", note: "Fiction, and nobody gets hurt.", ready: false,
       items: [
         clipCard("action", "parkour", "Helmet cam: a rooftop parkour run across the city", "bare"),
-        clipCard("action", "bike", "Helmet cam: a mountain bike down a cliff-edge trail", "bare"),
+        // ("POV series mountain biking, or sidebyside pov riding" — the owner, 2026-12-07: a ride that comes back each episode)
+        clipCard("action", "bike", "POV series: mountain biking — a new trail every episode", "bare", undefined, "POV mountain biking series, episode one: a helmet-cam run down a cliff-edge trail."),
+        clipCard("action", "sxs", "Side-by-side POV: off-road through the dunes", "bare", undefined, "First-person ride in an off-road side-by-side, tearing through desert dunes and a dry riverbed."),
         clipCard("action", "dashcam", "Dashcam: a getaway car weaves through the night city", "bare"),
         clipCard("action", "blast", "A stunt explosion on a closed film set, filmed from the crew", "phone", "phone"),
         clipCard("action", "demolition", "An old tower brought down by demolition at dawn", "phone", "phone"),
