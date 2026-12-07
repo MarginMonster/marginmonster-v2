@@ -164,3 +164,19 @@ test("the writer believes it is a genius artistic director — faithful to the i
   const at = src.indexOf("(talkEnglish && storyFormat && !tmpl.lipSyncSinger ? `${DIRECTOR_GENIUS}");
   assert.ok(at > 0 && at < src.indexOf("`Write ${brief}.\\n` +"), "before 'Write …'");
 });
+
+/* ---- THE CHOSEN CAST IS HELD IN CODE (2026-12-07, "The Interpreter Favor": the plan put MEI's description under OMAR's name) ---- */
+test("castHeld: the maker's people rebuilt from the cast they chose — the writer's mix-up undone, its own extras kept", async () => {
+  const { castHeld } = await import("../app/lib/natural-lines.ts");
+  const chosen = [{ name: "MEI", desc: "a gentle East Asian woman in her mid twenties with sleek dark hair" }, { name: "OMAR", desc: "a warm Middle Eastern man in his late thirties with a groomed beard" }];
+  const written = ["OMAR, a warm Middle Eastern man in his late thirties with a groomed beard", "OMAR, a gentle East Asian woman in her mid twenties with sleek dark hair and a soft smile", "the client, a silver-haired man in his fifties in a grey suit"];
+  const h = castHeld(written, chosen);
+  assert.equal(h.fixed, true);
+  assert.deepEqual(h.cast, ["MEI, a gentle East Asian woman in her mid twenties with sleek dark hair", "OMAR, a warm Middle Eastern man in his late thirties with a groomed beard", "the client, a silver-haired man in his fifties in a grey suit"]);
+  const right = ["MEI, a gentle East Asian woman in her mid twenties with sleek dark hair", "OMAR, a warm Middle Eastern man in his late thirties with a groomed beard"];
+  assert.equal(castHeld(right, chosen).fixed, false, "a right list is left as it is");
+  assert.deepEqual(castHeld(written, []).cast, written, "nobody chosen: the writer's list");
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("const held = castHeld(plan.cast, castChosen, castPlainFor);"), "the plan's cast, before any scene is asked");
+  assert.ok(src.includes("castHeld(castWritten, castChosen, castPlainFor).cast.slice(0, 5)"), "and the script's");
+});

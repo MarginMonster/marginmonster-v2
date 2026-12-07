@@ -45,7 +45,7 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, DIRECTOR_GENIUS, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, ONE_ACTION, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
+import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, ONE_ACTION, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -1490,6 +1490,13 @@ export async function previewFilmTreatment(opts: {
         console.log(`[film] held — the figure's name was two names glued, "${entryName(named.was).slice(0, 80)}": it is "${named.name.slice(0, 60)}", the name the plan's own scenes use — its look kept`);
       }
     }
+    // THE CHOSEN CAST IS HELD IN CODE (natural-lines.ts → castHeld — "The Interpreter Favor", 2026-12-07: the plan put MEI's
+    // description under OMAR's name and every scene followed it). The maker's people are rebuilt from the cast they chose,
+    // before any scene is asked; only the writer's own extra people are kept from its list.
+    if (acted && castChosen.length) {
+      const held = castHeld(plan.cast, castChosen, castPlainFor);
+      if (held.fixed) { console.log(`[film] held — the plan's cast was not the chosen cast as given (${plan.cast.map((e) => entryName(e)).join(", ").slice(0, 160)}): rebuilt from it`); plan = { ...plan, cast: held.cast }; }
+    }
     const planned: FilmPlan = plan;
     console.log(`[film] a ${scenes}-${narrated ? "scene story" : "shot film"} is written in ${partSizes.length} parts (${partSizes.join(", ")})${narrated ? "" : ` — its places: ${planned.parts.map((p) => p.where.slice(0, 30)).join(" | ").slice(0, 300)}`}`);
     // 2) THE PARTS, in order
@@ -2072,7 +2079,9 @@ export async function previewFilmTreatment(opts: {
   const castIp = narrated && Array.isArray(parsed.cast) ? parsed.cast.map((e) => (typeof e === "string" ? franchiseIn(e, keepNames) : null)).find(Boolean) || null : null;
   // (…and outside a drawn story nobody leaves the writer with a thing or a move it invented — whatever it wrote: the chosen
   //  characters' own are set back below, from their cards — `inventMarks`, above)
-  const cast = Array.isArray(parsed.cast) ? parsed.cast.filter((c) => typeof c === "string" && c.trim()).slice(0, 5).map((e) => (narrated ? normalizeCastEntry(inventMarks ? e : setMarkIn(e, null), markFmt, 400, keepNames) : e)) : undefined;
+  const castWritten = Array.isArray(parsed.cast) ? parsed.cast.filter((c) => typeof c === "string" && c.trim()).slice(0, 5).map((e) => (narrated ? normalizeCastEntry(inventMarks ? e : setMarkIn(e, null), markFmt, 400, keepNames) : e)) : undefined;
+  // (an acted film's chosen people as they were chosen — natural-lines.ts → castHeld; the writer's own extras after them)
+  const cast = castWritten && acted && !narrated && castChosen.length ? castHeld(castWritten, castChosen, castPlainFor).cast.slice(0, 5) : castWritten;
   // (what each one always has, as written — the ages' second ask below returns whole entries, and one that comes back
   //  without its tag gets it back: character-mark.ts)
   const marksWritten = narrated && cast ? cast.map((e) => castEntry(e)).filter((c) => !!c.name && !!c.mark) : [];

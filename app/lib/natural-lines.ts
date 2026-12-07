@@ -76,7 +76,7 @@ export const ONE_ACTION = "ONE THING PER SPOKEN SHOT — a VISUAL with a line is
  *  side-by-side became two people two metres apart across an empty table; the owner: "the seating may help"). On the lean
  *  engine the writer says, for every shot, where its people are — the same words while nobody moves — and every shot of a call
  *  is told it (lean-scenes.ts → leanCalls). */
-export const STAGING_FIELD = "• STAGING — where the people of this shot are, in a few plain words, to each other and to the room (\"MEI and OMAR side by side at his desk, the CLIENT across the table from them\"). Every shot has one. While the place is the same and nobody has moved, it is the SAME words, letter for letter; it changes only in the shot where somebody moves, and says where they are now.";
+export const STAGING_FIELD = "• STAGING — where the people of this shot are, in a few plain words, to each other and to the room (\"MEI and OMAR side by side at his desk, the CLIENT across the table from them\"). Every shot has one. While the place is the same and nobody has moved, it is the SAME words, letter for letter; it changes only in the shot where somebody moves, and says where they are now. Return it as EVERY scene object's \"staging\" field, beside its \"visual\" — never left out.";
 
 /** THE FILM IS METERED IN SECONDS (2026-12-06 — the owner: "REMEMBER we need to meter by second not by shots, the writers job
  *  is to work the scenes and shots around what the model will deliver"). On the lean engine a shot runs as long as its line
@@ -92,6 +92,23 @@ export function secondsBudget(seconds: number): string {
  *  every English story film's brief, acted or told — and with "accurate stories without ai slop" beside it, the genius is
  *  faithful: it makes the idea it is given great, never a different idea. */
 export const DIRECTOR_GENIUS = "You are a genius artistic director and screenwriter — the kind whose short films people stop scrolling for, watch twice and share. You think in pictures, timing and truth: every shot earns its seconds, every line sounds like a real person, every moment is real enough to believe and staged like a great film, and the story lands its turn and comes full circle inside the time you are given. You make THE IDEA YOU ARE GIVEN brilliant — faithful to it, never swapping it for another — and you never settle for the generic.";
+
+/** THE CHOSEN CAST IS HELD IN CODE (2026-12-07 — "The Interpreter Favor": the plan came back with MEI's own description under
+ *  OMAR's name — "OMAR, a gentle East Asian woman in her mid twenties…" — and every scene written from it put MEI's lines in
+ *  OMAR's mouth; the owner: "We need accuracy"). The people the maker CHOSE are never the writer's to name or describe: their
+ *  entries are rebuilt from the chosen cast itself, in its order; only the writer's own extra people (an entry whose name is
+ *  none of the chosen) are kept after them. `fixed` — the writer's list differed. */
+export function castHeld(cast: ReadonlyArray<string>, chosen: ReadonlyArray<{ name: string; desc?: string | null }>, plain: (desc: string) => string = (d) => d): { cast: string[]; fixed: boolean } {
+  if (!chosen.length) return { cast: [...cast], fixed: false };
+  const tok = (s: string): string => s.toLowerCase().split(/[\s,:—–(]+/).filter((w) => w && w !== "the")[0] || "";
+  const chosenToks = new Set(chosen.map((c) => tok(c.name)));
+  const entries = chosen.map((c) => `${c.name}${c.desc ? `, ${plain(String(c.desc))}` : ""}`);
+  const extras = cast.filter((e) => { const n = String(e || "").split(/[,:—–(]/)[0]; return !!tok(n) && !chosenToks.has(tok(n)); });
+  const out = [...entries, ...extras];
+  const fixed = out.length !== cast.length || out.some((e, i) => tok(e) !== tok(String(cast[i] || "")) || (i < entries.length && !sameStart(cast[i], chosen[i].name)));
+  return { cast: out, fixed };
+}
+const sameStart = (entry: unknown, name: string): boolean => String(entry || "").trim().toLowerCase().startsWith(String(name).trim().toLowerCase());
 
 /** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
  *  (dialogue-fit.ts) still cuts a line that runs too long. */
