@@ -223,11 +223,12 @@ test("the request body: Kling 4 — multi_prompt, the total, the place picture f
   const [c] = leanCalls({ scenes: COMEDY.slice(0, 4), people: OFFICE, genre: "comedy" });
   const base = "https://easymodeapp.com";
   const filesFor = (id: string) => ({ frontalImage: `${base}/cast-elements/${id}/front.jpg?v=1`, referenceImages: ["q-left", "q-right", "profile", "extra"].map((f) => `${base}/cast-elements/${id}/${f}.jpg?v=1`) });
-  const body = leanRequestBody(c, { startImage: `${base}/renders/tm-master.jpg`, filesFor, voiceFor: (id) => (id === "mei" ? "958000000000000001" : ""), aspect: "9:16" });
-  assert.deepEqual(Object.keys(body), ["multi_prompt", "duration", "start_image_url", "elements", "resolution", "aspect_ratio"]);
+  const body = leanRequestBody(c, { placeImage: `${base}/renders/tm-master.jpg`, filesFor, voiceFor: (id) => (id === "mei" ? "958000000000000001" : ""), aspect: "9:16" });
+  assert.deepEqual(Object.keys(body), ["multi_prompt", "duration", "image_urls", "elements", "resolution", "aspect_ratio"]);
   assert.equal(body.resolution, "1080p");
   assert.equal(body.duration, c.seconds);
-  assert.equal(body.start_image_url, `${base}/renders/tm-master.jpg`);
+  assert.deepEqual(body.image_urls, [`${base}/renders/tm-master.jpg`]);
+  assert.equal(body.start_image_url, undefined);
   assert.deepEqual(body.multi_prompt, c.multiPrompt);
   const els = body.elements as Array<Record<string, unknown>>;
   assert.equal(els.length, 2);
@@ -240,7 +241,7 @@ test("the request body: Kling 4 — multi_prompt, the total, the place picture f
 test("the request body: Kling 4 Flash — ONE prompt of its shots, no voices, 720p", () => {
   const flash = leanEngineOf("kling4flash")!;
   const [c] = leanCalls({ scenes: COMEDY.slice(0, 3), people: OFFICE, genre: "comedy", maxSeconds: flash.maxSeconds });
-  const body = leanRequestBody(c, { startImage: "https://x.test/a.jpg", filesFor: () => ({ frontalImage: "f", referenceImages: ["r"] }), voiceFor: () => "958000000000000001", aspect: "16:9", engine: flash });
+  const body = leanRequestBody(c, { placeImage: "https://x.test/a.jpg", filesFor: () => ({ frontalImage: "f", referenceImages: ["r"] }), voiceFor: () => "958000000000000001", aspect: "16:9", engine: flash });
   assert.ok(!("multi_prompt" in body));
   assert.equal(body.prompt, flashPrompt(c));
   assert.match(String(body.prompt), /^Shot 1 \(\d+s\): The look: /);
@@ -331,4 +332,22 @@ test("the frame closest to the still; the cost at fal's 1080p price ($0.235 a se
   const fake = (seconds: number[]): LeanCall[] => seconds.map((s, i) => ({ placeKey: "p", where: "p", scene: i, part: 0, shots: [], seconds: s, elements: [], voiced: [], multiPrompt: [] }));
   assert.equal(leanCost(fake([26, 26])), 12.22, "a 52-second film");
   assert.equal(leanCost(fake([26, 26]), LEAN_ENGINES.kling4flash.perSecond), 4.89);
+});
+
+/* ---- THE PLACE IS A REFERENCE, NOT THE FIRST FRAME (2026-12-06, "Fluent Under Pressure": the drawn place picture's woman was
+ * not MEI, and Kling held the first frame as the truth for the whole scene) ---- */
+import { PLACE_REF } from "../app/lib/lean-scenes.ts";
+
+test("every call's first shot names the place picture as @Image1 — and the body carries it as image_urls, a first frame only when given", () => {
+  const scene: LeanScriptShot[] = [{ visual: "Mei pours coffee.", caption: "MEI: Morning.", where: "a kitchen" }, { visual: "Omar yawns.", caption: "OMAR: Barely.", where: "a kitchen" }];
+  const [c] = leanCalls({ scenes: scene, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "comedy" });
+  assert.ok(c.shots[0].prompt.includes(PLACE_REF), c.shots[0].prompt);
+  assert.ok(c.shots.slice(1).every((s) => !s.prompt.includes("@Image1")), "said once, in the first shot");
+  const files = () => ({ frontalImage: "f", referenceImages: ["r"] });
+  const first = leanRequestBody(c, { placeImage: "https://easymodeapp.com/renders/p.jpg", filesFor: files, aspect: "16:9" });
+  assert.deepEqual(first.image_urls, ["https://easymodeapp.com/renders/p.jpg"]);
+  assert.equal(first.start_image_url, undefined);
+  const carried = leanRequestBody(c, { placeImage: "https://easymodeapp.com/renders/p.jpg", startImage: "https://easymodeapp.com/renders/last.jpg", filesFor: files, aspect: "16:9" });
+  assert.equal(carried.start_image_url, "https://easymodeapp.com/renders/last.jpg");
+  assert.deepEqual(carried.image_urls, ["https://easymodeapp.com/renders/p.jpg"]);
 });

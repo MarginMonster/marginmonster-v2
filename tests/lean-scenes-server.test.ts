@@ -88,7 +88,9 @@ test("each call: the board's place picture first, both nurses as elements with t
   await leanFilm(film(), s.deps);
   const [first] = s.asked;
   const body = first.body;
-  assert.equal(body.start_image_url, `${BASE}/renders/tm-master-0.jpg`);
+  // (the place picture is a REFERENCE — @Image1 — never the first frame: a drawn face there was held as the truth; PLACE_REF)
+  assert.deepEqual(body.image_urls, [`${BASE}/renders/tm-master-0.jpg`]);
+  assert.equal(body.start_image_url, undefined, "a scene's first call has no first frame");
   assert.equal(body.resolution, "1080p");
   assert.equal(body.aspect_ratio, "9:16");
   assert.equal(body.duration, 26);
@@ -102,7 +104,7 @@ test("each call: the board's place picture first, both nurses as elements with t
   // the board's sides reach the wide: picture 0 has VALENTINA (@Element1) on the left
   assert.ok(!("prompt" in body));
   // the second place's picture is its own
-  assert.equal(s.asked[1].body.start_image_url, `${BASE}/renders/tm-master-1.jpg`);
+  assert.deepEqual(s.asked[1].body.image_urls, [`${BASE}/renders/tm-master-1.jpg`]);
   // the finish is handed every clip, in order, with each call's request id
   const [fin] = s.finished;
   assert.deepEqual(fin.rids, ["rid-1", "rid-2", "rid-3"]);
@@ -151,8 +153,8 @@ test("no board picture: each place is drawn ONCE (from its first shot that is no
   assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
   assert.equal(s.drawn.length, 2, "two places — the room comes back, drawn once");
   assert.ok(s.drawn[0].startsWith("Valentina and Jamal ease the door open"));
-  assert.equal(s.asked[0].body.start_image_url, `${BASE}/renders/lean-place-1.jpg`);
-  assert.equal(s.asked[2].body.start_image_url, `${BASE}/renders/lean-place-1.jpg`, "the same room, the same picture");
+  assert.deepEqual(s.asked[0].body.image_urls, [`${BASE}/renders/lean-place-1.jpg`]);
+  assert.deepEqual(s.asked[2].body.image_urls, [`${BASE}/renders/lean-place-1.jpg`], "the same room, the same picture");
   assert.deepEqual(Object.keys(lastLean(f).places).sort(), [...KEYS].sort());
 });
 
@@ -162,8 +164,8 @@ test("a board picture whose place's words changed since it was drawn is not used
   const s = stand({ admin: true });
   await leanFilm(film({ resume: { ckMasters: masters, ckSeedPrints: JSON.stringify(prints) } }), s.deps);
   assert.equal(s.drawn.length, 1);
-  assert.equal(s.asked[0].body.start_image_url, `${BASE}/renders/tm-master-0.jpg`);
-  assert.equal(s.asked[1].body.start_image_url, `${BASE}/renders/lean-place-1.jpg`);
+  assert.deepEqual(s.asked[0].body.image_urls, [`${BASE}/renders/tm-master-0.jpg`]);
+  assert.deepEqual(s.asked[1].body.image_urls, [`${BASE}/renders/lean-place-1.jpg`]);
 });
 
 test("a restart: a call whose clip is on disk is not asked again; one with only its request id is waited on, never bought twice", async () => {
@@ -250,8 +252,9 @@ test("a split scene: part 2 is asked only once part 1 is done, and starts on par
   const f = film({ treatment: { title: "Split", scenes: longer, cast: ["VALENTINA, a nurse", "JAMAL, a nurse"] } });
   assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
   assert.ok(s.asked.length >= 2, `split into ${s.asked.length} calls`);
-  assert.equal(s.asked[0].body.start_image_url, `${BASE}/renders/tm-master-0.jpg`, "the first part on the place's picture");
+  assert.equal(s.asked[0].body.start_image_url, undefined, "the first part: no first frame — the place is @Image1");
   for (let k = 1; k < s.asked.length; k++) assert.equal(s.asked[k].body.start_image_url, `${BASE}/renders/rid-${k}-last.jpg`, `part ${k + 1} on part ${k}'s last frame`);
+  assert.ok(s.asked.every((a) => (a.body.image_urls as string[])[0] === `${BASE}/renders/tm-master-0.jpg`), "every part has the place as @Image1");
   assert.ok(order.indexOf("done:rid-1") < order.indexOf("submit:rid-1-last.jpg"), order.join(" "));
   assert.ok(s.logs.some((l) => /starts where 1\.1 ended/.test(l)));
 });
@@ -263,6 +266,6 @@ test("no last frame (it cannot be taken, or no way to take it): the part starts 
   s.deps.lastFrame = async () => { throw new Error("ffmpeg said no"); };
   assert.equal(await leanFilm(film({ treatment: { title: "Split", scenes: longer, cast: ["VALENTINA, a nurse", "JAMAL, a nurse"] } }), s.deps), "asset-lean-1");
   assert.ok(s.asked.length >= 2);
-  assert.ok(s.asked.every((a) => a.body.start_image_url === `${BASE}/renders/tm-master-0.jpg`));
+  assert.ok(s.asked.every((a) => a.body.start_image_url === undefined && (a.body.image_urls as string[])[0] === `${BASE}/renders/tm-master-0.jpg`));
   assert.ok(s.logs.some((l) => /no last frame/.test(l)));
 });

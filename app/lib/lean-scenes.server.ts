@@ -105,7 +105,7 @@ export type LeanDeps = {
   fetchClip: (url: string, tag: string) => Promise<string>;
   onDisk: (localPath: string) => boolean;
   /** the last frame of a clip, as a /renders picture — the first frame of the part of its scene that comes next
-   *  (lean-scenes.ts → continuedFrom); "" or absent: that part starts on the place's picture, as before */
+   *  (lean-scenes.ts → continuedFrom); "" or absent: that part has no first frame, the place is its @Image1 (PLACE_REF) */
   lastFrame?: (clipPath: string) => Promise<string>;
   finish: (o: LeanFinishIn) => Promise<string>;
   log: (line: string) => void;
@@ -230,14 +230,14 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (had.clip && deps.onDisk(had.clip)) { clips[i] = had.clip; return; }
     let rid = had.rid || "";
     if (!rid) {
-      let start = absOf(base, pictures[c.placeKey]);
+      let start = "";
       const prev = continuedFrom(calls, i);
       if (prev >= 0 && deps.lastFrame) {
         await gates[prev].p;
-        const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — the place's picture`); return ""; });
+        const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
         if (frame) { start = absOf(base, frame); deps.log(`[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
       }
-      const body = leanRequestBody(c, { startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine });
+      const body = leanRequestBody(c, { placeImage: absOf(base, pictures[c.placeKey]), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine });
       rid = await deps.submit(engine.model, body);
       state.calls[key] = { rid };
       await save();

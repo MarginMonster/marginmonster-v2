@@ -288,14 +288,17 @@ function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTur
   // the line, with how it is said: the first speaker's feeling before "says", the delivery after it
   const said = o.turns.map((t, k) => `${t.speaker ? o.tag(t.speaker) : "Someone"}${k === 0 && feel ? `, ${feel},` : ""} says${k === 0 && tone ? ` (${tone})` : ""}: "${oneLine(t.line).replace(/["“”]/g, "'")}"`).join(" ");
   const tail = o.kind === "silent" ? " Nobody speaks." : "";
-  const build = (actionMax: number): string => {
+  const build = (actionMax: number, lead = o.lead): string => {
     const action = actionMax > 0 ? sentence(o.swap(o.visual), actionMax) : "";
-    return oneLine(`${o.lead ? `${o.lead} ` : ""}${head(action)}${action ? ` ${action}.` : ""}${said ? ` ${said}` : ""}${tail}`);
+    return oneLine(`${lead ? `${lead} ` : ""}${head(action)}${action ? ` ${action}.` : ""}${said ? ` ${said}` : ""}${tail}`);
   };
   for (const max of [240, 180, 120, 70, 0]) {
     const w = build(max);
     if (w.length <= SHOT_PROMPT_MAX) return w;
   }
+  // (still too long with no action: the look sentence goes before the line ever does — the place reference stays, the
+  //  picture it names is in every call: PLACE_REF)
+  if (o.lead.includes(PLACE_REF)) { const w = build(0, PLACE_REF); if (w.length <= SHOT_PROMPT_MAX) return w; }
   return build(0).slice(0, SHOT_PROMPT_MAX);
 }
 
@@ -379,7 +382,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         where: d.where,
         onScreen: frame === "wide" && !named.length ? presentHere : named,
         listener,
-        lead: k === 0 ? global : "",
+        lead: k === 0 ? `${global} ${PLACE_REF}` : "",
         sides: frame === "wide" ? sides : null,
         tag, swap,
       });
@@ -401,11 +404,18 @@ export function aspectOfSize(w: number, h: number, fallback: LeanAspect = "9:16"
   return all.reduce((best, x) => (Math.abs(Math.log(x[1] / r)) < Math.abs(Math.log(best[1] / r)) ? x : best))[0];
 }
 
+/** THE PLACE IS A REFERENCE, NOT THE FIRST FRAME (2026-12-06). "Fluent Under Pressure" opened on a drawn place picture whose
+ *  woman was NOT MEI — and Kling 4 holds a first frame as the truth, so MEI was a stranger for the whole scene, whatever her
+ *  element said. Now the place picture goes in as `image_urls` (@Image1): Kling takes the room, its furniture and light from
+ *  it, and every face from the elements. Only a part that CARRIES ON a scene (continuedFrom) starts on a frame — the last
+ *  frame of the part before, which Kling itself made with the elements' faces. Said once, in the first shot of every call. */
+export const PLACE_REF = "Set in the place shown in @Image1; its people are only the elements.";
+
 export type LeanElementFiles = { frontalImage: string; referenceImages: string[] };
 /** THE BODY OF ONE CALL, as fal's kling/v4/reference-to-video takes it: the shots (multi_prompt), their total length, the
  *  place picture as the first frame, the stock actors as elements — each one's Kling voice bound when it has one, at most
  *  three — 1080p, the frame. */
-export function leanRequestBody(call: LeanCall, o: { startImage: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine }): Record<string, unknown> {
+export function leanRequestBody(call: LeanCall, o: { /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine }): Record<string, unknown> {
   const engine = o.engine || LEAN_ENGINES.kling4;
   let voices = 0;
   const elements = call.elements.map((p) => {
@@ -420,7 +430,8 @@ export function leanRequestBody(call: LeanCall, o: { startImage: string; filesFo
       ? { multi_prompt: call.multiPrompt.map((s) => ({ prompt: s.prompt, duration: s.duration })) }
       : { prompt: flashPrompt(call) }),
     duration: call.seconds,
-    start_image_url: o.startImage,
+    image_urls: [o.placeImage],
+    ...(o.startImage ? { start_image_url: o.startImage } : {}),
     ...(elements.length ? { elements } : {}),
     resolution: engine.resolution,
     aspect_ratio: o.aspect,
