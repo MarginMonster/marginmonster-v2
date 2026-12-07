@@ -90,15 +90,30 @@ test("who can be made lean: stock actors with element pictures and people the st
   assert.deepEqual(leanCastOf([]), { ok: true, people: [] });
 });
 
-test("a shot's length: a line ≈ its words at 2.6 a second and one more, 2 to 8; a silent shot or an insert 3", () => {
+test("a shot's length: a line ≈ its words at 2.6 a second and one more, 1 to 8; a wordless shot or an insert the writer's secs, else 3", () => {
+  assert.equal(SHOT_MIN_SECONDS, 1);
   assert.equal(shotSeconds([]), 3);
-  assert.equal(shotSeconds(turnsOf("MEI: No.")), 2);
+  assert.equal(shotSeconds(turnsOf("MEI: No.")), 1); // 1 word → 1.4
+  assert.equal(shotSeconds(turnsOf("MEI: No way.")), 2); // 2 words → 1.8
   assert.equal(shotSeconds(turnsOf("MEI: You don't speak a single word of Italian.")), 4); // 8 words → 3.1 + 1
   assert.equal(shotSeconds(turnsOf("VALENTINA: She hasn't said one word to me in all the weeks she's been in this room.")), 7); // 16 → 7.15
   assert.equal(shotSeconds(turnsOf(`JAMAL: ${"word ".repeat(40)}`)), 8, "never past 8");
   assert.deepEqual(turnsOf(""), []);
   assert.deepEqual(turnsOf("(silence)"), []);
   assert.deepEqual(turnsOf("OMAR: Monday. MEI: No."), [{ speaker: "OMAR", line: "Monday." }, { speaker: "MEI", line: "No." }]);
+  // a wordless shot or an insert: the writer's own secs (1–8), none given → 3 — in the calls too
+  assert.deepEqual([wordlessSeconds(4), wordlessSeconds("2"), wordlessSeconds(1), wordlessSeconds(12), wordlessSeconds(undefined), wordlessSeconds(-3)], [4, 2, 1, 8, 3, 3]);
+  const [c] = leanCalls({ scenes: [
+    { visual: "Mei glances at the door.", where: "a hallway", secs: 1 },
+    { visual: "A clock on the wall.", where: "a hallway", beat: "insert", reads: "9:15", secs: 4 },
+    { visual: "Mei waits.", where: "a hallway" },
+    { visual: "Mei nods.", caption: "MEI: No.", where: "a hallway" },
+  ], people: OFFICE, genre: "horror" });
+  assert.deepEqual(c.shots.map((s) => [s.kind, s.seconds]), [["silent", 1], ["insert", 4], ["silent", 3], ["spoken", 1]]);
+  assert.equal(c.seconds, 9);
+  // the eleventh film's script says its opening silent shot is 8 s and its two inserts 4 s each — they are
+  const eleventh = leanCalls({ scenes: ELEVENTH, people: NURSES, genre: "horror" }).flatMap((x) => x.shots);
+  assert.deepEqual([0, 6, 8].map((i) => eleventh.find((s) => s.index === i)!.seconds), [8, 4, 4]);
 });
 
 test("the twelfth film's script: one call per scene, never over 30 s, every shot covered once, each shot short and plain", () => {
@@ -138,9 +153,10 @@ test("speaker tags: each line is `@ElementN says: \"<line>\"` — N the speaker'
       const line = t.line.replace(/["“”]/g, "'").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const m = new RegExp(`@Element${n}(?:, [^"]+?,)? says(?: to @Element(\\d+))?(?: \\([^)"]+\\))?: "${line}"`).exec(s.prompt);
       assert.ok(m, s.prompt);
-      // (said TO the other one of the two — never to the speaker; to nobody only when the shot has the speaker ALONE)
+      // (said TO the other one of the two — never to the speaker; to nobody only when the shot has the speaker ALONE, or the
+      //  call has nobody else: the eleventh's JAMAL line, split off into a 6 s part of its own, names only him)
       const src = script[s.index];
-      if (/\balone\b/i.test(String(src.visual || ""))) assert.equal(m![1], undefined, s.prompt);
+      if (/\balone\b/i.test(String(src.visual || "")) || c.elements.length === 1) assert.equal(m![1], undefined, s.prompt);
       else assert.ok(m![1] && Number(m![1]) !== n, s.prompt);
       // a name in the words is its tag; no name is left untagged
       for (const e of c.elements) assert.ok(!new RegExp(`\\b${e.name}\\b`, "i").test(s.prompt.replace(/"[^"]*"/g, "")), `${e.name} left as a name in: ${s.prompt}`);
@@ -341,7 +357,8 @@ test("a shot with no feeling of its own is told none — the engine never invent
   const calls = leanCalls({ scenes: ELEVENTH, people: NURSES, genre: "horror" });
   for (const c of calls) for (const s of c.shots) {
     const src = ELEVENTH[s.index];
-    if (!src.feel && !src.tone && s.kind === "spoken") assert.match(s.prompt, /@Element\d says to @Element\d: "/, s.prompt);
+    // (a call of one person — the eleventh's split-off JAMAL part — says its line to nobody)
+    if (!src.feel && !src.tone && s.kind === "spoken") assert.match(s.prompt, c.elements.length === 1 ? /@Element1 says: "/ : /@Element\d says to @Element\d: "/, s.prompt);
   }
   // a silent shot with no feel of its own: its people, and nothing said of how they feel
   const twelfth = leanCalls({ scenes: TWELFTH, people: NURSES, genre: "horror" });
@@ -518,8 +535,9 @@ test("8. the film's last line lands on a face: a silent 2 s close-up of the one 
   assert.deepEqual({ kind: r.kind, frame: r.frame, seconds: r.seconds, index: r.index, turns: r.turns }, { kind: "silent", frame: "close-up", seconds: 2, index: 1, turns: [] });
   // (said by OMAR — @Element2 — so MEI, @Element1, reacts)
   assert.equal(r.prompt, "In @Image1. Close-up of @Element1, taking in what was just said, reacting without a word. Nobody speaks.");
-  assert.equal(c.seconds, 2 + 4 + 2);
-  assert.deepEqual(c.multiPrompt.map((s) => s.duration), [2, 4, 2]);
+  // ("Morning." is one word: 1 s)
+  assert.equal(c.seconds, 1 + 4 + 2);
+  assert.deepEqual(c.multiPrompt.map((s) => s.duration), [1, 4, 2]);
   assert.equal(c.multiPrompt[2].prompt, r.prompt);
   // horror: none
   assert.equal(leanCalls({ scenes: scene, people: OFFICE, genre: "horror" })[0].shots.length, 2);
@@ -574,10 +592,8 @@ test("too long: the genre's look goes first, then the realism words shrink to LE
   }
 });
 
-test("KNOWN ENGINE BUG — the camera sentence is dropped while the action could still be cut to make room for it", () => {
-  // (lean-scenes.ts shotWords tries every lead — PLACE_REF alone included — at each action length before cutting the action,
-  //  so a 30-word line keeps a 240-character action and loses "Nobody looks into the camera". Cutting the action to 180 fits
-  //  LEAN_REALISM_SHORT easily: the bare PLACE_REF should only come once the action is down to nothing)
+test("the camera sentence is kept while the action can still be cut to make room for it", () => {
+  // (the bare PLACE_REF lead only once the action is down to nothing — a 30-word line cuts its action, keeps the camera words)
   const p30 = firstShot(30);
   assert.ok(p30.includes(CAMERA), p30);
 });
@@ -609,9 +625,8 @@ test("listener per shot: the other person THIS shot names wins; else the call's 
   assert.match(room, /@Element1, unsettled, fighting panic, no smile, says \(shaky, trying to stay calm\): "The bed's empty/);
 });
 
-test("KNOWN ENGINE BUG — an \"over\" beat on a shot whose speaker is alone draws an over-the-shoulder with nobody's shoulder", () => {
-  // (lean-scenes.ts leanCalls falls back to a close-up only when the CALL has nobody else (others.length); the listener is now
-  //  per shot and "" when the visual says "alone", so the head reads "Over-the-shoulder shot: 's shoulder and the back of…")
+test("an \"over\" beat on a shot whose speaker is alone falls back to a close-up — never an over-the-shoulder with nobody's shoulder", () => {
+  // (the fallback follows THIS shot's listener: "" when the visual says "alone")
   const [c] = leanCalls({ scenes: two([{ visual: "Mei pours coffee.", caption: "MEI: Morning." }, { visual: "Omar stands alone by the sink.", caption: "OMAR: Barely.", beat: "over" }]), people: OFFICE, genre: "horror" });
   assert.ok(!c.shots[1].prompt.includes("shot: 's shoulder"), c.shots[1].prompt);
   assert.equal(c.shots[1].frame, "close-up", c.shots[1].prompt);
@@ -634,4 +649,81 @@ test("the writer's STAGING is told in every shot of a call — names as their ta
   assert.match(p[2], /^In @Image1: @Element\d and @Element\d side by side at his desk\./);
   assert.ok(p[3].startsWith("In @Image1. "), "no staging written: as before");
   assert.ok(p.every((x) => x.length <= 512));
+});
+
+/* ---- THE LENGTH (2026-12-06 — the owner: "FIX THE LENGTH FIRST"; "REMEMBER we need to meter by second not by shots, the
+ * writers job is to work the scenes and shots around what the model will deliver"; "some scenes will only be 1 second, some
+ * will be several") ---- */
+import { LEAN_SHOT_SECONDS, OLD_SHOT_SECONDS, leanShotCount, leanTargetSeconds, stretchToLength, wordlessSeconds, SHOT_MIN_SECONDS } from "../app/lib/lean-scenes.ts";
+
+test("seconds, not shots: 52 s asked is 12 lean shots (not 9), and held to ~52 s", () => {
+  assert.equal(OLD_SHOT_SECONDS, 5.8);
+  assert.equal(LEAN_SHOT_SECONDS, 4.5);
+  assert.equal(leanShotCount(9), 12);
+  assert.equal(leanTargetSeconds(12), 54);
+  assert.equal(leanShotCount(0), 1);
+});
+
+test("stretchToLength: short films stretched evenly to the seconds asked — never an insert, never past 8 s, never shortened", () => {
+  const secs = [3, 2, 4, 3, 2];
+  const ins = [false, true, false, false, false];
+  const out = stretchToLength(secs, ins, 24);
+  assert.equal(out[1], 2, "an insert keeps its length");
+  assert.ok(out.every((s) => s <= 8));
+  const total = out.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(total - 24) <= 2, `${total} ≈ 24`);
+  assert.deepEqual(stretchToLength(secs, ins, 10), secs, "never shortened");
+  assert.deepEqual(stretchToLength(secs, ins, undefined), secs, "no seconds asked: as written");
+  // every shot already at 8: the most the model gives — no further
+  assert.deepEqual(stretchToLength([8, 8], [false, false], 40), [8, 8]);
+});
+
+test("a wordless shot is as long as the writer says — 1 second for a glance, several for a held beat; none said: 3", () => {
+  assert.equal(SHOT_MIN_SECONDS, 1);
+  assert.equal(wordlessSeconds(1), 1);
+  assert.equal(wordlessSeconds(6), 6);
+  assert.equal(wordlessSeconds(20), 8);
+  assert.equal(wordlessSeconds(undefined), 3);
+  assert.equal(wordlessSeconds("x"), 3);
+  const [c] = leanCalls({ scenes: [{ visual: "Omar reads.", caption: "OMAR: Buongiorno.", where: "an office" }, { visual: "Mei glances up.", where: "an office", secs: 1 }, { visual: "Omar freezes.", where: "an office", secs: 4 }], people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }] });
+  assert.deepEqual(c.shots.slice(1, 3).map((s) => s.seconds), [1, 4]);
+});
+
+test("the engine holds a film to the seconds asked: a script of short lines comes out the length asked", () => {
+  const where = "a kitchen";
+  const scenes: LeanScriptShot[] = Array.from({ length: 12 }, (_, i) => ({ visual: i % 2 ? "Mei looks up." : "Omar shrugs.", caption: i % 2 ? "MEI: Seriously?" : "OMAR: Yeah.", where }));
+  const short = leanCalls({ scenes, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "drama" });
+  const held = leanCalls({ scenes, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "drama", targetSeconds: 52 });
+  const sum = (cs: typeof short) => cs.reduce((n, c) => n + c.seconds, 0);
+  assert.ok(sum(short) < 40, `as written: ${sum(short)} s`);
+  assert.ok(sum(held) >= 50 && sum(held) <= 56, `held to the seconds asked: ${sum(held)} s`);
+  assert.ok(held.every((c) => c.seconds <= 30));
+});
+
+/* ---- a long scene split EVENLY, every part with its whole scene's people; a fraction of a second is the shortest shot
+ * (the test review, 2026-12-06) ---- */
+import { evenParts } from "../app/lib/lean-scenes.ts";
+
+test("evenParts: the fewest parts within the cap, cut near the average — never a lone tail", () => {
+  { const secs = [8, 4, 4, 4, 4, 5, 6]; const parts = evenParts(secs, 30); const len = parts.map((p) => p.reduce((a, i) => a + secs[i], 0));
+    assert.equal(parts.length, 2); assert.ok(Math.abs(len[0] - len[1]) <= 8, `35 s → ${len.join(" + ")}, never 29 + 6`); }
+  assert.deepEqual(evenParts([5, 5, 5], 30), [[0, 1, 2]]);
+  for (const secs of [[8, 8, 8, 8, 8, 8, 8, 8], [3, 3, 8, 8, 8, 8, 2, 2, 7], [1, 1, 1, 30]]) {
+    const parts = evenParts(secs, 30);
+    assert.ok(parts.every((p) => p.reduce((a, i) => a + secs[i], 0) <= 30 || p.length === 1), JSON.stringify(parts));
+    assert.deepEqual(parts.flat(), secs.map((_, i) => i), "every shot once, in order");
+  }
+  assert.equal(wordlessSeconds(0.4), 1, "a fraction is the shortest shot, not the default");
+});
+
+test("a part cut from a longer scene has the WHOLE scene's people as elements", () => {
+  const where = "a ward at night";
+  const scenes: LeanScriptShot[] = [
+    ...Array.from({ length: 5 }, () => ({ visual: "Valentina checks the chart.", caption: `VALENTINA: ${"We should check the corridor again before the rounds start. ".trim()}`, where })),
+    { visual: "Jamal looks at the clock.", caption: "JAMAL: Almost half past, rounds are due.", where },
+    { visual: "Jamal waits.", caption: "JAMAL: Ready when you are, honestly, take your time with it.", where },
+  ];
+  const calls = leanCalls({ scenes, people: [{ name: "VALENTINA", id: "valentina" }, { name: "JAMAL", id: "tunde" }] });
+  assert.ok(calls.length >= 2, `${calls.length} calls`);
+  assert.ok(calls.every((c) => c.elements.length === 2), calls.map((c) => c.elements.map((e) => e.name).join("+")).join(" | "));
 });

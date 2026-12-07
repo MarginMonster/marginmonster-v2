@@ -69,8 +69,36 @@ export const LEAN_ENGINES: Readonly<Record<LeanEngineKey, LeanEngine>> = {
 export const leanEngineOf = (key: unknown): LeanEngine | null => (key === "kling4" || key === "kling4flash" ? LEAN_ENGINES[key] : null);
 export const CALL_MAX_SECONDS = 30;
 export const CALL_MIN_SECONDS = 3;
-export const SHOT_MIN_SECONDS = 2;
+// (1 s, not 2: "some scenes will only be 1 second, some will be several" — the owner, 2026-12-06; Kling 4 takes shots of 1–30 s)
+export const SHOT_MIN_SECONDS = 1;
 export const SHOT_MAX_SECONDS = 8;
+/** THE LENGTH (2026-12-06 — the owner: "FIX THE LENGTH FIRST"). The page counts a film in shots of the old engine's pace
+ *  (film-length.ts → SHOT_SECONDS.acted, 5.8 s); a lean shot runs as long as its line — measured 4.2–4.8 s on the first four
+ *  lean films. So a lean film's WRITER is asked for leanShotCount shots (52 s asked → 12, not 9), and the engine stretches
+ *  the shots to the length asked when they still add up short (stretchToLength). */
+export const LEAN_SHOT_SECONDS = 4.5;
+export const OLD_SHOT_SECONDS = 5.8;
+/** The shots a lean film's writer is asked for, for the page's count of `asked` shots at the old pace. */
+export const leanShotCount = (asked: number): number => Math.max(1, Math.round((Math.max(0, Number(asked) || 0) * OLD_SHOT_SECONDS) / LEAN_SHOT_SECONDS));
+/** The length a lean film is held to: its script's shots at the lean pace (= what the page asked, once leanShotCount wrote it). */
+export const leanTargetSeconds = (shots: number): number => Math.round(Math.max(0, shots) * LEAN_SHOT_SECONDS);
+/** Shot lengths stretched EVENLY toward `target` when they add up short (by more than 5 %): inserts keep theirs, none past
+ *  SHOT_MAX_SECONDS, whole seconds. Never shortened; no target: as they were. */
+export function stretchToLength(secs: ReadonlyArray<number>, insert: ReadonlyArray<boolean>, target?: number): number[] {
+  const out = secs.map((s) => Math.max(0, Number(s) || 0));
+  const total = out.reduce((a, b) => a + b, 0);
+  if (!(Number(target) > 0) || total >= Number(target) * 0.95) return out;
+  for (let round = 0; round < 6; round++) {
+    const now = out.reduce((a, b) => a + b, 0);
+    const short = Number(target) - now;
+    const open = out.map((s, i) => (!insert[i] && s < SHOT_MAX_SECONDS ? i : -1)).filter((i) => i >= 0);
+    if (short < 1 || !open.length) break;
+    const each = short / open.length;
+    for (const i of open) out[i] = Math.min(SHOT_MAX_SECONDS, out[i] + each);
+  }
+  return out.map((s, i) => (insert[i] ? s : Math.min(SHOT_MAX_SECONDS, Math.round(s))));
+}
+
 /** The silent reaction close-up after a film's last spoken line (leanCalls — the last line lands on a face). */
 export const REACTION_SECONDS = 2;
 export const SHOT_PROMPT_MAX = 512;
@@ -140,7 +168,7 @@ export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined): 
 /* ---- the script, read ------------------------------------------------------------------------------------------------ */
 
 /** A shot of the film's script, as the writer gives it (film-engine.server.ts → FilmScene; the fixtures' shape). */
-export type LeanScriptShot = { visual?: string | null; caption?: string | null; where?: string | null; /** where its people are (natural-lines.ts → STAGING_FIELD) */ staging?: string | null; beat?: string | null; tone?: string | null; feel?: string | null; thing?: string | null; reads?: string | null; solo?: unknown };
+export type LeanScriptShot = { /** a wordless shot's or an insert's length, as the writer gave it */ secs?: unknown; visual?: string | null; caption?: string | null; where?: string | null; /** where its people are (natural-lines.ts → STAGING_FIELD) */ staging?: string | null; beat?: string | null; tone?: string | null; feel?: string | null; thing?: string | null; reads?: string | null; solo?: unknown };
 export type LeanTurn = { speaker: string; line: string };
 /** The spoken turns of a caption ("NAME: line", more than one when the writer ran two together) — the engine's own speaker
  *  label (film-seeds.ts → SPEAKER_LABEL, the same as film-dialogue.server.ts → splitExchange). [] when nobody speaks. */
@@ -164,6 +192,34 @@ export function shotSeconds(turns: ReadonlyArray<LeanTurn>): number {
   if (!turns.length) return SILENT_SECONDS;
   const words = turns.reduce((n, t) => n + wordsIn(t.line), 0);
   return Math.max(SHOT_MIN_SECONDS, Math.min(SHOT_MAX_SECONDS, Math.round(words / WORDS_PER_SECOND + 1)));
+}
+
+/** A wordless shot's or an insert's length: the writer's own `secs` when it gave one (a one-second glance, a held beat),
+ *  SHOT_MIN_SECONDS–SHOT_MAX_SECONDS; none: SILENT_SECONDS. */
+export function wordlessSeconds(secs: unknown): number {
+  const n = Number(secs);
+  // (a fraction is still a length the writer gave — 0.4 s is the shortest shot, never the 3 s default: the test review)
+  return Number.isFinite(n) && n > 0 ? Math.max(SHOT_MIN_SECONDS, Math.min(SHOT_MAX_SECONDS, Math.round(n))) : SILENT_SECONDS;
+}
+
+/** A SCENE LONGER THAN ONE CALL, SPLIT EVENLY (the test review, 2026-12-06: the greedy split cut a 35 s scene into 29 s and a
+ *  lone 6 s part of one line). The fewest parts that each fit `cap`, cut so each is as near the average as the shots allow. */
+export function evenParts(secs: ReadonlyArray<number>, cap: number): number[][] {
+  const total = secs.reduce((a, b) => a + b, 0);
+  const k = Math.max(1, Math.ceil(total / cap));
+  if (k === 1) return [secs.map((_, i) => i)];
+  const goal = total / k;
+  const parts: number[][] = [[]];
+  let run = 0;
+  secs.forEach((s, i) => {
+    const cur = parts[parts.length - 1];
+    const left = k - parts.length;
+    // (start the next part when this one has reached the average — or must, to stay within the cap)
+    if (cur.length && left > 0 && (run + s > cap || run + s / 2 > goal)) { parts.push([i]); run = s; return; }
+    if (cur.length && run + s > cap) { parts.push([i]); run = s; return; }
+    cur.push(i); run += s;
+  });
+  return parts;
 }
 
 /* ---- the words a call is told -------------------------------------------------------------------------------------- */
@@ -357,7 +413,7 @@ function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTur
 /** THE CALLS FOR A FILM: each scene (a run of shots in one place) one call, split where its shots pass the engine's longest
  *  call (Kling 4: 30 seconds; Flash: 20). `present`: who the place's picture shows, by place key (the board's two, or its
  *  one) — handed over as elements with the people its shots name; `sides`: which of the two the picture has on the left. */
-export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number }): LeanCall[] {
+export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; /** the length asked, in seconds (stretchToLength) */ targetSeconds?: number; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number }): LeanCall[] {
   const scenes = o.scenes || [];
   const wheres = enginePlaceWheres(scenes, o.topic);
   const keys = wheres.map(placeKeyOf);
@@ -369,13 +425,21 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   type Draft = { placeKey: string; where: string; scene: number; part: number; idx: number[]; secs: number[] };
   const drafts: Draft[] = [];
   let scene = -1;
-  for (let i = 0; i < scenes.length; i++) {
-    const secs = shotSeconds(scenes[i]?.beat === "insert" ? [] : turnsOf(scenes[i]?.caption));
-    const prev = drafts[drafts.length - 1];
-    const samePlace = i > 0 && keys[i] === keys[i - 1];
-    if (!samePlace) scene++;
-    if (prev && samePlace && prev.secs.reduce((a, b) => a + b, 0) + secs <= CALL_MAX) { prev.idx.push(i); prev.secs.push(secs); continue; }
-    drafts.push({ placeKey: keys[i], where: wheres[i], scene, part: prev && samePlace ? prev.part + 1 : 0, idx: [i], secs: [secs] });
+  // (THE LENGTH ASKED — the owner, 2026-12-06: "FIX THE LENGTH FIRST". A shot runs as long as its line, and lean films came out
+  //  a quarter short: 38–45 s for 52 asked. With `targetSeconds` the shots are stretched EVENLY to it — never an insert, never
+  //  past SHOT_MAX_SECONDS — before the calls are cut: stretchToLength)
+  const shotSecs = stretchToLength(scenes.map((s) => { const t = s?.beat === "insert" ? [] : turnsOf(s?.caption); return t.length ? shotSeconds(t) : wordlessSeconds(s?.secs); }), scenes.map((s) => s?.beat === "insert"), o.targetSeconds);
+  // (a scene = a run of shots in one place; one longer than a call is cut into EVEN parts — evenParts)
+  for (let i = 0; i < scenes.length; ) {
+    let j = i + 1;
+    while (j < scenes.length && keys[j] === keys[i]) j++;
+    scene++;
+    const run = Array.from({ length: j - i }, (_, k) => i + k);
+    evenParts(run.map((x) => shotSecs[x]), CALL_MAX).forEach((part, p) => {
+      const idx = part.map((k) => run[k]);
+      drafts.push({ placeKey: keys[i], where: wheres[i], scene, part: p, idx, secs: idx.map((x) => shotSecs[x]) });
+    });
+    i = j;
   }
 
   // 2) each call's people and words
@@ -387,6 +451,10 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     const texts = shots.flatMap((s, k) => [...turnsAt[k].map((t) => `${t.speaker}:`), String(s.visual || "")]);
     const seen: LeanPerson[] = [];
     for (const p of namedIn(texts, o.people)) if (!seen.includes(p)) seen.push(p);
+    // (…and everybody of its whole SCENE — a part cut from a longer scene is the same people in the same place: VALENTINA was
+    //  left out of the part that held only JAMAL's line — the test review, 2026-12-06)
+    const sceneTexts = drafts.filter((x) => x.scene === d.scene && x !== d).flatMap((x) => x.idx.map((i) => scenes[i] || {})).flatMap((s) => [...(s.beat === "insert" ? [] : turnsOf(s.caption)).map((t) => `${t.speaker}:`), String(s.visual || "")]);
+    for (const p of namedIn(sceneTexts, o.people)) if (!seen.includes(p)) seen.push(p);
     for (const n of o.present?.[d.placeKey] || []) { const p = byTok(n); if (p && !seen.includes(p)) seen.push(p); }
     const speakers = new Set(turnsAt.flat().map((t) => nameToken(t.speaker)).filter(Boolean));
     // (more than 7 of ours: whoever SPEAKS is kept first — in the order they come — then the rest as they come)

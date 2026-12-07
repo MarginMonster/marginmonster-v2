@@ -78,6 +78,21 @@ export const ONE_ACTION = "ONE THING PER SPOKEN SHOT — a VISUAL with a line is
  *  is told it (lean-scenes.ts → leanCalls). */
 export const STAGING_FIELD = "• STAGING — where the people of this shot are, in a few plain words, to each other and to the room (\"MEI and OMAR side by side at his desk, the CLIENT across the table from them\"). Every shot has one. While the place is the same and nobody has moved, it is the SAME words, letter for letter; it changes only in the shot where somebody moves, and says where they are now.";
 
+/** THE FILM IS METERED IN SECONDS (2026-12-06 — the owner: "REMEMBER we need to meter by second not by shots, the writers job
+ *  is to work the scenes and shots around what the model will deliver"). On the lean engine a shot runs as long as its line
+ *  (lean-scenes.ts → shotSeconds: words ÷ 2.6 + 1, 2–8 s; a wordless shot 3, an insert its own), so the writer is told the
+ *  SECONDS and how the model spends them, and plans the shots to add up to them. The engine then holds the film to the same
+ *  seconds (the treatment's `targetSeconds` → stretchToLength). */
+export function secondsBudget(seconds: number): string {
+  const s = Math.max(1, Math.round(Number(seconds) || 0));
+  return `THE LENGTH IS ${s} SECONDS — the film is metered in seconds, not shots. The video model gives each shot about as long as its line takes to say (about 2.6 words a second) plus one second, and never more than 8 seconds to any shot. A wordless shot is as long as the moment needs — 1 second for a glance or a cut-in, several for a held beat — given in its SECS. Plan the scenes and shots so they ADD UP to about ${s} seconds — the story comes full circle inside them, never short of them and never past them.`;
+}
+
+/** WHO THE WRITER IS (2026-12-06 — the owner: "writer needs to believe its an artistic director genius"). The first words of
+ *  every English story film's brief, acted or told — and with "accurate stories without ai slop" beside it, the genius is
+ *  faithful: it makes the idea it is given great, never a different idea. */
+export const DIRECTOR_GENIUS = "You are a genius artistic director and screenwriter — the kind whose short films people stop scrolling for, watch twice and share. You think in pictures, timing and truth: every shot earns its seconds, every line sounds like a real person, every moment is real enough to believe and staged like a great film, and the story lands its turn and comes full circle inside the time you are given. You make THE IDEA YOU ARE GIVEN brilliant — faithful to it, never swapping it for another — and you never settle for the generic.";
+
 /** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
  *  (dialogue-fit.ts) still cuts a line that runs too long. */
 export const FREE_LINES =

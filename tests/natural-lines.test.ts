@@ -141,3 +141,26 @@ test("the seating field is asked of a film the lean engine makes — and the wri
   assert.ok(src.includes("(freeLines ? `${STAGING_FIELD}\\n` : \"\") +"));
   assert.ok(src.includes('staging: { type: "string" }'));
 });
+
+test("the writer is told the SECONDS and how the model spends them — on a lean film; the seconds ride on the script", async () => {
+  const { secondsBudget } = await import("../app/lib/natural-lines.ts");
+  const b = secondsBudget(52);
+  assert.match(b, /^THE LENGTH IS 52 SECONDS — the film is metered in seconds, not shots\./);
+  assert.match(b, /1 second for a glance or a cut-in, several for a held beat/);
+  assert.match(b, /never more than 8 seconds to any shot/);
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("(freeLines && Number(opts.targetSeconds) > 0 ? `${secondsBudget(Number(opts.targetSeconds))}\\n` : \"\") +"));
+  assert.ok(src.includes("...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {})"));
+  const route = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
+  assert.ok(route.includes("targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS)") && route.includes("clampScenes(leanShotCount(scenes))"));
+});
+
+test("the writer believes it is a genius artistic director — faithful to the idea; the first words of every English story film", async () => {
+  const { DIRECTOR_GENIUS } = await import("../app/lib/natural-lines.ts");
+  assert.match(DIRECTOR_GENIUS, /^You are a genius artistic director and screenwriter/);
+  assert.match(DIRECTOR_GENIUS, /faithful to it, never swapping it for another/);
+  assert.match(DIRECTOR_GENIUS, /comes full circle inside the time you are given/);
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  const at = src.indexOf("(talkEnglish && storyFormat && !tmpl.lipSyncSinger ? `${DIRECTOR_GENIUS}");
+  assert.ok(at > 0 && at < src.indexOf("`Write ${brief}.\\n` +"), "before 'Write …'");
+});

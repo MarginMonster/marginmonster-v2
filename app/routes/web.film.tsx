@@ -21,6 +21,7 @@ import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
+import { OLD_SHOT_SECONDS, leanShotCount } from "../lib/lean-scenes";
 import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
@@ -802,14 +803,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     try {
       // (a film the lean engine will make is written in lines of any natural length — natural-lines.ts)
       const freeLines = freeLinesFor({ admin: isAdminEmail(account.email), acted: !!tmpl.dialogue && !narrated && !tmpl.drawn && !tmpl.cartoon && !tmpl.lipSyncSinger });
-      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, sceneCount: scenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      // (a lean film is written in shots of ITS pace, so it runs the length asked — lean-scenes.ts → leanShotCount: 52 s is 12 shots, not 9)
+      const writeScenes = freeLines && storyLength ? clampScenes(leanShotCount(scenes)) : scenes;
+      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines && storyLength ? { targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
       // the live site (2026-11-21) and the very same request then succeeded twelve times running.
       // (Not for a script written in PARTS — a long film is a plan and up to ten answers, film-length.ts →
       //  scriptParts, each already asked again on its own; asked again whole it is all of them twice over, a wait
       //  of minutes doubled, since the Length slider reaches five minutes, 2026-11-25.)
-      const inParts = storyLength && scriptParts(narrated ? "narrated" : "acted", scenes).length > 1;
+      const inParts = storyLength && scriptParts(narrated ? "narrated" : "acted", writeScenes).length > 1;
       try { treatment = await previewFilmTreatment(args); }
       catch (first) {
         if (inParts) throw first;

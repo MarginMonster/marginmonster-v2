@@ -323,3 +323,23 @@ test("a writer-cast person is drawn ONCE, handed to Kling as an element (their p
   assert.ok((none.asked[0].body.elements as unknown[]).length === 2);
   assert.ok(none.logs.some((l) => /THE CLIENT: no face/.test(l)));
 });
+
+test("the length asked reaches the calls: treatment.targetSeconds stretches the shots (never an insert, never past 8 s), each call still within 30 s", async () => {
+  const durations = async (targetSeconds?: number) => {
+    const s = stand({ admin: true });
+    await leanFilm(film({ treatment: { title: "The Pillow's Secret", scenes: TWELFTH, cast: ["VALENTINA, a nurse", "JAMAL, a nurse"], ...(targetSeconds ? { targetSeconds } : {}) } }), s.deps);
+    return s.asked.map((a) => ({ total: Number(a.body.duration), shots: (a.body.multi_prompt as Array<{ duration: number }>).map((x) => x.duration) }));
+  };
+  // no length given: the script's 13 shots at the lean pace (59 s) — the twelfth already runs 69 s, so as written
+  const plain = await durations();
+  assert.equal(plain.reduce((n, c) => n + c.total, 0), 69);
+  // 120 s asked: every shot but the two inserts goes to 8 s (11 × 8 + 2 × 3 = 94), split into calls of ≤ 30 s
+  const long = await durations(120);
+  assert.equal(long.reduce((n, c) => n + c.total, 0), 94);
+  for (const c of long) {
+    assert.ok(c.total <= 30, String(c.total));
+    assert.equal(c.shots.reduce((a, b) => a + b, 0), c.total);
+    assert.ok(c.shots.every((d) => d === 8 || d === 3), c.shots.join(","));
+  }
+  assert.equal(long.flatMap((c) => c.shots).filter((d) => d === 3).length, 2, "the two inserts keep their 3 s");
+});

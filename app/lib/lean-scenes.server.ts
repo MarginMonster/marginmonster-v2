@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
@@ -50,7 +50,7 @@ export type LeanFilmIn = {
   section?: string;
   topic?: string;
   template: { key: string; name: string; sceneHint?: string };
-  treatment: { title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string };
+  treatment: { title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string; /** the length asked (natural-lines.ts → secondsBudget) */ targetSeconds?: number };
   /** the film's cast as the engine settled it (castActors), each with ownVoice: a voice the maker chose */
   cast: ReadonlyArray<NonNullable<LeanCastIn> & { voiceId?: string | null; look?: string | null }>;
   /** the cast as the maker posted it — billed on the poster */
@@ -187,7 +187,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     else deps.log(`[lean] ${f.name}: no face — spoken for by name`);
   }
   const people: LeanPerson[] = [...cast.people, ...figures.filter((f) => faces[f.id]).map((f) => ({ name: f.name, id: f.id, face: faces[f.id] }))];
-  const calls = leanCalls({ scenes, people, genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
+  // (held to the length asked — its script's shots at the lean pace: lean-scenes.ts → leanTargetSeconds, stretchToLength)
+  const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
   if (!calls.length) return null;
   deps.log(`[lean] ${engine.name} — ${calls.length} call(s), ${leanSeconds(calls)} s, ≈ $${leanCost(calls, engine.perSecond).toFixed(2)}: ${calls.map((c) => `scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} ${c.seconds}s (${c.shots.length} shots)`).join(" · ")}`);
   const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls }, ...(Object.keys(faces).length ? { faces } : {}) };

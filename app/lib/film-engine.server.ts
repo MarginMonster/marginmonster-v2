@@ -45,7 +45,7 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, ONE_ACTION, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, talkLikePeople } from "./natural-lines";
+import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, DIRECTOR_GENIUS, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, ONE_ACTION, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -483,6 +483,8 @@ export interface FilmTreatment {
    *  (dialogue-fit.ts): the spoken words of each long line as written, what each came to, and what went
    *  wrong if anything did. */
   lineFit?: { was: number[]; now: number[]; note?: string };
+  /** a lean film's length asked, in seconds (natural-lines.ts → secondsBudget; lean-scenes.ts → stretchToLength) */
+  targetSeconds?: number;
   /** An ACTED film's lines by somebody who is not on screen (dialogue-cast.ts): how many there were, how
    *  many were rewritten for one of the two who are, and what went wrong if anything did. */
   castFit?: { unseen: number; fixed: number; note?: string };
@@ -519,7 +521,7 @@ const TREATMENT_SCHEMA = {
       type: "array",
       items: {
         type: "object",
-        properties: { visual: { type: "string" }, caption: { type: "string" }, where: { type: "string" }, staging: { type: "string" }, place: { type: "string" }, shot: { type: "string" }, tone: { type: "string" }, singer: { type: "string" }, move: { type: "string" } },
+        properties: { visual: { type: "string" }, caption: { type: "string" }, where: { type: "string" }, place: { type: "string" }, shot: { type: "string" }, tone: { type: "string" }, singer: { type: "string" }, move: { type: "string" }, staging: { type: "string" } },
         required: ["visual"],
       },
     },
@@ -672,6 +674,9 @@ export async function previewFilmTreatment(opts: {
   /** the film will be made on the lean engine (natural-lines.ts → freeLinesFor): its lines are any natural length
    *  (FREE_LINES in the place of the 15-18 word window) and none is sent back to be made longer */
   freeLines?: boolean;
+  /** (with freeLines) the length asked, in seconds — the writer plans its shots to add up to it (natural-lines.ts →
+   *  secondsBudget), and it rides on the script to the lean engine (stretchToLength) */
+  targetSeconds?: number;
 }): Promise<FilmTreatment> {
   const tmpl = filmTemplate(opts.template, opts.topic);
   const narrated = opts.mode === "narrated" && !tmpl.lipSyncSinger && !tmpl.sung;
@@ -1047,6 +1052,8 @@ export async function previewFilmTreatment(opts: {
     ? `\nWrite it as a SHORT FILM SCENE with CHARACTER DIALOGUE. Return EXACTLY ${scenes} consecutive SHOTS. Each shot has FOUR fields:\n` +
       `• VISUAL — ${happensBrief(actIdeas)}\n` +
       `• CAPTION — formatted EXACTLY as "NAME: what they say", ONE speaker per shot. ${freeLines ? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words (~7-9 seconds of speech). This is a HARD window — NEVER a short one-liner (a line that doesn't fill the shot leaves dead air, which makes the AI voice stall or repeat words), and NEVER more than 18 words, because a longer line overruns the 10-second clip and gets cut off at the end. Count the words and stay inside 15-18."} The speaker ALTERNATES shot to shot, building a real back-and-forth with a clear turn at the end; use the cast's names, and make each line a genuine REPLY to the one before it (never a non-sequitur). ONLY the two people in the shot ever speak: the NAME before the colon is always one of their two names, the same single word every time. Anyone else the story needs — a shopkeeper, a parent, a stranger — is talked ABOUT or stands silent in the background, and is never heard; when what they say or do matters, one of the two reports it (\"He says he can't thank us enough!\"). ${tmpl.key === "horror" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}\n` +
+      // (THE FILM IS METERED IN SECONDS — natural-lines.ts → secondsBudget: "meter by second not by shots", the owner, 2026-12-06)
+      (freeLines && Number(opts.targetSeconds) > 0 ? `${secondsBudget(Number(opts.targetSeconds))}\n` : "") +
       `• WHERE — the LOCATION this beat happens in, as a short vivid label (e.g. "${whereEx}"). EVERY shot has one, and while the place stays the same it is the SAME words, letter for letter — other words are read as another place.${lookWords ? ` Every WHERE says this film's light and time of day in its own words — ${lookWords}.` : ""}\n` +
       // (THE SEATING — natural-lines.ts → STAGING_FIELD, on the lean engine only: the owner, "the seating may help")
       (freeLines ? `${STAGING_FIELD}\n` : "") +
@@ -1121,6 +1128,9 @@ export async function previewFilmTreatment(opts: {
       ? `${series ? "WHAT HAPPENS IN THIS EPISODE" : "THEME / what it's about"}: "${topic.slice(0, IDEA_MAX)}". Tell EXACTLY this — stay faithful to what is described and build the story around it; do NOT swap in a different premise or pad it with extra characters, settings or events the user did not ask for.\n${nudged ? startLine(nudged, castChosen.some((c) => !threatNames.includes(c.name)), threatNames.length > 0) : ""}${storyFormat ? `${plainWords ? PREMISE_WINS_PLAIN : PREMISE_WINS}\n` : ""}`
       : series ? `Decide what happens next in this episode.\n` : `Pick a fun, broadly-appealing theme.\n`;
   const prompt =
+    // (WHO THE WRITER IS — natural-lines.ts → DIRECTOR_GENIUS: "writer needs to believe its an artistic director genius", the
+    //  owner, 2026-12-06; every English story film, acted or told — never a song or an ad)
+    (talkEnglish && storyFormat && !tmpl.lipSyncSinger ? `${DIRECTOR_GENIUS}\n` : "") +
     `Write ${brief}.\n` +
     // NEXT EPISODE: the series, the recap (fenced, quoted) and the rules of a next episode (film-series.ts)
     (series ? seriesWriterBrief(series) : "") +
@@ -2277,7 +2287,8 @@ export async function previewFilmTreatment(opts: {
   const figureSaid = !(acted && grammar.restraint && !actedThreat) ? "" : saidFigure ? (noFigure(saidFigure) ? "none" : saidFigure) : inParts ? partsFigure(thirdName, shownInParts) : "";
   if (shownInParts) console.log(`[film] whose figure — the plan named no third entry, but shot ${shownInParts.at + 1}'s VISUAL shows "${shownInParts.who.slice(0, 60)}": NOT "none" — the engine reads the figure off the script, as for a film written in one answer`);
   if (figureSaid) console.log(`[film] whose figure — ${figureSaid === "none" ? "NONE: the idea has nobody to fear, the film ends on what is found" : `the story's own: ${figureSaid}`}`);
-  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
+  return { title: outTitle, scenes: list, ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------
