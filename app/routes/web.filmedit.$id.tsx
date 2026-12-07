@@ -23,7 +23,7 @@ export const meta: MetaFunction = () => [{ title: "Film Editor · EasyMode" }];
 
 type Shot = { n: number; url: string; speaker: string; line: string; hasSeed: boolean };
 type Person = { name: string; id: string; face: string };
-type Scene = { scene: number; idx: number[]; urls: string[]; where: string; people: Person[]; action: string; lines: Array<{ who: string; line: string }>; seconds: number };
+type Scene = { scene: number; idx: number[]; urls: string[]; where: string; people: Person[]; action: string; lines: Array<{ who: string; line: string }>; seconds: number; /** each part's call and the second it starts at in the scene */ parts: Array<{ call: number; at: number }> };
 
 /** Split "NAME: the line" into speaker + line for the shot label. */
 function parseCaption(c: string): { speaker: string; line: string } {
@@ -66,8 +66,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       });
       people.forEach((p) => { if (!cast.has(nameToken(p.name))) cast.set(nameToken(p.name), p); });
       let s = scenes.find((x) => x.scene === c.scene);
-      if (!s) { s = { scene: c.scene, idx: [], urls: [], where: String(c.where || c.place || "").split(/[,;—]/)[0].trim(), people: [], action: "", lines: [], seconds: 0 }; scenes.push(s); }
-      s.idx.push(i); s.urls.push(shots[i].url); s.seconds += Number(c.seconds) || 0;
+      if (!s) { s = { scene: c.scene, idx: [], urls: [], where: String(c.where || c.place || "").split(/[,;—]/)[0].trim(), people: [], action: "", lines: [], seconds: 0, parts: [] }; scenes.push(s); }
+      s.parts.push({ call: i, at: s.seconds }); s.idx.push(i); s.urls.push(shots[i].url); s.seconds += Number(c.seconds) || 0;
       for (const p of people) if (!s.people.some((q) => q.name === p.name)) s.people.push(p);
       for (const sh of c.script || []) {
         if (!s.action && sh.visual) s.action = String(sh.visual).replace(/\s+/g, " ").trim();
@@ -114,7 +114,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (op === "retake") {
     const sc = String(form.get("scene") ?? "");
     if (!/^\d+$/.test(sc)) return json({ ok: false, error: "Pick a scene." });
-    await enqueueJob(shop.id, "REGEN_SHOT", { assetId: params.id || "", shotIndex: -1, recast: { name: "", newId: "", scene: Number(sc) } });
+    await enqueueJob(shop.id, "REGEN_SHOT", { assetId: params.id || "", shotIndex: -1, recast: { name: "", newId: "", scene: Number(sc), ...(/^\d+$/.test(String(form.get("from") ?? "")) ? { fromCall: Number(form.get("from")) } : {}) } });
     return json({ ok: true, queued: true });
   }
   if (op === "undo") {
@@ -197,11 +197,11 @@ function SceneEditor() {
   };
   const inScenes = (name: string) => d.scenes.filter((s) => s.people.some((p) => p.name === name)).length;
   // (a NEW TAKE of one scene — everyone as they are, filmed again; the old cut stays one tap away)
-  const retake = (scene: number) => {
+  const retake = (scene: number, from?: number) => {
     if (busy) return;
     setSwapping({ name: "", to: "", scene });
     job.start();
-    fx.submit({ op: "retake", scene: String(scene) }, { method: "post" });
+    fx.submit({ op: "retake", scene: String(scene), ...(typeof from === "number" ? { from: String(from) } : {}) }, { method: "post" });
   };
 
   return (
@@ -272,6 +272,16 @@ function SceneEditor() {
                   <ol className="fe-lines">
                     {s.lines.map((l, k) => <li key={k}>{l.who && <b>{l.who}</b>}<span>“{l.line}”</span></li>)}
                   </ol>
+                )}
+                {/* (a scene filmed in parts: redo only from where it went wrong — the parts before it are kept, and the new take
+                    starts where they end) */}
+                {s.parts.length > 1 && (
+                  <div className="fe-from" role="group" aria-label={`Redo part of scene ${s.scene + 1}`}>
+                    <span>Redo from</span>
+                    {s.parts.slice(1).map((p) => (
+                      <button type="button" key={p.call} className="fe-retake" disabled={busy} onClick={() => retake(s.scene, p.call)}>↻ {Math.floor(p.at / 60)}:{String(Math.round(p.at % 60)).padStart(2, "0")}</button>
+                    ))}
+                  </div>
                 )}
               </div>
             </article>
@@ -478,6 +488,7 @@ const CSS = `
 .fe-retake{border:1.5px solid var(--fe-line);background:transparent;color:var(--fe-green);border-radius:999px;padding:4px 10px;font:800 11px Poppins,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer;min-height:32px;}
 .fe-retake:hover:not(:disabled){border-color:var(--fe-green);}
 .fe-retake:disabled{opacity:.5;cursor:default;}
+.fe-from{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:11.5px;font-weight:700;color:var(--fe-soft);}
 .fe-action{margin:0;font-size:13px;line-height:1.45;color:var(--fe-soft);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
 .fe-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;}
 .fe-lines li{font-size:13.5px;line-height:1.4;}

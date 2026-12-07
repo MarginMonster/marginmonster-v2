@@ -1109,7 +1109,7 @@ async function runJob(
       if (payload.recast && typeof payload.recast === "object") {
         const rc = payload.recast as { name?: unknown; newId?: unknown; scene?: unknown };
         const { recastFilm } = await import("./film-recast.server");
-        const t = await recastFilm({ assetId: String(payload.assetId || ""), shopId, name: String(rc.name || ""), newId: String(rc.newId || ""), ...(typeof rc.scene === "number" ? { scene: rc.scene } : {}) });
+        const t = await recastFilm({ assetId: String(payload.assetId || ""), shopId, name: String(rc.name || ""), newId: String(rc.newId || ""), ...(typeof rc.scene === "number" ? { scene: rc.scene } : {}), ...(typeof (rc as { fromCall?: unknown }).fromCall === "number" ? { fromCall: (rc as { fromCall: number }).fromCall } : {}) });
         if (!t.ok) throw new Error(`[NO-RETRY] ${t.error || "The swap failed"}`);
         break;
       }
