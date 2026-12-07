@@ -55,7 +55,7 @@ test("a house is a room that is phase one AND dark AND named — today Horror, a
     // the thirteen others (an operator's page) are never one — Caught on Cam runs dark and still is not
     for (const r of rooms.filter((x) => x.key !== "horror")) assert.equal(isHouse(r), false, r.key);
   }
-  assert.equal(roomsOf().length, 14);
+  assert.equal(roomsOf().length, roomsLib.CAM_TUCKED ? 13 : 14);
   assert.equal(isHouse(null), false);
   assert.equal(isHouse(undefined), false);
   // named is not enough: it has to BE phase one and dark

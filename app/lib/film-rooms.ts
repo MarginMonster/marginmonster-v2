@@ -97,6 +97,8 @@ export const DARK_ROOMS: readonly string[] = ["horror", "cam"];
 export const PHASE1_ROOMS: readonly string[] = ["horror"];
 /** The genre room that shows Caught on Cam's cameras as its own ("Only in Horror"). */
 export const CAM_SPECIALS_ROOM = "horror";
+/** Caught on Cam has no room of its own while this is true — it lives inside Horror (CAM_SPECIALS_ROOM). */
+export const CAM_TUCKED = true;
 /** A door's line where the mock-up says it better than the hero's own kick. */
 export const ROOM_LINES: Readonly<Record<string, string>> = { horror: "Scares that stay with you", action: "A chase", cam: "Phone, house & body cams" };
 /** The headings of the second step. */
@@ -152,7 +154,9 @@ export function filmRooms(shelves: ReadonlyArray<HeroShelf>, o: { lyric?: boolea
   const music = [...(sung?.heroes || []).map((h) => optionOf(h)), ...(o.lyric ? [optionOf(LYRIC_HERO)] : [])];
   if (music.length) rooms.push({ key: "music", kind: "music", name: sung?.name || LYRIC_HERO.name, line: sung?.short || LYRIC_HERO.kick, media: music[0].media, only: true, pick: sung?.pick || "Pick one", options: music, cameras: [] });
   // CAUGHT ON CAM: the cameras — links, not heroes (an operator's)
-  if (o.cam) rooms.push({ key: "cam", kind: "cam", name: CAUGHT_ON_CAM.name, line: ROOM_LINES.cam, img: "/landing/ff-cam-house.jpg", only: true, dark: true, pick: ROOM_PICKS.cam, options: [], cameras: cameras() });
+  // (TUCKED INTO HORROR for now — the owner, 2026-12-07: "Caught on cam has a hero card but needs temporarily Tucked into
+  //  horror until we get the layout better": its cameras are Horror's own door, CAM_SPECIALS_ROOM; a link to it opens Horror)
+  if (o.cam && !CAM_TUCKED) rooms.push({ key: "cam", kind: "cam", name: CAUGHT_ON_CAM.name, line: ROOM_LINES.cam, img: "/landing/ff-cam-house.jpg", only: true, dark: true, pick: ROOM_PICKS.cam, options: [], cameras: cameras() });
   const at = (r: FilmRoom) => { const i = ROOM_ORDER.indexOf(r.key); return i < 0 ? ROOM_ORDER.length : i; };
   return rooms.map((r, i) => ({ r, i })).sort((a, b) => at(a.r) - at(b.r) || a.i - b.i).map((x) => x.r);
 }
@@ -160,7 +164,7 @@ export function filmRooms(shelves: ReadonlyArray<HeroShelf>, o: { lyric?: boolea
 /** A room named in a link (?room=…): one of the rooms this page offers, or null. */
 export const roomOf = (rooms: ReadonlyArray<FilmRoom>, key: unknown): FilmRoom | null => {
   const k = String(key ?? "").trim().toLowerCase();
-  return rooms.find((r) => r.key === k) || null;
+  return rooms.find((r) => r.key === k) || (k === "cam" ? camHome(rooms) : null);
 };
 /** A step through a door or back to the lobby: the same page, and of its address only ?room= changed. The page already
  *  holds every room, so nothing it loaded needs loading again (web.film.tsx → shouldRevalidate). */
@@ -176,8 +180,10 @@ export const roomOfHero = (rooms: ReadonlyArray<FilmRoom>, heroId: string | null
  *  acted) are in every genre room — they ring no door and preselect that telling instead (defaultOption). */
 export const roomOfWay = (rooms: ReadonlyArray<FilmRoom>, way: WayKey | null | undefined): FilmRoom | null => {
   const kind: RoomKind | null = way === "anime" ? "anime" : way === "kids" ? "kids" : way === "sung" ? "music" : way === "cam" ? "cam" : null;
-  return kind ? rooms.find((r) => r.kind === kind) || null : null;
+  return kind ? rooms.find((r) => r.kind === kind) || (kind === "cam" ? camHome(rooms) : null) : null;
 };
+/** Where Caught on Cam lives while it is tucked: Horror — only where Horror carries its cameras (an operator's page). */
+const camHome = (rooms: ReadonlyArray<FilmRoom>): FilmRoom | null => (CAM_TUCKED ? rooms.find((r) => r.key === CAM_SPECIALS_ROOM && r.cameras.length > 0) || null : null);
 /** What a room opens with: the telling a link asked for (?way=still|told|acted) where the room has it, else Narrated
  *  Video ("Most popular"), else its first (Action: the Acted Film; an anime's first style; the cartoon; the Music Video). */
 export function defaultOption(room: FilmRoom, way?: WayKey | null): RoomOption | null {

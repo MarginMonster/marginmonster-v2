@@ -145,7 +145,7 @@ test("the specials: always something the app really makes — and never a set pr
       assert.ok(!/ff-cam-house|ff-way-|ff-cam-phone|ff-cam-camcorder/.test(it.still), `${k}/${it.key}: no horror art behind another genre's idea`);
       const g = it.go;
       if (g.kind === "link") {
-        const cam = /^\/web\/found-footage\?camera=(house|bodycam|phone|camcorder)(?:&|$)/.exec(g.href);
+        const cam = /^\/web\/found-footage\?camera=(house|bodycam|phone|camcorder|bare)(?:&|$)/.exec(g.href);
         assert.ok(cam || g.href.startsWith("/web/channels?kind=show"), `${k}: ${g.href}`);
         if (cam) cams.set(cam[1], k);
         // (a set premise — the body cam's vetted traffic stop — is never replaced by handed-over words)
@@ -159,16 +159,24 @@ test("the specials: always something the app really makes — and never a set pr
       if (g.kind === "box" && k === "fantasy") assert.ok(setToday(it.idea), `"${it.idea}" is set today`);
     }
   }
-  // the four cameras, in four genres
-  assert.deepEqual(Object.fromEntries([...cams.entries()].sort()), { bodycam: "thriller", camcorder: "mystery", house: "comedy", phone: "scifi" });
+  // (the owner's specials of 2026-12-07: real-looking clips on every camera — the body cam stays Thriller's alone)
+  assert.equal(cams.get("bodycam"), "thriller");
+  for (const c of ["house", "phone", "camcorder", "bare"]) assert.ok(cams.has(c), c);
   assert.equal(GENRE_HOUSES.thriller.special!.items[0].go.kind, "link");
+  // his words, each a door: knights and the dungeon in Fantasy, the alien world in Sci-fi, thirst traps in Romance, a stage
+  // play in Drama, a comedy show in Comedy, karma in Moral, blasts and storms in Action
+  const has = (k: string, re: RegExp) => GENRE_HOUSES[k].special!.items.some((i) => re.test(i.name));
+  assert.ok(has("fantasy", /knights/i) && has("fantasy", /^Dungeon explorer/) && has("fantasy", /Jousting/));
+  assert.ok(has("scifi", /^Alien world explorer/) && has("scifi", /robot/i));
+  assert.ok(has("romance", /^Thirst trap/) && /nothing explicit/.test(GENRE_HOUSES.romance.special!.note || ""));
+  assert.ok(GENRE_HOUSES.drama.special!.items.every((i) => /Shakespearean verse/.test(i.idea || "")));
+  assert.ok(has("comedy", /^Stand-up/) && has("moral", /karma|thief|queue/i) && has("action", /explosion/) && has("action", /tornado/));
+  assert.ok(/marked as AI-made/.test(GENRE_HOUSES.action.special!.note || ""), "real-looking blasts and disasters say they are AI-made");
+  assert.ok(!GENRE_HOUSES.action.special!.items.some((i) => i.go.kind === "walk"), "the anime duel left Action");
   // the specials switched off: the scene keeps everything but its door
   assert.equal(sceneOf("drama", false)!.special, null);
   assert.equal(sceneOf("drama", true), GENRE_HOUSES.drama);
   assert.equal(sceneOf("horror", true), undefined);
-  // Drama's is told by one of the cast; Moral's is a show starring a stock character, never anyone's own
-  assert.ok(GENRE_HOUSES.drama.special!.items.some((i) => i.go.kind === "teller"));
-  assert.ok(GENRE_HOUSES.moral.special!.items.every((i) => i.go.kind !== "link" || /star=(pip|coco|dot)$/.test(i.go.href)));
 });
 
 test("every word a house says is in the dictionary in all five languages — and a door's line stands on a phone's sign", () => {

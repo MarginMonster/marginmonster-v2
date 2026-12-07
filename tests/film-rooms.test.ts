@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CAUGHT_ON_CAM, FILM_HEROES, LYRIC_HERO, heroShelves, homeRows, type FilmHero } from "../app/lib/film-heroes.ts";
-import { CAM_SPECIALS_ROOM, DARK_ROOMS, PHASE1_ROOMS, ROOM_LINES, ROOM_ORDER, ROOM_STARTERS, builderLook, defaultOption, filmRooms, phaseHero, roomOf, roomOfHero, roomOfWay, roomStart, roomStarters, roomStepOnly, swapPick, tellingRate } from "../app/lib/film-rooms.ts";
+import { CAM_SPECIALS_ROOM, CAM_TUCKED, DARK_ROOMS, PHASE1_ROOMS, ROOM_LINES, ROOM_ORDER, ROOM_STARTERS, builderLook, defaultOption, filmRooms, phaseHero, roomOf, roomOfHero, roomOfWay, roomStart, roomStarters, roomStepOnly, swapPick, tellingRate } from "../app/lib/film-rooms.ts";
 import { ENGINE_CAST, HALL_LIT, HALL_PLACES, REVOLVE_MS, hallCast, hallPlaces, hallStand, revolveOrder, revolvePair, revolveSlot, revolves } from "../app/lib/film-rooms.ts";
 import { cleanRoomCast, hallHandBack, keptStopsRevolve, mergeRoomCast, readRoomCast } from "../app/lib/film-rooms.ts";
 import { priceWay, secondsFor, tokensFor } from "../app/lib/film-length.ts";
@@ -122,9 +122,10 @@ test("Anime, Kids and Music: the heroes the page is offered — and nothing an o
   for (const x of roomOf(op, "anime")!.options) assert.equal(x.rung, undefined, x.heroId);
   assert.deepEqual(roomOf(op, "kids")!.options.map((x) => x.heroId), ["kidstv", "kidsmusicvideo"]);
   assert.deepEqual(roomOf(op, "music")!.options.map((x) => x.heroId), ["musicvideo", LYRIC_HERO.id]);
-  assert.deepEqual(op.map((r) => r.key), [...ROOM_ORDER], "the doors stand in the mock-up's order");
-  assert.deepEqual(op.filter((r) => r.only).map((r) => r.key), ["cam", "anime", "kids", "music"]);
-  assert.deepEqual(op.filter((r) => r.dark).map((r) => r.key).sort(), [...DARK_ROOMS].sort());
+  // (Caught on Cam is TUCKED INTO HORROR — the owner, 2026-12-07: no door of its own while CAM_TUCKED)
+  assert.deepEqual(op.map((r) => r.key), ROOM_ORDER.filter((k) => !(CAM_TUCKED && k === "cam")), "the doors stand in the mock-up's order");
+  assert.deepEqual(op.filter((r) => r.only).map((r) => r.key), [...(CAM_TUCKED ? [] : ["cam"]), "anime", "kids", "music"]);
+  assert.deepEqual(op.filter((r) => r.dark).map((r) => r.key).sort(), DARK_ROOMS.filter((k) => !(CAM_TUCKED && k === "cam")).sort());
 
   // a member: no Anime room (the page is offered no anime hero), no Lyric Video, no Caught on Cam — door or cameras
   const mem = built(PAGES[1]).rooms;
@@ -140,16 +141,13 @@ test("Anime, Kids and Music: the heroes the page is offered — and nothing an o
 
 test("Caught on Cam: an operator's — each camera a link to its own builder, exactly as the old row's", () => {
   const { rooms } = built(PAGES[0]);
+  // (TUCKED: the cameras are Horror's door — a link to ?room=cam opens Horror, on an operator's page)
   const cam = roomOf(rooms, "cam")!;
-  assert.equal(cam.kind, "cam");
-  assert.deepEqual(cam.options, []);
+  assert.equal(cam.key, CAM_TUCKED ? CAM_SPECIALS_ROOM : "cam");
+  assert.ok(!rooms.some((r) => r.kind === "cam") === CAM_TUCKED);
   assert.deepEqual(cam.cameras.map((c) => c.href), CAUGHT_ON_CAM.cameras.map((c) => `/web/found-footage?camera=${c.key}`));
-  for (const c of cam.cameras) {
-    assert.deepEqual(roomStart(cam, c.key), { href: `/web/found-footage?camera=${c.key}` });
-    assert.ok(exists("public", c.still.replace(/^\//, "")), c.still);
-  }
+  for (const c of cam.cameras) assert.ok(exists("public", c.still.replace(/^\//, "")), c.still);
   // …and they are what is "Only in Horror" — and in no other room
-  assert.deepEqual(roomOf(rooms, CAM_SPECIALS_ROOM)!.cameras, cam.cameras);
   for (const r of rooms.filter((x) => x.key !== "cam" && x.key !== CAM_SPECIALS_ROOM)) assert.deepEqual(r.cameras, [], r.key);
   // (the page's links are the model's own: the room's card and the old row's door are the same address)
   assert.ok(ui.includes("href={`${FOUND_FOOTAGE_DOOR.href}?camera=${c.key}`}"), "the old row's door is still the page's");
@@ -161,7 +159,7 @@ test("a link's way rings its door; a link's room is one the page offers", () => 
   assert.equal(roomOfWay(rooms, "anime")?.key, "anime");
   assert.equal(roomOfWay(rooms, "kids")?.key, "kids");
   assert.equal(roomOfWay(rooms, "sung")?.key, "music");
-  assert.equal(roomOfWay(rooms, "cam")?.key, "cam");
+  assert.equal(roomOfWay(rooms, "cam")?.key, CAM_TUCKED ? CAM_SPECIALS_ROOM : "cam");
   for (const w of ["still", "told", "acted", null] as const) assert.equal(roomOfWay(rooms, w), null);
   assert.equal(roomOfWay(built(PAGES[1]).rooms, "cam"), null);
   assert.equal(roomOf(rooms, " Horror ")?.key, "horror");

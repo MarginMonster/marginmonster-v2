@@ -81,6 +81,18 @@ export type GenreScene = {
 
 const L = "/landing/";
 const ff = (camera: string, extra = "") => `/web/found-footage?camera=${camera}${extra}`;
+/* THE SPECIALS, AGAIN (the owner, 2026-12-07 — each house's left door was "weak"; his list: Fantasy "Real Magic, Sword duels
+ * IRL knights in armor, Jousting IRL armor and horses, competitions" + "dungeon explorer"; Moral "come up with something
+ * better"; Mystery "needs new"; Action "simulated action of some kind irl"; Sci-fi "Realistic Ai technology clips, Robot
+ * clips, alien footage, ufo clips irl" + "alien world explorer pov"; Romance "our song is weak" + "thirst trap clips";
+ * Drama "simulated play Shakespeare style"; Comedy "simulated comedy show clips"). Most are REAL-LOOKING CLIPS — Found
+ * Footage, its camera picked, the idea handed over; each card its own drawn picture (public/film-rooms/special/). */
+const SP = "/film-rooms/special/";
+/** a clip card: Found Footage on `camera`, the words handed over */
+const clipCard = (house: string, key: string, name: string, camera: "house" | "phone" | "camcorder" | "bare", look?: SpecialItem["look"], idea = name): SpecialItem =>
+  ({ key, name, idea, still: `${SP}${house}-${key}.jpg`, ...(look ? { look } : {}), go: { kind: "link", href: ff(camera), handoff: true } });
+/** a box card: the idea goes into this house's own box */
+const boxCard = (house: string, key: string, name: string, idea: string): SpecialItem => ({ key, name, idea, still: `${SP}${house}-${key}.jpg`, go: { kind: "box" } });
 
 /** THE NINE. A row is the per-house switch: it is here only once its plate is on disk (tests/film-genre-houses.test.ts). */
 export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
@@ -91,14 +103,12 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     dip: [[0.6, 220], [1, 160]], steady: true,
     moment: { name: "ghost light", every: [40, 70], ms: 700, dip: [[0.05, 700]] },
     special: {
-      title: "In their own words", line: "One of your cast tells it as 'I', in their own voice.", pick: "Who tells it?", note: "For narrated films.", ready: false,
-      // (every card ONE picture that goes with its words — never a three-panel strip, never another film's titles: the
-      //  card-*.jpg are single panels cut from the app's own strips, free — the review of 2026-12-06)
+      // ON STAGE — "maybe it can be simulated play Shakespeare style": an acted film set on a theatre stage, in verse
+      title: "On stage", line: "A filmed stage play, in Shakespeare's style.", pick: "Pick a play", note: "Acted on a theatre stage, in verse.", ready: false,
       items: [
-        { key: "teller", name: "Told by one of your cast", still: `${L}film-still-avatardialogue.jpg`, go: { kind: "teller" } },
-        { key: "letter", name: "The letter I never sent", idea: "The letter I never sent", still: `${L}card-letterbox.jpg`, go: { kind: "box" } },
-        { key: "sister", name: "The night I chose my sister over the job", idea: "The night I chose my sister over the job", still: `${L}card-night-train.jpg`, go: { kind: "box" } },
-        { key: "family", name: "I found my father's second family", idea: "I found my father's second family", still: `${L}film-still-moral.jpg`, go: { kind: "box" } },
+        boxCard("drama", "crown", "Two brothers, one crown", "On a theatre stage, in Shakespearean verse: two brothers quarrel over their dead father's crown."),
+        boxCard("drama", "letter", "The letter not meant for her", "On a theatre stage, in Shakespearean verse: a queen learns her husband's letter was never meant for her."),
+        boxCard("drama", "office", "An office fight, played as Shakespeare", "On a bare theatre stage, in Shakespearean verse: two coworkers fight over who stole the promotion."),
       ],
     },
   },
@@ -110,12 +120,14 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     // (the lift arrives: its doors' light swells and settles — a ding, never the lights going out)
     moment: { name: "lift ding", every: [30, 50], ms: 1300 },
     special: {
-      title: "Caught on the house cam", line: "Funny moments, filmed like a real home security camera.", pick: "Pick a funny moment", ready: false,
+      title: "Caught on camera", line: "House-cam moments and stand-up clips that look real.", pick: "Pick a funny moment", ready: false,
       items: [
         // (a house cam films an empty room until something happens in it: the kitchen, the hallway)
-        { key: "fridge", name: "The dog learns to open the fridge", idea: "The dog learns to open the fridge", still: "/film-rooms/moral-hall.jpg", look: "cctv", go: { kind: "link", href: ff("house"), handoff: true } },
-        { key: "vacuum", name: "Grandpa vs. the robot vacuum", idea: "Grandpa vs. the robot vacuum", still: "/film-rooms/comedy-hall.jpg", look: "cctv", go: { kind: "link", href: ff("house"), handoff: true } },
-        { key: "party", name: "The surprise party shows up a day early", idea: "The surprise party shows up a day early", still: `${L}film-still-comedy.jpg`, look: "cctv", go: { kind: "link", href: ff("house"), handoff: true } },
+        clipCard("comedy", "fridge", "The dog learns to open the fridge", "house", "cctv"),
+        clipCard("comedy", "vacuum", "Grandpa vs. the robot vacuum", "house", "cctv"),
+        // "simulated comedy show clips": a stand-up set and a sketch, filmed from the crowd
+        clipCard("comedy", "standup", "Stand-up: the comic's bit about the family group chat", "phone", "phone"),
+        clipCard("comedy", "sketch", "Sketch show: the job interview that goes sideways", "bare"),
       ],
     },
   },
@@ -140,12 +152,13 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     dip: [[0.7, 260], [1, 240]], steady: true,
     moment: { name: "heartbeat", every: [25, 45], ms: 900 },
     special: {
-      title: "Our song", line: "The two of them sing a duet, music-video style.", pick: "Pick a duet", ready: false,
+      // CAUGHT ON CAMERA: LOVE — proposals, meet-cutes and "thirst trap clips" (adults, nothing explicit — project memory)
+      title: "Caught on camera: love", line: "Proposals and thirst traps that look real.", pick: "Pick a moment", note: "Adults only, and nothing explicit.", ready: false,
       items: [
-        // (a duet is two people: the two of them in the rain; two strangers on one bench)
-        { key: "rooftop", name: "A love duet on a rainy rooftop", idea: "A love duet on a rainy rooftop", still: `${L}film-still-romance.jpg`, go: { kind: "walk", room: "music", pick: "musicvideo" } },
-        { key: "umbrella", name: "Two strangers who share one umbrella", idea: "Two strangers who share one umbrella", still: `${L}card-bench.jpg`, go: { kind: "walk", room: "music", pick: "musicvideo" } },
-        { key: "wedding", name: "Our song, played at the wrong wedding", idea: "Our song, played at the wrong wedding", still: `${L}film-still-comedy.jpg`, go: { kind: "walk", room: "music", pick: "musicvideo" } },
+        clipCard("romance", "airport", "The airport proposal at arrivals", "phone", "phone"),
+        clipCard("romance", "flashmob", "A flash-mob proposal in the train station", "phone", "phone"),
+        clipCard("romance", "mirror", "Thirst trap: the slow mirror check before the date", "phone", "phone"),
+        clipCard("romance", "beach", "Thirst trap: the beach walk in slow motion", "phone", "phone"),
       ],
     },
   },
@@ -156,13 +169,15 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     dip: [[0.65, 180], [0.85, 120], [1, 140]], steady: true,
     moment: { name: "the door breathes", every: [40, 70], ms: 1600, dip: [[0.72, 400], [0.85, 300]] },
     special: {
-      title: "Magic today", line: "Magic turns up in the world we live in now.", pick: "Pick some magic", ready: false,
-      // (each passes film-genres.ts → setToday: the engine sets it TODAY, in modern clothes — FANTASY_TODAY)
+      // REAL MAGIC — knights, jousts, competitions, street magic and the DUNGEON EXPLORER, filmed like it really happened
+      title: "Real magic", line: "Knights, jousts and dungeons, filmed like it's real.", pick: "Pick a legend", ready: false,
       items: [
-        { key: "dryer", name: "A laundromat dryer gives back whatever you lost — and takes something you love.", idea: "A laundromat dryer gives back whatever you lost — and takes something you love.", still: "/film-rooms/romance-hall.jpg", go: { kind: "box" } },
-        { key: "lift", name: "The lift in an old apartment block stops at a floor that wasn't there yesterday.", idea: "The lift in an old apartment block stops at a floor that wasn't there yesterday.", still: "/film-rooms/comedy-hall.jpg", go: { kind: "box" } },
-        // (a night corridor under a strip light — not the sci-fi ship's)
-        { key: "vending", name: "A vending machine on a hospital night shift gives each nurse what she needs, never what she paid for.", idea: "A vending machine on a hospital night shift gives each nurse what she needs, never what she paid for.", still: "/film-rooms/thriller-hall.jpg", go: { kind: "box" } },
+        clipCard("fantasy", "duel", "Two knights in full armour duel in a castle courtyard", "bare"),
+        clipCard("fantasy", "joust", "Jousting: two armoured knights charge on horseback", "bare"),
+        clipCard("fantasy", "games", "The strongest-knight games: armour, logs and a roaring crowd", "phone", "phone"),
+        clipCard("fantasy", "magic", "A street magician floats a stranger's phone in mid-air", "phone", "phone"),
+        // (a walk through a dungeon THEY describe — or, with the box empty, one we build)
+        clipCard("fantasy", "dungeon", "Dungeon explorer: a torch-lit walk through a stone dungeon", "bare", undefined, "Dungeon explorer: a first-person walk through a torch-lit stone dungeon — its halls, its doors, what waits at the end."),
       ],
     },
   },
@@ -173,12 +188,14 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     dip: [[0.5, 120], [0.8, 80], [1, 100]], steady: true,
     moment: { name: "something in the sky", every: [30, 60], ms: 2200 },
     special: {
-      title: "Sighting", line: "Something in the sky, filmed on a phone.", pick: "Pick a sighting", ready: false,
+      // CAUGHT ON CAMERA: THE FUTURE — robots, AI, UFOs, alien footage and the ALIEN WORLD EXPLORER
+      title: "Caught on camera: the future", line: "Robots, UFOs and alien worlds that look real.", pick: "Pick a clip", ready: false,
       items: [
-        // (each its own sky: beams in the night fog over the water, a lone watcher under a burning sky, stars at a round window)
         { key: "lake", name: "Lights over the lake at 3 a.m.", idea: "Lights over the lake at 3 a.m.", still: `${L}card-night-beams.jpg`, look: "phone", go: { kind: "link", href: ff("phone"), handoff: true } },
-        { key: "meteor", name: "The meteor that stopped mid-air", idea: "The meteor that stopped mid-air", still: `${L}film-still-shortfilm.jpg`, look: "phone", go: { kind: "link", href: ff("phone"), handoff: true } },
-        { key: "plane", name: "Something keeps pace with the plane", idea: "Something keeps pace with the plane", still: `${L}card-porthole.jpg`, look: "phone", go: { kind: "link", href: ff("phone"), handoff: true } },
+        clipCard("scifi", "robodog", "The lab's robot dog goes off script", "phone", "phone"),
+        clipCard("scifi", "humanoid", "A humanoid robot folds the laundry — then looks at the camera", "camcorder", "vhs"),
+        clipCard("scifi", "trail", "Trail cam: something walks upright through the woods", "house", "cctv"),
+        clipCard("scifi", "world", "Alien world explorer: first steps on a strange planet", "bare"),
       ],
     },
   },
@@ -189,12 +206,19 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     dip: [[0.6, 140], [1, 120]], steady: true,
     moment: { name: "searchlight", every: [30, 50], ms: 1500 },
     special: {
-      title: "Sword fight", line: "A hand-drawn duel, anime style. We draw the fighters.", pick: "Pick a duel", note: "No blood, and nobody gets hurt on screen.", ready: false,
+      // HELMET CAM — "simulated action of some kind irl" (the anime duel "doesn't belong here")
+      // (+ "bomb explosion clips hyper real" and "Natural disaster clips" — a stunt blast on a closed film set, a demolition,
+      //  a storm chase, an eruption: nobody in harm's way, and marked as AI-made — real-looking disaster footage must never
+      //  pass for news; project memory: fake news clips need an AI FICTION mark)
+      title: "Caught on camera: action", line: "Stunts, blasts and storms that look real.", pick: "Pick a clip", note: "Fiction: nobody gets hurt, and it is marked as AI-made.", ready: false,
       items: [
-        // (the style's own three pictures: a leap over the rooftops, a wanderer with a lantern, two facing off in the rain)
-        { key: "rooftop", name: "Two swordswomen settle an old debt on a rooftop", idea: "Two swordswomen settle an old debt on a rooftop", still: `${L}film-still-animeblade-tall.jpg`, go: { kind: "walk", room: "anime", pick: "animeblade" } },
-        { key: "noodles", name: "A wandering swordsman guards a noodle stall", idea: "A wandering swordsman guards a noodle stall", still: `${L}card-blade-wanderer.jpg`, go: { kind: "walk", room: "anime", pick: "animeblade" } },
-        { key: "market", name: "The last duel at the night market", idea: "The last duel at the night market", still: `${L}card-blade-duel.jpg`, go: { kind: "walk", room: "anime", pick: "animeblade" } },
+        clipCard("action", "parkour", "Helmet cam: a rooftop parkour run across the city", "bare"),
+        clipCard("action", "bike", "Helmet cam: a mountain bike down a cliff-edge trail", "bare"),
+        clipCard("action", "dashcam", "Dashcam: a getaway car weaves through the night city", "bare"),
+        clipCard("action", "blast", "A stunt explosion on a closed film set, filmed from the crew", "phone", "phone"),
+        clipCard("action", "demolition", "An old tower brought down by demolition at dawn", "phone", "phone"),
+        clipCard("action", "tornado", "Storm chasers film a tornado crossing the fields", "phone", "phone"),
+        clipCard("action", "volcano", "A volcano erupts, filmed from a sightseeing plane", "phone", "phone"),
       ],
     },
   },
@@ -205,11 +229,13 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     dip: [[0.62, 240], [1, 200]],
     moment: { name: "lightning", every: [30, 60], ms: 900 },
     special: {
-      title: "The found tape", line: "Solve it from an old home video.", pick: "Pick a tape", ready: false,
+      // UNEXPLAINED — "weak needs new": clips nobody can explain, from the cameras in people's homes (eerie, never gory)
+      title: "Unexplained", line: "Clips nobody can explain, from home cameras.", pick: "Pick a mystery", ready: false,
       items: [
+        clipCard("mystery", "doorbell", "The doorbell rings at 3:07 every night — nobody is there", "house", "cctv"),
+        clipCard("mystery", "parcel", "The parcel that keeps coming back", "house", "cctv"),
+        clipCard("mystery", "mall", "Lights on in the empty shopping centre after closing", "phone", "phone"),
         { key: "painting", name: "The party tape: who moved the painting?", idea: "The party tape: who moved the painting?", still: `${L}film-still-mystery.jpg`, look: "vhs", go: { kind: "link", href: ff("camcorder"), handoff: true } },
-        { key: "summer", name: "The last tape from the summer house", idea: "The last tape from the summer house", still: `${L}film-still-testmovie.jpg`, look: "vhs", go: { kind: "link", href: ff("camcorder"), handoff: true } },
-        { key: "dog", name: "The night the dog went missing", idea: "The night the dog went missing", still: `${L}card-night-hall.jpg`, look: "vhs", go: { kind: "link", href: ff("camcorder"), handoff: true } },
       ],
     },
   },
@@ -220,14 +246,14 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
     dip: [[0.7, 300], [1, 260]], steady: true,
     moment: { name: "someone just left", every: [40, 70], ms: 1800 },
     special: {
-      // (the words are what Channels really does: a show makes its episodes ON ITS OWN, three a week at the slowest —
-      //  CADENCE / SHOW_CADENCES, creator-series.server.ts and character-series.ts; there is no weekly one — until it is
-      //  paused. The review of 2026-12-06: "A lesson every week" promised a cadence the app does not have)
-      // (the door's one line stands on a phone's two-line sign: the review's longer line was cut there, "You pick ho…")
-      title: "A lesson show", line: "A new lesson, made on its own. You pick how often.", pick: "Start a show", note: "New episodes are made on their own (3 a week at the slowest) until you pause it. Nothing is posted until you say so.", ready: false,
+      // INSTANT KARMA — "a lesson show is weak… come up with something better": what goes around comes around, caught on
+      // camera (nobody hurt — a lesson, never a beating)
+      title: "Instant karma", line: "What goes around comes around, caught on camera.", pick: "Pick a moment", ready: false,
       items: [
-        // (a stock character — never anyone's own: the show's star is picked again on the Channels page)
-        { key: "show", name: "A show with Coco the capybara", still: "/avatars/coco_0.jpg", go: { kind: "link", href: "/web/channels?kind=show&star=coco", handoff: false } },
+        clipCard("moral", "thief", "A parcel thief's getaway bike gets a flat tyre", "house", "cctv"),
+        clipCard("moral", "splash", "A driver splashes the bus queue — then gets the parking ticket", "phone", "phone"),
+        clipCard("moral", "groceries", "She pays for a stranger's groceries; a week later he interviews her", "phone", "phone"),
+        clipCard("moral", "queue", "The queue jumper gets called to the back", "phone", "phone"),
       ],
     },
   },
