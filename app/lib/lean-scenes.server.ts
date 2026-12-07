@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
@@ -200,7 +200,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (url) { faces[f.id] = url; deps.log(`[lean] ${f.name}: a face drawn from the writer's words — "${f.look.slice(0, 80)}"`); }
     else deps.log(`[lean] ${f.name}: no face — spoken for by name`);
   }
-  const people: LeanPerson[] = [...cast.people, ...figures.filter((f) => faces[f.id]).map((f) => ({ name: f.name, id: f.id, face: faces[f.id] }))];
+  const people: LeanPerson[] = [...cast.people, ...figures.filter((f) => faces[f.id]).map((f) => ({ name: f.name, id: f.id, face: faces[f.id], look: shortLook(f.look) }))];
   // (held to the length asked — its script's shots at the lean pace: lean-scenes.ts → leanTargetSeconds, stretchToLength)
   const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
   if (!calls.length) return null;

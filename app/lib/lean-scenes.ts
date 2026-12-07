@@ -113,7 +113,7 @@ export const SILENT_SECONDS = 3;
 export type LeanCastIn = { name?: string | null; faceUrl?: string | null; kind?: string | null; role?: string | null; ownVoice?: boolean | null } | null | undefined;
 /** One of the film's people as the calls see them: `id` — the stock actor's id (their element pictures and voice), "" for a
  *  person the story invented (no picture of their own: the place picture is all Kling has of them). */
-export type LeanPerson = { name: string; id: string; /** a person the WRITER cast (leanFiguresOf): their drawn portrait — handed to Kling as an element like our actors */ face?: string };
+export type LeanPerson = { name: string; id: string; /** a person the WRITER cast (leanFiguresOf): their drawn portrait — handed to Kling as an element like our actors */ face?: string; /** …and their look in a few words, said at their first mention in every shot (tagger) */ look?: string };
 
 /** THE WRITER'S OTHER PEOPLE GET A FACE (2026-12-06 — the owner: "after writing if there are characters assigned like 'boss or
  *  client' they generate the reference face of them before shipping to video"; "We need accuracy"). A person the writer adds to
@@ -123,6 +123,15 @@ export type LeanPerson = { name: string; id: string; /** a person the WRITER cas
  *  never one of the maker's own cast — gets ONE portrait drawn from the writer's words (lean-scenes.server.ts), handed to
  *  Kling as an element: the same face in every shot and every call. */
 export const FIGURES_MAX = 2;
+/** A writer-cast person's look in a few words, for their first mention in every shot (tagger): "a silver-haired man in his
+ *  fifties wearing a charcoal suit and open-collar shirt" → "a silver-haired man in his fifties wearing a charcoal suit". */
+export function shortLook(look: string): string {
+  const s = String(look || "").replace(/\s+/g, " ").replace(/["“”()]/g, "").trim();
+  if (s.length <= 70) return s;
+  const cut = s.slice(0, 70);
+  const at = Math.max(cut.lastIndexOf(","), cut.lastIndexOf(" and "), cut.lastIndexOf(" with "));
+  return (at > 30 ? cut.slice(0, at) : cut.slice(0, cut.lastIndexOf(" "))).trim();
+}
 const NOT_A_PERSON = /\b(?:dog|puppy|cat|kitten|horse|bird|parrot|wolf|bear|fox|snake|creature|monster|ghost|demon|spirit|thing|shape|shadow|robot|alien|animal|beast|doll|statue)s?\b/i;
 export const figureId = (name: string): string => `fig-${nameToken(name).replace(/[^a-z0-9-]/gi, "").toLowerCase() || "x"}`;
 export function leanFiguresOf(cast: unknown, people: ReadonlyArray<LeanPerson>, genre?: string | null): Array<{ name: string; look: string; id: string }> {
@@ -332,14 +341,20 @@ const placeShort = (where: string): string => sentence(String(where || "").split
 /** Call-local names: each element person as "@ElementN", anyone else by their name as the script writes it. */
 function tagger(elements: ReadonlyArray<LeanPerson>): { tag: (name: string) => string; swap: (text: string) => string } {
   const tags = new Map<string, string>();
-  elements.forEach((p, k) => tags.set(nameToken(p.name), `@Element${k + 1}`));
+  const looks = new Map<string, string>();
+  elements.forEach((p, k) => { tags.set(nameToken(p.name), `@Element${k + 1}`); if (p.look) looks.set(nameToken(p.name), p.look); });
   const tag = (name: string): string => tags.get(nameToken(name)) || oneLine(name);
   // (a name in the words — "Valentina lifts…", "JAMAL's" — becomes its element's tag; nothing inside quotes is touched)
+  // (…and a WRITER-CAST person's first mention carries their look — "@Element3 (a silver-haired man in his fifties, grey
+  //  suit)": "Fluent In Trouble", 2026-12-07, had the client silver-haired at the lift and an OMAR lookalike after it — one
+  //  portrait is a weaker hold than our actors' four angles, so the words hold him too)
   const swap = (text: string): string => {
     let out = oneLine(text);
     for (const [tok, t] of tags) {
       if (!tok) continue;
-      out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])${escapeRe(tok)}(?![\\p{L}\\p{N}_])`, "giu"), t);
+      const look = looks.get(tok);
+      let first = true;
+      out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])${escapeRe(tok)}(?![\\p{L}\\p{N}_])`, "giu"), () => { const r = look && first ? `${t} (${look})` : t; first = false; return r; });
     }
     return out;
   };

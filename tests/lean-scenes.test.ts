@@ -727,3 +727,28 @@ test("a part cut from a longer scene has the WHOLE scene's people as elements", 
   assert.ok(calls.length >= 2, `${calls.length} calls`);
   assert.ok(calls.every((c) => c.elements.length === 2), calls.map((c) => c.elements.map((e) => e.name).join("+")).join(" | "));
 });
+
+/* ---- a writer-cast person's look at their first mention in every shot ("Fluent In Trouble", 2026-12-07: the client
+ * silver-haired at the lift, an OMAR lookalike after it) ---- */
+import { shortLook } from "../app/lib/lean-scenes.ts";
+
+test("shortLook: the first clause, at most 70 characters", () => {
+  assert.equal(shortLook("a silver-haired man in his fifties wearing a charcoal suit and open-collar shirt"), "a silver-haired man in his fifties wearing a charcoal suit");
+  assert.equal(shortLook("a woman in her forties"), "a woman in her forties");
+  assert.ok(shortLook("x ".repeat(80)).length <= 70);
+});
+
+test("the client's look rides with his first mention in EVERY shot that names him — our actors get none", () => {
+  const where = "an office";
+  const people = [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }, { name: "the client", id: "fig-client", face: "/renders/f.jpg", look: "a silver-haired man in his fifties, grey suit" }];
+  const scenes: LeanScriptShot[] = [
+    { visual: "The client steps off the lift and waves; Omar waves back at the client.", caption: "OMAR: That's him.", where },
+    { visual: "Mei leans past the client.", caption: "MEI: Be cool.", where },
+  ];
+  const [c] = leanCalls({ scenes, people, genre: "comedy" });
+  const el = c.elements.findIndex((e) => e.id === "fig-client") + 1;
+  for (const s of c.shots.filter((x) => x.kind !== "silent")) {
+    assert.equal(s.prompt.split(`@Element${el} (a silver-haired man in his fifties, grey suit)`).length - 1, 1, s.prompt);
+  }
+  assert.ok(!/@Element\d \(a gentle/.test(c.shots.map((s) => s.prompt).join(" ")));
+});

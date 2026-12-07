@@ -307,7 +307,8 @@ test("a writer-cast person is drawn ONCE, handed to Kling as an element (their p
   assert.deepEqual(client!.reference_image_urls, [`${BASE}/renders/face-client.jpg`]);
   assert.equal(client!.voice_id, undefined, "they never speak");
   const shots = s.asked[0].body.multi_prompt as Array<{ prompt: string }>;
-  assert.ok(shots.some((x) => /the @Element\d steps in/i.test(x.prompt)), shots.map((x) => x.prompt).join("\n"));
+  // (with the client's look at his first mention — "The @Element3 (a silver-haired man…) steps in": lean-scenes.ts → tagger)
+  assert.ok(shots.some((x) => /the @Element\d( \([^)]*\))? steps in/i.test(x.prompt)), shots.map((x) => x.prompt).join("\n"));
   const kept = lastLean(f);
   assert.deepEqual(kept.faces, { "fig-client": "/renders/face-client.jpg" });
   // a restart: the kept face, nothing drawn again
