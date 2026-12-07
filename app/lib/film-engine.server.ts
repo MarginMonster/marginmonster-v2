@@ -2079,9 +2079,9 @@ export async function previewFilmTreatment(opts: {
   const castIp = narrated && Array.isArray(parsed.cast) ? parsed.cast.map((e) => (typeof e === "string" ? franchiseIn(e, keepNames) : null)).find(Boolean) || null : null;
   // (…and outside a drawn story nobody leaves the writer with a thing or a move it invented — whatever it wrote: the chosen
   //  characters' own are set back below, from their cards — `inventMarks`, above)
-  const castWritten = Array.isArray(parsed.cast) ? parsed.cast.filter((c) => typeof c === "string" && c.trim()).slice(0, 5).map((e) => (narrated ? normalizeCastEntry(inventMarks ? e : setMarkIn(e, null), markFmt, 400, keepNames) : e)) : undefined;
+  const cast = Array.isArray(parsed.cast) ? parsed.cast.filter((c) => typeof c === "string" && c.trim()).slice(0, 5).map((e) => (narrated ? normalizeCastEntry(inventMarks ? e : setMarkIn(e, null), markFmt, 400, keepNames) : e)) : undefined;
   // (an acted film's chosen people as they were chosen — natural-lines.ts → castHeld; the writer's own extras after them)
-  const cast = castWritten && acted && !narrated && castChosen.length ? castHeld(castWritten, castChosen, castPlainFor).cast.slice(0, 5) : castWritten;
+  if (cast && acted && !narrated && castChosen.length) cast.splice(0, cast.length, ...castHeld(cast, castChosen, castPlainFor).cast.slice(0, 5));
   // (what each one always has, as written — the ages' second ask below returns whole entries, and one that comes back
   //  without its tag gets it back: character-mark.ts)
   const marksWritten = narrated && cast ? cast.map((e) => castEntry(e)).filter((c) => !!c.name && !!c.mark) : [];

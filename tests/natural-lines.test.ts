@@ -178,5 +178,5 @@ test("castHeld: the maker's people rebuilt from the cast they chose — the writ
   assert.deepEqual(castHeld(written, []).cast, written, "nobody chosen: the writer's list");
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes("const held = castHeld(plan.cast, castChosen, castPlainFor);"), "the plan's cast, before any scene is asked");
-  assert.ok(src.includes("castHeld(castWritten, castChosen, castPlainFor).cast.slice(0, 5)"), "and the script's");
+  assert.ok(src.includes("cast.splice(0, cast.length, ...castHeld(cast, castChosen, castPlainFor).cast.slice(0, 5));"), "and the script's");
 });
