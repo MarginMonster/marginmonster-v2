@@ -804,3 +804,19 @@ test("one outfit a film: what a cast entry says they wear rides in every call (t
   const calls = L.leanCalls({ scenes: [{ caption: "MEI: Hi.", visual: "Mei waves.", where: "an office" }, { caption: "OMAR: Hello.", visual: "Omar nods.", where: "a car park" }], people: [{ name: "MEI", id: "mei", look: "wearing a white button-down shirt" }, { name: "OMAR", id: "omar", look: "wearing a plain dark crew-neck t-shirt" }], targetSeconds: 8, genre: "comedy", topic: "x" });
   for (const c of calls) for (const p of c.multiPrompt) if (/@Element1/.test(p.prompt) && c.elements[0]?.name === "MEI") assert.match(p.prompt, /@Element1 \(wearing a white button-down shirt\)/, p.prompt);
 });
+
+test("casting reads where a person is from (the owner: \"keikos ethnicity wouldn't speak Italian lol\")", async () => {
+  const L = await import("../app/lib/lean-scenes.ts");
+  const roster = [
+    { id: "keiko", desc: "a poised East Asian woman in her early fifties with a chic silver bob" },
+    { id: "rosa", desc: "a warm Latina woman in her early sixties with silver-streaked hair and kind eyes" },
+    { id: "ingrid", desc: "a composed white woman in her early forties with straight blonde hair" },
+    { id: "andres", desc: "a warm Latino man in his mid fifties with laugh lines and silvering temples" },
+  ];
+  assert.equal(L.stockForLook("an Italian woman in her fifties with silver hair, wearing a burgundy jacket", [], roster), "rosa");
+  assert.equal(L.stockForLook("a Japanese businesswoman in her fifties", [], roster), "keiko");
+  assert.equal(L.stockForLook("a German woman in her forties", [], roster), "ingrid");
+  assert.equal(L.stockForLook("a silver-haired woman in her fifties", [], roster), "keiko", "no origin said: nearest age and hair, as before");
+  const { FIGURE_PRESENT } = await import("../app/lib/natural-lines.ts");
+  assert.match(FIGURE_PRESENT, /where they are from whenever the story makes it matter/);
+});

@@ -141,18 +141,34 @@ function ageOf(words: string): number | null {
 }
 const sexOf = (words: string): "m" | "f" | "" => (/\b(?:woman|lady|girl|female|mother|wife|she|her|grandmother|actress|businesswoman)\b/i.test(words) ? "f" : /\b(?:man|gentleman|guy|male|father|husband|he|his|grandfather|businessman)\b/i.test(words) ? "m" : "");
 const HAIR = /\b(silver\w*|gr[ae]y\w*|white-haired|blonde?|red|ginger|bald\w*|curl\w*|bob|beard\w*|goatee)\b/gi;
+/** WHERE A PERSON IS FROM, as the casting reads it (2026-12-07 — the owner: "keikos ethnicity wouldn't speak Italian lol": the
+ *  Italian client went to KEIKO, "a poised East Asian woman", on sex, age and hair alone). Each group: the words a look may say,
+ *  and the words our actors' descriptions use (avatars-data.json). A look that names where someone is from casts from those
+ *  actors first; the next-nearest groups (`near`) before anyone else. */
+const ORIGINS: ReadonlyArray<{ key: string; says: RegExp; actor: RegExp; near?: readonly string[] }> = [
+  { key: "med", says: /\b(italian|spanish|portuguese|greek|mediterranean|sicilian|neapolitan|roman|latin[oa]?|hispanic|mexican|brazilian|argentin\w*|colombian|cuban|puerto rican|chilean|peruvian)\b/i, actor: /\blatin[oa]\b/i, near: ["white"] },
+  { key: "white", says: /\b(white|caucasian|british|english|irish|scottish|welsh|german|french|dutch|swedish|norwegian|danish|finnish|nordic|scandinavian|russian|polish|ukrainian|american|canadian|australian)\b/i, actor: /\bwhite\b/i, near: ["med"] },
+  { key: "east", says: /\b(east asian|japanese|chinese|korean|taiwanese|vietnamese|thai|filipin\w*)\b/i, actor: /\beast asian\b/i },
+  { key: "south", says: /\b(south asian|indian|pakistani|bangladeshi|sri lankan|nepali|punjabi)\b/i, actor: /\bsouth asian\b/i },
+  { key: "mideast", says: /\b(middle eastern|arab\w*|persian|iranian|turkish|lebanese|egyptian|syrian|iraqi|moroccan|emirati|saudi)\b/i, actor: /\bmiddle eastern\b/i },
+  { key: "black", says: /\b(black|african|nigerian|ghanaian|kenyan|jamaican|haitian|ethiopian|somali)\b/i, actor: /\bblack\b/i },
+];
+const originOf = (words: string): string => ORIGINS.find((o) => o.says.test(words))?.key || "";
 export function stockForLook(look: string, taken: ReadonlyArray<string>, roster: ReadonlyArray<{ id: string; desc: string }>): string {
   const sex = sexOf(look);
   if (!sex) return "";
   const age = ageOf(look);
   if (age !== null && age < 18) return "";
   const hair = new Set((look.match(HAIR) || []).map((h) => h.toLowerCase().slice(0, 4)));
+  const from = ORIGINS.find((o) => o.key === originOf(look));
   let best = "", score = -Infinity;
   for (const r of roster) {
     if (taken.includes(r.id) || sexOf(r.desc) !== sex) continue;
     const a = ageOf(r.desc);
     let s = age !== null && a !== null ? -Math.abs(a - age) : 0;
     for (const h of r.desc.match(HAIR) || []) if (hair.has(h.toLowerCase().slice(0, 4))) s += 8;
+    // (where they are from outweighs a few years and a hair word: an Italian is never cast as East Asian when a fit exists)
+    if (from) { const theirs = ORIGINS.find((o) => o.actor.test(r.desc))?.key || ""; s += theirs === from.key ? 40 : from.near?.includes(theirs) ? 20 : -40; }
     if (s > score) { score = s; best = r.id; }
   }
   return best;

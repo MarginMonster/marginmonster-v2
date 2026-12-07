@@ -236,7 +236,15 @@ test("the idea's parts go to who fits them, and every brief and plan carries the
   assert.match(IDEA_PARTS, /a man's part to a man, a woman's to a woman/);
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   assert.equal(src.split("`${CLOCKS_DIGITAL}\\n` + `${WARDROBE_FIXED}\\n` + `${IDEA_PARTS}\\n` +").length - 1, 2);
-  assert.ok(src.includes("WARDROBE_FIXED, IDEA_PARTS, !horrorFilm ? SEEN_PLAINLY"));
+  assert.ok(src.includes("WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, !horrorFilm ? SEEN_PLAINLY"));
   const { wearOf } = await import("../app/lib/lean-scenes.ts");
   assert.equal(wearOf("THE CLIENT, a silver-haired woman in her fifties, trim navy blazer and a leather portfolio under one arm"), "wearing trim navy blazer and a leather portfolio under one arm");
+});
+
+test("the premise holds in every line — what a character can't do they never do; each keeps to their languages", async () => {
+  const { PREMISE_HOLDS } = await import("../app/lib/natural-lines.ts");
+  assert.match(PREMISE_HOLDS, /what the idea says a character CAN'T do, they never do/);
+  assert.match(PREMISE_HOLDS, /Each person speaks only the languages the story gives them/);
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.equal(src.split("`${PREMISE_HOLDS}\\n` +").length - 1, 2);
 });
