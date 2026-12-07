@@ -2334,12 +2334,12 @@ export async function previewFilmTreatment(opts: {
       });
       const took = takeHeadWriter(list, JSON.parse(raw));
       list = took.scenes;
-      headNote = { problems: took.problems, changed: took.changed };
+      headNote = { problems: took.problems, changed: took.changed }; void headNote;
       console.log(`[film] head writer: ${took.changed} shot(s) rewritten — ${took.problems.join("; ").slice(0, 400) || "no problems found"}`);
     } catch (e) { console.error(`[film] head writer pass skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
   }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
-  return { title: outTitle, ...(headNote ? { headWriter: headNote } : {}), scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------
