@@ -820,3 +820,10 @@ test("casting reads where a person is from (the owner: \"keikos ethnicity wouldn
   const { FIGURE_PRESENT } = await import("../app/lib/natural-lines.ts");
   assert.match(FIGURE_PRESENT, /where they are from whenever the story makes it matter/);
 });
+
+test("a capitalised word and a colon inside a line is the line's words, not a new speaker (\"Say: molto onorati…\")", async () => {
+  const L = await import("../app/lib/lean-scenes.ts");
+  assert.deepEqual(L.turnsOf("MEI: Say: molto onorati di ospitarla, signore."), [{ speaker: "MEI", line: "Say: molto onorati di ospitarla, signore." }]);
+  assert.deepEqual(L.turnsOf("MEI: Hi. OMAR: Hello."), [{ speaker: "MEI", line: "Hi." }, { speaker: "OMAR", line: "Hello." }]);
+  assert.deepEqual(L.turnsOf("THE CLIENT: I understood."), [{ speaker: "CLIENT", line: "I understood." }]);
+});

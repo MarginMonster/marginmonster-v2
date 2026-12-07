@@ -255,7 +255,12 @@ export function turnsOf(caption: string | null | undefined): LeanTurn[] {
   if (!c || wordless(c)) return [];
   const re = new RegExp(SPEAKER_LABEL.source, SPEAKER_LABEL.flags);
   const marks: Array<{ name: string; idx: number; end: number }> = [];
-  for (let m = re.exec(c); m; m = re.exec(c)) marks.push({ name: m[1], idx: m.index, end: re.lastIndex });
+  for (let m = re.exec(c); m; m = re.exec(c)) {
+    // (after the first, a new speaker is only a name in CAPITALS — "Say: molto onorati…" inside MEI's line is her words, not
+    //  a speaker called SAY: "The Italian Signal", 2026-12-07)
+    if (marks.length && !/^[\p{Lu}'’-]+$/u.test(m[1])) continue;
+    marks.push({ name: m[1], idx: m.index, end: re.lastIndex });
+  }
   if (!marks.length) return [{ speaker: "", line: c }];
   const out: LeanTurn[] = [];
   for (let k = 0; k < marks.length; k++) {
