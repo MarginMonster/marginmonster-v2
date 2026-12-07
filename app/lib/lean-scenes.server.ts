@@ -69,7 +69,7 @@ export type LeanFilmIn = {
 };
 
 /** What a lean film keeps on its job's row (ckLean), so a restart picks it up and never buys a call twice. */
-export type LeanKept = { engine?: string; places: Record<string, string>; calls: Record<string, { rid?: string; clip?: string }>; failed?: string; /** each writer-cast person's drawn portrait, by figureId (lean-scenes.ts → leanFiguresOf) — drawn once */ faces?: Record<string, string> };
+export type LeanKept = { engine?: string; places: Record<string, string>; calls: Record<string, { rid?: string; clip?: string }>; failed?: string; /** how many calls the film is (the Archive card's "Filming part 1 of 2" — leanStage) */ total?: number; /** each writer-cast person's drawn portrait, by figureId (lean-scenes.ts → leanFiguresOf) — drawn once */ faces?: Record<string, string> };
 export const leanKeptOf = (raw: unknown): LeanKept => {
   let v: unknown = raw;
   if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = null; } }
@@ -83,8 +83,21 @@ export const leanKeptOf = (raw: unknown): LeanKept => {
   }
   const faces: Record<string, string> = {};
   for (const [k, u] of Object.entries((r.faces && typeof r.faces === "object" ? r.faces : {}) as Record<string, unknown>)) if (typeof u === "string" && u) faces[k] = u;
-  return { ...(typeof r.engine === "string" ? { engine: r.engine } : {}), places, calls, ...(typeof r.failed === "string" && r.failed ? { failed: r.failed } : {}), ...(Object.keys(faces).length ? { faces } : {}) };
+  return { ...(typeof r.engine === "string" ? { engine: r.engine } : {}), places, calls, ...(typeof r.failed === "string" && r.failed ? { failed: r.failed } : {}), ...(Object.keys(faces).length ? { faces } : {}), ...(Number(r.total) > 0 ? { total: Math.round(Number(r.total)) } : {}) };
 };
+
+/** WHERE A LEAN FILM IS, for the Archive's card (2026-12-07 — the owner: "UI improvements… simplification and accuracy"; a
+ *  lean film said only "Rendering" for 15–20 minutes, with the old engine's far longer estimate): "Filming part 1 of 2" while
+ *  its calls are made, "Finishing: sound and joins" once every clip is in; and its own estimate — about LEAN_CALL_SECONDS a
+ *  part and LEAN_FINISH_SECONDS to finish. null: not a lean film, or nothing kept yet. */
+export const LEAN_CALL_SECONDS = 420;
+export const LEAN_FINISH_SECONDS = 180;
+export function leanStage(raw: unknown): { stage: string; typicalSec: number } | null {
+  const k = leanKeptOf(raw);
+  if (!k.total || k.failed) return null;
+  const done = Object.values(k.calls).filter((c) => !!c.clip).length;
+  return { stage: done < k.total ? `Filming part ${Math.min(done + 1, k.total)} of ${k.total}` : "Finishing: sound and joins", typicalSec: LEAN_FINISH_SECONDS + k.total * LEAN_CALL_SECONDS };
+}
 
 /** A call's place in ckLean: its scene and part ("3.0") — the same for the same script after a restart. */
 export const callKey = (c: Pick<LeanCall, "scene" | "part">): string => `${c.scene}.${c.part}`;
@@ -192,7 +205,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
   if (!calls.length) return null;
   deps.log(`[lean] ${engine.name} — ${calls.length} call(s), ${leanSeconds(calls)} s, ≈ $${leanCost(calls, engine.perSecond).toFixed(2)}: ${calls.map((c) => `scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} ${c.seconds}s (${c.shots.length} shots)`).join(" · ")}`);
-  const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls }, ...(Object.keys(faces).length ? { faces } : {}) };
+  const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls }, total: calls.length, ...(Object.keys(faces).length ? { faces } : {}) };
   const save = async (): Promise<void> => { try { await o.ckpt({ ckLean: JSON.stringify(state), ckBeat: Date.now() }); } catch { /* a beat that fails is skipped */ } };
   await save();
   const pictures: Record<string, string> = {};

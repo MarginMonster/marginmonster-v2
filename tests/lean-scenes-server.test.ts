@@ -358,3 +358,27 @@ test("faces drawn at Start (treatment.faces — shown on the storyboard) are the
   const els = s.asked[0].body.elements as Array<{ frontal_image_url: string }>;
   assert.ok(els.some((e) => e.frontal_image_url === `${BASE}/renders/start-face.jpg`));
 });
+
+/* ---- WHERE A LEAN FILM IS, for the Archive card (2026-12-07 — "UI improvements… simplification and accuracy") ---- */
+import { leanStage, LEAN_CALL_SECONDS, LEAN_FINISH_SECONDS } from "../app/lib/lean-scenes.server.ts";
+
+test("leanStage: 'Filming part n of N', then 'Finishing'; its own estimate; nothing for a film that is not lean or failed", () => {
+  assert.equal(leanStage(undefined), null);
+  assert.equal(leanStage(JSON.stringify({ places: {}, calls: {} })), null, "no total kept: not said");
+  const two = (calls: Record<string, { rid?: string; clip?: string }>) => JSON.stringify({ places: {}, calls, total: 2 });
+  assert.deepEqual(leanStage(two({})), { stage: "Filming part 1 of 2", typicalSec: LEAN_FINISH_SECONDS + 2 * LEAN_CALL_SECONDS });
+  assert.equal(leanStage(two({ "0.0": { rid: "a", clip: "/x.mp4" }, "0.1": { rid: "b" } }))!.stage, "Filming part 2 of 2");
+  assert.equal(leanStage(two({ "0.0": { rid: "a", clip: "/x.mp4" }, "0.1": { rid: "b", clip: "/y.mp4" } }))!.stage, "Finishing: sound and joins");
+  assert.equal(leanStage(JSON.stringify({ places: {}, calls: {}, total: 2, failed: "boom" })), null);
+});
+
+test("the engine keeps how many parts the film is; the Archive card says the stage and uses its estimate", async () => {
+  const s = stand({ admin: true });
+  const f = film();
+  await leanFilm(f, s.deps);
+  assert.equal(lastLean(f).total, 3);
+  const page = fs.readFileSync(new URL("../app/routes/web.archive.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes('const lean = j.type === "GENERATE_VIDEO_AD" ? leanStage((p as { ckLean?: unknown }).ckLean) : null;'));
+  assert.ok(page.includes("const etaSec = generating ? Math.round((lean ? lean.typicalSec : typical) - elapsedSec) : 0;"));
+  assert.ok(page.includes('j.stage ? t(j.stage) : t("Rendering")'));
+});

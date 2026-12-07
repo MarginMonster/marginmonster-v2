@@ -96,6 +96,7 @@ import { adWordsOf } from "../lib/ad-words";
 import { isNarratedStory, tellChoices } from "../lib/story-translate";
 import { tellStoryAgain } from "../lib/story-translate.server";
 import { isAdminEmail } from "../lib/admin.server";
+import { leanStage } from "../lib/lean-scenes.server";
 // (2026-11-22) Collections — named shelves a piece can sit on; every query is in collections.server.ts
 import { addToCollection, collectionIdsByAsset, createCollection, deleteCollection, listCollections, removeFromCollection, renameCollection, type ColProblem } from "../lib/collections.server";
 
@@ -443,7 +444,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return Math.round(((lo + hi) / 2) * 60);
   };
   const KIND: Record<string, "video" | "image" | "music" | "blog"> = { GENERATE_VIDEO_AD: "video", GENERATE_IMAGE_AD: "image", GENERATE_SONG: "music", GENERATE_BLOG_POST: "blog" };
-  const cookingCards: { jobId: string; kind: "video" | "image" | "music" | "blog"; status: "generating" | "failed"; productImage: string | null; productTitle: string; etaSec: number; elapsedSec: number; refunded: boolean; retryCost: number; waiting: boolean; ahead: number | null; /** a rendering STORY's own pictures, passing behind the spinner (story-picture.ts → cookingReel) */ reel: string[]; /** running again after a restart (the queue counts each in `__reclaims`) */ restarted: boolean }[] = [];
+  const cookingCards: { jobId: string; /** a lean film's stage (leanStage) */ stage?: string; kind: "video" | "image" | "music" | "blog"; status: "generating" | "failed"; productImage: string | null; productTitle: string; etaSec: number; elapsedSec: number; refunded: boolean; retryCost: number; waiting: boolean; ahead: number | null; /** a rendering STORY's own pictures, passing behind the spinner (story-picture.ts → cookingReel) */ reel: string[]; /** running again after a restart (the queue counts each in `__reclaims`) */ restarted: boolean }[] = [];
   // A PIECE THAT HAS NOT STARTED SAYS SO. One job of a kind is made at a time (lib/job-lanes.ts), so a
   // piece can be waiting its turn — and it used to be shown as "Rendering · ~3 min left", counting down
   // an estimate for a render nobody had begun, then "still rendering" for as long as somebody else's
@@ -496,7 +497,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       // A LYRIC VIDEO: listening, a dozen pictures, the encode — longer for a longer song (lyric-video.ts)
       : (j.type === "GENERATE_VIDEO_AD" && p.contentType === "lyricvideo") ? lyricEtaMinutes(typeof p.lyricSeconds === "number" ? p.lyricSeconds : 180) * 60
       : TYPICAL[j.type];
-    const etaSec = generating ? Math.round(typical - elapsedSec) : 0;
+    // (A LEAN FILM SAYS WHERE IT IS — lean-scenes.server.ts → leanStage: "Filming part 1 of 2", and its own, shorter estimate)
+    const lean = j.type === "GENERATE_VIDEO_AD" ? leanStage((p as { ckLean?: unknown }).ckLean) : null;
+    const etaSec = generating ? Math.round((lean ? lean.typicalSec : typical) - elapsedSec) : 0;
     const pl = p as { chargedTokens?: number };
     const curCost = currentRetryCost(j.type, p as Record<string, unknown>);
     const storedCost = typeof pl.chargedTokens === "number" && pl.chargedTokens > 0 ? pl.chargedTokens : curCost;
@@ -510,7 +513,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // so the card's minutes went back to the beginning with no word why. The queue counts each hand-back on the
     // payload already read here (`__reclaims`; a retry from the Archive starts it at none — job-stall.ts → freshRun).
     const restarted = j.status === "IN_PROGRESS" && typeof p.__reclaims === "number" && p.__reclaims > 0;
-    cookingCards.push({ jobId: j.id, kind: KIND[j.type] || "image", status: failed ? "failed" : "generating", productImage: p.productImageUrl || null, productTitle: p.productTitle || (isFilm ? cookingTitle(p) : ""), reel, etaSec, elapsedSec, refunded: !!p.refunded, retryCost, waiting: !failed && j.status === "PENDING", ahead: places.get(j.id) ?? null, restarted });
+    cookingCards.push({ jobId: j.id, ...(lean && generating ? { stage: lean.stage } : {}), kind: KIND[j.type] || "image", status: failed ? "failed" : "generating", productImage: p.productImageUrl || null, productTitle: p.productTitle || (isFilm ? cookingTitle(p) : ""), reel, etaSec, elapsedSec, refunded: !!p.refunded, retryCost, waiting: !failed && j.status === "PENDING", ahead: places.get(j.id) ?? null, restarted });
   }
   const linked = linkedFromCache(shop.socialsJson).filter(isPostable);
   // WHICH PIECES CAN BE REMIXED.
@@ -3406,7 +3409,7 @@ export default function WebArchive() {
                 {j.kind === "blog"
                   ? (j.productTitle ? t("Writing about {title}…", { title: j.productTitle }) : t("Writing your article…"))
                   : (j.productTitle ? t("Creating your {kind} — {title}…", { kind: j.kind, title: j.productTitle }) : t("Creating your {kind}…", { kind: j.kind }))}
-                <div className="s">{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t("Picked up again after a restart") : t("Rendering")} · {j.etaSec > 10 ? "~" : ""}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}</div>
+                <div className="s">{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t("Picked up again after a restart") : j.stage ? t(j.stage) : t("Rendering")} · {j.etaSec > 10 ? "~" : ""}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}</div>
               </div>
             </div>
           ))}
