@@ -166,7 +166,7 @@ export function wearOf(entry: string | null | undefined): string {
   const s = String(entry || "").replace(/\s+/g, " ").replace(/["“”()]/g, "");
   // (the first "wearing …", else the first "in a/his/her …" whose first few words name a garment — "in his fifties" is not one)
   const said = /\b(?:wearing|dressed in)\s+([^.;]{3,120})/i.exec(s)?.[1];
-  const inA = [...s.matchAll(/\bin (?:a|an|her|his|their) (?=([^.;]{3,120}))/gi)].map((x) => x[1]).find((x) => WEAR_WORDS.test(x.split(/\s+/).slice(0, 5).join(" ")));
+  const inA = [...s.matchAll(/\bin (?:a|an|her|his|their) (?=([^.;,]{3,120}))/gi)].map((x) => x[1]).find((x) => WEAR_WORDS.test(x.split(/\s+/).slice(0, 5).join(" ")));
   // (…else a clause of the entry that is only clothes — "…in her fifties, trim navy blazer and a leather portfolio")
   const clause = s.split(/,|;/).map((x) => x.trim()).slice(1).find((x) => WEAR_WORDS.test(x.split(/\s+/).slice(0, 5).join(" ")) && !/\b(?:in|with) (?:her|his|their) (?:twenties|thirties|forties|fifties|sixties|seventies)/i.test(x));
   const got = said && WEAR_WORDS.test(said) ? said : inA || clause;
