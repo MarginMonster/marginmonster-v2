@@ -638,7 +638,7 @@ test("the writer is told which shot may have no line: only a horror film's last"
   // said at the end of what a CAPTION is — every acted film; the exception for a horror film only (and, since a film
   // can be written in parts, 2026-11-25, only to what writes its END: a scene in the middle of a long one has a line
   // in every shot)
-  assert.ok(engine.includes("one of the two reports it (\\\"He says he can't thank us enough!\\\"). ${tmpl.key === \"horror\" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}\\n` +"));
+  assert.ok(engine.includes("one of the two reports it (\\\"He says he can't thank us enough!\\\"). \"}${tmpl.key === \"horror\" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}\\n` +"));
   // a line the writer marks "(silence)" or "—" is not kept as a line to be spoken or drawn
   assert.ok(engine.includes("caption: s.caption && !(acted && wordless(s.caption)) ? dropOrgEndorsementPossessive(s.caption) : undefined,"));
 });

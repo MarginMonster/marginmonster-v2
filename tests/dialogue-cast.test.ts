@@ -111,7 +111,7 @@ test("the writer is told — and then it is checked, before the lengths are", ()
   assert.ok(engine.includes("ONLY the two people in the shot ever speak: the NAME before the colon is always one of their two names, the same single word every time."));
   assert.ok(engine.includes("is talked ABOUT or stands silent in the background, and is never heard"));
   // checked: once, with the places, before the long lines are counted — and any trouble changes nothing
-  const check = engine.indexOf("const unseen = unseenLines(written, wheres);");
+  const check = engine.indexOf("const unseen = unseenLines(written, wheres)");
   const lengths = engine.indexOf("const long = linesTooLong(written);");
   assert.ok(check > 0 && lengths > check, "a rewritten line is counted like any other");
   assert.ok(engine.includes("const next = takeSeen(written, (JSON.parse(raw) as { lines?: unknown }).lines, wheres);"));

@@ -47,7 +47,7 @@ import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
-import { takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
+import { speakerKey, takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
 import { WHAT_FRIGHTENS, inheritPlaces, keepGuess, placeNamed, placesAsk, takePlaces } from "./story-picture";
 // PROPS & MOVES (2026-11-26, SPEC-S16): what a told story's characters always have, their moves — and nobody else's character
@@ -1064,7 +1064,7 @@ export async function previewFilmTreatment(opts: {
     // the film itself (film-dialogue → dealStagings) — the writer does not choose it.
     ? `\nWrite it as a SHORT FILM SCENE with CHARACTER DIALOGUE. Return EXACTLY ${scenes} consecutive SHOTS. Each shot has ${freeLines ? "FIVE" : "FOUR"} fields:\n` +
       `• VISUAL — ${happensBrief(actIdeas)}\n` +
-      `• CAPTION — formatted EXACTLY as "NAME: what they say", ONE speaker per shot. ${freeLines ? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words (~7-9 seconds of speech). This is a HARD window — NEVER a short one-liner (a line that doesn't fill the shot leaves dead air, which makes the AI voice stall or repeat words), and NEVER more than 18 words, because a longer line overruns the 10-second clip and gets cut off at the end. Count the words and stay inside 15-18."} The speaker ALTERNATES shot to shot, building a real back-and-forth with a clear turn at the end; use the cast's names, and make each line a genuine REPLY to the one before it (never a non-sequitur). ONLY the two people in the shot ever speak: the NAME before the colon is always one of their two names, the same single word every time. Anyone else the story needs — a shopkeeper, a parent, a stranger — is talked ABOUT or stands silent in the background, and is never heard; when what they say or do matters, one of the two reports it (\"He says he can't thank us enough!\"). ${tmpl.key === "horror" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}\n` +
+      `• CAPTION — formatted EXACTLY as "NAME: what they say", ONE speaker per shot. ${freeLines ? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words (~7-9 seconds of speech). This is a HARD window — NEVER a short one-liner (a line that doesn't fill the shot leaves dead air, which makes the AI voice stall or repeat words), and NEVER more than 18 words, because a longer line overruns the 10-second clip and gets cut off at the end. Count the words and stay inside 15-18."} The speaker ALTERNATES shot to shot, building a real back-and-forth with a clear turn at the end; use the cast's names, and make each line a genuine REPLY to the one before it (never a non-sequitur). ${freeLines ? "ONLY the people in the cast speak: the NAME before the colon is always one of the cast's names, the same words every time — the film's third person, when the cast has one, as its own rule says. Anyone the cast does not name — a passer-by, a voice off — is never heard. " : "ONLY the two people in the shot ever speak: the NAME before the colon is always one of their two names, the same single word every time. Anyone else the story needs — a shopkeeper, a parent, a stranger — is talked ABOUT or stands silent in the background, and is never heard; when what they say or do matters, one of the two reports it (\"He says he can't thank us enough!\"). "}${tmpl.key === "horror" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}\n` +
       // (THE FILM IS METERED IN SECONDS — natural-lines.ts → secondsBudget: "meter by second not by shots", the owner, 2026-12-06)
       (freeLines && Number(opts.targetSeconds) > 0 ? `${secondsBudget(Number(opts.targetSeconds))}\n` : "") +
       `• WHERE — the LOCATION this beat happens in, as a short vivid label (e.g. "${whereEx}"). EVERY shot has one, and while the place stays the same it is the SAME words, letter for letter — other words are read as another place.${lookWords ? ` Every WHERE says this film's light and time of day in its own words — ${lookWords}.` : ""}\n` +
@@ -1959,7 +1959,11 @@ export async function previewFilmTreatment(opts: {
   if (tmpl.dialogue && !narrated) {
     const written = list.map((s) => s.caption || "");
     const wheres = list.map((s) => s.where || "");
-    const unseen = unseenLines(written, wheres);
+    // (A LEAN FILM'S THIRD PERSON IS ON SCREEN — played by one of our actors, an element with Kling's own voice: their own
+    //  line is theirs to say, never rewritten into a relay. "The Italian Lifeline", 2026-12-07: the client's reveal came out
+    //  of Omar's and Mei's mouths. Only a speaker the script's cast does not name goes back.)
+    const castKeys = new Set(freeLines && Array.isArray(cast) ? cast.map((c) => speakerKey(String(c).split(",")[0])).filter(Boolean) : []);
+    const unseen = unseenLines(written, wheres).filter((i) => !castKeys.has(speakerKey((/^\s*([^:]{1,40}):/.exec(written[i]) || [])[1])));
     if (unseen.length) {
       try {
         const raw = await anthropicText(unseenAsk(written, wheres), {
@@ -1969,7 +1973,7 @@ export async function previewFilmTreatment(opts: {
         const next = takeSeen(written, (JSON.parse(raw) as { lines?: unknown }).lines, wheres);
         const took = unseen.filter((i) => next[i] !== written[i]);
         console.log(`[film] ${unseen.length} line${unseen.length === 1 ? "" : "s"} spoken by somebody who is not on screen — ${took.length} rewritten for one of the two who are`);
-        list = list.map((s, i) => (next[i] && next[i] !== written[i] ? { ...s, caption: next[i] } : s));
+        list = list.map((s, i) => (unseen.includes(i) && next[i] && next[i] !== written[i] ? { ...s, caption: next[i] } : s));
         castNote = { unseen: unseen.length, fixed: took.length, ...(took.length < unseen.length ? { note: `${unseen.length - took.length} of ${unseen.length} had no usable rewrite` } : {}) };
       } catch (e) {
         const why = e instanceof Error ? e.message.slice(0, 140) : String(e);
