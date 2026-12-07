@@ -3871,7 +3871,8 @@ export default function FilmStudio() {
     secondsOf: lenSecs,
     tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, estimateFilmTokens)?.tokens ?? 0,
     minutesOf: (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== "still", per: lenPer, veo: dialogueEngine === "veo" }),
-    unit: (narrated ? "scenes" : "shots") as "scenes" | "shots",
+    // (an acted film is metered in SECONDS — the owner, 2026-12-06: "meter by second not by shots"; a told story counts scenes)
+    unit: (narrated ? "scenes" : "seconds") as "scenes" | "seconds",
     free: cost === 0,
     disabled: writing || storyHasWork,
   } : null;
@@ -6325,7 +6326,7 @@ export default function FilmStudio() {
             <button type="button" style={{ order: 5 }} className={`mm-card${storyCard === "length" ? " on" : ""}${storyDone.length ? " done" : ""}`} onClick={() => tapStory("length")}>
               <span className="mm-step" aria-hidden="true">{storyDone.length ? <Ico n="check" size={13} /> : 2 + stepAt}</span>
               <span className="mm-card-top"><span className="mm-card-ico c4"><Ico n="film" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The cut")}</span><b>{t("Length")}</b></span></span>
-              <span className="mm-val">{lenLabel(scenes)} · {narrated ? (scenes === 1 ? t("1 scene") : t("{n} scenes", { n: scenes })) : (scenes === 1 ? t("1 shot") : t("{n} shots", { n: scenes }))}</span>
+              <span className="mm-val">{lenLabel(scenes)}{narrated ? ` · ${scenes === 1 ? t("1 scene") : t("{n} scenes", { n: scenes })}` : ""}</span>
               {/* (a told story's rung, said on the card itself — still or moving, and what that comes to) */}
               {narrated && d.storyMotion && (
                 <span className={`mm-val mm-val-pics is-${pictures}`}>{t(pictures === "still" ? "Still pictures" : "Moving pictures")}{pictures === "still" && stillCamera !== "gentle" ? <> · {t(STILL_CAMERA_NAMES[stillCamera])}</> : null} · <b>{t("≈ {n} tokens", { n: lenTokens(scenes).toLocaleString("en-US") })}</b></span>

@@ -346,7 +346,8 @@ test("RUN: the thumb sits on the length the film HAS — a script edited to twel
 
 test("the card says what the slider says: '≈ 1:44 · 18 shots' — 'scenes' for a story", () => {
   assert.ok(ui.includes("const lenLabel = (n: number) => `≈ ${filmClock(lenSecs(n))}`;"));
-  assert.ok(ui.includes("<span className=\"mm-val\">{lenLabel(scenes)} · {narrated ? (scenes === 1 ? t(\"1 scene\") : t(\"{n} scenes\", { n: scenes })) : (scenes === 1 ? t(\"1 shot\") : t(\"{n} shots\", { n: scenes }))}</span>"));
+  // (an acted film is metered in seconds — no shot count since 2026-12-06, the owner: "meter by second not by shots")
+  assert.ok(ui.includes("<span className=\"mm-val\">{lenLabel(scenes)}{narrated ? ` · ${scenes === 1 ? t(\"1 scene\") : t(\"{n} scenes\", { n: scenes })}` : \"\"}</span>"));
   // the slider's own big figure is the same clock of the same seconds
   const kit = read("app", "components", "film", "LengthSlider.tsx");
   assert.ok(kit.includes("const secs = secondsOf(shots);") && kit.includes("{filmClock(secs)}</output>"));

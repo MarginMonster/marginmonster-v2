@@ -1285,3 +1285,13 @@ test("UI AUDIT 2026-12-02 on the board: a run names its speaker once, a silent s
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   for (const bg of ["FDFCF7", "FFFFFF", "F4EFE1"]) assert.ok(ratio("5F6B63", bg) >= 4.5, `the third ink on #${bg}`);
 });
+
+test("an acted film's length is said in seconds alone — no shot count (the owner: \"meter by second not by shots\")", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app/components/film/LengthSlider.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes('unit: "shots" | "scenes" | "seconds";'));
+  assert.ok(src.includes('const count = unit === "seconds" ? ""'));
+  assert.ok(src.includes("{count && <span className=\"fk-len-count fk-num\">{count}</span>}"));
+  const page = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes('unit: (narrated ? "scenes" : "seconds") as "scenes" | "seconds",'));
+});

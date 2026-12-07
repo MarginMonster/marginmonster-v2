@@ -39,8 +39,9 @@ export type LengthSliderProps = {
   secondsOf: (shots: number) => number;
   tokensOf: (shots: number) => number;
   minutesOf: (shots: number) => [number, number];
-  /** An acted film counts shots; a told story, scenes. */
-  unit: "shots" | "scenes";
+  /** A told story counts scenes; "seconds" shows the time alone — an acted film is metered in seconds, never shots (the
+   *  owner, 2026-12-06: "meter by second not by shots"); "shots" as before. */
+  unit: "shots" | "scenes" | "seconds";
   /** Films cost nothing while they are being finished: said beside the estimate. */
   free: boolean;
   /** Greyed and still (while something else is being asked). */
@@ -101,7 +102,8 @@ export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minu
   const secs = secondsOf(shots);
   const tokens = Math.max(0, Math.round(tokensOf(shots)));
   const [lo, hi] = minutesOf(shots);
-  const count = unit === "scenes"
+  const count = unit === "seconds" ? ""
+    : unit === "scenes"
     ? (shots === 1 ? t("1 scene") : t("{n} scenes", { n: shots }))
     : (shots === 1 ? t("1 shot") : t("{n} shots", { n: shots }));
   const cost = t("≈ {n} tokens", { n: tokens.toLocaleString("en-US") });
@@ -115,7 +117,7 @@ export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minu
   // the widest things the two figures will ever show, so their boxes never change size
   const longest = list[list.length - 1];
   const widestClock = filmClock(stopSeconds[stopSeconds.length - 1] || 0).length;
-  const widestCount = (unit === "scenes" ? t("{n} scenes", { n: longest }) : t("{n} shots", { n: longest })).length;
+  const widestCount = unit === "seconds" ? 0 : (unit === "scenes" ? t("{n} scenes", { n: longest }) : t("{n} shots", { n: longest })).length;
   // ENERGY (lib/length-energy.ts): the stop's own colour off one ramp, and more life the farther it goes
   const nrg = lengthEnergy(at, list.length);
   const frac = fracOf(at, list.length);
@@ -129,14 +131,14 @@ export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minu
       <div className="fk-len-read">
         {/* (keyed by the stop: a new stop is a new element, so the little "pop" plays again — no script) */}
         <output key={at} className="fk-len-time fk-num" htmlFor={id}>{filmClock(secs)}</output>
-        <span className="fk-len-count fk-num">{count}</span>
+        {count && <span className="fk-len-count fk-num">{count}</span>}
       </div>
       <div className="fk-len-strip">
         <span className="fk-len-film" aria-hidden="true"><i className="fk-len-lit" /></span>
         <input
           id={id} className="fk-len-in" type="range" min={0} max={list.length - 1} step={1} value={at} disabled={disabled}
           aria-label={t("How long?")}
-          aria-valuetext={`${filmClock(secs)} · ${count} · ${cost}`}
+          aria-valuetext={count ? `${filmClock(secs)} · ${count} · ${cost}` : `${filmClock(secs)} · ${cost}`}
           onChange={(e) => { const i = Math.max(0, Math.min(list.length - 1, Number(e.target.value) || 0)); if (list[i] !== value) onChange(list[i]); }}
         />
         <span className="fk-len-thumb" aria-hidden="true"><b key={at} className="fk-len-knob"><i /></b></span>
