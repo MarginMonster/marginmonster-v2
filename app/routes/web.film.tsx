@@ -21,7 +21,7 @@ import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
-import { OLD_SHOT_SECONDS, leanShotCount } from "../lib/lean-scenes";
+import { OLD_SHOT_SECONDS, leanFiguresOf, leanShotCount } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
@@ -820,6 +820,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         console.error(`[film] treatment write failed, trying once more: ${first instanceof Error ? first.message.slice(0, 200) : first}`);
         await new Promise((r) => setTimeout(r, 1200));
         treatment = await previewFilmTreatment(args);
+      }
+      // THE WRITER'S OTHER PEOPLE, SEEN BEFORE GENERATE (lean-scenes.ts → leanFiguresOf; the owner: "generate the reference face of
+      // them before shipping to video", "accuracy buffs"): a lean film's extra people — the client, the boss — are drawn now, once,
+      // so the storyboard shows who will be in it, and the film is made with these very faces (treatment.faces → the lean
+      // engine). One that cannot be drawn is drawn at render, as before.
+      if (freeLines && treatment && Array.isArray(treatment.cast)) {
+        const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: "chosen" })), tmpl.key);
+        if (figs.length) {
+          const { renderActorPortrait } = await import("../lib/film-dialogue.server");
+          const drawn = await Promise.all(figs.map((f) => renderActorPortrait(f.look, "realistic").catch(() => null)));
+          const faces: Record<string, string> = {};
+          figs.forEach((f, i) => { if (drawn[i]) faces[f.id] = drawn[i] as string; });
+          if (Object.keys(faces).length) treatment = { ...treatment, faces };
+        }
       }
       return json({ treatment });
     } catch (e) {
@@ -6928,8 +6942,10 @@ export default function FilmStudio() {
           {/* THE SCRIPT CHECK (script-check.ts — the owner, 2026-12-07: "accuracy buffs"): who speaks and how often, anybody
               not in the cast, the writer's extra people, how long it runs, the seating — said before a token is spent */}
           {isStoryboard && !narrated && (seeds?.treatment || treatment) && (() => {
-            const tr = (seeds?.treatment || treatment) as unknown as { scenes: CheckShot[]; cast?: string[]; targetSeconds?: number };
+            const tr = (seeds?.treatment || treatment) as unknown as { scenes: CheckShot[]; cast?: string[]; targetSeconds?: number; faces?: Record<string, string> };
             const items = scriptCheck({ scenes: tr.scenes || [], cast: tr.cast, chosen: pickedStars.map((r) => r.name), targetSeconds: tr.targetSeconds });
+            // (the writer's extra people, with the faces drawn for them at Start — who will be in it, before a token is spent)
+            const extras = leanFiguresOf(tr.cast, pickedStars.map((r) => ({ name: r.name, id: "chosen" })), template).filter((f) => tr.faces?.[f.id]);
             return items.length ? (
               <ul className="fs-check" aria-label={t("Script check")} style={{ listStyle: "none", margin: "0 0 10px", padding: "10px 12px", borderRadius: 12, border: "1px solid var(--line, #d9e2dc)", display: "grid", gap: 4, fontSize: 13.5 }}>
                 {items.map((it, k) => (
@@ -6937,6 +6953,16 @@ export default function FilmStudio() {
                     <span aria-hidden="true">{it.ok ? "✓" : "⚠"}</span><span>{it.text}</span>
                   </li>
                 ))}
+                {extras.length > 0 && (
+                  <li style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+                    {extras.map((f) => (
+                      <figure key={f.id} style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
+                        <img src={tr.faces![f.id]} alt={f.name} width={44} height={44} style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover" }} />
+                        <figcaption style={{ fontSize: 12.5 }}>{f.name}</figcaption>
+                      </figure>
+                    ))}
+                  </li>
+                )}
               </ul>
             ) : null;
           })()}

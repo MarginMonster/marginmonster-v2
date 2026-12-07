@@ -343,3 +343,18 @@ test("the length asked reaches the calls: treatment.targetSeconds stretches the 
   }
   assert.equal(long.flatMap((c) => c.shots).filter((d) => d === 3).length, 2, "the two inserts keep their 3 s");
 });
+
+test("faces drawn at Start (treatment.faces — shown on the storyboard) are the film's: nothing drawn again at render", async () => {
+  const scenes: LeanScriptShot[] = [
+    { visual: "Valentina waits at the desk.", caption: "VALENTINA: He's late.", where: TWELFTH[0].where },
+    { visual: "The client steps in and offers Valentina his hand.", caption: "JAMAL: That's him.", where: TWELFTH[0].where, beat: "two" },
+  ];
+  const s = stand({ admin: true });
+  const drawn: string[] = [];
+  s.deps.drawPortrait = async (look) => { drawn.push(look); return "/renders/other.jpg"; };
+  const f = film({ template: { key: "comedy", name: "Comedy Film", sceneHint: "an office" }, treatment: { title: "T", scenes, cast: ["VALENTINA, a nurse", "JAMAL, a nurse", "THE CLIENT, a silver-haired man in his sixties in a charcoal suit"], faces: { "fig-client": "/renders/start-face.jpg" } } });
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  assert.deepEqual(drawn, [], "the Start face is used");
+  const els = s.asked[0].body.elements as Array<{ frontal_image_url: string }>;
+  assert.ok(els.some((e) => e.frontal_image_url === `${BASE}/renders/start-face.jpg`));
+});

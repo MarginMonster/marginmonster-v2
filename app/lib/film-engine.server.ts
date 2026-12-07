@@ -485,6 +485,8 @@ export interface FilmTreatment {
   lineFit?: { was: number[]; now: number[]; note?: string };
   /** a lean film's length asked, in seconds (natural-lines.ts → secondsBudget; lean-scenes.ts → stretchToLength) */
   targetSeconds?: number;
+  /** a lean film's extra people's portraits, drawn at Start (by figureId — lean-scenes.ts → leanFiguresOf) */
+  faces?: Record<string, string>;
   /** An ACTED film's lines by somebody who is not on screen (dialogue-cast.ts): how many there were, how
    *  many were rewritten for one of the two who are, and what went wrong if anything did. */
   castFit?: { unseen: number; fixed: number; note?: string };

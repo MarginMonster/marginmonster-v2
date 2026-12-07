@@ -50,7 +50,7 @@ export type LeanFilmIn = {
   section?: string;
   topic?: string;
   template: { key: string; name: string; sceneHint?: string };
-  treatment: { title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string; /** the length asked (natural-lines.ts → secondsBudget) */ targetSeconds?: number };
+  treatment: { title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string; /** the length asked (natural-lines.ts → secondsBudget) */ targetSeconds?: number; /** the extra people's faces drawn at Start */ faces?: Record<string, string> };
   /** the film's cast as the engine settled it (castActors), each with ownVoice: a voice the maker chose */
   cast: ReadonlyArray<NonNullable<LeanCastIn> & { voiceId?: string | null; look?: string | null }>;
   /** the cast as the maker posted it — billed on the poster */
@@ -178,7 +178,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   // 0) THE WRITER'S OTHER PEOPLE — a face each, drawn once from the writer's words and kept (lean-scenes.ts → leanFiguresOf;
   //    the owner: "generate the reference face of them before shipping to video"). One that cannot be drawn is spoken for by
   //    name, as before — never a reason to leave the lean path.
-  const faces: Record<string, string> = { ...(kept.faces || {}) };
+  // (drawn at Start and shown on the storyboard — treatment.faces — or kept from a run before)
+  const faces: Record<string, string> = { ...(o.treatment.faces || {}), ...(kept.faces || {}) };
   const figures = leanFiguresOf(o.treatment.cast, cast.people, o.template.key);
   for (const f of figures) {
     if (faces[f.id] || !deps.drawPortrait) continue;
