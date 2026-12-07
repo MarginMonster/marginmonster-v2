@@ -90,3 +90,25 @@ test("…and in code: every TONE of an English acted film loses 'flat' the momen
   assert.equal(unflat("flat, pointed, a little exasperated"), "pointed, a little exasperated");
   assert.equal(unflat("flat, trying not to laugh"), "trying not to laugh");
 });
+
+/* ---- "the client realistically wouldn't run in like his best friend and grab him" / "it never actually makes it to the
+ * 'funny' part" (2026-12-06, "Fluent Till Monday") ---- */
+import { BEHAVE_BY_RELATIONSHIP, PAYOFF_LANDS } from "../app/lib/natural-lines.ts";
+
+test("people behave as their relationship allows — every acted film", () => {
+  assert.match(BEHAVE_BY_RELATIONSHIP, /a client, a boss, a stranger or somebody just met keeps a polite distance/);
+  assert.match(BEHAVE_BY_RELATIONSHIP, /never a hug, a grab, an arm round the shoulder or a clap on the back/);
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("`${BEHAVE_BY_RELATIONSHIP}\\n` +"));
+});
+
+test("the payoff lands with a shot to spare — told to the part that ends a film, never to horror", () => {
+  assert.match(PAYOFF_LANDS, /no later than the SECOND-TO-LAST shot, so the LAST shot is the reaction to it/);
+  assert.match(PAYOFF_LANDS, /clear by the second spoken line/);
+  // the owner: "the writer needs to take the length of desired content into consideration… full circle within the requested time"
+  assert.match(PAYOFF_LANDS, /FULL CIRCLE inside the length asked/);
+  assert.match(PAYOFF_LANDS, /cut the build-up, never the payoff or the reaction/);
+  assert.doesNotMatch(PAYOFF_LANDS, /\b(joke|comedy|funny|client|Italian)\b/i, "any genre's turn, not one film's");
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes('(ends && tmpl.key !== "horror" ? `${PAYOFF_LANDS}\\n` : "") +'));
+});

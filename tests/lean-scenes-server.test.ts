@@ -222,3 +222,47 @@ test("an invented person and a stock actor: only the stock actor is an element; 
   const shots = body.multi_prompt as Array<{ prompt: string }>;
   assert.match(shots[1].prompt, /AGNES, urgent, frightened, says: "You should not have come back tonight\."/);
 });
+
+/* ---- a scene split into parts carries on from where it was left (2026-12-06 — the owner: "i seen a bad transition in
+ * there": part 2 of "Fluent Till Monday" opened on the scene's FIRST picture and morphed into where part 1 had ended) ---- */
+import { continuedFrom } from "../app/lib/lean-scenes.ts";
+
+test("continuedFrom: a part after the first carries on from the part before it; a first part or another scene from nothing", () => {
+  const calls = [{ scene: 0, part: 0 }, { scene: 0, part: 1 }, { scene: 1, part: 0 }, { scene: 0, part: 2 }];
+  assert.equal(continuedFrom(calls, 0), -1);
+  assert.equal(continuedFrom(calls, 1), 0);
+  assert.equal(continuedFrom(calls, 2), -1);
+  assert.equal(continuedFrom(calls, 3), 1);
+  assert.equal(continuedFrom(calls, 9), -1);
+});
+
+test("a split scene: part 2 is asked only once part 1 is done, and starts on part 1's LAST FRAME — not the place's first picture", async () => {
+  // one scene long enough to be split: the twelfth film's shots, all in its first place
+  const one = TWELFTH.map((s) => ({ ...s, where: TWELFTH[0].where }));
+  const longer = [...one, ...one.map((s) => ({ ...s }))];
+  const s = stand({ admin: true });
+  const order: string[] = [];
+  const submit = s.deps.submit;
+  s.deps.submit = async (m, b) => { order.push(`submit:${String(b.start_image_url).split("/").pop()}`); return submit(m, b); };
+  const poll = s.deps.poll;
+  s.deps.poll = async (m, rid, ms) => { order.push(`done:${rid}`); return poll(m, rid, ms); };
+  s.deps.lastFrame = async (clip) => `/renders/${path.basename(clip).replace(/\.mp4$/, "")}-last.jpg`;
+  const f = film({ treatment: { title: "Split", scenes: longer, cast: ["VALENTINA, a nurse", "JAMAL, a nurse"] } });
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  assert.ok(s.asked.length >= 2, `split into ${s.asked.length} calls`);
+  assert.equal(s.asked[0].body.start_image_url, `${BASE}/renders/tm-master-0.jpg`, "the first part on the place's picture");
+  for (let k = 1; k < s.asked.length; k++) assert.equal(s.asked[k].body.start_image_url, `${BASE}/renders/rid-${k}-last.jpg`, `part ${k + 1} on part ${k}'s last frame`);
+  assert.ok(order.indexOf("done:rid-1") < order.indexOf("submit:rid-1-last.jpg"), order.join(" "));
+  assert.ok(s.logs.some((l) => /starts where 1\.1 ended/.test(l)));
+});
+
+test("no last frame (it cannot be taken, or no way to take it): the part starts on the place's picture, as before", async () => {
+  const one = TWELFTH.map((s) => ({ ...s, where: TWELFTH[0].where }));
+  const longer = [...one, ...one.map((s) => ({ ...s }))];
+  const s = stand({ admin: true });
+  s.deps.lastFrame = async () => { throw new Error("ffmpeg said no"); };
+  assert.equal(await leanFilm(film({ treatment: { title: "Split", scenes: longer, cast: ["VALENTINA, a nurse", "JAMAL, a nurse"] } }), s.deps), "asset-lean-1");
+  assert.ok(s.asked.length >= 2);
+  assert.ok(s.asked.every((a) => a.body.start_image_url === `${BASE}/renders/tm-master-0.jpg`));
+  assert.ok(s.logs.some((l) => /no last frame/.test(l)));
+});

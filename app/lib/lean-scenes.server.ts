@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, leanAllowed, leanCalls, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
@@ -104,6 +104,9 @@ export type LeanDeps = {
   /** the clip at `url`, downloaded into the render folder — its local path */
   fetchClip: (url: string, tag: string) => Promise<string>;
   onDisk: (localPath: string) => boolean;
+  /** the last frame of a clip, as a /renders picture — the first frame of the part of its scene that comes next
+   *  (lean-scenes.ts → continuedFrom); "" or absent: that part starts on the place's picture, as before */
+  lastFrame?: (clipPath: string) => Promise<string>;
   finish: (o: LeanFinishIn) => Promise<string>;
   log: (line: string) => void;
 };
@@ -211,6 +214,15 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   // 3) THE CALLS — three in flight; the first that fails ends the lean film
   const clips: string[] = new Array(calls.length).fill("");
   const run = { failed: "" };
+  // (each call's own "done" — a part of a scene that is split waits on the part before it, and starts on its last frame:
+  //  lean-scenes.ts → continuedFrom; the owner, "i seen a bad transition in there")
+  const gates = calls.map(() => {
+    let done: () => void = () => {};
+    let fail: (e: unknown) => void = () => {};
+    const p = new Promise<void>((a, b) => { done = a; fail = b; });
+    p.catch(() => { /* waited on only by the part after it */ });
+    return { p, done, fail };
+  });
   const one = async (i: number): Promise<void> => {
     const c = calls[i];
     const key = callKey(c);
@@ -218,7 +230,14 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (had.clip && deps.onDisk(had.clip)) { clips[i] = had.clip; return; }
     let rid = had.rid || "";
     if (!rid) {
-      const body = leanRequestBody(c, { startImage: absOf(base, pictures[c.placeKey]), filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine });
+      let start = absOf(base, pictures[c.placeKey]);
+      const prev = continuedFrom(calls, i);
+      if (prev >= 0 && deps.lastFrame) {
+        await gates[prev].p;
+        const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — the place's picture`); return ""; });
+        if (frame) { start = absOf(base, frame); deps.log(`[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
+      }
+      const body = leanRequestBody(c, { startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine });
       rid = await deps.submit(engine.model, body);
       state.calls[key] = { rid };
       await save();
@@ -238,8 +257,9 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const lane = async (): Promise<void> => {
     while (!run.failed && next < calls.length) {
       const i = next++;
-      try { await one(i); }
+      try { await one(i); gates[i].done(); }
       catch (e) {
+        gates[i].fail(e);
         if (!run.failed) {
           run.failed = `a call failed (${engine.name}${engine.voices && Object.values(voices).some(Boolean) ? ", with bound voices" : ""}) — scene ${calls[i].scene + 1}${calls[i].part ? `.${calls[i].part + 1}` : ""}: ${why(e)}`;
           state.failed = why(run.failed).slice(0, 200);
@@ -423,6 +443,16 @@ const liveDeps: LeanDeps = {
     return file;
   },
   onDisk: (p) => !!p && fs.existsSync(p),
+  lastFrame: async (clip) => {
+    const { runFfmpeg } = await import("./ugc-ad-pipeline.server");
+    const name = `${path.basename(clip).replace(/\.mp4$/i, "")}-last.jpg`;
+    const out = path.join(RENDERS(), name);
+    // (a hair before the very end — the last decoded frame, sharp)
+    const r = await runFfmpeg(["-y", "-sseof", "-0.12", "-i", clip, "-frames:v", "1", "-q:v", "2", out]);
+    if (r.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 5_000) throw new Error(`the last frame could not be taken (${(r.stderr || "").slice(-120)})`);
+    try { const { mirrorRender } = await import("./object-storage.server"); await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
+    return `/renders/${name}`;
+  },
   finish: finishLive,
   log: (line) => console.log(line),
 };

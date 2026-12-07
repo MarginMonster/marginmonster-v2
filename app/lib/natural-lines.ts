@@ -41,6 +41,20 @@ export const NO_FLAT_TONE = "A TONE never says \"flat\", \"monotone\" or \"deadp
  *  horror (whose hidden, half-seen thing is on purpose). */
 export const SEEN_PLAINLY = "ANYONE SEEN IS A REAL PERSON — in this film, whoever comes into view (the figure, a client, a passer-by) is seen PLAINLY, lit by the place's own light, their age, face and clothes said in the VISUAL (\"a grey-haired man in a navy suit steps through the doors\"). NEVER a silhouette, a shadow, a dark shape or an outline.";
 
+/** PEOPLE BEHAVE AS THEIR RELATIONSHIP ALLOWS (2026-12-06 — the owner, of "Fluent Till Monday": "the client realistically
+ *  wouldn't run in like his best friend and grab him"; its VISUAL had him clap OMAR's shoulder, beaming, at a first meeting).
+ *  Every acted film. */
+export const BEHAVE_BY_RELATIONSHIP = "PEOPLE BEHAVE AS THEIR RELATIONSHIP ALLOWS — a client, a boss, a stranger or somebody just met keeps a polite distance: a handshake, a nod, a smile across a desk — never a hug, a grab, an arm round the shoulder or a clap on the back. Touch is only between people close enough for it (family, partners, old friends), and only as much as the moment calls for.";
+
+/** THE PAYOFF LANDS (2026-12-06 — the owner: "it never actually makes it to the 'funny' part. the build up to the funny
+ *  part is there, but I think this could just be pacing with the writer"). "Fluent Till Monday" spent seven of its nine
+ *  shots setting up and ended ON its punchline, with no shot after it to let it land. Said to the part that ends a film,
+ *  in every acted genre but horror (whose last shot is what is SEEN: acted-staging.ts → SEEN_AT_THE_END). */
+// (…and "the writer needs to take the length of desired content into consideration. It was to full circle within the
+//  requested time": the shots it is given ARE the length asked — the whole arc fits in them, and when it is tight the
+//  build-up gives way, never the payoff)
+export const PAYOFF_LANDS = "THE PAYOFF LANDS — the story comes FULL CIRCLE inside the length asked: the shots you are given are the whole film, so plan the arc to fit them. Set the situation up FAST (it is clear by the second spoken line), make every beat after it worse, and land the turn the film is about — the punchline, the reveal, the twist — no later than the SECOND-TO-LAST shot, so the LAST shot is the reaction to it: a face, a short line that tops it, or a beat of silence. When the shots are few, cut the build-up, never the payoff or the reaction. Never end on the build-up, and never squeeze the payoff into the film's last moment.";
+
 /** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
  *  (dialogue-fit.ts) still cuts a line that runs too long. */
 export const FREE_LINES =

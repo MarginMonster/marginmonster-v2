@@ -45,7 +45,7 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { FREE_LINES, NO_FLAT_TONE, SEEN_PLAINLY, talkLikePeople } from "./natural-lines";
+import { BEHAVE_BY_RELATIONSHIP, FREE_LINES, NO_FLAT_TONE, PAYOFF_LANDS, SEEN_PLAINLY, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -1049,6 +1049,10 @@ export async function previewFilmTreatment(opts: {
       `• TONE — HOW this exact line is delivered: a short emotional direction for the voice (e.g. "coldly, with quiet menace", "voice rising in anger", "quietly, barely holding it together"). It must MATCH the words so the read is never flat or monotone.${talkEnglish ? ` ${NO_FLAT_TONE}` : ""}\n` +
       // (PEOPLE TALK LIKE PEOPLE — natural-lines.ts: the owner, 2026-12-06, "robot language… no slang… perfect English sentences")
       (talkEnglish ? `${talkLikePeople({ child: !!tmpl.childSafe })}\n` : "") +
+      // (natural-lines.ts — the owner, 2026-12-06: the client "wouldn't run in like his best friend and grab him"; and "it never
+      //  actually makes it to the 'funny' part": the payoff, said to the part that ends the film, never to horror's)
+      `${BEHAVE_BY_RELATIONSHIP}\n` +
+      (ends && tmpl.key !== "horror" ? `${PAYOFF_LANDS}\n` : "") +
       `${CAMERA_IS_DEALT}\n` +
       // (one scene of a long film: which places the film is set in, and whether it comes back to one, is its PLAN's)
       `${one ? ONE_TAKE.replace(NEVER_BACK, "") : ONE_TAKE}\n` +

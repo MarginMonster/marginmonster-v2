@@ -426,6 +426,17 @@ export function leanRequestBody(call: LeanCall, o: { startImage: string; filesFo
     aspect_ratio: o.aspect,
   };
 }
+/** THE CALL A CALL CARRIES ON FROM (2026-12-06 — the owner: "i seen a bad transition in there"). A scene longer than one
+ *  call is split into parts (leanCalls), and every call used to start on the place's FIRST picture — so part 2 of "Fluent
+ *  Till Monday" opened on OMAR alone with his note and MEI back at her desk, then morphed in half a second into the two of
+ *  them whispering together, where part 1 had left them. A part after the first starts on the LAST FRAME of the part before
+ *  it (lean-scenes.server.ts). The index of that part, or -1: the first part of a scene, or a call in a place of its own. */
+export function continuedFrom(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part">>, i: number): number {
+  const c = calls[i];
+  if (!c || !(c.part > 0)) return -1;
+  return calls.findIndex((d) => d.scene === c.scene && d.part === c.part - 1);
+}
+
 /** Kling 4 Flash's one prompt: the call's shots in order, each as Kling's guide writes a shot — "Shot 1 (3s): …". */
 export const flashPrompt = (call: LeanCall): string => call.shots.map((s, k) => `Shot ${k + 1} (${s.seconds}s): ${s.prompt}`).join("\n");
 
