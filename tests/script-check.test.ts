@@ -63,5 +63,10 @@ test("Start draws the writer's extra people's faces for a lean film, and the sto
   assert.ok(page.includes("const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: \"chosen\" })), tmpl.key);"));
   assert.ok(page.includes("if (Object.keys(faces).length || Object.keys(figureStock).length) treatment = { ...treatment, faces, ...(Object.keys(figureStock).length ? { figureStock } : {}) };"));
   assert.ok(page.includes("const id = stockForLook(f.look, [...taken, ...Object.values(figureStock)], roster); if (id) figureStock[f.id] = id;"));
-  assert.ok(page.includes("<img src={tr.faces![f.id]} alt={f.name} width={44} height={44}"));
+  assert.ok(page.includes("<img src={tr.faces![f.id]} alt=\"\" width={48} height={48}"));
+  // EVERY ROLE IS CAST (the owner, 2026-12-07: "require select or choose someone from cast for the role"): one our actors fill
+  // when the words name no man or woman (a child is drawn — no child actors), and the maker can pick another above Generate
+  assert.ok(page.includes("const free = roster.find((r) => ![...taken, ...Object.values(figureStock)].includes(r.id));"));
+  assert.ok(page.includes("onClick={() => setRole(f.id, r.id)}"));
+  assert.ok(page.includes("setSeeds((prev) => (prev ? { ...prev, treatment: recast(prev.treatment) } : prev));"), "the board's script carries the pick to Generate");
 });

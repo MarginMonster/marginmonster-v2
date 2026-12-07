@@ -23,6 +23,7 @@ import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
 import { OLD_SHOT_SECONDS, leanFiguresOf, leanShotCount, stockForLook } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
+import { ELEMENT_CAST_IDS } from "../lib/take-elements";
 import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
@@ -836,6 +837,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           const taken = storyCast.map((c) => stockIdOfFace(String((c as { faceUrl?: string }).faceUrl || "")) || nameTok(c.name)).filter(Boolean) as string[];
           const figureStock: Record<string, string> = {};
           for (const f of figs) { const id = stockForLook(f.look, [...taken, ...Object.values(figureStock)], roster); if (id) figureStock[f.id] = id; }
+          // (EVERY ROLE IS CAST — the owner, 2026-12-07: "if the writer writes a scene… with a designated character it actually
+          //  require select or choose someone from cast for the role (That way reference photos + voices would be there)". A role
+          //  whose words name no man or woman still gets one of our actors — the maker sees who above Generate and can change
+          //  it. Only a child is drawn: we have no child actors.)
+          for (const f of figs) {
+            if (figureStock[f.id] || /\b(child|kid|boy|girl|toddler|baby|teen(ager)?)\b/i.test(f.look)) continue;
+            const free = roster.find((r) => ![...taken, ...Object.values(figureStock)].includes(r.id));
+            if (free) figureStock[f.id] = free.id;
+          }
           const { renderActorPortrait } = await import("../lib/film-dialogue.server");
           const drawn = await Promise.all(figs.map((f) => (figureStock[f.id] ? Promise.resolve(`/cast-elements/${figureStock[f.id]}/front.jpg`) : renderActorPortrait(f.look, "realistic").catch(() => null))));
           const faces: Record<string, string> = {};
@@ -2690,6 +2700,16 @@ export default function FilmStudio() {
   const toggleFeat = (img: string) => setFeatPick((p) => (p.includes(img) ? p.filter((x) => x !== img) : [...p, img]));
   const [scenes, setScenes] = useState(tmpl?.defaultScenes || 6);
   const [treatment, setTreatment] = useState<Treatment | null>(null);
+  // WHO PLAYS THE WRITER'S ROLES (the client, the boss — cast at Start, treatment.figureStock): the role whose picker is open,
+  // and the change — the script and its board carry it, so the film is made with the actor shown
+  const [rolePick, setRolePick] = useState<string | null>(null);
+  const setRole = (fid: string, id: string) => {
+    type Roles = { faces?: Record<string, string>; figureStock?: Record<string, string> };
+    const recast = <T,>(t: T): T => { const r = t as unknown as Roles; return { ...t, faces: { ...(r.faces || {}), [fid]: `/cast-elements/${id}/front.jpg` }, figureStock: { ...(r.figureStock || {}), [fid]: id } }; };
+    setTreatment((cur) => (cur ? recast(cur) : cur));
+    setSeeds((prev) => (prev ? { ...prev, treatment: recast(prev.treatment) } : prev));
+    setRolePick(null);
+  };
   // MUSIC VIDEO: the scene count is the picked seconds ÷ the pace's scene length. A song written for a
   // different number of scenes is a different song, so it is cleared with the count (the stills go with
   // `scenes`, in the effect further down).
@@ -6961,16 +6981,37 @@ export default function FilmStudio() {
                     <span aria-hidden="true">{it.ok ? "✓" : "⚠"}</span><span>{it.text}</span>
                   </li>
                 ))}
-                {extras.length > 0 && (
-                  <li style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
-                    {extras.map((f) => (
-                      <figure key={f.id} style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-                        <img src={tr.faces![f.id]} alt={f.name} width={44} height={44} style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover" }} />
-                        <figcaption style={{ fontSize: 12.5 }}>{f.name}</figcaption>
-                      </figure>
-                    ))}
-                  </li>
-                )}
+                {/* THE ROLES (the owner, 2026-12-07: "…require select or choose someone from cast for the role", "Like the
+                    'Client'"): each writer role with the actor playing it, and a tap to pick another of our actors */}
+                {extras.length > 0 && extras.map((f) => {
+                  const by = (tr as { figureStock?: Record<string, string> }).figureStock?.[f.id] || "";
+                  const actor = d.roster.find((r) => r.id === by);
+                  const pool = d.roster.filter((r) => r.kind === "person" && !r.custom && ELEMENT_CAST_IDS.includes(r.id) && !pickedStars.some((p) => p.id === r.id));
+                  return (
+                    <li key={f.id} style={{ marginTop: 6, paddingTop: 8, borderTop: "1px solid var(--line, #d9e2dc)" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <img src={tr.faces![f.id]} alt="" width={48} height={48} style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover", boxShadow: "0 0 0 2px var(--card, #fff), 0 0 0 4px var(--green, #0C7A46)" }} />
+                        <span style={{ flex: 1, lineHeight: 1.3 }}>
+                          <b style={{ display: "block", fontSize: 14 }}>{f.name.charAt(0) + f.name.slice(1).toLowerCase()}</b>
+                          <span style={{ fontSize: 12.5, opacity: 0.75 }}>{actor ? t("played by {name}", { name: actor.name }) : t("drawn for this film")}</span>
+                        </span>
+                        <button type="button" onClick={() => setRolePick(rolePick === f.id ? null : f.id)} style={{ border: "1.5px solid var(--green, #0C7A46)", background: rolePick === f.id ? "var(--green, #0C7A46)" : "transparent", color: rolePick === f.id ? "#fff" : "var(--green, #0C7A46)", borderRadius: 999, padding: "6px 14px", font: "700 12.5px Poppins, sans-serif", cursor: "pointer", minHeight: 36 }}>
+                          {rolePick === f.id ? t("Close") : t("Change")}
+                        </button>
+                      </div>
+                      {rolePick === f.id && (
+                        <div role="listbox" aria-label={t("Who plays {name}", { name: f.name })} style={{ display: "flex", gap: 10, overflowX: "auto", padding: "10px 2px 4px" }}>
+                          {pool.map((r) => (
+                            <button key={r.id} type="button" role="option" aria-selected={r.id === by} onClick={() => setRole(f.id, r.id)} style={{ flex: "0 0 auto", width: 64, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "none", border: 0, padding: 0, cursor: "pointer", color: "inherit", font: "600 11.5px Poppins, sans-serif" }}>
+                              <img src={r.img} alt="" width={52} height={52} style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", boxShadow: r.id === by ? "0 0 0 2px var(--card, #fff), 0 0 0 4px var(--green, #0C7A46)" : "0 0 0 1px var(--line, #d9e2dc)" }} />
+                              {r.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             ) : null;
           })()}
