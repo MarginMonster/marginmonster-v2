@@ -544,7 +544,8 @@ test("the writer: the brief's source is untouched, the grammar is laid over the 
   // (…and ONE SCENE of a long film is told its own rhythm — `part`, 2026-12-01: tests/acted-parts-held.test.ts)
   assert.ok(eng.includes("const captionLine = acted && grammar.on\n    ? grammarBrief(captionWritten, { horror: tmpl.key === \"horror\", ends, beats: grammar.beats, restraint: grammar.restraint, button: grammar.button, people: grammarPeople, shots: filmShots, part: one ? { opens, ends, shots: scenes, ...(ends && noFigureIn(one) ? { none: true } : {}) } : null })\n    : captionWritten;"));
   assert.ok(eng.includes("  const filmShots = scenes;\n"), "the WHOLE film's shots — the horror rhythm is not said to a film of four");
-  assert.ok(eng.includes("const TREATMENT_SCHEMA = acted && grammar.on ? TREATMENT_SCHEMA_GRAMMAR : TREATMENT_SCHEMA_PLAIN;"));
+  // (…a lean film's: the same grammar format, its seating required — TREATMENT_SCHEMA_STAGED, 2026-12-07)
+  assert.ok(eng.includes("const TREATMENT_SCHEMA = acted && grammar.on ? (freeLines ? TREATMENT_SCHEMA_STAGED : TREATMENT_SCHEMA_GRAMMAR) : TREATMENT_SCHEMA_PLAIN;"));
   assert.ok(eng.includes("...(acted && grammar.on ? { beat: s.beat, who: s.who, secs: s.secs, thing: s.thing, reads: s.reads, button: s.button } : {}),"));
   // (the words grammarBrief, pairsPlan and pairsPart look for are the brief's own — if the brief is reworded, this says so)
   assert.ok(eng.includes("`Keep the WHOLE conversation in ONE location unless the story genuinely moves the SAME characters somewhere else"));

@@ -198,3 +198,10 @@ test("nothing is read off a thing; the viewer follows from what is seen and hear
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes("`${NOTHING_READ}\\n` +") && src.includes("`${VIEWER_FOLLOWS}\\n` +"));
 });
+
+test("a lean film's shots MUST say their seating (the strict answer format requires it) and the writer has room for it", () => {
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes('items: { ...TREATMENT_SCHEMA_GRAMMAR.properties.scenes.items, required: ["visual", "staging"] }'));
+  assert.ok(src.includes("const TREATMENT_SCHEMA = acted && grammar.on ? (freeLines ? TREATMENT_SCHEMA_STAGED : TREATMENT_SCHEMA_GRAMMAR) : TREATMENT_SCHEMA_PLAIN;"));
+  assert.ok(src.includes("narrated ? 2400 : freeLines ? 3200 : 1500,"));
+});

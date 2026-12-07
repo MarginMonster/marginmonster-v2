@@ -553,6 +553,15 @@ const TREATMENT_SCHEMA_GRAMMAR = {
     },
   },
 } as const;
+/* …and a LEAN film's shots MUST say their seating (natural-lines.ts → STAGING_FIELD). Asked in words and left optional, the
+ * writer left it out of every shot of three scripts in a row (2026-12-07 — "11 of 11 shots have no seating", the script check). */
+const TREATMENT_SCHEMA_STAGED = {
+  ...TREATMENT_SCHEMA_GRAMMAR,
+  properties: {
+    ...TREATMENT_SCHEMA_GRAMMAR.properties,
+    scenes: { ...TREATMENT_SCHEMA_GRAMMAR.properties.scenes, items: { ...TREATMENT_SCHEMA_GRAMMAR.properties.scenes.items, required: ["visual", "staging"] } },
+  },
+} as const;
 /* A TOLD STORY MUST SAY ITS PLACES (an empty list when it has none). Left optional, the writer skipped it
  * for a story that goes back to "the well" in five of its six pictures (a Moral Story made on the live site,
  * 2026-11-24) — and the well was a ring of rubble, then a well with a pulley, then a square one under
@@ -1357,14 +1366,16 @@ export async function previewFilmTreatment(opts: {
   };
   // (an acted film with the grammar may be given its beat fields: TREATMENT_SCHEMA_GRAMMAR — any other, what it was)
   // eslint-disable-next-line @typescript-eslint/no-shadow
-  const TREATMENT_SCHEMA = acted && grammar.on ? TREATMENT_SCHEMA_GRAMMAR : TREATMENT_SCHEMA_PLAIN;
+  // (…and a lean film's must say every shot's seating — TREATMENT_SCHEMA_STAGED)
+  const TREATMENT_SCHEMA = acted && grammar.on ? (freeLines ? TREATMENT_SCHEMA_STAGED : TREATMENT_SCHEMA_GRAMMAR) : TREATMENT_SCHEMA_PLAIN;
   const prompt = promptFor(scenes, camPlan, null);
   const write = async (p: string): Promise<FilmTreatment> => {
     const raw = await anthropicText(p, {
       model: "claude-sonnet-5",
       // a full ~2-min song's lyrics — and a narrated story's every word — run long; a music video of
       // five-second scenes has up to 24 scenes to describe
-      maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : 1500,
+      // (a lean film's shots carry five fields and are more — natural-lines.ts; at 1500 a part came back empty, 2026-12-07)
+      maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? 3200 : 1500,
       jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
     });
     return JSON.parse(raw) as FilmTreatment;
