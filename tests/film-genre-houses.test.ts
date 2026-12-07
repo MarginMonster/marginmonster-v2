@@ -175,7 +175,7 @@ test("the specials: always something the app really makes — and never a set pr
   assert.ok(has("romance", /^Thirst trap/) && /nothing explicit/.test(GENRE_HOUSES.romance.special!.note || ""));
   assert.ok(GENRE_HOUSES.drama.special!.items.every((i) => /Shakespearean verse/.test(i.idea || "")));
   assert.ok(has("comedy", /^Stand-up/) && has("moral", /karma|thief|queue/i) && has("action", /explosion/) && has("action", /tornado/));
-  assert.ok(/marked as AI-made/.test(GENRE_HOUSES.action.special!.note || ""), "real-looking blasts and disasters say they are AI-made");
+  assert.ok(/nobody gets hurt/.test(GENRE_HOUSES.action.special!.note || ""), "fiction, nobody hurt — (an AI-made mark on real-looking clips is the owner's call: only the body cam carries one today)");
   assert.ok(!GENRE_HOUSES.action.special!.items.some((i) => i.go.kind === "walk"), "the anime duel left Action");
   // the specials switched off: the scene keeps everything but its door
   assert.equal(sceneOf("drama", false)!.special, null);

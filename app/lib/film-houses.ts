@@ -210,7 +210,7 @@ export const GENRE_HOUSES: Readonly<Record<string, GenreScene>> = {
       // (+ "bomb explosion clips hyper real" and "Natural disaster clips" — a stunt blast on a closed film set, a demolition,
       //  a storm chase, an eruption: nobody in harm's way, and marked as AI-made — real-looking disaster footage must never
       //  pass for news; project memory: fake news clips need an AI FICTION mark)
-      title: "Caught on camera: action", line: "Stunts, blasts and storms that look real.", pick: "Pick a clip", note: "Fiction: nobody gets hurt, and it is marked as AI-made.", ready: false,
+      title: "Caught on camera: action", line: "Stunts, blasts and storms that look real.", pick: "Pick a clip", note: "Fiction, and nobody gets hurt.", ready: false,
       items: [
         clipCard("action", "parkour", "Helmet cam: a rooftop parkour run across the city", "bare"),
         clipCard("action", "bike", "Helmet cam: a mountain bike down a cliff-edge trail", "bare"),
