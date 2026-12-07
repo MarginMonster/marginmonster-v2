@@ -3495,7 +3495,9 @@ export default function FilmStudio() {
   const [hallHeld, setHallHeld] = useState(false);
   const [hallSaved, setHallSaved] = useState(false);
   const hallOn = roomSynced && !pageHasWork && isHouse(room);
-  const hallOrder = hallOn ? revolveOrder(starRoster) : [];
+  // (the KIDS house recommends the stock cartoons — kidsHallFaces, as the Kids room always has — never photoreal grown-ups
+  //  or anyone's own characters: 2026-12-07, its first look had two men in suits standing in the playroom)
+  const hallOrder = hallOn ? (room?.key === "kids" ? kidsFaces.map((f) => f.id) : revolveOrder(starRoster)) : [];
   const hallPicks = pickedStars.map((r) => r.id);
   const hallPair = revolvePair(hallOrder, hallTurn);
   const hallNow = hallStand(hallPicks, hallPair, hallOrder);
