@@ -21,7 +21,7 @@ import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
-import { OLD_SHOT_SECONDS, leanFiguresOf, leanShotCount } from "../lib/lean-scenes";
+import { OLD_SHOT_SECONDS, leanFiguresOf, leanShotCount, stockForLook } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
@@ -828,11 +828,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (freeLines && treatment && Array.isArray(treatment.cast)) {
         const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: "chosen" })), tmpl.key);
         if (figs.length) {
+          // (…PLAYED BY ONE OF OUR STOCK ACTORS when one fits — lean-scenes.ts → stockForLook: four angles hold where one drawn
+          //  portrait did not; the owner: "make the client thing work being told the first time". Nobody fits: drawn, as before.)
+          const { AVATARS } = await import("../lib/avatars");
+          const { ELEMENT_CAST_IDS, stockIdOfFace } = await import("../lib/take-elements");
+          const roster = AVATARS.filter((a) => ELEMENT_CAST_IDS.includes(a.id)).map((a) => ({ id: a.id, desc: a.desc }));
+          const taken = storyCast.map((c) => stockIdOfFace(String((c as { faceUrl?: string }).faceUrl || "")) || nameTok(c.name)).filter(Boolean) as string[];
+          const figureStock: Record<string, string> = {};
+          for (const f of figs) { const id = stockForLook(f.look, [...taken, ...Object.values(figureStock)], roster); if (id) figureStock[f.id] = id; }
           const { renderActorPortrait } = await import("../lib/film-dialogue.server");
-          const drawn = await Promise.all(figs.map((f) => renderActorPortrait(f.look, "realistic").catch(() => null)));
+          const drawn = await Promise.all(figs.map((f) => (figureStock[f.id] ? Promise.resolve(`/cast-elements/${figureStock[f.id]}/front.jpg`) : renderActorPortrait(f.look, "realistic").catch(() => null))));
           const faces: Record<string, string> = {};
           figs.forEach((f, i) => { if (drawn[i]) faces[f.id] = drawn[i] as string; });
-          if (Object.keys(faces).length) treatment = { ...treatment, faces };
+          if (Object.keys(faces).length || Object.keys(figureStock).length) treatment = { ...treatment, faces, ...(Object.keys(figureStock).length ? { figureStock } : {}) };
         }
       }
       return json({ treatment });

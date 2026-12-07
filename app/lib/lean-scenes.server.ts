@@ -33,10 +33,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
-import { ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
+import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
 type Env = Record<string, string | undefined>;
@@ -50,7 +50,7 @@ export type LeanFilmIn = {
   section?: string;
   topic?: string;
   template: { key: string; name: string; sceneHint?: string };
-  treatment: { title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string; /** the length asked (natural-lines.ts → secondsBudget) */ targetSeconds?: number; /** the extra people's faces drawn at Start */ faces?: Record<string, string> };
+  treatment: { title?: string; scenes: LeanScriptShot[]; cast?: string[]; musicMood?: string; /** the length asked (natural-lines.ts → secondsBudget) */ targetSeconds?: number; /** the extra people's faces drawn at Start */ faces?: Record<string, string>; /** …or the stock actor picked at Start to play each (stockForLook) */ figureStock?: Record<string, string> };
   /** the film's cast as the engine settled it (castActors), each with ownVoice: a voice the maker chose */
   cast: ReadonlyArray<NonNullable<LeanCastIn> & { voiceId?: string | null; look?: string | null }>;
   /** the cast as the maker posted it — billed on the poster */
@@ -117,6 +117,8 @@ export type LeanDeps = {
   /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
    *  absent or null: that person is spoken for by name only, as before */
   drawPortrait?: (look: string) => Promise<string | null>;
+  /** our stock actors who can be elements, with their looks — who may PLAY a writer-cast person (lean-scenes.ts → stockForLook) */
+  stockRoster?: () => Promise<Array<{ id: string; desc: string }>>;
   submit: (model: string, body: Record<string, unknown>) => Promise<string>;
   poll: (model: string, requestId: string, maxMs: number) => Promise<string>;
   /** the clip at `url`, downloaded into the render folder — its local path */
@@ -194,13 +196,29 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   // (drawn at Start and shown on the storyboard — treatment.faces — or kept from a run before)
   const faces: Record<string, string> = { ...(o.treatment.faces || {}), ...(kept.faces || {}) };
   const figures = leanFiguresOf(o.treatment.cast, cast.people, o.template.key);
+  // (…PLAYED BY ONE OF OUR STOCK ACTORS when one fits — lean-scenes.ts → stockForLook; the owner: "make the client thing work
+  //  being told the first time": four angles hold where one drawn portrait did not. Picked at Start (treatment.figureStock,
+  //  shown on the storyboard) or here; never one of the film's own cast, never twice.)
+  const playedBy: Record<string, string> = { ...(o.treatment.figureStock || {}) };
+  const roster = deps.stockRoster ? await deps.stockRoster().catch(() => []) : [];
+  const taken = cast.people.map((p) => p.id).filter(Boolean);
   for (const f of figures) {
-    if (faces[f.id] || !deps.drawPortrait) continue;
+    if (!playedBy[f.id] && roster.length) playedBy[f.id] = stockForLook(f.look, [...taken, ...Object.values(playedBy)], roster);
+    if (playedBy[f.id]) deps.log(`[lean] ${f.name}: played by our ${playedBy[f.id]} (the writer's words: "${f.look.slice(0, 70)}")`);
+  }
+  for (const f of figures) {
+    if (playedBy[f.id] || faces[f.id] || !deps.drawPortrait) continue;
     const url = await deps.drawPortrait(f.look).catch((e) => { deps.log(`[lean] ${f.name}: the face could not be drawn (${why(e)})`); return null; });
     if (url) { faces[f.id] = url; deps.log(`[lean] ${f.name}: a face drawn from the writer's words — "${f.look.slice(0, 80)}"`); }
     else deps.log(`[lean] ${f.name}: no face — spoken for by name`);
   }
-  const people: LeanPerson[] = [...cast.people, ...figures.filter((f) => faces[f.id]).map((f) => ({ name: f.name, id: f.id, face: faces[f.id], look: shortLook(f.look) }))];
+  const stockLook = (id: string): string => shortLook(roster.find((r) => r.id === id)?.desc || "");
+  const people: LeanPerson[] = [
+    ...cast.people,
+    ...figures.filter((f) => playedBy[f.id] || faces[f.id]).map((f) => (playedBy[f.id]
+      ? { name: f.name, id: playedBy[f.id], look: stockLook(playedBy[f.id]) }
+      : { name: f.name, id: f.id, face: faces[f.id], look: shortLook(f.look) })),
+  ];
   // (held to the length asked — its script's shots at the lean pace: lean-scenes.ts → leanTargetSeconds, stretchToLength)
   const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
   if (!calls.length) return null;
@@ -465,6 +483,7 @@ const liveDeps: LeanDeps = {
     return m ? [Number(m[1]), Number(m[2])] : [0, 0];
   },
   drawPortrait: async (look) => (await import("./film-dialogue.server")).renderActorPortrait(look, "realistic"),
+  stockRoster: async () => (await import("./avatars")).AVATARS.filter((a) => ELEMENT_CAST_IDS.includes(a.id)).map((a) => ({ id: a.id, desc: a.desc })),
   drawPlace: async (p) => {
     const { renderSceneFrame } = await import("./film-dialogue.server");
     return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each exactly as in their reference photo.` : "", castRefUrls: p.faces, aspect: p.aspect });

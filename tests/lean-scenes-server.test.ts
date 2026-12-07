@@ -383,3 +383,31 @@ test("the engine keeps how many parts the film is; the Archive card says the sta
   assert.ok(page.includes("const etaSec = generating ? Math.round((lean ? lean.typicalSec : typical) - elapsedSec) : 0;"));
   assert.ok(page.includes('j.stage ? t(j.stage) : t("Rendering")'));
 });
+
+test("a writer-cast person a stock actor fits is PLAYED by them: their four element pictures, nothing drawn, their look in the words", async () => {
+  const scenes: LeanScriptShot[] = [
+    { visual: "Valentina waits at the desk.", caption: "VALENTINA: He's late.", where: TWELFTH[0].where },
+    { visual: "The client steps in and offers Valentina his hand.", caption: "JAMAL: That's him.", where: TWELFTH[0].where, beat: "two" },
+  ];
+  const s = stand({ admin: true });
+  const drawn: string[] = [];
+  s.deps.drawPortrait = async (look) => { drawn.push(look); return "/renders/x.jpg"; };
+  s.deps.stockRoster = async () => [
+    { id: "andres", desc: "a warm Latino man in his mid fifties with laugh lines and silvering temples" },
+    { id: "keiko", desc: "a poised East Asian woman in her early fifties with a chic silver bob" },
+  ];
+  const f = film({ template: { key: "comedy", name: "Comedy Film", sceneHint: "an office" }, treatment: { title: "T", scenes, cast: ["VALENTINA, a nurse", "JAMAL, a nurse", "THE CLIENT, a silver-haired man in his fifties in a charcoal suit"] } });
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  assert.deepEqual(drawn, [], "nothing drawn");
+  const els = s.asked[0].body.elements as Array<{ frontal_image_url: string; reference_image_urls: string[] }>;
+  const andres = els.find((e) => e.frontal_image_url.includes("/cast-elements/andres/front.jpg"));
+  assert.ok(andres && andres.reference_image_urls.length === 3, "his four element pictures");
+  const shots = s.asked[0].body.multi_prompt as Array<{ prompt: string }>;
+  assert.ok(shots.some((x) => /\(a warm Latino man in his mid fifties/.test(x.prompt)), "his own look in the words");
+  assert.ok(s.logs.some((l) => /THE CLIENT: played by our andres/.test(l)));
+  // picked at Start (treatment.figureStock): that pick is the film's
+  const t = stand({ admin: true });
+  t.deps.stockRoster = s.deps.stockRoster;
+  await leanFilm(film({ template: { key: "comedy", name: "Comedy Film", sceneHint: "an office" }, treatment: { title: "T", scenes, cast: ["VALENTINA, a nurse", "JAMAL, a nurse", "THE CLIENT, a silver-haired man in his fifties in a charcoal suit"], figureStock: { "fig-client": "keiko" } } }), t.deps);
+  assert.ok((t.asked[0].body.elements as Array<{ frontal_image_url: string }>).some((e) => e.frontal_image_url.includes("/cast-elements/keiko/")));
+});

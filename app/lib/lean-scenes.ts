@@ -125,6 +125,39 @@ export type LeanPerson = { name: string; id: string; /** a person the WRITER cas
  *  never one of the maker's own cast — gets ONE portrait drawn from the writer's words (lean-scenes.server.ts), handed to
  *  Kling as an element: the same face in every shot and every call. */
 export const FIGURES_MAX = 2;
+/** A WRITER-CAST PERSON PLAYED BY ONE OF OUR STOCK ACTORS (2026-12-07 — the owner: "make the client thing work being told the
+ *  first time"). One drawn portrait was too weak a hold: the client of "Fluent In Trouble" and "Fluent By Friday" came out
+ *  as a second OMAR, whatever the portrait showed. Our stock actors have four angles each and hold. So a person the writer
+ *  cast is PLAYED by the stock actor nearest their words — the same sex, the nearest age, a shared hair word — never one of
+ *  the film's own cast; "" when nobody fits (a child, an unknown sex): then the drawn portrait, as before. */
+const AGE_WORDS: Array<[RegExp, number]> = [[/\bteen/i, 16], [/\btwent(?:y|ies)\b|\b20s\b/i, 25], [/\bthirt(?:y|ies)\b|\b30s\b/i, 35], [/\bfort(?:y|ies)\b|\b40s\b/i, 45], [/\bfift(?:y|ies)\b|\b50s\b/i, 55], [/\bsixt(?:y|ies)\b|\b60s\b/i, 65], [/\bsevent(?:y|ies)\b|\b70s\b/i, 75]];
+function ageOf(words: string): number | null {
+  const n = /\b(\d{2})[-\s]?(?:year|yr)s?[-\s]?old\b/i.exec(words);
+  if (n) return Number(n[1]);
+  for (const [re, a] of AGE_WORDS) if (re.test(words)) return a + (/\bearly\b/i.test(words) ? -3 : /\blate\b/i.test(words) ? 3 : 0);
+  if (/\b(?:elderly|old|grandfather|grandmother|retired)\b/i.test(words)) return 70;
+  if (/\b(?:young|youthful)\b/i.test(words)) return 25;
+  return null;
+}
+const sexOf = (words: string): "m" | "f" | "" => (/\b(?:woman|lady|girl|female|mother|wife|she|her|grandmother|actress|businesswoman)\b/i.test(words) ? "f" : /\b(?:man|gentleman|guy|male|father|husband|he|his|grandfather|businessman)\b/i.test(words) ? "m" : "");
+const HAIR = /\b(silver\w*|gr[ae]y\w*|white-haired|blonde?|red|ginger|bald\w*|curl\w*|bob|beard\w*|goatee)\b/gi;
+export function stockForLook(look: string, taken: ReadonlyArray<string>, roster: ReadonlyArray<{ id: string; desc: string }>): string {
+  const sex = sexOf(look);
+  if (!sex) return "";
+  const age = ageOf(look);
+  if (age !== null && age < 18) return "";
+  const hair = new Set((look.match(HAIR) || []).map((h) => h.toLowerCase().slice(0, 4)));
+  let best = "", score = -Infinity;
+  for (const r of roster) {
+    if (taken.includes(r.id) || sexOf(r.desc) !== sex) continue;
+    const a = ageOf(r.desc);
+    let s = age !== null && a !== null ? -Math.abs(a - age) : 0;
+    for (const h of r.desc.match(HAIR) || []) if (hair.has(h.toLowerCase().slice(0, 4))) s += 8;
+    if (s > score) { score = s; best = r.id; }
+  }
+  return best;
+}
+
 /** A writer-cast person's look in a few words, for their first mention in every shot (tagger): "a silver-haired man in his
  *  fifties wearing a charcoal suit and open-collar shirt" → "a silver-haired man in his fifties wearing a charcoal suit". */
 export function shortLook(look: string): string {

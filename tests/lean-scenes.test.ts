@@ -762,3 +762,27 @@ test("a silent reaction is 3 s at most and never stretched; shame and shock face
   assert.equal(c.shots[1].seconds, 3, "8 written, 3 at most — and not stretched toward 40");
   for (const f of ["cornered, ashamed", "stunned, trapped by his own words", "embarrassed"]) assert.match(shotFeeling({ feel: f }).feel, /no smile$/, f);
 });
+
+/* ---- a writer-cast person PLAYED by one of our stock actors (the owner, 2026-12-07: "make the client thing work being told
+ * the first time" — one drawn portrait came out as a second OMAR twice) ---- */
+import { stockForLook } from "../app/lib/lean-scenes.ts";
+
+const ROSTER = [
+  { id: "mei", desc: "a gentle East Asian woman in her mid twenties with sleek dark hair and a soft smile" },
+  { id: "omar", desc: "a warm Middle Eastern man in his late thirties with a groomed beard" },
+  { id: "keiko", desc: "a poised East Asian woman in her early fifties with a chic silver bob" },
+  { id: "raj", desc: "a jovial South Asian man in his early fifties with a warm expressive face" },
+  { id: "andres", desc: "a warm Latino man in his mid fifties with laugh lines and silvering temples" },
+  { id: "ravi", desc: "an enthusiastic South Asian man in his late twenties with a bright eager grin" },
+  { id: "esther", desc: "a warm Black woman in her early sixties with silver curls and a generous smile" },
+];
+
+test("stockForLook: the same sex, the nearest age, a shared hair word — never the film's own cast; nobody fits: none", () => {
+  assert.equal(stockForLook("a 50-year-old man with silver-flecked hair and rectangular glasses", ["mei", "omar"], ROSTER), "andres");
+  assert.equal(stockForLook("a woman in her fifties, grey bob, navy blazer", ["mei", "omar"], ROSTER), "keiko");
+  assert.equal(stockForLook("a lanky man of twenty", ["mei", "omar"], ROSTER), "ravi");
+  assert.equal(stockForLook("a stern woman in her sixties with silver curls", ["mei", "omar"], ROSTER), "esther");
+  assert.equal(stockForLook("a man in his late thirties with a beard", ["mei", "omar"], ROSTER) !== "omar", true, "never one of the cast");
+  assert.equal(stockForLook("a scruffy kid of eight", [], ROSTER), "", "a child: none");
+  assert.equal(stockForLook("the landlord", [], ROSTER), "", "no sex said: none");
+});

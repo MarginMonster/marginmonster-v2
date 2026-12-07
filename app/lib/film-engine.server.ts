@@ -487,6 +487,8 @@ export interface FilmTreatment {
   targetSeconds?: number;
   /** a lean film's extra people's portraits, drawn at Start (by figureId — lean-scenes.ts → leanFiguresOf) */
   faces?: Record<string, string>;
+  /** …or the stock actor picked to PLAY each of them (by figureId — lean-scenes.ts → stockForLook) */
+  figureStock?: Record<string, string>;
   /** An ACTED film's lines by somebody who is not on screen (dialogue-cast.ts): how many there were, how
    *  many were rewritten for one of the two who are, and what went wrong if anything did. */
   castFit?: { unseen: number; fixed: number; note?: string };
