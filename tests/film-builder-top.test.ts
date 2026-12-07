@@ -404,7 +404,8 @@ test("the action holds a story to the slider's own numbers (filmShots); the Musi
 
 test("a script written in parts is not asked for again whole when it fails — a short one still gets its second go", () => {
   const act = page.slice(page.indexOf("if (intent === \"previewFilmTreatment\") {"), page.indexOf("if (intent === \"previewFilmFrame\") {"));
-  assert.ok(act.includes("const inParts = storyLength && scriptParts(narrated ? \"narrated\" : \"acted\", scenes).length > 1;"));
+  // (counted on the shots the writer is ASKED for — a lean film's are more: lean-scenes.ts → leanShotCount, 2026-12-06)
+  assert.ok(act.includes("const inParts = storyLength && scriptParts(narrated ? \"narrated\" : \"acted\", writeScenes).length > 1;"));
   assert.ok(act.includes("try { treatment = await previewFilmTreatment(args); }\n      catch (first) {\n        if (inParts) throw first;\n        console.error(`[film] treatment write failed, trying once more:"));
   // (everything a film was before today is written in one answer, and keeps its retry)
   for (let n = 1; n <= 6; n++) assert.equal(scriptParts("acted", n).length, 1);
