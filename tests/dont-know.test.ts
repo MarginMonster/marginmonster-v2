@@ -217,7 +217,8 @@ test("every link is a real page — `idea=1` where an idea rides along, the idea
       if (q.get("pick")) assert.ok(r!.options.some((o) => o.key === q.get("pick")), `${c.key}: ${q.get("pick")} is the room's own`);
     }
     if (c.href.startsWith("/web/found-footage")) {
-      assert.ok(CAUGHT_ON_CAM.cameras.some((x) => x.key === q.get("camera")), c.key);
+      // (any camera the builder reads from its address — the four cards' and "No overlay", the specials' helmet cams, 2026-12-07)
+      assert.ok(CAUGHT_ON_CAM.cameras.some((x) => x.key === q.get("camera")) || q.get("camera") === "bare", c.key);
       if (q.get("scare")) assert.equal(c.handoff, false, `${c.key}: a set premise is never replaced by words`);
     }
     if (c.href.startsWith("/web/studio")) {
@@ -315,14 +316,16 @@ test("a genre house's far door: four ideas — its own (never the studio's three
     const room = roomOf(rooms, key)!;
     const today = roomStarters(room, defaultOption(room)!.key, day);
     const own = ideas.filter((c) => c.key.startsWith("idea:"));
-    assert.ok(own.length >= 2 && own.every((c) => c.go.kind === "box" && !today.includes(c.idea!)), `${key}: its own, never one of the studio's`);
+    // (a format room — Anime, Kids, Music — has one picture of its own: its hall's photograph)
+    // (a format room's own may be one of the studio's when it has no other — Music has three starters, all in the studio)
+    assert.ok(own.length >= (room.kind === "genre" ? 2 : 1) && own.every((c) => c.go.kind === "box" && (room.kind !== "genre" || !today.includes(c.idea!))), `${key}: its own, never one of the studio's`);
     const sp = ideas.filter((c) => !c.key.startsWith("idea:") && !c.from);
     assert.equal(sp.length, 1);
     assert.ok(GENRE_HOUSES[key].special!.items.includes(sp[0]) && sp[0].go.kind !== "teller", `${key}: one of its special's`);
     const other = ideas.find((c) => c.from)!;
     assert.ok(other && other.go.kind === "walk" && other.go.room !== key, `${key}: another house`);
     const r = roomOf(rooms, (other.go as { room: string }).room)!;
-    assert.ok(r.kind === "genre" && r.options.some((o) => o.key === (other.go as { pick: string }).pick) && other.from!.name === r.name && other.from!.line === r.line);
+    assert.ok(["genre", "anime", "kids", "music"].includes(r.kind) && r.options.some((o) => o.key === (other.go as { pick: string }).pick) && other.from!.name === r.name && other.from!.line === r.line);
   }
   // the specials switched off: still four, none of the special's
   const off = wingIdeas("comedy", rooms, 20428, { houses, specials: false });
@@ -330,7 +333,8 @@ test("a genre house's far door: four ideas — its own (never the studio's three
   assert.ok(off.every((c) => c.key.startsWith("idea:") || c.from));
   // each house sends you somewhere else today
   assert.ok(new Set(houses.map((k) => wingIdeas(k, rooms, 20428, { houses, specials: true }).find((c) => c.from)!.go.kind === "walk" && (wingIdeas(k, rooms, 20428, { houses, specials: true }).find((c) => c.from)!.go as { room: string }).room)).size > 3);
-  assert.deepEqual(wingIdeas("kids", rooms, 1, { houses, specials: true }), [], "a room that is not a genre has no wing");
+  // (Kids is a house now — 2026-12-07 — and has a wing; a room the page does not have still has none)
+  assert.equal(wingIdeas("kids", rooms, 1, { houses, specials: true }).length, 4);
   assert.deepEqual(wingIdeas("nope", rooms, 1, { houses, specials: true }), []);
 });
 
@@ -367,12 +371,9 @@ test("a wing: every card its own picture — for every house, day, telling and s
     assert.equal(new Set(items.map((i) => dk.picOf(i.still))).size, items.length, `${key}: its special's cards, by picture`);
     for (const i of items) assert.ok(!isStrip(i.still) && !isWorded(i.still), `${key}/${i.key}: ${i.still}`);
   }
-  // (the ones the review named: Action's three duels, Sci-Fi's sightings, Fantasy's night shift, Romance's duet, Coco)
-  assert.equal(new Set(GENRE_HOUSES.action.special!.items.map((i) => i.still)).size, 3);
-  assert.notEqual(GENRE_HOUSES.scifi.special!.items.find((i) => i.key === "lake")!.still, GENRE_HOUSES.scifi.special!.items.find((i) => i.key === "plane")!.still);
-  assert.notEqual(GENRE_HOUSES.fantasy.special!.items.find((i) => i.key === "vending")!.still, "/film-rooms/scifi-hall.jpg");
-  assert.equal(GENRE_HOUSES.romance.special!.items.find((i) => i.key === "rooftop")!.still, "/landing/film-still-romance.jpg", "a duet: two people");
-  assert.equal(GENRE_HOUSES.moral.special!.items[0].still, "/avatars/coco_0.jpg");
+  // (the duels moved to Anime with their three pictures; every new card of 2026-12-07 is its own drawn picture)
+  assert.equal(new Set(GENRE_HOUSES.anime.special!.items.map((i) => i.still)).size, 3);
+  for (const key of houses) for (const i of GENRE_HOUSES[key].special!.items.filter((x) => x.still.startsWith("/film-rooms/special/"))) assert.equal(i.still, `/film-rooms/special/${key}-${i.key}.jpg`);
   // every card cut is on disk, and named as a card's own
   for (const p of fs.readdirSync(path.join(root, "public", "landing")).filter((f) => f.startsWith("card-"))) assert.ok(/^card-[a-z-]+\.jpg$/.test(p), p);
 });
@@ -408,7 +409,7 @@ test("the wing is dealt for the telling picked: on an Acted Film, nothing only a
       const today = roomStarters(room, pick, day);
       for (const c of wingIdeas(key, rooms, day, { houses, specials: true, pick }).filter((x) => x.key.startsWith("idea:"))) {
         if (op.acted) assert.ok(!TOLD_ONLY.has(c.idea!), `${key} ${pick} ${day}: "${c.idea}" is one an acted film cannot film`);
-        assert.ok(!today.includes(c.idea!), `${key} ${pick} ${day}: "${c.idea}" is one of the studio's three`);
+        if (room.kind === "genre") assert.ok(!today.includes(c.idea!), `${key} ${pick} ${day}: "${c.idea}" is one of the studio's three`);
       }
     }
   }

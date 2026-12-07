@@ -371,7 +371,11 @@ export function draftCard(roomKey: string, title: string): DeckCard | null {
 export type WingIdea = SpecialItem & { from?: { name: string; line: string } };
 /** A house's own pictures for its own ideas, best first: its poster, its photograph, then its told telling's single-frame
  *  cut where that has no words burnt into it — each one picture once. */
+/** The rooms whose house has a far "Don't Know" door. */
+const WING_KINDS: readonly string[] = ["genre", "anime", "kids", "music"];
 function ownPics(r: FilmRoom): string[] {
+  // (a format room's posters are strips with words in them — its own card is its hall's photograph alone)
+  if (r.kind !== "genre") return [plateOf(r.key)].filter((u): u is string => !!u);
   const told = r.options.find((x) => !x.acted)?.media;
   const cut = told && TALL_STILLS.has(told) && !WORDED.has(told) ? `/landing/film-still-${told}-tall.jpg${STILL_Q}` : null;
   return [wideStill(posterOf(r)), plateOf(r.key), cut].filter((u): u is string => !!u).filter((u, i, all) => all.findIndex((x) => picOf(x) === picOf(u)) === i);
@@ -383,7 +387,8 @@ function ownPics(r: FilmRoom): string[] {
  *  house fills the place. */
 export function wingIdeas(key: string, rooms: ReadonlyArray<FilmRoom>, day: number, o: { houses: readonly string[]; specials: boolean; pick?: string | null }): WingIdea[] {
   const room = roomOf(rooms, key);
-  if (!room || room.kind !== "genre") return [];
+  // (a story genre's house — and, since 2026-12-07, Anime's, Kids' and Music's: "Anime, needs a hub", "Kids … and music also")
+  if (!room || !WING_KINDS.includes(room.kind)) return [];
   const op = room.options.find((x) => x.key === o.pick) || defaultOption(room);
   if (!op) return [];
   const d = Math.abs(Math.floor(day || 0));
@@ -392,7 +397,7 @@ export function wingIdeas(key: string, rooms: ReadonlyArray<FilmRoom>, day: numb
   const sp1 = spItems.length ? spItems[d % spItems.length] : null;
   const used = new Set<string>(sp1 ? [picOf(sp1.still)] : []);
   // ANOTHER HOUSE: each house sends you somewhere else today — and tomorrow somewhere else again
-  const others = ["horror", ...o.houses].filter((k, i, all) => k !== key && all.indexOf(k) === i && roomOf(rooms, k)?.kind === "genre" && !!plateOf(k));
+  const others = ["horror", ...o.houses].filter((k, i, all) => k !== key && all.indexOf(k) === i && WING_KINDS.includes(roomOf(rooms, k)?.kind || "") && !!plateOf(k));
   const at = Math.max(0, Object.keys(GENRE_HOUSES).indexOf(key));
   const order = others.map((_, i) => others[(d + at + i) % others.length]);
   const walks: WingIdea[] = [];
@@ -411,7 +416,9 @@ export function wingIdeas(key: string, rooms: ReadonlyArray<FilmRoom>, day: numb
   const pics = ownPics(room).filter((u) => !used.has(picOf(u)));
   const today = new Set(roomStarters(room, op.key, day));
   const want = Math.min(4 - (sp1 ? 1 : 0) - walks.length, pics.length);
-  const own = dealStarters(op.tmpl, d + 7919, 8, { acted: op.acted }).filter((s) => !today.has(s)).slice(0, Math.max(0, want));
+  let own = dealStarters(op.tmpl, d + 7919, 8, { acted: op.acted }).filter((s) => !today.has(s)).slice(0, Math.max(0, want));
+  // (a format room with few starters of its own — Music has three, all in the studio — still shows one of its own here)
+  if (!own.length && want > 0 && room.kind !== "genre") own = [...today].slice(0, want);
   const out: WingIdea[] = own.map((s, i) => ({ key: `idea:${i}`, name: s, idea: s, still: pics[i], go: { kind: "box" } }));
   for (const c of out) used.add(picOf(c.still));
   if (sp1) out.push(sp1);
