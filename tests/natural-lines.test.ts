@@ -180,3 +180,10 @@ test("castHeld: the maker's people rebuilt from the cast they chose — the writ
   assert.ok(src.includes("const held = castHeld(plan.cast, castChosen, castPlainFor);"), "the plan's cast, before any scene is asked");
   assert.ok(src.includes("cast.splice(0, cast.length, ...castHeld(cast, castChosen, castPlainFor).cast.slice(0, 5));"), "and the script's");
 });
+
+test("the payoff is HEARD and the film starts at once (\"Fluent In Trouble\": its twist lived only in the plan; 11 s before a word)", async () => {
+  const { PAYOFF_LANDS } = await import("../app/lib/natural-lines.ts");
+  assert.match(PAYOFF_LANDS, /THE PAYOFF IS HEARD: the turn is SAID out loud in a line/);
+  assert.match(PAYOFF_LANDS, /never left only in the plan, a silent shot or a screen nobody reads/);
+  assert.match(PAYOFF_LANDS, /the first line is spoken within its first 4 seconds — a wordless opening shot is 3 seconds at most/);
+});
