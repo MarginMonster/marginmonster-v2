@@ -45,3 +45,16 @@ test("only our element actors can be swapped in", () => {
   assert.ok(canPlay("raj"));
   assert.ok(!canPlay("someone"));
 });
+
+test("a new take of one scene: everyone as they are, every part of the scene filmed again (the editor's \"↻ New take\")", async () => {
+  const { readFileSync } = await import("node:fs");
+  const srv = readFileSync(new URL("../app/lib/film-recast.server.ts", import.meta.url), "utf8");
+  assert.ok(srv.includes("const retake = !o.name && !o.newId && typeof o.scene === \"number\";"));
+  assert.ok(srv.includes("(!retake && nameToken(p.name) === nameToken(o.name) ? { ...p, id: o.newId } : p)"), "nobody is recast");
+  // (an empty name swaps nobody: the request is as it was, only a later part's first frame is new)
+  const b = recastBody(calls[2], { name: "", newId: "", base: "", startImage: "https://x/new.jpg" })!;
+  assert.deepEqual(b.elements, calls[2].body!.elements);
+  assert.equal(b.start_image_url, "https://x/new.jpg");
+  const ui = readFileSync(new URL("../app/routes/web.filmedit.$id.tsx", import.meta.url), "utf8");
+  assert.ok(ui.includes("fx.submit({ op: \"retake\", scene: String(scene) }, { method: \"post\" });") && ui.includes("↻ New take"));
+});

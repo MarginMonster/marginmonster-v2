@@ -106,6 +106,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     await enqueueJob(shop.id, "REGEN_SHOT", { assetId: params.id || "", shotIndex: -1, recast: { name, newId, ...(sc !== "" && /^\d+$/.test(sc) ? { scene: Number(sc) } : {}) } });
     return json({ ok: true, queued: true });
   }
+  // A NEW TAKE of one scene, everyone as they are (film-recast.server.ts → retake) — when the video engine put a line on the
+  // wrong face, or a take just didn't land
+  if (op === "retake") {
+    const sc = String(form.get("scene") ?? "");
+    if (!/^\d+$/.test(sc)) return json({ ok: false, error: "Pick a scene." });
+    await enqueueJob(shop.id, "REGEN_SHOT", { assetId: params.id || "", shotIndex: -1, recast: { name: "", newId: "", scene: Number(sc) } });
+    return json({ ok: true, queued: true });
+  }
   if (op === "undo") {
     const { undoRecast } = await import("../lib/film-recast.server");
     return json(await undoRecast(params.id || "", shop.id));
@@ -185,6 +193,13 @@ function SceneEditor() {
     setPick(null);
   };
   const inScenes = (name: string) => d.scenes.filter((s) => s.people.some((p) => p.name === name)).length;
+  // (a NEW TAKE of one scene — everyone as they are, filmed again; the old cut stays one tap away)
+  const retake = (scene: number) => {
+    if (busy) return;
+    setSwapping({ name: "", to: "", scene });
+    job.start();
+    fx.submit({ op: "retake", scene: String(scene) }, { method: "post" });
+  };
 
   return (
     <div className="fe">
@@ -205,12 +220,12 @@ function SceneEditor() {
       {swapping && (
         <div className="fe-working" role="status">
           <span className="fe-spark" aria-hidden />
-          <div><b>{swapping.to}</b> is stepping in for <b>{swapping.name}</b>{swapping.scene === null ? " in every scene" : ` in scene ${swapping.scene + 1}`}.
+          <div>{swapping.to ? <><b>{swapping.to}</b> is stepping in for <b>{swapping.name}</b>{swapping.scene === null ? " in every scene" : ` in scene ${swapping.scene + 1}`}.</> : <>A new take of <b>scene {(swapping.scene ?? 0) + 1}</b> is being filmed.</>}
             <span className="fe-sub">{job.slow ? "Taking longer than usual — it lands here when it’s done." : "Filming the new take, ~5–8 min. Stay or come back later."}</span></div>
         </div>
       )}
       {!swapping && d.undo && (
-        <div className="fe-undo"><span>Swapped: {d.undo.replace(/\b([A-Z])([A-Z]+)\b/g, (_m, a: string, b: string) => a + b.toLowerCase())}</span>
+        <div className="fe-undo"><span>Changed: {d.undo.replace(/\b([A-Z])([A-Z]+)\b/g, (_m, a: string, b: string) => a + b.toLowerCase())}</span>
           <button type="button" disabled={busy} onClick={() => fx.submit({ op: "undo" }, { method: "post" })}>↩ Undo</button></div>
       )}
       {fx.data && fx.data.ok === false && <div className="fe-err">{fx.data.error}</div>}
@@ -240,7 +255,8 @@ function SceneEditor() {
                 <span className="fe-len">{Math.round(s.seconds)}s</span>
               </button>
               <div className="fe-body">
-                <div className="fe-kicker">Scene {s.scene + 1}{s.where ? <> · <span>{s.where}</span></> : null}</div>
+                <div className="fe-kicker fe-kick-row"><span>Scene {s.scene + 1}{s.where ? <> · <span>{s.where}</span></> : null}</span>
+                  <button type="button" className="fe-retake" disabled={busy} onClick={() => retake(s.scene)} title="Film this scene again — same words, same people">↻ New take</button></div>
                 <div className="fe-who">
                   {s.people.map((p) => (
                     <button type="button" key={p.name} className="fe-chip" disabled={busy} onClick={() => open(p, s.scene)} title={`Swap ${p.name} in this scene`}>
@@ -284,7 +300,7 @@ function SceneEditor() {
                 {chosen ? `Re-film with ${d.roster.find((r) => r.id === chosen)?.name}` : "Pick who plays them"}
               </button>
             </div>
-            <p className="fe-fine">Same words, same place, same moments — only the face changes. The old cut stays one tap away.</p>
+            <p className="fe-fine">Each scene they're in is filmed again with the new face — the same words and place, a fresh take. The old cut stays one tap away.</p>
           </div>
         </div>
       )}
@@ -455,6 +471,10 @@ const CSS = `
 .fe-chip:hover:not(:disabled),.fe-chip:focus-visible{border-color:var(--fe-green);}
 .fe-chip:hover i,.fe-chip:focus-visible i{opacity:1;}
 .fe-chip:disabled,.fe-star:disabled{opacity:.55;cursor:default;}
+.fe-kick-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.fe-retake{border:1.5px solid var(--fe-line);background:transparent;color:var(--fe-green);border-radius:999px;padding:4px 10px;font:800 11px Poppins,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer;min-height:32px;}
+.fe-retake:hover:not(:disabled){border-color:var(--fe-green);}
+.fe-retake:disabled{opacity:.5;cursor:default;}
 .fe-action{margin:0;font-size:13px;line-height:1.45;color:var(--fe-soft);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
 .fe-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;}
 .fe-lines li{font-size:13.5px;line-height:1.4;}

@@ -11,18 +11,21 @@ const why = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 const parse = (s: string | null | undefined): Record<string, unknown> => { try { const v = JSON.parse(String(s || "{}")); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
 const absOf = (base: string, u: string): string => (/^https?:\/\//.test(u) ? u : `${base}${u.startsWith("/") ? "" : "/"}${u}`);
 
+/** `name` + `newId`: swap that person; neither (and a `scene`): A NEW TAKE of that scene with everyone as they are (2026-12-07 —
+ *  the swap test's take put the client's punchline on Mei's face: a customer needs to roll a scene again). */
 export type RecastIn = { assetId: string; shopId: string; name: string; newId: string; scene?: number };
 
 export async function recastFilm(o: RecastIn): Promise<{ ok: boolean; error?: string }> {
-  if (!canPlay(o.newId)) return { ok: false, error: "Pick one of our actors." };
+  const retake = !o.name && !o.newId && typeof o.scene === "number";
+  if (!retake && !canPlay(o.newId)) return { ok: false, error: "Pick one of our actors." };
   const a = await db.asset.findFirst({ where: { id: o.assetId, shopId: o.shopId }, select: { metaJson: true } });
   if (!a) return { ok: false, error: "Film not found." };
   const meta = parse(a.metaJson);
   const lean = (meta.lean || {}) as { model?: string; calls?: SavedCall[] };
   const calls = Array.isArray(lean.calls) ? lean.calls : [];
   const shots = Array.isArray(meta.shots) ? (meta.shots as Array<{ url: string }>) : [];
-  const targets = recastTargets(calls, o.name, o.scene);
-  if (!targets.length) return { ok: false, error: `${o.name} is not in that scene.` };
+  const targets = retake ? calls.map((c, i) => (c.scene === o.scene ? i : -1)).filter((i) => i >= 0).sort((a, b) => calls[a].part - calls[b].part) : recastTargets(calls, o.name, o.scene);
+  if (!targets.length) return { ok: false, error: retake ? "That scene is not in this film." : `${o.name} is not in that scene.` };
   if (targets.some((i) => !calls[i].body) || shots.length !== calls.length) return { ok: false, error: "This film was made before actor swaps — make it again to swap actors." };
   const { liveDeps: deps } = await import("./lean-scenes.server");
   const { AVATARS } = await import("./avatars");
@@ -69,9 +72,9 @@ export async function recastFilm(o: RecastIn): Promise<{ ok: boolean; error?: st
     meta: (m, body) => {
       const l = (m.lean || {}) as { calls?: SavedCall[] };
       const cs = (l.calls || []).map((c, i) => (fresh[i]
-        ? { ...c, body: fresh[i].body, requestId: fresh[i].rid, people: (c.people || []).map((p) => (nameToken(p.name) === nameToken(o.name) ? { ...p, id: o.newId } : p)) }
+        ? { ...c, body: fresh[i].body, requestId: fresh[i].rid, people: (c.people || []).map((p) => (!retake && nameToken(p.name) === nameToken(o.name) ? { ...p, id: o.newId } : p)) }
         : c));
-      return { ...m, lean: { ...l, calls: cs }, recastUndo: { videoUrl: body.videoUrl, shots: m.shots, calls: l.calls, what: `${o.name} → ${actor?.name || o.newId}` } };
+      return { ...m, lean: { ...l, calls: cs }, recastUndo: { videoUrl: body.videoUrl, shots: m.shots, calls: l.calls, what: retake ? `a new take of scene ${(o.scene ?? 0) + 1}` : `${o.name} → ${actor?.name || o.newId}` } };
     },
   });
   return r.ok ? { ok: true } : { ok: false, error: r.error };
