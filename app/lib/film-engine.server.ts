@@ -1380,7 +1380,15 @@ export async function previewFilmTreatment(opts: {
       maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? 3200 : 1500,
       jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
     });
-    return JSON.parse(raw) as FilmTreatment;
+    // (an answer whose "scenes" came back as something other than a list — an object of shots, or wrapped once more — is
+    //  read as the list it holds: 2026-12-07, "(t.scenes || []).filter is not a function" failed a comedy's Start twice)
+    const t = JSON.parse(raw) as FilmTreatment & { scenes?: unknown };
+    if (t && !Array.isArray(t.scenes)) {
+      const s = t.scenes as unknown;
+      const inner = s && typeof s === "object" ? (Array.isArray((s as { scenes?: unknown }).scenes) ? (s as { scenes: unknown[] }).scenes : Object.values(s as Record<string, unknown>).filter((x) => x && typeof x === "object")) : [];
+      (t as { scenes: unknown }).scenes = inner;
+    }
+    return t as FilmTreatment;
   };
   // NEVER hard-fail on an edgy premise: try it as-is (Horror runs intense), then
   // step the framing DOWN behind the scenes until it writes — the user always
