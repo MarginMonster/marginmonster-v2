@@ -187,3 +187,14 @@ test("the payoff is HEARD and the film starts at once (\"Fluent In Trouble\": it
   assert.match(PAYOFF_LANDS, /never left only in the plan, a silent shot or a screen nobody reads/);
   assert.match(PAYOFF_LANDS, /the first line is spoken within its first 4 seconds — a wordless opening shot is 3 seconds at most/);
 });
+
+test("nothing is read off a thing; the viewer follows from what is seen and heard — every acted film", async () => {
+  const { NOTHING_READ, VIEWER_FOLLOWS } = await import("../app/lib/natural-lines.ts");
+  assert.match(NOTHING_READ, /a note, a phone or laptop screen, a sign, a letter is SHOWN, never READ/);
+  assert.match(NOTHING_READ, /Only a time or a short number on a digital display may be read on screen/);
+  assert.match(VIEWER_FOLLOWS, /the first lines SAY who this is about, what is at stake and when/);
+  assert.match(VIEWER_FOLLOWS, /a line is only in a shot where the one it is said TO is in the picture/);
+  assert.match(VIEWER_FOLLOWS, /a silent reaction lasts 3 seconds at most/);
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("`${NOTHING_READ}\\n` +") && src.includes("`${VIEWER_FOLLOWS}\\n` +"));
+});

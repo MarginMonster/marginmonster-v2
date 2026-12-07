@@ -752,3 +752,13 @@ test("the client's look rides with his first mention in EVERY shot that names hi
   }
   assert.ok(!/@Element\d \(a gentle/.test(c.shots.map((s) => s.prompt).join(" ")));
 });
+
+test("a silent reaction is 3 s at most and never stretched; shame and shock faces get no smile (the reviews of \"Fluent In Trouble\")", async () => {
+  const { REACT_MAX_SECONDS } = await import("../app/lib/lean-scenes.ts");
+  assert.equal(REACT_MAX_SECONDS, 3);
+  const where = "an office";
+  const scenes: LeanScriptShot[] = [{ visual: "Omar talks.", caption: "OMAR: So.", where }, { visual: "Mei stares at Omar.", where, beat: "react", secs: 8 }];
+  const [c] = leanCalls({ scenes, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], targetSeconds: 40 });
+  assert.equal(c.shots[1].seconds, 3, "8 written, 3 at most — and not stretched toward 40");
+  for (const f of ["cornered, ashamed", "stunned, trapped by his own words", "embarrassed"]) assert.match(shotFeeling({ feel: f }).feel, /no smile$/, f);
+});

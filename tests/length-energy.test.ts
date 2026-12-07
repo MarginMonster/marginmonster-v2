@@ -144,7 +144,7 @@ test("the slider's props are what they were, and it is still one real range cont
   const props = src.slice(src.indexOf("export type LengthSliderProps = {"), src.indexOf("};", src.indexOf("export type LengthSliderProps = {")));
   assert.deepEqual([...props.matchAll(/^  (\w+\??): (.+);$/gm)].map((m) => `${m[1]}: ${m[2]}`), [
     "stops: number[]", "value: number", "onChange: (shots: number) => void", "secondsOf: (shots: number) => number", "tokensOf: (shots: number) => number",
-    "minutesOf: (shots: number) => [number, number]", "unit: \"shots\" | \"scenes\"", "free: boolean", "disabled?: boolean", "t: T",
+    "minutesOf: (shots: number) => [number, number]", "unit: \"shots\" | \"scenes\" | \"seconds\"", "free: boolean", "disabled?: boolean", "t: T",
   ]);
   assert.ok(src.includes("export function LengthSlider({ stops, value, onChange, secondsOf, tokensOf, minutesOf, unit, free, disabled, t }: LengthSliderProps) {"));
   // no script drives the look: no effect, no timer, no frame loop, no canvas

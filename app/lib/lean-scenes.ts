@@ -101,6 +101,8 @@ export function stretchToLength(secs: ReadonlyArray<number>, insert: ReadonlyArr
 
 /** The silent reaction close-up after a film's last spoken line (leanCalls — the last line lands on a face). */
 export const REACTION_SECONDS = 2;
+/** The longest a writer's silent "react" shot runs — and it is never stretched toward the length asked (stretchToLength). */
+export const REACT_MAX_SECONDS = 3;
 export const SHOT_PROMPT_MAX = 512;
 export const ELEMENTS_MAX_K4 = 7;
 export const VOICES_MAX_K4 = 3;
@@ -278,7 +280,7 @@ export function plainPeople(visual: string, genre?: string | null): string {
     .replace(/\b(?:an?\s+)?(?:dark\s+|black\s+|shadowy\s+)?silhouettes?\b/gi, "a person");
 }
 
-const UNSMILING = /\b(?:panic\w*|afraid|fear\w*|frightened|scared|terrified|horrified|desperate|desperation|anxious|worried|cornered|alarmed|dread\w*|furious|angry)\b/i;
+const UNSMILING = /\b(?:panic\w*|afraid|fear\w*|frightened|scared|terrified|horrified|desperate|desperation|anxious|worried|cornered|alarmed|dread\w*|furious|angry|ashamed|embarrassed|humiliated|mortified|guilty|confessing|stunned|trapped)\b/i;
 
 /** A shot's OWN feeling and delivery, from the writer's fields for that shot (acted-grammar.ts → feelingOf reads the same
  *  two): `feel` — what the one we look at feels ("quietly unsettled", "hopeful"); `tone` — how the line is said ("soft,
@@ -443,7 +445,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   // (THE LENGTH ASKED — the owner, 2026-12-06: "FIX THE LENGTH FIRST". A shot runs as long as its line, and lean films came out
   //  a quarter short: 38–45 s for 52 asked. With `targetSeconds` the shots are stretched EVENLY to it — never an insert, never
   //  past SHOT_MAX_SECONDS — before the calls are cut: stretchToLength)
-  const shotSecs = stretchToLength(scenes.map((s) => { const t = s?.beat === "insert" ? [] : turnsOf(s?.caption); return t.length ? shotSeconds(t) : wordlessSeconds(s?.secs); }), scenes.map((s) => s?.beat === "insert"), o.targetSeconds);
+  // (a silent REACTION is 3 s at most — "Fluent In Trouble" held one for 8 s of two people staring at nothing: the reviews)
+  const shotSecs = stretchToLength(scenes.map((s) => { const t = s?.beat === "insert" ? [] : turnsOf(s?.caption); return t.length ? shotSeconds(t) : s?.beat === "react" ? Math.min(REACT_MAX_SECONDS, wordlessSeconds(s?.secs)) : wordlessSeconds(s?.secs); }), scenes.map((s) => s?.beat === "insert" || s?.beat === "react"), o.targetSeconds);
   // (a scene = a run of shots in one place; one longer than a call is cut into EVEN parts — evenParts)
   for (let i = 0; i < scenes.length; ) {
     let j = i + 1;

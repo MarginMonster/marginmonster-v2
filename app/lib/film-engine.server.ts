@@ -45,7 +45,7 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, ONE_ACTION, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
+import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -1070,6 +1070,10 @@ export async function previewFilmTreatment(opts: {
       (ends && tmpl.key !== "horror" ? `${PAYOFF_LANDS}\n` : "") +
       // (natural-lines.ts → ONE_ACTION: the review of "Found In Translation Chaos" — a punchline played over hands)
       `${ONE_ACTION}\n` +
+      // (natural-lines.ts — the two reviews of "Fluent In Trouble", 2026-12-07: a note's words drawn as scribble and a punchline
+      //  on an unreadable screen; stakes never said, a line said to nobody in the shot, the joke's target's face never seen)
+      `${NOTHING_READ}\n` +
+      `${VIEWER_FOLLOWS}\n` +
       `${CAMERA_IS_DEALT}\n` +
       // (one scene of a long film: which places the film is set in, and whether it comes back to one, is its PLAN's)
       `${one ? ONE_TAKE.replace(NEVER_BACK, "") : ONE_TAKE}\n` +

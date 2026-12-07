@@ -110,6 +110,17 @@ export function castHeld(cast: ReadonlyArray<string>, chosen: ReadonlyArray<{ na
 }
 const sameStart = (entry: unknown, name: string): boolean => String(entry || "").trim().toLowerCase().startsWith(String(name).trim().toLowerCase());
 
+/** NOTHING IS READ OFF A THING (2026-12-07 — "Fluent In Trouble": its sticky note's "I am a strong cheese" was drawn as
+ *  scribble, and its punchline lived on a translation screen nobody could read; the video model cannot write). Every acted
+ *  film: what a note, a screen, a sign or a letter SAYS is said aloud in a line; the camera shows the thing, never its words —
+ *  but a time or a short number on a digital display may be read (CLOCKS_DIGITAL). */
+export const NOTHING_READ = "NOTHING IS READ OFF A THING — the video cannot write: a note, a phone or laptop screen, a sign, a letter is SHOWN, never READ. Whatever it says that matters is SAID ALOUD in a line by whoever reads it (\"It says you're presenting the whole deal on Friday.\"). Only a time or a short number on a digital display may be read on screen.";
+
+/** WHAT A VIEWER MUST BE ABLE TO FOLLOW (2026-12-07 — two independent reviews of "Fluent In Trouble": "a viewer can follow the
+ *  first 30 seconds, and nothing after that"). Every acted film: the stakes are heard early; a line is only in a shot its
+ *  listener is in; the face a line lands on is seen; a silent reaction is short and follows what it reacts to. */
+export const VIEWER_FOLLOWS = "THE VIEWER FOLLOWS FROM WHAT IS SEEN AND HEARD — (1) the first lines SAY who this is about, what is at stake and when (the idea's key facts are HEARD by the end of the first third, never only in the plan); (2) a line is only in a shot where the one it is said TO is in the picture, named in that shot's VISUAL; (3) a line that lands on somebody — a joke, a blow, a reveal — shows that person's FACE, in the same shot or the very next one; (4) a silent reaction lasts 3 seconds at most and comes right after the thing it reacts to, which the viewer has just seen or heard.";
+
 /** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
  *  (dialogue-fit.ts) still cuts a line that runs too long. */
 export const FREE_LINES =

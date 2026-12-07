@@ -526,7 +526,7 @@ test("THE ARCHIVE SAYS IT: a piece running again after a restart reads “Picked
   assert.ok(src.includes("const restarted = j.status === \"IN_PROGRESS\" && typeof p.__reclaims === \"number\" && p.__reclaims > 0;"));
   assert.ok(src.includes("ahead: places.get(j.id) ?? null, restarted });"));
   // in place of "Rendering", beside the same estimate; a waiting piece still says where it stands in line
-  assert.ok(src.includes("{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t(\"Picked up again after a restart\") : t(\"Rendering\")} · {j.etaSec > 10 ? \"~\" : \"\"}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}"));
+  assert.ok(src.includes("{j.waiting ? inLineText(j.ahead, t) : <>{j.restarted ? t(\"Picked up again after a restart\") : j.stage ? t(j.stage) : t(\"Rendering\")} · {j.etaSec > 10 ? \"~\" : \"\"}{fmtEta(j.etaSec, j.elapsedSec, t)}</>}"));
   const { UI_DICT } = await import("../app/lib/ui-i18n-dict.ts");
   for (const lang of ["es", "fr", "de", "zh", "ur"] as const) {
     const said = UI_DICT[lang]?.["Picked up again after a restart"];
