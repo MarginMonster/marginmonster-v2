@@ -158,6 +158,24 @@ export function stockForLook(look: string, taken: ReadonlyArray<string>, roster:
   return best;
 }
 
+/** WHAT A PERSON WEARS IN THIS FILM, from their cast entry — "wearing a white button-down shirt and grey trousers" — or "" when
+ *  the entry says nothing of clothes (2026-12-07, the owner: "mei attire change… from a white shirt to black shirt. that cant
+ *  happen in an actual video"). Every call says it at the person's first mention, so every call dresses them the same. */
+const WEAR_WORDS = /\b(shirt|blouse|suit|dress|jacket|sweater|jumper|hoodie|coat|uniform|t-shirt|tee|top|cardigan|blazer|scrubs|overalls|trousers|jeans|skirt|vest|gown|apron|hijab|robe|kimono|tunic)\b/i;
+export function wearOf(entry: string | null | undefined): string {
+  const s = String(entry || "").replace(/\s+/g, " ").replace(/["“”()]/g, "");
+  // (the first "wearing …", else the first "in a/his/her …" whose first few words name a garment — "in his fifties" is not one)
+  const said = /\b(?:wearing|dressed in)\s+([^.;]{3,120})/i.exec(s)?.[1];
+  const inA = [...s.matchAll(/\bin (?:a|an|her|his|their) (?=([^.;]{3,120}))/gi)].map((x) => x[1]).find((x) => WEAR_WORDS.test(x.split(/\s+/).slice(0, 5).join(" ")));
+  // (…else a clause of the entry that is only clothes — "…in her fifties, trim navy blazer and a leather portfolio")
+  const clause = s.split(/,|;/).map((x) => x.trim()).slice(1).find((x) => WEAR_WORDS.test(x.split(/\s+/).slice(0, 5).join(" ")) && !/\b(?:in|with) (?:her|his|their) (?:twenties|thirties|forties|fifties|sixties|seventies)/i.test(x));
+  const got = said && WEAR_WORDS.test(said) ? said : inA || clause;
+  if (!got) return "";
+  const what = got.replace(/\s+(?:who|with (?:a|an|his|her) (?:smile|grin|frown|beard|look))\b.*$/i, "").trim();
+  const cut = what.length <= 70 ? what : what.slice(0, 70).replace(/[,\s]+\S*$/, "");
+  return cut ? `wearing ${cut.replace(/[,\s]+$/, "")}` : "";
+}
+
 /** A writer-cast person's look in a few words, for their first mention in every shot (tagger): "a silver-haired man in his
  *  fifties wearing a charcoal suit and open-collar shirt" → "a silver-haired man in his fifties wearing a charcoal suit". */
 export function shortLook(look: string): string {

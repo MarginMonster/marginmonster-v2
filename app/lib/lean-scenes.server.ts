@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
@@ -213,10 +213,16 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     else deps.log(`[lean] ${f.name}: no face — spoken for by name`);
   }
   const stockLook = (id: string): string => shortLook(roster.find((r) => r.id === id)?.desc || "");
+  // ONE OUTFIT A FILM (lean-scenes.ts → wearOf; the owner: "mei attire change… from a white shirt to black shirt"): what each
+  // cast entry says they wear rides at their first mention in every call — our actors' photos are all one plain dark tee,
+  // so without words every call dressed them its own way.
+  const entryOf = (name: string): string => (Array.isArray(o.treatment.cast) ? (o.treatment.cast as unknown[]).map(String).find((e) => nameToken(e.split(/[,:—–(]/)[0]) === nameToken(name)) || "" : "");
   const people: LeanPerson[] = [
-    ...cast.people,
+    // (no outfit in the script: our actor wears what their photos show — the one plain tee — in every call, never a new one)
+    ...cast.people.map((p) => { const wear = wearOf(entryOf(p.name)) || (ELEMENT_CAST_IDS.includes(p.id) ? PHOTO_WEAR : ""); return wear && !p.look ? { ...p, look: wear } : p; }),
     ...figures.filter((f) => playedBy[f.id] || faces[f.id]).map((f) => (playedBy[f.id]
-      ? { name: f.name, id: playedBy[f.id], look: stockLook(playedBy[f.id]) }
+      // (one of our actors plays them: the face is the actor's, the clothes are the writer's — "a tailored grey suit")
+      ? { name: f.name, id: playedBy[f.id], look: [stockLook(playedBy[f.id]).replace(/,?\s*wearing .*$/i, ""), wearOf(f.look)].filter(Boolean).join(", ") }
       : { name: f.name, id: f.id, face: faces[f.id], look: shortLook(f.look) })),
   ];
   // (held to the length asked — its script's shots at the lean pace: lean-scenes.ts → leanTargetSeconds, stretchToLength)
@@ -239,7 +245,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     const at = scenes.findIndex((s, i) => calls.some((x) => x.placeKey === k && x.shots.some((sh) => sh.index === i)) && s.beat !== "insert");
     const visual = `${String(scenes[at >= 0 ? at : c.shots[0].index]?.visual || "").trim()} — ${c.where}`;
     const here = c.elements.map((p2) => o.cast.find((m) => nameToken(m.name) === nameToken(p2.name))).filter((m): m is NonNullable<typeof m> => !!m && !!m.faceUrl);
-    const drawn = await deps.drawPlace({ visual, sceneHint: o.template.sceneHint || "", faces: here.map((m) => absOf(base, String(m.faceUrl))), names: here.map((m) => String(m.name)), aspect: o.aspect });
+    const drawn = await deps.drawPlace({ visual, sceneHint: o.template.sceneHint || "", faces: here.map((m) => absOf(base, String(m.faceUrl))), names: here.map((m) => { const w = people.find((p) => nameToken(p.name) === nameToken(String(m.name)))?.look || ""; return `${String(m.name)}${/^wearing /.test(w) ? ` (${w})` : ""}`; }), aspect: o.aspect });
     if (!drawn) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
     deps.log(`[lean] "${k.slice(0, 40)}" — ${stale ? "its words changed since the board drew it" : "no board picture"}: drawn`);
     pictures[k] = state.places[k] = drawn;
@@ -336,6 +342,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
 
 /* ---- the live film's finishing ---- */
 
+/** What all our element actors wear in their reference photos (public/cast-elements/<id>/front.jpg — looked at 2026-12-07). */
+export const PHOTO_WEAR = "wearing a plain dark crew-neck t-shirt";
 export type LeanFinishIn = { o: LeanFilmIn; calls: LeanCall[]; clips: string[]; engine: LeanEngine; rids: string[]; pictures: Record<string, string>; /** each call's request as it was sent (null: asked before a restart) — the scene editor re-films a scene from it */ bodies?: Array<Record<string, unknown> | null> };
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const localOf = (u: string): string => path.join(RENDERS(), path.basename(String(u).split(/[?#]/)[0]));
@@ -489,7 +497,7 @@ export const liveDeps: LeanDeps = {
   stockRoster: async () => (await import("./avatars")).AVATARS.filter((a) => ELEMENT_CAST_IDS.includes(a.id)).map((a) => ({ id: a.id, desc: a.desc })),
   drawPlace: async (p) => {
     const { renderSceneFrame } = await import("./film-dialogue.server");
-    return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each exactly as in their reference photo.` : "", castRefUrls: p.faces, aspect: p.aspect });
+    return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each with the face in their reference photo and dressed as said here.` : "", castRefUrls: p.faces, aspect: p.aspect });
   },
   submit: falQueueSubmit,
   poll: async (model, rid, maxMs) => (await import("./fal-video.server")).falVideoPoll(model, rid, maxMs),

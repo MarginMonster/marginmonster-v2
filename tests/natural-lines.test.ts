@@ -222,3 +222,21 @@ test("the third person may speak — and says their own reveal (\"The Italian Li
   assert.match(FIGURE_PRESENT, /two short lines at the most, each labelled with their name in capitals/);
   assert.match(FIGURE_PRESENT, /THEY say it, in their own words; nobody relays it/);
 });
+
+test("castHeld keeps the outfit the writer gave a chosen person; the rule asks one outfit a film", async () => {
+  const { castHeld, WARDROBE_FIXED } = await import("../app/lib/natural-lines.ts");
+  const r = castHeld(["MEI, a woman wearing a white button-down shirt", "OMAR, a man"], [{ name: "MEI", desc: "an East Asian woman in her twenties" }, { name: "OMAR", desc: "a man in his thirties" }]);
+  assert.equal(r.cast[0], "MEI, an East Asian woman in her twenties, wearing a white button-down shirt");
+  assert.equal(r.cast[1], "OMAR, a man in his thirties");
+  assert.match(WARDROBE_FIXED, /one outfit that fits who they are/);
+});
+
+test("the idea's parts go to who fits them, and every brief and plan carries the outfit and the parts", async () => {
+  const { IDEA_PARTS } = await import("../app/lib/natural-lines.ts");
+  assert.match(IDEA_PARTS, /a man's part to a man, a woman's to a woman/);
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.equal(src.split("`${CLOCKS_DIGITAL}\\n` + `${WARDROBE_FIXED}\\n` + `${IDEA_PARTS}\\n` +").length - 1, 2);
+  assert.ok(src.includes("WARDROBE_FIXED, IDEA_PARTS, !horrorFilm ? SEEN_PLAINLY"));
+  const { wearOf } = await import("../app/lib/lean-scenes.ts");
+  assert.equal(wearOf("THE CLIENT, a silver-haired woman in her fifties, trim navy blazer and a leather portfolio under one arm"), "wearing trim navy blazer and a leather portfolio under one arm");
+});

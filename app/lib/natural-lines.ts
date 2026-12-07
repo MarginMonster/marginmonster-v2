@@ -16,7 +16,7 @@
  * is a short shot, not dead air — and there the grow pass is not run. General, never one film's fix: it names no genre,
  * era or story, and says the world of the story decides how its people speak. */
 
-import { leanAllowed, leanMode } from "./lean-scenes.ts";
+import { leanAllowed, leanMode, wearOf } from "./lean-scenes.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -62,6 +62,15 @@ export const PAYOFF_LANDS = "THE PAYOFF LANDS — the story comes FULL CIRCLE in
  *  is a digital one, in its words — and a world before digital clocks has no clock in it. */
 export const CLOCKS_DIGITAL = "EVERY CLOCK IS DIGITAL — whenever a VISUAL (or an insert's thing) has a clock or a watch in it, write a DIGITAL one in so many words: a digital wall clock with glowing digits, a microwave or oven clock, a phone's lock screen, a smartwatch (\"a digital wall clock reading 8:47\"). Never a clock face with hands, never a wall clock, pocket watch or grandfather clock with hands. A story set before digital clocks existed (long ago, another world) shows no clock at all — the time is told by the light, a candle, a bell.";
 
+/** ONE OUTFIT A FILM (2026-12-07 — the owner: "mei attire change in the last video also. from a white shirt to black shirt.
+ *  that cant happen in an actual video"). Every film is filmed a scene at a time; what nobody wrote down, each scene dressed
+ *  its own way. The writer says it once, in the cast; the engine says it in every call (lean-scenes.ts → wearOf). */
+export const WARDROBE_FIXED = "ONE OUTFIT FOR THE WHOLE FILM — every \"cast\" entry ends with what that person WEARS in this story, said plainly (\"wearing a white button-down shirt and grey trousers\"), one outfit that fits who they are and where the story happens. They wear exactly that in every shot; nobody changes clothes unless the story itself shows them changing.";
+
+/** THE IDEA'S PARTS GO TO WHO FITS THEM (2026-12-07 — "Fluent Through Omar": the idea said "A man told his new boss he speaks
+ *  fluent Italian… the coworker who really does", the cast was MEI and OMAR, and the writer made MEI the one who lied). */
+export const IDEA_PARTS = "THE IDEA'S PARTS ARE ITS OWN — when the idea says who does what (\"a man told his boss…\", \"the coworker who really does\", \"a grandmother\"), each part goes to the cast member it fits: a man's part to a man, a woman's to a woman, an older one's to the older. Never swap who did what in the idea.";
+
 /** THE THIRD PERSON IS IN THE ROOM (2026-12-06 — the review of "Found In Translation Chaos": the client the whole joke was about
  *  was never in the meeting — FIGURE_SEEN (acted-staging.ts) told every acted genre that a figure is seen "beyond the two, far
  *  off and small", a horror film's way of showing its threat, and the plan wrote "the client's silhouette … far off"). Every
@@ -102,7 +111,10 @@ export function castHeld(cast: ReadonlyArray<string>, chosen: ReadonlyArray<{ na
   if (!chosen.length) return { cast: [...cast], fixed: false };
   const tok = (s: string): string => s.toLowerCase().split(/[\s,:—–(]+/).filter((w) => w && w !== "the")[0] || "";
   const chosenToks = new Set(chosen.map((c) => tok(c.name)));
-  const entries = chosen.map((c) => `${c.name}${c.desc ? `, ${plain(String(c.desc))}` : ""}`);
+  // (…and what the WRITER dressed them in for this film is kept — WARDROBE_FIXED: the stock words say who they are, the
+  //  writer's say what they wear; the owner: "mei attire change… that cant happen in an actual video")
+  const wroteFor = (name: string): string => cast.find((e) => tok(String(e || "").split(/[,:—–(]/)[0]) === tok(name)) || "";
+  const entries = chosen.map((c) => { const wear = wearOf(wroteFor(c.name)); return `${c.name}${c.desc ? `, ${plain(String(c.desc))}` : ""}${wear ? `, ${wear}` : ""}`; });
   const extras = cast.filter((e) => { const n = String(e || "").split(/[,:—–(]/)[0]; return !!tok(n) && !chosenToks.has(tok(n)); });
   const out = [...entries, ...extras];
   const fixed = out.length !== cast.length || out.some((e, i) => tok(e) !== tok(String(cast[i] || "")) || (i < entries.length && !sameStart(cast[i], chosen[i].name)));

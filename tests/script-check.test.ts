@@ -70,3 +70,10 @@ test("Start draws the writer's extra people's faces for a lean film, and the sto
   assert.ok(page.includes("onClick={() => setRole(f.id, r.id)}"));
   assert.ok(page.includes("setSeeds((prev) => (prev ? { ...prev, treatment: recast(prev.treatment) } : prev));"), "the board's script carries the pick to Generate");
 });
+
+test("the script's own third person is cast, not a stranger (\"THE CLIENT\" read as \"CLIENT\")", async () => {
+  const { scriptCheck } = await import("../app/lib/script-check.ts");
+  const items = scriptCheck({ scenes: [{ caption: "MEI: Hi." }, { caption: "THE CLIENT: I understood every word." }], cast: ["MEI, a woman", "OMAR, a man", "THE CLIENT, a woman in her fifties"], chosen: ["MEI", "OMAR"] });
+  assert.ok(!items.some((i) => /not in the cast/.test(i.text)), JSON.stringify(items));
+  assert.ok(items.some((i) => /THE CLIENT 1 line/.test(i.text)));
+});

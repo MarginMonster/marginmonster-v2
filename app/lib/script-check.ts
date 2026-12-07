@@ -37,12 +37,16 @@ export function scriptCheck(o: { scenes: ReadonlyArray<CheckShot>; cast?: Readon
       spoken++;
       const tok = nameToken(t.speaker);
       const at = chosenToks.indexOf(tok);
+      // (the script's own third person — "THE CLIENT" — is in the cast: their lines are theirs, never a stranger's)
+      const last = (n: string) => String(n).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).pop() || "";
+      const extra = at < 0 ? castNames.find((n) => last(n) === last(t.speaker)) : undefined;
       if (at >= 0) lines.set(chosen[at], (lines.get(chosen[at]) || 0) + 1);
+      else if (extra) lines.set(extra, (lines.get(extra) || 0) + 1);
       else strangers.add(t.speaker.trim());
     }
   }
   if (chosen.length) {
-    out.push({ ok: strangers.size === 0, text: chosen.map((n) => `${n} ${lines.get(n) || 0} line${(lines.get(n) || 0) === 1 ? "" : "s"}`).join(" · ") });
+    out.push({ ok: strangers.size === 0, text: [...chosen, ...[...lines.keys()].filter((n) => !chosen.includes(n))].map((n) => `${n} ${lines.get(n) || 0} line${(lines.get(n) || 0) === 1 ? "" : "s"}`).join(" · ") });
     if (strangers.size) out.push({ ok: false, text: `Lines by someone not in the cast: ${[...strangers].join(", ")}` });
     const silent = chosen.filter((n) => !(lines.get(n) || 0));
     if (silent.length && chosen.length > 1 && spoken > 0) out.push({ ok: false, text: `${silent.join(" and ")} ${silent.length > 1 ? "never speak" : "never speaks"}` });

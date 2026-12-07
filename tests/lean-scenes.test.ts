@@ -795,3 +795,12 @@ test("a person the story calls \"the client\" is @ElementN in the words, never \
   assert.match(words, /@Element2 says to @Element1: "I lived in London ten years\."/);
   assert.ok(calls.some((c) => c.voiced.includes("the client")));
 });
+
+test("one outfit a film: what a cast entry says they wear rides in every call (the owner: Mei's white shirt turned black)", async () => {
+  const L = await import("../app/lib/lean-scenes.ts");
+  assert.equal(L.wearOf("MEI, a woman in her twenties with sleek dark hair, wearing a white button-down shirt and grey trousers"), "wearing a white button-down shirt and grey trousers");
+  assert.equal(L.wearOf("the client, a silver-haired man in his fifties in a tailored grey suit and an open-collared blue shirt"), "wearing tailored grey suit and an open-collared blue shirt");
+  assert.equal(L.wearOf("OMAR, a warm man in his late thirties with a groomed beard"), "", "no clothes said: nothing made up here");
+  const calls = L.leanCalls({ scenes: [{ caption: "MEI: Hi.", visual: "Mei waves.", where: "an office" }, { caption: "OMAR: Hello.", visual: "Omar nods.", where: "a car park" }], people: [{ name: "MEI", id: "mei", look: "wearing a white button-down shirt" }, { name: "OMAR", id: "omar", look: "wearing a plain dark crew-neck t-shirt" }], targetSeconds: 8, genre: "comedy", topic: "x" });
+  for (const c of calls) for (const p of c.multiPrompt) if (/@Element1/.test(p.prompt) && c.elements[0]?.name === "MEI") assert.match(p.prompt, /@Element1 \(wearing a white button-down shirt\)/, p.prompt);
+});
