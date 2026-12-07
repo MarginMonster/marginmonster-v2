@@ -30,7 +30,8 @@ function parseCaption(c: string): { speaker: string; line: string } {
   const m = (c || "").match(/^\s*([\p{Lu}][\p{L}'’-]{1,20})\s*:\s*(.*)$/u);
   return m ? { speaker: m[1], line: m[2].trim() } : { speaker: "", line: (c || "").trim() };
 }
-const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+// (every word capitalised — "Signor Benedetti", never "Signor benedetti"; our actors' upper-case names as names: "Cole")
+const title = (s: string) => s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
 const stockFace = (id: string) => elementFileUrl("", id, ELEMENT_PICTURES.front);
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -75,7 +76,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     });
   }
   const { AVATARS } = await import("../lib/avatars");
-  const roster = scenes.length ? AVATARS.filter((x) => ELEMENT_CAST_IDS.includes(x.id)).map((x) => ({ id: x.id, name: x.name, face: stockFace(x.id) })) : [];
+  const roster = scenes.length ? AVATARS.filter((x) => ELEMENT_CAST_IDS.includes(x.id)).map((x) => ({ id: x.id, name: title(x.name), face: stockFace(x.id) })) : [];
   return json({
     id: a.id,
     title: a.title || "Film",
@@ -265,11 +266,11 @@ function SceneEditor() {
             <div className="fe-sheet-h">
               <span className="fe-face big">{pick.person.face ? <img src={pick.person.face} alt="" /> : pick.person.name[0]}</span>
               <div><div className="fe-kicker">Recast</div><b>{pick.person.name}</b>
-                <small>{pick.scene === null ? `in all ${inScenes(pick.person.name)} of their scenes` : `in scene ${pick.scene + 1} only`}</small></div>
+                <small>{pick.scene === null ? (inScenes(pick.person.name) === 1 ? "in their one scene" : `in all ${inScenes(pick.person.name)} of their scenes`) : `in scene ${pick.scene + 1} only`}</small></div>
               <button type="button" className="fe-x" onClick={() => setPick(null)} aria-label="Close">✕</button>
             </div>
             <div className="fe-grid">
-              {d.roster.filter((r) => r.id !== pick.person.id).map((r) => (
+              {d.roster.filter((r) => r.id !== pick.person.id && !d.cast.some((c) => c.id === r.id)).map((r) => (
                 <button type="button" key={r.id} className={`fe-actor${chosen === r.id ? " on" : ""}`} onClick={() => setChosen(r.id)}>
                   <span className="fe-face big"><img src={r.face} alt="" loading="lazy" /></span><b>{r.name}</b>
                 </button>
@@ -458,7 +459,7 @@ const CSS = `
 .fe-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;}
 .fe-lines li{font-size:13.5px;line-height:1.4;}
 .fe-lines b{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fe-green);margin-right:7px;}
-.fe-sheetwrap{position:fixed;inset:0;background:rgba(8,16,12,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fe-fade .15s ease-out;}
+.fe-sheetwrap{position:fixed;inset:0;background:rgba(8,16,12,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;z-index:2000;animation:fe-fade .15s ease-out;}
 .fe-sheet{width:100%;max-width:560px;max-height:86vh;overflow:auto;background:var(--fe-card);border-radius:22px 22px 0 0;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:fe-up .22s cubic-bezier(.2,.9,.3,1.1);}
 @keyframes fe-fade{from{opacity:0}}
 @keyframes fe-up{from{transform:translateY(40px);opacity:.4}}
