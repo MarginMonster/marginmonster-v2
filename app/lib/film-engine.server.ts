@@ -46,6 +46,7 @@ import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { FREE_LINES, NO_FLAT_TONE, SEEN_PLAINLY, talkLikePeople } from "./natural-lines";
+import { unflat } from "./lean-scenes";
 import { takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
 import { WHAT_FRIGHTENS, inheritPlaces, keepGuess, placeNamed, placesAsk, takePlaces } from "./story-picture";
@@ -1608,6 +1609,11 @@ export async function previewFilmTreatment(opts: {
     }
   }
   let list = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);
+  // (NEVER A FLAT READ, IN CODE — natural-lines.ts → NO_FLAT_TONE is said, and the very next film, "Fluent Till Monday"
+  //  (2026-12-06), was still written "flat, pointed, a little exasperated" and "flat, trying not to laugh". The word goes from
+  //  every TONE of an English acted film the moment the script is back — the storyboard never shows it, and either engine
+  //  hears "pointed, a little exasperated".)
+  if (talkEnglish && tmpl.dialogue && !narrated) list = list.map((s) => (s.tone ? { ...s, tone: unflat(s.tone) } : s));
   // (THE SIXTH FILM'S NAMES — ACTED_NAME_FORMS: how namesOnce holds them — acted-grammar.ts → namesHeld: a long name is never an
   //  address, a nickname is never said, and a long name said again is "she"/"he" by the gender the page sent; off: {} — as before)
   //  (…and "she"/"he" only in a film whose lines are ENGLISH: in Spanish "Valentina no contesta…" became "She no contesta…" — with

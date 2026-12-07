@@ -81,3 +81,12 @@ test("anyone seen is a real person — never a silhouette — outside horror", (
   const lean = readFileSync(new URL("../app/lib/lean-scenes.ts", import.meta.url), "utf8");
   assert.match(lean, /plainPeople\(String\(s\.visual \|\| ""\), o\.genre\)/);
 });
+
+test("…and in code: every TONE of an English acted film loses 'flat' the moment the script is back (the writer kept writing it)", () => {
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  const at = src.indexOf("if (talkEnglish && tmpl.dialogue && !narrated) list = list.map((s) => (s.tone ? { ...s, tone: unflat(s.tone) } : s));");
+  assert.ok(at > 0 && at > src.indexOf("let list = (parsed.scenes || []).filter((s) => s && s.visual).slice(0, scenes);"));
+  // the two TONEs "Fluent Till Monday" came back with
+  assert.equal(unflat("flat, pointed, a little exasperated"), "pointed, a little exasperated");
+  assert.equal(unflat("flat, trying not to laugh"), "trying not to laugh");
+});
