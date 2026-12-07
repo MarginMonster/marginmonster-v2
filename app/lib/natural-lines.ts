@@ -55,6 +55,13 @@ export const BEHAVE_BY_RELATIONSHIP = "PEOPLE BEHAVE AS THEIR RELATIONSHIP ALLOW
 //  build-up gives way, never the payoff)
 export const PAYOFF_LANDS = "THE PAYOFF LANDS — the story comes FULL CIRCLE inside the length asked: the shots you are given are the whole film, so plan the arc to fit them. Set the situation up FAST (it is clear by the second spoken line), make every beat after it worse, and land the turn the film is about — the punchline, the reveal, the twist — no later than the SECOND-TO-LAST shot, so the LAST shot is the reaction to it: a face, a short line that tops it, or a beat of silence. When the shots are few, cut the build-up, never the payoff or the reaction. Never end on the build-up, and never squeeze the payoff into the film's last moment.";
 
+/** EVERY CLOCK IS DIGITAL (2026-12-06 — the owner: "I've seen a clock look fucked up in every scene so far, so any clocks
+ *  should be digital to avoid that recurring. Tell this to the writer and not the engine (that way clocks are not created)
+ *  so if writer ever says something about a clock it goes digital"). A clock face with hands is drawn wrong over and over
+ *  (wrong time, warped numbers, hands that move). Said to the WRITER of every acted and told story: whatever clock it writes
+ *  is a digital one, in its words — and a world before digital clocks has no clock in it. */
+export const CLOCKS_DIGITAL = "EVERY CLOCK IS DIGITAL — whenever a VISUAL (or an insert's thing) has a clock or a watch in it, write a DIGITAL one in so many words: a digital wall clock with glowing digits, a microwave or oven clock, a phone's lock screen, a smartwatch (\"a digital wall clock reading 8:47\"). Never a clock face with hands, never a wall clock, pocket watch or grandfather clock with hands. A story set before digital clocks existed (long ago, another world) shows no clock at all — the time is told by the light, a candle, a bell.";
+
 /** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
  *  (dialogue-fit.ts) still cuts a line that runs too long. */
 export const FREE_LINES =

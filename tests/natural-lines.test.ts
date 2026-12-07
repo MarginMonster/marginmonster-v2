@@ -112,3 +112,17 @@ test("the payoff lands with a shot to spare — told to the part that ends a fil
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes('(ends && tmpl.key !== "horror" ? `${PAYOFF_LANDS}\\n` : "") +'));
 });
+
+/* ---- "any clocks should be digital… Tell this to the writer and not the engine" (2026-12-06) ---- */
+import { CLOCKS_DIGITAL } from "../app/lib/natural-lines.ts";
+
+test("every clock the writer writes is digital — acted AND told stories; a world before them has none", () => {
+  assert.match(CLOCKS_DIGITAL, /EVERY CLOCK IS DIGITAL/);
+  assert.match(CLOCKS_DIGITAL, /Never a clock face with hands/);
+  assert.match(CLOCKS_DIGITAL, /A story set before digital clocks existed .* shows no clock at all/);
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.equal(src.split("`${CLOCKS_DIGITAL}\\n` +").length - 1, 2, "said in the acted brief and the told-story brief");
+  const grammar = readFileSync(new URL("../app/lib/acted-grammar.ts", import.meta.url), "utf8");
+  assert.ok(grammar.includes("a close shot of ONE THING with NOBODY in the frame: a digital clock on the wall"), "the insert example is digital");
+  assert.ok(!grammar.includes("NOBODY in the frame: a clock on the wall"));
+});
