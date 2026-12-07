@@ -47,3 +47,10 @@ test("the head writer runs on Claude Opus 5 with thinking off (a forced tool cal
   const api = readFileSync(new URL("../app/lib/anthropic.server.ts", import.meta.url), "utf8");
   assert.ok(api.includes('if (!model.startsWith("claude-sonnet-5") && model !== "claude-opus-5") return {};'));
 });
+
+test("nobody outside the cast is seen (\"The Client Arrives Monday\": an uncast man in a navy suit walked into the ending twice)", async () => {
+  const ask = headWriterAsk({ idea: "x", genre: "Comedy Film", cast: ["OMAR, a man"], scenes: SCRIPT });
+  assert.match(ask, /Every person a VISUAL shows is one of THE CAST/);
+  const { FIGURE_PRESENT } = await import("../app/lib/natural-lines.ts");
+  assert.match(FIGURE_PRESENT, /NOBODY ELSE IS EVER SEEN/);
+});
