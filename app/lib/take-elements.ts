@@ -87,7 +87,12 @@ export const elementFileUrl = (base: string, id: string, file: string): string =
  *  recorded again gets a number here: their sample's address carries it (`&s=<n>`, past the immutable cache), and a Kling
  *  voice kept from an older sample — the database row, or KNOWN_KLING_VOICES — is passed over and made again from the new
  *  one (take-elements.server.ts → klingVoiceFor). No number: as before. */
-export const VOICE_SAMPLE_V: Readonly<Record<string, number>> = {};
+export const VOICE_SAMPLE_V: Readonly<Record<string, number>> = {
+  // OMAR (2026-12-06): his sample spanned 4.0 semitones — the flattest of the 19 — and his clone read 4.4 on a film's line.
+  // Now Kling 4's OWN reading of him (16 s, five feelings, 18.4 st), cloned: bound in two calls it held 7–19 st and the same
+  // register. The owner: "that voice sounds good… we proceed with Omar but not anyone else".
+  omar: 2,
+};
 export const voiceSampleUrl = (base: string, id: string): string => `${elementFileUrl(base, id, ELEMENT_VOICE_FILE)}${VOICE_SAMPLE_V[id] ? `&s=${VOICE_SAMPLE_V[id]}` : ""}`;
 /** Was a kept voice made from the actor's CURRENT sample? */
 export const voiceFromCurrentSample = (id: string, src: string): boolean => !VOICE_SAMPLE_V[id] || new RegExp(`[?&]s=${VOICE_SAMPLE_V[id]}(?:&|$)`).test(String(src || ""));

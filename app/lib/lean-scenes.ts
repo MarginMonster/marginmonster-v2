@@ -38,10 +38,14 @@ export function leanMode(env: Env = process.env): LeanMode {
  *  read flat (OMAR's spans 4 semitones). His worry — "cartoon characters or uniquely casted voices that have lisp or desired
  *  sound that customer is trying to replicate" — never reaches this path: a voice the maker chose, a cartoon or a creature
  *  sends the film to today's engine (leanCastOf), which re-voices every line in that voice.
- *  LEAN_STOCK_VOICES: "clone" — bind each stock actor's Kling clone (as before); anything else (unset included) — "kling":
- *  no voice is bound, Kling voices each actor from their picture. */
+ *  …but unbound, Kling picks the voice afresh in every call, and a film is several calls: OMAR's calm lines came out at 97 Hz
+ *  in one call and 126 Hz in another, and the owner, hearing the three: "his voice changes". So the clone STAYS bound — made
+ *  from a sample of Kling's OWN lively reading of that actor (take-elements.ts → VOICE_SAMPLE_V): Kling's sound, the same
+ *  voice in every call.
+ *  LEAN_STOCK_VOICES: "kling" — no voice bound (Kling voices each actor from their picture, call by call); anything else
+ *  (unset included) — "clone": each stock actor's Kling clone is bound. */
 export function leanStockVoices(env: Env = process.env): "kling" | "clone" {
-  return String(env.LEAN_STOCK_VOICES ?? "").trim().toLowerCase() === "clone" ? "clone" : "kling";
+  return String(env.LEAN_STOCK_VOICES ?? "").trim().toLowerCase() === "kling" ? "kling" : "clone";
 }
 /** Whether this film may be made lean, by the switch and who started it. */
 export const leanAllowed = (mode: LeanMode, startedByAdmin: boolean): boolean => mode === "on" || (mode === "admin" && startedByAdmin);
