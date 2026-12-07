@@ -247,7 +247,9 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (state.places[k]) { pictures[k] = state.places[k]; continue; }
     // (none, or its words changed since the board drew it: drawn once, from the place's first shot that is not an insert)
     const at = scenes.findIndex((s, i) => calls.some((x) => x.placeKey === k && x.shots.some((sh) => sh.index === i)) && s.beat !== "insert");
-    const visual = `${String(scenes[at >= 0 ? at : c.shots[0].index]?.visual || "").trim()} — ${c.where}`;
+    // (NO CLOCK IN THE ROOM'S PICTURE — the owner, 2026-12-07: "The digital clock is counting down instead of holding time": a
+    //  clock drawn into the place is in every shot, and Kling redraws its digits each time. A clock is an insert's alone.)
+    const visual = `${noClock(String(scenes[at >= 0 ? at : c.shots[0].index]?.visual || "").trim())} — ${noClock(c.where)}. No clock anywhere in the room.`;
     const here = c.elements.map((p2) => o.cast.find((m) => nameToken(m.name) === nameToken(p2.name))).filter((m): m is NonNullable<typeof m> => !!m && !!m.faceUrl);
     const drawn = await deps.drawPlace({ visual, sceneHint: o.template.sceneHint || "", faces: here.map((m) => absOf(base, String(m.faceUrl))), names: here.map((m) => { const w = people.find((p) => nameToken(p.name) === nameToken(String(m.name)))?.look || ""; return `${String(m.name)}${/^wearing /.test(w) ? ` (${w})` : ""}`; }), aspect: o.aspect });
     if (!drawn) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
@@ -346,6 +348,23 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
 
 /* ---- the live film's finishing ---- */
 
+/** A place's words without its clocks: a sentence or clause that names a clock is left out ("…while glancing at the digital
+ *  wall clock reading 8:47" → "…"). */
+export const noClock = (s: string): string => {
+  const cutClause = (c: string): string => {
+    const at = c.search(/\bclocks?\b/i);
+    if (at < 0) return c;
+    // (cut from the last joining word before the clock — "…phrases while glancing at the clock" keeps "…phrases"; none: the clause goes)
+    const before = c.slice(0, at);
+    const joins = [...before.matchAll(/\s(?:while|as|with|under|beside|near|by|and|glancing|watching|checking|beneath|below|above)\b/gi)];
+    return joins.length ? before.slice(0, joins[0].index).trimEnd() : "";
+  };
+  return String(s || "").split(/(?<=[.;])\s+/).map((sent) => {
+    const end = /[.;]$/.test(sent) ? sent.slice(-1) : "";
+    const kept = sent.replace(/[.;]$/, "").split(",").map((c) => cutClause(c)).filter((c) => c.trim()).join(",").trim();
+    return kept && /\p{L}/u.test(kept) ? `${kept}${end}` : "";
+  }).filter(Boolean).join(" ");
+};
 /** What all our element actors wear in their reference photos (public/cast-elements/<id>/front.jpg — looked at 2026-12-07). */
 export const PHOTO_WEAR = "wearing a plain dark crew-neck t-shirt";
 export type LeanFinishIn = { o: LeanFilmIn; calls: LeanCall[]; clips: string[]; engine: LeanEngine; rids: string[]; pictures: Record<string, string>; /** each call's request as it was sent (null: asked before a restart) — the scene editor re-films a scene from it */ bodies?: Array<Record<string, unknown> | null> };

@@ -421,3 +421,12 @@ test("a speaking third person with no face of their own is the writer's person, 
   const words = calls.flatMap((c) => c.multiPrompt.map((p) => p.prompt)).join("\n");
   assert.ok(!/\bthe @Element/i.test(words), words);
 });
+
+test("no clock in the room's picture (the owner: \"The digital clock is counting down instead of holding time\")", async () => {
+  const { noClock } = await import("../app/lib/lean-scenes.server.ts");
+  assert.equal(noClock("Omar paces past the glass wall, muttering stiff Italian phrases while glancing at the digital wall clock reading 8:47."), "Omar paces past the glass wall, muttering stiff Italian phrases.");
+  assert.equal(noClock("A digital wall clock reads 9:58."), "");
+  assert.equal(noClock("an open-plan office with glass walls"), "an open-plan office with glass walls");
+  const { CLOCKS_DIGITAL } = await import("../app/lib/natural-lines.ts");
+  assert.match(CLOCKS_DIGITAL, /A CLOCK IS SEEN IN ONE SHOT ONLY: a close-up insert of it/);
+});

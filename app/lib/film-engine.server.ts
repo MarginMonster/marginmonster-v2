@@ -2322,8 +2322,24 @@ export async function previewFilmTreatment(opts: {
   const figureSaid = !(acted && grammar.restraint && !actedThreat) ? "" : saidFigure ? (noFigure(saidFigure) ? "none" : saidFigure) : inParts ? partsFigure(thirdName, shownInParts) : "";
   if (shownInParts) console.log(`[film] whose figure — the plan named no third entry, but shot ${shownInParts.at + 1}'s VISUAL shows "${shownInParts.who.slice(0, 60)}": NOT "none" — the engine reads the figure off the script, as for a film written in one answer`);
   if (figureSaid) console.log(`[film] whose figure — ${figureSaid === "none" ? "NONE: the idea has nobody to fear, the film ends on what is found" : `the story's own: ${figureSaid}`}`);
+  // THE HEAD WRITER'S PASS (head-writer.ts — the owner: "makes no actual sense", "It's not even funny"): one more read of the
+  // whole script against the idea, and the lines that fail it rewritten. A lean (English) film only; any trouble: as written.
+  let headNote: { problems: string[]; changed: number } | undefined;
+  if (freeLines && list.length) {
+    try {
+      const { headWriterAsk, takeHeadWriter, HEAD_WRITER_SCHEMA } = await import("./head-writer");
+      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: (cast || []).map(String), scenes: list, seconds: Number(opts.targetSeconds) || undefined }), {
+        model: "claude-sonnet-5", maxTokens: 4000,
+        jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
+      });
+      const took = takeHeadWriter(list, JSON.parse(raw));
+      list = took.scenes;
+      headNote = { problems: took.problems, changed: took.changed };
+      console.log(`[film] head writer: ${took.changed} shot(s) rewritten — ${took.problems.join("; ").slice(0, 400) || "no problems found"}`);
+    } catch (e) { console.error(`[film] head writer pass skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+  }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
-  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  return { title: outTitle, ...(headNote ? { headWriter: headNote } : {}), scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------
