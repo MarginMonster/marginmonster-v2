@@ -1962,7 +1962,7 @@ export async function previewFilmTreatment(opts: {
     // (A LEAN FILM'S THIRD PERSON IS ON SCREEN — played by one of our actors, an element with Kling's own voice: their own
     //  line is theirs to say, never rewritten into a relay. "The Italian Lifeline", 2026-12-07: the client's reveal came out
     //  of Omar's and Mei's mouths. Only a speaker the script's cast does not name goes back.)
-    const castKeys = new Set(freeLines && Array.isArray(cast) ? cast.map((c) => speakerKey(String(c).split(",")[0])).filter(Boolean) : []);
+    const castKeys = new Set(freeLines && Array.isArray(parsed?.cast) ? parsed!.cast.map((c) => speakerKey(String(c).split(",")[0])).filter(Boolean) : []);
     const unseen = unseenLines(written, wheres).filter((i) => !castKeys.has(speakerKey((/^\s*([^:]{1,40}):/.exec(written[i]) || [])[1])));
     if (unseen.length) {
       try {
