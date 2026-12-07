@@ -72,6 +72,12 @@ export const FIGURE_PRESENT = "THE FILM'S THIRD PERSON — when this story turns
  *  he shakes the client's hand — and the camera followed the hands, so the line played over a tabletop). Every acted film. */
 export const ONE_ACTION = "ONE THING PER SPOKEN SHOT — a VISUAL with a line is ONE thing the speaker does, their face in view while they speak. A handshake, a hand-off, a hug or anything two people do together is a shot of its own with both faces in it, never packed under somebody's line.";
 
+/** THE SEATING (2026-12-06 — the review of "Found In Translation Chaos": OMAR was in four rooms in four shots and the whisper's
+ *  side-by-side became two people two metres apart across an empty table; the owner: "the seating may help"). On the lean
+ *  engine the writer says, for every shot, where its people are — the same words while nobody moves — and every shot of a call
+ *  is told it (lean-scenes.ts → leanCalls). */
+export const STAGING_FIELD = "• STAGING — where the people of this shot are, in a few plain words, to each other and to the room (\"MEI and OMAR side by side at his desk, the CLIENT across the table from them\"). Every shot has one. While the place is the same and nobody has moved, it is the SAME words, letter for letter; it changes only in the shot where somebody moves, and says where they are now.";
+
 /** HOW LONG A LINE IS on the lean engine — in the place of the old engine's 15-18 word window. LINE_WORDS_MAX
  *  (dialogue-fit.ts) still cuts a line that runs too long. */
 export const FREE_LINES =

@@ -616,3 +616,22 @@ test("KNOWN ENGINE BUG — an \"over\" beat on a shot whose speaker is alone dra
   assert.ok(!c.shots[1].prompt.includes("shot: 's shoulder"), c.shots[1].prompt);
   assert.equal(c.shots[1].frame, "close-up", c.shots[1].prompt);
 });
+
+/* ---- THE SEATING (2026-12-06 — the owner: "the seating may help"; natural-lines.ts → STAGING_FIELD) ---- */
+test("the writer's STAGING is told in every shot of a call — names as their tags; none: as before; an insert never", () => {
+  const where = "an open-plan office";
+  const st = "Mei and Omar side by side at his desk";
+  const scenes: LeanScriptShot[] = [
+    { visual: "Omar reads a sheet.", caption: "OMAR: Buongiorno.", where, staging: st },
+    { visual: "A digital clock on the wall.", where, beat: "insert", thing: "a digital wall clock", reads: "9:58", staging: st },
+    { visual: "Mei leans in.", caption: "MEI: Louder.", where, staging: st },
+    { visual: "Omar nods.", caption: "OMAR: Okay.", where },
+  ];
+  const [c] = leanCalls({ scenes, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "comedy" });
+  const p = c.shots.map((s) => s.prompt);
+  assert.ok(p[0].includes(`${PLACE_REF} @Element2 and @Element1 side by side at his desk.`) || p[0].includes(`${PLACE_REF} @Element1 and @Element2 side by side at his desk.`), p[0]);
+  assert.ok(!p[1].includes("side by side"), "an insert has nobody in it");
+  assert.match(p[2], /^In @Image1: @Element\d and @Element\d side by side at his desk\./);
+  assert.ok(p[3].startsWith("In @Image1. "), "no staging written: as before");
+  assert.ok(p.every((x) => x.length <= 512));
+});

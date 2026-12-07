@@ -85,7 +85,37 @@ export const SILENT_SECONDS = 3;
 export type LeanCastIn = { name?: string | null; faceUrl?: string | null; kind?: string | null; role?: string | null; ownVoice?: boolean | null } | null | undefined;
 /** One of the film's people as the calls see them: `id` — the stock actor's id (their element pictures and voice), "" for a
  *  person the story invented (no picture of their own: the place picture is all Kling has of them). */
-export type LeanPerson = { name: string; id: string };
+export type LeanPerson = { name: string; id: string; /** a person the WRITER cast (leanFiguresOf): their drawn portrait — handed to Kling as an element like our actors */ face?: string };
+
+/** THE WRITER'S OTHER PEOPLE GET A FACE (2026-12-06 — the owner: "after writing if there are characters assigned like 'boss or
+ *  client' they generate the reference face of them before shipping to video"; "We need accuracy"). A person the writer adds to
+ *  "cast" after the two (FIGURE_PRESENT — "the client, a silver-haired man in his sixties in a charcoal suit") was words only,
+ *  drawn afresh by Kling in every shot, and was missing from the meeting the joke was about. Each such person — at most
+ *  FIGURES_MAX, people only (never an animal, a creature or a thing), never in horror (whose figure is half-seen on purpose),
+ *  never one of the maker's own cast — gets ONE portrait drawn from the writer's words (lean-scenes.server.ts), handed to
+ *  Kling as an element: the same face in every shot and every call. */
+export const FIGURES_MAX = 2;
+const NOT_A_PERSON = /\b(?:dog|puppy|cat|kitten|horse|bird|parrot|wolf|bear|fox|snake|creature|monster|ghost|demon|spirit|thing|shape|shadow|robot|alien|animal|beast|doll|statue)s?\b/i;
+export const figureId = (name: string): string => `fig-${nameToken(name).replace(/[^a-z0-9-]/gi, "").toLowerCase() || "x"}`;
+export function leanFiguresOf(cast: unknown, people: ReadonlyArray<LeanPerson>, genre?: string | null): Array<{ name: string; look: string; id: string }> {
+  if (String(genre || "") === "horror" || !Array.isArray(cast)) return [];
+  const taken = new Set(people.map((p) => nameToken(p.name)).filter(Boolean));
+  const out: Array<{ name: string; look: string; id: string }> = [];
+  for (const e of cast) {
+    const x = (e && typeof e === "object" ? e : null) as Record<string, unknown> | null;
+    const s = typeof e === "string" ? e : x ? `${String(x.name ?? "")}, ${String(x.desc ?? x.look ?? "")}` : "";
+    const at = s.indexOf(",");
+    if (at <= 0) continue;
+    const name = oneLine(s.slice(0, at)).replace(/["“”]/g, "");
+    const look = oneLine(s.slice(at + 1)).replace(/["“”]/g, "").slice(0, 300);
+    const tok = nameToken(name);
+    if (!tok || taken.has(tok) || look.length < 8 || NOT_A_PERSON.test(`${name} ${look}`)) continue;
+    taken.add(tok);
+    out.push({ name, look, id: figureId(name) });
+    if (out.length >= FIGURES_MAX) break;
+  }
+  return out;
+}
 /** EVERY cast member a stock actor with element pictures, or a person the story invented — else why not. A stock actor whose
  *  voice the maker chose (ownVoice: their clone, a voice they locked) is not: the lean film has no re-voice step. */
 export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined): { ok: true; people: LeanPerson[] } | { ok: false; why: string } {
@@ -110,7 +140,7 @@ export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined): 
 /* ---- the script, read ------------------------------------------------------------------------------------------------ */
 
 /** A shot of the film's script, as the writer gives it (film-engine.server.ts → FilmScene; the fixtures' shape). */
-export type LeanScriptShot = { visual?: string | null; caption?: string | null; where?: string | null; beat?: string | null; tone?: string | null; feel?: string | null; thing?: string | null; reads?: string | null; solo?: unknown };
+export type LeanScriptShot = { visual?: string | null; caption?: string | null; where?: string | null; /** where its people are (natural-lines.ts → STAGING_FIELD) */ staging?: string | null; beat?: string | null; tone?: string | null; feel?: string | null; thing?: string | null; reads?: string | null; solo?: unknown };
 export type LeanTurn = { speaker: string; line: string };
 /** The spoken turns of a caption ("NAME: line", more than one when the writer ran two together) — the engine's own speaker
  *  label (film-seeds.ts → SPEAKER_LABEL, the same as film-dialogue.server.ts → splitExchange). [] when nobody speaks. */
@@ -411,6 +441,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       if (frame === "over-the-shoulder" && (!speakerTok || !listener)) frame = "close-up";
       // (THIS shot's own feeling and delivery — never the genre's: an insert is a thing, and has none)
       const feeling = kind === "insert" ? { feel: "", tone: "" } : shotFeeling(s);
+      // (where its people are — names as their elements' tags; an insert has nobody, so none)
+      const staged = kind === "insert" ? "" : sentence(swap(plainPeople(String(s.staging || ""), o.genre)), 140);
       const prompt = shotWords({
         frame, kind, turns,
         // (an insert that READS something says what it reads — the clock insert came out at the wrong time: the review)
@@ -421,7 +453,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         where: d.where,
         onScreen: frame === "wide" && !named.length ? presentHere : named,
         listener,
-        lead: k === 0 ? `${global} ${PLACE_REF}` : PLACE_AGAIN,
+        // (THE SEATING — the writer's STAGING for this shot, in every shot of the call: "In @Image1: Mei and Omar side by side at
+        //  his desk." — natural-lines.ts → STAGING_FIELD; no staging: as before)
+        lead: k === 0 ? `${global} ${PLACE_REF}${staged ? ` ${staged}.` : ""}` : staged ? `In @Image1: ${staged}.` : PLACE_AGAIN,
         sides: frame === "wide" ? sides : null,
         tag, swap,
       });

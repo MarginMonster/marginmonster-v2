@@ -45,7 +45,7 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, ONE_ACTION, PAYOFF_LANDS, SEEN_PLAINLY, talkLikePeople } from "./natural-lines";
+import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, ONE_ACTION, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -519,7 +519,7 @@ const TREATMENT_SCHEMA = {
       type: "array",
       items: {
         type: "object",
-        properties: { visual: { type: "string" }, caption: { type: "string" }, where: { type: "string" }, place: { type: "string" }, shot: { type: "string" }, tone: { type: "string" }, singer: { type: "string" }, move: { type: "string" } },
+        properties: { visual: { type: "string" }, caption: { type: "string" }, where: { type: "string" }, staging: { type: "string" }, place: { type: "string" }, shot: { type: "string" }, tone: { type: "string" }, singer: { type: "string" }, move: { type: "string" } },
         required: ["visual"],
       },
     },
@@ -1048,6 +1048,8 @@ export async function previewFilmTreatment(opts: {
       `• VISUAL — ${happensBrief(actIdeas)}\n` +
       `• CAPTION — formatted EXACTLY as "NAME: what they say", ONE speaker per shot. ${freeLines ? FREE_LINES : "Each line fills MOST of the ~10-second shot WITHOUT overrunning it: a two-sentence beat of about 15-18 words (~7-9 seconds of speech). This is a HARD window — NEVER a short one-liner (a line that doesn't fill the shot leaves dead air, which makes the AI voice stall or repeat words), and NEVER more than 18 words, because a longer line overruns the 10-second clip and gets cut off at the end. Count the words and stay inside 15-18."} The speaker ALTERNATES shot to shot, building a real back-and-forth with a clear turn at the end; use the cast's names, and make each line a genuine REPLY to the one before it (never a non-sequitur). ONLY the two people in the shot ever speak: the NAME before the colon is always one of their two names, the same single word every time. Anyone else the story needs — a shopkeeper, a parent, a stranger — is talked ABOUT or stands silent in the background, and is never heard; when what they say or do matters, one of the two reports it (\"He says he can't thank us enough!\"). ${tmpl.key === "horror" ? (ends ? LINE_IN_EVERY_SHOT_BUT_THE_LAST : LINE_IN_EVERY_SHOT) : SOME_SHOTS_SILENT}\n` +
       `• WHERE — the LOCATION this beat happens in, as a short vivid label (e.g. "${whereEx}"). EVERY shot has one, and while the place stays the same it is the SAME words, letter for letter — other words are read as another place.${lookWords ? ` Every WHERE says this film's light and time of day in its own words — ${lookWords}.` : ""}\n` +
+      // (THE SEATING — natural-lines.ts → STAGING_FIELD, on the lean engine only: the owner, "the seating may help")
+      (freeLines ? `${STAGING_FIELD}\n` : "") +
       `• TONE — HOW this exact line is delivered: a short emotional direction for the voice (e.g. "coldly, with quiet menace", "voice rising in anger", "quietly, barely holding it together"). It must MATCH the words so the read is never flat or monotone.${talkEnglish ? ` ${NO_FLAT_TONE}` : ""}\n` +
       // (PEOPLE TALK LIKE PEOPLE — natural-lines.ts: the owner, 2026-12-06, "robot language… no slang… perfect English sentences")
       (talkEnglish ? `${talkLikePeople({ child: !!tmpl.childSafe })}\n` : "") +

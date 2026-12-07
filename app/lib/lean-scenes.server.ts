@@ -33,8 +33,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
-  type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanScriptShot,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, leanAllowed, leanCalls, leanFiguresOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
@@ -69,7 +69,7 @@ export type LeanFilmIn = {
 };
 
 /** What a lean film keeps on its job's row (ckLean), so a restart picks it up and never buys a call twice. */
-export type LeanKept = { engine?: string; places: Record<string, string>; calls: Record<string, { rid?: string; clip?: string }>; failed?: string };
+export type LeanKept = { engine?: string; places: Record<string, string>; calls: Record<string, { rid?: string; clip?: string }>; failed?: string; /** each writer-cast person's drawn portrait, by figureId (lean-scenes.ts → leanFiguresOf) — drawn once */ faces?: Record<string, string> };
 export const leanKeptOf = (raw: unknown): LeanKept => {
   let v: unknown = raw;
   if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = null; } }
@@ -81,7 +81,9 @@ export const leanKeptOf = (raw: unknown): LeanKept => {
     const x = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
     calls[k] = { ...(typeof x.rid === "string" && x.rid ? { rid: x.rid } : {}), ...(typeof x.clip === "string" && x.clip ? { clip: x.clip } : {}) };
   }
-  return { ...(typeof r.engine === "string" ? { engine: r.engine } : {}), places, calls, ...(typeof r.failed === "string" && r.failed ? { failed: r.failed } : {}) };
+  const faces: Record<string, string> = {};
+  for (const [k, u] of Object.entries((r.faces && typeof r.faces === "object" ? r.faces : {}) as Record<string, unknown>)) if (typeof u === "string" && u) faces[k] = u;
+  return { ...(typeof r.engine === "string" ? { engine: r.engine } : {}), places, calls, ...(typeof r.failed === "string" && r.failed ? { failed: r.failed } : {}), ...(Object.keys(faces).length ? { faces } : {}) };
 };
 
 /** A call's place in ckLean: its scene and part ("3.0") — the same for the same script after a restart. */
@@ -99,6 +101,9 @@ export type LeanDeps = {
   /** a /renders picture's width and height ([0, 0] when it cannot be read) */
   sizeOf: (url: string) => Promise<[number, number]>;
   drawPlace: (o: { visual: string; sceneHint: string; faces: string[]; names: string[]; aspect: FilmAspect }) => Promise<string | null>;
+  /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
+   *  absent or null: that person is spoken for by name only, as before */
+  drawPortrait?: (look: string) => Promise<string | null>;
   submit: (model: string, body: Record<string, unknown>) => Promise<string>;
   poll: (model: string, requestId: string, maxMs: number) => Promise<string>;
   /** the clip at `url`, downloaded into the render folder — its local path */
@@ -170,10 +175,22 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (a && b) sides[k] = m.aOnLeft === false ? { left: b, right: a } : { left: a, right: b };
   }
   for (const [k, s] of Object.entries(solos)) if (!present[k] && typeof s?.who === "string" && s.who) present[k] = [s.who];
-  const calls = leanCalls({ scenes, people: cast.people, genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
+  // 0) THE WRITER'S OTHER PEOPLE — a face each, drawn once from the writer's words and kept (lean-scenes.ts → leanFiguresOf;
+  //    the owner: "generate the reference face of them before shipping to video"). One that cannot be drawn is spoken for by
+  //    name, as before — never a reason to leave the lean path.
+  const faces: Record<string, string> = { ...(kept.faces || {}) };
+  const figures = leanFiguresOf(o.treatment.cast, cast.people, o.template.key);
+  for (const f of figures) {
+    if (faces[f.id] || !deps.drawPortrait) continue;
+    const url = await deps.drawPortrait(f.look).catch((e) => { deps.log(`[lean] ${f.name}: the face could not be drawn (${why(e)})`); return null; });
+    if (url) { faces[f.id] = url; deps.log(`[lean] ${f.name}: a face drawn from the writer's words — "${f.look.slice(0, 80)}"`); }
+    else deps.log(`[lean] ${f.name}: no face — spoken for by name`);
+  }
+  const people: LeanPerson[] = [...cast.people, ...figures.filter((f) => faces[f.id]).map((f) => ({ name: f.name, id: f.id, face: faces[f.id] }))];
+  const calls = leanCalls({ scenes, people, genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
   if (!calls.length) return null;
   deps.log(`[lean] ${engine.name} — ${calls.length} call(s), ${leanSeconds(calls)} s, ≈ $${leanCost(calls, engine.perSecond).toFixed(2)}: ${calls.map((c) => `scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} ${c.seconds}s (${c.shots.length} shots)`).join(" · ")}`);
-  const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls } };
+  const state: LeanKept = { engine: engine.key, places: { ...kept.places }, calls: { ...kept.calls }, ...(Object.keys(faces).length ? { faces } : {}) };
   const save = async (): Promise<void> => { try { await o.ckpt({ ckLean: JSON.stringify(state), ckBeat: Date.now() }); } catch { /* a beat that fails is skipped */ } };
   await save();
   const pictures: Record<string, string> = {};
@@ -209,7 +226,10 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   }
   const aspects: Record<string, LeanAspect> = {};
   for (const k of Object.keys(pictures)) { const [w, h] = await deps.sizeOf(pictures[k]).catch(() => [0, 0] as [number, number]); aspects[k] = aspectOfSize(w, h, o.aspect); }
-  const filesFor = (id: string) => ({ frontalImage: elementFileUrl(base, id, ELEMENT_PICTURES.front), referenceImages: ELEMENT_PICTURES.refs.map((f) => elementFileUrl(base, id, f)) });
+  // (a writer-cast person's element is their one drawn portrait; our actors', their element pictures)
+  const filesFor = (id: string) => (faces[id]
+    ? { frontalImage: absOf(base, faces[id]), referenceImages: [absOf(base, faces[id])] }
+    : { frontalImage: elementFileUrl(base, id, ELEMENT_PICTURES.front), referenceImages: ELEMENT_PICTURES.refs.map((f) => elementFileUrl(base, id, f)) });
 
   // 3) THE CALLS — three in flight; the first that fails ends the lean film
   const clips: string[] = new Array(calls.length).fill("");
@@ -429,6 +449,7 @@ const liveDeps: LeanDeps = {
     const m = /Video:[^\n]*?\b(\d{2,5})x(\d{2,5})\b/.exec(probe.stderr);
     return m ? [Number(m[1]), Number(m[2])] : [0, 0];
   },
+  drawPortrait: async (look) => (await import("./film-dialogue.server")).renderActorPortrait(look, "realistic"),
   drawPlace: async (p) => {
     const { renderSceneFrame } = await import("./film-dialogue.server");
     return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each exactly as in their reference photo.` : "", castRefUrls: p.faces, aspect: p.aspect });

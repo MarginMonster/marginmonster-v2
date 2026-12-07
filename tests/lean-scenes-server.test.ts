@@ -270,3 +270,56 @@ test("no last frame (it cannot be taken, or no way to take it): the part starts 
   assert.ok(s.asked.every((a) => a.body.start_image_url === undefined && (a.body.image_urls as string[])[0] === `${BASE}/renders/tm-master-0.jpg`));
   assert.ok(s.logs.some((l) => /no last frame/.test(l)));
 });
+
+/* ---- THE WRITER'S OTHER PEOPLE GET A FACE (2026-12-06 — the owner: "generate the reference face of them before shipping to
+ * video"; "We need accuracy") ---- */
+import { leanFiguresOf, figureId, FIGURES_MAX } from "../app/lib/lean-scenes.ts";
+
+test("leanFiguresOf: the writer's extra PEOPLE after the cast — never the maker's own, an animal, a creature, or in horror", () => {
+  const people = [{ name: "Mei", id: "mei" }, { name: "Omar", id: "omar" }];
+  const cast = ["MEI, a gentle woman", "OMAR, a warm man", "THE CLIENT, a silver-haired man in his sixties in a charcoal suit", "BISCUIT, a scruffy terrier dog", "THE BOSS, a woman in her fifties, grey bob, navy blazer", "THE INTERN, a lanky man of twenty"];
+  const f = leanFiguresOf(cast, people, "comedy");
+  assert.deepEqual(f.map((x) => x.name), ["THE CLIENT", "THE BOSS"], "people only, at most FIGURES_MAX, in order");
+  assert.equal(FIGURES_MAX, 2);
+  assert.equal(f[0].look, "a silver-haired man in his sixties in a charcoal suit");
+  assert.equal(f[0].id, figureId("THE CLIENT"));
+  assert.equal(figureId("THE CLIENT"), "fig-client");
+  assert.deepEqual(leanFiguresOf(cast, people, "horror"), [], "horror's figure stays half-seen");
+  assert.deepEqual(leanFiguresOf(["THE GHOST, a pale shape in a nightgown"], people, "comedy"), []);
+  assert.deepEqual(leanFiguresOf(["THE CLIENT"], people, "comedy"), [], "no look, no face");
+  assert.deepEqual(leanFiguresOf(undefined, people, "comedy"), []);
+});
+
+test("a writer-cast person is drawn ONCE, handed to Kling as an element (their portrait), kept for a restart; no face = by name, as before", async () => {
+  const scenes: LeanScriptShot[] = [
+    { visual: "Valentina waits at the desk.", caption: "VALENTINA: He's late.", where: TWELFTH[0].where },
+    { visual: "The client steps in and offers Valentina his hand.", caption: "JAMAL: That's him.", where: TWELFTH[0].where, beat: "two" },
+  ];
+  const s = stand({ admin: true });
+  const drawn: string[] = [];
+  s.deps.drawPortrait = async (look) => { drawn.push(look); return "/renders/face-client.jpg"; };
+  const f = film({ template: { key: "comedy", name: "Comedy Film", sceneHint: "an office" }, treatment: { title: "T", scenes, cast: ["VALENTINA, a nurse", "JAMAL, a nurse", "THE CLIENT, a silver-haired man in his sixties in a charcoal suit"] } });
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  assert.deepEqual(drawn, ["a silver-haired man in his sixties in a charcoal suit"]);
+  const els = s.asked[0].body.elements as Array<{ frontal_image_url: string; reference_image_urls: string[]; voice_id?: string }>;
+  const client = els.find((e) => e.frontal_image_url === `${BASE}/renders/face-client.jpg`);
+  assert.ok(client, "the client is an element");
+  assert.deepEqual(client!.reference_image_urls, [`${BASE}/renders/face-client.jpg`]);
+  assert.equal(client!.voice_id, undefined, "they never speak");
+  const shots = s.asked[0].body.multi_prompt as Array<{ prompt: string }>;
+  assert.ok(shots.some((x) => /the @Element\d steps in/i.test(x.prompt)), shots.map((x) => x.prompt).join("\n"));
+  const kept = lastLean(f);
+  assert.deepEqual(kept.faces, { "fig-client": "/renders/face-client.jpg" });
+  // a restart: the kept face, nothing drawn again
+  const again = stand({ admin: true, kept: { ckLean: JSON.stringify({ ...kept, calls: {} }) } });
+  const drawn2: string[] = [];
+  again.deps.drawPortrait = async (look) => { drawn2.push(look); return "/renders/other.jpg"; };
+  await leanFilm(film({ template: { key: "comedy", name: "Comedy Film", sceneHint: "an office" }, treatment: { title: "T", scenes, cast: ["VALENTINA, a nurse", "JAMAL, a nurse", "THE CLIENT, a silver-haired man in his sixties in a charcoal suit"] } }), again.deps);
+  assert.deepEqual(drawn2, []);
+  // no face could be drawn: spoken for by name, the film still made lean
+  const none = stand({ admin: true });
+  none.deps.drawPortrait = async () => null;
+  assert.equal(await leanFilm(film({ template: { key: "comedy", name: "Comedy Film", sceneHint: "an office" }, treatment: { title: "T", scenes, cast: ["VALENTINA, a nurse", "JAMAL, a nurse", "THE CLIENT, a silver-haired man in his sixties in a charcoal suit"] } }), none.deps), "asset-lean-1");
+  assert.ok((none.asked[0].body.elements as unknown[]).length === 2);
+  assert.ok(none.logs.some((l) => /THE CLIENT: no face/.test(l)));
+});

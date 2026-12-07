@@ -132,3 +132,12 @@ test("the PLAN is told the same: people seen plainly (not horror), strangers' di
   assert.ok(src.includes('!horrorFilm ? SEEN_PLAINLY : "", BEHAVE_BY_RELATIONSHIP, !horrorFilm ? PAYOFF_LANDS : "", CLOCKS_DIGITAL] });'));
   assert.ok(src.indexOf('!horrorFilm ? SEEN_PLAINLY : ""') > src.indexOf('if (part === "plan") return reviewBrief('));
 });
+
+test("the seating field is asked of a film the lean engine makes — and the writer's answer may carry it", async () => {
+  const { STAGING_FIELD } = await import("../app/lib/natural-lines.ts");
+  assert.match(STAGING_FIELD, /^• STAGING — where the people of this shot are/);
+  assert.match(STAGING_FIELD, /the SAME words, letter for letter/);
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("(freeLines ? `${STAGING_FIELD}\n` : \"\") +"));
+  assert.ok(src.includes('staging: { type: "string" }'));
+});

@@ -125,7 +125,8 @@ test("the engine: read once and kept, said to every place and every cut-in, look
   // 18 — the log says where the film ends, and when that is back where it began
   assert.ok(eng.includes("console.log(`[testmovie] where it ends — ") && eng.includes("BACK IN THE FILM'S FIRST PLACE though the story went elsewhere"));
   const wr = read("app/lib/film-engine.server.ts");
-  assert.ok(wr.includes("horrorFilm && grammar.beats ? ENDS_PLAN : \"\"] });"));
+  // (…the plan's list goes on since 2026-12-06 with SEEN_PLAINLY, BEHAVE_BY_RELATIONSHIP, PAYOFF_LANDS, CLOCKS_DIGITAL — natural-lines.ts)
+  assert.ok(wr.includes("horrorFilm && grammar.beats ? ENDS_PLAN : \"\",") && wr.includes("!horrorFilm ? SEEN_PLAINLY : \"\", BEHAVE_BY_RELATIONSHIP, !horrorFilm ? PAYOFF_LANDS : \"\", CLOCKS_DIGITAL] });"));
   assert.ok(eng.includes("const reactPicture: typeof reactPictureOf = (o) => `${reactPictureOf(o)}${wearNote(o.name)}`;"));
   // …and the single and the over-the-shoulder are looked at beside the place's picture, and drawn once more
   assert.ok(eng.includes("const ask = sameTopAsk({ name: who, side: sideFor(who) });") && eng.includes("const place = abs(master?.url);"));
