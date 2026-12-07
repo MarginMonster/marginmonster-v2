@@ -195,13 +195,17 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   //    name, as before — never a reason to leave the lean path.
   // (drawn at Start and shown on the storyboard — treatment.faces — or kept from a run before)
   const faces: Record<string, string> = { ...(o.treatment.faces || {}), ...(kept.faces || {}) };
-  const figures = leanFiguresOf(o.treatment.cast, cast.people, o.template.key);
+  // (a cast name with NO face — the dialogue engine adds every speaker, and "THE CLIENT" speaks now — is no actor of ours: it is
+  //  one of the writer's people, cast below like any other. "Fluent Through Omar", 2026-12-07: the faceless CLIENT stood in the
+  //  cast, so the client was never handed to Kling, and Kling made up a man in a navy suit.)
+  const castPeople = cast.people.filter((p) => !!p.id);
+  const figures = leanFiguresOf(o.treatment.cast, castPeople, o.template.key);
   // (…PLAYED BY ONE OF OUR STOCK ACTORS when one fits — lean-scenes.ts → stockForLook; the owner: "make the client thing work
   //  being told the first time": four angles hold where one drawn portrait did not. Picked at Start (treatment.figureStock,
   //  shown on the storyboard) or here; never one of the film's own cast, never twice.)
   const playedBy: Record<string, string> = { ...(o.treatment.figureStock || {}) };
   const roster = deps.stockRoster ? await deps.stockRoster().catch(() => []) : [];
-  const taken = cast.people.map((p) => p.id).filter(Boolean);
+  const taken = castPeople.map((p) => p.id);
   for (const f of figures) {
     if (!playedBy[f.id] && roster.length) playedBy[f.id] = stockForLook(f.look, [...taken, ...Object.values(playedBy)], roster);
     if (playedBy[f.id]) deps.log(`[lean] ${f.name}: played by our ${playedBy[f.id]} (the writer's words: "${f.look.slice(0, 70)}")`);
@@ -219,7 +223,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const entryOf = (name: string): string => (Array.isArray(o.treatment.cast) ? (o.treatment.cast as unknown[]).map(String).find((e) => nameToken(e.split(/[,:—–(]/)[0]) === nameToken(name)) || "" : "");
   const people: LeanPerson[] = [
     // (no outfit in the script: our actor wears what their photos show — the one plain tee — in every call, never a new one)
-    ...cast.people.map((p) => { const wear = wearOf(entryOf(p.name)) || (ELEMENT_CAST_IDS.includes(p.id) ? PHOTO_WEAR : ""); return wear && !p.look ? { ...p, look: wear } : p; }),
+    ...castPeople.map((p) => { const wear = wearOf(entryOf(p.name)) || (ELEMENT_CAST_IDS.includes(p.id) ? PHOTO_WEAR : ""); return wear && !p.look ? { ...p, look: wear } : p; }),
     ...figures.filter((f) => playedBy[f.id] || faces[f.id]).map((f) => (playedBy[f.id]
       // (one of our actors plays them: the face is the actor's, the clothes are the writer's — "a tailored grey suit")
       ? { name: f.name, id: playedBy[f.id], look: [stockLook(playedBy[f.id]).replace(/,?\s*wearing .*$/i, ""), wearOf(f.look)].filter(Boolean).join(", ") }

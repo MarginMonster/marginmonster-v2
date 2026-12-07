@@ -411,7 +411,7 @@ function tagger(elements: ReadonlyArray<LeanPerson>): { tag: (name: string) => s
     }
     // (a person the story calls "the client": the words' own "the" before the tag goes — "shouts at the @Element2" read as a
     //  thing, not a person; "@Element2" alone is who it is. Only in the words outside the quotes: oneLine keeps no quotes here)
-    return out.replace(/\b(?:the|The)\s+(?=@Element\d)/g, "");
+    return out.replace(/\bthe\s+(?=@Element\d)/gi, "");
   };
   return { tag, swap };
 }

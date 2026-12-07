@@ -411,3 +411,13 @@ test("a writer-cast person a stock actor fits is PLAYED by them: their four elem
   await leanFilm(film({ template: { key: "comedy", name: "Comedy Film", sceneHint: "an office" }, treatment: { title: "T", scenes, cast: ["VALENTINA, a nurse", "JAMAL, a nurse", "THE CLIENT, a silver-haired man in his fifties in a charcoal suit"], figureStock: { "fig-client": "keiko" } } }), t.deps);
   assert.ok((t.asked[0].body.elements as Array<{ frontal_image_url: string }>).some((e) => e.frontal_image_url.includes("/cast-elements/keiko/")));
 });
+
+test("a speaking third person with no face of their own is the writer's person, played by our actor (\"Fluent Through Omar\")", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("const castPeople = cast.people.filter((p) => !!p.id);"));
+  assert.ok(src.includes("const figures = leanFiguresOf(o.treatment.cast, castPeople, o.template.key);"));
+  const L = await import("../app/lib/lean-scenes.ts");
+  const calls = L.leanCalls({ scenes: [{ caption: "THE CLIENT: Buongiorno.", visual: "THE CLIENT sits down across from Omar.", where: "an office" }], people: [{ name: "OMAR", id: "omar" }, { name: "THE CLIENT", id: "keiko", look: "wearing a burgundy jacket" }], targetSeconds: 5, genre: "comedy", topic: "x" });
+  const words = calls.flatMap((c) => c.multiPrompt.map((p) => p.prompt)).join("\n");
+  assert.ok(!/\bthe @Element/i.test(words), words);
+});
