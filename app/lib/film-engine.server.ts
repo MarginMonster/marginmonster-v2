@@ -122,6 +122,8 @@ import { AGES_FIT_RELATION, AGE_RULES, CAMERA_IS_DEALT, DONE_STAYS_DONE, HEARD_B
 import { clampShots, filmPlaces, maxShots, minShots, partBrief, planBrief, planSchema, scriptParts, takePlan, type FilmPlan, type FilmWay } from "./film-length";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
+/** The comedy sketch room (comedy-room.ts): on unless SKETCH_ROOM=off. */
+const SKETCH_ROOM_ON = (): boolean => String(process.env.SKETCH_ROOM ?? "").trim().toLowerCase() !== "off";
 // i2v clips routinely run a few minutes on fal/Replicate; give each a generous
 // ceiling so a slow-but-successful render is never thrown away (and re-billed).
 const CLIP_POLL_MS = 8 * 60_000;
@@ -754,7 +756,9 @@ export async function previewFilmTreatment(opts: {
   //  model; the writer is told why, too — ORIGINAL_CAST, below)
   const typedIdea = scrubFranchise((opts.topic || "").trim(), keepNames);
   const nudged = series ? null : nudgeFor(tmpl.key, typedIdea, Math.floor(Math.random() * 0x7fffffff), { acted: !!tmpl.dialogue && !narrated });
-  const topic = nudged ? nudged.topic : typedIdea;
+  let topic = nudged ? nudged.topic : typedIdea;
+  /** how much of the idea the writer is handed — more when the sketch room has added its sketch (comedy-room.ts) */
+  let ideaMax = IDEA_MAX;
   if (nudged) console.log(`[film] ${typedIdea ? `the idea was only "${typedIdea.slice(0, 40)}"` : "no idea was given"} — a ${tmpl.key} starter was dealt: "${nudged.nudge.slice(0, 80)}…"`);
   // Lip-sync Music Video: the chosen genre drives the song style, the artist and
   // every setting; folded into the writer prompt so lyrics + visuals match it.
@@ -777,6 +781,22 @@ export async function previewFilmTreatment(opts: {
   //  exclusive problem… I can't speak the other languages to reference or spot check". Any other language: as before.)
   const talkEnglish = langCode === "en";
   const freeLines = !!opts.freeLines && talkEnglish;
+  // THE SKETCH ROOM (comedy-room.ts — the owner: "almost like a skit maker, there has to be a punchline and funny stuff"): a
+  // comedy is FOUND before it is written — sketches pitched, a separate judge picks the funniest, and the writer is handed
+  // it as the film's spine. A lean (English) comedy only, never an episode; any trouble: the idea as it was.
+  if (freeLines && tmpl.key === "comedy" && !series && SKETCH_ROOM_ON()) {
+    try {
+      const { pitchAsk, PITCH_SCHEMA, takePitches, judgeAsk, JUDGE_SCHEMA, takeJudge, sketchBrief, SKETCH_MAX } = await import("./comedy-room");
+      const castNames = picked.map((c) => c.name).filter(Boolean);
+      const pitched = takePitches(JSON.parse(await anthropicText(pitchAsk({ idea: topic, cast: castNames, seconds: Number(opts.targetSeconds) || undefined }), { model: "claude-opus-5", maxTokens: 3000, jsonSchema: { name: "sketch_pitches", schema: PITCH_SCHEMA as unknown as Record<string, unknown> } })));
+      const chosen = pitched.length ? takeJudge(pitched, JSON.parse(await anthropicText(judgeAsk(pitched), { model: "claude-opus-5", maxTokens: 800, jsonSchema: { name: "sketch_judge", schema: JUDGE_SCHEMA as unknown as Record<string, unknown> } }))) : null;
+      if (chosen) {
+        topic = sketchBrief(topic.slice(0, IDEA_MAX), chosen);
+        ideaMax = IDEA_MAX + SKETCH_MAX;
+        console.log(`[film] sketch room: ${pitched.length} pitched — chose "${chosen.pitch.title}": ${chosen.pitch.game.slice(0, 120)} / punchline: ${chosen.pitch.punchline.slice(0, 120)}`);
+      }
+    } catch (e) { console.error(`[film] sketch room skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+  }
   const langLine = langCode === "en" ? "" : `\nLANGUAGE: write every caption — the words that are spoken, narrated or sung — and the title in ${langName}. Keep every name exactly as given. Each "visual" and the musicMood stay in English: they are instructions for the picture and the music, never shown or said.`;
   /** the same, for an ask that is about the words alone (a re-fit of the lyrics) */
   const langWordsLine = langCode === "en" ? "" : ` The words stay in ${langName}.`;
@@ -1142,7 +1162,7 @@ export async function previewFilmTreatment(opts: {
     : tmpl.brief;
   // (the idea, as its writer is handed it — a whole film's below, and a long film's PLAN; a dealt starter with it)
   const ideaLine = topic
-      ? `${series ? "WHAT HAPPENS IN THIS EPISODE" : "THEME / what it's about"}: "${topic.slice(0, IDEA_MAX)}". Tell EXACTLY this — stay faithful to what is described and build the story around it; do NOT swap in a different premise or pad it with extra characters, settings or events the user did not ask for.\n${nudged ? startLine(nudged, castChosen.some((c) => !threatNames.includes(c.name)), threatNames.length > 0) : ""}${storyFormat ? `${plainWords ? PREMISE_WINS_PLAIN : PREMISE_WINS}\n` : ""}`
+      ? `${series ? "WHAT HAPPENS IN THIS EPISODE" : "THEME / what it's about"}: "${topic.slice(0, ideaMax)}". Tell EXACTLY this — stay faithful to what is described and build the story around it; do NOT swap in a different premise or pad it with extra characters, settings or events the user did not ask for.\n${nudged ? startLine(nudged, castChosen.some((c) => !threatNames.includes(c.name)), threatNames.length > 0) : ""}${storyFormat ? `${plainWords ? PREMISE_WINS_PLAIN : PREMISE_WINS}\n` : ""}`
       : series ? `Decide what happens next in this episode.\n` : `Pick a fun, broadly-appealing theme.\n`;
   const prompt =
     // (WHO THE WRITER IS — natural-lines.ts → DIRECTOR_GENIUS: "writer needs to believe its an artistic director genius", the
@@ -1256,7 +1276,7 @@ export async function previewFilmTreatment(opts: {
     : `\nTHE THREAT — chosen by the maker: ${picked.filter((c) => threatNames.includes(c.name)).map((c) => `${c.name}${c.desc ? ` — ${c.desc}` : ""}`).join("; ")}. It is NOT one of the two, it has no "cast" entry, and it is NOT SEEN in this scene: it is only heard, or glimpsed far off, the way the idea says.`;
   return (
     `Write ONE ${narrated ? "PART" : "SCENE"} of ${brief}.\n` +
-    partBrief(way, { plan: one!.plan, index: one!.index, shots: scenes, idea: topic.slice(0, IDEA_MAX), said: one!.said, seenAs: one!.seenAs, ...(acted && grammar.beats ? { shown: true } : {}) }) +
+    partBrief(way, { plan: one!.plan, index: one!.index, shots: scenes, idea: topic.slice(0, ideaMax), said: one!.said, seenAs: one!.seenAs, ...(acted && grammar.beats ? { shown: true } : {}) }) +
     // (every part is told the cast is our own, and — told — what they always have: the plan's cast carries its tags, and
     //  each part's VISUALs name the thing and mark its move scenes: SPEC-S16)
     (storyFormat ? `${ORIGINAL_CAST}\n` : "") +
@@ -2344,6 +2364,24 @@ export async function previewFilmTreatment(opts: {
       list = took.scenes;
       headNote = { problems: took.problems, changed: took.changed }; void headNote;
       console.log(`[film] head writer: ${took.changed} shot(s) rewritten — ${took.problems.join("; ").slice(0, 400) || "no problems found"}`);
+      // THE COLD READ (head-writer.ts): the script as rewritten, read by someone who never saw the idea; where they were lost
+      // (or, in a comedy, saw no joke), one more head-writer pass is handed their misreading. Any trouble: as it stands.
+      try {
+        const { coldReadAsk, coldReadNote, COLD_READ_SCHEMA } = await import("./head-writer");
+        const genreName = tmpl.name || tmpl.key;
+        const read = await anthropicText(coldReadAsk({ genre: genreName, scenes: list }), { model: "claude-opus-5", maxTokens: 1200, jsonSchema: { name: "cold_read", schema: COLD_READ_SCHEMA as unknown as Record<string, unknown> } });
+        const note = coldReadNote(JSON.parse(read), genreName);
+        console.log(`[film] cold read: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
+        if (note) {
+          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: (cast || []).map(String), scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note }), {
+            model: "claude-opus-5", maxTokens: 4000,
+            jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
+          });
+          const again = takeHeadWriter(list, JSON.parse(raw2));
+          list = again.scenes;
+          console.log(`[film] head writer after the cold read: ${again.changed} shot(s) rewritten — ${again.problems.join("; ").slice(0, 300)}`);
+        }
+      } catch (e) { console.error(`[film] cold read skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
     } catch (e) { console.error(`[film] head writer pass skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
   }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)

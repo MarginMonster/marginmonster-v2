@@ -13,22 +13,53 @@ export type ReviewShot = { caption?: string | null; visual?: string | null; beat
 const LABEL = /^\s*([^:]{1,40}):\s*([\s\S]*)$/;
 const wordsIn = (s: string): number => String(s || "").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
-/** The one request. */
-export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyArray<string>; scenes: ReadonlyArray<ReviewShot>; seconds?: number }): string {
-  const sheet = o.scenes.map((s, i) => {
-    const m = LABEL.exec(String(s.caption || ""));
-    const said = m ? `${m[1].trim()}: "${m[2].trim()}"` : "(nobody speaks)";
-    return `${i + 1}. VISUAL: ${String(s.visual || "").replace(/\s+/g, " ").trim()}\n   LINE: ${said}`;
-  }).join("\n");
+const sheetOf = (scenes: ReadonlyArray<ReviewShot>): string => scenes.map((s, i) => {
+  const m = LABEL.exec(String(s.caption || ""));
+  const said = m ? `${m[1].trim()}: "${m[2].trim()}"` : "(nobody speaks)";
+  return `${i + 1}. VISUAL: ${String(s.visual || "").replace(/\s+/g, " ").trim()}\n   LINE: ${said}`;
+}).join("\n");
+
+/* THE COLD READ (2026-12-07 — the owner, of "Three Car Lengths": "not understandable without reading the prompt"). The
+ * joke was that the interviewer is the driver he cut off that morning — and nothing in the film ever said so. The head
+ * writer, reading WITH the idea, could not see the hole: it knew the backstory. So a second reader gets ONLY what a viewer
+ * gets — what is seen and what is said, never the idea — and says what it thinks happens and what the joke is. Where that
+ * misses the idea, the head writer is handed the misreading and fixes it. */
+export function coldReadAsk(o: { genre: string; scenes: ReadonlyArray<ReviewShot> }): string {
+  return [
+    `You are watching a short ${o.genre} film for the first time. You know NOTHING except what is below: what each shot shows and what is said. Do not guess generously — if something is not shown or said, you do not know it.`,
+    `THE FILM:\n${sheetOf(o.scenes)}`,
+    `Return "story": in two sentences, who these people are to each other and what happens; "point": ${/comedy/i.test(o.genre) ? "the joke — what is funny, in one sentence (\"none I could see\" if nothing)" : "the turn — what changes, in one sentence"}; "lost": every moment where you did not understand what a line refers to or why someone says it (empty if none).`,
+  ].join("\n\n");
+}
+export const COLD_READ_SCHEMA = {
+  type: "object",
+  properties: { story: { type: "string" }, point: { type: "string" }, lost: { type: "array", items: { type: "string" } } },
+  required: ["story", "point", "lost"],
+  additionalProperties: false,
+} as const;
+/** The cold reading as the head writer is handed it — or "" when it found nothing it could not follow. */
+export function coldReadNote(answer: unknown, genre: string): string {
+  const a = (answer && typeof answer === "object" ? answer : {}) as { story?: unknown; point?: unknown; lost?: unknown };
+  const lost = Array.isArray(a.lost) ? a.lost.map((x) => String(x).trim()).filter(Boolean).slice(0, 6) : [];
+  const point = String(a.point ?? "").trim();
+  const missed = /comedy/i.test(genre) && /^none\b|not sure|unclear|no joke/i.test(point);
+  if (!lost.length && !missed) return "";
+  return [`A viewer who saw ONLY the film (not the idea) understood: ${String(a.story ?? "").trim()}`, `They took the ${/comedy/i.test(genre) ? "joke" : "turn"} to be: ${point || "(nothing)"}`, lost.length ? `They were lost at: ${lost.join(" | ")}` : ""].filter(Boolean).join("\n");
+}
+
+/** The one request. `coldRead`: what a viewer without the idea made of it (coldReadNote) — the second pass fixes that. */
+export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyArray<string>; scenes: ReadonlyArray<ReviewShot>; seconds?: number; coldRead?: string }): string {
+  const sheet = sheetOf(o.scenes);
   return [
     `You are the HEAD WRITER of a hit ${o.genre} show, giving a short film's script its last pass before it is filmed. Be ruthless and specific.`,
     `THE IDEA (the film must BE this idea): ${o.idea}`,
     `THE CAST: ${o.cast.join(" | ")}`,
     o.seconds ? `THE LENGTH: about ${o.seconds} seconds — lines are short; never make one longer than it is.` : "",
     `THE SCRIPT:\n${sheet}`,
+    o.coldRead ? `⚠ THE COLD READ — this script was shown to someone who never saw the idea:\n${o.coldRead}\nFix THAT first: whatever they missed must be plain from the film itself.` : "",
     `Check every shot for these, and FIX every one you find:`,
     `1. THE PREMISE HOLDS: whatever the idea says a character can't do, they never do in any line (a man who speaks no Italian never says a correct Italian sentence — his attempts come out mangled). Each person speaks only the languages the story gives them, all film long. A whisper meant to be repeated is in the language that has to be repeated.`,
-    `2. A VIEWER FOLLOWS IT: from the lines and what is seen, a first-time viewer understands who wants what, the plan, and the turn. Nothing happens that the story did not set up; nobody acts against what they want.`,
+    `2. A VIEWER FOLLOWS IT WITHOUT THE IDEA: a first-time viewer, who never read the idea, understands from the lines and what is seen who these people are to each other, who wants what, and the turn. ANYTHING THE JOKE OR TURN DEPENDS ON THAT HAPPENED BEFORE THE FILM (they met in traffic this morning; she wrote the review) IS SAID OUTRIGHT in the first two lines or shown in the first shot — a viewer cannot laugh at a backstory they were never told. Nothing happens that the story did not set up; nobody acts against what they want.`,
     `3. IT LANDS: ${/comedy/i.test(o.genre) ? "it is GENUINELY FUNNY — write like a top sketch-show room, not a sitcom pilot. The first laugh comes within the first two lines (no slow setup: the situation is clear from a joke, not an explanation). Every line after it is either a laugh or makes the next one bigger: escalate — each attempt goes worse in a more specific, surprising way. Specific beats generic (\"your company smells like old cheese\" beats \"I said something wrong\"). Use a CALLBACK — something set up early pays off late. The funniest line is the turn; the last line tops it or lands a final sting, and nobody explains a joke. Cut every line that only moves the plot." : "it lands for its genre — the turn surprises and is felt; the last moment stays with the viewer."} The turn comes no later than the second-to-last shot.`,
     `4. NOTHING IMPOSSIBLE TO FILM: no clock except in one close-up insert; nothing is read off a screen, note or sign — what matters is said aloud. Every person a VISUAL shows is one of THE CAST — rewrite any VISUAL that brings in anyone else (a boss walking over, a colleague patting a shoulder): the video invents a face for them, and it comes out as a copy of the cast.`,
     `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; each shot keeps its SPEAKER (a shot where nobody speaks stays silent); a line is as long as it is now or shorter. You may rewrite a VISUAL only when the story needs it to match a changed line.`,

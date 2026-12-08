@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { headWriterAsk, takeHeadWriter } from "../app/lib/head-writer.ts";
+import { coldReadAsk, coldReadNote, headWriterAsk, takeHeadWriter } from "../app/lib/head-writer.ts";
 
 const SCRIPT = [
   { caption: "OMAR: Buongiorno, è un piacere di conoscerla.", visual: "Omar greets the client." },
@@ -53,4 +53,21 @@ test("nobody outside the cast is seen (\"The Client Arrives Monday\": an uncast 
   assert.match(ask, /Every person a VISUAL shows is one of THE CAST/);
   const { FIGURE_PRESENT } = await import("../app/lib/natural-lines.ts");
   assert.match(FIGURE_PRESENT, /NOBODY ELSE IS EVER SEEN/);
+});
+
+test("the cold read (\"Three Car Lengths\": not understandable without the prompt): a reader without the idea, whose misreading goes to the head writer", () => {
+  const ask = coldReadAsk({ genre: "Comedy", scenes: SCRIPT });
+  assert.ok(!ask.includes("THE IDEA"), "the cold reader never sees the idea");
+  assert.ok(ask.includes("OMAR: \"Buongiorno"));
+  // followed it, saw a joke: nothing to hand on
+  assert.equal(coldReadNote({ story: "x", point: "He thinks she is the critic.", lost: [] }, "Comedy"), "");
+  // lost somewhere — or no joke seen in a comedy: handed on
+  assert.ok(coldReadNote({ story: "An interview.", point: "none I could see", lost: [] }, "Comedy").includes("They took the joke to be: none I could see"));
+  const note = coldReadNote({ story: "An interview.", point: "?", lost: ["what \"you waved\" refers to"] }, "Drama");
+  assert.ok(note.includes("They were lost at: what \"you waved\" refers to"));
+  const again = headWriterAsk({ idea: "He cut her off in traffic; she is the interviewer", genre: "Comedy", cast: ["OMAR"], scenes: SCRIPT, coldRead: note });
+  assert.ok(again.includes("THE COLD READ") && again.includes("you waved"));
+  assert.ok(headWriterAsk({ idea: "i", genre: "Comedy", cast: [], scenes: SCRIPT }).includes("IS SAID OUTRIGHT in the first two lines"));
+  const engine = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(engine.includes("coldReadAsk({ genre: genreName, scenes: list })") && engine.includes("coldRead: note"));
 });

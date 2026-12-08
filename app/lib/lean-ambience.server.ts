@@ -37,7 +37,19 @@ async function bedFor(where: string, file: string): Promise<string> {
   if (p.status !== "succeeded") throw new Error(`the ambience model ${p.status || "gave no answer"}: ${String(p.error || "").slice(0, 120)}`);
   const url = String(Array.isArray(p.output) ? p.output[0] : p.output || "");
   if (!/^https:\/\//.test(url)) throw new Error("the ambience model gave no file");
-  fs.writeFileSync(file, Buffer.from(await (await fetch(url)).arrayBuffer()));
+  const raw = file.replace(/\.wav$/i, "-raw.wav");
+  fs.writeFileSync(raw, Buffer.from(await (await fetch(url)).arrayBuffer()));
+  // A STEADY BED (2026-12-07 — the owner, of "Half of Nothing Left": "some scenes where the background ambience
+  // disappears"). A park's sound from the model comes and goes — wind, a bird, then almost nothing — and laid 16 dB
+  // under the voices its quiet stretches fell to -45…-47 dB between lines: silence. So the bed is made steady once, here:
+  // laid with itself REVERSED (its quiet patches rarely line up), over a faint room tone (pink noise under 1.8 kHz) so it
+  // is never silent, then evened out (dynaudnorm). Measured on that film's sound: every second -31…-24 dB, where it
+  // dipped to -48. Should that fail, the bed is used as the model made it.
+  const { runFfmpeg } = await import("./ugc-ad-pipeline.server");
+  const steady = `[0:a]aresample=48000,atrim=0:${AMBIENCE_SECONDS},asetpts=PTS-STARTPTS,asplit[a][b];[b]areverse[r];[a][r]amix=inputs=2:normalize=0,volume=-3dB[m];` +
+    `anoisesrc=d=${AMBIENCE_SECONDS}:c=pink:a=0.02:r=48000,lowpass=f=1800[n];[m][n]amix=inputs=2:normalize=0:duration=first,dynaudnorm=f=200:g=5:m=20:p=0.7`;
+  const r = await runFfmpeg(["-y", "-hide_banner", "-i", raw, "-filter_complex", steady, file]);
+  if (r.status !== 0 || !fs.existsSync(file)) fs.copyFileSync(raw, file);
   return file;
 }
 
