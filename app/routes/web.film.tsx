@@ -93,6 +93,8 @@ import { FILM_DRAFT_KEY, dropFilmDraft, filmDraftTitle, kidsHallFaces, packFilmD
 // (…its owner tag: the board's own pure hash — film-seeds.ts)
 import { seedHash } from "../lib/film-seeds";
 import { FILM_HOUSE_CSS, FilmHouse } from "../components/film/HorrorHouse";
+// (…and THE HORROR HALL, V2's pieces — handed to the house only for an operator, behind HORROR_HALL_V2)
+import { HALL_V2 } from "../components/film/HorrorHallV2";
 // THE GENRE HOUSES (film-houses.ts — the owner, 2026-12-06: "interactive hubs similar to horror for all of the themes …
 // with a 'special'"): Horror's house, stamped onto a genre room for an operator, its own scene, pieces and sheet
 import { genreHouseKeys, houseUp, sceneOf, type SpecialItem } from "../lib/film-houses";
@@ -375,6 +377,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // "DON'T KNOW" (dont-know.ts, web.ideas.tsx): its card at the head of the lobby, and each genre house's far door —
     // an operator's, behind DONT_KNOW, as its page is
     dontKnow: isAdminEmail(account.email) && switchOn(process.env.DONT_KNOW),
+    // THE HORROR HALL, V2 (components/film/HorrorHallV2.tsx — the owner, 2026-12-08: expand "the og one" with the best of
+    // the mock-ups): an operator's, while HORROR_HALL_V2 is not "off" — a member's Horror house is what it was, to the byte
+    horrorHallV2: isAdminEmail(account.email) && switchOn(process.env.HORROR_HALL_V2),
     openEpisode,
     openStory,
     savedLooks,
@@ -5597,6 +5602,7 @@ export default function FilmStudio() {
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
+            v2={d.horrorHallV2 && room.key === "horror" && !genreScene ? HALL_V2 : null}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}

@@ -66,6 +66,9 @@ import { RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type 
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
 import { nearestLoaded } from "../../lib/spin-frames";
 import { lengthEnergy } from "../../lib/length-energy";
+// (V2 — an operator's, behind HORROR_HALL_V2: its pieces are HANDED IN by the page, as a genre house's are, so this file
+//  imports only their type — erased when it is built — and Horror without them is drawn exactly as it was)
+import type { HallV2 } from "./HorrorHallV2";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 type Wing = "studio" | "ff" | "films" | "ideas";
@@ -267,7 +270,7 @@ const CHECK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><pa
  *  angle they stand at, in frames of their kit — a little toward the middle. */
 const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: -2 }, { pos: "d", turn: 2 }] as const;
 
-export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, casting, summary, offer, t }: {
+export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -317,12 +320,17 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   /** (the page's — FILM_DRAFT_KEEP) a draft kept from last time, offered: the studio's first thing, so the hall, fitted to
    *  the screen, keeps its place. Not given: as it was. */
   offer?: ReactNode;
+  /** THE HALL, V2 (components/film/HorrorHallV2.tsx — an operator's, in Horror only, behind HORROR_HALL_V2): the
+   *  turning cast and their file, the feed, the doorway's snow, the screen filled. Not given: as it was, to the byte. */
+  v2?: HallV2 | null;
   t: T;
 }) {
   const root = useRef<HTMLDivElement | null>(null);
   const hall = useRef<HTMLElement | null>(null);
   const [wing, setWing] = useState<Wing>("studio");
   const [tray, setTray] = useState<Tray>(null);
+  /** (v2) whose cast file is open: their place in the hall */
+  const [file, setFile] = useState<number | null>(null);
   /** what the pointer is over, or what has the keyboard: "tell:<key>", "cam:<key>", "film:<id>", "door:<wing>", "fig:<n>" */
   const [hot, setHot] = useState<string | null>(null);
   const [beat, setBeat] = useState(0);
@@ -602,6 +610,10 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   };
   // (a tray of the cast opened: the customer is casting — the revolving stops, with whoever is standing there)
   const openTray = (slot: number | "monster", from: "hall" | "studio") => { if (slot !== "monster") hold(); setTray((cur) => (cur && cur.slot === slot && cur.from === from ? null : { slot, from })); };
+  // (v2: a stock actor standing in the hall opens their FILE — the revolving stops, as the tray stops it; a tray opened
+  //  anywhere closes the file)
+  const openFile = (slot: number) => { hold(); setTray(null); setFile((cur) => (cur === slot ? null : slot)); };
+  useEffect(() => { if (tray) setFile(null); }, [tray]);
   /** to one of the studio's own controls (the empty shelf's "make the first one" goes to the idea box) */
   const goTo = (sel: string) => {
     setWing("studio");
@@ -654,6 +666,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         <i className="fh-fig-plus" aria-hidden="true">{PLUS}</i>
       </>);
     }
+    // (v2: a STOCK actor turns a whole 360° — looked at, or their file open, they face you; a member's own never turns)
+    if (f.face.spin && v2?.stockId(f.face.spin)) return <v2.Turntable spin={f.face.spin} name={f.face.name} start={spot.turn * f.face.spin.dir} wait={(i % 2) * 2900} calm={calm} asleep={!hallSeen} front={hot === `fig:${i}` || (f.slot !== null && file === f.slot)} />;
     if (f.face.spin) return <HallFigure spin={f.face.spin} name={f.face.name} base={spot.turn * f.face.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen} />;
     // (no kit — a member's own avatar, a cartoon: their PORTRAIT is the figure's face, lit by the bulb; the rest of them
     //  is somebody real standing in the hall's shadow — the same stand-in a place we cast has — so they are a person
@@ -675,7 +689,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   } as CSSProperties;
 
   return (
-    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}`} data-room={room.key} data-wing={wing} data-scene={scene?.key} style={style}>
+    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}${v2 ? " is-v2" : ""}`} data-room={room.key} data-wing={wing} data-scene={scene?.key} style={style}>
       {/* ───────── THE HALL ───────── */}
       <section ref={hall} className="fh-hall" aria-label={name} data-hot={hot && hot.startsWith("door:") ? hot.slice(5) : undefined} data-mon={pickedMonster ? "picked" : shown ? "cast" : "none"}>
         {/* (the way back is the first thing the keyboard reaches in the hall, as it is the first thing seen in it) */}
@@ -704,6 +718,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 </span>
               ) : <i className="fh-lurk" />}
               {nextUp && nextUp.id !== shown?.id ? <img hidden src={nextUp.spin ? spinFrame(nextUp.spin, 0) : nextUp.img} alt="" decoding="async" /> : null}
+              {v2 ? <v2.DoorStatic calm={calm} k={pickedMonster?.id || ""} /> : null}
             </div>)}
             {shown || scene ? null : <i className="fh-eyes" aria-hidden="true"><b /><b /></i>}
             <div className="fh-motes" aria-hidden="true">{MOTES.map((m, i) => <i key={i} style={m} />)}</div>
@@ -739,7 +754,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 <i className="fh-dot" aria-hidden="true" />
                 {/* (picked: its NAME, and that a tap changes it. Not picked: an invitation — and that we pick one otherwise.
                     Never the name of the one passing through with a question mark.) */}
-                <span key={pickedMonster?.id || "none"} className="fh-whisper">{pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}</span>
+                {/* (v2: the hall asks what the studio's row asks — "Pick a monster") */}
+                <span key={pickedMonster?.id || "none"} className="fh-whisper">{v2 && monsterRow && !pickedMonster ? t("Pick a monster") : pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}</span>
                 {monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")}</small> : null}
               </span>
             </button>}
@@ -784,9 +800,11 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
               </>) : figureBody(f, i);
               const label = f.shade ? t("Add someone") : f.ours && f.face ? `${f.face.name} — ${t("Recommended — tap to change")}` : f.face ? t("{name} — tap to change", { name: f.face.name }) : t("Recommended — tap to change");
               const mine = lit(`fig:${i}`);
+              // (v2: a stock actor's tap opens their file — the change is one tap inside it; anybody else: the tray, as ever)
+              const filed = !!v2 && !f.shade && !!f.face && !!v2.stockId(f.face.spin);
               return f.slot !== null ? (
-                <button type="button" key={f.key} data-slot={f.slot} data-pos={spot.pos} className={cls} aria-expanded={tray?.slot === f.slot}
-                  aria-label={label} onClick={() => openTray(f.slot as number, "hall")} {...mine} onFocus={() => { hold(); mine.onFocus(); }} onPointerDown={hold}>
+                <button type="button" key={f.key} data-slot={f.slot} data-pos={spot.pos} className={cls} aria-expanded={filed ? file === f.slot : tray?.slot === f.slot}
+                  aria-label={label} onClick={() => (filed ? openFile(f.slot as number) : openTray(f.slot as number, "hall"))} {...mine} onFocus={() => { hold(); mine.onFocus(); }} onPointerDown={hold}>
                   <i className="fh-shadow" aria-hidden="true" />{body}<i className="fh-fig-hit" aria-hidden="true" />{plate}
                 </button>
               ) : (
@@ -802,6 +820,12 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         <div className="fh-fx fh-vig" aria-hidden="true" /><div className="fh-fx fh-black" aria-hidden="true" /><div className="fh-fx fh-grain" aria-hidden="true" /><div className="fh-fx fh-flash" aria-hidden="true" />
 
         {trayBox("hall")}
+        {/* (v2: the hall is a security feed — and a stock actor's file, risen where the tray rises) */}
+        {v2 ? <v2.Feed calm={calm} seen={hallSeen} /> : null}
+        {v2 && file !== null ? (() => {
+          const f = figures.find((x) => x.slot === file && !x.shade && !!x.face);
+          return f?.face ? <v2.CastFile key={f.face.id || f.face.name} face={f.face} ours={!!f.ours} calm={calm} onClose={() => { setFile(null); root.current?.querySelector<HTMLElement>(`.fh-cast [data-slot="${file}"]`)?.focus({ preventScroll: true }); }} onChange={() => { setFile(null); openTray(file, "hall"); }} t={t} /> : null;
+        })() : null}
       </section>
 
       {/* ───────── THE STUDIO (and, through a door, a wing) ───────── */}
@@ -956,6 +980,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
           </div>
         )}
       </section>
+      {/* (v2's own sheet — LAST, so nothing drawn before it moves: React's own ids count a parent's children) */}
+      {v2 ? <v2.Sheet /> : null}
     </div>
   );
 }
