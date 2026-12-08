@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DESK_TYPES, LANES, LANE_LOOKAHEAD, PICTURE_TYPES, RETRY_REST_MS, SEED_TYPES, STORY_MARK, aheadInLine, claimNext, laneOf, laneWhere, lineOrder, resting, storyKindOf, takeTurns, type LaneWhere } from "../app/lib/job-lanes.ts";
+import { DESK_TYPES, LANES, LANE_LOOKAHEAD, PICTURE_TYPES, RENDER_SLOTS_DEFAULT, RETRY_REST_MS, SEED_TYPES, laneSlots, STORY_MARK, aheadInLine, claimNext, laneOf, laneWhere, lineOrder, resting, storyKindOf, takeTurns, type LaneWhere } from "../app/lib/job-lanes.ts";
 import { FFMPEG_TURN_WAIT_MS, TURN_BEAT_MS, asJob, ffmpegTurn, ffmpegTurnAlways, ffmpegTurns, inJob } from "../app/lib/ffmpeg-turn.ts";
 import { queuedJob, queuedKindFits, stageFailureFits, stageJobFits, stageKindFits, stagePieceFits } from "../app/lib/stage-kind.ts";
 import { KEEP_MINUTES, foldSample, memoryNow, oneNumber, statLine } from "../app/lib/memwatch.server.ts";
@@ -145,6 +145,27 @@ test("a story does not wait behind a film — and two stories still take turns",
   assert.deepEqual(rows.filter((r) => r.status === "PENDING"), []);
 });
 
+test("films side by side (2026-12-07): the render lane has RENDER_SLOTS slots, every other lane one — and a member holds one slot at a time", async () => {
+  assert.equal(laneSlots("render", {}), RENDER_SLOTS_DEFAULT);
+  assert.equal(RENDER_SLOTS_DEFAULT, 3);
+  assert.equal(laneSlots("render", { RENDER_SLOTS: "1" }), 1, "RENDER_SLOTS=1 is the old one-at-a-time");
+  assert.equal(laneSlots("render", { RENDER_SLOTS: "40" }), 6);
+  assert.equal(laneSlots("render", { RENDER_SLOTS: "0" }), 1);
+  for (const l of LANES) if (l !== "render") assert.equal(laneSlots(l, { RENDER_SLOTS: "5" }), 1);
+  // member A queued three films, member B one: with A's first running, the next slot goes to B, not to A's second
+  const film = (id: string, shop: string, m: number): Row => ({ ...row(id, shop, "GENERATE_VIDEO_AD", m), payload: JSON.stringify({ contentType: "film" }) });
+  const { door } = memoryQueue([film("a1", "A", 0), film("a2", "A", 1), film("a3", "A", 2), film("b1", "B", 3)]);
+  const served = new Map<string, number>();
+  assert.equal((await claimNext("render", door, served, 1000, new Set()))?.id, "a1");
+  assert.equal((await claimNext("render", door, served, 1001, new Set(["A"])))?.id, "b1");
+  assert.equal(await claimNext("render", door, served, 1002, new Set(["A", "B"])), null, "A's second waits for A's first");
+  assert.equal((await claimNext("render", door, served, 1003, new Set(["B"])))?.id, "a2");
+  // the queue and the worker are wired to it
+  const queue = read("app", "lib", "job-queue.server.ts");
+  assert.ok(queue.includes("new Set(runningFor[lane].keys())"));
+  assert.ok(queue.includes("if (free > 0 && !(await roomForAnother()))"), "a slot past the first only with memory to spare");
+  assert.ok(read("app", "worker.server.ts").includes("Array.from({ length: laneSlots(lane) }"));
+});
 
 // ---- 2. members take turns --------------------------------------------------------------------------------
 
@@ -470,7 +491,7 @@ const worker = read("app", "worker.server.ts");
 
 test("the queue claims within a lane, in turn-taking order, with a slot per lane", () => {
   assert.ok(queue.includes("export async function processNextJob(lane: Lane): Promise<boolean> {"), "the lane is not optional");
-  assert.ok(queue.includes("const slot = slots[lane];\n  if (Date.now() < slot.until) return false;\n  const myToken = ++slot.token;\n  slot.until = Date.now() + RENDER_SLOT_MS;"), "reserved before the first await");
+  assert.ok(queue.includes("const free = slots[lane].findIndex((s) => Date.now() >= s.until);\n  if (free < 0) return false;\n  const slot = slots[lane][free];\n  const myToken = ++slot.token;\n  slot.until = Date.now() + RENDER_SLOT_MS;"), "reserved before the first await");
   assert.ok(queue.includes("if (slot.token === myToken) slot.until = 0;"), "only the owner releases");
   // taking a job is claimNext (tested above with a queue in memory); the queue hands it the two real calls
   const take = queue.slice(queue.indexOf("let job = await claimNext("), queue.indexOf("if (!job) return false;"));
@@ -484,7 +505,7 @@ test("the queue claims within a lane, in turn-taking order, with a slot per lane
 });
 
 test("each lane drains in its own loop, and the chores never wait for a job", () => {
-  assert.ok(worker.includes("const drains = LANES.map((lane) =>\n  guarded(`${lane} lane`, async () => {"));
+  assert.ok(worker.includes("const drains = LANES.flatMap((lane) => Array.from({ length: laneSlots(lane) }, (_, n) => ({ lane, n }))).map(({ lane, n }) =>\n  guarded(`${lane} lane${n ? ` #${n + 1}` : \"\"}`, async () => {"));
   assert.ok(worker.includes("processed = await processNextJob(lane);"));
   // (a process told to stop — SIGTERM, 2026-11-25 — starts neither: tests/job-beat.test.ts)
   assert.ok(worker.includes("  if (stopSwitch.stopped()) return;\n  void chores();\n  for (const drain of drains) void drain();\n}"));
@@ -493,7 +514,7 @@ test("each lane drains in its own loop, and the chores never wait for a job", ()
   assert.ok(chores.includes("await tickDueSeries()"));
   assert.ok(!chores.includes("processNextJob"), "no job is awaited among the chores");
   assert.ok(!chores.includes("backfillDeadImages"), "re-making pictures draws pictures: it takes its turn in the picture lane");
-  assert.ok(worker.includes('if (lane === "picture") await backfillDeadImages()'));
+  assert.ok(worker.includes('if (lane === "picture" && n === 0) await backfillDeadImages()'));
   // every loop has the single tick's guard: it expires, and only the newest pass releases it
   const guard = worker.slice(worker.indexOf("function guarded("), worker.indexOf("const chores = "));
   assert.ok(guard.includes("if (running && Date.now() - startedAt < TICK_DEADLINE_MS) return;"));
@@ -630,8 +651,8 @@ test("a transcript request waits out “too many requests”, and members' pictu
   assert.ok(create.includes("const seconds = Number.isFinite(h) && h > 0 ? h : typeof bodySeconds === \"number\" && bodySeconds > 0 ? bodySeconds : 12;"), "the wait the provider names: header, else body, else 12 s");
   assert.ok(create.includes("if (!res.ok) throw new Error(`whisperx create ${res.status}: "), "any other refusal is still an error at once");
   // the picture lane: the members' own jobs first, then the pictures nobody is waiting for
-  const lane = worker.slice(worker.indexOf("const drains = LANES.map("), worker.indexOf("function tick()"));
-  assert.ok(lane.indexOf("processed = await processNextJob(lane);") < lane.indexOf('if (lane === "picture") await backfillDeadImages()'));
+  const lane = worker.slice(worker.indexOf("const drains = LANES.flatMap("), worker.indexOf("function tick()"));
+  assert.ok(lane.indexOf("processed = await processNextJob(lane);") < lane.indexOf('if (lane === "picture" && n === 0) await backfillDeadImages()'));
 });
 
 // ---- 7. every piece says which job made it -----------------------------------------------------------------

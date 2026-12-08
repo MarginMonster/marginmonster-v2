@@ -547,7 +547,7 @@ test("A LONG FILM HOLDS ITS LANE: the worker does not start the next film beside
   assert.equal(laneMinutes("acted", 52), 690);
   for (let n = 1; n <= maxShots("acted"); n++) assert.ok(laneMinutes("acted", n) >= renderMinutes("acted", n)[1], `${n}`);
   // the slot is still reserved before the first await, and released only by its owner (tests/job-lanes.test.ts)…
-  assert.ok(q.includes("const slot = slots[lane];\n  if (Date.now() < slot.until) return false;\n  const myToken = ++slot.token;\n  slot.until = Date.now() + RENDER_SLOT_MS;"));
+  assert.ok(q.includes("const slot = slots[lane][free];\n  const myToken = ++slot.token;\n  slot.until = Date.now() + RENDER_SLOT_MS;"));
   // …and the reservation that runs an acted film is lengthened to the film's own ceiling, never shortened
   // (the third argument, 2026-11-25: the job beats, and is kept from the reaper, while the slot is its own — job-beat.ts)
   assert.ok(q.includes("return await claimAndRunOneJob(lane, (ms) => { if (slot.token === myToken) slot.until = Math.max(slot.until, Date.now() + ms); }, () => slot.token === myToken && Date.now() < slot.until);"));

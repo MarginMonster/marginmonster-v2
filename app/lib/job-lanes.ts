@@ -148,6 +148,19 @@ export function takeTurns<T extends Waiting>(waiting: T[], lastServed: ReadonlyM
   return [...heads, ...rest];
 }
 
+/** HOW MANY JOBS A LANE RUNS AT ONCE (2026-12-07 — the owner: "each video sent and not waiting on the other?").
+ *  A film today spends nearly all its time WAITING on the video model's servers (Kling on fal), not working here:
+ *  one film in flight measured 603 MB of 2,048. What takes the memory — the encodes — still takes turns process-wide
+ *  (ffmpeg-turn.ts), and a further film only starts while memory is low (job-queue → roomForAnother). So the render
+ *  lane runs RENDER_SLOTS films side by side (default 3; RENDER_SLOTS=1 is the old one-at-a-time). Every other lane,
+ *  one. */
+export const RENDER_SLOTS_DEFAULT = 3;
+export function laneSlots(lane: Lane, env: Record<string, string | undefined> = process.env): number {
+  if (lane !== "render") return 1;
+  const n = Number.parseInt(env.RENDER_SLOTS ?? "", 10);
+  return Number.isFinite(n) ? Math.max(1, Math.min(6, n)) : RENDER_SLOTS_DEFAULT;
+}
+
 /** How many waiting jobs a lane looks at each time it picks. Enough to see past one member's batch. */
 export const LANE_LOOKAHEAD = 60;
 
@@ -189,8 +202,10 @@ export type QueueDoor<T extends Waiting> = {
 /** Take this lane's next job: the waiting jobs of ITS kinds, tried in turn-taking order, the first claim
  *  that is won. Null when nothing is waiting or every claim was lost to somebody else. Only a won claim
  *  counts as that member having been served. */
-export async function claimNext<T extends Waiting>(lane: Lane, door: QueueDoor<T>, lastServed: Map<string, number>, now: number = Date.now()): Promise<T | null> {
-  const waiting = (await door.waiting(laneWhere(lane), LANE_LOOKAHEAD)).filter((j) => !resting(j, now));
+export async function claimNext<T extends Waiting>(lane: Lane, door: QueueDoor<T>, lastServed: Map<string, number>, now: number = Date.now(), busy: ReadonlySet<string> = new Set()): Promise<T | null> {
+  // (ONE RUNNING JOB PER MEMBER IN A LANE OF SEVERAL SLOTS: a member who queues five films gets them one after another,
+  //  and the other slots go to other members — never one member holding every slot)
+  const waiting = (await door.waiting(laneWhere(lane), LANE_LOOKAHEAD)).filter((j) => !resting(j, now) && !busy.has(j.shopId));
   for (const candidate of takeTurns(waiting, lastServed)) {
     if (await door.claim(candidate.id)) {
       lastServed.set(candidate.shopId, now);

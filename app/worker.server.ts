@@ -4,7 +4,7 @@
 
 import { processNextJob, reclaimOrphanJobs, stopTakingJobs } from "./lib/job-queue.server";
 import { stopSwitch } from "./lib/job-beat";
-import { LANES } from "./lib/job-lanes";
+import { LANES, laneSlots } from "./lib/job-lanes";
 import { startMemoryWatch } from "./lib/memwatch.server";
 import { postDueSlots } from "./lib/social-post.server";
 import { tickDueSeries } from "./lib/creator-series.server";
@@ -150,8 +150,10 @@ const chores = guarded("chores", async () => {
 });
 
 // THE LANES — each drains its own waiting jobs, one at a time, beside the others.
-const drains = LANES.map((lane) =>
-  guarded(`${lane} lane`, async () => {
+// (a lane of several slots — the render lane, job-lanes.ts → laneSlots — has a drain per slot, each taking the lane's
+//  next free slot (job-queue.server.ts); the picture backfill runs from the first drain only)
+const drains = LANES.flatMap((lane) => Array.from({ length: laneSlots(lane) }, (_, n) => ({ lane, n }))).map(({ lane, n }) =>
+  guarded(`${lane} lane${n ? ` #${n + 1}` : ""}`, async () => {
     let processed = true;
     let guard = 0;
     while (processed && guard < 20) {
@@ -163,7 +165,7 @@ const drains = LANES.map((lane) =>
     // Re-making pictures whose files went missing draws pictures HERE, so it takes its turn with the
     // picture jobs — as it always did, when everything took turns. AFTER the members' own pictures:
     // it can take a few minutes, and nobody is waiting for it.
-    if (lane === "picture") await backfillDeadImages().catch((e) => console.error("[worker] image backfill (non-fatal):", e));
+    if (lane === "picture" && n === 0) await backfillDeadImages().catch((e) => console.error("[worker] image backfill (non-fatal):", e));
   })
 );
 

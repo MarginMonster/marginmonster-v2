@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db.server";
-import { LANES, LANE_LOOKAHEAD, aheadInLine, claimNext, laneOf, laneWhere, storyKindOf, type Lane } from "./job-lanes";
+import { LANES, LANE_LOOKAHEAD, aheadInLine, claimNext, laneOf, laneSlots, laneWhere, storyKindOf, type Lane } from "./job-lanes";
 // THE BOARD'S SEEDS (film-seeds.ts): its job, its hand-over to the film, what the board is told
 import { OWN_RENDER, SEED_JOB, SEED_JOBS_A_DAY, SEED_REDRAWS_A_PLACE, filmBoardSeedsOn, placeKeys, placeOrder, redrawsUsed, seedBuild, seedPlacesLeft, seedRootOf, seedsAllowedFor, seedsStateOf, seedsToTake, type FilmSeedsState, type SeedScene } from "./film-seeds";
 import { SEED_NO_LIMIT, carriedAlong, hasPicture, seedsSkipOf, withoutPlaces } from "./film-seeds";
@@ -65,14 +65,24 @@ const RENDER_SLOT_MS = 70 * 60_000;
 // ceiling and is finally settling must not clear a NEWER tick's reservation —
 // only the current owner releases, exactly like the worker tick's generation
 // guard.
-const slots: Record<Lane, { until: number; token: number }> = {
-  render: { until: 0, token: 0 },
-  story: { until: 0, token: 0 },
-  picture: { until: 0, token: 0 },
-  desk: { until: 0, token: 0 },
-  // (an acted film's board of seeds — film-seeds.ts: its own lane, job-lanes.ts)
-  seeds: { until: 0, token: 0 },
-};
+// SEVERAL SLOTS IN THE RENDER LANE (2026-12-07 — job-lanes.ts → laneSlots): films wait on the video model, not on this
+// server, so up to RENDER_SLOTS run side by side; each slot keeps the reservation rules above. (Seeds: an acted film's
+// board — film-seeds.ts: its own lane.)
+type Slot = { until: number; token: number };
+const slotsOf = (lane: Lane): Slot[] => Array.from({ length: laneSlots(lane) }, () => ({ until: 0, token: 0 }));
+const slots: Record<Lane, Slot[]> = { render: slotsOf("render"), story: slotsOf("story"), picture: slotsOf("picture"), desk: slotsOf("desk"), seeds: slotsOf("seeds") };
+// Whose job each lane is running right now (shop → how many): a member never holds two slots of one lane.
+const runningFor: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map(), seeds: new Map() };
+/** A SECOND (third…) FILM STARTS ONLY WITH ROOM FOR IT: under this much memory in use (MB; RENDER_SLOT_MEM_MB). One
+ *  film measured ~600 MB of 2,048 — a film beside it adds its waiting, not its encode (encodes take turns). */
+const SLOT_MEM_CEILING_MB = Number(process.env.RENDER_SLOT_MEM_MB) || 1100;
+async function roomForAnother(): Promise<boolean> {
+  try {
+    const { memoryNow } = await import("./memwatch.server");
+    const m = memoryNow();
+    return (m.usedMb ?? m.nodeMb) < SLOT_MEM_CEILING_MB;
+  } catch { return false; }
+}
 // When each member last had a job START in each lane — members take turns
 // (job-lanes.ts → takeTurns). In memory: a restart only forgets whose turn it was.
 const lastServed: Record<Lane, Map<string, number>> = { render: new Map(), story: new Map(), picture: new Map(), desk: new Map(), seeds: new Map() };
@@ -109,7 +119,14 @@ export async function placesInLine(jobs: Array<{ id: string; type: string; paylo
 /** Which lanes have a job in hand right now — for the status page. */
 export function lanesHeld(): Record<Lane, boolean> {
   const now = Date.now();
-  return { render: now < slots.render.until, story: now < slots.story.until, picture: now < slots.picture.until, desk: now < slots.desk.until, seeds: now < slots.seeds.until };
+  const held = (l: Lane) => slots[l].some((s) => now < s.until);
+  return { render: held("render"), story: held("story"), picture: held("picture"), desk: held("desk"), seeds: held("seeds") };
+}
+/** How many slots of each lane are in use right now, of how many — for the status page. */
+export function laneSlotsInUse(): Record<Lane, string> {
+  const now = Date.now();
+  const use = (l: Lane) => `${slots[l].filter((s) => now < s.until).length}/${slots[l].length}`;
+  return { render: use("render"), story: use("story"), picture: use("picture"), desk: use("desk"), seeds: use("seeds") };
 }
 
 // Pre-paid generations (tokens spent at enqueue — Studio pieces AND questline
@@ -506,10 +523,17 @@ export async function processNextJob(lane: Lane): Promise<boolean> {
   // on that await cannot both pass this check. The slot is time-bounded (see
   // RENDER_SLOT_MS), so even a job that never settles frees it to a fresh tick
   // rather than wedging the lane forever.
-  const slot = slots[lane];
-  if (Date.now() < slot.until) return false;
+  // (the lane's first free slot; none free → nothing to do here. A slot past the first only with memory to spare —
+//  checked after the reservation, so two ticks can never both pass on the same free slot)
+  const free = slots[lane].findIndex((s) => Date.now() >= s.until);
+  if (free < 0) return false;
+  const slot = slots[lane][free];
   const myToken = ++slot.token;
   slot.until = Date.now() + RENDER_SLOT_MS;
+  if (free > 0 && !(await roomForAnother())) {
+    if (slot.token === myToken) slot.until = 0;
+    return false;
+  }
   try {
     // (a job that legitimately runs longer than the ceiling holds the slot for as long as it may take — and only
     //  while this reservation is still the slot's own: claimAndRunOneJob → A LONG FILM HOLDS ITS LANE)
@@ -553,8 +577,21 @@ async function claimAndRunOneJob(lane: Lane, hold: (ms: number) => void = () => 
         })).count === 1,
     },
     lastServed[lane],
+    Date.now(),
+    new Set(runningFor[lane].keys()),
   );
   if (!job) return false; // nothing waiting, or everything visible was taken by someone else
+  const shop = job.shopId;
+  runningFor[lane].set(shop, (runningFor[lane].get(shop) ?? 0) + 1);
+  try {
+    return await claimedRun(lane, job, hold, held);
+  } finally {
+    const n = (runningFor[lane].get(shop) ?? 1) - 1;
+    if (n > 0) runningFor[lane].set(shop, n); else runningFor[lane].delete(shop);
+  }
+}
+
+async function claimedRun(lane: Lane, job: Job, hold: (ms: number) => void, held: () => boolean): Promise<boolean> {
 
   // Claimed in the very moment the process was told to stop (the claim was in flight): handed straight back,
   // untouched, its try returned — the next process starts it.

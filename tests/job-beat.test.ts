@@ -554,8 +554,8 @@ test("ON SIGTERM the worker stops taking jobs and starting chores, marks what it
   assert.ok(worker.includes("function tick() {\n  // A PROCESS TOLD TO STOP STARTS NOTHING NEW"));
   assert.ok(worker.includes("  if (stopSwitch.stopped()) return;\n  void chores();\n  for (const drain of drains) void drain();\n}"));
   assert.ok(worker.includes("setInterval(() => { if (!stopSwitch.stopped()) tickPostQueue()"));
-  const lane = worker.slice(worker.indexOf("const drains = LANES.map("), worker.indexOf("function tick()"));
-  assert.ok(lane.indexOf("if (stopSwitch.stopped()) return;") < lane.indexOf('if (lane === "picture") await backfillDeadImages()'));
+  const lane = worker.slice(worker.indexOf("const drains = LANES.flatMap("), worker.indexOf("function tick()"));
+  assert.ok(lane.indexOf("if (stopSwitch.stopped()) return;") < lane.indexOf('if (lane === "picture" && n === 0) await backfillDeadImages()'));
   // and nothing in it ends the process or makes it wait: Render does that
   const handler = worker.slice(worker.indexOf('process.once("SIGTERM"'));
   assert.ok(!/process\.exit/.test(handler));

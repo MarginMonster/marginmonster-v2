@@ -124,8 +124,9 @@ async function generationHealth(includeFailureText = false) {
     const due = { status: "PENDING" as const, attempts: { lt: 3 }, OR: [{ runAt: null }, { runAt: { lte: new Date() } }] };
     const [running, waiting] = await Promise.all([db.job.count({ where: { status: "IN_PROGRESS" } }), db.job.count({ where: due })]);
     let lanes: Record<string, boolean> | null = null;
-    try { lanes = (await import("../lib/job-queue.server")).lanesHeld(); } catch { /* the counts above still answer the question */ }
-    return { last24h: counts, busy: { running, waiting }, lanes, failures: includeFailureText ? failures : [] };
+    let slots: Record<string, string> | null = null;
+    try { const q = await import("../lib/job-queue.server"); lanes = q.lanesHeld(); slots = q.laneSlotsInUse(); } catch { /* the counts above still answer the question */ }
+    return { last24h: counts, busy: { running, waiting }, lanes, slots, failures: includeFailureText ? failures : [] };
   } catch (e) {
     return { error: e instanceof Error ? e.message.slice(0, 160) : "unavailable" };
   }
