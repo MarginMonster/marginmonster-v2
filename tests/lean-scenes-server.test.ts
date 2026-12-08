@@ -23,7 +23,8 @@ function stand(o: { env?: Record<string, string>; admin?: boolean; kept?: Record
   const s: Stand = { asked: [], polled: [], drawn: [], finished: [], logs: [], admin: [], deps: null as unknown as LeanDeps };
   let n = 0;
   s.deps = {
-    env: () => o.env ?? {},
+    // (the board-picture path these tests pin is LEAN_EMPTY_PLACE=off; the empty place, the default, has its own test below)
+    env: () => ({ LEAN_EMPTY_PLACE: "off", ...(o.env ?? {}) }),
     base: () => BASE,
     falEnabled: () => true,
     isAdminShop: async (id) => { s.admin.push(id); return !!o.admin; },
@@ -435,4 +436,15 @@ test("everyone in a call is drawn into the place, dressed as the script says —
   const src = fs.readFileSync(new URL("../app/lib/lean-scenes.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes("const faceUrl = (m?.faceUrl ? String(m.faceUrl) : \"\") || p2.face || (ELEMENT_CAST_IDS.includes(p2.id) ? elementFileUrl(\"\", p2.id, ELEMENT_PICTURES.front) : \"\");"));
   assert.ok(src.includes("const w = wearOf(people.find((p) => nameToken(p.name) === nameToken(String(m.name)))?.look || \"\");"));
+});
+
+test("THE PLACE IS DRAWN EMPTY by default — never the board's picture with the cast in it (\"why does the second Omar keep popping up\")", async () => {
+  const s = stand({ admin: true, env: { LEAN_EMPTY_PLACE: "" } });
+  const f = film({ resume: { ckMasters: masters } });
+  assert.equal(await leanFilm(f, s.deps), "asset-lean-1");
+  assert.equal(s.drawn.length, 2, "each place drawn once, though the board has pictures");
+  for (const v of s.drawn) assert.match(v, /The place EMPTY — nobody in it, no people at all/);
+  assert.ok(!s.drawn.some((v) => /Valentina|Jamal/.test(v)), "no person's name in the place's words");
+  assert.deepEqual(s.asked[0].body.image_urls, [`${BASE}/renders/lean-place-1.jpg`], "the empty room is @Image1, not the board's still");
+  assert.ok(Object.keys(lastLean(f).places).every((k) => k.startsWith("empty:")), "kept apart from a board picture of the same place");
 });

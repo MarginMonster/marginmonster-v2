@@ -242,9 +242,24 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     if (pictures[k]) continue;
     const p = prints[k];
     const stale = !!p && p.words !== placePrint(scenes, k, { topic: o.topic, solo: !!p.solo });
-    const board = !stale ? (typeof masters[k]?.url === "string" ? (masters[k].url as string) : typeof solos[k]?.url === "string" ? (solos[k].url as string) : "") : "";
+    // THE PLACE IS DRAWN EMPTY (2026-12-07 — the owner: "Why does the second Omar keep popping up"): @Image1 is a reference
+    // Kling reads PEOPLE from, and the board's pictures (and the place drawn with the cast in it) have the cast standing there
+    // — in their own clothes, from their own portraits. Kling filmed them as extra people beside the elements: the man in a
+    // black tee behind the opening wide, the navy-suit "second Omar" at the end. The people come from the elements alone; the
+    // place picture is the empty room. LEAN_EMPTY_PLACE=off: the board's picture, as before.
+    const emptyPlace = String(deps.env().LEAN_EMPTY_PLACE || "").trim().toLowerCase() !== "off";
+    const board = !emptyPlace && !stale ? (typeof masters[k]?.url === "string" ? (masters[k].url as string) : typeof solos[k]?.url === "string" ? (solos[k].url as string) : "") : "";
     if (board) { pictures[k] = board; deps.log(`[lean] "${k.slice(0, 40)}" — the board's picture is the first frame`); continue; }
-    if (state.places[k]) { pictures[k] = state.places[k]; continue; }
+    const keptKey = emptyPlace ? `empty:${k}` : k;
+    if (state.places[keptKey]) { pictures[k] = state.places[keptKey]; continue; }
+    if (emptyPlace) {
+      const drawnEmpty = await deps.drawPlace({ visual: `${noClock(c.where)}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere.`, sceneHint: o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect });
+      if (!drawnEmpty) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
+      deps.log(`[lean] "${k.slice(0, 40)}" — drawn EMPTY (the people come from their elements alone)`);
+      pictures[k] = state.places[keptKey] = drawnEmpty;
+      await save();
+      continue;
+    }
     // (none, or its words changed since the board drew it: drawn once, from the place's first shot that is not an insert)
     const at = scenes.findIndex((s, i) => calls.some((x) => x.placeKey === k && x.shots.some((sh) => sh.index === i)) && s.beat !== "insert");
     // (NO CLOCK IN THE ROOM'S PICTURE — the owner, 2026-12-07: "The digital clock is counting down instead of holding time": a
