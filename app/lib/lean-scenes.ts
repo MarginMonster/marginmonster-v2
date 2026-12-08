@@ -426,6 +426,16 @@ function sentence(s: unknown, max: number): string {
 /** A place's words, short: its first clause. */
 const placeShort = (where: string): string => sentence(String(where || "").split(/[,;]/)[0], 90) || "the place";
 
+/** The words that are a title, never a name: "Signora Conti" is CONTI, "Mr. Alvarez" ALVAREZ, "the client" CLIENT. */
+const TITLE_WORDS = new Set(["the", "mr", "mrs", "ms", "miss", "dr", "sir", "madam", "signor", "signora", "signorina", "senor", "señor", "senora", "señora", "monsieur", "madame", "mademoiselle", "herr", "frau", "professor", "prof", "officer", "detective", "captain", "chef"]);
+const titleRe = new RegExp(`\\b(?:${[...TITLE_WORDS].join("|")})\\.?\\s+(?=@Element\\d)`, "giu");
+/** A person's name as the script calls them on its own: the last word that is not a title ("SIGNORA CONTI" → "CONTI"). */
+export function personName(name: string): string {
+  const words = String(name || "").trim().split(/\s+/).filter(Boolean);
+  const real = words.filter((w) => !TITLE_WORDS.has(w.toLowerCase().replace(/[^\p{L}]/gu, "")));
+  return real.length ? real[real.length - 1] : String(name || "").trim();
+}
+
 /** Call-local names: each element person as "@ElementN", anyone else by their name as the script writes it. */
 function tagger(elements: ReadonlyArray<LeanPerson>): { tag: (name: string) => string; swap: (text: string) => string } {
   const tags = new Map<string, string>();
@@ -446,7 +456,7 @@ function tagger(elements: ReadonlyArray<LeanPerson>): { tag: (name: string) => s
     }
     // (a person the story calls "the client": the words' own "the" before the tag goes — "shouts at the @Element2" read as a
     //  thing, not a person; "@Element2" alone is who it is. Only in the words outside the quotes: oneLine keeps no quotes here)
-    return out.replace(/\bthe\s+(?=@Element\d)/gi, "");
+    return out.replace(titleRe, "");
   };
   return { tag, swap };
 }
@@ -519,6 +529,10 @@ function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTur
  *  call (Kling 4: 30 seconds; Flash: 20). `present`: who the place's picture shows, by place key (the board's two, or its
  *  one) — handed over as elements with the people its shots name; `sides`: which of the two the picture has on the left. */
 export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; /** the length asked, in seconds (stretchToLength) */ targetSeconds?: number; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number }): LeanCall[] {
+  // (each person by the one word the script calls them — "SIGNORA CONTI" is CONTI: the lines' labels and the actions say
+  //  "CONTI"/"Conti", and matched by her first word, "signora", she was never found — Kling was told of a faceless "CONTI" who
+  //  spoke and patted shoulders, and made one up: the "second Omar". personName)
+  o = { ...o, people: o.people.map((p) => ({ ...p, name: personName(p.name) })) };
   const scenes = o.scenes || [];
   const wheres = enginePlaceWheres(scenes, o.topic);
   const keys = wheres.map(placeKeyOf);

@@ -793,7 +793,7 @@ test("a person the story calls \"the client\" is @ElementN in the words, never \
   const words = calls.flatMap((c) => c.multiPrompt.map((p) => p.prompt)).join("\n");
   assert.ok(!/\bthe @Element\d/i.test(words), words);
   assert.match(words, /@Element2 says to @Element1: "I lived in London ten years\."/);
-  assert.ok(calls.some((c) => c.voiced.includes("the client")));
+  assert.ok(calls.some((c) => c.voiced.includes("client")), "her lines are hers (named as the script calls her: personName)");
 });
 
 test("one outfit a film: what a cast entry says they wear rides in every call (the owner: Mei's white shirt turned black)", async () => {
@@ -838,4 +838,22 @@ test("no look-alikes in one film (the owner: \"there are two Omar's again\")", a
   assert.equal(L.looksAlike(omar, "a gentle East Asian woman in her mid twenties"), false);
   const roster = [{ id: "omar", desc: omar }, { id: "cole", desc: cole }, { id: "andres", desc: andres }];
   assert.equal(L.stockForLook("a man in his thirties, wearing a suit", ["omar"], roster), "andres", "the look-alike is passed over");
+});
+
+test("a person is found by the word the script calls them — \"SIGNORA CONTI\" is CONTI (the real \"second Omar\")", async () => {
+  const L = await import("../app/lib/lean-scenes.ts");
+  assert.equal(L.personName("SIGNORA CONTI"), "CONTI");
+  assert.equal(L.personName("THE CLIENT"), "CLIENT");
+  assert.equal(L.personName("Mr. Alvarez"), "Alvarez");
+  assert.equal(L.personName("MEI"), "MEI");
+  const calls = L.leanCalls({ scenes: [
+    { caption: "OMAR: Signora Conti! Buonissimo giorno!", visual: "Omar greets Signora Conti at the door.", where: "an office" },
+    { caption: "SIGNORA CONTI: Dodicimila... vedove?", visual: "Close-up of CONTI. Conti's eyebrows lift sharply.", where: "an office" },
+    { caption: "SIGNORA CONTI: I'm from Leeds, Omar.", visual: "Conti pats Omar's shoulder.", where: "an office" },
+  ], people: [{ name: "OMAR", id: "omar" }, { name: "SIGNORA CONTI", id: "rosa", look: "wearing a burgundy jacket" }], targetSeconds: 12, genre: "comedy", topic: "x" });
+  const words = calls.flatMap((c) => c.multiPrompt.map((p) => p.prompt)).join("\n");
+  assert.ok(!/\bconti\b/i.test(words.replace(/"[^"]*"/g, "")), `nobody called CONTI outside the quotes:\n${words}`);
+  assert.ok(!/\bsignora @Element/i.test(words));
+  assert.ok(calls.every((c) => c.elements.some((e) => e.id === "rosa")), "she is an element wherever she is");
+  assert.ok(calls.some((c) => c.voiced.includes("CONTI")), "her lines are hers");
 });
