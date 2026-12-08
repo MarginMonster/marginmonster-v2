@@ -35,7 +35,7 @@ const title = (s: string) => s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, 
 const stockFace = (id: string) => elementFileUrl("", id, ELEMENT_PICTURES.front);
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { shop } = await requireWebIdentity(request);
+  const { shop, account } = await requireWebIdentity(request);
   const id = params.id || "";
   const a = await db.asset.findFirst({
     where: { id, shopId: shop.id },
@@ -91,6 +91,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     cast: [...cast.values()],
     roster,
     undo: meta.recastUndo?.what || "",
+    // (an operator sees exactly what each call asked the video engine — "why does the second Omar keep popping up")
+    asked: isAdminEmail(account.email) ? calls.map((c) => ({ people: c.people, prompts: ((c.body as { multi_prompt?: Array<{ prompt?: string }> } | null | undefined)?.multi_prompt || []).map((p) => String(p.prompt || "")), elements: ((c.body as { elements?: unknown[] } | null | undefined)?.elements || []).length })) : null,
   });
 }
 
