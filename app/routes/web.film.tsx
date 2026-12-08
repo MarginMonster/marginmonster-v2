@@ -21,7 +21,7 @@ import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
-import { OLD_SHOT_SECONDS, leanFiguresOf, leanShotCount, stockForLook } from "../lib/lean-scenes";
+import { OLD_SHOT_SECONDS, leanFiguresOf, leanShotCount, personName, stockForLook, turnsOf } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { ELEMENT_CAST_IDS } from "../lib/take-elements";
 /** The hall's recommended people stand still (the owner, 2026-12-07: auto-swapping "seems busy"); true brings the revolving back. */
@@ -829,6 +829,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // so the storyboard shows who will be in it, and the film is made with these very faces (treatment.faces → the lean
       // engine). One that cannot be drawn is drawn at render, as before.
       if (freeLines && treatment && Array.isArray(treatment.cast)) {
+        // (A SPEAKER THE CAST DOES NOT NAME is cast too — "The Fern Situation", 2026-12-08: "THE BOSS: In the photo. It had lemons
+        //  on it." with no BOSS in the cast: no face for Kling, who would have made one up — the "second Omar" again. Each such
+        //  speaker becomes a cast entry, so one of our actors plays them below, shown above Generate and changeable there.)
+        const head = (s: string) => personName(String(s || "").split(/[,:—–(]/)[0]).toLowerCase();
+        const known = new Set([...treatment.cast.map((e) => head(String(e))), ...storyCast.map((c) => head(c.name))]);
+        const uncast = [...new Set((treatment.scenes || []).flatMap((s) => turnsOf(s.caption).map((t) => t.speaker)).filter(Boolean))].filter((sp) => !known.has(head(sp)));
+        if (uncast.length) treatment = { ...treatment, cast: [...treatment.cast, ...uncast.slice(0, 2).map((sp) => `${sp}, an adult the story mentions`)] };
         const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: "chosen" })), tmpl.key);
         if (figs.length) {
           // (…PLAYED BY ONE OF OUR STOCK ACTORS when one fits — lean-scenes.ts → stockForLook: four angles hold where one drawn

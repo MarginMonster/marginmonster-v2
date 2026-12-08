@@ -77,3 +77,11 @@ test("the script's own third person is cast, not a stranger (\"THE CLIENT\" read
   assert.ok(!items.some((i) => /not in the cast/.test(i.text)), JSON.stringify(items));
   assert.ok(items.some((i) => /THE CLIENT 1 line/.test(i.text)));
 });
+
+test("a speaker the cast does not name is cast at Start, so one of our actors plays them (\"THE BOSS: It had lemons on it.\")", () => {
+  const page = readFileSync(new URL("../app/routes/web.film.tsx", import.meta.url), "utf8");
+  const at = page.indexOf("const uncast = [...new Set((treatment.scenes || []).flatMap((s) => turnsOf(s.caption).map((t) => t.speaker)).filter(Boolean))].filter((sp) => !known.has(head(sp)));");
+  assert.ok(at > 0);
+  assert.ok(at < page.indexOf("const figs = leanFiguresOf(treatment.cast, storyCast.map((c) => ({ name: c.name, id: \"chosen\" })), tmpl.key);"), "before the figures are cast");
+  assert.ok(page.includes("cast: [...treatment.cast, ...uncast.slice(0, 2).map((sp) => `${sp}, an adult the story mentions`)]"));
+});
