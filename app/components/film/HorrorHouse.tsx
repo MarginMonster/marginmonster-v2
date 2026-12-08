@@ -740,7 +740,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 {/* (picked: its NAME, and that a tap changes it. Not picked: an invitation — and that we pick one otherwise.
                     Never the name of the one passing through with a question mark.) */}
                 <span key={pickedMonster?.id || "none"} className="fh-whisper">{pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}</span>
-                {monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("or we pick one for you")}</small> : null}
+                {monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")}</small> : null}
               </span>
             </button>}
             <button type="button" className={`fh-door fh-d-films${wing === "films" ? " on" : ""}`} data-wing="films" aria-pressed={wing === "films"} onClick={() => openWing(wing === "films" ? "studio" : "films")} {...lit("door:films")}>
@@ -871,8 +871,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                     <button type="button" data-chip="monster" className={`fh-chip is-mon${pickedMonster ? "" : " is-open"}${tray?.slot === "monster" ? " on" : ""}`} aria-expanded={tray?.slot === "monster" && tray.from === "studio"}
                       aria-label={pickedMonster ? t("{name} — tap to change", { name: pickedMonster.name }) : t("Choose your monster")} onClick={() => openTray("monster", "studio")}>
                       <i className="fh-chip-pic" aria-hidden="true">{pickedMonster ? <img src={pickedMonster.img} alt="" loading="lazy" decoding="async" onError={hide} /> : <i className="fh-two"><b /><b /></i>}</i>
-                      {/* (picked: its name. Not picked: said short, as a fact — "Monster: we pick") */}
-                      <b>{pickedMonster ? pickedMonster.name : t("Monster: we pick")}</b>
+                      {/* (picked: its name. Not picked: said short, as an invitation — "Pick a monster") */}
+                      <b>{pickedMonster ? pickedMonster.name : t("Pick a monster")}</b>
                     </button>
                   </span>) : null}
                 </div>
@@ -1543,7 +1543,7 @@ export const FILM_HOUSE_CSS = `
 .fh .fh-vs{flex:none;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--fh-red);}
 @media(hover:hover){.fh .fh-chip:hover{background:rgba(244,241,230,.1);}}
 @media(min-width:1024px){.fh .fh-castrow{margin-inline-end:-30px;padding-inline-end:30px;}.fh .fh-chip{min-height:40px;}.fh .fh-chip-pic{width:30px;height:30px;}}
-/* (a phone: the row WRAPS — "vs · Monster: we pick" drops to a line of its own, whole; it never runs off the screen) */
+/* (a phone: the row WRAPS — "vs · Pick a monster" drops to a line of its own, whole; it never runs off the screen) */
 @media(max-width:599px){.fh .fh-castrow{flex-wrap:wrap;overflow:visible;margin-inline-end:0;padding-inline-end:2px;row-gap:8px;}}
 .fh .fh-sec>.fh-tray{margin-top:8px;}
 

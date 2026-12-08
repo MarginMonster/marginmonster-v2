@@ -15,7 +15,7 @@
  * cast the monster for you' doesn't make sense. Seriously make this BANG BANG BANG BANG."
  *   - THE HALL IS A PHOTOGRAPH (HOUSE_SETS): one plate, scaled to cover, everything in it a percent of the plate
  *   - no tag floats in it; the left door says "Caught on camera" and what that is; the monster's sign is an
- *     invitation ("Choose your monster" / "or we pick one for you") or its name — never a name with a question mark
+ *     invitation ("Choose your monster" / "from the cast, or we’ll make you one") or its name — never a name with a question mark
  *   - the entrance: black, three hard strobes (in the third it is mid-lunge), the bulb, the name, the cast one-two
  */
 import { test } from "node:test";
@@ -105,7 +105,7 @@ test("THE CAST RULE, read back: the people, then \"vs.\" the monster — and a p
   for (const w of ["Cast it from your avatars, or we cast it for you.", "We cast it for you", "Recommended — tap to change", "a cast we pick for you", "vs. {name}",
     "vs. a monster we pick", "The studio", "Make a horror film", "Your films", "Nothing here yet. Make the first one.", "1 film", "{n} films", "Back to the studio",
     // (that evening: the hall's signs, in a customer's words)
-    "Caught on camera", "Make it look like real phone or security video", "Pick a camera", "Your horror films", "Make your first one", "Choose your monster", "or we pick one for you", "Tap to change", "Monster: we pick",
+    "Caught on camera", "Make it look like real phone or security video", "Pick a camera", "Your horror films", "Make your first one", "Choose your monster", "from the cast, or we’ll make you one", "Tap to change", "Pick a monster",
     // (the repair pass: the monster's TRAY in the same words, nobody picked at all said once, and the row's "vs")
     "We pick one for you", "we pick the cast and the monster", "vs"]) said(w);
   // …and the door's line is short enough, in every language, to stand whole on a phone's sign (two lines of it)
@@ -131,8 +131,8 @@ test("THE CAST RULE, read back: the people, then \"vs.\" the monster — and a p
   assert.ok(!dict.includes('"We cast the monster for you"'));
   assert.ok(code.includes('<span className="fh-vs" aria-hidden="true">{t("vs")}</span>'), "the row's \"vs\" is a word of ours: through t()");
   assert.ok(code.includes('{pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}'));
-  assert.ok(code.includes('{monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("or we pick one for you")}</small> : null}'));
-  assert.ok(code.includes('<b>{pickedMonster ? pickedMonster.name : t("Monster: we pick")}</b>'), "the studio's cast row: its name, or that we pick");
+  assert.ok(code.includes('{monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")}</small> : null}'));
+  assert.ok(code.includes('<b>{pickedMonster ? pickedMonster.name : t("Pick a monster")}</b>'), "the studio's cast row: its name, or that we pick");
   // (2026-12-01: the door's words are a hotspot's now — its marker is a thing of its own, `fh-dot`, not a lamp in the title)
   assert.ok(code.includes('<span className="fh-sign-t">{t("Caught on camera")}</span>') && code.includes('<small>{t("Make it look like real phone or security video")}</small>'));
   assert.ok(code.includes('<small>{films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one")}</small>'));
@@ -529,7 +529,7 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   // A SHORT LAPTOP (768, 720): the whole studio on one screen — the tellings are rows there, nothing lies under Start
   const short = css.slice(css.indexOf("@media(min-width:1024px) and (max-height:820px){"), css.indexOf("\n}\n", css.indexOf("@media(min-width:1024px) and (max-height:820px){")));
   assert.ok(short.includes(".fh .fh-tell{display:grid;grid-template-columns:54px minmax(0,1fr);") && short.includes(".fh .fh-sec-tells{flex:0 0 auto;max-height:none;}"));
-  // A PHONE: the studio's cast row wraps — "Monster: we pick" is never cut by the screen's edge; a starter is 44px to a finger
+  // A PHONE: the studio's cast row wraps — "Pick a monster" is never cut by the screen's edge; a starter is 44px to a finger
   assert.ok(css.includes("@media(max-width:599px){.fh .fh-castrow{flex-wrap:wrap;overflow:visible;margin-inline-end:0;padding-inline-end:2px;row-gap:8px;}}"));
   assert.ok(css.includes("@media(max-width:1023px){.fh .fh-starters button{min-height:44px;}}"));
 });
@@ -585,24 +585,24 @@ test("the house, DRAWN: the hall is the picker, the cast rule is said, and every
   assert.equal(count(html, "Horror · Acted Film · 23 seconds · TUNDE vs. a monster we pick"), 1);
   assert.ok(!/invent/i.test(html), "never invent");
   // THE MONSTER: the first of the cast's own, on its own figure, INSIDE the far doorway — and its sign is an invitation
-  // in a customer's words: "Choose your monster", "or we pick one for you". Never the name of the one passing through
+  // in a customer's words: "Choose your monster", "from the cast, or we’ll make you one". Never the name of the one passing through
   // with a question mark, never "We cast the monster for you" (the owner: "doesn't make sense").
   assert.ok(html.includes('data-mon="cast"'));
   assert.ok(html.includes('<div class="fh-gap" aria-hidden="true"><span class="fh-mon"><img class="fh-mon-pic" src="/kits/howl/s0.webp"') && html.includes('<img class="fh-mon-glint" src="/kits/howl/s0.webp"'));
-  assert.ok(html.includes('<span class="fh-whisper">Choose your monster</span><small>or we pick one for you</small>'));
+  assert.ok(html.includes('<span class="fh-whisper">Choose your monster</span><small>from the cast, or we’ll make you one</small>'));
   assert.ok(/<button type="button" class="fh-door fh-d-mon" data-slot="monster" aria-expanded="false" aria-label="Choose your monster">/.test(html));
   assert.ok(!html.includes("HOWL?") && !html.includes("We cast the monster for you") && !/<span class="fh-whisper">HOWL/.test(html));
   assert.ok(html.includes('<img hidden="" src="/renders/mine.jpg"'), "the next one is fetched before the light cuts to it");
   assert.ok(!html.includes("fh-lurk") && !html.includes("fh-eyes"));
   // (…the same one again, OUT of its doorway — for the blink the light is gone, and the third strobe of the way in)
   assert.ok(html.includes('<div class="fh-near" aria-hidden="true"><span class="fh-near-fig"><img class="fh-near-pic" src="/kits/howl/s0.webp"'));
-  // (…and the studio's cast row says it short: "Monster: we pick")
-  assert.ok(/<button type="button" data-chip="monster" class="fh-chip is-mon is-open" aria-expanded="false" aria-label="Choose your monster">/.test(html) && html.includes("<b>Monster: we pick</b>"));
+  // (…and the studio's cast row says it short: "Pick a monster")
+  assert.ok(/<button type="button" data-chip="monster" class="fh-chip is-mon is-open" aria-expanded="false" aria-label="Choose your monster">/.test(html) && html.includes("<b>Pick a monster</b>"));
   // …picked: it is locked there, and its sign is its NAME — and that a tap changes it
   const picked = drawHouse({}, { monster: { picked: flat("mine"), roster: [kit("howl"), flat("mine")] } });
   assert.ok(picked.includes('data-mon="picked"') && picked.includes('<span class="fh-whisper">MINE</span><small>Tap to change</small>'));
   assert.ok(/<button type="button" class="fh-door fh-d-mon" data-slot="monster" aria-expanded="false" aria-label="MINE — tap to change">/.test(picked));
-  assert.ok(/<button type="button" data-chip="monster" class="fh-chip is-mon" aria-expanded="false" aria-label="MINE — tap to change">/.test(picked) && picked.includes("<b>MINE</b>") && !picked.includes("Monster: we pick"));
+  assert.ok(/<button type="button" data-chip="monster" class="fh-chip is-mon" aria-expanded="false" aria-label="MINE — tap to change">/.test(picked) && picked.includes("<b>MINE</b>") && !picked.includes("Pick a monster"));
   assert.ok(picked.includes('<span class="fh-mon is-flat"><img class="fh-mon-pic" src="/renders/mine.jpg"'), "a monster with no kit stands as its portrait");
   assert.ok(!picked.includes("<img hidden"), "nothing cycles once one is picked");
   // …no monster in the cast at all: the drawn one, with eyes of its own
@@ -685,7 +685,7 @@ test("the house, DRAWN: the hall is the picker, the cast rule is said, and every
   assert.ok(html.includes('<span class="fh-sign"><i class="fh-dot" aria-hidden="true"></i><span class="fh-sign-t">Caught on camera</span><small>Make it look like real phone or security video</small>'));
   assert.ok(html.includes('<span class="fh-fold" aria-hidden="true"><span class="fh-screen fh-cctv"><img class="fh-clip-still" src="/landing/ff-cam-house.jpg"') && html.includes('src="/landing/ff-cam-house.mp4"'), "the little monitor: the house camera's own clip");
   assert.ok(html.includes('<span class="fh-sign"><i class="fh-dot" aria-hidden="true"></i><span class="fh-sign-t">Your horror films</span><small>Make your first one</small></span>'));
-  assert.ok(html.includes('<span class="fh-sign"><i class="fh-dot" aria-hidden="true"></i><span class="fh-whisper">Choose your monster</span><small>or we pick one for you</small></span>'));
+  assert.ok(html.includes('<span class="fh-sign"><i class="fh-dot" aria-hidden="true"></i><span class="fh-whisper">Choose your monster</span><small>from the cast, or we’ll make you one</small></span>'));
   assert.equal(count(hallHtml, '<i class="fh-dot" aria-hidden="true"></i>'), 3, "a marker on each of the three: the door, the far doorway, the shelf");
   assert.ok(!hallHtml.includes('class="fh-sign-t"><i') && !hallHtml.includes("fh-tp"), "no lamp, no tape in a sign's title: the marker is the hotspot's own");
   // THE NAME: one word, nothing between its letters (the sheet makes it capitals)
