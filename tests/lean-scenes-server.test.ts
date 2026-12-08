@@ -335,13 +335,14 @@ test("the length asked reaches the calls: treatment.targetSeconds stretches the 
   // no length given: the script's 13 shots at the lean pace (59 s) — the twelfth already runs 69 s, so as written
   const plain = await durations();
   assert.equal(plain.reduce((n, c) => n + c.total, 0), 69);
-  // 120 s asked: every shot but the two inserts goes to 8 s (11 × 8 + 2 × 3 = 94), split into calls of ≤ 30 s
+  // 120 s asked: every shot but the two inserts gets at most a second more (69 + 11 = 80) — never padded with dead air
+  //  ("Hit It Again", 2026-12-07); the writer fills a length with lines. Split into calls of ≤ 30 s.
   const long = await durations(120);
-  assert.equal(long.reduce((n, c) => n + c.total, 0), 94);
+  assert.equal(long.reduce((n, c) => n + c.total, 0), 80);
   for (const c of long) {
     assert.ok(c.total <= 30, String(c.total));
     assert.equal(c.shots.reduce((a, b) => a + b, 0), c.total);
-    assert.ok(c.shots.every((d) => d === 8 || d === 3), c.shots.join(","));
+    assert.ok(c.shots.every((d) => d <= 8), c.shots.join(","));
   }
   assert.equal(long.flatMap((c) => c.shots).filter((d) => d === 3).length, 2, "the two inserts keep their 3 s");
 });
