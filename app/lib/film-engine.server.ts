@@ -2360,7 +2360,7 @@ export async function previewFilmTreatment(opts: {
         model: "claude-opus-5", maxTokens: 4000,
         jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
       });
-      const took = takeHeadWriter(list, JSON.parse(raw));
+      const took = takeHeadWriter(list, JSON.parse(raw), (cast || []).map(String));
       list = took.scenes;
       headNote = { problems: took.problems, changed: took.changed }; void headNote;
       console.log(`[film] head writer: ${took.changed} shot(s) rewritten — ${took.problems.join("; ").slice(0, 400) || "no problems found"}`);
@@ -2377,7 +2377,7 @@ export async function previewFilmTreatment(opts: {
             model: "claude-opus-5", maxTokens: 4000,
             jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
           });
-          const again = takeHeadWriter(list, JSON.parse(raw2));
+          const again = takeHeadWriter(list, JSON.parse(raw2), (cast || []).map(String));
           list = again.scenes;
           console.log(`[film] head writer after the cold read: ${again.changed} shot(s) rewritten — ${again.problems.join("; ").slice(0, 300)}`);
         }

@@ -11,6 +11,9 @@
 export type ReviewShot = { caption?: string | null; visual?: string | null; beat?: string | null };
 
 const LABEL = /^\s*([^:]{1,40}):\s*([\s\S]*)$/;
+/** A talking film that came back (almost) all silent — fewer than half its shots have a line ("Two Men Lifting", 2026-12-07:
+ *  six shots, not one line, and the head writer was not allowed to give a silent shot one). */
+export const tooQuiet = (scenes: ReadonlyArray<ReviewShot>): boolean => scenes.length > 1 && scenes.filter((s) => LABEL.test(String(s.caption || "")) && /[\p{L}\p{N}]/u.test(String(s.caption || "").replace(LABEL, "$2"))).length * 2 < scenes.length;
 const wordsIn = (s: string): number => String(s || "").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
 const sheetOf = (scenes: ReadonlyArray<ReviewShot>): string => scenes.map((s, i) => {
@@ -62,8 +65,10 @@ export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyAr
     `2. A VIEWER FOLLOWS IT WITHOUT THE IDEA: a first-time viewer, who never read the idea, understands from the lines and what is seen who these people are to each other, who wants what, and the turn. ANYTHING THE JOKE OR TURN DEPENDS ON THAT HAPPENED BEFORE THE FILM (they met in traffic this morning; she wrote the review) IS SAID OUTRIGHT in the first two lines or shown in the first shot — a viewer cannot laugh at a backstory they were never told. Nothing happens that the story did not set up; nobody acts against what they want.`,
     `3. IT LANDS: ${/comedy/i.test(o.genre) ? "it is GENUINELY FUNNY — write like a top sketch-show room, not a sitcom pilot. The first laugh comes within the first two lines (no slow setup: the situation is clear from a joke, not an explanation). Every line after it is either a laugh or makes the next one bigger: escalate — each attempt goes worse in a more specific, surprising way. Specific beats generic (\"your company smells like old cheese\" beats \"I said something wrong\"). Use a CALLBACK — something set up early pays off late. The funniest line is the turn; the last line tops it or lands a final sting, and nobody explains a joke. Cut every line that only moves the plot." : "it lands for its genre — the turn surprises and is felt; the last moment stays with the viewer."} The turn comes no later than the second-to-last shot.`,
     `4. NOTHING IMPOSSIBLE TO FILM: no clock except in one close-up insert; nothing is read off a screen, note or sign — what matters is said aloud. Every person a VISUAL shows is one of THE CAST — rewrite any VISUAL that brings in anyone else (a boss walking over, a colleague patting a shoulder): the video invents a face for them, and it comes out as a copy of the cast.`,
-    `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; each shot keeps its SPEAKER (a shot where nobody speaks stays silent); a line is as long as it is now or shorter. You may rewrite a VISUAL only when the story needs it to match a changed line.`,
-    `Return "problems" (each fault you found, in a few words — empty if none) and "shots": one entry per shot, in order, each { "line": the line's words WITHOUT the speaker's name ("" for a silent shot), "visual": the shot's VISUAL (as it was, unless you changed it) }.`,
+    tooQuiet(o.scenes)
+      ? `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; a shot that has a speaker keeps that SPEAKER. ⚠ THIS SCRIPT IS ALMOST ALL SILENT — a talking film with no talk. Give the silent shots their LINES now (leave at most one shot in three silent), each with its "speaker": one of THE CAST, exactly as named. Lines are short. You may rewrite a VISUAL to match.`
+      : `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; each shot keeps its SPEAKER (a shot where nobody speaks stays silent); a line is as long as it is now or shorter. You may rewrite a VISUAL only when the story needs it to match a changed line.`,
+    `Return "problems" (each fault you found, in a few words — empty if none) and "shots": one entry per shot, in order, each { "speaker": who says it ("" for a silent shot), "line": the line's words WITHOUT the speaker's name ("" for a silent shot), "visual": the shot's VISUAL (as it was, unless you changed it) }.`,
   ].filter(Boolean).join("\n\n");
 }
 
@@ -71,7 +76,7 @@ export const HEAD_WRITER_SCHEMA = {
   type: "object",
   properties: {
     problems: { type: "array", items: { type: "string" } },
-    shots: { type: "array", items: { type: "object", properties: { line: { type: "string" }, visual: { type: "string" } }, required: ["line", "visual"], additionalProperties: false } },
+    shots: { type: "array", items: { type: "object", properties: { speaker: { type: "string" }, line: { type: "string" }, visual: { type: "string" } }, required: ["speaker", "line", "visual"], additionalProperties: false } },
   },
   required: ["problems", "shots"],
   additionalProperties: false,
@@ -79,19 +84,24 @@ export const HEAD_WRITER_SCHEMA = {
 
 /** The pass taken, shot by shot, only where it keeps the shape: the same count, each speaker kept, a silent shot silent, no
  *  line more than a few words longer than it was. Anything else: that shot as written. */
-export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: unknown): { scenes: T[]; problems: string[]; changed: number } {
+export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: unknown, cast: ReadonlyArray<string> = []): { scenes: T[]; problems: string[]; changed: number } {
+  const quiet = tooQuiet(scenes);
+  // (who may be given a line in a silent shot: one of the cast, by the word the cast list uses — the first word of its entry)
+  const castName = (w: unknown): string => { const k = String(w ?? "").trim().toLowerCase(); const hit = cast.map((c) => String(c).split(/[,:(—–]/)[0].trim()).find((c) => c && (c.toLowerCase() === k || c.toLowerCase().split(/\s+/)[0] === k)); return hit ? hit.toUpperCase() : ""; };
   const a = (answer && typeof answer === "object" ? answer : {}) as { problems?: unknown; shots?: unknown };
   const problems = Array.isArray(a.problems) ? a.problems.map((p) => String(p).replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 12) : [];
   const shots = Array.isArray(a.shots) ? a.shots : [];
   if (shots.length !== scenes.length) return { scenes: [...scenes], problems, changed: 0 };
   let changed = 0;
   const out = scenes.map((s, i) => {
-    const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { line?: unknown; visual?: unknown };
+    const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { speaker?: unknown; line?: unknown; visual?: unknown };
     const m = LABEL.exec(String(s.caption || ""));
     const line = String(sh.line ?? "").replace(/^\s*[^:]{1,40}:\s*/, (x) => (m && x.trim().toLowerCase().startsWith(m[1].trim().toLowerCase()) ? "" : x)).replace(/\s+/g, " ").trim();
     const visual = String(sh.visual ?? "").replace(/\s+/g, " ").trim();
     let next: T = s;
     if (m && line && wordsIn(line) <= wordsIn(m[2]) + 4 && line !== m[2].trim()) next = { ...next, caption: `${m[1].trim()}: ${line}` };
+    // (a silent shot is given its line only in a film that came back almost all silent — and only by one of the cast)
+    else if (!m && quiet && line && wordsIn(line) <= 25 && castName(sh.speaker)) next = { ...next, caption: `${castName(sh.speaker)}: ${line}` };
     if (visual && visual.length <= 400 && visual !== String(s.visual || "").trim()) next = { ...next, visual };
     if (next !== s) changed++;
     return next;

@@ -37,7 +37,7 @@ test("a rewrite is taken only where it keeps the shape: same count, same speaker
 test("the engine runs the pass on lean films only, and any trouble leaves the script as written", () => {
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes("if (freeLines && list.length) {"));
-  assert.ok(src.includes("const took = takeHeadWriter(list, JSON.parse(raw));"));
+  assert.ok(src.includes("const took = takeHeadWriter(list, JSON.parse(raw), (cast || []).map(String));"));
   assert.ok(src.includes("} catch (e) { console.error(`[film] head writer pass skipped:"));
 });
 
@@ -70,4 +70,23 @@ test("the cold read (\"Three Car Lengths\": not understandable without the promp
   assert.ok(headWriterAsk({ idea: "i", genre: "Comedy", cast: [], scenes: SCRIPT }).includes("IS SAID OUTRIGHT in the first two lines"));
   const engine = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   assert.ok(engine.includes("coldReadAsk({ genre: genreName, scenes: list })") && engine.includes("coldRead: note"));
+});
+
+test("a talking film that came back all silent (\"Two Men Lifting\"): the head writer gives the silent shots lines, spoken by the cast only", () => {
+  const silent = [{ visual: "Mei reads the sheet." }, { visual: "Omar lifts a panel." }, { visual: "The panel falls." }, { caption: "OMAR: Ow.", visual: "Omar rubs his foot." }];
+  assert.ok(headWriterAsk({ idea: "i", genre: "Comedy", cast: ["MEI", "OMAR"], scenes: silent }).includes("THIS SCRIPT IS ALMOST ALL SILENT"));
+  const took = takeHeadWriter(silent, { problems: [], shots: [
+    { speaker: "Mei", line: "Step one: a sad man near some wood.", visual: "Mei reads the sheet." },
+    { speaker: "THE LANDLORD", line: "Who are you?", visual: "Omar lifts a panel." },
+    { speaker: "", line: "", visual: "The panel falls." },
+    { speaker: "OMAR", line: "Ow. Ow ow.", visual: "Omar rubs his foot." },
+  ] }, ["MEI, a woman in her thirties", "OMAR"]);
+  assert.equal(took.scenes[0].caption, "MEI: Step one: a sad man near some wood.");
+  assert.equal(took.scenes[1].caption, undefined, "nobody outside the cast is given a line");
+  assert.equal(took.scenes[2].caption, undefined);
+  assert.equal(took.scenes[3].caption, "OMAR: Ow. Ow ow.");
+  // a film that already talks: a silent shot stays silent
+  const talky = [{ caption: "MEI: Hi.", visual: "a" }, { caption: "OMAR: Hey.", visual: "b" }, { visual: "c" }];
+  const kept = takeHeadWriter(talky, { problems: [], shots: [{ speaker: "MEI", line: "Hi.", visual: "a" }, { speaker: "OMAR", line: "Hey.", visual: "b" }, { speaker: "MEI", line: "Words.", visual: "c" }] }, ["MEI", "OMAR"]);
+  assert.equal(kept.scenes[2].caption, undefined);
 });

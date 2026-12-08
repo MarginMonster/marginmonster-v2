@@ -102,6 +102,6 @@ export function sketchBrief(idea: string, chosen: { pitch: Pitch; sharpen: strin
     `THE SKETCH TO WRITE (the writers' room chose this — the film IS this sketch, beat for beat):`,
     pitchText(p),
     chosen.sharpen ? `   SHARPEN: ${chosen.sharpen.slice(0, 120)}` : "",
-    `Shots in that order: opener first, a shot per beat, then the punchline — said clearly, a reaction after it — then the button. Keep the punchline's words.`,
+    `These are SPOKEN: the opener, the beats, the punchline and the button become the characters' LINES (CAPTION "NAME: words") — a comedy is talk; only a pure physical gag is silent. Shots in that order: opener first, a shot per beat, then the punchline — said clearly, a reaction after it — then the button. Keep the punchline's words.`,
   ].filter((l) => l !== "").join("\n");
 }
