@@ -622,7 +622,19 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       //  the speaker ALONE: "VALENTINA, alone at the bed, says to JAMAL" before he came in — the test review, 2026-12-06)
       const hereOther = namedPeople.find((p) => nameToken(p.name) !== speakerTok);
       const alone = /\balone\b/i.test(String(s.visual || ""));
-      const listenerP = hereOther || (others.length && !alone ? others[0] : undefined);
+      // (A LINE IS SAID TO WHOEVER THE SPEAKER IS TALKING WITH — the nearest OTHER speaker in this call, before it, else after.
+      //  "The Italian Earpiece", 2026-12-07: Mei only fed lines through an earpiece from outside, but the shots' words named her,
+      //  so the client's punchline "I loved your grandmother" was said to Mei, over Mei's shoulder — she appeared in a room she
+      //  wasn't in. A conversation partner is someone who speaks here; someone only mentioned isn't the one being talked to.)
+      const partnerTok = (() => {
+        for (let b = k - 1; b >= 0; b--) for (const t of [...turnsAt[b]].reverse()) { const n = nameToken(t.speaker); if (n && n !== speakerTok) return n; }
+        for (let a = k + 1; a < turnsAt.length; a++) for (const t of turnsAt[a]) { const n = nameToken(t.speaker); if (n && n !== speakerTok) return n; }
+        return "";
+      })();
+      const partner = speakerTok && partnerTok && !alone ? elements.find((p) => nameToken(p.name) === partnerTok) : undefined;
+      // (the shot's own words still choose when the one they name SPEAKS in this call — "hands Hana a cup, says…")
+      const speaksHere = (p?: LeanPerson) => !!p && turnsAt.some((ts) => ts.some((t) => nameToken(t.speaker) === nameToken(p.name)));
+      const listenerP = (speaksHere(hereOther) ? hereOther : partner || hereOther) || (others.length && !alone ? others[0] : undefined);
       const listener = listenerP ? tag(listenerP.name) : "";
       listenersAt[k] = listenerP;
       // (over the shoulder only with THIS shot's listener to look past — else a close-up)

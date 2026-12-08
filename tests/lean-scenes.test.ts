@@ -205,13 +205,34 @@ test("who is where: the wide names whom its shot names — and, when the board's
   assert.match(quiet[0].shots[0].prompt, /Wide shot of an open-plan office on a Monday morning, @Element\d and @Element\d in frame\. Rain runs down the window\./);
 });
 
+test("a line is said to the one the speaker TALKS WITH — not to someone only mentioned (\"The Italian Earpiece\": Mei was outside)", () => {
+  const where = "a glass-walled meeting room";
+  const scenes = [
+    { visual: "Mei hands Omar an earpiece by the door.", caption: "MEI: I feed you Italian, you say it back.", where: "an office corridor" },
+    { visual: "Rossato sits across the table from Omar.", caption: "ROSSATO: Sono felice di essere qui.", where },
+    { visual: "Omar leans toward the earpiece, repeating Mei's words badly.", caption: "OMAR: Felpa. Il pane.", where },
+    { visual: "Rossato smiles, Mei's voice still crackling in the earpiece.", caption: "ROSSATO: I know. I'm from Croydon.", where },
+  ];
+  const people = [{ name: "OMAR", id: "omar" }, { name: "MEI", id: "mei" }, { name: "ROSSATO", id: "rosa" }];
+  const calls = leanCalls({ scenes, people, genre: "comedy" });
+  assert.equal(calls.length, 2);
+  const call = calls[1];
+  const shots = call.shots;
+  const tagOf = (n: string) => `@Element${call.elements.findIndex((e) => e.name === n) + 1}`;
+  // Omar's line is said to the client he is talking with, not to Mei in his ear
+  assert.ok(shots[1].prompt.includes(`says to ${tagOf("ROSSATO")}`), shots[1].prompt);
+  // the punchline is said to Omar — and the last face is his
+  assert.ok(shots[2].prompt.includes(`says to ${tagOf("OMAR")}`), shots[2].prompt);
+  if (call.elements.some((e) => e.name === "MEI")) assert.ok(!shots.some((s) => s.prompt.includes(`${tagOf("MEI")}'s shoulder`) || s.prompt.includes(`Close-up of ${tagOf("MEI")}`)), "Mei, gone, is never filmed");
+});
+
 test("a person the story invented speaks by name — no element, no voice — and is never one of the elements", () => {
   const calls = leanCalls({ scenes: ROMANCE, people: COUPLE, genre: "romance" });
   everyCall(calls);
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].elements.map((e) => e.name), ["HANA", "ANDRES"]);
   assert.deepEqual(calls[0].voiced, ["HANA", "ANDRES"]);
-  assert.ok(calls[0].shots[2].prompt.includes(`ROSALIND, amused, says to @Element1: "You two can drip inside, I've got tea on."`), calls[0].shots[2].prompt);
+  assert.ok(calls[0].shots[2].prompt.includes(`ROSALIND, amused, says to @Element2: "You two can drip inside, I've got tea on."`), calls[0].shots[2].prompt);
   // (its whole action does not fit beside the full lead: the genre's look goes first, the realism words stay — shotWords)
   assert.ok(calls[0].shots[0].prompt.startsWith(`${LEAN_REALISM} ${PLACE_REF} Wide shot of a narrow bookshop doorway in heavy rain. @Element1 shakes the rain off her umbrella in the bookshop doorway as @Element2 steps in beside her.`), calls[0].shots[0].prompt);
   // (a short opening keeps the look: the romance's own)
@@ -618,8 +639,8 @@ test("listener per shot: the other person THIS shot names wins; else the call's 
   // "alone": to nobody
   assert.match(c.shots[3].prompt, /@Element2 says: "Nobody listens\."$/);
   assert.ok(!/ says to /.test(c.shots[3].prompt));
-  // the call's other person for the speaker is the first who is not them (RAJ → MEI)
-  assert.match(c.shots[4].prompt, /@Element3 says to @Element1: "Fine by me\."$/);
+  // nobody named: RAJ answers the last one who spoke (OMAR) — the one he is talking with
+  assert.match(c.shots[4].prompt, /@Element3 says to @Element2: "Fine by me\."$/);
   // the twelfth film: VALENTINA, alone at the bed, says her line to nobody
   const room = leanCalls({ scenes: TWELFTH, people: NURSES, genre: "horror" })[2].shots[0].prompt;
   assert.match(room, /@Element1, unsettled, fighting panic, no smile, says \(shaky, trying to stay calm\): "The bed's empty/);
