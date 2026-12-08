@@ -80,7 +80,10 @@ async function roomForAnother(): Promise<boolean> {
   try {
     const { memoryNow } = await import("./memwatch.server");
     const m = memoryNow();
-    return (m.usedMb ?? m.nodeMb) < SLOT_MEM_CEILING_MB;
+    // (the ceiling follows the server's own limit — 55% of it: 2 GB → ~1,130 MB, 4 GB after an upgrade → ~2,250 MB —
+    //  unless RENDER_SLOT_MEM_MB says otherwise)
+    const ceiling = process.env.RENDER_SLOT_MEM_MB ? SLOT_MEM_CEILING_MB : m.limitMb ? Math.round(m.limitMb * 0.55) : SLOT_MEM_CEILING_MB;
+    return (m.usedMb ?? m.nodeMb) < ceiling;
   } catch { return false; }
 }
 // When each member last had a job START in each lane — members take turns
