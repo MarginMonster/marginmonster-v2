@@ -76,7 +76,9 @@ export const SHOT_MAX_SECONDS = 8;
  *  (film-length.ts → SHOT_SECONDS.acted, 5.8 s); a lean shot runs as long as its line — measured 4.2–4.8 s on the first four
  *  lean films. So a lean film's WRITER is asked for leanShotCount shots (52 s asked → 12, not 9), and the engine stretches
  *  the shots to the length asked when they still add up short (stretchToLength). */
-export const LEAN_SHOT_SECONDS = 4.5;
+// (3.5, was 4.5 — a shot is now its line and a breath, not a line and a second plus padding: "Hit It Again", 2026-12-07.
+//  So the writer is asked for more lines to fill the length asked — talk, not dead air.)
+export const LEAN_SHOT_SECONDS = 3.5;
 export const OLD_SHOT_SECONDS = 5.8;
 /** The shots a lean film's writer is asked for, for the page's count of `asked` shots at the old pace. */
 export const leanShotCount = (asked: number): number => Math.max(1, Math.round((Math.max(0, Number(asked) || 0) * OLD_SHOT_SECONDS) / LEAN_SHOT_SECONDS));
@@ -84,19 +86,24 @@ export const leanShotCount = (asked: number): number => Math.max(1, Math.round((
 export const leanTargetSeconds = (shots: number): number => Math.round(Math.max(0, shots) * LEAN_SHOT_SECONDS);
 /** Shot lengths stretched EVENLY toward `target` when they add up short (by more than 5 %): inserts keep theirs, none past
  *  SHOT_MAX_SECONDS, whole seconds. Never shortened; no target: as they were. */
+/** (no shot is stretched more than this past its own length — the padding was dead air: "Hit It Again", 2026-12-07. A film
+ *  still short of the length asked runs a little short; the writer is asked for enough lines to fill it.) */
+export const STRETCH_MAX_ADD_SECONDS = 1;
 export function stretchToLength(secs: ReadonlyArray<number>, insert: ReadonlyArray<boolean>, target?: number): number[] {
   const out = secs.map((s) => Math.max(0, Number(s) || 0));
+  const own = [...out];
+  const cap = (i: number) => Math.min(SHOT_MAX_SECONDS, own[i] + STRETCH_MAX_ADD_SECONDS);
   const total = out.reduce((a, b) => a + b, 0);
   if (!(Number(target) > 0) || total >= Number(target) * 0.95) return out;
   for (let round = 0; round < 6; round++) {
     const now = out.reduce((a, b) => a + b, 0);
     const short = Number(target) - now;
-    const open = out.map((s, i) => (!insert[i] && s < SHOT_MAX_SECONDS ? i : -1)).filter((i) => i >= 0);
+    const open = out.map((s, i) => (!insert[i] && s < cap(i) ? i : -1)).filter((i) => i >= 0);
     if (short < 1 || !open.length) break;
     const each = short / open.length;
-    for (const i of open) out[i] = Math.min(SHOT_MAX_SECONDS, out[i] + each);
+    for (const i of open) out[i] = Math.min(cap(i), out[i] + each);
   }
-  return out.map((s, i) => (insert[i] ? s : Math.min(SHOT_MAX_SECONDS, Math.round(s))));
+  return out.map((s, i) => (insert[i] ? s : Math.min(cap(i), Math.round(s))));
 }
 
 /** The silent reaction close-up after a film's last spoken line (leanCalls — the last line lands on a face). */
@@ -285,10 +292,15 @@ export function turnsOf(caption: string | null | undefined): LeanTurn[] {
 }
 const wordsIn = (s: string): number => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 /** A shot's length: a spoken one ≈ its words at 2.6 a second and one second more, 2–8; a silent one or an insert, 3. */
+// (A BREATH, NOT A SECOND — the owner, of "Hit It Again", 2026-12-07: "It just doesn't feel very natural". Measured: the
+//  speech ran at 2.5 words a second as planned, but every shot had a full second more, rounded UP, and was then stretched to
+//  the length asked — 13 of its 35 seconds nobody spoke; each line waited 1–2 s after the cut and 1.5 s sat between lines.
+//  Now a shot is its line and a breath, rounded up to the whole second Kling takes.)
+export const LINE_BREATH_SECONDS = 0.3;
 export function shotSeconds(turns: ReadonlyArray<LeanTurn>): number {
   if (!turns.length) return SILENT_SECONDS;
   const words = turns.reduce((n, t) => n + wordsIn(t.line), 0);
-  return Math.max(SHOT_MIN_SECONDS, Math.min(SHOT_MAX_SECONDS, Math.round(words / WORDS_PER_SECOND + 1)));
+  return Math.max(SHOT_MIN_SECONDS, Math.min(SHOT_MAX_SECONDS, Math.ceil(words / WORDS_PER_SECOND + LINE_BREATH_SECONDS)));
 }
 
 /** A wordless shot's or an insert's length: the writer's own `secs` when it gave one (a one-second glance, a held beat),

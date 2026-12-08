@@ -557,8 +557,9 @@ test("8. the film's last line lands on a face: a silent 2 s close-up of the one 
   // (said by OMAR — @Element2 — so MEI, @Element1, reacts)
   assert.equal(r.prompt, "In @Image1. Close-up of @Element1, taking in what was just said, reacting without a word. Nobody speaks.");
   // ("Morning." is one word: 1 s)
-  assert.equal(c.seconds, 1 + 4 + 2);
-  assert.deepEqual(c.multiPrompt.map((s) => s.duration), [1, 4, 2]);
+  // ("You opened with a pun about pasta.": 7 words — its line and a breath, 3 s)
+  assert.equal(c.seconds, 1 + 3 + 2);
+  assert.deepEqual(c.multiPrompt.map((s) => s.duration), [1, 3, 2]);
   assert.equal(c.multiPrompt[2].prompt, r.prompt);
   // horror: none
   assert.equal(leanCalls({ scenes: scene, people: OFFICE, genre: "horror" })[0].shots.length, 2);
@@ -579,9 +580,9 @@ test("8. the film's last line lands on a face: a silent 2 s close-up of the one 
   assert.equal(cap.seconds, 29);
   assert.equal(cap.shots.length, 4);
   assert.ok(cap.shots.every((s) => s.kind === "spoken"));
-  // …while 28 seconds has room for it
+  // …while 27 seconds has room for it (a 7-word line: its line and a breath, 3 s)
   const [room] = leanCalls({ scenes: full.map((s, i) => (i === 3 ? { ...s, caption: "OMAR: one two three four five six seven." } : s)), people: OFFICE, genre: "comedy" });
-  assert.deepEqual([room.seconds, room.shots.length], [30, 5]);
+  assert.deepEqual([room.seconds, room.shots.length], [29, 5]);
 });
 
 /* ---- the coordinator's second pass (2026-12-06): what goes first when a first shot is too long; the listener is the shot's ---- */
@@ -679,9 +680,9 @@ import { LEAN_SHOT_SECONDS, OLD_SHOT_SECONDS, leanShotCount, leanTargetSeconds, 
 
 test("seconds, not shots: 52 s asked is 12 lean shots (not 9), and held to ~52 s", () => {
   assert.equal(OLD_SHOT_SECONDS, 5.8);
-  assert.equal(LEAN_SHOT_SECONDS, 4.5);
-  assert.equal(leanShotCount(9), 12);
-  assert.equal(leanTargetSeconds(12), 54);
+  assert.equal(LEAN_SHOT_SECONDS, 3.5);
+  assert.equal(leanShotCount(9), 15);
+  assert.equal(leanTargetSeconds(15), 53);
   assert.equal(leanShotCount(0), 1);
 });
 
@@ -692,7 +693,9 @@ test("stretchToLength: short films stretched evenly to the seconds asked — nev
   assert.equal(out[1], 2, "an insert keeps its length");
   assert.ok(out.every((s) => s <= 8));
   const total = out.reduce((a, b) => a + b, 0);
-  assert.ok(Math.abs(total - 24) <= 2, `${total} ≈ 24`);
+  // (a second a shot at most — the rest of the length is the writer's to fill with lines, not dead air)
+  assert.deepEqual(out, [4, 2, 5, 4, 3]);
+  assert.equal(total, 18);
   assert.deepEqual(stretchToLength(secs, ins, 10), secs, "never shortened");
   assert.deepEqual(stretchToLength(secs, ins, undefined), secs, "no seconds asked: as written");
   // every shot already at 8: the most the model gives — no further
@@ -710,14 +713,14 @@ test("a wordless shot is as long as the writer says — 1 second for a glance, s
   assert.deepEqual(c.shots.slice(1, 3).map((s) => s.seconds), [1, 4]);
 });
 
-test("the engine holds a film to the seconds asked: a script of short lines comes out the length asked", () => {
+test("a film short of the seconds asked is stretched at most a second a shot — never padded with dead air (\"Hit It Again\": not natural)", () => {
   const where = "a kitchen";
   const scenes: LeanScriptShot[] = Array.from({ length: 12 }, (_, i) => ({ visual: i % 2 ? "Mei looks up." : "Omar shrugs.", caption: i % 2 ? "MEI: Seriously?" : "OMAR: Yeah.", where }));
   const short = leanCalls({ scenes, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "drama" });
   const held = leanCalls({ scenes, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "drama", targetSeconds: 52 });
   const sum = (cs: typeof short) => cs.reduce((n, c) => n + c.seconds, 0);
   assert.ok(sum(short) < 40, `as written: ${sum(short)} s`);
-  assert.ok(sum(held) >= 50 && sum(held) <= 56, `held to the seconds asked: ${sum(held)} s`);
+  assert.ok(sum(held) > sum(short) && sum(held) <= sum(short) + 12, `stretched a second a shot at most: ${sum(short)} → ${sum(held)} s`);
   assert.ok(held.every((c) => c.seconds <= 30));
 });
 

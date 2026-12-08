@@ -98,7 +98,7 @@ export const STAGING_FIELD = "• STAGING — where the people of this shot are,
  *  seconds (the treatment's `targetSeconds` → stretchToLength). */
 export function secondsBudget(seconds: number): string {
   const s = Math.max(1, Math.round(Number(seconds) || 0));
-  return `THE LENGTH IS ${s} SECONDS — the film is metered in seconds, not shots. The video model gives each shot about as long as its line takes to say (about 2.6 words a second) plus one second, and never more than 8 seconds to any shot. A wordless shot is as long as the moment needs — 1 second for a glance or a cut-in, several for a held beat — given in its SECS. Plan the scenes and shots so they ADD UP to about ${s} seconds — the story comes full circle inside them, never short of them and never past them.`;
+  return `THE LENGTH IS ${s} SECONDS — the film is metered in seconds, not shots. The video model gives each shot about as long as its line takes to say (about 2.6 words a second) and a breath — no more: the time is filled with TALK, never with pauses — and never more than 8 seconds to any shot. Real people answer fast and overlap their thoughts; a reply comes the moment the last line ends. A wordless shot is as long as the moment needs — 1 second for a glance or a cut-in, several for a held beat — given in its SECS. Plan the scenes and shots so they ADD UP to about ${s} seconds — the story comes full circle inside them, never short of them and never past them.`;
 }
 
 /** WHO THE WRITER IS (2026-12-06 — the owner: "writer needs to believe its an artistic director genius"). The first words of
