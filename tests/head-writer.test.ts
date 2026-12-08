@@ -95,3 +95,10 @@ test("what a line points at is in its shot (\"Level Four, Probably\": \"that's a
   const ask = headWriterAsk({ idea: "i", genre: "Comedy", cast: ["MEI", "OMAR"], scenes: [{ caption: "MEI: Omar, that's a motorbike.", visual: "Omar touches a silver car." }] });
   assert.ok(ask.includes("WHAT A LINE POINTS AT IS IN ITS SHOT") && ask.includes("puts the speaker and the one they talk to AT that thing"));
 });
+
+test("drama notes (\"Half of Nothing Left\"): one full-swing moment set up early; a thing the story turns on named concretely, in focus", () => {
+  const drama = headWriterAsk({ idea: "i", genre: "Drama", cast: ["RAJ", "DESMOND"], scenes: [{ caption: "RAJ: Take it.", visual: "Raj hands over the money." }] });
+  assert.ok(drama.includes("ONE FULL-SWING MOMENT") && drama.includes("made clear early"));
+  assert.ok(drama.includes("NAMED CONCRETELY") && drama.includes("never \"the money\""));
+  assert.ok(!headWriterAsk({ idea: "i", genre: "Comedy", cast: [], scenes: [] }).includes("ONE FULL-SWING MOMENT"), "comedy keeps its own rule");
+});
