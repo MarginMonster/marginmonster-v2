@@ -267,7 +267,7 @@ test("asking for a board: this shop's base, the allowance, a newer board stops t
 test("its own lane, the app's art waits for it, the database knows the kind", () => {
   const lanes = read("app/lib/job-lanes.ts");
   assert.ok(lanes.includes("export const SEED_TYPES: readonly string[] = [\"DRAW_FILM_SEEDS\"];"));
-  assert.ok(q.includes("seeds: { until: 0, token: 0 },") && q.includes("desk: new Map(), seeds: new Map() };") && q.includes("seeds: now < slots.seeds.until"));
+  assert.ok(q.includes('seeds: slotsOf("seeds") };') && q.includes("desk: new Map(), seeds: new Map() };") && q.includes('seeds: held("seeds")'));
   assert.ok(!lanes.slice(lanes.indexOf("export const PICTURE_TYPES"), lanes.indexOf("\n", lanes.indexOf("export const PICTURE_TYPES"))).includes("DRAW_FILM_SEEDS"), "never in the picture lane (critique 5d)");
   assert.ok(read("app/lib/art-throttle.server.ts").includes("\"FORGE_COMPANION\", \"DRAW_FILM_SEEDS\"]"), "critique 21");
   const schema = read("prisma/schema.prisma");

@@ -1543,7 +1543,7 @@ export const FILM_HOUSE_CSS = `
 .fh .fh-vs{flex:none;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--fh-red);}
 @media(hover:hover){.fh .fh-chip:hover{background:rgba(244,241,230,.1);}}
 @media(min-width:1024px){.fh .fh-castrow{margin-inline-end:-30px;padding-inline-end:30px;}.fh .fh-chip{min-height:40px;}.fh .fh-chip-pic{width:30px;height:30px;}}
-/* (a phone: the row WRAPS — "vs · Pick a monster" drops to a line of its own, whole; it never runs off the screen) */
+/* (a phone: the row WRAPS — "vs · Monster: we pick" drops to a line of its own, whole; it never runs off the screen) */
 @media(max-width:599px){.fh .fh-castrow{flex-wrap:wrap;overflow:visible;margin-inline-end:0;padding-inline-end:2px;row-gap:8px;}}
 .fh .fh-sec>.fh-tray{margin-top:8px;}
 

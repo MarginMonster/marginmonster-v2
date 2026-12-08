@@ -109,7 +109,7 @@ test("the writer is told where it STOPPED — fenced, apart from the recap — a
   //  "THE OPENING — open with the aftermath, then go back …", said after this one)
   assert.ok(w.includes("• HOW IT OPENS — decide it from the last moment: if the last episode ended UNRESOLVED (a threat present or coming, a question just raised, somebody in danger, a door just opened), this episode OPENS RIGHT THERE — the same place, the same people, moments later — and its FIRST scene says so in its own words. If it ended resolved, this episode starts later, on an event of its own. WHAT HAPPENS IN THIS EPISODE, when it is given below, comes first. Any later line about how the story opens may shape its first sentence — never where or when this episode opens.\n"));
   // …the label it names is the one the writer's prompt really gives the idea, and the line it outranks is real
-  assert.ok(read("app", "lib", "film-engine.server.ts").includes('`${series ? "WHAT HAPPENS IN THIS EPISODE" : "THEME / what it\'s about"}: "${topic.slice(0, IDEA_MAX)}".'));
+  assert.ok(read("app", "lib", "film-engine.server.ts").includes('`${series ? "WHAT HAPPENS IN THIS EPISODE" : "THEME / what it\'s about"}: "${topic.slice(0, ideaMax)}".'));
   assert.ok(read("app", "lib", "story-variety.ts").includes("lines.push(`• THE OPENING — ${f.hook}."));
   assert.ok(read("app", "lib", "film-engine.server.ts").indexOf("(series ? seriesWriterBrief(series) : \"\") +") < read("app", "lib", "film-engine.server.ts").indexOf("    freshLine +\n"), "the opening line comes after the series brief");
   // either way: never retold, never a scene repeated, every name kept, its own title

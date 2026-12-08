@@ -273,7 +273,7 @@ test("the fallback is in the one place every unwritten film comes through, and t
   // (…and never the name of a character the maker picked — review of S16a)
   assert.ok(fn.includes("const typedIdea = scrubFranchise((opts.topic || \"\").trim(), keepNames);"));
   assert.ok(fn.includes("const nudged = series ? null : nudgeFor(tmpl.key, typedIdea, Math.floor(Math.random() * 0x7fffffff), { acted: !!tmpl.dialogue && !narrated });"));
-  assert.ok(fn.includes("const topic = nudged ? nudged.topic : typedIdea;"));
+  assert.ok(fn.includes("let topic = nudged ? nudged.topic : typedIdea;"));
   assert.ok(fn.indexOf("const series = ") < fn.indexOf("const nudged = ") && fn.indexOf("const picked = ") < fn.indexOf("const nudged = "));
   // said right after the theme, before the rule that holds a story to its idea
   // (only the chosen PEOPLE make the cast the starter's people: a horror's chosen creature is its THREAT — told,

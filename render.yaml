@@ -2,9 +2,10 @@ services:
   - type: web
     name: marginmonster
     runtime: docker
-    # standard (2GB) — starter's 512MB OOM'd during in-process video assembly;
-    # keep this in sync with the instance type set in the Render dashboard.
-    plan: standard
+    # pro (2 CPU / 4 GB, $85) since 2026-12-07 — films now render side by side (job-lanes.ts → RENDER_SLOTS);
+    # standard (2GB) before that; starter's 512MB OOM'd during in-process video assembly.
+    # keep this in sync with the compute plan set in the Render dashboard.
+    plan: pro
     dockerfilePath: ./Dockerfile
     healthCheckPath: /
     # Local render cache for videos/photos. This disk is now a FAST CACHE, not
