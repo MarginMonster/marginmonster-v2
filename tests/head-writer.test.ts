@@ -90,3 +90,8 @@ test("a talking film that came back all silent (\"Two Men Lifting\"): the head w
   const kept = takeHeadWriter(talky, { problems: [], shots: [{ speaker: "MEI", line: "Hi.", visual: "a" }, { speaker: "OMAR", line: "Hey.", visual: "b" }, { speaker: "MEI", line: "Words.", visual: "c" }] }, ["MEI", "OMAR"]);
   assert.equal(kept.scenes[2].caption, undefined);
 });
+
+test("what a line points at is in its shot (\"Level Four, Probably\": \"that's a motorbike\" while he stood at a car — muddy to watch)", () => {
+  const ask = headWriterAsk({ idea: "i", genre: "Comedy", cast: ["MEI", "OMAR"], scenes: [{ caption: "MEI: Omar, that's a motorbike.", visual: "Omar touches a silver car." }] });
+  assert.ok(ask.includes("WHAT A LINE POINTS AT IS IN ITS SHOT") && ask.includes("puts the speaker and the one they talk to AT that thing"));
+});
