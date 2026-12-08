@@ -47,7 +47,11 @@ async function bedFor(where: string, file: string): Promise<string> {
   // dipped to -48. Should that fail, the bed is used as the model made it.
   const { runFfmpeg } = await import("./ugc-ad-pipeline.server");
   const steady = `[0:a]aresample=48000,atrim=0:${AMBIENCE_SECONDS},asetpts=PTS-STARTPTS,asplit[a][b];[b]areverse[r];[a][r]amix=inputs=2:normalize=0,volume=-3dB[m];` +
-    `anoisesrc=d=${AMBIENCE_SECONDS}:c=pink:a=0.02:r=48000,lowpass=f=1800[n];[m][n]amix=inputs=2:normalize=0:duration=first,dynaudnorm=f=200:g=5:m=20:p=0.7`;
+    `anoisesrc=d=${AMBIENCE_SECONDS}:c=pink:a=0.02:r=48000,lowpass=f=1800[n];[m][n]amix=inputs=2:normalize=0:duration=first,dynaudnorm=f=200:g=5:m=20:p=0.7,` +
+    // (its first and last second and a half are quiet — the evening-out warming up, the reversed copy's ends — and the loop
+    //  laid those two quiet edges together: "Level Four, Probably" fell to -66 dB for its last 10 s. The steady middle is
+    //  kept and looped back to the full length, so every part of the bed is the steady part.)
+    `atrim=1.5:${AMBIENCE_SECONDS - 1.5},asetpts=PTS-STARTPTS,aloop=loop=1:size=${(AMBIENCE_SECONDS - 3) * 48000},atrim=0:${AMBIENCE_SECONDS},asetpts=PTS-STARTPTS`;
   const r = await runFfmpeg(["-y", "-hide_banner", "-i", raw, "-filter_complex", steady, file]);
   if (r.status !== 0 || !fs.existsSync(file)) fs.copyFileSync(raw, file);
   return file;
