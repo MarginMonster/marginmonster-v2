@@ -73,7 +73,7 @@ test("THE QUOTE IS THE CHARGE: the page asks filmQuote with what its form sends 
   assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"));
   // the switch is one reading of one variable, on both sides
   assert.ok(ui.includes("    filmPriced: filmPricedFrom(process.env.FILM_PRICED),"));
-  assert.ok(actionPart.includes("const filmPriced = filmPricedFrom(process.env.FILM_PRICED);"));
+  assert.ok(actionPart.includes("const filmPriced = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email);"));
   // and what Generate says is that cost (the button, the line under it, the Music Video's button and note)
   assert.ok(ui.includes('t("Generate {name} · {cost} Tokens", { name: t(heroTitle), cost })'));
   assert.ok(ui.includes('t("Render these scenes · {cost} Tokens", { cost })'));
