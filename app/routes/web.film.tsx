@@ -94,7 +94,7 @@ import { FILM_DRAFT_KEY, dropFilmDraft, filmDraftTitle, kidsHallFaces, packFilmD
 import { seedHash } from "../lib/film-seeds";
 import { FILM_HOUSE_CSS, FilmHouse } from "../components/film/HorrorHouse";
 // (…and THE HORROR HALL, V2's pieces — handed to the house only for an operator, behind HORROR_HALL_V2)
-import { HALL_V2 } from "../components/film/HorrorHallV2";
+import { HALL_V2, nameCase, v2CastLine } from "../components/film/HorrorHallV2";
 // THE GENRE HOUSES (film-houses.ts — the owner, 2026-12-06: "interactive hubs similar to horror for all of the themes …
 // with a 'special'"): Horror's house, stamped onto a genre room for an operator, its own scene, pieces and sheet
 import { genreHouseKeys, houseUp, sceneOf, type SpecialItem } from "../lib/film-houses";
@@ -3647,6 +3647,17 @@ export default function FilmStudio() {
    * unique to the themes with a 'special' similar to caught on film section in horror"). An operator's only: the room was
    * stamped a house in `rooms` (houseUp, d.genreHouses), and its special door is there only while d.genreSpecials. */
   const genreScene = house && room?.house ? sceneOf(room.key, d.genreSpecials) : undefined;
+  /* THE HORROR HALL, V2 (HorrorHallV2.tsx — an operator's, behind HORROR_HALL_V2) and its line under Start, in its own
+   * words (the owner, 2026-12-09, of "VALENTINA & JAMAL vs. a monster we pick"): "Valentina & Jamal and a monster" —
+   * names as they are written, "and" the monster, no "vs", no "we pick", no "we cast … for you" */
+  const hallV2On = !!d.horrorHallV2 && room?.key === "horror" && !genreScene;
+  const roomSummaryV2 = hallV2On && roomCasting && roomPicked ? [
+    v2CastLine(
+      { stars: hallFaces.map((r) => nameCase(r.name)), ...(roomCasting.monster ? { monster: pickedMonster ? nameCase(pickedMonster.name) : null } : {}) },
+      { open: t("Your cast"), and: (name) => t("and {name}", { name }), andOpen: t("and a monster") },
+    ),
+    t(roomPicked.name),
+  ].join(" · ") : undefined;
   /* ITS FAR DOOR, "STUCK FOR AN IDEA?" (dont-know.ts → wingIdeas; an operator's, behind DONT_KNOW): four ideas — the house's
    * own (never one of the studio's three), one of its special's, one from another house — each taken by the house's own
    * hands: an idea into the box, the rest to takeSpecial (a walk to the other house carries its idea in this page's box). */
@@ -5602,7 +5613,7 @@ export default function FilmStudio() {
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
-            v2={d.horrorHallV2 && room.key === "horror" && !genreScene ? HALL_V2 : null}
+            v2={d.horrorHallV2 && room.key === "horror" && !genreScene ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
