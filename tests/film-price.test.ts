@@ -203,3 +203,31 @@ test("tell it again: THE QUOTE IS THE CHARGE — the button and the action ask t
   // FILM_PRICED=off: the cap, as before
   assert.ok(arch.includes("freeCap > 0 && !filmPricedFrom(process.env.FILM_PRICED) && estimateFilmTokens(1) === 0"));
 });
+
+import { leanRunSeconds } from "../app/lib/lean-scenes.ts";
+
+test("a WRITTEN acted script is priced by what it really runs, not its shots at the old 5.8 s pace (first priced test, 2026-12-09: 120 → 205)", () => {
+  // the cake script from the first priced test: five short lines, 17 s asked
+  const cake = [
+    { caption: "MEI: That was my birthday cake. There is frosting on your face." },
+    { caption: "OMAR: That is a scar." },
+    { caption: "MEI: It is buttercream. It has a sprinkle in it." },
+    { caption: "OMAR: You have one too, by the way. Bigger." },
+    { caption: "MEI: Mine is a birthmark. Shaped like cake." },
+  ];
+  const run = leanRunSeconds(cake, 17, "comedy");
+  assert.ok(run >= 17 && run <= 24, `runs ${run} s`);
+  const q = filmQuote({ way: "acted", scenes: 5, runSeconds: run });
+  assert.equal(q.seconds, run);
+  assert.equal(q.tokens, tokensFor("acted", run));
+  assert.ok(q.tokens < 205, `${q.tokens} — never the old shots-at-5.8 s price`);
+  // without a written script, the slider's count as before
+  assert.equal(filmQuote({ way: "acted", scenes: 5 }).seconds, secondsFor("acted", 5));
+  // a told story ignores runSeconds
+  assert.equal(filmQuote({ way: "narrated", scenes: 5, runSeconds: 10 }).seconds, secondsFor("narrated", 5));
+  // the page and the action both pass it
+  const route = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "app", "routes", "web.film.tsx"), "utf8");
+  assert.ok(route.includes("...(!narrated && scriptRun ? { runSeconds: scriptRun } : {}),"));
+  assert.ok(route.includes("...(scriptRunNow ? { runSeconds: scriptRunNow } : {}),"));
+  console.log(`cake script: ${run} s → ${q.tokens} tokens`);
+});

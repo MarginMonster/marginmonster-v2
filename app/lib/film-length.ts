@@ -191,10 +191,18 @@ export const filmPricedFrom = (env: string | undefined | null): boolean => Strin
  *     at its rung's rate: acted 7, told with moving pictures 2.5, told over still pictures 1 (priceWay);
  *   · a MUSIC VIDEO — `mvSeconds`, the seconds it runs (its scenes × each scene's seconds), at the ACTED rate.
  *  Rounded UP to a five (tokensFor). `scenes` = shots of an acted film, scenes of a told one. */
-export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; per?: number; mvSeconds?: number }): { tokens: number; seconds: number; rung: PriceWay } {
+export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; per?: number; mvSeconds?: number; /** an acted film whose lean script is written: the seconds that script really runs (lean-scenes.ts → leanRunSeconds) */ runSeconds?: number }): { tokens: number; seconds: number; rung: PriceWay } {
   const mv = Number(o.mvSeconds);
   if (o.mvSeconds !== undefined && mv > 0) {
     const seconds = Math.round(mv);
+    return { tokens: tokensFor("acted", seconds), seconds, rung: "acted" };
+  }
+  // (A WRITTEN ACTED SCRIPT IS PRICED BY WHAT IT RUNS — 2026-12-09, the first priced test: the room said ≈120 tokens for
+  //  17 s, then the written script's five shots were counted at the old engine's 5.8 s a shot — "29 seconds of film: 205
+  //  tokens" — while the same page said "Runs about 18 s". A lean shot is its line and a breath.)
+  const run = Number(o.runSeconds);
+  if (o.way === "acted" && o.runSeconds !== undefined && run > 0) {
+    const seconds = Math.round(run);
     return { tokens: tokensFor("acted", seconds), seconds, rung: "acted" };
   }
   const rung = priceWay(o.way, o.still);

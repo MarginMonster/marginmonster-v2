@@ -21,7 +21,7 @@ import { db } from "../db.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { trialEngineOf } from "../lib/fal-video-body";
 import { freeLinesFor } from "../lib/natural-lines";
-import { OLD_SHOT_SECONDS, leanFiguresOf, leanShotCount, personName, stockForLook, turnsOf } from "../lib/lean-scenes";
+import { OLD_SHOT_SECONDS, leanFiguresOf, leanRunSeconds, leanShotCount, personName, stockForLook, turnsOf } from "../lib/lean-scenes";
 import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { ELEMENT_CAST_IDS } from "../lib/take-elements";
 /** The hall's recommended people stand still (the owner, 2026-12-07: auto-swapping "seems busy"); true brings the revolving back. */
@@ -1264,11 +1264,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const approvedRaw = ((form.get("approvedTreatment") as string) || "").trim();
     let approvedTreatment: string | undefined;
     let scenes = clampScenes(parseInt((form.get("filmScenes") as string) || "", 10) || tmpl.defaultScenes);
+    // (a written lean script's own run, for the price — filmQuote's runSeconds, the same figure the page quotes with)
+    let scriptRun: number | undefined;
     if (approvedRaw) {
       try {
-        const t = JSON.parse(approvedRaw) as { scenes?: unknown[] };
+        const t = JSON.parse(approvedRaw) as { scenes?: unknown[]; targetSeconds?: unknown };
         const n = Array.isArray(t.scenes) ? t.scenes.length : 0;
         if (n > 0) { approvedTreatment = approvedRaw; scenes = clampScenes(n); }
+        if (n > 0 && Number(t.targetSeconds) > 0) scriptRun = leanRunSeconds(t.scenes as Array<{ caption?: string; beat?: string; secs?: unknown }>, Number(t.targetSeconds), tmpl.key);
       } catch { /* malformed — fall back to the slider count + engine-written treatment */ }
     }
     // Per-scene APPROVED storyboard frames (Test Movie) — index-aligned with scenes;
@@ -1426,6 +1429,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       per: narrated ? NARRATOR_PACE[filmNarrator] : undefined,
       // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
       ...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),
+      ...(!narrated && scriptRun ? { runSeconds: scriptRun } : {}),
     });
     const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
     // EDIT STORY (story-edit.ts): a narrated story opened from a finished one and told again carries over
@@ -3143,6 +3147,9 @@ export default function FilmStudio() {
    * rung (told over stills when picked, or when this server's pictures cannot move), the narrator's pace; a sung film by
    * the seconds it runs (its scenes × each scene's seconds: a Music Video's pace, any other sung film's ten) at the acted
    * rate. FILM_PRICED=off (d.filmPriced false): free, as before — plan-config.ts's estimate, 0. */
+  // (a written lean script: priced by the seconds it really runs — the same leanRunSeconds the action prices with)
+  const priceScript = (seeds?.treatment || treatment) as unknown as { scenes?: Array<{ caption?: string; beat?: string; secs?: unknown }>; targetSeconds?: number } | undefined;
+  const scriptRunNow = !narrated && priceScript?.scenes?.length && Number(priceScript.targetSeconds) > 0 ? leanRunSeconds(priceScript.scenes, Number(priceScript.targetSeconds), tmpl?.key) : 0;
   const quoteNow = filmQuote({
     way: narrated ? "narrated" : "acted",
     still: narrated && (!d.storyMotion || pictures === "still"),
@@ -3150,6 +3157,7 @@ export default function FilmStudio() {
     per: narrated ? NARRATOR_PACE[narratorId] : undefined,
     // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
     ...(tmpl?.lipSyncSinger || tmpl?.sung ? { mvSeconds: mvSceneCount * (tmpl?.lipSyncSinger ? mvSceneSec : 10) } : {}),
+    ...(scriptRunNow ? { runSeconds: scriptRunNow } : {}),
   });
   const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);
   // …said under Generate, how it is reached: "35 seconds of film at 7 tokens a second: 245 Tokens" (with "you have N" beside it)

@@ -753,4 +753,20 @@ export const flashPrompt = (call: LeanCall): string => call.shots.map((s, k) => 
 
 /** What the calls cost at fal's 1080p price. */
 export const leanSeconds = (calls: ReadonlyArray<LeanCall>): number => calls.reduce((n, c) => n + c.seconds, 0);
+
+/** WHAT A WRITTEN LEAN SCRIPT RUNS, in seconds — for the PRICE (film-length.ts → filmQuote's runSeconds): each shot as the
+ *  engine times it (leanCalls: its line and a breath, a wordless shot its own seconds, a react shot capped), stretched
+ *  toward the length asked as the engine stretches it (stretchToLength), and the silent reaction close-up the engine adds
+ *  after a film's last spoken line (not in horror). Needs no cast: only the script's words. */
+export function leanRunSeconds(scenes: ReadonlyArray<{ caption?: string | null; beat?: string | null; secs?: unknown }>, targetSeconds?: number, genre?: string): number {
+  if (!scenes.length) return 0;
+  const shots = stretchToLength(
+    scenes.map((s) => { const t = s?.beat === "insert" ? [] : turnsOf(s?.caption); return t.length ? shotSeconds(t) : s?.beat === "react" ? Math.min(REACT_MAX_SECONDS, wordlessSeconds(s?.secs)) : wordlessSeconds(s?.secs); }),
+    scenes.map((s) => s?.beat === "insert" || s?.beat === "react"),
+    targetSeconds,
+  );
+  const last = scenes[scenes.length - 1];
+  const endsSpoken = last?.beat !== "insert" && turnsOf(last?.caption).length > 0;
+  return shots.reduce((a, b) => a + b, 0) + (endsSpoken && genre !== "horror" ? REACTION_SECONDS : 0);
+}
 export const leanCost = (calls: ReadonlyArray<LeanCall>, perSecond = LEAN_PER_SECOND): number => Math.round(leanSeconds(calls) * perSecond * 100) / 100;
