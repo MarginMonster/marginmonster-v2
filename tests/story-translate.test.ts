@@ -161,7 +161,8 @@ test("the Archive offers it on a narrated story only, under the free-film cap, a
   const a = read("app", "routes", "web.archive.tsx");
   assert.ok(a.includes("tellIn: a.type === \"VIDEO_AD\" ? tellChoices(a, assets, shop.contentLang) : null,"));
   assert.ok(a.includes("if (intent === \"tellAgain\") {"));
-  assert.ok(a.includes("if (Number.isFinite(freeCap) && freeCap > 0 && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {"), "the Movie Maker's own cap");
+  // (UPDATED 2026-12-09, the price on: the cap is read only with FILM_PRICED=off, as the Movie Maker's own)
+  assert.ok(a.includes("if (Number.isFinite(freeCap) && freeCap > 0 && !filmPricedFrom(process.env.FILM_PRICED) && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {"), "the Movie Maker's own cap");
   assert.ok(a.includes("const r = await tellStoryAgain({ shopId: shop.id, assetId: (form.get(\"assetId\") as string) || \"\", lang: (form.get(\"lang\") as string) || \"\" });"));
   assert.ok(a.includes("if (r.ok) return json({ told: r.langName });"));
   assert.ok(a.includes("<Ico n=\"globe\" /> {t(\"Another language\")}"));

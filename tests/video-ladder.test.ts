@@ -126,9 +126,11 @@ test("the choice is in the Length step, under the slider: two tiles, Still and M
 test("what the page promises follows the pick: the estimate (each tile's, the slider's, the card's), the render time, the line about moving pictures", () => {
   // a told story over stills is the still rung — and so is every told story where the server cannot move pictures
   assert.ok(film.includes('const lenStill = narrated && (!d.storyMotion || pictures === "still");'));
-  assert.ok(film.includes("const lenTokens = (n: number) => (cost > 0 ? estimateFilmTokens(n) : tokensFor(priceWay(lenWay, lenStill), lenSecs(n)));"));
+  // (UPDATED 2026-12-09, the price on: filmQuote — the function the action charges with — at the rung; the same number the
+  //  old "cost > 0 ? estimateFilmTokens : tokensFor(priceWay(…), lenSecs(…))" gave while films were free)
+  assert.ok(film.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer }).tokens;"));
   // each tile: the story at the length the slider shows, told that way (a length waiting on "Rewrite" included)
-  assert.ok(film.includes('const picTokens = (k: StoryPictures) => (cost > 0 ? estimateFilmTokens(lenPending ?? scenes) : tokensFor(priceWay(lenWay, k === "still"), lenSecs(lenPending ?? scenes)));'));
+  assert.ok(film.includes('const picTokens = (k: StoryPictures) => filmQuote({ way: lenWay, still: k === "still", scenes: lenPending ?? scenes, per: lenPer }).tokens;'));
   // the slider takes lenTokens, as it always did
   assert.ok(lengthPanel().includes("tokensOf={lenTokens}"));
   // the time: the slider's, and Generate's

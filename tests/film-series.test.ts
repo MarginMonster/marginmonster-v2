@@ -246,9 +246,12 @@ test("meta.series is written when the asset row is created — never by a later 
     assert.ok(src.includes("series: opts.series });"), `${f}: the writer gets the series`);
     assert.ok(src.includes("if (opts.series) treatment.title = episodeTitle(opts.series.title, opts.series.episode, treatment.title);"), `${f}: the episode's title`);
   }
-  // films are free today and stay so: the series changes nothing about what a film costs
+  // the series changes nothing about what a film costs (UPDATED 2026-12-09, the price on: the action charges filmQuote — its
+  // inputs are the film's telling, length and narrator, never the series — or, with FILM_PRICED=off, nothing)
   const page = read("app", "routes", "web.film.tsx");
-  assert.ok(page.includes("const cost = estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);"));
+  assert.ok(page.includes("const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);"));
+  const q = page.slice(page.indexOf("    const quote = filmQuote({"), page.indexOf("    const cost = filmPriced ? quote.tokens"));
+  assert.ok(q.length > 0 && !q.includes("series"));
 });
 
 test("the way in: a 'Next episode' row on the poster grid; the setup screen says which episode, with an ✕", () => {

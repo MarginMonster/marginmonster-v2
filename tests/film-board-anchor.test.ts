@@ -157,7 +157,8 @@ test("OFF (ACTED_ANCHOR_FACES=off): the board, its big view and the Generate for
   assert.ok(ui.includes("const sheetKeys = anchorOn ? placeKeys(treatment?.scenes, topic) : [];"));
   // the action adds nothing unless the switch is on and the film is made from a board
   assert.ok(action.includes('const seedsSkip = seedsFrom && (await import("../lib/acted-picture")).anchorFacesOn() ? seedsSkipOf(form.get("seedsSkip")) : [];'));
-  assert.ok(action.includes("        ...(seedsSkip.length ? { seedsSkip } : {}),\n        prePaid: true,"));
+  // (UPDATED 2026-12-09, the price on: the page's key for the press rides between them — tests/film-price.test.ts)
+  assert.ok(action.includes("        ...(seedsSkip.length ? { seedsSkip } : {}),\n        ...(filmNonce ? { filmNonce } : {}),\n        prePaid: true,"));
   // RUN the payload's tail as the action builds it: no list → the very keys, in the very order
   const tail = (seedsFrom: string, seedsSkip: string[]) => ({ section: "creator", contentType: "film", ...(seedsFrom ? { seedsFrom, boardPrint: "P" } : {}), ...(seedsSkip.length ? { seedsSkip } : {}), prePaid: true, chargedTokens: 0, chargedFromExtra: 0, initiator: "web" });
   assert.deepEqual(Object.keys(tail("job_TEST", [])), ["section", "contentType", "seedsFrom", "boardPrint", "prePaid", "chargedTokens", "chargedFromExtra", "initiator"]);

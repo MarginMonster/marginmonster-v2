@@ -24,7 +24,7 @@ import {
   PHASE1_ROOMS, ROOM_CAST_KEY, ROOM_SAMPLES, ROOM_SHAPES, cleanRoomCast, dealCast, filmRooms, lengthSaid, mergeRoomCast, packRoomCast, readRoomCast,
   roomOf, roomSamples, roomStarters, roomSurprise, roomTotal, tellingRate,
 } from "../app/lib/film-rooms.ts";
-import { lengthStops, priceWay, secondsFor, tokensFor } from "../app/lib/film-length.ts";
+import { filmQuote, lengthStops, priceWay, secondsFor, tokensFor } from "../app/lib/film-length.ts";
 import { filmClock } from "../app/lib/film-flow.ts";
 import { estimateFilmTokens } from "../app/lib/plan-config.ts";
 
@@ -73,8 +73,12 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
     }
   }
   // the owner's example, as the page stands today (films are free while they are finished — it is what it WOULD come to):
-  // a Horror film at the four shots its builder opens with is 23 seconds, ≈ 115 tokens
-  if (estimateFilmTokens(4) === 0) assert.deepEqual(roomTotal({ acted: true, shots: 4 }, estimateFilmTokens), { tokens: 115, seconds: 23, free: true });
+  // a Horror film at the four shots its builder opens with is 23 seconds, ≈ 165 tokens (UPDATED 2026-12-09: acted is 7 a
+  // second, was 5 → 115; with FILM_PRICED=off this is the estimate beside "free")
+  if (estimateFilmTokens(4) === 0) assert.deepEqual(roomTotal({ acted: true, shots: 4 }, estimateFilmTokens), { tokens: 165, seconds: 23, free: true });
+  // PRICED (2026-12-09): the page's charge is filmQuote at the telling — the very same figure, said as charged
+  const quoted = (n: number) => filmQuote({ way: "acted", scenes: n }).tokens;
+  assert.deepEqual(roomTotal({ acted: true, shots: 4 }, quoted), { tokens: 165, seconds: 23, free: false });
   // the day a price is set it is that price, said as charged
   assert.deepEqual(roomTotal({ acted: true, shots: 4 }, priced), { tokens: 175, seconds: 23, free: false });
   assert.equal(roomTotal({ acted: true, shots: 0 }, () => 0), null, "nothing to say → nothing said");
@@ -89,10 +93,12 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
   // THE PAGE: the one function that quotes and charges; the builder's own way of telling, length and narrator's pace; the
   // rung of the card that is picked — which is the rung Start opens the builder on
   assert.ok(ui.includes("const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === \"still\"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;"));
-  assert.ok(ui.includes("const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, estimateFilmTokens) : null;"));
+  // (UPDATED 2026-12-09, the price on: the charge is chargeFor(the telling) — filmQuote when FILM_PRICED, else plan-config's 0)
+  assert.ok(ui.includes("const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, chargeFor(roomTelling)) : null;"));
+  assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per }).tokens : estimateFilmTokens(n);"));
   assert.ok(ui.includes("const lenPer = narrated ? NARRATOR_PACE[narratorId] : undefined;"), "the pace is the Length step's own expression");
   assert.ok(ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");") && ui.includes("if (rung) setPictures(rung);"), "the builder's rung after Start is the card's");
-  assert.ok(ui.includes("const cost = estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"), "Generate's price is the same function at the same length");
+  assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"), "Generate's price is the same function at the same length");
   // …said through t(), the number as the slider writes it; no figure is written in the page or the view. ONE WORDING on
   // the screen: the slider's own key for the tokens ("≈ {n} tokens" — never a second way of saying "about"), and for a
   // short length the same words on Start and in the line read back above it
@@ -187,7 +193,7 @@ test("3 · length and shape are picked in the room — on the builder's own slid
   const stops = "stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes)";
   assert.ok(len.includes(`stops: ${stops},`) && ui.includes(`const lenStops = ${stops};`), "one expression, the Length step's");
   assert.ok(len.includes("value: scenes,") && len.includes("onChange: pickLen,") && len.includes("secondsOf: lenSecs,"));
-  assert.ok(len.includes("tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, estimateFilmTokens)?.tokens ?? 0,"), "the figure on Start, at every stop");
+  assert.ok(len.includes("tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, chargeFor(roomTelling))?.tokens ?? 0,"), "the figure on Start, at every stop");
   assert.ok(len.includes("minutesOf: (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" }),"));
   assert.ok(ui.includes("const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" });"), "…the Length step's, at the rung the card opens");
   assert.ok(len.includes("free: cost === 0,") && len.includes("disabled: writing || storyHasWork,"));

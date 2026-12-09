@@ -136,30 +136,31 @@ export function sceneSize(shots: number, o: { /** this scene, counted from 0 */ 
 }
 
 /* ---- THE PRICE ----
- * ESTIMATES, FOR THE OWNER TO SET. Films are free to make while they are being finished; the page shows this
- * estimate beside "free", so that the day a price goes on nobody is surprised by it.
+ * THE PRICE IS ON (2026-12-09 — the owner, of real film pricing: "Do it"). Until then films were free while they were
+ * finished and the page showed this figure beside "free"; now it is what a film is CHARGED, by filmQuote below — the one
+ * function the page quotes with and the action charges with. FILM_PRICED=off (filmPricedFrom) puts films back to free,
+ * with the free daily cap, at once.
  *
  * What a second of finished film costs us today, from the code's own engines and the providers' own pages:
- *  ACTED — the clip engine is paid by the second of TAKE, and a take is longer than what stays in the film: a
- *   typical line is rendered as a 7-second take (speech-meter.ts → clipSecondsFor) and about 5.8 s of it is kept.
- *   fal Kling 3 Omni pro, $0.14 a second with sound (film-dialogue.server.ts → KLING_HOST_LABEL): $0.98 a shot,
- *   $0.169 a film second. Each place's picture ($0.15 a draw on nano-banana-pro, redrawn now and then), the fresh
- *   seed a place gets every few shots, the looks at them, the listen that trims each take, the script: about a
- *   cent a second more. ≈ $0.18 a second.
+ *  ACTED — the engine is Kling 4 at 1080p (lean-scenes.ts → LEAN_PER_SECOND): fal's $0.235 a second of output, one
+ *   call per scene with the shots in it, so a second paid is a second of film. The writing, each place's picture and
+ *   the room sound: about a cent a second more. ≈ $0.245 a second. (It was Kling 3 Omni pro at $0.14 a second of TAKE —
+ *   ≈ $0.18 a film second — when 5 tokens a second was set; 5 × $0.0433 = $0.217 is BELOW Kling 4's cost.)
  *  NARRATED — every scene's picture moves: Seedance 1 Pro Fast at 1080p, $0.0486 a second, asked for in whole
  *   seconds (story-motion.ts): $0.051 a film second. A 2K picture a scene ($0.15, and one in three drawn twice)
  *   with the four looks at it: $0.026. The voice, the listen, the cast's portraits, the music bed: under half a
- *   cent. ≈ $0.08 a second. (While films are free that is ours to pay: a five-minute told story is about $24 —
- *   $15.50 of it the motion of its 32 scenes — and a five-minute acted one about $54.)
+ *   cent. ≈ $0.08 a second. (A five-minute told story costs us about $24 — $15.50 of it the motion of its 32
+ *   scenes — and a five-minute acted one about $74.)
  *  STILL — a told story over its STILL pictures, each with its slow move (story-motion.ts → THE LADDER, its first
  *   rung; the owner, 2026-11-25, of the Stories shelf that promised only moving pictures: "we also need the timeless
  *   pictures with narration as an extremely cheap base tier"). The same story with nothing spent on motion: the 2K
  *   picture a scene and its looks, $0.026; the voice, the listen, the cast's portraits, the music bed, under half a
  *   cent. ≈ $0.029 a second — a five-minute one is about $8.70. (The cut that moves the stills is our own ffmpeg.)
  * A Studio-plan token is worth $0.0433, and his rule is at least 20% profit on every generation: acted needs
- * $0.18 × 1.2 ÷ $0.0433 = 4.9 tokens a second or more, told $0.08 × 1.2 ÷ $0.0433 = 2.2, told over stills
- * $0.029 × 1.2 ÷ $0.0433 = 0.80 — so 1. A one-minute story: still 60 · moving 150 · acted 300. */
-export const FILM_TOKENS_PER_SECOND: Record<PriceWay, number> = { acted: 5, narrated: 2.5, still: 1 };
+ * $0.245 × 1.2 ÷ $0.0433 = 6.8 tokens a second or more — so 7 ($0.303 a second); told $0.08 × 1.2 ÷ $0.0433 = 2.2,
+ * so 2.5; told over stills $0.029 × 1.2 ÷ $0.0433 = 0.80 — so 1. A one-minute story: still 60 · moving 150 · acted 420.
+ * A MUSIC VIDEO is priced at the ACTED rate, by the seconds it runs (filmQuote → mvSeconds). */
+export const FILM_TOKENS_PER_SECOND: Record<PriceWay, number> = { acted: 7, narrated: 2.5, still: 1 };
 
 /** WHAT A FILM IS PRICED AS — the two ways a film is made, and the cheapest rung of a told one: told over its
  *  STILL pictures ("narrated" is a told story whose pictures move). */
@@ -172,6 +173,28 @@ export function tokensFor(way: PriceWay, seconds: number): number {
   const s = Number(seconds) || 0;
   const rate = FILM_TOKENS_PER_SECOND[way];
   return s > 0 && rate > 0 ? Math.ceil((s * rate) / 5 - 1e-9) * 5 : 0;
+}
+
+/** THE SWITCH (FILM_PRICED in the environment): films are priced unless it says "off" — then they are free, as they
+ *  were, with the free daily cap. Pure: the caller passes process.env.FILM_PRICED (the server reads it; the page is
+ *  told by its loader). */
+export const filmPricedFrom = (env: string | undefined | null): boolean => String(env ?? "").trim().toLowerCase() !== "off";
+
+/** WHAT A FILM IS QUOTED AND CHARGED (2026-12-09). The ONE function the Film page's Generate, its Length slider and the
+ *  rooms' figures quote with AND the action charges with, so the number a member sees is the number taken:
+ *   · a story (acted, or told) — its seconds as the Length slider says them (secondsFor, at the narrator's pace `per`)
+ *     at its rung's rate: acted 7, told with moving pictures 2.5, told over still pictures 1 (priceWay);
+ *   · a MUSIC VIDEO — `mvSeconds`, the seconds it runs (its scenes × each scene's seconds), at the ACTED rate.
+ *  Rounded UP to a five (tokensFor). `scenes` = shots of an acted film, scenes of a told one. */
+export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; per?: number; mvSeconds?: number }): { tokens: number; seconds: number; rung: PriceWay } {
+  const mv = Number(o.mvSeconds);
+  if (o.mvSeconds !== undefined && mv > 0) {
+    const seconds = Math.round(mv);
+    return { tokens: tokensFor("acted", seconds), seconds, rung: "acted" };
+  }
+  const rung = priceWay(o.way, o.still);
+  const seconds = secondsFor(o.way, o.scenes, o.way === "narrated" ? o.per : undefined);
+  return { tokens: tokensFor(rung, seconds), seconds, rung };
 }
 
 /* ---- HOW LONG IT TAKES TO MAKE ----

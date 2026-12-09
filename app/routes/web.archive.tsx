@@ -78,7 +78,7 @@ import { showMeta } from "../lib/character-series";
 import { posterOf } from "../lib/story-poster";
 import { lyricEtaMinutes } from "../lib/lyric-video";
 // (how long a long acted film and a found-footage film take, by their own estimates — both pure files)
-import { renderMinutes } from "../lib/film-length";
+import { renderMinutes, filmPricedFrom } from "../lib/film-length";
 import { sungFilmMinutes } from "../lib/film-length";
 import { cleanFootageOutline, footageFilmEta, momentSeconds } from "../lib/footage-film";
 import type { CameraLook } from "../lib/camera-dress";
@@ -1147,8 +1147,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "tellAgain") {
     // TOLD AGAIN IN ANOTHER LANGUAGE (story-translate.server.ts). It is a film like any other: the same
     // price, and — while films are free — the same daily cap as the Movie Maker's own Generate.
+    // (2026-12-09: the cap is read only while films are free — FILM_PRICED=off, as the Movie Maker's own)
     const freeCap = parseInt(process.env.FILM_FREE_DAILY_CAP || "", 10);
-    if (Number.isFinite(freeCap) && freeCap > 0 && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {
+    if (Number.isFinite(freeCap) && freeCap > 0 && !filmPricedFrom(process.env.FILM_PRICED) && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {
       const made = await db.job.count({
         where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }, payload: { contains: '"contentType":"film"' } },
       });

@@ -312,7 +312,9 @@ test("GENERATE carries the seed job for an acted script only — and the film's 
   const film = between(action, "      await enqueueJob(shop.id, \"GENERATE_VIDEO_AD\", {", "});").slice("      await enqueueJob(shop.id, \"GENERATE_VIDEO_AD\", {".length);
   // (UPDATED 2026-12-02, round 9 — ACTED_ANCHOR_FACES: one line more, the places the member turned down with no redraw left
   //  (`seedsSkip`, only with a seed job and the switch on — empty otherwise, and then nothing is added: tests/film-board-anchor.test.ts))
-  assert.equal(film.trim(), "...filmJob,\n        ...(seedsFrom ? { seedsFrom, boardPrint: filmPrintOf((n) => form.get(n)) } : {}),\n        ...(seedsSkip.length ? { seedsSkip } : {}),\n        prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: \"web\",", "OFF or none: the very payload — every line of it in filmJob, in its order, then what it was paid");
+  // (UPDATED 2026-12-09, the price on: one line more — the page's key for the press, `filmNonce`, so a resend is charged once:
+  //  tests/film-price.test.ts. Without a key nothing is added.)
+  assert.equal(film.trim(), "...filmJob,\n        ...(seedsFrom ? { seedsFrom, boardPrint: filmPrintOf((n) => form.get(n)) } : {}),\n        ...(seedsSkip.length ? { seedsSkip } : {}),\n        ...(filmNonce ? { filmNonce } : {}),\n        prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: \"web\",", "OFF or none: the very payload — every line of it in filmJob, in its order, then what it was paid");
   // RUN the payload's tail as the action builds it: no seed job → nothing added, the same keys in the same order
   const tail = (seedsFrom: string, filmJob: Record<string, unknown>) => ({ ...filmJob, ...(seedsFrom ? { seedsFrom, boardPrint: "P" } : {}), prePaid: true, chargedTokens: 0, chargedFromExtra: 0, initiator: "web" });
   const job = { section: "creator", contentType: "film", filmTemplate: "horror", filmTopic: "TEST", filmScenes: 6 };

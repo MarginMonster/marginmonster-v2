@@ -15,7 +15,7 @@ import { CAUGHT_ON_CAM, FILM_HEROES, LYRIC_HERO, heroShelves, homeRows, type Fil
 import { CAM_SPECIALS_ROOM, CAM_TUCKED, DARK_ROOMS, PHASE1_ROOMS, ROOM_LINES, ROOM_ORDER, ROOM_STARTERS, builderLook, defaultOption, filmRooms, phaseHero, roomOf, roomOfHero, roomOfWay, roomStart, roomStarters, roomStepOnly, swapPick, tellingRate } from "../app/lib/film-rooms.ts";
 import { ENGINE_CAST, HALL_LIT, HALL_PLACES, REVOLVE_MS, hallCast, hallPlaces, hallStand, revolveOrder, revolvePair, revolveSlot, revolves } from "../app/lib/film-rooms.ts";
 import { cleanRoomCast, hallHandBack, keptStopsRevolve, mergeRoomCast, readRoomCast } from "../app/lib/film-rooms.ts";
-import { priceWay, secondsFor, tokensFor } from "../app/lib/film-length.ts";
+import { filmQuote, priceWay, secondsFor, tokensFor } from "../app/lib/film-length.ts";
 import { estimateFilmTokens } from "../app/lib/plan-config.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -346,7 +346,16 @@ test("PHASE ONE: a telling's tokens a second are the page's own price function �
     shown[op.key] = r.perSecond;
   }
   // …and the three figures Horror's cards show today (films are free while they are finished: the estimate, said beside "free")
-  if (estimateFilmTokens(1) === 0) assert.deepEqual(shown, { still: 1.1, told: 2.5, acted: 5 });
+  // (acted UPDATED 2026-12-09: 7 a second, was 5 — four shots, 23 s, 165 tokens: 7.2 shown, as still's 60 over 57 s is 1.1)
+  if (estimateFilmTokens(1) === 0) assert.deepEqual(shown, { still: 1.1, told: 2.5, acted: 7.2 });
+  // PRICED (2026-12-09): the page's charge is filmQuote at each telling (chargeFor) — the same three figures, said as charged
+  for (const op of horror.options) {
+    const told = !op.acted;
+    const o = { acted: op.acted, still: told && op.rung === "still", shots: told ? TOLD : ACTED };
+    const r = tellingRate(o, (n) => filmQuote({ way: told ? "narrated" : "acted", still: o.still, scenes: n }).tokens)!;
+    assert.equal(r.perSecond, shown[op.key], op.key);
+    assert.equal(r.free, false);
+  }
   // THE DAY A PRICE IS SET it is that price and nothing else: whatever the one function charges, over the film's seconds
   const priced = (n: number) => 15 + 40 * n;
   for (const o of [{ acted: true, shots: 4 }, { acted: false, still: true, shots: 6 }, { acted: false, still: false, shots: 6, per: 14 }]) {
@@ -362,12 +371,13 @@ test("PHASE ONE: a telling's tokens a second are the page's own price function �
   assert.equal(tellingRate({ acted: true, shots: 0 }, () => 0), null);
   // THE PAGE: the one function that quotes and charges, the builder's own opening length and narrator, the telling's rung
   const rate = ui.slice(ui.indexOf("const roomRateOf = "), ui.indexOf("const roomRates = "));
-  assert.ok(rate.includes("}, estimateFilmTokens);"));
+  // (UPDATED 2026-12-09, the price on: chargeFor(the telling) — filmQuote when FILM_PRICED, else plan-config's 0)
+  assert.ok(rate.includes("return tellingRate(o, chargeFor(o));"));
   assert.ok(rate.includes("shots: tells ? d.narratedScenes.def : (nt?.defaultScenes || 6),"), "the length switchHero opens that telling with");
   assert.ok(ui.includes("openNarrated ? d.narratedScenes.def : (nt?.defaultScenes || 6)"));
   assert.ok(rate.includes("still: tells && (!d.storyMotion || op.rung === \"still\"),") && ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");"));
   assert.ok(rate.includes("per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || \"English_Trustworth_Man\"] : undefined,"));
-  assert.ok(ui.includes("const lenTokens = (n: number) => (cost > 0 ? estimateFilmTokens(n) : tokensFor(priceWay(lenWay, lenStill), lenSecs(n)));"));
+  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer }).tokens;"));
   // no number is written in the view or the page: the card prints what it is handed
   assert.ok(view.includes('{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}'));
   assert.ok(ui.includes("rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}"));
