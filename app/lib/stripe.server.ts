@@ -811,6 +811,24 @@ export async function setPlanCancellation(
   return { ok: true };
 }
 
+/** MANAGE BILLING (launch blocker B4, 2026-12-08): the member's own Stripe billing page — update the card, see and download
+ *  invoices, cancel. Cancel already lived on the plan card (setPlanCancellation); a card that expired, or an invoice for
+ *  the books, had nowhere to go. Stripe's Customer Portal must be switched on in the Stripe dashboard (Settings → Billing →
+ *  Customer portal) — until it is, Stripe answers with an error and the member is told plainly. */
+export async function createBillingPortal(accountId: string, returnUrl: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+  if (!stripeEnabled()) return { ok: false, error: "Billing isn't configured on this server yet." };
+  const account = await db.account.findUnique({ where: { id: accountId }, select: { stripeCustomerId: true } });
+  if (!account?.stripeCustomerId) return { ok: false, error: "There's no billing on this account yet — pick a plan first." };
+  try {
+    const s = await stripePost("/billing_portal/sessions", { customer: account.stripeCustomerId, return_url: returnUrl });
+    const url = typeof (s as { url?: unknown }).url === "string" ? (s as { url: string }).url : "";
+    return url ? { ok: true, url } : { ok: false, error: "Stripe didn't return a billing page." };
+  } catch (e) {
+    console.error("[stripe] billing portal failed:", e);
+    return { ok: false, error: "The billing page isn't available just now — try again in a minute." };
+  }
+}
+
 export async function endTrialNow(accountId: string): Promise<{ ok: boolean; error?: string }> {
   if (!stripeEnabled()) return { ok: false, error: "Billing isn't configured on this server yet." };
   const account = await db.account.findUnique({ where: { id: accountId } });

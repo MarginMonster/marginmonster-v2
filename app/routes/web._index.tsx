@@ -319,6 +319,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   }
 
+  // MANAGE BILLING (stripe.server.ts → createBillingPortal): the member's own Stripe page — card, invoices, cancel.
+  if (intent === "billingPortal") {
+    const { createBillingPortal } = await import("../lib/stripe.server");
+    const r = await createBillingPortal(account.id, `${baseUrl}/web`);
+    return r.ok && r.url ? redirect(r.url) : json({ error: r.error ? tr(lang, r.error) : tr(lang, "Couldn't open billing just now.") });
+  }
+
   // A TRIALIST WHO WANTS TO PAY HAD NOTHING TO TAP.
   //
   // The note under the plans (and the pack error below) sent them to start the plan "from the Studio" —
@@ -855,6 +862,13 @@ export default function WebDashboard() {
                 </Form>
               )
             )}
+            {/* (card, invoices, receipts — Stripe's own billing page: launch blocker B4) */}
+            {isCurrent && d.billingOn && (
+              <Form method="post" style={{ marginTop: 8 }}>
+                <input type="hidden" name="intent" value="billingPortal" />
+                <button className="wb-btn ghost" disabled={busy}>{t("Manage billing — card & invoices")}</button>
+              </Form>
+            )}
             {!isCurrent && (
               <>
                 <Form method="post">
@@ -933,6 +947,10 @@ export default function WebDashboard() {
                   <button className="wb-btn ghost" disabled={busy}>{t("Cancel plan")}</button>
                 </Form>
               )}
+              <Form method="post" style={{ marginTop: 8 }}>
+                <input type="hidden" name="intent" value="billingPortal" />
+                <button className="wb-btn ghost" disabled={busy}>{t("Manage billing — card & invoices")}</button>
+              </Form>
             </div>
           )}
         </div>
