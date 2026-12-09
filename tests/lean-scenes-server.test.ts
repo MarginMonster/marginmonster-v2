@@ -9,6 +9,9 @@ import { fileURLToPath } from "node:url";
 import { callKey, leanFilm, leanKeptOf, leanRefusal, type LeanDeps, type LeanFilmIn, type LeanFinishIn } from "../app/lib/lean-scenes.server.ts";
 import { enginePlaceWheres, placeKeyOf, placePrint } from "../app/lib/film-seeds.ts";
 import type { LeanScriptShot } from "../app/lib/lean-scenes.ts";
+// (these tests read each call's shots as fal's multi_prompt — LEAN_PROMPT=shots; the guide's ONE prompt in Kling's own
+//  structure, the default since 2026-12-09, has its own tests: tests/lean-guide-prompt.test.ts)
+process.env.LEAN_PROMPT = "shots";
 // (these tests make the lean film with each stock actor's Kling CLONE bound — LEAN_STOCK_VOICES=clone, the default; Kling's own
 //  voice with none bound is the "kling" switch, pinned in tests/lean-stock-voices.test.ts)
 process.env.LEAN_STOCK_VOICES = "clone";

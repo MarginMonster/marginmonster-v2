@@ -39,7 +39,7 @@ test("the body: ONE prompt when guide, multi_prompt otherwise; the switch defaul
   assert.equal(g.duration, call.seconds);
   const m = leanRequestBody(call, { placeImage: "https://x/p.jpg", filesFor: files, aspect: "16:9" });
   assert.ok(Array.isArray(m.multi_prompt));
-  assert.equal(leanPromptMode({}), "admin-guide");
+  assert.equal(leanPromptMode({}), "guide");
   assert.equal(leanPromptMode({ LEAN_PROMPT: "guide" }), "guide");
   assert.equal(leanPromptMode({ LEAN_PROMPT: "shots" }), "shots");
   console.log(String(g.prompt));

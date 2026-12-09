@@ -756,14 +756,11 @@ export function continuedFrom(calls: ReadonlyArray<Pick<LeanCall, "scene" | "par
  * → audio, with "no subtitles, no background music" the only exclusions it calls necessary. fal caps each multi_prompt SHOT
  * at 512 characters (KlingV4Shot.prompt maxLength 512 — fal's openapi), so the roles, the head count, the outfits and the
  * realism words never all fit; the call's single `prompt` has no such cap. LEAN_PROMPT picks how a call is sent:
- *   "shots"       — multi_prompt, shot by shot (as before)
- *   "guide"       — one prompt in Kling's structure, every film
- *   "admin-guide" — (unset) the guide for operators' films, shots for everyone else: the A/B before it goes to all. */
-export type LeanPromptMode = "shots" | "guide" | "admin-guide";
-export const leanPromptMode = (env: Record<string, string | undefined> = process.env): LeanPromptMode => {
-  const v = String(env.LEAN_PROMPT ?? "").trim().toLowerCase();
-  return v === "shots" || v === "guide" ? v : "admin-guide";
-};
+ *   "shots" — multi_prompt, shot by shot (as before)
+ *   "guide" — (unset) one prompt in Kling's structure. Only operators' films are lean today (ACTED_LEAN), so that is the A/B. */
+export type LeanPromptMode = "shots" | "guide";
+export const leanPromptMode = (env: Record<string, string | undefined> = process.env): LeanPromptMode =>
+  String(env.LEAN_PROMPT ?? "").trim().toLowerCase() === "shots" ? "shots" : "guide";
 /** The call in Kling's own structure: roles, cast count, look, timed shots, audio. */
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   const roles = call.elements.map((p, i) => `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""} — keep the face, hair and outfit exactly the same in every shot.`);

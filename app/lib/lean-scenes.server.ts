@@ -230,10 +230,9 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       : { name: f.name, id: f.id, face: faces[f.id], look: shortLook(f.look) })),
   ];
   // (held to the length asked — its script's shots at the lean pace: lean-scenes.ts → leanTargetSeconds, stretchToLength)
-  // (HOW EACH CALL IS SENT — lean-scenes.ts → leanPromptMode: Kling's own structure, or shot by shot; operators get the
-  //  guide first, the A/B before everyone does)
-  const promptMode = leanPromptMode();
-  const guide = engine.multiPrompt && (promptMode === "guide" || (promptMode === "admin-guide" && (await deps.isAdminShop(o.shopId).catch(() => false))));
+  // (HOW EACH CALL IS SENT — lean-scenes.ts → leanPromptMode: Kling's own structure unless LEAN_PROMPT=shots. Only
+  //  operators' films are lean today — ACTED_LEAN — so the guide is the A/B until lean films reach customers)
+  const guide = engine.multiPrompt && leanPromptMode() === "guide";
   deps.log(`[lean] calls sent ${guide ? "as ONE prompt in Kling's structure (roles, cast count, look, timed shots, audio)" : "shot by shot (multi_prompt)"}`);
   const calls = leanCalls({ scenes, people, targetSeconds: Number(o.treatment.targetSeconds) > 0 ? Number(o.treatment.targetSeconds) : leanTargetSeconds(scenes.length), genre: o.template.key, topic: o.topic, present, sides, maxSeconds: engine.maxSeconds });
   if (!calls.length) return null;
