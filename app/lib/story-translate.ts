@@ -11,6 +11,9 @@
  */
 import { CONTENT_LANGS, CONTENT_LANG_NATIVE, normalizeContentLang } from "./content-lang.ts";
 import { trimTitle } from "./text-trim.ts";
+import { NARRATOR_PACE, filmQuote } from "./film-length.ts";
+import { estimateFilmTokens } from "./plan-config.ts";
+import { storyIsStill } from "./story-motion.ts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -24,6 +27,24 @@ const oneLine = (s: string): string => s.replace(/[\u0000-\u001f\u007f]+/g, " ")
 
 /** Is this finished piece a NARRATED story (the only kind that can be told again this way)? */
 export const isNarratedStory = (meta: unknown): boolean => str(parse(meta).kind) === "narrated";
+
+/** How many scenes a finished story has — its told story's own (bodyJson.treatment.scenes); 0 when it says none. */
+export const tellScenesOf = (bodyJson: unknown): number => {
+  const t = parse(bodyJson).treatment;
+  return isObj(t) && Array.isArray(t.scenes) ? t.scenes.length : 0;
+};
+
+/** WHAT TELLING IT AGAIN COSTS (2026-12-09, the price on — the coordinator, for the owner: "price the 'Another language'
+ *  retell with filmQuote as a narrated film"). It IS a narrated film: the same telling as the story it retells — over still
+ *  pictures when that one was (storyIsStill), or when this server's pictures cannot move (`motion` false: the Film page's
+ *  own rule); at its narrator's pace (NARRATOR_PACE); its own number of scenes. The Archive's button shows it and the action
+ *  charges it — one function. FILM_PRICED=off (`priced` false): plan-config's film estimate, 0 — free, as before. */
+export function tellAgainQuote(meta: unknown, scenes: number, o: { priced: boolean; motion: boolean }): number {
+  const n = Math.max(0, Math.round(Number(scenes) || 0));
+  if (!o.priced) return estimateFilmTokens(n);
+  const m = parse(meta);
+  return filmQuote({ way: "narrated", still: storyIsStill(m) || !o.motion, scenes: n, per: NARRATOR_PACE[str(m.narrator)] }).tokens;
+}
 
 /** The language a finished story is told in: what it recorded when it was made (meta.lang) — else, for one
  *  made before that was recorded, the shop's content language. */

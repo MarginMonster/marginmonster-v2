@@ -178,7 +178,7 @@ import { grammarFor } from "../lib/acted-grammar";
 // (round 6, the eighth film: the figure a script NAMES is its thing, never a talking row — scriptThing; ACTED_NAMED_FIGURE=old: as before)
 import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
-import { priceWay, filmQuote, filmPricedFrom, FILM_TOKENS_PER_SECOND } from "../lib/film-length";
+import { priceWay, filmQuote, filmPricedFrom, FILM_TOKENS_PER_SECOND, NARRATOR_PACE } from "../lib/film-length";
 import { sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
@@ -1424,6 +1424,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       still: narrated && (storyPicturesOf(form.get("filmPictures")) === "still" || !storyMotionOn()),
       scenes,
       per: narrated ? NARRATOR_PACE[filmNarrator] : undefined,
+      // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
       ...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),
     });
     const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
@@ -3147,6 +3148,7 @@ export default function FilmStudio() {
     still: narrated && (!d.storyMotion || pictures === "still"),
     scenes: mvSceneCount,
     per: narrated ? NARRATOR_PACE[narratorId] : undefined,
+    // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
     ...(tmpl?.lipSyncSinger || tmpl?.sung ? { mvSeconds: mvSceneCount * (tmpl?.lipSyncSinger ? mvSceneSec : 10) } : {}),
   });
   const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);
@@ -7157,9 +7159,8 @@ export default function FilmStudio() {
  * allowing up to 5 minutes with estimated final pricing for generations"). What it says comes from film-length.ts;
  * these are the page's own few words about it. */
 
-/** A told story's pace when its narrator is a slow, performed voice: seconds a scene (the first live story, told
- *  by the Hollow voice, ran 83 s for six scenes). Every other voice tells at film-length.ts's usual pace. */
-const NARRATOR_PACE: Record<string, number> = { "char:keeper": 14, "char:mary": 13, "char:coco": 12, "char:howl": 12 };
+/* (A told story's pace when its narrator is a slow, performed voice — NARRATOR_PACE — lives in film-length.ts since
+ *  2026-12-09: the Archive's "tell it again" is priced at the same pace.) */
 
 /** The films being queued right now, by shop and the page's key for the press (the action's ONE PRESS, ONE CHARGE). */
 const FILM_SENDING = new Set<string>();

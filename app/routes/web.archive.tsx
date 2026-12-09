@@ -93,7 +93,7 @@ import { seriesKey } from "../lib/archive-series";
 import { CharacterForge, FORGE_CSS, type ForgeSeed } from "../components/CharacterForge";
 import { VOICE_UI_CSS } from "../components/VoicePicker";
 import { adWordsOf } from "../lib/ad-words";
-import { isNarratedStory, tellChoices } from "../lib/story-translate";
+import { isNarratedStory, tellAgainQuote, tellChoices, tellScenesOf } from "../lib/story-translate";
 import { tellStoryAgain } from "../lib/story-translate.server";
 import { isAdminEmail } from "../lib/admin.server";
 import { leanStage } from "../lib/lean-scenes.server";
@@ -403,6 +403,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     orderBy: { createdAt: "desc" },
     take: show,
   })))).flat().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  // what "tell it again" is priced by (story-translate.ts → tellAgainQuote): the film switch, and whether pictures can move here
+  const tellPricing = { priced: filmPricedFrom(process.env.FILM_PRICED), motion: storyMotionOn() };
   // Separate fetch for the Scenes & Portraits section (its own pagination so neither crowds the other).
   const stills = await db.asset.findMany({
     where: { shopId: shop.id, type: "IMAGE_AD", ...galleryWhere, ...titleWhere, ...whenWhere },
@@ -683,6 +685,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         // (story-translate.ts). Every language but its own, by their own names — each one either already
         // told (`have`: that piece, to open) or still to make; null for anything else.
         tellIn: a.type === "VIDEO_AD" ? tellChoices(a, assets, shop.contentLang) : null,
+        // …and what telling it again costs (2026-12-09, the price on): the very figure the action charges — tellAgainQuote, from
+        // this story's own telling, narrator and scenes; 0 with FILM_PRICED=off (free, as before)
+        tellCost: a.type === "VIDEO_AD" && isNarratedStory(a.metaJson) ? tellAgainQuote(a.metaJson, tellScenesOf(a.bodyJson), tellPricing) : 0,
         // Which kind of video it is, for the Films / Faceless chips: every Movie Maker pipeline records its
         // own kind (acted, narrated, music video, the older stills-and-clips engine, engine tests).
         group: (() => {
@@ -3896,7 +3901,11 @@ export default function WebArchive() {
                             <button type="button" key={l.code} className="wa-vbtn ghost on" lang={l.code} title={t("Already told in {lang} — open it", { lang: l.name })} aria-label={t("Already told in {lang} — open it", { lang: l.name })}
                               onClick={() => { const it = assets.find((x) => x.id === l.have); if (it) { setTellFor(null); setViewer(it); } }}>{l.name} ✓</button>
                           ) : (
-                            <button type="button" key={l.code} className="wa-vbtn ghost" lang={l.code} disabled={tellBusy} onClick={() => tellAgain(viewer.id, l.code)}>{l.name}</button>
+                            // (2026-12-09, the price on: "Español · 150 tokens" — the figure the action charges; too few tokens,
+                            //  the button waits and says so in its title, as the wallet would; free with FILM_PRICED=off: the name alone)
+                            <button type="button" key={l.code} className="wa-vbtn ghost" lang={l.code} disabled={tellBusy || (viewer.tellCost > 0 && tokens < viewer.tellCost)}
+                              title={viewer.tellCost > 0 && tokens < viewer.tellCost ? t("You don't have enough tokens for that.") : undefined}
+                              onClick={() => tellAgain(viewer.id, l.code)}>{l.name}{viewer.tellCost > 0 ? <> · {t("{n} tokens", { n: viewer.tellCost.toLocaleString("en-US") })}</> : null}</button>
                           ))}
                         </div>
                         {tellBusy && <p className="wa-sizes-h" role="status" style={{ margin: "10px 0 0" }}>{t("Translating the story…")}</p>}

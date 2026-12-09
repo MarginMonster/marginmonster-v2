@@ -167,7 +167,9 @@ test("the Archive offers it on a narrated story only, under the free-film cap, a
   assert.ok(a.includes("if (r.ok) return json({ told: r.langName });"));
   assert.ok(a.includes("<Ico n=\"globe\" /> {t(\"Another language\")}"));
   assert.ok(a.includes("{viewer.tellIn.map((l) => l.have ? ("));
-  assert.ok(a.includes("disabled={tellBusy} onClick={() => tellAgain(viewer.id, l.code)}>{l.name}</button>"));
+  // (UPDATED 2026-12-09, the price on: the button says its price and waits on too few tokens — tests/film-price.test.ts)
+  assert.ok(a.includes("disabled={tellBusy || (viewer.tellCost > 0 && tokens < viewer.tellCost)}"));
+  assert.ok(a.includes("onClick={() => tellAgain(viewer.id, l.code)}>{l.name}{viewer.tellCost > 0 ? <> · {t(\"{n} tokens\", { n: viewer.tellCost.toLocaleString(\"en-US\") })}</> : null}</button>"));
   assert.ok(a.includes("setToast({ msg: t(\"Telling it in {lang} — it lands here in a few minutes.\", { lang: a.told }), ms: 8000 });"));
   assert.ok(a.includes("if (!a || tellFetcher.state !== \"idle\" || tellAnswered.current === a) return;"), "the answer is acted on once, when the fetcher is idle");
   const dict = read("app", "lib", "ui-i18n-dict.ts");

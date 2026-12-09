@@ -419,7 +419,9 @@ test("a script written in parts is not asked for again whole when it fails — a
 test("a slow narrator picked after a long length: the story still ends at five minutes — while nothing is written", () => {
   const fx = between(ui, "useEffect(() => {\n    if (!narrated || restoring.current || treatment || seeds) return;", "}, [narratorId]);");
   assert.ok(fx.includes("const most = maxShots(\"narrated\", lenPer);\n    if (scenes > most) setScenes(most);"));
-  assert.ok(ui.includes("const NARRATOR_PACE: Record<string, number> = { \"char:keeper\": 14, \"char:mary\": 13, \"char:coco\": 12, \"char:howl\": 12 };"));
+  // (UPDATED 2026-12-09: the table moved to film-length.ts — the Archive's "tell it again" is priced at the same pace)
+  assert.ok(read("app", "lib", "film-length.ts").includes("export const NARRATOR_PACE: Readonly<Record<string, number>> = { \"char:keeper\": 14, \"char:mary\": 13, \"char:coco\": 12, \"char:howl\": 12 };"));
+  assert.ok(ui.includes("NARRATOR_PACE } from \"../lib/film-length\";"));
   assert.equal(maxShots("narrated", 14), 22);
   assert.ok(22 * 14 >= MAX_FILM_SECONDS && 21 * 14 < MAX_FILM_SECONDS);
 });

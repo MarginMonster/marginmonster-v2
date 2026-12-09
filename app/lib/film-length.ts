@@ -175,6 +175,11 @@ export function tokensFor(way: PriceWay, seconds: number): number {
   return s > 0 && rate > 0 ? Math.ceil((s * rate) / 5 - 1e-9) * 5 : 0;
 }
 
+/** A told story's pace when its narrator is a slow, performed voice: seconds a scene (the first live story, told
+ *  by the Hollow voice, ran 83 s for six scenes). Every other voice tells at the usual pace (SHOT_SECONDS). Here
+ *  (2026-12-09; it was the Film page's own) so the Film page and the Archive's "tell it again" quote one pace. */
+export const NARRATOR_PACE: Readonly<Record<string, number>> = { "char:keeper": 14, "char:mary": 13, "char:coco": 12, "char:howl": 12 };
+
 /** THE SWITCH (FILM_PRICED in the environment): films are priced unless it says "off" — then they are free, as they
  *  were, with the free daily cap. Pure: the caller passes process.env.FILM_PRICED (the server reads it; the page is
  *  told by its loader). */

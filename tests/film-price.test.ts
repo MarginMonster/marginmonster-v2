@@ -11,9 +11,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { filmPricedFrom, filmQuote, secondsFor, tokensFor } from "../app/lib/film-length.ts";
+import { NARRATOR_PACE, filmPricedFrom, filmQuote, secondsFor, tokensFor } from "../app/lib/film-length.ts";
 import { estimateFilmTokens } from "../app/lib/plan-config.ts";
 import { tellingRate } from "../app/lib/film-rooms.ts";
+import { tellAgainQuote, tellScenesOf, translatedTreatment } from "../app/lib/story-translate.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), "utf8").replace(/\r\n/g, "\n");
@@ -81,7 +82,6 @@ test("THE QUOTE IS THE CHARGE: the page asks filmQuote with what its form sends 
 test("the same inputs, the same number: the page's figures and the action's debit, worked through", () => {
   // the form's fields as the action reads them → the action's quote; the page's state → the page's quote. Both call
   // filmQuote; these are the pairs the two sides build from one film.
-  const NARRATOR_PACE: Record<string, number> = { "char:keeper": 14, "char:mary": 13, "char:coco": 12, "char:howl": 12 };
   const films = [
     { narrated: false, still: false, n: 5, narrator: "", lip: false, sung: false, sec: 10 },
     { narrated: true, still: false, n: 6, narrator: "English_Trustworth_Man", lip: false, sung: false, sec: 10 },
@@ -149,4 +149,57 @@ test("one press, one charge: the page's key for the film, held while it is queue
   assert.ok(ui.includes("const FILM_SENDING = new Set<string>();"));
   // only letters, digits, - and _ ever reach the payload search
   assert.ok(n.includes('.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);'));
+});
+
+/* ---- "ANOTHER LANGUAGE" IS PRICED (2026-12-09 — the coordinator, for the owner: price the retell with filmQuote as a
+ * narrated film, the same telling as the story it retells; FILM_PRICED=off: free and capped, as before) ---- */
+
+test("tell it again: a narrated film at the story's own telling — moving or still, its narrator's pace, its scenes", () => {
+  const on = { priced: true, motion: true };
+  const six = JSON.stringify({ treatment: { title: "T", scenes: Array.from({ length: 6 }, (_, i) => ({ caption: `Line ${i}.`, visual: "v" })) } });
+  assert.equal(tellScenesOf(six), 6);
+  assert.equal(tellScenesOf("{}"), 0);
+  assert.equal(tellScenesOf("not json"), 0);
+  // moving pictures, the usual voice: six scenes, 57 s, 145
+  const moving = { kind: "narrated", narrator: "English_Trustworth_Man" };
+  assert.equal(tellAgainQuote(moving, 6, on), filmQuote({ way: "narrated", scenes: 6 }).tokens);
+  assert.equal(tellAgainQuote(JSON.stringify(moving), 6, on), 145, "the record as it is stored (a JSON string)");
+  // over still pictures — the new rung's `rung`, and an older story's `pictures` — 60
+  assert.equal(tellAgainQuote({ kind: "narrated", rung: "still" }, 6, on), 60);
+  assert.equal(tellAgainQuote({ kind: "narrated", pictures: "still" }, 6, on), 60);
+  // a server whose pictures cannot move tells every story over its stills — and so prices it (the Film page's rule)
+  assert.equal(tellAgainQuote(moving, 6, { priced: true, motion: false }), 60);
+  // a slow narrator: the seconds it runs (6 × 14 = 84 s → 210)
+  assert.equal(tellAgainQuote({ kind: "narrated", narrator: "char:keeper" }, 6, on), filmQuote({ way: "narrated", scenes: 6, per: NARRATOR_PACE["char:keeper"] }).tokens);
+  assert.equal(tellAgainQuote({ kind: "narrated", narrator: "char:keeper" }, 6, on), 210);
+  // a one-minute moving story is 150, as on the Film page
+  assert.equal(tellAgainQuote(moving, 6, on) <= 150 && tellAgainQuote(moving, 7, on) > 150, true);
+  // FILM_PRICED=off: free, whatever the story
+  for (const m of [moving, { kind: "narrated", rung: "still" }, { narrator: "char:keeper" }]) assert.equal(tellAgainQuote(m, 6, { priced: false, motion: true }), 0);
+  // the translation keeps every scene, so the count the button priced is the count charged
+  const told = translatedTreatment(JSON.parse(six).treatment, { title: "X", captions: Array.from({ length: 6 }, (_, i) => `Línea ${i}.`) });
+  assert.equal(told.scenes.length, tellScenesOf(six));
+});
+
+test("tell it again: THE QUOTE IS THE CHARGE — the button and the action ask tellAgainQuote with the same story and switch", () => {
+  const arch = read("app", "routes", "web.archive.tsx");
+  const srv = read("app", "lib", "story-translate.server.ts");
+  // the switch and the motion rule, read the same way on both sides
+  assert.ok(arch.includes("const tellPricing = { priced: filmPricedFrom(process.env.FILM_PRICED), motion: storyMotionOn() };"));
+  assert.ok(srv.includes("const cost = tellAgainQuote(asset.metaJson, scenes, { priced: filmPricedFrom(process.env.FILM_PRICED), motion: storyMotionOn() });"));
+  // the same story (its meta) and its scenes: the button from the story's own told scenes; the action from the translation
+  // of exactly those scenes (translatedTreatment keeps them, above), read from the same asset row (bodyJson.treatment)
+  assert.ok(arch.includes("tellCost: a.type === \"VIDEO_AD\" && isNarratedStory(a.metaJson) ? tellAgainQuote(a.metaJson, tellScenesOf(a.bodyJson), tellPricing) : 0,"));
+  assert.ok(srv.includes("const treatment = body.treatment as { title?: string; scenes: Array<Record<string, unknown>> } | undefined;"));
+  assert.ok(srv.includes("told = translatedTreatment(treatment, JSON.parse(raw));") && srv.includes("const scenes = told.scenes.length;"));
+  // …a story told again from its FIRST telling is priced at that one — the same family, the same scenes
+  // charged through the prepaid path; given back if the job never gets a row; the queue refunds a failed render once
+  assert.ok(srv.includes("try { fromExtra = (await spendTokens(shopId, cost)).fromExtra; }"));
+  assert.ok(srv.includes("if (cost > 0) { try { await refundTokens(shopId, cost, fromExtra); }"));
+  assert.ok(srv.includes("prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: \"web\","));
+  // the button says it: "Español · 150 tokens" — only when there is a price; too few tokens, it waits
+  assert.ok(arch.includes("{l.name}{viewer.tellCost > 0 ? <> · {t(\"{n} tokens\", { n: viewer.tellCost.toLocaleString(\"en-US\") })}</> : null}"));
+  assert.ok(arch.includes("disabled={tellBusy || (viewer.tellCost > 0 && tokens < viewer.tellCost)}"));
+  // FILM_PRICED=off: the cap, as before
+  assert.ok(arch.includes("freeCap > 0 && !filmPricedFrom(process.env.FILM_PRICED) && estimateFilmTokens(1) === 0"));
 });
