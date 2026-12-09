@@ -19,7 +19,9 @@ services:
     disk:
       name: renders
       mountPath: /app/data/renders
-      sizeGB: 5
+      # 50 — the live disk's real size (grown in the dashboard). At 5 the blueprint sync failed on 2026-12-08:
+      # "cannot decrease disk size from 50 to 5".
+      sizeGB: 50
     envVars:
       - key: NODE_ENV
         value: production
