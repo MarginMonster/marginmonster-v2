@@ -42,9 +42,12 @@ test("the action charges filmQuote — the telling, the rung, the count made, th
   assert.ok(actionPart.indexOf("spendTokens(shop.id, cost)") < actionPart.indexOf("await enqueueJob(shop.id, \"GENERATE_VIDEO_AD\""), "paid before it is queued");
   const tok = read("app", "lib", "tokens.server.ts");
   assert.ok(tok.includes('const e = new Error(`Not enough tokens — needs ${needed}, you have ${have}. Top up on the Plans page.`);'));
-  // admins are charged as every other paid generation charges them: the action has no admin exception on the spend
+  // the spend itself has no admin exception — an OPERATOR's films are priced at 0 one step earlier (2026-12-09: accuracy
+  // testing ran an admin wallet dry and stopped it), on the page and in the action alike; customers always pay
   const spend = between(actionPart, "    let unbacked = 0, unbackedFromExtra = 0;", "    } finally {");
   assert.ok(!spend.includes("isAdminEmail"));
+  assert.ok(actionPart.includes("const filmPriced = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email);"));
+  assert.ok(read("app", "routes", "web.film.tsx").includes("filmPriced: filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email),"));
 });
 
 test("THE QUOTE IS THE CHARGE: the page asks filmQuote with what its form sends the action", () => {

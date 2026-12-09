@@ -417,7 +417,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     perScene: FILM_PER_SCENE,
     base: FILM_BASE,
     // THE PRICE IS ON (2026-12-09): the page quotes filmQuote — what the action charges — unless FILM_PRICED=off
-    filmPriced: filmPricedFrom(process.env.FILM_PRICED),
+    // (OPERATORS TEST FOR FREE — 2026-12-09: the owner asked for accuracy testing, and an admin wallet paying for its own
+    //  tests only ran dry and stopped the tests; the provider bill is the same either way. Customers always pay.)
+    filmPriced: filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email),
     // NARRATED stories: which formats can be told by a narrator, and how long one may be — the engine's own limits
     // (3 to 32 scenes, five minutes: film-length.ts; it was 12 until 2026-11-25), so a next episode or a story
     // opened to edit keeps the length it has
@@ -1241,7 +1243,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // 24 hours. Admins are never capped, and the cap stops applying the moment films have a price.
     // (…and never for the board's pictures: a board is not a film — it has a budget of its own, below)
     // THE PRICE IS ON (2026-12-09): films are charged filmQuote unless FILM_PRICED=off — and only then is this cap read.
-    const filmPriced = filmPricedFrom(process.env.FILM_PRICED);
+    const filmPriced = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email);
     const freeCap = parseInt(process.env.FILM_FREE_DAILY_CAP || "", 10);
     if (!seedsOnly && Number.isFinite(freeCap) && freeCap > 0 && !filmPriced && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {
       const made = await db.job.count({
