@@ -356,13 +356,15 @@ test("the card says what the slider says: '≈ 1:44 · 18 shots' — 'scenes' fo
   assert.equal(`≈ ${filmClock(secondsFor("narrated", 6))}`, "≈ 0:57");
 });
 
-test("the cost line is the ESTIMATE, with 'free while we finish films' beside it while films are free", () => {
+test("the cost line is filmQuote's figure — priced, or with 'free while we finish films' beside it when FILM_PRICED=off", () => {
   // (…at the story's rung since 2026-11-25: a told story over still pictures is estimated at the still rate —
   //  tests/video-ladder.test.ts)
-  assert.ok(ui.includes("const lenTokens = (n: number) => (cost > 0 ? estimateFilmTokens(n) : tokensFor(priceWay(lenWay, lenStill), lenSecs(n)));"));
-  // films are free today — the page's own price is nothing — so the slider shows the estimate AND the tag
+  // (UPDATED 2026-12-09, the price on: the slider's figure is filmQuote — the function the action charges with — priced
+  //  or not; it was "cost > 0 ? estimateFilmTokens(n) : tokensFor(…)", the same number while films were free)
+  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer }).tokens;"));
+  // with FILM_PRICED=off the page's own price is plan-config's nothing — so the slider shows the estimate AND the tag
   assert.equal(estimateFilmTokens(52), 0);
-  assert.ok(ui.includes("const cost = estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"));
+  assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"));
   assert.ok(lengthPanel().includes("free={cost === 0}"));
   assert.equal(count(dict, "\n  \"free while we finish films\":"), 5);
   // (review, 2026-11-25: the tag is one unbroken line beside the tokens — film-kit-style.ts, .fk-len-free nowrap — and
@@ -373,10 +375,10 @@ test("the cost line is the ESTIMATE, with 'free while we finish films' beside it
     assert.ok(dict.includes(`\n  "free while we finish films": ${JSON.stringify(said)},`), said);
     assert.ok(said.length <= "free while we finish films".length, said);
   }
-  // what five minutes is estimated at
-  assert.equal(tokensFor("acted", secondsFor("acted", maxShots("acted"))), 1500);
+  // what five minutes is estimated at (acted UPDATED 2026-12-09: 7 a second, was 5 → 1500)
+  assert.equal(tokensFor("acted", secondsFor("acted", maxShots("acted"))), 2100);
   assert.equal(tokensFor("narrated", secondsFor("narrated", maxShots("narrated"))), 750);
-  // the page's FREE badges stay
+  // the page's FREE wording stays for FILM_PRICED=off (each behind `cost > 0`, which a priced film always is)
   // (UPDATED 2026-12-02, UI audit S23 — the owner's "Fix all": the footnote no longer hints the section is unfinished)
   assert.ok(ui.includes("t(\"Generate {name} · Free\", { name: t(heroTitle) })") && ui.includes("t(\"Free for now — pricing comes later.\")"));
   assert.equal(count(dict, `\n  ${JSON.stringify("Free for now — pricing comes later.")}:`), 5);
@@ -417,7 +419,9 @@ test("a script written in parts is not asked for again whole when it fails — a
 test("a slow narrator picked after a long length: the story still ends at five minutes — while nothing is written", () => {
   const fx = between(ui, "useEffect(() => {\n    if (!narrated || restoring.current || treatment || seeds) return;", "}, [narratorId]);");
   assert.ok(fx.includes("const most = maxShots(\"narrated\", lenPer);\n    if (scenes > most) setScenes(most);"));
-  assert.ok(ui.includes("const NARRATOR_PACE: Record<string, number> = { \"char:keeper\": 14, \"char:mary\": 13, \"char:coco\": 12, \"char:howl\": 12 };"));
+  // (UPDATED 2026-12-09: the table moved to film-length.ts — the Archive's "tell it again" is priced at the same pace)
+  assert.ok(read("app", "lib", "film-length.ts").includes("export const NARRATOR_PACE: Readonly<Record<string, number>> = { \"char:keeper\": 14, \"char:mary\": 13, \"char:coco\": 12, \"char:howl\": 12 };"));
+  assert.ok(ui.includes("NARRATOR_PACE } from \"../lib/film-length\";"));
   assert.equal(maxShots("narrated", 14), 22);
   assert.ok(22 * 14 >= MAX_FILM_SECONDS && 21 * 14 < MAX_FILM_SECONDS);
 });

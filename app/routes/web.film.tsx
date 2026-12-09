@@ -178,7 +178,7 @@ import { grammarFor } from "../lib/acted-grammar";
 // (round 6, the eighth film: the figure a script NAMES is its thing, never a talking row — scriptThing; ACTED_NAMED_FIGURE=old: as before)
 import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
-import { priceWay } from "../lib/film-length";
+import { priceWay, filmQuote, filmPricedFrom, FILM_TOKENS_PER_SECOND, NARRATOR_PACE } from "../lib/film-length";
 import { sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
@@ -416,6 +416,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     myVoices,
     perScene: FILM_PER_SCENE,
     base: FILM_BASE,
+    // THE PRICE IS ON (2026-12-09): the page quotes filmQuote — what the action charges — unless FILM_PRICED=off
+    filmPriced: filmPricedFrom(process.env.FILM_PRICED),
     // NARRATED stories: which formats can be told by a narrator, and how long one may be — the engine's own limits
     // (3 to 32 scenes, five minutes: film-length.ts; it was 12 until 2026-11-25), so a next episode or a story
     // opened to edit keeps the length it has
@@ -1238,8 +1240,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // ≈ $0.28 a second). FILM_FREE_DAILY_CAP=<n> in the environment limits each account to n films in any
     // 24 hours. Admins are never capped, and the cap stops applying the moment films have a price.
     // (…and never for the board's pictures: a board is not a film — it has a budget of its own, below)
+    // THE PRICE IS ON (2026-12-09): films are charged filmQuote unless FILM_PRICED=off — and only then is this cap read.
+    const filmPriced = filmPricedFrom(process.env.FILM_PRICED);
     const freeCap = parseInt(process.env.FILM_FREE_DAILY_CAP || "", 10);
-    if (!seedsOnly && Number.isFinite(freeCap) && freeCap > 0 && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {
+    if (!seedsOnly && Number.isFinite(freeCap) && freeCap > 0 && !filmPriced && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)) {
       const made = await db.job.count({
         where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }, payload: { contains: '"contentType":"film"' } },
       });
@@ -1409,9 +1413,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     let approvedSceneImgs: (string | null)[] | undefined;
     const seedsRaw = ((form.get("approvedSceneImgs") as string) || "").trim();
     if (seedsRaw) { try { const s = JSON.parse(seedsRaw); if (Array.isArray(s) && s.length) approvedSceneImgs = s.map((x) => (typeof x === "string" && x ? x.slice(0, 2000) : null)); } catch { /* ignore malformed */ } }
-    // A music video is priced by its LENGTH: two five-second scenes are one ten-second scene's worth,
-    // so the same 30 seconds costs the same whatever the pace (mvBillScenes — the builder quotes with it).
-    const cost = estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
+    // THE PRICE (2026-12-09 — film-length.ts → filmQuote, the one function the page quotes with): a story by the seconds
+    // the Length slider says it runs, at its rung (acted 7 a second, told 2.5, told over stills 1 — a told story is
+    // "still" when asked for over its stills or when this server's pictures cannot move, as the page says it); a sung film
+    // by the seconds it runs (its scenes × each scene's seconds) at the acted rate. `scenes` is the count made: the approved
+    // script's, else the slider's — and the page quotes that same count. FILM_PRICED=off: free, as before (the estimate
+    // of plan-config.ts, 0, and the daily cap above).
+    const quote = filmQuote({
+      way: narrated ? "narrated" : "acted",
+      still: narrated && (storyPicturesOf(form.get("filmPictures")) === "still" || !storyMotionOn()),
+      scenes,
+      per: narrated ? NARRATOR_PACE[filmNarrator] : undefined,
+      // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
+      ...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),
+    });
+    const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
     // EDIT STORY (story-edit.ts): a narrated story opened from a finished one and told again carries over
     // what the page is not trusted to say — the language it is told in, the first story it is a telling
     // of, and its music bed. Read from THIS shop's own story; any other id is an ordinary new story.
@@ -1506,6 +1522,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // the film draws them itself (takeBoardSeeds; film-seeds.ts → seedsSkipOf reads the list). Off, or none: nothing added.
     const seedsSkip = seedsFrom && (await import("../lib/acted-picture")).anchorFacesOn() ? seedsSkipOf(form.get("seedsSkip")) : [];
 
+    // ONE PRESS, ONE CHARGE (2026-12-09, the price on): the page sends a key for the film it is sending (filmNonce — a new
+    // one after each film is queued). The same key again — a double tap before the button greyed, a browser's "resend"
+    // — is answered as the film already queued, and nothing is spent twice: held here while it is being queued (one
+    // server), and found on the job's own payload after.
+    const filmNonce = ((form.get("filmNonce") as string) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+    const nonceKey = filmNonce ? `${shop.id}:${filmNonce}` : "";
+    // (held BEFORE the look at the jobs, with no wait between the check and the hold: two presses in the same instant
+    //  cannot both pass)
+    if (nonceKey) {
+      if (FILM_SENDING.has(nonceKey)) return json({ ok: true, queued: "film", cost, scenes, again: true });
+      FILM_SENDING.add(nonceKey);
+      let seen = false;
+      try {
+        seen = (await db.job.count({
+          where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", createdAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) }, payload: { contains: `"filmNonce":"${filmNonce}"` } },
+        })) > 0;
+      } catch { /* no answer: the hold above still stops a second press while this one is sent */ }
+      if (seen) { FILM_SENDING.delete(nonceKey); return json({ ok: true, queued: "film", cost, scenes, again: true }); }
+    }
     let unbacked = 0, unbackedFromExtra = 0;
     try {
       const { fromExtra } = await spendTokens(shop.id, cost);
@@ -1514,6 +1549,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ...filmJob,
         ...(seedsFrom ? { seedsFrom, boardPrint: filmPrintOf((n) => form.get(n)) } : {}),
         ...(seedsSkip.length ? { seedsSkip } : {}),
+        ...(filmNonce ? { filmNonce } : {}),
         prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: "web",
       });
       unbacked = 0;
@@ -1526,6 +1562,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (name === "InsufficientTokensError") return json({ error: e instanceof Error ? e.message : tr(lang, "Not enough tokens.") });
       console.error("[film] enqueue failed:", e instanceof Error ? e.message : e);
       return json({ error: tr(lang, "Couldn't start the render — try again in a moment.") });
+    } finally {
+      if (nonceKey) FILM_SENDING.delete(nonceKey);
     }
   }
 
@@ -3084,6 +3122,11 @@ export default function FilmStudio() {
 
   const writing = treatmentFetcher.state !== "idle";
   const generating = nav.state !== "idle" && nav.formData?.get("intent") === "film";
+  // ONE PRESS, ONE CHARGE (2026-12-09, the price on): the key Generate sends with the film (the action's filmNonce) — made
+  // once the page is up (not on the server: the two would differ), and a NEW one after each film is queued, so the same
+  // film sent twice by a double tap or a browser's "resend" is charged once, and the next film is a film of its own.
+  const [filmNonce, setFilmNonce] = useState("");
+  useEffect(() => { setFilmNonce(Math.random().toString(36).slice(2, 12) + Date.now().toString(36)); }, [actionData?.ok && actionData?.queued === "film" ? actionData : null]); // eslint-disable-line react-hooks/exhaustive-deps
   // How many scenes the music video has RIGHT NOW: the storyboard's own count once it exists (the maker
   // can add and remove scenes there), else the song's, else what the picked length works out to.
   const mvSceneCount = seeds?.treatment.scenes.length || treatment?.scenes.length || scenes;
@@ -3094,8 +3137,32 @@ export default function FilmStudio() {
   const featureAllJson = JSON.stringify(singingNow.map((m) => ({ name: m.name.trim() })));
   /** a video this short has no room to share (the artist needs a turn too) */
   const tooShortToFeature = mvSceneCount * mvSceneSec < FEATURE_MIN_SECONDS;
-  // (a music video is priced by its length: two five-second scenes are one ten-second scene's worth)
-  const cost = estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);
+  /* THE PRICE (2026-12-09 — the owner: "Do it"). What Generate says is what the action takes: film-length.ts → filmQuote,
+   * with the very inputs the action reads from this form — the count it makes (the script's own, `mvSceneCount`: the
+   * storyboard's, else the written script's, else the slider's — the approvedTreatment the form sends), the telling, the
+   * rung (told over stills when picked, or when this server's pictures cannot move), the narrator's pace; a sung film by
+   * the seconds it runs (its scenes × each scene's seconds: a Music Video's pace, any other sung film's ten) at the acted
+   * rate. FILM_PRICED=off (d.filmPriced false): free, as before — plan-config.ts's estimate, 0. */
+  const quoteNow = filmQuote({
+    way: narrated ? "narrated" : "acted",
+    still: narrated && (!d.storyMotion || pictures === "still"),
+    scenes: mvSceneCount,
+    per: narrated ? NARRATOR_PACE[narratorId] : undefined,
+    // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
+    ...(tmpl?.lipSyncSinger || tmpl?.sung ? { mvSeconds: mvSceneCount * (tmpl?.lipSyncSinger ? mvSceneSec : 10) } : {}),
+  });
+  const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);
+  // …said under Generate, how it is reached: "35 seconds of film at 7 tokens a second: 245 Tokens" (with "you have N" beside it)
+  const costRuns = lengthSaid(quoteNow.seconds);
+  const costLine = t("{time} of film at {rate} tokens a second: {cost} Tokens", {
+    time: costRuns.clock !== null ? costRuns.clock : t("{n} seconds", { n: costRuns.seconds }),
+    rate: String(FILM_TOKENS_PER_SECOND[quoteNow.rung]), cost: cost.toLocaleString("en-US"),
+  });
+  /** What a told or acted film of n shots (scenes) comes to — filmQuote again, for the slider's stops and the rooms' figures
+   *  (a telling's own: acted, or told at its rung and narrator's pace). FILM_PRICED=off: plan-config.ts's 0 — the rooms
+   *  then show the estimate beside "free while we finish films", as before (film-rooms.ts → tellingRate). */
+  const chargeFor = (o: { acted: boolean; still?: boolean; per?: number }) => (n: number): number =>
+    d.filmPriced ? filmQuote({ way: o.acted ? "acted" : "narrated", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per }).tokens : estimateFilmTokens(n);
   const affordable = d.tokens >= cost;
   const productReady = !tmpl?.needsProduct || !!prodImage.trim();
   const canGo = d.hasPlan && d.canFilm && affordable && productReady && !generating;
@@ -3587,12 +3654,14 @@ export default function FilmStudio() {
   const roomRateOf = (op: Room["options"][number]) => {
     const nt = d.templates.find((x) => x.key === op.tmpl);
     const tells = !op.acted && !!nt?.dialogue && (d.narratable || []).includes(op.tmpl);
-    return tellingRate({
+    const o = {
       acted: !tells,
       still: tells && (!d.storyMotion || op.rung === "still"),
       shots: tells ? d.narratedScenes.def : (nt?.defaultScenes || 6),
       per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || "English_Trustworth_Man"] : undefined,
-    }, estimateFilmTokens);
+    };
+    // (priced: filmQuote at this telling — chargeFor; FILM_PRICED=off: 0, and the estimate is shown beside "free")
+    return tellingRate(o, chargeFor(o));
   };
   // (a Short is not a story's telling: it has no per-second figure of a film's — its preview says what it is)
   const roomRates = room?.phase1 ? room.options.filter((op) => op.key !== SHORT_KEY).map((op) => ({ key: op.key, rate: roomRateOf(op) })).filter((x) => !!x.rate) : [];
@@ -3610,7 +3679,7 @@ export default function FilmStudio() {
    * Length card after it say one number — and in ONE wording: the slider's own "≈ {n} tokens", and the same words for a
    * short length on Start and in the line read back above it ("23 seconds"). */
   const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === "still"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;
-  const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, estimateFilmTokens) : null;
+  const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, chargeFor(roomTelling)) : null;
   const roomRuns = roomTotalNow ? lengthSaid(roomTotalNow.seconds) : null;
   const roomTotalSaid = roomTotalNow && roomRuns
     ? `${t("≈ {n} tokens", { n: roomTotalNow.tokens.toLocaleString("en-US") })} · ${roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })}`
@@ -3904,9 +3973,11 @@ export default function FilmStudio() {
   // …AND AT ITS RUNG (2026-11-25, film-length.ts → priceWay): a told story over STILL pictures is the cheapest — as is
   // every told story on a server whose pictures cannot move (d.storyMotion off: the choice is not offered there)
   const lenStill = narrated && (!d.storyMotion || pictures === "still");
-  const lenTokens = (n: number) => (cost > 0 ? estimateFilmTokens(n) : tokensFor(priceWay(lenWay, lenStill), lenSecs(n)));
+  // …AND PRICED (2026-12-09): the figure is filmQuote's — what Generate says and the action takes — priced or free; while
+  // FILM_PRICED=off it is the estimate beside "free while we finish films", as before (the very same number)
+  const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer }).tokens;
   // what the story at the slider's length comes to told each way — the two tiles under the slider (PicturesPick)
-  const picTokens = (k: StoryPictures) => (cost > 0 ? estimateFilmTokens(lenPending ?? scenes) : tokensFor(priceWay(lenWay, k === "still"), lenSecs(lenPending ?? scenes)));
+  const picTokens = (k: StoryPictures) => filmQuote({ way: lenWay, still: k === "still", scenes: lenPending ?? scenes, per: lenPer }).tokens;
   // A SLIDER CANNOT ASK FIRST PER VALUE. Each length button was armed before it threw a written script away (the
   // page's "tap again" way); a drag passes through a dozen lengths. So with a script on the page a new length is
   // held as PENDING — the thumb shows it, nothing is thrown away — and one calm line under the slider asks, "This
@@ -3940,7 +4011,7 @@ export default function FilmStudio() {
     value: scenes,
     onChange: pickLen,
     secondsOf: lenSecs,
-    tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, estimateFilmTokens)?.tokens ?? 0,
+    tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, chargeFor(roomTelling))?.tokens ?? 0,
     minutesOf: (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== "still", per: lenPer, veo: dialogueEngine === "veo" }),
     // (an acted film is metered in SECONDS — the owner, 2026-12-06: "meter by second not by shots"; a told story counts scenes)
     unit: (narrated ? "scenes" : "seconds") as "scenes" | "seconds",
@@ -6129,6 +6200,7 @@ export default function FilmStudio() {
             </>)}
             <Form method="post" onSubmit={() => { sigAtSubmit.current = renderSig; }}>
               <input type="hidden" name="intent" value="film" />
+              {filmNonce && <input type="hidden" name="filmNonce" value={filmNonce} />}
               <input type="hidden" name="template" value={template} />
               <input type="hidden" name="filmGenre" value={filmGenre} />
               <input type="hidden" name="filmPace" value={mvPace} />
@@ -6172,7 +6244,7 @@ export default function FilmStudio() {
             </Form>
             {!seeds && <p className="mm-note mm-note-req"><Ico n="check" size={12} /> {t("Free — you see and edit every scene before anything is rendered.")}</p>}
             <div className="mm-eta"><span aria-hidden="true">⏱</span> {t("Est. render time")} <b>{filmEta({ lipSyncSinger: true, dialogue: false, scenes: mvSceneCount, sceneSec: mvSceneSec, engine: dialogueEngine })}</b></div>
-            <p className="mm-note">{cost > 0 ? <>{t("{base} + {per}/scene × {n} = {cost} Tokens", { base: d.base, per: d.perScene, n: mvBillScenes(mvSceneCount, mvSceneSec), cost })} · <span className={affordable ? "fs-bal" : "fs-bal low"}>{t("you have {n}", { n: d.tokens })}</span></> : t("Free while we dial this in — pricing comes later.")}</p>
+            <p className="mm-note">{cost > 0 ? <>{costLine} · <span className={affordable ? "fs-bal" : "fs-bal low"}>{t("you have {n}", { n: d.tokens })}</span></> : t("Free while we dial this in — pricing comes later.")}</p>
             {!d.hasPlan && <p className="fs-err">{t("Pick a plan on the Dashboard first — film runs on tokens.")}</p>}
             {d.hasPlan && !affordable && <p className="fs-err">{t("Not enough tokens for this length — shorten it, or top up on the Plans page.")}</p>}
             {actionData?.error && <p className="fs-err">{actionData.error}</p>}
@@ -6949,6 +7021,7 @@ export default function FilmStudio() {
             the box asks instead; with a script or a storyboard on the page, the writer is not called at all) */}
         <Form method="post" onSubmit={(e) => { if (!treatment && !seeds && noIdeaYet()) { e.preventDefault(); return; } sigAtSubmit.current = storySig; }}>
           <input type="hidden" name="intent" value="film" />
+          {filmNonce && <input type="hidden" name="filmNonce" value={filmNonce} />}
           <input type="hidden" name="template" value={template} />
           {isStoryboard && <input type="hidden" name="dialogueEngine" value={dialogueEngine} />}
           {isStoryboard && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}
@@ -7058,7 +7131,7 @@ export default function FilmStudio() {
         </Form>
         <p className="fs-cost">
           {cost > 0
-            ? <>{t("{base} + {per}/scene × {n} = {cost} Tokens", { base: d.base, per: d.perScene, n: scenes, cost })}{" · "}<span className={affordable ? "fs-bal" : "fs-bal low"}>{t("you have {n}", { n: d.tokens })}</span></>
+            ? <>{costLine}{" · "}<span className={affordable ? "fs-bal" : "fs-bal low"}>{t("you have {n}", { n: d.tokens })}</span></>
             : t("Free for now — pricing comes later.")}
         </p>
         {!treatment && <p className="fs-hint">{narrated ? t("Tip: write and draw it above first so you see exactly what renders — or Generate straight away and we'll write it, draw it and tell it for you.") : t("Tip: write the treatment above first so you see exactly what renders — but you can Generate straight away and we'll script it for you.")}</p>}
@@ -7086,9 +7159,11 @@ export default function FilmStudio() {
  * allowing up to 5 minutes with estimated final pricing for generations"). What it says comes from film-length.ts;
  * these are the page's own few words about it. */
 
-/** A told story's pace when its narrator is a slow, performed voice: seconds a scene (the first live story, told
- *  by the Hollow voice, ran 83 s for six scenes). Every other voice tells at film-length.ts's usual pace. */
-const NARRATOR_PACE: Record<string, number> = { "char:keeper": 14, "char:mary": 13, "char:coco": 12, "char:howl": 12 };
+/* (A told story's pace when its narrator is a slow, performed voice — NARRATOR_PACE — lives in film-length.ts since
+ *  2026-12-09: the Archive's "tell it again" is priced at the same pace.) */
+
+/** The films being queued right now, by shop and the page's key for the press (the action's ONE PRESS, ONE CHARGE). */
+const FILM_SENDING = new Set<string>();
 
 /** The slider's stops with the length the film HAS among them — a script taken to twelve lines on the board, a next
  *  episode of eighteen scenes — so the thumb sits on what will be made, never on the stop beside it. A length past

@@ -3,8 +3,9 @@
  * One finished narrated story of the signed-in shop → its narration translated (one text call, here, so a
  * failure is said at once) → an ordinary narrated-film render job that carries the translated words as its
  * approved story and the ORIGINAL pictures as its already-made pictures. The pipeline then only voices and
- * cuts: no picture is drawn again. It is a film like any other — same price (films are free while the
- * section is being finished), same daily cap (the caller checks it), and it lands in the Archive as its
+ * cuts: no picture is drawn again. It is a film like any other — priced as the narrated film it is
+ * (story-translate.ts → tellAgainQuote, 2026-12-09; free with FILM_PRICED=off), the same daily cap while
+ * films are free (the caller checks it), and it lands in the Archive as its
  * own piece; the original is never touched.
  */
 import path from "node:path";
@@ -13,10 +14,11 @@ import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { enqueueJob } from "./job-queue.server";
 import { refundTokens, spendTokens } from "./tokens.server";
-import { estimateFilmTokens } from "./plan-config";
+import { filmPricedFrom } from "./film-length";
+import { storyMotionOn } from "./story-motion.server";
 import { CONTENT_LANG_NATIVE, normalizeContentLang } from "./content-lang";
 import { castCardsOf, castToken, placesOf } from "./story-picture";
-import { canTellIn, isNarratedStory, storyLangOf, storyPicturesFrom, storyWordsToTranslate, toldFrom, translateAsk, translatedTreatment } from "./story-translate";
+import { canTellIn, isNarratedStory, storyLangOf, storyPicturesFrom, storyWordsToTranslate, tellAgainQuote, toldFrom, translateAsk, translatedTreatment } from "./story-translate";
 import { storyCameraOf, storyIsStill } from "./story-motion";
 
 /** Why nothing was started. The caller owns the sentence (and the member's language). */
@@ -127,8 +129,10 @@ export async function tellStoryAgain(opts: { shopId: string; assetId: string; la
   }
 
   // THE RENDER — a narrated film job, charged as one (the queue refunds a prepaid job that fails for good)
+  // (2026-12-09, the price on: tellAgainQuote — the figure the Archive's button shows, from the same story, the same scene
+  //  count — translatedTreatment keeps every scene — and the same switch; FILM_PRICED=off: 0, as before)
   const scenes = told.scenes.length;
-  const cost = estimateFilmTokens(scenes);
+  const cost = tellAgainQuote(asset.metaJson, scenes, { priced: filmPricedFrom(process.env.FILM_PRICED), motion: storyMotionOn() });
   let fromExtra = 0;
   if (cost > 0) {
     try { fromExtra = (await spendTokens(shopId, cost)).fromExtra; }

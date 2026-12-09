@@ -22,6 +22,7 @@ import {
   type Cut, type ShotRole,
 } from "../app/lib/mv-pace.ts";
 import { ORIGINAL_LYRICS_RULE } from "../app/lib/lyrics-rules.ts";
+import { filmQuote } from "../app/lib/film-length.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), "utf8");
@@ -67,9 +68,18 @@ test("a video costs its length, whatever the pace", () => {
   assert.equal(mvBillScenes(1, 5), 1, "never less than one");
   assert.equal(mvBillScenes(3, 5), 2, "an odd number of five-second scenes rounds up");
   // the page quotes with the function the action charges with
+  // (UPDATED 2026-12-09, the price on: both charge filmQuote — a music video by its seconds, scenes × each scene's seconds,
+  //  at the acted rate — and with FILM_PRICED=off, plan-config's estimate by mvBillScenes, as before)
   const ui = read("app", "routes", "web.film.tsx");
-  assert.match(ui, /const cost = estimateFilmTokens\(tmpl\.lipSyncSinger \? mvBillScenes\(scenes, filmSceneSeconds\) : scenes\);/);
-  assert.match(ui, /const cost = estimateFilmTokens\(tmpl\?\.lipSyncSinger \? mvBillScenes\(mvSceneCount, mvSceneSec\) : scenes\);/);
+  assert.ok(ui.includes("const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);"));
+  assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"));
+  assert.ok(ui.includes("...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),"));
+  assert.ok(ui.includes("...(tmpl?.lipSyncSinger || tmpl?.sung ? { mvSeconds: mvSceneCount * (tmpl?.lipSyncSinger ? mvSceneSec : 10) } : {}),"));
+  // the same 30 seconds at either pace is one price: 210 tokens
+  for (const s of MV_SECONDS) {
+    assert.equal(filmQuote({ way: "acted", scenes: sceneCountFor(s, 5), mvSeconds: sceneCountFor(s, 5) * 5 }).tokens, filmQuote({ way: "acted", scenes: sceneCountFor(s, 10), mvSeconds: sceneCountFor(s, 10) * 10 }).tokens, `${s}s`);
+  }
+  assert.equal(filmQuote({ way: "acted", scenes: 3, mvSeconds: 30 }).tokens, 210);
 });
 
 test("a short video leads with the performance; a longer one follows the director's cadence", () => {

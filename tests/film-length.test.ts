@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   FILM_TOKENS_PER_SECOND, MAX_FILM_SECONDS, SHOT_SECONDS, WRITE_AT_ONCE, clampShots, clockLabel, filmPlaces, laneMinutes, lengthStops, maxShots, minShots, partBrief, planBrief, planSchema,
-  priceWay, renderMinutes, scriptParts, secondsFor, takePlan, tokensFor, turnPart, type FilmWay,
+  priceWay, renderMinutes, scriptParts, secondsFor, takePlan, tokensFor, turnPart, type FilmWay, filmQuote, filmPricedFrom,
   ONE_PLACE_KEPT,
 } from "../app/lib/film-length.ts";
 import { TYPICAL_SHOT_SECONDS, clipSecondsFor, estimateSpeakSeconds } from "../app/lib/speech-meter.ts";
@@ -141,26 +141,29 @@ test("a clock reads to the nearest five seconds, and a film is never said to be 
 });
 
 test("THE PRICE: an estimate, rounded up to a five — and at these rates every generation clears his 20%", () => {
-  // (the still rung joined on 2026-11-25 — its own test below; the two ways' rates are what they were)
-  assert.deepEqual(FILM_TOKENS_PER_SECOND, { acted: 5, narrated: 2.5, still: 1 });
-  assert.equal(tokensFor("acted", 20), 100);
-  assert.equal(tokensFor("acted", 29), 145);
-  assert.equal(tokensFor("acted", 29.1), 150);
-  assert.equal(tokensFor("acted", 300), 1500);
+  // (the still rung joined on 2026-11-25 — its own test below)
+  // (UPDATED 2026-12-09, the price turned on — the owner: "Do it": acted is 7 a second, was 5. The acted engine is now Kling 4
+  //  at 1080p, $0.235 a second of output — 5 × $0.0433 = $0.217 was BELOW its cost; 7 = $0.303 clears his 20%.)
+  assert.deepEqual(FILM_TOKENS_PER_SECOND, { acted: 7, narrated: 2.5, still: 1 });
+  assert.equal(tokensFor("acted", 20), 140);
+  assert.equal(tokensFor("acted", 29), 205);
+  assert.equal(tokensFor("acted", 30), 210);
+  assert.equal(tokensFor("acted", 300), 2100);
   assert.equal(tokensFor("narrated", 57), 145);
   assert.equal(tokensFor("narrated", 300), 750);
   assert.equal(tokensFor("acted", 0), 0);
   for (const way of WAYS) for (const s of [5, 37, 141, 299]) assert.equal(tokensFor(way, s) % 5, 0);
   // the arithmetic in film-length.ts, from the code's own figures. A Studio token is worth $0.0433.
   const TOKEN_USD = 0.0433;
-  // ACTED: the take is paid by the second, at fal Kling 3 Omni pro's $0.14 — a 7 s take for 5.8 s of film
-  const eng = read("app", "lib", "film-dialogue.server.ts");
-  assert.ok(eng.includes("fal: \"fal · Kling 3 Omni pro ($0.14/s)\","));
-  const take = clipSecondsFor("I told you not to come back here. Nothing in this house belongs to you anymore.");
-  assert.equal(take, 7);
-  const acted = (take * 0.14) / SHOT_SECONDS.acted + 0.011; // …and about a cent a second for pictures, looks, listens
-  assert.ok(acted > 0.17 && acted < 0.19, `$${acted.toFixed(3)} a second`);
+  // ACTED (UPDATED 2026-12-09): Kling 4 at 1080p, fal's $0.235 a second of output (lean-scenes.ts → LEAN_PER_SECOND), and
+  // about a cent a second more for the writing, the place pictures and the room sound
+  const lean = read("app", "lib", "lean-scenes.ts");
+  assert.ok(lean.includes("export const LEAN_PER_SECOND = 0.235;"));
+  const acted = 0.235 + 0.01;
   assert.ok(FILM_TOKENS_PER_SECOND.acted * TOKEN_USD >= acted * 1.2, "acted: at least 20% over what it costs");
+  assert.ok(5 * TOKEN_USD < acted, "the old 5 a second was below cost — why it moved");
+  // (the take arithmetic of the Kling 3 days still holds for the speech meter)
+  assert.equal(clipSecondsFor("I told you not to come back here. Nothing in this house belongs to you anymore."), 7);
   // NARRATED: every scene's picture moves, asked for in whole seconds; a 2K picture a scene, one in three twice
   const told = (motionSeconds(SHOT_SECONDS.narrated) * MOTION_USD_PER_SECOND + 0.15 * 1.33 + 0.05) / SHOT_SECONDS.narrated + 0.004;
   assert.ok(told > 0.07 && told < 0.09, `$${told.toFixed(3)} a second`);
@@ -177,10 +180,10 @@ test("THE STILL RUNG: a told story over its still pictures is the cheapest — 1
   assert.ok(FILM_TOKENS_PER_SECOND.still * TOKEN_USD >= still * 1.2, "still: at least 20% over what it costs");
   // the three rungs, cheapest first
   assert.ok(FILM_TOKENS_PER_SECOND.still < FILM_TOKENS_PER_SECOND.narrated && FILM_TOKENS_PER_SECOND.narrated < FILM_TOKENS_PER_SECOND.acted);
-  // a one-minute story: still 60 · moving 150 · acted 300 — and five minutes of each
+  // a one-minute story: still 60 · moving 150 · acted 420 (acted UPDATED 2026-12-09: 7 a second, was 5 → 300)
   assert.equal(tokensFor("still", 60), 60);
   assert.equal(tokensFor("narrated", 60), 150);
-  assert.equal(tokensFor("acted", 60), 300);
+  assert.equal(tokensFor("acted", 60), 420);
   assert.equal(tokensFor("still", 300), 300);
   assert.equal(tokensFor("still", 57), 60, "rounded UP to a five, as the others are");
   assert.equal(tokensFor("still", 0), 0);
@@ -200,8 +203,50 @@ test("THE STILL RUNG: a told story over its still pictures is the cheapest — 1
   }
   // the arithmetic is said where the rate is
   const src = read("app", "lib", "film-length.ts");
-  assert.ok(src.includes("$0.029 × 1.2 ÷ $0.0433 = 0.80 — so 1. A one-minute story: still 60 · moving 150 · acted 300."));
-  assert.ok(src.includes("export const FILM_TOKENS_PER_SECOND: Record<PriceWay, number> = { acted: 5, narrated: 2.5, still: 1 };"));
+  assert.ok(src.includes("$0.029 × 1.2 ÷ $0.0433 = 0.80 — so 1. A one-minute story: still 60 · moving 150 · acted 420."));
+  assert.ok(src.includes("export const FILM_TOKENS_PER_SECOND: Record<PriceWay, number> = { acted: 7, narrated: 2.5, still: 1 };"));
+});
+
+/* ---- THE PRICE IS ON (2026-12-09 — the owner: "Do it") ---- */
+
+test("filmQuote: each telling by the seconds the slider says, still vs moving, a music video by its length — rounded up to a five", () => {
+  // ACTED — 7 a second of the slider's seconds (5.8 a shot): a 30-second film is 210
+  assert.deepEqual(filmQuote({ way: "acted", scenes: 5 }), { tokens: 205, seconds: 29, rung: "acted" });
+  assert.equal(filmQuote({ way: "acted", scenes: 6 }).tokens, tokensFor("acted", secondsFor("acted", 6)));
+  assert.equal(filmQuote({ way: "acted", scenes: 6 }).seconds, 35);
+  assert.equal(filmQuote({ way: "acted", scenes: 6 }).tokens, 245);
+  assert.equal(filmQuote({ way: "acted", scenes: 52 }).tokens, 2100, "five minutes acted");
+  // an acted film asked "still" is still acted, and a narrator's pace is not an acted film's
+  assert.deepEqual(filmQuote({ way: "acted", still: true, scenes: 6, per: 14 }), filmQuote({ way: "acted", scenes: 6 }));
+  // TOLD, pictures moving — 2.5 a second; over STILL pictures — 1 a second
+  assert.deepEqual(filmQuote({ way: "narrated", scenes: 6 }), { tokens: 145, seconds: 57, rung: "narrated" });
+  assert.deepEqual(filmQuote({ way: "narrated", still: true, scenes: 6 }), { tokens: 60, seconds: 57, rung: "still" });
+  // …at the narrator's pace: a slow voice runs longer, and is charged for the seconds it runs
+  assert.deepEqual(filmQuote({ way: "narrated", scenes: 6, per: 14 }), { tokens: 210, seconds: 84, rung: "narrated" });
+  assert.equal(filmQuote({ way: "narrated", still: true, scenes: 6, per: 14 }).tokens, 85);
+  // a minute told: 150 moving, 60 still (the slider's own stops)
+  assert.equal(tokensFor("narrated", 60), 150);
+  assert.equal(tokensFor("still", 60), 60);
+  // A MUSIC VIDEO — its seconds at the ACTED rate, whatever the way or the count says
+  assert.deepEqual(filmQuote({ way: "acted", scenes: 3, mvSeconds: 30 }), { tokens: 210, seconds: 30, rung: "acted" });
+  assert.equal(filmQuote({ way: "acted", scenes: 6, mvSeconds: 6 * 5 }).tokens, 210, "six five-second scenes = three ten-second ones");
+  assert.equal(filmQuote({ way: "narrated", still: true, scenes: 3, mvSeconds: 30 }).tokens, 210);
+  assert.equal(filmQuote({ way: "acted", scenes: 12, mvSeconds: 120 }).tokens, 840);
+  // rounding: always UP to a five, never 0 for a film that runs
+  for (const way of WAYS) for (const n of [1, 2, 3, 7, 13, 31]) {
+    for (const still of [false, true]) {
+      const q = filmQuote({ way, still, scenes: n });
+      assert.equal(q.tokens % 5, 0);
+      assert.ok(q.tokens > 0 && q.tokens >= q.seconds * FILM_TOKENS_PER_SECOND[q.rung], `${way} ${n} ${still}`);
+      assert.ok(q.tokens - q.seconds * FILM_TOKENS_PER_SECOND[q.rung] < 5);
+    }
+  }
+  assert.equal(filmQuote({ way: "acted", scenes: 1, mvSeconds: 0 }).tokens, tokensFor("acted", secondsFor("acted", 1)), "no MV length: priced as the story it is");
+});
+
+test("FILM_PRICED: on unless it says off", () => {
+  for (const on of [undefined, null, "", "on", "1", "true", "yes"]) assert.equal(filmPricedFrom(on), true, String(on));
+  for (const off of ["off", "OFF", " Off ", "off\n"]) assert.equal(filmPricedFrom(off), false, off);
 });
 
 test("how long it takes: acted shots one after another; a told story by the sum the page already counts down from", () => {
