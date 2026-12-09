@@ -739,3 +739,13 @@ test("the Studio's action says which job it queued, and the Stage is told before
   assert.ok(land.includes("watchedJobRef.current = queuedJob(queuedKindRef.current, d.recentGens || [], makingStartedRef.current - 20_000);"), "before any piece is judged");
   assert.ok(studio.includes('watchedJobRef.current = f.id; // picked back up after a reload: this is the job\n    queuedKindRef.current = "";'));
 });
+
+test("an OPERATOR's film may render beside their others (accuracy testing, 2026-12-09); a customer's waits for their own", async () => {
+  const film = (id: string, shop: string, m: number, op = false): Row => ({ ...row(id, shop, "GENERATE_VIDEO_AD", m), payload: JSON.stringify({ contentType: "film", ...(op ? { __operator: true } : {}) }) });
+  const { door } = memoryQueue([film("c2", "C", 0), film("o2", "O", 1, true)]);
+  const served = new Map<string, number>();
+  // both members already have a film running: the customer's second waits, the operator's second starts
+  assert.equal((await claimNext("render", door, served, 1000, new Set(["C", "O"])))?.id, "o2");
+  assert.equal(await claimNext("render", door, served, 1001, new Set(["C", "O"])), null);
+  assert.ok(read("app", "routes", "web.film.tsx").includes("...(isAdminEmail(account.email) ? { __operator: true } : {}),"));
+});

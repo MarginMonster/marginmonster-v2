@@ -1556,6 +1556,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ...(seedsFrom ? { seedsFrom, boardPrint: filmPrintOf((n) => form.get(n)) } : {}),
         ...(seedsSkip.length ? { seedsSkip } : {}),
         ...(filmNonce ? { filmNonce } : {}),
+        // (an OPERATOR's film may render beside their others — job-lanes.ts → OPERATOR_MARK: accuracy testing, 2026-12-09)
+        ...(isAdminEmail(account.email) ? { __operator: true } : {}),
         prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: "web",
       });
       unbacked = 0;

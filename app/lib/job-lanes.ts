@@ -104,7 +104,13 @@ export function laneWhere(lane: Lane): LaneWhere {
   return { type: { notIn: [...PICTURE_TYPES, ...DESK_TYPES, ...SEED_TYPES] }, NOT: { type: "GENERATE_VIDEO_AD", payload: { contains: STORY_MARK } } };
 }
 
-export type Waiting = { id: string; shopId: string; createdAt: Date | number | string; attempts?: number; updatedAt?: Date | number | string };
+export type Waiting = { id: string; shopId: string; createdAt: Date | number | string; attempts?: number; updatedAt?: Date | number | string; payload?: string | null };
+
+/** AN OPERATOR'S JOB (2026-12-09 — accuracy testing): queued by an admin account (web.film.tsx), it may take a slot beside that
+ *  account's other running jobs — the one-slot-a-member rule is for customers sharing the lanes, and it made a four-film test
+ *  batch run one after another. Written as JSON.stringify writes it; no member's words can spell it. */
+export const OPERATOR_MARK = '"__operator":true';
+export const operatorJob = (j: { payload?: string | null }): boolean => typeof j.payload === "string" && j.payload.includes(OPERATOR_MARK);
 
 const at = (v: Date | number | string): number => (v instanceof Date ? v.getTime() : typeof v === "number" ? v : new Date(v).getTime());
 
@@ -205,7 +211,7 @@ export type QueueDoor<T extends Waiting> = {
 export async function claimNext<T extends Waiting>(lane: Lane, door: QueueDoor<T>, lastServed: Map<string, number>, now: number = Date.now(), busy: ReadonlySet<string> = new Set()): Promise<T | null> {
   // (ONE RUNNING JOB PER MEMBER IN A LANE OF SEVERAL SLOTS: a member who queues five films gets them one after another,
   //  and the other slots go to other members — never one member holding every slot)
-  const waiting = (await door.waiting(laneWhere(lane), LANE_LOOKAHEAD)).filter((j) => !resting(j, now) && !busy.has(j.shopId));
+  const waiting = (await door.waiting(laneWhere(lane), LANE_LOOKAHEAD)).filter((j) => !resting(j, now) && (!busy.has(j.shopId) || operatorJob(j)));
   for (const candidate of takeTurns(waiting, lastServed)) {
     if (await door.claim(candidate.id)) {
       lastServed.set(candidate.shopId, now);
