@@ -715,7 +715,7 @@ export type LeanElementFiles = { frontalImage: string; referenceImages: string[]
 /** THE BODY OF ONE CALL, as fal's kling/v4/reference-to-video takes it: the shots (multi_prompt), their total length, the
  *  place picture as the first frame, the stock actors as elements — each one's Kling voice bound when it has one, at most
  *  three — 1080p, the frame. */
-export function leanRequestBody(call: LeanCall, o: { /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine }): Record<string, unknown> {
+export function leanRequestBody(call: LeanCall, o: { /** the place's picture — @Image1 (PLACE_REF) */ placeImage: string; /** the first frame: only a part that carries on a scene (its previous part's last frame); "" none */ startImage?: string; filesFor: (id: string) => LeanElementFiles; voiceFor?: (id: string) => string; aspect: LeanAspect; engine?: LeanEngine; /** send the call as ONE prompt in Kling's own structure (guidePrompt) */ guide?: boolean; genre?: string | null }): Record<string, unknown> {
   const engine = o.engine || LEAN_ENGINES.kling4;
   let voices = 0;
   const elements = call.elements.map((p) => {
@@ -726,9 +726,11 @@ export function leanRequestBody(call: LeanCall, o: { /** the place's picture —
     return { frontal_image_url: f.frontalImage, reference_image_urls: f.referenceImages.filter(Boolean).slice(0, 3), ...(v ? { voice_id: v } : {}) };
   });
   return {
-    ...(engine.multiPrompt
-      ? { multi_prompt: call.multiPrompt.map((s) => ({ prompt: s.prompt, duration: s.duration })) }
-      : { prompt: flashPrompt(call) }),
+    ...(engine.multiPrompt && o.guide
+      ? { prompt: guidePrompt(call, o.genre) }
+      : engine.multiPrompt
+        ? { multi_prompt: call.multiPrompt.map((s) => ({ prompt: s.prompt, duration: s.duration })) }
+        : { prompt: flashPrompt(call) }),
     duration: call.seconds,
     image_urls: [o.placeImage],
     ...(o.startImage ? { start_image_url: o.startImage } : {}),
@@ -746,6 +748,43 @@ export function continuedFrom(calls: ReadonlyArray<Pick<LeanCall, "scene" | "par
   const c = calls[i];
   if (!c || !(c.part > 0)) return -1;
   return calls.findIndex((d) => d.scene === c.scene && d.part === c.part - 1);
+}
+
+/* KLING'S OWN PROMPT STRUCTURE (2026-12-09 — research for the owner's "accuracy… perfect quality"). Kling's 4.0 user guide
+ * (kling.ai/quickstart/kling-4-model-user-guide) writes a reference-to-video prompt as: ASSET ROLES ("without stated roles the
+ * model will infer their intended use, making the results less predictable") → overall settings → TIMED EVENTS ("0–3 s: …")
+ * → audio, with "no subtitles, no background music" the only exclusions it calls necessary. fal caps each multi_prompt SHOT
+ * at 512 characters (KlingV4Shot.prompt maxLength 512 — fal's openapi), so the roles, the head count, the outfits and the
+ * realism words never all fit; the call's single `prompt` has no such cap. LEAN_PROMPT picks how a call is sent:
+ *   "shots"       — multi_prompt, shot by shot (as before)
+ *   "guide"       — one prompt in Kling's structure, every film
+ *   "admin-guide" — (unset) the guide for operators' films, shots for everyone else: the A/B before it goes to all. */
+export type LeanPromptMode = "shots" | "guide" | "admin-guide";
+export const leanPromptMode = (env: Record<string, string | undefined> = process.env): LeanPromptMode => {
+  const v = String(env.LEAN_PROMPT ?? "").trim().toLowerCase();
+  return v === "shots" || v === "guide" ? v : "admin-guide";
+};
+/** The call in Kling's own structure: roles, cast count, look, timed shots, audio. */
+export function guidePrompt(call: LeanCall, genre?: string | null): string {
+  const roles = call.elements.map((p, i) => `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""} — keep the face, hair and outfit exactly the same in every shot.`);
+  const n = call.elements.length;
+  const who = n === 0 ? "Nobody is in this scene." : `Exactly ${n === 1 ? "one person" : n === 2 ? "two people" : `${n} people`} in this scene: ${call.elements.map((_, i) => `@Element${i + 1}`).join(n === 2 ? " and " : ", ")}. Nobody else is ever seen.`;
+  const global = leanGlobalLine(genre);
+  const strip = (p: string): string => {
+    let s = p;
+    for (const lead of [`${global} `, `${LEAN_REALISM} `, `${LEAN_REALISM_SHORT} `]) if (s.startsWith(lead)) { s = s.slice(lead.length); break; }
+    return s.replace(/^Set in the place shown in @Image1\.\s*/, "");
+  };
+  let t = 0;
+  const shots = call.shots.map((s) => { const a = t; t += s.seconds; return `${a}–${t} s: ${strip(s.prompt)}`; });
+  return [
+    `ASSETS: ${roles.join(" ")} @Image1 is the place: ${oneLine(call.where)}.`,
+    `CAST: ${who}`,
+    `LOOK: ${global} Real skin with natural texture and pores; anything held is real, sharp and in focus.`,
+    `SHOTS (each line starts the moment its shot begins; one speaker at a time):`,
+    ...shots,
+    `AUDIO: only the quoted lines are spoken, in English; the natural room sound of the place under them. No subtitles, no background music.`,
+  ].join("\n");
 }
 
 /** Kling 4 Flash's one prompt: the call's shots in order, each as Kling's guide writes a shot — "Shot 1 (3s): …". */
