@@ -68,7 +68,8 @@ import { nearestLoaded } from "../../lib/spin-frames";
 import { lengthEnergy } from "../../lib/length-energy";
 // (V2 — an operator's, behind HORROR_HALL_V2: its pieces are HANDED IN by the page, as a genre house's are, so this file
 //  imports only their type — erased when it is built — and Horror without them is drawn exactly as it was)
-import type { HallV2 } from "./HorrorHallV2";
+import type { HallV2, StageItem } from "./HorrorHallV2";
+import type { MoreTile } from "../../lib/more-shelf";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 type Wing = "studio" | "ff" | "films" | "ideas";
@@ -337,8 +338,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const [file, setFile] = useState<number | null>(null);
   /** (v2) a phone (≤ 600 px): the cast is a swipe stage, the tellings a swipe row, the file and the trays bottom sheets */
   const [phone, setPhone] = useState(false);
-  /** (v2, a phone) the telling centred in its swipe row — the one whose film plays */
-  const [centred, setCentred] = useState<string | null>(null);
+  /** (v2) the "More" wing opened from the cameras' channel: straight to the cameras */
+  const [moreCams, setMoreCams] = useState(false);
   /** what the pointer is over, or what has the keyboard: "tell:<key>", "cam:<key>", "film:<id>", "door:<wing>", "fig:<n>" */
   const [hot, setHot] = useState<string | null>(null);
   const [beat, setBeat] = useState(0);
@@ -631,16 +632,6 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     mq.addEventListener?.("change", on);
     return () => mq.removeEventListener?.("change", on);
   }, [!!v2]); // eslint-disable-line react-hooks/exhaustive-deps
-  // (v2, a phone: the telling CENTRED in its swipe row is the one whose film plays — only that one)
-  useEffect(() => {
-    const row = root.current?.querySelector("#fh-tells");
-    if (!v2 || !phone || !row || typeof IntersectionObserver === "undefined") { setCentred(null); return; }
-    const io = new IntersectionObserver((seen) => {
-      for (const s of seen) if (s.isIntersecting && s.intersectionRatio >= 0.6) setCentred((s.target as HTMLElement).dataset.pick || null);
-    }, { root: row, threshold: [0.6] });
-    row.querySelectorAll(".fh-tell").forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [!!v2, phone, wing]); // eslint-disable-line react-hooks/exhaustive-deps
   /** to one of the studio's own controls (the empty shelf's "make the first one" goes to the idea box) */
   const goTo = (sel: string) => {
     setWing("studio");
@@ -707,6 +698,23 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       </span>
     );
   };
+  // (v2: WHO IS IN IT, as the cast stage and the hall's "Starring" strip show it — the hall's people, the first place to
+  //  add someone, and the monster; a tap is the house's own: a person's file, the tray for the rest)
+  const stageItems: StageItem[] = v2 && casting && stars ? [
+    ...figures.filter((f) => f.slot !== null && !!f.face && !f.shade).map((f) => ({ key: f.key, kind: "star" as const, slot: f.slot as number, face: f.face, ours: !!f.ours })),
+    ...figures.filter((f) => f.slot !== null && f.shade).slice(0, 1).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null })),
+    ...(monsterRow ? [{ key: "monster", kind: "monster" as const, slot: "monster" as const, face: pickedMonster }] : []),
+  ] : [];
+  // (v2: a "More" channel or tile taken — a prompt goes into the box with its telling picked, scrolled to; the cameras
+  //  open the left door's wing at its cameras)
+  const takeMore = (x: MoreTile) => {
+    if (x.go.kind === "cameras") { setMoreCams(true); openWing("ff"); return; }
+    const go = x.go;
+    onTopic(t(go.idea));
+    if (room.options.some((op) => op.key === go.pick)) onPick(go.pick);
+    goTo("#fr-idea");
+  };
+  const openItem = (it: StageItem) => { if (it.kind === "star") openFile(it.slot as number); else openTray(it.slot, phone ? "studio" : "hall"); };
   // (v2: the open cast file — in the hall on a wide screen; on a phone a sheet over the page, and its Change opens the
   //  studio's own tray, where the customer is, not the hall's above the screen)
   const fileFig = v2 && file !== null ? figures.find((x) => x.slot === file && !x.shade && !!x.face) : null;
@@ -762,12 +770,16 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
 
             {/* THE WINGS ARE THE HALL'S OWN DOORS: the whole door is the button, and what it is is a HOTSPOT on it — a
                 small marker on the thing itself (`fh-dot`), a hairline, and its words straight on the photograph. No box. */}
-            {cams.length ? (
+            {/* (v2: the left door is the house's "More" shelf — there even where the cameras are not offered) */}
+            {cams.length || v2 ? (
               <button type="button" className={`fh-door fh-d-ff${wing === "ff" ? " on" : ""}`} data-wing="ff" aria-pressed={wing === "ff"} onClick={() => openWing(wing === "ff" ? "studio" : "ff")} {...lit("door:ff")}>
                 <span className="fh-sign">
                   <i className="fh-dot" aria-hidden="true" />
-                  <span className="fh-sign-t">{t("Caught on camera")}</span>
-                  <small>{t("Make it look like real phone or security video")}</small>
+                  {/* (v2: the left door is "MORE HORROR" — the house's shelf, lib/more-shelf.ts; its cameras are one tile in it) */}
+                  {v2 ? <span className="fh-sign-t">{t(v2.shelf.door.title)}</span> : <span className="fh-sign-t">{t("Caught on camera")}</span>}
+                  {v2 ? <small>{t(v2.shelf.door.line)}</small> : <small>{t("Make it look like real phone or security video")}</small>}
+                  {/* (v2: a hotspot is a BUTTON — it says so) */}
+                  {v2 ? <span className="hv-open" aria-hidden="true">{t("Open")} <b>›</b></span> : null}
                   {/* (looked at: a little security monitor shows what it looks like — the house cam's own clip) */}
                   {houseCam ? (
                     <span className="fh-fold" aria-hidden="true"><span className="fh-screen fh-cctv">
@@ -799,6 +811,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 <i className="fh-dot" aria-hidden="true" />
                 <span className="fh-sign-t">{t(set.shelf)}</span>
                 <small>{films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one")}</small>
+                {v2 ? <span className="hv-open" aria-hidden="true">{t("Open")} <b>›</b></span> : null}
                 {/* (looked at: the newest tape plays) */}
                 {newest ? (
                   <span className="fh-fold" aria-hidden="true"><span className="fh-screen fh-tapeview">
@@ -856,7 +869,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
 
         {trayBox("hall")}
         {/* (v2: the hall is a security feed — and a stock actor's file, risen where the tray rises) */}
-        {v2 ? <v2.Feed calm={calm} seen={hallSeen} /> : null}
+        {/* (…and, on a phone, who is in the film, said on the first screen: their faces, named — a tap is theirs) */}
+        {v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{stageItems.length ? <v2.Starring items={stageItems} onOpen={openItem} t={t} /> : null}</> : null}
         {v2 && !phone ? fileNode : null}
       </section>
 
@@ -865,11 +879,15 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2></header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>
+              {/* (v2, a phone: the "More" channels, right under the hall — first in the studio's header, by its order) */}
+              {v2 ? <v2.MoreRow shelf={v2.shelf} hasCams={cams.length > 0} calm={calm} onTake={takeMore} t={t} /> : null}</header>
 
             <div className="fh-sec">
               <div className="fh-lab"><i>01</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{t("Surprise me")}</button> : null}
+                {/* (v2: every step says, in one plain line, what to do) */}
+                {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
               </div>
               <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
               {starters.length ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
@@ -880,14 +898,16 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
               <div className="fh-lab"><i>02</i><span id="fh-h-tells">{t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
+                {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}
               </div>
               <div className="fh-tells" id="fh-tells" role="group" aria-labelledby="fh-h-tells" style={{ ["--n" as string]: Math.max(1, picks.length) } as CSSProperties}>
                 {picks.map((p) => {
                   const clip = samples?.[p.key];
                   const on = pick === p.key;
                   const live = hot === `tell:${p.key}` || (!hovers && on && tellsSeen);
-                  // (v2, a phone: the swipe row's CENTRED card plays — that one only)
-                  const plays = v2 && phone ? centred === p.key : live;
+                  // (v2 — the owner, 2026-12-09: "these should be live and moving": every card plays its film while the cards
+                  //  are on the screen, no hover needed; under less motion, HouseClip's calm keeps them stills)
+                  const plays = v2 ? tellsSeen : live;
                   return (
                     <button type="button" key={p.key} data-pick={p.key} className={`fh-tell fh-film${on ? " on" : ""}${plays ? " is-live" : ""}`} aria-pressed={on} onClick={() => onPick(p.key)} {...lit(`tell:${p.key}`)}>
                       <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={plays} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" /></span>
@@ -904,7 +924,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
 
             <div className="fh-sec">
               <div className="fh-lab"><i>03</i><span>{t("Who's in it")}</span>{/* (while the people in the hall are ones WE cast — the revolving pair — the line says so plainly, and how to change it) */}
-                <span className="fh-rule">{casting ? (figures.some((f) => f.ours) ? t("Recommended — tap to change") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}</span></div>
+                <span className="fh-rule">{casting ? (figures.some((f) => f.ours) ? t("Recommended — tap to change") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}</span>
+                {v2 && casting ? <span className="hv-how">{t(v2.shelf.steps.cast)}</span> : null}</div>
               {/* THE CAST LINE: who stands in the hall, said small — each is the same tap as their figure */}
               {casting && stars ? (
                 <div className="fh-castrow">
@@ -939,13 +960,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
               {/* (v2, a phone: THE CAST STAGE — one big turning figure at a time, swiped through, the monster's card after
                   them; its taps are the house's own: a person's file, the monster's tray, a place to add someone) */}
               {v2 && casting && stars ? (
-                <v2.CastStage calm={calm} t={t} active={file}
-                  items={[
-                    ...figures.filter((f) => f.slot !== null && !!f.face && !f.shade).map((f) => ({ key: f.key, kind: "star" as const, slot: f.slot as number, face: f.face, ours: !!f.ours })),
-                    ...figures.filter((f) => f.slot !== null && f.shade).slice(0, 1).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null })),
-                    ...(monsterRow ? [{ key: "monster", kind: "monster" as const, slot: "monster" as const, face: pickedMonster }] : []),
-                  ]}
-                  onOpen={(it) => { if (it.kind === "star") openFile(it.slot as number); else openTray(it.slot, "studio"); }} />
+                <v2.CastStage calm={calm} t={t} active={file} items={stageItems} monsterHint={t(v2.shelf.steps.monster)} onOpen={openItem} />
               ) : null}
             </div>
 
@@ -961,6 +976,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                       ))}
                     </div>
                   ) : null}
+                  {v2 ? <span className="hv-how">{t(v2.shelf.steps.length)}</span> : null}
                 </div>
                 <div id="fh-len"><LengthSlider {...length} t={t} /></div>
                 {lengthNote ? <p className="fh-note">{lengthNote}</p> : null}
@@ -973,7 +989,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
               <button type="button" className="fh-start" data-total={total ? "" : undefined} aria-describedby={summary ? "fr-sum" : undefined} onClick={onStart}>
                 <span className="fh-start-go">{PLAY}{t("Start")}</span>
                 {total ? <span className="fh-total">{total}</span> : null}
-                <small>{t("nothing is spent yet")}</small>
+                {/* (v2: what pressing it DOES — a free script first, and nothing spent before it is reviewed) */}
+                <small>{v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>
               </button>
             </div>
           </div>
@@ -986,6 +1003,10 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
           /* ("DON'T KNOW": the far door's wing — its ideas taken by the same hands as the special's) */
           <G.IdeasWing key="ideas" scene={scene!} ideas={ideasShown} hot={hot} hovers={hovers} calm={calm} lit={lit} onBack={() => openWing("studio")}
             onTake={(item) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); goTo("#fr-idea"); return; } onSpecial?.(item); }} t={t} />
+        ) : wing === "ff" && v2 ? (
+          /* (v2: the left door's wing is the house's "More" shelf — a prompt goes into the box with its telling picked) */
+          <v2.MoreWing key={moreCams ? "more-cams" : "more"} shelf={v2.shelf} cams={cams} calm={calm} camsFirst={moreCams} onCamera={onCamera} onBack={() => { setMoreCams(false); openWing("studio"); }}
+            onPrompt={takeMore} t={t} />
         ) : wing === "ff" ? (
           <div className="fh-pane" key="ff">
             <button type="button" className="fh-backroom" onClick={() => openWing("studio")}><span aria-hidden="true">‹</span> {t("Back to the studio")}</button>
