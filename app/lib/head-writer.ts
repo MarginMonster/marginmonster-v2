@@ -65,7 +65,7 @@ export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyAr
     `2. A VIEWER FOLLOWS IT WITHOUT THE IDEA: a first-time viewer, who never read the idea, understands from the lines and what is seen who these people are to each other, who wants what, and the turn. ANYTHING THE JOKE OR TURN DEPENDS ON THAT HAPPENED BEFORE THE FILM (they met in traffic this morning; she wrote the review) IS SAID OUTRIGHT in the first two lines or shown in the first shot — a viewer cannot laugh at a backstory they were never told. Nothing happens that the story did not set up; nobody acts against what they want.`,
     `3. IT LANDS: ${/comedy/i.test(o.genre) ? "it is GENUINELY FUNNY — write like a top sketch-show room, not a sitcom pilot. The first laugh comes within the first two lines (no slow setup: the situation is clear from a joke, not an explanation). Every line after it is either a laugh or makes the next one bigger: escalate — each attempt goes worse in a more specific, surprising way. Specific beats generic (\"your company smells like old cheese\" beats \"I said something wrong\"). Use a CALLBACK — something set up early pays off late. The funniest line is the turn; the last line tops it or lands a final sting, and nobody explains a joke. Cut every line that only moves the plot." : "it lands for its genre — the turn surprises and is felt; the last moment stays with the viewer. It has ONE FULL-SWING MOMENT (the owner, of the drama \"Half of Nothing Left\": \"it kind of lacks context or a full swing moment\"): the confrontation, confession or reveal played at full force — said outright and shown, never only hinted — and what it is about is made clear early, so when it comes it hits."} The turn comes no later than the second-to-last shot.`,
     `4. WHAT A LINE POINTS AT IS IN ITS SHOT ("Level Four, Probably", 2026-12-08: "Omar, that's a motorbike" while Omar stood at a silver car and the bike was by her — the owner: "muddy to watch"): whenever a line names or points at a thing ("that's a motorbike", "this one", "look at the dent"), that shot's VISUAL puts the speaker and the one they talk to AT that thing, the thing plainly in frame — and the thing a joke turns on is the SAME thing in every shot that shows it.`,
-    `5. NOTHING IMPOSSIBLE TO FILM: no clock except in one close-up insert; nothing is read off a screen, note or sign — what matters is said aloud. Every person a VISUAL shows is one of THE CAST — rewrite any VISUAL that brings in anyone else (a boss walking over, a colleague patting a shoulder): the video invents a face for them, and it comes out as a copy of the cast. A THING THE STORY TURNS ON IS NAMED CONCRETELY in every VISUAL that shows it — "a thick stack of crisp fifty-dollar bills, sharp and in focus", never "the money" ("Half of Nothing Left": the money they handled "looks like a blur and not money").`,
+    `5. NOTHING IMPOSSIBLE TO FILM: no clock except in one close-up insert; nothing is read off a screen, note or sign — what matters is said aloud. Every person a VISUAL shows is one of THE CAST — rewrite any VISUAL that brings in anyone else (a boss walking over, a colleague patting a shoulder): the video invents a face for them, and it comes out as a copy of the cast. A THING THE STORY TURNS ON IS NAMED CONCRETELY in every VISUAL that shows it — "a thick stack of crisp fifty-dollar bills, sharp and in focus", never "the money" ("Half of Nothing Left": the money they handled "looks like a blur and not money"). CLOSE-UPS ONLY OF SIMPLE THINGS ("The Ring He Wore", the owner: "the wrench, the battery in the car, the details are not realistic"): a close-up or insert shows ONE simple object — a ring, a watch, a key, a cup, a photo — never machinery, an engine bay, a battery, wiring, or hands working a tool; the video renders those wrong. Show that work in a wider shot, on the person's face and body, or let the line say it.`,
     tooQuiet(o.scenes)
       ? `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; a shot that has a speaker keeps that SPEAKER. ⚠ THIS SCRIPT IS ALMOST ALL SILENT — a talking film with no talk. Give the silent shots their LINES now (leave at most one shot in three silent), each with its "speaker": one of THE CAST, exactly as named. Lines are short. You may rewrite a VISUAL to match.`
       : `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; each shot keeps its SPEAKER (a shot where nobody speaks stays silent); a line is as long as it is now or shorter. You may rewrite a VISUAL only when the story needs it to match a changed line.`,
@@ -108,4 +108,45 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
     return next;
   });
   return { scenes: out, problems, changed };
+}
+
+/* THE FIT (2026-12-09 — the owner: "Hitting the correct length needs fixed"). Asked 23 s, "The Cheap One" ran 38; asked 29,
+ * "The Ring He Wore" ran 40 and "Room Nine Calling" 33. The script's real run is measured (lean-scenes.ts → leanRunSeconds,
+ * the figure the price uses) and, when it is over the length asked, the head writer cuts it to fit: lines shortened, whole
+ * shots dropped — a silent beat or a repeated point first — never the setup, the turn or the last line. The shots that stay
+ * keep their order, speakers and everything else the engine reads. */
+export function fitAsk(o: { idea: string; genre: string; scenes: ReadonlyArray<ReviewShot>; runs: number; target: number }): string {
+  return [
+    `You are the HEAD WRITER. This ${o.genre} short runs about ${Math.round(o.runs)} seconds; the length asked is ${Math.round(o.target)} seconds. CUT IT TO FIT — about ${Math.round(o.target)} seconds, never more.`,
+    `THE IDEA: ${o.idea}`,
+    `THE SCRIPT (a spoken line takes about 2.6 words a second plus a breath; a silent shot takes 1–4 seconds):\n${sheetOf(o.scenes)}`,
+    `How to cut: shorten lines (same speaker, same meaning, fewer words); DROP whole shots that only repeat a point, describe, or pause — silent beats first. NEVER drop the opening setup, the turn or the final line. Keep the order.`,
+    `Return "shots": one entry per shot above, in order, each { "keep": true or false, "line": the line's words WITHOUT the speaker's name — shorter or the same ("" for a silent shot) }.`,
+  ].join("\n\n");
+}
+export const FIT_SCHEMA = {
+  type: "object",
+  properties: { shots: { type: "array", items: { type: "object", properties: { keep: { type: "boolean" }, line: { type: "string" } }, required: ["keep", "line"], additionalProperties: false } } },
+  required: ["shots"],
+  additionalProperties: false,
+} as const;
+/** The fit taken: the kept shots, each line no longer than it was (its speaker kept); the last shot always kept; at least two
+ *  shots left. Anything off — a count that does not match, too few kept — the script as it was. */
+export function takeFit<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: unknown): { scenes: T[]; dropped: number; shortened: number } {
+  const a = (answer && typeof answer === "object" ? answer : {}) as { shots?: unknown };
+  const shots = Array.isArray(a.shots) ? a.shots : [];
+  if (shots.length !== scenes.length) return { scenes: [...scenes], dropped: 0, shortened: 0 };
+  let shortened = 0;
+  const kept: T[] = [];
+  scenes.forEach((s, i) => {
+    const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { keep?: unknown; line?: unknown };
+    const last = i === scenes.length - 1;
+    if (sh.keep === false && !last) return;
+    const m = LABEL.exec(String(s.caption || ""));
+    const line = String(sh.line ?? "").replace(/\s+/g, " ").trim();
+    if (m && line && wordsIn(line) < wordsIn(m[2]) && wordsIn(line) >= 1) { kept.push({ ...s, caption: `${m[1].trim()}: ${line}` }); shortened++; }
+    else kept.push(s);
+  });
+  if (kept.length < 2) return { scenes: [...scenes], dropped: 0, shortened: 0 };
+  return { scenes: kept, dropped: scenes.length - kept.length, shortened };
 }

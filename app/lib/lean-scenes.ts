@@ -305,10 +305,14 @@ export function shotSeconds(turns: ReadonlyArray<LeanTurn>): number {
 
 /** A wordless shot's or an insert's length: the writer's own `secs` when it gave one (a one-second glance, a held beat),
  *  SHOT_MIN_SECONDS–SHOT_MAX_SECONDS; none: SILENT_SECONDS. */
+/** THE LONGEST A WORDLESS SHOT RUNS (2026-12-09 — the owner: "Hitting the correct length needs fixed". "The Cheap One" asked
+ *  23 s and ran 38: one silent beat alone was written at 12 s, and a held 12-second wide also dragged). A look, a hand, a
+ *  reveal: four seconds says it. */
+export const WORDLESS_MAX_SECONDS = 4;
 export function wordlessSeconds(secs: unknown): number {
   const n = Number(secs);
   // (a fraction is still a length the writer gave — 0.4 s is the shortest shot, never the 3 s default: the test review)
-  return Number.isFinite(n) && n > 0 ? Math.max(SHOT_MIN_SECONDS, Math.min(SHOT_MAX_SECONDS, Math.round(n))) : SILENT_SECONDS;
+  return Number.isFinite(n) && n > 0 ? Math.max(SHOT_MIN_SECONDS, Math.min(WORDLESS_MAX_SECONDS, Math.round(n))) : SILENT_SECONDS;
 }
 
 /** A SCENE LONGER THAN ONE CALL, SPLIT EVENLY (the test review, 2026-12-06: the greedy split cut a 35 s scene into 29 s and a

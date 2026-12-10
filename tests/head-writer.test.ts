@@ -102,3 +102,35 @@ test("drama notes (\"Half of Nothing Left\"): one full-swing moment set up early
   assert.ok(drama.includes("NAMED CONCRETELY") && drama.includes("never \"the money\""));
   assert.ok(!headWriterAsk({ idea: "i", genre: "Comedy", cast: [], scenes: [] }).includes("ONE FULL-SWING MOMENT"), "comedy keeps its own rule");
 });
+
+import { fitAsk, takeFit } from "../app/lib/head-writer.ts";
+
+test("the fit (\"Hitting the correct length needs fixed\"): a script over the length asked is cut — shots dropped, lines only shortened, the last kept", () => {
+  const s = [
+    { caption: "RAJ: Dad's watches. You're the elder, brother — pick first.", visual: "a" },
+    { caption: "DESMOND: This one. The plastic one. That's all I want.", visual: "b" },
+    { visual: "Raj grips the gold watch, then lets go.", beat: "react" },
+    { caption: "RAJ: Take them. All of them. You've got the one that matters.", visual: "d" },
+  ];
+  assert.ok(fitAsk({ idea: "i", genre: "Drama", scenes: s, runs: 38, target: 23 }).includes("runs about 38 seconds; the length asked is 23 seconds"));
+  const fit = takeFit(s, { shots: [
+    { keep: true, line: "Dad's watches. You pick first." },
+    { keep: true, line: "This one. The plastic one. That's all I want, honestly, nothing else." }, // longer: not taken
+    { keep: false, line: "" },
+    { keep: false, line: "Take them." }, // the last line is never dropped
+  ] });
+  assert.equal(fit.dropped, 1);
+  assert.equal(fit.scenes.length, 3);
+  assert.equal(fit.scenes[0].caption, "RAJ: Dad's watches. You pick first.");
+  assert.equal(fit.scenes[1].caption, s[1].caption);
+  assert.equal(fit.scenes[2].caption, "RAJ: Take them.");
+  // a count that does not match: as it was
+  assert.equal(takeFit(s, { shots: [{ keep: false, line: "" }] }).scenes.length, 4);
+  const engine = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  assert.ok(engine.includes("if (runs > asked * 1.1 && runs - asked >= 4) {"));
+});
+
+test("close-ups only of simple things (\"The Ring He Wore\": the wrench and the battery were not realistic)", () => {
+  const ask = headWriterAsk({ idea: "i", genre: "Thriller", cast: ["ISLA", "COLE"], scenes: [{ caption: "ISLA: Hi.", visual: "Cole works a wrench on the battery." }] });
+  assert.ok(ask.includes("CLOSE-UPS ONLY OF SIMPLE THINGS") && ask.includes("never machinery, an engine bay, a battery, wiring, or hands working a tool"));
+});

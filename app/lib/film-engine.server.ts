@@ -2383,6 +2383,26 @@ export async function previewFilmTreatment(opts: {
         }
       } catch (e) { console.error(`[film] cold read skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
     } catch (e) { console.error(`[film] head writer pass skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+    // THE FIT (head-writer.ts → fitAsk — the owner: "Hitting the correct length needs fixed"): the script's real run, measured
+    // as the price measures it (lean-scenes.ts → leanRunSeconds); over the length asked by more than 10% (and 4 s), the head
+    // writer cuts it to fit. Any trouble: as it stands.
+    const asked = Number(opts.targetSeconds) || 0;
+    if (asked > 0) {
+      try {
+        const { leanRunSeconds } = await import("./lean-scenes");
+        const runs = leanRunSeconds(list as Array<{ caption?: string; beat?: string; secs?: unknown }>, asked, tmpl.key);
+        if (runs > asked * 1.1 && runs - asked >= 4) {
+          const { fitAsk, takeFit, FIT_SCHEMA } = await import("./head-writer");
+          const raw3 = await anthropicText(fitAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, scenes: list, runs, target: asked }), {
+            model: "claude-opus-5", maxTokens: 2500,
+            jsonSchema: { name: "fit", schema: FIT_SCHEMA as unknown as Record<string, unknown> },
+          });
+          const fit = takeFit(list, JSON.parse(raw3));
+          list = fit.scenes;
+          console.log(`[film] the fit: ran ${runs} s of ${asked} asked — ${fit.dropped} shot(s) dropped, ${fit.shortened} line(s) shortened → ${leanRunSeconds(list as Array<{ caption?: string; beat?: string; secs?: unknown }>, asked, tmpl.key)} s`);
+        }
+      } catch (e) { console.error(`[film] the fit skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+    }
   }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
   return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };

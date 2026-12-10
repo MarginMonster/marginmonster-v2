@@ -102,7 +102,7 @@ test("a shot's length: a line ≈ its words at 2.6 a second and one more, 1 to 8
   assert.deepEqual(turnsOf("(silence)"), []);
   assert.deepEqual(turnsOf("OMAR: Monday. MEI: No."), [{ speaker: "OMAR", line: "Monday." }, { speaker: "MEI", line: "No." }]);
   // a wordless shot or an insert: the writer's own secs (1–8), none given → 3 — in the calls too
-  assert.deepEqual([wordlessSeconds(4), wordlessSeconds("2"), wordlessSeconds(1), wordlessSeconds(12), wordlessSeconds(undefined), wordlessSeconds(-3)], [4, 2, 1, 8, 3, 3]);
+  assert.deepEqual([wordlessSeconds(4), wordlessSeconds("2"), wordlessSeconds(1), wordlessSeconds(12), wordlessSeconds(undefined), wordlessSeconds(-3)], [4, 2, 1, 4, 3, 3]); // (a wordless beat at most 4 s — 2026-12-09, the length)
   const [c] = leanCalls({ scenes: [
     { visual: "Mei glances at the door.", where: "a hallway", secs: 1 },
     { visual: "A clock on the wall.", where: "a hallway", beat: "insert", reads: "9:15", secs: 4 },
@@ -111,9 +111,10 @@ test("a shot's length: a line ≈ its words at 2.6 a second and one more, 1 to 8
   ], people: OFFICE, genre: "horror" });
   assert.deepEqual(c.shots.map((s) => [s.kind, s.seconds]), [["silent", 1], ["insert", 4], ["silent", 3], ["spoken", 1]]);
   assert.equal(c.seconds, 9);
-  // the eleventh film's script says its opening silent shot is 8 s and its two inserts 4 s each — they are
+  // the eleventh film's script says its opening silent shot is 8 s and its two inserts 4 s each — the inserts are; the silent
+  // opening is held to WORDLESS_MAX_SECONDS (2026-12-09, the length)
   const eleventh = leanCalls({ scenes: ELEVENTH, people: NURSES, genre: "horror" }).flatMap((x) => x.shots);
-  assert.deepEqual([0, 6, 8].map((i) => eleventh.find((s) => s.index === i)!.seconds), [8, 4, 4]);
+  assert.deepEqual([0, 6, 8].map((i) => eleventh.find((s) => s.index === i)!.seconds), [4, 4, 4]);
 });
 
 test("the twelfth film's script: one call per scene, never over 30 s, every shot covered once, each shot short and plain", () => {
@@ -705,8 +706,8 @@ test("stretchToLength: short films stretched evenly to the seconds asked — nev
 test("a wordless shot is as long as the writer says — 1 second for a glance, several for a held beat; none said: 3", () => {
   assert.equal(SHOT_MIN_SECONDS, 1);
   assert.equal(wordlessSeconds(1), 1);
-  assert.equal(wordlessSeconds(6), 6);
-  assert.equal(wordlessSeconds(20), 8);
+  assert.equal(wordlessSeconds(6), 4, "a held beat at most WORDLESS_MAX_SECONDS — the length (2026-12-09)");
+  assert.equal(wordlessSeconds(20), 4);
   assert.equal(wordlessSeconds(undefined), 3);
   assert.equal(wordlessSeconds("x"), 3);
   const [c] = leanCalls({ scenes: [{ visual: "Omar reads.", caption: "OMAR: Buongiorno.", where: "an office" }, { visual: "Mei glances up.", where: "an office", secs: 1 }, { visual: "Omar freezes.", where: "an office", secs: 4 }], people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }] });
