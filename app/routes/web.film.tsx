@@ -95,6 +95,7 @@ import { seedHash } from "../lib/film-seeds";
 import { FILM_HOUSE_CSS, FilmHouse } from "../components/film/HorrorHouse";
 // (…and THE HORROR HALL, V2's pieces — handed to the house only for an operator, behind HORROR_HALL_V2)
 import { HALL_V2, nameCase, v2CastLine } from "../components/film/HorrorHallV2";
+import { SURPRISE_MEMORY, SURPRISE_POOLS, surpriseIdea } from "../lib/surprise-pools";
 // THE GENRE HOUSES (film-houses.ts — the owner, 2026-12-06: "interactive hubs similar to horror for all of the themes …
 // with a 'special'"): Horror's house, stamped onto a genre room for an operator, its own scene, pieces and sheet
 import { genreHouseKeys, houseUp, sceneOf, type SpecialItem } from "../lib/film-houses";
@@ -4042,10 +4043,21 @@ export default function FilmStudio() {
    * it, said as they are shown), and a cast dealt into every slot from the Cast step's own roster: its PEOPLE (in a genre
    * whose roster offers monsters as stars, nobody is surprised with one; Horror's monster keeps its own row, as picked).
    * The cast goes in through the Cast step's state and its "tap again": with a script on the page the first tap asks. */
+  /** (v2) what Surprise me has already said this visit — its keys, never said again */
+  const surpriseSeen = useRef<string[]>([]);
   const surpriseRoom = () => {
     if (!room || !roomSynced) return;
     const deal = roomSurprise({ starters: roomStarters(room, roomPick, d.day).map((s) => t(s)), now: topic, roster: starRoster.filter((r) => (r.kind || "person") === "person").map((r) => r.id), places: maxPick }, Math.random);
-    orArm("room:surprise", true, () => { if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX)); setStoryPick(deal.cast); });
+    // (THE HORROR HALL, V2 — the owner, 2026-12-10: "needs to totally randomize the prompting": where the room has its
+    //  pools (surprise-pools.ts), the idea is a fresh one every tap, fitted to how many people are in it, never one said
+    //  already this visit — the cast is dealt as ever)
+    const pools = hallV2On && room ? SURPRISE_POOLS[room.key] : undefined;
+    const fresh = pools ? surpriseIdea(pools, { people: deal.cast.length || maxPick, seen: surpriseSeen.current }, Math.random) : null;
+    orArm("room:surprise", true, () => {
+      if (fresh) { surpriseSeen.current = [...surpriseSeen.current, fresh.key].slice(-SURPRISE_MEMORY); setTopic(fresh.idea.slice(0, IDEA_MAX)); }
+      else if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX));
+      setStoryPick(deal.cast);
+    });
   };
   // Rewrite: the new length, and the script written again at it — free, as "Write the dialogue" is; a told story
   // that had its pictures is drawn again too, as "Write it and draw it" does. Written once the new length is ON the

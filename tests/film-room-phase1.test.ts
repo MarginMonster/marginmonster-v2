@@ -415,7 +415,11 @@ test("4 · Surprise me: one of the room's starters, and a cast dealt from the ro
   const sur = ui.slice(ui.indexOf("  const surpriseRoom = () => {"), ui.indexOf("  };", ui.indexOf("  const surpriseRoom = () => {")));
   assert.ok(sur.includes("if (!room || !roomSynced) return;"));
   assert.ok(sur.includes("roomSurprise({ starters: roomStarters(room, roomPick, d.day).map((s) => t(s)), now: topic, roster: starRoster.filter((r) => (r.kind || \"person\") === \"person\").map((r) => r.id), places: maxPick }, Math.random);"));
-  assert.ok(sur.includes("orArm(\"room:surprise\", true, () => { if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX)); setStoryPick(deal.cast); });"));
+  // RAISED ON PURPOSE (owner 2026-12-10, "needs to totally randomize the prompting": where the room has its pools —
+  // lib/surprise-pools.ts, Horror in the hall v2 — the idea is a fresh one every tap; otherwise the starters, as before);
+  // old value: orArm("room:surprise", true, () => { if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX)); setStoryPick(deal.cast); });
+  assert.ok(sur.includes("orArm(\"room:surprise\", true, () => {") && sur.includes("else if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX));") && sur.includes("setStoryPick(deal.cast);"));
+  assert.ok(sur.includes("const pools = hallV2On && room ? SURPRISE_POOLS[room.key] : undefined;"));
   assert.ok(ui.includes("starters={roomStarters(room, roomPick, d.day)}"), "the very starters under the box");
   assert.ok(ui.includes("surprise={roomCasting ? { armed: wipeArm === \"room:surprise\", onTap: surpriseRoom } : null}"), "only where the room casts");
   // THE VIEW: first in the starters' row, a finger's size; a tap that would start a script over says so
