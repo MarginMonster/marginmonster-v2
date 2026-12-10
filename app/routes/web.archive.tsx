@@ -788,6 +788,9 @@ function colProblemSentence(lang: ReturnType<typeof readUiLang>, problem: ColPro
   return tr(lang, "Those pieces are gone — refresh and try again.");
 }
 
+/** Story-and-language retells being started right now in this process (the "tell again" double-tap guard, below). */
+const tellingNow = new Set<string>();
+
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, account } = await requireWebIdentity(request);
   const lang = readUiLang(request);
@@ -1160,7 +1163,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       });
       if (made >= freeCap) return json({ error: tr(lang, "You've made {n} films in the last 24 hours. Movie Maker is free while we finish it, so it's limited to {n} a day for now — come back tomorrow for more.", { n: freeCap }) });
     }
-    const r = await tellStoryAgain({ shopId: shop.id, assetId: (form.get("assetId") as string) || "", lang: (form.get("lang") as string) || "" });
+    // (TWO TAPS AT ONCE ARE ONE RETELL — 2026-12-09: priced now, and the "already being told" check reads the queue, which
+    //  a second tap in the same instant beats. The first holds the story-and-language here until it has queued or failed.)
+    const holdKey = `${shop.id}:${(form.get("assetId") as string) || ""}:${(form.get("lang") as string) || ""}`;
+    if (tellingNow.has(holdKey)) return json({ error: tr(lang, "This story is already being told in that language — it lands here in a few minutes.") });
+    tellingNow.add(holdKey);
+    let r: Awaited<ReturnType<typeof tellStoryAgain>>;
+    try { r = await tellStoryAgain({ shopId: shop.id, assetId: (form.get("assetId") as string) || "", lang: (form.get("lang") as string) || "" }); }
+    finally { tellingNow.delete(holdKey); }
     if (r.ok) return json({ told: r.langName });
     if (r.error) console.error(`[archive] tell again failed (${r.code}): ${r.error}`);
     const why: Record<string, string> = {

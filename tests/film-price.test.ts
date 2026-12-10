@@ -234,3 +234,10 @@ test("a WRITTEN acted script is priced by what it really runs, not its shots at 
   assert.ok(route.includes("...(scriptRunNow ? { runSeconds: scriptRunNow } : {}),"));
   console.log(`cake script: ${run} s → ${q.tokens} tokens`);
 });
+
+test("the retell: two taps at once are ONE retell — held per story and language while it queues", () => {
+  const arch = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "app", "routes", "web.archive.tsx"), "utf8");
+  assert.ok(arch.includes("const tellingNow = new Set<string>();"));
+  assert.ok(arch.includes("if (tellingNow.has(holdKey)) return json("));
+  assert.ok(arch.includes("finally { tellingNow.delete(holdKey); }"));
+});
