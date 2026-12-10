@@ -92,7 +92,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     roster,
     undo: meta.recastUndo?.what || "",
     // (an operator sees exactly what each call asked the video engine — "why does the second Omar keep popping up")
-    asked: isAdminEmail(account.email) ? calls.map((c) => ({ people: c.people, prompts: ((c.body as { multi_prompt?: Array<{ prompt?: string }> } | null | undefined)?.multi_prompt || []).map((p) => String(p.prompt || "")), elements: ((c.body as { elements?: unknown[] } | null | undefined)?.elements || []).length, place: ((c.body as { image_urls?: string[] } | null | undefined)?.image_urls || [])[0] || "", start: String((c.body as { start_image_url?: string } | null | undefined)?.start_image_url || "") })) : null,
+    asked: isAdminEmail(account.email) ? calls.map((c) => ({ people: c.people, prompts: (() => {
+      // (shot by shot — multi_prompt — or ONE prompt in Kling's own structure, line by line: lean-scenes.ts → guidePrompt)
+      const b = c.body as { multi_prompt?: Array<{ prompt?: string }>; prompt?: string } | null | undefined;
+      if (b?.multi_prompt?.length) return b.multi_prompt.map((p) => String(p.prompt || ""));
+      return typeof b?.prompt === "string" ? b.prompt.split("\n").filter(Boolean) : [];
+    })(), elements: ((c.body as { elements?: unknown[] } | null | undefined)?.elements || []).length, place: ((c.body as { image_urls?: string[] } | null | undefined)?.image_urls || [])[0] || "", start: String((c.body as { start_image_url?: string } | null | undefined)?.start_image_url || "") })) : null,
   });
 }
 
