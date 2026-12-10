@@ -51,7 +51,7 @@ const houseMod = loadTsx(view, houseMods) as { FilmHouse: unknown };
 const v2Mod = loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/more-shelf": moreLib, "./HorrorHouse": houseMod }) as {
   HALL_V2: Record<string, unknown> & { stockId: (s: unknown) => string | null; shelf: typeof moreLib.MORE_HORROR }; HALL_V2_CSS: string; TURN_MS: number; FEED_START: string;
   stockKitId: (s: unknown) => string | null; voiceOf: (id: string) => string; feedTick: (s: string) => string; CastFile: unknown; Turntable: unknown; CastStage: unknown;
-  Starring: unknown; MoreWing: unknown; MoreRow: unknown;
+  HallCast: unknown; MoreWing: unknown; ModeSwitch: unknown;
   v2CastLine: (o: { stars: string[]; monster?: string | null }, w: { open: string; and: (n: string) => string; andOpen: string }) => string; nameCase: (s: string) => string;
 };
 
@@ -290,7 +290,7 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   ]);
   assert.ok(html.startsWith('<div class="hv-stage" role="group" aria-label="Who&#x27;s in it" style="--n:3"><div class="hv-stage-row">'), "three in a row: no scrolling, no arrows");
   // a stock actor TURNS (its own kit's frames), on its pad
-  assert.ok(html.includes('class="hv-slide is-star is-turn"') && html.includes('<i class="hv-pad"></i><img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1" alt="" draggable="false" loading="lazy" decoding="async"/>'));
+  assert.ok(html.includes('class="hv-slide is-star is-turn"') && html.includes('<i class="hv-pad"></i><img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1" alt="" draggable="false" decoding="sync"/>'));
   // A MEMBER'S OWN CHARACTER (the owner's Daniel, The Ganve): their PORTRAIT, as a card that turns in depth — never their kit, never a turntable
   assert.ok(html.includes('class="hv-slide is-star is-card"') && html.includes('<span class="hv-holo"><img class="hv-holo-pic" src="/renders/me1.jpg"'));
   assert.ok(!html.includes("/renders/kitme1"));
@@ -311,9 +311,16 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   assert.ok(v2css.includes(".fh.is-v2 .hv-stage{display:none;}"));
   for (const rule of [".fh.is-v2 .fh-castrow{display:none;}", ".fh.is-v2 .hv-stage-row{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px;}", "height:min(230px,30svh);", ".fh.is-v2 .hv-pad{", "@keyframes hvHolo{", "-webkit-box-reflect:below", "width:44px;height:44px;"]) assert.ok(phoneCss.includes(rule), rule);
   // and STARRING in the hall: who is in it, on the first screen
-  const star = renderToStaticMarkup(React.createElement(v2Mod.Starring, { items: [{ key: "s0", kind: "star", slot: 0, face: own("me1") }, { key: "monster", kind: "monster", slot: "monster", face: null }], onOpen: nothing, t: say }));
-  assert.ok(star.includes('<span class="hv-starring-h" aria-hidden="true">Starring</span>') && star.includes('<img src="/renders/me1.jpg"') && star.includes('<b class="hv-face-name">TEST ME1</b>') && star.includes('<b class="hv-face-name">The monster</b>'));
-  assert.ok(view.includes("{v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{stageItems.length ? <v2.Starring items={stageItems} onOpen={openItem} t={t} /> : null}</> : null}"));
+  // and THE CAST STANDING IN THE HALL (a phone — the owner: "the avatar 3Ds in the top room", never circles): a stock
+  // actor is their own turning figure, a member's own a portrait card turning in depth; names at their feet; the monster
+  // stays the real shape in the far doorway (it is never one of these)
+  const hall = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: kit("tunde"), ours: true }, { key: "s1", kind: "star", slot: 1, face: own("me1") }, { key: "monster", kind: "monster", slot: "monster", face: null }], calm: false, onOpen: nothing, t: say }));
+  assert.ok(hall.startsWith('<div class="hv-hallcast"><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:17%;--i:0" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<b class="hv-hc-name">TUNDE</b>'));
+  assert.ok(hall.includes('class="hv-hc is-card"') && hall.includes('<span class="hv-holo"><img class="hv-holo-pic" src="/renders/me1.jpg"') && hall.includes('<b class="hv-hc-name">TEST ME1</b>'));
+  assert.equal(count(hall, 'class="hv-hc '), 2, "people only — the monster is in its doorway");
+  assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
+  assert.ok(view.includes("{v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{stageItems.length ? <v2.HallCast items={stageItems} calm={calm} onOpen={openItem} t={t} /> : null}{modeSwitch}</> : null}"));
 });
 
 test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and the helper cat step away — nothing floats over a control", () => {
@@ -349,12 +356,13 @@ test("STUPID-PROOF: every step says in one plain line what to do — from the ho
   // shown on a phone and a tablet, and on a desktop tall enough to have the room
   assert.ok(v2css.includes("@media(max-width:1023px),(min-height:900px){"));
   // every word in all five languages
-  const words = [...Object.values(steps), moreLib.MORE_HORROR.door.title, moreLib.MORE_HORROR.door.line, ...moreLib.MORE_HORROR.tiles.flatMap((x) => [x.name, x.line]), "Free script first — review before you spend", "Starring", "The monster", "Open"];
+  const words = [...Object.values(steps), moreLib.MORE_HORROR.label, moreLib.MORE_HORROR.line, ...moreLib.MORE_HORROR.tiles.flatMap((x) => [x.name, x.line]), "Free script first — review before you spend", "Make a film", "Open"];
   for (const w of words) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
 });
 
-test("MORE HORROR: one door in the hall, channels under it on a phone — at most six, each a prompt with its telling, or the cameras", () => {
+test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm two-column grid; a category goes back to Make a film, filled in", () => {
   const shelf = moreLib.MORE_HORROR;
+  assert.equal(shelf.label, "More in Horror");
   assert.ok(shelf.tiles.length <= moreLib.MORE_MAX && moreLib.MORE_MAX === 6);
   assert.deepEqual(shelf.tiles.map((x) => x.key), ["cameras", "jump", "bed", "smile", "stairs", "knock"]);
   for (const x of shelf.tiles) {
@@ -363,29 +371,32 @@ test("MORE HORROR: one door in the hall, channels under it on a phone — at mos
     if (x.clip) assert.ok(fs.existsSync(path.join(root, "public", x.clip)), x.clip);
     if (x.go.kind === "prompt") { assert.ok(["still", "told", "acted"].includes(x.go.pick), x.key); assert.ok(x.go.idea.length > 40, x.key); }
   }
-  // THE DOOR: "More horror" — there even for an account the cameras are not offered to
+  // PREMIUM, NOT THEMED: no channel tags, no static bursts, no over-selling words
+  assert.ok(!/hv-ch\b|hv-chan(?!ge)|CH \{|is-flip|setFlip|MoreRow/.test(v2src), "no channels, no burst");
+  assert.ok(!/footage, scares|Real-looking/.test(JSON.stringify(shelf)));
+  // THE SWITCH: "Make a film | More in Horror" — at the top of the studio (wide) and in the hall's top bar (phone)
+  const sw = (more: boolean) => renderToStaticMarkup(React.createElement(v2Mod.ModeSwitch, { more, label: shelf.label, onFilm: nothing, onMore: nothing, t: say }));
+  assert.equal(sw(false), '<div class="hv-mode" role="group" aria-label="More in Horror"><button type="button" class="on" aria-pressed="true">Make a film</button><button type="button" aria-pressed="false">More in Horror</button></div>');
+  assert.ok(sw(true).includes('<button type="button" class="on" aria-pressed="true">More in Horror</button>'));
   const on = draw({ v2: v2Mod.HALL_V2 });
-  assert.ok(on.includes('<span class="fh-sign-t">More horror</span><small>Real-looking footage, scares and more</small>'));
+  assert.equal(count(on, '<div class="hv-mode" role="group" aria-label="More in Horror">'), 2, "the hall's (phone) and the studio's (wide)");
+  assert.ok(view.includes("const modeSwitch = v2 ? <v2.ModeSwitch more={wing === \"ff\"} label={v2.shelf.label} onFilm={toFilm} onMore={() => { setMoreCams(false); if (wing !== \"ff\") openWing(\"ff\"); }} t={t} /> : null;"));
+  for (const rule of [".fh.is-v2 .fh-hall .hv-mode{display:none;}", ".fh.is-v2 .fh-hall .hv-mode{display:inline-flex;position:absolute;z-index:7;top:14px;right:12px;}"]) assert.ok(v2css.includes(rule), rule);
+  // the hall's left door: no "More" words of its own (the switch says it) — it still opens the view on a wide screen
+  assert.ok(v2css.includes(".fh.is-v2 .fh-d-ff .fh-sign{display:none;}"));
   assert.ok(view.includes("{cams.length || v2 ? ("));
-  // THE CHANNELS (a phone): CH 01…, a looping clip or a still, two to four words; the cameras' channel only where there are cameras
-  const row = (hasCams: boolean, calm = false) => renderToStaticMarkup(React.createElement(v2Mod.MoreRow, { shelf, hasCams, calm, onTake: nothing, t: say }));
-  const r = row(true);
-  assert.ok(r.startsWith('<nav class="hv-chan" aria-label="More horror"><span class="hv-chan-h">More horror</span><div class="hv-chan-row">'));
-  assert.equal(count(r, 'class="hv-ch"'), 6);
-  assert.ok(r.includes('<i class="hv-ch-tag">CH 01</i>') && r.includes('<i class="hv-ch-tag">CH 06</i>'));
-  assert.ok(r.includes('<video class="fh-clip" src="/landing/ff-cam-house.mp4" muted="" loop="" playsinline="" preload="none"'), "the cameras' channel is live");
-  assert.equal(count(row(false), 'class="hv-ch"'), 5, "no cameras offered: no cameras' channel");
-  // a tap: a quarter-second of static, then it goes — under less motion it simply goes
-  const mr = v2src.slice(v2src.indexOf("export function MoreRow("), v2src.indexOf("/** STARRING"));
-  assert.ok(mr.includes("const id = window.setTimeout(() => { setFlip(null); if (x) onTake(x); }, 250);") && mr.includes("onClick={() => (calm ? onTake(x) : setFlip(x.key))}"));
-  assert.ok(v2css.includes(".fh.is-v2 .hv-ch.is-flip .hv-ch-static{opacity:.95;"));
-  // THE HOUSE: a prompt goes into the box with its telling picked, scrolled to; the cameras open the left door at its cameras
-  assert.ok(view.includes("if (x.go.kind === \"cameras\") { setMoreCams(true); openWing(\"ff\"); return; }") && view.includes("onTopic(t(go.idea));") && view.includes("if (room.options.some((op) => op.key === go.pick)) onPick(go.pick);"));
-  assert.ok(view.includes("{v2 ? <v2.MoreRow shelf={v2.shelf} hasCams={cams.length > 0} calm={calm} onTake={takeMore} t={t} /> : null}</header>"));
-  // THE WING (the door, on a wide screen): the same tiles, calm, two or three across
-  const wing = renderToStaticMarkup(React.createElement(v2Mod.MoreWing, { shelf, cams: [], calm: false, onPrompt: nothing, onCamera: nothing, onBack: nothing, t: say }));
-  assert.equal(count(wing, 'class="hv-tile"'), 5);
-  assert.ok(wing.includes("<b>Under the bed</b><small>Something is under there</small>"));
+  // THE VIEW: a calm two-column grid of poster cards — a picture, the name, one plain line; the cameras only where offered
+  const wing = (cams: unknown[]) => renderToStaticMarkup(React.createElement(v2Mod.MoreWing, { shelf, cams, calm: false, onPrompt: nothing, onCamera: nothing, onFilm: nothing, t: say }));
+  const w = wing([]);
+  assert.ok(w.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Ready-made starting points. Tap one to begin.</p></header>'));
+  assert.equal(count(w, 'class="hv-tile"'), 5);
+  assert.ok(w.includes("<b>Under the bed</b><small>A classic bedtime fear</small>"));
+  const withCams = wing([{ key: "house", name: "House cam", still: "/landing/ff-cam-house.jpg", clip: "/landing/ff-cam-house.mp4", href: "/web/found-footage?camera=house" }]);
+  assert.equal(count(withCams, 'class="hv-tile"'), 6);
+  assert.ok(v2css.includes(".fh.is-v2 .hv-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;"));
+  // A CATEGORY TAKEN: back to Make a film, its idea in the box, its telling picked, the box scrolled to and lightly marked
+  // (the studio's own ping); the cameras keep their own page
+  assert.ok(view.includes("if (x.go.kind === \"cameras\") { setMoreCams(true); openWing(\"ff\"); return; }") && view.includes("onTopic(t(go.idea));") && view.includes("if (room.options.some((op) => op.key === go.pick)) onPick(go.pick);") && view.includes("goTo(\"#fr-idea\");"));
 });
 
 test("LIVE CARDS, NO SHIMMER: every telling plays its film while the cards are on screen — no sweep, no scanline, no band anywhere in v2", () => {

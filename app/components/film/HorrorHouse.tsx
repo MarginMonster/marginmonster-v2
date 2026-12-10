@@ -707,13 +707,19 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   ] : [];
   // (v2: a "More" channel or tile taken — a prompt goes into the box with its telling picked, scrolled to; the cameras
   //  open the left door's wing at its cameras)
+  // (a category taken: back in "Make a film", its ready-made idea in the box and its telling picked — the box is
+  //  scrolled to and lightly marked, the studio's own ping; the cameras keep their own page)
   const takeMore = (x: MoreTile) => {
     if (x.go.kind === "cameras") { setMoreCams(true); openWing("ff"); return; }
     const go = x.go;
+    setMoreCams(false);
     onTopic(t(go.idea));
     if (room.options.some((op) => op.key === go.pick)) onPick(go.pick);
     goTo("#fr-idea");
   };
+  // THE SWITCH: "Make a film" (the studio) | "More in …" (the categories) — the left door's wing is the categories
+  const toFilm = () => { setMoreCams(false); if (wing !== "studio") openWing("studio"); };
+  const modeSwitch = v2 ? <v2.ModeSwitch more={wing === "ff"} label={v2.shelf.label} onFilm={toFilm} onMore={() => { setMoreCams(false); if (wing !== "ff") openWing("ff"); }} t={t} /> : null;
   const openItem = (it: StageItem) => { if (it.kind === "star") openFile(it.slot as number); else openTray(it.slot, phone ? "studio" : "hall"); };
   // (v2: the open cast file — in the hall on a wide screen; on a phone a sheet over the page, and its Change opens the
   //  studio's own tray, where the customer is, not the hall's above the screen)
@@ -776,8 +782,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 <span className="fh-sign">
                   <i className="fh-dot" aria-hidden="true" />
                   {/* (v2: the left door is "MORE HORROR" — the house's shelf, lib/more-shelf.ts; its cameras are one tile in it) */}
-                  {v2 ? <span className="fh-sign-t">{t(v2.shelf.door.title)}</span> : <span className="fh-sign-t">{t("Caught on camera")}</span>}
-                  {v2 ? <small>{t(v2.shelf.door.line)}</small> : <small>{t("Make it look like real phone or security video")}</small>}
+                  {v2 ? <span className="fh-sign-t">{t(v2.shelf.label)}</span> : <span className="fh-sign-t">{t("Caught on camera")}</span>}
+                  {v2 ? <small>{t(v2.shelf.line)}</small> : <small>{t("Make it look like real phone or security video")}</small>}
                   {/* (v2: a hotspot is a BUTTON — it says so) */}
                   {v2 ? <span className="hv-open" aria-hidden="true">{t("Open")} <b>›</b></span> : null}
                   {/* (looked at: a little security monitor shows what it looks like — the house cam's own clip) */}
@@ -869,8 +875,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
 
         {trayBox("hall")}
         {/* (v2: the hall is a security feed — and a stock actor's file, risen where the tray rises) */}
-        {/* (…and, on a phone, who is in the film, said on the first screen: their faces, named — a tap is theirs) */}
-        {v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{stageItems.length ? <v2.Starring items={stageItems} onOpen={openItem} t={t} /> : null}</> : null}
+        {/* (…and, on a phone, the film's people standing in the hall — real figures, named, a tap is theirs — and the
+            house's switch, "Make a film | More in …", in the hall's top bar) */}
+        {v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{stageItems.length ? <v2.HallCast items={stageItems} calm={calm} onOpen={openItem} t={t} /> : null}{modeSwitch}</> : null}
         {v2 && !phone ? fileNode : null}
       </section>
 
@@ -880,8 +887,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
           <div className="fh-pane" key="studio">
             {offer}
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>
-              {/* (v2, a phone: the "More" channels, right under the hall — first in the studio's header, by its order) */}
-              {v2 ? <v2.MoreRow shelf={v2.shelf} hasCams={cams.length > 0} calm={calm} onTake={takeMore} t={t} /> : null}</header>
+              {/* (v2, a wide screen: the house's switch, beside the heading) */}
+              {modeSwitch}</header>
 
             <div className="fh-sec">
               <div className="fh-lab"><i>01</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
@@ -1005,7 +1012,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
             onTake={(item) => { if (item.go.kind === "box") { if (item.idea) onTopic(t(item.idea)); goTo("#fr-idea"); return; } onSpecial?.(item); }} t={t} />
         ) : wing === "ff" && v2 ? (
           /* (v2: the left door's wing is the house's "More" shelf — a prompt goes into the box with its telling picked) */
-          <v2.MoreWing key={moreCams ? "more-cams" : "more"} shelf={v2.shelf} cams={cams} calm={calm} camsFirst={moreCams} onCamera={onCamera} onBack={() => { setMoreCams(false); openWing("studio"); }}
+          <v2.MoreWing key={moreCams ? "more-cams" : "more"} shelf={v2.shelf} cams={cams} calm={calm} camsFirst={moreCams} onCamera={onCamera} onFilm={toFilm}
             onPrompt={takeMore} t={t} />
         ) : wing === "ff" ? (
           <div className="fh-pane" key="ff">

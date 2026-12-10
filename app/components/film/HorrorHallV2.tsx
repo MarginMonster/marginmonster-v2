@@ -123,7 +123,8 @@ export function Turntable({ spin, name, start, wait = 0, calm, asleep = false, f
   }, [spin.base, spin.q, spin.n, start, wait, calm, asleep, onScreen]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = spinFrame(spin, start);
   if (look === "file") return <img ref={pic} className="hv-file-fig" src={first} alt={name} draggable={false} decoding="sync" />;
-  if (look === "stage") return <img ref={pic} className="hv-stage-fig" src={first} alt={name} draggable={false} loading="lazy" decoding="async" />;
+  // (decoded before it is painted, never after: a frame swapped in and decoded a moment later is a figure that blinks out)
+  if (look === "stage") return <img ref={pic} className="hv-stage-fig" src={first} alt={name} draggable={false} decoding="sync" />;
   return (
     <>
       <img ref={pic} className="fh-fig-pic hv-turn" src={first} alt={name} draggable={false} decoding="sync" />
@@ -245,106 +246,85 @@ export function CastStage({ items, calm, active = null, monsterHint, onOpen, t }
   );
 }
 
-/** THE "MORE" WING (the hall's left door, in v2 — lib/more-shelf.ts): a calm shelf of at most six tiles, each a picture
- *  (and its clip, looping, where it has one), a short name and one line. A prompt tile puts its ready-made idea in the
- *  box and picks its telling (the house's own hands); the cameras tile opens the house's own cameras, each its link. */
-export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCamera, onBack, t }: {
+/** THE SWITCH at the top of the house (the owner, 2026-12-09 — "More" out of the flow, "We're going for premium here"):
+ *  "Make a film | More in Horror", a segmented control. Make a film is the page as it is; More in … is the categories. */
+export function ModeSwitch({ more, label, onFilm, onMore, t }: { more: boolean; label: string; onFilm: () => void; onMore: () => void; t: T }) {
+  return (
+    <div className="hv-mode" role="group" aria-label={t(label)}>
+      <button type="button" className={more ? undefined : "on"} aria-pressed={!more} onClick={onFilm}>{t("Make a film")}</button>
+      <button type="button" className={more ? "on" : undefined} aria-pressed={more} onClick={onMore}>{t(label)}</button>
+    </div>
+  );
+}
+
+/** "MORE IN …" (lib/more-shelf.ts): a calm two-column grid of poster cards — a still (or a quiet looping clip), the
+ *  name, one plain line. A starting point goes into the idea box with its telling picked, back in "Make a film"; the
+ *  cameras open their own page (each camera its link), where they are offered. */
+export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCamera, onFilm, t }: {
   shelf: MoreShelf;
   cams: ReadonlyArray<{ key: string; name: string; still: string; clip: string; href: string }>;
   calm: boolean;
-  /** opened from the cameras' own channel: straight to the cameras */
+  /** opened at the cameras */
   camsFirst?: boolean;
   onPrompt: (tile: MoreTile) => void;
   onCamera: () => void;
-  onBack: () => void;
+  /** back to "Make a film" */
+  onFilm: () => void;
   t: T;
 }) {
   const [camsOpen, setCamsOpen] = useState(camsFirst && cams.length > 0);
   const tiles = shelf.tiles.filter((x) => x.go.kind !== "cameras" || cams.length > 0).slice(0, MORE_MAX);
   return (
     <div className="fh-pane hv-more" key="more">
-      <button type="button" className="fh-backroom" onClick={camsOpen ? () => setCamsOpen(false) : onBack}><span aria-hidden="true">‹</span> {camsOpen ? t(shelf.heading) : t("Back to the studio")}</button>
-      <header className="fh-head"><span className="fh-eyebrow">{t(camsOpen ? "Caught on camera" : shelf.heading)}</span><h2>{camsOpen ? t("Pick a camera") : t(shelf.door.line)}</h2></header>
-      {camsOpen ? (
-        <div className="hv-more-grid">
-          {cams.map((c) => (
-            <a key={c.key} className="hv-tile" href={c.href} data-cam={c.key} onClick={onCamera}>
-              <span className="hv-tile-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
-              <b>{t(c.name)}</b>
-            </a>
-          ))}
-        </div>
-      ) : (
-        <div className="hv-more-grid">
-          {tiles.map((x) => (
-            <button type="button" key={x.key} data-more={x.key} className="hv-tile" onClick={() => (x.go.kind === "cameras" ? setCamsOpen(true) : onPrompt(x))}>
-              <span className="hv-tile-pic">{x.clip ? <HouseClip src={x.clip} poster={x.still} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}</span>
-              <b>{t(x.name)}</b>
-              <small>{t(x.line)}</small>
-            </button>
-          ))}
-        </div>
-      )}
+      <ModeSwitch more label={shelf.label} onFilm={onFilm} onMore={() => setCamsOpen(false)} t={t} />
+      {camsOpen ? <button type="button" className="fh-backroom" onClick={() => setCamsOpen(false)}><span aria-hidden="true">‹</span> {t(shelf.label)}</button> : null}
+      <header className="hv-more-head"><h2>{camsOpen ? t("Caught on camera") : t(shelf.label)}</h2><p>{camsOpen ? t("Pick a camera") : t(shelf.line)}</p></header>
+      <div className="hv-more-grid">
+        {camsOpen ? cams.map((c) => (
+          <a key={c.key} className="hv-tile" href={c.href} data-cam={c.key} onClick={onCamera}>
+            <span className="hv-tile-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
+            <b>{t(c.name)}</b>
+          </a>
+        )) : tiles.map((x) => (
+          <button type="button" key={x.key} data-more={x.key} className="hv-tile" onClick={() => (x.go.kind === "cameras" ? setCamsOpen(true) : onPrompt(x))}>
+            <span className="hv-tile-pic">{x.clip ? <HouseClip src={x.clip} poster={x.still} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}</span>
+            <b>{t(x.name)}</b>
+            <small>{t(x.line)}</small>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
-/** MORE, AS CHANNELS (a phone, right under the hall — the owner, 2026-12-09: "add the More in Horror categories as
- *  selectable cards that navigate also… it has to be simple, and it has to be boom bang"): one row of live mini-screens,
- *  a channel each ("CH 01"), its picture or its looping clip and its two or three words. A tap is a hard burst of static
- *  (a quarter of a second), then the channel is open: a prompt into the box with its telling picked, scrolled to — or
- *  the cameras. Less motion: no burst, it simply goes. */
-export function MoreRow({ shelf, hasCams, calm, onTake, t }: { shelf: MoreShelf; hasCams: boolean; calm: boolean; onTake: (tile: MoreTile) => void; t: T }) {
-  const [flip, setFlip] = useState<string | null>(null);
-  const tiles = shelf.tiles.filter((x) => x.go.kind !== "cameras" || hasCams).slice(0, MORE_MAX);
-  useEffect(() => {
-    if (!flip) return;
-    const x = tiles.find((y) => y.key === flip);
-    const id = window.setTimeout(() => { setFlip(null); if (x) onTake(x); }, 250);
-    return () => window.clearTimeout(id);
-  }, [flip]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!tiles.length) return null;
+/** THE CAST, STANDING IN THE HALL (a phone — the owner, 2026-12-09: "We need the avatar 3Ds in the top room", never
+ *  circles): the people of the film as real figures on the hall's floor, beside the far doorway (its monster stays the
+ *  real shape it is, in the doorway). A stock actor is their own kit's figure, turning; anybody else's portrait is a card
+ *  standing in the scene that turns slowly in depth, a light rim and a reflection on the floor. Their name at their
+ *  feet; a tap is theirs (the cast file). Less motion: all still. */
+const HALL_X: Readonly<Record<number, readonly string[]>> = { 1: ["24%"], 2: ["17%", "40%"], 3: ["14%", "35%", "86%"] };
+export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
+  const people = items.filter((it) => it.kind === "star" && !!it.face).slice(0, 3);
+  if (!people.length) return null;
+  const xs = HALL_X[people.length];
   return (
-    <nav className="hv-chan" aria-label={t(shelf.heading)}>
-      <span className="hv-chan-h">{t(shelf.heading)}</span>
-      <div className="hv-chan-row">
-        {tiles.map((x, i) => (
-          <button type="button" key={x.key} data-more={x.key} className={`hv-ch${flip === x.key ? " is-flip" : ""}`} onClick={() => (calm ? onTake(x) : setFlip(x.key))}>
-            <span className="hv-ch-scr" aria-hidden="true">
-              {x.clip ? <HouseClip src={x.clip} poster={x.still} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}
-              <i className="hv-ch-tag">CH {two(i + 1)}</i>
-              <i className="hv-ch-static" />
+    <div className="hv-hallcast">
+      {people.map((it, i) => {
+        const f = it.face!;
+        const stock = stockKitId(f.spin);
+        const pic = f.img || (f.spin ? spinFrame(f.spin, 0) : "");
+        return (
+          <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc ${stock ? "is-turn" : "is-card"}`} style={{ ["--x" as string]: xs[i], ["--i" as string]: i } as CSSProperties}
+            aria-label={`${f.name} — ${it.ours ? t("Recommended — tap to change") : t("Tap to change")}`} onClick={() => onOpen(it)}>
+            <span className="hv-hc-fig" aria-hidden="true">
+              <i className="hv-hc-floor" />
+              {stock && f.spin ? <Turntable spin={f.spin} name="" start={0} wait={i * 1700} calm={calm} look="stage" />
+                : pic ? <span className="hv-holo"><img className="hv-holo-pic" src={pic} alt="" loading="lazy" decoding="async" /></span> : null}
             </span>
-            <b>{t(x.name)}</b>
+            <b className="hv-hc-name">{f.name}</b>
           </button>
-        ))}
-      </div>
-    </nav>
-  );
-}
-
-/** STARRING (a phone, in the hall — the owner, 2026-12-09: "on mobile at least the cast members are gone… we need to
- *  stupid proof everything"): the first screen says who is in the film — each one's face, small, and their name; the
- *  monster's last (its face once picked, two eyes until then). A tap is the stage's own tap. */
-export function Starring({ items, onOpen, t }: { items: ReadonlyArray<StageItem>; onOpen: (it: StageItem) => void; t: T }) {
-  const shown = items.filter((it) => it.kind !== "add");
-  if (!shown.length) return null;
-  return (
-    <div className="hv-starring" role="group" aria-label={t("Starring")}>
-      <span className="hv-starring-h" aria-hidden="true">{t("Starring")}</span>
-      <span className="hv-starring-row">
-        {shown.map((it) => {
-          const f = it.face;
-          const pic = f ? f.img || (f.spin ? spinFrame(f.spin, 0) : "") : "";
-          const name = f ? f.name : t("Pick a monster");
-          return (
-            <button type="button" key={it.key} data-slot={it.slot} className={`hv-face is-${it.kind}${f ? "" : " is-open"}`} aria-label={it.kind === "monster" && !f ? t("Pick the monster, or we’ll make one for you") : `${name} — ${t("Tap to change")}`} onClick={() => onOpen(it)}>
-              <i className="hv-face-pic" aria-hidden="true">{pic ? <img src={pic} alt="" loading="lazy" decoding="async" /> : <><b /><b /></>}</i>
-              <b className="hv-face-name">{it.kind === "monster" && !f ? t("The monster") : name}</b>
-            </button>
-          );
-        })}
-      </span>
+        );
+      })}
     </div>
   );
 }
@@ -660,59 +640,65 @@ export const HALL_V2_CSS = `
 /* THE HALL'S DOORS ARE BUTTONS: "Open ›", a small crisp pill under their words */
 .fh.is-v2 .hv-open{grid-column:2;display:inline-flex;align-items:center;gap:5px;width:max-content;margin-top:7px;padding:4px 10px 4px 11px;border-radius:var(--hv-r);font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#04110a;background:var(--hv-acc);box-shadow:0 2px 10px rgba(0,0,0,.6);text-shadow:none;}
 .fh.is-v2 .hv-open b{font-size:13px;line-height:1;}
-/* STARRING (a phone): who is in it, on the first screen — small faces, named, at the foot of the hall */
-.fh.is-v2 .hv-starring{display:none;}
+/* THE CAST, STANDING IN THE HALL (a phone): real figures on the floor beside the far doorway — a soft shadow under each,
+   the green edge of the light on them, their name at their feet (the plate's own small figures give way to these) */
+.fh.is-v2 .hv-hallcast{display:none;}
 @media(max-width:600px){
-  .fh.is-v2 .hv-starring{position:absolute;z-index:6;left:12px;bottom:12px;display:flex;flex-direction:column;gap:5px;max-width:calc(56% - 12px);}
-  .fh.is-v2 .hv-starring-h{font-size:9.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--hv-acc);text-shadow:0 1px 2px #000;}
-  .fh.is-v2 .hv-starring-row{display:flex;gap:6px;}
-  .fh.is-v2 .hv-face{display:flex;flex-direction:column;align-items:center;gap:3px;width:56px;min-height:44px;padding:0;}
-  .fh.is-v2 .hv-face-pic{display:grid;place-items:center;gap:4px;grid-auto-flow:column;width:38px;height:38px;border-radius:50%;overflow:hidden;background:#0a1510;box-shadow:0 0 0 1.5px var(--hv-acc),0 2px 10px rgba(0,0,0,.7);}
-  .fh.is-v2 .hv-face.is-monster .hv-face-pic{box-shadow:0 0 0 1.5px var(--fh-red),0 2px 10px rgba(0,0,0,.7);}
-  .fh.is-v2 .hv-face-pic img{width:100%;height:100%;object-fit:cover;object-position:50% 16%;}
-  .fh.is-v2 .hv-face-pic b{display:block;width:5px;height:5px;border-radius:50%;background:var(--fh-red);box-shadow:0 0 6px var(--fh-red);}
-  .fh.is-v2 .hv-face-name{max-width:56px;font-size:10px;font-weight:700;line-height:1.15;color:var(--hv-ink);text-shadow:0 1px 2px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .fh.is-v2 .hv-hallcast{display:block;position:absolute;z-index:5;inset:0;pointer-events:none;}
+  .fh.is-v2 .hv-hc{position:absolute;bottom:8px;left:calc(var(--x) - 46px);width:92px;height:56%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;padding:0;pointer-events:auto;transition:scale .16s var(--hv-ease);}
+  .fh.is-v2 .hv-hc:active{scale:.97;}
+  .fh.is-v2 .hv-hc:focus-visible{outline:2px solid var(--hv-acc);outline-offset:2px;border-radius:var(--hv-r);}
+  .fh.is-v2 .hv-hc-fig{position:relative;display:block;flex:1;width:100%;min-height:0;perspective:520px;}
+  .fh.is-v2 .hv-hc-floor{position:absolute;left:14%;right:14%;bottom:4px;height:12px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.8),rgba(0,0,0,.35) 60%,transparent);}
+  .fh.is-v2 .hv-hc .hv-stage-fig{bottom:8px;height:calc(100% - 8px);filter:brightness(.92) contrast(1.05) drop-shadow(-1px 0 1px rgba(63,224,140,.55)) drop-shadow(0 0 12px rgba(63,224,140,.22));}
+  .fh.is-v2 .hv-hc .hv-holo{bottom:18px;width:74%;}
+  .fh.is-v2 .hv-hc-name{max-width:100%;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.08em;line-height:1.35;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--hv-ink);background:rgba(5,8,7,.8);box-shadow:inset 0 0 0 1px var(--hv-line);}
 }
-/* THE "MORE" WING: a calm shelf — two tiles a row on a phone, three on a wide screen; generous air, one line each */
-.fh.is-v2 .hv-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin:4px 0 20px;}
-@media(min-width:900px){.fh.is-v2 .hv-more-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
-.fh.is-v2 .hv-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:0;text-align:start;color:var(--hv-ink);text-decoration:none;transition:scale .16s var(--hv-ease);}
-.fh.is-v2 .hv-tile:active{scale:.97;}
-.fh.is-v2 .hv-tile-pic{position:relative;display:block;width:100%;aspect-ratio:4 / 3;margin-bottom:6px;border-radius:var(--hv-r);overflow:hidden;background:#000;box-shadow:inset 0 0 0 1px var(--hv-line);transition:box-shadow .14s ease-out;}
+/* THE SWITCH — "Make a film | More in Horror": a quiet segmented control, the one accent on the side that is on.
+   On a wide screen it stands at the top of the studio column (beside the heading, where "The studio" was); on a phone,
+   in the hall's top bar, opposite the way back (the hall's camera marks give it the room). */
+.fh.is-v2 .hv-mode{display:inline-flex;flex:none;gap:2px;padding:3px;border-radius:8px;background:rgba(5,8,7,.78);box-shadow:inset 0 0 0 1px var(--hv-line);}
+.fh.is-v2 .hv-mode button{min-height:36px;padding:0 14px;border-radius:6px;font-size:12.5px;font-weight:700;letter-spacing:.01em;line-height:1;white-space:nowrap;color:var(--hv-ink2);transition:background .14s ease-out,color .14s ease-out;}
+.fh.is-v2 .hv-mode button.on{background:var(--hv-acc);color:#04110a;}
+@media(hover:hover){.fh.is-v2 .hv-mode button:not(.on):hover{color:var(--hv-ink);}}
+.fh.is-v2 .hv-mode button:focus-visible{outline:2px solid var(--hv-acc);outline-offset:2px;}
+.fh.is-v2 .fh-hall .hv-mode{display:none;}
+@media(min-width:601px){
+  .fh.is-v2 .fh-head-studio{flex-wrap:nowrap;flex-direction:row;justify-content:space-between;align-items:center;gap:12px;}
+  .fh.is-v2 .fh-head-studio h2{order:-1;flex:0 1 auto;min-width:0;}
+  .fh.is-v2 .fh-head-studio .fh-eyebrow{display:none;}
+}
+@media(min-width:601px) and (max-height:820px){.fh.is-v2 .fh-head-studio .hv-mode button{min-height:28px;font-size:12px;}}
+@media(max-width:600px){
+  .fh.is-v2 .fh-head-studio .hv-mode,.fh.is-v2 .hv-more>.hv-mode{display:none;}
+  .fh.is-v2 .fh-hall .hv-mode{display:inline-flex;position:absolute;z-index:7;top:14px;right:12px;}
+  .fh.is-v2 .fh-hall .hv-mode button{min-height:38px;padding:0 12px;font-size:12px;}
+  .fh.is-v2 .hv-osd{display:none;}
+}
+/* (the hall's left door: no words of its own any more — the switch says it; the door still opens it on a wide screen) */
+.fh.is-v2 .fh-d-ff .fh-sign{display:none;}
+
+/* "MORE IN …": a calm two-column grid of poster cards — a picture, the name, one plain line. Generous air. */
+.fh.is-v2 .hv-more>.hv-mode{align-self:flex-start;margin-bottom:18px;}
+.fh.is-v2 .hv-more-head{margin-bottom:16px;}
+.fh.is-v2 .hv-more-head h2{font-size:clamp(22px,2.4vw,30px);font-weight:800;letter-spacing:-.025em;line-height:1.1;color:var(--hv-ink);}
+.fh.is-v2 .hv-more-head p{margin-top:5px;font-size:13.5px;line-height:1.4;color:var(--hv-ink2);}
+.fh.is-v2 .hv-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;margin:0 0 24px;}
+.fh.is-v2 .hv-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:0;text-align:start;color:var(--hv-ink);text-decoration:none;transition:scale .16s var(--hv-ease);}
+.fh.is-v2 .hv-tile:active{scale:.98;}
+.fh.is-v2 .hv-tile-pic{position:relative;display:block;width:100%;aspect-ratio:4 / 5;margin-bottom:8px;border-radius:var(--hv-r);overflow:hidden;background:#000;box-shadow:inset 0 0 0 1px var(--hv-line);transition:box-shadow .14s ease-out;}
+@media(min-width:601px){.fh.is-v2 .hv-tile-pic{aspect-ratio:16 / 10;}}
 .fh.is-v2 .hv-tile-pic>img,.fh.is-v2 .hv-tile-pic>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
-@media(hover:hover){.fh.is-v2 .hv-tile:hover .hv-tile-pic{box-shadow:0 0 0 1px var(--hv-acc),0 0 16px -6px var(--hv-acc);}}
-.fh.is-v2 .hv-tile b{font-size:13.5px;font-weight:800;line-height:1.2;}
-.fh.is-v2 .hv-tile small{font-size:11.5px;line-height:1.3;color:var(--hv-ink2);}
-/* MORE, AS CHANNELS (a phone): one row of live mini-screens right under the hall — a tap is a burst of static, then go */
-.fh.is-v2 .hv-chan{display:none;}
-@media(max-width:600px){
-  .fh.is-v2 .fh-head-studio{flex-wrap:wrap;row-gap:0;}
-  .fh.is-v2 .hv-chan{display:block;order:-2;flex-basis:100%;min-width:0;margin:0 0 14px;}
-  .fh.is-v2 .hv-chan-h{display:block;margin-bottom:7px;font-size:10px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--hv-acc);}
-  .fh.is-v2 .hv-chan-row{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-inline:-16px;padding:2px 16px;scroll-padding-inline:16px;}
-  .fh.is-v2 .hv-chan-row::-webkit-scrollbar{display:none;}
-  .fh.is-v2 .hv-ch{flex:0 0 104px;min-width:0;min-height:44px;scroll-snap-align:start;display:flex;flex-direction:column;gap:5px;padding:0;text-align:start;color:var(--hv-ink);transition:scale .16s var(--hv-ease);}
-  .fh.is-v2 .hv-ch:active{scale:.96;}
-  .fh.is-v2 .hv-ch-scr{position:relative;display:block;width:100%;aspect-ratio:4 / 3;border-radius:var(--hv-r);overflow:hidden;background:#000;box-shadow:inset 0 0 0 1px var(--hv-line);transition:box-shadow .12s ease-out;}
-  .fh.is-v2 .hv-ch-scr>img,.fh.is-v2 .hv-ch-scr>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
-  .fh.is-v2 .hv-ch-tag{position:absolute;z-index:2;left:5px;top:5px;padding:1px 4px;border-radius:3px;font:600 9.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-style:normal;letter-spacing:.08em;color:#e2ffec;background:rgba(0,0,0,.6);}
-  .fh.is-v2 .hv-ch-static{position:absolute;z-index:3;inset:-50%;background-image:${NOISE};background-size:120px 120px;opacity:0;pointer-events:none;}
-  .fh.is-v2 .hv-ch.is-flip .hv-ch-scr{box-shadow:0 0 0 2px var(--hv-acc);}
-  .fh.is-v2 .hv-ch.is-flip .hv-ch-static{opacity:.95;animation:hvSnow .12s steps(4) infinite;}
-  .fh.is-v2 .hv-ch b{font-size:12px;font-weight:700;line-height:1.2;}
-  .fh.is-v2 .hv-ch:focus-visible{outline:2px solid var(--hv-acc);outline-offset:2px;}
-}
-/* (a short phone — a 667: the hall already says HORROR; the studio's own heading steps aside so "What happens?" and its
-   box stand above Start on the first screen) */
+@media(hover:hover){.fh.is-v2 .hv-tile:hover .hv-tile-pic{box-shadow:inset 0 0 0 1px var(--hv-acc);}}
+.fh.is-v2 .hv-tile:focus-visible{outline:2px solid var(--hv-acc);outline-offset:3px;}
+.fh.is-v2 .hv-tile b{font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.2;}
+.fh.is-v2 .hv-tile small{font-size:12px;line-height:1.35;color:var(--hv-ink2);}
+
+/* (a short phone — a 667: a little less hall, and the shelf's words come up into it, so "What happens?" and its box
+   stand above Start on the first screen) */
 @media(max-width:600px) and (max-height:740px){
-  .fh.is-v2 .fh-head-studio>h2,.fh.is-v2 .fh-head-studio>.fh-eyebrow{display:none;}
   .fh.is-v2 .fh-hall{height:max(36svh,232px);}
-  /* (in a hall this short the "More" door's words would stand on the name and the cast: its channels are right under
-     the hall; the shelf's words come up into the hall) */
-  .fh.is-v2 .fh-d-ff .fh-sign{display:none;}
   .fh.is-v2 .fh-d-films .fh-sign{translate:-86px -56px;}
-  .fh.is-v2 .hv-ch{flex-basis:92px;}
-  .fh.is-v2 .hv-chan{margin-bottom:10px;}
 }
 
 /* NO SHIMMER, NO SWEEP, NO SCANLINE (the owner: "needs dropped"): the house's sweep over a playing card goes in v2 */
@@ -754,14 +740,14 @@ export type HallV2 = {
   Turntable: typeof Turntable;
   CastFile: typeof CastFile;
   CastStage: typeof CastStage;
-  Starring: typeof Starring;
+  HallCast: typeof HallCast;
   MoreWing: typeof MoreWing;
-  MoreRow: typeof MoreRow;
+  ModeSwitch: typeof ModeSwitch;
   /** THIS HOUSE'S shelf and step lines (lib/more-shelf.ts) — another house hands in its own: { ...HALL_V2, shelf } */
   shelf: MoreShelf;
   stockId: (spin?: Spin | null) => string | null;
 };
-export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, Starring, MoreWing, MoreRow, shelf: MORE_HORROR, stockId: stockKitId };
+export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, shelf: MORE_HORROR, stockId: stockKitId };
 
 /** THE LINE UNDER START, v2's words (the owner, 2026-12-09: "VALENTINA & JAMAL vs. a monster we pick" → "Valentina &
  *  Jamal and a monster"): the people standing in the hall as they are named, then "and" the monster — no "vs", no "we
