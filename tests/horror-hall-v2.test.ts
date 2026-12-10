@@ -638,7 +638,7 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   assert.ok(v2css.includes("background:rgba(6,11,18,.8);") && v2css.includes(".fh.is-v2.hv-trip .hv-menu-head::before{") && v2css.includes("color:#eef2fa;background:rgba(3,8,14,.5);"));
   assert.deepEqual(v2Mod.coverRect(390, 844, 900 / 1200), { left: -121.5, top: 0, width: 633, height: 844 });
   assert.deepEqual(v2Mod.coverRect(1600, 400, 1600 / 906), { left: 0, top: -253, width: 1600, height: 906 });
-  assert.ok(slideSrc.includes("const end = coverRect(scr.width, scr.height, clip.tall ? RIDE_AR.tall : RIDE_AR.wide);"));
+  assert.ok(slideSrc.includes("const end = coverRect(scr.width, scr.height, v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : clip.tall ? RIDE_AR.tall : RIDE_AR.wide);"));
   assert.ok(html.includes('<header class="hv-menu-head"><h2>More in Horror</h2><p>Ready-made starting points. Tap one to begin.</p></header>'));
   assert.equal(count(html, 'class="hv-mcard"'), 5, "the cameras only where offered");
   assert.ok(html.includes('<button type="button" data-more="bed" class="hv-mcard" style="--k:1"><span class="hv-mcard-pic"><img src="/landing/ff-scare-bed.jpg"') && html.includes("<b>Under the bed</b><small>A classic bedtime fear</small>"));
