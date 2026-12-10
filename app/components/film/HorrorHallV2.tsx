@@ -320,18 +320,18 @@ export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCam
  *  or the far doorway): x across the room's picture, b where their FEET are (up from the picture's foot), h how tall —
  *  the nearer, the lower and the bigger, by the picture's own perspective (its far doorway, 2.1 m, is a quarter of it).
  *  Percent of the PICTURE: `wide` is the wide room (the ride's own first frame, 1600 × 906 — horror-slide-hall.jpg cut to
- *  it: doorway centre-left, slide right), `tall` the phone's crop (horror-slide-hall-tall.jpg — doorway on the left edge,
- *  slide right). One, two or three of them. */
+ *  it: doorway centre, slide out of its hole on the right wall), `tall` the tall crop (900 × 1200 — the whole corridor's
+ *  width, doorway centre, slide on the right wall). One, two or three of them. */
 export const HALL_SPOTS: Readonly<Record<"wide" | "tall", Readonly<Record<number, ReadonlyArray<{ x: number; b: number; h: number }>>>>> = {
   wide: {
-    1: [{ x: 34, b: 16, h: 66 }],
-    2: [{ x: 32, b: 14, h: 69 }, { x: 39, b: 27, h: 50 }],
-    3: [{ x: 33, b: 13, h: 70 }, { x: 39, b: 26, h: 51 }, { x: 36, b: 36, h: 34 }],
+    1: [{ x: 33, b: 16, h: 66 }],
+    2: [{ x: 31, b: 14, h: 69 }, { x: 38, b: 27, h: 50 }],
+    3: [{ x: 31, b: 13, h: 70 }, { x: 38, b: 26, h: 51 }, { x: 34, b: 36, h: 34 }],
   },
   tall: {
     1: [{ x: 27, b: 21, h: 50 }],
     2: [{ x: 30, b: 20, h: 51 }, { x: 12, b: 26, h: 42 }],
-    3: [{ x: 28, b: 20, h: 51 }, { x: 10, b: 26, h: 42 }, { x: 38, b: 32, h: 33 }],
+    3: [{ x: 28, b: 20, h: 51 }, { x: 10, b: 26, h: 42 }, { x: 37, b: 32, h: 33 }],
   },
 };
 export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<StageItem>; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
@@ -339,6 +339,7 @@ export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<Stag
   if (!people.length) return null;
   const wide = HALL_SPOTS.wide[people.length];
   const tall = HALL_SPOTS.tall[people.length];
+  const at = (i: number) => ({ ["--x" as string]: `${wide[i].x}%`, ["--b" as string]: `${wide[i].b}%`, ["--h" as string]: `${wide[i].h}%`, ["--tx" as string]: `${tall[i].x}%`, ["--tb" as string]: `${tall[i].b}%`, ["--th" as string]: `${tall[i].h}%` });
   return (
     <div className="hv-hallcast">
       {people.map((it, i) => {
@@ -346,10 +347,10 @@ export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<Stag
         // (anybody with a kit — stock or their own — stands full-body and turns; nobody is a floating frame)
         const kit = f.spin || null;
         const pic = f.img || "";
-        const style = { ["--x" as string]: `${wide[i].x}%`, ["--b" as string]: `${wide[i].b}%`, ["--h" as string]: `${wide[i].h}%`, ["--tx" as string]: `${tall[i].x}%`, ["--tb" as string]: `${tall[i].b}%`, ["--th" as string]: `${tall[i].h}%`, ["--i" as string]: i, zIndex: 3 - i } as CSSProperties;
+        const style = { ...at(i), ["--i" as string]: i, zIndex: 3 - i } as CSSProperties;
         // (the ride flies PAST them: which way each one goes off — the wide room's and the phone's, as they stand in each)
         const fly = { "data-fly": flyWay(wide[i].x), "data-tfly": flyWay(tall[i].x) };
-        const body = (<>
+        const body = (
           <span className="hv-hc-fig" aria-hidden="true">
             {/* (IN THE WATER: a soft ripple round the feet and their reflection under them — never a hard shadow;
                 somebody with no kit stands as a bust on a base, in the water) */}
@@ -357,8 +358,7 @@ export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<Stag
             {kit ? <Turntable spin={kit} name="" start={0} wait={i * 1700} calm={calm} look="water" />
               : pic ? <span className="hv-bust"><img className="hv-bust-pic" src={pic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span> : null}
           </span>
-          <b className="hv-hc-name">{f.name}</b>
-        </>);
+        );
         // (a look at the stock cast — no cast to pick yet: they simply stand there)
         if (typeof it.slot === "number" && it.slot < 0) return <span key={it.key} className={`hv-hc ${kit ? "is-turn" : "is-bust"}`} style={style} {...fly}>{body}</span>;
         return (
@@ -366,6 +366,11 @@ export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<Stag
             aria-label={`${f.name} — ${it.ours ? t("Recommended — tap to change") : t("Tap to change")}`} onClick={() => onOpen(it)}>{body}</button>
         );
       })}
+      {/* THEIR NAMES, at their feet — a layer over everyone, so a nearer figure never hides a name behind it (the
+          buttons say the names to a reader; these are for the eye) */}
+      <span className="hv-hc-names" aria-hidden="true">
+        {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}>{it.face!.name}</b>)}
+      </span>
     </div>
   );
 }
@@ -373,7 +378,7 @@ export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<Stag
 /* ───────── THE SLIDE ROOM (the owner, 2026-12-10: "What if we just made it travel into a page menu?") ─────────
  * The hall IS the slide room: a flooded yellow corridor, a green slide coming out of a round hole in the right wall down
  * into the water, a dark doorway at the far end. The cast stand in the water; the monster stands in the doorway; the
- * SLIDE is the "More Horror" button. A tap RIDES it: a 5 s drone shot that starts as the hall itself, flies past the
+ * SLIDE is the "View More Horror" button. A tap RIDES it: a 5 s drone shot that starts as the hall itself, flies past the
  * cast, climbs the slide and goes through the hole — the picture growing from the hall to the whole screen on the way —
  * and comes out into a DARK ROOM with one bulb. That room IS the "More in …" menu: its still is the page's background, placed exactly
  * as the ride's last frame, and the categories fade in around the bulb. The ride plays once a visit; under less motion,
@@ -386,9 +391,12 @@ export const SLIDE = {
   room: "/film-rooms/horror-dark-room.jpg",
   roomTall: "/film-rooms/horror-dark-room-tall.jpg",
 } as const;
-/** When the room is the PHONE's picture (the tall crop): a phone — and a desktop window so narrow that the hall's column
- *  is taller than wide. The SAME words go to the pictures' <source>s, the ride's choice and the sheet, so all agree. */
-export const SLIDE_TALL_MEDIA = "(max-width: 600px), (min-width: 1024px) and (max-aspect-ratio: 4/3)";
+/** When the room is the TALL picture (900 × 1200 — the whole corridor's width, both walls): a phone or a tablet, and a
+ *  desktop window no wider than 16:10, where the hall's column is about as wide as it is tall. Only a wide desktop
+ *  (wider than 16:10), whose hall is ~1.2× as wide as tall, gets the wide picture — so the cast, the doorway and the
+ *  slide's hole are always all in frame. The SAME words go to the pictures' <source>s, the ride's choice and the
+ *  sheet, so all agree. */
+export const SLIDE_TALL_MEDIA = "(max-width: 1023px), (max-aspect-ratio: 16/10)";
 /** The ride's frame, wide and tall (the wide room's picture is cut to it, so the first frame IS the still). */
 export const RIDE_AR = { wide: 1600 / 906, tall: 900 / 1200 } as const;
 /** The menu's own address on the page: a refresh, or a link with it, opens the dark room at rest (no ride). */
@@ -416,15 +424,19 @@ export function rideFirst(o: { calm: boolean; reduced: boolean; seen: boolean })
 export function rideClip(tallRoom: boolean): string {
   return tallRoom ? SLIDE.rideTall : SLIDE.ride;
 }
-/** THE RIDE'S CLOCK (seconds of the clip — the owner's green ride: up the slide by ~1.8 s, through the hole ~2.5–3.3 s,
- *  at rest in the dark room ~3.8–5.0 s): the cast fly past over FLY_S; on the way up and through the hole (GROW_FROM →
- *  GROW_TO) the picture grows from the hall to the whole screen; the menu is the room at ARRIVE_S — or at the clip's
- *  end; a ride that stalls goes to the menu at STALL_MS. */
+/** THE RIDE'S CLOCK (seconds of the clip — the owner's pool-room ride, wide / tall: inside the green tube from ~1.8 /
+ *  3.4 s, out into the dark room ~3.6 / 4.6 s, at rest on it for the last ~0.5 s): the cast fly past over FLY_S; on the
+ *  way up the slide and into the tube (GROW) the picture grows from the hall to the whole screen; the menu is the room at
+ *  the clip's own length less ARRIVE_EARLY — read from the film, never written here — or at its end; a ride that
+ *  stalls goes to the menu at STALL_MS. */
 export const FLY_S = 1.2;
-export const GROW_FROM = 1.6;
-export const GROW_TO = 3.4;
-export const ARRIVE_S = 4.95;
+export const GROW = { wide: [1.3, 3.0], tall: [2.6, 4.2] } as const;
+export const ARRIVE_EARLY = 0.05;
 export const STALL_MS = 9000;
+/** The moment the room takes over: the film's own length less a hair — or, before its length is known, never early. */
+export function arriveAt(duration: number): number {
+  return Number.isFinite(duration) && duration > 0 ? duration - ARRIVE_EARLY : Infinity;
+}
 /** Which way a figure standing x% across the room goes off as the camera flies past: the left side off left, the right
  *  off right, one in the centre off its nearer side and a little down. */
 export function flyWay(x: number): "l" | "r" | "cl" | "cr" {
@@ -543,11 +555,14 @@ export function SlideHall({ calm, items, onOpen, monster, monsterKey, monsterRea
     };
     const ended = () => arrive("ride");
     skip.current = () => arrive("fade");
-    // INSIDE THE TUBE the picture grows from the hall to the whole screen — to exactly where the room's still will stand
+    // UP THE SLIDE AND INTO THE TUBE the picture grows from the hall to the whole screen — to exactly where the room's
+    // still will stand
+    const [growFrom, growTo] = clip.tall ? GROW.tall : GROW.wide;
     const grow = () => {
       grown = true;
-      const end = coverRect(scr.width, scr.height, clip.tall ? RIDE_AR.tall : RIDE_AR.wide);
-      const ms = (GROW_TO - GROW_FROM) * 1000;
+      // (the film's own shape, read from it — a new clip of another size is placed right with no change here)
+      const end = coverRect(scr.width, scr.height, v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : clip.tall ? RIDE_AR.tall : RIDE_AR.wide);
+      const ms = (growTo - growFrom) * 1000;
       const ease = "cubic-bezier(.45,0,.25,1)";
       if (typeof rb.animate !== "function") { rb.style.clipPath = "inset(0px 0px 0px 0px)"; Object.assign(rp.style, { left: `${end.left}px`, top: `${end.top}px`, width: `${end.width}px`, height: `${end.height}px` }); return; }
       anims.push(rb.animate([{ clipPath: inset }, { clipPath: "inset(0px 0px 0px 0px)" }], { duration: ms, easing: ease, fill: "forwards" }));
@@ -555,8 +570,8 @@ export function SlideHall({ calm, items, onOpen, monster, monsterKey, monsterRea
     };
     const tick = () => {
       if (done) return;
-      if (!grown && v.currentTime >= GROW_FROM) grow();
-      if (v.currentTime >= ARRIVE_S) { arrive("ride"); return; }
+      if (!grown && v.currentTime >= growFrom) grow();
+      if (v.currentTime >= arriveAt(v.duration)) { arrive("ride"); return; }
       raf = requestAnimationFrame(tick);
     };
     const stall = window.setTimeout(() => arrive("fade"), STALL_MS);
@@ -602,8 +617,8 @@ export function SlideHall({ calm, items, onOpen, monster, monsterKey, monsterRea
         </button>
         <HallCast items={items} calm={calm} onOpen={onOpen} t={t} />
         {/* THE SLIDE IS THE BUTTON: "More Horror ›" — a tap rides it into the menu */}
-        <button type="button" className="hv-sh-slide" aria-haspopup="dialog" aria-label={t("More Horror")} onClick={go}>
-          <span className="hv-sh-tag" aria-hidden="true">{t("More Horror")}<b>›</b></span>
+        <button type="button" className="hv-sh-slide" aria-haspopup="dialog" aria-label={t("View More Horror")} onClick={go}>
+          <span className="hv-sh-tag" aria-hidden="true">{t("View More Horror")}<b>›</b></span>
         </button>
       </div>
       <button type="button" className={`hv-sh-films${shelf.on ? " on" : ""}`} aria-pressed={shelf.on} onClick={shelf.onOpen}>
@@ -1014,7 +1029,13 @@ export const HALL_V2_CSS = `
    picture: a flooded yellow corridor, a blue tube slide down into the water on the right, a dark doorway at the far end.
    ONE BOX in the picture's own shape (the wide room 1920 × 1156; the phone's crop 900 × 1200), COVERING the hall,
    placed so what matters stays in it (--ax/--ay: where the cut falls). Everything in it is a percent of the PICTURE. */
-.fh.is-v2 .fh-hall{background:#3a3415;}
+.fh.is-v2 .fh-hall{background:#17494b;}
+/* (A WIDE DESKTOP — wider than 16:10, the wide picture: the hall's column a little wider than it was, ~1.2× as wide as
+   tall, so the whole cast, the doorway and the slide's hole all stand in frame; the studio keeps its 520 px at least) */
+@media(min-width:1024px) and (min-aspect-ratio:16/10){
+  .fh.is-v2{grid-template-columns:minmax(0,calc(max(560px,100vh - var(--fh-top)) * 1.24)) minmax(520px,1fr);}
+  @supports (height:100dvh){.fh.is-v2{grid-template-columns:minmax(0,calc(max(560px,100dvh - var(--fh-top)) * 1.24)) minmax(520px,1fr);}}
+}
 .fh.is-v2 .fh-hall>.fh-fx{display:none;}
 .fh.is-v2 .hv-sh{position:absolute;inset:0;overflow:hidden;}
 .fh.is-v2 .hv-sh-plate{position:absolute;--ar:1.766;--ax:.66;--ay:.5;--pw:max(100cqw,calc(100cqh * var(--ar)));width:var(--pw);height:calc(var(--pw) / var(--ar));left:calc((100cqw - var(--pw)) * var(--ax));top:calc((100cqh - var(--pw) / var(--ar)) * var(--ay));}
@@ -1022,9 +1043,9 @@ export const HALL_V2_CSS = `
 /* (light for the words: a breath of shade along the top, where the way back and the switch stand, and the room's foot
    sinks into the studio's dark below it on a phone) */
 .fh.is-v2 .hv-sh::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(10,12,6,.34),transparent 16%);}
-/* THE FAR DOORWAY — the wide room's (the ride's first frame, 1600 × 906 — the picture cut to it): 43.3–53.6% across,
-   29.8–57.9% down */
-.fh.is-v2 .hv-sh-door{position:absolute;z-index:2;left:43.3%;top:29.8%;width:10.3%;height:28.1%;padding:0;border-radius:2px;}
+/* THE FAR DOORWAY — the wide room's (the ride's first frame, 1600 × 906 — the picture cut to it): 42.5–52.7% across,
+   29.6–57.4% down */
+.fh.is-v2 .hv-sh-door{position:absolute;z-index:2;left:42.5%;top:29.6%;width:10.2%;height:27.8%;padding:0;border-radius:2px;}
 .fh.is-v2 .hv-sh-door:disabled{cursor:default;}
 .fh.is-v2 .hv-sh-dark{position:absolute;inset:0;overflow:hidden;display:block;}
 .fh.is-v2 .hv-sh-dark::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.55),transparent 28%,transparent 72%,rgba(0,0,0,.55)),linear-gradient(180deg,rgba(0,0,0,.35),transparent 30%,rgba(0,0,0,.25) 70%,rgba(0,0,0,.6));transition:opacity .2s ease-out;}
@@ -1051,8 +1072,8 @@ export const HALL_V2_CSS = `
 @media(hover:hover){.fh.is-v2 .hv-sh-door:not(:disabled):hover .hv-sh-monlab{background:rgba(14,18,10,.88);}}
 .fh.is-v2 .hv-sh-door:focus-visible{outline:2px solid #fff;outline-offset:3px;}
 /* THE SLIDE — the button: the whole tube's bowl takes the tap; its label sits on the blue, clean and small */
-.fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:53%;top:11%;width:36%;height:61%;padding:0;border-radius:18px;-webkit-tap-highlight-color:transparent;}
-.fh.is-v2 .hv-sh-tag{position:absolute;left:42%;top:60%;translate:-50% -50%;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 15px 0 17px;border-radius:99px;white-space:nowrap;font-size:13.5px;font-weight:800;letter-spacing:.01em;color:#0d2452;background:#fff;box-shadow:0 0 0 1px rgba(13,36,82,.1),0 8px 22px rgba(6,18,46,.38);transition:scale .16s var(--hv-ease),background .14s ease-out,box-shadow .14s ease-out;}
+.fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:51%;top:10%;width:38%;height:62%;padding:0;border-radius:18px;-webkit-tap-highlight-color:transparent;}
+.fh.is-v2 .hv-sh-tag{position:absolute;left:42%;top:62%;translate:-50% -50%;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 15px 0 17px;border-radius:99px;white-space:nowrap;font-size:13.5px;font-weight:800;letter-spacing:.01em;color:#0d2452;background:#fff;box-shadow:0 0 0 1px rgba(13,36,82,.1),0 8px 22px rgba(6,18,46,.38);transition:scale .16s var(--hv-ease),background .14s ease-out,box-shadow .14s ease-out;}
 .fh.is-v2 .hv-sh-tag b{font-size:19px;font-weight:600;line-height:1;margin-top:-2px;}
 /* (alive: a slow ring breathes out of the label now and then — the slide is waiting) */
 .fh.is-v2 .hv-sh-tag::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.75);opacity:0;animation:hvCall 4.8s ease-out 1.6s infinite;pointer-events:none;}
@@ -1082,25 +1103,28 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-hc:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:var(--hv-r);}
 .fh.is-v2 .hv-hc-fig{position:absolute;inset:0;display:block;}
 /* a stock actor (or their own kit): its feet (3.5% above the picture's foot) on the water line, in the room's light */
-.fh.is-v2 .hv-hc .hv-stage-fig{bottom:-3.5%;height:100%;filter:brightness(.95) contrast(1.04) saturate(.96) sepia(.08) drop-shadow(0 0 1px rgba(30,24,4,.45));}
+.fh.is-v2 .hv-hc .hv-stage-fig{bottom:-3.5%;height:100%;filter:brightness(.98) contrast(1.04) saturate(.95) drop-shadow(0 0 1px rgba(4,40,44,.45));}
 /* …and upside down under it, its reflection: the legs only, soft, sinking into the water */
-.fh.is-v2 .hv-hc-refl{position:absolute;left:50%;top:100%;height:100%;width:auto;max-width:none;translate:-50% -3.5%;scale:1 -1;opacity:.34;filter:blur(1.2px) brightness(.7) saturate(.8) sepia(.25);-webkit-mask-image:linear-gradient(to top,#000 0,rgba(0,0,0,.45) 22%,transparent 42%);mask-image:linear-gradient(to top,#000 0,rgba(0,0,0,.45) 22%,transparent 42%);pointer-events:none;}
+.fh.is-v2 .hv-hc-refl{position:absolute;left:50%;top:100%;height:100%;width:auto;max-width:none;translate:-50% -3.5%;scale:1 -1;opacity:.3;filter:blur(1.2px) brightness(.75) saturate(.7) contrast(.9);mix-blend-mode:multiply;-webkit-mask-image:linear-gradient(to top,#000 0,rgba(0,0,0,.45) 22%,transparent 42%);mask-image:linear-gradient(to top,#000 0,rgba(0,0,0,.45) 22%,transparent 42%);pointer-events:none;}
 /* the ripple: two soft light rings on the water round the feet — the outer one drifts out, slowly */
-.fh.is-v2 .hv-hc-ripple{position:absolute;left:50%;bottom:-2.6%;width:66%;height:5.2%;translate:-50% 0;border-radius:50%;background:radial-gradient(closest-side,rgba(40,32,6,.22),rgba(40,32,6,.08) 60%,transparent);box-shadow:inset 0 0 0 1px rgba(255,246,206,.34);}
-.fh.is-v2 .hv-hc-ripple::after{content:"";position:absolute;inset:-28% -22%;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,246,206,.22);animation:hvRipple 5.5s ease-out calc(var(--i,0) * 1.3s) infinite;}
+.fh.is-v2 .hv-hc-ripple{position:absolute;left:50%;bottom:-2.6%;width:66%;height:5.2%;translate:-50% 0;border-radius:50%;background:radial-gradient(closest-side,rgba(0,74,80,.22),rgba(0,74,80,.07) 60%,transparent);box-shadow:inset 0 0 0 1px rgba(236,255,255,.5);}
+.fh.is-v2 .hv-hc-ripple::after{content:"";position:absolute;inset:-28% -22%;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(236,255,255,.34);animation:hvRipple 5.5s ease-out calc(var(--i,0) * 1.3s) infinite;}
 @keyframes hvRipple{0%{opacity:0;scale:.7;}25%{opacity:1;}100%{opacity:0;scale:1.35;}}
 /* a bust in the water: its base at the water line */
 .fh.is-v2 .hv-hc .hv-bust{bottom:0;width:58%;}
-.fh.is-v2 .hv-hc-name{position:absolute;top:calc(100% + 4px);left:50%;translate:-50% 0;max-width:140px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.08em;line-height:1.35;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:rgba(14,18,10,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);}
+/* (their names: a layer of their own over everyone, each at its person's feet — never behind somebody nearer) */
+.fh.is-v2 .hv-hc-names{position:absolute;z-index:4;inset:0;pointer-events:none;}
+.fh.is-v2 .hv-hc-name{position:absolute;left:var(--x);top:calc(100% - var(--b) + 6px);translate:-50% 0;max-width:140px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.08em;line-height:1.35;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:rgba(14,18,10,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);}
 
 /* THE PHONE'S PICTURE (the tall crop, cut to the ride's 900 × 1200 — and a desktop window whose hall is taller than
-   wide): the doorway at the far end, centre (43.3–53.9% across, 39.5–52.7% down), the slide out of its hole on the right
+   wide): the doorway at the far end, centre (42.2–52.6% across, 38.2–50.7% down), the slide out of its hole on the right
    wall; the cut falls a little below the middle (more ceiling given up than water) */
-@media(max-width:600px),(min-width:1024px) and (max-aspect-ratio:4/3){
+@media(max-width:1023px),(max-aspect-ratio:16/10){
   .fh.is-v2 .hv-sh-plate{--ar:.75;--ax:.5;--ay:.66;}
-  .fh.is-v2 .hv-sh-door{left:43.3%;top:39.5%;width:10.6%;height:13.2%;}
-  .fh.is-v2 .hv-sh-slide{left:51%;top:29%;width:42%;height:32%;}
-  .fh.is-v2 .hv-sh-tag{left:57%;top:47%;}
+  .fh.is-v2 .hv-sh-door{left:42.2%;top:38.2%;width:10.4%;height:12.5%;}
+  .fh.is-v2 .hv-sh-slide{left:51%;top:28%;width:42%;height:31%;}
+  .fh.is-v2 .hv-sh-tag{left:52%;top:47%;}
+  .fh.is-v2 .hv-hc-name{left:var(--tx);top:calc(100% - var(--tb) + 6px);}
   .fh.is-v2 .hv-hc{left:var(--tx);bottom:var(--tb);height:var(--th);}
 }
 /* (a phone: the doorway's words are on the cast row's monster tile; the films' pill stands on the water, bottom right,
@@ -1133,7 +1157,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=r]{animation:hvFlyR 1.2s ease-in both,hvFlyOut .3s linear .9s both;}
 .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=cl]{animation:hvFlyCL 1.2s ease-in both,hvFlyOut .3s linear .9s both;}
 .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=cr]{animation:hvFlyCR 1.2s ease-in both,hvFlyOut .3s linear .9s both;}
-@media(max-width:600px),(min-width:1024px) and (max-aspect-ratio:4/3){
+@media(max-width:1023px),(max-aspect-ratio:16/10){
   .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=l]{animation:hvFlyL 1.2s ease-in both,hvFlyOut .3s linear .9s both;}
   .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=r]{animation:hvFlyR 1.2s ease-in both,hvFlyOut .3s linear .9s both;}
   .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=cl]{animation:hvFlyCL 1.2s ease-in both,hvFlyOut .3s linear .9s both;}
@@ -1153,33 +1177,34 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip.is-leaving{animation:hvTripOut .2s ease-in both;}
 @keyframes hvMenuIn{from{opacity:0;}to{opacity:1;}}
 @keyframes hvTripOut{from{opacity:1;}to{opacity:0;}}
-/* (the room's still is cut to the ride's own frame — 1600 × 906, or the phone's 900 × 1200 — and that frame COVERS the
-   screen, centred: exactly where the ride's growth left its last frame) */
-.fh.is-v2.hv-trip .hv-room{position:absolute;inset:0;overflow:hidden;container-type:size;}
-.fh.is-v2.hv-trip .hv-room-pic{position:absolute;left:50%;top:50%;--rar:1.766;width:max(100cqw,calc(100cqh * var(--rar)));height:auto;aspect-ratio:1600 / 906;translate:-50% -50%;max-width:none;display:block;object-fit:cover;user-select:none;}
-@media(max-width:600px),(min-width:1024px) and (max-aspect-ratio:4/3){.fh.is-v2.hv-trip .hv-room-pic{--rar:.75;aspect-ratio:900 / 1200;}}
+/* (the room's still IS the ride's last frame, whatever its size: it COVERS the screen, centred — the very rule the ride's
+   growth ends on, measured from the film itself — so the cut from one to the other is invisible) */
+.fh.is-v2.hv-trip .hv-room{position:absolute;inset:0;overflow:hidden;}
+.fh.is-v2.hv-trip .hv-room-pic{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;user-select:none;}
 .fh.is-v2.hv-trip .hv-room-scrim{position:absolute;inset:0;pointer-events:none;background:radial-gradient(48% 34% at 50% 30%,transparent 30%,rgba(2,4,10,.32) 100%),linear-gradient(to bottom,rgba(2,4,10,.62),rgba(2,4,10,0) 26%,rgba(2,4,10,0) 44%,rgba(2,4,10,.78) 100%);animation:hvMenuIn .6s ease-out both;}
 .fh.is-v2.hv-trip .hv-menu{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 .fh.is-v2.hv-trip .hv-menu-in{display:flex;flex-direction:column;min-height:100%;max-width:1040px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));}
 .fh.is-v2.hv-trip .hv-menu-back,.fh.is-v2.hv-trip .hv-menu-head{animation:hvCardIn .5s cubic-bezier(.2,.8,.2,1) var(--d0) both;}
-.fh.is-v2.hv-trip .hv-menu-back{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:-6px;padding:0 14px 0 10px;border-radius:99px;font-size:14px;font-weight:700;color:#eef2fa;transition:background .14s ease-out;}
+.fh.is-v2.hv-trip .hv-menu-back{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:-6px;padding:0 14px 0 10px;border-radius:99px;font-size:14px;font-weight:700;color:#eef2fa;background:rgba(3,8,14,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .14s ease-out;}
 .fh.is-v2.hv-trip .hv-menu-back span{font-size:20px;line-height:1;margin-top:-2px;}
-@media(hover:hover){.fh.is-v2.hv-trip .hv-menu-back:hover{background:rgba(255,255,255,.08);}}
-.fh.is-v2.hv-trip .hv-menu-head{margin:6px 0 16px;max-width:min(100%,420px);}
+@media(hover:hover){.fh.is-v2.hv-trip .hv-menu-back:hover{background:rgba(3,8,14,.72);}}
+/* (a soft dark scrim of its own behind the title and its line — they read on a bright, turquoise-lit room as on a dark one) */
+.fh.is-v2.hv-trip .hv-menu-head{position:relative;margin:6px 0 16px;max-width:min(100%,420px);}
+.fh.is-v2.hv-trip .hv-menu-head::before{content:"";position:absolute;z-index:-1;inset:-34px -60px -30px -40px;pointer-events:none;background:radial-gradient(closest-side,rgba(3,8,14,.62),rgba(3,8,14,.34) 60%,transparent);}
 .fh.is-v2.hv-trip .hv-menu-head h2{font-size:clamp(26px,4.2vw,40px);font-weight:800;letter-spacing:-.03em;line-height:1.05;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.55);}
 .fh.is-v2.hv-trip .hv-menu-head h2::after{content:"";display:block;width:32px;height:3px;margin-top:11px;border-radius:2px;background:linear-gradient(90deg,#ffd38a,rgba(255,211,138,.2));}
 .fh.is-v2.hv-trip .hv-menu-head p{margin-top:9px;font-size:13.5px;line-height:1.45;color:rgba(226,232,245,.74);}
 /* (the cards stand in the dark at the room's foot — under the bulb, never over it) */
 .fh.is-v2.hv-trip .hv-menu-grid{margin-top:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
 @media(min-width:720px){.fh.is-v2.hv-trip .hv-menu-in{padding:24px 32px 32px;}.fh.is-v2.hv-trip .hv-menu-grid{width:100%;max-width:860px;margin-inline:auto;gap:18px;}}
-.fh.is-v2.hv-trip .hv-mcard{display:flex;flex-direction:column;min-width:0;padding:0;border-radius:10px;overflow:hidden;text-align:start;color:#eef2fa;text-decoration:none;background:rgba(9,13,22,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 14px 30px -18px rgba(0,0,0,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:scale .16s var(--hv-ease),box-shadow .16s ease-out;animation:hvCardIn .5s cubic-bezier(.2,.8,.2,1) calc(var(--d0) + 80ms + var(--k,0) * 60ms) both;}
+.fh.is-v2.hv-trip .hv-mcard{display:flex;flex-direction:column;min-width:0;padding:0;border-radius:10px;overflow:hidden;text-align:start;color:#eef2fa;text-decoration:none;background:rgba(6,11,18,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 14px 30px -16px rgba(0,0,0,.85);-webkit-backdrop-filter:blur(12px) saturate(.8);backdrop-filter:blur(12px) saturate(.8);transition:scale .16s var(--hv-ease),box-shadow .16s ease-out;animation:hvCardIn .5s cubic-bezier(.2,.8,.2,1) calc(var(--d0) + 80ms + var(--k,0) * 60ms) both;}
 @keyframes hvCardIn{from{opacity:0;translate:0 8px;}to{opacity:1;translate:0 0;}}
 .fh.is-v2.hv-trip .hv-mcard-pic{position:relative;display:block;width:100%;aspect-ratio:1 / 1;overflow:hidden;background:#0b0f18;}
 @media(min-width:720px){.fh.is-v2.hv-trip .hv-mcard-pic{aspect-ratio:16 / 9;}}
 .fh.is-v2.hv-trip .hv-mcard-pic>img,.fh.is-v2.hv-trip .hv-mcard-pic>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;}
 .fh.is-v2.hv-trip .hv-mcard-txt{display:flex;flex-direction:column;gap:2px;padding:8px 9px 10px;}
 .fh.is-v2.hv-trip .hv-mcard b{font-size:12.5px;font-weight:700;letter-spacing:-.005em;line-height:1.2;color:#fff;}
-.fh.is-v2.hv-trip .hv-mcard small{font-size:10.5px;line-height:1.3;color:rgba(214,222,240,.62);}
+.fh.is-v2.hv-trip .hv-mcard small{font-size:10.5px;line-height:1.3;color:rgba(220,228,242,.74);}
 @media(min-width:720px){.fh.is-v2.hv-trip .hv-mcard-txt{padding:10px 12px 12px;}.fh.is-v2.hv-trip .hv-mcard b{font-size:14px;}.fh.is-v2.hv-trip .hv-mcard small{font-size:12px;}}
 /* (a short phone — a 667: the bulb hangs lower in the room than the cards would reach — each card a little shorter, its
    line left to its name) */

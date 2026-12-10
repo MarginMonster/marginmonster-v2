@@ -55,7 +55,7 @@ const v2Mod = loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/
   HallCast: unknown; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
   HALL_SPOTS: Record<"wide" | "tall", Record<number, Array<{ x: number; b: number; h: number }>>>;
   SLIDE: Record<"hall" | "hallTall" | "ride" | "rideTall" | "room" | "roomTall", string>; SLIDE_TALL_MEDIA: string; RIDE_KEY: string; FLY_S: number; ARRIVE_S: number; STALL_MS: number;
-  GROW_FROM: number; GROW_TO: number; MENU_HASH: string; RIDE_AR: { wide: number; tall: number };
+  GROW: { wide: readonly number[]; tall: readonly number[] }; arriveAt: (d: number) => number; MENU_HASH: string; RIDE_AR: { wide: number; tall: number };
   coverRect: (w: number, h: number, ar: number) => { left: number; top: number; width: number; height: number };
   rideSeen: (s?: unknown) => boolean; markRide: (s?: unknown) => void; rideFirst: (o: { calm: boolean; reduced: boolean; seen: boolean }) => boolean;
   rideClip: (tall: boolean) => string; flyWay: (x: number) => string;
@@ -130,15 +130,15 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(on.includes(`<style>${v2Mod.HALL_V2_CSS}</style>`) || on.includes("<style>") && on.includes(".fh.is-v2{overflow-x:clip;}"), "its own sheet");
   // THE ROOM'S PICTURE: the phone's crop on a phone (the same words as the sheet's), the wide room otherwise — and the old
   // hall's photograph, its loop, its doors and its plate are not drawn at all
-  assert.ok(on.includes('<div class="hv-sh"><div class="hv-sh-plate"><picture><source media="(max-width: 600px), (min-width: 1024px) and (max-aspect-ratio: 4/3)" srcSet="/film-rooms/horror-slide-hall-tall.jpg"/><img class="hv-sh-pic" src="/film-rooms/horror-slide-hall.jpg"'));
-  assert.ok(v2Mod.HALL_V2_CSS.includes("@media(max-width:600px),(min-width:1024px) and (max-aspect-ratio:4/3){\n  .fh.is-v2 .hv-sh-plate{--ar:.75;"), "the sheet's tall room: the same media as the picture's");
+  assert.ok(on.includes('<div class="hv-sh"><div class="hv-sh-plate"><picture><source media="(max-width: 1023px), (max-aspect-ratio: 16/10)" srcSet="/film-rooms/horror-slide-hall-tall.jpg"/><img class="hv-sh-pic" src="/film-rooms/horror-slide-hall.jpg"'));
+  assert.ok(v2Mod.HALL_V2_CSS.includes("@media(max-width:1023px),(max-aspect-ratio:16/10){\n  .fh.is-v2 .hv-sh-plate{--ar:.75;"), "the sheet's tall room: the same media as the picture's");
   const drawn = on.replace(/<style>[\s\S]*?<\/style>/g, "");
   for (const old of ['class="fh-view"', "horror-hall.jpg", "horror-hall.mp4", "fh-d-ff", "fh-d-mon", "fh-d-films", 'class="fh-fig'] as const) assert.ok(!drawn.includes(old), `no ${old} in the slide room`);
   // the ride's film is not in the page as served — it is made once the room is up in a browser
   assert.ok(!on.includes("<video class=\"hv-sh-ride\"") && !on.includes("horror-slide-ride"));
   for (const f of ["horror-slide-hall.jpg", "horror-slide-hall-tall.jpg", "horror-slide-ride.mp4", "horror-slide-ride-tall.mp4"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)), f);
   // THE CAST, IN THE WATER: the two we cast (stock) each a turning figure with its reflection — "Recommended — tap to change"
-  assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:32%;--b:14%;--h:69%;--tx:30%;--tb:20%;--th:51%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:31%;--b:14%;--h:69%;--tx:30%;--tb:20%;--th:51%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
   assert.ok(on.includes('<i class="hv-hc-ripple"></i><img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1" alt="" draggable="false" decoding="sync"/><img class="hv-hc-refl" src="/kits/tunde/s00.webp?v=1" alt="" aria-hidden="true"'));
   assert.equal(count(on, 'class="hv-hc '), 2, "the people only — a place to add someone is the studio's");
   // a member's own character with a kit stands and turns too, in the water
@@ -146,7 +146,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(mine.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && mine.includes('aria-label="TEST ME1 — Tap to change"'));
   // no cast to pick yet (the builder not this room's): the stock look stands there — not buttons
   const look = draw({ v2: v2Mod.HALL_V2, casting: null });
-  assert.ok(look.includes('<span class="hv-hc is-turn" style="--x:32%') && !look.includes('<button type="button" data-slot="-1"'));
+  assert.ok(look.includes('<span class="hv-hc is-turn" style="--x:31%') && !look.includes('<button type="button" data-slot="-1"'));
   // THE FEED: a faint REC and its clock, in the hall — the camera's own marks
   assert.ok(on.includes('<div class="hv-osd" aria-hidden="true"><span class="hv-cam">CAM 01</span><span class="hv-rec"><i></i>REC</span><span class="hv-ts">03:14:07</span></div>'));
   // THE FAR DOORWAY: a button (the monster's tray), the thing almost swallowed by its dark, the doorway's snow inside it
@@ -340,9 +340,9 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   // actor is their own turning figure, a member's own a portrait card turning in depth; names at their feet; the monster
   // stays the real shape in the far doorway (it is never one of these)
   const hall = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: kit("tunde"), ours: true }, { key: "s1", kind: "star", slot: 1, face: own("me1") }, { key: "monster", kind: "monster", slot: "monster", face: null }], calm: false, onOpen: nothing, t: say }));
-  assert.ok(hall.startsWith('<div class="hv-hallcast"><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:32%;--b:14%;--h:69%;--tx:30%;--tb:20%;--th:51%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
-  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<b class="hv-hc-name">TUNDE</b>'));
-  assert.ok(hall.includes('class="hv-hc is-turn"') && hall.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && hall.includes('<b class="hv-hc-name">TEST ME1</b>'), "their own kit, full-body, turning");
+  assert.ok(hall.startsWith('<div class="hv-hallcast"><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:31%;--b:14%;--h:69%;--tx:30%;--tb:20%;--th:51%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<span class="hv-hc-names" aria-hidden="true"><b class="hv-hc-name" style="--x:31%;--b:14%;--h:69%;--tx:30%;--tb:20%;--th:51%">TUNDE</b>'));
+  assert.ok(hall.includes('class="hv-hc is-turn"') && hall.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && hall.includes('">TEST ME1</b></span></div>'), "their own kit, full-body, turning");
   assert.equal(count(hall, 'class="hv-hc '), 2, "people only — the monster is in its doorway");
   assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
   // (the hall's people stand in the slide room — v2's own SlideHall draws them, in the picture's own measure)
@@ -368,10 +368,10 @@ test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and 
   assert.ok(v2css.includes(".fh.is-v2 .hv-file-x{position:absolute;right:4px;top:4px;width:44px;height:44px;"));
   assert.ok(phoneCss.includes(".fh.is-v2 .hv-file{position:fixed;") && phoneCss.includes(".fh.is-v2 .fh-sec>.fh-tray{position:fixed;"));
   assert.ok(view.includes("{v2 && !phone ? fileNode : null}") && view.includes("{v2 ? <><v2.Sheet />{phone ? fileNode : null}{trip ? <v2.SlideTrip "));
-  // the slide room's ways out read as BUTTONS: the slide ("More Horror ›") and the shelf of their films (its count, ›)
+  // the slide room's ways out read as BUTTONS: the slide ("View More Horror ›") and the shelf of their films (its count, ›)
   const on = draw({ v2: v2Mod.HALL_V2 });
   assert.ok(on.includes('<button type="button" class="hv-sh-films" aria-pressed="false"><span class="hv-sh-films-t">Your horror films</span><small>1 film</small><b aria-hidden="true">›</b></button>'));
-  assert.ok(on.includes('<span class="hv-sh-tag" aria-hidden="true">More Horror<b>›</b></span>'));
+  assert.ok(on.includes('<span class="hv-sh-tag" aria-hidden="true">View More Horror<b>›</b></span>'));
 });
 
 test("STUPID-PROOF: every step says in one plain line what to do — from the house's own shelf (data, so another house hands in its own)", () => {
@@ -492,7 +492,7 @@ test("SURPRISE ME, FRESH EVERY TAP: large pools combined into one sentence, fitt
 });
 
 test("GROUNDED: the hall's people stand ON the floor — feet on the floor line, a contact shadow, nearer lower and bigger; portraits as standees", () => {
-  const spots = (n: number) => { const html = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: Array.from({ length: n }, (_, i) => ({ key: `s${i}`, kind: "star", slot: i, face: kit(["tunde", "mei", "omar"][i]) })), calm: false, onOpen: nothing, t: say })); return [...html.matchAll(/--b:(\d+)%;--h:(\d+)%/g)].map((m) => [Number(m[1]), Number(m[2])]); };
+  const spots = (n: number) => { const html = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: Array.from({ length: n }, (_, i) => ({ key: `s${i}`, kind: "star", slot: i, face: kit(["tunde", "mei", "omar"][i]) })), calm: false, onOpen: nothing, t: say })); return [...html.slice(0, html.indexOf("hv-hc-names")).matchAll(/--b:(\d+)%;--h:(\d+)%/g)].map((m) => [Number(m[1]), Number(m[2])]); };
   for (const n of [1, 2, 3]) {
     const s = spots(n);
     assert.equal(s.length, n);
@@ -516,16 +516,16 @@ test("GROUNDED: the hall's people stand ON the floor — feet on the floor line,
 const slideSrc = v2src.slice(v2src.indexOf("export function SlideHall("), v2src.indexOf("/** THE DARK ROOM AT THE TOP OF THE SLIDE"));
 const tripSrc = v2src.slice(v2src.indexOf("export function SlideTrip("), v2src.indexOf("/** THE FEED"));
 
-test("THE SLIDE IS THE BUTTON: \"More Horror ›\" — a real button, ≥ 44 px, keyboard-reachable; nothing covers it; the switch stays as the fallback", () => {
+test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 44 px, keyboard-reachable; nothing covers it; the switch stays as the fallback", () => {
   const on = draw({ v2: v2Mod.HALL_V2 });
-  assert.ok(on.includes('<button type="button" class="hv-sh-slide" aria-haspopup="dialog" aria-label="More Horror"><span class="hv-sh-tag" aria-hidden="true">More Horror<b>›</b></span></button>'));
+  assert.ok(on.includes('<button type="button" class="hv-sh-slide" aria-haspopup="dialog" aria-label="View More Horror"><span class="hv-sh-tag" aria-hidden="true">View More Horror<b>›</b></span></button>'));
   // a <button> (focusable, Enter and Space), its label at least 44 px tall, a visible cursor for the keyboard
   assert.ok(v2css.includes("min-height:44px;padding:0 15px 0 17px;border-radius:99px;"));
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide:focus-visible .hv-sh-tag{outline:3px solid #fff;outline-offset:3px;}"));
   // over the green slide, out of its hole in the right wall (the wide room's 53–89% across, 11–72% down; the phone's
   // 51–93%, 29–61%) — and above everyone standing in the water
-  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:53%;top:11%;width:36%;height:61%;"));
-  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{left:51%;top:29%;width:42%;height:32%;}"));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:51%;top:10%;width:38%;height:62%;"));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{left:51%;top:28%;width:42%;height:31%;}"));
   assert.ok(v2css.includes(".fh.is-v2 .hv-hallcast{position:absolute;z-index:3;"));
   // NOBODY STANDS ON THE SLIDE OR IN THE DOORWAY: every spot, its figure's body (about a quarter of its height across),
   // left of the slide's foot (52.5% across, wide and tall alike) and clear of the far doorway's middle (48.5%)
@@ -534,18 +534,33 @@ test("THE SLIDE IS THE BUTTON: \"More Horror ›\" — a real button, ≥ 44 px,
     assert.ok(s.x + half < 52, `${room} ${n}: ${s.x} on the slide`);
     assert.ok(s.x + half < 46 || s.x - half > 51, `${room} ${n}: ${s.x} over the monster`);
   }
-  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-door{position:absolute;z-index:2;left:43.3%;top:29.8%;width:10.3%;height:28.1%;") && v2css.includes(".fh.is-v2 .hv-sh-door{left:43.3%;top:39.5%;width:10.6%;height:13.2%;}"));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-door{position:absolute;z-index:2;left:42.5%;top:29.6%;width:10.2%;height:27.8%;") && v2css.includes(".fh.is-v2 .hv-sh-door{left:42.2%;top:38.2%;width:10.4%;height:12.5%;}"));
   // the house: the slide's tap goes to v2 — it rides, and its end opens the menu; the switch is still both "Make a film" and "More in Horror"
   assert.ok(view.includes("onRide={() => { setFile(null); setTray(null); }} onSlide={(entry) => { setFile(null); setTray(null); setTrip(entry); }} />"));
   assert.equal(count(on, '<button type="button" aria-pressed="false">More in Horror</button>'), 2, "the fallback switch, the hall's and the studio's");
-  for (const w of ["More Horror", "Back"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+  // A WIDE DESKTOP SHOWS IT ALL (the owner, 2026-12-10: "the nearest cast member is cut off… pull the view back"): the
+  // wide picture only on a desktop wider than 16:10, where the hall's column is ~1.2× as wide as tall; at 1366 × 768
+  // (hall 844 × 703, measured) every person's body is in frame with room to spare, and the slide's hole (to 87.5%) too
+  assert.equal(v2Mod.SLIDE_TALL_MEDIA, "(max-width: 1023px), (max-aspect-ratio: 16/10)");
+  assert.ok(v2css.includes("@media(min-width:1024px) and (min-aspect-ratio:16/10){\n  .fh.is-v2{grid-template-columns:minmax(0,calc(max(560px,100vh - var(--fh-top)) * 1.24)) minmax(520px,1fr);}"));
+  const ax = Number(/\.fh\.is-v2 \.hv-sh-plate\{position:absolute;--ar:1\.766;--ax:([\d.]+);/.exec(v2css)![1]);
+  for (const [hw, hh] of [[844, 703], [1259, 1015]]) {
+    const pw = hh * 1.766;
+    const left = ((pw - hw) / pw) * ax * 100;
+    const right = left + (hw / pw) * 100;
+    for (const n of [1, 2, 3]) for (const s of v2Mod.HALL_SPOTS.wide[n]) assert.ok(s.x - (s.h * (906 / 1600) * 0.27) / 2 > left + 2, `${hw}: ${s.x} cut at the left (${left.toFixed(1)}%)`);
+    assert.ok(right > 87.5 + 0.5, `${hw}: the hole cut at the right (${right.toFixed(1)}%)`);
+  }
+  // …and NAMES are never behind somebody: a layer of their own, over everyone
+  assert.ok(v2css.includes(".fh.is-v2 .hv-hc-names{position:absolute;z-index:4;inset:0;pointer-events:none;}") && v2css.includes(".fh.is-v2 .hv-hc-name{position:absolute;left:var(--x);top:calc(100% - var(--b) + 6px);"));
+  for (const w of ["View More Horror", "Back"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
 });
 
 test("TAP → RIDE → THE DARK ROOM: the still becomes the ride where it stands, the cast fly past, inside the tube it grows to the whole screen, and its last frame is the menu's room", () => {
   // which ride: the one whose first frame IS the room on the screen (the green ride: 5 s, the hall → up the slide → through the hole → the dark room)
   assert.equal(v2Mod.rideClip(true), "/film-rooms/horror-slide-ride-tall.mp4");
   assert.equal(v2Mod.rideClip(false), "/film-rooms/horror-slide-ride.mp4");
-  assert.equal(v2Mod.SLIDE_TALL_MEDIA, "(max-width: 600px), (min-width: 1024px) and (max-aspect-ratio: 4/3)");
+  assert.equal(v2Mod.SLIDE_TALL_MEDIA, "(max-width: 1023px), (max-aspect-ratio: 16/10)");
   assert.ok(slideSrc.includes("const mq = window.matchMedia(SLIDE_TALL_MEDIA);") && slideSrc.includes("setClip({ src: rideClip(mq.matches), tall: mq.matches })"));
   // fetched as soon as the room is up (preload="auto"), muted, inline — never under less motion or once ridden
   assert.ok(slideSrc.includes('if (calm || reducedNow() || rideSeen() || typeof window === "undefined" || !window.matchMedia) return;'));
@@ -557,15 +572,15 @@ test("TAP → RIDE → THE DARK ROOM: the still becomes the ride where it stands
   // …the cast copied in at the very turn they stand at
   assert.ok(slideSrc.includes('c.querySelectorAll<HTMLImageElement>(".hv-stage-fig,.hv-hc-refl").forEach((img) => { img.src = fig.currentSrc || fig.src; });'));
   // INSIDE THE TUBE it grows from the hall to the whole screen, ending exactly where the room's still stands
-  assert.deepEqual([v2Mod.GROW_FROM, v2Mod.GROW_TO], [1.6, 3.4]);
+  assert.deepEqual(v2Mod.GROW, { wide: [1.3, 3.0], tall: [2.6, 4.2] }, "up the slide and into the tube — each ride its own");
   assert.ok(slideSrc.includes('anims.push(rb.animate([{ clipPath: inset }, { clipPath: "inset(0px 0px 0px 0px)" }], { duration: ms, easing: ease, fill: "forwards" }));'));
-  // the tap: rides (once), marks the house so every word and control steps aside within 200 ms; the room at ARRIVE_S or the end
+  // the tap: rides (once), marks the house so every word and control steps aside within 200 ms; the room at the film's own end (its length less 0.05 s) or its ended
   assert.ok(slideSrc.includes("if (!v || !rb || !rp || !hall || !pl || !clip || ride !== \"off\" || !rideFirst({ calm, reduced: reducedNow(), seen: rideSeen() })) { onSlide(\"fade\"); return; }"));
   assert.ok(slideSrc.includes('root.toggleAttribute("data-v2ride", ride !== "off");'));
   assert.ok(v2css.includes(".fh.is-v2[data-v2ride] .fh-back,.fh.is-v2[data-v2ride] .fh-hall .hv-mode,.fh.is-v2[data-v2ride] .hv-osd,.fh.is-v2[data-v2ride] .hv-sh-films,.fh.is-v2[data-v2ride] .hv-sh-door,.fh.is-v2[data-v2ride] .hv-sh-slide,.fh.is-v2[data-v2ride] .hv-hc-name"));
   assert.ok(v2css.includes("transition:opacity .18s ease-out;"));
-  assert.equal(v2Mod.ARRIVE_S, 4.95);
-  assert.ok(slideSrc.includes('if (v.currentTime >= ARRIVE_S) { arrive("ride"); return; }') && slideSrc.includes('v.addEventListener("ended", ended);') && slideSrc.includes('const stall = window.setTimeout(() => arrive("fade"), STALL_MS);'));
+  assert.ok(Math.abs(v2Mod.arriveAt(4.6) - 4.55) < 1e-9 && Math.abs(v2Mod.arriveAt(5.5) - 5.45) < 1e-9 && v2Mod.arriveAt(NaN) === Infinity, "the film's own length less a hair — read from the film, never written down");
+  assert.ok(slideSrc.includes('if (v.currentTime >= arriveAt(v.duration)) { arrive("ride"); return; }') && slideSrc.includes('v.addEventListener("ended", ended);') && slideSrc.includes('const stall = window.setTimeout(() => arrive("fade"), STALL_MS);'));
   assert.ok(slideSrc.includes('if (pr && typeof pr.catch === "function") pr.catch(() => arrive("fade"));'), "a film that will not play: straight to the room");
   // TAP TO SKIP: a tap anywhere on the ride jumps to the room (its picture and cast are inert — the tap is the box's)
   assert.ok(slideSrc.includes("onClick={() => skip.current()}") && slideSrc.includes('skip.current = () => arrive("fade");') && slideSrc.includes('rplate.current?.setAttribute("inert", "")'));
@@ -612,13 +627,15 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   const trip = (cams: unknown[] = [], entry?: string) => renderToStaticMarkup(React.createElement(v2Mod.SlideTrip, { calm: false, entry, shelf: moreLib.MORE_HORROR, cams, onPrompt: (x: unknown) => taken.push(x), onCamera: nothing, onClose: nothing, t: say }));
   const html = trip();
   // the room: its own still — wide, or the phone's (the same media as the ride's choice) — then a scrim, then the menu
-  assert.ok(html.startsWith('<div class="fh is-v2 hv-trip is-fade" role="dialog" aria-modal="true" aria-label="More in Horror"><span class="hv-room" aria-hidden="true"><picture><source media="(max-width: 600px), (min-width: 1024px) and (max-aspect-ratio: 4/3)" srcSet="/film-rooms/horror-dark-room-tall.jpg"/><img class="hv-room-pic" src="/film-rooms/horror-dark-room.jpg" alt="" draggable="false"/></picture></span><i class="hv-room-scrim" aria-hidden="true"></i><div class="hv-menu"><div class="hv-menu-in"><button type="button" class="hv-menu-back"><span aria-hidden="true">‹</span> Back</button>'));
+  assert.ok(html.startsWith('<div class="fh is-v2 hv-trip is-fade" role="dialog" aria-modal="true" aria-label="More in Horror"><span class="hv-room" aria-hidden="true"><picture><source media="(max-width: 1023px), (max-aspect-ratio: 16/10)" srcSet="/film-rooms/horror-dark-room-tall.jpg"/><img class="hv-room-pic" src="/film-rooms/horror-dark-room.jpg" alt="" draggable="false"/></picture></span><i class="hv-room-scrim" aria-hidden="true"></i><div class="hv-menu"><div class="hv-menu-in"><button type="button" class="hv-menu-back"><span aria-hidden="true">‹</span> Back</button>'));
   assert.ok(trip([], "ride").startsWith('<div class="fh is-v2 hv-trip is-ride"'), "out of the ride: the room is already there — only the cards fade in");
   for (const f of ["horror-dark-room.jpg", "horror-dark-room-tall.jpg"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)) && fs.statSync(path.join(root, "public", "film-rooms", f)).size < 200_000, f);
-  // placed as the ride's last frame: the still cut to the ride's own frame (1600 × 906 / 900 × 1200), that frame covering
-  // the screen, centred — the very rule the ride's growth ends on
-  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-pic{position:absolute;left:50%;top:50%;--rar:1.766;width:max(100cqw,calc(100cqh * var(--rar)));height:auto;aspect-ratio:1600 / 906;translate:-50% -50%;"));
-  assert.ok(v2css.includes("{.fh.is-v2.hv-trip .hv-room-pic{--rar:.75;aspect-ratio:900 / 1200;}}") && v2css.includes(".fh.is-v2.hv-trip .hv-room{position:absolute;inset:0;overflow:hidden;container-type:size;}"));
+  // placed as the ride's last frame: the still (the ride's own last frame) covering the screen, centred — the very rule
+  // the ride's growth ends on
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-pic{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;"), "the still IS the ride's last frame, whatever its size: it covers the screen, centred");
+  assert.ok(slideSrc.includes("v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : clip.tall ? RIDE_AR.tall : RIDE_AR.wide"), "the ride's growth ends on the film's own shape, read from it");
+  // WORDS THAT READ ON A BRIGHT ROOM AS ON A DARK ONE: dark glass cards, a scrim of its own behind the title, a dark Back
+  assert.ok(v2css.includes("background:rgba(6,11,18,.8);") && v2css.includes(".fh.is-v2.hv-trip .hv-menu-head::before{") && v2css.includes("color:#eef2fa;background:rgba(3,8,14,.5);"));
   assert.deepEqual(v2Mod.coverRect(390, 844, 900 / 1200), { left: -121.5, top: 0, width: 633, height: 844 });
   assert.deepEqual(v2Mod.coverRect(1600, 400, 1600 / 906), { left: 0, top: -253, width: 1600, height: 906 });
   assert.ok(slideSrc.includes("const end = coverRect(scr.width, scr.height, clip.tall ? RIDE_AR.tall : RIDE_AR.wide);"));
