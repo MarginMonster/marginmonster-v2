@@ -156,7 +156,7 @@ test("V2's sheet: every rule names `.fh.is-v2`, less motion stills it, and the h
   // (the one rule about the page around it — the app's tab bar — names v2's house too: it lives and leaves with it)
   for (const sel of sels) for (const one of sel.split(",")) assert.ok(one.trim().startsWith(".fh.is-v2") || one.trim().startsWith("body:has(.fh.is-v2[data-v2dock]) "), `a rule that does not name v2: ${one}`);
   for (const k of [...css.matchAll(/@keyframes (\w+)/g)].map((m) => m[1])) assert.ok(k.startsWith("hv"), k);
-  assert.ok(css.includes("@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-snow,.fh.is-v2 .hv-rec i,.fh.is-v2 .hv-bars b,.fh.is-v2 .hv-file,.fh.is-v2 .hv-holo{animation:none !important;}.fh.is-v2 .hv-holo{transform:none;}}"));
+  assert.ok(css.includes("@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-snow,.fh.is-v2 .hv-rec i,.fh.is-v2 .hv-bars b,.fh.is-v2 .hv-file{animation:none !important;}}"));
   // (the house's own rule stills every animation inside .fh under less motion, and in a held photograph, as it did)
   assert.ok(view.includes("@media(prefers-reduced-motion:reduce){\n  .fh,.fh *,.fh *::before,.fh *::after{animation:none !important;transition:none !important;}"));
   // NOTHING RUNS OFF THE RIGHT EDGE: the house clips sideways; the starters and the cast line wrap inside the studio
@@ -224,7 +224,8 @@ test("THE CAST FILE: the turning figure, the name, the voice on a tap only, the 
   assert.ok(file(kit("mei"), false).includes('<span class="hv-file-tag">In your film</span>'));
   // a member's own (or a portrait): no voice of ours, no turn
   const theirs = file(own("me1"), false);
-  assert.ok(!theirs.includes("hv-voice") && !theirs.includes("/renders/kitme1"));
+  // (2026-12-10: anybody with a kit turns — their own character's kit too; the voice stays the stock cast's)
+  assert.ok(!theirs.includes("hv-voice") && theirs.includes('<img class="hv-file-fig" src="/renders/kitme1-s00.webp?v=7"'));
   // the voice is made ON THE TAP, and stopped when the file closes
   const cf = v2src.slice(v2src.indexOf("export function CastFile("), v2src.indexOf("/** THE FEED"));
   assert.equal(count(cf, "new Audio("), 1);
@@ -293,8 +294,12 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   // a stock actor TURNS (its own kit's frames), on its pad
   assert.ok(html.includes('class="hv-slide is-star is-turn"') && html.includes('<i class="hv-pad"></i><img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1" alt="" draggable="false" decoding="sync"/>'));
   // A MEMBER'S OWN CHARACTER (the owner's Daniel, The Ganve): their PORTRAIT, as a card that turns in depth — never their kit, never a turntable
-  assert.ok(html.includes('class="hv-slide is-star is-card"') && html.includes('<span class="hv-holo"><img class="hv-holo-pic" src="/renders/me1.jpg"'));
-  assert.ok(!html.includes("/renders/kitme1"));
+  // A MEMBER'S OWN CHARACTER WITH A KIT turns on it too, full-body (the owner, 2026-12-10: never a floating frame);
+  // somebody with NO kit is their portrait as a bust standing on a base
+  assert.ok(html.includes('data-slot="1" class="hv-slide is-star is-turn"') && html.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"'));
+  const noKit = stage([{ key: "s0", kind: "star", slot: 0, face: flat("pal") }]);
+  assert.ok(noKit.includes('class="hv-slide is-star is-bust"') && noKit.includes('<span class="hv-bust"><img class="hv-bust-pic" src="/renders/pal.jpg"') && noKit.includes('<i class="hv-standee-base"></i>'));
+  assert.ok(!/hv-holo|hv-card/.test(html + noKit), "no framed card anywhere");
   // each keeps its words; the monster tile is in the same row with the step's own line; a place to add someone is a button under it
   assert.ok(html.includes('aria-label="TUNDE — Recommended — tap to change"') && html.includes("<b>TUNDE</b><small>Recommended — tap to change</small>"));
   assert.ok(html.includes('class="hv-slide is-monster"') && html.includes("<b>Pick a monster</b><small>Pick the monster, or we’ll make one for you</small>"));
@@ -303,16 +308,16 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   assert.ok(html.indexOf('is-add') < html.indexOf('is-monster'), "the monster last");
   assert.ok(!html.includes("hv-stage-go"), "no arrows for four");
   // a portrait whose picture is missing still stands — its kit's first frame, or its initial
-  assert.ok(stage([{ key: "s0", kind: "star", slot: 0, face: { id: "x", name: "ZED", spin: { base: "/renders/kitx-", q: "", n: 60, w: 330, h: 900, dir: 1 } } }]).includes('<img class="hv-holo-pic" src="/renders/kitx-s00.webp"'));
+  assert.ok(stage([{ key: "s0", kind: "star", slot: 0, face: { id: "x", name: "ZED", spin: { base: "/renders/kitx-", q: "", n: 60, w: 330, h: 900, dir: 1 } } }]).includes('<img class="hv-stage-fig" src="/renders/kitx-s00.webp"'), "a kit with no portrait still stands, turning");
   // more than three: the row scrolls, ‹ › 44 px
   const many = stage([0, 1, 2, 3].map((i) => ({ key: `s${i}`, kind: "star", slot: i, face: kit(["tunde", "mei", "omar", "raj"][i]) })));
   assert.equal(count(many, 'class="hv-slide is-star'), 3, "at most three people on the row");
   // THE HOUSE: the stage for every account that has a cast (own characters too) — the hall's people, a place to add someone, the monster
   const drawn = draw({ v2: v2Mod.HALL_V2 }, { stars: [own("me1"), own("me2"), null, null], auto: null });
-  assert.ok(drawn.includes('class="hv-slide is-star is-card" aria-label="TEST ME1 — Tap to change"') && drawn.includes('class="hv-slide is-star is-card" aria-label="TEST ME2 — Tap to change"') && drawn.includes('class="hv-slide is-monster"') && drawn.includes('class="hv-slide is-add"'));
+  assert.ok(drawn.includes('class="hv-slide is-star is-turn" aria-label="TEST ME1 — Tap to change"') && drawn.includes('class="hv-slide is-star is-turn" aria-label="TEST ME2 — Tap to change"') && drawn.includes('class="hv-slide is-monster"') && drawn.includes('class="hv-slide is-add"'));
   // …the stage on a phone only: compact (~30% of the screen), three across, a pad under each, the chips' row gone
   assert.ok(v2css.includes(".fh.is-v2 .hv-stage{display:none;}"));
-  for (const rule of [".fh.is-v2 .fh-castrow{display:none;}", ".fh.is-v2 .hv-stage-row{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px;}", "height:min(230px,30svh);", ".fh.is-v2 .hv-pad{", "@keyframes hvHolo{", "-webkit-box-reflect:below", "width:44px;height:44px;"]) assert.ok(phoneCss.includes(rule), rule);
+  for (const rule of [".fh.is-v2 .fh-castrow{display:none;}", ".fh.is-v2 .hv-stage-row{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px;}", "height:min(230px,30svh);", ".fh.is-v2 .hv-pad{", ".fh.is-v2 .hv-bust-pic{", "width:44px;height:44px;"]) assert.ok(phoneCss.includes(rule), rule);
   // and STARRING in the hall: who is in it, on the first screen
   // and THE CAST STANDING IN THE HALL (a phone — the owner: "the avatar 3Ds in the top room", never circles): a stock
   // actor is their own turning figure, a member's own a portrait card turning in depth; names at their feet; the monster
@@ -320,7 +325,7 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   const hall = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: kit("tunde"), ours: true }, { key: "s1", kind: "star", slot: 1, face: own("me1") }, { key: "monster", kind: "monster", slot: "monster", face: null }], calm: false, onOpen: nothing, t: say }));
   assert.ok(hall.startsWith('<div class="hv-hallcast"><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:18%;--b:11%;--h:56%;--i:0;z-index:3" aria-label="TUNDE — Recommended — tap to change">'));
   assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<b class="hv-hc-name">TUNDE</b>'));
-  assert.ok(hall.includes('class="hv-hc is-card"') && hall.includes('<span class="hv-holo"><img class="hv-holo-pic" src="/renders/me1.jpg"') && hall.includes('<b class="hv-hc-name">TEST ME1</b>'));
+  assert.ok(hall.includes('class="hv-hc is-turn"') && hall.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && hall.includes('<b class="hv-hc-name">TEST ME1</b>'), "their own kit, full-body, turning");
   assert.equal(count(hall, 'class="hv-hc '), 2, "people only — the monster is in its doorway");
   assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
   assert.ok(view.includes("{v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{stageItems.length ? <v2.HallCast items={stageItems} calm={calm} onOpen={openItem} t={t} /> : null}{modeSwitch}</> : null}"));
@@ -425,11 +430,15 @@ test("SURPRISE ME, FRESH EVERY TAP: large pools combined into one sentence, fitt
   assert.ok(who.length >= 30 && pools.who[2].length >= 30, `who ${who.length}`);
   assert.ok(pools.where.length >= 30, `where ${pools.where.length}`);
   assert.ok(pools.what.length >= 40, `what ${pools.what.length}`);
-  for (const list of [who, pools.where, pools.what]) assert.equal(new Set(list).size, list.length, "no entry twice");
+  for (const list of [who.map((x) => x.text), pools.where.map((x) => x.text), pools.what.map((x) => x.text)]) assert.equal(new Set(list).size, list.length, "no entry twice");
   // realistic and unsettling, never gory, no franchise
-  const all = [...who, ...pools.where, ...pools.what].join(" | ").toLowerCase();
+  const all = [...who, ...pools.where, ...pools.what].map((x) => x.text).join(" | ").toLowerCase();
   for (const bad of ["blood", "gore", "corpse", "dismember", "stab", "kill", "murder", "slaughter", "torture", "freddy", "jason", "chucky", "pennywise", "annabelle", "conjuring", "saw "]) assert.ok(!all.includes(bad), bad);
-  for (const p of pools.where) assert.ok(/^(at|in|on) /.test(p), p);
+  for (const p of pools.where) assert.ok(/^(at|in|on|by) /.test(p.text), p.text);
+  // COHERENT (the review of 2026-12-10: "nonsense" combinations): every place has a kind with people and happenings that
+  // fit it, for every cast size — and every idea is a fitting place, people who would be there, and something that could happen there
+  for (const p of pools.where) for (const n of [1, 2, 3] as const) assert.ok(pools.who[n].some((w) => w.kinds.includes(p.kind)) && pools.what.some((x) => x.kinds.includes(p.kind)), `${p.text} (${n})`);
+  for (const x of [...who, ...pools.what]) assert.ok(x.kinds.length > 0 && x.kinds.every((k) => pools.where.some((p) => p.kind === k)), x.text);
   // every tap a different sentence — 300 taps, none the same — and the wording fits how many are in it
   let seed = 7;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -440,14 +449,15 @@ test("SURPRISE ME, FRESH EVERY TAP: large pools combined into one sentence, fitt
     assert.ok(!said.has(r.idea), `repeated on tap ${i}: ${r.idea}`);
     said.add(r.idea); seen.push(r.key);
     assert.ok(/^[A-Z].+\.$/.test(r.idea) && r.idea.length < 260, r.idea);
-    assert.ok(pools.who[2].some((w) => r.idea.toLowerCase().includes(w.toLowerCase())), `two people: ${r.idea}`);
+    assert.ok(pools.who[2].some((w) => r.idea.toLowerCase().includes(w.text.toLowerCase())), `two people: ${r.idea}`);
+    assert.ok(surpriseLib.surpriseFits(pools, r.key), `does not fit: ${r.idea}`);
   }
   // never the same "what goes wrong" twice in a row
   for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i].split("|")[2], seen[i - 1].split("|")[2]);
   const one = surpriseLib.surpriseIdea(pools, { people: 1, seen: [] }, rand);
-  assert.ok(pools.who[1].some((w) => one.idea.toLowerCase().includes(w.toLowerCase())), one.idea);
+  assert.ok(pools.who[1].some((w) => one.idea.toLowerCase().includes(w.text.toLowerCase())) && surpriseLib.surpriseFits(pools, one.key), one.idea);
   const three = surpriseLib.surpriseIdea(pools, { people: 3, seen: [] }, rand);
-  assert.ok(pools.who[3].some((w) => three.idea.toLowerCase().includes(w.toLowerCase())), three.idea);
+  assert.ok(pools.who[3].some((w) => three.idea.toLowerCase().includes(w.text.toLowerCase())) && surpriseLib.surpriseFits(pools, three.key), three.idea);
   // THE PAGE: where the room has pools (Horror in the hall v2) the idea is fresh every tap, remembered for the visit
   const sur = ui.slice(ui.indexOf("  const surpriseRoom = () => {"), ui.indexOf("  };", ui.indexOf("  const surpriseRoom = () => {")));
   assert.ok(sur.includes("const fresh = pools ? surpriseIdea(pools, { people: deal.cast.length || maxPick, seen: surpriseSeen.current }, Math.random) : null;"));
@@ -469,5 +479,8 @@ test("GROUNDED: the hall's people stand ON the floor — feet on the floor line,
   assert.equal(spots(3).length, 3);
   for (const rule of [".fh.is-v2 .hv-hc{position:absolute;left:var(--x);bottom:var(--b);height:var(--h);", ".fh.is-v2 .hv-hc-floor{", ".fh.is-v2 .hv-hc .hv-stage-fig{bottom:-3.5%;height:100%;", ".fh.is-v2 .hv-standee-base{"]) assert.ok(v2css.includes(rule), rule);
   const card = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: own("me1") }], calm: false, onOpen: nothing, t: say }));
-  assert.ok(card.includes('<span class="hv-standee"><span class="hv-holo"><img class="hv-holo-pic" src="/renders/me1.jpg"') && card.includes('<i class="hv-standee-base"></i>'), "a standee on its base");
+  assert.ok(card.includes('class="hv-hc is-turn"'), "their own kit stands and turns");
+  const bust = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: flat("pal") }], calm: false, onOpen: nothing, t: say }));
+  assert.ok(bust.includes('class="hv-hc is-bust"') && bust.includes('<span class="hv-bust"><img class="hv-bust-pic" src="/renders/pal.jpg"') && bust.includes('<i class="hv-standee-base"></i>'), "no kit: a bust on its base, on the floor");
+  assert.ok(v2css.includes("mask-composite:intersect;border-radius:46% 46% 0 0 / 30% 30% 0 0;"), "a soft-edged bust standing on its base, not a frame");
 });

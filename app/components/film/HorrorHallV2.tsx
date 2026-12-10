@@ -168,7 +168,7 @@ export function CastFile({ face, ours, calm, onChange, onClose, t }: { face: { i
   return (
     <div ref={box} className="hv-file" role="dialog" aria-label={face.name}>
       <span className="hv-file-stage" aria-hidden="true">
-        {face.spin && id ? <Turntable spin={face.spin} name="" start={0} calm={calm} look="file" /> : face.img ? <img className="hv-file-fig is-flat" src={face.img} alt="" /> : null}
+        {face.spin ? <Turntable spin={face.spin} name="" start={0} calm={calm} look="file" /> : face.img ? <img className="hv-file-fig is-flat" src={face.img} alt="" /> : null}
       </span>
       <div className="hv-file-txt">
         <span className="hv-file-tag">{ours ? t("Recommended — tap to change") : t("In your film")}</span>
@@ -220,17 +220,19 @@ export function CastStage({ items, calm, active = null, monsterHint, onOpen, t }
       <div className="hv-stage-row" ref={row}>
         {tiles.map((it, i) => {
           const f = it.face;
-          const stock = f ? stockKitId(f.spin) : null;
+          // (ANYBODY WITH A KIT TURNS — a stock actor's, or a member's own character's kit: the owner, 2026-12-10, "never
+          //  a floating frame". Only somebody with no kit at all is their portrait, as a bust standing on a base.)
+          const kit = f?.spin || null;
           const name = it.kind === "add" ? t("Add someone") : it.kind === "monster" ? (f ? f.name : t("Pick a monster")) : f?.name || "";
           const sub = it.kind === "add" ? t("Your avatars or ours") : it.kind === "monster" ? (f ? t("Tap to change") : monsterHint || t("Tap to change")) : it.ours ? t("Recommended — tap to change") : t("Tap to change");
-          const pic = f ? f.img || (f.spin ? spinFrame(f.spin, 0) : "") : "";
+          const pic = f?.img || "";
           return (
-            <button type="button" key={it.key} data-slot={it.slot} className={`hv-slide is-${it.kind}${stock ? " is-turn" : pic ? " is-card" : ""}`} aria-label={`${name} — ${sub}`} onClick={() => onOpen(it)} style={{ ["--i" as string]: i } as CSSProperties}>
+            <button type="button" key={it.key} data-slot={it.slot} className={`hv-slide is-${it.kind}${kit ? " is-turn" : pic ? " is-bust" : ""}`} aria-label={`${name} — ${sub}`} onClick={() => onOpen(it)} style={{ ["--i" as string]: i } as CSSProperties}>
               <span className="hv-slide-frame" aria-hidden="true">
                 <i className="hv-pad" />
-                {/* a stock actor (or monster) TURNS on their own frames; anybody else's portrait is a card that turns in depth */}
-                {stock && f?.spin ? <Turntable spin={f.spin} name="" start={0} wait={(i % 3) * 1700} calm={calm} front={active === it.slot} look="stage" />
-                  : pic ? <span className="hv-holo"><img className="hv-holo-pic" src={pic} alt="" loading="lazy" decoding="async" /></span>
+                {/* anybody with a kit TURNS on its frames, full-body; somebody with none is their portrait as a bust on a base */}
+                {kit ? <Turntable spin={kit} name="" start={0} wait={(i % 3) * 1700} calm={calm} front={active === it.slot} look="stage" />
+                  : pic ? <span className="hv-bust"><img className="hv-bust-pic" src={pic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span>
                   : it.kind === "monster" ? <i className="hv-stage-eyes"><b /><b /></i>
                   : it.kind === "add" ? <i className="hv-stage-add">+</i>
                   : <i className="hv-stage-add">{[...(name || "?")][0]}</i>}
@@ -320,16 +322,17 @@ export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<Stag
     <div className="hv-hallcast">
       {people.map((it, i) => {
         const f = it.face!;
-        const stock = stockKitId(f.spin);
-        const pic = f.img || (f.spin ? spinFrame(f.spin, 0) : "");
+        // (anybody with a kit — stock or their own — stands full-body and turns; nobody is a floating frame)
+        const kit = f.spin || null;
+        const pic = f.img || "";
         return (
-          <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc ${stock ? "is-turn" : "is-card"}`} style={{ ["--x" as string]: `${spots[i].x}%`, ["--b" as string]: `${spots[i].b}%`, ["--h" as string]: `${spots[i].h}%`, ["--i" as string]: i, zIndex: 3 - i } as CSSProperties}
+          <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc ${kit ? "is-turn" : "is-bust"}`} style={{ ["--x" as string]: `${spots[i].x}%`, ["--b" as string]: `${spots[i].b}%`, ["--h" as string]: `${spots[i].h}%`, ["--i" as string]: i, zIndex: 3 - i } as CSSProperties}
             aria-label={`${f.name} — ${it.ours ? t("Recommended — tap to change") : t("Tap to change")}`} onClick={() => onOpen(it)}>
             <span className="hv-hc-fig" aria-hidden="true">
-              {/* (the contact shadow right under the feet; a portrait stands as a standee on its base) */}
+              {/* (the contact shadow right under the feet; somebody with no kit stands as a bust on a base, on the floor) */}
               <i className="hv-hc-floor" />
-              {stock && f.spin ? <Turntable spin={f.spin} name="" start={0} wait={i * 1700} calm={calm} look="stage" />
-                : pic ? <span className="hv-standee"><span className="hv-holo"><img className="hv-holo-pic" src={pic} alt="" loading="lazy" decoding="async" /></span><i className="hv-standee-base" /></span> : null}
+              {kit ? <Turntable spin={kit} name="" start={0} wait={i * 1700} calm={calm} look="stage" />
+                : pic ? <span className="hv-bust"><img className="hv-bust-pic" src={pic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span> : null}
             </span>
             <b className="hv-hc-name">{f.name}</b>
           </button>
@@ -594,9 +597,6 @@ export const HALL_V2_CSS = `
   .fh.is-v2 .hv-stage-fig{position:absolute;left:50%;bottom:11px;height:calc(100% - 18px);width:auto;max-width:none;translate:-50% 0;filter:drop-shadow(0 0 10px rgba(63,224,140,.22));}
   .fh.is-v2 .hv-slide.is-monster .hv-stage-fig{filter:brightness(.8) contrast(1.08) drop-shadow(0 0 12px rgba(255,74,61,.3));}
   /* A PORTRAIT: a card that turns slowly in depth — a crisp light rim, a soft reflection on the floor */
-  .fh.is-v2 .hv-holo{position:absolute;left:50%;bottom:24px;width:68%;aspect-ratio:3 / 4;translate:-50% 0;border-radius:6px;transform-style:preserve-3d;animation:hvHolo 7s ease-in-out infinite;animation-delay:calc(var(--i,0) * -2.3s);box-shadow:0 0 0 1px rgba(63,224,140,.75),0 0 18px -4px rgba(63,224,140,.7);-webkit-box-reflect:below 6px linear-gradient(transparent 62%,rgba(255,255,255,.16));}
-  .fh.is-v2 .hv-holo-pic{display:block;width:100%;height:100%;border-radius:6px;object-fit:cover;object-position:50% 20%;backface-visibility:hidden;}
-  @keyframes hvHolo{0%,100%{transform:rotateY(-26deg);}50%{transform:rotateY(26deg);}}
   .fh.is-v2 .hv-stage-eyes{position:absolute;left:50%;top:36%;translate:-50% 0;display:flex;gap:10px;}
   .fh.is-v2 .hv-stage-eyes b{display:block;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle,#ffe6dc 0 24%,var(--fh-red) 55%);box-shadow:0 0 14px 3px rgba(255,74,61,.7);}
   .fh.is-v2 .hv-stage-add{position:absolute;left:50%;top:44%;translate:-50% -50%;display:grid;place-items:center;width:52px;height:52px;border-radius:var(--hv-r);font-style:normal;font-size:24px;font-weight:700;color:var(--hv-acc);box-shadow:inset 0 0 0 1px var(--hv-acc-d);}
@@ -668,9 +668,12 @@ export const HALL_V2_CSS = `
   /* a stock actor: the kit's figure, its feet (3.5% above the picture's foot) on the floor line */
   .fh.is-v2 .hv-hc .hv-stage-fig{bottom:-3.5%;height:100%;filter:brightness(.9) contrast(1.05) drop-shadow(-1px 0 1px rgba(63,224,140,.5)) drop-shadow(0 0 10px rgba(63,224,140,.18));}
   /* a portrait: a standee — the card on a slim base, turning slowly about its foot */
-  .fh.is-v2 .hv-standee{position:absolute;left:50%;bottom:0;width:76%;translate:-50% 0;display:block;}
-  .fh.is-v2 .hv-hc .hv-holo{position:relative;left:auto;bottom:auto;translate:none;display:block;width:100%;transform-origin:50% 100%;-webkit-box-reflect:none;}
-  .fh.is-v2 .hv-standee-base{position:relative;display:block;width:112%;height:6px;margin:0 0 0 -6%;border-radius:2px;background:linear-gradient(#26332c,#0a100d);box-shadow:0 1px 0 rgba(63,224,140,.35) inset,0 2px 6px rgba(0,0,0,.8);}
+  /* SOMEBODY WITH NO KIT: their portrait masked into a soft head-and-shoulders bust, standing on a slim base on the
+     floor — never a frame, never floating */
+  .fh.is-v2 .hv-bust{position:absolute;left:50%;bottom:0;width:84%;translate:-50% 0;display:flex;flex-direction:column;align-items:center;}
+  .fh.is-v2 .hv-slide-frame .hv-bust{bottom:12px;width:74%;}
+  .fh.is-v2 .hv-bust-pic{display:block;width:100%;aspect-ratio:3 / 4;object-fit:cover;object-position:50% 18%;-webkit-mask-image:linear-gradient(to right,transparent,#000 16%,#000 84%,transparent),linear-gradient(to bottom,transparent,#000 14%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 16%,#000 84%,transparent),linear-gradient(to bottom,transparent,#000 14%);mask-composite:intersect;border-radius:46% 46% 0 0 / 30% 30% 0 0;}
+  .fh.is-v2 .hv-standee-base{position:relative;display:block;width:96%;height:6px;margin-top:0;border-radius:2px;background:linear-gradient(#26332c,#0a100d);box-shadow:0 1px 0 rgba(63,224,140,.35) inset,0 2px 6px rgba(0,0,0,.8);}
   .fh.is-v2 .hv-hc-name{position:absolute;top:calc(100% + 3px);left:50%;translate:-50% 0;max-width:120px;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.08em;line-height:1.35;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--hv-ink);background:rgba(5,8,7,.82);box-shadow:inset 0 0 0 1px var(--hv-line);}
 }
 /* (Surprise me: the new idea lands with a tiny crisp swap) */
@@ -730,8 +733,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-scan{display:none;}
 
 /* LESS MOTION: nothing of v2 moves (the house's own rule stills every animation in it too; this says so for v2's own) */
-@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-snow,.fh.is-v2 .hv-rec i,.fh.is-v2 .hv-bars b,.fh.is-v2 .hv-file,.fh.is-v2 .hv-holo{animation:none !important;}.fh.is-v2 .hv-holo{transform:none;}}
-.fh.is-v2.is-still .hv-holo{animation:none;}
+@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-snow,.fh.is-v2 .hv-rec i,.fh.is-v2 .hv-bars b,.fh.is-v2 .hv-file{animation:none !important;}}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:
