@@ -382,7 +382,8 @@ export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<Stag
  * itself, flies past the cast, climbs the slide — the picture growing from the hall to the whole screen on the way — goes
  * through the hole and the tube, and comes out into a bright white-tile POOL ROOM. That room IS the "More in …" menu:
  * its still is the page's background, placed exactly as the ride's last frame, and the categories fade in at its foot.
- * The ride plays once a visit; under less motion, never (a quick fade to the room instead). */
+ * The ride plays on EVERY tap (the owner, 2026-12-10: "we need the dealio to play every click"); under less motion,
+ * never (a quick fade to the room instead). */
 export const SLIDE = {
   hall: "/film-rooms/horror-slide-hall.jpg",
   hallTall: "/film-rooms/horror-slide-hall-tall.jpg",
@@ -401,24 +402,10 @@ export const SLIDE_TALL_MEDIA = "(max-width: 1023px), (max-aspect-ratio: 16/10)"
 export const RIDE_AR = { wide: 1600 / 906, tall: 900 / 1200 } as const;
 /** The menu's own address on the page: a refresh, or a link with it, opens the pool room at rest (no ride). */
 export const MENU_HASH = "#more-horror";
-/** The ride is remembered for the visit (sessionStorage) — and for this page, where storage is refused. */
-export const RIDE_KEY = "hv-slide-ride";
-let rodeThisPage = false;
-type Store = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
-const session = (): Store | null => { try { return typeof window !== "undefined" ? window.sessionStorage : null; } catch { return null; } };
-/** Has the ride played this visit? (A store that throws is a store that says no — the page's own memory still says.) */
-export function rideSeen(store: Store | null = session()): boolean {
-  if (rodeThisPage) return true;
-  try { return store?.getItem(RIDE_KEY) === "1"; } catch { return false; }
-}
-/** The ride has played: once this visit. */
-export function markRide(store: Store | null = session()): void {
-  rodeThisPage = true;
-  try { store?.setItem(RIDE_KEY, "1"); } catch { /* private window, blocked storage: this page remembers */ }
-}
-/** A tap on the slide RIDES it only the first time this visit, and never under less motion — otherwise, straight to the menu. */
-export function rideFirst(o: { calm: boolean; reduced: boolean; seen: boolean }): boolean {
-  return !o.calm && !o.reduced && !o.seen;
+/** A tap on the slide RIDES it — every tap, never under less motion (and never for a held photograph) — otherwise,
+ *  straight to the menu. (It was once a visit until 2026-12-10: the owner wants it every click.) */
+export function rideFirst(o: { calm: boolean; reduced: boolean }): boolean {
+  return !o.calm && !o.reduced;
 }
 /** The ride whose first frame IS the room on the screen: the phone's crop → the tall ride, the wide room → the wide one. */
 export function rideClip(tallRoom: boolean): string {
@@ -488,11 +475,11 @@ export function SlideHall({ calm, items, onOpen, monster, monsterKey, monsterRea
   const skip = useRef<() => void>(() => {});
   // THE RIDE'S FILM is the room's own: which one is asked of the browser once it is one (the first page drawn is the
   // same on the server), and it is fetched as soon as the room is up (preload) — so a tap plays at once. Never under less
-  // motion, never once it has been ridden this visit.
+  // motion; kept after a ride, so the next tap rides again.
   const [clip, setClip] = useState<{ src: string; tall: boolean } | null>(null);
   const [ride, setRide] = useState<"off" | "on" | "fly">("off");
   useEffect(() => {
-    if (calm || reducedNow() || rideSeen() || typeof window === "undefined" || !window.matchMedia) return;
+    if (calm || reducedNow() || typeof window === "undefined" || !window.matchMedia) return;
     const mq = window.matchMedia(SLIDE_TALL_MEDIA);
     const pick = () => setClip({ src: rideClip(mq.matches), tall: mq.matches });
     pick();
@@ -513,16 +500,15 @@ export function SlideHall({ calm, items, onOpen, monster, monsterKey, monsterRea
   // (the ride's own copy of the cast is never a control: nothing in it takes the keyboard or a reader's eye)
   // (its picture and cast are inert — a tap falls through them to the box, which skips the ride)
   useEffect(() => { rplate.current?.setAttribute("inert", ""); }, [clip]);
-  // THE TAP: ride the slide (once a visit, never under less motion) — otherwise, straight to the room
+  // THE TAP: ride the slide (every tap, never under less motion) — otherwise, straight to the room
   const go = () => {
     const v = film.current;
     const rb = rbox.current;
     const rp = rplate.current;
     const hall = box.current;
     const pl = plate.current;
-    if (!v || !rb || !rp || !hall || !pl || !clip || ride !== "off" || !rideFirst({ calm, reduced: reducedNow(), seen: rideSeen() })) { onSlide("fade"); return; }
+    if (!v || !rb || !rp || !hall || !pl || !clip || ride !== "off" || !rideFirst({ calm, reduced: reducedNow() })) { onSlide("fade"); return; }
     onRide?.();
-    markRide();
     // THE STILL BECOMES THE FILM WHERE IT STANDS: the ride's box is laid exactly over the hall (cut to it), its picture
     // exactly over the hall's picture — the cast copied in at the very turn they stand at, to fly past the camera
     const html = document.documentElement;
@@ -551,8 +537,9 @@ export function SlideHall({ calm, items, onOpen, monster, monsterKey, monsterRea
       v.removeEventListener("ended", ended);
       html.style.overflow = was;
       onSlide(entry);
-      // (under the menu, the hall is put back as it was — the still, the cast in their places)
-      window.setTimeout(() => { v.pause(); anims.forEach((a) => a.cancel()); rb.style.clipPath = ""; setRide("off"); setClip(null); }, 350);
+      // (under the menu, the hall is put back as it was — the still, the cast in their places — and the film rewound and
+      // kept, so the next tap rides again at once)
+      window.setTimeout(() => { v.pause(); try { v.currentTime = 0; } catch { /* not loaded */ } anims.forEach((a) => a.cancel()); rb.style.clipPath = ""; setRide("off"); }, 350);
     };
     const ended = () => arrive("ride");
     skip.current = () => arrive("fade");

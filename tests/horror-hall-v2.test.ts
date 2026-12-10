@@ -54,10 +54,10 @@ const v2Mod = loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/
   stockKitId: (s: unknown) => string | null; voiceOf: (id: string) => string; feedTick: (s: string) => string; CastFile: unknown; Turntable: unknown; CastStage: unknown;
   HallCast: unknown; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
   HALL_SPOTS: Record<"wide" | "tall", Record<number, Array<{ x: number; b: number; h: number }>>>;
-  SLIDE: Record<"hall" | "hallTall" | "ride" | "rideTall" | "room" | "roomTall", string>; SLIDE_TALL_MEDIA: string; RIDE_KEY: string; FLY_S: number; ARRIVE_S: number; STALL_MS: number;
+  SLIDE: Record<"hall" | "hallTall" | "ride" | "rideTall" | "room" | "roomTall", string>; SLIDE_TALL_MEDIA: string; FLY_S: number; ARRIVE_S: number; STALL_MS: number;
   GROW: { wide: readonly number[]; tall: readonly number[] }; arriveAt: (d: number) => number; MENU_HASH: string; RIDE_AR: { wide: number; tall: number };
   coverRect: (w: number, h: number, ar: number) => { left: number; top: number; width: number; height: number };
-  rideSeen: (s?: unknown) => boolean; markRide: (s?: unknown) => void; rideFirst: (o: { calm: boolean; reduced: boolean; seen: boolean }) => boolean;
+  rideFirst: (o: { calm: boolean; reduced: boolean }) => boolean;
   rideClip: (tall: boolean) => string; flyWay: (x: number) => string;
   v2CastLine: (o: { stars: string[]; monster?: string | null }, w: { open: string; and: (n: string) => string; andOpen: string }) => string; nameCase: (s: string) => string;
 };
@@ -562,8 +562,8 @@ test("TAP → RIDE → THE DARK ROOM: the still becomes the ride where it stands
   assert.equal(v2Mod.rideClip(false), "/film-rooms/horror-slide-ride.mp4");
   assert.equal(v2Mod.SLIDE_TALL_MEDIA, "(max-width: 1023px), (max-aspect-ratio: 16/10)");
   assert.ok(slideSrc.includes("const mq = window.matchMedia(SLIDE_TALL_MEDIA);") && slideSrc.includes("setClip({ src: rideClip(mq.matches), tall: mq.matches })"));
-  // fetched as soon as the room is up (preload="auto"), muted, inline — never under less motion or once ridden
-  assert.ok(slideSrc.includes('if (calm || reducedNow() || rideSeen() || typeof window === "undefined" || !window.matchMedia) return;'));
+  // fetched as soon as the room is up (preload="auto"), muted, inline — never under less motion; kept after a ride
+  assert.ok(slideSrc.includes('if (calm || reducedNow() || typeof window === "undefined" || !window.matchMedia) return;'));
   // THE STILL BECOMES THE FILM WHERE IT STANDS: the ride's box (over the page) is cut to the hall, its picture laid on the
   // hall's picture; the wide room's box IS the ride's frame (1600 × 906)
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh-plate{position:absolute;--ar:1.766;") && v2Mod.RIDE_AR.wide === 1600 / 906 && v2Mod.RIDE_AR.tall === 0.75);
@@ -575,8 +575,8 @@ test("TAP → RIDE → THE DARK ROOM: the still becomes the ride where it stands
   assert.deepEqual(v2Mod.GROW, { wide: [0.6, 2.3], tall: [0.6, 2.3] }, "over the water and up the slide — the screen is filled before the camera enters the hole (~2.3 s)");
   for (const f of ["horror-slide-ride.mp4", "horror-slide-ride-tall.mp4"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)), f);
   assert.ok(slideSrc.includes('anims.push(rb.animate([{ clipPath: inset }, { clipPath: "inset(0px 0px 0px 0px)" }], { duration: ms, easing: ease, fill: "forwards" }));'));
-  // the tap: rides (once), marks the house so every word and control steps aside within 200 ms; the room at the film's own end (its length less 0.05 s) or its ended
-  assert.ok(slideSrc.includes("if (!v || !rb || !rp || !hall || !pl || !clip || ride !== \"off\" || !rideFirst({ calm, reduced: reducedNow(), seen: rideSeen() })) { onSlide(\"fade\"); return; }"));
+  // the tap: rides (every tap), marks the house so every word and control steps aside within 200 ms; the room at the film's own end (its length less 0.05 s) or its ended
+  assert.ok(slideSrc.includes("if (!v || !rb || !rp || !hall || !pl || !clip || ride !== \"off\" || !rideFirst({ calm, reduced: reducedNow() })) { onSlide(\"fade\"); return; }"));
   assert.ok(slideSrc.includes('root.toggleAttribute("data-v2ride", ride !== "off");'));
   assert.ok(v2css.includes(".fh.is-v2[data-v2ride] .fh-back,.fh.is-v2[data-v2ride] .fh-hall .hv-mode,.fh.is-v2[data-v2ride] .hv-osd,.fh.is-v2[data-v2ride] .hv-sh-films,.fh.is-v2[data-v2ride] .hv-sh-door,.fh.is-v2[data-v2ride] .hv-sh-slide,.fh.is-v2[data-v2ride] .hv-hc-name"));
   assert.ok(v2css.includes("transition:opacity .18s ease-out;"));
@@ -596,31 +596,14 @@ test("TAP → RIDE → THE DARK ROOM: the still becomes the ride where it stands
   assert.ok(v2css.includes(".fh.is-v2.hv-ridebox{position:fixed;inset:0;z-index:2147482999;") && v2css.includes(".fh.is-v2.hv-trip{position:fixed;inset:0;z-index:2147483000;"));
 });
 
-test("ONCE A VISIT, AND NEVER UNDER LESS MOTION: the ride is remembered (sessionStorage, and the page itself where storage throws)", () => {
-  // the rule
-  assert.equal(v2Mod.rideFirst({ calm: false, reduced: false, seen: false }), true);
-  assert.equal(v2Mod.rideFirst({ calm: false, reduced: false, seen: true }), false, "ridden this visit: straight to the menu");
-  assert.equal(v2Mod.rideFirst({ calm: false, reduced: true, seen: false }), false, "less motion: no ride");
-  assert.equal(v2Mod.rideFirst({ calm: true, reduced: false, seen: false }), false, "a held photograph: no ride");
-  // the memory — a fresh copy of the module each time (its own page memory starts empty)
-  const fresh = () => loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/more-shelf": moreLib, "./HorrorHouse": houseMod }) as typeof v2Mod;
-  const box = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
-  const a = fresh(); const s = box();
-  assert.equal(a.rideSeen(s), false);
-  a.markRide(s);
-  assert.equal(s.m.get("hv-slide-ride"), "1");
-  assert.equal(fresh().rideSeen(s), true, "the visit remembers it — another page of the same visit too");
-  assert.equal(fresh().rideSeen(box()), false, "a new visit rides again");
-  // storage that throws (a private window, blocked site data): never an error — this page remembers
-  const bad = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
-  const b = fresh();
-  assert.equal(b.rideSeen(bad), false);
-  assert.doesNotThrow(() => b.markRide(bad));
-  assert.equal(b.rideSeen(bad), true);
-  assert.equal(b.rideSeen(null), true);
-  assert.equal(fresh().rideSeen(null), false, "no storage at all: not ridden yet");
-  assert.equal(v2Mod.RIDE_KEY, "hv-slide-ride");
-  assert.ok(slideSrc.includes("markRide();"), "the tap that rides marks it");
+test("EVERY TAP RIDES (the owner, 2026-12-10: \"play every click\"), NEVER UNDER LESS MOTION: no visit memory, the film kept and rewound", () => {
+  assert.equal(v2Mod.rideFirst({ calm: false, reduced: false }), true);
+  assert.equal(v2Mod.rideFirst({ calm: false, reduced: true }), false, "less motion: no ride");
+  assert.equal(v2Mod.rideFirst({ calm: true, reduced: false }), false, "a held photograph: no ride");
+  assert.ok(!/sessionStorage|rideSeen|markRide|RIDE_KEY/.test(slideSrc), "nothing remembers a ride: the next tap rides again");
+  // after a ride the film is rewound and KEPT (never dropped), so a second tap plays at once
+  assert.ok(slideSrc.includes('window.setTimeout(() => { v.pause(); try { v.currentTime = 0; } catch { /* not loaded */ } anims.forEach((a) => a.cancel()); rb.style.clipPath = ""; setRide("off"); }, 350);'));
+  assert.ok(!slideSrc.includes("setClip(null)"));
 });
 
 test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it, a scrim, the categories fading in around the bulb a card at a time, \"‹ Back\"; a card is the switch's own", () => {
