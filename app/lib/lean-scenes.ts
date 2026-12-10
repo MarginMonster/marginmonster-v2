@@ -31,7 +31,9 @@ export type LeanMode = "admin" | "on" | "off";
 /** ACTED_LEAN: "off" — none; "on" — every film; anything else (unset included) — "admin": only a film an admin started. */
 export function leanMode(env: Env = process.env): LeanMode {
   const v = String(env.ACTED_LEAN ?? "").trim().toLowerCase();
-  return v === "off" ? "off" : v === "on" ? "on" : "admin";
+  // (unset = ON for every customer — 2026-12-09, the owner: "Customers need to get the new engines… all changes we made
+  //  need to go live". "admin" keeps it to operators; "off" is the kill switch)
+  return v === "off" ? "off" : v === "admin" ? "admin" : "on";
 }
 /** A STOCK ACTOR'S VOICE on the lean engine (2026-12-06). The owner, hearing the same two lines with OMAR's bound clone and
  *  with Kling's own voices: "Klings own voices sound better honestly" — the clones copy their sample's reading, and some were

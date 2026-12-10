@@ -34,7 +34,7 @@ export const meta: MetaFunction = () => [{ title: "Don't know? · EasyMode" }, {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop, account } = await requireWebIdentity(request);
-  if (!(isAdminEmail(account.email) && switchOn(process.env.DONT_KNOW))) throw new Response("Not found", { status: 404 });
+  if (!switchOn(process.env.DONT_KNOW)) throw new Response("Not found", { status: 404 });
   const url = new URL(request.url);
   const caps = capabilitiesFor(shop.activePlan);
   // THE SHOP'S OWN PRODUCTS WITH A PHOTO — an ad is made of one (the Movie Maker's own read of the catalogue, fewer)

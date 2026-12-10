@@ -361,7 +361,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const jsonOf = (raw: string | null): Record<string, unknown> => { try { const v: unknown = JSON.parse(raw || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {}; } catch { return {}; } };
   // THE GENRE HOUSES (film-houses.ts): an operator's only, while FILM_GENRE_HOUSES is not "off" ("drama,comedy" names
   // only those) — a member is never stamped one, and their page is what it was. Their shelves come off the same rows.
-  const genreHouses = genreHouseKeys(process.env.FILM_GENRE_HOUSES, isAdminEmail(account.email));
+  const genreHouses = genreHouseKeys(process.env.FILM_GENRE_HOUSES, true); // (every member since 2026-12-09 — the owner: "all changes we made need to go live")
   const roomFilms = shelfFilms(storyFilms.map((r) => {
     const hero = storyHeroOf(r.metaJson);
     return { id: r.id, title: r.title, tmpl: hero?.tmpl ?? null, video: String(jsonOf(r.bodyJson).videoUrl || ""), poster: posterOf(r.metaJson), told: hero?.told === "acted" ? ("acted" as const) : storyIsStill(jsonOf(r.metaJson)) ? ("still" as const) : ("told" as const) };
@@ -373,13 +373,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     roomFilms,
     genreHouses,
     // …and their SPECIALS behind the left door (FILM_SPECIALS=off: the door is photograph only) — an operator's too
-    genreSpecials: isAdminEmail(account.email) && switchOn(process.env.FILM_SPECIALS),
+    genreSpecials: switchOn(process.env.FILM_SPECIALS),
     // "DON'T KNOW" (dont-know.ts, web.ideas.tsx): its card at the head of the lobby, and each genre house's far door —
     // an operator's, behind DONT_KNOW, as its page is
-    dontKnow: isAdminEmail(account.email) && switchOn(process.env.DONT_KNOW),
+    dontKnow: switchOn(process.env.DONT_KNOW),
     // THE HORROR HALL, V2 (components/film/HorrorHallV2.tsx — the owner, 2026-12-08: expand "the og one" with the best of
     // the mock-ups): an operator's, while HORROR_HALL_V2 is not "off" — a member's Horror house is what it was, to the byte
-    horrorHallV2: isAdminEmail(account.email) && switchOn(process.env.HORROR_HALL_V2),
+    horrorHallV2: switchOn(process.env.HORROR_HALL_V2),
     openEpisode,
     openStory,
     savedLooks,
