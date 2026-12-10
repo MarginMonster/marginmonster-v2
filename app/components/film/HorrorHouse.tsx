@@ -341,7 +341,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   /** (v2) the "More" wing opened from the cameras' channel: straight to the cameras */
   const [moreCams, setMoreCams] = useState(false);
   /** (v2) the trip down the slide — its ride, then the full-page "More in …" menu — is open */
-  const [trip, setTrip] = useState<"ride" | "fade" | null>(null);
+  const [trip, setTrip] = useState<{ entry: "ride" | "fade"; approach: number } | null>(null);
   /** what the pointer is over, or what has the keyboard: "tell:<key>", "cam:<key>", "film:<id>", "door:<wing>", "fig:<n>" */
   const [hot, setHot] = useState<string | null>(null);
   const [beat, setBeat] = useState(0);
@@ -739,12 +739,13 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const slideRoom = v2 ? (
     <v2.SlideHall calm={calm} t={t} onOpen={openItem}
       items={stageItems.length ? stageItems : figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face }))}
-      monster={shown ? { src: monSrc, flat: !shown.spin } : null} monsterKey={pickedMonster?.id || ""} monsterReady={!!monsterRow} monsterOn={tray?.slot === "monster"}
+      monsterFace={pickedMonster} monsterReady={!!monsterRow} monsterOn={tray?.slot === "monster"}
       monsterLabel={monsterRow ? (pickedMonster ? pickedMonster.name : t("Pick a monster")) : t("The monster")}
       monsterSub={monsterRow ? (pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")) : ""}
       onMonster={() => openTray("monster", phone ? "studio" : "hall")}
       shelf={{ label: t(set.shelf), sub: films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one"), on: wing === "films", onOpen: () => openWing(wing === "films" ? "studio" : "films") }}
-      onRide={() => { setFile(null); setTray(null); }} onSlide={(entry) => { setFile(null); setTray(null); setTrip(entry); }} />
+      onRide={() => { setFile(null); setTray(null); }} onApproach={(ms) => setTrip({ entry: "ride", approach: ms })}
+      onSlide={(entry) => { setFile(null); setTray(null); setTrip({ entry, approach: 0 }); }} />
   ) : null;
 
   const style = {
@@ -1076,7 +1077,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       {/* (…and on a phone the open cast file, a sheet over the page — in the same one place, so nothing before it moves) */}
       {/* (…and the trip down the slide: the ride, then the full-page menu — over the whole page; a card taken is the
           switch's own: back to Make a film, filled in; "Back" is the hall, the slide given the keyboard again) */}
-      {v2 ? <><v2.Sheet />{phone ? fileNode : null}{trip ? <v2.SlideTrip calm={calm} entry={trip} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t}
+      {v2 ? <><v2.Sheet />{phone ? fileNode : null}{trip ? <v2.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t}
         onPrompt={(x) => { setTrip(null); takeMore(x); }}
         onClose={() => { setTrip(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-slide")?.focus({ preventScroll: true })); }} /> : null}</> : null}
     </div>
