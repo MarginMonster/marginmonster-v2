@@ -376,20 +376,20 @@ export function HallCast({ items, calm, onOpen, t }: { items: ReadonlyArray<Stag
 }
 
 /* ───────── THE SLIDE ROOM (the owner, 2026-12-10: "What if we just made it travel into a page menu?") ─────────
- * The hall IS the slide room: a flooded yellow corridor, a green slide coming out of a round hole in the right wall down
- * into the water, a dark doorway at the far end. The cast stand in the water; the monster stands in the doorway; the
- * SLIDE is the "View More Horror" button. A tap RIDES it: a 5 s drone shot that starts as the hall itself, flies past the
- * cast, climbs the slide and goes through the hole — the picture growing from the hall to the whole screen on the way —
- * and comes out into a DARK ROOM with one bulb. That room IS the "More in …" menu: its still is the page's background, placed exactly
- * as the ride's last frame, and the categories fade in around the bulb. The ride plays once a visit; under less motion,
- * never (a quick fade to the room instead). */
+ * The hall IS the slide room ("Pool room 4"): a flooded white-tile corridor in turquoise water, a green slide coming out
+ * of a round hole in the right wall, a dark doorway at the far end. The cast stand in the water; the monster stands in
+ * the doorway; the SLIDE is the "View More Horror" button. A tap RIDES it: a 7.67 s drone shot that starts as the hall
+ * itself, flies past the cast, climbs the slide — the picture growing from the hall to the whole screen on the way — goes
+ * through the hole and the tube, and comes out into a bright white-tile POOL ROOM. That room IS the "More in …" menu:
+ * its still is the page's background, placed exactly as the ride's last frame, and the categories fade in at its foot.
+ * The ride plays once a visit; under less motion, never (a quick fade to the room instead). */
 export const SLIDE = {
   hall: "/film-rooms/horror-slide-hall.jpg",
   hallTall: "/film-rooms/horror-slide-hall-tall.jpg",
   ride: "/film-rooms/horror-slide-ride.mp4",
   rideTall: "/film-rooms/horror-slide-ride-tall.mp4",
-  room: "/film-rooms/horror-dark-room.jpg",
-  roomTall: "/film-rooms/horror-dark-room-tall.jpg",
+  room: "/film-rooms/horror-pool-room.jpg",
+  roomTall: "/film-rooms/horror-pool-room-tall.jpg",
 } as const;
 /** When the room is the TALL picture (900 × 1200 — the whole corridor's width, both walls): a phone or a tablet, and a
  *  desktop window no wider than 16:10, where the hall's column is about as wide as it is tall. Only a wide desktop
@@ -399,7 +399,7 @@ export const SLIDE = {
 export const SLIDE_TALL_MEDIA = "(max-width: 1023px), (max-aspect-ratio: 16/10)";
 /** The ride's frame, wide and tall (the wide room's picture is cut to it, so the first frame IS the still). */
 export const RIDE_AR = { wide: 1600 / 906, tall: 900 / 1200 } as const;
-/** The menu's own address on the page: a refresh, or a link with it, opens the dark room at rest (no ride). */
+/** The menu's own address on the page: a refresh, or a link with it, opens the pool room at rest (no ride). */
 export const MENU_HASH = "#more-horror";
 /** The ride is remembered for the visit (sessionStorage) — and for this page, where storage is refused. */
 export const RIDE_KEY = "hv-slide-ride";
@@ -424,13 +424,14 @@ export function rideFirst(o: { calm: boolean; reduced: boolean; seen: boolean })
 export function rideClip(tallRoom: boolean): string {
   return tallRoom ? SLIDE.rideTall : SLIDE.ride;
 }
-/** THE RIDE'S CLOCK (seconds of the clip — the owner's pool-room ride, wide / tall: inside the green tube from ~1.8 /
- *  3.4 s, out into the dark room ~3.6 / 4.6 s, at rest on it for the last ~0.5 s): the cast fly past over FLY_S; on the
- *  way up the slide and into the tube (GROW) the picture grows from the hall to the whole screen; the menu is the room at
+/** THE RIDE'S CLOCK (seconds of the clip — the owner's approved ride, 7.67 s, wide and tall alike: over the water and up
+ *  the slide to ~2.3 s, through the hole ~2.3–2.6 s, inside the tube ~2.6–4.6 s, out into the white-tile pool room
+ *  ~4.6 s, settling ~6.5 s to the end): the cast fly past over FLY_S; over the water and up the slide (GROW) the picture
+ *  grows from the hall to the whole screen, so it fills it before the camera enters the hole; the menu is the room at
  *  the clip's own length less ARRIVE_EARLY — read from the film, never written here — or at its end; a ride that
  *  stalls goes to the menu at STALL_MS. */
 export const FLY_S = 1.2;
-export const GROW = { wide: [1.3, 3.0], tall: [2.6, 4.2] } as const;
+export const GROW = { wide: [0.6, 2.3], tall: [0.6, 2.3] } as const;
 export const ARRIVE_EARLY = 0.05;
 export const STALL_MS = 9000;
 /** The moment the room takes over: the film's own length less a hair — or, before its length is known, never early. */
@@ -498,7 +499,7 @@ export function SlideHall({ calm, items, onOpen, monster, monsterKey, monsterRea
     mq.addEventListener?.("change", pick);
     return () => mq.removeEventListener?.("change", pick);
   }, [calm]);
-  // (a refresh, or a link straight to the menu: the dark room at rest — no ride)
+  // (a refresh, or a link straight to the menu: the pool room at rest — no ride)
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash === MENU_HASH) onSlide("fade");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -629,8 +630,8 @@ export function SlideHall({ calm, items, onOpen, monster, monsterKey, monsterRea
   );
 }
 
-/** THE DARK ROOM AT THE TOP OF THE SLIDE — the "More in …" menu, over the whole page: the room's still (placed exactly as
- *  the ride's last frame), a soft scrim, and the house's categories fading in around its bulb, a card at a time; "‹ Back"
+/** THE POOL ROOM AT THE END OF THE SLIDE — the "More in …" menu, over the whole page: the room's still (placed exactly as
+ *  the ride's last frame), a soft scrim, and the house's categories fading in at its foot, a card at a time; "‹ Back"
  *  to the hall (a quick fade — never the ride in reverse). A card does what the switch's view does — back to Make a film,
  *  its idea in the box and its telling picked; the cameras open their own list. Its own address (#more-horror) while it
  *  is open, so a refresh or a link opens it again, at rest. Escape goes back. */
@@ -1169,9 +1170,10 @@ export const HALL_V2_CSS = `
 @keyframes hvFlyCR{from{translate:-50% 0;scale:1;}to{translate:100% 24%;scale:2.2;}}
 @keyframes hvFlyOut{from{opacity:1;}to{opacity:0;}}
 
-/* 12 · THE DARK ROOM AT THE TOP OF THE SLIDE — the menu, over the whole page: the room's still exactly where the ride
+/* 12 · THE POOL ROOM AT THE END OF THE SLIDE — the menu, over the whole page: the room's still exactly where the ride
    left its last frame (object-fit cover, centred — the ride's own rule), a soft scrim that comes up with the words, and
-   the categories in the dark below the bulb, never over it — fading in a card at a time */
+   the categories as dark glass at the room's foot, clear of the far archway and the pool's vanishing point — fading in
+   a card at a time */
 .fh.is-v2.hv-trip{position:fixed;inset:0;z-index:2147483000;margin:0;display:block;overflow:hidden;background:#04070d;color:#eef2fa;font-family:Poppins,system-ui,sans-serif;--d0:140ms;}
 .fh.is-v2.hv-trip.is-fade{animation:hvMenuIn .3s ease-out both;--d0:80ms;}
 .fh.is-v2.hv-trip.is-leaving{animation:hvTripOut .2s ease-in both;}
@@ -1181,7 +1183,7 @@ export const HALL_V2_CSS = `
    growth ends on, measured from the film itself — so the cut from one to the other is invisible) */
 .fh.is-v2.hv-trip .hv-room{position:absolute;inset:0;overflow:hidden;}
 .fh.is-v2.hv-trip .hv-room-pic{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;user-select:none;}
-.fh.is-v2.hv-trip .hv-room-scrim{position:absolute;inset:0;pointer-events:none;background:radial-gradient(48% 34% at 50% 30%,transparent 30%,rgba(2,4,10,.32) 100%),linear-gradient(to bottom,rgba(2,4,10,.62),rgba(2,4,10,0) 26%,rgba(2,4,10,0) 44%,rgba(2,4,10,.78) 100%);animation:hvMenuIn .6s ease-out both;}
+.fh.is-v2.hv-trip .hv-room-scrim{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 40% at 50% 45%,transparent 40%,rgba(2,8,14,.22) 100%),linear-gradient(to bottom,rgba(2,8,14,.5),rgba(2,8,14,0) 24%,rgba(2,8,14,0) 50%,rgba(2,8,14,.6) 100%);animation:hvMenuIn .6s ease-out both;}
 .fh.is-v2.hv-trip .hv-menu{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 .fh.is-v2.hv-trip .hv-menu-in{display:flex;flex-direction:column;min-height:100%;max-width:1040px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));}
 .fh.is-v2.hv-trip .hv-menu-back,.fh.is-v2.hv-trip .hv-menu-head{animation:hvCardIn .5s cubic-bezier(.2,.8,.2,1) var(--d0) both;}
@@ -1197,6 +1199,8 @@ export const HALL_V2_CSS = `
 /* (the cards stand in the dark at the room's foot — under the bulb, never over it) */
 .fh.is-v2.hv-trip .hv-menu-grid{margin-top:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
 @media(min-width:720px){.fh.is-v2.hv-trip .hv-menu-in{padding:24px 32px 32px;}.fh.is-v2.hv-trip .hv-menu-grid{width:100%;max-width:860px;margin-inline:auto;gap:18px;}}
+/* (a desktop: the six as ONE low shelf of posters along the room's foot — the archway and the pool's far end stay clear) */
+@media(min-width:1100px){.fh.is-v2.hv-trip .hv-menu-grid{grid-template-columns:repeat(6,minmax(0,1fr));max-width:1040px;gap:14px;}.fh.is-v2.hv-trip .hv-menu-grid .hv-mcard-pic{aspect-ratio:4 / 5;}}
 .fh.is-v2.hv-trip .hv-mcard{display:flex;flex-direction:column;min-width:0;padding:0;border-radius:10px;overflow:hidden;text-align:start;color:#eef2fa;text-decoration:none;background:rgba(6,11,18,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 14px 30px -16px rgba(0,0,0,.85);-webkit-backdrop-filter:blur(12px) saturate(.8);backdrop-filter:blur(12px) saturate(.8);transition:scale .16s var(--hv-ease),box-shadow .16s ease-out;animation:hvCardIn .5s cubic-bezier(.2,.8,.2,1) calc(var(--d0) + 80ms + var(--k,0) * 60ms) both;}
 @keyframes hvCardIn{from{opacity:0;translate:0 8px;}to{opacity:1;translate:0 0;}}
 .fh.is-v2.hv-trip .hv-mcard-pic{position:relative;display:block;width:100%;aspect-ratio:1 / 1;overflow:hidden;background:#0b0f18;}

@@ -513,7 +513,7 @@ test("GROUNDED: the hall's people stand ON the floor — feet on the floor line,
 });
 
 /* ---- 2026-12-10, the owner: "What if we just made it travel into a page menu?" — THE SLIDE ---- */
-const slideSrc = v2src.slice(v2src.indexOf("export function SlideHall("), v2src.indexOf("/** THE DARK ROOM AT THE TOP OF THE SLIDE"));
+const slideSrc = v2src.slice(v2src.indexOf("export function SlideHall("), v2src.indexOf("/** THE POOL ROOM AT THE END OF THE SLIDE"));
 const tripSrc = v2src.slice(v2src.indexOf("export function SlideTrip("), v2src.indexOf("/** THE FEED"));
 
 test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 44 px, keyboard-reachable; nothing covers it; the switch stays as the fallback", () => {
@@ -572,7 +572,8 @@ test("TAP → RIDE → THE DARK ROOM: the still becomes the ride where it stands
   // …the cast copied in at the very turn they stand at
   assert.ok(slideSrc.includes('c.querySelectorAll<HTMLImageElement>(".hv-stage-fig,.hv-hc-refl").forEach((img) => { img.src = fig.currentSrc || fig.src; });'));
   // INSIDE THE TUBE it grows from the hall to the whole screen, ending exactly where the room's still stands
-  assert.deepEqual(v2Mod.GROW, { wide: [1.3, 3.0], tall: [2.6, 4.2] }, "up the slide and into the tube — each ride its own");
+  assert.deepEqual(v2Mod.GROW, { wide: [0.6, 2.3], tall: [0.6, 2.3] }, "over the water and up the slide — the screen is filled before the camera enters the hole (~2.3 s)");
+  for (const f of ["horror-slide-ride.mp4", "horror-slide-ride-tall.mp4"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)), f);
   assert.ok(slideSrc.includes('anims.push(rb.animate([{ clipPath: inset }, { clipPath: "inset(0px 0px 0px 0px)" }], { duration: ms, easing: ease, fill: "forwards" }));'));
   // the tap: rides (once), marks the house so every word and control steps aside within 200 ms; the room at the film's own end (its length less 0.05 s) or its ended
   assert.ok(slideSrc.includes("if (!v || !rb || !rp || !hall || !pl || !clip || ride !== \"off\" || !rideFirst({ calm, reduced: reducedNow(), seen: rideSeen() })) { onSlide(\"fade\"); return; }"));
@@ -627,9 +628,9 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   const trip = (cams: unknown[] = [], entry?: string) => renderToStaticMarkup(React.createElement(v2Mod.SlideTrip, { calm: false, entry, shelf: moreLib.MORE_HORROR, cams, onPrompt: (x: unknown) => taken.push(x), onCamera: nothing, onClose: nothing, t: say }));
   const html = trip();
   // the room: its own still — wide, or the phone's (the same media as the ride's choice) — then a scrim, then the menu
-  assert.ok(html.startsWith('<div class="fh is-v2 hv-trip is-fade" role="dialog" aria-modal="true" aria-label="More in Horror"><span class="hv-room" aria-hidden="true"><picture><source media="(max-width: 1023px), (max-aspect-ratio: 16/10)" srcSet="/film-rooms/horror-dark-room-tall.jpg"/><img class="hv-room-pic" src="/film-rooms/horror-dark-room.jpg" alt="" draggable="false"/></picture></span><i class="hv-room-scrim" aria-hidden="true"></i><div class="hv-menu"><div class="hv-menu-in"><button type="button" class="hv-menu-back"><span aria-hidden="true">‹</span> Back</button>'));
+  assert.ok(html.startsWith('<div class="fh is-v2 hv-trip is-fade" role="dialog" aria-modal="true" aria-label="More in Horror"><span class="hv-room" aria-hidden="true"><picture><source media="(max-width: 1023px), (max-aspect-ratio: 16/10)" srcSet="/film-rooms/horror-pool-room-tall.jpg"/><img class="hv-room-pic" src="/film-rooms/horror-pool-room.jpg" alt="" draggable="false"/></picture></span><i class="hv-room-scrim" aria-hidden="true"></i><div class="hv-menu"><div class="hv-menu-in"><button type="button" class="hv-menu-back"><span aria-hidden="true">‹</span> Back</button>'));
   assert.ok(trip([], "ride").startsWith('<div class="fh is-v2 hv-trip is-ride"'), "out of the ride: the room is already there — only the cards fade in");
-  for (const f of ["horror-dark-room.jpg", "horror-dark-room-tall.jpg"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)) && fs.statSync(path.join(root, "public", "film-rooms", f)).size < 200_000, f);
+  for (const f of ["horror-pool-room.jpg", "horror-pool-room-tall.jpg"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)) && fs.statSync(path.join(root, "public", "film-rooms", f)).size < 200_000, f);
   // placed as the ride's last frame: the still (the ride's own last frame) covering the screen, centred — the very rule
   // the ride's growth ends on
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-pic{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;"), "the still IS the ride's last frame, whatever its size: it covers the screen, centred");
@@ -648,6 +649,8 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-scrim{position:absolute;inset:0;pointer-events:none;background:radial-gradient("));
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-grid{margin-top:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));"));
   assert.ok(v2css.includes("animation:hvCardIn .5s cubic-bezier(.2,.8,.2,1) calc(var(--d0) + 80ms + var(--k,0) * 60ms) both;"));
+  // (a desktop: the six as one low shelf of posters at the room's foot — the far archway stays clear)
+  assert.ok(v2css.includes("@media(min-width:1100px){.fh.is-v2.hv-trip .hv-menu-grid{grid-template-columns:repeat(6,minmax(0,1fr));"));
   // a card: the switch's own — back to Make a film, its idea in the box, its telling picked; the cameras their own list
   assert.ok(tripSrc.includes('onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}'));
   assert.ok(view.includes("onPrompt={(x) => { setTrip(null); takeMore(x); }}"));
