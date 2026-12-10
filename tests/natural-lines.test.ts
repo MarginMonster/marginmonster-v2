@@ -29,7 +29,8 @@ test("free line lengths: short lines allowed and mixed, still capped", () => {
 
 test("free lines follow the lean switch: admin-only by default, everyone when on, nobody when off, never a told film", () => {
   assert.equal(freeLinesFor({ admin: true, acted: true, env: {} }), true);
-  assert.equal(freeLinesFor({ admin: false, acted: true, env: {} }), false);
+  assert.equal(freeLinesFor({ admin: false, acted: true, env: {} }), true); // (lean for every customer since 2026-12-09)
+  assert.equal(freeLinesFor({ admin: false, acted: true, env: { ACTED_LEAN: "admin" } }), false);
   assert.equal(freeLinesFor({ admin: false, acted: true, env: { ACTED_LEAN: "on" } }), true);
   assert.equal(freeLinesFor({ admin: true, acted: true, env: { ACTED_LEAN: "off" } }), false);
   assert.equal(freeLinesFor({ admin: true, acted: false, env: { ACTED_LEAN: "on" } }), false);

@@ -33,8 +33,8 @@ const count = (hay: string, needle: string) => hay.split(needle).length - 1;
 const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); return i < 0 ? "" : s.slice(i, s.indexOf(b, i)); };
 
 test("the loader: the houses and their specials are an operator's, each behind its own switch", () => {
-  assert.equal(count(ui, "const genreHouses = genreHouseKeys(process.env.FILM_GENRE_HOUSES, isAdminEmail(account.email));"), 1);
-  assert.equal(count(ui, "genreSpecials: isAdminEmail(account.email) && switchOn(process.env.FILM_SPECIALS),"), 1);
+  assert.equal(count(ui, "const genreHouses = genreHouseKeys(process.env.FILM_GENRE_HOUSES, true); // (every member since 2026-12-09 — the owner: \"all changes we made need to go live\")"), 1);
+  assert.equal(count(ui, "genreSpecials: switchOn(process.env.FILM_SPECIALS),"), 1);
   assert.equal(count(ui, "    genreHouses,\n"), 1);
   // their shelves: off the same rows "Next episode" already read — no query of their own
   assert.ok(ui.includes("  }), 6, genreHouses);\n  return json({"));

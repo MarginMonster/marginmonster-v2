@@ -95,7 +95,7 @@ test("THE GATE: no v2 handed in, the house is drawn exactly as it was before v2 
 });
 
 test("THE GATE, on the page: an operator's, in Horror only, behind HORROR_HALL_V2 — and the house imports only v2's type", () => {
-  assert.ok(ui.includes("horrorHallV2: isAdminEmail(account.email) && switchOn(process.env.HORROR_HALL_V2),"));
+  assert.ok(ui.includes("horrorHallV2: switchOn(process.env.HORROR_HALL_V2),"));
   assert.ok(ui.includes('import { HALL_V2, nameCase, v2CastLine } from "../components/film/HorrorHallV2";'));
   assert.equal(count(ui, "v2={d.horrorHallV2 && room.key === \"horror\" && !genreScene ? HALL_V2 : null}"), 1);
   // (the plain room, FilmRoom, is never handed it: the pieces are named once, on the house)

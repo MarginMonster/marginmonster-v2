@@ -71,12 +71,15 @@ test("ACTED_LEAN=off: nothing is read, asked or written — today's engine, byte
   assert.equal(await leanFilm(film({ chosen: "kling4" }), throwing as LeanDeps), null);
 });
 
-test("ACTED_LEAN unset (admin): an admin's film is made lean; anybody else's is today's, with nothing bought", async () => {
-  const no = stand({ admin: false });
+test("ACTED_LEAN=admin: an admin's film is made lean; anybody else's is today's, with nothing bought — and UNSET is every film (2026-12-09)", async () => {
+  const no = stand({ env: { ACTED_LEAN: "admin" }, admin: false });
   assert.equal(await leanFilm(film(), no.deps), null);
   assert.deepEqual(no.admin, ["shop-1"]);
   assert.equal(no.asked.length, 0);
-  const yes = stand({ admin: true });
+  // unset: a customer's film is made lean too (the owner: "Customers need to get the new engines")
+  const unset = stand({ admin: false });
+  assert.equal(await leanFilm(film(), unset.deps), "asset-lean-1");
+  const yes = stand({ env: { ACTED_LEAN: "admin" }, admin: true });
   const f = film();
   assert.equal(await leanFilm(f, yes.deps), "asset-lean-1");
   assert.equal(yes.asked.length, 3, "one call per scene");

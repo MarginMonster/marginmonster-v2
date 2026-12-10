@@ -253,11 +253,11 @@ test("the handoff: the page puts the idea in this tab, sets the Studio's side an
 });
 
 test("an operator's only, behind DONT_KNOW: the page, the lobby's card, the home's pill — a member's pages are what they were", () => {
-  assert.ok(page.includes('if (!(isAdminEmail(account.email) && switchOn(process.env.DONT_KNOW))) throw new Response("Not found", { status: 404 });'));
+  assert.ok(page.includes('if (!switchOn(process.env.DONT_KNOW)) throw new Response("Not found", { status: 404 });'));
   assert.ok(page.indexOf("throw new Response(\"Not found\"") < page.indexOf("db.catalogProduct.findMany("), "nothing is read for anyone else");
   assert.ok(page.includes('asMember: url.searchParams.get("as") === "member",'), "?as=member: only an operator ever reaches it");
-  assert.equal(count(film, "dontKnow: isAdminEmail(account.email) && switchOn(process.env.DONT_KNOW),"), 1);
-  assert.equal(count(home, "dontKnow: isAdminEmail(account.email) && switchOn(process.env.DONT_KNOW),"), 1);
+  assert.equal(count(film, "dontKnow: switchOn(process.env.DONT_KNOW),"), 1);
+  assert.equal(count(home, "dontKnow: switchOn(process.env.DONT_KNOW),"), 1);
   assert.ok(home.includes('{d.dontKnow ? <Link className="wd-dk" to="/web/ideas">'), "the pill only where the loader says");
   assert.ok(film.includes("dontKnow={d.dontKnow ? { pics: HOUSE_PLATES, onOpen: () => navigate(\"/web/ideas\") } : null} t={t} />"));
   assert.ok(film.includes("const houseIdeas = genreScene && room && d.dontKnow ? wingIdeas(room.key, rooms, d.day, { houses: d.genreHouses, specials: d.genreSpecials, pick: roomPick }) : null;"), "dealt for the telling picked in the studio");

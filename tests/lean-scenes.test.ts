@@ -60,12 +60,12 @@ const covers = (calls: LeanCall[], n: number) => {
 };
 
 test("the switch: ACTED_LEAN — admin by default, on, off — and who it lets through", () => {
-  assert.equal(leanMode({}), "admin");
-  assert.equal(leanMode({ ACTED_LEAN: "" }), "admin");
+  assert.equal(leanMode({}), "on"); // (every customer since 2026-12-09 — the owner: "Customers need to get the new engines")
+  assert.equal(leanMode({ ACTED_LEAN: "" }), "on");
   assert.equal(leanMode({ ACTED_LEAN: "admin" }), "admin");
   assert.equal(leanMode({ ACTED_LEAN: " ON " }), "on");
   assert.equal(leanMode({ ACTED_LEAN: "Off" }), "off");
-  assert.equal(leanMode({ ACTED_LEAN: "yes" }), "admin", "anything else is the careful default");
+  assert.equal(leanMode({ ACTED_LEAN: "yes" }), "on", "anything else is the default — on for everyone");
   assert.equal(leanAllowed("admin", true), true);
   assert.equal(leanAllowed("admin", false), false);
   assert.equal(leanAllowed("on", false), true);

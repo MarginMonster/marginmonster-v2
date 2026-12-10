@@ -162,7 +162,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     cancelPending: !!shop.activePlan?.cancelAtPeriodEnd,
     // "DON'T KNOW" (the owner, 2026-12-06: "a 'Don't Know' section, for people who don't know what … they want to do"):
     // the way into its page, under the ask bar — an operator's, behind DONT_KNOW, as the page is (web.ideas.tsx)
-    dontKnow: isAdminEmail(account.email) && switchOn(process.env.DONT_KNOW),
+    dontKnow: switchOn(process.env.DONT_KNOW),
   });
 };
 
