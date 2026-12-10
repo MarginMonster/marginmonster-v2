@@ -747,5 +747,5 @@ test("an OPERATOR's film may render beside their others (accuracy testing, 2026-
   // both members already have a film running: the customer's second waits, the operator's second starts
   assert.equal((await claimNext("render", door, served, 1000, new Set(["C", "O"])))?.id, "o2");
   assert.equal(await claimNext("render", door, served, 1001, new Set(["C", "O"])), null);
-  assert.ok(read("app", "routes", "web.film.tsx").includes("...(isAdminEmail(account.email) ? { __operator: true } : {}),"));
+  assert.ok(read("app", "routes", "web.film.tsx").includes("const operatorMark = isAdminEmail(account.email) ? { __operator: true } : {};"));
 });

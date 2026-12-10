@@ -1547,6 +1547,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       } catch { /* no answer: the hold above still stops a second press while this one is sent */ }
       if (seen) { FILM_SENDING.delete(nonceKey); return json({ ok: true, queued: "film", cost, scenes, again: true }); }
     }
+    // (an operator's film is marked so it may render beside their others — never anything to do with what is charged)
+    const operatorMark = isAdminEmail(account.email) ? { __operator: true } : {};
     let unbacked = 0, unbackedFromExtra = 0;
     try {
       const { fromExtra } = await spendTokens(shop.id, cost);
@@ -1557,7 +1559,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ...(seedsSkip.length ? { seedsSkip } : {}),
         ...(filmNonce ? { filmNonce } : {}),
         // (an OPERATOR's film may render beside their others — job-lanes.ts → OPERATOR_MARK: accuracy testing, 2026-12-09)
-        ...(isAdminEmail(account.email) ? { __operator: true } : {}),
+        ...operatorMark,
         prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: "web",
       });
       unbacked = 0;
