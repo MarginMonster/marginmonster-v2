@@ -340,6 +340,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const [phone, setPhone] = useState(false);
   /** (v2) the "More" wing opened from the cameras' channel: straight to the cameras */
   const [moreCams, setMoreCams] = useState(false);
+  /** (v2) the trip down the slide — its ride, then the full-page "More in …" menu — is open */
+  const [trip, setTrip] = useState(false);
   /** what the pointer is over, or what has the keyboard: "tell:<key>", "cam:<key>", "film:<id>", "door:<wing>", "fig:<n>" */
   const [hot, setHot] = useState<string | null>(null);
   const [beat, setBeat] = useState(0);
@@ -726,11 +728,24 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const fileFig = v2 && file !== null ? figures.find((x) => x.slot === file && !x.shade && !!x.face) : null;
   const fileNode = v2 && fileFig?.face && file !== null ? (
     <v2.CastFile key={fileFig.face.id || fileFig.face.name} face={fileFig.face} ours={!!fileFig.ours} calm={calm}
-      onClose={() => { setFile(null); root.current?.querySelector<HTMLElement>(phone ? `.hv-slide[data-slot="${file}"]` : `.fh-cast [data-slot="${file}"]`)?.focus({ preventScroll: true }); }}
+      onClose={() => { setFile(null); root.current?.querySelector<HTMLElement>(phone ? `.hv-slide[data-slot="${file}"]` : `.hv-hc[data-slot="${file}"]`)?.focus({ preventScroll: true }); }}
       onChange={() => { setFile(null); openTray(file, phone ? "studio" : "hall"); }} t={t} />
   ) : null;
   const coverOf = (f: RoomFilm) => f.poster || `/vthumb/${f.video.split("?")[0].split("/").pop()}`;
   const monSrc = shown ? (shown.spin ? spinFrame(shown.spin, 0) : shown.img) : "";
+
+  // (v2: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
+  //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
+  const slideRoom = v2 ? (
+    <v2.SlideHall calm={calm} t={t} onOpen={openItem}
+      items={stageItems.length ? stageItems : figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face }))}
+      monster={shown ? { src: monSrc, flat: !shown.spin } : null} monsterKey={pickedMonster?.id || ""} monsterReady={!!monsterRow} monsterOn={tray?.slot === "monster"}
+      monsterLabel={monsterRow ? (pickedMonster ? pickedMonster.name : t("Pick a monster")) : t("The monster")}
+      monsterSub={monsterRow ? (pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")) : ""}
+      onMonster={() => openTray("monster", phone ? "studio" : "hall")}
+      shelf={{ label: t(set.shelf), sub: films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one"), on: wing === "films", onOpen: () => openWing(wing === "films" ? "studio" : "films") }}
+      onRide={() => { setFile(null); setTray(null); }} onSlide={() => { setFile(null); setTray(null); setTrip(true); }} />
+  ) : null;
 
   const style = {
     ...(nrg ? { ["--fh-nrg" as string]: nrg.color, ["--fh-lite" as string]: nrg.lite } : {}),
@@ -745,6 +760,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         <a className="fh-back" href="/web/film" onClick={(e) => { if (!plainTap(e)) return; e.preventDefault(); onBack(); }}><span aria-hidden="true">‹</span> {t("Movies")}</a>
         <h1 className="fh-sr">{name}</h1>
         <p className="fh-sr">{t(room.line)}</p>
+        {/* (v2: THE HALL IS THE SLIDE ROOM — its own picture; the cast stand in its water, the monster in its far doorway,
+            and the slide is the way into "More in …") */}
+        {slideRoom || (
         <div className="fh-view">
           {/* ── THE SET: the photograph, and everything that is IN it — every place a percent of the plate ── */}
           <div className="fh-plane fh-set">
@@ -871,13 +889,14 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
               : <img hidden src={auto.coming.img} alt="" decoding="async" />) : null}
           </div>
         </div>
+        )}
         <div className="fh-fx fh-vig" aria-hidden="true" /><div className="fh-fx fh-black" aria-hidden="true" /><div className="fh-fx fh-grain" aria-hidden="true" /><div className="fh-fx fh-flash" aria-hidden="true" />
 
         {trayBox("hall")}
         {/* (v2: the hall is a security feed — and a stock actor's file, risen where the tray rises) */}
         {/* (…and, on a phone, the film's people standing in the hall — real figures, named, a tap is theirs — and the
             house's switch, "Make a film | More in …", in the hall's top bar) */}
-        {v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{stageItems.length ? <v2.HallCast items={stageItems} calm={calm} onOpen={openItem} t={t} /> : null}{modeSwitch}</> : null}
+        {v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{modeSwitch}</> : null}
         {v2 && !phone ? fileNode : null}
       </section>
 
@@ -1055,7 +1074,11 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       </section>
       {/* (v2's own sheet — LAST, so nothing drawn before it moves: React's own ids count a parent's children) */}
       {/* (…and on a phone the open cast file, a sheet over the page — in the same one place, so nothing before it moves) */}
-      {v2 ? <><v2.Sheet />{phone ? fileNode : null}</> : null}
+      {/* (…and the trip down the slide: the ride, then the full-page menu — over the whole page; a card taken is the
+          switch's own: back to Make a film, filled in; "Back" is the hall, the slide given the keyboard again) */}
+      {v2 ? <><v2.Sheet />{phone ? fileNode : null}{trip ? <v2.SlideTrip calm={calm} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t}
+        onPrompt={(x) => { setTrip(false); takeMore(x); }}
+        onClose={() => { setTrip(false); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-slide")?.focus({ preventScroll: true })); }} /> : null}</> : null}
     </div>
   );
 }
