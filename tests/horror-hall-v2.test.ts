@@ -52,7 +52,7 @@ const houseMod = loadTsx(view, houseMods) as { FilmHouse: unknown };
 const v2Mod = loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/more-shelf": moreLib, "./HorrorHouse": houseMod }) as {
   HALL_V2: Record<string, unknown> & { stockId: (s: unknown) => string | null; shelf: typeof moreLib.MORE_HORROR }; HALL_V2_CSS: string; TURN_MS: number; FEED_START: string;
   stockKitId: (s: unknown) => string | null; voiceOf: (id: string) => string; feedTick: (s: string) => string; CastFile: unknown; Turntable: unknown; CastStage: unknown;
-  HallCast: unknown; MONSTER_SPOT: Record<"wide" | "tall", { x: number; b: number; h: number }>; APPROACH_S: number; VANISH_Y: number; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
+  HallCast: unknown; MONSTER_SPOT: Record<"wide" | "tall", { x: number; b: number; h: number }>; APPROACH_S: number; VANISH_Y: number; RIDE_RATE: number; FLY_REAL_S: number; FLY_IN_S: number; rideBackClip: (tall: boolean) => string; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
   HALL_SPOTS: Record<"wide" | "tall", Record<number, Array<{ x: number; b: number; h: number }>>>;
   SLIDE: Record<"hall" | "hallTall" | "ride" | "rideTall" | "room" | "roomTall", string>; SLIDE_TALL_MEDIA: string; FLY_S: number; ARRIVE_S: number; STALL_MS: number;
   GROW: { wide: readonly number[]; tall: readonly number[] }; arriveAt: (d: number) => number; MENU_HASH: string; RIDE_AR: { wide: number; tall: number };
@@ -118,7 +118,7 @@ test("THE GATE, on the page: an operator's, in Horror only, behind HORROR_HALL_V
   assert.ok(!/import \{[^}]*\} from "\.\/HorrorHallV2"|import \{[^}]*\} from "\.\.\/\.\.\/lib\/more-shelf"/.test(view));
   // v2 draws ONE film of its own — the slide's ride, in the room (never in the page as served: it is made once the room
   // is up in a browser) — and the house still draws its two kinds only
-  assert.equal(count(v2src, "<video"), 1);
+  assert.equal(count(v2src, "<video"), 2, "the ride, and the ride backwards");
   assert.ok(v2src.includes('<video ref={film} className="hv-rb-film" src={clip.src} muted playsInline preload="auto" tabIndex={-1} />'));
   assert.ok(v2src.includes("const rideBox = clip && typeof document !== \"undefined\" ? createPortal("), "made only in a browser, once the room is up");
   assert.equal(count(view, "<video"), 2);
@@ -138,7 +138,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(!on.includes("<video class=\"hv-sh-ride\"") && !on.includes("horror-slide-ride"));
   for (const f of ["horror-slide-hall.jpg", "horror-slide-hall-tall.jpg", "horror-slide-ride.mp4", "horror-slide-ride-tall.mp4"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)), f);
   // THE CAST, IN THE WATER: the two we cast (stock) each a turning figure with its reflection — "Recommended — tap to change"
-  assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:31%;--b:14%;--h:69%;--tx:30%;--tb:20%;--th:51%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:28%;--b:14%;--h:68%;--tx:11%;--tb:21%;--th:49%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
   assert.ok(on.includes('<i class="hv-hc-ripple"></i><img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1" alt="" draggable="false" decoding="sync"/><img class="hv-hc-refl" src="/kits/tunde/s00.webp?v=1" alt="" aria-hidden="true"'));
   assert.equal(count(on, 'class="hv-hc is-turn'), 2, "the people — a place to add someone is the studio's");
   // a member's own character with a kit stands and turns too, in the water
@@ -146,7 +146,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(mine.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && mine.includes('aria-label="TEST ME1 — Tap to change"'));
   // no cast to pick yet (the builder not this room's): the stock look stands there — not buttons
   const look = draw({ v2: v2Mod.HALL_V2, casting: null });
-  assert.ok(look.includes('<span class="hv-hc is-turn" style="--x:31%') && !look.includes('<button type="button" data-slot="-1"'));
+  assert.ok(look.includes('<span class="hv-hc is-turn" style="--x:28%') && !look.includes('<button type="button" data-slot="-1"'));
   // THE FEED: a faint REC and its clock, in the hall — the camera's own marks
   assert.ok(on.includes('<div class="hv-osd" aria-hidden="true"><span class="hv-cam">CAM 01</span><span class="hv-rec"><i></i>REC</span><span class="hv-ts">03:14:07</span></div>'));
   // THE MONSTER, IN THE WATER WITH THE CAST (the owner, from his iPhone: "too far away to see" — "to the right where other
@@ -154,8 +154,8 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   // "Pick a monster" at its feet, and its tap the monster's tray
   const drawnOn = on.replace(/<style>[\s\S]*?<\/style>/g, "");
   assert.ok(!/hv-sh-door|hv-sh-mon|hv-sh-monlab/.test(drawnOn), "the doorway is the picture's own plain dark");
-  assert.ok(on.includes('<button type="button" data-slot="monster" class="hv-hc is-mon is-shade" style="--x:45%;--b:20%;--h:60%;--tx:45%;--tb:27%;--th:42%;--i:3;z-index:4" data-fly="cl" data-tfly="cl" aria-expanded="false" aria-label="Pick a monster — from the cast, or we’ll make you one">'));
-  assert.ok(on.includes('<i class="hv-mon-shade"><b></b><b></b></i>') && on.includes('<b class="hv-hc-name is-mon" style="--x:45%;--b:20%;--h:60%;--tx:45%;--tb:27%;--th:42%">Pick a monster</b>'));
+  assert.ok(on.includes('<button type="button" data-slot="monster" class="hv-hc is-mon is-shade" style="--x:49.5%;--b:22%;--h:54%;--tx:45%;--tb:30%;--th:36%;--i:3;z-index:4" data-fly="cl" data-tfly="cl" aria-expanded="false" aria-label="Pick a monster — from the cast, or we’ll make you one">'));
+  assert.ok(on.includes('<i class="hv-mon-shade"><b></b><b></b></i>') && on.includes('<b class="hv-hc-name is-mon" style="--x:49.5%;--b:22%;--h:54%;--tx:45%;--tb:30%;--th:36%">Pick a monster</b>'));
   const picked = draw({ v2: v2Mod.HALL_V2 }, { monster: { picked: kit("howl"), roster: [kit("howl")] } });
   assert.ok(picked.includes('class="hv-hc is-mon is-turn"') && picked.includes('aria-label="HOWL — Tap to change"') && picked.includes('<img class="hv-stage-fig" src="/kits/howl/s00.webp?v=1"') && picked.includes('>HOWL</b></span></div>'), "picked: it stands there, turning, named at its feet");
   const flatMon = draw({ v2: v2Mod.HALL_V2 }, { monster: { picked: flat("mine"), roster: [flat("mine")] } });
@@ -356,8 +356,8 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   // actor is their own turning figure, a member's own a portrait card turning in depth; names at their feet; the monster
   // stays the real shape in the far doorway (it is never one of these)
   const hall = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: kit("tunde"), ours: true }, { key: "s1", kind: "star", slot: 1, face: own("me1") }, { key: "monster", kind: "monster", slot: "monster", face: null }], calm: false, onOpen: nothing, t: say }));
-  assert.ok(hall.startsWith('<div class="hv-hallcast"><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:31%;--b:14%;--h:69%;--tx:30%;--tb:20%;--th:51%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
-  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<span class="hv-hc-names" aria-hidden="true"><b class="hv-hc-name" style="--x:31%;--b:14%;--h:69%;--tx:30%;--tb:20%;--th:51%">TUNDE</b>'));
+  assert.ok(hall.startsWith('<div class="hv-hallcast"><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:28%;--b:14%;--h:68%;--tx:11%;--tb:21%;--th:49%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<span class="hv-hc-names" aria-hidden="true"><b class="hv-hc-name" style="--x:28%;--b:14%;--h:68%;--tx:11%;--tb:21%;--th:49%">TUNDE</b>'));
   assert.ok(hall.includes('class="hv-hc is-turn"') && hall.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && hall.includes('">TEST ME1</b></span></div>'), "their own kit, full-body, turning");
   assert.equal(count(hall, 'class="hv-hc '), 2, "people only — the monster is in its doorway");
   assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
@@ -606,8 +606,8 @@ test("TAP → RIDE → THE DARK ROOM: the still becomes the ride where it stands
   assert.equal(v2Mod.FLY_S, 1.2);
   assert.deepEqual([10, 41, 45, 50, 55, 59, 90].map(v2Mod.flyWay), ["l", "l", "cl", "cr", "cr", "r", "r"]);
   for (const w of ["L", "R", "CL", "CR"]) assert.ok(new RegExp(`@keyframes hvFly${w}\\{from\\{translate:-50% 0;scale:1;\\}to\\{translate:[-\\d]+% \\d+%;scale:2\\.2;\\}\\}`).test(v2css), w);
-  assert.ok(v2css.includes(".fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=l]{animation:hvFlyL 1.2s ease-in both,hvFlyOut .3s linear .9s both;}"));
-  assert.ok(v2css.includes(".fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=cr]{animation:hvFlyCR 1.2s ease-in both,hvFlyOut .3s linear .9s both;}"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=l]{animation:hvFlyL .8s ease-in both,hvFlyOut .2s linear .6s both;}"), "the fly-past: 1.2 clip-seconds at 1.5×");
+  assert.ok(v2css.includes(".fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=cr]{animation:hvFlyCR .8s ease-in both,hvFlyOut .2s linear .6s both;}"));
   // the ride's last frame and the room's still are the same picture (measured: PSNR ~51 dB); the room is over the ride
   assert.ok(v2css.includes(".fh.is-v2.hv-ridebox{position:fixed;inset:0;z-index:2147482999;") && v2css.includes(".fh.is-v2.hv-trip{position:fixed;inset:0;z-index:2147483000;"));
 });
@@ -618,7 +618,7 @@ test("EVERY TAP RIDES (the owner, 2026-12-10: \"play every click\"), NEVER UNDER
   assert.equal(v2Mod.rideFirst({ calm: true, reduced: false }), false, "a held photograph: no ride");
   assert.ok(!/sessionStorage|rideSeen|markRide|RIDE_KEY/.test(slideSrc), "nothing remembers a ride: the next tap rides again");
   // after a ride the film is rewound and KEPT (never dropped), so a second tap plays at once
-  assert.ok(slideSrc.includes('window.setTimeout(() => { v.pause(); try { v.currentTime = 0; } catch { /* not loaded */ } anims.forEach((a) => a.cancel()); rb.style.clipPath = ""; setRide("off"); }, 350);'));
+  assert.ok(slideSrc.includes('const settleFn = () => { v.pause(); try { v.currentTime = 0; } catch { /* not loaded */ } anims.forEach((a) => a.cancel()); rb.style.clipPath = ""; setRide("off"); };'));
   assert.ok(!slideSrc.includes("setClip(null)"));
 });
 
@@ -647,22 +647,22 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient("));
   // POSTERS (the owner: "looks rough"): the picture fills the card, its name and one short line over a soft fall of dark
   // — no box of text; a phone's are one swipe row at the room's foot, a desktop's one low shelf of six
-  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard{position:relative;display:block;flex:0 0 clamp(132px,40vw,196px);min-width:0;aspect-ratio:3 / 4;"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard{position:relative;display:block;min-width:0;aspect-ratio:3 / 4;"));
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard-pic{position:absolute;inset:0;") && v2css.includes(".fh.is-v2.hv-trip .hv-mcard-txt{position:absolute;left:0;right:0;bottom:0;") && v2css.includes("background:linear-gradient(to top,rgba(2,7,12,.9),"));
-  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-grid{margin-top:auto;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;"));
-  assert.ok(v2css.includes("@media(min-width:1100px){.fh.is-v2.hv-trip .hv-menu-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-grid{margin-top:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}") && !/hv-menu-grid\{[^}]*overflow-x/.test(v2css), "a 3 × 2 grid on a phone, all six on the screen, no scrolling");
+  assert.ok(v2css.includes("@media(min-width:1100px){.fh.is-v2.hv-trip .hv-menu-grid{grid-template-columns:repeat(6,minmax(0,1fr));"));
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-head h2{font-size:clamp(19px,2.1vw,26px);"), "a modest title");
   // (the camera's picture has its clock burned in at its top-left: framed past it)
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard[data-more=cameras] .hv-mcard-pic>img,.fh.is-v2.hv-trip .hv-mcard[data-more=cameras] .hv-mcard-pic>video{object-position:80% 50%;"));
   // ENTRY WITHOUT THE RIDE: the cards rise a little out of the water, blurred to sharp, one after another (~500 ms)
-  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard{animation:hvRise .5s cubic-bezier(.2,.7,.2,1) calc(var(--d0) + 60ms + var(--k,0) * 70ms) both;}") && v2css.includes("@keyframes hvRise{from{opacity:0;translate:0 16px;filter:blur(6px);}to{opacity:1;translate:0 0;filter:blur(0);}}"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard{animation:hvRise .35s cubic-bezier(.2,.7,.2,1) calc(var(--d0) + 40ms + var(--k,0) * 45ms) both;}") && v2css.includes("@keyframes hvRise{from{opacity:0;translate:0 14px;filter:blur(5px);}to{opacity:1;translate:0 0;filter:blur(0);}}"), "~350 ms, a tighter stagger");
   // ENTRY OUT OF THE RIDE ("you travel to them"): far off toward the room's vanishing point, coming up to meet the camera,
   // every card landing exactly as the ride hands over
-  assert.ok(v2css.includes(".fh.is-v2.hv-trip.is-travel .hv-mcard{animation:hvTravel calc(var(--travel) - var(--k,0) * 90ms) cubic-bezier(.25,.45,.2,1) calc(var(--k,0) * 90ms) both;}"));
-  assert.ok(v2css.includes("@keyframes hvTravel{from{opacity:0;scale:.55;filter:blur(5px);translate:var(--vx,0px) var(--vy,0px);}"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip.is-travel .hv-mcard{animation:hvTravel calc(var(--travel) - var(--k,0) * 60ms) cubic-bezier(.3,.4,.2,1) calc(var(--k,0) * 60ms) both;}"));
+  assert.ok(v2css.includes("@keyframes hvTravel{from{opacity:.8;scale:.55;filter:blur(1.5px) drop-shadow(0 22px 14px rgba(0,36,44,.42));translate:var(--vx,0px) var(--vy,0px);}16%{opacity:1;}50%{filter:blur(0px) drop-shadow("), "clearly posters on the way: .8 opacity, a breath of blur gone by halfway, a shadow on the water");
   assert.ok(v2css.includes(".fh.is-v2.hv-trip.is-approach{background:transparent;pointer-events:none;}") && v2css.includes(".fh.is-v2.hv-trip.is-approach .hv-room{opacity:0;}"), "while the ride still plays, the room is the film itself");
-  assert.equal(v2Mod.APPROACH_S, 1.5);
-  assert.ok(slideSrc.includes("if (!approached && onApproach && Number.isFinite(end) && v.currentTime >= end - APPROACH_S) {") && slideSrc.includes("onApproach(Math.max(200, (end - v.currentTime) * 1000));"));
+  assert.equal(v2Mod.APPROACH_S, 0.9, "the last ~0.9 s of real time");
+  assert.ok(slideSrc.includes("if (!approached && onApproach && Number.isFinite(end) && v.currentTime >= end - APPROACH_S * RIDE_RATE) {") && slideSrc.includes("onApproach(Math.max(200, ((end - v.currentTime) / RIDE_RATE) * 1000));"));
   assert.ok(tripSrc.includes("const vx = window.innerWidth / 2, vy = window.innerHeight * VANISH_Y;") && tripSrc.includes("const [travel] = useState(approach);"), "measured from each card to the vanishing point; once travelling, always (no pop at the hand-over)");
   const travelling = renderToStaticMarkup(React.createElement(v2Mod.SlideTrip, { calm: false, entry: "ride", approach: 1400, shelf: moreLib.MORE_HORROR, cams: [], onPrompt: nothing, onCamera: nothing, onClose: nothing, t: say }));
   assert.ok(travelling.startsWith('<div class="fh is-v2 hv-trip is-ride is-approach is-travel" role="dialog" aria-modal="true" aria-label="More in Horror" style="--travel:1400ms">'));
@@ -671,8 +671,12 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   // a card: the switch's own — back to Make a film, its idea in the box, its telling picked; the cameras their own list
   assert.ok(tripSrc.includes('onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}'));
   assert.ok(view.includes("onPrompt={(x) => { setTrip(null); takeMore(x); }}"));
-  // BACK: a quick fade to the hall — never the ride in reverse; the slide has the keyboard again
-  assert.ok(tripSrc.includes("window.setTimeout(onClose, calm ? 0 : 200);") && v2css.includes(".fh.is-v2.hv-trip.is-leaving{animation:hvTripOut .2s ease-in both;}"));
+  // BACK REVERSES THE RIDE (approved by the owner): the cards fly back to the far end and fade (~0.4 s) while the ride
+  // plays backwards under them from the room's own still; where it can't (less motion, a link straight to the menu, the
+  // film not ready), the quick fade, as before; the slide has the keyboard again
+  assert.ok(tripSrc.includes("const rev = !calm && !camsOpen && !!onReverse?.();") && tripSrc.includes('setLeaving(rev ? "reverse" : "fade");') && tripSrc.includes("window.setTimeout(onClose, calm ? 0 : rev ? 420 : 200);"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip.is-leaving{animation:hvTripOut .2s ease-in both;}") && v2css.includes(".fh.is-v2.hv-trip.is-reversing{background:transparent;pointer-events:none;}"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip.is-reversing .hv-mcard{animation:hvTravelBack .4s ") && v2css.includes("@keyframes hvTravelBack{from{opacity:1;scale:1;translate:0 0;}to{opacity:0;scale:.55;translate:var(--vx,0px) var(--vy,0px);}}"));
   assert.ok(view.includes('root.current?.querySelector<HTMLElement>(".hv-sh-slide")?.focus({ preventScroll: true })'));
   // over the whole page (a portal), the keyboard starts on Back, Escape goes back, the page beneath does not scroll
   assert.ok(tripSrc.includes("return typeof document === \"undefined\" ? node : createPortal(node, document.body);"));
@@ -681,5 +685,70 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   // opens the room at rest — no ride
   assert.equal(v2Mod.MENU_HASH, "#more-horror");
   assert.ok(tripSrc.includes("window.history.replaceState(window.history.state, \"\", window.location.pathname + window.location.search + MENU_HASH);") && !v2src.includes("pushState"));
-  assert.ok(slideSrc.includes('if (typeof window !== "undefined" && window.location.hash === MENU_HASH) onSlide("fade");'));
+  assert.ok(slideSrc.includes('if (typeof window !== "undefined" && window.location.hash === MENU_HASH) { byLink.current = true; onSlide("fade"); }'));
+});
+
+/* ---- 2026-12-10, from a phone recording: "all the people look clustered together", "the cards need to be a grid view
+   after animation", "the animation needs to be faster" — and Back reverses the ride ---- */
+test("SPREAD OUT: the cast and the monster across the water, staggered in depth — bodies clear but for a sliver, name tags never touching", () => {
+  // (a body's width is about a quarter of its height; in percent of the picture's width)
+  const half = (room: "wide" | "tall", h: number) => (h * (room === "wide" ? 906 / 1600 : 1200 / 900) * 0.27) / 2;
+  for (const room of ["wide", "tall"] as const) for (const n of [1, 2, 3]) {
+    const all = [...v2Mod.HALL_SPOTS[room][n], v2Mod.MONSTER_SPOT[room]].map((s) => ({ ...s, l: s.x - half(room, s.h), r: s.x + half(room, s.h) })).sort((a, b) => a.l - b.l);
+    for (let i = 1; i < all.length; i++) assert.ok(all[i].l > all[i - 1].r - 2.5, `${room} ${n}: bodies at ${all[i - 1].x} and ${all[i].x} overlap more than a sliver`);
+    // staggered in depth: no two stand on the same line
+    const feet = all.map((s) => s.b);
+    assert.equal(new Set(feet).size, feet.length, `${room} ${n}: two on one line`);
+  }
+  // three of them: one near and large, one far and small — a room, not a queue
+  for (const room of ["wide", "tall"] as const) { const s = v2Mod.HALL_SPOTS[room][3]; assert.ok(Math.max(...s.map((p) => p.h)) / Math.min(...s.map((p) => p.h)) >= 1.8, room); }
+  // the phone uses the water's width, left edge to the slide
+  assert.ok(Math.min(...v2Mod.HALL_SPOTS.tall[3].map((p) => p.x)) <= 12 && v2Mod.MONSTER_SPOT.tall.x >= 44);
+  // NAME TAGS NEVER OVERLAP: measured after drawing (any size, any language) — a tag that would touch one already placed climbs clear
+  assert.ok(v2src.includes("export function unstackTags(box: HTMLElement): void {") && v2src.includes("const run = () => unstackTags(el);") && v2src.includes("new ResizeObserver(run)"));
+  // …proved on a stand-in page: three tags stacked on one spot come apart
+  const rects = [[100, 200, 60, 20], [110, 205, 60, 20], [90, 195, 60, 20]];
+  const els = rects.map(([x, y, w, hh]) => { const st: Record<string, string> = {}; let up = 0; return { style: st, getBoundingClientRect: () => ({ left: x, right: x + w, top: y - up, bottom: y + hh - up, width: w, height: hh }), set translate(v: string) { st.translate = v; }, _up: (u: number) => { up = u; } }; });
+  const box = { querySelectorAll: () => els.map((e) => Object.assign(e, { style: new Proxy(e.style, { set: (o, k, v) => { o[k as string] = v; const m = /(-?\d+)px$/.exec(String(v)); if (k === "translate") e._up(m ? -Number(m[1]) : 0); return true; } }) })) };
+  const G = globalThis as unknown as { DOMRect?: unknown };
+  const had = G.DOMRect;
+  G.DOMRect = class { left: number; top: number; right: number; bottom: number; constructor(x: number, y: number, w: number, h: number) { this.left = x; this.top = y; this.right = x + w; this.bottom = y + h; } };
+  (v2Mod as unknown as { unstackTags: (b: unknown) => void }).unstackTags(box);
+  G.DOMRect = had;
+  const placed = els.map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+  for (let i = 1; i < placed.length; i++) assert.ok(placed[i].top >= placed[i - 1].bottom, "tags apart");
+});
+
+test("FASTER: the ride at 1.5× — every ride time in the clip's seconds, converted by the rate; the cards' travel the last 0.9 s", () => {
+  assert.equal(v2Mod.RIDE_RATE, 1.5);
+  assert.ok(slideSrc.includes("v.defaultPlaybackRate = RIDE_RATE;") && slideSrc.includes("v.playbackRate = RIDE_RATE;"));
+  assert.ok(slideSrc.includes("const ms = ((growTo - growFrom) / RIDE_RATE) * 1000;"), "the grow window, in real time");
+  assert.ok(Math.abs(v2Mod.FLY_REAL_S - 0.8) < 1e-9);
+  assert.ok(v2css.includes("hvFlyL .8s ease-in both,hvFlyOut .2s linear .6s both"));
+  // the hand-over is still the clip's own end (clip seconds), whatever the rate
+  assert.ok(slideSrc.includes("if (v.currentTime >= end) { arrive(\"ride\"); return; }"));
+});
+
+test("BACK REVERSES THE RIDE: the ride backwards from the room's still to the hall's, at the same rate; fetched only once the menu is open", () => {
+  for (const f of ["horror-slide-ride-back.mp4", "horror-slide-ride-back-tall.mp4"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)), f);
+  assert.equal(v2Mod.rideBackClip(true), "/film-rooms/horror-slide-ride-back-tall.mp4");
+  assert.equal(v2Mod.rideBackClip(false), "/film-rooms/horror-slide-ride-back.mp4");
+  // fetched once the menu is open — never with the hall (the hall's first load is no heavier), by the same media rule
+  assert.ok(slideSrc.includes("if (!menuOpen || back || calm || reducedNow() || typeof window === \"undefined\" || !window.matchMedia) return;") && slideSrc.includes("setBack(rideBackClip(window.matchMedia(SLIDE_TALL_MEDIA).matches));"));
+  const hall = draw({ v2: v2Mod.HALL_V2 });
+  assert.ok(!hall.includes("ride-back"), "not in the hall as served");
+  assert.ok(view.includes("menuOpen={!!trip} reverseRef={reverseRef}") && view.includes("onReverse={() => reverseRef.current?.() ?? false}"));
+  // never under less motion, never for a menu opened from a link, never a film not ready — the quick fade then
+  assert.ok(slideSrc.includes("byLink.current || riding.current || rideNow.current === \"back\" || rideNow.current === \"flyin\" || !rideFirst({ calm, reduced: reducedNow() }) || v.readyState < 2) return false;"));
+  // a Back pressed before the forward ride has tidied away settles it on the spot (no refusal, no pause)
+  assert.ok(slideSrc.includes("if (settle.current) { const s = settle.current; settle.current = null; s(); }"));
+  // it starts as the room (full screen, the film's own shape covering it), shrinks into the hall's box over the mirror of
+  // the grow window, and in its last FLY_IN_S the cast fly back in from the sides; its end is the hall's still — the box goes
+  assert.ok(slideSrc.includes("if (!shrunk && Number.isFinite(T) && v.currentTime >= T - growTo) shrink();"));
+  assert.equal(v2Mod.FLY_IN_S, 1.2);
+  assert.ok(slideSrc.includes("if (!flying && Number.isFinite(end) && v.currentTime >= end - FLY_IN_S * RIDE_RATE) { flying = true; setRide(\"flyin\"); }"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=l]{animation:hvFlyL 1.2s ease-in reverse both,hvFlyOut .35s linear reverse both;}"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-ridebox.is-back .hv-rb-back{opacity:1;}") && v2css.includes(".fh.is-v2.hv-ridebox.is-back .hv-hallcast{opacity:0;}"));
+  // a tap during it goes straight home; the slide has the keyboard again
+  assert.ok(slideSrc.includes("skip.current = home;") && slideSrc.includes('window.requestAnimationFrame(() => hall.querySelector<HTMLElement>(".hv-sh-slide")?.focus({ preventScroll: true }));'));
 });
