@@ -471,12 +471,39 @@ export function rideFirst(o: { calm: boolean; reduced: boolean }): boolean {
 export function rideClip(tallRoom: boolean): string {
   return tallRoom ? SLIDE.rideTall : SLIDE.ride;
 }
+/** THE ROOM'S STILL, FETCHED AND DECODED AHEAD (from the moment the ride starts): it must be on the screen before the
+ *  film is taken away — never a black menu while it loads. One fetch per picture, remembered. */
+const roomAhead = new Map<string, Promise<void>>();
+export function preloadRoom(tallRoom: boolean): Promise<void> {
+  const src = tallRoom ? SLIDE.roomTall : SLIDE.room;
+  let p = roomAhead.get(src);
+  if (!p && typeof Image !== "undefined") {
+    p = new Promise<void>((done) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => { const d = typeof img.decode === "function" ? img.decode() : Promise.resolve(); d.then(() => done(), () => done()); };
+      img.onerror = () => done();
+      img.src = src;
+    });
+    roomAhead.set(src, p);
+  }
+  return p || Promise.resolve();
+}
+/** A film's speed, held: set before it plays — and again whenever a browser puts it back to 1 (on load, on play). */
+function holdRate(v: HTMLVideoElement): void {
+  const keep = () => { if (v.playbackRate !== RIDE_RATE) v.playbackRate = RIDE_RATE; };
+  v.defaultPlaybackRate = RIDE_RATE;
+  v.playbackRate = RIDE_RATE;
+  for (const ev of ["loadedmetadata", "play", "playing"]) v.addEventListener(ev, keep, { once: true });
+}
 /** …and the way back, by the same rule. */
 export function rideBackClip(tallRoom: boolean): string {
   return tallRoom ? SLIDE.rideBackTall : SLIDE.rideBack;
 }
 /** The way back's last REAL seconds, in which the cast and the monster fly back in from the sides to their places. */
 export const FLY_IN_S = 1.2;
+/** How far (clip-seconds) the way back lets its film fall behind real time before it goes on without it. */
+export const LAG_S = 0.35;
 /** THE RIDE'S CLOCK (seconds of the clip — the owner's approved ride, 7.67 s, wide and tall alike: over the water and up
  *  the slide to ~2.3 s, through the hole ~2.3–2.6 s, inside the tube ~2.6–4.6 s, out into the white-tile pool room
  *  ~4.6 s, settling ~6.5 s to the end): the cast fly past over FLY_S; over the water and up the slide (GROW) the picture
@@ -618,6 +645,8 @@ export function SlideHall({ calm, items, onOpen, monsterFace, monsterReady, mons
       c.querySelectorAll<HTMLImageElement>(".hv-stage-fig,.hv-hc-refl").forEach((img) => { img.src = fig.currentSrc || fig.src; });
     });
     setRide("on");
+    // (the room's still, fetched and decoded now — it is on the screen before the film is taken away)
+    const roomReady = preloadRoom(clip.tall);
     const anims: Animation[] = [];
     let done = false, grown = false, raf = 0;
     const arrive = (entry: MenuEntry) => {
@@ -630,10 +659,19 @@ export function SlideHall({ calm, items, onOpen, monsterFace, monsterReady, mons
       riding.current = false;
       onSlide(entry);
       // (under the menu, the hall is put back as it was — the still, the cast in their places — and the film rewound and
-      // kept, so the next tap rides again at once; a Back pressed before then settles it on the spot)
-      const settleFn = () => { v.pause(); try { v.currentTime = 0; } catch { /* not loaded */ } anims.forEach((a) => a.cancel()); rb.style.clipPath = ""; setRide("off"); };
+      // kept, so the next tap rides again at once; a Back pressed before then settles it on the spot). NOT before the
+      // room's still is decoded: until then the film's last frame stays under the menu — never a black room.
+      const settleFn = () => { v.pause(); try { v.currentTime = 0; } catch { /* not loaded */ } anims.forEach((a) => a.cancel()); rb.style.clipPath = ""; Object.assign(rp.style, { left: "", top: "", width: "", height: "" }); setRide("off"); };
       settle.current = settleFn;
-      window.setTimeout(() => { if (settle.current === settleFn) { settle.current = null; settleFn(); } }, 350);
+      const t1 = Date.now();
+      const settleWhenShown = () => {
+        if (settle.current !== settleFn) return;
+        // (the menu's own copy of the still, on the screen — or, a stuck line, after 6 s anyway)
+        const shown = document.querySelector<HTMLImageElement>(".hv-trip .hv-room-pic");
+        if (shown && !(shown.complete && shown.naturalWidth > 0) && Date.now() - t1 < 6000) { window.setTimeout(settleWhenShown, 100); return; }
+        window.setTimeout(() => { if (settle.current === settleFn) { settle.current = null; settleFn(); } }, 350);
+      };
+      roomReady.then(settleWhenShown);
     };
     const ended = () => arrive("ride");
     skip.current = () => arrive("fade");
@@ -663,12 +701,12 @@ export function SlideHall({ calm, items, onOpen, monsterFace, monsterReady, mons
       if (v.currentTime >= end) { arrive("ride"); return; }
       raf = requestAnimationFrame(tick);
     };
-    const stall = window.setTimeout(() => arrive("fade"), STALL_MS);
+    // (a film that stalls: the menu at once — over the film's frame if it has already filled the screen, never a black room)
+    const stall = window.setTimeout(() => arrive(grown ? "ride" : "fade"), STALL_MS);
     v.addEventListener("ended", ended);
     v.addEventListener("playing", () => { setRide((r) => (r === "on" ? "fly" : r)); raf = requestAnimationFrame(tick); }, { once: true });
     v.muted = true;
-    v.defaultPlaybackRate = RIDE_RATE;
-    v.playbackRate = RIDE_RATE;
+    holdRate(v);
     try { v.currentTime = 0; } catch { /* not loaded yet */ }
     const pr = v.play();
     if (pr && typeof pr.catch === "function") pr.catch(() => arrive("fade"));
@@ -716,10 +754,12 @@ export function SlideHall({ calm, items, onOpen, monsterFace, monsterReady, mons
       cancelAnimationFrame(raf);
       v.removeEventListener("ended", home);
       html.style.overflow = "";
-      // (the hall's own still is under it, the very last frame: the box simply goes)
+      // (the hall's own still is under it, the very last frame: the box simply goes — and everything it moved is put
+      // back exactly: its cut, its picture's place, its animations, its film rewound)
       setRide("off");
       anims.forEach((a) => a.cancel());
       rb.style.clipPath = "";
+      Object.assign(rp.style, { left: "", top: "", width: "", height: "" });
       v.pause();
       try { v.currentTime = 0; } catch { /* not loaded */ }
       window.requestAnimationFrame(() => hall.querySelector<HTMLElement>(".hv-sh-slide")?.focus({ preventScroll: true }));
@@ -736,22 +776,27 @@ export function SlideHall({ calm, items, onOpen, monsterFace, monsterReady, mons
       anims.push(rb.animate([{ clipPath: "inset(0px 0px 0px 0px)" }, { clipPath: inset }], { duration: ms, easing: ease, fill: "forwards" }));
       anims.push(rp.animate([{ left: rp.style.left, top: rp.style.top, width: rp.style.width, height: rp.style.height }, to], { duration: ms, easing: ease, fill: "forwards" }));
     };
+    // THE WAY BACK'S CLOCK: the film's own time — but never far behind real time (a slow phone, a busy page: a film that
+    // decodes late never strands the way back half-way; it keeps to its length, and comes home)
+    let t0 = 0;
+    const clipNow = () => Math.max(v.currentTime, t0 ? ((performance.now() - t0) / 1000) * RIDE_RATE - LAG_S : 0);
     let flying = false;
     const tick = () => {
       if (done) return;
       const end = arriveAt(v.duration);
       const T = Number.isFinite(v.duration) ? v.duration : end;
-      if (!shrunk && Number.isFinite(T) && v.currentTime >= T - growTo) shrink();
+      const now = clipNow();
+      if (!shrunk && Number.isFinite(T) && now >= T - growTo) shrink();
       // (the last FLY_IN_S of real time: the cast and the monster fly back in from the sides to their places)
-      if (!flying && Number.isFinite(end) && v.currentTime >= end - FLY_IN_S * RIDE_RATE) { flying = true; setRide("flyin"); }
-      if (v.currentTime >= end) { home(); return; }
+      if (!flying && Number.isFinite(end) && now >= end - FLY_IN_S * RIDE_RATE) { flying = true; setRide("flyin"); }
+      if (now >= end) { home(); return; }
       raf = requestAnimationFrame(tick);
     };
     const stall = window.setTimeout(home, STALL_MS);
     v.addEventListener("ended", home);
+    v.addEventListener("playing", () => { if (!t0) t0 = performance.now(); }, { once: true });
     v.muted = true;
-    v.defaultPlaybackRate = RIDE_RATE;
-    v.playbackRate = RIDE_RATE;
+    holdRate(v);
     try { v.currentTime = 0; } catch { /* loaded: readyState ≥ 2 */ }
     const pr = v.play();
     if (pr && typeof pr.catch === "function") pr.catch(home);
@@ -825,6 +870,11 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
   // THE TRAVEL: each card starts off toward the room's vanishing point (the far archway — the screen's middle, 44% down)
   // from wherever it will stand, so coming forward reads as the camera flying up to them (and going back, the reverse)
   const [travel] = useState(approach);
+  // THE ROOM'S STILL, LOADED: until it is (a slow line), the room stays see-through — the ride's last frame is held under
+  // it — never a black room
+  const pic = useRef<HTMLImageElement | null>(null);
+  const [roomOk, setRoomOk] = useState(false);
+  useEffect(() => { const p = pic.current; if (p && p.complete && p.naturalWidth > 0) setRoomOk(true); }, []);
   const aim = () => {
     const g = grid.current;
     if (!g) return;
@@ -841,7 +891,8 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
   // BACK TO THE HALL: the ride backwards, where it can be (the cards fly back to the far end and fade, the room's still
   // gives way to the reversed film under it) — otherwise a quick fade; then gone
   const leave = () => {
-    if (leaving) return;
+    // (not while the ride is still flying in: it would only come round and open the menu again over a hall half-put-back)
+    if (leaving || approach > 0) return;
     unhash();
     aim();
     const rev = !calm && !camsOpen && !!onReverse?.();
@@ -862,12 +913,12 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
     return () => { html.style.overflow = was; window.removeEventListener("keydown", key, true); };
   }, []);
   const node = (
-    <div className={`fh is-v2 hv-trip is-${entry}${approach > 0 ? " is-approach" : ""}${travel > 0 ? " is-travel" : ""}${leaving === "fade" ? " is-leaving" : leaving === "reverse" ? " is-reversing" : ""}`} role="dialog" aria-modal="true" aria-label={t(shelf.label)}
+    <div className={`fh is-v2 hv-trip is-${entry}${approach > 0 ? " is-approach" : ""}${travel > 0 ? " is-travel" : ""}${entry === "ride" && !roomOk ? " is-roomwait" : ""}${leaving === "fade" ? " is-leaving" : leaving === "reverse" ? " is-reversing" : ""}`} role="dialog" aria-modal="true" aria-label={t(shelf.label)}
       style={travel > 0 ? ({ ["--travel" as string]: `${Math.round(travel)}ms` } as CSSProperties) : undefined}>
       {/* THE ROOM: the ride's last frame, as a still — exactly where the ride left it */}
       <span className="hv-room" aria-hidden="true"><picture>
         <source media={SLIDE_TALL_MEDIA} srcSet={SLIDE.roomTall} />
-        <img className="hv-room-pic" src={SLIDE.room} alt="" draggable={false} />
+        <img ref={pic} className="hv-room-pic" src={SLIDE.room} alt="" draggable={false} onLoad={() => setRoomOk(true)} />
       </picture></span>
       <i className="hv-room-scrim" aria-hidden="true" />
       <div className="hv-menu">
@@ -1383,6 +1434,8 @@ export const HALL_V2_CSS = `
    off in the room and coming up to meet the camera; the words and the scrim come up as it arrives; nothing takes a tap */
 .fh.is-v2.hv-trip.is-approach{background:transparent;pointer-events:none;}
 .fh.is-v2.hv-trip.is-approach .hv-room{opacity:0;}
+.fh.is-v2.hv-trip.is-roomwait{background:transparent;}
+.fh.is-v2.hv-trip.is-roomwait .hv-room{opacity:0;}
 .fh.is-v2.hv-trip.is-approach .hv-menu,.fh.is-v2.hv-trip.is-approach .hv-menu-grid{overflow:visible;}
 .fh.is-v2.hv-trip .hv-menu{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 .fh.is-v2.hv-trip .hv-menu-in{display:flex;flex-direction:column;min-height:100%;max-width:1040px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(18px + env(safe-area-inset-bottom,0px));}
