@@ -652,6 +652,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   };
   const trayBox = (from: "hall" | "studio") => (casting && tray && tray.from === from ? (
     <div className={`fr is-dark fh-tray${from === "hall" ? " fh-drawer" : ""}`}>
+      {/* (v2: the picker says what it is, and how many are in — the owner, 2026-12-10: "blown out and too big for mobile") */}
+      {v2 && tray.slot !== "monster" ? <p className="hv-tray-top"><b>{t("Pick your cast")}</b><small>{t("{n} of {m} picked", { n: (casting.stars || []).slice(0, 3).filter(Boolean).length, m: 3 })}</small></p> : null}
       <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />
     </div>
   ) : null);
@@ -739,13 +741,12 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   // (v2: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
   //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
   const slideRoom = v2 ? (
-    <v2.SlideHall calm={calm} t={t} onOpen={openItem}
-      items={stageItems.length ? stageItems : figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face }))}
+    <v2.SlideHall calm={calm} t={t} onOpen={openItem} onCast={(slot) => openTray(slot, phone ? "studio" : "hall")}
+      items={stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))] : figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face }))}
       monsterFace={pickedMonster} monsterReady={!!monsterRow} monsterOn={tray?.slot === "monster"}
       monsterLabel={monsterRow ? (pickedMonster ? pickedMonster.name : t("Pick a monster")) : t("The monster")}
       monsterSub={monsterRow ? (pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")) : ""}
       onMonster={() => openTray("monster", phone ? "studio" : "hall")}
-      shelf={{ label: t(set.shelf), sub: films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one"), on: wing === "films", onOpen: () => openWing(wing === "films" ? "studio" : "films") }}
       onRide={() => { setFile(null); setTray(null); }} onApproach={(ms) => setTrip({ entry: "ride", approach: ms })} menuOpen={!!trip} reverseRef={reverseRef}
       onSlide={(entry) => { setFile(null); setTray(null); setTrip({ entry, approach: 0 }); }} />
   ) : null;
@@ -899,7 +900,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         {/* (v2: the hall is a security feed — and a stock actor's file, risen where the tray rises) */}
         {/* (…and, on a phone, the film's people standing in the hall — real figures, named, a tap is theirs — and the
             house's switch, "Make a film | More in …", in the hall's top bar) */}
-        {v2 ? <><v2.Feed calm={calm} seen={hallSeen} />{modeSwitch}</> : null}
+        {/* (2026-12-10, the owner: "The toggle at the top for more horror is obsolete" — the slide and its pill are the
+            way in; the studio's own heading keeps the switch on a wide screen) */}
+        {v2 ? <v2.Feed calm={calm} seen={hallSeen} /> : null}
         {v2 && !phone ? fileNode : null}
       </section>
 
@@ -939,16 +942,20 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                   const plays = v2 ? tellsSeen : live;
                   return (
                     <button type="button" key={p.key} data-pick={p.key} className={`fh-tell fh-film${on ? " on" : ""}${plays ? " is-live" : ""}`} aria-pressed={on} onClick={() => onPick(p.key)} {...lit(`tell:${p.key}`)}>
-                      <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={plays} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" /></span>
+                      {/* (v2, a phone: a plain chip — no picture, no film) */}
+                      {v2 && phone ? null : <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={plays} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" /></span>}
                       {p.tag ? <span className="fh-pop">{t(p.tag)}</span> : null}
                       <span className="fh-tick" aria-hidden="true">{CHECK}</span>
                       <b>{t(p.name)}</b>
+                      {v2 && v2.tellChip[p.key] ? <span className="hv-chip-n" aria-hidden="true">{t(v2.tellChip[p.key])}</span> : null}
                       {p.short ? <small>{t(p.short)}</small> : null}
                       {rates?.[p.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}</em> : null}
                     </button>
                   );
                 })}
               </div>
+              {/* (v2, a phone: the chosen way, said once — what it is, and what a second of it costs) */}
+              {v2 ? (() => { const sel = picks.find((p) => p.key === pick); return sel ? <p className="hv-tell-line" aria-live="polite"><b>{t(sel.name)}</b>{sel.short ? ` — ${t(sel.short)}` : ""}{rates?.[sel.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[sel.key]) })}</em> : null}</p> : null; })() : null}
             </div>
 
             <div className="fh-sec">
@@ -1013,7 +1020,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
               </div>
             ) : null}
 
-            <div className="fh-startbar">
+            {/* (START — and, v2, their films under it: one child of the pane either way, so nothing drawn before moves) */}
+            {(() => { const bar = (<div className="fh-startbar">
               {summary ? <p className="fh-sum" id="fr-sum">{summary}</p> : null}
               <button type="button" className="fh-start" data-total={total ? "" : undefined} aria-describedby={summary ? "fr-sum" : undefined} onClick={onStart}>
                 <span className="fh-start-go">{PLAY}{t("Start")}</span>
@@ -1021,7 +1029,26 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 {/* (v2: what pressing it DOES — a free script first, and nothing spent before it is reviewed) */}
                 <small>{v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>
               </button>
-            </div>
+            </div>);
+            /* (v2: THEIR HORROR FILMS, at the page's foot — the owner, 2026-12-10: "doesn't need a tab button… potentially at
+                the bottom of the screen also, similar to how Creator has past creations": the Creator's shelf, its look —
+                a strip of small covers, a tap opens one, "See all in Archive ›". None yet: nothing at all.) */
+            const shelfFilms = v2 && films.length ? (
+              <section className="hv-films" aria-labelledby="hv-films-h">
+                <div className="hv-films-h"><b id="hv-films-h">{t(set.shelf)}</b><a className="hv-films-all" href="/web/archive">{t("See all in Archive")} ›</a></div>
+                <div className="hv-films-strip">
+                  {films.map((f) => (
+                    <a key={f.id} className="hv-films-piece" href={`/web/archive?open=${encodeURIComponent(f.id)}`} data-film={f.id}>
+                      <span className="hv-films-thumb" style={{ backgroundImage: `url(${coverOf(f)})` }}>
+                        <span className="hv-films-tag">▶ {t(f.told === "acted" ? "Acted" : f.told === "still" ? "Pictures" : "Video")}</span>
+                      </span>
+                      <span className="hv-films-pt">{f.title || name}</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            ) : null;
+            return shelfFilms ? <>{bar}{shelfFilms}</> : bar; })()}
           </div>
         ) : wing === "ff" && G && special ? (
           /* (a genre house: the left door's wing is its SPECIAL — its cards go where the page says; a card that is only an
@@ -1081,7 +1108,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
           switch's own: back to Make a film, filled in; "Back" is the hall, the slide given the keyboard again) */}
       {v2 ? <><v2.Sheet />{phone ? fileNode : null}{trip ? <v2.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t} onReverse={() => reverseRef.current?.() ?? false}
         onPrompt={(x) => { setTrip(null); takeMore(x); }}
-        onClose={() => { setTrip(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-slide")?.focus({ preventScroll: true })); }} /> : null}</> : null}
+        onClose={() => { setTrip(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-go")?.focus({ preventScroll: true })); }} /> : null}</> : null}
     </div>
   );
 }
