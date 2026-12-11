@@ -389,6 +389,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const cams = room.cameras;
   const houseCam = cams.find((c) => c.key === "house") || cams[0] || null;
   const picks = room.options.map((op) => ({ key: op.key, name: op.name, short: op.short, tag: op.key === "told" ? op.tag || "" : "", pic: stillOf(op.media) }));
+  // (v2: only the house's three ways — Pictures, Video, Acted — are cards in "Type of video"; any other way a page hands in
+  //  (the owner saw an EMPTY fourth chip on his phone: a way with no chip name) is not drawn as a blank)
+  const tellPicks = v2 ? picks.filter((p) => !!v2.tellChip[p.key]) : picks;
   // THE SET: the photograph the hall is, its loop, and what its shelf is called (lib/film-rooms.ts → HOUSE_SETS)
   const set = scene?.set || HOUSE_SETS[room.key] || HOUSE_SETS.horror;
   const newest = films[0] || null;
@@ -660,12 +663,29 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       {v2 && tray.slot !== "monster" ? <p className="hv-tray-top"><b>{t("Pick your cast")}</b><small>{t("{n} of {m} picked", { n: (casting.stars || []).slice(0, 3).filter(Boolean).length, m: 3 })}</small></p> : null}
       {/* (v2: a person's place is picked with THE Music Video's cast picker — CastFaceRow, its Create and Upload too;
           the monster keeps its own tray) */}
-      {v2 && typeof tray.slot === "number" ? v2Pick(casting, tray.slot) : <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />}
+      {v2 && typeof tray.slot === "number" ? v2Pick(casting, tray.slot) : v2 && tray.slot === "monster" && casting.monster ? v2PickAnomaly(casting) : <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />}
     </div>
   ) : null);
   /** v2: one place's picker — who is swapped (or that it is a new place), Done, then every face four across: "We cast
    *  it for you" / "Leave it empty", Create, Upload, the roster (somebody in another place says so); the same taps as
    *  the tray's (`onStar`: a face again steps out; a tap that would start the script over waits for its second) */
+  /** v2: THE ANOMALY'S picker (the owner, 2026-12-11: "Rename 'pick your monster' to 'Anomaly'… Demons or possessed
+   *  people wouldn't be referred to as a monster") — the same picker: "None" first, then the house's anomalies; the
+   *  same taps as the monster's tray (`onMonster`: one again steps out; a script restart waits for its second tap) */
+  const v2PickAnomaly = (c: RoomCasting) => {
+    const m = c.monster!;
+    return (
+      <div className="fr-tray hv-pick is-mon" role="group" aria-label={t("Pick an anomaly")}>
+        <p className="hv-tray-top"><b>{t("Pick an anomaly")}</b></p>
+        <div className="fr-tray-h"><b>{m.picked ? t("Swap {name}", { name: m.picked.name }) : t("Add anomaly")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
+          auto={{ label: t("None"), title: t("None"), on: !m.picked, onPick: () => c.onMonster(null) }}
+          faces={m.roster.map((f) => ({ key: f.id, img: f.img, name: f.name, on: m.picked?.id === f.id }))}
+          onPick={(f) => c.onMonster(f.key)} />
+        {c.armed !== null && c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+      </div>
+    );
+  };
   const v2Pick = (c: RoomCasting, slot: number) => {
     const inSlot = slot < c.stars.length ? c.stars[slot] : null;
     const extra = typeof c.lit === "number" && slot >= c.lit;
@@ -768,10 +788,10 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   // (v2: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
   //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
   const slideRoom = v2 ? (
-    <v2.SlideHall calm={calm} t={t} onOpen={openItem} onCast={(slot) => openTray(slot, phone ? "studio" : "hall")}
+    <v2.SlideHall calm={calm} t={t} onOpen={openItem}
       items={stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))] : figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face }))}
       monsterFace={pickedMonster} monsterReady={!!monsterRow} monsterOn={tray?.slot === "monster"}
-      monsterLabel={monsterRow ? (pickedMonster ? pickedMonster.name : t("Pick a monster")) : t("The monster")}
+      monsterLabel={monsterRow ? (pickedMonster ? pickedMonster.name : t("Add anomaly")) : t("The anomaly")}
       monsterSub={monsterRow ? (pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")) : ""}
       onMonster={() => openTray("monster", phone ? "studio" : "hall")}
       onRide={() => { setFile(null); setTray(null); }} onApproach={(ms) => setTrip({ entry: "ride", approach: ms })} menuOpen={!!trip} reverseRef={reverseRef}
@@ -784,7 +804,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   } as CSSProperties;
 
   return (
-    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}${v2 ? " is-v2" : ""}`} data-room={room.key} data-wing={wing} data-scene={scene?.key} style={style}>
+    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}${v2 ? ` is-v2 hv-look-${v2.look}` : ""}`} data-room={room.key} data-wing={wing} data-scene={scene?.key} style={style}>
       {/* ───────── THE HALL ───────── */}
       <section ref={hall} className="fh-hall" aria-label={name} data-hot={hot && hot.startsWith("door:") ? hot.slice(5) : undefined} data-mon={pickedMonster ? "picked" : shown ? "cast" : "none"}>
         {/* (the way back is the first thing the keyboard reaches in the hall, as it is the first thing seen in it) */}
@@ -944,23 +964,23 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
 
             <div className="fh-sec">
               <div className="fh-lab"><i>01</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
-                {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{t("Surprise me")}</button> : null}
+                {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Pitch me an idea") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
               </div>
               <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
-              {starters.length ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
+              {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
               {surprise?.armed ? <p className="fh-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
             </div>
 
             <div className="fh-sec fh-sec-tells">
-              <div className="fh-lab"><i>02</i><span id="fh-h-tells">{t(room.pick)}</span>
+              <div className="fh-lab"><i>02</i><span id="fh-h-tells">{v2 ? t("Type of video") : t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}
               </div>
-              <div className="fh-tells" id="fh-tells" role="group" aria-labelledby="fh-h-tells" style={{ ["--n" as string]: Math.max(1, picks.length) } as CSSProperties}>
-                {picks.map((p) => {
+              <div className="fh-tells" id="fh-tells" role="group" aria-labelledby="fh-h-tells" style={{ ["--n" as string]: Math.max(1, tellPicks.length) } as CSSProperties}>
+                {tellPicks.map((p) => {
                   const clip = samples?.[p.key];
                   const on = pick === p.key;
                   const live = hot === `tell:${p.key}` || (!hovers && on && tellsSeen);
@@ -969,8 +989,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                   const plays = v2 ? tellsSeen : live;
                   return (
                     <button type="button" key={p.key} data-pick={p.key} className={`fh-tell fh-film${on ? " on" : ""}${plays ? " is-live" : ""}`} aria-pressed={on} onClick={() => onPick(p.key)} {...lit(`tell:${p.key}`)}>
-                      {/* (v2, a phone: a plain chip — no picture, no film) */}
-                      {v2 && phone ? null : <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={plays} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" /></span>}
+                      {/* (v2, a phone too: a LIVE card — its sample film, muted, looping, playing while the row is on the screen) */}
+                      <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={plays} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" /></span>
                       {p.tag ? <span className="fh-pop">{t(p.tag)}</span> : null}
                       <span className="fh-tick" aria-hidden="true">{CHECK}</span>
                       <b>{t(p.name)}</b>
@@ -1014,7 +1034,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                       aria-label={pickedMonster ? t("{name} — tap to change", { name: pickedMonster.name }) : t("Choose your monster")} onClick={() => openTray("monster", "studio")}>
                       <i className="fh-chip-pic" aria-hidden="true">{pickedMonster ? <img src={pickedMonster.img} alt="" loading="lazy" decoding="async" onError={hide} /> : <i className="fh-two"><b /><b /></i>}</i>
                       {/* (picked: its name. Not picked: said short, as an invitation — "Pick a monster") */}
-                      <b>{pickedMonster ? pickedMonster.name : t("Pick a monster")}</b>
+                      <b>{pickedMonster ? pickedMonster.name : v2 ? t("Pick an anomaly") : t("Pick a monster")}</b>
                     </button>
                   </span>) : null}
                 </div>
@@ -1065,11 +1085,10 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 <div className="hv-films-h"><b id="hv-films-h">{t(set.shelf)}</b><a className="hv-films-all" href="/web/archive">{t("See all in Archive")} ›</a></div>
                 <div className="hv-films-strip">
                   {films.map((f) => (
-                    <a key={f.id} className="hv-films-piece" href={`/web/archive?open=${encodeURIComponent(f.id)}`} data-film={f.id}>
+                    <a key={f.id} className="hv-films-piece" href={`/web/archive?open=${encodeURIComponent(f.id)}`} data-film={f.id} title={f.title || name} aria-label={f.title || name}>
                       <span className="hv-films-thumb" style={{ backgroundImage: `url(${coverOf(f)})` }}>
                         <span className="hv-films-tag">▶ {t(f.told === "acted" ? "Acted" : f.told === "still" ? "Pictures" : "Video")}</span>
                       </span>
-                      <span className="hv-films-pt">{f.title || name}</span>
                     </a>
                   ))}
                 </div>

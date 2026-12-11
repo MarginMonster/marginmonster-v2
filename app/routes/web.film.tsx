@@ -26,6 +26,8 @@ import { scriptCheck, type CheckShot } from "../lib/script-check";
 import { ELEMENT_CAST_IDS } from "../lib/take-elements";
 /** The hall's recommended people stand still (the owner, 2026-12-07: auto-swapping "seems busy"); true brings the revolving back. */
 const HALL_REVOLVES = false;
+/** the Horror hall's default anomaly (v2): the stock Keeper — a hooded figure, scary at a glance, nothing gory */
+const DEFAULT_ANOMALY = /keeper/i;
 import { DEFAULT_FILM_ENGINE, FILM_ENGINE_OPTIONS, engineChoiceOffered, engineJobFields, filmEngineChoiceMode, filmEngineOf, filmEngineOption, perSecondLabel, type FilmEngineKey } from "../lib/film-engine-choice";
 import { planTrialing, refundTokens, spendTokens, tokensRemainingLive } from "../lib/tokens.server";
 import { capabilitiesFor } from "../lib/capabilities.server";
@@ -2870,6 +2872,8 @@ export default function FilmStudio() {
   // castForWriter, premise-rules.ts → chosenThreat), and a film made in one press is cast with it (pickedAsCast).
   const monsterOn = isStoryboard && template === "horror";
   const [storyMonster, setStoryMonster] = useState<string | null>(null);
+  /** the member has chosen the house's anomaly themselves (one, or None): the default is never put back */
+  const anomalyChosen = useRef(false);
   const pickedMonster = monsterOn && storyMonster ? d.roster.find((r) => r.id === storyMonster && r.kind === "monster") || null : null;
   // AN ANIME STORY DRAWS ITS OWN CAST (2026-11-26): nobody is picked for one — a picked presenter is a photo, and a
   // photo in a drawn scene is pasted in photoreal (S15c will draw the maker's cast in the style first). So its picks
@@ -3661,6 +3665,7 @@ export default function FilmStudio() {
     if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(hallIds, slot, id, maxPick)));
   };
   const roomMonster = (id: string | null) => {
+    anomalyChosen.current = true;
     if (id) { orArm(`cast:monster:${id}`, true, () => pickMonster(id)); return; }
     // ("We invent it": the picked one is un-picked — pickMonster's own second tap)
     orArm("cast:monster:", !!storyMonster, () => { if (storyMonster) pickMonster(storyMonster); });
@@ -3781,10 +3786,20 @@ export default function FilmStudio() {
    * words (the owner, 2026-12-09, of "VALENTINA & JAMAL vs. a monster we pick"): "Valentina & Jamal and a monster" —
    * names as they are written, "and" the monster, no "vs", no "we pick", no "we cast … for you" */
   const hallV2On = !!d.horrorHallV2 && room?.key === "horror" && !genreScene;
+  /* AN ANOMALY STANDS THERE FROM THE START (the owner, 2026-12-11: "The silhouette is fucked… PRE-SELECT a default
+   * one"): in v2's hall, while the member has not chosen one themselves (anomalyChosen) and nothing is written yet
+   * (hallOn), the house's default stands in the water — DEFAULT_ANOMALY, the stock Keeper (a hooded figure: scary from
+   * across the room, nothing gory), or the first anomaly offered. A remembered pick is never overwritten (a functional
+   * update: whatever is set first stays). "None", chosen, is kept. */
+  useEffect(() => {
+    if (!hallV2On || !hallOn || !monsterOn || storyMonster || anomalyChosen.current || !monsterRoster.length) return;
+    const def = monsterRoster.find((r) => DEFAULT_ANOMALY.test(`${r.id} ${r.name} ${r.img}`)) || monsterRoster[0];
+    setStoryMonster((cur) => cur || def.id);
+  }, [hallV2On, hallOn, monsterOn, storyMonster, monsterRoster.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const roomSummaryV2 = hallV2On && roomCasting && roomPicked ? [
     v2CastLine(
       { stars: hallFaces.map((r) => nameCase(r.name)), ...(roomCasting.monster ? { monster: pickedMonster ? nameCase(pickedMonster.name) : null } : {}) },
-      { open: t("Your cast"), and: (name) => t("and {name}", { name }), andOpen: t("and a monster") },
+      { open: t("Your cast"), and: (name) => t("and {name}", { name }), andOpen: t("and an anomaly") },
     ),
     t(roomPicked.name),
   ].join(" · ") : undefined;

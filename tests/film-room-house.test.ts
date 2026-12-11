@@ -135,7 +135,7 @@ test("THE CAST RULE, read back: the people, then \"vs.\" the monster — and a p
   // (without v2 the expression is the old one, word for word — tests/horror-hall-v2.test.ts draws both)
   assert.ok(code.includes('{v2 && monsterRow && !pickedMonster ? t("Pick a monster") : pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}'));
   assert.ok(code.includes('{monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")}</small> : null}'));
-  assert.ok(code.includes('<b>{pickedMonster ? pickedMonster.name : t("Pick a monster")}</b>'), "the studio's cast row: its name, or that we pick");
+  assert.ok(code.includes('<b>{pickedMonster ? pickedMonster.name : v2 ? t("Pick an anomaly") : t("Pick a monster")}</b>'), "the studio's cast row: its name, or that we pick (v2's Horror says \"anomaly\")");
   // (2026-12-01: the door's words are a hotspot's now — its marker is a thing of its own, `fh-dot`, not a lamp in the title)
   assert.ok(code.includes('<span className="fh-sign-t">{t("Caught on camera")}</span>') && code.includes('<small>{t("Make it look like real phone or security video")}</small>'));
   assert.ok(code.includes('<small>{films.length ? (films.length === 1 ? t("1 film") : t("{n} films", { n: films.length })) : t("Make your first one")}</small>'));

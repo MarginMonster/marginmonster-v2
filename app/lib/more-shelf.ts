@@ -52,10 +52,10 @@ export const MORE_HORROR: MoreShelf = {
       go: { kind: "prompt", pick: "told", idea: "At 3 a.m. someone knocks and says it is the police doing a welfare check, but the voice sounds exactly like her husband, who is asleep beside her." } },
   ],
   steps: {
-    idea: "Type what happens, or tap an idea below",
-    tells: "Pick how your film looks — tap a card",
-    cast: "These are your actors — tap one to swap them, or add someone.",
-    monster: "Pick the monster, or we’ll make one for you",
+    idea: "Type what happens — or tap “Pitch me an idea”",
+    tells: "Tap one",
+    cast: "Tap an actor to swap them, or add cast.",
+    monster: "Pick the anomaly, or go without one",
     length: "Drag to choose how long",
   },
 };

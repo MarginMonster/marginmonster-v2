@@ -243,7 +243,7 @@ export function CastStage({ items, calm, active = null, monsterHint, onOpen, t }
           // (ANYBODY WITH A KIT TURNS — a stock actor's, or a member's own character's kit: the owner, 2026-12-10, "never
           //  a floating frame". Only somebody with no kit at all is their portrait, as a bust standing on a base.)
           const kit = f?.spin || null;
-          const name = it.kind === "add" ? t("Add someone") : it.kind === "monster" ? (f ? f.name : t("Pick a monster")) : f?.name || "";
+          const name = it.kind === "add" ? t("Add cast") : it.kind === "monster" ? (f ? f.name : t("Add anomaly")) : f?.name || "";
           const sub = it.kind === "add" ? t("Your avatars or ours") : it.kind === "monster" ? (f ? t("Tap to change") : monsterHint || t("Tap to change")) : it.ours ? t("Recommended — tap to change") : t("Tap to change");
           const pic = f?.img || "";
           return (
@@ -337,10 +337,10 @@ export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCam
  *  and the other three cast members on the left not bunched together" — "easy to tap each individually with good
  *  spacing"): everybody's feet on the same water line (`b`), everybody the same height (`h`); the cast evenly spaced
  *  in the LEFT zone (fewer of them: centred in it), the monster alone on the RIGHT, by the slide's lower end. */
-export const HALL_LINE = { wide: { b: 14, h: 42 }, tall: { b: 27, h: 34 } } as const;
+export const HALL_LINE = { wide: { b: 14, h: 42 }, tall: { b: 21, h: 30 } } as const;
 /** the left zone's cast centres (percent across the picture), for 1, 2 and 3 of them */
 export const CAST_XS: Readonly<Record<"wide" | "tall", Readonly<Record<number, ReadonlyArray<number>>>>> = {
-  wide: { 1: [36], 2: [31.5, 40.5], 3: [27, 36, 45] },
+  wide: { 1: [39], 2: [35, 43], 3: [31, 39, 47] },
   tall: { 1: [27], 2: [18.5, 35.5], 3: [10, 27, 44] },
 };
 const lined = (shape: "wide" | "tall") => Object.fromEntries(Object.entries(CAST_XS[shape]).map(([n, xs]) => [n, xs.map((x) => ({ x, ...HALL_LINE[shape] }))]));
@@ -375,9 +375,6 @@ export function unstackTags(box: HTMLElement): void {
     placed.push(new DOMRect(r.left, r.top - up, r.width, r.height));
   });
 }
-/** NO MONSTER PICKED (the owner, 2026-12-10: "The monster placeholder is weak"): a stock monster's front frame, filled
- *  near-black and backlit (a cold rim, fog at its feet), two eyes pulsing — and "+ Pick a monster" under it. */
-export const MONSTER_GHOST = "/kits/howl/s00.webp";
 /** AN EMPTY CAST PLACE: a dashed outline of somebody standing there (100 × 200, the figure box's own shape). */
 const ADD_FIG = (
   <svg className="hv-add-fig" viewBox="0 0 100 200" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
@@ -385,25 +382,28 @@ const ADD_FIG = (
     <path d="M50 42C38 42 31 48 30 58L26 112C25 118 29 121 33 120L36 120L38 196L62 196L64 120L67 120C71 121 75 118 74 112L70 58C69 48 62 42 50 42Z" />
   </svg>
 );
-/** "READY-MADE IDEAS" AND ITS ARROW (the owner, 2026-12-10, picked from his two: the pill at the top, a little inboard
- *  — and a horror-style arrow): a hand-scratched arrow in the monster's red — a jagged shaft that drips once, a
- *  clawed head; it reads as "go" at 16–20 px. Inline, our colour, no font, no emoji. */
-export const SCRATCH_ARROW = (
-  <svg className="hv-sh-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-    <path d="M2.4 12.6 6.4 11.1 9.6 12.7 13 11.3 19.2 12" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M7.9 12.2c.1 1.4.5 2.4.2 3.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    <path d="M8.1 16.6c.7.9.7 1.9 0 2.3-.7-.4-.7-1.4 0-2.3z" fill="currentColor" />
-    <path d="M13.2 5.2 21.2 12 13.4 18.8" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="miter" />
+/** "READY-MADE IDEAS" BELONGS TO THE SLIDE (the owner, 2026-12-11, of the pill and its red arrow: "looks dumb and not
+ *  premium, it's not even pointed at the slide, not immersive"): IN THE WORLD, at the slide's hole. Two ways, his to
+ *  choose — ONE constant says which (the harness flips it at bundle time; nothing else switches it):
+ *  "wall" (A) — a pool sign on the tiled wall beside the hole, turned to the wall's own angle: white enamel, a dark
+ *  green border, small caps, an arrow pointing INTO the hole;
+ *  "glow" (B) — a soft green-white ring breathing round the hole, and "Ready-made ideas" in the hall's glass pill
+ *  beside it, a short line touching the ring.
+ *  Either way the sign taps, and so do the hole and the upper chute. */
+export type SlideSign = "wall" | "glow";
+export const SIGN: SlideSign = "wall";
+/** THE STUDIO'S LOOK (the owner, 2026-12-11: "The new backrooms pools vibe doesn't really match the dark theme anymore"):
+ *  "tile" — a pale pool-tile surface, ink text, the slide's green, the water's turquoise; "deep" — the deep end's teal
+ *  water, cream text, white tile-edged cards. ONE constant (the harness flips it at bundle time): his to choose. */
+export type HouseLook = "tile" | "deep";
+export const LOOK: HouseLook = "tile";
+/** the wall sign's arrow — plain, enamel-sign straight, pointing into the hole */
+const SIGN_ARROW = (
+  <svg className="hv-sign-arrow" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+    <path d="M3 12h15M12.5 5.5 19 12l-6.5 6.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
-/** the cast bar's little icon: two people */
-const CAST_ICON = (
-  <svg className="hv-cast-ico" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="9" cy="8" r="3.4" /><path d="M2.5 19.5c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6" />
-    <circle cx="16.6" cy="9.2" r="2.7" /><path d="M15.4 14.2c.4-.1.8-.1 1.2-.1 2.7 0 4.6 1.6 5.1 4.6" />
-  </svg>
-);
-export function HallCast({ items, monster = null, calm, onOpen, onCast, t }: { items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; onCast?: (slot: number) => void; t: T }) {
+export function HallCast({ items, monster = null, calm, onOpen, t }: { items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
   const people = items.filter((it) => it.kind === "star" && !!it.face).slice(0, 3);
   // (EVERY EMPTY PLACE, up to three — the owner, 2026-12-10: "doesn't really shout 'Pick your cast'": a dashed figure
   //  with "+ Add cast", standing in the line with the rest; its tap opens the same cast picker the studio uses)
@@ -429,17 +429,17 @@ export function HallCast({ items, monster = null, calm, onOpen, onCast, t }: { i
   const monAt = spot(MONSTER_SPOT.wide, MONSTER_SPOT.tall);
   const mk = monster?.face?.spin || null;
   const mpic = monster?.face?.img || "";
-  // (none picked, and one can be: the backlit silhouette and its "+ Pick a monster" — an invitation, not a smudge)
+  // (none — the member chose to go without one: a subtle empty dashed outline and "+ Add anomaly", as "+ Add cast")
   const asking = !!monster && !mk && !mpic && monster.ready;
   return (
     <div className="hv-hallcast">
-      {/* PICK YOUR CAST (the owner, 2026-12-10: "under group of cast in distinctive professional way… easy and fun"): a
-          bar under the group, below their names — "Pick your cast" while nobody is picked, "Your cast · tap to change"
-          once somebody is; its tap opens the cast picker (at the first empty place, or the first one's) */}
-      {n && !looking && onCast ? (
-        <button type="button" className="hv-cast-bar" style={{ ["--x" as string]: `${CAST_XS.wide[2].reduce((a, b) => a + b, 0) / 2}%`, ["--tx" as string]: `${CAST_XS.tall[2].reduce((a, b) => a + b, 0) / 2}%`, ["--b" as string]: `${HALL_LINE.wide.b}%`, ["--tb" as string]: `${HALL_LINE.tall.b}%` } as CSSProperties} onClick={() => onCast(typeof (adds[0] || people[0])?.slot === "number" ? ((adds[0] || people[0]).slot as number) : 0)}>
-          {CAST_ICON}<span>{people.some((p) => !p.ours) ? t("Your cast · tap to change") : t("Pick your cast")}</span><b aria-hidden="true">›</b>
-        </button>
+      {/* STEP 1 — A LINE, NOT A BUTTON (the owner, 2026-12-11: "'Pick your cast' must NOT be a button"): over the group,
+          in the step labels' own hand — the green step number, small caps — and, dimmer, what comes after it */}
+      {n && !looking ? (
+        <p className="hv-step1" style={{ ["--b" as string]: `${HALL_LINE.wide.b + HALL_LINE.wide.h}%`, ["--tb" as string]: `${HALL_LINE.tall.b + HALL_LINE.tall.h}%` } as CSSProperties}>
+          <b><i>{t("Step 1")}</i> · {t("Tap an avatar to change your cast")}</b>
+          <span>{t("then write your idea and build the storyboard")}</span>
+        </p>
       ) : null}
       {people.map((it, i) => {
         const f = it.face!;
@@ -478,17 +478,17 @@ export function HallCast({ items, monster = null, calm, onOpen, onCast, t }: { i
       })}
       {/* THE MONSTER, in the water with them — its tap is the monster's tray */}
       {monster ? (
-        <button type="button" data-slot="monster" className={`hv-hc is-mon${mk ? " is-turn" : mpic ? " is-bust" : " is-shade"}${monster.on ? " on" : ""}`} style={{ ...monAt, ["--i" as string]: 3, zIndex: 4 } as CSSProperties}
+        <button type="button" data-slot="monster" className={`hv-hc is-mon${mk ? " is-turn" : mpic ? " is-bust" : " is-add"}${monster.on ? " on" : ""}`} style={{ ...monAt, ["--i" as string]: 3, zIndex: 4 } as CSSProperties}
           data-fly="r" data-tfly="r" disabled={!monster.ready} aria-expanded={monster.on}
           aria-label={monster.sub ? `${monster.label} — ${monster.sub}` : monster.label} onClick={monster.onOpen}>
           <span className="hv-hc-fig" aria-hidden="true">
             <i className="hv-hc-ripple" />
             {mk ? <Turntable spin={mk} name="" start={0} wait={2700} calm={calm} sway look="water" />
               : mpic ? <span className="hv-bust"><img className="hv-bust-pic" src={mpic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span>
-              : <i className="hv-mon-ghost"><img className="hv-mon-ghost-pic" src={MONSTER_GHOST} alt="" draggable={false} decoding="async" /><i className="hv-mon-fog" /><b /><b /></i>}
+              : ADD_FIG}
           </span>
           <i className="hv-hc-hit" aria-hidden="true" />
-          {asking ? <span className="hv-hc-pick is-mon" aria-hidden="true"><b>+</b>{monster.label}</span> : null}
+          {asking ? <span className="hv-hc-pick" aria-hidden="true"><b>+</b>{monster.label}</span> : null}
         </button>
       ) : null}
       {/* THEIR NAMES, at their feet — a layer over everyone, so a nearer figure never hides a name behind it (the
@@ -570,7 +570,7 @@ export function rideBackClip(tallRoom: boolean): string {
   return tallRoom ? SLIDE.rideBackTall : SLIDE.rideBack;
 }
 /** The way back's last REAL seconds, in which the cast and the monster fly back in from the sides to their places. */
-export const FLY_IN_S = 0.9;
+export const FLY_IN_S = 0.7;
 /** How far (clip-seconds) the way back lets its film fall behind real time before it goes on without it. */
 export const LAG_S = 0.35;
 /** THE RIDE'S CLOCK (seconds of the clip — the owner's approved ride, 7.67 s, wide and tall alike: over the water and up
@@ -580,14 +580,14 @@ export const LAG_S = 0.35;
  *  the clip's own length less ARRIVE_EARLY — read from the film, never written here — or at its end; a ride that
  *  stalls goes to the menu at STALL_MS. */
 export const FLY_S = 1.2;
-/** …which, at RIDE_RATE, is the fly-past's real length in the sheet (0.6 s, its last 0.15 s a fade). */
-export const FLY_REAL_S = FLY_S / 2;
-/** THE RIDE PLAYS FASTER THAN IT WAS SHOT (the owner: "the animation needs to be faster" — and, 2026-12-10, "faster
- *  still"): 2× — the 7.67 s clip runs ~3.8 s. Every ride time here is in the CLIP's seconds; real time is clip time ÷
- *  RIDE_RATE. */
-export const RIDE_RATE = 2;
+/** …which, at RIDE_RATE, is the fly-past's real length in the sheet (0.48 s, its last 0.12 s a fade). */
+export const FLY_REAL_S = FLY_S / 2.5;
+/** THE RIDE PLAYS FASTER THAN IT WAS SHOT (the owner: "the animation needs to be faster" — "faster still" — and, again,
+ *  "faster also", 2026-12-11): 2.5× — the 7.67 s clip runs ~3.1 s each way. Every ride time here is in the CLIP's seconds;
+ *  real time is clip time ÷ RIDE_RATE. */
+export const RIDE_RATE = 2.5;
 /** The ride's last REAL seconds, in which the menu's cards are already in the room, coming up to meet the camera. */
-export const APPROACH_S = 0.7;
+export const APPROACH_S = 0.55;
 /** How far down the screen the room's vanishing point is (the far archway, in both of the room's pictures). */
 export const VANISH_Y = 0.44;
 export const GROW = { wide: [0.6, 2.3], tall: [0.6, 2.3] } as const;
@@ -618,9 +618,7 @@ export type MenuEntry = "ride" | "fade";
 
 /** THE SLIDE ROOM: the picture (the phone's crop on a phone), the far doorway and what stands in it, the cast in the
  *  water, the slide — a button — and the house's shelf of films. Every place is a percent of the picture. */
-export function SlideHall({ calm, items, onOpen, onCast, monsterFace, monsterReady, monsterOn, monsterLabel, monsterSub, onMonster, onRide, onApproach, onSlide, menuOpen = false, reverseRef, t }: {
-  /** "Pick your cast": the cast picker, opened at this place */
-  onCast?: (slot: number) => void;
+export function SlideHall({ calm, items, onOpen, monsterFace, monsterReady, monsterOn, monsterLabel, monsterSub, onMonster, onRide, onApproach, onSlide, menuOpen = false, reverseRef, t }: {
   /** the menu is open: the way back (the ride reversed) is fetched now, never before */
   menuOpen?: boolean;
   /** the house's hold on the way back: () => true when the reversed ride has started under the menu (false: fade) */
@@ -889,11 +887,19 @@ export function SlideHall({ calm, items, onOpen, onCast, monsterFace, monsterRea
         <HallCast items={items} monster={hallMonster} calm onOpen={() => {}} t={t} />
       </div>
     </div>, document.body) : null;
-  // THE WAY INTO THE MENU, saying what it holds (the owner, 2026-12-10: "View More Horror… isn't very explanatory"):
-  // "Ready-made ideas" and the scratched arrow — a real button (Enter, Space), at the top, a little inboard
-  const pill = (
-    <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t("Ready-made horror ideas — ride the slide")} onClick={go}>
-      <span className="hv-sh-go-t" aria-hidden="true">{t("Ready-made ideas")}</span>{SCRATCH_ARROW}
+  // THE WAY INTO THE MENU — the slide's own sign, at its hole (SIGN: the wall's enamel plate, or the hole's glow and its
+  // glass label); a real button (Enter, Space), saying what it holds
+  const sign = (
+    <button type="button" className={`hv-sh-go is-${SIGN}`} aria-haspopup="dialog" aria-label={t("Ready-made horror ideas — ride the slide")} onClick={go}>
+      {SIGN === "wall" ? (
+        <span className="hv-sign-plate" aria-hidden="true"><span className="hv-sign-t">{t("Ready-made ideas").replace(/-/g, "‑")}</span>{SIGN_ARROW}</span>
+      ) : (
+        <>
+          <i className="hv-hole-glow" aria-hidden="true" />
+          <i className="hv-sign-lead" aria-hidden="true" />
+          <span className="hv-sign-pill" aria-hidden="true">{t("Ready-made ideas")}</span>
+        </>
+      )}
     </button>
   );
   return (
@@ -904,12 +910,12 @@ export function SlideHall({ calm, items, onOpen, onCast, monsterFace, monsterRea
           <img className="hv-sh-pic" src={SLIDE.hall} alt="" draggable={false} decoding="async" />
         </picture>
         {/* (the far doorway is the picture's own plain dark — the monster stands in the water, with the cast) */}
-        <HallCast items={items} monster={hallMonster} calm={calm} onOpen={onOpen} onCast={onCast} t={t} />
+        <HallCast items={items} monster={hallMonster} calm={calm} onOpen={onOpen} t={t} />
         {/* THE SLIDE RIDES TOO — its hole and upper chute take a tap (the pill says it in words; the slide is a second
             way in, for the eye and the finger, not a second stop for the keyboard) */}
         <button type="button" className="hv-sh-slide" tabIndex={-1} aria-hidden="true" onClick={go} />
+        {sign}
       </div>
-      {pill}
       {/* (no "Your horror films" button in the hall — the owner, 2026-12-10: "doesn't need a tab button"; they are at the
           page's foot, and in the Archive) */}
       {rideBox}
@@ -1293,8 +1299,9 @@ export const HALL_V2_CSS = `
    row, Start one slim pill at the foot — and the app's tab bar steps away while the studio is on the screen. */
 @media(max-width:600px){
   /* LOBBY FIRST: the hall is a shorter backdrop — its name, its doorway — and the idea box is right under it */
-  /* (at least 380 px: the cast's line, their names and the "Pick your cast" bar under them all fit a small phone's hall) */
-  .fh.is-v2 .fh-hall{height:max(52svh,380px);}
+  /* (2026-12-11: smaller figures, lower in the water, the step line over them — the hall a little shorter, so on a 667
+     phone "What happens?" stands above Start on the first screen) */
+  .fh.is-v2 .fh-hall{height:max(46svh,296px);}
   .fh.is-v2 .fh-cast .fh-fig{display:none;}
   /* (the monster's sign stands on the name in a hall this short: its words are on the stage's monster card below —
      the doorway itself is still the door to its tray) */
@@ -1447,15 +1454,6 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-hc.is-mon:disabled{cursor:default;}
 .fh.is-v2 .hv-hc.is-mon .hv-stage-fig{filter:brightness(.8) contrast(1.1) saturate(.85) drop-shadow(0 0 1px rgba(4,40,44,.5));}
 .fh.is-v2 .hv-hc.is-mon .hv-bust-pic{filter:brightness(.82) contrast(1.08);}
-.fh.is-v2 .hv-mon-ghost{position:absolute;inset:0;display:block;}
-.fh.is-v2 .hv-mon-ghost-pic{position:absolute;left:50%;bottom:-3.5%;height:100%;width:auto;max-width:none;translate:-50% 0;opacity:.95;filter:brightness(0) drop-shadow(0 0 1px rgba(200,236,255,.95)) drop-shadow(0 0 4px rgba(140,205,255,.7)) drop-shadow(0 0 14px rgba(90,170,255,.38));user-select:none;}
-.fh.is-v2 .hv-mon-fog{position:absolute;left:50%;bottom:-7%;width:170%;height:22%;translate:-50% 0;border-radius:50%;background:radial-gradient(ellipse 50% 46% at 50% 58%,rgba(225,242,255,.62),rgba(205,232,250,.22) 56%,transparent 76%);filter:blur(5px);animation:hvFog 7s ease-in-out infinite alternate;pointer-events:none;}
-@keyframes hvFog{from{translate:-56% 0;opacity:.7;}to{translate:-44% 0;opacity:1;}}
-/* (its eyes, where the monster's own are: 42.9% and 54.2% across its box, 14.7% down) */
-.fh.is-v2 .hv-mon-ghost b{position:absolute;top:14.7%;width:5.5%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,#fff4e6 0 24%,#ff5a3c 62%);box-shadow:0 0 6px 2px rgba(255,80,50,.6);animation:hvGlow 2.8s ease-in-out infinite;}
-.fh.is-v2 .hv-mon-ghost b:nth-of-type(1){left:42.9%;}
-.fh.is-v2 .hv-mon-ghost b:nth-of-type(2){left:54.2%;}
-@keyframes hvGlow{0%,100%{opacity:.62;box-shadow:0 0 4px 1px rgba(255,80,50,.45);}50%{opacity:1;box-shadow:0 0 11px 4px rgba(255,80,50,.9);}}
 /* "+ PICK A MONSTER" / "+ ADD CAST": a button at the feet — never a name tag (the figure's tap, carried down to it) */
 .fh.is-v2 .hv-hc-pick{position:absolute;left:50%;top:calc(100% + 5px);translate:-50% 0;display:inline-flex;align-items:center;gap:3px;min-height:26px;padding:0 9px 0 7px;border-radius:99px;white-space:nowrap;font-size:10.5px;font-weight:800;letter-spacing:.02em;line-height:1;color:#04110a;background:var(--hv-acc);box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.25);pointer-events:auto;cursor:pointer;}
 .fh.is-v2 .hv-hc-pick b{font-size:15px;font-weight:700;line-height:1;margin-top:-1px;}
@@ -1467,31 +1465,42 @@ export const HALL_V2_CSS = `
 /* (an empty place's "+ Add cast": a round "+" on its chest, the words under it — in the outline, off the names' row) */
 .fh.is-v2 .hv-hc.is-add .hv-hc-pick{top:34%;flex-direction:column;gap:3px;min-height:0;padding:0;background:none;box-shadow:none;color:#fff;font-size:10px;text-shadow:0 1px 3px rgba(0,20,24,.9);}
 .fh.is-v2 .hv-hc.is-add .hv-hc-pick b{display:grid;place-items:center;width:30px;height:30px;margin:0;border-radius:50%;font-size:20px;color:#04110a;background:var(--hv-acc);box-shadow:0 4px 12px rgba(0,0,0,.35),0 0 0 3px rgba(63,224,140,.25);text-shadow:none;}
-/* PICK YOUR CAST — a glassy dark bar with a green edge, under the group, below their names: the cast picker */
-.fh.is-v2 .hv-cast-bar{position:absolute;z-index:5;left:var(--x);top:calc(100% - var(--b) + 38px);translate:-50% 0;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 12px;border-radius:99px;white-space:nowrap;font-size:13px;font-weight:800;letter-spacing:.01em;color:#fff;background:rgba(8,22,15,.72);box-shadow:inset 0 0 0 1.5px var(--hv-acc),0 8px 22px rgba(0,16,10,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:auto;cursor:pointer;transition:scale .16s var(--hv-ease),background .14s ease-out,opacity .18s ease-out;}
-.fh.is-v2 .hv-cast-bar>b{font-size:18px;font-weight:600;line-height:1;margin-top:-2px;color:var(--hv-acc);}
-.fh.is-v2 .hv-cast-ico{width:20px;height:20px;flex:none;fill:none;stroke:var(--hv-acc);stroke-width:2;stroke-linecap:round;}
-@media(hover:hover){.fh.is-v2 .hv-cast-bar:hover{background:rgba(12,122,70,.55);}}
-.fh.is-v2 .hv-cast-bar:active{scale:.97;}
-.fh.is-v2 .hv-cast-bar:focus-visible{outline:2px solid #fff;outline-offset:3px;}
-.fh.is-v2.hv-ridebox .hv-cast-bar,.fh.is-v2.hv-ridebox .hv-hc-pick{display:none;}
+/* STEP 1 — a line over the group, not a button (the owner, 2026-12-11): the step labels' own hand — the green step
+   number, small caps, letter-spaced — and, under it, dimmer, what comes after; a soft scrim behind it for the bright
+   room. Never a control: a tap falls through to whoever stands under it. */
+.fh.is-v2 .hv-step1{position:absolute;z-index:5;left:calc((max(100cqw,100cqh * 1.766) - 100cqw) * .64 + 14px);bottom:calc(var(--b) + 8px);max-width:min(50%,300px);margin:0;padding:8px 16px 9px 10px;pointer-events:none;background:radial-gradient(closest-side,rgba(6,16,11,.5),rgba(6,16,11,.28) 70%,rgba(6,16,11,0));text-shadow:0 1px 2px rgba(0,0,0,.7),0 0 10px rgba(0,0,0,.45);}
+.fh.is-v2 .hv-step1 b{display:block;font-size:9.5px;font-weight:800;letter-spacing:.12em;line-height:1.35;text-transform:uppercase;color:#fff;}
+.fh.is-v2 .hv-step1 i{font-style:normal;color:var(--hv-acc);}
+.fh.is-v2 .hv-step1 span{display:block;margin-top:2px;font-size:10.5px;font-weight:600;line-height:1.3;color:rgba(255,255,255,.72);}
+.fh.is-v2.hv-ridebox .hv-step1,.fh.is-v2.hv-ridebox .hv-hc-pick{display:none;}
 @media(hover:hover){.fh.is-v2 button.hv-hc.is-mon:not(:disabled):hover .hv-hc-fig{filter:drop-shadow(0 0 10px rgba(255,74,61,.45));}}
 .fh.is-v2 .hv-hc.is-mon.on .hv-hc-fig{filter:drop-shadow(0 0 10px rgba(255,74,61,.55));}
 .fh.is-v2 .hv-hc-name.is-mon{color:#ffe2dc;background:rgba(46,8,8,.72);box-shadow:inset 0 0 0 1px rgba(255,120,110,.3);}
 /* THE SLIDE — its hole and upper chute take a tap too (it rides, as the pill does) */
 .fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:63%;top:12%;width:27%;height:33%;padding:0;border-radius:18px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-/* "READY-MADE IDEAS" + THE SCRATCHED ARROW — the way in, a white pill at the top of the hall (the owner's pick, B),
-   a little inboard: its middle about two-thirds across, over the upper-right quadrant — clear of "‹ Movies", and above
-   the slide's hole (which rides too) */
-.fh.is-v2 .hv-sh-go{position:absolute;z-index:8;left:63%;top:14px;translate:-50% 0;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px 0 18px;border-radius:99px;white-space:nowrap;line-height:1;color:#0d2452;background:#fff;box-shadow:0 0 0 1px rgba(13,36,82,.1),0 8px 22px rgba(6,18,46,.38);transition:scale .16s var(--hv-ease),background .14s ease-out,box-shadow .14s ease-out,opacity .18s ease-out;}
-.fh.is-v2 .hv-sh-go-t{font-size:14px;font-weight:800;letter-spacing:.01em;}
-.fh.is-v2 .hv-sh-arrow{flex:none;width:20px;height:20px;color:#c8281e;}
-/* (alive: a slow ring breathes out of the pill now and then — the slide is waiting) */
-.fh.is-v2 .hv-sh-go::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.75);opacity:0;animation:hvCall 4.8s ease-out 1.6s infinite;pointer-events:none;}
-@media(hover:hover){.fh.is-v2 .hv-sh-go:hover,.fh.is-v2 .hv-sh:has(.hv-sh-slide:hover) .hv-sh-go{scale:1.05;box-shadow:0 0 0 1px rgba(13,36,82,.1),0 12px 28px rgba(6,18,46,.45);}}
-.fh.is-v2 .hv-sh-go:active{scale:.97;}
-.fh.is-v2 .hv-sh-go:focus-visible{outline:3px solid #fff;outline-offset:3px;}
-@keyframes hvCall{0%{opacity:.6;scale:1;}32%,100%{opacity:0;scale:1.12 1.35;}}
+/* THE SLIDE'S SIGN — the way in, IN THE WORLD at the hole (SIGN). Places are a percent of the picture: the wide room's
+   hole is 77–88% across, 12.5–52% down; the phone's (tall) 77.8–88.9%, 30.4–49.6% — see the tall block below. */
+.fh.is-v2 .hv-sh-go{position:absolute;z-index:5;display:block;margin:0;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .18s ease-out;}
+.fh.is-v2 .hv-sh-go:focus-visible{outline:0;}
+/* A · THE WALL SIGN: on the tiles just left of the hole, turned to the wall's own angle (the right wall runs away to the
+   far doorway: its left edge is the far one) — white enamel, a dark green rule round it, small caps, an arrow INTO the
+   hole */
+.fh.is-v2 .hv-sh-go.is-wall{left:61.5%;top:24%;width:15.5%;height:11%;perspective:260px;}
+.fh.is-v2 .hv-sign-plate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 7px 0 11px;border-radius:5px;transform:rotateY(-28deg) rotateZ(.5deg);transform-origin:100% 50%;background:linear-gradient(180deg,#fbfaf4,#ecebe2);box-shadow:inset 0 0 0 2px #fbfaf4,inset 0 0 0 4px #0C5E37,0 1px 0 rgba(255,255,255,.6),0 3px 10px rgba(0,30,20,.35);color:#0C5E37;transition:box-shadow .16s ease-out,filter .16s ease-out;}
+.fh.is-v2 .hv-sign-t{font-size:clamp(8px,1.15cqw,13px);font-weight:800;letter-spacing:.04em;line-height:1.15;text-transform:uppercase;text-align:center;white-space:normal;hyphens:none;word-break:keep-all;}
+.fh.is-v2 .hv-sign-arrow{flex:none;width:clamp(11px,1.5cqw,16px);height:auto;color:#0C5E37;}
+@media(hover:hover){.fh.is-v2 .hv-sh-go.is-wall:hover .hv-sign-plate,.fh.is-v2 .hv-sh:has(.hv-sh-slide:hover) .hv-sign-plate{filter:brightness(1.04);box-shadow:inset 0 0 0 2px #fbfaf4,inset 0 0 0 4px #0C7A46,0 0 0 2px rgba(63,224,140,.55),0 3px 12px rgba(0,30,20,.4);}}
+.fh.is-v2 .hv-sh-go.is-wall:focus-visible .hv-sign-plate{box-shadow:inset 0 0 0 2px #fbfaf4,inset 0 0 0 4px #0C5E37,0 0 0 3px #fff;}
+/* B · THE GLOW: a soft green-white ring breathing slowly round the hole, and the hall's glass pill (as "‹ Movies") just
+   left of it, a short line touching the ring. The button is the pill and the ring together. */
+.fh.is-v2 .hv-sh-go.is-glow{left:58%;top:12%;width:31%;height:41%;}
+.fh.is-v2 .hv-hole-glow{position:absolute;left:61%;top:0;width:35.5%;height:97%;border-radius:50%;rotate:-4deg;box-shadow:0 0 0 2px rgba(232,255,242,.9),0 0 14px 4px rgba(63,224,140,.55),inset 0 0 12px 2px rgba(63,224,140,.35);animation:hvHole 3.6s ease-in-out infinite;pointer-events:none;}
+@keyframes hvHole{0%,100%{opacity:.55;}50%{opacity:1;}}
+.fh.is-v2 .hv-sign-lead{position:absolute;left:79.2%;top:-14px;width:1.5px;height:14px;translate:-50% 0;border-radius:2px;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(232,255,242,.95));box-shadow:0 0 4px rgba(63,224,140,.6);pointer-events:none;}
+.fh.is-v2 .hv-sign-pill{position:absolute;left:79.2%;top:-14px;translate:-78% -100%;display:inline-flex;align-items:center;min-height:36px;padding:0 13px;border-radius:99px;white-space:nowrap;font-size:12.5px;font-weight:700;color:#fff;background:rgba(14,18,10,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);}
+@media(hover:hover){.fh.is-v2 .hv-sh-go.is-glow:hover .hv-sign-pill{background:rgba(14,18,10,.82);}}
+.fh.is-v2 .hv-sh-go.is-glow:focus-visible .hv-sign-pill{outline:2px solid #fff;outline-offset:2px;}
+.fh.is-v2 .hv-sh-go:active{scale:.98;}
 /* the shelf of their films — a small dark pill under the way back */
 .fh.is-v2 .hv-sh-films{position:absolute;z-index:8;left:14px;top:64px;display:inline-flex;align-items:baseline;gap:7px;min-height:44px;max-width:calc(100% - 28px);padding:0 13px 0 14px;border-radius:99px;align-items:center;white-space:nowrap;font-size:12.5px;font-weight:700;color:#fff;background:rgba(14,18,10,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .14s ease-out;}
 .fh.is-v2 .hv-sh-films small{font-size:11px;font-weight:600;color:rgba(255,255,255,.7);overflow:hidden;text-overflow:ellipsis;}
@@ -1541,7 +1550,13 @@ export const HALL_V2_CSS = `
 @media(max-width:1023px),(max-aspect-ratio:16/10){
   .fh.is-v2 .hv-sh-plate{--ar:.75;--ax:.5;--ay:.66;}
   .fh.is-v2 .hv-sh-slide{left:58%;top:25%;width:36%;height:17%;}
-  .fh.is-v2 .hv-cast-bar{left:12px;translate:none;top:calc(100% - var(--tb) + 38px);}
+  .fh.is-v2 .hv-step1{left:calc((max(100cqw,100cqh * .75) - 100cqw) * .5 + 8px);bottom:calc(var(--tb) + 8px);max-width:min(52%,300px);}
+  .fh.is-v2 .hv-sh-go.is-glow{left:58%;top:29%;width:32%;height:22%;}
+  .fh.is-v2 .hv-sh-go.is-glow .hv-hole-glow{left:61.9%;top:6.4%;width:34.7%;height:87%;}
+  .fh.is-v2 .hv-sh-go.is-glow .hv-sign-lead,.fh.is-v2 .hv-sh-go.is-glow .hv-sign-pill{left:79.25%;top:calc(6.4% - 6px);}
+  .fh.is-v2 .hv-sh-go.is-glow .hv-sign-lead{height:6px;}
+  .fh.is-v2 .hv-sh-go.is-glow .hv-sign-pill{min-height:32px;padding:0 12px;font-size:12px;}
+  .fh.is-v2 .hv-sh-go.is-wall{left:58%;top:31%;width:20.5%;height:8.5%;}
   .fh.is-v2 .hv-hc-name{left:var(--tx);top:calc(100% - var(--tb) + 6px);}
   .fh.is-v2 .hv-hc{left:var(--tx);bottom:var(--tb);height:var(--th);}
 }
@@ -1549,8 +1564,6 @@ export const HALL_V2_CSS = `
    off the cast and the slide) */
 @media(max-width:600px){
   /* (the pill a size smaller on a phone — still 44 px to the finger) */
-  .fh.is-v2 .hv-sh-go{gap:6px;padding:0 11px 0 15px;}
-  .fh.is-v2 .hv-sh-go-t{font-size:13px;}
   /* (the films' pill: top right, where the old switch stood — or, with "View More Horror" there, under the way back) */
   .fh.is-v2 .hv-sh-films{min-height:36px;padding:0 11px 0 12px;font-size:11.5px;}
   .fh.is-v2 .hv-sh-films small{display:none;}
@@ -1568,19 +1581,19 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-ridebox.is-flying .hv-rb-film{opacity:1;}
 .fh.is-v2.hv-ridebox .hv-hc-name{display:none;}
 .fh.is-v2 .fh-back,.fh.is-v2 .hv-mode,.fh.is-v2 .hv-osd,.fh.is-v2 .hv-sh-films,.fh.is-v2 .hv-sh-door,.fh.is-v2 .hv-sh-slide,.fh.is-v2 .hv-sh-go,.fh.is-v2 .hv-hc-name,.fh.is-v2 .hv-hc-pick{transition:opacity .18s ease-out;}
-.fh.is-v2[data-v2ride] .fh-back,.fh.is-v2[data-v2ride] .fh-hall .hv-mode,.fh.is-v2[data-v2ride] .hv-osd,.fh.is-v2[data-v2ride] .hv-sh-films,.fh.is-v2[data-v2ride] .hv-sh-door,.fh.is-v2[data-v2ride] .hv-sh-slide,.fh.is-v2[data-v2ride] .hv-sh-go,.fh.is-v2[data-v2ride] .hv-cast-bar,.fh.is-v2[data-v2ride] .hv-hc-pick,.fh.is-v2[data-v2ride] .hv-hc-name,.fh.is-v2[data-v2ride] .fh-hall .fh-drawer,.fh.is-v2[data-v2ride] .fh-hall .hv-file{opacity:0;pointer-events:none;}
+.fh.is-v2[data-v2ride] .fh-back,.fh.is-v2[data-v2ride] .fh-hall .hv-mode,.fh.is-v2[data-v2ride] .hv-osd,.fh.is-v2[data-v2ride] .hv-sh-films,.fh.is-v2[data-v2ride] .hv-sh-door,.fh.is-v2[data-v2ride] .hv-sh-slide,.fh.is-v2[data-v2ride] .hv-sh-go,.fh.is-v2[data-v2ride] .hv-step1,.fh.is-v2[data-v2ride] .hv-hc-pick,.fh.is-v2[data-v2ride] .hv-hc-name,.fh.is-v2[data-v2ride] .fh-hall .fh-drawer,.fh.is-v2[data-v2ride] .fh-hall .hv-file{opacity:0;pointer-events:none;}
 .fh.is-v2[data-v2ride] .hv-sh::after{opacity:0;transition:opacity .18s ease-out;}
 .fh.is-v2[data-v2ride] .hv-hallcast,.fh.is-v2[data-v2ride] .hv-hc,.fh.is-v2[data-v2ride] .hv-hc-hit{pointer-events:none;}
 .fh.is-v2.hv-ridebox.is-flying .hv-hc{transform-origin:50% 72%;}
-.fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=l]{animation:hvFlyL .6s ease-in both,hvFlyOut .15s linear .45s both;}
-.fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=r]{animation:hvFlyR .6s ease-in both,hvFlyOut .15s linear .45s both;}
-.fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=cl]{animation:hvFlyCL .6s ease-in both,hvFlyOut .15s linear .45s both;}
-.fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=cr]{animation:hvFlyCR .6s ease-in both,hvFlyOut .15s linear .45s both;}
+.fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=l]{animation:hvFlyL .48s ease-in both,hvFlyOut .12s linear .36s both;}
+.fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=r]{animation:hvFlyR .48s ease-in both,hvFlyOut .12s linear .36s both;}
+.fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=cl]{animation:hvFlyCL .48s ease-in both,hvFlyOut .12s linear .36s both;}
+.fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=cr]{animation:hvFlyCR .48s ease-in both,hvFlyOut .12s linear .36s both;}
 @media(max-width:1023px),(max-aspect-ratio:16/10){
-  .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=l]{animation:hvFlyL .6s ease-in both,hvFlyOut .15s linear .45s both;}
-  .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=r]{animation:hvFlyR .6s ease-in both,hvFlyOut .15s linear .45s both;}
-  .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=cl]{animation:hvFlyCL .6s ease-in both,hvFlyOut .15s linear .45s both;}
-  .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=cr]{animation:hvFlyCR .6s ease-in both,hvFlyOut .15s linear .45s both;}
+  .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=l]{animation:hvFlyL .48s ease-in both,hvFlyOut .12s linear .36s both;}
+  .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=r]{animation:hvFlyR .48s ease-in both,hvFlyOut .12s linear .36s both;}
+  .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=cl]{animation:hvFlyCL .48s ease-in both,hvFlyOut .12s linear .36s both;}
+  .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=cr]{animation:hvFlyCR .48s ease-in both,hvFlyOut .12s linear .36s both;}
 }
 @keyframes hvFlyL{from{translate:-50% 0;scale:1;}to{translate:-290% 6%;scale:2.2;}}
 @keyframes hvFlyR{from{translate:-50% 0;scale:1;}to{translate:190% 6%;scale:2.2;}}
@@ -1595,15 +1608,15 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-ridebox.is-back .hv-hallcast{opacity:0;}
 .fh.is-v2.hv-ridebox.is-flyin .hv-hallcast{opacity:1;}
 .fh.is-v2.hv-ridebox.is-flyin .hv-hc{transform-origin:50% 72%;}
-.fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=l]{animation:hvFlyL .9s ease-in reverse both,hvFlyOut .3s linear reverse both;}
-.fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=r]{animation:hvFlyR .9s ease-in reverse both,hvFlyOut .3s linear reverse both;}
-.fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=cl]{animation:hvFlyCL .9s ease-in reverse both,hvFlyOut .3s linear reverse both;}
-.fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=cr]{animation:hvFlyCR .9s ease-in reverse both,hvFlyOut .3s linear reverse both;}
+.fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=l]{animation:hvFlyL .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
+.fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=r]{animation:hvFlyR .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
+.fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=cl]{animation:hvFlyCL .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
+.fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=cr]{animation:hvFlyCR .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
 @media(max-width:1023px),(max-aspect-ratio:16/10){
-  .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=l]{animation:hvFlyL .9s ease-in reverse both,hvFlyOut .3s linear reverse both;}
-  .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=r]{animation:hvFlyR .9s ease-in reverse both,hvFlyOut .3s linear reverse both;}
-  .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=cl]{animation:hvFlyCL .9s ease-in reverse both,hvFlyOut .3s linear reverse both;}
-  .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=cr]{animation:hvFlyCR .9s ease-in reverse both,hvFlyOut .3s linear reverse both;}
+  .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=l]{animation:hvFlyL .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
+  .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=r]{animation:hvFlyR .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
+  .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=cl]{animation:hvFlyCL .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
+  .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=cr]{animation:hvFlyCR .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
 }
 
 /* 12 · THE POOL ROOM AT THE END OF THE SLIDE — the menu, over the whole page: the room's still exactly where the ride
@@ -1721,19 +1734,112 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-tile b{font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.2;}
 .fh.is-v2 .hv-tile small{font-size:12px;line-height:1.35;color:var(--hv-ink2);}
 
-/* (a short phone — a 667 — once had a shorter hall, so "What happens?" stood above Start on the first screen; since
-   2026-12-10 the hall keeps its 380 px there too: the cast's line, their names and "Pick your cast" under them must fit,
-   and the app's tab bar is back under Start) */
 
 /* NO SHIMMER, NO SWEEP, NO SCANLINE (the owner: "needs dropped"): the house's sweep over a playing card goes in v2 */
 .fh.is-v2 .fh-scan{display:none;}
 
 /* LESS MOTION: nothing of v2 moves (the house's own rule stills every animation in it too; this says so for v2's own) */
-@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-snow,.fh.is-v2 .hv-rec i,.fh.is-v2 .hv-bars b,.fh.is-v2 .hv-file,.fh.is-v2 .hv-sh-go::after,.fh.is-v2 .hv-hc-ripple::after,.fh.is-v2 .hv-hc,.fh.is-v2 .hv-mon-ghost b,.fh.is-v2 .hv-mon-fog{animation:none !important;}
+@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-snow,.fh.is-v2 .hv-rec i,.fh.is-v2 .hv-bars b,.fh.is-v2 .hv-file,.fh.is-v2 .hv-hole-glow,.fh.is-v2 .hv-hc-ripple::after,.fh.is-v2 .hv-hc{animation:none !important;}
   /* (no ride and no fly-past — the room comes with a quick fade, and goes with one: a fade is no motion; the cards
      simply stand there) */
   .fh.is-v2.hv-trip.is-fade{animation:hvMenuIn .22s ease-out both !important;}
   .fh.is-v2.hv-trip.is-leaving{animation:hvTripOut .2s ease-in both !important;}}
+
+/* ───────── 2026-12-11 · A PAGE IN THE SITE, NOT HORROR PASTED OVER IT (the owner: "Top and bottom of the screen read as
+   'horror pasted over the website'") ─────────
+   The house sits inside the page's own margins: the hall and the studio ONE rounded card — the hall its top (the
+   picture's foot fading into the studio's surface), the studio under it — the site's own background round it. */
+.fh.is-v2{margin:0;background:transparent;}
+.fh.is-v2 .hv-sh::after{background:linear-gradient(to bottom,rgba(10,12,6,.34),transparent 16%);}
+.fh.is-v2 .fh-hall{border-radius:18px 18px 0 0;box-shadow:0 0 0 1px var(--hv-card-line);}
+/* (the picture's foot fades into the studio's surface: one place, not two) */
+.fh.is-v2 .fh-hall::after{content:"";position:absolute;z-index:6;left:0;right:0;bottom:0;height:34px;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--hv-surface-top));}
+.fh.is-v2 .fh-room{min-height:0;padding:0;background:var(--hv-surface);border-radius:0 0 18px 18px;box-shadow:0 0 0 1px var(--hv-card-line);}
+.fh.is-v2 .fh-pane{padding:16px 16px 18px;}
+@media(min-width:1024px){
+  .fh.is-v2{column-gap:0;margin-bottom:0;align-items:start;}
+  .fh.is-v2 .fh-hall{border-radius:18px 0 0 18px;}
+  .fh.is-v2 .fh-hall::after{display:none;}
+  .fh.is-v2 .fh-room{border-radius:0 18px 18px 0;min-height:calc(100vh - var(--fh-top));min-height:calc(100dvh - var(--fh-top));}
+  .fh.is-v2 .fh-pane{padding:16px 22px 20px;}
+}
+/* START — our standard primary action, the Music Video's own: a full-width rounded green button, "▶ START", and under
+   it the "free script first" pill and the cost; not stuck to the screen (the Music Video's isn't) — at the studio's
+   end, before the site's own foot and its tab bar */
+.fh.is-v2 .fh-startbar,.fh.is-v2[data-v2dock] .fh-startbar,.fh.is-v2[data-hero][data-v2dock] .fh-startbar{position:static;bottom:auto;margin:20px 0 0;padding:0;background:none;transform:none;opacity:1;pointer-events:auto;}
+.fh.is-v2 .fh-sum{display:block;margin:0 0 8px;padding:0 4px;font-size:11.5px;line-height:1.3;font-weight:600;text-align:center;color:var(--hv-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fh.is-v2 .fh-start{width:100%;height:auto;min-height:60px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;padding:12px 16px;border:0;border-radius:15px;color:#fff;background:linear-gradient(135deg,#0C7A46,#15B165 55%,#1EA85C);box-shadow:0 12px 26px -14px rgba(12,122,70,.75);}
+@media(hover:hover){.fh.is-v2 .fh-start:hover{filter:brightness(1.06);box-shadow:0 14px 30px -14px rgba(12,122,70,.85);}}
+.fh.is-v2 .fh-start:focus-visible{outline:3px solid var(--hv-focus);outline-offset:3px;}
+.fh.is-v2 .fh-start-go{flex-basis:100%;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:16px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#fff;}
+.fh.is-v2 .fh-start-go .fh-ico{width:13px;height:13px;}
+.fh.is-v2 .fh-start small,.fh.is-v2 .fh-start small[class]{order:2;flex-basis:auto;margin:0;padding:3px 10px;border:0;border-radius:99px;font-size:11px;font-weight:700;line-height:1.25;color:#fff;background:rgba(255,255,255,.2);opacity:1;}
+.fh.is-v2 .fh-total{order:3;font-size:12px;font-weight:700;color:rgba(255,255,255,.92);white-space:nowrap;}
+/* (the studio ends before the site's foot: room for the tab bar under it on a phone) */
+@media(max-width:600px){.fh.is-v2{margin-bottom:12px;}}
+/* (a short phone: the step line says only its step — the room is the cast's) */
+@media(max-width:600px) and (max-height:740px){.fh.is-v2 .hv-step1 span{display:none;}}
+/* "TYPE OF VIDEO" — three LIVE cards on a phone too, all on the screen: each plays its own sample, muted, looping, while
+   the row is on the screen (HouseClip; under less motion, its still); the chosen one ringed; "Most popular" a tiny tag */
+@media(max-width:600px){
+  .fh.is-v2 .fh-tell{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;min-height:0;padding:4px 4px 8px;}
+  .fh.is-v2 .fh-tell .fh-vid{display:block;position:relative;aspect-ratio:4 / 5;overflow:hidden;border-radius:8px;}
+  .fh.is-v2 .fh-tell .hv-chip-n{text-align:center;font-size:13px;}
+  .fh.is-v2 .fh-tell .fh-pop{z-index:2;}
+}
+/* STEP 03's row: its names whole — two lines rather than "Add someo…" */
+.fh.is-v2 .hv-slide-plate b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:center;}
+/* THEIR FILMS: the kind's tag at the cover's top — never over its title — and no second caption under it */
+.fh.is-v2 .hv-films-tag{top:7px;bottom:auto;}
+
+/* ───────── THE LOOKS — the studio takes its look from the pool room (the owner, 2026-12-11: "The new backrooms pools
+   vibe doesn't really match the dark theme anymore… a makeover to match it, for flow's sake"). Two, his to choose
+   (LOOK, one constant): "tile" — a pale pool-tile surface, ink text, the slide's green, the water's turquoise;
+   "deep" — the deep end's teal water, cream text, white tile-edged cards. Only tokens and surfaces change: the
+   studio's pieces read them. The anomaly's red stays the one danger accent. The hall's own words over the picture
+   keep the picture's hand. ───────── */
+.fh.is-v2{--hv-surface:#081710;--hv-surface-top:#081710;--hv-card-line:rgba(231,200,121,.28);--hv-focus:#fff;--hv-water:#39B8B4;}
+/* ── LOOK 1 · TILE ── */
+.fh.is-v2.hv-look-tile{--hv-surface:#F3F7F6;--hv-surface-top:#F3F7F6;--hv-card-line:rgba(26,74,74,.16);--hv-focus:#0C7A46;}
+.fh.is-v2.hv-look-tile .fh-room{background:#F3F7F6;background-image:linear-gradient(rgba(26,74,74,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(26,74,74,.075) 1px,transparent 1px);background-size:26px 26px;}
+.fh.is-v2.hv-look-tile .fh-room,.fh.is-v2.hv-look-tile .fh-tray{--hv-acc:#0C7A46;--hv-acc-d:rgba(12,122,70,.42);--hv-ink:#14201A;--hv-ink2:#46564E;--hv-line:rgba(26,60,60,.16);--hv-fill:#ffffff;--fh-cream:#14201A;--fh-mute:#55655D;--fh-line:rgba(26,60,60,.16);color:#14201A;}
+.fh.is-v2.hv-look-tile .fh-room .fh-head-studio h2,.fh.is-v2.hv-look-tile .fh-room .fh-lab,.fh.is-v2.hv-look-tile .fh-room .fh-lab>span,.fh.is-v2.hv-look-tile .fh-room .fh-lab>label{color:#14201A;}
+.fh.is-v2.hv-look-tile .fh-room .fh-lab i,.fh.is-v2.hv-look-tile .fh-room .fh-eyebrow{color:#0C7A46;}
+.fh.is-v2.hv-look-tile .fh-room .hv-how{color:#46564E;}
+/* white enamel cards: a thin cool-grey edge, a soft shadow; chosen — the water's turquoise ring */
+.fh.is-v2.hv-look-tile .fh-idea,.fh.is-v2.hv-look-tile .fh-tell,.fh.is-v2.hv-look-tile .fh-chip,.fh.is-v2.hv-look-tile .fh-shape,.fh.is-v2.hv-look-tile .fk-len,.fh.is-v2.hv-look-tile .hv-slide-frame,.fh.is-v2.hv-look-tile .fh-tray .fs-rface{background:#fff;color:#14201A;box-shadow:inset 0 0 0 1px rgba(26,60,60,.16),0 2px 8px -4px rgba(20,60,60,.22);}
+.fh.is-v2.hv-look-tile .fh-idea::placeholder{color:#7B8A83;}
+.fh.is-v2.hv-look-tile .fh-tell.on,.fh.is-v2.hv-look-tile .fh-shape.on,.fh.is-v2.hv-look-tile .fh-chip.on,.fh.is-v2.hv-look-tile .fh-tray .fs-rface.on{background:#ECF8F7;box-shadow:inset 0 0 0 2px #1E9C98,0 4px 12px -6px rgba(30,156,152,.55);}
+.fh.is-v2.hv-look-tile .fh-tell .hv-chip-n,.fh.is-v2.hv-look-tile .fh-tell.on .hv-chip-n{color:#14201A;}
+.fh.is-v2.hv-look-tile .fh-tell.on .hv-chip-n::before{color:#0C7A46;}
+.fh.is-v2.hv-look-tile .hv-tell-line{color:#46564E;}
+.fh.is-v2.hv-look-tile .hv-tell-line b{color:#14201A;}
+.fh.is-v2.hv-look-tile .hv-tell-line em{color:#0C7A46;}
+.fh.is-v2.hv-look-tile .fh-surprise{color:#0C7A46;background:#fff;box-shadow:inset 0 0 0 1.5px rgba(12,122,70,.55);}
+.fh.is-v2.hv-look-tile .hv-slide-frame{background:linear-gradient(#fff,#EAF3F2);}
+.fh.is-v2.hv-look-tile .hv-slide-plate b{color:#14201A;}
+.fh.is-v2.hv-look-tile .hv-slide-plate small{color:#0C7A46;}
+.fh.is-v2.hv-look-tile .hv-pad{background:radial-gradient(closest-side,rgba(30,156,152,.4),rgba(30,156,152,.08) 70%,transparent);box-shadow:0 0 0 1px rgba(30,156,152,.6);}
+.fh.is-v2.hv-look-tile .hv-films-h b{color:#14201A;}
+.fh.is-v2.hv-look-tile .hv-films-all{color:#0C7A46;}
+.fh.is-v2.hv-look-tile .fh-sum{color:#46564E;}
+/* the pickers, on the same surface */
+.fh.is-v2.hv-look-tile .fh-sec>.fh-tray,.fh.is-v2.hv-look-tile .fh-tray.fh-drawer .fr-tray{background:#F7FAF9;box-shadow:0 0 0 1px rgba(26,60,60,.18),0 -18px 50px rgba(10,40,40,.35);}
+.fh.is-v2.hv-look-tile .fh-tray .hv-tray-top b,.fh.is-v2.hv-look-tile .fh-tray .fs-rface-name{color:#14201A;}
+.fh.is-v2.hv-look-tile .fh-tray .hv-tray-top small{color:#0C7A46;}
+.fh.is-v2.hv-look-tile .fh-tray .fr-tray-h b,.fh.is-v2.hv-look-tile .fh-tray .cfr-note{color:#46564E;}
+.fh.is-v2.hv-look-tile .fh-tray .mm-autoface-img,.fh.is-v2.hv-look-tile .fh-tray .mm-newface-img{color:#0C7A46;background:#E6F4EE;}
+.fh.is-v2.hv-look-tile .fh-tray .fr-tray-x{color:#fff;background:#0C7A46;}
+.fh.is-v2.hv-look-tile .fh-tray .fs-rface.on:not(.mm-newface)::after{color:#fff;background:#1E9C98;box-shadow:0 0 0 2px #F7FAF9;}
+.fh.is-v2.hv-look-tile .fh-tray .mm-propmaker input{color:#14201A;background:#fff;box-shadow:inset 0 0 0 1px rgba(26,60,60,.2);}
+/* ── LOOK 2 · DEEP END ── */
+.fh.is-v2.hv-look-deep{--hv-surface-top:#0B2B30;--hv-card-line:rgba(255,255,255,.22);--hv-focus:#fff;}
+.fh.is-v2.hv-look-deep .fh-room{background:radial-gradient(60% 34% at 18% 6%,rgba(140,230,235,.10),transparent 70%),radial-gradient(48% 26% at 86% 30%,rgba(140,230,235,.07),transparent 70%),radial-gradient(70% 30% at 40% 70%,rgba(140,230,235,.05),transparent 70%),linear-gradient(180deg,#0B2B30,#0F3A40);}
+.fh.is-v2.hv-look-deep .fh-room,.fh.is-v2.hv-look-deep .fh-tray{--hv-acc:#3FE08C;--hv-acc-d:rgba(63,224,140,.5);--hv-ink:#F4F1E6;--hv-ink2:#C7D9D6;--hv-line:rgba(255,255,255,.3);--hv-fill:rgba(255,255,255,.06);}
+.fh.is-v2.hv-look-deep .fh-idea,.fh.is-v2.hv-look-deep .fh-tell,.fh.is-v2.hv-look-deep .fh-chip,.fh.is-v2.hv-look-deep .fh-shape,.fh.is-v2.hv-look-deep .fk-len,.fh.is-v2.hv-look-deep .hv-slide-frame,.fh.is-v2.hv-look-deep .fh-tray .fs-rface{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34),0 6px 16px -10px rgba(0,0,0,.6);}
+.fh.is-v2.hv-look-deep .fh-tell.on,.fh.is-v2.hv-look-deep .fh-shape.on,.fh.is-v2.hv-look-deep .fh-chip.on,.fh.is-v2.hv-look-deep .fh-tray .fs-rface.on{background:rgba(57,184,180,.18);box-shadow:inset 0 0 0 2px #39B8B4,0 6px 16px -8px rgba(57,184,180,.6);}
+.fh.is-v2.hv-look-deep .fh-sec>.fh-tray,.fh.is-v2.hv-look-deep .fh-tray.fh-drawer .fr-tray{background:#0D3338;box-shadow:0 0 0 1px rgba(255,255,255,.24),0 -18px 50px rgba(0,0,0,.6);}
+.fh.is-v2.hv-look-deep .fh-tray .fs-rface.on:not(.mm-newface)::after{background:#39B8B4;color:#04211f;box-shadow:0 0 0 2px #0D3338;}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:
@@ -1792,11 +1898,13 @@ export type HallV2 = {
   stockId: (spin?: Spin | null) => string | null;
   /** HOW IT'S TOLD, on a phone: each way's plain chip name, by its key */
   tellChip: Readonly<Record<string, string>>;
+  /** the studio's look (LOOK) — a class on the house: hv-look-<look> */
+  look: HouseLook;
 };
 /** (the owner, 2026-12-10: "the big cards for video type are hard to understand… Needs simplified now": on a phone,
  *  three plain chips — the selected one's line and price said once, under them) */
 export const TELL_CHIP: Readonly<Record<string, string>> = { still: "Pictures", told: "Video", acted: "Acted" };
-export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP };
+export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP, look: LOOK };
 
 /** THE LINE UNDER START, v2's words (the owner, 2026-12-09: "VALENTINA & JAMAL vs. a monster we pick" → "Valentina &
  *  Jamal and a monster"): the people standing in the hall as they are named, then "and" the monster — no "vs", no "we
