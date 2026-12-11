@@ -768,9 +768,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     if (room.options.some((op) => op.key === go.pick)) onPick(go.pick);
     goTo("#fr-idea");
   };
-  // THE SWITCH: "Make a film" (the studio) | "More in …" (the categories) — the left door's wing is the categories
+  // BACK TO "Make a film" from the categories' wing (v2: the studio's own "Make a film | More in …" switch is gone — the
+  // owner, 2026-12-11: "the toggle at the top for more horror is obsolete"; the tunnel is the way in, #more-horror links)
   const toFilm = () => { setMoreCams(false); if (wing !== "studio") openWing("studio"); };
-  const modeSwitch = v2 ? <v2.ModeSwitch more={wing === "ff"} label={v2.shelf.label} onFilm={toFilm} onMore={() => { setMoreCams(false); if (wing !== "ff") openWing("ff"); }} t={t} /> : null;
   // (v2, 2026-12-10 — the owner: "the cast picker from music video": a tap on anyone opens THE picker at their place,
   //  "Swap Isla" — one tap fewer than the cast file it opened before, whose only change was this same picker)
   const openItem = (it: StageItem) => openTray(it.slot, phone ? "studio" : "hall");
@@ -788,7 +788,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   // (v2: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
   //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
   const slideRoom = v2 ? (
-    <v2.SlideHall calm={calm} t={t} onOpen={openItem}
+    <v2.SlideHall calm={calm} t={t} title={name} onOpen={openItem}
       items={stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))] : figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face }))}
       monsterFace={pickedMonster} monsterReady={!!monsterRow} monsterOn={tray?.slot === "monster"}
       monsterLabel={monsterRow ? (pickedMonster ? pickedMonster.name : t("Add anomaly")) : t("The anomaly")}
@@ -804,7 +804,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   } as CSSProperties;
 
   return (
-    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}${v2 ? ` is-v2 hv-look-${v2.look}` : ""}`} data-room={room.key} data-wing={wing} data-scene={scene?.key} style={style}>
+    <div id="fr-room" ref={root} className={`fh${arriving ? " is-arriving" : ""}${calm ? " is-still" : ""}${away ? " is-away" : ""}${tray?.from === "hall" ? " has-drawer" : ""}${v2 ? " is-v2 hv-look-tile" : ""}`} data-room={room.key} data-wing={wing} data-scene={scene?.key} style={style}>
       {/* ───────── THE HALL ───────── */}
       <section ref={hall} className="fh-hall" aria-label={name} data-hot={hot && hot.startsWith("door:") ? hot.slice(5) : undefined} data-mon={pickedMonster ? "picked" : shown ? "cast" : "none"}>
         {/* (the way back is the first thing the keyboard reaches in the hall, as it is the first thing seen in it) */}
@@ -958,13 +958,11 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>
-              {/* (v2, a wide screen: the house's switch, beside the heading) */}
-              {modeSwitch}</header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2></header>
 
             <div className="fh-sec">
               <div className="fh-lab"><i>01</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
-                {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Pitch me an idea") : t("Surprise me")}</button> : null}
+                {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
               </div>
