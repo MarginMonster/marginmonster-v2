@@ -529,12 +529,11 @@ export const SLIDE = {
   room: "/film-rooms/horror-pool-room.jpg",
   roomTall: "/film-rooms/horror-pool-room-tall.jpg",
 } as const;
-/** When the room is the TALL picture (900 × 1200 — the whole corridor's width, both walls): a phone or a tablet, and a
- *  desktop window no wider than 16:10, where the hall's column is about as wide as it is tall. Only a wide desktop
- *  (wider than 16:10), whose hall is ~1.2× as wide as tall, gets the wide picture — so the cast, the doorway and the
- *  slide's hole are always all in frame. The SAME words go to the pictures' <source>s, the ride's choice and the
- *  sheet, so all agree. */
-export const SLIDE_TALL_MEDIA = "(max-width: 1023px), (max-aspect-ratio: 16/10)";
+/** THE TALL PICTURE EVERYWHERE (the owner, 2026-12-11: the wide desktop hall looked "right heavy" — every desktop is
+ *  the 1280 × 800 view he approved, "Option 1"): the hall's still, the ride there and back, and the pool room are the
+ *  tall ones (900 × 1200) on every screen; the wide files stay in the repo, unused. The sheet's tall block applies
+ *  everywhere (@media all). */
+export const SLIDE_TALL = true;
 /** The ride's frame, wide and tall (the wide room's picture is cut to it, so the first frame IS the still). */
 export const RIDE_AR = { wide: 1600 / 906, tall: 900 / 1200 } as const;
 /** The menu's own address on the page: a refresh, or a link with it, opens the pool room at rest (no ride). */
@@ -674,11 +673,8 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
   const settle = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (calm || reducedNow() || typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia(SLIDE_TALL_MEDIA);
-    const pick = () => setClip({ src: rideClip(mq.matches), tall: mq.matches });
-    pick();
-    mq.addEventListener?.("change", pick);
-    return () => mq.removeEventListener?.("change", pick);
+    // (every screen rides the TALL film — the room is the tall picture everywhere now)
+    setClip({ src: rideClip(SLIDE_TALL), tall: SLIDE_TALL });
   }, [calm]);
   // (a refresh, or a link straight to the menu: the pool room at rest — no ride)
   useEffect(() => {
@@ -794,7 +790,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
   // under less motion, never for a menu opened straight from a link; a film not ready yet: the quick fade, as before.
   useEffect(() => {
     if (!menuOpen || back || calm || reducedNow() || typeof window === "undefined" || !window.matchMedia) return;
-    setBack(rideBackClip(window.matchMedia(SLIDE_TALL_MEDIA).matches));
+    setBack(rideBackClip(SLIDE_TALL));
   }, [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const reverse = (): boolean => {
     const v = backFilm.current;
@@ -897,18 +893,12 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
   const rideBox = clip && typeof document !== "undefined" ? createPortal(
     <div ref={rbox} className={`fh is-v2 hv-ridebox${ride !== "off" ? " is-riding" : ""}${ride === "fly" ? " is-flying" : ""}${ride === "back" || ride === "flyin" ? " is-back" : ""}${ride === "flyin" ? " is-flyin" : ""}`} aria-hidden="true" onClick={() => skip.current()}>
       <div ref={rplate} className="hv-rb-plate">
-        <picture>
-          <source media={SLIDE_TALL_MEDIA} srcSet={SLIDE.hallTall} />
-          <img className="hv-rb-pic" src={SLIDE.hall} alt="" draggable={false} />
-        </picture>
+        <img className="hv-rb-pic" src={SLIDE.hallTall} alt="" draggable={false} />
         <video ref={film} className="hv-rb-film" src={clip.src} muted playsInline preload="auto" tabIndex={-1} />
         {back ? <video ref={backFilm} className="hv-rb-back" src={back} muted playsInline preload="auto" tabIndex={-1} /> : null}
         {/* THE PAINTED HALL ACROSS THE HAND-OFF — the films were made before the words, the arrow and the props were
             painted in: the still stays over the film and fades as it starts, and comes back as the way back ends */}
-        <picture>
-          <source media={SLIDE_TALL_MEDIA} srcSet={SLIDE.hallTall} />
-          <img className="hv-rb-ink" src={SLIDE.hall} alt="" draggable={false} />
-        </picture>
+        <img className="hv-rb-ink" src={SLIDE.hallTall} alt="" draggable={false} />
         <HallCast items={items} monster={hallMonster} calm onOpen={() => {}} t={t} />
       </div>
     </div>, document.body) : null;
@@ -926,20 +916,14 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
   return (
     <div ref={box} className={`hv-sh${ride !== "off" ? " is-riding" : ""}`}>
       <div ref={plate} className="hv-sh-plate">
-        <picture>
-          <source media={SLIDE_TALL_MEDIA} srcSet={SLIDE.hallTall} />
-          <img className="hv-sh-pic" src={SLIDE.hall} alt="" draggable={false} decoding="async" />
-        </picture>
+        <img className="hv-sh-pic" src={SLIDE.hallTall} alt="" draggable={false} decoding="async" />
         {/* (the far doorway is the picture's own plain dark — the monster stands in the water, with the cast) */}
         <HallCast items={items} monster={hallMonster} calm={calm} onOpen={onOpen} t={t} />
         {/* THE SLIDE RIDES TOO — its upper chute and the painted arrow take a tap (the clear button over the words and
             the hole says it in words; these are more ways in for the finger, not more stops for the keyboard) */}
         {/* (nothing is drawn over the picture at rest; over the way in — a pointer, the keyboard, a finger going down —
             the tunnel, the painted words and the arrow brighten a touch: a lit copy of that patch of the picture) */}
-        <picture>
-          <source media={SLIDE_TALL_MEDIA} srcSet={SLIDE.hallTall} />
-          <img className="hv-sh-lit" src={SLIDE.hall} alt="" draggable={false} decoding="async" aria-hidden="true" />
-        </picture>
+        <img className="hv-sh-lit" src={SLIDE.hallTall} alt="" draggable={false} decoding="async" aria-hidden="true" />
         <button type="button" className="hv-sh-slide" tabIndex={-1} aria-hidden="true" onClick={go} onPointerDown={press} />
         <button type="button" className="hv-sh-arrow" tabIndex={-1} aria-hidden="true" onClick={go} onPointerDown={press} />
         {sign}
@@ -1027,10 +1011,7 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
     <div className={`fh is-v2 hv-trip is-${entry}${approach > 0 ? " is-approach" : ""}${travel > 0 ? " is-travel" : ""}${entry === "ride" && !roomOk ? " is-roomwait" : ""}${leaving === "fade" ? " is-leaving" : leaving === "reverse" ? " is-reversing" : ""}`} role="dialog" aria-modal="true" aria-label={t("More horror")}
       style={travel > 0 ? ({ ["--travel" as string]: `${Math.round(travel)}ms` } as CSSProperties) : undefined}>
       {/* THE ROOM: the ride's last frame, as a still — exactly where the ride left it */}
-      <span className="hv-room" aria-hidden="true"><picture>
-        <source media={SLIDE_TALL_MEDIA} srcSet={SLIDE.roomTall} />
-        <img ref={pic} className="hv-room-pic" src={SLIDE.room} alt="" draggable={false} onLoad={() => setRoomOk(true)} />
-      </picture></span>
+      <span className="hv-room" aria-hidden="true"><img ref={pic} className="hv-room-pic" src={SLIDE.roomTall} alt="" draggable={false} onLoad={() => setRoomOk(true)} /></span>
       <i className="hv-room-scrim" aria-hidden="true" />
       <div className="hv-menu">
         <div className="hv-menu-in">
@@ -1460,11 +1441,12 @@ export const HALL_V2_CSS = `
    ONE BOX in the picture's own shape (the wide room 1920 × 1156; the phone's crop 900 × 1200), COVERING the hall,
    placed so what matters stays in it (--ax/--ay: where the cut falls). Everything in it is a percent of the PICTURE. */
 .fh.is-v2 .fh-hall{background:#17494b;}
-/* (A WIDE DESKTOP — wider than 16:10, the wide picture: the hall's column a little wider than it was, ~1.2× as wide as
-   tall, so the whole cast, the doorway and the slide's hole all stand in frame; the studio keeps its 520 px at least) */
-@media(min-width:1024px) and (min-aspect-ratio:16/10){
-  .fh.is-v2{grid-template-columns:minmax(0,calc(max(560px,100vh - var(--fh-top)) * 1.24)) minmax(520px,1fr);}
-  @supports (height:100dvh){.fh.is-v2{grid-template-columns:minmax(0,calc(max(560px,100dvh - var(--fh-top)) * 1.24)) minmax(520px,1fr);}}
+/* (EVERY DESKTOP — the tall picture, as the 1280 × 800 view the owner approved: the hall's column a little narrower
+   than tall (.94), so the tall picture's cut keeps the title, the painted wall, the cast and the tags in frame; the
+   studio keeps its 520 px at least) */
+@media(min-width:1024px){
+  .fh.is-v2{grid-template-columns:minmax(0,calc(max(560px,100vh - var(--fh-top)) * .94)) minmax(520px,1fr);}
+  @supports (height:100dvh){.fh.is-v2{grid-template-columns:minmax(0,calc(max(560px,100dvh - var(--fh-top)) * .94)) minmax(520px,1fr);}}
 }
 .fh.is-v2 .fh-hall>.fh-fx{display:none;}
 .fh.is-v2 .hv-sh{position:absolute;inset:0;overflow:hidden;}
@@ -1587,7 +1569,7 @@ export const HALL_V2_CSS = `
 /* THE PHONE'S PICTURE (the tall crop, cut to the ride's 900 × 1200 — and a desktop window whose hall is taller than
    wide): the doorway at the far end, centre (42.2–52.6% across, 38.2–50.7% down), the slide out of its hole on the right
    wall; the cut falls a little below the middle (more ceiling given up than water) */
-@media(max-width:1023px),(max-aspect-ratio:16/10){
+@media all{
   .fh.is-v2 .hv-sh-plate{--ar:.75;--ax:.5;--ay:.44;}
   .fh.is-v2 .hv-sh-slide{display:none;}
   .fh.is-v2 .hv-step1{max-width:min(58cqw,300px);}
@@ -1631,7 +1613,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=r]{animation:hvFlyR .48s ease-in both,hvFlyOut .12s linear .36s both;}
 .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=cl]{animation:hvFlyCL .48s ease-in both,hvFlyOut .12s linear .36s both;}
 .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-fly=cr]{animation:hvFlyCR .48s ease-in both,hvFlyOut .12s linear .36s both;}
-@media(max-width:1023px),(max-aspect-ratio:16/10){
+@media all{
   .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=l]{animation:hvFlyL .48s ease-in both,hvFlyOut .12s linear .36s both;}
   .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=r]{animation:hvFlyR .48s ease-in both,hvFlyOut .12s linear .36s both;}
   .fh.is-v2.hv-ridebox.is-flying .hv-hc[data-tfly=cl]{animation:hvFlyCL .48s ease-in both,hvFlyOut .12s linear .36s both;}
@@ -1657,7 +1639,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=r]{animation:hvFlyR .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
 .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=cl]{animation:hvFlyCL .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
 .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-fly=cr]{animation:hvFlyCR .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
-@media(max-width:1023px),(max-aspect-ratio:16/10){
+@media all{
   .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=l]{animation:hvFlyL .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
   .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=r]{animation:hvFlyR .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
   .fh.is-v2.hv-ridebox.is-flyin .hv-hc[data-tfly=cl]{animation:hvFlyCL .7s ease-in reverse both,hvFlyOut .25s linear reverse both;}
