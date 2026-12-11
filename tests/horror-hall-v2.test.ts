@@ -52,7 +52,7 @@ const houseMod = loadTsx(view, houseMods) as { FilmHouse: unknown };
 const v2Mod = loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/more-shelf": moreLib, "./HorrorHouse": houseMod }) as {
   HALL_V2: Record<string, unknown> & { stockId: (s: unknown) => string | null; shelf: typeof moreLib.MORE_HORROR }; HALL_V2_CSS: string; TURN_MS: number; FEED_START: string;
   stockKitId: (s: unknown) => string | null; voiceOf: (id: string) => string; feedTick: (s: string) => string; CastFile: unknown; Turntable: unknown; CastStage: unknown;
-  HallCast: unknown; MONSTER_SPOT: Record<"wide" | "tall", { x: number; b: number; h: number }>; APPROACH_S: number; VANISH_Y: number; RIDE_RATE: number; FLY_REAL_S: number; FLY_IN_S: number; LAG_S: number; preloadRoom: (tall: boolean) => Promise<void>; rideBackClip: (tall: boolean) => string; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
+  HallCast: unknown; MONSTER_SPOT: Record<"wide" | "tall", { x: number; b: number; h: number }>; APPROACH_S: number; VANISH_Y: number; RIDE_RATE: number; FLY_REAL_S: number; FLY_IN_S: number; LAG_S: number; SWAY_DEG: number; SWAY_MS: number; preloadRoom: (tall: boolean) => Promise<void>; rideBackClip: (tall: boolean) => string; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
   HALL_SPOTS: Record<"wide" | "tall", Record<number, Array<{ x: number; b: number; h: number }>>>;
   SLIDE: Record<"hall" | "hallTall" | "ride" | "rideTall" | "room" | "roomTall", string>; SLIDE_TALL_MEDIA: string; FLY_S: number; ARRIVE_S: number; STALL_MS: number;
   GROW: { wide: readonly number[]; tall: readonly number[] }; arriveAt: (d: number) => number; MENU_HASH: string; RIDE_AR: { wide: number; tall: number };
@@ -138,7 +138,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(!on.includes("<video class=\"hv-sh-ride\"") && !on.includes("horror-slide-ride"));
   for (const f of ["horror-slide-hall.jpg", "horror-slide-hall-tall.jpg", "horror-slide-ride.mp4", "horror-slide-ride-tall.mp4"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)), f);
   // THE CAST, IN THE WATER: the two we cast (stock) each a turning figure with its reflection — "Recommended — tap to change"
-  assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:28%;--b:14%;--h:68%;--tx:11%;--tb:21%;--th:49%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:31.5%;--b:14%;--h:42%;--tx:18.5%;--tb:21%;--th:36%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
   assert.ok(on.includes('<i class="hv-hc-ripple"></i><img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1" alt="" draggable="false" decoding="sync"/><img class="hv-hc-refl" src="/kits/tunde/s00.webp?v=1" alt="" aria-hidden="true"'));
   assert.equal(count(on, 'class="hv-hc is-turn'), 2, "the people — a place to add someone is the studio's");
   // a member's own character with a kit stands and turns too, in the water
@@ -146,7 +146,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(mine.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && mine.includes('aria-label="TEST ME1 — Tap to change"'));
   // no cast to pick yet (the builder not this room's): the stock look stands there — not buttons
   const look = draw({ v2: v2Mod.HALL_V2, casting: null });
-  assert.ok(look.includes('<span class="hv-hc is-turn" style="--x:28%') && !look.includes('<button type="button" data-slot="-1"'));
+  assert.ok(look.includes('<span class="hv-hc is-turn" style="--x:') &&!look.includes('<button type="button" data-slot="-1"'));
   // THE FEED: a faint REC and its clock, in the hall — the camera's own marks
   assert.ok(on.includes('<div class="hv-osd" aria-hidden="true"><span class="hv-cam">CAM 01</span><span class="hv-rec"><i></i>REC</span><span class="hv-ts">03:14:07</span></div>'));
   // THE MONSTER, IN THE WATER WITH THE CAST (the owner, from his iPhone: "too far away to see" — "to the right where other
@@ -154,8 +154,8 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   // "Pick a monster" at its feet, and its tap the monster's tray
   const drawnOn = on.replace(/<style>[\s\S]*?<\/style>/g, "");
   assert.ok(!/hv-sh-door|hv-sh-mon|hv-sh-monlab/.test(drawnOn), "the doorway is the picture's own plain dark");
-  assert.ok(on.includes('<button type="button" data-slot="monster" class="hv-hc is-mon is-shade" style="--x:49.5%;--b:22%;--h:54%;--tx:45%;--tb:30%;--th:36%;--i:3;z-index:4" data-fly="cl" data-tfly="cl" aria-expanded="false" aria-label="Pick a monster — from the cast, or we’ll make you one">'));
-  assert.ok(on.includes('<i class="hv-mon-shade"><b></b><b></b></i>') && on.includes('<b class="hv-hc-name is-mon" style="--x:49.5%;--b:22%;--h:54%;--tx:45%;--tb:30%;--th:36%">Pick a monster</b>'));
+  assert.ok(on.includes('<button type="button" data-slot="monster" class="hv-hc is-mon is-shade" style="--x:74%;--b:14%;--h:42%;--tx:72%;--tb:21%;--th:36%;--i:3;z-index:4" data-fly="r" data-tfly="r" aria-expanded="false" aria-label="Pick a monster — from the cast, or we’ll make you one">'));
+  assert.ok(on.includes('<i class="hv-mon-shade"><b></b><b></b></i>') && on.includes('<b class="hv-hc-name is-mon" style="--x:74%;--b:14%;--h:42%;--tx:72%;--tb:21%;--th:36%">Pick a monster</b>'));
   const picked = draw({ v2: v2Mod.HALL_V2 }, { monster: { picked: kit("howl"), roster: [kit("howl")] } });
   assert.ok(picked.includes('class="hv-hc is-mon is-turn"') && picked.includes('aria-label="HOWL — Tap to change"') && picked.includes('<img class="hv-stage-fig" src="/kits/howl/s00.webp?v=1"') && picked.includes('>HOWL</b></span></div>'), "picked: it stands there, turning, named at its feet");
   const flatMon = draw({ v2: v2Mod.HALL_V2 }, { monster: { picked: flat("mine"), roster: [flat("mine")] } });
@@ -164,11 +164,11 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(view.includes("monsterFace={pickedMonster} monsterReady={!!monsterRow} monsterOn={tray?.slot === \"monster\"}"));
   // it stands with the cast in the ride's copy too — and so flies past with them
   assert.ok(v2src.includes("<HallCast items={items} monster={hallMonster} calm onOpen={() => {}} t={t} />") && v2src.includes("<HallCast items={items} monster={hallMonster} calm={calm} onOpen={onOpen} t={t} />"));
-  // where it stands: right of the cast, left of the slide's foot (52%), never over the slide's button (which stands above)
+  // where it stands (the owner: "the monster on the right side"): alone on the right, by the slide's foot — its tap
+  // below the slide's (proved in EACH ONE EASY TO TAP), the slide's button above everyone
   for (const room of ["wide", "tall"] as const) {
     const s = v2Mod.MONSTER_SPOT[room];
-    const half = (s.h * (room === "wide" ? 906 / 1600 : 1200 / 900) * 0.27) / 2;
-    assert.ok(s.x + half < 55, `${room}: on the slide`);
+    assert.ok(s.x > 60 && s.x < 80, `${room}: the right side, in frame`);
     for (const n of [1, 2, 3]) assert.ok(s.x > Math.max(...v2Mod.HALL_SPOTS[room][n].map((p) => p.x)), `${room} ${n}: right of the cast`);
   }
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;") && v2css.includes(".fh.is-v2 .hv-hallcast{position:absolute;z-index:3;"), "the slide's button stands above everyone");
@@ -356,8 +356,8 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   // actor is their own turning figure, a member's own a portrait card turning in depth; names at their feet; the monster
   // stays the real shape in the far doorway (it is never one of these)
   const hall = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: kit("tunde"), ours: true }, { key: "s1", kind: "star", slot: 1, face: own("me1") }, { key: "monster", kind: "monster", slot: "monster", face: null }], calm: false, onOpen: nothing, t: say }));
-  assert.ok(hall.startsWith('<div class="hv-hallcast"><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:28%;--b:14%;--h:68%;--tx:11%;--tb:21%;--th:49%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
-  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<span class="hv-hc-names" aria-hidden="true"><b class="hv-hc-name" style="--x:28%;--b:14%;--h:68%;--tx:11%;--tb:21%;--th:49%">TUNDE</b>'));
+  assert.ok(hall.startsWith('<div class="hv-hallcast"><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:31.5%;--b:14%;--h:42%;--tx:18.5%;--tb:21%;--th:36%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<span class="hv-hc-names" aria-hidden="true"><b class="hv-hc-name" style="--x:31.5%;--b:14%;--h:42%;--tx:18.5%;--tb:21%;--th:36%">TUNDE</b>'));
   assert.ok(hall.includes('class="hv-hc is-turn"') && hall.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && hall.includes('">TEST ME1</b></span></div>'), "their own kit, full-body, turning");
   assert.equal(count(hall, 'class="hv-hc '), 2, "people only — the monster is in its doorway");
   assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
@@ -512,15 +512,16 @@ test("GROUNDED: the hall's people stand ON the floor — feet on the floor line,
   for (const n of [1, 2, 3]) {
     const s = spots(n);
     assert.equal(s.length, n);
-    for (let i = 1; i < s.length; i++) assert.ok(s[i][0] > s[i - 1][0] && s[i][1] < s[i - 1][1], `nearer is lower and bigger (${n})`);
+    // ONE LINE, ONE SCALE (the owner, 2026-12-10: "We don't need different depths")
+    for (let i = 1; i < s.length; i++) assert.ok(s[i][0] === s[0][0] && s[i][1] === s[0][1], `one foot line, one height (${n})`);
   }
   // three of them, and the monster stays in its doorway
   assert.equal(spots(3).length, 3);
   // IN THE WATER (the slide room): a soft ripple round the feet and the reflection under them — never a hard shadow
   for (const rule of [".fh.is-v2 .hv-hc{position:absolute;left:var(--x);bottom:var(--b);height:var(--h);", ".fh.is-v2 .hv-hc-ripple{", ".fh.is-v2 .hv-hc-refl{position:absolute;left:50%;top:100%;height:100%;", "scale:1 -1;", ".fh.is-v2 .hv-hc .hv-stage-fig{bottom:-3.5%;height:100%;", ".fh.is-v2 .hv-standee-base{", ".fh.is-v2 .hv-hc{left:var(--tx);bottom:var(--tb);height:var(--th);}"]) assert.ok(v2css.includes(rule), rule);
   assert.ok(!v2css.includes("hv-hc-floor"), "no contact shadow");
-  // …and the phone's spots keep the same rule — nearer, lower and bigger
-  for (const n of [1, 2, 3]) { const s = v2Mod.HALL_SPOTS.tall[n]; for (let i = 1; i < s.length; i++) assert.ok(s[i].b > s[i - 1].b && s[i].h < s[i - 1].h, `tall ${n}`); }
+  // …and the phone's spots keep the same rule — one line, one height, the monster's too
+  for (const room of ["wide", "tall"] as const) for (const n of [1, 2, 3]) for (const s of [...v2Mod.HALL_SPOTS[room][n], v2Mod.MONSTER_SPOT[room]]) assert.ok(s.b === v2Mod.HALL_SPOTS[room][3][0].b && s.h === v2Mod.HALL_SPOTS[room][3][0].h, `${room} ${n}`);
   const card = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: own("me1") }], calm: false, onOpen: nothing, t: say }));
   assert.ok(card.includes('class="hv-hc is-turn"'), "their own kit stands and turns");
   const bust = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: flat("pal") }], calm: false, onOpen: nothing, t: say }));
@@ -538,17 +539,17 @@ test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 4
   // a <button> (focusable, Enter and Space), its label at least 44 px tall, a visible cursor for the keyboard
   assert.ok(v2css.includes("min-height:44px;padding:0 15px 0 17px;border-radius:99px;"));
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide:focus-visible .hv-sh-tag{outline:3px solid #fff;outline-offset:3px;}"));
-  // over the green slide, out of its hole in the right wall (the wide room's 53–89% across, 11–72% down; the phone's
-  // 51–93%, 29–61%) — and above everyone standing in the water
-  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:51%;top:10%;width:38%;height:62%;"));
-  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{left:51%;top:28%;width:42%;height:31%;}"));
+  // over the slide's hole and its upper chute (the wide room's 63–90% across, 12–45% down; the phone's 58–94%, 27–45.5%)
+  // — the monster stands below it, by the chute's foot
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:63%;top:12%;width:27%;height:33%;"));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{left:58%;top:27%;width:36%;height:18.5%;}"));
   assert.ok(v2css.includes(".fh.is-v2 .hv-hallcast{position:absolute;z-index:3;"));
   // NOBODY STANDS ON THE SLIDE OR IN THE DOORWAY: every spot, its figure's body (about a quarter of its height across),
   // left of the slide's foot (52.5% across, wide and tall alike) and clear of the far doorway's middle (48.5%)
   for (const room of ["wide", "tall"] as const) for (const n of [1, 2, 3]) for (const s of v2Mod.HALL_SPOTS[room][n]) {
     const half = (s.h * (room === "wide" ? 906 / 1600 : 1200 / 900) * 0.27) / 2;
     assert.ok(s.x + half < 52, `${room} ${n}: ${s.x} on the slide`);
-    assert.ok(s.x + half < 46 || s.x - half > 51, `${room} ${n}: ${s.x} over the monster`);
+    assert.ok(s.x + half < v2Mod.MONSTER_SPOT[room].x - half - 10, `${room} ${n}: ${s.x} by the monster`);
   }
   assert.ok(!v2css.includes("hv-sh-door{") && !v2css.includes("hv-sh-monlab{"), "the doorway is plain dark — no figure, no button");
   // the house: the slide's tap goes to v2 — it rides, and its end opens the menu; the switch is still both "Make a film" and "More in Horror"
@@ -649,8 +650,12 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   // — no box of text; a phone's are one swipe row at the room's foot, a desktop's one low shelf of six
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard{position:relative;display:block;min-width:0;aspect-ratio:3 / 4;"));
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard-pic{position:absolute;inset:0;") && v2css.includes(".fh.is-v2.hv-trip .hv-mcard-txt{position:absolute;left:0;right:0;bottom:0;") && v2css.includes("background:linear-gradient(to top,rgba(2,7,12,.9),"));
-  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-grid{margin-top:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}") && !/hv-menu-grid\{[^}]*overflow-x/.test(v2css), "a 3 × 2 grid on a phone, all six on the screen, no scrolling");
-  assert.ok(v2css.includes("@media(min-width:1100px){.fh.is-v2.hv-trip .hv-menu-grid{grid-template-columns:repeat(6,minmax(0,1fr));"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}") && !/hv-menu-grid\{[^}]*overflow-x/.test(v2css), "a 3 × 2 grid on a phone, all six on the screen, no scrolling");
+  // CENTRED (the owner: "still bottom heavy, center them"): the words + grid one block in the middle; 3 × 2 on a desktop too
+  assert.ok(v2css.includes("justify-content:center;min-height:100%;") && v2css.includes("padding:calc(64px + env(safe-area-inset-top,0px)) 16px calc(64px + env(safe-area-inset-bottom,0px));"));
+  assert.ok(!/repeat\(6,/.test(v2css), "no low shelf of six");
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-back{position:absolute;z-index:2;top:calc(10px + env(safe-area-inset-top,0px));left:10px;"), "Back in the top-left corner");
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-grid,.fh.is-v2.hv-trip .hv-menu-head{width:100%;max-width:min(560px,calc((100vh - 290px) * 1.1));margin-inline:auto;}"), "a desktop: the same 3 × 2, centred, as tall as the screen allows");
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-head h2{font-size:clamp(19px,2.1vw,26px);"), "a modest title");
   // (the camera's picture has its clock burned in at its top-left: framed past it)
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard[data-more=cameras] .hv-mcard-pic>img,.fh.is-v2.hv-trip .hv-mcard[data-more=cameras] .hv-mcard-pic>video{object-position:80% 50%;"));
@@ -690,20 +695,30 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
 
 /* ---- 2026-12-10, from a phone recording: "all the people look clustered together", "the cards need to be a grid view
    after animation", "the animation needs to be faster" — and Back reverses the ride ---- */
-test("SPREAD OUT: the cast and the monster across the water, staggered in depth — bodies clear but for a sliver, name tags never touching", () => {
+test("CAST LEFT, MONSTER RIGHT, ONE LINE (the owner: \"We don't need different depths… monster on the right side… the other three on the left not bunched together\")", () => {
   // (a body's width is about a quarter of its height; in percent of the picture's width)
   const half = (room: "wide" | "tall", h: number) => (h * (room === "wide" ? 906 / 1600 : 1200 / 900) * 0.27) / 2;
   for (const room of ["wide", "tall"] as const) for (const n of [1, 2, 3]) {
-    const all = [...v2Mod.HALL_SPOTS[room][n], v2Mod.MONSTER_SPOT[room]].map((s) => ({ ...s, l: s.x - half(room, s.h), r: s.x + half(room, s.h) })).sort((a, b) => a.l - b.l);
-    for (let i = 1; i < all.length; i++) assert.ok(all[i].l > all[i - 1].r - 2.5, `${room} ${n}: bodies at ${all[i - 1].x} and ${all[i].x} overlap more than a sliver`);
-    // staggered in depth: no two stand on the same line
-    const feet = all.map((s) => s.b);
-    assert.equal(new Set(feet).size, feet.length, `${room} ${n}: two on one line`);
+    const cast = v2Mod.HALL_SPOTS[room][n], mon = v2Mod.MONSTER_SPOT[room];
+    // one foot line, one height — the monster's too
+    for (const s of [...cast, mon]) assert.ok(s.b === mon.b && s.h === mon.h, `${room} ${n}: one line, one scale`);
+    // the cast: left of centre, evenly spaced, real air between bodies
+    const xs = cast.map((s) => s.x);
+    for (let i = 1; i < xs.length; i++) {
+      assert.ok(xs[i] - half(room, cast[i].h) > xs[i - 1] + half(room, cast[i - 1].h) + 1.5, `${room} ${n}: bodies at ${xs[i - 1]} and ${xs[i]} too close`);
+      if (i > 1) assert.ok(Math.abs((xs[i] - xs[i - 1]) - (xs[1] - xs[0])) < 1e-9, `${room} ${n}: evenly spaced`);
+    }
+    // fewer of them: centred in the left zone (the three's middle)
+    const zone = v2Mod.HALL_SPOTS[room][3].map((s) => s.x);
+    assert.ok(Math.abs((xs[0] + xs[xs.length - 1]) / 2 - (zone[0] + zone[2]) / 2) < 1e-9, `${room} ${n}: centred in the zone`);
+    // the monster alone on the right, clear of the cast by a wide gap
+    assert.ok(mon.x > 60 && mon.x - Math.max(...xs) >= 25, `${room} ${n}: the monster apart, on the right`);
   }
-  // three of them: one near and large, one far and small — a room, not a queue
-  for (const room of ["wide", "tall"] as const) { const s = v2Mod.HALL_SPOTS[room][3]; assert.ok(Math.max(...s.map((p) => p.h)) / Math.min(...s.map((p) => p.h)) >= 1.8, room); }
-  // the phone uses the water's width, left edge to the slide
-  assert.ok(Math.min(...v2Mod.HALL_SPOTS.tall[3].map((p) => p.x)) <= 12 && v2Mod.MONSTER_SPOT.tall.x >= 44);
+  // the fly-past: the cast off left, the monster off right (and back in from there)
+  const hall = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [0, 1, 2].map((i) => ({ key: `s${i}`, kind: "star", slot: i, face: kit(["tunde", "mei", "omar"][i]) })), monster: { face: null, label: "Pick a monster", sub: "", ready: true, on: false, onOpen: nothing }, calm: false, onOpen: nothing, t: say }));
+  assert.equal(count(hall, 'data-fly="l" data-tfly="l"'), 3);
+  assert.equal(count(hall, 'data-fly="r" data-tfly="r"'), 1);
+  assert.ok(hall.includes('<i class="hv-mon-shade"><b></b><b></b></i>'), "none picked: the silhouette and its eyes, in the monster's spot");
   // NAME TAGS NEVER OVERLAP: measured after drawing (any size, any language) — a tag that would touch one already placed climbs clear
   assert.ok(v2src.includes("export function unstackTags(box: HTMLElement): void {") && v2src.includes("const run = () => unstackTags(el);") && v2src.includes("new ResizeObserver(run)"));
   // …proved on a stand-in page: three tags stacked on one spot come apart
@@ -779,4 +794,52 @@ test("BACK PUTS THE HALL BACK EXACTLY: the picture's place reset, the speed held
   assert.ok(slideSrc.includes("const clipNow = () => Math.max(v.currentTime, t0 ? ((performance.now() - t0) / 1000) * RIDE_RATE - LAG_S : 0);"));
   // a Back while the ride is still flying in is ignored (it would only reopen the menu over a hall half-put-back)
   assert.ok(v2src.includes("if (leaving || approach > 0) return;"));
+});
+
+test("EACH ONE EASY TO TAP (the owner: \"easy to tap each individually with good spacing\"): at 375 × 667 and 390 × 844, three cast + the monster — every target ≥ 44 px, ≥ 8 px apart, none on the slide's", () => {
+  // the rule the sheet draws them by: the figure's box (height h% of the picture, half as wide) and, inside it, its
+  // TAP — the body, max(44px, 46%) wide, 88% of the box tall from the feet; the box itself takes no tap
+  assert.ok(v2css.includes(".fh.is-v2 .hv-hc-hit{position:absolute;left:50%;bottom:0;width:max(44px,46%);height:88%;translate:-50% 0;display:block;pointer-events:auto;"));
+  assert.ok(v2css.includes("aspect-ratio:1 / 2;translate:-50% 0;display:block;padding:0;pointer-events:none;"));
+  const hall = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [0, 1, 2].map((i) => ({ key: `s${i}`, kind: "star", slot: i, face: kit(["tunde", "mei", "omar"][i]) })), monster: { face: null, label: "Pick a monster", sub: "", ready: true, on: false, onOpen: nothing }, calm: false, onOpen: nothing, t: say }));
+  assert.equal(count(hall, '<i class="hv-hc-hit" aria-hidden="true"></i>'), 4, "a tap of its own for each of the four");
+  // the phone's picture (tall, 900 × 1200 → 3 : 4) covers the hall: as wide as the screen, cut at --ay .66 down; the
+  // slide's target where the sheet puts it (a percent of the picture). Hall heights as measured in the harness.
+  const slideCss = /\.fh\.is-v2 \.hv-sh-slide\{left:([\d.]+)%;top:([\d.]+)%;width:([\d.]+)%;height:([\d.]+)%;\}/.exec(v2css);
+  assert.ok(slideCss, "the phone's slide target");
+  const [sl, st, sw, sh] = slideCss!.slice(1).map(Number);
+  type Box = { l: number; t: number; r: number; b: number };
+  const gap = (a: Box, b: Box) => Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b);
+  for (const [vw, hallH] of [[375, 307], [390, 439]]) {
+    const pw = vw, ph = vw / 0.75, top = (hallH - ph) * 0.66;
+    const target = (s: { x: number; b: number; h: number }): Box => {
+      const hpx = (s.h / 100) * ph, wpx = hpx / 2, cx = (s.x / 100) * pw, foot = top + ph * (1 - s.b / 100);
+      const w = Math.max(44, 0.46 * wpx), h = 0.88 * hpx;
+      return { l: cx - w / 2, r: cx + w / 2, t: foot - h, b: foot };
+    };
+    const slide: Box = { l: (sl / 100) * pw, r: ((sl + sw) / 100) * pw, t: top + (st / 100) * ph, b: top + ((st + sh) / 100) * ph };
+    const all = [...v2Mod.HALL_SPOTS.tall[3], v2Mod.MONSTER_SPOT.tall].map(target);
+    all.forEach((a, i) => {
+      assert.ok(a.r - a.l >= 44 && a.b - a.t >= 44, `${vw}: target ${i} at least 44 px`);
+      assert.ok(gap(a, slide) > 0, `${vw}: target ${i} on the slide's (${gap(a, slide).toFixed(1)})`);
+      assert.ok(a.b <= hallH && a.t >= 0, `${vw}: target ${i} inside the hall`);
+      all.slice(i + 1).forEach((b, j) => assert.ok(gap(a, b) >= 8, `${vw}: targets ${i}/${i + 1 + j} only ${gap(a, b).toFixed(1)} px apart`));
+    });
+    // the slide's own target stays a fair tap too
+    assert.ok(slide.r - slide.l >= 100 && slide.b - slide.t >= 80, `${vw}: the slide's target`);
+  }
+});
+
+test("A SUBTLE SWAY, NEVER A SPIN (the owner: \"360 Spin is also killing me on the avatars, do subtle sway left and right\")", () => {
+  // the hall's figures (and only the hall's: look="water") sway — the front frame and a few either side, ±SWAY_DEG
+  assert.ok(v2Mod.SWAY_DEG > 0 && v2Mod.SWAY_DEG <= 15 && v2Mod.SWAY_MS >= 3000 && v2Mod.SWAY_MS <= 4000);
+  assert.equal(count(v2src, "calm={calm} sway look=\"water\""), 2, "the cast and the monster");
+  assert.equal(count(v2src, 'look="water"'), count(v2src, 'sway look="water"'), "every figure in the water sways");
+  assert.ok(v2src.includes("if (sway) { order.push(wrap(start)); for (let d = 1; d <= reach; d++) order.push(wrap(start + d), wrap(start - d)); }"), "only the frames near the front are fetched");
+  assert.ok(v2src.includes("pos = start + (reach + 0.49) * Math.sin(((now + wait) / SWAY_MS) * Math.PI * 2);"), "rocking about the front, each at its own phase");
+  // still under less motion or a held photograph (the turn's own rule: calm stops it), and a flat one sways in CSS only
+  // when motion is welcome; the cast file and the old stage still turn as they did
+  assert.ok(v2src.includes("if (calm || asleep || !onScreen || typeof window === \"undefined\") return;"));
+  assert.ok(v2css.includes("@media(prefers-reduced-motion:no-preference){") && v2css.includes("animation:hvSway 3.6s ease-in-out calc(var(--i,0) * -1.3s) infinite;"));
+  assert.ok(!/look="(?:file|stage)"[^>]*sway|sway[^>]*look="(?:file|stage)"/.test(v2src));
 });
