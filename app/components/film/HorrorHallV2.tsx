@@ -251,7 +251,7 @@ export function CastStage({ items, calm, active = null, monsterHint, onOpen, t }
               <span className="hv-slide-frame" aria-hidden="true">
                 <i className="hv-pad" />
                 {/* anybody with a kit TURNS on its frames, full-body; somebody with none is their portrait as a bust on a base */}
-                {kit ? <Turntable spin={kit} name="" start={0} wait={(i % 3) * 1700} calm={calm} front={active === it.slot} look="stage" />
+                {kit ? <Turntable spin={kit} name="" start={0} wait={(i % 3) * 1700} calm={calm} front={active === it.slot} sway look="stage" />
                   : pic ? <span className="hv-bust"><img className="hv-bust-pic" src={pic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span>
                   : it.kind === "monster" ? <i className="hv-stage-eyes"><b /><b /></i>
                   : it.kind === "add" ? <i className="hv-stage-add">+</i>
@@ -385,11 +385,17 @@ const ADD_FIG = (
     <path d="M50 42C38 42 31 48 30 58L26 112C25 118 29 121 33 120L36 120L38 196L62 196L64 120L67 120C71 121 75 118 74 112L70 58C69 48 62 42 50 42Z" />
   </svg>
 );
-/** WHERE "View More Horror ›" STANDS (the owner, 2026-12-10, two ideas — his to choose): "door" — over the far
- *  doorway's open space, centred in its column (the slide keeps its own tap); "top" — top right, where the old
- *  "Make a film | More in Horror" switch stood. */
-export type PillAt = "door" | "top";
-export const PILL_AT: PillAt = "door";
+/** "READY-MADE IDEAS" AND ITS ARROW (the owner, 2026-12-10, picked from his two: the pill at the top, a little inboard
+ *  — and a horror-style arrow): a hand-scratched arrow in the monster's red — a jagged shaft that drips once, a
+ *  clawed head; it reads as "go" at 16–20 px. Inline, our colour, no font, no emoji. */
+export const SCRATCH_ARROW = (
+  <svg className="hv-sh-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+    <path d="M2.4 12.6 6.4 11.1 9.6 12.7 13 11.3 19.2 12" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M7.9 12.2c.1 1.4.5 2.4.2 3.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    <path d="M8.1 16.6c.7.9.7 1.9 0 2.3-.7-.4-.7-1.4 0-2.3z" fill="currentColor" />
+    <path d="M13.2 5.2 21.2 12 13.4 18.8" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="miter" />
+  </svg>
+);
 /** the cast bar's little icon: two people */
 const CAST_ICON = (
   <svg className="hv-cast-ico" viewBox="0 0 24 24" aria-hidden="true">
@@ -884,14 +890,14 @@ export function SlideHall({ calm, items, onOpen, onCast, monsterFace, monsterRea
       </div>
     </div>, document.body) : null;
   // THE WAY INTO THE MENU, saying what it holds (the owner, 2026-12-10: "View More Horror… isn't very explanatory"):
-  // "Ready-made ideas", and under it, small, "Ride the slide ›" — a real button (Enter, Space)
+  // "Ready-made ideas" and the scratched arrow — a real button (Enter, Space), at the top, a little inboard
   const pill = (
     <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t("Ready-made horror ideas — ride the slide")} onClick={go}>
-      <span className="hv-sh-go-t" aria-hidden="true">{t("Ready-made ideas")}</span><small aria-hidden="true">{t("Ride the slide")} ›</small>
+      <span className="hv-sh-go-t" aria-hidden="true">{t("Ready-made ideas")}</span>{SCRATCH_ARROW}
     </button>
   );
   return (
-    <div ref={box} className={`hv-sh is-pill-${PILL_AT}${ride !== "off" ? " is-riding" : ""}`}>
+    <div ref={box} className={`hv-sh${ride !== "off" ? " is-riding" : ""}`}>
       <div ref={plate} className="hv-sh-plate">
         <picture>
           <source media={SLIDE_TALL_MEDIA} srcSet={SLIDE.hallTall} />
@@ -902,9 +908,8 @@ export function SlideHall({ calm, items, onOpen, onCast, monsterFace, monsterRea
         {/* THE SLIDE RIDES TOO — its hole and upper chute take a tap (the pill says it in words; the slide is a second
             way in, for the eye and the finger, not a second stop for the keyboard) */}
         <button type="button" className="hv-sh-slide" tabIndex={-1} aria-hidden="true" onClick={go} />
-        {PILL_AT === "door" ? pill : null}
       </div>
-      {PILL_AT === "top" ? pill : null}
+      {pill}
       {/* (no "Your horror films" button in the hall — the owner, 2026-12-10: "doesn't need a tab button"; they are at the
           page's foot, and in the Archive) */}
       {rideBox}
@@ -1239,6 +1244,34 @@ export const HALL_V2_CSS = `
 
 /* 7 · THE STAGE (a phone only — see 8): hidden on a wide screen, where the hall is the stage */
 .fh.is-v2 .hv-stage{display:none;}
+/* THE CAST PICKER — the Music Video's own (CastFaceRow, FilmRooms.tsx), on the house's dark sheet: every face on the
+   screen at once, four across (five on a wide screen), "We cast it for you", Create and Upload first; the chosen one
+   ringed and ticked; Create's describe-and-make under the grid. Only the grid scrolls. */
+.fh.is-v2 .hv-pick{display:flex;flex-direction:column;min-height:0;}
+.fh.is-v2 .hv-pick .mm-artistpick.cfr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:8px;min-height:0;margin:0;padding:3px 2px 6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:none;scrollbar-width:thin;}
+@media(min-width:601px){.fh.is-v2 .hv-pick .mm-artistpick.cfr-grid{grid-template-columns:repeat(5,minmax(0,1fr));max-height:min(46vh,420px);}}
+.fh.is-v2 .hv-pick .fs-rface{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;flex:none;min-width:0;min-height:44px;margin:0;padding:4px 4px 6px;border:0;border-radius:10px;cursor:pointer;font:inherit;text-align:center;color:var(--hv-ink);background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--hv-line);transition:box-shadow .14s ease-out,background .14s ease-out;}
+@media(hover:hover){.fh.is-v2 .hv-pick .fs-rface:hover{box-shadow:inset 0 0 0 1px var(--hv-acc-d);}}
+.fh.is-v2 .hv-pick .fs-rface:focus-visible{outline:2px solid var(--hv-acc);outline-offset:2px;}
+.fh.is-v2 .hv-pick .fs-rface>*{flex-shrink:0;}
+.fh.is-v2 .hv-pick .fs-rface-img{display:block;width:100%;aspect-ratio:1;border-radius:8px;background:#0c1712 50% 0%/cover no-repeat;}
+.fh.is-v2 .hv-pick .mm-autoface-img,.fh.is-v2 .hv-pick .mm-newface-img{display:grid;place-items:center;color:var(--hv-acc);background:rgba(63,224,140,.08);}
+.fh.is-v2 .hv-pick .mm-newface{box-shadow:none;outline:1.5px dashed rgba(63,224,140,.6);outline-offset:-1.5px;}
+.fh.is-v2 .hv-pick .mm-newface .fs-rface-name{color:var(--hv-acc);}
+.fh.is-v2 .hv-pick .fs-rface-name{display:block;max-width:100%;font-size:11px;font-weight:700;line-height:1.2;color:var(--hv-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fh.is-v2 .hv-pick .cfr-note{display:block;max-width:100%;margin-top:-2px;font-size:9.5px;line-height:1.2;color:var(--hv-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fh.is-v2 .hv-pick .fs-rface-chk{display:none;}
+.fh.is-v2 .hv-pick .fs-rface.on{background:rgba(63,224,140,.1);box-shadow:0 0 0 2px var(--hv-acc);}
+.fh.is-v2 .hv-pick .fs-rface.on:not(.mm-newface)::after{content:"✓";position:absolute;top:-5px;right:-5px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:800;line-height:1;color:#04110a;background:var(--hv-acc);box-shadow:0 0 0 2px #050a07;}
+.fh.is-v2 .hv-pick .mm-propmaker{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;}
+.fh.is-v2 .hv-pick .mm-propmaker input{flex:1 1 180px;min-width:0;min-height:44px;padding:0 12px;border:0;border-radius:10px;font:inherit;font-size:14px;color:var(--hv-ink);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--hv-line);}
+.fh.is-v2 .hv-pick .mm-propmaker input:focus{outline:0;box-shadow:inset 0 0 0 1.5px var(--hv-acc);}
+.fh.is-v2 .hv-pick .mm-propmaker>button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:0;border-radius:10px;font:inherit;font-size:13px;font-weight:800;color:#04110a;background:var(--hv-acc);cursor:pointer;}
+.fh.is-v2 .hv-pick .mm-propmaker>button:disabled{opacity:.5;cursor:default;}
+.fh.is-v2 .hv-pick .mm-propmaker>button svg{width:14px;height:14px;}
+.fh.is-v2 .hv-pick .fs-err{margin:6px 0 0;font-size:12px;color:#ff9a90;}
+.fh.is-v2 .hv-pick-spin{display:block;width:18px;height:18px;border-radius:50%;border:2px solid rgba(63,224,140,.3);border-top-color:var(--hv-acc);animation:hvSpin .8s linear infinite;}
+@keyframes hvSpin{to{rotate:360deg;}}
 /* THEIR HORROR FILMS, at the page's foot — the Creator's "Your creations" shelf, in the house's dark: a strip of small
    covers (112 × 150; a phone 96 × 128), each one's kind on it and its title under it; "See all in Archive ›" */
 .fh.is-v2 .hv-films{margin-top:22px;padding-bottom:8px;}
@@ -1447,14 +1480,12 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-hc-name.is-mon{color:#ffe2dc;background:rgba(46,8,8,.72);box-shadow:inset 0 0 0 1px rgba(255,120,110,.3);}
 /* THE SLIDE — its hole and upper chute take a tap too (it rides, as the pill does) */
 .fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:63%;top:12%;width:27%;height:33%;padding:0;border-radius:18px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-/* "READY-MADE IDEAS / Ride the slide ›" — the way in, a white pill of two lines: A, over the far doorway's open space,
-   centred in its column (the wide room's doorway 42.5–52.5% across, 31–56% down); B, top right, where the old switch
-   stood */
-.fh.is-v2 .hv-sh-go{position:absolute;z-index:6;left:47.5%;top:38%;translate:-50% -50%;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:46px;padding:5px 18px 6px;border-radius:99px;white-space:nowrap;line-height:1.1;color:#0d2452;background:#fff;box-shadow:0 0 0 1px rgba(13,36,82,.1),0 8px 22px rgba(6,18,46,.38);transition:scale .16s var(--hv-ease),background .14s ease-out,box-shadow .14s ease-out,opacity .18s ease-out;}
+/* "READY-MADE IDEAS" + THE SCRATCHED ARROW — the way in, a white pill at the top of the hall (the owner's pick, B),
+   a little inboard: its middle about two-thirds across, over the upper-right quadrant — clear of "‹ Movies", and above
+   the slide's hole (which rides too) */
+.fh.is-v2 .hv-sh-go{position:absolute;z-index:8;left:63%;top:14px;translate:-50% 0;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px 0 18px;border-radius:99px;white-space:nowrap;line-height:1;color:#0d2452;background:#fff;box-shadow:0 0 0 1px rgba(13,36,82,.1),0 8px 22px rgba(6,18,46,.38);transition:scale .16s var(--hv-ease),background .14s ease-out,box-shadow .14s ease-out,opacity .18s ease-out;}
 .fh.is-v2 .hv-sh-go-t{font-size:14px;font-weight:800;letter-spacing:.01em;}
-.fh.is-v2 .hv-sh-go small{font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#0C7A46;}
-.fh.is-v2 .hv-sh.is-pill-top .hv-sh-go{left:auto;right:12px;top:14px;translate:none;z-index:8;}
-.fh.is-v2 .fh-hall:has(.hv-sh.is-pill-top) .hv-osd{top:70px;}
+.fh.is-v2 .hv-sh-arrow{flex:none;width:20px;height:20px;color:#c8281e;}
 /* (alive: a slow ring breathes out of the pill now and then — the slide is waiting) */
 .fh.is-v2 .hv-sh-go::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.75);opacity:0;animation:hvCall 4.8s ease-out 1.6s infinite;pointer-events:none;}
 @media(hover:hover){.fh.is-v2 .hv-sh-go:hover,.fh.is-v2 .hv-sh:has(.hv-sh-slide:hover) .hv-sh-go{scale:1.05;box-shadow:0 0 0 1px rgba(13,36,82,.1),0 12px 28px rgba(6,18,46,.45);}}
@@ -1510,7 +1541,6 @@ export const HALL_V2_CSS = `
 @media(max-width:1023px),(max-aspect-ratio:16/10){
   .fh.is-v2 .hv-sh-plate{--ar:.75;--ax:.5;--ay:.66;}
   .fh.is-v2 .hv-sh-slide{left:58%;top:25%;width:36%;height:17%;}
-  .fh.is-v2 .hv-sh-go{left:47.4%;top:34%;}
   .fh.is-v2 .hv-cast-bar{left:12px;translate:none;top:calc(100% - var(--tb) + 38px);}
   .fh.is-v2 .hv-hc-name{left:var(--tx);top:calc(100% - var(--tb) + 6px);}
   .fh.is-v2 .hv-hc{left:var(--tx);bottom:var(--tb);height:var(--th);}
@@ -1519,12 +1549,10 @@ export const HALL_V2_CSS = `
    off the cast and the slide) */
 @media(max-width:600px){
   /* (the pill a size smaller on a phone — still 44 px to the finger) */
-  .fh.is-v2 .hv-sh-go{min-height:44px;padding:4px 15px 5px;}
+  .fh.is-v2 .hv-sh-go{gap:6px;padding:0 11px 0 15px;}
   .fh.is-v2 .hv-sh-go-t{font-size:13px;}
-  .fh.is-v2 .hv-sh-go small{font-size:10px;}
   /* (the films' pill: top right, where the old switch stood — or, with "View More Horror" there, under the way back) */
   .fh.is-v2 .hv-sh-films{min-height:36px;padding:0 11px 0 12px;font-size:11.5px;}
-  .fh.is-v2 .hv-sh.is-pill-door .hv-sh-films{left:auto;right:12px;top:14px;}
   .fh.is-v2 .hv-sh-films small{display:none;}
 }
 

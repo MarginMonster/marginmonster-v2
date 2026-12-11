@@ -66,7 +66,7 @@ const v2Mod = loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/
 const say = (s: string, p?: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(p?.[k] ?? `{${k}}`));
 const nothing = () => {};
 /** the way into the menu, as drawn: it says what it holds (the owner, 2026-12-10: "isn't very explanatory") */
-const GO_PILL = '<button type="button" class="hv-sh-go" aria-haspopup="dialog" aria-label="Ready-made horror ideas — ride the slide"><span class="hv-sh-go-t" aria-hidden="true">Ready-made ideas</span><small aria-hidden="true">Ride the slide ›</small></button>';
+const GO_PILL = '<button type="button" class="hv-sh-go" aria-haspopup="dialog" aria-label="Ready-made horror ideas — ride the slide"><span class="hv-sh-go-t" aria-hidden="true">Ready-made ideas</span><svg class="hv-sh-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">';
 const kit = (id: string) => ({ id, name: id.toUpperCase(), img: `/avatars/${id}_0.jpg`, spin: { base: `/kits/${id}/`, q: "?v=1", n: 60, w: 330, h: 900, dir: -1 } });
 // (a MEMBER's own character with a kit of their own — under /renders/, never /kits/: it never turns here)
 const own = (id: string) => ({ id, name: `TEST ${id.toUpperCase()}`, img: `/renders/${id}.jpg`, spin: { base: `/renders/kit${id}-`, q: "?v=7", n: 60, w: 330, h: 900, dir: 1 } });
@@ -133,7 +133,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(on.includes(`<style>${v2Mod.HALL_V2_CSS}</style>`) || on.includes("<style>") && on.includes(".fh.is-v2{overflow-x:clip;}"), "its own sheet");
   // THE ROOM'S PICTURE: the phone's crop on a phone (the same words as the sheet's), the wide room otherwise — and the old
   // hall's photograph, its loop, its doors and its plate are not drawn at all
-  assert.ok(on.includes('<div class="hv-sh is-pill-door"><div class="hv-sh-plate"><picture><source media="(max-width: 1023px), (max-aspect-ratio: 16/10)" srcSet="/film-rooms/horror-slide-hall-tall.jpg"/><img class="hv-sh-pic" src="/film-rooms/horror-slide-hall.jpg"'));
+  assert.ok(on.includes('<div class="hv-sh"><div class="hv-sh-plate"><picture><source media="(max-width: 1023px), (max-aspect-ratio: 16/10)" srcSet="/film-rooms/horror-slide-hall-tall.jpg"/><img class="hv-sh-pic" src="/film-rooms/horror-slide-hall.jpg"'));
   assert.ok(v2Mod.HALL_V2_CSS.includes("@media(max-width:1023px),(max-aspect-ratio:16/10){\n  .fh.is-v2 .hv-sh-plate{--ar:.75;"), "the sheet's tall room: the same media as the picture's");
   const drawn = on.replace(/<style>[\s\S]*?<\/style>/g, "");
   for (const old of ['class="fh-view"', "horror-hall.jpg", "horror-hall.mp4", "fh-d-ff", "fh-d-mon", "fh-d-films", 'class="fh-fig'] as const) assert.ok(!drawn.includes(old), `no ${old} in the slide room`);
@@ -554,17 +554,15 @@ const tripSrc = v2src.slice(v2src.indexOf("export function SlideTrip("), v2src.i
 
 test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 44 px, keyboard-reachable; nothing covers it; the switch stays as the fallback", () => {
   const on = draw({ v2: v2Mod.HALL_V2 });
-  // "VIEW MORE HORROR ›" (the owner, 2026-12-10: "can now utilize the open area where the back door is for the button
-  // instead of covering the slide"): its own button, over the far doorway (A) — or top right, where the switch was (B);
-  // ONE constant says which, and nothing else switches it
-  assert.equal(v2Mod.PILL_AT, "door");
-  assert.ok(on.includes('<div class="hv-sh is-pill-door">'));
-  assert.ok(on.includes(GO_PILL));
-  assert.ok(slideSrc.includes('{PILL_AT === "door" ? pill : null}') && slideSrc.includes('{PILL_AT === "top" ? pill : null}'));
-  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-go{position:absolute;z-index:6;left:47.5%;top:38%;translate:-50% -50%;") && v2css.includes(".fh.is-v2 .hv-sh-go{left:47.4%;top:34%;}"), "centred in the doorway's column");
-  assert.ok(v2css.includes(".fh.is-v2 .hv-sh.is-pill-top .hv-sh-go{left:auto;right:12px;top:14px;translate:none;z-index:8;}"));
+  // "READY-MADE IDEAS" + THE SCRATCHED ARROW (the owner picked B, 2026-12-10: the top, "further left", one line, a horror
+  // arrow): its own button at the top of the hall, its middle ~two-thirds across — no doorway variant, no switch
+  assert.ok(!/PILL_AT|is-pill-/.test(v2src));
+  assert.ok(on.includes(GO_PILL) && on.includes('<path d="M13.2 5.2 21.2 12 13.4 18.8"'), "one line and its arrow — no second line");
+  assert.ok(!v2src.includes("Ride the slide") && !dict.includes('"Ride the slide"'));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-go{position:absolute;z-index:8;left:63%;top:14px;translate:-50% 0;"), "inboard, over the upper-right quadrant");
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-arrow{flex:none;width:20px;height:20px;color:#c8281e;}"), "in the monster's red");
   // a <button> (focusable, Enter and Space), at least 44 px tall, a visible ring for the keyboard
-  assert.ok(v2css.includes("min-height:46px;padding:5px 18px 6px;border-radius:99px;"));
+  assert.ok(v2css.includes("min-height:44px;padding:0 13px 0 18px;border-radius:99px;"));
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh-go:focus-visible{outline:3px solid #fff;outline-offset:3px;}"));
   // THE SLIDE RIDES TOO: its hole and upper chute take a tap (the wide room's 63–90% across, 12–45% down; the phone's
   // 58–94%, 25–42%) — a second way in for the finger, not a second stop for the keyboard
@@ -869,9 +867,10 @@ test("A SUBTLE SWAY, NEVER A SPIN (the owner: \"360 Spin is also killing me on t
   // when motion is welcome; the cast file and the old stage still turn as they did
   assert.ok(v2src.includes("if (calm || asleep || !onScreen || typeof window === \"undefined\") return;"));
   assert.ok(v2css.includes("@media(prefers-reduced-motion:no-preference){") && v2css.includes("animation:hvSway 3.6s ease-in-out calc(var(--i,0) * -1.3s) infinite;"));
-  // …and the cast FILE that a tap on one of them opens sways too (the same avatars); the phone's old stage still turns
+  // …and the cast FILE that a tap on one of them opens sways too (the same avatars)
   assert.ok(v2src.includes('<Turntable spin={face.spin} name="" start={0} calm={calm} sway look="file" />'));
-  assert.ok(!/look="stage"[^>]*sway|sway[^>]*look="stage"/.test(v2src));
+  // …and step 03's cast row (the phone's stage, this house only) sways too — the owner hates the spin
+  assert.ok(v2src.includes('calm={calm} front={active === it.slot} sway look="stage" />'));
 });
 
 /* ---- 2026-12-10, the owner on his iPhone, of the live f0682f17 ---- */
@@ -957,5 +956,36 @@ test("THEIR HORROR FILMS AT THE PAGE'S FOOT (\"doesn't need a tab button… simi
   assert.ok(v2css.includes(".fh.is-v2 .hv-films-thumb{position:relative;display:block;width:112px;height:150px;"));
   // the pill and the menu say what they hold
   assert.ok(on.includes(GO_PILL));
-  for (const w of ["See all in Archive", "Ready-made ideas", "Ride the slide", "Ready-made horror ideas", "Ready-made horror ideas — ride the slide", "Tap one to start your film."]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+  for (const w of ["See all in Archive", "Ready-made ideas", "Ready-made horror ideas", "Ready-made horror ideas — ride the slide", "Tap one to start your film."]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+});
+
+test("THE MUSIC VIDEO'S CAST PICKER IN THE HALL (\"the cast picker from music video that has the create option also\"): one component, both pages", () => {
+  // ONE component (FilmRooms.tsx → CastFaceRow): the Music Video's star picker draws with it…
+  const rooms = read("app", "components", "film", "FilmRooms.tsx");
+  assert.ok(rooms.includes("export function CastFaceRow("));
+  assert.ok(ui.includes("<CastFaceRow t={t} icons={castIcons} hint={peekHint}") && ui.includes("create={artistCreate} upload={{ busy: artistPhotoBusy, onFile: uploadArtistPhoto }}"));
+  // …and so does the house's picker for a person's place (the monster keeps its own tray)
+  assert.ok(view.includes('{v2 && typeof tray.slot === "number" ? v2Pick(casting, tray.slot) : <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />}'));
+  assert.ok(view.includes('<CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}') && view.includes("create={c.maker?.create} upload={c.maker?.upload}"));
+  // the same taps as ever: a face → onStar(place, id); "We cast it for you" / "Leave it empty" → onStar(place, null)
+  assert.ok(view.includes("onPick={(f) => c.onStar(slot, f.key)} />") && view.includes("onPick: () => c.onStar(slot, null) }}"));
+  // every way in opens it: a figure (straight to "Swap Isla" — no cast file between), the bar, "+ Add cast", the row
+  assert.ok(view.includes('const openItem = (it: StageItem) => openTray(it.slot, phone ? "studio" : "hall");'));
+  assert.ok(view.includes('onCast={(slot) => openTray(slot, phone ? "studio" : "hall")}'));
+  // Create and Upload: the page's own (web.film.tsx) — made free, then kept through the character dialog (CharacterForge)
+  assert.ok(ui.includes("maker: castMaker,") && ui.includes('castMakerFetcher.submit({ intent: "makeArtist", artistDesc: desc }, { method: "post" });'));
+  assert.ok(ui.includes("setKeepRef.current = (s) => setKeep({ img: s.img, name: s.name, look: s.look, ...keepGuess(s.look) });"));
+  // drawn: Auto, Create, Upload, then the faces — four across on the phone's sheet, the chosen one ticked
+  const say2 = (s: string) => s;
+  const ic = { auto: "A", create: "C", upload: "U", check: "✓", spin: "…" };
+  const row = renderToStaticMarkup(React.createElement((roomsMod as { CastFaceRow: unknown }).CastFaceRow, {
+    layout: "grid", t: say2, icons: ic, onPick: nothing,
+    auto: { label: "We cast it for you", title: "We cast it for you", on: false, onPick: nothing },
+    create: { open: true, onToggle: nothing, desc: "TEST a tall man", onDesc: nothing, onMake: nothing, busy: false, placeholder: "e.g.", makeLabel: "Make it — free" },
+    upload: { busy: false, onFile: nothing },
+    faces: [{ key: "isla", img: "/avatars/isla_0.jpg", name: "Isla", on: true }, { key: "cole", img: "/avatars/cole_0.jpg", name: "Cole", on: false, note: "in the film" }],
+  }));
+  assert.ok(row.includes('<div class="mm-artistpick cfr-grid">'));
+  for (const w of [">We cast it for you<", ">Create<", ">Upload<", ">Isla<", ">Cole<", '<small class="cfr-note">in the film</small>', 'aria-pressed="true"', '<div class="mm-propmaker">', ">Make it — free<"]) assert.ok(row.includes(w), w);
+  assert.ok(v2css.includes(".fh.is-v2 .hv-pick .mm-artistpick.cfr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));"));
 });

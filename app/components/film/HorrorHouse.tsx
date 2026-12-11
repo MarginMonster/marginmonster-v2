@@ -62,7 +62,7 @@ import type { FilmRoom as Room, RoomFilm } from "../../lib/film-rooms";
 import type { GenreScene, SpecialItem } from "../../lib/film-houses";
 import { HALL_LIT, HOUSE_HEADS, HOUSE_SETS, MONSTER_BEAT_MS, REVOLVE_MS, monsterAt } from "../../lib/film-rooms";
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
-import { RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomShape } from "./FilmRooms";
+import { CastFaceRow, RoomCastTray, type RoomCasting, type RoomFace, type RoomPickFace, type RoomSampleClip, type RoomShape } from "./FilmRooms";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
 import { nearestLoaded } from "../../lib/spin-frames";
 import { lengthEnergy } from "../../lib/length-energy";
@@ -261,6 +261,10 @@ const IT = (
 );
 const SWAP = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" d="M13.5 6.5A5.6 5.6 0 0 0 3 5.5M2.5 9.5A5.6 5.6 0 0 0 13 10.5M13.5 2.5v4h-4M2.5 13.5v-4h4" /></svg>;
 const PLUS = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" d="M8 3v10M3 8h10" /></svg>;
+/** (v2's cast picker draws in the house's own hand: a wand for "we cast" and "Create", a camera for "Upload") */
+const WAND = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" d="M4 20 15 9m2-5v3m-1.5-1.5h3M20 10v2m-1-1h2M10 3v2M9 4h2" /></svg>;
+const CAMERA = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" d="M4 8h3l1.6-2h6.8L17 8h3v11H4z" /><circle cx="12" cy="13.5" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.9" /></svg>;
+const PICK_ICONS = { auto: WAND, create: WAND, upload: CAMERA, check: null, spin: <span className="hv-pick-spin" /> };
 const PLAY = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.5 1.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z" /></svg>;
 const SPARK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0l1.7 5.1a1.9 1.9 0 0 0 1.2 1.2L16 8l-5.1 1.7a1.9 1.9 0 0 0-1.2 1.2L8 16l-1.7-5.1a1.9 1.9 0 0 0-1.2-1.2L0 8l5.1-1.7a1.9 1.9 0 0 0 1.2-1.2z" /></svg>;
 const CHECK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="M3 8.5l3.2 3.2L13 4.8" /></svg>;
@@ -654,9 +658,30 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     <div className={`fr is-dark fh-tray${from === "hall" ? " fh-drawer" : ""}`}>
       {/* (v2: the picker says what it is, and how many are in — the owner, 2026-12-10: "blown out and too big for mobile") */}
       {v2 && tray.slot !== "monster" ? <p className="hv-tray-top"><b>{t("Pick your cast")}</b><small>{t("{n} of {m} picked", { n: (casting.stars || []).slice(0, 3).filter(Boolean).length, m: 3 })}</small></p> : null}
-      <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />
+      {/* (v2: a person's place is picked with THE Music Video's cast picker — CastFaceRow, its Create and Upload too;
+          the monster keeps its own tray) */}
+      {v2 && typeof tray.slot === "number" ? v2Pick(casting, tray.slot) : <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />}
     </div>
   ) : null);
+  /** v2: one place's picker — who is swapped (or that it is a new place), Done, then every face four across: "We cast
+   *  it for you" / "Leave it empty", Create, Upload, the roster (somebody in another place says so); the same taps as
+   *  the tray's (`onStar`: a face again steps out; a tap that would start the script over waits for its second) */
+  const v2Pick = (c: RoomCasting, slot: number) => {
+    const inSlot = slot < c.stars.length ? c.stars[slot] : null;
+    const extra = typeof c.lit === "number" && slot >= c.lit;
+    const autoWord = extra ? t("Leave it empty") : t("We cast it for you");
+    return (
+      <div className="fr-tray hv-pick" role="group" aria-label={t("Who's in it")}>
+        <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : extra ? t("Add someone") : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
+          auto={{ label: autoWord, title: autoWord, on: !inSlot, onPick: () => c.onStar(slot, null) }}
+          create={c.maker?.create} upload={c.maker?.upload}
+          faces={c.roster.map((f) => { const where = c.stars.findIndex((s) => s?.id === f.id); return { key: f.id, img: f.img, name: f.name, on: where === slot, note: where >= 0 && where !== slot ? t("in the film") : undefined }; })}
+          onPick={(f) => c.onStar(slot, f.key)} />
+        {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+      </div>
+    );
+  };
 
   // THE HALL'S PEOPLE: the page's cast as it stands (a slot each — the one in it, or a place we cast) — or, while the
   // builder is not yet this room's film, a look at the stock cast, as the plain room gave
@@ -726,7 +751,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   // THE SWITCH: "Make a film" (the studio) | "More in …" (the categories) — the left door's wing is the categories
   const toFilm = () => { setMoreCams(false); if (wing !== "studio") openWing("studio"); };
   const modeSwitch = v2 ? <v2.ModeSwitch more={wing === "ff"} label={v2.shelf.label} onFilm={toFilm} onMore={() => { setMoreCams(false); if (wing !== "ff") openWing("ff"); }} t={t} /> : null;
-  const openItem = (it: StageItem) => { if (it.kind === "star") openFile(it.slot as number); else openTray(it.slot, phone ? "studio" : "hall"); };
+  // (v2, 2026-12-10 — the owner: "the cast picker from music video": a tap on anyone opens THE picker at their place,
+  //  "Swap Isla" — one tap fewer than the cast file it opened before, whose only change was this same picker)
+  const openItem = (it: StageItem) => openTray(it.slot, phone ? "studio" : "hall");
   // (v2: the open cast file — in the hall on a wide screen; on a phone a sheet over the page, and its Change opens the
   //  studio's own tray, where the customer is, not the hall's above the screen)
   const fileFig = v2 && file !== null ? figures.find((x) => x.slot === file && !x.shade && !!x.face) : null;

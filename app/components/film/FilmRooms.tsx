@@ -31,7 +31,7 @@
  * phase one is drawn exactly as it was: what happens → how it's told → who's in it. */
 
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, MouseEvent } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import type { FilmRoom as Room } from "../../lib/film-rooms";
 // (the Length slider is the builder's own — the film kit's; the room hands it the builder's own props)
 import { LengthSlider, type LengthSliderProps } from "./LengthSlider";
@@ -67,7 +67,83 @@ export type RoomCasting = {
    *  makes has them in it. `coming`: who steps in at the next turn (their picture is fetched ahead). `revolving`: the
    *  pair changes, one a turn (`onTurn`, the hall's own clock); `onHold`: the customer has touched the cast — it stops. */
   auto?: { stand: ReadonlyArray<RoomPickFace | null>; coming?: RoomPickFace | null; revolving: boolean; onTurn: () => void; onHold: () => void } | null;
+  /** MAKING SOMEBODY NEW, from the picker (the Music Video's own "Create" and "Upload" — CastFaceRow): what the page
+   *  wires them to. Not given: the picker offers only who is there. */
+  maker?: CastMaker | null;
 };
+
+/** The picker's "Create" (describe somebody, the picture is made free) and "Upload" (a face of their own). */
+export type CastMaker = {
+  create?: { open: boolean; onToggle: () => void; desc: string; onDesc: (v: string) => void; onMake: () => void; busy: boolean; error?: string | null; placeholder: string; makeLabel: ReactNode } | null;
+  upload?: { busy: boolean; onFile: (file?: File | null) => void } | null;
+};
+/** one face in CastFaceRow: who, whether they are the one picked, a small line under the name; `extra` — the page's
+ *  own props on the tile (the Music Video's hold-for-their-card) */
+export type CastFace = { key: string; img: string; name: string; on: boolean; note?: string; extra?: Record<string, unknown> };
+
+/** THE CAST PICKER'S FACES — the Music Video's star picker, made one component (2026-12-10, the owner: "the cast picker
+ *  from music video that has the create option also"), used by the Music Video and by a house's hall alike: "Auto-cast"
+ *  (whoever the page casts), "Create" (describe somebody — free), "Upload" (a face), then the faces. `layout`: "strip" —
+ *  the Music Video's swipe row; "grid" — every face on the screen at once, four across (a phone's sheet). The icons are
+ *  the page's own (`icons`), so each page draws it in its own hand. */
+export function CastFaceRow({ faces, onPick, auto, create, upload, layout = "strip", className = "", hint = null, icons, t }: {
+  faces: ReadonlyArray<CastFace>;
+  onPick: (f: CastFace) => void;
+  auto?: { label: string; title: string; on: boolean; onPick: () => void } | null;
+  create?: CastMaker["create"];
+  upload?: CastMaker["upload"];
+  layout?: "strip" | "grid";
+  className?: string;
+  /** a line between the faces and the maker (the Music Video's "Hold a face to see their card.") */
+  hint?: ReactNode;
+  icons: { auto: ReactNode; create: ReactNode; upload: ReactNode; check: ReactNode; spin: ReactNode };
+  t: T;
+}) {
+  const file = useRef<HTMLInputElement | null>(null);
+  return (
+    <>
+      {upload ? <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden onChange={(e) => { upload.onFile(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} /> : null}
+      <div className={`mm-artistpick${layout === "grid" ? " cfr-grid" : ""}${className ? ` ${className}` : ""}`}>
+        {auto ? (
+          <button type="button" className={`fs-rface mm-autoface${auto.on ? " on" : ""}`} onClick={auto.onPick} title={auto.title}>
+            <span className="fs-rface-img mm-autoface-img" aria-hidden="true">{icons.auto}</span>
+            {auto.on && <span className="fs-rface-chk" aria-hidden="true">{icons.check}</span>}
+            <span className="fs-rface-name">{auto.label}</span>
+          </button>
+        ) : null}
+        {create ? (
+          <button type="button" className={`fs-rface mm-newface${create.open ? " on" : ""}`} onClick={create.onToggle} title={t("Create an avatar")}>
+            <span className="fs-rface-img mm-newface-img" aria-hidden="true">{icons.create}</span>
+            <span className="fs-rface-name">{t("Create")}</span>
+          </button>
+        ) : null}
+        {upload ? (
+          <button type="button" className="fs-rface mm-newface" onClick={() => file.current?.click()} title={t("Upload a face")}>
+            <span className="fs-rface-img mm-newface-img" aria-hidden="true">{upload.busy ? icons.spin : icons.upload}</span>
+            <span className="fs-rface-name">{upload.busy ? t("Adding…") : t("Upload")}</span>
+          </button>
+        ) : null}
+        {faces.map((f) => (
+          <button type="button" key={f.key} className={`fs-rface${f.on ? " on" : ""}`} title={f.name} aria-pressed={layout === "grid" ? f.on : undefined} onClick={() => onPick(f)} {...(f.extra || {})}>
+            <span className="fs-rface-img" style={{ backgroundImage: `url(${f.img})` }} />
+            {f.on && <span className="fs-rface-chk" aria-hidden="true">{icons.check}</span>}
+            <span className="fs-rface-name">{f.name}</span>
+            {f.note ? <small className="cfr-note">{f.note}</small> : null}
+          </button>
+        ))}
+      </div>
+      {hint}
+      {create?.open ? (
+        <div className="mm-propmaker">
+          <input value={create.desc} onChange={(e) => create.onDesc(e.target.value)} maxLength={120} placeholder={create.placeholder}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); create.onMake(); } }} />
+          <button type="button" onClick={create.onMake} disabled={!create.desc.trim() || create.busy}>{create.makeLabel}</button>
+        </div>
+      ) : null}
+      {create?.error ? <p className="fs-err">{create.error}</p> : null}
+    </>
+  );
+}
 /** PHASE ONE — three seconds of a telling: the clip, and its poster (lib/film-rooms.ts → roomSamples). */
 export type RoomSampleClip = { src: string; poster: string };
 /** PHASE ONE — the shape: the builder's own options, its own pick, and its own "tap again" (`armed`: the shape a first

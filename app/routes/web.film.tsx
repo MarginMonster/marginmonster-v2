@@ -73,7 +73,7 @@ import { CAUGHT_ON_CAM, genreWayOf, heroOfTile, homeRows, rowOfWay, tileOfWay, w
 // (2026-11-29) THE LOBBY AND THE ROOMS — the home's front layer: a door per room, and behind it the idea, how it is told,
 // a look at the cast, and Start — which opens the builder the tiles opened (film-rooms.ts; FILM_HUBS=off is the old rows)
 import { defaultOption, filmRooms, roomOf, roomOfWay, roomStart, roomStarters, roomStepOnly, type FilmRoom as Room } from "../lib/film-rooms";
-import { FILM_ROOMS_CSS, FilmLobby, FilmRoom, type RoomFace } from "../components/film/FilmRooms";
+import { CastFaceRow, FILM_ROOMS_CSS, FilmLobby, FilmRoom, type RoomFace } from "../components/film/FilmRooms";
 // (2026-11-29) PHASE ONE — a room that does half the builder's work (film-rooms.ts → PHASE1_ROOMS: Horror, the pilot):
 // the cast is picked in the room, each telling says what a second comes to, and a dark room's builder is dark
 import { builderLook, phaseHero, swapPick, tellingRate } from "../lib/film-rooms";
@@ -2677,7 +2677,6 @@ export default function FilmStudio() {
   const [artistMakerOpen, setArtistMakerOpen] = useState(false);
   const [artistDesc, setArtistDesc] = useState("");
   const [artistPhotoBusy, setArtistPhotoBusy] = useState(false);
-  const artistPhotoRef = useRef<HTMLInputElement | null>(null);
   const artistPendingRef = useRef(false);
   const makingArtist = artistMakerFetcher.state !== "idle";
   const makeAiArtist = () => {
@@ -2685,6 +2684,51 @@ export default function FilmStudio() {
     if (!desc || makingArtist) return;
     artistPendingRef.current = true;
     artistMakerFetcher.submit({ intent: "makeArtist", artistDesc: desc }, { method: "post" });
+  };
+  // (the cast picker's own hand — CastFaceRow: this page's icons, and the star's "Create")
+  const castIcons = { auto: <Ico n="wand" size={20} />, create: <Ico n="wand" size={18} />, upload: <Ico n="camera" size={18} />, check: <Ico n="check" size={11} />, spin: <span className="mm-ptile-spin" /> };
+  const artistCreate = { open: artistMakerOpen, onToggle: () => setArtistMakerOpen((v) => !v), desc: artistDesc, onDesc: setArtistDesc, onMake: makeAiArtist, busy: makingArtist,
+    placeholder: t("e.g. a young woman with curly red hair; a bearded man in a leather jacket"), makeLabel: makingArtist ? <>… {t("Making")}</> : <><Ico n="wand" size={13} /> {t("Make it — free")}</> };
+  /* THE HOUSE'S CAST PICKER MAKES SOMEBODY NEW TOO (2026-12-10, the owner: "the cast picker from music video that has the
+   * create option also"): the same "Create" (described, made free) and "Upload" — and, as a story's own character is
+   * kept, the face opens in the character dialog (CharacterForge, below) to be kept in their cast; once kept they are
+   * in the house's roster, to pick. Its own fetcher and words: the music video's star is never touched. */
+  const castMakerFetcher = useFetcher<{ img?: string; error?: string }>();
+  const [castMakerOpen, setCastMakerOpen] = useState(false);
+  const [makerDesc, setMakerDesc] = useState("");
+  const [castPhotoBusy, setCastPhotoBusy] = useState(false);
+  const castPendingRef = useRef(false);
+  const makingCast = castMakerFetcher.state !== "idle";
+  const makeCastFace = () => {
+    const desc = makerDesc.trim();
+    if (!desc || makingCast) return;
+    castPendingRef.current = true;
+    castMakerFetcher.submit({ intent: "makeArtist", artistDesc: desc }, { method: "post" });
+  };
+  const uploadCastPhoto = async (file?: File | null) => {
+    if (!file) return;
+    setCastPhotoBusy(true);
+    try {
+      const fd = new FormData(); fd.set("productPhoto", file);
+      const r = await fetch("/api/buddy-upload", { method: "POST", body: fd });
+      const j = await r.json();
+      if (j?.frameUrl) setKeepRef.current?.({ img: j.frameUrl, name: (file.name || "").replace(/\.[^.]+$/, "").slice(0, 24) || t("New character"), look: "" });
+      else alert(j?.error || "Couldn't add that photo.");
+    } catch { alert("Couldn't add that photo."); }
+    finally { setCastPhotoBusy(false); }
+  };
+  // (keep is declared further down — reached through a ref, so the order of the page's hooks is unchanged)
+  const setKeepRef = useRef<((s: { img: string; name: string; look: string }) => void) | null>(null);
+  useEffect(() => {
+    if (castMakerFetcher.state !== "idle" || !castPendingRef.current) return;
+    const img = castMakerFetcher.data?.img;
+    if (img) { castPendingRef.current = false; const name = makerDesc.trim().slice(0, 24) || t("New character"); setKeepRef.current?.({ img, name, look: makerDesc.trim() }); setMakerDesc(""); setCastMakerOpen(false); }
+    else if (castMakerFetcher.data?.error) { castPendingRef.current = false; }
+  }, [castMakerFetcher.state, castMakerFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const castMaker = {
+    create: { open: castMakerOpen, onToggle: () => setCastMakerOpen((v) => !v), desc: makerDesc, onDesc: setMakerDesc, onMake: makeCastFace, busy: makingCast, error: castMakerFetcher.data?.error || null,
+      placeholder: t("e.g. a young woman with curly red hair; a bearded man in a leather jacket"), makeLabel: makingCast ? <>… {t("Making")}</> : <><Ico n="wand" size={13} /> {t("Make it — free")}</> },
+    upload: { busy: castPhotoBusy, onFile: uploadCastPhoto },
   };
   const uploadArtistPhoto = async (file?: File | null) => {
     if (!file) return;
@@ -3628,6 +3672,8 @@ export default function FilmStudio() {
     armed: wipeArm.startsWith("cast:") ? wipeArm.slice(5) : null,
     onStar: roomStar,
     onMonster: roomMonster,
+    // (the house's picker makes somebody new too — the music video's Create and Upload; drawn by v2's hall only)
+    maker: castMaker,
     // (a house's hall: its two lit places, and who we cast into them while nobody is picked)
     ...(isHouse(room) ? { lit: HALL_LIT } : {}),
     ...(hallOn ? { auto: {
@@ -4183,6 +4229,8 @@ export default function FilmStudio() {
   // KEEP IN MY CAST: a character the story invented, opened in the character dialog (CharacterForge) with
   // the portrait the story drew — from the big view of that portrait.
   const [keep, setKeep] = useState<ForgeSeed | null>(null);
+  // (a face the house's picker made or was handed: into the same dialog, to be kept in their cast)
+  setKeepRef.current = (s) => setKeep({ img: s.img, name: s.name, look: s.look, ...keepGuess(s.look) });
   // THE CAST ID CARD in every picker where a face is chosen (the story's cast, the music video's star and
   // co-stars, a scene's "add to this scene", the acted film's roster): with a mouse it floats beside the
   // face pointed at, as in the Presenters section; with a finger, HOLD a face and it opens as a sheet
@@ -5919,47 +5967,13 @@ export default function FilmStudio() {
             <div className="mm-opts mm-opts-grid" style={{ order: 2 }}>
               <div className="mm-opts-h">{t("Who's the star?")}</div>
               <div className="mm-opts-sub">{t("Swipe to pick who stars — your avatars, or make a new one. That exact face performs every scene.")}</div>
-              <input ref={artistPhotoRef} type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden onChange={(e) => { uploadArtistPhoto(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
-              <div className="mm-artistpick">
-                <button type="button" className={`fs-rface mm-autoface${artistPick === "" ? " on" : ""}`} onClick={() => setArtistPick("")} title={t("Auto-cast")}>
-                  <span className="fs-rface-img mm-autoface-img" aria-hidden="true"><Ico n="wand" size={20} /></span>
-                  {artistPick === "" && <span className="fs-rface-chk" aria-hidden="true"><Ico n="check" size={11} /></span>}
-                  <span className="fs-rface-name">{t("Auto-cast")}</span>
-                </button>
-                <button type="button" className={`fs-rface mm-newface${artistMakerOpen ? " on" : ""}`} onClick={() => setArtistMakerOpen((v) => !v)} title={t("Create an avatar")}>
-                  <span className="fs-rface-img mm-newface-img" aria-hidden="true"><Ico n="wand" size={18} /></span>
-                  <span className="fs-rface-name">{t("Create")}</span>
-                </button>
-                <button type="button" className="fs-rface mm-newface" onClick={() => artistPhotoRef.current?.click()} title={t("Upload a face")}>
-                  <span className="fs-rface-img mm-newface-img" aria-hidden="true">{artistPhotoBusy ? <span className="mm-ptile-spin" /> : <Ico n="camera" size={18} />}</span>
-                  <span className="fs-rface-name">{artistPhotoBusy ? t("Adding…") : t("Upload")}</span>
-                </button>
-                {customArtists.map((ca, i) => (
-                  <button type="button" key={`ca${i}`} className={`fs-rface${artistPick === ca.img ? " on" : ""}`} title={ca.name} onClick={() => setArtistPick(ca.img)}>
-                    <span className="fs-rface-img" style={{ backgroundImage: `url(${ca.img})` }} />
-                    {artistPick === ca.img && <span className="fs-rface-chk" aria-hidden="true"><Ico n="check" size={11} /></span>}
-                    <span className="fs-rface-name">{ca.name}</span>
-                  </button>
-                ))}
-                {mvRoster.map((r) => (
-                  <button type="button" key={r.id} className={`fs-rface${artistPick === r.img ? " on" : ""}`} title={r.name} onClick={() => setArtistPick(r.img)}
-                    {...peekOn(`star:${r.id}`, r, artistPick === r.img, () => setArtistPick(r.img))}>
-                    <span className="fs-rface-img" style={{ backgroundImage: `url(${r.img})` }} />
-                    {artistPick === r.img && <span className="fs-rface-chk" aria-hidden="true"><Ico n="check" size={11} /></span>}
-                    <span className="fs-rface-name">{r.name}</span>
-                  </button>
-                ))}
-              </div>
-              {peekHint}
-              {artistMakerOpen && (
-                <div className="mm-propmaker">
-                  <input value={artistDesc} onChange={(e) => setArtistDesc(e.target.value)} maxLength={120} placeholder={t("e.g. a young woman with curly red hair; a bearded man in a leather jacket")}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); makeAiArtist(); } }} />
-                  <button type="button" onClick={makeAiArtist} disabled={!artistDesc.trim() || makingArtist}>
-                    {makingArtist ? <>… {t("Making")}</> : <><Ico n="wand" size={13} /> {t("Make it — free")}</>}
-                  </button>
-                </div>
-              )}
+              {/* (ONE cast picker — CastFaceRow, FilmRooms.tsx — this star picker and a house's hall alike) */}
+              <CastFaceRow t={t} icons={castIcons} hint={peekHint}
+                auto={{ label: t("Auto-cast"), title: t("Auto-cast"), on: artistPick === "", onPick: () => setArtistPick("") }}
+                create={artistCreate} upload={{ busy: artistPhotoBusy, onFile: uploadArtistPhoto }}
+                faces={[...customArtists.map((ca, i) => ({ key: `ca${i}`, img: ca.img, name: ca.name, on: artistPick === ca.img })),
+                  ...mvRoster.map((r) => ({ key: r.id, img: r.img, name: r.name, on: artistPick === r.img, extra: peekOn(`star:${r.id}`, r, artistPick === r.img, () => setArtistPick(r.img)) }))]}
+                onPick={(f) => setArtistPick(f.img)} />
               {artistMakerFetcher.data?.error && <p className="fs-err">{artistMakerFetcher.data.error}</p>}
               {artistPick && (
                 <div className="mm-gender">

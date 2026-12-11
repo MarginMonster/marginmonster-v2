@@ -171,19 +171,20 @@ test("ONE hook and ONE layer, wired into all four pickers — and a face's card 
   //  own row under them, the fifth picker below: tests/film-monster-slot.test.ts)
   const story = between(film, "{starRoster.map((r) => {\n                    const on = storyPick.includes(r.id);", '{wipeNote("cast:")}');
   const monster = between(film, "{monsterRoster.map((r) => {", '{wipeNote("cast:")}');
-  const star = between(film, "{mvRoster.map((r) => (\n                  <button type=\"button\" key={r.id}", "{artistMakerOpen && (");
+  // (2026-12-10: the star picker draws with the ONE cast picker — CastFaceRow, FilmRooms.tsx — its faces handed in)
+  const star = between(film, "<CastFaceRow t={t} icons={castIcons} hint={peekHint}", "onPick={(f) => setArtistPick(f.img)} />");
   const costar = between(film, '<div className="mm-artistpick mm-castpick">', "</div>\n              </div>\n            </div>\n          )}");
   const scene = between(film, '<div className="mm-sc-castpick">', '<div className="mm-cp-hint">{draftLead');
   const actor = between(film, '<div className="fs-roster" role="list" aria-label={t("Your presenters")}>', "</details>");
   assert.equal(count(story, "{...peekOn(`story:${r.id}`, r, on,"), 1);
-  assert.equal(count(star, "{...peekOn(`star:${r.id}`, r, artistPick === r.img,"), 1);
+  assert.equal(count(star, "extra: peekOn(`star:${r.id}`, r, artistPick === r.img,"), 1);
   assert.equal(count(costar, "{...peekOn(`co:${r.id}`, r, castExtra.some((m) => m.img === r.img),"), 1);
   assert.equal(count(scene, "{...peekOn(`scene:"), 3, "the star, a co-star, a face from the roster");
   assert.equal(count(scene, "faceOfImg("), 3, "a scene keeps faces by picture: who they are comes from the roster");
   assert.equal(count(actor, "{...peekOn(`actor${i}:${r.id}`, r, c.faceUrl === r.img,"), 1);
   // (the monster's row: its own key, so a monster's card and a star's never stand for each other)
   assert.equal(count(monster, "{...peekOn(`monster:${r.id}`, r, on,"), 1);
-  assert.equal(count(film, "{...peekOn("), 8);
+  assert.equal(count(film, "{...peekOn(") + count(film, "extra: peekOn("), 8, "(the star's goes in through CastFaceRow's `extra`)");
 
   // EVERY face's card picks what a tap on that face does — the same words, so they cannot drift apart
   let at = film.indexOf("{...peekOn(");
@@ -227,11 +228,13 @@ test("on a touch screen only: one quiet line of help, under the first picker of 
   assert.equal(count(film, 't("Hold a face to see their card.")'), 1);
   assert.ok(film.includes('const peekHint = <p className="fs-peek-hint">{t("Hold a face to see their card.")}</p>;'));
   // under the story's cast, the music video's star, and the FIRST actor's roster — nowhere else
+  // (the music video's star: the ONE cast picker draws it, between its faces and its maker — `hint`)
   assert.equal(count(film, "{peekHint}"), 2);
+  assert.equal(count(film, "hint={peekHint}"), 1);
   assert.equal(count(film, "{i === 0 && peekHint}"), 1);
   // (2026-11-25: under the story's stars — and, in a Horror film, under its monster's row, which follows them)
   assert.ok(film.includes("                  </div>\n                </>)}\n                {peekHint}\n                {wipeNote(\"cast:\")}"));
-  assert.ok(film.includes("              </div>\n              {peekHint}\n              {artistMakerOpen && ("));
+  assert.ok(film.includes("<CastFaceRow t={t} icons={castIcons} hint={peekHint}"));
   // hidden unless the device has no hover and a coarse pointer — a phone, a tablet
   assert.ok(film.includes(".fs-peek-hint{display:none;"));
   assert.ok(film.includes("@media(hover:none) and (pointer:coarse){.fs-peek-hint{display:block;}}"));
