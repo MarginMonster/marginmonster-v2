@@ -337,43 +337,52 @@ export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCam
  *  and the other three cast members on the left not bunched together" — "easy to tap each individually with good
  *  spacing"): everybody's feet on the same water line (`b`), everybody the same height (`h`); the cast evenly spaced
  *  in the LEFT zone (fewer of them: centred in it), the monster alone on the RIGHT, by the slide's lower end. */
-export const HALL_LINE = { wide: { b: 14, h: 42 }, tall: { b: 33, h: 30 } } as const;
+export const HALL_LINE = { wide: { b: 6, h: 42 }, tall: { b: 18, h: 30 } } as const;
 /** the left zone's cast centres (percent across the picture), for 1, 2 and 3 of them (wide: the picture stands on its
  *  RIGHT edge — the painted arrow is at it — so the left zone starts ~38% across) */
 export const CAST_XS: Readonly<Record<"wide" | "tall", Readonly<Record<number, ReadonlyArray<number>>>>> = {
-  wide: { 1: [50], 2: [46, 54], 3: [42, 50, 58] },
-  tall: { 1: [24.5], 2: [16.75, 32.25], 3: [9, 24.5, 40] },
+  // (the first stands well in from the card's edge, its tag ≥ 12 px in — the owner, of his iPhone, 2026-12-11)
+  wide: { 1: [52], 2: [48, 56], 3: [44, 52, 60] },
+  tall: { 1: [29], 2: [18, 40], 3: [12, 29, 46] },
 };
 const lined = (shape: "wide" | "tall") => Object.fromEntries(Object.entries(CAST_XS[shape]).map(([n, xs]) => [n, xs.map((x) => ({ x, ...HALL_LINE[shape] }))]));
 export const HALL_SPOTS: Readonly<Record<"wide" | "tall", Readonly<Record<number, ReadonlyArray<{ x: number; b: number; h: number }>>>>> = {
   wide: lined("wide"),
   tall: lined("tall"),
 };
-/** THE MONSTER IN THE WATER: alone on the right, beside the slide's lower end — at the cast's scale and foot line, its
- *  tap area below the slide's (the hole and the upper chute, which stand above it). Percent of the picture. */
+/** THE MONSTER IN THE WATER: alone on the right, at the cast's scale and foot line — in front of the wall UNDER THE
+ *  PAINTED ARROW, right of the chute (the owner, 2026-12-11, of his iPhone: it "stands right in front of the slide's
+ *  chute and covers most of it"): its head below the hole's rim and the arrow, so the slide reads whole; its tap below
+ *  the tunnel's. Percent of the picture. */
 export const MONSTER_SPOT: Readonly<Record<"wide" | "tall", { x: number; b: number; h: number }>> = {
-  wide: { x: 77, ...HALL_LINE.wide },
-  tall: { x: 61, ...HALL_LINE.tall },
+  wide: { x: 92, ...HALL_LINE.wide },
+  tall: { x: 84, ...HALL_LINE.tall },
 };
 /** What the hall's monster is: the picked one (its kit turns; a portrait stands as a bust) — or, while none is picked, a
  *  dim silhouette with two glowing eyes; its words at its feet, as the cast's names; a tap opens the monster's tray. */
 export type HallMonster = { face: { id?: string; name: string; img?: string; spin?: Spin | null } | null; label: string; sub: string; ready: boolean; on: boolean; onOpen: () => void };
-/** NAME TAGS NEVER OVERLAP: the nearest keeps its place at its feet; any tag that would touch one already placed climbs
- *  just clear of it (over its own person's shins). Measured, so it holds at any size, in any language. */
-export function unstackTags(box: HTMLElement): void {
+/** NAME TAGS ON ONE BASELINE (the owner, 2026-12-11, of his iPhone: "THE GANVE" had climbed over its person's shins):
+ *  every tag stays at its person's feet — never moved up or down. A tag wider than its place (half-way to each
+ *  neighbour, 12 px in from the hall's edge) first steps its type down; still too wide, it ends in "…" at its place's
+ *  width. Measured, so it holds at any size, in any language. */
+export const TAG_INSET = 12;
+export function fitTags(box: HTMLElement): void {
   const tags = [...box.querySelectorAll<HTMLElement>(".hv-hc-name")];
-  tags.forEach((el) => { el.style.translate = ""; });
-  const placed: DOMRect[] = [];
-  tags.map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => b.r.bottom - a.r.bottom).forEach(({ el, r }) => {
-    let up = 0;
-    for (let guard = 0; guard < 8; guard++) {
-      const top = r.top - up, bottom = r.bottom - up;
-      const hit = placed.find((p) => r.left < p.right + 4 && r.right > p.left - 4 && top < p.bottom + 3 && bottom > p.top - 3);
-      if (!hit) break;
-      up += bottom - (hit.top - 4);
+  const hall = (box.closest?.(".hv-sh") as HTMLElement | null) || box;
+  const hr = hall.getBoundingClientRect();
+  tags.forEach((el) => { el.classList.remove("is-tight"); el.style.maxWidth = ""; });
+  const at = tags.map((el) => { const r = el.getBoundingClientRect(); return { el, cx: (r.left + r.right) / 2, w: r.width }; }).sort((a, b) => a.cx - b.cx);
+  // (its half of the way to each neighbour — and the rest of that way too when the neighbour's own name is short)
+  const half = (d: number, other: number) => (other / 2 < d / 2 ? d - other / 2 : d / 2) - 5;
+  // (left to right: the one before is already fitted — its own width now; the one after, its natural width)
+  at.forEach((tg, i) => {
+    const { el, cx } = tg;
+    const room = 2 * Math.min(i ? half(cx - at[i - 1].cx, at[i - 1].w) : Infinity, i < at.length - 1 ? half(at[i + 1].cx - cx, at[i + 1].w) : Infinity, cx - hr.left - TAG_INSET, hr.right - TAG_INSET - cx);
+    if (el.getBoundingClientRect().width > room) {
+      el.classList.add("is-tight");
+      if (el.getBoundingClientRect().width > room) el.style.maxWidth = `${Math.max(36, Math.floor(room))}px`;
     }
-    if (up > 0) el.style.translate = `-50% ${-Math.ceil(up)}px`;
-    placed.push(new DOMRect(r.left, r.top - up, r.width, r.height));
+    tg.w = el.getBoundingClientRect().width;
   });
 }
 /** AN EMPTY CAST PLACE: a dashed outline of somebody standing there (100 × 200, the figure box's own shape). */
@@ -412,7 +421,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
   useEffect(() => {
     const el = names.current;
     if (!el || typeof window === "undefined") return;
-    const run = () => unstackTags(el);
+    const run = () => fitTags(el);
     run();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(run) : null;
     ro?.observe(el);
@@ -433,7 +442,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
       {/* STEP 1 — A LINE, NOT A BUTTON (the owner, 2026-12-11: "'Pick your cast' must NOT be a button"): over the group,
           in the step labels' own hand — the green step number, small caps — and, dimmer, what comes after it */}
       {n && !looking ? (
-        <p className="hv-step1" style={{ ["--b" as string]: `${HALL_LINE.wide.b}%`, ["--tb" as string]: `${HALL_LINE.tall.b}%` } as CSSProperties}>
+        <p className="hv-step1">
           <b><i>{t("Step 1")}</i> · {t("Tap an avatar to change your cast")}</b>
           <span>{t("then write your idea and build the storyboard")}</span>
         </p>
@@ -935,7 +944,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
         <button type="button" className="hv-sh-arrow" tabIndex={-1} aria-hidden="true" onClick={go} onPointerDown={press} />
         {sign}
       </div>
-      {title ? <div className="hv-sh-title" aria-hidden="true"><b>{title}</b></div> : null}
+      {title ? <div className="hv-sh-title" aria-hidden="true" style={{ ["--n" as string]: Math.max(4, [...title].length) } as CSSProperties}><b>{title}</b></div> : null}
       {/* (no "Your horror films" button in the hall — the owner, 2026-12-10: "doesn't need a tab button"; they are at the
           page's foot, and in the Archive) */}
       {rideBox}
@@ -1321,7 +1330,7 @@ export const HALL_V2_CSS = `
   /* LOBBY FIRST: the hall is a shorter backdrop — its name, its doorway — and the idea box is right under it */
   /* (2026-12-11: smaller figures, lower in the water, the step line over them — the hall a little shorter, so on a 667
      phone "What happens?" stands above Start on the first screen) */
-  .fh.is-v2 .fh-hall{height:max(46svh,330px);}
+  .fh.is-v2 .fh-hall{height:max(46svh,calc((100vw - 32px) * .9 + 62px));}
   .fh.is-v2 .fh-cast .fh-fig{display:none;}
   /* (the monster's sign stands on the name in a hall this short: its words are on the stage's monster card below —
      the doorway itself is still the door to its tray) */
@@ -1485,13 +1494,16 @@ export const HALL_V2_CSS = `
 /* (an empty place's "+ Add cast": a round "+" on its chest, the words under it — in the outline, off the names' row) */
 .fh.is-v2 .hv-hc.is-add .hv-hc-pick{top:34%;flex-direction:column;gap:3px;min-height:0;padding:0;background:none;box-shadow:none;color:#fff;font-size:10px;text-shadow:0 1px 3px rgba(0,20,24,.9);}
 .fh.is-v2 .hv-hc.is-add .hv-hc-pick b{display:grid;place-items:center;width:30px;height:30px;margin:0;border-radius:50%;font-size:20px;color:#04110a;background:var(--hv-acc);box-shadow:0 4px 12px rgba(0,0,0,.35),0 0 0 3px rgba(63,224,140,.25);text-shadow:none;}
-/* STEP 1 — a line over the group, not a button (the owner, 2026-12-11): the step labels' own hand — the green step
-   number, small caps, letter-spaced — and, under it, dimmer, what comes after; a soft scrim behind it for the bright
-   room. Never a control: a tap falls through to whoever stands under it. */
-.fh.is-v2 .hv-step1{position:absolute;z-index:5;left:calc(max(100cqw,100cqh * 1.766) - 100cqw);right:0;top:calc(100% - var(--b) + 30px);bottom:0;margin:0;padding:6px 14px 8px;pointer-events:none;background:linear-gradient(to bottom,rgba(243,247,246,0),rgba(243,247,246,.9) 9px);}
-.fh.is-v2 .hv-step1 b{display:block;font-size:9.5px;font-weight:800;letter-spacing:.12em;line-height:1.35;text-transform:uppercase;color:#14201A;}
-.fh.is-v2 .hv-step1 i{font-style:normal;color:#0C7A46;}
-.fh.is-v2 .hv-step1 span{display:block;margin-top:2px;font-size:10.5px;font-weight:600;line-height:1.3;color:#46564E;}
+/* STEP 1 — a line, not a button, ON THE WALL again (the owner, 2026-12-11, of the r5 shot: "I like this placement of
+   the step 1 text better"): top-left of the hall — under "‹ Movies" and the HORROR title, over the cast's heads, the
+   left half only (clear of the painted "MORE HORROR") — short lines, left-aligned; white small caps, the green step
+   number, and dimmer what comes after; a soft dark scrim behind just the text, so it reads on the white tile. Its place
+   is said in the HALL's measure (the plate's own offset given back), so the picture's crop never moves it. Never a
+   control: a tap falls through. */
+.fh.is-v2 .hv-step1{position:absolute;z-index:5;left:calc(14px - (100cqw - var(--pw)) * var(--ax));top:calc(var(--tt) + var(--tf) * .82 + 10px - (100cqh - var(--pw) / var(--ar)) * var(--ay));width:max-content;max-width:min(44cqw,300px);margin:0;padding:7px 11px 8px;border-radius:12px;pointer-events:none;background:rgba(8,22,16,.48);box-shadow:0 0 22px 8px rgba(8,22,16,.26);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);}
+.fh.is-v2 .hv-step1 b{display:block;font-size:9.5px;font-weight:800;letter-spacing:.11em;line-height:1.45;text-transform:uppercase;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);}
+.fh.is-v2 .hv-step1 i{font-style:normal;color:#5BE39A;}
+.fh.is-v2 .hv-step1 span{display:block;margin-top:3px;font-size:10.5px;font-weight:600;line-height:1.3;color:rgba(255,255,255,.78);text-shadow:0 1px 3px rgba(0,0,0,.55);}
 .fh.is-v2.hv-ridebox .hv-step1,.fh.is-v2.hv-ridebox .hv-hc-pick{display:none;}
 @media(hover:hover){.fh.is-v2 button.hv-hc.is-mon:not(:disabled):hover .hv-hc-fig{filter:drop-shadow(0 0 10px rgba(255,74,61,.45));}}
 .fh.is-v2 .hv-hc.is-mon.on .hv-hc-fig{filter:drop-shadow(0 0 10px rgba(255,74,61,.55));}
@@ -1507,7 +1519,7 @@ export const HALL_V2_CSS = `
    the clear button reaches down the upper chute, and the lower chute is behind the anomaly) */
 .fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;left:61%;top:36%;width:17%;height:11%;padding:0;border-radius:18px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 /* (the painted arrow, right of the hole, is a way in too — its own patch, clear of the anomaly's tap below it) */
-.fh.is-v2 .hv-sh-arrow{position:absolute;z-index:4;left:90%;top:24%;width:10%;height:33%;padding:0;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.fh.is-v2 .hv-sh-arrow{position:absolute;z-index:4;left:90%;top:24%;width:10%;height:29%;padding:0;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 /* OVER THE WAY IN (the owner, 2026-12-11: "on hover it needs to be enhanced" — and of the ring round the hole: "looks
    poop, remove it"): NOTHING is drawn over the picture at rest — no ring, no halo; a pointer over the tunnel, the
    keyboard on it, or a finger going down (~120 ms) brightens a touch the tunnel, the painted words and the arrow — a lit
@@ -1519,8 +1531,13 @@ export const HALL_V2_CSS = `
 /* THE HOUSE'S NAME, BACK ACROSS THE TOP (the owner, 2026-12-11: "bring back the HORROR text at the top") — the old
    hall's own lettering (heavy, tight, cream lit from below with a red glow), centred over the ceiling, between the way
    back and the painted wall; a soft dark scrim behind it so it reads on the bright ceiling. It goes with the ride. */
-.fh.is-v2 .hv-sh-title{position:absolute;z-index:6;left:50%;top:0;translate:-50% 0;width:min(64%,560px);padding:14px 0 26px;text-align:center;pointer-events:none;background:radial-gradient(ellipse 50% 78% at 50% 22%,rgba(10,28,19,.62),rgba(10,28,19,.3) 55%,rgba(10,28,19,0) 100%);transition:opacity .18s ease-out;}
-.fh.is-v2 .hv-sh-title b{display:inline-block;font-weight:900;font-size:clamp(30px,7.4cqw,64px);line-height:.74;letter-spacing:-.045em;white-space:nowrap;text-transform:uppercase;color:transparent;background:radial-gradient(ellipse 64% 140% at 50% 122%,#FFFDF0 0,#F8F2DD 30%,#d0d1bc 60%,#8b9683 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 1.5px rgba(255,74,61,.6)) drop-shadow(0 0 14px rgba(255,74,61,.34));padding-top:.08em;}
+/* (BIGGER — the owner, 2026-12-11: "Top HORROR needs to be bigger": ~1.7× — --tf, the title's size, is the hall's,
+   so the STEP 1 panel stands just under it; a longer word in another language steps its size down to fit the title's
+   width — --n is its letter count. A wide hall: across the top, between the way back and CAM/REC, over the painted
+   words. A phone (the tall block): on its own line under "‹ Movies", centred, clear of the painted wall.) */
+.fh.is-v2 .hv-sh{--tf:clamp(34px,11cqw,88px);--tt:12px;--tw:min(56cqw,520px);}
+.fh.is-v2 .hv-sh-title{position:absolute;z-index:6;left:50%;top:0;translate:-50% 0;width:var(--tw);padding:var(--tt) 0 22px;text-align:center;pointer-events:none;background:radial-gradient(ellipse 50% 78% at 50% 30%,rgba(10,28,19,.62),rgba(10,28,19,.3) 55%,rgba(10,28,19,0) 100%);transition:opacity .18s ease-out;}
+.fh.is-v2 .hv-sh-title b{display:inline-block;font-weight:900;font-size:min(var(--tf),calc(var(--tw) / (var(--n,6) * .74)));line-height:.74;letter-spacing:-.045em;white-space:nowrap;text-transform:uppercase;color:transparent;background:radial-gradient(ellipse 64% 140% at 50% 122%,#FFFDF0 0,#F8F2DD 30%,#d0d1bc 60%,#8b9683 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 1.5px rgba(255,74,61,.6)) drop-shadow(0 0 14px rgba(255,74,61,.34));padding-top:.08em;}
 .fh.is-v2[data-v2ride] .hv-sh-title{opacity:0;}
 /* the shelf of their films — a small dark pill under the way back */
 .fh.is-v2 .hv-sh-films{position:absolute;z-index:8;left:14px;top:64px;display:inline-flex;align-items:baseline;gap:7px;min-height:44px;max-width:calc(100% - 28px);padding:0 13px 0 14px;border-radius:99px;align-items:center;white-space:nowrap;font-size:12.5px;font-weight:700;color:#fff;background:rgba(14,18,10,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .14s ease-out;}
@@ -1564,17 +1581,23 @@ export const HALL_V2_CSS = `
 /* (their names: a layer of their own over everyone, each at its person's feet — never behind somebody nearer) */
 .fh.is-v2 .hv-hc-names{position:absolute;z-index:4;inset:0;pointer-events:none;}
 .fh.is-v2 .hv-hc-name{position:absolute;left:var(--x);top:calc(100% - var(--b) + 6px);translate:-50% 0;max-width:140px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.08em;line-height:1.35;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:rgba(14,18,10,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);}
+/* (a name too wide for its place: a step smaller and tighter first — fitTags — then "…"; never moved off the line) */
+.fh.is-v2 .hv-hc-name.is-tight{padding:3px 6px;font-size:9px;letter-spacing:.03em;}
 
 /* THE PHONE'S PICTURE (the tall crop, cut to the ride's 900 × 1200 — and a desktop window whose hall is taller than
    wide): the doorway at the far end, centre (42.2–52.6% across, 38.2–50.7% down), the slide out of its hole on the right
    wall; the cut falls a little below the middle (more ceiling given up than water) */
 @media(max-width:1023px),(max-aspect-ratio:16/10){
-  .fh.is-v2 .hv-sh-plate{--ar:.75;--ax:.5;--ay:.3;}
+  .fh.is-v2 .hv-sh-plate{--ar:.75;--ax:.5;--ay:.44;}
   .fh.is-v2 .hv-sh-slide{display:none;}
-  .fh.is-v2 .hv-step1{left:calc((max(100cqw,100cqh * .75) - 100cqw) * .5);right:calc((max(100cqw,100cqh * .75) - 100cqw) * .5);top:calc(100% - var(--tb) + 27px);padding:3px 12px 6px;}
+  .fh.is-v2 .hv-step1{max-width:min(58cqw,300px);}
+  /* (a phone: the title on its own line under "‹ Movies", from the card's left — the painted "MORE HORROR" climbs the
+     right wall at that height, so it never reaches across to it) */
+  .fh.is-v2 .hv-sh{--tf:clamp(36px,14cqw,72px);--tt:60px;--tw:min(62cqw,420px);}
+  .fh.is-v2 .hv-sh-title{left:14px;translate:none;text-align:start;padding-left:2px;background:radial-gradient(ellipse 60% 80% at 34% 40%,rgba(10,28,19,.55),rgba(10,28,19,.26) 55%,rgba(10,28,19,0) 100%);}
   .fh.is-v2 .hv-sh-arrow{display:none;}
   /* (on a phone the painted words run up the right wall over the hole: the way in covers them and the hole) */
-  .fh.is-v2 .hv-sh-go{left:70.5%;top:12%;width:28.5%;height:44%;}
+  .fh.is-v2 .hv-sh-go{left:66%;top:12%;width:33%;height:40%;}
   .fh.is-v2 .hv-sh-lit{--lit:radial-gradient(ellipse 22% 26% at 83% 35%,#000 62%,transparent 100%);}
   .fh.is-v2 .hv-hc-name{left:var(--tx);top:calc(100% - var(--tb) + 6px);}
   .fh.is-v2 .hv-hc{left:var(--tx);bottom:var(--tb);height:var(--th);}
@@ -1800,7 +1823,6 @@ export const HALL_V2_CSS = `
 /* (the studio ends before the site's foot: room for the tab bar under it on a phone) */
 @media(max-width:600px){.fh.is-v2{margin-bottom:calc(90px + env(safe-area-inset-bottom,0px));}}
 /* (a short phone: the step line says only its step — the room is the cast's) */
-@media(max-width:600px) and (max-height:740px){.fh.is-v2 .hv-step1 span{display:none;}}
 /* "TYPE OF VIDEO" — three LIVE cards on a phone too, all on the screen: each plays its own sample, muted, looping, while
    the row is on the screen (HouseClip; under less motion, its still); the chosen one ringed; "Most popular" a tiny tag */
 @media(max-width:600px){

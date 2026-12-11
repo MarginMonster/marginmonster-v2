@@ -142,7 +142,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(!on.includes("<video class=\"hv-sh-ride\"") && !on.includes("horror-slide-ride"));
   for (const f of ["horror-slide-hall.jpg", "horror-slide-hall-tall.jpg", "horror-slide-ride.mp4", "horror-slide-ride-tall.mp4"]) assert.ok(fs.existsSync(path.join(root, "public", "film-rooms", f)), f);
   // THE CAST, IN THE WATER: the two we cast (stock) each a turning figure with its reflection — "Recommended — tap to change"
-  assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:42%;--b:14%;--h:42%;--tx:9%;--tb:33%;--th:30%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:44%;--b:6%;--h:42%;--tx:12%;--tb:18%;--th:30%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
   assert.ok(on.includes('<i class="hv-hc-ripple"></i><img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1" alt="" draggable="false" decoding="sync"/><img class="hv-hc-refl" src="/kits/tunde/s00.webp?v=1" alt="" aria-hidden="true"'));
   assert.equal(count(on, 'class="hv-hc is-turn'), 2, "the people — a place to add someone is the studio's");
   // a member's own character with a kit stands and turns too, in the water
@@ -160,7 +160,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.ok(!/hv-sh-door|hv-sh-mon|hv-sh-monlab/.test(drawnOn), "the doorway is the picture's own plain dark");
   // NONE CHOSEN (the owner, 2026-12-11: "The silhouette is fucked" — and "Rename 'pick your monster' to 'Anomaly'"): a
   // subtle empty dashed outline in its place and "+ Add anomaly", as "+ Add cast" — no silhouette, no name tag
-  assert.ok(on.includes('<button type="button" data-slot="monster" class="hv-hc is-mon is-add" style="--x:77%;--b:14%;--h:42%;--tx:61%;--tb:33%;--th:30%;--i:3;z-index:4" data-fly="r" data-tfly="r" aria-expanded="false" aria-label="Add anomaly — from the cast, or we’ll make you one">'));
+  assert.ok(on.includes('<button type="button" data-slot="monster" class="hv-hc is-mon is-add" style="--x:92%;--b:6%;--h:42%;--tx:84%;--tb:18%;--th:30%;--i:3;z-index:4" data-fly="r" data-tfly="r" aria-expanded="false" aria-label="Add anomaly — from the cast, or we’ll make you one">'));
   assert.ok(on.includes('<span class="hv-hc-pick" aria-hidden="true"><b>+</b>Add anomaly</span>') && !on.includes('<b class="hv-hc-name is-mon"'));
   assert.ok(!/hv-mon-ghost|MONSTER_GHOST|hvFog|hvGlow/.test(v2src), "no silhouette left");
   // …and the page stands its default anomaly there from the start — the stock Keeper — until the member chooses
@@ -177,7 +177,7 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   // below the slide's (proved in EACH ONE EASY TO TAP), the slide's button above everyone
   for (const room of ["wide", "tall"] as const) {
     const s = v2Mod.MONSTER_SPOT[room];
-    assert.ok(s.x > 60 && s.x < 80, `${room}: the right side, in frame`);
+    assert.ok(s.x > 60 && s.x < 95, `${room}: the right side, in frame`);
     for (const n of [1, 2, 3]) assert.ok(s.x > Math.max(...v2Mod.HALL_SPOTS[room][n].map((p) => p.x)), `${room} ${n}: right of the cast`);
   }
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh-slide{position:absolute;z-index:4;") && v2css.includes(".fh.is-v2 .hv-hallcast{position:absolute;z-index:3;"), "the slide's button stands above everyone");
@@ -365,8 +365,8 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   // actor is their own turning figure, a member's own a portrait card turning in depth; names at their feet; the monster
   // stays the real shape in the far doorway (it is never one of these)
   const hall = renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: [{ key: "s0", kind: "star", slot: 0, face: kit("tunde"), ours: true }, { key: "s1", kind: "star", slot: 1, face: own("me1") }, { key: "monster", kind: "monster", slot: "monster", face: null }], calm: false, onOpen: nothing, t: say }));
-  assert.ok(hall.startsWith('<div class="hv-hallcast"><p class="hv-step1"') && hall.includes('</p><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:46%;--b:14%;--h:42%;--tx:16.75%;--tb:33%;--th:30%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
-  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<span class="hv-hc-names" aria-hidden="true"><b class="hv-hc-name" style="--x:46%;--b:14%;--h:42%;--tx:16.75%;--tb:33%;--th:30%">TUNDE</b>'));
+  assert.ok(hall.startsWith('<div class="hv-hallcast"><p class="hv-step1"') && hall.includes('</p><button type="button" data-slot="0" class="hv-hc is-turn" style="--x:48%;--b:6%;--h:42%;--tx:18%;--tb:18%;--th:30%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Recommended — tap to change">'));
+  assert.ok(hall.includes('<img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1"') && hall.includes('<span class="hv-hc-names" aria-hidden="true"><b class="hv-hc-name" style="--x:48%;--b:6%;--h:42%;--tx:18%;--tb:18%;--th:30%">TUNDE</b>'));
   assert.ok(hall.includes('class="hv-hc is-turn"') && hall.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && hall.includes('">TEST ME1</b></span></div>'), "their own kit, full-body, turning");
   assert.equal(count(hall, 'class="hv-hc '), 2, "people only — the monster is in its doorway");
   assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
@@ -379,8 +379,8 @@ test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and 
   // (the slide room on a phone: a little more of it than the old hall — its tall picture needs the height — and still the
   //  idea box above Start on the first screen)
   // (at least 380 px, a short phone too: the cast's line, their names and "Pick your cast" under them)
-  for (const rule of [".fh.is-v2 .fh-hall{height:max(46svh,330px);}", ".fh.is-v2 .fh-cast .fh-fig{display:none;}", ".fh.is-v2 .fh-title{--top:"]) assert.ok(phoneCss.includes(rule), rule);
-  assert.equal(count(v2css, "height:max(46svh,330px)"), 1, "one phone hall height, a short phone too");
+  for (const rule of [".fh.is-v2 .fh-hall{height:max(46svh,calc((100vw - 32px) * .9 + 62px));}", ".fh.is-v2 .fh-cast .fh-fig{display:none;}", ".fh.is-v2 .fh-title{--top:"]) assert.ok(phoneCss.includes(rule), rule);
+  assert.equal(count(v2css, "height:max(46svh,calc((100vw - 32px) * .9 + 62px))"), 1, "one phone hall height, a short phone too");
   // START sits just above the app's tab bar — docked or not
   for (const rule of [".fh.is-v2 .fh-start{height:56px;min-height:56px;", ".fh.is-v2 .fh-start small{flex-basis:100%;", "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
     ".fh.is-v2 .fh-startbar{display:flex;flex-direction:column;bottom:calc(81px + env(safe-area-inset-bottom,0px));", ".fh.is-v2[data-v2dock] .fh-startbar{bottom:calc(81px + env(safe-area-inset-bottom,0px));padding-bottom:8px;}"]) assert.ok(phoneCss.includes(rule), rule);
@@ -569,7 +569,7 @@ test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 4
   // THE TUNNEL IS THE BUTTON ("make the tunnel clickable"): the clear button over the painted words and the hole (the
   // phone's ≥ 64 px across: 28.5% of the picture), and the wide room's upper chute and painted arrow take a tap too — the finger's,
   // not a second stop for the keyboard
-  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-go{position:absolute;z-index:5;left:68%;top:9%;width:24%;height:38%;") && v2css.includes(".fh.is-v2 .hv-sh-go{left:70.5%;top:12%;width:28.5%;height:44%;}"));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh-go{position:absolute;z-index:5;left:68%;top:9%;width:24%;height:38%;") && v2css.includes(".fh.is-v2 .hv-sh-go{left:66%;top:12%;width:33%;height:40%;}"));
   assert.ok(!v2src.includes("hv-sh-chute"), "the lower chute stands behind the cast — no tap of its own");
   for (const c of ["hv-sh-slide", "hv-sh-arrow"]) assert.ok(on.includes(`<button type="button" class="${c}" tabindex="-1" aria-hidden="true"></button>`), c);
   assert.ok(v2css.includes(".fh.is-v2 .hv-hallcast{position:absolute;z-index:3;"));
@@ -583,7 +583,11 @@ test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 4
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh-go:focus-visible{outline:2px solid var(--hv-acc);outline-offset:-3px;}"), "the keyboard's focus outline");
   assert.ok(slideSrc.includes('b.classList.add("is-press");') && slideSrc.includes('window.setTimeout(() => b.classList.remove("is-press"), 120);'), "a finger: ~120 ms");
   // THE HOUSE'S NAME, BACK ACROSS THE TOP — the old hall's lettering, and it goes with the ride
-  assert.ok(on.includes('<div class="hv-sh-title" aria-hidden="true"><b>Horror</b></div>') && view.includes("<v2.SlideHall calm={calm} t={t} title={name} onOpen={openItem}"));
+  assert.ok(on.includes('<div class="hv-sh-title" aria-hidden="true" style="--n:6"><b>Horror</b></div>') && view.includes("<v2.SlideHall calm={calm} t={t} title={name} onOpen={openItem}"));
+  // …BIGGER ("Top HORROR needs to be bigger"): ~1.7×, across the top on a wide hall, on its own line under "‹ Movies" on
+  // a phone; a longer word steps down to fit; the STEP 1 panel stands under it
+  assert.ok(v2css.includes(".fh.is-v2 .hv-sh{--tf:clamp(34px,11cqw,88px);--tt:12px;--tw:min(56cqw,520px);}") && v2css.includes("  .fh.is-v2 .hv-sh{--tf:clamp(36px,14cqw,72px);--tt:60px;--tw:min(62cqw,420px);}"));
+  assert.ok(v2css.includes("font-size:min(var(--tf),calc(var(--tw) / (var(--n,6) * .74)));") && v2css.includes("top:calc(var(--tt) + var(--tf) * .82 + 10px - (100cqh - var(--pw) / var(--ar)) * var(--ay));"));
   assert.ok(v2css.includes(".fh.is-v2[data-v2ride] .hv-sh-title{opacity:0;}"));
   // NOBODY STANDS ON THE HOLE: every spot, its figure's body (about a quarter of its height across), left of the hole
   // (wide 79% — the picture stands on its right edge now, for the painted arrow, so the line sits by the slide's foot)
@@ -761,19 +765,23 @@ test("CAST LEFT, MONSTER RIGHT, ONE LINE (the owner: \"We don't need different d
   assert.equal(count(hall, 'data-fly="l" data-tfly="l"'), 3);
   assert.equal(count(hall, 'data-fly="r" data-tfly="r"'), 1);
   assert.ok(hall.includes('class="hv-hc is-mon is-add"') && hall.includes('<svg class="hv-add-fig"'), "None: a subtle empty dashed outline in the anomaly's spot");
-  // NAME TAGS NEVER OVERLAP: measured after drawing (any size, any language) — a tag that would touch one already placed climbs clear
-  assert.ok(v2src.includes("export function unstackTags(box: HTMLElement): void {") && v2src.includes("const run = () => unstackTags(el);") && v2src.includes("new ResizeObserver(run)"));
-  // …proved on a stand-in page: three tags stacked on one spot come apart
-  const rects = [[100, 200, 60, 20], [110, 205, 60, 20], [90, 195, 60, 20]];
-  const els = rects.map(([x, y, w, hh]) => { const st: Record<string, string> = {}; let up = 0; return { style: st, getBoundingClientRect: () => ({ left: x, right: x + w, top: y - up, bottom: y + hh - up, width: w, height: hh }), set translate(v: string) { st.translate = v; }, _up: (u: number) => { up = u; } }; });
-  const box = { querySelectorAll: () => els.map((e) => Object.assign(e, { style: new Proxy(e.style, { set: (o, k, v) => { o[k as string] = v; const m = /(-?\d+)px$/.exec(String(v)); if (k === "translate") e._up(m ? -Number(m[1]) : 0); return true; } }) })) };
-  const G = globalThis as unknown as { DOMRect?: unknown };
-  const had = G.DOMRect;
-  G.DOMRect = class { left: number; top: number; right: number; bottom: number; constructor(x: number, y: number, w: number, h: number) { this.left = x; this.top = y; this.right = x + w; this.bottom = y + h; } };
-  (v2Mod as unknown as { unstackTags: (b: unknown) => void }).unstackTags(box);
-  G.DOMRect = had;
-  const placed = els.map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
-  for (let i = 1; i < placed.length; i++) assert.ok(placed[i].top >= placed[i - 1].bottom, "tags apart");
+  // NAME TAGS ON ONE BASELINE (the owner, 2026-12-11, of his iPhone: "THE GANVE" had climbed over its person's shins):
+  // never moved up or down — a tag too wide for its place steps its type down, then ends in "…" at its place's width
+  assert.ok(v2src.includes("export function fitTags(box: HTMLElement): void {") && v2src.includes("const run = () => fitTags(el);") && v2src.includes("new ResizeObserver(run)"));
+  assert.ok(!/unstackTags|el\.style\.translate/.test(v2src), "no tag is ever moved off the line");
+  assert.ok(v2css.includes(".fh.is-v2 .hv-hc-name.is-tight{padding:3px 6px;font-size:9px;letter-spacing:.03em;}") && v2css.includes("white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"));
+  // …proved on a stand-in hall 300 px wide: tags at 40, 110, 180 and 270 px across; the second (a long name) is too wide
+  // for its place, even a step smaller; the last is 30 px from the hall's right edge
+  type Tag = { cx: number; w: number; tw: number; cls: Set<string>; style: Record<string, string> };
+  const tagOf = (cx: number, w: number, tw: number): Tag => ({ cx, w, tw, cls: new Set(), style: {} });
+  const tags = [tagOf(40, 50, 44), tagOf(110, 120, 100), tagOf(180, 50, 44), tagOf(270, 70, 60)];
+  const el = (t: Tag) => ({ classList: { add: (c: string) => t.cls.add(c), remove: (c: string) => t.cls.delete(c), contains: (c: string) => t.cls.has(c) }, style: t.style,
+    getBoundingClientRect: () => { const w = Math.min(t.style.maxWidth ? parseFloat(t.style.maxWidth) : Infinity, t.cls.has("is-tight") ? t.tw : t.w); return { left: t.cx - w / 2, right: t.cx + w / 2, top: 300, bottom: 320, width: w, height: 20 }; } });
+  const hallBox = { getBoundingClientRect: () => ({ left: 0, right: 300, top: 0, bottom: 340, width: 300, height: 340 }) };
+  const box = { querySelectorAll: () => tags.map(el), closest: () => hallBox };
+  (v2Mod as unknown as { fitTags: (b: unknown) => void }).fitTags(box);
+  assert.deepEqual(tags.map((t) => [t.cls.has("is-tight"), t.style.maxWidth || ""]), [[false, ""], [true, "80px"], [false, ""], [true, "36px"]], "smaller first, then \"…\" at its place (a short neighbour lends the rest of the way)");
+  assert.equal((v2Mod as unknown as { TAG_INSET: number }).TAG_INSET, 12, "12 px in from the hall's edge");
 });
 
 test("FASTER STILL: the ride at 2× (~3.8 s) — every ride time in the clip's seconds, converted by the rate; the cards' travel the last 0.7 s", () => {
@@ -852,7 +860,7 @@ test("EACH ONE EASY TO TAP (the owner: \"easy to tap each individually with good
   const way = (c: string) => /\{left:([\d.]+)%;top:([\d.]+)%;width:([\d.]+)%;height:([\d.]+)%;\}/.exec(v2css.slice(v2css.indexOf(`  .fh.is-v2 .${c}{left:`)))!.slice(1).map(Number);
   type Box = { l: number; t: number; r: number; b: number };
   const gap = (a: Box, b: Box) => Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b);
-  for (const [vw, hallH] of [[375, 330], [390, 388]]) {
+  for (const [vw, hallH] of [[375, 370.7], [390, 388]]) {
     const pw = vw, ph = vw / 0.75, top = (hallH - ph) * ay;
     const boxOf = ([l, t, w, h]: number[]): Box => ({ l: (l / 100) * pw, r: ((l + w) / 100) * pw, t: top + (t / 100) * ph, b: top + ((t + h) / 100) * ph });
     assert.ok(v2css.includes("  .fh.is-v2 .hv-sh-slide{display:none;}\n") && v2css.includes("  .fh.is-v2 .hv-sh-arrow{display:none;}\n"), "a phone: the one clear button");
@@ -901,15 +909,21 @@ test("STEP 1, A LINE NOT A BUTTON (\"'Pick your cast' must NOT be a button\"), a
   assert.equal(count(one, 'class="hv-hc is-add"'), 2);
   assert.equal(count(one, '<span class="hv-hc-pick" aria-hidden="true"><b>+</b>Add cast</span>'), 2);
   assert.equal(count(one, '<svg class="hv-add-fig"'), 2);
-  assert.ok(one.includes('aria-label="Add cast"') && one.includes("--x:58%"), "the third place of three");
+  assert.ok(one.includes('aria-label="Add cast"') && one.includes("--x:60%"), "the third place of three");
   // the step line: a <p>, never a button — the green step number, small caps, the dimmer second half
   assert.ok(one.includes('<p class="hv-step1"') && one.includes("<b><i>Step 1</i> · Tap an avatar to change your cast</b><span>then write your idea and build the storyboard</span></p>"));
   assert.ok(!one.includes("hv-cast-bar") && !v2css.includes("hv-cast-bar"), "no bar, no pill, no chevron");
-  assert.ok(v2css.includes(".fh.is-v2 .hv-step1{position:absolute;z-index:5;") && v2css.includes("pointer-events:none;") && v2css.includes(".fh.is-v2 .hv-step1 i{font-style:normal;color:#0C7A46;}"));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-step1{position:absolute;z-index:5;") && v2css.includes("pointer-events:none;") && v2css.includes(".fh.is-v2 .hv-step1 i{font-style:normal;color:#5BE39A;}"));
+  // ON THE WALL AGAIN (the owner, of the r5 shot: "I like this placement… better"): top-left of the hall, under the way
+  // back and the title, the left half only, a soft dark scrim behind just the text; the pale band under the tags is gone
+  assert.ok(v2css.includes(".fh.is-v2 .hv-step1{position:absolute;z-index:5;left:calc(14px - (100cqw - var(--pw)) * var(--ax));top:calc(var(--tt) + var(--tf) * .82 + 10px - (100cqh - var(--pw) / var(--ar)) * var(--ay));width:max-content;max-width:min(44cqw,300px);"));
+  assert.ok(v2css.includes("background:rgba(8,22,16,.48);") && v2css.includes(".fh.is-v2 .hv-step1 b{display:block;font-size:9.5px;font-weight:800;letter-spacing:.11em;line-height:1.45;text-transform:uppercase;color:#fff;"));
+  assert.ok(v2css.includes("  .fh.is-v2 .hv-step1{max-width:min(58cqw,300px);}") && !/hv-step1\{[^}]*(bottom:0|var\(--tb\)|rgba\(243,247,246)/.test(v2css), "no band");
+  assert.ok(!one.includes('class="hv-step1" style='), "its place is the sheet's, not the line's");
   // never on the plain look at the stock cast
   assert.ok(!cast([{ key: "a", kind: "star", slot: -1, face: kit("mei") }]).includes("hv-step1"));
   // SMALLER, LOWER: one foot line nearer the hall's foot, smaller figures — the hall shorter again on a phone
-  assert.deepEqual(v2Mod.HALL_LINE.tall, { b: 33, h: 30 });
+  assert.deepEqual(v2Mod.HALL_LINE.tall, { b: 18, h: 30 });
   assert.ok(view.includes('...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))'), "every empty place, not only the first");
   for (const w of ["Step 1", "Tap an avatar to change your cast", "then write your idea and build the storyboard", "Add cast", "{n} of {m} picked", "Add anomaly", "Pick an anomaly", "and an anomaly", "Suggest a plot", "Type what happens, or tap Suggest a plot.", "Type of video", "Tap one"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
 });
