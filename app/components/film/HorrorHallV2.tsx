@@ -496,9 +496,9 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
       {/* THEIR NAMES, at their feet — a layer over everyone, so a nearer figure never hides a name behind it (the
           buttons say the names to a reader; these are for the eye) */}
       <span ref={names} className="hv-hc-names" aria-hidden="true">
-        {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}>{it.face!.name}</b>)}
+        {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{it.face!.name}</b>)}
         {adds.map((it, j) => <b key={it.key} className="hv-hc-name is-add" style={at(people.length + j) as CSSProperties}>{t("Add cast")}</b>)}
-        {monster && !asking ? <b className="hv-hc-name is-mon" style={monAt as CSSProperties}>{monster.label}</b> : null}
+        {monster && !asking ? <b className="hv-hc-name is-mon" style={monAt as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{monster.label}</b> : null}
       </span>
     </div>
   );
@@ -1497,7 +1497,10 @@ export const HALL_V2_CSS = `
    width — --n is its letter count. A wide hall: across the top, between the way back and CAM/REC, over the painted
    words. A phone (the tall block): on its own line under "‹ Movies", centred, clear of the painted wall.) */
 .fh.is-v2 .hv-sh{--tf:clamp(34px,11cqw,88px);--tt:12px;--tw:min(56cqw,520px);}
-.fh.is-v2 .hv-sh-title{position:absolute;z-index:6;left:50%;top:0;translate:-50% 0;width:var(--tw);padding:var(--tt) 0 22px;text-align:center;pointer-events:none;background:radial-gradient(ellipse 50% 78% at 50% 30%,rgba(10,28,19,.62),rgba(10,28,19,.3) 55%,rgba(10,28,19,0) 100%);transition:opacity .18s ease-out;}
+.fh.is-v2 .hv-sh-title{position:absolute;z-index:6;left:50%;top:0;translate:-50% 0;width:var(--tw);padding:var(--tt) 0 22px;text-align:center;pointer-events:none;transition:opacity .18s ease-out;}
+/* (the title's shade is a layer of its own, bigger than the title's box and faded to nothing at EVERY side — closest-side —
+   so it never ends on a straight line: the owner's "dark/light line" down the hall's left was this box's own edge) */
+.fh.is-v2 .hv-sh-title::before{content:"";position:absolute;z-index:-1;inset:-30px -22% -55% -22%;pointer-events:none;background:radial-gradient(closest-side ellipse at 50% 42%,rgba(10,28,19,.6),rgba(10,28,19,.28) 55%,rgba(10,28,19,0) 100%);}
 .fh.is-v2 .hv-sh-title b{display:inline-block;font-weight:900;font-size:min(var(--tf),calc(var(--tw) / (var(--n,6) * .74)));line-height:.74;letter-spacing:-.045em;white-space:nowrap;text-transform:uppercase;color:transparent;background:radial-gradient(ellipse 64% 140% at 50% 122%,#FFFDF0 0,#F8F2DD 30%,#d0d1bc 60%,#8b9683 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 1.5px rgba(255,74,61,.6)) drop-shadow(0 0 14px rgba(255,74,61,.34));padding-top:.08em;}
 .fh.is-v2[data-v2ride] .hv-sh-title{opacity:0;}
 /* the shelf of their films — a small dark pill under the way back */
@@ -1542,6 +1545,10 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-hc-name{position:absolute;left:var(--x);top:calc(100% - var(--b) + 6px);translate:-50% 0;max-width:140px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.08em;line-height:1.35;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:rgba(14,18,10,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);}
 /* (a name too wide for its place: a step smaller and tighter first — fitTags — then "…"; never moved off the line) */
 .fh.is-v2 .hv-hc-name.is-tight{padding:3px 6px;font-size:9px;letter-spacing:.03em;}
+/* (the tag says it can be changed: the swap arrows before the name, in the hall's green — "a 6 year old" must see it) */
+.fh.is-v2 .hv-hc-swap{display:inline-block;vertical-align:-2px;margin-inline-end:4px;color:var(--hv-acc);}
+.fh.is-v2 .hv-hc-swap svg{display:block;width:11px;height:11px;}
+.fh.is-v2 .hv-hc-name.is-mon .hv-hc-swap{color:#ff9a8f;}
 
 /* THE PHONE'S PICTURE (the tall crop, cut to the ride's 900 × 1200 — and a desktop window whose hall is taller than
    wide): the doorway at the far end, centre (42.2–52.6% across, 38.2–50.7% down), the slide out of its hole on the right
@@ -1553,7 +1560,8 @@ export const HALL_V2_CSS = `
   /* (a phone: the title on its own line under "‹ Movies", from the card's left — the painted "MORE HORROR" climbs the
      right wall at that height, so it never reaches across to it) */
   .fh.is-v2 .hv-sh{--tf:clamp(36px,14cqw,72px);--tt:60px;--tw:min(62cqw,420px);}
-  .fh.is-v2 .hv-sh-title{left:14px;translate:none;text-align:start;padding-left:2px;background:radial-gradient(ellipse 60% 80% at 34% 40%,rgba(10,28,19,.55),rgba(10,28,19,.26) 55%,rgba(10,28,19,0) 100%);}
+  .fh.is-v2 .hv-sh-title{left:14px;translate:none;text-align:start;padding-left:2px;}
+  .fh.is-v2 .hv-sh-title::before{inset:-40px -30% -60% -70px;background:radial-gradient(closest-side ellipse at 46% 44%,rgba(10,28,19,.55),rgba(10,28,19,.26) 55%,rgba(10,28,19,0) 100%);}
   .fh.is-v2 .hv-sh-arrow{display:none;}
   /* (on a phone the painted words run up the right wall over the hole: the way in covers them and the hole) */
   .fh.is-v2 .hv-sh-go{left:66%;top:12%;width:33%;height:40%;}

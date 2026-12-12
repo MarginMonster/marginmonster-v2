@@ -193,7 +193,7 @@ test("\"Your films\": the shelf is sorted out of the story films the page alread
 
 test("the page: the house is the WHOLE page, dark by the page's one switch — and the room's own state on the room's own handlers", () => {
   assert.equal(count(ui, "const house = !entered && hubs && isHouse(room);"), 1);
-  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house ? \"dark\" : theme;"), 1);
+  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house && !hallV2On ? \"dark\" : theme;"), 1);
   // …the Movie Maker's own dark, mounted the one way it always was; the house's sheet only while a house is open
   assert.equal(count(ui, "<div className={`fs-wrap${look === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={look}>"), 1);
   assert.equal(count(ui, "{look === \"dark\" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}"), 1);

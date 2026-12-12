@@ -3778,7 +3778,6 @@ export default function FilmStudio() {
   const house = !entered && hubs && isHouse(room);
   const houseSeen = useRef<string | null>(null);
   useEffect(() => { if (!roomKey) houseSeen.current = null; else if (house) houseSeen.current = roomKey; }, [roomKey, house]);
-  const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house ? "dark" : theme;
   const leaveRoom = () => { setRoomKey(null); navigate({ search: "" }, { preventScrollReset: true }); };
   /* A GENRE HOUSE (film-houses.ts — the owner, 2026-12-06: "interactive hubs similar to horror for all of the themes and
    * unique to the themes with a 'special' similar to caught on film section in horror"). An operator's only: the room was
@@ -3788,6 +3787,9 @@ export default function FilmStudio() {
    * words (the owner, 2026-12-09, of "VALENTINA & JAMAL vs. a monster we pick"): "Valentina & Jamal and a monster" —
    * names as they are written, "and" the monster, no "vs", no "we pick", no "we cast … for you" */
   const hallV2On = !!d.horrorHallV2 && room?.key === "horror" && !genreScene;
+  // (the v2 Horror hub is a light page of its own — the owner, 2026-12-12: "the background needs to be shared" — so it
+  //  keeps the member's own theme, the app's background; every other house is still the dark page it was)
+  const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house && !hallV2On ? "dark" : theme;
   /* AN ANOMALY STANDS THERE FROM THE START (the owner, 2026-12-11: "The silhouette is fucked… PRE-SELECT a default
    * one"): in v2's hall, while the member has not chosen one themselves (anomalyChosen) and nothing is written yet
    * (hallOn), the house's default stands in the water — DEFAULT_ANOMALY, the stock Keeper (a hooded figure: scary from
