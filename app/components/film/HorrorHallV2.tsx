@@ -1971,15 +1971,16 @@ export const HALL_V2_CSS = `
 /* THE SLIDE says it can be pressed, and NOTHING covers it (the owner, 2026-12-12: the gold tag "looks poopy"; a dark tag "takes
    so much away from the slide"): the slide itself breathes brighter, and two thin rings ripple out of the tunnel's mouth — a
    tap spot. Still under less motion: the slide lit, one ring. The words stay in the button's name for a screen reader. */
-.fh.is-v2 .hv-sh-cta{position:absolute;left:51%;top:57%;width:0;height:0;font-size:0;line-height:0;pointer-events:none;}
+.fh.is-v2 .hv-sh-cta{position:absolute;left:52.7%;top:65%;width:0;height:0;font-size:0;line-height:0;pointer-events:none;}
 .fh.is-v2 .hv-sh-cta i{display:none;}
-.fh.is-v2 .hv-sh-cta::before,.fh.is-v2 .hv-sh-cta::after{content:"";position:absolute;left:0;top:0;width:clamp(58px,17cqw,120px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:2.5px solid rgba(214,255,170,.95);box-shadow:0 0 12px rgba(140,240,78,.7),inset 0 0 10px rgba(140,240,78,.45);opacity:0;animation:hvPing 2.6s cubic-bezier(.2,.6,.3,1) infinite;}
+.fh.is-v2 .hv-sh-cta::before,.fh.is-v2 .hv-sh-cta::after{content:"";position:absolute;left:0;top:0;width:var(--mw,11.8cqw);height:var(--mh,26.2cqw);translate:-50% -50%;rotate:var(--mr,3deg);border-radius:50%;border:2.5px solid rgba(214,255,170,.95);box-shadow:0 0 12px rgba(140,240,78,.7),inset 0 0 10px rgba(140,240,78,.45);opacity:0;animation:hvPing 2.6s cubic-bezier(.2,.6,.3,1) infinite;}
 .fh.is-v2 .hv-sh-cta::after{animation-delay:1.3s;}
-@keyframes hvPing{0%{scale:.3;opacity:0;}12%{opacity:.95;}100%{scale:1.3;opacity:0;}}
+/* (the rings are the tunnel's own entry hole — its oval, its lean — starting ON the rim and rippling a little way out) */
+@keyframes hvPing{0%{scale:1;opacity:0;}15%{opacity:.95;}100%{scale:1.38;opacity:0;}}
 .fh.is-v2 .hv-sh-lit{animation:hvLit 2.6s ease-in-out infinite;filter:brightness(1.24) saturate(1.2);}
 @keyframes hvLit{0%,100%{opacity:0;}45%,60%{opacity:1;}}
 .fh.is-v2[data-v2ride] .hv-sh-lit,.fh.is-v2.hv-ridebox .hv-sh-lit{animation:none;}
-@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-sh-cta::before{animation:none;scale:.85;opacity:.85;}.fh.is-v2 .hv-sh-cta::after{display:none;}.fh.is-v2 .hv-sh-lit{animation:none;opacity:1;}}
+@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-sh-cta::before{animation:none;scale:1;opacity:.85;}.fh.is-v2 .hv-sh-cta::after{display:none;}.fh.is-v2 .hv-sh-lit{animation:none;opacity:1;}}
 .fh.is-v2[data-v2ride] .hv-sh-cta,.fh.is-v2.hv-ridebox .hv-sh-cta{display:none;}
 /* THE SECOND CAST ROW is gone: the cast is chosen in the hall, once */
 .fh.is-v2 .hv-castlab,.fh.is-v2 .fh-castrow{display:none !important;}
