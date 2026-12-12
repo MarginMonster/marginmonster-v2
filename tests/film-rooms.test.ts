@@ -447,12 +447,14 @@ test("PHASE ONE: the cast picked in the room IS the builder's cast state — one
   const taps = ui.slice(ui.indexOf("  const roomStar = (slot: number, id: string | null) => {"), ui.indexOf("  const roomCasting: RoomCasting | null"));
   // (2026-12-01: a LIT place of a house handed back to us is given to the one we cast — hallHandBack — so nobody
   //  moves; everywhere else the face is simply un-picked, as it always was)
-  assert.ok(taps.includes("const back = hallOn ? hallHandBack(hallIds, slot, hallPair, hallOrder) : null;"));
+  // (v2's hall stands nobody we cast — 2026-12-12: there, an emptied place is a silhouette again, and a pick takes only
+  //  the member's own picks)
+  assert.ok(taps.includes("const back = hallOn && !hallV2On ? hallHandBack(hallIds, slot, hallPair, hallOrder) : null;"));
   assert.ok(taps.includes("orArm(`cast:${out}`, true, () => { if (back) setStoryPick(back); else toggleStoryPick(out); });"));
-  assert.ok(taps.indexOf("hallHandBack(hallIds, slot, hallPair, hallOrder)") < taps.indexOf("toggleStoryPick(out)") && taps.indexOf("toggleStoryPick(out)") < taps.indexOf("swapPick(hallIds, slot, id, maxPick)"));
+  assert.ok(taps.indexOf("hallHandBack(hallIds, slot, hallPair, hallOrder)") < taps.indexOf("toggleStoryPick(out)") && taps.indexOf("toggleStoryPick(out)") < taps.indexOf("swapPick(hallV2On ? hallPicks : hallIds, slot, id, maxPick)"));
   // (2026-12-01: the swap is made on the HALL's cast — hallIds: the picks themselves in a plain room; in a house, the
   //  picks with the ones we cast standing in its lit places, so a face picked for one place moves nobody else)
-  assert.ok(taps.includes("if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(hallIds, slot, id, maxPick)));"));
+  assert.ok(taps.includes("if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(hallV2On ? hallPicks : hallIds, slot, id, maxPick)));"));
   assert.ok(ui.includes("const hallIds = hallOn ? hallCast(hallPicks, hallPair, hallOrder, maxPick) : hallPicks;") && ui.includes("const hallPicks = pickedStars.map((r) => r.id);"));
   assert.ok(taps.includes("if (id) { orArm(`cast:monster:${id}`, true, () => pickMonster(id)); return; }"));
   assert.ok(taps.includes("orArm(\"cast:monster:\", !!storyMonster, () => { if (storyMonster) pickMonster(storyMonster); });"));

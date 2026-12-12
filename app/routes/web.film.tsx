@@ -3657,12 +3657,14 @@ export default function FilmStudio() {
       // (a LIT place of a house handed back to us: the one we cast steps into THAT place and nobody else moves —
       //  hallHandBack; un-picking shifted the one beside them a place to the left. Behind the lit two, and wherever
       //  the hall casts nobody, the place is simply emptied.)
-      const back = hallOn ? hallHandBack(hallIds, slot, hallPair, hallOrder) : null;
+      // (v2's hall stands nobody we cast — 2026-12-12: an emptied place is a silhouette again, nobody steps into it)
+      const back = hallOn && !hallV2On ? hallHandBack(hallIds, slot, hallPair, hallOrder) : null;
       orArm(`cast:${out}`, true, () => { if (back) setStoryPick(back); else toggleStoryPick(out); });
       return;
     }
     // (in a house the ones standing in the lit places are picked with it — hallIds — so nobody moves)
-    if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(hallIds, slot, id, maxPick)));
+    // (v2: only who the member picked — the ones we would cast stay unseen until Start, so nobody appears unasked)
+    if (id) orArm(`cast:${id}`, true, () => setStoryPick(swapPick(hallV2On ? hallPicks : hallIds, slot, id, maxPick)));
   };
   const roomMonster = (id: string | null) => {
     anomalyChosen.current = true;
@@ -3798,8 +3800,9 @@ export default function FilmStudio() {
   }, [hallV2On, hallOn, monsterOn, storyMonster, monsterRoster.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const roomSummaryV2 = hallV2On && roomCasting && roomPicked ? [
     v2CastLine(
-      { stars: hallFaces.map((r) => nameCase(r.name)), ...(roomCasting.monster ? { monster: pickedMonster ? nameCase(pickedMonster.name) : null } : {}) },
-      { open: t("Your cast"), and: (name) => t("and {name}", { name }), andOpen: t("and an anomaly") },
+      // (only the people SHOWN — the ones the member picked; nobody picked: "Auto-cast" — 2026-12-12)
+      { stars: pickedStars.map((r) => nameCase(r.name)), ...(roomCasting.monster ? { monster: pickedMonster ? nameCase(pickedMonster.name) : null } : {}) },
+      { open: t("Auto-cast"), and: (name) => t("and {name}", { name }), andOpen: t("and an anomaly") },
     ),
     t(roomPicked.name),
   ].join(" · ") : undefined;

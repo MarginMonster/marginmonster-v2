@@ -34,8 +34,6 @@ type T = (source: string, params?: Record<string, string | number>) => string;
 
 /** One turn, in milliseconds (the mock-up's: 60 frames, six seconds). */
 export const TURN_MS = 6000;
-/** Where the feed's clock starts (a camera's own clock — not the time of day: the server and the browser draw the same). */
-export const FEED_START = "03:14:07";
 
 /** A STOCK actor's kit id — their figure is ours, under /kits/<id>/ (presenter-kits.ts → stockSpin, the first outfit).
  *  A member's own character's kit lives under /renders/: null — it never turns here. */
@@ -46,13 +44,6 @@ export function stockKitId(spin?: Spin | null): string | null {
 /** A stock actor's voice: its sample, played only when tapped. */
 export const voiceOf = (id: string): string => `/voices/${id}.mp3`;
 
-const two = (n: number) => String(n).padStart(2, "0");
-/** The feed's clock, one second on: "03:14:07" → "03:14:08" (24 h, wrapping). */
-export function feedTick(s: string): string {
-  const [h, m, x] = s.split(":").map((v) => Number(v) || 0);
-  const t = (h * 3600 + m * 60 + x + 1) % 86400;
-  return `${two(Math.floor(t / 3600))}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}`;
-}
 
 /** THE SWAY (the slide room's figures): how far either side of the front they rock, and one full rock's length. */
 export const SWAY_DEG = 12;
@@ -337,13 +328,18 @@ export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCam
  *  and the other three cast members on the left not bunched together" — "easy to tap each individually with good
  *  spacing"): everybody's feet on the same water line (`b`), everybody the same height (`h`); the cast evenly spaced
  *  in the LEFT zone (fewer of them: centred in it), the monster alone on the RIGHT, by the slide's lower end. */
-export const HALL_LINE = { wide: { b: 6, h: 42 }, tall: { b: 18, h: 30 } } as const;
+// (TALLER — the owner, 2026-12-12: "noticeably taller", the anomaly in proportion; a phone draws them a step shorter
+//  in CSS, `--hk`, so the heads stay under STEP 1)
+export const HALL_LINE = { wide: { b: 6, h: 42 }, tall: { b: 17, h: 40 } } as const;
 /** the left zone's cast centres (percent across the picture), for 1, 2 and 3 of them (wide: the picture stands on its
  *  RIGHT edge — the painted arrow is at it — so the left zone starts ~38% across) */
 export const CAST_XS: Readonly<Record<"wide" | "tall", Readonly<Record<number, ReadonlyArray<number>>>>> = {
   // (the first stands well in from the card's edge, its tag ≥ 12 px in — the owner, of his iPhone, 2026-12-11)
   wide: { 1: [52], 2: [48, 56], 3: [44, 52, 60] },
-  tall: { 1: [29], 2: [18, 40], 3: [12, 29, 46] },
+  // (tall, 2026-12-12: taller figures — CLEAR AIR between every body, arms and all: from 2% in from the card's edge to
+  //  across the corridor's left and middle, the third by the slide's low end in the water (never the hole, the arrow or
+  //  STEP 1); the coordinator, of a 1536 × 730 draw: "Isla's arm is behind Cole, Cole's shoulder covers Mei")
+  tall: { 1: [34], 2: [22.5, 45.5], 3: [12.5, 34, 55.5] },
 };
 const lined = (shape: "wide" | "tall") => Object.fromEntries(Object.entries(CAST_XS[shape]).map(([n, xs]) => [n, xs.map((x) => ({ x, ...HALL_LINE[shape] }))]));
 export const HALL_SPOTS: Readonly<Record<"wide" | "tall", Readonly<Record<number, ReadonlyArray<{ x: number; b: number; h: number }>>>>> = {
@@ -478,7 +474,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
             aria-label={t("Add cast")} onClick={() => onOpen(it)}>
             <span className="hv-hc-fig" aria-hidden="true"><i className="hv-hc-ripple" />{ADD_FIG}</span>
             <i className="hv-hc-hit" aria-hidden="true" />
-            <span className="hv-hc-pick" aria-hidden="true"><b>+</b><span className="hv-hc-pick-t">{t("Add cast")}</span></span>
+            <span className="hv-hc-pick" aria-hidden="true"><b>+</b></span>
           </button>
         );
       })}
@@ -501,6 +497,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
           buttons say the names to a reader; these are for the eye) */}
       <span ref={names} className="hv-hc-names" aria-hidden="true">
         {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}>{it.face!.name}</b>)}
+        {adds.map((it, j) => <b key={it.key} className="hv-hc-name is-add" style={at(people.length + j) as CSSProperties}>{t("Add cast")}</b>)}
         {monster && !asking ? <b className="hv-hc-name is-mon" style={monAt as CSSProperties}>{monster.label}</b> : null}
       </span>
     </div>
@@ -1043,19 +1040,14 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
   return typeof document === "undefined" ? node : createPortal(node, document.body);
 }
 
-/** THE FEED: a faint REC and a clock that ticks, on the hall like a security camera's — and now and then the thing in
- *  the far doorway is GONE, and then CLOSER (`data-v2door` on the house: a mark of its own, never a class). Not under
- *  less motion, not in a hidden tab, not while the hall is off the screen, never during the way in or the blackout. */
+/** THE FEED: now and then the thing in the far doorway is GONE, and then CLOSER (`data-v2door` on the house: a mark of
+ *  its own, never a class). Not under less motion, not in a hidden tab, not while the hall is off the screen, never
+ *  during the way in or the blackout. (Its camera stamp and its clock are gone — the owner, 2026-12-12: "remove
+ *  it entirely, every screen size"; what is drawn is only an empty, hidden mark the house is found from.) */
 export function Feed({ calm, seen }: { calm: boolean; seen: boolean }) {
-  const clock = useRef<HTMLSpanElement | null>(null);
+  const clock = useRef<HTMLElement | null>(null);
   const seenNow = useRef(seen);
   seenNow.current = seen;
-  useEffect(() => {
-    const el = clock.current;
-    if (!el || calm) return;
-    const id = window.setInterval(() => { if (!document.hidden) el.textContent = feedTick(el.textContent || FEED_START); }, 1000);
-    return () => window.clearInterval(id);
-  }, [calm]);
   useEffect(() => {
     const root = clock.current?.closest<HTMLElement>(".fh");
     if (!root || calm) return;
@@ -1074,14 +1066,7 @@ export function Feed({ calm, seen }: { calm: boolean; seen: boolean }) {
     again();
     return () => { ids.forEach((id) => window.clearTimeout(id)); root.removeAttribute("data-v2door"); };
   }, [calm]);
-  // ("CAM 01" and "REC" are the marks a camera burns into its own picture, as the house's own "REC" — not translated)
-  return (
-    <div className="hv-osd" aria-hidden="true">
-      <span className="hv-cam">CAM 01</span>
-      <span className="hv-rec"><i />REC</span>
-      <span ref={clock} className="hv-ts">{FEED_START}</span>
-    </div>
-  );
+  return <i ref={clock} className="hv-feed" hidden aria-hidden="true" />;
 }
 
 /** THE DOORWAY'S SNOW: a camera's faint interference, inside the far doorway only (it is cut by the doorway, and every
@@ -1163,13 +1148,6 @@ export const HALL_V2_CSS = `
 @keyframes hvFileIn{from{opacity:0;scale:.96;}to{opacity:1;scale:1;}}
 @keyframes hvBars{0%,100%{transform:scaleY(.3);}50%{transform:scaleY(1);}}
 
-/* 4 · THE FEED: a faint REC and its clock, in the hall's corner (the way back has the other) — lit whatever the bulb does */
-.fh.is-v2 .hv-osd{position:absolute;z-index:6;right:14px;top:16px;display:flex;align-items:center;gap:10px;pointer-events:none;font:500 12.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:rgba(226,255,236,.8);text-shadow:0 0 6px rgba(63,224,140,.45),0 1px 2px #000;}
-.fh.is-v2 .hv-cam{opacity:.7;}
-.fh.is-v2 .hv-rec{display:inline-flex;align-items:center;gap:5px;color:#ff9a90;text-shadow:0 0 6px rgba(255,59,59,.6),0 1px 2px #000;}
-.fh.is-v2 .hv-rec i{display:block;width:7px;height:7px;border-radius:50%;background:var(--fh-red);box-shadow:0 0 8px var(--fh-red);animation:hvRec 1.2s steps(1) infinite;}
-@media(max-width:420px){.fh.is-v2 .hv-osd{top:20px;right:12px;gap:8px;font-size:11px;}.fh.is-v2 .hv-cam{display:none;}}
-@keyframes hvRec{50%{opacity:.12;}}
 /* …the far doorway's snow: inside the doorway only, under every word */
 .fh.is-v2 .hv-door{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
 .fh.is-v2 .hv-snow{position:absolute;inset:-50%;background-image:${NOISE};background-size:150px 150px;opacity:.09;mix-blend-mode:screen;animation:hvSnow .34s steps(4) infinite,hvCreep 13s ease-in-out infinite;}
@@ -1529,10 +1507,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-sh-films.on{background:var(--hv-acc);color:#04110a;}
 .fh.is-v2 .hv-sh-films.on small{color:rgba(4,17,10,.7);}
 @media(hover:hover){.fh.is-v2 .hv-sh-films:not(.on):hover{background:rgba(14,18,10,.82);}}
-/* the way back and the feed, re-lit for a bright room */
+/* the way back, re-lit for a bright room */
 .fh.is-v2 .fh-back{background:rgba(14,18,10,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:#fff;}
-.fh.is-v2 .hv-osd{color:rgba(255,255,255,.92);text-shadow:0 1px 2px rgba(0,0,0,.65),0 0 8px rgba(0,0,0,.3);}
-.fh.is-v2 .hv-rec{color:#ffd6d1;text-shadow:0 1px 2px rgba(0,0,0,.65);}
 
 /* THE CAST, STANDING IN THE WATER — left and centre, never over the slide or the doorway: each one's feet on the water
    (where its spot says, a percent of the picture), a soft ripple round them and their reflection under them; the
@@ -1605,8 +1581,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-ridebox .hv-rb-film{opacity:0;}
 .fh.is-v2.hv-ridebox.is-flying .hv-rb-film{opacity:1;}
 .fh.is-v2.hv-ridebox .hv-hc-name{display:none;}
-.fh.is-v2 .fh-back,.fh.is-v2 .hv-mode,.fh.is-v2 .hv-osd,.fh.is-v2 .hv-sh-films,.fh.is-v2 .hv-sh-door,.fh.is-v2 .hv-sh-slide,.fh.is-v2 .hv-sh-go,.fh.is-v2 .hv-hc-name,.fh.is-v2 .hv-hc-pick{transition:opacity .18s ease-out;}
-.fh.is-v2[data-v2ride] .fh-back,.fh.is-v2[data-v2ride] .fh-hall .hv-mode,.fh.is-v2[data-v2ride] .hv-osd,.fh.is-v2[data-v2ride] .hv-sh-films,.fh.is-v2[data-v2ride] .hv-sh-door,.fh.is-v2[data-v2ride] .hv-sh-slide,.fh.is-v2[data-v2ride] .hv-sh-go,.fh.is-v2[data-v2ride] .hv-step1,.fh.is-v2[data-v2ride] .hv-hc-pick,.fh.is-v2[data-v2ride] .hv-hc-name,.fh.is-v2[data-v2ride] .fh-hall .fh-drawer,.fh.is-v2[data-v2ride] .fh-hall .hv-file{opacity:0;pointer-events:none;}
+.fh.is-v2 .fh-back,.fh.is-v2 .hv-mode,.fh.is-v2 .hv-sh-films,.fh.is-v2 .hv-sh-door,.fh.is-v2 .hv-sh-slide,.fh.is-v2 .hv-sh-go,.fh.is-v2 .hv-hc-name,.fh.is-v2 .hv-hc-pick{transition:opacity .18s ease-out;}
+.fh.is-v2[data-v2ride] .fh-back,.fh.is-v2[data-v2ride] .fh-hall .hv-mode,.fh.is-v2[data-v2ride] .hv-sh-films,.fh.is-v2[data-v2ride] .hv-sh-door,.fh.is-v2[data-v2ride] .hv-sh-slide,.fh.is-v2[data-v2ride] .hv-sh-go,.fh.is-v2[data-v2ride] .hv-step1,.fh.is-v2[data-v2ride] .hv-hc-pick,.fh.is-v2[data-v2ride] .hv-hc-name,.fh.is-v2[data-v2ride] .fh-hall .fh-drawer,.fh.is-v2[data-v2ride] .fh-hall .hv-file{opacity:0;pointer-events:none;}
 .fh.is-v2[data-v2ride] .hv-sh::after{opacity:0;transition:opacity .18s ease-out;}
 .fh.is-v2[data-v2ride] .hv-hallcast,.fh.is-v2[data-v2ride] .hv-hc,.fh.is-v2[data-v2ride] .hv-hc-hit{pointer-events:none;}
 .fh.is-v2.hv-ridebox.is-flying .hv-hc{transform-origin:50% 72%;}
@@ -1741,7 +1717,6 @@ export const HALL_V2_CSS = `
   .fh.is-v2 .fh-head-studio .hv-mode,.fh.is-v2 .hv-more>.hv-mode{display:none;}
   .fh.is-v2 .fh-hall .hv-mode{display:inline-flex;position:absolute;z-index:7;top:14px;right:12px;}
   .fh.is-v2 .fh-hall .hv-mode button{min-height:38px;padding:0 12px;font-size:12px;}
-  .fh.is-v2 .hv-osd{display:none;}
 }
 /* (the hall's left door: no words of its own any more — the switch says it; the door still opens it on a wide screen) */
 .fh.is-v2 .fh-d-ff .fh-sign{display:none;}
@@ -1767,7 +1742,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-scan{display:none;}
 
 /* LESS MOTION: nothing of v2 moves (the house's own rule stills every animation in it too; this says so for v2's own) */
-@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-snow,.fh.is-v2 .hv-rec i,.fh.is-v2 .hv-bars b,.fh.is-v2 .hv-file,.fh.is-v2 .hv-hc-ripple::after,.fh.is-v2 .hv-hc{animation:none !important;}
+@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-snow,.fh.is-v2 .hv-bars b,.fh.is-v2 .hv-file,.fh.is-v2 .hv-hc-ripple::after,.fh.is-v2 .hv-hc{animation:none !important;}
   /* (no ride and no fly-past — the room comes with a quick fade, and goes with one: a fade is no motion; the cards
      simply stand there) */
   .fh.is-v2.hv-trip.is-fade{animation:hvMenuIn .22s ease-out both !important;}
@@ -1950,14 +1925,30 @@ export const HALL_V2_CSS = `
 /* (their films' row: swiped, with no bar under it) */
 .fh.is-v2 .hv-films-strip{scrollbar-width:none;}
 .fh.is-v2 .hv-films-strip::-webkit-scrollbar{display:none;}
-/* (a wide screen, scrolled to the end: the hall's foot meets the studio's — it stands as far down as the page under the
-   studio leaves room for; --fh-below is measured by the house) */
-@media(min-width:1024px){
-  .fh.is-v2 .fh-hall{top:max(0px,calc(100vh - max(560px,100vh - var(--fh-top)) - var(--fh-below,0px)));}
-  @supports (height:100dvh){.fh.is-v2 .fh-hall{top:max(0px,calc(100dvh - max(560px,100dvh - var(--fh-top)) - var(--fh-below,0px)));}}
-}
 /* THE HALL'S "+ Add cast": its words on a small dark pill, as the names' tags — readable on the pale water */
 .fh.is-v2 .hv-hc.is-add .hv-hc-pick-t{padding:3px 8px;border-radius:4px;letter-spacing:.04em;text-shadow:none;color:#fff;background:rgba(14,18,10,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);}
+/* ───────── 2026-12-12 · THE LAPTOP REVIEW (the owner, on a 1536 × 730 laptop) ─────────
+   (2) A TALLER CAST: one foot line, the heights from HALL_LINE — on a phone a step shorter (--hk), so the heads stay
+   under STEP 1's box. */
+.fh.is-v2 .hv-hc{height:calc(var(--th) * var(--hk,1));}
+@media(max-width:600px){.fh.is-v2 .hv-sh{--hk:.84;}}
+/* (the anomaly's tap: the lower three quarters of it — its hood stands under the way in, whose tap that is) */
+.fh.is-v2 .hv-hc.is-mon .hv-hc-hit{height:74%;}
+/* (3) an empty place: its + on the body, "Add cast" on the dark tag at its feet, on the names' line */
+.fh.is-v2 .hv-hc.is-add .hv-hc-pick{top:30%;}
+.fh.is-v2 .hv-hc-name.is-add,.fh.is-v2 .hv-hc-name.is-add.is-tight{padding-inline:4px;text-transform:none;letter-spacing:0;}
+/* (4) NO SEAM DOWN THE EDGE: the picture runs 2 px past every edge of the hall (it was cut exactly at it — on a laptop
+   that scales the page, the last column of pixels mixed with the dark under it into a darker line), and the hall has
+   no outline of its own: the photograph is its own edge. */
+.fh.is-v2 .hv-sh-plate{--pw:calc(max(100cqw,calc(100cqh * var(--ar))) + 4px);}
+.fh.is-v2 .fh-hall{box-shadow:none;}
+/* (5) A WIDE SCREEN: ONE NORMAL PAGE — nothing sticks, nothing scrolls on its own; the hall and the studio two cards
+   side by side, a clean gap between, the same rounded corners, their tops level; the whole page scrolls as one */
+@media(min-width:1024px){
+  .fh.is-v2{column-gap:16px;}
+  .fh.is-v2 .fh-hall{position:relative;top:auto;border-radius:18px;}
+  .fh.is-v2 .fh-room{border-radius:18px;}
+}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:

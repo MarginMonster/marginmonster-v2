@@ -679,7 +679,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const castCount = () => {
     const mine = (casting?.stars || []).slice(0, 3).filter(Boolean).length;
     const standing = figures.filter((f) => f.slot !== null && f.slot < 3 && !!f.face).length;
-    return mine === 0 && standing > 0 ? t("Auto-cast") : t("{n} of {m} picked", { n: standing, m: 3 });
+    return mine === 0 ? t("Auto-cast") : t("{n} of {m} picked", { n: standing, m: 3 });
   };
   const trayBox = (from: "hall" | "studio") => (casting && tray && tray.from === from ? (
     <div className={`fr is-dark fh-tray${from === "hall" ? " fh-drawer" : ""}`}>
@@ -732,10 +732,13 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   // (2026-12-01 — a LIT place nobody is picked for has the one WE cast standing in it, lit and named (`ours`); a place
   //  behind the lit ones with nobody picked is a SILHOUETTE that says "Add someone" (`shade`))
   const lits = casting?.lit ?? Infinity;
+  // (v2 — the owner, 2026-12-12: "starting out, ALL THREE cast places are the dashed Add cast silhouette until the user
+  //  changes one": nobody we cast stands in its hall; every place nobody picked is a silhouette. Start still casts the
+  //  empty places — that is the page's, and unchanged.)
   const figures: Array<{ key: string; face: { id?: string; name: string; img?: string; spin?: Spin | null } | null; slot: number | null; ours?: boolean; shade?: boolean }> = stars
     ? stars.map((s, i) => {
-      const mine = !s && i < lits ? auto?.stand[i] || null : null;
-      return { key: `s${i}`, face: s || mine, slot: i, ours: !!mine, shade: !s && i >= lits };
+      const mine = !s && i < lits && !v2 ? auto?.stand[i] || null : null;
+      return { key: `s${i}`, face: s || mine, slot: i, ours: !!mine, shade: !s && (!!v2 || i >= lits) };
     })
     : cast.slice(0, 2).map((c) => ({ key: c.id, face: c, slot: null }));
   // (who stands in for a place we cast: the stock cast's own figures, nobody who is already picked)
@@ -809,11 +812,13 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const coverOf = (f: RoomFilm) => f.poster || `/vthumb/${f.video.split("?")[0].split("/").pop()}`;
   const monSrc = shown ? (shown.spin ? spinFrame(shown.spin, 0) : shown.img) : "";
 
+  // (no cast to pick yet — the builder not this room's: v2's hall stands nobody there, never people who are not the
+  //  film's — 2026-12-12)
   // (v2: THE SLIDE ROOM — the hall's own picture; the cast in its water, the monster in its far doorway, and the slide the
   //  way into "More in …": a tap rides it, in the hall, and its white is the menu's)
   const slideRoom = v2 ? (
     <v2.SlideHall calm={calm} t={t} title={name} onOpen={openItem}
-      items={stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))] : figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face }))}
+      items={stageItems.length ? [...stageItems.filter((it) => it.kind !== "add"), ...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))] : casting ? figures.filter((f) => !!f.face).map((f) => ({ key: f.key, kind: "star" as const, slot: -1, face: f.face })) : []}
       monsterFace={pickedMonster} monsterReady={!!monsterRow} monsterOn={tray?.slot === "monster"}
       monsterLabel={monsterRow ? (pickedMonster ? pickedMonster.name : t("Add anomaly")) : t("The anomaly")}
       monsterSub={monsterRow ? (pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")) : ""}
