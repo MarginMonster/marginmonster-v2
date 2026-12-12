@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHAR_DESC_MAX, charKindOf, characterContinuity, characterEditPrompt, characterPreviewPrompt, creatureBody, moodWords, ordinaryParts } from "../app/lib/character-prompts.ts";
+import { CHAR_DESC_MAX, HEAD_TO_TOE, charKindOf, characterContinuity, characterEditPrompt, characterPreviewPrompt, creatureBody, moodWords, ordinaryParts } from "../app/lib/character-prompts.ts";
 import { STORY_LAST_MODEL, STORY_MODEL, STORY_SECOND_MODEL } from "../app/lib/story-picture.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -61,7 +61,9 @@ test("THE MAKER'S WORDS WIN: his Creature is a real woman with ONLY the wrongnes
   // with a star-shaped maw for a head, spines and claws. The recipe said "a creature" first, then forbade what he
   // asked for ("no human face, no human hands, no human physique"), and quoted him last.
   const p = characterPreviewPrompt("monster", HIS, false);
-  assert.ok(p.indexOf("In the maker's words: Demonic woman") < 160, "his words come first, as the subject");
+  // (after the one framing line every preview leads with — ALWAYS HEAD TO TOE, 2026-12-12)
+  assert.ok(p.startsWith(HEAD_TO_TOE));
+  assert.ok(p.indexOf("In the maker's words: Demonic woman") < HEAD_TO_TOE.length + 160, "his words come first, as the subject");
   for (const contradiction of [/no human face/i, /no human physique/i, /Do NOT make it more human/i, /character design of a creature/i, /do not dress it/i]) {
     assert.doesNotMatch(p, contradiction, `nothing may contradict "woman human body": ${contradiction}`);
   }
@@ -75,7 +77,8 @@ test("THE MAKER'S WORDS WIN: his Creature is a real woman with ONLY the wrongnes
   // "demonic", "off putting", "unsettling" are a mood: the face and the light, never the body
   assert.match(p, /Every word of mood in that description is carried only by the expression, the stare, the stillness and the light — never by changing the body/);
   assert.match(p, /PHOTOGRAPHED, as real as a frame of a film/);
-  assert.match(p, /down to the knees[^.]*the face — and anything wrong with it — is clearly seen/, "the wrongness in a face is not lost at head-to-feet size");
+  assert.match(p, /from head to feet[^.]*the face turned to the light so that it — and anything wrong with it — is clearly seen/, "whole, and the wrongness in the face still reads");
+  assert.doesNotMatch(p, /down to the knees/, "never cropped at the knees (2026-12-12)");
 });
 
 test("…the same words as a Person keep the wrongness; a werewolf stays a werewolf in its shirt", () => {
@@ -132,10 +135,10 @@ test("A PICTURE IS THE TRUTH: a Creature made from a picture with no words is th
   // body with a woman's grinning face". The beast's wording (horns, spikes, fur; never more human) was said of
   // every picture.
   const p = characterPreviewPrompt("monster", "", true);
-  assert.match(p, /^Photograph EXACTLY the one in the reference image/);
+  assert.ok(p.startsWith(`${HEAD_TO_TOE} Photograph EXACTLY the one in the reference image`));
   assert.match(p, /the same being, whatever it is: a person, a creature, or anything between/);
   assert.match(p, /Nothing is added and nothing is taken away: it is made neither more human nor more monstrous than the reference shows it/);
-  assert.match(p, /Framed as the reference is framed/, "a face is not given an invented monster's body below it");
+  assert.match(p, /where the reference shows less of them, the rest of them is continued as plainly and ordinarily as what it does show — nothing monstrous is invented below a face/, "whole — and a face is not given an invented monster's body below it");
   for (const added of [/horns?/i, /antlers?/i, /spikes?/i, /\bfur\b/i, /claws?/i, /no human/i, /more human and do not dress/i, /whole creature is in frame/i]) {
     assert.doesNotMatch(p, added, `a picture with no words is not told ${added}`);
   }
@@ -151,7 +154,8 @@ test("A PICTURE IS THE TRUTH: a Creature made from a picture with no words is th
 test("AN EDIT IS AN EDIT: the look already seen is changed only where the new words change it", () => {
   // 2026-11-24: "I tried to edit her hair to blonde and it changed her face."
   const p = characterEditPrompt("person", "a woman with dark brown hair and a wide grin", "a woman with blonde hair and a wide grin");
-  assert.match(p, /^Edit the reference image: it is the character exactly as the maker has already seen it\./);
+  assert.ok(p.startsWith(`${HEAD_TO_TOE} Edit the reference image: it is the character exactly as the maker has already seen it.`));
+  assert.match(p, /shown whole, from head to feet/);
   assert.match(p, /It was drawn from these words: a woman with dark brown hair and a wide grin\./);
   assert.match(p, /The maker has changed the words to: a woman with blonde hair and a wide grin\./);
   assert.match(p, /Change ONLY what the new words change from the old ones — nothing else/);
@@ -190,11 +194,31 @@ test("a cartoon stays a cartoon: its own style from a picture, a film-quality on
   assert.doesNotMatch(fromWords, /photograph/i);
 });
 
-test("only a person is photographed as a presenter, waist up", () => {
+test("a person is photographed whole too — head to shoes, never waist up (2026-12-12)", () => {
   const p = characterPreviewPrompt("person", "warm smile, early 30s, short dark curls", true);
   assert.match(p, /EXACT same one/);
-  assert.match(p, /waist up/);
-  assert.match(characterPreviewPrompt("person", "a baker in her fifties", false), /photorealistic professional portrait photograph of one person/);
+  assert.match(p, /the whole figure from head to shoes/);
+  assert.doesNotMatch(p, /waist up|half-body/i);
+  assert.match(characterPreviewPrompt("person", "a baker in her fifties", false), /photorealistic professional full-length photograph of one person/);
+});
+
+test("ALWAYS HEAD TO TOE: every preview of every kind leads with the full-length line, whatever the words say", () => {
+  // the owner, 2026-12-12: two of three previews were cut at the knees or the waist though the words said
+  // "full body, head to shoes" — a registered figure stands full height in the film halls
+  assert.match(HEAD_TO_TOE, /^A FULL-LENGTH picture of ONE figure: the whole body from the top of the head to the soles of the feet, both feet on the ground/);
+  const words = ["", "a tall woman in a red coat, close-up of her face", "a hulking swamp creature with antlers", "a round orange fox cub", HIS];
+  for (const kind of ["person", "cartoon", "monster"] as const) {
+    for (const d of words) {
+      for (const ref of [false, true]) {
+        if (!d && !ref) continue;
+        const p = characterPreviewPrompt(kind, d, ref);
+        assert.ok(p.startsWith(HEAD_TO_TOE), `${kind} / ${ref ? "picture" : "words"} / "${d.slice(0, 20)}": said first`);
+        assert.doesNotMatch(p, /waist up|half-body|down to the knees|Framed as the reference is framed/i, `${kind}: nothing that crops`);
+        assert.match(p, /head to (?:feet|shoes)|top of its head to its feet/, `${kind}: said again where the framing is`);
+      }
+    }
+  }
+  assert.ok(characterEditPrompt("monster", "a pale woman", "a pale woman with red hair").startsWith(HEAD_TO_TOE));
 });
 
 test("a description is bounded and tidied before it reaches the picture model", () => {
