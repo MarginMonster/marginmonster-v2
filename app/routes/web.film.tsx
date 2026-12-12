@@ -5643,27 +5643,37 @@ export default function FilmStudio() {
   const heroTitle = hero?.name || tmpl?.name || "Film";
   /* THE ROOM ASKS THE REST TOO (the owner, 2026-12-12: "the options at least"): captions and the narrator sit under Shape
    * in the slide room — the same state the builder's Captions and Narrator cards set, so the next page asks neither again. */
+  const roomVoices = hallV2On ? (() => {
+    const all = [...d.myVoices.map((v) => ({ id: v.voiceId, label: v.label, blurb: t("your own voice") })), ...d.voices.map((v) => ({ id: v.id, label: v.label, blurb: v.blurb })), ...CHARACTER_VOICES.map((v) => ({ id: v.id, label: t(v.label), blurb: t(v.blurb) }))];
+    const at = all.findIndex((v) => v.id === narratorId);
+    return at > 0 ? [all[at], ...all.slice(0, at), ...all.slice(at + 1)] : all;
+  })() : [];
   const roomExtras = hallV2On ? (<>
     <div className="fh-sec hv-sec-extras">
-      <div className="fh-lab"><i>06</i><span id="fh-h-caps">{t("Captions")}</span>
-        <div className="fh-shapes" role="group" aria-labelledby="fh-h-caps">
-          {CAPTION_STYLES.map((c) => (
-            <button type="button" key={c.key} className={`fh-shape${captions === c.key ? " on" : ""}`} aria-pressed={captions === c.key} title={t(c.blurb)} onClick={() => setCapPick(c.key)}><b>{t(c.label)}</b></button>
-          ))}
-        </div>
+      <div className="fh-lab"><i>06</i><span id="fh-h-caps">{t("Captions")}</span></div>
+      <div className="hv-caps" role="group" aria-labelledby="fh-h-caps">
+        {CAPTION_STYLES.map((c) => (
+          <button type="button" key={c.key} className={`hv-cap${captions === c.key ? " on" : ""}`} aria-pressed={captions === c.key} title={t(c.blurb)} onClick={() => setCapPick(c.key)}>
+            <span className="hv-cap-demo" aria-hidden="true">
+              {c.key === "bold" && <i>{t("the door opened")}</i>}
+              {c.key === "highlight" && (() => { const w = t("the door opened").split(" "); return <i>{w.slice(0, -1).join(" ")}{w.length > 1 ? " " : ""}<b>{w[w.length - 1]}</b></i>; })()}
+              {c.key === "subtitles" && <i className="sub">{t("the door opened")}</i>}
+            </span>
+            <b>{t(c.label)}</b>
+          </button>
+        ))}
       </div>
     </div>
     {roomPick !== "acted" && (
       <div className="fh-sec hv-sec-extras">
         <div className="fh-lab"><i>07</i><span id="fh-h-voice">{t("Narrator")}</span></div>
-        <div className="hv-ex-row">
-          <select className="hv-ex-sel" aria-labelledby="fh-h-voice" value={narrPick} onChange={(e) => setNarrPick(e.target.value)}>
-            <option value="">{t("Our pick for this format")}</option>
-            {d.myVoices.length > 0 && <optgroup label={t("My voices")}>{d.myVoices.map((v) => <option key={v.voiceId} value={v.voiceId}>{v.label}</option>)}</optgroup>}
-            <optgroup label={t("Character voices")}>{CHARACTER_VOICES.map((v) => <option key={v.id} value={v.id}>{t(v.label)}</option>)}</optgroup>
-            <optgroup label={t("People's voices")}>{d.voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</optgroup>
-          </select>
-          <button type="button" className="hv-ex-play" onClick={() => playVoice(narratorId)} aria-label={t("Hear this voice")} title={t("Hear this voice")}><Ico n="sound" size={16} /></button>
+        <div className="hv-voices" role="group" aria-labelledby="fh-h-voice">
+          {roomVoices.map((v) => (
+            <div className={`hv-vo${narratorId === v.id ? " on" : ""}`} key={v.id}>
+              <button type="button" className="hv-vo-pick" aria-pressed={narratorId === v.id} onClick={() => setNarrPick(v.id)}><b>{v.label}</b><small>{!narrPick && narratorId === v.id ? t("Our pick") : v.blurb}</small></button>
+              <button type="button" className="hv-vo-play" onClick={() => playVoice(v.id)} aria-label={t("Hear {name}", { name: v.label })} title={t("Hear this voice")}><span><Ico n="sound" size={14} /></span></button>
+            </div>
+          ))}
         </div>
       </div>
     )}
@@ -5940,7 +5950,7 @@ export default function FilmStudio() {
               <img className="fs-hero-art" src={stillOf(hero?.media || template)} alt="" onError={stillFallback} />
               <div className="fs-hero-scrim" aria-hidden="true" />
               <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t(v2Builder ? "Back" : "Formats")}</button>
-              <div className="fs-hero-ttl">{v2Builder ? t("Your horror film") : t(heroTitle)}</div>
+              {v2Builder ? <div className="fs-hero-ttl">{t("Your horror film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
               <div className="fs-hero-sub">{v2Builder ? [[...pickedStars.map((r) => r.name), ...(pickedMonster ? [pickedMonster.name] : [])].join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
             </div>
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in
@@ -6486,7 +6496,7 @@ export default function FilmStudio() {
                 each, its poster and its word — one tap to change it. Only where there is a genre to pick (genreOn), and then
                 the steps after it count on from 2 (stepAt). */}
             {genreOn && hero && (
-              <button type="button" data-inroom={v2Builder ? "" : undefined} ref={genreCardRef} style={{ order: -2 }} className={`mm-card${storyCard === "genre" ? " on" : ""}${storyDone.genre ? " done" : ""}`} aria-expanded={storyCard === "genre"} onClick={() => tapStory("genre")}>
+              <button type="button" ref={genreCardRef} style={{ order: -2 }} className={`mm-card${storyCard === "genre" ? " on" : ""}${storyDone.genre ? " done" : ""}`} aria-expanded={storyCard === "genre"} onClick={() => tapStory("genre")}>
                 <span className="mm-step" aria-hidden="true">{storyDone.genre ? <Ico n="check" size={13} /> : 1}</span>
                 <span className="mm-card-top"><span className={`mm-card-ico is-genre ${hero.tint}`}>{fmtIcon(hero.tmpl, hero.told === "narrated")}</span><span className="mm-card-ttl"><span className="mm-card-kick">{t(genreWay === "anime" ? "The look" : "The kind")}</span><b>{t(genreWay === "anime" ? "Style" : "Genre")}</b></span></span>
                 <span className="mm-val">{t(hero.card)}</span>
@@ -6514,7 +6524,7 @@ export default function FilmStudio() {
                 disc for anyone not cast yet), their names, and how many have a face. */}
             {/* (…and until the step has been opened once it ASKS — one pulse when it is on screen, one line under
                 the faces. It asks; it never opens itself, and Generate never waits on it.) */}
-            <button type="button" data-inroom={v2Builder ? "" : undefined} ref={castCardRef} style={{ order: 1 }} className={`mm-card${storyCard === "cast" ? " on" : ""}${storyDone.cast ? " done" : ""}${castNudge && castLit ? " is-new" : ""}`} onClick={() => tapStory("cast")}>
+            <button type="button" ref={castCardRef} style={{ order: 1 }} className={`mm-card${storyCard === "cast" ? " on" : ""}${storyDone.cast ? " done" : ""}${castNudge && castLit ? " is-new" : ""}`} onClick={() => tapStory("cast")}>
               <span className="mm-step" aria-hidden="true">{storyDone.cast ? <Ico n="check" size={13} /> : 1 + stepAt}</span>
               {scripted ? (<>
                 <span className="mm-card-top">
@@ -6565,7 +6575,7 @@ export default function FilmStudio() {
             </button>
             {/* (How it's told is not a step any more: it is the HERO that was picked — film-heroes.ts) */}
             {/* 2 · Length (3 after the Genre card: stepAt — and so on down) */}
-            <button type="button" data-inroom={v2Builder ? "" : undefined} style={{ order: 5 }} className={`mm-card${storyCard === "length" ? " on" : ""}${storyDone.length ? " done" : ""}`} onClick={() => tapStory("length")}>
+            <button type="button" style={{ order: 5 }} className={`mm-card${storyCard === "length" ? " on" : ""}${storyDone.length ? " done" : ""}`} onClick={() => tapStory("length")}>
               <span className="mm-step" aria-hidden="true">{storyDone.length ? <Ico n="check" size={13} /> : 2 + stepAt}</span>
               <span className="mm-card-top"><span className="mm-card-ico c4"><Ico n="film" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The cut")}</span><b>{t("Length")}</b></span></span>
               <span className="mm-val">{lenLabel(scenes)}{narrated ? ` · ${scenes === 1 ? t("1 scene") : t("{n} scenes", { n: scenes })}` : ""}</span>
@@ -6575,19 +6585,19 @@ export default function FilmStudio() {
               )}
             </button>
             {/* 3 · Shape */}
-            <button type="button" data-inroom={v2Builder ? "" : undefined} style={{ order: 7 }} className={`mm-card${storyCard === "shape" ? " on" : ""}${storyDone.shape ? " done" : ""}`} onClick={() => tapStory("shape")}>
+            <button type="button" style={{ order: 7 }} className={`mm-card${storyCard === "shape" ? " on" : ""}${storyDone.shape ? " done" : ""}`} onClick={() => tapStory("shape")}>
               <span className="mm-step" aria-hidden="true">{storyDone.shape ? <Ico n="check" size={13} /> : 3 + stepAt}</span>
               <span className="mm-card-top"><span className="mm-card-ico c3"><Ico n="expand" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The frame")}</span><b>{t("Shape")}</b></span></span>
               <span className="mm-val">{shapeName}</span>
             </button>
             {/* 4 · Captions */}
-            <button type="button" data-inroom={v2Builder ? "" : undefined} style={{ order: 9 }} className={`mm-card${storyCard === "captions" ? " on" : ""}${storyDone.captions ? " done" : ""}`} onClick={() => tapStory("captions")}>
+            <button type="button" style={{ order: 9 }} className={`mm-card${storyCard === "captions" ? " on" : ""}${storyDone.captions ? " done" : ""}`} onClick={() => tapStory("captions")}>
               <span className="mm-step" aria-hidden="true">{storyDone.captions ? <Ico n="check" size={13} /> : 4 + stepAt}</span>
               <span className="mm-card-top"><span className="mm-card-ico c1"><Ico n="article" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The words")}</span><b>{t("Captions")}</b></span></span>
               <span className="mm-val">{capName}{captions !== "off" ? <> · {t(captions === "bold" ? "big words, in time" : captions === "highlight" ? "the spoken word lights up" : "a line along the bottom")}</> : null}</span>
             </button>
             {/* 5 · Narrator (narrated) or Engine (acted) */}
-            <button type="button" data-inroom={v2Builder && narrated ? "" : undefined} style={{ order: 11 }} className={`mm-card${storyCard === "voice" ? " on" : ""}${storyDone.voice ? " done" : ""}`} onClick={() => tapStory("voice")}>
+            <button type="button" data-keep={v2Builder && !narrated ? "" : undefined} style={{ order: 11 }} className={`mm-card${storyCard === "voice" ? " on" : ""}${storyDone.voice ? " done" : ""}`} onClick={() => tapStory("voice")}>
               <span className="mm-step" aria-hidden="true">{storyDone.voice ? <Ico n="check" size={13} /> : 5 + stepAt}</span>
               {narrated
                 ? <><span className="mm-card-top"><span className="mm-card-ico c5"><Ico n="headphones" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The voice")}</span><b>{t("Narrator")}</b></span></span>
@@ -7509,9 +7519,9 @@ ${CAST_ID_CSS}
 .fs-v2b .fs-hero-back{position:static;color:#14201A;background:#fff;border-color:rgba(20,32,26,.16);}
 .fs-v2b .fs-hero-ttl{position:static;flex:1 1 auto;font-size:22px;color:#14201A;text-shadow:none;}
 .fs-v2b .fs-hero-sub{position:static;flex:1 1 100%;font-size:13px;color:#4A554E;text-shadow:none;}
-.fs-v2b .mm-topic:has(textarea:not(:placeholder-shown)) .fk-nudge{display:none;}
+.fs-v2b .mm-topic:has(textarea:not(:placeholder-shown)) > textarea + div:not(.fs-toldin){display:none;}
 .fs-v2b .mm-hint{display:none;}
-.fs-v2b .mm-card[data-inroom]{display:none;}
+.fs-v2b .mm-story .mm-card:not([data-keep]){display:none;}
 .fs-v2b .fs-go-card[data-wait]{display:none;}
 .fs-stage{animation:fsstagein .46s cubic-bezier(.2,.7,.2,1) both;transform-origin:center top;}
 @keyframes fsstagein{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:none}}

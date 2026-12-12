@@ -2131,9 +2131,25 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-look-tile .fh-room{background:transparent;background-image:none;}
 /* THE REST OF THE OPTIONS, IN THE ROOM (2026-12-12, the owner: "the options at least" on page one): captions as chips,
    the narrator as one native list with a button to hear it. */
-.fh.is-v2 .hv-ex-row{display:flex;align-items:center;gap:8px;margin:6px 0 2px;}
-.fh.is-v2 .hv-ex-sel{flex:1 1 auto;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--fh-line);background:#fff;color:#14201A;font-family:Poppins,sans-serif;font-size:13px;font-weight:600;padding:0 10px;}
-.fh.is-v2 .hv-ex-play{flex:none;min-height:44px;min-width:44px;border-radius:10px;border:1px solid var(--fh-line);background:#fff;color:#0C7A46;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+.fh.is-v2 .hv-caps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 2px;}
+.fh.is-v2 .hv-cap{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:5px 5px 8px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--fh-line);cursor:pointer;font-family:Poppins,sans-serif;transition:transform .14s,box-shadow .14s,background .14s;}
+.fh.is-v2 .hv-cap:hover{transform:translateY(-1px);}
+.fh.is-v2 .hv-cap.on{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46,0 10px 20px -14px rgba(12,122,70,.7);}
+.fh.is-v2 .hv-cap-demo{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:radial-gradient(120% 90% at 50% 20%,#2A5A41 0%,#0F2A1C 55%,#0A1C13 100%);display:flex;align-items:center;justify-content:center;}
+.fh.is-v2 .hv-cap-demo i{font-style:normal;font-weight:800;font-size:11px;line-height:1.05;text-align:center;text-transform:uppercase;color:#fff;text-shadow:0 1px 0 #000,0 0 8px rgba(0,0,0,.7);padding:0 4px;}
+.fh.is-v2 .hv-cap-demo i b{color:#E7C879;}
+.fh.is-v2 .hv-cap-demo i.sub{position:absolute;left:0;right:0;bottom:6px;font-weight:600;font-size:8px;text-transform:none;}
+.fh.is-v2 .hv-cap>b{font-size:11.5px;font-weight:700;color:#14201A;text-align:center;}
+.fh.is-v2 .hv-voices{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 26px 6px 2px;margin:0 -2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);}
+.fh.is-v2 .hv-voices::-webkit-scrollbar{display:none;}
+.fh.is-v2 .hv-vo{flex:none;scroll-snap-align:start;display:flex;align-items:stretch;min-height:52px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 1px var(--fh-line);transition:box-shadow .14s,background .14s;}
+.fh.is-v2 .hv-vo.on{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46,0 10px 20px -14px rgba(12,122,70,.7);}
+.fh.is-v2 .hv-vo-pick{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;border:0;background:transparent;padding:6px 4px 6px 13px;cursor:pointer;font-family:Poppins,sans-serif;text-align:left;}
+.fh.is-v2 .hv-vo-pick b{font-size:12.5px;font-weight:700;color:#14201A;white-space:nowrap;}
+.fh.is-v2 .hv-vo-pick small{font-size:10.5px;font-weight:500;color:#4A554E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:132px;}
+.fh.is-v2 .hv-vo.on .hv-vo-pick small{color:#0C7A46;font-weight:700;}
+.fh.is-v2 .hv-vo-play{flex:none;width:46px;border:0;background:transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+.fh.is-v2 .hv-vo-play span{width:30px;height:30px;border-radius:50%;background:#0C7A46;color:#fff;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 10px -6px rgba(12,122,70,.9);}
 /* ONE PLACE ASKS, THE REST ONLY OFFER (the owner, 2026-12-12: three outlines "looks like we require three members of cast,
    even though we can just have one"): the first empty place is the bright one; any further empty place is a faint ghost
    whose tag says Optional */
