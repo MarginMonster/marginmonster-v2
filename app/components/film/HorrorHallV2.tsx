@@ -1209,6 +1209,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-tell .fh-vid,.fh.is-v2 .fh-camt .fh-vid{border-radius:calc(var(--hv-r) - 2px);}
 .fh.is-v2 .fh-chip-pic{border-radius:4px;}
 .fh.is-v2 .fh-chip.is-open{outline:0;box-shadow:inset 0 0 0 1px var(--hv-line);background:none;}
+.fh.is-v2 .fh-chip.is-add ~ .fh-chip.is-add{display:none;} /* (one + is enough: a second empty place does not get a second button) */
 .fh.is-v2 .fh-idea:focus{background:rgba(234,255,242,.05);box-shadow:inset 0 0 0 1px var(--hv-acc);}
 @media(hover:hover){
   .fh.is-v2 .fh-tell:hover,.fh.is-v2 .fh-chip:hover,.fh.is-v2 .fh-shape:hover,.fh.is-v2 .fh-starters button:hover{background:rgba(63,224,140,.07);box-shadow:inset 0 0 0 1px var(--hv-acc-d);color:var(--hv-ink);}
