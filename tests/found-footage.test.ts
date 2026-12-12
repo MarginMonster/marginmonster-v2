@@ -89,7 +89,7 @@ test("ONE SCREEN: what was caught — one box first, the cards its starters — 
   for (const s of ['label={t("Time-lapse")}', 'label={t("Night vision")}', '{t("Room")}', '{t("Shape")}']) assert.ok(ui.includes(s), s);
   // the room is a ready-made scare's own; any ONE take the writer writes picks one (a house card's version starts in its
   // room) — and the house's kept rooms say their camera. A FILM's moments each have their own room, on the reel.
-  assert.ok(ui.includes("const hs = edited ? undefined : houseCard;") && ui.includes("const roomKey = hs ? hs.room : room;") && ui.includes("const roomPick = written && !film;") && ui.includes("{roomPick ? ("));
+  assert.ok(ui.includes("const hs = edited ? undefined : houseCard;") && ui.includes("const roomKey = doorOn ? PORCH.key : hs ? hs.room : room;") && ui.includes("const roomPick = written && !film && !doorOn;") && ui.includes("{roomPick ? ("));
   // the button names the take and its camera — the card's name, or "Film it" for words of their own — says how long,
   // and becomes the REC light while it rolls
   assert.ok(ui.includes('const goLabel = written ? t("Film it · {camera}", { camera: t(camName) }) : t("Film “{name}” · {camera}"') && ui.includes('t("~{lo}–{hi} min", { lo, hi })') && ui.includes('t("REC — rolling. It lands in your Archive.")'));
@@ -186,7 +186,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   assert.ok(!srv.includes("takecut-") && !srv.includes("TRIM_WITHIN"));
   // nobody speaks over it: the room lifted with its hiss — and the house look with the house's night
   assert.ok(srv.includes("const roomed = await roomTake(rawName);"));
-  assert.ok(srv.includes('dressTake(soundPath, { look: "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir })'));
+  assert.ok(srv.includes('dressTake(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir })'));
   assert.ok(srv.includes("cut = houseNight({ prev: house.night, seconds: rawSeconds, lapse, today:"));
   // the time-lapse is the scare's window, and only when the setting is on
   assert.ok(srv.includes("const lapse = (o.lapse ?? scare.lapseOn) ? timeLapseOf(scare.lapse, rawSeconds) : null;"));
@@ -550,4 +550,23 @@ test("every new word on the builder — and every refusal a film can give — is
     assert.ok(found.length >= 5, `${w}: ${found.length} translations read`);
     for (const m of found) assert.equal(ph(JSON.parse(m[1])), ph(w), w);
   }
+});
+
+test("PHASE B — THE DOORBELL: the house camera on the porch — its own card beside the house camera's, the porch posted, its reel the porch's", () => {
+  const ui = read("app/routes/web.found-footage.tsx");
+  // a link opens it (?camera=doorbell) on the house camera — a next night keeps the series' own
+  assert.ok(ui.includes(`const cam = params.get("camera") === "doorbell" ? "house" : cameraLookOf(params.get("camera"));`));
+  assert.ok(ui.includes(`const [door, setDoor] = useState(() => !d.next && params.get("camera") === "doorbell");`) && ui.includes("const doorOn = door && house;"));
+  // its card, beside the house camera's; any other camera or card tapped leaves the porch
+  assert.ok(ui.includes(`return c.key !== "house" ? card : [card, (`) && ui.includes('aria-checked={doorOn} key="doorbell"') && ui.includes("onClick={chooseDoor}"));
+  assert.ok(ui.includes("  const chooseCamera = (cam: CameraLook) => {\n    setDoor(false);") || ui.includes("  const chooseCamera = (cam: CameraLook) => {\r\n    setDoor(false);"));
+  // the writer and the take are told the porch; the porch has no room to pick, on the settings or the reel
+  assert.ok(ui.includes('{doorOn && <input type="hidden" name="room" value={PORCH.key} />}') && ui.includes('{house && <input type="hidden" name="room" value={roomKey} />}'));
+  assert.ok(ui.includes("{shown.camera === \"house\" && m.room !== PORCH.key && ("));
+  // a reel written for the rooms is not the porch's (and the other way round): written again
+  assert.ok(ui.includes("(house && porchFilm(reel) !== doorOn)"));
+  // its screen: still — no clip of a porch exists that was made for free, and none is faked
+  const css = ui.slice(ui.indexOf(".ff-door-screen{"), ui.indexOf(".ff-house-note{"));
+  assert.ok(css.length > 100 && !/animation|transition|@keyframes/.test(css));
+  assert.ok(!fs.existsSync(path.join(root, "public/landing/ff-cam-doorbell.mp4")));
 });

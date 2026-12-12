@@ -55,7 +55,7 @@
  * credit, and a roll costs money). Every wording below is built from the single takes' own, which were. */
 
 import { camDate, cameraLookOf, filterPath, type CameraLook, type HouseClock } from "./camera-dress.ts";
-import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, houseRoom, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
+import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, PORCH, houseRoom, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
 import {
   DRAMA_BOUNDS, DRAMA_CAUGHT, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
   familyOf, footageEta, footageJob, footageScare, hurtIn, parseTake, shapeFor, takeIdea, takeMood, takeOpensPrompt,
@@ -188,11 +188,11 @@ function momentsOf(list: unknown, camera: CameraLook, most: number): FootageMome
 
 /** THE WRITER'S OUTLINE, checked — or null (the caller asks once more, then films ONE take of the idea rather than
  *  half a film). A film needs a place and two moments; more than were asked for are left off. */
-export function parseFootageOutline(raw: unknown, camera: CameraLook, aspect: "9:16" | "16:9", count: number): FootageOutline | null {
+export function parseFootageOutline(raw: unknown, camera: CameraLook, aspect: "9:16" | "16:9", count: number, porch = false): FootageOutline | null {
   const o = readAnswer(raw);
   if (!o) return null;
   const place = prose(o.place, FOOTAGE_LIMITS.place);
-  const moments = momentsOf(o.moments, camera, momentCount(count));
+  const moments = momentsOf(o.moments, camera, momentCount(count)).map((m) => (porch && camera === "house" ? { ...m, room: PORCH.key } : m));
   if (place.length < 12 || moments.length < 2) return null;
   return { v: 1, title: words(o.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, aspect), kind: kindOf(o.kind), place, thing: thingWords(o.thing), moments };
 }
@@ -252,6 +252,10 @@ const CAMERA_WORDS: Record<CameraLook, string> = {
 /** What a body camera's film is held to (take.ts → DRAMA_BOUNDS, as a writer is told it). */
 const WORN_BOUNDS = "It is FICTION: never a real police incident, agency, town or address; no badge, insignia or lettering on anything; no weapon is drawn or fired; nobody is struck, nobody is hurt.";
 const ROOMS_LIST = HOUSE_ROOMS.map((r) => `"${r.key}" — ${r.name}: ${r.empty}`).join("\n");
+/** THE PORCH (Phase B — the doorbell): a house film whose every moment is on the porch is the doorbell's. Its
+ *  writers are told the porch's own words (house-cam.ts → PORCH.camera), and its moments are never put in a room. */
+export const porchFilm = (o: Pick<FootageOutline, "camera" | "moments">): boolean => o.camera === "house" && o.moments.length > 0 && o.moments.every((m) => m.room === PORCH.key);
+const PORCH_LIST = `"${PORCH.key}" — ${PORCH.name}: ${PORCH.empty}`;
 const secondsRule = (camera: CameraLook): string => (camera === "house"
   ? "10 to 15 — 10 for a moment nothing comes into, 15 for one where it stands still a long time"
   : "6 to 12 — short for a glimpse, 10 to 12 for the payoff");
@@ -276,13 +280,15 @@ export const FOOTAGE_BUILD = "HOW IT BUILDS — every moment is worse (or bigger
  *  idea. `from`: the ready-made take their words started from (a handheld or body-cam scare, or a house scare). The
  *  answer is JSON — { title, kind, place, thing, moments: [{ when, line, seconds, room? }] } — read by
  *  parseFootageOutline. */
-export function footageOutlineBrief(idea: string, camera: CameraLook, count: number, from?: TakeIdea | HouseScare, night?: FootageSeries | null): string {
+export function footageOutlineBrief(idea: string, camera: CameraLook, count: number, from?: TakeIdea | HouseScare, night?: FootageSeries | null, porch = false): string {
   const n = Math.max(2, momentCount(count));
   const house = camera === "house";
+  // (the doorbell's film: the porch's own words wherever a house's cameras would be described)
+  const bell = house && porch ? PORCH.camera : undefined;
   // (the night its example cards count from: a next night's own — never "NIGHT 1" beside "never back to NIGHT 1")
   const first = night ? Math.max(1, Math.floor(night.night) || 1) : 1;
   return [
-    `You are outlining a short FOUND-FOOTAGE FILM: ${n} moments recorded by ONE camera — ${CAMERA_WORDS[camera]} — cut together the way recovered footage is: a card on black that says when ("NIGHT ${first} · 2:14 AM"), then what the camera caught; the next card, the next moment.`,
+    `You are outlining a short FOUND-FOOTAGE FILM: ${n} moments recorded by ONE camera — ${bell ? bell.words : CAMERA_WORDS[camera]} — cut together the way recovered footage is: a card on black that says when ("NIGHT ${first} · 2:14 AM"), then what the camera caught; the next card, the next moment.`,
     // (THE NEXT NIGHT, S10c: the box may be left empty — the footage so far is the idea, and its language is the one the
     //  answer is written in: "the language THE IDEA is written in" was this English sentence)
     night
@@ -290,7 +296,9 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       : `THE IDEA: ${words(idea, 400) || from?.premise || "something that should not be in the house"}`,
     ...(from ? [`IT STARTS FROM A READY-MADE TAKE, "${from.name}". Its own words were: ${from.premise} — That take is ONE moment: the film's payoff, or close to it. Outline the film that leads up to it, changed wherever THE IDEA changes its words.`] : []),
     'WHAT KIND IT IS — "scare": the idea is frightening, something that should not be there. "plain": it is NOT a horror at all — a dog caught opening the fridge, a meteor on a dashboard phone, a surprise party, a traffic stop; then nothing in it is a creature and nothing is made frightening.' + (night ? ` This footage is "${night.last.kind}", as the footage before it was.` : ""),
-    house
+    bell
+      ? `THE PLACE, said ONCE: this house's front porch as its doorbell sees it — whose house it is and what kind of street it is on, in a sentence or two. The porch is the one below, exactly as it is: it is never described differently.\n${PORCH_LIST}`
+      : house
       ? "THE PLACE, said ONCE: this house — whose it is and what kind of house, in a sentence or two. Its rooms are the ones listed below, exactly as they are: a room is never described differently."
       : "THE PLACE, said ONCE: the one place the whole film happens in, described so that it can be drawn the same in every moment — what kind of place it is, its walls and floor, its light, and two or three things in it that will be recognised each time.",
     'THE THING, said ONCE: who or what the film is about, when the same one is in more than one moment — its look, what it wears, and for a scare exactly what is wrong with it: nearly human and slightly wrong, ONE or TWO exact wrongnesses and no more (a smile far too wide; a neck or fingers too long; skin like candle wax) — never horns, wings, tentacles, glowing eyes, flames or a bare skull. "" when nothing recurs.',
@@ -299,7 +307,9 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
     //  writer weighs most, so the line that must win says so, and comes last)
     ...(night ? [footageNightBrief(night)] : []),
     "EACH MOMENT is ONE continuous shot that a real camera could film in the seconds it has: no cut, no jump in time, ONE thing happening. Write what THE CAMERA CATCHES, in one sentence a person could rewrite — who or what, where in the place, what it does. NEVER what anybody says: nobody's words are written in an outline, and nothing in the picture ever speaks.",
-    house
+    bell
+      ? bell.outline
+      : house
       ? `NOBODY IS FILMING: these are a house's own cameras, one in each room, and every moment is at night. Each moment names the room its camera is in — one of:\n${ROOMS_LIST}\nIn a moment the thing comes in through one of THAT room's own doors and is seen the whole way — or, in an early moment, nothing comes in at all and ONE thing in the room changes with nobody there to do it (${HOUSE_TRACE_EXAMPLES}) — never a light: the light in a house camera's picture never changes.`
       : "THE ONE FILMING is never in the picture: they hold the camera, and it sees what they look at. A scare is at night, or somewhere dark.",
     "No blood, no gore, no wounds; nobody is hurt; everyone is fully clothed.",
@@ -391,20 +401,20 @@ export function onNight(o: FootageOutline, s: FootageSeries): FootageOutline {
   };
 }
 
-const MOMENT_SCHEMA = (house: boolean) => ({
+const MOMENT_SCHEMA = (house: boolean, porch = false) => ({
   type: "object", additionalProperties: false, required: ["when", "line", "seconds", ...(house ? ["room"] : [])],
-  properties: { when: { type: "string" }, line: { type: "string" }, seconds: { type: "number" }, ...(house ? { room: { type: "string", enum: HOUSE_ROOMS.map((r) => r.key) } } : {}) },
+  properties: { when: { type: "string" }, line: { type: "string" }, seconds: { type: "number" }, ...(house ? { room: { type: "string", enum: porch ? [PORCH.key] : HOUSE_ROOMS.map((r) => r.key) } } : {}) },
 });
 
 /** THE SHAPE THE OUTLINE'S WRITER IS HELD TO (anthropicText → jsonSchema, a forced tool call). A house camera's
  *  moments name their room (pass the camera's schema: footageOutlineSchema(count, true)). */
-export function footageOutlineSchema(count: number, house = false): { name: string; schema: Record<string, unknown> } {
+export function footageOutlineSchema(count: number, house = false, porch = false): { name: string; schema: Record<string, unknown> } {
   const n = Math.max(2, momentCount(count));
   return {
     name: "footage_outline",
     schema: {
       type: "object", additionalProperties: false, required: ["title", "kind", "place", "thing", "moments"],
-      properties: { title: { type: "string" }, kind: { type: "string", enum: ["scare", "plain"] }, place: { type: "string" }, thing: { type: "string" }, moments: { type: "array", minItems: n, maxItems: n, items: MOMENT_SCHEMA(house) } },
+      properties: { title: { type: "string" }, kind: { type: "string", enum: ["scare", "plain"] }, place: { type: "string" }, thing: { type: "string" }, moments: { type: "array", minItems: n, maxItems: n, items: MOMENT_SCHEMA(house, porch) } },
     },
   };
 }
@@ -439,12 +449,12 @@ export function footageMomentBrief(o: FootageOutline, index: number, note?: stri
     `Write ANOTHER take on moment ${i + 1}: something DIFFERENT that the camera catches at this point of the film — the same place, the same thing, the same step of the build — not a rewording of what is there. ${step}`,
     ...(asked ? [`THE MEMBER ASKS: ${asked}`] : []),
     "It is ONE continuous shot that a real camera could film in the seconds it has: no cut, no jump in time, ONE thing happening. Write what THE CAMERA CATCHES — who or what, where in the place, what it does. NEVER what anybody says. No blood, no gore, nobody hurt, everyone clothed.",
-    ...(o.camera === "house" ? [`The rooms a camera can be in:\n${ROOMS_LIST}`] : []),
+    ...(o.camera === "house" ? [porchFilm(o) ? `Every moment is on the porch, from its doorbell:\n${PORCH_LIST}` : `The rooms a camera can be in:\n${ROOMS_LIST}`] : []),
     ...(o.camera === "bodycam" ? [WORN_BOUNDS] : []),
     `Answer with JSON only, the line in the language the outline is written in: {"when": its card — the card it has, unless the new moment happens at another time — ${cardRule(o.camera, night ? Math.max(1, Math.floor(night.night) || 1) : 1)}, "line": one sentence, 180 characters at most, "seconds": ${secondsRule(o.camera)}${o.camera === "house" ? ', "room": the room, by its key' : ""}}`,
   ].join("\n");
 }
-export const footageMomentSchema = (house = false): { name: string; schema: Record<string, unknown> } => ({ name: "footage_moment", schema: MOMENT_SCHEMA(house) });
+export const footageMomentSchema = (house = false, porch = false): { name: string; schema: Record<string, unknown> } => ({ name: "footage_moment", schema: MOMENT_SCHEMA(house, porch) });
 
 /* ---- THE DIRECTION: EVERY LINE BECOMES A TAKE'S PARTS ---- */
 
@@ -480,10 +490,11 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
     `${FOOTAGE_BUILD} Here THE IDEA is the outline itself: the last moment ends the way its own line says. Keep the first moment as small as its line makes it, and never bring the thing closer than a moment's line does.`,
   ];
   if (o.camera === "house") {
+    const bell = porchFilm(o) ? PORCH.camera : undefined;
     return [
-      `You are directing a found-footage FILM recorded by the security cameras of ONE house: ${n} moment${n > 1 ? "s" : ""}, each ONE continuous shot from a camera fixed high in the corner of a room, at night. Nobody holds the camera, it NEVER moves, and nothing is ever said. The film is already outlined; you turn each moment's line into the parts its shot is filmed from. Change nothing that a line says happens.`,
+      bell ? bell.direction(n) : `You are directing a found-footage FILM recorded by the security cameras of ONE house: ${n} moment${n > 1 ? "s" : ""}, each ONE continuous shot from a camera fixed high in the corner of a room, at night. Nobody holds the camera, it NEVER moves, and nothing is ever said. The film is already outlined; you turn each moment's line into the parts its shot is filmed from. Change nothing that a line says happens.`,
       ...head,
-      `TWO KINDS OF MOMENT. "seen": false — NOTHING COMES IN: the room as it is, and ONE thing in it moves with nobody there to do it, in the shot, at its real speed (${HOUSE_TRACE_EXAMPLES}) — never a light coming on or going out: write "set", "happens" and "after". "seen": true — IT COMES IN through one of THIS room\'s own doors or doorways and goes the WHOLE way to where it stops — it never appears from nowhere; it stops there; then what it does at the end: write "set", "door", "stands", "waits" and "acts".`,
+      bell ? bell.kinds : `TWO KINDS OF MOMENT. "seen": false — NOTHING COMES IN: the room as it is, and ONE thing in it moves with nobody there to do it, in the shot, at its real speed (${HOUSE_TRACE_EXAMPLES}) — never a light coming on or going out: write "set", "happens" and "after". "seen": true — IT COMES IN through one of THIS room\'s own doors or doorways and goes the WHOLE way to where it stops — it never appears from nowhere; it stops there; then what it does at the end: write "set", "door", "stands", "waits" and "acts".`,
       plain
         ? "Everything in it moves the way it really would, at its real speed. Nobody is hurt; everyone is fully clothed."
         : "What frightens is slowness and stillness. It NEVER runs, flinches, screams or speaks; nothing flashes or glitches; ITS MOUTH NEVER MOVES. No blood, no gore, no wounds, nobody hurt; fully clothed.",
@@ -1092,19 +1103,21 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
  *  it is), so the outline a member reads is the film that one press would have made: a card left as it was is its
  *  own words and where the film starts; words of their own are the idea, written from the card they started on.
  *  `count`: the moments asked for (three when the page does not say; a film is never fewer than two). */
-export function footageOutlineAsk(f: FootageFilmForm, t: (s: string) => string = (s) => s, night?: FootageSeries | null): { ok: true; idea: string; from?: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; night?: FootageSeries } | { ok: false; error: string } {
+export function footageOutlineAsk(f: FootageFilmForm, t: (s: string) => string = (s) => s, night?: FootageSeries | null): { ok: true; idea: string; from?: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; night?: FootageSeries; porch?: true } | { ok: false; error: string } {
   // A NEXT NIGHT (S10c): on the series' own camera, from no card — and the box may be EMPTY: the footage so far is the
   // idea (the owner's "pick up where left off"). Words of their own say what happens on this night.
   if (night) {
     const camera = night.last.camera, idea = words(f.own, 400);
-    return { ok: true, idea: idea.replace(/[^\p{L}\p{N}]+/gu, "").length >= 4 ? idea : "", camera, aspect: shapeFor(camera, f.aspect ?? night.last.aspect), count: Math.max(2, momentCount(f.moments == null || String(f.moments).trim() === "" ? 3 : f.moments)), night };
+    const porch = camera === "house" && night.last.rooms.length > 0 && night.last.rooms.every((k) => k === PORCH.key);
+    return { ok: true, idea: idea.replace(/[^\p{L}\p{N}]+/gu, "").length >= 4 ? idea : "", camera, aspect: shapeFor(camera, f.aspect ?? night.last.aspect), count: Math.max(2, momentCount(f.moments == null || String(f.moments).trim() === "" ? 3 : f.moments)), night, ...(porch ? { porch: true as const } : {}) };
   }
   const one = footageJob(f, t);
   if (!one.ok) return { ok: false, error: t(one.error) };
   const p = one.payload as { takeCamera: CameraLook; takeAspect: "9:16" | "16:9"; takeIdea?: string; takeOwn?: string; takeFrom?: string };
   const card = p.takeIdea ? footageScare(p.takeIdea) : undefined;
   const from = card?.key || p.takeFrom;
-  return { ok: true, idea: card ? card.premise : String(p.takeOwn || ""), ...(from ? { from } : {}), camera: p.takeCamera, aspect: p.takeAspect, count: Math.max(2, momentCount(f.moments == null || String(f.moments).trim() === "" ? 3 : f.moments)) };
+  const porch = p.takeCamera === "house" && houseRoom(f.room)?.key === PORCH.key;
+  return { ok: true, idea: card ? card.premise : String(p.takeOwn || ""), ...(from ? { from } : {}), camera: p.takeCamera, aspect: p.takeAspect, count: Math.max(2, momentCount(f.moments == null || String(f.moments).trim() === "" ? 3 : f.moments)), ...(porch ? { porch: true as const } : {}) };
 }
 
 /** The card a film's idea started from, for this camera — a handheld or body-cam scare, or a house scare (its key is

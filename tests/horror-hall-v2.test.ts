@@ -461,7 +461,8 @@ test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm tw
     // a real picture, or none (a marked placeholder) — never stand-in art
     if (x.still) assert.ok(fs.existsSync(path.join(root, "public", x.still)), x.still);
     if (x.clip) assert.ok(fs.existsSync(path.join(root, "public", x.clip)), x.clip);
-    assert.equal(!x.still, !!x.soon, x.key);
+    // (…or THE DOORBELL, Phase B: built, but nothing of a porch has been filmed for free — its marked frame, live)
+    assert.equal(!x.still, !!x.soon || x.key === "doorbell", x.key);
   }
   assert.deepEqual(shelf.tiles.filter((x) => x.go.kind === "camera").map((x) => x.go.kind === "camera" && x.go.look), ["phone", "camcorder", "house"]);
   assert.deepEqual(shelf.tiles.filter((x) => x.adult).map((x) => x.key), ["exorcism"]);
@@ -495,7 +496,8 @@ test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm tw
   assert.ok(withCams.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Formats you can only make here.</p></header>'));
   assert.ok(withCams.includes('<h3 class="hv-more-gname">Found footage</h3>') && withCams.includes('<h3 class="hv-more-gname">Only here</h3>'));
   assert.ok(withCams.includes('<a data-more="phone" class="hv-tile" href="/web/found-footage?camera=phone">') && withCams.includes('href="/web/found-footage?camera=camcorder"') && withCams.includes('href="/web/found-footage?camera=house"'));
-  assert.equal(count(withCams, 'class="hv-tile is-soon"'), 3, "doorbell, POV, exorcism wait (VHS is built)");
+  assert.equal(count(withCams, 'class="hv-tile is-soon"'), 2, "POV and exorcism wait (VHS and the doorbell are built)");
+  assert.ok(withCams.includes('href="/web/found-footage?camera=doorbell"'));
   assert.ok(v2css.includes(".fh.is-v2 .hv-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;"));
   // A CATEGORY TAKEN: back to Make a film, its idea in the box, its telling picked, the box scrolled to and lightly marked
   // (the studio's own ping); the cameras keep their own page
@@ -738,6 +740,9 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   // PHASE B — CREEPY VHS IS BUILT: an operator's card opens the maker at the tape, its picture a real take in the tape's
   // look (no marks of the card's own over the clip's burned-in ones)
   assert.ok(op.includes('<a data-more="vhs" class="hv-mcard" href="/web/found-footage?camera=vhs" style="--k:4">') && !op.includes("hv-mk-vhs"));
+  // PHASE B — THE DOORBELL IS BUILT: its card opens the maker on the porch; its frame and its mark are as they were
+  assert.ok(op.includes('<a data-more="doorbell" class="hv-mcard" href="/web/found-footage?camera=doorbell" style="--k:3">') && op.includes('<i class="hv-mk hv-mk-door" aria-hidden="true">Motion at front door</i>'));
+  assert.equal(v2Mod.moreHref(moreLib.MORE_HORROR.tiles.find((x) => x.key === "doorbell")!, []), null, "a member never gets the link");
   // EACH CARD SLIGHTLY ITS OWN ("slightly themed towards what it's about"): one or two still marks, top-right, same card
   for (const m of ['<i class="hv-mk hv-mk-phone" aria-hidden="true"><b></b>0:14</i>', '<i class="hv-mk hv-mk-house" aria-hidden="true">CAM 02</i>', '<i class="hv-mk hv-mk-door" aria-hidden="true">Motion at front door</i>', '<i class="hv-mk hv-mk-meter" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>']) assert.ok(op.includes(m), m);
   const themed = v2css.slice(v2css.indexOf(".fh.is-v2 .hv-mk{position:absolute;"), v2css.indexOf("margin-bottom:5px;background:#d9b46a;}"));

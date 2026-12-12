@@ -217,3 +217,14 @@ test("a phone: the screen of a real one, recording — bands, pills, bare zoom n
   const small = dressFilter({ look: "phone", w: 720, h: 1280, font: FONT });
   assert.ok(small.chrome!.startsWith("color=c=black@0:s=720x1280") && /pad=720:1280:0:\d+:black/.test(small.filter));
 });
+
+test("THE DOORBELL'S DRESS (Phase B): the house camera's clock and steps, through a fisheye with a dark rim, 'Motion detected' for three seconds — the house camera's own dress untouched", () => {
+  const base = { w: 1280, h: 720, font: "/f/Poppins-Bold.ttf", fontMono: "/f/mono.ttf", camName: "FRONT DOOR", ir: true };
+  const d = dressFilter({ ...base, look: "doorbell" });
+  assert.ok(d.filter.includes("lenscorrection=k1=-0.22:k2=-0.04,vignette=PI/4.2,gblur=") && d.filter.includes("fps=15"));
+  assert.ok(d.filter.includes("enable='lt(t,3)':text='Motion detected'") && d.filter.includes("text='FRONT DOOR'"));
+  const h = dressFilter({ ...base, look: "house", camName: "CAM 2" });
+  assert.ok(!h.filter.includes("lenscorrection") && !h.filter.includes("Motion detected") && !h.filter.includes("vignette"));
+  // the doorbell is a place's camera, not one the maker lists as its own
+  assert.ok(!CAMERA_LOOKS.some((c) => (c.key as string) === "doorbell") && cameraLookOf("doorbell") === null);
+});

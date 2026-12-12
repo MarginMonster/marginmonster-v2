@@ -52,7 +52,7 @@ import {
   camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
   footageScenePrompt, momentCount, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
-  nightTitle, onNight,
+  nightTitle, onNight, porchFilm,
   type DirectedMoment, type FootageDirection, type FootageMoment, type FootageOutline,
 } from "./footage-film";
 import { footageContinues, footageNightOf, footageNightRecord, footageSeriesFromPayload, footageSeriesOf, latestNight, seriesKeyOf, seriesMeta, type FootageSeries } from "./film-series";
@@ -78,17 +78,19 @@ const short = (e: unknown, n = 160): string => (e instanceof Error ? e.message :
 /** WRITE THE MOMENTS — a free preview for the page ("describe events flow like the others"): the member's idea, a
  *  camera and how many moments → the outline they will read, edit and approve. `from`: the key of the ready-made
  *  take their words started from. Asked twice at most; throws in words the page can show. */
-export async function writeFootageOutline(o: { idea: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; from?: string; night?: FootageSeries | null }): Promise<FootageOutline> {
+export async function writeFootageOutline(o: { idea: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; from?: string; night?: FootageSeries | null; porch?: boolean }): Promise<FootageOutline> {
   const idea = String(o.idea || "").replace(/\s+/g, " ").trim();
   // (a NEXT NIGHT starts from no card, and needs no words: the footage so far is its idea — S10c)
   const night = o.night || null;
   const card = night ? undefined : footageFrom(o.from, o.camera);
   if (idea.length < 8 && !card && !night) throw new Error(FOOTAGE_NEEDS_IDEA);
   const n = Math.max(2, momentCount(o.count));
-  const brief = footageOutlineBrief(night && idea.length < 8 ? "" : idea, o.camera, n, card, night);
+  // (the doorbell's film is the porch's: footage-film.ts → porchFilm)
+  const porch = o.camera === "house" && !!o.porch;
+  const brief = footageOutlineBrief(night && idea.length < 8 ? "" : idea, o.camera, n, card, night, porch);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const outline = parseFootageOutline(await anthropicText(brief, { model: WRITER, maxTokens: 700 + 240 * n, jsonSchema: footageOutlineSchema(n, o.camera === "house") }), o.camera, shapeFor(o.camera, o.aspect), n);
+      const outline = parseFootageOutline(await anthropicText(brief, { model: WRITER, maxTokens: 700 + 240 * n, jsonSchema: footageOutlineSchema(n, o.camera === "house", porch) }), o.camera, shapeFor(o.camera, o.aspect), n, porch);
       // (…and held to its series: the title, the kind, the place and the thing word for word, the cards going on)
       if (outline) return night ? onNight(outline, night) : outline;
       console.error(`[footage-film] the outline came back half written (attempt ${attempt + 1})`);
@@ -132,7 +134,7 @@ export async function rewriteFootageMoment(o: { outline: FootageOutline; index: 
   const brief = footageMomentBrief(outline, i, o.note, o.night);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const m = parseFootageMoment(await anthropicText(brief, { model: WRITER, maxTokens: 500, jsonSchema: footageMomentSchema(outline.camera === "house") }), outline.camera, i, outline.moments[i]);
+      const m = parseFootageMoment(await anthropicText(brief, { model: WRITER, maxTokens: 500, jsonSchema: footageMomentSchema(outline.camera === "house", porchFilm(outline)) }), outline.camera, i, outline.moments[i]);
       if (m) return m;
     } catch (e) { console.error(`[footage-film] a moment's writer did not answer (attempt ${attempt + 1}): ${short(e)}`); }
   }
