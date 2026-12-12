@@ -345,6 +345,19 @@ export function adoptPicture(o: { shopId: string; kind: CharKind; desc: string; 
   return name;
 }
 
+/** TODAY'S LOOKS (the owner, 2026-12-12: "Try another" replaced the look he liked and it was gone): this shop's
+ *  previews DRAWN in the last 24 hours and not registered, oldest first — the dialog shows them as a row to tap one
+ *  back. Only drawn looks (a story's adopted portrait is not one of the day's looks), only pictures still on the disk. */
+export const TODAYS_LOOKS_MAX = 8;
+export function todaysLooks(shopId: string): Array<{ file: string; refFile: string; kind: CharKind; desc: string; at: number }> {
+  const since = Date.now() - 24 * 60 * 60 * 1000;
+  return Object.entries(readLedger(shopId).made)
+    .filter(([file, r]) => !r.src && r.at > since && ownsUpload(shopId, file))
+    .sort((a, b) => a[1].at - b[1].at)
+    .slice(-TODAYS_LOOKS_MAX)
+    .map(([file, r]) => ({ file, refFile: r.refFile && ownsUpload(shopId, r.refFile) ? r.refFile : "", kind: r.kind, desc: r.desc, at: r.at }));
+}
+
 /** What a preview was drawn as — null when this shop has no such unregistered preview. */
 export function previewRecord(shopId: string, file: string): PreviewRecord | null {
   if (!ownsUpload(shopId, file)) return null;

@@ -4,7 +4,8 @@
  * Presenters section, the Studio's presenter picker — and talk to the same place:
  *
  *   GET                         → what the dialog needs to draw itself: prices, previews left today,
- *                                 the shop's own voices, whether the plan can create characters at all
+ *                                 the shop's own voices, whether the plan can create characters at all,
+ *                                 and today's looks (character-preview.server.ts → todaysLooks)
  *   POST intent=preview         multipart { charKind, avatarDesc, avatarPhoto? | refFile?, editOf? }
  *                               → { preview: { file, refFile, kind, left, from? } }  FREE, counted
  *                                 editOf: "Edit description" — one of their own previews, changed only
@@ -33,7 +34,7 @@ import { refundTokens, spendTokens } from "../lib/tokens.server";
 import { enqueueJob } from "../lib/job-queue.server";
 import { TOKEN_COST } from "../lib/plan-config";
 import { uprightPhoto } from "../lib/upright-photo.server";
-import { CHAR_DESC_MAX, charKindOf } from "../lib/character-prompts";
+import { CHAR_DESC_MAX, charKindOf, wordsReplaced } from "../lib/character-prompts";
 import { DEFAULT_CHARACTER_VOICE, isCharacterVoice } from "../lib/character-voices";
 import { cleanMotion, markWithMotion } from "../lib/character-motion";
 
@@ -58,6 +59,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     perDay: pv.PREVIEWS_PER_DAY,
     myVoices: await shopVoiceClones(shop.id),
     canMakeVoice: canCloneVoice(account, shop),
+    // TODAY'S LOOKS — the row the dialog lets a maker tap one back from
+    looks: pv.todaysLooks(shop.id).map(({ file, refFile, kind, desc }) => ({ file, refFile, kind, desc })),
   }, noStore);
 }
 
@@ -102,7 +105,9 @@ export async function action({ request }: ActionFunctionArgs) {
     // anything else is drawn afresh. A few words are enough to say what changes ("red hat").
     const editOf = hasPhoto ? "" : String(form.get("editOf") || "").trim();
     const editRec = editOf ? pv.previewRecord(shop.id, editOf) : null;
-    const edit = editRec && editRec.kind === kind ? { file: editOf, desc: editRec.desc } : undefined;
+    // (…and new words that replace (almost) every old one are somebody else: drawn afresh, never blended into the old
+    //  look — the owner, 2026-12-12: the second figure kept the first one's sunken eyes)
+    const edit = editRec && editRec.kind === kind && !wordsReplaced(editRec.desc, desc) ? { file: editOf, desc: editRec.desc } : undefined;
     if (edit && desc.length < 3) return json({ error: tr(lang, "Describe your character, or add a picture of them.") });
     if (!edit && !upload && !refFile && desc.length < 8) return json({ error: tr(lang, "Describe your character, or add a picture of them.") });
 

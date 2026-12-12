@@ -266,6 +266,35 @@ export function characterEditPrompt(kind: CharKind, before: string, after: strin
   ].filter(Boolean).join(" ");
 }
 
+/* ---- HE OR SHE, FROM THE WORDS (the owner, 2026-12-12: the voice defaulted to He for a woman) ----
+ * The first word in a description that says which — "she", "her", "a woman", "grandma", "a witch" → She; "he", "his",
+ * "a man", "a king" → He. Null when the words say neither (the dialog keeps what it has). */
+const SHE = /\b(?:she|her|hers|herself|wom[ae]n|girls?|lad(?:y|ies)|gals?|females?|mothers?|moms?|mums?|grandmas?|grandmothers?|grann(?:y|ies)|daughters?|sisters?|aunts?|wi(?:fe|ves)|brides?|widows?|queens?|princess(?:es)?|witch(?:es)?|nuns?|actress(?:es)?|waitress(?:es)?|maidens?|matriarchs?|hags?|banshees?|mermaids?|succub(?:us|i)|sirens?|heroines?|madams?|ma'am)\b/i;
+const HE = /\b(?:he|him|his|himself|m[ae]n|boys?|guys?|lads?|males?|gentlem[ae]n|fathers?|dads?|grandpas?|grandfathers?|sons?|brothers?|uncles?|husbands?|grooms?|widowers?|kings?|princes?|wizards?|monks?|priests?|actors?|waiters?|heroes|hero|sirs?|incub(?:us|i))\b/i;
+export function genderFromWords(desc: string | null | undefined): "f" | "m" | null {
+  const s = String(desc || "");
+  const f = SHE.exec(s);
+  const m = HE.exec(s);
+  if (f && (!m || f.index <= m.index)) return "f";
+  if (m) return "m";
+  return null;
+}
+
+/* ---- EVERY WORD REPLACED IS A NEW CHARACTER (the owner, 2026-12-12: "Edit description" kept the first figure's sunken
+ * eyes when every word had been replaced) ----
+ * An edit changes the look it was made from only where the words change — right for "red hat" or a few words changed,
+ * wrong when the maker wrote somebody else. New words that keep (almost) none of the old ones' words are drawn afresh. */
+const STOP = new Set("the a an and or with of in on at to for from by as is are was her his their its they them she he it this that who whose very really quite like little big".split(" "));
+const contentWords = (s: string): string[] => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}\s'-]+/gu, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w));
+export function wordsReplaced(before: string, after: string): boolean {
+  const was = new Set(contentWords(before));
+  const now = contentWords(after);
+  // (a few words are a CHANGE — "red hat", "make her blonde" — never a new character)
+  if (!was.size || now.length < 6) return false;
+  const kept = now.filter((w) => was.has(w)).length;
+  return kept / now.length < 0.2;
+}
+
 /* ---- a character in a FILM's cast ----
  * The film engines compose shots from the cast's pictures. Their identity locks were written for people
  * ("same face, same hair, same skin, same age"); told that about a werewolf, a picture model gives it a
