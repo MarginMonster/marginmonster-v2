@@ -150,14 +150,14 @@ test("V2, DRAWN: THE SLIDE ROOM — its picture, the cast in its water, the mons
   assert.equal(count(on, 'class="hv-hc is-turn'), 0, "nobody we cast stands in the hall");
   assert.ok(!on.includes("TUNDE") && !on.includes("Recommended — tap to change"), "never the names of people who are not shown");
   assert.ok(on.includes('<button type="button" data-slot="0" class="hv-hc is-add" style="--x:44%;--b:6%;--h:42%;--tx:12.5%;--tb:17%;--th:40%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="Add cast">'));
-  assert.equal(count(on, 'class="hv-hc is-add"'), 3, "three places, each its own tap");
-  assert.equal(count(on, '<b class="hv-hc-name is-add"'), 3, "\"Add cast\" on each one's dark tag");
+  assert.equal(count(on, 'class="hv-hc is-add'), 3, "three places, each its own tap");
+  assert.equal(count(on, '<b class="hv-hc-name is-add'), 3, "\"Add cast\" on each one's dark tag");
   // a picked stock actor: a turning figure with its reflection
   const cast1 = draw({ v2: v2Mod.HALL_V2 }, { stars: [kit("tunde"), null, null, null] });
   assert.ok(cast1.includes('<button type="button" data-slot="0" class="hv-hc is-turn" style="--x:44%;--b:6%;--h:42%;--tx:12.5%;--tb:17%;--th:40%;--i:0;z-index:3" data-fly="l" data-tfly="l" aria-label="TUNDE — Tap to change">'));
   assert.ok(cast1.includes('<i class="hv-hc-ripple"></i><img class="hv-stage-fig" src="/kits/tunde/s00.webp?v=1" alt="" draggable="false" decoding="sync"/><img class="hv-hc-refl" src="/kits/tunde/s00.webp?v=1" alt="" aria-hidden="true"'));
   assert.equal(count(cast1, 'class="hv-hc is-turn'), 1, "the one picked — and nobody else");
-  assert.equal(count(cast1, 'class="hv-hc is-add"'), 2, "the other two places: silhouettes");
+  assert.equal(count(cast1, 'class="hv-hc is-add'), 2, "the other two places: silhouettes");
   // a member's own character with a kit stands and turns too, in the water
   const mine = draw({ v2: v2Mod.HALL_V2 }, { stars: [own("me1"), kit("omar"), null, null], auto: null });
   assert.ok(mine.includes('<img class="hv-stage-fig" src="/renders/kitme1-s00.webp?v=7"') && mine.includes('aria-label="TEST ME1 — Tap to change"'));
@@ -940,11 +940,11 @@ test("STEP 1, A LINE NOT A BUTTON (\"'Pick your cast' must NOT be a button\"), a
   const cast = (it: unknown[]) => renderToStaticMarkup(React.createElement(v2Mod.HallCast, { items: it, monster: null, calm: false, onOpen: nothing, t: say }));
   // one picked, two empty: the one, then a dashed figure + "Add cast" in each empty place (three in the line)
   const one = cast(items([kit("mei"), null, null]));
-  assert.equal(count(one, 'class="hv-hc is-add"'), 2);
+  assert.equal(count(one, 'class="hv-hc is-add'), 2);
   assert.equal(count(one, '<span class="hv-hc-pick" aria-hidden="true"><b>+</b></span>'), 2);
   // ("Add cast" on the place's DARK TAG, at its feet, on the names' one baseline — 2026-12-12)
-  assert.equal(count(one, '>Add cast</b>'), 2);
-  assert.ok(one.includes('<b class="hv-hc-name is-add" style="--x:60%;--b:6%;--h:42%;--tx:55.5%;--tb:17%;--th:40%">Add cast</b>'));
+  assert.equal(count(one, '>Add cast</b>') + count(one, '>Optional</b>'), 2);
+  assert.ok(one.includes('<b class="hv-hc-name is-add is-opt" style="--x:60%;--b:6%;--h:42%;--tx:55.5%;--tb:17%;--th:40%">Optional</b>'));
   assert.equal(count(one, '<svg class="hv-add-fig"'), 2);
   assert.ok(one.includes('aria-label="Add cast"') && one.includes("--x:60%"), "the third place of three");
   // the step line: a <p>, never a button — the green step number, small caps, the dimmer second half
@@ -1134,7 +1134,7 @@ test("THE LAPTOP REVIEW, 2026-12-12: no CAM stamp; a taller cast; three dashed p
   // (3) STARTING OUT: three dashed places, each its own tap, "Add cast" on its dark tag; the anomaly keeps its default
   assert.ok(view.includes("const mine = !s && i < lits && !v2 ? auto?.stand[i] || null : null;") && view.includes("shade: !s && (!!v2 || i >= lits) };"));
   const first = draw({ v2: v2Mod.HALL_V2 }, { monster: { picked: kit("keeper"), roster: [kit("keeper")] } });
-  assert.equal(count(first, 'class="hv-hc is-add"'), 3);
+  assert.equal(count(first, 'class="hv-hc is-add'), 3);
   assert.ok(first.includes(">KEEPER</b>"), "the anomaly stands there");
   // …the studio row says the same: one "+" and the anomaly
   const chips = first.slice(first.indexOf('<div class="fh-castrow">'));

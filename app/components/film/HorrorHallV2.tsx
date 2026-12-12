@@ -505,7 +505,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
       {adds.map((it, j) => {
         const i = people.length + j;
         return (
-          <button type="button" key={it.key} data-slot={it.slot} className="hv-hc is-add" style={{ ...at(i), ["--i" as string]: i, zIndex: 3 - i } as CSSProperties} data-fly="l" data-tfly="l"
+          <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc is-add${j ? " is-opt" : ""}`} style={{ ...at(i), ["--i" as string]: i, zIndex: 3 - i } as CSSProperties} data-fly="l" data-tfly="l"
             aria-label={t("Add cast")} onClick={() => onOpen(it)}>
             <span className="hv-hc-fig" aria-hidden="true"><i className="hv-hc-ripple" />{ADD_FIG}</span>
             <i className="hv-hc-hit" aria-hidden="true" />
@@ -532,7 +532,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
           buttons say the names to a reader; these are for the eye) */}
       <span ref={names} className="hv-hc-names" aria-hidden="true">
         {people.map((it, i) => <b key={it.key} className="hv-hc-name" style={at(i) as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{it.face!.name}</b>)}
-        {adds.map((it, j) => <b key={it.key} className="hv-hc-name is-add" style={at(people.length + j) as CSSProperties}>{t("Add cast")}</b>)}
+        {adds.map((it, j) => <b key={it.key} className={`hv-hc-name is-add${j ? " is-opt" : ""}`} style={at(people.length + j) as CSSProperties}>{j ? t("Optional") : t("Add cast")}</b>)}
         {monster && !asking ? <b className="hv-hc-name is-mon" style={monAt as CSSProperties}><i className="hv-hc-swap">{SWAP}</i>{monster.label}</b> : null}
       </span>
     </div>
@@ -2031,9 +2031,11 @@ export const HALL_V2_CSS = `
 /* THE SLIDE says it can be pressed, and NOTHING covers it (the owner, 2026-12-12: the gold tag "looks poopy"; a dark tag "takes
    so much away from the slide"): the slide itself breathes brighter, and two thin rings ripple out of the tunnel's mouth — a
    tap spot. Still under less motion: the slide lit, one ring. The words stay in the button's name for a screen reader. */
-.fh.is-v2 .hv-sh-cta{position:absolute;left:52.7%;top:65%;width:0;height:0;font-size:0;line-height:0;pointer-events:none;}
+/* (BEHIND THE SLIDE — the owner, 2026-12-12: "the ring [must] pulse behind the slide or it looks cheap on the spot where the slide
+   exits": the rings' box is cut away where the chute leaves the hole, down and to the left, so they pass behind it) */
+.fh.is-v2 .hv-sh-cta{position:absolute;left:52.7%;top:65%;width:40cqw;height:60cqw;translate:-50% -50%;font-size:0;line-height:0;pointer-events:none;-webkit-mask-image:conic-gradient(from 0deg at 50% 50%,#000 0 var(--cut0,172deg),transparent var(--cut1,180deg) var(--cut2,262deg),#000 var(--cut3,270deg));mask-image:conic-gradient(from 0deg at 50% 50%,#000 0 var(--cut0,172deg),transparent var(--cut1,180deg) var(--cut2,262deg),#000 var(--cut3,270deg));}
 .fh.is-v2 .hv-sh-cta i{display:none;}
-.fh.is-v2 .hv-sh-cta::before,.fh.is-v2 .hv-sh-cta::after{content:"";position:absolute;left:0;top:0;width:var(--mw,11.8cqw);height:var(--mh,26.2cqw);translate:-50% -50%;rotate:var(--mr,3deg);border-radius:50%;border:2.5px solid rgba(214,255,170,.95);box-shadow:0 0 12px rgba(140,240,78,.7),inset 0 0 10px rgba(140,240,78,.45);opacity:0;animation:hvPing 2.6s cubic-bezier(.2,.6,.3,1) infinite;}
+.fh.is-v2 .hv-sh-cta::before,.fh.is-v2 .hv-sh-cta::after{content:"";position:absolute;left:50%;top:50%;width:var(--mw,11.8cqw);height:var(--mh,26.2cqw);translate:-50% -50%;rotate:var(--mr,3deg);border-radius:50%;border:2.5px solid rgba(214,255,170,.95);box-shadow:0 0 12px rgba(140,240,78,.7),inset 0 0 10px rgba(140,240,78,.45);opacity:0;animation:hvPing 2.6s cubic-bezier(.2,.6,.3,1) infinite;}
 .fh.is-v2 .hv-sh-cta::after{animation-delay:1.3s;}
 /* (the rings are the tunnel's own entry hole — its oval, its lean — starting ON the rim and rippling a little way out) */
 @keyframes hvPing{0%{scale:1;opacity:0;}15%{opacity:.95;}100%{scale:1.38;opacity:0;}}
@@ -2069,6 +2071,16 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-films-thumb::after{content:"";position:absolute;inset:45% 0 0 0;background:linear-gradient(to top,rgba(6,10,8,.92),rgba(6,10,8,0));pointer-events:none;}
 .fh.is-v2 .hv-films-name{position:absolute;z-index:1;left:9px;right:9px;bottom:8px;font-size:12.5px;font-weight:700;line-height:1.2;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 3px rgba(0,0,0,.7);}
 @media(max-width:600px){.fh.is-v2 .hv-films-piece,.fh.is-v2 .hv-films-thumb{width:150px;}.fh.is-v2 .hv-films-thumb{height:128px;}}
+/* THE STUDIO ON THE APP'S OWN BACKGROUND (the owner, 2026-12-12: "the tile here reads as blueprint, make it just EasyMode
+   background"): no grid, no panel colour — the page shows through; under the dark switch it keeps a plain pale panel, since
+   its words are ink */
+.fh.is-v2.hv-look-tile .fh-room{background:transparent;background-image:none;}
+/* ONE PLACE ASKS, THE REST ONLY OFFER (the owner, 2026-12-12: three outlines "looks like we require three members of cast,
+   even though we can just have one"): the first empty place is the bright one; any further empty place is a faint ghost
+   whose tag says Optional */
+.fh.is-v2 .hv-hc.is-add.is-opt .hv-hc-fig{opacity:.34;}
+.fh.is-v2 .hv-hc.is-add.is-opt:hover .hv-hc-fig,.fh.is-v2 .hv-hc.is-add.is-opt:focus-visible .hv-hc-fig{opacity:.8;}
+.fh.is-v2 .hv-hc-name.is-add.is-opt{opacity:.62;font-weight:600;}
 /* ───────── 2026-12-12 · SEVEN FORMATS (the owner: "unique, hard to achieve through the main prompt outcomes") ─────────
    The room in two groups — "Found footage" (the four cameras) and "Only here" (VHS, POV, Exorcism) — each a small
    heading and a grid of the same cards: 2 across on a phone, 4 across on a wide screen, landscape pictures. A card not
