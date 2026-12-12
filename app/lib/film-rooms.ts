@@ -294,7 +294,7 @@ export const lengthSaid = (seconds: number): { seconds: number; clock: null } | 
  *  and `<path>.jpg` its poster. A room or a telling with no entry is drawn exactly as it was, with its picture.
  *  tests/film-room-phase1.test.ts holds every file named here to being on disk. */
 export const ROOM_SAMPLES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  horror: { still: "/film-samples/horror-pictures-2", told: "/film-samples/horror-video", acted: "/film-samples/horror-acted-2" },
+  horror: { still: "/film-samples/horror-pictures-3", told: "/film-samples/horror-video", acted: "/film-samples/horror-acted-3" },
 };
 export type RoomSample = { src: string; poster: string };
 /** The samples a room's cards show, by the option's key — a phase-one room's only, and only for the tellings the room
