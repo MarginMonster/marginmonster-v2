@@ -194,7 +194,7 @@ test("the payoff is HEARD and the film starts at once (\"Fluent In Trouble\": it
 
 test("a shot's seating survives the writer's tidy-up (\"The Italian Hour\": 12 of 12 shots lost it)", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n"); // (a Windows checkout has CRLF)
   const tidy = src.slice(src.indexOf("list = list.map((s, i) => ({\n    visual: s.visual,"));
   assert.ok(tidy.slice(0, 6000).includes("{ staging: String((s as { staging?: unknown }).staging).replace(/\\s+/g, \" \").trim().slice(0, 240) }"));
 });
