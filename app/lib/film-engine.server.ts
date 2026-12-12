@@ -27,6 +27,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
+// (2026-12-12) a told story never SAYS its chosen creature's catalogue name
+import { threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "./premise-rules";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { renderCreativeSeed, renderStyledSeed } from "./image-generation.server";
 import { SCENE_PROMPT_MAX, SHEET_PROMPT_MAX, VISUAL_STANDS_ALONE, castSheetPrompt, sceneFromSheetPrompt, sceneInWordsPrompt } from "./film-cast-sheet";
@@ -883,6 +885,10 @@ export async function previewFilmTreatment(opts: {
   //  creature's face)
   const threatNames = tmpl.key === "horror" ? picked.filter((c) => c.kind === "monster" || (!c.kind && keepGuess(peelMark(c.desc).text).kind === "monster")).map((c) => c.name) : [];
   const actedThreat = acted && threatNames.length > 0;
+  // A TOLD STORY NEVER SAYS ITS CHOSEN CREATURE'S CATALOGUE NAME (premise-rules.ts → threatUnnamed, 2026-12-12: "…before The
+  // Keeper ever moved"): the writer is told so, and the name is taken out of every caption after the writing. Its VISUALs
+  // keep the name — a picture is drawn from it. Not a creature that tells its own story, nor one the idea itself names.
+  const toldUnnamed = narrated ? threatsToUnname(threatNames, topic).filter((n) => !teller || n.trim().toLowerCase() !== String(teller).trim().toLowerCase()) : [];
   // …and in an ACTED film it is told apart from the cast, not as one of it: told "the cast is already chosen:
   // Howl … (a chosen creature that is the threat excepted)", the writer kept Howl in "cast" and invented one boy
   // — the two the film puts in every shot, the werewolf beside the boy again (live preview, 2026-11-24). Now
@@ -1066,6 +1072,7 @@ export async function previewFilmTreatment(opts: {
       // is told in the creature voice - but from the womens perspective").
       (teller ? "" : `THE STORYTELLER is outside the story — a narrator, the kind a documentary has: every CAPTION is in the third person (the characters by their names, "she", "he", "they"), never "I", "me", "my" or "we"; what a character says is reported, not spoken as them.\n`) +
       (teller ? `THE TELLER: ${teller} tells this story THEMSELVES — it is ${teller}'s own voice we hear, start to finish. Every CAPTION is ${teller} speaking in the first person ("I", "me", "my"): it happened to ${teller}, and ${teller} is telling us about it. The captions never say "${teller}" and never call ${teller} "he", "she", "it" or "they". The VISUALS do not change: every VISUAL still calls ${teller} by NAME and never says "I", "me" or "my" — a picture is drawn from its words, and "I" is nobody.\n` : "") +
+      (toldUnnamed.length ? `${threatUnnamed(toldUnnamed)}\n` : "") +
       // (a character's show ends every episode on the same line — the storyteller's very last words)
       (signoff && ends ? `THE SIGN-OFF: the last scene's CAPTION ends with exactly these words, after its own last sentence, changed in no way: "${signoff}"\n` : "") +
       // THE STORY'S PLACES (story-picture.ts): the first Horror Story made in one press had a ferry that was
@@ -2321,6 +2328,14 @@ export async function previewFilmTreatment(opts: {
       outTitle = scrubFranchise(outTitle, keepNames);
       places = places.map((p) => scrubFranchise(p, keepNames));
     }
+  }
+  // …AND THE CHOSEN CREATURE'S NAME IS IN NO CAPTION (premise-rules.ts → unnameThreat): told so, a writer still said it —
+  // so it is taken out in code, by what the creature's own description says it is. The VISUALs are left alone.
+  if (toldUnnamed.length) {
+    const before = list.map((s) => s.caption || "");
+    for (const n of toldUnnamed) { const as = threatCalled(picked.find((c) => c.name === n)?.desc); list = list.map((s) => (s.caption ? { ...s, caption: unnameThreat(s.caption, n, as) } : s)); }
+    const changed = list.map((s, i) => ((s.caption || "") !== before[i] ? i + 1 : 0)).filter(Boolean);
+    if (changed.length) console.log(`[film] the chosen creature's name was taken out of the narration (scene${changed.length > 1 ? "s" : ""} ${changed.join(", ")}): ${toldUnnamed.join(", ")}`);
   }
   // (what it was dealt, so the maker's next story is dealt something else)
   const dealt = fresh ? { hook: fresh.hook, ...Object.fromEntries(freshKeys(series ? null : fresh).map((k) => k.split(":"))) } : null;

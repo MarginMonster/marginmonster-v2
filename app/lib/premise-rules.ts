@@ -94,3 +94,54 @@ export function chosenThreat(names: ReadonlyArray<string>, acted: boolean): stri
     ? ` THE CHOSEN CREATURE${list.length > 1 ? "S" : ""} (${who}): when the idea's threat is something unseen, far off or hidden — a shadow, a voice, a knock, something outside — ${who} ${list.length > 1 ? "ARE" : "IS"} that threat, and NOT one of the two who talk: the two in "cast" are the idea's own people (who it is about, and whoever the idea gives them — a parent, a sister, a friend), and ${who} ${list.length > 1 ? "have" : "has"} no "cast" entry. ${who} ${is} heard and glimpsed the way the idea says (a dark shape under the tree, a whisper through the glass); when the idea has the two SEE ${list.length > 1 ? "them" : "it"} before the end, the VISUAL of that shot shows ${who} there, far off and half in the dark — close only in the last shot. Every VISUAL that shows ${who} calls ${list.length > 1 ? `them by their names (${list.map((n) => `"${n}"`).join(", ")})` : `it by name, "${who}"`} — never just "a figure" or "something": the film draws ${who} from ${list.length > 1 ? "their" : "its"} own picture wherever that name is. Only when the idea itself has ${who} talking with somebody face to face ${it} one of the two.`
     : ` THE CHOSEN CREATURE${list.length > 1 ? "S" : ""} (${who}): when the idea calls its threat something else — a shadow, a figure, a voice — ${who} ${list.length > 1 ? "ARE" : "IS"} that threat and ${it} seen only the way the idea sees it: a dark shape far off, a face at the glass, a sound — whole and in the light only when the idea says so, or at the very end.`;
 }
+
+/* A CHOSEN CREATURE'S NAME IS THE CAST LIST'S, NEVER THE NARRATOR'S (2026-12-12). A told horror film made through the
+ * customer door ended "…he counted five open doors before The Keeper ever moved." — "The Keeper" is what the cast picker
+ * calls its stock monster; nobody watching has ever heard it. The writer is told to call the cast by their exact names (a
+ * picture is drawn from a name), and did — in the narration too. A PERSON's name is theirs to be told by. A creature the
+ * maker chose as a horror story's threat is told by what the story sees or hears of it.
+ *  · threatUnnamed — what the writer is told: no CAPTION says the name; every VISUAL still does
+ *  · threatsToUnname — which of the chosen threats that is: all of them, but one the member's own idea calls by that name
+ *  · threatCalled, unnameThreat — and in code, after the writing: the name taken out of a caption, by what it is
+ * General: nothing here knows any creature — only that it was chosen as the threat and what its own description says. */
+const escRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const bareName = (n: string): string => String(n || "").replace(/\s+/g, " ").trim().replace(/^the\s+/i, "");
+const nameRe = (n: string, flags: string): RegExp => new RegExp(`(^|[^\\p{L}\\p{N}])(?:the\\s+)?${escRe(bareName(n)).replace(/ /g, "\\s+")}(?![\\p{L}\\p{N}])`, flags);
+/** The chosen threats a story must not SAY the name of: every one — unless the member's own idea says it (then it is the
+ *  story's word, and theirs). */
+export function threatsToUnname(names: ReadonlyArray<string>, idea: string | null | undefined): string[] {
+  return names.map((n) => String(n || "").trim()).filter((n) => bareName(n).length >= 2 && !nameRe(n, "iu").test(String(idea || "")));
+}
+/** What a told story's writer is told about them. "" for none. */
+export function threatUnnamed(names: ReadonlyArray<string>): string {
+  const list = names.map((n) => String(n || "").trim()).filter(Boolean);
+  if (!list.length) return "";
+  const who = list.map((n) => `"${n}"`).join(" and ");
+  const many = list.length > 1;
+  return `NOBODY WATCHING KNOWS THE NAME ${who}: ${many ? "those are" : "it is"} only what the cast list calls ${many ? "them" : "it"}. No CAPTION ever says ${who} — the narrator calls ${many ? "each" : "it"} by what the story sees or hears of it ("the hooded figure", "the thing at the end of the hall"), in the same few words each time. Every VISUAL still calls ${many ? "them" : "it"} ${who}, exactly: that name is how the picture is drawn.`;
+}
+const CALLED: ReadonlyArray<[RegExp, string]> = [
+  [/\b(?:woman|lady|bride|nun|widow|mother|nurse)\b/i, "the woman"], [/\b(?:girl)\b/i, "the girl"], [/\b(?:boy)\b/i, "the boy"], [/\b(?:child|kid)\b/i, "the child"],
+  [/\b(?:doll|puppet|mannequin)\b/i, "the doll"], [/\b(?:clown)\b/i, "the clown"], [/\b(?:scarecrow)\b/i, "the scarecrow"],
+  [/\b(?:wolf|werewolf|hound|dog|beast|animal|bear)\b/i, "the beast"], [/\b(?:creature|monster|demon|insect|spider|reptile|serpent)\b/i, "the creature"],
+  [/\b(?:shadow|silhouette)\b/i, "the shadow"], [/\b(?:man|figure|ghost|spirit|person|stranger|priest|butler|keeper|watchman)\b/i, "the figure"],
+];
+/** What a narrator calls a creature nobody has named: by the first plain thing its own description says it is — else "the thing". */
+export function threatCalled(look: string | null | undefined): string {
+  const l = String(look || "");
+  let best: { at: number; as: string } | null = null;
+  for (const [re, as] of CALLED) { const m = re.exec(l); if (m && (!best || m.index < best.at)) best = { at: m.index, as }; }
+  return best ? best.as : "the thing";
+}
+/** The name taken out of what is SAID: "…before The Keeper ever moved." → "…before the figure ever moved."; "The Keeper's
+ *  hand" → "The figure's hand" (a sentence's first word keeps its capital). Unchanged when the name is not in it. */
+export function unnameThreat(caption: string | null | undefined, name: string, as: string): string {
+  const c = String(caption || "");
+  const to = String(as || "").trim() || "the thing";
+  if (bareName(name).length < 2) return c;
+  return c.replace(nameRe(name, "giu"), (m: string, lead: string, at: number) => {
+    const before = c.slice(0, at + lead.length);
+    const starts = /(?:^|[.!?…]["”’']?\s+|^["“‘'])$/.test(before) || !before.trim();
+    return `${lead}${starts ? to.charAt(0).toUpperCase() + to.slice(1) : to}`;
+  });
+}
