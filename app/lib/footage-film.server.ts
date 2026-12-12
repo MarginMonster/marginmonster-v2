@@ -49,7 +49,7 @@ import { streamSeconds } from "./film-join.server";
 import { levelFilm } from "./film-loudness.server";
 import {
   FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_PART_PIECES, FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE,
-  camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
+  FOOTAGE_CARDS, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
   footageScenePrompt, momentCount, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
   nightTitle, onNight, porchFilm,
@@ -303,7 +303,7 @@ export async function joinFootage(moments: ReadonlyArray<{ file: string; when: s
     for (const s of shots) {
       // THE CARD before it — in the camera's mono face; the app's own face when that will not draw; no card rather than no film
       let card = "";
-      for (const font of [...new Set([fonts.mono, fonts.font])]) {
+      for (const font of FOOTAGE_CARDS ? [...new Set([fonts.mono, fonts.font])] : []) {
         const out = path.join(dir, `footcard-${stamp()}.mp4`);
         const r = await ffmpegTurn(() => run("ffmpeg", footageCardArgs({ when: s.when, w: big.w, h: big.h, fps, font, out }), 60_000));
         if (r.code === 0 && fs.existsSync(out) && fs.statSync(out).size > 1_000) { card = out; made.push(out); break; }

@@ -70,6 +70,11 @@ import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
 export const FOOTAGE_MAX_MOMENTS = 8;
 /** How long a card stands on black before its moment, in seconds. */
 export const FOOTAGE_CARD_SECONDS = 1.2;
+/** NO CARDS (the owner, 2026-12-12: "The nights thing can disappear … It's basically just a short film … get rid of
+ *  the nights bs it's just short films"): a film is ONE event, its moments minutes apart, cut straight together with
+ *  nothing between them. Each moment still keeps a time ("when") — the cameras that print a clock are set from it —
+ *  but it is never shown on black. true brings the cards back. */
+export const FOOTAGE_CARDS: boolean = false;
 /** How many handheld moments roll at once (a house camera's go one after another: its house is kept from one to
  *  the next). */
 export const FOOTAGE_ROLLS_AT_ONCE = 3;
@@ -242,7 +247,7 @@ export function parseFootageMoment(raw: unknown, camera: CameraLook, index: numb
 /** How long the film plays, in seconds: its moments, and a card before each (one moment is one take: no card). */
 export function footageSeconds(o: Pick<FootageOutline, "moments">): number {
   const n = o.moments.length;
-  const total = o.moments.reduce((s, m) => s + (Number(m.seconds) || 0), 0) + (n > 1 ? n * FOOTAGE_CARD_SECONDS : 0);
+  const total = o.moments.reduce((s, m) => s + (Number(m.seconds) || 0), 0) + (FOOTAGE_CARDS && n > 1 ? n * FOOTAGE_CARD_SECONDS : 0);
   return Math.round(total * 10) / 10;
 }
 
@@ -287,6 +292,8 @@ const secondsRule = (camera: CameraLook): string => (camera === "house"
  *  its examples are nights only. */
 // (`first`: the night the examples count from — a next night's own, S10c review: examples that said "NIGHT 1" beside "never
 //  back to NIGHT 1" showed the writer the very card it was told not to write)
+/** …and with no cards: the moment's TIME, all on one night, minutes apart. */
+const timeRule = (): string => `in ENGLISH CAPITALS, 28 characters at most: the hour only — the whole film is ONE event, so every moment is on the SAME night (or day), a few minutes after the one before ("2:14 AM", "2:17 AM", "2:26 AM"). It is never shown: the camera's own clock is set from it`;
 const cardRule = (camera: CameraLook, first = 1): string => `in ENGLISH CAPITALS, 28 characters at most, counted in nights or days — never a calendar date or a year: the camera prints its own — later moments later (${camera === "house" ? `"NIGHT ${first} · 2:14 AM", "NIGHT ${first + 2} · 3:07 AM"` : `"NIGHT ${first} · 2:14 AM", "NIGHT ${first + 2} · 3:07 AM", "DAY ${first + 1} · 4:40 PM"`})`;
 /** A house moment nothing comes into, as a writer is shown it: a thing that MOVES on its own, in the shot. Never a
  *  light that comes on (every house direction says "The light does not change": the engine is told both, and does one
@@ -309,7 +316,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
   // (the night its example cards count from: a next night's own — never "NIGHT 1" beside "never back to NIGHT 1")
   const first = night ? Math.max(1, Math.floor(night.night) || 1) : 1;
   return [
-    `You are outlining a short FOUND-FOOTAGE FILM: ${n} moments recorded by ONE camera — ${bell ? bell.words : CAMERA_WORDS[camera]} — cut together the way recovered footage is: a card on black that says when ("NIGHT ${first} · 2:14 AM"), then what the camera caught; the next card, the next moment.`,
+    `You are outlining a short FOUND-FOOTAGE FILM: ${n} moments recorded by ONE camera — ${bell ? bell.words : CAMERA_WORDS[camera]} — ${FOOTAGE_CARDS || night ? `cut together the way recovered footage is: a card on black that says when ("NIGHT ${first} · 2:14 AM"), then what the camera caught; the next card, the next moment.` : "cut straight together into ONE short film. It is ONE event, filmed from start to finish on one night (or one day): each moment follows the one before by seconds or minutes, in the same place, and somebody watching it follows it as one story with nothing between the moments — no titles, no \"night 2\", no days passing."}`,
     // (THE NEXT NIGHT, S10c: the box may be left empty — the footage so far is the idea, and its language is the one the
     //  answer is written in: "the language THE IDEA is written in" was this English sentence)
     night
@@ -336,7 +343,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       : "THE ONE FILMING is never in the picture: they hold the camera, and it sees what they look at. A scare is at night, or somewhere dark.",
     "No blood, no gore, no wounds; nobody is hurt; everyone is fully clothed.",
     ...(camera === "bodycam" ? [WORN_BOUNDS] : []),
-    `Answer with JSON only — the title, the place, the thing and every line in the language THE IDEA is written in: {"title": a short name for the film (2–5 words), "kind": "scare" or "plain", "place": THE PLACE, in two or three sentences, "thing": THE THING, in one or two sentences, or "", "moments": [exactly ${n}, in the order they are seen: {"when": the card — when this was recorded, ${cardRule(camera, first)}, "line": what the camera catches — one sentence, 180 characters at most, "seconds": how long the shot is, ${secondsRule(camera)}${house ? ', "room": the room, by its key' : ""}}]}`,
+    `Answer with JSON only — the title, the place, the thing and every line in the language THE IDEA is written in: {"title": a short name for the film (2–5 words), "kind": "scare" or "plain", "place": THE PLACE, in two or three sentences, "thing": THE THING, in one or two sentences, or "", "moments": [exactly ${n}, in the order they are seen: {"when": ${FOOTAGE_CARDS || night ? `the card — when this was recorded, ${cardRule(camera, first)}` : `when this moment is — ${timeRule()}`}, "line": what the camera catches — one sentence, 180 characters at most, "seconds": how long the shot is, ${secondsRule(camera)}${house ? ', "room": the room, by its key' : ""}}]}`,
   ].join("\n");
 }
 

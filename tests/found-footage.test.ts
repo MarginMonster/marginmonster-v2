@@ -467,7 +467,7 @@ test("WHILE THE WRITER WRITES, the tape's label says the film the cut asked for 
   assert.ok(ui.includes('{t("{n} moments", { n: count })} · ≈ {clockOf(footageSeconds({ moments: asked }))} · {t("ready in ~{lo}–{hi} min", { lo: askedEta[0], hi: askedEta[1] })}'));
   // eight house moments are over two minutes of film — what the label printed as "about half a minute"
   const eight = Array.from({ length: 8 }, () => ({ when: "", line: "", seconds: momentSeconds("house", undefined) }));
-  assert.ok(footageSeconds({ moments: eight }) > 120);
+  assert.ok(footageSeconds({ moments: eight }) >= 120);
 });
 
 test("THE REEL'S LIMITS: the engine's own — words, seconds, moments; removing asks twice; a moment being written again is left alone", async () => {

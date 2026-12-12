@@ -53,7 +53,7 @@ import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace } f
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
-  FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_UNREADABLE, camStamp, cardWords, cleanFootageOutline, footageClocks, footageFilmEta, footageFilmJob, footageOutlineAsk,
+  FOOTAGE_CARDS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_UNREADABLE, camStamp, cardWords, cleanFootageOutline, footageClocks, footageFilmEta, footageFilmJob, footageOutlineAsk,
   footageSeconds, momentCount, momentSeconds, porchFilm, type FootageMoment, type FootageOutline,
 } from "../lib/footage-film";
 import { nightBanner, type NightBanner } from "../lib/film-series";
@@ -1004,7 +1004,7 @@ export default function FoundFootage() {
                     </span>
                   </div>
                   {/* ITS CARD, as the film shows it: white on black — tap to retype */}
-                  <label className="ff-mo-card">
+                  <label className="ff-mo-card" hidden={!FOOTAGE_CARDS}>
                     <span className="ff-sr">{t("The card before moment {n}", { n })}</span>
                     <input dir="ltr" value={m.when} maxLength={FOOTAGE_LIMITS.when} placeholder={`NIGHT ${n}`} disabled={mine}
                       onChange={(e) => change(m.key, { when: e.target.value.toUpperCase() })}

@@ -22,7 +22,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
-  FOOTAGE_BUILD, FOOTAGE_CARD_DB, FOOTAGE_CARD_SECONDS, FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_FPS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_OTHER_CAMERA, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_RATE,
+  FOOTAGE_BUILD, FOOTAGE_CARD_DB, FOOTAGE_CARD_SECONDS, FOOTAGE_CARDS, FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_FPS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_OTHER_CAMERA, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_RATE,
   FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE, camStamp, cardText, cardWhen, cardWords, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief,
   footageDirectionSchema, footageFilmEta, footageFilmJob, footageFps, footageFrom, footageIdea, footageJoinCheck, footageJoinGraph, footageMomentBrief, footageMomentSchema,
   footageOpensPrompt, footageOutlineAsk, footageOutlineBrief, footageOutlineSchema, footageScenePlan, footageScenePrompt, footageSeconds, footageTolerance, momentCount, momentScript, momentSeconds,
@@ -96,7 +96,10 @@ const outlineOf = (camera: "phone" | "camcorder" | "bare" | "bodycam" | "house" 
 
 test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the place and the thing said once, THE END IS THEIRS, a film that is not a horror, and never a word for the engine", () => {
   const b = footageOutlineBrief(IDEA, "phone", 4);
-  assert.ok(b.startsWith("You are outlining a short FOUND-FOOTAGE FILM: 4 moments recorded by ONE camera — a phone held in somebody's hand (a tall, vertical picture) — cut together the way recovered footage is: a card on black that says when (\"NIGHT 1 · 2:14 AM\"), then what the camera caught; the next card, the next moment."));
+  assert.ok(b.startsWith("You are outlining a short FOUND-FOOTAGE FILM: 4 moments recorded by ONE camera — a phone held in somebody's hand (a tall, vertical picture) — cut straight together into ONE short film. It is ONE event, filmed from start to finish on one night (or one day): each moment follows the one before by seconds or minutes, in the same place, and somebody watching it follows it as one story with nothing between the moments — no titles, no \"night 2\", no days passing."));
+  // (NO CARDS, the owner 2026-12-12: "get rid of the nights bs it's just short films" — the moment's time is asked for, never a night)
+  assert.equal(FOOTAGE_CARDS, false);
+  assert.ok(b.includes('{"when": when this moment is — in ENGLISH CAPITALS, 28 characters at most: the hour only') && b.includes("It is never shown: the camera's own clock is set from it") && !b.includes("NIGHT 1"));
   assert.ok(b.includes(`THE IDEA: ${IDEA}`));
   // THE BUILD ("needs to be more like Found Footage"): small and deniable, then closer, then the payoff
   for (const rule of [
@@ -119,7 +122,7 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
   // the creature's own recipe, as one take's writer has it
   assert.ok(b.includes("nearly human and slightly wrong, ONE or TWO exact wrongnesses and no more") && b.includes("never horns, wings, tentacles, glowing eyes, flames or a bare skull"));
   // what comes back: exactly as many moments as were asked for, each a card, one line, its seconds
-  assert.ok(b.includes('"moments": [exactly 4, in the order they are seen:') && b.includes('"when": the card — when this was recorded, in ENGLISH CAPITALS, 28 characters at most') && b.includes('"line": what the camera catches — one sentence, 180 characters at most') && b.includes('"seconds": how long the shot is, 6 to 12'));
+  assert.ok(b.includes('"moments": [exactly 4, in the order they are seen:') && b.includes('"when": when this moment is — in ENGLISH CAPITALS, 28 characters at most') && b.includes('"line": what the camera catches — one sentence, 180 characters at most') && b.includes('"seconds": how long the shot is, 6 to 12'));
   assert.ok(b.includes("in the language THE IDEA is written in"));
   assert.ok(!b.includes("FICTION") && !b.includes('"room"'), "a phone's film has no police bounds and no rooms");
   // a film is never fewer than two moments, nor more than eight
@@ -246,7 +249,7 @@ test("THE OUTLINE, CHECKED: the writer's is held to its shape, and what the page
 test("HOW LONG A FILM IS, AND HOW LONG IT TAKES: its moments and a card before each — one moment is one take", () => {
   const o = outlineOf("phone");
   assert.equal(FOOTAGE_CARD_SECONDS, 1.2);
-  assert.equal(footageSeconds(o), 7 + 9 + 12 + 3 * 1.2);
+  assert.equal(footageSeconds(o), 7 + 9 + 12, "no cards: the film is its moments");
   assert.equal(footageSeconds({ moments: [o.moments[2]] }), 12, "one take has no card");
   assert.equal(footageSeconds({ moments: [] }), 0);
   // the wait: one moment is one take's; a film's grows with its moments, three rolling at a time — a house camera's one by one
@@ -819,7 +822,7 @@ test("CARDS AND MOMENTS, JOINED BY REAL FFMPEG: the film's length is the sum of 
     assert.ok(Math.abs(j.streams.video - want) <= footageTolerance(24), `picture ${j.streams.video} of ${want}`);
     assert.ok(Math.abs((j.streams.audio as number) - want) <= footageTolerance(24), `sound ${j.streams.audio} of ${want}`);
     assert.ok(Math.abs(j.streams.video - (j.streams.audio as number)) <= footageTolerance(24));
-    assert.ok(Math.abs(want - (footageSeconds({ moments: [{ seconds: 3 }, { seconds: 2.5 }, { seconds: 4 }] as never }))) <= 3 / 24, "what the outline promised, to within a frame a card");
+    assert.ok(Math.abs(want - (footageSeconds({ moments: [{ seconds: 3 }, { seconds: 2.5 }, { seconds: 4 }] as never }) + 3 * FOOTAGE_CARD_SECONDS)) <= 3 / 24, "what the outline promised, to within a frame a card");
     // every moment is ALL there, in order, a card before each, and nothing dissolved into anything
     assert.deepEqual(j.order, ["black", "red", "black", "green", "black", "blue"]);
     assert.deepEqual([j.seen.red, j.seen.green, j.seen.blue, j.seen.black, j.seen.mixed], [72, 60, 96, 87, 0]);
@@ -1185,7 +1188,7 @@ test("THE JOIN AND THE PIECE: measured or the job fails; levelled where somebody
   // ONE SIZE — the largest take's: a 1080p roll is never shrunk — and ONE RATE: the takes' own when they agree
   assert.ok(join.includes("const big = shots.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));") && join.includes("const fps = rates.length === 1 ? footageFps(rates[0]) : 30;"));
   // a card before every moment, in the camera's mono face — the app's own when that will not draw; no card rather than no film
-  assert.ok(join.includes("for (const font of [...new Set([fonts.mono, fonts.font])]) {") && join.includes('const r = await ffmpegTurn(() => run("ffmpeg", footageCardArgs({ when: s.when, w: big.w, h: big.h, fps, font, out }), 60_000));'));
+  assert.ok(join.includes("for (const font of FOOTAGE_CARDS ? [...new Set([fonts.mono, fonts.font])] : []) {") && join.includes('const r = await ffmpegTurn(() => run("ffmpeg", footageCardArgs({ when: s.when, w: big.w, h: big.h, fps, font, out }), 60_000));'));
   assert.ok(join.includes("if (card) pieces.push({ file: card, moment: false });\n      pieces.push({ file: s.file, moment: true });"));
   // every piece by its PICTURE (never its container); one decoding thread a piece; the app's one-encode-at-a-time runner
   assert.ok(join.includes("const frames = pieces.map((p) => Math.max(1, Math.round(pictureOf(p.file).seconds * fps)));") && join.includes("const plan = footageJoinGraph({ frames, fps, w: big.w, h: big.h, silent });"));
