@@ -132,7 +132,7 @@ test("the loader sends what the card reads — text and counts, never the figure
   assert.deepEqual(fields.sort(), ["about", "age", "cut", "energy", "has3d", "outfits", "signature", "spin", "vibe", "voice", "voiceOwn"].sort());
   // only the BUILT-IN faces have a card; one the shop made (or an uploaded photo) behaves as it did
   assert.equal(count(loader, "card: cardOf(a) })"), 2, "the live presenters and the stock characters");
-  assert.ok(loader.includes('look: (c.desc || "").slice(0, 220), card: null })'), "the shop's own faces: no card");
+  assert.ok(loader.includes('look: lookWithMotion(c.desc, c.motion, 220), card: null })'), "the shop's own faces: no card");
   assert.ok(film.includes("if (!r?.card) return undefined; // a face the shop made, or an uploaded photo: no card — as before"));
   // THE FRAMES are not in it: a rotation is ONE descriptor (where its frames are, how many, how big) — no
   // frame list, no per-outfit pictures, nothing inlined

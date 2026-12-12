@@ -41,7 +41,7 @@ test("ONE SCREEN: what was caught — one box first, the cards its starters — 
   const ui = read("app", "routes", "web.found-footage.tsx");
   // the parts, in order — and the box is the first thing under "What was caught on camera?", above every card; then
   // the step cards (2026-11-25: the Movie Maker's — the camera, the cut, the settings), the reel, the button
-  const at = ['{t("What was caught on camera?")}', '<textarea id="ff-own-in"', "{FOOTAGE_SHELVES.map((sh) => (", '{t("The camera")}', '{t("The cut")}', '{t("The settings")}', '<section className={`ff-reel', 'className={`ff-go'].map((m) => ui.indexOf(m));
+  const at = ['{t("What was caught on camera?")}', '<textarea id="ff-own-in"', "{FOOTAGE_SHELVES.map((sh) => (", '{t("The camera")}', '{t("The cut")}', 't("The settings")}', '<section className={`ff-reel', 'className={`ff-go'].map((m) => ui.indexOf(m));
   assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), "in order");
   // ALWAYS THERE (the owner: "These found footage options leave zero room for creativity, it's just what happens"):
   // the box sits right under its heading, which is its label — never behind a button
@@ -82,10 +82,10 @@ test("ONE SCREEN: what was caught — one box first, the cards its starters — 
   // every scare as a card ON ITS SHELF (the body cam has its own: a scare, and a police drama), every camera as a card —
   // in the order the owner named them (2026-11-25: "House cam, Body cam, phone or cam recording")
   assert.ok(ui.includes("{shelfScares(sh.family).map((s) => {") && ui.includes("{CAMERAS.map((c) => {"));
-  assert.ok(ui.includes('const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "vhs", "bare"];'));
+  assert.ok(ui.includes('const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "vhs", "pov", "bare"];'));
   assert.ok(ui.includes('{s.genre === "drama" ? t("Drama") : t("Horror")}'));
   // settings only where they apply: the house's for the house camera, the shape for the two that can shoot either
-  assert.ok(ui.includes("const settings = house || shapeChoosable(pick.camera);") && ui.includes("{settings && ("));
+  assert.ok(ui.includes("const settings = house || pov || shapeChoosable(pick.camera);") && ui.includes("{settings && ("));
   for (const s of ['label={t("Time-lapse")}', 'label={t("Night vision")}', '{t("Room")}', '{t("Shape")}']) assert.ok(ui.includes(s), s);
   // the room is a ready-made scare's own; any ONE take the writer writes picks one (a house card's version starts in its
   // room) — and the house's kept rooms say their camera. A FILM's moments each have their own room, on the reel.
@@ -569,4 +569,21 @@ test("PHASE B — THE DOORBELL: the house camera on the porch — its own card b
   const css = ui.slice(ui.indexOf(".ff-door-screen{"), ui.indexOf(".ff-house-note{"));
   assert.ok(css.length > 100 && !/animation|transition|@keyframes/.test(css));
   assert.ok(!fs.existsSync(path.join(root, "public/landing/ff-cam-doorbell.mp4")));
+});
+
+test("PHASE C — HORROR POV: a camera card; then pick a place and slide the meter (the settings card, opened for it); a film of two moments at least; both sent to the writer and the roll", () => {
+  const ui = read("app/routes/web.found-footage.tsx");
+  assert.ok(ui.includes('const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "vhs", "pov", "bare"];'));
+  // a link opens it with its place and meter showing; tapping its card does the same, and keeps it a film
+  assert.ok(ui.includes(`useState<"camera" | "cut" | "set" | null>(() => (!d.next && params.get("camera") === "pov" ? "set" : null))`));
+  assert.ok(ui.includes(`if (cam === "pov") { setOpen("set"); setCount((c) => Math.max(2, c)); }`) && ui.includes("min={next || pov ? 2 : 1} />"));
+  // the place: chips, one tap; the meter: a real slider 1–5, 44 px tall, its level named in words
+  assert.ok(ui.includes("{POV_PLACES.map((p) => (") && ui.includes('type="range" min={POV_SCARY_MIN} max={POV_SCARY_MAX} step={1} value={scary}'));
+  assert.ok(ui.includes(".ff-meter input[type=range]{flex:1;min-height:44px;") && ui.includes(".ff-meter-val{flex:none;display:grid;place-items:center;width:44px;height:44px;"));
+  const css = ui.slice(ui.indexOf(".ff-pov{"), ui.indexOf(".ff-house-note{"));
+  assert.ok(css.length > 200 && !/animation|transition|@keyframes/.test(css), "no motion of its own");
+  // both go to the writer and to the roll
+  assert.equal(ui.split('{pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}').length - 1, 2);
+  // its card's picture: a free clip of ours, its marks cropped away and dressed as the POV (made locally, nothing paid)
+  for (const f of ["ff-cam-pov.mp4", "ff-cam-pov.jpg"]) assert.ok(fs.existsSync(path.join(root, "public/landing", f)), f);
 });

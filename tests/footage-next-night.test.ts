@@ -506,7 +506,7 @@ test("the builder on a next night: the series' camera held, a calm banner, the b
   assert.ok(ui.includes('aria-disabled={next ? true : undefined} onClick={() => { if (!next) tap("camera"); }}'));
   assert.ok(ui.includes('{next ? t("The same camera, every night") : t(doorOn ? DOORBELL.line : camLook(pick.camera).line)}'));
   // THE CUT: a next night is a film — two moments at least, the thumb still over its frame
-  assert.ok(ui.includes("t={t} min={next ? 2 : 1} />") && ui.includes("onChange={(e) => onChange(Math.max(min, Math.min(FOOTAGE_MAX_MOMENTS, Math.round(Number(e.target.value)) || 1)))} />"));
+  assert.ok(ui.includes("t={t} min={next || pov ? 2 : 1} />") && ui.includes("onChange={(e) => onChange(Math.max(min, Math.min(FOOTAGE_MAX_MOMENTS, Math.round(Number(e.target.value)) || 1)))} />"));
   assert.ok(ui.includes('<input id={id} className="ff-cut-in" type="range" min={1} max={FOOTAGE_MAX_MOMENTS} step={1} value={n}'));
   // WRITE and ROLL post the piece's id — the server reads the series off it
   assert.equal(ui.split('{next ? <input type="hidden" name="next" value={next.from} /> : null}').length - 1, 2, "the writer's form and the roll's");

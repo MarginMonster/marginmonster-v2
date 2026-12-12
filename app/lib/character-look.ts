@@ -103,6 +103,10 @@ export function readCharacterBrief(raw: string | null | undefined, kind: CharKin
   return { picture, attributes };
 }
 
+/** May one more free look be taken today? A member: while fewer than the day's allowance are taken. The app's OWNER
+ *  (admin.server.ts → isAdminEmail): always — he iterates on the stock characters (2026-12-12). */
+export const lookAllowed = (takenToday: number, perDay: number, unlimited: boolean): boolean => unlimited || takenToday < perDay;
+
 /* ---- AFTER: THE READER ---- */
 
 /** The reader's question. The FIRST image is the picture. `attributes`: the writer's list, when there is one —
@@ -117,9 +121,13 @@ export function characterCheckAsk(kind: CharKind, desc: string, attributes: Read
       : `First list EVERY separate thing their words state about the character, one short item each, in their words where you can: what it is, its body, face, eyes, hair, skin, colours, clothes, anything strange or wrong about it, its mood, and the look they asked for. Those are "stated".`,
     `For EACH stated thing, look at the picture and say whether it is clearly shown — true or false. Be strict about what the character IS and about its body: "a woman" with "a human body" is false for a monster or an alien that only has a woman's hair; a wrongness they name ("a mouth too large to be human") must be plain to see, not hinted. A mood counts as shown when the face and the light carry it.`,
     `Then list what the picture ADDS that their words never asked for and that changes what the character is or how strange it is: horns, pointed ears, fangs, claws, spines, scales, wings, extra limbs, a skull for a head, grey, rotting or alien skin on a human, another kind of creature, a cartoon where they asked for a photograph. Never list what their words leave open — the pose, clothes when they name none, the background, the light.`,
-    `Reply with ONLY this JSON: {"stated": ["…"], "shown": [true or false for each, in order], "added": ["…", or none]}`,
+    `Last, "whole": is the WHOLE figure in the picture, from the top of the head to the feet, with both feet in the frame? false when it is cut off at the knees, the waist or anywhere else.`,
+    `Reply with ONLY this JSON: {"stated": ["…"], "shown": [true or false for each, in order], "added": ["…", or none], "whole": true or false}`,
   ].join("\n");
 }
+
+/** The framing every preview must have (character-prompts.ts → HEAD_TO_TOE), as a thing the picture MISSED. */
+export const WHOLE_MISSED = "the WHOLE figure from the top of the head to the feet, both feet on the ground and in the frame — not cut off at the knees or the waist";
 
 /** What the reader saw: the stated things, which were shown, which were MISSED, and what was ADDED. */
 export type CharCheck = { stated: string[]; shown: boolean[]; missing: string[]; added: string[] };
@@ -134,7 +142,9 @@ export function readCharacterCheck(raw: string | null | undefined): CharCheck | 
   const keep = stated.map((s, i) => ({ s, ok: shown[i] as boolean })).filter((x) => x.s).slice(0, 12);
   if (!keep.length) return null;
   const added = (Array.isArray(j.added) ? j.added : []).map((a) => clean(a)).filter((a) => a && !/^(?:none|nothing|n\/?a|-)$/i.test(a)).slice(0, 5);
-  return { stated: keep.map((x) => x.s), shown: keep.map((x) => x.ok), missing: keep.filter((x) => !x.ok).map((x) => x.s).slice(0, 8), added };
+  // (a figure cut off is one more thing missed — the one more go is told to show them whole)
+  const missing = [...(j.whole === false ? [WHOLE_MISSED] : []), ...keep.filter((x) => !x.ok).map((x) => x.s)].slice(0, 8);
+  return { stated: keep.map((x) => x.s), shown: keep.map((x) => x.ok), missing, added };
 }
 
 /** How wrong a picture is: each stated thing it misses, each thing it adds. 0 = keep it. */
@@ -167,7 +177,8 @@ export function characterEditCheckAsk(kind: CharKind, before: string, after: str
     `1. "same": is the first image the SAME individual as the second — the same face and features, the same person or creature? A change the new words ask for (the hair colour, the clothes) does not make someone else; a different face does. true or false.`,
     `2. "missing": each change the new words ask for that the first image does NOT show — or none.`,
     `3. "unasked": each thing that changed between the two images that the new words did NOT ask to change — the face, the age, the body, the expression, the clothes, the pose, the background — or none. Ignore small differences of light, grain and sharpness.`,
-    `Reply with ONLY this JSON: {"same": true or false, "missing": ["…"], "unasked": ["…"]}`,
+    `4. "whole": is the WHOLE figure in the first image, from the top of the head to the feet, both feet in the frame? false when it is cut off at the knees, the waist or anywhere else.`,
+    `Reply with ONLY this JSON: {"same": true or false, "missing": ["…"], "unasked": ["…"], "whole": true or false}`,
   ].join("\n");
 }
 
@@ -179,7 +190,7 @@ const listOf = (v: unknown, most: number): string[] => (Array.isArray(v) ? v : [
 export function readCharacterEditCheck(raw: string | null | undefined): EditCheck | null {
   const j = firstJson(raw);
   if (!j || typeof j.same !== "boolean") return null;
-  return { same: j.same, missing: listOf(j.missing, 5), unasked: listOf(j.unasked, 5) };
+  return { same: j.same, missing: [...(j.whole === false ? [WHOLE_MISSED] : []), ...listOf(j.missing, 5)].slice(0, 6), unasked: listOf(j.unasked, 5) };
 }
 
 /** How wrong an edit is: someone else's face counts the most, then each change missed or not asked for. */

@@ -26,7 +26,7 @@
  * Pure: no ffmpeg is run here (tests/camera-dress.test.ts reads the graphs; the looks themselves were
  * LOOKED at, frame by frame, on a real take — scratchpad t45/camera/). */
 
-export type CameraLook = "phone" | "camcorder" | "bare" | "house" | "bodycam" | "vhs";
+export type CameraLook = "phone" | "camcorder" | "bare" | "house" | "bodycam" | "vhs" | "pov";
 
 export const CAMERA_LOOKS: ReadonlyArray<{ key: CameraLook; name: string; line: string }> = [
   { key: "phone", name: "Phone", line: "A phone's recording screen over a clear picture." },
@@ -35,11 +35,12 @@ export const CAMERA_LOOKS: ReadonlyArray<{ key: CameraLook; name: string; line: 
   { key: "house", name: "House camera", line: "A camera high in the corner, its clock running." },
   { key: "bodycam", name: "Body cam", line: "Worn on a chest: it bobs with every step." },
   { key: "vhs", name: "Creepy VHS", line: "An old tape: 4:3, colours bleeding, tracking lines." },
+  { key: "pov", name: "Horror POV", line: "Your own eyes: you walk in, step by step." },
 ];
 
 export const cameraLookOf = (v: unknown): CameraLook | null => {
   const k = String(v ?? "").trim().toLowerCase();
-  return k === "phone" || k === "camcorder" || k === "bare" || k === "house" || k === "bodycam" || k === "vhs" ? k : null;
+  return k === "phone" || k === "camcorder" || k === "bare" || k === "house" || k === "bodycam" || k === "vhs" || k === "pov" ? k : null;
 };
 
 /** What every body-cam piece says it is, in its corner (see the body cam in dressFilter). */
@@ -330,6 +331,12 @@ export function dressFilter(o: DressOptions): Dress {
       audio: null,
       audioInGraph: true,
     };
+  }
+
+  if (o.look === "pov") {
+    // HORROR POV (Phase C, 2026-12-12): no device and no marks — the walk the body cam has (chestBob), a darker rim
+    // where the eyes do not look, a little grain. Its sound is the room's own.
+    return { filter: `[0:v]${chestBob(w, h)},vignette=PI/4.6,noise=alls=8:allf=t,eq=contrast=1.05:saturation=0.9,format=yuv420p[v]`, audio: null };
   }
 
   if (o.look === "bare") {

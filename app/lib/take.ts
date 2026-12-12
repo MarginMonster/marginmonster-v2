@@ -327,6 +327,8 @@ const HELD: Record<CameraLook, string> = {
   camcorder: "Shot on a small home camcorder at night, held in one hand, its little lamp on",
   // (a VHS tape is a camcorder's: the tape's own look is put on afterwards, camera-dress.ts)
   vhs: "Shot on an old VHS camcorder at night, held in one hand, its little lamp on",
+  // (a POV is nobody's camera: the picture is the eyes of the one walking)
+  pov: "Seen through the eyes of the one walking, at night, a small flashlight in their hand lighting the way",
   bare: "Handheld, at night, one small light on",
   // (a house camera is nobody's: it is screwed to the wall, and the take's way in is the room itself)
   house: "Recorded at night by a fixed security camera mounted high in the corner of the room, in infrared; the camera never moves, pans, tilts or zooms",
@@ -380,6 +382,7 @@ const HELD_PLAIN: Record<CameraLook, string> = {
   phone: "Shot on a phone held in one hand",
   camcorder: "Shot on a small home camcorder held in one hand",
   vhs: "Shot on an old VHS camcorder held in one hand",
+  pov: "Seen through the eyes of the one walking; the view moves with every step",
   bare: "Handheld",
   house: "Recorded by a fixed security camera mounted high in the corner of the room; the camera never moves, pans, tilts or zooms",
   bodycam: "Recorded by a body camera worn on the chest of the one walking, through its wide-angle lens; the picture bobs gently with every step",
@@ -854,7 +857,7 @@ export function parseTake(raw: unknown, kind?: "drama"): (Take & { title: string
  *  every camera. */
 export type FootageFamily = "hand" | "worn" | "fixed";
 export const familyOf = (c: CameraLook): FootageFamily => (c === "house" ? "fixed" : c === "bodycam" ? "worn" : "hand");
-export const HAND_CAMS: readonly CameraLook[] = ["phone", "camcorder", "bare", "vhs"];
+export const HAND_CAMS: readonly CameraLook[] = ["phone", "camcorder", "bare", "vhs", "pov"];
 /** The key of a take of the member's own words, with no card picked. */
 export const OWN_SCARE = "own";
 
@@ -863,7 +866,7 @@ export const OWN_SCARE = "own";
  *  cam corder style … with no actual overlay"). */
 export const shapeChoosable = (c: CameraLook): boolean => c === "camcorder" || c === "bare";
 export function shapeFor(c: CameraLook, asked?: unknown): "9:16" | "16:9" {
-  if (c === "phone") return "9:16";
+  if (c === "phone" || c === "pov") return "9:16";
   if (c === "house" || c === "bodycam" || c === "vhs") return "16:9";
   return asked === "9:16" ? "9:16" : "16:9";
 }
@@ -908,7 +911,7 @@ export function pickCamera(p: FootagePick, camera: CameraLook): FootagePick {
 
 /** The builder's form, as it arrives. `own`: the words in its box — a card's own words when one was tapped and left
  *  as it put them, else the member's. */
-export type FootageForm = { scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown };
+export type FootageForm = { scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown };
 const yes = (v: unknown) => v === true || v === "1" || v === "on" || v === "true";
 const no = (v: unknown) => v === false || v === "0" || v === "off" || v === "false";
 

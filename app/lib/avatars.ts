@@ -49,6 +49,9 @@ export type Avatar = {
    *  a voice from a description (the film models speak their own audio). A stock voice id can only
    *  pick one of a handful of ordinary human voices; a monster or a cartoon pup needs more range. */
   voiceStyle?: string;
+  /** HOW THEY MOVE, in the maker's words ("crawls on walls, head twitching") — a member's own character only
+   *  (character-motion.ts). It travels at the end of the look (lookWithMotion). */
+  motion?: string;
 };
 
 /* Derive persona traits from the desc + vibe (the cast is authored with clear

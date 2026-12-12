@@ -1077,7 +1077,7 @@ const NIGHT_MOST = 999;
 
 /** A camera's shape, as the builder holds it (take.ts → shapeFor: a phone is upright, a house camera and a body cam are
  *  wide, and so is a VHS tape (4:3 inside a wide frame); the others are the maker's pick — wide unless asked). Said here so the Archive need not load the takes. */
-const nightAspect = (camera: CameraLook, v: unknown): "9:16" | "16:9" => (camera === "phone" ? "9:16" : camera === "house" || camera === "bodycam" || camera === "vhs" ? "16:9" : v === "9:16" ? "9:16" : "16:9");
+const nightAspect = (camera: CameraLook, v: unknown): "9:16" | "16:9" => (camera === "phone" || camera === "pov" ? "9:16" : camera === "house" || camera === "bodycam" || camera === "vhs" ? "16:9" : v === "9:16" ? "9:16" : "16:9");
 const COUNT_WORDS = ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE"];
 /** WHICH NIGHT A CARD SAYS: "NIGHT 3 · 3:11 AM" → 3, "DAY TWO" → 2, "WEEK 2" → 8 — 0 when it counts none. The count
  *  footage-film.ts → cardWhen reads off a card (the clock is printed from it), said here so the Archive need not load it. */

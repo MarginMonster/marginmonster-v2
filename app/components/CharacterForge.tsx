@@ -17,26 +17,30 @@
  * The CSS travels with it as FORGE_CSS (cf- prefix); a route that renders the dialog includes that
  * string and VOICE_UI_CSS (the voice picker's) in its own <style> block. */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useFetcher, useRevalidator } from "@remix-run/react";
 import { Ico } from "../lib/icons";
 import { useT } from "../lib/ui-lang";
 import { useModalA11y } from "../lib/use-modal-a11y";
-import { DEFAULT_AVATAR_VOICE } from "../lib/avatar-voice-catalog";
-import { DEFAULT_CHARACTER_VOICE } from "../lib/character-voices";
-import { CHAR_DESC_MAX, type CharKind } from "../lib/character-prompts";
+import { AVATAR_VOICES, DEFAULT_AVATAR_VOICE } from "../lib/avatar-voice-catalog";
+import { DEFAULT_CHARACTER_VOICE, characterVoice, characterVoiceSample } from "../lib/character-voices";
+import { CHAR_DESC_MAX, genderFromWords, type CharKind } from "../lib/character-prompts";
+import { MOTION_MAX } from "../lib/character-motion";
 import { VoicePicker, type MyVoiceT } from "./VoicePicker";
 
-type Info = { hasPlan: boolean; canCreate: boolean; costs: { person: number; character: number }; left: number; perDay: number; myVoices: MyVoiceT[]; canMakeVoice: boolean; error?: string };
+/** One look drawn today — this sitting's, or (from the server) earlier today's: tap it to bring it back. */
+type Look = { file: string; refFile: string; kind: CharKind; desc: string; from?: string };
+type Info = { hasPlan: boolean; canCreate: boolean; costs: { person: number; character: number }; left: number; perDay: number; myVoices: MyVoiceT[]; canMakeVoice: boolean; looks?: Look[]; /** the app's owner: no daily cap */ unlimited?: boolean; error?: string };
 /** `from`: the look a preview was EDITED from ("Edit description") — "Try another" then edits that same look again. */
 type PreviewReply = { preview?: { file: string; refFile: string; kind: CharKind; left: number; from?: string }; error?: string };
 type RegisterReply = { registered?: { name: string; kind: CharKind }; error?: string };
 
-const KINDS: Array<{ k: CharKind; label: string; icon: string; hint: string; eg: string }> = [
-  { k: "person", label: "Person", icon: "presenter", hint: "A photo of you or a model — front-facing works best", eg: "e.g. warm smile, early 30s, short dark curls, smart-casual" },
-  { k: "cartoon", label: "Cartoon", icon: "paw", hint: "A drawing, a sketch, your mascot — anything that shows them", eg: "e.g. a round orange fox cub with a white-tipped tail, a green scarf and a big grin" },
-  { k: "monster", label: "Creature", icon: "moon", hint: "A drawing, a sketch, a still — anything that shows them", eg: "e.g. a hulking swamp creature with antlers, glowing eyes and arms that reach its knees" },
+// `mv`: the example under "How they move" (the owner, 2026-12-12) — one short line, carried into every film they are in
+const KINDS: Array<{ k: CharKind; label: string; icon: string; hint: string; eg: string; mv: string }> = [
+  { k: "person", label: "Person", icon: "presenter", hint: "A photo of you or a model — front-facing works best", eg: "e.g. warm smile, early 30s, short dark curls, smart-casual", mv: "e.g. bouncy walk, talks with her hands" },
+  { k: "cartoon", label: "Cartoon", icon: "paw", hint: "A drawing, a sketch, your mascot — anything that shows them", eg: "e.g. a round orange fox cub with a white-tipped tail, a green scarf and a big grin", mv: "e.g. waddles, tail swishing" },
+  { k: "monster", label: "Creature", icon: "moon", hint: "A drawing, a sketch, a still — anything that shows them", eg: "e.g. a hulking swamp creature with antlers, glowing eyes and arms that reach its knees", mv: "e.g. crawls on walls, head twitching" },
 ];
 
 const voiceFor = (kind: CharKind, gender: "f" | "m") => (kind === "person" ? DEFAULT_AVATAR_VOICE[gender] : DEFAULT_CHARACTER_VOICE[kind][gender]);
@@ -59,15 +63,28 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   const [file, setFile] = useState<File | null>(null);
   const [thumb, setThumb] = useState("");
   const [desc, setDesc] = useState("");
+  // HOW THEY MOVE — optional, one short line; sent at Register and kept with the character (character-motion.ts)
+  const [motion, setMotion] = useState("");
   const [preview, setPreview] = useState<{ file: string; refFile: string; from?: string } | null>(null);
   // EDITING A LOOK (the owner, 2026-11-24: "I tried to edit her hair to blonde and it changed her face"): after
   // "Edit description" the next preview is that look, changed only where the words change — not a new face
   const [editing, setEditing] = useState<{ file: string; refFile: string } | null>(null);
   const [left, setLeft] = useState<number | null>(null);
+  // TODAY'S LOOKS (the owner, 2026-12-12: "Try another" replaced the look he liked and it was gone): every look drawn
+  // today, oldest first — earlier today's from the server, this sitting's as they arrive
+  const [looks, setLooks] = useState<Look[]>([]);
+  const addLooks = useCallback((more: Look[]) => setLooks((have) => [...have, ...more.filter((m) => !have.some((h) => h.file === m.file))].slice(-8)), []);
   const [name, setName] = useState("");
   const [gender, setGender] = useState<"f" | "m">("m");
   const [voice, setVoice] = useState(DEFAULT_AVATAR_VOICE.m);
   const [energy, setEnergy] = useState("warm");
+  // REGISTER UNDER THE PICTURE (the owner, 2026-12-12): the voice is ONE row — the picked voice and "Change"; the list,
+  // He/She and the vibe open under it. `voiceSet`: the maker chose a voice or He/She themselves — the description's
+  // own words no longer decide it
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceSet, setVoiceSet] = useState(false);
+  const [hearing, setHearing] = useState(false);
+  const hearRef = useRef<HTMLAudioElement | null>(null);
   // "registering" covers the spinner, the confirmation and a failed registration — until it is closed
   const [registering, setRegistering] = useState(false);
 
@@ -79,8 +96,8 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   useEffect(() => setMounted(true), []);
 
   const reset = useCallback(() => {
-    setKind("person"); setFile(null); setDesc(""); setPreview(null); setEditing(null); setName(""); setGender("m");
-    setVoice(DEFAULT_AVATAR_VOICE.m); setEnergy("warm"); setRegistering(false);
+    setKind("person"); setFile(null); setDesc(""); setMotion(""); setLooks([]); setPreview(null); setEditing(null); setName(""); setGender("m");
+    setVoice(DEFAULT_AVATAR_VOICE.m); setEnergy("warm"); setRegistering(false); setVoiceOpen(false); setVoiceSet(false);
   }, []);
   const registered = registrar.state === "idle" ? registrar.data?.registered : undefined;
   // Closing after a character was registered starts the next one from a clean sheet — however it is
@@ -88,10 +105,17 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   // "Register" button under it.
   const close = useCallback(() => { if (registered) reset(); else setRegistering(false); onClose(); }, [registered, reset, onClose]);
   const dialogRef = useModalA11y<HTMLDivElement>(open && mounted, close);
+  // (the floating Helpurr cat sat over the price line at the bottom of the dialog — it steps aside while it is open)
+  useEffect(() => {
+    if (!open || !mounted) return;
+    document.body.classList.add("cf-on");
+    return () => document.body.classList.remove("cf-on");
+  }, [open, mounted]);
 
   // what the dialog needs to draw itself — fetched each time it opens, so prices and the day's count are current
   useEffect(() => { if (open) info.load("/api/character"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (info.data && typeof info.data.left === "number") setLeft(info.data.left); }, [info.data]);
+  useEffect(() => { if (info.data?.looks?.length) addLooks(info.data.looks); }, [info.data, addLooks]);
   useEffect(() => {
     if (!file) { setThumb(""); return; }
     const url = URL.createObjectURL(file);
@@ -104,7 +128,13 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
     setPreview({ file: p.file, refFile: p.refFile, ...(p.from ? { from: p.from } : {}) });
     setEditing(null);
     setLeft(p.left);
-  }, [drawer.state, drawer.data]);
+    if (!seed && !voiceSet) {
+      const g = genderFromWords(desc) || "m";
+      setGender(g); setVoice(voiceFor(p.kind, g));
+    }
+    // (a story's adopted portrait is not one of the day's looks)
+    if (!seed) addLooks([{ file: p.file, refFile: p.refFile, kind: p.kind, desc: desc.trim(), ...(p.from ? { from: p.from } : {}) }]);
+  }, [drawer.state, drawer.data]); // eslint-disable-line react-hooks/exhaustive-deps
   // the new character should be in the cast behind the dialog the moment it exists
   useEffect(() => { if (registered) revalidator.revalidate(); }, [registered]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -139,7 +169,46 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
     // (another kind is another drawing — not an edit of the look they saw)
     setKind(k); setPreview(null); setEditing(null); setVoice(voiceFor(k, gender));
   };
-  const pickGender = (g: "f" | "m") => { setGender(g); setVoice(voiceFor(kind, g)); };
+  const startNew = () => {
+    setPreview(null); setEditing(null); setFile(null); setDesc(""); setMotion(""); setName("");
+    if (!voiceSet) { setGender("m"); setVoice(voiceFor(kind, "m")); }
+  };
+  const bringBack = (l: Look) => {
+    setPreview({ file: l.file, refFile: l.refFile, ...(l.from ? { from: l.from } : {}) });
+    setEditing(null);
+    if (l.kind !== kind) { setKind(l.kind); setVoice(voiceFor(l.kind, gender)); }
+    setDesc(l.desc);
+  };
+  // the row itself: shown once there are two looks to choose between
+  const looksRow = !seed && looks.length > 1 ? (
+    <div className="cf-looks" role="group" aria-label={t("Today's looks")}>
+      <span className="cf-looks-t">{t("Today's looks")}</span>
+      <div className="cf-looks-row">
+        {looks.map((l, i) => {
+          const on = preview?.file === l.file;
+          return (
+            <button type="button" key={l.file} className={`cf-look${on ? " sel" : ""}`} aria-pressed={on} disabled={drawing} onClick={() => bringBack(l)}
+              aria-label={t("Look {n}", { n: i + 1 })} style={{ backgroundImage: `url(/uploads/${l.file})` }} />
+          );
+        })}
+      </div>
+    </div>
+  ) : null;
+  const pickGender = (g: "f" | "m") => { setGender(g); setVoice(voiceFor(kind, g)); setVoiceSet(true); };
+  const pickVoice = (v: string) => { setVoice(v); setVoiceSet(true); };
+  // the one voice row: its name, and its sample behind ▶
+  const charV = characterVoice(voice);
+  const stockV = AVATAR_VOICES.find((v) => v.id === voice);
+  const mineV = (d?.myVoices || []).find((v) => v.voiceId === voice);
+  const voiceName = charV ? t(charV.label) : stockV ? t(stockV.label) : mineV ? mineV.label : t("Voice");
+  const voiceSample = charV ? characterVoiceSample(voice) : stockV ? `/voice-samples/${voice}.mp3` : mineV?.preview || "";
+  const hear = () => {
+    const a = hearRef.current;
+    if (!a || !voiceSample) return;
+    if (hearing) { a.pause(); setHearing(false); return; }
+    a.src = voiceSample; a.currentTime = 0;
+    a.play().then(() => setHearing(true)).catch(() => setHearing(false));
+  };
   // (a story's character: "a cartoon, not a person" — the same portrait, kept as another kind. The price
   //  on the button follows; tapping the kind already chosen tries again when bringing them over failed.)
   const reKind = (k: CharKind) => {
@@ -168,12 +237,17 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
     fd.set("avatarGender", gender);
     fd.set("avatarVoice", voice);
     fd.set("avatarEnergy", energy);
+    if (motion.trim()) fd.set("avatarMotion", motion.trim().slice(0, MOTION_MAX));
     registrar.submit(fd, { method: "post", action: "/api/character" });
     setRegistering(true);
   };
 
   const drawError = !drawing && drawer.data?.error ? <p className="cf-err" role="alert">{String(drawer.data.error)}</p> : null;
-  const leftNote = left == null ? null
+  // (the app's owner has no daily cap — the dialog says so rather than counting down)
+  const unlimited = !!d?.unlimited;
+  const outOfLooks = !unlimited && left === 0;
+  const leftNote = unlimited ? t("Unlimited looks (admin)")
+    : left == null ? null
     : left > 0 ? t(left === 1 ? "{n} free look left today" : "{n} free looks left today", { n: left })
     : t("No free looks left today — register one you like, or come back tomorrow.");
 
@@ -240,6 +314,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
 
             {!preview && !seed ? (
               <>
+                {looksRow}
                 <div className="cf-kinds" role="group" aria-label={t("What are they?")}>
                   {KINDS.map((x) => (
                     <button type="button" key={x.k} className={kind === x.k ? "sel" : ""} aria-pressed={kind === x.k} disabled={drawing} onClick={() => pickKind(x.k)}>
@@ -251,8 +326,8 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                   // (the look they saw stays on screen while they change the words — it is what gets changed)
                   <div className="cf-up has cf-editing">
                     <span className="cf-thumb" style={{ backgroundImage: `url(/uploads/${editing.file})` }} aria-hidden="true" />
-                    <span className="cf-up-t">{t("Editing this look — only what you change in the words will change")}</span>
-                    <button type="button" className="cf-fresh" disabled={drawing} onClick={() => setEditing(null)}>{t("Start fresh")}</button>
+                    <span className="cf-up-t">{t("Changing this one — only what you change in the words will change")}</span>
+                    <button type="button" className="cf-fresh" disabled={drawing} onClick={startNew}><Ico n="sparkle" size={13} /> {t("Start a new one")}</button>
                   </div>
                 ) : (
                   <label className={`cf-up${thumb ? " has" : ""}`}>
@@ -265,11 +340,13 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                 <label className="cf-lbl" htmlFor="cf-desc">{t("Describe them")}<span>{t("the more you say, the more it's them")}</span></label>
                 <textarea id="cf-desc" className="wb-in cf-desc" rows={3} maxLength={CHAR_DESC_MAX} placeholder={t(spec.eg)} value={desc} onChange={(e) => setDesc(e.target.value)} />
                 <span className={`cf-count${desc.length >= CHAR_DESC_MAX * 0.9 ? " near" : ""}`} aria-live="polite">{desc.length}/{CHAR_DESC_MAX}</span>
+                <label className="cf-lbl cf-lbl-mv" htmlFor="cf-move"><Ico n="sparkle" size={13} /> {t("How they move")}<span>{t("optional")}</span></label>
+                <input id="cf-move" className="wb-in cf-move" maxLength={MOTION_MAX} placeholder={t(spec.mv)} value={motion} onChange={(e) => setMotion(e.target.value)} autoComplete="off" />
                 {drawError}
                 {d && !d.hasPlan && <p className="cf-gate">{t("Pick a plan first — creating a character runs on tokens.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
                 {d && d.hasPlan && !d.canCreate && <p className="cf-gate">{t("Custom characters need a plan with video — Studio and up.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
-                <button type="button" className="wb-btn cf-go" disabled={drawing || (editing ? desc.trim().length < 3 : !file && desc.trim().length < 8) || !canCreate || left === 0} onClick={() => (editing ? askPreview(editing.refFile, editing.file) : askPreview())}>
-                  {drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing them — about half a minute…")}</> : <><Ico n="eye" size={16} /> {t("Show me first — free")}</>}
+                <button type="button" className="wb-btn cf-go" disabled={drawing || (editing ? desc.trim().length < 3 : !file && desc.trim().length < 8) || !canCreate || outOfLooks} onClick={() => (editing ? askPreview(editing.refFile, editing.file) : askPreview())}>
+                  {drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing them — about a minute…")}</> : <><Ico n="eye" size={16} /> {t("Show me first — free")}</>}
                 </button>
                 <p className="cf-note">
                   {t("A preview costs nothing. If you like what you see, you register them — that's when tokens are used")}{cost != null ? ` (${cost} ${t("tokens")})` : ""}.
@@ -294,10 +371,12 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                     </>
                   ) : preview ? (
                     <>
+                      {looksRow}
                       <div className="cf-prevacts">
                         {/* (a look that was itself an edit is tried again AS that edit — the same face, another take) */}
-                        <button type="button" disabled={drawing || left === 0} onClick={() => askPreview(preview.refFile, preview.from)}>{drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing another…")}</> : <><Ico n="refresh" size={13} /> {t("Try another")}</>}</button>
-                        <button type="button" disabled={drawing} onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n="pencil" size={13} /> {t("Edit description")}</button>
+                        <button type="button" disabled={drawing || outOfLooks} onClick={() => askPreview(preview.refFile, preview.from)}>{drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing another…")}</> : <><Ico n="refresh" size={13} /> {t("Try another")}</>}</button>
+                        <button type="button" disabled={drawing} onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n="pencil" size={13} /> {t("Change this one")}</button>
+                        <button type="button" disabled={drawing} onClick={startNew}><Ico n="sparkle" size={13} /> {t("Start a new one")}</button>
                       </div>
                       {leftNote ? <p className="cf-left">{leftNote}</p> : null}
                     </>
@@ -306,20 +385,31 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                 </div>
                 <div className="cf-col">
                   <label className="cf-lbl" htmlFor="cf-name">{t("Name")}</label>
-                  <input id="cf-name" className="wb-in cf-nm" placeholder={kind === "person" ? t("e.g. Alex, or your brand") : t("e.g. Grumble, Captain Biscuit")} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
-                  <div className="cf-lbl">{t("Voice")}<span>{t("tap ▶ to hear it")}</span></div>
-                  <div className="cf-seg">
-                    {([["m", "He"], ["f", "She"]] as ["f" | "m", string][]).map(([g, label]) => (
-                      <button type="button" key={g} className={gender === g ? "sel" : ""} aria-pressed={gender === g} onClick={() => pickGender(g)}>{t(label)}</button>
-                    ))}
+                  <input id="cf-name" className="wb-in cf-nm" placeholder={kind === "person" ? t("e.g. Alex, or your brand") : kind === "monster" ? t("e.g. The Pale Lady, Old Crawley") : t("e.g. Grumble, Captain Biscuit")} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+                  <div className="cf-voice">
+                    <button type="button" className={`cf-voice-play${hearing ? " on" : ""}`} disabled={!voiceSample} onClick={hear} aria-label={hearing ? t("Stop preview") : t("Preview the {label} voice", { label: voiceName })}>
+                      {hearing ? "⏸" : "▶"}
+                    </button>
+                    <span className="cf-voice-t"><small>{t("Voice")}</small><b>{voiceName} · {gender === "f" ? t("She") : t("He")}</b></span>
+                    <button type="button" className="cf-voice-ch" aria-expanded={voiceOpen} onClick={() => setVoiceOpen((o) => !o)}>{voiceOpen ? t("Done") : t("Change")}</button>
+                    <audio ref={hearRef} preload="none" onEnded={() => setHearing(false)} />
                   </div>
-                  <VoicePicker gender={gender} value={voice} onChange={setVoice} myVoices={d?.myVoices || []} canMake={!!d?.canMakeVoice} characterKind={kind === "person" ? undefined : kind} />
-                  <div className="cf-lbl">{t("Vibe")}<span>{t("how fast they talk")}</span></div>
-                  <div className="cf-seg">
-                    {([["warm", "Warm"], ["hype", "Energetic"], ["calm", "Chill"]] as [string, string][]).map(([e, label]) => (
-                      <button type="button" key={e} className={energy === e ? "sel" : ""} aria-pressed={energy === e} onClick={() => setEnergy(e)}>{t(label)}</button>
-                    ))}
-                  </div>
+                  {voiceOpen ? (
+                    <div className="cf-voice-more">
+                      <div className="cf-seg">
+                        {([["m", "He"], ["f", "She"]] as ["f" | "m", string][]).map(([g, label]) => (
+                          <button type="button" key={g} className={gender === g ? "sel" : ""} aria-pressed={gender === g} onClick={() => pickGender(g)}>{t(label)}</button>
+                        ))}
+                      </div>
+                      <VoicePicker gender={gender} value={voice} onChange={pickVoice} myVoices={d?.myVoices || []} canMake={!!d?.canMakeVoice} characterKind={kind === "person" ? undefined : kind} />
+                      <div className="cf-lbl">{t("Vibe")}<span>{t("how fast they talk")}</span></div>
+                      <div className="cf-seg">
+                        {([["warm", "Warm"], ["hype", "Energetic"], ["calm", "Chill"]] as [string, string][]).map(([e, label]) => (
+                          <button type="button" key={e} className={energy === e ? "sel" : ""} aria-pressed={energy === e} onClick={() => setEnergy(e)}>{t(label)}</button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                   <button type="button" className="wb-btn cf-go" disabled={drawing || registrar.state !== "idle" || !name.trim() || !canCreate || !preview} onClick={register}>
                     <Ico n="wand" size={16} /> {name.trim() ? t("Register {name}", { name: name.trim() }) : t("Register this character")}{cost != null ? ` · ${cost} ${t("tokens")}` : ""}
                   </button>
@@ -338,6 +428,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
 }
 
 export const FORGE_CSS = `
+body.cf-on .mm-fab{display:none;}
 /* Drawn on <body>, outside the app shell that sets the type: it must bring its own font and ink (the first deploy showed the whole dialog in the browser's serif). */
 .cf-scrim{display:grid;place-items:center;padding:14px;font-family:Inter,-apple-system,sans-serif;color:var(--ink,#14201A);}
 .cf{position:relative;width:min(430px,100%);max-height:min(92vh,92dvh);overflow:auto;background:var(--card,#FDFCF7);border-radius:20px;padding:24px 22px 22px;box-shadow:0 30px 80px rgba(8,12,10,.45),inset 0 0 0 1px rgba(255,255,255,.6);animation:cfin .18s ease;}
@@ -364,14 +455,20 @@ export const FORGE_CSS = `
 .cf-thumb{flex:0 0 auto;width:52px;height:52px;border-radius:12px;background:#fff center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(12,18,14,.12);}
 .cf-editing{cursor:default;}
 .cf-editing:hover{background:#EFF8F1;}
-.cf-editing .cf-up-t{flex:1 1 auto;min-width:0;text-align:start;font-size:13px;line-height:1.4;}
-.cf-fresh{flex:0 0 auto;min-height:44px;padding:6px 4px;border:0;background:transparent;color:var(--green,#0C7A46);font:inherit;font-size:12.5px;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+.cf-editing{flex-wrap:wrap;}
+.cf-editing .cf-up-t{flex:1 1 0;min-width:0;text-align:start;font-size:13px;line-height:1.4;}
+.cf-editing .cf-fresh{flex:1 1 100%;justify-content:center;}
+.cf-fresh{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 12px;border:1.5px solid var(--line,#E1DECD);border-radius:12px;background:#fff;color:var(--green,#0C7A46);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;}
+.cf-fresh:hover:not(:disabled){border-color:var(--green2,#12A85E);background:#F6FBF8;}
 .cf-fresh:disabled{opacity:.6;cursor:default;}
 .cf-lbl{display:flex;align-items:baseline;gap:8px;font-weight:800;font-size:12.5px;color:var(--ink,#14201A);margin:12px 0 7px;}
 .cf-lbl:first-child{margin-top:0;}
 .cf-lbl span{font-weight:500;font-size:11.5px;color:var(--ink2,#4A554E);}
 .cf-desc{width:100%;resize:vertical;min-height:74px;font-family:inherit;}
-.cf-nm{width:100%;}
+.cf-nm{width:100%;min-height:44px;}
+.cf-move{width:100%;margin-bottom:12px;}
+.cf-lbl-mv{align-items:center;gap:6px;}
+.cf-lbl-mv svg{color:var(--green,#0C7A46);}
 .cf-count{display:block;text-align:right;margin:4px 2px 8px;font-size:11px;font-weight:600;color:var(--ink2,#8A968E);font-variant-numeric:tabular-nums;}
 .cf-count.near{color:#8A5A12;}
 .cf-gate{font-size:12.5px;line-height:1.45;color:#8a5a12;background:#FDF4E3;border:1px solid #E8D3A6;border-radius:10px;padding:9px 12px;margin:0 0 10px;}
@@ -382,18 +479,38 @@ export const FORGE_CSS = `
 .cf-note b{font-weight:700;color:var(--ink,#14201A);white-space:nowrap;}
 .cf-two{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
 .cf-col{min-width:0;}
-.cf-prev{display:grid;place-items:center;border-radius:16px;overflow:hidden;border:1px solid var(--line,#E1DECD);background:radial-gradient(125% 95% at 50% 22%,#EDF1E8 0%,#D9E1D4 55%,#C2CDBE 100%);}
-.cf-prev img{display:block;width:100%;max-height:min(46vh,430px);object-fit:contain;}
-.cf-prevacts{display:flex;gap:8px;margin:10px 0 0;}
-.cf-prevacts button{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1.5px solid var(--line,#E1DECD);background:#fff;border-radius:12px;font:inherit;font-size:12.5px;font-weight:800;color:var(--green,#0C7A46);cursor:pointer;transition:border-color .12s,background .12s;}
+/* the frame is the picture's own size — no grey bars either side (the owner, 2026-12-12) */
+.cf-prev{display:table;margin:0 auto;border-radius:16px;overflow:hidden;border:1px solid var(--line,#E1DECD);background:#E9EDE4;line-height:0;}
+.cf-prev img{display:block;width:auto;height:auto;max-width:100%;max-height:min(33vh,400px);}
+.cf-prevacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 0;}
+.cf-prevacts button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:4px 6px;line-height:1.2;text-align:center;border:1.5px solid var(--line,#E1DECD);background:#fff;border-radius:12px;font:inherit;font-size:12.5px;font-weight:800;color:var(--green,#0C7A46);cursor:pointer;transition:border-color .12s,background .12s;}
 .cf-prevacts button:hover:not(:disabled){border-color:var(--green2,#12A85E);background:#F6FBF8;}
 .cf-prevacts button:disabled{opacity:.6;cursor:default;}
+.cf-looks{margin:10px 0 0;}
+.cf-looks-t{display:block;font-size:11.5px;font-weight:800;color:var(--ink2,#4A554E);margin:0 2px 6px;}
+.cf-looks-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none;}
+.cf-looks-row::-webkit-scrollbar{display:none;}
+.cf-look{flex:0 0 auto;width:44px;height:58px;border-radius:10px;border:2px solid #fff;background:#E9EDE4 center/cover no-repeat;box-shadow:0 0 0 1px var(--line,#E1DECD);cursor:pointer;padding:0;transition:box-shadow .12s,transform .12s;}
+.cf-look:hover:not(:disabled){box-shadow:0 0 0 1px var(--green2,#12A85E);}
+.cf-look.sel{box-shadow:0 0 0 2.5px var(--green,#0C7A46);}
+.cf-look:disabled{opacity:.6;cursor:default;}
+.cf-h + .cf-looks{margin:0 0 12px;}
 .cf-left{margin:8px 2px 0;font-size:11.5px;color:var(--ink2,#4A554E);text-align:center;}
 .cf-col .cf-err{margin:10px 0 0;}
 .cf-seg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
 .cf-seg button{min-height:40px;padding:8px 15px;border-radius:11px;border:1px solid var(--line,#E4DFCF);background:var(--card,#FDFCF7);color:var(--ink2,#4A554E);font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;}
 .cf-seg button.sel{border-color:var(--green2,#12A85E);box-shadow:0 0 0 1px var(--green2,#12A85E);color:var(--ink,#14201A);background:#F0FAF4;}
 .cf .ws-vp{max-height:210px;}
+.cf-voice{display:flex;align-items:center;gap:10px;margin:12px 0;padding:6px 6px 6px 6px;border:1px solid var(--line,#E4DFCF);border-radius:14px;background:#fff;}
+.cf-voice-play{flex:0 0 auto;width:44px;height:44px;border-radius:12px;border:0;background:#E3F3EA;color:var(--green,#0C7A46);font-size:15px;cursor:pointer;display:grid;place-items:center;padding:0;}
+.cf-voice-play.on{background:var(--green,#0C7A46);color:#fff;}
+.cf-voice-play:disabled{opacity:.5;cursor:default;}
+.cf-voice-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.25;}
+.cf-voice-t small{font-size:11px;font-weight:700;color:var(--ink2,#4A554E);}
+.cf-voice-t b{font-size:14px;font-weight:800;color:var(--ink,#14201A);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cf-voice-ch{flex:0 0 auto;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--green2,#12A85E);background:#F0FAF4;color:var(--green,#0C7A46);font:inherit;font-size:13px;font-weight:800;cursor:pointer;}
+.cf-voice-ch:hover{background:#E3F3EA;}
+.cf-voice-more{margin:0 0 12px;}
 .cf-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:11px;padding:20px 8px 6px;}
 .cf-done b{font-family:Poppins,sans-serif;font-weight:800;font-size:18px;letter-spacing:-.01em;color:var(--ink,#14201A);}
 .cf-done p{font-size:13px;line-height:1.55;color:var(--ink2,#4A554E);margin:0 4px;max-width:340px;}
@@ -410,7 +527,8 @@ export const FORGE_CSS = `
 @media(min-width:780px){
   .cf.wide{padding:28px 28px 26px;}
   .cf-two{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:26px;align-items:start;}
-  .cf-prev img{max-height:min(62vh,560px);}
+  .cf-prev img{max-height:min(50vh,520px);}
+  .cf-two .cf-col:first-child{position:sticky;top:0;}
 }
 @media(max-width:520px){
   .cf{padding:20px 16px 18px;border-radius:18px;}

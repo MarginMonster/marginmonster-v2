@@ -4,7 +4,8 @@
  * Presenters section, the Studio's presenter picker — and talk to the same place:
  *
  *   GET                         → what the dialog needs to draw itself: prices, previews left today,
- *                                 the shop's own voices, whether the plan can create characters at all
+ *                                 the shop's own voices, whether the plan can create characters at all,
+ *                                 and today's looks (character-preview.server.ts → todaysLooks)
  *   POST intent=preview         multipart { charKind, avatarDesc, avatarPhoto? | refFile?, editOf? }
  *                               → { preview: { file, refFile, kind, left, from? } }  FREE, counted
  *                                 editOf: "Edit description" — one of their own previews, changed only
@@ -12,7 +13,8 @@
  *   POST intent=adopt           { img (one of our /renders pictures), charKind, avatarDesc }
  *                               → { preview: { file, refFile: "", kind, left } }    FREE, nothing drawn —
  *                                 "Keep in my cast": a story's own character, from the portrait it drew
- *   POST intent=register        { previewFile, avatarName, avatarGender, avatarVoice, avatarEnergy }
+ *   POST intent=register        { previewFile, avatarName, avatarGender, avatarVoice, avatarEnergy, avatarMotion? }
+ *                                 avatarMotion: "how they move" (≤120) — kept in `mark` (character-motion.ts)
  *                               → { registered: { name, kind } }                    charged here, once
  *
  * The rule the owner set (2026-11-17): "they need to see what it will be before commit". So a character
@@ -32,8 +34,10 @@ import { refundTokens, spendTokens } from "../lib/tokens.server";
 import { enqueueJob } from "../lib/job-queue.server";
 import { TOKEN_COST } from "../lib/plan-config";
 import { uprightPhoto } from "../lib/upright-photo.server";
-import { CHAR_DESC_MAX, charKindOf } from "../lib/character-prompts";
+import { CHAR_DESC_MAX, charKindOf, wordsReplaced } from "../lib/character-prompts";
 import { DEFAULT_CHARACTER_VOICE, isCharacterVoice } from "../lib/character-voices";
+import { isAdminEmail } from "../lib/admin.server";
+import { cleanMotion, markWithMotion } from "../lib/character-motion";
 
 /** How many characters a shop may keep. A failed one made nothing usable and does not count. */
 const MAX_CUSTOM_PRESENTERS = 12;
@@ -56,6 +60,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     perDay: pv.PREVIEWS_PER_DAY,
     myVoices: await shopVoiceClones(shop.id),
     canMakeVoice: canCloneVoice(account, shop),
+    // the app's OWNER: no daily cap on looks (reservePreview); the dialog says so instead of counting
+    unlimited: isAdminEmail(account.email),
+    // TODAY'S LOOKS — the row the dialog lets a maker tap one back from
+    looks: pv.todaysLooks(shop.id).map(({ file, refFile, kind, desc }) => ({ file, refFile, kind, desc })),
   }, noStore);
 }
 
@@ -100,13 +108,15 @@ export async function action({ request }: ActionFunctionArgs) {
     // anything else is drawn afresh. A few words are enough to say what changes ("red hat").
     const editOf = hasPhoto ? "" : String(form.get("editOf") || "").trim();
     const editRec = editOf ? pv.previewRecord(shop.id, editOf) : null;
-    const edit = editRec && editRec.kind === kind ? { file: editOf, desc: editRec.desc } : undefined;
+    // (…and new words that replace (almost) every old one are somebody else: drawn afresh, never blended into the old
+    //  look — the owner, 2026-12-12: the second figure kept the first one's sunken eyes)
+    const edit = editRec && editRec.kind === kind && !wordsReplaced(editRec.desc, desc) ? { file: editOf, desc: editRec.desc } : undefined;
     if (edit && desc.length < 3) return json({ error: tr(lang, "Describe your character, or add a picture of them.") });
     if (!edit && !upload && !refFile && desc.length < 8) return json({ error: tr(lang, "Describe your character, or add a picture of them.") });
 
     // Take one of today's previews NOW — before the screen and the half-minute draw are awaited — so
     // parallel requests cannot all pass the check. Given back on every path that draws nothing.
-    const giveBack = pv.reservePreview(shop.id);
+    const giveBack = pv.reservePreview(shop.id, isAdminEmail(id.account.email));
     if (!giveBack) {
       return json({ error: tr(lang, "That's {n} previews today — register one you like, or come back tomorrow for more.", { n: pv.PREVIEWS_PER_DAY }) });
     }
@@ -167,6 +177,13 @@ export async function action({ request }: ActionFunctionArgs) {
     const energy = ["hype", "warm", "calm"].includes(String(form.get("avatarEnergy"))) ? String(form.get("avatarEnergy")) : "warm";
     const fileName = String(form.get("previewFile") || "").trim();
     if (!fileName) return json({ error: tr(lang, "Make a preview of your character first — you see them before anything is charged.") });
+    // HOW THEY MOVE (optional, ≤120): new words, screened like a description — before anything is claimed or charged
+    const motion = cleanMotion(form.get("avatarMotion"));
+    if (motion) {
+      const { screenCreatePrompt } = await import("../lib/prompt-safety.server");
+      const verdict = await screenCreatePrompt(motion);
+      if (!verdict.ok) return json({ error: verdict.message });
+    }
 
     const owned = await db.customAvatar.count({ where: { shopId: shop.id, status: { not: "failed" } } });
     if (owned >= MAX_CUSTOM_PRESENTERS) {
@@ -214,6 +231,7 @@ export async function action({ request }: ActionFunctionArgs) {
           // quoted into "This is a creature, not a person (…)" wherever it is drawn again
           desc: rec.desc || (kind === "person" ? `${name}, the brand's own presenter character` : ""),
           refFile: fileName,
+          ...(motion ? { mark: markWithMotion(null, motion) } : {}),
           // The price just charged includes a 3D view of each look. Record each one's share (and how
           // much of it came from purchased tokens), so the views are built without charging again and
           // one that can't be made is refunded to where it was paid from.

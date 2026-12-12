@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import {
   CHARACTER_BRIEF_SCHEMA, STRONG_LADDER, characterBriefAsk, characterCheckAsk, characterEditCheckAsk, characterEditFix,
   characterFaults, characterFix, editFaults, keepSecond, keepSecondEdit, previewLadder, readCharacterBrief,
-  readCharacterCheck, readCharacterEditCheck,
+  readCharacterCheck, readCharacterEditCheck, WHOLE_MISSED,
 } from "../app/lib/character-look.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -79,7 +79,8 @@ test("the reader is asked about every stated thing — strictly about what the c
   assert.match(listed, /false for a monster or an alien that only has a woman's hair/);
   assert.match(listed, /what the picture ADDS that their words never asked for/);
   assert.match(listed, /Never list what their words leave open/);
-  assert.match(listed, /\{"stated": \["…"\], "shown": \[true or false for each, in order\], "added": \["…", or none\]\}/);
+  assert.match(listed, /\{"stated": \["…"\], "shown": \[true or false for each, in order\], "added": \["…", or none\], "whole": true or false\}/);
+  assert.match(listed, /"whole": is the WHOLE figure in the picture, from the top of the head to the feet, with both feet in the frame\?/);
   // with no writer's list, the reader makes its own from the words
   assert.match(characterCheckAsk("cartoon", "a fox cub in a green scarf"), /First list EVERY separate thing their words state/);
 });
@@ -131,17 +132,19 @@ test("AN EDIT is looked at beside the look it came from: the same individual, th
   assert.equal(keepSecondEdit(curls, null), true);
 });
 
-test("the dialog: 'Edit description' edits the look on screen, keeps it in view, and can start fresh", () => {
+test("the dialog: 'Change this one' edits the look on screen, keeps it in view, and 'Start a new one' is a real button", () => {
   const cf = fs.readFileSync(path.join(root, "app", "components", "CharacterForge.tsx"), "utf8").replace(/\r\n/g, "\n");
-  assert.ok(cf.includes("onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n=\"pencil\" size={13} /> {t(\"Edit description\")}"), "the look being edited is kept");
+  assert.ok(cf.includes("onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n=\"pencil\" size={13} /> {t(\"Change this one\")}"), "the look being edited is kept");
   assert.ok(cf.includes("if (base) fd.set(\"editOf\", base);"), "…and sent as the one to edit");
   assert.ok(cf.includes("editing ? askPreview(editing.refFile, editing.file) : askPreview()"));
   assert.ok(cf.includes("setKind(k); setPreview(null); setEditing(null);"), "another kind is another drawing, not an edit");
-  assert.ok(cf.includes("{t(\"Editing this look — only what you change in the words will change\")}") && cf.includes("{t(\"Start fresh\")}"));
-  assert.ok(cf.includes("onClick={() => setEditing(null)}>{t(\"Start fresh\")}"));
-  // the two new lines are translated for every language the dialog speaks
+  assert.ok(cf.includes("{t(\"Changing this one — only what you change in the words will change\")}"));
+  // (2026-12-12: "Start fresh" was a small underlined link inside the banner — now a real button, under the picture too)
+  assert.equal(cf.split("onClick={startNew}><Ico n=\"sparkle\" size={13} /> {t(\"Start a new one\")}").length - 1, 2, "beside 'Change this one', and in the edit banner");
+  assert.ok(!cf.includes("text-decoration:underline;text-underline-offset:3px"), "no longer a link");
+  // the new lines are translated for every language the dialog speaks
   const dict = fs.readFileSync(path.join(root, "app", "lib", "ui-i18n-dict.ts"), "utf8");
-  for (const s of ["Editing this look — only what you change in the words will change", "Start fresh"]) assert.equal(dict.split(`${JSON.stringify(s)}:`).length - 1, 5, s);
+  for (const s of ["Changing this one — only what you change in the words will change", "Change this one", "Start a new one", "Today's looks", "Look {n}", "Drawing them — about a minute…", "e.g. The Pale Lady, Old Crawley"]) assert.equal(dict.split(`${JSON.stringify(s)}:`).length - 1, 5, s);
 });
 
 test("the server: two looks that fail open, ONE more go at most, an edit drawn FROM the look — still one free look", () => {
@@ -165,8 +168,25 @@ test("the server: two looks that fail open, ONE more go at most, an edit drawn F
   // and the route still takes ONE of the day's looks per request, edit or not
   const route = fs.readFileSync(path.join(root, "app", "routes", "api.character.tsx"), "utf8").replace(/\r\n/g, "\n");
   const preview = route.slice(route.indexOf('if (intent === "preview")'), route.indexOf('if (intent === "adopt")'));
-  assert.equal(preview.split("pv.reservePreview(shop.id)").length - 1, 1);
+  assert.equal(preview.split("pv.reservePreview(shop.id, isAdminEmail(id.account.email))").length - 1, 1);
   assert.match(preview, /const editRec = editOf \? pv\.previewRecord\(shop\.id, editOf\) : null;/, "only one of this shop's own previews is edited");
   assert.match(preview, /editRec && editRec\.kind === kind/, "…of the kind being drawn");
-  assert.ok(preview.indexOf("const editOf") < preview.indexOf("pv.reservePreview(shop.id)"), "the edit is settled before the look is taken");
+  assert.ok(preview.indexOf("const editOf") < preview.indexOf("pv.reservePreview(shop.id, isAdminEmail(id.account.email))"), "the edit is settled before the look is taken");
+});
+
+test("ALWAYS HEAD TO TOE: a figure the reader finds cut off is one more thing MISSED — the one more go that already exists shows them whole", () => {
+  const cut = readCharacterCheck(`{"stated": ["a tall woman", "a red coat"], "shown": [true, true], "added": [], "whole": false}`);
+  assert.ok(cut);
+  assert.deepEqual(cut!.missing, [WHOLE_MISSED]);
+  assert.equal(characterFaults(cut), 1, "a crop alone earns the one more go");
+  assert.match(characterFix(cut), /the WHOLE figure from the top of the head to the feet, both feet on the ground and in the frame — not cut off at the knees or the waist/);
+  const whole = readCharacterCheck(`{"stated": ["a tall woman"], "shown": [true], "added": [], "whole": true}`);
+  assert.equal(characterFaults(whole), 0);
+  // an answer without the word (an older reader) is not counted against the picture
+  assert.equal(characterFaults(readCharacterCheck(`{"stated": ["a tall woman"], "shown": [true], "added": []}`)), 0);
+  // …and an EDIT cut off is told so too
+  const ed = readCharacterEditCheck(`{"same": true, "missing": [], "unasked": [], "whole": false}`);
+  assert.deepEqual(ed!.missing, [WHOLE_MISSED]);
+  assert.ok(editFaults(ed) > 0);
+  assert.match(characterEditCheckAsk("person", "a woman", "a woman, red hair"), /"whole": is the WHOLE figure in the first image/);
 });

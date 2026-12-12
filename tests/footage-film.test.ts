@@ -1271,3 +1271,30 @@ test("THE DOORBELL'S FILM: a house film all on the porch — its writers told th
   const phone = footageOutlineAsk({ scare: "own", own: IDEA, camera: "phone", room: "porch", moments: 3 });
   assert.ok(phone.ok && !("porch" in phone));
 });
+
+/* ---- PHASE C (2026-12-12): HORROR POV — the place and the meter, told to every writer ---- */
+test("HORROR POV: the place picked and the meter ride on the outline and reach the outline's writer, another take's and the direction's; low is wrong details, high is jump scares; always a PERSON who is wrong", async () => {
+  const hp = await import("../app/lib/horror-pov.ts");
+  const pov = { place: "hospital", scary: 1 };
+  const b = footageOutlineBrief(IDEA, "pov", 3, undefined, null, false, pov);
+  assert.ok(b.includes("ONE camera — the eyes of the one walking") && b.includes("IT IS A POINT OF VIEW") && b.includes(hp.povPlace("hospital")!.words));
+  assert.ok(b.includes("HOW SCARY: 1 of 5 — ONLY WRONG DETAILS. Nothing jumps") && b.includes(hp.POV_REAL) && !b.includes("THE ONE FILMING is never in the picture"));
+  assert.ok(footageOutlineBrief(IDEA, "pov", 3, undefined, null, false, { place: "woods", scary: 5 }).includes("HOW SCARY: 5 of 5 — JUMP SCARES."));
+  assert.ok(!footageOutlineBrief(IDEA, "phone", 3, undefined, null, false, pov).includes("POINT OF VIEW"), "only the POV");
+  // the outline keeps it, cleaned; another take and the direction are told it
+  const o = parseFootageOutline(ANSWER, "pov", "16:9", 3, false, pov)!;
+  assert.deepEqual([o.pov, o.aspect], [pov, "9:16"]);
+  assert.deepEqual(cleanFootageOutline(JSON.stringify({ ...o, pov: { place: "moon", scary: 9 } }))!.pov, undefined, "a place the app has, or none");
+  assert.deepEqual(cleanFootageOutline(JSON.stringify({ ...o, pov: { place: "garage", scary: 9 } }))!.pov, { place: "garage", scary: 5 });
+  assert.ok(footageMomentBrief(o, 1).includes("HOW SCARY: 1 of 5") && footageDirectionBrief(o).includes("HOW SCARY: 1 of 5") && footageDirectionBrief(o).includes(hp.POV_REAL));
+  assert.ok(!footageDirectionBrief(outlineOf("phone")).includes("HOW SCARY"));
+  // the ask carries the page's choices; the roll takes the meter as it is at the press
+  const ask = footageOutlineAsk({ scare: "own", own: IDEA, camera: "pov", place: "school", scary: "4", moments: 3 });
+  assert.ok(ask.ok && JSON.stringify(ask.pov) === JSON.stringify({ place: "school", scary: 4 }));
+  const film = footageFilmJob({ scare: "own", own: IDEA, camera: "pov", place: "basement", scary: 2, outline: JSON.stringify(o) });
+  assert.ok(film.ok && JSON.parse(String(film.payload.takeOutline)).pov.scary === 2 && JSON.parse(String(film.payload.takeOutline)).pov.place === "basement");
+  // every level says what it is, and every place is a real one
+  for (let n = 1; n <= 5; n++) assert.ok(hp.povLines({ place: "house", scary: n }).some((l) => l.startsWith(`HOW SCARY: ${n} of 5`)));
+  assert.ok(hp.POV_PLACES.length === 6 && hp.POV_SCARY_NAMES.length === 5 && hp.povScary("x") === 3 && hp.povScary(0) === 1);
+  assert.ok(!/monster|creature|ghost|demon/i.test(hp.POV_PLACES.map((p) => p.words).join(" ")));
+});

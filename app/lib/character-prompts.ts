@@ -27,15 +27,22 @@ export type CharKind = "person" | "cartoon" | "monster";
 
 export const charKindOf = (v: unknown): CharKind => (v === "cartoon" || v === "monster" ? v : "person");
 
-/** The longest description a maker can give. */
-export const CHAR_DESC_MAX = 400;
+/** The longest description a maker can give. (400 until 2026-12-12 — the owner's own text was cut mid-word twice; the
+ *  longest preview prompt at 600 is about 2,600 characters, well inside Seedream's 4,000 — story-picture.ts →
+ *  SEEDREAM_PROMPT_MAX — with the one more go's fix line on top.) */
+export const CHAR_DESC_MAX = 600;
 
+/* ALWAYS HEAD TO TOE (the owner, 2026-12-12: two of three previews were cropped at the knees or the waist though the
+ * words said "full body, head to shoes"). A registered character stands FULL HEIGHT in the film halls and is cast
+ * whole into scenes, so every preview of every kind is drawn as a full-length figure, feet on the ground — whatever
+ * the words say. It is said FIRST (a framing said last lost to the words before it), and once more at the end. */
+export const HEAD_TO_TOE = "A FULL-LENGTH picture of ONE figure: the whole body from the top of the head to the soles of the feet, both feet on the ground and in the frame, nothing cropped at the knees or the waist, with a little space above the head and below the feet.";
 const FIGURE = "The whole figure is in frame from head to feet, facing the camera, centred, with a little space above the head.";
 // A creature is not stood up straight like a model: a hunched beast stays hunched.
 const CREATURE_FIGURE = "The whole creature is in frame from the top of its head to its feet, in its own natural stance, facing the camera, centred, with a little space above it.";
-// A real-looking body whose wrongness is mostly in the FACE (a grin too wide, eyes too far apart) is lost at
-// head-to-feet size — a 3:4 frame gives the face a tenth of its height. The knees keep the hands and the arms.
-const UNCANNY_FIGURE = "Framed from the top of the head down to the knees, facing the camera, centred, close enough that the face — and anything wrong with it — is clearly seen.";
+// A real-looking body whose wrongness is mostly in the FACE (a grin too wide, eyes too far apart) is drawn whole as
+// well — the face turned to the camera and lit, so the wrongness still reads at head-to-feet size.
+const UNCANNY_FIGURE = "The whole figure is in frame from head to feet, facing the camera, centred, the face turned to the light so that it — and anything wrong with it — is clearly seen.";
 const CLEAN = "No text, no logo, no watermark, nobody else in the picture.";
 // A reference is often a screenshot or a photo of a drawing: the phone's icons and the page around it are not the character.
 const REF_ONLY = "Ignore any icons, borders, captions or interface marks around the reference.";
@@ -139,6 +146,7 @@ export function characterPreviewPrompt(kind: CharKind, desc: string, hasRef: boo
     // (not "as a horror film would": told that, Seedream gave the grinning woman corpse make-up and blood)
     if (hasRef && !(body === "beast" && NON_HUMAN.test(said))) {
       return [
+        HEAD_TO_TOE,
         "Photograph EXACTLY the one in the reference image — the same being, whatever it is: a person, a creature, or anything between.",
         words,
         plain,
@@ -146,7 +154,7 @@ export function characterPreviewPrompt(kind: CharKind, desc: string, hasRef: boo
         "It keeps the same body and build, the same face and every feature on it, the same skin, hair, colours and clothes, in its own stance. Nothing is added and nothing is taken away: it is made neither more human nor more monstrous than the reference shows it.",
         moodLine(said),
         "It is PHOTOGRAPHED: real skin, real hair, fine film grain — never CGI, a 3D render or an illustration.",
-        "Framed as the reference is framed — as much of it as the reference shows, and no more — facing the camera.",
+        "Shown whole from head to feet, facing the camera: where the reference shows less of them, the rest of them is continued as plainly and ordinarily as what it does show — nothing monstrous is invented below a face.",
         "Plain seamless mid-grey studio backdrop, moody soft light. No blood.",
         REF_ONLY,
         CLEAN,
@@ -154,6 +162,7 @@ export function characterPreviewPrompt(kind: CharKind, desc: string, hasRef: boo
     }
     const real = body === "uncanny" && !hasRef;
     return [
+      HEAD_TO_TOE,
       hasRef
         ? "Redraw the creature in the reference image as a finished, highly detailed character design: a photorealistic practical-effects creature from a horror film, eerie rather than gory."
         : real
@@ -193,6 +202,7 @@ export function characterPreviewPrompt(kind: CharKind, desc: string, hasRef: boo
   }
   if (kind === "cartoon") {
     return [
+      HEAD_TO_TOE,
       hasRef
         ? "Redraw the character in the reference image as a finished, polished character design, in the reference's own art style."
         : "A finished, polished cartoon character design. Unless the maker asks for another style: feature-film quality 3D animation, with appealing stylised proportions, large expressive eyes and richly detailed fur, skin and fabric.",
@@ -209,15 +219,16 @@ export function characterPreviewPrompt(kind: CharKind, desc: string, hasRef: boo
     ].filter(Boolean).join(" ");
   }
   return [
+    HEAD_TO_TOE,
     hasRef
-      ? "The reference image shows a person or a brand character. Recreate the EXACT same one — identical face, hair, colours and features — as a clean professional portrait photograph."
-      : "A photorealistic professional portrait photograph of one person.",
+      ? "The reference image shows a person or a brand character. Recreate the EXACT same one — identical face, hair, colours and features — as a clean professional full-length photograph."
+      : "A photorealistic professional full-length photograph of one person.",
     words,
     plain,
     // (a person's portrait was where "a mouth too large to be human" was most at risk of being tidied away)
     said ? `Every detail in those words is shown exactly as written — who they are, their face, eyes, hair, skin, build and clothes, and anything unusual or unsettling about them, which is never smoothed over, beautified or made normal — and nothing is added that changes who they are. ${ordinaryParts(said)}`.trim() : "",
     moodLine(said),
-    `Half-body framing: waist up, facing the camera, arms relaxed and visible, ${said ? "in the clothes those words give them — or, if they name none, a relaxed everyday outfit" : "a relaxed everyday outfit"}.`,
+    `Standing, the whole figure from head to shoes, facing the camera, arms relaxed and visible, ${said ? "in the clothes those words give them — or, if they name none, a relaxed everyday outfit" : "a relaxed everyday outfit"}, shoes on.`,
     "Soft even studio light on a plain warm neutral backdrop, sharp focus.",
     CLEAN,
   ].filter(Boolean).join(" ");
@@ -248,12 +259,42 @@ export function characterEditPrompt(kind: CharKind, before: string, after: strin
   const end = (s: string) => `${s}${/[.!?]$/.test(s) ? "" : "."}`;
   const who = kind === "cartoon" ? "the same cartoon character, in the same art style" : kind === "monster" ? "the same being" : "the same person";
   return [
+    HEAD_TO_TOE,
     "Edit the reference image: it is the character exactly as the maker has already seen it.",
     was ? `It was drawn from these words: ${end(was)}` : "",
     now ? (was ? `The maker has changed the words to: ${end(now)}` : `The maker now asks for: ${end(now)}`) : "",
-    `Change ONLY what the new words ${was ? "change from the old ones" : "ask for"} — nothing else. Keep everything else exactly as it is in the reference: above all ${who}, with the same face and every feature on it — and, wherever the new words do not change them, the same expression, body, build, skin, hair, clothes, pose, framing, light, background and style.`,
+    `Change ONLY what the new words ${was ? "change from the old ones" : "ask for"} — nothing else. Keep everything else exactly as it is in the reference: above all ${who}, with the same face and every feature on it — and, wherever the new words do not change them, the same expression, body, build, skin, hair, clothes, pose, light, background and style — shown whole, from head to feet.`,
     CLEAN,
   ].filter(Boolean).join(" ");
+}
+
+/* ---- HE OR SHE, FROM THE WORDS (the owner, 2026-12-12: the voice defaulted to He for a woman) ----
+ * The first word in a description that says which — "she", "her", "a woman", "grandma", "a witch" → She; "he", "his",
+ * "a man", "a king" → He. Null when the words say neither (the dialog keeps what it has). */
+const SHE = /\b(?:she|her|hers|herself|wom[ae]n|girls?|lad(?:y|ies)|gals?|females?|mothers?|moms?|mums?|grandmas?|grandmothers?|grann(?:y|ies)|daughters?|sisters?|aunts?|wi(?:fe|ves)|brides?|widows?|queens?|princess(?:es)?|witch(?:es)?|nuns?|actress(?:es)?|waitress(?:es)?|maidens?|matriarchs?|hags?|banshees?|mermaids?|succub(?:us|i)|sirens?|heroines?|madams?|ma'am)\b/i;
+const HE = /\b(?:he|him|his|himself|m[ae]n|boys?|guys?|lads?|males?|gentlem[ae]n|fathers?|dads?|grandpas?|grandfathers?|sons?|brothers?|uncles?|husbands?|grooms?|widowers?|kings?|princes?|wizards?|monks?|priests?|actors?|waiters?|heroes|hero|sirs?|incub(?:us|i))\b/i;
+export function genderFromWords(desc: string | null | undefined): "f" | "m" | null {
+  const s = String(desc || "");
+  const f = SHE.exec(s);
+  const m = HE.exec(s);
+  if (f && (!m || f.index <= m.index)) return "f";
+  if (m) return "m";
+  return null;
+}
+
+/* ---- EVERY WORD REPLACED IS A NEW CHARACTER (the owner, 2026-12-12: "Edit description" kept the first figure's sunken
+ * eyes when every word had been replaced) ----
+ * An edit changes the look it was made from only where the words change — right for "red hat" or a few words changed,
+ * wrong when the maker wrote somebody else. New words that keep (almost) none of the old ones' words are drawn afresh. */
+const STOP = new Set("the a an and or with of in on at to for from by as is are was her his their its they them she he it this that who whose very really quite like little big".split(" "));
+const contentWords = (s: string): string[] => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}\s'-]+/gu, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w));
+export function wordsReplaced(before: string, after: string): boolean {
+  const was = new Set(contentWords(before));
+  const now = contentWords(after);
+  // (a few words are a CHANGE — "red hat", "make her blonde" — never a new character)
+  if (!was.size || now.length < 6) return false;
+  const kept = now.filter((w) => was.has(w)).length;
+  return kept / now.length < 0.2;
 }
 
 /* ---- a character in a FILM's cast ----
