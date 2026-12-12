@@ -26,6 +26,7 @@ import { useModalA11y } from "../lib/use-modal-a11y";
 import { DEFAULT_AVATAR_VOICE } from "../lib/avatar-voice-catalog";
 import { DEFAULT_CHARACTER_VOICE } from "../lib/character-voices";
 import { CHAR_DESC_MAX, type CharKind } from "../lib/character-prompts";
+import { MOTION_MAX } from "../lib/character-motion";
 import { VoicePicker, type MyVoiceT } from "./VoicePicker";
 
 type Info = { hasPlan: boolean; canCreate: boolean; costs: { person: number; character: number }; left: number; perDay: number; myVoices: MyVoiceT[]; canMakeVoice: boolean; error?: string };
@@ -33,10 +34,11 @@ type Info = { hasPlan: boolean; canCreate: boolean; costs: { person: number; cha
 type PreviewReply = { preview?: { file: string; refFile: string; kind: CharKind; left: number; from?: string }; error?: string };
 type RegisterReply = { registered?: { name: string; kind: CharKind }; error?: string };
 
-const KINDS: Array<{ k: CharKind; label: string; icon: string; hint: string; eg: string }> = [
-  { k: "person", label: "Person", icon: "presenter", hint: "A photo of you or a model — front-facing works best", eg: "e.g. warm smile, early 30s, short dark curls, smart-casual" },
-  { k: "cartoon", label: "Cartoon", icon: "paw", hint: "A drawing, a sketch, your mascot — anything that shows them", eg: "e.g. a round orange fox cub with a white-tipped tail, a green scarf and a big grin" },
-  { k: "monster", label: "Creature", icon: "moon", hint: "A drawing, a sketch, a still — anything that shows them", eg: "e.g. a hulking swamp creature with antlers, glowing eyes and arms that reach its knees" },
+// `mv`: the example under "How they move" (the owner, 2026-12-12) — one short line, carried into every film they are in
+const KINDS: Array<{ k: CharKind; label: string; icon: string; hint: string; eg: string; mv: string }> = [
+  { k: "person", label: "Person", icon: "presenter", hint: "A photo of you or a model — front-facing works best", eg: "e.g. warm smile, early 30s, short dark curls, smart-casual", mv: "e.g. bouncy walk, talks with her hands" },
+  { k: "cartoon", label: "Cartoon", icon: "paw", hint: "A drawing, a sketch, your mascot — anything that shows them", eg: "e.g. a round orange fox cub with a white-tipped tail, a green scarf and a big grin", mv: "e.g. waddles, tail swishing" },
+  { k: "monster", label: "Creature", icon: "moon", hint: "A drawing, a sketch, a still — anything that shows them", eg: "e.g. a hulking swamp creature with antlers, glowing eyes and arms that reach its knees", mv: "e.g. crawls on walls, head twitching" },
 ];
 
 const voiceFor = (kind: CharKind, gender: "f" | "m") => (kind === "person" ? DEFAULT_AVATAR_VOICE[gender] : DEFAULT_CHARACTER_VOICE[kind][gender]);
@@ -59,6 +61,8 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   const [file, setFile] = useState<File | null>(null);
   const [thumb, setThumb] = useState("");
   const [desc, setDesc] = useState("");
+  // HOW THEY MOVE — optional, one short line; sent at Register and kept with the character (character-motion.ts)
+  const [motion, setMotion] = useState("");
   const [preview, setPreview] = useState<{ file: string; refFile: string; from?: string } | null>(null);
   // EDITING A LOOK (the owner, 2026-11-24: "I tried to edit her hair to blonde and it changed her face"): after
   // "Edit description" the next preview is that look, changed only where the words change — not a new face
@@ -79,7 +83,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   useEffect(() => setMounted(true), []);
 
   const reset = useCallback(() => {
-    setKind("person"); setFile(null); setDesc(""); setPreview(null); setEditing(null); setName(""); setGender("m");
+    setKind("person"); setFile(null); setDesc(""); setMotion(""); setPreview(null); setEditing(null); setName(""); setGender("m");
     setVoice(DEFAULT_AVATAR_VOICE.m); setEnergy("warm"); setRegistering(false);
   }, []);
   const registered = registrar.state === "idle" ? registrar.data?.registered : undefined;
@@ -168,6 +172,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
     fd.set("avatarGender", gender);
     fd.set("avatarVoice", voice);
     fd.set("avatarEnergy", energy);
+    if (motion.trim()) fd.set("avatarMotion", motion.trim().slice(0, MOTION_MAX));
     registrar.submit(fd, { method: "post", action: "/api/character" });
     setRegistering(true);
   };
@@ -265,6 +270,8 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                 <label className="cf-lbl" htmlFor="cf-desc">{t("Describe them")}<span>{t("the more you say, the more it's them")}</span></label>
                 <textarea id="cf-desc" className="wb-in cf-desc" rows={3} maxLength={CHAR_DESC_MAX} placeholder={t(spec.eg)} value={desc} onChange={(e) => setDesc(e.target.value)} />
                 <span className={`cf-count${desc.length >= CHAR_DESC_MAX * 0.9 ? " near" : ""}`} aria-live="polite">{desc.length}/{CHAR_DESC_MAX}</span>
+                <label className="cf-lbl cf-lbl-mv" htmlFor="cf-move"><Ico n="sparkle" size={13} /> {t("How they move")}<span>{t("optional")}</span></label>
+                <input id="cf-move" className="wb-in cf-move" maxLength={MOTION_MAX} placeholder={t(spec.mv)} value={motion} onChange={(e) => setMotion(e.target.value)} autoComplete="off" />
                 {drawError}
                 {d && !d.hasPlan && <p className="cf-gate">{t("Pick a plan first — creating a character runs on tokens.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
                 {d && d.hasPlan && !d.canCreate && <p className="cf-gate">{t("Custom characters need a plan with video — Studio and up.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
@@ -372,6 +379,9 @@ export const FORGE_CSS = `
 .cf-lbl span{font-weight:500;font-size:11.5px;color:var(--ink2,#4A554E);}
 .cf-desc{width:100%;resize:vertical;min-height:74px;font-family:inherit;}
 .cf-nm{width:100%;}
+.cf-move{width:100%;margin-bottom:12px;}
+.cf-lbl-mv{align-items:center;gap:6px;}
+.cf-lbl-mv svg{color:var(--green,#0C7A46);}
 .cf-count{display:block;text-align:right;margin:4px 2px 8px;font-size:11px;font-weight:600;color:var(--ink2,#8A968E);font-variant-numeric:tabular-nums;}
 .cf-count.near{color:#8A5A12;}
 .cf-gate{font-size:12.5px;line-height:1.45;color:#8a5a12;background:#FDF4E3;border:1px solid #E8D3A6;border-radius:10px;padding:9px 12px;margin:0 0 10px;}

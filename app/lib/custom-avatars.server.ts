@@ -22,6 +22,7 @@ import { brandStill } from "./commercial-ad-pipeline.server";
 import { mirrorRender } from "./object-storage.server";
 import { AVATAR_VOICE_IDS } from "./avatar-voice-catalog";
 import { characterVoice, isCharacterVoice } from "./character-voices";
+import { motionOf } from "./character-motion";
 
 export const CUSTOM_PREFIX = "cav";
 export const isCustomAvatarId = (id: string): boolean => id.startsWith(CUSTOM_PREFIX);
@@ -36,6 +37,7 @@ type Row = {
   id: string; name: string; desc: string; gender: string; energy: string;
   voiceId: string | null; status: string; error: string | null; files: string;
   kind?: string | null;
+  mark?: string | null;
 };
 
 const toAvatar = (r: Row): Avatar => ({
@@ -53,6 +55,8 @@ const toAvatar = (r: Row): Avatar => ({
   voiceId: r.voiceId || undefined,
   // a performed character voice also comes with itself in words, for the film models that act a voice
   ...(characterVoice(r.voiceId) ? { voiceStyle: characterVoice(r.voiceId)!.style } : {}),
+  // how they move, in the maker's words (kept in `mark` — character-motion.ts)
+  ...(motionOf(r.mark) ? { motion: motionOf(r.mark) } : {}),
 });
 
 const fileList = (r: { files: string }): string[] => {

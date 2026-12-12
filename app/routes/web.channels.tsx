@@ -22,6 +22,7 @@ import { readUiLang, tr } from "../lib/ui-i18n";
 // (2026-11-24) A CHARACTER'S SHOW: a channel whose every drop is an episode starring one of the cast
 import { CHARACTER_SERIES_MAX, SHOWS, SHOW_CADENCES, episodesByShow, parseStar, showMetaNeedle, showOf, signoffOf, type ShowEpisode } from "../lib/character-series";
 import { LIVE_AVATARS, STOCK_CHARACTERS, avatarImg, styleId } from "../lib/avatars";
+import { lookWithMotion } from "../lib/character-motion";
 import { isAdminEmail } from "../lib/admin.server";
 
 /** Who can star in a show: the shop's own characters and presenters first, then the stock characters, then
@@ -30,7 +31,7 @@ async function showRoster(shopId: string): Promise<Array<{ id: string; name: str
   const { customCastFor, stockVoicesFor } = await import("../lib/custom-avatars.server");
   const [custom, stockVoice] = await Promise.all([customCastFor(shopId), stockVoicesFor(shopId)]);
   return [
-    ...custom.filter((c) => !!c.img && c.status !== "failed").map((c) => ({ id: c.id, name: c.name, img: c.img as string, kind: (c.kind || "person") as "person" | "cartoon" | "monster", look: (c.desc || "").slice(0, 220), voiceId: c.voiceId || null })),
+    ...custom.filter((c) => !!c.img && c.status !== "failed").map((c) => ({ id: c.id, name: c.name, img: c.img as string, kind: (c.kind || "person") as "person" | "cartoon" | "monster", look: lookWithMotion(c.desc, c.motion, 220), voiceId: c.voiceId || null })),
     // (…and each of a stock character's other STYLES right after it — the same somebody, the same voice,
     //  its own picture and words: avatars.ts → AvatarStyle)
     ...STOCK_CHARACTERS.flatMap((a) => {
