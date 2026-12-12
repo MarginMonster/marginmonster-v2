@@ -717,9 +717,15 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   // an operator: the three cameras open the maker at that look; doorbell, VHS, POV, exorcism wait, marked
   const op = trip([{ key: "phone", name: "Phone", still: "/landing/ff-way-phone.jpg", clip: "/landing/ff-way-phone.mp4", href: "/web/found-footage?camera=phone" }, { key: "camcorder", name: "Camcorder", still: "/landing/ff-way-camcorder.jpg", clip: "/landing/ff-way-camcorder.mp4", href: "/web/found-footage?camera=camcorder" }, { key: "house", name: "House cam", still: "/landing/ff-cam-house.jpg", clip: "/landing/ff-cam-house.mp4", href: "/web/found-footage?camera=house" }]);
   assert.ok(op.includes('<a data-more="phone" class="hv-mcard" href="/web/found-footage?camera=phone" style="--k:0">') && op.includes('<a data-more="house" class="hv-mcard" href="/web/found-footage?camera=house" style="--k:2">'));
-  assert.ok(op.includes('<div data-more="exorcism" class="hv-mcard is-soon" aria-disabled="true" style="--k:6"><span class="hv-mcard-pic"><span class="hv-ph"><small>Preview coming</small></span></span><i class="hv-soon">Coming soon</i><span class="hv-mcard-txt"><b>Exorcism</b><small>A cinematic rite. 18+</small></span></div>'));
+  assert.ok(op.includes('<div data-more="exorcism" class="hv-mcard is-soon" aria-disabled="true" style="--k:6"><span class="hv-mcard-pic"><span class="hv-ph"><small>Preview coming</small></span><i class="hv-mk-candle" aria-hidden="true"></i></span><i class="hv-soon">Coming soon</i><span class="hv-mcard-txt"><b>Exorcism</b><small>A cinematic rite. 18+</small></span></div>'));
   assert.ok(op.includes('<section class="hv-menu-group" data-group="footage"><h3 class="hv-menu-gname">Found footage</h3>') && op.includes('<section class="hv-menu-group" data-group="only"><h3 class="hv-menu-gname">Only here</h3>'));
   assert.equal(v2Mod.moreHref(moreLib.MORE_HORROR.tiles[0], []), null);
+  // EACH CARD SLIGHTLY ITS OWN ("slightly themed towards what it's about"): one or two still marks, top-right, same card
+  for (const m of ['<i class="hv-mk hv-mk-phone" aria-hidden="true"><b></b>0:14</i>', '<i class="hv-mk hv-mk-house" aria-hidden="true">CAM 02</i>', '<i class="hv-mk hv-mk-door" aria-hidden="true">Motion at front door</i>', '<i class="hv-mk hv-mk-vhs" aria-hidden="true">PLAY ▶ <span>0:03:17</span></i>', '<i class="hv-mk hv-mk-meter" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>']) assert.ok(op.includes(m), m);
+  const themed = v2css.slice(v2css.indexOf(".fh.is-v2 .hv-mk{position:absolute;"), v2css.indexOf("margin-bottom:5px;background:#d9b46a;}"));
+  assert.ok(themed.length > 100 && !/@keyframes|animation|transition/.test(themed), "no motion of its own");
+  assert.ok(!/\b(cross|crescent|star of|om|dharma)\b/i.test(themed), "no faith's symbol on the card");
+  assert.equal(dict.split('\n  "Motion at front door": ').length - 1, 5);
   // a scrim so the words read, light, coming up with them
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient("));
   // POSTERS (the owner: "looks rough"): the picture fills the card, its name and one short line over a soft fall of dark
