@@ -9026,6 +9026,9 @@ const FS_THEATER = `
 /* (THE ROOM — the shell's page, its header and a phone's tab bar gone dark — is lib/theater-shell.ts, mounted
    ahead of this sheet in the same <style>. Every rule below is the PAGE's, and starts with .fs-theater.) */
 
+/* (the Horror hub's studio panel shows the page through in the light; in the dark it keeps a plain pale panel, its words being ink) */
+.fs-theater .fh.is-v2.hv-look-tile .fh-room{background:#F7F0DE;}
+
 /* ---- THE SCREEN: the hero, and a format's own banner — a thin gold edge. (The hero is the page's own deep
    green band, and the shade its words stand on is the page's own: neither is repainted.) ---- */
 .fs-theater .fs-head{box-shadow:0 0 0 1px rgba(231,200,121,.45),0 0 0 6px rgba(231,200,121,.07),0 34px 64px -34px #000,0 0 110px -34px rgba(231,200,121,.3);}
