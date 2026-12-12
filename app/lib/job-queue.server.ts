@@ -1538,6 +1538,8 @@ async function runJob(
             ir: typeof payload.takeIr === "boolean" ? payload.takeIr : undefined,
             // (the phone, seen in a hand: the tone of the hand — checked again where it is used)
             hand: ck("takeHand"),
+            // (the date and time the camera prints — cleaned again where they are used)
+            date: ck("takeDate"), time: ck("takeTime"),
             section: (payload.section as string) || "creator",
             jobId: takeJob,
             resume: ck,
@@ -1552,6 +1554,7 @@ async function runJob(
             room: ck("takeRoom"),
             lapse: typeof payload.takeLapse === "boolean" ? payload.takeLapse : undefined,
             ir: typeof payload.takeIr === "boolean" ? payload.takeIr : undefined,
+            date: ck("takeDate"), time: ck("takeTime"),
             section: (payload.section as string) || "creator",
             jobId: takeJob,
             // (ckRoll: a roll asked for and still in the air when the job stopped is waited for, not paid for again;
@@ -1566,6 +1569,8 @@ async function runJob(
             camera: ck("takeCamera"),
             aspect: ck("takeAspect"),
             hand: ck("takeHand"),
+            // (the date and time the camera prints — cleaned again where they are used)
+            date: ck("takeDate"), time: ck("takeTime"),
             section: (payload.section as string) || "creator",
             jobId: takeJob,
             resume: { ckTake: ck("ckTake"), ckStill: ck("ckStill"), ckOpens: ck("ckOpens"), ckRoll: ck("ckRoll"), ckRaw: ck("ckRaw"), ckHost: ck("ckHost"), ckSpoke: ck("ckSpoke"), ckCuts: ck("ckCuts"), ckTrim: ck("ckTrim") },

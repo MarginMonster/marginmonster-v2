@@ -36,7 +36,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
-import { camDate, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
+import { camDate, chosenClocks, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
 import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, keptHouseOf, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
 import { mirrorRender } from "./object-storage.server";
 import { TAKE_REF, betterRoll, rollFaulty } from "./take";
@@ -73,6 +73,9 @@ export type HouseTakeOptions = {
   lapse?: boolean;
   /** night vision (unset: on) */
   ir?: boolean;
+  /** ONE TAKE: the date ("YYYY-MM-DD") and time ("HH:MM") the camera prints, as the member picked them */
+  date?: string;
+  time?: string;
   section?: string;
   jobId?: string;
   resume?: { ckScare?: string; ckHouse?: string; ckSet?: string; ckScene?: string; ckRoll?: string; ckRaw?: string; ckHost?: string; ckSpoke?: string; ckCut?: string };
@@ -263,6 +266,8 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
     cut = houseNight({ prev: house.night, seconds: rawSeconds, lapse, today: camDate(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate()), seed: parseInt(stamp().slice(-6), 16) });
     await ckpt({ ckCut: JSON.stringify(cut) });
   }
+  // (one take: the date and time the member picked print instead — a film's moment arrives with its own clock)
+  if (!o.clock && (o.date || o.time)) cut = { ...cut, clock: chosenClocks([cut.clock], o.date, o.time)[0] };
   house = { ...house, night: cut.night };
   const size = await sizeOf(soundPath);
   const dressed = await dressTake(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir });

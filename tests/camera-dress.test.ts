@@ -304,3 +304,52 @@ test("THE PHONE, HELD — FOUR HANDS (2026-12-12, the owner: \"Hand would need t
   assert.deepEqual(heldJob("phone", undefined), {});
   for (const cam of ["camcorder", "vhs", "bodycam", "house", "pov", "bare"]) assert.deepEqual(heldJob(cam, "light"), {}, cam);
 });
+
+test("THE DATE AND TIME ON THE CAMERA (2026-12-12, the owner: \"date timestamp if there is one needs pre selected by the person in the setup\"): only the cameras that print one; cleaned hard; the first moment starts at the time picked, on the date picked, and the later ones keep their distance", async () => {
+  const { PRINTS_DATE, printsDate, camDateOf, camTimeOf, camWhenJob, chosenClocks } = await import("../app/lib/camera-dress.ts");
+  assert.deepEqual([...PRINTS_DATE], ["house", "bodycam", "camcorder"]);
+  for (const c of ["phone", "pov", "bare", "vhs"]) assert.equal(printsDate(c), false, c);
+  // cleaned hard: a real day, 1980–2099; a 24-hour time
+  assert.equal(camDateOf("2026-10-31"), "2026-10-31");
+  assert.equal(camDateOf(" 2024-02-29 "), "2024-02-29");
+  for (const bad of ["2026-02-30", "2025-02-29", "1979-12-31", "2100-01-01", "2026-1-5", "31/10/2026", "2026-10-31T23:47", "", null, undefined, 20261031]) assert.equal(camDateOf(bad), undefined, String(bad));
+  assert.equal(camTimeOf("23:47"), 23 * 3600 + 47 * 60);
+  assert.equal(camTimeOf("00:00"), 0);
+  for (const bad of ["24:00", "7:05", "23:60", "23:47:10", "11:47 PM", "", null, 2347]) assert.equal(camTimeOf(bad), undefined, String(bad));
+  // the job: only clean values, only on a camera that prints
+  assert.deepEqual(camWhenJob("house", "2026-10-31", "23:47"), { takeDate: "2026-10-31", takeTime: "23:47" });
+  assert.deepEqual(camWhenJob("camcorder", "2026-02-30", "23:47"), { takeTime: "23:47" });
+  assert.deepEqual(camWhenJob("bodycam", "2026-10-31", "nope"), { takeDate: "2026-10-31" });
+  assert.deepEqual(camWhenJob("phone", "2026-10-31", "23:47"), {});
+  assert.deepEqual(camWhenJob("vhs", "2026-10-31", "23:47"), {});
+  // THE CLOCKS: three moments minutes apart (3:07:12, 3:12:31, 3:20:50 on the 12th)
+  const base = [{ date: "2026-12-12 SAT", start: 11232 }, { date: "2026-12-12 SAT", start: 11551 }, { date: "2026-12-12 SAT", start: 12050 }];
+  // nothing picked, or nothing clean: as they were
+  assert.deepEqual(chosenClocks(base, undefined, undefined), base);
+  assert.deepEqual(chosenClocks(base, "garbage", "25:00"), base);
+  // a date alone: every moment on it, the hours as they were
+  assert.deepEqual(chosenClocks(base, "2026-10-31", undefined).map((c) => c.date), ["2026-10-31 SAT", "2026-10-31 SAT", "2026-10-31 SAT"]);
+  assert.deepEqual(chosenClocks(base, "2026-10-31", undefined).map((c) => c.start), [11232, 11551, 12050]);
+  // a time alone: the first starts at it (its seconds kept), the others the same minutes after it
+  assert.deepEqual(chosenClocks(base, undefined, "21:15").map((c) => [c.date, c.start]), [["2026-12-12 SAT", 21 * 3600 + 15 * 60 + 12], ["2026-12-12 SAT", 21 * 3600 + 15 * 60 + 12 + 319], ["2026-12-12 SAT", 21 * 3600 + 15 * 60 + 12 + 818]]);
+  // both, close to midnight: the night runs on into the next day, as a real camera's would
+  const late = chosenClocks(base, "2026-10-31", "23:47");
+  assert.deepEqual(late.map((c) => c.date), ["2026-10-31 SAT", "2026-10-31 SAT", "2026-11-01 SUN"]);
+  assert.deepEqual(late.map((c) => c.start), [85632, 85951, 50]);
+});
+
+test("THE COUNTER CARRIES ON (2026-12-12): the phone's red timer, the camcorder's and the tape's SP counters start where the film's earlier moments stopped — never back at zero on every moment", async () => {
+  const { counterOf, footageCounters } = await import("../app/lib/camera-dress.ts");
+  assert.deepEqual(footageCounters([12, 12, 15]), [0, 12, 24]);
+  assert.deepEqual(footageCounters([]), []);
+  assert.equal(counterOf({}), 0);
+  assert.equal(counterOf({ counter: -5 }), 0);
+  assert.equal(counterOf({ counter: 24.4 }), 24);
+  for (const look of ["phone", "camcorder", "vhs"] as const) {
+    const w = look === "phone" ? 1080 : 1280, h = look === "phone" ? 1920 : 720;
+    const at0 = dressFilter({ look, w, h, font: FONT });
+    const at24 = dressFilter({ look, w, h, font: FONT, counter: 24 });
+    assert.ok(at0.filter.includes("gmtime\\:0\\:%H"), `${look} from zero`);
+    assert.ok(at24.filter.includes("gmtime\\:24\\:%H") && !at24.filter.includes("gmtime\\:0\\:%H"), `${look} from 24 s`);
+  }
+});

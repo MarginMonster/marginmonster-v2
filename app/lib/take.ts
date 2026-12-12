@@ -70,7 +70,7 @@
  * parts above; what a film adds to this file is small: a take that is not a scare ("plain"), and a mood for each
  * line of the one filming. ONE take is exactly what it was. */
 
-import { cameraLookOf, heldJob, type CameraLook } from "./camera-dress.ts";
+import { camWhenJob, cameraLookOf, heldJob, type CameraLook } from "./camera-dress.ts";
 import { HOUSE_SCARES, houseRoom, houseScare } from "./house-cam.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
@@ -912,7 +912,7 @@ export function pickCamera(p: FootagePick, camera: CameraLook): FootagePick {
 
 /** The builder's form, as it arrives. `own`: the words in its box — a card's own words when one was tapped and left
  *  as it put them, else the member's. */
-export type FootageForm = { scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown; /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset or anything else: the screen fills the frame */ hand?: unknown };
+export type FootageForm = { scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown; /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset or anything else: the screen fills the frame */ hand?: unknown; /** the date and time the camera prints, as the page's boxes send them ("YYYY-MM-DD", "HH:MM") — camera-dress.ts → camWhenJob */ date?: unknown; time?: unknown };
 const yes = (v: unknown) => v === true || v === "1" || v === "on" || v === "true";
 const no = (v: unknown) => v === false || v === "0" || v === "off" || v === "false";
 
@@ -967,6 +967,8 @@ export function footageJob(f: FootageForm, shown?: (s: string) => string): { ok:
       } : {}),
       // (the phone, seen in a hand — the tone of the hand holding it: camera-dress.ts → heldJob)
       ...heldJob(camera, f.hand),
+      // (the date and time the camera prints, when it prints one: camera-dress.ts → camWhenJob)
+      ...camWhenJob(camera, f.date, f.time),
       // (what the Archive's tile shows while it is made: its name, and its card's picture)
       productTitle: `Found Footage — ${name}`.slice(0, 60),
       ...(scare ? { productImageUrl: scare.img } : {}),

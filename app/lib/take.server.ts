@@ -46,7 +46,8 @@ import { spawn } from "node:child_process";
 import { ffmpegArgsFor, withThreadCap } from "./ffmpeg-threads.ts";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
-import { cameraLookOf, dressFilter, handToneOf, type CameraLook, type DressOptions } from "./camera-dress";
+import { camDate, cameraLookOf, chosenClocks, dressFilter, handToneOf, type CameraLook, type DressOptions } from "./camera-dress";
+import { camStamp } from "./footage-film";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { levelFilm } from "./film-loudness.server";
@@ -434,9 +435,13 @@ export type TakeOptions = {
   turn?: <T>(run: () => Promise<T>) => Promise<T>;
   /** what its dressing prints instead of today: the clock its card says (a body cam's), the date and the hour a
    *  camcorder burns into its corner */
-  look?: Pick<TakeDress, "clock" | "stamp">;
+  look?: Pick<TakeDress, "clock" | "stamp" | "counter">;
   /** the phone, seen in a hand: the hand's skin tone (unset: the screen fills the frame) */
   hand?: string;
+  /** ONE TAKE: the date ("YYYY-MM-DD") and time ("HH:MM") its camera prints, as the member picked them (a film's moment
+   *  arrives with its clock in `look` instead) */
+  date?: string;
+  time?: string;
 };
 
 /** A take, made — everything generateTake's piece is written from (and a film's moment is joined from). */
@@ -598,7 +603,10 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const rolledAt = await sizeOf(path.join(dir, soundName));
   const hd = Math.max(rolledAt.w, rolledAt.h) >= 1800;
   const size = aspect === "16:9" ? (hd ? { w: 1920, h: 1080 } : { w: 1280, h: 720 }) : (hd ? { w: 1080, h: 1920 } : { w: 720, h: 1280 });
-  const worn = camera === "bodycam" ? { clock: { date: camToday(), start: 23 * 3600 + 5 * 60 + (parseInt(stamp().slice(-4), 16) % 2900) } } : {};
+  // (the date and time the member picked, when they did: the body cam's clock, the camcorder's stamp)
+  const night = chosenClocks([{ date: camToday(), start: (camera === "camcorder" ? 23 * 3600 + 47 * 60 : 23 * 3600 + 5 * 60) + (parseInt(stamp().slice(-4), 16) % (camera === "camcorder" ? 59 : 2900)) }], opts.date, opts.time)[0];
+  const picked = !!(opts.date || opts.time);
+  const worn = camera === "bodycam" ? { clock: night } : camera === "camcorder" && picked ? { stamp: camStamp(night) } : {};
   // (a film's moment prints what its card says — opts.look — in place of today)
   const dressed = await turn(() => dressTake(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }));
   const outPath = dressed || path.join(dir, soundName);

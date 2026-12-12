@@ -28,7 +28,7 @@ test("the builder is the OWNER'S ALONE until the tier has a name and a price: th
   assert.ok(action.indexOf("isAdminEmail") < action.indexOf("enqueueJob"), "the gate comes before anything is queued");
   // what is queued is what take.ts decided — the page sends choices, never a payload; whether a card's words were
   // changed is decided there too, in English and in the words the member was shown (their language)
-  assert.ok(action.includes('const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), room: form.get("room") }, (s) => tr(lang, s));'));
+  assert.ok(action.includes('const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room") }, (s) => tr(lang, s));'));
   assert.ok(action.includes('await enqueueJob(shop.id, "GENERATE_VIDEO_AD", job.payload);'));
   // a plan with video, and never more than three takes in the making at once
   assert.ok(action.includes('capabilitiesFor(shop.activePlan).has("creatorvideo")'));
@@ -85,7 +85,7 @@ test("ONE SCREEN: what was caught — one box first, the cards its starters — 
   assert.ok(ui.includes('const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "vhs", "pov", "bare"];'));
   assert.ok(ui.includes('{s.genre === "drama" ? t("Drama") : t("Horror")}'));
   // settings only where they apply: the house's for the house camera, the shape for the two that can shoot either
-  assert.ok(ui.includes("const settings = house || pov || phone || shapeChoosable(pick.camera);") && ui.includes("{settings && ("));
+  assert.ok(ui.includes("const settings = house || pov || phone || prints || shapeChoosable(pick.camera);") && ui.includes("{settings && ("));
   for (const s of ['label={t("Time-lapse")}', 'label={t("Night vision")}', '{t("Room")}', '{t("Shape")}']) assert.ok(ui.includes(s), s);
   // the room is a ready-made scare's own; any ONE take the writer writes picks one (a house card's version starts in its
   // room) — and the house's kept rooms say their camera. A FILM's moments each have their own room, on the reel.
@@ -274,7 +274,7 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
   for (const g of ["isAdminEmail(account.email)", "if (!shop.activePlan?.active)", 'capabilitiesFor(shop.activePlan).has("creatorvideo")']) assert.ok(action.indexOf(g) > 0 && action.indexOf(g) < first, g);
   // "outline": the same choices one press would film (footage-film.ts → footageOutlineAsk), then the writer — free
   // (…and, on a next night, the series read off the piece itself — S10c: nightOf)
-  assert.ok(action.includes('const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());'));
+  assert.ok(action.includes('const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());'));
   assert.ok(action.includes("try { return json({ ok: true as const, outline: await writer.writeFootageOutline(ask) }); }"));
   // "rewrite": the outline the page sent is cleaned before the writer sees it, and the index must be one of its moments
   assert.ok(action.includes('const outline = cleanFootageOutline(form.get("outline"));'));
@@ -284,7 +284,7 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
   // the writer's refusals reach the member only as words the page can show; anything else it throws is "try again"
   assert.ok(action.includes("return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : \"\");"));
   // "film": the reel the member approved, cleaned again on the server (footageFilmJob) — then queued like one take
-  assert.ok(action.includes('const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), room: form.get("room"), outline: form.get("outline") }, (s) => tr(lang, s), await nightOf());'));
+  assert.ok(action.includes('const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), outline: form.get("outline") }, (s) => tr(lang, s), await nightOf());'));
   assert.ok(action.includes("return roll(film);") && action.includes("return roll(job);"));
   // ONE queue for both: three in the making at once (a film counts as one), nothing charged
   const roll = action.slice(action.indexOf("const roll = async"), action.indexOf('if (intent === "film") {'));
@@ -301,7 +301,7 @@ test("ONE MOMENT IS TODAY'S TAKE: the cut at one posts exactly the form one take
   assert.ok(ui.includes("const [count, setCount] = useState(3);") && ui.includes("const film = count > 1;"));
   const at = ui.indexOf("{!film ? (");
   const form = ui.slice(at, ui.indexOf("</fetcher.Form>", at)).split("\n").slice(1).map((l) => l.trim());
-  assert.deepEqual(form.slice(0, 12), [
+  assert.deepEqual(form.slice(0, 13), [
     "<fetcher.Form method=\"post\" onSubmit={() => setSentSig(sig)}>",
     "<input type=\"hidden\" name=\"intent\" value=\"take\" />",
     "<input type=\"hidden\" name=\"scare\" value={pick.scare} />",
@@ -313,6 +313,8 @@ test("ONE MOMENT IS TODAY'S TAKE: the cut at one posts exactly the form one take
     "{house && <input type=\"hidden\" name=\"ir\" value={ir ? \"1\" : \"0\"} />}",
     // (the phone, seen in a hand: its tone, only while the switch is on — 2026-12-12)
     "{held && <input type=\"hidden\" name=\"hand\" value={tone} />}",
+    // (the date and time a camera that prints one prints — what the page shows, always posted: 2026-12-12)
+    "{prints && <><input type=\"hidden\" name=\"date\" value={dayShown} /><input type=\"hidden\" name=\"time\" value={atShown} /></>}",
     "{house && <input type=\"hidden\" name=\"room\" value={roomKey} />}",
     "<button type=\"submit\" className={`ff-go${rolling ? \" is-rolling\" : \"\"}`} disabled={!canGo}>",
   ]);
@@ -441,7 +443,7 @@ test("THE REEL IS KEPT FOR THE TAB: a phone that reloads the page never loses a 
   // A REEL ROLLED IS NOT ROLLED TWICE BY A RELOAD (review, 2026-11-25): the film it rolled is kept, compared as the server
   // will film it, and the button stays REC until the film changes
   assert.ok(restore.includes('if (typeof k.rolled === "string") setRolledAs(k.rolled);'));
-  assert.ok(ui.includes("const filmSig = useMemo(() => { const o = posted ? cleanFootageOutline(posted) : null; return o ? JSON.stringify([o, house ? [lapseOn, ir] : 0, held ? tone : 0]) : \"\"; }, [posted, house, lapseOn, ir, held, tone]);"));
+  assert.ok(ui.includes("const filmSig = useMemo(() => { const o = posted ? cleanFootageOutline(posted) : null; return o ? JSON.stringify([o, house ? [lapseOn, ir] : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0]) : \"\"; }, [posted, house, lapseOn, ir, held, tone, prints, dayShown, atShown]);"));
   assert.ok(ui.includes("const rolling = (!!data?.ok && !busy && sentSig === sig) || (film && !busy && !!filmSig && rolledAs === filmSig);"));
   assert.ok(ui.includes("useEffect(() => { if (film && data?.ok && fetcher.state === \"idle\" && sentSig === sig && filmSig) setRolledAs(filmSig); }, [data, fetcher.state]);"));
   // (rolledAs is declared before the effect that keeps it: a dependency list read before its useState is a crash)
@@ -505,7 +507,7 @@ test("THE REEL'S LOOK: every frame in its own camera's viewfinder, its clock rea
   assert.ok(ui.includes('<b className="bl">SP {hms(s)}</b>') && ui.includes('<b className="br ff-vf-date">{stamp.date}<br />{stamp.time}</b>') && ui.includes("const stamp = camStamp(clock);"));
   assert.ok(ui.includes('{camera === "phone" && <><b className="tc ff-vf-timer">{hms(s)}</b><i className="ff-vf-stop" /></>}'));
   // each frame's clock is the one its card gives it — the way the server works out the film's (footage-film.ts)
-  assert.ok(ui.includes('const clocks = useMemo(() => footageClocks(whens.split("\\n"), today, 7), [whens, today]);'));
+  assert.ok(ui.includes('const baseClocks = useMemo(() => footageClocks(whens.split("\\n"), today, 7), [whens, today]);') && ui.includes("const clocks = useMemo(() => (prints ? chosenClocks(baseClocks, dayShown, atShown) : baseClocks), [baseClocks, prints, dayShown, atShown]);"));
   // a house camera's CAM numbers: the shop's own rooms first, then each new room in the order the film comes to it
   assert.ok(ui.includes('const houseCams = shown ? [...new Set([...d.kept, ...shown.moments.map((m) => m.room || "living")])] : d.kept;'));
   // the clocks run — but not for a member who asked for less motion; and none of the new movement plays for them

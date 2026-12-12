@@ -190,6 +190,10 @@ export type DressOptions = {
   fontMono?: string;
   /** what a camcorder burns into the corner — the day and the hour the take says it was shot */
   stamp?: { date: string; time: string };
+  /** THE COUNTER CARRIES ON (2026-12-12): the seconds already recorded before this take — a film's earlier moments —
+   *  so the phone's red timer and the tape's SP counter keep counting across one film instead of starting again at
+   *  zero on every moment (unset: 0) */
+  counter?: number;
   /** 0…3: how unsteady the hand is. Unset = the look's own (phone 1, camcorder 1.6, bare 1.4). */
   shake?: number;
   /** THE HOUSE CAMERA: its clock (unset: a night in November, 03:12:00) … */
@@ -466,7 +470,7 @@ export function dressFilter(o: DressOptions): Dress {
       "vignette=PI/4.2",
       // the tape's marks: PLAY for the first four seconds; the counter always
       `drawtext=${face}:fontsize=${fs4}:x=${m}:y=${m}:expansion=none:text='PLAY':enable='lt(t,4)'`,
-      `drawtext=${face}:fontsize=${r(fs4 * 0.9)}:x=${m}:y=h-th-${m}:text='SP %{pts\\:gmtime\\:0\\:%H\\\\\\:%M\\\\\\:%S}'`,
+      `drawtext=${face}:fontsize=${r(fs4 * 0.9)}:x=${m}:y=h-th-${m}:text='SP %{pts\\:gmtime\\:${counterOf(o)}\\:%H\\\\\\:%M\\\\\\:%S}'`,
       // black either side, back to the frame's own size
       `pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`,
     ].join(",");
@@ -509,7 +513,7 @@ export function dressFilter(o: DressOptions): Dress {
       `drawbox=x=${bx + bw}:y=${by + r(bh * 0.28)}:w=${r(6 * u)}:h=${r(bh * 0.44)}:color=white@0.9:t=fill`,
       bars,
       // the tape counter runs; the date does not
-      text(`SP  %{pts\\:gmtime\\:0\\:%H\\\\\\:%M\\\\\\:%S}`, fs * 0.9, `${m}`, `h-${m}-${r(fs * 0.9)}`, "white", shadow),
+      text(`SP  %{pts\\:gmtime\\:${counterOf(o)}\\:%H\\\\\\:%M\\\\\\:%S}`, fs * 0.9, `${m}`, `h-${m}-${r(fs * 0.9)}`, "white", shadow),
       text(date, fs * 0.9, `w-tw-${m}`, `h-${m}-${r(fs * 2.05)}`, "0xFFD27A", shadow),
       text(time, fs * 0.9, `w-tw-${m}`, `h-${m}-${r(fs * 0.9)}`, "0xFFD27A", shadow),
     ].join(",");
@@ -590,7 +594,7 @@ export function dressFilter(o: DressOptions): Dress {
     `drawtext=fontfile='${font2}':text='${str}':fontsize=${r(size * s)}:fontcolor=${color}:x=${x}:y=${y}`;
   const mid = (cyy: number) => `${r(cyy)}-th/2`;
   const texts = [
-    tx(mono, `%{pts\\:gmtime\\:0\\:%H\\\\\\:%M\\\\\\:%S}`, 31, "(w-tw)/2", mid(tmY + tmH / 2)),
+    tx(mono, `%{pts\\:gmtime\\:${counterOf(o)}\\:%H\\\\\\:%M\\\\\\:%S}`, 31, "(w-tw)/2", mid(tmY + tmH / 2)),
     tx(thin, "HD", 34, `${tlX + px(24)}`, mid(pillY + pillH / 2 + px(2))),
     tx(thin, "RES", 15, `${tlX + px(75)}`, `${pillY + px(24)}`, "0xB4B4B8"),
     tx(thin, "30", 34, `${tlX + px(142)}`, mid(pillY + pillH / 2 + px(2))),
@@ -628,3 +632,49 @@ export function heldJob(camera: unknown, hand: unknown): { takeHand?: HandTone }
   const tone = camera === "phone" ? handToneOf(hand) : undefined;
   return tone ? { takeHand: tone } : {};
 }
+
+/** The counter's head start, in whole seconds (0 unless given, never negative, at most a day). */
+export const counterOf = (o: { counter?: number }): number => Math.max(0, Math.min(86_399, Math.round(Number(o.counter) || 0)));
+
+/** THE DATE AND TIME ON THE CAMERA (the owner, 2026-12-12: "date timestamp if there is one needs pre selected by the
+ *  person in the setup"): the cameras that PRINT one — the house camera (and its doorbell), the body cam's corner
+ *  and the camcorder's stamp. The phone, POV, the bare hand and the VHS tape (only its counter) print none. */
+export const PRINTS_DATE: readonly CameraLook[] = ["house", "bodycam", "camcorder"];
+export const printsDate = (camera: unknown): boolean => (PRINTS_DATE as readonly unknown[]).includes(camera);
+/** A date as the page's date box sends it, "YYYY-MM-DD" — a real day between 1980 and 2099 — else undefined. */
+export function camDateOf(v: unknown): string | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? "").trim());
+  if (!m) return undefined;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  if (y < 1980 || y > 2099) return undefined;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? m[0] : undefined;
+}
+/** A time as the page's time box sends it, "HH:MM" (24-hour), as seconds after midnight — else undefined. */
+export function camTimeOf(v: unknown): number | undefined {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(v ?? "").trim());
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : undefined;
+}
+/** What a job carries for it: `takeDate` / `takeTime`, each only when it is clean, and only on a camera that prints one. */
+export function camWhenJob(camera: unknown, date: unknown, time: unknown): { takeDate?: string; takeTime?: string } {
+  if (!printsDate(camera)) return {};
+  const d = camDateOf(date), t = camTimeOf(time);
+  return { ...(d ? { takeDate: d } : {}), ...(t != null ? { takeTime: String(time).trim() } : {}) };
+}
+const dayNumber = (date: string): number => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date); return m ? Math.round(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000) : 0; };
+/** THE CLOCKS, AS CHOSEN: the date picked is the FIRST moment's date, the time picked its start (its seconds kept — a
+ *  camera never starts on the minute); every later moment keeps its own distance from the first (a film is one event,
+ *  minutes apart: they print the same date unless the night runs past midnight). Either may be missing or unclean —
+ *  then that part stays as the clocks had it. */
+export function chosenClocks(clocks: readonly HouseClock[], date: unknown, time: unknown): HouseClock[] {
+  const d = camDateOf(date), t = camTimeOf(time);
+  if (!clocks.length || (d == null && t == null)) return [...clocks];
+  const abs = clocks.map((c) => dayNumber(c.date) * 86_400 + Math.max(0, c.start));
+  const first = (d ? dayNumber(d) : dayNumber(clocks[0].date)) * 86_400 + (t != null ? t + (Math.round(Math.max(0, clocks[0].start)) % 60) : Math.max(0, clocks[0].start));
+  return clocks.map((_, i) => {
+    const a = first + (abs[i] - abs[0]), day = Math.floor(a / 86_400), on = new Date(day * 86_400_000);
+    return { date: camDate(on.getUTCFullYear(), on.getUTCMonth() + 1, on.getUTCDate()), start: a - day * 86_400 };
+  });
+}
+/** THE COUNTERS ACROSS A FILM: each moment's head start — the seconds of the moments before it. */
+export const footageCounters = (seconds: readonly number[]): number[] => seconds.map((_, i) => seconds.slice(0, i).reduce((n, s) => n + Math.max(0, Number(s) || 0), 0));

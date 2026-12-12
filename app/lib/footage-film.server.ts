@@ -43,7 +43,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
-import { cameraLookOf, handToneOf, type CameraLook, type HouseClock } from "./camera-dress";
+import { cameraLookOf, chosenClocks, footageCounters, handToneOf, type CameraLook, type HouseClock } from "./camera-dress";
 import { ffmpegTurn } from "./ffmpeg-turn";
 import { streamSeconds } from "./film-join.server";
 import { levelFilm } from "./film-loudness.server";
@@ -243,8 +243,10 @@ function pictureOf(file: string): { w: number; h: number; fps: number; seconds: 
 
 /** What a moment's dressing prints, from its clock: a body camera prints the clock itself; a camcorder burns the
  *  date and the hour into its corner; a phone and the bare hand print nothing. */
-const lookFor = (camera: CameraLook, clock: HouseClock | undefined): Pick<TakeDress, "clock" | "stamp"> | undefined =>
-  !clock ? undefined : camera === "bodycam" ? { clock } : camera === "camcorder" ? { stamp: camStamp(clock) } : undefined;
+const lookFor = (camera: CameraLook, clock: HouseClock | undefined, counter = 0): Pick<TakeDress, "clock" | "stamp" | "counter"> | undefined => {
+  const printed = !clock ? undefined : camera === "bodycam" ? { clock } : camera === "camcorder" ? { stamp: camStamp(clock) } : undefined;
+  return counter > 0 ? { ...printed, counter } : printed;
+};
 
 /** How a joined film is encoded: the dressed takes' own rate control (take.server.ts → dressTake: grain is
  *  incompressible, so it is capped), a little finer — it is their second encode. Two threads: the server has 2 GB. */
@@ -357,6 +359,9 @@ export type FootageFilmOptions = {
   ir?: boolean;
   /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset: the screen fills the frame */
   hand?: string;
+  /** the date ("YYYY-MM-DD") and time ("HH:MM") the camera prints, as the member picked them — the first moment's */
+  date?: string;
+  time?: string;
   section?: string;
   jobId?: string;
   /** A NEXT NIGHT (S10c): the series it goes on — as the builder's action read it off the piece it continues
@@ -439,12 +444,12 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     if (camera === "house") {
       return generateHouseTake({
         shopId: opts.shopId, ...(ready ? { scareKey: ready } : { idea: said, from: card?.key, room: outline?.moments[outline.moments.length - 1]?.room || night?.last.rooms[night.last.rooms.length - 1] }),
-        lapse: opts.lapse, ir: opts.ir, section: opts.section, jobId: opts.jobId,
+        lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time, section: opts.section, jobId: opts.jobId,
         resume: { ckScare: resume("ckScare"), ckHouse: resume("ckHouse"), ckSet: resume("ckSet"), ckScene: resume("ckScene"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCut: resume("ckCut") },
       }).then(keep);
     }
     return generateTake({
-      shopId: opts.shopId, ...(ready ? { ideaKey: ready } : { idea: said, from: card?.key }), camera, aspect, hand: opts.hand, section: opts.section, jobId: opts.jobId,
+      shopId: opts.shopId, ...(ready ? { ideaKey: ready } : { idea: said, from: card?.key }), camera, aspect, hand: opts.hand, date: opts.date, time: opts.time, section: opts.section, jobId: opts.jobId,
       resume: { ckTake: resume("ckTake"), ckStill: resume("ckStill"), ckOpens: resume("ckOpens"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCuts: resume("ckCuts"), ckTrim: resume("ckTrim") },
     }).then(keep);
   };
@@ -471,7 +476,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed, direction }) });
   }
   const film = outline;
-  const clocks = footageClocks(film.moments.map((m) => m.when), today, seed);
+  // (the date and time the member picked: the first moment's; the later ones keep their distance from it — and each
+  //  moment's counter starts where the moments before it stopped, so one film reads as one recording)
+  const clocks = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);
+  const counters = footageCounters(film.moments.map((m) => m.seconds));
 
   // every moment's own record, and its one writer
   const records: MomentRecord[] = film.moments.map((_, i) => (readJson(resume(`ckFm${i}`)) as MomentRecord | null) || {});
@@ -582,7 +590,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
             turn: ffmpegTurn,
-            look: lookFor(camera, clocks[i]),
+            look: lookFor(camera, clocks[i], counters[i]),
             hand: opts.hand,
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
