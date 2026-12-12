@@ -476,7 +476,7 @@ test("5 · the room's last cast is remembered in this browser — read safely, c
   //  and kept it would stop the hall revolving in this browser for good.)
   assert.ok(start.includes("        const kept = mergeRoomCast(readRoomCast(window.localStorage.getItem(ROOM_CAST_KEY)), room.key, { cast: hallPicks, monster: pickedMonster?.id ?? null });\n        window.localStorage.setItem(ROOM_CAST_KEY, packRoomCast(kept));\n      } catch {"));
   assert.ok(!start.includes("cast: hallIds"), "the ones we cast are never written down as the customer's");
-  assert.ok(start.includes("if (room && roomSynced && go.heroId === heroId) {") && start.includes("      if (hallOn && hallIds.join(\",\") !== storyPick.join(\",\")) setStoryPick(hallIds);\n      try {"));
+  assert.ok(start.includes("if (room && roomSynced && go.heroId === heroId) {") && start.includes("      else if (hallOn && hallIds.join(\",\") !== storyPick.join(\",\")) setStoryPick(hallIds);\n      try {"));
   assert.ok(start.indexOf("setStoryPick(hallIds)") < start.indexOf("enterFormat(go.heroId, go.rung);"));
   assert.ok(start.indexOf("window.localStorage.setItem(ROOM_CAST_KEY") < start.indexOf("enterFormat(go.heroId, go.rung);"));
   // PUT BACK in an effect (the server's page and the browser's first are the same), once a visit, only into empty slots,
