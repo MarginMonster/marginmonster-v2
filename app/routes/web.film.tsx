@@ -4122,7 +4122,8 @@ export default function FilmStudio() {
     orArm("room:surprise", true, () => {
       if (fresh) { surpriseSeen.current = [...surpriseSeen.current, fresh.key].slice(-SURPRISE_MEMORY); setTopic(fresh.idea.slice(0, IDEA_MAX)); }
       else if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX));
-      setStoryPick(deal.cast);
+      // (the v2 hub — the owner, 2026-12-12: "clicking Suggest a plot changing the cast is bad": it writes the idea only)
+      if (!hallV2On) setStoryPick(deal.cast);
     });
   };
   // Rewrite: the new length, and the script written again at it — free, as "Write the dialogue" is; a told story

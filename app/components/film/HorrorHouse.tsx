@@ -282,6 +282,9 @@ const CHECK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><pa
  *  angle they stand at, in frames of their kit — a little toward the middle. */
 const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: -2 }, { pos: "d", turn: 2 }] as const;
 
+/** What each shape is for, said under the chosen one. */
+const SHAPE_FOR: Readonly<Record<string, string>> = { "16:9": "Wide — best for YouTube, TVs and computers", "9:16": "Vertical — best for TikTok, Reels and Shorts on a phone", "1:1": "Square — best for Instagram and Facebook feeds" };
+
 export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
@@ -995,7 +998,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 {/* (v2: every step says, in one plain line, what to do) */}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
               </div>
-              <textarea id="fr-idea" className="fh-idea" rows={2} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
+              <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
               {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
               {surprise?.armed ? <p className="fh-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
             </div>
@@ -1109,6 +1112,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                     ))}
                   </div>
                 </div>
+                {/* (what the chosen shape is FOR — the owner, 2026-12-12: "hint text under while selected… to avoid confusion") */}
+                {SHAPE_FOR[shape.value] ? <p className="hv-shape-hint" aria-live="polite">{t(SHAPE_FOR[shape.value])}</p> : null}
                 {shape.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
               </div>
                 {lenSec}

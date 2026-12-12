@@ -67,7 +67,7 @@ const say = (s: string, p?: Record<string, string | number>) => s.replace(/\{(\w
 const nothing = () => {};
 /** the way into the menu, as drawn: a clear button over the painted "MORE HORROR", its name said in words (the owner,
  *  2026-12-11: every label drawn over the hall turned down — the words are painted IN the photo) */
-const GO_PILL = '<button type="button" class="hv-sh-go" aria-haspopup="dialog" aria-label="More horror — ready-made starting points"></button>';
+const GO_PILL = '<button type="button" class="hv-sh-go" aria-haspopup="dialog" aria-label="More horror — ready-made starting points"><span class="hv-sh-cta" aria-hidden="true"><i></i>Tap here</span></button>';
 const kit = (id: string) => ({ id, name: id.toUpperCase(), img: `/avatars/${id}_0.jpg`, spin: { base: `/kits/${id}/`, q: "?v=1", n: 60, w: 330, h: 900, dir: -1 } });
 // (a MEMBER's own character with a kit of their own — under /renders/, never /kits/: it never turns here)
 const own = (id: string) => ({ id, name: `TEST ${id.toUpperCase()}`, img: `/renders/${id}.jpg`, spin: { base: `/renders/kit${id}-`, q: "?v=7", n: 60, w: 330, h: 900, dir: 1 } });
@@ -229,7 +229,8 @@ test("V2's sheet: every rule names `.fh.is-v2`, less motion stills it, and the h
   for (const ms of [...css.matchAll(/transition:([^;}]+)/g)].flatMap((m) => [...m[1].matchAll(/(\d*\.?\d+)s\b/g)].map((x) => Number(x[1]) * 1000))) assert.ok(ms <= 200 || ms === 1800, `a slow transition: ${ms} ms`);
   assert.ok(css.includes(".fh.is-v2 .hv-file{border-radius:8px;background:#050a07;-webkit-backdrop-filter:none;backdrop-filter:none;"));
   // the noise is drawn, never fetched
-  assert.ok(!/url\((?!"data:)/.test(css.replace(/url\(%23n\)/g, "")));
+  // (one file of the app's own: the Start button's gold rosette, the same mask every green button carries)
+  assert.ok(!/url\((?!"data:)/.test(css.replace(/url\(%23n\)/g, "").replace(/url\(\/gstyle-rosette\.svg\)/g, "")));
 });
 
 test("THE TURN: by the clock, ~6 s a turn, only the shown one's frames, faces you when looked at, still under less motion", () => {
@@ -583,7 +584,7 @@ test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 4
   assert.ok(!/export const (SIGN|LOOK)\b|SCRAWL|hv-scrawl|hv-sign-|hv-inlay|hv-decal|PILL_AT|SCRATCH_ARROW|Permanent\+Marker/.test(v2src), "no label drawn over the hall");
   assert.ok(on.includes(GO_PILL));
   assert.equal(v2Mod.GO_NAME, "More horror — ready-made starting points");
-  assert.ok(slideSrc.includes('const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press} />;'));
+  assert.ok(slideSrc.includes('const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span></button>;'));
   assert.ok(!/Scare starters/.test(v2src + view), "\"Scare starters\" is gone");
   for (const w of [v2Mod.GO_NAME, "More horror", "Ready-made starting points. Tap one to begin."]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
   for (const w of ["Scare starters", "Scare starters — ride the slide", "Tap one to start your film."]) assert.ok(!dict.includes("\n  " + JSON.stringify(w) + ": "), w);

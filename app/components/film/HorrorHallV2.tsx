@@ -34,6 +34,8 @@ type T = (source: string, params?: Record<string, string | number>) => string;
 
 /** One turn, in milliseconds (the mock-up's: 60 frames, six seconds). */
 export const TURN_MS = 6000;
+/** How much the turn slows at the front and quickens at the back (0 = even; the speed runs 1 − this … 1 + this). */
+export const TURN_EASE = 0.62;
 
 /** A STOCK actor's kit id — their figure is ours, under /kits/<id>/ (presenter-kits.ts → stockSpin, the first outfit).
  *  A member's own character's kit lives under /renders/: null — it never turns here. */
@@ -112,7 +114,7 @@ export function Turntable({ spin, name, start, wait = 0, calm, asleep = false, f
         // (on round the way it turns, three times as quick, to the next time it faces you — and it stays there)
         const goal = Math.ceil(pos / n - 0.001) * n;
         pos = Math.min(goal, pos + dt * perMs * 3);
-      } else pos += dt * perMs;
+      } else pos += dt * perMs * (1 - TURN_EASE * Math.cos(((pos - start) / n) * Math.PI * 2)); // (slow while facing you, quick while the back is to you — the owner, 2026-12-12)
       const i = wrap(pos);
       if (i !== shown && ready[i]) {
         shown = i;
@@ -406,6 +408,10 @@ function inkFade(rp: HTMLElement, tall: boolean, to: 0 | 1): Animation[] {
     typeof el.animate === "function" ? [el.animate([{ opacity: 1 - to }, { opacity: to }], { duration: inkMs(tall), easing: "linear", fill: "forwards" })] : []);
 }
 export function HallCast({ items, monster = null, calm, onOpen, t }: { items: ReadonlyArray<StageItem>; monster?: HallMonster | null; calm: boolean; onOpen: (it: StageItem) => void; t: T }) {
+  // (UNDER THE POINTER — the owner, 2026-12-12: "on hover they spin fast and center to face camera": the one pointed at
+  //  goes quickly round to its front and holds there; it turns on again when the pointer leaves)
+  const [hot, setHot] = useState<string | null>(null);
+  const hover = (k: string) => ({ onPointerEnter: () => setHot(k), onPointerLeave: () => setHot((h) => (h === k ? null : h)) });
   const people = items.filter((it) => it.kind === "star" && !!it.face).slice(0, 3);
   // (EVERY EMPTY PLACE, up to three — the owner, 2026-12-10: "doesn't really shout 'Pick your cast'": a dashed figure
   //  with "+ Add cast", standing in the line with the rest; its tap opens the same cast picker the studio uses)
@@ -456,14 +462,14 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
             {/* (IN THE WATER: a soft ripple round the feet and their reflection under them — never a hard shadow;
                 somebody with no kit stands as a bust on a base, in the water; facing you, swaying a little) */}
             <i className="hv-hc-ripple" />
-            {kit ? <Turntable spin={kit} name="" start={0} wait={i * 1300} calm={calm} look="water" />
+            {kit ? <Turntable spin={kit} name="" start={0} wait={i * 1300} front={hot === it.key} calm={calm} look="water" />
               : pic ? <span className="hv-bust"><img className="hv-bust-pic" src={pic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span> : null}
           </span>
         );
         // (a look at the stock cast — no cast to pick yet: they simply stand there)
         if (typeof it.slot === "number" && it.slot < 0) return <span key={it.key} className={`hv-hc ${kit ? "is-turn" : "is-bust"}`} style={style} {...fly}>{body}</span>;
         return (
-          <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc ${kit ? "is-turn" : "is-bust"}`} style={style} {...fly}
+          <button type="button" key={it.key} data-slot={it.slot} className={`hv-hc ${kit ? "is-turn" : "is-bust"}`} style={style} {...fly} {...hover(it.key)}
             aria-label={`${f.name} — ${it.ours ? t("Recommended — tap to change") : t("Tap to change")}`} onClick={() => onOpen(it)}>{body}<i className="hv-hc-hit" aria-hidden="true" /></button>
         );
       })}
@@ -480,12 +486,12 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
       })}
       {/* THE MONSTER, in the water with them — its tap is the monster's tray */}
       {monster ? (
-        <button type="button" data-slot="monster" className={`hv-hc is-mon${mk ? " is-turn" : mpic ? " is-bust" : " is-add"}${monster.on ? " on" : ""}`} style={{ ...monAt, ["--i" as string]: 3, zIndex: 4 } as CSSProperties}
+        <button type="button" data-slot="monster" {...hover("monster")} className={`hv-hc is-mon${mk ? " is-turn" : mpic ? " is-bust" : " is-add"}${monster.on ? " on" : ""}`} style={{ ...monAt, ["--i" as string]: 3, zIndex: 4 } as CSSProperties}
           data-fly="r" data-tfly="r" disabled={!monster.ready} aria-expanded={monster.on}
           aria-label={monster.sub ? `${monster.label} — ${monster.sub}` : monster.label} onClick={monster.onOpen}>
           <span className="hv-hc-fig" aria-hidden="true">
             <i className="hv-hc-ripple" />
-            {mk ? <Turntable spin={mk} name="" start={0} wait={2700} calm={calm} look="water" />
+            {mk ? <Turntable spin={mk} name="" start={0} wait={2700} front={hot === "monster"} calm={calm} look="water" />
               : mpic ? <span className="hv-bust"><img className="hv-bust-pic" src={mpic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span>
               : ADD_FIG}
           </span>
@@ -909,7 +915,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
     b.classList.add("is-press");
     window.setTimeout(() => b.classList.remove("is-press"), 120);
   };
-  const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press} />;
+  const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span></button>;
   return (
     <div ref={box} className={`hv-sh${ride !== "off" ? " is-riding" : ""}`}>
       <div ref={plate} className="hv-sh-plate">
@@ -1957,6 +1963,40 @@ export const HALL_V2_CSS = `
   .fh.is-v2 .fh-hall{position:relative;top:auto;border-radius:18px;}
   .fh.is-v2 .fh-room{border-radius:18px;}
 }
+/* ───────── 2026-12-12, the owner's round on his phone ───────── */
+/* THE TITLE is the slide's own green, like slime (the owner, 2026-12-12: "match slide green, like slime" — he turned the pale
+   letters and a blood-red down the same day): glossy top to deep foot, a dark-green edge under it, no shade behind it */
+.fh.is-v2 .hv-sh-title::before{display:none;}
+.fh.is-v2 .hv-sh-title b{background:linear-gradient(180deg,#8CF04E 0,#4CCB2C 38%,#2FA51F 70%,#1C7A17 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1.5px 0 #0E4A12) drop-shadow(0 4px 6px rgba(8,50,14,.45));}
+/* THE SLIDE says it can be pressed: a bright tag on the tunnel's mouth with a slow ring (still under less motion) */
+.fh.is-v2 .hv-sh-cta{position:absolute;left:50%;top:58%;translate:-50% -50%;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 12px 0 9px;border-radius:99px;white-space:nowrap;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:1;color:#04110a;background:#FFD24A;box-shadow:0 4px 14px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.85);pointer-events:none;}
+.fh.is-v2 .hv-sh-cta i{flex:none;width:9px;height:9px;border-radius:50%;background:#B3201A;}
+.fh.is-v2 .hv-sh-cta::after{content:"";position:absolute;inset:-2px;border-radius:99px;box-shadow:0 0 0 0 rgba(255,210,74,.75);animation:hvCta 1.8s ease-out infinite;}
+@keyframes hvCta{0%{box-shadow:0 0 0 0 rgba(255,210,74,.75);}70%,100%{box-shadow:0 0 0 14px rgba(255,210,74,0);}}
+@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-sh-cta::after{animation:none;}}
+.fh.is-v2[data-v2ride] .hv-sh-cta,.fh.is-v2.hv-ridebox .hv-sh-cta{display:none;}
+/* THE SECOND CAST ROW is gone: the cast is chosen in the hall, once */
+.fh.is-v2 .hv-castlab,.fh.is-v2 .fh-castrow{display:none !important;}
+.fh.is-v2 .fh-sec:has(>.hv-castlab):not(:has(>.fh-tray)){display:none;}
+/* THE IDEA BOX shows the whole plot (it grows with its words) */
+.fh.is-v2 .fh-idea{overflow-y:auto;max-height:260px;}
+/* TYPE OF VIDEO: every card says what it is and what it costs — its name, one plain line, its rate — under a wider picture */
+.fh.is-v2 .hv-tell-line{display:none !important;}
+.fh.is-v2 .fh-tell>small{display:block !important;margin:3px 4px 0;font-size:11px;font-weight:500;line-height:1.3;color:var(--hv-ink2);text-align:start;}
+.fh.is-v2 .fh-tell>em{display:block !important;margin:4px 4px 0;font-size:11px;line-height:1.25;text-align:start;}
+@media(max-width:600px){
+  .fh.is-v2 .fh-tell .fh-vid{aspect-ratio:1 / 1;}
+  .fh.is-v2 .fh-tell .hv-chip-n{text-align:start;margin:0 4px;font-size:14px;}
+  .fh.is-v2 .fh-tell>small{font-size:10.5px;}
+  .fh.is-v2 .fh-tell>em{font-size:10.5px;}
+}
+/* START carries the app's green-button treatment: the gold hairline inside the edge and the gold rosette turning off its right */
+.fh.is-v2 .fh-start{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(100deg,#12A85E 38%,#0A6A3D 78%,#075530),linear-gradient(165deg,#12A85E,#0B6B3E);box-shadow:0 12px 26px -14px rgba(12,122,70,.8),inset 0 0 0 1px rgba(231,200,121,.34);}
+.fh.is-v2 .fh-start::before{content:"";position:absolute;inset:4px;border:1px solid rgba(255,210,74,.42);border-radius:11px;pointer-events:none;}
+.fh.is-v2 .fh-start::after{content:"";position:absolute;z-index:-1;top:50%;right:-112px;width:190px;height:190px;margin-top:-95px;opacity:.55;pointer-events:none;background:#FFD24A;-webkit-mask-image:url(/gstyle-rosette.svg);-webkit-mask-size:contain;-webkit-mask-position:center;-webkit-mask-repeat:no-repeat;mask-image:url(/gstyle-rosette.svg);mask-size:contain;mask-position:center;mask-repeat:no-repeat;animation:wbDrift 60s linear infinite;}
+@media(prefers-reduced-motion:reduce){.fh.is-v2 .fh-start::after{animation:none;}}
+/* SHAPE: what the chosen one is for */
+.fh.is-v2 .hv-shape-hint{margin:8px 2px 0;font-size:12.5px;font-weight:600;line-height:1.35;color:#0C7A46;}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:
