@@ -63,6 +63,9 @@ import { coverNow, faultTier, redrawPurse, spendRedraw, stareCounts, wornAsked }
 // scene that shows it; and nobody else's character in any picture
 import { markForFormat, markLine, moveLine, pictureText, scrubFranchise } from "./character-mark";
 import { castMarks } from "./story-picture";
+// ONE OUTFIT A PERSON, ONE FACE (2026-12-12 — story-wardrobe.ts): what each person wears is decided once for the whole story
+// and said in every picture they are in; their face is the portrait's, said in words; and no torch in a hand nobody wrote
+import { entryWorn, faceHeld, nightHands, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
 import { streamSeconds } from "./film-join.server";
 import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-series";
 import { episodeOwnName, type ShowMeta } from "./character-series";
@@ -288,6 +291,21 @@ export async function narratedSceneSeeds(o: {
   //  "The old roller rink had been closed for hours…" in the first scene's narration is the rink of every scene after it —
   //  story-picture.ts → wornAsked)
   const storyWords = [idea, ...scenes.map((s) => `${s?.visual || ""} ${s?.caption || ""}`), ...placeList].join(" ");
+  // WHAT EACH PERSON WEARS, DECIDED ONCE FOR THE WHOLE STORY (story-wardrobe.ts, 2026-12-12: a man in a T-shirt in bed, his
+  // portrait's suit seconds later, a black shirt in the hallway): read from EVERY scene of the story, whichever are drawn
+  // here — so a scene drawn again alone is dressed as the rest were. The story's own words first; nightclothes for whoever
+  // is in bed at night, until its words name the day; else the clothes of their portrait. STORY_WARDROBE=off: as before.
+  // (the story's own words: the ONE outfit the writer ends each "cast" entry with — WARDROBE_FIXED asked for it, and no told
+  //  picture was ever told it — then what a scene says of them)
+  const wardrobeOn = process.env.STORY_WARDROBE !== "off";
+  const nightAt = scenes.map((s) => storyNight({ words: s?.visual || "", said: s?.caption, idea, childSafe: tmpl.childSafe, cartoon: tmpl.cartoon }, nightSetting));
+  const everybody = [...picked.map((c) => c.name), ...(o.treatment.cast || []).map((e) => entryName(e))].filter(Boolean);
+  const wardrobes = new Map<string, Array<Worn | null>>();
+  const wornIn = (name: string, i: number): Worn => {
+    const key = name.trim().toLowerCase();
+    if (!wardrobes.has(key)) wardrobes.set(key, storyWardrobe({ name, entry: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), name)) || "").look), others: everybody.filter((n) => !sameCharacter(n, name)), ownWorld: !!tmpl.ownWorld, scenes: scenes.map((s, k) => ({ words: `${s?.visual || ""} ${s?.caption || ""}`, in: presentIn(name, s?.visual || ""), night: nightAt[k] })) }));
+    return wardrobes.get(key)![i] || { worn: "", from: "portrait" };
+  };
   let next = 0;
   const worker = async () => {
     while (next < todo.length) {
@@ -321,6 +339,10 @@ export async function narratedSceneSeeds(o: {
       // WHAT THEY ALWAYS HAVE (SPEC-S16, character-mark.ts → markLine): said again in every scene they are in, the same as
       // in their portrait — the owner, 2026-11-26: "specific props … that often show in scenes"
       here.forEach((c, n) => { const m = marks.get(c.name.trim().toLowerCase()); if (m?.has) notes.push(markLine(c.name, m.has, n + 1)); });
+      // WHAT THEY WEAR, THE SAME IN EVERY SCENE — AND WHOSE FACE IT IS (story-wardrobe.ts → wornLine, faceHeld): of every PERSON
+      // drawn from a picture, the maker's and the story's own alike. A creature or a cartoon keeps its reference whole
+      // (CAST_LOCK). The face is not said of a DETAIL, which shows none.
+      if (wardrobeOn) here.forEach((c, n) => { if ((c.kind || "person") !== "person") return; notes.push(wornLine(c.name, wornIn(c.name, i), n + 1)); if (cam !== "detail") notes.push(faceHeld(c.name, n + 1)); });
       // …and THEIR MOVE, only in the scene whose words call for it (the writer marked it: FilmScene.move) — at its peak,
       // aimed at a thing and never at us, nobody hurt; drawn wind and speed lines in a drawn story, a stunt performer's real
       // move in any other (character-mark.ts → moveLine)
@@ -365,6 +387,9 @@ export async function narratedSceneSeeds(o: {
       // (…and a DETAIL is never "a run-down room": it is one thing filling the frame — live 2026-11-26, "Philomena's wrinkled
       //  hand resting flat on the worn wooden countertop, her fingers tracing an old groove worn into the surface" was drawn
       //  again for looking run-down)
+      // (…and no torch in a hand nobody wrote: the night's lines name lights, and a picture model reads a list of props —
+      //  story-wardrobe.ts → NIGHT_HANDS)
+      if (wardrobeOn && nightHands(visual, night)) notes.push(nightHands(visual, night));
       const wornHere = cam === "detail" || wornAsked(`${written} ${scene.caption || ""} ${setAt ? `${setAt.name}: ${setAt.look}` : ""}`, storyWords, idea);
       const stareHere = stareCounts(cam, written);
       // (a genre whose world is its OWN — Fantasy, film-genres.ts → ownWorld — is told everybody is clothed, and not that

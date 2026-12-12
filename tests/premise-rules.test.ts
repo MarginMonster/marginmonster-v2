@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { CHILDREN_STAY, HORROR_SAFETY, IDEA_CHECK, IDEA_MAX, PREMISE_WINS, STORY_SAFETY, chosenThreat } from "../app/lib/premise-rules.ts";
+import { CHILDREN_STAY, HORROR_SAFETY, IDEA_CHECK, IDEA_MAX, PREMISE_WINS, STORY_SAFETY, chosenThreat, threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "../app/lib/premise-rules.ts";
 import { STORY_SHOTS } from "../app/lib/story-shots.ts";
 
 const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
@@ -430,4 +430,34 @@ test("EVERYONE IS DRESSED (\"She Walked From Still Water\", 2026-11-25: told onl
   assert.ok(st.revealPicture({ moment: "She stands close behind Wren, smiling.", sides: [{ name: "Wren", side: "left" }] }).includes(sp.DRESSED));
   // …and the writer gives a thing it invents clothes
   assert.ok(sp.WHAT_FRIGHTENS.includes("Its \"cast\" entry also says what it WEARS — a soaked nightgown, an old coat, a hospital gown: it is always dressed."));
+});
+
+test("a chosen creature's catalogue name is never SAID: the writer is told, and it is taken out in code (2026-12-12)", () => {
+  // told: no caption says it, every picture still does
+  const told = threatUnnamed(["The Keeper"]);
+  assert.ok(told.includes('No CAPTION ever says "The Keeper"') && told.includes('Every VISUAL still calls it "The Keeper", exactly'));
+  assert.equal(threatUnnamed([]), "");
+  // which: every chosen threat — but not one the member's own idea calls by that name
+  assert.deepEqual(threatsToUnname(["The Keeper"], "A man wakes in a guest room and counts the open doors."), ["The Keeper"]);
+  assert.deepEqual(threatsToUnname(["The Keeper"], "A man is hunted through a hotel by the Keeper."), []);
+  assert.deepEqual(threatsToUnname(["Howl", ""], null), ["Howl"]);
+  // by what its own description says it is
+  assert.equal(threatCalled("a tall hooded figure with long pale hands"), "the figure");
+  assert.equal(threatCalled("a pale woman in a soaked nightgown, her smile far too wide"), "the woman");
+  assert.equal(threatCalled("an upright grey werewolf in a torn shirt"), "the beast");
+  assert.equal(threatCalled(""), "the thing");
+  // out of what is said — the film that was wrong, word for word
+  assert.equal(unnameThreat("In the end he counted five open doors before The Keeper ever moved.", "The Keeper", "the figure"), "In the end he counted five open doors before the figure ever moved.");
+  assert.equal(unnameThreat("The Keeper's hand closed on the rail. The Keeper waited.", "The Keeper", "the figure"), "The figure's hand closed on the rail. The figure waited.");
+  assert.equal(unnameThreat("He heard the keeper breathing.", "The Keeper", "the figure"), "He heard the figure breathing.");
+  assert.equal(unnameThreat("Then Howl was at the glass.", "Howl", "the beast"), "Then the beast was at the glass.");
+  // a word that only holds the name, a person's name and an empty caption are left alone
+  assert.equal(unnameThreat("The goalkeepers went home.", "The Keeper", "the figure"), "The goalkeepers went home.");
+  assert.equal(unnameThreat("OMAR sat up.", "The Keeper", "the figure"), "OMAR sat up.");
+  assert.equal(unnameThreat("", "The Keeper", "the figure"), "");
+  // wired: told stories only; the VISUALs keep the name; a creature telling its own story is not unnamed
+  const eng = read("app", "lib", "film-engine.server.ts").replace(/\r\n/g, "\n");
+  assert.ok(eng.includes("const toldUnnamed = narrated ? threatsToUnname(threatNames, topic).filter((n) => !teller || n.trim().toLowerCase() !== String(teller).trim().toLowerCase()) : [];"));
+  assert.ok(eng.includes("(toldUnnamed.length ? `${threatUnnamed(toldUnnamed)}\\n` : \"\") +"));
+  assert.ok(eng.includes("list = list.map((s) => (s.caption ? { ...s, caption: unnameThreat(s.caption, n, as) } : s));"));
 });
