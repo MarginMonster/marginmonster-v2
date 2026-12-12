@@ -496,7 +496,8 @@ test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm tw
   assert.ok(withCams.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Formats you can only make here.</p></header>'));
   assert.ok(withCams.includes('<h3 class="hv-more-gname">Found footage</h3>') && withCams.includes('<h3 class="hv-more-gname">Only here</h3>'));
   assert.ok(withCams.includes('<a data-more="phone" class="hv-tile" href="/web/found-footage?camera=phone">') && withCams.includes('href="/web/found-footage?camera=camcorder"') && withCams.includes('href="/web/found-footage?camera=house"'));
-  assert.equal(count(withCams, 'class="hv-tile is-soon"'), 2, "POV and exorcism wait (VHS and the doorbell are built)");
+  assert.equal(count(withCams, 'class="hv-tile is-soon"'), 1, "only the exorcism waits (VHS, the doorbell and the POV are built)");
+  assert.ok(withCams.includes('href="/web/found-footage?camera=pov"'));
   assert.ok(withCams.includes('href="/web/found-footage?camera=doorbell"'));
   assert.ok(v2css.includes(".fh.is-v2 .hv-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;"));
   // A CATEGORY TAKEN: back to Make a film, its idea in the box, its telling picked, the box scrolled to and lightly marked

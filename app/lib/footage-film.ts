@@ -62,6 +62,7 @@ import {
   type FootageForm, type Take, type TakeIdea, type TakeMood,
 } from "./take.ts";
 import type { FootageSeries } from "./film-series.ts";
+import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
 
 /* ---- WHAT THE MEMBER SEES AND EDITS ---- */
 
@@ -105,7 +106,11 @@ export type FootageOutline = {
   /** who or what it is about, said ONCE: its look, what it wears, what is wrong with it ("" if nothing recurs) */
   thing: string;
   moments: FootageMoment[];
+  /** HORROR POV only (Phase C): the place picked and the scary meter — told to every writer of it (horror-pov.ts) */
+  pov?: HorrorPov;
 };
+/** A POV film's own lines for its writers — none for any other camera. */
+const povOf = (o: Pick<FootageOutline, "camera" | "pov">): string[] => (o.camera === "pov" && o.pov ? povLines(o.pov) : []);
 
 const words = (s: unknown, max: number): string => String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/["“”]/g, "'").replace(/\s+/g, " ").trim().slice(0, max).trim();
 /** PROSE cut to `max` — the place, the thing — at the last full sentence that fits (when that keeps half of it or
@@ -188,13 +193,13 @@ function momentsOf(list: unknown, camera: CameraLook, most: number): FootageMome
 
 /** THE WRITER'S OUTLINE, checked — or null (the caller asks once more, then films ONE take of the idea rather than
  *  half a film). A film needs a place and two moments; more than were asked for are left off. */
-export function parseFootageOutline(raw: unknown, camera: CameraLook, aspect: "9:16" | "16:9", count: number, porch = false): FootageOutline | null {
+export function parseFootageOutline(raw: unknown, camera: CameraLook, aspect: "9:16" | "16:9", count: number, porch = false, pov?: HorrorPov): FootageOutline | null {
   const o = readAnswer(raw);
   if (!o) return null;
   const place = prose(o.place, FOOTAGE_LIMITS.place);
   const moments = momentsOf(o.moments, camera, momentCount(count)).map((m) => (porch && camera === "house" ? { ...m, room: PORCH.key } : m));
   if (place.length < 12 || moments.length < 2) return null;
-  return { v: 1, title: words(o.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, aspect), kind: kindOf(o.kind), place, thing: thingWords(o.thing), moments };
+  return { v: 1, title: words(o.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, aspect), kind: kindOf(o.kind), place, thing: thingWords(o.thing), moments, ...(camera === "pov" && pov ? { pov } : {}) };
 }
 
 /** WHAT THE PAGE POSTS BACK — the outline the member approved, as text or as an object: validated, clamped, NEVER
@@ -208,7 +213,7 @@ export function cleanFootageOutline(o: unknown): FootageOutline | null {
   if (!camera) return null;
   const moments = momentsOf(r.moments, camera, FOOTAGE_MAX_MOMENTS);
   if (!moments.length) return null;
-  return { v: 1, title: words(r.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, r.aspect), kind: kindOf(r.kind), place: prose(r.place, FOOTAGE_LIMITS.place), thing: thingWords(r.thing), moments };
+  return { v: 1, title: words(r.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, r.aspect), kind: kindOf(r.kind), place: prose(r.place, FOOTAGE_LIMITS.place), thing: thingWords(r.thing), moments, ...(camera === "pov" && cleanPov(r.pov) ? { pov: cleanPov(r.pov) } : {}) };
 }
 
 /** ONE MOMENT the writer wrote again ("another take on this moment"), checked — or null. What it does not say stays
@@ -245,6 +250,7 @@ const CAMERA_WORDS: Record<CameraLook, string> = {
   phone: "a phone held in somebody's hand (a tall, vertical picture)",
   camcorder: "a small home camcorder held in somebody's hand",
   vhs: "an old VHS camcorder held in somebody's hand — the tape it recorded, found years later",
+  pov: "the eyes of the one walking — a point of view, the picture moving with every step and every turn of the head (a tall, vertical picture)",
   bare: "a camera held in somebody's hand",
   bodycam: "a body camera worn on the chest of somebody on duty, a flashlight beside it",
   house: "the security cameras fixed high in the corners of ONE house's rooms: nobody holds them, they never move, and every moment is at night",
@@ -280,7 +286,7 @@ export const FOOTAGE_BUILD = "HOW IT BUILDS — every moment is worse (or bigger
  *  idea. `from`: the ready-made take their words started from (a handheld or body-cam scare, or a house scare). The
  *  answer is JSON — { title, kind, place, thing, moments: [{ when, line, seconds, room? }] } — read by
  *  parseFootageOutline. */
-export function footageOutlineBrief(idea: string, camera: CameraLook, count: number, from?: TakeIdea | HouseScare, night?: FootageSeries | null, porch = false): string {
+export function footageOutlineBrief(idea: string, camera: CameraLook, count: number, from?: TakeIdea | HouseScare, night?: FootageSeries | null, porch = false, pov?: HorrorPov): string {
   const n = Math.max(2, momentCount(count));
   const house = camera === "house";
   // (the doorbell's film: the porch's own words wherever a house's cameras would be described)
@@ -311,6 +317,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       ? bell.outline
       : house
       ? `NOBODY IS FILMING: these are a house's own cameras, one in each room, and every moment is at night. Each moment names the room its camera is in — one of:\n${ROOMS_LIST}\nIn a moment the thing comes in through one of THAT room's own doors and is seen the whole way — or, in an early moment, nothing comes in at all and ONE thing in the room changes with nobody there to do it (${HOUSE_TRACE_EXAMPLES}) — never a light: the light in a house camera's picture never changes.`
+      : camera === "pov" && pov ? povLines(pov).join("\n")
       : "THE ONE FILMING is never in the picture: they hold the camera, and it sees what they look at. A scare is at night, or somewhere dark.",
     "No blood, no gore, no wounds; nobody is hurt; everyone is fully clothed.",
     ...(camera === "bodycam" ? [WORN_BOUNDS] : []),
@@ -445,6 +452,7 @@ export function footageMomentBrief(o: FootageOutline, index: number, note?: stri
     `THE FILM: "${o.title}" — ${kindLine(o)}.`,
     `THE PLACE: ${o.place || "(not said)"}`,
     `THE THING: ${o.thing || "nothing recurs"}`,
+    ...povOf(o),
     `THE MOMENTS:\n${sheet(o, i)}`,
     `Write ANOTHER take on moment ${i + 1}: something DIFFERENT that the camera catches at this point of the film — the same place, the same thing, the same step of the build — not a rewording of what is there. ${step}`,
     ...(asked ? [`THE MEMBER ASKS: ${asked}`] : []),
@@ -485,6 +493,7 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
       ? `THE HOUSE: ${o.place || "an ordinary house"}\nTHE ROOMS its cameras are in — each exactly as its camera has it; a door or doorway named in a moment must be one of that room's own:\n${rooms.map((r) => `${r.name}: ${r.empty}`).join("\n")}`
       : `THE PLACE — the same in every moment. It is drawn from these words, so never describe it differently: ${o.place || "(not said: keep it the same from moment to moment)"}`,
     `THE THING — the same one in every moment it is in. Its look is drawn from these words; never describe it differently and never add to it: ${o.thing || "nothing recurs — each moment is about what its own line says"}`,
+    ...povOf(o),
     `THE MOMENTS:\n${sheet(o)}`,
     // (the outline IS the idea by now: its last line is how the film ends)
     `${FOOTAGE_BUILD} Here THE IDEA is the outline itself: the last moment ends the way its own line says. Keep the first moment as small as its line makes it, and never bring the thing closer than a moment's line does.`,
@@ -1044,7 +1053,9 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
     //  moments can be filmed on a camcorder; a house's rooms cannot be walked through with a phone)
     const camera = (night ? night.last.camera : cameraLookOf(f.camera)) || outline.camera;
     if (familyOf(camera) !== familyOf(outline.camera)) return refuse(FOOTAGE_OUTLINE_OTHER_CAMERA);
-    const film: FootageOutline = { ...outline, camera, aspect: shapeFor(camera, f.aspect ?? outline.aspect) };
+    const pov = camera === "pov" ? cleanPov({ place: f.place, scary: f.scary }) || outline.pov : undefined;
+    const { pov: _was, ...rest } = outline;
+    const film: FootageOutline = { ...rest, camera, aspect: shapeFor(camera, f.aspect ?? outline.aspect), ...(pov ? { pov } : {}) };
     const card = night ? undefined : footageScare(f.scare);
     if (film.moments.length < 2 && !night) {
       // ONE MOMENT IS ONE TAKE: its line (with the thing and the place it was written for) is the take's own idea
@@ -1103,7 +1114,7 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
  *  it is), so the outline a member reads is the film that one press would have made: a card left as it was is its
  *  own words and where the film starts; words of their own are the idea, written from the card they started on.
  *  `count`: the moments asked for (three when the page does not say; a film is never fewer than two). */
-export function footageOutlineAsk(f: FootageFilmForm, t: (s: string) => string = (s) => s, night?: FootageSeries | null): { ok: true; idea: string; from?: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; night?: FootageSeries; porch?: true } | { ok: false; error: string } {
+export function footageOutlineAsk(f: FootageFilmForm, t: (s: string) => string = (s) => s, night?: FootageSeries | null): { ok: true; idea: string; from?: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; night?: FootageSeries; porch?: true; pov?: HorrorPov } | { ok: false; error: string } {
   // A NEXT NIGHT (S10c): on the series' own camera, from no card — and the box may be EMPTY: the footage so far is the
   // idea (the owner's "pick up where left off"). Words of their own say what happens on this night.
   if (night) {
@@ -1117,7 +1128,8 @@ export function footageOutlineAsk(f: FootageFilmForm, t: (s: string) => string =
   const card = p.takeIdea ? footageScare(p.takeIdea) : undefined;
   const from = card?.key || p.takeFrom;
   const porch = p.takeCamera === "house" && houseRoom(f.room)?.key === PORCH.key;
-  return { ok: true, idea: card ? card.premise : String(p.takeOwn || ""), ...(from ? { from } : {}), camera: p.takeCamera, aspect: p.takeAspect, count: Math.max(2, momentCount(f.moments == null || String(f.moments).trim() === "" ? 3 : f.moments)), ...(porch ? { porch: true as const } : {}) };
+  const pov = p.takeCamera === "pov" ? cleanPov({ place: f.place, scary: f.scary }) : undefined;
+  return { ok: true, idea: card ? card.premise : String(p.takeOwn || ""), ...(from ? { from } : {}), camera: p.takeCamera, aspect: p.takeAspect, count: Math.max(2, momentCount(f.moments == null || String(f.moments).trim() === "" ? 3 : f.moments)), ...(porch ? { porch: true as const } : {}), ...(pov ? { pov } : {}) };
 }
 
 /** The card a film's idea started from, for this camera — a handheld or body-cam scare, or a house scare (its key is

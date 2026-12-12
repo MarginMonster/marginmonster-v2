@@ -19,7 +19,7 @@ const MONO = "C:/fonts/JetBrainsMono-Regular.ttf";
 const count = (s: string, sub: string) => s.split(sub).length - 1;
 
 test("five cameras, and which one is the maker's pick", () => {
-  assert.deepEqual(CAMERA_LOOKS.map((l) => l.key), ["phone", "camcorder", "bare", "house", "bodycam", "vhs"]);
+  assert.deepEqual(CAMERA_LOOKS.map((l) => l.key), ["phone", "camcorder", "bare", "house", "bodycam", "vhs", "pov"]);
   for (const l of CAMERA_LOOKS) assert.ok(l.name && l.line.length <= 60, l.key);
   assert.equal(cameraLookOf("phone"), "phone");
   assert.equal(cameraLookOf(" Camcorder "), "camcorder");
@@ -227,4 +227,11 @@ test("THE DOORBELL'S DRESS (Phase B): the house camera's clock and steps, throug
   assert.ok(!h.filter.includes("lenscorrection") && !h.filter.includes("Motion detected") && !h.filter.includes("vignette"));
   // the doorbell is a place's camera, not one the maker lists as its own
   assert.ok(!CAMERA_LOOKS.some((c) => (c.key as string) === "doorbell") && cameraLookOf("doorbell") === null);
+});
+
+test("HORROR POV'S DRESS (Phase C): the body cam's walk with none of its marks — no clock, no unit, no device", () => {
+  const d = dressFilter({ look: "pov", w: 720, h: 1280, font: "/f/Poppins-Bold.ttf" });
+  assert.ok(d.filter.startsWith("[0:v]scale=") && d.filter.includes("rotate=a=") && d.filter.includes("vignette=PI/4.6") && d.filter.endsWith("format=yuv420p[v]"));
+  assert.ok(!d.filter.includes("drawtext") && d.audio === null && !d.chrome);
+  assert.equal(cameraLookOf(" POV "), "pov");
 });

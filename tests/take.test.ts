@@ -421,7 +421,7 @@ test("NO VOICE WITHOUT A MOUTH IN VIEW: the walk-up is silent, every quoted line
 test("THE BUILDER'S RULES: what can film what, the shape that follows the camera, and the job a form asks for", async () => {
   const { FOOTAGE_SCARES, OWN_SCARE, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor } = await import("../app/lib/take.ts");
   // every ready-made scare, with the cameras that can film it and its card's picture
-  assert.deepEqual(FOOTAGE_SCARES.map((s) => [s.key, s.cams.join("/")]), [["smile", "phone/camcorder/bare/vhs"], ["stairs", "phone/camcorder/bare/vhs"], ["bed", "phone/camcorder/bare/vhs"], ["welfare", "bodycam"], ["traffic", "bodycam"], ["overbed", "house"], ["lookup", "house"]]);
+  assert.deepEqual(FOOTAGE_SCARES.map((s) => [s.key, s.cams.join("/")]), [["smile", "phone/camcorder/bare/vhs/pov"], ["stairs", "phone/camcorder/bare/vhs/pov"], ["bed", "phone/camcorder/bare/vhs/pov"], ["welfare", "bodycam"], ["traffic", "bodycam"], ["overbed", "house"], ["lookup", "house"]]);
   // ON THEIR SHELVES — the body cam has its own: a scare, and a police drama
   const { FOOTAGE_SHELVES, shelfScares } = await import("../app/lib/take.ts");
   assert.deepEqual(FOOTAGE_SHELVES.map((s) => [s.family, shelfScares(s.family).map((x) => x.key).join(",")]), [["hand", "smile,stairs,bed"], ["worn", "welfare,traffic"], ["fixed", "overbed,lookup"]]);

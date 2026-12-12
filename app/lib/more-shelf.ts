@@ -109,7 +109,7 @@ export const MORE_HORROR: MoreShelf = {
     { key: "doorbell", group: "footage", name: "Doorbell camera", line: "Porch camera at night, and a knock", go: { kind: "format", format: "doorbell", href: "/web/found-footage?camera=doorbell" } },
     // (its picture: a real take dressed in the tape's own look, by local ffmpeg — camera-dress.ts → "vhs")
     { key: "vhs", group: "only", name: "Creepy VHS", line: "A tape someone shouldn't have", still: `${L}ff-cam-vhs.jpg`, clip: `${L}ff-cam-vhs.mp4`, go: { kind: "format", format: "vhs", href: "/web/found-footage?camera=vhs" } },
-    { key: "pov", group: "only", name: "Horror POV", line: "Walk through it. You set how scary", soon: true, go: { kind: "format", format: "pov" } },
+    { key: "pov", group: "only", name: "Horror POV", line: "Walk through it. You set how scary", still: `${L}ff-cam-pov.jpg`, clip: `${L}ff-cam-pov.mp4`, go: { kind: "format", format: "pov", href: "/web/found-footage?camera=pov" } },
     { key: "exorcism", group: "only", name: "Exorcism", line: "A cinematic rite. 18+", soon: true, adult: true, go: { kind: "format", format: "exorcism" } },
   ],
   steps: {
