@@ -126,7 +126,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const said = (e: unknown) => {
       const m = e instanceof Error ? e.message : "";
       console.error(`[found-footage] the writer (${intent}) did not answer: ${m.slice(0, 160)}`);
-      return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY);
+      const why = String((e as { why?: unknown } | null)?.why || "").slice(0, 220);
+      return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : "");
     };
     if (intent === "outline") {
       const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());

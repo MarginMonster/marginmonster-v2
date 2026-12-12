@@ -88,15 +88,19 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
   // (the doorbell's film is the porch's: footage-film.ts → porchFilm)
   const porch = o.camera === "house" && !!o.porch;
   const brief = footageOutlineBrief(night && idea.length < 8 ? "" : idea, o.camera, n, card, night, porch);
+  // (WHY it failed rides on the error — the maker is the owner's own page while it is being built, and "didn't answer"
+  //  three times running told him nothing: 2026-12-12)
+  let why = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const outline = parseFootageOutline(await anthropicText(brief, { model: WRITER, maxTokens: 700 + 240 * n, jsonSchema: footageOutlineSchema(n, o.camera === "house", porch) }), o.camera, shapeFor(o.camera, o.aspect), n, porch);
       // (…and held to its series: the title, the kind, the place and the thing word for word, the cards going on)
       if (outline) return night ? onNight(outline, night) : outline;
+      why = "the answer came back half written";
       console.error(`[footage-film] the outline came back half written (attempt ${attempt + 1})`);
-    } catch (e) { console.error(`[footage-film] the outline's writer did not answer (attempt ${attempt + 1}): ${short(e)}`); }
+    } catch (e) { why = short(e); console.error(`[footage-film] the outline's writer did not answer (attempt ${attempt + 1}): ${short(e)}`); }
   }
-  throw new Error(FOOTAGE_WRITER_BUSY);
+  throw Object.assign(new Error(FOOTAGE_WRITER_BUSY), { why });
 }
 
 /** THE NEXT NIGHT OF A PIECE (S10c) — for the builder's ?next=<id> and its every post, read here from the piece's OWN

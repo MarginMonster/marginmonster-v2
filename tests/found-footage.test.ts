@@ -282,7 +282,7 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
   // (…and, on a next night, "another take" is told the night too — read off the piece, as the outline's writer is: S10c review)
   assert.ok(action.includes('moment: await writer.rewriteFootageMoment({ outline, index, note: String(form.get("note") || "").slice(0, 300), night: await nightOf() })'));
   // the writer's refusals reach the member only as words the page can show; anything else it throws is "try again"
-  assert.ok(action.includes("return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY);"));
+  assert.ok(action.includes("return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : \"\");"));
   // "film": the reel the member approved, cleaned again on the server (footageFilmJob) — then queued like one take
   assert.ok(action.includes('const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), room: form.get("room"), outline: form.get("outline") }, (s) => tr(lang, s), await nightOf());'));
   assert.ok(action.includes("return roll(film);") && action.includes("return roll(job);"));

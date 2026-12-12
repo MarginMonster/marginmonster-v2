@@ -1135,7 +1135,9 @@ test("A JOB IS NEVER LOST: no outline, or fewer than two moments directed → ON
   // the page's two free calls ask the writer twice, and say why in words the page can show
   assert.equal(count(srv, "for (let attempt = 0; attempt < 2; attempt++) {"), 2);
   assert.ok(srv.includes('export const FOOTAGE_WRITER_BUSY = "The writer didn\'t answer — try again in a moment.";') && srv.includes('export const FOOTAGE_NEEDS_IDEA = "Say what happens, in a few words.";'));
-  assert.equal(count(srv, "throw new Error(FOOTAGE_WRITER_BUSY);"), 2);
+  assert.equal(count(srv, "throw new Error(FOOTAGE_WRITER_BUSY);"), 1);
+  // (the outline's failure carries WHY, for the page to say: 2026-12-12)
+  assert.equal(count(srv, "throw Object.assign(new Error(FOOTAGE_WRITER_BUSY), { why });"), 1);
   assert.ok(srv.includes("const outline = cleanFootageOutline(o.outline);\n  const i = Math.floor(Number(o.index));"), "an outline the page sends for a rewrite is cleaned like any other");
   // the writers are the films' own model, held to the shapes
   assert.ok(srv.includes('const WRITER = "claude-sonnet-5";') && srv.includes("jsonSchema: footageOutlineSchema(n, o.camera === \"house\", porch)") && srv.includes("jsonSchema: footageDirectionSchema(outline.camera)") && srv.includes('jsonSchema: footageMomentSchema(outline.camera === "house", porchFilm(outline))'));
