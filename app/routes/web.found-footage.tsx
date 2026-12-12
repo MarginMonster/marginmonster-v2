@@ -48,12 +48,12 @@ import { readUiLang, tr } from "../lib/ui-i18n";
 import { useT } from "../lib/ui-lang";
 import { Ico } from "../lib/icons";
 import { CAMERA_LOOKS, cameraLookOf, type CameraLook, type HouseClock } from "../lib/camera-dress";
-import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, houseScare } from "../lib/house-cam";
+import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, houseScare } from "../lib/house-cam";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
   FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_UNREADABLE, camStamp, cardWords, cleanFootageOutline, footageClocks, footageFilmEta, footageFilmJob, footageOutlineAsk,
-  footageSeconds, momentCount, momentSeconds, type FootageMoment, type FootageOutline,
+  footageSeconds, momentCount, momentSeconds, porchFilm, type FootageMoment, type FootageOutline,
 } from "../lib/footage-film";
 import { nightBanner, type NightBanner } from "../lib/film-series";
 import { themeOf } from "../lib/theme";
@@ -208,9 +208,25 @@ function Switch({ on, onChange, label, sub }: { on: boolean; onChange: (v: boole
 type T = (source: string, params?: Record<string, string | number>) => string;
 
 /** The cameras, in the order the owner named them (2026-11-25: "House cam, Body cam, phone or cam recording"). */
-const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "bare"];
+const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "vhs", "bare"];
 const CAMERAS = CAM_ORDER.map((k) => CAMERA_LOOKS.find((c) => c.key === k)).filter((c): c is (typeof CAMERA_LOOKS)[number] => !!c);
 const camLook = (k: CameraLook) => CAMERA_LOOKS.find((c) => c.key === k) || CAMERA_LOOKS[0];
+/** THE DOORBELL (Phase B, 2026-12-12): not a camera of its own — the house camera on the PORCH (house-cam.ts → PORCH),
+ *  a place with its own camera's words. Its card sits beside the house camera's; picked, the camera is "house" and
+ *  every moment is on the porch. */
+const DOORBELL = { name: "Doorbell camera", line: "By the front door: a fisheye, at night, all motion." } as const;
+
+/** The doorbell card's screen: no clip yet (nothing of the porch has been filmed for free) — its lens and its two
+ *  marks, still. */
+function DoorScreen() {
+  return (
+    <span className="ff-door-screen" aria-hidden="true">
+      <i className="ff-door-lens" />
+      <b className="ff-door-chip">Motion detected</b>
+      <b className="ff-door-name">{PORCH.camera.camName}</b>
+    </span>
+  );
+}
 
 /** A film's length as people read it on a player: 0:58, 1:42. */
 const clockOf = (sec: number): string => { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -342,6 +358,7 @@ function Viewfinder({ camera, tall, clock, seconds, cam, osd, children }: { came
           <b className="br ff-vf-date">{stamp.date}<br />{stamp.time}</b>
         </>}
         {camera === "phone" && <><b className="tc ff-vf-timer">{hms(s)}</b><i className="ff-vf-stop" /></>}
+        {camera === "vhs" && <><i className="ff-vf-track" /><b className="tl">PLAY</b><b className="bl">SP {hms(s)}</b></>}
       </span>
       {osd ? <span className="ff-vf-osd" aria-hidden="true">{osd}</span> : null}
       {children}
@@ -363,7 +380,7 @@ export default function FoundFootage() {
   const [pick, setPick] = useState<FootagePick>(() => {
     let p: FootagePick = { scare: OWN_SCARE, camera: "phone" };
     if (d.next) return { ...p, camera: d.next.camera };
-    const cam = cameraLookOf(params.get("camera"));
+    const cam = params.get("camera") === "doorbell" ? "house" : cameraLookOf(params.get("camera"));
     if (cam) p = pickCamera(p, cam);
     const asked = (params.get("scare") || "").trim().toLowerCase();
     if (asked) p = pickScare(p, asked, cam && familyOf(cam) === "hand" ? cam : "phone");
@@ -391,7 +408,9 @@ export default function FoundFootage() {
   const [lapse, setLapse] = useState<boolean | null>(null);
   const [ir, setIr] = useState(true);
   // (the room a take of their own words is in — a house card tapped starts it in that card's room)
-  const [room, setRoom] = useState<string>(() => houseScare(pick.scare)?.room || d.kept[0] || "living");
+  const [room, setRoom] = useState<string>(() => houseScare(pick.scare)?.room || d.kept.find((k) => k !== PORCH.key) || "living");
+  // THE DOORBELL: the house camera, on the porch (a link: ?camera=doorbell)
+  const [door, setDoor] = useState(() => !d.next && params.get("camera") === "doorbell");
   // THE CUT: how many moments — a film of three unless they say (one is today's single take)
   const [count, setCount] = useState(3);
   const film = count > 1;
@@ -405,14 +424,16 @@ export default function FoundFootage() {
   // the writer writes it: their own words, with no card or from one
   const written = !scare || edited;
   const house = pick.camera === "house";
+  const doorOn = door && house;
   const houseCard = house && scare ? houseScare(scare.key) : undefined;
   // (a ready-made house scare, as it is: its own room)
   const hs = edited ? undefined : houseCard;
   const lapseOn = lapse ?? (film ? false : !!houseCard?.lapseOn);
-  const roomKey = hs ? hs.room : room;
-  // (the room is picked here for ONE take of their own words; a film's moments each have theirs, on the reel)
-  const roomPick = written && !film;
-  const camName = camLook(pick.camera).name;
+  const roomKey = doorOn ? PORCH.key : hs ? hs.room : room;
+  // (the room is picked here for ONE take of their own words; a film's moments each have theirs, on the reel — and
+  //  the doorbell's are all the porch)
+  const roomPick = written && !film && !doorOn;
+  const camName = doorOn ? DOORBELL.name : camLook(pick.camera).name;
   const aspect = shapeFor(pick.camera, wide);
   const camOfRoom = (key: string) => { const i = d.kept.indexOf(key); return `CAM ${(i >= 0 ? i : d.kept.length) + 1}`; };
 
@@ -456,13 +477,22 @@ export default function FoundFootage() {
       setPick((p) => pickScare(p, key, lastHand));
       setOwn(t(s.premise));
       setLapse(null);
+      setDoor(false);
       const h = houseScare(key);
       if (h) setRoom(h.room);
     }
     showBox();
   };
   const undo = () => { if (scare) setOwn(t(scare.premise)); };
+  // the doorbell: the house camera on the porch, their words as they are (no ready-made porch card yet)
+  const chooseDoor = () => {
+    setLapse(null);
+    setDoor(true);
+    setPick({ scare: OWN_SCARE, camera: "house" });
+    if (scare && !edited) setOwn(t(scare.premise));
+  };
   const chooseCamera = (cam: CameraLook) => {
+    setDoor(false);
     if (familyOf(cam) === "hand") setLastHand(cam);
     setLapse(null);
     // THEIR WORDS ARE NEVER THROWN AWAY: a card being changed that this camera cannot film becomes their own idea
@@ -488,7 +518,7 @@ export default function FoundFootage() {
   const [reelFrom, setReelFrom] = useState("");
   const sentIdea = useRef("");
   // a camera carried another way (the house's rooms cannot be walked through with a phone): written again, or not at all
-  const otherCam = !!reel && familyOf(reel.camera) !== familyOf(pick.camera);
+  const otherCam = !!reel && (familyOf(reel.camera) !== familyOf(pick.camera) || (house && porchFilm(reel) !== doorOn));
   const ideaMoved = !!reel && !otherCam && reelFrom !== ideaSig;
   const countMoved = !!reel && !otherCam && film && count !== reel.moments.length;
   // THE LAST TAP WINS: a phone's moments can be filmed on a camcorder — the frames turn into that camera's at once
@@ -568,7 +598,7 @@ export default function FoundFootage() {
   const addMoment = () => {
     if (!shown || !reel || reel.moments.length >= FOOTAGE_MAX_MOMENTS || retaking) return;
     const at = Math.max(0, reel.moments.length - 1);
-    const m: ReelMoment = { key: newKey(), when: "", line: "", seconds: momentSeconds(shown.camera, undefined), ...(shown.camera === "house" ? { room: reel.moments[at]?.room || "living" } : {}) };
+    const m: ReelMoment = { key: newKey(), when: "", line: "", seconds: momentSeconds(shown.camera, undefined), ...(shown.camera === "house" ? { room: doorOn ? PORCH.key : reel.moments[at]?.room || "living" } : {}) };
     const next = { ...reel, moments: [...reel.moments.slice(0, at), m, ...reel.moments.slice(at)] };
     setReel(next);
     setCount(next.moments.length);
@@ -672,6 +702,7 @@ export default function FoundFootage() {
       {own.trim() ? <input type="hidden" name="own" value={own} /> : null}
       {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
       {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
+      {doorOn && <input type="hidden" name="room" value={PORCH.key} />}
       <input type="hidden" name="moments" value={count} />
       {/* (a next night: only the piece's id — the server reads the series off that piece itself) */}
       {next ? <input type="hidden" name="next" value={next.from} /> : null}
@@ -778,15 +809,15 @@ export default function FoundFootage() {
         <button type="button" style={{ order: 1 }} className={`ff-step ff-step-cam${open === "camera" ? " on" : ""}${next ? " is-held" : ""}`} aria-expanded={open === "camera"} aria-controls="ff-p-cam" aria-disabled={next ? true : undefined} onClick={() => { if (!next) tap("camera"); }}>
           <span className="ff-step-n" aria-hidden="true">2</span>
           {/* (a new camera is a new screen: a loop keeps the clip it first fetched) */}
-          <span className="ff-step-screen"><CamScreen key={pick.camera} cam={pick.camera} /></span>
-          <span className="ff-step-ttl"><span className="ff-step-kick">{t("The camera")}{next ? <> <Ico n="lock" size={11} /></> : null}</span><b>{t(camName)}</b><span className="ff-step-val">{next ? t("The same camera, every night") : t(camLook(pick.camera).line)}</span></span>
+          <span className="ff-step-screen">{doorOn ? <DoorScreen /> : <CamScreen key={pick.camera} cam={pick.camera} />}</span>
+          <span className="ff-step-ttl"><span className="ff-step-kick">{t("The camera")}{next ? <> <Ico n="lock" size={11} /></> : null}</span><b>{t(camName)}</b><span className="ff-step-val">{next ? t("The same camera, every night") : t(doorOn ? DOORBELL.line : camLook(pick.camera).line)}</span></span>
         </button>
         {open === "camera" && (
           <div className="ff-panel" id="ff-p-cam" style={{ order: 2 }}>
             <div className="ff-row" role="radiogroup" aria-label={t("The camera")}>
               {CAMERAS.map((c) => {
-                const on = pick.camera === c.key;
-                return (
+                const on = pick.camera === c.key && !doorOn;
+                const card = (
                   <button type="button" role="radio" aria-checked={on} key={c.key} className={`ff-cam${on ? " on" : ""}`} onClick={() => chooseCamera(c.key)}>
                     <span className="ff-screen">
                       <CamScreen cam={c.key} />
@@ -796,6 +827,17 @@ export default function FoundFootage() {
                     <span className="ff-line">{t(c.line)}</span>
                   </button>
                 );
+                // (the doorbell, beside the house camera it is)
+                return c.key !== "house" ? card : [card, (
+                  <button type="button" role="radio" aria-checked={doorOn} key="doorbell" className={`ff-cam ff-cam-door${doorOn ? " on" : ""}`} onClick={chooseDoor}>
+                    <span className="ff-screen">
+                      <DoorScreen />
+                      {doorOn && <span className="ff-check" aria-hidden="true"><Ico n="check" size={13} /></span>}
+                    </span>
+                    <b className="ff-cam-name">{t(DOORBELL.name)}</b>
+                    <span className="ff-line">{t(DOORBELL.line)}</span>
+                  </button>
+                )];
               })}
             </div>
           </div>
@@ -845,7 +887,9 @@ export default function FoundFootage() {
                   </div>
                 ) : null}
                 <p className="ff-house-note">
-                  <Ico n="eye" size={13} /> {film
+                  <Ico n="eye" size={13} /> {doorOn
+                    ? t("Every moment is on your front porch, as its doorbell sees it — drawn once and kept.")
+                    : film
                     ? t("Every moment is in a room of your house — the writer picks it and you can change it on the reel. A room is drawn once and kept.")
                     : d.kept.includes(roomKey)
                     ? t("Your house's {room}, as its camera saw it before — {cam}.", { room: t(HOUSE_ROOMS.find((r) => r.key === roomKey)?.name || ""), cam: camOfRoom(roomKey) })
@@ -936,7 +980,7 @@ export default function FoundFootage() {
                       onBlur={(e) => change(m.key, { when: cardWords(e.target.value) || `NIGHT ${n}` })} />
                   </label>
                   {/* ITS FRAME — the line set in it like a caption on evidence: tap it to rewrite it */}
-                  <Viewfinder camera={shown.camera} tall={tall} clock={clock} seconds={m.seconds} cam={shown.camera === "house" ? `CAM ${houseCams.indexOf(m.room || "living") + 1}` : undefined} osd={mine ? "◀◀ REWIND" : undefined}>
+                  <Viewfinder camera={shown.camera} tall={tall} clock={clock} seconds={m.seconds} cam={shown.camera === "house" ? (m.room === PORCH.key ? PORCH.camera.camName : `CAM ${houseCams.indexOf(m.room || "living") + 1}`) : undefined} osd={mine ? "◀◀ REWIND" : undefined}>
                     <GrowArea className="ff-vf-line" value={m.line} maxLength={FOOTAGE_LIMITS.line} disabled={mine} aria-label={t("What the camera catches in moment {n}", { n })}
                       placeholder={t("What the camera catches…")} onChange={(e) => change(m.key, { line: e.target.value.replace(/[\r\n]+/g, " ") })}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
@@ -950,7 +994,7 @@ export default function FoundFootage() {
                       <b>{t("{n} s", { n: m.seconds })}</b>
                       <button type="button" onClick={() => change(m.key, { seconds: Math.min(hiS, m.seconds + 1) })} disabled={m.seconds >= hiS || mine} aria-label={t("Longer")}>+</button>
                     </span>
-                    {shown.camera === "house" && (
+                    {shown.camera === "house" && m.room !== PORCH.key && (
                       <select className="ff-room-pick" value={m.room || "living"} disabled={mine} aria-label={t("Room of moment {n}", { n })} onChange={(e) => change(m.key, { room: e.target.value })}>
                         {HOUSE_ROOMS.map((r) => <option key={r.key} value={r.key}>{t(r.name)}</option>)}
                       </select>
@@ -1017,7 +1061,7 @@ export default function FoundFootage() {
         )}
         <div className="ff-eta"><span aria-hidden="true">⏱</span> {t("Est. render time")} <b>{t("~{lo}–{hi} min", { lo, hi })}</b> · {aspect}</div>
         {/* a reel that is no longer what the box and the cut say: say so — written again (it replaces the reel), or kept */}
-        {film && reel && otherCam && <p className="ff-stale" role="status">{t("These moments were written for the {camera} — write them again for this camera.", { camera: t(camLook(reel.camera).name) })}</p>}
+        {film && reel && otherCam && <p className="ff-stale" role="status">{t("These moments were written for the {camera} — write them again for this camera.", { camera: t(porchFilm(reel) ? DOORBELL.name : camLook(reel.camera).name) })}</p>}
         {film && shown && !otherCam && !rolling && (
           <div className={`ff-again${ideaMoved || countMoved ? " is-moved" : ""}`}>
             {(ideaMoved || countMoved) && (
@@ -1181,6 +1225,10 @@ const FF_STYLE = `
 .ff-chip em{font:700 10.5px/1 var(--ff-mono);font-style:normal;letter-spacing:.04em;color:var(--green,#0C7A46);background:var(--mint,#EAF6EF);border-radius:5px;padding:3px 5px;}
 .ff-chip.on{background:var(--green,#0C7A46);border-color:var(--green,#0C7A46);color:#fff;}
 .ff-chip.on em{background:rgba(255,255,255,.2);color:#fff;}
+.ff-door-screen{position:absolute;inset:0;display:block;background:radial-gradient(ellipse 70% 80% at 50% 58%,#3a3f3c 0%,#1a1d1b 46%,#060706 100%);}
+.ff-door-lens{position:absolute;left:50%;top:50%;width:86%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 0 1px rgba(237,233,221,.12),inset 0 0 26px 10px rgba(0,0,0,.65);}
+.ff-door-chip{position:absolute;top:7%;left:5%;padding:2px 6px;border-radius:4px;background:rgba(34,120,200,.82);color:#fff;font:700 9px/1.2 Inter,system-ui,sans-serif;letter-spacing:.02em;}
+.ff-door-name{position:absolute;left:5%;bottom:7%;color:#f2f2ee;font:700 9px/1 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-shadow:0 1px 2px #000;}
 .ff-house-note{display:flex;align-items:flex-start;gap:7px;margin:2px 2px 0;font-size:12px;line-height:1.42;color:var(--ink2,#4A554E);}
 .ff-house-note svg{flex:none;margin-top:2px;color:var(--green,#0C7A46);}
 .ff-shape{display:flex;flex-direction:column;}
@@ -1241,6 +1289,12 @@ const FF_STYLE = `
 .ff-vf.is-bodycam{padding-top:13%;}
 .ff-vf.is-camcorder{padding-top:10%;padding-bottom:14%;}
 .ff-vf.is-bare{padding:4%;}
+/* (a tape: 4:3 in the middle of the frame, black either side; one tracking line across it) */
+.ff-vf.is-vhs{padding:8% 16% 11%;}
+.is-vhs .ff-vf-screen{background:#000;}
+.is-vhs .ff-vf-pic{inset:0 12.5% !important;background:radial-gradient(90% 80% at 48% 52%,#4A3A33 0%,#1F1715 60%,#0B0807 100%);filter:saturate(1.25) contrast(1.1);}
+.ff-vf-track{position:absolute;left:12.5%;right:12.5%;top:58%;height:5px;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.28),rgba(255,255,255,0));pointer-events:none;}
+.is-vhs .ff-vf-hud .tl,.is-vhs .ff-vf-hud .bl{left:15.5%;}
 .ff-vf-screen{position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none;}
 .ff-vf-screen i{position:absolute;inset:0;display:block;}
 .is-house .ff-vf-pic{background:radial-gradient(70% 55% at 56% 62%,rgba(222,228,224,.3),rgba(222,228,224,0) 70%),radial-gradient(120% 100% at 50% 50%,#4A4F4C 0%,#262A28 50%,#0D0F0E 100%);}

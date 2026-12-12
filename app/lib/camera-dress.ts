@@ -26,7 +26,7 @@
  * Pure: no ffmpeg is run here (tests/camera-dress.test.ts reads the graphs; the looks themselves were
  * LOOKED at, frame by frame, on a real take — scratchpad t45/camera/). */
 
-export type CameraLook = "phone" | "camcorder" | "bare" | "house" | "bodycam";
+export type CameraLook = "phone" | "camcorder" | "bare" | "house" | "bodycam" | "vhs";
 
 export const CAMERA_LOOKS: ReadonlyArray<{ key: CameraLook; name: string; line: string }> = [
   { key: "phone", name: "Phone", line: "A phone's recording screen over a clear picture." },
@@ -34,11 +34,12 @@ export const CAMERA_LOOKS: ReadonlyArray<{ key: CameraLook; name: string; line: 
   { key: "bare", name: "No overlay", line: "Only a shaky hand and a little grain." },
   { key: "house", name: "House camera", line: "A camera high in the corner, its clock running." },
   { key: "bodycam", name: "Body cam", line: "Worn on a chest: it bobs with every step." },
+  { key: "vhs", name: "Creepy VHS", line: "An old tape: 4:3, colours bleeding, tracking lines." },
 ];
 
 export const cameraLookOf = (v: unknown): CameraLook | null => {
   const k = String(v ?? "").trim().toLowerCase();
-  return k === "phone" || k === "camcorder" || k === "bare" || k === "house" || k === "bodycam" ? k : null;
+  return k === "phone" || k === "camcorder" || k === "bare" || k === "house" || k === "bodycam" || k === "vhs" ? k : null;
 };
 
 /** What every body-cam piece says it is, in its corner (see the body cam in dressFilter). */
@@ -173,8 +174,11 @@ const ring = (d: number, t: number, rgb: [number, number, number]) =>
 const pill = (w: number, h: number, rad: number, rgb: [number, number, number], alpha = 255) =>
   `color=c=black@0:s=${w}x${h}:r=30,format=rgba,geq=r=${rgb[0]}:g=${rgb[1]}:b=${rgb[2]}:a='${alpha}*clip(${rad}-hypot(max(abs(X-${w / 2}+0.5)-${w / 2 - rad},0),max(abs(Y-${h / 2}+0.5)-${h / 2 - rad},0)),0,1)'`;
 
+/** What a take can be dressed as: a camera — or a place's own camera (house-cam.ts → PlaceCamera.look). */
+export type DressLook = CameraLook | "doorbell";
+
 export type DressOptions = {
-  look: CameraLook;
+  look: DressLook;
   w: number;
   h: number;
   /** a font file ffmpeg can open (the app's own bold face) */
@@ -256,7 +260,10 @@ export function dressFilter(o: DressOptions): Dress {
     return { filter: `[0:v]${look},format=yuv420p[v]`, audio: "highpass=f=220,lowpass=f=6000,acompressor=threshold=-22dB:ratio=4:attack=5:release=120" };
   }
 
-  if (o.look === "house") {
+  if (o.look === "house" || o.look === "doorbell") {
+    // (THE DOORBELL, Phase B 2026-12-12, is a house camera of the porch's own: the same clock and steps, through a
+    //  fisheye that bulges the middle, darker at its rim, and "Motion detected" for its first seconds)
+    const bell = o.look === "doorbell";
     // THE HOUSE CAMERA. Nobody holds it: no sway, no hand. It records at a camera's own low frame rate (the
     // motion steps a little), its picture is a little soft and noisy, and its clock is burned into the top-left
     // corner the way the owner's reference shows it — a blocky white face with a dark edge, the date, the
@@ -272,8 +279,11 @@ export function dressFilter(o: DressOptions): Dress {
     const time = [part(`mod(floor(${C}/3600),24)`), part(`mod(floor(${C}/60),60)`), part(`mod(floor(${C}),60)`)].join("\\:");
     const face = `fontfile='${mono}':fontcolor=white:borderw=${edge}:bordercolor=0x101010`;
     const stamp = `drawtext=${face}:fontsize=${fsz}:x=${m}:y=${r(m * 1.15)}:text='${clock.date.replace(/'/g, "").replace(/:/g, "\\:")} ${time}'`;
-    const name = o.camName ? `,drawtext=${face}:fontsize=${r(fsz * 0.78)}:x=${m}:y=h-th-${r(m * 1.15)}:expansion=none:text='${o.camName.replace(/['\\%:]/g, "").slice(0, 24)}'` : "";
+    const name = (o.camName ? `,drawtext=${face}:fontsize=${r(fsz * 0.78)}:x=${m}:y=h-th-${r(m * 1.15)}:expansion=none:text='${o.camName.replace(/['\\%:]/g, "").slice(0, 24)}'` : "")
+      + (bell ? `,drawtext=${face}:fontsize=${r(fsz * 0.78)}:x=w-tw-${m}:y=${r(m * 1.15)}:expansion=none:enable='lt(t,3)':text='Motion detected'` : "");
     const look = [
+      // (the doorbell's lens: the middle bulges toward it, and its rim falls dark)
+      ...(bell ? ["lenscorrection=k1=-0.22:k2=-0.04", "vignette=PI/4.2"] : []),
       // the camera's own picture: a little soft, a little noise that moves, its stepped frame rate
       `gblur=sigma=${(0.55 * Math.max(1, u)).toFixed(2)}`,
       ...(o.ir ? ["hue=s=0", "eq=contrast=1.08:brightness=0.02"] : ["eq=contrast=1.03:saturation=0.9"]),
@@ -327,6 +337,46 @@ export function dressFilter(o: DressOptions): Dress {
     return {
       filter: `[0:v]${hand},noise=alls=9:allf=t,eq=contrast=1.04:saturation=0.94,format=yuv420p[v]`,
       audio: null,
+    };
+  }
+
+  if (o.look === "vhs") {
+    // CREEPY VHS (the owner, 2026-12-12: "an off-putting tape … a tape someone shouldn't have"). A camcorder's take,
+    // played back years later off a worn tape: the picture cut to 4:3 in the middle of the frame (black either side),
+    // low resolution, the colour bleeding sideways out of everything, crushed and a little too warm, a tracking band
+    // rolling slowly down the picture and a thinner one now and then, PLAY in the corner for the first seconds and the
+    // tape's counter running under it. Held like a camcorder.
+    const hand = handheld(w, h, o.shake ?? 1.7);
+    const mono = filterPath(o.fontMono || o.font);
+    const cw = even(Math.min(w, (h * 4) / 3)), ch = even(Math.min(h, (cw * 3) / 4));
+    const lo = even(cw / 2.6);                                 // the tape's own resolution, before it is shown big
+    const fs4 = r(0.05 * ch), m = r(0.045 * ch), edge = Math.max(2, r(fs4 / 12));
+    const face = `fontfile='${mono}':fontcolor=white@0.92:shadowcolor=black@0.7:shadowx=${edge}:shadowy=${edge}`;
+    const look = [
+      hand,
+      // 4:3 out of the middle
+      `crop=${cw}:${ch}:(iw-${cw})/2:(ih-${ch})/2`,
+      // the tape's softness: down to its own few lines, back up
+      `scale=${lo}:-2:flags=area`, `scale=${cw}:${ch}:flags=bilinear`,
+      // the colour bleeds out sideways; crushed, warm, a little washed
+      `chromashift=cbh=${r(7 * u)}:crh=${-r(5 * u)}:cbv=${r(1 * u)}`,
+      "eq=contrast=1.12:saturation=1.18:gamma=0.92:brightness=-0.02",
+      "colorbalance=rs=0.05:bs=-0.04:rh=0.04",
+      "noise=alls=18:allf=t",
+      // THE TRACKING BAND: a pale smear rolling down the picture every few seconds, and a thin line chasing it
+      `drawbox=x=0:y='mod(t*${r(ch / 6)},${ch + 60})-30':w=iw:h=${Math.max(6, r(ch * 0.035))}:color=white@0.22:t=fill`,
+      `drawbox=x=0:y='mod(t*${r(ch / 6)}+${r(ch * 0.07)},${ch + 60})-30':w=iw:h=${Math.max(2, r(ch * 0.006))}:color=white@0.32:t=fill`,
+      "vignette=PI/4.2",
+      // the tape's marks: PLAY for the first four seconds; the counter always
+      `drawtext=${face}:fontsize=${fs4}:x=${m}:y=${m}:expansion=none:text='PLAY':enable='lt(t,4)'`,
+      `drawtext=${face}:fontsize=${r(fs4 * 0.9)}:x=${m}:y=h-th-${m}:text='SP %{pts\\:gmtime\\:0\\:%H\\\\\\:%M\\\\\\:%S}'`,
+      // black either side, back to the frame's own size
+      `pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`,
+    ].join(",");
+    return {
+      filter: `[0:v]${look},format=yuv420p[v]`,
+      // a worn tape's sound: no bass, no air, a little squeezed
+      audio: "highpass=f=150,lowpass=f=5200,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=160",
     };
   }
 

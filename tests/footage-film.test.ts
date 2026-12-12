@@ -1138,7 +1138,7 @@ test("A JOB IS NEVER LOST: no outline, or fewer than two moments directed → ON
   assert.equal(count(srv, "throw new Error(FOOTAGE_WRITER_BUSY);"), 2);
   assert.ok(srv.includes("const outline = cleanFootageOutline(o.outline);\n  const i = Math.floor(Number(o.index));"), "an outline the page sends for a rewrite is cleaned like any other");
   // the writers are the films' own model, held to the shapes
-  assert.ok(srv.includes('const WRITER = "claude-sonnet-5";') && srv.includes("jsonSchema: footageOutlineSchema(n, o.camera === \"house\")") && srv.includes("jsonSchema: footageDirectionSchema(outline.camera)") && srv.includes('jsonSchema: footageMomentSchema(outline.camera === "house")'));
+  assert.ok(srv.includes('const WRITER = "claude-sonnet-5";') && srv.includes("jsonSchema: footageOutlineSchema(n, o.camera === \"house\", porch)") && srv.includes("jsonSchema: footageDirectionSchema(outline.camera)") && srv.includes('jsonSchema: footageMomentSchema(outline.camera === "house", porchFilm(outline))'));
   // THE DIRECTION: the whole film asked for at once; the moments that failed are asked for ONCE more — never a third time
   assert.ok(srv.includes("const again = undirected(direction);") && srv.includes('direction = withDirected(direction, await asked(again, "the second time"));'));
   assert.equal(count(srv, "await asked("), 1);
@@ -1238,4 +1238,34 @@ test("WHAT THE PAGE WILL SAY: every refusal a film can give has its words here, 
   // (the single take's own refusals are already in the dictionary — tests/found-footage.test.ts holds that)
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   assert.ok(dict.includes('"Say what happens, in a few words.":'));
+});
+
+/* ---- PHASE B (2026-12-12): THE DOORBELL'S FILM — a house film on the porch ---- */
+test("THE DOORBELL'S FILM: a house film all on the porch — its writers told the doorbell's words, its moments held to the porch; a house film is as it was", async () => {
+  const ff = await import("../app/lib/footage-film.ts");
+  const b = footageOutlineBrief(IDEA, "house", 3, undefined, null, true);
+  assert.ok(b.includes("ONE camera — the video doorbell beside ONE house's front door") && b.includes("this house's front porch as its doorbell sees it") && b.includes('Every moment\'s room is "porch".'));
+  assert.ok(!b.includes('"living" — Living room') && !b.includes("these are a house's own cameras"));
+  const house = footageOutlineBrief(IDEA, "house", 3);
+  assert.ok(house.includes('"living" — Living room') && !house.includes("doorbell"));
+  // the shape: the porch only
+  const items = (footageOutlineSchema(3, true, true).schema as { properties: { moments: { items: { properties: { room: { enum: string[] } } } } } }).properties.moments.items.properties.room.enum;
+  assert.deepEqual(items, ["porch"]);
+  assert.deepEqual((footageMomentSchema(true, true).schema as { properties: { room: { enum: string[] } } }).properties.room.enum, ["porch"]);
+  assert.ok((footageOutlineSchema(3, true).schema as { properties: { moments: { items: { properties: { room: { enum: string[] } } } } } }).properties.moments.items.properties.room.enum.includes("living"));
+  // read back: every moment on the porch, whatever the writer wrote
+  const o = parseFootageOutline({ ...ANSWER, moments: ANSWER.moments.map((m: Record<string, unknown>) => ({ ...m, room: "kitchen" })) }, "house", "16:9", 3, true)!;
+  assert.ok(o.moments.every((m) => m.room === "porch") && ff.porchFilm(o));
+  assert.ok(!ff.porchFilm(outlineOf("house")) && !ff.porchFilm(outlineOf("phone")));
+  // the direction and another take: the doorbell's words
+  const d = footageDirectionBrief(o);
+  assert.ok(d.startsWith("You are directing a found-footage FILM recorded by the video doorbell of ONE house") && d.includes("IT COMES UP THE PATH") && !d.includes("security cameras of ONE house"));
+  assert.ok(footageMomentBrief(o, 1).includes("Every moment is on the porch, from its doorbell:") && !footageMomentBrief(o, 1).includes("The rooms a camera can be in"));
+  // the ask: the porch, only for a house camera told the porch
+  const ask = footageOutlineAsk({ scare: "own", own: IDEA, camera: "house", room: "porch", moments: 3 });
+  assert.ok(ask.ok && ask.porch === true);
+  const notPorch = footageOutlineAsk({ scare: "own", own: IDEA, camera: "house", room: "living", moments: 3 });
+  assert.ok(notPorch.ok && !("porch" in notPorch));
+  const phone = footageOutlineAsk({ scare: "own", own: IDEA, camera: "phone", room: "porch", moments: 3 });
+  assert.ok(phone.ok && !("porch" in phone));
 });

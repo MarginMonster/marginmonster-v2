@@ -309,3 +309,52 @@ test("A FILM'S MOMENT ON A HOUSE CAMERA: the walk-in at its own length, a moment
   assert.equal(parseHouseTrace({ happens: "the wardrobe door swings open", after: "the wardrobe door standing open" }, "attic"), null);
   assert.equal(parseHouseTrace("not json", "bedroom"), null);
 });
+
+/* ---- PHASE B (2026-12-12): THE PORCH — the doorbell is a PLACE with its own camera's words ---- */
+test("THE PORCH: a place with its doorbell's own words — read wherever a house camera is described; never one of a house film's rooms", async () => {
+  const hc = await import("../app/lib/house-cam.ts");
+  const P = hc.PORCH;
+  // a place, not a room: a house film's writer is never offered it, but every reader of a room finds it
+  assert.ok(!HOUSE_ROOMS.some((r) => r.key === "porch") && hc.HOUSE_PLACES.at(-1) === P);
+  assert.equal(hc.houseRoom(" Porch ")?.key, "porch");
+  assert.equal(hc.placeCamera("porch")?.camName, "FRONT DOOR");
+  assert.equal(hc.placeCamera("bedroom"), undefined);
+  for (const r of HOUSE_ROOMS) assert.equal(r.camera, undefined, r.key);
+  // the picture: the doorbell's — never a room's corner camera, and never drawn from a room's picture
+  const pic = roomPrompt(P, false);
+  assert.ok(pic.includes("video doorbell") && pic.includes("fisheye") && pic.includes(P.empty) && !pic.includes("mounted high") && !pic.includes("ANOTHER ROOM"));
+  const kept = withRoom(EMPTY_HOUSE, "living", "/renders/img-living.jpg");
+  assert.deepEqual(roomToDraw(kept, "porch"), { first: true, from: null });
+  // …and a room is never drawn from the porch: the first ROOM is the reference
+  const porchFirst = withRoom(EMPTY_HOUSE, "porch", "/renders/img-porch.jpg");
+  assert.deepEqual(roomToDraw(porchFirst, "bedroom"), { first: true, from: null });
+  assert.deepEqual(roomToDraw(withRoom(porchFirst, "living", "/renders/img-living.jpg"), "bedroom"), { first: false, from: "/renders/img-living.jpg" });
+  assert.deepEqual(keptHouseOf(JSON.stringify(withRoom(porchFirst, "living", "/renders/img-living.jpg")))!.rooms.map((r) => r.key), ["porch", "living"]);
+  // the take: the doorbell by the door, fixed into the frame — the rooms' words untouched
+  const take = houseTakePrompt({ beats: ["X."], never: "Y.", sound: "Z", place: P.camera });
+  assert.ok(take.startsWith("A video doorbell beside a front door, at chest height, records the porch and the path through its fisheye lens at night in infrared.") && take.includes("fixed into the door frame") && !take.includes("screwed to the wall"));
+  assert.ok(houseTakePrompt({ beats: ["X."], never: "Y.", sound: "Z", room: "Bedroom" }).startsWith("A fixed home security camera mounted high in the corner of a bedroom records at night in infrared."));
+  // the scene and the set, from the scare's own room
+  assert.ok(houseSetPrompt({ set: "a parcel on the step", room: "porch" })!.includes("the same doorbell camera beside the front door"));
+  assert.ok(houseScenePrompt({ scene: "{thing} stands on the doormat", thing: { key: "", first: "a tall man", again: "a tall man" }, room: "porch" }).includes("the same porch"));
+  assert.ok(houseSetPrompt({ set: "a dog asleep", room: "bedroom" })!.includes("the same camera high in the corner"));
+});
+
+test("THE PORCH'S WRITER: the doorbell's shot, its way up the path, its end at the door — and a written scare comes up the path, never through a wall", async () => {
+  const hc = await import("../app/lib/house-cam.ts");
+  const b = houseWriterBrief("TEST somebody stands on the doormat at 3am and will not knock", hc.PORCH);
+  assert.ok(b.startsWith("You are directing ONE continuous fifteen-second shot from a video doorbell"));
+  assert.ok(b.includes("THE PLACE: Front porch.") && b.includes("THE THING COMES UP THE PATH") && b.includes('"door": where it comes from, as the porch names it'));
+  assert.ok(!b.includes("high in the corner") && !b.includes("of THIS room it comes in through"));
+  // a room's brief is exactly as it was
+  const room = houseWriterBrief("TEST", HOUSE_ROOMS[1]);
+  assert.ok(room.startsWith("You are directing ONE continuous fifteen-second shot from a home security camera: fixed high in the corner of a room") && room.includes("THE ROOM: Bedroom."));
+  const answer = { title: "TEST The Caller", who: "he", thing: "a very tall man in a wet grey coat, his arms too long", set: "", door: "the end of the path, out of the dark", stands: "stands on the doormat, facing the door, his head bowed", waits: "", acts: "lifts his head until he is looking straight into the lens", sound: "rain on the porch roof" };
+  const s = parseHouseScare(answer, "porch")!;
+  assert.ok(s && s.room === "porch");
+  assert.ok(s.beats[1].includes("comes up from the end of the path, out of the dark out of the darkness and walks slowly and stiffly up the path toward the door"));
+  assert.equal(parseHouseScare({ ...answer, door: "the kitchen wall" }, "porch"), null, "a way in the porch has");
+  assert.ok(houseScarePrompt(s, "the scene picture").startsWith("A video doorbell beside a front door"));
+  const tr = hc.parseHouseTrace({ set: "", happens: "the garden gate swings slowly open", after: "the garden gate standing open", sound: "wind" }, "porch")!;
+  assert.ok(tr.beats[2].endsWith("Nobody comes up to the door.") && tr.never === "Nobody comes up to the door. Nothing else moves.");
+});

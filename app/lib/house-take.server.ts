@@ -37,7 +37,7 @@ import path from "node:path";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { camDate, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
-import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, houseNight, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, keptHouseOf, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
+import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, keptHouseOf, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
 import { mirrorRender } from "./object-storage.server";
 import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
@@ -168,7 +168,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   }
   const roomPic = roomImg(house, scare.room);
   if (!roomPic) throw new Error("[house-take] the room could not be drawn");
-  const cam = camOf(house, scare.room);
+  const cam = placeCamera(scare.room)?.camName || camOf(house, scare.room);
 
   // 3) the room as the take finds it
   let set = resume.ckSet || "";
@@ -265,7 +265,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   }
   house = { ...house, night: cut.night };
   const size = await sizeOf(soundPath);
-  const dressed = await dressTake(soundPath, { look: "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir });
+  const dressed = await dressTake(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir });
   const outPath = dressed || soundPath;
   const outName = path.basename(outPath);
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }

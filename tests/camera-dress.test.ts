@@ -19,14 +19,28 @@ const MONO = "C:/fonts/JetBrainsMono-Regular.ttf";
 const count = (s: string, sub: string) => s.split(sub).length - 1;
 
 test("five cameras, and which one is the maker's pick", () => {
-  assert.deepEqual(CAMERA_LOOKS.map((l) => l.key), ["phone", "camcorder", "bare", "house", "bodycam"]);
+  assert.deepEqual(CAMERA_LOOKS.map((l) => l.key), ["phone", "camcorder", "bare", "house", "bodycam", "vhs"]);
   for (const l of CAMERA_LOOKS) assert.ok(l.name && l.line.length <= 60, l.key);
   assert.equal(cameraLookOf("phone"), "phone");
   assert.equal(cameraLookOf(" Camcorder "), "camcorder");
   assert.equal(cameraLookOf("bare"), "bare");
   assert.equal(cameraLookOf("HOUSE"), "house");
   assert.equal(cameraLookOf("bodycam"), "bodycam");
-  for (const v of [undefined, null, "", "iphone", "vhs", "cctv", "body cam", 1]) assert.equal(cameraLookOf(v), null, String(v));
+  assert.equal(cameraLookOf(" VHS "), "vhs");
+  for (const v of [undefined, null, "", "iphone", "tape", "cctv", "body cam", 1]) assert.equal(cameraLookOf(v), null, String(v));
+});
+
+test("CREEPY VHS (2026-12-12): a camcorder's take on a worn tape — 4:3 in the middle, the colour bleeding, a tracking band rolling, PLAY then the counter", () => {
+  const d = dressFilter({ look: "vhs", w: 1280, h: 720, font: "/f/bold.ttf", fontMono: "/f/mono.ttf" });
+  assert.ok(!d.chrome && d.audio && /highpass/.test(d.audio));
+  const f = d.filter;
+  assert.ok(f.startsWith("[0:v]scale=") && f.endsWith(",format=yuv420p[v]"), "held: the hand first");
+  assert.ok(f.includes("crop=960:720:(iw-960)/2:(ih-720)/2"), "4:3 out of the middle");
+  assert.ok(f.includes("pad=1280:720:(ow-iw)/2:(oh-ih)/2:black"), "black either side, back to the frame's size");
+  assert.ok(/scale=\d+:-2:flags=area,scale=960:720:flags=bilinear/.test(f), "the tape's own few lines");
+  assert.ok(/chromashift=cbh=\d+:crh=-\d+/.test(f), "the colour bleeds");
+  assert.equal((f.match(/drawbox=x=0:y='mod\(t\*/g) || []).length, 2, "the tracking band and its thin line, rolling down");
+  assert.ok(f.includes("text='PLAY':enable='lt(t,4)'") && f.includes("text='SP %{pts"), "PLAY for four seconds; the counter always");
 });
 
 test("THE BODY CAM (\"What about body cam footage\"): worn on a chest — it bobs with each step; its date, time and number top-right; no maker's mark", () => {
@@ -202,4 +216,15 @@ test("a phone: the screen of a real one, recording — bands, pills, bare zoom n
   // another size: everything is measured from the frame's width
   const small = dressFilter({ look: "phone", w: 720, h: 1280, font: FONT });
   assert.ok(small.chrome!.startsWith("color=c=black@0:s=720x1280") && /pad=720:1280:0:\d+:black/.test(small.filter));
+});
+
+test("THE DOORBELL'S DRESS (Phase B): the house camera's clock and steps, through a fisheye with a dark rim, 'Motion detected' for three seconds — the house camera's own dress untouched", () => {
+  const base = { w: 1280, h: 720, font: "/f/Poppins-Bold.ttf", fontMono: "/f/mono.ttf", camName: "FRONT DOOR", ir: true };
+  const d = dressFilter({ ...base, look: "doorbell" });
+  assert.ok(d.filter.includes("lenscorrection=k1=-0.22:k2=-0.04,vignette=PI/4.2,gblur=") && d.filter.includes("fps=15"));
+  assert.ok(d.filter.includes("enable='lt(t,3)':text='Motion detected'") && d.filter.includes("text='FRONT DOOR'"));
+  const h = dressFilter({ ...base, look: "house", camName: "CAM 2" });
+  assert.ok(!h.filter.includes("lenscorrection") && !h.filter.includes("Motion detected") && !h.filter.includes("vignette"));
+  // the doorbell is a place's camera, not one the maker lists as its own
+  assert.ok(!CAMERA_LOOKS.some((c) => (c.key as string) === "doorbell") && cameraLookOf("doorbell") === null);
 });

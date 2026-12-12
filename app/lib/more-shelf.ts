@@ -106,8 +106,9 @@ export const MORE_HORROR: MoreShelf = {
     { key: "phone", group: "footage", name: "iPhone recording", line: "Shaky phone footage, filmed as it happens", still: `${L}ff-way-phone.jpg`, clip: `${L}ff-way-phone.mp4`, go: { kind: "camera", look: "phone" } },
     { key: "camcorder", group: "footage", name: "Camcorder", line: "Home-video tape with a date stamp", still: `${L}ff-way-camcorder.jpg`, clip: `${L}ff-way-camcorder.mp4`, go: { kind: "camera", look: "camcorder" } },
     { key: "house", group: "footage", name: "House camera", line: "A fixed camera in the corner of a room", still: `${L}ff-cam-house.jpg`, clip: `${L}ff-cam-house.mp4`, go: { kind: "camera", look: "house" } },
-    { key: "doorbell", group: "footage", name: "Doorbell camera", line: "Porch camera at night, and a knock", soon: true, go: { kind: "format", format: "doorbell" } },
-    { key: "vhs", group: "only", name: "Creepy VHS", line: "A tape someone shouldn't have", soon: true, go: { kind: "format", format: "vhs" } },
+    { key: "doorbell", group: "footage", name: "Doorbell camera", line: "Porch camera at night, and a knock", go: { kind: "format", format: "doorbell", href: "/web/found-footage?camera=doorbell" } },
+    // (its picture: a real take dressed in the tape's own look, by local ffmpeg — camera-dress.ts → "vhs")
+    { key: "vhs", group: "only", name: "Creepy VHS", line: "A tape someone shouldn't have", still: `${L}ff-cam-vhs.jpg`, clip: `${L}ff-cam-vhs.mp4`, go: { kind: "format", format: "vhs", href: "/web/found-footage?camera=vhs" } },
     { key: "pov", group: "only", name: "Horror POV", line: "Walk through it. You set how scary", soon: true, go: { kind: "format", format: "pov" } },
     { key: "exorcism", group: "only", name: "Exorcism", line: "A cinematic rite. 18+", soon: true, adult: true, go: { kind: "format", format: "exorcism" } },
   ],

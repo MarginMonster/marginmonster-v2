@@ -45,6 +45,45 @@ export type HouseRoom = {
   name: string;
   /** the room as it is with nobody in it — its furniture and its doors */
   empty: string;
+  /** A PLACE WITH A CAMERA OF ITS OWN (the porch's doorbell): every sentence that says where the camera is and how it
+   *  sees, in that place's own words. Unset: a room's camera, high in its corner — the words as they always were. */
+  camera?: PlaceCamera;
+};
+
+/** THE WORDS OF A PLACE'S OWN CAMERA — read wherever a house camera is described (the picture, the scene, the take,
+ *  the writers), so a place is never threaded through as an option: it carries its words with it. */
+export type PlaceCamera = {
+  /** what the camera is called on screen */
+  camName: string;
+  /** the dress it is finished in (camera-dress.ts → dressFilter) */
+  look: "doorbell";
+  /** the picture it records — HOUSE_CAMERA's sentence, for this place */
+  shot: string;
+  /** "the same room, the same camera high in the corner…", for this place */
+  scene: string;
+  /** the take's first sentence: where the camera is and what it records, in `light` */
+  take: (light: string) => string;
+  /** the camera as a film's writers are told it (footage-film.ts → CAMERA_WORDS) */
+  words: string;
+  /** the outline writer's "nobody is filming" line */
+  outline: string;
+  /** the direction writer's first sentence, for `n` moments */
+  direction: (n: number) => string;
+  /** the direction writer's two kinds of moment */
+  kinds: string;
+  /** the take writer's first line, and how the scares that work are built here */
+  writer: string;
+  build: string;
+  /** the take writer's "door" field: where it comes from */
+  door: string;
+  /** a "door" answer that names a way in to this place */
+  ways: RegExp;
+  /** it comes the whole way, slowly (`the`: the thing; `from`: where it comes from) */
+  comes: (the: string, from: string, pro: string, Pro: string) => string;
+  /** …or the way somebody really would (a plain moment) */
+  walks: (the: string, from: string, pro: string, Pro: string) => string;
+  /** nobody comes */
+  nobody: string;
 };
 
 /** The rooms a house can have a camera in. The first one in a house is the one the others are drawn from. */
@@ -56,14 +95,47 @@ export const HOUSE_ROOMS: ReadonlyArray<Omit<HouseRoom, "cam">> = [
   { key: "nursery", name: "Nursery", empty: "A child's bedroom: a small bed with a patterned quilt, a shelf of stuffed toys, a toy chest, a rocking chair in the corner, a closet door left a hand's width open, the bedroom door ajar onto darkness." },
 ];
 
-export const houseRoom = (key: unknown): Omit<HouseRoom, "cam"> | undefined => HOUSE_ROOMS.find((r) => r.key === String(key ?? "").trim().toLowerCase());
+/** THE PORCH (Phase B, 2026-12-12 — the owner's "Doorbell camera"): the front of the house, as the doorbell beside its
+ *  door sees it. A PLACE, with its camera's own words — never one of the rooms a house film's writer is offered
+ *  (HOUSE_ROOMS): a doorbell film is all porch, and a house film is all rooms. Not rolled yet: written from the
+ *  walk-in's wording, which was. */
+export const PORCH: Omit<HouseRoom, "cam"> & { camera: PlaceCamera } = {
+  key: "porch",
+  name: "Front porch",
+  empty: "The front porch of an ordinary house: the porch boards and a doormat right below the camera, two wooden posts holding up the porch roof, three steps down to a short concrete path, the path running straight out across a dark front lawn to the pavement and a street lamp far off, a low hedge along the left.",
+  camera: {
+    camName: "FRONT DOOR",
+    look: "doorbell",
+    shot: "A single frame from a video doorbell's own recording: the camera is in the doorbell beside a front door at chest height, looking straight out across the porch through a very wide fisheye lens, so the porch posts and the edges of the picture bow strongly outward and the middle bulges toward the lens. The picture fills the whole frame from edge to edge — no black circle, no black corners. It is night and the doorbell is in infrared night vision: black and white, soft, grainy, heavily compressed; the porch washed pale by the infrared, the lawn and the street falling away into darkness. It is real footage of a real porch — never CGI, never a 3D render, never an illustration.",
+    scene: "the same porch, the same doorbell camera beside the front door with the same fisheye lens, the posts, the steps, the path and the hedge where they are",
+    take: (light) => `A video doorbell beside a front door, at chest height, records the porch and the path through its fisheye lens ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is fixed into the door frame.`,
+    words: "the video doorbell beside ONE house's front door, looking out across the porch and down the path through a fisheye lens: nobody holds it, it never moves, and every moment is at night",
+    outline: "NOBODY IS FILMING: it is the video doorbell beside one house's front door, and every moment is at night, on the same porch. In a moment the thing comes up the path out of the dark and is seen the whole way — or, in an early moment, nobody comes at all and ONE thing on the porch or the path changes with nobody there to do it (the gate swings open; a parcel on the step is gone; a garden chair has moved) — never a light: the light in a doorbell's picture never changes. Every moment's room is \"porch\".",
+    direction: (n) => `You are directing a found-footage FILM recorded by the video doorbell of ONE house: ${n} moment${n > 1 ? "s" : ""}, each ONE continuous shot from the doorbell beside the front door, looking out across the porch and down the path through a fisheye lens, at night. Nobody holds the camera, it NEVER moves, and nothing is ever said. The film is already outlined; you turn each moment's line into the parts its shot is filmed from. Change nothing that a line says happens.`,
+    kinds: 'TWO KINDS OF MOMENT. "seen": false — NOBODY COMES: the porch as it is, and ONE thing on it or on the path moves with nobody there to do it, in the shot, at its real speed (the gate swings slowly open; a garden chair slides back) — never a light coming on or going out: write "set", "happens" and "after". "seen": true — IT COMES UP THE PATH out of the dark (from the street, or around the hedge) and goes the WHOLE way to where it stops — on the steps, on the doormat, at the door — it never appears from nowhere; it stops there; then what it does at the end: write "set", "door" (where it comes from), "stands", "waits" and "acts".',
+    writer: "You are directing ONE continuous fifteen-second shot from a video doorbell: fixed beside a front door at chest height, looking out across the porch and down the path through a fisheye lens, at night. Nobody is holding it; nobody is filming; nothing is said. Not a story: a moment.",
+    build: "It is built the way the scares that work are built. (1) An ordinary night: the porch is still. (2) THE THING COMES UP THE PATH out of the dark — from the street, or around the hedge — and WALKS the whole way to where it stops: on the steps, on the doormat, at the door. It never appears from nowhere. (3) It stops, and HOLDS PERFECTLY STILL for a long time — this is the scare. (4) THE END — whatever THE IDEA says happens at the end, so long as the doorbell can see it: it knocks, slowly; it walks back down the path the way it came; it leans in close to the lens. Only when the idea gives no ending is it ONE slow, wrong movement: a head tilting at the lens, a step closer to the door.",
+    door: 'where it comes from, as the porch names it ("the end of the path, out of the dark", "around the hedge on the left")',
+    ways: /\b(path|street|road|pavement|sidewalk|hedge|lawn|gate|drive|driveway|dark|darkness|steps)\b/i,
+    comes: (the, from, pro, Pro) => `THEN ${the} — the one in {ref} — comes up from ${from} out of the darkness and walks slowly and stiffly up the path toward the door, each step placed carefully. ${Pro} walks the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
+    walks: (the, from, pro, Pro) => `THEN ${the} — the one in {ref} — comes up from ${from} and walks up the path to the door the way ${pro} really would. ${Pro} comes the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
+    nobody: "Nobody comes up to the door.",
+  },
+};
+
+/** Every place a house camera can be in: its rooms, and the porch. */
+export const HOUSE_PLACES: ReadonlyArray<Omit<HouseRoom, "cam">> = [...HOUSE_ROOMS, PORCH];
+
+export const houseRoom = (key: unknown): Omit<HouseRoom, "cam"> | undefined => HOUSE_PLACES.find((r) => r.key === String(key ?? "").trim().toLowerCase());
+/** The words of the camera a place has of its own — undefined for a room's. */
+export const placeCamera = (key: unknown): PlaceCamera | undefined => houseRoom(key)?.camera;
 
 /** A house's cameras, numbered in the order its rooms were chosen. */
 export function houseRooms(keys: readonly string[]): HouseRoom[] {
   const seen = new Set<string>();
   const out: HouseRoom[] = [];
   for (const k of keys) {
-    const r = HOUSE_ROOMS.find((x) => x.key === String(k).trim().toLowerCase());
+    const r = houseRoom(k);
     if (r && !seen.has(r.key)) { seen.add(r.key); out.push({ ...r, cam: `CAM ${out.length + 1}` }); }
   }
   return out;
@@ -71,7 +143,8 @@ export function houseRooms(keys: readonly string[]): HouseRoom[] {
 
 /** The picture model's prompt for a room with nobody in it. The house's FIRST room is drawn from these words
  *  alone; every other room is drawn with the first room's picture handed over as the reference. */
-export function roomPrompt(room: Pick<HouseRoom, "empty">, first: boolean): string {
+export function roomPrompt(room: Pick<HouseRoom, "empty" | "camera">, first: boolean): string {
+  if (room.camera) return `Wide 16:9 picture. ${room.camera.shot} ${room.empty} NOBODY is there. ${NO_WRITING}`;
   if (first) return `Wide 16:9 picture. ${HOUSE_CAMERA} ${room.empty} NOBODY is in the room. ${NO_WRITING}`;
   return `Wide 16:9 picture. ANOTHER ROOM OF THE SAME HOUSE as the reference image, recorded by the SAME kind of camera: a fixed security camera mounted high in a corner, looking down across the room through the same wide-angle lens, at night in the same grey infrared, with the same soft, grainy, compressed look. The same plain painted walls, the same floor, the same doors, door frames and skirting as the reference. The picture fills the whole frame from edge to edge — no black circle. ${room.empty} NOBODY is in the room. Real footage, never a render. ${NO_WRITING}`;
 }
@@ -84,7 +157,7 @@ export type SceneLight = { light?: "ir" | "lamp"; relight?: boolean };
 /** The picture model's prompt for a scene in a room: the room's own picture, with only what the scene adds.
  *  (`withPerson`: the second reference image is somebody — the thing — already drawn, so it is the same one.)
  *  Nothing added: the room as it is (relit, when the night vision is off). */
-export function scenePrompt(adds: string, opts: { withPerson?: boolean } & SceneLight = {}): string {
+export function scenePrompt(adds: string, opts: { withPerson?: boolean; place?: PlaceCamera } & SceneLight = {}): string {
   const look = opts.light === "lamp"
     ? (opts.relight
       ? "the same grain — but in COLOUR: the camera's night vision is off and one small lamp is lit, a dim warm light that falls off fast into darkness"
@@ -92,17 +165,18 @@ export function scenePrompt(adds: string, opts: { withPerson?: boolean } & Scene
     : "the same infrared grey and grain";
   const what = adds.trim().replace(/\.$/, "");
   const add = what ? `with ONLY this added: ${what}. Nothing else in the room changes.` : "with nothing added: NOBODY is in the room, and nothing in it changes.";
-  return `Wide 16:9 picture. EXACTLY the ${opts.withPerson ? "first " : ""}reference image — the same room, the same camera high in the corner, every piece of furniture and every door where it is, ${look} — ${add} No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
+  const same = opts.place ? opts.place.scene : "the same room, the same camera high in the corner, every piece of furniture and every door where it is";
+  return `Wide 16:9 picture. EXACTLY the ${opts.withPerson ? "first " : ""}reference image — ${same}, ${look} — ${add} No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
 }
 
 /** The direction for a house-camera take: the camera never moves, nobody speaks, and what happens, in order.
  *  `room` names the room ("a bedroom"; unset: "the room"); `ir: false` is a night with the night vision off —
  *  a lamp lit, in colour. The beats carry their own times and their own way of naming the reference picture. */
-export function houseTakePrompt(o: { beats: string[]; never: string; sound: string; room?: string; ir?: boolean }): string {
+export function houseTakePrompt(o: { beats: string[]; never: string; sound: string; room?: string; ir?: boolean; place?: PlaceCamera }): string {
   const where = o.room ? `a ${o.room.trim().toLowerCase()}` : "the room";
   const light = o.ir === false ? "at night in colour, its night vision off: one small lamp is lit, a dim warm light that falls off fast into darkness" : "at night in infrared";
   const text = [
-    `A fixed home security camera mounted high in the corner of ${where} records ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is screwed to the wall. One continuous shot, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.`,
+    `${o.place ? o.place.take(light) : `A fixed home security camera mounted high in the corner of ${where} records ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is screwed to the wall.`} One continuous shot, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.`,
     ...o.beats.map((b) => b.trim()),
     o.never.trim(),
     "The light does not change; the picture never glitches.",
@@ -227,22 +301,22 @@ export const houseScare = (key: unknown): HouseScare | undefined => HOUSE_SCARES
 
 /** The picture a house take ARRIVES at, as the picture model is asked for it (drawn from the room as the take
  *  finds it — `kept`: the thing is already in the house, its picture the second reference). */
-export function houseScenePrompt(s: Pick<HouseScare, "scene" | "thing">, opts: { kept?: boolean; ir?: boolean } = {}): string {
+export function houseScenePrompt(s: Pick<HouseScare, "scene" | "thing"> & { room?: string }, opts: { kept?: boolean; ir?: boolean } = {}): string {
   const adds = s.scene.replace(/\{thing\}/g, opts.kept ? s.thing.again : s.thing.first);
-  return scenePrompt(adds, { withPerson: !!opts.kept, light: opts.ir === false ? "lamp" : "ir" });
+  return scenePrompt(adds, { withPerson: !!opts.kept, light: opts.ir === false ? "lamp" : "ir", place: placeCamera(s.room) });
 }
 
 /** The room as the take FINDS it (what the scare puts there before the thing arrives, and the lamp when the
  *  night vision is off) — or null when it is the room's own kept picture, unchanged. */
-export function houseSetPrompt(s: Pick<HouseScare, "set">, opts: { ir?: boolean } = {}): string | null {
+export function houseSetPrompt(s: Pick<HouseScare, "set"> & { room?: string }, opts: { ir?: boolean } = {}): string | null {
   if (!s.set.trim() && opts.ir !== false) return null;
-  return scenePrompt(s.set, { light: opts.ir === false ? "lamp" : "ir", relight: opts.ir === false });
+  return scenePrompt(s.set, { light: opts.ir === false ? "lamp" : "ir", relight: opts.ir === false, place: placeCamera(s.room) });
 }
 
 /** The direction for a house scare: its beats with the reference named the way this host names it. */
 export function houseScarePrompt(s: HouseScare, ref: string, opts: { ir?: boolean } = {}): string {
   const room = houseRoom(s.room)?.name || "room";
-  return houseTakePrompt({ room, ir: opts.ir, beats: s.beats.map((b) => b.replace(/\{ref\}/g, ref)), never: s.never, sound: s.sound });
+  return houseTakePrompt({ room, ir: opts.ir, place: placeCamera(s.room), beats: s.beats.map((b) => b.replace(/\{ref\}/g, ref)), never: s.never, sound: s.sound });
 }
 
 /* ---- A HOUSE SCARE OF THE MEMBER'S OWN ----
@@ -276,23 +350,29 @@ function houseDirectionLines(s: HouseScare): string {
 /** WRITE ME ONE — the brief for the writer when a member describes a house-camera scare of their own. `from`: the
  *  card their words started from (its own direction is where the writer starts). The answer is JSON:
  *  { title, who, thing, set, door, stands, waits, acts, sound }. */
-export function houseWriterBrief(idea: string, room: Pick<HouseRoom, "name" | "empty">, from?: HouseScare): string {
-  return [
-    "You are directing ONE continuous fifteen-second shot from a home security camera: fixed high in the corner of a room, at night. Nobody is holding it; nobody is filming; nothing is said. Not a story: a moment.",
+export function houseWriterBrief(idea: string, room: Pick<HouseRoom, "name" | "empty" | "camera">, from?: HouseScare): string {
+  const own = room.camera;
+  const brief = [
+    own ? own.writer : "You are directing ONE continuous fifteen-second shot from a home security camera: fixed high in the corner of a room, at night. Nobody is holding it; nobody is filming; nothing is said. Not a story: a moment.",
     `THE IDEA: ${one(idea, 400) || "something that should not be in the house"}`,
-    `THE ROOM: ${room.name}. ${room.empty}`,
+    `${own ? "THE PLACE" : "THE ROOM"}: ${room.name}. ${room.empty}`,
     ...(from ? [
       `IT STARTS FROM A READY-MADE TAKE, "${from.name}". Its own words were: ${from.premise}`,
       "The member changed those words into THE IDEA above. This is that take's direction — it was filmed, and it works:",
       houseDirectionLines(from),
       "Start from that direction and change it to fit THE IDEA: keep everything the idea keeps (and every detail it does not mention), and change everything it changes — who or what comes in, who else is in the room, where it stops, what it does, how it ends. Where the idea says the same as the card, keep the card's own words. It happens in THE ROOM above.",
     ] : []),
-    "It is built the way the scares that work are built. (1) An ordinary night: the room is still. (2) THE THING COMES IN through one of the room's own doors or doorways and WALKS the whole way to where it stops — it never appears from nowhere. (3) It stops, and HOLDS PERFECTLY STILL for a long time — this is the scare. (4) THE END — whatever THE IDEA says happens at the end, so long as the camera on the wall can see it: it walks back out the way it came; the sleeper wakes and sees it; it lies down beside them; it looks up at the camera. Only when the idea gives no ending is it ONE slow, wrong movement: a head turning up to the camera, a step toward the lens.",
+    own ? own.build : "It is built the way the scares that work are built. (1) An ordinary night: the room is still. (2) THE THING COMES IN through one of the room's own doors or doorways and WALKS the whole way to where it stops — it never appears from nowhere. (3) It stops, and HOLDS PERFECTLY STILL for a long time — this is the scare. (4) THE END — whatever THE IDEA says happens at the end, so long as the camera on the wall can see it: it walks back out the way it came; the sleeper wakes and sees it; it lies down beside them; it looks up at the camera. Only when the idea gives no ending is it ONE slow, wrong movement: a head turning up to the camera, a step toward the lens.",
     "All of it is ONE continuous fifteen-second shot: the camera NEVER moves and the light never changes; no cut, no jump in time — whatever happens, happens in front of it.",
     "What frightens is slowness and stillness. It NEVER runs, flinches, screams or speaks; nothing flashes or glitches. ITS MOUTH NEVER MOVES.",
     "THE THING is nearly human and slightly wrong: ONE or TWO exact wrongnesses and no more (too tall, too thin, a neck or fingers too long, skin like candle wax, eyes sunk in dark sockets). Never horns, wings, tentacles, glowing eyes, flames or a bare skull. No blood, no gore, no wounds, nobody hurt. Fully clothed.",
     'Answer with JSON only, in English whatever language the idea is in: {"title": a short name for it (2–5 words), "who": "he", "she" or "it", "thing": what it is and looks like, one phrase starting with "a" or "an" ("a very tall woman in a long grey nightgown, her wet hair hanging over her face"), "set": what is in the room before it arrives, as one short sentence (somebody asleep, a dog in its basket), or "" for nothing, "door": the door or doorway of THIS room it comes in through, as the room names it ("the half-open door on the right"), "stands": where it stops and how it stands there, present tense, without the subject ("stands at the foot of the bed, facing the sleeper, her head bowed"), "waits": what else moves while it stands perfectly still, one short sentence, or "" ("The man turns over in his sleep."), "acts": what it does at THE END — what the idea says happens at the end, else its one slow movement — present tense, without the subject ("turns her head up toward the camera until she is looking straight into the lens", "backs slowly out through the door it came in by"), "sound": the sound of the room and of it, in a few words}',
-  ].join("\n");
+  ];
+  if (!own) return brief.join("\n");
+  // (a place with its own camera: its "door" is where it comes from, and the room is that place)
+  return brief.join("\n")
+    .replace('"door": the door or doorway of THIS room it comes in through, as the room names it ("the half-open door on the right")', `"door": ${own.door}`)
+    .replace("It happens in THE ROOM above.", "It happens in THE PLACE above.");
 }
 
 /* ---- A FILM'S MOMENT ON A HOUSE CAMERA (footage-film.ts) ----
@@ -348,9 +428,9 @@ export function parseHouseTrace(raw: unknown, roomKey: string, shape: HouseShape
     beats: [
       `FIRST THREE SECONDS: an ordinary night. ${set ? stop(cap(set)) : `The ${room.name.toLowerCase()} is empty and still.`} Nothing moves.`,
       `THEN, with nobody there to do it: ${stop(happens)} It happens once, at its real speed, and by the end the room is exactly as in {ref}.`,
-      `LAST ${COUNT[t.last].toUpperCase()} SECONDS: nothing else moves. Nobody comes into the room.`,
+      `LAST ${COUNT[t.last].toUpperCase()} SECONDS: nothing else moves. ${room.camera ? room.camera.nobody : "Nobody comes into the room."}`,
     ],
-    never: shape.plain ? "Nobody comes into the room. Nothing else in it moves." : "Nobody comes into the room, and nothing is seen doing it. Nothing else in the room moves.",
+    never: room.camera ? `${room.camera.nobody} Nothing else moves.` : shape.plain ? "Nobody comes into the room. Nothing else in it moves." : "Nobody comes into the room, and nothing is seen doing it. Nothing else in the room moves.",
     sound: one(o.sound, 90) || "a quiet house at night, a clock ticking",
     lapse: OWN_SCARE_LAPSE,
     lapseOn: false,
@@ -373,7 +453,7 @@ export function parseHouseScare(raw: unknown, roomKey: string, shape: HouseShape
   const thing = one(o.thing, 220).replace(/\.$/, ""), set = one(o.set, 200).replace(/\.$/, ""), door = one(o.door, 90).replace(/\.$/, "");
   const stands = one(o.stands, 260).replace(/\.$/, ""), waits = one(o.waits, 180), acts = one(o.acts, 260).replace(/\.$/, "");
   if (!pro || !/^(a|an)\s/i.test(thing) || thing.length < 12 || stands.length < 12 || acts.length < 12) return null;
-  if (!/\b(door|doorway|hall|hallway|stairs|window)\b/i.test(door)) return null;
+  if (!(room.camera ? room.camera.ways : /\b(door|doorway|hall|hallway|stairs|window)\b/i).test(door)) return null;
   // it never speaks: a writer who has it say anything is not followed (nothing in a house take is ever quoted
   // either — every field has its quotation marks taken out)
   if (/\b(speaks?|says?|whispers?|screams?|shouts?|laughs?|mouths?)\b/i.test(`${thing} ${stands} ${acts}`)) return null;
@@ -401,7 +481,7 @@ export function parseHouseScare(raw: unknown, roomKey: string, shape: HouseShape
       scene: `{thing} ${stands}. Real and ordinary; anybody in the picture is fully clothed`,
       beats: [
         first,
-        `THEN ${the} — the one in {ref} — comes in through ${doorThe} and crosses the room the way ${pro} really would. ${Pro} comes the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
+        room.camera ? room.camera.walks(the, doorThe, pro, Pro) : `THEN ${the} — the one in {ref} — comes in through ${doorThe} and crosses the room the way ${pro} really would. ${Pro} comes the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
         `BY THE ${NTH[t.arrive]} SECOND ${pro} ${stands} exactly as in {ref}.`,
         ...(waits ? [`THEN: ${stop(cap(waits))}`] : []),
         `LAST ${COUNT[t.last].toUpperCase()} SECONDS: ${pro} ${acts}.`,
@@ -414,7 +494,7 @@ export function parseHouseScare(raw: unknown, roomKey: string, shape: HouseShape
     scene: `{thing} ${stands}. ${Pro} is perfectly still. Nearly human and slightly wrong. Fully clothed`,
     beats: [
       first,
-      `THEN ${the} — the one in {ref} — comes in through ${doorThe} from the darkness and walks slowly and stiffly across the room, each step placed carefully. ${Pro} walks the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
+      room.camera ? room.camera.comes(the, doorThe, pro, Pro) : `THEN ${the} — the one in {ref} — comes in through ${doorThe} from the darkness and walks slowly and stiffly across the room, each step placed carefully. ${Pro} walks the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
       `BY THE ${NTH[t.arrive]} SECOND ${pro} ${stands} exactly as in {ref}.`,
       `THEN, FOR A LONG TIME, ${pro.toUpperCase()} DOES NOT MOVE AT ALL: perfectly still for ${COUNT[t.still]} whole seconds.${waits ? ` ${stop(cap(waits))}` : ""} ${Pro} stays exactly where ${pro} is. ${Pro} does not blink.`,
       `LAST ${COUNT[t.last].toUpperCase()} SECONDS: very slowly, ${pro} ${acts}.`,
@@ -458,7 +538,7 @@ export function keptHouseOf(raw: unknown): KeptHouse | null {
     }
     return out;
   };
-  const rooms = pics(o.rooms, (k) => !!houseRoom(k)).slice(0, HOUSE_ROOMS.length);
+  const rooms = pics(o.rooms, (k) => !!houseRoom(k)).slice(0, HOUSE_PLACES.length);
   const things = pics(o.things, (k) => /^[a-z0-9-]{2,24}$/.test(k)).slice(0, 12);
   const n = o.night as { date?: unknown; end?: unknown } | null | undefined;
   const night = n && CAM_DATE.test(String(n.date ?? "")) && Number.isFinite(Number(n.end)) && Number(n.end) >= 0 && Number(n.end) < 86400
@@ -481,7 +561,9 @@ export function camOf(h: KeptHouse | null, key: string): string {
  *  room's picture. Null when the room is kept already. */
 export function roomToDraw(h: KeptHouse | null, key: string): { first: boolean; from: string | null } | null {
   if (roomImg(h, key)) return null;
-  const first = h?.rooms[0]?.img || null;
+  // (a place with its own camera is drawn from its own words — and is never what a room is drawn from)
+  if (placeCamera(key)) return { first: true, from: null };
+  const first = h?.rooms.find((r) => !placeCamera(r.key))?.img || null;
   return { first: !first, from: first };
 }
 export const withRoom = (h: KeptHouse | null, key: string, img: string): KeptHouse => {
