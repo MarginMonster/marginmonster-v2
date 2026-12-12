@@ -43,7 +43,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
-import { cameraLookOf, type CameraLook, type HouseClock } from "./camera-dress";
+import { cameraLookOf, handToneOf, type CameraLook, type HouseClock } from "./camera-dress";
 import { ffmpegTurn } from "./ffmpeg-turn";
 import { streamSeconds } from "./film-join.server";
 import { levelFilm } from "./film-loudness.server";
@@ -355,6 +355,8 @@ export type FootageFilmOptions = {
    *  night vision (unset: on) */
   lapse?: boolean;
   ir?: boolean;
+  /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset: the screen fills the frame */
+  hand?: string;
   section?: string;
   jobId?: string;
   /** A NEXT NIGHT (S10c): the series it goes on — as the builder's action read it off the piece it continues
@@ -442,7 +444,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       }).then(keep);
     }
     return generateTake({
-      shopId: opts.shopId, ...(ready ? { ideaKey: ready } : { idea: said, from: card?.key }), camera, aspect, section: opts.section, jobId: opts.jobId,
+      shopId: opts.shopId, ...(ready ? { ideaKey: ready } : { idea: said, from: card?.key }), camera, aspect, hand: opts.hand, section: opts.section, jobId: opts.jobId,
       resume: { ckTake: resume("ckTake"), ckStill: resume("ckStill"), ckOpens: resume("ckOpens"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCuts: resume("ckCuts"), ckTrim: resume("ckTrim") },
     }).then(keep);
   };
@@ -581,6 +583,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
             turn: ffmpegTurn,
             look: lookFor(camera, clocks[i]),
+            hand: opts.hand,
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
@@ -651,6 +654,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           dressed: made.every((x) => x.m.dressed), host: [...new Set(made.map((x) => x.m.host).filter(Boolean))].join(" + "), rolls: made.reduce((n, x) => n + x.m.rolls, 0),
           still: made[0].m.still, raw: `/renders/${made[0].m.raw}`,
           ...(camera === "house" ? { ir: opts.ir !== false } : {}),
+          // (the phone, seen in a hand: the tone it was asked for)
+          ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}),
         },
         // THE FILM: what was outlined, and what became of every moment — its files, where it starts, or why it was left out
         footage: {

@@ -10,9 +10,10 @@
  * must keep saying: three cameras, a hand that sways and never shows the frame's edge, and a phone screen laid
  * out the way a real one is.
  */
+import fs from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BODYCAM_MARK, CAMERA_LOOKS, CAM_DAYS, camDate, cameraLookOf, clockAt, clockExpr, clockText, dressFilter, filterPath, handheld, timeLapseOf, HELD_SCREEN } from "../app/lib/camera-dress.ts";
+import { BODYCAM_MARK, CAMERA_LOOKS, CAM_DAYS, camDate, cameraLookOf, clockAt, clockExpr, clockText, dressFilter, filterPath, handheld, timeLapseOf, HELD_SCREEN, HAND_SWATCH, HAND_TONES, HELD_BEHIND, HELD_GRAIN, HELD_LIGHT, HELD_ROLL, HELD_ZOOM, handToneOf, heldJob } from "../app/lib/camera-dress.ts";
 
 const FONT = "C:/fonts/Poppins-Bold.ttf";
 const MONO = "C:/fonts/JetBrainsMono-Regular.ttf";
@@ -240,18 +241,33 @@ test("HORROR POV'S DRESS (Phase C): the body cam's walk with none of its marks �
   assert.equal(cameraLookOf(" POV "), "pov");
 });
 
-test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in a hand, the place soft and dark behind — and without the hand, or on a wide frame, the screen fills the frame as before", () => {
-  const w = 1080, h = 1920, HAND = "C:/app/public/overlays/phone-hand.png";
+test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in a hand, the place soft behind — and without the hand, or on a wide frame, the screen fills the frame as before", () => {
+  const w = 1080, h = 1920, HAND = "C:/app/public/overlays/phone-hand-tan.png";
   const d = dressFilter({ look: "phone", w, h, font: FONT, held: HAND });
   assert.deepEqual(d.extra, [HAND]);
   assert.ok(d.filter.includes("[0:v]split=3[pic][shot][wide]"));
-  // the place behind: the take itself, bigger, blurred and darker
-  assert.ok(/\[wide\]scale=918:1632,crop=540:960,boxblur=7:2,eq=brightness=-0\.15:saturation=0\.78,scale=1080:1920:flags=bilinear\[bg\]/.test(d.filter));
-  // the screen, fitted to the phone's own (taller than 9:16: deeper bands), and the hand over it — moving together
-  assert.ok(d.filter.includes(`scale=${HELD_SCREEN.w}:850,pad=${HELD_SCREEN.w}:${HELD_SCREEN.h}:0:62:black[scr]`));
-  assert.ok(d.filter.includes("[2:v]scale=1080:1920,format=rgba[hand]"));
-  assert.ok(d.filter.includes("[bg][scr]overlay=x='280+7+7*sin(2*PI*t/3.1)':y='290+6+6*sin(2*PI*t/2.3+1)'[h1]"));
-  assert.ok(d.filter.endsWith("[h1][hand]overlay=x='7+7*sin(2*PI*t/3.1)':y='6+6*sin(2*PI*t/2.3+1)':format=auto,format=yuv420p[v]"));
+  // the place behind: the take itself, bigger and blurred — darker than the screen, never black (the owner's first film
+  // was black behind the phone for seconds) — and the light it throws, from the same half-size picture
+  assert.ok(d.filter.includes(`[wide]scale=918:1632,crop=540:960,boxblur=7:2,eq=${HELD_BEHIND},split[bgh][lsrc]`));
+  assert.ok(!/brightness=-0\.1[0-9]/.test(HELD_BEHIND), "the place behind is no longer pushed toward black");
+  assert.ok(d.filter.includes("[bgh]scale=1080:1920:flags=bilinear[bg]"));
+  // the hand LIT BY THE FOOTAGE every frame: the place shrunk to 9 x 16, spread again, multiplied onto the hand
+  assert.ok(d.filter.includes(`[lsrc]scale=9:16:flags=area,scale=1124:1996:flags=bilinear,lutrgb=r='clip(${HELD_LIGHT.floor}+val*${HELD_LIGHT.gain},0,255)'`));
+  assert.ok(d.filter.includes("[lit][hrgb]blend=all_mode=multiply[hl]") && d.filter.includes("[hl][hal]alphamerge[hand]"));
+  // the still softened ONCE (before it meets a moving input), and no per-pixel expression on video frames
+  assert.ok(d.filter.includes("[2:v]scale=1124:1996,format=gbrap,gblur=sigma=0.5,format=gbrap,split[hc][ha]"));
+  const heldPart = d.filter.slice(d.filter.indexOf("[wide]scale"));
+  assert.ok(!heldPart.includes("geq="), "no geq on video frames");
+  assert.equal(count(heldPart, "boxblur="), 1, "one full-frame blur, as before");
+  // the screen fitted to the phone's own (taller than 9:16: deeper bands), padded clear into the frame where the phone is
+  assert.ok(d.filter.includes(`scale=500:888,pad=500:1078:0:68:black,format=rgba,pad=1080:1920:267:263:color=black@0[scr]`));
+  // one layer (a little larger than the frame, so its roll never shows the arm's cut end), rolled, drifting on three
+  // frequencies an axis, grain over all of it
+  assert.equal(HELD_ZOOM, 1.04);
+  assert.ok(d.filter.includes(`[scr][hand]overlay=x=-22:y=-38:format=auto,rotate=a='${HELD_ROLL.toFixed(5)}*(0.7*sin(2*PI*t/4.3+0.4)+0.3*sin(2*PI*t/1.9+1.3))':c=none:ow=iw:oh=ih[lay]`));
+  assert.ok(HELD_ROLL > 0 && HELD_ROLL < (1.2 * Math.PI) / 180, "a degree of roll at most");
+  assert.ok(d.filter.endsWith(`[bg][lay]overlay=x='8+8*(0.62*sin(2*PI*t/3.1)+0.28*sin(2*PI*t/1.37+0.7)+0.1*sin(2*PI*t/0.53+2.1))':y='7+7*(0.6*sin(2*PI*t/2.3+1)+0.3*sin(2*PI*t/1.13+2.4)+0.1*sin(2*PI*t/0.61+0.3))':format=auto,noise=alls=${HELD_GRAIN}:allf=t,format=yuv420p[v]`));
+  // (the drift never goes back past the left or top edge: both offsets are a + a·(weights summing to 1) ≥ 0)
   // the screen itself is the same one: thirteen marks, ten words
   assert.equal(count(d.chrome!, "overlay=x="), 13);
   assert.equal(count(d.filter, "drawtext="), 10);
@@ -261,4 +277,30 @@ test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in 
   }
   // only the phone is held
   assert.equal(dressFilter({ look: "camcorder", w, h, font: FONT, held: HAND }).extra, undefined);
+  // a 720 x 1280 take is held the same way, scaled
+  const small = dressFilter({ look: "phone", w: 720, h: 1280, font: FONT, held: HAND });
+  assert.ok(small.filter.includes("[lsrc]scale=9:16:flags=area,scale=748:1332:flags=bilinear") && small.extra?.length === 1);
+});
+
+test("THE PHONE, HELD — FOUR HANDS (2026-12-12, the owner: \"Hand would need to match skin color of who is recording\"): four tones, each a 1080 x 1920 picture whose screen hole HELD_SCREEN covers; a tone is only ever one of the four, and only the phone carries one", () => {
+  assert.deepEqual([...HAND_TONES], ["light", "tan", "brown", "deep"]);
+  for (const k of HAND_TONES) {
+    assert.match(HAND_SWATCH[k], /^#[0-9A-F]{6}$/);
+    const png = fs.readFileSync(new URL(`../public/overlays/phone-hand-${k}.png`, import.meta.url));
+    // (IHDR: width and height, big-endian, at bytes 16 and 20; colour type 6 = RGBA)
+    assert.equal(png.readUInt32BE(16), 1080, k);
+    assert.equal(png.readUInt32BE(20), 1920, k);
+    assert.equal(png[25], 6, `${k} has an alpha channel`);
+  }
+  // (measured on every cut-out: holes at x 278–280, y 289–290, 478–480 wide, 1033–1036 tall — one rect covers all four)
+  assert.deepEqual({ ...HELD_SCREEN }, { x: 278, y: 289, w: 480, h: 1036 });
+  // the tones, read as a form or a job sends them
+  assert.equal(handToneOf("tan"), "tan");
+  assert.equal(handToneOf(" DEEP "), "deep");
+  for (const bad of [undefined, null, "", "0", "1", "on", "purple", "../phone-hand", 3]) assert.equal(handToneOf(bad), undefined, String(bad));
+  // only the phone carries one
+  assert.deepEqual(heldJob("phone", "brown"), { takeHand: "brown" });
+  assert.deepEqual(heldJob("phone", "nope"), {});
+  assert.deepEqual(heldJob("phone", undefined), {});
+  for (const cam of ["camcorder", "vhs", "bodycam", "house", "pov", "bare"]) assert.deepEqual(heldJob(cam, "light"), {}, cam);
 });

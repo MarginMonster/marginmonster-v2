@@ -1536,6 +1536,8 @@ async function runJob(
             moments: typeof payload.takeMoments === "number" ? payload.takeMoments : undefined,
             lapse: typeof payload.takeLapse === "boolean" ? payload.takeLapse : undefined,
             ir: typeof payload.takeIr === "boolean" ? payload.takeIr : undefined,
+            // (the phone, seen in a hand: the tone of the hand — checked again where it is used)
+            hand: ck("takeHand"),
             section: (payload.section as string) || "creator",
             jobId: takeJob,
             resume: ck,
@@ -1563,6 +1565,7 @@ async function runJob(
             from: ck("takeFrom"),
             camera: ck("takeCamera"),
             aspect: ck("takeAspect"),
+            hand: ck("takeHand"),
             section: (payload.section as string) || "creator",
             jobId: takeJob,
             resume: { ckTake: ck("ckTake"), ckStill: ck("ckStill"), ckOpens: ck("ckOpens"), ckRoll: ck("ckRoll"), ckRaw: ck("ckRaw"), ckHost: ck("ckHost"), ckSpoke: ck("ckSpoke"), ckCuts: ck("ckCuts"), ckTrim: ck("ckTrim") },

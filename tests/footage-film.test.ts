@@ -1053,7 +1053,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.ok(srv.includes("const hand = async () => { while (next < items.length) await work(items[next++]); };") && srv.includes("await Promise.all(Array.from({ length: Math.max(1, Math.min(atOnce, items.length)) }, hand));"));
   const take = read("app", "lib", "take.server.ts");
   assert.ok(take.includes("const turn = opts.turn || (<T>(run: () => Promise<T>): Promise<T> => run());"), "one take runs its encodes at once, as it always has");
-  assert.ok(take.includes('const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-ss", Math.max(0, early - 0.005).toFixed(3),') && take.includes("const dressed = await turn(() => dressTake(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}) }));"));
+  assert.ok(take.includes('const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-ss", Math.max(0, early - 0.005).toFixed(3),') && take.includes("const dressed = await turn(() => dressTake(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }));"));
   // its parts and its two pictures arrive made: makeTake writes and draws nothing for a film
   assert.ok(srv.includes("resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },"));
   // A ROLL AGAIN: one for any moment, three for the whole film — counted across a restart — and none when TAKE_REROLLS=0
@@ -1313,4 +1313,68 @@ test("an outline one level down, or with its moments as a JSON string, is still 
   assert.deepEqual(nested, flat);
   assert.deepEqual(stringy, flat);
   assert.equal(parseFootageOutline(JSON.stringify({}), "phone", "9:16", 3), null);
+});
+
+test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it can be a toggle … Hand would need to match skin color of who is recording\"): off unless asked; the tone rides the job for the phone only, through one take, a film, a film cut to one moment and the take a film falls back to; the page's switch and swatches; the piece's record; PHONE_HELD=off still turns every hand off", () => {
+  const IDEA2 = "My TEST roommate is standing in the dark kitchen and will not turn round";
+  // ONE TAKE: off unless asked; a tone only on the phone; anything else is no hand
+  const plain = footageJob({ scare: "own", own: IDEA2, camera: "phone" });
+  assert.ok(plain.ok && !("takeHand" in plain.payload));
+  const held = footageJob({ scare: "own", own: IDEA2, camera: "phone", hand: "deep" });
+  assert.equal(held.ok && held.payload.takeHand, "deep");
+  assert.ok(!("takeHand" in (footageJob({ scare: "own", own: IDEA2, camera: "phone", hand: "green" }) as { payload: object }).payload));
+  for (const camera of ["camcorder", "bare", "bodycam", "house"]) {
+    const j = footageJob({ scare: "own", own: IDEA2, camera, hand: "tan" });
+    assert.ok(j.ok && !("takeHand" in j.payload), camera);
+  }
+  // A FILM: from one press, from an approved outline, and an outline cut down to one moment (one take, as always)
+  const press = footageFilmJob({ scare: "own", own: IDEA2, camera: "phone", moments: 3, hand: "brown" });
+  assert.equal(press.ok && press.payload.takeHand, "brown");
+  const approved = footageFilmJob({ scare: "own", camera: "phone", outline: outlineOf("phone"), hand: "light" });
+  assert.ok(approved.ok && approved.moments > 1 && approved.payload.takeHand === "light");
+  const o1 = outlineOf("phone");
+  const cut = footageFilmJob({ camera: "phone", outline: { ...o1, moments: [o1.moments[0]] }, hand: "tan" });
+  assert.ok(cut.ok && cut.moments === 1 && cut.payload.takeHand === "tan");
+  // …and a phone's moments filmed on a camcorder carry no hand
+  const cam = footageFilmJob({ scare: "own", camera: "camcorder", aspect: "16:9", outline: outlineOf("phone"), hand: "light" });
+  assert.ok(cam.ok && !("takeHand" in cam.payload));
+
+  // OFF THE QUEUE: to the film's maker and to the one take's
+  const queue = read("app", "lib", "job-queue.server.ts");
+  assert.equal(queue.split('hand: ck("takeHand"),').length - 1, 2, "both makers get the tone");
+  // THE FILM'S MAKER: every moment is dressed with it, the one take it falls back to is too, and the piece records it
+  const ff = read("app", "lib", "footage-film.server.ts");
+  assert.ok(ff.includes("look: lookFor(camera, clocks[i]),\n            hand: opts.hand,"));
+  assert.ok(ff.includes("camera, aspect, hand: opts.hand, section: opts.section, jobId: opts.jobId,"));
+  assert.ok(ff.includes('...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}),'));
+  // THE TAKE: the dressing finds the tone's picture; the env gate is now only a kill switch
+  const ts = read("app", "lib", "take.server.ts");
+  assert.ok(!ts.includes('process.env.PHONE_HELD === "on"'), "the hand is the film's own choice, not the server's");
+  assert.ok(/export function heldHand\(look: TakeDress, env: string \| undefined = process\.env\.PHONE_HELD\)/.test(ts));
+  assert.ok(ts.includes('if (!tone || env === "off") return undefined;'));
+  assert.ok(ts.includes("`phone-hand-${tone}.png`"));
+  assert.ok(ts.includes("held: heldHand(look),"));
+  assert.ok(ts.includes("...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) })"));
+  assert.ok(ts.includes('camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), dressed: !!dressed,'), "the piece records it");
+
+  // THE PAGE: the phone has a settings card; its switch starts off; on, four swatches (≥ 44 px), one tap each; every
+  // form posts the tone only while it is on; the action reads it for the outline, the film and the take
+  const ui = read("app", "routes", "web.found-footage.tsx");
+  assert.ok(ui.includes("const settings = house || pov || phone || shapeChoosable(pick.camera);"));
+  assert.ok(ui.includes("const [handOn, setHandOn] = useState(false);"));
+  assert.ok(ui.includes("const held = phone && handOn;"));
+  assert.ok(ui.includes('<Switch on={handOn} onChange={setHandOn} label={t("See the hand holding it")}'));
+  assert.ok(ui.includes("{HAND_TONES.map((k) => ("));
+  assert.ok(ui.includes('role="radio" aria-checked={tone === k} aria-label={t(TONE_NAMES[k])}'));
+  assert.equal(ui.split('{held && <input type="hidden" name="hand" value={tone} />}').length - 1, 3, "every form posts it");
+  assert.equal(ui.split('hand: form.get("hand"),').length - 1, 3, "the action reads it");
+  const px = /\.ff-tone\{[^}]*width:(\d+)px;height:(\d+)px/.exec(ui);
+  assert.ok(px && Number(px[1]) >= 44 && Number(px[2]) >= 44, "a swatch is a full tap");
+  // (the rec light is freed when the hand or its tone changes)
+  assert.ok(ui.includes("film ? posted : 0, held ? tone : 0]);"));
+  // every new word in five languages
+  const dict = read("app", "lib", "ui-i18n-dict.ts");
+  for (const w of ["See the hand holding it", "Your phone in your hand, the place soft behind it.", "Off: the phone's screen fills the picture.", "Skin tone", "Light skin", "Tan skin", "Brown skin", "Deep brown skin", "In your hand", "Just the screen"]) {
+    assert.equal(dict.split(`  ${JSON.stringify(w)}:`).length - 1, 5, w);
+  }
 });
