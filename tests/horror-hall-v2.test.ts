@@ -50,7 +50,7 @@ const roomsMod = loadTsx(read("app", "components", "film", "FilmRooms.tsx"), { "
 const houseMods = { "./LengthSlider": sliderMod, "./FilmRooms": roomsMod, "../../lib/spin-frames": spinLib, "../../lib/presenter-kits": kitsStub, "../../lib/length-energy": energyLib, "../../lib/film-rooms": roomsLib };
 const houseMod = loadTsx(view, houseMods) as { FilmHouse: unknown };
 const v2Mod = loadTsx(v2src, { "../../lib/presenter-kits": kitsStub, "../../lib/more-shelf": moreLib, "./HorrorHouse": houseMod }) as {
-  HALL_V2: Record<string, unknown> & { stockId: (s: unknown) => string | null; shelf: typeof moreLib.MORE_HORROR; tellChip: Record<string, string> }; HALL_V2_CSS: string; TURN_MS: number; FEED_START: string;
+  HALL_V2: Record<string, unknown> & { stockId: (s: unknown) => string | null; shelf: typeof moreLib.MORE_HORROR; tellChip: Record<string, string> }; HALL_V2_CSS: string; moreHref: (x: unknown, cams: unknown[]) => string | null; TURN_MS: number; FEED_START: string;
   GO_NAME: string; INK_MS: { tall: number; wide: number }; HALL_LINE: Record<"wide" | "tall", { b: number; h: number }>;
   stockKitId: (s: unknown) => string | null; voiceOf: (id: string) => string; feedTick: (s: string) => string; CastFile: unknown; Turntable: unknown; CastStage: unknown;
   HallCast: unknown; MONSTER_SPOT: Record<"wide" | "tall", { x: number; b: number; h: number }>; APPROACH_S: number; VANISH_Y: number; RIDE_RATE: number; FLY_REAL_S: number; FLY_IN_S: number; LAG_S: number; SWAY_DEG: number; SWAY_MS: number; preloadRoom: (tall: boolean) => Promise<void>; rideBackClip: (tall: boolean) => string; MoreWing: unknown; ModeSwitch: unknown; SlideHall: unknown; SlideTrip: unknown;
@@ -448,14 +448,21 @@ test("STUPID-PROOF: every step says in one plain line what to do — from the ho
 test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm two-column grid; a category goes back to Make a film, filled in", () => {
   const shelf = moreLib.MORE_HORROR;
   assert.equal(shelf.label, "More in Horror");
-  assert.ok(shelf.tiles.length <= moreLib.MORE_MAX && moreLib.MORE_MAX === 6);
-  assert.deepEqual(shelf.tiles.map((x) => x.key), ["cameras", "jump", "bed", "smile", "stairs", "knock"]);
+  // SEVEN FORMATS (2026-12-12 — the owner: "unique, hard to achieve through the main prompt outcomes"): four cameras, three
+  // of its own; no prompts left in the room
+  assert.ok(shelf.tiles.length <= moreLib.MORE_MAX && moreLib.MORE_MAX === 7);
+  assert.deepEqual(shelf.tiles.map((x) => x.key), ["phone", "camcorder", "house", "doorbell", "vhs", "pov", "exorcism"]);
+  assert.deepEqual(moreLib.moreGroups(shelf).map((g) => [g.name, g.tiles.length]), [["Found footage", 4], ["Only here", 3]]);
+  assert.ok(!shelf.tiles.some((x) => x.go.kind === "prompt"));
   for (const x of shelf.tiles) {
     assert.ok(x.name.split(" ").length <= 4, x.name);
-    assert.ok(fs.existsSync(path.join(root, "public", x.still)), x.still);
+    // a real picture, or none (a marked placeholder) — never stand-in art
+    if (x.still) assert.ok(fs.existsSync(path.join(root, "public", x.still)), x.still);
     if (x.clip) assert.ok(fs.existsSync(path.join(root, "public", x.clip)), x.clip);
-    if (x.go.kind === "prompt") { assert.ok(["still", "told", "acted"].includes(x.go.pick), x.key); assert.ok(x.go.idea.length > 40, x.key); }
+    assert.equal(!x.still, !!x.soon, x.key);
   }
+  assert.deepEqual(shelf.tiles.filter((x) => x.go.kind === "camera").map((x) => x.go.kind === "camera" && x.go.look), ["phone", "camcorder", "house"]);
+  assert.deepEqual(shelf.tiles.filter((x) => x.adult).map((x) => x.key), ["exorcism"]);
   // PREMIUM, NOT THEMED: no channel tags, no static bursts, no over-selling words
   assert.ok(!/hv-ch\b|hv-chan(?!ge)|CH \{|is-flip|setFlip|MoreRow/.test(v2src), "no channels, no burst");
   assert.ok(!/footage, scares|Real-looking/.test(JSON.stringify(shelf)));
@@ -476,14 +483,18 @@ test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm tw
   // THE VIEW: a calm two-column grid of poster cards — a picture, the name, one plain line; the cameras only where offered
   const wing = (cams: unknown[]) => renderToStaticMarkup(React.createElement(v2Mod.MoreWing, { shelf, cams, calm: false, onPrompt: nothing, onCamera: nothing, onFilm: nothing, t: say }));
   const w = wing([]);
-  assert.ok(w.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Ready-made starting points. Tap one to begin.</p></header>'));
-  assert.equal(count(w, 'class="hv-tile"'), 5);
-  assert.ok(w.includes("<b>Under the bed</b><small>A classic bedtime fear</small>"));
-  const withCams = wing([{ key: "house", name: "House cam", still: "/landing/ff-cam-house.jpg", clip: "/landing/ff-cam-house.mp4", href: "/web/found-footage?camera=house" }]);
-  assert.equal(count(withCams, 'class="hv-tile"'), 6);
+  assert.ok(w.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Formats you can only make here.</p></header>'));
+  // (no camera links — a member, not an operator: every card shown, marked, none a link)
+  assert.equal(count(w, 'class="hv-tile is-soon" aria-disabled="true"'), 7);
+  assert.equal(count(w, "<a "), 0);
+  assert.ok(w.includes('<h3 class="hv-more-gname">Found footage</h3>') && w.includes('<h3 class="hv-more-gname">Only here</h3>'));
+  const withCams = wing([{ key: "phone", name: "Phone", still: "/landing/ff-way-phone.jpg", clip: "/landing/ff-way-phone.mp4", href: "/web/found-footage?camera=phone" }, { key: "camcorder", name: "Camcorder", still: "/landing/ff-way-camcorder.jpg", clip: "/landing/ff-way-camcorder.mp4", href: "/web/found-footage?camera=camcorder" }, { key: "house", name: "House cam", still: "/landing/ff-cam-house.jpg", clip: "/landing/ff-cam-house.mp4", href: "/web/found-footage?camera=house" }]);
+  assert.ok(withCams.includes('<a data-more="phone" class="hv-tile" href="/web/found-footage?camera=phone">') && withCams.includes('href="/web/found-footage?camera=camcorder"') && withCams.includes('href="/web/found-footage?camera=house"'));
+  assert.equal(count(withCams, 'class="hv-tile is-soon"'), 4);
   assert.ok(v2css.includes(".fh.is-v2 .hv-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;"));
   // A CATEGORY TAKEN: back to Make a film, its idea in the box, its telling picked, the box scrolled to and lightly marked
   // (the studio's own ping); the cameras keep their own page
+  assert.ok(view.includes("if (go.kind !== \"prompt\") return;"));
   assert.ok(view.includes("if (x.go.kind === \"cameras\") { setMoreCams(true); openWing(\"ff\"); return; }") && view.includes("onTopic(t(go.idea));") && view.includes("if (room.options.some((op) => op.key === go.pick)) onPick(go.pick);") && view.includes("goTo(\"#fr-idea\");"));
 });
 
@@ -588,7 +599,7 @@ test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 4
   assert.equal(v2Mod.GO_NAME, "More horror — ready-made starting points");
   assert.ok(slideSrc.includes('const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span></button>;'));
   assert.ok(!/Scare starters/.test(v2src + view), "\"Scare starters\" is gone");
-  for (const w of [v2Mod.GO_NAME, "More horror", "Ready-made starting points. Tap one to begin."]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+  for (const w of [v2Mod.GO_NAME, "More horror", "Formats you can only make here.", "Found footage", "Only here", "Coming soon", "Preview coming"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
   for (const w of ["Scare starters", "Scare starters — ride the slide", "Tap one to start your film."]) assert.ok(!dict.includes("\n  " + JSON.stringify(w) + ": "), w);
   // THE TUNNEL IS THE BUTTON ("make the tunnel clickable"): the clear button over the painted words and the hole (the
   // phone's ≥ 64 px across: 28.5% of the picture), and the wide room's upper chute and painted arrow take a tap too — the finger's,
@@ -699,10 +710,16 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   assert.deepEqual(v2Mod.coverRect(390, 844, 900 / 1200), { left: -121.5, top: 0, width: 633, height: 844 });
   assert.deepEqual(v2Mod.coverRect(1600, 400, 1600 / 906), { left: 0, top: -253, width: 1600, height: 906 });
   assert.ok(slideSrc.includes("const end = coverRect(scr.width, scr.height, v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : clip.tall ? RIDE_AR.tall : RIDE_AR.wide);"));
-  assert.ok(html.includes('<header class="hv-menu-head"><h2>More horror</h2><p>Ready-made starting points. Tap one to begin.</p></header>'));
-  assert.equal(count(html, 'class="hv-mcard"'), 5, "the cameras only where offered");
-  assert.ok(html.includes('<button type="button" data-more="bed" class="hv-mcard" style="--k:1"><span class="hv-mcard-pic"><img src="/landing/ff-scare-bed.jpg"') && html.includes("<b>Under the bed</b><small>A classic bedtime fear</small>"));
-  assert.equal(count(trip([{ key: "house", name: "House cam", still: "/landing/ff-cam-house.jpg", clip: "/landing/ff-cam-house.mp4", href: "/web/found-footage?camera=house" }]), 'class="hv-mcard"'), 6);
+  assert.ok(html.includes('<header class="hv-menu-head"><h2>More horror</h2><p>Formats you can only make here.</p></header>'));
+  // a member (no camera links): all seven shown, dimmed, "Coming soon", no link, no tap
+  assert.equal(count(html, 'class="hv-mcard is-soon" aria-disabled="true"'), 7, "the cameras only where offered");
+  assert.equal(count(html, "<a "), 0);
+  // an operator: the three cameras open the maker at that look; doorbell, VHS, POV, exorcism wait, marked
+  const op = trip([{ key: "phone", name: "Phone", still: "/landing/ff-way-phone.jpg", clip: "/landing/ff-way-phone.mp4", href: "/web/found-footage?camera=phone" }, { key: "camcorder", name: "Camcorder", still: "/landing/ff-way-camcorder.jpg", clip: "/landing/ff-way-camcorder.mp4", href: "/web/found-footage?camera=camcorder" }, { key: "house", name: "House cam", still: "/landing/ff-cam-house.jpg", clip: "/landing/ff-cam-house.mp4", href: "/web/found-footage?camera=house" }]);
+  assert.ok(op.includes('<a data-more="phone" class="hv-mcard" href="/web/found-footage?camera=phone" style="--k:0">') && op.includes('<a data-more="house" class="hv-mcard" href="/web/found-footage?camera=house" style="--k:2">'));
+  assert.ok(op.includes('<div data-more="exorcism" class="hv-mcard is-soon" aria-disabled="true" style="--k:6"><span class="hv-mcard-pic"><span class="hv-ph"><small>Preview coming</small></span></span><i class="hv-soon">Coming soon</i><span class="hv-mcard-txt"><b>Exorcism</b><small>A cinematic rite. 18+</small></span></div>'));
+  assert.ok(op.includes('<section class="hv-menu-group" data-group="footage"><h3 class="hv-menu-gname">Found footage</h3>') && op.includes('<section class="hv-menu-group" data-group="only"><h3 class="hv-menu-gname">Only here</h3>'));
+  assert.equal(v2Mod.moreHref(moreLib.MORE_HORROR.tiles[0], []), null);
   // a scrim so the words read, light, coming up with them
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient("));
   // POSTERS (the owner: "looks rough"): the picture fills the card, its name and one short line over a soft fall of dark
@@ -1011,7 +1028,7 @@ test("THEIR HORROR FILMS AT THE PAGE'S FOOT (\"doesn't need a tab button… simi
   assert.ok(v2css.includes(".fh.is-v2 .hv-films-thumb{position:relative;display:block;width:112px;height:150px;"));
   // the pill and the menu say what they hold
   assert.ok(on.includes(GO_PILL));
-  for (const w of ["See all in Archive", "More horror", "Ready-made starting points. Tap one to begin."]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+  for (const w of ["See all in Archive", "More horror", "Formats you can only make here."]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
 });
 
 test("THE MUSIC VIDEO'S CAST PICKER IN THE HALL (\"the cast picker from music video that has the create option also\"): one component, both pages", () => {
@@ -1090,7 +1107,7 @@ test("THE LIVE REVIEW, 2026-12-11 (a 390 phone, a 1536 × 730 laptop): the picke
   assert.deepEqual(["MEI", "VALENTINA", "THE KEEPER", "Danny Test", "mei"].map(plain), ["Mei", "Valentina", "The Keeper", "Danny Test", "mei"]);
   // THE MORE HORROR ROOM: every subtitle read whole (two lines, held for all six), a readable line under the title, no
   // bar, the phone's crop clear of the slide, a bigger grid and Back on a wide screen
-  assert.deepEqual(moreLib.MORE_HORROR.tiles.map((x) => x.line), ["Phone and CCTV style", "Quiet build, one shock", "A classic bedtime fear", "Something is off", "Told in still photos", "A late-night visitor"]);
+  assert.deepEqual(moreLib.MORE_HORROR.tiles.map((x) => x.line), ["Shaky phone footage, filmed as it happens", "Home-video tape with a date stamp", "A fixed camera in the corner of a room", "Porch camera at night, and a knock", "A tape someone shouldn't have", "Walk through it. You set how scary", "A cinematic rite. 18+"]);
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.6em;"));
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu{overflow-x:hidden;scrollbar-width:none;}"));
   assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-scrim{background:radial-gradient(38px 13% at 0 41.5%,rgba(166,176,176,.97) 60%,rgba(166,176,176,0)),") && !/hv-room-pic\{object-position/.test(v2css), "the room's frame stays the ride's last frame");
@@ -1135,4 +1152,12 @@ test("THE LAPTOP REVIEW, 2026-12-12: no CAM stamp; a taller cast; three dashed p
   assert.ok(wide.includes(".fh.is-v2{column-gap:16px;}") && wide.includes(".fh.is-v2 .fh-hall{position:relative;top:auto;border-radius:18px;}") && wide.includes(".fh.is-v2 .fh-room{border-radius:18px;}"));
   assert.ok(!/position:sticky/.test(v2css), "v2 sticks nothing");
   for (const w of ["Add cast", "Auto-cast"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+});
+
+test("SEVEN FORMATS, 2026-12-12: the past films' names without \"Horror Film — \"; two old starting points live on in Suggest a plot", () => {
+  assert.ok(view.includes('{f.title.replace(/^\\s*horror film\\s*[—–:-]\\s*/i, "") || f.title}'));
+  const trim = (s: string) => s.replace(/^\s*horror film\s*[—–:-]\s*/i, "") || s;
+  assert.deepEqual(["Horror Film — The Night Nurse", "Horror Film - Room 9", "The Smile", "Horror Film — "].map(trim), ["The Night Nurse", "Room 9", "The Smile", "Horror Film — "]);
+  const what = surpriseLib.SURPRISE_POOLS.horror.what.map((x) => x.text);
+  assert.ok(what.some((x) => x.includes("smiling at their window all night")) && what.some((x) => x.includes("knocks at 3 a.m.")));
 });

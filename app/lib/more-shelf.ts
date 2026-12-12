@@ -3,22 +3,44 @@
  * effects. But we need it to not look too busy" — and of the first try: "we're selling too hard into horror … that
  * placement makes it appear like part of the flow, not additional categories within horror. We're going for premium").
  *
- * So: OUT OF THE FLOW. The top of the house has a two-way switch — "Make a film | More in Horror" — and "More in …" is a
- * calm grid of categories (a poster, a name, one plain line), at most SIX. A category is one of two things:
- *   prompt   a ready-made starting point: its words go into the idea box and its telling is picked — back in "Make a film"
- *   cameras  the house's own cameras (Caught on camera), where they are offered: its own page, each camera a link
- * And the one plain line under each step of the studio. Every word is said through t(). Nothing here stores, sends or
- * spends anything. */
+ * 2026-12-12 — SEVEN FORMATS, NOT SIX PROMPTS (the owner: "The more in horror design is unique, hard to achieve through
+ * the main prompt outcomes. Like the found footage one"; the six prompt tiles were "weak"). The room holds only what the
+ * idea box cannot make: four found-footage cameras and three formats of its own. Two of the old prompts live on in
+ * Suggest a plot (surprise-pools.ts); the rest are gone.
+ *
+ * A card is one of:
+ *   camera   a found-footage look: the found-footage maker, that look picked (its own page; an operator's until priced)
+ *   format   a format of its own — `soon` while it is not built yet: shown, never tapped
+ *   prompt   a ready-made starting point (words into the idea box, its telling picked) — kept for a house that has them
+ *   cameras  the old "Caught on camera" door (a list of cameras) — kept for a house that has it
+ * Every word is said through t(). Nothing here stores, sends or spends anything. */
+
+/** A found-footage look a camera card opens the maker at (camera-dress.ts → CameraLook). */
+export type MoreLook = "phone" | "camcorder" | "house";
+/** A format of the room's own. */
+export type MoreFormat = "doorbell" | "vhs" | "pov" | "exorcism";
+export type MoreGo =
+  | { kind: "prompt"; idea: string; pick: string }
+  | { kind: "cameras" }
+  | { kind: "camera"; look: MoreLook }
+  | { kind: "format"; format: MoreFormat; href?: string };
 
 export type MoreTile = {
   key: string;
-  /** a short name, and one short neutral line — through t() */
+  /** a short name, and ONE plain line that says what you get — through t() */
   name: string;
   line: string;
-  /** its picture (public/…) and, where there is one, a short quiet clip that loops on it */
-  still: string;
+  /** which group of the room it stands in (MoreShelf.groups) */
+  group?: string;
+  /** its picture (public/…) and, where there is one, a short quiet clip that loops on it — none: a marked placeholder,
+   *  never stand-in art */
+  still?: string;
   clip?: string;
-  go: { kind: "prompt"; idea: string; pick: string } | { kind: "cameras" };
+  /** not built yet: shown, marked "Coming soon", never tapped */
+  soon?: boolean;
+  /** 18+ — its own card says so, and its page asks */
+  adult?: boolean;
+  go: MoreGo;
 };
 export type StepLines = { idea: string; tells: string; cast: string; monster: string; length: string };
 export type MoreShelf = {
@@ -26,30 +48,37 @@ export type MoreShelf = {
   label: string;
   /** one plain line under the heading */
   line: string;
+  /** the room's groups, in order — a tile names its own; none: one group of everything */
+  groups?: ReadonlyArray<{ key: string; name: string }>;
   tiles: readonly MoreTile[];
   steps: StepLines;
 };
 
-/** The most categories a view shows ("not too busy"). */
-export const MORE_MAX = 6;
+/** The most cards a view shows. */
+export const MORE_MAX = 7;
+
+/** A shelf's tiles, grouped as it says (a group with nothing in it is not shown); a shelf with no groups is one. */
+export function moreGroups(shelf: MoreShelf, tiles: readonly MoreTile[] = shelf.tiles): Array<{ key: string; name: string; tiles: MoreTile[] }> {
+  if (!shelf.groups?.length) return [{ key: "all", name: "", tiles: [...tiles] }];
+  return shelf.groups.map((g) => ({ ...g, tiles: tiles.filter((x) => x.group === g.key) })).filter((g) => g.tiles.length > 0);
+}
 
 const L = "/landing/";
-/** HORROR'S: its cameras, and five starting points — each a prompt made for it, on the telling that shows it best. */
+/** HORROR'S: four found-footage cameras, and three formats only this room makes. */
 export const MORE_HORROR: MoreShelf = {
   label: "More in Horror",
-  line: "Ready-made starting points. Tap one to begin.",
+  line: "Formats you can only make here.",
+  groups: [{ key: "footage", name: "Found footage" }, { key: "only", name: "Only here" }],
   tiles: [
-    { key: "cameras", name: "Caught on camera", line: "Phone and CCTV style", still: `${L}ff-cam-house.jpg`, clip: `${L}ff-cam-house.mp4`, go: { kind: "cameras" } },
-    { key: "jump", name: "The jump scare", line: "Quiet build, one shock", still: `${L}ff-scare-lookup.jpg`,
-      go: { kind: "prompt", pick: "told", idea: "A babysitter checks on the sleeping baby; the hallway is silent and empty for a long moment, then something is suddenly standing right behind her." } },
-    { key: "bed", name: "Under the bed", line: "A classic bedtime fear", still: `${L}ff-scare-bed.jpg`,
-      go: { kind: "prompt", pick: "acted", idea: "A kid swears something lives under the bed; their dad kneels down to look with a flashlight, and something looks back." } },
-    { key: "smile", name: "The smile", line: "Something is off", still: `${L}ff-scare-smile.jpg`,
-      go: { kind: "prompt", pick: "acted", idea: "Two roommates notice the neighbour across the street has been smiling at their window all night, without moving." } },
-    { key: "stairs", name: "On the stairs", line: "Told in still photos", still: `${L}ff-scare-stairs.jpg`,
-      go: { kind: "prompt", pick: "still", idea: "A family's holiday photos: in each one, a figure at the bottom of the stairs stands one step closer to the camera." } },
-    { key: "knock", name: "The 3 a.m. knock", line: "A late-night visitor", still: `${L}ff-scare-welfare.jpg`,
-      go: { kind: "prompt", pick: "told", idea: "At 3 a.m. someone knocks and says it is the police doing a welfare check, but the voice sounds exactly like her husband, who is asleep beside her." } },
+    // (the cameras' pictures are real takes of each look: the phone's recording screen, the camcorder's tape, the house
+    //  camera's corner — /landing/ff-way-*.mp4 and ff-cam-house.mp4)
+    { key: "phone", group: "footage", name: "iPhone recording", line: "Shaky phone footage, filmed as it happens", still: `${L}ff-way-phone.jpg`, clip: `${L}ff-way-phone.mp4`, go: { kind: "camera", look: "phone" } },
+    { key: "camcorder", group: "footage", name: "Camcorder", line: "Home-video tape with a date stamp", still: `${L}ff-way-camcorder.jpg`, clip: `${L}ff-way-camcorder.mp4`, go: { kind: "camera", look: "camcorder" } },
+    { key: "house", group: "footage", name: "House camera", line: "A fixed camera in the corner of a room", still: `${L}ff-cam-house.jpg`, clip: `${L}ff-cam-house.mp4`, go: { kind: "camera", look: "house" } },
+    { key: "doorbell", group: "footage", name: "Doorbell camera", line: "Porch camera at night, and a knock", soon: true, go: { kind: "format", format: "doorbell" } },
+    { key: "vhs", group: "only", name: "Creepy VHS", line: "A tape someone shouldn't have", soon: true, go: { kind: "format", format: "vhs" } },
+    { key: "pov", group: "only", name: "Horror POV", line: "Walk through it. You set how scary", soon: true, go: { kind: "format", format: "pov" } },
+    { key: "exorcism", group: "only", name: "Exorcism", line: "A cinematic rite. 18+", soon: true, adult: true, go: { kind: "format", format: "exorcism" } },
   ],
   steps: {
     idea: "Type what happens.",
