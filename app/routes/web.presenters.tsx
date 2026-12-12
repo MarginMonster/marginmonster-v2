@@ -7,7 +7,7 @@ import { useT } from "../lib/ui-lang";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { db } from "../db.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
-import { LIVE_AVATARS, STOCK_CHARACTERS, OUTFITS, FIRST_STYLE_LABEL, avatarImg, baseAvatarId, styleId, DESIGNED_VOICES, privateCastFor, type Avatar, type CharacterKind } from "../lib/avatars";
+import { LIVE_AVATARS, STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS, STOCK_PREVIEW_PUBLIC, stockCharactersFor, isPreviewStock, OUTFITS, FIRST_STYLE_LABEL, avatarImg, baseAvatarId, styleId, DESIGNED_VOICES, privateCastFor, type Avatar, type CharacterKind } from "../lib/avatars";
 import { AVATAR_VOICES, DEFAULT_AVATAR_VOICE } from "../lib/avatar-voice-catalog";
 import { TOKEN_COST } from "../lib/plan-config";
 import { stockSpin, stockCut, stockLooks, customSpin, customCut, spinFrame, type Spin } from "../lib/presenter-kits";
@@ -46,6 +46,8 @@ type Member = {
   id: string; rowId: string; name: string; custom: boolean;
   /** A person, or a character that is not one (the stock cartoon characters and monsters). */
   kind: CharacterKind;
+  /** A folklore figure (Santa Claus, Bigfoot) — a TAG beside the kind, what the "Legends" filter shows. */
+  legend: boolean;
   vibe: string; about: string; gender: "f" | "m"; age: string; energy: "hype" | "warm" | "calm";
   img: string; cut: string | null; looks: Look[];
   cutsPending: boolean;
@@ -104,7 +106,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       };
     });
     return {
-      id: c.id, rowId: c.rowId, name: c.name, custom: true, kind: (c.kind || "person") as CharacterKind,
+      id: c.id, rowId: c.rowId, name: c.name, custom: true, kind: (c.kind || "person") as CharacterKind, legend: false,
       vibe: c.kind === "monster" ? "Your creature" : c.kind === "cartoon" ? "Your cartoon" : "Your character", about: /the brand's own presenter character$/.test(c.desc) ? "" : sentence(c.desc),
       gender: c.gender, age: "", energy: c.energy,
       img: c.img, cut: cutAt(0),
@@ -130,7 +132,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       looks.push({ label: st.label, img: st.img, cut: stockCut(kit, 0), spin: stockSpin(kit, 0), spinState: "none" });
     }
     return {
-      id: a.id, rowId: "", name: a.name, custom: false, kind: a.kind || "person",
+      id: a.id, rowId: "", name: a.name, custom: false, kind: a.kind || "person", legend: !!a.legend,
       vibe: a.vibe, about: sentence(a.desc), gender: a.gender, age: ageText(a), energy: a.energy,
       img, cut, looks: [...looks, ...extraLooks(a.id)],
       cutsPending: false,
@@ -149,6 +151,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const stock: Member[] = [];
   people.forEach((p, i) => { stock.push(p); if (i % 3 === 2 && turns.length) stock.push(turns.shift() as Member); });
   stock.push(...turns);
+  // THE NEXT STOCK CHARACTERS (stock-characters.ts → PREVIEW_STOCK_CHARACTERS: more horror creatures, and the
+  // legends) — shown to the admin account alone until STOCK_PREVIEW_PUBLIC is flipped. They stand AFTER the
+  // cast every member has, so nothing a member sees moves.
+  const { isAdminEmail: previewFor } = await import("../lib/admin.server");
+  if (STOCK_PREVIEW_PUBLIC || previewFor(account.email)) stock.push(...PREVIEW_STOCK_CHARACTERS.map(asMember));
   // THE STOCK CAST LEADS (the owner, 2026-11-24: "cast looks good but personalized characters should
   // prioritize stock for the sake of user interface") — the cast the page was designed around, cut out on
   // one backdrop; your own characters follow, and have their own "Yours" tab. (The Brand Face and the
@@ -216,6 +223,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const ownRow = async () =>
     cav.isCustomAvatarId(avatarId) ? db.customAvatar.findFirst({ where: { id: avatarId.slice(cav.CUSTOM_PREFIX.length), shopId: shop.id } }) : null;
   const gone = () => json({ error: tr(lang, "That presenter is already gone.") });
+  // The preview stock characters are the admin account's alone until their flag is flipped (stock-characters.ts).
+  const previewOpen = (await import("../lib/admin.server")).isAdminEmail(account.email);
+  if (isPreviewStock(avatarId) && !previewOpen) return gone();
 
   // None of these is gated on a plan: looking after your own cast (a voice, a name, your Brand Face,
   // removing one) must keep working for a lapsed merchant, exactly as it does in the Studio.
@@ -257,7 +267,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "fav") {
     const castable = cav.isCustomAvatarId(avatarId)
       ? !!(await ownRow())
-      : [...privateCastFor(account.email, shop.id, shop.domain), ...LIVE_AVATARS, ...STOCK_CHARACTERS].some((a) => a.id === avatarId);
+      : [...privateCastFor(account.email, shop.id, shop.domain), ...LIVE_AVATARS, ...stockCharactersFor(previewOpen)].some((a) => a.id === avatarId);
     if (!castable) return gone();
     await cav.setFavourite(shop.id, avatarId, form.get("on") === "1");
     return json({ ok: "fav" });
@@ -344,7 +354,7 @@ function lineupOf(cast: Member[], brandFaceId: string | null): Standing[] {
   return row;
 }
 
-type Show = "all" | "fav" | "mine" | CharacterKind;
+type Show = "all" | "fav" | "mine" | "legend" | CharacterKind;
 
 export default function PresenterHub() {
   const d = useLoaderData<typeof loader>();
@@ -355,7 +365,7 @@ export default function PresenterHub() {
   const location = useLocation();
   const revalidator = useRevalidator();
   const who = sp.get("who");
-  const [picked, setShow] = useState<Show>(() => { const v = sp.get("show"); return v === "fav" || v === "mine" || v === "person" || v === "cartoon" || v === "monster" ? v : "all"; });
+  const [picked, setShow] = useState<Show>(() => { const v = sp.get("show"); return v === "fav" || v === "mine" || v === "person" || v === "cartoon" || v === "monster" || v === "legend" ? v : "all"; });
   // "Create your own character" opens here, in place (?forge=1 opens it straight away)
   const [forgeOpen, setForgeOpen] = useState(sp.get("forge") === "1");
   // STARS. Shown the moment they're tapped (the save doesn't reload the cast — see shouldRevalidate);
@@ -382,11 +392,13 @@ export default function PresenterHub() {
     { id: "person", label: "People", n: cast.filter((c) => c.kind === "person").length },
     { id: "cartoon", label: "Cartoons", n: cast.filter((c) => c.kind === "cartoon").length },
     { id: "monster", label: "Monsters", n: cast.filter((c) => c.kind === "monster").length },
+    // (folklore figures — a tag beside the kind; no legend in this viewer's cast = no chip, as for every tab)
+    { id: "legend", label: "Legends", n: cast.filter((c) => c.legend).length },
   ] as Array<{ id: Show; label: string; n: number }>).filter((x) => x.n > 0);
   // A tab that no longer exists (you deleted your last character while on "Yours") must not leave an
   // empty grid with no chip lit.
   const show: Show = tabs.some((x) => x.id === picked) ? picked : "all";
-  const shown = (show === "all" ? cast : cast.filter((c) => (show === "fav" ? favs.has(c.id) : show === "mine" ? c.custom : c.kind === show)))
+  const shown = (show === "all" ? cast : cast.filter((c) => (show === "fav" ? favs.has(c.id) : show === "mine" ? c.custom : show === "legend" ? c.legend : c.kind === show)))
     .filter((c) => passes(c, filt));
   // ← → in the character view page through what the grid is showing — unless the presenter that is
   // open isn't among them (a link straight to someone the filter hides), then through everyone
@@ -549,7 +561,7 @@ export default function PresenterHub() {
             <Link to={`/web/presenters?who=${encodeURIComponent(c.id)}`} state={{ hub: true }} preventScrollReset className={`ph-face${isBf ? " bf" : ""}`}>
               {isBf && <span className="ph-bfbadge"><Ico n="star" size={10} /> {t("Brand Face")}</span>}
               {c.custom && !isBf && <span className="ph-yoursbadge">{t("Yours")}</span>}
-              {c.kind !== "person" && <span className={`ph-kind ${c.kind}`}>{t(c.kind === "cartoon" ? "Cartoon" : "Monster")}</span>}
+              {c.legend ? <span className="ph-kind legend">{t("Legend")}</span> : c.kind !== "person" && <span className={`ph-kind ${c.kind}`}>{t(c.kind === "cartoon" ? "Cartoon" : "Monster")}</span>}
               <span className={`ph-face-img ph-bd${c.cut ? "" : " raw"}`}>
                 <img src={c.cut || c.img} alt={c.name} loading="lazy" draggable={false} />
                 {/* bottom-left of the picture: the top-right corner is the star's */}
@@ -731,9 +743,9 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
   const gender = c.gender === "f" ? "f" : "m";
   const showLooks = c.looks.length > 1;
   // a cartoon or a creature — one of the stock ones, or one you made: it is cast in films, not in ads
-  const isCharacter = c.kind !== "person";
+  const isCharacter = c.kind !== "person" || c.legend;
   const characterKind = c.kind === "person" ? undefined : c.kind;
-  const badge = isBrandFace ? t("Brand Face") : c.custom ? t("Your character") : c.kind === "cartoon" ? t("Cartoon character") : c.kind === "monster" ? t("Monster") : t("Pro cast");
+  const badge = isBrandFace ? t("Brand Face") : c.custom ? t("Your character") : c.legend ? t("Legend") : c.kind === "cartoon" ? t("Cartoon character") : c.kind === "monster" ? t("Monster") : t("Pro cast");
   // Removing one of your own presenters. It sits at the end of what scrolls on a desktop ("in") and
   // after the actions on a phone ("out") — the stylesheet shows one of the two.
   const danger = (where: "in" | "out") => c.custom ? (
@@ -914,8 +926,10 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
               // A character belongs in a story: its way in is Movie Maker, where it is offered in the
               // cast step of the format it suits. (It is not offered as an ad presenter or a Brand Face.)
               <>
-                <Link to="/web/film" className="wb-btn pc-act-main"><Ico n="film" size={15} /> {c.kind === "cartoon" ? t("Cast {name} in a Kids Cartoon", { name: c.name }) : t("Cast {name} in a Horror Story", { name: c.name })}</Link>
-                <p className="pc-fine">{c.kind === "cartoon"
+                <Link to="/web/film" className="wb-btn pc-act-main"><Ico n="film" size={15} /> {c.legend ? t("Cast {name} in a movie", { name: c.name }) : c.kind === "cartoon" ? t("Cast {name} in a Kids Cartoon", { name: c.name }) : t("Cast {name} in a Horror Story", { name: c.name })}</Link>
+                <p className="pc-fine">{c.legend
+                  ? t("In Movie Maker, write your story — {name} is in the cast step.", { name: c.name })
+                  : c.kind === "cartoon"
                   ? t("In Movie Maker, pick Kids Cartoon and write your story — {name} is in the cast step, under “Pick a presenter”.", { name: c.name })
                   : t("In Movie Maker, pick Horror Story and write your story — {name} is in the cast step, under “Pick a presenter”.", { name: c.name })}</p>
                 {/* a character that was made Brand Face before that was limited to people can still be un-made */}
@@ -1071,6 +1085,7 @@ ${CAST_ID_CSS}
 .ph-kind{position:absolute;top:9px;left:9px;z-index:2;display:inline-flex;align-items:center;font-size:10px;font-weight:800;border-radius:999px;padding:3px 8px;line-height:1.2;box-shadow:0 2px 6px rgba(0,0,0,.18);}
 .ph-kind.cartoon{background:#FFD45C;color:#4A3300;}
 .ph-kind.monster{background:#2B2140;color:#E9DEFF;}
+.ph-kind.legend{background:#0C7A46;color:#FFF6DC;}
 .pc-badge.cartoon{background:#FFE9A8;color:#4A3300;}
 .pc-badge.monster{background:#2B2140;color:#E9DEFF;}
 /* "make your own" — the first tile of the grid */

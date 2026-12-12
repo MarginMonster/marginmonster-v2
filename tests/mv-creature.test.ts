@@ -46,7 +46,7 @@ test("a cast picture is recognised by its file, however its address is written",
 
 test("who is a character is the SERVER'S own knowledge: the stock characters and the shop's own", () => {
   const kinds = read("app", "lib", "cast-kinds.server.ts");
-  assert.ok(kinds.includes("for (const a of STOCK_CHARACTERS) if (a.kind && a.kind !== \"person\") files.add(pictureFile(avatarImg(a.id, 0)));"));
+  assert.ok(kinds.includes("for (const a of [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS]) if (a.kind && a.kind !== \"person\") files.add(pictureFile(avatarImg(a.id, 0)));"));
   assert.ok(kinds.includes("for (const c of await customCastFor(shopId)) {") && kinds.includes("if (!c.kind || c.kind === \"person\") continue;"));
   // every stock character is a character (none would slip past as a person)
   assert.ok(STOCK_CHARACTERS.length >= 6 && STOCK_CHARACTERS.every((a) => a.kind === "cartoon" || a.kind === "monster"));

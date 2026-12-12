@@ -6,7 +6,7 @@
 
 import RAW from "./avatars-data.json";
 import LEDGER from "./voice-design-ledger.json";
-import { STOCK_CHARACTERS } from "./stock-characters";
+import { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS } from "./stock-characters";
 
 export type Gender = "f" | "m";
 export type AgeBand = "young" | "mid" | "mature"; // ~20s / 30s-40s / 50s+
@@ -52,6 +52,11 @@ export type Avatar = {
   /** HOW THEY MOVE, in the maker's words ("crawls on walls, head twitching") — a member's own character only
    *  (character-motion.ts). It travels at the end of the look (lookWithMotion). */
   motion?: string;
+  /** A LEGEND — a folklore figure nobody owns (Santa Claus, Bigfoot), in our own design. A tag, not a
+   *  kind: to the film engine a legend is a person or a monster; the cast page files it under "Legends". */
+  legend?: boolean;
+  /** How this character MOVES, when it is not how a person does ("jerks and snaps between poses"). */
+  moves?: string;
 };
 
 /* Derive persona traits from the desc + vibe (the cast is authored with clear
@@ -161,13 +166,14 @@ export function privateCastFor(...identities: (string | null | undefined)[]): Av
 }
 
 // The stock characters (cartoon characters, monsters) live in their own file — see there.
-export { STOCK_CHARACTERS };
+export { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS };
+export { STOCK_PREVIEW_PUBLIC, stockCharactersFor, isPreviewStock } from "./stock-characters";
 export { FIRST_STYLE_LABEL, STYLE_SEP, baseAvatarId, styleId } from "./stock-characters";
 
 /* Lookups include the private cast and the stock characters — generation pipelines
  * resolve by id after the picker has already enforced visibility. */
 export const AVATAR_BY_ID: Record<string, Avatar> = Object.fromEntries(
-  [...AVATARS, ...PRIVATE_AVATARS.map(({ owners: _owners, ...a }) => a), ...STOCK_CHARACTERS].map((a) => [a.id, a])
+  [...AVATARS, ...PRIVATE_AVATARS.map(({ owners: _owners, ...a }) => a), ...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].map((a) => [a.id, a])
 );
 
 /* Wardrobe — 4 outfit variants per avatar. `desc` feeds both the portrait
