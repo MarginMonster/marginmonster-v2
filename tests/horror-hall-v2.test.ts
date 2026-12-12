@@ -103,7 +103,9 @@ test("THE GATE: no v2 handed in, the house is drawn exactly as it was before v2 
   assert.equal(drawAll({ v2: undefined }), off);
   // (taken 2026-12-08 from HorrorHouse.tsx as it was in the commit BEFORE v2, drawn with these very scenes: if the house
   //  is changed on purpose later, take it again — and say why, as the sheet's own hash says it)
-  assert.equal(crypto.createHash("sha256").update(off).digest("hex"), "820b4274f35f1d48f5b761db56db9dae684ea83d040009587bf93985cdb96b4f");
+  // (taken again 2026-12-12: only the two sample clips' file names changed — horror-pictures-2, horror-acted-2 — new names
+  //  because the old ones are cached for a year; the house itself is as it was)
+  assert.equal(crypto.createHash("sha256").update(off).digest("hex"), "70e6bd099bb6e552e6a5068404b52b70b7905b204023e9acee28e4f0b77ca43c");
   for (const mark of ["is-v2", "hv-", "CAM 01", "03:14:07", "Hear their voice", "data-v2door"]) assert.ok(!off.includes(mark), `no ${mark} without v2`);
 });
 
@@ -263,7 +265,7 @@ test("WHAT IT STANDS ON is in the repository: every stock actor's 60 frames and 
   assert.equal(v2Mod.voiceOf("mei"), "/voices/mei.mp3");
   // HOW IT'S TOLD: each card's own film, muted, on hover / focus (the house's HouseClip) — the three are there
   const s = roomSamples(horror);
-  assert.deepEqual(Object.values(s).map((x) => x.src).sort(), ["/film-samples/horror-acted.mp4", "/film-samples/horror-pictures.mp4", "/film-samples/horror-video.mp4"]);
+  assert.deepEqual(Object.values(s).map((x) => x.src).sort(), ["/film-samples/horror-acted-2.mp4", "/film-samples/horror-pictures-2.mp4", "/film-samples/horror-video.mp4"]);
   for (const x of Object.values(s)) { assert.ok(fs.existsSync(path.join(root, "public", x.src)), x.src); assert.ok(fs.existsSync(path.join(root, "public", x.poster)), x.poster); }
   const html = draw({ v2: v2Mod.HALL_V2 });
   for (const x of Object.values(s)) assert.ok(html.includes(`<video class="fh-clip" src="${x.src}" muted="" loop="" playsinline="" preload="none"`), x.src);
