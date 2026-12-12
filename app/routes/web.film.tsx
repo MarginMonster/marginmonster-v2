@@ -3904,7 +3904,11 @@ export default function FilmStudio() {
       // THE FILM IS CAST WITH WHOEVER STANDS IN THE HALL when Start is pressed (2026-12-01): the ones we cast into its
       // lit places become the builder's picks here — the Cast card, the hidden `filmCast` field and the film say the
       // names the hall and the line above Start said. (hallIds is the picks themselves wherever the hall casts nobody.)
-      if (hallOn && hallIds.join(",") !== storyPick.join(",")) setStoryPick(hallIds);
+      // (THE SLIDE ROOM, 2026-12-12 — found testing it as a customer: one actor picked, and the film was cast with two. Its
+      //  empty places say "Optional": whoever the member picked IS the cast, and nobody is cast beside them. Nobody picked
+      //  at all is still "Auto-cast", as the line above Start says.)
+      if (hallV2On && hallPicks.length) { if (hallPicks.join(",") !== storyPick.join(",")) setStoryPick(hallPicks); }
+      else if (hallOn && hallIds.join(",") !== storyPick.join(",")) setStoryPick(hallIds);
       try {
         // (REMEMBERED: only who the CUSTOMER chose — hallPicks. The pair we cast into an untouched hall is not their
         //  cast: kept, it would stand there on every visit after and the hall would never revolve again.)

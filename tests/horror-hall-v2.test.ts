@@ -103,9 +103,9 @@ test("THE GATE: no v2 handed in, the house is drawn exactly as it was before v2 
   assert.equal(drawAll({ v2: undefined }), off);
   // (taken 2026-12-08 from HorrorHouse.tsx as it was in the commit BEFORE v2, drawn with these very scenes: if the house
   //  is changed on purpose later, take it again — and say why, as the sheet's own hash says it)
-  // (taken again 2026-12-12: only the two sample clips' file names changed — horror-pictures-3, horror-acted-3 — new names
+  // (taken again 2026-12-12: only the two sample clips' file names changed — horror-pictures-4, horror-acted-4 — new names
   //  because the old ones are cached for a year; the house itself is as it was)
-  assert.equal(crypto.createHash("sha256").update(off).digest("hex"), "e326d2b632fd55e2d0f6568ae85ecc09ec46eb1a22ae57203e61e7e8f5af32fd");
+  assert.equal(crypto.createHash("sha256").update(off).digest("hex"), "722fb4a1a9b4c7db07d2bf953344453991fb31f46305a6abd24bf6ed7286b5b1");
   for (const mark of ["is-v2", "hv-", "CAM 01", "03:14:07", "Hear their voice", "data-v2door"]) assert.ok(!off.includes(mark), `no ${mark} without v2`);
 });
 
@@ -265,7 +265,7 @@ test("WHAT IT STANDS ON is in the repository: every stock actor's 60 frames and 
   assert.equal(v2Mod.voiceOf("mei"), "/voices/mei.mp3");
   // HOW IT'S TOLD: each card's own film, muted, on hover / focus (the house's HouseClip) — the three are there
   const s = roomSamples(horror);
-  assert.deepEqual(Object.values(s).map((x) => x.src).sort(), ["/film-samples/horror-acted-3.mp4", "/film-samples/horror-pictures-3.mp4", "/film-samples/horror-video.mp4"]);
+  assert.deepEqual(Object.values(s).map((x) => x.src).sort(), ["/film-samples/horror-acted-4.mp4", "/film-samples/horror-pictures-4.mp4", "/film-samples/horror-video.mp4"]);
   for (const x of Object.values(s)) { assert.ok(fs.existsSync(path.join(root, "public", x.src)), x.src); assert.ok(fs.existsSync(path.join(root, "public", x.poster)), x.poster); }
   const html = draw({ v2: v2Mod.HALL_V2 });
   for (const x of Object.values(s)) assert.ok(html.includes(`<video class="fh-clip" src="${x.src}" muted="" loop="" playsinline="" preload="none"`), x.src);
@@ -1181,4 +1181,10 @@ test("SEVEN FORMATS, 2026-12-12: the past films' names without \"Horror Film —
   assert.deepEqual(["Horror Film — The Night Nurse", "Horror Film - Room 9", "The Smile", "Horror Film — "].map(trim), ["The Night Nurse", "Room 9", "The Smile", "Horror Film — "]);
   const what = surpriseLib.SURPRISE_POOLS.horror.what.map((x) => x.text);
   assert.ok(what.some((x) => x.includes("smiling at their window all night")) && what.some((x) => x.includes("knocks at 3 a.m.")));
+});
+
+test("THE SLIDE ROOM casts only who was picked: one actor picked is a film of one — nobody is cast into an Optional place", () => {
+  const ui = fs.readFileSync(path.join(root, "app", "routes", "web.film.tsx"), "utf8");
+  assert.ok(ui.includes('if (hallV2On && hallPicks.length) { if (hallPicks.join(",") !== storyPick.join(",")) setStoryPick(hallPicks); }'));
+  assert.ok(ui.includes('else if (hallOn && hallIds.join(",") !== storyPick.join(",")) setStoryPick(hallIds);'), "an untouched hall is still auto-cast");
 });
