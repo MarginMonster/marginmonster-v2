@@ -793,6 +793,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const takeMore = (x: MoreTile) => {
     if (x.go.kind === "cameras") { setMoreCams(true); openWing("ff"); return; }
     const go = x.go;
+    // (a camera or a format of its own is a link of its own — only a starting point comes here)
+    if (go.kind !== "prompt") return;
     setMoreCams(false);
     onTopic(t(go.idea));
     if (room.options.some((op) => op.key === go.pick)) onPick(go.pick);
@@ -1143,7 +1145,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                       {/* (THE FILM'S OWN PICTURE — the owner, 2026-12-12: the cast-portrait covers "don't look good, and they are repetitive": a frame
                           of the film itself, its title over it; the poster only where no frame can be made) */}
                       <span className="hv-films-thumb" style={{ backgroundImage: `url(${sceneOf(f)}), url(${coverOf(f)})` }}>
-                        {f.title ? <b className="hv-films-name">{f.title}</b> : null}
+                        {f.title ? <b className="hv-films-name">{f.title.replace(/^\s*horror film\s*[—–:-]\s*/i, "") || f.title}</b> : null}
                         <span className="hv-films-tag">▶ {t(f.told === "acted" ? "Acted" : f.told === "still" ? "Pictures" : "Video")}</span>
                       </span>
                     </a>

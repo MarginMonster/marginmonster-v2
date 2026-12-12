@@ -90,6 +90,9 @@ const HORROR: SurprisePools = {
     T("the radio keeps tuning itself to the same voice", "home", "car", "work", "outdoors", "roadside"),
     T("a child's drawing shows them asleep, drawn from inside the room", "home", "travel"),
     T("a neighbour waves from the window of an empty house", "home"),
+    // (two of the old "More in Horror" starting points, 2026-12-12 — "The smile" and "The 3 a.m. knock")
+    T("the neighbour across the street has been smiling at their window all night without moving", "home", "travel"),
+    T("someone knocks at 3 a.m. saying it's a welfare check, in the voice of someone asleep in the next room", "home", "travel"),
     T("the lift keeps stopping on a floor that doesn't exist", "work", "travel", "care"),
     T("something knocks back from inside the wall", "home", "travel", "care", "school"),
     T("the dog won't stop staring at the top of the stairs", "home"),

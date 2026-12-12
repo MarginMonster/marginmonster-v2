@@ -27,7 +27,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ComponentType, CSSProperties, MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
-import { MORE_HORROR, MORE_MAX, type MoreShelf, type MoreTile } from "../../lib/more-shelf";
+import { MORE_HORROR, MORE_MAX, moreGroups, type MoreShelf, type MoreTile } from "../../lib/more-shelf";
 import { HouseClip } from "./HorrorHouse";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
@@ -277,7 +277,48 @@ export function ModeSwitch({ more, label, onFilm, onMore, t }: { more: boolean; 
 /** "MORE IN …" (lib/more-shelf.ts): a calm two-column grid of poster cards — a still (or a quiet looping clip), the
  *  name, one plain line. A starting point goes into the idea box with its telling picked, back in "Make a film"; the
  *  cameras open their own page (each camera its link), where they are offered. */
-export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCamera, onFilm, t }: {
+/** WHERE A CARD OF THE ROOM GOES (2026-12-12, seven formats): a camera card is the found-footage maker with its look
+ *  picked — the house's own camera link for it, which is there only for an operator (film-rooms.ts → cameras, behind
+ *  isAdminEmail, as the maker itself is until it is priced); a format is its own page once it is built and only for an
+ *  operator too; a card not built yet goes nowhere. Null: it is shown, marked, never tapped. */
+type CamLink = { key: string; name: string; still: string; clip: string; href: string };
+export function moreHref(x: MoreTile, cams: ReadonlyArray<CamLink>): string | null {
+  if (x.soon || !cams.length) return null;
+  const go = x.go;
+  if (go.kind === "camera") return cams.find((c) => c.key === go.look)?.href || null;
+  if (go.kind === "format") return go.href || null;
+  return null;
+}
+/** WHICH SHELF A VIEW SHOWS (the coordinator, 2026-12-12: "a non-admin keeps the room exactly as it is live today"): the
+ *  formats are an operator's — the camera links are handed in only for one (film-rooms.ts → cameras, isAdminEmail) —
+ *  until the owner prices them; anybody else sees the shelf's member view (MoreShelf.memberShelf), today's room. */
+export function shelfFor(offered: MoreShelf, cams: ReadonlyArray<unknown>): MoreShelf {
+  return cams.length ? offered : offered.memberShelf ?? offered;
+}
+/** a card's picture: its clip, its still — or, where there is no real picture yet, a plainly marked empty frame (never
+ *  stand-in art) */
+function MorePic({ x, calm, t }: { x: MoreTile; calm: boolean; t: T }) {
+  if (x.clip) return <HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} />;
+  if (x.still) return <img src={x.still} alt="" loading="lazy" decoding="async" />;
+  return <span className="hv-ph"><small>{t("Preview coming")}</small></span>;
+}
+
+/** EACH CARD A LITTLE OF ITS OWN FORMAT (the owner, 2026-12-12: "Each more in horror hub needs to be slightly themed
+ *  towards what it's about") — one or two still marks over the picture, the device's own words (REC, CAM 02, PLAY) as a
+ *  device prints them; nothing moves but the card's own clip. The rest is the card's CSS (data-more). */
+function MoreMark({ x, t }: { x: MoreTile; t: T }) {
+  switch (x.key) {
+    case "phone": return <i className="hv-mk hv-mk-phone" aria-hidden="true"><b />0:14</i>;
+    case "house": return <i className="hv-mk hv-mk-house" aria-hidden="true">CAM 02</i>;
+    case "doorbell": return <><i className="hv-mk-lens" aria-hidden="true" /><i className="hv-mk hv-mk-door" aria-hidden="true">{t("Motion at front door")}</i></>;
+    case "vhs": return <><i className="hv-mk-track" aria-hidden="true" /><i className="hv-mk hv-mk-vhs" aria-hidden="true">PLAY ▶ <span>0:03:17</span></i></>;
+    case "pov": return <><i className="hv-mk-lamp" aria-hidden="true" /><i className="hv-mk hv-mk-meter" aria-hidden="true"><b /><b /><b /><b /><b /></i></>;
+    case "exorcism": return <><i className="hv-mk-candle" aria-hidden="true" /><i className="hv-mk-flame" aria-hidden="true"><b /></i></>;
+    default: return null;
+  }
+}
+
+export function MoreWing({ shelf: offered, cams, calm, camsFirst = false, onPrompt, onCamera, onFilm, t }: {
   shelf: MoreShelf;
   cams: ReadonlyArray<{ key: string; name: string; still: string; clip: string; href: string }>;
   calm: boolean;
@@ -290,12 +331,14 @@ export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCam
   t: T;
 }) {
   const [camsOpen, setCamsOpen] = useState(camsFirst && cams.length > 0);
+  const shelf = shelfFor(offered, cams);
   const tiles = shelf.tiles.filter((x) => x.go.kind !== "cameras" || cams.length > 0).slice(0, MORE_MAX);
   return (
     <div className="fh-pane hv-more" key="more">
       <ModeSwitch more label={shelf.label} onFilm={onFilm} onMore={() => setCamsOpen(false)} t={t} />
       {camsOpen ? <button type="button" className="fh-backroom" onClick={() => setCamsOpen(false)}><span aria-hidden="true">‹</span> {t(shelf.label)}</button> : null}
       <header className="hv-more-head"><h2>{camsOpen ? t("Caught on camera") : t(shelf.label)}</h2><p>{camsOpen ? t("Pick a camera") : t(shelf.line)}</p></header>
+      {!shelf.groups ? (
       <div className="hv-more-grid">
         {camsOpen ? cams.map((c) => (
           <a key={c.key} className="hv-tile" href={c.href} data-cam={c.key} onClick={onCamera}>
@@ -304,12 +347,35 @@ export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCam
           </a>
         )) : tiles.map((x) => (
           <button type="button" key={x.key} data-more={x.key} className="hv-tile" onClick={() => (x.go.kind === "cameras" ? setCamsOpen(true) : onPrompt(x))}>
-            <span className="hv-tile-pic">{x.clip ? <HouseClip src={x.clip} poster={x.still} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}</span>
+            <span className="hv-tile-pic">{x.clip ? <HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}</span>
             <b>{t(x.name)}</b>
             <small>{t(x.line)}</small>
           </button>
         ))}
       </div>
+      ) : camsOpen ? (
+        <div className="hv-more-grid">
+          {cams.map((c) => (
+            <a key={c.key} className="hv-tile" href={c.href} data-cam={c.key} onClick={onCamera}>
+              <span className="hv-tile-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
+              <b>{t(c.name)}</b>
+            </a>
+          ))}
+        </div>
+      ) : moreGroups(shelf, tiles).map((g) => (
+        <section key={g.key} className="hv-more-group" data-group={g.key}>
+          {g.name ? <h3 className="hv-more-gname">{t(g.name)}</h3> : null}
+          <div className="hv-more-grid">
+            {g.tiles.map((x) => {
+              const inner = <><span className="hv-tile-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} />{moreHref(x, cams) || x.go.kind === "prompt" || x.go.kind === "cameras" ? null : <i className="hv-soon">{t("Coming soon")}</i>}</span><b>{t(x.name)}</b><small>{t(x.line)}</small></>;
+              if (x.go.kind === "prompt" || x.go.kind === "cameras") return <button type="button" key={x.key} data-more={x.key} className="hv-tile" onClick={() => (x.go.kind === "cameras" ? setCamsOpen(true) : onPrompt(x))}>{inner}</button>;
+              const href = moreHref(x, cams);
+              return href ? <a key={x.key} data-more={x.key} className="hv-tile" href={href} onClick={onCamera}>{inner}</a>
+                : <div key={x.key} data-more={x.key} className="hv-tile is-soon" aria-disabled="true">{inner}</div>;
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -944,7 +1010,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
  *  to the hall (a quick fade — never the ride in reverse). A card does what the switch's view does — back to Make a film,
  *  its idea in the box and its telling picked; the cameras open their own list. Its own address (#more-horror) while it
  *  is open, so a refresh or a link opens it again, at rest. Escape goes back. */
-export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onPrompt, onCamera, onClose, onReverse, t }: {
+export function SlideTrip({ calm, entry = "fade", approach = 0, shelf: offered, cams, onPrompt, onCamera, onClose, onReverse, t }: {
   calm: boolean;
   /** "ride": the room is already on the screen (the ride's last frame) — the cards are already standing in it; "fade": a
    *  quick fade, the cards rising out of the water */
@@ -984,6 +1050,7 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
     });
   };
   useEffect(() => { if (travel) aim(); }, [travel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shelf = shelfFor(offered, cams);
   const tiles = shelf.tiles.filter((x) => x.go.kind !== "cameras" || cams.length > 0).slice(0, MORE_MAX);
   const unhash = () => { try { if (window.location.hash === MENU_HASH) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search); } catch { /* the page keeps its address */ } };
   // BACK TO THE HALL: the ride backwards, where it can be (the cards fly back to the far end and fade, the room's still
@@ -1017,28 +1084,75 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
       <span className="hv-room" aria-hidden="true"><img ref={pic} className="hv-room-pic" src={SLIDE.roomTall} alt="" draggable={false} onLoad={() => setRoomOk(true)} /></span>
       <i className="hv-room-scrim" aria-hidden="true" />
       <div className="hv-menu">
-        <div className="hv-menu-in">
+        <div className={shelf.groups ? "hv-menu-in is-grouped" : "hv-menu-in"}>
           <button ref={back} type="button" className="hv-menu-back" onClick={() => (camsOpen ? setCamsOpen(false) : leave())}>
             <span aria-hidden="true">‹</span> {camsOpen ? t(shelf.label) : t("Back")}
           </button>
           <header className="hv-menu-head">
             {/* (the owner, 2026-12-10: "isn't very explanatory to what it is" — it says what it holds) */}
             <h2>{camsOpen ? t("Caught on camera") : t("More horror")}</h2>
-            <p>{camsOpen ? t("Pick a camera") : t("Ready-made starting points. Tap one to begin.")}</p>
+            <p>{camsOpen ? t("Pick a camera") : t(shelf.line)}</p>
           </header>
-          <div ref={grid} className="hv-menu-grid" key={camsOpen ? "cams" : "tiles"}>
-            {camsOpen ? cams.map((c, k) => (
-              <a key={c.key} className="hv-mcard" href={c.href} data-cam={c.key} onClick={() => { unhash(); onCamera(); }} style={{ ["--k" as string]: k } as CSSProperties}>
-                <span className="hv-mcard-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
-                <span className="hv-mcard-txt"><b>{t(c.name)}</b></span>
-              </a>
-            )) : tiles.map((x, k) => (
-              <button type="button" key={x.key} data-more={x.key} className="hv-mcard" style={{ ["--k" as string]: k } as CSSProperties} onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}>
-                <span className="hv-mcard-pic">{x.clip ? <HouseClip src={x.clip} poster={x.still} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}</span>
-                <span className="hv-mcard-txt"><b>{t(x.name)}</b><small>{t(x.line)}</small></span>
-              </button>
-            ))}
-          </div>
+          {shelf.groups ? (
+            <div ref={grid} className="hv-menu-groups" key={camsOpen ? "cams" : "tiles"}>
+              {camsOpen ? (
+                <div className="hv-menu-grid">
+                  {cams.map((c, k) => (
+                    <a key={c.key} className="hv-mcard" href={c.href} data-cam={c.key} onClick={() => { unhash(); onCamera(); }} style={{ ["--k" as string]: k } as CSSProperties}>
+                      <span className="hv-mcard-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
+                      <span className="hv-mcard-txt"><b>{t(c.name)}</b></span>
+                    </a>
+                  ))}
+                </div>
+              ) : moreGroups(shelf, tiles).map((g, gi, all) => {
+                // (each card's place in the whole room, for its rise)
+                const k0 = all.slice(0, gi).reduce((n, x) => n + x.tiles.length, 0);
+                return (
+                  <section key={g.key} className="hv-menu-group" data-group={g.key}>
+                    {g.name ? <h3 className="hv-menu-gname">{t(g.name)}</h3> : null}
+                    <div className="hv-menu-grid">
+                      {g.tiles.map((x, j) => {
+                        const k = k0 + j;
+                        const style = { ["--k" as string]: k } as CSSProperties;
+                        const txt = <span className="hv-mcard-txt"><b>{t(x.name)}</b><small>{t(x.line)}</small></span>;
+                        if (x.go.kind === "prompt" || x.go.kind === "cameras") {
+                          return (
+                            <button type="button" key={x.key} data-more={x.key} className="hv-mcard" style={style} onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}>
+                              <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span>{txt}
+                            </button>
+                          );
+                        }
+                        const href = moreHref(x, cams);
+                        return href ? (
+                          <a key={x.key} data-more={x.key} className="hv-mcard" href={href} style={style} onClick={() => { unhash(); onCamera(); }}>
+                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span>{x.adult ? <i className="hv-adult">18+</i> : null}{txt}
+                          </a>
+                        ) : (
+                          <div key={x.key} data-more={x.key} className="hv-mcard is-soon" aria-disabled="true" style={style}>
+                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span><i className="hv-soon">{t("Coming soon")}</i>{txt}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            <div ref={grid} className="hv-menu-grid" key={camsOpen ? "cams" : "tiles"}>
+              {camsOpen ? cams.map((c, k) => (
+                <a key={c.key} className="hv-mcard" href={c.href} data-cam={c.key} onClick={() => { unhash(); onCamera(); }} style={{ ["--k" as string]: k } as CSSProperties}>
+                  <span className="hv-mcard-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
+                  <span className="hv-mcard-txt"><b>{t(c.name)}</b></span>
+                </a>
+              )) : tiles.map((x, k) => (
+                <button type="button" key={x.key} data-more={x.key} className="hv-mcard" style={{ ["--k" as string]: k } as CSSProperties} onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}>
+                  <span className="hv-mcard-pic">{x.clip ? <HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}</span>
+                  <span className="hv-mcard-txt"><b>{t(x.name)}</b><small>{t(x.line)}</small></span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -2021,6 +2135,81 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-hc.is-add.is-opt .hv-hc-fig{opacity:.34;}
 .fh.is-v2 .hv-hc.is-add.is-opt:hover .hv-hc-fig,.fh.is-v2 .hv-hc.is-add.is-opt:focus-visible .hv-hc-fig{opacity:.8;}
 .fh.is-v2 .hv-hc-name.is-add.is-opt{opacity:.62;font-weight:600;}
+/* ───────── 2026-12-12 · SEVEN FORMATS (the owner: "unique, hard to achieve through the main prompt outcomes") ─────────
+   The room in two groups — "Found footage" (the four cameras) and "Only here" (VHS, POV, Exorcism) — each a small
+   heading and a grid of the same cards: 2 across on a phone, 4 across on a wide screen, landscape pictures. A card not
+   built yet (or not the member's yet) is dimmed and marked "Coming soon" and takes no tap; a card with no real picture is
+   a plainly marked empty frame. */
+.fh.is-v2.hv-trip .hv-menu-groups{display:flex;flex-direction:column;gap:14px;width:100%;}
+.fh.is-v2.hv-trip .hv-menu-gname{margin:0 0 7px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 12px rgba(0,0,0,.5);}
+.fh.is-v2.hv-trip .hv-menu-group .hv-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+.fh.is-v2.hv-trip .hv-menu-group .hv-mcard{aspect-ratio:4 / 3;}
+.fh.is-v2.hv-trip .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic>img,.fh.is-v2.hv-trip .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic>video{object-position:50% 45%;scale:1;}
+.fh.is-v2.hv-trip .hv-mcard.is-soon{cursor:default;}
+.fh.is-v2.hv-trip .hv-mcard.is-soon .hv-mcard-pic{opacity:.72;}
+@media(hover:hover){.fh.is-v2.hv-trip .hv-mcard.is-soon:hover{scale:1;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 12px 26px -14px rgba(0,10,16,.7);}}
+.fh.is-v2.hv-trip .hv-mcard.is-soon:active{scale:1;}
+.fh.is-v2 .hv-ph{position:absolute;inset:6px;display:flex;align-items:flex-start;justify-content:flex-end;padding:6px 8px;border-radius:6px;background:#171e25;border:1px dashed rgba(255,255,255,.2);}
+.fh.is-v2 .hv-ph small{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.55);}
+.fh.is-v2 .hv-soon,.fh.is-v2 .hv-adult{position:absolute;z-index:2;top:8px;left:8px;padding:3px 7px;border-radius:99px;font-size:9.5px;font-style:normal;font-weight:800;letter-spacing:.04em;line-height:1.2;color:#14201A;background:#ffd38a;}
+.fh.is-v2 .hv-adult{left:auto;right:8px;color:#fff;background:#b3261e;}
+.fh.is-v2.hv-trip .hv-mcard.is-soon .hv-ph small{display:none;}
+.fh.is-v2.hv-trip .hv-menu-group .hv-mcard small{min-height:0;}
+@media(min-width:720px){
+  .fh.is-v2.hv-trip .hv-menu-groups,.fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{max-width:min(880px,calc((100vh - 230px) * 2.05));margin-inline:auto;}
+  .fh.is-v2.hv-trip .hv-menu-groups{gap:16px;}
+  .fh.is-v2.hv-trip .hv-menu-group .hv-menu-grid{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;gap:12px;}
+  .fh.is-v2.hv-trip .hv-menu-group .hv-mcard{aspect-ratio:4 / 3.3;}
+  .fh.is-v2.hv-trip .hv-menu-gname{font-size:12px;margin-bottom:8px;}
+  .fh.is-v2.hv-trip .hv-menu-group .hv-mcard b{font-size:14px;}
+  .fh.is-v2.hv-trip .hv-menu-group .hv-mcard small{font-size:11.5px;}
+  .fh.is-v2.hv-trip .hv-menu-group .hv-mcard-txt{padding:26px 10px 9px;}
+}
+/* (the wing's own cards: the same groups) */
+.fh.is-v2 .hv-more-gname{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--hv-ink2);}
+.fh.is-v2 .hv-tile.is-soon{cursor:default;}
+.fh.is-v2 .hv-tile.is-soon .hv-tile-pic{opacity:.72;}
+.fh.is-v2 .hv-tile.is-soon .hv-ph small{display:none;}
+/* ───────── 2026-12-12 · EACH CARD SLIGHTLY ITS OWN (the owner: "slightly themed towards what it's about") ─────────
+   One or two still marks a card, the same card shape and size for all seven so the room reads as one set. The marks sit
+   top-right ("Coming soon" keeps top-left); nothing moves but a card's own clip; no symbol of any faith. */
+.fh.is-v2 .hv-mk{position:absolute;z-index:2;top:8px;right:8px;display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:4px;font:700 9.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-style:normal;letter-spacing:.04em;color:#fff;background:rgba(0,0,0,.5);pointer-events:none;}
+/* iPhone: the red recording dot and its timer; the phone's rounder corners */
+.fh.is-v2 .hv-mk-phone b{width:6px;height:6px;border-radius:50%;background:#ff3b30;}
+.fh.is-v2.hv-trip .hv-mcard[data-more=phone],.fh.is-v2 .hv-tile[data-more=phone] .hv-tile-pic{border-radius:18px;}
+/* camcorder: its corners bracketed, its name in the date stamp's amber type */
+.fh.is-v2.hv-trip .hv-mcard[data-more=camcorder] .hv-mcard-pic::after{content:"";position:absolute;inset:7px;pointer-events:none;background:linear-gradient(#fff,#fff) 0 0/10px 1.5px,linear-gradient(#fff,#fff) 0 0/1.5px 10px,linear-gradient(#fff,#fff) 100% 0/10px 1.5px,linear-gradient(#fff,#fff) 100% 0/1.5px 10px,linear-gradient(#fff,#fff) 0 100%/10px 1.5px,linear-gradient(#fff,#fff) 0 100%/1.5px 10px,linear-gradient(#fff,#fff) 100% 100%/10px 1.5px,linear-gradient(#fff,#fff) 100% 100%/1.5px 10px;background-repeat:no-repeat;opacity:.8;}
+.fh.is-v2 [data-more=camcorder]>b,.fh.is-v2.hv-trip .hv-mcard[data-more=camcorder] .hv-mcard-txt>b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:#ffcf6b;}
+/* house camera: the camera's number; a grey-green night tint */
+.fh.is-v2 .hv-mk-house{background:rgba(20,32,26,.6);color:#d9f2dc;}
+.fh.is-v2 [data-more=house] .hv-mcard-pic>video,.fh.is-v2 [data-more=house] .hv-mcard-pic>img,.fh.is-v2 [data-more=house] .hv-tile-pic>video,.fh.is-v2 [data-more=house] .hv-tile-pic>img{filter:grayscale(.7) sepia(.25) hue-rotate(60deg) brightness(.95);}
+/* doorbell: a round fisheye lens, darkening to its rim; the alert chip */
+.fh.is-v2 .hv-mk-lens{position:absolute;z-index:1;left:50%;top:44%;width:62%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(120,150,170,.16),rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.22),0 0 0 6px rgba(0,0,0,.28);}
+.fh.is-v2 .hv-mk-door{top:auto;right:auto;left:50%;top:44%;translate:-50% -50%;white-space:nowrap;font-family:inherit;letter-spacing:0;background:rgba(18,110,180,.85);}
+/* VHS: one tracking strip, the title fringed, PLAY and the tape counter */
+.fh.is-v2 .hv-mk-track{position:absolute;z-index:1;left:0;right:0;top:30%;height:7px;pointer-events:none;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.22) 40%,rgba(180,200,255,.12) 70%,rgba(255,255,255,0));}
+.fh.is-v2 .hv-mk-vhs{background:none;padding:0;font-size:10px;color:#e8f0ff;text-shadow:1px 0 rgba(255,40,80,.7),-1px 0 rgba(40,220,255,.7);}
+.fh.is-v2 .hv-mk-vhs span{opacity:.8;}
+@media(max-width:600px){.fh.is-v2 .hv-mk-vhs span{display:none;}}
+.fh.is-v2 [data-more=vhs] .hv-mcard-txt>b,.fh.is-v2 [data-more=vhs]>b{text-shadow:1.5px 0 rgba(255,40,80,.55),-1.5px 0 rgba(40,220,255,.55);}
+/* POV: a headlamp's pool of light in the dark, and the scary meter (three of five) */
+.fh.is-v2 .hv-mk-lamp{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(34% 30% at 50% 42%,rgba(255,240,205,.42),rgba(255,236,190,.16) 55%,rgba(255,236,190,0) 80%),radial-gradient(120% 90% at 50% 42%,rgba(0,0,0,0) 40%,rgba(0,0,0,.55) 100%);}
+.fh.is-v2 .hv-mk-meter{gap:3px;padding:5px 7px;align-items:flex-end;}
+.fh.is-v2 .hv-mk-meter b{width:5px;border-radius:1px;background:rgba(255,255,255,.3);}
+.fh.is-v2 .hv-mk-meter b:nth-child(1){height:4px;background:#8fd16a;}
+.fh.is-v2 .hv-mk-meter b:nth-child(2){height:6px;background:#e8c547;}
+.fh.is-v2 .hv-mk-meter b:nth-child(3){height:8px;background:#f08a3c;}
+.fh.is-v2 .hv-mk-meter b:nth-child(4){height:10px;}
+.fh.is-v2 .hv-mk-meter b:nth-child(5){height:12px;}
+.fh.is-v2 .hv-mk-meter b:nth-child(1){height:5px;}.fh.is-v2 .hv-mk-meter b:nth-child(2){height:8px;}.fh.is-v2 .hv-mk-meter b:nth-child(3){height:11px;}
+.fh.is-v2 .hv-mk-meter b:nth-child(4){height:14px;}.fh.is-v2 .hv-mk-meter b:nth-child(5){height:17px;}
+/* exorcism: candle-warm, a thin gold rule, a serif name */
+.fh.is-v2 .hv-mk-candle{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(38% 34% at 50% 40%,rgba(255,170,80,.4),rgba(255,140,50,.12) 55%,rgba(255,140,50,0) 80%),linear-gradient(to top,rgba(60,24,6,.45),rgba(60,24,6,0) 60%);}
+/* (one plain candle — no faith's own object: a flame on a short wax stick, still) */
+.fh.is-v2 .hv-mk-flame{position:absolute;z-index:1;left:50%;top:40%;width:9px;height:15px;translate:-50% -50%;border-radius:50% 50% 50% 50% / 62% 62% 38% 38%;pointer-events:none;background:radial-gradient(circle at 50% 70%,#fff6d6,#ffc865 45%,#ff8a2a 100%);box-shadow:0 0 14px 4px rgba(255,160,60,.45);}
+.fh.is-v2 .hv-mk-flame b{position:absolute;left:50%;top:calc(100% + 3px);width:12px;height:24px;translate:-50% 0;border-radius:2px;background:linear-gradient(90deg,#d8cbb0,#f2e8d2 50%,#cdbfa3);}
+.fh.is-v2 [data-more=exorcism] .hv-mcard-txt>b,.fh.is-v2 [data-more=exorcism]>b{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:.01em;}
+.fh.is-v2 [data-more=exorcism] .hv-mcard-txt>b::before,.fh.is-v2 [data-more=exorcism]>b::before{content:"";display:block;width:24px;height:1px;margin-bottom:5px;background:#d9b46a;}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:
