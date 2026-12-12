@@ -144,8 +144,8 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
     assert.ok(!brief.includes("a light comes on") && !brief.includes("somewhere else"));
   }
   // THE CARD: nights or days, never a date or a year (the camera prints its own, from the card); a house's are nights
-  assert.ok(b.includes('counted in nights or days — never a calendar date or a year: the camera prints its own — later moments later ("NIGHT 1 · 2:14 AM", "NIGHT 3 · 3:07 AM", "DAY 2 · 4:40 PM")'));
-  assert.ok(house.includes('later moments later ("NIGHT 1 · 2:14 AM", "NIGHT 3 · 3:07 AM")') && !house.includes("DAY 2"));
+  // (no cards, 2026-12-12: a moment's TIME on the one night — on every camera, a house's too)
+  for (const brief of [b, house]) assert.ok(brief.includes('every moment is on the SAME night (or day), a few minutes after the one before ("2:14 AM", "2:17 AM", "2:26 AM")') && !brief.includes("counted in nights or days") && !brief.includes("DAY 2"));
   // (the house's rooms are the kept house's own: the place is whose house it is, never a room described again)
   assert.ok(house.includes("THE PLACE, said ONCE: this house — whose it is and what kind of house, in a sentence or two. Its rooms are the ones listed below, exactly as they are: a room is never described differently.") && !house.includes("its walls and floor, its light"));
   assert.ok(!house.includes("THE ONE FILMING is never in the picture"));
