@@ -4118,7 +4118,7 @@ export default function FilmStudio() {
     //  pools (surprise-pools.ts), the idea is a fresh one every tap, fitted to how many people are in it, never one said
     //  already this visit — the cast is dealt as ever)
     const pools = hallV2On && room ? SURPRISE_POOLS[room.key] : undefined;
-    const fresh = pools ? surpriseIdea(pools, { people: deal.cast.length || maxPick, seen: surpriseSeen.current }, Math.random) : null;
+    const fresh = pools ? surpriseIdea(pools, { people: storyPick.filter(Boolean).length || 1 + Math.floor(Math.random() * 3), seen: surpriseSeen.current }, Math.random) /* (as many people as he has picked; nobody picked yet — one, two or three, a fresh number every tap: the owner, 2026-12-12, "keeps suggesting groups of threes") */ : null;
     orArm("room:surprise", true, () => {
       if (fresh) { surpriseSeen.current = [...surpriseSeen.current, fresh.key].slice(-SURPRISE_MEMORY); setTopic(fresh.idea.slice(0, IDEA_MAX)); }
       else if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX));

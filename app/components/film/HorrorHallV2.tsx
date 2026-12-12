@@ -1968,12 +1968,18 @@ export const HALL_V2_CSS = `
    letters and a blood-red down the same day): glossy top to deep foot, a dark-green edge under it, no shade behind it */
 .fh.is-v2 .hv-sh-title::before{display:none;}
 .fh.is-v2 .hv-sh-title b{background:linear-gradient(180deg,#8CF04E 0,#4CCB2C 38%,#2FA51F 70%,#1C7A17 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1.5px 0 #0E4A12) drop-shadow(0 4px 6px rgba(8,50,14,.45));}
-/* THE SLIDE says it can be pressed: a bright tag on the tunnel's mouth with a slow ring (still under less motion) */
-.fh.is-v2 .hv-sh-cta{position:absolute;left:50%;top:58%;translate:-50% -50%;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 12px 0 9px;border-radius:99px;white-space:nowrap;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:1;color:#04110a;background:#FFD24A;box-shadow:0 4px 14px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.85);pointer-events:none;}
-.fh.is-v2 .hv-sh-cta i{flex:none;width:9px;height:9px;border-radius:50%;background:#B3201A;}
-.fh.is-v2 .hv-sh-cta::after{content:"";position:absolute;inset:-2px;border-radius:99px;box-shadow:0 0 0 0 rgba(255,210,74,.75);animation:hvCta 1.8s ease-out infinite;}
-@keyframes hvCta{0%{box-shadow:0 0 0 0 rgba(255,210,74,.75);}70%,100%{box-shadow:0 0 0 14px rgba(255,210,74,0);}}
-@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-sh-cta::after{animation:none;}}
+/* THE SLIDE says it can be pressed, and NOTHING covers it (the owner, 2026-12-12: the gold tag "looks poopy"; a dark tag "takes
+   so much away from the slide"): the slide itself breathes brighter, and two thin rings ripple out of the tunnel's mouth — a
+   tap spot. Still under less motion: the slide lit, one ring. The words stay in the button's name for a screen reader. */
+.fh.is-v2 .hv-sh-cta{position:absolute;left:51%;top:57%;width:0;height:0;font-size:0;line-height:0;pointer-events:none;}
+.fh.is-v2 .hv-sh-cta i{display:none;}
+.fh.is-v2 .hv-sh-cta::before,.fh.is-v2 .hv-sh-cta::after{content:"";position:absolute;left:0;top:0;width:clamp(58px,17cqw,120px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:2.5px solid rgba(214,255,170,.95);box-shadow:0 0 12px rgba(140,240,78,.7),inset 0 0 10px rgba(140,240,78,.45);opacity:0;animation:hvPing 2.6s cubic-bezier(.2,.6,.3,1) infinite;}
+.fh.is-v2 .hv-sh-cta::after{animation-delay:1.3s;}
+@keyframes hvPing{0%{scale:.3;opacity:0;}12%{opacity:.95;}100%{scale:1.3;opacity:0;}}
+.fh.is-v2 .hv-sh-lit{animation:hvLit 2.6s ease-in-out infinite;filter:brightness(1.24) saturate(1.2);}
+@keyframes hvLit{0%,100%{opacity:0;}45%,60%{opacity:1;}}
+.fh.is-v2[data-v2ride] .hv-sh-lit,.fh.is-v2.hv-ridebox .hv-sh-lit{animation:none;}
+@media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-sh-cta::before{animation:none;scale:.85;opacity:.85;}.fh.is-v2 .hv-sh-cta::after{display:none;}.fh.is-v2 .hv-sh-lit{animation:none;opacity:1;}}
 .fh.is-v2[data-v2ride] .hv-sh-cta,.fh.is-v2.hv-ridebox .hv-sh-cta{display:none;}
 /* THE SECOND CAST ROW is gone: the cast is chosen in the hall, once */
 .fh.is-v2 .hv-castlab,.fh.is-v2 .fh-castrow{display:none !important;}
@@ -1997,6 +2003,11 @@ export const HALL_V2_CSS = `
 @media(prefers-reduced-motion:reduce){.fh.is-v2 .fh-start::after{animation:none;}}
 /* SHAPE: what the chosen one is for */
 .fh.is-v2 .hv-shape-hint{margin:8px 2px 0;font-size:12.5px;font-weight:600;line-height:1.35;color:#0C7A46;}
+/* THEIR FILMS: each cover is a frame of that film, wider than the old portrait card, its title on a dark foot */
+.fh.is-v2 .hv-films-thumb{width:168px;height:150px;background-size:cover,cover;background-position:center,center;}
+.fh.is-v2 .hv-films-thumb::after{content:"";position:absolute;inset:45% 0 0 0;background:linear-gradient(to top,rgba(6,10,8,.92),rgba(6,10,8,0));pointer-events:none;}
+.fh.is-v2 .hv-films-name{position:absolute;z-index:1;left:9px;right:9px;bottom:8px;font-size:12.5px;font-weight:700;line-height:1.2;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 3px rgba(0,0,0,.7);}
+@media(max-width:600px){.fh.is-v2 .hv-films-piece,.fh.is-v2 .hv-films-thumb{width:150px;}.fh.is-v2 .hv-films-thumb{height:128px;}}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:

@@ -542,7 +542,9 @@ test("SURPRISE ME, FRESH EVERY TAP: large pools combined into one sentence, fitt
   assert.ok(pools.who[3].some((w) => three.idea.toLowerCase().includes(w.text.toLowerCase())) && surpriseLib.surpriseFits(pools, three.key), three.idea);
   // THE PAGE: where the room has pools (Horror in the hall v2) the idea is fresh every tap, remembered for the visit
   const sur = ui.slice(ui.indexOf("  const surpriseRoom = () => {"), ui.indexOf("  };", ui.indexOf("  const surpriseRoom = () => {")));
-  assert.ok(sur.includes("const fresh = pools ? surpriseIdea(pools, { people: deal.cast.length || maxPick, seen: surpriseSeen.current }, Math.random) : null;"));
+  // (2026-12-12: as many people as he has PICKED; nobody picked — one, two or three, a fresh number every tap; and the v2 hub's cast is left alone)
+  assert.ok(sur.includes("const fresh = pools ? surpriseIdea(pools, { people: storyPick.filter(Boolean).length || 1 + Math.floor(Math.random() * 3), seen: surpriseSeen.current }, Math.random)"));
+  assert.ok(sur.includes("if (!hallV2On) setStoryPick(deal.cast);"));
   assert.ok(sur.includes("surpriseSeen.current = [...surpriseSeen.current, fresh.key].slice(-SURPRISE_MEMORY);"));
   // …and the new words land with a tiny crisp swap (never under less motion, only when they really changed)
   const sheet = v2src.slice(v2src.indexOf("export function Sheet("), v2src.indexOf("/** What the house is handed"));

@@ -812,6 +812,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       onClose={() => { setFile(null); root.current?.querySelector<HTMLElement>(phone ? `.hv-slide[data-slot="${file}"]` : `.hv-hc[data-slot="${file}"]`)?.focus({ preventScroll: true }); }}
       onChange={() => { setFile(null); openTray(file, phone ? "studio" : "hall"); }} t={t} />
   ) : null;
+  const sceneOf = (f: RoomFilm) => `/vthumb/${f.video.split("?")[0].split("/").pop()}`;
   const coverOf = (f: RoomFilm) => f.poster || `/vthumb/${f.video.split("?")[0].split("/").pop()}`;
   const monSrc = shown ? (shown.spin ? spinFrame(shown.spin, 0) : shown.img) : "";
 
@@ -1139,7 +1140,10 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 <div className="hv-films-strip">
                   {films.map((f) => (
                     <a key={f.id} className="hv-films-piece" href={`/web/archive?open=${encodeURIComponent(f.id)}`} data-film={f.id} title={f.title || name} aria-label={f.title || name}>
-                      <span className="hv-films-thumb" style={{ backgroundImage: `url(${coverOf(f)})` }}>
+                      {/* (THE FILM'S OWN PICTURE — the owner, 2026-12-12: the cast-portrait covers "don't look good, and they are repetitive": a frame
+                          of the film itself, its title over it; the poster only where no frame can be made) */}
+                      <span className="hv-films-thumb" style={{ backgroundImage: `url(${sceneOf(f)}), url(${coverOf(f)})` }}>
+                        {f.title ? <b className="hv-films-name">{f.title}</b> : null}
                         <span className="hv-films-tag">▶ {t(f.told === "acted" ? "Acted" : f.told === "still" ? "Pictures" : "Video")}</span>
                       </span>
                     </a>
