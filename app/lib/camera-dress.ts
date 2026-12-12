@@ -316,12 +316,30 @@ export function dressFilter(o: DressOptions): Dress {
       // (the doorbell's lens: the middle bulges toward it, and its rim falls dark)
       ...(bell ? ["lenscorrection=k1=-0.22:k2=-0.04", "vignette=PI/4.2"] : []),
       // the camera's own picture: a little soft, a little noise that moves, its stepped frame rate
-      `gblur=sigma=${(0.55 * Math.max(1, u)).toFixed(2)}`,
-      ...(o.ir ? ["hue=s=0", "eq=contrast=1.08:brightness=0.02"] : ["eq=contrast=1.03:saturation=0.9"]),
-      "noise=alls=7:allf=t",
+      // (A REAL DOOR CAMERA'S — the owner, 2026-12-12: "quality needs to match a real door cam": a small sensor sent
+      //  over wifi — half the detail, sharpened back until edges ring, the near things blown out and the dark crushed)
+      ...(bell ? [`scale=${even(w / 2)}:${even(h / 2)}:flags=bilinear`, `scale=${w}:${h}:flags=bilinear`, "unsharp=7:7:1.1:7:7:0"] : [`gblur=sigma=${(0.55 * Math.max(1, u)).toFixed(2)}`]),
+      ...(o.ir ? ["hue=s=0", bell ? "eq=contrast=1.22:brightness=0.03:gamma=0.92" : "eq=contrast=1.08:brightness=0.02"] : [bell ? "eq=contrast=1.14:saturation=0.82" : "eq=contrast=1.03:saturation=0.9"]),
+      `noise=alls=${bell ? 11 : 7}:allf=t`,
       "fps=15",
     ].join(",");
     if (!lapse) {
+      // THE DOORBELL'S TONE (the owner, 2026-12-12: "Ring doorbell needs the tone when motion is detected"): two soft
+      // falling notes as "Motion detected" comes up — a generic chime, nobody's own — over the camera's small, thin
+      // microphone. The graph writes the sound itself ([a]).
+      if (bell) {
+        const fmt = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo";
+        return {
+          filter: [
+            `[0:v]${look},${stamp}${name},format=yuv420p[v]`,
+            `[0:a]${fmt},highpass=f=260,lowpass=f=3600,volume=0.9[mic]`,
+            `sine=f=1175:r=48000:d=0.5,afade=t=in:d=0.01,afade=t=out:st=0.06:d=0.44,volume=0.5,${fmt},adelay=250:all=1[n1]`,
+            `sine=f=880:r=48000:d=1.0,afade=t=in:d=0.01,afade=t=out:st=0.1:d=0.9,volume=0.5,${fmt},adelay=560:all=1[n2]`,
+            `[mic][n1][n2]amix=inputs=3:duration=first:normalize=0[a]`,
+          ].join(";"),
+          audio: null, audioInGraph: true,
+        };
+      }
       return { filter: `[0:v]${look},${stamp}${name},format=yuv420p[v]`, audio: null };
     }
     // THE TIME-LAPSE: part of the take played fast (its sound dropped — a camera's time-lapse is silent), the

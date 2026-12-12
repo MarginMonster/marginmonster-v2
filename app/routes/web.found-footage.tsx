@@ -1004,7 +1004,7 @@ export default function FoundFootage() {
                     </span>
                   </div>
                   {/* ITS CARD, as the film shows it: white on black — tap to retype */}
-                  <label className="ff-mo-card" hidden={!FOOTAGE_CARDS}>
+                  <label className="ff-mo-card" hidden={!FOOTAGE_CARDS} style={FOOTAGE_CARDS ? undefined : { display: "none" }}>
                     <span className="ff-sr">{t("The card before moment {n}", { n })}</span>
                     <input dir="ltr" value={m.when} maxLength={FOOTAGE_LIMITS.when} placeholder={`NIGHT ${n}`} disabled={mine}
                       onChange={(e) => change(m.key, { when: e.target.value.toUpperCase() })}

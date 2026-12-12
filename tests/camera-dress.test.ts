@@ -221,10 +221,14 @@ test("a phone: the screen of a real one, recording — bands, pills, bare zoom n
 test("THE DOORBELL'S DRESS (Phase B): the house camera's clock and steps, through a fisheye with a dark rim, 'Motion detected' for three seconds — the house camera's own dress untouched", () => {
   const base = { w: 1280, h: 720, font: "/f/Poppins-Bold.ttf", fontMono: "/f/mono.ttf", camName: "FRONT DOOR", ir: true };
   const d = dressFilter({ ...base, look: "doorbell" });
-  assert.ok(d.filter.includes("lenscorrection=k1=-0.22:k2=-0.04,vignette=PI/4.2,gblur=") && d.filter.includes("fps=15"));
+  assert.ok(d.filter.includes("lenscorrection=k1=-0.22:k2=-0.04,vignette=PI/4.2,scale=640:360:flags=bilinear,scale=1280:720:flags=bilinear,unsharp=7:7:1.1:7:7:0,hue=s=0,eq=contrast=1.22:brightness=0.03:gamma=0.92,noise=alls=11:allf=t,fps=15"), "a real door camera's picture: half the detail, sharpened back, crushed");
+  // ITS TONE (2026-12-12): two falling notes as "Motion detected" comes up, over a small thin microphone — written by the graph
+  assert.ok(d.audioInGraph === true && d.audio === null);
+  assert.ok(d.filter.includes("highpass=f=260,lowpass=f=3600") && d.filter.includes("sine=f=1175:r=48000:d=0.5") && d.filter.includes("sine=f=880:r=48000:d=1.0") && d.filter.endsWith("[mic][n1][n2]amix=inputs=3:duration=first:normalize=0[a]"));
   assert.ok(d.filter.includes("enable='lt(t,3)':text='Motion detected'") && d.filter.includes("text='FRONT DOOR'"));
   const h = dressFilter({ ...base, look: "house", camName: "CAM 2" });
   assert.ok(!h.filter.includes("lenscorrection") && !h.filter.includes("Motion detected") && !h.filter.includes("vignette"));
+  assert.ok(h.filter.includes("gblur=sigma=") && h.filter.includes("noise=alls=7:allf=t") && !h.filter.includes("sine=") && !h.audioInGraph, "the house camera's own dress untouched");
   // the doorbell is a place's camera, not one the maker lists as its own
   assert.ok(!CAMERA_LOOKS.some((c) => (c.key as string) === "doorbell") && cameraLookOf("doorbell") === null);
 });
