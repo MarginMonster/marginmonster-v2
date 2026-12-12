@@ -1,0 +1,76 @@
+/* A TOLD STORY IS AS LONG AS ITS WORDS (2026-12-12).
+ *
+ * A member chose 57 seconds — six scenes at the usual narrator's 9.5 s a scene (film-length.ts → SHOT_SECONDS) — and the
+ * film ran 43.9. Its narration was 116 words: 19 a scene. The voice was not fast: 116 words in 42.3 s (the 0.8 s tail
+ * off) is 2.74 words a second, the pace the 9.5 was measured at ("five-scene stories ran 47 to 50 seconds") — which is
+ * 26 words a scene. The writer was asked for "about 25-35 words" and nothing counted what came back; the length a
+ * member is quoted, and charged by, rode on a writer's sense of "about".
+ *
+ * A slow, performed narrator is quoted at its own pace (film-length.ts → NARRATOR_PACE: 12 to 14 s a scene) for the SAME
+ * words, so one number holds for every voice and every length: 26 words a scene.
+ *  · the writer is asked for 24 to 29 words a caption, and told why (TOLD_CAPTION_WORDS);
+ *  · what comes back is COUNTED (toldOff): a story whose words are more than a tenth off its scenes × 26 has its short
+ *    (or long) captions sent back ONCE (toldFitAsk), and a rewrite is taken only when it is nearer 26 and still a
+ *    caption (takeToldFit). Any trouble and the captions stay as written.
+ * A language written without spaces cannot be counted this way and is left alone (dialogue-fit.ts does the same).
+ * Pure: shared by film-engine.server.ts and tests/told-length.test.ts. */
+
+/** The words one told scene's caption has when the film runs what its Length said: 9.5 s a scene at 2.74 words a second. */
+export const TOLD_SCENE_WORDS = 26;
+/** A tenth either side — what a caption is asked to be within, and what a story's total is held to. */
+export const TOLD_WORDS_LOW = 24;
+export const TOLD_WORDS_HIGH = 29;
+export const TOLD_OFF = 0.1;
+/** What the writer is asked for, in the CAPTION's own bullet. */
+export const TOLD_CAPTION_WORDS = `2-3 sentences of ${TOLD_WORDS_LOW} to ${TOLD_WORDS_HIGH} words — COUNT them: the film's length is these words read aloud, a caption under ${TOLD_WORDS_LOW} words leaves the film shorter than it was promised, and one over ${TOLD_WORDS_HIGH} makes it run over`;
+
+const NO_SPACES = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0e00-\u0e7f]/;
+/** The words of a caption as a voice says them. */
+export const toldWords = (caption: string | null | undefined): number => (String(caption || "").match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+
+/** WHICH CAPTIONS GO BACK — none when the story's words are within a tenth of its scenes × 26, or cannot be counted.
+ *  A story that runs SHORT sends back its captions under 24 words; one that runs LONG, those over 29. */
+export function toldOff(captions: ReadonlyArray<string | null | undefined>): { short: boolean; at: number[]; words: number; want: number } {
+  const want = captions.length * TOLD_SCENE_WORDS;
+  const counts = captions.map((c) => toldWords(c));
+  const words = counts.reduce((a, b) => a + b, 0);
+  const none = { short: false, at: [] as number[], words, want };
+  if (!captions.length || captions.some((c) => NO_SPACES.test(String(c || ""))) || counts.some((n) => !n)) return none;
+  if (Math.abs(words - want) <= want * TOLD_OFF) return none;
+  const short = words < want;
+  return { short, at: counts.map((n, i) => ((short ? n < TOLD_WORDS_LOW : n > TOLD_WORDS_HIGH) ? i : -1)).filter((i) => i >= 0), words, want };
+}
+
+/** The one request: every caption is shown, in order, so a rewrite keeps the thread; the ones to rewrite are marked.
+ *  `keepEnd`: words the LAST caption must still end with (a show's sign-off). */
+export function toldFitAsk(captions: ReadonlyArray<string | null | undefined>, at: ReadonlyArray<number>, o: { short: boolean; keepEnd?: string | null } = { short: true }): string {
+  const mark = o.short ? "TOO SHORT" : "TOO LONG";
+  const sheet = captions.map((c, i) => `${i + 1}. ${at.includes(i) ? `[${mark} — ${toldWords(c)} words] ` : ""}${String(c || "").replace(/\s+/g, " ").trim()}`).join("\n");
+  return (
+    `These are the CAPTIONS of a narrated story, in order: the narrator's words, read aloud over one picture each. The film's length is these words, so each caption is to be ${TOLD_WORDS_LOW} to ${TOLD_WORDS_HIGH} words. The ones marked [${mark}] are not.\n\n` +
+    `${sheet}\n\n` +
+    `Rewrite EVERY marked caption to ${TOLD_WORDS_LOW}-${TOLD_WORDS_HIGH} words — count them. It tells the SAME moment: in the language it is written in, in the same person and tense, the same voice, with the same names and the same facts. ` +
+    (o.short
+      ? `Longer means MORE OF THAT MOMENT — what is seen, heard or felt in it, said plainly and concretely — never a new event, a new character, a new fact, or anything a later caption tells; no filler and no summing up. `
+      : `Shorter means fewer words — cut, do not squeeze — and nothing the next caption needs is lost. `) +
+    `Each still picks up where the caption before it left off.${o.keepEnd ? ` The last caption still ends with exactly these words: "${o.keepEnd}".` : ""}\n` +
+    `Return "lines": exactly ${captions.length} entries, one for each caption above in the same order — a marked one rewritten, with no number and no mark; an unmarked one as an EMPTY string.`
+  );
+}
+
+/** The captions with the rewrites that can be taken: only for a marked one, only a caption nearer ${TOLD_SCENE_WORDS}
+ *  words than it was and no more than a few words outside the range, and (the last, with `keepEnd`) still ending on it. */
+export function takeToldFit(captions: ReadonlyArray<string | null | undefined>, at: ReadonlyArray<number>, answer: unknown, o: { keepEnd?: string | null } = {}): string[] {
+  const lines = Array.isArray(answer) ? answer : [];
+  const flat = (s: unknown): string => String(s || "").replace(/\s+/g, " ").trim();
+  return captions.map((c, i) => {
+    const was = String(c || "");
+    if (!at.includes(i) || typeof lines[i] !== "string") return was;
+    const now = flat(lines[i]).replace(/^\d+[.)]\s+/, "").replace(/^\[[^\]]*\]\s*/, "");
+    const n = toldWords(now);
+    if (!now || n < TOLD_WORDS_LOW - 3 || n > TOLD_WORDS_HIGH + 3) return was;
+    if (Math.abs(n - TOLD_SCENE_WORDS) >= Math.abs(toldWords(was) - TOLD_SCENE_WORDS)) return was;
+    if (o.keepEnd && i === captions.length - 1 && flat(was).toLowerCase().endsWith(flat(o.keepEnd).toLowerCase()) && !now.toLowerCase().endsWith(flat(o.keepEnd).toLowerCase())) return was;
+    return now;
+  });
+}

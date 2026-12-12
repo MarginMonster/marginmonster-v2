@@ -29,6 +29,8 @@ import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 // (2026-12-12) a told story never SAYS its chosen creature's catalogue name
 import { threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "./premise-rules";
+// (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
+import { TOLD_CAPTION_WORDS, takeToldFit, toldFitAsk, toldOff } from "./told-length";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { renderCreativeSeed, renderStyledSeed } from "./image-generation.server";
 import { SCENE_PROMPT_MAX, SHEET_PROMPT_MAX, VISUAL_STANDS_ALONE, castSheetPrompt, sceneFromSheetPrompt, sceneInWordsPrompt } from "./film-cast-sheet";
@@ -1060,7 +1062,7 @@ export async function previewFilmTreatment(opts: {
     : narrated
     ? `\nWrite it as a NARRATED STORY: a storyteller's voice tells it over illustrated scenes — nobody speaks on camera. Return EXACTLY ${scenes} scenes. Each scene has TWO fields:\n` +
       `• VISUAL — the ONE picture we see while that part is told, in at most 45 words: a single vivid, specific moment (${tmpl.sceneHint}) — who is in it, where, doing what, the light and the mood. Call every character who is IN the picture by their NAME exactly as in "cast" (never just "he", "she", "the creature" or "the clerk"); a picture nobody is in names nobody. WHOEVER A CAPTION IS ABOUT — the one who acts, speaks or feels in it — is IN that scene's VISUAL doing exactly what the caption says, their FACE toward the camera: never seen from behind, never only a back or a shoulder, never somebody else doing it ("Priya froze mid-bite" → Priya, her fork stopped halfway to her mouth, frozen, seen from the front). A GATHERING STAYS GATHERED: while the story's people are together in one place (a family at a dinner table, a class, a train car), no scene shows that place emptied — a scene about two of them is seen close (CLOSE, TOGETHER, or OVER THE SHOULDER of one of the others), so the rest are simply out of the frame; and what the place holds at that time (the dishes on the table, the candles, the rain on the windows) is said again in every VISUAL there, in the same few words. Whoever a VISUAL names is DRAWN in it — so a place or thing that belongs to somebody who is NOT in the picture is called by what it is ("the blue house on the corner"), never by their name ("NAME's house"). Anything that is seen in more than one picture (a kite, a car, a house, a toy) is described with the SAME few words every time, so it is drawn the same. A different moment every scene. It is ONE moment only — a picture cannot show two times: never "then", "until", "later" or a before-and-after in a VISUAL (three stories made on 2026-11-22: a scene written as two moments was drawn as two panels). A picture has the story's cast and at most ONE other person — never an extra "unnamed" figure beside two of the cast (the picture model then leaves one of the cast out). When a door or a window is in the picture, say which SIDE of it each person is on ("inside, at the locked front door"; "outside on the porch") — a picture model left to guess put a little brother on the porch while his sister locked him out. Whoever looks OUT through a window or a door is INSIDE, and the VISUAL says the word ("inside at the window, the girl peers out at …") — "peers out" alone got a girl drawn standing out on the porch beside the ghost she was peering at. Something OUTSIDE at a window or a door — a face at the glass, a hand on the door — is seen from INSIDE the room, through the glass ("from inside the dark living room, the ghost's face at the window glass"): a camera outside looking at a window drew the ghost's face behind the glass, in the room with the children. What the CAPTION over a picture says is SEEN at that moment is IN that VISUAL ("they saw her standing on the porch" → she is on the porch, through the glass): an empty porch under "they saw her" reads as a mistake. And nothing in it is WRITTEN: no sign with words, label, notice, number or name on a door — say what a thing looks like, never what it says.\n` +
-      `• CAPTION — the NARRATOR'S words for that scene, written to be READ ALOUD: 2-3 sentences, about 25-35 words. Plain, vivid, concrete storytelling — no "NAME:" labels, no stage directions, no headings. ${opens ? "The FIRST scene opens with a hook that makes a viewer stay. " : ""}Each scene picks up exactly where the last one left off.${!ends ? "" : ` The LAST scene lands the ending${tmpl.key === "moral" ? " and says the lesson in one clear closing line" : tmpl.key === "horror" ? " on the chilling twist — the last line should make the skin crawl — a twist that leaves every fact of the idea TRUE: it adds what was not known, it never reveals that something the idea said was false (a mother the idea says is away stays away) — and a viewer who has heard only this story understands it at once: it turns on something the story already showed or said, never on an event it never told (\"who called the house phone first\", when no call was ever made)" : ""}.`}\n` +
+      `• CAPTION — the NARRATOR'S words for that scene, written to be READ ALOUD: ${TOLD_CAPTION_WORDS}. Plain, vivid, concrete storytelling — no "NAME:" labels, no stage directions, no headings. ${opens ? "The FIRST scene opens with a hook that makes a viewer stay. " : ""}Each scene picks up exactly where the last one left off.${!ends ? "" : ` The LAST scene lands the ending${tmpl.key === "moral" ? " and says the lesson in one clear closing line" : tmpl.key === "horror" ? " on the chilling twist — the last line should make the skin crawl — a twist that leaves every fact of the idea TRUE: it adds what was not known, it never reveals that something the idea said was false (a mother the idea says is away stays away) — and a viewer who has heard only this story understands it at once: it turns on something the story already showed or said, never on an event it never told (\"who called the house phone first\", when no call was ever made)" : ""}.`}\n` +
       // (natural-lines.ts — "any clocks should be digital… tell this to the writer": a told story's pictures too)
       `${CLOCKS_DIGITAL}\n` + `${WARDROBE_FIXED}\n` + `${IDEA_PARTS}\n` + `${PREMISE_HOLDS}\n` +
       (one ? `Read in order, the captions carry this part of the story on, in the one voice that tells all of it.\n` : `Read in order, the captions are the whole story, start to finish, in one voice.\n`) +
@@ -2328,6 +2330,27 @@ export async function previewFilmTreatment(opts: {
       outTitle = scrubFranchise(outTitle, keepNames);
       places = places.map((p) => scrubFranchise(p, keepNames));
     }
+  }
+  // A TOLD STORY IS AS LONG AS ITS WORDS (told-length.ts, 2026-12-12: 57 seconds chosen, 43.9 made — 19 words a scene where
+  // the Length's 9.5 s a scene is 26). Counted here: a story more than a tenth off has its short (or long) captions sent
+  // back ONCE; a rewrite is taken only when it is nearer. Any trouble and they stay as written. TOLD_LENGTH_FIT=off: not asked.
+  if (narrated && storyFormat && process.env.TOLD_LENGTH_FIT !== "off") {
+    const written = list.map((s) => s.caption || "");
+    const off = toldOff(written);
+    if (off.at.length) {
+      try {
+        const raw = await anthropicText(toldFitAsk(written, off.at, { short: off.short, keepEnd: signoff }), {
+          model: "claude-sonnet-5", maxTokens: Math.min(6000, 600 + 90 * written.length),
+          jsonSchema: { name: "told_fit", schema: { type: "object", properties: { lines: { type: "array", items: { type: "string" } } }, required: ["lines"], additionalProperties: false } },
+        });
+        const next = takeToldFit(written, off.at, (JSON.parse(raw) as { lines?: unknown }).lines, { keepEnd: signoff });
+        const took = off.at.filter((i) => next[i] !== written[i]);
+        list = list.map((s, i) => (next[i] && next[i] !== written[i] ? { ...s, caption: next[i] } : s));
+        console.log(`[film] told length — ${off.words} words for ${written.length} scenes (wanted about ${off.want}): ${off.at.length} caption${off.at.length === 1 ? "" : "s"} too ${off.short ? "short" : "long"}, ${took.length} rewritten — now ${toldOff(next).words} words`);
+      } catch (e) {
+        console.error(`[film] told length — ${off.words} words for ${written.length} scenes (wanted about ${off.want}); the captions could not be rewritten, kept as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+      }
+    } else if (off.words && Math.abs(off.words - off.want) > off.want * 0.1) console.log(`[film] told length — ${off.words} words for ${written.length} scenes (wanted about ${off.want}); no caption is outside its range`);
   }
   // …AND THE CHOSEN CREATURE'S NAME IS IN NO CAPTION (premise-rules.ts → unnameThreat): told so, a writer still said it —
   // so it is taken out in code, by what the creature's own description says it is. The VISUALs are left alone.
