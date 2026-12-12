@@ -54,7 +54,7 @@
  * NOT YET FILMED: nothing here has been run against the writer or a video model (2026-11-25: the local writer has no
  * credit, and a roll costs money). Every wording below is built from the single takes' own, which were. */
 
-import { camDate, cameraLookOf, filterPath, type CameraLook, type HouseClock } from "./camera-dress.ts";
+import { camDate, cameraLookOf, filterPath, heldJob, type CameraLook, type HouseClock } from "./camera-dress.ts";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, PORCH, houseRoom, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
 import {
   DRAMA_BOUNDS, DRAMA_CAUGHT, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
@@ -1096,6 +1096,8 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
         ...(card && card.cams.includes(camera) ? { takeFrom: card.key } : {}),
         // (a film's time-lapse starts off — it plays on a moment where the thing stands still; night vision starts on)
         ...(house ? { takeLapse: yes(f.lapse), takeIr: !no(f.ir) } : {}),
+        // (the phone, seen in a hand: its tone — camera-dress.ts → heldJob)
+        ...heldJob(camera, f.hand),
         productTitle: `Found Footage — ${film.title}`.slice(0, 60),
         ...(card ? { productImageUrl: card.img } : {}),
         initiator: "web",
@@ -1113,6 +1115,7 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
         section: "creator", contentType: "take", takeCamera: camera, takeAspect: shapeFor(camera, f.aspect ?? night.last.aspect),
         ...(idea ? { takeOwn: idea } : {}), takeMoments: n,
         ...(camera === "house" ? { takeLapse: yes(f.lapse), takeIr: !no(f.ir) } : {}),
+        ...heldJob(camera, f.hand),
         productTitle: `Found Footage — ${name}`.slice(0, 60), initiator: "web", ...series,
       },
     };

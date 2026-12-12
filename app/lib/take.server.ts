@@ -46,7 +46,7 @@ import { spawn } from "node:child_process";
 import { ffmpegArgsFor, withThreadCap } from "./ffmpeg-threads.ts";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
-import { cameraLookOf, dressFilter, type CameraLook, type DressOptions } from "./camera-dress";
+import { cameraLookOf, dressFilter, handToneOf, type CameraLook, type DressOptions } from "./camera-dress";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { levelFilm } from "./film-loudness.server";
@@ -351,18 +351,30 @@ export async function roomTake(rawName: string): Promise<string | null> {
 }
 
 /** What a take is dressed with — everything camera-dress.ts takes but the fonts, which are found here. */
-export type TakeDress = Omit<DressOptions, "font" | "fontThin" | "fontMono">;
+export type TakeDress = Omit<DressOptions, "font" | "fontThin" | "fontMono" | "held"> & {
+  /** THE PHONE, SEEN IN A HAND (the owner, 2026-12-12: "Maybe it can be a toggle … Hand would need to match skin color
+   *  of who is recording"): the hand's skin tone, as the member picked it — its picture is found here. */
+  hand?: string;
+};
+
+/** The picture of a hand in that tone holding the phone — when the phone is held, the hand is asked for, the picture
+ *  is there and PHONE_HELD is not "off" (the kill switch). Else undefined: the screen fills the frame. */
+export function heldHand(look: TakeDress, env: string | undefined = process.env.PHONE_HELD): string | undefined {
+  const tone = look.look === "phone" ? handToneOf(look.hand) : undefined;
+  if (!tone || env === "off") return undefined;
+  const file = path.join(process.cwd(), "public", "overlays", `phone-hand-${tone}.png`);
+  return fs.existsSync(file) ? file : undefined;
+}
 
 /** The take dressed as its camera. Null when the look would not render — the caller then ships the take
  *  as it is. */
 export async function dressTake(inPath: string, look: TakeDress): Promise<string | null> {
   try {
     const fonts = await overlayFonts(8_000);
-    // (the owner, 2026-12-12, of the phone seen in a hand: "looks like a fake hand. Just go back to the old method" — the
-    //  screen fills the frame again; PHONE_HELD=on brings the hand back)
-    const hand = path.join(process.cwd(), "public", "overlays", "phone-hand.png");
-    const held = look.look === "phone" && process.env.PHONE_HELD === "on" && fs.existsSync(hand) ? hand : undefined;
-    const d = dressFilter({ ...look, held, font: fonts.font, fontThin: fonts.thin, fontMono: fonts.mono });
+    // (the owner, 2026-12-12, of the first phone seen in a hand: "looks like a fake hand. Just go back to the old
+    //  method" — then: "Maybe it can be a toggle". The member's own switch: off, the screen fills the frame)
+    const { hand: _tone, ...worn } = look;
+    const d = dressFilter({ ...worn, held: heldHand(look), font: fonts.font, fontThin: fonts.thin, fontMono: fonts.mono });
     const dir = renders(), id = stamp();
     const inputs = ["-i", inPath];
     if (d.chrome) {
@@ -423,6 +435,8 @@ export type TakeOptions = {
   /** what its dressing prints instead of today: the clock its card says (a body cam's), the date and the hour a
    *  camcorder burns into its corner */
   look?: Pick<TakeDress, "clock" | "stamp">;
+  /** the phone, seen in a hand: the hand's skin tone (unset: the screen fills the frame) */
+  hand?: string;
 };
 
 /** A take, made — everything generateTake's piece is written from (and a film's moment is joined from). */
@@ -586,7 +600,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const size = aspect === "16:9" ? (hd ? { w: 1920, h: 1080 } : { w: 1280, h: 720 }) : (hd ? { w: 1080, h: 1920 } : { w: 720, h: 1280 });
   const worn = camera === "bodycam" ? { clock: { date: camToday(), start: 23 * 3600 + 5 * 60 + (parseInt(stamp().slice(-4), 16) % 2900) } } : {};
   // (a film's moment prints what its card says — opts.look — in place of today)
-  const dressed = await turn(() => dressTake(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}) }));
+  const dressed = await turn(() => dressTake(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }));
   const outPath = dressed || path.join(dir, soundName);
   const outName = path.basename(outPath);
   // 7½) THE LEVEL every film and story plays at (film-loudness.server.ts: one gain for the whole take, a limiter for its
@@ -618,7 +632,7 @@ export async function generateTake(opts: TakeOptions): Promise<string> {
         ...(opts.jobId ? { jobId: opts.jobId } : {}),
         // what it was made from, so a take can be looked into (and rolled again) later
         // (`cuts`: where the kept roll cut, in its own seconds; `trimmed`: the seconds cut off its start, a cut with them)
-        take: { ...(take.key ? { idea: take.key } : {}), ...(from && opts.idea ? { from: from.key } : {}), ...(take.genre ? { genre: take.genre } : {}), ...(take.ends ? { ends: take.ends } : {}), camera, dressed: !!dressed, host, rolls, ...(cuts.length ? { cuts } : {}), ...(trimmed ? { trimmed } : {}), still, opens: firstFrame === still ? null : opens, raw: `/renders/${rawName}`, direction: direction(TAKE_REF.replicate).slice(0, 2400) },
+        take: { ...(take.key ? { idea: take.key } : {}), ...(from && opts.idea ? { from: from.key } : {}), ...(take.genre ? { genre: take.genre } : {}), ...(take.ends ? { ends: take.ends } : {}), camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), dressed: !!dressed, host, rolls, ...(cuts.length ? { cuts } : {}), ...(trimmed ? { trimmed } : {}), still, opens: firstFrame === still ? null : opens, raw: `/renders/${rawName}`, direction: direction(TAKE_REF.replicate).slice(0, 2400) },
         // what the one filming says, and when — laid on afterwards (null: the take has no voice on it)
         lines: voiced?.lines || null,
         // what the listening model heard in the take AS THE ENGINE MADE IT — it is given no words, so this

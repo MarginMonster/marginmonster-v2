@@ -47,7 +47,7 @@ import { enqueueJob } from "../lib/job-queue.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { useT } from "../lib/ui-lang";
 import { Ico } from "../lib/icons";
-import { CAMERA_LOOKS, cameraLookOf, type CameraLook, type HouseClock } from "../lib/camera-dress";
+import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, cameraLookOf, handToneOf, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, houseScare } from "../lib/house-cam";
 import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace } from "../lib/horror-pov";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
@@ -131,7 +131,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : "");
     };
     if (intent === "outline") {
-      const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
+      const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
       if (!ask.ok) return json({ error: ask.error }, { status: 400 });
       try { return json({ ok: true as const, outline: await writer.writeFootageOutline(ask) }); }
       catch (e) { return json({ error: said(e) }); }
@@ -158,13 +158,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
   if (intent === "film") {
     // A FILM: the outline the member approved, as they left it — cleaned again here (footage-film.ts → footageFilmJob)
-    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), room: form.get("room"), outline: form.get("outline") }, (s) => tr(lang, s), await nightOf());
+    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), room: form.get("room"), outline: form.get("outline") }, (s) => tr(lang, s), await nightOf());
     if (!film.ok) return json({ error: film.error }, { status: 400 });
     return roll(film);
   }
   // ONE TAKE, exactly as it was. (a card's words are compared as the member was shown them — in their own language —
   // as well as in English)
-  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), room: form.get("room") }, (s) => tr(lang, s));
+  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), room: form.get("room") }, (s) => tr(lang, s));
   if (!job.ok) return json({ error: tr(lang, job.error) }, { status: 400 });
   return roll(job);
 };
@@ -262,6 +262,8 @@ const outlineOf = (r: Reel, camera: CameraLook, aspect: "9:16" | "16:9"): Footag
 });
 /** Where this tab keeps the reel it is working on (sessionStorage). */
 const REEL_KEPT = "ff-reel-v1";
+/** THE HAND HOLDING THE PHONE: each skin tone's name (its swatch is camera-dress.ts → HAND_SWATCH) */
+const TONE_NAMES: Record<HandTone, string> = { light: "Light skin", tan: "Tan skin", brown: "Brown skin", deep: "Deep brown skin" };
 /** A moment the writer is asked to fill in ("+ Add a moment"): its line says only where it sits. */
 const NEW_MOMENT = "A new moment, between the one before it and the one after it.";
 
@@ -409,6 +411,10 @@ export default function FoundFootage() {
   // (null: the scare's own — "Over the bed" starts with its time-lapse on; a film's starts off: footageFilmJob)
   const [lapse, setLapse] = useState<boolean | null>(null);
   const [ir, setIr] = useState(true);
+  // THE PHONE, SEEN IN A HAND (the owner, 2026-12-12: "Maybe it can be a toggle … Hand would need to match skin color of
+  // who is recording"): off to start; on, one tap picks the hand's skin tone
+  const [handOn, setHandOn] = useState(false);
+  const [tone, setTone] = useState<HandTone>("light");
   // (the room a take of their own words is in — a house card tapped starts it in that card's room)
   const [room, setRoom] = useState<string>(() => houseScare(pick.scare)?.room || d.kept.find((k) => k !== PORCH.key) || "living");
   // THE DOORBELL: the house camera, on the porch (a link: ?camera=doorbell)
@@ -431,6 +437,8 @@ export default function FoundFootage() {
   const house = pick.camera === "house";
   const doorOn = door && house;
   const pov = pick.camera === "pov";
+  const phone = pick.camera === "phone";
+  const held = phone && handOn;
   const houseCard = house && scare ? houseScare(scare.key) : undefined;
   // (a ready-made house scare, as it is: its own room)
   const hs = edited ? undefined : houseCard;
@@ -621,7 +629,7 @@ export default function FoundFootage() {
   useEffect(() => {
     if (params.get("scare") || params.get("camera")) return;
     try {
-      const k = JSON.parse(window.sessionStorage.getItem(REEL_KEPT) || "null") as { reel?: unknown; from?: unknown; count?: unknown; pick?: Partial<FootagePick>; own?: unknown; wide?: unknown; lapse?: unknown; ir?: unknown; rolled?: unknown; next?: unknown } | null;
+      const k = JSON.parse(window.sessionStorage.getItem(REEL_KEPT) || "null") as { reel?: unknown; from?: unknown; count?: unknown; pick?: Partial<FootagePick>; own?: unknown; wide?: unknown; lapse?: unknown; ir?: unknown; hand?: unknown; rolled?: unknown; next?: unknown } | null;
       const o = k ? cleanFootageOutline(k.reel) : null;
       if (!k || !o || o.moments.length < 2) return;
       // (a reel comes back only on the night it was written for — a next night's never over new footage, nor the other
@@ -636,6 +644,7 @@ export default function FoundFootage() {
       setWide(k.wide === "9:16" || k.wide === "16:9" ? k.wide : o.aspect);
       if (typeof k.lapse === "boolean") setLapse(k.lapse);
       if (typeof k.ir === "boolean") setIr(k.ir);
+      { const kept = handToneOf(k.hand); setHandOn(!!kept); if (kept) setTone(kept); }
       setReel(reelOf(o));
       setReelFrom(String(k.from ?? ""));
       setCount(momentCount(k.count));
@@ -644,19 +653,19 @@ export default function FoundFootage() {
   }, []);
   useEffect(() => {
     if (!reel) return;
-    try { window.sessionStorage.setItem(REEL_KEPT, JSON.stringify({ reel: { ...reel, moments: reel.moments.map(({ key: _key, ...m }) => m) }, from: reelFrom, count, pick, own, wide, lapse, ir, rolled: rolledAs, next: d.next?.from || "" })); }
+    try { window.sessionStorage.setItem(REEL_KEPT, JSON.stringify({ reel: { ...reel, moments: reel.moments.map(({ key: _key, ...m }) => m) }, from: reelFrom, count, pick, own, wide, lapse, ir, hand: handOn ? tone : "", rolled: rolledAs, next: d.next?.from || "" })); }
     catch { /* a nicety */ }
-  }, [reel, reelFrom, count, pick, own, wide, lapse, ir, rolledAs]);
+  }, [reel, reelFrom, count, pick, own, wide, lapse, ir, handOn, tone, rolledAs]);
 
   // what Roll posts: the reel, every word as they left it
   const posted = film && shown && !otherCam ? JSON.stringify(outlineOf(shown, pick.camera, aspect)) : "";
   const blank = shown ? shown.moments.findIndex((m) => !filmable(m.line)) : -1;
   // THE FILM AS THE SERVER WILL FILM IT (cleaned, on this camera, with the house's settings) — what "already rolled" is
   // compared by
-  const filmSig = useMemo(() => { const o = posted ? cleanFootageOutline(posted) : null; return o ? JSON.stringify([o, house ? [lapseOn, ir] : 0]) : ""; }, [posted, house, lapseOn, ir]);
+  const filmSig = useMemo(() => { const o = posted ? cleanFootageOutline(posted) : null; return o ? JSON.stringify([o, house ? [lapseOn, ir] : 0, held ? tone : 0]) : ""; }, [posted, house, lapseOn, ir, held, tone]);
 
   // THE REC LIGHT: once a take is rolling the button says so — until a choice changes and another can be made
-  const sig = JSON.stringify([pick, own.trim(), aspect, house ? [lapseOn, ir, roomKey] : 0, film ? posted : 0]);
+  const sig = JSON.stringify([pick, own.trim(), aspect, house ? [lapseOn, ir, roomKey] : 0, film ? posted : 0, held ? tone : 0]);
   const [sentSig, setSentSig] = useState<string | null>(null);
   const data = fetcher.data as { ok?: true; name?: string; error?: string } | undefined;
   const busy = fetcher.state !== "idle";
@@ -675,7 +684,7 @@ export default function FoundFootage() {
     v.muted = true; v.play().catch(() => undefined);
   }, []);
 
-  const settings = house || pov || shapeChoosable(pick.camera);
+  const settings = house || pov || phone || shapeChoosable(pick.camera);
   const goLabel = written ? t("Film it · {camera}", { camera: t(camName) }) : t("Film “{name}” · {camera}", { name: t(scare?.name || ""), camera: t(camName) });
   // how long it plays and how long it takes: one take's; the reel's; or the film the cut asks for, before it is written
   const plan = film ? (shown && !otherCam ? shown.moments : standIn(pick.camera, count)) : [];
@@ -687,8 +696,8 @@ export default function FoundFootage() {
   const roomName = (key?: string) => t(HOUSE_ROOMS.find((r) => r.key === key)?.name || "Living room");
   // the settings card: the one that shows most (the house's night vision, else the shape), and under it the rest
   const placeName = t(povPlace(povAt)?.name || POV_PLACES[0].name);
-  const setName = pov ? placeName : house ? (ir ? t("Night vision") : t("Lamp lit")) : aspect === "9:16" ? t("Tall") : t("Wide");
-  const setSum = pov ? `${t("How scary")} ${scary}/${POV_SCARY_MAX} · ${t(POV_SCARY_NAMES[scary - 1])}` : house ? [lapseOn ? t("Time-lapse on") : t("Time-lapse off"), roomPick ? roomName(roomKey) : ""].filter(Boolean).join(" · ") : aspect;
+  const setName = pov ? placeName : house ? (ir ? t("Night vision") : t("Lamp lit")) : phone ? (held ? t("In your hand") : t("Just the screen")) : aspect === "9:16" ? t("Tall") : t("Wide");
+  const setSum = pov ? `${t("How scary")} ${scary}/${POV_SCARY_MAX} · ${t(POV_SCARY_NAMES[scary - 1])}` : house ? [lapseOn ? t("Time-lapse on") : t("Time-lapse off"), roomPick ? roomName(roomKey) : ""].filter(Boolean).join(" · ") : held ? t(TONE_NAMES[tone]) : aspect;
 
   // EACH FRAME'S CLOCK, from its card (the server works the film's out the same way — footage-film.ts → footageClocks)
   const today = useMemo(() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; }, []);
@@ -711,6 +720,7 @@ export default function FoundFootage() {
       {own.trim() ? <input type="hidden" name="own" value={own} /> : null}
       {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
       {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
+      {held && <input type="hidden" name="hand" value={tone} />}
       {doorOn && <input type="hidden" name="room" value={PORCH.key} />}
       {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
       <input type="hidden" name="moments" value={count} />
@@ -927,6 +937,22 @@ export default function FoundFootage() {
                     : t("Your house gets a {room} — drawn once and kept, so every take there is the same room ({cam}).", { room: t(HOUSE_ROOMS.find((r) => r.key === roomKey)?.name || ""), cam: camOfRoom(roomKey) })}
                 </p>
               </div>
+            ) : phone ? (
+              <div className="ff-sets">
+                <Switch on={handOn} onChange={setHandOn} label={t("See the hand holding it")} sub={handOn ? t("Your phone in your hand, the place soft behind it.") : t("Off: the phone's screen fills the picture.")} />
+                {handOn && (
+                  <div className="ff-tones" role="radiogroup" aria-label={t("Skin tone")}>
+                    <span className="ff-sets-cap">{t("Skin tone")}</span>
+                    <div className="ff-tone-row">
+                      {HAND_TONES.map((k) => (
+                        <button type="button" role="radio" aria-checked={tone === k} aria-label={t(TONE_NAMES[k])} title={t(TONE_NAMES[k])} key={k} className={`ff-tone${tone === k ? " on" : ""}`} onClick={() => setTone(k)}>
+                          <i style={{ background: HAND_SWATCH[k] }} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="ff-shape">
                 <span className="ff-sets-cap">{t("Shape")}</span>
@@ -1056,6 +1082,7 @@ export default function FoundFootage() {
             {own.trim() ? <input type="hidden" name="own" value={own} /> : null}
             {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
             {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
+            {held && <input type="hidden" name="hand" value={tone} />}
             {house && <input type="hidden" name="room" value={roomKey} />}
             <button type="submit" className={`ff-go${rolling ? " is-rolling" : ""}`} disabled={!canGo}>
               {busy ? <>… {t("Starting your take")}</>
@@ -1081,6 +1108,7 @@ export default function FoundFootage() {
             {own.trim() ? <input type="hidden" name="own" value={own} /> : null}
             {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
             {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
+            {held && <input type="hidden" name="hand" value={tone} />}
             <input type="hidden" name="outline" value={posted} />
             {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
             {next ? <input type="hidden" name="next" value={next.from} /> : null}
@@ -1251,6 +1279,11 @@ const FF_STYLE = `
 .ff-sw-knob i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .18s cubic-bezier(.2,.8,.2,1);}
 .ff-sw.on .ff-sw-knob{background:var(--green,#0C7A46);}
 .ff-sw.on .ff-sw-knob i{transform:translateX(18px);}
+.ff-tones{display:flex;flex-direction:column;gap:8px;}
+.ff-tone-row{display:flex;gap:14px;flex-wrap:wrap;}
+.ff-tone{flex:none;width:52px;height:52px;padding:5px;border-radius:50%;border:2px solid var(--line,#E4DFCF);background:#fff;cursor:pointer;}
+.ff-tone i{display:block;width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);}
+.ff-tone.on{border-color:var(--green,#0C7A46);box-shadow:0 0 0 2px var(--green,#0C7A46);}
 .ff-sets-cap{display:block;margin:2px 2px 6px;font:800 12px/1 Poppins,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2,#4A554E);}
 .ff-chips{display:flex;flex-wrap:wrap;gap:6px;}
 .ff-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line,#E4DFCF);background:#fff;font:800 13px/1 Poppins,sans-serif;color:var(--ink,#14201A);cursor:pointer;}

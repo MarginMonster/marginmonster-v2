@@ -204,14 +204,30 @@ export type DressOptions = {
   ir?: boolean;
   /** THE PHONE, HELD (the owner, 2026-12-12: "it almost needs to be a POV watching a phone recording the clips
    *  as if seeing it from the eyes of the person recording"): a picture of a hand holding a phone, its screen
-   *  and everything round it clear (public/overlays/phone-hand.png, 1080 x 1920). Given, on a tall frame, the
+   *  and everything round it clear (public/overlays/phone-hand-<tone>.png, 1080 x 1920 — HAND_TONES). Given, on a tall frame, the
    *  phone's screen is shown ON that phone, in that hand, and the place itself stands behind it — bigger,
    *  darker and out of focus, as the eye has it at night. Unset: the screen fills the frame, as before. */
   held?: string;
 };
 
 /** Where the screen is in the hand's picture, in pixels of its 1080 x 1920. */
-export const HELD_SCREEN = { x: 280, y: 290, w: 478, h: 1024 } as const;
+export const HELD_SCREEN = { x: 278, y: 289, w: 480, h: 1036 } as const;
+/** THE HAND, IN FOUR SKIN TONES (the owner, 2026-12-12: "Hand would need to match skin color of who is recording"):
+ *  the same hand, drawn four times with the same framing (public/overlays/phone-hand-<tone>.png) — every screen hole
+ *  measured within two pixels of HELD_SCREEN, so one rect serves all four. */
+export const HAND_TONES = ["light", "tan", "brown", "deep"] as const;
+export type HandTone = (typeof HAND_TONES)[number];
+/** The hand and phone as one layer, this much larger than the frame (so its roll never shows the arm's cut end). */
+export const HELD_ZOOM = 1.04;
+/** Its roll at most, in radians (~0.8°). */
+export const HELD_ROLL = (0.8 * Math.PI) / 180;
+/** The place behind: soft, darker than the screen, never black. */
+export const HELD_BEHIND = "brightness=-0.04:gamma=1.25:saturation=0.8";
+/** The footage's light on the hand: each channel of the 9 x 16 field becomes floor + val x gain (of 255) — a dark
+ *  scene dims the hand to about half, a bright one leaves it nearly as drawn. */
+export const HELD_LIGHT = { floor: 70, gain: 0.85 } as const;
+/** The grain over the whole held frame (ffmpeg noise strength). */
+export const HELD_GRAIN = 5;
 
 export type Dress = {
   /** THE CHROME, when the look has one: a graph that draws every mark that does not move onto ONE clear
@@ -229,22 +245,48 @@ export type Dress = {
   audioInGraph?: boolean;
 };
 
-/** THE PHONE IN A HAND: [a2] is the phone's whole screen, [wide] the take as it was shot, [2:v] the hand.
- *  The place behind is the take itself, 1.7 times the size, soft and dark (worked at half size: it is a blur);
- *  the screen is fitted to the phone's own, which is taller than 9:16 — so the bands above and below it are a
- *  little deeper, as on a real one; and the phone and the hand drift together, never back past the frame's
- *  left or top edge (the arm leaves by the bottom and the right). */
+/** THE PHONE IN A HAND: [a2] is the phone's whole screen, [wide] the take as it was shot, [2:v] the hand (one still).
+ *  The place behind is the take itself, 1.7 times the size and soft (worked at half size: it is a blur) — darker
+ *  than the screen but never black: the place has to read (the owner's first film was black behind the phone for
+ *  seconds). The screen is fitted to the phone's own, which is taller than 9:16 — so the bands above and below it are
+ *  a little deeper, as on a real one.
+ *  WHAT MADE THE FIRST HAND READ AS PLASTIC (the owner, 2026-12-12: "the hand needs to appear real and not plastic
+ *  just in place"), and what answers each:
+ *   · lit differently from the scene → the hand is LIT BY THE FOOTAGE, every frame: the place behind shrunk to 9 x 16
+ *     and spread again (a soft field of the scene's own light and tint), multiplied onto the hand — a dark corridor
+ *     dims it, a lit room warms it, the screen's own brightness is in that field too;
+ *   · razor-clean edges → the still is softened by half a pixel (its cut-out edge already is), and the whole frame
+ *     carries the same light grain;
+ *   · a frozen, perfectly smooth drift → three frequencies on each axis (the slow sway of an arm, a quicker
+ *     correction, a small tremor) and up to ~0.8° of roll; the phone's picture is ON the phone, so it moves with it.
+ *  The hand and the phone are one layer (the screen padded into the frame, the hand over it), a little larger than
+ *  the frame so the roll never shows where the arm was cut; it never drifts back past the left or top edge. */
 function heldGraph(w: number, h: number, texts: string): string[] {
-  const k = w / 1080, S = HELD_SCREEN;
-  const sw = even(S.w * k), sh = even(S.h * k), ph = even(sw * h / w);
-  const sx = r(S.x * k), sy = r(S.y * k), a = Math.max(2, r(7 * k)), b = Math.max(2, r(6 * k));
-  const dx = `${a}+${a}*sin(2*PI*t/3.1)`, dy = `${b}+${b}*sin(2*PI*t/2.3+1)`;
+  const k = w / 1080, S = HELD_SCREEN, Z = HELD_ZOOM;
+  const hw = even(w * Z), hh = even(h * Z), ox = r((w - hw) / 2), oy = r((h - hh) / 2);
+  const sw = even(S.w * k * Z), sh = even(S.h * k * Z), ph = even(sw * h / w);
+  const sx = ox + r(S.x * k * Z), sy = oy + r(S.y * k * Z);
+  const a = Math.max(2, r(8 * k)), b = Math.max(2, r(7 * k));
+  const dx = `${a}+${a}*(0.62*sin(2*PI*t/3.1)+0.28*sin(2*PI*t/1.37+0.7)+0.1*sin(2*PI*t/0.53+2.1))`;
+  const dy = `${b}+${b}*(0.6*sin(2*PI*t/2.3+1)+0.3*sin(2*PI*t/1.13+2.4)+0.1*sin(2*PI*t/0.61+0.3))`;
+  const roll = `${HELD_ROLL.toFixed(5)}*(0.7*sin(2*PI*t/4.3+0.4)+0.3*sin(2*PI*t/1.9+1.3))`;
+  const lift = (c: string) => `${c}='clip(${HELD_LIGHT.floor}+val*${HELD_LIGHT.gain},0,255)'`;
   return [
-    `[wide]scale=${even(w * 0.85)}:${even(h * 0.85)},crop=${even(w / 2)}:${even(h / 2)},boxblur=7:2,eq=brightness=-0.15:saturation=0.78,scale=${w}:${h}:flags=bilinear[bg]`,
-    `[a2]${texts},scale=${sw}:${ph},pad=${sw}:${sh}:0:${even((sh - ph) * 0.36)}:black[scr]`,
-    `[2:v]scale=${w}:${h},format=rgba[hand]`,
-    `[bg][scr]overlay=x='${sx}+${dx}':y='${sy}+${dy}'[h1]`,
-    `[h1][hand]overlay=x='${dx}':y='${dy}':format=auto,format=yuv420p[v]`,
+    // the place behind, and the light it throws (from the same half-size picture)
+    `[wide]scale=${even(w * 0.85)}:${even(h * 0.85)},crop=${even(w / 2)}:${even(h / 2)},boxblur=7:2,eq=${HELD_BEHIND},split[bgh][lsrc]`,
+    `[bgh]scale=${w}:${h}:flags=bilinear[bg]`,
+    `[lsrc]scale=9:16:flags=area,scale=${hw}:${hh}:flags=bilinear,lutrgb=${lift("r")}:${lift("g")}:${lift("b")},format=gbrp[lit]`,
+    // the screen, padded into a clear frame where the phone's screen is
+    `[a2]${texts},scale=${sw}:${ph},pad=${sw}:${sh}:0:${even((sh - ph) * 0.36)}:black,format=rgba,pad=${w}:${h}:${sx}:${sy}:color=black@0[scr]`,
+    // the hand: softened once (a still), then lit by every frame
+    `[2:v]scale=${hw}:${hh},format=gbrap,gblur=sigma=0.5,format=gbrap,split[hc][ha]`,
+    `[ha]alphaextract[hal]`,
+    `[hc]format=gbrp[hrgb]`,
+    `[lit][hrgb]blend=all_mode=multiply[hl]`,
+    `[hl][hal]alphamerge[hand]`,
+    // one layer, rolled a little, drifting over the place; the grain over all of it
+    `[scr][hand]overlay=x=${ox}:y=${oy}:format=auto,rotate=a='${roll}':c=none:ow=iw:oh=ih[lay]`,
+    `[bg][lay]overlay=x='${dx}':y='${dy}':format=auto,noise=alls=${HELD_GRAIN}:allf=t,format=yuv420p[v]`,
   ];
 }
 
@@ -554,4 +596,17 @@ export function dressFilter(o: DressOptions): Dress {
     ...(held ? heldGraph(w, h, texts) : [`[a2]${texts},format=yuv420p[v]`]),
   ].join(";");
   return { chrome, filter, audio: null, ...(held ? { extra: [o.held as string] } : {}) };
+}
+
+/** A HELD PHONE'S HAND, as a form or a job sends it: one of HAND_TONES — else undefined (the screen fills the frame). */
+export function handToneOf(v: unknown): HandTone | undefined {
+  const k = String(v ?? "").trim().toLowerCase();
+  return (HAND_TONES as readonly string[]).includes(k) ? (k as HandTone) : undefined;
+}
+/** The swatch each tone is picked by (the page's four dots). */
+export const HAND_SWATCH: Record<HandTone, string> = { light: "#EBC3A4", tan: "#C38E62", brown: "#8A5536", deep: "#4B2E21" };
+/** What a job carries for it: `takeHand`, the tone — only on the phone (no other camera is held this way). */
+export function heldJob(camera: unknown, hand: unknown): { takeHand?: HandTone } {
+  const tone = camera === "phone" ? handToneOf(hand) : undefined;
+  return tone ? { takeHand: tone } : {};
 }
