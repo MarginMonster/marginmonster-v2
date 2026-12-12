@@ -43,7 +43,7 @@ import type { Recast } from "../lib/mv-recast";
 import { MV_DRAFT_KEY, draftScenes, packDraft, readDraft, type MvDraft } from "../lib/mv-draft";
 import { FILM_HEROES, heroById, heroesFor } from "../lib/film-heroes";
 import { CAPTION_STYLES, captionStyleOf, entryName, namedIn, type CaptionStyle } from "../lib/narrated-core";
-import { DESIGNED_VOICES, LIVE_AVATARS, OUTFITS, STOCK_CHARACTERS, avatarImg, type Avatar } from "../lib/avatars";
+import { DESIGNED_VOICES, LIVE_AVATARS, OUTFITS, stockCharactersFor, avatarImg, type Avatar } from "../lib/avatars";
 import { customSpin, stockCut, stockLooks, stockSpin, type Spin } from "../lib/presenter-kits";
 import { CastFigure, CastHoverCard, CastIdCard, CAST_ID_CSS, castAgeText, castSentence, idCardOf, useCastPeek, type CastCardSource } from "../components/CastIdCard";
 import { SPIN_STAGE_CSS } from "../components/SpinStage";
@@ -299,7 +299,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const roster = favouritesFirst([
     ...custom.filter((c) => !!c.img && c.status !== "failed").map((c) => ({ id: c.id, name: c.name, img: c.img, figure: ownFigure(c), custom: true, gender: c.gender === "f" ? "f" : "m", voiceId: c.voiceId || null, sing: !!c.voiceId && !isCharacterVoice(c.voiceId), kind: (c.kind || "person") as "person" | "cartoon" | "monster", look: (c.desc || "").slice(0, 220), card: null })),
     ...LIVE_AVATARS.map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), figure: null as Spin | null, custom: false, gender: a.gender, voiceId: stockVoice[a.id] || null, sing: builtInCanSing(a), kind: "person" as const, look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
-    ...STOCK_CHARACTERS.map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), figure: null as Spin | null, custom: false, gender: a.gender, voiceId: stockVoice[a.id] || a.voiceId || null, sing: false, kind: (a.kind || "person") as "person" | "cartoon" | "monster", look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
+    // (the stock characters every member has — and, for the admin account alone until STOCK_PREVIEW_PUBLIC is flipped,
+    //  the preview ones after them: more horror creatures for the monster's place, and the legends. stock-characters.ts)
+    ...stockCharactersFor(isAdminEmail(account.email)).map((a) => ({ id: a.id, name: a.name, img: avatarImg(a.id, 0), figure: null as Spin | null, custom: false, gender: a.gender, voiceId: stockVoice[a.id] || a.voiceId || null, sing: false, kind: (a.kind || "person") as "person" | "cartoon" | "monster", look: (a.desc || "").slice(0, 220), card: cardOf(a) })),
   ], favs).slice(0, 70);
   // NEXT EPISODE (film-series.ts): this shop's most recent finished STORY films — one per series, by its
   // latest episode — each with what its next episode is set up as. (Only this shop's own films.)

@@ -5,14 +5,15 @@
  * for one (mv-cast.ts MOUTH_CHECK_PROMPT). It is read here from what the app itself knows: the stock
  * characters, and the characters this shop made. Never from what the page says.
  */
-import { STOCK_CHARACTERS } from "./stock-characters";
+import { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS } from "./stock-characters";
 import { avatarImg } from "./avatars";
 import { pictureFile } from "./mv-cast";
 
 /** The picture FILES (see pictureFile) of every character — stock, and this shop's own. Never throws. */
 export async function characterPictureFiles(shopId: string): Promise<Set<string>> {
   const files = new Set<string>();
-  for (const a of STOCK_CHARACTERS) if (a.kind && a.kind !== "person") files.add(pictureFile(avatarImg(a.id, 0)));
+  // (the preview stock characters too — only the admin account is offered them, and a creature is a creature whoever cast it)
+  for (const a of [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS]) if (a.kind && a.kind !== "person") files.add(pictureFile(avatarImg(a.id, 0)));
   try {
     const { customCastFor } = await import("./custom-avatars.server");
     for (const c of await customCastFor(shopId)) {

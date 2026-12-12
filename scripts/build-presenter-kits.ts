@@ -2,7 +2,7 @@
  * record them in app/lib/presenter-kits.json. Run on a developer machine — the files are committed, so
  * production never spends anything on the stock cast and every merchant sees them instantly.
  *
- *   npx vite-node scripts/build-presenter-kits.ts -- [--spin] [--cuts] [--look N] [--respin] [--rematte] [--reframe] [--tmp <dir>] [--jobs 3] [id …]
+ *   npx vite-node scripts/build-presenter-kits.ts -- [--spin] [--cuts] [--look N] [--respin] [--rematte] [--reframe] [--asis] [--tmp <dir>] [--jobs 3] [id …]
  *
  *   --spin    only the full-body rotations       --cuts   only the portrait cut-outs   (default: both)
  *   --look N  only outfit N (0 = Casual … 3 = Street); default: every outfit the presenter has a portrait for
@@ -13,6 +13,9 @@
  *             mask is kept beside it as matte-fwd.mp4, so it can be run again)
  *   --reframe cut the frames again from the turn already saved in --tmp (free — no generation), after a
  *             change to how frames are picked or cropped
+ *   --asis    the portrait is ALREADY a head-to-toe studio picture (the preview stock characters' are): it is
+ *             the still the turn starts from — no full-body still is drawn, so the figure that turns is the
+ *             portrait itself, and a face the still model would refuse or "fix" is never shown to it
  *   --tmp     where the intermediate still / turn / mask / contact sheet are kept (default: the OS temp dir)
  *   no ids    = every live presenter, the private cast and the stock characters
  *
@@ -29,7 +32,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { LIVE_AVATARS, PRIVATE_AVATARS, STOCK_CHARACTERS, AVATAR_BY_ID, OUTFITS, STYLE_SEP, baseAvatarId, styleId } from "../app/lib/avatars";
+import { LIVE_AVATARS, PRIVATE_AVATARS, STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS, AVATAR_BY_ID, OUTFITS, STYLE_SEP, baseAvatarId, styleId } from "../app/lib/avatars";
 import { lookPrefix, type SpinMeta } from "../app/lib/presenter-kits";
 import { buildSpin, cutOutPortrait, fillMatte, matteByFrames, measureTurn, spinFrames, spinSheet, type KitSpin, type KitTools } from "../app/lib/presenter-kit-core";
 
@@ -52,6 +55,7 @@ const ids = argv.filter((a, i) => !a.startsWith("--") && !valued.has(argv[i - 1]
 const rematte = flag("--rematte");
 const reframe = flag("--reframe") || rematte;
 const respin = flag("--respin");
+const asIs = flag("--asis");
 const doSpin = flag("--spin") || respin || reframe || !flag("--cuts");
 const doCuts = flag("--cuts") || !(flag("--spin") || respin || reframe);
 const onlyLook = value("--look") === undefined ? null : Math.max(0, Math.min(OUTFITS.length - 1, parseInt(value("--look") as string, 10) || 0));
@@ -60,7 +64,7 @@ const jobs = Math.max(1, Math.min(6, parseInt(value("--jobs") || "3", 10) || 3))
 if (!token && !(reframe && !rematte && !doCuts)) { console.error("REPLICATE_API_TOKEN is not set (.env)"); process.exit(1); }
 
 const cast = ids.length ? ids : [
-  ...[...LIVE_AVATARS, ...PRIVATE_AVATARS, ...STOCK_CHARACTERS].map((a) => a.id),
+  ...[...LIVE_AVATARS, ...PRIVATE_AVATARS, ...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].map((a) => a.id),
   // …and every STYLE of a stock character, each a kit of its own ("howl~film")
   ...STOCK_CHARACTERS.flatMap((a) => (a.styles || []).map((s) => styleId(a.id, s.key))),
 ];
@@ -151,6 +155,7 @@ async function one(id: string, look: number | null): Promise<void> {
     spin = await spinFrames(tools, turn, matte, outDir, prefix);
   } else {
     if (respin) for (const f of [turn, matte, path.join(tmpDir, "sheet.jpg")]) fs.rmSync(f, { force: true });
+    if (asIs && !fs.existsSync(path.join(tmpDir, "still.jpg"))) { fs.mkdirSync(tmpDir, { recursive: true }); fs.copyFileSync(portrait(look), path.join(tmpDir, "still.jpg")); }
     spin = await buildSpin(tools, { portrait: portrait(look), outDir, prefix, tmpDir, look: { continuity: avatar.continuity, kind: avatar.kind } });
   }
   await spinSheet(tools, outDir, prefix, spin, path.join(tmpDir, "sheet.jpg"), 12);

@@ -85,3 +85,136 @@ export const STOCK_CHARACTERS: Avatar[] = [
     continuity: "He is a skeleton in a robe: a bone skull face with cold-blue flames in the eye sockets, bone hands — never skin. The heavy charcoal hooded robe falls to the floor and hides his feet.",
   },
 ];
+
+/* ---- The NEXT stock characters: horror creatures and LEGENDS (2026-12-12) — ADMIN-ONLY for now ----
+ * The owner asked for "mythical" stock cast — famous folklore figures nobody owns — and more stock horror
+ * creatures. They are kept OUT of STOCK_CHARACTERS on purpose: every list a member sees is built from that
+ * array, so a member's cast is exactly what it was. Only the shop's admin account is shown these
+ * (stockCharactersFor(true)); flipping STOCK_PREVIEW_PUBLIC to true shows them to everyone.
+ *
+ * The horror ones follow the app's realism rule — a creature is a PERSON WHO IS WRONG, never an AI-looking
+ * monster — and the owner's note of the same day: "scarier than a smile is either no mouth, or a mouth
+ * position that's confusing like a circle mouth, or open too far jaw unhinged mouth" (the Lodger has no
+ * mouth, Grey a small round one, Ash a jaw hung too far; Lullaby and The Neighbour keep the smiles he had
+ * already approved). No gore anywhere: the picture models refuse it.
+ *
+ * The LEGENDS are in OUR OWN design — never a film's or an advert's version of the figure. `legend` is a
+ * TAG, not a kind: "monster" is read in well over a hundred places by the film engine, and a fourth kind
+ * would have to be taught to every one of them. A legend is a person or a monster to the engine, and
+ * "Legends" to the cast page's filter.
+ *
+ * Names are WORKING names and voices are existing ones picked to fit — both the owner's to change.
+ * Portraits: public/avatars/<id>_0.jpg (drawn by scripts/draw-stock-portraits.ts; the first three are the
+ * owner's own picked pictures); kits by scripts/build-presenter-kits.ts like everyone else's. */
+
+/** One flag: false = only the admin account sees the characters below; true = everyone does. */
+export const STOCK_PREVIEW_PUBLIC = false;
+
+export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
+  {
+    id: "lullaby", name: "Lullaby", vibe: "The black-eyed woman", kind: "monster",
+    desc: "a pale woman whose eyes are solid black from lid to lid and whose closed-lipped smile is far too wide for her face, her head tilted hard to one side, with long wet dark hair hanging down, wearing a plain long-sleeved dark-brown dress to her shins, barefoot",
+    gender: "f", ageBand: "young", energy: "calm",
+    voiceId: "char:mary",
+    voiceStyle: "a soft, mournful, breathy whisper that seems to come from another room",
+    continuity: "She looks like a real human woman, wrong ONLY in her solid black eyes and her smile, which is far too wide: ordinary human skin, hands and bare feet. Keep the long wet dark hair, the tilted head and the plain long dark-brown dress. Never fangs, claws, blood or anything more monstrous.",
+  },
+  {
+    id: "neighbour", name: "The Neighbour", vibe: "The waxy woman", kind: "monster",
+    desc: "a neat woman of about forty who looks almost real: a faint waxy sheen on her skin, a wide fixed smile that never moves and unblinking eyes, short dark set hair, wearing a grey cardigan over a polka-dot blouse, a long dark skirt and flat shoes",
+    gender: "f", ageBand: "mid", energy: "warm",
+    voiceId: "English_CalmWoman",
+    voiceStyle: "a pleasant, sing-song, neighbourly woman's voice that never changes its tone, whatever she is saying",
+    continuity: "She looks like a real human woman, wrong ONLY in the faint waxy sheen of her skin and her fixed, unmoving smile: an ordinary human body, face and hands. Keep the short dark set hair, the grey cardigan, the polka-dot blouse, the long dark skirt and the flat shoes. Nothing more monstrous is added.",
+  },
+  {
+    id: "crook", name: "Crook", vibe: "The twisted woman", kind: "monster",
+    desc: "a gaunt woman whose arms and legs are far too long and whose neck is bent hard to one side, her face hidden behind long tangled dark hair, standing with her thin legs crossed, wearing a torn grey nightdress, barefoot",
+    gender: "f", ageBand: "young", energy: "calm",
+    voiceId: "char:mary",
+    voiceStyle: "a soft, mournful, breathy whisper that seems to come from another room",
+    continuity: "She looks like a real human woman, wrong ONLY in her limbs, which are far too long, and her neck, bent hard to one side: ordinary human skin, hands and bare feet. Keep the long tangled dark hair over her face and the torn grey nightdress. Never claws, fangs, blood or anything more monstrous.",
+    moves: "jerks and snaps between poses",
+  },
+  {
+    id: "grey", name: "Grey", vibe: "Zombie", kind: "monster",
+    desc: "a zombie who was an ordinary man of about forty: ashen grey skin, clouded milky eyes and his lips drawn into a small, perfectly round open mouth — a dark O no bigger than a coin — lank thinning hair, wearing a torn and dirt-stained checked work shirt, worn trousers and one boot, with earth on his hands and face",
+    gender: "m", ageBand: "mid", energy: "calm",
+    voiceId: "char:howl",
+    voiceStyle: "a low, gravelly growl of a voice, every word pushed out through bared teeth",
+    continuity: "He is a dead man walking who still looks like a real person: ashen grey human skin, clouded milky eyes, and his lips always drawn into a small, perfectly round open mouth, a dark O no bigger than a coin. Keep the torn dirt-stained checked shirt, the worn trousers and the one boot. No wounds, no blood, no bone showing.",
+  },
+  {
+    id: "ash", name: "Ash", vibe: "Zombie", kind: "monster",
+    desc: "a zombie who was an ordinary woman of about thirty: ashen grey skin, clouded milky eyes and her jaw hanging open far too wide, much further than a jaw can go, her mouth a long dark hollow, matted dark-blonde hair, wearing a torn and dirt-stained cardigan over a faded floral dress, barefoot, with earth on her hands and feet",
+    gender: "f", ageBand: "mid", energy: "calm",
+    voiceId: "char:mary",
+    voiceStyle: "a soft, mournful, breathy whisper that seems to come from another room",
+    continuity: "She is a dead woman walking who still looks like a real person: ashen grey human skin, clouded milky eyes, and her jaw always hanging open far too wide. Keep the matted dark-blonde hair, the torn dirt-stained cardigan, the faded floral dress and the bare feet. No wounds, no blood, no bone showing.",
+  },
+  {
+    id: "lodger", name: "The Lodger", vibe: "Ghost with no mouth", kind: "monster",
+    desc: "the ghost of a pale, thin man in an old-fashioned dark three-piece suit with a high stiff collar, with a hollow dark-eyed stare and no mouth at all — smooth unbroken skin where his mouth should be — faintly see-through at his edges",
+    gender: "m", ageBand: "mid", energy: "calm",
+    voiceId: "char:keeper",
+    voiceStyle: "a deep, hollow, echoing voice, slow and deliberate, as if spoken from the bottom of a well",
+    continuity: "He is a ghost who looks like a real, pale man: he has NO mouth — smooth unbroken skin from his nose to his chin — and hollow dark eyes. Keep the old-fashioned dark three-piece suit, the high stiff collar and the dark shoes; he is faintly see-through only at his edges. Never a skull, never cracks, never blood.",
+  },
+  {
+    id: "santa", name: "Santa Claus", vibe: "Legend", kind: "person", legend: true,
+    desc: "a stout, kind old man with a full white beard, rosy cheeks and small round wire glasses, wearing a long hooded deep-red wool coat trimmed with grey-white fur that reaches his shins, a wide brown leather belt with a brass buckle and worn brown leather boots",
+    gender: "m", ageBand: "mature", energy: "warm",
+    voiceId: "English_ManWithDeepVoice",
+    voiceStyle: "a deep, warm, jolly old man's voice with a chuckle always just under it",
+    continuity: "He always wears the long hooded deep-red wool coat trimmed with grey-white fur, the wide brown leather belt with its brass buckle and the worn brown leather boots, with his full white beard and small round wire glasses.",
+  },
+  {
+    id: "bunny", name: "The Easter Bunny", vibe: "Legend", kind: "monster", legend: true,
+    desc: "a rabbit as tall as a man who stands upright on his hind legs, with real cream-and-fawn fur, two long ears standing straight up, gentle dark eyes and a pink nose, wearing a moss-green waistcoat with brass buttons and a pale-yellow bow tie",
+    gender: "m", ageBand: "young", energy: "hype",
+    voiceId: "char:pip",
+    voiceStyle: "a bright, squeaky, excitable little-boy cartoon voice, always a breath away from a giggle",
+    continuity: "He is a real-looking rabbit the height of a man, standing upright: cream-and-fawn fur over his whole body, furred paws and long bare rabbit feet — no shoes, no trousers — and only the moss-green waistcoat and the pale-yellow bow tie. Never a person in a costume, never a cartoon.",
+  },
+  {
+    id: "bigfoot", name: "Bigfoot", vibe: "Legend", kind: "monster", legend: true,
+    desc: "a huge, heavy forest giant standing upright, eight feet tall, covered in long shaggy red-brown hair, with a bare dark leathery face, a heavy brow, deep-set amber eyes, arms that hang to his knees and enormous bare feet",
+    gender: "m", ageBand: "mid", energy: "calm",
+    voiceId: "char:howl",
+    voiceStyle: "a low, gravelly growl of a voice, every word pushed out through bared teeth",
+    continuity: "He is a huge ape-like forest giant, not a person in a suit: long shaggy red-brown hair over his whole heavy body, a bare dark leathery face, hands and soles, long arms and enormous bare feet. No clothes at all.",
+  },
+  {
+    id: "mothman", name: "Mothman", vibe: "Legend", kind: "monster", legend: true,
+    desc: "a tall, thin winged figure covered in soot-grey velvety moth fur, with two great dusty moth wings folded behind him like a cloak, a head set low between his shoulders, two large round glowing red eyes, feathery antennae and long thin clawed hands",
+    gender: "m", ageBand: "mid", energy: "calm",
+    voiceId: "char:keeper",
+    voiceStyle: "a deep, hollow, echoing voice, slow and deliberate, as if spoken from the bottom of a well",
+    continuity: "He is a moth-like creature, not a person: soot-grey velvety fur over his whole thin body, two great dusty moth wings folded behind him, two large round glowing red eyes and no other face, feathery antennae, long thin clawed hands and clawed feet. No clothes.",
+  },
+  {
+    id: "krampus", name: "Krampus", vibe: "Legend", kind: "monster", legend: true,
+    desc: "a tall horned winter demon covered in shaggy black goat hair, with long curling ram's horns, a long gaunt grey face with a pointed beard and pale yellow eyes, rusted chains and small bells slung across his chest, a bundle of birch twigs at his belt, one cloven hoof and one clawed foot",
+    gender: "m", ageBand: "mature", energy: "hype",
+    voiceId: "char:howl",
+    voiceStyle: "a low, gravelly growl of a voice, every word pushed out through bared teeth",
+    continuity: "He is a horned goat-demon, not a person in a costume: shaggy black goat hair over his whole body, long curling ram's horns, a long gaunt grey face with a pointed beard, clawed hands, one cloven hoof and one clawed foot. Keep the rusted chains and small bells across his chest and the birch twigs at his belt. No other clothes.",
+  },
+  {
+    id: "count", name: "The Count", vibe: "Legend", kind: "monster", legend: true,
+    desc: "a tall, gaunt vampire nobleman of about fifty with chalk-white skin, slicked-back black hair streaked with silver, pale grey eyes and the tips of two fangs just showing between his closed lips, wearing an old-world charcoal velvet frock coat with a high collar, a burgundy brocade waistcoat, a white cravat, black trousers, polished black leather shoes and a heavy signet ring",
+    gender: "m", ageBand: "mature", energy: "calm",
+    voiceId: "char:keeper",
+    voiceStyle: "a deep, hollow, echoing voice, slow and deliberate, as if spoken from the bottom of a well",
+    continuity: "He is a vampire who looks like a real, gaunt man: chalk-white human skin, pale grey eyes and the tips of two fangs just showing between his closed lips — ordinary human hands. Keep the slicked-back silver-streaked black hair, the charcoal velvet frock coat with its high collar, the burgundy brocade waistcoat, the white cravat, the black trousers and polished black shoes, and the signet ring. No blood.",
+  },
+];
+
+/** The stock characters THIS viewer is shown: the six everyone has, and — for the admin account, or for
+ *  everyone once STOCK_PREVIEW_PUBLIC is true — the horror creatures and legends above, after them. */
+export const stockCharactersFor = (admin: boolean): Avatar[] =>
+  admin || STOCK_PREVIEW_PUBLIC ? [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS] : STOCK_CHARACTERS;
+
+/** Is this id one only the admin account may see or cast (until the flag is flipped)? */
+export const isPreviewStock = (id: string | null | undefined): boolean =>
+  !STOCK_PREVIEW_PUBLIC && PREVIEW_STOCK_CHARACTERS.some((a) => a.id === baseAvatarId(id));
