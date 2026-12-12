@@ -456,7 +456,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
             {/* (IN THE WATER: a soft ripple round the feet and their reflection under them — never a hard shadow;
                 somebody with no kit stands as a bust on a base, in the water; facing you, swaying a little) */}
             <i className="hv-hc-ripple" />
-            {kit ? <Turntable spin={kit} name="" start={0} wait={i * 1300} calm={calm} sway look="water" />
+            {kit ? <Turntable spin={kit} name="" start={0} wait={i * 1300} calm={calm} look="water" />
               : pic ? <span className="hv-bust"><img className="hv-bust-pic" src={pic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span> : null}
           </span>
         );
@@ -485,7 +485,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
           aria-label={monster.sub ? `${monster.label} — ${monster.sub}` : monster.label} onClick={monster.onOpen}>
           <span className="hv-hc-fig" aria-hidden="true">
             <i className="hv-hc-ripple" />
-            {mk ? <Turntable spin={mk} name="" start={0} wait={2700} calm={calm} sway look="water" />
+            {mk ? <Turntable spin={mk} name="" start={0} wait={2700} calm={calm} look="water" />
               : mpic ? <span className="hv-bust"><img className="hv-bust-pic" src={mpic} alt="" loading="lazy" decoding="async" /><i className="hv-standee-base" /></span>
               : ADD_FIG}
           </span>

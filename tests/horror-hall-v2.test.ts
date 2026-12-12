@@ -899,8 +899,9 @@ test("EACH ONE EASY TO TAP (the owner: \"easy to tap each individually with good
 test("A SUBTLE SWAY, NEVER A SPIN (the owner: \"360 Spin is also killing me on the avatars, do subtle sway left and right\")", () => {
   // the hall's figures (and only the hall's: look="water") sway — the front frame and a few either side, ±SWAY_DEG
   assert.ok(v2Mod.SWAY_DEG > 0 && v2Mod.SWAY_DEG <= 15 && v2Mod.SWAY_MS >= 3000 && v2Mod.SWAY_MS <= 4000);
-  assert.equal(count(v2src, "calm={calm} sway look=\"water\""), 2, "the cast and the monster");
-  assert.equal(count(v2src, 'look="water"'), count(v2src, 'sway look="water"'), "every figure in the water sways");
+  // (2026-12-12, the owner reversed it for the hall: "Make the avatars spin 360" — the hall's cast and anomaly turn all the way round again)
+  assert.equal(count(v2src, "calm={calm} look=\"water\""), 2, "the cast and the monster turn");
+  assert.equal(count(v2src, 'sway look="water"'), 0, "nobody in the water only sways");
   assert.ok(v2src.includes("if (sway) { order.push(wrap(start)); for (let d = 1; d <= reach; d++) order.push(wrap(start + d), wrap(start - d)); }"), "only the frames near the front are fetched");
   assert.ok(v2src.includes("pos = start + (reach + 0.49) * Math.sin(((now + wait) / SWAY_MS) * Math.PI * 2);"), "rocking about the front, each at its own phase");
   // still under less motion or a held photograph (the turn's own rule: calm stops it), and a flat one sways in CSS only
