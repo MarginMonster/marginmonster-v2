@@ -3789,7 +3789,12 @@ export default function FilmStudio() {
   const hallV2On = !!d.horrorHallV2 && room?.key === "horror" && !genreScene;
   // (the v2 Horror hub is a light page of its own — the owner, 2026-12-12: "the background needs to be shared" — so it
   //  keeps the member's own theme, the app's background; every other house is still the dark page it was)
-  const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house && !hallV2On ? "dark" : theme;
+  /* PAGE TWO OF THE SLIDE ROOM (2026-12-12, found testing it as a customer): the hub is light, and Start dropped the
+   * member into the dark builder under the old hero picture, asked for the idea again and showed four ticked cards for
+   * what the hub had just asked. From the slide room the builder keeps the member's theme, wears a plain header that
+   * says what was chosen, hides the four cards the hub already answered, and shows ONE button until the script exists. */
+  const v2Builder = entered && !!d.horrorHallV2 && fromRoom === "horror";
+  const look = entered ? (v2Builder ? theme : builderLook(roomOf(rooms, fromRoom), theme)) : house && !hallV2On ? "dark" : theme;
   /* AN ANOMALY STANDS THERE FROM THE START (the owner, 2026-12-11: "The silhouette is fucked… PRE-SELECT a default
    * one"): in v2's hall, while the member has not chosen one themselves (anomalyChosen) and nothing is written yet
    * (hallOn), the house's default stands in the water — DEFAULT_ANOMALY, the stock Keeper (a hooded figure: scary from
@@ -5636,6 +5641,33 @@ export default function FilmStudio() {
   //  name — two of them once said "Peppa / Bluey" and "CoComelon"; the owner, 2026-11-17: "they can't
   //  say those things".)
   const heroTitle = hero?.name || tmpl?.name || "Film";
+  /* THE ROOM ASKS THE REST TOO (the owner, 2026-12-12: "the options at least"): captions and the narrator sit under Shape
+   * in the slide room — the same state the builder's Captions and Narrator cards set, so the next page asks neither again. */
+  const roomExtras = hallV2On ? (<>
+    <div className="fh-sec hv-sec-extras">
+      <div className="fh-lab"><i>06</i><span id="fh-h-caps">{t("Captions")}</span>
+        <div className="fh-shapes" role="group" aria-labelledby="fh-h-caps">
+          {CAPTION_STYLES.map((c) => (
+            <button type="button" key={c.key} className={`fh-shape${captions === c.key ? " on" : ""}`} aria-pressed={captions === c.key} title={t(c.blurb)} onClick={() => setCapPick(c.key)}><b>{t(c.label)}</b></button>
+          ))}
+        </div>
+      </div>
+    </div>
+    {roomPick !== "acted" && (
+      <div className="fh-sec hv-sec-extras">
+        <div className="fh-lab"><i>07</i><span id="fh-h-voice">{t("Narrator")}</span></div>
+        <div className="hv-ex-row">
+          <select className="hv-ex-sel" aria-labelledby="fh-h-voice" value={narrPick} onChange={(e) => setNarrPick(e.target.value)}>
+            <option value="">{t("Our pick for this format")}</option>
+            {d.myVoices.length > 0 && <optgroup label={t("My voices")}>{d.myVoices.map((v) => <option key={v.voiceId} value={v.voiceId}>{v.label}</option>)}</optgroup>}
+            <optgroup label={t("Character voices")}>{CHARACTER_VOICES.map((v) => <option key={v.id} value={v.id}>{t(v.label)}</option>)}</optgroup>
+            <optgroup label={t("People's voices")}>{d.voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</optgroup>
+          </select>
+          <button type="button" className="hv-ex-play" onClick={() => playVoice(narratorId)} aria-label={t("Hear this voice")} title={t("Hear this voice")}><Ico n="sound" size={16} /></button>
+        </div>
+      </div>
+    )}
+  </>) : null;
   // (a format's badge — since the ROWS, 2026-11-26, the builder's Genre card's icon, on the genre's own tint)
   const fmtIcon = (key: string, told = false) => {
     // (an anime style's badge is a spark — drawn, where a Story's is the told book: anime-styles.ts, 2026-11-26)
@@ -5783,6 +5815,7 @@ export default function FilmStudio() {
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
+            extras={roomExtras}
             v2={d.horrorHallV2 && room.key === "horror" && !genreScene ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
@@ -5901,14 +5934,14 @@ export default function FilmStudio() {
         )}
 
         {entered && (
-          <div className={`fs-stage${anim === "out" ? " out" : ""}`}>
+          <div className={`fs-stage${anim === "out" ? " out" : ""}${v2Builder ? " fs-v2b" : ""}`}>
             <div className="fs-hero">
               <img className="fs-hero-blur" src={stillOf(hero?.media || template)} alt="" aria-hidden="true" onError={stillFallback} />
               <img className="fs-hero-art" src={stillOf(hero?.media || template)} alt="" onError={stillFallback} />
               <div className="fs-hero-scrim" aria-hidden="true" />
-              <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t("Formats")}</button>
-              <div className="fs-hero-ttl">{t(heroTitle)}</div>
-              <div className="fs-hero-sub">{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</div>
+              <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t(v2Builder ? "Back" : "Formats")}</button>
+              <div className="fs-hero-ttl">{v2Builder ? t("Your horror film") : t(heroTitle)}</div>
+              <div className="fs-hero-sub">{v2Builder ? [[...pickedStars.map((r) => r.name), ...(pickedMonster ? [pickedMonster.name] : [])].join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
             </div>
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in
                 again; another format does) */}
@@ -6453,7 +6486,7 @@ export default function FilmStudio() {
                 each, its poster and its word — one tap to change it. Only where there is a genre to pick (genreOn), and then
                 the steps after it count on from 2 (stepAt). */}
             {genreOn && hero && (
-              <button type="button" ref={genreCardRef} style={{ order: -2 }} className={`mm-card${storyCard === "genre" ? " on" : ""}${storyDone.genre ? " done" : ""}`} aria-expanded={storyCard === "genre"} onClick={() => tapStory("genre")}>
+              <button type="button" data-inroom={v2Builder ? "" : undefined} ref={genreCardRef} style={{ order: -2 }} className={`mm-card${storyCard === "genre" ? " on" : ""}${storyDone.genre ? " done" : ""}`} aria-expanded={storyCard === "genre"} onClick={() => tapStory("genre")}>
                 <span className="mm-step" aria-hidden="true">{storyDone.genre ? <Ico n="check" size={13} /> : 1}</span>
                 <span className="mm-card-top"><span className={`mm-card-ico is-genre ${hero.tint}`}>{fmtIcon(hero.tmpl, hero.told === "narrated")}</span><span className="mm-card-ttl"><span className="mm-card-kick">{t(genreWay === "anime" ? "The look" : "The kind")}</span><b>{t(genreWay === "anime" ? "Style" : "Genre")}</b></span></span>
                 <span className="mm-val">{t(hero.card)}</span>
@@ -6481,7 +6514,7 @@ export default function FilmStudio() {
                 disc for anyone not cast yet), their names, and how many have a face. */}
             {/* (…and until the step has been opened once it ASKS — one pulse when it is on screen, one line under
                 the faces. It asks; it never opens itself, and Generate never waits on it.) */}
-            <button type="button" ref={castCardRef} style={{ order: 1 }} className={`mm-card${storyCard === "cast" ? " on" : ""}${storyDone.cast ? " done" : ""}${castNudge && castLit ? " is-new" : ""}`} onClick={() => tapStory("cast")}>
+            <button type="button" data-inroom={v2Builder ? "" : undefined} ref={castCardRef} style={{ order: 1 }} className={`mm-card${storyCard === "cast" ? " on" : ""}${storyDone.cast ? " done" : ""}${castNudge && castLit ? " is-new" : ""}`} onClick={() => tapStory("cast")}>
               <span className="mm-step" aria-hidden="true">{storyDone.cast ? <Ico n="check" size={13} /> : 1 + stepAt}</span>
               {scripted ? (<>
                 <span className="mm-card-top">
@@ -6532,7 +6565,7 @@ export default function FilmStudio() {
             </button>
             {/* (How it's told is not a step any more: it is the HERO that was picked — film-heroes.ts) */}
             {/* 2 · Length (3 after the Genre card: stepAt — and so on down) */}
-            <button type="button" style={{ order: 5 }} className={`mm-card${storyCard === "length" ? " on" : ""}${storyDone.length ? " done" : ""}`} onClick={() => tapStory("length")}>
+            <button type="button" data-inroom={v2Builder ? "" : undefined} style={{ order: 5 }} className={`mm-card${storyCard === "length" ? " on" : ""}${storyDone.length ? " done" : ""}`} onClick={() => tapStory("length")}>
               <span className="mm-step" aria-hidden="true">{storyDone.length ? <Ico n="check" size={13} /> : 2 + stepAt}</span>
               <span className="mm-card-top"><span className="mm-card-ico c4"><Ico n="film" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The cut")}</span><b>{t("Length")}</b></span></span>
               <span className="mm-val">{lenLabel(scenes)}{narrated ? ` · ${scenes === 1 ? t("1 scene") : t("{n} scenes", { n: scenes })}` : ""}</span>
@@ -6542,19 +6575,19 @@ export default function FilmStudio() {
               )}
             </button>
             {/* 3 · Shape */}
-            <button type="button" style={{ order: 7 }} className={`mm-card${storyCard === "shape" ? " on" : ""}${storyDone.shape ? " done" : ""}`} onClick={() => tapStory("shape")}>
+            <button type="button" data-inroom={v2Builder ? "" : undefined} style={{ order: 7 }} className={`mm-card${storyCard === "shape" ? " on" : ""}${storyDone.shape ? " done" : ""}`} onClick={() => tapStory("shape")}>
               <span className="mm-step" aria-hidden="true">{storyDone.shape ? <Ico n="check" size={13} /> : 3 + stepAt}</span>
               <span className="mm-card-top"><span className="mm-card-ico c3"><Ico n="expand" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The frame")}</span><b>{t("Shape")}</b></span></span>
               <span className="mm-val">{shapeName}</span>
             </button>
             {/* 4 · Captions */}
-            <button type="button" style={{ order: 9 }} className={`mm-card${storyCard === "captions" ? " on" : ""}${storyDone.captions ? " done" : ""}`} onClick={() => tapStory("captions")}>
+            <button type="button" data-inroom={v2Builder ? "" : undefined} style={{ order: 9 }} className={`mm-card${storyCard === "captions" ? " on" : ""}${storyDone.captions ? " done" : ""}`} onClick={() => tapStory("captions")}>
               <span className="mm-step" aria-hidden="true">{storyDone.captions ? <Ico n="check" size={13} /> : 4 + stepAt}</span>
               <span className="mm-card-top"><span className="mm-card-ico c1"><Ico n="article" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The words")}</span><b>{t("Captions")}</b></span></span>
               <span className="mm-val">{capName}{captions !== "off" ? <> · {t(captions === "bold" ? "big words, in time" : captions === "highlight" ? "the spoken word lights up" : "a line along the bottom")}</> : null}</span>
             </button>
             {/* 5 · Narrator (narrated) or Engine (acted) */}
-            <button type="button" style={{ order: 11 }} className={`mm-card${storyCard === "voice" ? " on" : ""}${storyDone.voice ? " done" : ""}`} onClick={() => tapStory("voice")}>
+            <button type="button" data-inroom={v2Builder && narrated ? "" : undefined} style={{ order: 11 }} className={`mm-card${storyCard === "voice" ? " on" : ""}${storyDone.voice ? " done" : ""}`} onClick={() => tapStory("voice")}>
               <span className="mm-step" aria-hidden="true">{storyDone.voice ? <Ico n="check" size={13} /> : 5 + stepAt}</span>
               {narrated
                 ? <><span className="mm-card-top"><span className="mm-card-ico c5"><Ico n="headphones" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The voice")}</span><b>{t("Narrator")}</b></span></span>
@@ -7078,7 +7111,7 @@ export default function FilmStudio() {
       )}
 
       {/* Step 3 — generate (the only paid step) */}
-      <div className="fs-card fs-go-card">
+      <div className="fs-card fs-go-card" data-wait={v2Builder && narrated && !treatment && !treatmentFetcher.data?.error ? "" : undefined}>
         {/* (a story builder's card starts with its button: a "Generate" heading above "Generate Horror Film · Free" said the
             word twice — UI audit 2026-12-02; the other formats keep their "3 · Generate") */}
         {!isStoryboard && <div className="fs-lbl"><span className="fs-n">3</span> {t("Generate")}</div>}
@@ -7468,6 +7501,18 @@ ${CAST_ID_CSS}
 .fs-hero-back:hover{background:rgba(10,20,15,.66);}
 .fs-hero-ttl{position:absolute;left:16px;bottom:27px;z-index:3;font-family:Poppins,sans-serif;font-size:25px;font-weight:800;letter-spacing:-.01em;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.5);}
 .fs-hero-sub{position:absolute;left:16px;bottom:14px;z-index:3;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.86);text-shadow:0 1px 8px rgba(0,0,0,.5);}
+/* PAGE TWO OF THE SLIDE ROOM (fs-v2b, 2026-12-12): a plain header — Back, the name, one line of what was chosen — in
+   place of the hero picture; the four cards the hub answered are gone; nudges go once an idea is written; and Generate
+   waits for the script (data-wait), so there is one button. */
+.fs-v2b .fs-hero{height:auto;background:none;border-radius:0;overflow:visible;margin:2px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;box-shadow:none;}
+.fs-v2b .fs-hero-blur,.fs-v2b .fs-hero-art,.fs-v2b .fs-hero-scrim{display:none;}
+.fs-v2b .fs-hero-back{position:static;color:#14201A;background:#fff;border-color:rgba(20,32,26,.16);}
+.fs-v2b .fs-hero-ttl{position:static;flex:1 1 auto;font-size:22px;color:#14201A;text-shadow:none;}
+.fs-v2b .fs-hero-sub{position:static;flex:1 1 100%;font-size:13px;color:#4A554E;text-shadow:none;}
+.fs-v2b .mm-topic:has(textarea:not(:placeholder-shown)) .fk-nudge{display:none;}
+.fs-v2b .mm-hint{display:none;}
+.fs-v2b .mm-card[data-inroom]{display:none;}
+.fs-v2b .fs-go-card[data-wait]{display:none;}
 .fs-stage{animation:fsstagein .46s cubic-bezier(.2,.7,.2,1) both;transform-origin:center top;}
 @keyframes fsstagein{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:none}}
 .fs-stage.out{animation:fsstageout .3s ease forwards;transform-origin:center top;}
@@ -9043,6 +9088,9 @@ const FS_THEATER = `
 @media(max-width:640px){.fs-theater .fs-head-tag::after{content:"";position:absolute;inset:-8px -4px;}}
 .fs-theater .fs-hero{box-shadow:0 0 0 1px rgba(231,200,121,.45),0 24px 44px -28px #000;}
 .fs-theater .fs-hero-back{border-color:rgba(231,200,121,.45);}
+.fs-theater .fs-v2b .fs-hero{box-shadow:none;}
+.fs-theater .fs-v2b .fs-hero-ttl{color:#F7F0DE;}
+.fs-theater .fs-v2b .fs-hero-sub{color:#D8CFBA;}
 
 /* (the page's own rosettes — the one inside the hero, and the one ENGRAVED in every shelf — are in BOTH
    themes: see THE GOLD and THE TICKET in the page's stylesheet. Nothing of them is changed here.) */

@@ -399,7 +399,7 @@ test("PHASE ONE: a dark room's builder is dark for that visit — and the member
   assert.ok(ui.includes("useEffect(() => { if (!entered && anim !== \"in\") setFromRoom(null); }, [entered]);"));
   // (2026-11-30: …and while a HOUSE is open — a phase-one room that runs dark, drawn as the whole page — the look is the
   //  dark too, by the same switch: tests/film-room-house.test.ts. Everywhere else outside a builder it is the theme.)
-  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house && !hallV2On ? \"dark\" : theme;"), 1);
+  assert.equal(count(ui, "const look = entered ? (v2Builder ? theme : builderLook(roomOf(rooms, fromRoom), theme)) : house && !hallV2On ? \"dark\" : theme;"), 1);
   // …and it is the Movie Maker's existing dark, mounted the one way it always was — nothing restyled, no new sheet
   assert.equal(count(ui, "<div className={`fs-wrap${look === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={look}>"), 1);
   assert.equal(count(ui, "{look === \"dark\" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}"), 1);

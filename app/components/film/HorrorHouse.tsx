@@ -285,7 +285,7 @@ const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: 
 /** What each shape is for, said under the chosen one. */
 const SHAPE_FOR: Readonly<Record<string, string>> = { "16:9": "Wide — best for YouTube, TVs and computers", "9:16": "Vertical — best for TikTok, Reels and Shorts on a phone", "1:1": "Square — best for Instagram and Facebook feeds" };
 
-export function FilmHouse({ room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ extras, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -318,6 +318,8 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   /** the builder's own Length slider, on the builder's own length */
   length?: Omit<LengthSliderProps, "t"> | null;
   lengthNote?: string;
+  /** v2: the film's remaining options (captions, the narrator), asked in the room so the next page asks nothing twice */
+  extras?: import("react").ReactNode;
   shape?: RoomShape | null;
   total?: string;
   surprise?: { armed: boolean; onTap: () => void } | null;
@@ -1153,7 +1155,10 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 </div>
               </section>
             ) : null;
-            return shelfFilms ? <>{bar}{shelfFilms}</> : bar; })()}
+             // (v2's remaining options — captions, the narrator — stand just above Start, INSIDE this child: a new child of
+             //  the pane would move every generated id drawn after it in the houses without v2)
+             const opts = v2 && extras ? extras : null;
+             return shelfFilms || opts ? <>{opts}{bar}{shelfFilms}</> : bar; })()}
           </div>
         ) : wing === "ff" && G && special ? (
           /* (a genre house: the left door's wing is its SPECIAL — its cards go where the page says; a card that is only an

@@ -2129,6 +2129,11 @@ export const HALL_V2_CSS = `
    background"): no grid, no panel colour — the page shows through; under the dark switch it keeps a plain pale panel, since
    its words are ink */
 .fh.is-v2.hv-look-tile .fh-room{background:transparent;background-image:none;}
+/* THE REST OF THE OPTIONS, IN THE ROOM (2026-12-12, the owner: "the options at least" on page one): captions as chips,
+   the narrator as one native list with a button to hear it. */
+.fh.is-v2 .hv-ex-row{display:flex;align-items:center;gap:8px;margin:6px 0 2px;}
+.fh.is-v2 .hv-ex-sel{flex:1 1 auto;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--fh-line);background:#fff;color:#14201A;font-family:Poppins,sans-serif;font-size:13px;font-weight:600;padding:0 10px;}
+.fh.is-v2 .hv-ex-play{flex:none;min-height:44px;min-width:44px;border-radius:10px;border:1px solid var(--fh-line);background:#fff;color:#0C7A46;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
 /* ONE PLACE ASKS, THE REST ONLY OFFER (the owner, 2026-12-12: three outlines "looks like we require three members of cast,
    even though we can just have one"): the first empty place is the bright one; any further empty place is a faint ghost
    whose tag says Optional */

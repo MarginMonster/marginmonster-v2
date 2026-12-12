@@ -155,7 +155,7 @@ test("the theater is the DARK theme's, and only this page's: mounted while the t
   //  room, and in every builder not entered from a dark room, `look` IS `theme`.)
   // (2026-11-30: …and while a HOUSE is open — Horror's hub, the whole page — the look is the dark too:
   //  film-rooms.ts → isHouse, tests/film-room-house.test.ts.)
-  assert.equal(count(ui, "const look = entered ? builderLook(roomOf(rooms, fromRoom), theme) : house && !hallV2On ? \"dark\" : theme;"), 1);
+  assert.equal(count(ui, "const look = entered ? (v2Builder ? theme : builderLook(roomOf(rooms, fromRoom), theme)) : house && !hallV2On ? \"dark\" : theme;"), 1);
   assert.equal(count(ui, "<div className={`fs-wrap${look === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={look}>"), 1);
   // the theater's stylesheet is mounted by this page, and only in the dark: in the light theme not one of
   // its rules is on the page — the shell's included — so the light Movie Maker is the cream page it was.
@@ -301,6 +301,8 @@ test("the cream cards are kept (\"the Admit one light cream card over the dark i
   // sign, and the few lines a builder lays straight on the page. (Not one word of a shelf: a shelf is a card.)
   assert.deepEqual(pageRules.filter((r) => /(^|;)color:/.test(r.body)).map((r) => r.sel), [
     ".fs-theater .fs-head-copy b em",
+    ".fs-theater .fs-v2b .fs-hero-ttl",
+    ".fs-theater .fs-v2b .fs-hero-sub",
     ".fs-theater .fs-eps-h",
     ".fs-theater .mm-hint",
     ".fs-theater .mm > .mm-preview .fs-treat-ttl",
