@@ -2141,7 +2141,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-cap-demo i b{color:#E7C879;}
 .fh.is-v2 .hv-cap-demo i.sub{position:absolute;left:0;right:0;bottom:6px;font-weight:600;font-size:8px;text-transform:none;}
 .fh.is-v2 .hv-cap>b{font-size:11.5px;font-weight:700;color:#14201A;text-align:center;}
-.fh.is-v2 .hv-voices{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 26px 6px 2px;margin:0 -2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);}
+.fh.is-v2 .hv-voices{overflow-anchor:none;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 26px 6px 2px;margin:0 -2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);}
 .fh.is-v2 .hv-voices::-webkit-scrollbar{display:none;}
 .fh.is-v2 .hv-vo{flex:none;scroll-snap-align:start;display:flex;align-items:stretch;min-height:52px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 1px var(--fh-line);transition:box-shadow .14s,background .14s;}
 .fh.is-v2 .hv-vo.on{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46,0 10px 20px -14px rgba(12,122,70,.7);}

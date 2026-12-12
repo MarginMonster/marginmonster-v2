@@ -5643,9 +5643,13 @@ export default function FilmStudio() {
   const heroTitle = hero?.name || tmpl?.name || "Film";
   /* THE ROOM ASKS THE REST TOO (the owner, 2026-12-12: "the options at least"): captions and the narrator sit under Shape
    * in the slide room — the same state the builder's Captions and Narrator cards set, so the next page asks neither again. */
+  const roomVoiceDef = (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";
   const roomVoices = hallV2On ? (() => {
     const all = [...d.myVoices.map((v) => ({ id: v.voiceId, label: v.label, blurb: t("your own voice") })), ...d.voices.map((v) => ({ id: v.id, label: v.label, blurb: v.blurb })), ...CHARACTER_VOICES.map((v) => ({ id: v.id, label: t(v.label), blurb: t(v.blurb) }))];
-    const at = all.findIndex((v) => v.id === narratorId);
+    // (OUR PICK STANDS FIRST — not whoever was tapped: a tapped chip that jumped to the front moved under the finger; and
+    //  the row is keyed by our pick, so when the pick changes with the type of video it starts again at its left edge —
+    //  found on the live page 2026-12-12: the row had slid 800 px along and our pick was out of sight)
+    const at = all.findIndex((v) => v.id === roomVoiceDef);
     return at > 0 ? [all[at], ...all.slice(0, at), ...all.slice(at + 1)] : all;
   })() : [];
   const roomExtras = hallV2On ? (<>
@@ -5667,7 +5671,7 @@ export default function FilmStudio() {
     {roomPick !== "acted" && (
       <div className="fh-sec hv-sec-extras">
         <div className="fh-lab"><i>07</i><span id="fh-h-voice">{t("Narrator")}</span></div>
-        <div className="hv-voices" role="group" aria-labelledby="fh-h-voice">
+        <div className="hv-voices" key={roomVoiceDef} role="group" aria-labelledby="fh-h-voice">
           {roomVoices.map((v) => (
             <div className={`hv-vo${narratorId === v.id ? " on" : ""}`} key={v.id}>
               <button type="button" className="hv-vo-pick" aria-pressed={narratorId === v.id} onClick={() => setNarrPick(v.id)}><b>{v.label}</b><small>{!narrPick && narratorId === v.id ? t("Our pick") : v.blurb}</small></button>
