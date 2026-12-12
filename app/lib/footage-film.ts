@@ -177,6 +177,21 @@ const readAnswer = (raw: unknown): Record<string, unknown> | null => {
     return o && typeof o === "object" && !Array.isArray(o) ? (o as Record<string, unknown>) : null;
   } catch { return null; }
 };
+/** THE OUTLINE, WHEREVER THE WRITER PUT IT — a forced answer sometimes arrives one level down ({ outline: {…} }) or
+ *  with its list of moments as a JSON string; both are the same outline, so both are read (2026-12-12: the live
+ *  writer's answers were all rejected as "place 0 chars, 0 moments"). */
+export function unwrapOutline(o: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!o) return null;
+  let r = o;
+  if (r.place === undefined && r.moments === undefined) {
+    const inner = Object.values(r).map((v) => (typeof v === "string" ? readAnswer(v) : v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null)).find((v) => v && (v.place !== undefined || v.moments !== undefined));
+    if (inner) r = inner;
+  }
+  if (typeof r.moments === "string") {
+    try { const m = JSON.parse(r.moments.slice(r.moments.indexOf("["), r.moments.lastIndexOf("]") + 1)); if (Array.isArray(m)) r = { ...r, moments: m }; } catch { /* left as it is: rejected below */ }
+  }
+  return r;
+}
 const kindOf = (v: unknown): FootageKind => (String(v ?? "").trim().toLowerCase() === "plain" ? "plain" : "scare");
 /** "none" is not a thing */
 const thingWords = (v: unknown): string => { const t = prose(v, FOOTAGE_LIMITS.thing); return /^(none|nothing|nobody|no one|n\/a|-+)\.?$/i.test(t) ? "" : t; };
@@ -194,7 +209,7 @@ function momentsOf(list: unknown, camera: CameraLook, most: number): FootageMome
 /** THE WRITER'S OUTLINE, checked — or null (the caller asks once more, then films ONE take of the idea rather than
  *  half a film). A film needs a place and two moments; more than were asked for are left off. */
 export function parseFootageOutline(raw: unknown, camera: CameraLook, aspect: "9:16" | "16:9", count: number, porch = false, pov?: HorrorPov): FootageOutline | null {
-  const o = readAnswer(raw);
+  const o = unwrapOutline(readAnswer(raw));
   if (!o) return null;
   const place = prose(o.place, FOOTAGE_LIMITS.place);
   const moments = momentsOf(o.moments, camera, momentCount(count)).map((m) => (porch && camera === "house" ? { ...m, room: PORCH.key } : m));

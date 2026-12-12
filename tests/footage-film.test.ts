@@ -1298,3 +1298,16 @@ test("HORROR POV: the place picked and the meter ride on the outline and reach t
   assert.ok(hp.POV_PLACES.length === 6 && hp.POV_SCARY_NAMES.length === 5 && hp.povScary("x") === 3 && hp.povScary(0) === 1);
   assert.ok(!/monster|creature|ghost|demon/i.test(hp.POV_PLACES.map((p) => p.words).join(" ")));
 });
+
+test("an outline one level down, or with its moments as a JSON string, is still read (2026-12-12)", async () => {
+  const { parseFootageOutline } = await import("../app/lib/footage-film.ts");
+  const moments = [{ when: "NIGHT 1", line: "The hallway is empty and the light is on.", seconds: 8 }, { when: "NIGHT 2", line: "Someone stands at the far end, smiling.", seconds: 8 }, { when: "NIGHT 3", line: "She is closer now and has not moved her feet.", seconds: 8 }];
+  const body = { title: "She's smiling", kind: "scare", place: "A narrow upstairs hallway in an ordinary house at night", thing: "a woman who smiles", moments };
+  const flat = parseFootageOutline(JSON.stringify(body), "phone", "9:16", 3);
+  const nested = parseFootageOutline(JSON.stringify({ outline: body }), "phone", "9:16", 3);
+  const stringy = parseFootageOutline(JSON.stringify({ ...body, moments: JSON.stringify(moments) }), "phone", "9:16", 3);
+  assert.ok(flat && nested && stringy);
+  assert.deepEqual(nested, flat);
+  assert.deepEqual(stringy, flat);
+  assert.equal(parseFootageOutline(JSON.stringify({}), "phone", "9:16", 3), null);
+});

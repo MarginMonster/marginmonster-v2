@@ -79,7 +79,8 @@ const halfWritten = (raw: string): string => {
     const o = JSON.parse(raw || "null") as { place?: unknown; moments?: unknown } | null;
     if (!o || typeof o !== "object") return `no answer, ${raw.length} chars`;
     const m = Array.isArray(o.moments) ? o.moments : [];
-    return `place ${String(o.place ?? "").length} chars, ${m.length} moments, lines ${m.map((x) => String((x as { line?: unknown } | null)?.line ?? "").length).join("/")}`;
+    const shape = Object.entries(o as Record<string, unknown>).map(([k, v]) => `${k.slice(0, 16)}:${Array.isArray(v) ? "list" : typeof v}`).slice(0, 8).join(",");
+    return `place ${String(o.place ?? "").length} chars, ${m.length} moments, keys ${shape || "none"}, ${raw.length} chars, lines ${m.map((x) => String((x as { line?: unknown } | null)?.line ?? "").length).join("/")}`;
   } catch { return `not JSON, ${raw.length} chars`; }
 };
 
