@@ -358,9 +358,10 @@ export type TakeDress = Omit<DressOptions, "font" | "fontThin" | "fontMono">;
 export async function dressTake(inPath: string, look: TakeDress): Promise<string | null> {
   try {
     const fonts = await overlayFonts(8_000);
-    // (a phone is seen in the hand that holds it — PHONE_HELD=off puts its screen back over the whole frame)
+    // (the owner, 2026-12-12, of the phone seen in a hand: "looks like a fake hand. Just go back to the old method" — the
+    //  screen fills the frame again; PHONE_HELD=on brings the hand back)
     const hand = path.join(process.cwd(), "public", "overlays", "phone-hand.png");
-    const held = look.look === "phone" && process.env.PHONE_HELD !== "off" && fs.existsSync(hand) ? hand : undefined;
+    const held = look.look === "phone" && process.env.PHONE_HELD === "on" && fs.existsSync(hand) ? hand : undefined;
     const d = dressFilter({ ...look, held, font: fonts.font, fontThin: fonts.thin, fontMono: fonts.mono });
     const dir = renders(), id = stamp();
     const inputs = ["-i", inPath];
