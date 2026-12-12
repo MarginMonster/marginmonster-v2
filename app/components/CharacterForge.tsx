@@ -455,7 +455,9 @@ body.cf-on .mm-fab{display:none;}
 .cf-thumb{flex:0 0 auto;width:52px;height:52px;border-radius:12px;background:#fff center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(12,18,14,.12);}
 .cf-editing{cursor:default;}
 .cf-editing:hover{background:#EFF8F1;}
-.cf-editing .cf-up-t{flex:1 1 auto;min-width:0;text-align:start;font-size:13px;line-height:1.4;}
+.cf-editing{flex-wrap:wrap;}
+.cf-editing .cf-up-t{flex:1 1 0;min-width:0;text-align:start;font-size:13px;line-height:1.4;}
+.cf-editing .cf-fresh{flex:1 1 100%;justify-content:center;}
 .cf-fresh{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 12px;border:1.5px solid var(--line,#E1DECD);border-radius:12px;background:#fff;color:var(--green,#0C7A46);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;}
 .cf-fresh:hover:not(:disabled){border-color:var(--green2,#12A85E);background:#F6FBF8;}
 .cf-fresh:disabled{opacity:.6;cursor:default;}
@@ -479,7 +481,7 @@ body.cf-on .mm-fab{display:none;}
 .cf-col{min-width:0;}
 /* the frame is the picture's own size — no grey bars either side (the owner, 2026-12-12) */
 .cf-prev{display:table;margin:0 auto;border-radius:16px;overflow:hidden;border:1px solid var(--line,#E1DECD);background:#E9EDE4;line-height:0;}
-.cf-prev img{display:block;width:auto;height:auto;max-width:100%;max-height:min(36vh,400px);}
+.cf-prev img{display:block;width:auto;height:auto;max-width:100%;max-height:min(33vh,400px);}
 .cf-prevacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 0;}
 .cf-prevacts button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:4px 6px;line-height:1.2;text-align:center;border:1.5px solid var(--line,#E1DECD);background:#fff;border-radius:12px;font:inherit;font-size:12.5px;font-weight:800;color:var(--green,#0C7A46);cursor:pointer;transition:border-color .12s,background .12s;}
 .cf-prevacts button:hover:not(:disabled){border-color:var(--green2,#12A85E);background:#F6FBF8;}
@@ -525,7 +527,7 @@ body.cf-on .mm-fab{display:none;}
 @media(min-width:780px){
   .cf.wide{padding:28px 28px 26px;}
   .cf-two{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:26px;align-items:start;}
-  .cf-prev img{max-height:min(62vh,560px);}
+  .cf-prev img{max-height:min(50vh,520px);}
   .cf-two .cf-col:first-child{position:sticky;top:0;}
 }
 @media(max-width:520px){
