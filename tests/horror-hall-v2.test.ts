@@ -412,11 +412,16 @@ test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and 
 
 test("STUPID-PROOF: every step says in one plain line what to do — from the house's own shelf (data, so another house hands in its own)", () => {
   const steps = moreLib.MORE_HORROR.steps;
-  assert.deepEqual(steps, { idea: "Type what happens, or tap Suggest a plot.", tells: "Tap one", cast: "Tap an actor to swap them, or add cast.", monster: "Pick the anomaly, or go without one", length: "Drag to choose how long" });
+  assert.deepEqual(steps, { idea: "Type what happens.", tells: "Tap one", cast: "Tap an actor to swap them, or add cast.", monster: "Pick the anomaly, or go without one", length: "Drag to choose how long" });
   const on = draw({ v2: v2Mod.HALL_V2 });
-  for (const k of ["idea", "tells", "cast", "length"] as const) assert.equal(count(on, `<span class="hv-how">${steps[k]}</span>`), 1, k);
+  for (const k of ["idea", "tells", "length"] as const) assert.equal(count(on, `<span class="hv-how">${steps[k]}</span>`), 1, k);
+  // (the cast is the hall’s Step 1: in the studio a plain row, no number, no helper line — the owner’s review, 2026-12-11)
+  assert.equal(count(on, `<span class="hv-how">${steps.cast}</span>`), 0);
+  assert.ok(on.includes('<div class="fh-lab hv-castlab"><span>Your cast · tap to change</span></div>'));
+  // ONE SEQUENCE with the hall’s Step 1: 02 What happens, 03 Type of video, 04 Shape, 05 How long
+  assert.deepEqual([...on.matchAll(/<div class="fh-lab"><i>(\d\d)<\/i><(?:label|span)[^>]*>([^<]+)</g)].map((m) => m[1] + " " + m[2]), ["02 What happens?", "03 Type of video", "04 Shape", "05 How long?"]);
   assert.ok(on.includes(`<small>${steps.monster}</small>`), "the monster's line on its tile");
-  for (const k of ["idea", "tells", "cast", "length"] as const) assert.ok(view.includes(`{t(v2.shelf.steps.${k})}`), k);
+  for (const k of ["idea", "tells", "length"] as const) assert.ok(view.includes(`{t(v2.shelf.steps.${k})}`), k);
   // a different house's shelf is said instead — nothing about Horror is written in the house
   const other = { ...moreLib.MORE_HORROR, steps: { ...steps, idea: "TEST step line" } };
   assert.ok(draw({ v2: { ...v2Mod.HALL_V2, shelf: other } }).includes('<span class="hv-how">TEST step line</span>'));
@@ -900,7 +905,7 @@ test("STEP 1, A LINE NOT A BUTTON (\"'Pick your cast' must NOT be a button\"), a
   // one picked, two empty: the one, then a dashed figure + "Add cast" in each empty place (three in the line)
   const one = cast(items([kit("mei"), null, null]));
   assert.equal(count(one, 'class="hv-hc is-add"'), 2);
-  assert.equal(count(one, '<span class="hv-hc-pick" aria-hidden="true"><b>+</b>Add cast</span>'), 2);
+  assert.equal(count(one, '<span class="hv-hc-pick" aria-hidden="true"><b>+</b><span class="hv-hc-pick-t">Add cast</span></span>'), 2);
   assert.equal(count(one, '<svg class="hv-add-fig"'), 2);
   assert.ok(one.includes('aria-label="Add cast"') && one.includes("--x:60%"), "the third place of three");
   // the step line: a <p>, never a button — the green step number, small caps, the dimmer second half
@@ -918,7 +923,7 @@ test("STEP 1, A LINE NOT A BUTTON (\"'Pick your cast' must NOT be a button\"), a
   // SMALLER, LOWER: one foot line nearer the hall's foot, smaller figures — the hall shorter again on a phone
   assert.deepEqual(v2Mod.HALL_LINE.tall, { b: 18, h: 30 });
   assert.ok(view.includes('...figures.filter((f) => f.slot !== null && f.shade).map((f) => ({ key: f.key, kind: "add" as const, slot: f.slot as number, face: null }))'), "every empty place, not only the first");
-  for (const w of ["Step 1", "Tap an avatar to change your cast", "then write your idea and build the storyboard", "Add cast", "{n} of {m} picked", "Add anomaly", "Pick an anomaly", "and an anomaly", "Suggest a plot", "Type what happens, or tap Suggest a plot.", "Type of video", "Tap one"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
+  for (const w of ["Step 1", "Tap an avatar to change your cast", "then write your idea and build the storyboard", "Add cast", "{n} of {m} picked", "Add anomaly", "Pick an anomaly", "and an anomaly", "Suggest a plot", "Type what happens.", "Type of video", "Tap one", "Auto-cast", "Your cast · tap to change", "Shape", "Free right now", "Phone and CCTV style", "Quiet build, one shock", "Something is off", "Told in still photos"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
 });
 
 test("TYPE OF VIDEO, LIVE CARDS ON A PHONE TOO (\"must be LIVE CARDS cycling through premium examples\"); no empty fourth; no suggestion rows; \"Suggest a plot\"", () => {
@@ -945,7 +950,9 @@ test("TYPE OF VIDEO, LIVE CARDS ON A PHONE TOO (\"must be LIVE CARDS cycling thr
 
 test("THE PICKER FITS A PHONE (\"blown out and too big for mobile\"): a sheet above the tab bar, its title and count, a tidy four-across grid; Done in reach", () => {
   // what it says: "Pick your cast" and how many of three are in (the monster's tray keeps its own words)
-  assert.ok(view.includes('{v2 && tray.slot !== "monster" ? <p className="hv-tray-top"><b>{t("Pick your cast")}</b><small>{t("{n} of {m} picked", { n: (casting.stars || []).slice(0, 3).filter(Boolean).length, m: 3 })}</small></p> : null}'));
+  assert.ok(view.includes('{v2 && tray.slot !== "monster" ? <p className="hv-tray-top"><b>{t("Pick your cast")}</b><small>{castCount()}</small></p> : null}'));
+  // (TRUE to the hall — the owner’s review, 2026-12-11: "0 of 3 picked" while two stood there: everyone standing, or "Auto-cast")
+  assert.ok(view.includes("const standing = figures.filter((f) => f.slot !== null && f.slot < 3 && !!f.face).length;") && view.includes("return mine === 0 && standing > 0 ? t(\"Auto-cast\") : t(\"{n} of {m} picked\", { n: standing, m: 3 });"));
   // never taller than the screen allows, above the tab bar; only the grid scrolls, never sideways
   assert.ok(phoneCss.includes("max-height:min(72svh,calc(100svh - 170px));overflow:hidden;"));
   assert.ok(phoneCss.includes(".fh.is-v2 .fh-tray .fr-faces{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-height:0;overflow-x:hidden;overflow-y:auto;"));
@@ -1043,4 +1050,38 @@ test("THE PAINTED HALL ACROSS THE RIDE: the films were made before the words wer
   const sizes = (f: string) => { const b = fs.readFileSync(path.join(root, "public", "film-rooms", f)); for (let i = 2; i < b.length; ) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } return []; };
   assert.deepEqual(sizes("horror-slide-hall.jpg"), [1920, 1156]);
   assert.deepEqual(sizes("horror-slide-hall-tall.jpg"), [900, 1234]);
+});
+
+test("THE LIVE REVIEW, 2026-12-11 (a 390 phone, a 1536 × 730 laptop): the picker, the More Horror room and the studio, tidied", () => {
+  // THE PICKER: a wide screen's is ONE sheet with its title and count inside; its grid scrolls with no bar; a face not in
+  // yet is a quiet tile in the sheet's own tone; opening it from the hall never moves the page
+  assert.ok(v2css.includes(".fh.is-v2 .fh-tray.fh-drawer{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;"));
+  assert.ok(v2css.includes(".fh.is-v2 .fh-tray.fh-drawer .hv-tray-top{display:flex;align-items:baseline;justify-content:space-between;"));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-pick .mm-artistpick.cfr-grid{scrollbar-width:none;}") && v2css.includes(".fh.is-v2 .hv-pick .fs-rface-img{background-color:var(--hv-ph);}"));
+  // (and never past the screen’s foot on a short laptop: as tall as the hall and the screen allow, the grid scrolling inside)
+  assert.ok(v2css.includes(".fh.is-v2 .fh-tray.fh-drawer{top:auto;max-height:calc(min(100%,100vh - var(--fh-top,0px)) - 36px);}") && v2css.includes(".fh.is-v2 .fh-tray.fh-drawer{bottom:calc(18px + max(0px,560px - 100vh + var(--fh-top,0px)));}"));
+  assert.ok(view.includes("if (v2 && from === \"hall\" && typeof window !== \"undefined\") {") && view.includes("window.scrollTo(window.scrollX, y)"));
+  // "Auto-cast" (the owner's word) with its own icon — never Create's wand; names in one style ("MEI" → "Mei")
+  assert.ok(view.includes('const autoWord = extra ? t("Leave it empty") : t("Auto-cast");'));
+  assert.ok(view.includes("const PICK_ICONS = { auto: AUTO, create: WAND,") && view.includes("const ANOM_ICONS = { ...PICK_ICONS, auto: NONE };"));
+  const plain = loadTsx(`${view.match(/const plainName = [^\n]+/)![0]}\nexports.plainName = plainName;`, {}).plainName as (n: string) => string;
+  assert.deepEqual(["MEI", "VALENTINA", "THE KEEPER", "Danny Test", "mei"].map(plain), ["Mei", "Valentina", "The Keeper", "Danny Test", "mei"]);
+  // THE MORE HORROR ROOM: every subtitle read whole (two lines, held for all six), a readable line under the title, no
+  // bar, the phone's crop clear of the slide, a bigger grid and Back on a wide screen
+  assert.deepEqual(moreLib.MORE_HORROR.tiles.map((x) => x.line), ["Phone and CCTV style", "Quiet build, one shock", "A classic bedtime fear", "Something is off", "Told in still photos", "A late-night visitor"]);
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-mcard small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.6em;"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu{overflow-x:hidden;scrollbar-width:none;}"));
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-room-scrim{background:radial-gradient(38px 13% at 0 41.5%,rgba(166,176,176,.97) 60%,rgba(166,176,176,0)),") && !/hv-room-pic\{object-position/.test(v2css), "the room's frame stays the ride's last frame");
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-grid,.fh.is-v2.hv-trip .hv-menu-head{max-width:min(880px,calc((100vh - 200px) * 1.2));}"));
+  // THE STUDIO: free said the same in both places — only when the page's own flag says so
+  const free = draw({ v2: v2Mod.HALL_V2, total: "≈ 145 tokens · 57 seconds", length: { stops: [3, 4, 5], value: 4, onChange: nothing, secondsOf: (n: number) => n * 9, tokensOf: (n: number) => n * 23, minutesOf: (n: number) => [n, n * 2] as [number, number], unit: "scenes", free: true } });
+  assert.ok(free.includes('<span class="fh-total">Free right now · 57 seconds</span>') && free.includes('class="fk-len-free"'));
+  const paid = draw({ v2: v2Mod.HALL_V2, total: "≈ 145 tokens · 57 seconds" });
+  assert.ok(paid.includes('<span class="fh-total">≈ 145 tokens · 57 seconds</span>') && !paid.includes('class="fk-len-free"'));
+  assert.ok(v2css.includes(".fh.is-v2 .fk-len:has(.fk-len-free) .fk-len-cost{text-decoration:line-through;"));
+  // a phone's cast: the compact chips, not four tall figures; the helper lines small and quiet; no bar under their films
+  assert.ok(v2css.includes("  .fh.is-v2 .fh-castrow{display:flex;flex-wrap:wrap;gap:8px;}\n  .fh.is-v2 .hv-stage{display:none;}"));
+  assert.ok(v2css.includes(".fh.is-v2 .hv-films-strip{scrollbar-width:none;}"));
+  // the hall's foot meets the studio's at the end of the page (measured: --fh-below)
+  assert.ok(view.includes('el.style.setProperty("--fh-below",') && v2css.includes(".fh.is-v2 .fh-hall{top:max(0px,calc(100vh - max(560px,100vh - var(--fh-top)) - var(--fh-below,0px)));}"));
 });

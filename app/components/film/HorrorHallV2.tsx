@@ -478,7 +478,7 @@ export function HallCast({ items, monster = null, calm, onOpen, t }: { items: Re
             aria-label={t("Add cast")} onClick={() => onOpen(it)}>
             <span className="hv-hc-fig" aria-hidden="true"><i className="hv-hc-ripple" />{ADD_FIG}</span>
             <i className="hv-hc-hit" aria-hidden="true" />
-            <span className="hv-hc-pick" aria-hidden="true"><b>+</b>{t("Add cast")}</span>
+            <span className="hv-hc-pick" aria-hidden="true"><b>+</b><span className="hv-hc-pick-t">{t("Add cast")}</span></span>
           </button>
         );
       })}
@@ -1855,6 +1855,108 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-look-tile .fh-tray .fr-tray-x{color:#fff;background:#0C7A46;}
 .fh.is-v2.hv-look-tile .fh-tray .fs-rface.on:not(.mm-newface)::after{color:#fff;background:#1E9C98;box-shadow:0 0 0 2px #F7FAF9;}
 .fh.is-v2.hv-look-tile .fh-tray .mm-propmaker input{color:#14201A;background:#fff;box-shadow:inset 0 0 0 1px rgba(26,60,60,.2);}
+/* ───────── THE LIVE REVIEW, 2026-12-11 (a 390 phone and a 1536 × 730 laptop): cosmetic fixes ───────── */
+/* THE PICKER, a wide screen: ONE sheet, as a phone's — its title left and the count right, inside it */
+@media(min-width:601px){
+  .fh.is-v2 .fh-tray.fh-drawer{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:#050a07;box-shadow:0 0 0 1px var(--hv-acc-d),0 -18px 50px rgba(0,0,0,.7);}
+  .fh.is-v2 .fh-tray.fh-drawer .hv-tray-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0;padding:14px 16px 0;}
+  .fh.is-v2 .fh-tray.fh-drawer .hv-tray-top b{font-size:16px;font-weight:800;letter-spacing:-.01em;color:var(--hv-ink);}
+  .fh.is-v2 .fh-tray.fh-drawer .hv-tray-top small{font-size:12px;font-weight:700;color:var(--hv-acc);white-space:nowrap;}
+  .fh.is-v2 .fh-tray.fh-drawer .fr-tray{border-radius:0;background:transparent;box-shadow:none;}
+  /* (never past the screen's foot: no taller than the hall, nor than the screen left under the page's header — the grid
+     scrolls inside it, the sheet's bottom corners always in view) */
+  .fh.is-v2 .fh-tray.fh-drawer{top:auto;max-height:calc(min(100%,100vh - var(--fh-top,0px)) - 36px);}
+  @supports (height:100dvh){.fh.is-v2 .fh-tray.fh-drawer{max-height:calc(min(100%,100dvh - var(--fh-top,0px)) - 36px);}}
+  .fh.is-v2 .fh-tray.fh-drawer .fr-tray{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+  .fh.is-v2 .fh-tray.fh-drawer .hv-pick .mm-artistpick.cfr-grid{flex:1 1 auto;min-height:0;max-height:none;}
+}
+.fh.is-v2.hv-look-tile .fh-tray.fh-drawer{background:#F7FAF9;box-shadow:0 0 0 1px rgba(26,60,60,.18),0 -18px 50px rgba(10,40,40,.35);}
+.fh.is-v2.hv-look-tile .fh-tray.fh-drawer .fr-tray{background:transparent;box-shadow:none;}
+/* (its grid scrolls, with no bar on its edge; a face not in yet is a soft, quiet tile — the sheet's own tone, no shimmer) */
+.fh.is-v2 .hv-pick .mm-artistpick.cfr-grid{scrollbar-width:none;}
+.fh.is-v2 .hv-pick .mm-artistpick.cfr-grid::-webkit-scrollbar{display:none;}
+.fh.is-v2 .fh-tray{--hv-ph:#16221c;}
+.fh.is-v2.hv-look-tile .fh-tray{--hv-ph:#E3EBE7;}
+.fh.is-v2 .hv-pick .fs-rface-img{background-color:var(--hv-ph);}
+/* (a long "Auto-cast" in another language takes two short lines rather than an ellipsis) */
+.fh.is-v2 .hv-pick .mm-autoface .fs-rface-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-overflow:clip;font-size:10.5px;line-height:1.15;}
+/* "MORE HORROR": every card read whole — a two-line subtitle held for all six (the titles stand level), a title one line */
+.fh.is-v2.hv-trip .hv-menu{overflow-x:hidden;scrollbar-width:none;}
+.fh.is-v2.hv-trip .hv-menu::-webkit-scrollbar{display:none;}
+.fh.is-v2.hv-trip .hv-mcard b{font-size:min(11.5px,2.7vw);letter-spacing:-.015em;text-wrap:balance;}
+.fh.is-v2.hv-trip .hv-mcard-txt{padding-inline:5px;}
+.fh.is-v2.hv-trip .hv-mcard small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.6em;white-space:normal;text-overflow:clip;}
+.fh.is-v2.hv-trip .hv-menu-head p{font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 14px rgba(0,0,0,.55);}
+/* (a phone: the slide's rail pokes in at the room's left edge, beside the first card — there the wall's own grey is laid
+   softly over it, so no stray green blob. The picture's frame is the ride's last frame and is NOT moved: a new frame would
+   jump at the hand-off, and the ride would drift sideways as it grows. The rail is 34–49 % down the picture, which a phone
+   shows at its full height) */
+@media(max-width:600px){
+  .fh.is-v2.hv-trip .hv-room-scrim{background:radial-gradient(38px 13% at 0 41.5%,rgba(166,176,176,.97) 60%,rgba(166,176,176,0)),linear-gradient(to bottom,rgba(2,8,14,.42),rgba(2,8,14,0) 22%,rgba(2,8,14,0) 52%,rgba(2,8,14,.5) 100%);}
+}
+/* (a wide screen: the cards grow — a centred 3 × 2 that still fits a 730 px screen — and "‹ Back" a comfortable size) */
+@media(min-width:720px){
+  .fh.is-v2.hv-trip .hv-menu-in{padding:56px 32px 48px;}
+  .fh.is-v2.hv-trip .hv-menu-grid,.fh.is-v2.hv-trip .hv-menu-head{max-width:min(880px,calc((100vh - 200px) * 1.2));}
+  .fh.is-v2.hv-trip .hv-menu-grid{gap:14px;}
+  .fh.is-v2.hv-trip .hv-mcard{aspect-ratio:4 / 5;}
+  .fh.is-v2.hv-trip .hv-mcard-txt{padding:36px 12px 12px;}
+  .fh.is-v2.hv-trip .hv-mcard b{text-wrap:wrap;}
+  .fh.is-v2.hv-trip .hv-mcard b{font-size:16px;}
+  .fh.is-v2.hv-trip .hv-mcard small{min-height:0;font-size:12.5px;}
+  .fh.is-v2.hv-trip .hv-menu-head h2{font-size:clamp(24px,2.4vw,32px);}
+  .fh.is-v2.hv-trip .hv-menu-head p{font-size:14px;}
+  .fh.is-v2.hv-trip .hv-menu-back{top:20px;left:20px;min-height:52px;padding:0 24px 0 16px;gap:8px;font-size:17px;}
+  .fh.is-v2.hv-trip .hv-menu-back span{font-size:26px;}
+}
+/* THE STUDIO. Free, said the same in both places: the slider's price struck through beside its "free" badge (Start says
+   "Free right now") — only while the page's own flag says free (the badge is drawn only then) */
+.fh.is-v2 .fk-len:has(.fk-len-free) .fk-len-cost{text-decoration:line-through;text-decoration-thickness:1.5px;opacity:.6;}
+/* (the helper lines: small and quiet, under their labels — never louder than the labels) */
+@media(max-width:1023px),(min-height:900px){
+  .fh.is-v2 .hv-how{margin:1px 0 2px;font-size:11.5px;font-weight:400;line-height:1.3;color:var(--hv-ink2);opacity:.85;}
+}
+.fh.is-v2.hv-look-tile .fh-room .hv-how{color:#5F6F67;}
+/* (the cast's row: no number of its own — the hall is Step 1) */
+.fh.is-v2 .hv-castlab{margin-bottom:6px;}
+/* (a phone: the cast as the wide screen has it — the compact chips, face and name, "+" to add, the anomaly; one tidy row
+   that wraps — not four tall figures repeating the hall) */
+@media(max-width:600px){
+  .fh.is-v2 .fh-castrow{display:flex;flex-wrap:wrap;gap:8px;}
+  .fh.is-v2 .hv-stage{display:none;}
+  .fh.is-v2 .fh-chip{min-height:44px;}
+  .fh.is-v2 .fh-chip.is-add{min-width:44px;padding-inline:5px;justify-content:center;}
+}
+/* (a 1366 × 768 laptop: "Type of video"'s films tall enough to read a face — the room for it from tighter steps, so Start
+   still stands on the first screen) */
+@media(min-width:1024px) and (min-height:700px) and (max-height:820px){
+  .fh.is-v2 .fh-tell .fh-vid{min-height:92px;}
+  .fh.is-v2 .fh-sec{margin-bottom:6px;}
+  .fh.is-v2 .fh-pane .fh-startbar{margin-top:8px;}
+}
+/* (a wide screen whose hall is taller than the screen left under the header — its 560 px floor: the picker stands up from
+   the screen's foot, not the hall's, so its bottom corners are in view) */
+@media(min-width:1024px){
+  .fh.is-v2 .fh-tray.fh-drawer{bottom:calc(18px + max(0px,560px - 100vh + var(--fh-top,0px)));}
+  @supports (height:100dvh){.fh.is-v2 .fh-tray.fh-drawer{bottom:calc(18px + max(0px,560px - 100dvh + var(--fh-top,0px)));}}
+}
+/* (a wide screen: the cast's words and its chips on one line where they fit) */
+@media(min-width:1024px){
+  .fh.is-v2 .fh-sec:has(>.hv-castlab){display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:6px;}
+  .fh.is-v2 .fh-sec>.hv-castlab{margin:0;letter-spacing:.1em;}
+  .fh.is-v2 .fh-sec:has(>.hv-castlab)>.fh-tray{flex-basis:100%;}
+}
+/* (their films' row: swiped, with no bar under it) */
+.fh.is-v2 .hv-films-strip{scrollbar-width:none;}
+.fh.is-v2 .hv-films-strip::-webkit-scrollbar{display:none;}
+/* (a wide screen, scrolled to the end: the hall's foot meets the studio's — it stands as far down as the page under the
+   studio leaves room for; --fh-below is measured by the house) */
+@media(min-width:1024px){
+  .fh.is-v2 .fh-hall{top:max(0px,calc(100vh - max(560px,100vh - var(--fh-top)) - var(--fh-below,0px)));}
+  @supports (height:100dvh){.fh.is-v2 .fh-hall{top:max(0px,calc(100dvh - max(560px,100dvh - var(--fh-top)) - var(--fh-below,0px)));}}
+}
+/* THE HALL'S "+ Add cast": its words on a small dark pill, as the names' tags — readable on the pale water */
+.fh.is-v2 .hv-hc.is-add .hv-hc-pick-t{padding:3px 8px;border-radius:4px;letter-spacing:.04em;text-shadow:none;color:#fff;background:rgba(14,18,10,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:

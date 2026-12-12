@@ -264,7 +264,14 @@ const PLUS = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><pat
 /** (v2's cast picker draws in the house's own hand: a wand for "we cast" and "Create", a camera for "Upload") */
 const WAND = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" d="M4 20 15 9m2-5v3m-1.5-1.5h3M20 10v2m-1-1h2M10 3v2M9 4h2" /></svg>;
 const CAMERA = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" d="M4 8h3l1.6-2h6.8L17 8h3v11H4z" /><circle cx="12" cy="13.5" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.9" /></svg>;
-const PICK_ICONS = { auto: WAND, create: WAND, upload: CAMERA, check: null, spin: <span className="hv-pick-spin" /> };
+/** (Auto-cast: two people and a spark — its own, never Create's wand; the anomaly's "None": a crossed-out circle) */
+const AUTO = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19.5c.6-3.3 2.8-5.2 5.5-5.2s4.9 1.9 5.5 5.2" /><circle cx="16.2" cy="9.6" r="2.4" /><path d="M15.8 14.4c2.4.1 4.1 1.7 4.7 4.4" /><path d="M19.5 2.5v3M18 4h3" /></g></svg>;
+const NONE = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="12" cy="12" r="7.5" /><path d="M6.8 17.2 17.2 6.8" /></g></svg>;
+const PICK_ICONS = { auto: AUTO, create: WAND, upload: CAMERA, check: null, spin: <span className="hv-pick-spin" /> };
+const ANOM_ICONS = { ...PICK_ICONS, auto: NONE };
+/** (one style for every name in the picker — the owner's review, 2026-12-11: stock faces came in CAPITALS, a member's own
+ *  in normal case; a name with no small letters at all is said in normal case: "MEI" → "Mei"; any other is left alone) */
+const plainName = (n: string): string => (/\p{Ll}/u.test(n) ? n : n.toLocaleLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase()));
 const PLAY = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.5 1.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z" /></svg>;
 const SPARK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0l1.7 5.1a1.9 1.9 0 0 0 1.2 1.2L16 8l-5.1 1.7a1.9 1.9 0 0 0-1.2 1.2L8 16l-1.7-5.1a1.9 1.9 0 0 0-1.2-1.2L0 8l5.1-1.7a1.9 1.9 0 0 0 1.2-1.2z" /></svg>;
 const CHECK = <svg className="fh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="M3 8.5l3.2 3.2L13 4.8" /></svg>;
@@ -436,6 +443,9 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
         el.style.setProperty("--fh-gl", `${Math.max(0, Math.floor(box.left + window.scrollX))}px`);
         el.style.setProperty("--fh-gr", `${Math.max(0, Math.floor(document.documentElement.clientWidth - box.right - window.scrollX))}px`);
       }
+      // (…and how much page is left under the studio — v2's hall stands where its foot meets the studio's at the end)
+      const studio = el.querySelector(".fh-room");
+      if (studio) el.style.setProperty("--fh-below", `${Math.max(0, Math.round(document.documentElement.scrollHeight - (studio.getBoundingClientRect().bottom + window.scrollY)))}px`);
     };
     fit();
     // (…and again whenever what stands above it changes its height: the shell's header settles once its font is in)
@@ -629,7 +639,14 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     window.requestAnimationFrame(() => { if (window.innerWidth < 1024) root.current?.querySelector(".fh-room")?.scrollIntoView({ block: "start", behavior: smooth() }); });
   };
   // (a tray of the cast opened: the customer is casting — the revolving stops, with whoever is standing there)
-  const openTray = (slot: number | "monster", from: "hall" | "studio") => { if (slot !== "monster") hold(); setTray((cur) => (cur && cur.slot === slot && cur.from === from ? null : { slot, from })); };
+  const openTray = (slot: number | "monster", from: "hall" | "studio") => { if (slot !== "monster") hold(); setTray((cur) => (cur && cur.slot === slot && cur.from === from ? null : { slot, from }));
+    // (v2, the hall's own picker: wherever the page stood, it stands there still once the picker is drawn)
+    if (v2 && from === "hall" && typeof window !== "undefined") {
+      const y = window.scrollY;
+      const keep = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo(window.scrollX, y); };
+      window.requestAnimationFrame(() => { keep(); window.requestAnimationFrame(keep); });
+    }
+  };
   // (v2: a stock actor standing in the hall opens their FILE — the revolving stops, as the tray stops it; a tray opened
   //  anywhere closes the file)
   const openFile = (slot: number) => { hold(); setTray(null); setFile((cur) => (cur === slot ? null : slot)); };
@@ -657,10 +674,17 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
       box.classList.add("is-pinged");
     });
   };
+  /** v2: the picker's count, TRUE to the hall (the owner's review, 2026-12-11: "0 of 3 picked" while two stood there):
+   *  everyone standing in it, picked or cast by us — and while nobody there is the member's own pick, "Auto-cast" */
+  const castCount = () => {
+    const mine = (casting?.stars || []).slice(0, 3).filter(Boolean).length;
+    const standing = figures.filter((f) => f.slot !== null && f.slot < 3 && !!f.face).length;
+    return mine === 0 && standing > 0 ? t("Auto-cast") : t("{n} of {m} picked", { n: standing, m: 3 });
+  };
   const trayBox = (from: "hall" | "studio") => (casting && tray && tray.from === from ? (
     <div className={`fr is-dark fh-tray${from === "hall" ? " fh-drawer" : ""}`}>
       {/* (v2: the picker says what it is, and how many are in — the owner, 2026-12-10: "blown out and too big for mobile") */}
-      {v2 && tray.slot !== "monster" ? <p className="hv-tray-top"><b>{t("Pick your cast")}</b><small>{t("{n} of {m} picked", { n: (casting.stars || []).slice(0, 3).filter(Boolean).length, m: 3 })}</small></p> : null}
+      {v2 && tray.slot !== "monster" ? <p className="hv-tray-top"><b>{t("Pick your cast")}</b><small>{castCount()}</small></p> : null}
       {/* (v2: a person's place is picked with THE Music Video's cast picker — CastFaceRow, its Create and Upload too;
           the monster keeps its own tray) */}
       {v2 && typeof tray.slot === "number" ? v2Pick(casting, tray.slot) : v2 && tray.slot === "monster" && casting.monster ? v2PickAnomaly(casting) : <RoomCastTray casting={casting} open={tray.slot} onClose={() => setTray(null)} t={t} />}
@@ -677,10 +701,10 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
     return (
       <div className="fr-tray hv-pick is-mon" role="group" aria-label={t("Pick an anomaly")}>
         <p className="hv-tray-top"><b>{t("Pick an anomaly")}</b></p>
-        <div className="fr-tray-h"><b>{m.picked ? t("Swap {name}", { name: m.picked.name }) : t("Add anomaly")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
-        <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
+        <div className="fr-tray-h"><b>{m.picked ? t("Swap {name}", { name: plainName(m.picked.name) }) : t("Add anomaly")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={ANOM_ICONS}
           auto={{ label: t("None"), title: t("None"), on: !m.picked, onPick: () => c.onMonster(null) }}
-          faces={m.roster.map((f) => ({ key: f.id, img: f.img, name: f.name, on: m.picked?.id === f.id }))}
+          faces={m.roster.map((f) => ({ key: f.id, img: f.img, name: plainName(f.name), on: m.picked?.id === f.id }))}
           onPick={(f) => c.onMonster(f.key)} />
         {c.armed !== null && c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
       </div>
@@ -689,14 +713,14 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
   const v2Pick = (c: RoomCasting, slot: number) => {
     const inSlot = slot < c.stars.length ? c.stars[slot] : null;
     const extra = typeof c.lit === "number" && slot >= c.lit;
-    const autoWord = extra ? t("Leave it empty") : t("We cast it for you");
+    const autoWord = extra ? t("Leave it empty") : t("Auto-cast");
     return (
       <div className="fr-tray hv-pick" role="group" aria-label={t("Who's in it")}>
-        <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: inSlot.name }) : extra ? t("Add someone") : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
+        <div className="fr-tray-h"><b>{inSlot ? t("Swap {name}", { name: plainName(inSlot.name) }) : extra ? t("Add someone") : t("Pick who plays them")}</b><button type="button" className="fr-tray-x" onClick={() => setTray(null)}>{t("Done")}</button></div>
         <CastFaceRow layout="grid" className="hv-pickrow" t={t} icons={PICK_ICONS}
           auto={{ label: autoWord, title: autoWord, on: !inSlot, onPick: () => c.onStar(slot, null) }}
           create={c.maker?.create} upload={c.maker?.upload}
-          faces={c.roster.map((f) => { const where = c.stars.findIndex((s) => s?.id === f.id); return { key: f.id, img: f.img, name: f.name, on: where === slot, note: where >= 0 && where !== slot ? t("in the film") : undefined }; })}
+          faces={c.roster.map((f) => { const where = c.stars.findIndex((s) => s?.id === f.id); return { key: f.id, img: f.img, name: plainName(f.name), on: where === slot, note: where >= 0 && where !== slot ? t("in the film") : undefined }; })}
           onPick={(f) => c.onStar(slot, f.key)} />
         {c.armed !== null && !c.armed.startsWith("monster:") ? <p className="fr-note fr-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
       </div>
@@ -961,7 +985,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2></header>
 
             <div className="fh-sec">
-              <div className="fh-lab"><i>01</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
+              <div className="fh-lab"><i>{v2 ? "02" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
@@ -972,7 +996,7 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
             </div>
 
             <div className="fh-sec fh-sec-tells">
-              <div className="fh-lab"><i>02</i><span id="fh-h-tells">{v2 ? t("Type of video") : t(room.pick)}</span>
+              <div className="fh-lab"><i>{v2 ? "03" : "02"}</i><span id="fh-h-tells">{v2 ? t("Type of video") : t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}
@@ -1004,9 +1028,11 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
             </div>
 
             <div className="fh-sec">
+              {/* (v2: the cast is the hall's Step 1 — here a plain row, no number of its own: "Your cast · tap to change") */}
+              {v2 ? <div className="fh-lab hv-castlab"><span>{t("Your cast · tap to change")}</span></div> : (
               <div className="fh-lab"><i>03</i><span>{t("Who's in it")}</span>{/* (while the people in the hall are ones WE cast — the revolving pair — the line says so plainly, and how to change it) */}
                 <span className="fh-rule">{casting ? (figures.some((f) => f.ours) ? t("Recommended — tap to change") : t("Cast it from your avatars, or we cast it for you.")) : t("You pick the cast in the next step.")}</span>
-                {v2 && casting ? <span className="hv-how">{t(v2.shelf.steps.cast)}</span> : null}</div>
+                </div>)}
               {/* THE CAST LINE: who stands in the hall, said small — each is the same tap as their figure */}
               {casting && stars ? (
                 <div className="fh-castrow">
@@ -1045,10 +1071,13 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
               ) : null}
             </div>
 
-            {length ? (
+            {/* (v2: the shape is a step of its own, before the length — drawn in the length’s own place, so a house without
+                v2 is drawn exactly as it was, to the byte) */}
+            {length ? (() => {
+              const lenSec = (
               <div className="fh-sec">
-                <div className="fh-lab"><i>04</i><span>{t("How long?")}</span>
-                  {shape ? (
+                <div className="fh-lab"><i>{v2 ? "05" : "04"}</i><span>{t("How long?")}</span>
+                  {shape && !v2 ? (
                     <div className="fh-shapes" id="fh-shapes" role="group" aria-label={t("Shape")}>
                       {shape.options.map((s) => (
                         <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>
@@ -1061,16 +1090,32 @@ export function FilmHouse({ room, away, arrive = true, still = false, topic, ide
                 </div>
                 <div id="fh-len"><LengthSlider {...length} t={t} /></div>
                 {lengthNote ? <p className="fh-note">{lengthNote}</p> : null}
-                {shape?.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
+                {shape?.armed && !v2 ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
               </div>
-            ) : null}
+              );
+              return v2 && shape ? (<>
+              <div className="fh-sec hv-sec-shape">
+                <div className="fh-lab"><i>04</i><span id="fh-h-shape">{t("Shape")}</span>
+                  <div className="fh-shapes" id="fh-shapes" role="group" aria-labelledby="fh-h-shape">
+                    {shape.options.map((s) => (
+                      <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>
+                        <i className={`fh-shape-ico s${s.key.replace(":", "x")}`} aria-hidden="true" /><b>{t(s.name)}</b>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {shape.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
+              </div>
+                {lenSec}
+              </>) : lenSec;
+            })() : null}
 
             {/* (START — and, v2, their films under it: one child of the pane either way, so nothing drawn before moves) */}
             {(() => { const bar = (<div className="fh-startbar">
               {summary ? <p className="fh-sum" id="fr-sum">{summary}</p> : null}
               <button type="button" className="fh-start" data-total={total ? "" : undefined} aria-describedby={summary ? "fr-sum" : undefined} onClick={onStart}>
                 <span className="fh-start-go">{PLAY}{t("Start")}</span>
-                {total ? <span className="fh-total">{total}</span> : null}
+                {total ? <span className="fh-total">{v2 && length?.free ? [t("Free right now"), ...total.split(" · ").slice(1)].join(" · ") : total}</span> : null}
                 {/* (v2: what pressing it DOES — a free script first, and nothing spent before it is reviewed) */}
                 <small>{v2 ? t("Free script first — review before you spend") : t("nothing is spent yet")}</small>
               </button>
