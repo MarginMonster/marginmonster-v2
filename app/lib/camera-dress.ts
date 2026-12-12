@@ -202,7 +202,16 @@ export type DressOptions = {
   camName?: string;
   /** …and night vision: the picture in the camera's infrared grey. */
   ir?: boolean;
+  /** THE PHONE, HELD (the owner, 2026-12-12: "it almost needs to be a POV watching a phone recording the clips
+   *  as if seeing it from the eyes of the person recording"): a picture of a hand holding a phone, its screen
+   *  and everything round it clear (public/overlays/phone-hand.png, 1080 x 1920). Given, on a tall frame, the
+   *  phone's screen is shown ON that phone, in that hand, and the place itself stands behind it — bigger,
+   *  darker and out of focus, as the eye has it at night. Unset: the screen fills the frame, as before. */
+  held?: string;
 };
+
+/** Where the screen is in the hand's picture, in pixels of its 1080 x 1920. */
+export const HELD_SCREEN = { x: 280, y: 290, w: 478, h: 1024 } as const;
 
 export type Dress = {
   /** THE CHROME, when the look has one: a graph that draws every mark that does not move onto ONE clear
@@ -211,12 +220,33 @@ export type Dress = {
   chrome?: string;
   /** an ffmpeg -filter_complex graph: reads [0:v] (and [1:v], the chrome, when there is one), writes [v] */
   filter: string;
+  /** more pictures the graph reads, in order, after the chrome ([2:v] …) */
+  extra?: string[];
   /** an -af chain for the take's sound, or null to leave it as it is */
   audio: string | null;
   /** true when the graph itself writes the sound as [a] (a time-lapse re-times the sound with the picture):
    *  the caller maps "[a]" instead of the take's own sound, and passes no -af. */
   audioInGraph?: boolean;
 };
+
+/** THE PHONE IN A HAND: [a2] is the phone's whole screen, [wide] the take as it was shot, [2:v] the hand.
+ *  The place behind is the take itself, 1.7 times the size, soft and dark (worked at half size: it is a blur);
+ *  the screen is fitted to the phone's own, which is taller than 9:16 — so the bands above and below it are a
+ *  little deeper, as on a real one; and the phone and the hand drift together, never back past the frame's
+ *  left or top edge (the arm leaves by the bottom and the right). */
+function heldGraph(w: number, h: number, texts: string): string[] {
+  const k = w / 1080, S = HELD_SCREEN;
+  const sw = even(S.w * k), sh = even(S.h * k), ph = even(sw * h / w);
+  const sx = r(S.x * k), sy = r(S.y * k), a = Math.max(2, r(7 * k)), b = Math.max(2, r(6 * k));
+  const dx = `${a}+${a}*sin(2*PI*t/3.1)`, dy = `${b}+${b}*sin(2*PI*t/2.3+1)`;
+  return [
+    `[wide]scale=${even(w * 0.85)}:${even(h * 0.85)},crop=${even(w / 2)}:${even(h / 2)},boxblur=7:2,eq=brightness=-0.15:saturation=0.78,scale=${w}:${h}:flags=bilinear[bg]`,
+    `[a2]${texts},scale=${sw}:${ph},pad=${sw}:${sh}:0:${even((sh - ph) * 0.36)}:black[scr]`,
+    `[2:v]scale=${w}:${h},format=rgba[hand]`,
+    `[bg][scr]overlay=x='${sx}+${dx}':y='${sy}+${dy}'[h1]`,
+    `[h1][hand]overlay=x='${dx}':y='${dy}':format=auto,format=yuv420p[v]`,
+  ];
+}
 
 /** The graph that dresses a take as one camera. */
 export function dressFilter(o: DressOptions): Dress {
@@ -512,15 +542,16 @@ export function dressFilter(o: DressOptions): Dress {
     tx(thin, "PHOTO", 27, `${modeX + r((modeW + selW) / 2) + px(3)}-tw/2`, mid(ctlY)),
   ].join(",");
   const TH = thD / 2;
+  const held = !!o.held && h / w >= 1.6;
   const filter = [
-    `[0:v]split=2[pic][shot]`,
+    `[0:v]split=${held ? 3 : 2}[pic][shot]${held ? "[wide]" : ""}`,
     // the picture: a hand holds it; clean and a little crisp ("crystal clear"); between the two bands
     `[pic]${hand},unsharp=5:5:0.45:5:5:0,eq=contrast=1.03:saturation=1.05,crop=${w}:${vh}:0:${cy},pad=${w}:${h}:0:${topH}:black,format=rgba[base]`,
     // the last shot's thumbnail: this take's own first frame, in a circle
     `[shot]select='eq(n,0)',scale=${thD}:${thD}:force_original_aspect_ratio=increase,crop=${thD}:${thD},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*clip(${TH}-hypot(X-${TH}+0.5,Y-${TH}+0.5),0,1)',loop=loop=-1:size=1:start=0,setpts=N/FRAME_RATE/TB[thumb]`,
     `[base][1:v]overlay=0:0:format=auto[a1]`,
     `[a1][thumb]overlay=x=${thX - TH}:y=${ctlY - TH}:shortest=1:format=auto[a2]`,
-    `[a2]${texts},format=yuv420p[v]`,
+    ...(held ? heldGraph(w, h, texts) : [`[a2]${texts},format=yuv420p[v]`]),
   ].join(";");
-  return { chrome, filter, audio: null };
+  return { chrome, filter, audio: null, ...(held ? { extra: [o.held as string] } : {}) };
 }

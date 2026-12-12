@@ -358,7 +358,10 @@ export type TakeDress = Omit<DressOptions, "font" | "fontThin" | "fontMono">;
 export async function dressTake(inPath: string, look: TakeDress): Promise<string | null> {
   try {
     const fonts = await overlayFonts(8_000);
-    const d = dressFilter({ ...look, font: fonts.font, fontThin: fonts.thin, fontMono: fonts.mono });
+    // (a phone is seen in the hand that holds it — PHONE_HELD=off puts its screen back over the whole frame)
+    const hand = path.join(process.cwd(), "public", "overlays", "phone-hand.png");
+    const held = look.look === "phone" && process.env.PHONE_HELD !== "off" && fs.existsSync(hand) ? hand : undefined;
+    const d = dressFilter({ ...look, held, font: fonts.font, fontThin: fonts.thin, fontMono: fonts.mono });
     const dir = renders(), id = stamp();
     const inputs = ["-i", inPath];
     if (d.chrome) {
@@ -369,6 +372,7 @@ export async function dressTake(inPath: string, look: TakeDress): Promise<string
       if (c.code !== 0) throw new Error(`chrome: ${c.err.slice(-200)}`);
       inputs.push("-i", png);
     }
+    for (const p of d.extra || []) inputs.push("-i", p);
     const script = path.join(dir, `take-${id}-graph.txt`), out = path.join(dir, `take-${id}.mp4`);
     fs.writeFileSync(script, d.filter);
     // (a time-lapse re-times the sound with the picture, inside the graph: [a] is its sound then)

@@ -12,7 +12,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BODYCAM_MARK, CAMERA_LOOKS, CAM_DAYS, camDate, cameraLookOf, clockAt, clockExpr, clockText, dressFilter, filterPath, handheld, timeLapseOf } from "../app/lib/camera-dress.ts";
+import { BODYCAM_MARK, CAMERA_LOOKS, CAM_DAYS, camDate, cameraLookOf, clockAt, clockExpr, clockText, dressFilter, filterPath, handheld, timeLapseOf, HELD_SCREEN } from "../app/lib/camera-dress.ts";
 
 const FONT = "C:/fonts/Poppins-Bold.ttf";
 const MONO = "C:/fonts/JetBrainsMono-Regular.ttf";
@@ -234,4 +234,27 @@ test("HORROR POV'S DRESS (Phase C): the body cam's walk with none of its marks �
   assert.ok(d.filter.startsWith("[0:v]scale=") && d.filter.includes("rotate=a=") && d.filter.includes("vignette=PI/4.6") && d.filter.endsWith("format=yuv420p[v]"));
   assert.ok(!d.filter.includes("drawtext") && d.audio === null && !d.chrome);
   assert.equal(cameraLookOf(" POV "), "pov");
+});
+
+test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in a hand, the place soft and dark behind — and without the hand, or on a wide frame, the screen fills the frame as before", () => {
+  const w = 1080, h = 1920, HAND = "C:/app/public/overlays/phone-hand.png";
+  const d = dressFilter({ look: "phone", w, h, font: FONT, held: HAND });
+  assert.deepEqual(d.extra, [HAND]);
+  assert.ok(d.filter.includes("[0:v]split=3[pic][shot][wide]"));
+  // the place behind: the take itself, bigger, blurred and darker
+  assert.ok(/\[wide\]scale=918:1632,crop=540:960,boxblur=7:2,eq=brightness=-0\.15:saturation=0\.78,scale=1080:1920:flags=bilinear\[bg\]/.test(d.filter));
+  // the screen, fitted to the phone's own (taller than 9:16: deeper bands), and the hand over it — moving together
+  assert.ok(d.filter.includes(`scale=${HELD_SCREEN.w}:850,pad=${HELD_SCREEN.w}:${HELD_SCREEN.h}:0:62:black[scr]`));
+  assert.ok(d.filter.includes("[2:v]scale=1080:1920,format=rgba[hand]"));
+  assert.ok(d.filter.includes("[bg][scr]overlay=x='280+7+7*sin(2*PI*t/3.1)':y='290+6+6*sin(2*PI*t/2.3+1)'[h1]"));
+  assert.ok(d.filter.endsWith("[h1][hand]overlay=x='7+7*sin(2*PI*t/3.1)':y='6+6*sin(2*PI*t/2.3+1)':format=auto,format=yuv420p[v]"));
+  // the screen itself is the same one: thirteen marks, ten words
+  assert.equal(count(d.chrome!, "overlay=x="), 13);
+  assert.equal(count(d.filter, "drawtext="), 10);
+  // no hand, or not a tall frame: as before
+  for (const plain of [dressFilter({ look: "phone", w, h, font: FONT }), dressFilter({ look: "phone", w: 1280, h: 720, font: FONT, held: HAND })]) {
+    assert.ok(plain.filter.includes("[0:v]split=2[pic][shot]") && !plain.filter.includes("[2:v]") && plain.extra === undefined);
+  }
+  // only the phone is held
+  assert.equal(dressFilter({ look: "camcorder", w, h, font: FONT, held: HAND }).extra, undefined);
 });
