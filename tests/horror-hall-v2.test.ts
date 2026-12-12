@@ -483,12 +483,15 @@ test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm tw
   // THE VIEW: a calm two-column grid of poster cards — a picture, the name, one plain line; the cameras only where offered
   const wing = (cams: unknown[]) => renderToStaticMarkup(React.createElement(v2Mod.MoreWing, { shelf, cams, calm: false, onPrompt: nothing, onCamera: nothing, onFilm: nothing, t: say }));
   const w = wing([]);
-  assert.ok(w.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Formats you can only make here.</p></header>'));
-  // (no camera links — a member, not an operator: every card shown, marked, none a link)
-  assert.equal(count(w, 'class="hv-tile is-soon" aria-disabled="true"'), 7);
-  assert.equal(count(w, "<a "), 0);
-  assert.ok(w.includes('<h3 class="hv-more-gname">Found footage</h3>') && w.includes('<h3 class="hv-more-gname">Only here</h3>'));
+  // A MEMBER (no camera links — not an operator): today's room exactly, the old six (five without the cameras), no groups
+  assert.ok(w.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Ready-made starting points. Tap one to begin.</p></header>'));
+  assert.equal(count(w, 'class="hv-tile"'), 5);
+  assert.ok(w.includes("<b>Under the bed</b><small>A classic bedtime fear</small>") && !w.includes("hv-more-group") && !w.includes("is-soon"));
+  assert.equal(w, renderToStaticMarkup(React.createElement(v2Mod.MoreWing, { shelf: moreLib.MORE_HORROR_CLASSIC, cams: [], calm: false, onPrompt: nothing, onCamera: nothing, onFilm: nothing, t: say })));
+  // AN OPERATOR: the seven formats, in their two groups
   const withCams = wing([{ key: "phone", name: "Phone", still: "/landing/ff-way-phone.jpg", clip: "/landing/ff-way-phone.mp4", href: "/web/found-footage?camera=phone" }, { key: "camcorder", name: "Camcorder", still: "/landing/ff-way-camcorder.jpg", clip: "/landing/ff-way-camcorder.mp4", href: "/web/found-footage?camera=camcorder" }, { key: "house", name: "House cam", still: "/landing/ff-cam-house.jpg", clip: "/landing/ff-cam-house.mp4", href: "/web/found-footage?camera=house" }]);
+  assert.ok(withCams.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Formats you can only make here.</p></header>'));
+  assert.ok(withCams.includes('<h3 class="hv-more-gname">Found footage</h3>') && withCams.includes('<h3 class="hv-more-gname">Only here</h3>'));
   assert.ok(withCams.includes('<a data-more="phone" class="hv-tile" href="/web/found-footage?camera=phone">') && withCams.includes('href="/web/found-footage?camera=camcorder"') && withCams.includes('href="/web/found-footage?camera=house"'));
   assert.equal(count(withCams, 'class="hv-tile is-soon"'), 4);
   assert.ok(v2css.includes(".fh.is-v2 .hv-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;"));
@@ -710,14 +713,24 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   assert.deepEqual(v2Mod.coverRect(390, 844, 900 / 1200), { left: -121.5, top: 0, width: 633, height: 844 });
   assert.deepEqual(v2Mod.coverRect(1600, 400, 1600 / 906), { left: 0, top: -253, width: 1600, height: 906 });
   assert.ok(slideSrc.includes("const end = coverRect(scr.width, scr.height, v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : clip.tall ? RIDE_AR.tall : RIDE_AR.wide);"));
-  assert.ok(html.includes('<header class="hv-menu-head"><h2>More horror</h2><p>Formats you can only make here.</p></header>'));
-  // a member (no camera links): all seven shown, dimmed, "Coming soon", no link, no tap
-  assert.equal(count(html, 'class="hv-mcard is-soon" aria-disabled="true"'), 7, "the cameras only where offered");
-  assert.equal(count(html, "<a "), 0);
+  // A MEMBER (no camera links): the room exactly as it is live today — the old grid, five starting points, no groups
+  assert.ok(html.includes('<div class="hv-menu-in"><button type="button" class="hv-menu-back">'));
+  assert.ok(html.includes('<header class="hv-menu-head"><h2>More horror</h2><p>Ready-made starting points. Tap one to begin.</p></header>'));
+  assert.equal(count(html, 'class="hv-mcard"'), 5, "the cameras only where offered");
+  assert.ok(html.includes('<div class="hv-menu-grid"><button type="button" data-more="jump" class="hv-mcard" style="--k:0">'));
+  assert.ok(html.includes('<button type="button" data-more="bed" class="hv-mcard" style="--k:1"><span class="hv-mcard-pic"><img src="/landing/ff-scare-bed.jpg"') && html.includes("<b>Under the bed</b><small>A classic bedtime fear</small>"));
+  assert.ok(!/hv-menu-group|is-soon|hv-mk|is-grouped/.test(html));
+  assert.equal(moreLib.MORE_HORROR.memberShelf, moreLib.MORE_HORROR_CLASSIC);
+  assert.deepEqual(moreLib.MORE_HORROR_CLASSIC.tiles.map((x) => x.key), ["cameras", "jump", "bed", "smile", "stairs", "knock"]);
+  for (const x of moreLib.MORE_HORROR_CLASSIC.tiles) assert.ok(x.still && fs.existsSync(path.join(root, "public", x.still)), x.key);
+  // (the grouped room's own rules never reach today's room)
+  assert.ok(v2css.includes(".fh.is-v2.hv-trip .hv-menu-group .hv-mcard small{min-height:0;}") && v2css.includes(".fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{"));
+  assert.ok(!v2css.includes(".fh.is-v2.hv-trip .hv-mcard[data-more] .hv-mcard-pic"));
   // an operator: the three cameras open the maker at that look; doorbell, VHS, POV, exorcism wait, marked
   const op = trip([{ key: "phone", name: "Phone", still: "/landing/ff-way-phone.jpg", clip: "/landing/ff-way-phone.mp4", href: "/web/found-footage?camera=phone" }, { key: "camcorder", name: "Camcorder", still: "/landing/ff-way-camcorder.jpg", clip: "/landing/ff-way-camcorder.mp4", href: "/web/found-footage?camera=camcorder" }, { key: "house", name: "House cam", still: "/landing/ff-cam-house.jpg", clip: "/landing/ff-cam-house.mp4", href: "/web/found-footage?camera=house" }]);
+  assert.ok(op.includes('<div class="hv-menu-in is-grouped">') && op.includes('<header class="hv-menu-head"><h2>More horror</h2><p>Formats you can only make here.</p></header>'));
   assert.ok(op.includes('<a data-more="phone" class="hv-mcard" href="/web/found-footage?camera=phone" style="--k:0">') && op.includes('<a data-more="house" class="hv-mcard" href="/web/found-footage?camera=house" style="--k:2">'));
-  assert.ok(op.includes('<div data-more="exorcism" class="hv-mcard is-soon" aria-disabled="true" style="--k:6"><span class="hv-mcard-pic"><span class="hv-ph"><small>Preview coming</small></span><i class="hv-mk-candle" aria-hidden="true"></i></span><i class="hv-soon">Coming soon</i><span class="hv-mcard-txt"><b>Exorcism</b><small>A cinematic rite. 18+</small></span></div>'));
+  assert.ok(op.includes('<div data-more="exorcism" class="hv-mcard is-soon" aria-disabled="true" style="--k:6"><span class="hv-mcard-pic"><span class="hv-ph"><small>Preview coming</small></span><i class="hv-mk-candle" aria-hidden="true"></i><i class="hv-mk-flame" aria-hidden="true"><b></b></i></span><i class="hv-soon">Coming soon</i><span class="hv-mcard-txt"><b>Exorcism</b><small>A cinematic rite. 18+</small></span></div>'));
   assert.ok(op.includes('<section class="hv-menu-group" data-group="footage"><h3 class="hv-menu-gname">Found footage</h3>') && op.includes('<section class="hv-menu-group" data-group="only"><h3 class="hv-menu-gname">Only here</h3>'));
   assert.equal(v2Mod.moreHref(moreLib.MORE_HORROR.tiles[0], []), null);
   // EACH CARD SLIGHTLY ITS OWN ("slightly themed towards what it's about"): one or two still marks, top-right, same card

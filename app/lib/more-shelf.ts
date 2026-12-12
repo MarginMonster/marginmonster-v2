@@ -51,6 +51,8 @@ export type MoreShelf = {
   /** the room's groups, in order — a tile names its own; none: one group of everything */
   groups?: ReadonlyArray<{ key: string; name: string }>;
   tiles: readonly MoreTile[];
+  /** what anybody who is not an operator sees instead, until the owner prices the formats (HorrorHallV2 → shelfFor) */
+  memberShelf?: MoreShelf;
   steps: StepLines;
 };
 
@@ -64,11 +66,40 @@ export function moreGroups(shelf: MoreShelf, tiles: readonly MoreTile[] = shelf.
 }
 
 const L = "/landing/";
+/** TODAY'S ROOM, KEPT FOR A MEMBER (the coordinator, 2026-12-12: "a non-admin keeps the room exactly as it is live today"
+ *  — the old six tiles and their behaviour: the cameras where offered, five starting points, each a prompt made for it on
+ *  the telling that shows it best) — until the owner prices the formats. */
+export const MORE_HORROR_CLASSIC: MoreShelf = {
+  label: "More in Horror",
+  line: "Ready-made starting points. Tap one to begin.",
+  tiles: [
+    { key: "cameras", name: "Caught on camera", line: "Phone and CCTV style", still: `${L}ff-cam-house.jpg`, clip: `${L}ff-cam-house.mp4`, go: { kind: "cameras" } },
+    { key: "jump", name: "The jump scare", line: "Quiet build, one shock", still: `${L}ff-scare-lookup.jpg`,
+      go: { kind: "prompt", pick: "told", idea: "A babysitter checks on the sleeping baby; the hallway is silent and empty for a long moment, then something is suddenly standing right behind her." } },
+    { key: "bed", name: "Under the bed", line: "A classic bedtime fear", still: `${L}ff-scare-bed.jpg`,
+      go: { kind: "prompt", pick: "acted", idea: "A kid swears something lives under the bed; their dad kneels down to look with a flashlight, and something looks back." } },
+    { key: "smile", name: "The smile", line: "Something is off", still: `${L}ff-scare-smile.jpg`,
+      go: { kind: "prompt", pick: "acted", idea: "Two roommates notice the neighbour across the street has been smiling at their window all night, without moving." } },
+    { key: "stairs", name: "On the stairs", line: "Told in still photos", still: `${L}ff-scare-stairs.jpg`,
+      go: { kind: "prompt", pick: "still", idea: "A family's holiday photos: in each one, a figure at the bottom of the stairs stands one step closer to the camera." } },
+    { key: "knock", name: "The 3 a.m. knock", line: "A late-night visitor", still: `${L}ff-scare-welfare.jpg`,
+      go: { kind: "prompt", pick: "told", idea: "At 3 a.m. someone knocks and says it is the police doing a welfare check, but the voice sounds exactly like her husband, who is asleep beside her." } },
+  ],
+  steps: {
+    idea: "Type what happens.",
+    tells: "Tap one",
+    cast: "Tap an actor to swap them, or add cast.",
+    monster: "Pick the anomaly, or go without one",
+    length: "Drag to choose how long",
+  },
+};
+
 /** HORROR'S: four found-footage cameras, and three formats only this room makes. */
 export const MORE_HORROR: MoreShelf = {
   label: "More in Horror",
   line: "Formats you can only make here.",
   groups: [{ key: "footage", name: "Found footage" }, { key: "only", name: "Only here" }],
+  memberShelf: MORE_HORROR_CLASSIC,
   tiles: [
     // (the cameras' pictures are real takes of each look: the phone's recording screen, the camcorder's tape, the house
     //  camera's corner — /landing/ff-way-*.mp4 and ff-cam-house.mp4)

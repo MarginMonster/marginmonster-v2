@@ -289,6 +289,12 @@ export function moreHref(x: MoreTile, cams: ReadonlyArray<CamLink>): string | nu
   if (go.kind === "format") return go.href || null;
   return null;
 }
+/** WHICH SHELF A VIEW SHOWS (the coordinator, 2026-12-12: "a non-admin keeps the room exactly as it is live today"): the
+ *  formats are an operator's — the camera links are handed in only for one (film-rooms.ts → cameras, isAdminEmail) —
+ *  until the owner prices them; anybody else sees the shelf's member view (MoreShelf.memberShelf), today's room. */
+export function shelfFor(offered: MoreShelf, cams: ReadonlyArray<unknown>): MoreShelf {
+  return cams.length ? offered : offered.memberShelf ?? offered;
+}
 /** a card's picture: its clip, its still — or, where there is no real picture yet, a plainly marked empty frame (never
  *  stand-in art) */
 function MorePic({ x, calm, t }: { x: MoreTile; calm: boolean; t: T }) {
@@ -307,12 +313,12 @@ function MoreMark({ x, t }: { x: MoreTile; t: T }) {
     case "doorbell": return <><i className="hv-mk-lens" aria-hidden="true" /><i className="hv-mk hv-mk-door" aria-hidden="true">{t("Motion at front door")}</i></>;
     case "vhs": return <><i className="hv-mk-track" aria-hidden="true" /><i className="hv-mk hv-mk-vhs" aria-hidden="true">PLAY ▶ <span>0:03:17</span></i></>;
     case "pov": return <><i className="hv-mk-lamp" aria-hidden="true" /><i className="hv-mk hv-mk-meter" aria-hidden="true"><b /><b /><b /><b /><b /></i></>;
-    case "exorcism": return <i className="hv-mk-candle" aria-hidden="true" />;
+    case "exorcism": return <><i className="hv-mk-candle" aria-hidden="true" /><i className="hv-mk-flame" aria-hidden="true"><b /></i></>;
     default: return null;
   }
 }
 
-export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCamera, onFilm, t }: {
+export function MoreWing({ shelf: offered, cams, calm, camsFirst = false, onPrompt, onCamera, onFilm, t }: {
   shelf: MoreShelf;
   cams: ReadonlyArray<{ key: string; name: string; still: string; clip: string; href: string }>;
   calm: boolean;
@@ -325,13 +331,29 @@ export function MoreWing({ shelf, cams, calm, camsFirst = false, onPrompt, onCam
   t: T;
 }) {
   const [camsOpen, setCamsOpen] = useState(camsFirst && cams.length > 0);
+  const shelf = shelfFor(offered, cams);
   const tiles = shelf.tiles.filter((x) => x.go.kind !== "cameras" || cams.length > 0).slice(0, MORE_MAX);
   return (
     <div className="fh-pane hv-more" key="more">
       <ModeSwitch more label={shelf.label} onFilm={onFilm} onMore={() => setCamsOpen(false)} t={t} />
       {camsOpen ? <button type="button" className="fh-backroom" onClick={() => setCamsOpen(false)}><span aria-hidden="true">‹</span> {t(shelf.label)}</button> : null}
       <header className="hv-more-head"><h2>{camsOpen ? t("Caught on camera") : t(shelf.label)}</h2><p>{camsOpen ? t("Pick a camera") : t(shelf.line)}</p></header>
-      {camsOpen ? (
+      {!shelf.groups ? (
+      <div className="hv-more-grid">
+        {camsOpen ? cams.map((c) => (
+          <a key={c.key} className="hv-tile" href={c.href} data-cam={c.key} onClick={onCamera}>
+            <span className="hv-tile-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
+            <b>{t(c.name)}</b>
+          </a>
+        )) : tiles.map((x) => (
+          <button type="button" key={x.key} data-more={x.key} className="hv-tile" onClick={() => (x.go.kind === "cameras" ? setCamsOpen(true) : onPrompt(x))}>
+            <span className="hv-tile-pic">{x.clip ? <HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}</span>
+            <b>{t(x.name)}</b>
+            <small>{t(x.line)}</small>
+          </button>
+        ))}
+      </div>
+      ) : camsOpen ? (
         <div className="hv-more-grid">
           {cams.map((c) => (
             <a key={c.key} className="hv-tile" href={c.href} data-cam={c.key} onClick={onCamera}>
@@ -988,7 +1010,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
  *  to the hall (a quick fade — never the ride in reverse). A card does what the switch's view does — back to Make a film,
  *  its idea in the box and its telling picked; the cameras open their own list. Its own address (#more-horror) while it
  *  is open, so a refresh or a link opens it again, at rest. Escape goes back. */
-export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onPrompt, onCamera, onClose, onReverse, t }: {
+export function SlideTrip({ calm, entry = "fade", approach = 0, shelf: offered, cams, onPrompt, onCamera, onClose, onReverse, t }: {
   calm: boolean;
   /** "ride": the room is already on the screen (the ride's last frame) — the cards are already standing in it; "fade": a
    *  quick fade, the cards rising out of the water */
@@ -1028,6 +1050,7 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
     });
   };
   useEffect(() => { if (travel) aim(); }, [travel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shelf = shelfFor(offered, cams);
   const tiles = shelf.tiles.filter((x) => x.go.kind !== "cameras" || cams.length > 0).slice(0, MORE_MAX);
   const unhash = () => { try { if (window.location.hash === MENU_HASH) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search); } catch { /* the page keeps its address */ } };
   // BACK TO THE HALL: the ride backwards, where it can be (the cards fly back to the far end and fade, the room's still
@@ -1061,7 +1084,7 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
       <span className="hv-room" aria-hidden="true"><img ref={pic} className="hv-room-pic" src={SLIDE.roomTall} alt="" draggable={false} onLoad={() => setRoomOk(true)} /></span>
       <i className="hv-room-scrim" aria-hidden="true" />
       <div className="hv-menu">
-        <div className="hv-menu-in">
+        <div className={shelf.groups ? "hv-menu-in is-grouped" : "hv-menu-in"}>
           <button ref={back} type="button" className="hv-menu-back" onClick={() => (camsOpen ? setCamsOpen(false) : leave())}>
             <span aria-hidden="true">‹</span> {camsOpen ? t(shelf.label) : t("Back")}
           </button>
@@ -1070,50 +1093,66 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf, cams, onP
             <h2>{camsOpen ? t("Caught on camera") : t("More horror")}</h2>
             <p>{camsOpen ? t("Pick a camera") : t(shelf.line)}</p>
           </header>
-          <div ref={grid} className="hv-menu-groups" key={camsOpen ? "cams" : "tiles"}>
-            {camsOpen ? (
-              <div className="hv-menu-grid">
-                {cams.map((c, k) => (
-                  <a key={c.key} className="hv-mcard" href={c.href} data-cam={c.key} onClick={() => { unhash(); onCamera(); }} style={{ ["--k" as string]: k } as CSSProperties}>
-                    <span className="hv-mcard-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
-                    <span className="hv-mcard-txt"><b>{t(c.name)}</b></span>
-                  </a>
-                ))}
-              </div>
-            ) : moreGroups(shelf, tiles).map((g, gi, all) => {
-              // (each card's place in the whole room, for its rise)
-              const k0 = all.slice(0, gi).reduce((n, x) => n + x.tiles.length, 0);
-              return (
-                <section key={g.key} className="hv-menu-group" data-group={g.key}>
-                  {g.name ? <h3 className="hv-menu-gname">{t(g.name)}</h3> : null}
-                  <div className="hv-menu-grid">
-                    {g.tiles.map((x, j) => {
-                      const k = k0 + j;
-                      const style = { ["--k" as string]: k } as CSSProperties;
-                      const txt = <span className="hv-mcard-txt"><b>{t(x.name)}</b><small>{t(x.line)}</small></span>;
-                      if (x.go.kind === "prompt" || x.go.kind === "cameras") {
-                        return (
-                          <button type="button" key={x.key} data-more={x.key} className="hv-mcard" style={style} onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}>
-                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span>{txt}
-                          </button>
+          {shelf.groups ? (
+            <div ref={grid} className="hv-menu-groups" key={camsOpen ? "cams" : "tiles"}>
+              {camsOpen ? (
+                <div className="hv-menu-grid">
+                  {cams.map((c, k) => (
+                    <a key={c.key} className="hv-mcard" href={c.href} data-cam={c.key} onClick={() => { unhash(); onCamera(); }} style={{ ["--k" as string]: k } as CSSProperties}>
+                      <span className="hv-mcard-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
+                      <span className="hv-mcard-txt"><b>{t(c.name)}</b></span>
+                    </a>
+                  ))}
+                </div>
+              ) : moreGroups(shelf, tiles).map((g, gi, all) => {
+                // (each card's place in the whole room, for its rise)
+                const k0 = all.slice(0, gi).reduce((n, x) => n + x.tiles.length, 0);
+                return (
+                  <section key={g.key} className="hv-menu-group" data-group={g.key}>
+                    {g.name ? <h3 className="hv-menu-gname">{t(g.name)}</h3> : null}
+                    <div className="hv-menu-grid">
+                      {g.tiles.map((x, j) => {
+                        const k = k0 + j;
+                        const style = { ["--k" as string]: k } as CSSProperties;
+                        const txt = <span className="hv-mcard-txt"><b>{t(x.name)}</b><small>{t(x.line)}</small></span>;
+                        if (x.go.kind === "prompt" || x.go.kind === "cameras") {
+                          return (
+                            <button type="button" key={x.key} data-more={x.key} className="hv-mcard" style={style} onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}>
+                              <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span>{txt}
+                            </button>
+                          );
+                        }
+                        const href = moreHref(x, cams);
+                        return href ? (
+                          <a key={x.key} data-more={x.key} className="hv-mcard" href={href} style={style} onClick={() => { unhash(); onCamera(); }}>
+                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span>{x.adult ? <i className="hv-adult">18+</i> : null}{txt}
+                          </a>
+                        ) : (
+                          <div key={x.key} data-more={x.key} className="hv-mcard is-soon" aria-disabled="true" style={style}>
+                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span><i className="hv-soon">{t("Coming soon")}</i>{txt}
+                          </div>
                         );
-                      }
-                      const href = moreHref(x, cams);
-                      return href ? (
-                        <a key={x.key} data-more={x.key} className="hv-mcard" href={href} style={style} onClick={() => { unhash(); onCamera(); }}>
-                          <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span>{x.adult ? <i className="hv-adult">18+</i> : null}{txt}
-                        </a>
-                      ) : (
-                        <div key={x.key} data-more={x.key} className="hv-mcard is-soon" aria-disabled="true" style={style}>
-                          <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span><i className="hv-soon">{t("Coming soon")}</i>{txt}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            <div ref={grid} className="hv-menu-grid" key={camsOpen ? "cams" : "tiles"}>
+              {camsOpen ? cams.map((c, k) => (
+                <a key={c.key} className="hv-mcard" href={c.href} data-cam={c.key} onClick={() => { unhash(); onCamera(); }} style={{ ["--k" as string]: k } as CSSProperties}>
+                  <span className="hv-mcard-pic"><HouseClip src={c.clip} poster={c.still} live={!calm} calm={calm} /></span>
+                  <span className="hv-mcard-txt"><b>{t(c.name)}</b></span>
+                </a>
+              )) : tiles.map((x, k) => (
+                <button type="button" key={x.key} data-more={x.key} className="hv-mcard" style={{ ["--k" as string]: k } as CSSProperties} onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}>
+                  <span className="hv-mcard-pic">{x.clip ? <HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} /> : <img src={x.still} alt="" loading="lazy" decoding="async" />}</span>
+                  <span className="hv-mcard-txt"><b>{t(x.name)}</b><small>{t(x.line)}</small></span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -2105,7 +2144,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip .hv-menu-gname{margin:0 0 7px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 12px rgba(0,0,0,.5);}
 .fh.is-v2.hv-trip .hv-menu-group .hv-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
 .fh.is-v2.hv-trip .hv-menu-group .hv-mcard{aspect-ratio:4 / 3;}
-.fh.is-v2.hv-trip .hv-mcard[data-more] .hv-mcard-pic>img,.fh.is-v2.hv-trip .hv-mcard[data-more] .hv-mcard-pic>video{object-position:50% 45%;scale:1;}
+.fh.is-v2.hv-trip .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic>img,.fh.is-v2.hv-trip .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic>video{object-position:50% 45%;scale:1;}
 .fh.is-v2.hv-trip .hv-mcard.is-soon{cursor:default;}
 .fh.is-v2.hv-trip .hv-mcard.is-soon .hv-mcard-pic{opacity:.72;}
 @media(hover:hover){.fh.is-v2.hv-trip .hv-mcard.is-soon:hover{scale:1;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 12px 26px -14px rgba(0,10,16,.7);}}
@@ -2115,9 +2154,9 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-soon,.fh.is-v2 .hv-adult{position:absolute;z-index:2;top:8px;left:8px;padding:3px 7px;border-radius:99px;font-size:9.5px;font-style:normal;font-weight:800;letter-spacing:.04em;line-height:1.2;color:#14201A;background:#ffd38a;}
 .fh.is-v2 .hv-adult{left:auto;right:8px;color:#fff;background:#b3261e;}
 .fh.is-v2.hv-trip .hv-mcard.is-soon .hv-ph small{display:none;}
-.fh.is-v2.hv-trip .hv-mcard small{min-height:0;}
+.fh.is-v2.hv-trip .hv-menu-group .hv-mcard small{min-height:0;}
 @media(min-width:720px){
-  .fh.is-v2.hv-trip .hv-menu-groups,.fh.is-v2.hv-trip .hv-menu-in>.hv-menu-head{max-width:min(880px,calc((100vh - 230px) * 2.05));margin-inline:auto;}
+  .fh.is-v2.hv-trip .hv-menu-groups,.fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{max-width:min(880px,calc((100vh - 230px) * 2.05));margin-inline:auto;}
   .fh.is-v2.hv-trip .hv-menu-groups{gap:16px;}
   .fh.is-v2.hv-trip .hv-menu-group .hv-menu-grid{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;gap:12px;}
   .fh.is-v2.hv-trip .hv-menu-group .hv-mcard{aspect-ratio:4 / 3.3;}
@@ -2140,7 +2179,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip .hv-mcard[data-more=phone],.fh.is-v2 .hv-tile[data-more=phone] .hv-tile-pic{border-radius:18px;}
 /* camcorder: its corners bracketed, its name in the date stamp's amber type */
 .fh.is-v2.hv-trip .hv-mcard[data-more=camcorder] .hv-mcard-pic::after{content:"";position:absolute;inset:7px;pointer-events:none;background:linear-gradient(#fff,#fff) 0 0/10px 1.5px,linear-gradient(#fff,#fff) 0 0/1.5px 10px,linear-gradient(#fff,#fff) 100% 0/10px 1.5px,linear-gradient(#fff,#fff) 100% 0/1.5px 10px,linear-gradient(#fff,#fff) 0 100%/10px 1.5px,linear-gradient(#fff,#fff) 0 100%/1.5px 10px,linear-gradient(#fff,#fff) 100% 100%/10px 1.5px,linear-gradient(#fff,#fff) 100% 100%/1.5px 10px;background-repeat:no-repeat;opacity:.8;}
-.fh.is-v2 [data-more=camcorder] b,.fh.is-v2.hv-trip .hv-mcard[data-more=camcorder] b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:#ffcf6b;}
+.fh.is-v2 [data-more=camcorder]>b,.fh.is-v2.hv-trip .hv-mcard[data-more=camcorder] .hv-mcard-txt>b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:#ffcf6b;}
 /* house camera: the camera's number; a grey-green night tint */
 .fh.is-v2 .hv-mk-house{background:rgba(20,32,26,.6);color:#d9f2dc;}
 .fh.is-v2 [data-more=house] .hv-mcard-pic>video,.fh.is-v2 [data-more=house] .hv-mcard-pic>img,.fh.is-v2 [data-more=house] .hv-tile-pic>video,.fh.is-v2 [data-more=house] .hv-tile-pic>img{filter:grayscale(.7) sepia(.25) hue-rotate(60deg) brightness(.95);}
@@ -2152,20 +2191,25 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-mk-vhs{background:none;padding:0;font-size:10px;color:#e8f0ff;text-shadow:1px 0 rgba(255,40,80,.7),-1px 0 rgba(40,220,255,.7);}
 .fh.is-v2 .hv-mk-vhs span{opacity:.8;}
 @media(max-width:600px){.fh.is-v2 .hv-mk-vhs span{display:none;}}
-.fh.is-v2 [data-more=vhs] b{text-shadow:1.5px 0 rgba(255,40,80,.55),-1.5px 0 rgba(40,220,255,.55);}
+.fh.is-v2 [data-more=vhs] .hv-mcard-txt>b,.fh.is-v2 [data-more=vhs]>b{text-shadow:1.5px 0 rgba(255,40,80,.55),-1.5px 0 rgba(40,220,255,.55);}
 /* POV: a headlamp's pool of light in the dark, and the scary meter (three of five) */
-.fh.is-v2 .hv-mk-lamp{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(42% 36% at 50% 40%,rgba(255,236,190,.2),rgba(255,236,190,.05) 60%,rgba(0,0,0,.35) 100%);}
-.fh.is-v2 .hv-mk-meter{gap:2px;padding:4px 6px;align-items:flex-end;}
-.fh.is-v2 .hv-mk-meter b{width:4px;border-radius:1px;background:rgba(255,255,255,.3);}
+.fh.is-v2 .hv-mk-lamp{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(34% 30% at 50% 42%,rgba(255,240,205,.42),rgba(255,236,190,.16) 55%,rgba(255,236,190,0) 80%),radial-gradient(120% 90% at 50% 42%,rgba(0,0,0,0) 40%,rgba(0,0,0,.55) 100%);}
+.fh.is-v2 .hv-mk-meter{gap:3px;padding:5px 7px;align-items:flex-end;}
+.fh.is-v2 .hv-mk-meter b{width:5px;border-radius:1px;background:rgba(255,255,255,.3);}
 .fh.is-v2 .hv-mk-meter b:nth-child(1){height:4px;background:#8fd16a;}
 .fh.is-v2 .hv-mk-meter b:nth-child(2){height:6px;background:#e8c547;}
 .fh.is-v2 .hv-mk-meter b:nth-child(3){height:8px;background:#f08a3c;}
 .fh.is-v2 .hv-mk-meter b:nth-child(4){height:10px;}
 .fh.is-v2 .hv-mk-meter b:nth-child(5){height:12px;}
+.fh.is-v2 .hv-mk-meter b:nth-child(1){height:5px;}.fh.is-v2 .hv-mk-meter b:nth-child(2){height:8px;}.fh.is-v2 .hv-mk-meter b:nth-child(3){height:11px;}
+.fh.is-v2 .hv-mk-meter b:nth-child(4){height:14px;}.fh.is-v2 .hv-mk-meter b:nth-child(5){height:17px;}
 /* exorcism: candle-warm, a thin gold rule, a serif name */
-.fh.is-v2 .hv-mk-candle{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(70% 60% at 50% 100%,rgba(255,150,60,.26),rgba(255,150,60,0) 70%);}
-.fh.is-v2 [data-more=exorcism] b{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:.01em;}
-.fh.is-v2 [data-more=exorcism] b::before{content:"";display:block;width:24px;height:1px;margin-bottom:5px;background:#d9b46a;}
+.fh.is-v2 .hv-mk-candle{position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(38% 34% at 50% 40%,rgba(255,170,80,.4),rgba(255,140,50,.12) 55%,rgba(255,140,50,0) 80%),linear-gradient(to top,rgba(60,24,6,.45),rgba(60,24,6,0) 60%);}
+/* (one plain candle — no faith's own object: a flame on a short wax stick, still) */
+.fh.is-v2 .hv-mk-flame{position:absolute;z-index:1;left:50%;top:40%;width:9px;height:15px;translate:-50% -50%;border-radius:50% 50% 50% 50% / 62% 62% 38% 38%;pointer-events:none;background:radial-gradient(circle at 50% 70%,#fff6d6,#ffc865 45%,#ff8a2a 100%);box-shadow:0 0 14px 4px rgba(255,160,60,.45);}
+.fh.is-v2 .hv-mk-flame b{position:absolute;left:50%;top:calc(100% + 3px);width:12px;height:24px;translate:-50% 0;border-radius:2px;background:linear-gradient(90deg,#d8cbb0,#f2e8d2 50%,#cdbfa3);}
+.fh.is-v2 [data-more=exorcism] .hv-mcard-txt>b,.fh.is-v2 [data-more=exorcism]>b{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:.01em;}
+.fh.is-v2 [data-more=exorcism] .hv-mcard-txt>b::before,.fh.is-v2 [data-more=exorcism]>b::before{content:"";display:block;width:24px;height:1px;margin-bottom:5px;background:#d9b46a;}
 `;
 
 /** v2's sheet, drawn inside the house (only when v2 is handed in) — and the two things v2 does to the page around it:
