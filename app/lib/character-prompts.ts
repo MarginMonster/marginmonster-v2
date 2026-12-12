@@ -27,8 +27,10 @@ export type CharKind = "person" | "cartoon" | "monster";
 
 export const charKindOf = (v: unknown): CharKind => (v === "cartoon" || v === "monster" ? v : "person");
 
-/** The longest description a maker can give. */
-export const CHAR_DESC_MAX = 400;
+/** The longest description a maker can give. (400 until 2026-12-12 — the owner's own text was cut mid-word twice; the
+ *  longest preview prompt at 600 is about 2,600 characters, well inside Seedream's 4,000 — story-picture.ts →
+ *  SEEDREAM_PROMPT_MAX — with the one more go's fix line on top.) */
+export const CHAR_DESC_MAX = 600;
 
 /* ALWAYS HEAD TO TOE (the owner, 2026-12-12: two of three previews were cropped at the knees or the waist though the
  * words said "full body, head to shoes"). A registered character stands FULL HEIGHT in the film halls and is cast

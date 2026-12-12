@@ -31,7 +31,7 @@ import { VoicePicker, type MyVoiceT } from "./VoicePicker";
 
 /** One look drawn today — this sitting's, or (from the server) earlier today's: tap it to bring it back. */
 type Look = { file: string; refFile: string; kind: CharKind; desc: string; from?: string };
-type Info = { hasPlan: boolean; canCreate: boolean; costs: { person: number; character: number }; left: number; perDay: number; myVoices: MyVoiceT[]; canMakeVoice: boolean; looks?: Look[]; error?: string };
+type Info = { hasPlan: boolean; canCreate: boolean; costs: { person: number; character: number }; left: number; perDay: number; myVoices: MyVoiceT[]; canMakeVoice: boolean; looks?: Look[]; /** the app's owner: no daily cap */ unlimited?: boolean; error?: string };
 /** `from`: the look a preview was EDITED from ("Edit description") — "Try another" then edits that same look again. */
 type PreviewReply = { preview?: { file: string; refFile: string; kind: CharKind; left: number; from?: string }; error?: string };
 type RegisterReply = { registered?: { name: string; kind: CharKind }; error?: string };
@@ -243,7 +243,11 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   };
 
   const drawError = !drawing && drawer.data?.error ? <p className="cf-err" role="alert">{String(drawer.data.error)}</p> : null;
-  const leftNote = left == null ? null
+  // (the app's owner has no daily cap — the dialog says so rather than counting down)
+  const unlimited = !!d?.unlimited;
+  const outOfLooks = !unlimited && left === 0;
+  const leftNote = unlimited ? t("Unlimited looks (admin)")
+    : left == null ? null
     : left > 0 ? t(left === 1 ? "{n} free look left today" : "{n} free looks left today", { n: left })
     : t("No free looks left today — register one you like, or come back tomorrow.");
 
@@ -341,7 +345,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                 {drawError}
                 {d && !d.hasPlan && <p className="cf-gate">{t("Pick a plan first — creating a character runs on tokens.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
                 {d && d.hasPlan && !d.canCreate && <p className="cf-gate">{t("Custom characters need a plan with video — Studio and up.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
-                <button type="button" className="wb-btn cf-go" disabled={drawing || (editing ? desc.trim().length < 3 : !file && desc.trim().length < 8) || !canCreate || left === 0} onClick={() => (editing ? askPreview(editing.refFile, editing.file) : askPreview())}>
+                <button type="button" className="wb-btn cf-go" disabled={drawing || (editing ? desc.trim().length < 3 : !file && desc.trim().length < 8) || !canCreate || outOfLooks} onClick={() => (editing ? askPreview(editing.refFile, editing.file) : askPreview())}>
                   {drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing them — about a minute…")}</> : <><Ico n="eye" size={16} /> {t("Show me first — free")}</>}
                 </button>
                 <p className="cf-note">
@@ -370,7 +374,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                       {looksRow}
                       <div className="cf-prevacts">
                         {/* (a look that was itself an edit is tried again AS that edit — the same face, another take) */}
-                        <button type="button" disabled={drawing || left === 0} onClick={() => askPreview(preview.refFile, preview.from)}>{drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing another…")}</> : <><Ico n="refresh" size={13} /> {t("Try another")}</>}</button>
+                        <button type="button" disabled={drawing || outOfLooks} onClick={() => askPreview(preview.refFile, preview.from)}>{drawing ? <><span className="cf-spin sm" aria-hidden="true" /> {t("Drawing another…")}</> : <><Ico n="refresh" size={13} /> {t("Try another")}</>}</button>
                         <button type="button" disabled={drawing} onClick={() => { setEditing({ file: preview.file, refFile: preview.refFile }); setPreview(null); }}><Ico n="pencil" size={13} /> {t("Change this one")}</button>
                         <button type="button" disabled={drawing} onClick={startNew}><Ico n="sparkle" size={13} /> {t("Start a new one")}</button>
                       </div>

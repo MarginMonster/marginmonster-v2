@@ -253,7 +253,7 @@ test("a character is charged only after its maker has seen it — and for what t
   // STEP ONE never touches the wallet, is screened, and is counted BEFORE anything is awaited — a burst
   // of parallel requests used to all pass the check and then all draw.
   assert.ok(!preview.includes("spendTokens") && !preview.includes("enqueueJob"), "a preview never touches the wallet or the queue");
-  const take = preview.indexOf("pv.reservePreview(shop.id)");
+  const take = preview.indexOf("pv.reservePreview(shop.id, isAdminEmail(id.account.email))");
   assert.ok(take > 0, "a free preview is taken from the day's allowance");
   assert.ok(take < preview.indexOf("screenCreatePrompt") && take < preview.indexOf("makeCharacterPreview"), "…before the screen and the draw are awaited");
   assert.ok(preview.includes("screenCreatePrompt(desc)"), "what the maker typed is screened before it is drawn");

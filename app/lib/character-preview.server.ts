@@ -44,7 +44,7 @@ import { brandStill } from "./commercial-ad-pipeline.server";
 import { repRun } from "./image-generation.server";
 import { isServableUploadName, shopSlug, uploadFileName, type UploadExt } from "./upload-names";
 import { characterEditPrompt, characterPreviewPrompt, type CharBrief, type CharKind } from "./character-prompts";
-import { CHARACTER_BRIEF_SCHEMA, STRONG_LADDER, characterBriefAsk, characterCheckAsk, characterEditCheckAsk, characterEditFix, characterFaults, characterFix, editFaults, keepSecond, keepSecondEdit, previewLadder, readCharacterBrief, readCharacterCheck, readCharacterEditCheck, type CharCheck, type EditCheck } from "./character-look";
+import { CHARACTER_BRIEF_SCHEMA, STRONG_LADDER, characterBriefAsk, characterCheckAsk, characterEditCheckAsk, characterEditFix, characterFaults, characterFix, editFaults, keepSecond, lookAllowed, keepSecondEdit, previewLadder, readCharacterBrief, readCharacterCheck, readCharacterEditCheck, type CharCheck, type EditCheck } from "./character-look";
 import { storyPictureInput } from "./story-picture";
 
 /** Free previews a shop may make in any 24 hours. */
@@ -125,7 +125,7 @@ export const previewsLeft = (shopId: string): number => Math.max(0, PREVIEWS_PER
  *  burst of requests cannot all pass the check and then all draw. Returns a function that gives it back
  *  (nothing was drawn after all), or null when the day's allowance is used up. Also the moment old,
  *  never-registered previews are cleared away. */
-export function reservePreview(shopId: string): (() => void) | null {
+export function reservePreview(shopId: string, unlimited = false): (() => void) | null {
   const l = readLedger(shopId);
   const old = Date.now() - KEEP_UNREGISTERED_MS;
   for (const [file, r] of Object.entries(l.made)) {
@@ -134,7 +134,9 @@ export function reservePreview(shopId: string): (() => void) | null {
     if (r.refFile && !Object.entries(l.made).some(([f, x]) => f !== file && x.refFile === r.refFile && x.at >= old)) removeUpload(r.refFile);
     delete l.made[file];
   }
-  if (l.at.length >= PREVIEWS_PER_DAY) { writeLedger(shopId, l); return null; }
+  // (the app's OWNER — admin.server.ts → isAdminEmail — has no daily cap: he iterates on the stock characters. His looks
+  //  are still written down, so the day's count stays true; members keep the cap exactly as it is.)
+  if (!lookAllowed(l.at.length, PREVIEWS_PER_DAY, unlimited)) { writeLedger(shopId, l); return null; }
   const stamp = Date.now() + Math.random(); // unique, so giving it back removes exactly this one
   l.at.push(stamp);
   writeLedger(shopId, l);

@@ -61,3 +61,43 @@ test("the small things: the frame fits the picture, the cat steps aside, a creat
   assert.ok(cf.includes("kind === \"monster\" ? t(\"e.g. The Pale Lady, Old Crawley\")"));
   assert.ok(cf.includes("t(\"Drawing them — about a minute…\")") && !cf.includes("half a minute"));
 });
+
+test("THE OWNER HAS NO DAILY CAP on looks; members keep it exactly as it is (2026-12-12)", async () => {
+  const { lookAllowed } = await import("../app/lib/character-look.ts");
+  // a member: 8 a day, the 9th refused
+  assert.equal(lookAllowed(7, 8, false), true);
+  assert.equal(lookAllowed(8, 8, false), false);
+  assert.equal(lookAllowed(20, 8, false), false);
+  // the owner: always
+  assert.equal(lookAllowed(8, 8, true), true);
+  assert.equal(lookAllowed(40, 8, true), true);
+  // wired through the same admin gate the admin-only features use; the cap itself unchanged
+  const pv = read("app", "lib", "character-preview.server.ts");
+  assert.ok(pv.includes("export const PREVIEWS_PER_DAY = 8;"));
+  assert.ok(pv.includes("export function reservePreview(shopId: string, unlimited = false)"), "a member (no flag) is capped");
+  assert.ok(pv.includes("if (!lookAllowed(l.at.length, PREVIEWS_PER_DAY, unlimited)) { writeLedger(shopId, l); return null; }"));
+  const api = read("app", "routes", "api.character.tsx");
+  assert.ok(api.includes('import { isAdminEmail } from "../lib/admin.server";'));
+  assert.ok(api.includes("const giveBack = pv.reservePreview(shop.id, isAdminEmail(id.account.email));"));
+  assert.ok(api.includes("unlimited: isAdminEmail(account.email),"));
+  // the dialog: the owner reads "Unlimited looks (admin)" and is never stopped; a member still counts down and stops at 0
+  assert.ok(cf.includes("const outOfLooks = !unlimited && left === 0;"));
+  assert.ok(cf.includes('const leftNote = unlimited ? t("Unlimited looks (admin)")'));
+  assert.ok(!cf.includes("left === 0}"), "every stop goes through outOfLooks");
+  assert.ok(cf.includes('t(left === 1 ? "{n} free look left today" : "{n} free looks left today", { n: left })'), "members' count unchanged");
+});
+
+test("a description can be 600 long — the longest preview prompt stays inside Seedream's cap", async () => {
+  const { CHAR_DESC_MAX, characterPreviewPrompt, characterEditPrompt } = await import("../app/lib/character-prompts.ts");
+  const { SEEDREAM_PROMPT_MAX } = await import("../app/lib/story-picture.ts");
+  assert.equal(CHAR_DESC_MAX, 600);
+  const d = "a very tall pale woman with long black hair, sunken eyes and a mouth far too wide ".repeat(10).slice(0, CHAR_DESC_MAX);
+  const brief = { picture: "a tall pale woman ".repeat(25), attributes: [] };
+  for (const k of ["person", "cartoon", "monster"] as const) for (const r of [false, true]) {
+    const p = characterPreviewPrompt(k, d, r, brief);
+    assert.ok(p.includes(d.trim().slice(0, 590)), `${k}: the words are not cut`);
+    assert.ok(p.length + 600 < SEEDREAM_PROMPT_MAX, `${k}: ${p.length} (+ the one more go's fix line)`);
+  }
+  assert.ok(characterEditPrompt("monster", d, d).length < SEEDREAM_PROMPT_MAX);
+  assert.match(cf, /<textarea id="cf-desc" className="wb-in cf-desc" rows=\{3\} maxLength=\{CHAR_DESC_MAX\}/);
+});

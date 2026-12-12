@@ -36,6 +36,7 @@ import { TOKEN_COST } from "../lib/plan-config";
 import { uprightPhoto } from "../lib/upright-photo.server";
 import { CHAR_DESC_MAX, charKindOf, wordsReplaced } from "../lib/character-prompts";
 import { DEFAULT_CHARACTER_VOICE, isCharacterVoice } from "../lib/character-voices";
+import { isAdminEmail } from "../lib/admin.server";
 import { cleanMotion, markWithMotion } from "../lib/character-motion";
 
 /** How many characters a shop may keep. A failed one made nothing usable and does not count. */
@@ -59,6 +60,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     perDay: pv.PREVIEWS_PER_DAY,
     myVoices: await shopVoiceClones(shop.id),
     canMakeVoice: canCloneVoice(account, shop),
+    // the app's OWNER: no daily cap on looks (reservePreview); the dialog says so instead of counting
+    unlimited: isAdminEmail(account.email),
     // TODAY'S LOOKS — the row the dialog lets a maker tap one back from
     looks: pv.todaysLooks(shop.id).map(({ file, refFile, kind, desc }) => ({ file, refFile, kind, desc })),
   }, noStore);
@@ -113,7 +116,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
     // Take one of today's previews NOW — before the screen and the half-minute draw are awaited — so
     // parallel requests cannot all pass the check. Given back on every path that draws nothing.
-    const giveBack = pv.reservePreview(shop.id);
+    const giveBack = pv.reservePreview(shop.id, isAdminEmail(id.account.email));
     if (!giveBack) {
       return json({ error: tr(lang, "That's {n} previews today — register one you like, or come back tomorrow for more.", { n: pv.PREVIEWS_PER_DAY }) });
     }

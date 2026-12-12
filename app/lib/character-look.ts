@@ -103,6 +103,10 @@ export function readCharacterBrief(raw: string | null | undefined, kind: CharKin
   return { picture, attributes };
 }
 
+/** May one more free look be taken today? A member: while fewer than the day's allowance are taken. The app's OWNER
+ *  (admin.server.ts → isAdminEmail): always — he iterates on the stock characters (2026-12-12). */
+export const lookAllowed = (takenToday: number, perDay: number, unlimited: boolean): boolean => unlimited || takenToday < perDay;
+
 /* ---- AFTER: THE READER ---- */
 
 /** The reader's question. The FIRST image is the picture. `attributes`: the writer's list, when there is one —

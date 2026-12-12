@@ -168,10 +168,10 @@ test("the server: two looks that fail open, ONE more go at most, an edit drawn F
   // and the route still takes ONE of the day's looks per request, edit or not
   const route = fs.readFileSync(path.join(root, "app", "routes", "api.character.tsx"), "utf8").replace(/\r\n/g, "\n");
   const preview = route.slice(route.indexOf('if (intent === "preview")'), route.indexOf('if (intent === "adopt")'));
-  assert.equal(preview.split("pv.reservePreview(shop.id)").length - 1, 1);
+  assert.equal(preview.split("pv.reservePreview(shop.id, isAdminEmail(id.account.email))").length - 1, 1);
   assert.match(preview, /const editRec = editOf \? pv\.previewRecord\(shop\.id, editOf\) : null;/, "only one of this shop's own previews is edited");
   assert.match(preview, /editRec && editRec\.kind === kind/, "…of the kind being drawn");
-  assert.ok(preview.indexOf("const editOf") < preview.indexOf("pv.reservePreview(shop.id)"), "the edit is settled before the look is taken");
+  assert.ok(preview.indexOf("const editOf") < preview.indexOf("pv.reservePreview(shop.id, isAdminEmail(id.account.email))"), "the edit is settled before the look is taken");
 });
 
 test("ALWAYS HEAD TO TOE: a figure the reader finds cut off is one more thing MISSED — the one more go that already exists shows them whole", () => {
