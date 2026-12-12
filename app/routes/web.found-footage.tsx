@@ -208,7 +208,7 @@ function Switch({ on, onChange, label, sub }: { on: boolean; onChange: (v: boole
 type T = (source: string, params?: Record<string, string | number>) => string;
 
 /** The cameras, in the order the owner named them (2026-11-25: "House cam, Body cam, phone or cam recording"). */
-const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "bare"];
+const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "vhs", "bare"];
 const CAMERAS = CAM_ORDER.map((k) => CAMERA_LOOKS.find((c) => c.key === k)).filter((c): c is (typeof CAMERA_LOOKS)[number] => !!c);
 const camLook = (k: CameraLook) => CAMERA_LOOKS.find((c) => c.key === k) || CAMERA_LOOKS[0];
 
@@ -342,6 +342,7 @@ function Viewfinder({ camera, tall, clock, seconds, cam, osd, children }: { came
           <b className="br ff-vf-date">{stamp.date}<br />{stamp.time}</b>
         </>}
         {camera === "phone" && <><b className="tc ff-vf-timer">{hms(s)}</b><i className="ff-vf-stop" /></>}
+        {camera === "vhs" && <><i className="ff-vf-track" /><b className="tl">PLAY</b><b className="bl">SP {hms(s)}</b></>}
       </span>
       {osd ? <span className="ff-vf-osd" aria-hidden="true">{osd}</span> : null}
       {children}
@@ -1241,6 +1242,12 @@ const FF_STYLE = `
 .ff-vf.is-bodycam{padding-top:13%;}
 .ff-vf.is-camcorder{padding-top:10%;padding-bottom:14%;}
 .ff-vf.is-bare{padding:4%;}
+/* (a tape: 4:3 in the middle of the frame, black either side; one tracking line across it) */
+.ff-vf.is-vhs{padding:8% 16% 11%;}
+.is-vhs .ff-vf-screen{background:#000;}
+.is-vhs .ff-vf-pic{inset:0 12.5% !important;background:radial-gradient(90% 80% at 48% 52%,#4A3A33 0%,#1F1715 60%,#0B0807 100%);filter:saturate(1.25) contrast(1.1);}
+.ff-vf-track{position:absolute;left:12.5%;right:12.5%;top:58%;height:5px;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.28),rgba(255,255,255,0));pointer-events:none;}
+.is-vhs .ff-vf-hud .tl,.is-vhs .ff-vf-hud .bl{left:15.5%;}
 .ff-vf-screen{position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none;}
 .ff-vf-screen i{position:absolute;inset:0;display:block;}
 .is-house .ff-vf-pic{background:radial-gradient(70% 55% at 56% 62%,rgba(222,228,224,.3),rgba(222,228,224,0) 70%),radial-gradient(120% 100% at 50% 50%,#4A4F4C 0%,#262A28 50%,#0D0F0E 100%);}

@@ -82,7 +82,7 @@ test("ONE SCREEN: what was caught — one box first, the cards its starters — 
   // every scare as a card ON ITS SHELF (the body cam has its own: a scare, and a police drama), every camera as a card —
   // in the order the owner named them (2026-11-25: "House cam, Body cam, phone or cam recording")
   assert.ok(ui.includes("{shelfScares(sh.family).map((s) => {") && ui.includes("{CAMERAS.map((c) => {"));
-  assert.ok(ui.includes('const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "bare"];'));
+  assert.ok(ui.includes('const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "vhs", "bare"];'));
   assert.ok(ui.includes('{s.genre === "drama" ? t("Drama") : t("Horror")}'));
   // settings only where they apply: the house's for the house camera, the shape for the two that can shoot either
   assert.ok(ui.includes("const settings = house || shapeChoosable(pick.camera);") && ui.includes("{settings && ("));

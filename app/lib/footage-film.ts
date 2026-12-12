@@ -244,6 +244,7 @@ export function footageFilmEta(o: Pick<FootageOutline, "camera" | "moments">): [
 const CAMERA_WORDS: Record<CameraLook, string> = {
   phone: "a phone held in somebody's hand (a tall, vertical picture)",
   camcorder: "a small home camcorder held in somebody's hand",
+  vhs: "an old VHS camcorder held in somebody's hand — the tape it recorded, found years later",
   bare: "a camera held in somebody's hand",
   bodycam: "a body camera worn on the chest of somebody on duty, a flashlight beside it",
   house: "the security cameras fixed high in the corners of ONE house's rooms: nobody holds them, they never move, and every moment is at night",

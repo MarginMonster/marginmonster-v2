@@ -495,7 +495,7 @@ test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm tw
   assert.ok(withCams.includes('<header class="hv-more-head"><h2>More in Horror</h2><p>Formats you can only make here.</p></header>'));
   assert.ok(withCams.includes('<h3 class="hv-more-gname">Found footage</h3>') && withCams.includes('<h3 class="hv-more-gname">Only here</h3>'));
   assert.ok(withCams.includes('<a data-more="phone" class="hv-tile" href="/web/found-footage?camera=phone">') && withCams.includes('href="/web/found-footage?camera=camcorder"') && withCams.includes('href="/web/found-footage?camera=house"'));
-  assert.equal(count(withCams, 'class="hv-tile is-soon"'), 4);
+  assert.equal(count(withCams, 'class="hv-tile is-soon"'), 3, "doorbell, POV, exorcism wait (VHS is built)");
   assert.ok(v2css.includes(".fh.is-v2 .hv-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;"));
   // A CATEGORY TAKEN: back to Make a film, its idea in the box, its telling picked, the box scrolled to and lightly marked
   // (the studio's own ping); the cameras keep their own page
@@ -735,8 +735,11 @@ test("THE DARK ROOM IS THE MENU: the room's still exactly where the ride left it
   assert.ok(op.includes('<div data-more="exorcism" class="hv-mcard is-soon" aria-disabled="true" style="--k:6"><span class="hv-mcard-pic"><span class="hv-ph"><small>Preview coming</small></span><i class="hv-mk-candle" aria-hidden="true"></i><i class="hv-mk-flame" aria-hidden="true"><b></b></i></span><i class="hv-soon">Coming soon</i><span class="hv-mcard-txt"><b>Exorcism</b><small>A cinematic rite. 18+</small></span></div>'));
   assert.ok(op.includes('<section class="hv-menu-group" data-group="footage"><h3 class="hv-menu-gname">Found footage</h3>') && op.includes('<section class="hv-menu-group" data-group="only"><h3 class="hv-menu-gname">Only here</h3>'));
   assert.equal(v2Mod.moreHref(moreLib.MORE_HORROR.tiles[0], []), null);
+  // PHASE B — CREEPY VHS IS BUILT: an operator's card opens the maker at the tape, its picture a real take in the tape's
+  // look (no marks of the card's own over the clip's burned-in ones)
+  assert.ok(op.includes('<a data-more="vhs" class="hv-mcard" href="/web/found-footage?camera=vhs" style="--k:4">') && !op.includes("hv-mk-vhs"));
   // EACH CARD SLIGHTLY ITS OWN ("slightly themed towards what it's about"): one or two still marks, top-right, same card
-  for (const m of ['<i class="hv-mk hv-mk-phone" aria-hidden="true"><b></b>0:14</i>', '<i class="hv-mk hv-mk-house" aria-hidden="true">CAM 02</i>', '<i class="hv-mk hv-mk-door" aria-hidden="true">Motion at front door</i>', '<i class="hv-mk hv-mk-vhs" aria-hidden="true">PLAY ▶ <span>0:03:17</span></i>', '<i class="hv-mk hv-mk-meter" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>']) assert.ok(op.includes(m), m);
+  for (const m of ['<i class="hv-mk hv-mk-phone" aria-hidden="true"><b></b>0:14</i>', '<i class="hv-mk hv-mk-house" aria-hidden="true">CAM 02</i>', '<i class="hv-mk hv-mk-door" aria-hidden="true">Motion at front door</i>', '<i class="hv-mk hv-mk-meter" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>']) assert.ok(op.includes(m), m);
   const themed = v2css.slice(v2css.indexOf(".fh.is-v2 .hv-mk{position:absolute;"), v2css.indexOf("margin-bottom:5px;background:#d9b46a;}"));
   assert.ok(themed.length > 100 && !/@keyframes|animation|transition/.test(themed), "no motion of its own");
   assert.ok(!/\b(cross|crescent|star of|om|dharma)\b/i.test(themed), "no faith's symbol on the card");

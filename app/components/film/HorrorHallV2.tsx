@@ -311,7 +311,8 @@ function MoreMark({ x, t }: { x: MoreTile; t: T }) {
     case "phone": return <i className="hv-mk hv-mk-phone" aria-hidden="true"><b />0:14</i>;
     case "house": return <i className="hv-mk hv-mk-house" aria-hidden="true">CAM 02</i>;
     case "doorbell": return <><i className="hv-mk-lens" aria-hidden="true" /><i className="hv-mk hv-mk-door" aria-hidden="true">{t("Motion at front door")}</i></>;
-    case "vhs": return <><i className="hv-mk-track" aria-hidden="true" /><i className="hv-mk hv-mk-vhs" aria-hidden="true">PLAY ▶ <span>0:03:17</span></i></>;
+    // (a card with the tape's own clip has its own PLAY and band burned in)
+    case "vhs": return x.clip ? null : <><i className="hv-mk-track" aria-hidden="true" /><i className="hv-mk hv-mk-vhs" aria-hidden="true">PLAY ▶ <span>0:03:17</span></i></>;
     case "pov": return <><i className="hv-mk-lamp" aria-hidden="true" /><i className="hv-mk hv-mk-meter" aria-hidden="true"><b /><b /><b /><b /><b /></i></>;
     case "exorcism": return <><i className="hv-mk-candle" aria-hidden="true" /><i className="hv-mk-flame" aria-hidden="true"><b /></i></>;
     default: return null;
