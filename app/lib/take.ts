@@ -323,7 +323,8 @@ export function takeOpensPrompt(t: Pick<Take, "opens" | "genre">, aspect: "9:16"
 
 /** What the one filming is holding, as the direction says it — the same story the overlay tells. */
 const HELD: Record<CameraLook, string> = {
-  phone: "Shot on a phone at night, held in one hand, the phone's own small light on",
+  // (the owner, 2026-12-12: "the phone recording should be light from the phone camera not a flashlight")
+  phone: "Shot on a phone at night, held in one hand, lit by the phone camera's own light: flat, even and white, straight from the lens — what is near is bright and a little washed out, what is far falls away into black; there is no beam, no spot and no circle of light, and nobody holds a flashlight",
   camcorder: "Shot on a small home camcorder at night, held in one hand, its little lamp on",
   // (a VHS tape is a camcorder's: the tape's own look is put on afterwards, camera-dress.ts)
   vhs: "Shot on an old VHS camcorder at night, held in one hand, its little lamp on",

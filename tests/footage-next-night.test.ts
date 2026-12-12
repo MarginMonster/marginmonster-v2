@@ -316,8 +316,9 @@ test("review: the brief never shows the card it forbids, never hands a stand-in 
   assert.ok(!outside.includes("NIGHT 1 ·") && !outside.includes("DAY 2 ·"), "outside the quoted footage, no example sends it back");
   const hb = footageOutlineBrief("", "house", 3, undefined, { ...SERIES, last: { ...SERIES.last, camera: "house" } });
   assert.ok(hb.includes('later moments later ("NIGHT 4 · 2:14 AM", "NIGHT 6 · 3:07 AM")') && !hb.includes("DAY 5"));
-  // a first night's examples are as they were
-  assert.ok(footageOutlineBrief("TEST a dog raids the fridge at night", "phone", 3).includes('later moments later ("NIGHT 1 · 2:14 AM", "NIGHT 3 · 3:07 AM", "DAY 2 · 4:40 PM")'));
+  // a film that is not a next night has NO cards (2026-12-12): its moments are minutes apart on one night
+  const one = footageOutlineBrief("TEST a dog raids the fridge at night", "phone", 3);
+  assert.ok(one.includes('a few minutes after the one before ("2:14 AM", "2:17 AM", "2:26 AM")') && !one.includes("NIGHT 1"));
   // an empty box: the answer's language is the footage's (the rule says "the language THE IDEA is written in")
   assert.ok(b.includes("THE IDEA: not given — what happens on this night follows from the footage so far (below), and is written in the language the footage so far is written in."));
   // only the words the series HAS go in the quotes it is told to copy word for word

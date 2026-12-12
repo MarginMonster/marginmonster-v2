@@ -119,7 +119,7 @@ test("the direction: off the subject, the camera finds it, one wrong movement, t
     }
   }
   // what is being held is said the way the overlay will show it
-  assert.ok(takePrompt(TAKE_IDEAS[0], "phone").startsWith("Shot on a phone at night, held in one hand, the phone's own small light on. One continuous take"));
+  assert.ok(takePrompt(TAKE_IDEAS[0], "phone").startsWith("Shot on a phone at night, held in one hand, lit by the phone camera's own light: flat, even and white, straight from the lens — what is near is bright and a little washed out, what is far falls away into black; there is no beam, no spot and no circle of light, and nobody holds a flashlight. One continuous take"));
   assert.ok(takePrompt(TAKE_IDEAS[1], "camcorder").startsWith("Shot on a small home camcorder at night, held in one hand, its little lamp on. One continuous take"));
   assert.ok(takePrompt(TAKE_IDEAS[2], "bare").startsWith("Handheld, at night, one small light on. One continuous take"));
   // "she" is "her" where the sentence needs it; a thing is "its"
