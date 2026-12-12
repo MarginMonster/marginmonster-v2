@@ -65,7 +65,7 @@ import { markForFormat, markLine, moveLine, pictureText, scrubFranchise } from "
 import { castMarks } from "./story-picture";
 // ONE OUTFIT A PERSON, ONE FACE (2026-12-12 — story-wardrobe.ts): what each person wears is decided once for the whole story
 // and said in every picture they are in; their face is the portrait's, said in words; and no torch in a hand nobody wrote
-import { faceHeld, nightHands, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
+import { entryWorn, faceHeld, nightHands, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
 import { streamSeconds } from "./film-join.server";
 import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-series";
 import { episodeOwnName, type ShowMeta } from "./character-series";
@@ -295,13 +295,15 @@ export async function narratedSceneSeeds(o: {
   // portrait's suit seconds later, a black shirt in the hallway): read from EVERY scene of the story, whichever are drawn
   // here — so a scene drawn again alone is dressed as the rest were. The story's own words first; nightclothes for whoever
   // is in bed at night, until its words name the day; else the clothes of their portrait. STORY_WARDROBE=off: as before.
+  // (the story's own words: the ONE outfit the writer ends each "cast" entry with — WARDROBE_FIXED asked for it, and no told
+  //  picture was ever told it — then what a scene says of them)
   const wardrobeOn = process.env.STORY_WARDROBE !== "off";
   const nightAt = scenes.map((s) => storyNight({ words: s?.visual || "", said: s?.caption, idea, childSafe: tmpl.childSafe, cartoon: tmpl.cartoon }, nightSetting));
   const everybody = [...picked.map((c) => c.name), ...(o.treatment.cast || []).map((e) => entryName(e))].filter(Boolean);
   const wardrobes = new Map<string, Array<Worn | null>>();
   const wornIn = (name: string, i: number): Worn => {
     const key = name.trim().toLowerCase();
-    if (!wardrobes.has(key)) wardrobes.set(key, storyWardrobe({ name, others: everybody.filter((n) => !sameCharacter(n, name)), ownWorld: !!tmpl.ownWorld, scenes: scenes.map((s, k) => ({ words: `${s?.visual || ""} ${s?.caption || ""}`, in: presentIn(name, s?.visual || ""), night: nightAt[k] })) }));
+    if (!wardrobes.has(key)) wardrobes.set(key, storyWardrobe({ name, entry: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), name)) || "").look), others: everybody.filter((n) => !sameCharacter(n, name)), ownWorld: !!tmpl.ownWorld, scenes: scenes.map((s, k) => ({ words: `${s?.visual || ""} ${s?.caption || ""}`, in: presentIn(name, s?.visual || ""), night: nightAt[k] })) }));
     return wardrobes.get(key)![i] || { worn: "", from: "portrait" };
   };
   let next = 0;

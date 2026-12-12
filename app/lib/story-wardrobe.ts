@@ -11,7 +11,9 @@
  * wearsExactly). And nothing said in words that the FACE is the portrait's — its age, its hair, its beard.
  *
  * So, decided ONCE per film for each person and said as a fixed sentence in every picture they are in:
- *   1. the story's own words dress them ("MARA in her nurse's scrubs", "wearing a wedding dress") → that, in every scene;
+ *   1. the story's own words dress them — the writer's ONE outfit at the end of their "cast" entry ("…, wearing a white
+ *      shirt and grey trousers": natural-lines.ts → WARDROBE_FIXED, which a told picture never read), or a scene's own
+ *      ("MARA in her nurse's scrubs") → that, in every scene, word for word;
  *   2. else they are in bed or asleep at night → plain nightclothes, the same ones, until the story's words name the day;
  *   3. else → exactly the clothes of their portrait.
  * A story that says they CHANGE ("pulls on a raincoat", "now in a hospital gown") is dressed so from that scene on.
@@ -47,6 +49,7 @@ const PART_OF_IT = /^(?:pockets?|closet|rack|hooks?|hangers?|shop|store|bag|box|
 const NEGATED = /\b(?:not|no longer|never|without|out of|isn['’]t|wasn['’]t)\s*$/i;
 const word = (t: string): string => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 const endsClause = (t: string): boolean => /[,;:.!?—–)]$/.test(t);
+const tidy = (s: string | null | undefined): string => String(s || "").replace(/["“”]/g, "").replace(/\s+/g, " ").replace(/[\s.;,]+$/, "").trim();
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Reads "(a|his|…) (up to four describing words) GARMENT" off the front of `tokens`. */
@@ -103,6 +106,14 @@ export function wornSaid(words: string | null | undefined, name: string, others:
   return null;
 }
 
+/** THE WRITER'S ONE OUTFIT, off the end of a "cast" entry's look: "a warm man in his late thirties with a groomed beard,
+ *  wearing a white button-down shirt and grey trousers" → "a white button-down shirt and grey trousers". "" when the
+ *  entry says none. Carried word for word. */
+export function entryWorn(look: string | null | undefined): string {
+  const m = /\b(?:wearing|dressed in|wears)\s+([^.;]{3,200}?)\s*[.;]?\s*$/i.exec(String(look || "").replace(/\s+/g, " ").trim());
+  return m ? tidy(m[1]).slice(0, 140) : "";
+}
+
 /** In bed, by words that leave no doubt — and asleep or waking, which is a bed only at night. */
 const IN_BED = /\b(?:in (?:(?:his|her|their|the|a) )?(?:own )?bed|under the (?:covers|blankets?|duvet|sheets|quilt|bedclothes)|bedcovers|(?:on|against|into) (?:his|her|their|the) pillows?)\b/i;
 const ASLEEP = /\b(?:asleep|sleeping|sleeps|wakes?|woken|awakens?|awoken|jolts? awake|startles? awake)\b/i;
@@ -120,9 +131,10 @@ export const DAY_NAMED = /\b(?:morning|sunrise|daylight|sunlight|sunlit|sunny|no
 
 /** WHAT {name} WEARS IN EACH SCENE OF THE STORY — one entry a scene, null where they are not in it. `scenes`: every scene
  *  of the story in its order — its words (the picture's, then the narration's), whether {name} is in its picture, and
- *  whether it is at night. `others`: everybody else the story names. */
-export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: string; in: boolean; night?: boolean }>; others?: ReadonlyArray<string>; ownWorld?: boolean }): Array<Worn | null> {
-  const PORTRAIT: Worn = { worn: "", from: "portrait" };
+ *  whether it is at night. `others`: everybody else the story names. `entry`: the outfit their "cast" entry gives them
+ *  (entryWorn) — the story's own dress from its first scene. */
+export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: string; in: boolean; night?: boolean }>; others?: ReadonlyArray<string>; ownWorld?: boolean; entry?: string | null }): Array<Worn | null> {
+  const PORTRAIT: Worn = tidy(o.entry) ? { worn: tidy(o.entry).slice(0, 140), from: "story" } : { worn: "", from: "portrait" };
   const nightclothes: Worn = { worn: o.ownWorld ? NIGHTCLOTHES_OWN_WORLD : NIGHTCLOTHES, from: "night" };
   let base: Worn = PORTRAIT;
   let night: Worn | null = null; // on while it is their night
@@ -149,7 +161,6 @@ export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: 
   return out;
 }
 
-const tidy = (s: string | null | undefined): string => String(s || "").replace(/["“”]/g, "").replace(/\s+/g, " ").replace(/[\s.;,]+$/, "").trim();
 /** THE WARDROBE SENTENCE of one person in one scene's picture. `ref`: which reference image is their portrait (1-based). */
 export function wornLine(name: string, w: Worn | null | undefined, ref: number): string {
   const n = tidy(name);

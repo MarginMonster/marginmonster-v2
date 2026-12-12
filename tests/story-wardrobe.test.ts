@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DAY_NAMED, NIGHTCLOTHES, NIGHTCLOTHES_OWN_WORLD, NIGHT_HANDS, abedIn, faceHeld, nightHands, storyWardrobe, wornLine, wornSaid } from "../app/lib/story-wardrobe.ts";
+import { entryWorn, DAY_NAMED, NIGHTCLOTHES, NIGHTCLOTHES_OWN_WORLD, NIGHT_HANDS, abedIn, faceHeld, nightHands, storyWardrobe, wornLine, wornSaid } from "../app/lib/story-wardrobe.ts";
 import { storyCastPrompt, storyFix, fitStoryPrompt, NOTHING_WRITTEN } from "../app/lib/story-picture.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -95,6 +95,20 @@ test("the story's own dress is worn all along; a change holds from its scene on"
   assert.deepEqual(rain.map((w) => w?.from), ["portrait", "story", "story"]);
   assert.ok(rain[2]?.over);
   assert.equal(wornLine("OMAR", rain[2], 1), "OMAR wears a yellow raincoat over exactly the clothes of reference image 1 — the same garments in the same colours in every scene of this story, never a different top.");
+});
+
+test("the writer's ONE outfit, off the cast entry, is carried word for word", () => {
+  assert.equal(entryWorn("a warm Middle Eastern man in his late thirties with a groomed beard, wearing a white button-down shirt and grey trousers."), "a white button-down shirt and grey trousers");
+  assert.equal(entryWorn("a warm Middle Eastern man in his late thirties with a groomed beard"), "");
+  assert.equal(entryWorn(""), "");
+  const scenes = [sc("OMAR unlocks the shop."), sc("OMAR lies in bed, awake.", { night: true }), sc("In the morning OMAR opens the shutters.")];
+  const worn = storyWardrobe({ name: "OMAR", entry: "a white button-down shirt and grey trousers", scenes });
+  assert.deepEqual(worn.map((w) => w?.from), ["story", "night", "story"]);
+  assert.equal(worn[0]?.worn, "a white button-down shirt and grey trousers");
+  assert.equal(worn[2], worn[0], "the same outfit after the night");
+  assert.ok(wornLine("OMAR", worn[0], 1).startsWith("OMAR wears exactly this: a white button-down shirt and grey trousers — "));
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes("entry: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), name)) || \"\").look)"));
 });
 
 test("nightclothes last the night: the day the words name ends them", () => {
