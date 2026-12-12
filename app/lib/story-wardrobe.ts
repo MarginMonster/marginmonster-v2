@@ -1,0 +1,187 @@
+/* A TOLD STORY DRESSES EACH PERSON ONCE (2026-12-12).
+ *
+ * A told horror film made through the customer door — six scenes, one stock actor and a monster: he woke in bed in a dark
+ * T-shirt; seconds later, in the same bedroom, he wore his portrait's suit jacket and white shirt (and held a torch nobody
+ * had written); in the hallway a black button shirt; at the end the suit again. And in two of the six he was another man —
+ * older and heavier-bearded in one, clean-shaven in the last.
+ *
+ * Why: a scene's picture is drawn from the scene's own words and the person's portrait. The words never said what he wore,
+ * so each picture chose — the portrait's clothes ("the same … clothing", CAST_LOCK) or what the moment suggested (a bed: a
+ * T-shirt). Nothing held ONE outfit across the film, the way an acted film's wardrobe line does (acted-grammar.ts →
+ * wearsExactly). And nothing said in words that the FACE is the portrait's — its age, its hair, its beard.
+ *
+ * So, decided ONCE per film for each person and said as a fixed sentence in every picture they are in:
+ *   1. the story's own words dress them — the writer's ONE outfit at the end of their "cast" entry ("…, wearing a white
+ *      shirt and grey trousers": natural-lines.ts → WARDROBE_FIXED, which a told picture never read), or a scene's own
+ *      ("MARA in her nurse's scrubs") → that, in every scene, word for word;
+ *   2. else they are in bed or asleep at night → plain nightclothes, the same ones, until the story's words name the day;
+ *   3. else → exactly the clothes of their portrait.
+ * A story that says they CHANGE ("pulls on a raincoat", "now in a hospital gown") is dressed so from that scene on.
+ * Decided by rule, from the whole story, so a scene drawn alone (a re-roll) is dressed as the rest were.
+ *
+ * General by design: no story's words are known here — only garments, a bed, the night and the day.
+ * Pure: shared by the server (narrated-story.server.ts → narratedSceneSeeds) and tests/story-wardrobe.test.ts. */
+import { nameWords } from "./narrated-core.ts";
+
+/** What one person wears in one scene, and why. `over`: worn OVER the portrait's clothes (a coat, an apron). */
+export type Worn = { worn: string; from: "story" | "night" | "portrait"; over?: boolean };
+
+/** The nightclothes of a story set today, and of one whose world is its own (film-genres.ts → ownWorld). One fixed
+ *  description each: the same words in every scene are what keep the same garment. */
+export const NIGHTCLOTHES = "plain pyjamas — a grey long-sleeved cotton top and dark blue cotton trousers";
+export const NIGHTCLOTHES_OWN_WORLD = "a plain long off-white linen nightshirt";
+
+// (a whole outfit, or the one garment the words name)
+const FULL = String.raw`uniforms?|scrubs|pyjamas|pajamas|nightgowns?|nightdress(?:es)?|nightshirts?|dress(?:es)?|sundress(?:es)?|gowns?|suits?|tuxedos?|robes?|bathrobes?|armou?r|overalls|coveralls|dungarees|jumpsuits?|wetsuits?|spacesuits?|swimsuits?|costumes?|tracksuits?|kimonos?|saris?|cassocks?|tunics?|onesies?|fatigues|leotards?|shirts?|t-shirts?|tees?|blouses?|sweaters?|jumpers?|hoodies?|sweatshirts?|cardigans?|jerseys?|jeans|trousers|pants|slacks|skirts?|shorts|leggings|waistcoats?|vests?`;
+// (worn over whatever else they wear)
+const OVER = String.raw`coats?|overcoats?|raincoats?|trench ?coats?|jackets?|aprons?|cloaks?|capes?|parkas?|anoraks?|ponchos?|shawls?`;
+const GARMENT = new RegExp(`^(?:${FULL}|${OVER})$`, "i");
+const OVER_ONLY = new RegExp(`^(?:${OVER})$`, "i");
+const NIGHTWEAR = /^(?:pyjamas|pajamas|nightgowns?|nightdress(?:es)?|nightshirts?|bathrobes?|onesies?)$/i;
+/** How the words dress somebody: a state ("wearing", "in her …") or a CHANGE ("pulls on", "now in"). */
+const TRIGGER = /\b(now wearing|now dressed in|now in|has changed into|changed into|changes into|puts on|pulls on|slips into|slips on|wearing|wears|dressed in|clad in|still in|in)\s+/gi;
+const CHANGES = /^(?:now |has changed|changed|changes|puts|pulls|slips)/i;
+const DETERMINER = /^(?:a|an|his|her|their|its)$/i;
+/** A word that ends a garment's description before it began: "in a room WHERE a coat hangs" names no outfit. */
+const NOT_A_MODIFIER = /^(?:where|with|of|on|at|by|and|or|that|which|who|is|was|are|to|from|near|beside|behind|under|over|into|as|while|when|then|the|a|an|his|her|their|for|but|not|no)$/i;
+/** After the garment: it is only where something is ("his coat POCKET", "her dress SHOP"). */
+const PART_OF_IT = /^(?:pockets?|closet|rack|hooks?|hangers?|shop|store|bag|box|drawer|rehearsal|code|size|sense)$/i;
+const NEGATED = /\b(?:not|no longer|never|without|out of|isn['’]t|wasn['’]t)\s*$/i;
+const word = (t: string): string => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+const endsClause = (t: string): boolean => /[,;:.!?—–)]$/.test(t);
+const tidy = (s: string | null | undefined): string => String(s || "").replace(/["“”]/g, "").replace(/\s+/g, " ").replace(/[\s.;,]+$/, "").trim();
+const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Reads "(a|his|…) (up to four describing words) GARMENT" off the front of `tokens`. */
+function garmentAt(tokens: string[], needDeterminer: boolean): { words: string[]; last: string; next: number } | null {
+  let k = 0;
+  const out: string[] = [];
+  if (tokens[k] && DETERMINER.test(tokens[k])) out.push(tokens[k++]);
+  else if (needDeterminer) return null;
+  for (let mods = 0; k < tokens.length && mods <= 4; k++, mods++) {
+    const w = word(tokens[k]);
+    if (!w) return null;
+    if (GARMENT.test(w)) {
+      if (!endsClause(tokens[k]) && tokens[k + 1] && PART_OF_IT.test(word(tokens[k + 1]))) return null;
+      return { words: [...out, w], last: w, next: endsClause(tokens[k]) ? -1 : k + 1 };
+    }
+    if (NOT_A_MODIFIER.test(w) || endsClause(tokens[k]) || !/^[\p{L}\p{N}'’-]+$/u.test(w)) return null;
+    out.push(w);
+  }
+  return null;
+}
+
+/** WHAT THESE WORDS SAY {name} WEARS — null when they say nothing. Only what follows the name in its own sentence, with
+ *  nobody else named in between ("OMAR, in his grey overalls, …"; never "the figure in a black coat watches OMAR"). */
+export function wornSaid(words: string | null | undefined, name: string, others: ReadonlyArray<string> = []): { worn: string; change: boolean; over: boolean; night: boolean } | null {
+  const names = nameWords((name || "").trim());
+  if (!names.length) return null;
+  const mine = new RegExp(`(^|[^\\p{L}\\p{N}])(?:${names.map(esc).join("|")})(?![\\p{L}\\p{N}])`, "gu");
+  const theirs = others.flatMap((o) => nameWords((o || "").trim())).filter((w) => !names.includes(w));
+  const other = theirs.length ? new RegExp(`(^|[^\\p{L}\\p{N}])(?:${theirs.map(esc).join("|")})(?![\\p{L}\\p{N}])`, "u") : null;
+  for (const sentence of String(words || "").replace(/\s+/g, " ").split(/(?<=[.!?;])\s+/)) {
+    for (const m of sentence.matchAll(mine)) {
+      const after = sentence.slice((m.index || 0) + m[0].length);
+      if (/^['’]s?(?![\p{L}\p{N}])/u.test(after)) continue; // "OMAR's …": whose something is, not what they wear
+      for (const t of after.matchAll(TRIGGER)) {
+        const at = t.index || 0;
+        if (at > 90) break;
+        const between = after.slice(0, at);
+        if ((other && other.test(between)) || NEGATED.test(between)) continue;
+        const bare = t[1].toLowerCase() === "in";
+        const tokens = after.slice(at + t[0].length).split(" ").filter(Boolean).slice(0, 14);
+        const got = garmentAt(tokens, bare);
+        if (!got) continue;
+        const said = [...got.words];
+        // ("… and a grey cardigan", "… over a white shirt": one garment more, the same way)
+        if (got.next > 0 && /^(?:and|over|with)$/i.test(tokens[got.next] || "")) {
+          const more = garmentAt(tokens.slice(got.next + 1), false);
+          if (more) said.push(tokens[got.next].toLowerCase(), ...more.words);
+        }
+        const over = said.filter((w) => GARMENT.test(w)).every((w) => OVER_ONLY.test(w));
+        return { worn: said.join(" ").slice(0, 140), change: CHANGES.test(t[1]), over, night: NIGHTWEAR.test(got.last) };
+      }
+    }
+  }
+  return null;
+}
+
+/** THE WRITER'S ONE OUTFIT, off the end of a "cast" entry's look: "a warm man in his late thirties with a groomed beard,
+ *  wearing a white button-down shirt and grey trousers" → "a white button-down shirt and grey trousers". "" when the
+ *  entry says none. Carried word for word. */
+export function entryWorn(look: string | null | undefined): string {
+  const m = /\b(?:wearing|dressed in|wears)\s+([^.;]{3,200}?)\s*[.;]?\s*$/i.exec(String(look || "").replace(/\s+/g, " ").trim());
+  return m ? tidy(m[1]).slice(0, 140) : "";
+}
+
+/** In bed, by words that leave no doubt — and asleep or waking, which is a bed only at night. */
+const IN_BED = /\b(?:in (?:(?:his|her|their|the|a) )?(?:own )?bed|under the (?:covers|blankets?|duvet|sheets|quilt|bedclothes)|bedcovers|(?:on|against|into) (?:his|her|their|the) pillows?)\b/i;
+const ASLEEP = /\b(?:asleep|sleeping|sleeps|wakes?|woken|awakens?|awoken|jolts? awake|startles? awake)\b/i;
+/** …but not a bed or a sleep that is no nightclothes: a ward, a nap, a seat, a camp. */
+const NOT_NIGHTCLOTHES = /\b(?:hospital|ward|gurney|stretcher|clinic|infirmary|naps?|napping|dozes?|dozing|sofa|couch|armchair|sleeping bag|tent|hammock|bunk|barracks|trench|at (?:his|her|their|the|a) desk|at the wheel|back ?seat|on the (?:bus|train|plane))\b/i;
+/** Is {name} in bed for the night in these words? `night`: the scene is at night (story-picture.ts → storyNight). */
+export function abedIn(words: string | null | undefined, night = false): boolean {
+  const w = String(words || "");
+  if (NOT_NIGHTCLOTHES.test(w)) return false;
+  return IN_BED.test(w) || (night && ASLEEP.test(w));
+}
+/** The story's words name the DAY: the night, and its nightclothes, are over. (Asked only of a scene that is not at
+ *  night — "three in the morning" is the night: story-picture.ts → storyNight.) */
+export const DAY_NAMED = /\b(?:morning|sunrise|daylight|sunlight|sunlit|sunny|noon|midday|afternoon|by day|next day|following day|(?:days?|weeks?|months?|years?) (?:later|after)|breakfast|lunch)\b/i;
+
+/** WHAT {name} WEARS IN EACH SCENE OF THE STORY — one entry a scene, null where they are not in it. `scenes`: every scene
+ *  of the story in its order — its words (the picture's, then the narration's), whether {name} is in its picture, and
+ *  whether it is at night. `others`: everybody else the story names. `entry`: the outfit their "cast" entry gives them
+ *  (entryWorn) — the story's own dress from its first scene. */
+export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: string; in: boolean; night?: boolean }>; others?: ReadonlyArray<string>; ownWorld?: boolean; entry?: string | null }): Array<Worn | null> {
+  const PORTRAIT: Worn = tidy(o.entry) ? { worn: tidy(o.entry).slice(0, 140), from: "story" } : { worn: "", from: "portrait" };
+  const nightclothes: Worn = { worn: o.ownWorld ? NIGHTCLOTHES_OWN_WORLD : NIGHTCLOTHES, from: "night" };
+  let base: Worn = PORTRAIT;
+  let night: Worn | null = null; // on while it is their night
+  const out: Array<Worn | null> = [];
+  o.scenes.forEach((s, i) => {
+    const day = !s.night && DAY_NAMED.test(s.words || "");
+    if (!s.in) { if (day) night = null; out.push(null); return; }
+    const said = wornSaid(s.words, o.name, o.others || []);
+    const same = (w: Worn | null): boolean => !!said && !!w && w.worn.toLowerCase() === said.worn.toLowerCase();
+    if (said && said.night) night = same(night) ? night : { worn: said.worn, from: "story" };
+    else if (said) {
+      if (!same(base)) {
+        const next: Worn = { worn: said.worn, from: "story", ...(said.over ? { over: true } : {}) };
+        // (the story's own dress, first said in a later scene and not as a change, is what they wore all along —
+        //  wherever they were dressed from their portrait)
+        if (base.from === "portrait" && !said.change) for (let k = 0; k < i; k++) if (out[k] && out[k]!.from === "portrait") out[k] = next;
+        base = next;
+      }
+      night = null;
+    } else if (abedIn(s.words, !!s.night)) night = night || nightclothes;
+    else if (day) night = null;
+    out.push(night || base);
+  });
+  return out;
+}
+
+/** THE WARDROBE SENTENCE of one person in one scene's picture. `ref`: which reference image is their portrait (1-based). */
+export function wornLine(name: string, w: Worn | null | undefined, ref: number): string {
+  const n = tidy(name);
+  if (!n || !w || !(ref >= 1)) return "";
+  const same = "the same garments in the same colours in every scene of this story, never a different top";
+  if (w.from === "portrait" || !tidy(w.worn)) return `${n} wears exactly the clothes of reference image ${ref} — ${same}.`;
+  if (w.over) return `${n} wears ${tidy(w.worn).slice(0, 140)} over exactly the clothes of reference image ${ref} — ${same}.`;
+  return `${n} wears exactly this: ${tidy(w.worn).slice(0, 140)} — ${same}. Reference image ${ref} gives ${n}'s face, hair and beard only: its clothes are replaced by these, whatever is said below about clothing.`;
+}
+
+/** THE FACE IS THE PORTRAIT'S — said of every PERSON drawn from a picture: the age, the hair and the beard are what
+ *  drifted (an older, heavier-bearded man in one scene; a clean-shaven one in the last). */
+export function faceHeld(name: string, ref: number): string {
+  const n = tidy(name);
+  return n && ref >= 1 ? `${n}'s face is exactly the face in reference image ${ref}: the same age, the same hair and hairline, the same beard at the same length or the same clean-shaven chin — never older, never younger, never more or less bearded.` : "";
+}
+
+/** NO LIGHT IN A HAND THE WORDS DO NOT PUT ONE IN. A night scene is told its light is "what is really there — a lamp, a
+ *  torch, a phone, the moon" (acted-staging.ts → NIGHT_LINE; NIGHT_STYLE_LIGHT names a torch again): read as a list of
+ *  props, and a man woken in his bedroom was drawn holding a torch. Said behind them, in a scene whose own words name no
+ *  such light. */
+export const NIGHT_HANDS = "Those lights are only what may light the place: nobody holds or carries a torch, a lantern, a candle or a phone unless these words put it in their hand.";
+const LIGHT_NAMED = /\b(?:torch(?:es|light)?|flashlights?|lanterns?|candles?|phones?|lighters?|match(?:es)?|lamps?)\b/i;
+export const nightHands = (words: string | null | undefined, night: boolean): string => (night && !LIGHT_NAMED.test(String(words || "")) ? NIGHT_HANDS : "");
