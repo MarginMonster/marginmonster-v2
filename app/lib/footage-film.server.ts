@@ -72,6 +72,15 @@ export const FOOTAGE_WRITER_BUSY = "The writer didn't answer — try again in a 
 export const FOOTAGE_NEEDS_IDEA = "Say what happens, in a few words.";
 
 const short = (e: unknown, n = 160): string => (e instanceof Error ? e.message : String(e)).slice(0, n);
+/** WHAT A REJECTED OUTLINE WAS MISSING — sizes only, never the words (the page shows it to the admin: 2026-12-12). */
+const halfWritten = (raw: string): string => {
+  try {
+    const o = JSON.parse(raw || "null") as { place?: unknown; moments?: unknown } | null;
+    if (!o || typeof o !== "object") return `no answer, ${raw.length} chars`;
+    const m = Array.isArray(o.moments) ? o.moments : [];
+    return `place ${String(o.place ?? "").length} chars, ${m.length} moments, lines ${m.map((x) => String((x as { line?: unknown } | null)?.line ?? "").length).join("/")}`;
+  } catch { return `not JSON, ${raw.length} chars`; }
+};
 
 /* ---- THE WRITER, FOR THE PAGE: free, before anything is spent ---- */
 
@@ -93,10 +102,11 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
   let why = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const outline = parseFootageOutline(await anthropicText(brief, { model: WRITER, maxTokens: 700 + 240 * n, jsonSchema: footageOutlineSchema(n, o.camera === "house", porch) }), o.camera, shapeFor(o.camera, o.aspect), n, porch);
+      const raw = await anthropicText(brief, { model: WRITER, maxTokens: 700 + 240 * n, jsonSchema: footageOutlineSchema(n, o.camera === "house", porch) });
+      const outline = parseFootageOutline(raw, o.camera, shapeFor(o.camera, o.aspect), n, porch);
       // (…and held to its series: the title, the kind, the place and the thing word for word, the cards going on)
       if (outline) return night ? onNight(outline, night) : outline;
-      why = "the answer came back half written";
+      why = `the answer came back half written (${halfWritten(raw)})`;
       console.error(`[footage-film] the outline came back half written (attempt ${attempt + 1})`);
     } catch (e) { why = short(e); console.error(`[footage-film] the outline's writer did not answer (attempt ${attempt + 1}): ${short(e)}`); }
   }
