@@ -886,7 +886,7 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   //  picture handed over (cast.only), the second when the place is the first — never "made wrong" on top of it)
   const castWhich = cast.on && m.seen ? (cast.only && !refs ? "the reference image" : refs === 2 ? "the second reference image" : "") : null;
   const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich)}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
-  const end = `${held}${m.seen ? farPicture(still) : ""}${childSafe(still, place, thing)} Nothing written anywhere in the picture. No watermark, no signature.`;
+  const end = `${held}${m.seen ? farPicture(still) : ""}${childSafe(still, place, thing)} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`;
   if (!refs) return `${shapeOf(o.aspect)} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""} ${end}`;
   // ("the SAME she as in …" is no sentence: a pronoun is "one"; "the figure" is the SAME figure)
   const named = words(m.who, 40).replace(/^(the|a|an)\s+/i, "");
