@@ -53,7 +53,7 @@ import { filmerLines, ideaGivesWords, type FilmerDropped } from "./filmer-words.
 import { stockLikeness } from "./footage-likeness.server";
 import { withStopPoint } from "./stop-point";
 import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
-import { castSignature, poseFrom, poseFirst, type FigurePose } from "./figure-pose";
+import { castSignature, missingFix, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
 import { castLitQuestion, castRollQuestion, readCastRoll, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
 import { briefHold, entranceOf } from "./figure-entrance";
@@ -177,14 +177,18 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
     const lost = lit ? !lit.visible : false;
     const misposed = !!look.pose && lit ? !lit.posed : false;
     const unsigned = !!look.signature && lit ? !lit.signed : false;
+    // (WHICH features it lacked — each judged on its own; unnamed: all of them — figure-pose.ts → signatureFeatures)
+    const features = look.signature ? signatureFeatures(look.signature) : [];
+    const lackingOf = (l: { missing: number[] } | null): string[] => (l ? l.missing.map((n) => features[n - 1]).filter(Boolean) : []);
+    const lacking = unsigned ? (lackingOf(lit).length ? lackingOf(lit) : features) : [];
     const unlike = dist !== null && dist > LIKENESS_CUT;
     // (a camera's display drawn into the picture — FIVE: the same single redraw, said after the pose)
     const stamped = !!look.marks && !!lit?.marked;
     // (every still prompt is kept on the record — admin-only, ?timing — never rebuilt again: 2026-12-13)
-    const check: CastCheck = { what: label, prompts: { first: input.prompt }, ...(stock ? { distance: dist } : {}), ...(lit ? { pasted: lit.pasted, ...(lost ? { lost: true } : {}), ...(look.pose ? { pose: lit.posed } : {}), ...(look.signature ? { signed: lit.signed } : {}), ...(look.marks ? { marked: lit.marked } : {}), ...(lit.why ? { why: lit.why } : {}) } : {}), kept: "first" };
+    const check: CastCheck = { what: label, prompts: { first: input.prompt }, ...(stock ? { distance: dist } : {}), ...(lit ? { pasted: lit.pasted, ...(lost ? { lost: true } : {}), ...(look.pose ? { pose: lit.posed } : {}), ...(look.signature ? { signed: lit.signed } : {}), ...(lacking.length ? { lacking } : {}), ...(look.marks ? { marked: lit.marked } : {}), ...(lit.why ? { why: lit.why } : {}) } : {}), kept: "first" };
     if (lit?.pasted || lost || misposed || unsigned || unlike || stamped) {
       if (stamped) console.log(`${label} a camera's display is drawn into the picture — drawn again, told to keep it clean`);
-      if (unsigned) console.log(`${label} the figure does not show their signature — drawn again, the signature said after the pose`);
+      if (unsigned) console.log(`${label} the figure does not show ${lacking.join(", ") || "their signature"} — drawn again, those FIRST, in the body`);
       if (misposed) console.log(`${label} the figure is not posed as the words say ("${look.pose?.words.slice(0, 80)}") — drawn again, the pose first`);
       console.log(`${label} ${lit?.pasted || lost ? `the figure ${[lit?.pasted ? "looked pasted in" : "", lost ? "was lost in the dark" : ""].filter(Boolean).join(" and ")} (${lit?.why || "no reason given"})` : ""}${(lit?.pasted || lost) && unlike ? " and " : ""}${unlike ? `the face is not theirs (${dist} > ${LIKENESS_CUT})` : ""} — drawn once more`);
       try {
@@ -196,7 +200,10 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         // (…and the camera's own light right after it: said early, and once)
         const lit2 = `${unsigned && look.signature ? `THE LAST PICTURE MADE THEM ORDINARY: ${look.signature} ` : ""}${stamped ? `${MARKS_FIX} ` : ""}${look.light ? `${look.light} ` : ""}`;
         const rest = (said ? fixed.replace(said, "") : fixed).replace(look.light || "\u0000", "").replace(unsigned && look.signature ? look.signature : "\u0000", "").replace(/ {2,}/g, " ");
-        const redrawPrompt = said || lit2 ? `${said ? `${said} ` : ""}${misposed ? "THE LAST PICTURE HAD THE POSE WRONG. " : ""}${lit2}${rest.trim()}` : fixed;
+        // (…and a lost FEATURE opens it, in physical terms — "the head tipped hard over to one side, about 40 degrees" — before
+        //  the pose: 2026-12-13, "The Hallway Light (4)")
+        const lost1 = unsigned ? missingFix(lacking) : "";
+        const redrawPrompt = said || lit2 || lost1 ? `${lost1 ? `${lost1} ` : ""}${said ? `${said} ` : ""}${misposed ? "THE LAST PICTURE HAD THE POSE WRONG. " : ""}${lit2}${rest.trim()}` : fixed;
         check.prompts = { ...check.prompts, again: redrawPrompt };
         const again = await drawPicture({ ...input, prompt: redrawPrompt }, best);
         const d2 = unlike && stock ? await stockLikeness(imageRef(base, again), stock) : null;
@@ -208,7 +215,7 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         //  member's own words — is drawn ONE more time (pasted/lost/likeness stay at one): three stills a take at most)
         if ((look.pose || look.signature || look.marks) && check.kept === "again") {
           const lit3 = await castLitLook(imageRef(base, drawn), await seenSmall(drawn, look.seen), back, look.pose, look.signature, !!look.marks, colouring);
-          if (lit3) { check.pose = lit3.posed; if (look.signature) check.signed = lit3.signed; if (look.marks) check.marked = lit3.marked; }
+          if (lit3) { check.pose = lit3.posed; if (look.signature) { check.signed = lit3.signed; const lk = lit3.signed ? [] : lackingOf(lit3).length ? lackingOf(lit3) : features; if (lk.length) check.lackingKept = lk; } if (look.marks) check.marked = lit3.marked; }
           if (lit3) check.pastedKept = lit3.pasted;
           if (lit3 && look.pose && !lit3.posed) {
             console.log(`${label} the redraw is not posed as the words say either (${lit3.why || "no reason given"}) — drawn a third and last time, the pose first`);
@@ -313,7 +320,7 @@ export async function wedgesIn(file: string): Promise<number> {
     return wedgeZoom(widths, W);
   } catch { return 1; } finally { fs.rmSync(out, { force: true }); }
 }
-export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string } | null> {
+export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[] } | null> {
   try { return readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}), ...(marks ? { marks } : {}), ...(colouring ? { colouring } : {}) }), [url, small || url], { maxTokens: 220, model: "claude-sonnet-4-6" })); }
   catch (e) { console.error(`[take] the light look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }

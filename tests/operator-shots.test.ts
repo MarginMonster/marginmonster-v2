@@ -42,5 +42,5 @@ test("the engine keeps what it answers with: a finished film's piece records eac
 });
 
 test("the timing record beside it is untouched", () => {
-  assert.ok(arch.includes("return json({ timingOf: piece?.id || null, title: piece?.title || null, timing, motion, take, dress, castCheck, voice, moments, threat, sightings, script }) as never;"));
+  assert.ok(arch.includes("return json({ timingOf: piece?.id || null, title: piece?.title || null, timing, motion, take, dress, castCheck, steps, rollLog, widened, figure, voice, moments, threat, sightings, script }) as never;"));
 });

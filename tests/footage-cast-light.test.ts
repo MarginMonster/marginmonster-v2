@@ -42,11 +42,11 @@ test("every still a cast figure is in is told: the film's moment, one take, the 
 
 test("THE LOOK: one question, read; pasted → one redraw with the reason, never a loop; no figure → no look", () => {
   assert.match(CAST_LIT_QUESTION, /PASTED IN/);
-  assert.deepEqual(readCastLit('{"pasted": true, "why": "She is lit evenly from the front while the doorway is dark."}'), { pasted: true, visible: true, posed: true, signed: true, marked: false, why: "She is lit evenly from the front while the doorway is dark." });
-  assert.deepEqual(readCastLit('Sure: {"pasted": false, "why": "matches"}'), { pasted: false, visible: true, posed: true, signed: true, marked: false, why: "matches" });
+  assert.deepEqual(readCastLit('{"pasted": true, "why": "She is lit evenly from the front while the doorway is dark."}'), { pasted: true, visible: true, posed: true, signed: true, marked: false, why: "She is lit evenly from the front while the doorway is dark.", missing: [] });
+  assert.deepEqual(readCastLit('Sure: {"pasted": false, "why": "matches"}'), { pasted: false, visible: true, posed: true, signed: true, marked: false, why: "matches", missing: [] });
   // (2026-12-13 — the figure LOST IN THE DARK: a second question, of the still as it is seen — small, through the camera's look)
   assert.match(CAST_LIT_QUESTION, /480 pixels wide/); assert.match(CAST_LIT_QUESTION, /"visible"/);
-  assert.deepEqual(readCastLit('{"pasted": false, "visible": false, "why": "a grey smudge in a black doorway"}'), { pasted: false, visible: false, posed: true, signed: true, marked: false, why: "a grey smudge in a black doorway" });
+  assert.deepEqual(readCastLit('{"pasted": false, "visible": false, "why": "a grey smudge in a black doorway"}'), { pasted: false, visible: false, posed: true, signed: true, marked: false, why: "a grey smudge in a black doorway", missing: [] });
   assert.ok(castLitFix("too dark", true, false).includes("lost in the dark") && castLitFix("too dark", true, false).includes("MORE of it reaches them") && !castLitFix("too dark", true, false).includes("pasted"));
   assert.match(seenSmallFilter("vhs"), /^scale=352:-2.*scale=480:-2/); assert.match(seenSmallFilter("house"), /^hue=s=0/); assert.equal(seenSmallFilter("phone"), "scale=480:-2:flags=bilinear");
   assert.equal(readCastLit("no idea"), null);

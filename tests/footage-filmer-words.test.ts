@@ -69,7 +69,7 @@ test("THE RECORD: every line's words, start, voice and manner, every drop with w
   assert.ok(src("../app/lib/footage-film.server.ts").includes("voice: m.said, figure: m.figure"));
   assert.ok(src("../app/lib/house-take.server.ts").includes("voice: { lines: [], dropped: [], fixed: true },"), "a fixed camera: nobody filming");
   const page = src("../app/routes/web.archive.tsx");
-  assert.ok(page.includes("timing, motion, take, dress, castCheck, voice, moments, threat, sightings, script }") && !page.includes("direction: undefined"));
+  assert.ok(page.includes("timing, motion, take, dress, castCheck, steps, rollLog, widened, figure, voice, moments, threat, sightings, script }") && !page.includes("direction: undefined"));
 });
 
 test("a moment directed in code says nothing", () => {

@@ -311,8 +311,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // (2026-12-13: …WITH its direction, and what the one filming said — each line's words, start, voice and manner, and
     //  every line dropped and why — so a clip can be read without being heard; a film's moments' own are in `footage`)
     // (…and every try at the camera's look: which version rendered, how long, ffmpeg's words when one did not — 2026-12-13)
+    // (…and a ONE TAKE's own steps, roll tries and widening — on the piece, not on a film moment: 2026-12-13)
+    let steps: unknown = null, rollLog: unknown = null, widened: unknown = null, figure: unknown = null;
     let castCheck: unknown = null, motion: unknown = null, take: unknown = null, threat: unknown = null, sightings: unknown = null, voice: unknown = null, moments: unknown = null, dress: unknown = null;
-    try { const m = JSON.parse(piece?.metaJson || "{}"); dress = m.dress ?? null; castCheck = m.castCheck ?? null; motion = m.motion ?? null; take = m.take ?? null; threat = m.threat ?? null; sightings = m.sightings ?? null; voice = m.voice ?? (m.lines ? { lines: m.lines, dropped: null } : null); moments = Array.isArray(m.footage?.moments) ? m.footage.moments.map((x: Record<string, unknown>) => ({ line: x.line ?? null, figure: x.figure ?? null, direction: x.direction ?? null, voice: x.voice ?? null, left: x.left ?? null, dress: x.dress ?? null, castCheck: x.castCheck ?? null, steps: x.steps ?? null, rollLog: x.rollLog ?? null, widened: x.widened ?? null, prompts: x.prompts ?? null, cam: x.cam ?? null })) : null; } catch { /* as nothing */ }
+    try { const m = JSON.parse(piece?.metaJson || "{}"); steps = m.steps ?? null; rollLog = m.rollLog ?? null; widened = m.widened ?? null; figure = m.figure ?? null; dress = m.dress ?? null; castCheck = m.castCheck ?? null; motion = m.motion ?? null; take = m.take ?? null; threat = m.threat ?? null; sightings = m.sightings ?? null; voice = m.voice ?? (m.lines ? { lines: m.lines, dropped: null } : null); moments = Array.isArray(m.footage?.moments) ? m.footage.moments.map((x: Record<string, unknown>) => ({ line: x.line ?? null, figure: x.figure ?? null, direction: x.direction ?? null, voice: x.voice ?? null, left: x.left ?? null, dress: x.dress ?? null, castCheck: x.castCheck ?? null, steps: x.steps ?? null, rollLog: x.rollLog ?? null, widened: x.widened ?? null, prompts: x.prompts ?? null, cam: x.cam ?? null })) : null; } catch { /* as nothing */ }
     // (…and an acted horror film's THING — the one picture every shot of it is drawn from — and the shots that
     //  first showed it: acted-staging.ts → sightingOf, film-dialogue → meta.threat / meta.sightings)
     // (…and the SCRIPT the engine was handed — its cast lines and each scene's place, what is seen and what is said —
@@ -324,7 +326,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       if (tr && typeof tr === "object") script = { cast: Array.isArray(tr.cast) ? tr.cast.slice(0, 8) : [], scenes: Array.isArray(tr.scenes) ? tr.scenes.slice(0, 60).map((s: Record<string, unknown>) => ({ where: s?.where ?? null, visual: s?.visual ?? null, caption: s?.caption ?? null })) : [] };
     } catch { /* as nothing */ }
     // (typed as nothing, so the page's own data keeps its one shape)
-    return json({ timingOf: piece?.id || null, title: piece?.title || null, timing, motion, take, dress, castCheck, voice, moments, threat, sightings, script }) as never;
+    return json({ timingOf: piece?.id || null, title: piece?.title || null, timing, motion, take, dress, castCheck, steps, rollLog, widened, figure, voice, moments, threat, sightings, script }) as never;
   }
 
   // ONE unified archive (owner 11-01): the Creator/Marketing toggle was far too

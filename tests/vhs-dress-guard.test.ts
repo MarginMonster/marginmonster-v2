@@ -83,7 +83,7 @@ test("dressTake: tries recorded, the tape falls back to plain, the phone to unhe
   assert.ok(q.includes("const noRetry = /\\[NO-RETRY\\]/.test(lastError || \"\");") && q.includes('noRetry || job.attempts + 1 >= MAX_ATTEMPTS ? "FAILED" : "PENDING"'));
   // ?timing shows it
   const a = read("app/routes/web.archive.tsx");
-  assert.ok(a.includes("dress = m.dress ?? null;") && a.includes("timing, motion, take, dress, castCheck, voice,"));
+  assert.ok(a.includes("dress = m.dress ?? null;") && a.includes("timing, motion, take, dress, castCheck, steps, rollLog,"));
 });
 
 test("the server probe is admin-only and spends nothing", () => {

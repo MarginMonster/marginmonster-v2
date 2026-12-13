@@ -15,7 +15,7 @@
  *
  * Pure: no imports — the page, the job and the tests all read it. */
 
-import { OUTLINE_READS, poseLine, poseQuestion, type FigurePose } from "./figure-pose.ts";
+import { OUTLINE_READS, poseLine, poseQuestion, signatureFeatures, type FigurePose } from "./figure-pose.ts";
 /** A cast figure, as the job carries it. `pic`: their portrait, on our own site (/avatars/… or /renders/…). */
 export type FootageCast = { id: string; name: string; look: string; pic: string; moves?: string; child?: true; /** picked AT RANDOM (nobody was picked — "Surprise me"): the thing only when the idea has a figure — surprisePick */ surprise?: true };
 
@@ -170,8 +170,13 @@ export const CAST_LIT_QUESTION_BACK = CAST_LIT_QUESTION.replace("their face and 
 /*  …and a stock figure's SIGNATURE (2026-12-13, POV "Corridor at 2 AM": a first draw that passed every question had Crook's
  *  neck straight and her arms ordinary; the finished-clip look found them missing). FOUR: does the figure show what makes
  *  them them — for a back view, the body's features only. Same single redraw. */
-export const signatureQuestion = (signature: string, backView = false): string =>
-  `FOUR: does the figure plainly show these features of who they are${backView ? " (seen from behind: judge the body and outline only — a hidden face is not a fault)" : ""} — ${signature.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never.*$/, "")}? A feature made ordinary (straightened, normal length, gone) is false.`;
+/*  …EACH FEATURE ON ITS OWN (2026-12-13, "The Hallway Light (4)": one lumped "signed" passed a head tipped a few degrees):
+ *  numbered, judged one by one, the missing ones named by number (figure-pose.ts → signatureFeatures). */
+export const signatureQuestion = (signature: string, backView = false): string => {
+  const fs = signatureFeatures(signature);
+  const list = fs.length ? fs.map((f, i) => `(${i + 1}) ${f}`).join("; ") : signature.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never.*$/, "");
+  return `FOUR: judge EACH of these features of who they are ON ITS OWN${backView ? " (seen from behind: judge the body and outline only — a hidden face is not a fault)" : ""} — ${list}. A feature only hinted at (a head tipped a few degrees, a smile a little wide, hair dark but not wet) or made ordinary (straightened, normal length, gone) is MISSING. "signed" is true only when every one is plainly there; "missing" lists the numbers of those that are not.`;
+};
 /*  …and WRITING DRAWN INTO THE PICTURE (2026-12-13, the camcorder birthday "Behind the Cake": under the camera's own
  *  "DEC 13 2026 7:40 PM" a drawn "DEC 24 1978" and a ghost "REC" sat in the picture itself the whole clip — the still's
  *  "no date, time, counter or REC" rule did not hold). FIVE, for any still: is a camera's display drawn into it. Same
@@ -187,16 +192,20 @@ export function castLitQuestion(o: { backView?: boolean; pose?: FigurePose | nul
   const base = o.colouring ? base0.replace(" TWO: ", `${ownColouring(o.colouring)} TWO: `) : base0;
   if (!o.pose && !o.signature && !o.marks) return base;
   const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : "", o.marks ? MARKS_QUESTION : ""].filter(Boolean).join(" ");
-  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false,` : ""}${o.marks ? ` "marked": true or false,` : ""}`;
+  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false, "missing": [numbers],` : ""}${o.marks ? ` "marked": true or false,` : ""}`;
   return base.replace("Answer with JSON only: {\"pasted\": true or false, \"visible\": true or false,", `${asks} Answer with JSON only: {"pasted": true or false, "visible": true or false,${fields}`);
 }
-export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string } | null {
+/** the feature numbers a look named missing (1-based, whole, at most 8) */
+const missingOf = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 8))] : []);
+export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[] } | null {
   const s = String(raw ?? "");
   try {
     const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; visible?: unknown; posed?: unknown; why?: unknown };
     if (typeof o.pasted !== "boolean" && o.pasted !== "true" && o.pasted !== "false") return null;
     // (no answer to the second question: taken as seen — a picture is never redrawn on a question not answered)
-    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false"), marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+    // (a feature named missing is unsigned, whatever "signed" says)
+    const missing = missingOf((o as { missing?: unknown }).missing);
+    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false") && !missing.length, marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), missing };
   } catch { return null; }
 }
 /** THE LOOK AT A STILL NOBODY CAST IS IN (2026-12-13, "Behind the Cake"): a drawn camera display (FIVE), and — the first
@@ -272,6 +281,10 @@ export type CastCheck = { what: string; distance?: number | null; again?: number
   first?: string;
   /** the still shows the stock figure's signature (the fourth question — asked when they have one) */
   signed?: boolean;
+  /** …and which of its features it lacked, each judged on its own (figure-pose.ts → signatureFeatures) — the first
+   *  picture's, and the kept redraw's when there was one */
+  lacking?: string[];
+  lackingKept?: string[];
   /** …and the redraw, when a third (pose-only) draw was kept in its place */
   second?: string;
   /** THE PROMPTS each still was drawn from, word for word (first, the redraw, the third) — the record, admin-only */

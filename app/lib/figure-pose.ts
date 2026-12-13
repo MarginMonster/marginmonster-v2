@@ -123,8 +123,42 @@ export const IDEA_WORDS_KEPT = "THE IDEA'S OWN WORDS FOR HOW ARE KEPT, WORD FOR 
 export function heldSignature(signature: string, seconds: number): string {
   const s = String(signature || "").trim();
   if (!s) return "";
-  return s.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, `HELD THE WHOLE TAKE, 0 to ${seconds} seconds, every frame, through every movement — never relaxing, never straightening, not for a moment: `);
+  // (…the two the clips let go, said in the body: "The Hallway Light (4)" — head a few degrees over, hair clean and brushed)
+  return s.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, `HELD THE WHOLE TAKE, 0 to ${seconds} seconds, every frame, through every movement — never relaxing, never straightening, not for a moment: `)
+    .replace(/\bthe tilted head\b/i, "the head tipped hard to one side, ear near the shoulder")
+    .replace(/\bthe long wet dark hair\b/i, "the long dark hair soaking wet and stringy, never dry or brushed");
 }
+/* EACH FEATURE ON ITS OWN (2026-12-13, phone "The Hallway Light (4)": Lullaby's smile and black eyes held, her head only a few
+ * degrees over and her hair clean and brushed — the still was passed "signed" as one lump, its why beginning "…displays the
+ * wide smile and dark eyes but the head t…"; the clip cannot hold what the still does not have). A signature is split into
+ * its features, each asked of the still on its own, and a redraw opens with the missing ones IN PHYSICAL TERMS. */
+/** a signature's features, one by one: "her solid black eyes", "the tilted head", "the long wet dark hair"… */
+export function signatureFeatures(signature: string): string[] {
+  const s = String(signature || "").replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never.*$/, "").trim();
+  if (!s) return [];
+  // (a new feature starts where a list comma or "and" is followed by its own the/her/his… — "her smile, which is far too
+  //  wide" and "her neck, bent hard to one side" stay whole)
+  const out = s.split(/;\s*|,\s*(?:and\s+)?(?=(?:the|her|his|its|their|he|she)\s)|\s+and\s+(?=(?:the|her|his|its|their)\s)/i)
+    .map((w) => w.trim().replace(/[.\s]+$/, ""))
+    .filter((f) => f.length > 3 && !/^(?:the|her|his|its|their)$/i.test(f));
+  return out.slice(0, 8);
+}
+/** WHAT A FEATURE IS IN THE BODY — said to a redraw that lost it (a few degrees of tilt read as "tilted"): known ones in
+ *  physical terms; anything else, its own words. */
+const PHYSICAL: Array<[RegExp, string]> = [
+  [/\btilt(?:ed|s)?\s+head\b|\bhead\b.*\btilt/i, "the head tipped hard over to one side, about 40 degrees, the ear nearly touching the shoulder"],
+  [/\bneck\b.*\bbent\b|\bbent\b.*\bneck\b/i, "the neck bent hard to one side, about 60 degrees, the head lying almost on the shoulder"],
+  [/\blimbs?\b.*\btoo long\b|\barms?\b.*\btoo long\b/i, "the arms far too long, hanging straight down with the hands past the knees; the legs too long for the body"],
+  [/\bwet\b[^,;]*\bhair\b|\bhair\b[^,;]*\bwet\b/i, "the hair soaking wet: dark, heavy and stringy, in thin strands clinging to the face and shoulders, dripping — never dry, clean or brushed"],
+  [/\btangled\b[^,;]*\bhair\b/i, "the hair long, matted and tangled, hanging down over the face"],
+  [/\bsmile\b[^;]*\btoo wide\b|\btoo wide\b[^;]*\bsmile\b/i, "the smile stretched far too wide, its corners reaching almost to the ears"],
+  [/\bblack eyes\b|\beyes\b[^,;]*\bblack\b/i, "the eyes solid black from lid to lid: no white, no iris"],
+  [/\bfixed\b[^,;]*\bsmile\b|\bunmoving smile\b/i, "a fixed smile that never moves"],
+];
+export const physicalOf = (feature: string): string => PHYSICAL.find(([re]) => re.test(feature))?.[1] || feature;
+/** the opening of a redraw that lost features: each, in the body, first */
+export const missingFix = (features: readonly string[]): string =>
+  features.length ? `THE LAST PICTURE LOST WHAT MAKES THEM THEM — FIRST, IN THE BODY, PLAINLY: ${features.map(physicalOf).join("; ")}.` : "";
 export function castSignature(continuity: unknown, back = false): string {
   const s = String(continuity ?? "").replace(/\s+/g, " ");
   const wrong = /\bwrong ONLY in ([^:.]+)/i.exec(s)?.[1]?.trim() || "";

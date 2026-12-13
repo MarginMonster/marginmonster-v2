@@ -62,7 +62,8 @@ test("the after-still look asks a stock figure's signature — the body only for
   const crook = PREVIEW_STOCK_CHARACTERS.find((c) => c.id === "crook")!;
   const sig = sigOf(crook.continuity, true);
   const q = signatureQuestion(sig, true);
-  assert.match(q, /^FOUR: does the figure plainly show these features of who they are \(seen from behind: judge the body and outline only — a hidden face is not a fault\) — her limbs, which are far too long, and her neck, bent hard to one side/);
+  // (each feature on its own since "The Hallway Light (4)": tests/signature-features-1213.test.ts)
+  assert.match(q, /^FOUR: judge EACH of these features of who they are ON ITS OWN \(seen from behind: judge the body and outline only — a hidden face is not a fault\) — \(1\) her limbs, which are far too long; \(2\) her neck, bent hard to one side/);
   assert.ok(!q.includes("ALWAYS, EVERY FRAME") && !q.includes("never straightened"));
   const asked = castLitQuestion({ backView: true, pose: figurePoseOf("she stands with her back to the camera"), signature: sig });
   assert.ok(asked.indexOf("THREE:") < asked.indexOf("FOUR:"));
