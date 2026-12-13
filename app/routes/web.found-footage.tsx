@@ -53,7 +53,7 @@ import { useT } from "../lib/ui-lang";
 import { Ico } from "../lib/icons";
 import { FS_CSS, FootageStage, stageLookOf } from "../components/film/FootageStage";
 import type { Spin } from "../lib/presenter-kits";
-import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, camDateOf, camTimeOf, cameraLookOf, chosenClocks, straightClocks, handToneOf, printsDate, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
+import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, VHS_YEARS, VHS_YEAR_DEFAULT, type TapeWear, camDateOf, camTimeOf, cameraLookOf, chosenClocks, straightClocks, handToneOf, printsDate, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, houseScare } from "../lib/house-cam";
 import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace, povPlaceOf, POV_OWN } from "../lib/horror-pov";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
@@ -290,6 +290,7 @@ function OptionRows(p: {
   takeLen: number; setTakeLen: (v: number) => void; houseLen: number; setHouseLen: (v: number) => void;
   camCount: number; camsMax: number; setCamCount: (v: number) => void; camList: HouseCam[]; camNames: Array<string | undefined>; setCamName: (i: number, v: string) => void;
   day: string; setDay: (v: string) => void; povAt: string; setPovAt: (v: string) => void; scary: number; setScary: (v: number) => void;
+  tapeYear: number; setTapeYear: (v: number) => void; tapeWear: TapeWear; setTapeWear: (v: TapeWear) => void;
 }) {
   const { t } = p;
   const rows = p.prints && !p.rows.includes("date") ? [...p.rows, "date" as const] : p.rows;
@@ -318,6 +319,8 @@ function OptionRows(p: {
         );
         if (row === "shape") return <Chips key={row} name={row} label={t("Shape")} value={p.camShape} onChange={p.setCamShape} options={[{ v: "wide" as const, label: <><i className="ff-shape-ico wide" aria-hidden="true" />{t("Wide")}</> }, { v: "square" as const, label: <><i className="ff-shape-ico square" aria-hidden="true" />{t("Square")}</> }]} />;
         if (row === "camLook") return <Chips key={row} name={row} label={t("Camera look")} value={p.camLook} onChange={p.setCamLook} options={(["tape", "digital"] as const).map((k) => ({ v: k, label: t(CAM_LOOK_NAMES[k]) }))} />;
+        if (row === "tapeYear") return <Chips key={row} name={row} label={t("Tape year")} value={p.tapeYear} onChange={p.setTapeYear} options={VHS_YEARS.map((y) => ({ v: y, label: String(y) }))} />;
+        if (row === "tapeWear") return <Chips key={row} name={row} label={t("Tape")} value={p.tapeWear} onChange={p.setTapeWear} options={(["worn", "chewed"] as const).map((k) => ({ v: k, label: t(k === "worn" ? "Worn" : "Chewed") }))} />;
         if (row === "length") return <Chips key={row} name={row} label={t("Length")} value={p.takeLen} onChange={p.setTakeLen} options={TAKE_LENGTHS.map((s) => ({ v: s, label: t("{s} s", { s }) }))} />;
         if (row === "houseLength") return <Chips key={row} name={row} label={t("Length")} value={p.houseLen} onChange={p.setHouseLen} options={HOUSE_LENGTHS.map((s) => ({ v: s, label: t("{s} s", { s }) }))} />;
         if (row === "houseCams") return (
@@ -608,6 +611,8 @@ export default function FoundFootage() {
   const [phoneKind, setPhoneKind] = useState<PhoneKind>("apple");
   const [orient, setOrient] = useState<Orient>("upright");
   const [camShape, setCamShape] = useState<CamShape>("wide");
+  const [tapeYear, setTapeYear] = useState<number>(VHS_YEAR_DEFAULT);
+  const [tapeWear, setTapeWear] = useState<TapeWear>("worn");
   const [camLookPick, setCamLookPick] = useState<CamcorderLook>("tape");
   const [takeLen, setTakeLen] = useState<number>(FOOTAGE_ONE_TAKE_SECONDS);
   const [houseLen, setHouseLen] = useState<number>(HOUSE_LENGTHS[0]);
@@ -657,7 +662,7 @@ export default function FoundFootage() {
   // (a held one take draws its last frame too — never the house camera's: plan-config.ts)
   const tokNow = footageTakeTokens(lenSecs, lenParts, !house);
   const rows: OptionRow[] = optionRows(pick.camera, doorOn);
-  const optSig = FOOTAGE_ONE_TAKE ? JSON.stringify([tod, phone ? [phoneKind, orient] : 0, pick.camera === "camcorder" ? [camShape, camLookPick] : 0, lenSecs, houseFilm ? camList : 0]) : "";
+  const optSig = FOOTAGE_ONE_TAKE ? JSON.stringify([tod, phone ? [phoneKind, orient] : 0, pick.camera === "camcorder" ? [camShape, camLookPick] : pick.camera === "vhs" ? [tapeYear, tapeWear] : 0, lenSecs, houseFilm ? camList : 0]) : "";
   const camOfRoom = (key: string) => { const i = d.kept.indexOf(key); return `CAM ${(i >= 0 ? i : d.kept.length) + 1}`; };
 
   // the box grows with its words (a card's run to a few lines on a phone) — never a box to scroll inside
@@ -959,6 +964,7 @@ export default function FoundFootage() {
       <input type="hidden" name="tod" value={tod} />
       {phone && <><input type="hidden" name="phone" value={phoneKind} /><input type="hidden" name="orient" value={orient} /></>}
       {pick.camera === "camcorder" && <><input type="hidden" name="shape" value={camShape} /><input type="hidden" name="look" value={camLookPick} /></>}
+      {pick.camera === "vhs" && <><input type="hidden" name="year" value={tapeYear} /><input type="hidden" name="look" value={tapeWear} /></>}
       {(LENGTH_CAMS.includes(pick.camera) || houseFilm) && <input type="hidden" name="seconds" value={lenSecs} />}
       {houseFilm && <input type="hidden" name="cams" value={JSON.stringify(camList)} />}
     </>
@@ -969,7 +975,8 @@ export default function FoundFootage() {
       handOn={handOn} setHandOn={setHandOn} tone={tone} setTone={setTone} camShape={camShape} setCamShape={setCamShape} camLook={camLookPick} setCamLook={setCamLookPick}
       takeLen={takeLen} setTakeLen={setTakeLen} houseLen={houseLen} setHouseLen={setHouseLen} camCount={Math.min(camCount, camsMax)} camsMax={camsMax} setCamCount={setCamCount}
       camList={camList} camNames={camNames} setCamName={(i, v) => setCamNames((x) => { const y = [...x]; y[i] = camNameTyped(v); return y; })}
-      day={dayShown} setDay={(v) => setCamDay(v || null)} povAt={povAt} setPovAt={setPovAt} scary={scary} setScary={setScary} />
+      day={dayShown} setDay={(v) => setCamDay(v || null)} povAt={povAt} setPovAt={setPovAt} scary={scary} setScary={setScary}
+      tapeYear={tapeYear} setTapeYear={setTapeYear} tapeWear={tapeWear} setTapeWear={setTapeWear} />
   );
   // THE WRITER'S FORM: what one press would film — the card, the words, the camera, how many moments
   const writeFields = (
@@ -1006,7 +1013,7 @@ export default function FoundFootage() {
           <FootageStage look={stageLook} face={d.castRoster.find((f) => f.id === castId) || null} roster={d.castRoster} open={castOpen}
             onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName}
             back={{ href: FOOTAGE_BACK, label: t("More horror") }} calm={calmMo} t={t}
-            opts={{ tod, phone: phoneKind, orient, view: handOn ? "hand" : "screen", tone, shape: camShape, camLook: camLookPick, cams: houseFilm ? camList : undefined, seconds: lenSecs, scary }}
+            opts={{ tod, phone: phoneKind, orient, view: handOn ? "hand" : "screen", tone, shape: camShape, camLook: camLookPick, tapeYear, tapeWear, cams: houseFilm ? camList : undefined, seconds: lenSecs, scary }}
             below={pov && !FOOTAGE_ONE_TAKE ? (
               <div className="fs-below ff-sets ff-pov">
                 <div role="radiogroup" aria-label={t("Where")}>

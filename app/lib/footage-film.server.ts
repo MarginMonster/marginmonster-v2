@@ -379,6 +379,8 @@ export type FootageFilmOptions = {
   phone?: string;
   shape?: string;
   camLook?: string;
+  /** the VHS tape's year */
+  tapeYear?: number;
   seconds?: number;
   cams?: string;
   /** the date ("YYYY-MM-DD") and time ("HH:MM") the camera prints, as the member picked them — the first moment's */
@@ -490,7 +492,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   };
 
   // THE OPTIONS (footage-options.ts): read again off the job — never the page's
-  const fOpts = footageOptsOf(camera, { tod: opts.tod, phone: opts.phone, shape: opts.shape, look: opts.camLook, seconds: opts.seconds, cams: opts.cams, room: approved?.moments[0]?.room }, !!approved && camera === "house" && approved.moments.every((m) => m.room === PORCH.key), approved?.moments[0]?.room);
+  const fOpts = footageOptsOf(camera, { tod: opts.tod, phone: opts.phone, shape: opts.shape, look: opts.camLook, year: opts.tapeYear, seconds: opts.seconds, cams: opts.cams, room: approved?.moments[0]?.room }, !!approved && camera === "house" && approved.moments.every((m) => m.room === PORCH.key), approved?.moments[0]?.room);
   // 1) THE OUTLINE and 2) THE DIRECTION — kept as ckFo the moment each exists
   const kept = readJson(resume("ckFo"));
   if (kept && typeof kept.single === "string") return oneTake(kept.single, cleanFootageOutline(kept.outline));
@@ -530,7 +532,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     : FOOTAGE_ONE_TAKE && !night && camera === "house" ? { ...cast1, moments: withinMinute(cast1.moments) } : cast1;
   const oneShot = film.moments.length === 1 && FOOTAGE_ONE_TAKE && !night;
   // (THE DRESS's options: the phone's kind, the camcorder's digital display and its square)
-  const dressOpts = { ...(fOpts.phone ? { phone: fOpts.phone } : {}), ...(fOpts.digital ? { digital: true } : {}), ...(fOpts.square ? { square: true } : {}) };
+  const dressOpts = { ...(fOpts.phone ? { phone: fOpts.phone } : {}), ...(fOpts.digital ? { digital: true } : {}), ...(fOpts.square ? { square: true } : {}), ...(fOpts.tape ? { tape: fOpts.tape } : {}) };
   // (the date and time the member picked: the first moment's; the later ones keep their distance from it — and each
   //  moment's counter starts where the moments before it stopped, so one film reads as one recording)
   // (THE TIME OF DAY sets the hour the camera shows, when the member typed no time of their own — footage-options.ts)

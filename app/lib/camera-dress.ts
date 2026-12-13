@@ -178,6 +178,8 @@ const pill = (w: number, h: number, rad: number, rgb: [number, number, number], 
 /** What a take can be dressed as: a camera — or a place's own camera (house-cam.ts → PlaceCamera.look). */
 export type DressLook = CameraLook | "doorbell";
 
+/** How worn a VHS tape is: "worn" (an old tape, played often) or "chewed" (a tape the machine has eaten once). */
+export type TapeWear = "worn" | "chewed";
 export type DressOptions = {
   look: DressLook;
   w: number;
@@ -218,6 +220,8 @@ export type DressOptions = {
   phone?: "apple" | "android";
   /** THE CAMCORDER'S DISPLAY: a clean digital handycam's (white type, a timecode, no tape lines) instead of the tape's */
   digital?: boolean;
+  /** THE VHS TAPE (2026-12-13): the year it was recorded (its date on the screen) and how worn it is */
+  tape?: { year?: number; wear?: TapeWear };
   /** THE CAMCORDER CUT TO A SQUARE: the middle of the wide take, dressed at its own square size */
   square?: boolean;
 };
@@ -476,45 +480,7 @@ export function dressFilter(o: DressOptions): Dress {
     };
   }
 
-  if (o.look === "vhs") {
-    // CREEPY VHS (the owner, 2026-12-12: "an off-putting tape … a tape someone shouldn't have"). A camcorder's take,
-    // played back years later off a worn tape: the picture cut to 4:3 in the middle of the frame (black either side),
-    // low resolution, the colour bleeding sideways out of everything, crushed and a little too warm, a tracking band
-    // rolling slowly down the picture and a thinner one now and then, PLAY in the corner for the first seconds and the
-    // tape's counter running under it. Held like a camcorder.
-    const hand = handheld(w, h, o.shake ?? 1.7);
-    const mono = filterPath(o.fontMono || o.font);
-    const cw = even(Math.min(w, (h * 4) / 3)), ch = even(Math.min(h, (cw * 3) / 4));
-    const lo = even(cw / 2.6);                                 // the tape's own resolution, before it is shown big
-    const fs4 = r(0.05 * ch), m = r(0.045 * ch), edge = Math.max(2, r(fs4 / 12));
-    const face = `fontfile='${mono}':fontcolor=white@0.92:shadowcolor=black@0.7:shadowx=${edge}:shadowy=${edge}`;
-    const look = [
-      hand,
-      // 4:3 out of the middle
-      `crop=${cw}:${ch}:(iw-${cw})/2:(ih-${ch})/2`,
-      // the tape's softness: down to its own few lines, back up
-      `scale=${lo}:-2:flags=area`, `scale=${cw}:${ch}:flags=bilinear`,
-      // the colour bleeds out sideways; crushed, warm, a little washed
-      `chromashift=cbh=${r(7 * u)}:crh=${-r(5 * u)}:cbv=${r(1 * u)}`,
-      "eq=contrast=1.12:saturation=1.18:gamma=0.92:brightness=-0.02",
-      "colorbalance=rs=0.05:bs=-0.04:rh=0.04",
-      "noise=alls=18:allf=t",
-      // THE TRACKING BAND: a pale smear rolling down the picture every few seconds, and a thin line chasing it
-      `drawbox=x=0:y='mod(t*${r(ch / 6)},${ch + 60})-30':w=iw:h=${Math.max(6, r(ch * 0.035))}:color=white@0.22:t=fill`,
-      `drawbox=x=0:y='mod(t*${r(ch / 6)}+${r(ch * 0.07)},${ch + 60})-30':w=iw:h=${Math.max(2, r(ch * 0.006))}:color=white@0.32:t=fill`,
-      "vignette=PI/4.2",
-      // the tape's marks: PLAY for the first four seconds; the counter always
-      `drawtext=${face}:fontsize=${fs4}:x=${m}:y=${m}:expansion=none:text='PLAY':enable='lt(t,4)'`,
-      `drawtext=${face}:fontsize=${r(fs4 * 0.9)}:x=${m}:y=h-th-${m}:text='SP %{pts\\:gmtime\\:${counterOf(o)}\\:%H\\\\\\:%M\\\\\\:%S}'`,
-      // black either side, back to the frame's own size
-      `pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`,
-    ].join(",");
-    return {
-      filter: `[0:v]${look},format=yuv420p[v]`,
-      // a worn tape's sound: no bass, no air, a little squeezed
-      audio: "highpass=f=150,lowpass=f=5200,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=160",
-    };
-  }
+  if (o.look === "vhs") return vhsDress(o, w, h);
 
   if (o.look === "camcorder") {
     const hand = handheld(w, h, o.shake ?? 1.6);
@@ -728,6 +694,86 @@ export function dressFilter(o: DressOptions): Dress {
     ...(held ? heldGraph(w, h, texts, sideways) : [`[a2]${texts},format=yuv420p[v]`]),
   ].join(";");
   return { chrome, filter, audio: null, ...(held ? { extra: [o.held as string] } : {}) };
+}
+
+/** THE VHS TAPE (round 3, 2026-12-13 — "a tape someone shouldn't have"): a camcorder's take as it plays back years later
+ *  off a worn tape — not a filter over a clean picture but the tape's own picture:
+ *    the picture   cut to 4:3, brought DOWN to the tape's own 352 x 240 lines and back up, line-doubled (the interlaced
+ *                  feel), the colour carried at a quarter of that (yuv411) and smeared sideways, blacks lifted, the
+ *                  highlights blooming, uneven black edges either side;
+ *    the faults    the head-switch band at the foot, a tracking tear drifting down now and then, line jitter, dropouts,
+ *                  chroma noise — and the picture ROLLS once at the scare beat;
+ *    the screen    the VCR's own block letters — PLAY with its triangle for the first seconds, SP, the tape counter and
+ *                  the camcorder's date in the tape's year — drawn at the tape's size BEFORE all of it, so they smear too
+ *    the sound     mono, band-limited, wow and flutter, hiss, a head-switch tick at the start, a thump at the roll.
+ *  "chewed" is a tape the machine has eaten once: more dropouts, a wider tear, more jitter, less colour. */
+export const VHS_LINES = { w: 352, h: 240 } as const;
+export const VHS_YEARS = [1986, 1991, 1997] as const;
+export const VHS_YEAR_DEFAULT = 1991;
+export const vhsYearOf = (v: unknown): number => { const n = Math.round(Number(v)); return (VHS_YEARS as readonly number[]).includes(n) ? n : VHS_YEAR_DEFAULT; };
+export const tapeWearOf = (v: unknown): TapeWear => (String(v ?? "").trim().toLowerCase() === "chewed" ? "chewed" : "worn");
+/** The scare beat the picture rolls at: a little past the middle of the take. */
+export const vhsBeat = (seconds?: number): number => Math.round(Math.max(3, (Number(seconds) || 10) * 0.58) * 10) / 10;
+function vhsDress(o: DressOptions, w: number, h: number): Dress {
+  const mono = filterPath(o.fontMono || o.font);
+  const chewed = o.tape?.wear === "chewed", year = vhsYearOf(o.tape?.year);
+  const LW = VHS_LINES.w, LH = VHS_LINES.h;
+  const cw = even(Math.min(w, (h * 4) / 3)), ch = even(Math.min(h, (cw * 3) / 4));
+  const T = vhsBeat(o.seconds), secs = Math.max(4, Math.ceil(Number(o.seconds) || 15) + 1);
+  // the camcorder's date, in the tape's year (its month and day the take's own, when it has them)
+  const md = /^([A-Z]{3})\s+(\d{1,2})/.exec(String(o.stamp?.date || "").toUpperCase());
+  const date = `${md ? md[1] : "OCT"} ${md ? md[2] : "14"} ${year}`;
+  const time = String(o.stamp?.time || "9:41 PM").replace(/\\/g, "").replace(/:/g, "\\:");
+  const F = `fontfile='${mono}':fontsize=13:fontcolor=white`;
+  const osd = [
+    `drawtext=${F}:x=18:y=14:expansion=none:text='PLAY':enable='lt(t,4)'`,
+    ...[0, 1, 2, 3, 4].map((i) => `drawbox=x=${58 + i * 2}:y=${15 + i}:w=2:h=${11 - i * 2}:color=white:t=fill:enable='lt(t,4)'`),
+    `drawtext=${F}:x=${LW - 40}:y=14:expansion=none:text='SP'`,
+    `drawtext=${F}:x=18:y=${LH - 30}:text='%{pts\\:gmtime\\:${counterOf(o)}\\:%H\\\\\\:%M\\\\\\:%S}'`,
+    `drawtext=${F}:x=${LW - 104}:y=${LH - 44}:expansion=none:text='${time}'`,
+    `drawtext=${F}:x=${LW - 104}:y=${LH - 30}:expansion=none:text='${date}'`,
+  ].join(",");
+  const band = chewed ? 22 : 12, hs = 6, drop = chewed ? 16 : 6, jit = chewed ? 3 : 2;
+  // the tear drifts down the picture and is gone a third of the time
+  const trackY = `min(max(mod(t*${chewed ? 31 : 22}\\,${LH + 140})-70\\,0)\\,${LH - band})`;
+  const trackOn = `between(mod(t*${chewed ? 31 : 22}\\,${LH + 140})\\,70\\,${LH + 70})`;
+  const C = (...a: string[]) => a.join(",");
+  const hand = handheld(w, h, o.shake ?? 1.7);
+  const filter = [
+    `[0:v]${hand},crop=${cw}:${ch}:(iw-${cw})/2:(ih-${ch})/2,scale=${LW * 2}:${LH * 2}:flags=area,curves=all='0/0.07 0.5/0.52 1/0.93',format=gbrp,split[m][hl]`,
+    // the highlights bloom (everything heavy at twice the tape's lines, never the frame's: the tape has no more to give)
+    `[hl]curves=all='0/0 0.72/0 1/1',gblur=sigma=8[hg]`,
+    C(`[m][hg]blend=all_mode=screen:all_opacity=0.55,format=yuv444p,scale=${LW}:${LH}:flags=area`, osd,
+      `format=yuv411p,format=yuv444p,chromashift=cbh=3:crh=-2`, `eq=saturation=${chewed ? 0.85 : 1.12}:contrast=1.04`, "colorbalance=rs=0.04:bs=-0.03",
+      `noise=c0s=7:c1s=${chewed ? 30 : 22}:c2s=${chewed ? 30 : 22}:allf=t,split=3[p][tk][hd]`),
+    // the tracking tear: a strip of the picture slipped sideways, grey and snowy
+    `[tk]crop=${LW}:${band}:0:'${trackY}',crop=${LW - 12}:${band}:0:0,pad=${LW}:${band}:12:0:color=0x8a8a8a,eq=brightness=0.1:saturation=0.3,noise=c0s=60:c1s=8:c2s=8:allf=t[tkb]`,
+    // the head-switch band at the foot: its few lines pulled sideways, always
+    `[hd]crop=${LW}:${hs}:0:${LH - hs},crop=${LW - 9}:${hs}:0:0,pad=${LW}:${hs}:9:0:color=0x707070,noise=alls=50:allf=t[hdb]`,
+    `[p][tkb]overlay=0:'${trackY}':eval=frame:enable='${trackOn}'[p1]`,
+    `[p1][hdb]overlay=0:${LH - hs}[p2]`,
+    C(// dropouts: a thin white streak on a few frames
+      `[p2]drawbox=x='mod(floor(t*30)*71\\,${LW})':y='mod(floor(t*30)*131\\,${LH})':w='18+mod(floor(t*30)*53\\,70)':h=1:color=white@0.85:t=fill:enable='lt(mod(floor(t*30)*37\\,100)\\,${drop})'`,
+      // line jitter: the whole picture steps a pixel or two sideways now and then
+      `pad=${LW + 2 * jit}:${LH}:${jit}:0,crop=${LW}:${LH}:'${jit}+${jit}*eq(mod(floor(t*30)*7\\,11)\\,0)-${jit}*eq(mod(floor(t*30)*5\\,13)\\,0)':0,split[ra][rb]`),
+    // the roll at the scare beat: the frame slips down once through its black bar
+    `color=black:s=${LW}x10:r=30[bar]`,
+    C(`[ra][bar][rb]vstack=inputs=3:shortest=1,crop=${LW}:${LH}:0:'if(between(t\\,${T}\\,${T + 0.7})\\,(t-${T})/0.7*${LH + 10}\\,0)'`,
+      // back up: line-doubled, then to the frame's size, a faint line between every two
+      `scale=${LW * 2}:${LH}:flags=bilinear,scale=${LW * 2}:${LH * 2}:flags=neighbor`,
+      `drawgrid=w=iw:h=2:t=1:c=black@0.12,vignette=PI/4.4,scale=${cw}:${ch}:flags=bilinear`,
+      // black either side, its edges never straight
+      `pad=${w}:${h}:(ow-iw)/2+${r(w * 0.004)}:(oh-ih)/2:black`,
+      `drawbox=x='(iw-${cw})/2+${r(w * 0.004)}-2+mod(floor(t*30)\\,3)':y=0:w=4:h=ih:color=black@0.7:t=fill`,
+      `drawbox=x='(iw+${cw})/2+${r(w * 0.004)}-3+mod(floor(t*30)*2\\,3)':y=0:w=4:h=ih:color=black@0.7:t=fill`,
+      `format=yuv420p[v]`),
+    // the sound: a worn tape's — mono, no bass, no air, wow and flutter, hiss, a tick, a thump at the roll
+    `[0:a]aformat=channel_layouts=mono,highpass=f=110,lowpass=f=4300,vibrato=f=0.6:d=0.12,vibrato=f=9:d=0.03,volume=0.9[sa]`,
+    `anoisesrc=color=pink:amplitude=0.035:duration=${secs},highpass=f=1200,lowpass=f=7000[hiss]`,
+    `aevalsrc=exprs='0.5*sin(2*PI*2600*t)*between(t\\,0.30\\,0.315)+0.9*sin(2*PI*52*(t-${T}))*exp(-(t-${T})*8)*gte(t\\,${T})':duration=${secs}[fx]`,
+    `[sa][hiss][fx]amix=inputs=3:duration=first:normalize=0,aformat=channel_layouts=stereo[a]`,
+  ].join(";");
+  return { filter, audio: null, audioInGraph: true };
 }
 
 /** A HELD PHONE'S HAND, as a form or a job sends it: one of HAND_TONES — else undefined (the screen fills the frame). */

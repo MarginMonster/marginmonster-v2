@@ -459,8 +459,8 @@ test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm tw
   for (const x of shelf.tiles) {
     assert.ok(x.name.split(" ").length <= 4, x.name);
     // a real picture, or none (a marked placeholder) — never stand-in art
-    if (x.still) assert.ok(fs.existsSync(path.join(root, "public", x.still)), x.still);
-    if (x.clip) assert.ok(fs.existsSync(path.join(root, "public", x.clip)), x.clip);
+    if (x.still) assert.ok(fs.existsSync(path.join(root, "public", x.still.split("?")[0])), x.still);
+    if (x.clip) assert.ok(fs.existsSync(path.join(root, "public", x.clip.split("?")[0])), x.clip);
     // (…or THE DOORBELL, Phase B: built, but nothing of a porch has been filmed for free — its marked frame, live)
     assert.equal(!x.still, !!x.soon || x.key === "doorbell", x.key);
   }

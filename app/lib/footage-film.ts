@@ -54,7 +54,7 @@
  * NOT YET FILMED: nothing here has been run against the writer or a video model (2026-11-25: the local writer has no
  * credit, and a roll costs money). Every wording below is built from the single takes' own, which were. */
 
-import { camDate, camWhenJob, cameraLookOf, chosenClocks, filterPath, heldJob, type CameraLook, type HouseClock } from "./camera-dress.ts";
+import { camDate, camWhenJob, cameraLookOf, chosenClocks, filterPath, heldJob, tapeWearOf, vhsYearOf, type CameraLook, type HouseClock, type TapeWear } from "./camera-dress.ts";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, PORCH, houseRoom, placeByLight, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
 import {
   DRAMA_BOUNDS, DRAMA_CAUGHT, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
@@ -1385,6 +1385,8 @@ export type FootageOpts = {
   square?: boolean;
   /** the camcorder's clean digital display, not the tape's */
   digital?: boolean;
+  /** THE VHS TAPE: the year it was recorded and how worn it is */
+  tape?: { year: number; wear: TapeWear };
 };
 export function footageOptsOf(camera: CameraLook, f: FootageFilmForm, porch = false, room?: string): FootageOpts {
   const asked = todOf(f.tod);
@@ -1398,6 +1400,7 @@ export function footageOptsOf(camera: CameraLook, f: FootageFilmForm, porch = fa
   const seconds = takeSecondsFor(camera, f.seconds);
   if (camera === "phone") return { tod, todAsked: !!asked, seconds, phone: phoneKindOf(f.phone), ...(f.orient != null && String(f.orient).trim() ? { aspect: orientAspect(orientOf(f.orient)) } : {}) };
   if (camera === "camcorder") return { tod, todAsked: !!asked, seconds, aspect: "16:9", ...(camShapeOf(f.shape) === "square" ? { square: true } : {}), ...(camcorderLookOf(f.look) === "digital" ? { digital: true } : {}) };
+  if (camera === "vhs") return { tod, todAsked: !!asked, seconds, tape: { year: vhsYearOf(f.year), wear: tapeWearOf(f.look) } };
   return { tod, todAsked: !!asked, seconds };
 }
 /** …and what of them rides the queue (the server reads them again: job-queue.server.ts → generateFootageFilm). */
@@ -1409,6 +1412,8 @@ export function footageOptsPayload(camera: CameraLook, o: FootageOpts, f: { ir?:
     ...(o.phone ? { takePhone: o.phone } : {}),
     ...(o.square ? { takeShape: "square" } : {}),
     ...(o.digital ? { takeCamLook: "digital" } : {}),
+    // (the tape's wear rides as the camera's look; its year on its own)
+    ...(o.tape ? { takeCamLook: o.tape.wear, takeTapeYear: o.tape.year } : {}),
     ...(o.cams ? { takeCams: JSON.stringify(o.cams) } : {}),
   };
 }
@@ -1446,9 +1451,12 @@ export function oneTakeClock(night: HouseClock, o: { clock?: HouseClock; date?: 
  *  were written as a hallway and a living room, and a door "eased open on its own" that the idea never had). */
 export const HOUSE_PARTS_RULE = "THE CAMERAS' NAMES ARE THEIR PLACES: each moment happens in ITS camera's place, exactly as listed — never another room of the house. THE PLACE names this house and these places. THE IDEA's action is shared out across the cameras IN ORDER: each moment shows the part of the action that happens in its camera's place, the way the idea tells it (a man who comes in at the back door and walks into the kitchen: the back door's camera sees him come in, the kitchen's sees him walk in and stop). NOTHING HAPPENS THAT THE IDEA DOES NOT SAY: no door opens by itself, nothing moves on its own, nobody else comes, unless THE IDEA says so; a camera the action has not reached yet shows its place still, a moment before it arrives.";
 
+/** THE TAPE'S YEAR, as the writer is told it (round 3): a home video of its time — nothing in it newer than the tape. */
+export const vhsEraLine = (year: number): string => `THE TAPE WAS RECORDED IN ${year}: a family's own home video of that year. Everything in the picture is of its time — the clothes, the hair, the furniture, a tube television, a corded phone, wallpaper, carpet; NOTHING MODERN: no mobile phone, no flat screen, no laptop, no LED lights, no smart speaker, no car newer than the tape.`;
 function optionLines(camera: CameraLook, o: Partial<FootageOpts>, parts: FootageOpts["parts"] | null, porch: boolean): string[] {
   const out: string[] = [];
   if (o.tod) out.push(`THE TIME OF DAY — ${todLight(o.tod, camera)} Whatever is said above about night gives way to this; only THE IDEA's own words naming a time ("at noon", "3 a.m.") outrank it — then light it as they say, and answer that time of day.`);
+  if (camera === "vhs" && o.tape) out.push(vhsEraLine(o.tape.year));
   if (o.square) out.push("THE PICTURE IS CUT TO A SQUARE after it is filmed: keep everyone and everything that matters in the middle of the frame — nothing important at its left or right edge.");
   if (camera === "house" && !porch && parts && parts.length) {
     // (THE NAMES ARE THE PLACES, 2026-12-13: each camera's place as its name says — footage-options.ts → camRoomOf)

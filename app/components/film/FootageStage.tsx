@@ -138,7 +138,8 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
             <b className="bl">{digital ? "" : "SP "}{hms(run)}</b>
             <b className="br fs-date">{stamp.date}<br />{stamp.time}</b>
           </>}
-          {look === "vhs" && <><b className="tl">PLAY ▶</b><b className="bl">SP {hms(run)}</b></>}
+          {/* (the tape's own block letters, as the dress draws them — round 3: PLAY, SP, the counter, the hour and the date in the tape's year) */}
+          {look === "vhs" && <><b className="tl fs-vcr">PLAY ▶</b><b className="tr fs-vcr">SP</b><b className="bl fs-vcr">{hms(run)}</b><b className="br fs-vcr">9:41 PM<br />OCT 14 {opts.tapeYear || 1991}</b><i className={`fs-headsw${opts.tapeWear === "chewed" ? " is-chewed" : ""}`} aria-hidden="true" /></>}
           {look === "house" && <>
             <b className="tl fs-mono">{clock.date} {hms(clock.start + s)}</b>
             <b key={`cam${live}`} className={`bl fs-mono${live ? " is-flip" : ""}`}>{cams ? cams[live].name : ping ? "CAM 2" : "CAM 1"}</b>
@@ -223,6 +224,10 @@ export const FS_CSS = `
 .fs-doorbell .fs-screen::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:18px;box-shadow:inset 0 0 60px 24px rgba(0,0,0,.75)}
 .is-flip{animation:fs-flip .5s ease-out 1 both}
 @keyframes fs-flip{0%{transform:rotateX(90deg);opacity:0}100%{transform:none;opacity:1}}
+/* THE TAPE (round 3): the VCR's letters smeared red one way and blue the other, the head-switch band at the foot — still */
+.fs-hud .fs-vcr{font:400 12px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;color:#eef2ff;text-shadow:1.5px 0 rgba(255,40,80,.65),-1.5px 0 rgba(40,220,255,.6),0 0 3px rgba(255,255,255,.35)}
+.fs-headsw{position:absolute;left:0;right:0;bottom:0;height:6px;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(220,220,220,.35) 0 3px,rgba(40,40,40,.5) 3px 5px,rgba(160,160,160,.3) 5px 9px);transform:translateX(6px)}
+.fs-headsw.is-chewed{height:10px;opacity:.9}
 .fs-track{position:absolute;left:0;right:0;top:64%;height:10px;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(255,255,255,.22) 30%,rgba(255,255,255,.08) 70%,transparent);mix-blend-mode:screen}
 .fs-track.is-jump{animation:fs-jump .7s steps(4) 1 both}
 @keyframes fs-jump{0%{top:64%}25%{top:22%;height:26px}50%{top:48%;height:14px}75%{top:80%;height:6px}100%{top:64%;height:10px}}

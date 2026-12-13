@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BODYCAM_MARK, CAMERA_LOOKS, CAM_DAYS, camDate, cameraLookOf, clockAt, clockExpr, clockText, dressFilter, filterPath, handheld, timeLapseOf, HELD_SCREEN, HAND_SWATCH, HAND_TONES, HELD_BEHIND, HELD_GRAIN, HELD_LIGHT, HELD_ROLL, HELD_ZOOM, handToneOf, heldJob } from "../app/lib/camera-dress.ts";
+import { BODYCAM_MARK, VHS_YEAR_DEFAULT, tapeWearOf, vhsYearOf, CAMERA_LOOKS, CAM_DAYS, camDate, cameraLookOf, clockAt, clockExpr, clockText, dressFilter, filterPath, handheld, timeLapseOf, HELD_SCREEN, HAND_SWATCH, HAND_TONES, HELD_BEHIND, HELD_GRAIN, HELD_LIGHT, HELD_ROLL, HELD_ZOOM, handToneOf, heldJob } from "../app/lib/camera-dress.ts";
 
 const FONT = "C:/fonts/Poppins-Bold.ttf";
 const MONO = "C:/fonts/JetBrainsMono-Regular.ttf";
@@ -31,17 +31,27 @@ test("five cameras, and which one is the maker's pick", () => {
   for (const v of [undefined, null, "", "iphone", "tape", "cctv", "body cam", 1]) assert.equal(cameraLookOf(v), null, String(v));
 });
 
-test("CREEPY VHS (2026-12-12): a camcorder's take on a worn tape — 4:3 in the middle, the colour bleeding, a tracking band rolling, PLAY then the counter", () => {
-  const d = dressFilter({ look: "vhs", w: 1280, h: 720, font: "/f/bold.ttf", fontMono: "/f/mono.ttf" });
-  assert.ok(!d.chrome && d.audio && /highpass/.test(d.audio));
+test("CREEPY VHS, REBUILT (round 3, 2026-12-13): the tape's own picture — 352 x 240 lines, its faults, its VCR letters drawn first, its sound", () => {
+  const d = dressFilter({ look: "vhs", w: 1280, h: 720, seconds: 10, font: "/f/bold.ttf", fontMono: "/f/mono.ttf", stamp: { date: "DEC 13 2026", time: "9:41 PM" }, tape: { year: 1986, wear: "worn" } });
+  assert.ok(!d.chrome && d.audioInGraph && d.audio === null, "the sound is made in the graph");
   const f = d.filter;
-  assert.ok(f.startsWith("[0:v]scale=") && f.endsWith(",format=yuv420p[v]"), "held: the hand first");
-  assert.ok(f.includes("crop=960:720:(iw-960)/2:(ih-720)/2"), "4:3 out of the middle");
-  assert.ok(f.includes("pad=1280:720:(ow-iw)/2:(oh-ih)/2:black"), "black either side, back to the frame's size");
-  assert.ok(/scale=\d+:-2:flags=area,scale=960:720:flags=bilinear/.test(f), "the tape's own few lines");
-  assert.ok(/chromashift=cbh=\d+:crh=-\d+/.test(f), "the colour bleeds");
-  assert.equal((f.match(/drawbox=x=0:y='mod\(t\*/g) || []).length, 2, "the tracking band and its thin line, rolling down");
-  assert.ok(f.includes("text='PLAY':enable='lt(t,4)'") && f.includes("text='SP %{pts"), "PLAY for four seconds; the counter always");
+  assert.ok(f.startsWith("[0:v]scale=") && f.includes(",crop=960:720:(iw-960)/2:(ih-720)/2,scale=704:480:flags=area"), "held; 4:3; the heavy work at twice the tape's lines");
+  assert.ok(f.includes("scale=352:240:flags=area") && f.includes("format=yuv411p,format=yuv444p,chromashift="), "the tape's own lines, its quarter colour smeared");
+  // the letters BEFORE the tape: drawn at its size, then subsampled and noised with it
+  assert.ok(f.indexOf("text='PLAY'") < f.indexOf("format=yuv411p") && f.indexOf("text='DEC 13 1986'") < f.indexOf("format=yuv411p"), "the date in the tape's year, drawn first");
+  assert.ok(f.includes("expansion=none:text='9\\:41 PM'"));
+  assert.ok(/blend=all_mode=screen/.test(f) && f.includes("curves=all='0/0.07"), "blooming highlights, lifted blacks");
+  assert.ok(f.includes("[p][tkb]overlay=0:") && f.includes("[p1][hdb]overlay=0:234"), "the tracking tear and the head-switch band");
+  assert.ok(f.includes("vstack=inputs=3:shortest=1") && f.includes("between(t\\,5.8\\,6.5)"), "the roll at the scare beat (0.58 of 10 s), and bounded");
+  assert.ok(f.includes("scale=704:240:flags=bilinear,scale=704:480:flags=neighbor"), "line-doubled: the interlaced feel");
+  assert.ok(f.includes("pad=1280:720:") && (f.match(/drawbox=x='\(iw[-+]960\)\/2/g) || []).length === 2, "black either side, its two edges uneven");
+  assert.ok(f.includes("[0:a]aformat=channel_layouts=mono,highpass=f=110,lowpass=f=4300,vibrato=") && f.includes("anoisesrc=color=pink") && f.includes("amix=inputs=3:duration=first"), "mono, band-limited, wow and flutter, hiss, tick and thump");
+  // chewed: more of everything
+  const c = dressFilter({ look: "vhs", w: 1280, h: 720, seconds: 10, font: "/f/bold.ttf", tape: { wear: "chewed" } }).filter;
+  assert.ok(c.includes("\\,16)'") && !f.includes("\\,16)'") && c.includes("crop=352:22:"), "more dropouts, a wider tear");
+  assert.ok(c.includes("text='OCT 14 1991'"), "no stamp, no year: an October night in 1991");
+  assert.equal(vhsYearOf("1997"), 1997); assert.equal(vhsYearOf(2026), VHS_YEAR_DEFAULT);
+  assert.equal(tapeWearOf("CHEWED"), "chewed"); assert.equal(tapeWearOf("x"), "worn");
 });
 
 test("THE BODY CAM (\"What about body cam footage\"): worn on a chest — it bobs with each step; its date, time and number top-right; no maker's mark", () => {

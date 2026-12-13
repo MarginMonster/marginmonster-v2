@@ -456,7 +456,7 @@ export type TakeOptions = {
   turn?: <T>(run: () => Promise<T>) => Promise<T>;
   /** what its dressing prints instead of today: the clock its card says (a body cam's), the date and the hour a
    *  camcorder burns into its corner */
-  look?: Pick<TakeDress, "clock" | "stamp" | "counter" | "phone" | "digital" | "square">;
+  look?: Pick<TakeDress, "clock" | "stamp" | "counter" | "phone" | "digital" | "square" | "tape">;
   /** the phone, seen in a hand: the hand's skin tone (unset: the screen fills the frame) */
   hand?: string;
   /** A CARRIED MOMENT of a film (FOOTAGE_CARRY): its direction holds the shot it opens on — take.ts → carriedPrompt */
@@ -646,7 +646,8 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   // (the date and time the member picked, when they did: the body cam's clock, the camcorder's stamp)
   const night = chosenClocks([{ date: camToday(), start: (camera === "camcorder" ? 23 * 3600 + 47 * 60 : 23 * 3600 + 5 * 60) + (parseInt(stamp().slice(-4), 16) % (camera === "camcorder" ? 59 : 2900)) }], opts.date, opts.time)[0];
   const picked = !!(opts.date || opts.time);
-  const worn = camera === "bodycam" ? { clock: night } : camera === "camcorder" && picked ? { stamp: camStamp(night) } : {};
+  // (the VHS tape prints the take's day and hour in the tape's own year, and rolls at its scare beat: it needs the length)
+  const worn = camera === "bodycam" ? { clock: night } : camera === "camcorder" && picked ? { stamp: camStamp(night) } : camera === "vhs" ? { stamp: camStamp(night), seconds } : {};
   // (a film's moment prints what its card says — opts.look — in place of today)
   const dressed = await turn(() => dressTake(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }));
   const outPath = dressed || path.join(dir, soundName);

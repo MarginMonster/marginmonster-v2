@@ -1436,7 +1436,7 @@ test("THE DATE AND TIME ON THE CAMERA, PICKED IN SETUP (2026-12-12): the page po
   assert.ok(ff.includes("lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time,") && ff.includes("hand: opts.hand, date: opts.date, time: opts.time,"));
   // ONE TAKE: the body cam's clock and the camcorder's stamp; a house take's clock — as chosen
   const ts = read("app", "lib", "take.server.ts");
-  assert.ok(ts.includes("opts.date, opts.time)[0];") && ts.includes('camera === "camcorder" && picked ? { stamp: camStamp(night) } : {}'));
+  assert.ok(ts.includes("opts.date, opts.time)[0];") && ts.includes('camera === "camcorder" && picked ? { stamp: camStamp(night) } : camera === "vhs" ? { stamp: camStamp(night), seconds } : {}'));
   const hs = read("app", "lib", "house-take.server.ts");
   assert.ok(hs.includes("cut = { ...cut, clock: oneTakeClock(cut.clock, o) };") /* (2026-12-13: and the time of day's hour — footage-doorbell-day.test.ts) */);
 

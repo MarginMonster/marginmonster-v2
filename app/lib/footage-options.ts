@@ -171,12 +171,13 @@ export function houseParts(seconds: number, cams: readonly HouseCam[]): Array<{ 
 }
 
 /** WHICH ROWS EACH CAMERA SHOWS, in order (the doorbell is the house camera on its porch). */
-export type OptionRow = "tod" | "length" | "phoneKind" | "orient" | "view" | "shape" | "camLook" | "houseLength" | "houseCams" | "date" | "pov";
+export type OptionRow = "tod" | "length" | "phoneKind" | "orient" | "view" | "shape" | "camLook" | "houseLength" | "houseCams" | "date" | "pov" | "tapeYear" | "tapeWear";
 export function optionRows(camera: CameraLook, doorbell = false): OptionRow[] {
   if (camera === "house") return doorbell ? ["tod", "date"] : ["tod", "houseLength", "houseCams", "date"];
   if (camera === "phone") return ["phoneKind", "orient", "view", "tod", "length"];
   if (camera === "camcorder") return ["shape", "camLook", "tod", "length", "date"];
   if (camera === "pov") return ["pov", "tod", "length"];
-  if (camera === "vhs") return ["tod", "length"];
+  // (THE TAPE, round 3: the year it was recorded and how worn it is — in the open, before the time and the length)
+  if (camera === "vhs") return ["tapeYear", "tapeWear", "tod", "length"];
   return ["tod"];
 }

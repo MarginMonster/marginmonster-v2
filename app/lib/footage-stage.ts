@@ -41,6 +41,9 @@ export type StageOpts = {
   tone?: string;
   shape?: "wide" | "square";
   camLook?: "tape" | "digital";
+  /** the VHS tape's year (its date on the screen) and wear */
+  tapeYear?: number;
+  tapeWear?: "worn" | "chewed";
   cams?: ReadonlyArray<{ room: string; name: string }>;
   seconds?: number;
   scary?: number;
