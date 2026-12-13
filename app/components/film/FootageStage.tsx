@@ -31,6 +31,9 @@ export { STAGE_LOOKS, STAGE_BACKDROP, POV_BACKDROP, stageBackdrop, stageLookOf, 
  *  turnaround frames — none: a portrait that sways. */
 export type StageFace = { id: string; name: string; img: string; spin?: Spin | null };
 
+/** ms the figure stands facing you: when it arrives (so a glance — or a photograph — catches a face), and each time round */
+export const FACE_HOLD = 2200;
+
 const hms = (sec: number): string => { const s = ((Math.floor(sec) % 86400) + 86400) % 86400; return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, "0")).join(":"); };
 
 /** AN EMPTY PLACE: a dashed outline of somebody standing there (the hall's own shape). */
@@ -86,7 +89,8 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   // the phone's timer: it starts when somebody is picked
   const phoneT = rolling ? hms(Math.max(0, s - since)) : "00:00:00";
   return (
-    <section className={`fs fs-${look}${rolling ? " is-cast" : ""}${calm ? " is-calm" : ""}`} aria-label={t("Who's in it")}>
+    <section className={`fs fs-${look}${rolling ? " is-cast" : ""}${calm ? " is-calm" : ""}`} aria-labelledby="fs-who-h">
+      <h2 className="ff-lbl fs-lbl" id="fs-who-h"><span className="ff-n">1</span> {t("Who's in it")}</h2>
       <div className="fs-screen">
         <img className="fs-bg" src={stageBackdrop(look, povAt)} alt="" decoding="async" />
         <i className="fs-grain" aria-hidden="true" />
@@ -112,26 +116,24 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
           {look === "phone" && <><b className={`tc fs-timer${rolling ? " is-on" : ""}`}>{phoneT}</b><i className="fs-phone-stop" /></>}
           {look === "pov" && <b className="tr fs-mono fs-eye">POV</b>}
         </span>
-        {/* STEP 1, on the picture, in the hall's hand (never the hall's own box) */}
-        <p className="fs-step"><b><i>{t("Step 1")}</i> · {t("Who's in it")}</b></p>
         {/* WHO'S IN IT — standing in the picture: a tap is the picker */}
         <button type="button" className={`fs-who${face ? (face.spin ? " is-turn" : " is-bust") : " is-add"}`} aria-expanded={open} aria-controls="ff-who-sheet"
           aria-label={`${t("Who's in it")}: ${name} — ${t("Tap to change")}`} onClick={onOpen}
           onPointerEnter={() => setHot(true)} onPointerLeave={() => setHot(false)}>
           <span className="fs-fig" aria-hidden="true">
             <i className="fs-shadow" />
-            {face?.spin ? <Turntable key={face.id} spin={face.spin} name="" start={0} calm={calm} front={hot} look="stage" />
+            {face?.spin ? <Turntable key={face.id} spin={face.spin} name="" start={0} wait={FACE_HOLD} rest={FACE_HOLD} calm={calm} front={hot} look="stage" />
               : face ? <img key={face.id} className="fs-bust" src={face.img} alt="" decoding="async" />
               : <>{ADD_FIG}<span className="fs-plus"><b>+</b></span></>}
           </span>
         </button>
-        {/* THE NAME, with the hall's swap arrows */}
-        <div className="fs-tag">
-          <button type="button" className="fs-arrow" aria-label={t("Previous")} onClick={() => step(-1)}>‹</button>
-          <button type="button" className="fs-name" onClick={onOpen} aria-label={`${name} — ${t("Tap to change")}`}><span>{name}</span></button>
-          <button type="button" className="fs-arrow" aria-label={t("Next")} onClick={() => step(1)}>›</button>
-        </div>
         <a className="fs-back" href={back.href} aria-label={back.label}><span aria-hidden="true">‹</span></a>
+      </div>
+      {/* THE NAME, with the hall's swap arrows — under the picture, half over its edge (the feet stay in view) */}
+      <div className="fs-tag">
+        <button type="button" className="fs-arrow" aria-label={t("Previous")} onClick={() => step(-1)}>‹</button>
+        <button type="button" className="fs-name" onClick={onOpen} aria-label={`${name} — ${t("Tap to change")}`}><span>{name}</span></button>
+        <button type="button" className="fs-arrow" aria-label={t("Next")} onClick={() => step(1)}>›</button>
       </div>
       {below}
     </section>
@@ -150,7 +152,7 @@ export const FS_CSS = `
 .fs-vhs .fs-grain{background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.6) 100%),repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 2px)}
 .fs-hud{position:absolute;inset:0;pointer-events:none;color:#fff;font:700 12px/1.15 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-shadow:0 1px 2px rgba(0,0,0,.7);letter-spacing:.02em}
 .fs-hud b{position:absolute;display:flex;align-items:center;gap:6px;font-weight:700}
-.fs-hud .tl{top:15px;left:62px}.fs-hud .tr{top:15px;right:14px}.fs-hud .bl{bottom:58px;left:14px}.fs-hud .br{bottom:56px;right:14px;text-align:right;display:block}
+.fs-hud .tl{top:15px;left:62px}.fs-hud .tr{top:15px;right:14px}.fs-hud .bl{bottom:30px;left:14px}.fs-hud .br{bottom:28px;right:14px;text-align:right;display:block}
 .fs-hud .tc{top:12px;left:50%;transform:translateX(-50%)}
 .fs-camcorder .fs-hud{font:700 13px/1.15 Poppins,system-ui,sans-serif}
 .fs-date{color:#f6d38b}
@@ -177,29 +179,32 @@ export const FS_CSS = `
 .fs-torch{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 46% 40% at 50% 66%,rgba(255,240,200,.16),transparent 70%)}
 .fs-torch.is-flick{animation:fs-flick .8s steps(1) 1 both}
 @keyframes fs-flick{0%{opacity:1}12%{opacity:.15}24%{opacity:1}40%{opacity:.4}52%{opacity:1}}
-.fs-step{position:absolute;left:0;right:0;top:44px;margin:0;text-align:center;pointer-events:none}
-.fs-step b{display:inline-block;padding:4px 11px;border-radius:99px;background:rgba(12,18,15,.58);color:#fff;font:600 11.5px/1.2 Poppins,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;backdrop-filter:blur(2px)}
-.fs-step i{font-style:normal;color:#7ee0a6}
-.fs-who{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);height:58%;aspect-ratio:1/2;min-width:44px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fs-lbl{margin:0 0 8px}
+/* THE FIGURE: about three quarters of the picture, feet on the backdrop's own floor (--gx/--gy: where the floor is open at
+   the stage's crop — measured on each backdrop; the stairs fill the camcorder's middle, the bed the tape's right) */
+.fs{--gx:50%;--gy:6%}
+.fs-camcorder{--gx:36%;--gy:4%}.fs-vhs{--gx:34%;--gy:4%}.fs-doorbell{--gx:50%;--gy:5%}.fs-house{--gy:7%}.fs-phone{--gy:5%}
+.fs-who{position:absolute;left:var(--gx);bottom:var(--gy);transform:translateX(-50%);height:76%;aspect-ratio:1/2;min-width:44px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fs-who:focus-visible{outline:3px solid #7ee0a6;outline-offset:3px;border-radius:12px}
 .fs-fig{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center}
 .fs-fig .hv-stage-fig{height:100%;width:auto;max-width:none;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55)) brightness(.94)}
 .fs-house .fs-fig .hv-stage-fig,.fs-doorbell .fs-fig .hv-stage-fig,.fs-house .fs-bust,.fs-doorbell .fs-bust{filter:grayscale(1) contrast(1.05) drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .fs-shadow{position:absolute;left:12%;right:12%;bottom:-4px;height:14px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.6),transparent 70%)}
-.fs-bust{height:62%;width:auto;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:2px solid rgba(255,255,255,.85);box-shadow:0 10px 20px -8px rgba(0,0,0,.7);transform-origin:50% 100%;animation:fs-sway 3.6s ease-in-out infinite alternate}
+.fs-bust{height:82%;width:auto;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:2px solid rgba(255,255,255,.85);box-shadow:0 10px 20px -8px rgba(0,0,0,.7);transform-origin:50% 100%;animation:fs-sway 3.6s ease-in-out infinite alternate}
 @keyframes fs-sway{0%{transform:perspective(500px) rotateY(-12deg)}100%{transform:perspective(500px) rotateY(12deg)}}
 .fs-add-fig{height:100%;width:auto;fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.8);stroke-width:2.2;stroke-dasharray:6 5}
 .fs-plus{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:#0C7A46;color:#fff;display:grid;place-items:center;box-shadow:0 6px 14px -4px rgba(0,0,0,.6)}
 .fs-plus b{font:700 24px/1 Poppins,system-ui,sans-serif;margin-top:-2px}
-.fs-tag{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;max-width:calc(100% - 24px)}
-.fs-arrow{width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#fff;font:600 26px/1 Poppins,system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.8);cursor:pointer}
-.fs-name{min-height:36px;max-width:200px;padding:6px 14px;border:0;border-radius:99px;background:rgba(255,255,255,.94);color:#14201A;font:700 13.5px/1.1 Poppins,system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 16px -8px rgba(0,0,0,.7)}
+.fs-tag{position:relative;z-index:2;display:flex;align-items:center;width:max-content;max-width:calc(100% - 24px);margin:-22px auto 0;padding:0 2px;border-radius:99px;background:#fff;box-shadow:0 8px 20px -10px rgba(20,32,26,.55),0 0 0 1px rgba(20,32,26,.06)}
+.fs-arrow{width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#0C7A46;font:700 24px/1 Poppins,system-ui,sans-serif;cursor:pointer}
+.fs-name{min-height:44px;max-width:180px;padding:0 4px;border:0;border-radius:99px;background:transparent;color:#14201A;font:700 14px/1.1 Poppins,system-ui,sans-serif;cursor:pointer}
 .fs-name span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fs:not(.is-cast) .fs-name{background:rgba(255,255,255,.86);color:#0C7A46}
+.fs:not(.is-cast) .fs-name{color:#0C7A46}
 .fs-back{position:absolute;top:4px;left:4px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:#fff;text-decoration:none;font:600 26px/1 Poppins,system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .fs-back:focus-visible,.fs-arrow:focus-visible,.fs-name:focus-visible{outline:3px solid #7ee0a6;outline-offset:1px}
-.fs-below{margin-top:10px}
-@media (min-width:768px){.fs-screen{height:340px}.fs-who{height:62%}}
+.fs-below{margin-top:8px}
+.fs-pov .fs-screen{height:clamp(200px,27vh,300px)}
+@media (min-width:768px){.fs-screen,.fs-pov .fs-screen{height:360px}}
 @media (prefers-reduced-motion:reduce){.fs *,.fs *::before,.fs *::after{animation:none!important;transition:none!important}}
 .fs.is-calm *{animation:none!important}
 `;

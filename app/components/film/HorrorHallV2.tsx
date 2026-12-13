@@ -53,7 +53,7 @@ export const SWAY_MS = 3600;
 /** THE TURN: a stock actor's figure, turning by the clock. `look`: "hall" draws it as the house draws a figure (the
  *  same two pictures — in the hall's shadow, and in the bulb's light — so the hall's own grading lights it); "file"
  *  draws it once, for the cast file. `front`: looked at — it comes round to face you, and stops. */
-export function Turntable({ spin, name, start, wait = 0, calm, asleep = false, front = false, sway = false, look = "hall" }: { spin: Spin; name: string; start: number; wait?: number; calm: boolean; asleep?: boolean; front?: boolean; sway?: boolean; look?: "hall" | "file" | "stage" | "water" }) {
+export function Turntable({ spin, name, start, wait = 0, rest = 0, calm, asleep = false, front = false, sway = false, look = "hall" }: { spin: Spin; name: string; start: number; wait?: number; /** ms it stands facing you each time round (the found-footage stage: a face, not a back, is what a glance catches); 0 = never stops */ rest?: number; calm: boolean; asleep?: boolean; front?: boolean; sway?: boolean; look?: "hall" | "file" | "stage" | "water" }) {
   const pic = useRef<HTMLImageElement | null>(null);
   const lit = useRef<HTMLImageElement | null>(null);
   const toFront = useRef(front);
@@ -114,7 +114,12 @@ export function Turntable({ spin, name, start, wait = 0, calm, asleep = false, f
         // (on round the way it turns, three times as quick, to the next time it faces you — and it stays there)
         const goal = Math.ceil(pos / n - 0.001) * n;
         pos = Math.min(goal, pos + dt * perMs * 3);
-      } else pos += dt * perMs * (1 - TURN_EASE * Math.cos(((pos - start) / n) * Math.PI * 2)); // (slow while facing you, quick while the back is to you — the owner, 2026-12-12)
+      } else {
+        const lap = Math.floor((pos - start) / n);
+        pos += dt * perMs * (1 - TURN_EASE * Math.cos(((pos - start) / n) * Math.PI * 2)); // (slow while facing you, quick while the back is to you — the owner, 2026-12-12)
+        // (`rest`: round to the front again — it stops there a while, facing you)
+        if (rest > 0 && Math.floor((pos - start) / n) > lap) { pos = start + (lap + 1) * n; held = rest; }
+      }
       const i = wrap(pos);
       if (i !== shown && ready[i]) {
         shown = i;
@@ -125,7 +130,7 @@ export function Turntable({ spin, name, start, wait = 0, calm, asleep = false, f
     };
     raf = requestAnimationFrame(tick);
     return () => { alive = false; cancelAnimationFrame(raf); };
-  }, [spin.base, spin.q, spin.n, start, wait, calm, asleep, onScreen, sway]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [spin.base, spin.q, spin.n, start, wait, rest, calm, asleep, onScreen, sway]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = spinFrame(spin, start);
   if (look === "file") return <img ref={pic} className="hv-file-fig" src={first} alt={name} draggable={false} decoding="sync" />;
   // (decoded before it is painted, never after: a frame swapped in and decoded a moment later is a figure that blinks out)

@@ -881,6 +881,8 @@ export default function FoundFootage() {
               : next && !own.trim() ? <><Ico n="check" size={13} /> {t("Empty is fine — the writer picks up where the last night stopped.")}</>
               // (a film of their own words is anything at all — "not limited", the owner, 2026-11-25: the dog raiding the
               //  fridge read "Slow and still is what frightens" under it. One take keeps the line it always had.)
+              // (on a stage the ready scenes under the box show how — no how-to line)
+              : lander ? null
               : film ? t("Say where it happens, who is there, and how it ends — the writer builds the moments.")
               : t("Slow and still is what frightens. It never speaks — nobody's words are put in its mouth.")}
           </span>
@@ -892,7 +894,7 @@ export default function FoundFootage() {
         {!lander && <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} t={t} />}
         {/* ON A STAGE: two or three ready scenes for THIS camera, one tap each (the doorbell's own; the others' cards) */}
         {lander && (
-          <div className="ff-chips ff-ready" role="group" aria-label={t("Ready-made scenes")}>
+          <div className="ff-chips ff-chips-row ff-ready" role="group" aria-label={t("Ready-made scenes")}>
             {doorOn
               ? DOOR_IDEAS.map((x) => {
                   const on = own === t(x.text);
@@ -1196,7 +1198,7 @@ export default function FoundFootage() {
 
       {/* THE BUTTON — one take: today's, exactly. A film: write it (free), then roll the reel as it stands */}
       <section className="ff-card ff-go-card">
-        {lander && <span className="ff-go-kick"><i>{t("Step 3")}</i> · {t("Go")}</span>}
+        {lander && <h2 className="ff-lbl ff-go-lbl"><span className="ff-n">3</span> {t("Roll it")}</h2>}
         {!film ? (
           <fetcher.Form method="post" onSubmit={() => setSentSig(sig)}>
             <input type="hidden" name="intent" value="take" />
@@ -1277,7 +1279,7 @@ export default function FoundFootage() {
         )}
         {!d.hasPlan && <p className="ff-err">{t("Pick a plan on the Dashboard first — film runs on tokens.")}</p>}
         {d.hasPlan && !d.canFilm && <p className="ff-err">{t("Your plan doesn't include video yet — upgrade to make films.")}</p>}
-        {written && !ownReady && <p className="ff-hint ff-hint-c">{t("Say what happens, in a few words.")}</p>}
+        {written && !ownReady && <p className="ff-hint ff-hint-c">{lander ? t("Type an idea or tap a scene") : t("Say what happens, in a few words.")}</p>}
         {film && shown && !otherCam && blank >= 0 && <p className="ff-hint ff-hint-c">{t("Moment {n} has no words yet — write what the camera catches, or remove it.", { n: blank + 1 })}</p>}
         {film && writeErr && !writing && <p className="ff-err" role="alert">{writeErr}</p>}
         {data?.error && <p className="ff-err" role="alert">{data.error}</p>}
@@ -1345,21 +1347,30 @@ const FF_LANDER_CSS = `
 .is-lander .ff-what{padding:12px 12px 12px}
 .is-lander .ff-what .ff-lbl{margin-bottom:6px}
 .ff-ready{margin-top:8px}
-.ff-ready .ff-chip{min-height:40px;padding:0 13px;font-size:12.5px}
+.ff-ready.ff-chips-row{flex-wrap:wrap;overflow:visible}
+.ff-ready .ff-chip{min-height:40px;padding:0 12px;font-size:12.5px}
+.is-pov .ff-ready.ff-chips-row{flex-wrap:nowrap;overflow-x:auto}
+.is-pov .ff-ready .ff-chip{padding:0 10px;font-size:12px}
 .ff-chips-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .ff-chips-row::-webkit-scrollbar{display:none}
 .ff-chips-row .ff-chip{flex:none}
-.fs-below .ff-meter{margin-top:8px}
+.fs-below .ff-meter{margin-top:4px}
+.fs-below .ff-chip{min-height:40px;padding:0 12px;font-size:12.5px}
+.is-lander .ff-what .ff-own-state:not(:has(button)):not(:has(svg)){display:none}
 .is-lander .ff-go-card{background:none;border:0;box-shadow:none;padding:2px 0 4px;text-align:center}
-.ff-go-kick{display:block;margin:0 0 6px;font:600 11px/1.2 Poppins,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2,#4A554E)}
-.ff-go-kick i{font-style:normal;color:var(--green,#0C7A46)}
+.ff-go-lbl{justify-content:center;margin:0 0 6px}
+.is-lander .ff-go-card .ff-note{display:none}
+.is-lander .ff-go-card:has(.ff-go:disabled) .ff-eta{display:none}
+.is-lander .ff-go-card .ff-eta{margin-top:4px}
+.is-lander .ff-go-card .ff-hint-c{margin:4px 0 0}
 .is-lander .ff-go{display:flex;flex-direction:column;gap:8px;width:auto;min-width:200px;min-height:0;margin:0 auto;padding:4px 10px;background:none;border-radius:16px;color:var(--ink,#14201A);box-shadow:none;font:700 14.5px/1.25 Poppins,sans-serif}
-.is-lander .ff-go::before{content:"";flex:none;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#FF3B30 0 26px,#fff 27px 31px,#1B1F1D 32px);box-shadow:0 10px 22px -8px rgba(229,72,58,.65)}
+.is-lander .ff-go::before{content:"";flex:none;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#E8231A 0 26px,#fff 27px 31px,#1B1F1D 32px);box-shadow:0 10px 22px -8px rgba(232,35,26,.7)}
 .is-lander .ff-go::after{display:none}
 .is-lander .ff-go .ff-go-dot,.is-lander .ff-go svg{display:none}
-.is-lander .ff-go:disabled{filter:saturate(.75);opacity:.8}
+.is-lander .ff-go:disabled{filter:none;opacity:1;color:var(--ink2,#4A554E);cursor:not-allowed}
+.is-lander .ff-go:disabled::before{background:radial-gradient(circle,#C8CDCA 0 26px,#fff 27px 31px,#8E9691 32px);box-shadow:none}
 .is-lander .ff-go.is-rolling:disabled{background:none;color:var(--ink,#14201A);box-shadow:none;opacity:1}
-.is-lander .ff-go.is-rolling::before{background:radial-gradient(circle,#FF3B30 0 13px,#1B1F1D 14px 26px,#fff 27px 31px,#1B1F1D 32px)}
+.is-lander .ff-go.is-rolling::before{background:radial-gradient(circle,#E8231A 0 13px,#1B1F1D 14px 26px,#fff 27px 31px,#1B1F1D 32px)}
 .is-lander .ff-go:focus-visible{outline:3px solid var(--green,#0C7A46);outline-offset:2px}
 .is-lander .ff-go-card .ff-eta{justify-content:center}
 .ff-sets-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--line,#E4DFCF);border-radius:14px;background:var(--card,#fff);color:var(--ink,#14201A);font:inherit;text-align:left;cursor:pointer}

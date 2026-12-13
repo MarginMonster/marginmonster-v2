@@ -46,7 +46,11 @@ test("every backdrop is on disk; the POV changes its backdrop with its place", (
 
 test("the figure turns as the hall's cast turns; no frames → it sways; nobody → the Add cast figure", () => {
   assert.match(stage, /import \{ Turntable \} from "\.\/HorrorHallV2";/);
-  assert.match(stage, /face\?\.spin \? <Turntable key=\{face\.id\} spin=\{face\.spin\}[^>]*front=\{hot\} look="stage" \/>/);
+  assert.match(stage, /face\?\.spin \? <Turntable key=\{face\.id\} spin=\{face\.spin\} name="" start=\{0\} wait=\{FACE_HOLD\} rest=\{FACE_HOLD\}[^>]*front=\{hot\} look="stage" \/>/);
+  // it ARRIVES facing you (frame 0 is the front), and stops facing you each time round
+  assert.match(stage, /export const FACE_HOLD = \d{4};/);
+  // the figure is the star: three quarters of the picture, feet on the floor line
+  assert.match(FS_CSS, /\.fs-who\{position:absolute;left:var\(--gx\);bottom:var\(--gy\);[^}]*height:76%/);
   assert.match(stage, /className="fs-bust"/);
   assert.match(FS_CSS, /\.fs-bust\{[^}]*animation:fs-sway/);
   assert.match(stage, /t\("The writer picks"\)/);
@@ -82,7 +86,7 @@ test("the form still carries the cast — the stage only changes castId, the sam
 });
 
 test("the doorbell's own ready scenes, and every new word in five languages", () => {
-  const words = ["Ready-made scenes", "Settings", "Step 1", "Step 3", "Go", "What happens?", "The writer picks", "Who's in it", "Tap to change",
+  const words = ["Ready-made scenes", "Settings", "Roll it", "Type an idea or tap a scene", "What happens?", "The writer picks", "Who's in it", "Tap to change",
     "Late delivery", "Knock, nobody there", "She's back"];
   const doors = [...page.matchAll(/\{ key: "\w+", name: "([^"]+)", text: "([^"]+)" \}/g)];
   assert.equal(doors.length, 3);
@@ -95,4 +99,30 @@ test("the doorbell's own ready scenes, and every new word in five languages", ()
 test("taps are at least 44px on the stage", () => {
   assert.match(FS_CSS, /\.fs-arrow\{width:44px;height:44px/);
   assert.match(FS_CSS, /\.fs-back\{[^}]*width:44px;height:44px/);
+});
+
+test("the hall's Turntable: the front pause is optional and off by default — the hall turns as before", () => {
+  const hall = readFileSync(new URL("../app/components/film/HorrorHallV2.tsx", import.meta.url), "utf8");
+  assert.match(hall, /export function Turntable\(\{ spin, name, start, wait = 0, rest = 0,/);
+  assert.match(hall, /if \(rest > 0 && Math\.floor\(\(pos - start\) \/ n\) > lap\) \{ pos = start \+ \(lap \+ 1\) \* n; held = rest; \}/);
+  assert.doesNotMatch(hall, /rest=\{/);
+});
+
+test("one step style: 1 Who's in it, 2 What happens?, 3 Roll it — the numbered circle and plain words", () => {
+  assert.match(stage, /<h2 className="ff-lbl fs-lbl" id="fs-who-h"><span className="ff-n">1<\/span> \{t\("Who's in it"\)\}<\/h2>/);
+  assert.match(page, /<span className="ff-n">2<\/span> <label htmlFor="ff-own-in">\{t\("What happens\?"\)\}/);
+  assert.match(page, /<h2 className="ff-lbl ff-go-lbl"><span className="ff-n">3<\/span> \{t\("Roll it"\)\}<\/h2>/);
+  assert.doesNotMatch(stage, /fs-step/);
+});
+
+test("the REC button: camera red when it can start; grey ring + one line saying what to do when it can't", () => {
+  assert.match(page, /\.is-lander \.ff-go::before\{[^}]*#E8231A 0 26px/);
+  assert.match(page, /\.is-lander \.ff-go:disabled\{filter:none;opacity:1;/);
+  assert.match(page, /\.is-lander \.ff-go:disabled::before\{background:radial-gradient\(circle,#C8CDCA/);
+  assert.match(page, /lander \? t\("Type an idea or tap a scene"\) : t\("Say what happens, in a few words\."\)/);
+  // one short line: the long notes go, the time only once it can start
+  assert.match(page, /\.is-lander \.ff-go-card \.ff-note\{display:none\}/);
+  assert.match(page, /\.is-lander \.ff-go-card:has\(\.ff-go:disabled\) \.ff-eta\{display:none\}/);
+  // the POV can always start: its place and its scare are an idea
+  assert.match(page, /const ownReady = !!next \|\| !written \|\| !!povWalk \|\| own\.trim\(\)\.length >= 8;/);
 });
