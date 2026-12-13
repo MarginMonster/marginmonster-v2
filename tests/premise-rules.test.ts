@@ -92,7 +92,9 @@ test("the writer is given all of it — the idea's rules right after the idea, a
   assert.ok(eng.includes("but when the IDEA moves them (\"he ran to his parents' room\"), that IS such a move: the shots that come after it are in the new place"));
   // the Movie Maker sends the whole idea
   const page = read("app", "routes", "web.film.tsx");
-  assert.ok(page.includes("const topic = ((form.get(\"filmTopic\") as string) || \"\").trim().slice(0, IDEA_MAX);"));
+  // (2026-12-13: the room's picked PLACE rides after it — the idea itself is still read whole)
+  assert.ok(page.includes("const topicSaid = ((form.get(\"filmTopic\") as string) || \"\").trim().slice(0, IDEA_MAX);"));
+  assert.ok(page.includes("const topic = placedIdea(topicSaid, placeSaid).slice(0, IDEA_MAX);"));
   // (…and the guide box at the top of the Movie Maker, since 2026-11-26: the same idea, the same `topic`)
   assert.equal(page.split("maxLength={IDEA_MAX}").length - 1, 3, "both idea boxes, and the guide box");
 });
