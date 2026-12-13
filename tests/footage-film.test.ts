@@ -1111,7 +1111,7 @@ test("NEVER PAID FOR TWICE: the outline and the direction are kept as ckFo, ever
   // one write at a time: three moments checkpoint at once, and a lost checkpoint is a roll paid for again
   assert.ok(srv.includes("writing = writing.then(async () => { if (opts.jobId) await checkpointJob(opts.jobId, patch); }).catch(() => undefined);"));
   // THE OUTLINE AND THE DIRECTION: kept the moment each exists — with the day and the seed its clocks are picked by
-  assert.ok(srv.includes("await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed }) });") && srv.includes("await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed, direction }) });"));
+  assert.ok(srv.includes("await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed }) });") && srv.includes("await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed, direction, ...(coded.length ? { coded } : {}) }) });"));
   assert.ok(srv.includes('const kept = readJson(resume("ckFo"));') && srv.includes("let outline = approved || cleanFootageOutline(kept?.outline);"));
   assert.ok(srv.includes("let direction: FootageDirection = Array.isArray(kept?.direction) && kept.direction.length === outline.moments.length ? (kept.direction as FootageDirection) : [];") && srv.includes("if (!direction.length) {"));
   // EVERY MOMENT'S OWN RECORD: one JSON text each, read back on a resume
@@ -1146,7 +1146,7 @@ test("NEVER PAID FOR TWICE: the outline and the direction are kept as ckFo, ever
   // until 2026-11-25; the worker beats every running job as well, tests/job-beat.test.ts)
   assert.ok(srv.includes("const alive = setInterval(() => { void ckpt({ ckFbeat: Date.now() }); }, 4 * 60_000);") && srv.includes("} finally { clearInterval(alive); }"));
   // every key starts "ck": a retry from the Archive clears them all (web.archive.tsx drops every key that does)
-  for (const key of srv.match(/\bck[A-Z][A-Za-z]*/g) || []) assert.ok(/^ck(F[oamjht]|Fbeat|Take|Still|Opens|Roll|Raw|Host|Spoke|Cuts|Trim|Scare|House|Set|Scene|Cut|From|Carried|Last)$/.test(key), key);
+  for (const key of srv.match(/\bck[A-Z][A-Za-z]*/g) || []) assert.ok(/^ck(F[oamjht]|Fbeat|Take|Still|Opens|Roll|Raw|Host|Spoke|Cuts|Trim|Scare|House|Set|Scene|Cut|From|Carried|Last|ShortRefunded|ShortRefundedAmount)$/.test(key), key);
   assert.ok(read("app", "routes", "web.archive.tsx").includes('.filter(([k]) => !k.startsWith("ck"))'));
 });
 
@@ -1488,7 +1488,7 @@ test("A FILM NEVER SILENTLY BECOMES ONE TAKE (2026-12-12): the direction is read
   assert.ok(srv.includes('return oneTake(`the direction came back with fewer than ${enough === 1 ? "its one moment" : "two moments"}${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);'));
   assert.ok(srv.includes("faults?.push(why);") && srv.includes("faults?.push(`the writer did not answer ${what}"));
   // the reason on the piece — whichever way the one take is made
-  assert.ok(srv.includes("const keep = (id: string) => keepNightOn(id, outline, why);"));
+  assert.ok(srv.includes("const keep = (id: string) => keepNightOn(id, outline, why).then(settle);"));
   assert.ok(srv.includes('const single = why ? { oneTakeWhy: why.slice(0, 600) } : {};'));
   assert.ok(srv.includes("if (meta && !took && why) await db.asset.update({ where: { id }, data: { metaJson: JSON.stringify({ ...meta, ...single }) } });"));
   assert.ok(srv.includes("metaJson: JSON.stringify({ ...meta, ...single, ...(night ?"));

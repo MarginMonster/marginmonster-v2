@@ -42,6 +42,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
+import { refundTokens } from "./tokens.server";
 import { anthropicText } from "./anthropic.server";
 import { cameraLookOf, chosenClocks, footageCounters, handToneOf, straightClocks, type CameraLook, type HouseClock } from "./camera-dress";
 import { ffmpegTurn } from "./ffmpeg-turn";
@@ -51,7 +52,7 @@ import {
   FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_PART_PIECES, FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE,
   FOOTAGE_CARDS, FOOTAGE_LEAST_SECONDS, FOOTAGE_ONE_TAKE, oneTakeSeconds, footageOptsOf, shapeMoments, todTime, type FootageOpts, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
-  footageScenePrompt, momentCount, carriedState, FILMER_MOVES, filmerOut, filmerIsWoman, castOutline, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
+  footageScenePrompt, momentCount, carriedState, FILMER_MOVES, filmerOut, filmerIsWoman, castOutline, codeDirection, shortChange, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
   fallbackKeeps, nightTitle, onNight, porchFilm,
   type DirectedMoment, type FootageDirection, type FootageMoment, type FootageOutline,
 } from "./footage-film";
@@ -357,6 +358,9 @@ export async function joinFootage(moments: ReadonlyArray<{ file: string; when: s
 
 export type FootageFilmOptions = {
   shopId: string;
+  /** WHAT THE MEMBER PAID for the film (the job's prePaid chargedTokens) — a film that falls back to one take gives back
+   *  the difference (footage-film.ts → shortChange). `refunded`: already given back on an earlier run of the job. */
+  charged?: { tokens: number; fromExtra: number; refunded?: boolean };
   /** the outline the member approved… */
   outline?: FootageOutline;
   /** …or their idea (and the ready-made take it started from), and how many moments to write */
@@ -462,6 +466,27 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     return id;
   };
 
+  // A FILM PAID FOR AS A FILM AND DELIVERED AS ONE TAKE (2026-12-13 — live: 190 tokens for a 20 s, two-camera film, and a
+  // 12 s take came back): the difference goes back, once (claimed in the job before the credit, as every mid-job refund
+  // here is — job-queue.server.ts), and the piece says so. Never throws: a refund that fails never fails a delivered piece.
+  const settle = async (id: string): Promise<string> => {
+    const paid = opts.charged;
+    if (!paid || !(paid.tokens > 0) || paid.refunded || !opts.jobId) return id;
+    try {
+      const row = await db.asset.findUnique({ where: { id }, select: { metaJson: true } });
+      const meta = readJson(row?.metaJson || undefined) || {};
+      const back = shortChange(paid.tokens, Number(meta.seconds) || 0, camera);
+      if (back <= 0) return id;
+      await ckpt({ ckShortRefunded: true });
+      paid.refunded = true;
+      await refundTokens(opts.shopId, back, Math.min(back, Math.max(0, paid.fromExtra || 0)));
+      await ckpt({ ckShortRefundedAmount: back });
+      await db.asset.update({ where: { id }, data: { metaJson: JSON.stringify({ ...meta, shortRefund: back }) } });
+      console.log(`[footage-film] the film came back as one take — ${back} of ${paid.tokens} tokens given back`);
+    } catch (e) { console.error(`[footage-film] the one take's difference could not be given back: ${short(e)}`); }
+    return id;
+  };
+
   // ONE TAKE, THE WAY ONE TAKE IS ALWAYS MADE — what a film falls back to, so that a job is never lost for want of a
   // writer. Remembered (ckFo), so a resumed job goes straight back to its take and its own checkpoints.
   const oneTake = async (why: string, outline?: FootageOutline | null): Promise<string> => {
@@ -477,9 +502,16 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     const ready = card && (!idea || sameWords(idea, card.premise)) ? card.key : undefined;
     // (a next night with no outline and no words of its own: one take of where the last night stopped)
     const said = idea || (night ? night.last.line : "");
-    const keep = (id: string) => keepNightOn(id, outline, why);
+    const keep = (id: string) => keepNightOn(id, outline, why).then(settle);
     if (camera === "house") {
+      // (a reviewed outline's LAST moment, directed in code — its room, its camera's name, the cast's own words — never a
+      //  stock scare in another room under "CAM 4": footage-film.ts → codeDirection)
+      const lastI = outline ? outline.moments.length - 1 : -1;
+      const own = outline && lastI >= 0 && !ready ? codeDirection(castOutline(outline, cast), [lastI])[lastI] : null;
+      const ownScare = own && own.cam === "house" ? own.scare : undefined;
+      const camName = outline && lastI >= 0 ? outline.moments[lastI].cam : undefined;
       return generateHouseTake({
+        ...(ownScare ? { scare: ownScare, ...(pictured?.pic ? { thingPic: pictured.pic } : {}) } : {}), ...(camName ? { camName } : {}),
         shopId: opts.shopId, ...(ready ? { scareKey: ready } : { idea: said, from: card?.key, room: outline?.moments[outline.moments.length - 1]?.room || night?.last.rooms[night.last.rooms.length - 1] }),
         lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time, cast: opts.cast, section: opts.section, jobId: opts.jobId, ...kept1,
         resume: { ckScare: resume("ckScare"), ckHouse: resume("ckHouse"), ckSet: resume("ckSet"), ckScene: resume("ckScene"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCut: resume("ckCut") },
@@ -510,6 +542,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const today = text(kept?.today) || camToday();
   const seed = kept?.seed != null && Number.isFinite(Number(kept?.seed)) ? Number(kept?.seed) : seedOf(`${opts.jobId || stamp()}${outline.title}`);
   let direction: FootageDirection = Array.isArray(kept?.direction) && kept.direction.length === outline.moments.length ? (kept.direction as FootageDirection) : [];
+  // (the moments directed in code, from the outline itself — kept, so the piece can say so)
+  let coded: number[] = Array.isArray(kept?.coded) ? (kept.coded as unknown[]).map(Number).filter((n) => Number.isInteger(n)) : [];
   if (!direction.length) {
     await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed }) });
     const faults: string[] = [];
@@ -520,8 +554,21 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       console.log(`[footage-film] the direction came back with ${direction.filter(Boolean).length} moment(s) — asked for once more, whole`);
       direction = withDirected(direction, await directFootage(outline, faults));
     }
+    // THE DIRECTION BUILT IN CODE (2026-12-13 — live: the writer answered {"moments": "{\"value\": \"placeholder\"}"} twice, and a
+    // two-camera house film of 20 s became ONE stock take of a bedroom, "CAM 4", 12 s, the wrong figure): what the writer would
+    // not direct, asked twice, is directed from the REVIEWED outline itself — its lines, rooms, camera names, seconds, the
+    // cast's own words and the time of day — through the same rules a written direction meets (footage-film.ts → codeDirection)
+    const missing = undirected(direction);
+    if (missing.length) {
+      const built = codeDirection(castOutline(outline, cast), missing);
+      coded = missing.filter((i) => !!built[i]);
+      if (coded.length) {
+        console.error(`[footage-film] moment${coded.length > 1 ? "s" : ""} ${coded.map((i) => i + 1).join(", ")} directed from the outline itself — the writer would not${faults.length ? ` (${[...new Set(faults)].join("; ").slice(0, 300)})` : ""}`);
+        direction = withDirected(direction, built);
+      }
+    }
     if (direction.filter(Boolean).length < enough) return oneTake(`the direction came back with fewer than ${enough === 1 ? "its one moment" : "two moments"}${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);
-    await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed, direction }) });
+    await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed, direction, ...(coded.length ? { coded } : {}) }) });
   }
   // (WHO'S IN IT: the approved outline's thing is the cast's own words — the page is never trusted with them)
   // (THE LENGTH RULE — footage-mode.ts: a piece of one shot is 8 to 12 seconds, whatever the outline or an old draft says)
@@ -839,6 +886,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         kind: "take", template: "foundfootage", section: opts.section || "creator", aspect: fOpts.square ? "1:1" : aspect, seconds,
         // the job that made it (what waits for "my piece" asks for exactly this)
         ...(opts.jobId ? { jobId: opts.jobId } : {}),
+        // (an admin sees, small, which moments were directed in code because the writer would not — never a member)
+        ...(coded.length ? { directedInCode: coded.map((i) => i + 1) } : {}),
         // what it was made on, in one line each — as a take's record has it (the moments' own are under `footage`)
         take: {
           ...(opts.from && footageFrom(opts.from, camera) ? { from: opts.from } : {}), camera, film: made.length > 1, moments: made.length,

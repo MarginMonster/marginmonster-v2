@@ -311,7 +311,9 @@ async function refundPrepaidOnce(job: { id: string; shopId: string; type: string
       // aspect-refunded and then terminal-failed must not refund it twice.
       (typeof p.ckAspectRefundedAmount === "number" && p.ckAspectRefundedAmount > 0 ? p.ckAspectRefundedAmount : 0) +
       // …and for a photo edit the model did not make (returnDeclinedEdit, above): already given back.
-      (typeof p.ckDeclinedRefundedAmount === "number" && p.ckDeclinedRefundedAmount > 0 ? p.ckDeclinedRefundedAmount : 0);
+      (typeof p.ckDeclinedRefundedAmount === "number" && p.ckDeclinedRefundedAmount > 0 ? p.ckDeclinedRefundedAmount : 0) +
+      // …and for a found-footage film that came back as one take (footage-film.server.ts → settle): the difference went back.
+      (typeof p.ckShortRefundedAmount === "number" && p.ckShortRefundedAmount > 0 ? p.ckShortRefundedAmount : 0);
     const amount = Math.max(0, charged - alreadyRefunded);
     try {
       // chargedFromExtra records which bucket the spend came out of, so the
@@ -1551,6 +1553,8 @@ async function runJob(
             cast: ck("takeCast"),
             section: (payload.section as string) || "creator",
             jobId: takeJob,
+            // (what the member paid: a film that falls back to one take gives back the difference — footage-film.server.ts)
+            ...(payload.prePaid && typeof payload.chargedTokens === "number" && !payload.freeGen ? { charged: { tokens: payload.chargedTokens, fromExtra: typeof payload.chargedFromExtra === "number" ? payload.chargedFromExtra : 0, refunded: payload.ckShortRefunded === true } } : {}),
             resume: ck,
           })
           : payload.takeCamera === "house"

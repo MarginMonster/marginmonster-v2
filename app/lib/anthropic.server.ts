@@ -17,7 +17,16 @@ export interface AnthropicOptions {
    *  the supported way to guarantee a JSON object. Pass the field schema; the
    *  model is compelled to call the tool, and anthropicText returns
    *  JSON.stringify(tool input) so callers parse the string exactly as before. */
-  jsonSchema?: { name?: string; schema: Record<string, unknown> };
+  jsonSchema?: {
+    name?: string;
+    schema: Record<string, unknown>;
+    /** what the tool is for, in the model's words (default: a structured answer, filled in for real) */
+    description?: string;
+    /** STRICT TOOL USE (2026-12-13): the answer is held to the schema exactly — a list where a list is asked for, never a
+     *  string holding a placeholder (the live house direction came back {"moments": "{\"value\": \"placeholder\"}"}). A
+     *  request the API refuses for its schema (400) is sent once more without it, so strict can never cost an answer. */
+    strict?: boolean;
+  };
 }
 
 /** claude-sonnet-5 runs ADAPTIVE THINKING by default when the request has no
@@ -92,8 +101,9 @@ export async function anthropicText(
                 tools: [
                   {
                     name: opts.jsonSchema.name || "emit",
-                    description: "Return the requested ad-copy fields as structured JSON.",
+                    description: opts.jsonSchema.description || "Return the requested ad-copy fields as structured JSON.",
                     input_schema: opts.jsonSchema.schema,
+                    ...(opts.jsonSchema.strict ? { strict: true } : {}),
                   },
                 ],
                 tool_choice: { type: "tool", name: opts.jsonSchema.name || "emit" },
@@ -111,6 +121,11 @@ export async function anthropicText(
   }
 
   const bodyText = await res.text();
+  // (a strict schema the API will not take: the same request once more, as it always was)
+  if (!res.ok && res.status === 400 && opts.jsonSchema?.strict) {
+    console.error(`[anthropic] strict tool use refused (${bodyText.slice(0, 160)}) — asked again without it`);
+    return anthropicText(prompt, { ...opts, jsonSchema: { ...opts.jsonSchema, strict: false } });
+  }
   if (!res.ok) {
     throw new Error(`Anthropic API ${res.status}: ${bodyText.slice(0, 400)}`);
   }

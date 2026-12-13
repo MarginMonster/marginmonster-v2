@@ -91,7 +91,7 @@ test("the tokens go back once: claimed, credited, recorded — and a free make h
   assert.ok(fn.includes("tokensReturned: charged"), "the piece itself says what came back, for the page to show");
   assert.ok(fn.includes("DECLINED-EDIT REFUND FAILED after being claimed"), "a failed credit is loud");
   // a later terminal failure does not pay it again
-  assert.ok(q.includes("(typeof p.ckDeclinedRefundedAmount === \"number\" && p.ckDeclinedRefundedAmount > 0 ? p.ckDeclinedRefundedAmount : 0);"));
+  assert.ok(q.includes("(typeof p.ckDeclinedRefundedAmount === \"number\" && p.ckDeclinedRefundedAmount > 0 ? p.ckDeclinedRefundedAmount : 0)"));
   // and the job is NOT failed for it: no throw in the helper's happy path
   assert.ok(!fn.includes("throw "));
 });

@@ -62,6 +62,7 @@ import {
   type FootageForm, type Take, type TakeIdea, type TakeMood,
 } from "./take.ts";
 import type { FootageSeries } from "./film-series.ts";
+import { footageTakeTokens } from "./plan-config.ts";
 import { CHILD_SAFE, THING_PERSON, castBrief, childSafe, farPicture, castHeld, castJob, castThing, type FootageCast } from "./footage-cast.ts";
 import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
 
@@ -657,11 +658,16 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
 }
 
 /** THE SHAPE THE DIRECTION'S WRITER IS HELD TO. */
-export function footageDirectionSchema(camera: CameraLook): { name: string; schema: Record<string, unknown> } {
+/** what the direction's tool is for, as its writer reads it */
+export const FOOTAGE_DIRECTION_TOOL = "Return the film's direction: every moment asked for, written out in full as an object in the moments list. Real words in every field — never a placeholder, a sample value or a field left for later.";
+export function footageDirectionSchema(camera: CameraLook): { name: string; schema: Record<string, unknown>; description?: string; strict?: boolean } {
   const str = { type: "string" }, n = { type: "number" }, seen = { type: "boolean" };
   if (camera === "house") {
     return {
       name: "footage_house_direction",
+      // (2026-12-13: the tool says what it is for — the live answer was a placeholder where the moments belonged — and is held
+      //  to its schema exactly: anthropic.server.ts → strict)
+      description: FOOTAGE_DIRECTION_TOOL, strict: true,
       schema: {
         type: "object", additionalProperties: false, required: ["who", "thing", "moments"],
         properties: {
@@ -673,6 +679,7 @@ export function footageDirectionSchema(camera: CameraLook): { name: string; sche
   }
   return {
     name: "footage_direction",
+    description: FOOTAGE_DIRECTION_TOOL,
     schema: {
       type: "object", additionalProperties: false, required: ["moments"],
       properties: {
@@ -769,7 +776,7 @@ export function directionFaults(raw: unknown, o: FootageOutline, only?: readonly
   const r = unwrapDirection(readAnswer(raw));
   const list = r && Array.isArray(r.moments) ? r.moments : [];
   const wanted = only && only.length ? [...only] : o.moments.map((_, i) => i);
-  if (!list.length) return [`no moments in the answer (${String(typeof raw === "string" ? raw : JSON.stringify(raw) || "").slice(0, 160)})`];
+  if (!list.length) return [`${placeholderAnswer(raw) ? "the writer answered with a placeholder, not moments" : "no moments in the answer"} (${String(typeof raw === "string" ? raw : JSON.stringify(raw) || "").slice(0, 160)})`];
   const out: string[] = [];
   list.forEach((x, k) => {
     const m = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
@@ -894,6 +901,100 @@ export function parseFootageDirection(raw: unknown, o: FootageOutline, only?: re
 export const undirected = (d: FootageDirection): number[] => d.map((m, i) => (m ? -1 : i)).filter((i) => i >= 0);
 /** A direction with the moments a second answer wrote put in — never over one that was already there. */
 export const withDirected = (d: FootageDirection, more: FootageDirection): FootageDirection => d.map((m, i) => m || more[i] || null);
+
+/* ---- THE DIRECTION BUILT IN CODE (2026-12-13) ---- */
+
+/* Live roll on 6367f547: a house camera's two cameras, "Back door" and "Kitchen", 20 s, The Lodger. The reviewed outline
+ * was right, but the direction's writer answered {"moments": "{\"value\": \"placeholder\"}"} — twice. The film fell back
+ * to ONE take of a stock scene: a bedroom, "CAM 4", 12 s, a figure who was not The Lodger. The fix is never to drop what
+ * the member reviewed. A moment the writer would not direct is directed HERE, from the outline itself: its own line,
+ * its own room and camera name, its own seconds, THE THING in its own (cast) words, and the time of day. It still goes
+ * through the same parsers and rules as a written one (houseMoment / handMoment). */
+
+/** words cut to `max` at the last whole clause (a comma, a dash) — never mid-word */
+const clause = (s: string, max: number): string => {
+  const t = words(s, 1000).replace(/[.\s]+$/, "");
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const at = Math.max(cut.lastIndexOf(","), cut.lastIndexOf(" —"), cut.lastIndexOf(";"));
+  return (at > 40 ? cut.slice(0, at) : cut.slice(0, cut.lastIndexOf(" "))).trim();
+};
+/** speech taken out of a line: no word is ever given to the engine (nothing in a house take speaks) */
+const SPOKEN = /\b(speaks?|says?|said|whispers?|screams?|shouts?|yells?|laughs?|mouths?|talks?|tells?|replies|sings?|calls? out)\b/i;
+const unspoken = (s: unknown): string => {
+  const kept = sentencesOf(unquoted(s).replace(/\s+/g, " ").trim()).filter((x) => !SPOKEN.test(x)).join(" ");
+  return kept.replace(/[.!?\s]+$/, "");
+};
+/** "he", "she" or "it" for THE THING, from its own words */
+export const thingPronoun = (thing: string): "he" | "she" | "it" =>
+  /\b(woman|women|girl|lady|mother|mum|mom|grandmother|nun|bride|she|her|widow|wife|sister|daughter)\b/i.test(thing) ? "she"
+    : /\b(man|men|boy|guy|gentleman|father|dad|grandfather|priest|he|his|him|husband|brother|son|lodger|butler|old-timer)\b/i.test(thing) ? "he" : "it";
+/** THE THING in one short phrase starting "a"/"an" (one house take's rule) — who it is, up to its first "with" or comma.
+ *  Its whole look still reaches the picture word for word (houseMoment puts the outline's thing in the scene); this is
+ *  only how the beats name it, so a word like "mouth" in "no mouth at all" never reads as the thing speaking. */
+export const aThing = (thing: string): string => {
+  const head = unquoted(thing).replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s/)[0].split(/,\s*with\b|\s+with\s+|\s+whose\s+|\s+—\s+|;/)[0].replace(/[.!?,\s]+$/, "").replace(/^the\s+/i, "a ");
+  const t = SPOKEN.test(head) ? "" : words(head, 200);
+  if (!t) return thing.trim() ? "a figure" + (thingPronoun(thing) === "she" ? ", a woman" : thingPronoun(thing) === "he" ? ", a man" : "") + " exactly as described" : "";
+  return /^(a|an)\s/i.test(t) ? t : `a figure: ${t}`;
+};
+/** does a moment's line have somebody in it (and so THE THING, when the film has one)? */
+const SOMEBODY = /\b(he|she|it|they|him|her|someone|somebody|figure|man|woman|person|shape|silhouette|stranger|lodger|visitor|thing|creature|appears?|enters?|comes?|walks?|steps?|stands?|waits?|leans?|sits?|crosses|opens?)\b/i;
+
+/** ONE MOMENT DIRECTED FROM THE OUTLINE ALONE — the raw answer a writer would have given, in code. */
+export function codeMoment(o: FootageOutline, i: number): Record<string, unknown> {
+  const m = o.moments[i], last = i === o.moments.length - 1;
+  const line = unspoken(m.line) || "the place stays still";
+  const day = o.tod === "day";
+  const sound = day ? "an ordinary daytime hush, a car passing far off" : o.tod === "evening" ? "a quiet evening, a clock ticking" : "a quiet house at night, a clock ticking";
+  if (o.camera === "house") {
+    const room = houseRoom(m.room) || houseRoom("living");
+    const lit = room ? placeByLight(room, o.tod) : null;
+    const thing = aThing(o.thing);
+    const seen = !!thing && (SOMEBODY.test(line) || last);
+    // (the place as its camera has it, in a clause: a place of its own drops its heading, and nothing is cut mid-word)
+    const set = clause(String(lit?.empty || "").replace(/^[^:]{0,120}:\s*/, ""), 200);
+    if (!seen) return { n: i + 1, seen: false, set, happens: line.length >= 12 ? line : `${line}, slowly, at its real speed`, after: "the place stays exactly as it is now", sound };
+    // the way in: one of THIS place's own (a porch: its path; a room: its doorway)
+    const door = room?.camera ? (/\bpath\b/.test(room.camera.ways.source) ? "the path" : "the darkness at the edge of the picture")
+      : room && /\bdoor\b/i.test(room.name) && room.key.startsWith("own-") ? `the ${room.name.toLowerCase()}` : "the doorway";
+    // (its own line, word for word, is what it does here — said as what follows "he"/"she": "stands … as it happens here: …")
+    return {
+      n: i + 1, seen: true, who: thingPronoun(o.thing), thing, set, door,
+      stands: `stands in full view of the camera, as it happens here: ${line}`,
+      waits: "",
+      acts: last ? "stays exactly there, quite still, to the end" : "moves on, out of the picture, further in",
+      sound,
+    };
+  }
+  // A CAMERA SOMEBODY HOLDS: the same build as every written moment — off the subject, then it is found, three beats
+  const place = words(o.place, 300).replace(/[.\s]+$/, "") || "the same place as the moment before";
+  const who = words(aThing(o.thing).replace(/^a figure:\s*/i, ""), 40) || "the people there";
+  const seen = !!o.thing && (SOMEBODY.test(line) || last);
+  return {
+    n: i + 1, seen, who,
+    still: words(`${place}. ${line}.`, 600),
+    opens: "the floor and an ordinary corner of the same place, as the camera is lowered",
+    first: "the floor as the one filming moves",
+    finds: words(line, 150),
+    beats: [`${line}.`, "It carries on exactly as it is, at its real speed.", "The camera holds on it to the end, nothing else changes."],
+    // (the one filming says one short thing, under their breath — a take always has its voice; nobody in the picture speaks)
+    says: [{ text: o.kind === "plain" ? "Look at this." : last ? "Oh no. No, no, no." : "Wait. What is that?" }], asks: "looking", ends: last ? "stays" : "away", sound,
+  };
+}
+/** THE WHOLE DIRECTION, built in code: a moment for each place in `only` (all of them by default), each through the
+ *  same rules a written one meets — null only where even this is refused. */
+export function codeDirection(o: FootageOutline, only?: readonly number[]): FootageDirection {
+  const want = only && only.length ? only : o.moments.map((_, i) => i);
+  return parseFootageDirection(JSON.stringify({ moments: want.map((i) => codeMoment(o, i)) }), o, want);
+}
+/** WHAT A FILM THAT FELL BACK TO ONE TAKE GIVES BACK (2026-12-13): the film was paid for by its own seconds and parts
+ *  (plan-config.ts → footageTakeTokens); what was delivered is one take of `seconds`. The difference goes back — never
+ *  more than was charged, never below nothing. */
+export const shortChange = (charged: number, seconds: number, camera: CameraLook): number =>
+  Math.max(0, Math.floor(Number(charged) || 0) - footageTakeTokens(Number(seconds) || 0, 1, camera !== "house"));
+/** the writer gave a placeholder where its answer should be ({"value": "placeholder"}, "TODO", "…") */
+export const placeholderAnswer = (raw: unknown): boolean => /\b(placeholder|todo|tbd|lorem ipsum)\b/i.test(String(typeof raw === "string" ? raw : JSON.stringify(raw ?? "")).slice(0, 400));
 
 /* ---- THE PICTURES (a camera somebody holds or wears; a house camera's are the kept house's) ---- */
 
