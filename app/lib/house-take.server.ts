@@ -47,7 +47,7 @@ import { capLength, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, 
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { withStopPoint } from "./stop-point";
 import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
-import { figurePoseOf, type FigurePose } from "./figure-pose";
+import { poseFrom, type FigurePose } from "./figure-pose";
 
 /** What a house take's record carries its house under — and how the newest one is found. */
 export const HOUSE_NEEDLE = '"house":{"v":1';
@@ -247,7 +247,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     // (…and a CHILD cast is never drawn from a photo: their own words, word for word — footage-cast.ts → castWords)
     const castNow = o.scare || scare.uncast ? null : cleanFootageCast(o.cast);
     // (HOW THEY STAND OR FACE: the scene's own words — figure-pose.ts — never the portrait's pose)
-    const pose = known && known === castPic ? figurePoseOf(scare.scene) || figurePoseOf(scare.beats[0]) || figurePoseOf(o.idea) : null;
+    const pose = known && known === castPic ? poseFrom(scare.scene, scare.beats[0], o.idea) : null;
     const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }), pose)}` : castNow && !castPictured(castNow) ? ` WHO IT IS — exactly this, word for word: ${castWords(castNow)}.` : "";
     scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], "the scene", !!castNow, castNow, !!pose?.hidesFace, pose);
     await ckpt({ ckScene: scene });

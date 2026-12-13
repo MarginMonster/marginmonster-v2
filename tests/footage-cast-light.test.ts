@@ -30,7 +30,7 @@ test("the light of each place: infrared at night on a house camera, else the tim
 test("every still a cast figure is in is told: the film's moment, one take, the house camera", () => {
   const o = { kind: "scare" as const, camera: "phone" as const, aspect: "9:16" as const, place: "A TEST hallway.", thing: "a TEST pale woman", filmer: "" };
   const light = placeLightWords({ camera: "phone", tod: "night" });
-  const two = footageScenePrompt(o, { still: "A TEST hallway; she stands in the far doorway.", seen: true }, 2, { on: true, light });
+  const two = footageScenePrompt(o, { still: "A TEST hallway; she waits in the far doorway.", seen: true }, 2, { on: true, light });
   assert.ok(two.includes(castHeld("the second reference image", light)));
   assert.ok(takeStillPrompt({ still: "A TEST hallway; she stands in the far doorway, facing the phone.", genre: undefined } as never, "9:16", true, light).includes(castHeld("the reference image", light)));
   const srv = src("../app/lib/footage-film.server.ts"), house = src("../app/lib/house-take.server.ts"), take = src("../app/lib/take.server.ts");

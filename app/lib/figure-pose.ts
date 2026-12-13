@@ -10,6 +10,10 @@
 const POSES: ReadonlyArray<{ kind: string; re: RegExp; says: string; hidesFace?: true }> = [
   { kind: "back", hidesFace: true, re: /\b(?:back (?:turned )?(?:is )?(?:to|toward|towards) (?:the |us|the viewer|the lens)\w*|(?:with|her|his|their|its) back (?:turned |to )|back to (?:the )?camera|seen from behind|from behind|facing (?:the |a )?(?:wall|corner|away|the window|the door)\b|faces (?:the |a )?(?:wall|corner)|facing away|turned away|looking away from (?:the )?camera)/i,
     says: "seen FROM BEHIND: the back of the head and the back toward the camera, the face NOT visible, facing away (as the words say)" },
+  // (2026-12-13, "The Hallway Light (2)": "she stands at the far end" was drawn SITTING on the floor — "far" was the only
+  //  kind read, so nothing said or asked STANDING)
+  { kind: "standing", re: /\b(?:stands?|standing|stood|upright|on (?:her|his|their|its) feet)\b/i, says: "STANDING upright on their feet, as the words say — never sitting, lying or crouched" },
+  { kind: "facing", re: /\b(?:fac(?:es|ing) (?:the |us|the viewer)?\s?(?:camera|lens|viewer|us)\b|(?:looks?|looking|stares?|staring) (?:straight |right )?(?:at|into) (?:the )?(?:camera|lens)|toward(?:s)? the camera)/i, says: "FACING the camera, the face toward the lens, as the words say" },
   { kind: "seated", re: /\b(?:sits?|sitting|seated|sat)\b/i, says: "SITTING, as the words say — never standing" },
   { kind: "lying", re: /\b(?:lies|lying|laid|lay) (?:on|in|across|face|flat|curled|still)\b|\blying down\b/i, says: "LYING, as the words say — never standing" },
   { kind: "crouched", re: /\b(?:crouch\w*|squat\w*|hunch\w*|kneel\w*|knelt|curled up|on (?:all fours|hands and knees))\b/i, says: "CROUCHED LOW, as the words say — never standing upright" },
@@ -23,7 +27,10 @@ export type FigurePose = { kinds: string[]; words: string; hidesFace: boolean };
 export function figurePoseOf(...texts: ReadonlyArray<unknown>): FigurePose | null {
   // (a clause ends at a stop, a dash, or a joint into what happens LATER — ", and at about 6 seconds she turns": the turn
   //  is not how they are in the first frame)
-  const clauses = texts.flatMap((t) => String(t ?? "").replace(/\s+/g, " ").split(/(?<=[.;!?])\s+|\s+—\s+|,?\s+(?:and |, )?(?:then|until|when|before|after|at (?:about |around )?\d+(?:\.\d+)? seconds?)\b|,\s+and\s+(?=(?:she|he|it|they)\s+(?:slowly |suddenly )?(?:turns?|walks?|moves?|steps?|looks?|lifts?|raises?|comes?))/i)).map((c) => (c || "").trim()).filter(Boolean);
+  // (…and what comes AFTER "then", "until", "at N seconds" or ", and she turns" is later — never the first frame: cut off
+  //  — 2026-12-13, "stands" is a pose now, and "sits on the bed, then stands up" must stay seated)
+  const firstFrame = (t: unknown) => { const s = String(t ?? "").replace(/\s+/g, " "); const m = LATER.exec(s); return m ? s.slice(0, m.index) : s; };
+  const clauses = texts.flatMap((t) => firstFrame(t).split(/(?<=[.;!?])\s+|\s+—\s+|,?\s+(?:and |, )?(?:when|before|after)\b/i)).map((c) => (c || "").trim()).filter(Boolean);
   const kinds: string[] = [], said: string[] = [];
   let hidesFace = false;
   for (const p of POSES) {
@@ -37,7 +44,35 @@ export function figurePoseOf(...texts: ReadonlyArray<unknown>): FigurePose | nul
     if (!said.includes(bare)) said.push(bare);
   }
   if (!kinds.length) return null;
+  // ("standing" gives way to a more particular body — "stands, then crouches" is split above; "kneeling upright" is crouched)
+  if (kinds.includes("standing") && kinds.some((k) => BODY.includes(k) && k !== "standing")) kinds.splice(kinds.indexOf("standing"), 1);
+  if (kinds.includes("back") && kinds.includes("facing")) kinds.splice(kinds.indexOf("facing"), 1);
   return { kinds, words: said.slice(0, 3).join("; ").slice(0, 300), hidesFace };
+}
+
+/** where the first frame ends in the words: what follows happens later */
+const LATER = /,?\s+(?:and |, )?(?:then|until|at (?:about |around )?\d+(?:\.\d+)? seconds?)\b|,\s+and\s+(?=(?:she|he|it|they)\s+(?:slowly |suddenly )?(?:turns?|walks?|moves?|steps?|looks?|lifts?|raises?|comes?|stands? up|sits? down|gets? up))|(?:^|(?<=[.;!?])\s+)(?:then|later|suddenly|at (?:about |around )?\d+(?:\.\d+)? seconds?)\b/i;
+
+/** the kinds that say how the BODY is, and which way it FACES */
+const BODY = ["standing", "seated", "lying", "crouched"];
+const FACE = ["back", "facing"];
+
+/** THE POSE FROM SEVERAL WORDS, IN ORDER (2026-12-13, "The Hallway Light (2)"): the first words naming a pose give it, and
+ *  what they leave out — how the body is, which way it faces — is taken from the next words that say it. The writer's still
+ *  said "at the far end" and the idea said "stands": both are kept. null: none of the words names a pose. */
+export function poseFrom(...texts: ReadonlyArray<unknown>): FigurePose | null {
+  let out: FigurePose | null = null;
+  for (const t of texts) {
+    const p = figurePoseOf(t);
+    if (!p) continue;
+    if (!out) { out = { ...p, kinds: [...p.kinds] }; continue; }
+    const add = p.kinds.filter((k) => (BODY.includes(k) && !out!.kinds.some((x) => BODY.includes(x))) || (FACE.includes(k) && !out!.kinds.some((x) => FACE.includes(x))));
+    if (!add.length) continue;
+    out.kinds.push(...add);
+    if (add.includes("back")) out.hidesFace = true;
+    if (!out.words.includes(p.words)) out.words = `${out.words}; ${p.words}`.slice(0, 300);
+  }
+  return out;
 }
 
 /** What the picture model is told of the pose: the words' own clause and what it means — and that the portrait gives
@@ -56,7 +91,8 @@ export function poseFirst(p: FigurePose | null | undefined): string {
   return `FIRST, HOW THEY ARE — before anything else: "${p.words}" — ${means}. Any reference picture of them gives WHO they are only: they are never posed, turned or framed as in it.`;
 }
 /** The after-draw look's pose question (footage-cast.ts → castLitQuestion). */
-export const poseQuestion = (p: FigurePose): string => `THREE: is the figure posed as these words say — "${p.words}" (${POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => x.kind === "back" ? "seen from behind, the face not visible" : x.kind).join(", ")})?`;
+export const poseQuestion = (p: FigurePose): string => `THREE: is the figure posed as these words say — "${p.words}" (${POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => POSE_ASKED[x.kind] || x.kind).join(", ")})? Judge the body — standing, sitting, lying or crouched — and which way they face; a different one is false.`;
+const POSE_ASKED: Record<string, string> = { back: "seen from behind, the face not visible", standing: "standing upright", facing: "facing the camera", seated: "sitting", lying: "lying down", crouched: "crouched low", far: "far from the camera", half: "half hidden" };
 
 /** …and what MUST READ of somebody whose face is hidden on purpose: their outline, never a turned-round face. */
 export const OUTLINE_READS = "BUT IT MUST READ: its outline — head, hair, shoulders and back — is clearly visible at a glance even when the picture is small, lit by the spill of this place's own light; it is NEVER turned round to show its face, and never lost in black.";

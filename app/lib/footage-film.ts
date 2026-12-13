@@ -177,7 +177,7 @@ export const prose = (s: unknown, max: number): string => {
   return (sp > 0 ? cut.slice(0, sp) : t.slice(0, max)).replace(/[\s,;:—–-]+$/, "").trim();
 };
 const stop = (s: string): string => (s && !/[.!?…—]$/.test(s) ? `${s}.` : s);
-const shapeOf = (aspect: "9:16" | "16:9"): string => (aspect === "16:9" ? "Wide 16:9 picture." : "Vertical 9:16 picture.");
+const shapeOf = (aspect: "9:16" | "16:9"): string => (aspect === "16:9" ? "Wide 16:9 picture." : "Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides.");
 
 /** How many moments were asked for: a whole number from 1 to FOOTAGE_MAX_MOMENTS (anything else: 1). */
 export const momentCount = (v: unknown): number => {

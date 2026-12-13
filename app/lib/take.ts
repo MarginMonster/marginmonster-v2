@@ -305,7 +305,7 @@ export const takeIdea = (key: unknown): TakeIdea | undefined => TAKE_IDEAS.find(
 const one = (s: unknown, max: number) => clauseCut(String(s ?? "").replace(/\s+/g, " ").trim(), max);
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const stop = (s: string) => (s && !/[.!?]$/.test(s) ? `${s}.` : s);
-const shapeOf = (aspect: "9:16" | "16:9") => (aspect === "16:9" ? "Wide 16:9 picture." : "Vertical 9:16 picture.");
+const shapeOf = (aspect: "9:16" | "16:9") => (aspect === "16:9" ? "Wide 16:9 picture." : "Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides.");
 
 /** A DRAMA's picture (not a creature's): a body camera's own frame — and the bounds every one of them keeps. */
 export const DRAMA_CAUGHT = "A single frame from a body camera's own recording at night: worn on an officer's chest, seen through its wide-angle lens so the edges bow slightly outward; a small, hard camera sensor — a little over-sharpened, noisy in the dark, slightly washed colours. Real footage of real people — never CGI, never a render, never an illustration.";
@@ -849,11 +849,20 @@ export const TAKE_LIFT_MAX_DB = 30;
  *  almost nothing): a hand-held clip carries its room — handling, breathing, the place's hum and creaks, footsteps — at
  *  about -30 dB mean; and where the engine gave next to nothing, a ROOM-TONE floor under it (about -40 dB), never silence. */
 export const TAKE_HAND_ROOM_DB = -30;
-export const TAKE_HAND_LIFT_MAX_DB = 40;
+export const TAKE_HAND_LIFT_MAX_DB = 20;
 /** …and how far a loud one is brought down */
 export const TAKE_HAND_CUT_MAX_DB = 15;
-/** a hand-held mix's peak ceiling (-3 dB: AAC overshoots a ceiling nearer 0) */
-export const TAKE_HAND_PEAK = 0.7;
+/** a hand-held mix's peak ceiling (-6 dB — 2026-12-13, "The Hallway Light (2)": peaks at -0.8 were too hot) */
+export const TAKE_HAND_PEAK = 0.5;
+/** THE LEVEL A TAKE WITH NOBODY SPEAKING PLAYS AT (2026-12-13, "The Hallway Light (2)" and "Corridor, Back Turned": both
+ *  finished at -16 LUFS — mean -18.0 and -19.4 dB, peaks -0.8 and -0.3 — because the finished take was levelled like a
+ *  film where somebody speaks). The room alone is levelled to about -30 LUFS, turned up by TAKE_ROOM_LEVEL_MAX_DB at most,
+ *  its peaks under -6 dB, and never turned up at all under TAKE_ROOM_HISS_LUFS (hiss or silence). */
+export const TAKE_ROOM_LUFS = -30;
+export const TAKE_ROOM_LEVEL_MAX_DB = 20;
+export const TAKE_ROOM_HISS_LUFS = -50;
+/** levelFilm's options for a take with nobody speaking */
+export const ROOM_LEVEL = { maxBoost: TAKE_ROOM_LEVEL_MAX_DB, peak: TAKE_HAND_PEAK, quietUnder: TAKE_ROOM_HISS_LUFS } as const;
 /** under this after the lift, the room is next to nothing: the hiss bed comes up to a room tone */
 export const TAKE_ROOM_FLOOR_DB = -50;
 /** …and under this the engine gave silence, not a room */

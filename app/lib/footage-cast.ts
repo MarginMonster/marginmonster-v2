@@ -235,6 +235,8 @@ export type CastCheck = { what: string; distance?: number | null; again?: number
   /** THE FINISHED CLIP, looked at (castRollLook): is the one in it the cast figure — and which of their signature features
    *  were missing. RECORDED ONLY: a roll is paid for, so nothing is rolled again on it. */
   same?: boolean; missing?: string[]; at?: number;
+  /** the first picture, when a redraw was kept in its place (/renders/…) — to be looked at after */
+  first?: string;
   /** the still is posed as the words say (the third question — only asked when they give a pose) */
   pose?: boolean };
 /** THE LOOK AT THE FINISHED CLIP (2026-12-13, "The Hallway Light": Lullaby came out upright, head straight, mouth neutral,

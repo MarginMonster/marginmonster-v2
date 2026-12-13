@@ -587,13 +587,13 @@ test("THE PLACE AND THE THING, WORD FOR WORD, IN EVERY PICTURE — the first fro
   const still = "The camera looks down the hallway from the bedroom door: at the far end, by the coat rack, she stands with her back to the camera.";
   // THE FILM'S FIRST PICTURE: from words — the creature recipe only where the thing is IN it
   const first = footageScenePrompt(o, { still, seen: true, who: "she" });
-  assert.equal(first, `Vertical 9:16 picture. ${TAKE_CAUGHT} THE PLACE: ${PLACE} WHAT THE CAMERA SEES: ${still} WHO OR WHAT IT IS: ${THING} ${FACES_SEEN} ${TAKE_WRONG} ${TAKE_HIDDEN} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`);
+  assert.equal(first, `Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${TAKE_CAUGHT} THE PLACE: ${PLACE} WHAT THE CAMERA SEES: ${still} WHO OR WHAT IT IS: ${THING} ${FACES_SEEN} ${TAKE_WRONG} ${TAKE_HIDDEN} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`);
   const unseen = footageScenePrompt(o, { still, seen: false });
   assert.ok(unseen.includes(`THE PLACE: ${PLACE}`) && !unseen.includes(THING) && !unseen.includes(TAKE_WRONG) && !unseen.includes(TAKE_HIDDEN));
-  assert.ok(unseen.includes("NOTHING frightening is in the picture itself: no figure, no face in the dark. No blood, no gore, no wounds.") && unseen.startsWith(`Vertical 9:16 picture. ${TAKE_CAUGHT} `));
+  assert.ok(unseen.includes("NOTHING frightening is in the picture itself: no figure, no face in the dark. No blood, no gore, no wounds.") && unseen.startsWith(`Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${TAKE_CAUGHT} `));
   // EVERY LATER ONE is drawn FROM the first picture: the same place, at another moment
   const later = footageScenePrompt(o, { still, seen: false }, 1);
-  assert.ok(later.startsWith(`Vertical 9:16 picture. The SAME place and the SAME camera as the reference image — the same walls, floor, furniture, light and grain wherever the picture shows the same part of it — at ANOTHER MOMENT: ${still} THE PLACE, in words: ${PLACE} Real footage, never a render.`));
+  assert.ok(later.startsWith(`Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. The SAME place and the SAME camera as the reference image — the same walls, floor, furniture, light and grain wherever the picture shows the same part of it — at ANOTHER MOMENT: ${still} THE PLACE, in words: ${PLACE} Real footage, never a render.`));
   // …and where the thing is in it, from the picture it was drawn up close in too: the SAME one
   const both = footageScenePrompt(o, { still, seen: true, who: "she" }, 2);
   // (a pronoun is "the SAME one" — "the SAME she" is no sentence; review, 2026-11-25 — and "the figure" the SAME figure)
@@ -611,12 +611,12 @@ test("THE PLACE AND THE THING, WORD FOR WORD, IN EVERY PICTURE — the first fro
   assert.ok(!footageScenePrompt({ ...o, place: "" }, { still, seen: true }).includes("THE PLACE"));
   // NOT A HORROR: caught in whatever light there was, and nothing of the creature's — a body camera's in its own look, inside the drama's bounds
   const plain = footageScenePrompt({ ...o, kind: "plain" }, { still, seen: true });
-  assert.ok(plain.startsWith(`Vertical 9:16 picture. ${PLAIN_CAUGHT} `) && plain.includes(`${PLAIN_BOUNDS} Nothing written anywhere in the picture.`) && !plain.includes(TAKE_WRONG) && !plain.includes(TAKE_CAUGHT));
+  assert.ok(plain.startsWith(`Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${PLAIN_CAUGHT} `) && plain.includes(`${PLAIN_BOUNDS} Nothing written anywhere in the picture.`) && !plain.includes(TAKE_WRONG) && !plain.includes(TAKE_CAUGHT));
   const worn = footageScenePrompt({ ...o, kind: "plain", camera: "bodycam", aspect: "16:9" }, { still, seen: true });
   assert.ok(worn.startsWith(`Wide 16:9 picture. ${DRAMA_CAUGHT} `) && worn.includes(DRAMA_BOUNDS));
   // THE WAY IN: one take's own, from the moment's own scene — a body camera's plain one inside the bounds
   const take = { opens: "the camera looks down at the worn green runner by the bedroom door.", genre: undefined };
-  assert.ok(footageOpensPrompt(o, take).startsWith("Vertical 9:16 picture. The SAME place and the SAME camera as the reference image, a moment earlier: the camera looks down at the worn green runner by the bedroom door. NOBODY is in the picture"));
+  assert.ok(footageOpensPrompt(o, take).startsWith("Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. The SAME place and the SAME camera as the reference image, a moment earlier: the camera looks down at the worn green runner by the bedroom door. NOBODY is in the picture"));
   const wornIn = footageOpensPrompt({ camera: "bodycam", aspect: "16:9" }, { ...take, genre: "plain" });
   assert.ok(wornIn.includes("What the camera is about to find is NOT in the picture yet.") && wornIn.endsWith(`${DRAMA_BOUNDS} Nothing written anywhere.`));
   assert.ok(!footageOpensPrompt({ camera: "phone", aspect: "9:16" }, { ...take, genre: "plain" }).includes(DRAMA_BOUNDS));
@@ -1221,7 +1221,7 @@ test("THE JOIN AND THE PIECE: measured or the job fails; levelled where somebody
   // the takes' own rate control, capped (grain is incompressible)
   assert.ok(srv.includes('"-crf", "20", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M"'));
   // THE LEVEL every film plays at — where somebody speaks; a house camera's film is the room alone
-  assert.ok(srv.includes('if (camera !== "house") { try { await levelFilm(path.join(dir, j.name)); } catch { /* left as it was */ } }'));
+  assert.ok(srv.includes('if (camera !== "house") { try { if (made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ } }'));
   // THE PIECE: still a take — the Archive's footage family, its cover and its labels (archive-cover.ts, web.archive.tsx)
   assert.ok(srv.includes('type: "VIDEO_AD",') && srv.includes("title: `Found Footage — ${String(film.title || \"a film\").slice(0, 60)}`,"));
   assert.ok(srv.includes('bodyJson: JSON.stringify({ style: "TAKE", videoUrl: `/renders/${outName}`, prompt: opts.idea || film.title || "", script: lines.map((l) => l.text).join(" … ") }),'));

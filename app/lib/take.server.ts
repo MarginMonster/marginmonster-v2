@@ -52,7 +52,8 @@ import { camStamp } from "./footage-film";
 import { filmerLines, ideaGivesWords, type FilmerDropped } from "./filmer-words.ts";
 import { stockLikeness } from "./footage-likeness.server";
 import { withStopPoint } from "./stop-point";
-import { castSignature, figurePoseOf, poseFirst, type FigurePose } from "./figure-pose";
+import { fillBox, readCropDetect } from "./still-fill";
+import { castSignature, poseFrom, poseFirst, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
 import { castLitQuestion, castRollQuestion, readCastRoll } from "./footage-cast";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
@@ -63,7 +64,7 @@ import { persistRemote, repRun } from "./image-generation.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import { isGlimpse, TAKE_OPENS_SECONDS } from "./take";
-import { DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
+import { ROOM_LEVEL, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, repCreate, repPoll } from "./ugc-ad-pipeline.server";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
 import { CLOTHED_FIRST, dressedInWater } from "./story-picture";
@@ -122,10 +123,30 @@ export function imageRef(base: string, rel: string): string {
  *  everyday one behind it when that will not draw. One take draws on the everyday one, as it always has. */
 export async function drawPicture(input: Record<string, unknown>, best = false): Promise<string> {
   if (best) {
-    try { return await persistRemote(await repRun("google/nano-banana-pro", { ...input, resolution: "2K" }, 180_000), "jpg"); }
+    try { return await fillStill(await persistRemote(await repRun("google/nano-banana-pro", { ...input, resolution: "2K" }, 180_000), "jpg"), input.aspect_ratio); }
     catch (e) { console.error(`[take] the 2K picture did not come — drawn on the everyday model: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   }
-  return persistRemote(await repRun("google/nano-banana", input), "jpg");
+  return fillStill(await persistRemote(await repRun("google/nano-banana", input), "jpg"), input.aspect_ratio);
+}
+
+/** THE STILL CUT TO THE TAKE'S EXACT SHAPE (still-fill.ts): flat black bars off, then crop to fill from the middle — never a
+ *  border. In place, under the same name, and mirrored again. Anything that fails leaves the picture as it was. */
+export async function fillStill(rel: string, aspect: unknown): Promise<string> {
+  try {
+    const file = path.join(renders(), path.basename(rel.split("?")[0]));
+    if (!fs.existsSync(file)) return rel;
+    const { w, h } = await sizeOf(file);
+    const probe = await run("ffmpeg", ["-hide_banner", "-i", file, "-vf", "cropdetect=limit=0.02:round=2:skip=0:reset=0", "-f", "null", "-"], 30_000);
+    const box = fillBox(w, h, aspect, readCropDetect(probe.err));
+    if (!box) return rel;
+    const tmp = file.replace(/\.(jpe?g|png)$/i, ".fill.$1");
+    const cut = await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-vf", `crop=${box.w}:${box.h}:${box.x}:${box.y}`, "-q:v", "2", tmp], 30_000);
+    if (cut.code !== 0 || !fs.existsSync(tmp)) { fs.rmSync(tmp, { force: true }); return rel; }
+    fs.renameSync(tmp, file);
+    console.log(`[take] the still cut to ${String(aspect)}: ${w}×${h} → ${box.w}×${box.h} at ${box.x},${box.y}`);
+    try { await mirrorRender(path.basename(file), fs.readFileSync(file)); } catch { /* the disk copy is what is used */ }
+  } catch (e) { console.error(`[take] the still was left its own shape: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+  return rel;
 }
 
 /** A PICTURE SOMEBODY MAY BE IN, DRAWN CLOTHED (2026-11-25: three acted lake films drew the woman "standing waist-deep in
@@ -160,20 +181,26 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
       try {
         // (the pose wrong: said FIRST in the redraw, the portrait only who — 2026-12-13, "Corridor, Back Turned")
         const fixed = lit && (lit.pasted || lost) ? `${input.prompt} ${castLitFix(lit.why, lost, lit.pasted, back)}` : input.prompt;
-        const again = await drawPicture({ ...input, prompt: misposed ? `THE LAST PICTURE HAD THE POSE WRONG. ${poseFirst(look.pose)} ${fixed}` : fixed }, best);
+        // (every redraw says the pose FIRST when one is known — "The Hallway Light (2)" redrew for a pasted look and came
+        //  back SITTING where the words said "stands": said once, so the copy inside the prompt is taken out)
+        const said = look.pose ? poseFirst(look.pose) : "";
+        const again = await drawPicture({ ...input, prompt: said ? `${misposed ? "THE LAST PICTURE HAD THE POSE WRONG. " : ""}${said} ${fixed.replace(said, "").replace(/ {2,}/g, " ")}` : fixed }, best);
         const d2 = unlike && stock ? await stockLikeness(imageRef(base, again), stock) : null;
         if (unlike) check.again = d2;
-        if (!unlike || (d2 !== null && d2 <= (dist as number))) { drawn = again; check.kept = "again"; }
+        // (the first picture is named in the record when the redraw is kept — so it can be looked at after: 2026-12-13)
+        if (!unlike || (d2 !== null && d2 <= (dist as number))) { check.first = drawn; drawn = again; check.kept = "again"; }
       } catch (e) { console.error(`${label} the redraw did not come — the first is kept: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     }
     look.record?.(check);
   }
-  return (await keepClothed({
+  const kept = (await keepClothed({
     url: drawn, ref: (u) => imageRef(base, u),
     redraw: () => drawPicture({ ...input, prompt: `${CLOTHED_FIRST} ${input.prompt}` }, best),
     edit: (u, who) => clothedEditOn(u, who, input.aspect_ratio),
     log: (l) => console.log(`${label} ${l}`),
   })) || drawn;
+  // (an edit comes back at its own shape: cut to the take's too)
+  return kept === drawn ? kept : fillStill(kept, input.aspect_ratio);
 }
 
 /** THE STILL AS A VIEWER MEETS IT (2026-12-13): 480 pixels wide, through the camera's look — a data URL, made here and
@@ -661,6 +688,9 @@ export type MadeTake = {
   said: VoiceRecord;
   /** the still's cast looks — light, likeness — and what came of them (admin record) */
   castCheck: CastCheck[];
+  /** how long each step took in THIS run, in seconds (2026-12-13: "454 s vs 288 s — which step?"); a step resumed from a
+   *  checkpoint is not in it */
+  steps?: Record<string, number>;
   /** HOW THE FIGURE IS IN IT (2026-12-13, for the record): "there" from the first frame, "arrives", "leaves" (a
    *  glimpse, or the camera leaves it), or "none" */
   figure: "there" | "arrives" | "leaves" | "none";
@@ -680,6 +710,10 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const turn = opts.turn || (<T>(run: () => Promise<T>): Promise<T> => run());
   const dir = renders();
   fs.mkdirSync(dir, { recursive: true });
+  // (THE CLOCK: seconds a step, from the end of the one before)
+  const steps: Record<string, number> = {};
+  let lap = Date.now();
+  const clock = (step: string) => { const now = Date.now(); steps[step] = Math.round((now - lap) / 100) / 10; lap = now; };
 
   // 1) the take's parts
   let take: Take & { title: string; key?: string; /** a random cast the writer found no figure for */ uncast?: true };
@@ -737,11 +771,12 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     // (somebody cast: their portrait is the reference — the scene is drawn with THEM in it — footage-cast.ts → castHeld)
     // (…lit by THE PLACE, never the portrait — and with somebody cast, on the strongest model and looked at once: 2026-12-13)
     // (HOW THEY STAND, SIT OR FACE — the still's own words, else the first beat's, else the idea's: never the portrait's pose)
-    const pose: FigurePose | null = pictured ? figurePoseOf(take.still) || figurePoseOf(take.beats[0]) || figurePoseOf(opts.idea) : null;
+    const pose: FigurePose | null = pictured ? poseFrom(take.still, take.beats[0], opts.idea) : null;
     still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine, ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}) });
     await ckpt({ ckStill: still });
   }
 
+  clock("words+still");
   // 3) the way in: the same place a moment earlier, drawn FROM the scene. ("-" = it would not draw, and the
   //    take starts on the scene itself — remembered, so a resumed take does not try again.)
   let opens = resume.ckOpens || "";
@@ -751,6 +786,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     await ckpt({ ckOpens: opens });
   }
   const firstFrame = opens && opens !== "-" ? opens : still;
+  clock("opens");
 
   // 4) the take (the seconds that cost money: on the disk the moment they exist) — and 5) no words: it is
   //    listened to, and rolled once more if the engine spoke
@@ -823,6 +859,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     }
   }
 
+  clock("roll");
   // 6) the voice behind the camera (and a body cam's radio)
   // (what the one filming said — every line's words, time, voice and manner, and every line dropped and why: the
   //  piece's record, so a take can be read without being heard — meta.voice, ?timing)
@@ -839,6 +876,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   //  track: the room is lifted to TAKE_HAND_ROOM_DB, with a room-tone floor — take.ts → takeSound)
   const roomed = !voiced && handHeld ? await roomTake(rawName, true) : null;
   const soundName = voiced?.name || roomed || rawName;
+  clock("look+sound");
 
   // 7) the camera (a body cam prints the night it was worn: today, a little before midnight) — at the size it was
   //    rolled at: a 1080p roll (the pro tier) is dressed at 1080p
@@ -855,15 +893,19 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
   const outPath = dressed || path.join(dir, soundName);
   const outName = path.basename(outPath);
+  clock("dress");
   // 7½) THE LEVEL every film and story plays at (film-loudness.server.ts: one gain for the whole take, a limiter for its
   //     peaks — the picture is copied). A take came out at −28 LUFS with its voice at −30, where the rest of the
   //     catalogue is −16: on a phone the one filming was barely there (2026-11-25). Never the roll itself.
-  if (outName !== rawName) { try { await levelFilm(outPath); } catch { /* left as it was */ } }
+  //     …and a take with NOBODY SPEAKING is the room alone: levelled to TAKE_ROOM_LUFS, never turned up into its hiss
+  //     (2026-12-13: two room-only takes finished at -16 LUFS, peaks -0.3 dB)
+  if (outName !== rawName) { try { if (voiced) await levelFilm(outPath); else await levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ } }
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }
   if (dressed && voiced) fs.rmSync(path.join(dir, voiced.name), { force: true });
+  clock("level");
 
   const figure: MadeTake["figure"] = opts.carried && opts.carried.seen === false ? "none" : opts.carried?.there ? "there" : isGlimpse(take) ? "leaves" : "arrives";
-  return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said: voiceRec, figure, castCheck };
+  return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said: voiceRec, figure, castCheck, steps };
 }
 
 /** Make one take. Returns the new piece's id. */

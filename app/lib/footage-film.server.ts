@@ -44,7 +44,7 @@ import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
 import { refundTokens } from "./tokens.server";
 import { placeLightWords } from "./footage-cast";
-import { figurePoseOf } from "./figure-pose";
+import { poseFrom } from "./figure-pose";
 import { holdThere } from "./stop-point";
 import { anthropicText } from "./anthropic.server";
 import { cameraLookOf, chosenClocks, footageCounters, handToneOf, straightClocks, type CameraLook, type HouseClock } from "./camera-dress";
@@ -70,7 +70,7 @@ import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.ser
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import type { VoiceRecord } from "./take.server";
-import { FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
+import { ROOM_LEVEL, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
 import { footageLastPrompt, lastFrameWanted } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
 const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
@@ -229,6 +229,8 @@ type MadeMoment = {
   dress?: { variant: string; ok: boolean; ms: number; err?: string }[];
   /** the cast looks made for this moment — its picture's, and its finished clip's (admin record) */
   castCheck?: CastCheck[];
+  /** seconds each step took (take.server.ts → MadeTake.steps) */
+  steps?: Record<string, number>;
   host: string;
   rolls: number;
   cuts?: number[];
@@ -710,7 +712,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           house = m.house;
           if (d.seen && !thingPic) { thingPic = m.scene; await ckpt({ ckFt: thingPic }); }
           await ckpt({ ckFh: JSON.stringify(house) });
-          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), ...(m.castCheck?.length ? { castCheck: m.castCheck } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
+          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), ...(m.castCheck?.length ? { castCheck: m.castCheck } : {}), ...("steps" in m && m.steps ? { steps: m.steps as Record<string, number> } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
       }
@@ -727,7 +729,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const only = !!pictured && refs.length === 1 && refs[0] === pictured.pic;
         // (HOW THEY ARE: the still's own words, else the first beat's, else the reviewed line's, else the idea's — the live
         //  "Corridor, Back Turned" still had no pose in its words and came out frontal, its portrait winning)
-        const pose = pictured && !as && d.seen ? figurePoseOf(d.take.still) || figurePoseOf(d.take.beats[0]) || figurePoseOf(film.moments[i]?.line) || figurePoseOf(opts.idea) : null;
+        const pose = pictured && !as && d.seen ? poseFrom(d.take.still, d.take.beats[0], film.moments[i]?.line, opts.idea) : null;
         const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });
         // (somebody cast in it: looked at once for a figure lit by the portrait, not the place — footage-cast.ts → castLit)
         const castIn = !!pictured && !as && d.seen && refs.includes(pictured.pic);
@@ -863,7 +865,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
-            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, ...(m.castCheck.length ? { castCheck: m.castCheck } : {}), spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
+            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, ...(m.castCheck.length ? { castCheck: m.castCheck } : {}), ...(m.steps ? { steps: m.steps } : {}), spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
           };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
@@ -888,7 +890,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     if (!reuse) {
       // THE LEVEL every film plays at — where somebody speaks. A house camera's film is the room alone: levelled, it
       // would be turned up into hiss (house-take.server.ts does not level one take either)
-      if (camera !== "house") { try { await levelFilm(path.join(dir, j.name)); } catch { /* left as it was */ } }
+      //  (…and a film where nobody speaks is the room alone: TAKE_ROOM_LUFS, never into its hiss — 2026-12-13)
+      if (camera !== "house") { try { if (made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ } }
       try { await mirrorRender(j.name, fs.readFileSync(path.join(dir, j.name))); } catch { /* the disk copy is what is used */ }
       await ckpt({ ckFj: JSON.stringify(j) });
       await writing;
@@ -956,7 +959,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             return {
               when: m.when, line: m.line, seconds: m.seconds, ...(m.room ? { room: m.room, roomName: houseRoom(m.room)?.name } : {}),
               ...(done
-                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}), ...(done.castCheck?.length ? { castCheck: done.castCheck } : {}) }
+                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}), ...(done.castCheck?.length ? { castCheck: done.castCheck } : {}), ...(done.steps ? { steps: done.steps } : {}) }
                 : { left: String(records[i].left || "it was not made") }),
             };
           }),

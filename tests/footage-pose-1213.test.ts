@@ -12,7 +12,7 @@ const IDEA = "She stands at the corridor's end, back to camera, facing the wall.
 
 test("figurePoseOf: back views hide the face; sitting, lying, crouched, far, half-hidden are named; none → null", () => {
   const back = figurePoseOf(IDEA)!;
-  assert.deepEqual(back.kinds, ["back"]);
+  assert.deepEqual(back.kinds, ["back", "standing"]);
   assert.equal(back.hidesFace, true);
   assert.match(back.words, /back to camera, facing the wall/);
   assert.deepEqual(figurePoseOf("A man sits on the edge of the bed")!.kinds, ["seated"]);
@@ -46,8 +46,8 @@ test("the look after the draw never 'fixes' a deliberate back view; the likeness
   assert.match(s, /const back = !!\(look\.backView \|\| look\.pose\?\.hidesFace\);\n    const stock = back \? null : stockPortrait\(look\.cast\)/);
   assert.match(s, /castLitQuestion\(\{ backView, pose \}\)/);
   assert.ok(castLitQuestion({ backView: true }).startsWith(CAST_LIT_QUESTION_BACK.slice(0, 60)) && castLitQuestion({ backView: true }) === CAST_LIT_QUESTION_BACK);
-  assert.match(s, /figurePoseOf\(take\.still\) \|\| figurePoseOf\(take\.beats\[0\]\) \|\| figurePoseOf\(opts\.idea\)/);
-  assert.match(src("app/lib/house-take.server.ts"), /figurePoseOf\(scare\.scene\)/);
+  assert.match(s, /poseFrom\(take\.still, take\.beats\[0\], opts\.idea\)/);
+  assert.match(src("app/lib/house-take.server.ts"), /poseFrom\(scare\.scene, /);
   assert.match(src("app/lib/footage-film.ts"), /castHeld\(castWhich, cast\.light \|\| "", pose\)/);
 });
 
@@ -120,7 +120,7 @@ test("the finished clip is looked at for who and their signature, and recorded (
 test("a hand-held take keeps its room: -30 dB target, a room-tone floor, and the direction asks for the sound", () => {
   assert.equal(TAKE_HAND_ROOM_DB, -30);
   assert.match(takeSound({ lines: [], roomDb: -86, hasSound: true, hand: true }), /volume=0\.0dB\[amb\].*volume=5dB\[hiss\]/);
-  assert.match(takeSound({ lines: [], roomDb: -62, hasSound: true, hand: true }), /volume=32\.0dB\[amb\].*volume=-17dB\[hiss\]/);
+  assert.match(takeSound({ lines: [], roomDb: -62, hasSound: true, hand: true }), /volume=20\.0dB\[amb\].*volume=-17dB\[hiss\]/);
   assert.match(takeSound({ lines: [], roomDb: -40, hasSound: true, hand: true }), /volume=10\.0dB\[amb\]/);
   assert.match(takeSound({ lines: [], roomDb: -86, hasSound: true }), /volume=-17dB\[hiss\]/);
   assert.match(takeSound({ lines: [], roomDb: -40, hasSound: true }), /volume=6\.0dB\[amb\]/);
@@ -147,9 +147,9 @@ test("the film's still says the pose FIRST — from the line when the writer's s
   const film = { kind: "scare", camera: "pov", aspect: "9:16", place: "A TEST corridor.", thing: "a TEST gaunt woman", filmer: "" } as never;
   const still = "The beam runs down the TEST corridor to its far end, where a gaunt woman stands motionless.";
   const withPose = footageScenePrompt(film, { still, seen: true, pose: figurePoseOf(CORRIDOR) }, 0, { on: true, only: true, light: "" });
-  assert.ok(withPose.startsWith(`Vertical 9:16 picture. ${poseFirst(figurePoseOf(CORRIDOR))}`));
-  assert.ok(!footageScenePrompt(film, { still, seen: true, pose: null }, 0, { on: true, only: true, light: "" }).includes("FIRST, HOW THEY ARE"));
-  assert.match(src("app/lib/footage-film.server.ts"), /figurePoseOf\(d\.take\.still\) \|\| figurePoseOf\(d\.take\.beats\[0\]\) \|\| figurePoseOf\(film\.moments\[i\]\?\.line\) \|\| figurePoseOf\(opts\.idea\)/);
+  assert.ok(withPose.startsWith(`Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${poseFirst(figurePoseOf(CORRIDOR))}`));
+  assert.ok(!footageScenePrompt(film, { still: "The beam runs down the TEST corridor.", seen: true, pose: null }, 0, { on: true, only: true, light: "" }).includes("FIRST, HOW THEY ARE"));
+  assert.match(src("app/lib/footage-film.server.ts"), /poseFrom\(d\.take\.still, d\.take\.beats\[0\], film\.moments\[i\]\?\.line, opts\.idea\)/);
 });
 
 test("the after-still look asks the pose; a wrong pose is the ONE redraw, pose first; recorded", () => {
@@ -163,7 +163,8 @@ test("the after-still look asks the pose; a wrong pose is the ONE redraw, pose f
   const s = src("app/lib/take.server.ts");
   const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
   assert.match(fn, /if \(lit\?\.pasted \|\| lost \|\| misposed \|\| unlike\) \{/);
-  assert.match(fn, /THE LAST PICTURE HAD THE POSE WRONG\. \$\{poseFirst\(look\.pose\)\}/);
+  assert.match(fn, /THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{said\}/);
+  assert.match(fn, /const said = look\.pose \? poseFirst\(look\.pose\) : "";/);
   assert.equal(fn.split("await drawPicture(").length - 1, 2, "drawn, and drawn again once at most");
   assert.match(fn, /\.\.\.\(look\.pose \? \{ pose: lit\.posed \} : \{\}\)/);
 });
@@ -184,7 +185,7 @@ test("the line: up to 400, the writer aims under it, and nothing is ever cut mid
 
 test("the moment's own looks reach the piece's record; a loud hand-held room comes down to -30", () => {
   const s = src("app/lib/footage-film.server.ts");
-  assert.match(s, /\.\.\.\(done\.castCheck\?\.length \? \{ castCheck: done\.castCheck \} : \{\}\) \}/);
+  assert.match(s, /\.\.\.\(done\.castCheck\?\.length \? \{ castCheck: done\.castCheck \} : \{\}\)/);
   assert.match(s, /made\.flatMap\(\(x\) => \(x\.m\.castCheck \|\| \[\]\)/);
   assert.match(takeSound({ lines: [], roomDb: -19.4, hasSound: true, hand: true }), /volume=-10\.6dB\[amb\]/);
   assert.match(takeSound({ lines: [], roomDb: -19.4, hasSound: true, hand: true }), new RegExp(`limit=${TAKE_HAND_PEAK}\\[a\\]`));

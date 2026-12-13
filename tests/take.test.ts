@@ -75,7 +75,7 @@ test("ready-made scares: a scene, a way in, three beats, something said, a sound
 
 test("the scene is drawn by the creature recipe: caught, wrong, hidden — and nothing written", () => {
   const p = takeStillPrompt(TAKE_IDEAS[0]);
-  assert.ok(p.startsWith("Vertical 9:16 picture. A single frame of real footage, caught by accident"));
+  assert.ok(p.startsWith("Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. A single frame of real footage, caught by accident"));
   for (const part of [TAKE_CAUGHT, TAKE_WRONG, TAKE_HIDDEN, TAKE_IDEAS[0].still]) assert.ok(p.includes(part));
   assert.ok(p.indexOf(TAKE_CAUGHT) < p.indexOf(TAKE_IDEAS[0].still) && p.indexOf(TAKE_IDEAS[0].still) < p.indexOf(TAKE_WRONG));
   assert.ok(p.endsWith("Nothing written anywhere in the picture. No watermark, no signature."));
@@ -86,7 +86,7 @@ test("the scene is drawn by the creature recipe: caught, wrong, hidden — and n
 test("THE WAY IN (\"a 2 second off of subject at the beggining then pans to the actual scene\"): the first frame is the same place, a moment earlier, with nobody in it", () => {
   for (const i of SCARES) {
     const p = takeOpensPrompt(i);
-    assert.ok(p.startsWith("Vertical 9:16 picture. The SAME place and the SAME camera as the reference image, a moment earlier: "), i.key);
+    assert.ok(p.startsWith("Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. The SAME place and the SAME camera as the reference image, a moment earlier: "), i.key);
     assert.ok(p.includes(i.opens.replace(/\.$/, "")));
     assert.ok(p.includes("NOBODY is in the picture: no person, no face, no hand, no figure, no shape under a cover."));
     assert.ok(p.includes("the same underexposed, grainy, soft look as the reference image — real footage, never a render.") && p.endsWith("Nothing written anywhere."));
@@ -851,7 +851,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   // THE LEVEL every film plays at: the finished take (never the roll) is levelled before its copy is kept — the
   // hallway take came out at −28 LUFS, its voice at −30, where the catalogue is −16
   assert.ok(srv.includes('import { levelFilm } from "./film-loudness.server";'));
-  const lvl = srv.indexOf("if (outName !== rawName) { try { await levelFilm(outPath); } catch { /* left as it was */ } }");
+  const lvl = srv.indexOf("if (outName !== rawName) { try { if (voiced) await levelFilm(outPath); else await levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ } }");
   assert.ok(lvl > 0 && lvl < srv.indexOf("if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); }"), "levelled before it is mirrored");
 });
 
@@ -914,7 +914,7 @@ test("A TAKE THAT IS NOT A SCARE (\"make it look banging and not limited\"): no 
   assert.equal(PLAIN_BOUNDS, "Everyone in it is fully clothed. No blood, no gore, nobody hurt.");
   // THE WAY IN: the same place a moment earlier, in the light its scene has — what it is about is not there yet
   const o = takeOpensPrompt(DOG);
-  assert.ok(o.startsWith("Vertical 9:16 picture. The SAME place and the SAME camera as the reference image, a moment earlier: the camera looks along a dim kitchen floor"));
+  assert.ok(o.startsWith("Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. The SAME place and the SAME camera as the reference image, a moment earlier: the camera looks along a dim kitchen floor"));
   assert.ok(o.includes("What the camera is about to find is NOT in the picture yet. The same light and the same look as the reference image — real footage, never a render.") && o.endsWith("Nothing written anywhere."));
   assert.ok(!o.includes("the camera's own small weak light") && !o.includes("underexposed"));
   // THE DIRECTION, on every camera and both hosts

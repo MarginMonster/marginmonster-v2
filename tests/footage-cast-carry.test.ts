@@ -57,7 +57,7 @@ test("THE LIKENESS LOOK: stock actors only, the owner's Facenet cut, one redraw,
   const fn = take.slice(take.indexOf("export async function drawClothed("), take.indexOf("/** THE LOOK FOR A FIGURE PASTED IN"));
   assert.equal(fn.split("stockLikeness(").length - 1, 2, "the first draw, and the one redraw");
   assert.equal(fn.split("await drawPicture(").length - 1, 2, "drawn at most twice");
-  assert.ok(fn.includes("if (!unlike || (d2 !== null && d2 <= (dist as number))) { drawn = again; check.kept = \"again\"; }"), "the closer face");
+  assert.ok(fn.includes("if (!unlike || (d2 !== null && d2 <= (dist as number))) { check.first = drawn; drawn = again; check.kept = \"again\"; }"), "the closer face");
   const lk = src("../app/lib/footage-likeness.server.ts");
   assert.ok(lk.includes('FACEMATCH_VERSION = "adf1446079e66b6f800017f63b53e49bfa581ab6df761fb3f52a6f94da68ba17"') && lk.includes('recognition_model: "Facenet512"') && lk.includes('path.join(process.cwd(), "public"'));
   // recorded for the admin: meta.castCheck on every camera

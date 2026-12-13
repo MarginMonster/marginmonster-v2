@@ -57,5 +57,5 @@ test("the acted engine levels a film before it captions it", () => {
   assert.ok(a > 0 && b > a, "loudness first (it re-muxes the sound), captions after (they re-encode the picture)");
   const lvl = read("app/lib/film-loudness.server.ts");
   assert.ok(lvl.includes(`"-c:v", "copy"`), "the picture is not touched");
-  assert.ok(lvl.includes("alimiter=limit=0.89"), "peaks the gain pushes over the top are caught");
+  assert.ok(lvl.includes("alimiter=limit=${o.peak ?? 0.89}"), "peaks the gain pushes over the top are caught");
 });

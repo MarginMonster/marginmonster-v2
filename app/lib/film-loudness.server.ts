@@ -9,18 +9,20 @@ import fs from "node:fs";
 import { ffprobeDuration, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { levelGain, parseLoudness } from "./narrated-core";
 
-export async function levelFilm(filmPath: string, target = -16): Promise<{ from: number; gain: number } | null> {
+/** `o` (2026-12-13, a take with nobody speaking — the room alone): `maxBoost` the most it is turned up, `peak` the
+ *  limiter's ceiling (linear), `quietUnder` a level under which the sound is hiss or silence and is never turned up. */
+export async function levelFilm(filmPath: string, target = -16, o: { maxBoost?: number; peak?: number; quietUnder?: number } = {}): Promise<{ from: number; gain: number } | null> {
   if (!fs.existsSync(filmPath)) return null;
   const tmp = filmPath.replace(/\.mp4$/, "") + ".lvl.mp4";
   try {
     const probe = await runFfmpeg(["-i", filmPath, "-vn", "-af", `loudnorm=I=${target}:TP=-1.5:LRA=11:print_format=json`, "-f", "null", "-"]);
     const m = parseLoudness(probe.stderr);
     if (!m) return null;
-    const gain = levelGain(m, target);
+    const gain = o.quietUnder != null && m.i < o.quietUnder ? Math.min(0, levelGain(m, target, o.maxBoost)) : levelGain(m, target, o.maxBoost);
     if (!gain) return { from: m.i, gain: 0 };
     const total = ffprobeDuration(filmPath);
     // one gain for the whole film; the limiter only ever touches a peak the gain pushed over the top
-    const run = await runFfmpeg(["-y", "-i", filmPath, "-c:v", "copy", "-af", `volume=${gain}dB,alimiter=limit=0.89:level=disabled`, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", tmp]);
+    const run = await runFfmpeg(["-y", "-i", filmPath, "-c:v", "copy", "-af", `volume=${gain}dB,alimiter=limit=${o.peak ?? 0.89}:level=disabled`, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", tmp]);
     if (run.status !== 0 || !fs.existsSync(tmp) || Math.abs(ffprobeDuration(tmp) - total) > 0.3) return null;
     fs.renameSync(tmp, filmPath);
     console.log(`[loudness] ${m.i.toFixed(1)} LUFS → ${target} (${gain > 0 ? "+" : ""}${gain} dB)`);

@@ -231,8 +231,8 @@ test("A FILM'S HOUSE MOMENT is made by makeHouseTake: it arrives written, with t
   const take = read("app", "lib", "take.server.ts");
   const draw = take.slice(take.indexOf("export async function drawPicture("), take.indexOf("/** The take itself, started on `first`"));
   assert.ok(draw.includes("export async function drawPicture(input: Record<string, unknown>, best = false): Promise<string> {"));
-  assert.ok(draw.includes('if (best) {\n    try { return await persistRemote(await repRun("google/nano-banana-pro", { ...input, resolution: "2K" }, 180_000), "jpg"); }'));
-  assert.ok(draw.includes('return persistRemote(await repRun("google/nano-banana", input), "jpg");'));
+  assert.ok(draw.includes('if (best) {\n    try { return await fillStill(await persistRemote(await repRun("google/nano-banana-pro", { ...input, resolution: "2K" }, 180_000), "jpg"), input.aspect_ratio); }'));
+  assert.ok(draw.includes('return fillStill(await persistRemote(await repRun("google/nano-banana", input), "jpg"), input.aspect_ratio);'));
   // a roll spent again says so (the film counts them: one a moment, three a film)
   assert.ok(srv.includes("— rolled again`);\n      o.onReroll?.();"));
 });
