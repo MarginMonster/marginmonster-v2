@@ -837,7 +837,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   // looked at as it is made, the way ffmpeg logs it (a whole take's log is far longer than `run` keeps) — with one
   // decoding thread since 2026-11-25, as every ffmpeg the app runs (ffmpeg-threads.ts)
   assert.ok(srv.includes('const p = spawn("ffmpeg", withThreadCap(cutLookArgs(file)), { stdio: ["ignore", "ignore", "pipe"] });') && srv.includes("resolve(code === 0 ? cutsAt(framesOf(kept)) : []);"));
-  assert.ok(srv.includes("cuts = await cutsIn(path.join(dir, rawName));") && srv.includes("const nextCuts = await cutsIn(path.join(dir, next));"));
+  assert.ok(srv.includes("cuts = await listened(() => cutsIn(path.join(dir, rawName)));") && srv.includes("const nextCuts = await listened(() => cutsIn(path.join(dir, next)));"));
   // a cut before TRIM_WITHIN is cut off — once — and the take must still be more than four seconds long
   assert.ok(srv.includes("const early = cuts.find((t) => t > 0.3 && t < TRIM_WITHIN);") && srv.includes('if (!trimmed && early != null && !rawName.startsWith("takecut-") && !(opts.least && seconds - early < opts.least)) {'));
   assert.ok(srv.includes('"-ss", Math.max(0, early - 0.005).toFixed(3), "-i", path.join(dir, rawName), "-c:v", "libx264", "-preset", "fast", "-tune", "film", "-crf", "18"'));
@@ -983,14 +983,14 @@ test("A ROLL IN THE AIR IS WAITED FOR, NOT PAID FOR AGAIN: the asking is kept th
   // A ROLL LEFT IN THE AIR is waited for on the host it was asked of — before any host is asked for a new one
   const waits = roll.indexOf("if (o.pending) {"), asks = roll.indexOf("const order: Array<{ host: string; fal: boolean; go: () => Promise<string> }> = [");
   assert.ok(waits > 0 && waits < asks);
-  assert.ok(roll.includes('const [host, model, id] = o.pending.split("|");') && roll.includes('try { return { url: host.startsWith("fal") ? await falVideoPoll(model, id, TAKE_POLL_MS) : await repPoll(id, TAKE_POLL_MS, "take"), host }; }'));
+  assert.ok(roll.includes('const [host, model, id] = o.pending.split("|");') && roll.includes('try { const url = host.startsWith("fal") ? await falVideoPoll(model, id, TAKE_POLL_MS) : await repPoll(id, TAKE_POLL_MS, "take"); tried(host, true, undefined, true); return { url, host }; }'));
   // …and when it cannot be had (it failed; its host has forgotten it) the take is rolled afresh, as ever
   assert.ok(roll.includes("catch (e) { console.error(`[take] the roll left in the air could not be had — rolled afresh:"));
   // handed over ONCE, for the take's first roll — a roll asked for after that (the roll again) is a new one — and
   // never when the roll is already on the disk
   assert.ok(srv.includes("let pending = left;\n  return () => { const p = pending; pending = undefined; return { ...(p ? { pending: p } : {}), onSubmit: (handle: string) => ckpt({ ckRoll: handle }) }; };"));
   assert.ok(srv.includes("const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);"));
-  assert.ok(srv.includes("const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });"));
+  assert.ok(srv.includes("const rolled = await rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });"));
   // the kept roll says where it was rolled, so a take resumed after it still does (a job that hands none back: "", as ever)
   assert.ok(srv.includes("await ckpt({ ckRaw: rawName });\n    await ckpt({ ckHost: host });") && srv.includes('let host = (rawName && resume.ckHost) || "";'));
   // a house take's the same; and the queue hands both back to both makers of one take

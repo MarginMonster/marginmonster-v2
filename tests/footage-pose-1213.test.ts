@@ -44,7 +44,7 @@ test("the look after the draw never 'fixes' a deliberate back view; the likeness
   assert.match(castLitFix("dark", true, false), /face and outline read/);
   const s = src("app/lib/take.server.ts");
   assert.match(s, /const back = !!\(look\.backView \|\| look\.pose\?\.hidesFace\);\n    const stock = back \? null : stockPortrait\(look\.cast\)/);
-  assert.match(s, /castLitQuestion\(\{ backView, pose, \.\.\.\(signature \? \{ signature \} : \{\}\) \}\)/);
+  assert.match(s, /castLitQuestion\(\{ backView, pose, \.\.\.\(signature \? \{ signature \} : \{\}\), \.\.\.\(marks \? \{ marks \} : \{\}\), \.\.\.\(colouring \? \{ colouring \} : \{\}\) \}\)/);
   assert.ok(castLitQuestion({ backView: true }).startsWith(CAST_LIT_QUESTION_BACK.slice(0, 60)) && castLitQuestion({ backView: true }) === CAST_LIT_QUESTION_BACK);
   assert.match(s, /poseFrom\(take\.still, take\.beats\[0\], opts\.idea\)/);
   assert.match(src("app/lib/house-take.server.ts"), /poseFrom\(scare\.scene, /);
@@ -71,7 +71,7 @@ test("a POV one take only walks, and who is there stays who they are", () => {
 
 // ---- "The Hallway Light" (phone, Lullaby) ----
 import { holdThere, ideaPlacesThem } from "../app/lib/stop-point.ts";
-import { castSignature } from "../app/lib/figure-pose.ts";
+import { castSignature, heldSignature } from "../app/lib/figure-pose.ts";
 import { castRollQuestion, readCastRoll } from "../app/lib/footage-cast.ts";
 import { takeSound, TAKE_HAND_ROOM_DB, HAND_SOUND } from "../app/lib/take.ts";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "../app/lib/stock-characters.ts";
@@ -92,7 +92,7 @@ test("holdThere: an idea that puts them there with no way in — there:true, the
   assert.match(src("app/lib/footage-film.server.ts"), /const held = holdThere\(d0\.take, opts\.idea\)/);
 });
 
-test("a stock figure's signature is a constant in the take direction", () => {
+test("a stock figure's signature is held on the take's clock (2026-12-13: a constant at the end drifted)", () => {
   const lul = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === "lullaby")!;
   const k = castSignature(lul.continuity);
   assert.match(k, /smile, which is far too wide/);
@@ -100,7 +100,7 @@ test("a stock figure's signature is a constant in the take direction", () => {
   assert.equal(castSignature(""), "");
   const take = { title: "t", who: "she", still: HALL, opens: "", first: "the carpet", finds: "", stops: "", beats: [HALL, HALL, HALL], sound: "hum", genre: "scare", seconds: 10 } as never;
   const p = oneTakePrompt(take, "phone", "the first frame", { opening: true, there: true, seen: true, asIs: HALL, keeps: k } as never);
-  assert.ok(p.includes(k) && p.length <= 2400);
+  assert.ok(p.includes(heldSignature(k, 10)) && p.length <= 2400);
   assert.match(p, /never silence\. No voice, no music\.$/);
   assert.match(src("app/lib/take.server.ts"), /castSignature\(AVATAR_BY_ID\[signed\.id\]\?\.continuity, faceHidden\)/);
 });
@@ -162,10 +162,10 @@ test("the after-still look asks the pose; a wrong pose is the ONE redraw, pose f
   assert.equal(readCastLit('{"pasted":false,"visible":true,"why":"ok"}')!.posed, true);
   const s = src("app/lib/take.server.ts");
   const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
-  assert.match(fn, /if \(lit\?\.pasted \|\| lost \|\| misposed \|\| unsigned \|\| unlike\) \{/);
+  assert.match(fn, /if \(lit\?\.pasted \|\| lost \|\| misposed \|\| unsigned \|\| unlike \|\| stamped\) \{/);
   assert.match(fn, /\$\{said \? `\$\{said\} ` : ""\}\$\{misposed \? "THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{lit2\}/);
   assert.match(fn, /const said = look\.pose \? poseFirst\(look\.pose\) : "";/);
-  assert.equal(fn.split("await drawPicture(").length - 1, 3, "three stills at most — the third for a pose alone");
+  assert.equal(fn.slice(0, fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 3, "three stills at most — the third for a pose alone");
   assert.match(fn, /\.\.\.\(look\.pose \? \{ pose: lit\.posed \} : \{\}\)/);
 });
 

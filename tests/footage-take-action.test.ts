@@ -41,16 +41,17 @@ test("the one-take direction keeps EVERY beat whole, says the last frame and tha
   const p = carriedPrompt(t, "camcorder", TAKE_REF.fal, opening);
   assert.equal(p, oneTakePrompt(t, "camcorder", TAKE_REF.fal, opening), "a held opening is the lean one");
   for (const b of t.beats) assert.ok(p.includes(b), b.slice(0, 40));
-  assert.ok(p.includes("0 to 3 seconds:") && p.includes("3 to 6 seconds:") && p.includes("6 to 10 seconds:"));
-  assert.ok(p.includes(CHANGES_STAY) && p.includes(`THE LAST FRAME: ${t.last}`));
-  assert.ok(p.length <= TAKE_PROMPT_MAX && p.length < 2300, `${p.length}`);
+  // (a figure that comes and goes has its OWN clock — 2026-12-13, "Behind the Cake" — and the beats ride along the way, whole)
+  assert.ok(p.includes("HOW SHE COMES AND GOES, on this clock: 0 to 3 seconds, the dark hallway doorway is EMPTY;") && p.includes("Along the way: The three children"));
+  assert.ok(p.includes(`THE LAST FRAME: ${t.last}`));
+  assert.ok(p.length <= TAKE_PROMPT_MAX, `${p.length}`);
   // (who it is: the portrait — or, with an end frame, in words, lit like the room)
   assert.ok(p.includes(`looks exactly as in ${TAKE_REF.fal}`));
   const worded = oneTakePrompt(t, "camcorder", TAKE_REF.fal, { ...opening, ends: true, looks: "a neat TEST woman in a grey cardigan" });
   assert.ok(!worded.includes(TAKE_REF.fal) && worded.includes("is a neat TEST woman in a grey cardigan") && worded.includes("lit ONLY by the room's own light, enough of it on them that their face and outline read at a glance"));
   assert.ok(worded.includes("THE LAST FRAME (the end picture given):"));
   // a glimpse leaves, and the place is empty again; anything else that comes in stays
-  assert.ok(p.includes("then pull back the same way") && p.includes("empty again to the last frame"));
+  assert.ok(p.includes("she pulls back behind the dark hallway doorway and is gone") && p.includes("the dark hallway doorway is EMPTY to the end"));
   const stays = oneTakePrompt(take({ beats: ["The children blow out the candles.", "The woman steps into the doorway behind them.", "She stands there, still, watching."] }), "camcorder", TAKE_REF.fal, opening);
   assert.ok(stays.includes("stays where she stops, still, to the last frame") && !stays.includes("pull back"));
   // nobody in it: every doorway stays empty

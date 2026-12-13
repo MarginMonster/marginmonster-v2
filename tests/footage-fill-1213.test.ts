@@ -99,9 +99,9 @@ test("a room-only take plays at about -30 LUFS, peaks under -6 dB, never turned 
 test("each step's seconds land in the take and in every moment's record", () => {
   const s = src("app/lib/take.server.ts");
   for (const k of ["words+still", "opens", "roll", "look+sound", "dress", "level"]) assert.ok(s.includes(`clock("${k}")`), k);
-  assert.match(s, /castCheck, steps \}/);
+  assert.match(s, /castCheck, steps, \.\.\.\(rollLog\.length \? \{ rollLog \} : \{\}\), \.\.\.\(widened > 1 \? \{ widened \} : \{\}\) \}/);
   const f = src("app/lib/footage-film.server.ts");
-  assert.match(f, /\.\.\.\(done\.steps \? \{ steps: done\.steps \} : \{\}\) \}/);
+  assert.match(f, /\.\.\.\(done\.steps \? \{ steps: done\.steps \} : \{\}\), \.\.\.\(done\.rollLog\?\.length \? \{ rollLog: done\.rollLog \} : \{\}\), \.\.\.\(done\.widened \? \{ widened: done\.widened \} : \{\}\) \}/);
 });
 
 test("fillBox: one dark edge is the picture's own, not a bar (the real 2K corridor stills)", () => {

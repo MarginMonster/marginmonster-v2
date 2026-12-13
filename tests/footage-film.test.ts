@@ -1074,13 +1074,13 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.ok(take.includes("const turn = opts.turn || (<T>(run: () => Promise<T>): Promise<T> => run());"), "one take runs its encodes at once, as it always has");
   assert.ok(take.includes('const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-ss", Math.max(0, early - 0.005).toFixed(3),') && take.includes("const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));"));
   // its parts and its two pictures arrive made: makeTake writes and draws nothing for a film
-  assert.ok(srv.includes("resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },"));
+  assert.ok(srv.includes("resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim), ckWide: text(r.ckWide) },"));
   // A ROLL AGAIN: one for any moment, three for the whole film — counted across a restart — and none when TAKE_REROLLS=0
   assert.ok(srv.includes("let again = Math.max(0, FOOTAGE_REROLLS - records.reduce((n, r) => n + (Number(r.rerolls) || 0), 0));"));
   assert.ok(srv.includes("const mayRoll = (i: number) => () => (rerolls() > 0 && again > 0 && !(Number(records[i].rerolls) > 0) ? 1 : 0);"));
   // (counted the moment it is spent — before the roll is even asked for — and kept on the moment's own record)
   assert.ok(srv.includes("const rolledAgain = (i: number) => () => { again--; void save(i, { rerolls: (Number(records[i].rerolls) || 0) + 1 }); };"));
-  assert.ok(take.includes("— rolled again`);\n      opts.onReroll?.();\n      try {"), "said before the second roll is asked for");
+  assert.ok(take.includes("— rolled again`);\n      const l = rollLog[rollLog.length - 1];\n      if (l) l.again = cuts.length ? `it cut at ${cuts.join(\"s, \")}s` : `the engine spoke ${wordsIn(spoke)} words`;\n      opts.onReroll?.();\n      try {"), "said before the second roll is asked for");
   assert.equal(count(srv, "rerolls: mayRoll(i), onReroll: rolledAgain(i),"), 2, "a handheld moment's and a house moment's");
   // the clock its card says: a body camera prints it, a camcorder burns its date and hour in
   assert.ok(srv.includes('const printed = !clock ? undefined : camera === "bodycam" ? { clock } : camera === "camcorder" ? { stamp: camStamp(clock) } : undefined;') && srv.includes("look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts },"));
@@ -1097,7 +1097,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   const pics = srv.slice(srv.indexOf("// 3) THE PICTURES"), srv.indexOf("// 4) THE TAKES"));
   // (…the scene's words dressed where they put somebody in water, and its picture drawn CLOTHED — take.server.ts →
   //  drawClothed, 2026-11-25: tests/clothed.test.ts)
-  assert.ok(pics.includes("const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });"));
+  assert.ok(pics.includes("const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose, ...(entrance ? { entrance } : {}) }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod, ir: opts.ir }), ...(tod ? { tod } : {}) });"));
   assert.equal(count(pics, 'aspect_ratio: aspect, output_format: "jpg" }, true'), 4, "the scene, the way in (carried or not) and a one take's last frame, all at their best");
   assert.ok(pics.includes('[as?.key || "ckStill"]: await drawClothed({ prompt,') && pics.includes("opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take),"));
   // (the place first — from words; on a next night FROM the carried place, S10c: tests/footage-next-night.test.ts)
@@ -1130,12 +1130,12 @@ test("NEVER PAID FOR TWICE: the outline and the direction are kept as ckFo, ever
   // (ckRoll: host | model | id) the moment it is made, and a job that stopped with a roll in the air WAITS for it
   // instead of asking again; one that cannot be had is rolled afresh
   assert.ok(take.includes("const asked = async (host: string, model: string, id: string): Promise<string> => { try { await o.onSubmit?.(`${host}|${model}|${id}`); } catch { /* the roll is what matters */ } return id; };"));
-  assert.ok(take.includes('try { return { url: host.startsWith("fal") ? await falVideoPoll(model, id, TAKE_POLL_MS) : await repPoll(id, TAKE_POLL_MS, "take"), host }; }'));
+  assert.ok(take.includes('try { const url = host.startsWith("fal") ? await falVideoPoll(model, id, TAKE_POLL_MS) : await repPoll(id, TAKE_POLL_MS, "take"); tried(host, true, undefined, true); return { url, host }; }'));
   assert.ok(take.includes("catch (e) { console.error(`[take] the roll left in the air could not be had — rolled afresh:"));
   assert.ok(take.indexOf("if (o.pending) {") > 0 && take.indexOf("if (o.pending) {") < take.indexOf("const order: Array<{ host: string; fal: boolean; go: () => Promise<string> }> = ["), "waited for before any host is asked");
   // …handed over ONCE, for the take's first roll (a roll asked for after that is a new one), and never when the roll is on the disk
   assert.ok(take.includes("let pending = left;\n  return () => { const p = pending; pending = undefined; return { ...(p ? { pending: p } : {}), onSubmit: (handle: string) => ckpt({ ckRoll: handle }) }; };"));
-  assert.ok(take.includes("const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);") && take.includes("const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });"));
+  assert.ok(take.includes("const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);") && take.includes("const rolled = await rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });"));
   // A PICTURE IT HAS IS NOT DRAWN AGAIN; A MOMENT IT HAS IS NOT MADE AGAIN
   assert.ok(srv.includes("plan.rest.filter((i) => !text(records[i].ckStill))") && srv.includes("live().filter((i) => !text(records[i].ckOpens))"));
   assert.ok(srv.includes("const finished = (i: number): MadeMoment | null => { const d = records[i].done; return d && d.out && fs.existsSync(path.join(dir, d.out)) ? d : null; };"));
@@ -1148,7 +1148,7 @@ test("NEVER PAID FOR TWICE: the outline and the direction are kept as ckFo, ever
   // until 2026-11-25; the worker beats every running job as well, tests/job-beat.test.ts)
   assert.ok(srv.includes("const alive = setInterval(() => { void ckpt({ ckFbeat: Date.now() }); }, 4 * 60_000);") && srv.includes("} finally { clearInterval(alive); }"));
   // every key starts "ck": a retry from the Archive clears them all (web.archive.tsx drops every key that does)
-  for (const key of srv.match(/\bck[A-Z][A-Za-z]*/g) || []) assert.ok(/^ck(F[oamjht]|Fbeat|Take|StillS?|OpensS?|Roll|Raw|Host|Spoke|Cuts|Trim|Scare|House|Set|Scene|Cut|From|Carried|Last|ShortRefunded|ShortRefundedAmount)$/.test(key), key);
+  for (const key of srv.match(/\bck[A-Z][A-Za-z]*/g) || []) assert.ok(/^ck(F[oamjht]|Fbeat|Take|StillS?|OpensS?|Roll|Raw|Host|Spoke|Cuts|Trim|Wide|Scare|House|Set|Scene|Cut|From|Carried|Last|ShortRefunded|ShortRefundedAmount)$/.test(key), key);
   assert.ok(read("app", "routes", "web.archive.tsx").includes('.filter(([k]) => !k.startsWith("ck"))'));
 });
 
@@ -1192,7 +1192,7 @@ test("A JOB IS NEVER LOST: no outline, or fewer than two moments directed → ON
   assert.ok(srv.includes("await ckpt({ ckFo: JSON.stringify({ v: 1, single: why, ...(outline ? { outline } : {}) }) });") && srv.includes('if (kept && typeof kept.single === "string") return oneTake(kept.single, cleanFootageOutline(kept.outline));'));
   const one = srv.slice(srv.indexOf("const oneTake = async"), srv.indexOf("// 1) THE OUTLINE and 2) THE DIRECTION"));
   assert.ok(one.includes("return generateHouseTake({") && one.includes("return generateTake({"));
-  assert.ok(one.includes('resume: { ckTake: resume("ckTake"), ckStill: resume("ckStill"), ckOpens: resume("ckOpens"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCuts: resume("ckCuts"), ckTrim: resume("ckTrim") },'));
+  assert.ok(one.includes('resume: { ckTake: resume("ckTake"), ckStill: resume("ckStill"), ckOpens: resume("ckOpens"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCuts: resume("ckCuts"), ckTrim: resume("ckTrim"), ckWide: resume("ckWide") },'));
   assert.ok(one.includes('resume: { ckScare: resume("ckScare"), ckHouse: resume("ckHouse"), ckSet: resume("ckSet"), ckScene: resume("ckScene"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCut: resume("ckCut") },'));
   // (a card whose own words are the idea is that card exactly as it is; a film's idea as one take is its payoff)
   assert.ok(one.includes("const ready = card && (!idea || sameWords(idea, card.premise)) ? card.key : undefined;") && one.includes('const idea = (outline ? footageIdea(outline) : "") || String(opts.idea || "").trim();') /* (2026-12-13: the reviewed outline's words first — footage-doorbell-day.test.ts) */);

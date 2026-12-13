@@ -13,6 +13,10 @@ const CLOCK = /\b(?:at|around|after|by) (?:about |around |roughly )?\d+(?:\.\d+)
 /** turning to the camera — after a back view, the face is SEEN by the end */
 const TURNS_TO_US = /\b(?:turns?|turning|twists?|looks?|glances?|snaps?)\b[^.;]*\b(?:head|face|round|around|over (?:her|his|its|their) shoulder|toward|towards|at (?:it|us|the camera|the lens|me))\b/i;
 
+/** a turn of the HEAD (or a look over the shoulder) — and a turn of the whole body */
+const HEAD_TURN = /\b(?:head|over (?:her|his|its|their) shoulder|glances?|looks? (?:back|round|around))\b/i;
+const WHOLE_TURN = /\b(?:turns? (?:all the way |fully )?(?:round|around)|turns? (?:her|his|its|their) (?:whole )?body|body turns?|spins?|whirls?|to face (?:the camera|us|it))\b/i;
+
 export type TimedBeat = { /** when the words say */ said: number; /** when it is asked for */ at: number; words: string };
 
 /** the latest a timed action is asked to START, as a share of the take — so it is done on screen */
@@ -37,14 +41,19 @@ export function timedBeatOf(texts: ReadonlyArray<unknown>, seconds: number): Tim
 
 /** The direction's line for it — right after the opening, before any rule that holds things as they are. `faceHidden`:
  *  the first frame hides the face on purpose (a back view): a turn toward us ends with the face seen. */
-export function oneChangeLine(b: TimedBeat, faceHidden = false, seconds = 10, walks = false): string {
+/*  …and a beat the idea keeps BRIEF ("for a second" — figure-entrance.ts → briefHold) is that long on the clock, never
+ *  stretched to the 70% mark (2026-12-13, "Behind the Cake": "for a second" was written 4 → 8 s). */
+export function oneChangeLine(b: TimedBeat, faceHidden = false, seconds = 10, walks = false, hold?: number | null): string {
   // (AS A CLOCK OF SECOND RANGES that add up to the take: what leads up to it, bounded; the action; what it comes to, held)
   const start = Math.max(2, Math.min(b.at, Math.round(seconds * TIMED_START_SHARE)));
-  const done = Math.max(start + 2, Math.min(seconds - 1, Math.round(seconds * TIMED_DONE_SHARE)));
+  const done = hold ? Math.min(seconds - 1, Math.round((start + Math.max(1, hold)) * 2) / 2) : Math.max(start + 2, Math.min(seconds - 1, Math.round(seconds * TIMED_DONE_SHARE)));
   const turns = TURNS_TO_US.test(b.words);
   const before = walks ? `the view walks closer, and by ${start} seconds it has STOPPED, a few steps away` : "everything is as the first frame has it";
   const after = faceHidden && turns ? "the face is turned to the camera, SEEN, and held" : "it is done, and what it came to is held";
-  return `THE ONE THING THAT CHANGES, plainly, on screen, on this clock: 0 to ${start} seconds, ${before}; ${start} to ${done} seconds, ${b.words}; ${done} to ${seconds} seconds, ${after}. The starting pose is the FIRST FRAME only — nothing below stops this.`;
+  // (THE HEAD, NOT THE BODY — 2026-12-13, POV "The Turn in the Corridor": "she slowly turns her head" from a back view,
+  //  and she turned her whole body round; a head or a look over the shoulder is the head alone)
+  const headOnly = faceHidden && turns && HEAD_TURN.test(b.words) && !WHOLE_TURN.test(b.words) ? " — ONLY THE HEAD turns, slowly, over the shoulder; the body keeps facing the way it faced, never turning round" : "";
+  return `THE ONE THING THAT CHANGES, plainly, on screen, on this clock: 0 to ${start} seconds, ${before}; ${start} to ${done} seconds, ${b.words}${headOnly}; ${done} to ${seconds} seconds, ${after}. The starting pose is the FIRST FRAME only — nothing below stops this.`;
 }
 
 /** The beats without the timed action — clock and words; the line above has it, once. A beat left empty says so. */

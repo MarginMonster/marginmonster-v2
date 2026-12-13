@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { timedBeatOf, oneChangeLine, beatsUnclocked, TIMED_START_SHARE } from "../app/lib/timed-beat.ts";
 import { oneTakePrompt, carriedPrompt, POV_WALK, TAKE_PROMPT_MAX, CHANGES_STAY } from "../app/lib/take.ts";
-import { castSignature } from "../app/lib/figure-pose.ts";
+import { castSignature, heldSignature } from "../app/lib/figure-pose.ts";
 import { withStopPoint } from "../app/lib/stop-point.ts";
 import { PREVIEW_STOCK_CHARACTERS } from "../app/lib/stock-characters.ts";
 
@@ -23,7 +23,7 @@ test("a timed action is found, and started early enough to finish on screen", ()
   assert.equal(timedBeatOf(["at about 2 seconds the door creaks open slowly"], 10)!.at, 2);
   assert.equal(timedBeatOf(["she stands still"], 10), null);
   // a clock of second ranges that add up to the take: the walk bounded, the action, what it comes to — held from 70%
-  assert.equal(oneChangeLine(b, true, 10, true), "THE ONE THING THAT CHANGES, plainly, on screen, on this clock: 0 to 4 seconds, the view walks closer, and by 4 seconds it has STOPPED, a few steps away; 4 to 7 seconds, she slowly turns her head to look at it, and the shot ends holding on her turned face; 7 to 10 seconds, the face is turned to the camera, SEEN, and held. The starting pose is the FIRST FRAME only — nothing below stops this.");
+  assert.equal(oneChangeLine(b, true, 10, true), "THE ONE THING THAT CHANGES, plainly, on screen, on this clock: 0 to 4 seconds, the view walks closer, and by 4 seconds it has STOPPED, a few steps away; 4 to 7 seconds, she slowly turns her head to look at it, and the shot ends holding on her turned face — ONLY THE HEAD turns, slowly, over the shoulder; the body keeps facing the way it faced, never turning round; 7 to 10 seconds, the face is turned to the camera, SEEN, and held. The starting pose is the FIRST FRAME only — nothing below stops this.");
   assert.match(oneChangeLine(b, false, 10, false), /0 to 4 seconds, everything is as the first frame has it; .* 7 to 10 seconds, it is done, and what it came to is held\./);
   assert.match(oneChangeLine(b, false, 12, false), /0 to 4 seconds.*4 to 8 seconds.*8 to 12 seconds/);
 });
@@ -43,12 +43,12 @@ test("THE take direction: the change right after the opening, before every rule;
   assert.ok(p.length <= TAKE_PROMPT_MAX, String(p.length));
   const change = p.indexOf("THE ONE THING THAT CHANGES");
   assert.ok(change > p.indexOf("It starts on the first frame") && change < p.indexOf("0 to "), "after the opening, before the time line");
-  assert.ok(change < p.indexOf("WHO THEY ARE NEVER CHANGES") && change < p.indexOf("ALWAYS, EVERY FRAME"), "before the constants");
-  assert.match(p, /4 to 7 seconds, she slowly turns her head to look at it, and the shot ends holding on her turned face; 7 to 10 seconds, the face is turned to the camera, SEEN, and held/);
+  assert.ok(change < p.indexOf("WHO THEY ARE NEVER CHANGES") && change < p.indexOf("HELD THE WHOLE TAKE"), "before the constants");
+  assert.match(p, /4 to 7 seconds, she slowly turns her head to look at it, and the shot ends holding on her turned face — ONLY THE HEAD turns, slowly, over the shoulder; the body keeps facing the way it faced, never turning round; 7 to 10 seconds, the face is turned to the camera, SEEN, and held/);
   assert.ok(!/0 to 3 seconds:/.test(p), "the thirds give way to the clock");
   assert.equal(p.split("slowly turns her head").length - 1, 1, "said once");
   assert.ok(p.endsWith("No voice, no music."), "the end is never cut");
-  assert.ok(p.includes(keeps), "the signature, whole");
+  assert.ok(p.includes(heldSignature(keeps, 10)), "the signature, whole — held on the clock");
   // the rules never forbid it
   assert.ok(!/above anything before it/.test(p));
   assert.match(POV_WALK, /Whoever is ahead stays there, moving only as the words have them; the view halts on the clock below\./);

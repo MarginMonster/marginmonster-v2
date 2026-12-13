@@ -116,6 +116,15 @@ export const IDEA_WORDS_KEPT = "THE IDEA'S OWN WORDS FOR HOW ARE KEPT, WORD FOR 
 /*  …AND FROM BEHIND TOO (2026-12-13, POV "The Corridor": Crook seen from behind had an upright neck and ordinary arms — the
  *  finished-clip look found "bent neck, long limbs" missing). What shows from any side — a neck bent hard, limbs far too
  *  long — is said for a back view as well; only the face is waived. */
+/** THE SIGNATURE AS A STATE HELD ON THE TAKE'S CLOCK (2026-12-13, POV "The Turn in the Corridor" and phone "The Hallway
+ *  Light (3)": both stills had it — signed:true — and the finished clips relaxed it: Crook's neck straight and her arms
+ *  ordinary, Lullaby's head upright, her hair dry, her smile smaller. Said as a constant at the end, the engine let it go
+ *  as the take went on). Said with the clock, early, as what the body DOES for every second of it. "" for none. */
+export function heldSignature(signature: string, seconds: number): string {
+  const s = String(signature || "").trim();
+  if (!s) return "";
+  return s.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, `HELD THE WHOLE TAKE, 0 to ${seconds} seconds, every frame, through every movement — never relaxing, never straightening, not for a moment: `);
+}
 export function castSignature(continuity: unknown, back = false): string {
   const s = String(continuity ?? "").replace(/\s+/g, " ");
   const wrong = /\bwrong ONLY in ([^:.]+)/i.exec(s)?.[1]?.trim() || "";

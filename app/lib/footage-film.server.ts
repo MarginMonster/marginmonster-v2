@@ -45,6 +45,7 @@ import { db } from "../db.server";
 import { refundTokens } from "./tokens.server";
 import { placeLightWords } from "./footage-cast";
 import { castSignature, poseFrom } from "./figure-pose";
+import { entranceOf } from "./figure-entrance";
 import { AVATAR_BY_ID } from "./avatars";
 import { holdThere } from "./stop-point";
 import { anthropicText } from "./anthropic.server";
@@ -75,7 +76,7 @@ import { ROOM_LEVEL, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF,
 import { footageLastPrompt, lastFrameWanted, POV_TALL_LIGHT } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
 const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
-import { camToday, capLength, drawClothed, drawPicture, generateTake, imageRef, makeTake, renders, rerolls, run, stamp, type TakeDress } from "./take.server";
+import { camToday, capLength, drawClothed, drawPicture, generateTake, imageRef, makeTake, renders, rerolls, run, stamp, type MadeTake, type TakeDress } from "./take.server";
 import { dressedInWater } from "./story-picture";
 import { checkpointJob, ffprobeBin, runFfmpeg } from "./ugc-ad-pipeline.server";
 
@@ -232,6 +233,10 @@ type MadeMoment = {
   castCheck?: CastCheck[];
   /** seconds each step took (take.server.ts → MadeTake.steps) */
   steps?: Record<string, number>;
+  /** every try at its roll — host, seconds, failed or not, why rolled again (take.server.ts → MadeTake.rollLog) */
+  rollLog?: MadeTake["rollLog"];
+  /** the zoom that pushed black wedges out of its roll (take.server.ts → wedgesIn) */
+  widened?: number;
   host: string;
   rolls: number;
   cuts?: number[];
@@ -541,7 +546,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     }
     return generateTake({
       shopId: opts.shopId, ...(ready ? { ideaKey: ready } : { idea: said, from: card?.key }), camera, aspect, hand: opts.hand, date: opts.date, time: opts.time, cast: opts.cast, section: opts.section, jobId: opts.jobId,
-      resume: { ckTake: resume("ckTake"), ckStill: resume("ckStill"), ckOpens: resume("ckOpens"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCuts: resume("ckCuts"), ckTrim: resume("ckTrim") },
+      resume: { ckTake: resume("ckTake"), ckStill: resume("ckStill"), ckOpens: resume("ckOpens"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCuts: resume("ckCuts"), ckTrim: resume("ckTrim"), ckWide: resume("ckWide") },
     }).then(keep);
   };
 
@@ -731,7 +736,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         // (HOW THEY ARE: the still's own words, else the first beat's, else the reviewed line's, else the idea's — the live
         //  "Corridor, Back Turned" still had no pose in its words and came out frontal, its portrait winning)
         const pose = pictured && !as && d.seen ? poseFrom(d.take.still, d.take.beats[0], film.moments[i]?.line, opts.idea) : null;
-        const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });
+        // (A FIGURE THAT COMES IN — the first frame drawn without them: where they come from is IN it, named from the
+        //  words, visible and empty, and looked for — 2026-12-13, "Behind the Cake" had no doorway for her at all)
+        const entrance = as && !as.seen && d.seen && !!film.thing ? entranceOf(film.moments[i]?.line, ...d.take.beats, opts.idea) : null;
+        const tod = film.tod || todOf(opts.tod);
+        const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose, ...(entrance ? { entrance } : {}) }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod, ir: opts.ir }), ...(tod ? { tod } : {}) });
         // (WHAT MAKES THEM THEM, in the still too — and from behind, what the body shows from any side: figure-pose.ts →
         //  castSignature. 2026-12-13, POV "The Corridor": seen from behind, Crook's neck was upright, her arms ordinary)
         const sig = pictured && !as && d.seen ? castSignature(AVATAR_BY_ID[pictured.id]?.continuity, !!pose?.hidesFace) : "";
@@ -742,7 +751,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         if (pictured && !as && d.seen && !refs.length) castCarried(pictured, { prompt, refs, where: `[footage-film] moment ${i + 1}'s scene` });
         // (THE CLOCK: a moment's pictures are drawn here, before its take — their seconds kept with them, for its steps)
         const t0 = Date.now();
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}), ...(camera === "pov" && aspect === "9:16" ? { light: POV_TALL_LIGHT } : {}), ...(castIn && sig ? { signature: sig } : {}) }) }); await save(i, { [`${as?.key || "ckStill"}S`]: Math.round((Date.now() - t0) / 100) / 10 }); }
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, marks: true, ...(entrance ? { entrance } : {}), ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}), ...(camera === "pov" && aspect === "9:16" ? { light: POV_TALL_LIGHT } : {}), ...(castIn && sig ? { signature: sig } : {}) }) }); await save(i, { [`${as?.key || "ckStill"}S`]: Math.round((Date.now() - t0) / 100) / 10 }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -848,7 +857,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           const m = await makeTake({
             shopId: opts.shopId, camera, aspect, ...(tod ? { tod } : {}), ...(opts.idea ? { stopIdea: opts.idea } : {}),
             // (its parts and its two pictures arrive made: makeTake writes and draws nothing for a film)
-            resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },
+            resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim), ckWide: text(r.ckWide) },
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
             // (its early cut is cut off only when the rule's eight seconds are left)
             ...(oneShot ? { least: FOOTAGE_LEAST_SECONDS } : {}),
@@ -872,7 +881,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
-            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, ...(m.castCheck.length ? { castCheck: m.castCheck } : {}), ...(m.steps ? { steps: { ...(Number(records[i].ckStillS) ? { still: Number(records[i].ckStillS) } : {}), ...(Number(records[i].ckOpensS) ? { opens: Number(records[i].ckOpensS) } : {}), ...m.steps } } : {}), spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
+            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, ...(m.castCheck.length ? { castCheck: m.castCheck } : {}), ...(m.rollLog?.length ? { rollLog: m.rollLog } : {}), ...(m.widened ? { widened: m.widened } : {}), ...(m.steps ? { steps: { ...(Number(records[i].ckStillS) ? { still: Number(records[i].ckStillS) } : {}), ...(Number(records[i].ckOpensS) ? { opens: Number(records[i].ckOpensS) } : {}), ...m.steps } } : {}), spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
           };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
@@ -966,7 +975,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             return {
               when: m.when, line: m.line, seconds: m.seconds, ...(m.room ? { room: m.room, roomName: houseRoom(m.room)?.name } : {}),
               ...(done
-                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}), ...(done.castCheck?.length ? { castCheck: done.castCheck } : {}), ...(done.steps ? { steps: done.steps } : {}) }
+                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}), ...(done.castCheck?.length ? { castCheck: done.castCheck } : {}), ...(done.steps ? { steps: done.steps } : {}), ...(done.rollLog?.length ? { rollLog: done.rollLog } : {}), ...(done.widened ? { widened: done.widened } : {}) }
                 : { left: String(records[i].left || "it was not made") }),
             };
           }),

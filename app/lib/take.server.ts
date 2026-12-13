@@ -52,10 +52,11 @@ import { camStamp } from "./footage-film";
 import { filmerLines, ideaGivesWords, type FilmerDropped } from "./filmer-words.ts";
 import { stockLikeness } from "./footage-likeness.server";
 import { withStopPoint } from "./stop-point";
-import { fillBox, readCropDetect } from "./still-fill";
+import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
 import { castSignature, poseFrom, poseFirst, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
-import { castLitQuestion, castRollQuestion, readCastRoll } from "./footage-cast";
+import { castLitQuestion, castRollQuestion, readCastRoll, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
+import { briefHold, entranceOf } from "./figure-entrance";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
@@ -63,7 +64,7 @@ import { levelFilm } from "./film-loudness.server";
 import { persistRemote, repRun } from "./image-generation.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
-import { isGlimpse, TAKE_OPENS_SECONDS } from "./take";
+import { figureClockFor, isGlimpse, TAKE_OPENS_SECONDS } from "./take";
 import { ROOM_LEVEL, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, repCreate, repPoll } from "./ugc-ad-pipeline.server";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
@@ -157,7 +158,7 @@ export async function fillStill(rel: string, aspect: unknown): Promise<string> {
  *  made keeps the picture. The caller dresses the words (story-picture.ts → dressedInWater) and checkpoints what comes
  *  back — the picture that is used. For a take's scene and a film's moments (footage-film.server.ts), and a house
  *  camera's room as the take finds it and its scene (house-take.server.ts); never for a picture with nobody in it. */
-export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]", look: { castIn?: boolean; /** who is cast in it: the guard (footage-cast.ts → castCarried) and, for a stock actor, the likeness look */ cast?: FootageCast | null; record?: (c: CastCheck) => void; /** the camera it will be seen through (the small copy the look asks of: footage-cast.ts → seenSmallFilter) */ seen?: { look?: string; ir?: boolean }; /** the words show them from behind on purpose (figure-pose.ts): the outline is looked for, never a face */ backView?: boolean; /** the pose the words give: asked of the look, and a wrong one is the redraw */ pose?: FigurePose | null; /** the camera's own light, said again right after the pose in any redraw (2026-12-13, POV "The Corridor": the kept redraw's beam shrank to a small oval) */ light?: string; /** a stock figure's signature (figure-pose.ts → castSignature): asked of the look, a missing one is the redraw, said after the pose */ signature?: string } = {}): Promise<string> {
+export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]", look: { castIn?: boolean; /** who is cast in it: the guard (footage-cast.ts → castCarried) and, for a stock actor, the likeness look */ cast?: FootageCast | null; record?: (c: CastCheck) => void; /** the camera it will be seen through (the small copy the look asks of: footage-cast.ts → seenSmallFilter) */ seen?: { look?: string; ir?: boolean }; /** the words show them from behind on purpose (figure-pose.ts): the outline is looked for, never a face */ backView?: boolean; /** the pose the words give: asked of the look, and a wrong one is the redraw */ pose?: FigurePose | null; /** the camera's own light, said again right after the pose in any redraw (2026-12-13, POV "The Corridor": the kept redraw's beam shrank to a small oval) */ light?: string; /** a stock figure's signature (figure-pose.ts → castSignature): asked of the look, a missing one is the redraw, said after the pose */ signature?: string; /** ask whether a camera's display (date, time, REC…) is drawn into it — one is the redraw (2026-12-13, "Behind the Cake") */ marks?: boolean; /** (nobody cast in it) where a figure will come from: asked to be there, visible and empty — missing is the redraw */ entrance?: string | null } = {}): Promise<string> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   // (THE CAST MUST CARRY: their portrait among the references, or their own words in the prompt — else no picture at all)
   if (look.castIn && look.cast) castCarried(look.cast, { prompt: input.prompt, refs: Array.isArray(input.image_input) ? (input.image_input as string[]) : [], where: label });
@@ -169,15 +170,20 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
     // (a face hidden ON PURPOSE — a back view, figure-pose.ts: only the outline is asked for, and no face is matched)
     const back = !!(look.backView || look.pose?.hidesFace);
     const stock = back ? null : stockPortrait(look.cast);
+    // (a STOCK figure's own colouring, so the light question never takes it for light: footage-cast.ts → ownColouring)
+    const colouring = stockPortrait(look.cast) && look.cast ? look.cast.look : "";
     const url = imageRef(base, drawn);
-    const [lit, dist] = await Promise.all([castLitLook(url, await seenSmall(drawn, look.seen), back, look.pose, look.signature), stock ? stockLikeness(url, stock) : Promise.resolve(null)]);
+    const [lit, dist] = await Promise.all([castLitLook(url, await seenSmall(drawn, look.seen), back, look.pose, look.signature, !!look.marks, colouring), stock ? stockLikeness(url, stock) : Promise.resolve(null)]);
     const lost = lit ? !lit.visible : false;
     const misposed = !!look.pose && lit ? !lit.posed : false;
     const unsigned = !!look.signature && lit ? !lit.signed : false;
     const unlike = dist !== null && dist > LIKENESS_CUT;
+    // (a camera's display drawn into the picture — FIVE: the same single redraw, said after the pose)
+    const stamped = !!look.marks && !!lit?.marked;
     // (every still prompt is kept on the record — admin-only, ?timing — never rebuilt again: 2026-12-13)
-    const check: CastCheck = { what: label, prompts: { first: input.prompt }, ...(stock ? { distance: dist } : {}), ...(lit ? { pasted: lit.pasted, ...(lost ? { lost: true } : {}), ...(look.pose ? { pose: lit.posed } : {}), ...(look.signature ? { signed: lit.signed } : {}), ...(lit.why ? { why: lit.why } : {}) } : {}), kept: "first" };
-    if (lit?.pasted || lost || misposed || unsigned || unlike) {
+    const check: CastCheck = { what: label, prompts: { first: input.prompt }, ...(stock ? { distance: dist } : {}), ...(lit ? { pasted: lit.pasted, ...(lost ? { lost: true } : {}), ...(look.pose ? { pose: lit.posed } : {}), ...(look.signature ? { signed: lit.signed } : {}), ...(look.marks ? { marked: lit.marked } : {}), ...(lit.why ? { why: lit.why } : {}) } : {}), kept: "first" };
+    if (lit?.pasted || lost || misposed || unsigned || unlike || stamped) {
+      if (stamped) console.log(`${label} a camera's display is drawn into the picture — drawn again, told to keep it clean`);
       if (unsigned) console.log(`${label} the figure does not show their signature — drawn again, the signature said after the pose`);
       if (misposed) console.log(`${label} the figure is not posed as the words say ("${look.pose?.words.slice(0, 80)}") — drawn again, the pose first`);
       console.log(`${label} ${lit?.pasted || lost ? `the figure ${[lit?.pasted ? "looked pasted in" : "", lost ? "was lost in the dark" : ""].filter(Boolean).join(" and ")} (${lit?.why || "no reason given"})` : ""}${(lit?.pasted || lost) && unlike ? " and " : ""}${unlike ? `the face is not theirs (${dist} > ${LIKENESS_CUT})` : ""} — drawn once more`);
@@ -188,7 +194,7 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         //  back SITTING where the words said "stands": said once, so the copy inside the prompt is taken out)
         const said = look.pose ? poseFirst(look.pose) : "";
         // (…and the camera's own light right after it: said early, and once)
-        const lit2 = `${unsigned && look.signature ? `THE LAST PICTURE MADE THEM ORDINARY: ${look.signature} ` : ""}${look.light ? `${look.light} ` : ""}`;
+        const lit2 = `${unsigned && look.signature ? `THE LAST PICTURE MADE THEM ORDINARY: ${look.signature} ` : ""}${stamped ? `${MARKS_FIX} ` : ""}${look.light ? `${look.light} ` : ""}`;
         const rest = (said ? fixed.replace(said, "") : fixed).replace(look.light || "\u0000", "").replace(unsigned && look.signature ? look.signature : "\u0000", "").replace(/ {2,}/g, " ");
         const redrawPrompt = said || lit2 ? `${said ? `${said} ` : ""}${misposed ? "THE LAST PICTURE HAD THE POSE WRONG. " : ""}${lit2}${rest.trim()}` : fixed;
         check.prompts = { ...check.prompts, again: redrawPrompt };
@@ -200,17 +206,19 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         // (THE KEPT REDRAW'S POSE IS LOOKED AT TOO — 2026-12-13, "Hallway Light": both draws sat where the words said she
         //  stands, and the second shipped unremarked. Its pose is recorded on the kept picture; a POSE still wrong — the
         //  member's own words — is drawn ONE more time (pasted/lost/likeness stay at one): three stills a take at most)
-        if (look.pose && check.kept === "again") {
-          const lit3 = await castLitLook(imageRef(base, drawn), await seenSmall(drawn, look.seen), back, look.pose, look.signature);
-          if (lit3) { check.pose = lit3.posed; if (look.signature) check.signed = lit3.signed; }
-          if (lit3 && !lit3.posed) {
+        if ((look.pose || look.signature || look.marks) && check.kept === "again") {
+          const lit3 = await castLitLook(imageRef(base, drawn), await seenSmall(drawn, look.seen), back, look.pose, look.signature, !!look.marks, colouring);
+          if (lit3) { check.pose = lit3.posed; if (look.signature) check.signed = lit3.signed; if (look.marks) check.marked = lit3.marked; }
+          if (lit3) check.pastedKept = lit3.pasted;
+          if (lit3 && look.pose && !lit3.posed) {
             console.log(`${label} the redraw is not posed as the words say either (${lit3.why || "no reason given"}) — drawn a third and last time, the pose first`);
             const thirdPrompt = `${said} THE LAST TWO PICTURES HAD THE POSE WRONG (${(lit3.why || "").slice(0, 120)}). ${redrawPrompt.replace(said, "").replace("THE LAST PICTURE HAD THE POSE WRONG. ", "").trim()}`;
             check.prompts = { ...check.prompts, third: thirdPrompt };
             try {
               const third = await drawPicture({ ...input, prompt: thirdPrompt }, best);
-              const lit4 = await castLitLook(imageRef(base, third), await seenSmall(third, look.seen), back, look.pose, look.signature);
+              const lit4 = await castLitLook(imageRef(base, third), await seenSmall(third, look.seen), back, look.pose, look.signature, !!look.marks, colouring);
               if (lit4 && look.signature) check.signed = lit4.signed;
+              if (lit4 && look.marks) check.marked = lit4.marked;
               check.second = drawn; drawn = third; check.kept = "third";
               check.pose = lit4 ? lit4.posed : false;
               if (lit4 && !lit4.posed) console.log(`${label} the third is not posed as the words say either — kept, pose:false on the record`);
@@ -220,6 +228,26 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
       } catch (e) { console.error(`${label} the redraw did not come — the first is kept: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     }
     look.record?.(check);
+  } else if (look.marks || look.entrance) {
+    // (NOBODY CAST IN IT — 2026-12-13, "Behind the Cake": the first frame of a figure that comes in was never looked at;
+    //  it had no doorway for her and a drawn "DEC 24 1978" in it. Looked at once: a drawn display, and where the figure
+    //  will come from — and drawn again ONCE, the faults said first. The one with fewer faults is kept, the redraw on a tie)
+    const faults = (p: { marked: boolean; entrance: boolean }): number => (p.marked ? 1 : 0) + (look.entrance && !p.entrance ? 1 : 0);
+    const pl = await placeLook(imageRef(base, drawn), look.entrance);
+    if (pl) {
+      const check: CastCheck = { what: label, prompts: { first: input.prompt }, marked: pl.marked, ...(look.entrance ? { entrance: pl.entrance } : {}), ...(pl.why ? { why: pl.why } : {}), kept: "first" };
+      if (faults(pl)) {
+        console.log(`${label} ${[pl.marked ? "a camera's display is drawn into it" : "", look.entrance && !pl.entrance ? `${look.entrance} is not in it` : ""].filter(Boolean).join(" and ")} (${pl.why || "no reason given"}) — drawn once more`);
+        const again = `${placeFix(pl, look.entrance)} ${input.prompt}`;
+        check.prompts = { ...check.prompts, again };
+        try {
+          const d2 = await drawPicture({ ...input, prompt: again }, best);
+          const pl2 = await placeLook(imageRef(base, d2), look.entrance);
+          if (!pl2 || faults(pl2) <= faults(pl)) { check.first = drawn; drawn = d2; check.kept = "again"; if (pl2) { check.marked = pl2.marked; if (look.entrance) check.entrance = pl2.entrance; } }
+        } catch (e) { console.error(`${label} the redraw did not come — the first is kept: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+      }
+      look.record?.(check);
+    }
   }
   const kept = (await keepClothed({
     url: drawn, ref: (u) => imageRef(base, u),
@@ -247,24 +275,46 @@ export async function seenSmall(rel: string, seen?: { look?: string; ir?: boolea
  *  when it cannot be asked or read (the picture is then taken as it is). */
 /** THE LOOK AT A FINISHED CLIP (footage-cast.ts → castRollQuestion): a frame three quarters in — where a figure that
  *  arrives is in by then — beside the portrait. null when it cannot be made (nothing is held up by it). */
-export async function castRollLook(file: string, portrait: string, signature: string, base: string): Promise<CastCheck | null> {
+/*  …A FIGURE THAT COMES AND GOES is looked at at the MIDDLE OF ITS HOLD (`o.at`, figure-entrance.ts → figureClock) — at
+ *  three quarters in it may be gone — and asked, too, whether it is lit like the people or pasted in, seen at a glance,
+ *  and (a glimpse) seen WHOLE where only a head and shoulder were asked (2026-12-13, "Behind the Cake"). Recorded only. */
+export async function castRollLook(file: string, portrait: string, signature: string, base: string, o: { at?: number | null; lit?: boolean; glimpse?: boolean } = {}): Promise<CastCheck | null> {
   try {
     const total = (await secondsOf(file)) || TAKE_SECONDS;
-    const at = Math.round(total * 0.75 * 10) / 10;
+    const at = o.at != null && o.at > 0 && o.at < total ? Math.round(o.at * 10) / 10 : Math.round(total * 0.75 * 10) / 10;
     const out = path.join(renders(), `rolllook-${stamp()}.jpg`);
     const r = await run("ffmpeg", ["-v", "error", "-y", "-ss", String(at), "-i", file, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out], 30_000);
     if (r.code !== 0 || !fs.existsSync(out)) return null;
     const frame = `data:image/jpeg;base64,${fs.readFileSync(out).toString("base64")}`;
     try { fs.unlinkSync(out); } catch { /* a scratch frame */ }
-    const seen = readCastRoll(await anthropicVision(castRollQuestion(signature), [imageRef(base, portrait), frame], { maxTokens: 260, model: "claude-sonnet-4-6" }));
+    const seen = readCastRoll(await anthropicVision(castRollQuestion(signature, { lit: !!o.lit, glimpse: !!o.glimpse }), [imageRef(base, portrait), frame], { maxTokens: 300, model: "claude-sonnet-4-6" }));
     if (!seen) return null;
     console.log(`[take] the finished clip at ${at}s: ${!seen.seen ? "nobody in it" : seen.same ? "it is them" : "NOT them"}${seen.missing.length ? ` — missing: ${seen.missing.join(", ")}` : ""} (${seen.why || "no reason given"})`);
-    return { what: "[take] the finished clip", same: seen.seen && seen.same, missing: seen.missing, ...(seen.why ? { why: seen.why } : {}), at, kept: "recorded" };
+    return { what: "[take] the finished clip", same: seen.seen && seen.same, missing: seen.missing, ...(o.lit && seen.seen && typeof seen.pasted === "boolean" ? { pasted: seen.pasted } : {}), ...(o.lit && seen.seen && seen.visible === false ? { lost: true } : {}), ...(o.glimpse && seen.seen && typeof seen.whole === "boolean" ? { whole: seen.whole } : {}), ...(seen.why ? { why: seen.why } : {}), at, kept: "recorded" };
   } catch (e) { console.error(`[take] the finished clip could not be looked at: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
-export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; why: string } | null> {
-  try { return readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}) }), [url, small || url], { maxTokens: 220, model: "claude-sonnet-4-6" })); }
+/** THE LOOK AT A STILL NOBODY CAST IS IN (footage-cast.ts → placeQuestion): a camera's display drawn in, and where a figure
+ *  will come from — null when it cannot be asked or read (the picture is then taken as it is). */
+export async function placeLook(url: string, entrance?: string | null): Promise<{ marked: boolean; entrance: boolean; why: string } | null> {
+  try { return readPlaceLook(await anthropicVision(placeQuestion(entrance), [url], { maxTokens: 160, model: "claude-sonnet-4-6" })); }
+  catch (e) { console.error(`[take] the place look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
+}
+/** THE TAKE'S SIDES, read (still-fill.ts → edgeWedge, wedgeZoom): small grey frames, two a second — the zoom that hides
+ *  any black wedges, 1 when there are none or it cannot be read. */
+export async function wedgesIn(file: string): Promise<number> {
+  const W = 270, H = 480, out = path.join(renders(), `wedge-${stamp()}.gray`);
+  try {
+    const r = await run("ffmpeg", ["-v", "error", "-y", "-i", file, "-vf", `fps=2,scale=${W}:${H}:flags=area,format=gray`, "-f", "rawvideo", out], 60_000);
+    if (r.code !== 0 || !fs.existsSync(out)) return 1;
+    const buf = fs.readFileSync(out), n = Math.floor(buf.length / (W * H));
+    const widths: number[] = [];
+    for (let i = 0; i < n; i++) widths.push(edgeWedge(buf.subarray(i * W * H, (i + 1) * W * H), W, H));
+    return wedgeZoom(widths, W);
+  } catch { return 1; } finally { fs.rmSync(out, { force: true }); }
+}
+export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string } | null> {
+  try { return readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}), ...(marks ? { marks } : {}), ...(colouring ? { colouring } : {}) }), [url, small || url], { maxTokens: 220, model: "claude-sonnet-4-6" })); }
   catch (e) { console.error(`[take] the light look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
@@ -275,13 +325,19 @@ export async function castLitLook(url: string, small?: string | null, backView =
  *  in the air at once (2026-11-25). So the asking is said (`onSubmit`: its host, model and id, kept as ckRoll), and a
  *  job that stopped with a roll in the air WAITS FOR THAT ROLL (`pending`) instead of asking — and paying — again.
  *  When it cannot be had (it failed; its host has forgotten it), the take is rolled afresh. */
-export async function rollTake(o: { first: string; scene: string; direction: (ref: string) => string; aspect: "9:16" | "16:9"; seconds?: number; /** the frame it must END on (no reference picture then) */ last?: string; /** WHO the thing is — its portrait, the SECOND reference beside the scene (never with an end frame) */ who?: string; pending?: string; onSubmit?: (handle: string) => Promise<void> | void }): Promise<{ url: string; host: string }> {
+/** ONE TRY AT A ROLL, for the record (2026-12-13, "Behind the Cake": the roll step took 512 s where a POV's took ~240 s,
+ *  and nothing said whether a host failed first) — the host, its seconds, and why it failed when it did */
+export type RollTry = { host: string; s: number; ok: boolean; why?: string; /** the references handed in: the scene, and the portrait as a second */ refs?: number; /** a roll left in the air by a stopped job, waited for */ resumed?: boolean };
+export async function rollTake(o: { first: string; scene: string; direction: (ref: string) => string; aspect: "9:16" | "16:9"; seconds?: number; /** the frame it must END on (no reference picture then) */ last?: string; /** WHO the thing is — its portrait, the SECOND reference beside the scene (never with an end frame) */ who?: string; pending?: string; onSubmit?: (handle: string) => Promise<void> | void; /** every try, as it ends */ onTry?: (t: RollTry) => void }): Promise<{ url: string; host: string }> {
+  const t0 = Date.now();
+  const refs = o.last ? 0 : o.who ? 2 : 1;
+  const tried = (host: string, ok: boolean, why?: string, resumed?: boolean): void => { try { o.onTry?.({ host, s: Math.round((Date.now() - t0) / 100) / 10, ok, ...(why ? { why: why.slice(0, 160) } : {}), refs, ...(resumed ? { resumed } : {}) }); } catch { /* the record only */ } };
   const secs = Math.max(3, Math.min(15, Math.round(o.seconds ?? TAKE_SECONDS)));
   if (o.pending) {
     const [host, model, id] = o.pending.split("|");
     if (host && model && id) {
-      try { return { url: host.startsWith("fal") ? await falVideoPoll(model, id, TAKE_POLL_MS) : await repPoll(id, TAKE_POLL_MS, "take"), host }; }
-      catch (e) { console.error(`[take] the roll left in the air could not be had — rolled afresh: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+      try { const url = host.startsWith("fal") ? await falVideoPoll(model, id, TAKE_POLL_MS) : await repPoll(id, TAKE_POLL_MS, "take"); tried(host, true, undefined, true); return { url, host }; }
+      catch (e) { console.error(`[take] the roll left in the air could not be had — rolled afresh: ${e instanceof Error ? e.message.slice(0, 160) : e}`); tried(host, false, e instanceof Error ? e.message : String(e), true); }
     }
   }
   const asked = async (host: string, model: string, id: string): Promise<string> => { try { await o.onSubmit?.(`${host}|${model}|${id}`); } catch { /* the roll is what matters */ } return id; };
@@ -296,8 +352,9 @@ export async function rollTake(o: { first: string; scene: string; direction: (re
   for (const h of order) {
     if (h.fal && !falEnabled()) continue;
     if (!h.fal && !process.env.REPLICATE_API_TOKEN) continue;
-    try { return { url: await h.go(), host: h.host }; }
-    catch (e) { last = `${h.host}: ${e instanceof Error ? e.message.slice(0, 160) : e}`; console.error(`[take] ${last}`); }
+    const h0 = Date.now();
+    try { const url = await h.go(); tried(h.host, true); return { url, host: h.host }; }
+    catch (e) { last = `${h.host}: ${e instanceof Error ? e.message.slice(0, 160) : e}`; console.error(`[take] ${last} (after ${Math.round((Date.now() - h0) / 1000)} s)`); tried(h.host, false, e instanceof Error ? e.message : String(e)); }
   }
   throw new Error(`[take] the take could not be rolled — ${last}`);
 }
@@ -647,7 +704,7 @@ export type TakeOptions = {
   tod?: string;
   section?: string;
   jobId?: string;
-  resume?: { ckTake?: string; ckStill?: string; ckOpens?: string; /** the END frame drawn for a one take ("-": none) */ ckLast?: string; ckRoll?: string; ckRaw?: string; ckHost?: string; ckSpoke?: string; ckCuts?: string; ckTrim?: string };
+  resume?: { ckTake?: string; ckStill?: string; ckOpens?: string; /** the END frame drawn for a one take ("-": none) */ ckLast?: string; ckRoll?: string; ckRaw?: string; ckHost?: string; ckSpoke?: string; ckCuts?: string; ckTrim?: string; /** the zoom that pushed black wedges out of the roll ("1": none) */ ckWide?: string };
   /* ---- A FILM'S MOMENT (footage-film.server.ts) asks for these; one take leaves every one of them unset ---- */
   /** how many more rolls this take may have (unset: TAKE_REROLLS) — a film allows a moment one, from the three it
    *  has for all of them — and a word when one is spent */
@@ -722,6 +779,10 @@ export type MadeTake = {
   /** HOW THE FIGURE IS IN IT (2026-12-13, for the record): "there" from the first frame, "arrives", "leaves" (a
    *  glimpse, or the camera leaves it), or "none" */
   figure: "there" | "arrives" | "leaves" | "none";
+  /** EVERY TRY AT THE ROLL (rollTake → RollTry): host, seconds, failed or not, and why it was rolled again */
+  rollLog?: Array<RollTry & { again?: string; listen?: number }>;
+  /** the zoom that pushed black wedges out of the roll's sides (wedgesIn) — unset: none were found */
+  widened?: number;
 };
 /** THE VOICE'S RECORD — each line said (words, start, voice, manner) and each one dropped with why (2026-12-13). */
 export type VoiceRecord = { lines: Array<{ at: number; text: string; voice: string; manner: string; radio?: true }>; dropped: FilmerDropped[] };
@@ -800,7 +861,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     // (…lit by THE PLACE, never the portrait — and with somebody cast, on the strongest model and looked at once: 2026-12-13)
     // (HOW THEY STAND, SIT OR FACE — the still's own words, else the first beat's, else the idea's: never the portrait's pose)
     const pose: FigurePose | null = pictured ? poseFrom(take.still, take.beats[0], opts.idea) : null;
-    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine + (castFig && pictured ? ` ${castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace)}`.trimEnd() : ""), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(castFig && pictured && AVATAR_BY_ID[castFig.id]?.continuity ? { signature: castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace) } : {}) });
+    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still), ...(opts.tod ? { tod: opts.tod } : {}) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine + (castFig && pictured ? ` ${castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace)}`.trimEnd() : ""), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, marks: true, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(castFig && pictured && AVATAR_BY_ID[castFig.id]?.continuity ? { signature: castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace) } : {}) });
     await ckpt({ ckStill: still });
   }
 
@@ -833,18 +894,25 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const signed = opts.guardCast || castFig;
   const faceHidden = !!opts.carried?.there && !!poseFrom(take.still, take.beats[0], opts.carried?.line, opts.idea)?.hidesFace;
   const keeps = signed ? castSignature(AVATAR_BY_ID[signed.id]?.continuity, faceHidden) : "";
-  const carried = opts.carried ? { ...opts.carried, ...(faceHidden ? { faceHidden } : {}) } : null;
+  // (A FIGURE THAT COMES IN: where from, named from the words, and how long a glimpse holds when the idea keeps it brief —
+  //  figure-entrance.ts; the take's clock is built from them: take.ts → figureClockFor)
+  const ideaWords = opts.stopIdea ?? opts.idea;
+  const entrance = opts.carried && !opts.carried.there ? entranceOf(opts.carried.line, ...take.beats, ideaWords) : null;
+  const hold = opts.carried ? briefHold(ideaWords, opts.carried.line, ...take.beats) : null;
+  const carried = opts.carried ? { ...opts.carried, ...(faceHidden ? { faceHidden } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}) } : null;
   const direction = (ref: string) => (carried ? carriedPrompt(lit, camera, ref, keeps && carried.seen !== false ? { ...carried, keeps } : carried) : takePrompt(lit, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
+  // (EVERY TRY AT THE ROLL, for the record: which host, how long, why it failed — and why it was rolled again)
+  const rollLog: NonNullable<MadeTake["rollLog"]> = [];
   const roll = async (): Promise<string> => {
     const ends = resume.ckLast && resume.ckLast !== "-" ? imageRef(base, resume.ckLast) : undefined;
     // (THE CAST MUST CARRY into the take too: the still it starts from was drawn with them — or, ending on a frame where no
     //  portrait can ride, their own words are in the direction, word for word; else no roll at all)
     const g = opts.guardCast || castFig;
     if (g && (!opts.carried || opts.carried.seen !== false)) castCarried(g, { prompt: direction(TAKE_REF.replicate), refs: !ends && opts.who && opts.carried?.two ? [opts.who] : [], drawnWith: !ends && (opts.castDrawn ?? !!castFig), where: "[take] the roll" });
-    const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });
+    const rolled = await rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });
     host = rolled.host; rolls++;
     return keepRoll(rolled.url);
   };
@@ -857,19 +925,23 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const said = (s: typeof spoke) => (s === null ? null : wordsIn(s));
   // (how many more rolls: TAKE_REROLLS — or what a film allows this moment, from the few it has for all of them)
   const more = opts.rerolls ?? rerolls;
+  // (the seconds spent listening to a roll and finding its cuts — on the last try's record)
+  const listened = async <T,>(f: () => Promise<T>): Promise<T> => { const t0 = Date.now(); try { return await f(); } finally { const l = rollLog[rollLog.length - 1]; if (l) l.listen = Math.round(((l.listen || 0) * 1000 + Date.now() - t0) / 100) / 10; } };
   if (!rawName) {
     rawName = await roll();
     await ckpt({ ckRaw: rawName });
     await ckpt({ ckHost: host });
-    spoke = await heard(base, rawName);
-    cuts = await cutsIn(path.join(dir, rawName));
+    spoke = await listened(() => heard(base, rawName));
+    cuts = await listened(() => cutsIn(path.join(dir, rawName)));
     for (let again = 0; again < more() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, silent); again++) {
       console.log(`[take] ${cuts.length ? `the take cuts (at ${cuts.join("s, ")}s)` : `the engine spoke (${wordsIn(spoke)} words)`} — rolled again`);
+      const l = rollLog[rollLog.length - 1];
+      if (l) l.again = cuts.length ? `it cut at ${cuts.join("s, ")}s` : `the engine spoke ${wordsIn(spoke)} words`;
       opts.onReroll?.();
       try {
         const next = await roll();
-        const nextSpoke = await heard(base, next);
-        const nextCuts = await cutsIn(path.join(dir, next));
+        const nextSpoke = await listened(() => heard(base, next));
+        const nextCuts = await listened(() => cutsIn(path.join(dir, next)));
         if (betterRoll({ cuts: nextCuts.length, words: said(nextSpoke) }, { cuts: cuts.length, words: said(spoke) }, silent)) { rawName = next; spoke = nextSpoke; cuts = nextCuts; await ckpt({ ckRaw: rawName }); }
       } catch (e) { console.error(`[take] the second roll failed — the first is kept: ${e instanceof Error ? e.message.slice(0, 140) : e}`); break; }
     }
@@ -891,14 +963,32 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     }
   }
 
+  // 5¾) BLACK WEDGES AT ITS SIDES (still-fill.ts → edgeWedge): the roll came back with them — enlarged just enough to push
+  //     them out, once (a take already enlarged is never looked at again: "takewide-"); the zoom is on the record
+  let widened = Number(resume.ckWide) || 0;
+  if (!widened && !rawName.startsWith("takewide-")) {
+    const z = await wedgesIn(path.join(dir, rawName));
+    widened = z;
+    if (z > 1) {
+      const wideName = `takewide-${stamp()}.mp4`;
+      const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-i", path.join(dir, rawName), "-vf", `scale=trunc(iw*${z}/2)*2:trunc(ih*${z}/2)*2:flags=bicubic,crop=trunc(iw/${z}/2)*2:trunc(ih/${z}/2)*2`, "-c:v", "libx264", "-preset", "fast", "-tune", "film", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", path.join(dir, wideName)], 180_000));
+      if (r.code === 0 && fs.existsSync(path.join(dir, wideName))) { console.log(`[take] black wedges at the roll's sides — enlarged ${z}x to push them out`); rawName = wideName; }
+      else widened = 1;
+    }
+    await ckpt({ ckRaw: rawName, ckWide: String(widened || 1) });
+  }
+
   clock("roll");
   // 6) the voice behind the camera (and a body cam's radio)
   // (what the one filming said — every line's words, time, voice and manner, and every line dropped and why: the
   //  piece's record, so a take can be read without being heard — meta.voice, ?timing)
   const voiceRec: VoiceRecord = { lines: [], dropped: [] };
   // (THE FINISHED CLIP, looked at once: is it them, with their signature — recorded, never rolled again: castRollLook)
+  //  (…a figure that comes in — and goes — at the middle of its hold, asked too whether it is lit like the people:
+  //   2026-12-13, "Behind the Cake" — at 7.5 s she may be gone, and no still with her in it was ever looked at)
   if (signed && stockPortrait(signed) && !(opts.carried && opts.carried.seen === false)) {
-    const c = await castRollLook(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base);
+    const fc = carried ? figureClockFor(lit, carried, seconds) : null;
+    const c = await castRollLook(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base, fc ? { at: fc.clock.mid - trimmed, lit: true, glimpse: fc.clock.back != null } : {});
     if (c) castCheck.push(c);
   }
   const handHeld = HAND_CAMS.includes(camera);
@@ -937,13 +1027,13 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   clock("level");
 
   const figure: MadeTake["figure"] = opts.carried && opts.carried.seen === false ? "none" : opts.carried?.there ? "there" : isGlimpse(take) ? "leaves" : "arrives";
-  return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said: voiceRec, figure, castCheck, steps };
+  return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said: voiceRec, figure, castCheck, steps, ...(rollLog.length ? { rollLog } : {}), ...(widened > 1 ? { widened } : {}) };
 }
 
 /** Make one take. Returns the new piece's id. */
 export async function generateTake(opts: TakeOptions): Promise<string> {
   const ckpt = async (patch: Record<string, unknown>) => { if (opts.jobId) await checkpointJob(opts.jobId, patch); };
-  const { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said, figure, castCheck } = await makeTake(opts, ckpt);
+  const { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said, figure, castCheck, steps, rollLog, widened } = await makeTake(opts, ckpt);
 
   // 8) the piece
   const asset = await db.asset.create({
@@ -968,6 +1058,10 @@ export async function generateTake(opts: TakeOptions): Promise<string> {
         figure,
         // (the still's cast looks: was the figure pasted in, was a stock actor's face theirs — Facenet distance — redrawn?)
         ...(castCheck.length ? { castCheck } : {}),
+        // (how long each step took, and every try at the roll — host, seconds, failed or not, why rolled again)
+        ...(steps ? { steps } : {}),
+        ...(rollLog?.length ? { rollLog } : {}),
+        ...(widened ? { widened } : {}),
         // (every try at the camera's look — which version rendered, how long, and ffmpeg's words when one did not)
         dress: dressTries,
         // what the listening model heard in the take AS THE ENGINE MADE IT — it is given no words, so this

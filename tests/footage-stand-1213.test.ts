@@ -37,11 +37,11 @@ test("standing is the FIRST sentence of the still prompts, concrete and with its
 test("the kept redraw is looked at for its pose; a pose still wrong is drawn ONE more time; three stills at most; recorded", () => {
   const s = src("app/lib/take.server.ts");
   const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
-  assert.match(fn, /if \(look\.pose && check\.kept === "again"\) \{/);
+  assert.match(fn, /if \(\(look\.pose \|\| look\.signature \|\| look\.marks\) && check\.kept === "again"\) \{/);
   assert.match(fn, /if \(lit3\) \{ check\.pose = lit3\.posed;/);
   assert.match(fn, /check\.second = drawn; drawn = third; check\.kept = "third";/);
   assert.match(fn, /check\.pose = lit4 \? lit4\.posed : false;/);
-  assert.equal(fn.split("await drawPicture(").length - 1, 3);
+  assert.equal(fn.slice(0, fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 3);
   // every still prompt, word for word, on the record
   assert.match(fn, /prompts: \{ first: input\.prompt \}/);
   assert.match(fn, /check\.prompts = \{ \.\.\.check\.prompts, again: redrawPrompt \};/);
@@ -73,7 +73,7 @@ test("the after-still look asks a stock figure's signature — the body only for
   const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
   assert.match(fn, /const unsigned = !!look\.signature && lit \? !lit\.signed : false;/);
   assert.match(fn, /THE LAST PICTURE MADE THEM ORDINARY: \$\{look\.signature\} /);
-  assert.equal(fn.split("await drawPicture(").length - 1, 3, "still three stills at most");
+  assert.equal(fn.slice(0, fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 3, "still three stills at most");
   assert.match(src("app/lib/footage-film.server.ts"), /\.\.\.\(castIn && sig \? \{ signature: sig \} : \{\}\)/);
 });
 

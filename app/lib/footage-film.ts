@@ -58,7 +58,7 @@ import { FILMER_SILENT, FILMER_WORDS } from "./filmer-words.ts";
 import { camDate, camWhenJob, cameraLookOf, chosenClocks, filterPath, heldJob, tapeWearOf, vhsYearOf, type CameraLook, type HouseClock, type TapeWear } from "./camera-dress.ts";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, PORCH, houseRoom, isPorch, porchPlace, placeByLight, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
 import {
-  DRAMA_BOUNDS, DRAMA_CAUGHT, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
+  DRAMA_BOUNDS, DRAMA_CAUGHT, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_HIDDEN, caughtAt, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
   cardUnchanged, familyOf, footageEta, footageJob, footageScare, hurtIn, parseTake, shapeFor, takeIdea, takeMood, takeOpensPrompt,
   type FootageForm, type Take, type TakeIdea, type TakeMood,
 } from "./take.ts";
@@ -66,6 +66,7 @@ import type { FootageSeries } from "./film-series.ts";
 import { footageTakeTokens } from "./plan-config.ts";
 import { CHILD_SAFE, THING_PERSON, castBrief, childSafe, farPicture, castHeld, castJob, castThing, type FootageCast } from "./footage-cast.ts";
 import { IDEA_WORDS_KEPT, figurePoseOf, poseFirst, type FigurePose } from "./figure-pose.ts";
+import { entranceIn } from "./figure-entrance.ts";
 import { clauseCut } from "./clause-cut.ts";
 export { clauseCut };
 import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
@@ -82,7 +83,7 @@ import { HOUSE_PART_MIN, ONE_TAKE_MOST, OWN_ROOM, TOD_CLOCK, TOD_DEFAULT, todClo
 /** THE ONE SHOT, as the writer is told it — everything the week's films taught, inside one take. */
 /** the people in a hand camera's picture face it (2026-12-13) */
 export const FACES_SEEN = "The people in it face the camera, or are side-on to it with their faces seen — never all with their backs to it, unless the words say so.";
-export const ONE_TAKE_SHOT = "IT IS ONE UNBROKEN SHOT of about ten seconds, and it is the whole film: no cuts, no moments, no titles, no time passing. FROM ITS FIRST FRAME the place is as it is, everyone in it already there doing the ordinary thing — never an empty room that fills, never a camera that has to find the scene. ONE THING HAPPENS, at about a given second (say it: \"at about 4 seconds\"), and the line says how the shot ends by its last second. Nothing and nobody appears in place: whatever comes in arrives by moving — from behind something, out of the dark, or in from a real edge of the frame — and whatever leaves goes the same way. NO ENTRANCE THE IDEA DOES NOT HAVE: whoever THE IDEA puts in the place already (standing in a doorway, sitting, watching) is THERE IN THE FIRST FRAME, exactly where and as THE IDEA says — never written stepping, walking or coming in; the one thing that happens is then something they do where they are, or what the camera finds. A thing THE IDEA keeps small, far or brief stays that way and never comes at the camera; a figure partly seen is a body standing in the room, never a floating face. EVERYONE IS SEEN FROM THE FIRST FRAME: the line's first words are the whole scene as the first frame shows it, every person in it IN the frame — never only heard, never off to the side, never on the floor or a wall first; the camera never finds, pans to or swings to anyone. A HOME VIDEO FILMS FACES: the people in it face the camera, or are side-on to it with their faces seen — never filmed from behind with their backs to the lens, unless THE IDEA says so. The camera holds its framing with only a hand's small drift, unless THE IDEA says the one filming moves. THE END IS THEIRS: if THE IDEA says how it ends, it ends exactly that way. A figure that comes in STAYS where it stops, still, to the last frame (what the camera does best, and the most ominous) — it goes away again ONLY when THE IDEA says it goes, and then the place it came from is empty to the end. Whatever the people do (blow out candles, shut a door) is done by the end and stays done. The line ends by saying what the LAST frame shows. Nothing in it has eyes that glow, and nothing in the picture has writing on it.";
+export const ONE_TAKE_SHOT = "IT IS ONE UNBROKEN SHOT of about ten seconds, and it is the whole film: no cuts, no moments, no titles, no time passing. FROM ITS FIRST FRAME the place is as it is, everyone in it already there doing the ordinary thing — never an empty room that fills, never a camera that has to find the scene. ONE THING HAPPENS, at about a given second (say it: \"at about 4 seconds\"), and the line says how the shot ends by its last second. Nothing and nobody appears in place: whatever comes in arrives by moving — from behind something, out of the dark, or in from a real edge of the frame — and whatever leaves goes the same way. NO ENTRANCE THE IDEA DOES NOT HAVE: whoever THE IDEA puts in the place already (standing in a doorway, sitting, watching) is THERE IN THE FIRST FRAME, exactly where and as THE IDEA says — never written stepping, walking or coming in; the one thing that happens is then something they do where they are, or what the camera finds. A thing THE IDEA keeps small, far or brief stays that way and never comes at the camera; a beat THE IDEA keeps brief (\"for a second\", \"a moment\", \"briefly\") lasts about a second and a half on the line's clock (\"at about 4 seconds … and by about 5.5 seconds …\") — never stretched to fill the take; a figure partly seen is a body standing in the room, never a floating face. EVERYONE IS SEEN FROM THE FIRST FRAME: the line's first words are the whole scene as the first frame shows it, every person in it IN the frame — never only heard, never off to the side, never on the floor or a wall first; the camera never finds, pans to or swings to anyone. A HOME VIDEO FILMS FACES: the people in it face the camera, or are side-on to it with their faces seen — never filmed from behind with their backs to the lens, unless THE IDEA says so. The camera holds its framing with only a hand's small drift, unless THE IDEA says the one filming moves. THE END IS THEIRS: if THE IDEA says how it ends, it ends exactly that way. A figure that comes in STAYS where it stops, still, to the last frame (what the camera does best, and the most ominous) — it goes away again ONLY when THE IDEA says it goes, and then the place it came from is empty to the end. Whatever the people do (blow out candles, shut a door) is done by the end and stays done. The line ends by saying what the LAST frame shows. Nothing in it has eyes that glow, and nothing in the picture has writing on it.";
 /** How long a card stands on black before its moment, in seconds. */
 export const FOOTAGE_CARD_SECONDS = 1.2;
 /** NO CARDS (the owner, 2026-12-12: "The nights thing can disappear … It's basically just a short film … get rid of
@@ -1024,7 +1025,10 @@ export const POV_TALL_LIGHT = "Where a flashlight lights it, its beam is AIMED A
 
 /** How a film's pictures look: a horror is caught at night on a bad camera (the creature recipe's own first part);
  *  anything else is caught in whatever light there was — a body camera's in its own. */
-const caughtBy = (o: Pick<FootageOutline, "kind" | "camera">): string => (o.kind === "scare" ? TAKE_CAUGHT : o.camera === "bodycam" ? DRAMA_CAUGHT : PLAIN_CAUGHT);
+/*  …AT THE TIME OF DAY (2026-12-13, "Behind the Cake", picked Evening, came out a near-black kitchen lit by candles alone):
+ *  a scare's at that hour (take.ts → caughtAt); anything else told it is evening, the lights on. */
+export const EVENING_SEEN = "It is EVENING: dusk outside any window, the room's own lamps and lights ON, the people clearly lit and easy to see.";
+const caughtBy = (o: Pick<FootageOutline, "kind" | "camera">, tod?: string): string => (o.kind === "scare" ? caughtAt(tod) : `${o.camera === "bodycam" ? DRAMA_CAUGHT : PLAIN_CAUGHT}${tod === "evening" ? ` ${EVENING_SEEN}` : ""}`);
 /** …and what each is held to: the creature's other two parts only where the thing is IN the picture. */
 const heldTo = (o: Pick<FootageOutline, "kind" | "camera">, seen: boolean): string => (o.kind === "scare"
   ? (seen ? `${TAKE_WRONG} ${TAKE_HIDDEN}` : "NOTHING frightening is in the picture itself: no figure, no face in the dark. No blood, no gore, no wounds.")
@@ -1036,13 +1040,13 @@ const heldTo = (o: Pick<FootageOutline, "kind" | "camera">, seen: boolean): stri
  *    refs 1   drawn FROM the first picture (the reference): the same place, at another moment.
  *    refs 2   …and from the picture the thing was drawn up close in (the second reference): the same one.
  *  `seen`: the thing is in this picture (else it is not named in it at all). */
-export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string; /** the pose the words give (figure-pose.ts) — else read off the still */ pose?: FigurePose | null }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** this place's light, named (footage-cast.ts → placeLightWords) */ light?: string; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean } = {}): string {
+export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string; /** the pose the words give (figure-pose.ts) — else read off the still */ pose?: FigurePose | null; /** WHERE A FIGURE WILL COME FROM — drawn into this first frame, empty (figure-entrance.ts) */ entrance?: string | null }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** this place's light, named (footage-cast.ts → placeLightWords) */ light?: string; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean; /** the time of day ("day" | "evening" | "night") */ tod?: string } = {}): string {
   // (HOW THEY ARE — the pose the words give, said FIRST when somebody cast is in it: 2026-12-13, "Corridor, Back Turned")
   const pose = m.seen && cast.on ? (m.pose ?? figurePoseOf(m.still)) : null;
   const lead = pose ? ` ${poseFirst(pose)}` : "";
   // (WHO IS FILMING is behind the camera: taken out of the place and the scene, and said to be out of the picture)
   const behind = o.filmer && o.camera !== "house" ? ` The one filming — ${words(o.filmer, 80)} — is behind the camera and is NOT in the picture.` : "";
-  const still = stop(filmerOut(words(m.still, 700), o.filmer)) + behind, place = filmerOut(words(o.place, FOOTAGE_LIMITS.place), o.filmer), thing = m.seen ? words(o.thing, FOOTAGE_LIMITS.thing) : "";
+  const still = stop(filmerOut(words(m.still, 700), o.filmer)) + behind + (m.entrance && !m.seen ? ` ${entranceIn(m.entrance)}` : ""), place = filmerOut(words(o.place, FOOTAGE_LIMITS.place), o.filmer), thing = m.seen ? words(o.thing, FOOTAGE_LIMITS.thing) : "";
   // (held to what is IN the picture: a scare's moment with something in it — a film whose writer named no thing that
   //  recurs still has one in its moment — is never told "no figure" over a still that has one. Review, 2026-11-25.)
   // (WHO'S IN IT, 2026-12-12: a cast figure is held to its own portrait — "the reference image" when it is the only
@@ -1054,7 +1058,7 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   const tall = o.camera === "pov" && o.aspect === "9:16" ? ` ${POV_TALL_LIGHT}` : "";
   // (A HOME VIDEO FILMS FACES, 2026-12-13: a family filmed from behind for a whole take — the people face the lens)
   const faces = o.camera !== "house" ? ` ${FACES_SEEN}` : "";
-  if (!refs) return `${lead ? `${lead.trim()} ` : ""}${shapeOf(o.aspect)} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""}${faces}${tall} ${end}`;
+  if (!refs) return `${lead ? `${lead.trim()} ` : ""}${shapeOf(o.aspect)} ${caughtBy(o, cast.tod)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""}${faces}${tall} ${end}`;
   // ("the SAME she as in …" is no sentence: a pronoun is "one"; "the figure" is the SAME figure)
   const named = words(m.who, 40).replace(/^(the|a|an)\s+/i, "");
   const who = !named || /^(she|he|it|they|her|him|them)$/i.test(named) ? "one" : named;

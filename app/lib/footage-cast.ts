@@ -172,22 +172,48 @@ export const CAST_LIT_QUESTION_BACK = CAST_LIT_QUESTION.replace("their face and 
  *  them them — for a back view, the body's features only. Same single redraw. */
 export const signatureQuestion = (signature: string, backView = false): string =>
   `FOUR: does the figure plainly show these features of who they are${backView ? " (seen from behind: judge the body and outline only — a hidden face is not a fault)" : ""} — ${signature.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never.*$/, "")}? A feature made ordinary (straightened, normal length, gone) is false.`;
-export function castLitQuestion(o: { backView?: boolean; pose?: FigurePose | null; signature?: string } = {}): string {
-  const base = o.backView ? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION;
-  if (!o.pose && !o.signature) return base;
-  const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : ""].filter(Boolean).join(" ");
-  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false,` : ""}`;
+/*  …and WRITING DRAWN INTO THE PICTURE (2026-12-13, the camcorder birthday "Behind the Cake": under the camera's own
+ *  "DEC 13 2026 7:40 PM" a drawn "DEC 24 1978" and a ghost "REC" sat in the picture itself the whole clip — the still's
+ *  "no date, time, counter or REC" rule did not hold). FIVE, for any still: is a camera's display drawn into it. Same
+ *  single redraw. */
+export const MARKS_QUESTION = "FIVE: is any date, time, \"REC\", counter, timecode, battery icon, caption, watermark or other on-screen text DRAWN INTO the picture itself — in a corner or along an edge, even faint or ghosted? Writing on a real thing in the scene does not count.";
+/** what a redraw is told when the last picture had a camera's display drawn into it */
+export const MARKS_FIX = "THE LAST PICTURE HAD WRITING DRAWN INTO IT: no date, no time, no REC, no counter, no battery, no caption anywhere in the picture — the camera adds its own display afterwards; the picture itself is clean to every edge.";
+/*  …and THEIR OWN COLOURING IS NOT LIGHT (2026-12-13, phone "The Hallway Light" twice: Lullaby's white face read as brighter
+ *  than the room, "pasted", and burned the redraw and ~35 s on her every time) — question ONE is told who they are. */
+export const ownColouring = (look: string): string => ` Judge the LIGHT, not their own colouring: by nature this figure is ${look.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 260)} — a pale, white, grey or waxy face or skin that is THEIRS is not brighter light and is not "pasted".`;
+export function castLitQuestion(o: { backView?: boolean; pose?: FigurePose | null; signature?: string; marks?: boolean; colouring?: string } = {}): string {
+  const base0 = o.backView ? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION;
+  const base = o.colouring ? base0.replace(" TWO: ", `${ownColouring(o.colouring)} TWO: `) : base0;
+  if (!o.pose && !o.signature && !o.marks) return base;
+  const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : "", o.marks ? MARKS_QUESTION : ""].filter(Boolean).join(" ");
+  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false,` : ""}${o.marks ? ` "marked": true or false,` : ""}`;
   return base.replace("Answer with JSON only: {\"pasted\": true or false, \"visible\": true or false,", `${asks} Answer with JSON only: {"pasted": true or false, "visible": true or false,${fields}`);
 }
-export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; why: string } | null {
+export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string } | null {
   const s = String(raw ?? "");
   try {
     const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; visible?: unknown; posed?: unknown; why?: unknown };
     if (typeof o.pasted !== "boolean" && o.pasted !== "true" && o.pasted !== "false") return null;
     // (no answer to the second question: taken as seen — a picture is never redrawn on a question not answered)
-    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false"), why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false"), marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
   } catch { return null; }
 }
+/** THE LOOK AT A STILL NOBODY CAST IS IN (2026-12-13, "Behind the Cake"): a drawn camera display (FIVE), and — the first
+ *  frame of a figure that comes in — whether the place they come from is there, visible and empty. One redraw. */
+export const placeQuestion = (entrance?: string | null): string => `Look at this still from a home video. ${MARKS_QUESTION.replace(/^FIVE: is/, "ONE: is")}${entrance ? ` TWO: is ${entrance} in the picture — plainly visible inside the frame, its edge clearly seen, and EMPTY (nobody and nothing standing in it)?` : ""} Answer with JSON only: {"marked": true or false,${entrance ? ` "entrance": true or false,` : ""} "why": one short sentence}.`;
+export function readPlaceLook(raw: unknown): { marked: boolean; entrance: boolean; why: string } | null {
+  const s = String(raw ?? "");
+  try {
+    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as Record<string, unknown>;
+    if (typeof o.marked !== "boolean" && o.marked !== "true" && o.marked !== "false") return null;
+    // (no answer to the second question: taken as there — a picture is never redrawn on a question not answered)
+    return { marked: o.marked === true || o.marked === "true", entrance: !(o.entrance === false || o.entrance === "false"), why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+  } catch { return null; }
+}
+/** what that redraw is told: the faults, said FIRST */
+export const placeFix = (o: { marked: boolean; entrance: boolean; why?: string }, entrance?: string | null): string =>
+  [o.marked ? MARKS_FIX : "", entrance && !o.entrance ? `THE LAST PICTURE LEFT OUT WHERE SOMEBODY WILL COME FROM${o.why ? ` (${o.why.replace(/\.$/, "")})` : ""}: ${entrance} MUST be in this picture, plainly visible, its edge clearly seen, empty.` : ""].filter(Boolean).join(" ");
 /** what a redraw is told when the first one looked pasted in, or lost its figure in the dark (once — never a loop) */
 export const castLitFix = (why: string, lost = false, pasted = true, backView = false): string => `THE LAST PICTURE WAS WRONG: ${[pasted ? "the figure looked pasted in" : "", lost ? "the figure was lost in the dark — a viewer would not see them" : ""].filter(Boolean).join(", and ")}${why ? ` (${why.replace(/\.$/, "")})` : ""}. Light them ONLY by this place's own light${pasted ? ", its colour on them" : ""}${lost ? " — but MORE of it reaches them: the spill of its lamps, the television, a window or a lit room behind them, or they stand at the edge of the light, half in it, so their " + (backView ? "outline reads — still seen from behind, the face never turned round —" : "face and outline read") + " at a glance even when the picture is small; still never studio light, never a glow" : ", as coloured as the spot they stand in"}.`;
 
@@ -251,17 +277,26 @@ export type CastCheck = { what: string; distance?: number | null; again?: number
   /** THE PROMPTS each still was drawn from, word for word (first, the redraw, the third) — the record, admin-only */
   prompts?: { first?: string; again?: string; third?: string };
   /** the still is posed as the words say (the third question — only asked when they give a pose) */
-  pose?: boolean };
+  pose?: boolean;
+  /** a camera's display (date, time, REC…) was drawn into the picture (FIVE — 2026-12-13, "Behind the Cake") */
+  marked?: boolean;
+  /** the place a figure comes from is in the first frame, visible and empty (placeQuestion) */
+  entrance?: boolean;
+  /** the KEPT redraw, looked at again: did it still look pasted in (the first answer stays in `pasted`) */
+  pastedKept?: boolean;
+  /** (the finished clip, a figure that comes and goes) seen WHOLE, standing in the room, where only a head and shoulder were asked */
+  whole?: boolean };
 /** THE LOOK AT THE FINISHED CLIP (2026-12-13, "The Hallway Light": Lullaby came out upright, head straight, mouth neutral,
  *  and nothing on the record said so — for a figure that ARRIVES no picture with them in it is drawn before the roll, so
  *  only the clip can be looked at; a painted or monstrous face is not one Facenet scores). The vision reader is shown the
  *  portrait and a frame of the clip and asked about WHO and their signature features, in the stock look's own words. */
-export const castRollQuestion = (signature: string): string => `The FIRST picture is a character's portrait; the SECOND is a frame from a video. Is the person or figure in the video frame the SAME character as in the portrait — the same hair (its colour and length), the same clothes, the same build? Judge who it is, not the pose, the light or the place. Then check each of these features of theirs in the video frame: ${signature.replace(/\s+/g, " ").slice(0, 300)} — list any that are MISSING or changed (for example a head held straight that should be tilted, a closed neutral mouth where the smile should be far too wide). If nobody is in the video frame, say so. Answer with JSON only: {"seen": true or false, "same": true or false, "missing": [short phrases], "why": one short sentence}.`;
-export function readCastRoll(raw: unknown): { seen: boolean; same: boolean; missing: string[]; why: string } | null {
+export const castRollQuestion = (signature: string, o: { lit?: boolean; glimpse?: boolean } = {}): string => `The FIRST picture is a character's portrait; the SECOND is a frame from a video. Is the person or figure in the video frame the SAME character as in the portrait — the same hair (its colour and length), the same clothes, the same build? Judge who it is, not the pose, the light or the place. Then check each of these features of theirs in the video frame: ${signature.replace(/\s+/g, " ").slice(0, 300)} — list any that are MISSING or changed (for example a head held straight that should be tilted, a closed neutral mouth where the smile should be far too wide).${o.lit ? " Then: does the light on them match the place and the people around them — or do they look PASTED IN (lit differently: brighter, flat grey or studio-lit, a different colour, cleaner or sharper than the people beside them)? And can you see them clearly at a glance?" : ""}${o.glimpse ? " And are they seen WHOLE, standing in the room in plain view — where only a head and one shoulder leaning out from behind something was meant?" : ""} If nobody is in the video frame, say so. Answer with JSON only: {"seen": true or false, "same": true or false, "missing": [short phrases],${o.lit ? ` "pasted": true or false, "visible": true or false,` : ""}${o.glimpse ? ` "whole": true or false,` : ""} "why": one short sentence}.`;
+export function readCastRoll(raw: unknown): { seen: boolean; same: boolean; missing: string[]; why: string; pasted?: boolean; visible?: boolean; whole?: boolean } | null {
   const s = String(raw ?? "");
   try {
     const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as Record<string, unknown>;
     if (typeof o.same !== "boolean") return null;
-    return { seen: o.seen !== false, same: o.same, missing: Array.isArray(o.missing) ? o.missing.map((m) => String(m).slice(0, 80)).filter(Boolean).slice(0, 6) : [], why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+    const flag = (k: string): { [key: string]: boolean } => (typeof o[k] === "boolean" ? { [k]: o[k] as boolean } : {});
+    return { seen: o.seen !== false, same: o.same, missing: Array.isArray(o.missing) ? o.missing.map((m) => String(m).slice(0, 80)).filter(Boolean).slice(0, 6) : [], why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), ...flag("pasted"), ...flag("visible"), ...flag("whole") };
   } catch { return null; }
 }
