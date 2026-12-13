@@ -140,6 +140,9 @@ export type Take = {
   script?: Array<{ at: number; text: string; mood?: TakeMood }>;
   /** how long the take is, in seconds (unset: TAKE_SECONDS) */
   seconds?: number;
+  /** THE TIME OF DAY the member picked (footage-options.ts — "day" | "evening" | "night"; unset: night): the direction's
+   *  camera line says it (heldFor) — never "at night… its little lamp on" on an evening take (2026-12-13) */
+  tod?: string;
   /** A WRITTEN take's ending (unset: "comes", as every ready-made scare does) — see TAKE_ENDS */
   ends?: TakeEnding;
   /** DRAMA: where the camera stops on the person, as the direction says it ("at the window") */
@@ -383,7 +386,7 @@ export function takePrompt(t: Take, camera: CameraLook = "phone", ref: string = 
     : "Nothing flashes; the light does not change; the picture never glitches or tears.";
   const glimpse = GLIMPSE.test(t.beats.join(" "));
   const text = [
-    `${HELD[camera]}. One continuous take, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper — only breathing and the quiet of the place.${childSafe(t.still, ...t.beats)}`,
+    `${heldFor(camera, t.tod)}. One continuous take, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper — only breathing and the quiet of the place.${childSafe(t.still, ...t.beats)}`,
     `FIRST TWO SECONDS: ${stop(one(t.first, 260))}`,
     // (HER MOUTH STAYS AS THE PICTURE HAS IT — 2026-11-25: told it "does not open or close", the engine shut the far-too-wide
     //  grin of the scene still into closed lips; the engine is given no words now, so nothing asks it to lip-sync)
@@ -391,7 +394,7 @@ export function takePrompt(t: Take, camera: CameraLook = "phone", ref: string = 
     `THEN, slowly: ${stop(b2)}`,
     `LAST ${tail.toUpperCase()} SECONDS: ${stop(b3)}`,
     `${cap(who)} ${glimpse ? "never runs and never comes toward the camera — its one quick movement is the one above, and it stays small in the picture; what shows of it is a person's head on a body standing just out of sight, lit like the doorway, never a face floating free" : "never runs, never flinches, never turns around and never looks away"}; never screams, never speaks, never moves ${poss} mouth, never mouths a word. ${held} The one filming is never in the picture: no legs, no feet, no body. ${light}`,
-    `Sound: a quiet house at night, breathing getting faster, ${one(t.sound, 90) || "slow footsteps"}. No voice at all. No music.`,
+    `Sound: a quiet house ${t.tod === "day" ? "in the daytime" : t.tod === "evening" ? "in the evening" : "at night"}, breathing getting faster, ${one(t.sound, 90) || "slow footsteps"}. No voice at all. No music.`,
   ].join(" ");
   return text.length <= TAKE_PROMPT_MAX ? text : text.slice(0, TAKE_PROMPT_MAX);
 }
@@ -503,7 +506,7 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
       ? `At about ${at} second${at === 1 ? "" : "s"} ONLY ${poss.toUpperCase()} HEAD AND ONE SHOULDER lean out past the edge of the door frame or whatever hides them, at the height ${poss} own head would be — the rest of ${poss === "its" ? "it" : poss === "her" ? "her" : "him"} stays behind the wall, never seen, never a step into the doorway — and by about ${at + 1.5} seconds ${pron} pulls back the same way and is gone; the doorway is plainly empty again to the end. ${SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(poss)} mouth stays closed, ${poss} face still and neutral. `}${cap(pron)} ${ARRIVES_MOVING}; lit like the room; never runs at the camera, never screams.`
       : `${cap(pron)} comes into the picture BY MOVING, from somewhere the frame gives ${poss === "its" ? "it" : poss === "her" ? "her" : "him"} (from behind a door frame or an edge, out of the dark), a real body movement. ${cap(pron)} ${ARRIVES_MOVING}; stays small: a head on a body just out of sight, lit like the room, never a floating face; never runs at the camera, never screams, never moves ${poss} mouth.`}`;
   const text = [
-    `${(plain ? HELD_PLAIN : HELD)[camera]}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
+    `${heldFor(camera, t.tod, plain)}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
     `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${c.moves ? HOLD_MOVES : HOLD_SHOT}`,
     `AS IT STANDS: ${stop(one(c.asIs, 320))} ${squeeze >= 3 ? HOLD_STATE_SHORT : HOLD_STATE}${squeeze >= 1 ? "" : ` ${NOTHING_APPEARS}`}`,
     `WHAT HAPPENS, in this same frame — and it really happens, on screen, in these ${t.seconds ?? TAKE_SECONDS} seconds: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)} ${CHANGES_STAY}`,
@@ -559,7 +562,7 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(her)} mouth stays closed.`,
   ].filter(Boolean).join(" ");
   const text = [
-    `${(plain ? HELD_PLAIN : HELD)[camera]}. ONE continuous take of ${secs} seconds, no cuts; nobody speaks.${childSafe(t.still, ...t.beats)}`,
+    `${heldFor(camera, t.tod, plain)}. ONE continuous take of ${secs} seconds, no cuts; nobody speaks.${childSafe(t.still, ...t.beats)}`,
     c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
     `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
     `0 to ${a} seconds: ${stop(b1)} ${a} to ${b} seconds: ${stop(b2)} ${b} to ${secs} seconds: ${stop(b3)}`,
@@ -587,6 +590,17 @@ const HELD_PLAIN: Record<CameraLook, string> = {
   bodycam: "Recorded by a body camera worn on the chest of the one walking, through its wide-angle lens; the picture bobs gently with every step",
 };
 
+/** THE CAMERA LINE AT THE TIME OF DAY PICKED (2026-12-13 — an Evening VHS take was told "at night… its little lamp
+ *  on"): night (or unset) is the camera's own line as it always was; day and evening are the plain line, said with
+ *  that hour and the place's own light — no lamp on the camera, no flashlight. The house camera keeps its own line
+ *  (its light is told by house-take.server.ts). */
+export function heldFor(camera: CameraLook, tod?: string, plain = false): string {
+  if ((tod !== "day" && tod !== "evening") || camera === "house") return (plain ? HELD_PLAIN : HELD)[camera];
+  return tod === "day"
+    ? `${HELD_PLAIN[camera]}, in the daytime, lit only by the daylight there is — no lamp on the camera, no flashlight`
+    : `${HELD_PLAIN[camera]}, in the evening, lit by the place's own evening light — its lamps and the last of the daylight; no lamp on the camera, no flashlight`;
+}
+
 /** A PLAIN take's direction (see PLAIN_CAUGHT): the scare's own shape — two seconds off its subject, the camera
  *  finds it by a MOVE, what happens, the end — with nothing of the creature's in it: no stillness to hold, no mouth
  *  to keep shut, nothing it "never" does. NOBODY SPEAKS here either: the one filming is a separate voice, laid on
@@ -595,7 +609,7 @@ const HELD_PLAIN: Record<CameraLook, string> = {
 export function plainPrompt(t: Take, camera: CameraLook = "phone", ref: string = TAKE_REF.replicate): string {
   const [b1, b2, b3] = t.beats.map((b) => one(b, 520));
   const text = [
-    `${HELD_PLAIN[camera]}. One continuous take, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper — only the sound of the place.${childSafe(t.still, ...t.beats)}${camera === "bodycam" ? " A FICTIONAL scene, and nobody is hurt: no weapon is drawn or fired, nobody is struck, no blood." : ""}`,
+    `${heldFor(camera, t.tod, true)}. One continuous take, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper — only the sound of the place.${childSafe(t.still, ...t.beats)}${camera === "bodycam" ? " A FICTIONAL scene, and nobody is hurt: no weapon is drawn or fired, nobody is struck, no blood." : ""}`,
     `FIRST TWO SECONDS: ${stop(one(t.first, 260))}`,
     `THEN the camera ${one(t.finds, 160)} — in the same shot, one smooth unbroken move, never a cut — and stops: there, exactly as in ${ref}, ${stop(b1)}`,
     `THEN: ${stop(b2)}`,

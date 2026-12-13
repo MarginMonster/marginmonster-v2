@@ -224,6 +224,9 @@ export type DressOptions = {
   tape?: { year?: number; wear?: TapeWear };
   /** THE CAMCORDER CUT TO A SQUARE: the middle of the wide take, dressed at its own square size */
   square?: boolean;
+  /** THE PLAIN DRESS (2026-12-13): the simple, long-proven version of a look — what take.server.ts → dressTake falls back to
+   *  when the full one does not render (only the VHS tape has one: vhsPlainDress) */
+  plain?: boolean;
 };
 
 /** Where the screen is in the hand's picture, in pixels of its 1080 x 1920. */
@@ -480,7 +483,7 @@ export function dressFilter(o: DressOptions): Dress {
     };
   }
 
-  if (o.look === "vhs") return vhsDress(o, w, h);
+  if (o.look === "vhs") return o.plain ? vhsPlainDress(o, w, h) : vhsDress(o, w, h);
 
   if (o.look === "camcorder") {
     const hand = handheld(w, h, o.shake ?? 1.6);
@@ -708,12 +711,58 @@ export function dressFilter(o: DressOptions): Dress {
  *    the sound     mono, band-limited, wow and flutter, hiss, a head-switch tick at the start, a thump at the roll.
  *  "chewed" is a tape the machine has eaten once: more dropouts, a wider tear, more jitter, less colour. */
 export const VHS_LINES = { w: 352, h: 240 } as const;
+/** A sound's every sample made a real number between -1 and 1 (a NaN or an infinity becomes silence) — after vibrato. */
+export const VHS_SANE = "aeval=exprs='if(isnan(val(0))+isinf(val(0)),0,clip(val(0),-1,1))'";
 export const VHS_YEARS = [1986, 1991, 1997] as const;
 export const VHS_YEAR_DEFAULT = 1991;
 export const vhsYearOf = (v: unknown): number => { const n = Math.round(Number(v)); return (VHS_YEARS as readonly number[]).includes(n) ? n : VHS_YEAR_DEFAULT; };
 export const tapeWearOf = (v: unknown): TapeWear => (String(v ?? "").trim().toLowerCase() === "chewed" ? "chewed" : "worn");
 /** The scare beat the picture rolls at: a little past the middle of the take. */
 export const vhsBeat = (seconds?: number): number => Math.round(Math.max(3, (Number(seconds) || 10) * 0.58) * 10) / 10;
+/** THE PLAIN TAPE (2026-12-13, kept from before the rebuild): the first Creepy VHS dress — 4:3, soft, colour bleeding,
+ *  a tracking band, PLAY and the counter. Short and plain, every filter in it long proven on the server; it is what a tape
+ *  falls back to when the full tape (vhsDress) does not render, so a "Creepy VHS" is never delivered as a clean HD clip. */
+function vhsPlainDress(o: DressOptions, w: number, h: number): Dress {
+  const u = w / 1080;
+  // CREEPY VHS (the owner, 2026-12-12: "an off-putting tape … a tape someone shouldn't have"). A camcorder's take,
+  // played back years later off a worn tape: the picture cut to 4:3 in the middle of the frame (black either side),
+  // low resolution, the colour bleeding sideways out of everything, crushed and a little too warm, a tracking band
+  // rolling slowly down the picture and a thinner one now and then, PLAY in the corner for the first seconds and the
+  // tape's counter running under it. Held like a camcorder.
+  const hand = handheld(w, h, o.shake ?? 1.7);
+  const mono = filterPath(o.fontMono || o.font);
+  const cw = even(Math.min(w, (h * 4) / 3)), ch = even(Math.min(h, (cw * 3) / 4));
+  const lo = even(cw / 2.6);                                 // the tape's own resolution, before it is shown big
+  const fs4 = r(0.05 * ch), m = r(0.045 * ch), edge = Math.max(2, r(fs4 / 12));
+  const face = `fontfile='${mono}':fontcolor=white@0.92:shadowcolor=black@0.7:shadowx=${edge}:shadowy=${edge}`;
+  const look = [
+    hand,
+    // 4:3 out of the middle
+    `crop=${cw}:${ch}:(iw-${cw})/2:(ih-${ch})/2`,
+    // the tape's softness: down to its own few lines, back up
+    `scale=${lo}:-2:flags=area`, `scale=${cw}:${ch}:flags=bilinear`,
+    // the colour bleeds out sideways; crushed, warm, a little washed
+    `chromashift=cbh=${r(7 * u)}:crh=${-r(5 * u)}:cbv=${r(1 * u)}`,
+    "eq=contrast=1.12:saturation=1.18:gamma=0.92:brightness=-0.02",
+    "colorbalance=rs=0.05:bs=-0.04:rh=0.04",
+    "noise=alls=18:allf=t",
+    // THE TRACKING BAND: a pale smear rolling down the picture every few seconds, and a thin line chasing it
+    `drawbox=x=0:y='mod(t*${r(ch / 6)},${ch + 60})-30':w=iw:h=${Math.max(6, r(ch * 0.035))}:color=white@0.22:t=fill`,
+    `drawbox=x=0:y='mod(t*${r(ch / 6)}+${r(ch * 0.07)},${ch + 60})-30':w=iw:h=${Math.max(2, r(ch * 0.006))}:color=white@0.32:t=fill`,
+    "vignette=PI/4.2",
+    // the tape's marks: PLAY for the first four seconds; the counter always
+    `drawtext=${face}:fontsize=${fs4}:x=${m}:y=${m}:expansion=none:text='PLAY':enable='lt(t,4)'`,
+    `drawtext=${face}:fontsize=${r(fs4 * 0.9)}:x=${m}:y=h-th-${m}:text='SP %{pts\\:gmtime\\:${counterOf(o)}\\:%H\\\\\\:%M\\\\\\:%S}'`,
+    // black either side, back to the frame's own size
+    `pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`,
+  ].join(",");
+  return {
+    filter: `[0:v]${look},format=yuv420p[v]`,
+    // a worn tape's sound: no bass, no air, a little squeezed
+    audio: "highpass=f=150,lowpass=f=5200,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=160",
+  };
+}
+
 function vhsDress(o: DressOptions, w: number, h: number): Dress {
   const mono = filterPath(o.fontMono || o.font);
   const chewed = o.tape?.wear === "chewed", year = vhsYearOf(o.tape?.year);
@@ -768,7 +817,10 @@ function vhsDress(o: DressOptions, w: number, h: number): Dress {
       `drawbox=x='(iw+${cw})/2+${r(w * 0.004)}-3+mod(floor(t*30)*2\\,3)':y=0:w=4:h=ih:color=black@0.7:t=fill`,
       `format=yuv420p[v]`),
     // the sound: a worn tape's — mono, no bass, no air, wow and flutter, hiss, a tick, a thump at the roll
-    `[0:a]aformat=channel_layouts=mono,highpass=f=110,lowpass=f=4300,vibrato=f=0.6:d=0.12,vibrato=f=9:d=0.03,volume=0.9[sa]`,
+    // (THE LIVE FAILURE, 2026-12-13 — "The Hallway Watcher" shipped raw: ffmpeg's vibrato now and then starts from an
+    //  uninitialised delay line and hands out NaN — the AAC encoder refuses it, "Input contains (near) NaN/+-Inf", and the
+    //  whole dress fails at random, 4 runs in 10 here. Every sample after it is made a real number in -1…1: VHS_SANE)
+    `[0:a]aformat=channel_layouts=mono,highpass=f=110,lowpass=f=4300,vibrato=f=0.6:d=0.12,vibrato=f=9:d=0.03,${VHS_SANE},volume=0.9[sa]`,
     `anoisesrc=color=pink:amplitude=0.035:duration=${secs},highpass=f=1200,lowpass=f=7000[hiss]`,
     `aevalsrc=exprs='0.5*sin(2*PI*2600*t)*between(t\\,0.30\\,0.315)+0.9*sin(2*PI*52*(t-${T}))*exp(-(t-${T})*8)*gte(t\\,${T})':duration=${secs}[fx]`,
     `[sa][hiss][fx]amix=inputs=3:duration=first:normalize=0,aformat=channel_layouts=stereo[a]`,
@@ -853,3 +905,20 @@ export function straightClocks(clocks: readonly HouseClock[], seconds: readonly 
   return out;
 }
 export const footageCounters = (seconds: readonly number[]): number[] => seconds.map((_, i) => seconds.slice(0, i).reduce((n, s) => n + Math.max(0, Number(s) || 0), 0));
+
+/** Every filter a graph names, once each, in order (2026-12-13 — the server probe, /web/lab/ffmpeg, checks each against
+ *  the server's own `ffmpeg -filters`): the name before the first "=" of every link, labels and quoted text skipped. */
+export function filtersIn(graph: string): string[] {
+  const names: string[] = [];
+  for (const chain of String(graph || "").split(";")) {
+    let q = false, cur = "";
+    const parts: string[] = [];
+    for (const c of chain.replace(/\[[^\]]*\]/g, "")) {
+      if (c === "'") q = !q;
+      if (c === "," && !q) { parts.push(cur); cur = ""; } else cur += c;
+    }
+    parts.push(cur);
+    for (const p of parts) { const n = p.split("=")[0].trim(); if (/^[a-z0-9_]+$/.test(n) && !names.includes(n)) names.push(n); }
+  }
+  return names;
+}

@@ -426,15 +426,25 @@ export function heldHand(look: TakeDress, env: string | undefined = process.env.
   return fs.existsSync(file) ? file : undefined;
 }
 
-/** The take dressed as its camera. Null when the look would not render — the caller then ships the take
- *  as it is. */
-export async function dressTake(inPath: string, look: TakeDress): Promise<string | null> {
+/** One try at dressing a take, as the piece's record keeps it (meta.dress — the archive's ?timing shows it): which
+ *  version of the look, whether it rendered, how long it took, and — when it did not — the tail of ffmpeg's own words.
+ *  (2026-12-13: a Creepy VHS take was delivered as the RAW engine file — clean HD, no tape, no sound treatment — and
+ *   nothing anywhere said the dress had failed. Never again silently.) */
+export type DressTry = { look: string; variant: "full" | "plain" | "unheld"; ok: boolean; ms: number; err?: string; timedOut?: boolean };
+
+/** How long one dress may run before it is stopped: the encode of a long take on the server's slower cores (the full
+ *  tape took 25 s here on a 10 s take; the server's CPU is several times slower — never the 300 s it once had). */
+export const DRESS_MAX_MS = 600_000;
+
+/** One dress, one try. */
+async function dressOnce(inPath: string, look: TakeDress, variant: DressTry["variant"], tries: DressTry[]): Promise<string | null> {
+  const t0 = Date.now();
   try {
     const fonts = await overlayFonts(8_000);
     // (the owner, 2026-12-12, of the first phone seen in a hand: "looks like a fake hand. Just go back to the old
     //  method" — then: "Maybe it can be a toggle". The member's own switch: off, the screen fills the frame)
     const { hand: _tone, ...worn } = look;
-    const d = dressFilter({ ...worn, held: heldHand(look), font: fonts.font, fontThin: fonts.thin, fontMono: fonts.mono });
+    const d = dressFilter({ ...worn, ...(variant === "plain" ? { plain: true } : {}), held: variant === "unheld" ? undefined : heldHand(look), font: fonts.font, fontThin: fonts.thin, fontMono: fonts.mono });
     const dir = renders(), id = stamp();
     const inputs = ["-i", inPath];
     if (d.chrome) {
@@ -442,7 +452,7 @@ export async function dressTake(inPath: string, look: TakeDress): Promise<string
       fs.writeFileSync(cs, d.chrome);
       const c = await run("ffmpeg", ["-v", "error", "-y", "-filter_complex_script", cs, "-map", "[c]", "-frames:v", "1", png], 60_000);
       fs.rmSync(cs, { force: true });
-      if (c.code !== 0) throw new Error(`chrome: ${c.err.slice(-200)}`);
+      if (c.code !== 0) throw new Error(`chrome: ${c.err.slice(-600)}`);
       inputs.push("-i", png);
     }
     for (const p of d.extra || []) inputs.push("-i", p);
@@ -453,15 +463,43 @@ export async function dressTake(inPath: string, look: TakeDress): Promise<string
     // (1080p has twice the pixels of 720p: a little more room for its grain)
     const hd = look.w * look.h > 1_500_000;
     const r = await run("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex_script", script, "-map", "[v]", ...sound,
-      "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], 300_000);
+      "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], DRESS_MAX_MS);
     fs.rmSync(script, { force: true });
     for (const f of fs.readdirSync(dir)) if (f.startsWith(`take-${id}-chrome`)) fs.rmSync(path.join(dir, f), { force: true });
-    if (r.code !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 50_000) throw new Error(r.err.slice(-240) || "no file");
+    const ms = Date.now() - t0;
+    if (r.code !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 50_000) {
+      fs.rmSync(out, { force: true });
+      const timedOut = ms >= DRESS_MAX_MS - 1_000;
+      throw Object.assign(new Error((timedOut ? `stopped after ${Math.round(ms / 1000)} s — ` : `ffmpeg exit ${r.code} — `) + (r.err.slice(-600).trim() || "no file")), { timedOut });
+    }
+    tries.push({ look: look.look, variant, ok: true, ms });
     return out;
   } catch (e) {
-    console.error(`[take] the ${look.look} look did not render — shipping the take as it is: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
+    const err = (e instanceof Error ? e.message : String(e)).slice(-600);
+    tries.push({ look: look.look, variant, ok: false, ms: Date.now() - t0, err, ...((e as { timedOut?: boolean })?.timedOut ? { timedOut: true } : {}) });
+    console.error(`[take] the ${look.look} look (${variant}) did not render: ${err}`);
     return null;
   }
+}
+
+/** The take dressed as its camera. When the full look will not render it is tried again in a simpler form — the VHS
+ *  tape's plain dress (camera-dress.ts → vhsPlainDress), a held phone without its hand — and every try is written into
+ *  `tries` (the piece's meta.dress). Null when nothing rendered: the caller must NOT ship the raw take (mustDress). */
+export async function dressTake(inPath: string, look: TakeDress, tries: DressTry[] = []): Promise<string | null> {
+  const full = await dressOnce(inPath, look, "full", tries);
+  if (full) return full;
+  if (look.look === "vhs") return dressOnce(inPath, look, "plain", tries);
+  if (look.look === "phone" && heldHand(look)) return dressOnce(inPath, look, "unheld", tries);
+  return null;
+}
+
+/** THE GUARD: a take the camera's look would not dress is never delivered as finished — the job fails at once
+ *  ([NO-RETRY]: job-queue.server.ts fails it and gives the tokens back) with ffmpeg's last words in its error. */
+export async function mustDress(inPath: string, look: TakeDress, tries: DressTry[] = []): Promise<string> {
+  const out = await dressTake(inPath, look, tries);
+  if (out) return out;
+  const last = tries[tries.length - 1];
+  throw new Error(`[NO-RETRY] the ${look.look} look would not render (${tries.length} tr${tries.length === 1 ? "y" : "ies"}) — ${last?.err?.slice(-300) || "no file"}`);
 }
 
 /** Today as a camera prints its date (YYYY-MM-DD). */
@@ -484,6 +522,8 @@ export type TakeOptions = {
   from?: string;
   camera?: string;
   aspect?: string;
+  /** the time of day the member picked ("day" | "evening" | "night"): the direction's camera line says it */
+  tod?: string;
   section?: string;
   jobId?: string;
   resume?: { ckTake?: string; ckStill?: string; ckOpens?: string; /** the END frame drawn for a one take ("-": none) */ ckLast?: string; ckRoll?: string; ckRaw?: string; ckHost?: string; ckSpoke?: string; ckCuts?: string; ckTrim?: string };
@@ -539,8 +579,10 @@ export type MadeTake = {
   /** the take as the engine made it (after its cut was cut off, when it had one), and the finished file */
   rawName: string;
   outName: string;
-  /** the dressed file's path — null when the look would not render */
+  /** the dressed file's path (a take that would not dress is never made: mustDress) */
   dressed: string | null;
+  /** every try at dressing it (meta.dress) */
+  dressTries: DressTry[];
   host: string;
   rolls: number;
   cuts: number[];
@@ -649,7 +691,9 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   //  rolled; a job that hands none back says "", as it always did)
   let host = (rawName && resume.ckHost) || "";
   let rolls = 0;
-  const direction = (ref: string) => (opts.carried ? carriedPrompt(take, camera, ref, opts.carried) : takePrompt(take, camera, ref));
+  // (…said at the time of day the member picked — take.ts → heldFor)
+  const lit: typeof take = opts.tod ? { ...take, tod: opts.tod } : take;
+  const direction = (ref: string) => (opts.carried ? carriedPrompt(lit, camera, ref, opts.carried) : takePrompt(lit, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
@@ -725,7 +769,8 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   // (the VHS tape prints the take's day and hour in the tape's own year, and rolls at its scare beat: it needs the length)
   const worn = camera === "bodycam" ? { clock: night } : camera === "camcorder" && picked ? { stamp: camStamp(night) } : camera === "vhs" ? { stamp: camStamp(night), seconds } : {};
   // (a film's moment prints what its card says — opts.look — in place of today)
-  const dressed = await turn(() => dressTake(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }));
+  const dressTries: DressTry[] = [];
+  const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries));
   const outPath = dressed || path.join(dir, soundName);
   const outName = path.basename(outPath);
   // 7½) THE LEVEL every film and story plays at (film-loudness.server.ts: one gain for the whole take, a limiter for its
@@ -736,13 +781,13 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   if (dressed && voiced) fs.rmSync(path.join(dir, voiced.name), { force: true });
 
   const figure: MadeTake["figure"] = opts.carried && opts.carried.seen === false ? "none" : opts.carried?.there ? "there" : isGlimpse(take) ? "leaves" : "arrives";
-  return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, host, rolls, cuts, trimmed, voiced, spoke, direction, said: voiceRec, figure, castCheck };
+  return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said: voiceRec, figure, castCheck };
 }
 
 /** Make one take. Returns the new piece's id. */
 export async function generateTake(opts: TakeOptions): Promise<string> {
   const ckpt = async (patch: Record<string, unknown>) => { if (opts.jobId) await checkpointJob(opts.jobId, patch); };
-  const { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, host, rolls, cuts, trimmed, voiced, spoke, direction, said, figure, castCheck } = await makeTake(opts, ckpt);
+  const { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said, figure, castCheck } = await makeTake(opts, ckpt);
 
   // 8) the piece
   const asset = await db.asset.create({
@@ -767,6 +812,8 @@ export async function generateTake(opts: TakeOptions): Promise<string> {
         figure,
         // (the still's cast looks: was the figure pasted in, was a stock actor's face theirs — Facenet distance — redrawn?)
         ...(castCheck.length ? { castCheck } : {}),
+        // (every try at the camera's look — which version rendered, how long, and ffmpeg's words when one did not)
+        dress: dressTries,
         // what the listening model heard in the take AS THE ENGINE MADE IT — it is given no words, so this
         // should be empty (null = it could not be heard)
         spoke,

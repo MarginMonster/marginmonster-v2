@@ -43,7 +43,7 @@ import { oneTakeClock } from "./footage-film";
 import { mirrorRender } from "./object-storage.server";
 import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
-import { capLength, cutsIn, drawClothed, drawPicture, dressTake, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
+import { capLength, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
 
@@ -121,6 +121,8 @@ export type MadeHouseTake = {
   outName: string;
   rawName: string;
   dressed: boolean;
+  /** every try at the camera's look (take.server.ts → DressTry; meta.dress) */
+  dressTries: DressTry[];
   scare: HouseScare & { title: string };
   /** the house as it stands after this take — the next take starts from it */
   house: KeptHouse;
@@ -323,7 +325,9 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   cut = { ...cut, clock: oneTakeClock(cut.clock, o) };
   house = { ...house, night: cut.night };
   const size = await sizeOf(soundPath);
-  const dressed = await dressTake(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir });
+  // (never shipped undressed: mustDress fails the job — and gives the tokens back — when the look will not render)
+  const dressTries: DressTry[] = [];
+  const dressed = await mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries);
   const finished = path.basename(dressed || soundPath);
   const outName = o.most ? await capLength(finished, o.most) : finished;
   const outPath = path.join(dir, outName);
@@ -331,7 +335,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   if (dressed && roomed) fs.rmSync(path.join(dir, roomed), { force: true });
 
   return {
-    outName, rawName, dressed: !!dressed, scare, house, cam, clock: cut.clock, lapse, ir,
+    outName, rawName, dressed: !!dressed, dressTries, scare, house, cam, clock: cut.clock, lapse, ir,
     seconds: Math.round(playedSeconds(rawSeconds, lapse) * 100) / 100,
     set, scene, host, rolls, spoke, ...(cuts.length ? { cuts } : {}), direction: direction(TAKE_REF.replicate), castCheck: pictures.castCheck,
   };
@@ -355,6 +359,8 @@ export async function generateHouseTake(opts: HouseTakeOptions): Promise<string>
         ...(opts.jobId ? { jobId: opts.jobId } : {}),
         // what it was made from, so a take can be looked into (and rolled again) later
         take: { ...(m.scare.key !== "own" ? { idea: m.scare.key } : {}), ...(opts.from && opts.idea ? { from: opts.from } : {}), camera: "house", dressed: m.dressed, host: m.host, rolls: m.rolls, room: m.scare.room, roomName, ...castRecord((m.scare as { uncast?: true }).uncast ? null : opts.cast), cam: m.cam, set: m.set, still: m.scene, raw: `/renders/${m.rawName}`, ir: m.ir, lapse: m.lapse, clock: m.clock, direction: m.direction.slice(0, 2400) },
+        // (every try at the camera's look — take.server.ts → DressTry)
+        dress: m.dressTries,
         // THE HOUSE as it now stands — its rooms, the things seen in it, its night: the next house take starts here
         house: m.house,
         // nobody is filming: nothing is laid on

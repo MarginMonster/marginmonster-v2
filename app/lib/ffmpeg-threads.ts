@@ -41,8 +41,8 @@ export const FFMPEG_FLAGS: ReadonlySet<string> = new Set([
   "re", "accurate_seek", "find_stream_info", "bitexact", "shortest", "an", "vn", "sn", "dn",
   "copyinkf", "fix_sub_duration", "force_fps",
   // the ones that print something and stop (no output is ever named with them)
-  "L", "license", "version", "buildconf", "formats", "muxers", "demuxers", "devices", "codecs", "decoders",
-  "encoders", "bsfs", "protocols", "filters", "pix_fmts", "layouts", "sample_fmts", "dispositions", "colors", "hwaccels",
+  "L", "license", "buildconf", "formats", "muxers", "demuxers", "devices", "codecs", "decoders",
+  "encoders", "bsfs", "protocols", "pix_fmts", "layouts", "sample_fmts", "dispositions", "colors", "hwaccels",
 ]);
 
 /** Booleans that TAKE A VALUE in some ffmpeg versions and none in others. In 5.1 and 6.1 (HAS_ARG | OPT_BOOL)
@@ -50,7 +50,9 @@ export const FFMPEG_FLAGS: ReadonlySet<string> = new Set([
  *  (Seen 2026-11-25 on the npm 6.1 build: "-autorotate zzvalue.mp4" read "zzvalue.mp4" as its argument.) No
  *  reading is right for both, so a run that says either is handed back as written. Their "no" forms
  *  (-noautorotate, which upright-photo uses) take no value in every version. */
-export const FFMPEG_VERSIONED_FLAGS: ReadonlySet<string> = new Set(["autorotate", "autoscale"]);
+/*  (2026-12-13: "-filters" and "-version" join them — the tests read a value after each; only the admin ffmpeg probe, web.lab.ffmpeg,
+ *   says it, and that run prints the list and stops: handed back as written is right.) */
+export const FFMPEG_VERSIONED_FLAGS: ReadonlySet<string> = new Set(["autorotate", "autoscale", "filters", "version"]);
 
 /** The threads the cap gives: an input's decoder, an output's encoder, a filter graph. */
 export const DECODE_THREADS = "1";

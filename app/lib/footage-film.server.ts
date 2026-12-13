@@ -213,12 +213,18 @@ async function inTurns<T>(items: readonly T[], atOnce: number, work: (item: T) =
   await Promise.all(Array.from({ length: Math.max(1, Math.min(atOnce, items.length)) }, hand));
 }
 
+/** A moment the camera's look would not dress (take.server.ts → mustDress) fails the whole film at once, refunded — it
+ *  is never left out and made again as one take (that would roll — and pay for — a new take the same dress then refuses). */
+const DRESS_FAILED = /\[NO-RETRY\] the \w+ look would not render/;
+
 /** A moment as it was made — what the piece records of it, and what a resumed job finds in its place. */
 type MadeMoment = {
   /** the finished (dressed) file and the take as the engine made it, on the renders disk */
   out: string;
   raw: string;
   dressed: boolean;
+  /** the tries at the camera's look, kept only when one did not render (take.server.ts → DressTry) */
+  dress?: { variant: string; ok: boolean; ms: number; err?: string }[];
   host: string;
   rolls: number;
   cuts?: number[];
@@ -688,9 +694,9 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           house = m.house;
           if (d.seen && !thingPic) { thingPic = m.scene; await ckpt({ ckFt: thingPic }); }
           await ckpt({ ckFh: JSON.stringify(house) });
-          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
+          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.some((x) => !x.ok) ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
           await save(i, { done });
-        } catch (e) { await leave(i, `it would not roll (${short(e, 100)})`); }
+        } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
       }
       filmThing = thingPic;
     } else {
@@ -812,7 +818,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const r = records[i];
         try {
           const m = await makeTake({
-            shopId: opts.shopId, camera, aspect,
+            shopId: opts.shopId, camera, aspect, ...(tod ? { tod } : {}),
             // (its parts and its two pictures arrive made: makeTake writes and draws nothing for a film)
             resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
@@ -837,11 +843,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             ...(pictured && d.seen ? { guardCast: pictured, castDrawn: true } : {}),
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
-            out: m.outName, raw: m.rawName, dressed: !!m.dressed, host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
+            out: m.outName, raw: m.rawName, dressed: !!m.dressed, ...(m.dressTries.some((x) => !x.ok) ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
             still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
           };
           await save(i, { done });
-        } catch (e) { await leave(i, `it would not roll (${short(e, 100)})`); }
+        } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
       }
     }
   } finally { clearInterval(alive); }
