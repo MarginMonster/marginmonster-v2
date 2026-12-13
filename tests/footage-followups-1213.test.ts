@@ -34,7 +34,7 @@ test("the POV's first picture asks for a TALL pool of light in its upright frame
   const o = { kind: "scare", camera: "pov", aspect: "9:16", place: "A TEST corridor.", thing: "", filmer: "" } as const;
   assert.ok(footageScenePrompt(o as never, { still: "A TEST corridor at night.", seen: false }).includes(POV_TALL_LIGHT));
   assert.ok(!footageScenePrompt({ ...o, camera: "phone" } as never, { still: "A TEST corridor at night.", seen: false }).includes(POV_TALL_LIGHT));
-  assert.ok(src("../app/lib/take.ts").includes("in this tall picture its light is a tall, rounded pool from the floor ahead to the far end"));
+  assert.ok(src("../app/lib/take.ts").includes("AIMED AT whoever is ahead, lighting them head to foot from the first frame — a tall pool in this tall picture"));
 });
 
 test("the POV's place chip follows what the writer wrote — or none, when the place is the idea's own", () => {

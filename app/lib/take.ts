@@ -333,7 +333,7 @@ const PEOPLE = /\b(?:people|kids?|child(?:ren)?|family|guests?|friends?|party|pa
 export function takeStillPrompt(t: Pick<Take, "still" | "genre">, aspect: "9:16" | "16:9" = "9:16", cast = false, light = "", pose: FigurePose | null = null): string {
   // (WHO'S IN IT, 2026-12-12: a cast figure's portrait is the reference picture — it is drawn as it IS, never "made wrong")
   const kids = childSafe(t.still), far = t.genre === "drama" || t.genre === "plain" ? "" : farPicture(t.still);
-  if (cast && t.genre !== "drama") return `${shapeOf(aspect)}${pose ? ` ${poseFirst(pose)}` : ""} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
+  if (cast && t.genre !== "drama") return `${pose ? `${poseFirst(pose)} ` : ""}${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "drama") return `${shapeOf(aspect)} ${DRAMA_CAUGHT} ${one(t.still, 700)} ${DRAMA_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
   return `${shapeOf(aspect)} ${TAKE_CAUGHT} ${one(t.still, 700)}${far} ${TAKE_WRONG} ${TAKE_HIDDEN}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
@@ -359,7 +359,7 @@ const HELD: Record<CameraLook, string> = {
   // (a VHS tape is a camcorder's: the tape's own look is put on afterwards, camera-dress.ts)
   vhs: "Shot on an old VHS camcorder at night, held in one hand, its little lamp on",
   // (a POV is nobody's camera: the picture is the eyes of the one walking)
-  pov: "Seen through the eyes of the one walking, at night, a small flashlight in their hand lighting the way: in this tall picture its light is a tall, rounded pool from the floor ahead to the far end — only the corners fall into black",
+  pov: "Seen through the eyes of the one walking at night, a small flashlight in hand AIMED AT whoever is ahead, lighting them head to foot from the first frame — a tall pool in this tall picture; only the corners go black",
   bare: "Handheld, at night, one small light on",
   // (a house camera is nobody's: it is screwed to the wall, and the take's way in is the room itself)
   house: "Recorded at night by a fixed security camera mounted high in the corner of the room, in infrared; the camera never moves, pans, tilts or zooms",
@@ -438,6 +438,8 @@ export type Carried = {
   timed?: TimedBeat | null;
   /** (squeezed to the last: the rule a timed action already says is left out) */
   lean?: boolean;
+  /** (…and past that, with a clock: the beats along the way and "nobody notices" — the clock says what happens) */
+  bare?: boolean;
 };
 /** The second reference picture, named the way this host names it ("@Image1" → "@Image2", "<<<image_1>>>" → "<<<image_2>>>"). */
 export const secondRef = (ref: string): string => ref.replace("1", "2");
@@ -490,7 +492,7 @@ export const HOLD_SHOT = "The camera STAYS WHERE IT IS, on exactly the first fra
 /** THE POV ONLY WALKS (2026-12-13, "The Corridor Turn": at ~6 s the picture jumped from the wide corridor to a tight
  *  close-up against another background — read as a cut and a different woman). The camera comes closer only at the
  *  walker's own pace, continuously, in the same stretch of the same place. */
-export const POV_WALK = "THE VIEW ONLY WALKS closer, at a slow walking pace, continuously — never a jump or a cut to a close-up; the same walls and lights stay behind. Whoever is ahead stays where they stand, though they turn and move as the words say.";
+export const POV_WALK = "THE VIEW ONLY WALKS closer, at a slow walking pace, continuously — never a jump or a cut to a close-up; the same walls and lights stay behind. Whoever is ahead stays there, moving only as the words have them; the view halts on the clock below.";
 /** …and WHO IS THERE STAYS WHO THEY ARE (same take: her dark hair went blonde in the beam) — restated for every seen figure. */
 export const SAME_ONE = "WHO THEY ARE NEVER CHANGES: the same face, hair colour and clothes to the last frame, whatever the light — dark hair stays dark.";
 export const HOLD_MOVES = "The camera stays on the same scene from the same place: the one filming moves it only as the words below say, slowly, in one smooth move, and comes back to rest — never a whip, never a cut-away, never a close-up, and it never shows a different place.";
@@ -533,7 +535,7 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const text = [
     `${heldFor(camera, t.tod, plain)}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
     `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : HOLD_SHOT}`,
-    ...(tb ? [oneChangeLine(tb, !!c.faceHidden)] : []),
+    ...(tb ? [oneChangeLine(tb, !!c.faceHidden, t.seconds ?? TAKE_SECONDS, camera === "pov" || !!c.moves)] : []),
     `AS IT STANDS: ${stop(one(c.asIs, 320))} ${squeeze >= 3 ? HOLD_STATE_SHORT : HOLD_STATE}${squeeze >= 1 ? "" : ` ${NOTHING_APPEARS}`}`,
     `WHAT HAPPENS, in this same frame — and it really happens, on screen, in these ${t.seconds ?? TAKE_SECONDS} seconds: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)} ${CHANGES_STAY}`,
     ...(t.last ? [`THE LAST FRAME${c.ends ? ", exactly the end picture given" : ""}: ${stop(one(t.last, 260))}`] : []),
@@ -579,14 +581,14 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const fig = c.two ? secondRef(ref) : ref;
   const looksLine = c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")} — lit ONLY by the room's own light, enough of it on them that their face and outline read at a glance, as grainy and muted as everything else, never brighter or sharper than the people there` : `looks exactly as in ${fig} (who, never the place or the light: the face, the hair, the clothes, the way ${pron} holds ${her === "its" ? "itself" : obj + "self"})`;
   const figure = !seen ? (plain ? "" : NOBODY_THERE) : c.there ? [
-    c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
+    c.noticed ? someoneNotices(one(c.noticed, 160)) : c.bare ? "" : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
     `${cap(who)} ${looksLine} and IS IN THE FIRST FRAME already, exactly where the words put ${obj}, doing what they say — ${pron} never comes in, never fades or pops in, and moves only as the words say.${c.two ? ` ${ref} is the place, everyone in it and the light; ${fig} is only who ${pron} is — never ${her} light, colours or background: ${pron} stays lit exactly as in ${ref}.` : ""}`,
     `${cap(pron)} stays in the picture to the last frame — never runs at the camera, never screams.`,
     SAME_ONE,
     c.keeps || "",
     SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(her)} mouth stays closed.`,
   ].filter(Boolean).join(" ") : [
-    c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
+    c.noticed ? someoneNotices(one(c.noticed, 160)) : c.bare ? "" : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
     `${cap(who)} ${c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")}` : `looks exactly as in ${ref} (who, never the place)`}${c.looks ? " — lit ONLY by the room's own light, enough of it on them that their face and outline read at a glance, as grainy and muted as everything else, never brighter or sharper than the people there" : ""} and is NOT in the first frame: ${pron} comes in by moving, from behind a door frame or an edge, lit like the room, small in the picture; ${pron} ${ARRIVES_MOVING}.`,
     glimpse
       ? `ONLY ${her.toUpperCase()} HEAD AND ONE SHOULDER lean out past the edge, hold a moment, then pull back the same way and ${pron} is GONE: the place ${pron} came from is empty again to the last frame.`
@@ -599,8 +601,8 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     `${heldFor(camera, t.tod, plain)}. ONE continuous take of ${secs} seconds, no cuts; nobody speaks.${childSafe(t.still, ...t.beats)}`,
     camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
     `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
-    ...(tb ? [oneChangeLine(tb, !!c.faceHidden)] : []),
-    `0 to ${a} seconds: ${stop(b1)} ${a} to ${b} seconds: ${stop(b2)} ${b} to ${secs} seconds: ${stop(b3)}`,
+    ...(tb ? [oneChangeLine(tb, !!c.faceHidden, secs, camera === "pov" || !!c.moves)] : []),
+    tb ? (c.bare ? "" : `Along the way: ${stop(b1)} ${stop(b2)} ${stop(b3)}`) : `0 to ${a} seconds: ${stop(b1)} ${a} to ${b} seconds: ${stop(b2)} ${b} to ${secs} seconds: ${stop(b3)}`,
     c.lean && tb ? "" : CHANGES_STAY,
     ...(t.last ? [`THE LAST FRAME${c.ends ? " (the end picture given)" : ""}: ${stop(one(t.last, 260))}`] : []),
     figure,
@@ -613,6 +615,8 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   // (…then the rule a timed action already says, before a word of the beats)
   if (tb && !c.lean) return oneTakePrompt(t, camera, ref, { ...c, lean: true }, squeeze);
   const long = Math.max(...t.beats.map((x) => one(x, 300).length));
+  // (with a clock, the beats along the way go whole before the end of the direction is ever cut)
+  if ((long < 60 || squeeze > 8) && tb && !c.bare) return oneTakePrompt(t, camera, ref, { ...c, bare: true }, squeeze);
   if (long < 60 || squeeze > 8) return text.slice(0, TAKE_PROMPT_MAX);
   const cut = (x: string) => clip(x, Math.floor(Math.min(long, one(x, 300).length) * 0.75));
   return oneTakePrompt({ ...t, beats: t.beats.map(cut) as [string, string, string] }, camera, ref, { ...c, asIs: clip(c.asIs, 140) }, squeeze + 1);

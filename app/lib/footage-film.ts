@@ -1020,7 +1020,7 @@ export const placeholderAnswer = (raw: unknown): boolean => /\b(placeholder|todo
 
 /** THE POV'S LIGHT IN AN UPRIGHT PICTURE (2026-12-13 — the live POV: over half the 9:16 frame black above and below a
  *  wide flat oval of light in its middle): a tall, rounded pool that uses the tall frame. */
-export const POV_TALL_LIGHT = "Where a flashlight lights it, its light fills this TALL picture: a tall, rounded pool reaching from the floor just ahead up the walls to the far end, so most of the frame is dimly lit and only its corners and edges fall into black — never a wide, flat oval in the middle with black bands above and below.";
+export const POV_TALL_LIGHT = "Where a flashlight lights it, its beam is AIMED AT WHO OR WHAT THE CAMERA IS LOOKING AT and lights them head to foot, even at the far end — the subject is the brightest thing in the frame — and its light fills this TALL picture: a tall, rounded pool around them, up the walls and toward the ceiling, so most of the frame is dimly lit and only its corners and edges fall into black — never a low pool on the floor in front of the camera, never a wide flat oval with black bands above and below.";
 
 /** How a film's pictures look: a horror is caught at night on a bad camera (the creature recipe's own first part);
  *  anything else is caught in whatever light there was — a body camera's in its own. */
@@ -1054,13 +1054,13 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   const tall = o.camera === "pov" && o.aspect === "9:16" ? ` ${POV_TALL_LIGHT}` : "";
   // (A HOME VIDEO FILMS FACES, 2026-12-13: a family filmed from behind for a whole take — the people face the lens)
   const faces = o.camera !== "house" ? ` ${FACES_SEEN}` : "";
-  if (!refs) return `${shapeOf(o.aspect)}${lead} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""}${faces}${tall} ${end}`;
+  if (!refs) return `${lead ? `${lead.trim()} ` : ""}${shapeOf(o.aspect)} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""}${faces}${tall} ${end}`;
   // ("the SAME she as in …" is no sentence: a pronoun is "one"; "the figure" is the SAME figure)
   const named = words(m.who, 40).replace(/^(the|a|an)\s+/i, "");
   const who = !named || /^(she|he|it|they|her|him|them)$/i.test(named) ? "one" : named;
   const same = thing ? (refs === 2 ? ` It is the SAME ${who} as in the second reference image — the same face, the same body, the same clothes: ${stop(thing)}` : ` WHO OR WHAT IT IS: ${stop(thing)}`) : "";
-  if (cast.carried) return `${shapeOf(o.aspect)}${lead} The ${refs === 2 ? "first " : ""}reference image is the LAST FRAME of the moment just before, from this same unbroken recording. This picture is the SAME recording a few seconds later: the same camera, from where it was unless the one holding it has moved it a little, on the SAME framing (the same distance and angle — never a closer view, never a new angle); the same place, the same people where they were, the same things exactly as they were left (what was blown out stays out, what was open stays open), the same light and grain. It goes on to: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
-  return `${shapeOf(o.aspect)}${lead} The SAME place and the SAME camera as the ${refs === 2 ? "first " : ""}reference image — the same walls, floor, furniture, light and grain wherever the picture shows the same part of it — at ANOTHER MOMENT: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
+  if (cast.carried) return `${lead ? `${lead.trim()} ` : ""}${shapeOf(o.aspect)} The ${refs === 2 ? "first " : ""}reference image is the LAST FRAME of the moment just before, from this same unbroken recording. This picture is the SAME recording a few seconds later: the same camera, from where it was unless the one holding it has moved it a little, on the SAME framing (the same distance and angle — never a closer view, never a new angle); the same place, the same people where they were, the same things exactly as they were left (what was blown out stays out, what was open stays open), the same light and grain. It goes on to: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
+  return `${lead ? `${lead.trim()} ` : ""}${shapeOf(o.aspect)} The SAME place and the SAME camera as the ${refs === 2 ? "first " : ""}reference image — the same walls, floor, furniture, light and grain wherever the picture shows the same part of it — at ANOTHER MOMENT: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
 }
 
 /** A moment's WAY IN (its first frame, off its subject), drawn from its own scene as one take's is (take.ts →

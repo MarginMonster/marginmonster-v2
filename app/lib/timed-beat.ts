@@ -17,6 +17,9 @@ export type TimedBeat = { /** when the words say */ said: number; /** when it is
 
 /** the latest a timed action is asked to START, as a share of the take — so it is done on screen */
 export const TIMED_START_SHARE = 0.4;
+/** …and when it is DONE, as a share of the take: the rest holds what it came to (2026-12-13, POV "Corridor at 2 AM": the
+ *  engine spent 0-8 s on the walk, the turn began at ~9 s and never finished — told only when to start) */
+export const TIMED_DONE_SHARE = 0.7;
 
 /** The timed action in `texts` (the first found), and the second it is asked to start at. null: none. */
 export function timedBeatOf(texts: ReadonlyArray<unknown>, seconds: number): TimedBeat | null {
@@ -34,9 +37,14 @@ export function timedBeatOf(texts: ReadonlyArray<unknown>, seconds: number): Tim
 
 /** The direction's line for it — right after the opening, before any rule that holds things as they are. `faceHidden`:
  *  the first frame hides the face on purpose (a back view): a turn toward us ends with the face seen. */
-export function oneChangeLine(b: TimedBeat, faceHidden = false): string {
-  const face = faceHidden && TURNS_TO_US.test(b.words) ? " — by the end the face is turned to the camera and SEEN" : "";
-  return `THE ONE THING THAT CHANGES, plainly, on screen: at about ${b.at} second${b.at === 1 ? "" : "s"} ${b.words}${face}; done well before the last frame. The starting pose is the FIRST FRAME only — nothing below stops this.`;
+export function oneChangeLine(b: TimedBeat, faceHidden = false, seconds = 10, walks = false): string {
+  // (AS A CLOCK OF SECOND RANGES that add up to the take: what leads up to it, bounded; the action; what it comes to, held)
+  const start = Math.max(2, Math.min(b.at, Math.round(seconds * TIMED_START_SHARE)));
+  const done = Math.max(start + 2, Math.min(seconds - 1, Math.round(seconds * TIMED_DONE_SHARE)));
+  const turns = TURNS_TO_US.test(b.words);
+  const before = walks ? `the view walks closer, and by ${start} seconds it has STOPPED, a few steps away` : "everything is as the first frame has it";
+  const after = faceHidden && turns ? "the face is turned to the camera, SEEN, and held" : "it is done, and what it came to is held";
+  return `THE ONE THING THAT CHANGES, plainly, on screen, on this clock: 0 to ${start} seconds, ${before}; ${start} to ${done} seconds, ${b.words}; ${done} to ${seconds} seconds, ${after}. The starting pose is the FIRST FRAME only — nothing below stops this.`;
 }
 
 /** The beats without the timed action — clock and words; the line above has it, once. A beat left empty says so. */

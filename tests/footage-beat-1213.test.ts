@@ -22,8 +22,10 @@ test("a timed action is found, and started early enough to finish on screen", ()
   assert.equal(b.words, "she slowly turns her head to look at it, and the shot ends holding on her turned face");
   assert.equal(timedBeatOf(["at about 2 seconds the door creaks open slowly"], 10)!.at, 2);
   assert.equal(timedBeatOf(["she stands still"], 10), null);
-  assert.match(oneChangeLine(b, true), /^THE ONE THING THAT CHANGES, plainly, on screen: at about 4 seconds she slowly turns her head .* — by the end the face is turned to the camera and SEEN; done well before the last frame\. The starting pose is the FIRST FRAME only — nothing below stops this\.$/);
-  assert.ok(!oneChangeLine(b, false).includes("SEEN"));
+  // a clock of second ranges that add up to the take: the walk bounded, the action, what it comes to — held from 70%
+  assert.equal(oneChangeLine(b, true, 10, true), "THE ONE THING THAT CHANGES, plainly, on screen, on this clock: 0 to 4 seconds, the view walks closer, and by 4 seconds it has STOPPED, a few steps away; 4 to 7 seconds, she slowly turns her head to look at it, and the shot ends holding on her turned face; 7 to 10 seconds, the face is turned to the camera, SEEN, and held. The starting pose is the FIRST FRAME only — nothing below stops this.");
+  assert.match(oneChangeLine(b, false, 10, false), /0 to 4 seconds, everything is as the first frame has it; .* 7 to 10 seconds, it is done, and what it came to is held\./);
+  assert.match(oneChangeLine(b, false, 12, false), /0 to 4 seconds.*4 to 8 seconds.*8 to 12 seconds/);
 });
 
 test("the beats lose the lifted action — clock and words — once", () => {
@@ -42,13 +44,14 @@ test("THE take direction: the change right after the opening, before every rule;
   const change = p.indexOf("THE ONE THING THAT CHANGES");
   assert.ok(change > p.indexOf("It starts on the first frame") && change < p.indexOf("0 to "), "after the opening, before the time line");
   assert.ok(change < p.indexOf("WHO THEY ARE NEVER CHANGES") && change < p.indexOf("ALWAYS, EVERY FRAME"), "before the constants");
-  assert.match(p, /at about 4 seconds she slowly turns her head to look at it, and the shot ends holding on her turned face — by the end the face is turned to the camera and SEEN/);
+  assert.match(p, /4 to 7 seconds, she slowly turns her head to look at it, and the shot ends holding on her turned face; 7 to 10 seconds, the face is turned to the camera, SEEN, and held/);
+  assert.ok(!/0 to 3 seconds:/.test(p), "the thirds give way to the clock");
   assert.equal(p.split("slowly turns her head").length - 1, 1, "said once");
   assert.ok(p.endsWith("No voice, no music."), "the end is never cut");
   assert.ok(p.includes(keeps), "the signature, whole");
   // the rules never forbid it
   assert.ok(!/above anything before it/.test(p));
-  assert.match(POV_WALK, /though they turn and move as the words say/);
+  assert.match(POV_WALK, /Whoever is ahead stays there, moving only as the words have them; the view halts on the clock below\./);
 });
 
 test("a carried moment says it too, right after its opening", () => {
@@ -85,7 +88,7 @@ test("the body's signature shows from behind; only the face is waived — in the
 
 test("every redraw says the camera's own light right after the pose — the POV's tall pool", () => {
   const ts = src("app/lib/take.server.ts");
-  assert.match(ts, /const lit2 = look\.light \? `\$\{look\.light\} ` : "";/);
+  assert.match(ts, /\$\{look\.light \? `\$\{look\.light\} ` : ""\}`;/);
   assert.match(src("app/lib/footage-film.server.ts"), /\.\.\.\(camera === "pov" && aspect === "9:16" \? \{ light: POV_TALL_LIGHT \} : \{\}\)/);
 });
 

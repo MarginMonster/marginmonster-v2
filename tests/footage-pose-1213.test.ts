@@ -29,7 +29,7 @@ test("castHeld with a pose: the words' phrase, the portrait is WHO only, and a b
   const p = figurePoseOf(IDEA);
   const h = castHeld("the reference image", "", p);
   assert.match(h, /back to camera, facing the wall/);
-  assert.match(h, /never its pose or the way it faces/);
+  assert.match(h, /the pose and the way it faces are the words', whatever it shows/);
   assert.ok(h.includes(OUTLINE_READS) && !h.includes(FIGURE_READS));
   assert.ok(castHeld("the reference image", "", figurePoseOf("a man sits on the bed")).includes(FIGURE_READS));
   assert.equal(castHeld("the reference image", ""), castHeld("the reference image", "", null));
@@ -44,7 +44,7 @@ test("the look after the draw never 'fixes' a deliberate back view; the likeness
   assert.match(castLitFix("dark", true, false), /face and outline read/);
   const s = src("app/lib/take.server.ts");
   assert.match(s, /const back = !!\(look\.backView \|\| look\.pose\?\.hidesFace\);\n    const stock = back \? null : stockPortrait\(look\.cast\)/);
-  assert.match(s, /castLitQuestion\(\{ backView, pose \}\)/);
+  assert.match(s, /castLitQuestion\(\{ backView, pose, \.\.\.\(signature \? \{ signature \} : \{\}\) \}\)/);
   assert.ok(castLitQuestion({ backView: true }).startsWith(CAST_LIT_QUESTION_BACK.slice(0, 60)) && castLitQuestion({ backView: true }) === CAST_LIT_QUESTION_BACK);
   assert.match(s, /poseFrom\(take\.still, take\.beats\[0\], opts\.idea\)/);
   assert.match(src("app/lib/house-take.server.ts"), /poseFrom\(scare\.scene, /);
@@ -147,7 +147,7 @@ test("the film's still says the pose FIRST — from the line when the writer's s
   const film = { kind: "scare", camera: "pov", aspect: "9:16", place: "A TEST corridor.", thing: "a TEST gaunt woman", filmer: "" } as never;
   const still = "The beam runs down the TEST corridor to its far end, where a gaunt woman stands motionless.";
   const withPose = footageScenePrompt(film, { still, seen: true, pose: figurePoseOf(CORRIDOR) }, 0, { on: true, only: true, light: "" });
-  assert.ok(withPose.startsWith(`Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${poseFirst(figurePoseOf(CORRIDOR))}`));
+  assert.ok(withPose.startsWith(`${poseFirst(figurePoseOf(CORRIDOR))} Vertical 9:16 picture filling the whole upright frame edge to edge`));
   assert.ok(!footageScenePrompt(film, { still: "The beam runs down the TEST corridor.", seen: true, pose: null }, 0, { on: true, only: true, light: "" }).includes("FIRST, HOW THEY ARE"));
   assert.match(src("app/lib/footage-film.server.ts"), /poseFrom\(d\.take\.still, d\.take\.beats\[0\], film\.moments\[i\]\?\.line, opts\.idea\)/);
 });
@@ -162,10 +162,10 @@ test("the after-still look asks the pose; a wrong pose is the ONE redraw, pose f
   assert.equal(readCastLit('{"pasted":false,"visible":true,"why":"ok"}')!.posed, true);
   const s = src("app/lib/take.server.ts");
   const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
-  assert.match(fn, /if \(lit\?\.pasted \|\| lost \|\| misposed \|\| unlike\) \{/);
-  assert.match(fn, /THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{said \? `\$\{said\} ` : ""\}\$\{lit2\}/);
+  assert.match(fn, /if \(lit\?\.pasted \|\| lost \|\| misposed \|\| unsigned \|\| unlike\) \{/);
+  assert.match(fn, /\$\{said \? `\$\{said\} ` : ""\}\$\{misposed \? "THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{lit2\}/);
   assert.match(fn, /const said = look\.pose \? poseFirst\(look\.pose\) : "";/);
-  assert.equal(fn.split("await drawPicture(").length - 1, 2, "drawn, and drawn again once at most");
+  assert.equal(fn.split("await drawPicture(").length - 1, 3, "three stills at most — the third for a pose alone");
   assert.match(fn, /\.\.\.\(look\.pose \? \{ pose: lit\.posed \} : \{\}\)/);
 });
 

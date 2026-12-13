@@ -1148,7 +1148,7 @@ test("NEVER PAID FOR TWICE: the outline and the direction are kept as ckFo, ever
   // until 2026-11-25; the worker beats every running job as well, tests/job-beat.test.ts)
   assert.ok(srv.includes("const alive = setInterval(() => { void ckpt({ ckFbeat: Date.now() }); }, 4 * 60_000);") && srv.includes("} finally { clearInterval(alive); }"));
   // every key starts "ck": a retry from the Archive clears them all (web.archive.tsx drops every key that does)
-  for (const key of srv.match(/\bck[A-Z][A-Za-z]*/g) || []) assert.ok(/^ck(F[oamjht]|Fbeat|Take|Still|Opens|Roll|Raw|Host|Spoke|Cuts|Trim|Scare|House|Set|Scene|Cut|From|Carried|Last|ShortRefunded|ShortRefundedAmount)$/.test(key), key);
+  for (const key of srv.match(/\bck[A-Z][A-Za-z]*/g) || []) assert.ok(/^ck(F[oamjht]|Fbeat|Take|StillS?|OpensS?|Roll|Raw|Host|Spoke|Cuts|Trim|Scare|House|Set|Scene|Cut|From|Carried|Last|ShortRefunded|ShortRefundedAmount)$/.test(key), key);
   assert.ok(read("app", "routes", "web.archive.tsx").includes('.filter(([k]) => !k.startsWith("ck"))'));
 });
 

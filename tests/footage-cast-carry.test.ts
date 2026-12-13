@@ -40,7 +40,7 @@ test("THE GUARD sits at the last step: every still drawn with somebody cast, the
   const fn = take.slice(take.indexOf("export async function drawClothed("), take.indexOf("/** THE LOOK FOR A FIGURE PASTED IN"));
   assert.ok(fn.indexOf("castCarried(look.cast") > 0 && fn.indexOf("castCarried(look.cast") < fn.indexOf("await drawPicture(input, best)"), "before the draw");
   assert.ok(take.includes("castCarried(g, { prompt: direction(TAKE_REF.replicate),") && take.indexOf("castCarried(g,") < take.indexOf("const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame)"), "before the roll");
-  assert.ok(take.includes("{ castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}) }"), "one take's still");
+  assert.ok(take.includes("{ castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(castFig && pictured && AVATAR_BY_ID[castFig.id]?.continuity ? { signature: castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace) } : {}) }"), "one take's still");
   assert.ok(house.includes("\"the scene\", !!castNow, castNow, !!pose?.hidesFace, pose);"), "the house's scene");
   assert.ok(film.includes("if (pictured && !as && d.seen && !refs.length) castCarried(pictured,") && film.includes("{ castIn, cast: pictured, record:"), "a film's moments");
   assert.ok(film.includes("...(pictured && d.seen ? { guardCast: pictured, castDrawn: true } : {}),"), "a film's rolls");
@@ -56,7 +56,7 @@ test("THE LIKENESS LOOK: stock actors only, the owner's Facenet cut, one redraw,
   const take = src("../app/lib/take.server.ts");
   const fn = take.slice(take.indexOf("export async function drawClothed("), take.indexOf("/** THE LOOK FOR A FIGURE PASTED IN"));
   assert.equal(fn.split("stockLikeness(").length - 1, 2, "the first draw, and the one redraw");
-  assert.equal(fn.split("await drawPicture(").length - 1, 2, "drawn at most twice");
+  assert.equal(fn.split("await drawPicture(").length - 1, 3, "drawn at most three times — the third for a pose alone");
   assert.ok(fn.includes("if (!unlike || (d2 !== null && d2 <= (dist as number))) { check.first = drawn; drawn = again; check.kept = \"again\"; }"), "the closer face");
   const lk = src("../app/lib/footage-likeness.server.ts");
   assert.ok(lk.includes('FACEMATCH_VERSION = "adf1446079e66b6f800017f63b53e49bfa581ab6df761fb3f52a6f94da68ba17"') && lk.includes('recognition_model: "Facenet512"') && lk.includes('path.join(process.cwd(), "public"'));

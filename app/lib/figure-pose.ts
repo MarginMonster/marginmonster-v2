@@ -6,13 +6,17 @@
  * seated, lying, crouched, far away, half behind something. A back view hides the face ON PURPOSE: the looks after the
  * draw ask only that the outline reads, and the likeness look (a face match) is not made. */
 
+/** STANDING, UNMISSABLE (2026-12-13, "Hallway Light": "already stands facing the camera" was drawn SITTING on the carpet in
+ *  both draws, twice in a row): positive and concrete, and the negative named */
+export const STANDING_SAYS = "STANDING UPRIGHT ON THEIR OWN FEET AT FULL HEIGHT — legs straight, feet flat on the floor, the head as high as a standing adult's, well above a door handle; NOT sitting, NOT kneeling, NOT crouching, NOT lying, never down on the floor";
+
 /** the kinds of pose the words can name, each with what the picture model is told it means */
 const POSES: ReadonlyArray<{ kind: string; re: RegExp; says: string; hidesFace?: true }> = [
   { kind: "back", hidesFace: true, re: /\b(?:back (?:turned )?(?:is )?(?:to|toward|towards) (?:the |us|the viewer|the lens)\w*|(?:with|her|his|their|its) back (?:turned |to )|back to (?:the )?camera|seen from behind|from behind|facing (?:the |a )?(?:wall|corner|away|the window|the door)\b|faces (?:the |a )?(?:wall|corner)|facing away|turned away|looking away from (?:the )?camera)/i,
     says: "seen FROM BEHIND: the back of the head and the back toward the camera, the face NOT visible, facing away (as the words say)" },
   // (2026-12-13, "The Hallway Light (2)": "she stands at the far end" was drawn SITTING on the floor — "far" was the only
   //  kind read, so nothing said or asked STANDING)
-  { kind: "standing", re: /\b(?:stands?|standing|stood|upright|on (?:her|his|their|its) feet)\b/i, says: "STANDING upright on their feet, as the words say — never sitting, lying or crouched" },
+  { kind: "standing", re: /\b(?:stands?|standing|stood|upright|on (?:her|his|their|its) feet)\b/i, says: STANDING_SAYS },
   { kind: "facing", re: /\b(?:fac(?:es|ing) (?:the |us|the viewer)?\s?(?:camera|lens|viewer|us)\b|(?:looks?|looking|stares?|staring) (?:straight |right )?(?:at|into) (?:the )?(?:camera|lens)|toward(?:s)? the camera)/i, says: "FACING the camera, the face toward the lens, as the words say" },
   { kind: "seated", re: /\b(?:sits?|sitting|seated|sat)\b/i, says: "SITTING, as the words say — never standing" },
   { kind: "lying", re: /\b(?:lies|lying|laid|lay) (?:on|in|across|face|flat|curled|still)\b|\blying down\b/i, says: "LYING, as the words say — never standing" },
@@ -80,7 +84,7 @@ export function poseFrom(...texts: ReadonlyArray<unknown>): FigurePose | null {
 export function poseLine(p: FigurePose | null | undefined, which = "the reference image"): string {
   if (!p) return "";
   const means = POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => x.says).join("; ");
-  return `HOW THEY ARE IN THIS PICTURE, in the words' own phrase: "${p.words}" — that is, ${means}. ${which.charAt(0).toUpperCase() + which.slice(1)} gives WHO they are ONLY — never their pose, never which way they face: they are NOT drawn as they stand in it.`;
+  return `HOW THEY ARE IN THIS PICTURE, in the words' own phrase: "${p.words}" — that is, ${means}. ${which.charAt(0).toUpperCase() + which.slice(1)} gives WHO they are ONLY; how they stand, sit or face is the words' alone, whatever it shows.`;
 }
 
 /** THE POSE SAID FIRST (2026-12-13, "Corridor, Back Turned": the live still came out frontal — the pose was never told, and a
@@ -88,7 +92,11 @@ export function poseLine(p: FigurePose | null | undefined, which = "the referenc
 export function poseFirst(p: FigurePose | null | undefined): string {
   if (!p) return "";
   const means = POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => x.says).join("; ");
-  return `FIRST, HOW THEY ARE — before anything else: "${p.words}" — ${means}. Any reference picture of them gives WHO they are only: they are never posed, turned or framed as in it.`;
+  // (the body said before the words' phrase — "standing" can never be read past; and the portrait is never something
+  //  to differ FROM: "never posed as in it" sat a standing woman down, her portrait being a standing one — 2026-12-13)
+  const body = p.kinds.includes("standing") ? `${STANDING_SAYS}. ` : "";
+  const rest = body ? POSES.filter((x) => p.kinds.includes(x.kind) && x.kind !== "standing").map((x) => x.says).join("; ") : means;
+  return `${body}HOW THEY ARE, before anything else: "${p.words}"${rest ? ` — ${rest}` : ""}. Any reference picture of them gives WHO they are only; their pose is the words', whatever that picture shows.`;
 }
 /** The after-draw look's pose question (footage-cast.ts → castLitQuestion). */
 export const poseQuestion = (p: FigurePose): string => `THREE: is the figure posed as these words say — "${p.words}" (${POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => POSE_ASKED[x.kind] || x.kind).join(", ")})? Judge the body — standing, sitting, lying or crouched — and which way they face; a different one is false.`;

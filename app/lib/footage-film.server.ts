@@ -713,7 +713,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           house = m.house;
           if (d.seen && !thingPic) { thingPic = m.scene; await ckpt({ ckFt: thingPic }); }
           await ckpt({ ckFh: JSON.stringify(house) });
-          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), ...(m.castCheck?.length ? { castCheck: m.castCheck } : {}), ...("steps" in m && m.steps ? { steps: m.steps as Record<string, number> } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
+          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), ...(m.castCheck?.length ? { castCheck: m.castCheck } : {}), ...("steps" in m && m.steps ? { steps: { ...(Number(records[i].ckStillS) ? { still: Number(records[i].ckStillS) } : {}), ...(Number(records[i].ckOpensS) ? { opens: Number(records[i].ckOpensS) } : {}), ...(m.steps as Record<string, number>) } } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
       }
@@ -740,7 +740,9 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const castIn = !!pictured && !as && d.seen && refs.includes(pictured.pic);
         // (THE CAST MUST CARRY: a moment they are in, drawn from words alone, has their own words — else the job fails)
         if (pictured && !as && d.seen && !refs.length) castCarried(pictured, { prompt, refs, where: `[footage-film] moment ${i + 1}'s scene` });
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}), ...(camera === "pov" && aspect === "9:16" ? { light: POV_TALL_LIGHT } : {}) }) }); }
+        // (THE CLOCK: a moment's pictures are drawn here, before its take — their seconds kept with them, for its steps)
+        const t0 = Date.now();
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}), ...(camera === "pov" && aspect === "9:16" ? { light: POV_TALL_LIGHT } : {}), ...(castIn && sig ? { signature: sig } : {}) }) }); await save(i, { [`${as?.key || "ckStill"}S`]: Math.round((Date.now() - t0) / 100) / 10 }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -870,7 +872,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
-            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, ...(m.castCheck.length ? { castCheck: m.castCheck } : {}), ...(m.steps ? { steps: m.steps } : {}), spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
+            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, ...(m.castCheck.length ? { castCheck: m.castCheck } : {}), ...(m.steps ? { steps: { ...(Number(records[i].ckStillS) ? { still: Number(records[i].ckStillS) } : {}), ...(Number(records[i].ckOpensS) ? { opens: Number(records[i].ckOpensS) } : {}), ...m.steps } } : {}), spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
           };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }

@@ -14,7 +14,8 @@ const STILL = "A dim upstairs hallway lit by one ceiling light, a long runner ru
 test("standing is a pose: said, and asked", () => {
   const p = figurePoseOf("She stands at the far end of the hall");
   assert.deepEqual(p?.kinds, ["standing", "far"]);
-  assert.match(poseFirst(p), /STANDING upright on their feet[^.]*never sitting, lying or crouched/);
+  assert.ok(poseFirst(p).startsWith("STANDING UPRIGHT ON THEIR OWN FEET AT FULL HEIGHT — legs straight, feet flat on the floor"));
+  assert.match(poseFirst(p), /NOT sitting, NOT kneeling, NOT crouching, NOT lying, never down on the floor/);
   assert.match(poseQuestion(p!), /standing upright/);
   assert.match(poseQuestion(p!), /standing, sitting, lying or crouched — and which way they face; a different one is false/);
 });
@@ -45,7 +46,7 @@ test("every redraw says the pose FIRST when one is known — pasted or lost, not
   const s = src("app/lib/take.server.ts");
   assert.match(s, /const said = look\.pose \? poseFirst\(look\.pose\) : "";/);
   assert.match(s, /const rest = \(said \? fixed\.replace\(said, ""\) : fixed\)/);
-  assert.match(s, /prompt: said \|\| lit2 \? `\$\{misposed \? "THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{said \? `\$\{said\} ` : ""\}\$\{lit2\}\$\{rest\.trim\(\)\}`/);
+  assert.match(s, /const redrawPrompt = said \|\| lit2 \? `\$\{said \? `\$\{said\} ` : ""\}\$\{misposed \? "THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{lit2\}\$\{rest\.trim\(\)\}` : fixed;/);
 });
 
 test("fillBox: exact shape by crop, never a border", () => {
