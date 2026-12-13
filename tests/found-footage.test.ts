@@ -212,7 +212,7 @@ test("A FILM'S HOUSE MOMENT is made by makeHouseTake: it arrives written, with t
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "in that order");
   // the same one walks into every moment: the picture the film's thing was first drawn in is the second reference —
   // handed in, never kept in the shop's house
-  assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare ? "" : cleanFootageCast(o.cast)?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";'));
+  assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";'));
   assert.ok(srv.includes("if (!known && scare.thing.key) {"), "only a thing with a key of its own is kept in the house");
   // THE CLOCK ITS CARD SAYS, and the house's own night stays where it was
   assert.ok(srv.includes("else if (o.clock) cut = { clock: o.clock, night: house.night };"));

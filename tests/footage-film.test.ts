@@ -1078,11 +1078,11 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   const pics = srv.slice(srv.indexOf("// 3) THE PICTURES"), srv.indexOf("// 4) THE TAKES"));
   // (…the scene's words dressed where they put somebody in water, and its picture drawn CLOTHED — take.server.ts →
   //  drawClothed, 2026-11-25: tests/clothed.test.ts)
-  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!cast, only });"));
+  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured, only });"));
   assert.equal(count(pics, 'aspect_ratio: aspect, output_format: "jpg" }, true'), 2, "the scene and the way in, both at their best");
   assert.ok(pics.includes("ckStill: await drawClothed({ prompt,") && pics.includes("opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take),"));
   // (the place first — from words; on a next night FROM the carried place, S10c: tests/footage-next-night.test.ts)
-  assert.ok(pics.includes("if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : cast && thingIn(plan.place) ? [cast.pic] : []); continue; }"));
+  assert.ok(pics.includes("if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : pictured && thingIn(plan.place) ? [pictured.pic] : []); continue; }"));
   // (then the thing's payoff FROM the place — and on a next night from the carried thing too)
   assert.ok(pics.includes("if (plan.thing !== null && plan.thing !== plan.place && !text(records[plan.thing].ckStill)) { await drawScene(plan.thing, givenThing ? [placePic, givenThing] : [placePic]); continue; }"));
   assert.ok(pics.includes("(direction[i] as DirectedMoment).seen && thingPic ? [placePic, thingPic] : [placePic]"));

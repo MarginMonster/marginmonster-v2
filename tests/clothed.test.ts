@@ -276,7 +276,7 @@ test("FOUND FOOTAGE: a take's scene, each moment's, and a house camera's — dre
   assert.ok(fn.includes("redraw: () => drawPicture({ ...input, prompt: `${CLOTHED_FIRST} ${input.prompt}` }, best),"));
   assert.ok(fn.includes("edit: (u, who) => clothedEditOn(u, who, input.aspect_ratio),") && fn.includes("})) || drawn;"), "never a take lost to a look");
   // ONE TAKE: its scene's words dressed; the picture used is the one checkpointed; the way in (nobody in it) as it was
-  assert.ok(take.includes("still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!cast), ...(cast ? { image_input: [imageRef(base, cast.pic)] } : {}), aspect_ratio: aspect, output_format: \"jpg\" }, false, \"[take] the scene:\");\n    await ckpt({ ckStill: still });"));
+  assert.ok(take.includes("still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: \"jpg\" }, false, \"[take] the scene:\");\n    await ckpt({ ckStill: still });"));
   assert.ok(take.includes("prompt: takeOpensPrompt(take, aspect), image_input: [imageRef(base, still)]"));
   // A FILM: each moment's scene; its way in drawn from it as it was
   const film = read("app", "lib", "footage-film.server.ts");

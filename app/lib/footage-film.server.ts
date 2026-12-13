@@ -56,7 +56,7 @@ import {
   type DirectedMoment, type FootageDirection, type FootageMoment, type FootageOutline,
 } from "./footage-film";
 import { cleanPov, type HorrorPov } from "./horror-pov";
-import { castRecord, cleanFootageCast, type FootageCast } from "./footage-cast";
+import { castPictured, castRecord, cleanFootageCast, type FootageCast } from "./footage-cast";
 import { footageContinues, footageNightOf, footageNightRecord, footageSeriesFromPayload, footageSeriesOf, latestNight, seriesKeyOf, seriesMeta, type FootageSeries } from "./film-series";
 import { houseRoom, keptHouseOf, type KeptHouse } from "./house-cam";
 import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
@@ -408,6 +408,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const carriedPlace = night && camera !== "house" ? onDisk(night.last.placePic) : "";
   // (WHO'S IN IT: somebody cast is the thing — their portrait is its picture, ahead of a carried one)
   const cast = cleanFootageCast(opts.cast);
+  // (a child picked is in the film in words, as themselves — their portrait is never handed over as the thing's)
+  const pictured = castPictured(cast);
   const carriedThing = night ? onDisk(night.last.thingPic) : "";
   if (night) console.log(`[footage-film] night ${night.night} of "${night.title}" — goes on from ${night.from}${carriedPlace ? "; the same place" : ""}${carriedThing ? "; the same thing" : ""}`);
 
@@ -558,7 +560,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       //      next, and the picture the thing was first drawn in is the second reference of every later moment
       //      (on a next night, the one the series' thing was drawn in: the same one walks in again — S10c)
       house = keptHouseOf(resume("ckFh")) || (await keptHouseFor(opts.shopId));
-      let thingPic = resume("ckFt") || cast?.pic || carriedThing;
+      let thingPic = resume("ckFt") || pictured?.pic || carriedThing;
       for (const i of live()) {
         if (finished(i)) continue;
         const d = direction[i] as Extract<DirectedMoment, { cam: "house" }>;
@@ -592,8 +594,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       const drawScene = async (i: number, refs: string[]): Promise<void> => {
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
         // (somebody cast and handed over ALONE — the film's first picture, the thing in it: it is who, never the place)
-        const only = !!cast && refs.length === 1 && refs[0] === cast.pic;
-        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!cast, only });
+        const only = !!pictured && refs.length === 1 && refs[0] === pictured.pic;
+        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured, only });
         try { await save(i, { ckStill: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
@@ -603,11 +605,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       //  the thing is in FROM the carried thing too — "refs 2", the same one. Nothing carried: as a first night is drawn.)
       const thingIn = (i: number): boolean => !!film.thing && !!(direction[i] as DirectedMoment | null)?.seen;
       // (the thing's picture handed in: somebody cast — their portrait — else a next night's carried one)
-      const givenThing = cast?.pic || carriedThing;
+      const givenThing = pictured?.pic || carriedThing;
       for (;;) {
         const plan = footageScenePlan(direction.map((d, i) => (d && d.cam === "hand" && !records[i].left ? d.seen && !!film.thing : null)));
         if (!plan) break;
-        if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : cast && thingIn(plan.place) ? [cast.pic] : []); continue; }
+        if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : pictured && thingIn(plan.place) ? [pictured.pic] : []); continue; }
         const placePic = text(records[plan.place].ckStill) as string;
         placeShot = placePic;
         if (plan.thing !== null && plan.thing !== plan.place && !text(records[plan.thing].ckStill)) { await drawScene(plan.thing, givenThing ? [placePic, givenThing] : [placePic]); continue; }

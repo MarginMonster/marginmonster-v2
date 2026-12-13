@@ -600,7 +600,7 @@ test("THE END IS THEIRS: the last beat follows the member's words — only words
   const brief = takeWriterBrief("a TEST ghost of a mime in the hall");
   // the end their words give: gone when the light comes back, right there when the camera turns back, the one filming runs, someone they know
   assert.ok(brief.includes("(3) THE END — whatever THE IDEA says happens at the end: it is gone when the light comes back; the camera turns away, turns back, and it is right there; the one filming runs; it was someone they know."));
-  assert.ok(brief.includes("Only when the idea gives no ending does IT COME — slowly, smoothly, toward the camera, never taking its eyes off the lens, while the camera backs away, until it fills the frame."));
+  assert.ok(brief.includes("Only when the idea gives no ending and does not keep the thing small, far or brief does IT COME — slowly, smoothly, toward the camera, never taking its eyes off the lens, while the camera backs away, until it fills the frame."));
   assert.ok(!brief.includes("(3) IT COMES"), "the one fixed ending is gone");
   // still one continuous shot that a camera could film
   assert.ok(brief.includes("All of it is ONE continuous shot of about twelve seconds that a real camera could film: no cut, no jump in time, nothing a second camera would have to see. If the end needs the camera to leave it, the camera swings away; if it needs the dark, the light goes out — no flash — and comes back."));

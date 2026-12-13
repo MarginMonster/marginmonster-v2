@@ -43,7 +43,7 @@ import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
 import { cutsIn, drawClothed, drawPicture, dressTake, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
-import { castHeld, castRecord, cleanFootageCast } from "./footage-cast";
+import { castHeld, castPictured, castRecord, cleanFootageCast } from "./footage-cast";
 
 /** What a house take's record carries its house under — and how the newest one is found. */
 export const HOUSE_NEEDLE = '"house":{"v":1';
@@ -168,7 +168,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     const fallback = from || HOUSE_SCARES[0];
     scare = written || { ...fallback, title: fallback.name };
     // (the one cast: drawn from their portrait — "the second reference image" — and never kept as the house's own)
-    if (cast) scare = { ...scare, thing: { key: "", first: scare.thing.first, again: `${scare.thing.first.replace(/^(a|an)\s+/i, "the ")} from the second reference image` } };
+    if (castPictured(cast)) scare = { ...scare, thing: { key: "", first: scare.thing.first, again: `${scare.thing.first.replace(/^(a|an)\s+/i, "the ")} from the second reference image` } };
   }
   await ckpt({ ckScare: JSON.stringify(scare) });
 
@@ -204,7 +204,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
 
   // 4) the scene it arrives at — with the thing the house has already seen, when it has (a film's thing is the
   //    film's own: the picture it was first drawn in is handed in, and the house does not keep it)
-  const castPic = o.scare ? "" : cleanFootageCast(o.cast)?.pic || "";
+  const castPic = o.scare ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";
   const known = o.thingPic || castPic || thingImg(house, scare.thing.key);
   let scene = resume.ckScene || "";
   if (!scene) {

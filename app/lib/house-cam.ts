@@ -28,7 +28,7 @@
  * walk-in, h-bed-walkin.txt, rolled at 15 seconds). */
 
 import { camDate, clockAt, type HouseClock, type TimeLapse } from "./camera-dress.ts";
-import { THING_PERSON, castBrief, type FootageCast } from "./footage-cast.ts";
+import { CHILD_SAFE, THING_PERSON, castBrief, childSafe, type FootageCast } from "./footage-cast.ts";
 
 /** What every house camera's picture is — said once, the same for every room. */
 export const HOUSE_CAMERA = "A single frame from a home security camera's own recording: a fixed camera mounted high in the corner of a room, looking down across the whole room through a wide-angle lens, so the walls and the ceiling line bow slightly outward toward the edges. The picture fills the whole frame from edge to edge — no black circle, no round vignette, no black corners. It is night and the camera is in infrared night vision: black and white with a faint cold cast, soft, grainy, a little compressed; the middle of the room washed pale by the infrared, the far corners falling away into darkness. It is real footage of a real room — never CGI, never a 3D render, never an illustration.";
@@ -167,7 +167,7 @@ export function scenePrompt(adds: string, opts: { withPerson?: boolean; place?: 
   const what = adds.trim().replace(/\.$/, "");
   const add = what ? `with ONLY this added: ${what}. Nothing else in the room changes.` : "with nothing added: NOBODY is in the room, and nothing in it changes.";
   const same = opts.place ? opts.place.scene : "the same room, the same camera high in the corner, every piece of furniture and every door where it is";
-  return `Wide 16:9 picture. EXACTLY the ${opts.withPerson ? "first " : ""}reference image — ${same}, ${look} — ${add} No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
+  return `Wide 16:9 picture. EXACTLY the ${opts.withPerson ? "first " : ""}reference image — ${same}, ${look} — ${add} No blood, no gore.${childSafe(adds)} Real footage, never a render. ${NO_WRITING}`;
 }
 
 /** The direction for a house-camera take: the camera never moves, nobody speaks, and what happens, in order.
@@ -179,6 +179,7 @@ export function houseTakePrompt(o: { beats: string[]; never: string; sound: stri
   const text = [
     `${o.place ? o.place.take(light) : `A fixed home security camera mounted high in the corner of ${where} records ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is screwed to the wall.`} One continuous shot, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.`,
     ...o.beats.map((b) => b.trim()),
+    ...(childSafe(...o.beats) ? [childSafe(...o.beats).trim()] : []),
     o.never.trim(),
     "The light does not change; the picture never glitches.",
     `Sound: ${o.sound.trim().replace(/\.$/, "")}. No voice at all. No music.`,
@@ -367,6 +368,7 @@ export function houseWriterBrief(idea: string, room: Pick<HouseRoom, "name" | "e
     "All of it is ONE continuous fifteen-second shot: the camera NEVER moves and the light never changes; no cut, no jump in time — whatever happens, happens in front of it.",
     "What frightens is slowness and stillness. It NEVER runs, flinches, screams or speaks; nothing flashes or glitches. ITS MOUTH NEVER MOVES.",
     cast ? `${castBrief(cast)} "thing" starts with "a" or "an". No blood, no gore, no wounds, nobody hurt. Fully clothed.` : `THE THING is ${THING_PERSON} No blood, no gore, no wounds, nobody hurt. Fully clothed.`,
+    CHILD_SAFE,
     'Answer with JSON only, in English whatever language the idea is in: {"title": a short name for it (2–5 words), "who": "he", "she" or "it", "thing": what it is and looks like, one phrase starting with "a" or "an" ("a very tall woman in a long grey nightgown, her wet hair hanging over her face"), "set": what is in the room before it arrives, as one short sentence (somebody asleep, a dog in its basket), or "" for nothing, "door": the door or doorway of THIS room it comes in through, as the room names it ("the half-open door on the right"), "stands": where it stops and how it stands there, present tense, without the subject ("stands at the foot of the bed, facing the sleeper, her head bowed"), "waits": what else moves while it stands perfectly still, one short sentence, or "" ("The man turns over in his sleep."), "acts": what it does at THE END — what the idea says happens at the end, else its one slow movement — present tense, without the subject ("turns her head up toward the camera until she is looking straight into the lens", "backs slowly out through the door it came in by"), "sound": the sound of the room and of it, in a few words}',
   ];
   if (!own) return brief.join("\n");

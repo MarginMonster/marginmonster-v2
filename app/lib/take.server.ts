@@ -48,7 +48,7 @@ import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { camDate, cameraLookOf, chosenClocks, dressFilter, handToneOf, type CameraLook, type DressOptions } from "./camera-dress";
 import { camStamp } from "./footage-film";
-import { castRecord, cleanFootageCast } from "./footage-cast";
+import { castPictured, castRecord, cleanFootageCast } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { levelFilm } from "./film-loudness.server";
@@ -493,6 +493,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   // 1) the take's parts
   let take: Take & { title: string; key?: string };
   const cast = cleanFootageCast(opts.cast);
+  const pictured = castPictured(cast);
   const ready = cast ? undefined : takeIdea(opts.ideaKey);
   // (the card the member's words started from — only ever one this camera can film; with somebody cast, a ready card
   //  is where the writer starts, around them)
@@ -529,7 +530,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   let still = resume.ckStill || "";
   if (!still) {
     // (somebody cast: their portrait is the reference — the scene is drawn with THEM in it — footage-cast.ts → castHeld)
-    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!cast), ...(cast ? { image_input: [imageRef(base, cast.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, false, "[take] the scene:");
+    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, false, "[take] the scene:");
     await ckpt({ ckStill: still });
   }
 
