@@ -298,9 +298,10 @@ test("THE JOB A FILM IS QUEUED AS: a take's job with the approved outline — or
   assert.ok(card.ok && card.name === "She's smiling");
   // (ONE TAKE: the card goes as the single take sends it — the film's maker starts from it: from = takeFrom || takeIdea)
   assert.deepEqual(card.ok && [card.payload.takeIdea, card.payload.takeMoments], ["smile", 1]);
-  // …and a card whose words were changed is their own idea, written from it — as one take is
+  // …and a card whose words were changed is their own idea — with NO card key (2026-12-13: the bedroom clip was filmed as
+  //  the page's first card under words of the member's own)
   const changed = footageFilmJob({ scare: "smile", own: "My TEST sister is at the end of the hall and she is smiling far too wide", camera: "phone", moments: 3 });
-  assert.deepEqual(changed.ok && [changed.payload.takeOwn, changed.payload.takeFrom, changed.payload.takeMoments], ["My TEST sister is at the end of the hall and she is smiling far too wide", "smile", 1]);
+  assert.deepEqual(changed.ok && [changed.payload.takeOwn, changed.payload.takeFrom, changed.payload.takeMoments], ["My TEST sister is at the end of the hall and she is smiling far too wide", undefined, 1]);
   // a house camera keeps its settings, the single take's way
   const house = footageFilmJob({ scare: "own", own: IDEA, camera: "house", moments: 3, lapse: "1", ir: "0", room: "kitchen" });
   assert.deepEqual(house.ok && [house.payload.takeCamera, house.payload.takeAspect, house.payload.takeLapse, house.payload.takeIr, house.payload.takeMoments], ["house", "16:9", false, false, 1], "one take: no time-lapse");
@@ -357,7 +358,7 @@ test("THE JOB A FILM IS QUEUED AS: a take's job with the approved outline — or
   assert.equal((footageOutlineAsk({ ...form, moments: " " }) as { count: number }).count, 1);
   // (a camcorder is never upright — 2026-12-13, footage-options.ts: it films wide, or a square cut from wide)
   assert.deepEqual(bare(footageOutlineAsk({ scare: "smile", own: takeIdea("smile")!.premise, camera: "camcorder", aspect: "9:16" })), { ok: true, idea: takeIdea("smile")!.premise, from: "smile", camera: "camcorder", aspect: "16:9", count: 1 }, "a card left as it was: its own words, and three moments when the page does not say");
-  assert.deepEqual(bare(footageOutlineAsk({ scare: "overbed", own: "A TEST mime stands over the bed for hours and then lies down beside her", camera: "house", moments: 1 })), { ok: true, idea: "A TEST mime stands over the bed for hours and then lies down beside her", from: "overbed", camera: "house", aspect: "16:9", count: 1 });
+  assert.deepEqual(bare(footageOutlineAsk({ scare: "overbed", own: "A TEST mime stands over the bed for hours and then lies down beside her", camera: "house", moments: 1 })), { ok: true, idea: "A TEST mime stands over the bed for hours and then lies down beside her", camera: "house", aspect: "16:9", count: 1 });
   assert.deepEqual(footageOutlineAsk({ camera: "phone", scare: "own", own: "" }, t), { ok: false, error: "[es] Say what happens, in a few words." });
   assert.deepEqual(footageOutlineAsk({ camera: "house", scare: "smile" }), { ok: false, error: "That camera can't film that one — pick another." });
 });

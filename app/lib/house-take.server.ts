@@ -45,7 +45,7 @@ import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
 import { capLength, cutsIn, drawClothed, drawPicture, dressTake, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
-import { castHeld, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, withFigure } from "./footage-cast";
+import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
 
 /** What a house take's record carries its house under — and how the newest one is found. */
 export const HOUSE_NEEDLE = '"house":{"v":1';
@@ -115,6 +115,8 @@ export type HouseTakeOptions = {
 };
 
 export type MadeHouseTake = {
+  /** the scene's cast looks — light, likeness (admin record) */
+  castCheck?: CastCheck[];
   /** the finished file on the renders disk, and the take as the engine made it */
   outName: string;
   rawName: string;
@@ -139,7 +141,7 @@ export type MadeHouseTake = {
 /** THE PICTURES OF A HOUSE TAKE — its scare, its room (drawn now if the house has not got it), the room as the
  *  take finds it, and the scene it arrives at — with the house as it stands after them. Steps 1–4 of a take;
  *  nothing here is the take itself. */
-export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse | null }, ckpt: (patch: Record<string, unknown>) => Promise<void>): Promise<{ scare: HouseScare & { title: string }; house: KeptHouse; cam: string; set: string; scene: string; carried: boolean }> {
+export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse | null }, ckpt: (patch: Record<string, unknown>) => Promise<void>): Promise<{ scare: HouseScare & { title: string }; house: KeptHouse; cam: string; set: string; scene: string; carried: boolean; castCheck: CastCheck[] }> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   const resume = o.resume || {};
   const ir = o.ir !== false;
@@ -151,26 +153,30 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   // (…and a picture somebody is in — the room as the take finds it, somebody asleep in it; the scene, the thing where it
   //  stops — is drawn CLOTHED, 2026-11-25: its words dressed where they put somebody in water, the picture looked at,
   //  drawn again clothes first, dressed by one edit — take.server.ts → drawClothed. The empty room needs nothing.)
-  const drawDressed = async (prompt: string, refs: string[], what: string, castIn = false): Promise<string> =>
+  const castChecks: CastCheck[] = [];
+  const drawDressed = async (prompt: string, refs: string[], what: string, castIn = false, cast: FootageCast | null = null): Promise<string> =>
     // (somebody CAST in it: drawn on the strongest model, and looked at once for a figure that is lit by its portrait rather
     //  than the room — 2026-12-13, "they read as pasted in")
-    drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn });
+    drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c) });
 
   // 1) the scare
   let scare: HouseScare & { title: string; /** a random cast the writer found no figure for */ uncast?: true };
   const cast = o.scare ? null : cleanFootageCast(o.cast);
   // (somebody cast: a ready-made scare is where the writer starts, around them)
-  const ready = cast ? undefined : houseScare(o.scareKey);
+  // (THE MEMBER'S OWN WORDS BEAT A CARD KEY, 2026-12-13 — the bedroom clip: typed words, filmed as "Over the bed")
+  const typed = !!String(o.idea || "").trim();
+  const ready = cast || typed ? undefined : houseScare(o.scareKey);
   if (resume.ckScare) scare = JSON.parse(resume.ckScare);
   // (a film's moment arrives written)
   else if (o.scare) scare = o.scare;
   else if (ready) scare = { ...ready, title: ready.name };
   else {
     // (the card their words started from — a written scare's starting point, and what a failed writer falls back to)
-    const from = houseScare(o.from || (cast ? o.scareKey : undefined));
+    const from = houseScare(o.from || (cast && !typed ? o.scareKey : undefined));
     const room = houseRoom(o.room) || (from ? houseRoom(from.room) : undefined) || houseRoom("living");
     let written: (HouseScare & { title: string; uncast?: true }) | null = null;
-    try {
+    // (their own words: asked TWICE — and never a card filmed in their place)
+    for (let ask = 0; ask < (typed ? 2 : 1) && !written; ask++) try {
       if (room) {
         const said = await anthropicText(houseWriterBrief(o.idea || (cast && from ? from.premise : ""), room, from, cast, o.tod), {
           maxTokens: 1200,
@@ -181,6 +187,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
         if (written && cast?.surprise && !figureSaid(said)) written = { ...written, uncast: true };
       }
     } catch (e) { console.error(`[house-take] the writer did not answer — a ready-made scare is used: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
+    if (!written && typed && !from) throw new Error("[house-take] the writer would not write the member's own idea, twice — no card is filmed in its place");
     const fallback = from || HOUSE_SCARES[0];
     scare = written || { ...fallback, title: fallback.name };
     // (the one cast: drawn from their portrait — "the second reference image" — and never kept as the house's own)
@@ -225,15 +232,17 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   let scene = resume.ckScene || "";
   if (!scene) {
     // (WHO'S IN IT: the one cast is held to their own portrait — never made more monstrous)
-    const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))}` : "";
-    scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], "the scene", !!known && known === castPic);
+    // (…and a CHILD cast is never drawn from a photo: their own words, word for word — footage-cast.ts → castWords)
+    const castNow = o.scare || scare.uncast ? null : cleanFootageCast(o.cast);
+    const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))}` : castNow && !castPictured(castNow) ? ` WHO IT IS — exactly this, word for word: ${castWords(castNow)}.` : "";
+    scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], "the scene", !!castNow, castNow);
     await ckpt({ ckScene: scene });
   }
   if (!known && scare.thing.key) {
     house = withThing(house, scare.thing.key, scene);
     await ckpt({ ckHouse: JSON.stringify(house) });
   }
-  return { scare, house, cam, set, scene, carried };
+  return { scare, house, cam, set, scene, carried, castCheck: castChecks };
 }
 
 /** MAKE ONE — everything but the database: the house comes in (null: a shop with none yet) and goes out as it
@@ -324,7 +333,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   return {
     outName, rawName, dressed: !!dressed, scare, house, cam, clock: cut.clock, lapse, ir,
     seconds: Math.round(playedSeconds(rawSeconds, lapse) * 100) / 100,
-    set, scene, host, rolls, spoke, ...(cuts.length ? { cuts } : {}), direction: direction(TAKE_REF.replicate),
+    set, scene, host, rolls, spoke, ...(cuts.length ? { cuts } : {}), direction: direction(TAKE_REF.replicate), castCheck: pictures.castCheck,
   };
 }
 
@@ -351,6 +360,8 @@ export async function generateHouseTake(opts: HouseTakeOptions): Promise<string>
         // nobody is filming: nothing is laid on
         lines: null,
         voice: { lines: [], dropped: [], fixed: true },
+        // (the scene's cast looks — light, likeness — admin only)
+        ...(m.castCheck?.length ? { castCheck: m.castCheck } : {}),
         // what the listening model heard in the take AS THE ENGINE MADE IT — it is given no words, so this
         // should be empty (null = it could not be heard)
         spoke: m.spoke,

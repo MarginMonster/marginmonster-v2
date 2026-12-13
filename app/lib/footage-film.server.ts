@@ -61,7 +61,7 @@ import { HOUSE_LENGTHS, ONE_TAKE_MOST, todOf } from "./footage-options";
 /** A house film's moments, a minute at most: a part past it is cut short, and none starts after it. */
 const withinMinute = <M extends { seconds: number }>(ms: M[]): M[] => { const max = HOUSE_LENGTHS[HOUSE_LENGTHS.length - 1]; let used = 0; const out: M[] = []; for (const m of ms) { if (used >= max) break; const sec = Math.min(m.seconds, max - used); out.push({ ...m, seconds: sec }); used += sec; } return out; };
 import { cleanPov, type HorrorPov } from "./horror-pov";
-import { castPictured, castRecord, cleanFootageCast, type FootageCast } from "./footage-cast";
+import { castCarried, castPictured, castRecord, cleanFootageCast, type CastCheck, type FootageCast } from "./footage-cast";
 import { footageContinues, footageNightOf, footageNightRecord, footageSeriesFromPayload, footageSeriesOf, latestNight, seriesKeyOf, seriesMeta, type FootageSeries } from "./film-series";
 import { PORCH, houseRoom, keptHouseOf, type KeptHouse } from "./house-cam";
 import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
@@ -439,6 +439,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const cast = cleanFootageCast(opts.cast);
   // (a child picked is in the film in words, as themselves — their portrait is never handed over as the thing's)
   const pictured = castPictured(cast);
+  const castChecks: CastCheck[] = [];
   const carriedThing = night ? onDisk(night.last.thingPic) : "";
   if (night) console.log(`[footage-film] night ${night.night} of "${night.title}" — goes on from ${night.from}${carriedPlace ? "; the same place" : ""}${carriedThing ? "; the same thing" : ""}`);
 
@@ -705,7 +706,9 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });
         // (somebody cast in it: looked at once for a figure lit by the portrait, not the place — footage-cast.ts → castLit)
         const castIn = !!pictured && !as && d.seen && refs.includes(pictured.pic);
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn }) }); }
+        // (THE CAST MUST CARRY: a moment they are in, drawn from words alone, has their own words — else the job fails)
+        if (pictured && !as && d.seen && !refs.length) castCarried(pictured, { prompt, refs, where: `[footage-film] moment ${i + 1}'s scene` });
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }) }) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -830,6 +833,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             voice: filmerIsWoman(film.filmer) ? FILM_VOICE_WOMAN : FILM_VOICE_MAN,
             // (the one filming speaks only when the member's words give them words — filmer-words.ts)
             spokenIdea: opts.idea || "",
+            // (the guard at the roll: who must carry in, and whether its still was drawn with them or their film's thing)
+            ...(pictured && d.seen ? { guardCast: pictured, castDrawn: true } : {}),
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
@@ -899,6 +904,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         // the job that made it (what waits for "my piece" asks for exactly this)
         ...(opts.jobId ? { jobId: opts.jobId } : {}),
         voice,
+        // (the stills' cast looks — light, likeness — admin only)
+        ...(castChecks.length ? { castCheck: castChecks } : {}),
         // (an admin sees, small, which moments were directed in code because the writer would not — never a member)
         ...(coded.length ? { directedInCode: coded.map((i) => i + 1) } : {}),
         // what it was made on, in one line each — as a take's record has it (the moments' own are under `footage`)

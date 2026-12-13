@@ -36,8 +36,8 @@ test("every still a cast figure is in is told: the film's moment, one take, the 
   const srv = src("../app/lib/footage-film.server.ts"), house = src("../app/lib/house-take.server.ts"), take = src("../app/lib/take.server.ts");
   assert.ok(srv.includes("light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir })"));
   assert.ok(house.includes('castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))'));
-  assert.ok(take.includes("pictured ? placeLightWords({ camera }) : \"\"") && take.includes("!!pictured, \"[take] the scene:\", { castIn: !!pictured });"), "one take: the strongest model with somebody cast");
-  assert.ok(house.includes("!!o.best || castIn, `[house-take] ${what}:`, { castIn });"));
+  assert.ok(take.includes("pictured ? placeLightWords({ camera }) : \"\"") && take.includes("!!pictured, \"[take] the scene:\", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c) });"), "one take: the strongest model with somebody cast");
+  assert.ok(house.includes("!!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c) });"));
 });
 
 test("THE LOOK: one question, read; pasted → one redraw with the reason, never a loop; no figure → no look", () => {
@@ -49,7 +49,8 @@ test("THE LOOK: one question, read; pasted → one redraw with the reason, never
   const take = src("../app/lib/take.server.ts");
   const fn = take.slice(take.indexOf("export async function drawClothed("), take.indexOf("/** THE LOOK FOR A FIGURE PASTED IN"));
   assert.equal(fn.split("castLitLook(").length - 1, 1, "looked at once");
-  assert.equal(fn.split("drawPicture({ ...input, prompt: `${input.prompt} ${castLitFix(lit.why)}` }, best)").length - 1, 1, "redrawn once");
+  assert.equal(fn.split("await drawPicture(").length - 1, 2, "drawn, and drawn again once at most");
+  assert.ok(fn.includes("prompt: lit?.pasted ? `${input.prompt} ${castLitFix(lit.why)}` : input.prompt"), "the redraw is told why");
   assert.ok(fn.includes("if (look.castIn) {"), "only when somebody cast is in it");
 });
 

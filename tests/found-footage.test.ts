@@ -154,7 +154,7 @@ test("THE QUEUE'S BRANCH: one take, handheld or house, resumed from its own chec
   assert.ok(branch.includes('const takeFilm = !!ck("takeOutline") || (typeof payload.takeMoments === "number" && payload.takeMoments > 1)') && branch.includes("|| payload.takeMoments === 1;"));
   assert.ok(branch.includes('const takeAssetId = takeFilm\n          ? await (await import("./footage-film.server")).generateFootageFilm({'));
   assert.ok(branch.includes('outline: (await import("./footage-film")).cleanFootageOutline(ck("takeOutline")) || undefined,'), "what the page sent is cleaned again before it is filmed");
-  assert.ok(branch.includes('from: ck("takeFrom") || ck("takeIdea"),') && branch.includes('moments: typeof payload.takeMoments === "number" ? payload.takeMoments : undefined,') && branch.includes("resume: ck,"));
+  assert.ok(branch.includes('from: ck("takeFrom") || (ck("takeOwn") ? undefined : ck("takeIdea")),') && branch.includes('moments: typeof payload.takeMoments === "number" ? payload.takeMoments : undefined,') && branch.includes("resume: ck,"));
   assert.ok(branch.includes('          : payload.takeCamera === "house"\n          ? await (await import("./house-take.server")).generateHouseTake({'));
   // the piece is created carrying its section and its job (as the lyric video's is) — nothing is tagged after
   assert.ok(!branch.includes("tagAssetSection("));
@@ -177,7 +177,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   // the room as the take finds it is drawn FROM the room; the scene FROM that (with the thing the house has seen)
   // (…each drawn CLOTHED where somebody is in it — take.server.ts → drawClothed, 2026-11-25: tests/clothed.test.ts)
   assert.ok(srv.includes("set = p ? (scare.set.trim() ? await drawDressed(p, [roomPic], \"the room as the take finds it\") : await draw(p, [roomPic])) : roomPic;"));
-  assert.ok(srv.includes("scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], \"the scene\", !!known && known === castPic);"));
+  assert.ok(srv.includes("scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], \"the scene\", !!castNow, castNow);"));
   // the roll starts on the room as the take finds it and is told to arrive at the scene, fifteen seconds, wide
   // (fifteen unless a found-footage FILM's moment asks for fewer — never under a part's five (a minute over four
   //  cameras — footage-options.ts), never over the walk-in's fifteen)
@@ -200,9 +200,9 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   assert.ok(srv.includes("const lapse = (o.lapse ?? scare.lapseOn) ? timeLapseOf(scare.lapse, rawSeconds) : null;"));
   // every step that costs is checkpointed, and a resumed job takes what it already has
   for (const k of ["ckScare", "ckHouse", "ckSet", "ckScene", "ckRaw", "ckSpoke", "ckCut"]) assert.ok(srv.includes(`await ckpt({ ${k}:`), k);
-  // A HOUSE CARD'S WORDS CHANGED: the writer starts from that card, in the room picked (else the card's own) — and a
-  // writer that fails falls back to that card as it is
-  assert.ok(srv.includes("const from = houseScare(o.from || (cast ? o.scareKey : undefined));") && srv.includes('const room = houseRoom(o.room) || (from ? houseRoom(from.room) : undefined) || houseRoom("living");'));
+  // A HOUSE CARD'S WORDS CHANGED are the member's own (2026-12-13: no card key rides with them); an explicit `from` is still
+  // where a writer starts, in the room picked — and their own words that will not write fail the job, never a card
+  assert.ok(srv.includes("const from = houseScare(o.from || (cast && !typed ? o.scareKey : undefined));") && srv.includes("if (!written && typed && !from) throw new Error(") && srv.includes('const room = houseRoom(o.room) || (from ? houseRoom(from.room) : undefined) || houseRoom("living");'));
   assert.ok(srv.includes('houseWriterBrief(o.idea || (cast && from ? from.premise : ""), room, from, cast, o.tod)') && srv.includes("const fallback = from || HOUSE_SCARES[0];") && srv.includes("scare = written || { ...fallback, title: fallback.name };"));
   assert.ok(srv.includes("...(opts.from && opts.idea ? { from: opts.from } : {}),"), "the piece says which card it was written from");
   // the making runs without the database (a local run uses it); only generateHouseTake reads and writes rows
@@ -220,7 +220,7 @@ test("A FILM'S HOUSE MOMENT is made by makeHouseTake: it arrives written, with t
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "in that order");
   // the same one walks into every moment: the picture the film's thing was first drawn in is the second reference —
   // handed in, never kept in the shop's house
-  assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))}` : "";'));
+  assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))}` : castNow && !castPictured(castNow) ? ` WHO IT IS — exactly this, word for word: ${castWords(castNow)}.` : "";'));
   assert.ok(srv.includes("if (!known && scare.thing.key) {"), "only a thing with a key of its own is kept in the house");
   // THE CLOCK ITS CARD SAYS, and the house's own night stays where it was
   assert.ok(srv.includes("else if (o.clock) cut = { clock: o.clock, night: house.night };"));

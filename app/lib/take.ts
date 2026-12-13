@@ -1162,7 +1162,10 @@ export function footageJob(f: FootageForm, shown?: (s: string) => string): { ok:
     payload: {
       section: "creator", contentType: "take",
       takeCamera: camera, takeAspect: shapeFor(camera, f.aspect),
-      ...(written ? { takeOwn: idea, ...(from ? { takeFrom: from.key } : {}) } : { takeIdea: (scare as FootageScare).key }),
+      // (2026-12-13: words of their own carry NO card key — the bedroom clip was filmed as the page's first card, "Over the
+      //  bed", under words the member typed; their words decide, never a card they did not keep)
+      //  (THE ONE EXCEPTION: the police drama — words changed there are still a drama, and only its card makes them one)
+      ...(written ? { takeOwn: idea, ...(from && takeIdea(from.key)?.genre === "drama" ? { takeFrom: from.key } : {}) } : { takeIdea: (scare as FootageScare).key }),
       ...(house ? {
         // (a ready-made house scare keeps its own room; a take written from one is in the room picked, else its)
         takeRoom: hs && !from ? hs.room : houseRoom(f.room)?.key || hs?.room || "living",

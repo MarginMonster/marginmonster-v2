@@ -59,7 +59,7 @@ import { camDate, camWhenJob, cameraLookOf, chosenClocks, filterPath, heldJob, t
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, PORCH, houseRoom, placeByLight, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
 import {
   DRAMA_BOUNDS, DRAMA_CAUGHT, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
-  familyOf, footageEta, footageJob, footageScare, hurtIn, parseTake, shapeFor, takeIdea, takeMood, takeOpensPrompt,
+  cardUnchanged, familyOf, footageEta, footageJob, footageScare, hurtIn, parseTake, shapeFor, takeIdea, takeMood, takeOpensPrompt,
   type FootageForm, type Take, type TakeIdea, type TakeMood,
 } from "./take.ts";
 import type { FootageSeries } from "./film-series.ts";
@@ -1379,7 +1379,8 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
         takeOutline: JSON.stringify(film),
         // (their own words, for the piece's record — the outline is what is filmed)
         ...(words(f.own, 400) ? { takeOwn: words(f.own, 400) } : {}),
-        ...(card && card.cams.includes(camera) ? { takeFrom: card.key } : {}),
+        // (a card key only when the words are still the card's — words of their own carry none: 2026-12-13)
+        ...(card && card.cams.includes(camera) && (!words(f.own, 400) || cardUnchanged(words(f.own, 400), card.premise, t)) ? { takeFrom: card.key } : {}),
         // (a film's time-lapse starts off — it plays on a moment where the thing stands still; night vision starts on)
         // (ONE TAKE: no time-lapse — it would play the take faster than the length rule allows: footage-mode.ts)
         // (a house's time-lapse is the WRITER's — the outline's `lapse`, when the idea's own words asked for one)

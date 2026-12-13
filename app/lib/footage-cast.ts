@@ -178,3 +178,28 @@ export const castRecord = (raw: unknown): { cast?: { id: string; name: string } 
   const c = cleanFootageCast(raw);
   return c ? { cast: { id: c.id, name: c.name } } : {};
 };
+
+/* THE CAST MUST CARRY (2026-12-13, the owner on the bedroom "CAM 4" clip: "Cast needs to carry"). Whoever is picked
+ * reaches the pixels by one of two ways only: their PORTRAIT rides as a reference, or — where a reference cannot go (a
+ * child is never drawn from a photo; a take that must end on a frame takes no picture) — their OWN WORDS, the stock look
+ * word for word. The last step before any still is drawn or any take rolled asks which; neither is a job that fails
+ * loudly (and refunds), never a stranger drawn under their name. */
+/** the cast's own look, word for word, as it must appear when no portrait can ride */
+export const castWords = (c: FootageCast): string => c.look.replace(/\s+/g, " ").trim().replace(/\.$/, "");
+/** a STOCK actor's own portrait (public/avatars) — the only faces the likeness look ever compares (never a member's) */
+export const stockPortrait = (c: FootageCast | null | undefined): string | null => (c && !c.child && /^\/avatars\//.test(c.pic) ? c.pic.replace(/\?.*$/, "") : null);
+/** THE LIKENESS CUT (the owner's 12-05 pick, Facenet512): at or under it is them; strangers measured 0.63–1.08 */
+export const LIKENESS_CUT = 0.59;
+/** the guard: throws when `c` is cast but rides in neither `refs` (its portrait) nor `prompt` (its own words) — `drawnWith`:
+ *  the picture a take starts from was drawn with the portrait, so it rides in that picture */
+export function castCarried(c: FootageCast | null | undefined, o: { prompt: string; refs: ReadonlyArray<string>; where: string; drawnWith?: boolean }): void {
+  if (!c) return;
+  const pic = castPictured(c)?.pic.replace(/\?.*$/, "");
+  if (pic && o.refs.some((r) => String(r).split("?")[0].endsWith(pic))) return;
+  if (o.drawnWith) return;
+  const words = castWords(c);
+  if (words && o.prompt.replace(/\s+/g, " ").includes(words)) return;
+  throw new Error(`${o.where}: ${c.name} (${c.id}) is cast but in neither the picture's references nor its words — refused, never drawn as somebody else`);
+}
+/** what a still with somebody cast in it was looked at for, and what came of it — the piece's admin record */
+export type CastCheck = { what: string; distance?: number | null; again?: number | null; pasted?: boolean; why?: string; kept: "first" | "again" };

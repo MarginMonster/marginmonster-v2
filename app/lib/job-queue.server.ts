@@ -1534,7 +1534,7 @@ async function runJob(
             shopId,
             outline: (await import("./footage-film")).cleanFootageOutline(ck("takeOutline")) || undefined,
             idea: ck("takeOwn"),
-            from: ck("takeFrom") || ck("takeIdea"),
+            from: ck("takeFrom") || (ck("takeOwn") ? undefined : ck("takeIdea")),
             camera: ck("takeCamera"),
             aspect: ck("takeAspect"),
             moments: typeof payload.takeMoments === "number" ? payload.takeMoments : undefined,

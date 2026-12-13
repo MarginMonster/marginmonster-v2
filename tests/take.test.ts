@@ -538,13 +538,14 @@ test("A CARD IS A STARTER, decided on the server: its words left as they were �
   const back = footageJob({ scare: "smile", own: ZZ, camera: "phone" }, shown);
   assert.ok(back.ok && back.payload.takeIdea === "smile" && !("takeOwn" in back.payload));
   const noLang = footageJob({ scare: "smile", own: ZZ, camera: "phone" });
-  assert.ok(noLang.ok && noLang.payload.takeFrom === "smile", "without that language, the same words are a change");
+  assert.ok(noLang.ok && noLang.payload.takeOwn === ZZ && !("takeFrom" in noLang.payload), "without that language, the same words are a change — their own, with no card key");
 
-  // CHANGED — the member's own take, written FROM the card: their words, and the card they started from
+  // CHANGED — the member's own take: their words, and NO card key (2026-12-13 — the bedroom clip was filmed as the page's
+  //  first card under words of their own)
   const mine = footageJob({ scare: "smile", own: ZORBLAT, camera: "camcorder", aspect: "9:16" });
   assert.ok(mine.ok);
   assert.equal(mine.ok && mine.payload.takeOwn, ZORBLAT);
-  assert.equal(mine.ok && mine.payload.takeFrom, "smile");
+  assert.equal(mine.ok && mine.payload.takeFrom, undefined);
   assert.ok(mine.ok && !("takeIdea" in mine.payload) && mine.payload.takeCamera === "camcorder" && mine.payload.takeAspect === "9:16");
   // (named for their words; the Archive's tile shows the card it started from while it is made)
   assert.ok(mine.ok && mine.name.endsWith("…") && mine.name.length <= 45 && mine.payload.productTitle === `Found Footage — ${mine.name}` && mine.payload.productImageUrl === smile.img);
@@ -553,7 +554,7 @@ test("A CARD IS A STARTER, decided on the server: its words left as they were �
   assert.deepEqual(footageJob({ scare: "smile", own: ZORBLAT, camera: "house" }), { ok: false, error: "That camera can't film that one — pick another." });
   // quotation marks are made safe, as a take of their own words always had them
   const quoted = footageJob({ scare: "bed", own: 'Under the TEST bed: a "mime" is lying there, staring back.', camera: "phone" });
-  assert.ok(quoted.ok && quoted.payload.takeOwn === "Under the TEST bed: a 'mime' is lying there, staring back." && quoted.payload.takeFrom === "bed");
+  assert.ok(quoted.ok && quoted.payload.takeOwn === "Under the TEST bed: a 'mime' is lying there, staring back." && !("takeFrom" in quoted.payload));
 
   // NO CARD — their own words alone, any camera, as before
   const free = footageJob({ scare: "own", own: ZORBLAT, camera: "bare" });
@@ -566,7 +567,7 @@ test("A CARD IS A STARTER, decided on the server: its words left as they were �
   // A HOUSE CARD'S words changed: the room picked, else the card's; its time-lapse as the card has it, unless set
   const TALL = "A very tall TEST mime walks into the room and stands over the sleeping cat — for hours. Then it backs out the door.";
   const hb = footageJob({ scare: "overbed", own: TALL, camera: "house" });
-  assert.ok(hb.ok && hb.payload.takeFrom === "overbed" && hb.payload.takeOwn === TALL && hb.payload.takeRoom === "bedroom" && hb.payload.takeLapse === true && hb.payload.takeIr === true && !("takeIdea" in hb.payload));
+  assert.ok(hb.ok && !("takeFrom" in hb.payload) && hb.payload.takeOwn === TALL && hb.payload.takeRoom === "bedroom" && hb.payload.takeLapse === true && hb.payload.takeIr === true && !("takeIdea" in hb.payload));
   const hk = footageJob({ scare: "overbed", own: TALL, camera: "house", room: "kitchen", lapse: "0" });
   assert.ok(hk.ok && hk.payload.takeRoom === "kitchen" && hk.payload.takeLapse === false);
   // …while the card left as it was keeps its own room, whatever room is sent
@@ -738,7 +739,7 @@ test("parseTake on a DRAMA answer: the lines with their seconds, the bounds — 
 
 test("THE MAKING of a take written from a card: the card goes to its writer — the drama's to the drama writer — and a writer that fails falls back to that card, as it is", () => {
   const srv = read("app", "lib", "take.server.ts");
-  assert.ok(srv.includes("const card = ready ? undefined : takeIdea(opts.from || (cast ? opts.ideaKey : undefined));"));
+  assert.ok(srv.includes("const card = ready ? undefined : takeIdea(opts.from || (cast && !typed ? opts.ideaKey : undefined));"));
   assert.ok(srv.includes("const from = card && (card.cams || HAND_CAMS).includes(camera) ? card : undefined;"), "only a card this camera can film");
   assert.ok(srv.includes('const drama = from?.genre === "drama";'));
   assert.ok(srv.includes('const said = await anthropicText(drama && from ? dramaWriterBrief(opts.idea || "", from, castPick(from, seed)) : takeWriterBrief(opts.idea || (cast && from ? from.premise : ""), camera, from, cast), {'));
