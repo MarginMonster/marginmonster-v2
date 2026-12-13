@@ -55,7 +55,7 @@ import { FS_CSS, FootageStage, stageLookOf } from "../components/film/FootageSta
 import type { Spin } from "../lib/presenter-kits";
 import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, camDateOf, camTimeOf, cameraLookOf, chosenClocks, straightClocks, handToneOf, printsDate, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, houseScare } from "../lib/house-cam";
-import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace } from "../lib/horror-pov";
+import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace, povPlaceOf, POV_OWN } from "../lib/horror-pov";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
@@ -766,6 +766,8 @@ export default function FoundFootage() {
     setReel(reelOf(r.outline));
     // (THE IDEA NAMED A TIME: the writer lit it that way — its chip says so now)
     if (FOOTAGE_ONE_TAKE && r.outline.tod) setTod(r.outline.tod);
+    // (THE PLACE IT WROTE: a POV's chip is the place the writer walked — or none, when it is the idea's own)
+    if (r.outline.camera === "pov" && r.outline.place) setPovAt(povPlaceOf(r.outline.place));
     setReelFrom(sentIdea.current);
     setCount(r.outline.moments.length);
     setArmAgain(false);
@@ -941,7 +943,7 @@ export default function FoundFootage() {
   const askedEta = footageFilmEta({ camera: pick.camera, moments: asked });
   const roomName = (key?: string) => t(HOUSE_ROOMS.find((r) => r.key === key)?.name || "Living room");
   // the settings card: the one that shows most (the house's time of day, else the shape), and under it the rest
-  const placeName = t(povPlace(povAt)?.name || POV_PLACES[0].name);
+  const placeName = povAt === POV_OWN ? t("Your idea's place") : t(povPlace(povAt)?.name || POV_PLACES[0].name);
   const setName = pov ? placeName : house ? t(TOD_NAMES[tod]) : phone ? (held ? t("In your hand") : t("Just the screen")) : !shapeChoosable(pick.camera) && prints ? t("On the camera") : aspect === "9:16" ? t("Tall") : t("Wide");
   const setSum = pov ? `${t("How scary")} ${scary}/${POV_SCARY_MAX} · ${t(POV_SCARY_NAMES[scary - 1])}` : house ? [t("{s} s", { s: lenSecs }), roomPick ? roomName(roomKey) : ""].filter(Boolean).join(" · ") : held ? t(TONE_NAMES[tone]) : prints ? (shapeChoosable(pick.camera) ? `${aspect} · ${stampSum}` : stampSum) : aspect;
 
@@ -1494,6 +1496,8 @@ const FF_LANDER_CSS = `
 .ff-recbar i{width:12px;height:12px;border-radius:50%;background:#E8231A;box-shadow:0 0 0 3px rgba(232,35,26,.3)}
 .ff-recbar small{font:600 12px/1 Inter,system-ui,sans-serif;opacity:.7}
 @media(min-width:900px){.ff-recbar{display:none}}
+/* (THE CAT BESIDE IT, 2026-12-13: on a phone Helpurr sits at bottom:97px, right:16px, 56px wide — the bar ends 12px short of him; above 760px he sits lower, clear of it) */
+@media(max-width:760px){.ff-recbar{right:84px}}
 .is-lander>.fs,.is-lander>.ff-who{order:0}.is-lander>.ff-night{order:1}.is-lander>.ff-what{order:2}.is-lander>.ff-reel{order:3}.is-lander>.ff-go-card{order:4}.is-lander>.ff-sets-row{order:5}.is-lander>.ff-steps{order:6}
 .ff-steps.is-folded{display:none}
 .is-lander>.ff-who{margin:-4px 0 12px}

@@ -250,7 +250,7 @@ test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in 
   // was black behind the phone for seconds) — and the light it throws, from the same half-size picture
   assert.ok(d.filter.includes(`[wide]scale=918:1632,crop=540:960,boxblur=7:2,eq=${HELD_BEHIND},split[bgh][lsrc]`));
   assert.ok(!/brightness=-0\.1[0-9]/.test(HELD_BEHIND), "the place behind is no longer pushed toward black");
-  assert.ok(d.filter.includes("[bgh]scale=1080:1920:flags=bilinear[bg]"));
+  assert.ok(d.filter.includes("[bgh]scale=1080:1920:flags=bilinear,split[bg][bgw]"));
   // the hand LIT BY THE FOOTAGE every frame: the place shrunk to 9 x 16, spread again, multiplied onto the hand
   assert.ok(d.filter.includes(`[lsrc]scale=9:16:flags=area,scale=1124:1996:flags=bilinear,lutrgb=r='clip(${HELD_LIGHT.floor}+val*${HELD_LIGHT.gain},0,255)'`));
   assert.ok(d.filter.includes("[lit][hrgb]blend=all_mode=multiply[hl]") && d.filter.includes("[hl][hal]alphamerge[hand]"));
@@ -266,9 +266,9 @@ test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in 
   // one layer (a little larger than the frame, so its roll never shows the arm's cut end), rolled, drifting on three
   // frequencies an axis, grain over all of it
   assert.equal(HELD_ZOOM, 1.04);
-  assert.ok(d.filter.includes(`[scr][hand]overlay=x=-22:y=-38:format=auto,rotate=a='${HELD_ROLL.toFixed(5)}*(0.7*sin(2*PI*t/4.3+0.4)+0.3*sin(2*PI*t/1.9+1.3))':c=none:ow=iw:oh=ih,tmix=frames=2:weights='1 1'[lay]`), "and the faint smear of a hand that never stops");
+  assert.ok(d.filter.includes(`[scr][hand]overlay=x=-22:y=-38:format=auto,rotate=a='${HELD_ROLL.toFixed(5)}*(0.7*sin(2*PI*t/4.3+0.4)+0.3*sin(2*PI*t/1.9+1.3))':c=none:ow=iw:oh=ih,tmix=frames=2:weights='1 1',split[lay][lay2]`), "and the faint smear of a hand that never stops");
   assert.ok(HELD_ROLL > 0 && HELD_ROLL < (1.2 * Math.PI) / 180, "a degree of roll at most");
-  assert.ok(d.filter.endsWith(`[bg][lay]overlay=x='8+8*(0.62*sin(2*PI*t/3.1)+0.28*sin(2*PI*t/1.37+0.7)+0.1*sin(2*PI*t/0.53+2.1))':y='7+7*(0.6*sin(2*PI*t/2.3+1)+0.3*sin(2*PI*t/1.13+2.4)+0.1*sin(2*PI*t/0.61+0.3))':format=auto,noise=alls=${HELD_GRAIN}:allf=t,format=yuv420p[v]`));
+  assert.ok(d.filter.endsWith(`[comp][wrap]overlay=x='8+8*(0.62*sin(2*PI*t/3.1)+0.28*sin(2*PI*t/1.37+0.7)+0.1*sin(2*PI*t/0.53+2.1))':y='7+7*(0.6*sin(2*PI*t/2.3+1)+0.3*sin(2*PI*t/1.13+2.4)+0.1*sin(2*PI*t/0.61+0.3))':format=auto,noise=alls=${HELD_GRAIN}:allf=t,format=yuv420p[v]`));
   // (the drift never goes back past the left or top edge: both offsets are a + a·(weights summing to 1) ≥ 0)
   // the screen itself is the same one: fourteen marks, ten words
   assert.equal(count(d.chrome!, "overlay=x="), 14);

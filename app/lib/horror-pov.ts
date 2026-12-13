@@ -43,6 +43,20 @@ export const POV_REAL = "Anything frightening is a PERSON who is wrong — stand
 
 export type HorrorPov = { place: string; scary: number };
 
+/** THE IDEA'S OWN PLACE (2026-12-13): the writer put the walk somewhere none of the chips is — no chip is lit, and every
+ *  writer is told the place is the one the idea's words name. */
+export const POV_OWN = "own";
+/** Which chip a written place is (its words, the writer's), else POV_OWN. The narrower places are asked first: a
+ *  house's basement is the basement. */
+const PLACE_WORDS: ReadonlyArray<[string, RegExp]> = [
+  ["basement", /\b(?:basement|cellar)\b/i],
+  ["garage", /\b(?:parking|car park|multi-?storey|garage)\b/i],
+  ["hospital", /\b(?:hospital|ward|asylum|sanatorium|clinic)\b/i],
+  ["school", /\b(?:school|classroom|lockers?)\b/i],
+  ["woods", /\b(?:woods?|forest|trees|trail)\b/i],
+  ["house", /\b(?:house|home|hallway|landing|staircase|bedroom|living room|kitchen)\b/i],
+];
+export const povPlaceOf = (words: unknown): string => PLACE_WORDS.find(([, re]) => re.test(String(words ?? "")))?.[0] ?? POV_OWN;
 export const povPlace = (key: unknown): PovPlace | undefined => POV_PLACES.find((p) => p.key === String(key ?? "").trim().toLowerCase());
 /** The meter, held to 1–5 (anything unreadable is the middle). */
 export const povScary = (v: unknown): number => {
@@ -52,16 +66,17 @@ export const povScary = (v: unknown): number => {
 /** A POV's choices as a page or a record sent them, checked — a place the app has, the meter in range — or undefined. */
 export function cleanPov(raw: unknown): HorrorPov | undefined {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+  if (String(o?.place ?? "").trim().toLowerCase() === POV_OWN) return { place: POV_OWN, scary: povScary(o?.scary) };
   const place = povPlace(o?.place);
   return place ? { place: place.key, scary: povScary(o?.scary) } : undefined;
 }
 
 /** WHAT EVERY WRITER OF A POV FILM IS TOLD: whose eyes these are, the place, the meter, the realism rule. */
 export function povLines(p: HorrorPov): string[] {
-  const place = povPlace(p.place) || POV_PLACES[0];
+  const own = p.place === POV_OWN, place = povPlace(p.place) || POV_PLACES[0];
   return [
     "IT IS A POINT OF VIEW: the picture is exactly what the one walking sees, through their own eyes — it is not a phone or a camera recording: no screen, nothing written. They are never seen; the view moves with every step and every turn of the head.",
-    `THE PLACE (the member picked it — every moment is in it): ${place.words}.`,
+    own ? "THE PLACE: the one THE IDEA's own words name — every moment is in it." : `THE PLACE (the member picked it — every moment is in it): ${place.words}.`,
     SCARY_RULES[povScary(p.scary) - 1],
     POV_REAL,
   ];

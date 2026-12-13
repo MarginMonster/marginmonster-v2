@@ -897,6 +897,10 @@ export const withDirected = (d: FootageDirection, more: FootageDirection): Foota
 
 /* ---- THE PICTURES (a camera somebody holds or wears; a house camera's are the kept house's) ---- */
 
+/** THE POV'S LIGHT IN AN UPRIGHT PICTURE (2026-12-13 — the live POV: over half the 9:16 frame black above and below a
+ *  wide flat oval of light in its middle): a tall, rounded pool that uses the tall frame. */
+export const POV_TALL_LIGHT = "Where a flashlight lights it, its light fills this TALL picture: a tall, rounded pool reaching from the floor just ahead up the walls to the far end, so most of the frame is dimly lit and only its corners and edges fall into black — never a wide, flat oval in the middle with black bands above and below.";
+
 /** How a film's pictures look: a horror is caught at night on a bad camera (the creature recipe's own first part);
  *  anything else is caught in whatever light there was — a body camera's in its own. */
 const caughtBy = (o: Pick<FootageOutline, "kind" | "camera">): string => (o.kind === "scare" ? TAKE_CAUGHT : o.camera === "bodycam" ? DRAMA_CAUGHT : PLAIN_CAUGHT);
@@ -922,7 +926,9 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   const castWhich = cast.on && m.seen ? (cast.only && !refs ? "the reference image" : refs === 2 ? "the second reference image" : "") : null;
   const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich)}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
   const end = `${held}${m.seen ? farPicture(still) : ""}${childSafe(still, place, thing)} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`;
-  if (!refs) return `${shapeOf(o.aspect)} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""} ${end}`;
+  // (the POV's upright light, 2026-12-13: the film's FIRST picture sets every later one's light)
+  const tall = o.camera === "pov" && o.aspect === "9:16" ? ` ${POV_TALL_LIGHT}` : "";
+  if (!refs) return `${shapeOf(o.aspect)} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""}${tall} ${end}`;
   // ("the SAME she as in …" is no sentence: a pronoun is "one"; "the figure" is the SAME figure)
   const named = words(m.who, 40).replace(/^(the|a|an)\s+/i, "");
   const who = !named || /^(she|he|it|they|her|him|them)$/i.test(named) ? "one" : named;

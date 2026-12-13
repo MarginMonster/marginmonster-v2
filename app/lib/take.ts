@@ -350,7 +350,7 @@ const HELD: Record<CameraLook, string> = {
   // (a VHS tape is a camcorder's: the tape's own look is put on afterwards, camera-dress.ts)
   vhs: "Shot on an old VHS camcorder at night, held in one hand, its little lamp on",
   // (a POV is nobody's camera: the picture is the eyes of the one walking)
-  pov: "Seen through the eyes of the one walking, at night, a small flashlight in their hand lighting the way",
+  pov: "Seen through the eyes of the one walking, at night, a small flashlight in their hand lighting the way: in this tall picture its light is a tall, rounded pool from the floor ahead to the far end — only the corners fall into black",
   bare: "Handheld, at night, one small light on",
   // (a house camera is nobody's: it is screwed to the wall, and the take's way in is the room itself)
   house: "Recorded at night by a fixed security camera mounted high in the corner of the room, in infrared; the camera never moves, pans, tilts or zooms",

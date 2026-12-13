@@ -108,7 +108,9 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   const hand = look === "phone" && opts.view === "hand";
   const square = look === "camcorder" && opts.shape === "square";
   const digital = look === "camcorder" && opts.camLook === "digital";
-  const shape = look === "phone" ? (side ? "wide" : "tall") : square ? "square" : "wide";
+  // (THE BOX TAKES THE SHAPE, 2026-12-13: an upright film — the phone upright, the POV — is a TALL box, a wide one a
+  //  wide box, and it grows between them)
+  const shape = look === "phone" ? (side ? "wide" : "tall") : look === "pov" ? "tall" : square ? "square" : "wide";
   const cams = look === "house" && opts.cams && opts.cams.length ? opts.cams : null;
   // the house's feeds: the camera on screen steps along the strip every few seconds (reduced motion: the first stays)
   const live = cams ? Math.floor(s / 3) % cams.length : 0;
@@ -226,8 +228,8 @@ export const FS_CSS = `
 @keyframes fs-jump{0%{top:64%}25%{top:22%;height:26px}50%{top:48%;height:14px}75%{top:80%;height:6px}100%{top:64%;height:10px}}
 .fs-timer{background:#ff3b30;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;opacity:.8}
 .fs-timer:not(.is-on){background:rgba(0,0,0,.45);color:#fff}
-.fs-phone-stop{position:absolute;right:14px;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-sizing:border-box}
-.fs-phone-stop::after{content:"";position:absolute;inset:6px;border-radius:3px;background:#ff3b30}
+.fs-phone-stop{position:absolute;right:14px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-sizing:border-box}
+.fs-phone-stop::after{content:"";position:absolute;inset:5px;border-radius:2px;background:#ff3b30}
 .fs-torch{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 46% 40% at 50% 66%,rgba(255,240,200,.16),transparent 70%)}
 .fs-torch.is-flick{animation:fs-flick .8s steps(1) 1 both}
 @keyframes fs-flick{0%{opacity:1}12%{opacity:.15}24%{opacity:1}40%{opacity:.4}52%{opacity:1}}
@@ -264,6 +266,12 @@ export const FS_CSS = `
 .fs-screen{--fs-h:clamp(176px,24vh,300px)}
 .fs-pov .fs-screen{--fs-h:clamp(136px,17vh,300px)}
 @media (min-width:768px){.fs-screen,.fs-pov .fs-screen{--fs-h:360px}}
+/* THE TALL BOX: an upright film's stage is tall, its frame 9:16 inside it, the figure smaller on the same floor */
+.fs-screen{transition:height .25s ease}
+.fs-shape-tall .fs-screen{--fs-h:clamp(300px,52vh,440px);height:var(--fs-h)}
+@media (min-width:768px){.fs-shape-tall .fs-screen{--fs-h:460px;height:460px}}
+.fs-shape-tall .fs-who{height:62%}
+@media (prefers-reduced-motion:reduce){.fs-screen{transition:none}}
 .fs-scene{position:absolute;inset:0}
 .fs-shape-square .fs-hud,.fs-shape-square.fs-camcorder .fs-hud{font-size:10.5px}
 .fs-shape-square .fs-hud .tl{left:30px}.fs-shape-square .fs-hud .bl{bottom:24px;left:12px}.fs-shape-square .fs-hud .br{bottom:22px;right:12px}
@@ -298,11 +306,11 @@ export const FS_CSS = `
 .fs-zoom b{position:static;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff}
 .fs-zoom b.on{background:rgba(0,0,0,.5);color:#FFD60A}
 .fs.is-droid .fs-zoom b{background:rgba(30,30,32,.45)}.fs.is-droid .fs-zoom b.on{background:rgba(80,80,86,.85);color:#fff}
-.fs-shape-tall .fs-phone-stop{top:auto;bottom:16px;right:50%;margin:0 -15px 0 0}
+.fs-shape-tall .fs-phone-stop{top:auto;bottom:6px;right:50%;margin:0 -11px 0 0}
 .fs-shape-wide .fs-phone-stop{right:12px}
 .fs-shape-wide .fs-zoom{left:auto;right:52px;bottom:50%;transform:translateY(50%);flex-direction:column}
 .fs.is-droid .fs-phone-stop{border-color:#fff;background:#ea4335}
-.fs.is-droid .fs-phone-stop::after{inset:9px;background:#fff;border-radius:2px}
+.fs.is-droid .fs-phone-stop::after{inset:6px;background:#fff;border-radius:2px}
 .fs-focus{position:absolute;left:50%;top:40%;width:44px;height:44px;margin:-22px 0 0 -22px;border:1.5px solid #FFD60A;opacity:0;animation:fs-focus 1.6s ease-out 1 both}
 @keyframes fs-focus{0%{opacity:0;transform:scale(1.35)}15%{opacity:1;transform:scale(1)}70%{opacity:.9}100%{opacity:0}}
 /* THE HAND: the place soft behind, the hand over the frame — the frame sits in its screen */
