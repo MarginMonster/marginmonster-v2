@@ -714,3 +714,12 @@ export function worldFor<T extends { key: string; brief: string; sceneHint: stri
   delete out.ownWorld;
   return out;
 }
+
+/** AN IDEA WITH ITS PLACE (2026-12-13 — the room's location picker): the picked backdrop's own words, told to the
+ *  writer as the idea's last sentence. No place: the idea as it is. No idea: the place is the whole of it. */
+export function placedIdea(idea: string, where: string): string {
+  const i = String(idea ?? "").trim(), w = String(where ?? "").trim();
+  if (!w) return i;
+  if (!i) return `It all happens in one place: ${w}.`;
+  return `${i}${/[.!?…]$/.test(i) ? "" : "."} It all happens here: ${w}.`;
+}

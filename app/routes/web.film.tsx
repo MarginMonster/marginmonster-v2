@@ -152,7 +152,7 @@ import { THEATER_SHELL_CSS } from "../lib/theater-shell";
 // (2026-11-25) THE GENRES ARE MOVIE CATEGORIES — each genre's own places for a scene (the page kept three lists
 // of its own; there are eleven genres now, and the table is film-genres.ts) — and its starter ideas, dealt
 // under the idea box so the writer is never handed nothing (the film kit's StarterNudges)
-import { backdropsOf, dealStarters, notesOf } from "../lib/film-genres";
+import { backdropsOf, dealStarters, notesOf, placedIdea } from "../lib/film-genres";
 import { StarterNudges } from "../components/film/StarterNudges";
 import { FILM_KIT_CSS } from "../components/film/film-kit-style";
 // (2026-11-25) THE SCENE BOARD: an acted film's script as a storyboard you direct (the owner, of the editor it
@@ -722,7 +722,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   // (an idea is the member's whole story — it was cut at 300 characters, and a tester's came to the writer
   //  ending "…built around the roots of a big tr": IDEA_MAX, premise-rules.ts)
-  const topic = ((form.get("filmTopic") as string) || "").trim().slice(0, IDEA_MAX);
+  // (2026-12-13, the owner: "Need a location selecter") THE PLACE PICKED IN THE ROOM — one of the genre's own backdrops, by key —
+  // is told to the writer with the idea, in the backdrop's own words. An unknown key is nothing.
+  const topicSaid = ((form.get("filmTopic") as string) || "").trim().slice(0, IDEA_MAX);
+  const placeSaid = backdropsOf(tmpl.key).find((b) => b.key === ((form.get("filmPlace") as string) || "").trim())?.where || "";
+  const topic = placedIdea(topicSaid, placeSaid).slice(0, IDEA_MAX);
   // NARRATED: a storyteller's voice over pictures instead of the cast acting it (story formats only).
   // (…and an ANIME style is ALWAYS told, whatever the request says — the guard above refuses an acted script or film for
   //  one; every other intent that takes a template — the scenes, a re-roll, a recast, the render — is told here, so a
@@ -2974,6 +2978,8 @@ export default function FilmStudio() {
   const narratorName = CHARACTER_VOICES.find((v) => v.id === narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || d.myVoices.find((v) => v.voiceId === narratorId)?.label || "";
   // CAPTIONS ("" = the usual for the way it is told: big words on a narrated story, none on an acted film)
   const [capPick, setCapPick] = useState<CaptionStyle | "">("");
+  // WHERE IT HAPPENS, picked in the room: a backdrop's key of this genre, "" = the writer decides
+  const [filmPlace, setFilmPlace] = useState("");
   const captions: CaptionStyle = capPick || (narrated ? "bold" : "off");
   // NEXT EPISODE (film-series.ts): the film this one continues — its series' title and this episode's
   // number, shown above the idea box; only `from` (the earlier film's id) is sent, the server reads the
@@ -5655,9 +5661,19 @@ export default function FilmStudio() {
     const at = all.findIndex((v) => v.id === roomVoiceDef);
     return at > 0 ? [all[at], ...all.slice(0, at), ...all.slice(at + 1)] : all;
   })() : [];
+  const roomPlaces = hallV2On && room ? backdropsOf(room.key) : [];
   const roomExtras = hallV2On ? (<>
+    <div className="fh-sec hv-sec-extras hv-sec-where">
+      <div className="fh-lab"><i>06</i><span id="fh-h-where">{t("Where")}</span></div>
+      <div className="hv-where" role="group" aria-labelledby="fh-h-where">
+        <button type="button" className={`hv-place${filmPlace ? "" : " on"}`} aria-pressed={!filmPlace} onClick={() => setFilmPlace("")}>{t("Anywhere")}</button>
+        {roomPlaces.map((b) => (
+          <button type="button" key={b.key} className={`hv-place${filmPlace === b.key ? " on" : ""}`} aria-pressed={filmPlace === b.key} onClick={() => setFilmPlace(b.key)}>{t(b.label)}</button>
+        ))}
+      </div>
+    </div>
     <div className="fh-sec hv-sec-extras">
-      <div className="fh-lab"><i>06</i><span id="fh-h-caps">{t("Captions")}</span></div>
+      <div className="fh-lab"><i>07</i><span id="fh-h-caps">{t("Captions")}</span></div>
       <div className="hv-caps" role="group" aria-labelledby="fh-h-caps">
         {CAPTION_STYLES.map((c) => (
           <button type="button" key={c.key} className={`hv-cap${captions === c.key ? " on" : ""}`} aria-pressed={captions === c.key} title={t(c.blurb)} onClick={() => setCapPick(c.key)}>
@@ -5673,7 +5689,7 @@ export default function FilmStudio() {
     </div>
     {roomPick !== "acted" && (
       <div className="fh-sec hv-sec-extras">
-        <div className="fh-lab"><i>07</i><span id="fh-h-voice">{t("Narrator")}</span></div>
+        <div className="fh-lab"><i>08</i><span id="fh-h-voice">{t("Narrator")}</span></div>
         <div className="hv-voices" key={roomVoiceDef} role="group" aria-labelledby="fh-h-voice">
           {roomVoices.map((v) => (
             <div className={`hv-vo${narratorId === v.id ? " on" : ""}`} key={v.id}>
@@ -6337,7 +6353,7 @@ export default function FilmStudio() {
               {tmpl?.lipSyncSinger && singVoice && artistVoiceId && <input type="hidden" name="filmSingVoice" value="1" />}
               {tmpl?.lipSyncSinger && singVoice && artistVoiceId && <input type="hidden" name="filmArtistVoiceId" value={artistVoiceId} />}
               {tmpl?.lipSyncSinger && singingNow.length > 0 && <input type="hidden" name="filmFeature" value={featureAllJson} />}
-              <input type="hidden" name="filmTopic" value={topic} />
+              <input type="hidden" name="filmTopic" value={topic} /><input type="hidden" name="filmPlace" value={filmPlace} />
               <input type="hidden" name="filmScenes" value={String(scenes)} />
               {(seeds?.treatment || treatment) && <input type="hidden" name="approvedTreatment" value={JSON.stringify(seeds?.treatment || treatment)} />}
               {seeds && <input type="hidden" name="approvedSceneImgs" value={JSON.stringify(seeds.imgs)} />}
@@ -7154,7 +7170,7 @@ export default function FilmStudio() {
           {tmpl?.lipSyncSinger && <input type="hidden" name="filmGenre" value={filmGenre} />}
           {tmpl?.lipSyncSinger && songSource === "upload" && filmSongUrl && <input type="hidden" name="filmSongUrl" value={filmSongUrl} />}
           {tmpl?.lipSyncSinger && filmProps.length > 0 && <input type="hidden" name="filmProps" value={JSON.stringify(filmProps)} />}
-          <input type="hidden" name="filmTopic" value={topic} />
+          <input type="hidden" name="filmTopic" value={topic} /><input type="hidden" name="filmPlace" value={filmPlace} />
           <input type="hidden" name="filmScenes" value={String(scenes)} />
           {tmpl?.needsProduct && <input type="hidden" name="filmProductTitle" value={prodTitle} />}
           {tmpl?.needsProduct && <input type="hidden" name="filmProductImageUrl" value={prodImage} />}
