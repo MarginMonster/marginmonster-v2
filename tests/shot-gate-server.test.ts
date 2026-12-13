@@ -533,7 +533,9 @@ test("reads are bounded: one that hangs is cut off; three failed in a row stop t
   const started = Date.now();
   const t1 = takeIn(r.dir, 5, "chain", c.a, c.b, { silent: true });
   const o1 = await gate.take(t1.take);
-  assert.ok(Date.now() - started < 8_000, "cut off, not waited for");
+  // (the hung read would take 90 s: anything well under that is "cut off". 8 s tripped twice on 2026-12-13 with the
+  //  machine busy — the take's own frame work ran 9.4 s — and held a deploy back each time)
+  assert.ok(Date.now() - started < 45_000, "cut off, not waited for");
   assert.deepEqual([o1.kept, o1.flagged, t1.made.length], ["first", false, 0], "an unread take spends nothing");
   assert.ok(r.looks[5]!.gateTake.includes("a question could not be read (?)"), r.looks[5]!.gateTake);
   // (eight in flight; as the first two fail, two more may start — the third failure trips it, and nothing waiting starts again)
@@ -614,7 +616,9 @@ test("a still whose reads fail draws no repair and asks no BOTH; the engine's wh
   await gb.still({ i: 0, kind: "place", seed: fx("seed01.jpg"), master: fx("seed01.jpg"), names: PAIR });
   const s2 = await gb.still({ i: 1, kind: "fresh", seed: fx("seed02.jpg"), master: fx("seed01.jpg"), names: PAIR, lastFrame: fx("shot01-last.jpg"),
     alts: { placeLeft: "", returnPicAt: "", shownAt: fx("seed02.jpg"), master: fx("seed01.jpg") }, prevFrames: { first: fx("shot01-first.jpg"), last: fx("shot01-last.jpg") } });
-  assert.ok(Date.now() - started < 8_000, "cut off, not waited for");
+  // (the hung read would take 90 s: anything well under that is "cut off". 8 s tripped twice on 2026-12-13 with the
+  //  machine busy — the take's own frame work ran 9.4 s — and held a deploy back each time)
+  assert.ok(Date.now() - started < 45_000, "cut off, not waited for");
   assert.deepEqual([s2.seed, s2.flagged], [fx("seed02.jpg"), true]);
   assert.ok(b.logs.some((l) => l.includes("GATE — the place's own picture") && l.includes("the figure ?")), b.logs.join("\n"));
   assert.ok(b.looks[1]!.gateStill.includes("lastClipFrame fails BOTH ?; master fails REWIND;"), b.looks[1]!.gateStill);
