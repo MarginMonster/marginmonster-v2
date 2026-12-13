@@ -83,8 +83,9 @@ const glimpse = take(["the family keeps clapping; behind them his head and one s
 test("a figure ARRIVES AND LEAVES BY MOVING, on a clock; nobody notices unless the idea says who", () => {
   const p = carriedPrompt(glimpse, "camcorder", TAKE_REF.replicate, { asIs: "The kids round the cake, candles out.", seen: true });
   assert.ok(p.includes(NOBODY_NOTICES));
-  assert.match(p, /At first he is NOT in the picture: the doorway or edge he comes from is plainly EMPTY\./);
-  assert.match(p, /At about 2 seconds he comes in BY MOVING — leans out from behind the door frame or edge, or steps out of the dark, a quick real body movement — and by about 3\.5 seconds pulls back the same way and is gone; then the doorway is plainly empty to the end\./);
+  assert.match(p, /At first, until about 2 seconds, he is NOT in the picture: the doorway or edge he comes from is plainly EMPTY\./);
+  assert.match(p, /At about 2 seconds ONLY HIS HEAD AND ONE SHOULDER lean out past the edge of the door frame or whatever hides them, at the height his own head would be — the rest of him stays behind the wall, never seen, never a step into the doorway — and by about 3\.5 seconds he pulls back the same way and is gone; the doorway is plainly empty again to the end\./);
+  assert.match(p, /His mouth stays closed, his face still and neutral\./);
   assert.ok(p.includes(`He ${ARRIVES_MOVING}`));
   assert.ok(p.includes(NOTHING_APPEARS));
   assert.match(p, /looks exactly as in <<<image_1>>> \(who, never the place\)/);
@@ -127,4 +128,40 @@ test("a held take always keeps its rules: long words give way, never the end of 
   assert.ok(p.length <= TAKE_PROMPT_MAX);
   assert.match(p, /No voice at all\. No music\.$/);
   assert.ok(p.includes(NOBODY_NOTICES) && p.includes(ARRIVES_MOVING));
+});
+
+test("A GLIMPSE is only a head past the edge, its face closed unless the idea says, the doorway empty until it comes — and it is the whole of the take (the Howl proofs: whole body in the doorway, snarling, four seconds)", async () => {
+  const { isGlimpse } = await import("../app/lib/take.ts");
+  assert.ok(isGlimpse(glimpse) && !isGlimpse({ beats: ["she stands at the end of the hall", "she does not move", "the light dims"] }));
+  const p = carriedPrompt(take(glimpse.beats, 5), "camcorder", TAKE_REF.replicate, { asIs: "The kids round the cake, candles out.", seen: true });
+  assert.match(p, /At first, until about 2 seconds, he is NOT in the picture: the doorway or edge he comes from is plainly EMPTY\./);
+  assert.match(p, /At about 2 seconds ONLY HIS HEAD AND ONE SHOULDER .* by about 3\.5 seconds he pulls back/);
+  assert.match(p, /WHAT HAPPENS, in this same frame: everyone carries on exactly as they were, doing what they do in the first frame\. ONE THING HAPPENS in these 5 seconds, and it is the whole of the take:/);
+  assert.doesNotMatch(p, /THEN:|watches the table/, "the beats give way to the glimpse");
+  assert.ok(p.length <= TAKE_PROMPT_MAX && p.endsWith("No voice at all. No music."));
+  // one second is a second
+  assert.match(carriedPrompt(take(glimpse.beats, 3), "camcorder", TAKE_REF.replicate, { asIs: "x", seen: true }), /until about 1 second, he .* At about 1 second ONLY/);
+  // the idea's own mouth is kept
+  assert.doesNotMatch(carriedPrompt(take(["his head leans out past the door frame, teeth bared", "x", "he pulls back out of sight"], 5), "camcorder", TAKE_REF.replicate, { asIs: "x", seen: true }), /mouth stays closed/);
+  // not a glimpse: no clock on the empty doorway, the beats as written
+  const walk = carriedPrompt(take(["the family claps", "a tall shape stands at the end of the hall", "it does not move"], 8), "camcorder", TAKE_REF.replicate, { asIs: "x", seen: true });
+  assert.match(walk, /At first he is NOT in the picture/);
+  assert.match(walk, /THEN: A tall shape stands at the end of the hall\./i);
+});
+
+test("A ONE-BEAT IDEA WITH A CAST FIGURE: after its beat the scene carries on and the thing is not seen again (live, 2026-12-13: Howl cast, the last moment came back 'the werewolf stands fully in the hallway light')", async () => {
+  const ff = await import("../app/lib/footage-film.ts");
+  const IDEA = "A kid's birthday party filmed on a camcorder: the kids clap round the cake, and behind them a head leans out past the hallway door frame for a second, then snaps back out of sight. Nobody at the table notices.";
+  const howl = { id: "howl", name: "Howl", look: "a huge werewolf standing upright, with shaggy dark-grey fur, glowing yellow eyes and bared fangs, wearing the torn remains of a red plaid shirt", pic: "/avatars/howl_0.jpg" };
+  for (const cast of [howl, { ...howl, surprise: true as const }]) {
+    const b = ff.footageOutlineBrief(IDEA, "camcorder", 3, undefined, null, false, undefined, cast);
+    assert.ok(!b.includes("in the payoff at least"), "a cast figure is no longer owed the last moment");
+    assert.match(b, /in the film where THE IDEA puts (?:it|them) and nowhere else — in an idea of one beat, in that beat only, never again after it\./);
+    assert.ok(b.includes("AFTER ITS BEAT THE THING IS NOT SEEN AGAIN: every moment after it is the scene carrying on as before"));
+  }
+  assert.match(ff.FOOTAGE_BUILD, /its beat IS the payoff\./);
+  // "another take" on a later moment is told it too
+  const o = ff.cleanFootageOutline({ v: 1, camera: "camcorder", aspect: "16:9", kind: "scare", title: "TEST Candles", place: "A TEST kitchen with a birthday cake and a dark hallway doorway.", thing: howl.look, moments: [{ when: "9:02 PM", line: "the kids clap round the cake", seconds: 8 }, { when: "9:02 PM", line: "a head leans out past the door frame and snaps back", seconds: 6 }, { when: "9:02 PM", line: "the kids keep clapping", seconds: 8 }] })!;
+  assert.ok(ff.footageMomentBrief(o, 2).includes(ff.AFTER_ONE_BEAT) && ff.footageMomentBrief(o, 1).includes(ff.AFTER_ONE_BEAT) && !ff.footageMomentBrief(o, 0).includes(ff.AFTER_ONE_BEAT));
+  assert.match(ff.AFTER_ONE_BEAT, /the scene carrying on as before — the thing is NOT seen again/);
 });

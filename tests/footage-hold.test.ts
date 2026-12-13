@@ -58,9 +58,10 @@ test("a carried take HOLDS the shot: no 'first two seconds' off the subject, no 
   assert.match(HOLD_STATE, /whatever was blown out stays out/);
   assert.ok(p.includes(`AS IT STANDS: ${st.asIs}`));
   assert.ok(!p.includes("FIRST TWO SECONDS") && !p.includes("swings to the hallway doorway") && !/THEN the camera/.test(p));
-  assert.match(p, /WHAT HAPPENS, in this same frame: the family keeps clapping/);
-  assert.match(p, /The woman looks exactly as in @Image1 \(who, never the place\)\. At first she is NOT in the picture/);
-  assert.match(p, /never moves her mouth/);
+  // (a GLIMPSE's beats give way to the glimpse — its whole action: footage-filmer.test.ts)
+  assert.match(p, /WHAT HAPPENS, in this same frame: everyone carries on exactly as they were/);
+  assert.match(p, /The woman looks exactly as in @Image1 \(who, never the place\)\. At first, until about 2 seconds, she is NOT in the picture/);
+  assert.doesNotMatch(p, /mouth stays closed/, "her beats give her a fixed smile: the idea's face is kept");
   assert.ok(p.length <= 2400);
   // the uncarried take is directed as it always was
   assert.match(takePrompt(take, "camcorder"), /FIRST TWO SECONDS: The camera is on the kids clapping/);

@@ -422,6 +422,10 @@ const BRIEF = /\b(?:lean(?:s|ing)? (?:out|round|around|past)|peer(?:s|ing)?|peek
 /** A FIGURE ARRIVES AND LEAVES BY MOVING (the owner, of Howl in "Birthday Candles", 2026-12-13: "He kind of spawned in
  *  and spawned out"): from somewhere the frame gives it, back the same way, never faded in or out in place. */
 export const ARRIVES_MOVING = "never fades or materialises in or out in place";
+/** A GLIMPSE, in any words — its beats give way to the glimpse, the whole of its take (carriedPrompt). */
+export const isGlimpse = (t: Pick<Take, "beats">): boolean => GLIMPSE.test(t.beats.join(" ")) || BRIEF.test(t.beats.join(" "));
+/** …and only a head comes past the edge, its face as the idea has it — closed and still, unless the words say a mouth */
+const SAYS_MOUTH = /\b(?:snarl\w*|grin\w*|bared?|bares|baring|teeth|fangs?|open mouth|mouth (?:open|wide|hangs)|smil\w*|grimac\w*|scream\w*)\b/i;
 export const NOBODY_THERE = "Nothing and nobody else is in it: every doorway, window and dark place stays EMPTY and dark — no person, no figure, no face, no shape, nobody standing anywhere.";
 
 /** HOLD THE SHOT (the owner's "Candles Out", 2026-12-13: its second moment whipped off the family to a close-up of the
@@ -441,7 +445,7 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   // ("the woman" is a her, not an it)
   const poss = /\b(?:she|woman|girl|lady|mother|mum|mom|grandma|wife)\b/i.test(who) ? "her" : /\b(?:he|man|boy|father|dad|grandpa|husband)\b/i.test(who) ? "his" : "its";
   const [b1, b2, b3] = t.beats.map((b) => one(b, 300));
-  const glimpse = GLIMPSE.test(t.beats.join(" ")) || BRIEF.test(t.beats.join(" "));
+  const glimpse = isGlimpse(t);
   const pron = poss === "her" ? "she" : poss === "his" ? "he" : "it";
   const seen = c.seen !== false;
   // (a glimpse's own clock: in at about a third of the take, gone a second and a half later — as movements)
@@ -449,14 +453,16 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const notices = c.noticed ? someoneNotices(one(c.noticed, 200)) : NOBODY_NOTICES;
   const figure = !seen
     ? NOBODY_THERE
-    : `${notices} ${cap(who)} looks exactly as in ${ref} (who, never the place). At first ${pron} is NOT in the picture: the doorway or edge ${pron} comes from is plainly EMPTY. ${glimpse
-      ? `At about ${at} seconds ${pron} comes in BY MOVING — leans out from behind the door frame or edge, or steps out of the dark, a quick real body movement — and by about ${at + 1.5} seconds pulls back the same way and is gone; then the doorway is plainly empty to the end.`
-      : `${cap(pron)} comes into the picture BY MOVING, from somewhere the frame gives ${poss === "its" ? "it" : poss === "her" ? "her" : "him"} (from behind a door frame or an edge, out of the dark), a real body movement.`} ${cap(pron)} ${ARRIVES_MOVING}; stays small: a head on a body just out of sight, lit like the room, never a floating face; never runs at the camera, never screams, never moves ${poss} mouth.`;
+    : `${notices} ${cap(who)} looks exactly as in ${ref} (who, never the place). At first${glimpse ? `, until about ${at} second${at === 1 ? "" : "s"},` : ""} ${pron} is NOT in the picture: the doorway or edge ${pron} comes from is plainly EMPTY. ${glimpse
+      ? `At about ${at} second${at === 1 ? "" : "s"} ONLY ${poss.toUpperCase()} HEAD AND ONE SHOULDER lean out past the edge of the door frame or whatever hides them, at the height ${poss} own head would be — the rest of ${poss === "its" ? "it" : poss === "her" ? "her" : "him"} stays behind the wall, never seen, never a step into the doorway — and by about ${at + 1.5} seconds ${pron} pulls back the same way and is gone; the doorway is plainly empty again to the end. ${SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(poss)} mouth stays closed, ${poss} face still and neutral. `}${cap(pron)} ${ARRIVES_MOVING}; lit like the room; never runs at the camera, never screams.`
+      : `${cap(pron)} comes into the picture BY MOVING, from somewhere the frame gives ${poss === "its" ? "it" : poss === "her" ? "her" : "him"} (from behind a door frame or an edge, out of the dark), a real body movement. ${cap(pron)} ${ARRIVES_MOVING}; stays small: a head on a body just out of sight, lit like the room, never a floating face; never runs at the camera, never screams, never moves ${poss} mouth.`}`;
   const text = [
     `${(plain ? HELD_PLAIN : HELD)[camera]}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
     `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${c.moves ? HOLD_MOVES : HOLD_SHOT}`,
     `AS IT STANDS: ${stop(one(c.asIs, 320))} ${HOLD_STATE} ${NOTHING_APPEARS}`,
-    `WHAT HAPPENS, in this same frame: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)}`,
+    glimpse && seen && !plain
+      ? `WHAT HAPPENS, in this same frame: everyone carries on exactly as they were, doing what they do in the first frame. ONE THING HAPPENS in these ${t.seconds ?? TAKE_SECONDS} seconds, and it is the whole of the take:`
+      : `WHAT HAPPENS, in this same frame: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)}`,
     plain ? (seen ? "Everything moves the way it really would, at its real speed." : `Everything moves the way it really would, at its real speed. ${NOBODY_THERE}`) : figure,
     "The one filming is never in the picture. Nothing flashes or glitches.",
     `Sound: ${one(t.sound, 90) || "the quiet of the place"}. No voice at all. No music.`,
