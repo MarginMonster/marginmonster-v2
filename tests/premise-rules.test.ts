@@ -463,3 +463,19 @@ test("a chosen creature's catalogue name is never SAID: the writer is told, and 
   assert.ok(eng.includes("(toldUnnamed.length ? `${threatUnnamed(toldUnnamed)}\\n` : \"\") +"));
   assert.ok(eng.includes("list = list.map((s) => (s.caption ? { ...s, caption: unnameThreat(s.caption, n, as) } : s));"));
 });
+
+/* THE PICKED PLACE REACHES THE WRITER (2026-12-13). The room's "Where" chips shipped, and a live check the same day
+ * picked Hospital and got a story in an office tower: the page sent the place in its forms' hidden inputs, but the
+ * story is written by fetcher requests built in code, and those sent the idea alone. */
+test("the room's picked place rides with every request that carries the idea", async () => {
+  const { placedIdea } = await import("../app/lib/film-genres.ts");
+  assert.equal(placedIdea("A cleaner hears a wheelchair", "a hospital ward at night"), "A cleaner hears a wheelchair. It all happens here: a hospital ward at night.");
+  assert.equal(placedIdea("", "a hospital ward at night"), "It all happens in one place: a hospital ward at night.");
+  assert.equal(placedIdea("A cleaner hears a wheelchair.", ""), "A cleaner hears a wheelchair.");
+  const page = read("app", "routes", "web.film.tsx");
+  const sends = page.split("filmTopic: topic,").length - 1;
+  assert.ok(sends >= 5, "the requests are still there to check");
+  // (one of them is the SERVER building the job from a topic that already has the place in it)
+  assert.ok(page.includes("filmTemplate: tmpl.key, filmTopic: topic, filmScenes: scenes,"));
+  assert.equal(page.split("filmTopic: topic, filmPlace,").length - 1, sends - 1, "no request from the page sends the idea without the place");
+});
