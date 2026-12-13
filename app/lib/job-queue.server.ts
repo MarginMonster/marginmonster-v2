@@ -1524,7 +1524,9 @@ async function runJob(
         // before each (footage-film.server.ts) — when the builder sent the outline the member approved
         // (`takeOutline`) or asked for more than one moment (`takeMoments`). Its own checkpoints (ckFo, ckFm0 …)
         // and the one take's it falls back to are all read through `ck`. ANYTHING ELSE IS ONE TAKE, exactly as below.
-        const takeFilm = !!ck("takeOutline") || (typeof payload.takeMoments === "number" && payload.takeMoments > 1);
+        const takeFilm = !!ck("takeOutline") || (typeof payload.takeMoments === "number" && payload.takeMoments > 1)
+          // (ONE TAKE — footage-mode.ts: a press of one moment is the film's maker's one held shot, at the rule's length)
+          || payload.takeMoments === 1;
         const takeAssetId = takeFilm
           ? await (await import("./footage-film.server")).generateFootageFilm({
             shopId,

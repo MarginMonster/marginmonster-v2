@@ -431,6 +431,9 @@ export type TakeOptions = {
   /** how many more rolls this take may have (unset: TAKE_REROLLS) — a film allows a moment one, from the three it
    *  has for all of them — and a word when one is spent */
   rerolls?: () => number;
+  /** the least the finished take may be, in seconds: a cut in its first seconds is cut off only when this much is left
+   *  (found footage's length rule — footage-mode.ts) */
+  least?: number;
   onReroll?: () => void;
   /** THE ENCODES OF A FILM'S MOMENTS TAKE TURNS (the server has 2 GB, and the moments roll three at a time): the cut
    *  cut off and the dressing are run through this. Unset: at once, as one take always has. */
@@ -601,7 +604,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   //     take would go). Once: a take already started after its cut is not trimmed again.
   let trimmed = Number(resume.ckTrim) || 0;
   const early = cuts.find((t) => t > 0.3 && t < TRIM_WITHIN);
-  if (!trimmed && early != null && !rawName.startsWith("takecut-")) {
+  if (!trimmed && early != null && !rawName.startsWith("takecut-") && !(opts.least && seconds - early < opts.least)) {
     const cutName = `takecut-${stamp()}.mp4`;
     const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-ss", Math.max(0, early - 0.005).toFixed(3), "-i", path.join(dir, rawName), "-c:v", "libx264", "-preset", "fast", "-tune", "film", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", path.join(dir, cutName)], 180_000));
     if (r.code === 0 && fs.existsSync(path.join(dir, cutName)) && (await secondsOf(path.join(dir, cutName))) > 4) {

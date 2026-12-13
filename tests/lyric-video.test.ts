@@ -709,7 +709,7 @@ test("the Movie Maker's door to Found Footage: the Caught on Cam card — operat
   assert.ok(`${FOUND_FOOTAGE_DOOR.kick} · ${FOUND_FOOTAGE_DOOR.meta}`.length <= 45, "its two lines fit a phone card");
   for (const f of [FOUND_FOOTAGE_DOOR.still, FOUND_FOOTAGE_DOOR.clip]) assert.ok(fs.existsSync(path.join(root, "public", f)), f);
   const ui = read("app", "routes", "web.film.tsx");
-  assert.ok(ui.includes("foundFootage: isAdminEmail(account.email),"), "the same operator check as every admin-only format");
+  assert.ok(ui.includes("foundFootage: isAdminEmail(account.email) || footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN),"), "the same operator check as every admin-only format");
   // (2026-11-26, that evening — THE ROWS: Caught on Cam is a ROW of its own, its tiles the cameras — an operator's)
   const { homeRows } = await import("../app/lib/film-heroes.ts");
   assert.deepEqual(homeRows(heroShelves(FILM_HEROES), FILM_HEROES, { cam: true }).find((r) => r.key === "cam")?.cameras?.map((c) => c.key), ["house", "bodycam", "phone", "camcorder"]);
@@ -729,7 +729,7 @@ test("the Movie Maker's door to Found Footage: the Caught on Cam card — operat
   for (const c of CAUGHT_ON_CAM.cameras) for (const f of [c.still, c.clip]) assert.ok(fs.existsSync(path.join(root, "public", f)), f);
   assert.ok(!ui.includes('{sh.key === "acted" && d.foundFootage && ('), "no longer the Film row's last poster");
   // the builder it opens turns everyone else away too
-  assert.ok(read("app", "routes", "web.found-footage.tsx").includes('if (!isAdminEmail(account.email)) throw new Response("Not found", { status: 404 });'));
+  assert.ok(read("app", "routes", "web.found-footage.tsx").includes('if (!isAdminEmail(account.email) && !footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN)) throw new Response("Not found", { status: 404 });'));
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   for (const k of [FOUND_FOOTAGE_DOOR.name, FOUND_FOOTAGE_DOOR.kick, FOUND_FOOTAGE_DOOR.meta]) assert.equal(dict.split(`\n  ${JSON.stringify(k)}: `).length - 1, 5, k);
 });

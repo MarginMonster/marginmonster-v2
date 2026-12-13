@@ -191,7 +191,11 @@ test("the marks: a footage piece says so and which night a tap films — the nig
     { id: "film1", status: "PENDING", metaJson: J({ kind: "testmovie", template: "horror" }), bodyJson: J({ videoUrl: "/renders/f.mp4" }) },
     { id: "fail1", status: "FAILED", metaJson: J(ONE_TAKE_META), bodyJson: J({ videoUrl: "/renders/x.mp4" }) },
   ];
-  const marks = nextMarks(rows);
+  // (ONE TAKE — footage-mode.ts: found footage is one take, and no piece of it offers a next night)
+  const off = nextMarks(rows);
+  assert.ok(["n2", "n1", "t1"].every((id) => off.get(id) === undefined) && off.get("film1")?.state === "start", "one take: no footage marks, a film's as it was");
+  // (the moments back on — the Exorcism's own engine — and the marks are as they were)
+  const marks = nextMarks(rows, false);
   assert.deepEqual(marks.get("n2"), { state: "next", next: 3, from: "n2", episode: 2, of: 2, footage: true, night: 7 });
   assert.deepEqual(marks.get("n1"), { state: "older", next: 3, from: "n2", episode: 1, of: 2, footage: true, night: 7 }, "an older night offers the series' next one");
   assert.deepEqual(marks.get("t1"), { state: "start", next: 2, from: "t1", episode: 1, of: 1, footage: true, night: 2 }, "one take with no cards: night 2");
@@ -383,7 +387,8 @@ test("the ask on a next night: the series' camera, no card, an EMPTY box allowed
   assert.deepEqual(footageOutlineAsk({ scare: "smile", own: "  ", camera: "house", moments: 1 }, (s) => s, SERIES), { ok: true, idea: "", camera: "camcorder", aspect: "16:9", count: 2, night: SERIES }, "a card is no starter on a next night, and a film is two moments at least");
   assert.equal((footageOutlineAsk({ own: "TEST the dog finds the coat", camera: "camcorder", moments: "4" }, (s) => s, SERIES) as { idea: string }).idea, "TEST the dog finds the coat");
   // a first night: no night key, the empty box still refused
-  assert.deepEqual(footageOutlineAsk({ scare: "own", own: "TEST a dog raids the fridge", camera: "phone", moments: "3" }), { ok: true, idea: "TEST a dog raids the fridge", camera: "phone", aspect: "9:16", count: 3 });
+  // (ONE TAKE — footage-mode.ts: a first night is one shot, whatever count is posted)
+  assert.deepEqual(footageOutlineAsk({ scare: "own", own: "TEST a dog raids the fridge", camera: "phone", moments: "3" }), { ok: true, idea: "TEST a dog raids the fridge", camera: "phone", aspect: "9:16", count: 1 });
   assert.equal(footageOutlineAsk({ scare: "own", own: "", camera: "phone" }).ok, false);
 });
 
@@ -427,12 +432,12 @@ test("wiring: the series off the payload, its pictures carried while on disk, th
   assert.ok(pics.includes("const thingPic = carriedThing || (plan.thing !== null && plan.thing !== plan.place ? text(records[plan.thing].ckStill) : undefined);"));
   assert.ok(pics.includes("(direction[i] as DirectedMoment).seen && thingPic ? [placePic, thingPic] : [placePic]"));
   assert.ok(pics.includes("const thingIn = (i: number): boolean => !!film.thing && !!(direction[i] as DirectedMoment | null)?.seen;"));
-  // …everything still through the clothed look, as today
-  assert.ok(pics.includes("ckStill: await drawClothed({ prompt,"));
+  // …everything still through the clothed look, as today (into the still, or a one take's opening frame)
+  assert.ok(pics.includes('[as?.key || "ckStill"]: await drawClothed({ prompt,'));
   // a house: the series' thing walks in again
   assert.ok(srv.includes('let thingPic = resume("ckFt") || pictured?.pic || carriedThing;'));
   // the writer, on a next night, with the series; and nothing-to-film is no error when the footage so far is the idea
-  assert.ok(srv.includes("outline = await writeFootageOutline({ idea: opts.idea || \"\", camera, aspect, count: momentCount(opts.moments ?? 3), from: opts.from, night, cast });"));
+  assert.ok(srv.includes("outline = await writeFootageOutline({ idea: opts.idea || \"\", camera, aspect, count: FOOTAGE_ONE_TAKE && !night ? 1 : momentCount(opts.moments ?? 3), from: opts.from, night, cast });"));
   assert.ok(srv.includes('if (!String(opts.idea || "").trim() && !footageFrom(opts.from, camera) && !night) throw new Error'));
   assert.ok(srv.includes("if (outline) return castOutline(night ? onNight(outline, night) : outline, cast);"));
   // THE RECORD and THE SERIES on the piece
@@ -545,7 +550,7 @@ test("the Archive: a footage piece's card, series shelf and viewer say \"Make it
   const marks = nextMarks([
     { id: "n2", status: "PENDING", metaJson: J({ ...FILM_META, series: { id: "n1", title: "TEST", episode: 2 } }), bodyJson: J(FILM_BODY) },
     { id: "n1", status: "PENDING", metaJson: J(FILM_META), bodyJson: J(FILM_BODY) },
-  ]);
+  ], false);
   const href = (n: { footage?: true; from: string }) => (n.footage ? `/web/found-footage?next=${n.from}` : `/web/film?episode=${n.from}`);
   assert.equal(href(marks.get("n1")!), "/web/found-footage?next=n2");
   assert.equal(href(marks.get("n2")!), "/web/found-footage?next=n2");

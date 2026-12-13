@@ -49,7 +49,7 @@ import { streamSeconds } from "./film-join.server";
 import { levelFilm } from "./film-loudness.server";
 import {
   FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_PART_PIECES, FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE,
-  FOOTAGE_CARDS, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
+  FOOTAGE_CARDS, FOOTAGE_LEAST_SECONDS, FOOTAGE_ONE_TAKE, oneTakeSeconds, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
   footageScenePrompt, momentCount, carriedState, FILMER_MOVES, filmerOut, filmerIsWoman, castOutline, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
   nightTitle, onNight, porchFilm,
@@ -96,7 +96,8 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
   const night = o.night || null;
   const card = night ? undefined : footageFrom(o.from, o.camera);
   if (idea.length < 8 && !card && !night) throw new Error(FOOTAGE_NEEDS_IDEA);
-  const n = Math.max(2, momentCount(o.count));
+  // (ONE TAKE — footage-mode.ts: one moment asked for, no next night, is one shot; else a film of two or more)
+  const n = FOOTAGE_ONE_TAKE && !night && momentCount(o.count) === 1 ? 1 : Math.max(2, momentCount(o.count));
   // (the doorbell's film is the porch's: footage-film.ts → porchFilm)
   const porch = o.camera === "house" && !!o.porch;
   // (a HORROR POV's place and meter — Phase C — are its writer's to be told, and ride on the outline)
@@ -474,10 +475,12 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   let outline = approved || cleanFootageOutline(kept?.outline);
   if (!outline) {
     if (!String(opts.idea || "").trim() && !footageFrom(opts.from, camera) && !night) throw new Error("[footage-film] nothing to film: no outline, and no idea to write one from");
-    try { outline = await writeFootageOutline({ idea: opts.idea || "", camera, aspect, count: momentCount(opts.moments ?? 3), from: opts.from, night, cast }); }
+    try { outline = await writeFootageOutline({ idea: opts.idea || "", camera, aspect, count: FOOTAGE_ONE_TAKE && !night ? 1 : momentCount(opts.moments ?? 3), from: opts.from, night, cast }); }
     catch (e) { return oneTake(`the outline could not be written (${short(e, 80)})`); }
   }
-  if (outline.moments.length < 2) return oneTake("the outline has one moment", outline);
+  // (ONE TAKE — FOOTAGE_ONE_TAKE: one moment IS the film, made held on its scene below; with moments, one is a fallback)
+  if (outline.moments.length < (FOOTAGE_ONE_TAKE ? 1 : 2)) return oneTake("the outline has one moment", outline);
+  const enough = Math.min(2, outline.moments.length);
   // (the day the footage is "found" and the seed its clocks' seconds are picked by: kept, so a film resumed after
   //  midnight prints the dates it began with)
   const today = text(kept?.today) || camToday();
@@ -489,21 +492,24 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     direction = await directFootage(outline, faults);
     // A FALLBACK IS THE LAST RESORT (2026-12-12): a direction that came back short is asked for once more, whole,
     // before the film is given up for one take — and the reason it gives says what the writer's answers were missing
-    if (direction.filter(Boolean).length < 2) {
+    if (direction.filter(Boolean).length < enough) {
       console.log(`[footage-film] the direction came back with ${direction.filter(Boolean).length} moment(s) — asked for once more, whole`);
       direction = withDirected(direction, await directFootage(outline, faults));
     }
-    if (direction.filter(Boolean).length < 2) return oneTake(`the direction came back with fewer than two moments${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);
+    if (direction.filter(Boolean).length < enough) return oneTake(`the direction came back with fewer than ${enough === 1 ? "its one moment" : "two moments"}${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);
     await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed, direction }) });
   }
   // (WHO'S IN IT: the approved outline's thing is the cast's own words — the page is never trusted with them)
-  const film = castOutline(outline, cast);
+  // (THE LENGTH RULE — footage-mode.ts: a piece of one shot is 8 to 12 seconds, whatever the outline or an old draft says)
+  const cast1 = castOutline(outline, cast);
+  const film = FOOTAGE_ONE_TAKE && !night && cast1.moments.length === 1 ? { ...cast1, moments: [{ ...cast1.moments[0], seconds: oneTakeSeconds(cast1.moments[0].seconds) }] } : cast1;
+  const oneShot = film.moments.length === 1 && FOOTAGE_ONE_TAKE && !night;
   // (the date and time the member picked: the first moment's; the later ones keep their distance from it — and each
   //  moment's counter starts where the moments before it stopped, so one film reads as one recording)
   const picked = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);
   // (ONE RECORDING, ONE CLOCK — 2026-12-13: a moment on the same night goes on from the one before by its own seconds;
   //  a house camera's time-lapse races its own hours, and keeps them)
-  const clocks = camera === "house" && opts.lapse === true ? picked : straightClocks(picked, film.moments.map((m) => m.seconds));
+  const clocks = camera === "house" && opts.lapse === true && !oneShot ? picked : straightClocks(picked, film.moments.map((m) => m.seconds));
   const counters = footageCounters(film.moments.map((m) => m.seconds));
 
   // every moment's own record, and its one writer
@@ -546,7 +552,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const carriedOn = new Map<number, "on" | "open">();
   const carriedAt = (i: number): boolean => carriedOn.has(i);
   // (a held film's first moment: more than one moment to hold, and the thing not in it)
-  const heldOpening = (i: number, d: DirectedMoment): boolean => carrying && i === live()[0] && live().length > 1 && d.cam === "hand" && !(d.seen && !!film.thing);
+  // (ONE TAKE: the one moment is held on its own scene too — the thing, when it is in it, comes in BY MOVING, later)
+  const heldOpening = (i: number, d: DirectedMoment): boolean => carrying && i === live()[0] && d.cam === "hand" && (live().length > 1 ? !(d.seen && !!film.thing) : FOOTAGE_ONE_TAKE);
   const lastFrame = async (i: number): Promise<string> => {
     if (!carrying || i < 1) return "";
     const before = direction[i - 1], made = finished(i - 1);
@@ -583,7 +590,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           const carry = text(records[i].ckFrom) || (await lastFrame(i));
           const m = await makeHouseTake({
             shopId: opts.shopId, scare: d.scare, room: d.scare.room, seconds: film.moments[i].seconds,
-            lapse: opts.lapse === true && d.lapse, ir: opts.ir, clock: clocks[i], best: true,
+            lapse: opts.lapse === true && d.lapse && !oneShot, ir: opts.ir, clock: clocks[i], best: true,
             ...(d.seen && thingPic ? { thingPic } : {}),
             ...(carry ? { carry } : {}),
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
@@ -604,12 +611,12 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       // (…EVERYBODY IN IT CLOTHED, 2026-11-25: each moment's words dressed where they put somebody in water, its picture
       //  looked at, drawn again clothes first, dressed by one edit — take.server.ts → drawClothed — and the picture that
       //  is used is the one its record keeps; the ways in, drawn from these with nobody in them, need nothing)
-      const drawScene = async (i: number, refs: string[], carried = false): Promise<void> => {
+      const drawScene = async (i: number, refs: string[], carried = false, as: { key: "ckStill" | "ckOpens"; seen: boolean } | null = null): Promise<void> => {
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
         // (somebody cast and handed over ALONE — the film's first picture, the thing in it: it is who, never the place)
         const only = !!pictured && refs.length === 1 && refs[0] === pictured.pic;
-        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured, only, carried });
-        try { await save(i, { ckStill: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`) }); }
+        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried });
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -619,6 +626,9 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       const thingIn = (i: number): boolean => !!film.thing && !!(direction[i] as DirectedMoment | null)?.seen;
       // (the thing's picture handed in: somebody cast — their portrait — else a next night's carried one)
       const givenThing = pictured?.pic || carriedThing;
+      // (A HELD OPENING WITH THE THING IN IT — one take: its first frame is the place with everyone in it and the thing
+      //  NOT there; the take's reference is the thing's own portrait, and it comes in by moving — never drawn in place)
+      const parted = (i: number): boolean => carriedOn.get(i) === "open" && !!(direction[i] as DirectedMoment | null)?.seen && !!film.thing && !!givenThing;
       // ONE RECORDING (FOOTAGE_CARRY — 2026-12-13, the owner: "These are all intended to be singular short videos … that
       // reads as several videos jumbled together"): the first moment is drawn as it always was; every later one is drawn
       // FROM the last frame of the one before (the same people, things and light, seconds later) and its roll OPENS on
@@ -640,11 +650,15 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             // thing's own portrait when it is in this moment (who it is, never where — so nobody already stands there
             // and is faded in), else the very frame it goes on from
             if (from) await save(i, { ckStill: (d.seen && !!film.thing && givenThing) || from });
+            else if (parted(i)) {
+              if (!text(records[i].ckOpens)) await drawScene(i, carriedPlace ? [carriedPlace] : [], false, { key: "ckOpens", seen: false });
+              if (text(records[i].ckOpens)) await save(i, { ckStill: givenThing });
+            }
             else if (first) await drawScene(i, carriedPlace ? [carriedPlace, ...(thing ? [thing] : [])] : pictured && d.seen && !!film.thing ? [pictured.pic] : []);
             else await drawScene(i, placeShot ? (thing ? [placeShot, thing] : [placeShot]) : []);
           }
           if (records[i].left) continue;
-          if (first) placeShot = text(records[i].ckStill) || "";
+          if (first) placeShot = (parted(i) ? text(records[i].ckOpens) : "") || text(records[i].ckStill) || "";
           if (d.seen && !thingPic) thingPic = text(records[i].ckStill) || "";
           // (its way in: the last frame it goes on from — else, the first moment, drawn from its own scene)
           if (!text(records[i].ckOpens)) {
@@ -695,12 +709,14 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             // (its parts and its two pictures arrive made: makeTake writes and draws nothing for a film)
             resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
+            // (its early cut is cut off only when the rule's eight seconds are left)
+            ...(oneShot ? { least: FOOTAGE_LEAST_SECONDS } : {}),
             turn: ffmpegTurn,
             look: lookFor(camera, clocks[i], counters[i]),
             hand: opts.hand,
             // (a moment that opens on the last frame of the one before HOLDS that shot — footage-film.ts → carriedState)
             ...(carriedAt(i) ? { carried: carriedOn.get(i) === "open"
-              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: false, opening: true, noticed: film.noticed }
+              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i), opening: true, noticed: film.noticed }
               : { ...carriedState(direction[i - 1], film.moments[i]?.line, film.filmer), seen: d.seen && !!film.thing, noticed: film.noticed } } : {}),
             // (ONE voice for the one filming, the whole film through: theirs — a woman's for a woman)
             voice: filmerIsWoman(film.filmer) ? FILM_VOICE_WOMAN : FILM_VOICE_MAN,

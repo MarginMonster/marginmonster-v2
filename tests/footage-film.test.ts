@@ -22,7 +22,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
-  FOOTAGE_BUILD, FOOTAGE_CARD_DB, FOOTAGE_CARD_SECONDS, FOOTAGE_CARDS, FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_FPS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_OTHER_CAMERA, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_RATE,
+  FOOTAGE_ONE_TAKE, FOOTAGE_ONE_TAKE_SECONDS, FOOTAGE_BUILD, FOOTAGE_CARD_DB, FOOTAGE_CARD_SECONDS, FOOTAGE_CARDS, FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_FPS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_OTHER_CAMERA, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_RATE,
   FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE, camStamp, cardText, cardWhen, cardWords, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief,
   footageDirectionSchema, footageFilmEta, footageFilmJob, footageFps, footageFrom, footageIdea, footageJoinCheck, footageJoinGraph, footageMomentBrief, footageMomentSchema,
   footageOpensPrompt, footageOutlineAsk, footageOutlineBrief, footageOutlineSchema, footageScenePlan, footageScenePrompt, footageSeconds, footageTolerance, momentCount, momentScript, momentSeconds,
@@ -126,7 +126,9 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
   assert.ok(b.includes("in the language THE IDEA is written in"));
   assert.ok(!b.includes("FICTION") && !b.includes('"room"'), "a phone's film has no police bounds and no rooms");
   // a film is never fewer than two moments, nor more than eight
-  assert.ok(footageOutlineBrief(IDEA, "phone", 1).includes("2 moments recorded") && footageOutlineBrief(IDEA, "phone", 99).includes(`${FOOTAGE_MAX_MOMENTS} moments recorded`));
+  // (ONE TAKE — footage-mode.ts: one asked for is ONE shot of ten seconds; a film of moments stays two to eight)
+  assert.ok(FOOTAGE_ONE_TAKE && footageOutlineBrief(IDEA, "phone", 1).includes("ONE unbroken shot of 10 seconds"));
+  assert.ok(footageOutlineBrief(IDEA, "phone", 2).includes("2 moments recorded") && footageOutlineBrief(IDEA, "phone", 99).includes(`${FOOTAGE_MAX_MOMENTS} moments recorded`));
   assert.equal(FOOTAGE_MAX_MOMENTS, 8);
 
   // A BODY CAMERA: fiction, and nobody hurt
@@ -275,38 +277,43 @@ test("THE JOB A FILM IS QUEUED AS: a take's job with the approved outline — or
   for (const moments of [undefined, 1, "1", 0, "x"]) {
     const j = footageFilmJob({ ...form, moments });
     assert.ok(j.ok && j.moments === 1);
-    assert.deepEqual(j.ok && j.payload, single.ok && single.payload, `moments ${moments}: today's payload`);
-    assert.ok(j.ok && !("takeMoments" in j.payload) && !("takeOutline" in j.payload));
+    // (ONE TAKE — footage-mode.ts: the single take's payload, marked one moment for the film's maker's held shot)
+    assert.deepEqual(j.ok && j.payload, single.ok && { ...single.payload, takeMoments: 1 }, `moments ${moments}`);
+    assert.ok(j.ok && !("takeOutline" in j.payload));
   }
   // ONE PRESS: the same job, and how many moments to write
+  // (ONE TAKE: whatever count is pressed, ONE shot)
   const press = footageFilmJob({ ...form, moments: "4" });
-  assert.ok(press.ok && press.moments === 4);
-  assert.deepEqual(press.ok && press.payload, { ...(single.ok ? single.payload : {}), takeMoments: 4 });
+  assert.ok(press.ok && press.moments === 1);
+  assert.deepEqual(press.ok && press.payload, { ...(single.ok ? single.payload : {}), takeMoments: 1 });
   assert.equal(press.ok && press.payload.contentType, "take", "still a take: the Archive's footage family, the story lane");
-  assert.equal((footageFilmJob({ ...form, moments: 99 }) as { moments: number }).moments, FOOTAGE_MAX_MOMENTS);
+  assert.equal((footageFilmJob({ ...form, moments: 99 }) as { moments: number }).moments, 1);
   // …a card left as it was: the film grows from the card's own words — its premise is the idea, the card where it starts
   const card = footageFilmJob({ scare: "smile", own: takeIdea("smile")!.premise, camera: "phone", moments: 3 });
   assert.ok(card.ok && card.name === "She's smiling");
-  assert.deepEqual(card.ok && [card.payload.takeOwn, card.payload.takeFrom, card.payload.takeMoments, "takeIdea" in card.payload], [takeIdea("smile")!.premise, "smile", 3, false]);
+  // (ONE TAKE: the card goes as the single take sends it — the film's maker starts from it: from = takeFrom || takeIdea)
+  assert.deepEqual(card.ok && [card.payload.takeIdea, card.payload.takeMoments], ["smile", 1]);
   // …and a card whose words were changed is their own idea, written from it — as one take is
   const changed = footageFilmJob({ scare: "smile", own: "My TEST sister is at the end of the hall and she is smiling far too wide", camera: "phone", moments: 3 });
-  assert.deepEqual(changed.ok && [changed.payload.takeOwn, changed.payload.takeFrom, changed.payload.takeMoments], ["My TEST sister is at the end of the hall and she is smiling far too wide", "smile", 3]);
+  assert.deepEqual(changed.ok && [changed.payload.takeOwn, changed.payload.takeFrom, changed.payload.takeMoments], ["My TEST sister is at the end of the hall and she is smiling far too wide", "smile", 1]);
   // a house camera keeps its settings, the single take's way
   const house = footageFilmJob({ scare: "own", own: IDEA, camera: "house", moments: 3, lapse: "1", ir: "0", room: "kitchen" });
-  assert.deepEqual(house.ok && [house.payload.takeCamera, house.payload.takeAspect, house.payload.takeLapse, house.payload.takeIr, house.payload.takeMoments], ["house", "16:9", true, false, 3]);
+  assert.deepEqual(house.ok && [house.payload.takeCamera, house.payload.takeAspect, house.payload.takeLapse, house.payload.takeIr, house.payload.takeMoments], ["house", "16:9", false, false, 1], "one take: no time-lapse");
 
   // THE OUTLINE THE MEMBER APPROVED — as the page holds it — cleaned HERE, not on the page
   const film = footageFilmJob({ ...form, outline: JSON.stringify(o) });
-  assert.ok(film.ok && film.name === "TEST The Other Roommate" && film.moments === 3);
+  // (ONE TAKE — footage-mode.ts: what is queued is the outline's ONE shot, at ten seconds)
+  const o1 = { ...o, moments: [{ ...o.moments[0], seconds: FOOTAGE_ONE_TAKE_SECONDS }] };
+  assert.ok(film.ok && film.name === "TEST The Other Roommate" && film.moments === 1);
   assert.deepEqual(film.ok && film.payload, {
-    section: "creator", contentType: "take", takeCamera: "phone", takeAspect: "9:16", takeOutline: JSON.stringify(o), takeOwn: IDEA,
+    section: "creator", contentType: "take", takeCamera: "phone", takeAspect: "9:16", takeOutline: JSON.stringify(o1), takeOwn: IDEA,
     productTitle: "Found Footage — TEST The Other Roommate", initiator: "web",
   });
-  assert.deepEqual(cleanFootageOutline(film.ok && film.payload.takeOutline), o, "what is queued reads back as the outline");
+  assert.deepEqual(cleanFootageOutline(film.ok && film.payload.takeOutline), o1, "what is queued reads back as the outline");
   // their edit is what is queued; a line too long is clamped before it is
-  const mine = { ...o, moments: [o.moments[0], { ...o.moments[1], line: "x".repeat(400) }, o.moments[2]] };
+  const mine = { ...o, moments: [{ ...o.moments[0], line: "x".repeat(400) }] };
   const q = footageFilmJob({ ...form, outline: JSON.stringify(mine) });
-  assert.equal(q.ok && cleanFootageOutline(q.payload.takeOutline)!.moments[1].line.length, FOOTAGE_LIMITS.line);
+  assert.equal(q.ok && cleanFootageOutline(q.payload.takeOutline)!.moments[0].line.length, FOOTAGE_LIMITS.line);
   // the camera on the form films it — a phone's moments on a camcorder, in the shape that camera has
   const cam = footageFilmJob({ scare: "own", camera: "camcorder", aspect: "16:9", outline: o });
   assert.deepEqual(cam.ok && [cam.payload.takeCamera, cam.payload.takeAspect, cleanFootageOutline(cam.payload.takeOutline)!.camera, cleanFootageOutline(cam.payload.takeOutline)!.aspect], ["camcorder", "16:9", "camcorder", "16:9"]);
@@ -318,12 +325,11 @@ test("THE JOB A FILM IS QUEUED AS: a take's job with the approved outline — or
   // a house film: the time-lapse starts off, night vision on, and the card it started from gives the tile its picture
   const hf = footageFilmJob({ scare: "overbed", camera: "house", outline: outlineOf("house") });
   assert.deepEqual(hf.ok && [hf.payload.takeLapse, hf.payload.takeIr, hf.payload.takeFrom, hf.payload.productImageUrl], [false, true, "overbed", "/landing/ff-scare-overbed.jpg?v=1"]);
-  assert.equal((footageFilmJob({ scare: "overbed", camera: "house", lapse: "1", outline: outlineOf("house") }) as { payload: Record<string, unknown> }).payload.takeLapse, true);
-  // AN OUTLINE CUT DOWN TO ONE MOMENT is one take of that moment — its line, with the thing and the place it was written for
+  assert.equal((footageFilmJob({ scare: "overbed", camera: "house", lapse: "1", outline: outlineOf("house") }) as { payload: Record<string, unknown> }).payload.takeLapse, false, "one take: no time-lapse, even asked");
+  // ONE MOMENT IS THE FILM (ONE TAKE — footage-mode.ts): made by the film's maker, held on its scene — not today's old take
   const one = footageFilmJob({ camera: "phone", outline: { ...o, moments: [o.moments[2]] } });
-  assert.ok(one.ok && one.moments === 1 && !("takeOutline" in one.payload) && !("takeMoments" in one.payload));
-  assert.equal(one.ok && one.payload.takeOwn, footageIdea({ ...o, moments: [o.moments[2]] }));
-  assert.ok(String(one.ok && one.payload.takeOwn).startsWith("She is right outside the bedroom door, and walks slowly at the camera. A tall TEST woman in a grey raincoat"));
+  assert.ok(one.ok && one.moments === 1 && "takeOutline" in one.payload && !("takeMoments" in one.payload));
+  assert.equal(one.ok && cleanFootageOutline(one.payload.takeOutline)!.moments[0].line, o.moments[2].line);
   assert.ok(footageIdea(o).startsWith(o.moments[2].line) && footageIdea(o).length <= 400, "a film's idea as one take: its payoff");
   // THE REFUSALS come back in the page's language (and the single take's own are the single take's)
   const t = (s: string) => `[es] ${s}`;
@@ -336,12 +342,13 @@ test("THE JOB A FILM IS QUEUED AS: a take's job with the approved outline — or
 
   // WHAT THE WRITER IS ASKED FOR THE FREE PREVIEW ("describe events flow like the others") is decided the same way
   // the job is — so the outline a member reads is the film one press would have made
-  assert.deepEqual(footageOutlineAsk({ ...form, moments: "4" }), { ok: true, idea: IDEA, camera: "phone", aspect: "9:16", count: 4 });
+  // (ONE TAKE — footage-mode.ts: whatever count is posted, the writer is asked for ONE shot)
+  assert.deepEqual(footageOutlineAsk({ ...form, moments: "4" }), { ok: true, idea: IDEA, camera: "phone", aspect: "9:16", count: 1 });
   // (a form's empty field is "not said" — three — never read as a nought and floored to two: review, 2026-11-25)
-  assert.equal(footageOutlineAsk({ ...form, moments: "" }).ok && (footageOutlineAsk({ ...form, moments: "" }) as { count: number }).count, 3);
-  assert.equal((footageOutlineAsk({ ...form, moments: " " }) as { count: number }).count, 3);
-  assert.deepEqual(footageOutlineAsk({ scare: "smile", own: takeIdea("smile")!.premise, camera: "camcorder", aspect: "9:16" }), { ok: true, idea: takeIdea("smile")!.premise, from: "smile", camera: "camcorder", aspect: "9:16", count: 3 }, "a card left as it was: its own words, and three moments when the page does not say");
-  assert.deepEqual(footageOutlineAsk({ scare: "overbed", own: "A TEST mime stands over the bed for hours and then lies down beside her", camera: "house", moments: 1 }), { ok: true, idea: "A TEST mime stands over the bed for hours and then lies down beside her", from: "overbed", camera: "house", aspect: "16:9", count: 2 });
+  assert.equal(footageOutlineAsk({ ...form, moments: "" }).ok && (footageOutlineAsk({ ...form, moments: "" }) as { count: number }).count, 1);
+  assert.equal((footageOutlineAsk({ ...form, moments: " " }) as { count: number }).count, 1);
+  assert.deepEqual(footageOutlineAsk({ scare: "smile", own: takeIdea("smile")!.premise, camera: "camcorder", aspect: "9:16" }), { ok: true, idea: takeIdea("smile")!.premise, from: "smile", camera: "camcorder", aspect: "9:16", count: 1 }, "a card left as it was: its own words, and three moments when the page does not say");
+  assert.deepEqual(footageOutlineAsk({ scare: "overbed", own: "A TEST mime stands over the bed for hours and then lies down beside her", camera: "house", moments: 1 }), { ok: true, idea: "A TEST mime stands over the bed for hours and then lies down beside her", from: "overbed", camera: "house", aspect: "16:9", count: 1 });
   assert.deepEqual(footageOutlineAsk({ camera: "phone", scare: "own", own: "" }, t), { ok: false, error: "[es] Say what happens, in a few words." });
   assert.deepEqual(footageOutlineAsk({ camera: "house", scare: "smile" }), { ok: false, error: "That camera can't film that one — pick another." });
 });
@@ -1072,16 +1079,16 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   // A HOUSE CAMERA: one moment after another — the house kept from each to the next, the thing's first picture handed on
   const house = srv.slice(srv.indexOf('if (camera === "house") {\n      // 3+4)'), srv.indexOf("} else {\n      // 3) THE PICTURES"));
   assert.ok(house.includes("for (const i of live()) {") && !house.includes("inTurns("), "never two at once");
-  assert.ok(house.includes("const m = await makeHouseTake({") && house.includes("lapse: opts.lapse === true && d.lapse, ir: opts.ir, clock: clocks[i], best: true,") && house.includes("...(d.seen && thingPic ? { thingPic } : {}),"));
+  assert.ok(house.includes("const m = await makeHouseTake({") && house.includes("lapse: opts.lapse === true && d.lapse && !oneShot, ir: opts.ir, clock: clocks[i], best: true,") && house.includes("...(d.seen && thingPic ? { thingPic } : {}),"));
   assert.ok(house.includes("house = m.house;") && house.includes("if (d.seen && !thingPic) { thingPic = m.scene; await ckpt({ ckFt: thingPic }); }") && house.includes("await ckpt({ ckFh: JSON.stringify(house) });"));
   assert.ok(house.includes("house = keptHouseOf(resume(\"ckFh\")) || (await keptHouseFor(opts.shopId));"));
   // THE PICTURES of a held camera: on the strongest picture model at 2K — the place, then the thing's payoff, then the rest
   const pics = srv.slice(srv.indexOf("// 3) THE PICTURES"), srv.indexOf("// 4) THE TAKES"));
   // (…the scene's words dressed where they put somebody in water, and its picture drawn CLOTHED — take.server.ts →
   //  drawClothed, 2026-11-25: tests/clothed.test.ts)
-  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured, only, carried });"));
+  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried });"));
   assert.equal(count(pics, 'aspect_ratio: aspect, output_format: "jpg" }, true'), 3, "the scene and the way in (carried or not), all at their best");
-  assert.ok(pics.includes("ckStill: await drawClothed({ prompt,") && pics.includes("opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take),"));
+  assert.ok(pics.includes('[as?.key || "ckStill"]: await drawClothed({ prompt,') && pics.includes("opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take),"));
   // (the place first — from words; on a next night FROM the carried place, S10c: tests/footage-next-night.test.ts)
   assert.ok(pics.includes("if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : pictured && thingIn(plan.place) ? [pictured.pic] : []); continue; }"));
   // (then the thing's payoff FROM the place — and on a next night from the carried thing too)
@@ -1167,8 +1174,9 @@ test("A JOB IS NEVER LOST: no outline, or fewer than two moments directed → ON
   // ONE TAKE INSTEAD — by the single take's own two makers, with the payload's own checkpoints; remembered, so a
   // resumed job goes straight back to its take
   assert.ok(srv.includes("catch (e) { return oneTake(`the outline could not be written (${short(e, 80)})`); }"));
-  assert.ok(srv.includes('if (outline.moments.length < 2) return oneTake("the outline has one moment", outline);'));
-  assert.ok(srv.includes('if (direction.filter(Boolean).length < 2) return oneTake(`the direction came back with fewer than two moments'));
+  assert.ok(srv.includes('if (outline.moments.length < (FOOTAGE_ONE_TAKE ? 1 : 2)) return oneTake("the outline has one moment", outline);'));
+  assert.ok(srv.includes("const enough = Math.min(2, outline.moments.length);"));
+  assert.ok(srv.includes('if (direction.filter(Boolean).length < enough) return oneTake(`the direction came back with fewer than ${enough === 1 ? "its one moment" : "two moments"}'));
   assert.ok(srv.includes('if (!made.length) return oneTake("no moment of the film could be made", film);'));
   assert.ok(srv.includes("await ckpt({ ckFo: JSON.stringify({ v: 1, single: why, ...(outline ? { outline } : {}) }) });") && srv.includes('if (kept && typeof kept.single === "string") return oneTake(kept.single, cleanFootageOutline(kept.outline));'));
   const one = srv.slice(srv.indexOf("const oneTake = async"), srv.indexOf("// 1) THE OUTLINE and 2) THE DIRECTION"));
@@ -1332,7 +1340,7 @@ test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it 
   const press = footageFilmJob({ scare: "own", own: IDEA2, camera: "phone", moments: 3, hand: "brown" });
   assert.equal(press.ok && press.payload.takeHand, "brown");
   const approved = footageFilmJob({ scare: "own", camera: "phone", outline: outlineOf("phone"), hand: "light" });
-  assert.ok(approved.ok && approved.moments > 1 && approved.payload.takeHand === "light");
+  assert.ok(approved.ok && approved.moments === 1 && approved.payload.takeHand === "light");
   const o1 = outlineOf("phone");
   const cut = footageFilmJob({ camera: "phone", outline: { ...o1, moments: [o1.moments[0]] }, hand: "tan" });
   assert.ok(cut.ok && cut.moments === 1 && cut.payload.takeHand === "tan");
@@ -1399,7 +1407,7 @@ test("THE DATE AND TIME ON THE CAMERA, PICKED IN SETUP (2026-12-12): the page po
   const press = footageFilmJob({ scare: "own", own: IDEA3, camera: "camcorder", aspect: "16:9", moments: 3, ...at });
   assert.ok(press.ok && press.payload.takeDate === "2026-10-31" && press.payload.takeTime === "23:47");
   const approved = footageFilmJob({ scare: "own", camera: "house", outline: outlineOf("house"), ...at });
-  assert.ok(approved.ok && approved.moments > 1 && approved.payload.takeDate === "2026-10-31");
+  assert.ok(approved.ok && approved.moments === 1 && approved.payload.takeDate === "2026-10-31");
   const o1 = outlineOf("camcorder");
   const cut = footageFilmJob({ camera: "camcorder", aspect: "16:9", outline: { ...o1, moments: [o1.moments[0]] }, ...at });
   assert.ok(cut.ok && cut.moments === 1 && cut.payload.takeTime === "23:47");
@@ -1466,7 +1474,7 @@ test("A FILM NEVER SILENTLY BECOMES ONE TAKE (2026-12-12): the direction is read
   assert.ok(srv.includes(`    direction = await directFootage(outline, faults);
     // A FALLBACK IS THE LAST RESORT (2026-12-12)`));
   assert.ok(srv.includes("      direction = withDirected(direction, await directFootage(outline, faults));"));
-  assert.ok(srv.includes('return oneTake(`the direction came back with fewer than two moments${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);'));
+  assert.ok(srv.includes('return oneTake(`the direction came back with fewer than ${enough === 1 ? "its one moment" : "two moments"}${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);'));
   assert.ok(srv.includes("faults?.push(why);") && srv.includes("faults?.push(`the writer did not answer ${what}"));
   // the reason on the piece — whichever way the one take is made
   assert.ok(srv.includes("const keep = (id: string) => keepNightOn(id, outline, why);"));

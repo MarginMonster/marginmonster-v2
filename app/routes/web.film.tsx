@@ -182,6 +182,7 @@ import { grammarFor } from "../lib/acted-grammar";
 // (round 6, the eighth film: the figure a script NAMES is its thing, never a talking row — scriptThing; ACTED_NAMED_FIGURE=old: as before)
 import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
+import { footageOpenFrom } from "../lib/footage-mode";
 import { priceWay, filmQuote, filmPricedFrom, FILM_TOKENS_PER_SECOND, NARRATOR_PACE } from "../lib/film-length";
 import { sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
@@ -396,7 +397,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // THE LYRIC VIDEO (lyric-video.ts): operators only until the owner sets a price (api.lyric-video.tsx says so too)
     lyricVideo: isAdminEmail(account.email),
     // FOUND FOOTAGE's door (its builder, web.found-footage.tsx, is operators-only too — it 404s for anyone else)
-    foundFootage: isAdminEmail(account.email),
+    // (found footage: admins only until FOUND_FOOTAGE_OPEN=on — footage-mode.ts → footageOpenFrom)
+    foundFootage: isAdminEmail(account.email) || footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN),
     // SHORTS (film-shorts.ts): the Short card in every genre room — an operator's, while FILM_SHORTS is not "off"
     filmShorts: shortsOn(process.env, isAdminEmail(account.email)),
     // THE ENGINE, A REAL CHOICE (film-engine-choice.ts — FILM_ENGINE_CHOICE: an operator's unless "on"; "off": nobody)
