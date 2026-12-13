@@ -138,7 +138,8 @@ test("the lengths are real: 8/10/12 on the hand-held cameras; the house 10–60 
     const o = cleanFootageOutline(j.payload.takeOutline)!;
     assert.equal(o.moments.reduce((a, m) => a + m.seconds, 0), 60);
     assert.deepEqual([...new Set(o.moments.map((m) => m.cam))], ["Front hall", "Kitchen", "Nursery"]);
-    assert.deepEqual([...new Set(o.moments.map((m) => m.room))], ["living", "kitchen", "nursery"]);
+    // (THE NAME IS THE ROOM, 2026-12-13: "Front hall" is a place of its own; "Kitchen" and "Nursery" are the house's own)
+    assert.deepEqual([...new Set(o.moments.map((m) => m.room))], ["own-front-hall", "kitchen", "nursery"]);
     assert.equal(j.moments, o.moments.length);
   }
   assert.equal(camNameOf("  TEST:  Cam\\'%  "), "TEST Cam");

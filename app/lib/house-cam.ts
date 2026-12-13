@@ -127,7 +127,35 @@ export const PORCH: Omit<HouseRoom, "cam"> & { camera: PlaceCamera } = {
 /** Every place a house camera can be in: its rooms, and the porch. */
 export const HOUSE_PLACES: ReadonlyArray<Omit<HouseRoom, "cam">> = [...HOUSE_ROOMS, PORCH];
 
-export const houseRoom = (key: unknown): Omit<HouseRoom, "cam"> | undefined => HOUSE_PLACES.find((r) => r.key === String(key ?? "").trim().toLowerCase());
+export const houseRoom = (key: unknown): Omit<HouseRoom, "cam"> | undefined => {
+  const k = String(key ?? "").trim().toLowerCase();
+  return HOUSE_PLACES.find((r) => r.key === k) || ownPlace(k);
+};
+
+/** A CAMERA'S OWN PLACE (2026-12-13 — footage-options.ts → camRoomOf): a name that is none of the house's rooms ("Back
+ *  door", "Garage", "Basement stairs") is a place of its own, drawn and written from its name — what would really be
+ *  there, ordinary, the camera high in a corner as in every room. Its key is "own-" and the name's words. */
+export function ownPlace(key: string): Omit<HouseRoom, "cam"> | undefined {
+  const m = /^own-([\p{L}\p{N}-]{1,24})$/u.exec(key);
+  if (!m) return undefined;
+  const words = m[1].replace(/-+/g, " ").trim();
+  if (!words) return undefined;
+  const name = words[0].toUpperCase() + words.slice(1);
+  const w = words.toLowerCase();
+  const what = /\bback ?door|\bside ?door|\bfront ?door|\bdoor\b/.test(w)
+    ? `the ${w} itself in plain view, shut, a mat in front of it, and the room it opens into round it — a floor, a wall, a light switch, a coat or two on a hook`
+    : /garage/.test(w) ? "a concrete floor, shelves of boxes and tools along the walls, the inside of the big garage door, a door into the house"
+    : /basement|cellar/.test(w) ? "a low ceiling with pipes along it, a concrete floor, boxes and an old washing machine, wooden stairs coming down from a door above"
+    : /attic|loft/.test(w) ? "a sloping roof with bare beams, boxes and old furniture under sheets, a hatch or a narrow door in the floor or wall"
+    : /stair/.test(w) ? "a staircase with a banister, the steps going up into the dark, a door at the bottom"
+    : /garden|yard|patio|deck|pool/.test(w) ? "the back of the house from a camera on its wall: a patio, a lawn, a fence, the back door below the camera"
+    : /office|study/.test(w) ? "a desk with a computer and a chair, a bookshelf, a window with the blind down, a door"
+    : /bath/.test(w) ? "a bath with a shower curtain, a sink under a mirror, a towel on a rail, the door"
+    : /dining/.test(w) ? "a dining table with chairs round it, a sideboard, a doorway into the next room"
+    : /laundry|utility/.test(w) ? "a washing machine and a dryer, a sink, shelves of bottles, a door to the outside"
+    : "what would really be there, ordinary and lived-in, with a door or doorway in view";
+  return { key, name, empty: `${name.toUpperCase()} — THIS CAMERA'S OWN PLACE, exactly as its name "${name}" says, in an ordinary house: ${what}. Nothing else is there.` };
+}
 /** The words of the camera a place has of its own — undefined for a room's. */
 export const placeCamera = (key: unknown): PlaceCamera | undefined => houseRoom(key)?.camera;
 
@@ -588,7 +616,7 @@ export function keptHouseOf(raw: unknown): KeptHouse | null {
     }
     return out;
   };
-  const rooms = pics(o.rooms, (k) => !!houseRoom(k)).slice(0, HOUSE_PLACES.length);
+  const rooms = pics(o.rooms, (k) => !!houseRoom(k)).slice(0, HOUSE_PLACES.length + 8);
   const things = pics(o.things, (k) => /^[a-z0-9-]{2,24}$/.test(k)).slice(0, 12);
   const n = o.night as { date?: unknown; end?: unknown } | null | undefined;
   const night = n && CAM_DATE.test(String(n.date ?? "")) && Number.isFinite(Number(n.end)) && Number(n.end) >= 0 && Number(n.end) < 86400

@@ -1160,7 +1160,7 @@ test("A JOB IS NEVER LOST: no outline, or fewer than two moments directed → ON
   assert.equal(count(srv, "throw Object.assign(new Error(FOOTAGE_WRITER_BUSY), { why });"), 1);
   assert.ok(srv.includes("const outline = cleanFootageOutline(o.outline);\n  const i = Math.floor(Number(o.index));"), "an outline the page sends for a rewrite is cleaned like any other");
   // the writers are the films' own model, held to the shapes
-  assert.ok(srv.includes('const WRITER = "claude-sonnet-5";') && srv.includes("jsonSchema: footageOutlineSchema(n, o.camera === \"house\", porch)") && srv.includes("jsonSchema: footageDirectionSchema(outline.camera)") && srv.includes('jsonSchema: footageMomentSchema(outline.camera === "house", porchFilm(outline))'));
+  assert.ok(srv.includes('const WRITER = "claude-sonnet-5";') && srv.includes("jsonSchema: footageOutlineSchema(n, o.camera === \"house\", porch, o.opts?.parts?.map((p) => p.room))") && srv.includes("jsonSchema: footageDirectionSchema(outline.camera)") && srv.includes('jsonSchema: footageMomentSchema(outline.camera === "house", porchFilm(outline))'));
   // THE DIRECTION: the whole film asked for at once; the moments that failed are asked for ONCE more — never a third time
   assert.ok(srv.includes("const again = undirected(direction);") && srv.includes('direction = withDirected(direction, await asked(again, "the second time"));'));
   assert.equal(count(srv, "await asked("), 1);

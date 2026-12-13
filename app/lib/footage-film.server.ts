@@ -117,7 +117,7 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
   let why = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const raw = await anthropicText(brief, { model: WRITER, maxTokens: 700 + 240 * n, jsonSchema: footageOutlineSchema(n, o.camera === "house", porch) });
+      const raw = await anthropicText(brief, { model: WRITER, maxTokens: 700 + 240 * n, jsonSchema: footageOutlineSchema(n, o.camera === "house", porch, o.opts?.parts?.map((p) => p.room)) });
       const outline = parseFootageOutline(raw, o.camera, shapeFor(o.camera, o.aspect), n, porch, pov);
       // (…and held to its series: the title, the kind, the place and the thing word for word, the cards going on)
       // (WHO'S IN IT: the one cast is THE THING, word for word — whatever the writer wrote)

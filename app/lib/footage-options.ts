@@ -108,8 +108,30 @@ export type HouseCam = { room: string; name: string };
 export const CAM_NAME_MAX = 18;
 export const camNameOf = (v: unknown): string =>
   String(v ?? "").normalize("NFKC").replace(/[^\p{L}\p{N} .#&/-]+/gu, "").replace(/\s+/g, " ").trim().slice(0, CAM_NAME_MAX);
-/** The cameras posted (JSON or an array), cleaned: 1…HOUSE_MAX_CAMS, each a room of `rooms` and a name (else the room's
- *  own name); none posted → the one room given. */
+/** THE CAMERA'S NAME IS ITS ROOM (2026-12-13 — live, two cameras typed "Back door" and "Kitchen" were written as the
+ *  hallway and the living room, their positions' defaults, and the names were only labels on the footage). A name that
+ *  is a house's own room ("Kitchen", "Kids room", "Lounge") is that room; any other name is A PLACE OF ITS OWN, its key
+ *  "own-" and the name's words (house-cam.ts → houseRoom draws it from the name). Undefined: no name typed. */
+const ROOM_WORDS: ReadonlyArray<[string, RegExp]> = [
+  ["kitchen", /^(?:the |my |our )?(?:kitchen|kitchenette)$/i],
+  ["living", /^(?:the |my |our )?(?:living ?room|lounge|front room|sitting room|family room|den|tv room)$/i],
+  ["bedroom", /^(?:the |my |our )?(?:(?:master |main |spare |guest |my |mum'?s |mom'?s |dad'?s )?bed ?room|master|bed)$/i],
+  ["hallway", /^(?:the |my |our )?(?:hall|hallway|landing|upstairs hall|corridor)$/i],
+  ["nursery", /^(?:the |my |our )?(?:nursery|baby'?s? ?room|kids'? ?room|kid'?s ?room|children'?s room)$/i],
+];
+export const OWN_ROOM = "own-";
+export function camRoomOf(name: unknown, rooms: ReadonlyArray<{ key: string; name: string }>): string | undefined {
+  const n = camNameOf(name);
+  if (!n) return undefined;
+  const same = rooms.find((r) => r.name.toLowerCase() === n.toLowerCase());
+  if (same) return same.key;
+  const hit = ROOM_WORDS.find(([key, re]) => rooms.some((r) => r.key === key) && re.test(n));
+  if (hit) return hit[0];
+  const slug = n.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 24);
+  return slug ? `${OWN_ROOM}${slug}` : undefined;
+}
+/** The cameras posted (JSON or an array), cleaned: 1…HOUSE_MAX_CAMS, each a room and a name — THE NAME TYPED IS THE
+ *  ROOM (camRoomOf); a camera with no name keeps the room posted and is called by it; none posted → the one room given. */
 export function houseCamsOf(v: unknown, rooms: ReadonlyArray<{ key: string; name: string }>, fallback: string): HouseCam[] {
   let list: unknown = v;
   if (typeof v === "string") { try { list = JSON.parse(v); } catch { list = null; } }
@@ -118,8 +140,10 @@ export function houseCamsOf(v: unknown, rooms: ReadonlyArray<{ key: string; name
   if (Array.isArray(list)) {
     for (const c of list.slice(0, HOUSE_MAX_CAMS)) {
       const r = roomOf((c as { room?: unknown })?.room);
-      if (!r) continue;
-      out.push({ room: r.key, name: camNameOf((c as { name?: unknown }).name) || r.name });
+      const name = camNameOf((c as { name?: unknown })?.name);
+      const own = camRoomOf(name, rooms);
+      if (!r && !own) continue;
+      out.push({ room: own || (r as { key: string }).key, name: name || (r as { name: string }).name });
     }
   }
   if (!out.length) { const r = roomOf(fallback) || rooms[0]; out.push({ room: r.key, name: r.name }); }
