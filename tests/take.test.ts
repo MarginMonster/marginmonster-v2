@@ -832,7 +832,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   assert.ok(srv.includes("const early = cuts.find((t) => t > 0.3 && t < TRIM_WITHIN);") && srv.includes('if (!trimmed && early != null && !rawName.startsWith("takecut-")) {'));
   assert.ok(srv.includes('"-ss", Math.max(0, early - 0.005).toFixed(3), "-i", path.join(dir, rawName), "-c:v", "libx264", "-preset", "fast", "-tune", "film", "-crf", "18"'));
   assert.ok(srv.includes("(await secondsOf(path.join(dir, cutName))) > 4") && srv.includes("await ckpt({ ckRaw: rawName, ckTrim: String(early) });"));
-  assert.ok(srv.includes("const voiced = await voiceTake(rawName, take, trimmed);") && srv.includes("const asked = shiftLines(takeLines(take), trimmed);"));
+  assert.ok(srv.includes("const voiced = await voiceTake(rawName, take, trimmed, opts.voice);") && srv.includes("const asked = shiftLines(takeLines(take), trimmed);"));
   // …and a job that restarts keeps what it found
   assert.ok(read("app", "lib", "job-queue.server.ts").includes('ckSpoke: ck("ckSpoke"), ckCuts: ck("ckCuts"), ckTrim: ck("ckTrim") },'));
   assert.ok(srv.includes("...(cuts.length ? { cuts } : {}), ...(trimmed ? { trimmed } : {}),"), "the piece says where it cut");
@@ -853,12 +853,13 @@ test("THE ONE FILMING IS PERFORMED (\"he is in monotone - no fear\") and says wh
   assert.equal(takeActing(1, 2), "[terrified] [breathing heavily] [whispering]");
   assert.equal(takeActing(0, 1), "[scared] [shaky breath] [whispering]", "one line: said as they see it");
   const srv = read("app", "lib", "take.server.ts");
-  assert.ok(srv.includes('repCreate("elevenlabs/v3", input)') && srv.includes("prompt: `${acting} ${text}`, voice: TAKE_ACTED.voice, stability: TAKE_ACTED.stability, style: TAKE_ACTED.style"));
+  assert.ok(srv.includes('repCreate("elevenlabs/v3", input)') && srv.includes("const a = v || TAKE_ACTED;") && srv.includes("prompt: `${acting} ${text}`, voice: a.voice, stability: a.stability, style: a.style"));
   // the one filming in a scare is acted; a drama's officer and the radio keep their own voices; the plain voice behind it
   // (`l.mood`: a found-footage FILM's line carries the mood its writer picked; one take's lines carry none, and are
   //  said exactly as above — takeActing(0, 2) and moodVoice(voice) with no mood are the take's own two manners)
-  assert.ok(srv.includes('const acted = !l.radio && take.genre !== "drama" ? await actLine(l.text, takeActing(own.indexOf(l), own.length, l.mood)) : "";'));
-  assert.ok(srv.includes("const file = acted || await sayLine(l.text, moodVoice(voice, l.mood));"));
+  assert.ok(srv.includes('const acted = !l.radio && take.genre !== "drama" ? await actLine(l.text, takeActing(own.indexOf(l), own.length, l.mood), filmVoice) : "";'));
+  // a found-footage film's one filming keeps ONE voice on the fallback too (its own plain voice, the radio its own)
+  assert.ok(srv.includes("const file = acted || await sayLine(l.text, moodVoice(filmVoice && !l.radio ? { ...voice, id: filmVoice.plainId } : voice, l.mood));"));
   const { moodVoice } = await import("../app/lib/take.ts");
   assert.equal(moodVoice(TAKE_VOICE), TAKE_VOICE, "no mood: the voice as it is");
   assert.equal(takeActing(0, 2, undefined), "[scared] [shaky breath] [whispering]");

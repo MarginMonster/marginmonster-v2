@@ -51,7 +51,7 @@ test("a moment's beats are made THREE, and a sentence with somebody speaking is 
   // the writer is held to it by its schema too: three beats, one or two lines
   const schema = footageDirectionSchema("camcorder").schema as { properties: { moments: { items: { properties: Record<string, { minItems?: number; maxItems?: number }> } } } };
   assert.deepEqual([schema.properties.moments.items.properties.beats.minItems, schema.properties.moments.items.properties.beats.maxItems], [3, 3]);
-  assert.deepEqual([schema.properties.moments.items.properties.says.minItems, schema.properties.moments.items.properties.says.maxItems], [1, 2]);
+  assert.deepEqual([schema.properties.moments.items.properties.says.minItems, schema.properties.moments.items.properties.says.maxItems], [0, 2]);
   // the engine logs why
   assert.ok(fs.readFileSync(new URL("../app/lib/footage-film.server.ts", import.meta.url), "utf8").includes("for (const why of directionFaults(raw, outline, only)) { console.error(`[footage-film] refused — ${why}`); faults?.push(why); }"));
 });
@@ -118,7 +118,7 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
   // one continuous shot a moment — and NO WORD FOR THE ENGINE: an outline has nobody's words in it
   assert.ok(b.includes("EACH MOMENT is ONE continuous shot that a real camera could film in the seconds it has: no cut, no jump in time, ONE thing happening."));
   assert.ok(b.includes("NEVER what anybody says: nobody's words are written in an outline, and nothing in the picture ever speaks."));
-  assert.ok(b.includes("THE ONE FILMING is never in the picture") && b.includes("No blood, no gore, no wounds; nobody is hurt; everyone is fully clothed."));
+  assert.ok(b.includes("THE ONE FILMING is ONE specific person") && b.includes("No blood, no gore, no wounds; nobody is hurt; everyone is fully clothed."));
   // the creature's own recipe, as one take's writer has it
   assert.ok(b.includes("nearly human and slightly wrong: an ordinary-looking living person — normal skin and hair, real everyday clothes — with ONE or TWO exact wrongnesses and no more") && b.includes("Never a bald chalk-white head, never black empty eye sockets, never glowing eyes; never horns, wings, tentacles, flames or a bare skull."));
   // what comes back: exactly as many moments as were asked for, each a card, one line, its seconds
@@ -148,7 +148,7 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
   for (const brief of [b, house]) assert.ok(brief.includes('every moment has the SAME hour as the first ("2:14 AM", "2:14 AM", "2:14 AM")') && !brief.includes("counted in nights or days") && !brief.includes("DAY 2"));
   // (the house's rooms are the kept house's own: the place is whose house it is, never a room described again)
   assert.ok(house.includes("THE PLACE, said ONCE: this house — whose it is and what kind of house, in a sentence or two. Its rooms are the ones listed below, exactly as they are: a room is never described differently.") && !house.includes("its walls and floor, its light"));
-  assert.ok(!house.includes("THE ONE FILMING is never in the picture"));
+  assert.ok(!house.includes("THE ONE FILMING is ONE specific person"));
 
   // FROM A CARD: the ready-made take is one moment — the film leads up to it
   const smile = takeIdea("smile")!;
@@ -168,7 +168,7 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
 test("THE OUTLINE, CHECKED: the writer's is held to its shape, and what the page posts back is cleaned and clamped — a member's own line survives", () => {
   // the shape the writer is held to: exactly as many moments as were asked for
   const s = footageOutlineSchema(5).schema as { required: string[]; properties: Record<string, { minItems?: number; maxItems?: number; enum?: string[]; items?: { required: string[]; properties: Record<string, { enum?: string[] }> } }> };
-  assert.deepEqual(s.required, ["title", "kind", "place", "thing", "moments"]);
+  assert.deepEqual(s.required, ["title", "kind", "place", "thing", "filmer", "noticed", "moments"]);
   assert.deepEqual(s.properties.kind.enum, ["scare", "plain"]);
   assert.deepEqual([s.properties.moments.minItems, s.properties.moments.maxItems], [5, 5]);
   assert.deepEqual(s.properties.moments.items!.required, ["when", "line", "seconds"]);
@@ -1282,7 +1282,7 @@ test("HORROR POV: the place picked and the meter ride on the outline and reach t
   const pov = { place: "hospital", scary: 1 };
   const b = footageOutlineBrief(IDEA, "pov", 3, undefined, null, false, pov);
   assert.ok(b.includes("ONE camera — the eyes of the one walking") && b.includes("IT IS A POINT OF VIEW") && b.includes(hp.povPlace("hospital")!.words));
-  assert.ok(b.includes("HOW SCARY: 1 of 5 — ONLY WRONG DETAILS. Nothing jumps") && b.includes(hp.POV_REAL) && !b.includes("THE ONE FILMING is never in the picture"));
+  assert.ok(b.includes("HOW SCARY: 1 of 5 — ONLY WRONG DETAILS. Nothing jumps") && b.includes(hp.POV_REAL) && !b.includes("THE ONE FILMING is ONE specific person"));
   assert.ok(footageOutlineBrief(IDEA, "pov", 3, undefined, null, false, { place: "woods", scary: 5 }).includes("HOW SCARY: 5 of 5 — JUMP SCARES."));
   assert.ok(!footageOutlineBrief(IDEA, "phone", 3, undefined, null, false, pov).includes("POINT OF VIEW"), "only the POV");
   // the outline keeps it, cleaned; another take and the direction are told it

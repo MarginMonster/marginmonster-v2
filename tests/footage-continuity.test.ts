@@ -34,7 +34,8 @@ test("the clock runs straight through: same night = the last moment's end, never
 test("every camera carries: hand-held moments are drawn FROM the last frame and open on it; FOOTAGE_CARRY=off restores the old way", () => {
   const srv = src("../app/lib/footage-film.server.ts");
   assert.match(srv, /const carrying = process\.env\.FOOTAGE_CARRY !== "off";/);
-  assert.match(srv, /if \(from\) await drawScene\(i, thing \? \[from, thing\] : \[from\], true\);/);
+  // a carried moment is NOT redrawn (2026-12-13): its reference is the thing's portrait when seen, else the frame it goes on from
+  assert.ok(srv.includes("if (from) await save(i, { ckStill: (d.seen && !!film.thing && givenThing) || from });"));
   assert.match(srv, /let opens = from \|\| "-";/);
   assert.match(srv, /await rollHand\(i\);/);
   assert.match(srv, /if \(!carrying\) await inTurns\(live\(\)\.filter\(\(i\) => !finished\(i\)\), FOOTAGE_ROLLS_AT_ONCE, rollHand\);/);

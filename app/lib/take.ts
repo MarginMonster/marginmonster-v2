@@ -391,15 +391,46 @@ export function takePrompt(t: Take, camera: CameraLook = "phone", ref: string = 
 /** A CARRIED MOMENT (FOOTAGE_CARRY, 2026-12-13): it opens on the very last frame of the moment before, and goes on from
  *  it. `asIs`: what that frame holds, in words (who is in it and where, what was done to things) — said to the engine
  *  so it keeps it; `moves`: the idea itself says the one filming moves the camera. */
-export type Carried = { asIs: string; moves?: boolean };
+export type Carried = {
+  asIs: string; moves?: boolean;
+  /** the thing is in this moment (false: nobody is there — every doorway stays empty; 2026-12-13, "Birthday Candles":
+   *  an unseen moment told "it looks exactly as in the reference" grew a man in a white shirt in the doorway) */
+  seen?: boolean;
+  /** the FIRST moment of a held film: it starts ON its own wide scene, people in place, and holds it (no way in off the
+   *  subject — "Birthday Candles" opened on an empty table that filled) */
+  opening?: boolean;
+  /** who notices the thing — "" or unset: nobody (footage-film.ts → FootageOutline.noticed) */
+  noticed?: string;
+};
+/** WHO NOTICES (the owner, of "Birthday Candles": "They also all look at the creature, when in reality it should be just
+ *  ominous. Or if they do look at it, provide a realistic reaction"). */
+export const NOBODY_NOTICES = "NOBODY IN THE PICTURE NOTICES IT: nobody looks toward it, turns, pauses or reacts; they carry on, backs or sides to it — it is there only for whoever watches this.";
+export const someoneNotices = (who: string): string => `ONLY THIS ONE NOTICES IT: ${who}. That one person reacts as they really would (a child goes quiet and stares, tugs a sleeve; an adult freezes mid-movement, pulls a child back); the others react to THAT person, not in unison; nobody turns to look and then carries on as if nothing happened.`;
+/** …and nothing pops into being: a thing or a person arrives only by being carried or walking in from an edge. */
+export const NOTHING_APPEARS = "Nothing and nobody appears in place: things and people only arrive carried or walking in from an edge.";
+/** THE ONE FILMING'S VOICE IN A FILM — ONE voice for every line of it (2026-12-13, the owner: "the narrator is fucked":
+ *  every line was its own call at stability 0.2, style 0.85 — the pitch swung 134 → 222 Hz from one line to the next,
+ *  a different man each time, and a scare's whisper on a birthday). Steady enough to stay one person; the mood tags do
+ *  the acting. A man's voice, or a woman's for a woman filming. */
+export type FilmVoice = { voice: string; stability: number; style: number; speed: number; plainId: string };
+export const FILM_VOICE_MAN: FilmVoice = { voice: "Mark", stability: 0.55, style: 0.3, speed: 1.0, plainId: "English_magnetic_voiced_man" };
+export const FILM_VOICE_WOMAN: FilmVoice = { voice: "Hope", stability: 0.55, style: 0.3, speed: 1.0, plainId: "English_ConfidentWoman" };
+
+/** A GLIMPSE, in any words: it snaps back, leans out, peers, peeks — for a second */
+const BRIEF = /\b(?:lean(?:s|ing)? (?:out|round|around|past)|peer(?:s|ing)?|peek(?:s|ing)?|for a (?:second|moment|split second)|glimpse)\b/i;
+
+/** A FIGURE ARRIVES AND LEAVES BY MOVING (the owner, of Howl in "Birthday Candles", 2026-12-13: "He kind of spawned in
+ *  and spawned out"): from somewhere the frame gives it, back the same way, never faded in or out in place. */
+export const ARRIVES_MOVING = "never fades or materialises in or out in place";
+export const NOBODY_THERE = "Nothing and nobody else is in it: every doorway, window and dark place stays EMPTY and dark — no person, no figure, no face, no shape, nobody standing anywhere.";
 
 /** HOLD THE SHOT (the owner's "Candles Out", 2026-12-13: its second moment whipped off the family to a close-up of the
  *  doorway, its third whipped to a different cake, candles lit again, in a different kitchen with different people —
  *  every take is otherwise directed "two seconds off the subject, THEN the camera finds it", and on a carried moment
  *  that is a new shot of a new place). The camera stays where the first frame has it; the moment happens INSIDE it. */
-export const HOLD_SHOT = "The camera STAYS EXACTLY WHERE IT IS, on exactly the framing of the first frame — the same distance, the same angle, the same things at the edges — with only the small natural drift of a hand holding it: no pan, no whip, no swing, no tilt away, no push-in, no zoom, no cut-away, no new angle, never a close-up of anything. Everything below happens INSIDE this one frame, where it already is in the picture; something new in it stays a detail of it, small, where it is.";
+export const HOLD_SHOT = "The camera STAYS WHERE IT IS, on exactly the first frame's framing, with only a hand's small drift: no pan, no whip, no tilt, no push-in, no zoom, no cut-away, no new angle, never a close-up. Everything below happens INSIDE this frame; anything new stays a small detail where it is.";
 export const HOLD_MOVES = "The camera stays on the same scene from the same place: the one filming moves it only as the words below say, slowly, in one smooth move, and comes back to rest — never a whip, never a cut-away, never a close-up, and it never shows a different place.";
-export const HOLD_STATE = "Everything in the first frame stays exactly as it is: the same people, the same faces and clothes, in the same places; the same room, walls, doors and light; whatever was blown out stays out, whatever was cut, spilled, opened or moved stays that way, and nothing is put back, relit or replaced. Nobody new comes into the picture except as the words below say. Nothing in the picture has writing, lettering or numbers on it: a cake is plain icing, a sign or a label is blank.";
+export const HOLD_STATE = "Everything in the first frame stays as it is: the same people, faces, clothes and places, the same room and light; whatever was blown out stays out, whatever was cut, spilled or moved stays so; nothing is relit or replaced, and nobody new comes in except as said below. Nothing in the picture has writing, lettering or numbers on it: a cake is plain icing, a sign or a label is blank.";
 
 /** A CARRIED MOMENT'S DIRECTION: the same take, held — no "first two seconds" off the subject and no camera that finds
  *  anything; the frame as it stands, then what happens inside it. A drama's and a plain take's keep their own shape
@@ -409,18 +440,34 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const who = one(t.who, 40) || "it";
   // ("the woman" is a her, not an it)
   const poss = /\b(?:she|woman|girl|lady|mother|mum|mom|grandma|wife)\b/i.test(who) ? "her" : /\b(?:he|man|boy|father|dad|grandpa|husband)\b/i.test(who) ? "his" : "its";
-  const [b1, b2, b3] = t.beats.map((b) => one(b, 420));
-  const glimpse = GLIMPSE.test(t.beats.join(" "));
+  const [b1, b2, b3] = t.beats.map((b) => one(b, 300));
+  const glimpse = GLIMPSE.test(t.beats.join(" ")) || BRIEF.test(t.beats.join(" "));
+  const pron = poss === "her" ? "she" : poss === "his" ? "he" : "it";
+  const seen = c.seen !== false;
+  // (a glimpse's own clock: in at about a third of the take, gone a second and a half later — as movements)
+  const at = Math.max(1, Math.round((t.seconds ?? TAKE_SECONDS) * 0.35));
+  const notices = c.noticed ? someoneNotices(one(c.noticed, 200)) : NOBODY_NOTICES;
+  const figure = !seen
+    ? NOBODY_THERE
+    : `${notices} ${cap(who)} looks exactly as in ${ref} (who, never the place). At first ${pron} is NOT in the picture: the doorway or edge ${pron} comes from is plainly EMPTY. ${glimpse
+      ? `At about ${at} seconds ${pron} comes in BY MOVING — leans out from behind the door frame or edge, or steps out of the dark, a quick real body movement — and by about ${at + 1.5} seconds pulls back the same way and is gone; then the doorway is plainly empty to the end.`
+      : `${cap(pron)} comes into the picture BY MOVING, from somewhere the frame gives ${poss === "its" ? "it" : poss === "her" ? "her" : "him"} (from behind a door frame or an edge, out of the dark), a real body movement.`} ${cap(pron)} ${ARRIVES_MOVING}; stays small: a head on a body just out of sight, lit like the room, never a floating face; never runs at the camera, never screams, never moves ${poss} mouth.`;
   const text = [
-    `${(plain ? HELD_PLAIN : HELD)[camera]}. One continuous take, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.${childSafe(t.still, ...t.beats)}`,
-    `It goes on from the first frame, seconds later, the same unbroken recording. ${c.moves ? HOLD_MOVES : HOLD_SHOT}`,
-    `AS IT STANDS: ${stop(one(c.asIs, 420))} ${HOLD_STATE}`,
+    `${(plain ? HELD_PLAIN : HELD)[camera]}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
+    `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${c.moves ? HOLD_MOVES : HOLD_SHOT}`,
+    `AS IT STANDS: ${stop(one(c.asIs, 320))} ${HOLD_STATE} ${NOTHING_APPEARS}`,
     `WHAT HAPPENS, in this same frame: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)}`,
-    plain ? "Everything moves the way it really would, at its real speed." : `${cap(who)} looks exactly as in ${ref}${glimpse ? `; stays small in the picture, where ${poss === "its" ? "it" : poss === "her" ? "she" : "he"} is, and what shows is a person's head on a body standing just out of sight, lit like the place it is in, never a face floating free` : ""}; never runs at the camera, never screams, never moves ${poss} mouth.`,
-    "The one filming is never in the picture. Nothing flashes; the light does not change; the picture never glitches or tears.",
+    plain ? (seen ? "Everything moves the way it really would, at its real speed." : `Everything moves the way it really would, at its real speed. ${NOBODY_THERE}`) : figure,
+    "The one filming is never in the picture. Nothing flashes or glitches.",
     `Sound: ${one(t.sound, 90) || "the quiet of the place"}. No voice at all. No music.`,
   ].join(" ");
-  return text.length <= TAKE_PROMPT_MAX ? text : text.slice(0, TAKE_PROMPT_MAX);
+  // (too long: the quoted words give way — the moment's beats and what it goes on from, cut a third at a time — never
+  //  the rules at the end: a held take cut at the cap lost how its figure arrives, leaves, and that nobody notices)
+  if (text.length <= TAKE_PROMPT_MAX) return text;
+  const long = Math.max(...t.beats.map((x) => one(x, 300).length), one(c.asIs, 320).length);
+  if (long < 80) return text.slice(0, TAKE_PROMPT_MAX);
+  const cut = (x: string) => one(x, Math.floor(Math.min(long, one(x, 320).length) * 0.67));
+  return carriedPrompt({ ...t, beats: t.beats.map(cut) as [string, string, string] }, camera, ref, { ...c, asIs: cut(c.asIs) });
 }
 
 /** How long a take's END is, as its direction says it: the last FOUR seconds — of a take as short as a film's

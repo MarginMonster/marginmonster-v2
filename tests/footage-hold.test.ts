@@ -54,12 +54,12 @@ test("a carried take HOLDS the shot: no 'first two seconds' off the subject, no 
   assert.match(st.asIs, /As it ended: the candles go out in a puff of smoke/);
   const p = carriedPrompt(take, "camcorder", TAKE_REF.fal, st);
   assert.ok(p.includes(HOLD_SHOT) && p.includes(HOLD_STATE) && !p.includes(HOLD_MOVES));
-  assert.match(HOLD_SHOT, /no pan, no whip, no swing, no tilt away, no push-in, no zoom, no cut-away, no new angle, never a close-up/);
+  assert.match(HOLD_SHOT, /no pan, no whip, no tilt, no push-in, no zoom, no cut-away, no new angle, never a close-up/);
   assert.match(HOLD_STATE, /whatever was blown out stays out/);
   assert.ok(p.includes(`AS IT STANDS: ${st.asIs}`));
   assert.ok(!p.includes("FIRST TWO SECONDS") && !p.includes("swings to the hallway doorway") && !/THEN the camera/.test(p));
   assert.match(p, /WHAT HAPPENS, in this same frame: the family keeps clapping/);
-  assert.match(p, /The woman looks exactly as in @Image1; stays small in the picture, where she is/);
+  assert.match(p, /The woman looks exactly as in @Image1 \(who, never the place\)\. At first she is NOT in the picture/);
   assert.match(p, /never moves her mouth/);
   assert.ok(p.length <= 2400);
   // the uncarried take is directed as it always was
@@ -77,8 +77,8 @@ test("the one filming moves only when the moment's own line says so", () => {
 
 test("the film's carried moments are handed the held direction; the writers and the scene picture hold the framing", () => {
   const srv = src("../app/lib/footage-film.server.ts");
-  assert.match(srv, /if \(from\) carriedOn\.add\(i\);/);
-  assert.match(srv, /\.\.\.\(carriedAt\(i\) \? \{ carried: carriedState\(direction\[i - 1\], film\.moments\[i\]\?\.line\) \} : \{\}\),/);
+  assert.match(srv, /if \(from\) carriedOn\.set\(i, "on"\);/);
+  assert.match(srv, /: \{ \.\.\.carriedState\(direction\[i - 1\], film\.moments\[i\]\?\.line, film\.filmer\), seen: d\.seen && !!film\.thing, noticed: film\.noticed \} \} : \{\}\),/);
   assert.match(src("../app/lib/take.server.ts"), /const direction = \(ref: string\) => \(opts\.carried \? carriedPrompt\(take, camera, ref, opts\.carried\) : takePrompt\(take, camera, ref\)\);/);
   assert.match(ONE_RECORDING, /on the SAME framing/);
   assert.match(ONE_RECORDING, /never a new shot of the new thing/);

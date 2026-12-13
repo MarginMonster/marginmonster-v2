@@ -51,7 +51,7 @@ import {
   FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_PART_PIECES, FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE,
   FOOTAGE_CARDS, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
-  footageScenePrompt, momentCount, carriedState, castOutline, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
+  footageScenePrompt, momentCount, carriedState, FILMER_MOVES, filmerOut, filmerIsWoman, castOutline, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
   nightTitle, onNight, porchFilm,
   type DirectedMoment, type FootageDirection, type FootageMoment, type FootageOutline,
 } from "./footage-film";
@@ -62,7 +62,7 @@ import { houseRoom, keptHouseOf, type KeptHouse } from "./house-cam";
 import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
-import { TAKE_REF, sameWords, shapeFor, type TakeLine } from "./take";
+import { FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, sameWords, shapeFor, type TakeLine } from "./take";
 import { camToday, drawClothed, drawPicture, generateTake, imageRef, makeTake, renders, rerolls, run, stamp, type TakeDress } from "./take.server";
 import { dressedInWater } from "./story-picture";
 import { checkpointJob, ffprobeBin, runFfmpeg } from "./ugc-ad-pipeline.server";
@@ -543,8 +543,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   // Anything else, or a frame that cannot be taken: "" — the moment opens as it always has.
   const carrying = process.env.FOOTAGE_CARRY !== "off";
   // (the hand-held moments that open on the frame before — their takes hold that shot)
-  const carriedOn = new Set<number>();
+  const carriedOn = new Map<number, "on" | "open">();
   const carriedAt = (i: number): boolean => carriedOn.has(i);
+  // (a held film's first moment: more than one moment to hold, and the thing not in it)
+  const heldOpening = (i: number, d: DirectedMoment): boolean => carrying && i === live()[0] && live().length > 1 && d.cam === "hand" && !(d.seen && !!film.thing);
   const lastFrame = async (i: number): Promise<string> => {
     if (!carrying || i < 1) return "";
     const before = direction[i - 1], made = finished(i - 1);
@@ -629,10 +631,15 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
           if (finished(i)) { first = false; if (d.seen && !thingPic) thingPic = text(records[i].ckStill) || ""; continue; }
           const from = first ? "" : text(records[i].ckFrom) || (await lastFrame(i));
-          if (from) carriedOn.add(i);
+          if (from) carriedOn.set(i, "on");
+          else if (heldOpening(i, d)) carriedOn.set(i, "open");
           const thing = d.seen && !!film.thing ? givenThing || thingPic : "";
           if (!text(records[i].ckStill)) {
-            if (from) await drawScene(i, thing ? [from, thing] : [from], true);
+            // HELD, NOT REDRAWN ("Birthday Candles", 2026-12-13: the engine steers to its reference picture — a redrawn
+            // scene relit the blown-out candles, and stood a man in the empty doorway): the take's reference is the
+            // thing's own portrait when it is in this moment (who it is, never where — so nobody already stands there
+            // and is faded in), else the very frame it goes on from
+            if (from) await save(i, { ckStill: (d.seen && !!film.thing && givenThing) || from });
             else if (first) await drawScene(i, carriedPlace ? [carriedPlace, ...(thing ? [thing] : [])] : pictured && d.seen && !!film.thing ? [pictured.pic] : []);
             else await drawScene(i, placeShot ? (thing ? [placeShot, thing] : [placeShot]) : []);
           }
@@ -642,7 +649,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           // (its way in: the last frame it goes on from — else, the first moment, drawn from its own scene)
           if (!text(records[i].ckOpens)) {
             let opens = from || "-";
-            if (!from) {
+            // (the first moment of a held film starts ON its own wide scene, people in place — no way in off it;
+            //  one where the thing is seen keeps its way in, so the thing is not there from the first frame)
+            if (!from && heldOpening(i, d)) opens = "-";
+            else if (!from) {
               try { opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take), image_input: [imageRef(base, text(records[i].ckStill) as string)], aspect_ratio: aspect, output_format: "jpg" }, true); }
               catch (e) { console.error(`[footage-film] moment ${i + 1}'s way in would not draw — it starts on its scene: ${short(e, 100)}`); }
             }
@@ -689,7 +699,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             look: lookFor(camera, clocks[i], counters[i]),
             hand: opts.hand,
             // (a moment that opens on the last frame of the one before HOLDS that shot — footage-film.ts → carriedState)
-            ...(carriedAt(i) ? { carried: carriedState(direction[i - 1], film.moments[i]?.line) } : {}),
+            ...(carriedAt(i) ? { carried: carriedOn.get(i) === "open"
+              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: false, opening: true, noticed: film.noticed }
+              : { ...carriedState(direction[i - 1], film.moments[i]?.line, film.filmer), seen: d.seen && !!film.thing, noticed: film.noticed } } : {}),
+            // (ONE voice for the one filming, the whole film through: theirs — a woman's for a woman)
+            voice: filmerIsWoman(film.filmer) ? FILM_VOICE_WOMAN : FILM_VOICE_MAN,
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),

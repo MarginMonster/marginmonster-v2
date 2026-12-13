@@ -114,6 +114,17 @@ export type FootageOutline = {
   moments: FootageMoment[];
   /** HORROR POV only (Phase C): the place picked and the scary meter — told to every writer of it (horror-pov.ts) */
   pov?: HorrorPov;
+  /** WHO IS FILMING (2026-12-13, the owner: "It is made out that the dad is recording, but he is also in frame"): ONE
+   *  specific person — relation and man or woman ("dad, a man in his forties"). Never in the picture; the voice is theirs. */
+  filmer?: string;
+  /** WHO NOTICES THE THING (2026-12-13, the owner: "They also all look at the creature, when in reality it should be just
+   *  ominous"): "" — nobody (the default); else exactly who, when, and how they react. */
+  noticed?: string;
+};
+/** who films and who notices, as an outline keeps them — clamped, never trusted */
+const filmerFields = (r: Record<string, unknown>): Pick<FootageOutline, "filmer" | "noticed"> => {
+  const filmer = words(r.filmer, 80), noticed = words(r.noticed, 200);
+  return { ...(filmer ? { filmer } : {}), ...(noticed && !/^(?:nobody|no one|none|noone|-)\.?$/i.test(noticed) ? { noticed } : {}) };
 };
 /** A POV film's own lines for its writers — none for any other camera. */
 const povOf = (o: Pick<FootageOutline, "camera" | "pov">): string[] => (o.camera === "pov" && o.pov ? povLines(o.pov) : []);
@@ -220,7 +231,7 @@ export function parseFootageOutline(raw: unknown, camera: CameraLook, aspect: "9
   const place = prose(o.place, FOOTAGE_LIMITS.place);
   const moments = momentsOf(o.moments, camera, momentCount(count)).map((m) => (porch && camera === "house" ? { ...m, room: PORCH.key } : m));
   if (place.length < 12 || moments.length < 2) return null;
-  return { v: 1, title: words(o.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, aspect), kind: kindOf(o.kind), place, thing: thingWords(o.thing), moments, ...(camera === "pov" && pov ? { pov } : {}) };
+  return { v: 1, title: words(o.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, aspect), kind: kindOf(o.kind), place, thing: thingWords(o.thing), moments, ...(camera === "pov" && pov ? { pov } : {}), ...(camera === "house" ? {} : filmerFields(o)) };
 }
 
 /** WHAT THE PAGE POSTS BACK — the outline the member approved, as text or as an object: validated, clamped, NEVER
@@ -234,7 +245,7 @@ export function cleanFootageOutline(o: unknown): FootageOutline | null {
   if (!camera) return null;
   const moments = momentsOf(r.moments, camera, FOOTAGE_MAX_MOMENTS);
   if (!moments.length) return null;
-  return { v: 1, title: words(r.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, r.aspect), kind: kindOf(r.kind), place: prose(r.place, FOOTAGE_LIMITS.place), thing: thingWords(r.thing), moments, ...(camera === "pov" && cleanPov(r.pov) ? { pov: cleanPov(r.pov) } : {}) };
+  return { v: 1, title: words(r.title, FOOTAGE_LIMITS.title) || "Found footage", camera, aspect: shapeFor(camera, r.aspect), kind: kindOf(r.kind), place: prose(r.place, FOOTAGE_LIMITS.place), thing: thingWords(r.thing), moments, ...(camera === "house" ? {} : filmerFields(r)), ...(camera === "pov" && cleanPov(r.pov) ? { pov: cleanPov(r.pov) } : {}) };
 }
 
 /** ONE MOMENT the writer wrote again ("another take on this moment"), checked — or null. What it does not say stays
@@ -307,7 +318,7 @@ export const FOOTAGE_BUILD = "THE FILM IS THE IDEA'S OWN EVENT AND NOTHING MORE:
 
 /** ONE CONTINUOUS RECORDING (2026-12-13 — the owner: "These are all intended to be singular short videos. Cuts are okay,
  *  but that reads as several videos jumbled together."): told to the outline's writer and to the direction's. */
-export const ONE_RECORDING = "IT IS ONE UNBROKEN RECORDING: the moments are consecutive stretches of the SAME video, seconds apart — never minutes later, never another day (unless THE IDEA itself spans nights). The camera is where the last moment left it, on the SAME framing, unless the one holding it moves it on screen: it does not pan, whip or push in to show something new — what happens next happens INSIDE the frame already in shot (a head leans out of the doorway that is already there behind the people), and a moment's still and beats describe that whole frame with the new thing as a detail in it, never a new shot of the new thing. The people, the things and the light are EXACTLY as the last moment left them: candles blown out stay out; whoever was at the table is still at the table; a door left open is still open. EVERYONE THE IDEA PUTS IN THE SCENE IS THERE FROM THE VERY FIRST FRAME — nobody appears between moments.";
+export const ONE_RECORDING = "IT IS ONE UNBROKEN RECORDING: the moments are consecutive stretches of the SAME video, seconds apart — never minutes later, never another day (unless THE IDEA itself spans nights). The camera is where the last moment left it, on the SAME framing, unless the one holding it moves it on screen: it does not pan, whip or push in to show something new — what happens next happens INSIDE the frame already in shot (a head leans out of the doorway that is already there behind the people), and a moment's still and beats describe that whole frame with the new thing as a detail in it, never a new shot of the new thing. THE FIRST MOMENT OPENS WITH THE SCENE ALREADY AS IT IS, on the framing the film holds: everyone the idea puts there already in place (seated, standing where they are), everything already on the table (the cake on it, its candles lit); never an empty room that fills. Nothing and nobody ever appears in place: a thing or a person arrives only by being carried or walking in from a real edge of the frame. The people, the things and the light are EXACTLY as the last moment left them: candles blown out stay out; whoever was at the table is still at the table; a door left open is still open. EVERYONE THE IDEA PUTS IN THE SCENE IS THERE FROM THE VERY FIRST FRAME — nobody appears between moments.";
 
 /** WRITE ME THE MOMENTS — the brief for the outline's writer: `count` moments from one camera, from the member's
  *  idea. `from`: the ready-made take their words started from (a handheld or body-cam scare, or a house scare). The
@@ -348,11 +359,11 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       : house
       ? `NOBODY IS FILMING: these are a house's own cameras, one in each room, and every moment is at night. Each moment names the room its camera is in — one of:\n${ROOMS_LIST}\nIn a moment the thing comes in through one of THAT room's own doors and is seen the whole way — or, in an early moment, nothing comes in at all and ONE thing in the room changes with nobody there to do it (${HOUSE_TRACE_EXAMPLES}) — never a light: the light in a house camera's picture never changes.`
       : camera === "pov" && pov ? povLines(pov).join("\n")
-      : `THE ONE FILMING is never in the picture: they hold the camera, and it sees what they look at — the people they are filming, when there are any. A scare is at night, or somewhere dark, unless THE IDEA says otherwise (a party, a birthday: the room's own light).${camera === "phone" ? " THE LIGHT is the room's own or the phone camera's — flat and white, from the lens itself: nobody carries a flashlight, and no line mentions a beam." : ""}`,
+      : `THE ONE FILMING is ONE specific person — "filmer": who they are to the people there and whether a man or a woman ("dad, a man in his forties", "the older sister, a girl of about fifteen"); THE IDEA's, when it says who films, else yours. They hold the camera and are NEVER in the picture: THE PLACE and every line name only the others (if dad films the party, there is no father at the table — mum, the kids, the guests). Their voice and words are that person's. WHO NOTICES — "noticed": "" when nobody in the picture notices the thing (the usual: it is there only for whoever watches, and the one filming does not notice it either), else exactly who notices it, in which moment, and how that one person reacts; only when THE IDEA says someone sees it. They hold the camera, and it sees what they look at — the people they are filming, when there are any. A scare is at night, or somewhere dark, unless THE IDEA says otherwise (a party, a birthday: the room's own light).${camera === "phone" ? " THE LIGHT is the room's own or the phone camera's — flat and white, from the lens itself: nobody carries a flashlight, and no line mentions a beam." : ""}`,
     "No blood, no gore, no wounds; nobody is hurt; everyone is fully clothed.",
     CHILD_SAFE,
     ...(camera === "bodycam" ? [WORN_BOUNDS] : []),
-    `Answer with JSON only — the title, the place, the thing and every line in the language THE IDEA is written in: {"title": a short name for the film (2–5 words), "kind": "scare" or "plain", "place": THE PLACE, in two or three sentences, "thing": THE THING, in one or two sentences, or "", "moments": [exactly ${n}, in the order they are seen: {"when": ${FOOTAGE_CARDS || night ? `the card — when this was recorded, ${cardRule(camera, first)}` : `when this moment is — ${timeRule()}`}, "line": what the camera catches — one sentence, 180 characters at most, "seconds": how long the shot is, ${secondsRule(camera)}${house ? ', "room": the room, by its key' : ""}}]}`,
+    `Answer with JSON only — the title, the place, the thing and every line in the language THE IDEA is written in: {"title": a short name for the film (2–5 words), "kind": "scare" or "plain", "place": THE PLACE, in two or three sentences, "thing": THE THING, in one or two sentences, or "", "filmer": who is filming, a few words, "noticed": who notices the thing and how, or "", "moments": [exactly ${n}, in the order they are seen: {"when": ${FOOTAGE_CARDS || night ? `the card — when this was recorded, ${cardRule(camera, first)}` : `when this moment is — ${timeRule()}`}, "line": what the camera catches — one sentence, 180 characters at most, "seconds": how long the shot is, ${secondsRule(camera)}${house ? ', "room": the room, by its key' : ""}}]}`,
   ].join("\n");
 }
 
@@ -459,8 +470,8 @@ export function footageOutlineSchema(count: number, house = false, porch = false
   return {
     name: "footage_outline",
     schema: {
-      type: "object", additionalProperties: false, required: ["title", "kind", "place", "thing", "moments"],
-      properties: { title: { type: "string" }, kind: { type: "string", enum: ["scare", "plain"] }, place: { type: "string" }, thing: { type: "string" }, moments: { type: "array", minItems: n, maxItems: n, items: MOMENT_SCHEMA(house, porch) } },
+      type: "object", additionalProperties: false, required: ["title", "kind", "place", "thing", "filmer", "noticed", "moments"],
+      properties: { title: { type: "string" }, kind: { type: "string", enum: ["scare", "plain"] }, place: { type: "string" }, thing: { type: "string" }, filmer: { type: "string" }, noticed: { type: "string" }, moments: { type: "array", minItems: n, maxItems: n, items: MOMENT_SCHEMA(house, porch) } },
     },
   };
 }
@@ -517,10 +528,32 @@ export const FILMER_MOVES = /\b(?:I|we|dad|mum|mom|the (?:one|person|man|woman|k
 /** WHAT A CARRIED MOMENT GOES ON FROM, in words (2026-12-13 — told to its take: take.ts → carriedPrompt): the moment
  *  before's own scene and how it ended — who is in the frame and where, what was done to things — and whether this
  *  moment's line has the one filming move. */
-export function carriedState(before: DirectedMoment | null | undefined, line: unknown): { asIs: string; moves: boolean } {
-  const said = before?.cam === "hand" ? [words(before.take.still, 300), before.take.beats?.[2] ? `As it ended: ${words(before.take.beats[2], 200)}` : ""].filter(Boolean).join(" ") : "";
+export function carriedState(before: DirectedMoment | null | undefined, line: unknown, filmer?: string): { asIs: string; moves: boolean } {
+  const said = before?.cam === "hand" ? [filmerOut(words(before.take.still, 300), filmer), before.take.beats?.[2] ? `As it ended: ${filmerOut(words(before.take.beats[2], 200), filmer)}` : ""].filter(Boolean).join(" ") : "";
   return { asIs: said || "The same scene as the first frame, exactly as it stands.", moves: FILMER_MOVES.test(String(line ?? "")) };
 }
+
+/** WHO IS FILMING, as kin: the words for them a place or a scene might use ("dad" → dad, daddy, father, husband…). */
+const KIN = ["dad|daddy|father|husband|papa", "mum|mom|mummy|mommy|mother|wife|mama", "grandma|granny|grandmother|nana", "grandpa|grandad|granddad|grandfather", "brother", "sister", "uncle", "aunt|auntie"];
+const kinOf = (filmer: unknown): string | null => KIN.find((k) => new RegExp(`\\b(?:${k})\\b`, "i").test(String(filmer ?? ""))) || null;
+/** THE ONE FILMING TAKEN OUT of words that describe the picture (2026-12-13: the dad filmed the party and "a father in a
+ *  blue shirt" stood at the table): "mum and dad" keeps mum; any sentence still about them goes. Nothing to take out —
+ *  or a filmer with no kin word ("a woman in her thirties") — leaves the words as they are. */
+export function filmerOut(text: string, filmer?: string): string {
+  const k = kinOf(filmer);
+  if (!k || !text) return text;
+  const art = "(?:the |a |her |his |their |our |your |my )?";
+  const s = text
+    // ("Mum and dad are there" → "Mum is there")
+    .replace(new RegExp(`\\b(\\w+)\\s+(?:and|&)\\s+${art}(?:${k})\\s+are\\b`, "gi"), "$1 is")
+    // (a clause they are the subject of — ", and dad stands at the end of the table" — goes whole)
+    .replace(new RegExp(`[,;]\\s*(?:and\\s+|while\\s+)?${art}(?:${k})\\s+(?:is|are|was|were|has|have|stands?|sits?|holds?|leans?|claps?|watches|grins|smiles|laughs|looks|waits|helps|keeps|carries|brings|lights|cuts|sings|stood|sat)\\b[^,;.]*`, "gi"), "")
+    .replace(new RegExp(`\\s*(?:,|\\band\\b|&)\\s*${art}(?:${k})\\b`, "gi"), "")
+    .replace(new RegExp(`\\b${art}(?:${k})\\s*(?:,|\\band\\b|&)\\s*`, "gi"), "");
+  return s.split(/(?<=[.;!?])\s+/).filter((c) => !new RegExp(`\\b(?:${k})\\b`, "i").test(c)).join(" ").trim();
+}
+/** THE ONE FILMING'S VOICE: a woman's for a woman, a girl, a mum… — else a man's. */
+export const filmerIsWoman = (filmer: unknown): boolean => /\b(?:woman|women|girl|lady|she|her|mum|mom|mummy|mommy|mother|wife|mama|grandma|granny|grandmother|nana|sister|aunt|auntie|daughter|niece|bride|girlfriend)\b/i.test(String(filmer ?? ""));
 /** A film's direction: one entry for each moment of its outline, in order — null where the writer's answer for
  *  that moment was not one to film. */
 export type FootageDirection = Array<DirectedMoment | null>;
@@ -542,6 +575,10 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
       ? `THE HOUSE: ${o.place || "an ordinary house"}\nTHE ROOMS its cameras are in — each exactly as its camera has it; a door or doorway named in a moment must be one of that room's own:\n${rooms.map((r) => `${r.name}: ${r.empty}`).join("\n")}`
       : `THE PLACE — the same in every moment. It is drawn from these words, so never describe it differently: ${o.place || "(not said: keep it the same from moment to moment)"}`,
     `THE THING — the same one in every moment it is in. Its look is drawn from these words; never describe it differently and never add to it: ${o.thing || "nothing recurs — each moment is about what its own line says"}`,
+    ...(o.camera === "house" ? [] : [
+      `THE ONE FILMING: ${o.filmer || "the person holding the camera"} — behind the camera and NEVER in the picture: no still, beat or line puts them among the people there.`,
+      o.noticed ? `WHO NOTICES THE THING: ${o.noticed} — that one person, only then, reacting as they really would; the others react to THEM, never all turning at once.` : "WHO NOTICES THE THING: NOBODY. Nobody in the picture looks toward it, turns, pauses or reacts — they carry on with what they are doing, backs or sides to it — and the one filming does not notice it either: no line is about it.",
+    ]),
     ...povOf(o),
     `THE MOMENTS:\n${sheet(o)}`,
     // (the outline IS the idea by now: its last line is how the film ends)
@@ -573,7 +610,7 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
     ONE_RECORDING,
     `A GLIMPSE STAYS A GLIMPSE: when a moment's line keeps the thing small, far or brief, the camera's subject is what it is filming (the people, the party), the thing is small in the picture — a head leaning out past a door frame, half of it, on a body standing just out of sight and lit like the doorway, never a face floating on black — and the ONE quick movement its line asks for (snapping back out of sight) is allowed; it never approaches. People in the place who are not the thing are the same people in every moment, described as the outline describes them. ${CHILD_SAFE}`,
     "NOBODY IN THE PICTURE EVER SPEAKS, and no spoken word is written anywhere but in \"says\": the video model moves the only mouth it can see to any word it is given.",
-    `THE ONE FILMING is never seen: write what THE CAMERA does ("the camera backs away"), never what their body does. What they SAY is recorded on its own and laid over the shot — "says": one or two short lines for each moment, each with the mood it is said in, one of: ${TAKE_MOODS.join(", ")}. What a real person would actually blurt in THIS moment, specific to what they know by now (a name, what they heard, what happened the night before), broken off, 3 to 12 words — never a stock line ("what are you doing", "who is there", "hello?" on its own, "no no", "oh god"). ${plain ? "Nobody is frightened in this film: calm, excited, laughing, annoyed, whispering or shouting." : "The mood builds with the film: nobody is terrified in the first moment — they are annoyed, curious, half asleep; fear is for when it has been earned."}`,
+    `THE ONE FILMING is never seen: write what THE CAMERA does ("the camera backs away"), never what their body does. What they SAY is recorded on its own and laid over the shot — "says": NONE, one or two short lines for a moment, each with the mood it is said in, one of: ${TAKE_MOODS.join(", ")}. They SOUND LIKE THE SCENE they are in, as the person they are — a parent at a birthday is warm and ordinary ("okay, ready? blow!"), never frightened by what they have not seen — and they say little. Their lines run on across the moments as one person's talk through one recording: never a fresh start each moment. They never speak about the thing unless THE ONE FILMING is who notices it. What a real person would actually blurt in THIS moment, specific to what they know by now (a name, what they heard, what happened the night before), broken off, 3 to 12 words — never a stock line ("what are you doing", "who is there", "hello?" on its own, "no no", "oh god"). ${plain ? "Nobody is frightened in this film: calm, excited, laughing, annoyed, whispering or shouting." : "The mood builds with the film: nobody is terrified in the first moment — they are annoyed, curious, half asleep; fear is for when it has been earned."}`,
     ...(worn ? [`${WORN_BOUNDS} "radio": what a dispatcher says over the radio as the FIRST moment opens — ONE short call: a unit number, why they were sent, a MADE-UP house number and street.`] : []),
     ...(which ? [which] : []),
     `Answer with JSON only, in English whatever language the outline is in: {${worn ? '"radio": the dispatcher\'s call, ' : ""}"moments": [one for each of moments ${numbers(only, n)}, in order: {"n": the moment's number, "seen": true or false, "who": what to call what the camera finds, lower case, 1–3 words ("she", "the figure", "the dog", "the door"), "still": THE SCENE THE CAMERA ARRIVES AT in this moment, as one picture, in 2–3 sentences — where the camera is, what is in front of it and how far away, the light — without describing the place or the thing over again, "opens": WHERE THE CAMERA LOOKS FIRST, as one picture of the same place with what the moment is about NOT in it, one or two sentences, "first": what the camera sees and what its holder is doing for those two seconds, one sentence starting "the camera", "finds": how the camera gets from there to its subject, a few words starting with a verb ("swings up to the hallway ahead"), "beats": [the three beats, one or two sentences each, in the present tense], "says": [{"text": the line, "mood": its mood} — one or two], "asks": "looking" if the first line is said BEFORE the camera finds its subject, "found" if on seeing it, "ends": how the moment ends — "comes" (it comes toward the camera), "stays" (the camera stays on it and the light does not change), "dark" (the light goes out or changes), "away" (the camera turns or swings away from it), "sound": the sound of the place and of what happens, in a few words}]}`,
@@ -605,7 +642,7 @@ export function footageDirectionSchema(camera: CameraLook): { name: string; sche
           type: "object", additionalProperties: false, required: ["n", "seen", "who", "still", "opens", "first", "finds", "beats", "says", "asks", "ends", "sound"],
           properties: {
             n, seen, who: str, still: str, opens: str, first: str, finds: str, beats: { type: "array", items: str, minItems: 3, maxItems: 3 },
-            says: { type: "array", minItems: 1, maxItems: 2, items: { type: "object", additionalProperties: false, required: ["text", "mood"], properties: { text: str, mood: { type: "string", enum: [...TAKE_MOODS] } } } },
+            says: { type: "array", minItems: 0, maxItems: 2, items: { type: "object", additionalProperties: false, required: ["text", "mood"], properties: { text: str, mood: { type: "string", enum: [...TAKE_MOODS] } } } },
             asks: { type: "string", enum: ["looking", "found"] }, ends: { type: "string", enum: ["comes", "stays", "dark", "away"] }, sound: str,
           },
         } },
@@ -835,8 +872,10 @@ const heldTo = (o: Pick<FootageOutline, "kind" | "camera">, seen: boolean): stri
  *    refs 1   drawn FROM the first picture (the reference): the same place, at another moment.
  *    refs 2   …and from the picture the thing was drawn up close in (the second reference): the same one.
  *  `seen`: the thing is in this picture (else it is not named in it at all). */
-export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean } = {}): string {
-  const still = stop(words(m.still, 700)), place = words(o.place, FOOTAGE_LIMITS.place), thing = m.seen ? words(o.thing, FOOTAGE_LIMITS.thing) : "";
+export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean } = {}): string {
+  // (WHO IS FILMING is behind the camera: taken out of the place and the scene, and said to be out of the picture)
+  const behind = o.filmer && o.camera !== "house" ? ` The one filming — ${words(o.filmer, 80)} — is behind the camera and is NOT in the picture.` : "";
+  const still = stop(filmerOut(words(m.still, 700), o.filmer)) + behind, place = filmerOut(words(o.place, FOOTAGE_LIMITS.place), o.filmer), thing = m.seen ? words(o.thing, FOOTAGE_LIMITS.thing) : "";
   // (held to what is IN the picture: a scare's moment with something in it — a film whose writer named no thing that
   //  recurs still has one in its moment — is never told "no figure" over a still that has one. Review, 2026-11-25.)
   // (WHO'S IN IT, 2026-12-12: a cast figure is held to its own portrait — "the reference image" when it is the only
