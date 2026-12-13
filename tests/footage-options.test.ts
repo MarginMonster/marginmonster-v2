@@ -157,8 +157,8 @@ test("every length and every house film is priced at 30% profit, at the annual t
   }
   assert.deepEqual([footageTakeTokens(8), footageTakeTokens(10), footageTakeTokens(12), footageTakeTokens(60, 4)], [80, 95, 110, 525]);
   // the page shows what will be charged: the length's and the parts'
-  assert.ok(ROUTE.includes("const tokNow = footageTakeTokens(lenSecs, lenParts);"));
-  assert.ok(ROUTE.includes("footageTakeTokens(seconds, parts)"));
+  assert.ok(ROUTE.includes("const tokNow = footageTakeTokens(lenSecs, lenParts, !house);"));
+  assert.ok(ROUTE.includes("footageTakeTokens(seconds, parts, "));
 });
 
 test("the dress renders every option: Apple and Android differ, a sideways phone is turned, a square camcorder is cut, digital has no tape", () => {

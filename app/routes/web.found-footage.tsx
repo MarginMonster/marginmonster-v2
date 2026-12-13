@@ -106,7 +106,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     hasPlan: !!shop.activePlan?.active,
     // THE PRICE (plan-config.ts → footageTakeTokens: COGS ÷ 0.70 at the annual token): what one take of the rule's ten
     // seconds is charged — and whether it is (the Movie Maker's own switch, FILM_PRICED; an admin is never charged)
-    takeTokens: footageTakeTokens(FOOTAGE_ONE_TAKE_SECONDS),
+    takeTokens: footageTakeTokens(FOOTAGE_ONE_TAKE_SECONDS, 1, true),
     priced: filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email),
     canFilm: !!shop.activePlan?.active && capabilitiesFor(shop.activePlan).has("creatorvideo"),
     kept,
@@ -206,7 +206,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // (a house film of several cameras: every part's seconds, and a pair of pictures for each part — plan-config.ts)
     const parts = outline ? outline.moments.length : Math.max(1, Number(job.payload.takeMoments) || 1);
     const seconds = outline ? outline.moments.reduce((a, m) => a + m.seconds, 0) : Number(job.payload.takeSeconds) || FOOTAGE_ONE_TAKE_SECONDS;
-    const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds, parts) : 0;
+    const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds, parts, job.payload.takeCamera !== "house") : 0;
     let unbacked = 0, unbackedFromExtra = 0;
     try {
       const paid = cost > 0 ? await spendTokens(shop.id, cost) : { fromExtra: 0 };
@@ -654,7 +654,8 @@ export default function FoundFootage() {
   // THE LENGTH, and what it costs (plan-config.ts → footageTakeTokens: COGS ÷ 0.70 at the annual token)
   const lenSecs = houseFilm ? houseLen : LENGTH_CAMS.includes(pick.camera) ? takeLen : FOOTAGE_ONE_TAKE_SECONDS;
   const lenParts = houseFilm ? houseParts(houseLen, camList).length : 1;
-  const tokNow = footageTakeTokens(lenSecs, lenParts);
+  // (a held one take draws its last frame too — never the house camera's: plan-config.ts)
+  const tokNow = footageTakeTokens(lenSecs, lenParts, !house);
   const rows: OptionRow[] = optionRows(pick.camera, doorOn);
   const optSig = FOOTAGE_ONE_TAKE ? JSON.stringify([tod, phone ? [phoneKind, orient] : 0, pick.camera === "camcorder" ? [camShape, camLookPick] : 0, lenSecs, houseFilm ? camList : 0]) : "";
   const camOfRoom = (key: string) => { const i = d.kept.indexOf(key); return `CAM ${(i >= 0 ? i : d.kept.length) + 1}`; };

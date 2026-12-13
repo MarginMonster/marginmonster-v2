@@ -137,8 +137,8 @@ test("THE PRICE: 30% profit at the annual token — never under COGS ÷ 0.70, by
   }
   assert.deepEqual([8, 10, 12].map((s) => footageTakeTokens(s)), [80, 95, 110]);
   const ui = src("../app/routes/web.found-footage.tsx");
-  assert.ok(ui.includes("takeTokens: footageTakeTokens(FOOTAGE_ONE_TAKE_SECONDS),") && ui.includes('priced: filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email),'));
-  assert.ok(ui.includes("const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds, parts) : 0;"));
+  assert.ok(ui.includes("takeTokens: footageTakeTokens(FOOTAGE_ONE_TAKE_SECONDS, 1, true),") && ui.includes('priced: filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email),'));
+  assert.ok(ui.includes("const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds, parts, job.payload.takeCamera !== \"house\") : 0;"));
   assert.ok(ui.includes("prePaid: true, chargedTokens: cost, chargedFromExtra: paid.fromExtra") && ui.includes("await refundTokens(shop.id, unbacked, unbackedFromExtra)"));
   // (what the chips add up to — the length, and a house film's parts)
   assert.ok(ui.includes('t("{n} tokens", { n: tokNow })'));

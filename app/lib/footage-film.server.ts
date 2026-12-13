@@ -65,7 +65,10 @@ import { PORCH, houseRoom, keptHouseOf, type KeptHouse } from "./house-cam";
 import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
-import { FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, sameWords, shapeFor, type TakeLine } from "./take";
+import { FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, sameWords, shapeFor, type TakeLine } from "./take";
+import { footageLastPrompt, lastFrameWanted } from "./footage-film";
+/** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
+const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
 import { camToday, drawClothed, drawPicture, generateTake, imageRef, makeTake, renders, rerolls, run, stamp, type TakeDress } from "./take.server";
 import { dressedInWater } from "./story-picture";
 import { checkpointJob, ffprobeBin, runFfmpeg } from "./ugc-ad-pipeline.server";
@@ -696,6 +699,17 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             }
             await save(i, { ckOpens: opens });
           }
+          // THE LAST FRAME (one take): drawn from its first, only what the take's own last frame says changed
+          if (lastFrameOn() && !text(records[i].ckLast)) {
+            let lastPic = "-";
+            if (lastFrameWanted({ oneShot, first, last: d.take.last, seen: d.seen && !!film.thing, glimpse: isGlimpse(d.take) })) {
+              const opened = text(records[i].ckOpens);
+              const fromPic = opened && opened !== "-" ? opened : text(records[i].ckStill);
+              try { if (fromPic) lastPic = await drawPicture({ prompt: footageLastPrompt(film, d.take.last || "", false), image_input: [imageRef(base, fromPic)], aspect_ratio: aspect, output_format: "jpg" }, true); }
+              catch (e) { console.error(`[footage-film] moment ${i + 1}'s last frame would not draw — it rolls without one: ${short(e, 100)}`); }
+            }
+            await save(i, { ckLast: lastPic });
+          }
           await rollHand(i);
           first = false;
         }
@@ -724,6 +738,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       // 4) THE TAKES — three rolling at once (one after another when carrying: above), their encodes taking turns with
       //    every other job's (ffmpeg-turn.ts)
       if (!carrying) await inTurns(live().filter((i) => !finished(i)), FOOTAGE_ROLLS_AT_ONCE, rollHand);
+      function hasLast(i: number): boolean { const l = text(records[i].ckLast); return !!l && l !== "-"; }
       async function rollHand(i: number): Promise<void> {
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
         const r = records[i];
@@ -731,7 +746,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           const m = await makeTake({
             shopId: opts.shopId, camera, aspect,
             // (its parts and its two pictures arrive made: makeTake writes and draws nothing for a film)
-            resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },
+            resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
             // (its early cut is cut off only when the rule's eight seconds are left)
             ...(oneShot ? { least: FOOTAGE_LEAST_SECONDS } : {}),
@@ -740,7 +755,9 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             hand: opts.hand,
             // (a moment that opens on the last frame of the one before HOLDS that shot — footage-film.ts → carriedState)
             ...(carriedAt(i) ? { carried: carriedOn.get(i) === "open"
-              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i), opening: true, noticed: film.noticed }
+              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i), opening: true, noticed: film.noticed,
+                  // (with an END frame the thing's portrait cannot go too: who it is, in words — the cast's own look)
+                  ...(hasLast(i) ? { ends: true, looks: pictured?.look || film.thing || undefined } : {}) }
               : { ...carriedState(direction[i - 1], film.moments[i]?.line, film.filmer), seen: d.seen && !!film.thing, noticed: film.noticed } } : {}),
             // (ONE voice for the one filming, the whole film through: theirs — a woman's for a woman)
             voice: filmerIsWoman(film.filmer) ? FILM_VOICE_WOMAN : FILM_VOICE_MAN,

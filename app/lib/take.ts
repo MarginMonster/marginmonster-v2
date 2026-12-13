@@ -143,6 +143,11 @@ export type Take = {
   ends?: TakeEnding;
   /** DRAMA: where the camera stops on the person, as the direction says it ("at the window") */
   stops?: string;
+  /** THE LAST FRAME, as a still (a found-footage ONE TAKE — 2026-12-13, "Behind the Birthday Cake": told the candles are
+   *  blown out and the woman snaps back, the engine kept the candles lit and her in the doorway to the end): where
+   *  everyone is, what has changed, whether the thing is still in it. Drawn from the first frame and handed to the engine
+   *  as the take's END frame (footage-film.server.ts → ckLast). Unset: no end frame, as before. */
+  last?: string;
 };
 
 /** `cams`: the cameras a scare is written for (unset: the three held in a hand — a phone, a camcorder, none).
@@ -401,6 +406,11 @@ export type Carried = {
   opening?: boolean;
   /** who notices the thing — "" or unset: nobody (footage-film.ts → FootageOutline.noticed) */
   noticed?: string;
+  /** an END frame is handed to the engine with the take (Take.last, drawn) — the take is told to arrive at it */
+  ends?: boolean;
+  /** THE THING'S LOOK IN WORDS — when no reference picture can go with the take (Kling 3 Omni refuses reference
+   *  pictures together with an end frame: "Cannot use reference images together with end_image", 2026-12-13) */
+  looks?: string;
 };
 /** WHO NOTICES (the owner, of "Birthday Candles": "They also all look at the creature, when in reality it should be just
  *  ominous. Or if they do look at it, provide a realistic reaction"). */
@@ -434,12 +444,22 @@ export const NOBODY_THERE = "Nothing and nobody else is in it: every doorway, wi
  *  that is a new shot of a new place). The camera stays where the first frame has it; the moment happens INSIDE it. */
 export const HOLD_SHOT = "The camera STAYS WHERE IT IS, on exactly the first frame's framing, with only a hand's small drift: no pan, no whip, no tilt, no push-in, no zoom, no cut-away, no new angle, never a close-up. Everything below happens INSIDE this frame; anything new stays a small detail where it is.";
 export const HOLD_MOVES = "The camera stays on the same scene from the same place: the one filming moves it only as the words below say, slowly, in one smooth move, and comes back to rest — never a whip, never a cut-away, never a close-up, and it never shows a different place.";
-export const HOLD_STATE = "Everything in the first frame stays as it is: the same people, faces, clothes and places, the same room and light; whatever was blown out stays out, whatever was cut, spilled or moved stays so; nothing is relit or replaced, and nobody new comes in except as said below. Nothing in the picture has writing, lettering or numbers on it: a cake is plain icing, a sign or a label is blank.";
+/** WHAT THE WORDS CHANGE, CHANGES ("Behind the Birthday Cake", 2026-12-13: told everything "stays as it is … the same
+ *  light", the engine never let the children blow the candles out) */
+export const CHANGES_STAY = "Whatever these words change does change, plainly, and stays changed to the last frame: a flame blown out goes out and smokes, a door pushed shut is shut, what is picked up is held.";
+export const HOLD_STATE = "Everything in the first frame stays as it is unless the words below change it: the same people, faces, clothes and places, the same room and light; whatever was blown out stays out, whatever was cut, spilled or moved stays so; nothing is relit or replaced, and nobody new comes in except as said below. Nothing in the picture has writing, lettering or numbers on it: a cake is plain icing, a sign or a label is blank.";
 
 /** A CARRIED MOMENT'S DIRECTION: the same take, held — no "first two seconds" off the subject and no camera that finds
  *  anything; the frame as it stands, then what happens inside it. A drama's and a plain take's keep their own shape
  *  rules out (no creature rules), a scare keeps the thing's. */
-export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carried): string {
+/** the hold rule, short — what a carried take's direction says when the whole one will not fit */
+export const HOLD_STATE_SHORT = "Everything in the first frame stays as it is unless the words below change it; nothing is relit or replaced. Nothing has writing on it.";
+
+/** words cut at a word, never mid-word ("he watches the table f.") */
+const clip = (s: string, max: number): string => { const x = one(s, 320); if (x.length <= max) return x; const c = x.slice(0, max); const sp = c.lastIndexOf(" "); return (sp > max * 0.6 ? c.slice(0, sp) : c).replace(/[,;:\s]+$/, ""); };
+
+export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carried, squeeze = 0): string {
+  if (c.opening) return oneTakePrompt(t, camera, ref, c);
   const plain = t.genre === "plain" || t.genre === "drama";
   const who = one(t.who, 40) || "it";
   // ("the woman" is a her, not an it)
@@ -459,21 +479,62 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const text = [
     `${(plain ? HELD_PLAIN : HELD)[camera]}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
     `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${c.moves ? HOLD_MOVES : HOLD_SHOT}`,
-    `AS IT STANDS: ${stop(one(c.asIs, 320))} ${HOLD_STATE} ${NOTHING_APPEARS}`,
-    glimpse && seen && !plain
-      ? `WHAT HAPPENS, in this same frame: everyone carries on exactly as they were, doing what they do in the first frame. ONE THING HAPPENS in these ${t.seconds ?? TAKE_SECONDS} seconds, and it is the whole of the take:`
-      : `WHAT HAPPENS, in this same frame: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)}`,
+    `AS IT STANDS: ${stop(one(c.asIs, 320))} ${squeeze >= 3 ? HOLD_STATE_SHORT : HOLD_STATE}${squeeze >= 1 ? "" : ` ${NOTHING_APPEARS}`}`,
+    `WHAT HAPPENS, in this same frame — and it really happens, on screen, in these ${t.seconds ?? TAKE_SECONDS} seconds: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)} ${CHANGES_STAY}`,
+    ...(t.last ? [`THE LAST FRAME${c.ends ? ", exactly the end picture given" : ""}: ${stop(one(t.last, 260))}`] : []),
     plain ? (seen ? "Everything moves the way it really would, at its real speed." : `Everything moves the way it really would, at its real speed. ${NOBODY_THERE}`) : figure,
     "The one filming is never in the picture. Nothing flashes or glitches.",
     `Sound: ${one(t.sound, 90) || "the quiet of the place"}. No voice at all. No music.`,
   ].join(" ");
-  // (too long: the quoted words give way — the moment's beats and what it goes on from, cut a third at a time — never
-  //  the rules at the end: a held take cut at the cap lost how its figure arrives, leaves, and that nobody notices)
+  // (too long — what gives way, in order: a rule said elsewhere, then what it goes on from, then the long hold rule,
+  //  and only LAST the beats, a third at a time and at a word. 2026-12-13, "Behind the Birthday Cake": the beats were
+  //  cut first, to "he watches the table f.", and the engine never did the action. Never the rules at the end.)
   if (text.length <= TAKE_PROMPT_MAX) return text;
-  const long = Math.max(...t.beats.map((x) => one(x, 300).length), one(c.asIs, 320).length);
-  if (long < 80) return text.slice(0, TAKE_PROMPT_MAX);
-  const cut = (x: string) => one(x, Math.floor(Math.min(long, one(x, 320).length) * 0.67));
-  return carriedPrompt({ ...t, beats: t.beats.map(cut) as [string, string, string] }, camera, ref, { ...c, asIs: cut(c.asIs) });
+  if (squeeze === 0) return carriedPrompt(t, camera, ref, c, 1);
+  if (squeeze === 1) return carriedPrompt(t, camera, ref, { ...c, asIs: clip(c.asIs, 160) }, 2);
+  if (squeeze === 2) return carriedPrompt(t, camera, ref, c, 3);
+  const long = Math.max(...t.beats.map((x) => one(x, 300).length));
+  if (long < 60 || squeeze > 8) return text.slice(0, TAKE_PROMPT_MAX);
+  const cut = (x: string) => clip(x, Math.floor(Math.min(long, one(x, 300).length) * 0.75));
+  return carriedPrompt({ ...t, beats: t.beats.map(cut) as [string, string, string] }, camera, ref, c, squeeze + 1);
+}
+
+/** ONE TAKE, LEAN (2026-12-13, "Behind the Birthday Cake": the held opening's direction filled the engine's 2,500
+ *  characters with rules, the cap-shrinker cut the ACTION to a few words, and the engine did the one thing left whole —
+ *  the woman, from the reference, standing — while the children never blew the candles out). Now: the camera rule, what
+ *  happens on a simple time line, the LAST FRAME (also handed in as a picture when `c.ends`), who the thing is and how
+ *  it comes and goes, sound. The action is never cut: the rules are few enough that it fits whole. */
+export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carried): string {
+  const plain = t.genre === "plain" || t.genre === "drama";
+  const secs = t.seconds ?? TAKE_SECONDS;
+  const who = one(t.who, 40) || "it";
+  const her = /\b(?:she|woman|girl|lady|mother|mum|mom|grandma|wife)\b/i.test(who) ? "her" : /\b(?:he|man|boy|father|dad|grandpa|husband)\b/i.test(who) ? "his" : "its";
+  const pron = her === "her" ? "she" : her === "his" ? "he" : "it";
+  const obj = her === "its" ? "it" : her === "his" ? "him" : "her";
+  const seen = c.seen !== false && !plain;
+  const glimpse = seen && isGlimpse(t);
+  // (a simple time line: thirds of the take — the engine keeps the ORDER even where it does not keep the seconds)
+  const a = Math.max(2, Math.round(secs * 0.3)), b = Math.max(a + 1, Math.round(secs * 0.6));
+  const [b1, b2, b3] = t.beats.map((x) => one(x, 300));
+  const figure = !seen ? (plain ? "" : NOBODY_THERE) : [
+    c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
+    `${cap(who)} ${c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")}` : `looks exactly as in ${ref} (who, never the place)`}${c.looks ? " — lit ONLY by the room's own dim light, half in shadow, as grainy and muted as everything else, never brighter or sharper than the people there" : ""} and is NOT in the first frame: ${pron} comes in by moving, from behind a door frame or an edge, lit like the room, small in the picture; ${pron} ${ARRIVES_MOVING}.`,
+    glimpse
+      ? `ONLY ${her.toUpperCase()} HEAD AND ONE SHOULDER lean out past the edge, hold a moment, then pull back the same way and ${pron} is GONE: the place ${pron} came from is empty again to the last frame.`
+      : `Once in, ${pron} stays where ${pron} stops, still, to the last frame — never runs at the camera, never screams.`,
+    SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(her)} mouth stays closed.`,
+  ].filter(Boolean).join(" ");
+  const text = [
+    `${(plain ? HELD_PLAIN : HELD)[camera]}. ONE continuous take of ${secs} seconds, no cuts; nobody speaks.${childSafe(t.still, ...t.beats)}`,
+    c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
+    `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
+    `0 to ${a} seconds: ${stop(b1)} ${a} to ${b} seconds: ${stop(b2)} ${b} to ${secs} seconds: ${stop(b3)}`,
+    CHANGES_STAY,
+    ...(t.last ? [`THE LAST FRAME${c.ends ? " (the end picture given)" : ""}: ${stop(one(t.last, 260))}`] : []),
+    figure,
+    `Nothing written anywhere; nothing flashes or glitches. Sound: ${one(t.sound, 90) || "the quiet of the place"}. No voice, no music.`,
+  ].filter(Boolean).join(" ");
+  return text.length <= TAKE_PROMPT_MAX ? text : text.slice(0, TAKE_PROMPT_MAX);
 }
 
 /** How long a take's END is, as its direction says it: the last FOUR seconds — of a take as short as a film's

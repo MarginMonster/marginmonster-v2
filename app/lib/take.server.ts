@@ -65,6 +65,11 @@ import { clothedEditOn, keepClothed } from "./clothed.server";
 //  arrive at, fal-video-body.ts — at the two tiers the acted films use, in film-dialogue.server.ts's order.)
 const FAL_OMNI_STD = "fal-ai/kling-video/o3/standard/reference-to-video";
 const FAL_OMNI = "fal-ai/kling-video/o3/pro/reference-to-video";
+/** A TAKE WITH AN END FRAME (2026-12-13, footage-film.server.ts → ckLast): Kling 3 Omni refuses reference pictures
+ *  together with an end frame ("Cannot use reference images together with end_image", Replicate, read that day), so
+ *  such a take goes to the O3 image-to-video endpoints — its first frame and its last, nothing else. */
+const FAL_OMNI_ENDS = "fal-ai/kling-video/o3/pro/image-to-video";
+const FAL_OMNI_ENDS_STD = "fal-ai/kling-video/o3/standard/image-to-video";
 const REP_OMNI = "kwaivgi/kling-v3-omni-video";
 const TAKE_POLL_MS = 20 * 60_000;
 /** How many times a take is rolled again because the engine SPOKE or CUT (0 = never). Each one is a whole take
@@ -137,7 +142,7 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
  *  in the air at once (2026-11-25). So the asking is said (`onSubmit`: its host, model and id, kept as ckRoll), and a
  *  job that stopped with a roll in the air WAITS FOR THAT ROLL (`pending`) instead of asking — and paying — again.
  *  When it cannot be had (it failed; its host has forgotten it), the take is rolled afresh. */
-export async function rollTake(o: { first: string; scene: string; direction: (ref: string) => string; aspect: "9:16" | "16:9"; seconds?: number; pending?: string; onSubmit?: (handle: string) => Promise<void> | void }): Promise<{ url: string; host: string }> {
+export async function rollTake(o: { first: string; scene: string; direction: (ref: string) => string; aspect: "9:16" | "16:9"; seconds?: number; /** the frame it must END on (no reference picture then) */ last?: string; pending?: string; onSubmit?: (handle: string) => Promise<void> | void }): Promise<{ url: string; host: string }> {
   const secs = Math.max(3, Math.min(15, Math.round(o.seconds ?? TAKE_SECONDS)));
   if (o.pending) {
     const [host, model, id] = o.pending.split("|");
@@ -147,12 +152,12 @@ export async function rollTake(o: { first: string; scene: string; direction: (re
     }
   }
   const asked = async (host: string, model: string, id: string): Promise<string> => { try { await o.onSubmit?.(`${host}|${model}|${id}`); } catch { /* the roll is what matters */ } return id; };
-  const viaFal = (host: string, model: string) => async () => falVideoPoll(model, await asked(host, model, await falVideoSubmit(model, { startImage: o.first, referenceImages: [o.scene], prompt: o.direction(TAKE_REF.fal), generateAudio: true, durationSec: secs, aspect: o.aspect })), TAKE_POLL_MS);
+  const viaFal = (host: string, model: string) => async () => falVideoPoll(model, await asked(host, model, await falVideoSubmit(model, { startImage: o.first, ...(o.last ? { endImage: o.last } : { referenceImages: [o.scene] }), prompt: o.direction(TAKE_REF.fal), generateAudio: true, durationSec: secs, aspect: o.aspect })), TAKE_POLL_MS);
   // (the pro tier — 1080p — first: the owner, of the picture, 2026-11-24: "upgrade the best image possible")
   const order: Array<{ host: string; fal: boolean; go: () => Promise<string> }> = [
-    { host: "fal kling 3 omni", fal: true, go: viaFal("fal kling 3 omni", FAL_OMNI) },
-    { host: "fal kling 3 omni standard", fal: true, go: viaFal("fal kling 3 omni standard", FAL_OMNI_STD) },
-    { host: "replicate kling 3 omni", fal: false, go: async () => repPoll(await asked("replicate kling 3 omni", REP_OMNI, await repCreate(REP_OMNI, { prompt: o.direction(TAKE_REF.replicate), start_image: o.first, reference_images: [o.scene], generate_audio: true, duration: secs, mode: "pro" })), TAKE_POLL_MS, "take") },
+    { host: "fal kling 3 omni", fal: true, go: viaFal("fal kling 3 omni", o.last ? FAL_OMNI_ENDS : FAL_OMNI) },
+    { host: "fal kling 3 omni standard", fal: true, go: viaFal("fal kling 3 omni standard", o.last ? FAL_OMNI_ENDS_STD : FAL_OMNI_STD) },
+    { host: "replicate kling 3 omni", fal: false, go: async () => repPoll(await asked("replicate kling 3 omni", REP_OMNI, await repCreate(REP_OMNI, { prompt: o.direction(TAKE_REF.replicate), start_image: o.first, ...(o.last ? { end_image: o.last } : { reference_images: [o.scene] }), generate_audio: true, duration: secs, mode: "pro" })), TAKE_POLL_MS, "take") },
   ];
   let last = "no host";
   for (const h of order) {
@@ -426,7 +431,7 @@ export type TakeOptions = {
   aspect?: string;
   section?: string;
   jobId?: string;
-  resume?: { ckTake?: string; ckStill?: string; ckOpens?: string; ckRoll?: string; ckRaw?: string; ckHost?: string; ckSpoke?: string; ckCuts?: string; ckTrim?: string };
+  resume?: { ckTake?: string; ckStill?: string; ckOpens?: string; /** the END frame drawn for a one take ("-": none) */ ckLast?: string; ckRoll?: string; ckRaw?: string; ckHost?: string; ckSpoke?: string; ckCuts?: string; ckTrim?: string };
   /* ---- A FILM'S MOMENT (footage-film.server.ts) asks for these; one take leaves every one of them unset ---- */
   /** how many more rolls this take may have (unset: TAKE_REROLLS) — a film allows a moment one, from the three it
    *  has for all of them — and a word when one is spent */
@@ -568,7 +573,8 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
   const roll = async (): Promise<string> => {
-    const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds });
+    const ends = resume.ckLast && resume.ckLast !== "-" ? imageRef(base, resume.ckLast) : undefined;
+    const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : {}) });
     host = rolled.host; rolls++;
     return keepRoll(rolled.url);
   };

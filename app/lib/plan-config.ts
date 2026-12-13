@@ -568,14 +568,16 @@ export const TOKEN_COST_LEGEND: { action: TokenAction; label: string; cost: numb
 //   surcharge. Rounded UP to a five, as films are.
 export const TOKEN_VALUE_ANNUAL = 0.036;
 export const PROFIT_SHARE = 0.3;
-export const FOOTAGE_COGS = { perSecond: 0.14 * (4 / 3), fixed: 2 * 0.15 * (4 / 3) + 0.09 } as const;
+//  A HELD ONE TAKE also draws its LAST frame (2026-12-13 — footage-film.server.ts → ckLast): one more 2K picture,
+//  $0.15, drawn once (a reroll re-rolls the video, never the pictures) — never on the house camera.
+export const FOOTAGE_COGS = { perSecond: 0.14 * (4 / 3), fixed: 2 * 0.15 * (4 / 3) + 0.09, lastFrame: 0.15 } as const;
 /** What a found-footage take of these seconds costs us, in dollars. */
 //  A HOUSE FILM OF SEVERAL PARTS (2026-12-13 — footage-options.ts → houseParts) draws its pair of pictures for every
 //  part: fixed × parts. A minute on four cameras: 0.1867 × 60 + 4 × 0.49 = $13.16 → 525 tokens.
-export const footageCogs = (seconds: number, parts = 1): number => FOOTAGE_COGS.perSecond * Math.max(0, Number(seconds) || 0) + FOOTAGE_COGS.fixed * Math.max(1, Math.round(Number(parts) || 1));
+export const footageCogs = (seconds: number, parts = 1, lastFrame = false): number => FOOTAGE_COGS.perSecond * Math.max(0, Number(seconds) || 0) + FOOTAGE_COGS.fixed * Math.max(1, Math.round(Number(parts) || 1)) + (lastFrame === true ? FOOTAGE_COGS.lastFrame : 0);
 /** Its price in tokens: COGS ÷ (1 − PROFIT_SHARE) ÷ the annual token, rounded UP to a five. */
-export function footageTakeTokens(seconds: number, parts = 1): number {
+export function footageTakeTokens(seconds: number, parts = 1, lastFrame = false): number {
   const s = Number(seconds) || 0;
   if (!(s > 0)) return 0;
-  return Math.ceil(footageCogs(s, parts) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
+  return Math.ceil(footageCogs(s, parts, lastFrame) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
 }

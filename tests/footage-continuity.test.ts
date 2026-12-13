@@ -67,7 +67,7 @@ test("the writers: one unbroken recording, inside the idea, everyone there from 
   assert.ok(brief.includes(ONE_RECORDING));
   assert.match(brief, /every moment has the SAME hour as the first/);
   assert.doesNotMatch(brief, /a few minutes after/);
-  assert.match(src("../app/lib/footage-film.ts"), /ONE_RECORDING,\r?\n\s+`A GLIMPSE STAYS A GLIMPSE/);
+  assert.match(src("../app/lib/footage-film.ts"), /ONE_RECORDING,\r?\n\s+(?:\.\.\.\(oneShot \? \['"last"[^\n]*\r?\n\s+)?`A GLIMPSE STAYS A GLIMPSE/);
 });
 
 test("a partly seen figure is a whole body in the room's light — never a floating face", () => {

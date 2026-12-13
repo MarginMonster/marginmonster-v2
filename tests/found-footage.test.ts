@@ -36,7 +36,7 @@ test("the builder is the OWNER'S ALONE until the tier has a name and a price: th
   assert.ok(action.includes("if (making >= 3)"));
   // PRICED (2026-12-13 — plan-config.ts → footageTakeTokens): taken only when FILM_PRICED is on and it is not an admin
   // (footage-one-take.test.ts holds the price and the charge)
-  assert.ok(ui.includes("const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds, parts) : 0;"));
+  assert.ok(ui.includes("const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds, parts, job.payload.takeCamera !== \"house\") : 0;"));
 });
 
 test("ONE SCREEN: what was caught — one box first, the cards its starters — the camera, the cut, the settings that apply, the reel, one button; the last tap wins and the button names the pair", () => {

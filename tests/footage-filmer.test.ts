@@ -87,7 +87,8 @@ test("a figure ARRIVES AND LEAVES BY MOVING, on a clock; nobody notices unless t
   assert.match(p, /At about 2 seconds ONLY HIS HEAD AND ONE SHOULDER lean out past the edge of the door frame or whatever hides them, at the height his own head would be — the rest of him stays behind the wall, never seen, never a step into the doorway — and by about 3\.5 seconds he pulls back the same way and is gone; the doorway is plainly empty again to the end\./);
   assert.match(p, /His mouth stays closed, his face still and neutral\./);
   assert.ok(p.includes(`He ${ARRIVES_MOVING}`));
-  assert.ok(p.includes(NOTHING_APPEARS));
+  // (NOTHING_APPEARS is the first rule to give way to the beats — the figure's own ARRIVES_MOVING says it: footage-take-action.test.ts)
+  assert.ok(p.includes(NOTHING_APPEARS) || p.includes("he watches the table for a moment"));
   assert.match(p, /looks exactly as in <<<image_1>>> \(who, never the place\)/);
   // a longer take: the clock moves with it
   assert.match(carriedPrompt(take(glimpse.beats, 10), "phone", TAKE_REF.fal, { asIs: "x", seen: true }), /At about 4 seconds .* by about 5\.5 seconds/);
@@ -106,7 +107,7 @@ test("a moment where nothing is seen: nobody in any doorway, and no figure is de
 
 test("the first moment of a held film starts ON its scene, everyone in place — and the writers are told so", () => {
   const p = carriedPrompt(take(["the kids lean in", "the birthday boy blows", "everyone claps"]), "camcorder", TAKE_REF.replicate, { asIs: "The kids at the table, the cake lit.", seen: false, opening: true });
-  assert.match(p, /It starts on the first frame, everyone already in place, and stays on it\./);
+  assert.match(p, /It starts on the first frame, everyone in place: The kids at the table, the cake lit\./); // (the lean one-take direction — footage-take-action.test.ts)
   assert.match(ONE_RECORDING, /THE FIRST MOMENT OPENS WITH THE SCENE ALREADY AS IT IS/);
   assert.match(ONE_RECORDING, /never an empty room that fills/);
   assert.match(ONE_RECORDING, /arrives only by being carried or walking in from a real edge of the frame/);
@@ -136,8 +137,9 @@ test("A GLIMPSE is only a head past the edge, its face closed unless the idea sa
   const p = carriedPrompt(take(glimpse.beats, 5), "camcorder", TAKE_REF.replicate, { asIs: "The kids round the cake, candles out.", seen: true });
   assert.match(p, /At first, until about 2 seconds, he is NOT in the picture: the doorway or edge he comes from is plainly EMPTY\./);
   assert.match(p, /At about 2 seconds ONLY HIS HEAD AND ONE SHOULDER .* by about 3\.5 seconds he pulls back/);
-  assert.match(p, /WHAT HAPPENS, in this same frame: everyone carries on exactly as they were, doing what they do in the first frame\. ONE THING HAPPENS in these 5 seconds, and it is the whole of the take:/);
-  assert.doesNotMatch(p, /THEN:|watches the table/, "the beats give way to the glimpse");
+  // (2026-12-13, "Behind the Birthday Cake": a glimpse's beats are no longer dropped — the candles were never blown out because the words that said so were never sent; footage-take-action.test.ts)
+  assert.match(p, /WHAT HAPPENS, in this same frame — and it really happens, on screen, in these 5 seconds: .* THEN: /);
+  assert.ok(p.includes("he watches the table"), "the beats are sent whole");
   assert.ok(p.length <= TAKE_PROMPT_MAX && p.endsWith("No voice at all. No music."));
   // one second is a second
   assert.match(carriedPrompt(take(glimpse.beats, 3), "camcorder", TAKE_REF.replicate, { asIs: "x", seen: true }), /until about 1 second, he .* At about 1 second ONLY/);

@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { straightClocks } from "../app/lib/camera-dress.ts";
 import { FILMER_MOVES, ONE_RECORDING, camStamp, carriedState, footageClocks, footageScenePrompt } from "../app/lib/footage-film.ts";
-import { HOLD_MOVES, HOLD_SHOT, HOLD_STATE, TAKE_REF, carriedPrompt, takePrompt, type Take } from "../app/lib/take.ts";
+import { HOLD_MOVES, HOLD_SHOT, HOLD_STATE, HOLD_STATE_SHORT, TAKE_REF, carriedPrompt, takePrompt, type Take } from "../app/lib/take.ts";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -53,13 +53,14 @@ test("a carried take HOLDS the shot: no 'first two seconds' off the subject, no 
   assert.match(st.asIs, /party hats round the cake at the kitchen table/);
   assert.match(st.asIs, /As it ended: the candles go out in a puff of smoke/);
   const p = carriedPrompt(take, "camcorder", TAKE_REF.fal, st);
-  assert.ok(p.includes(HOLD_SHOT) && p.includes(HOLD_STATE) && !p.includes(HOLD_MOVES));
+  // (the hold rule may be its short self when the beats need the room — they are never cut first: footage-take-action.test.ts)
+  assert.ok(p.includes(HOLD_SHOT) && (p.includes(HOLD_STATE) || p.includes(HOLD_STATE_SHORT)) && !p.includes(HOLD_MOVES));
   assert.match(HOLD_SHOT, /no pan, no whip, no tilt, no push-in, no zoom, no cut-away, no new angle, never a close-up/);
   assert.match(HOLD_STATE, /whatever was blown out stays out/);
-  assert.ok(p.includes(`AS IT STANDS: ${st.asIs}`));
+  assert.ok(p.includes(`AS IT STANDS: ${st.asIs.slice(0, 120)}`));
   assert.ok(!p.includes("FIRST TWO SECONDS") && !p.includes("swings to the hallway doorway") && !/THEN the camera/.test(p));
-  // (a GLIMPSE's beats give way to the glimpse — its whole action: footage-filmer.test.ts)
-  assert.match(p, /WHAT HAPPENS, in this same frame: everyone carries on exactly as they were/);
+  // (a GLIMPSE's beats are sent whole too — 2026-12-13, footage-take-action.test.ts)
+  assert.match(p, /WHAT HAPPENS, in this same frame — and it really happens, on screen, in these 6 seconds: the family keeps clapping; behind them, a woman.s head leans slowly out past the hallway door frame\. THEN: she stays there/);
   assert.match(p, /The woman looks exactly as in @Image1 \(who, never the place\)\. At first, until about 2 seconds, she is NOT in the picture/);
   assert.doesNotMatch(p, /mouth stays closed/, "her beats give her a fixed smile: the idea's face is kept");
   assert.ok(p.length <= 2400);

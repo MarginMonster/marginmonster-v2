@@ -238,8 +238,8 @@ test("the making: started off its subject, listened to, voiced afterwards — an
   // possible"), then its standard tier — on the endpoint that takes a first frame AND a picture to arrive at
   assert.ok(srv.includes('const FAL_OMNI_STD = "fal-ai/kling-video/o3/standard/reference-to-video";') && srv.includes('const FAL_OMNI = "fal-ai/kling-video/o3/pro/reference-to-video";'));
   assert.ok(srv.indexOf('host: "fal kling 3 omni"') < srv.indexOf('host: "fal kling 3 omni standard"') && srv.indexOf('host: "fal kling 3 omni standard"') < srv.indexOf('host: "replicate kling 3 omni"'));
-  assert.ok(srv.includes("startImage: o.first, referenceImages: [o.scene], prompt: o.direction(TAKE_REF.fal), generateAudio: true, durationSec: secs, aspect: o.aspect"));
-  assert.ok(srv.includes('prompt: o.direction(TAKE_REF.replicate), start_image: o.first, reference_images: [o.scene], generate_audio: true, duration: secs, mode: "pro"'));
+  assert.ok(srv.includes("startImage: o.first, ...(o.last ? { endImage: o.last } : { referenceImages: [o.scene] }), prompt: o.direction(TAKE_REF.fal), generateAudio: true, durationSec: secs, aspect: o.aspect"));
+  assert.ok(srv.includes('prompt: o.direction(TAKE_REF.replicate), start_image: o.first, ...(o.last ? { end_image: o.last } : { reference_images: [o.scene] }), generate_audio: true, duration: secs, mode: "pro"'));
   // (a handheld take is TAKE_SECONDS; a house take asks for its own — always inside the engine's 3–15)
   assert.ok(srv.includes("const secs = Math.max(3, Math.min(15, Math.round(o.seconds ?? TAKE_SECONDS)));"));
   // THE WAY IN is drawn from the scene; when it will not draw, the take starts on the scene itself
@@ -381,7 +381,7 @@ test("THE BODY CAM'S POLICE DRAMA (\"doesn't nessesarily need to be horror\"): t
   // the server: the driver is picked for each take, the take is fifteen seconds, and a drama that speaks is NOT rolled again
   const srv = read("app", "lib", "take.server.ts");
   assert.ok(srv.includes("const seed = parseInt(stamp().slice(-6), 16);") && srv.includes("else if (ready) take = { ...castTake(ready, seed), title: ready.name };"));
-  assert.ok(srv.includes("const seconds = take.seconds || TAKE_SECONDS;") && srv.includes("direction, aspect, seconds });"));
+  assert.ok(srv.includes("const seconds = take.seconds || TAKE_SECONDS;") && srv.includes("direction, aspect, seconds, ...(ends ? { last: ends } : {}) });"));
   assert.ok(srv.includes('const silent = take.genre !== "drama";') && srv.includes("for (let again = 0; again < more() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, silent); again++) {"));
   assert.ok(srv.includes('const voice = l.radio ? TAKE_RADIO_VOICE : take.genre === "drama" ? TAKE_OFFICER_VOICE : TAKE_VOICE;'));
 });
@@ -985,7 +985,7 @@ test("A ROLL IN THE AIR IS WAITED FOR, NOT PAID FOR AGAIN: the asking is kept th
   // never when the roll is already on the disk
   assert.ok(srv.includes("let pending = left;\n  return () => { const p = pending; pending = undefined; return { ...(p ? { pending: p } : {}), onSubmit: (handle: string) => ckpt({ ckRoll: handle }) }; };"));
   assert.ok(srv.includes("const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);"));
-  assert.ok(srv.includes("const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds });"));
+  assert.ok(srv.includes("const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : {}) });"));
   // the kept roll says where it was rolled, so a take resumed after it still does (a job that hands none back: "", as ever)
   assert.ok(srv.includes("await ckpt({ ckRaw: rawName });\n    await ckpt({ ckHost: host });") && srv.includes('let host = (rawName && resume.ckHost) || "";'));
   // a house take's the same; and the queue hands both back to both makers of one take

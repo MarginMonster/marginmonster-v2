@@ -74,7 +74,7 @@ export { FOOTAGE_ONE_TAKE, FOOTAGE_ONE_TAKE_SECONDS, FOOTAGE_LEAST_SECONDS, FOOT
 import { FOOTAGE_ONE_TAKE, FOOTAGE_ONE_TAKE_SECONDS, oneTakeSeconds } from "./footage-mode.ts";
 import { HOUSE_PART_MIN, TOD_CLOCK, TOD_DEFAULT, camNameOf, camShapeOf, camcorderLookOf, houseCamsOf, houseParts, orientAspect, orientOf, phoneKindOf, takeSecondsFor, todIr, todLight, todOf, type HouseCam, type PhoneKind, type TimeOfDay } from "./footage-options.ts";
 /** THE ONE SHOT, as the writer is told it — everything the week's films taught, inside one take. */
-export const ONE_TAKE_SHOT = "IT IS ONE UNBROKEN SHOT of about ten seconds, and it is the whole film: no cuts, no moments, no titles, no time passing. FROM ITS FIRST FRAME the place is as it is, everyone in it already there doing the ordinary thing — never an empty room that fills, never a camera that has to find the scene. ONE THING HAPPENS, at about a given second (say it: \"at about 4 seconds\"), and the line says how the shot ends by its last second. Nothing and nobody appears in place: whatever comes in arrives by moving — from behind something, out of the dark, or in from a real edge of the frame — and whatever leaves goes the same way. A thing THE IDEA keeps small, far or brief stays that way and never comes at the camera; a figure partly seen is a body standing in the room, never a floating face. The camera holds its framing with only a hand's small drift, unless THE IDEA says the one filming moves. THE END IS THEIRS: if THE IDEA says how it ends, it ends exactly that way; after the thing's beat the scene carries on and the thing is not seen again unless THE IDEA says so. Nothing in it has eyes that glow, and nothing in the picture has writing on it.";
+export const ONE_TAKE_SHOT = "IT IS ONE UNBROKEN SHOT of about ten seconds, and it is the whole film: no cuts, no moments, no titles, no time passing. FROM ITS FIRST FRAME the place is as it is, everyone in it already there doing the ordinary thing — never an empty room that fills, never a camera that has to find the scene. ONE THING HAPPENS, at about a given second (say it: \"at about 4 seconds\"), and the line says how the shot ends by its last second. Nothing and nobody appears in place: whatever comes in arrives by moving — from behind something, out of the dark, or in from a real edge of the frame — and whatever leaves goes the same way. A thing THE IDEA keeps small, far or brief stays that way and never comes at the camera; a figure partly seen is a body standing in the room, never a floating face. The camera holds its framing with only a hand's small drift, unless THE IDEA says the one filming moves. THE END IS THEIRS: if THE IDEA says how it ends, it ends exactly that way. A figure that comes in STAYS where it stops, still, to the last frame (what the camera does best, and the most ominous) — it goes away again ONLY when THE IDEA says it goes, and then the place it came from is empty to the end. Whatever the people do (blow out candles, shut a door) is done by the end and stays done. The line ends by saying what the LAST frame shows. Nothing in it has eyes that glow, and nothing in the picture has writing on it.";
 /** How long a card stands on black before its moment, in seconds. */
 export const FOOTAGE_CARD_SECONDS = 1.2;
 /** NO CARDS (the owner, 2026-12-12: "The nights thing can disappear … It's basically just a short film … get rid of
@@ -643,6 +643,7 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
       ? "Everything in it moves the way it really would, at its real speed. Nobody is hurt; everyone is fully clothed."
       : "WHEN THE THING IS SEEN, what frightens is slowness and stillness: it NEVER runs, flinches, turns away or screams, and nothing flashes or glitches. ITS MOUTH NEVER MOVES: nothing it does involves speaking, mouthing, chewing, or its mouth opening or closing. In the first moment it is far away and hard to be sure of. No blood, no gore, no wounds; everyone is fully clothed.",
     ONE_RECORDING,
+    ...(oneShot ? ['"last": THE LAST FRAME of the shot as a still, in one or two plain sentences — where everybody is, what they have done (a flame blown out, a door shut), and whether THE THING is still in the picture or the place it came from is EMPTY again. Only what the line says; never a new thing.'] : []),
     `A GLIMPSE STAYS A GLIMPSE: when a moment's line keeps the thing small, far or brief, the camera's subject is what it is filming (the people, the party), the thing is small in the picture — a head leaning out past a door frame, half of it, on a body standing just out of sight and lit like the doorway, never a face floating on black — and the ONE quick movement its line asks for (snapping back out of sight) is allowed; it never approaches. People in the place who are not the thing are the same people in every moment, described as the outline describes them. ${CHILD_SAFE}`,
     "NOBODY IN THE PICTURE EVER SPEAKS, and no spoken word is written anywhere but in \"says\": the video model moves the only mouth it can see to any word it is given.",
     `THE ONE FILMING is never seen: write what THE CAMERA does ("the camera backs away"), never what their body does. What they SAY is recorded on its own and laid over the shot — "says": NONE, one or two short lines for a moment, each with the mood it is said in, one of: ${TAKE_MOODS.join(", ")}. They SOUND LIKE THE SCENE they are in, as the person they are — a parent at a birthday is warm and ordinary ("okay, ready? blow!"), never frightened by what they have not seen — and they say little. Their lines run on across the moments as one person's talk through one recording: never a fresh start each moment. They never speak about the thing unless THE ONE FILMING is who notices it. What a real person would actually blurt in THIS moment, specific to what they know by now (a name, what they heard, what happened the night before), broken off, 3 to 12 words — never a stock line ("what are you doing", "who is there", "hello?" on its own, "no no", "oh god"). ${plain ? "Nobody is frightened in this film: calm, excited, laughing, annoyed, whispering or shouting." : "The mood builds with the film: nobody is terrified in the first moment — they are annoyed, curious, half asleep; fear is for when it has been earned."}`,
@@ -678,7 +679,7 @@ export function footageDirectionSchema(camera: CameraLook): { name: string; sche
           properties: {
             n, seen, who: str, still: str, opens: str, first: str, finds: str, beats: { type: "array", items: str, minItems: 3, maxItems: 3 },
             says: { type: "array", minItems: 0, maxItems: 2, items: { type: "object", additionalProperties: false, required: ["text", "mood"], properties: { text: str, mood: { type: "string", enum: [...TAKE_MOODS] } } } },
-            asks: { type: "string", enum: ["looking", "found"] }, ends: { type: "string", enum: ["comes", "stays", "dark", "away"] }, sound: str,
+            asks: { type: "string", enum: ["looking", "found"] }, ends: { type: "string", enum: ["comes", "stays", "dark", "away"] }, sound: str, last: str,
           },
         } },
       },
@@ -834,7 +835,7 @@ function handMoment(raw: Record<string, unknown>, o: FootageOutline, i: number, 
   const moods = said.map((s, k) => s.mood || ownMood(o.kind, last, k, lines));
   return {
     cam: "hand", seen,
-    take: { ...take, ...(scare ? {} : { genre: "plain" as const }), seconds: m.seconds, script: momentScript(take, m.seconds, moods) },
+    take: { ...take, ...(scare ? {} : { genre: "plain" as const }), seconds: m.seconds, script: momentScript(take, m.seconds, moods), ...(words(raw.last, 300) ? { last: words(raw.last, 300) } : {}) },
   };
 }
 
@@ -933,6 +934,32 @@ export function footageOpensPrompt(o: Pick<FootageOutline, "camera" | "aspect">,
   const p = takeOpensPrompt(take, o.aspect);
   return o.camera === "bodycam" && take.genre === "plain" ? p.replace(/ Nothing written anywhere\.$/, ` ${DRAMA_BOUNDS} Nothing written anywhere.`) : p;
 }
+
+/** THE LAST FRAME OF A ONE TAKE, drawn FROM ITS FIRST (2026-12-13, "Behind the Birthday Cake": the engine kept the
+ *  candles lit and the woman in the doorway to the end, whatever the words said — an end frame is the one thing it
+ *  cannot drift from). The same photograph seconds later: only what the take's own last frame says has changed.
+ *  `staysIn`: the thing is still in the picture at the end (its portrait is handed in with the first frame);
+ *  otherwise every doorway and dark place is empty. */
+export function footageLastPrompt(o: Pick<FootageOutline, "aspect">, last: string, staysIn: boolean): string {
+  const said = String(last || "").replace(/\s+/g, " ").trim().slice(0, 400);
+  // (the CHANGE first, and plainly — a first draw that led with "the same photograph" kept every candle lit, and moved
+  //  the framing)
+  return [
+    `Edit this photograph to show a few seconds later. MAKE THIS CHANGE, clearly visible: ${said.replace(/[.!]?$/, ".")}`,
+    "Keep the exact framing: the same camera position, crop and zoom, every edge where it is — do not move, crop or recompose. The same room, light, grain and colour; the same people in the same clothes.",
+    staysIn
+      ? "The one shown in the second picture is in the scene exactly as described, looking exactly like that picture (who, never the place), lit like the room, the same small size a person there would be."
+      : "Nobody else is in it: every doorway, window and dark place is EMPTY and dark — no person, no figure, no face, no shape.",
+    `Everybody else carries on as they were. A real, ordinary photograph, ${o.aspect === "16:9" ? "wide" : "tall"}. Nothing written anywhere.`,
+  ].join(" ");
+}
+
+/** a one take's END frame is drawn only when it does not hold the thing to the end: nobody comes in, or THE IDEA has
+ *  them leave. (Kling 3 Omni takes no reference picture with an end frame — so a thing that STAYS keeps its portrait
+ *  as the reference and no end frame; one that leaves is said in words, and the empty place it left is the end frame.
+ *  The proof take, "Behind the Birthday Cake" 2026-12-13: the candles went out and she leaned out and was gone.) */
+export const lastFrameWanted = (o: { oneShot: boolean; first: boolean; last?: string; seen: boolean; glimpse: boolean }): boolean =>
+  o.oneShot && o.first && !!o.last && (!o.seen || o.glimpse);
 
 /** THE ORDER A FILM'S SCENES ARE DRAWN IN — so that it is one place and one thing. `seen[i]`: the thing is in moment
  *  i's picture (null: the moment has no direction, and is not drawn). The film's FIRST moment is drawn from words:
