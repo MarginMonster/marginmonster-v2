@@ -27,6 +27,20 @@ export const POV_BACKDROP: Readonly<Record<string, string>> = {
   school: "/landing/ff-stage-pov-school.jpg",
   garage: "/landing/ff-stage-pov-garage.jpg",
 };
+/** A HAND-HELD CAMERA'S WHERE (2026-12-13 — the owner asked for a live preview on every choice): the phone's, the
+ *  camcorder's and the tape's place when one is picked — the POV's six places as a hand-held camera stands in them,
+ *  drawn for the stage (empty, night, the camera's own small lamp). Anywhere: the camera's own backdrop. */
+export const HAND_WHERE_BACKDROP: Readonly<Record<string, string>> = {
+  house: "/landing/ff-stage-hand-house.jpg",
+  basement: "/landing/ff-stage-hand-basement.jpg",
+  woods: "/landing/ff-stage-hand-woods.jpg",
+  hospital: "/landing/ff-stage-hand-hospital.jpg",
+  school: "/landing/ff-stage-hand-school.jpg",
+  garage: "/landing/ff-stage-hand-garage.jpg",
+};
+/** The plate a hand camera's Where shows — null for Anywhere, a fixed camera or the POV (they keep their own). */
+export const handWherePlate = (look: StageLook | null, where: string): string | null =>
+  look === "phone" || look === "camcorder" || look === "vhs" ? HAND_WHERE_BACKDROP[where] || null : null;
 export const stageBackdrop = (look: StageLook, povAt?: string): string =>
   look === "pov" ? POV_BACKDROP[povAt || ""] || POV_BACKDROP.house : STAGE_BACKDROP[look];
 

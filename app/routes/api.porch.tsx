@@ -15,7 +15,7 @@ import { readUiLang, tr } from "../lib/ui-i18n";
 import { isAdminEmail } from "../lib/admin.server";
 import { refundTokens, spendTokens } from "../lib/tokens.server";
 import { TOKEN_COST } from "../lib/plan-config";
-import { PORCH_PREVIEWS_PER_DAY, PORCH_UPLOAD_MAX_BYTES, PORCH_WORDS_MIN, porchWordsOf } from "../lib/porches";
+import { PORCH_PREVIEWS_PER_DAY, PORCH_SCREEN_QUESTION, PORCH_SCREEN_SAYS, PORCH_UPLOAD_MAX_BYTES, PORCH_WORDS_MIN, porchWordsOf, readPorchScreen, type PorchScreen } from "../lib/porches";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
@@ -84,6 +84,14 @@ export async function action({ request }: ActionFunctionArgs) {
     const { reencodeStill } = await import("../lib/upright-photo.server");
     const jpg = await reencodeStill(buf, 1344, 768);
     if (!jpg) return json({ error: tr(lang, "That photo couldn't be read — try another.") });
+    // LOOKED AT BEFORE IT IS KEPT (porches.ts → PORCH_SCREEN_QUESTION): a home's outside, nobody in it, nothing unsafe —
+    // else refused; a look that cannot be made refuses too (never kept unchecked)
+    let screen: PorchScreen;
+    try {
+      const { anthropicVision } = await import("../lib/anthropic.server");
+      screen = readPorchScreen(await anthropicVision(PORCH_SCREEN_QUESTION, [`data:image/jpeg;base64,${jpg.toString("base64")}`], { maxTokens: 120, model: "claude-sonnet-4-6" }));
+    } catch (e) { console.error(`[porch] the upload could not be looked at — refused: ${e instanceof Error ? e.message.slice(0, 140) : e}`); screen = { ok: false, why: "unread" }; }
+    if (!screen.ok) { console.log(`[porch] an upload was refused: ${screen.why}`); return json({ error: tr(lang, PORCH_SCREEN_SAYS[screen.why]) }); }
     const p = ps.keepPorchUpload(shop.id, jpg, form.get("name"));
     if (!p) return json({ error: tr(lang, "You have the most porches you can keep — delete one first.") });
     return json({ porch: { key: `porch-own-${p.id}`, name: p.name, img: `/uploads/${p.file}`, kind: p.kind } }, noStore);

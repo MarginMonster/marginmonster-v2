@@ -8,7 +8,10 @@
  *   a lean acted film              meta.lean.calls[].people — { name, id }: the id its figure turns by
  *   found footage / a one take     meta.take.cast — { id, name } (footage-cast.ts → castRecord)
  *   an ad with a presenter         meta.avatarId (+ meta.avatarVariant)
- * A MUSIC VIDEO, a template "film", an avatar dialogue and a short record nobody: they show no row.
+ *   a music video, an avatar dialogue  meta.starring — [{ id, name }] (castRecordOf, below — 2026-12-13: their rows were
+ *                                  empty); an own avatar with no id keeps its portrait. NOT meta.cast: the covers bill
+ *                                  that list, and a film's editor reads it — this one is for the row alone.
+ * A Short has nobody to record (its idea is words only): it shows no row.
  *
  * A star with a `spin` is drawn as a small turning figure; one without is today's portrait chip.
  *
@@ -53,9 +56,30 @@ export function starIds(meta: unknown): string[] {
   const out: string[] = [];
   const add = (v: unknown) => { const id = str(v); if (ID.test(id) && !out.includes(id)) out.push(id); };
   add(m.avatarId);
+  if (Array.isArray(m.starring)) for (const s of m.starring) if (isObj(s)) add(s.id);
   if (isObj(m.take) && isObj(m.take.cast)) add(m.take.cast.id);
   if (isObj(m.lean) && Array.isArray(m.lean.calls)) for (const c of m.lean.calls) if (isObj(c) && Array.isArray(c.people)) for (const p of c.people) if (isObj(p)) add(p.id);
   return out;
+}
+
+/** WHO WAS CAST, as a job records it for the row (meta.starring): each person by the id we know them by — given, read
+ *  off a stock portrait's address, or a stock actor's name — and their name; one of the shop's own with no id keeps
+ *  its portrait. `roster`: stock id → who (avatars.ts → AVATAR_BY_ID). Nobody we can show: left out. Eight at most. */
+export function castRecordOf(people: ReadonlyArray<{ id?: string | null; img?: string | null; name?: string | null } | null | undefined>, roster: Record<string, { name: string }>): Array<{ id?: string; name: string; img?: string }> {
+  const byName = new Map(Object.entries(roster).map(([id, a]) => [key(a.name), id]));
+  const out: Array<{ id?: string; name: string; img?: string }> = [];
+  for (const p of people) {
+    if (!p) continue;
+    const img = str(p.img), named = str(p.name).slice(0, 40);
+    const given = str(p.id);
+    const id = (ID.test(given) && roster[given] ? given : "") || (stockOfPortrait(img)?.id && roster[stockOfPortrait(img)!.id] ? stockOfPortrait(img)!.id : "")
+      || byName.get(key(named)) || byName.get(key(named.split(/[\s,:—–(]/)[0] || "")) || (ID.test(given) ? given : "");
+    const name = named || (id && roster[id] ? roster[id].name : "");
+    if (!name || (!id && !showable(img))) continue;
+    if (out.some((x) => (id && x.id === id) || key(x.name) === key(name))) continue;
+    out.push({ ...(id ? { id } : {}), name, ...(!id && showable(img) ? { img } : {}) });
+  }
+  return out.slice(0, STARS_MAX);
 }
 
 /** WHO IS IN IT, in the order they are shown: the people, then the thing. Nobody recorded: an empty list. */
@@ -94,6 +118,14 @@ export function pieceStars(meta: unknown, who: WhoIs): PieceStar[] {
     const look = typeof m.avatarVariant === "number" && m.avatarVariant >= 0 && m.avatarVariant <= 9 ? Math.floor(m.avatarVariant) : 0;
     const f = who(av, look) || who(av);
     if (f) push({ name: f.name, img: f.img, spin: f.spin });
+  }
+  // 4b · a music video's or an avatar dialogue's cast, as the job recorded it (castRecordOf)
+  if (Array.isArray(m.starring)) for (const s of m.starring) {
+    if (!isObj(s)) continue;
+    const id = str(s.id), name = str(s.name).slice(0, 40), img = str(s.img);
+    const f = ID.test(id) ? who(id) : null;
+    if (f) push({ name: name || f.name, img: f.img, spin: f.spin });
+    else if (name && showable(img)) push({ name, img, spin: spinFor(name, img) });
   }
   // 5 · an acted film's thing — the monster is cast too, and comes last
   if (isObj(m.threat)) {

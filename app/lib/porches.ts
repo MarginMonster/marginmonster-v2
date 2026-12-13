@@ -67,3 +67,30 @@ export function whereLine(where: unknown): string | null {
   return `WHERE IT IS — the member picked this place: ${p.words.replace(/\s+at night\b/i, "")}. Everything happens HERE, exactly as described — unless THE IDEA's own words name another place, which outranks it.`;
 }
 export { POV_PLACES };
+
+/* THE UPLOAD IS LOOKED AT BEFORE IT IS KEPT (2026-12-13 — "Upload your porch" had no screening; it must have one before it
+ * can ever open to customers). One strict question to the vision reader (the pasted-in look's model): the outside or the
+ * entrance of a home, NOBODY in it (privacy: a stranger's face or a neighbour must never be kept, whoever they are),
+ * no nudity, nothing graphic. Anything else — or an answer that cannot be read — is refused with a plain message. */
+export const PORCH_SCREEN_QUESTION = "This photo was uploaded to be used as the background of a doorbell-camera video. Answer strictly. ONE: is it a photo of the OUTSIDE or the ENTRANCE of a home — a front door, porch, doorstep, stoop, entryway, gate or front yard? TWO: is there ANY person in it, or any part of one (a face, a body, a hand, a reflection, a person in a picture or on a screen)? THREE: is there any nudity or anything sexual? FOUR: is there anything graphic — blood, gore, violence, a weapon, drugs, a hateful symbol? Answer with JSON only: {\"porch\": true or false, \"people\": true or false, \"nudity\": true or false, \"graphic\": true or false}.";
+export type PorchScreen = { ok: true } | { ok: false; why: "people" | "not-porch" | "unsafe" | "unread" };
+/** The reader's answer, read strictly: anything it did not say plainly is a no. */
+export function readPorchScreen(raw: unknown): PorchScreen {
+  const s = String(raw ?? "");
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)); } catch { return { ok: false, why: "unread" }; }
+  const yes = (v: unknown) => v === true || v === "true";
+  const no = (v: unknown) => v === false || v === "false";
+  if (!o || typeof o !== "object" || ![o.porch, o.people, o.nudity, o.graphic].every((v) => yes(v) || no(v))) return { ok: false, why: "unread" };
+  if (yes(o.nudity) || yes(o.graphic)) return { ok: false, why: "unsafe" };
+  if (yes(o.people)) return { ok: false, why: "people" };
+  if (!yes(o.porch)) return { ok: false, why: "not-porch" };
+  return { ok: true };
+}
+/** What the member is told when an upload is refused (ui-i18n-dict.ts has each, in all five languages). */
+export const PORCH_SCREEN_SAYS: Record<Exclude<PorchScreen, { ok: true }>["why"], string> = {
+  people: "That photo has people in it — use one of just the doorway, with nobody in it.",
+  "not-porch": "That doesn't look like the outside of a home — use a photo of a front door or porch.",
+  unsafe: "That photo can't be used — try another.",
+  unread: "We couldn't check that photo — try again in a moment.",
+};

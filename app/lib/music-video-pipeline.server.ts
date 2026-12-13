@@ -42,6 +42,8 @@ import { FEATURE_VOCAL_TRIM_DB, bestLag, featureMixFilter, featuredIn, octaveShi
 import { FILL_FRAME, RIDE_CAM, hasBars, momentLine, rideFrame, rideScene, senseMotion, senseStill } from "./mv-sense";
 import { medianHz, trackF0 } from "./pitch";
 import { fitLyricLines, introCut, levelGain, songEngineFor } from "./mv-song";
+import { AVATAR_BY_ID } from "./avatars";
+import { castRecordOf } from "./archive-stars";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const rid = () => crypto.randomBytes(6).toString("hex");
@@ -1430,6 +1432,8 @@ export async function generateMusicVideo(opts: {
         captions,
         // who sang a verse of their own, in their own voice (empty = one singer, as before)
         ...(featuredNames.length ? { featured: featuredNames, ...(featuredWhole != null ? { featuredTake: featuredWhole ? "whole-vocal" : "cover" } : {}) } : {}),
+        // WHO WAS CAST — the artist and the co-stars — for the Archive's "Starring" row only (archive-stars.ts → castRecordOf)
+        ...((): { starring?: ReturnType<typeof castRecordOf> } => { const s = castRecordOf([{ img: opts.heroUrl, name: opts.artistName }, ...(opts.castExtra || [])], AVATAR_BY_ID); return s.length ? { starring: s } : {}; })(),
       }),
     },
   });

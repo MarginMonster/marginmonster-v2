@@ -51,6 +51,7 @@ import { camDate, cameraLookOf, chosenClocks, dressFilter, handToneOf, type Came
 import { camStamp } from "./footage-film";
 import { filmerLines, ideaGivesWords, type FilmerDropped } from "./filmer-words.ts";
 import { stockLikeness } from "./footage-likeness.server";
+import { withStopPoint } from "./stop-point";
 import { CAST_LIT_QUESTION, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
@@ -550,6 +551,8 @@ export type TakeOptions = {
   ideaKey?: string;
   /** …or the member's own idea, in a line */
   idea?: string;
+  /** the member's idea as they typed it, read only for where it says somebody stops (stop-point.ts) */
+  stopIdea?: string;
   /** the member's words the one filming's voice is judged by (filmer-words.ts → ideaGivesWords) — a film's moment
    *  passes the film's; else `idea` */
   spokenIdea?: string;
@@ -728,7 +731,9 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   let host = (rawName && resume.ckHost) || "";
   let rolls = 0;
   // (…said at the time of day the member picked — take.ts → heldFor)
-  const lit: typeof take = opts.tod ? { ...take, tod: opts.tod } : take;
+  // (where the idea says somebody stops is where they end — stop-point.ts, 2026-12-13)
+  const stopped: typeof take = { ...take, beats: withStopPoint(take.beats, opts.stopIdea ?? opts.idea) as typeof take.beats };
+  const lit: typeof take = opts.tod ? { ...stopped, tod: opts.tod } : stopped;
   const direction = (ref: string) => (opts.carried ? carriedPrompt(lit, camera, ref, opts.carried) : takePrompt(lit, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)

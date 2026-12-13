@@ -33,6 +33,10 @@ import { animateAvatar, animateOmniHuman, falEnabled, falTts } from "./fal-video
 import { AVATAR_VOICES } from "./avatar-voice-catalog";
 import { mirrorRender } from "./object-storage.server";
 import { filmTemplate, previewFilmTreatment, type FilmTreatment } from "./film-engine.server";
+import { AVATAR_BY_ID } from "./avatars";
+import { castRecordOf } from "./archive-stars";
+// (the stock actors' names, to find the ones a script names — for the Archive's "Starring" row)
+const AVATAR_NAMES = new Set(Object.values(AVATAR_BY_ID).map((a) => a.name.toLowerCase()));
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 
@@ -285,7 +289,8 @@ export async function generateAvatarDialogue(opts: {
       status: "PENDING",
       title: `Dialogue (Actors) — ${(treatment.title || opts.topic || "dialogue").slice(0, 55)}`,
       bodyJson: JSON.stringify({ style: "AVATARDIALOGUE", videoUrl: storedUrl, prompt: opts.topic || "", treatment }),
-      metaJson: JSON.stringify({ kind: "avatardialogue", template: tmpl.key, section: opts.section || "creator", scenes: clips.length, aspect: "vertical" }),
+      // (WHO WAS CAST, for the Archive's "Starring" row only: the stock actors the script names — archive-stars.ts)
+      metaJson: JSON.stringify({ kind: "avatardialogue", template: tmpl.key, section: opts.section || "creator", scenes: clips.length, aspect: "vertical", ...((): { starring?: ReturnType<typeof castRecordOf> } => { const s = castRecordOf(cast.map((c) => ({ name: String(c || "").split(/[,:—–(]/)[0].trim() })).filter((p) => AVATAR_NAMES.has(p.name.toLowerCase())), AVATAR_BY_ID); return s.length ? { starring: s } : {}; })() }),
     },
   });
   return asset.id;

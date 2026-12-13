@@ -45,6 +45,7 @@ import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
 import { capLength, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
+import { withStopPoint } from "./stop-point";
 import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
 
 /** What a house take's record carries its house under — and how the newest one is found. */
@@ -68,6 +69,8 @@ export type HouseTakeOptions = {
   scareKey?: string;
   /** …or the member's own idea, in a line, and the room it happens in */
   idea?: string;
+  /** the member's idea as they typed it, read only for where it says somebody stops (stop-point.ts) — a film's moment has its scare written already */
+  stopIdea?: string;
   room?: string;
   /** the card the member's words started from (they changed its words in the builder's box) — its direction is
    *  where the writer starts */
@@ -271,7 +274,8 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   // (the host a kept roll came from is kept with it — ckHost — so a take resumed after its roll still says where)
   let host = (rawName && resume.ckHost) || "";
   let rolls = 0;
-  const direction = (ref: string) => houseScarePrompt(scare, ref, { ir, tod: o.tod });
+  // (where the idea says the figure stops is where it ends — stop-point.ts)
+  const direction = (ref: string) => houseScarePrompt({ ...scare, beats: withStopPoint(scare.beats, o.stopIdea ?? o.idea) }, ref, { ir, tod: o.tod });
   // (fifteen seconds — the walk-in's own length; a film's moment may ask for fewer, never under ten)
   // (a film's part may be as short as HOUSE_PART_MIN — four cameras sharing twenty seconds: footage-options.ts)
   // (ONE TAKE — `most`: never longer than the one take's rule, whatever the walk-in's own length; 2026-12-13)

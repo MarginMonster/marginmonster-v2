@@ -4187,6 +4187,10 @@ const es: Record<string, string> = {
   "Pick a photo of your front door.": "Elige una foto de tu puerta de entrada.",
   "That photo couldn't be read — try another.": "No se pudo leer esa foto — prueba con otra.",
   "That porch is already gone.": "Ese porche ya no está.",
+  "That photo has people in it — use one of just the doorway, with nobody in it.": "Esa foto tiene personas — usa una solo de la entrada, sin nadie.",
+  "That doesn't look like the outside of a home — use a photo of a front door or porch.": "Eso no parece el exterior de una casa — usa una foto de una puerta principal o un porche.",
+  "That photo can't be used — try another.": "Esa foto no se puede usar — prueba con otra.",
+  "We couldn't check that photo — try again in a moment.": "No pudimos revisar esa foto — inténtalo de nuevo en un momento.",
 };
 
 const fr: Record<string, string> = {
@@ -8350,6 +8354,10 @@ const fr: Record<string, string> = {
   "Pick a photo of your front door.": "Choisissez une photo de votre porte d'entrée.",
   "That photo couldn't be read — try another.": "Impossible de lire cette photo — essayez-en une autre.",
   "That porch is already gone.": "Ce porche n'existe déjà plus.",
+  "That photo has people in it — use one of just the doorway, with nobody in it.": "Il y a des personnes sur cette photo — utilisez-en une de l'entrée seule, sans personne.",
+  "That doesn't look like the outside of a home — use a photo of a front door or porch.": "Cela ne ressemble pas à l'extérieur d'une maison — utilisez une photo d'une porte d'entrée ou d'un porche.",
+  "That photo can't be used — try another.": "Cette photo ne peut pas être utilisée — essayez-en une autre.",
+  "We couldn't check that photo — try again in a moment.": "Impossible de vérifier cette photo — réessayez dans un instant.",
 };
 
 const de: Record<string, string> = {
@@ -12522,6 +12530,10 @@ const de: Record<string, string> = {
   "Pick a photo of your front door.": "Wähle ein Foto deiner Haustür.",
   "That photo couldn't be read — try another.": "Dieses Foto konnte nicht gelesen werden — versuch ein anderes.",
   "That porch is already gone.": "Diese Veranda ist schon weg.",
+  "That photo has people in it — use one of just the doorway, with nobody in it.": "Auf diesem Foto sind Menschen — nimm eins nur vom Eingang, ohne jemanden darauf.",
+  "That doesn't look like the outside of a home — use a photo of a front door or porch.": "Das sieht nicht nach der Außenseite eines Hauses aus — nimm ein Foto einer Haustür oder Veranda.",
+  "That photo can't be used — try another.": "Dieses Foto kann nicht verwendet werden — versuch ein anderes.",
+  "We couldn't check that photo — try again in a moment.": "Wir konnten dieses Foto nicht prüfen — versuch es gleich noch einmal.",
 };
 
 const zh: Record<string, string> = {
@@ -16746,6 +16758,10 @@ const zh: Record<string, string> = {
   "Pick a photo of your front door.": "选择一张你家前门的照片。",
   "That photo couldn't be read — try another.": "无法读取这张照片——换一张试试。",
   "That porch is already gone.": "那个门廊已经不在了。",
+  "That photo has people in it — use one of just the doorway, with nobody in it.": "这张照片里有人——请用一张只有门口、没有人的照片。",
+  "That doesn't look like the outside of a home — use a photo of a front door or porch.": "这看起来不像房屋的外面——请用一张前门或门廊的照片。",
+  "That photo can't be used — try another.": "这张照片无法使用——换一张试试。",
+  "We couldn't check that photo — try again in a moment.": "我们无法检查这张照片——请稍后再试。",
 };
 
 const ur: Record<string, string> = {
@@ -20959,6 +20975,10 @@ const ur: Record<string, string> = {
   "Pick a photo of your front door.": "اپنے سامنے کے دروازے کی تصویر منتخب کریں۔",
   "That photo couldn't be read — try another.": "یہ تصویر پڑھی نہیں جا سکی — کوئی اور آزمائیں۔",
   "That porch is already gone.": "وہ برآمدہ پہلے ہی ہٹ چکا ہے۔",
+  "That photo has people in it — use one of just the doorway, with nobody in it.": "اس تصویر میں لوگ ہیں — صرف دروازے کی ایسی تصویر استعمال کریں جس میں کوئی نہ ہو۔",
+  "That doesn't look like the outside of a home — use a photo of a front door or porch.": "یہ کسی گھر کا باہر کا حصہ نہیں لگتا — سامنے کے دروازے یا برآمدے کی تصویر استعمال کریں۔",
+  "That photo can't be used — try another.": "یہ تصویر استعمال نہیں ہو سکتی — کوئی اور آزمائیں۔",
+  "We couldn't check that photo — try again in a moment.": "ہم یہ تصویر جانچ نہیں سکے — تھوڑی دیر میں دوبارہ کوشش کریں۔",
 };
 
 export const UI_DICT: Partial<Record<UiLang, Record<string, string>>> = { es, fr, de, zh, ur };

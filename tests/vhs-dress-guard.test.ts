@@ -103,7 +103,7 @@ test("the direction says the time of day picked — never 'at night… its littl
   assert.ok(heldFor("vhs").includes("at night") && heldFor("house", "evening") === heldFor("house"));
   const p = takePrompt({ ...TAKE_IDEAS[1], tod: "evening" }, "vhs");
   assert.ok(p.startsWith("Shot on an old VHS camcorder held in one hand, in the evening") && !p.includes("at night"), p.slice(0, 200));
-  assert.ok(read("app/lib/take.server.ts").includes("const lit: typeof take = opts.tod ? { ...take, tod: opts.tod } : take;"));
+  assert.ok(read("app/lib/take.server.ts").includes("const lit: typeof take = opts.tod ? { ...stopped, tod: opts.tod } : stopped;"));
   assert.ok(read("app/lib/footage-film.server.ts").includes("shopId: opts.shopId, camera, aspect, ...(tod ? { tod } : {}),"));
 });
 

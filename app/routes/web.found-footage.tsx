@@ -55,7 +55,7 @@ import { FS_CSS, FootageStage, stageLookOf } from "../components/film/FootageSta
 import type { Spin } from "../lib/presenter-kits";
 import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, VHS_YEARS, VHS_YEAR_DEFAULT, type TapeWear, camDateOf, camTimeOf, cameraLookOf, chosenClocks, straightClocks, handToneOf, printsDate, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, PORCH_SPOTS, houseScare, isPorch, porchRoomKey } from "../lib/house-cam";
-import { POV_BACKDROP } from "../lib/footage-stage";
+import { HAND_WHERE_BACKDROP, POV_BACKDROP, STAGE_BACKDROP, handWherePlate } from "../lib/footage-stage";
 import { PORCH_PREVIEWS_PER_DAY, WHERE_ANY, WHERE_CAMS, porchStagePlate, porchThumb } from "../lib/porches";
 import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace, povPlaceOf, POV_OWN } from "../lib/horror-pov";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
@@ -421,6 +421,8 @@ function OptionRows(p: {
   porch?: { value: string; onChange: (v: string) => void; items: ReadonlyArray<WhereItem>; tail?: ReactNode; below?: ReactNode };
   /** A HAND-HELD CAMERA'S WHERE: Anywhere, or one of the places */
   where: string; setWhere: (v: string) => void;
+  /** the hand camera whose stage the Where tiles show (pictures swap it live); unset: chips without pictures */
+  whereLook?: "phone" | "camcorder" | "vhs";
 }) {
   const { t } = p;
   const rows = p.prints && !p.rows.includes("date") ? [...p.rows, "date" as const] : p.rows;
@@ -428,7 +430,7 @@ function OptionRows(p: {
     <div className="ff-opts-rows">
       {rows.map((row) => {
         if (row === "porch" && p.porch) return <WhereRow key={row} name={row} label={t("Where")} value={p.porch.value} onChange={p.porch.onChange} items={p.porch.items} tail={p.porch.tail} below={p.porch.below} />;
-        if (row === "where") return <WhereRow key={row} name={row} label={t("Where")} value={p.where} onChange={p.setWhere} items={[{ v: WHERE_ANY, label: t("Anywhere") }, ...POV_PLACES.map((x) => ({ v: x.key, label: t(x.name) }))]} />;
+        if (row === "where") return <WhereRow key={row} name={row} label={t("Where")} value={p.where} onChange={p.setWhere} items={[{ v: WHERE_ANY, label: t("Anywhere"), ...(p.whereLook ? { img: STAGE_BACKDROP[p.whereLook] } : {}) }, ...POV_PLACES.map((x) => ({ v: x.key, label: t(x.name), ...(p.whereLook ? { img: HAND_WHERE_BACKDROP[x.key] } : {}) }))]} />;
         if (row === "tod") return <Chips key={row} name={row} label={t("Time of day")} value={p.tod} onChange={p.setTod} options={TIMES_OF_DAY.map((k) => ({ v: k, label: <><i className={`ff-tod-ico is-${k}`} aria-hidden="true" />{t(TOD_NAMES[k])}</> }))} />;
         if (row === "phoneKind") return <Chips key={row} name={row} label={t("Phone")} value={p.phoneKind} onChange={p.setPhoneKind} options={(["apple", "android"] as const).map((k) => ({ v: k, label: t(PHONE_KIND_NAMES[k]) }))} />;
         if (row === "orient") return <Chips key={row} name={row} label={t("Orientation")} value={p.orient} onChange={p.setOrient} options={[{ v: "upright" as const, label: <><i className="ff-shape-ico tall" aria-hidden="true" />{t("Upright")}</> }, { v: "horizontal" as const, label: <><i className="ff-shape-ico wide" aria-hidden="true" />{t("Horizontal")}</> }]} />;
@@ -1143,7 +1145,7 @@ export default function FoundFootage() {
       camList={camList} camNames={camNames} setCamName={(i, v) => setCamNames((x) => { const y = [...x]; y[i] = camNameTyped(v); return y; })}
       day={dayShown} setDay={(v) => setCamDay(v || null)} povAt={povAt} setPovAt={setPovAt} scary={scary} setScary={setScary}
       tapeYear={tapeYear} setTapeYear={setTapeYear} tapeWear={tapeWear} setTapeWear={setTapeWear}
-      where={where} setWhere={setWhere} porch={doorOn ? porchRow : undefined} />
+      where={where} setWhere={setWhere} whereLook={stageLook === "phone" || stageLook === "camcorder" || stageLook === "vhs" ? stageLook : undefined} porch={doorOn ? porchRow : undefined} />
   );
   // THE WRITER'S FORM: what one press would film — the card, the words, the camera, how many moments
   const writeFields = (
@@ -1178,7 +1180,7 @@ export default function FoundFootage() {
         <>
           {/* 1 · WHO — the camera's own screen, with who is in it standing there */}
           <FootageStage look={stageLook} face={d.castRoster.find((f) => f.id === castId) || null} roster={d.castRoster} open={castOpen}
-            onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName} place={porchPic}
+            onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName} place={porchPic || handWherePlate(stageLook, where) || undefined}
             back={{ href: FOOTAGE_BACK, label: t("More horror") }} calm={calmMo} t={t}
             opts={{ tod, phone: phoneKind, orient, view: handOn ? "hand" : "screen", tone, shape: camShape, camLook: camLookPick, tapeYear, tapeWear, cams: houseFilm ? camList : undefined, seconds: lenSecs, scary }}
             below={pov && !FOOTAGE_ONE_TAKE ? (
@@ -1695,6 +1697,8 @@ const FF_LANDER_CSS = `
 @media(min-width:900px){.ff-recbar{display:none}}
 /* (THE CAT BESIDE IT, 2026-12-13: on a phone Helpurr sits at bottom:97px, right:16px, 56px wide — the bar ends 12px short of him; above 760px he sits lower, clear of it) */
 @media(max-width:760px){.ff-recbar{right:84px}}
+/* (THE LAST ROW CLEARS IT, 2026-12-13: the bar and the cat covered the last controls — the doorbell's Where labels and its Day/Evening/Night row sat under the bar at the end of the scroll. The page ends with room for the nav (98px), the bar (44px), a gap, and the phone's own safe area) */
+@media(max-width:899px){.ff-wrap.is-lander{padding-bottom:calc(98px + 44px + 24px + env(safe-area-inset-bottom,0px))}}
 .is-lander>.fs,.is-lander>.ff-who{order:0}.is-lander>.ff-night{order:1}.is-lander>.ff-what{order:2}.is-lander>.ff-reel{order:3}.is-lander>.ff-go-card{order:4}.is-lander>.ff-sets-row{order:5}.is-lander>.ff-steps{order:6}
 .ff-steps.is-folded{display:none}
 .is-lander>.ff-who{margin:-4px 0 12px}

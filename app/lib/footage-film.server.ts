@@ -684,7 +684,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           // both, opens on that clip's own last frame a few seconds later — not on the empty room, walked in again
           const carry = text(records[i].ckFrom) || (await lastFrame(i));
           const m = await makeHouseTake({
-            shopId: opts.shopId, scare: d.scare, room: d.scare.room, seconds: film.moments[i].seconds,
+            shopId: opts.shopId, scare: d.scare, room: d.scare.room, seconds: film.moments[i].seconds, ...(opts.idea ? { stopIdea: opts.idea } : {}),
             lapse: lapseOn && d.lapse, ir: opts.ir, clock: clocks[i], best: true,
             ...(tod ? { tod } : {}), ...(film.moments[i].cam ? { camName: film.moments[i].cam } : {}),
             ...(d.seen && thingPic ? { thingPic } : {}),
@@ -820,7 +820,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const r = records[i];
         try {
           const m = await makeTake({
-            shopId: opts.shopId, camera, aspect, ...(tod ? { tod } : {}),
+            shopId: opts.shopId, camera, aspect, ...(tod ? { tod } : {}), ...(opts.idea ? { stopIdea: opts.idea } : {}),
             // (its parts and its two pictures arrive made: makeTake writes and draws nothing for a film)
             resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
