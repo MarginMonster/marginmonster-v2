@@ -587,7 +587,7 @@ test("THE PLACE AND THE THING, WORD FOR WORD, IN EVERY PICTURE — the first fro
   assert.ok(nameless.includes(`${TAKE_WRONG} ${TAKE_HIDDEN}`) && !nameless.includes("no figure") && !nameless.includes("WHO OR WHAT IT IS"));
   assert.ok(footageScenePrompt(o, { still, seen: true }, 1).includes(`WHO OR WHAT IT IS: ${THING}`), "the payoff itself is drawn from the place and the words");
   // WORD FOR WORD: the member's own place and thing are in every picture the thing is in, however it is drawn
-  for (const refs of [0, 1, 2] as const) { const p = footageScenePrompt(o, { still, seen: true, who: "she" }, refs); assert.ok(p.includes(PLACE) && p.includes(THING) && p.endsWith("Nothing written anywhere in the picture. No watermark, no signature."), `refs ${refs}`); }
+  for (const refs of [0, 1, 2] as const) { const p = footageScenePrompt(o, { still, seen: true, who: "she" }, refs); assert.ok(p.includes(PLACE) && p.includes(THING) && p.endsWith("Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards."), `refs ${refs}`); }
   assert.ok(footageScenePrompt({ ...o, aspect: "16:9" }, { still, seen: true }).startsWith("Wide 16:9 picture."));
   // a place a member left empty is simply not said
   assert.ok(!footageScenePrompt({ ...o, place: "" }, { still, seen: true }).includes("THE PLACE"));
