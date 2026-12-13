@@ -688,7 +688,8 @@ export function straightClocks(clocks: readonly HouseClock[], seconds: readonly 
     const prev = out[i - 1], was = clocks[i - 1];
     if (!prev || !was) { out.push(c); return; }
     const gap = (dayNumber(c.date) - dayNumber(was.date)) * 86_400 + (c.start - was.start);
-    if (gap < 0 || gap > 6 * 3600) { out.push(c); return; }
+    // (a card a little BEFORE the one before is the same night too: one recording only runs forward)
+    if (Math.abs(gap) > 6 * 3600) { out.push(c); return; }
     const a = dayNumber(prev.date) * 86_400 + prev.start + Math.max(0, Number(seconds[i - 1]) || 0);
     const day = Math.floor(a / 86_400), on = new Date(day * 86_400_000);
     out.push({ date: camDate(on.getUTCFullYear(), on.getUTCMonth() + 1, on.getUTCDate()), start: a - day * 86_400 });

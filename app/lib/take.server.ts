@@ -55,7 +55,7 @@ import { levelFilm } from "./film-loudness.server";
 import { persistRemote, repRun } from "./image-generation.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
-import { DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, takeSound, takeStillPrompt, takeWriterBrief, type Take, type TakeIdea, type TakeLine } from "./take";
+import { DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, repCreate, repPoll } from "./ugc-ad-pipeline.server";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
 import { CLOTHED_FIRST, dressedInWater } from "./story-picture";
@@ -439,6 +439,8 @@ export type TakeOptions = {
   look?: Pick<TakeDress, "clock" | "stamp" | "counter">;
   /** the phone, seen in a hand: the hand's skin tone (unset: the screen fills the frame) */
   hand?: string;
+  /** A CARRIED MOMENT of a film (FOOTAGE_CARRY): its direction holds the shot it opens on — take.ts → carriedPrompt */
+  carried?: Carried;
   /** ONE TAKE: the date ("YYYY-MM-DD") and time ("HH:MM") its camera prints, as the member picked them (a film's moment
    *  arrives with its clock in `look` instead) */
   date?: string;
@@ -555,7 +557,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   //  rolled; a job that hands none back says "", as it always did)
   let host = (rawName && resume.ckHost) || "";
   let rolls = 0;
-  const direction = (ref: string) => takePrompt(take, camera, ref);
+  const direction = (ref: string) => (opts.carried ? carriedPrompt(take, camera, ref, opts.carried) : takePrompt(take, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);

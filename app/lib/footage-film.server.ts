@@ -51,7 +51,7 @@ import {
   FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_PART_PIECES, FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE,
   FOOTAGE_CARDS, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
-  footageScenePrompt, momentCount, castOutline, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
+  footageScenePrompt, momentCount, carriedState, castOutline, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
   nightTitle, onNight, porchFilm,
   type DirectedMoment, type FootageDirection, type FootageMoment, type FootageOutline,
 } from "./footage-film";
@@ -542,6 +542,9 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   // room is another of the house's cameras) — its very last frame, on the renders disk and kept (ckFrom) for a resume.
   // Anything else, or a frame that cannot be taken: "" — the moment opens as it always has.
   const carrying = process.env.FOOTAGE_CARRY !== "off";
+  // (the hand-held moments that open on the frame before — their takes hold that shot)
+  const carriedOn = new Set<number>();
+  const carriedAt = (i: number): boolean => carriedOn.has(i);
   const lastFrame = async (i: number): Promise<string> => {
     if (!carrying || i < 1) return "";
     const before = direction[i - 1], made = finished(i - 1);
@@ -621,10 +624,12 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       if (carrying) {
         let thingPic = carriedThing || "";
         let first = true;
+        carriedOn.clear();
         for (const i of live()) {
           const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
           if (finished(i)) { first = false; if (d.seen && !thingPic) thingPic = text(records[i].ckStill) || ""; continue; }
           const from = first ? "" : text(records[i].ckFrom) || (await lastFrame(i));
+          if (from) carriedOn.add(i);
           const thing = d.seen && !!film.thing ? givenThing || thingPic : "";
           if (!text(records[i].ckStill)) {
             if (from) await drawScene(i, thing ? [from, thing] : [from], true);
@@ -683,6 +688,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             turn: ffmpegTurn,
             look: lookFor(camera, clocks[i], counters[i]),
             hand: opts.hand,
+            // (a moment that opens on the last frame of the one before HOLDS that shot — footage-film.ts → carriedState)
+            ...(carriedAt(i) ? { carried: carriedState(direction[i - 1], film.moments[i]?.line) } : {}),
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),

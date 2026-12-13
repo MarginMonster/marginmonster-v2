@@ -307,7 +307,7 @@ export const FOOTAGE_BUILD = "THE FILM IS THE IDEA'S OWN EVENT AND NOTHING MORE:
 
 /** ONE CONTINUOUS RECORDING (2026-12-13 — the owner: "These are all intended to be singular short videos. Cuts are okay,
  *  but that reads as several videos jumbled together."): told to the outline's writer and to the direction's. */
-export const ONE_RECORDING = "IT IS ONE UNBROKEN RECORDING: the moments are consecutive stretches of the SAME video, seconds apart — never minutes later, never another day (unless THE IDEA itself spans nights). The camera is where the last moment left it unless the one holding it moves it on screen. The people, the things and the light are EXACTLY as the last moment left them: candles blown out stay out; whoever was at the table is still at the table; a door left open is still open. EVERYONE THE IDEA PUTS IN THE SCENE IS THERE FROM THE VERY FIRST FRAME — nobody appears between moments.";
+export const ONE_RECORDING = "IT IS ONE UNBROKEN RECORDING: the moments are consecutive stretches of the SAME video, seconds apart — never minutes later, never another day (unless THE IDEA itself spans nights). The camera is where the last moment left it, on the SAME framing, unless the one holding it moves it on screen: it does not pan, whip or push in to show something new — what happens next happens INSIDE the frame already in shot (a head leans out of the doorway that is already there behind the people), and a moment's still and beats describe that whole frame with the new thing as a detail in it, never a new shot of the new thing. The people, the things and the light are EXACTLY as the last moment left them: candles blown out stay out; whoever was at the table is still at the table; a door left open is still open. EVERYONE THE IDEA PUTS IN THE SCENE IS THERE FROM THE VERY FIRST FRAME — nobody appears between moments.";
 
 /** WRITE ME THE MOMENTS — the brief for the outline's writer: `count` moments from one camera, from the member's
  *  idea. `from`: the ready-made take their words started from (a handheld or body-cam scare, or a house scare). The
@@ -511,6 +511,16 @@ export const footageMomentSchema = (house = false, porch = false): { name: strin
 export type DirectedMoment =
   | { cam: "hand"; seen: boolean; take: Take & { title: string } }
   | { cam: "house"; seen: boolean; lapse: boolean; scare: HouseScare & { title: string } };
+/** THE ONE FILMING MOVES THE CAMERA — only when a moment's own line says so ("I walk up the stairs", "we follow her").
+ *  Something else moving ("she walks in") never moves the camera. */
+export const FILMER_MOVES = /\b(?:I|we|dad|mum|mom|the (?:one|person|man|woman|kid) (?:filming|holding the camera)|the camera(?:man)?)\s+(?:slowly\s+)?(?:walks?|walked|follows?|carries|carried|runs?|turns?|pans?|goes|went|heads?|steps?|climbs?|moves?|creeps?|backs? away)\b/i;
+/** WHAT A CARRIED MOMENT GOES ON FROM, in words (2026-12-13 — told to its take: take.ts → carriedPrompt): the moment
+ *  before's own scene and how it ended — who is in the frame and where, what was done to things — and whether this
+ *  moment's line has the one filming move. */
+export function carriedState(before: DirectedMoment | null | undefined, line: unknown): { asIs: string; moves: boolean } {
+  const said = before?.cam === "hand" ? [words(before.take.still, 300), before.take.beats?.[2] ? `As it ended: ${words(before.take.beats[2], 200)}` : ""].filter(Boolean).join(" ") : "";
+  return { asIs: said || "The same scene as the first frame, exactly as it stands.", moves: FILMER_MOVES.test(String(line ?? "")) };
+}
 /** A film's direction: one entry for each moment of its outline, in order — null where the writer's answer for
  *  that moment was not one to film. */
 export type FootageDirection = Array<DirectedMoment | null>;
@@ -839,7 +849,7 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   const named = words(m.who, 40).replace(/^(the|a|an)\s+/i, "");
   const who = !named || /^(she|he|it|they|her|him|them)$/i.test(named) ? "one" : named;
   const same = thing ? (refs === 2 ? ` It is the SAME ${who} as in the second reference image — the same face, the same body, the same clothes: ${stop(thing)}` : ` WHO OR WHAT IT IS: ${stop(thing)}`) : "";
-  if (cast.carried) return `${shapeOf(o.aspect)} The ${refs === 2 ? "first " : ""}reference image is the LAST FRAME of the moment just before, from this same unbroken recording. This picture is the SAME recording a few seconds later: the same camera, from where it was unless the one holding it has moved it a little; the same place, the same people where they were, the same things exactly as they were left (what was blown out stays out, what was open stays open), the same light and grain. It goes on to: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
+  if (cast.carried) return `${shapeOf(o.aspect)} The ${refs === 2 ? "first " : ""}reference image is the LAST FRAME of the moment just before, from this same unbroken recording. This picture is the SAME recording a few seconds later: the same camera, from where it was unless the one holding it has moved it a little, on the SAME framing (the same distance and angle — never a closer view, never a new angle); the same place, the same people where they were, the same things exactly as they were left (what was blown out stays out, what was open stays open), the same light and grain. It goes on to: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
   return `${shapeOf(o.aspect)} The SAME place and the SAME camera as the ${refs === 2 ? "first " : ""}reference image — the same walls, floor, furniture, light and grain wherever the picture shows the same part of it — at ANOTHER MOMENT: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
 }
 
@@ -910,7 +920,7 @@ export function footageClocks(whens: readonly unknown[], today: string, seed = 0
   const HOUR = 3600;
   const pick = (i: number, span: number) => (span > 0 ? Math.abs(Math.floor(Number(seed) || 0) + i * 7919) % span : 0);
   // each moment as a day (0 = the film's first) and a time; `night`: its small hours belong to the morning after
-  const at: Array<{ day: number; time: number; night: boolean; weekday: number | null }> = [];
+  const at: Array<{ day: number; time: number; night: boolean; weekday: number | null; said: number | null }> = [];
   whens.forEach((when, i) => {
     const w = cardWhen(when), prev = at[i - 1];
     // THE HOUR: the card's (its seconds picked — a camera never starts on the minute); else a believable one for the
@@ -928,8 +938,11 @@ export function footageClocks(whens: readonly unknown[], today: string, seed = 0
       : !prev ? 0
       : w.weekday !== null && prev.weekday !== null && w.weekday !== prev.weekday ? prev.day + ((w.weekday - prev.weekday + 7) % 7)
       : w.time === null ? prev.day + 1
+      // (the SAME hour as the card before — the writers are told every moment has it, 2026-12-13 — is the same night:
+      //  the seconds a camera picks never move a moment a day on; "Candles Out" printed DEC 14 for its third moment)
+      : prev.said !== null && w.time === prev.said ? prev.day
       : order(time, night) > order(prev.time, prev.night) ? prev.day : prev.day + 1;
-    at.push({ day, time, night, weekday: w.weekday });
+    at.push({ day, time, night, weekday: w.weekday, said: w.time });
   });
   // the date each prints: a night's small hours are the morning after it began
   const offset = at.map((m) => m.day + (m.night && m.time < 12 * HOUR ? 1 : 0));

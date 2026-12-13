@@ -388,6 +388,41 @@ export function takePrompt(t: Take, camera: CameraLook = "phone", ref: string = 
   return text.length <= TAKE_PROMPT_MAX ? text : text.slice(0, TAKE_PROMPT_MAX);
 }
 
+/** A CARRIED MOMENT (FOOTAGE_CARRY, 2026-12-13): it opens on the very last frame of the moment before, and goes on from
+ *  it. `asIs`: what that frame holds, in words (who is in it and where, what was done to things) — said to the engine
+ *  so it keeps it; `moves`: the idea itself says the one filming moves the camera. */
+export type Carried = { asIs: string; moves?: boolean };
+
+/** HOLD THE SHOT (the owner's "Candles Out", 2026-12-13: its second moment whipped off the family to a close-up of the
+ *  doorway, its third whipped to a different cake, candles lit again, in a different kitchen with different people —
+ *  every take is otherwise directed "two seconds off the subject, THEN the camera finds it", and on a carried moment
+ *  that is a new shot of a new place). The camera stays where the first frame has it; the moment happens INSIDE it. */
+export const HOLD_SHOT = "The camera STAYS EXACTLY WHERE IT IS, on exactly the framing of the first frame — the same distance, the same angle, the same things at the edges — with only the small natural drift of a hand holding it: no pan, no whip, no swing, no tilt away, no push-in, no zoom, no cut-away, no new angle, never a close-up of anything. Everything below happens INSIDE this one frame, where it already is in the picture; something new in it stays a detail of it, small, where it is.";
+export const HOLD_MOVES = "The camera stays on the same scene from the same place: the one filming moves it only as the words below say, slowly, in one smooth move, and comes back to rest — never a whip, never a cut-away, never a close-up, and it never shows a different place.";
+export const HOLD_STATE = "Everything in the first frame stays exactly as it is: the same people, the same faces and clothes, in the same places; the same room, walls, doors and light; whatever was blown out stays out, whatever was cut, spilled, opened or moved stays that way, and nothing is put back, relit or replaced. Nobody new comes into the picture except as the words below say.";
+
+/** A CARRIED MOMENT'S DIRECTION: the same take, held — no "first two seconds" off the subject and no camera that finds
+ *  anything; the frame as it stands, then what happens inside it. A drama's and a plain take's keep their own shape
+ *  rules out (no creature rules), a scare keeps the thing's. */
+export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carried): string {
+  const plain = t.genre === "plain" || t.genre === "drama";
+  const who = one(t.who, 40) || "it";
+  // ("the woman" is a her, not an it)
+  const poss = /\b(?:she|woman|girl|lady|mother|mum|mom|grandma|wife)\b/i.test(who) ? "her" : /\b(?:he|man|boy|father|dad|grandpa|husband)\b/i.test(who) ? "his" : "its";
+  const [b1, b2, b3] = t.beats.map((b) => one(b, 420));
+  const glimpse = GLIMPSE.test(t.beats.join(" "));
+  const text = [
+    `${(plain ? HELD_PLAIN : HELD)[camera]}. One continuous take, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.${childSafe(t.still, ...t.beats)}`,
+    `It goes on from the first frame, seconds later, the same unbroken recording. ${c.moves ? HOLD_MOVES : HOLD_SHOT}`,
+    `AS IT STANDS: ${stop(one(c.asIs, 420))} ${HOLD_STATE}`,
+    `WHAT HAPPENS, in this same frame: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)}`,
+    plain ? "Everything moves the way it really would, at its real speed." : `${cap(who)} looks exactly as in ${ref}${glimpse ? `; stays small in the picture, where ${poss === "its" ? "it" : poss === "her" ? "she" : "he"} is, and what shows is a person's head on a body standing just out of sight, lit like the place it is in, never a face floating free` : ""}; never runs at the camera, never screams, never moves ${poss} mouth.`,
+    "The one filming is never in the picture. Nothing flashes; the light does not change; the picture never glitches or tears.",
+    `Sound: ${one(t.sound, 90) || "the quiet of the place"}. No voice at all. No music.`,
+  ].join(" ");
+  return text.length <= TAKE_PROMPT_MAX ? text : text.slice(0, TAKE_PROMPT_MAX);
+}
+
 /** How long a take's END is, as its direction says it: the last FOUR seconds — of a take as short as a film's
  *  briefest moments (under eight seconds: two of them are its way in), the last THREE. */
 const endWord = (t: Pick<Take, "seconds">): "four" | "three" => ((t.seconds ?? TAKE_SECONDS) < 8 ? "three" : "four");
