@@ -54,7 +54,9 @@ import { Ico } from "../lib/icons";
 import { FS_CSS, FootageStage, stageLookOf } from "../components/film/FootageStage";
 import type { Spin } from "../lib/presenter-kits";
 import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, VHS_YEARS, VHS_YEAR_DEFAULT, type TapeWear, camDateOf, camTimeOf, cameraLookOf, chosenClocks, straightClocks, handToneOf, printsDate, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
-import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, houseScare } from "../lib/house-cam";
+import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, PORCH_SPOTS, houseScare, isPorch, porchRoomKey } from "../lib/house-cam";
+import { POV_BACKDROP } from "../lib/footage-stage";
+import { PORCH_PREVIEWS_PER_DAY, WHERE_ANY, WHERE_CAMS, porchStagePlate, porchThumb } from "../lib/porches";
 import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace, povPlaceOf, POV_OWN } from "../lib/horror-pov";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
@@ -101,8 +103,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   let castRoster: Array<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours"; spin?: Spin | null }> = [];
   try { castRoster = await (await import("../lib/footage-cast.server")).footageCastRoster(shop.id, isAdminEmail(account.email)); }
   catch (e) { console.error(`[found-footage] the cast could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
+  // THE DOORBELL'S WHERE (round 4): the porches this member made or uploaded — making them is the app's owner's alone
+  //  for now (api.porch.tsx); the ten stock porches are everybody's
+  const porchMaker = isAdminEmail(account.email);
+  let porches: Array<{ key: string; name: string; img: string; kind: "made" | "upload" }> = [];
+  let porchLeft = 0;
+  if (porchMaker) {
+    try { const ps = await import("../lib/porch.server"); porches = ps.ownPorches(shop.id); porchLeft = ps.porchPreviewsLeft(shop.id); }
+    catch (e) { console.error(`[found-footage] the shop's porches could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
+  }
   return json({
     castRoster,
+    porches, porchMaker, porchLeft,
     hasPlan: !!shop.activePlan?.active,
     // THE PRICE (plan-config.ts → footageTakeTokens: COGS ÷ 0.70 at the annual token): what one take of the rule's ten
     // seconds is charged — and whether it is (the Movie Maker's own switch, FILM_PRICED; an admin is never charged)
@@ -157,6 +169,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     catch (e) { console.error(`[found-footage] the cast could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); return null; }
   };
   const surprise = (): string | undefined => (form.get("next") ? undefined : crypto.randomUUID());
+  // THE PORCH IS THE SERVER'S (round 4): a stock porch, or one of THIS shop's own — anyone else's, a deleted one or a
+  // made-up key is the first porch (porch.server.ts → ownPorchRoom); an outline's rooms are held to the same
+  const ps = await import("../lib/porch.server");
+  const roomIn = form.get("room");
+  const room = isPorch(roomIn) ? ps.ownPorchRoom(shop.id, roomIn) : roomIn;
+  const outlineIn = (() => {
+    const raw = form.get("outline");
+    const o = raw == null ? null : cleanFootageOutline(raw);
+    if (!o || !o.moments.some((m) => isPorch(m.room))) return raw;
+    return JSON.stringify({ ...o, moments: o.moments.map((m) => (isPorch(m.room) ? { ...m, room: ps.ownPorchRoom(shop.id, m.room) } : m)) });
+  })();
   const nightOf = async () => {
     const id = String(form.get("next") || "");
     if (!id || FOOTAGE_ONE_TAKE) return null;
@@ -176,7 +199,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : "");
     };
     if (intent === "outline") {
-      const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
+      const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
       if (!ask.ok) return json({ error: ask.error }, { status: 400 });
       try {
         const cast = await castOf(surprise());
@@ -223,13 +246,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
   if (intent === "film") {
     // A FILM: the outline the member approved, as they left it — cleaned again here (footage-film.ts → footageFilmJob)
-    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room: form.get("room"), outline: form.get("outline"), cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());
+    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), outline: outlineIn, cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());
     if (!film.ok) return json({ error: film.error }, { status: 400 });
     return roll(film);
   }
   // ONE TAKE, exactly as it was. (a card's words are compared as the member was shown them — in their own language —
   // as well as in English)
-  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room: form.get("room"), cast: await castOf(surprise()) }, (s) => tr(lang, s));
+  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), cast: await castOf(surprise()) }, (s) => tr(lang, s));
   if (!job.ok) return json({ error: tr(lang, job.error) }, { status: 400 });
   return roll(job);
 };
@@ -281,6 +304,109 @@ function Chips<V extends string | number>({ label, value, options, onChange, nam
     </div>
   );
 }
+/** WHERE (round 4, 2026-12-13): ONE row for every camera's place — the doorbell's porches as pictures, the POV's places,
+ *  a hand-held camera's (Anywhere first). A tile with a picture swaps the stage at once; a chip without one says where. */
+type WhereItem = { v: string; label: string; img?: string; extra?: ReactNode };
+function WhereRow({ label, value, onChange, items, name, tail, below }: { label: string; value: string; onChange: (v: string) => void; items: ReadonlyArray<WhereItem>; name: string; tail?: ReactNode; below?: ReactNode }) {
+  const pics = items.some((o) => !!o.img);
+  return (
+    <div className="ff-opt ff-where" role="radiogroup" aria-label={label}>
+      <span className="ff-opt-cap">{label}</span>
+      <div className={`ff-opt-chips${pics ? " ff-where-pics" : ""}`} data-row={name}>
+        {items.map((o) => (o.img ? (
+          <span className={`ff-where-tile${value === o.v ? " on" : ""}`} key={o.v}>
+            <button type="button" role="radio" aria-checked={value === o.v} className="ff-where-pick" onClick={() => onChange(o.v)}>
+              <img src={o.img} alt="" loading="lazy" decoding="async" />
+              <span className="ff-where-name">{o.label}</span>
+            </button>
+            {o.extra}
+          </span>
+        ) : (
+          <button type="button" role="radio" aria-checked={value === o.v} key={o.v} className={`ff-chip ff-opt-chip${value === o.v ? " on" : ""}`} onClick={() => onChange(o.v)}>{o.label}</button>
+        )))}
+        {tail}
+      </div>
+      {below}
+    </div>
+  );
+}
+
+/** A member's own porch, deleted — ARMED first (the a11y pass's rule): one tap says "Tap again to delete", the next
+ *  deletes; it disarms by itself after a few seconds. */
+function PorchDelete({ name, onDelete, t }: { name: string; onDelete: () => void; t: Tx }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const id = window.setTimeout(() => setArmed(false), 3500); return () => window.clearTimeout(id); }, [armed]);
+  return (
+    <button type="button" className={`ff-where-del${armed ? " is-armed" : ""}`} aria-label={armed ? t("Tap again to delete") : `${t("Delete")} · ${name}`}
+      onClick={() => (armed ? onDelete() : setArmed(true))}>
+      {armed ? <span>{t("Tap again to delete")}</span> : <Ico n="x" size={13} />}
+    </button>
+  );
+}
+
+type OwnPorchShown = { key: string; name: string; img: string; kind: "made" | "upload" };
+/** "CREATE A PORCH" and "UPLOAD YOUR PORCH" (round 4 — the app's owner only, for now): describe it → a FREE preview → Use
+ *  it; or a photo of their own front door, kept with nothing but its pixels. Both land in the strip as one of theirs. */
+function PorchMaker({ sheet, onClose, onKept, left, perDay, unlimited, cost, t }: { sheet: "create" | "upload"; onClose: () => void; onKept: (p: OwnPorchShown) => void; left: number; perDay: number; unlimited: boolean; cost: number; t: Tx }) {
+  const preview = useFetcher<{ preview?: { file: string; img: string; left: number }; error?: string }>();
+  const keep = useFetcher<{ porch?: OwnPorchShown; error?: string }>();
+  const [words, setWords] = useState("");
+  const [name, setName] = useState("");
+  const shown = preview.data?.preview;
+  const kept = keep.data?.porch;
+  useEffect(() => { if (kept) onKept(kept); }, [kept]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawing = preview.state !== "idle";
+  const keeping = keep.state !== "idle";
+  const err = keep.data?.error || preview.data?.error;
+  const leftNow = shown ? shown.left : left;
+  return (
+    <div className="ff-porch-sheet" role="group" aria-label={sheet === "create" ? t("Create a porch") : t("Upload your porch")}>
+      <div className="ff-porch-sheet-head">
+        <b>{sheet === "create" ? t("Create a porch") : t("Upload your porch")}</b>
+        <button type="button" className="ff-porch-x" aria-label={t("Close")} onClick={onClose}><Ico n="x" size={14} /></button>
+      </div>
+      <label className="ff-porch-field">
+        <span>{t("Name it")}</span>
+        <input type="text" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder={t("My porch")} />
+      </label>
+      {sheet === "create" ? (
+        <>
+          <preview.Form method="post" action="/api/porch" className="ff-porch-form">
+            <input type="hidden" name="intent" value="preview" />
+            <label className="ff-porch-field">
+              <span>{t("Describe your porch")}</span>
+              <textarea name="words" rows={3} maxLength={300} value={words} onChange={(e) => setWords(e.target.value)} placeholder={t("A narrow porch with a screen door, a dirt yard and a broken swing set beyond")} />
+            </label>
+            <button type="submit" className="ff-porch-go" disabled={drawing || words.trim().length < 8}>{drawing ? t("Drawing…") : t("Preview — free")}</button>
+            <span className="ff-porch-note">{unlimited ? t("No daily limit for you") : t("{n} of {m} free previews left today", { n: leftNow, m: perDay })}</span>
+          </preview.Form>
+          {shown && (
+            <keep.Form method="post" action="/api/porch" className="ff-porch-form">
+              <img className="ff-porch-shot" src={shown.img} alt={t("Your porch")} decoding="async" />
+              <input type="hidden" name="intent" value="use" />
+              <input type="hidden" name="file" value={shown.file} />
+              <input type="hidden" name="name" value={name} />
+              <button type="submit" className="ff-porch-go" disabled={keeping || !!kept}>{kept ? t("Kept") : cost > 0 ? t("Use it · {n} tokens", { n: cost }) : t("Use it")}</button>
+            </keep.Form>
+          )}
+        </>
+      ) : (
+        <keep.Form method="post" action="/api/porch" encType="multipart/form-data" className="ff-porch-form">
+          <input type="hidden" name="intent" value="upload" />
+          <input type="hidden" name="name" value={name} />
+          <label className="ff-porch-field">
+            <span>{t("A photo of your front door")}</span>
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required />
+          </label>
+          <span className="ff-porch-note">{t("JPG, PNG or WebP, up to 8 MB. Only the picture is kept — never where or when it was taken.")}</span>
+          <button type="submit" className="ff-porch-go" disabled={keeping}>{keeping ? t("Uploading…") : t("Upload")}</button>
+        </keep.Form>
+      )}
+      {err && <p className="ff-porch-err" role="alert">{err}</p>}
+    </div>
+  );
+}
+
 function OptionRows(p: {
   rows: OptionRow[]; t: Tx; prints: boolean;
   tod: TimeOfDay; setTod: (v: TimeOfDay) => void;
@@ -291,12 +417,18 @@ function OptionRows(p: {
   camCount: number; camsMax: number; setCamCount: (v: number) => void; camList: HouseCam[]; camNames: Array<string | undefined>; setCamName: (i: number, v: string) => void;
   day: string; setDay: (v: string) => void; povAt: string; setPovAt: (v: string) => void; scary: number; setScary: (v: number) => void;
   tapeYear: number; setTapeYear: (v: number) => void; tapeWear: TapeWear; setTapeWear: (v: TapeWear) => void;
+  /** THE DOORBELL'S WHERE: the porches (stock and their own), what follows the strip, and what opens under it */
+  porch?: { value: string; onChange: (v: string) => void; items: ReadonlyArray<WhereItem>; tail?: ReactNode; below?: ReactNode };
+  /** A HAND-HELD CAMERA'S WHERE: Anywhere, or one of the places */
+  where: string; setWhere: (v: string) => void;
 }) {
   const { t } = p;
   const rows = p.prints && !p.rows.includes("date") ? [...p.rows, "date" as const] : p.rows;
   return (
     <div className="ff-opts-rows">
       {rows.map((row) => {
+        if (row === "porch" && p.porch) return <WhereRow key={row} name={row} label={t("Where")} value={p.porch.value} onChange={p.porch.onChange} items={p.porch.items} tail={p.porch.tail} below={p.porch.below} />;
+        if (row === "where") return <WhereRow key={row} name={row} label={t("Where")} value={p.where} onChange={p.setWhere} items={[{ v: WHERE_ANY, label: t("Anywhere") }, ...POV_PLACES.map((x) => ({ v: x.key, label: t(x.name) }))]} />;
         if (row === "tod") return <Chips key={row} name={row} label={t("Time of day")} value={p.tod} onChange={p.setTod} options={TIMES_OF_DAY.map((k) => ({ v: k, label: <><i className={`ff-tod-ico is-${k}`} aria-hidden="true" />{t(TOD_NAMES[k])}</> }))} />;
         if (row === "phoneKind") return <Chips key={row} name={row} label={t("Phone")} value={p.phoneKind} onChange={p.setPhoneKind} options={(["apple", "android"] as const).map((k) => ({ v: k, label: t(PHONE_KIND_NAMES[k]) }))} />;
         if (row === "orient") return <Chips key={row} name={row} label={t("Orientation")} value={p.orient} onChange={p.setOrient} options={[{ v: "upright" as const, label: <><i className="ff-shape-ico tall" aria-hidden="true" />{t("Upright")}</> }, { v: "horizontal" as const, label: <><i className="ff-shape-ico wide" aria-hidden="true" />{t("Horizontal")}</> }]} />;
@@ -346,7 +478,7 @@ function OptionRows(p: {
         );
         if (row === "pov") return (
           <div key={row} className="ff-opt-pair ff-pov">
-            <Chips name={row} label={t("Where")} value={p.povAt} onChange={p.setPovAt} options={POV_PLACES.map((x) => ({ v: x.key, label: t(x.name) }))} />
+            <WhereRow name={row} label={t("Where")} value={p.povAt} onChange={p.setPovAt} items={POV_PLACES.map((x) => ({ v: x.key, label: t(x.name), img: POV_BACKDROP[x.key] }))} />
             <label className="ff-meter ff-opt">
               <span className="ff-opt-cap">{t("How scary")} · <b className="ff-meter-name">{t(POV_SCARY_NAMES[p.scary - 1])}</b></span>
               <span className="ff-meter-row">
@@ -597,7 +729,9 @@ export default function FoundFootage() {
   const [calmMo, setCalmMo] = useState(false);
   useEffect(() => { setCalmMo(!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches); }, []);
   // (the room a take of their own words is in — a house card tapped starts it in that card's room)
-  const [room, setRoom] = useState<string>(() => houseScare(pick.scare)?.room || d.kept.find((k) => k !== PORCH.key) || "living");
+  // (THE ROOM IS NEVER A CARD'S, 2026-12-13: words of their own with no room picked are in the room their first camera's
+  //  NAME says, else the living room — a card tapped and written over leaves its room behind; take.ts → footageJob)
+  const [room, setRoom] = useState<string>("living");
   // THE DOORBELL: the house camera, on the porch (a link: ?camera=doorbell)
   const [door, setDoor] = useState(() => !d.next && params.get("camera") === "doorbell");
   // THE CUT: how many moments — a film of three unless they say (one is today's single take)
@@ -605,6 +739,13 @@ export default function FoundFootage() {
   const [count, setCount] = useState(FOOTAGE_ONE_TAKE ? 1 : 3);
   // HORROR POV (Phase C): the place picked and the scary meter (1–5, the middle to start)
   const [povAt, setPovAt] = useState(() => povPlace(params.get("place"))?.key || POV_PLACES[0].key);
+  // THE DOORBELL'S WHERE (round 4): the porch it watches — one of the ten, or one of their own — and a hand-held
+  // camera's place (Anywhere unless they pick one)
+  const [porchAt, setPorchAt] = useState<string>(PORCH.key);
+  const [myPorches, setMyPorches] = useState(d.porches);
+  const [porchSheet, setPorchSheet] = useState<"create" | "upload" | null>(null);
+  const [where, setWhere] = useState<string>(WHERE_ANY);
+  const porchDrop = useFetcher<{ ok?: true; error?: string }>();
   const [scary, setScary] = useState(3);
   // THE OPTIONS, IN THE OPEN (2026-12-13 — footage-options.ts): each camera's own rows of chips, before REC
   const [tod, setTod] = useState<TimeOfDay>(TOD_DEFAULT);
@@ -641,7 +782,7 @@ export default function FoundFootage() {
   const hs = edited ? undefined : houseCard;
   // (ONE TAKE: no hours-passing switch — the owner, 2026-12-13: "doesn't belong unless prompted"; the writer reads it off the words)
   const lapseOn = FOOTAGE_ONE_TAKE ? false : lapse ?? (film ? false : !!houseCard?.lapseOn);
-  const roomKey = doorOn ? PORCH.key : hs ? hs.room : room;
+  const roomKey = doorOn ? porchAt : hs ? hs.room : room;
   // (the room is picked here for ONE take of their own words; a film's moments each have theirs, on the reel — and
   //  the doorbell's are all the porch)
   const roomPick = written && !film && !doorOn;
@@ -652,7 +793,7 @@ export default function FoundFootage() {
   // (ONE TAKE: a phone's shape is the way it is held; a camcorder films wide — a square is cut from the middle)
   const aspect = FOOTAGE_ONE_TAKE && phone ? orientAspect(orient) : FOOTAGE_ONE_TAKE && pick.camera === "camcorder" ? "16:9" : shapeFor(pick.camera, wide);
   // THE HOUSE'S CAMERAS: the first in the room picked, the rest in the house's other rooms; each named as typed
-  const camRooms = [roomKey, ...HOUSE_ROOMS.map((x) => x.key).filter((k) => k !== roomKey && k !== PORCH.key)].slice(0, HOUSE_MAX_CAMS);
+  const camRooms = [roomKey, ...HOUSE_ROOMS.map((x) => x.key).filter((k) => k !== roomKey && !isPorch(k))].slice(0, HOUSE_MAX_CAMS);
   const camsMax = houseCamsMax(houseLen);
   const camList: HouseCam[] = camRooms.slice(0, Math.min(camCount, camsMax)).map((room, i) => ({ room, name: camNameOf(camNames[i]) || HOUSE_ROOMS.find((x) => x.key === room)?.name || room }));
   const houseFilm = house && !doorOn;
@@ -662,7 +803,7 @@ export default function FoundFootage() {
   // (a held one take draws its last frame too — never the house camera's: plan-config.ts)
   const tokNow = footageTakeTokens(lenSecs, lenParts, !house);
   const rows: OptionRow[] = optionRows(pick.camera, doorOn);
-  const optSig = FOOTAGE_ONE_TAKE ? JSON.stringify([tod, phone ? [phoneKind, orient] : 0, pick.camera === "camcorder" ? [camShape, camLookPick] : pick.camera === "vhs" ? [tapeYear, tapeWear] : 0, lenSecs, houseFilm ? camList : 0]) : "";
+  const optSig = FOOTAGE_ONE_TAKE ? JSON.stringify([tod, phone ? [phoneKind, orient] : 0, pick.camera === "camcorder" ? [camShape, camLookPick] : pick.camera === "vhs" ? [tapeYear, tapeWear] : 0, lenSecs, houseFilm ? camList : 0, doorOn ? porchAt : WHERE_CAMS.includes(pick.camera) ? where : 0]) : "";
   const camOfRoom = (key: string) => { const i = d.kept.indexOf(key); return `CAM ${(i >= 0 ? i : d.kept.length) + 1}`; };
 
   // the box grows with its words (a card's run to a few lines on a phone) — never a box to scroll inside
@@ -706,8 +847,6 @@ export default function FoundFootage() {
       setOwn(t(s.premise));
       setLapse(null);
       setDoor(false);
-      const h = houseScare(key);
-      if (h) setRoom(h.room);
     }
     showBox();
   };
@@ -731,7 +870,7 @@ export default function FoundFootage() {
     setPick(next);
     // (the camera brought another card with it: that card's words take the box)
     const s = next.scare !== pick.scare ? footageScare(next.scare) : undefined;
-    if (s) { setOwn(t(s.premise)); const h = houseScare(s.key); if (h) setRoom(h.room); }
+    if (s) setOwn(t(s.premise));
   };
 
   /* ---- THE REEL: the footage the writer wrote, as the member is changing it ---- */
@@ -748,7 +887,7 @@ export default function FoundFootage() {
   const [reelFrom, setReelFrom] = useState("");
   const sentIdea = useRef("");
   // a camera carried another way (the house's rooms cannot be walked through with a phone): written again, or not at all
-  const otherCam = !!reel && (familyOf(reel.camera) !== familyOf(pick.camera) || (house && porchFilm(reel) !== doorOn));
+  const otherCam = !!reel && (familyOf(reel.camera) !== familyOf(pick.camera) || (house && porchFilm(reel) !== doorOn) || (house && doorOn && porchFilm(reel) && reel.moments[0]?.room !== porchAt));
   const ideaMoved = !!reel && !otherCam && reelFrom !== ideaSig;
   const countMoved = !!reel && !otherCam && film && count !== reel.moments.length;
   // THE LAST TAP WINS: a phone's moments can be filmed on a camcorder — the frames turn into that camera's at once
@@ -834,7 +973,7 @@ export default function FoundFootage() {
   const addMoment = () => {
     if (!shown || !reel || reel.moments.length >= FOOTAGE_MAX_MOMENTS || retaking) return;
     const at = Math.max(0, reel.moments.length - 1);
-    const m: ReelMoment = { key: newKey(), when: "", line: "", seconds: momentSeconds(shown.camera, undefined), ...(shown.camera === "house" ? { room: doorOn ? PORCH.key : reel.moments[at]?.room || "living" } : {}) };
+    const m: ReelMoment = { key: newKey(), when: "", line: "", seconds: momentSeconds(shown.camera, undefined), ...(shown.camera === "house" ? { room: doorOn ? porchAt : reel.moments[at]?.room || "living" } : {}) };
     const next = { ...reel, moments: [...reel.moments.slice(0, at), m, ...reel.moments.slice(at)] };
     setReel(next);
     setCount(next.moments.length);
@@ -967,8 +1106,35 @@ export default function FoundFootage() {
       {pick.camera === "vhs" && <><input type="hidden" name="year" value={tapeYear} /><input type="hidden" name="look" value={tapeWear} /></>}
       {(LENGTH_CAMS.includes(pick.camera) || houseFilm) && <input type="hidden" name="seconds" value={lenSecs} />}
       {houseFilm && <input type="hidden" name="cams" value={JSON.stringify(camList)} />}
+      {WHERE_CAMS.includes(pick.camera) && <input type="hidden" name="where" value={where} />}
     </>
   ) : null;
+  // THE DOORBELL'S WHERE (round 4): the ten porches by this light, then their own (each deletable, armed first), then —
+  // the app's owner only, for now — "Create a porch" and "Upload your porch"
+  const ownPorchImg = (k: string) => myPorches.find((x) => x.key === k)?.img;
+  const porchPic = doorOn ? porchStagePlate(porchAt, tod) || ownPorchImg(porchAt) : undefined;
+  const dropPorch = (k: string) => {
+    porchDrop.submit({ intent: "delete", key: k }, { method: "post", action: "/api/porch" });
+    setMyPorches((xs) => xs.filter((x) => x.key !== k));
+    if (porchAt === k) setPorchAt(PORCH.key);
+  };
+  const porchRow = {
+    value: porchAt, onChange: (k: string) => setPorchAt(k),
+    items: [
+      ...PORCH_SPOTS.map((s) => ({ v: porchRoomKey(s.key), label: t(s.name), img: porchThumb(s.key, tod) })),
+      ...myPorches.map((x) => ({ v: x.key, label: x.name, img: x.img, extra: <PorchDelete name={x.name} onDelete={() => dropPorch(x.key)} t={t} /> })),
+    ],
+    tail: d.porchMaker ? (
+      <span className="ff-where-make">
+        <button type="button" className={`ff-where-add${porchSheet === "create" ? " on" : ""}`} aria-expanded={porchSheet === "create"} onClick={() => setPorchSheet((s) => (s === "create" ? null : "create"))}><Ico n="wand" size={16} />{t("Create a porch")}</button>
+        <button type="button" className={`ff-where-add${porchSheet === "upload" ? " on" : ""}`} aria-expanded={porchSheet === "upload"} onClick={() => setPorchSheet((s) => (s === "upload" ? null : "upload"))}><Ico n="upload" size={16} />{t("Upload your porch")}</button>
+      </span>
+    ) : undefined,
+    below: d.porchMaker && porchSheet ? (
+      <PorchMaker key={porchSheet} sheet={porchSheet} onClose={() => setPorchSheet(null)} left={d.porchLeft} perDay={PORCH_PREVIEWS_PER_DAY} unlimited cost={0} t={t}
+        onKept={(x) => { setMyPorches((xs) => [x, ...xs.filter((y) => y.key !== x.key)]); setPorchAt(x.key); setPorchSheet(null); }} />
+    ) : undefined,
+  };
   // THE ROWS OF CHIPS — this camera's own, in the open
   const optRows = (
     <OptionRows rows={rows} t={t} prints={prints} tod={tod} setTod={setTod} phoneKind={phoneKind} setPhoneKind={setPhoneKind} orient={orient} setOrient={setOrient}
@@ -976,7 +1142,8 @@ export default function FoundFootage() {
       takeLen={takeLen} setTakeLen={setTakeLen} houseLen={houseLen} setHouseLen={setHouseLen} camCount={Math.min(camCount, camsMax)} camsMax={camsMax} setCamCount={setCamCount}
       camList={camList} camNames={camNames} setCamName={(i, v) => setCamNames((x) => { const y = [...x]; y[i] = camNameTyped(v); return y; })}
       day={dayShown} setDay={(v) => setCamDay(v || null)} povAt={povAt} setPovAt={setPovAt} scary={scary} setScary={setScary}
-      tapeYear={tapeYear} setTapeYear={setTapeYear} tapeWear={tapeWear} setTapeWear={setTapeWear} />
+      tapeYear={tapeYear} setTapeYear={setTapeYear} tapeWear={tapeWear} setTapeWear={setTapeWear}
+      where={where} setWhere={setWhere} porch={doorOn ? porchRow : undefined} />
   );
   // THE WRITER'S FORM: what one press would film — the card, the words, the camera, how many moments
   const writeFields = (
@@ -992,7 +1159,7 @@ export default function FoundFootage() {
       {prints && <><input type="hidden" name="date" value={dayShown} />{!FOOTAGE_ONE_TAKE && <input type="hidden" name="time" value={atShown} />}</>}
       {castId ? <input type="hidden" name="cast" value={castId} /> : null}
       {optFields}
-      {doorOn && <input type="hidden" name="room" value={PORCH.key} />}
+      {doorOn && <input type="hidden" name="room" value={porchAt} />}
       {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
       <input type="hidden" name="moments" value={count} />
       {/* (a next night: only the piece's id — the server reads the series off that piece itself) */}
@@ -1011,18 +1178,12 @@ export default function FoundFootage() {
         <>
           {/* 1 · WHO — the camera's own screen, with who is in it standing there */}
           <FootageStage look={stageLook} face={d.castRoster.find((f) => f.id === castId) || null} roster={d.castRoster} open={castOpen}
-            onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName}
+            onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName} place={porchPic}
             back={{ href: FOOTAGE_BACK, label: t("More horror") }} calm={calmMo} t={t}
             opts={{ tod, phone: phoneKind, orient, view: handOn ? "hand" : "screen", tone, shape: camShape, camLook: camLookPick, tapeYear, tapeWear, cams: houseFilm ? camList : undefined, seconds: lenSecs, scary }}
             below={pov && !FOOTAGE_ONE_TAKE ? (
               <div className="fs-below ff-sets ff-pov">
-                <div role="radiogroup" aria-label={t("Where")}>
-                  <div className="ff-chips ff-chips-row">
-                    {POV_PLACES.map((p) => (
-                      <button type="button" role="radio" aria-checked={povAt === p.key} key={p.key} className={`ff-chip${povAt === p.key ? " on" : ""}`} onClick={() => setPovAt(p.key)}>{t(p.name)}</button>
-                    ))}
-                  </div>
-                </div>
+                <WhereRow name="pov" label={t("Where")} value={povAt} onChange={setPovAt} items={POV_PLACES.map((x) => ({ v: x.key, label: t(x.name), img: POV_BACKDROP[x.key] }))} />
                 <label className="ff-meter">
                   <span className="ff-sets-cap">{t("How scary")} · <b className="ff-meter-name">{t(POV_SCARY_NAMES[scary - 1])}</b></span>
                   <span className="ff-meter-row">
@@ -1293,7 +1454,7 @@ export default function FoundFootage() {
                       onBlur={(e) => change(m.key, { when: cardWords(e.target.value) || `NIGHT ${n}` })} />
                   </label>
                   {/* ITS FRAME — the line set in it like a caption on evidence: tap it to rewrite it */}
-                  <Viewfinder camera={shown.camera} tall={tall} clock={clock} seconds={m.seconds} cam={shown.camera === "house" ? (m.room === PORCH.key ? PORCH.camera.camName : `CAM ${houseCams.indexOf(m.room || "living") + 1}`) : undefined} osd={mine ? "◀◀ REWIND" : undefined}>
+                  <Viewfinder camera={shown.camera} tall={tall} clock={clock} seconds={m.seconds} cam={shown.camera === "house" ? (isPorch(m.room) ? PORCH.camera.camName : `CAM ${houseCams.indexOf(m.room || "living") + 1}`) : undefined} osd={mine ? "◀◀ REWIND" : undefined}>
                     <GrowArea className="ff-vf-line" value={m.line} maxLength={FOOTAGE_LIMITS.line} disabled={mine} aria-label={FOOTAGE_ONE_TAKE ? t("What the camera sees, start to end") : t("What the camera catches in moment {n}", { n })}
                       placeholder={FOOTAGE_ONE_TAKE ? t("What the camera sees, start to end") : t("What the camera catches…")} onChange={(e) => change(m.key, { line: e.target.value.replace(/[\r\n]+/g, " ") })}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
@@ -1307,7 +1468,7 @@ export default function FoundFootage() {
                       <b>{t("{n} s", { n: m.seconds })}</b>
                       <button type="button" onClick={() => change(m.key, { seconds: Math.min(hiS, m.seconds + 1) })} disabled={m.seconds >= hiS || mine} aria-label={t("Longer")}>+</button>
                     </span>}
-                    {shown.camera === "house" && m.room !== PORCH.key && (
+                    {shown.camera === "house" && !isPorch(m.room) && (
                       <select className="ff-room-pick" value={m.room || "living"} disabled={mine} aria-label={t("Room of moment {n}", { n })} onChange={(e) => change(m.key, { room: e.target.value })}>
                         {HOUSE_ROOMS.map((r) => <option key={r.key} value={r.key}>{t(r.name)}</option>)}
                       </select>
@@ -1481,6 +1642,35 @@ const FF_LANDER_CSS = `
 .ff-opt-cap{font:800 11.5px/1 Poppins,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2,#4A554E);margin:0 2px}
 .ff-opt-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
 .ff-opt-chips::-webkit-scrollbar{display:none}
+/* WHERE (round 4): the doorbell's porches as pictures — a sideways strip; the ring on the one picked; their own deletable */
+.ff-where-pics{gap:8px;padding:2px 2px 4px;scroll-snap-type:x proximity}
+.ff-where-tile{position:relative;flex:none;scroll-snap-align:start}
+.ff-where-pick{display:flex;flex-direction:column;gap:4px;width:112px;padding:0;border:0;background:none;cursor:pointer;font:700 11.5px/1.2 Poppins,sans-serif;color:var(--ink,#14201A);text-align:left}
+.ff-where-pick img{display:block;width:112px;height:64px;object-fit:cover;border-radius:10px;border:2px solid transparent;box-shadow:0 0 0 1px var(--line,#E4DFCF);background:#111}
+.ff-where-tile.on .ff-where-pick img{border-color:var(--ink,#14201A);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink,#14201A)}
+.ff-where-tile.on .ff-where-name{font-weight:800}
+.ff-where-name{display:block;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:14px}
+.ff-where-del{position:absolute;top:-4px;right:-4px;min-width:44px;min-height:44px;display:grid;place-items:center;padding:0;border:0;background:none;cursor:pointer;color:#fff}
+.ff-where-del::before{content:"";position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:rgba(20,32,26,.82)}
+.ff-where-del>*{position:relative}
+.ff-where-del.is-armed{right:0;top:2px;min-width:108px;font:800 10.5px/1.1 Poppins,sans-serif;padding:0 6px}
+.ff-where-del.is-armed::before{inset:8px 2px;width:auto;height:auto;border-radius:8px;background:#B3261E}
+.ff-where-make{display:flex;gap:8px;flex:none}
+.ff-where-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:112px;height:64px;padding:4px;border:1.5px dashed var(--line,#C9C2AE);border-radius:10px;background:#fff;cursor:pointer;font:800 11px/1.15 Poppins,sans-serif;color:var(--ink,#14201A);text-align:center}
+.ff-where-add.on{border-style:solid;border-color:var(--ink,#14201A)}
+.ff-porch-sheet{margin-top:8px;padding:12px;border:1.5px solid var(--line,#E4DFCF);border-radius:14px;background:#fff;display:flex;flex-direction:column;gap:10px}
+.ff-porch-sheet input[type=file]{min-height:44px;font:600 14px Poppins,sans-serif}.ff-porch-sheet input[type=file]::file-selector-button{min-height:44px;padding:0 16px;margin-right:10px;border:1.5px solid var(--line,#E4DFCF);border-radius:12px;background:#F6F3EA;font:700 14px Poppins,sans-serif;color:var(--ink,#14201A);cursor:pointer}
+.ff-porch-sheet-head{display:flex;align-items:center;justify-content:space-between;font:800 14px/1.2 Poppins,sans-serif;color:var(--ink,#14201A)}
+.ff-porch-x{min-width:44px;min-height:44px;margin:-10px -10px -10px 0;display:grid;place-items:center;border:0;background:none;cursor:pointer;color:var(--ink,#14201A)}
+.ff-porch-form{display:flex;flex-direction:column;gap:8px}
+.ff-porch-field{display:flex;flex-direction:column;gap:5px;font:800 11.5px/1 Poppins,sans-serif;color:var(--ink2,#4A554E)}
+.ff-porch-field input[type=text],.ff-porch-field textarea{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:1.5px solid var(--line,#E4DFCF);border-radius:10px;font:600 14px/1.35 Poppins,sans-serif;color:var(--ink,#14201A);background:#FBFAF5;resize:vertical}
+.ff-porch-field input[type=file]{min-height:44px;font:600 13px/1.2 Poppins,sans-serif}
+.ff-porch-go{min-height:44px;border:0;border-radius:999px;background:var(--ink,#14201A);color:#fff;font:800 14px/1 Poppins,sans-serif;cursor:pointer}
+.ff-porch-go:disabled{opacity:.45;cursor:not-allowed}
+.ff-porch-note{font:600 11.5px/1.35 Poppins,sans-serif;color:var(--ink2,#4A554E)}
+.ff-porch-shot{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#111}
+.ff-porch-err{margin:0;font:700 12.5px/1.35 Poppins,sans-serif;color:#B3261E}
 .ff-opt-chip{flex:1 0 auto;justify-content:center;min-height:44px;padding:0 12px;font-size:13px}
 .ff-opt-chip.on{background:var(--ink,#14201A);border-color:var(--ink,#14201A);color:#fff}
 .ff-opt-chip:disabled{opacity:.38;cursor:not-allowed}

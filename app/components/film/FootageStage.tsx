@@ -45,7 +45,7 @@ const ADD_FIG = (
   </svg>
 );
 
-export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, povAt, camName, back, calm, below, t, opts = {} }: {
+export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, povAt, camName, back, calm, below, t, opts = {}, place }: {
   look: StageLook;
   face: StageFace | null;
   roster: ReadonlyArray<StageFace>;
@@ -56,6 +56,8 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   povAt?: string;
   /** the doorbell's own camera name ("FRONT DOOR") */
   camName?: string;
+  /** THE PLACE PICKED (round 4 — the doorbell's Where strip): its own picture, in place of the camera's */
+  place?: string;
   back: { href: string; label: string };
   calm: boolean;
   /** under the screen: the POV's place and scary meter (its identity — kept in view) */
@@ -114,7 +116,7 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   const cams = look === "house" && opts.cams && opts.cams.length ? opts.cams : null;
   // the house's feeds: the camera on screen steps along the strip every few seconds (reduced motion: the first stays)
   const live = cams ? Math.floor(s / 3) % cams.length : 0;
-  const plate = stagePlate(look, tod, povAt);
+  const plate = place || stagePlate(look, tod, povAt);
   const cls = ["fs", `fs-${look}`, `tod-${tod}`, `fs-shape-${shape}`, rolling ? "is-cast" : "", calm ? "is-calm" : "", ir ? "is-ir" : "", droid ? "is-droid" : "", hand ? "is-hand" : "", digital ? "is-digital" : ""].filter(Boolean).join(" ");
   const scary = Math.max(1, Math.min(5, opts.scary || 3));
   return (

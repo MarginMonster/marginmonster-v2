@@ -371,6 +371,10 @@ export const TOKEN_COST = {
   //   is no longer inside either price. NOT re-priced here — that is the owner's call; CHARACTER_LOOK=off
   //   turns the read and the check (and so the redraws) off.
   characterForge: 20,
+  // A PORCH OF THEIR OWN, made from words (round 4, 2026-12-13 — the doorbell's "Create a porch"): break-even, as every
+  // creation asset is — porches.ts → PORCH_CREATE_TOKENS has the sum (a day's six free previews on the everyday
+  // model, $0.234, and the words' safety read, at the annual token). An uploaded porch draws nothing and is free.
+  porchCreate: 7,
   // One outfit's 3D view bought on its own — for a presenter made before the 3D views existed. $0.47 is
   // 11 tokens; kept at the 10-an-outfit the price above works out to (60 − the 20 the portraits cost),
   // so "all four outfits" costs the same whether it came with the presenter or was added later.
@@ -488,6 +492,7 @@ export const TOKEN_ACTION_LABEL: Record<TokenAction, string> = {
   avatarForge: "Custom presenter",
   characterForge: "Custom character",
   avatarSpin: "Presenter 3D view",
+  porchCreate: "Custom porch",
   email: "Marketing email",
 };
 

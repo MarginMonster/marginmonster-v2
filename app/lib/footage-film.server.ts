@@ -63,7 +63,7 @@ const withinMinute = <M extends { seconds: number }>(ms: M[]): M[] => { const ma
 import { cleanPov, type HorrorPov } from "./horror-pov";
 import { castCarried, castPictured, castRecord, cleanFootageCast, type CastCheck, type FootageCast } from "./footage-cast";
 import { footageContinues, footageNightOf, footageNightRecord, footageSeriesFromPayload, footageSeriesOf, latestNight, seriesKeyOf, seriesMeta, type FootageSeries } from "./film-series";
-import { PORCH, houseRoom, keptHouseOf, type KeptHouse } from "./house-cam";
+import { houseRoom, isPorch, keptHouseOf, type KeptHouse } from "./house-cam";
 import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
@@ -99,7 +99,7 @@ const halfWritten = (raw: string): string => {
 /** WRITE THE MOMENTS — a free preview for the page ("describe events flow like the others"): the member's idea, a
  *  camera and how many moments → the outline they will read, edit and approve. `from`: the key of the ready-made
  *  take their words started from. Asked twice at most; throws in words the page can show. */
-export async function writeFootageOutline(o: { idea: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; from?: string; night?: FootageSeries | null; porch?: boolean; pov?: HorrorPov; cast?: FootageCast | null; /** THE OPTIONS (footage-options.ts): the light, the length, a house's cameras */ opts?: FootageOpts }): Promise<FootageOutline> {
+export async function writeFootageOutline(o: { idea: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; from?: string; night?: FootageSeries | null; /** the doorbell's porch: its key ("porch", "porch-stoop" …) — true is the first */ porch?: boolean | string; pov?: HorrorPov; cast?: FootageCast | null; /** THE OPTIONS (footage-options.ts): the light, the length, a house's cameras */ opts?: FootageOpts }): Promise<FootageOutline> {
   const idea = String(o.idea || "").replace(/\s+/g, " ").trim();
   // (a NEXT NIGHT starts from no card, and needs no words: the footage so far is its idea — S10c)
   const night = o.night || null;
@@ -108,7 +108,7 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
   // (ONE TAKE — footage-mode.ts: one moment asked for, no next night, is one shot; else a film of two or more)
   const n = FOOTAGE_ONE_TAKE && !night && momentCount(o.count) === 1 ? 1 : Math.max(2, momentCount(o.count));
   // (the doorbell's film is the porch's: footage-film.ts → porchFilm)
-  const porch = o.camera === "house" && !!o.porch;
+  const porch: boolean | string = o.camera === "house" && !!o.porch ? (typeof o.porch === "string" ? o.porch : true) : false;
   // (a HORROR POV's place and meter — Phase C — are its writer's to be told, and ride on the outline)
   const pov = o.camera === "pov" ? cleanPov(o.pov) : undefined;
   const cast = cleanFootageCast(o.cast);
@@ -167,7 +167,7 @@ export async function rewriteFootageMoment(o: { outline: FootageOutline; index: 
   const brief = footageMomentBrief(outline, i, o.note, o.night);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const m = parseFootageMoment(await anthropicText(brief, { model: WRITER, maxTokens: 500, jsonSchema: footageMomentSchema(outline.camera === "house", porchFilm(outline)) }), outline.camera, i, outline.moments[i]);
+      const m = parseFootageMoment(await anthropicText(brief, { model: WRITER, maxTokens: 500, jsonSchema: footageMomentSchema(outline.camera === "house", porchFilm(outline) && outline.moments[0].room) }), outline.camera, i, outline.moments[i]);
       if (m) return m;
     } catch (e) { console.error(`[footage-film] a moment's writer did not answer (attempt ${attempt + 1}): ${short(e)}`); }
   }
@@ -399,6 +399,8 @@ export type FootageFilmOptions = {
   tapeYear?: number;
   seconds?: number;
   cams?: string;
+  /** WHERE (round 4): a hand-held camera's place picked — porches.ts → whereOf; unset: Anywhere */
+  where?: string;
   /** the date ("YYYY-MM-DD") and time ("HH:MM") the camera prints, as the member picked them — the first moment's */
   date?: string;
   time?: string;
@@ -537,7 +539,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   };
 
   // THE OPTIONS (footage-options.ts): read again off the job — never the page's
-  const fOpts = footageOptsOf(camera, { tod: opts.tod, phone: opts.phone, shape: opts.shape, look: opts.camLook, year: opts.tapeYear, seconds: opts.seconds, cams: opts.cams, room: approved?.moments[0]?.room }, !!approved && camera === "house" && approved.moments.every((m) => m.room === PORCH.key), approved?.moments[0]?.room);
+  const fOpts = footageOptsOf(camera, { tod: opts.tod, phone: opts.phone, shape: opts.shape, look: opts.camLook, year: opts.tapeYear, seconds: opts.seconds, cams: opts.cams, where: opts.where, room: approved?.moments[0]?.room }, !!approved && camera === "house" && approved.moments.length > 0 && approved.moments.every((m) => isPorch(m.room)), approved?.moments[0]?.room);
   // 1) THE OUTLINE and 2) THE DIRECTION — kept as ckFo the moment each exists
   const kept = readJson(resume("ckFo"));
   if (kept && typeof kept.single === "string") return oneTake(kept.single, cleanFootageOutline(kept.outline));

@@ -564,10 +564,17 @@ test("A CARD IS A STARTER, decided on the server: its words left as they were �
   const stop = footageJob({ scare: "traffic", own: "A TEST traffic stop outside the Zorblat County diner: the driver is a mime who won't talk, then hands over a balloon dog and gets a warning.", camera: "bodycam" });
   assert.ok(stop.ok && stop.payload.takeFrom === "traffic" && typeof stop.payload.takeOwn === "string" && stop.payload.takeAspect === "16:9");
 
-  // A HOUSE CARD'S words changed: the room picked, else the card's; its time-lapse as the card has it, unless set
+  // A HOUSE CARD'S words changed: the room picked, else the room the first camera's NAME says, else the living room —
+  // NEVER the card's (2026-12-13); its time-lapse as the card has it, unless set
   const TALL = "A very tall TEST mime walks into the room and stands over the sleeping cat — for hours. Then it backs out the door.";
   const hb = footageJob({ scare: "overbed", own: TALL, camera: "house" });
-  assert.ok(hb.ok && !("takeFrom" in hb.payload) && hb.payload.takeOwn === TALL && hb.payload.takeRoom === "bedroom" && hb.payload.takeLapse === true && hb.payload.takeIr === true && !("takeIdea" in hb.payload));
+  assert.ok(hb.ok && !("takeFrom" in hb.payload) && hb.payload.takeOwn === TALL && hb.payload.takeRoom === "living" && hb.payload.takeLapse === true && hb.payload.takeIr === true && !("takeIdea" in hb.payload));
+  const named = footageJob({ scare: "overbed", own: TALL, camera: "house", cams: JSON.stringify([{ room: "bedroom", name: "Kitchen" }]) });
+  assert.ok(named.ok && named.payload.takeRoom === "kitchen");
+  const door = footageJob({ scare: "overbed", own: TALL, camera: "house", cams: [{ room: "bedroom", name: "Back door" }] });
+  assert.ok(door.ok && door.payload.takeRoom === "own-back-door");
+  const dflt = footageJob({ scare: "overbed", own: TALL, camera: "house", cams: [{ room: "bedroom", name: "CAM 1" }] });
+  assert.ok(dflt.ok && dflt.payload.takeRoom === "living");
   const hk = footageJob({ scare: "overbed", own: TALL, camera: "house", room: "kitchen", lapse: "0" });
   assert.ok(hk.ok && hk.payload.takeRoom === "kitchen" && hk.payload.takeLapse === false);
   // …while the card left as it was keeps its own room, whatever room is sent

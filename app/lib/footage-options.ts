@@ -130,6 +130,17 @@ export function camRoomOf(name: unknown, rooms: ReadonlyArray<{ key: string; nam
   const slug = n.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 24);
   return slug ? `${OWN_ROOM}${slug}` : undefined;
 }
+/** THE ROOM A HOUSE TAKE OF THE MEMBER'S OWN WORDS IS IN, when no room was picked (2026-12-13 — the coordinator's rule,
+ *  on 144c6566): the FIRST camera's name as typed is its room (camRoomOf) — never the room of a card they tapped and
+ *  then wrote over. A camera with no name, or only the default "CAM n", says nothing: undefined (the caller's "living"). */
+export function namedCamRoom(v: unknown, rooms: ReadonlyArray<{ key: string; name: string }>): string | undefined {
+  let list: unknown = v;
+  if (typeof v === "string") { try { list = JSON.parse(v); } catch { list = null; } }
+  if (!Array.isArray(list) || !list.length) return undefined;
+  const name = camNameOf((list[0] as { name?: unknown })?.name);
+  if (!name || /^cam\s*\d+$/i.test(name)) return undefined;
+  return camRoomOf(name, rooms);
+}
 /** The cameras posted (JSON or an array), cleaned: 1…HOUSE_MAX_CAMS, each a room and a name — THE NAME TYPED IS THE
  *  ROOM (camRoomOf); a camera with no name keeps the room posted and is called by it; none posted → the one room given. */
 export function houseCamsOf(v: unknown, rooms: ReadonlyArray<{ key: string; name: string }>, fallback: string): HouseCam[] {
@@ -171,13 +182,14 @@ export function houseParts(seconds: number, cams: readonly HouseCam[]): Array<{ 
 }
 
 /** WHICH ROWS EACH CAMERA SHOWS, in order (the doorbell is the house camera on its porch). */
-export type OptionRow = "tod" | "length" | "phoneKind" | "orient" | "view" | "shape" | "camLook" | "houseLength" | "houseCams" | "date" | "pov" | "tapeYear" | "tapeWear";
+export type OptionRow = "porch" | "where" | "tod" | "length" | "phoneKind" | "orient" | "view" | "shape" | "camLook" | "houseLength" | "houseCams" | "date" | "pov" | "tapeYear" | "tapeWear";
 export function optionRows(camera: CameraLook, doorbell = false): OptionRow[] {
-  if (camera === "house") return doorbell ? ["tod", "date"] : ["tod", "houseLength", "houseCams", "date"];
-  if (camera === "phone") return ["phoneKind", "orient", "view", "tod", "length"];
-  if (camera === "camcorder") return ["shape", "camLook", "tod", "length", "date"];
+  // (WHERE, round 4: the doorbell's porches first — its place is what it is; a hand-held camera's place before its light)
+  if (camera === "house") return doorbell ? ["porch", "tod", "date"] : ["tod", "houseLength", "houseCams", "date"];
+  if (camera === "phone") return ["phoneKind", "orient", "view", "where", "tod", "length"];
+  if (camera === "camcorder") return ["shape", "camLook", "where", "tod", "length", "date"];
   if (camera === "pov") return ["pov", "tod", "length"];
   // (THE TAPE, round 3: the year it was recorded and how worn it is — in the open, before the time and the length)
-  if (camera === "vhs") return ["tapeYear", "tapeWear", "tod", "length"];
+  if (camera === "vhs") return ["tapeYear", "tapeWear", "where", "tod", "length"];
   return ["tod"];
 }

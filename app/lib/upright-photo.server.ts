@@ -67,3 +67,35 @@ export async function uprightPhoto(buf: Buffer, ffmpeg?: string | null): Promise
     for (const f of [inF, outF]) { try { fs.unlinkSync(f); } catch { /* */ } }
   }
 }
+
+/**
+ * A MEMBER'S PHOTO, MADE NEW (round 4, 2026-12-13 — "Upload your porch"): stood upright, then drawn again by ffmpeg as a
+ * fresh JPEG of exactly `w`×`h` (filled and cut from the middle) with NOTHING carried over — no EXIF, no GPS, no
+ * maker's notes, no colour profile names. What is kept on the disk is only pixels. Null when ffmpeg is missing or the
+ * file is not a picture it can read (the upload is refused then: a photo is never kept with its tags on).
+ */
+export async function reencodeStill(buf: Buffer, w: number, h: number, ffmpeg?: string | null): Promise<Buffer | null> {
+  const bin = ffmpeg === undefined ? ffmpegBin() : ffmpeg;
+  if (!bin) { console.error("[reencode] no ffmpeg — the photo is not kept"); return null; }
+  const upright = await uprightPhoto(buf, bin);
+  const base = path.join(os.tmpdir(), `still-${crypto.randomBytes(6).toString("hex")}`);
+  const inF = `${base}-in`;
+  const outF = `${base}-out.jpg`;
+  try {
+    fs.writeFileSync(inF, upright);
+    const r = await run(bin, ["-hide_banner", "-loglevel", "error", "-y", "-noautorotate", "-i", inF,
+      "-vf", `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},format=yuvj420p`,
+      "-map_metadata", "-1", "-map_chapters", "-1", "-frames:v", "1", "-q:v", "3", outF], 60_000);
+    const out = r.ok && fs.existsSync(outF) ? fs.readFileSync(outF) : null;
+    if (!out || out.length < 200 || out[0] !== 0xff || out[1] !== 0xd8) {
+      console.error(`[reencode] the photo could not be drawn again — not kept: ${(r.err || "no output").slice(0, 300)}`);
+      return null;
+    }
+    return out;
+  } catch (e) {
+    console.error(`[reencode] the photo could not be drawn again — not kept: ${(e as Error).message}`);
+    return null;
+  } finally {
+    for (const f of [inF, outF]) { try { fs.unlinkSync(f); } catch { /* */ } }
+  }
+}

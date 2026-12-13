@@ -10,7 +10,7 @@ import { UI_DICT } from "../app/lib/ui-i18n-dict.ts";
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("the tape's rows come first, in the open: its year, how worn it is, then the time and the length", () => {
-  assert.deepEqual(optionRows("vhs"), ["tapeYear", "tapeWear", "tod", "length"]);
+  assert.deepEqual(optionRows("vhs"), ["tapeYear", "tapeWear", "where", "tod", "length"]);
 });
 
 test("the form's year and wear are read, checked, carried on the job and read back the same", () => {

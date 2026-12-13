@@ -34,7 +34,7 @@ export const shopSlug = (shopId: string): string => shopId.toLowerCase().replace
 
 /** `kind` is omitted for a plain product photo and present for anything else,
  *  which is what keeps the two shapes distinguishable on disk. */
-export function uploadFileName(shopId: string, randomHex: string, ext: UploadExt, kind?: "mascot" | "video"): string {
+export function uploadFileName(shopId: string, randomHex: string, ext: UploadExt, kind?: "mascot" | "video" | "porch"): string {
   const parts = [shopSlug(shopId), kind, randomHex].filter(Boolean);
   return `${parts.join("-")}.${ext}`;
 }

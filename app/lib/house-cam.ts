@@ -127,9 +127,106 @@ export const PORCH: Omit<HouseRoom, "cam"> & { camera: PlaceCamera } = {
 /** Every place a house camera can be in: its rooms, and the porch. */
 export const HOUSE_PLACES: ReadonlyArray<Omit<HouseRoom, "cam">> = [...HOUSE_ROOMS, PORCH];
 
+/* ---- THE PORCHES (round 4, 2026-12-13 — the owner approved the ten-porch sheet; #9 is "Mobile home") ----
+ * The doorbell's "Where": ten stock porches, each a PLACE with its own words (what the writer and the pictures are told)
+ * and its own pictures by night, day and dusk (footage-stage.ts → porchPlate: the stage's, and the take's first
+ * picture). The first is the porch the doorbell always had — its key, "porch", and every word of it unchanged, so a
+ * doorbell film made before the Where row is the same film. A member's own porch (made or uploaded — porch.server.ts)
+ * is "porch-own-<id>": its words say only that it is their own front door, exactly as its picture shows it. */
+export type PorchSpot = {
+  /** the Where strip's key ("classic", "stoop" …) */
+  key: string;
+  name: string;
+  /** what the camera looks out across ("the top of the stoop") */
+  place: string;
+  /** …and down or along ("down the stone steps to the street") */
+  view: string;
+  /** how somebody comes to the door ("up the stone steps") */
+  up: string;
+  /** …and goes away again ("back down the steps") */
+  back: string;
+  /** where somebody comes from ("the pavement, from between the parked cars") */
+  from: string;
+  /** two examples of a "door" answer, as the place names them */
+  doorEx: string;
+  /** what may move with nobody there (never a light) */
+  moves: string;
+  /** a "door" answer that names a way in to this place */
+  ways: RegExp;
+  /** the place with nobody in it */
+  empty: string;
+};
+export const PORCH_SPOTS: ReadonlyArray<PorchSpot> = [
+  { key: "classic", name: "Front porch", place: "the porch", view: "down the path", up: "up the path", back: "back down the path", from: "the street, or around the hedge", doorEx: '"the end of the path, out of the dark", "around the hedge on the left"', moves: "the gate swings open; a parcel on the step is gone; a garden chair has moved", ways: PORCH.camera.ways, empty: PORCH.empty },
+  { key: "stoop", name: "City stoop", place: "the top of the stoop", view: "down the stone steps to the street", up: "up the stone steps", back: "back down the steps", from: "the pavement, from between the parked cars", doorEx: '"the pavement below, out of the dark", "from between the parked cars"', moves: "the little iron gate at the foot of the steps swings open; a parcel on the top step is gone", ways: /\b(steps|stoop|pavement|sidewalk|street|road|cars?|kerb|curb|corner|railings?|gate|dark|darkness)\b/i, empty: "The top of the stone stoop of a city row house: a plain doormat right below the camera, iron railings either side, eight stone steps going down to the pavement, parked cars along the kerb, the row houses across the street with dark windows, a street lamp on the corner." },
+  { key: "flat", name: "Flat door", place: "the corridor outside the flat's door", view: "along the corridor", up: "along the corridor", back: "back along the corridor", from: "the far end of the corridor, by the fire door", doorEx: '"the fire door at the end of the corridor", "the stairwell at the far end"', moves: "a door along the corridor swings slowly open; the fire door at the end eases shut", ways: /\b(corridor|hall|hallway|stairs?|stairwell|lift|elevator|fire door|doors?|end|dark|darkness)\b/i, empty: "The corridor outside a flat's front door in an apartment block: a plain doormat right below the camera, a long narrow corridor stretching away with the doors of other flats along both sides, a fire door at the far end, plain walls and a worn carpet, a ceiling light along the way." },
+  { key: "farmhouse", name: "Farmhouse", place: "the farmhouse porch", view: "down to the gravel drive and the fields", up: "up the gravel drive and the porch steps", back: "back down the drive", from: "the gravel drive, out of the dark fields", doorEx: '"the end of the gravel drive", "out of the dark fields"', moves: "the rocking chair rocks slowly on its own; the gate at the end of the drive swings open", ways: /\b(drive|driveway|gravel|fields?|barn|steps|yard|gate|road|dark|darkness)\b/i, empty: "The wide wooden porch of an old farmhouse: a doormat and worn boards right below the camera, a rocking chair at the left, porch posts along the edge, two steps down to a gravel drive, open fields beyond and the dark shape of a barn." },
+  { key: "suburb", name: "New build", place: "the front step", view: "down the front path to the street", up: "up the front path", back: "back down the path to the street", from: "the street, past the car on the drive", doorEx: '"the street", "from behind the car on the drive"', moves: "the planter by the step tips over; a parcel on the step is gone", ways: /\b(street|road|drive|driveway|car|path|lawn|pavement|sidewalk|houses?|dark|darkness)\b/i, empty: "The front step of a modern suburban house: a concrete step and a plain doormat right below the camera, a small planter, the driveway at the right with a car parked on it, a neat lawn, the other houses of the street beyond." },
+  { key: "picket", name: "Picket fence", place: "the little porch", view: "down the brick path to the picket fence", up: "up the brick path", back: "back down the brick path", from: "the gate in the picket fence", doorEx: '"the gate in the picket fence", "the street beyond the fence"', moves: "the gate in the picket fence swings slowly open; a flowerpot by the path has been moved", ways: /\b(gate|fence|path|street|road|pavement|sidewalk|flower beds?|garden|dark|darkness)\b/i, empty: "The small porch of a little bungalow: a plain doormat right below the camera, a narrow brick path running straight to a white picket fence and its gate, flower beds either side of the path, the quiet street beyond." },
+  { key: "cabin", name: "Woods cabin", place: "the cabin's log porch", view: "down the dirt path into the trees", up: "up the dirt path out of the trees", back: "back down the path into the trees", from: "the trees", doorEx: '"out of the trees at the end of the path", "from the woods at the left"', moves: "a log rolls off the stack of firewood; a branch at the edge of the trees swings back", ways: /\b(trees?|woods?|forest|path|dirt|firewood|steps?|dark|darkness)\b/i, empty: "The log porch of a cabin in the woods: rough boards right below the camera, a stack of firewood at the left, a step down to a dirt path, the path running into tall dark trees on every side, nothing but forest beyond." },
+  { key: "terrace", name: "Terrace house", place: "the front step", view: "out over the tiny front garden to the street", up: "through the gap in the low wall and up to the step", back: "back out through the gap in the wall", from: "the pavement, through the gap in the low wall", doorEx: '"the gap in the low wall", "the pavement, from the left"', moves: "a wheelie bin by the wall rolls slowly out; a parcel on the step is gone", ways: /\b(wall|gap|pavement|sidewalk|street|road|bins?|garden|gate|dark|darkness)\b/i, empty: "The front door of a terraced house in a town: a step and a plain doormat right below the camera, a tiny front garden behind a low brick wall, two wheelie bins by the wall, a gap in the wall to the pavement, the row of terraced houses across the street." },
+  { key: "trailer", name: "Mobile home", place: "the metal landing", view: "down the metal steps to the gravel", up: "up the metal steps", back: "back down the metal steps", from: "the gravel, past the chain-link fence", doorEx: '"the gravel patch", "the gap in the chain-link fence"', moves: "the handrail of the steps rattles with nobody touching it; the gate in the chain-link fence swings open", ways: /\b(gravel|steps|fence|gate|homes?|trailers?|road|lot|dark|darkness)\b/i, empty: "The metal steps of a mobile home: a metal landing right below the camera, a short flight of metal steps with a handrail, a gravel patch, a chain-link fence, other mobile homes in a row beyond, a single pole light far off." },
+  { key: "victorian", name: "Old Victorian", place: "the deep porch", view: "down the wide steps to the overgrown yard", up: "up through the yard and the wide steps", back: "back down the steps into the yard", from: "the overgrown front yard, through the iron gate", doorEx: '"the iron gate at the end of the yard", "out of the overgrown yard"', moves: "the porch swing sways slowly on its own; the iron gate at the end of the yard swings open", ways: /\b(gate|yard|steps|street|road|path|trees?|garden|dark|darkness)\b/i, empty: "The deep porch of an old Victorian house: worn painted boards right below the camera, turned wooden spindles along the porch rail, a porch swing hanging at the right, wide steps down to an overgrown front yard, an iron gate at its end." },
+];
+/** A member's own porch (made or uploaded): only what any front door has — its picture is the truth of it. */
+export const OWN_PORCH_SPOT: Omit<PorchSpot, "key" | "name"> = { place: "the doorstep", view: "out from the front door", up: "up to the door", back: "back the way it came", from: "out of sight", doorEx: '"the way up to the door", "out of sight at the left"', moves: "something by the door has moved; a parcel by the door is gone", ways: /\b(path|steps?|street|road|pavement|sidewalk|drive|driveway|gate|yard|garden|corridor|left|right|dark|darkness|sight)\b/i, empty: "THIS MEMBER'S OWN FRONT DOOR, exactly as in its picture: the doorstep right below the camera, the way up to the door, and whatever is beyond it. Nothing else is there." };
+/** A member's own porch's room key: "porch-own-" and its id. */
+export const PORCH_OWN = "porch-own-";
+/** The room key a porch is filmed under: the first porch is "porch", as it always was; the others "porch-<key>"; a
+ *  member's own "porch-own-<id>" as it is. */
+export const porchRoomKey = (spot: string): string => (spot === "classic" || spot === PORCH.key ? PORCH.key : spot.startsWith(PORCH_OWN) ? spot : `porch-${spot}`);
+/** The stock porch a room key is (undefined: a member's own, or no porch at all). */
+export const porchSpotOf = (key: unknown): PorchSpot | undefined => {
+  const k = String(key ?? "").trim().toLowerCase();
+  return k === PORCH.key ? PORCH_SPOTS[0] : k.startsWith("porch-") ? PORCH_SPOTS.find((s) => s.key !== "classic" && `porch-${s.key}` === k) : undefined;
+};
+/** A member's own porch's id, from its room key (lower-case letters and digits only). */
+export const ownPorchId = (key: unknown): string | undefined => {
+  const m = /^porch-own-([a-z0-9]{6,40})$/.exec(String(key ?? "").trim().toLowerCase());
+  return m ? m[1] : undefined;
+};
+/** Is this room key a porch (the doorbell's)? */
+export const isPorch = (key: unknown): boolean => !!porchSpotOf(key) || !!ownPorchId(key);
+/** THE DOORBELL'S WORDS for a porch that is not the first: the first's, told in this porch's own places. */
+function doorbellCamera(roomKey: string, s: Omit<PorchSpot, "key" | "name">): PlaceCamera {
+  return {
+    camName: PORCH.camera.camName,
+    look: "doorbell",
+    shot: `A single frame from a video doorbell's own recording: the camera is in the doorbell beside a front door at chest height, looking straight out across ${s.place} through a wide-angle lens with a slight barrel distortion (straight lines near the edges bow a little). The picture fills the whole frame from edge to edge — no black circle, no black corners. It is night and the doorbell is in infrared night vision: black and white, soft, grainy, heavily compressed; what is near washed pale by the infrared, what is far falling away into darkness. It is real footage of a real place — never CGI, never a 3D render, never an illustration.`,
+    scene: `the same ${s.place.replace(/^the /, "")}, the same doorbell camera beside the front door with the same lens, everything in it where it is`,
+    take: (light) => `A video doorbell beside a front door, at chest height, records ${s.place} and ${s.view.replace(/^(down|along|out over|out from) /, "")} through its wide-angle lens ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is fixed into the door frame.`,
+    words: `the video doorbell beside ONE front door, looking out across ${s.place} and ${s.view} through a wide-angle lens: nobody holds it, it never moves, and every moment is at night`,
+    outline: `NOBODY IS FILMING: it is the video doorbell beside one front door, and every moment is at night, at the same door. In a moment the thing comes ${s.up} out of the dark and is seen the whole way — or, in an early moment, nobody comes at all and ONE thing there changes with nobody there to do it (${s.moves}) — never a light: the light in a doorbell's picture never changes. Every moment's room is "${roomKey}".`,
+    direction: (n) => `You are directing a found-footage FILM recorded by the video doorbell of ONE front door: ${n} moment${n > 1 ? "s" : ""}, each ONE continuous shot from the doorbell beside the front door, looking out across ${s.place} and ${s.view} through a wide-angle lens, at night. Nobody holds the camera, it NEVER moves, and nothing is ever said. The film is already outlined; you turn each moment's line into the parts its shot is filmed from. Change nothing that a line says happens.`,
+    kinds: `TWO KINDS OF MOMENT. "seen": false — NOBODY COMES: ${s.place} as it is, and ONE thing there moves with nobody there to do it, in the shot, at its real speed (${s.moves}) — never a light coming on or going out: write "set", "happens" and "after". "seen": true — IT COMES ${s.up.toUpperCase()} out of the dark (from ${s.from}) and goes the WHOLE way to where it stops — on the doormat, at the door — it never appears from nowhere; it stops there; then what it does at the end: write "set", "door" (where it comes from), "stands", "waits" and "acts".`,
+    writer: `You are directing ONE continuous fifteen-second shot from a video doorbell: fixed beside a front door at chest height, looking out across ${s.place} and ${s.view} through a wide-angle lens, at night. Nobody is holding it; nobody is filming; nothing is said. Not a story: a moment.`,
+    build: `It is built the way the scares that work are built. (1) An ordinary night: ${s.place} is still. (2) THE THING COMES ${s.up.toUpperCase()} out of the dark — from ${s.from} — and WALKS the whole way to where it stops: on the doormat, at the door. It never appears from nowhere. (3) It stops, and HOLDS PERFECTLY STILL for a long time — this is the scare. (4) THE END — whatever THE IDEA says happens at the end, so long as the doorbell can see it: it knocks, slowly; it goes ${s.back} the way it came; it leans in close to the lens. Only when the idea gives no ending is it ONE slow, wrong movement: a head tilting at the lens, a step closer to the door.`,
+    door: `where it comes from, as this place names it (${s.doorEx})`,
+    ways: s.ways,
+    comes: (the, from, pro, Pro) => `THEN ${the} — the one in {ref} — comes from ${from} out of the darkness and walks slowly and stiffly ${s.up} toward the door, each step placed carefully. ${Pro} walks the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
+    walks: (the, from, pro, Pro) => `THEN ${the} — the one in {ref} — comes from ${from} and walks ${s.up} to the door the way ${pro} really would. ${Pro} comes the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
+    nobody: "Nobody comes up to the door.",
+  };
+}
+/** A PORCH AS A PLACE (its words and its camera's), from its room key — undefined for anything that is not one. */
+export function porchPlace(key: unknown): (Omit<HouseRoom, "cam"> & { camera: PlaceCamera }) | undefined {
+  const k = String(key ?? "").trim().toLowerCase();
+  if (k === PORCH.key) return PORCH;
+  const spot = porchSpotOf(k);
+  if (spot) return { key: k, name: spot.name, empty: spot.empty, camera: doorbellCamera(k, spot) };
+  if (ownPorchId(k)) return { key: k, name: "Your porch", empty: OWN_PORCH_SPOT.empty, camera: doorbellCamera(k, OWN_PORCH_SPOT) };
+  return undefined;
+}
+/** THE PORCH'S PICTURES (public/porches, drawn once and approved): the take's first picture at its full size, by the
+ *  light of the time of day (night: the doorbell's infrared) — a member's own porch has none here (porch.server.ts). */
+export const porchTakePlate = (key: unknown, tod?: string): string | undefined => {
+  const s = porchSpotOf(key);
+  return s ? `/porches/${s.key}-${tod === "day" ? "day" : tod === "evening" ? "evening" : "night"}.jpg` : undefined;
+};
+
 export const houseRoom = (key: unknown): Omit<HouseRoom, "cam"> | undefined => {
   const k = String(key ?? "").trim().toLowerCase();
-  return HOUSE_PLACES.find((r) => r.key === k) || ownPlace(k);
+  return HOUSE_PLACES.find((r) => r.key === k) || porchPlace(k) || ownPlace(k);
 };
 
 /** A CAMERA'S OWN PLACE (2026-12-13 — footage-options.ts → camRoomOf): a name that is none of the house's rooms ("Back
@@ -181,7 +278,10 @@ export function roomPrompt(room: Pick<HouseRoom, "empty" | "camera">, first: boo
 /** The light a scene is drawn in: the infrared grey every room is kept in, or — NIGHT VISION OFF — the dim
  *  colour of one small lamp. `relight`: the reference is still the infrared room, and is turned to colour here
  *  (the room the take starts on); without it the reference is in colour already (the scene drawn from it). */
-export type SceneLight = { light?: HouseLight; relight?: boolean };
+export type SceneLight = { light?: HouseLight; relight?: boolean; /** THE REFERENCE IS A PHOTOGRAPH (a member's own porch, round 4): turned to the
+   *  doorbell's own picture in this light — at night its infrared, never the photo's daylight */ photo?: boolean };
+/** A member's own photograph, as the doorbell sees it at night. */
+const PHOTO_IR = "the same place — but AT NIGHT, seen by the doorbell's infrared night vision: black and white, soft, grainy, heavily compressed, what is near washed pale, what is far falling away into darkness";
 /** THE LIGHT A HOUSE CAMERA SEES IN (2026-12-13 — the Time of day picker, footage-options.ts): by day and at dusk the
  *  room in colour by its own light; at night the infrared — or, its night vision off, one small lamp. */
 export type HouseLight = "ir" | "lamp" | "day" | "dusk";
@@ -232,7 +332,7 @@ export function placeByLight<R extends { empty: string; camera?: PlaceCamera }>(
  *  (`withPerson`: the second reference image is somebody — the thing — already drawn, so it is the same one.)
  *  Nothing added: the room as it is (relit, when the night vision is off). */
 export function scenePrompt(adds: string, opts: { withPerson?: boolean; place?: PlaceCamera } & SceneLight = {}): string {
-  const look = opts.light && opts.light !== "ir" ? (opts.relight ? lightWords(opts.light, opts.place).relit : lightWords(opts.light, opts.place).same) : "the same infrared grey and grain";
+  const look = opts.photo && (!opts.light || opts.light === "ir") ? PHOTO_IR : opts.light && opts.light !== "ir" ? (opts.relight ? lightWords(opts.light, opts.place).relit : lightWords(opts.light, opts.place).same) : "the same infrared grey and grain";
   const what = adds.trim().replace(/\.$/, "");
   const add = what ? `with ONLY this added: ${what}. Nothing else in the room changes.` : "with nothing added: NOBODY is in the room, and nothing in it changes.";
   const same = opts.place ? opts.place.scene : "the same room, the same camera high in the corner, every piece of furniture and every door where it is";
@@ -382,10 +482,11 @@ export function houseScenePrompt(s: Pick<HouseScare, "scene" | "thing"> & { room
 
 /** The room as the take FINDS it (what the scare puts there before the thing arrives, and the lamp when the
  *  night vision is off) — or null when it is the room's own kept picture, unchanged. */
-export function houseSetPrompt(s: Pick<HouseScare, "set"> & { room?: string }, opts: { ir?: boolean; tod?: string } = {}): string | null {
+export function houseSetPrompt(s: Pick<HouseScare, "set"> & { room?: string }, opts: { ir?: boolean; tod?: string; /** THE PORCH'S OWN PICTURE (round 4): "lit" — a
+  stock porch's, already in this light; "photo" — a member's own photograph, turned to the doorbell's light */ plate?: "lit" | "photo" } = {}): string | null {
   const hl = houseLightOf(opts);
-  if (!s.set.trim() && hl === "ir") return null;
-  return scenePrompt(s.set, { light: hl, relight: hl !== "ir", place: placeCamera(s.room) });
+  if (!s.set.trim() && (hl === "ir" || opts.plate === "lit") && opts.plate !== "photo") return null;
+  return scenePrompt(s.set, { light: hl, relight: opts.plate === "lit" ? false : hl !== "ir" || opts.plate === "photo", place: placeCamera(s.room), ...(opts.plate === "photo" ? { photo: true } : {}) });
 }
 
 /** The direction for a house scare: its beats with the reference named the way this host names it. */

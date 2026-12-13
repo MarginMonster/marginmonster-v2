@@ -72,7 +72,8 @@
 
 import { FILMER_SILENT, FILMER_WORDS, filmerManner } from "./filmer-words.ts";
 import { camWhenJob, cameraLookOf, heldJob, type CameraLook } from "./camera-dress.ts";
-import { HOUSE_SCARES, houseRoom, houseScare } from "./house-cam.ts";
+import { HOUSE_ROOMS, HOUSE_SCARES, houseRoom, houseScare } from "./house-cam.ts";
+import { namedCamRoom } from "./footage-options.ts";
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_NEVER, THING_PERSON, castBrief, castHeld, castJob, childSafe, farPicture, type FootageCast } from "./footage-cast.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
@@ -1130,7 +1131,7 @@ export function pickCamera(p: FootagePick, camera: CameraLook): FootagePick {
 
 /** The builder's form, as it arrives. `own`: the words in its box — a card's own words when one was tapped and left
  *  as it put them, else the member's. */
-export type FootageForm = { /** WHO'S IN IT: the cast the SERVER read back off the shop's own roster (footage-cast.server.ts) — never the page's */ cast?: FootageCast | null; scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown; /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset or anything else: the screen fills the frame */ hand?: unknown; /** the date and time the camera prints, as the page's boxes send them ("YYYY-MM-DD", "HH:MM") — camera-dress.ts → camWhenJob */ date?: unknown; time?: unknown; /** THE OPTIONS (2026-12-13 — footage-options.ts; read by footage-film.ts → footageOptsOf) */ tod?: unknown; phone?: unknown; orient?: unknown; shape?: unknown; /** THE VHS TAPE's year (camera-dress.ts → VHS_YEARS) */ year?: unknown; look?: unknown; seconds?: unknown; cams?: unknown };
+export type FootageForm = { /** WHO'S IN IT: the cast the SERVER read back off the shop's own roster (footage-cast.server.ts) — never the page's */ cast?: FootageCast | null; scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown; /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset or anything else: the screen fills the frame */ hand?: unknown; /** the date and time the camera prints, as the page's boxes send them ("YYYY-MM-DD", "HH:MM") — camera-dress.ts → camWhenJob */ date?: unknown; time?: unknown; /** THE OPTIONS (2026-12-13 — footage-options.ts; read by footage-film.ts → footageOptsOf) */ tod?: unknown; phone?: unknown; orient?: unknown; shape?: unknown; /** THE VHS TAPE's year (camera-dress.ts → VHS_YEARS) */ year?: unknown; look?: unknown; seconds?: unknown; cams?: unknown; /** WHERE (round 4 — porches.ts → whereOf): a hand-held camera's place */ where?: unknown };
 const yes = (v: unknown) => v === true || v === "1" || v === "on" || v === "true";
 const no = (v: unknown) => v === false || v === "0" || v === "off" || v === "false";
 
@@ -1181,8 +1182,10 @@ export function footageJob(f: FootageForm, shown?: (s: string) => string): { ok:
       //  (THE ONE EXCEPTION: the police drama — words changed there are still a drama, and only its card makes them one)
       ...(written ? { takeOwn: idea, ...(from && takeIdea(from.key)?.genre === "drama" ? { takeFrom: from.key } : {}) } : { takeIdea: (scare as FootageScare).key }),
       ...(house ? {
-        // (a ready-made house scare keeps its own room; a take written from one is in the room picked, else its)
-        takeRoom: hs && !from ? hs.room : houseRoom(f.room)?.key || hs?.room || "living",
+        // (a ready-made house scare keeps its own room; words of their own are in the room picked — else the room the
+        //  first camera's NAME says (footage-options.ts → namedCamRoom, as 144c6566), else the living room: NEVER the room
+        //  of a card they tapped and wrote over — 2026-12-13)
+        takeRoom: hs && !from ? hs.room : houseRoom(f.room)?.key || namedCamRoom(f.cams, HOUSE_ROOMS) || "living",
         takeLapse: yes(f.lapse) ? true : no(f.lapse) ? false : !!hs?.lapseOn,
         takeIr: !no(f.ir),
       } : {}),

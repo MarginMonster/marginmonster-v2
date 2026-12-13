@@ -37,7 +37,7 @@ import path from "node:path";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { camDate, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
-import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, keptHouseOf, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
+import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, isPorch, keptHouseOf, porchTakePlate, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
 import { houseTakeSeconds } from "./footage-options";
 import { oneTakeClock } from "./footage-film";
 import { mirrorRender } from "./object-storage.server";
@@ -199,13 +199,18 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
 
   // 2) the room: kept, or drawn now and kept (the house's first from words; any other FROM the first)
   let house: KeptHouse = (resume.ckHouse ? keptHouseOf(resume.ckHouse) : null) || o.house || EMPTY_HOUSE;
-  const plan = roomToDraw(house, scare.room);
+  // THE PORCH'S OWN PICTURE (round 4, 2026-12-13 — the doorbell's Where): a stock porch is its approved picture, by this
+  // light (house-cam.ts → porchTakePlate); a member's own is THEIR picture, read off THIS shop's porches
+  // (porch.server.ts) — never drawn from words, never kept as the house's room
+  const ownPic = isPorch(scare.room) && !porchTakePlate(scare.room) ? (await import("./porch.server")).ownPorchPic(o.shopId, scare.room) : undefined;
+  const porchPic = porchTakePlate(scare.room, o.tod) || ownPic;
+  const plan = porchPic ? null : roomToDraw(house, scare.room);
   const room = houseRoom(scare.room);
   if (plan && room) {
     house = withRoom(house, room.key, await draw(roomPrompt(room, plan.first), plan.from ? [plan.from] : []));
     await ckpt({ ckHouse: JSON.stringify(house) });
   }
-  const roomPic = roomImg(house, scare.room);
+  const roomPic = porchPic || roomImg(house, scare.room);
   if (!roomPic) throw new Error("[house-take] the room could not be drawn");
   const cam = o.camName || placeCamera(scare.room)?.camName || camOf(house, scare.room);
 
@@ -221,7 +226,8 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     } catch (e) { console.error(`[house-take] the moment could not go on from the last — its room is drawn as it is: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   }
   if (!set) {
-    const p = houseSetPrompt(scare, { ir, tod: o.tod });
+    // (a stock porch's picture is already in this light; a member's photo is turned to the doorbell's)
+    const p = houseSetPrompt(scare, { ir, tod: o.tod, ...(porchPic ? { plate: ownPic ? "photo" as const : "lit" as const } : {}) });
     // (only the room's lamp, with nothing added to it, has nobody to look at)
     set = p ? (scare.set.trim() ? await drawDressed(p, [roomPic], "the room as the take finds it") : await draw(p, [roomPic])) : roomPic;
     await ckpt({ ckSet: set });

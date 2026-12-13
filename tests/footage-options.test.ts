@@ -99,7 +99,10 @@ test("each camera offers only its own rows: the camcorder never upright or in a 
   assert.ok(optionRows("camcorder").includes("shape") && optionRows("camcorder").includes("camLook"));
   assert.ok(!optionRows("phone").includes("shape"));
   assert.deepEqual(optionRows("phone").slice(0, 3), ["phoneKind", "orient", "view"]);
-  assert.deepEqual(optionRows("house", true), ["tod", "date"]);
+  // (WHERE, round 4: the doorbell's porches first; a hand-held camera's place before its light)
+  assert.deepEqual(optionRows("house", true), ["porch", "tod", "date"]);
+  for (const c of ["phone", "camcorder", "vhs"] as const) assert.ok(optionRows(c).indexOf("where") === optionRows(c).indexOf("tod") - 1, c);
+  assert.ok(!optionRows("house").includes("where") && !optionRows("pov").includes("where") && !optionRows("house").includes("porch"));
   for (const c of ["phone", "camcorder", "house", "vhs", "pov", "bodycam", "bare"] as const) assert.ok(optionRows(c).includes("tod"), c);
   // the server, too: a camcorder asked upright films wide (a square is cut from it); a phone asked square stays a phone
   const cam = footageFilmJob({ scare: "own", own: IDEA, camera: "camcorder", aspect: "9:16", shape: "square", outline: outline("camcorder") });

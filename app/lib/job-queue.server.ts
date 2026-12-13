@@ -1547,6 +1547,8 @@ async function runJob(
             // (THE OPTIONS — footage-options.ts: the time of day, the phone's kind, the camcorder's shape and look, the
             //  length, a house's named cameras — cleaned again where they are used)
             tod: ck("takeTod"), phone: ck("takePhone"), shape: ck("takeShape"), camLook: ck("takeCamLook"), cams: ck("takeCams"),
+            // (WHERE — porches.ts: a hand-held camera's place, cleaned again where it is used)
+            where: ck("takeWhere"),
             tapeYear: typeof payload.takeTapeYear === "number" ? payload.takeTapeYear : undefined,
             seconds: typeof payload.takeSeconds === "number" ? payload.takeSeconds : undefined,
             // (WHO'S IN IT: the one cast as the thing — checked again where it is used: footage-cast.ts)
