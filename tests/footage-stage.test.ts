@@ -61,7 +61,8 @@ test("the figure turns as the hall's cast turns; no frames → it sways; nobody 
 
 test("lively, once, and still under reduced motion", () => {
   assert.match(stage, /Motion detected/);
-  assert.match(stage, /\{ping \? "CAM 2" : "CAM 1"\}/);
+  // (a house film's own named cameras, when it has them — footage-options.ts)
+  assert.match(stage, /\{cams \? cams\[live\]\.name : ping \? "CAM 2" : "CAM 1"\}/);
   assert.match(stage, /fs-track\$\{ping \? " is-jump" : ""\}/);
   assert.match(stage, /fs-dot\$\{rolling \? " is-solid" : ""\}/);
   for (const k of ["fs-flash", "fs-flip", "fs-jump", "fs-flick"]) assert.match(FS_CSS, new RegExp(`${k} [^;]*\\b1 both`), k);
@@ -76,8 +77,8 @@ test("each thing once: the stage opens the same sheet; no Who's-in-it row where 
   assert.match(page, /if \(sheetOnly && !open\) return null;/);
   // POV: place + meter live under the stage; its settings card is hidden there
   assert.match(page, /\.is-lander\.is-pov \.ff-step-set,\.is-lander\.is-pov #ff-p-set\{display:none\}/);
-  // the settings fold into one row
-  assert.match(page, /className=\{`ff-steps\$\{lander && !setsOpen \? " is-folded" : ""\}`\} id="ff-steps"/);
+  // the settings are no fold any more — chip rows in the open (footage-options.test.ts); the old steps stay folded on the lander
+  assert.match(page, /className=\{`ff-steps\$\{lander \? " is-folded" : ""\}`\} id="ff-steps"/);
 });
 
 test("the form still carries the cast — the stage only changes castId, the same state the row changed", () => {

@@ -83,18 +83,21 @@ test("a one press is the film's maker's one take too — and a house never queue
 
 test("the server holds the rule again: the one shot's seconds, no time-lapse, and a take is never trimmed under eight", () => {
   const srv = src("../app/lib/footage-film.server.ts");
-  assert.ok(srv.includes("const film = FOOTAGE_ONE_TAKE && !night && cast1.moments.length === 1 ? { ...cast1, moments: [{ ...cast1.moments[0], seconds: oneTakeSeconds(cast1.moments[0].seconds) }] } : cast1;"));
-  assert.ok(srv.includes("lapse: opts.lapse === true && d.lapse && !oneShot,") && srv.includes("...(oneShot ? { least: FOOTAGE_LEAST_SECONDS } : {}),"));
-  assert.ok(srv.includes('count: FOOTAGE_ONE_TAKE && !night ? 1 : momentCount(opts.moments ?? 3)'));
+  assert.ok(srv.includes('const film = FOOTAGE_ONE_TAKE && !night && camera !== "house" && cast1.moments.length === 1 ? { ...cast1, moments: [{ ...cast1.moments[0], seconds: oneTakeSeconds(cast1.moments[0].seconds) }] }'));
+  // (a house film is up to a minute of locked-off parts — footage-options.ts; a time-lapse only when the WRITER says)
+  assert.ok(srv.includes('FOOTAGE_ONE_TAKE && !night && camera === "house" ? { ...cast1, moments: withinMinute(cast1.moments) } : cast1;'));
+  assert.ok(srv.includes("lapse: lapseOn && d.lapse,") && srv.includes("...(oneShot ? { least: FOOTAGE_LEAST_SECONDS } : {}),"));
+  assert.ok(srv.includes('count: FOOTAGE_ONE_TAKE && !night ? (fOpts.parts && fOpts.parts.length > 1 ? fOpts.parts.length : 1) : momentCount(opts.moments ?? 3)'));
   const take = src("../app/lib/take.server.ts");
   assert.ok(take.includes('&& !(opts.least && seconds - early < opts.least)) {'), "the early cut is cut off only when eight seconds are left");
-  // the house's own take is never under ten (house-take.server.ts), and ten is what one take asks
-  assert.ok(src("../app/lib/house-take.server.ts").includes("Math.max(10, Math.min(HOUSE_TAKE_SECONDS"));
+  // the house's own take is a part of five seconds at least (house-take.server.ts — a minute over four cameras), ten unless asked
+  assert.ok(src("../app/lib/house-take.server.ts").includes("Math.max(HOUSE_PART_MIN, Math.min(HOUSE_TAKE_SECONDS"));
 });
 
 test("the page: one box, one take, no moments, no time-lapse, no next night — and Back is the More horror room", () => {
   const ui = src("../app/routes/web.found-footage.tsx");
-  assert.ok(ui.includes('t("Roll it · {s} seconds", { s: FOOTAGE_ONE_TAKE_SECONDS })'));
+  // (the length is a chip in the open now — 2026-12-13, footage-options.ts)
+  assert.ok(ui.includes('t("Roll it · {s} seconds", { s: lenSecs })'));
   assert.ok(ui.includes('t("What the camera sees, start to end")'));
   assert.ok(ui.includes('{!FOOTAGE_ONE_TAKE && <div className="ff-mo-bar">') && ui.includes('{!FOOTAGE_ONE_TAKE && <button type="button" className="ff-dicebtn"'));
   assert.ok(ui.includes("{!FOOTAGE_ONE_TAKE && <button type=\"button\" style={{ order: 3 }}"), "no cut step");
@@ -132,12 +135,13 @@ test("THE PRICE: 30% profit at the annual token — never under COGS ÷ 0.70, by
     assert.ok(tokens * TOKEN_VALUE_ANNUAL >= footageCogs(s) / (1 - PROFIT_SHARE) - 1e-9, `${s} s: ${tokens} tokens under the floor`);
     assert.equal(tokens % 5, 0);
   }
-  assert.deepEqual([8, 10, 12].map(footageTakeTokens), [80, 95, 110]);
+  assert.deepEqual([8, 10, 12].map((s) => footageTakeTokens(s)), [80, 95, 110]);
   const ui = src("../app/routes/web.found-footage.tsx");
   assert.ok(ui.includes("takeTokens: footageTakeTokens(FOOTAGE_ONE_TAKE_SECONDS),") && ui.includes('priced: filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email),'));
-  assert.ok(ui.includes("const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds) : 0;"));
+  assert.ok(ui.includes("const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds, parts) : 0;"));
   assert.ok(ui.includes("prePaid: true, chargedTokens: cost, chargedFromExtra: paid.fromExtra") && ui.includes("await refundTokens(shop.id, unbacked, unbackedFromExtra)"));
-  assert.ok(ui.includes('t("{n} tokens", { n: d.takeTokens })'));
+  // (what the chips add up to — the length, and a house film's parts)
+  assert.ok(ui.includes('t("{n} tokens", { n: tokNow })'));
 });
 
 test("ADMIN-ONLY behind ONE switch: FOUND_FOOTAGE_OPEN=on opens the page, its action and the hub's cameras", async () => {

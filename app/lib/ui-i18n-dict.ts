@@ -9,6 +9,25 @@
 import type { UiLang } from "./ui-i18n";
 
 const es: Record<string, string> = {
+  "Time of day": "Momento del día",
+  "Day": "Día",
+  "Evening": "Tarde",
+  "Night": "Noche",
+  "Apple": "Apple",
+  "Android": "Android",
+  "Orientation": "Orientación",
+  "Upright": "Vertical",
+  "Horizontal": "Horizontal",
+  "Phone display": "Pantalla del teléfono",
+  "Held in hand": "En la mano",
+  "Camera look": "Estilo de cámara",
+  "90s tape": "Cinta de los 90",
+  "Digital": "Digital",
+  "{s} s": "{s} s",
+  "Cameras": "Cámaras",
+  "Cameras: {n}": "Cámaras: {n}",
+  "Name of camera {n}": "Nombre de la cámara {n}",
+  "Date on the camera": "Fecha en la cámara",
   // (2026-11-26) THE ROWS of the Movie Maker home — each says how it is told — and the builder's first card, the Genre
   "A narrator tells it": "Lo cuenta un narrador",
   "Actors speak on camera": "Los actores hablan a cámara",
@@ -4130,6 +4149,26 @@ const es: Record<string, string> = {
 };
 
 const fr: Record<string, string> = {
+  "Time of day": "Moment de la journée",
+  "Day": "Jour",
+  "Evening": "Soir",
+  "Night": "Nuit",
+  "Apple": "Apple",
+  "Android": "Android",
+  "Orientation": "Orientation",
+  "Upright": "Vertical",
+  "Horizontal": "Horizontal",
+  "Phone display": "Écran du téléphone",
+  "Held in hand": "En main",
+  "Camera look": "Style de caméra",
+  "90s tape": "Cassette années 90",
+  "Digital": "Numérique",
+  "{s} s": "{s} s",
+  "Cameras": "Caméras",
+  "Cameras: {n}": "Caméras : {n}",
+  "Name of camera {n}": "Nom de la caméra {n}",
+  "Date on the camera": "Date sur la caméra",
+  "Options": "Options",
   // (2026-11-26) THE ROWS of the Movie Maker home — each says how it is told — and the builder's first card, the Genre
   "A narrator tells it": "Un narrateur la raconte",
   "Actors speak on camera": "Des acteurs parlent face caméra",
@@ -8232,6 +8271,25 @@ const fr: Record<string, string> = {
 };
 
 const de: Record<string, string> = {
+  "Time of day": "Tageszeit",
+  "Day": "Tag",
+  "Evening": "Abend",
+  "Night": "Nacht",
+  "Apple": "Apple",
+  "Android": "Android",
+  "Orientation": "Ausrichtung",
+  "Upright": "Hochformat",
+  "Horizontal": "Querformat",
+  "Phone display": "Handy-Bildschirm",
+  "Held in hand": "In der Hand",
+  "Camera look": "Kamera-Look",
+  "90s tape": "90er-Band",
+  "Digital": "Digital",
+  "{s} s": "{s} s",
+  "Cameras": "Kameras",
+  "Cameras: {n}": "Kameras: {n}",
+  "Name of camera {n}": "Name von Kamera {n}",
+  "Date on the camera": "Datum auf der Kamera",
   // (2026-11-26) THE ROWS of the Movie Maker home — each says how it is told — and the builder's first card, the Genre
   "A narrator tells it": "Ein Erzähler erzählt sie",
   "Actors speak on camera": "Schauspieler sprechen vor der Kamera",
@@ -12344,6 +12402,25 @@ const de: Record<string, string> = {
 };
 
 const zh: Record<string, string> = {
+  "Time of day": "时段",
+  "Day": "白天",
+  "Evening": "傍晚",
+  "Night": "夜晚",
+  "Apple": "苹果",
+  "Android": "安卓",
+  "Orientation": "方向",
+  "Upright": "竖屏",
+  "Horizontal": "横屏",
+  "Phone display": "手机屏幕",
+  "Held in hand": "拿在手里",
+  "Camera look": "相机风格",
+  "90s tape": "90年代录像带",
+  "Digital": "数码",
+  "{s} s": "{s} 秒",
+  "Cameras": "摄像头",
+  "Cameras: {n}": "摄像头：{n}",
+  "Name of camera {n}": "摄像头 {n} 的名称",
+  "Date on the camera": "相机上的日期",
   // (2026-11-26) THE ROWS of the Movie Maker home — each says how it is told — and the builder's first card, the Genre
   // ("Genre" itself is below, with the Music Video's card: one word for a song's kind and a film's — 类型)
   "A narrator tells it": "由旁白讲述",
@@ -16508,6 +16585,25 @@ const zh: Record<string, string> = {
 };
 
 const ur: Record<string, string> = {
+  "Time of day": "دن کا وقت",
+  "Day": "دن",
+  "Evening": "شام",
+  "Night": "رات",
+  "Apple": "Apple",
+  "Android": "Android",
+  "Orientation": "رخ",
+  "Upright": "عمودی",
+  "Horizontal": "افقی",
+  "Phone display": "فون اسکرین",
+  "Held in hand": "ہاتھ میں",
+  "Camera look": "کیمرے کا انداز",
+  "90s tape": "90 کی دہائی کی ٹیپ",
+  "Digital": "ڈیجیٹل",
+  "{s} s": "{s} سیکنڈ",
+  "Cameras": "کیمرے",
+  "Cameras: {n}": "کیمرے: {n}",
+  "Name of camera {n}": "کیمرا {n} کا نام",
+  "Date on the camera": "کیمرے پر تاریخ",
   // (2026-11-26) THE ROWS of the Movie Maker home — each says how it is told — and the builder's first card, the Genre
   "A narrator tells it": "ایک راوی سناتا ہے",
   "Actors speak on camera": "اداکار کیمرے پر بولتے ہیں",

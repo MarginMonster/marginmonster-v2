@@ -21,7 +21,8 @@ import type { Spin } from "../../lib/presenter-kits";
 import { camStamp } from "../../lib/footage-film";
 import type { HouseClock } from "../../lib/camera-dress";
 import { Turntable } from "./HorrorHallV2";
-import { stageBackdrop, type StageLook } from "../../lib/footage-stage";
+import { stageBackdrop, stagePlate, type StageLook } from "../../lib/footage-stage";
+import { HAND_TONE_PLATE, STAGE_TOD_PLATE, type StageOpts } from "../../lib/footage-stage";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 
@@ -44,7 +45,7 @@ const ADD_FIG = (
   </svg>
 );
 
-export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, povAt, camName, back, calm, below, t }: {
+export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, povAt, camName, back, calm, below, t, opts = {} }: {
   look: StageLook;
   face: StageFace | null;
   roster: ReadonlyArray<StageFace>;
@@ -60,6 +61,9 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   /** under the screen: the POV's place and scary meter (its identity — kept in view) */
   below?: ReactNode;
   t: T;
+  /** THE OPTIONS, LIVE (2026-12-13 — footage-options.ts): the time of day, the phone's family / way up / hand, the
+   *  camcorder's shape and look, the house's cameras, the length, the scary meter — every chip shows here at once */
+  opts?: StageOpts;
 }) {
   // THE CLOCK RUNS (a second at a time — still under reduced motion)
   const [s, setS] = useState(0);
@@ -68,6 +72,12 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
     const id = window.setInterval(() => setS((x) => x + 1), 1000);
     return () => window.clearInterval(id);
   }, [calm]);
+  // THE OTHER LIGHTS AND HANDS, fetched ahead: a chip tapped shows its picture at once, never a black frame
+  useEffect(() => {
+    const urls = [...Object.values(STAGE_TOD_PLATE[look] || {}), ...(look === "phone" ? Object.values(HAND_TONE_PLATE) : [])];
+    const t0 = window.setTimeout(() => { for (const u of urls) { const im = new Image(); im.decoding = "async"; im.src = u; } }, 600);
+    return () => window.clearTimeout(t0);
+  }, [look]);
   // THE CAMERA REACTS when somebody is picked — once (`ping` re-mounts the piece that reacts)
   const [ping, setPing] = useState(0);
   const first = useRef(true);
@@ -86,13 +96,34 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   const stamp = camStamp({ ...clock, start: clock.start + s });
   const name = face ? face.name : t("Surprise me");
   const rolling = !!face;
-  // the phone's timer: it starts when somebody is picked
-  const phoneT = rolling ? hms(Math.max(0, s - since)) : "00:00:00";
+  // THE COUNTER RUNS TO THE LENGTH picked (8, 10, 12 — a house's 10 to 60), then starts again
+  const len = Math.max(1, opts.seconds || 10);
+  const run = s % (len + 1);
+  const phoneT = hms(run);
+  const tod = opts.tod || "night";
+  // the infrared: a fixed camera's, at night only (footage-options.ts → todIr)
+  const ir = (look === "house" || look === "doorbell") && tod === "night";
+  const droid = look === "phone" && opts.phone === "android";
+  const side = look === "phone" && opts.orient === "horizontal";
+  const hand = look === "phone" && opts.view === "hand";
+  const square = look === "camcorder" && opts.shape === "square";
+  const digital = look === "camcorder" && opts.camLook === "digital";
+  const shape = look === "phone" ? (side ? "wide" : "tall") : square ? "square" : "wide";
+  const cams = look === "house" && opts.cams && opts.cams.length ? opts.cams : null;
+  // the house's feeds: the camera on screen steps along the strip every few seconds (reduced motion: the first stays)
+  const live = cams ? Math.floor(s / 3) % cams.length : 0;
+  const plate = stagePlate(look, tod, povAt);
+  const cls = ["fs", `fs-${look}`, `tod-${tod}`, `fs-shape-${shape}`, rolling ? "is-cast" : "", calm ? "is-calm" : "", ir ? "is-ir" : "", droid ? "is-droid" : "", hand ? "is-hand" : "", digital ? "is-digital" : ""].filter(Boolean).join(" ");
+  const scary = Math.max(1, Math.min(5, opts.scary || 3));
   return (
-    <section className={`fs fs-${look}${rolling ? " is-cast" : ""}${calm ? " is-calm" : ""}`} aria-labelledby="fs-who-h">
+    <section className={cls} aria-labelledby="fs-who-h" style={{ "--scary": scary } as CSSProperties}>
       <h2 className="ff-lbl fs-lbl" id="fs-who-h"><span className="ff-n">1</span> {t("Who's in it")}</h2>
       <div className="fs-screen">
-        <img className="fs-bg" src={stageBackdrop(look, povAt)} alt="" decoding="async" />
+        {/* THE PLACE BEHIND THE HAND: the same place, soft, when the phone is seen held */}
+        {(hand || shape !== "wide") && <img className="fs-behind" src={plate} alt="" decoding="async" />}
+        <div className="fs-frame">
+        <div className="fs-scene">
+        <img className="fs-bg" src={plate} alt="" decoding="async" />
         <i className="fs-grain" aria-hidden="true" />
         {look === "vhs" && <i key={`band${ping}`} className={`fs-track${ping ? " is-jump" : ""}`} aria-hidden="true" />}
         {look === "pov" && <i key={`torch${ping}`} className={`fs-torch${ping ? " is-flick" : ""}`} aria-hidden="true" />}
@@ -102,19 +133,31 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
           {look === "camcorder" && <>
             <b className="tl"><i className={`fs-dot${rolling ? " is-solid" : ""}`} />REC</b>
             <b className="tr fs-batt"><i /><i /><i /></b>
-            <b className="bl">SP {hms(s)}</b>
+            <b className="bl">{digital ? "" : "SP "}{hms(run)}</b>
             <b className="br fs-date">{stamp.date}<br />{stamp.time}</b>
           </>}
-          {look === "vhs" && <><b className="tl">PLAY ▶</b><b className="bl">SP {hms(s)}</b></>}
-          {look === "house" && <><b className="tl fs-mono">{clock.date} {hms(clock.start + s)}</b><b key={`cam${ping}`} className={`bl fs-mono${ping ? " is-flip" : ""}`}>{ping ? "CAM 2" : "CAM 1"}</b></>}
+          {look === "vhs" && <><b className="tl">PLAY ▶</b><b className="bl">SP {hms(run)}</b></>}
+          {look === "house" && <>
+            <b className="tl fs-mono">{clock.date} {hms(clock.start + s)}</b>
+            <b key={`cam${live}`} className={`bl fs-mono${live ? " is-flip" : ""}`}>{cams ? cams[live].name : ping ? "CAM 2" : "CAM 1"}</b>
+            <b className="br fs-mono fs-len"><i />{hms(run).slice(3)} / {hms(len).slice(3)}</b>
+          </>}
           {look === "doorbell" && <>
             <b className="tl fs-mono">{clock.date} {hms(clock.start + s)}</b>
             {ping ? <b key={`motion${ping}`} className="tr fs-motion">Motion detected</b> : <b className="tr fs-mono fs-live"><i />LIVE</b>}
             <b className="bl fs-mono">{camName || "FRONT DOOR"}</b>
             <i className="fs-lens" />
           </>}
-          {look === "phone" && <><b className={`tc fs-timer${rolling ? " is-on" : ""}`}>{phoneT}</b><i className="fs-phone-stop" /></>}
-          {look === "pov" && <b className="tr fs-mono fs-eye">POV</b>}
+          {look === "phone" && <>
+            {/* the family's own top: an island, or a punch-hole camera */}
+            <i className={droid ? "fs-punch" : "fs-island"} />
+            <b className="tc fs-timer is-on">{droid && <i className="fs-tdot" />}{phoneT}</b>
+            <i className="fs-zoom"><b>{droid ? ".5" : "0.5"}</b><b className="on">{droid ? "1x" : "1×"}</b><b>{droid ? "2" : "2.5"}</b></i>
+            <i className="fs-phone-stop" />
+            {/* the focus square a phone shows where it set its light, for a moment */}
+            <i key={`focus${shape}${droid}`} className="fs-focus" />
+          </>}
+          {look === "pov" && <><b className="tr fs-mono fs-eye">POV</b><b className="tl fs-mono fs-beat"><i />REC</b></>}
         </span>
         {/* WHO'S IN IT — standing in the picture: a tap is the picker */}
         <button type="button" className={`fs-who${face ? (face.spin ? " is-turn" : " is-bust") : " is-add"}`} aria-expanded={open} aria-controls="ff-who-sheet"
@@ -127,6 +170,16 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
               : <>{ADD_FIG}<span className="fs-plus"><b>+</b></span></>}
           </span>
         </button>
+        </div>
+        {/* THE HOUSE'S FEEDS: every camera by the name typed, the one on screen lit */}
+        {cams && cams.length > 1 && (
+          <span className="fs-cams" aria-hidden="true">
+            {cams.map((c, i) => <b key={i} className={i === live ? "on" : ""}>{c.name}</b>)}
+          </span>
+        )}
+        </div>
+        {/* THE HAND holding the phone (its picture's screen hole is where the frame sits) */}
+        {hand && <img className="fs-hand" src={HAND_TONE_PLATE[opts.tone || "light"] || HAND_TONE_PLATE.light} alt="" decoding="async" />}
         <a className="fs-back" href={back.href} aria-label={back.label}><span aria-hidden="true">‹</span></a>
       </div>
       {/* THE NAME, with the hall's swap arrows — under the picture, half over its edge (the feet stay in view) */}
@@ -145,7 +198,6 @@ export const FS_CSS = `
 .fs{margin:0 0 12px;order:0}
 .fs-screen{position:relative;height:clamp(176px,24vh,300px);border-radius:18px;overflow:hidden;background:#0b0d0c;box-shadow:0 14px 30px -18px rgba(20,32,26,.55)}
 .fs-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 45%;filter:saturate(.92)}
-.fs-house .fs-bg,.fs-doorbell .fs-bg{filter:grayscale(1) contrast(1.06)}
 .fs-doorbell .fs-screen{border-radius:18px}
 .fs-doorbell .fs-bg{transform:scale(1.04)}
 .fs-grain{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.55) 100%),repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
@@ -188,7 +240,6 @@ export const FS_CSS = `
 .fs-who:focus-visible{outline:3px solid #7ee0a6;outline-offset:3px;border-radius:12px}
 .fs-fig{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center}
 .fs-fig .hv-stage-fig{height:100%;width:auto;max-width:none;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55)) brightness(.94)}
-.fs-house .fs-fig .hv-stage-fig,.fs-doorbell .fs-fig .hv-stage-fig,.fs-house .fs-bust,.fs-doorbell .fs-bust{filter:grayscale(1) contrast(1.05) drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 .fs-shadow{position:absolute;left:12%;right:12%;bottom:-4px;height:14px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.6),transparent 70%)}
 .fs-bust{height:82%;width:auto;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:2px solid rgba(255,255,255,.85);box-shadow:0 10px 20px -8px rgba(0,0,0,.7);transform-origin:50% 100%;animation:fs-sway 3.6s ease-in-out infinite alternate}
 @keyframes fs-sway{0%{transform:perspective(500px) rotateY(-12deg)}100%{transform:perspective(500px) rotateY(12deg)}}
@@ -205,6 +256,70 @@ export const FS_CSS = `
 .fs-below{margin-top:8px}
 .fs-pov .fs-screen{height:clamp(136px,17vh,300px)}
 @media (min-width:768px){.fs-screen,.fs-pov .fs-screen{height:360px}}
+/* THE OPTIONS, LIVE (2026-12-13): the frame takes the shape picked inside a box that never changes size (nothing below
+   it moves); the place, the figure and its floor are graded together for the time of day */
+.fs-frame{position:absolute;top:0;bottom:0;left:50%;width:100%;transform:translateX(-50%);overflow:hidden;background:#0b0d0c;transition:width .2s ease,border-radius .2s ease}
+.fs-shape-tall .fs-frame{width:calc(var(--fs-h,195px) * 9 / 16);border-radius:14px}
+.fs-shape-square .fs-frame{width:var(--fs-h,195px)}
+.fs-screen{--fs-h:clamp(176px,24vh,300px)}
+.fs-pov .fs-screen{--fs-h:clamp(136px,17vh,300px)}
+@media (min-width:768px){.fs-screen,.fs-pov .fs-screen{--fs-h:360px}}
+.fs-scene{position:absolute;inset:0}
+.fs-shape-square .fs-hud,.fs-shape-square.fs-camcorder .fs-hud{font-size:10.5px}
+.fs-shape-square .fs-hud .tl{left:30px}.fs-shape-square .fs-hud .bl{bottom:24px;left:12px}.fs-shape-square .fs-hud .br{bottom:22px;right:12px}
+/* the grade: the place and whoever stands in it, together (the tap target itself — the + — stays bright) */
+.fs{--grade:none}
+.tod-day{--grade:brightness(1.06) saturate(1.04)}
+.tod-evening{--grade:brightness(.92) saturate(.95) sepia(.1)}
+.tod-night{--grade:brightness(.8) saturate(.75) contrast(1.06)}
+.fs.is-ir{--grade:grayscale(1) brightness(1.04) contrast(1.12)}
+.fs .fs-bg{filter:var(--grade);transition:filter .2s ease}
+.fs .fs-fig .hv-stage-fig,.fs .fs-bust{filter:var(--grade) drop-shadow(0 6px 10px rgba(0,0,0,.55));transition:filter .2s ease}
+.fs-grain{transition:box-shadow .2s ease}
+.tod-night:not(.is-ir) .fs-grain{box-shadow:inset 0 0 0 999px rgba(14,28,64,.24)}
+.tod-evening .fs-grain{box-shadow:inset 0 0 0 999px rgba(255,140,60,.07)}
+.fs-camcorder.is-digital .fs-date{color:#fff}
+.fs-camcorder.is-digital .fs-grain{background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.35) 100%)}
+.fs-len{gap:5px!important;font-size:11px}.fs-len i{width:7px;height:7px;border-radius:50%;background:#ff3b30}
+.fs-cams{position:absolute;left:52px;right:12px;top:34px;display:flex;gap:4px;justify-content:flex-start;pointer-events:none}
+.fs-cams b{min-width:0;max-width:25%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.55);color:rgba(255,255,255,.7);font:700 10px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;transition:background .2s,color .2s}
+.fs-cams b.on{background:rgba(255,255,255,.92);color:#111}
+/* the phone's two families */
+.fs-island,.fs-punch{position:absolute;top:5px;left:50%;transform:translateX(-50%);background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+.fs-island{width:48px;height:13px;border-radius:9px}
+.fs-punch{width:10px;height:10px;border-radius:50%}
+.fs-shape-wide .fs-island{top:50%;left:6px;transform:translateY(-50%);width:13px;height:48px}
+.fs-shape-wide .fs-punch{top:50%;left:7px;transform:translateY(-50%)}
+.fs-phone .fs-hud .tc{top:24px}
+.fs-timer{font-size:11px;letter-spacing:.03em}
+.fs.is-droid .fs-timer{background:rgba(30,30,32,.82);border-radius:99px;padding:2px 9px 2px 6px}
+.fs-tdot{width:6px;height:6px;border-radius:50%;background:#ea4335;display:inline-block}
+.fs-zoom{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);display:flex;gap:4px;font:700 9px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-style:normal}
+.fs-zoom b{position:static;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff}
+.fs-zoom b.on{background:rgba(0,0,0,.5);color:#FFD60A}
+.fs.is-droid .fs-zoom b{background:rgba(30,30,32,.45)}.fs.is-droid .fs-zoom b.on{background:rgba(80,80,86,.85);color:#fff}
+.fs-shape-tall .fs-phone-stop{top:auto;bottom:16px;right:50%;margin:0 -15px 0 0}
+.fs-shape-wide .fs-phone-stop{right:12px}
+.fs-shape-wide .fs-zoom{left:auto;right:52px;bottom:50%;transform:translateY(50%);flex-direction:column}
+.fs.is-droid .fs-phone-stop{border-color:#fff;background:#ea4335}
+.fs.is-droid .fs-phone-stop::after{inset:9px;background:#fff;border-radius:2px}
+.fs-focus{position:absolute;left:50%;top:40%;width:44px;height:44px;margin:-22px 0 0 -22px;border:1.5px solid #FFD60A;opacity:0;animation:fs-focus 1.6s ease-out 1 both}
+@keyframes fs-focus{0%{opacity:0;transform:scale(1.35)}15%{opacity:1;transform:scale(1)}70%{opacity:.9}100%{opacity:0}}
+/* THE HAND: the place soft behind, the hand over the frame — the frame sits in its screen */
+.fs-behind{position:absolute;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);object-fit:cover;filter:blur(7px) brightness(.55) saturate(.85)}
+.fs:not(.is-hand) .fs-behind{filter:blur(10px) brightness(.32) saturate(.7)}
+.fs-hand{position:absolute;top:50%;left:50%;height:var(--hh);width:auto;transform:translate(-47.96%,-42.03%);transform-origin:47.96% 42.03%;pointer-events:none;filter:drop-shadow(0 10px 16px rgba(0,0,0,.5))}
+.fs.is-hand .fs-screen{--hh:calc(var(--fs-h,195px) * 1.5)}
+.fs.is-hand.fs-shape-wide .fs-screen{--hh:calc(var(--fs-h,195px) * 1.9)}
+.fs.is-hand .fs-frame{top:50%;bottom:auto;height:calc(var(--hh) * .5396);width:calc(var(--hh) * .25);transform:translate(-50%,-50%);border-radius:8px}
+.fs.is-hand.fs-shape-wide .fs-hand{transform:translate(-47.96%,-42.03%) rotate(-90deg) scaleX(-1)}
+.fs.is-hand.fs-shape-wide .fs-frame{width:calc(var(--hh) * .5396);height:calc(var(--hh) * .25)}
+.fs.is-hand .fs-cams,.fs.is-hand .fs-zoom{display:none}
+/* the POV's scary meter: a darker rim and a quicker heartbeat on the REC light */
+.fs-pov .fs-scene{filter:brightness(calc(1 - var(--scary) * .07)) contrast(calc(1 + var(--scary) * .03))}
+.fs-pov .fs-grain{background:radial-gradient(ellipse at center,transparent calc(62% - var(--scary) * 5%),rgba(0,0,0,calc(.35 + var(--scary) * .1)) 100%)}
+.fs-beat i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:fs-beat calc(1.5s - var(--scary) * .2s) ease-in-out infinite}
+@keyframes fs-beat{0%,100%{transform:scale(1);opacity:.85}15%{transform:scale(1.45);opacity:1}30%{transform:scale(1)}45%{transform:scale(1.25)}}
 @media (prefers-reduced-motion:reduce){.fs *,.fs *::before,.fs *::after{animation:none!important;transition:none!important}}
 .fs.is-calm *{animation:none!important}
 `;

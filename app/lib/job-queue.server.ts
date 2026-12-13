@@ -1542,6 +1542,10 @@ async function runJob(
             hand: ck("takeHand"),
             // (the date and time the camera prints — cleaned again where they are used)
             date: ck("takeDate"), time: ck("takeTime"),
+            // (THE OPTIONS — footage-options.ts: the time of day, the phone's kind, the camcorder's shape and look, the
+            //  length, a house's named cameras — cleaned again where they are used)
+            tod: ck("takeTod"), phone: ck("takePhone"), shape: ck("takeShape"), camLook: ck("takeCamLook"), cams: ck("takeCams"),
+            seconds: typeof payload.takeSeconds === "number" ? payload.takeSeconds : undefined,
             // (WHO'S IN IT: the one cast as the thing — checked again where it is used: footage-cast.ts)
             cast: ck("takeCast"),
             section: (payload.section as string) || "creator",

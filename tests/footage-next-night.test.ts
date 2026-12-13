@@ -388,7 +388,9 @@ test("the ask on a next night: the series' camera, no card, an EMPTY box allowed
   assert.equal((footageOutlineAsk({ own: "TEST the dog finds the coat", camera: "camcorder", moments: "4" }, (s) => s, SERIES) as { idea: string }).idea, "TEST the dog finds the coat");
   // a first night: no night key, the empty box still refused
   // (ONE TAKE — footage-mode.ts: a first night is one shot, whatever count is posted)
-  assert.deepEqual(footageOutlineAsk({ scare: "own", own: "TEST a dog raids the fridge", camera: "phone", moments: "3" }), { ok: true, idea: "TEST a dog raids the fridge", camera: "phone", aspect: "9:16", count: 1 });
+  // (…carrying the options in the open — footage-options.test.ts)
+  const { opts: _opts, ...first } = footageOutlineAsk({ scare: "own", own: "TEST a dog raids the fridge", camera: "phone", moments: "3" }) as ReturnType<typeof footageOutlineAsk> & { opts?: unknown };
+  assert.deepEqual(first, { ok: true, idea: "TEST a dog raids the fridge", camera: "phone", aspect: "9:16", count: 1 });
   assert.equal(footageOutlineAsk({ scare: "own", own: "", camera: "phone" }).ok, false);
 });
 
@@ -437,14 +439,14 @@ test("wiring: the series off the payload, its pictures carried while on disk, th
   // a house: the series' thing walks in again
   assert.ok(srv.includes('let thingPic = resume("ckFt") || pictured?.pic || carriedThing;'));
   // the writer, on a next night, with the series; and nothing-to-film is no error when the footage so far is the idea
-  assert.ok(srv.includes("outline = await writeFootageOutline({ idea: opts.idea || \"\", camera, aspect, count: FOOTAGE_ONE_TAKE && !night ? 1 : momentCount(opts.moments ?? 3), from: opts.from, night, cast });"));
+  assert.ok(srv.includes("outline = await writeFootageOutline({ idea: opts.idea || \"\", camera, aspect, count: FOOTAGE_ONE_TAKE && !night ? (fOpts.parts && fOpts.parts.length > 1 ? fOpts.parts.length : 1) : momentCount(opts.moments ?? 3), from: opts.from, night, cast, ...(FOOTAGE_ONE_TAKE && !night ? { opts: fOpts } : {}) }); }"));
   assert.ok(srv.includes('if (!String(opts.idea || "").trim() && !footageFrom(opts.from, camera) && !night) throw new Error'));
-  assert.ok(srv.includes("if (outline) return castOutline(night ? onNight(outline, night) : outline, cast);"));
+  assert.ok(srv.includes("if (outline) return castOutline(night ? onNight(outline, night) : shaped(outline), cast);"));
   // THE RECORD and THE SERIES on the piece
   assert.ok(srv.includes("placePic: carriedPlace || placeShot, thingPic: carriedThing || filmThing, night: night?.night, before: night?.last,"));
   assert.ok(srv.includes("...(night ? { series: seriesMeta(night) } : {}),\n        // …and every piece says what ITS next night needs\n        ...(nextNight ? { nextNight } : {}),"));
   // the piece is still a take to the Archive
-  assert.ok(srv.includes('kind: "take", template: "foundfootage", section: opts.section || "creator", aspect, seconds,'));
+  assert.ok(srv.includes('kind: "take", template: "foundfootage", section: opts.section || "creator", aspect: fOpts.square ? "1:1" : aspect, seconds,'));
   // ONE TAKE in a film's place keeps its record — and, on a next night, its series and its night's title
   const one = srv.slice(srv.indexOf("const oneTake = async"), srv.indexOf("// 1) THE OUTLINE and 2) THE DIRECTION"));
   assert.equal(one.split("}).then(keep);").length - 1, 2, "both makers' takes are kept");

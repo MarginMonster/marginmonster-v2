@@ -38,6 +38,7 @@ import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { camDate, chosenClocks, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
 import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, keptHouseOf, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
+import { HOUSE_PART_MIN } from "./footage-options";
 import { mirrorRender } from "./object-storage.server";
 import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
@@ -83,8 +84,12 @@ export type HouseTakeOptions = {
   /* ---- A FILM'S MOMENT (footage-film.server.ts) asks for these; one take leaves every one of them unset ---- */
   /** the moment's scare, already written (house-cam.ts → parseHouseScare / parseHouseTrace with a film's shape) */
   scare?: HouseScare & { title: string };
-  /** how long the moment is, 10–15 (unset: HOUSE_TAKE_SECONDS) */
+  /** how long the moment is, 5–15 (unset: HOUSE_TAKE_SECONDS) — a house film's part (footage-options.ts → houseParts) */
   seconds?: number;
+  /** THE TIME OF DAY (footage-options.ts): by day and at dusk the room in colour by its own light; unset: night */
+  tod?: string;
+  /** the camera's own name on screen, as the member typed it (unset: the house's CAM n) */
+  camName?: string;
   /** THE CLOCK ITS CARD SAYS ("NIGHT 2 · 3:07 AM" → the second night, 03:07 — footage-film.ts → footageClocks),
    *  printed instead of the house's own night going on; the house's night stays where it was */
   clock?: HouseClock;
@@ -185,7 +190,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   }
   const roomPic = roomImg(house, scare.room);
   if (!roomPic) throw new Error("[house-take] the room could not be drawn");
-  const cam = placeCamera(scare.room)?.camName || camOf(house, scare.room);
+  const cam = o.camName || placeCamera(scare.room)?.camName || camOf(house, scare.room);
 
   // 3) the room as the take finds it — or, A MOMENT THAT GOES ON FROM THE LAST, the last frame of the clip before it a
   //    few seconds later (the thing has not moved back); a carry that will not draw is the room as it always is
@@ -193,13 +198,13 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   let carried = !!set && resume.ckCarried === "1";
   if (!set && o.carry && o.thingPic) {
     try {
-      set = await drawDressed(carriedSetPrompt({ room: scare.room }, { ir }), [o.carry], "the moment it goes on from");
+      set = await drawDressed(carriedSetPrompt({ room: scare.room }, { ir, tod: o.tod }), [o.carry], "the moment it goes on from");
       carried = true;
       await ckpt({ ckSet: set, ckCarried: "1" });
     } catch (e) { console.error(`[house-take] the moment could not go on from the last — its room is drawn as it is: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   }
   if (!set) {
-    const p = houseSetPrompt(scare, { ir });
+    const p = houseSetPrompt(scare, { ir, tod: o.tod });
     // (only the room's lamp, with nothing added to it, has nobody to look at)
     set = p ? (scare.set.trim() ? await drawDressed(p, [roomPic], "the room as the take finds it") : await draw(p, [roomPic])) : roomPic;
     await ckpt({ ckSet: set });
@@ -213,7 +218,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   if (!scene) {
     // (WHO'S IN IT: the one cast is held to their own portrait — never made more monstrous)
     const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";
-    scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir }) : houseScenePrompt(scare, { kept: !!known, ir })) + held, known ? [set, known] : [set], "the scene");
+    scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], "the scene");
     await ckpt({ ckScene: scene });
   }
   if (!known && scare.thing.key) {
@@ -241,9 +246,10 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   // (the host a kept roll came from is kept with it — ckHost — so a take resumed after its roll still says where)
   let host = (rawName && resume.ckHost) || "";
   let rolls = 0;
-  const direction = (ref: string) => houseScarePrompt(scare, ref, { ir });
+  const direction = (ref: string) => houseScarePrompt(scare, ref, { ir, tod: o.tod });
   // (fifteen seconds — the walk-in's own length; a film's moment may ask for fewer, never under ten)
-  const seconds = Math.max(10, Math.min(HOUSE_TAKE_SECONDS, Math.round(o.seconds ?? HOUSE_TAKE_SECONDS)));
+  // (a film's part may be as short as HOUSE_PART_MIN — four cameras sharing twenty seconds: footage-options.ts)
+  const seconds = Math.max(HOUSE_PART_MIN, Math.min(HOUSE_TAKE_SECONDS, Math.round(o.seconds ?? HOUSE_TAKE_SECONDS)));
   // (a roll this job asked for before it was stopped is waited for, not asked for again — take.server.ts → rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
   const roll = async (): Promise<string> => {

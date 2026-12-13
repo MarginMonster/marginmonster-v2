@@ -440,7 +440,7 @@ export type TakeOptions = {
   turn?: <T>(run: () => Promise<T>) => Promise<T>;
   /** what its dressing prints instead of today: the clock its card says (a body cam's), the date and the hour a
    *  camcorder burns into its corner */
-  look?: Pick<TakeDress, "clock" | "stamp" | "counter">;
+  look?: Pick<TakeDress, "clock" | "stamp" | "counter" | "phone" | "digital" | "square">;
   /** the phone, seen in a hand: the hand's skin tone (unset: the screen fills the frame) */
   hand?: string;
   /** A CARRIED MOMENT of a film (FOOTAGE_CARRY): its direction holds the shot it opens on — take.ts → carriedPrompt */

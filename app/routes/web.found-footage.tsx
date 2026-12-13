@@ -60,12 +60,13 @@ import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
   FOOTAGE_CARDS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_ONE_TAKE, FOOTAGE_ONE_TAKE_SECONDS, FOOTAGE_OUTLINE_UNREADABLE, camStamp, cardWords, cleanFootageOutline, footageClocks, footageFilmEta, footageFilmJob, footageOutlineAsk, outlineCast,
-  footageSeconds, momentCount, momentSeconds, porchFilm, type FootageMoment, type FootageOutline,
+  footageSeconds, momentCount, momentSeconds, porchFilm, todTime, type FootageMoment, type FootageOutline,
 } from "../lib/footage-film";
 import { nightBanner, type NightBanner } from "../lib/film-series";
 import { themeOf } from "../lib/theme";
 import { useTheme } from "../lib/use-theme";
 import { THEATER_SHELL_CSS } from "../lib/theater-shell";
+import { CAM_LOOK_NAMES, CAM_NAME_MAX, HOUSE_LENGTHS, HOUSE_MAX_CAMS, LENGTH_CAMS, PHONE_KIND_NAMES, TAKE_LENGTHS, TIMES_OF_DAY, TOD_DEFAULT, TOD_NAMES, camNameOf, houseCamsMax, houseParts, optionRows, orientAspect, todIr, type CamShape, type CamcorderLook, type HouseCam, type OptionRow, type Orient, type PhoneKind, type TimeOfDay } from "../lib/footage-options";
 
 export const meta: MetaFunction = ({ matches }) => {
   const shell = matches.find((m) => m.id === "routes/web")?.data as { theme?: unknown } | undefined;
@@ -175,7 +176,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : "");
     };
     if (intent === "outline") {
-      const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
+      const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
       if (!ask.ok) return json({ error: ask.error }, { status: 400 });
       try {
         const cast = await castOf(surprise());
@@ -202,8 +203,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // queued, given back if it cannot be (and by the queue if it fails: prePaid / chargedTokens). FILM_PRICED=off, or
     // an admin: nothing is taken.
     const outline = typeof job.payload.takeOutline === "string" ? cleanFootageOutline(job.payload.takeOutline) : null;
-    const seconds = outline?.moments.length === 1 ? outline.moments[0].seconds : FOOTAGE_ONE_TAKE_SECONDS;
-    const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds) : 0;
+    // (a house film of several cameras: every part's seconds, and a pair of pictures for each part — plan-config.ts)
+    const parts = outline ? outline.moments.length : Math.max(1, Number(job.payload.takeMoments) || 1);
+    const seconds = outline ? outline.moments.reduce((a, m) => a + m.seconds, 0) : Number(job.payload.takeSeconds) || FOOTAGE_ONE_TAKE_SECONDS;
+    const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds, parts) : 0;
     let unbacked = 0, unbackedFromExtra = 0;
     try {
       const paid = cost > 0 ? await spendTokens(shop.id, cost) : { fromExtra: 0 };
@@ -220,13 +223,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
   if (intent === "film") {
     // A FILM: the outline the member approved, as they left it — cleaned again here (footage-film.ts → footageFilmJob)
-    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), outline: form.get("outline"), cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());
+    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room: form.get("room"), outline: form.get("outline"), cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());
     if (!film.ok) return json({ error: film.error }, { status: 400 });
     return roll(film);
   }
   // ONE TAKE, exactly as it was. (a card's words are compared as the member was shown them — in their own language —
   // as well as in English)
-  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), cast: await castOf(surprise()) }, (s) => tr(lang, s));
+  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room: form.get("room"), cast: await castOf(surprise()) }, (s) => tr(lang, s));
   if (!job.ok) return json({ error: tr(lang, job.error) }, { status: 400 });
   return roll(job);
 };
@@ -258,6 +261,104 @@ function RecLight() {
 }
 
 /** A switch: one tap turns it over. */
+/** A camera's name as it is typed: only what the footage can print (footage-options.ts → camNameOf), so what is typed
+ *  is exactly what is shown. */
+const camNameTyped = (v: string): string => v.normalize("NFKC").replace(/[^\p{L}\p{N} .#&/-]+/gu, "").replace(/\s{2,}/g, " ").slice(0, CAM_NAME_MAX);
+/** THE OPTIONS, IN THE OPEN (2026-12-13 — the owner: "Make settings not behind a tab, need to be easily there and
+ *  before the generate button"): this camera's own rows of big chips — footage-options.ts → optionRows — every one
+ *  shown at once on the stage above it. */
+type Tx = (s: string, v?: Record<string, string | number>) => string;
+function Chips<V extends string | number>({ label, value, options, onChange, name }: { label: string; value: V; options: ReadonlyArray<{ v: V; label: ReactNode; disabled?: boolean; aria?: string }>; onChange: (v: V) => void; name: string }) {
+  return (
+    <div className="ff-opt" role="radiogroup" aria-label={label}>
+      <span className="ff-opt-cap">{label}</span>
+      <div className="ff-opt-chips" data-row={name}>
+        {options.map((o) => (
+          <button type="button" role="radio" aria-checked={value === o.v} aria-label={o.aria} key={String(o.v)} disabled={o.disabled}
+            className={`ff-chip ff-opt-chip${value === o.v ? " on" : ""}`} onClick={() => onChange(o.v)}>{o.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+function OptionRows(p: {
+  rows: OptionRow[]; t: Tx; prints: boolean;
+  tod: TimeOfDay; setTod: (v: TimeOfDay) => void;
+  phoneKind: PhoneKind; setPhoneKind: (v: PhoneKind) => void; orient: Orient; setOrient: (v: Orient) => void;
+  handOn: boolean; setHandOn: (v: boolean) => void; tone: HandTone; setTone: (v: HandTone) => void;
+  camShape: CamShape; setCamShape: (v: CamShape) => void; camLook: CamcorderLook; setCamLook: (v: CamcorderLook) => void;
+  takeLen: number; setTakeLen: (v: number) => void; houseLen: number; setHouseLen: (v: number) => void;
+  camCount: number; camsMax: number; setCamCount: (v: number) => void; camList: HouseCam[]; camNames: Array<string | undefined>; setCamName: (i: number, v: string) => void;
+  day: string; setDay: (v: string) => void; povAt: string; setPovAt: (v: string) => void; scary: number; setScary: (v: number) => void;
+}) {
+  const { t } = p;
+  const rows = p.prints && !p.rows.includes("date") ? [...p.rows, "date" as const] : p.rows;
+  return (
+    <div className="ff-opts-rows">
+      {rows.map((row) => {
+        if (row === "tod") return <Chips key={row} name={row} label={t("Time of day")} value={p.tod} onChange={p.setTod} options={TIMES_OF_DAY.map((k) => ({ v: k, label: <><i className={`ff-tod-ico is-${k}`} aria-hidden="true" />{t(TOD_NAMES[k])}</> }))} />;
+        if (row === "phoneKind") return <Chips key={row} name={row} label={t("Phone")} value={p.phoneKind} onChange={p.setPhoneKind} options={(["apple", "android"] as const).map((k) => ({ v: k, label: t(PHONE_KIND_NAMES[k]) }))} />;
+        if (row === "orient") return <Chips key={row} name={row} label={t("Orientation")} value={p.orient} onChange={p.setOrient} options={[{ v: "upright" as const, label: <><i className="ff-shape-ico tall" aria-hidden="true" />{t("Upright")}</> }, { v: "horizontal" as const, label: <><i className="ff-shape-ico wide" aria-hidden="true" />{t("Horizontal")}</> }]} />;
+        if (row === "view") return (
+          <div key={row} className="ff-opt-pair">
+            <Chips name={row} label={t("Show")} value={p.handOn ? "hand" : "screen"} onChange={(v) => p.setHandOn(v === "hand")} options={[{ v: "screen", label: t("Phone display") }, { v: "hand", label: t("Held in hand") }]} />
+            {p.handOn && (
+              <div className="ff-opt ff-tones" role="radiogroup" aria-label={t("Skin tone")}>
+                <span className="ff-opt-cap">{t("Skin tone")}</span>
+                <div className="ff-tone-row">
+                  {HAND_TONES.map((k) => (
+                    <button type="button" role="radio" aria-checked={p.tone === k} aria-label={t(TONE_NAMES[k])} title={t(TONE_NAMES[k])} key={k} className={`ff-tone${p.tone === k ? " on" : ""}`} onClick={() => p.setTone(k)}>
+                      <i style={{ background: HAND_SWATCH[k] }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+        if (row === "shape") return <Chips key={row} name={row} label={t("Shape")} value={p.camShape} onChange={p.setCamShape} options={[{ v: "wide" as const, label: <><i className="ff-shape-ico wide" aria-hidden="true" />{t("Wide")}</> }, { v: "square" as const, label: <><i className="ff-shape-ico square" aria-hidden="true" />{t("Square")}</> }]} />;
+        if (row === "camLook") return <Chips key={row} name={row} label={t("Camera look")} value={p.camLook} onChange={p.setCamLook} options={(["tape", "digital"] as const).map((k) => ({ v: k, label: t(CAM_LOOK_NAMES[k]) }))} />;
+        if (row === "length") return <Chips key={row} name={row} label={t("Length")} value={p.takeLen} onChange={p.setTakeLen} options={TAKE_LENGTHS.map((s) => ({ v: s, label: t("{s} s", { s }) }))} />;
+        if (row === "houseLength") return <Chips key={row} name={row} label={t("Length")} value={p.houseLen} onChange={p.setHouseLen} options={HOUSE_LENGTHS.map((s) => ({ v: s, label: t("{s} s", { s }) }))} />;
+        if (row === "houseCams") return (
+          <div key={row} className="ff-opt-pair">
+            <Chips name={row} label={t("Cameras")} value={p.camCount} onChange={p.setCamCount}
+              options={Array.from({ length: HOUSE_MAX_CAMS }, (_, i) => ({ v: i + 1, label: String(i + 1), disabled: i + 1 > p.camsMax, aria: t("Cameras: {n}", { n: i + 1 }) }))} />
+            <div className="ff-cam-names">
+              {p.camList.map((c, i) => (
+                <label className="ff-cam-name" key={i}>
+                  <span>CAM {i + 1}</span>
+                  <input type="text" maxLength={CAM_NAME_MAX} value={p.camNames[i] ?? c.name} aria-label={t("Name of camera {n}", { n: i + 1 })}
+                    onChange={(e) => p.setCamName(i, e.target.value)} />
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+        if (row === "date") return (
+          <label key={row} className="ff-opt ff-opt-date">
+            <span className="ff-opt-cap">{t("Date on the camera")}</span>
+            <input type="date" value={p.day} min="1980-01-01" max="2099-12-31" onChange={(e) => p.setDay(e.target.value)} />
+          </label>
+        );
+        if (row === "pov") return (
+          <div key={row} className="ff-opt-pair ff-pov">
+            <Chips name={row} label={t("Where")} value={p.povAt} onChange={p.setPovAt} options={POV_PLACES.map((x) => ({ v: x.key, label: t(x.name) }))} />
+            <label className="ff-meter ff-opt">
+              <span className="ff-opt-cap">{t("How scary")} · <b className="ff-meter-name">{t(POV_SCARY_NAMES[p.scary - 1])}</b></span>
+              <span className="ff-meter-row">
+                <input type="range" min={POV_SCARY_MIN} max={POV_SCARY_MAX} step={1} value={p.scary} onChange={(e) => p.setScary(Number(e.target.value))} style={{ "--v": `${((p.scary - 1) / (POV_SCARY_MAX - 1)) * 100}%` } as CSSProperties} aria-valuetext={t(POV_SCARY_NAMES[p.scary - 1])} />
+                <b className="ff-meter-val" data-v={p.scary}>{p.scary}</b>
+              </span>
+            </label>
+          </div>
+        );
+        return null;
+      })}
+    </div>
+  );
+}
+
 function Switch({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} className={`ff-sw${on ? " on" : ""}`} onClick={() => onChange(!on)}>
@@ -321,7 +422,7 @@ const reelOf = (o: FootageOutline): Reel => ({ ...o, moments: o.moments.map((m) 
 /** WHAT IS POSTED: the reel as the member left it — every moment with a line, in their order, on the camera now
  *  picked. The server cleans it again (cleanFootageOutline) and films exactly that. */
 const outlineOf = (r: Reel, camera: CameraLook, aspect: "9:16" | "16:9"): FootageOutline => ({
-  v: 1, title: r.title, camera, aspect, kind: r.kind, place: r.place, thing: r.thing,
+  v: 1, title: r.title, camera, aspect, kind: r.kind, place: r.place, thing: r.thing, ...(r.lapse ? { lapse: true } : {}),
   moments: r.moments.filter((m) => filmable(m.line)).map(({ key: _key, ...m }) => m),
 });
 /** Where this tab keeps the reel it is working on (sessionStorage). */
@@ -475,7 +576,7 @@ export default function FoundFootage() {
   // the hand-held camera last in hand — a hand-held scare goes back to it after a house or body-cam one
   const [lastHand, setLastHand] = useState<CameraLook>("phone");
   const [wide, setWide] = useState<"9:16" | "16:9">(d.next?.aspect || "16:9");
-  // (null: the scare's own — "Over the bed" starts with its time-lapse on; a film's starts off: footageFilmJob)
+  // (null: the scare's own; a film's starts off: footageFilmJob — one take: never, the writer decides from the words)
   const [lapse, setLapse] = useState<boolean | null>(null);
   const [ir, setIr] = useState(true);
   // THE PHONE, SEEN IN A HAND (the owner, 2026-12-12: "Maybe it can be a toggle … Hand would need to match skin color of
@@ -489,8 +590,6 @@ export default function FoundFootage() {
   // WHO'S IN IT (2026-12-12): "" = nobody picked — the writer invents the thing, exactly as before
   const [castId, setCastId] = useState("");
   const [castOpen, setCastOpen] = useState(false);
-  // THE LANDER'S SETTINGS ROW: folded unless opened (the defaults are good — most people never open it)
-  const [setsOpen, setSetsOpen] = useState(false);
   // reduced motion: the stage stands still
   const [calmMo, setCalmMo] = useState(false);
   useEffect(() => { setCalmMo(!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches); }, []);
@@ -504,6 +603,17 @@ export default function FoundFootage() {
   // HORROR POV (Phase C): the place picked and the scary meter (1–5, the middle to start)
   const [povAt, setPovAt] = useState(() => povPlace(params.get("place"))?.key || POV_PLACES[0].key);
   const [scary, setScary] = useState(3);
+  // THE OPTIONS, IN THE OPEN (2026-12-13 — footage-options.ts): each camera's own rows of chips, before REC
+  const [tod, setTod] = useState<TimeOfDay>(TOD_DEFAULT);
+  const [phoneKind, setPhoneKind] = useState<PhoneKind>("apple");
+  const [orient, setOrient] = useState<Orient>("upright");
+  const [camShape, setCamShape] = useState<CamShape>("wide");
+  const [camLookPick, setCamLookPick] = useState<CamcorderLook>("tape");
+  const [takeLen, setTakeLen] = useState<number>(FOOTAGE_ONE_TAKE_SECONDS);
+  const [houseLen, setHouseLen] = useState<number>(HOUSE_LENGTHS[0]);
+  const [camCount, setCamCount] = useState(1);
+  // (a camera's name as typed — unset: its room's own name)
+  const [camNames, setCamNames] = useState<Array<string | undefined>>([]);
   const film = FOOTAGE_ONE_TAKE || count > 1;
   // which step card is open (one at a time, none to start: the defaults are made to be breezed through)
   const [open, setOpen] = useState<"camera" | "cut" | "set" | null>(() => (!d.next && params.get("camera") === "pov" ? "set" : null));
@@ -524,7 +634,7 @@ export default function FoundFootage() {
   const houseCard = house && scare ? houseScare(scare.key) : undefined;
   // (a ready-made house scare, as it is: its own room)
   const hs = edited ? undefined : houseCard;
-  // (ONE TAKE: no time-lapse switch — the owner, 2026-12-13: "doesn't belong unless prompted")
+  // (ONE TAKE: no hours-passing switch — the owner, 2026-12-13: "doesn't belong unless prompted"; the writer reads it off the words)
   const lapseOn = FOOTAGE_ONE_TAKE ? false : lapse ?? (film ? false : !!houseCard?.lapseOn);
   const roomKey = doorOn ? PORCH.key : hs ? hs.room : room;
   // (the room is picked here for ONE take of their own words; a film's moments each have theirs, on the reel — and
@@ -534,7 +644,19 @@ export default function FoundFootage() {
   // THROUGH THE VIEWFINDER: this camera's stage — none on a next night (its strip is its start) or a camera without one
   const stageLook = FF_LANDER && !next ? stageLookOf(pick.camera, doorOn) : null;
   const lander = !!stageLook;
-  const aspect = shapeFor(pick.camera, wide);
+  // (ONE TAKE: a phone's shape is the way it is held; a camcorder films wide — a square is cut from the middle)
+  const aspect = FOOTAGE_ONE_TAKE && phone ? orientAspect(orient) : FOOTAGE_ONE_TAKE && pick.camera === "camcorder" ? "16:9" : shapeFor(pick.camera, wide);
+  // THE HOUSE'S CAMERAS: the first in the room picked, the rest in the house's other rooms; each named as typed
+  const camRooms = [roomKey, ...HOUSE_ROOMS.map((x) => x.key).filter((k) => k !== roomKey && k !== PORCH.key)].slice(0, HOUSE_MAX_CAMS);
+  const camsMax = houseCamsMax(houseLen);
+  const camList: HouseCam[] = camRooms.slice(0, Math.min(camCount, camsMax)).map((room, i) => ({ room, name: camNameOf(camNames[i]) || HOUSE_ROOMS.find((x) => x.key === room)?.name || room }));
+  const houseFilm = house && !doorOn;
+  // THE LENGTH, and what it costs (plan-config.ts → footageTakeTokens: COGS ÷ 0.70 at the annual token)
+  const lenSecs = houseFilm ? houseLen : LENGTH_CAMS.includes(pick.camera) ? takeLen : FOOTAGE_ONE_TAKE_SECONDS;
+  const lenParts = houseFilm ? houseParts(houseLen, camList).length : 1;
+  const tokNow = footageTakeTokens(lenSecs, lenParts);
+  const rows: OptionRow[] = optionRows(pick.camera, doorOn);
+  const optSig = FOOTAGE_ONE_TAKE ? JSON.stringify([tod, phone ? [phoneKind, orient] : 0, pick.camera === "camcorder" ? [camShape, camLookPick] : 0, lenSecs, houseFilm ? camList : 0]) : "";
   const camOfRoom = (key: string) => { const i = d.kept.indexOf(key); return `CAM ${(i >= 0 ? i : d.kept.length) + 1}`; };
 
   // the box grows with its words (a card's run to a few lines on a phone) — never a box to scroll inside
@@ -641,6 +763,8 @@ export default function FoundFootage() {
     // (SURPRISE ME: who the writer was given at random is the one on the stage now — theirs to swap before rolling)
     if (r.cast && !castId && d.castRoster.some((f) => f.id === r.cast?.id)) setCastId(r.cast.id);
     setReel(reelOf(r.outline));
+    // (THE IDEA NAMED A TIME: the writer lit it that way — its chip says so now)
+    if (FOOTAGE_ONE_TAKE && r.outline.tod) setTod(r.outline.tod);
     setReelFrom(sentIdea.current);
     setCount(r.outline.moments.length);
     setArmAgain(false);
@@ -727,8 +851,8 @@ export default function FoundFootage() {
       const key = String(k.pick?.scare || OWN_SCARE);
       setPick({ scare: (key === OWN_SCARE || footageScare(key)) && fits(key, cam) ? key : OWN_SCARE, camera: cam });
       setOwn(String(k.own ?? "").replace(/[\r\n]+/g, " ").slice(0, 400));
-      // (the shape, night vision and time-lapse they picked come back too — not the reel's own: a phone's reel rolled on a
-      //  camcorder came back Tall after a reload, and a house film's night vision came back on — review, 2026-11-25)
+      // (the shape and the house's light they picked come back too — not the reel's own: a phone's reel rolled on a
+      //  camcorder came back Tall after a reload — review, 2026-11-25)
       setWide(k.wide === "9:16" || k.wide === "16:9" ? k.wide : o.aspect);
       if (typeof k.lapse === "boolean") setLapse(k.lapse);
       if (typeof k.ir === "boolean") setIr(k.ir);
@@ -755,7 +879,8 @@ export default function FoundFootage() {
   // (tonight's: the night a card that says nothing is filmed on — never the first of the blank frames' run of nights)
   const tonight = useMemo(() => footageClocks([""], today, 7)[0], [today]);
   const dayShown = camDateOf(camDay) || tonight.date.slice(0, 10);
-  const atShown = camTimeOf(camAt) != null ? String(camAt) : hhmm(tonight.start);
+  // (ONE TAKE: the hour is the Time of day's — Day 14:10, Evening 19:40, Night 02:14 — only the date is picked)
+  const atShown = camTimeOf(camAt) != null ? String(camAt) : FOOTAGE_ONE_TAKE ? todTime(tod) : hhmm(tonight.start);
   // (ONE RECORDING, ONE CLOCK — 2026-12-13: each moment goes on from the one before by its own seconds, as the film is made — camera-dress.ts → straightClocks)
   const runSecs = shown ? shown.moments.map((m) => m.seconds).join(",") : "";
   const clocks = useMemo(() => { const c = prints ? chosenClocks(baseClocks, dayShown, atShown) : baseClocks; return house && lapseOn ? c : straightClocks(c, runSecs.split(",").map(Number)); }, [baseClocks, prints, dayShown, atShown, runSecs, house, lapseOn]);
@@ -766,10 +891,10 @@ export default function FoundFootage() {
   const blank = shown ? shown.moments.findIndex((m) => !filmable(m.line)) : -1;
   // THE FILM AS THE SERVER WILL FILM IT (cleaned, on this camera, with the house's settings) — what "already rolled" is
   // compared by
-  const filmSig = useMemo(() => { const o = posted ? cleanFootageOutline(posted) : null; return o ? JSON.stringify([o, house ? [lapseOn, ir] : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0, castId]) : ""; }, [posted, house, lapseOn, ir, held, tone, prints, dayShown, atShown, castId]);
+  const filmSig = useMemo(() => { const o = posted ? cleanFootageOutline(posted) : null; return o ? JSON.stringify([o, house ? [lapseOn, ir] : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0, castId, optSig]) : ""; }, [posted, house, lapseOn, ir, held, tone, prints, dayShown, atShown, castId, optSig]);
 
   // THE REC LIGHT: once a take is rolling the button says so — until a choice changes and another can be made
-  const sig = JSON.stringify([pick, own.trim(), aspect, house ? [lapseOn, ir, roomKey] : 0, film ? posted : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0, castId]);
+  const sig = JSON.stringify([pick, own.trim(), aspect, house ? [lapseOn, ir, roomKey] : 0, film ? posted : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0, castId, optSig]);
   const [sentSig, setSentSig] = useState<string | null>(null);
   const data = fetcher.data as { ok?: true; name?: string; error?: string } | undefined;
   const busy = fetcher.state !== "idle";
@@ -785,6 +910,17 @@ export default function FoundFootage() {
   const canWrite = d.canFilm && ownReady && !writing && !busy;
   const canRoll = d.canFilm && !!posted && blank < 0 && !retaking && !writing && !busy && !rolling;
 
+  // THE REC BAR: when the options push the REC button below the fold, a slim bar above the nav brings it into view
+  // (it never presses it — the button does)
+  const goCard = useRef<HTMLElement | null>(null);
+  const [goSeen, setGoSeen] = useState(true);
+  useEffect(() => {
+    const el = goCard.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setGoSeen(e.isIntersecting || e.boundingClientRect.top < 0), { rootMargin: "0px 0px -150px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const heroVid = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     const v = heroVid.current;
@@ -795,17 +931,18 @@ export default function FoundFootage() {
   const settings = house || pov || phone || prints || shapeChoosable(pick.camera);
   const goLabel = written ? t("Film it · {camera}", { camera: t(camName) }) : t("Film “{name}” · {camera}", { name: t(scare?.name || ""), camera: t(camName) });
   // how long it plays and how long it takes: one take's; the reel's; or the film the cut asks for, before it is written
-  const plan = film ? (shown && !otherCam ? shown.moments : standIn(pick.camera, count)) : [];
+  // (a house film of several cameras: its parts, before the writer has written them — footage-options.ts → houseParts)
+  const plan = film ? (shown && !otherCam ? shown.moments : houseFilm && FOOTAGE_ONE_TAKE ? houseParts(houseLen, camList).map((p) => ({ when: "", line: "", seconds: p.seconds, room: p.room })) : standIn(pick.camera, count)) : [];
   const [lo, hi] = film ? footageFilmEta({ camera: pick.camera, moments: plan }) : footageEta(pick.camera);
   const secs = film ? footageSeconds({ moments: plan }) : oneTake(pick.camera);
   // (while the writer writes: the film the cut asked for — not the reel it is replacing)
   const asked = standIn(pick.camera, count);
   const askedEta = footageFilmEta({ camera: pick.camera, moments: asked });
   const roomName = (key?: string) => t(HOUSE_ROOMS.find((r) => r.key === key)?.name || "Living room");
-  // the settings card: the one that shows most (the house's night vision, else the shape), and under it the rest
+  // the settings card: the one that shows most (the house's time of day, else the shape), and under it the rest
   const placeName = t(povPlace(povAt)?.name || POV_PLACES[0].name);
-  const setName = pov ? placeName : house ? (ir ? t("Night vision") : t("Lamp lit")) : phone ? (held ? t("In your hand") : t("Just the screen")) : !shapeChoosable(pick.camera) && prints ? t("On the camera") : aspect === "9:16" ? t("Tall") : t("Wide");
-  const setSum = pov ? `${t("How scary")} ${scary}/${POV_SCARY_MAX} · ${t(POV_SCARY_NAMES[scary - 1])}` : house ? [lapseOn ? t("Time-lapse on") : t("Time-lapse off"), roomPick ? roomName(roomKey) : ""].filter(Boolean).join(" · ") : held ? t(TONE_NAMES[tone]) : prints ? (shapeChoosable(pick.camera) ? `${aspect} · ${stampSum}` : stampSum) : aspect;
+  const setName = pov ? placeName : house ? t(TOD_NAMES[tod]) : phone ? (held ? t("In your hand") : t("Just the screen")) : !shapeChoosable(pick.camera) && prints ? t("On the camera") : aspect === "9:16" ? t("Tall") : t("Wide");
+  const setSum = pov ? `${t("How scary")} ${scary}/${POV_SCARY_MAX} · ${t(POV_SCARY_NAMES[scary - 1])}` : house ? [t("{s} s", { s: lenSecs }), roomPick ? roomName(roomKey) : ""].filter(Boolean).join(" · ") : held ? t(TONE_NAMES[tone]) : prints ? (shapeChoosable(pick.camera) ? `${aspect} · ${stampSum}` : stampSum) : aspect;
 
   // a house camera's CAM numbers: the shop's own rooms first, then each new room in the order the film comes to it
   const houseCams = shown ? [...new Set([...d.kept, ...shown.moments.map((m) => m.room || "living")])] : d.kept;
@@ -813,6 +950,24 @@ export default function FoundFootage() {
   const tall = (shown ? shown.aspect : aspect) === "9:16";
   const [loS, hiS] = secondsSpan(shown ? shown.camera : pick.camera);
 
+  // THE OPTIONS, as every form posts them (the server cleans each again: footage-film.ts → footageOptsOf)
+  const optFields = FOOTAGE_ONE_TAKE ? (
+    <>
+      <input type="hidden" name="tod" value={tod} />
+      {phone && <><input type="hidden" name="phone" value={phoneKind} /><input type="hidden" name="orient" value={orient} /></>}
+      {pick.camera === "camcorder" && <><input type="hidden" name="shape" value={camShape} /><input type="hidden" name="look" value={camLookPick} /></>}
+      {(LENGTH_CAMS.includes(pick.camera) || houseFilm) && <input type="hidden" name="seconds" value={lenSecs} />}
+      {houseFilm && <input type="hidden" name="cams" value={JSON.stringify(camList)} />}
+    </>
+  ) : null;
+  // THE ROWS OF CHIPS — this camera's own, in the open
+  const optRows = (
+    <OptionRows rows={rows} t={t} prints={prints} tod={tod} setTod={setTod} phoneKind={phoneKind} setPhoneKind={setPhoneKind} orient={orient} setOrient={setOrient}
+      handOn={handOn} setHandOn={setHandOn} tone={tone} setTone={setTone} camShape={camShape} setCamShape={setCamShape} camLook={camLookPick} setCamLook={setCamLookPick}
+      takeLen={takeLen} setTakeLen={setTakeLen} houseLen={houseLen} setHouseLen={setHouseLen} camCount={Math.min(camCount, camsMax)} camsMax={camsMax} setCamCount={setCamCount}
+      camList={camList} camNames={camNames} setCamName={(i, v) => setCamNames((x) => { const y = [...x]; y[i] = camNameTyped(v); return y; })}
+      day={dayShown} setDay={(v) => setCamDay(v || null)} povAt={povAt} setPovAt={setPovAt} scary={scary} setScary={setScary} />
+  );
   // THE WRITER'S FORM: what one press would film — the card, the words, the camera, how many moments
   const writeFields = (
     <>
@@ -822,10 +977,11 @@ export default function FoundFootage() {
       <input type="hidden" name="aspect" value={aspect} />
       {ownSent ? <input type="hidden" name="own" value={ownSent} /> : null}
       {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
-      {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
+      {house && <input type="hidden" name="ir" value={(FOOTAGE_ONE_TAKE ? todIr("house", tod) : ir) ? "1" : "0"} />}
       {held && <input type="hidden" name="hand" value={tone} />}
-      {prints && <><input type="hidden" name="date" value={dayShown} /><input type="hidden" name="time" value={atShown} /></>}
+      {prints && <><input type="hidden" name="date" value={dayShown} />{!FOOTAGE_ONE_TAKE && <input type="hidden" name="time" value={atShown} />}</>}
       {castId ? <input type="hidden" name="cast" value={castId} /> : null}
+      {optFields}
       {doorOn && <input type="hidden" name="room" value={PORCH.key} />}
       {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
       <input type="hidden" name="moments" value={count} />
@@ -847,7 +1003,8 @@ export default function FoundFootage() {
           <FootageStage look={stageLook} face={d.castRoster.find((f) => f.id === castId) || null} roster={d.castRoster} open={castOpen}
             onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName}
             back={{ href: FOOTAGE_BACK, label: t("More horror") }} calm={calmMo} t={t}
-            below={pov ? (
+            opts={{ tod, phone: phoneKind, orient, view: handOn ? "hand" : "screen", tone, shape: camShape, camLook: camLookPick, cams: houseFilm ? camList : undefined, seconds: lenSecs, scary }}
+            below={pov && !FOOTAGE_ONE_TAKE ? (
               <div className="fs-below ff-sets ff-pov">
                 <div role="radiogroup" aria-label={t("Where")}>
                   <div className="ff-chips ff-chips-row">
@@ -979,14 +1136,10 @@ export default function FoundFootage() {
       </section>
 
       {/* THE STEP CARDS — the Movie Maker's: each says what it is set to, a tap opens it under its row */}
-      {lander && (
-        <button type="button" className={`ff-sets-row${setsOpen ? " on" : ""}`} aria-expanded={setsOpen} aria-controls="ff-steps" onClick={() => setSetsOpen((o) => !o)}>
-          <Ico n="sliders" size={17} />
-          <span className="ff-sets-row-t"><b>{t("Settings")}</b><small>{[FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: FOOTAGE_ONE_TAKE_SECONDS }) : film ? t("{n} moments", { n: count }) : t("One take"), aspect, prints ? stampSum : "", house && !doorOn ? (ir ? t("Night vision") : t("Lamp lit")) : "", held ? t("In your hand") : ""].filter(Boolean).join(" · ")}</small></span>
-          <i aria-hidden="true">{setsOpen ? "▴" : "▾"}</i>
-        </button>
+      {lander && FOOTAGE_ONE_TAKE && (
+        <section className="ff-card ff-opts" aria-label={t("Options")}>{optRows}</section>
       )}
-      <div className={`ff-steps${lander && !setsOpen ? " is-folded" : ""}`} id="ff-steps">
+      <div className={`ff-steps${lander ? " is-folded" : ""}`} id="ff-steps">
         {/* 2 · THE CAMERA — its card plays the camera picked. (A NEXT NIGHT is on the series' own camera: the card says so
             and does not open — "the same camera", S10c; the server films it on that camera whatever is posted) */}
         <button type="button" style={{ order: 1 }} className={`ff-step ff-step-cam${open === "camera" ? " on" : ""}${next ? " is-held" : ""}`} aria-expanded={open === "camera"} aria-controls="ff-p-cam" aria-disabled={next ? true : undefined} onClick={() => { if (!next) tap("camera"); }}>
@@ -1053,86 +1206,8 @@ export default function FoundFootage() {
         )}
         {open === "set" && settings && (
           <div className="ff-panel" id="ff-p-set" style={{ order: 5 }}>
-            {pov ? (
-              <div className="ff-sets ff-pov">
-                <div role="radiogroup" aria-label={t("Where")}>
-                  <span className="ff-sets-cap">{t("Where")}</span>
-                  <div className="ff-chips">
-                    {POV_PLACES.map((p) => (
-                      <button type="button" role="radio" aria-checked={povAt === p.key} key={p.key} className={`ff-chip${povAt === p.key ? " on" : ""}`} onClick={() => setPovAt(p.key)}>{t(p.name)}</button>
-                    ))}
-                  </div>
-                </div>
-                <label className="ff-meter">
-                  <span className="ff-sets-cap">{t("How scary")}</span>
-                  <span className="ff-meter-row">
-                    <input type="range" min={POV_SCARY_MIN} max={POV_SCARY_MAX} step={1} value={scary} onChange={(e) => setScary(Number(e.target.value))} style={{ "--v": `${((scary - 1) / (POV_SCARY_MAX - 1)) * 100}%` } as CSSProperties} aria-valuetext={t(POV_SCARY_NAMES[scary - 1])} />
-                    <b className="ff-meter-val" data-v={scary}>{scary}</b>
-                  </span>
-                  <span className="ff-meter-name">{t(POV_SCARY_NAMES[scary - 1])}</span>
-                  <span className="ff-meter-ends" aria-hidden="true"><span>{t(POV_SCARY_NAMES[0])}</span><span>{t(POV_SCARY_NAMES[POV_SCARY_MAX - 1])}</span></span>
-                </label>
-                <p className="ff-house-note"><Ico n="eye" size={13} /> {t("Seen through your own eyes. Whatever is wrong is a person — never a monster.")}</p>
-              </div>
-            ) : house ? (
-              <div className="ff-sets">
-                <Switch on={ir} onChange={setIr} label={t("Night vision")} sub={ir ? t("The camera's infrared: grey, grainy, eyes that catch the light.") : t("Off: one small lamp is lit, in colour.")} />
-                {roomPick ? (
-                  <div className="ff-rooms" role="radiogroup" aria-label={t("Room")}>
-                    <span className="ff-sets-cap">{t("Room")}</span>
-                    <div className="ff-chips">
-                      {HOUSE_ROOMS.map((r) => (
-                        <button type="button" role="radio" aria-checked={roomKey === r.key} key={r.key} className={`ff-chip${roomKey === r.key ? " on" : ""}${d.kept.includes(r.key) ? " kept" : ""}`} onClick={() => setRoom(r.key)}>
-                          {t(r.name)}{d.kept.includes(r.key) && <em>{camOfRoom(r.key)}</em>}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-                <p className="ff-house-note">
-                  <Ico n="eye" size={13} /> {doorOn
-                    ? t("Every moment is on your front porch, as its doorbell sees it — drawn once and kept.")
-                    : film
-                    ? t("Every moment is in a room of your house — the writer picks it and you can change it on the reel. A room is drawn once and kept.")
-                    : d.kept.includes(roomKey)
-                    ? t("Your house's {room}, as its camera saw it before — {cam}.", { room: t(HOUSE_ROOMS.find((r) => r.key === roomKey)?.name || ""), cam: camOfRoom(roomKey) })
-                    : t("Your house gets a {room} — drawn once and kept, so every take there is the same room ({cam}).", { room: t(HOUSE_ROOMS.find((r) => r.key === roomKey)?.name || ""), cam: camOfRoom(roomKey) })}
-                </p>
-              </div>
-            ) : phone ? (
-              <div className="ff-sets">
-                <Switch on={handOn} onChange={setHandOn} label={t("See the hand holding it")} sub={handOn ? t("Your phone in your hand, the place soft behind it.") : t("Off: the phone's screen fills the picture.")} />
-                {handOn && (
-                  <div className="ff-tones" role="radiogroup" aria-label={t("Skin tone")}>
-                    <span className="ff-sets-cap">{t("Skin tone")}</span>
-                    <div className="ff-tone-row">
-                      {HAND_TONES.map((k) => (
-                        <button type="button" role="radio" aria-checked={tone === k} aria-label={t(TONE_NAMES[k])} title={t(TONE_NAMES[k])} key={k} className={`ff-tone${tone === k ? " on" : ""}`} onClick={() => setTone(k)}>
-                          <i style={{ background: HAND_SWATCH[k] }} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : shapeChoosable(pick.camera) ? (
-              <div className="ff-shape">
-                <span className="ff-sets-cap">{t("Shape")}</span>
-                <div className="ff-seg" role="radiogroup" aria-label={t("Shape")}>
-                  <button type="button" role="radio" aria-checked={aspect === "9:16"} className={aspect === "9:16" ? "on" : ""} onClick={() => setWide("9:16")}><i className="ff-shape-ico tall" aria-hidden="true" />{t("Tall")}<small>9:16</small></button>
-                  <button type="button" role="radio" aria-checked={aspect === "16:9"} className={aspect === "16:9" ? "on" : ""} onClick={() => setWide("16:9")}><i className="ff-shape-ico wide" aria-hidden="true" />{t("Wide")}<small>16:9</small></button>
-                </div>
-              </div>
-            ) : null}
-            {prints && (
-              <div className="ff-when" role="group" aria-label={t("Date & time on the camera")}>
-                <span className="ff-sets-cap">{t("Date & time on the camera")}</span>
-                <div className="ff-when-row">
-                  <label className="ff-when-in"><span>{t("Date")}</span><input type="date" value={dayShown} min="1980-01-01" max="2099-12-31" onChange={(e) => setCamDay(e.target.value || null)} /></label>
-                  <label className="ff-when-in"><span>{t("Time")}</span><input type="time" value={atShown} onChange={(e) => setCamAt(e.target.value || null)} /></label>
-                </div>
-              </div>
-            )}
+            {/* (the same rows as a stage's — this camera's own: footage-options.ts → optionRows) */}
+            {optRows}
           </div>
         )}
       </div>
@@ -1141,13 +1216,13 @@ export default function FoundFootage() {
           own viewfinder with its card above it; every word the member's to change. While the writer writes it, the
           tape is tracking. */}
       {film && writing && (
-        <section className="ff-reel is-writing" aria-busy="true" aria-label={t("Writing the footage…")}>
+        <section className={`ff-reel is-writing${FOOTAGE_ONE_TAKE ? " is-one" : ""}`} aria-busy="true" aria-label={t("Writing the footage…")}>
           <div className="ff-tape">
             <span className="ff-tape-stamp">{t("Recovered footage")}</span>
             <b className="ff-tape-name">{t("Writing the footage…")}</b>
             {/* (what the cut asked for — its own length: a fixed "half a minute" was printed over eight moments, 2:10
                 of film — review, 2026-11-25) */}
-            <span className="ff-tape-sum">{FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: FOOTAGE_ONE_TAKE_SECONDS }) : <>{t("{n} moments", { n: count })} · ≈ {clockOf(footageSeconds({ moments: asked }))}</>} · {t("ready in ~{lo}–{hi} min", { lo: askedEta[0], hi: askedEta[1] })}</span>
+            <span className="ff-tape-sum">{FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: lenSecs }) : <>{t("{n} moments", { n: count })} · ≈ {clockOf(footageSeconds({ moments: asked }))}</>} · {t("ready in ~{lo}–{hi} min", { lo: askedEta[0], hi: askedEta[1] })}</span>
           </div>
           <ol className="ff-strip">
             {Array.from({ length: count }, (_, i) => (
@@ -1160,7 +1235,7 @@ export default function FoundFootage() {
         </section>
       )}
       {film && !writing && shown && (
-        <section className={`ff-reel${otherCam ? " is-other" : ""}`} ref={reelRef} aria-labelledby="ff-reel-h">
+        <section className={`ff-reel${otherCam ? " is-other" : ""}${FOOTAGE_ONE_TAKE ? " is-one" : ""}`} ref={reelRef} aria-labelledby="ff-reel-h">
           <h2 className="ff-sr" id="ff-reel-h">{t("The footage")}</h2>
           {/* the tape's own label: what it is called, and what it comes to */}
           <div className="ff-tape">
@@ -1169,7 +1244,7 @@ export default function FoundFootage() {
               onChange={(e) => { const v = e.target.value.replace(/[\r\n]+/g, " "); setReel((x) => (x ? { ...x, title: v } : x)); }}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
             <span className="ff-tape-sum">
-              {FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: FOOTAGE_ONE_TAKE_SECONDS }) : <>{t("{n} moments", { n: shown.moments.length })} · ≈ {clockOf(footageSeconds(shown))}</>} · {t("ready in ~{lo}–{hi} min", { lo, hi })}
+              {FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: lenSecs }) : <>{t("{n} moments", { n: shown.moments.length })} · ≈ {clockOf(footageSeconds(shown))}</>} · {t("ready in ~{lo}–{hi} min", { lo, hi })}
             </span>
           </div>
           {/* THE PLACE AND THE THING, said once: drawn from these words in every moment */}
@@ -1242,7 +1317,12 @@ export default function FoundFootage() {
       )}
 
       {/* THE BUTTON — one take: today's, exactly. A film: write it (free), then roll the reel as it stands */}
-      <section className="ff-card ff-go-card">
+      {lander && FOOTAGE_ONE_TAKE && !goSeen && (
+        <button type="button" className="ff-recbar" onClick={() => { const el = goCard.current; if (!el) return; el.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }); el.querySelector<HTMLButtonElement>("button[type=submit]")?.focus({ preventScroll: true }); }}>
+          <i aria-hidden="true" />REC<small>{t("{s} s", { s: lenSecs })}{d.priced && tokNow > 0 ? ` · ${t("{n} tokens", { n: tokNow })}` : ""}</small>
+        </button>
+      )}
+      <section className="ff-card ff-go-card" ref={goCard}>
         {lander && <h2 className="ff-lbl ff-go-lbl"><span className="ff-n">3</span> {t("Roll it")}</h2>}
         {!film ? (
           <fetcher.Form method="post" onSubmit={() => setSentSig(sig)}>
@@ -1253,10 +1333,11 @@ export default function FoundFootage() {
             {/* the words in the box, always — the server decides whether they are still the card's (footageJob) */}
             {ownSent ? <input type="hidden" name="own" value={ownSent} /> : null}
             {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
-            {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
+            {house && <input type="hidden" name="ir" value={(FOOTAGE_ONE_TAKE ? todIr("house", tod) : ir) ? "1" : "0"} />}
             {held && <input type="hidden" name="hand" value={tone} />}
-            {prints && <><input type="hidden" name="date" value={dayShown} /><input type="hidden" name="time" value={atShown} /></>}
+            {prints && <><input type="hidden" name="date" value={dayShown} />{!FOOTAGE_ONE_TAKE && <input type="hidden" name="time" value={atShown} />}</>}
             {castId ? <input type="hidden" name="cast" value={castId} /> : null}
+      {optFields}
             {house && <input type="hidden" name="room" value={roomKey} />}
             <button type="submit" className={`ff-go${rolling ? " is-rolling" : ""}`} disabled={!canGo}>
               {busy ? <>… {t("Starting your take")}</>
@@ -1281,17 +1362,18 @@ export default function FoundFootage() {
             <input type="hidden" name="aspect" value={aspect} />
             {ownSent ? <input type="hidden" name="own" value={ownSent} /> : null}
             {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
-            {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
+            {house && <input type="hidden" name="ir" value={(FOOTAGE_ONE_TAKE ? todIr("house", tod) : ir) ? "1" : "0"} />}
             {held && <input type="hidden" name="hand" value={tone} />}
-            {prints && <><input type="hidden" name="date" value={dayShown} /><input type="hidden" name="time" value={atShown} /></>}
+            {prints && <><input type="hidden" name="date" value={dayShown} />{!FOOTAGE_ONE_TAKE && <input type="hidden" name="time" value={atShown} />}</>}
             {castId ? <input type="hidden" name="cast" value={castId} /> : null}
+      {optFields}
             <input type="hidden" name="outline" value={posted} />
             {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
             {next ? <input type="hidden" name="next" value={next.from} /> : null}
             <button type="submit" className={`ff-go${rolling ? " is-rolling" : ""}`} disabled={!canRoll}>
               {busy ? <>… {t("Starting your take")}</>
                 : rolling ? <><i className="ff-go-dot" aria-hidden="true" /> {t("REC — rolling. It lands in your Archive.")}</>
-                : <><i className="ff-go-dot" aria-hidden="true" /> {FOOTAGE_ONE_TAKE ? <>{t("Roll it · {s} seconds", { s: FOOTAGE_ONE_TAKE_SECONDS })}{d.takeTokens > 0 && <span className="ff-go-tok">{d.priced ? t("{n} tokens", { n: d.takeTokens }) : t("{n} tokens · free for you", { n: d.takeTokens })}</span>}</> : t("Roll the footage · {n} moments", { n: shown.moments.length })}</>}
+                : <><i className="ff-go-dot" aria-hidden="true" /> {FOOTAGE_ONE_TAKE ? <>{t("Roll it · {s} seconds", { s: lenSecs })}{tokNow > 0 && <span className="ff-go-tok">{d.priced ? t("{n} tokens", { n: tokNow }) : t("{n} tokens · free for you", { n: tokNow })}</span>}</> : t("Roll the footage · {n} moments", { n: shown.moments.length })}</>}
             </button>
           </fetcher.Form>
         )}
@@ -1382,6 +1464,35 @@ function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, t }:
  *  button is the camera's own record button; nothing shimmers. */
 const FF_LANDER_CSS = `
 .ff-wrap.is-lander{display:flex;flex-direction:column}
+.is-lander>.ff-opts{order:2}
+.ff-opts{padding:12px 12px 6px}
+.ff-opts-rows{display:flex;flex-direction:column;gap:10px}
+.ff-opt{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ff-opt-cap{font:800 11.5px/1 Poppins,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2,#4A554E);margin:0 2px}
+.ff-opt-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+.ff-opt-chips::-webkit-scrollbar{display:none}
+.ff-opt-chip{flex:1 0 auto;justify-content:center;min-height:44px;padding:0 12px;font-size:13px}
+.ff-opt-chip.on{background:var(--ink,#14201A);border-color:var(--ink,#14201A);color:#fff}
+.ff-opt-chip:disabled{opacity:.38;cursor:not-allowed}
+.ff-opt-pair{display:flex;flex-direction:column;gap:8px}
+.ff-tod-ico{width:14px;height:14px;border-radius:50%;flex:none}
+.ff-tod-ico.is-day{background:#F5B83D;box-shadow:0 0 0 3px rgba(245,184,61,.25)}
+.ff-tod-ico.is-evening{background:linear-gradient(180deg,#5B6BB8 0 45%,#F08A4B 55%)}
+.ff-tod-ico.is-night{background:#1E2747;box-shadow:inset -4px -3px 0 0 #C9D2F5}
+.ff-shape-ico.square{width:14px;height:14px}
+.ff-cam-names{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px}
+.ff-cam-name{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px 0 10px;border:1.5px solid var(--line,#E4DFCF);border-radius:12px;background:#fff}
+.ff-cam-name span{flex:none;font:800 10.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink2,#4A554E)}
+.ff-cam-name input{flex:1;min-width:0;height:40px;border:0;background:transparent;font:700 14px/1 Poppins,sans-serif;color:var(--ink,#14201A)}
+.ff-cam-name input:focus{outline:none}.ff-cam-name:focus-within{border-color:var(--green,#0C7A46)}
+.ff-opt-date input{min-height:44px;border:1.5px solid var(--line,#E4DFCF);border-radius:12px;padding:0 12px;font:700 14px/1 Poppins,sans-serif;background:#fff;color:var(--ink,#14201A)}
+.ff-reel.is-one .ff-strip{padding:4px 10px;background:#151715}
+.ff-reel.is-one .ff-strip::before,.ff-reel.is-one .ff-strip::after{display:none}
+.ff-reel.is-one .ff-vf.is-tall{aspect-ratio:4/5;width:100%;padding:14% 5% 16%}
+.ff-recbar{position:fixed;left:16px;right:16px;bottom:calc(98px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;border:0;border-radius:99px;background:#141816;color:#fff;font:800 14px/1 Poppins,sans-serif;box-shadow:0 12px 26px -10px rgba(0,0,0,.6);cursor:pointer}
+.ff-recbar i{width:12px;height:12px;border-radius:50%;background:#E8231A;box-shadow:0 0 0 3px rgba(232,35,26,.3)}
+.ff-recbar small{font:600 12px/1 Inter,system-ui,sans-serif;opacity:.7}
+@media(min-width:900px){.ff-recbar{display:none}}
 .is-lander>.fs,.is-lander>.ff-who{order:0}.is-lander>.ff-night{order:1}.is-lander>.ff-what{order:2}.is-lander>.ff-reel{order:3}.is-lander>.ff-go-card{order:4}.is-lander>.ff-sets-row{order:5}.is-lander>.ff-steps{order:6}
 .ff-steps.is-folded{display:none}
 .is-lander>.ff-who{margin:-4px 0 12px}

@@ -188,7 +188,7 @@ test("a phone: the screen of a real one, recording — bands, pills, bare zoom n
   const d = dressFilter({ look: "phone", w, h, font: FONT, fontThin: "C:/fonts/Thin.ttf", fontMono: "C:/fonts/Mono.ttf" });
   // THE CHROME: every shape that does not move, drawn once on a clear frame, written to [c]
   assert.ok(d.chrome && d.chrome.startsWith(`color=c=black@0:s=${w}x${h}:r=1:d=1,format=rgba[c0]`) && d.chrome.endsWith("null[c]"));
-  assert.equal(count(d.chrome!, "overlay=x="), 13, "two pills, bolt, grid, time pill, zoom dot, ring, square, mode pill, its chosen half, flip button, flip mark, the green light");
+  assert.equal(count(d.chrome!, "overlay=x="), 14, "the island, two pills, bolt, grid, time pill, zoom dot, ring, square, mode pill, its chosen half, flip button, flip mark, the green light");
   assert.ok(!d.chrome!.includes("drawtext"), "words are drawn in the main pass, on the picture");
   assert.ok(!d.chrome!.includes(":r=30,"), "one still frame, not a stream");
   // THE PICTURE sits between a band above and a taller band below
@@ -254,6 +254,8 @@ test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in 
   // the hand LIT BY THE FOOTAGE every frame: the place shrunk to 9 x 16, spread again, multiplied onto the hand
   assert.ok(d.filter.includes(`[lsrc]scale=9:16:flags=area,scale=1124:1996:flags=bilinear,lutrgb=r='clip(${HELD_LIGHT.floor}+val*${HELD_LIGHT.gain},0,255)'`));
   assert.ok(d.filter.includes("[lit][hrgb]blend=all_mode=multiply[hl]") && d.filter.includes("[hl][hal]alphamerge[hand]"));
+  // (the hand's cut edge feathered — 2026-12-13 realism pass)
+  assert.ok(d.filter.includes("[ha]alphaextract,gblur=sigma="));
   // the still softened ONCE (before it meets a moving input), and no per-pixel expression on video frames
   assert.ok(d.filter.includes("[2:v]scale=1124:1996,format=gbrap,gblur=sigma=0.5,format=gbrap,split[hc][ha]"));
   const heldPart = d.filter.slice(d.filter.indexOf("[wide]scale"));
@@ -264,15 +266,15 @@ test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in 
   // one layer (a little larger than the frame, so its roll never shows the arm's cut end), rolled, drifting on three
   // frequencies an axis, grain over all of it
   assert.equal(HELD_ZOOM, 1.04);
-  assert.ok(d.filter.includes(`[scr][hand]overlay=x=-22:y=-38:format=auto,rotate=a='${HELD_ROLL.toFixed(5)}*(0.7*sin(2*PI*t/4.3+0.4)+0.3*sin(2*PI*t/1.9+1.3))':c=none:ow=iw:oh=ih[lay]`));
+  assert.ok(d.filter.includes(`[scr][hand]overlay=x=-22:y=-38:format=auto,rotate=a='${HELD_ROLL.toFixed(5)}*(0.7*sin(2*PI*t/4.3+0.4)+0.3*sin(2*PI*t/1.9+1.3))':c=none:ow=iw:oh=ih,tmix=frames=2:weights='1 1'[lay]`), "and the faint smear of a hand that never stops");
   assert.ok(HELD_ROLL > 0 && HELD_ROLL < (1.2 * Math.PI) / 180, "a degree of roll at most");
   assert.ok(d.filter.endsWith(`[bg][lay]overlay=x='8+8*(0.62*sin(2*PI*t/3.1)+0.28*sin(2*PI*t/1.37+0.7)+0.1*sin(2*PI*t/0.53+2.1))':y='7+7*(0.6*sin(2*PI*t/2.3+1)+0.3*sin(2*PI*t/1.13+2.4)+0.1*sin(2*PI*t/0.61+0.3))':format=auto,noise=alls=${HELD_GRAIN}:allf=t,format=yuv420p[v]`));
   // (the drift never goes back past the left or top edge: both offsets are a + a·(weights summing to 1) ≥ 0)
-  // the screen itself is the same one: thirteen marks, ten words
-  assert.equal(count(d.chrome!, "overlay=x="), 13);
+  // the screen itself is the same one: fourteen marks, ten words
+  assert.equal(count(d.chrome!, "overlay=x="), 14);
   assert.equal(count(d.filter, "drawtext="), 10);
-  // no hand, or not a tall frame: as before
-  for (const plain of [dressFilter({ look: "phone", w, h, font: FONT }), dressFilter({ look: "phone", w: 1280, h: 720, font: FONT, held: HAND })]) {
+  // no hand: as before (a WIDE frame held is the phone turned sideways in the other hand — footage-options.test.ts)
+  for (const plain of [dressFilter({ look: "phone", w, h, font: FONT })]) {
     assert.ok(plain.filter.includes("[0:v]split=2[pic][shot]") && !plain.filter.includes("[2:v]") && plain.extra === undefined);
   }
   // only the phone is held

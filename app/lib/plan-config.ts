@@ -570,10 +570,12 @@ export const TOKEN_VALUE_ANNUAL = 0.036;
 export const PROFIT_SHARE = 0.3;
 export const FOOTAGE_COGS = { perSecond: 0.14 * (4 / 3), fixed: 2 * 0.15 * (4 / 3) + 0.09 } as const;
 /** What a found-footage take of these seconds costs us, in dollars. */
-export const footageCogs = (seconds: number): number => FOOTAGE_COGS.perSecond * Math.max(0, Number(seconds) || 0) + FOOTAGE_COGS.fixed;
+//  A HOUSE FILM OF SEVERAL PARTS (2026-12-13 — footage-options.ts → houseParts) draws its pair of pictures for every
+//  part: fixed × parts. A minute on four cameras: 0.1867 × 60 + 4 × 0.49 = $13.16 → 525 tokens.
+export const footageCogs = (seconds: number, parts = 1): number => FOOTAGE_COGS.perSecond * Math.max(0, Number(seconds) || 0) + FOOTAGE_COGS.fixed * Math.max(1, Math.round(Number(parts) || 1));
 /** Its price in tokens: COGS ÷ (1 − PROFIT_SHARE) ÷ the annual token, rounded UP to a five. */
-export function footageTakeTokens(seconds: number): number {
+export function footageTakeTokens(seconds: number, parts = 1): number {
   const s = Number(seconds) || 0;
   if (!(s > 0)) return 0;
-  return Math.ceil(footageCogs(s) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
+  return Math.ceil(footageCogs(s, parts) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
 }

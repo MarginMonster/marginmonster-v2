@@ -30,3 +30,30 @@ export const POV_BACKDROP: Readonly<Record<string, string>> = {
 export const stageBackdrop = (look: StageLook, povAt?: string): string =>
   look === "pov" ? POV_BACKDROP[povAt || ""] || POV_BACKDROP.house : STAGE_BACKDROP[look];
 
+
+/* ---- THE OPTIONS, LIVE ON THE STAGE (2026-12-13 — footage-options.ts) ---- */
+/** What the stage shows of the options picked (components/film/FootageStage.tsx). */
+export type StageOpts = {
+  tod?: "day" | "evening" | "night";
+  phone?: "apple" | "android";
+  orient?: "upright" | "horizontal";
+  view?: "screen" | "hand";
+  tone?: string;
+  shape?: "wide" | "square";
+  camLook?: "tape" | "digital";
+  cams?: ReadonlyArray<{ room: string; name: string }>;
+  seconds?: number;
+  scary?: number;
+};
+/** A fixed camera's place BY DAY and AT DUSK: the same porch and the same upstairs hall in colour — drawn from the
+ *  night-vision frames themselves (the grey picture graded would be a fake day). Night: the night-vision frame. */
+export const STAGE_TOD_PLATE: Readonly<Partial<Record<StageLook, Readonly<Record<"day" | "evening", string>>>>> = {
+  house: { day: "/landing/ff-stage-house-day.jpg", evening: "/landing/ff-stage-house-evening.jpg" },
+  doorbell: { day: "/landing/ff-stage-doorbell-day.jpg", evening: "/landing/ff-stage-doorbell-evening.jpg" },
+};
+export const stagePlate = (look: StageLook, tod: string | undefined, povAt?: string): string =>
+  (tod === "day" || tod === "evening" ? STAGE_TOD_PLATE[look]?.[tod] : undefined) || stageBackdrop(look, povAt);
+/** The hand holding the phone, small enough for the stage (public/overlays/phone-hand-<tone>.png, made smaller). */
+export const HAND_TONE_PLATE: Readonly<Record<string, string>> = {
+  light: "/landing/ff-hand-light.webp", tan: "/landing/ff-hand-tan.webp", brown: "/landing/ff-hand-brown.webp", deep: "/landing/ff-hand-deep.webp",
+};

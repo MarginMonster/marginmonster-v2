@@ -42,8 +42,9 @@ test("every camera carries: hand-held moments are drawn FROM the last frame and 
   // a house camera carries in the same room (another room is another of its cameras), seen or not
   assert.match(srv, /if \(d\?\.cam === "house" && made\.room !== d\.scare\.room\) return "";/);
   assert.doesNotMatch(srv, /!before\.seen/);
-  // the clock: straight, except a house time-lapse
-  assert.match(srv, /const clocks = camera === "house" && opts\.lapse === true && !oneShot \? picked : straightClocks\(picked, film\.moments\.map\(\(m\) => m\.seconds\)\);/);
+  // the clock: straight, except a house time-lapse — the WRITER's, when the idea asked for hours to pass (footage-options.test.ts)
+  assert.match(srv, /const lapseOn = camera === "house" && \(opts\.lapse === true \|\| film\.lapse === true\);/);
+  assert.match(srv, /const clocks = lapseOn \? picked : straightClocks\(picked, film\.moments\.map\(\(m\) => m\.seconds\)\);/);
   assert.match(src("../app/routes/web.found-footage.tsx"), /return house && lapseOn \? c : straightClocks\(c, runSecs\.split\(","\)\.map\(Number\)\);/);
 });
 
