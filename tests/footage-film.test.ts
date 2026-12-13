@@ -75,7 +75,7 @@ test("the place and the thing are cut as PROSE — at a sentence, else a whole w
   const o = cleanFootageOutline({ v: 1, camera: "camcorder", aspect: "16:9", kind: "scare", title: "TEST", place, thing: "a thin pale figure, " + "taller than a man, ".repeat(20), moments: [{ when: "NIGHT 1", line: "a light between the trees", seconds: 7 }] })!;
   assert.ok(o.place.endsWith("old carvings.") && !/[,;:]$/.test(o.thing), `${o.place} | ${o.thing}`);
 });
-import { DRAMA_BOUNDS, DRAMA_CAUGHT, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_PROMPT_MAX, TAKE_REF, TAKE_WRONG, footageEta, footageJob, takeIdea, takeLines, takePrompt } from "../app/lib/take.ts";
+import { DRAMA_BOUNDS, DRAMA_CAUGHT, FILMER_UNSEEN, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_PROMPT_MAX, TAKE_REF, TAKE_WRONG, footageEta, footageJob, takeIdea, takeLines, takePrompt } from "../app/lib/take.ts";
 import { HOUSE_ROOMS, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseScare, houseScarePrompt, houseScenePrompt } from "../app/lib/house-cam.ts";
 import { clockText } from "../app/lib/camera-dress.ts";
 
@@ -551,9 +551,9 @@ test("A HOUSE CAMERA'S MOMENTS: something comes in — the walk-in, at the momen
   // IT COMES IN: the walk-in that was rolled, at fifteen seconds word for word — and at twelve with its own times
   const bp = houseScarePrompt(bed.scare, "<<<image_1>>>");
   assert.ok(bp.includes("THEN the tall TEST woman in a grey raincoat, her wet hair hanging over her face — the one in <<<image_1>>> — comes in through the half-open door on the right from the darkness and walks slowly and stiffly across the room"));
-  assert.ok(bp.includes("BY THE SIXTH SECOND she stands at the foot of the bed") && bp.includes("perfectly still for five whole seconds.") && bp.includes("LAST FOUR SECONDS: very slowly, she turns her head up toward the camera"));
+  assert.ok(bp.includes("BY THE SIXTH SECOND she, exactly as she looks in") && bp.includes("perfectly still for five whole seconds.") && bp.includes("LAST FOUR SECONDS: very slowly, she turns her head up toward the camera"));
   const hp = houseScarePrompt(hall.scare, "<<<image_1>>>");
-  assert.ok(hp.includes("BY THE FIFTH SECOND she stands in the middle of the runner rug") && hp.includes("perfectly still for three whole seconds.") && hp.includes("in the corner of a hallway"));
+  assert.ok(hp.includes("BY THE FIFTH SECOND she, exactly as she looks in") && hp.includes("perfectly still for three whole seconds.") && hp.includes("in the corner of a hallway"));
   for (const p of [tp, bp, hp]) assert.ok(p.includes("NOBODY SPEAKS in this shot") && !/["“”]/.test(p) && !/\{(ref|thing)\}/.test(p) && p.length <= 2400);
   // THE TIME-LAPSE can play only where there is the stillness it plays over: a fifteen-second scare
   assert.deepEqual([trace.lapse, bed.lapse, hall.lapse], [false, true, false]);
@@ -587,7 +587,7 @@ test("THE PLACE AND THE THING, WORD FOR WORD, IN EVERY PICTURE — the first fro
   const still = "The camera looks down the hallway from the bedroom door: at the far end, by the coat rack, she stands with her back to the camera.";
   // THE FILM'S FIRST PICTURE: from words — the creature recipe only where the thing is IN it
   const first = footageScenePrompt(o, { still, seen: true, who: "she" });
-  assert.equal(first, `Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${TAKE_CAUGHT} THE PLACE: ${PLACE} WHAT THE CAMERA SEES: ${still} WHO OR WHAT IT IS: ${THING} ${FACES_SEEN} ${TAKE_WRONG} ${TAKE_HIDDEN} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`);
+  assert.equal(first, `Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${TAKE_CAUGHT} THE PLACE: ${PLACE} WHAT THE CAMERA SEES: ${still} WHO OR WHAT IT IS: ${THING} ${FACES_SEEN} ${TAKE_WRONG} ${TAKE_HIDDEN} ${FILMER_UNSEEN} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`);
   const unseen = footageScenePrompt(o, { still, seen: false });
   assert.ok(unseen.includes(`THE PLACE: ${PLACE}`) && !unseen.includes(THING) && !unseen.includes(TAKE_WRONG) && !unseen.includes(TAKE_HIDDEN));
   assert.ok(unseen.includes("NOTHING frightening is in the picture itself: no figure, no face in the dark. No blood, no gore, no wounds.") && unseen.startsWith(`Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${TAKE_CAUGHT} `));
@@ -611,7 +611,7 @@ test("THE PLACE AND THE THING, WORD FOR WORD, IN EVERY PICTURE — the first fro
   assert.ok(!footageScenePrompt({ ...o, place: "" }, { still, seen: true }).includes("THE PLACE"));
   // NOT A HORROR: caught in whatever light there was, and nothing of the creature's — a body camera's in its own look, inside the drama's bounds
   const plain = footageScenePrompt({ ...o, kind: "plain" }, { still, seen: true });
-  assert.ok(plain.startsWith(`Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${PLAIN_CAUGHT} `) && plain.includes(`${PLAIN_BOUNDS} Nothing written anywhere in the picture.`) && !plain.includes(TAKE_WRONG) && !plain.includes(TAKE_CAUGHT));
+  assert.ok(plain.startsWith(`Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. ${PLAIN_CAUGHT} `) && plain.includes(`${PLAIN_BOUNDS} ${FILMER_UNSEEN} Nothing written anywhere in the picture.`) && !plain.includes(TAKE_WRONG) && !plain.includes(TAKE_CAUGHT));
   const worn = footageScenePrompt({ ...o, kind: "plain", camera: "bodycam", aspect: "16:9" }, { still, seen: true });
   assert.ok(worn.startsWith(`Wide 16:9 picture. ${DRAMA_CAUGHT} `) && worn.includes(DRAMA_BOUNDS));
   // THE WAY IN: one take's own, from the moment's own scene — a body camera's plain one inside the bounds
@@ -1061,7 +1061,7 @@ test("THE JOIN IN PARTS, as joinFootage runs it: more than six pieces → parts,
 
 /* ---- THE MAKING, as its source says it (it rolls on paid models: nothing here can be run in a test) ---- */
 
-test("THE MAKING: three rolls at once and their encodes in turn; one more roll a moment, three a film; a house camera one moment after another", () => {
+test("THE MAKING: three rolls at once and their encodes in turn; one more roll a moment, three a film; a house camera's pictures one moment after another, its rolls side by side", () => {
   const srv = read("app", "lib", "footage-film.server.ts");
   assert.deepEqual([FOOTAGE_ROLLS_AT_ONCE, FOOTAGE_REROLLS], [3, 3]);
   // every handheld moment is made by ONE take's own maker — three at a time, the cut cut off and the dressing in turn
@@ -1087,17 +1087,19 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.ok(srv.includes("const picked = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time || (tod && FOOTAGE_ONE_TAKE && !night ? todTime(tod) : undefined));"));
   // A MOMENT THAT WILL NOT ROLL IS LEFT OUT, and the film goes on with what it has
   assert.equal(count(srv, "} catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }"), 2);
-  // A HOUSE CAMERA: one moment after another — the house kept from each to the next, the thing's first picture handed on
+  // A HOUSE CAMERA: its pictures one moment after another — the house kept from each to the next, the thing's first
+  // picture handed on — then its rolls side by side, a moment that goes on from the one before waiting for it (2026-12-13)
   const house = srv.slice(srv.indexOf('if (camera === "house") {\n      // 3+4)'), srv.indexOf("} else {\n      // 3) THE PICTURES"));
-  assert.ok(house.includes("for (const i of live()) {") && !house.includes("inTurns("), "never two at once");
-  assert.ok(house.includes("const m = await makeHouseTake({") && house.includes("lapse: lapseOn && d.lapse, ir: opts.ir, clock: clocks[i], best: true,") && house.includes("...(d.seen && thingPic ? { thingPic } : {}),"));
-  assert.ok(house.includes("house = m.house;") && house.includes("if (d.seen && !thingPic) { thingPic = m.scene; await ckpt({ ckFt: thingPic }); }") && house.includes("await ckpt({ ckFh: JSON.stringify(house) });"));
+  assert.ok(house.includes("for (const chain of chains) {") && house.includes("const p = await houseTakePictures({ ...optsOf(i, carry), house }, (patch) => save(i, patch));"), "the pictures in order");
+  assert.ok(house.includes("await inTurns(chains, FOOTAGE_ROLLS_AT_ONCE, async (chain) => { for (const i of chain) await rollHouse(i); });"), "the rolls side by side");
+  assert.ok(house.includes("const m = await makeHouseTake(optsOf(i, carry), (patch) => save(i, patch));") && house.includes("lapse: lapseOn && d.lapse, ir: opts.ir, clock: clocks[i], best: true,") && house.includes("...(d.seen && thingPic ? { thingPic } : {}),"));
+  assert.ok(house.includes("house = p.house;") && house.includes("if (d.seen && !thingPic) { thingPic = p.scene; await ckpt({ ckFt: thingPic }); }") && house.includes("await ckpt({ ckFh: JSON.stringify(house) });"));
   assert.ok(house.includes("house = keptHouseOf(resume(\"ckFh\")) || (await keptHouseFor(opts.shopId));"));
   // THE PICTURES of a held camera: on the strongest picture model at 2K — the place, then the thing's payoff, then the rest
   const pics = srv.slice(srv.indexOf("// 3) THE PICTURES"), srv.indexOf("// 4) THE TAKES"));
   // (…the scene's words dressed where they put somebody in water, and its picture drawn CLOTHED — take.server.ts →
   //  drawClothed, 2026-11-25: tests/clothed.test.ts)
-  assert.ok(pics.includes("const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose, ...(entrance ? { entrance } : {}) }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod, ir: opts.ir }), ...(tod ? { tod } : {}) });"));
+  assert.ok(pics.includes("const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose, ...(entrance ? { entrance } : {}) }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod, ir: opts.ir }), ...(tod ? { tod } : {}), ...(filmerShown(opts.idea) ? { filmerSeen: true } : {}) });"));
   assert.equal(count(pics, 'aspect_ratio: aspect, output_format: "jpg" }, true'), 4, "the scene, the way in (carried or not) and a one take's last frame, all at their best");
   assert.ok(pics.includes('[as?.key || "ckStill"]: await drawClothed({ prompt,') && pics.includes("opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take),"));
   // (the place first — from words; on a next night FROM the carried place, S10c: tests/footage-next-night.test.ts)
@@ -1139,7 +1141,7 @@ test("NEVER PAID FOR TWICE: the outline and the direction are kept as ckFo, ever
   // A PICTURE IT HAS IS NOT DRAWN AGAIN; A MOMENT IT HAS IS NOT MADE AGAIN
   assert.ok(srv.includes("plan.rest.filter((i) => !text(records[i].ckStill))") && srv.includes("live().filter((i) => !text(records[i].ckOpens))"));
   assert.ok(srv.includes("const finished = (i: number): MadeMoment | null => { const d = records[i].done; return d && d.out && fs.existsSync(path.join(dir, d.out)) ? d : null; };"));
-  assert.ok(srv.includes("if (finished(i)) continue;") && srv.includes("live().filter((i) => !finished(i))"));
+  assert.ok(srv.includes("houseChains(live().filter((i) => !finished(i)),") && srv.includes("live().filter((i) => !finished(i))"));
   // a moment left out stays left out (and says why on the piece); the join, once made, is not made again; nor the piece
   assert.ok(srv.includes("return save(i, { left: why.slice(0, 160) });") && srv.includes("const live = (): number[] => direction.map((d, i) => (d && !records[i].left ? i : -1)).filter((i) => i >= 0);"));
   assert.ok(srv.includes('const kept = text(resume("ckFj")), joined = kept ? readJson(kept) : null;') && srv.includes("await ckpt({ ckFj: JSON.stringify(j) });"));
@@ -1221,7 +1223,7 @@ test("THE JOIN AND THE PIECE: measured or the job fails; levelled where somebody
   // the takes' own rate control, capped (grain is incompressible)
   assert.ok(srv.includes('"-crf", "20", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M"'));
   // THE LEVEL every film plays at — where somebody speaks; a house camera's film is the room alone
-  assert.ok(srv.includes('if (camera !== "house") { try { if (made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ } }'));
+  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ }'));
   // THE PIECE: still a take — the Archive's footage family, its cover and its labels (archive-cover.ts, web.archive.tsx)
   assert.ok(srv.includes('type: "VIDEO_AD",') && srv.includes("title: `Found Footage — ${String(film.title || \"a film\").slice(0, 60)}`,"));
   assert.ok(srv.includes('bodyJson: JSON.stringify({ style: "TAKE", videoUrl: `/renders/${outName}`, prompt: opts.idea || film.title || "", script: lines.map((l) => l.text).join(" … ") }),'));
@@ -1528,7 +1530,7 @@ test("ONE EVENT, NO JUMPS BACK (2026-12-12): a house moment in the same room as 
   assert.ok(sp.includes("There is only ONE of it in the picture") && sp.includes("never a second one, and never further away than it was") && !sp.includes("{thing}"));
 
   const ht = read("app", "lib", "house-take.server.ts");
-  assert.ok(ht.includes('if (!set && o.carry && o.thingPic) {') && ht.includes('set = await drawDressed(carriedSetPrompt({ room: scare.room }, { ir, tod: o.tod }), [o.carry], "the moment it goes on from");'));
+  assert.ok(ht.includes('if (!set && o.carry && o.thingPic) {') && ht.includes('prompts.set = carriedSetPrompt({ room: scare.room }, { ir, tod: o.tod });') && ht.includes('set = await drawDressed(prompts.set, [o.carry], "the moment it goes on from");'));
   assert.ok(ht.includes('await ckpt({ ckSet: set, ckCarried: "1" });') && ht.includes('let carried = !!set && resume.ckCarried === "1";'), "a resumed moment knows it went on");
   assert.ok(ht.includes("carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt("));
   assert.ok(ht.includes("const scare = pictures.carried ? carriedHouseScare(pictures.scare) : pictures.scare;"));

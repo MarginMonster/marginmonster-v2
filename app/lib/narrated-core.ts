@@ -1581,6 +1581,9 @@ export function parseLoudness(report: string): { i: number; tp: number } | null 
 }
 /** The gain (dB) that takes a film from where it measures to `target` LUFS: never more than `maxBoost`
  *  up or 12 down, and 0 when it is already within a decibel (nothing to gain from re-encoding). */
+/** a true peak (dB) over a limiter's linear ceiling by more than a whisker — such a file goes through the limiter even
+ *  when its level needs no gain (film-loudness.server.ts; 2026-12-13, "Home Late" peaked at -1.3 dB). No ceiling: never. */
+export const peakOver = (tp: number, peak?: number): boolean => peak != null && peak > 0 && Number.isFinite(tp) && tp > 20 * Math.log10(peak) + 0.3;
 export function levelGain(measured: { i: number; tp: number }, target = -16, maxBoost = 12): number {
   const g = Math.max(-12, Math.min(maxBoost, target - measured.i));
   return Math.abs(g) < 1 ? 0 : Math.round(g * 10) / 10;

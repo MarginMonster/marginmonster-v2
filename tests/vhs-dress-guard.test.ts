@@ -67,15 +67,16 @@ test("dressTake: tries recorded, the tape falls back to plain, the phone to unhe
   assert.ok(s.includes("const dressed = await turn(() => mustDress(") && s.includes("        dress: dressTries,\n"));
   // the house camera, the doorbell and POV (house-take) too
   const h = read("app/lib/house-take.server.ts");
-  assert.ok(h.includes("const dressed = await mustDress(soundPath,") && h.includes("        dress: m.dressTries,\n") && !/\bdressTake\(/.test(h));
+  assert.ok(h.includes("const dressed = await turn(() => mustDress(soundPath,") && h.includes("        dress: m.dressTries,\n") && !/\bdressTake\(/.test(h));
   // a film's moment keeps its tries when one failed
   const f = read("app/lib/footage-film.server.ts");
   assert.equal((f.match(/\.\.\.\(m\.dressTries\.length \? \{ dress: m\.dressTries \} : \{\}\)/g) || []).length, 2);
   // …and the film's (a one take is a film of one moment) whole record has them, every moment's, at the top
   assert.ok(f.includes("dress: made.flatMap((x) => (x.m.dress || []).map((t) => ({ moment: x.i + 1, ...t }))),"));
-  assert.ok(read("app/routes/web.archive.tsx").includes("left: x.left ?? null, dress: x.dress ?? null, castCheck: x.castCheck ?? null, steps: x.steps ?? null }))"));
+  assert.ok(read("app/routes/web.archive.tsx").includes("left: x.left ?? null, dress: x.dress ?? null, castCheck: x.castCheck ?? null, steps: x.steps ?? null, rollLog: x.rollLog ?? null,"));
   // …and a moment that would not dress fails the whole film — never left out and rolled again as one take
-  assert.equal((f.match(/if \(DRESS_FAILED\.test\(String\(\(e as Error\)\?\.message \?\? e\)\)\) throw e; await leave\(i, /g) || []).length, 2);
+  // (a house film's pictures, drawn first, and its rolls — and a handheld moment's: 2026-12-13)
+  assert.equal((f.match(/if \(DRESS_FAILED\.test\(String\(\(e as Error\)\?\.message \?\? e\)\)\) throw e; await leave\(i, /g) || []).length, 3);
   assert.ok(new RegExp("\\[NO-RETRY\\] the \\w+ look would not render").test("[NO-RETRY] the vhs look would not render (2 tries)"));
   // [NO-RETRY] is terminal at once, and a terminal failure gives the tokens back
   const q = read("app/lib/job-queue.server.ts");

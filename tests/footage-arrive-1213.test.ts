@@ -30,11 +30,13 @@ test("where a figure comes from is named from the words, and a brief beat is hel
   assert.equal(briefHold("she stands in the doorway and watches"), null);
 });
 
-test("a glimpse's clock: out by 4 s, held a second and a half, back behind the frame by 6.5 s, empty to the end", () => {
+test("a glimpse's clock: the doorway held empty to 3.5 s, out by 4 s, held a second and a half, back behind the frame by 6 s, empty to the end — no more than the head and a shoulder, the time in sight said", () => {
   const c = figureClock({ seconds: 10, glimpse: true, at: 4, hold: 1.5, entrance: "the hallway door frame", pron: "she", her: "her", obj: "her" });
-  assert.deepEqual([c.out, c.back, c.mid], [4, 6.5, 4.8]);
-  assert.match(c.line, /0 to 3 seconds, the hallway doorway is EMPTY; 3 to 4 seconds, ONLY HER HEAD AND ONE SHOULDER lean out from behind the hallway door frame, the rest of her hidden by the wall — she never steps into the room;/);
-  assert.match(c.line, /4 to 5\.5 seconds, held still, only a moment; 5\.5 to 6\.5 seconds, she pulls back behind the hallway door frame and is gone; 6\.5 to 10 seconds, the hallway doorway is EMPTY to the end\./);
+  assert.deepEqual([c.out, c.back, c.mid], [4, 6, 4.8]);
+  // (2026-12-13, "Behind the Hallway Door": in sight ~2 s to ~6.5 s, half her body — the empty doorway is HELD, the lean
+  //  and the pull back half a second each, never more than the head and a shoulder, and the time in sight in words)
+  assert.match(c.line, /0 to 3\.5 seconds, the hallway doorway stays EMPTY — held; 3\.5 to 4 seconds, ONLY HER HEAD AND ONE SHOULDER lean out from behind the hallway door frame, never more — her body and legs hidden by the wall throughout;/);
+  assert.match(c.line, /4 to 5\.5 seconds, held still, only a moment; 5\.5 to 6 seconds, she pulls back and is gone; 6 to 10 seconds, the hallway doorway is EMPTY to the end — in sight about 2\.5 seconds in all\./);
   const a = figureClock({ seconds: 10, glimpse: false, pron: "he", her: "his", obj: "him" });
   assert.equal(a.back, null);
   assert.match(a.line, /stays where he stopped, still, to the last frame/);
@@ -43,7 +45,7 @@ test("a glimpse's clock: out by 4 s, held a second and a half, back behind the f
 test("the birthday take: the glimpse is read from the timed words, on its clock, lit like the family, whole", () => {
   const c = { asIs: TAKE.still, seen: true, opening: true, line: LINE, entrance: entranceOf(LINE, ...TAKE.beats, IDEA) as string, hold: briefHold(IDEA) as number };
   const fc = figureClockFor(TAKE, c, 10)!;
-  assert.ok(fc.own && fc.clock.back === 6.5 && fc.clock.mid === 4.8);
+  assert.ok(fc.own && fc.clock.back === 6 && fc.clock.mid === 4.8);
   const p = oneTakePrompt(TAKE, "camcorder", TAKE_REF.replicate, c);
   assert.ok(p.length <= TAKE_PROMPT_MAX, String(p.length));
   assert.ok(p.includes(fc.clock.line), "the clock is said whole");

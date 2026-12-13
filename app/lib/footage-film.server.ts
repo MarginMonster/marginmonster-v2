@@ -47,14 +47,14 @@ import { placeLightWords } from "./footage-cast";
 import { castSignature, poseFrom } from "./figure-pose";
 import { entranceOf } from "./figure-entrance";
 import { AVATAR_BY_ID } from "./avatars";
-import { holdThere } from "./stop-point";
+import { holdThere, stopsHere } from "./stop-point";
 import { anthropicText } from "./anthropic.server";
 import { cameraLookOf, chosenClocks, footageCounters, handToneOf, straightClocks, type CameraLook, type HouseClock } from "./camera-dress";
 import { ffmpegTurn } from "./ffmpeg-turn";
 import { streamSeconds } from "./film-join.server";
 import { levelFilm } from "./film-loudness.server";
 import {
-  FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_PART_PIECES, FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE,
+  FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_PART_PIECES, FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE, houseChains,
   FOOTAGE_CARDS, FOOTAGE_LEAST_SECONDS, FOOTAGE_ONE_TAKE, oneTakeSeconds, footageOptsOf, shapeMoments, todTime, type FootageOpts, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
   footageScenePrompt, momentCount, carriedState, FILMER_MOVES, filmerOut, filmerIsWoman, castOutline, codeDirection, shortChange, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
@@ -68,11 +68,11 @@ import { cleanPov, type HorrorPov } from "./horror-pov";
 import { castCarried, castPictured, castRecord, cleanFootageCast, type CastCheck, type FootageCast } from "./footage-cast";
 import { footageContinues, footageNightOf, footageNightRecord, footageSeriesFromPayload, footageSeriesOf, latestNight, seriesKeyOf, seriesMeta, type FootageSeries } from "./film-series";
 import { houseRoom, isPorch, keptHouseOf, type KeptHouse } from "./house-cam";
-import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
+import { generateHouseTake, houseTakePictures, keptHouseFor, makeHouseTake } from "./house-take.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import type { VoiceRecord } from "./take.server";
-import { ROOM_LEVEL, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
+import { ROOM_LEVEL, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, filmerShown, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
 import { footageLastPrompt, lastFrameWanted, POV_TALL_LIGHT } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
 const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
@@ -237,6 +237,8 @@ type MadeMoment = {
   rollLog?: MadeTake["rollLog"];
   /** the zoom that pushed black wedges out of its roll (take.server.ts → wedgesIn) */
   widened?: number;
+  /** a house camera's: the words its pictures were drawn from (house-take.server.ts → MadeHouseTake.prompts) */
+  prompts?: { set?: string; scene?: string };
   host: string;
   rolls: number;
   cuts?: number[];
@@ -693,35 +695,70 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   let placeShot = "", filmThing = "";
   try {
     if (camera === "house") {
-      // 3+4) A HOUSE CAMERA: one moment after another — the house (its rooms, drawn once) is kept from each to the
-      //      next, and the picture the thing was first drawn in is the second reference of every later moment
+      // 3+4) A HOUSE CAMERA: its pictures one moment after another — the house (its rooms, drawn once) is kept from each
+      //      to the next, and the picture the thing was first drawn in is the second reference of every later moment —
+      //      then its rolls side by side (below)
       //      (on a next night, the one the series' thing was drawn in: the same one walks in again — S10c)
       house = keptHouseOf(resume("ckFh")) || (await keptHouseFor(opts.shopId));
       let thingPic = resume("ckFt") || pictured?.pic || carriedThing;
-      for (const i of live()) {
-        if (finished(i)) continue;
+      // TWO PASSES (2026-12-13, "Home Late": two cameras, 734 s — every moment drawn AND rolled before the next began).
+      // (a) THE PICTURES, one moment after another — the house's rooms are drawn from its first, and the thing's
+      //     first picture is every later moment's — the only things a later moment takes from an earlier one;
+      // (b) THE ROLLS, FOOTAGE_ROLLS_AT_ONCE at a time. Only a moment that GOES ON FROM THE ONE BEFORE (FOOTAGE_CARRY:
+      //     the same room, the one just before it) waits — its first picture is that clip's last frame — so it is
+      //     drawn and rolled after it, in the same chain.
+      const optsOf = (i: number, carry = "") => {
         const d = direction[i] as Extract<DirectedMoment, { cam: "house" }>;
+        return {
+          shopId: opts.shopId, scare: d.scare, room: d.scare.room, seconds: film.moments[i].seconds, ...(opts.idea ? { stopIdea: opts.idea } : {}),
+          // (the idea's stop-point ends only the moment whose own line is there — stop-point.ts → stopsHere)
+          ...(film.moments.length > 1 && !stopsHere(opts.idea, film.moments[i].line) ? { stopHere: false } : {}),
+          lapse: lapseOn && d.lapse, ir: opts.ir, clock: clocks[i], best: true,
+          ...(tod ? { tod } : {}), ...(film.moments[i].cam ? { camName: film.moments[i].cam } : {}),
+          ...(d.seen && thingPic ? { thingPic } : {}),
+          ...(carry ? { carry } : {}),
+          // (the one cast: looked at in the scene and the finished clip, recorded per moment — house-take.server.ts)
+          ...(pictured ? { castFig: pictured } : {}),
+          // (…its encodes in turn with every other job's: its rolls now go side by side)
+          turn: ffmpegTurn,
+          rerolls: mayRoll(i), onReroll: rolledAgain(i),
+          resume: { ckHouse: text(records[i].ckHouse), ckSet: text(records[i].ckSet), ckCarried: text(records[i].ckCarried), ckScene: text(records[i].ckScene), ckRoll: text(records[i].ckRoll), ckRaw: text(records[i].ckRaw), ckHost: text(records[i].ckHost), ckSpoke: text(records[i].ckSpoke) },
+          house,
+        };
+      };
+      const chains = houseChains(live().filter((i) => !finished(i)), (i) => (direction[i] as Extract<DirectedMoment, { cam: "house" }>).scare.room, carrying);
+      // (a) the pictures of every chain's first moment, in order (a resumed one's are on its record, and kept)
+      for (const chain of chains) {
+        const i = chain[0];
+        const d = direction[i] as Extract<DirectedMoment, { cam: "house" }>;
+        try {
+          const carry = text(records[i].ckFrom) || (await lastFrame(i));
+          const t0 = Date.now();
+          const p = await houseTakePictures({ ...optsOf(i, carry), house }, (patch) => save(i, patch));
+          house = p.house;
+          if (!text(records[i].ckStillS)) await save(i, { ckStillS: Math.round((Date.now() - t0) / 100) / 10 });
+          if (d.seen && !thingPic) { thingPic = p.scene; await ckpt({ ckFt: thingPic }); }
+          await ckpt({ ckFh: JSON.stringify(house) });
+        } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `its pictures would not draw (${short(e, 100)})`); }
+      }
+      // (b) the rolls — each chain one moment after another, the chains side by side
+      const rollHouse = async (i: number): Promise<void> => {
+        const d = direction[i] as Extract<DirectedMoment, { cam: "house" }>;
+        if (records[i].left) return;
         try {
           // ONE EVENT, NO JUMPS BACK (2026-12-12): a moment in the same room as the one just before it, the thing in
           // both, opens on that clip's own last frame a few seconds later — not on the empty room, walked in again
           const carry = text(records[i].ckFrom) || (await lastFrame(i));
-          const m = await makeHouseTake({
-            shopId: opts.shopId, scare: d.scare, room: d.scare.room, seconds: film.moments[i].seconds, ...(opts.idea ? { stopIdea: opts.idea } : {}),
-            lapse: lapseOn && d.lapse, ir: opts.ir, clock: clocks[i], best: true,
-            ...(tod ? { tod } : {}), ...(film.moments[i].cam ? { camName: film.moments[i].cam } : {}),
-            ...(d.seen && thingPic ? { thingPic } : {}),
-            ...(carry ? { carry } : {}),
-            rerolls: mayRoll(i), onReroll: rolledAgain(i),
-            resume: { ckHouse: text(records[i].ckHouse), ckSet: text(records[i].ckSet), ckCarried: text(records[i].ckCarried), ckScene: text(records[i].ckScene), ckRoll: text(records[i].ckRoll), ckRaw: text(records[i].ckRaw), ckHost: text(records[i].ckHost), ckSpoke: text(records[i].ckSpoke) },
-            house,
-          }, (patch) => save(i, patch));
-          house = m.house;
+          const m = await makeHouseTake(optsOf(i, carry), (patch) => save(i, patch));
+          // (a thing first drawn in this moment is kept; the house's rooms were all drawn in the first pass)
+          house = { ...house!, things: [...house!.things, ...m.house.things.filter((t) => !house!.things.some((h) => h.key === t.key))] };
           if (d.seen && !thingPic) { thingPic = m.scene; await ckpt({ ckFt: thingPic }); }
           await ckpt({ ckFh: JSON.stringify(house) });
-          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), ...(m.castCheck?.length ? { castCheck: m.castCheck } : {}), ...("steps" in m && m.steps ? { steps: { ...(Number(records[i].ckStillS) ? { still: Number(records[i].ckStillS) } : {}), ...(Number(records[i].ckOpensS) ? { opens: Number(records[i].ckOpensS) } : {}), ...(m.steps as Record<string, number>) } } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
+          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), ...(m.castCheck?.length ? { castCheck: m.castCheck.map((c) => ({ ...c, what: `moment ${i + 1} — ${c.what}` })) } : {}), steps: { ...(Number(records[i].ckStillS) ? { still: Number(records[i].ckStillS) } : {}), ...(m.steps || {}) }, ...(m.rollLog?.length ? { rollLog: m.rollLog } : {}), ...(m.figure ? { figure: m.figure } : {}), ...(m.prompts ? { prompts: m.prompts } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
-      }
+      };
+      await inTurns(chains, FOOTAGE_ROLLS_AT_ONCE, async (chain) => { for (const i of chain) await rollHouse(i); });
       filmThing = thingPic;
     } else {
       // 3) THE PICTURES — on the strongest picture model at 2K. The place first (from words), then the thing's payoff
@@ -740,7 +777,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         //  words, visible and empty, and looked for — 2026-12-13, "Behind the Cake" had no doorway for her at all)
         const entrance = as && !as.seen && d.seen && !!film.thing ? entranceOf(film.moments[i]?.line, ...d.take.beats, opts.idea) : null;
         const tod = film.tod || todOf(opts.tod);
-        const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose, ...(entrance ? { entrance } : {}) }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod, ir: opts.ir }), ...(tod ? { tod } : {}) });
+        const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose, ...(entrance ? { entrance } : {}) }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod, ir: opts.ir }), ...(tod ? { tod } : {}), ...(filmerShown(opts.idea) ? { filmerSeen: true } : {}) });
         // (WHAT MAKES THEM THEM, in the still too — and from behind, what the body shows from any side: figure-pose.ts →
         //  castSignature. 2026-12-13, POV "The Corridor": seen from behind, Crook's neck was upright, her arms ordinary)
         const sig = pictured && !as && d.seen ? castSignature(AVATAR_BY_ID[pictured.id]?.continuity, !!pose?.hidesFace) : "";
@@ -855,7 +892,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const r = records[i];
         try {
           const m = await makeTake({
-            shopId: opts.shopId, camera, aspect, ...(tod ? { tod } : {}), ...(opts.idea ? { stopIdea: opts.idea } : {}),
+            shopId: opts.shopId, camera, aspect, ...(tod ? { tod } : {}), ...(opts.idea ? { stopIdea: opts.idea } : {}), ...(film.moments.length > 1 && !stopsHere(opts.idea, film.moments[i].line) ? { stopHere: false } : {}),
             // (its parts and its two pictures arrive made: makeTake writes and draws nothing for a film)
             resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim), ckWide: text(r.ckWide) },
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
@@ -904,10 +941,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       ? (joined as unknown as Awaited<ReturnType<typeof joinFootage>>)
       : await joinFootage(made.map((x) => ({ file: path.join(dir, x.m.out), when: film.moments[x.i].when })));
     if (!reuse) {
-      // THE LEVEL every film plays at — where somebody speaks. A house camera's film is the room alone: levelled, it
-      // would be turned up into hiss (house-take.server.ts does not level one take either)
+      // THE LEVEL every film plays at — where somebody speaks.
       //  (…and a film where nobody speaks is the room alone: TAKE_ROOM_LUFS, never into its hiss — 2026-12-13)
-      if (camera !== "house") { try { if (made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ } }
+      //  (…a house camera's film too, 2026-12-13 — "Home Late" peaked at -1.3 dB: the room alone, its peaks held)
+      try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ }
       try { await mirrorRender(j.name, fs.readFileSync(path.join(dir, j.name))); } catch { /* the disk copy is what is used */ }
       await ckpt({ ckFj: JSON.stringify(j) });
       await writing;
@@ -975,7 +1012,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             return {
               when: m.when, line: m.line, seconds: m.seconds, ...(m.room ? { room: m.room, roomName: houseRoom(m.room)?.name } : {}),
               ...(done
-                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}), ...(done.castCheck?.length ? { castCheck: done.castCheck } : {}), ...(done.steps ? { steps: done.steps } : {}), ...(done.rollLog?.length ? { rollLog: done.rollLog } : {}), ...(done.widened ? { widened: done.widened } : {}) }
+                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}), ...(done.castCheck?.length ? { castCheck: done.castCheck } : {}), ...(done.steps ? { steps: done.steps } : {}), ...(done.rollLog?.length ? { rollLog: done.rollLog } : {}), ...(done.widened ? { widened: done.widened } : {}), ...(done.prompts ? { prompts: done.prompts } : {}) }
                 : { left: String(records[i].left || "it was not made") }),
             };
           }),

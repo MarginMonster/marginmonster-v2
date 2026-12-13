@@ -94,5 +94,5 @@ test("every redraw says the camera's own light right after the pose — the POV'
 
 test("the film's line reaches the take; ?timing shows each moment's steps", () => {
   assert.equal(src("app/lib/footage-film.server.ts").split('line: film.moments[i]?.line || ""').length - 1, 2);
-  assert.match(src("app/routes/web.archive.tsx"), /castCheck: x\.castCheck \?\? null, steps: x\.steps \?\? null \}/);
+  assert.match(src("app/routes/web.archive.tsx"), /castCheck: x\.castCheck \?\? null, steps: x\.steps \?\? null, rollLog: x\.rollLog \?\? null/);
 });

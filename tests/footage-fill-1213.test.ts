@@ -39,7 +39,7 @@ test("poseFrom: the writer's 'far end' and the idea's 'stands' are BOTH kept", (
 test("every pose source in the makers reads through poseFrom", () => {
   assert.match(src("app/lib/take.server.ts"), /poseFrom\(take\.still, take\.beats\[0\], opts\.idea\)/);
   assert.match(src("app/lib/footage-film.server.ts"), /poseFrom\(d\.take\.still, d\.take\.beats\[0\], film\.moments\[i\]\?\.line, opts\.idea\)/);
-  assert.match(src("app/lib/house-take.server.ts"), /poseFrom\(scare\.scene, scare\.beats\[0\], o\.idea\)/);
+  assert.match(src("app/lib/house-take.server.ts"), /poseFrom\(scare\.scene, scare\.beats\[0\], o\.stopIdea \?\? o\.idea\)/);
 });
 
 test("every redraw says the pose FIRST when one is known — pasted or lost, not only a wrong pose", () => {
@@ -101,7 +101,7 @@ test("each step's seconds land in the take and in every moment's record", () => 
   for (const k of ["words+still", "opens", "roll", "look+sound", "dress", "level"]) assert.ok(s.includes(`clock("${k}")`), k);
   assert.match(s, /castCheck, steps, \.\.\.\(rollLog\.length \? \{ rollLog \} : \{\}\), \.\.\.\(widened > 1 \? \{ widened \} : \{\}\) \}/);
   const f = src("app/lib/footage-film.server.ts");
-  assert.match(f, /\.\.\.\(done\.steps \? \{ steps: done\.steps \} : \{\}\), \.\.\.\(done\.rollLog\?\.length \? \{ rollLog: done\.rollLog \} : \{\}\), \.\.\.\(done\.widened \? \{ widened: done\.widened \} : \{\}\) \}/);
+  assert.match(f, /\.\.\.\(done\.steps \? \{ steps: done\.steps \} : \{\}\), \.\.\.\(done\.rollLog\?\.length \? \{ rollLog: done\.rollLog \} : \{\}\), \.\.\.\(done\.widened \? \{ widened: done\.widened \} : \{\}\), \.\.\.\(done\.prompts \? \{ prompts: done\.prompts \} : \{\}\) \}/);
 });
 
 test("fillBox: one dark edge is the picture's own, not a bar (the real 2K corridor stills)", () => {

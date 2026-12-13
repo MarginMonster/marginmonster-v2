@@ -342,7 +342,31 @@ export function scenePrompt(adds: string, opts: { withPerson?: boolean; place?: 
 /** The direction for a house-camera take: the camera never moves, nobody speaks, and what happens, in order.
  *  `room` names the room ("a bedroom"; unset: "the room"); `ir: false` is a night with the night vision off —
  *  a lamp lit, in colour. The beats carry their own times and their own way of naming the reference picture. */
-export function houseTakePrompt(o: { beats: string[]; never: string; sound: string; room?: string; ir?: boolean; tod?: string; place?: PlaceCamera }): string {
+/* THE FIXED CAMERA NEVER FOLLOWS (2026-12-13, the house film "Home Late", The Lodger: the line said he "walks out of frame
+ * toward the hall"; from ~8 s the Back door camera pushed in to a close shot of him and by the next second showed another
+ * room — the engine followed him). The frame is bolted: whoever leaves walks out of its edge, on a clock, and the room
+ * stays as it was. A small action the words name (he "wipes his feet twice on the mat" — he stood on it, no wipe) is done
+ * on screen too. And in INFRARED nobody glows: his "faintly see-through" edges came out as glowing white legs. */
+export const HOUSE_BOLTED = "THE FRAME IS BOLTED TO THE WALL: the identical background in every frame, first to last — never a push-in, a closer shot, a new angle or another room, and it never follows anyone. Whoever leaves walks out past the edge of the picture, and the room stays exactly as it was, empty.";
+export const HOUSE_EVERY_ACTION = "Every action the words name is done plainly on screen — small ones too (wiping feet, a hand on a handle), each in its own seconds, as many times as the words say.";
+export const HOUSE_IR_SOLID = "In the infrared every person is a SOLID figure, the same grey as the walls and furniture: no glow, no light of their own; whatever is faint about them stays faint and dark, never glowing white.";
+/** words that put a figure OUT of the picture */
+const EXITS = /\b(?:walks?|goes|steps?|heads?|slips?|backs?|wanders?|shuffles?)\s+(?:slowly\s+)?(?:back\s+)?(?:out|off|away)\b|\bout of (?:frame|shot|view|sight|the (?:picture|frame|room))\b|\bleaves?\b/i;
+/** …and a GHOST the idea asks for: its glow is the idea's */
+export const GHOSTLY = /\b(?:ghosts?|ghostly|spirits?|apparitions?|phantoms?|glow(?:s|ing)?|translucent|see-through)\b/i;
+/** THE EXIT ON A CLOCK: by when whoever leaves is out of the picture (the words' own second, else three quarters in),
+ *  and the empty room held to the end — "" when nobody leaves. */
+export function houseExitLine(beats: ReadonlyArray<string>, seconds: number): string {
+  // (the walk-in's own LAST beat first — where the leaving is timed — then any)
+  const b = beats.find((x) => /^LAST \w+ SECONDS\b/i.test(x.trim()) && EXITS.test(x)) || beats.find((x) => EXITS.test(x));
+  if (!b) return "";
+  // (the walk-in's own "LAST FOUR SECONDS: he walks out…" — out a second before the end; else three quarters in)
+  const last = /^LAST (\w+) SECONDS\b/i.exec(b.trim());
+  const n = last ? Number(Object.entries(COUNT).find(([, w]) => w === last[1].toLowerCase())?.[0]) : NaN;
+  const t = Math.max(2, Math.min(seconds - 1, Math.round(Number.isFinite(n) ? Math.max(seconds - n + 2, seconds - 1) : seconds * 0.75)));
+  return `THE EXIT, ON THIS CLOCK: by ${t} seconds whoever leaves has walked out past the edge of the picture; ${t} to ${seconds} seconds the same room, EMPTY, framed exactly as at the start — the camera has not moved.`;
+}
+export function houseTakePrompt(o: { beats: string[]; never: string; sound: string; room?: string; ir?: boolean; tod?: string; place?: PlaceCamera; /** how long the take is (the exit's clock) */ seconds?: number; /** the idea asks for a ghost: its glow is kept */ ghost?: boolean }): string {
   const where = o.room ? `a ${o.room.trim().toLowerCase()}` : "the room";
   const hl = houseLightOf(o);
   const light = hl === "ir" ? "at night in infrared" : lightWords(hl, o.place).take;
@@ -350,7 +374,11 @@ export function houseTakePrompt(o: { beats: string[]; never: string; sound: stri
   const L = (s: string): string => { const x = byLight(s, o.tod); return o.place && x !== s ? x.replace(/\ba quiet house by day, a clock ticking\b/, "a quiet street by day, birds, a car passing far off").replace(/\ba quiet house at dusk, a clock ticking\b/, "a quiet street at dusk, a dog barking far off") : x; };
   const text = [
     `${o.place ? o.place.take(light) : `A fixed home security camera mounted high in the corner of ${where} records ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is screwed to the wall.`} One continuous shot, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.`,
+    HOUSE_BOLTED,
+    ...(o.seconds ? [houseExitLine(o.beats, o.seconds)].filter(Boolean) : []),
     ...o.beats.map((b) => L(b.trim())),
+    HOUSE_EVERY_ACTION,
+    ...(hl === "ir" && !o.ghost ? [HOUSE_IR_SOLID] : []),
     ...(childSafe(...o.beats) ? [childSafe(...o.beats).trim()] : []),
     L(o.never.trim()),
     "The light does not change; the picture never glitches.",
@@ -490,9 +518,9 @@ export function houseSetPrompt(s: Pick<HouseScare, "set"> & { room?: string }, o
 }
 
 /** The direction for a house scare: its beats with the reference named the way this host names it. */
-export function houseScarePrompt(s: HouseScare, ref: string, opts: { ir?: boolean; tod?: string } = {}): string {
+export function houseScarePrompt(s: HouseScare, ref: string, opts: { ir?: boolean; tod?: string; seconds?: number; ghost?: boolean } = {}): string {
   const room = houseRoom(s.room)?.name || "room";
-  return houseTakePrompt({ room, ir: opts.ir, tod: opts.tod, place: placeCamera(s.room), beats: s.beats.map((b) => b.replace(/\{ref\}/g, ref)), never: s.never, sound: s.sound });
+  return houseTakePrompt({ room, ir: opts.ir, tod: opts.tod, place: placeCamera(s.room), beats: s.beats.map((b) => b.replace(/\{ref\}/g, ref)), never: s.never, sound: s.sound, ...(opts.seconds ? { seconds: opts.seconds } : {}), ...(opts.ghost ? { ghost: true } : {}) });
 }
 
 /* ---- A HOUSE SCARE OF THE MEMBER'S OWN ----
@@ -661,8 +689,11 @@ export function parseHouseScare(raw: unknown, roomKey: string, shape: HouseShape
       beats: [
         first,
         room.camera ? room.camera.walks(the, doorThe, pro, Pro) : `THEN ${the} — the one in {ref} — comes in through ${doorThe} and crosses the room the way ${pro} really would. ${Pro} comes the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
-        `BY THE ${NTH[t.arrive]} SECOND ${pro} ${stands} exactly as in {ref}.`,
-        ...(waits ? [`THEN: ${stop(cap(waits))}`] : []),
+        // (the reference is WHO it is and how it stands — never glued onto what it does: "…walks out of frame toward the
+        //  hall exactly as in <<<image_1>>>", 2026-12-13)
+        `BY THE ${NTH[t.arrive]} SECOND ${pro}, exactly as ${pro} looks in {ref}, ${stands}.`,
+        // (…and what it does once there ON A CLOCK of its own — "wipes his feet twice on the mat" was never done, 2026-12-13)
+        ...(waits ? [`FROM ${t.arrive} TO ${t.seconds - t.last} SECONDS: ${stop(cap(waits))}`] : []),
         `LAST ${COUNT[t.last].toUpperCase()} SECONDS: ${pro} ${acts}.`,
       ],
       never: "Nobody speaks. Nothing in it is staged or slowed down; nobody is hurt.",
@@ -674,7 +705,7 @@ export function parseHouseScare(raw: unknown, roomKey: string, shape: HouseShape
     beats: [
       first,
       room.camera ? room.camera.comes(the, doorThe, pro, Pro) : `THEN ${the} — the one in {ref} — comes in through ${doorThe} from the darkness and walks slowly and stiffly across the room, each step placed carefully. ${Pro} walks the whole way: ${pro} never appears from nowhere, never jumps, never fades in.`,
-      `BY THE ${NTH[t.arrive]} SECOND ${pro} ${stands} exactly as in {ref}.`,
+      `BY THE ${NTH[t.arrive]} SECOND ${pro}, exactly as ${pro} looks in {ref}, ${stands}.`,
       `THEN, FOR A LONG TIME, ${pro.toUpperCase()} DOES NOT MOVE AT ALL: perfectly still for ${COUNT[t.still]} whole seconds.${waits ? ` ${stop(cap(waits))}` : ""} ${Pro} stays exactly where ${pro} is. ${Pro} does not blink.`,
       `LAST ${COUNT[t.last].toUpperCase()} SECONDS: very slowly, ${pro} ${acts}.`,
     ],

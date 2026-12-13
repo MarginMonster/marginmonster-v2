@@ -41,7 +41,7 @@ test("THE GUARD sits at the last step: every still drawn with somebody cast, the
   assert.ok(fn.indexOf("castCarried(look.cast") > 0 && fn.indexOf("castCarried(look.cast") < fn.indexOf("await drawPicture(input, best)"), "before the draw");
   assert.ok(take.includes("castCarried(g, { prompt: direction(TAKE_REF.replicate),") && take.indexOf("castCarried(g,") < take.indexOf("const rolled = await rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, firstFrame)"), "before the roll");
   assert.ok(take.includes("{ castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, marks: true, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(castFig && pictured && AVATAR_BY_ID[castFig.id]?.continuity ? { signature: castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace) } : {}) }"), "one take's still");
-  assert.ok(house.includes("\"the scene\", !!castNow, castNow, !!pose?.hidesFace, pose);"), "the house's scene");
+  assert.ok(house.includes("\"the scene\", !!castNow || !!figCast, castNow || figCast, !!pose?.hidesFace, pose, sig);"), "the house's scene");
   assert.ok(film.includes("if (pictured && !as && d.seen && !refs.length) castCarried(pictured,") && film.includes("{ castIn, cast: pictured, record:"), "a film's moments");
   assert.ok(film.includes("...(pictured && d.seen ? { guardCast: pictured, castDrawn: true } : {}),"), "a film's rolls");
   // a child's own words ride where no photo may

@@ -37,17 +37,19 @@ import path from "node:path";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { camDate, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
-import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, isPorch, keptHouseOf, porchTakePlate, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
+import { EMPTY_HOUSE, GHOSTLY, HOUSE_IR_SOLID, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseExitLine, houseLightOf, houseNight, houseTimes, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, isPorch, keptHouseOf, porchTakePlate, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
 import { houseTakeSeconds } from "./footage-options";
 import { oneTakeClock } from "./footage-film";
 import { mirrorRender } from "./object-storage.server";
-import { TAKE_REF, betterRoll, rollFaulty } from "./take";
+import { ROOM_LEVEL, TAKE_REF, TAKE_ROOM_LUFS, betterRoll, rollFaulty } from "./take";
+import { levelFilm } from "./film-loudness.server";
+import { AVATAR_BY_ID } from "./avatars";
 import { dressedInWater } from "./story-picture";
-import { capLength, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
+import { capLength, castRollLook, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, type RollTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { withStopPoint } from "./stop-point";
-import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
-import { poseFrom, type FigurePose } from "./figure-pose";
+import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, stockPortrait, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
+import { castSignature, poseFrom, type FigurePose } from "./figure-pose";
 
 /** What a house take's record carries its house under — and how the newest one is found. */
 export const HOUSE_NEEDLE = '"house":{"v":1';
@@ -72,6 +74,9 @@ export type HouseTakeOptions = {
   idea?: string;
   /** the member's idea as they typed it, read only for where it says somebody stops (stop-point.ts) — a film's moment has its scare written already */
   stopIdea?: string;
+  /** false: this moment does not end at the idea's stop-point (a film's moment whose own line does not name it, or has
+   *  the figure leave — stop-point.ts → stopsHere). Unset: it does, as one take always has. */
+  stopHere?: boolean;
   room?: string;
   /** the card the member's words started from (they changed its words in the builder's box) — its direction is
    *  where the writer starts */
@@ -113,6 +118,13 @@ export type HouseTakeOptions = {
   cast?: unknown;
   /** draw on the strongest picture model at 2K, the everyday one behind it */
   best?: boolean;
+  /** A FILM'S ONE CAST (footage-cast.ts → castPictured), its scare already written around them: when their portrait is
+   *  the thing's picture, the scene is looked at for them (light, likeness, pose, signature) and so is the finished
+   *  clip — recorded per moment as a handheld film's are (2026-12-13, "Home Late": a house film's moments had none) */
+  castFig?: FootageCast | null;
+  /** ITS ENCODES IN TURN (a film's moments roll side by side since 2026-12-13): the room's sound, the camera's look, the
+   *  level — each waits for every other job's (ffmpeg-turn.ts; the server has 2 GB). Unset: at once, as one take always has. */
+  turn?: <T>(run: () => Promise<T>) => Promise<T>;
   /** how many more rolls this moment may have (unset: TAKE_REROLLS), and a word when one is spent */
   rerolls?: () => number;
   onReroll?: () => void;
@@ -121,6 +133,14 @@ export type HouseTakeOptions = {
 export type MadeHouseTake = {
   /** the scene's cast looks — light, likeness (admin record) */
   castCheck?: CastCheck[];
+  /** seconds each step took: pictures, roll, sound, dress (admin record — as take.server.ts → MadeTake.steps) */
+  steps?: Record<string, number>;
+  /** every try at its roll: host, seconds, failed or not (take.server.ts → RollTry) */
+  rollLog?: RollTry[];
+  /** how the figure is in it: "there" (it goes on from the last), "arrives", and ", leaves" when the words walk it out */
+  figure?: string;
+  /** the words its pictures were drawn from (the room as the take finds it, and the scene) — admin record */
+  prompts?: { set?: string; scene?: string };
   /** the finished file on the renders disk, and the take as the engine made it */
   outName: string;
   rawName: string;
@@ -147,7 +167,7 @@ export type MadeHouseTake = {
 /** THE PICTURES OF A HOUSE TAKE — its scare, its room (drawn now if the house has not got it), the room as the
  *  take finds it, and the scene it arrives at — with the house as it stands after them. Steps 1–4 of a take;
  *  nothing here is the take itself. */
-export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse | null }, ckpt: (patch: Record<string, unknown>) => Promise<void>): Promise<{ scare: HouseScare & { title: string }; house: KeptHouse; cam: string; set: string; scene: string; carried: boolean; castCheck: CastCheck[] }> {
+export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse | null }, ckpt: (patch: Record<string, unknown>) => Promise<void>): Promise<{ scare: HouseScare & { title: string }; house: KeptHouse; cam: string; set: string; scene: string; carried: boolean; castCheck: CastCheck[]; prompts: { set?: string; scene?: string } }> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   const resume = o.resume || {};
   const ir = o.ir !== false;
@@ -160,10 +180,11 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   //  stops — is drawn CLOTHED, 2026-11-25: its words dressed where they put somebody in water, the picture looked at,
   //  drawn again clothes first, dressed by one edit — take.server.ts → drawClothed. The empty room needs nothing.)
   const castChecks: CastCheck[] = [];
-  const drawDressed = async (prompt: string, refs: string[], what: string, castIn = false, cast: FootageCast | null = null, backView = false, pose: FigurePose | null = null): Promise<string> =>
+  const prompts: { set?: string; scene?: string } = {};
+  const drawDressed = async (prompt: string, refs: string[], what: string, castIn = false, cast: FootageCast | null = null, backView = false, pose: FigurePose | null = null, signature = ""): Promise<string> =>
     // (somebody CAST in it: drawn on the strongest model, and looked at once for a figure that is lit by its portrait rather
     //  than the room — 2026-12-13, "they read as pasted in")
-    drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: "house", ir }, ...(backView ? { backView: true } : {}), ...(pose ? { pose } : {}) });
+    drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: "house", ir }, ...(backView ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(signature ? { signature } : {}) });
 
   // 1) the scare
   let scare: HouseScare & { title: string; /** a random cast the writer found no figure for */ uncast?: true };
@@ -224,7 +245,8 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   let carried = !!set && resume.ckCarried === "1";
   if (!set && o.carry && o.thingPic) {
     try {
-      set = await drawDressed(carriedSetPrompt({ room: scare.room }, { ir, tod: o.tod }), [o.carry], "the moment it goes on from");
+      prompts.set = carriedSetPrompt({ room: scare.room }, { ir, tod: o.tod });
+      set = await drawDressed(prompts.set, [o.carry], "the moment it goes on from");
       carried = true;
       await ckpt({ ckSet: set, ckCarried: "1" });
     } catch (e) { console.error(`[house-take] the moment could not go on from the last — its room is drawn as it is: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
@@ -232,6 +254,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   if (!set) {
     // (a stock porch's picture is already in this light; a member's photo is turned to the doorbell's)
     const p = houseSetPrompt(scare, { ir, tod: o.tod, ...(porchPic ? { plate: ownPic ? "photo" as const : "lit" as const } : {}) });
+    if (p) prompts.set = p;
     // (only the room's lamp, with nothing added to it, has nobody to look at)
     set = p ? (scare.set.trim() ? await drawDressed(p, [roomPic], "the room as the take finds it") : await draw(p, [roomPic])) : roomPic;
     await ckpt({ ckSet: set });
@@ -247,16 +270,23 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     // (…and a CHILD cast is never drawn from a photo: their own words, word for word — footage-cast.ts → castWords)
     const castNow = o.scare || scare.uncast ? null : cleanFootageCast(o.cast);
     // (HOW THEY STAND OR FACE: the scene's own words — figure-pose.ts — never the portrait's pose)
-    const pose = known && known === castPic ? poseFrom(scare.scene, scare.beats[0], o.idea) : null;
-    const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }), pose)}` : castNow && !castPictured(castNow) ? ` WHO IT IS — exactly this, word for word: ${castWords(castNow)}.` : "";
-    scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], "the scene", !!castNow, castNow, !!pose?.hidesFace, pose);
+    // (A FILM'S ONE CAST — their portrait is the thing's picture: held to it, and looked at, as a one take's is)
+    const figCast = !castNow && o.castFig && known && known === o.castFig.pic ? o.castFig : null;
+    const theirs = !!known && (known === castPic || !!figCast);
+    const pose = theirs ? poseFrom(scare.scene, scare.beats[0], o.stopIdea ?? o.idea) : null;
+    const held = theirs ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }), pose)}` : castNow && !castPictured(castNow) ? ` WHO IT IS — exactly this, word for word: ${castWords(castNow)}.` : "";
+    const sig = figCast ? castSignature(AVATAR_BY_ID[figCast.id]?.continuity, !!pose?.hidesFace) : "";
+    // (IN INFRARED NOBODY GLOWS unless the idea asks for a ghost — house-cam.ts → HOUSE_IR_SOLID)
+    const solid = houseLightOf({ ir, tod: o.tod }) === "ir" && !GHOSTLY.test(String(o.stopIdea ?? o.idea ?? "")) ? ` ${HOUSE_IR_SOLID}` : "";
+    prompts.scene = (carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held + (sig ? ` ${sig}` : "") + solid;
+    scene = await drawDressed(prompts.scene, known ? [set, known] : [set], "the scene", !!castNow || !!figCast, castNow || figCast, !!pose?.hidesFace, pose, sig);
     await ckpt({ ckScene: scene });
   }
   if (!known && scare.thing.key) {
     house = withThing(house, scare.thing.key, scene);
     await ckpt({ ckHouse: JSON.stringify(house) });
   }
-  return { scare, house, cam, set, scene, carried, castCheck: castChecks };
+  return { scare, house, cam, set, scene, carried, castCheck: castChecks, prompts };
 }
 
 /** MAKE ONE — everything but the database: the house comes in (null: a shop with none yet) and goes out as it
@@ -266,7 +296,14 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const resume = o.resume || {};
   const ir = o.ir !== false;
   const dir = renders();
+  const turn = o.turn || (<T>(run: () => Promise<T>): Promise<T> => run());
+  // (THE CLOCK — each step's seconds, as a handheld take's: take.server.ts → MadeTake.steps)
+  const steps: Record<string, number> = {};
+  let lap = Date.now();
+  const clock = (step: string) => { const now = Date.now(); steps[step] = Math.round((now - lap) / 100) / 10; lap = now; };
+  const rollLog: RollTry[] = [];
   const pictures = await houseTakePictures(o, ckpt);
+  clock("pictures");
   const { cam, set, scene } = pictures;
   // (a moment that goes on from the last is directed from where the thing already is: nothing walks in again)
   const scare = pictures.carried ? carriedHouseScare(pictures.scare) : pictures.scare;
@@ -278,7 +315,9 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   let host = (rawName && resume.ckHost) || "";
   let rolls = 0;
   // (where the idea says the figure stops is where it ends — stop-point.ts)
-  const direction = (ref: string) => houseScarePrompt({ ...scare, beats: withStopPoint(scare.beats, o.stopIdea ?? o.idea) }, ref, { ir, tod: o.tod });
+  // (…its exit ON A CLOCK, and nobody glowing in the infrared unless the idea asks for a ghost — house-cam.ts)
+  const ghost = GHOSTLY.test(String(o.stopIdea ?? o.idea ?? ""));
+  const direction = (ref: string) => houseScarePrompt({ ...scare, beats: o.stopHere === false ? scare.beats : withStopPoint(scare.beats, o.stopIdea ?? o.idea) }, ref, { ir, tod: o.tod, seconds: houseTakeSeconds(o, HOUSE_TAKE_SECONDS), ...(ghost ? { ghost } : {}) });
   // (fifteen seconds — the walk-in's own length; a film's moment may ask for fewer, never under ten)
   // (a film's part may be as short as HOUSE_PART_MIN — four cameras sharing twenty seconds: footage-options.ts)
   // (ONE TAKE — `most`: never longer than the one take's rule, whatever the walk-in's own length; 2026-12-13)
@@ -286,7 +325,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   // (a roll this job asked for before it was stopped is waited for, not asked for again — take.server.ts → rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
   const roll = async (): Promise<string> => {
-    const rolled = await rollTake({ ...flying(), first: imageRef(base, set), scene: imageRef(base, scene), direction, aspect: "16:9", seconds });
+    const rolled = await rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, set), scene: imageRef(base, scene), direction, aspect: "16:9", seconds });
     host = rolled.host; rolls++;
     return keepRoll(rolled.url);
   };
@@ -314,10 +353,12 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
     }
     await ckpt({ ckSpoke: JSON.stringify(spoke) });
   }
+  clock("roll");
 
   // 6) the room's own sound
-  const roomed = await roomTake(rawName);
+  const roomed = await turn(() => roomTake(rawName));
   const soundName = roomed || rawName;
+  clock("sound");
 
   // 7) the camera: its clock — the house's night, running on — night vision, and the time-lapse when it is on
   const soundPath = path.join(dir, soundName);
@@ -340,17 +381,34 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const size = await sizeOf(soundPath);
   // (never shipped undressed: mustDress fails the job — and gives the tokens back — when the look will not render)
   const dressTries: DressTry[] = [];
-  const dressed = await mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) });
+  const dressed = await turn(() => mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
   const finished = path.basename(dressed || soundPath);
-  const outName = o.most ? await capLength(finished, o.most) : finished;
+  const outName = o.most ? await turn(() => capLength(finished, o.most as number)) : finished;
   const outPath = path.join(dir, outName);
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }
   if (dressed && roomed) fs.rmSync(path.join(dir, roomed), { force: true });
+  // (THE ROOM ALONE, levelled as a handheld take with nobody speaking is — TAKE_ROOM_LUFS, its peaks held under the
+  //  limiter: 2026-12-13, "Home Late" peaked at -1.3 dB. A film's join is levelled again — footage-film.server.ts)
+  if (outName !== rawName) { try { await turn(() => levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL)); await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* left as it was */ } }
+  clock("dress");
+  // (THE FINISHED CLIP, looked at once for the one cast — likeness, signature, lit by the room: recorded, never rolled
+  //  again. Where they stand: the arrival's second and one more; a moment that goes on from the last, its middle)
+  const castCheck = [...pictures.castCheck];
+  const fig = o.castFig && o.thingPic && o.thingPic === o.castFig.pic ? o.castFig : null;
+  if (fig && stockPortrait(fig)) {
+    const t = houseTimes(seconds);
+    const c = await castRollLook(path.join(dir, rawName), stockPortrait(fig) as string, castSignature(AVATAR_BY_ID[fig.id]?.continuity) || fig.look, base, { at: pictures.carried ? seconds / 2 : t.arrive + 1, lit: true });
+    if (c) castCheck.push(c);
+    clock("look");
+  }
+  const exits = !!houseExitLine(scare.beats, seconds);
+  const figure = `${pictures.carried ? "there" : "arrives"}${exits ? ", leaves" : ""}`;
 
   return {
     outName, rawName, dressed: !!dressed, dressTries, scare, house, cam, clock: cut.clock, lapse, ir,
     seconds: Math.round(playedSeconds(rawSeconds, lapse) * 100) / 100,
-    set, scene, host, rolls, spoke, ...(cuts.length ? { cuts } : {}), direction: direction(TAKE_REF.replicate), castCheck: pictures.castCheck,
+    set, scene, host, rolls, spoke, ...(cuts.length ? { cuts } : {}), direction: direction(TAKE_REF.replicate), castCheck,
+    steps, ...(rollLog.length ? { rollLog } : {}), figure, prompts: pictures.prompts,
   };
 }
 
@@ -381,6 +439,8 @@ export async function generateHouseTake(opts: HouseTakeOptions): Promise<string>
         voice: { lines: [], dropped: [], fixed: true },
         // (the scene's cast looks — light, likeness — admin only)
         ...(m.castCheck?.length ? { castCheck: m.castCheck } : {}),
+        // (…and its steps' seconds, every try at its roll, how the figure is in it, and its pictures' words — admin only)
+        ...(m.steps ? { steps: m.steps } : {}), ...(m.rollLog?.length ? { rollLog: m.rollLog } : {}), ...(m.figure ? { figure: m.figure } : {}), ...(m.prompts ? { prompts: m.prompts } : {}),
         // what the listening model heard in the take AS THE ENGINE MADE IT — it is given no words, so this
         // should be empty (null = it could not be heard)
         spoke: m.spoke,

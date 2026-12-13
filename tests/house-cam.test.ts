@@ -10,7 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  EMPTY_HOUSE, HOUSE_CAMERA, HOUSE_ROOMS, HOUSE_SCARES, HOUSE_TAKE_SECONDS, NIGHT, OWN_SCARE_LAPSE, camOf, cutClocks, houseNight, houseRooms, houseScare, houseScarePrompt,
+  EMPTY_HOUSE, HOUSE_BOLTED, HOUSE_EVERY_ACTION, HOUSE_IR_SOLID, HOUSE_CAMERA, HOUSE_ROOMS, HOUSE_SCARES, HOUSE_TAKE_SECONDS, NIGHT, OWN_SCARE_LAPSE, camOf, cutClocks, houseNight, houseRooms, houseScare, houseScarePrompt,
   houseScenePrompt, houseSetPrompt, houseTakePrompt, houseWriterBrief, keptHouseOf, nextNightDate, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, scenePrompt, thingImg, withRoom, withThing,
 } from "../app/lib/house-cam.ts";
 import { clockAt, clockText, timeLapseOf } from "../app/lib/camera-dress.ts";
@@ -72,7 +72,8 @@ test("READY-MADE HOUSE SCARES: \"Over the bed\" is the walk-in that worked, word
   assert.deepEqual(HOUSE_SCARES.map((s) => [s.key, s.room]), [["overbed", "bedroom"], ["lookup", "living"]]);
   assert.equal(HOUSE_TAKE_SECONDS, 15);
   const bed = houseScare("overbed")!;
-  assert.equal(houseScarePrompt(bed, "<<<image_1>>>"), WALK_IN);
+  // (word for word — with the bolted frame, every action done, and nobody glowing in the infrared said beside it: 2026-12-13)
+  assert.equal(houseScarePrompt(bed, "<<<image_1>>>").replace(` ${HOUSE_BOLTED}`, "").replace(` ${HOUSE_EVERY_ACTION}`, "").replace(` ${HOUSE_IR_SOLID}`, ""), WALK_IN);
   // the owner: "he needs to walk into the room no time lapse, then time lapse, it appeared that he just spawned in"
   for (const s of HOUSE_SCARES) {
     const p = houseScarePrompt(s, "<<<image_1>>>");
@@ -193,7 +194,7 @@ test("A HOUSE SCARE OF THE MEMBER'S OWN: written into the walk-in's shape, with 
   assert.ok(p.includes("FIRST TWO SECONDS: an ordinary night. A man sleeps on his back in the bed. The half-open door on the right is black."));
   assert.ok(p.includes("THEN the very tall woman in a long grey nightgown, her wet hair hanging over her face — the one in <<<image_1>>> — comes in through the half-open door on the right from the darkness"));
   assert.ok(p.includes("She walks the whole way: she never appears from nowhere, never jumps, never fades in."));
-  assert.ok(p.includes("BY THE SIXTH SECOND she stands at the foot of the bed, facing the sleeper, her head bowed exactly as in <<<image_1>>>."));
+  assert.ok(p.includes("BY THE SIXTH SECOND she, exactly as she looks in <<<image_1>>>, stands at the foot of the bed, facing the sleeper, her head bowed."));
   assert.ok(p.includes("THEN, FOR A LONG TIME, SHE DOES NOT MOVE AT ALL: perfectly still for five whole seconds. The man turns over in his sleep. She stays exactly where she is."));
   assert.ok(p.includes("LAST FOUR SECONDS: very slowly, she turns her head up toward the camera until she is looking straight into the lens.") && p.includes("She never runs, never flinches, never speaks, never opens her mouth."));
   assert.ok(!/["“”]/.test(p) && p.length <= 2400);
@@ -264,7 +265,7 @@ test("A FILM'S MOMENT ON A HOUSE CAMERA: the walk-in at its own length, a moment
   assert.deepEqual(parseHouseScare(good, "bedroom", { seconds: 15 }), parseHouseScare(good, "bedroom"));
   // …and a ten-second one says its own times
   const short = houseScarePrompt(parseHouseScare(good, "bedroom", { seconds: 10 })!, "<<<image_1>>>");
-  assert.ok(short.includes("BY THE FIFTH SECOND she stands at the foot of the bed, facing the sleeper, her head bowed exactly as in <<<image_1>>>."));
+  assert.ok(short.includes("BY THE FIFTH SECOND she, exactly as she looks in <<<image_1>>>, stands at the foot of the bed, facing the sleeper, her head bowed."));
   assert.ok(short.includes("SHE DOES NOT MOVE AT ALL: perfectly still for two whole seconds.") && short.includes("LAST THREE SECONDS: very slowly, she turns her head up toward the camera"));
   assert.ok(short.includes("She walks the whole way: she never appears from nowhere, never jumps, never fades in."), "it still walks in, the whole way");
 
@@ -275,7 +276,7 @@ test("A FILM'S MOMENT ON A HOUSE CAMERA: the walk-in at its own length, a moment
   assert.ok(pp.startsWith("A fixed home security camera mounted high in the corner of a kitchen records at night in infrared. The camera NEVER moves"));
   assert.ok(pp.includes("FIRST TWO SECONDS: an ordinary night. The kitchen is empty and still. The doorway to the dark hall is black."));
   assert.ok(pp.includes("THEN the small brown TEST terrier with one white ear — the one in <<<image_1>>> — comes in through the doorway to the dark hall and crosses the room the way it really would. It comes the whole way: it never appears from nowhere, never jumps, never fades in."));
-  assert.ok(pp.includes("BY THE FIFTH SECOND it stands on its hind legs at the fridge, its front paws on the door exactly as in <<<image_1>>>. THEN: The fridge door swings open. LAST FOUR SECONDS: it takes a packet from the bottom shelf and trots back out through the doorway."));
+  assert.ok(pp.includes("BY THE FIFTH SECOND it, exactly as it looks in <<<image_1>>>, stands on its hind legs at the fridge, its front paws on the door. FROM 5 TO 8 SECONDS: The fridge door swings open. LAST FOUR SECONDS: it takes a packet from the bottom shelf and trots back out through the doorway."));
   assert.ok(pp.includes("Nobody speaks. Nothing in it is staged or slowed down; nobody is hurt."));
   for (const scare of ["slowly and stiffly", "DOES NOT MOVE AT ALL", "perfectly still", "does not blink", "never opens", "very slowly"]) assert.ok(!pp.includes(scare), scare);
   assert.ok(pp.includes("NOBODY SPEAKS in this shot") && !/["“”]/.test(pp) && pp.length <= 2400);

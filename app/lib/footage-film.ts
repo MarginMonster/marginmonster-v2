@@ -58,7 +58,7 @@ import { FILMER_SILENT, FILMER_WORDS } from "./filmer-words.ts";
 import { camDate, camWhenJob, cameraLookOf, chosenClocks, filterPath, heldJob, tapeWearOf, vhsYearOf, type CameraLook, type HouseClock, type TapeWear } from "./camera-dress.ts";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, PORCH, houseRoom, isPorch, porchPlace, placeByLight, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
 import {
-  DRAMA_BOUNDS, DRAMA_CAUGHT, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_HIDDEN, caughtAt, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
+  DRAMA_BOUNDS, DRAMA_CAUGHT, FILMER_UNSEEN, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_HIDDEN, caughtAt, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
   cardUnchanged, familyOf, footageEta, footageJob, footageScare, hurtIn, parseTake, shapeFor, takeIdea, takeMood, takeOpensPrompt,
   type FootageForm, type Take, type TakeIdea, type TakeMood,
 } from "./take.ts";
@@ -67,6 +67,7 @@ import { footageTakeTokens } from "./plan-config.ts";
 import { CHILD_SAFE, THING_PERSON, castBrief, childSafe, farPicture, castHeld, castJob, castThing, type FootageCast } from "./footage-cast.ts";
 import { IDEA_WORDS_KEPT, figurePoseOf, poseFirst, type FigurePose } from "./figure-pose.ts";
 import { entranceIn } from "./figure-entrance.ts";
+import { LEAVES } from "./stop-point.ts";
 import { clauseCut } from "./clause-cut.ts";
 export { clauseCut };
 import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
@@ -91,9 +92,22 @@ export const FOOTAGE_CARD_SECONDS = 1.2;
  *  nothing between them. Each moment still keeps a time ("when") — the cameras that print a clock are set from it —
  *  but it is never shown on black. true brings the cards back. */
 export const FOOTAGE_CARDS: boolean = false;
-/** How many handheld moments roll at once (a house camera's go one after another: its house is kept from one to
- *  the next). */
+/** How many moments roll at once — handheld, and a house camera's too since 2026-12-13 (its pictures are drawn one
+ *  after another first: the house is kept from one to the next — footage-film.server.ts). */
 export const FOOTAGE_ROLLS_AT_ONCE = 3;
+
+/** A HOUSE FILM'S ROLLS, in chains: a moment that goes on from the one just before it (carrying: the same room, the
+ *  very next moment) waits for it, in its chain; every other moment starts a chain of its own, and the chains roll
+ *  side by side. `ids` in order. */
+export function houseChains(ids: readonly number[], roomOf: (i: number) => string, carrying: boolean): number[][] {
+  const chains: number[][] = [];
+  for (const i of ids) {
+    const last = chains[chains.length - 1], p = last?.[last.length - 1];
+    if (last && carrying && p === i - 1 && roomOf(p) === roomOf(i)) last.push(i);
+    else chains.push([i]);
+  }
+  return chains;
+}
 /** How many moments' parts one writer's answer is asked to hold: a longer film's direction is asked for in two
  *  halves (each shown the whole outline), so no answer runs into the request's own time limit. */
 export const FOOTAGE_DIRECTED_AT_ONCE = 5;
@@ -980,11 +994,16 @@ export function codeMoment(o: FootageOutline, i: number): Record<string, unknown
     const door = room?.camera ? (/\bpath\b/.test(room.camera.ways.source) ? "the path" : "the darkness at the edge of the picture")
       : room && /\bdoor\b/i.test(room.name) && room.key.startsWith("own-") ? `the ${room.name.toLowerCase()}` : "the doorway";
     // (its own line, word for word, is what it does here — said as what follows "he"/"she": "stands … as it happens here: …")
+    // (…NOT A SCARE: once there, its line has seconds of its own — "wipes his feet twice on the mat" was jammed into the
+    //  arrival and never done; and a line that walks it OUT is its ending — never "moves on" a second time, and never
+    //  "stays there" after it has gone: 2026-12-13, "Home Late")
+    const out = LEAVES.test(line);
+    const plain = o.kind === "plain";
     return {
       n: i + 1, seen: true, who: thingPronoun(o.thing), thing, set, door,
-      stands: `stands in full view of the camera, as it happens here: ${line}`,
-      waits: "",
-      acts: last ? "stays exactly there, quite still, to the end" : "moves on, out of the picture, further in",
+      stands: plain ? "stands in full view of the camera" : `stands in full view of the camera, as it happens here: ${line}`,
+      waits: plain ? line : "",
+      acts: out ? "is gone out of the picture, as the words say, and the place is left empty to the end" : last ? "stays exactly there, quite still, to the end" : "moves on, out of the picture, further in",
       sound,
     };
   }
@@ -1040,7 +1059,7 @@ const heldTo = (o: Pick<FootageOutline, "kind" | "camera">, seen: boolean): stri
  *    refs 1   drawn FROM the first picture (the reference): the same place, at another moment.
  *    refs 2   …and from the picture the thing was drawn up close in (the second reference): the same one.
  *  `seen`: the thing is in this picture (else it is not named in it at all). */
-export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string; /** the pose the words give (figure-pose.ts) — else read off the still */ pose?: FigurePose | null; /** WHERE A FIGURE WILL COME FROM — drawn into this first frame, empty (figure-entrance.ts) */ entrance?: string | null }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** this place's light, named (footage-cast.ts → placeLightWords) */ light?: string; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean; /** the time of day ("day" | "evening" | "night") */ tod?: string } = {}): string {
+export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string; /** the pose the words give (figure-pose.ts) — else read off the still */ pose?: FigurePose | null; /** WHERE A FIGURE WILL COME FROM — drawn into this first frame, empty (figure-entrance.ts) */ entrance?: string | null }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** this place's light, named (footage-cast.ts → placeLightWords) */ light?: string; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean; /** the time of day ("day" | "evening" | "night") */ tod?: string; /** the idea puts the filmer's own hand in the shot (take.ts → filmerShown) */ filmerSeen?: boolean } = {}): string {
   // (HOW THEY ARE — the pose the words give, said FIRST when somebody cast is in it: 2026-12-13, "Corridor, Back Turned")
   const pose = m.seen && cast.on ? (m.pose ?? figurePoseOf(m.still)) : null;
   const lead = pose ? ` ${poseFirst(pose)}` : "";
@@ -1053,7 +1072,9 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   //  picture handed over (cast.only), the second when the place is the first — never "made wrong" on top of it)
   const castWhich = cast.on && m.seen ? (cast.only && !refs ? "the reference image" : refs === 2 ? "the second reference image" : "") : null;
   const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich, cast.light || "", pose)}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
-  const end = `${held}${m.seen ? farPicture(still) : ""}${childSafe(still, place, thing)} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`;
+  // (the one filming is not in it — not even an arm at the edge: take.ts → FILMER_UNSEEN; a body camera's officer wears it)
+  const unseen = o.camera === "bodycam" || cast.filmerSeen ? "" : ` ${FILMER_UNSEEN}`;
+  const end = `${held}${m.seen ? farPicture(still) : ""}${childSafe(still, place, thing)}${unseen} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`;
   // (the POV's upright light, 2026-12-13: the film's FIRST picture sets every later one's light)
   const tall = o.camera === "pov" && o.aspect === "9:16" ? ` ${POV_TALL_LIGHT}` : "";
   // (A HOME VIDEO FILMS FACES, 2026-12-13: a family filmed from behind for a whole take — the people face the lens)

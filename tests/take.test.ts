@@ -384,7 +384,7 @@ test("THE BODY CAM'S POLICE DRAMA (\"doesn't nessesarily need to be horror\"): t
   const srv = read("app", "lib", "take.server.ts");
   assert.ok(srv.includes("const seed = parseInt(stamp().slice(-6), 16);") && srv.includes("else if (ready) take = { ...castTake(ready, seed), title: ready.name };"));
   assert.ok(srv.includes("const seconds = take.seconds || TAKE_SECONDS;") && srv.includes("direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });"));
-  assert.ok(srv.includes('const silent = take.genre !== "drama";') && srv.includes("for (let again = 0; again < more() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, silent); again++) {"));
+  assert.ok(srv.includes('const silent = take.genre !== "drama" && !peopleHeard(take.still, ...take.beats, opts.carried?.line, opts.stopIdea ?? opts.idea);') && srv.includes("for (let again = 0; again < more() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, silent); again++) {"));
   assert.ok(srv.includes('const voice = l.radio ? TAKE_RADIO_VOICE : take.genre === "drama" ? TAKE_OFFICER_VOICE : TAKE_VOICE;'));
 });
 
@@ -753,7 +753,7 @@ test("THE MAKING of a take written from a card: the card goes to its writer — 
   assert.ok(srv.includes("maxTokens: drama ? 2400 : 1600,") && srv.includes("jsonSchema: drama ? DRAMA_SCHEMA : cast?.surprise ? withFigure(TAKE_SCHEMA) : TAKE_SCHEMA,") && srv.includes('written = parseTake(said, drama ? "drama" : undefined);'));
   assert.ok(srv.includes("const fallback = from ? castTake(from, seed) : fallbackFor(camera);") && srv.includes("take = written || { ...fallback, title: fallback.name };"));
   // a written drama is made as the ready-made one is: its fifteen seconds, the person's words not rolled away, the officer's voice
-  assert.ok(srv.includes("const seconds = take.seconds || TAKE_SECONDS;") && srv.includes('const silent = take.genre !== "drama";') && srv.includes('const voice = l.radio ? TAKE_RADIO_VOICE : take.genre === "drama" ? TAKE_OFFICER_VOICE : TAKE_VOICE;'));
+  assert.ok(srv.includes("const seconds = take.seconds || TAKE_SECONDS;") && srv.includes('const silent = take.genre !== "drama" && !peopleHeard(take.still, ...take.beats, opts.carried?.line, opts.stopIdea ?? opts.idea);') && srv.includes('const voice = l.radio ? TAKE_RADIO_VOICE : take.genre === "drama" ? TAKE_OFFICER_VOICE : TAKE_VOICE;'));
   // the piece says which card it was written from, and how it ends
   assert.ok(srv.includes("...(from && opts.idea ? { from: from.key } : {}),") && srv.includes("...(take.ends ? { ends: take.ends } : {}),"));
 });
@@ -905,10 +905,10 @@ const DOG = {
 };
 
 test("A TAKE THAT IS NOT A SCARE (\"make it look banging and not limited\"): no creature in its picture or its direction — and everything a take keeps, kept", async () => {
-  const { PLAIN_BOUNDS, PLAIN_CAUGHT, hurtIn, plainPrompt } = await import("../app/lib/take.ts");
+  const { FILMER_UNSEEN, PLAIN_BOUNDS, PLAIN_CAUGHT, hurtIn, plainPrompt } = await import("../app/lib/take.ts");
   // THE PICTURE: caught as it happened, in whatever light there was — never the creature recipe
   const p = takeStillPrompt(DOG, "16:9");
-  assert.equal(p, `Wide 16:9 picture. ${PLAIN_CAUGHT} ${DOG.still} ${PLAIN_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`);
+  assert.equal(p, `Wide 16:9 picture. ${PLAIN_CAUGHT} ${DOG.still} ${PLAIN_BOUNDS} ${FILMER_UNSEEN} Nothing written anywhere in the picture. No watermark, no signature.`);
   for (const creature of [TAKE_CAUGHT, TAKE_WRONG, TAKE_HIDDEN]) assert.ok(!p.includes(creature));
   assert.ok(/never CGI, never a 3D render, never an illustration/.test(PLAIN_CAUGHT) && !/night|underexposed/.test(PLAIN_CAUGHT), "real footage, and no night is claimed");
   assert.equal(PLAIN_BOUNDS, "Everyone in it is fully clothed. No blood, no gore, nobody hurt.");

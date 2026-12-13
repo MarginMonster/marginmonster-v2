@@ -18,12 +18,28 @@ export function stopPointOf(idea: unknown): string | null {
   return place.split(" ").length >= 2 ? place : null;
 }
 
-/** The beats with the idea's stop-point said in the LAST one, word for word — unless the last beat already says it. */
+/** words that take the figure OUT of the picture — a stop-point is never said over them */
+export const LEAVES = /\b(?:walks?|goes|going|steps?|heads?|slips?|backs?|wanders?|shuffles?|moves? on)\b[^.;]*?\bout\b|\bout of (?:frame|shot|view|sight|the (?:picture|frame|room|shot))\b|\b(?:leaves|leaving)\b(?! (?:on|of|in|fall|rustl))|\bis gone\b/i;
+
+/** ONLY WHERE IT IS (2026-12-13, the house film "Home Late": the idea's "stops beside the kitchen table" was said at the end of
+ *  EVERY moment — on the Back door camera too, which has no kitchen table, right after "walks out of frame"): does a FILM'S
+ *  moment, by its own line, end at the idea's stop-point? Only a moment whose line names that place (its last two words),
+ *  and never one whose line has the figure leaving the picture. (A one take is its idea's own: not asked.) */
+export function stopsHere(idea: unknown, line: unknown): boolean {
+  const place = stopPointOf(idea);
+  const l = String(line ?? "").replace(/\s+/g, " ").toLowerCase();
+  if (!place || !l || LEAVES.test(l)) return false;
+  const tail = place.toLowerCase().replace(/^(?:right|just|still)\s+/, "").split(" ").filter((w) => !/^(?:the|a|an|of|at|by|on|in|to)$/.test(w)).slice(-2).join(" ");
+  return !!tail && l.includes(tail);
+}
+
+/** The beats with the idea's stop-point said in the LAST one, word for word — unless the last beat already says it, or
+ *  takes the figure out of the picture (then there is nowhere for it to stop). */
 export function withStopPoint(beats: readonly string[], idea: unknown, who = "the figure"): string[] {
   const place = stopPointOf(idea);
   if (!place || !beats.length) return [...beats];
   const last = beats[beats.length - 1];
-  if (last.toLowerCase().includes(place.toLowerCase())) return [...beats];
+  if (last.toLowerCase().includes(place.toLowerCase()) || LEAVES.test(last)) return [...beats];
   // (it limits WHERE only — never what they do there: "above anything before it" froze a timed head turn, 2026-12-13)
   const said = `WHERE IT ENDS, as the idea says: ${who} stops ${place} and does not come closer, and is still there in the last frame — doing there whatever the words have ${who} do.`;
   return [...beats.slice(0, -1), `${last.replace(/\s+$/, "")} ${said}`];

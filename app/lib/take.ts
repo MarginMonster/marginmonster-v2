@@ -338,14 +338,28 @@ const GLIMPSE = /\b(?:snaps?|jerks?|ducks?|whips?|pulls?|darts?)\s+(?:back|away|
 /** WORDS THAT PUT PEOPLE IN A PICTURE (who belong there — a family, a party): a way in that names them keeps them. */
 const PEOPLE = /\b(?:people|kids?|child(?:ren)?|family|guests?|friends?|party|parents?|mum|mom|dad|mother|father|grandm\w*|grandp\w*|boys?|girls?|men|man|women|woman|toddlers?|bab(?:y|ies)|crowd)\b/i;
 
+/** THE ONE FILMING IS NOT IN THE PICTURE (2026-12-13, "Behind the Hallway Door": a dark blurred arm and shoulder filled the
+ *  left edge the whole clip — the words had "dad's ha[nd]" in it): said in every first frame, unless the idea puts the
+ *  filmer's own hand or arm in the shot (FILMER_SHOWN). Never a body camera's — the officer wears it. */
+export const FILMER_UNSEEN = "The one filming is NOT in the picture: no hand, arm, shoulder or body of theirs at any edge, nothing blurred close in front of the lens.";
+/** an idea that puts the one filming's own hand or arm in the shot */
+export const FILMER_SHOWN = /\b(?:my|the filmer'?s|the camera ?(?:man|person)'?s|(?:his|her|their) own)\s+(?:hand|hands|arm|arms|fingers?)\b|\b(?:hand|arm|fingers?)\s+(?:in|into) (?:the )?(?:shot|frame|picture)\b/i;
+export const filmerShown = (...texts: unknown[]): boolean => texts.some((t) => FILMER_SHOWN.test(String(t ?? "")));
+/** PEOPLE IN THE SCENE WHO ARE HEARD (2026-12-13, the camcorder birthday: 605 s to roll, twice a POV's): a silent take is
+ *  rolled again when the engine speaks — but a family SINGING, a party, people talking in the scene are the scene's own
+ *  sound, not the engine's voice. Then words are no fault (cuts still are). */
+export const PEOPLE_HEARD = /\b(?:sing|sings|singing|sang|song|happy birthday|chant\w*|cheer\w*|laugh\w*|giggl\w*|chatter\w*|talk\w*|chat(?:s|ting)?|convers\w*|argu\w*|shout\w*|yell\w*|toast\w*|pray\w*|party|crowd|karaoke|speech)\b/i;
+export const peopleHeard = (...texts: unknown[]): boolean => texts.some((t) => PEOPLE_HEARD.test(String(t ?? "")));
+
 /** The picture model's prompt for the scene a take arrives at. */
-export function takeStillPrompt(t: Pick<Take, "still" | "genre"> & { tod?: string }, aspect: "9:16" | "16:9" = "9:16", cast = false, light = "", pose: FigurePose | null = null): string {
+export function takeStillPrompt(t: Pick<Take, "still" | "genre"> & { tod?: string; /** the idea puts the filmer's own hand in the shot */ filmerSeen?: boolean }, aspect: "9:16" | "16:9" = "9:16", cast = false, light = "", pose: FigurePose | null = null): string {
+  const unseen = t.genre === "drama" || t.filmerSeen ? "" : ` ${FILMER_UNSEEN}`;
   // (WHO'S IN IT, 2026-12-12: a cast figure's portrait is the reference picture — it is drawn as it IS, never "made wrong")
   const kids = childSafe(t.still), far = t.genre === "drama" || t.genre === "plain" ? "" : farPicture(t.still);
-  if (cast && t.genre !== "drama") return `${pose ? `${poseFirst(pose)} ` : ""}${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : caughtAt(t.tod)} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
+  if (cast && t.genre !== "drama") return `${pose ? `${poseFirst(pose)} ` : ""}${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : caughtAt(t.tod)} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "drama") return `${shapeOf(aspect)} ${DRAMA_CAUGHT} ${one(t.still, 700)} ${DRAMA_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`;
-  if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
-  return `${shapeOf(aspect)} ${caughtAt(t.tod)} ${one(t.still, 700)}${far} ${TAKE_WRONG} ${TAKE_HIDDEN}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
+  if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature.`;
+  return `${shapeOf(aspect)} ${caughtAt(t.tod)} ${one(t.still, 700)}${far} ${TAKE_WRONG} ${TAKE_HIDDEN}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature.`;
 }
 
 /** The picture model's prompt for the take's FIRST frame — off its subject — drawn FROM the scene's own

@@ -55,12 +55,15 @@ export function figureClock(o: { seconds: number; glimpse: boolean; at?: number 
   const place = o.entrance ? openingOf(o.entrance) : edge;
   // (said whole ONCE; after that, short — the direction has 2,500 characters for everything)
   const again = o.entrance ? place : "that place";
-  const behind = o.entrance ? `behind ${edge}` : "behind it";
   if (o.glimpse) {
     const hold = Math.max(1, Math.min(o.hold ?? PLAIN_HOLD_S, 3));
-    const lean = Math.max(1, out - 1);
-    const held = half(out + hold), back = Math.min(total - 1, half(held + 1));
-    const line = `HOW ${o.pron.toUpperCase()} COMES AND GOES, on this clock: 0 to ${lean} seconds, ${place} is EMPTY; ${lean} to ${out} seconds, ONLY ${o.her.toUpperCase()} HEAD AND ONE SHOULDER lean out from ${o.entrance ? `behind ${edge}` : "it"}, the rest of ${o.obj} hidden by the wall — ${o.pron} never steps into the room; ${out} to ${held} seconds, held still${o.hold != null && o.hold <= BRIEF_HOLD_S ? ", only a moment" : ""}; ${held} to ${back} seconds, ${o.pron} pulls back ${behind} and is gone; ${back} to ${total} seconds, ${again} is EMPTY to the end.`;
+    // (2026-12-13, "Behind the Hallway Door": clocked out 3–4 s, held to 5.5, back by 6.5 — in the clip she was in sight from
+    //  ~2 s to ~6.5 s and half her body showed. The empty doorway is a HELD state; the lean and the pull back half a second
+    //  each; no more of her than the head and one shoulder, ever; and how long she is in sight, said in words)
+    const lean = Math.max(1, half(out - 0.5));
+    const held = half(out + hold), back = Math.min(total - 1, half(held + 0.5));
+    const seen = Math.round((back - lean) * 10) / 10;
+    const line = `HOW ${o.pron.toUpperCase()} COMES AND GOES, on this clock: 0 to ${lean} seconds, ${place} stays EMPTY — held; ${lean} to ${out} seconds, ONLY ${o.her.toUpperCase()} HEAD AND ONE SHOULDER lean out from ${o.entrance ? `behind ${edge}` : "it"}, never more — ${o.her} body and legs hidden by the wall throughout; ${out} to ${held} seconds, held still${o.hold != null && o.hold <= BRIEF_HOLD_S ? ", only a moment" : ""}; ${held} to ${back} seconds, ${o.pron} pulls back and is gone; ${back} to ${total} seconds, ${again} is EMPTY to the end — in sight about ${seen} seconds in all.`;
     return { line, out, back, mid: Math.round((out + (held - out) / 2) * 10) / 10 };
   }
   const start = Math.max(1, out - 2);

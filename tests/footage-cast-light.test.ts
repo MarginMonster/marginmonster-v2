@@ -37,7 +37,7 @@ test("every still a cast figure is in is told: the film's moment, one take, the 
   assert.ok(srv.includes("light: placeLightWords({ camera, tod, ir: opts.ir })"));
   assert.ok(house.includes('castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }), pose)'));
   assert.ok(take.includes("pictured ? placeLightWords({ camera }) : \"\"") && take.includes("!!pictured, \"[take] the scene:\", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, marks: true, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(castFig && pictured && AVATAR_BY_ID[castFig.id]?.continuity ? { signature: castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace) } : {}) });"), "one take: the strongest model with somebody cast");
-  assert.ok(house.includes("!!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: \"house\", ir }, ...(backView ? { backView: true } : {}), ...(pose ? { pose } : {}) });"));
+  assert.ok(house.includes("!!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: \"house\", ir }, ...(backView ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(signature ? { signature } : {}) });"));
 });
 
 test("THE LOOK: one question, read; pasted → one redraw with the reason, never a loop; no figure → no look", () => {

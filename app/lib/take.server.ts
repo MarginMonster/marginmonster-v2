@@ -64,7 +64,7 @@ import { levelFilm } from "./film-loudness.server";
 import { persistRemote, repRun } from "./image-generation.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
-import { figureClockFor, isGlimpse, TAKE_OPENS_SECONDS } from "./take";
+import { figureClockFor, filmerShown, isGlimpse, peopleHeard, TAKE_OPENS_SECONDS } from "./take";
 import { ROOM_LEVEL, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, repCreate, repPoll } from "./ugc-ad-pipeline.server";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
@@ -692,6 +692,9 @@ export type TakeOptions = {
   idea?: string;
   /** the member's idea as they typed it, read only for where it says somebody stops (stop-point.ts) */
   stopIdea?: string;
+  /** false: this moment does not end at the idea's stop-point (a film's moment whose own line does not name it, or has
+   *  the figure leave — stop-point.ts → stopsHere). Unset: it does. */
+  stopHere?: boolean;
   /** the member's words the one filming's voice is judged by (filmer-words.ts → ideaGivesWords) — a film's moment
    *  passes the film's; else `idea` */
   spokenIdea?: string;
@@ -861,7 +864,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     // (…lit by THE PLACE, never the portrait — and with somebody cast, on the strongest model and looked at once: 2026-12-13)
     // (HOW THEY STAND, SIT OR FACE — the still's own words, else the first beat's, else the idea's: never the portrait's pose)
     const pose: FigurePose | null = pictured ? poseFrom(take.still, take.beats[0], opts.idea) : null;
-    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still), ...(opts.tod ? { tod: opts.tod } : {}) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine + (castFig && pictured ? ` ${castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace)}`.trimEnd() : ""), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, marks: true, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(castFig && pictured && AVATAR_BY_ID[castFig.id]?.continuity ? { signature: castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace) } : {}) });
+    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still), ...(opts.tod ? { tod: opts.tod } : {}), ...(filmerShown(opts.stopIdea ?? opts.idea) ? { filmerSeen: true } : {}) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine + (castFig && pictured ? ` ${castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace)}`.trimEnd() : ""), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, marks: true, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(castFig && pictured && AVATAR_BY_ID[castFig.id]?.continuity ? { signature: castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace) } : {}) });
     await ckpt({ ckStill: still });
   }
 
@@ -886,7 +889,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   let rolls = 0;
   // (…said at the time of day the member picked — take.ts → heldFor)
   // (where the idea says somebody stops is where they end — stop-point.ts, 2026-12-13)
-  const stopped: typeof take = { ...take, beats: withStopPoint(take.beats, opts.stopIdea ?? opts.idea) as typeof take.beats };
+  const stopped: typeof take = { ...take, beats: (opts.stopHere === false ? take.beats : withStopPoint(take.beats, opts.stopIdea ?? opts.idea)) as typeof take.beats };
   const lit: typeof take = opts.tod ? { ...stopped, tod: opts.tod } : stopped;
   // (WHAT MAKES THEM THEM — a stock figure's own signature, a constant in the direction: figure-pose.ts → castSignature)
   //  (…and a back view at the start: the face is hidden on purpose, the body's signature still shows — and a timed turn
@@ -917,7 +920,8 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     return keepRoll(rolled.url);
   };
   // (a DRAMA's driver is meant to speak — only a scare that spoke is rolled again)
-  const silent = take.genre !== "drama";
+  // (…and a take whose people are heard — singing, a party, talking: take.ts → peopleHeard — is not rolled again for words)
+  const silent = take.genre !== "drama" && !peopleHeard(take.still, ...take.beats, opts.carried?.line, opts.stopIdea ?? opts.idea);
   let spoke: Array<{ at: number; text: string }> | null = resume.ckSpoke ? JSON.parse(resume.ckSpoke) : null;
   // (and A CUT — take.ts → cutsAt — the owner: "the cut is far too obvious": a roll that cuts is rolled again too, in
   //  the same one roll more, and the roll with fewer cuts kept)

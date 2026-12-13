@@ -125,6 +125,6 @@ test("THE LENGTH: a one take is never longer than 12 s — asked, rolled or fini
   } finally { rmSync(dir, { recursive: true, force: true }); }
   // every one-take maker measures its finished file
   const ht = src("../app/lib/house-take.server.ts"), srv = src("../app/lib/footage-film.server.ts");
-  assert.ok(ht.includes("const outName = o.most ? await capLength(finished, o.most) : finished;") && ht.includes("const seconds = houseTakeSeconds(o, HOUSE_TAKE_SECONDS);"));
+  assert.ok(ht.includes("const outName = o.most ? await turn(() => capLength(finished, o.most as number)) : finished;") && ht.includes("const seconds = houseTakeSeconds(o, HOUSE_TAKE_SECONDS);"));
   assert.ok(srv.includes("if (oneShot) outName = await capLength(outName, ONE_TAKE_MOST);"));
 });

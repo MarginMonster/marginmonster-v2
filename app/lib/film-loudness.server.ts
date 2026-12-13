@@ -7,7 +7,7 @@
 
 import fs from "node:fs";
 import { ffprobeDuration, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { levelGain, parseLoudness } from "./narrated-core";
+import { levelGain, parseLoudness, peakOver } from "./narrated-core";
 
 /** `o` (2026-12-13, a take with nobody speaking — the room alone): `maxBoost` the most it is turned up, `peak` the
  *  limiter's ceiling (linear), `quietUnder` a level under which the sound is hiss or silence and is never turned up. */
@@ -19,7 +19,9 @@ export async function levelFilm(filmPath: string, target = -16, o: { maxBoost?: 
     const m = parseLoudness(probe.stderr);
     if (!m) return null;
     const gain = o.quietUnder != null && m.i < o.quietUnder ? Math.min(0, levelGain(m, target, o.maxBoost)) : levelGain(m, target, o.maxBoost);
-    if (!gain) return { from: m.i, gain: 0 };
+    // (…and a file already at its level whose PEAKS are over the ceiling still goes through the limiter — 2026-12-13,
+    //  "Home Late": the room at its level, a knock at -1.3 dB, never held down because nothing needed turning)
+    if (!gain && !peakOver(m.tp, o.peak)) return { from: m.i, gain: 0 };
     const total = ffprobeDuration(filmPath);
     // one gain for the whole film; the limiter only ever touches a peak the gain pushed over the top
     const run = await runFfmpeg(["-y", "-i", filmPath, "-c:v", "copy", "-af", `volume=${gain}dB,alimiter=limit=${o.peak ?? 0.89}:level=disabled`, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", tmp]);
