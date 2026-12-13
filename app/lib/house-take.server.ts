@@ -47,6 +47,7 @@ import { capLength, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, 
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { withStopPoint } from "./stop-point";
 import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
+import { figurePoseOf } from "./figure-pose";
 
 /** What a house take's record carries its house under — and how the newest one is found. */
 export const HOUSE_NEEDLE = '"house":{"v":1';
@@ -159,10 +160,10 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   //  stops — is drawn CLOTHED, 2026-11-25: its words dressed where they put somebody in water, the picture looked at,
   //  drawn again clothes first, dressed by one edit — take.server.ts → drawClothed. The empty room needs nothing.)
   const castChecks: CastCheck[] = [];
-  const drawDressed = async (prompt: string, refs: string[], what: string, castIn = false, cast: FootageCast | null = null): Promise<string> =>
+  const drawDressed = async (prompt: string, refs: string[], what: string, castIn = false, cast: FootageCast | null = null, backView = false): Promise<string> =>
     // (somebody CAST in it: drawn on the strongest model, and looked at once for a figure that is lit by its portrait rather
     //  than the room — 2026-12-13, "they read as pasted in")
-    drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: "house", ir } });
+    drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: "house", ir }, ...(backView ? { backView: true } : {}) });
 
   // 1) the scare
   let scare: HouseScare & { title: string; /** a random cast the writer found no figure for */ uncast?: true };
@@ -245,8 +246,10 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     // (WHO'S IN IT: the one cast is held to their own portrait — never made more monstrous)
     // (…and a CHILD cast is never drawn from a photo: their own words, word for word — footage-cast.ts → castWords)
     const castNow = o.scare || scare.uncast ? null : cleanFootageCast(o.cast);
-    const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))}` : castNow && !castPictured(castNow) ? ` WHO IT IS — exactly this, word for word: ${castWords(castNow)}.` : "";
-    scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], "the scene", !!castNow, castNow);
+    // (HOW THEY STAND OR FACE: the scene's own words — figure-pose.ts — never the portrait's pose)
+    const pose = known && known === castPic ? figurePoseOf(scare.scene) || figurePoseOf(scare.beats[0]) || figurePoseOf(o.idea) : null;
+    const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }), pose)}` : castNow && !castPictured(castNow) ? ` WHO IT IS — exactly this, word for word: ${castWords(castNow)}.` : "";
+    scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], "the scene", !!castNow, castNow, !!pose?.hidesFace);
     await ckpt({ ckScene: scene });
   }
   if (!known && scare.thing.key) {

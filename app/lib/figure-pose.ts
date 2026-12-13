@@ -1,0 +1,66 @@
+/* THE POSE IS THE WORDS', NEVER THE PORTRAIT'S (2026-12-13 — the POV "The Corridor Turn": the idea said she "stands at the
+ * corridor's end, BACK TO CAMERA, facing the wall … at about 6 seconds she snaps her head around"; the still drew her
+ * FACING the camera — the portrait's frontal pose — so there was nothing to turn from and the beat never happened).
+ * When the words put somebody cast in the picture from the first frame, how they stand, sit, lie or face is said to the
+ * picture model in the words' own phrases, and the portrait gives WHO they are only. General: back to the camera,
+ * seated, lying, crouched, far away, half behind something. A back view hides the face ON PURPOSE: the looks after the
+ * draw ask only that the outline reads, and the likeness look (a face match) is not made. */
+
+/** the kinds of pose the words can name, each with what the picture model is told it means */
+const POSES: ReadonlyArray<{ kind: string; re: RegExp; says: string; hidesFace?: true }> = [
+  { kind: "back", hidesFace: true, re: /\b(?:back (?:turned )?(?:is )?(?:to|toward|towards) (?:the |us|the viewer|the lens)\w*|(?:with|her|his|their|its) back (?:turned |to )|back to (?:the )?camera|seen from behind|from behind|facing (?:the |a )?(?:wall|corner|away|the window|the door)\b|faces (?:the |a )?(?:wall|corner)|facing away|turned away|looking away from (?:the )?camera)/i,
+    says: "seen FROM BEHIND: the back of the head and the back toward the camera, the face NOT visible, facing away (as the words say)" },
+  { kind: "seated", re: /\b(?:sits?|sitting|seated|sat)\b/i, says: "SITTING, as the words say — never standing" },
+  { kind: "lying", re: /\b(?:lies|lying|laid|lay) (?:on|in|across|face|flat|curled|still)\b|\blying down\b/i, says: "LYING, as the words say — never standing" },
+  { kind: "crouched", re: /\b(?:crouch\w*|squat\w*|hunch\w*|kneel\w*|knelt|curled up|on (?:all fours|hands and knees))\b/i, says: "CROUCHED LOW, as the words say — never standing upright" },
+  { kind: "far", re: /\b(?:at the (?:far )?end of|the far end|far (?:down|away|off)|in the distance|distant|small in the (?:frame|picture))\b/i, says: "FAR from the camera, small in the picture, where the words put them — never close" },
+  { kind: "half", re: /\b(?:half[- ](?:behind|hidden|in shadow|out of)|partly (?:behind|hidden)|peek\w* (?:out )?(?:from|around|round))/i, says: "HALF HIDDEN behind what the words name — only part of them shows" },
+];
+
+export type FigurePose = { kinds: string[]; words: string; hidesFace: boolean };
+
+/** The clauses of `text` that hold a pose (verbatim), at most three, and what they mean. null: the words name none. */
+export function figurePoseOf(...texts: ReadonlyArray<unknown>): FigurePose | null {
+  const clauses = texts.flatMap((t) => String(t ?? "").replace(/\s+/g, " ").split(/(?<=[.;!?])\s+|\s+—\s+/)).map((c) => c.trim()).filter(Boolean);
+  const kinds: string[] = [], said: string[] = [];
+  let hidesFace = false;
+  for (const p of POSES) {
+    const c = clauses.find((x) => p.re.test(x));
+    if (!c) continue;
+    // ("from behind the door" is a half-hidden figure, not a back view)
+    if (p.kind === "back" && /\bfrom behind (?:the|a)\b/i.test(c) && !/\bback\b|facing|turned away/i.test(c)) continue;
+    kinds.push(p.kind);
+    if (p.hidesFace) hidesFace = true;
+    if (!said.includes(c)) said.push(c.replace(/[.;!?]+$/, ""));
+  }
+  if (!kinds.length) return null;
+  return { kinds, words: said.slice(0, 3).join("; ").slice(0, 300), hidesFace };
+}
+
+/** What the picture model is told of the pose: the words' own clause and what it means — and that the portrait gives
+ *  WHO only. "" with no pose. */
+export function poseLine(p: FigurePose | null | undefined, which = "the reference image"): string {
+  if (!p) return "";
+  const means = POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => x.says).join("; ");
+  return `HOW THEY ARE IN THIS PICTURE, in the words' own phrase: "${p.words}" — that is, ${means}. ${which.charAt(0).toUpperCase() + which.slice(1)} gives WHO they are ONLY — never their pose, never which way they face: they are NOT drawn as they stand in it.`;
+}
+
+/** …and what MUST READ of somebody whose face is hidden on purpose: their outline, never a turned-round face. */
+export const OUTLINE_READS = "BUT IT MUST READ: its outline — head, hair, shoulders and back — is clearly visible at a glance even when the picture is small, lit by the spill of this place's own light; it is NEVER turned round to show its face, and never lost in black.";
+
+/** WHAT THE WRITER KEEPS OF THE IDEA, word for word (2026-12-13, "The Corridor Turn": "back to camera, facing the wall" was
+ *  lost from the picture and "slowly turns her head" became the cast figure's own "snaps"). */
+export const IDEA_WORDS_KEPT = "THE IDEA'S OWN WORDS FOR HOW ARE KEPT, WORD FOR WORD: how somebody stands, sits, lies or faces at the start (\"back to the camera, facing the wall\", \"sitting on the bed\") is in the scene's words and the first beat exactly so, and how they move (\"slowly turns her head\") is in the beat exactly so — a cast figure's own way of moving only fills in where the idea does not say how. Where the idea says somebody stops or stands, that is where they end.";
+
+/* WHAT MAKES THEM THEM, EVERY FRAME (2026-12-13, "The Hallway Light": Lullaby's portrait — head tilted hard, a smile far too
+ * wide, hair hanging to one side — came out upright, head straight, mouth neutral, though the idea itself said "a smile that
+ * is too wide"). A stock figure's own signature, read off its continuity note ("wrong ONLY in …", "Keep the …"), is said
+ * in the take's direction as a constant that holds to the last frame. "" for a note with neither. */
+export function castSignature(continuity: unknown): string {
+  const s = String(continuity ?? "").replace(/\s+/g, " ");
+  const wrong = /\bwrong ONLY in ([^:.]+)/i.exec(s)?.[1]?.trim() || "";
+  const keep = /\bKeep (?:the |her |his |its |their )?([^.]+)\./i.exec(s)?.[1]?.trim() || "";
+  const parts = [wrong, keep ? `the ${keep.replace(/^the /i, "")}` : ""].filter(Boolean);
+  if (!parts.length) return "";
+  return `ALWAYS, EVERY FRAME, whatever they do: ${parts.join("; ")} — never straightened, dropped or closed.`.slice(0, 320);
+}

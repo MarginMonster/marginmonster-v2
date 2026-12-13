@@ -35,9 +35,9 @@ test("every still a cast figure is in is told: the film's moment, one take, the 
   assert.ok(takeStillPrompt({ still: "A TEST hallway; she stands in the far doorway, facing the phone.", genre: undefined } as never, "9:16", true, light).includes(castHeld("the reference image", light)));
   const srv = src("../app/lib/footage-film.server.ts"), house = src("../app/lib/house-take.server.ts"), take = src("../app/lib/take.server.ts");
   assert.ok(srv.includes("light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir })"));
-  assert.ok(house.includes('castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))'));
-  assert.ok(take.includes("pictured ? placeLightWords({ camera }) : \"\"") && take.includes("!!pictured, \"[take] the scene:\", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera } });"), "one take: the strongest model with somebody cast");
-  assert.ok(house.includes("!!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: \"house\", ir } });"));
+  assert.ok(house.includes('castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }), pose)'));
+  assert.ok(take.includes("pictured ? placeLightWords({ camera }) : \"\"") && take.includes("!!pictured, \"[take] the scene:\", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}) });"), "one take: the strongest model with somebody cast");
+  assert.ok(house.includes("!!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: \"house\", ir }, ...(backView ? { backView: true } : {}) });"));
 });
 
 test("THE LOOK: one question, read; pasted → one redraw with the reason, never a loop; no figure → no look", () => {
@@ -55,8 +55,8 @@ test("THE LOOK: one question, read; pasted → one redraw with the reason, never
   const fn = take.slice(take.indexOf("export async function drawClothed("), take.indexOf("/** THE LOOK FOR A FIGURE PASTED IN"));
   assert.equal(fn.split("castLitLook(").length - 1, 1, "looked at once");
   assert.equal(fn.split("await drawPicture(").length - 1, 2, "drawn, and drawn again once at most");
-  assert.ok(fn.includes("prompt: lit && (lit.pasted || lost) ? `${input.prompt} ${castLitFix(lit.why, lost, lit.pasted)}` : input.prompt"), "the redraw is told why");
-  assert.ok(fn.includes("castLitLook(url, await seenSmall(drawn, look.seen))") && fn.includes("if (lit?.pasted || lost || unlike) {"), "a lost figure is redrawn too — the same one redraw");
+  assert.ok(fn.includes("prompt: lit && (lit.pasted || lost) ? `${input.prompt} ${castLitFix(lit.why, lost, lit.pasted, !!look.backView)}` : input.prompt"), "the redraw is told why");
+  assert.ok(fn.includes("castLitLook(url, await seenSmall(drawn, look.seen), !!look.backView)") && fn.includes("if (lit?.pasted || lost || unlike) {"), "a lost figure is redrawn too — the same one redraw");
   assert.ok(fn.includes("if (look.castIn) {"), "only when somebody cast is in it");
 });
 

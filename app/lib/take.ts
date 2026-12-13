@@ -75,6 +75,7 @@ import { camWhenJob, cameraLookOf, heldJob, type CameraLook } from "./camera-dre
 import { HOUSE_ROOMS, HOUSE_SCARES, houseRoom, houseScare } from "./house-cam.ts";
 import { namedCamRoom } from "./footage-options.ts";
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_NEVER, THING_PERSON, castBrief, castHeld, castJob, childSafe, farPicture, type FootageCast } from "./footage-cast.ts";
+import { IDEA_WORDS_KEPT, type FigurePose } from "./figure-pose.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
 export const TAKE_OPENS_SECONDS = 2;
@@ -326,10 +327,10 @@ const GLIMPSE = /\b(?:snaps?|jerks?|ducks?|whips?|pulls?|darts?)\s+(?:back|away|
 const PEOPLE = /\b(?:people|kids?|child(?:ren)?|family|guests?|friends?|party|parents?|mum|mom|dad|mother|father|grandm\w*|grandp\w*|boys?|girls?|men|man|women|woman|toddlers?|bab(?:y|ies)|crowd)\b/i;
 
 /** The picture model's prompt for the scene a take arrives at. */
-export function takeStillPrompt(t: Pick<Take, "still" | "genre">, aspect: "9:16" | "16:9" = "9:16", cast = false, light = ""): string {
+export function takeStillPrompt(t: Pick<Take, "still" | "genre">, aspect: "9:16" | "16:9" = "9:16", cast = false, light = "", pose: FigurePose | null = null): string {
   // (WHO'S IN IT, 2026-12-12: a cast figure's portrait is the reference picture — it is drawn as it IS, never "made wrong")
   const kids = childSafe(t.still), far = t.genre === "drama" || t.genre === "plain" ? "" : farPicture(t.still);
-  if (cast && t.genre !== "drama") return `${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)}${far} ${castHeld("the reference image", light)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
+  if (cast && t.genre !== "drama") return `${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "drama") return `${shapeOf(aspect)} ${DRAMA_CAUGHT} ${one(t.still, 700)} ${DRAMA_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
   return `${shapeOf(aspect)} ${TAKE_CAUGHT} ${one(t.still, 700)}${far} ${TAKE_WRONG} ${TAKE_HIDDEN}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
@@ -388,7 +389,7 @@ export function takePrompt(t: Take, camera: CameraLook = "phone", ref: string = 
   const glimpse = GLIMPSE.test(t.beats.join(" "));
   const text = [
     `${heldFor(camera, t.tod)}. One continuous take, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper — only breathing and the quiet of the place.${childSafe(t.still, ...t.beats)}`,
-    `FIRST TWO SECONDS: ${stop(one(t.first, 260))}`,
+    `FIRST TWO SECONDS: ${stop(one(t.first, 260))}${camera === "pov" ? ` ${POV_WALK}` : ""}`,
     // (HER MOUTH STAYS AS THE PICTURE HAS IT — 2026-11-25: told it "does not open or close", the engine shut the far-too-wide
     //  grin of the scene still into closed lips; the engine is given no words now, so nothing asks it to lip-sync)
     `THEN the camera ${one(t.finds, 160)} — in the same shot, one smooth unbroken move, never a cut — and stops: there, exactly as in ${ref}, ${stop(b1)} ${cap(poss)} mouth stays exactly as it is in ${ref}, and never moves.`,
@@ -405,6 +406,8 @@ export function takePrompt(t: Take, camera: CameraLook = "phone", ref: string = 
  *  so it keeps it; `moves`: the idea itself says the one filming moves the camera. */
 export type Carried = {
   asIs: string; moves?: boolean;
+  /** the cast figure's own signature, said as a constant (figure-pose.ts → castSignature) */
+  keeps?: string;
   /** the thing is in this moment (false: nobody is there — every doorway stays empty; 2026-12-13, "Birthday Candles":
    *  an unseen moment told "it looks exactly as in the reference" grew a man in a white shirt in the doorway) */
   seen?: boolean;
@@ -473,6 +476,12 @@ export const NOBODY_THERE = "Nothing and nobody else is in it: every doorway, wi
  *  every take is otherwise directed "two seconds off the subject, THEN the camera finds it", and on a carried moment
  *  that is a new shot of a new place). The camera stays where the first frame has it; the moment happens INSIDE it. */
 export const HOLD_SHOT = "The camera STAYS WHERE IT IS, on exactly the first frame's framing, with only a hand's small drift: no pan, no whip, no tilt, no push-in, no zoom, no cut-away, no new angle, never a close-up. Everything below happens INSIDE this frame; anything new stays a small detail where it is.";
+/** THE POV ONLY WALKS (2026-12-13, "The Corridor Turn": at ~6 s the picture jumped from the wide corridor to a tight
+ *  close-up against another background — read as a cut and a different woman). The camera comes closer only at the
+ *  walker's own pace, continuously, in the same stretch of the same place. */
+export const POV_WALK = "THE VIEW ONLY WALKS closer, at a slow walking pace, continuously — never a jump or a cut to a close-up; the same walls and lights stay behind.";
+/** …and WHO IS THERE STAYS WHO THEY ARE (same take: her dark hair went blonde in the beam) — restated for every seen figure. */
+export const SAME_ONE = "WHO THEY ARE NEVER CHANGES: the same face, hair colour and clothes to the last frame, whatever the light — dark hair stays dark.";
 export const HOLD_MOVES = "The camera stays on the same scene from the same place: the one filming moves it only as the words below say, slowly, in one smooth move, and comes back to rest — never a whip, never a cut-away, never a close-up, and it never shows a different place.";
 /** WHAT THE WORDS CHANGE, CHANGES ("Behind the Birthday Cake", 2026-12-13: told everything "stays as it is … the same
  *  light", the engine never let the children blow the candles out) */
@@ -508,13 +517,13 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
       : `${cap(pron)} comes into the picture BY MOVING, from somewhere the frame gives ${poss === "its" ? "it" : poss === "her" ? "her" : "him"} (from behind a door frame or an edge, out of the dark), a real body movement. ${cap(pron)} ${ARRIVES_MOVING}; stays small: a head on a body just out of sight, lit like the room, never a floating face; never runs at the camera, never screams, never moves ${poss} mouth.`}`;
   const text = [
     `${heldFor(camera, t.tod, plain)}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
-    `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${c.moves ? HOLD_MOVES : HOLD_SHOT}`,
+    `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : HOLD_SHOT}`,
     `AS IT STANDS: ${stop(one(c.asIs, 320))} ${squeeze >= 3 ? HOLD_STATE_SHORT : HOLD_STATE}${squeeze >= 1 ? "" : ` ${NOTHING_APPEARS}`}`,
     `WHAT HAPPENS, in this same frame — and it really happens, on screen, in these ${t.seconds ?? TAKE_SECONDS} seconds: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)} ${CHANGES_STAY}`,
     ...(t.last ? [`THE LAST FRAME${c.ends ? ", exactly the end picture given" : ""}: ${stop(one(t.last, 260))}`] : []),
-    plain ? (seen ? "Everything moves the way it really would, at its real speed." : `Everything moves the way it really would, at its real speed. ${NOBODY_THERE}`) : figure,
+    plain ? (seen ? "Everything moves the way it really would, at its real speed." : `Everything moves the way it really would, at its real speed. ${NOBODY_THERE}`) : seen ? `${figure}${squeeze >= 3 ? "" : ` ${SAME_ONE}`}${c.keeps && squeeze < 3 ? ` ${c.keeps}` : ""}` : figure,
     "The one filming is never in the picture. Nothing flashes or glitches.",
-    `Sound: ${one(t.sound, 90) || "the quiet of the place"}. No voice at all. No music.`,
+    `Sound: ${one(t.sound, 90) || "the quiet of the place"}${HAND_CAMS.includes(camera) && squeeze === 0 ? `, and ${HAND_SOUND}` : ""}. No voice at all. No music.`,
   ].join(" ");
   // (too long — what gives way, in order: a rule said elsewhere, then what it goes on from, then the long hold rule,
   //  and only LAST the beats, a third at a time and at a word. 2026-12-13, "Behind the Birthday Cake": the beats were
@@ -534,7 +543,7 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
  *  the woman, from the reference, standing — while the children never blew the candles out). Now: the camera rule, what
  *  happens on a simple time line, the LAST FRAME (also handed in as a picture when `c.ends`), who the thing is and how
  *  it comes and goes, sound. The action is never cut: the rules are few enough that it fits whole. */
-export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carried): string {
+export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carried, squeeze = 0): string {
   const plain = t.genre === "plain" || t.genre === "drama";
   const secs = t.seconds ?? TAKE_SECONDS;
   const who = one(t.who, 40) || "it";
@@ -553,6 +562,8 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
     `${cap(who)} ${looksLine} and IS IN THE FIRST FRAME already, exactly where the words put ${obj}, doing what they say — ${pron} never comes in, never fades or pops in, and moves only as the words say.${c.two ? ` ${ref} is the place, everyone in it and the light; ${fig} is only who ${pron} is — never ${her} light, colours or background: ${pron} stays lit exactly as in ${ref}.` : ""}`,
     `${cap(pron)} stays in the picture to the last frame — never runs at the camera, never screams.`,
+    SAME_ONE,
+    c.keeps || "",
     SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(her)} mouth stays closed.`,
   ].filter(Boolean).join(" ") : [
     c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
@@ -560,19 +571,28 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     glimpse
       ? `ONLY ${her.toUpperCase()} HEAD AND ONE SHOULDER lean out past the edge, hold a moment, then pull back the same way and ${pron} is GONE: the place ${pron} came from is empty again to the last frame.`
       : `Once in, ${pron} stays where ${pron} stops, still, to the last frame — never runs at the camera, never screams.`,
+    SAME_ONE,
+    c.keeps || "",
     SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(her)} mouth stays closed.`,
   ].filter(Boolean).join(" ");
   const text = [
     `${heldFor(camera, t.tod, plain)}. ONE continuous take of ${secs} seconds, no cuts; nobody speaks.${childSafe(t.still, ...t.beats)}`,
-    c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
+    camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
     `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
     `0 to ${a} seconds: ${stop(b1)} ${a} to ${b} seconds: ${stop(b2)} ${b} to ${secs} seconds: ${stop(b3)}`,
     CHANGES_STAY,
     ...(t.last ? [`THE LAST FRAME${c.ends ? " (the end picture given)" : ""}: ${stop(one(t.last, 260))}`] : []),
     figure,
-    `Nothing written anywhere; nothing flashes or glitches. Sound: ${one(t.sound, 90) || "the quiet of the place"}. No voice, no music.`,
+    `Nothing written anywhere; nothing flashes or glitches. Sound: ${one(t.sound, 90) || "the quiet of the place"}${HAND_CAMS.includes(camera) ? `, and ${HAND_SOUND}` : ""}. No voice, no music.`,
   ].filter(Boolean).join(" ");
-  return text.length <= TAKE_PROMPT_MAX ? text : text.slice(0, TAKE_PROMPT_MAX);
+  // (too long — what gives way, in order: what it starts on, then the beats a quarter at a time and at a word; NEVER the
+  //  figure's rules or the sound at the end — 2026-12-13: the POV walk, who-they-are and the signature were cut off the end)
+  if (text.length <= TAKE_PROMPT_MAX) return text;
+  if (squeeze === 0) return oneTakePrompt(t, camera, ref, { ...c, asIs: clip(c.asIs, 140) }, 1);
+  const long = Math.max(...t.beats.map((x) => one(x, 300).length));
+  if (long < 60 || squeeze > 8) return text.slice(0, TAKE_PROMPT_MAX);
+  const cut = (x: string) => clip(x, Math.floor(Math.min(long, one(x, 300).length) * 0.75));
+  return oneTakePrompt({ ...t, beats: t.beats.map(cut) as [string, string, string] }, camera, ref, { ...c, asIs: clip(c.asIs, 140) }, squeeze + 1);
 }
 
 /** How long a take's END is, as its direction says it: the last FOUR seconds — of a take as short as a film's
@@ -611,7 +631,7 @@ export function plainPrompt(t: Take, camera: CameraLook = "phone", ref: string =
   const [b1, b2, b3] = t.beats.map((b) => one(b, 520));
   const text = [
     `${heldFor(camera, t.tod, true)}. One continuous take, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper — only the sound of the place.${childSafe(t.still, ...t.beats)}${camera === "bodycam" ? " A FICTIONAL scene, and nobody is hurt: no weapon is drawn or fired, nobody is struck, no blood." : ""}`,
-    `FIRST TWO SECONDS: ${stop(one(t.first, 260))}`,
+    `FIRST TWO SECONDS: ${stop(one(t.first, 260))}${camera === "pov" ? ` ${POV_WALK}` : ""}`,
     `THEN the camera ${one(t.finds, 160)} — in the same shot, one smooth unbroken move, never a cut — and stops: there, exactly as in ${ref}, ${stop(b1)}`,
     `THEN: ${stop(b2)}`,
     `LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)}`,
@@ -823,6 +843,17 @@ export function shiftLines<T extends { at: number; radio?: true }>(lines: T[], b
  *  takes: −55 and −62 dB); a phone's microphone is never that quiet. */
 export const TAKE_ROOM_DB = -34;
 export const TAKE_LIFT_MAX_DB = 30;
+/** A HAND-HELD CAMERA'S ROOM (2026-12-13, "The Hallway Light": silent, mean -55.8 dB — with the one filming silent there was
+ *  almost nothing): a hand-held clip carries its room — handling, breathing, the place's hum and creaks, footsteps — at
+ *  about -30 dB mean; and where the engine gave next to nothing, a ROOM-TONE floor under it (about -40 dB), never silence. */
+export const TAKE_HAND_ROOM_DB = -30;
+export const TAKE_HAND_LIFT_MAX_DB = 40;
+/** under this after the lift, the room is next to nothing: the hiss bed comes up to a room tone */
+export const TAKE_ROOM_FLOOR_DB = -50;
+/** …and under this the engine gave silence, not a room */
+export const TAKE_ROOM_SILENT_DB = -70;
+/** what a hand-held take is told to sound like (the engine's own audio) */
+export const HAND_SOUND = "the hand-held camera's own small mic: close breathing, handling rustle, footsteps, the place's hum and creaks — never silence";
 
 /** THE SOUND OF A FINISHED TAKE, as an ffmpeg filter graph. The inputs are, in order: the take (0), each
  *  spoken line (1 … n), and one input of brown noise for the hiss (n + 1). The take's own room is lifted to a
@@ -841,15 +872,19 @@ export function filmerVoiceDb(roomDb: number | null, lift = 0): number {
   const room = roomDb !== null && Number.isFinite(roomDb) ? roomDb + lift : TAKE_ROOM_DB;
   return Math.max(-30, Math.min(6, room - TAKE_ROOM_DB + 9 - FILMER_UNDER_DB - 26));
 }
-export function takeSound(o: { lines: Array<{ at: number; radio?: boolean; seconds?: number }>; roomDb: number | null; hasSound: boolean }): string {
+export function takeSound(o: { lines: Array<{ at: number; radio?: boolean; seconds?: number }>; roomDb: number | null; hasSound: boolean; /** a hand-held camera (TAKE_HAND_ROOM_DB) */ hand?: boolean }): string {
   const n = o.lines.length;
-  const lift = o.hasSound && o.roomDb !== null && Number.isFinite(o.roomDb) ? Math.max(0, Math.min(TAKE_LIFT_MAX_DB, TAKE_ROOM_DB - o.roomDb)) : 0;
+  // (a hand-held track under TAKE_ROOM_SILENT_DB is silence, not a quiet room: lifting it only lifts the codec's noise)
+  const known = o.hasSound && o.roomDb !== null && Number.isFinite(o.roomDb) && !(o.hand && (o.roomDb as number) < TAKE_ROOM_SILENT_DB);
+  const lift = known ? Math.max(0, Math.min(o.hand ? TAKE_HAND_LIFT_MAX_DB : TAKE_LIFT_MAX_DB, (o.hand ? TAKE_HAND_ROOM_DB : TAKE_ROOM_DB) - (o.roomDb as number))) : 0;
+  // (next to nothing even lifted: the bed comes up to a room tone, about -40 dB — a hand-held clip is never silent)
+  const bare = !!o.hand && (!known || (o.roomDb as number) + lift < TAKE_ROOM_FLOOR_DB);
   const parts: string[] = [];
   const squelch: string[] = [];
   parts.push(o.hasSound
     ? `[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=${lift.toFixed(1)}dB[amb]`
     : `[${n + 1}:a]aformat=channel_layouts=stereo,volume=-90dB[amb]`);
-  parts.push(`[${n + 1}:a]aformat=channel_layouts=stereo,highpass=f=60,lowpass=f=1400,volume=-17dB[hiss]`);
+  parts.push(`[${n + 1}:a]aformat=channel_layouts=stereo,highpass=f=60,lowpass=f=1400,volume=${bare ? "5" : "-17"}dB[hiss]`);
   const burst = (label: string, atMs: number) => {
     parts.push(`anoisesrc=d=0.12:c=white:a=0.22:r=48000,highpass=f=450,lowpass=f=2700,aformat=channel_layouts=stereo,adelay=${atMs}|${atMs}[${label}]`);
     squelch.push(`[${label}]`);
@@ -928,6 +963,7 @@ export function takeWriterBrief(idea: string, camera?: CameraLook, from?: TakeId
       ? "You are directing ONE continuous twelve-second shot of found footage — something caught on a body camera worn on the chest of somebody walking in at night, a flashlight beside it. Not a story: a moment. It is FICTION: a creature in a house — never a real police incident, never a weapon drawn or fired, never anybody hurt, never a real agency, a real town or a real address."
       : "You are directing ONE continuous twelve-second shot of found footage — something caught on a camera somebody was holding. Not a story: a moment.",
     `THE IDEA: ${one(idea, 400) || "something that should not be in the house"}`,
+    IDEA_WORDS_KEPT,
     ...(from ? startsFrom(from, directionLines(from), "who or what it is, where it is, what is wrong with it, what it does, how it ends") : []),
     // (what the one filming SAYS is never the card's: a writer kept "no... no..." under the member's own words, and the
     //  owner heard "roommate what are you doing no no" — 2026-11-25: "the wording choice is fucking sad")

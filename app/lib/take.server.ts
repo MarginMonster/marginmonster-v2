@@ -52,7 +52,10 @@ import { camStamp } from "./footage-film";
 import { filmerLines, ideaGivesWords, type FilmerDropped } from "./filmer-words.ts";
 import { stockLikeness } from "./footage-likeness.server";
 import { withStopPoint } from "./stop-point";
-import { CAST_LIT_QUESTION, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
+import { castSignature, figurePoseOf, type FigurePose } from "./figure-pose";
+import { AVATAR_BY_ID } from "./avatars";
+import { castRollQuestion, readCastRoll } from "./footage-cast";
+import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { levelFilm } from "./film-loudness.server";
@@ -133,7 +136,7 @@ export async function drawPicture(input: Record<string, unknown>, best = false):
  *  made keeps the picture. The caller dresses the words (story-picture.ts → dressedInWater) and checkpoints what comes
  *  back — the picture that is used. For a take's scene and a film's moments (footage-film.server.ts), and a house
  *  camera's room as the take finds it and its scene (house-take.server.ts); never for a picture with nobody in it. */
-export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]", look: { castIn?: boolean; /** who is cast in it: the guard (footage-cast.ts → castCarried) and, for a stock actor, the likeness look */ cast?: FootageCast | null; record?: (c: CastCheck) => void; /** the camera it will be seen through (the small copy the look asks of: footage-cast.ts → seenSmallFilter) */ seen?: { look?: string; ir?: boolean } } = {}): Promise<string> {
+export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]", look: { castIn?: boolean; /** who is cast in it: the guard (footage-cast.ts → castCarried) and, for a stock actor, the likeness look */ cast?: FootageCast | null; record?: (c: CastCheck) => void; /** the camera it will be seen through (the small copy the look asks of: footage-cast.ts → seenSmallFilter) */ seen?: { look?: string; ir?: boolean }; /** the words show them from behind on purpose (figure-pose.ts): the outline is looked for, never a face */ backView?: boolean } = {}): Promise<string> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   // (THE CAST MUST CARRY: their portrait among the references, or their own words in the prompt — else no picture at all)
   if (look.castIn && look.cast) castCarried(look.cast, { prompt: input.prompt, refs: Array.isArray(input.image_input) ? (input.image_input as string[]) : [], where: label });
@@ -142,16 +145,17 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
   //  of the two is kept, a redraw for the light alone is kept. Never looked at again, never a loop)
   let drawn = await drawPicture(input, best);
   if (look.castIn) {
-    const stock = stockPortrait(look.cast);
+    // (a face hidden ON PURPOSE — a back view, figure-pose.ts: only the outline is asked for, and no face is matched)
+    const stock = look.backView ? null : stockPortrait(look.cast);
     const url = imageRef(base, drawn);
-    const [lit, dist] = await Promise.all([castLitLook(url, await seenSmall(drawn, look.seen)), stock ? stockLikeness(url, stock) : Promise.resolve(null)]);
+    const [lit, dist] = await Promise.all([castLitLook(url, await seenSmall(drawn, look.seen), !!look.backView), stock ? stockLikeness(url, stock) : Promise.resolve(null)]);
     const lost = lit ? !lit.visible : false;
     const unlike = dist !== null && dist > LIKENESS_CUT;
     const check: CastCheck = { what: label, ...(stock ? { distance: dist } : {}), ...(lit ? { pasted: lit.pasted, ...(lost ? { lost: true } : {}), ...(lit.why ? { why: lit.why } : {}) } : {}), kept: "first" };
     if (lit?.pasted || lost || unlike) {
       console.log(`${label} ${lit?.pasted || lost ? `the figure ${[lit?.pasted ? "looked pasted in" : "", lost ? "was lost in the dark" : ""].filter(Boolean).join(" and ")} (${lit?.why || "no reason given"})` : ""}${(lit?.pasted || lost) && unlike ? " and " : ""}${unlike ? `the face is not theirs (${dist} > ${LIKENESS_CUT})` : ""} — drawn once more`);
       try {
-        const again = await drawPicture({ ...input, prompt: lit && (lit.pasted || lost) ? `${input.prompt} ${castLitFix(lit.why, lost, lit.pasted)}` : input.prompt }, best);
+        const again = await drawPicture({ ...input, prompt: lit && (lit.pasted || lost) ? `${input.prompt} ${castLitFix(lit.why, lost, lit.pasted, !!look.backView)}` : input.prompt }, best);
         const d2 = unlike && stock ? await stockLikeness(imageRef(base, again), stock) : null;
         if (unlike) check.again = d2;
         if (!unlike || (d2 !== null && d2 <= (dist as number))) { drawn = again; check.kept = "again"; }
@@ -181,8 +185,26 @@ export async function seenSmall(rel: string, seen?: { look?: string; ir?: boolea
 
 /** THE LOOK FOR A FIGURE PASTED IN (2026-12-13): the vision reader's one question about a still somebody cast is in — null
  *  when it cannot be asked or read (the picture is then taken as it is). */
-export async function castLitLook(url: string, small?: string | null): Promise<{ pasted: boolean; visible: boolean; why: string } | null> {
-  try { return readCastLit(await anthropicVision(CAST_LIT_QUESTION, [url, small || url], { maxTokens: 220, model: "claude-sonnet-4-6" })); }
+/** THE LOOK AT A FINISHED CLIP (footage-cast.ts → castRollQuestion): a frame three quarters in — where a figure that
+ *  arrives is in by then — beside the portrait. null when it cannot be made (nothing is held up by it). */
+export async function castRollLook(file: string, portrait: string, signature: string, base: string): Promise<CastCheck | null> {
+  try {
+    const total = (await secondsOf(file)) || TAKE_SECONDS;
+    const at = Math.round(total * 0.75 * 10) / 10;
+    const out = path.join(renders(), `rolllook-${stamp()}.jpg`);
+    const r = await run("ffmpeg", ["-v", "error", "-y", "-ss", String(at), "-i", file, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out], 30_000);
+    if (r.code !== 0 || !fs.existsSync(out)) return null;
+    const frame = `data:image/jpeg;base64,${fs.readFileSync(out).toString("base64")}`;
+    try { fs.unlinkSync(out); } catch { /* a scratch frame */ }
+    const seen = readCastRoll(await anthropicVision(castRollQuestion(signature), [imageRef(base, portrait), frame], { maxTokens: 260, model: "claude-sonnet-4-6" }));
+    if (!seen) return null;
+    console.log(`[take] the finished clip at ${at}s: ${!seen.seen ? "nobody in it" : seen.same ? "it is them" : "NOT them"}${seen.missing.length ? ` — missing: ${seen.missing.join(", ")}` : ""} (${seen.why || "no reason given"})`);
+    return { what: "[take] the finished clip", same: seen.seen && seen.same, missing: seen.missing, ...(seen.why ? { why: seen.why } : {}), at, kept: "recorded" };
+  } catch (e) { console.error(`[take] the finished clip could not be looked at: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
+}
+
+export async function castLitLook(url: string, small?: string | null, backView = false): Promise<{ pasted: boolean; visible: boolean; why: string } | null> {
+  try { return readCastLit(await anthropicVision(backView ? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION, [url, small || url], { maxTokens: 220, model: "claude-sonnet-4-6" })); }
   catch (e) { console.error(`[take] the light look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
@@ -345,7 +367,7 @@ async function roomOf(file: string): Promise<{ hasSound: boolean; roomDb: number
 /** THE VOICE BEHIND THE CAMERA, laid over the take's own room (take.ts → takeSound). Returns the voiced
  *  take's file name and the lines as they were placed — or null when nothing could be laid on (the caller
  *  keeps the take as it is). The picture is copied, never re-encoded. */
-async function voiceTake(rawName: string, take: Take, trimmed = 0, filmVoice?: FilmVoice, words: { idea?: string } = {}, rec: VoiceRecord = { lines: [], dropped: [] }): Promise<{ name: string; lines: Array<{ at: number; text: string; radio?: true }> } | null> {
+async function voiceTake(rawName: string, take: Take, trimmed = 0, filmVoice?: FilmVoice, words: { idea?: string; hand?: boolean } = {}, rec: VoiceRecord = { lines: [], dropped: [] }): Promise<{ name: string; lines: Array<{ at: number; text: string; radio?: true }> } | null> {
   const dir = renders();
   const said: string[] = [];
   try {
@@ -385,7 +407,7 @@ async function voiceTake(rawName: string, take: Take, trimmed = 0, filmVoice?: F
     const args = ["-v", "error", "-y", "-i", rawPath];
     for (const l of placed) args.push("-i", path.join(dir, l.file));
     args.push("-f", "lavfi", "-t", String(total), "-i", TAKE_HISS,
-      "-filter_complex", takeSound({ lines: placed, roomDb, hasSound }),
+      "-filter_complex", takeSound({ lines: placed, roomDb, hasSound, hand: !!words.hand }),
       "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(total), "-movflags", "+faststart", path.join(dir, out));
     const r = await run("ffmpeg", args, 120_000);
     if (r.code !== 0 || !fs.existsSync(path.join(dir, out)) || fs.statSync(path.join(dir, out)).size < 50_000) throw new Error(r.err.slice(-240) || "no file");
@@ -411,14 +433,14 @@ export async function capLength(name: string, most: number): Promise<string> {
   return c.name;
 }
 
-export async function roomTake(rawName: string): Promise<string | null> {
+export async function roomTake(rawName: string, hand = false): Promise<string | null> {
   const dir = renders(), rawPath = path.join(dir, rawName);
   try {
     const total = (await secondsOf(rawPath)) || TAKE_SECONDS;
     const { hasSound, roomDb } = await roomOf(rawPath);
     const out = `takeroom-${stamp()}.mp4`;
     const r = await run("ffmpeg", ["-v", "error", "-y", "-i", rawPath, "-f", "lavfi", "-t", String(total), "-i", TAKE_HISS,
-      "-filter_complex", takeSound({ lines: [], roomDb, hasSound }),
+      "-filter_complex", takeSound({ lines: [], roomDb, hasSound, hand }),
       "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(total), "-movflags", "+faststart", path.join(dir, out)], 120_000);
     if (r.code !== 0 || !fs.existsSync(path.join(dir, out)) || fs.statSync(path.join(dir, out)).size < 50_000) throw new Error(r.err.slice(-240) || "no file");
     return out;
@@ -709,7 +731,9 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   if (!still) {
     // (somebody cast: their portrait is the reference — the scene is drawn with THEM in it — footage-cast.ts → castHeld)
     // (…lit by THE PLACE, never the portrait — and with somebody cast, on the strongest model and looked at once: 2026-12-13)
-    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "") + castWordsLine, ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera } });
+    // (HOW THEY STAND, SIT OR FACE — the still's own words, else the first beat's, else the idea's: never the portrait's pose)
+    const pose: FigurePose | null = pictured ? figurePoseOf(take.still) || figurePoseOf(take.beats[0]) || figurePoseOf(opts.idea) : null;
+    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine, ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}) });
     await ckpt({ ckStill: still });
   }
 
@@ -734,7 +758,10 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   // (where the idea says somebody stops is where they end — stop-point.ts, 2026-12-13)
   const stopped: typeof take = { ...take, beats: withStopPoint(take.beats, opts.stopIdea ?? opts.idea) as typeof take.beats };
   const lit: typeof take = opts.tod ? { ...stopped, tod: opts.tod } : stopped;
-  const direction = (ref: string) => (opts.carried ? carriedPrompt(lit, camera, ref, opts.carried) : takePrompt(lit, camera, ref));
+  // (WHAT MAKES THEM THEM — a stock figure's own signature, a constant in the direction: figure-pose.ts → castSignature)
+  const signed = opts.guardCast || castFig;
+  const keeps = signed ? castSignature(AVATAR_BY_ID[signed.id]?.continuity) : "";
+  const direction = (ref: string) => (opts.carried ? carriedPrompt(lit, camera, ref, keeps && opts.carried.seen !== false ? { ...opts.carried, keeps } : opts.carried) : takePrompt(lit, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
@@ -795,9 +822,18 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   // (what the one filming said — every line's words, time, voice and manner, and every line dropped and why: the
   //  piece's record, so a take can be read without being heard — meta.voice, ?timing)
   const voiceRec: VoiceRecord = { lines: [], dropped: [] };
-  const voiced = await voiceTake(rawName, take, trimmed, opts.voice, { idea: opts.spokenIdea ?? opts.idea ?? "" }, voiceRec);
+  // (THE FINISHED CLIP, looked at once: is it them, with their signature — recorded, never rolled again: castRollLook)
+  if (signed && stockPortrait(signed) && !(opts.carried && opts.carried.seen === false)) {
+    const c = await castRollLook(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base);
+    if (c) castCheck.push(c);
+  }
+  const handHeld = HAND_CAMS.includes(camera);
+  const voiced = await voiceTake(rawName, take, trimmed, opts.voice, { idea: opts.spokenIdea ?? opts.idea ?? "", hand: handHeld }, voiceRec);
   if (voiced) voiceRec.lines = voiceRec.lines.map((l) => ({ ...l, at: voiced.lines.find((p) => p.text === l.text)?.at ?? l.at }));
-  const soundName = voiced?.name || rawName;
+  // (A SILENT HAND-HELD TAKE STILL HAS ITS ROOM — 2026-12-13, "The Hallway Light" went out on the engine's own near-silent
+  //  track: the room is lifted to TAKE_HAND_ROOM_DB, with a room-tone floor — take.ts → takeSound)
+  const roomed = !voiced && handHeld ? await roomTake(rawName, true) : null;
+  const soundName = voiced?.name || roomed || rawName;
 
   // 7) the camera (a body cam prints the night it was worn: today, a little before midnight) — at the size it was
   //    rolled at: a 1080p roll (the pro tier) is dressed at 1080p

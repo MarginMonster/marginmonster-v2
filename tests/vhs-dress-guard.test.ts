@@ -73,7 +73,7 @@ test("dressTake: tries recorded, the tape falls back to plain, the phone to unhe
   assert.equal((f.match(/\.\.\.\(m\.dressTries\.length \? \{ dress: m\.dressTries \} : \{\}\)/g) || []).length, 2);
   // …and the film's (a one take is a film of one moment) whole record has them, every moment's, at the top
   assert.ok(f.includes("dress: made.flatMap((x) => (x.m.dress || []).map((t) => ({ moment: x.i + 1, ...t }))),"));
-  assert.ok(read("app/routes/web.archive.tsx").includes("left: x.left ?? null, dress: x.dress ?? null }))"));
+  assert.ok(read("app/routes/web.archive.tsx").includes("left: x.left ?? null, dress: x.dress ?? null, castCheck: x.castCheck ?? null }))"));
   // …and a moment that would not dress fails the whole film — never left out and rolled again as one take
   assert.equal((f.match(/if \(DRESS_FAILED\.test\(String\(\(e as Error\)\?\.message \?\? e\)\)\) throw e; await leave\(i, /g) || []).length, 2);
   assert.ok(new RegExp("\\[NO-RETRY\\] the \\w+ look would not render").test("[NO-RETRY] the vhs look would not render (2 tries)"));
@@ -82,7 +82,7 @@ test("dressTake: tries recorded, the tape falls back to plain, the phone to unhe
   assert.ok(q.includes("const noRetry = /\\[NO-RETRY\\]/.test(lastError || \"\");") && q.includes('noRetry || job.attempts + 1 >= MAX_ATTEMPTS ? "FAILED" : "PENDING"'));
   // ?timing shows it
   const a = read("app/routes/web.archive.tsx");
-  assert.ok(a.includes("dress = m.dress ?? null;") && a.includes("timing, motion, take, dress, voice,"));
+  assert.ok(a.includes("dress = m.dress ?? null;") && a.includes("timing, motion, take, dress, castCheck, voice,"));
 });
 
 test("the server probe is admin-only and spends nothing", () => {

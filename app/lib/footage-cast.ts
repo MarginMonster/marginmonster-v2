@@ -15,6 +15,7 @@
  *
  * Pure: no imports — the page, the job and the tests all read it. */
 
+import { OUTLINE_READS, poseLine, type FigurePose } from "./figure-pose.ts";
 /** A cast figure, as the job carries it. `pic`: their portrait, on our own site (/avatars/… or /renders/…). */
 export type FootageCast = { id: string; name: string; look: string; pic: string; moves?: string; child?: true; /** picked AT RANDOM (nobody was picked — "Surprise me"): the thing only when the idea has a figure — surprisePick */ surprise?: true };
 
@@ -120,7 +121,9 @@ export const castJob = (cast: FootageCast | null | undefined): { takeCast?: stri
 
 /** THE THING'S WORDS when somebody is cast: their own look — and how they move, when the cast has a note of it. */
 export function castThing(c: FootageCast): string {
-  const moves = c.moves ? ` It moves like this: ${c.moves.replace(/\.$/, "")}.` : "";
+  // (THE IDEA'S OWN WORDS FOR HOW WIN — 2026-12-13, "The Corridor Turn": the idea's "slowly turns her head" became
+  //  Crook's own "snaps". Its manner fills in only where the idea does not say how.)
+  const moves = c.moves ? ` Only where the idea does not say how it moves, it moves like this: ${c.moves.replace(/\.$/, "")} — the idea's own words for how (slowly, suddenly…) always win.` : "";
   const look = c.look.replace(/\.$/, "");
   return `${look.slice(0, Math.max(12, CAST_LOOK_MAX - moves.length - 1))}.${moves}`.slice(0, CAST_LOOK_MAX);
 }
@@ -154,11 +157,14 @@ export function placeLightWords(o: { camera?: string; tod?: string; ir?: boolean
  *  scare. The owner's complaint was "pasted in", never "too visible"): the place's OWN light reaches the figure enough
  *  to see — spill, a lit room behind, the edge of the light. */
 export const FIGURE_READS = "BUT IT MUST READ: it is clearly visible at a glance even when the picture is small — its face and its outline readable — lit by the spill of this place's own light: a lamp, the television, a window, a tree's lights, a lit room behind it that shows its outline, or it stands at the edge of a doorway half in that light. Never lost in black, never a faint grey smudge in the dark.";
-export const castHeld = (which = "the reference image", light = ""): string =>
-  `It is EXACTLY the one in ${which} — the same face, hair, build, skin and clothes; nothing about who it is is changed, added or made more monstrous. ${cap1(which)} gives ONLY who it is: never its light, its colours, its exposure or its background. ITS LIGHT COMES ONLY FROM THIS PLACE${light ? `: ${light.replace(/\.$/, "")}` : ""}. The same light sources, direction and colour fall on it as on everything around it. ${FIGURE_READS} Its skin and clothes take the place's colour cast; it has the same grain, softness, noise and exposure as the rest of the frame, and casts a shadow where it touches the floor, a wall or a door frame. Never studio light, never an even front light, never a rim light or a glow around it; never cleaner, sharper, more colourful or greyer than the walls and people beside it, and never lit more brightly than this place's light could light that spot. Pale skin is pale SKIN, not pale light: a pale face under a warm lamp is warm-pale. No blood, no gore, no wounds.`;
+export const castHeld = (which = "the reference image", light = "", pose: FigurePose | null = null): string =>
+  `It is EXACTLY the one in ${which} — the same face, hair, build, skin and clothes; nothing about who it is is changed, added or made more monstrous. ${cap1(which)} gives ONLY who it is: never its light, its colours, its exposure or its background${pose ? ", never its pose or the way it faces" : ""}.${pose ? ` ${poseLine(pose, which)}` : ""} ITS LIGHT COMES ONLY FROM THIS PLACE${light ? `: ${light.replace(/\.$/, "")}` : ""}. The same light sources, direction and colour fall on it as on everything around it. ${pose?.hidesFace ? OUTLINE_READS : FIGURE_READS} Its skin and clothes take the place's colour cast; it has the same grain, softness, noise and exposure as the rest of the frame, and casts a shadow where it touches the floor, a wall or a door frame. Never studio light, never an even front light, never a rim light or a glow around it; never cleaner, sharper, more colourful or greyer than the walls and people beside it, and never lit more brightly than this place's light could light that spot. Pale skin is pale SKIN, not pale light: a pale face under a warm lamp is warm-pale. No blood, no gore, no wounds.`;
 const cap1 = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** THE LOOK AFTER THE DRAW: one question to the vision reader about a still with somebody cast in it — and its answer read. */
 export const CAST_LIT_QUESTION = "The FIRST picture is a still; the SECOND is the same still as a viewer will see it — small (480 pixels wide), through the camera's own look. Look at the person or figure in it. ONE: does the light on them — its brightness, colour, direction and shadows, and their grain and sharpness — match the place around them, as if they were really standing there? Or do they look PASTED IN: lit differently from the room (brighter, evenly front-lit, studio-lit, a rim of light, a different colour, greyer or more colourful, cleaner or sharper than the walls and people beside them, no shadow where they touch the floor)? TWO: in the SECOND picture, can you see the figure clearly at a glance — their face and their outline readable — or are they lost in the dark, a faint smudge a viewer would miss? Answer with JSON only: {\"pasted\": true or false, \"visible\": true or false, \"why\": one short sentence}.";
+/** …for a figure whose face the words hide on purpose (a back view — figure-pose.ts): question TWO asks for the outline
+ *  only, and a hidden face is never a fault. */
+export const CAST_LIT_QUESTION_BACK = CAST_LIT_QUESTION.replace("their face and their outline readable", "their outline readable — head, shoulders and back; they are MEANT to be seen from behind with the face hidden, and a hidden face is NOT a fault");
 export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; why: string } | null {
   const s = String(raw ?? "");
   try {
@@ -169,7 +175,7 @@ export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; 
   } catch { return null; }
 }
 /** what a redraw is told when the first one looked pasted in, or lost its figure in the dark (once — never a loop) */
-export const castLitFix = (why: string, lost = false, pasted = true): string => `THE LAST PICTURE WAS WRONG: ${[pasted ? "the figure looked pasted in" : "", lost ? "the figure was lost in the dark — a viewer would not see them" : ""].filter(Boolean).join(", and ")}${why ? ` (${why.replace(/\.$/, "")})` : ""}. Light them ONLY by this place's own light${pasted ? ", its colour on them" : ""}${lost ? " — but MORE of it reaches them: the spill of its lamps, the television, a window or a lit room behind them, or they stand at the edge of the light, half in it, so their face and outline read at a glance even when the picture is small; still never studio light, never a glow" : ", as coloured as the spot they stand in"}.`;
+export const castLitFix = (why: string, lost = false, pasted = true, backView = false): string => `THE LAST PICTURE WAS WRONG: ${[pasted ? "the figure looked pasted in" : "", lost ? "the figure was lost in the dark — a viewer would not see them" : ""].filter(Boolean).join(", and ")}${why ? ` (${why.replace(/\.$/, "")})` : ""}. Light them ONLY by this place's own light${pasted ? ", its colour on them" : ""}${lost ? " — but MORE of it reaches them: the spill of its lamps, the television, a window or a lit room behind them, or they stand at the edge of the light, half in it, so their " + (backView ? "outline reads — still seen from behind, the face never turned round —" : "face and outline read") + " at a glance even when the picture is small; still never studio light, never a glow" : ", as coloured as the spot they stand in"}.`;
 
 /** THE SMALL COPY the second question is asked of (2026-12-13): the still as a viewer meets it — 480 pixels wide, and
  *  through the camera's own look where that look darkens or smears: the tape (down to its 352 lines and up, its lifted
@@ -218,4 +224,20 @@ export function castCarried(c: FootageCast | null | undefined, o: { prompt: stri
   throw new Error(`${o.where}: ${c.name} (${c.id}) is cast but in neither the picture's references nor its words — refused, never drawn as somebody else`);
 }
 /** what a still with somebody cast in it was looked at for, and what came of it — the piece's admin record */
-export type CastCheck = { what: string; distance?: number | null; again?: number | null; pasted?: boolean; /** the figure was lost in the dark at the size it is seen (2026-12-13) */ lost?: boolean; why?: string; kept: "first" | "again" };
+export type CastCheck = { what: string; distance?: number | null; again?: number | null; pasted?: boolean; /** the figure was lost in the dark at the size it is seen (2026-12-13) */ lost?: boolean; why?: string; kept: "first" | "again" | "recorded";
+  /** THE FINISHED CLIP, looked at (castRollLook): is the one in it the cast figure — and which of their signature features
+   *  were missing. RECORDED ONLY: a roll is paid for, so nothing is rolled again on it. */
+  same?: boolean; missing?: string[]; at?: number };
+/** THE LOOK AT THE FINISHED CLIP (2026-12-13, "The Hallway Light": Lullaby came out upright, head straight, mouth neutral,
+ *  and nothing on the record said so — for a figure that ARRIVES no picture with them in it is drawn before the roll, so
+ *  only the clip can be looked at; a painted or monstrous face is not one Facenet scores). The vision reader is shown the
+ *  portrait and a frame of the clip and asked about WHO and their signature features, in the stock look's own words. */
+export const castRollQuestion = (signature: string): string => `The FIRST picture is a character's portrait; the SECOND is a frame from a video. Is the person or figure in the video frame the SAME character as in the portrait — the same hair (its colour and length), the same clothes, the same build? Judge who it is, not the pose, the light or the place. Then check each of these features of theirs in the video frame: ${signature.replace(/\s+/g, " ").slice(0, 300)} — list any that are MISSING or changed (for example a head held straight that should be tilted, a closed neutral mouth where the smile should be far too wide). If nobody is in the video frame, say so. Answer with JSON only: {"seen": true or false, "same": true or false, "missing": [short phrases], "why": one short sentence}.`;
+export function readCastRoll(raw: unknown): { seen: boolean; same: boolean; missing: string[]; why: string } | null {
+  const s = String(raw ?? "");
+  try {
+    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as Record<string, unknown>;
+    if (typeof o.same !== "boolean") return null;
+    return { seen: o.seen !== false, same: o.same, missing: Array.isArray(o.missing) ? o.missing.map((m) => String(m).slice(0, 80)).filter(Boolean).slice(0, 6) : [], why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+  } catch { return null; }
+}

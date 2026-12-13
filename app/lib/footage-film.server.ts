@@ -44,6 +44,8 @@ import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
 import { refundTokens } from "./tokens.server";
 import { placeLightWords } from "./footage-cast";
+import { figurePoseOf } from "./figure-pose";
+import { holdThere } from "./stop-point";
 import { anthropicText } from "./anthropic.server";
 import { cameraLookOf, chosenClocks, footageCounters, handToneOf, straightClocks, type CameraLook, type HouseClock } from "./camera-dress";
 import { ffmpegTurn } from "./ffmpeg-turn";
@@ -225,6 +227,8 @@ type MadeMoment = {
   dressed: boolean;
   /** the tries at the camera's look, kept only when one did not render (take.server.ts → DressTry) */
   dress?: { variant: string; ok: boolean; ms: number; err?: string }[];
+  /** the cast looks made for this moment — its picture's, and its finished clip's (admin record) */
+  castCheck?: CastCheck[];
   host: string;
   rolls: number;
   cuts?: number[];
@@ -593,6 +597,16 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const film = FOOTAGE_ONE_TAKE && !night && (camera !== "house" || porchFilm(cast1)) && cast1.moments.length === 1 ? { ...cast1, moments: [{ ...cast1.moments[0], seconds: oneTakeSeconds(cast1.moments[0].seconds) }] }
     : FOOTAGE_ONE_TAKE && !night && camera === "house" ? { ...cast1, moments: withinMinute(cast1.moments) } : cast1;
   const oneShot = film.moments.length === 1 && FOOTAGE_ONE_TAKE && !night;
+  // (THE IDEA PUTS THEM THERE — stop-point.ts → holdThere: a one take whose idea stands somebody somewhere with no way in
+  //  starts with them in place; a clause the writer emptied the place with, or made them appear by, is taken out)
+  if (oneShot && opts.idea && (direction[0] as DirectedMoment | null)?.cam === "hand") {
+    const d0 = direction[0] as Extract<DirectedMoment, { cam: "hand" }>;
+    const held = holdThere(d0.take, opts.idea);
+    if (held.take.there && (!d0.take.there || held.cut.length)) {
+      if (held.cut.length) console.log(`[footage-film] the idea puts them there — taken out of the take: ${held.cut.map((c) => `"${c.slice(0, 90)}"`).join("; ")}`);
+      direction = direction.map((x, i) => (i === 0 ? { ...d0, take: held.take } : x)) as FootageDirection;
+    }
+  }
   // (THE DRESS's options: the phone's kind, the camcorder's digital display and its square)
   const dressOpts = { ...(fOpts.phone ? { phone: fOpts.phone } : {}), ...(fOpts.digital ? { digital: true } : {}), ...(fOpts.square ? { square: true } : {}), ...(fOpts.tape ? { tape: fOpts.tape } : {}) };
   // (the date and time the member picked: the first moment's; the later ones keep their distance from it — and each
@@ -696,7 +710,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           house = m.house;
           if (d.seen && !thingPic) { thingPic = m.scene; await ckpt({ ckFt: thingPic }); }
           await ckpt({ ckFh: JSON.stringify(house) });
-          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
+          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), ...(m.castCheck?.length ? { castCheck: m.castCheck } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
       }
@@ -716,7 +730,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const castIn = !!pictured && !as && d.seen && refs.includes(pictured.pic);
         // (THE CAST MUST CARRY: a moment they are in, drawn from words alone, has their own words — else the job fails)
         if (pictured && !as && d.seen && !refs.length) castCarried(pictured, { prompt, refs, where: `[footage-film] moment ${i + 1}'s scene` });
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir } }) }); }
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, ...(castIn && figurePoseOf(d.take.still)?.hidesFace ? { backView: true } : {}) }) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -846,7 +860,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
-            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
+            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, ...(m.castCheck.length ? { castCheck: m.castCheck } : {}), spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
           };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }

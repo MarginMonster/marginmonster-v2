@@ -65,6 +65,7 @@ import {
 import type { FootageSeries } from "./film-series.ts";
 import { footageTakeTokens } from "./plan-config.ts";
 import { CHILD_SAFE, THING_PERSON, castBrief, childSafe, farPicture, castHeld, castJob, castThing, type FootageCast } from "./footage-cast.ts";
+import { IDEA_WORDS_KEPT, figurePoseOf } from "./figure-pose.ts";
 import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
 import { WHERE_ANY, WHERE_CAMS, whereLine, whereOf } from "./porches.ts";
 
@@ -388,7 +389,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
     cast
       ? `THE THING, said ONCE: ${castBrief(cast)} ${cast.surprise ? "When they are used, they are" : "It is"} in the film where THE IDEA puts ${cast.surprise ? "them" : "it"} and nowhere else — in an idea of one beat, in that beat only, never again after it.`
       : `THE THING, said ONCE: who or what the film is about, when the same one is in more than one moment — its look, what it wears, and for a scare exactly what is wrong with it: ${THING_PERSON} "" when nothing recurs.`,
-    ...(one ? [ONE_TAKE_SHOT] : [FOOTAGE_BUILD, ONE_RECORDING]),
+    ...(one ? [ONE_TAKE_SHOT, IDEA_WORDS_KEPT] : [FOOTAGE_BUILD, ONE_RECORDING, IDEA_WORDS_KEPT]),
     // (…AFTER the build, which it outranks for the first moment: the S10a review's lesson — the later line is the one a
     //  writer weighs most, so the line that must win says so, and comes last)
     ...(night ? [footageNightBrief(night)] : []),
@@ -1034,7 +1035,7 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   // (WHO'S IN IT, 2026-12-12: a cast figure is held to its own portrait — "the reference image" when it is the only
   //  picture handed over (cast.only), the second when the place is the first — never "made wrong" on top of it)
   const castWhich = cast.on && m.seen ? (cast.only && !refs ? "the reference image" : refs === 2 ? "the second reference image" : "") : null;
-  const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich, cast.light || "")}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
+  const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich, cast.light || "", figurePoseOf(m.still))}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
   const end = `${held}${m.seen ? farPicture(still) : ""}${childSafe(still, place, thing)} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`;
   // (the POV's upright light, 2026-12-13: the film's FIRST picture sets every later one's light)
   const tall = o.camera === "pov" && o.aspect === "9:16" ? ` ${POV_TALL_LIGHT}` : "";

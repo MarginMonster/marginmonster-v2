@@ -27,3 +27,41 @@ export function withStopPoint(beats: readonly string[], idea: unknown, who = "th
   const said = `WHERE IT ENDS, as the idea says, above anything before it: ${who} stops ${place} and does not come closer, and is still there in the last frame.`;
   return [...beats.slice(0, -1), `${last.replace(/\s+$/, "")} ${said}`];
 }
+
+/* THE IDEA PUTS THEM THERE, SO THEY ARE THERE (2026-12-13, "The Hallway Light": the idea — "A woman … stands at the far end
+ * under the hallway light, facing the camera … She does not move" — was written "The hallway stretches empty under its
+ * lone light…; at about 4 seconds the woman is already there", and in the clip she slid out from behind the door frame at
+ * ~2 s. The mirror of NO ENTRANCE THE IDEA DOES NOT HAVE: an EMPTY BEAT the idea does not have.) When the idea says somebody
+ * stands, sits, waits or is somewhere and gives no way in, they are THERE from the first frame: the take says so, and
+ * any clause that empties the place or makes them appear is taken out. Code, not a second ask — the writer has had its go. */
+
+/** somebody put in a place by the idea's words */
+const PLACED = /\b(?:stands?|standing|sits?|sitting|seated|waits?|waiting|lies|lying|crouch(?:es|ing)?|kneels?|kneeling|is (?:there|already there|in|at|on|under|by|behind|beside|near))\b/i;
+/** …and a way in, in the idea's words (then the empty start is the idea's own) */
+const ENTRANCE = /\b(?:comes?|walks?|steps?|creeps?|crawls?|runs?|slips?|wanders?|shuffles?|climbs?) (?:in|into|out|through|up|down|round|around|from|toward|towards|onto)\b|\b(?:appears?|enters?|emerges?|arrives?|materiali[sz]es?)\b|\bout of (?:the )?(?:dark|shadows?|nowhere)\b|\binto (?:view|frame|the light|the picture)\b|\bfrom behind\b|\bthen (?:she|he|it|someone|something) is\b/i;
+/** what an invented empty start says */
+const EMPTIED = /\b(?:is|are|stretches|lies|sits|stands|looks|seems|remains)\s+(?:\w+\s+)?empty\b|\bempty (?:of (?:people|anyone)|hallway|corridor|room|doorway|porch|street|road|path|landing|stairs?|kitchen|garage|yard|lawn)\b|\bnobody (?:is )?(?:there|in it)\b|\b(?:appears?|appearing|materiali[sz]es?|suddenly)\b|\balready there\b|\bat (?:about |around )?\d+(?:\.\d+)? seconds?,? (?:the \w+|she|he|it|someone|something) (?:is|stands|appears)\b/i;
+
+/** Does the idea put somebody in place, with no way in? */
+export const ideaPlacesThem = (idea: unknown): boolean => { const s = String(idea ?? ""); return PLACED.test(s) && !ENTRANCE.test(s); };
+
+const clauses = (s: string): string[] => s.split(/(?<=[.;!?])\s+|;\s*/).map((c) => c.trim()).filter(Boolean);
+/** the words without any clause that empties the place or makes them appear — `fill` when nothing is left */
+function unemptied(s: string, fill: string): { s: string; cut: string[] } {
+  const all = clauses(String(s ?? ""));
+  const cut = all.filter((c) => EMPTIED.test(c));
+  if (!cut.length) return { s: String(s ?? ""), cut };
+  const kept = all.filter((c) => !EMPTIED.test(c)).join(" ").trim();
+  return { s: kept ? `${fill} ${kept}` : fill, cut };
+}
+
+/** The take held to an idea that puts them there: there:true, and its still, first two seconds and first beat without
+ *  an invented empty start (the idea's placing sentence put in where one was taken out). `cut`: what was taken out. */
+export function holdThere<T extends { still: string; first?: string; beats: readonly string[]; there?: boolean }>(t: T, idea: unknown): { take: T; cut: string[] } {
+  if (!ideaPlacesThem(idea)) return { take: t, cut: [] };
+  const placing = (clauses(String(idea)).find((c) => PLACED.test(c)) || "").replace(/[.;!?]+$/, "") + ".";
+  const still = unemptied(t.still, placing), b1 = unemptied(t.beats[0] ?? "", placing);
+  const first = typeof t.first === "string" ? unemptied(t.first, placing) : null;
+  const cut = [...still.cut, ...(first?.cut || []), ...b1.cut];
+  return { take: { ...t, there: true, still: still.s, ...(first ? { first: first.s } : {}), beats: [b1.s, ...t.beats.slice(1)] as unknown as T["beats"] }, cut };
+}

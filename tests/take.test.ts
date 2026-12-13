@@ -266,10 +266,10 @@ test("the making: started off its subject, listened to, voiced afterwards — an
   assert.ok(srv.includes("voice_id: voice.id, emotion: voice.emotion, speed: voice.speed"));
   // (the one filming in the takes' own voice — an officer's in a drama; a body cam's dispatcher in the radio's)
   assert.ok(srv.includes('const voice = l.radio ? TAKE_RADIO_VOICE : take.genre === "drama" ? TAKE_OFFICER_VOICE : TAKE_VOICE;'));
-  assert.ok(srv.includes("const placed = placeLines(spoken, total);") && srv.includes('"-filter_complex", takeSound({ lines: placed, roomDb, hasSound }),'));
+  assert.ok(srv.includes("const placed = placeLines(spoken, total);") && srv.includes('"-filter_complex", takeSound({ lines: placed, roomDb, hasSound, hand: !!words.hand }),'));
   assert.ok(srv.includes('"-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac"'));
   // a voice that will not speak → the take without it
-  assert.ok(srv.includes("const soundName = voiced?.name || rawName;"));
+  assert.ok(srv.includes("const soundName = voiced?.name || roomed || rawName;"));
   // a look that will not render ships the take as it is
   assert.ok(srv.includes("const outPath = dressed || path.join(dir, soundName);"));
   // grain is incompressible: the dressed take is encoded under a cap
@@ -842,7 +842,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   assert.ok(srv.includes("const early = cuts.find((t) => t > 0.3 && t < TRIM_WITHIN);") && srv.includes('if (!trimmed && early != null && !rawName.startsWith("takecut-") && !(opts.least && seconds - early < opts.least)) {'));
   assert.ok(srv.includes('"-ss", Math.max(0, early - 0.005).toFixed(3), "-i", path.join(dir, rawName), "-c:v", "libx264", "-preset", "fast", "-tune", "film", "-crf", "18"'));
   assert.ok(srv.includes("(await secondsOf(path.join(dir, cutName))) > 4") && srv.includes("await ckpt({ ckRaw: rawName, ckTrim: String(early) });"));
-  assert.ok(srv.includes("const voiced = await voiceTake(rawName, take, trimmed, opts.voice, { idea: opts.spokenIdea ?? opts.idea ?? \"\" }, voiceRec);") && srv.includes("const all = shiftLines(takeLines(take), trimmed);"));
+  assert.ok(srv.includes("const voiced = await voiceTake(rawName, take, trimmed, opts.voice, { idea: opts.spokenIdea ?? opts.idea ?? \"\", hand: handHeld }, voiceRec);") && srv.includes("const all = shiftLines(takeLines(take), trimmed);"));
   // …and a job that restarts keeps what it found
   assert.ok(read("app", "lib", "job-queue.server.ts").includes('ckSpoke: ck("ckSpoke"), ckCuts: ck("ckCuts"), ckTrim: ck("ckTrim") },'));
   assert.ok(srv.includes("...(cuts.length ? { cuts } : {}), ...(trimmed ? { trimmed } : {}),"), "the piece says where it cut");

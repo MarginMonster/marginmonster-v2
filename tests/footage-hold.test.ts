@@ -81,7 +81,7 @@ test("the film's carried moments are handed the held direction; the writers and 
   const srv = src("../app/lib/footage-film.server.ts");
   assert.match(srv, /if \(from\) carriedOn\.set\(i, "on"\);/);
   assert.match(srv, /: \{ \.\.\.carriedState\(direction\[i - 1\], film\.moments\[i\]\?\.line, film\.filmer\), seen: d\.seen && !!film\.thing, noticed: film\.noticed \} \} : \{\}\),/);
-  assert.match(src("../app/lib/take.server.ts"), /const direction = \(ref: string\) => \(opts\.carried \? carriedPrompt\(lit, camera, ref, opts\.carried\) : takePrompt\(lit, camera, ref\)\);/);
+  assert.match(src("../app/lib/take.server.ts"), /const direction = \(ref: string\) => \(opts\.carried \? carriedPrompt\(lit, camera, ref, keeps && opts\.carried\.seen !== false \? \{ \.\.\.opts\.carried, keeps \} : opts\.carried\) : takePrompt\(lit, camera, ref\)\);/);
   assert.match(ONE_RECORDING, /on the SAME framing/);
   assert.match(ONE_RECORDING, /never a new shot of the new thing/);
   const film = { kind: "scare" as const, camera: "camcorder" as const, aspect: "16:9" as const, place: "A kitchen at night.", thing: "a neat woman" };
