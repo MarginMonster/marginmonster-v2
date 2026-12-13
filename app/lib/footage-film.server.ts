@@ -52,10 +52,10 @@ import {
   FOOTAGE_CARDS, FOOTAGE_LEAST_SECONDS, FOOTAGE_ONE_TAKE, oneTakeSeconds, footageOptsOf, shapeMoments, todTime, type FootageOpts, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
   footageScenePrompt, momentCount, carriedState, FILMER_MOVES, filmerOut, filmerIsWoman, castOutline, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
-  nightTitle, onNight, porchFilm,
+  fallbackKeeps, nightTitle, onNight, porchFilm,
   type DirectedMoment, type FootageDirection, type FootageMoment, type FootageOutline,
 } from "./footage-film";
-import { HOUSE_LENGTHS, todOf } from "./footage-options";
+import { HOUSE_LENGTHS, ONE_TAKE_MOST, todOf } from "./footage-options";
 /** A house film's moments, a minute at most: a part past it is cut short, and none starts after it. */
 const withinMinute = <M extends { seconds: number }>(ms: M[]): M[] => { const max = HOUSE_LENGTHS[HOUSE_LENGTHS.length - 1]; let used = 0; const out: M[] = []; for (const m of ms) { if (used >= max) break; const sec = Math.min(m.seconds, max - used); out.push({ ...m, seconds: sec }); used += sec; } return out; };
 import { cleanPov, type HorrorPov } from "./horror-pov";
@@ -69,7 +69,7 @@ import { FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, sameWords, shape
 import { footageLastPrompt, lastFrameWanted } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
 const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
-import { camToday, drawClothed, drawPicture, generateTake, imageRef, makeTake, renders, rerolls, run, stamp, type TakeDress } from "./take.server";
+import { camToday, capLength, drawClothed, drawPicture, generateTake, imageRef, makeTake, renders, rerolls, run, stamp, type TakeDress } from "./take.server";
 import { dressedInWater } from "./story-picture";
 import { checkpointJob, ffprobeBin, runFfmpeg } from "./ugc-ad-pipeline.server";
 
@@ -466,7 +466,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     console.error(`[footage-film] ${why} — ONE take is made instead`);
     await ckpt({ ckFo: JSON.stringify({ v: 1, single: why, ...(outline ? { outline } : {}) }) });
     const card = night ? undefined : footageFrom(opts.from, camera);
-    const idea = String(opts.idea || "").trim() || (outline ? footageIdea(outline) : "");
+    // (WHAT THE MEMBER REVIEWED IS WHAT RENDERS, 2026-12-13: a reviewed outline's own words, title, time of day and
+    //  length go into the take it falls back to — the doorbell's fell back with none of them: a new title, a 15 s file,
+    //  the house's night on its clock and in its picture)
+    const idea = (outline ? footageIdea(outline) : "") || String(opts.idea || "").trim();
+    const kept1 = fallbackKeeps(fOpts, outline, FOOTAGE_ONE_TAKE && !night);
     // (a card whose own words are the idea is that card, exactly as it is; anything else is written, from the card)
     const ready = card && (!idea || sameWords(idea, card.premise)) ? card.key : undefined;
     // (a next night with no outline and no words of its own: one take of where the last night stopped)
@@ -475,7 +479,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     if (camera === "house") {
       return generateHouseTake({
         shopId: opts.shopId, ...(ready ? { scareKey: ready } : { idea: said, from: card?.key, room: outline?.moments[outline.moments.length - 1]?.room || night?.last.rooms[night.last.rooms.length - 1] }),
-        lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time, cast: opts.cast, section: opts.section, jobId: opts.jobId,
+        lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time, cast: opts.cast, section: opts.section, jobId: opts.jobId, ...kept1,
         resume: { ckScare: resume("ckScare"), ckHouse: resume("ckHouse"), ckSet: resume("ckSet"), ckScene: resume("ckScene"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCut: resume("ckCut") },
       }).then(keep);
     }
@@ -521,7 +525,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   // (THE LENGTH RULE — footage-mode.ts: a piece of one shot is 8 to 12 seconds, whatever the outline or an old draft says)
   const cast1 = castOutline(outline, cast);
   //  …and a house film is a minute at most (footage-options.ts — the house camera's own rule)
-  const film = FOOTAGE_ONE_TAKE && !night && camera !== "house" && cast1.moments.length === 1 ? { ...cast1, moments: [{ ...cast1.moments[0], seconds: oneTakeSeconds(cast1.moments[0].seconds) }] }
+  // (…and a porch film of one moment is ONE TAKE too: the doorbell's length chips are the one take's 8–12)
+  const film = FOOTAGE_ONE_TAKE && !night && (camera !== "house" || porchFilm(cast1)) && cast1.moments.length === 1 ? { ...cast1, moments: [{ ...cast1.moments[0], seconds: oneTakeSeconds(cast1.moments[0].seconds) }] }
     : FOOTAGE_ONE_TAKE && !night && camera === "house" ? { ...cast1, moments: withinMinute(cast1.moments) } : cast1;
   const oneShot = film.moments.length === 1 && FOOTAGE_ONE_TAKE && !night;
   // (THE DRESS's options: the phone's kind, the camcorder's digital display and its square)
@@ -796,6 +801,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     }
     outName = j.name; seconds = j.seconds; starts = j.starts; cards = j.cards;
   } else {
+    // (ONE TAKE: the finished file measured and cut to its rule — never kept longer than ONE_TAKE_MOST)
+    if (oneShot) outName = await capLength(outName, ONE_TAKE_MOST);
     seconds = Math.round((pictureOf(path.join(dir, outName)).seconds || seconds) * 100) / 100;
   }
 

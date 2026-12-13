@@ -44,6 +44,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { ffmpegArgsFor, withThreadCap } from "./ffmpeg-threads.ts";
+import { capFile } from "./take-length";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { camDate, cameraLookOf, chosenClocks, dressFilter, handToneOf, type CameraLook, type DressOptions } from "./camera-dress";
@@ -341,6 +342,16 @@ async function voiceTake(rawName: string, take: Take, trimmed = 0, filmVoice?: F
 /** THE ROOM ON ITS OWN — a take nobody speaks over (a house camera's): its room lifted to a real level with the
  *  microphone's low hiss under it (takeSound with no lines). The file's name, or null (the take is kept as it
  *  is). The picture is copied, never re-encoded. */
+/** ONE TAKE'S LENGTH, MADE REAL (take-length.ts): the finished file measured, and one over `most` seconds cut to it — a
+ *  new file on the renders disk and its mirror. Throws when it cannot be cut. */
+export async function capLength(name: string, most: number): Promise<string> {
+  const c = capFile(renders(), name, most, `capped-${stamp()}.mp4`);
+  if (c.name === name) return name;
+  console.log(`[take] the finished file was ${c.was.toFixed(2)} s — cut to ${c.now.toFixed(2)} s (its rule: ${most} s at most)`);
+  try { await mirrorRender(c.name, fs.readFileSync(path.join(renders(), c.name))); } catch { /* the disk copy is what is used */ }
+  return c.name;
+}
+
 export async function roomTake(rawName: string): Promise<string | null> {
   const dir = renders(), rawPath = path.join(dir, rawName);
   try {

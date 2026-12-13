@@ -181,7 +181,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   // the roll starts on the room as the take finds it and is told to arrive at the scene, fifteen seconds, wide
   // (fifteen unless a found-footage FILM's moment asks for fewer — never under a part's five (a minute over four
   //  cameras — footage-options.ts), never over the walk-in's fifteen)
-  assert.ok(srv.includes("const seconds = Math.max(HOUSE_PART_MIN, Math.min(HOUSE_TAKE_SECONDS, Math.round(o.seconds ?? HOUSE_TAKE_SECONDS)));"));
+  assert.ok(srv.includes("const seconds = houseTakeSeconds(o, HOUSE_TAKE_SECONDS);") /* (never over the one take's rule as one take: footage-doorbell-day.test.ts) */);
   // (…flying(): a roll this job asked for before it was stopped is waited for, never asked — and paid — for again)
   assert.ok(srv.includes('rollTake({ ...flying(), first: imageRef(base, set), scene: imageRef(base, scene), direction, aspect: "16:9", seconds })'));
   assert.ok(srv.includes("const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);"));
@@ -203,7 +203,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   // A HOUSE CARD'S WORDS CHANGED: the writer starts from that card, in the room picked (else the card's own) — and a
   // writer that fails falls back to that card as it is
   assert.ok(srv.includes("const from = houseScare(o.from || (cast ? o.scareKey : undefined));") && srv.includes('const room = houseRoom(o.room) || (from ? houseRoom(from.room) : undefined) || houseRoom("living");'));
-  assert.ok(srv.includes('houseWriterBrief(o.idea || (cast && from ? from.premise : ""), room, from, cast)') && srv.includes("const fallback = from || HOUSE_SCARES[0];") && srv.includes("scare = written || { ...fallback, title: fallback.name };"));
+  assert.ok(srv.includes('houseWriterBrief(o.idea || (cast && from ? from.premise : ""), room, from, cast, o.tod)') && srv.includes("const fallback = from || HOUSE_SCARES[0];") && srv.includes("scare = written || { ...fallback, title: fallback.name };"));
   assert.ok(srv.includes("...(opts.from && opts.idea ? { from: opts.from } : {}),"), "the piece says which card it was written from");
   // the making runs without the database (a local run uses it); only generateHouseTake reads and writes rows
   const make = srv.slice(srv.indexOf("export async function makeHouseTake"), srv.indexOf("export async function generateHouseTake"));

@@ -1560,6 +1560,8 @@ async function runJob(
             // (the card the member's own words started from — its direction is where the writer starts)
             from: ck("takeFrom"),
             room: ck("takeRoom"),
+            // (ONE TAKE, 2026-12-13: the time of day the member picked, the length they chose — never longer than the rule)
+            tod: ck("takeTod"), seconds: typeof payload.takeSeconds === "number" ? payload.takeSeconds : undefined, most: (await import("./footage-options")).ONE_TAKE_MOST,
             lapse: typeof payload.takeLapse === "boolean" ? payload.takeLapse : undefined,
             ir: typeof payload.takeIr === "boolean" ? payload.takeIr : undefined,
             date: ck("takeDate"), time: ck("takeTime"),

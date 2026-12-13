@@ -54,8 +54,8 @@
  * NOT YET FILMED: nothing here has been run against the writer or a video model (2026-11-25: the local writer has no
  * credit, and a roll costs money). Every wording below is built from the single takes' own, which were. */
 
-import { camDate, camWhenJob, cameraLookOf, filterPath, heldJob, type CameraLook, type HouseClock } from "./camera-dress.ts";
-import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, PORCH, houseRoom, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
+import { camDate, camWhenJob, cameraLookOf, chosenClocks, filterPath, heldJob, type CameraLook, type HouseClock } from "./camera-dress.ts";
+import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, NIGHT, PORCH, houseRoom, placeByLight, houseScare, houseTimes, parseHouseScare, parseHouseTrace, type HouseScare } from "./house-cam.ts";
 import {
   DRAMA_BOUNDS, DRAMA_CAUGHT, HAND_CAMS, OWN_SCARE, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_OPENS_SECONDS, TAKE_WRONG,
   familyOf, footageEta, footageJob, footageScare, hurtIn, parseTake, shapeFor, takeIdea, takeMood, takeOpensPrompt,
@@ -72,7 +72,7 @@ export const FOOTAGE_MAX_MOMENTS = 8;
 /** ONE TAKE — footage-mode.ts (the owner's "8-10 second shorts, 1 video, no cuts"). */
 export { FOOTAGE_ONE_TAKE, FOOTAGE_ONE_TAKE_SECONDS, FOOTAGE_LEAST_SECONDS, FOOTAGE_MOST_SECONDS, oneTakeSeconds } from "./footage-mode.ts";
 import { FOOTAGE_ONE_TAKE, FOOTAGE_ONE_TAKE_SECONDS, oneTakeSeconds } from "./footage-mode.ts";
-import { HOUSE_PART_MIN, TOD_CLOCK, TOD_DEFAULT, camNameOf, camShapeOf, camcorderLookOf, houseCamsOf, houseParts, orientAspect, orientOf, phoneKindOf, takeSecondsFor, todIr, todLight, todOf, type HouseCam, type PhoneKind, type TimeOfDay } from "./footage-options.ts";
+import { HOUSE_PART_MIN, ONE_TAKE_MOST, TOD_CLOCK, TOD_DEFAULT, todClockTime, camNameOf, camShapeOf, camcorderLookOf, houseCamsOf, houseParts, orientAspect, orientOf, phoneKindOf, takeSecondsFor, todIr, todLight, todOf, type HouseCam, type PhoneKind, type TimeOfDay } from "./footage-options.ts";
 /** THE ONE SHOT, as the writer is told it — everything the week's films taught, inside one take. */
 export const ONE_TAKE_SHOT = "IT IS ONE UNBROKEN SHOT of about ten seconds, and it is the whole film: no cuts, no moments, no titles, no time passing. FROM ITS FIRST FRAME the place is as it is, everyone in it already there doing the ordinary thing — never an empty room that fills, never a camera that has to find the scene. ONE THING HAPPENS, at about a given second (say it: \"at about 4 seconds\"), and the line says how the shot ends by its last second. Nothing and nobody appears in place: whatever comes in arrives by moving — from behind something, out of the dark, or in from a real edge of the frame — and whatever leaves goes the same way. A thing THE IDEA keeps small, far or brief stays that way and never comes at the camera; a figure partly seen is a body standing in the room, never a floating face. The camera holds its framing with only a hand's small drift, unless THE IDEA says the one filming moves. THE END IS THEIRS: if THE IDEA says how it ends, it ends exactly that way. A figure that comes in STAYS where it stops, still, to the last frame (what the camera does best, and the most ominous) — it goes away again ONLY when THE IDEA says it goes, and then the place it came from is empty to the end. Whatever the people do (blow out candles, shut a door) is done by the end and stays done. The line ends by saying what the LAST frame shows. Nothing in it has eyes that glow, and nothing in the picture has writing on it.";
 /** How long a card stands on black before its moment, in seconds. */
@@ -312,7 +312,7 @@ const ROOMS_LIST = HOUSE_ROOMS.map((r) => `"${r.key}" — ${r.name}: ${r.empty}`
 /** THE PORCH (Phase B — the doorbell): a house film whose every moment is on the porch is the doorbell's. Its
  *  writers are told the porch's own words (house-cam.ts → PORCH.camera), and its moments are never put in a room. */
 export const porchFilm = (o: Pick<FootageOutline, "camera" | "moments">): boolean => o.camera === "house" && o.moments.length > 0 && o.moments.every((m) => m.room === PORCH.key);
-const PORCH_LIST = `"${PORCH.key}" — ${PORCH.name}: ${PORCH.empty}`;
+const porchList = (tod?: string) => `"${PORCH.key}" — ${PORCH.name}: ${placeByLight(PORCH, tod).empty}`;
 const secondsRule = (camera: CameraLook): string => (camera === "house"
   ? "10 to 15 — 10 for a moment nothing comes into, 15 for one where it stands still a long time"
   : "6 to 12 — short for a glimpse, 10 to 12 for the payoff");
@@ -356,7 +356,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
   const n = one ? 1 : Math.max(2, momentCount(count));
   const house = camera === "house";
   // (the doorbell's film: the porch's own words wherever a house's cameras would be described)
-  const bell = house && porch ? PORCH.camera : undefined;
+  const bell = house && porch ? placeByLight(PORCH, opts.tod).camera : undefined;
   // (the night its example cards count from: a next night's own — never "NIGHT 1" beside "never back to NIGHT 1")
   const first = night ? Math.max(1, Math.floor(night.night) || 1) : 1;
   return [
@@ -369,7 +369,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
     ...(from ? [`IT STARTS FROM A READY-MADE TAKE, "${from.name}". Its own words were: ${from.premise} — That take is ONE moment: the film's payoff, or close to it. Outline the film that leads up to it, changed wherever THE IDEA changes its words.`] : []),
     'WHAT KIND IT IS — "scare": the idea is frightening, something that should not be there. "plain": it is NOT a horror at all — a dog caught opening the fridge, a meteor on a dashboard phone, a surprise party, a traffic stop; then nothing in it is a creature and nothing is made frightening.' + (night ? ` This footage is "${night.last.kind}", as the footage before it was.` : ""),
     bell
-      ? `THE PLACE, said ONCE: this house's front porch as its doorbell sees it — whose house it is and what kind of street it is on, in a sentence or two. The porch is the one below, exactly as it is: it is never described differently.\n${PORCH_LIST}`
+      ? `THE PLACE, said ONCE: this house's front porch as its doorbell sees it — whose house it is and what kind of street it is on, in a sentence or two. The porch is the one below, exactly as it is: it is never described differently.\n${porchList(opts.tod)}`
       : house
       ? "THE PLACE, said ONCE: this house — whose it is and what kind of house, in a sentence or two. Its rooms are the ones listed below, exactly as they are: a room is never described differently."
       : "THE PLACE, said ONCE: the one place the whole film happens in, described so that it can be drawn the same in every moment — what kind of place it is, its walls and floor, its light, and two or three things in it that will be recognised each time — AND THE PEOPLE IN IT WHO ARE NOT THE THING, when THE IDEA has any (a family, kids round a birthday cake, guests): who they are and what they wear, in a few words (the place is 280 characters at most, the people included), so they are the same people in every moment. They fill the frame doing the ordinary thing; the thing is never one of them.",
@@ -540,7 +540,7 @@ export function footageMomentBrief(o: FootageOutline, index: number, note?: stri
     `Write ANOTHER take on moment ${i + 1}: something DIFFERENT that the camera catches at this point of the film — the same place, the same thing, the same step of the build — not a rewording of what is there. ${step}`,
     ...(asked ? [`THE MEMBER ASKS: ${asked}`] : []),
     "It is ONE continuous shot that a real camera could film in the seconds it has: no cut, no jump in time, ONE thing happening. Write what THE CAMERA CATCHES — who or what, where in the place, what it does. NEVER what anybody says. No blood, no gore, nobody hurt, everyone clothed.",
-    ...(o.camera === "house" ? [porchFilm(o) ? `Every moment is on the porch, from its doorbell:\n${PORCH_LIST}` : `The rooms a camera can be in:\n${ROOMS_LIST}`] : []),
+    ...(o.camera === "house" ? [porchFilm(o) ? `Every moment is on the porch, from its doorbell:\n${porchList(o.tod)}` : `The rooms a camera can be in:\n${ROOMS_LIST}`] : []),
     ...(o.camera === "bodycam" ? [WORN_BOUNDS] : []),
     `Answer with JSON only, the line in the language the outline is written in: {"when": its card — the card it has, unless the new moment happens at another time — ${cardRule(o.camera, night ? Math.max(1, Math.floor(night.night) || 1) : 1)}, "line": one sentence, 180 characters at most, "seconds": ${secondsRule(o.camera)}${o.camera === "house" ? ', "room": the room, by its key' : ""}}`,
   ].join("\n");
@@ -603,7 +603,7 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
   const which = only && only.length ? `Write ONLY moment${only.length > 1 ? "s" : ""} ${numbers(only, n)} — the others are written.` : "";
   // (a house camera's rooms are the kept house's own — drawn once, from house-cam.ts's words — so the writer is shown
   //  each room a moment is in, as its camera has it: a door it names must be one of that room's)
-  const rooms = [...new Set(o.moments.map((m) => houseRoom(m.room)?.key || "living"))].map((k) => houseRoom(k)).filter((r): r is NonNullable<typeof r> => !!r);
+  const rooms = [...new Set(o.moments.map((m) => houseRoom(m.room)?.key || "living"))].map((k) => houseRoom(k)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => placeByLight(r, o.tod));
   const head = [
     `THE FILM: "${o.title}" — ${kindLine(o)}.`,
     o.camera === "house"
@@ -620,7 +620,7 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
     `${FOOTAGE_BUILD} Here THE IDEA is the outline itself: the last moment ends the way its own line says. Keep the first moment as small as its line makes it, and never bring the thing closer than a moment's line does.`,
   ];
   if (o.camera === "house") {
-    const bell = porchFilm(o) ? PORCH.camera : undefined;
+    const bell = porchFilm(o) ? placeByLight(PORCH, o.tod).camera : undefined;
     return [
       bell ? bell.direction(n) : `You are directing a found-footage FILM recorded by the security cameras of ONE house: ${n} moment${n > 1 ? "s" : ""}, each ONE continuous shot from a camera fixed high in the corner of a room, at night. Nobody holds the camera, it NEVER moves, and nothing is ever said. The film is already outlined; you turn each moment's line into the parts its shot is filmed from. Change nothing that a line says happens.`,
       ...head,
@@ -1414,7 +1414,23 @@ export function shapeMoments(moments: readonly FootageMoment[], camera: CameraLo
   return [{ ...moments[0], seconds: camera === "house" ? FOOTAGE_ONE_TAKE_SECONDS : oneTakeSeconds(o.seconds) }];
 }
 /** The hour on the camera's clock for a time of day, "HH:MM" (when the member set no time of their own). */
-export const todTime = (tod: TimeOfDay): string => { const s = TOD_CLOCK[tod]; return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`; };
+export const todTime = (tod: TimeOfDay): string => todClockTime(tod);
+
+/** WHAT A FILM THAT FALLS BACK TO ONE TAKE KEEPS (2026-12-13): the time of day the member picked, the title they
+ *  reviewed, and — as ONE TAKE — the length they chose (8–12) and the rule's most. */
+export function fallbackKeeps(o: Pick<FootageOpts, "tod" | "todAsked" | "seconds">, outline: Pick<FootageOutline, "title"> | null | undefined, oneRule: boolean): { tod?: TimeOfDay; title?: string; seconds?: number; most?: number } {
+  return { ...(o.todAsked ? { tod: o.tod } : {}), ...(outline?.title ? { title: outline.title } : {}), ...(oneRule ? { seconds: oneTakeSeconds(o.seconds), most: ONE_TAKE_MOST } : {}) };
+}
+
+/** THE CLOCK A HOUSE ONE TAKE PRINTS (2026-12-13 — a Day doorbell printed 01:36, the house's own night, under a stage
+ *  that said 14:10): a film's moment prints the clock its card says; else the date and time the member picked — and,
+ *  when no time was typed, THE TIME OF DAY's hour; else the house's own night, as it was. */
+export function oneTakeClock(night: HouseClock, o: { clock?: HouseClock; date?: string; time?: string; tod?: string }): HouseClock {
+  if (o.clock) return o.clock;
+  const tod = todOf(o.tod);
+  const time = o.time || (tod ? todClockTime(tod) : undefined);
+  return o.date || time ? chosenClocks([night], o.date, time)[0] : night;
+}
 /** WHAT THE WRITER IS TOLD OF THE OPTIONS: the light, the square, and a house's cameras in the order the film cuts
  *  between them. */
 function optionLines(camera: CameraLook, o: Partial<FootageOpts>, parts: FootageOpts["parts"] | null, porch: boolean): string[] {

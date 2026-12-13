@@ -164,11 +164,47 @@ const LIGHT_WORDS: Record<Exclude<HouseLight, "ir">, { relit: string; same: stri
   dusk: { relit: "the same grain — but in COLOUR, AT DUSK: the last blue light at the windows, a lamp just on and warm, the corners going dim", same: "the same dusk light, in colour, and the same grain", take: "in the evening at dusk, in colour: the last blue light at the windows, a lamp just on and warm" },
 };
 
+/** THE LIGHT OUTSIDE (2026-12-13 — a Day doorbell came back the night porch): a place outdoors is lit by the sky,
+ *  never "through the windows"; by day nothing in it is dark, at dusk the porch lamp is just on. */
+const PLACE_LIGHT: Record<"day" | "dusk", { relit: string; same: string; take: string }> = {
+  day: { relit: "the same grain — but in COLOUR and BY DAY, in the afternoon: bright daylight over the porch, the path, the lawn and the street, a pale sky, every colour as it is, the porch lamp and the street lamp off, nothing in darkness", same: "the same afternoon daylight, in colour, and the same grain", take: "by day, in the afternoon, in colour: bright daylight over the porch, the path and the street, the porch lamp off" },
+  dusk: { relit: "the same grain — but in COLOUR, AT DUSK: the last blue light in the sky, the porch lamp just on and warm, the street lamp lit far off, the lawn going dim", same: "the same dusk light, in colour, and the same grain", take: "at dusk, in colour: the last blue light in the sky, the porch lamp just on and warm" },
+};
+const lightWords = (hl: Exclude<HouseLight, "ir">, place?: PlaceCamera) => (place && (hl === "day" || hl === "dusk") ? PLACE_LIGHT[hl] : LIGHT_WORDS[hl]);
+
+/** THE WORDS THAT SET A PLACE AT NIGHT, turned to the time of day ("day" / "evening"; anything else: as written) —
+ *  a place's own words, never the member's. The porch was written for the night only ("every moment is at night",
+ *  "a dark front lawn", "out of the dark"), so a Day doorbell's writers and its take were told the night. */
+export function byLight(s: string, tod?: string): string {
+  if (tod !== "day" && tod !== "evening") return s;
+  const day = tod === "day";
+  return s
+    .replace(/\bevery moment is at night\b/g, day ? "every moment is by day, in the afternoon" : "every moment is at dusk")
+    .replace(/\b([Aa]n) ordinary night\b/g, (_m, a: string) => `${a} ordinary ${day ? "afternoon" : "evening"}`)
+    .replace(/,? out of the dark(?:ness)?\b/g, "")
+    .replace(/\bfrom the darkness\b/g, "from out of sight")
+    .replace(/\bat night\b/g, day ? "by day" : "at dusk")
+    .replace(/\bdark (front lawn|lawn|street|path|garden|pavement)\b/g, "$1")
+    .replace(/\ba street lamp far off\b/g, day ? "a street lamp far off, unlit" : "a street lamp far off, just lit")
+    .replace(/ is black\./g, ` is ${day ? "empty" : "in shadow"}.`);
+}
+
+/** A PLACE as a time of day sees it: its own words, and its camera's, by that light (rooms are as they are). */
+export function placeByLight<R extends { empty: string; camera?: PlaceCamera }>(room: R, tod?: string): R {
+  if (!room.camera || (tod !== "day" && tod !== "evening")) return room;
+  const c = room.camera, L = (s: string) => byLight(s, tod);
+  return {
+    ...room, empty: L(room.empty),
+    camera: { ...c, shot: L(c.shot), words: L(c.words), outline: L(c.outline), kinds: L(c.kinds), writer: L(c.writer), build: L(c.build), nobody: L(c.nobody),
+      direction: (n: number) => L(c.direction(n)), comes: (...a: Parameters<PlaceCamera["comes"]>) => L(c.comes(...a)), walks: (...a: Parameters<PlaceCamera["walks"]>) => L(c.walks(...a)) },
+  };
+}
+
 /** The picture model's prompt for a scene in a room: the room's own picture, with only what the scene adds.
  *  (`withPerson`: the second reference image is somebody — the thing — already drawn, so it is the same one.)
  *  Nothing added: the room as it is (relit, when the night vision is off). */
 export function scenePrompt(adds: string, opts: { withPerson?: boolean; place?: PlaceCamera } & SceneLight = {}): string {
-  const look = opts.light && opts.light !== "ir" ? (opts.relight ? LIGHT_WORDS[opts.light].relit : LIGHT_WORDS[opts.light].same) : "the same infrared grey and grain";
+  const look = opts.light && opts.light !== "ir" ? (opts.relight ? lightWords(opts.light, opts.place).relit : lightWords(opts.light, opts.place).same) : "the same infrared grey and grain";
   const what = adds.trim().replace(/\.$/, "");
   const add = what ? `with ONLY this added: ${what}. Nothing else in the room changes.` : "with nothing added: NOBODY is in the room, and nothing in it changes.";
   const same = opts.place ? opts.place.scene : "the same room, the same camera high in the corner, every piece of furniture and every door where it is";
@@ -181,14 +217,16 @@ export function scenePrompt(adds: string, opts: { withPerson?: boolean; place?: 
 export function houseTakePrompt(o: { beats: string[]; never: string; sound: string; room?: string; ir?: boolean; tod?: string; place?: PlaceCamera }): string {
   const where = o.room ? `a ${o.room.trim().toLowerCase()}` : "the room";
   const hl = houseLightOf(o);
-  const light = hl === "ir" ? "at night in infrared" : LIGHT_WORDS[hl].take;
+  const light = hl === "ir" ? "at night in infrared" : lightWords(hl, o.place).take;
+  // (a place's own night words, by the time of day's light — the beats and the sound its writer was given included)
+  const L = (s: string): string => { const x = byLight(s, o.tod); return o.place && x !== s ? x.replace(/\ba quiet house by day, a clock ticking\b/, "a quiet street by day, birds, a car passing far off").replace(/\ba quiet house at dusk, a clock ticking\b/, "a quiet street at dusk, a dog barking far off") : x; };
   const text = [
     `${o.place ? o.place.take(light) : `A fixed home security camera mounted high in the corner of ${where} records ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is screwed to the wall.`} One continuous shot, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.`,
-    ...o.beats.map((b) => b.trim()),
+    ...o.beats.map((b) => L(b.trim())),
     ...(childSafe(...o.beats) ? [childSafe(...o.beats).trim()] : []),
-    o.never.trim(),
+    L(o.never.trim()),
     "The light does not change; the picture never glitches.",
-    `Sound: ${o.sound.trim().replace(/\.$/, "")}. No voice at all. No music.`,
+    `Sound: ${L(o.sound.trim().replace(/\.$/, ""))}. No voice at all. No music.`,
   ].join(" ");
   return text.slice(0, 2400);
 }
@@ -359,7 +397,8 @@ function houseDirectionLines(s: HouseScare): string {
 /** WRITE ME ONE — the brief for the writer when a member describes a house-camera scare of their own. `from`: the
  *  card their words started from (its own direction is where the writer starts). The answer is JSON:
  *  { title, who, thing, set, door, stands, waits, acts, sound }. */
-export function houseWriterBrief(idea: string, room: Pick<HouseRoom, "name" | "empty" | "camera">, from?: HouseScare, cast?: FootageCast | null): string {
+export function houseWriterBrief(idea: string, place: Pick<HouseRoom, "name" | "empty" | "camera">, from?: HouseScare, cast?: FootageCast | null, tod?: string): string {
+  const room = placeByLight(place, tod);
   const own = room.camera;
   const brief = [
     own ? own.writer : "You are directing ONE continuous fifteen-second shot from a home security camera: fixed high in the corner of a room, at night. Nobody is holding it; nobody is filming; nothing is said. Not a story: a moment.",
@@ -640,18 +679,18 @@ export function carriedHouseScare<T extends Pick<HouseScare, "beats" | "thing">>
   };
 }
 
-const lookOf = (o: { ir?: boolean; tod?: string }) => { const hl = houseLightOf(o); return hl === "ir" ? "the same infrared grey and grain" : LIGHT_WORDS[hl].same; };
+const lookOf = (o: { ir?: boolean; tod?: string }, room?: string) => { const hl = houseLightOf(o); return hl === "ir" ? "the same infrared grey and grain" : lightWords(hl, placeCamera(room)).same; };
 const sameOf = (room?: string) => placeCamera(room)?.scene || "the same room, the same camera high in the corner, every piece of furniture and every door where it is";
 
 /** The FIRST FRAME of a moment that goes on: the last frame of the clip before (the reference), a few seconds later —
  *  nobody in it has moved back. */
 export function carriedSetPrompt(s: { room?: string }, opts: { ir?: boolean; tod?: string } = {}): string {
-  return `Wide 16:9 picture. EXACTLY the reference image — the same frame, a few seconds later, with exactly its framing: not one inch wider, closer or turned: ${sameOf(s.room)}, ${lookOf(opts)}. Whoever or whatever is in it is still there, exactly where the reference image shows them, the same pose, the same face, the same clothes: it has NOT moved back, not one step back the way it came. Nothing is added and nothing is taken away. No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
+  return `Wide 16:9 picture. EXACTLY the reference image — the same frame, a few seconds later, with exactly its framing: not one inch wider, closer or turned: ${sameOf(s.room)}, ${lookOf(opts, s.room)}. Whoever or whatever is in it is still there, exactly where the reference image shows them, the same pose, the same face, the same clothes: it has NOT moved back, not one step back the way it came. Nothing is added and nothing is taken away. No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
 }
 
 /** The END of a moment that goes on: from its first frame (the first reference, the thing already in it) and the
  *  picture the thing was first drawn in (the second) — the same one moved on, never a second one. */
 export function carriedScenePrompt(s: Pick<HouseScare, "scene" | "thing"> & { room?: string }, opts: { ir?: boolean; tod?: string } = {}): string {
   const now = s.scene.replace(/\{thing\}/g, s.thing.again).trim().replace(/\.$/, "");
-  return `Wide 16:9 picture. EXACTLY the first reference image — ${sameOf(s.room)}, ${lookOf(opts)} — a few seconds later. NOW: ${now}. There is only ONE of it in the picture: the one already in the first reference image (the same face, body and clothes as in the second reference image), moved on to where it now is — never a second one, and never further away than it was. Nothing else in the picture changes. No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
+  return `Wide 16:9 picture. EXACTLY the first reference image — ${sameOf(s.room)}, ${lookOf(opts, s.room)} — a few seconds later. NOW: ${now}. There is only ONE of it in the picture: the one already in the first reference image (the same face, body and clothes as in the second reference image), moved on to where it now is — never a second one, and never further away than it was. Nothing else in the picture changes. No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
 }

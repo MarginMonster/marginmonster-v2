@@ -1193,7 +1193,7 @@ test("A JOB IS NEVER LOST: no outline, or fewer than two moments directed → ON
   assert.ok(one.includes('resume: { ckTake: resume("ckTake"), ckStill: resume("ckStill"), ckOpens: resume("ckOpens"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCuts: resume("ckCuts"), ckTrim: resume("ckTrim") },'));
   assert.ok(one.includes('resume: { ckScare: resume("ckScare"), ckHouse: resume("ckHouse"), ckSet: resume("ckSet"), ckScene: resume("ckScene"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCut: resume("ckCut") },'));
   // (a card whose own words are the idea is that card exactly as it is; a film's idea as one take is its payoff)
-  assert.ok(one.includes("const ready = card && (!idea || sameWords(idea, card.premise)) ? card.key : undefined;") && one.includes('const idea = String(opts.idea || "").trim() || (outline ? footageIdea(outline) : "");'));
+  assert.ok(one.includes("const ready = card && (!idea || sameWords(idea, card.premise)) ? card.key : undefined;") && one.includes('const idea = (outline ? footageIdea(outline) : "") || String(opts.idea || "").trim();') /* (2026-12-13: the reviewed outline's words first — footage-doorbell-day.test.ts) */);
   // nothing to film from at all is an error, never a made-up take
   assert.ok(srv.includes('throw new Error("[footage-film] nothing to film: no outline, and no idea to write one from");'));
   // ONE MOMENT LEFT is the piece as it is — never rolled again as "one take"
@@ -1438,7 +1438,7 @@ test("THE DATE AND TIME ON THE CAMERA, PICKED IN SETUP (2026-12-12): the page po
   const ts = read("app", "lib", "take.server.ts");
   assert.ok(ts.includes("opts.date, opts.time)[0];") && ts.includes('camera === "camcorder" && picked ? { stamp: camStamp(night) } : {}'));
   const hs = read("app", "lib", "house-take.server.ts");
-  assert.ok(hs.includes("if (!o.clock && (o.date || o.time)) cut = { ...cut, clock: chosenClocks([cut.clock], o.date, o.time)[0] };"));
+  assert.ok(hs.includes("cut = { ...cut, clock: oneTakeClock(cut.clock, o) };") /* (2026-12-13: and the time of day's hour — footage-doorbell-day.test.ts) */);
 
   // THE PAGE: the row lives inside the settings card, only for a printing camera; pre-filled with the first frame's own
   // stamp; every form posts what is shown; the action reads it; the frames on the reel print it

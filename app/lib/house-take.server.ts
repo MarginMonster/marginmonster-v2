@@ -36,13 +36,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
-import { camDate, chosenClocks, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
+import { camDate, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
 import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, keptHouseOf, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
-import { HOUSE_PART_MIN } from "./footage-options";
+import { houseTakeSeconds } from "./footage-options";
+import { oneTakeClock } from "./footage-film";
 import { mirrorRender } from "./object-storage.server";
 import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
-import { cutsIn, drawClothed, drawPicture, dressTake, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
+import { capLength, cutsIn, drawClothed, drawPicture, dressTake, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { castHeld, castPictured, castRecord, cleanFootageCast, figureSaid, withFigure } from "./footage-cast";
 
@@ -71,6 +72,11 @@ export type HouseTakeOptions = {
   /** the card the member's words started from (they changed its words in the builder's box) — its direction is
    *  where the writer starts */
   from?: string;
+  /** THE TITLE THE MEMBER REVIEWED (a film that fell back to one take): the piece keeps it, not the writer's own */
+  title?: string;
+  /** ONE TAKE: the finished file is never longer than this many seconds (footage-options.ts → ONE_TAKE_MOST) —
+   *  measured after it is dressed, and cut to it */
+  most?: number;
   /** the time-lapse setting (unset: the scare's own) */
   lapse?: boolean;
   /** night vision (unset: on) */
@@ -164,7 +170,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     let written: (HouseScare & { title: string; uncast?: true }) | null = null;
     try {
       if (room) {
-        const said = await anthropicText(houseWriterBrief(o.idea || (cast && from ? from.premise : ""), room, from, cast), {
+        const said = await anthropicText(houseWriterBrief(o.idea || (cast && from ? from.premise : ""), room, from, cast, o.tod), {
           maxTokens: 1200,
           jsonSchema: (cast?.surprise ? withFigure : <S,>(s: S): S => s)({ name: "house_take", schema: { type: "object", additionalProperties: false, required: ["title", "who", "thing", "set", "door", "stands", "waits", "acts", "sound"], properties: { title: { type: "string" }, who: { type: "string", enum: ["he", "she", "it"] }, thing: { type: "string" }, set: { type: "string" }, door: { type: "string" }, stands: { type: "string" }, waits: { type: "string" }, acts: { type: "string" }, sound: { type: "string" } } } }),
         });
@@ -249,7 +255,8 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const direction = (ref: string) => houseScarePrompt(scare, ref, { ir, tod: o.tod });
   // (fifteen seconds — the walk-in's own length; a film's moment may ask for fewer, never under ten)
   // (a film's part may be as short as HOUSE_PART_MIN — four cameras sharing twenty seconds: footage-options.ts)
-  const seconds = Math.max(HOUSE_PART_MIN, Math.min(HOUSE_TAKE_SECONDS, Math.round(o.seconds ?? HOUSE_TAKE_SECONDS)));
+  // (ONE TAKE — `most`: never longer than the one take's rule, whatever the walk-in's own length; 2026-12-13)
+  const seconds = houseTakeSeconds(o, HOUSE_TAKE_SECONDS);
   // (a roll this job asked for before it was stopped is waited for, not asked for again — take.server.ts → rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
   const roll = async (): Promise<string> => {
@@ -301,12 +308,14 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
     await ckpt({ ckCut: JSON.stringify(cut) });
   }
   // (one take: the date and time the member picked print instead — a film's moment arrives with its own clock)
-  if (!o.clock && (o.date || o.time)) cut = { ...cut, clock: chosenClocks([cut.clock], o.date, o.time)[0] };
+  // (…and THE TIME OF DAY's hour when no time was typed — footage-film.ts → oneTakeClock)
+  cut = { ...cut, clock: oneTakeClock(cut.clock, o) };
   house = { ...house, night: cut.night };
   const size = await sizeOf(soundPath);
   const dressed = await dressTake(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir });
-  const outPath = dressed || soundPath;
-  const outName = path.basename(outPath);
+  const finished = path.basename(dressed || soundPath);
+  const outName = o.most ? await capLength(finished, o.most) : finished;
+  const outPath = path.join(dir, outName);
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }
   if (dressed && roomed) fs.rmSync(path.join(dir, roomed), { force: true });
 
@@ -327,7 +336,7 @@ export async function generateHouseTake(opts: HouseTakeOptions): Promise<string>
       shopId: opts.shopId,
       type: "VIDEO_AD",
       status: "PENDING",
-      title: `Found Footage — ${String(m.scare.title || "House camera").slice(0, 44)} · ${m.cam}`,
+      title: `Found Footage — ${String(opts.title || m.scare.title || "House camera").slice(0, 44)} · ${m.cam}`,
       bodyJson: JSON.stringify({ style: "TAKE", videoUrl: `/renders/${m.outName}`, prompt: opts.idea || m.scare.title || "", script: "" }),
       metaJson: JSON.stringify({
         kind: "take", template: "foundfootage", section: opts.section || "creator", aspect: "16:9", seconds: m.seconds,

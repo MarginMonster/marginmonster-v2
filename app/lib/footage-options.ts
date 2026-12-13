@@ -33,6 +33,9 @@ export const todOf = (v: unknown): TimeOfDay | undefined => {
  *  Day 14:10, Evening 19:40, Night 02:14. */
 export const TOD_CLOCK: Record<TimeOfDay, number> = { day: 14 * 3600 + 10 * 60, evening: 19 * 3600 + 40 * 60, night: 2 * 3600 + 14 * 60 };
 /** The time of day an hour on the clock is (for a time the member typed, or one the idea's words named). */
+/** the hour a time of day prints ("14:10") when the member typed none — the one-take makers, the house's included */
+export const todClockTime = (tod: TimeOfDay): string => { const s = TOD_CLOCK[tod]; return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`; };
+
 export function todAt(seconds: number): TimeOfDay {
   const h = ((Math.floor(Number(seconds) || 0) % 86400) + 86400) % 86400 / 3600;
   return h >= 6.5 && h < 17.5 ? "day" : h >= 17.5 && h < 21.5 ? "evening" : "night";
@@ -72,6 +75,13 @@ export const camcorderLookOf = (v: unknown): CamcorderLook => (String(v ?? "").t
 /* ---- THE LENGTH ---- */
 /** The hand-held cameras' three lengths (the length rule's own ends and its middle). */
 export const TAKE_LENGTHS = [8, 10, 12] as const;
+/** THE FINISHED FILE of one take is never longer than this (2026-12-13: a doorbell take chosen at 10 s came out
+ *  15.07 s — the house maker's own fifteen — and nothing measured the file before it was kept) */
+export const ONE_TAKE_MOST: number = TAKE_LENGTHS[TAKE_LENGTHS.length - 1];
+/** A HOUSE TAKE'S SECONDS: what it was asked for, HOUSE_PART_MIN at least, never over the walk-in's own length
+ *  (`walk`: house-cam.ts → HOUSE_TAKE_SECONDS) — and, as ONE TAKE (`most`), never over the one take's rule */
+export const houseTakeSeconds = (o: { seconds?: number; most?: number }, walk: number): number =>
+  Math.max(HOUSE_PART_MIN, Math.min(o.most ?? walk, walk, Math.round(o.seconds ?? o.most ?? walk)));
 export const LENGTH_CAMS: readonly CameraLook[] = ["phone", "camcorder", "vhs", "pov"];
 /** The house camera's: up to a minute. */
 export const HOUSE_LENGTHS = [10, 20, 30, 45, 60] as const;

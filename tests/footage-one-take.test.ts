@@ -51,10 +51,13 @@ test("the writer is asked for ONE unbroken shot: the place in it from the first 
 });
 
 test("NO request can queue a found-footage piece outside 8–12 seconds: an old saved reel, any seconds, every camera", () => {
-  for (const camera of ["phone", "camcorder", "vhs", "pov", "house"]) {
+  for (const camera of ["phone", "camcorder", "vhs", "pov", "house", "doorbell"]) {
     for (const seconds of [1, 3, 8, 10, 12, 15, 30, 60, "x", undefined]) {
       for (const n of [1, 2, 5]) {
-        const j = footageFilmJob({ scare: "own", own: IDEA, camera, outline: JSON.stringify(reel(camera, seconds, n)) });
+        // (the doorbell: the house camera on the porch — its own reel, every moment on the porch, Day picked)
+        const bell = camera === "doorbell";
+        const r0 = reel(bell ? "house" : camera, seconds, n);
+        const j = footageFilmJob({ scare: "own", own: IDEA, camera: bell ? "house" : camera, ...(bell ? { room: "porch", tod: "day", seconds: String(seconds) } : {}), outline: JSON.stringify(bell ? { ...r0, moments: r0.moments.map((m) => ({ ...m, room: "porch" })) } : r0) });
         assert.ok(j.ok, `${camera} ${seconds} ${n}`);
         if (!j.ok) continue;
         const o = cleanFootageOutline(j.payload.takeOutline)!;
@@ -83,7 +86,7 @@ test("a one press is the film's maker's one take too — and a house never queue
 
 test("the server holds the rule again: the one shot's seconds, no time-lapse, and a take is never trimmed under eight", () => {
   const srv = src("../app/lib/footage-film.server.ts");
-  assert.ok(srv.includes('const film = FOOTAGE_ONE_TAKE && !night && camera !== "house" && cast1.moments.length === 1 ? { ...cast1, moments: [{ ...cast1.moments[0], seconds: oneTakeSeconds(cast1.moments[0].seconds) }] }'));
+  assert.ok(srv.includes('const film = FOOTAGE_ONE_TAKE && !night && (camera !== "house" || porchFilm(cast1)) && cast1.moments.length === 1 ? { ...cast1, moments: [{ ...cast1.moments[0], seconds: oneTakeSeconds(cast1.moments[0].seconds) }] }') /* (the doorbell too, 2026-12-13) */);
   // (a house film is up to a minute of locked-off parts — footage-options.ts; a time-lapse only when the WRITER says)
   assert.ok(srv.includes('FOOTAGE_ONE_TAKE && !night && camera === "house" ? { ...cast1, moments: withinMinute(cast1.moments) } : cast1;'));
   assert.ok(srv.includes("lapse: lapseOn && d.lapse,") && srv.includes("...(oneShot ? { least: FOOTAGE_LEAST_SECONDS } : {}),"));
@@ -91,7 +94,7 @@ test("the server holds the rule again: the one shot's seconds, no time-lapse, an
   const take = src("../app/lib/take.server.ts");
   assert.ok(take.includes('&& !(opts.least && seconds - early < opts.least)) {'), "the early cut is cut off only when eight seconds are left");
   // the house's own take is a part of five seconds at least (house-take.server.ts — a minute over four cameras), ten unless asked
-  assert.ok(src("../app/lib/house-take.server.ts").includes("Math.max(HOUSE_PART_MIN, Math.min(HOUSE_TAKE_SECONDS"));
+  assert.ok(src("../app/lib/house-take.server.ts").includes("const seconds = houseTakeSeconds(o, HOUSE_TAKE_SECONDS);") && src("../app/lib/footage-options.ts").includes("Math.max(HOUSE_PART_MIN, Math.min(o.most ?? walk, walk,"));
 });
 
 test("the page: one box, one take, no moments, no time-lapse, no next night — and Back is the More horror room", () => {
