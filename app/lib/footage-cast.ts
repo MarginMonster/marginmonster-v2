@@ -44,9 +44,18 @@ export const childSafe = (...words: unknown[]): string => (words.some((w) => cas
 /** A GLIMPSE, AS A PICTURE (2026-12-12): told "far behind them… small and half in shadow", the picture model still
  *  stood the thing mid-size at a near door — a still whose words keep it far or peeking is told so outright. */
 export const FAR_PICTURE = "It is SMALL in the picture and far back — only its head and a shoulder at most, leaning out past the edge it hides behind, half in shadow; it is never in the front of the picture, and the people in front are what the picture is of.";
+/** A PARTLY SEEN FIGURE IS STILL A WHOLE PERSON (2026-12-13 — the birthday film's first moment: a pale face floating in a
+ *  black doorway, "an AI head"): what shows of it belongs to a body standing just out of sight, in the same light. */
+export const BODY_PICTURE = "What shows of it belongs to a WHOLE PERSON standing just out of sight behind that edge: the head is on a neck and shoulders, the hand on an arm; it is lit by exactly the same light as the doorway or edge it is at — the room's own light, the same colour and direction, never a separate glow — with the same hair, face and clothes as the reference portrait. Never a face floating on black, never a mask, never a head with nothing under it.";
+/** …and when only part of it is in view without being far (a hand on a door, a face round a corner): */
+export const PARTIAL_PICTURE = `Only PART of it is in the picture, at the edge it is behind. ${BODY_PICTURE}`;
 const FAR = /\b(?:far (?:behind|back|off|down)|in the (?:far )?background|small and|leans? out|leaning out|peek(?:s|ing)?|head ?-?glitch\w*)\b/i;
+const PARTIAL = /\b(?:head|face|hand|fingers|arm|shoulder|eye)s?\b[^.]{0,60}\b(?:past|round|around|behind|through|over|from behind|at the edge of)\b[^.]{0,40}\b(?:door ?(?:frame|way)?|frame|edge|corner|wall|curtain|banister|doorway)s?\b/i;
 /** FAR_PICTURE, when a still's words keep the thing far or peeking — "" when they do not. */
-export const farPicture = (still: unknown): string => (FAR.test(String(still ?? "")) ? ` ${FAR_PICTURE}` : "");
+export const farPicture = (still: unknown): string => {
+  const s = String(still ?? "");
+  return FAR.test(s) ? ` ${FAR_PICTURE} ${BODY_PICTURE}` : PARTIAL.test(s) ? ` ${PARTIAL_PICTURE}` : "";
+};
 
 /** The cast whose portrait is handed over as THE THING's — never a child's (a child picked is in the scene as
  *  themselves, in words). */

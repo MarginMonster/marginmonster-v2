@@ -99,11 +99,11 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
   assert.ok(b.startsWith("You are outlining a short FOUND-FOOTAGE FILM: 4 moments recorded by ONE camera — a phone held in somebody's hand (a tall, vertical picture) — cut straight together into ONE short film. It is ONE event, filmed from start to finish on one night (or one day): each moment follows the one before by seconds or minutes, in the same place, and somebody watching it follows it as one story with nothing between the moments — no titles, no \"night 2\", no days passing."));
   // (NO CARDS, the owner 2026-12-12: "get rid of the nights bs it's just short films" — the moment's time is asked for, never a night)
   assert.equal(FOOTAGE_CARDS, false);
-  assert.ok(b.includes('{"when": when this moment is — in ENGLISH CAPITALS, 28 characters at most: the hour only') && b.includes("It is never shown: the camera's own clock is set from it") && !b.includes("NIGHT 1"));
+  assert.ok(b.includes('{"when": when this moment is — in ENGLISH CAPITALS, 28 characters at most: the hour only') && b.includes("It is never shown: the camera's own clock runs on from the first") && !b.includes("NIGHT 1"));
   assert.ok(b.includes(`THE IDEA: ${IDEA}`));
   // THE BUILD ("needs to be more like Found Footage"): small and deniable, then closer, then the payoff
   for (const rule of [
-    "every moment is worse (or bigger) than the one before, one step at a time",
+    "HOW IT BUILDS, when THE IDEA gives more than one beat — one step at a time",
     "The FIRST moment is ordinary, with ONE small thing wrong: far off, brief, deniable — something a person watching would rewind to check.",
     "The MIDDLE moments bring it closer or prove it",
     "The LAST moment is the payoff.",
@@ -145,7 +145,7 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
   }
   // THE CARD: nights or days, never a date or a year (the camera prints its own, from the card); a house's are nights
   // (no cards, 2026-12-12: a moment's TIME on the one night — on every camera, a house's too)
-  for (const brief of [b, house]) assert.ok(brief.includes('every moment is on the SAME night (or day), a few minutes after the one before ("2:14 AM", "2:17 AM", "2:26 AM")') && !brief.includes("counted in nights or days") && !brief.includes("DAY 2"));
+  for (const brief of [b, house]) assert.ok(brief.includes('every moment has the SAME hour as the first ("2:14 AM", "2:14 AM", "2:14 AM")') && !brief.includes("counted in nights or days") && !brief.includes("DAY 2"));
   // (the house's rooms are the kept house's own: the place is whose house it is, never a room described again)
   assert.ok(house.includes("THE PLACE, said ONCE: this house — whose it is and what kind of house, in a sentence or two. Its rooms are the ones listed below, exactly as they are: a room is never described differently.") && !house.includes("its walls and floor, its light"));
   assert.ok(!house.includes("THE ONE FILMING is never in the picture"));
@@ -256,7 +256,8 @@ test("HOW LONG A FILM IS, AND HOW LONG IT TAKES: its moments and a card before e
   assert.deepEqual(footageFilmEta({ camera: "phone", moments: [o.moments[0]] }), footageEta("phone"));
   assert.deepEqual(footageFilmEta({ camera: "house", moments: [o.moments[0]] }), footageEta("house"));
   const eta = (camera: "phone" | "house", n: number) => footageFilmEta({ camera, moments: Array.from({ length: n }, () => o.moments[0]) });
-  assert.deepEqual([2, 3, 4, 8].map((n) => eta("phone", n)), [[10, 17], [10, 19], [15, 28], [22, 43]]);
+  // (2026-12-13: one after another — each moment opens on the last one's final frame)
+  assert.deepEqual([2, 3, 4, 8].map((n) => eta("phone", n)), [[11, 21], [15, 29], [19, 37], [35, 69]]);
   assert.deepEqual([2, 4, 8].map((n) => eta("house", n)), [[12, 23], [21, 41], [39, 77]]);
   for (let n = 2; n <= 8; n++) for (const cam of ["phone", "house"] as const) {
     const [lo, hi] = eta(cam, n), [plo, phi] = eta(cam, Math.max(1, n - 1));
@@ -1047,7 +1048,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.deepEqual([FOOTAGE_ROLLS_AT_ONCE, FOOTAGE_REROLLS], [3, 3]);
   // every handheld moment is made by ONE take's own maker — three at a time, the cut cut off and the dressing in turn
   // with every other job's encodes (the server has 2 GB)
-  assert.ok(srv.includes("await inTurns(live().filter((i) => !finished(i)), FOOTAGE_ROLLS_AT_ONCE, async (i) => {"));
+  assert.ok(srv.includes("if (!carrying) await inTurns(live().filter((i) => !finished(i)), FOOTAGE_ROLLS_AT_ONCE, rollHand);"));
   assert.ok(srv.includes("const m = await makeTake({") && srv.includes("turn: ffmpegTurn,") && srv.includes('import { ffmpegTurn } from "./ffmpeg-turn";'));
   // (inTurns never has more than `atOnce` at work, and starts the next as one ends)
   assert.ok(srv.includes("const hand = async () => { while (next < items.length) await work(items[next++]); };") && srv.includes("await Promise.all(Array.from({ length: Math.max(1, Math.min(atOnce, items.length)) }, hand));"));
@@ -1065,7 +1066,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.equal(count(srv, "rerolls: mayRoll(i), onReroll: rolledAgain(i),"), 2, "a handheld moment's and a house moment's");
   // the clock its card says: a body camera prints it, a camcorder burns its date and hour in
   assert.ok(srv.includes('const printed = !clock ? undefined : camera === "bodycam" ? { clock } : camera === "camcorder" ? { stamp: camStamp(clock) } : undefined;') && srv.includes("look: lookFor(camera, clocks[i], counters[i]),"));
-  assert.ok(srv.includes("const clocks = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);"));
+  assert.ok(srv.includes("const picked = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);"));
   // A MOMENT THAT WILL NOT ROLL IS LEFT OUT, and the film goes on with what it has
   assert.equal(count(srv, "} catch (e) { await leave(i, `it would not roll (${short(e, 100)})`); }"), 2);
   // A HOUSE CAMERA: one moment after another — the house kept from each to the next, the thing's first picture handed on
@@ -1078,8 +1079,8 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   const pics = srv.slice(srv.indexOf("// 3) THE PICTURES"), srv.indexOf("// 4) THE TAKES"));
   // (…the scene's words dressed where they put somebody in water, and its picture drawn CLOTHED — take.server.ts →
   //  drawClothed, 2026-11-25: tests/clothed.test.ts)
-  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured, only });"));
-  assert.equal(count(pics, 'aspect_ratio: aspect, output_format: "jpg" }, true'), 2, "the scene and the way in, both at their best");
+  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured, only, carried });"));
+  assert.equal(count(pics, 'aspect_ratio: aspect, output_format: "jpg" }, true'), 3, "the scene and the way in (carried or not), all at their best");
   assert.ok(pics.includes("ckStill: await drawClothed({ prompt,") && pics.includes("opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take),"));
   // (the place first — from words; on a next night FROM the carried place, S10c: tests/footage-next-night.test.ts)
   assert.ok(pics.includes("if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : pictured && thingIn(plan.place) ? [pictured.pic] : []); continue; }"));
@@ -1411,7 +1412,7 @@ test("THE DATE AND TIME ON THE CAMERA, PICKED IN SETUP (2026-12-12): the page po
   assert.equal(queue.split('date: ck("takeDate"), time: ck("takeTime"),').length - 1, 3);
   // THE FILM: its clocks as chosen, each moment's counter where the ones before it stopped; the take it falls back to too
   const ff = read("app", "lib", "footage-film.server.ts");
-  assert.ok(ff.includes("const clocks = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);"));
+  assert.ok(ff.includes("const picked = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);"));
   assert.ok(ff.includes("const counters = footageCounters(film.moments.map((m) => m.seconds));"));
   assert.ok(ff.includes("look: lookFor(camera, clocks[i], counters[i]),"));
   assert.ok(ff.includes("lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time,") && ff.includes("hand: opts.hand, date: opts.date, time: opts.time,"));
@@ -1428,7 +1429,7 @@ test("THE DATE AND TIME ON THE CAMERA, PICKED IN SETUP (2026-12-12): the page po
   assert.ok(ui.includes("const settings = house || pov || phone || prints || shapeChoosable(pick.camera);"));
   assert.ok(ui.includes("const tonight = useMemo(() => footageClocks([\"\"], today, 7)[0], [today]);"));
   assert.ok(ui.includes("const dayShown = camDateOf(camDay) || tonight.date.slice(0, 10);"));
-  assert.ok(ui.includes("const clocks = useMemo(() => (prints ? chosenClocks(baseClocks, dayShown, atShown) : baseClocks)"));
+  assert.ok(ui.includes("const clocks = useMemo(() => { const c = prints ? chosenClocks(baseClocks, dayShown, atShown) : baseClocks;"));
   assert.ok(ui.includes('<input type="date" value={dayShown} min="1980-01-01" max="2099-12-31"') && ui.includes('<input type="time" value={atShown}'));
   assert.equal(ui.split('{prints && <><input type="hidden" name="date" value={dayShown} /><input type="hidden" name="time" value={atShown} /></>}').length - 1, 3, "every form posts it");
   assert.equal(ui.split('date: form.get("date"), time: form.get("time"),').length - 1, 3, "the action reads it");
@@ -1509,9 +1510,9 @@ test("ONE EVENT, NO JUMPS BACK (2026-12-12): a house moment in the same room as 
   assert.ok(ht.includes("carried && known ? carriedScenePrompt(scare, { ir }) : houseScenePrompt("));
   assert.ok(ht.includes("const scare = pictures.carried ? carriedHouseScare(pictures.scare) : pictures.scare;"));
   const srv = read("app", "lib", "footage-film.server.ts");
-  assert.ok(srv.includes('if (process.env.FOOTAGE_CARRY === "off" || i < 1 || !d.seen) return "";'), "one switch turns it off");
-  assert.ok(srv.includes('if (!before || before.cam !== "house" || !before.seen || !made || made.room !== d.scare.room) return "";'), "the same room, the thing in both, the clip before made");
+  assert.ok(srv.includes('const carrying = process.env.FOOTAGE_CARRY !== "off";') && srv.includes('if (!carrying || i < 1) return "";'), "one switch turns it off");
+  assert.ok(srv.includes('if (d?.cam === "house" && made.room !== d.scare.room) return "";'), "the same room, the thing in both, the clip before made");
   assert.ok(srv.includes('"-sseof", "-0.3", "-i", path.join(dir, made.raw)'), "the RAW clip's last frame — no clock burnt in");
-  assert.ok(srv.includes("await save(i, { ckFrom: frame });") && srv.includes("const carry = text(records[i].ckFrom) || (await carryFrom(i, d));"), "kept for a resume, taken once");
+  assert.ok(srv.includes("await save(i, { ckFrom: frame });") && srv.includes("const carry = text(records[i].ckFrom) || (await lastFrame(i));"), "kept for a resume, taken once");
   assert.ok(srv.includes("ckCarried: text(records[i].ckCarried),"));
 });

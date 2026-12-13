@@ -43,7 +43,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
-import { cameraLookOf, chosenClocks, footageCounters, handToneOf, type CameraLook, type HouseClock } from "./camera-dress";
+import { cameraLookOf, chosenClocks, footageCounters, handToneOf, straightClocks, type CameraLook, type HouseClock } from "./camera-dress";
 import { ffmpegTurn } from "./ffmpeg-turn";
 import { streamSeconds } from "./film-join.server";
 import { levelFilm } from "./film-loudness.server";
@@ -500,7 +500,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const film = castOutline(outline, cast);
   // (the date and time the member picked: the first moment's; the later ones keep their distance from it — and each
   //  moment's counter starts where the moments before it stopped, so one film reads as one recording)
-  const clocks = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);
+  const picked = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);
+  // (ONE RECORDING, ONE CLOCK — 2026-12-13: a moment on the same night goes on from the one before by its own seconds;
+  //  a house camera's time-lapse races its own hours, and keeps them)
+  const clocks = camera === "house" && opts.lapse === true ? picked : straightClocks(picked, film.moments.map((m) => m.seconds));
   const counters = footageCounters(film.moments.map((m) => m.seconds));
 
   // every moment's own record, and its one writer
@@ -534,13 +537,18 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const alive = setInterval(() => { void ckpt({ ckFbeat: Date.now() }); }, 4 * 60_000);
   if (typeof alive.unref === "function") alive.unref();
   let house: KeptHouse | null = null;
-  // THE LAST FRAME A HOUSE MOMENT GOES ON FROM (FOOTAGE_CARRY, on unless "off"): the clip just before it — made, in the
-  // same room, the thing seen in both — its very last frame, on the renders disk and kept (ckFrom) for a resume.
-  // Anything else, or a frame that cannot be taken: "" — the moment opens on its room as it always has.
-  const carryFrom = async (i: number, d: Extract<DirectedMoment, { cam: "house" }>): Promise<string> => {
-    if (process.env.FOOTAGE_CARRY === "off" || i < 1 || !d.seen) return "";
+  // THE LAST FRAME A MOMENT GOES ON FROM (FOOTAGE_CARRY, on unless "off" — 2026-12-13: EVERY camera, the owner having
+  // chosen one recording over speed): the clip just before it — made; for a house camera, in the same room (another
+  // room is another of the house's cameras) — its very last frame, on the renders disk and kept (ckFrom) for a resume.
+  // Anything else, or a frame that cannot be taken: "" — the moment opens as it always has.
+  const carrying = process.env.FOOTAGE_CARRY !== "off";
+  const lastFrame = async (i: number): Promise<string> => {
+    if (!carrying || i < 1) return "";
     const before = direction[i - 1], made = finished(i - 1);
-    if (!before || before.cam !== "house" || !before.seen || !made || made.room !== d.scare.room) return "";
+    if (!before || !made) return "";
+    const d = direction[i];
+    if ((before.cam === "house") !== (d?.cam === "house")) return "";
+    if (d?.cam === "house" && made.room !== d.scare.room) return "";
     try {
       const name = `carry-${stamp()}.jpg`, out = path.join(dir, name);
       const r = await run("ffmpeg", ["-v", "error", "-y", "-sseof", "-0.3", "-i", path.join(dir, made.raw), "-frames:v", "1", "-q:v", "2", out], 60_000);
@@ -567,7 +575,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         try {
           // ONE EVENT, NO JUMPS BACK (2026-12-12): a moment in the same room as the one just before it, the thing in
           // both, opens on that clip's own last frame a few seconds later — not on the empty room, walked in again
-          const carry = text(records[i].ckFrom) || (await carryFrom(i, d));
+          const carry = text(records[i].ckFrom) || (await lastFrame(i));
           const m = await makeHouseTake({
             shopId: opts.shopId, scare: d.scare, room: d.scare.room, seconds: film.moments[i].seconds,
             lapse: opts.lapse === true && d.lapse, ir: opts.ir, clock: clocks[i], best: true,
@@ -591,11 +599,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       // (…EVERYBODY IN IT CLOTHED, 2026-11-25: each moment's words dressed where they put somebody in water, its picture
       //  looked at, drawn again clothes first, dressed by one edit — take.server.ts → drawClothed — and the picture that
       //  is used is the one its record keeps; the ways in, drawn from these with nobody in them, need nothing)
-      const drawScene = async (i: number, refs: string[]): Promise<void> => {
+      const drawScene = async (i: number, refs: string[], carried = false): Promise<void> => {
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
         // (somebody cast and handed over ALONE — the film's first picture, the thing in it: it is who, never the place)
         const only = !!pictured && refs.length === 1 && refs[0] === pictured.pic;
-        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured, only });
+        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured, only, carried });
         try { await save(i, { ckStill: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
@@ -606,7 +614,40 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       const thingIn = (i: number): boolean => !!film.thing && !!(direction[i] as DirectedMoment | null)?.seen;
       // (the thing's picture handed in: somebody cast — their portrait — else a next night's carried one)
       const givenThing = pictured?.pic || carriedThing;
-      for (;;) {
+      // ONE RECORDING (FOOTAGE_CARRY — 2026-12-13, the owner: "These are all intended to be singular short videos … that
+      // reads as several videos jumbled together"): the first moment is drawn as it always was; every later one is drawn
+      // FROM the last frame of the one before (the same people, things and light, seconds later) and its roll OPENS on
+      // that frame — so each moment is made after the one before it is finished
+      if (carrying) {
+        let thingPic = carriedThing || "";
+        let first = true;
+        for (const i of live()) {
+          const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
+          if (finished(i)) { first = false; if (d.seen && !thingPic) thingPic = text(records[i].ckStill) || ""; continue; }
+          const from = first ? "" : text(records[i].ckFrom) || (await lastFrame(i));
+          const thing = d.seen && !!film.thing ? givenThing || thingPic : "";
+          if (!text(records[i].ckStill)) {
+            if (from) await drawScene(i, thing ? [from, thing] : [from], true);
+            else if (first) await drawScene(i, carriedPlace ? [carriedPlace, ...(thing ? [thing] : [])] : pictured && d.seen && !!film.thing ? [pictured.pic] : []);
+            else await drawScene(i, placeShot ? (thing ? [placeShot, thing] : [placeShot]) : []);
+          }
+          if (records[i].left) continue;
+          if (first) placeShot = text(records[i].ckStill) || "";
+          if (d.seen && !thingPic) thingPic = text(records[i].ckStill) || "";
+          // (its way in: the last frame it goes on from — else, the first moment, drawn from its own scene)
+          if (!text(records[i].ckOpens)) {
+            let opens = from || "-";
+            if (!from) {
+              try { opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take), image_input: [imageRef(base, text(records[i].ckStill) as string)], aspect_ratio: aspect, output_format: "jpg" }, true); }
+              catch (e) { console.error(`[footage-film] moment ${i + 1}'s way in would not draw — it starts on its scene: ${short(e, 100)}`); }
+            }
+            await save(i, { ckOpens: opens });
+          }
+          await rollHand(i);
+          first = false;
+        }
+        filmThing = carriedThing || thingPic;
+      } else for (;;) {
         const plan = footageScenePlan(direction.map((d, i) => (d && d.cam === "hand" && !records[i].left ? d.seen && !!film.thing : null)));
         if (!plan) break;
         if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : pictured && thingIn(plan.place) ? [pictured.pic] : []); continue; }
@@ -619,7 +660,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         break;
       }
       // …and each moment's WAY IN, from its own scene ("-": it would not draw, and the moment starts on its scene)
-      await inTurns(live().filter((i) => !text(records[i].ckOpens)), FOOTAGE_ROLLS_AT_ONCE, async (i) => {
+      if (!carrying) await inTurns(live().filter((i) => !text(records[i].ckOpens)), FOOTAGE_ROLLS_AT_ONCE, async (i) => {
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
         let opens = "-";
         try { opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take), image_input: [imageRef(base, text(records[i].ckStill) as string)], aspect_ratio: aspect, output_format: "jpg" }, true); }
@@ -627,8 +668,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         await save(i, { ckOpens: opens });
       });
 
-      // 4) THE TAKES — three rolling at once, their encodes taking turns with every other job's (ffmpeg-turn.ts)
-      await inTurns(live().filter((i) => !finished(i)), FOOTAGE_ROLLS_AT_ONCE, async (i) => {
+      // 4) THE TAKES — three rolling at once (one after another when carrying: above), their encodes taking turns with
+      //    every other job's (ffmpeg-turn.ts)
+      if (!carrying) await inTurns(live().filter((i) => !finished(i)), FOOTAGE_ROLLS_AT_ONCE, rollHand);
+      async function rollHand(i: number): Promise<void> {
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
         const r = records[i];
         try {
@@ -647,7 +690,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           };
           await save(i, { done });
         } catch (e) { await leave(i, `it would not roll (${short(e, 100)})`); }
-      });
+      }
     }
   } finally { clearInterval(alive); }
   await writing;

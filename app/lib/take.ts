@@ -382,7 +382,7 @@ export function takePrompt(t: Take, camera: CameraLook = "phone", ref: string = 
     `THEN the camera ${one(t.finds, 160)} — in the same shot, one smooth unbroken move, never a cut — and stops: there, exactly as in ${ref}, ${stop(b1)} ${cap(poss)} mouth stays exactly as it is in ${ref}, and never moves.`,
     `THEN, slowly: ${stop(b2)}`,
     `LAST ${tail.toUpperCase()} SECONDS: ${stop(b3)}`,
-    `${cap(who)} ${glimpse ? "never runs and never comes toward the camera — its one quick movement is the one above, and it stays small in the picture" : "never runs, never flinches, never turns around and never looks away"}; never screams, never speaks, never moves ${poss} mouth, never mouths a word. ${held} The one filming is never in the picture: no legs, no feet, no body. ${light}`,
+    `${cap(who)} ${glimpse ? "never runs and never comes toward the camera — its one quick movement is the one above, and it stays small in the picture; what shows of it is a person's head on a body standing just out of sight, lit like the doorway, never a face floating free" : "never runs, never flinches, never turns around and never looks away"}; never screams, never speaks, never moves ${poss} mouth, never mouths a word. ${held} The one filming is never in the picture: no legs, no feet, no body. ${light}`,
     `Sound: a quiet house at night, breathing getting faster, ${one(t.sound, 90) || "slow footsteps"}. No voice at all. No music.`,
   ].join(" ");
   return text.length <= TAKE_PROMPT_MAX ? text : text.slice(0, TAKE_PROMPT_MAX);

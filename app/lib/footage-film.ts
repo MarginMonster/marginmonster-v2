@@ -252,16 +252,16 @@ export function footageSeconds(o: Pick<FootageOutline, "moments">): number {
   return Math.round(total * 10) / 10;
 }
 
-/** HOW LONG IT TAKES, start to Archive, in minutes [at least, at most]. The rolls are most of it: handheld moments
- *  roll three at a time, each then dressed in turn; a house camera's go one after another (fifteen-second rolls, and
- *  a room drawn the first time it is seen). The top end allows for a moment rolled again. One moment is one take
- *  (take.ts → footageEta). */
+/** HOW LONG IT TAKES, start to Archive, in minutes [at least, at most]. The rolls are most of it, and since
+ *  2026-12-13 every camera's moments roll ONE AFTER ANOTHER — each opens on the last one's final frame, so it is one
+ *  recording (FOOTAGE_CARRY; the owner chose that over speed): a picture drawn, a roll, a dress, per moment. A house
+ *  camera's rolls are fifteen seconds and a room is drawn the first time it is seen. The top end allows for a moment
+ *  rolled again. One moment is one take (take.ts → footageEta). */
 export function footageFilmEta(o: Pick<FootageOutline, "camera" | "moments">): [number, number] {
   const n = Math.max(1, Math.min(FOOTAGE_MAX_MOMENTS, o.moments.length));
   if (n === 1) return footageEta(o.camera);
   if (o.camera === "house") return [Math.round(3 + n * 4.5), Math.round(5 + n * 9)];
-  const batches = Math.ceil(n / FOOTAGE_ROLLS_AT_ONCE);
-  return [Math.round(4 + batches * 4 + n * 0.8), Math.round(6 + batches * 8 + n * 1.6)];
+  return [Math.round(3 + n * 4), Math.round(5 + n * 8)];
 }
 
 /* ---- THE OUTLINE'S WRITER ---- */
@@ -294,7 +294,7 @@ const secondsRule = (camera: CameraLook): string => (camera === "house"
 // (`first`: the night the examples count from — a next night's own, S10c review: examples that said "NIGHT 1" beside "never
 //  back to NIGHT 1" showed the writer the very card it was told not to write)
 /** …and with no cards: the moment's TIME, all on one night, minutes apart. */
-const timeRule = (): string => `in ENGLISH CAPITALS, 28 characters at most: the hour only — the whole film is ONE event, so every moment is on the SAME night (or day), a few minutes after the one before ("2:14 AM", "2:17 AM", "2:26 AM"). It is never shown: the camera's own clock is set from it`;
+const timeRule = (): string => `in ENGLISH CAPITALS, 28 characters at most: the hour only — the whole film is ONE unbroken recording, so every moment has the SAME hour as the first ("2:14 AM", "2:14 AM", "2:14 AM"): it follows seconds later. It is never shown: the camera's own clock runs on from the first`;
 const cardRule = (camera: CameraLook, first = 1): string => `in ENGLISH CAPITALS, 28 characters at most, counted in nights or days — never a calendar date or a year: the camera prints its own — later moments later (${camera === "house" ? `"NIGHT ${first} · 2:14 AM", "NIGHT ${first + 2} · 3:07 AM"` : `"NIGHT ${first} · 2:14 AM", "NIGHT ${first + 2} · 3:07 AM", "DAY ${first + 1} · 4:40 PM"`})`;
 /** A house moment nothing comes into, as a writer is shown it: a thing that MOVES on its own, in the shot. Never a
  *  light that comes on (every house direction says "The light does not change": the engine is told both, and does one
@@ -303,7 +303,11 @@ const cardRule = (camera: CameraLook, first = 1): string => `in ENGLISH CAPITALS
 const HOUSE_TRACE_EXAMPLES = "a door swings slowly open; a chair slides back from the table; a ball rolls out across the floor";
 
 /** THE BUILD, as both writers are told it (the outline's, and then the direction's — it must survive both). */
-export const FOOTAGE_BUILD = "HOW IT BUILDS — every moment is worse (or bigger) than the one before, one step at a time. The FIRST moment is ordinary, with ONE small thing wrong: far off, brief, deniable — something a person watching would rewind to check. The MIDDLE moments bring it closer or prove it: it is nearer, it has moved something, it is in the room, it is looking at the camera. The LAST moment is the payoff. A THING THE IDEA KEEPS SMALL, FAR OR BRIEF (a head leaning out past a door frame for a second, then gone; a shape at the back of a room full of people) STAYS THAT WAY: it never approaches, and the film builds in how often, how long and how near the people it is seen — never in how close it comes to the lens. THE END IS THEIRS: if THE IDEA says how it ends, the last moment ends exactly that way; only an idea that gives no ending ends on the payoff of your choosing. NO JUMPS BACK (the owner's film, 2026-12-12: she stood close, then was far down the hall again): it is one event, so each moment begins where the one before left everything — whoever or whatever it is about is where it was, as near as it was, or nearer; it is never back where it started. AND WHEN THE IDEA BRINGS IT CLOSE, IT IS SEEN: in the last moment it stays in the light to the final frame — a face, never a black shape. (An idea that keeps it far or brief never ends on a face filling the frame.) Nothing in the film has eyes that glow.";
+export const FOOTAGE_BUILD = "THE FILM IS THE IDEA'S OWN EVENT AND NOTHING MORE: the moments DIVIDE that event, they never extend it — no beat THE IDEA did not ask for (nobody walks in, stands by a table, comes nearer or does a second thing unless THE IDEA says so). AN IDEA OF ONE BEAT (a head past a door frame, then gone) is: the ordinary scene before it, the beat, the ordinary scene carrying on — never new escalations. HOW IT BUILDS, when THE IDEA gives more than one beat — one step at a time. The FIRST moment is ordinary, with ONE small thing wrong: far off, brief, deniable — something a person watching would rewind to check. The MIDDLE moments bring it closer or prove it, as far as THE IDEA goes and no further. The LAST moment is the payoff. A THING THE IDEA KEEPS SMALL, FAR OR BRIEF (a head leaning out past a door frame for a second, then gone; a shape at the back of a room full of people) STAYS THAT WAY: it never approaches, and the film builds in how often, how long and how near the people it is seen — never in how close it comes to the lens. THE END IS THEIRS: if THE IDEA says how it ends, the last moment ends exactly that way; only an idea that gives no ending ends on the payoff of your choosing. NO JUMPS BACK (the owner's film, 2026-12-12: she stood close, then was far down the hall again): it is one event, so each moment begins where the one before left everything — whoever or whatever it is about is where it was, as near as it was, or nearer; it is never back where it started. AND WHEN THE IDEA BRINGS IT CLOSE, IT IS SEEN: in the last moment it stays in the light to the final frame — a face, never a black shape. (A face fills the frame ONLY when THE IDEA asks for it.) Nothing in the film has eyes that glow.";
+
+/** ONE CONTINUOUS RECORDING (2026-12-13 — the owner: "These are all intended to be singular short videos. Cuts are okay,
+ *  but that reads as several videos jumbled together."): told to the outline's writer and to the direction's. */
+export const ONE_RECORDING = "IT IS ONE UNBROKEN RECORDING: the moments are consecutive stretches of the SAME video, seconds apart — never minutes later, never another day (unless THE IDEA itself spans nights). The camera is where the last moment left it unless the one holding it moves it on screen. The people, the things and the light are EXACTLY as the last moment left them: candles blown out stay out; whoever was at the table is still at the table; a door left open is still open. EVERYONE THE IDEA PUTS IN THE SCENE IS THERE FROM THE VERY FIRST FRAME — nobody appears between moments.";
 
 /** WRITE ME THE MOMENTS — the brief for the outline's writer: `count` moments from one camera, from the member's
  *  idea. `from`: the ready-made take their words started from (a handheld or body-cam scare, or a house scare). The
@@ -334,6 +338,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       ? `THE THING, said ONCE: ${castBrief(cast)} ${cast.surprise ? "When they are used, they are" : "It is"} in the film — in the payoff at least.`
       : `THE THING, said ONCE: who or what the film is about, when the same one is in more than one moment — its look, what it wears, and for a scare exactly what is wrong with it: ${THING_PERSON} "" when nothing recurs.`,
     FOOTAGE_BUILD,
+    ONE_RECORDING,
     // (…AFTER the build, which it outranks for the first moment: the S10a review's lesson — the later line is the one a
     //  writer weighs most, so the line that must win says so, and comes last)
     ...(night ? [footageNightBrief(night)] : []),
@@ -555,7 +560,8 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
     plain
       ? "Everything in it moves the way it really would, at its real speed. Nobody is hurt; everyone is fully clothed."
       : "WHEN THE THING IS SEEN, what frightens is slowness and stillness: it NEVER runs, flinches, turns away or screams, and nothing flashes or glitches. ITS MOUTH NEVER MOVES: nothing it does involves speaking, mouthing, chewing, or its mouth opening or closing. In the first moment it is far away and hard to be sure of. No blood, no gore, no wounds; everyone is fully clothed.",
-    `A GLIMPSE STAYS A GLIMPSE: when a moment's line keeps the thing small, far or brief, the camera's subject is what it is filming (the people, the party), the thing is small in the picture — a head leaning out past a door frame, half of it — and the ONE quick movement its line asks for (snapping back out of sight) is allowed; it never approaches. People in the place who are not the thing are the same people in every moment, described as the outline describes them. ${CHILD_SAFE}`,
+    ONE_RECORDING,
+    `A GLIMPSE STAYS A GLIMPSE: when a moment's line keeps the thing small, far or brief, the camera's subject is what it is filming (the people, the party), the thing is small in the picture — a head leaning out past a door frame, half of it, on a body standing just out of sight and lit like the doorway, never a face floating on black — and the ONE quick movement its line asks for (snapping back out of sight) is allowed; it never approaches. People in the place who are not the thing are the same people in every moment, described as the outline describes them. ${CHILD_SAFE}`,
     "NOBODY IN THE PICTURE EVER SPEAKS, and no spoken word is written anywhere but in \"says\": the video model moves the only mouth it can see to any word it is given.",
     `THE ONE FILMING is never seen: write what THE CAMERA does ("the camera backs away"), never what their body does. What they SAY is recorded on its own and laid over the shot — "says": one or two short lines for each moment, each with the mood it is said in, one of: ${TAKE_MOODS.join(", ")}. What a real person would actually blurt in THIS moment, specific to what they know by now (a name, what they heard, what happened the night before), broken off, 3 to 12 words — never a stock line ("what are you doing", "who is there", "hello?" on its own, "no no", "oh god"). ${plain ? "Nobody is frightened in this film: calm, excited, laughing, annoyed, whispering or shouting." : "The mood builds with the film: nobody is terrified in the first moment — they are annoyed, curious, half asleep; fear is for when it has been earned."}`,
     ...(worn ? [`${WORN_BOUNDS} "radio": what a dispatcher says over the radio as the FIRST moment opens — ONE short call: a unit number, why they were sent, a MADE-UP house number and street.`] : []),
@@ -819,7 +825,7 @@ const heldTo = (o: Pick<FootageOutline, "kind" | "camera">, seen: boolean): stri
  *    refs 1   drawn FROM the first picture (the reference): the same place, at another moment.
  *    refs 2   …and from the picture the thing was drawn up close in (the second reference): the same one.
  *  `seen`: the thing is in this picture (else it is not named in it at all). */
-export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean } = {}): string {
+export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean } = {}): string {
   const still = stop(words(m.still, 700)), place = words(o.place, FOOTAGE_LIMITS.place), thing = m.seen ? words(o.thing, FOOTAGE_LIMITS.thing) : "";
   // (held to what is IN the picture: a scare's moment with something in it — a film whose writer named no thing that
   //  recurs still has one in its moment — is never told "no figure" over a still that has one. Review, 2026-11-25.)
@@ -833,6 +839,7 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   const named = words(m.who, 40).replace(/^(the|a|an)\s+/i, "");
   const who = !named || /^(she|he|it|they|her|him|them)$/i.test(named) ? "one" : named;
   const same = thing ? (refs === 2 ? ` It is the SAME ${who} as in the second reference image — the same face, the same body, the same clothes: ${stop(thing)}` : ` WHO OR WHAT IT IS: ${stop(thing)}`) : "";
+  if (cast.carried) return `${shapeOf(o.aspect)} The ${refs === 2 ? "first " : ""}reference image is the LAST FRAME of the moment just before, from this same unbroken recording. This picture is the SAME recording a few seconds later: the same camera, from where it was unless the one holding it has moved it a little; the same place, the same people where they were, the same things exactly as they were left (what was blown out stays out, what was open stays open), the same light and grain. It goes on to: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
   return `${shapeOf(o.aspect)} The SAME place and the SAME camera as the ${refs === 2 ? "first " : ""}reference image — the same walls, floor, furniture, light and grain wherever the picture shows the same part of it — at ANOTHER MOMENT: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
 }
 

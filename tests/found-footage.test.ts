@@ -509,7 +509,7 @@ test("THE REEL'S LOOK: every frame in its own camera's viewfinder, its clock rea
   assert.ok(ui.includes('<b className="bl">SP {hms(s)}</b>') && ui.includes('<b className="br ff-vf-date">{stamp.date}<br />{stamp.time}</b>') && ui.includes("const stamp = camStamp(clock);"));
   assert.ok(ui.includes('{camera === "phone" && <><b className="tc ff-vf-timer">{hms(s)}</b><i className="ff-vf-stop" /></>}'));
   // each frame's clock is the one its card gives it — the way the server works out the film's (footage-film.ts)
-  assert.ok(ui.includes('const baseClocks = useMemo(() => footageClocks(whens.split("\\n"), today, 7), [whens, today]);') && ui.includes("const clocks = useMemo(() => (prints ? chosenClocks(baseClocks, dayShown, atShown) : baseClocks), [baseClocks, prints, dayShown, atShown]);"));
+  assert.ok(ui.includes('const baseClocks = useMemo(() => footageClocks(whens.split("\\n"), today, 7), [whens, today]);') && ui.includes("const clocks = useMemo(() => { const c = prints ? chosenClocks(baseClocks, dayShown, atShown) : baseClocks; return house && lapseOn ? c : straightClocks(c, runSecs.split(\",\").map(Number)); }, [baseClocks, prints, dayShown, atShown, runSecs, house, lapseOn]);"));
   // a house camera's CAM numbers: the shop's own rooms first, then each new room in the order the film comes to it
   assert.ok(ui.includes('const houseCams = shown ? [...new Set([...d.kept, ...shown.moments.map((m) => m.room || "living")])] : d.kept;'));
   // the clocks run — but not for a member who asked for less motion; and none of the new movement plays for them

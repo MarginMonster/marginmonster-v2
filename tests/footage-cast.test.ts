@@ -168,7 +168,7 @@ test("FREE SCENES — the birthday idea, as written: the people fill the frame, 
   assert.ok(ob.includes(`THE IDEA: ${BIRTHDAY}`));
   assert.ok(ob.includes("AND THE PEOPLE IN IT WHO ARE NOT THE THING, when THE IDEA has any (a family, kids round a birthday cake, guests)"));
   assert.ok(ob.includes("A THING THE IDEA KEEPS SMALL, FAR OR BRIEF (a head leaning out past a door frame for a second, then gone") && ob.includes("it never approaches"));
-  assert.ok(ob.includes("AND WHEN THE IDEA BRINGS IT CLOSE, IT IS SEEN") && ob.includes("An idea that keeps it far or brief never ends on a face filling the frame."));
+  assert.ok(ob.includes("AND WHEN THE IDEA BRINGS IT CLOSE, IT IS SEEN") && ob.includes("A face fills the frame ONLY when THE IDEA asks for it."));
   assert.ok(!ob.includes("AND IT IS SEEN: in the last moment"), "the close-up end no longer binds every film");
   assert.ok(ob.includes("A scare is at night, or somewhere dark, unless THE IDEA says otherwise (a party, a birthday: the room's own light)."));
   assert.ok(FOOTAGE_BUILD.includes("never in how close it comes to the lens"));
@@ -194,7 +194,7 @@ test("FREE SCENES — the birthday idea, as written: the people fill the frame, 
   assert.ok(!takePrompt({ ...take, beats: ["It stands still.", "Its head tilts.", "It comes closer."], still: "A figure in the hall." } as never, "camcorder").includes("its one quick movement"), "no glimpse: as before");
   assert.ok(!castIsChild(BIRTHDAY.replace("kids", "")), "(the idea's child word is 'kids')");
   // a still that keeps it far or peeking is told so outright (the first test draw stood it mid-size at a near door)
-  assert.equal(farPicture("far behind them a head leans out past the door frame"), ` ${FAR_PICTURE}`);
+  assert.ok(farPicture("far behind them a head leans out past the door frame").startsWith(` ${FAR_PICTURE} `));
   assert.equal(farPicture("it stands at the foot of the bed"), "");
   assert.ok(takeStillPrompt({ still: take.still, genre: "horror" }, "16:9").includes(FAR_PICTURE) && footageScenePrompt(outline as never, { still: take.still, seen: true }, 1).includes(FAR_PICTURE));
   assert.ok(!footageScenePrompt(outline as never, { still: take.still, seen: false }, 1).includes(FAR_PICTURE), "not seen: never named");

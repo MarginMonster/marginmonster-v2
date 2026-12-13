@@ -677,4 +677,22 @@ export function chosenClocks(clocks: readonly HouseClock[], date: unknown, time:
   });
 }
 /** THE COUNTERS ACROSS A FILM: each moment's head start — the seconds of the moments before it. */
+/** ONE RECORDING, ONE CLOCK (2026-12-13 — the owner, of a birthday film whose corner went 12:20 → 12:23 → 12:27:
+ *  "that reads as several videos jumbled together"): a moment on the SAME night as the one before it (its card within
+ *  six hours of it) is the same unbroken recording — its clock starts where the one before stopped, seconds[i - 1]
+ *  later, never minutes. A card that names another night or day keeps its own date and time (a doorbell's "she's
+ *  back" a night later is a new recording, and says so). */
+export function straightClocks(clocks: readonly HouseClock[], seconds: readonly number[]): HouseClock[] {
+  const out: HouseClock[] = [];
+  clocks.forEach((c, i) => {
+    const prev = out[i - 1], was = clocks[i - 1];
+    if (!prev || !was) { out.push(c); return; }
+    const gap = (dayNumber(c.date) - dayNumber(was.date)) * 86_400 + (c.start - was.start);
+    if (gap < 0 || gap > 6 * 3600) { out.push(c); return; }
+    const a = dayNumber(prev.date) * 86_400 + prev.start + Math.max(0, Number(seconds[i - 1]) || 0);
+    const day = Math.floor(a / 86_400), on = new Date(day * 86_400_000);
+    out.push({ date: camDate(on.getUTCFullYear(), on.getUTCMonth() + 1, on.getUTCDate()), start: a - day * 86_400 });
+  });
+  return out;
+}
 export const footageCounters = (seconds: readonly number[]): number[] => seconds.map((_, i) => seconds.slice(0, i).reduce((n, s) => n + Math.max(0, Number(s) || 0), 0));

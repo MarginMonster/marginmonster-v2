@@ -49,7 +49,7 @@ import { useT } from "../lib/ui-lang";
 import { Ico } from "../lib/icons";
 import { FS_CSS, FootageStage, stageLookOf } from "../components/film/FootageStage";
 import type { Spin } from "../lib/presenter-kits";
-import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, camDateOf, camTimeOf, cameraLookOf, chosenClocks, handToneOf, printsDate, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
+import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, camDateOf, camTimeOf, cameraLookOf, chosenClocks, straightClocks, handToneOf, printsDate, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, houseScare } from "../lib/house-cam";
 import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace } from "../lib/horror-pov";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
@@ -730,7 +730,9 @@ export default function FoundFootage() {
   const tonight = useMemo(() => footageClocks([""], today, 7)[0], [today]);
   const dayShown = camDateOf(camDay) || tonight.date.slice(0, 10);
   const atShown = camTimeOf(camAt) != null ? String(camAt) : hhmm(tonight.start);
-  const clocks = useMemo(() => (prints ? chosenClocks(baseClocks, dayShown, atShown) : baseClocks), [baseClocks, prints, dayShown, atShown]);
+  // (ONE RECORDING, ONE CLOCK — 2026-12-13: each moment goes on from the one before by its own seconds, as the film is made — camera-dress.ts → straightClocks)
+  const runSecs = shown ? shown.moments.map((m) => m.seconds).join(",") : "";
+  const clocks = useMemo(() => { const c = prints ? chosenClocks(baseClocks, dayShown, atShown) : baseClocks; return house && lapseOn ? c : straightClocks(c, runSecs.split(",").map(Number)); }, [baseClocks, prints, dayShown, atShown, runSecs, house, lapseOn]);
   const stampSum = `${dayShown} · ${atShown}`;
 
   // what Roll posts: the reel, every word as they left it
