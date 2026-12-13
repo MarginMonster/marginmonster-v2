@@ -15,7 +15,7 @@
  *
  * Pure: no imports — the page, the job and the tests all read it. */
 
-import { OUTLINE_READS, poseLine, type FigurePose } from "./figure-pose.ts";
+import { OUTLINE_READS, poseLine, poseQuestion, type FigurePose } from "./figure-pose.ts";
 /** A cast figure, as the job carries it. `pic`: their portrait, on our own site (/avatars/… or /renders/…). */
 export type FootageCast = { id: string; name: string; look: string; pic: string; moves?: string; child?: true; /** picked AT RANDOM (nobody was picked — "Surprise me"): the thing only when the idea has a figure — surprisePick */ surprise?: true };
 
@@ -165,13 +165,20 @@ export const CAST_LIT_QUESTION = "The FIRST picture is a still; the SECOND is th
 /** …for a figure whose face the words hide on purpose (a back view — figure-pose.ts): question TWO asks for the outline
  *  only, and a hidden face is never a fault. */
 export const CAST_LIT_QUESTION_BACK = CAST_LIT_QUESTION.replace("their face and their outline readable", "their outline readable — head, shoulders and back; they are MEANT to be seen from behind with the face hidden, and a hidden face is NOT a fault");
-export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; why: string } | null {
+/** THE LOOK'S QUESTION as it is asked: the back view's when the face is hidden on purpose, and — when the words give a pose —
+ *  a THIRD question, whether the figure is posed so (2026-12-13, "Corridor, Back Turned"). Still one redraw at most. */
+export function castLitQuestion(o: { backView?: boolean; pose?: FigurePose | null } = {}): string {
+  const base = o.backView ? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION;
+  if (!o.pose) return base;
+  return base.replace("Answer with JSON only: {\"pasted\": true or false, \"visible\": true or false,", `${poseQuestion(o.pose)} Answer with JSON only: {"pasted": true or false, "visible": true or false, "posed": true or false,`);
+}
+export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; why: string } | null {
   const s = String(raw ?? "");
   try {
-    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; visible?: unknown; why?: unknown };
+    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; visible?: unknown; posed?: unknown; why?: unknown };
     if (typeof o.pasted !== "boolean" && o.pasted !== "true" && o.pasted !== "false") return null;
     // (no answer to the second question: taken as seen — a picture is never redrawn on a question not answered)
-    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
   } catch { return null; }
 }
 /** what a redraw is told when the first one looked pasted in, or lost its figure in the dark (once — never a loop) */
@@ -227,7 +234,9 @@ export function castCarried(c: FootageCast | null | undefined, o: { prompt: stri
 export type CastCheck = { what: string; distance?: number | null; again?: number | null; pasted?: boolean; /** the figure was lost in the dark at the size it is seen (2026-12-13) */ lost?: boolean; why?: string; kept: "first" | "again" | "recorded";
   /** THE FINISHED CLIP, looked at (castRollLook): is the one in it the cast figure — and which of their signature features
    *  were missing. RECORDED ONLY: a roll is paid for, so nothing is rolled again on it. */
-  same?: boolean; missing?: string[]; at?: number };
+  same?: boolean; missing?: string[]; at?: number;
+  /** the still is posed as the words say (the third question — only asked when they give a pose) */
+  pose?: boolean };
 /** THE LOOK AT THE FINISHED CLIP (2026-12-13, "The Hallway Light": Lullaby came out upright, head straight, mouth neutral,
  *  and nothing on the record said so — for a figure that ARRIVES no picture with them in it is drawn before the roll, so
  *  only the clip can be looked at; a painted or monstrous face is not one Facenet scores). The vision reader is shown the

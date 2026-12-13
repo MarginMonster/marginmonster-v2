@@ -43,11 +43,12 @@ test("the look after the draw never 'fixes' a deliberate back view; the likeness
   assert.match(castLitFix("dark", true, false, true), /still seen from behind, the face never turned round/);
   assert.match(castLitFix("dark", true, false), /face and outline read/);
   const s = src("app/lib/take.server.ts");
-  assert.match(s, /const stock = look\.backView \? null : stockPortrait\(look\.cast\)/);
-  assert.match(s, /backView \? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION/);
+  assert.match(s, /const back = !!\(look\.backView \|\| look\.pose\?\.hidesFace\);\n    const stock = back \? null : stockPortrait\(look\.cast\)/);
+  assert.match(s, /castLitQuestion\(\{ backView, pose \}\)/);
+  assert.ok(castLitQuestion({ backView: true }).startsWith(CAST_LIT_QUESTION_BACK.slice(0, 60)) && castLitQuestion({ backView: true }) === CAST_LIT_QUESTION_BACK);
   assert.match(s, /figurePoseOf\(take\.still\) \|\| figurePoseOf\(take\.beats\[0\]\) \|\| figurePoseOf\(opts\.idea\)/);
   assert.match(src("app/lib/house-take.server.ts"), /figurePoseOf\(scare\.scene\)/);
-  assert.match(src("app/lib/footage-film.ts"), /castHeld\(castWhich, cast\.light \|\| "", figurePoseOf\(m\.still\)\)/);
+  assert.match(src("app/lib/footage-film.ts"), /castHeld\(castWhich, cast\.light \|\| "", pose\)/);
 });
 
 test("the idea's manner wins over the figure's own way of moving", () => {
@@ -125,4 +126,67 @@ test("a hand-held take keeps its room: -30 dB target, a room-tone floor, and the
   assert.match(takeSound({ lines: [], roomDb: -40, hasSound: true }), /volume=6\.0dB\[amb\]/);
   assert.match(src("app/lib/take.server.ts"), /const roomed = !voiced && handHeld \? await roomTake\(rawName, true\) : null;/);
   assert.ok(HAND_SOUND.includes("never silence"));
+});
+
+// ---- "Corridor, Back Turned" (POV, Crook, on fa196f9a) ----
+import { poseFirst } from "../app/lib/figure-pose.ts";
+import { castLitQuestion, readCastLit } from "../app/lib/footage-cast.ts";
+import { clauseCut } from "../app/lib/clause-cut.ts";
+import { FOOTAGE_LIMITS, FOOTAGE_LINE_AIM, footageScenePrompt } from "../app/lib/footage-film.ts";
+import { TAKE_HAND_PEAK } from "../app/lib/take.ts";
+
+const CORRIDOR = "I walk down the old hospital corridor with my flashlight; a gaunt woman is standing at the far end, back to camera, facing the wall, and at about 6 seconds she slowly turns her head to look at me.";
+test("the pose is the first frame's — the later turn is not part of it, and the words are said once", () => {
+  const p = figurePoseOf(CORRIDOR)!;
+  assert.equal(p.words, "a gaunt woman is standing at the far end, back to camera, facing the wall");
+  assert.equal(p.hidesFace, true);
+  assert.equal(figurePoseOf("A man sits on the edge of the bed, then stands up and walks out")!.words, "A man sits on the edge of the bed");
+});
+
+test("the film's still says the pose FIRST — from the line when the writer's still lost it", () => {
+  const film = { kind: "scare", camera: "pov", aspect: "9:16", place: "A TEST corridor.", thing: "a TEST gaunt woman", filmer: "" } as never;
+  const still = "The beam runs down the TEST corridor to its far end, where a gaunt woman stands motionless.";
+  const withPose = footageScenePrompt(film, { still, seen: true, pose: figurePoseOf(CORRIDOR) }, 0, { on: true, only: true, light: "" });
+  assert.ok(withPose.startsWith(`Vertical 9:16 picture. ${poseFirst(figurePoseOf(CORRIDOR))}`));
+  assert.ok(!footageScenePrompt(film, { still, seen: true, pose: null }, 0, { on: true, only: true, light: "" }).includes("FIRST, HOW THEY ARE"));
+  assert.match(src("app/lib/footage-film.server.ts"), /figurePoseOf\(d\.take\.still\) \|\| figurePoseOf\(d\.take\.beats\[0\]\) \|\| figurePoseOf\(film\.moments\[i\]\?\.line\) \|\| figurePoseOf\(opts\.idea\)/);
+});
+
+test("the after-still look asks the pose; a wrong pose is the ONE redraw, pose first; recorded", () => {
+  const p = figurePoseOf(CORRIDOR)!;
+  const q = castLitQuestion({ backView: true, pose: p });
+  assert.match(q, /THREE: is the figure posed as these words say/);
+  assert.match(q, /"posed": true or false/);
+  assert.ok(!castLitQuestion({}).includes("THREE"));
+  assert.equal(readCastLit('{"pasted":false,"visible":true,"posed":false,"why":"she faces the lens"}')!.posed, false);
+  assert.equal(readCastLit('{"pasted":false,"visible":true,"why":"ok"}')!.posed, true);
+  const s = src("app/lib/take.server.ts");
+  const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
+  assert.match(fn, /if \(lit\?\.pasted \|\| lost \|\| misposed \|\| unlike\) \{/);
+  assert.match(fn, /THE LAST PICTURE HAD THE POSE WRONG\. \$\{poseFirst\(look\.pose\)\}/);
+  assert.equal(fn.split("await drawPicture(").length - 1, 2, "drawn, and drawn again once at most");
+  assert.match(fn, /\.\.\.\(look\.pose \? \{ pose: lit\.posed \} : \{\}\)/);
+});
+
+test("the line: up to 400, the writer aims under it, and nothing is ever cut mid-word", () => {
+  assert.equal(FOOTAGE_LIMITS.line, 400);
+  assert.ok(FOOTAGE_LINE_AIM < FOOTAGE_LIMITS.line);
+  assert.equal(clauseCut(CORRIDOR, 180), "I walk down the old hospital corridor with my flashlight; a gaunt woman is standing at the far end, back to camera, facing the wall");
+  assert.equal(clauseCut("abc defghij klmnop", 12), "abc defghij");
+  assert.equal(clauseCut(CORRIDOR, 400), CORRIDOR);
+  const ff = src("app/lib/footage-film.ts");
+  assert.match(ff, /const line = words\(m\.line, FOOTAGE_LIMITS\.line\);/);
+  assert.match(ff, /const words = \(s: unknown, max: number\): string => clauseCut\(/);
+  assert.match(ff, /about \$\{FOOTAGE_LINE_AIM\} characters, never more than \$\{FOOTAGE_LIMITS\.line\}/);
+  assert.match(src("app/routes/web.found-footage.tsx"), /className="ff-vf-line" value=\{m\.line\} maxLength=\{FOOTAGE_LIMITS\.line\}/);
+  assert.match(src("app/lib/take.ts"), /const one = \(s: unknown, max: number\) => clauseCut\(/);
+});
+
+test("the moment's own looks reach the piece's record; a loud hand-held room comes down to -30", () => {
+  const s = src("app/lib/footage-film.server.ts");
+  assert.match(s, /\.\.\.\(done\.castCheck\?\.length \? \{ castCheck: done\.castCheck \} : \{\}\) \}/);
+  assert.match(s, /made\.flatMap\(\(x\) => \(x\.m\.castCheck \|\| \[\]\)/);
+  assert.match(takeSound({ lines: [], roomDb: -19.4, hasSound: true, hand: true }), /volume=-10\.6dB\[amb\]/);
+  assert.match(takeSound({ lines: [], roomDb: -19.4, hasSound: true, hand: true }), new RegExp(`limit=${TAKE_HAND_PEAK}\\[a\\]`));
+  assert.match(takeSound({ lines: [], roomDb: -19.4, hasSound: true }), /volume=0\.0dB\[amb\].*limit=0\.9\[a\]/);
 });

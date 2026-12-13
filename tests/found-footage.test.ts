@@ -177,7 +177,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   // the room as the take finds it is drawn FROM the room; the scene FROM that (with the thing the house has seen)
   // (…each drawn CLOTHED where somebody is in it — take.server.ts → drawClothed, 2026-11-25: tests/clothed.test.ts)
   assert.ok(srv.includes("set = p ? (scare.set.trim() ? await drawDressed(p, [roomPic], \"the room as the take finds it\") : await draw(p, [roomPic])) : roomPic;"));
-  assert.ok(srv.includes("scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], \"the scene\", !!castNow, castNow, !!pose?.hidesFace);"));
+  assert.ok(srv.includes("scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], \"the scene\", !!castNow, castNow, !!pose?.hidesFace, pose);"));
   // the roll starts on the room as the take finds it and is told to arrive at the scene, fifteen seconds, wide
   // (fifteen unless a found-footage FILM's moment asks for fewer — never under a part's five (a minute over four
   //  cameras — footage-options.ts), never over the walk-in's fifteen)

@@ -52,9 +52,9 @@ import { camStamp } from "./footage-film";
 import { filmerLines, ideaGivesWords, type FilmerDropped } from "./filmer-words.ts";
 import { stockLikeness } from "./footage-likeness.server";
 import { withStopPoint } from "./stop-point";
-import { castSignature, figurePoseOf, type FigurePose } from "./figure-pose";
+import { castSignature, figurePoseOf, poseFirst, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
-import { castRollQuestion, readCastRoll } from "./footage-cast";
+import { castLitQuestion, castRollQuestion, readCastRoll } from "./footage-cast";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
@@ -136,7 +136,7 @@ export async function drawPicture(input: Record<string, unknown>, best = false):
  *  made keeps the picture. The caller dresses the words (story-picture.ts → dressedInWater) and checkpoints what comes
  *  back — the picture that is used. For a take's scene and a film's moments (footage-film.server.ts), and a house
  *  camera's room as the take finds it and its scene (house-take.server.ts); never for a picture with nobody in it. */
-export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]", look: { castIn?: boolean; /** who is cast in it: the guard (footage-cast.ts → castCarried) and, for a stock actor, the likeness look */ cast?: FootageCast | null; record?: (c: CastCheck) => void; /** the camera it will be seen through (the small copy the look asks of: footage-cast.ts → seenSmallFilter) */ seen?: { look?: string; ir?: boolean }; /** the words show them from behind on purpose (figure-pose.ts): the outline is looked for, never a face */ backView?: boolean } = {}): Promise<string> {
+export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]", look: { castIn?: boolean; /** who is cast in it: the guard (footage-cast.ts → castCarried) and, for a stock actor, the likeness look */ cast?: FootageCast | null; record?: (c: CastCheck) => void; /** the camera it will be seen through (the small copy the look asks of: footage-cast.ts → seenSmallFilter) */ seen?: { look?: string; ir?: boolean }; /** the words show them from behind on purpose (figure-pose.ts): the outline is looked for, never a face */ backView?: boolean; /** the pose the words give: asked of the look, and a wrong one is the redraw */ pose?: FigurePose | null } = {}): Promise<string> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   // (THE CAST MUST CARRY: their portrait among the references, or their own words in the prompt — else no picture at all)
   if (look.castIn && look.cast) castCarried(look.cast, { prompt: input.prompt, refs: Array.isArray(input.image_input) ? (input.image_input as string[]) : [], where: label });
@@ -146,16 +146,21 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
   let drawn = await drawPicture(input, best);
   if (look.castIn) {
     // (a face hidden ON PURPOSE — a back view, figure-pose.ts: only the outline is asked for, and no face is matched)
-    const stock = look.backView ? null : stockPortrait(look.cast);
+    const back = !!(look.backView || look.pose?.hidesFace);
+    const stock = back ? null : stockPortrait(look.cast);
     const url = imageRef(base, drawn);
-    const [lit, dist] = await Promise.all([castLitLook(url, await seenSmall(drawn, look.seen), !!look.backView), stock ? stockLikeness(url, stock) : Promise.resolve(null)]);
+    const [lit, dist] = await Promise.all([castLitLook(url, await seenSmall(drawn, look.seen), back, look.pose), stock ? stockLikeness(url, stock) : Promise.resolve(null)]);
     const lost = lit ? !lit.visible : false;
+    const misposed = !!look.pose && lit ? !lit.posed : false;
     const unlike = dist !== null && dist > LIKENESS_CUT;
-    const check: CastCheck = { what: label, ...(stock ? { distance: dist } : {}), ...(lit ? { pasted: lit.pasted, ...(lost ? { lost: true } : {}), ...(lit.why ? { why: lit.why } : {}) } : {}), kept: "first" };
-    if (lit?.pasted || lost || unlike) {
+    const check: CastCheck = { what: label, ...(stock ? { distance: dist } : {}), ...(lit ? { pasted: lit.pasted, ...(lost ? { lost: true } : {}), ...(look.pose ? { pose: lit.posed } : {}), ...(lit.why ? { why: lit.why } : {}) } : {}), kept: "first" };
+    if (lit?.pasted || lost || misposed || unlike) {
+      if (misposed) console.log(`${label} the figure is not posed as the words say ("${look.pose?.words.slice(0, 80)}") — drawn again, the pose first`);
       console.log(`${label} ${lit?.pasted || lost ? `the figure ${[lit?.pasted ? "looked pasted in" : "", lost ? "was lost in the dark" : ""].filter(Boolean).join(" and ")} (${lit?.why || "no reason given"})` : ""}${(lit?.pasted || lost) && unlike ? " and " : ""}${unlike ? `the face is not theirs (${dist} > ${LIKENESS_CUT})` : ""} — drawn once more`);
       try {
-        const again = await drawPicture({ ...input, prompt: lit && (lit.pasted || lost) ? `${input.prompt} ${castLitFix(lit.why, lost, lit.pasted, !!look.backView)}` : input.prompt }, best);
+        // (the pose wrong: said FIRST in the redraw, the portrait only who — 2026-12-13, "Corridor, Back Turned")
+        const fixed = lit && (lit.pasted || lost) ? `${input.prompt} ${castLitFix(lit.why, lost, lit.pasted, back)}` : input.prompt;
+        const again = await drawPicture({ ...input, prompt: misposed ? `THE LAST PICTURE HAD THE POSE WRONG. ${poseFirst(look.pose)} ${fixed}` : fixed }, best);
         const d2 = unlike && stock ? await stockLikeness(imageRef(base, again), stock) : null;
         if (unlike) check.again = d2;
         if (!unlike || (d2 !== null && d2 <= (dist as number))) { drawn = again; check.kept = "again"; }
@@ -203,8 +208,8 @@ export async function castRollLook(file: string, portrait: string, signature: st
   } catch (e) { console.error(`[take] the finished clip could not be looked at: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
-export async function castLitLook(url: string, small?: string | null, backView = false): Promise<{ pasted: boolean; visible: boolean; why: string } | null> {
-  try { return readCastLit(await anthropicVision(backView ? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION, [url, small || url], { maxTokens: 220, model: "claude-sonnet-4-6" })); }
+export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null): Promise<{ pasted: boolean; visible: boolean; posed: boolean; why: string } | null> {
+  try { return readCastLit(await anthropicVision(castLitQuestion({ backView, pose }), [url, small || url], { maxTokens: 220, model: "claude-sonnet-4-6" })); }
   catch (e) { console.error(`[take] the light look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
@@ -733,7 +738,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     // (…lit by THE PLACE, never the portrait — and with somebody cast, on the strongest model and looked at once: 2026-12-13)
     // (HOW THEY STAND, SIT OR FACE — the still's own words, else the first beat's, else the idea's: never the portrait's pose)
     const pose: FigurePose | null = pictured ? figurePoseOf(take.still) || figurePoseOf(take.beats[0]) || figurePoseOf(opts.idea) : null;
-    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine, ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}) });
+    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine, ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}) });
     await ckpt({ ckStill: still });
   }
 

@@ -126,7 +126,7 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
   // the creature's own recipe, as one take's writer has it
   assert.ok(b.includes("nearly human and slightly wrong: an ordinary-looking living person — normal skin and hair, real everyday clothes — with ONE or TWO exact wrongnesses and no more") && b.includes("Never a bald chalk-white head, never black empty eye sockets, never glowing eyes; never horns, wings, tentacles, flames or a bare skull."));
   // what comes back: exactly as many moments as were asked for, each a card, one line, its seconds
-  assert.ok(b.includes('"moments": [exactly 4, in the order they are seen:') && b.includes('"when": when this moment is — in ENGLISH CAPITALS, 28 characters at most') && b.includes('"line": what the camera catches — one sentence, 180 characters at most') && b.includes('"seconds": how long the shot is, 6 to 12'));
+  assert.ok(b.includes('"moments": [exactly 4, in the order they are seen:') && b.includes('"when": when this moment is — in ENGLISH CAPITALS, 28 characters at most') && b.includes('"line": what the camera catches — one whole sentence of about 180 characters, never more than 400') && b.includes('"seconds": how long the shot is, 6 to 12'));
   assert.ok(b.includes("in the language THE IDEA is written in"));
   assert.ok(!b.includes("FICTION") && !b.includes('"room"'), "a phone's film has no police bounds and no rooms");
   // a film is never fewer than two moments, nor more than eight
@@ -1097,7 +1097,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   const pics = srv.slice(srv.indexOf("// 3) THE PICTURES"), srv.indexOf("// 4) THE TAKES"));
   // (…the scene's words dressed where they put somebody in water, and its picture drawn CLOTHED — take.server.ts →
   //  drawClothed, 2026-11-25: tests/clothed.test.ts)
-  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });"));
+  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });"));
   assert.equal(count(pics, 'aspect_ratio: aspect, output_format: "jpg" }, true'), 4, "the scene, the way in (carried or not) and a one take's last frame, all at their best");
   assert.ok(pics.includes('[as?.key || "ckStill"]: await drawClothed({ prompt,') && pics.includes("opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take),"));
   // (the place first — from words; on a next night FROM the carried place, S10c: tests/footage-next-night.test.ts)

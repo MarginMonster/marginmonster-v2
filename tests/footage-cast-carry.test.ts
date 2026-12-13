@@ -40,8 +40,8 @@ test("THE GUARD sits at the last step: every still drawn with somebody cast, the
   const fn = take.slice(take.indexOf("export async function drawClothed("), take.indexOf("/** THE LOOK FOR A FIGURE PASTED IN"));
   assert.ok(fn.indexOf("castCarried(look.cast") > 0 && fn.indexOf("castCarried(look.cast") < fn.indexOf("await drawPicture(input, best)"), "before the draw");
   assert.ok(take.includes("castCarried(g, { prompt: direction(TAKE_REF.replicate),") && take.indexOf("castCarried(g,") < take.indexOf("const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame)"), "before the roll");
-  assert.ok(take.includes("{ castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}) }"), "one take's still");
-  assert.ok(house.includes("\"the scene\", !!castNow, castNow, !!pose?.hidesFace);"), "the house's scene");
+  assert.ok(take.includes("{ castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}) }"), "one take's still");
+  assert.ok(house.includes("\"the scene\", !!castNow, castNow, !!pose?.hidesFace, pose);"), "the house's scene");
   assert.ok(film.includes("if (pictured && !as && d.seen && !refs.length) castCarried(pictured,") && film.includes("{ castIn, cast: pictured, record:"), "a film's moments");
   assert.ok(film.includes("...(pictured && d.seen ? { guardCast: pictured, castDrawn: true } : {}),"), "a film's rolls");
   // a child's own words ride where no photo may
@@ -61,7 +61,7 @@ test("THE LIKENESS LOOK: stock actors only, the owner's Facenet cut, one redraw,
   const lk = src("../app/lib/footage-likeness.server.ts");
   assert.ok(lk.includes('FACEMATCH_VERSION = "adf1446079e66b6f800017f63b53e49bfa581ab6df761fb3f52a6f94da68ba17"') && lk.includes('recognition_model: "Facenet512"') && lk.includes('path.join(process.cwd(), "public"'));
   // recorded for the admin: meta.castCheck on every camera
-  assert.ok(take.includes("...(castCheck.length ? { castCheck } : {}),") && src("../app/lib/house-take.server.ts").includes("...(m.castCheck?.length ? { castCheck: m.castCheck } : {}),") && src("../app/lib/footage-film.server.ts").includes("...(castChecks.length ? { castCheck: castChecks } : {}),"));
+  assert.ok(take.includes("...(castCheck.length ? { castCheck } : {}),") && src("../app/lib/house-take.server.ts").includes("...(m.castCheck?.length ? { castCheck: m.castCheck } : {}),") && src("../app/lib/footage-film.server.ts").includes("...((): { castCheck?: CastCheck[] } => { const all = [...castChecks, ...made.flatMap((x) => (x.m.castCheck || []).map((c) => ({ ...c, what: `moment ${x.i + 1}: ${c.what}` })))]; return all.length ? { castCheck: all } : {}; })(),"));
 });
 
 test("TYPED WORDS BEAT A CARD KEY: no card key rides with their own words; a writer that fails them fails the job", () => {

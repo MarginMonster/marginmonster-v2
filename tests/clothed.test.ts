@@ -276,14 +276,14 @@ test("FOUND FOOTAGE: a take's scene, each moment's, and a house camera's — dre
   assert.ok(fn.includes("redraw: () => drawPicture({ ...input, prompt: `${CLOTHED_FIRST} ${input.prompt}` }, best),"));
   assert.ok(fn.includes("edit: (u, who) => clothedEditOn(u, who, input.aspect_ratio),") && fn.includes("})) || drawn;"), "never a take lost to a look");
   // ONE TAKE: its scene's words dressed; the picture used is the one checkpointed; the way in (nobody in it) as it was
-  assert.ok(take.includes("still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : \"\", pose) + castWordsLine, ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: \"jpg\" }, !!pictured, \"[take] the scene:\", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}) });\n    await ckpt({ ckStill: still });"));
+  assert.ok(take.includes("still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : \"\", pose) + castWordsLine, ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: \"jpg\" }, !!pictured, \"[take] the scene:\", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}) });\n    await ckpt({ ckStill: still });"));
   assert.ok(take.includes("prompt: takeOpensPrompt(take, aspect), image_input: [imageRef(base, still)]"));
   // A FILM: each moment's scene; its way in drawn from it as it was
   const film = read("app", "lib", "footage-film.server.ts");
   assert.ok(film.includes("still: dressedInWater(d.take.still)") && film.includes('try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt,'));
   // A HOUSE: the room as the take finds it (somebody asleep) and the scene; the empty room is drawn as it was
   const house = read("app", "lib", "house-take.server.ts");
-  assert.ok(house.includes("drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: \"16:9\", output_format: \"jpg\" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: \"house\", ir }, ...(backView ? { backView: true } : {}) });"));
+  assert.ok(house.includes("drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: \"16:9\", output_format: \"jpg\" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: \"house\", ir }, ...(backView ? { backView: true } : {}), ...(pose ? { pose } : {}) });"));
   assert.ok(house.includes("house = withRoom(house, room.key, await draw(roomPrompt(room, plan.first), plan.from ? [plan.from] : []));"), "NOBODY is in the room");
   assert.ok(house.indexOf("scene = await drawDressed(") > 0 && house.indexOf("scene = await drawDressed(") < house.indexOf("await ckpt({ ckScene: scene });"));
 });

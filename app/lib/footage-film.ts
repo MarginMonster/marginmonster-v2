@@ -65,7 +65,9 @@ import {
 import type { FootageSeries } from "./film-series.ts";
 import { footageTakeTokens } from "./plan-config.ts";
 import { CHILD_SAFE, THING_PERSON, castBrief, childSafe, farPicture, castHeld, castJob, castThing, type FootageCast } from "./footage-cast.ts";
-import { IDEA_WORDS_KEPT, figurePoseOf } from "./figure-pose.ts";
+import { IDEA_WORDS_KEPT, figurePoseOf, poseFirst, type FigurePose } from "./figure-pose.ts";
+import { clauseCut } from "./clause-cut.ts";
+export { clauseCut };
 import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
 import { WHERE_ANY, WHERE_CAMS, whereLine, whereOf } from "./porches.ts";
 
@@ -98,7 +100,14 @@ export const FOOTAGE_DIRECTED_AT_ONCE = 5;
  *  for the whole film (each is a whole take paid for a second time). */
 export const FOOTAGE_REROLLS = 3;
 /** The most a member's words are kept to. */
-export const FOOTAGE_LIMITS = { title: 60, place: 280, thing: 280, when: 28, line: 180 } as const;
+/* THE LINE CARRIES THE WHOLE SHOT (2026-12-13, "Corridor, Back Turned": at 180 characters the one take's line was cut
+ * mid-word — "…facing the wall; at about 6 seconds, as the camera n" — and the turn, the point of the idea, never reached
+ * the take; the phone's and the doorbell's were cut the same way). With one take in place of three moments, the line is
+ * up to 400 characters, the writer aims well under it (FOOTAGE_LINE_AIM), and nothing is ever cut mid-word: a clamp ends
+ * at the last whole clause (clauseCut). */
+export const FOOTAGE_LIMITS = { title: 60, place: 280, thing: 280, when: 28, line: 400 } as const;
+/** what the writer aims a line at — well under the limit */
+export const FOOTAGE_LINE_AIM = 260;
 
 /** "plain": not a horror — the direction has no creature rules. */
 export type FootageKind = "scare" | "plain";
@@ -152,7 +161,8 @@ const filmerFields = (r: Record<string, unknown>): Pick<FootageOutline, "filmer"
 /** A POV film's own lines for its writers — none for any other camera. */
 const povOf = (o: Pick<FootageOutline, "camera" | "pov">): string[] => (o.camera === "pov" && o.pov ? povLines(o.pov) : []);
 
-const words = (s: unknown, max: number): string => String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/["“”]/g, "'").replace(/\s+/g, " ").trim().slice(0, max).trim();
+const words = (s: unknown, max: number): string => clauseCut(String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/["“”]/g, "'").replace(/\s+/g, " ").trim(), max);
+
 /** PROSE cut to `max` — the place, the thing — at the last full sentence that fits (when that keeps half of it or
  *  more), else at the last whole word, never on a dangling comma: the first live outline (2026-11-25, "What Circled
  *  the Tent") showed the member its place as "…and whatever the camera's tiny lamp catches,". One word longer than
@@ -407,8 +417,8 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
     CHILD_SAFE,
     ...(camera === "bodycam" ? [WORN_BOUNDS] : []),
     `Answer with JSON only — the title, the place, the thing and every line in the language THE IDEA is written in: {"title": a short name for the film (2–5 words), "kind": "scare" or "plain", "place": THE PLACE, in two or three sentences, "thing": THE THING, in one or two sentences, or "", "filmer": who is filming, a few words, "noticed": who notices the thing and how, or "", "tod": "day", "evening" or "night" — the light it is in, as THE TIME OF DAY says unless THE IDEA names a time, ${house && !porch ? '"lapse": true only when THE IDEA\'s own words ask for hours to pass or a time-lapse ("for several hours", "all night", "time lapse", "sped up"), else false, ' : ""}"moments": ${one
-      ? `[exactly 1: {"when": when it is — ${timeRule()}, "line": THE LINE — the whole shot, ${FOOTAGE_LIMITS.line} characters at most, "seconds": ${secs}${house ? ', "room": the room, by its key' : ""}}]`
-      : `[exactly ${n}, in the order they are seen: {"when": ${FOOTAGE_CARDS || night ? `the card — when this was recorded, ${cardRule(camera, first)}` : `when this moment is — ${timeRule()}`}, "line": what the camera catches — one sentence, 180 characters at most, "seconds": how long the shot is, ${secondsRule(camera)}${house ? ', "room": the room, by its key' : ""}}]`}}`,
+      ? `[exactly 1: {"when": when it is — ${timeRule()}, "line": THE LINE — the whole shot in whole sentences, start to end, its turn and how it ends included: about ${FOOTAGE_LINE_AIM} characters, never more than ${FOOTAGE_LIMITS.line}, "seconds": ${secs}${house ? ', "room": the room, by its key' : ""}}]`
+      : `[exactly ${n}, in the order they are seen: {"when": ${FOOTAGE_CARDS || night ? `the card — when this was recorded, ${cardRule(camera, first)}` : `when this moment is — ${timeRule()}`}, "line": what the camera catches — one whole sentence of about 180 characters, never more than ${FOOTAGE_LIMITS.line}, "seconds": how long the shot is, ${secondsRule(camera)}${house ? ', "room": the room, by its key' : ""}}]`}}`,
   ].join("\n");
 }
 
@@ -1026,7 +1036,10 @@ const heldTo = (o: Pick<FootageOutline, "kind" | "camera">, seen: boolean): stri
  *    refs 1   drawn FROM the first picture (the reference): the same place, at another moment.
  *    refs 2   …and from the picture the thing was drawn up close in (the second reference): the same one.
  *  `seen`: the thing is in this picture (else it is not named in it at all). */
-export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** this place's light, named (footage-cast.ts → placeLightWords) */ light?: string; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean } = {}): string {
+export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string; /** the pose the words give (figure-pose.ts) — else read off the still */ pose?: FigurePose | null }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** this place's light, named (footage-cast.ts → placeLightWords) */ light?: string; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean } = {}): string {
+  // (HOW THEY ARE — the pose the words give, said FIRST when somebody cast is in it: 2026-12-13, "Corridor, Back Turned")
+  const pose = m.seen && cast.on ? (m.pose ?? figurePoseOf(m.still)) : null;
+  const lead = pose ? ` ${poseFirst(pose)}` : "";
   // (WHO IS FILMING is behind the camera: taken out of the place and the scene, and said to be out of the picture)
   const behind = o.filmer && o.camera !== "house" ? ` The one filming — ${words(o.filmer, 80)} — is behind the camera and is NOT in the picture.` : "";
   const still = stop(filmerOut(words(m.still, 700), o.filmer)) + behind, place = filmerOut(words(o.place, FOOTAGE_LIMITS.place), o.filmer), thing = m.seen ? words(o.thing, FOOTAGE_LIMITS.thing) : "";
@@ -1035,19 +1048,19 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   // (WHO'S IN IT, 2026-12-12: a cast figure is held to its own portrait — "the reference image" when it is the only
   //  picture handed over (cast.only), the second when the place is the first — never "made wrong" on top of it)
   const castWhich = cast.on && m.seen ? (cast.only && !refs ? "the reference image" : refs === 2 ? "the second reference image" : "") : null;
-  const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich, cast.light || "", figurePoseOf(m.still))}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
+  const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich, cast.light || "", pose)}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
   const end = `${held}${m.seen ? farPicture(still) : ""}${childSafe(still, place, thing)} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`;
   // (the POV's upright light, 2026-12-13: the film's FIRST picture sets every later one's light)
   const tall = o.camera === "pov" && o.aspect === "9:16" ? ` ${POV_TALL_LIGHT}` : "";
   // (A HOME VIDEO FILMS FACES, 2026-12-13: a family filmed from behind for a whole take — the people face the lens)
   const faces = o.camera !== "house" ? ` ${FACES_SEEN}` : "";
-  if (!refs) return `${shapeOf(o.aspect)} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""}${faces}${tall} ${end}`;
+  if (!refs) return `${shapeOf(o.aspect)}${lead} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""}${faces}${tall} ${end}`;
   // ("the SAME she as in …" is no sentence: a pronoun is "one"; "the figure" is the SAME figure)
   const named = words(m.who, 40).replace(/^(the|a|an)\s+/i, "");
   const who = !named || /^(she|he|it|they|her|him|them)$/i.test(named) ? "one" : named;
   const same = thing ? (refs === 2 ? ` It is the SAME ${who} as in the second reference image — the same face, the same body, the same clothes: ${stop(thing)}` : ` WHO OR WHAT IT IS: ${stop(thing)}`) : "";
-  if (cast.carried) return `${shapeOf(o.aspect)} The ${refs === 2 ? "first " : ""}reference image is the LAST FRAME of the moment just before, from this same unbroken recording. This picture is the SAME recording a few seconds later: the same camera, from where it was unless the one holding it has moved it a little, on the SAME framing (the same distance and angle — never a closer view, never a new angle); the same place, the same people where they were, the same things exactly as they were left (what was blown out stays out, what was open stays open), the same light and grain. It goes on to: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
-  return `${shapeOf(o.aspect)} The SAME place and the SAME camera as the ${refs === 2 ? "first " : ""}reference image — the same walls, floor, furniture, light and grain wherever the picture shows the same part of it — at ANOTHER MOMENT: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
+  if (cast.carried) return `${shapeOf(o.aspect)}${lead} The ${refs === 2 ? "first " : ""}reference image is the LAST FRAME of the moment just before, from this same unbroken recording. This picture is the SAME recording a few seconds later: the same camera, from where it was unless the one holding it has moved it a little, on the SAME framing (the same distance and angle — never a closer view, never a new angle); the same place, the same people where they were, the same things exactly as they were left (what was blown out stays out, what was open stays open), the same light and grain. It goes on to: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
+  return `${shapeOf(o.aspect)}${lead} The SAME place and the SAME camera as the ${refs === 2 ? "first " : ""}reference image — the same walls, floor, furniture, light and grain wherever the picture shows the same part of it — at ANOTHER MOMENT: ${still}${same} ${place ? `THE PLACE, in words: ${stop(place)} ` : ""}Real footage, never a render. ${end}`;
 }
 
 /** A moment's WAY IN (its first frame, off its subject), drawn from its own scene as one take's is (take.ts →

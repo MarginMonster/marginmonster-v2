@@ -725,12 +725,15 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
         // (somebody cast and handed over ALONE — the film's first picture, the thing in it: it is who, never the place)
         const only = !!pictured && refs.length === 1 && refs[0] === pictured.pic;
-        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });
+        // (HOW THEY ARE: the still's own words, else the first beat's, else the reviewed line's, else the idea's — the live
+        //  "Corridor, Back Turned" still had no pose in its words and came out frontal, its portrait winning)
+        const pose = pictured && !as && d.seen ? figurePoseOf(d.take.still) || figurePoseOf(d.take.beats[0]) || figurePoseOf(film.moments[i]?.line) || figurePoseOf(opts.idea) : null;
+        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });
         // (somebody cast in it: looked at once for a figure lit by the portrait, not the place — footage-cast.ts → castLit)
         const castIn = !!pictured && !as && d.seen && refs.includes(pictured.pic);
         // (THE CAST MUST CARRY: a moment they are in, drawn from words alone, has their own words — else the job fails)
         if (pictured && !as && d.seen && !refs.length) castCarried(pictured, { prompt, refs, where: `[footage-film] moment ${i + 1}'s scene` });
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, ...(castIn && figurePoseOf(d.take.still)?.hidesFace ? { backView: true } : {}) }) }); }
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}) }) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -927,7 +930,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         ...(opts.jobId ? { jobId: opts.jobId } : {}),
         voice,
         // (the stills' cast looks — light, likeness — admin only)
-        ...(castChecks.length ? { castCheck: castChecks } : {}),
+        // (…and every moment's own — the house scene's, the finished clip's — so ONE list says it all)
+        ...((): { castCheck?: CastCheck[] } => { const all = [...castChecks, ...made.flatMap((x) => (x.m.castCheck || []).map((c) => ({ ...c, what: `moment ${x.i + 1}: ${c.what}` })))]; return all.length ? { castCheck: all } : {}; })(),
         // (an admin sees, small, which moments were directed in code because the writer would not — never a member)
         ...(coded.length ? { directedInCode: coded.map((i) => i + 1) } : {}),
         // EVERY TRY AT THE CAMERA'S LOOK, every moment's (2026-12-13: a VHS one take — made here, as a film of one
@@ -952,7 +956,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             return {
               when: m.when, line: m.line, seconds: m.seconds, ...(m.room ? { room: m.room, roomName: houseRoom(m.room)?.name } : {}),
               ...(done
-                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}) }
+                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}), ...(done.castCheck?.length ? { castCheck: done.castCheck } : {}) }
                 : { left: String(records[i].left || "it was not made") }),
             };
           }),

@@ -75,7 +75,8 @@ import { camWhenJob, cameraLookOf, heldJob, type CameraLook } from "./camera-dre
 import { HOUSE_ROOMS, HOUSE_SCARES, houseRoom, houseScare } from "./house-cam.ts";
 import { namedCamRoom } from "./footage-options.ts";
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_NEVER, THING_PERSON, castBrief, castHeld, castJob, childSafe, farPicture, type FootageCast } from "./footage-cast.ts";
-import { IDEA_WORDS_KEPT, type FigurePose } from "./figure-pose.ts";
+import { IDEA_WORDS_KEPT, poseFirst, type FigurePose } from "./figure-pose.ts";
+import { clauseCut } from "./clause-cut.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
 export const TAKE_OPENS_SECONDS = 2;
@@ -300,7 +301,8 @@ export function castTake<T extends Take & { cast?: readonly string[] }>(t: T, se
 
 export const takeIdea = (key: unknown): TakeIdea | undefined => TAKE_IDEAS.find((i) => i.key === String(key ?? "").trim().toLowerCase());
 
-const one = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+// (never mid-word: at the last clause or space — clause-cut.ts)
+const one = (s: unknown, max: number) => clauseCut(String(s ?? "").replace(/\s+/g, " ").trim(), max);
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const stop = (s: string) => (s && !/[.!?]$/.test(s) ? `${s}.` : s);
 const shapeOf = (aspect: "9:16" | "16:9") => (aspect === "16:9" ? "Wide 16:9 picture." : "Vertical 9:16 picture.");
@@ -330,7 +332,7 @@ const PEOPLE = /\b(?:people|kids?|child(?:ren)?|family|guests?|friends?|party|pa
 export function takeStillPrompt(t: Pick<Take, "still" | "genre">, aspect: "9:16" | "16:9" = "9:16", cast = false, light = "", pose: FigurePose | null = null): string {
   // (WHO'S IN IT, 2026-12-12: a cast figure's portrait is the reference picture — it is drawn as it IS, never "made wrong")
   const kids = childSafe(t.still), far = t.genre === "drama" || t.genre === "plain" ? "" : farPicture(t.still);
-  if (cast && t.genre !== "drama") return `${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
+  if (cast && t.genre !== "drama") return `${shapeOf(aspect)}${pose ? ` ${poseFirst(pose)}` : ""} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "drama") return `${shapeOf(aspect)} ${DRAMA_CAUGHT} ${one(t.still, 700)} ${DRAMA_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
   return `${shapeOf(aspect)} ${TAKE_CAUGHT} ${one(t.still, 700)}${far} ${TAKE_WRONG} ${TAKE_HIDDEN}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
@@ -479,7 +481,7 @@ export const HOLD_SHOT = "The camera STAYS WHERE IT IS, on exactly the first fra
 /** THE POV ONLY WALKS (2026-12-13, "The Corridor Turn": at ~6 s the picture jumped from the wide corridor to a tight
  *  close-up against another background — read as a cut and a different woman). The camera comes closer only at the
  *  walker's own pace, continuously, in the same stretch of the same place. */
-export const POV_WALK = "THE VIEW ONLY WALKS closer, at a slow walking pace, continuously — never a jump or a cut to a close-up; the same walls and lights stay behind.";
+export const POV_WALK = "THE VIEW ONLY WALKS closer, at a slow walking pace, continuously — never a jump or a cut to a close-up; the same walls and lights stay behind. Whoever is ahead stays where they stand unless the words move them.";
 /** …and WHO IS THERE STAYS WHO THEY ARE (same take: her dark hair went blonde in the beam) — restated for every seen figure. */
 export const SAME_ONE = "WHO THEY ARE NEVER CHANGES: the same face, hair colour and clothes to the last frame, whatever the light — dark hair stays dark.";
 export const HOLD_MOVES = "The camera stays on the same scene from the same place: the one filming moves it only as the words below say, slowly, in one smooth move, and comes back to rest — never a whip, never a cut-away, never a close-up, and it never shows a different place.";
@@ -848,6 +850,10 @@ export const TAKE_LIFT_MAX_DB = 30;
  *  about -30 dB mean; and where the engine gave next to nothing, a ROOM-TONE floor under it (about -40 dB), never silence. */
 export const TAKE_HAND_ROOM_DB = -30;
 export const TAKE_HAND_LIFT_MAX_DB = 40;
+/** …and how far a loud one is brought down */
+export const TAKE_HAND_CUT_MAX_DB = 15;
+/** a hand-held mix's peak ceiling (-3 dB: AAC overshoots a ceiling nearer 0) */
+export const TAKE_HAND_PEAK = 0.7;
 /** under this after the lift, the room is next to nothing: the hiss bed comes up to a room tone */
 export const TAKE_ROOM_FLOOR_DB = -50;
 /** …and under this the engine gave silence, not a room */
@@ -876,7 +882,9 @@ export function takeSound(o: { lines: Array<{ at: number; radio?: boolean; secon
   const n = o.lines.length;
   // (a hand-held track under TAKE_ROOM_SILENT_DB is silence, not a quiet room: lifting it only lifts the codec's noise)
   const known = o.hasSound && o.roomDb !== null && Number.isFinite(o.roomDb) && !(o.hand && (o.roomDb as number) < TAKE_ROOM_SILENT_DB);
-  const lift = known ? Math.max(0, Math.min(o.hand ? TAKE_HAND_LIFT_MAX_DB : TAKE_LIFT_MAX_DB, (o.hand ? TAKE_HAND_ROOM_DB : TAKE_ROOM_DB) - (o.roomDb as number))) : 0;
+  // (a hand-held room comes DOWN to the target too — 2026-12-13, "Corridor, Back Turned": the engine gave a loud room,
+  //  mean -19.4 dB, peaks at -0.3 — by up to TAKE_HAND_CUT_MAX_DB)
+  const lift = known ? Math.max(o.hand ? -TAKE_HAND_CUT_MAX_DB : 0, Math.min(o.hand ? TAKE_HAND_LIFT_MAX_DB : TAKE_LIFT_MAX_DB, (o.hand ? TAKE_HAND_ROOM_DB : TAKE_ROOM_DB) - (o.roomDb as number))) : 0;
   // (next to nothing even lifted: the bed comes up to a room tone, about -40 dB — a hand-held clip is never silent)
   const bare = !!o.hand && (!known || (o.roomDb as number) + lift < TAKE_ROOM_FLOOR_DB);
   const parts: string[] = [];
@@ -902,7 +910,7 @@ export function takeSound(o: { lines: Array<{ at: number; radio?: boolean; secon
       parts.push(`[${i + 1}:a]aresample=48000,aformat=channel_layouts=mono,highpass=f=200,lowpass=f=5000,aecho=0.8:0.6:18:0.12,volume=${filmerVoiceDb(o.hasSound ? o.roomDb : null, lift).toFixed(1)}dB,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[v${i}]`);
     }
   });
-  parts.push(`[amb][hiss]${o.lines.map((_, i) => `[v${i}]`).join("")}${squelch.join("")}amix=inputs=${n + 2 + squelch.length}:normalize=0:duration=first,alimiter=limit=0.9[a]`);
+  parts.push(`[amb][hiss]${o.lines.map((_, i) => `[v${i}]`).join("")}${squelch.join("")}amix=inputs=${n + 2 + squelch.length}:normalize=0:duration=first,alimiter=limit=${o.hand ? TAKE_HAND_PEAK : 0.9}[a]`);
   return parts.join(";");
 }
 /** The hiss input `takeSound` expects, as an ffmpeg lavfi source. */

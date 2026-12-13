@@ -21,7 +21,9 @@ export type FigurePose = { kinds: string[]; words: string; hidesFace: boolean };
 
 /** The clauses of `text` that hold a pose (verbatim), at most three, and what they mean. null: the words name none. */
 export function figurePoseOf(...texts: ReadonlyArray<unknown>): FigurePose | null {
-  const clauses = texts.flatMap((t) => String(t ?? "").replace(/\s+/g, " ").split(/(?<=[.;!?])\s+|\s+—\s+/)).map((c) => c.trim()).filter(Boolean);
+  // (a clause ends at a stop, a dash, or a joint into what happens LATER — ", and at about 6 seconds she turns": the turn
+  //  is not how they are in the first frame)
+  const clauses = texts.flatMap((t) => String(t ?? "").replace(/\s+/g, " ").split(/(?<=[.;!?])\s+|\s+—\s+|,?\s+(?:and |, )?(?:then|until|when|before|after|at (?:about |around )?\d+(?:\.\d+)? seconds?)\b|,\s+and\s+(?=(?:she|he|it|they)\s+(?:slowly |suddenly )?(?:turns?|walks?|moves?|steps?|looks?|lifts?|raises?|comes?))/i)).map((c) => (c || "").trim()).filter(Boolean);
   const kinds: string[] = [], said: string[] = [];
   let hidesFace = false;
   for (const p of POSES) {
@@ -31,7 +33,8 @@ export function figurePoseOf(...texts: ReadonlyArray<unknown>): FigurePose | nul
     if (p.kind === "back" && /\bfrom behind (?:the|a)\b/i.test(c) && !/\bback\b|facing|turned away/i.test(c)) continue;
     kinds.push(p.kind);
     if (p.hidesFace) hidesFace = true;
-    if (!said.includes(c)) said.push(c.replace(/[.;!?]+$/, ""));
+    const bare = c.replace(/[.;!?,]+$/, "");
+    if (!said.includes(bare)) said.push(bare);
   }
   if (!kinds.length) return null;
   return { kinds, words: said.slice(0, 3).join("; ").slice(0, 300), hidesFace };
@@ -44,6 +47,16 @@ export function poseLine(p: FigurePose | null | undefined, which = "the referenc
   const means = POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => x.says).join("; ");
   return `HOW THEY ARE IN THIS PICTURE, in the words' own phrase: "${p.words}" — that is, ${means}. ${which.charAt(0).toUpperCase() + which.slice(1)} gives WHO they are ONLY — never their pose, never which way they face: they are NOT drawn as they stand in it.`;
 }
+
+/** THE POSE SAID FIRST (2026-12-13, "Corridor, Back Turned": the live still came out frontal — the pose was never told, and a
+ *  frontal portrait handed in as the reference won): ahead of everything else in the picture's prompt. "" with no pose. */
+export function poseFirst(p: FigurePose | null | undefined): string {
+  if (!p) return "";
+  const means = POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => x.says).join("; ");
+  return `FIRST, HOW THEY ARE — before anything else: "${p.words}" — ${means}. Any reference picture of them gives WHO they are only: they are never posed, turned or framed as in it.`;
+}
+/** The after-draw look's pose question (footage-cast.ts → castLitQuestion). */
+export const poseQuestion = (p: FigurePose): string => `THREE: is the figure posed as these words say — "${p.words}" (${POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => x.kind === "back" ? "seen from behind, the face not visible" : x.kind).join(", ")})?`;
 
 /** …and what MUST READ of somebody whose face is hidden on purpose: their outline, never a turned-round face. */
 export const OUTLINE_READS = "BUT IT MUST READ: its outline — head, hair, shoulders and back — is clearly visible at a glance even when the picture is small, lit by the spill of this place's own light; it is NEVER turned round to show its face, and never lost in black.";
