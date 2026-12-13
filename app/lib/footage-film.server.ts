@@ -65,7 +65,7 @@ import { PORCH, houseRoom, keptHouseOf, type KeptHouse } from "./house-cam";
 import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
-import { FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, sameWords, shapeFor, type TakeLine } from "./take";
+import { FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
 import { footageLastPrompt, lastFrameWanted } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
 const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
@@ -660,7 +660,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       const givenThing = pictured?.pic || carriedThing;
       // (A HELD OPENING WITH THE THING IN IT — one take: its first frame is the place with everyone in it and the thing
       //  NOT there; the take's reference is the thing's own portrait, and it comes in by moving — never drawn in place)
-      const parted = (i: number): boolean => carriedOn.get(i) === "open" && !!(direction[i] as DirectedMoment | null)?.seen && !!film.thing && !!givenThing;
+      // (THERE FROM THE START, 2026-12-13: a thing its take puts in the first frame is drawn IN it, its portrait the take's
+      //  second reference — only a thing that ARRIVES is drawn out of the first frame and comes in)
+      const present = (i: number): boolean => { const d = direction[i] as DirectedMoment | null; return !!d && d.cam === "hand" && !!d.seen && !!film.thing && thereFromStart(d.take); };
+      const parted = (i: number): boolean => carriedOn.get(i) === "open" && !!(direction[i] as DirectedMoment | null)?.seen && !!film.thing && !!givenThing && !present(i);
       // ONE RECORDING (FOOTAGE_CARRY — 2026-12-13, the owner: "These are all intended to be singular short videos … that
       // reads as several videos jumbled together"): the first moment is drawn as it always was; every later one is drawn
       // FROM the last frame of the one before (the same people, things and light, seconds later) and its roll OPENS on
@@ -758,9 +761,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             turn: ffmpegTurn,
             look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts },
             hand: opts.hand,
+            ...(givenThing ? { who: givenThing } : {}),
             // (a moment that opens on the last frame of the one before HOLDS that shot — footage-film.ts → carriedState)
             ...(carriedAt(i) ? { carried: carriedOn.get(i) === "open"
-              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i), opening: true, noticed: film.noticed,
+              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i) || present(i), opening: true, noticed: film.noticed,
+                  ...(present(i) ? { there: true, ...(givenThing && !hasLast(i) ? { two: true } : {}) } : {}),
                   // (with an END frame the thing's portrait cannot go too: who it is, in words — the cast's own look)
                   ...(hasLast(i) ? { ends: true, looks: pictured?.look || film.thing || undefined } : {}) }
               : { ...carriedState(direction[i - 1], film.moments[i]?.line, film.filmer), seen: d.seen && !!film.thing, noticed: film.noticed } } : {}),

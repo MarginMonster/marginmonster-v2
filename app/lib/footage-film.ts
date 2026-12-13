@@ -646,7 +646,7 @@ export function footageDirectionBrief(o: FootageOutline, only?: readonly number[
       ? "Everything in it moves the way it really would, at its real speed. Nobody is hurt; everyone is fully clothed."
       : "WHEN THE THING IS SEEN, what frightens is slowness and stillness: it NEVER runs, flinches, turns away or screams, and nothing flashes or glitches. ITS MOUTH NEVER MOVES: nothing it does involves speaking, mouthing, chewing, or its mouth opening or closing. In the first moment it is far away and hard to be sure of. No blood, no gore, no wounds; everyone is fully clothed.",
     ONE_RECORDING,
-    ...(oneShot ? ['"last": THE LAST FRAME of the shot as a still, in one or two plain sentences — where everybody is, what they have done (a flame blown out, a door shut), and whether THE THING is still in the picture or the place it came from is EMPTY again. Only what the line says; never a new thing.'] : []),
+    ...(oneShot ? ['"last": THE LAST FRAME of the shot as a still, in one or two plain sentences — where everybody is, what they have done (a flame blown out, a door shut), and whether THE THING is still in the picture or the place it came from is EMPTY again. Only what the line says; never a new thing.', '"there": true when THE THING is already in the picture in the FIRST frame (standing at the end of the corridor, back turned, sitting in the chair) — false when it comes in during the shot.'] : []),
     `A GLIMPSE STAYS A GLIMPSE: when a moment's line keeps the thing small, far or brief, the camera's subject is what it is filming (the people, the party), the thing is small in the picture — a head leaning out past a door frame, half of it, on a body standing just out of sight and lit like the doorway, never a face floating on black — and the ONE quick movement its line asks for (snapping back out of sight) is allowed; it never approaches. People in the place who are not the thing are the same people in every moment, described as the outline describes them. ${CHILD_SAFE}`,
     "NOBODY IN THE PICTURE EVER SPEAKS, and no spoken word is written anywhere but in \"says\": the video model moves the only mouth it can see to any word it is given.",
     `THE ONE FILMING is never seen: write what THE CAMERA does ("the camera backs away"), never what their body does. What they SAY is recorded on its own and laid over the shot — "says": NONE, one or two short lines for a moment, each with the mood it is said in, one of: ${TAKE_MOODS.join(", ")}. They SOUND LIKE THE SCENE they are in, as the person they are — a parent at a birthday is warm and ordinary ("okay, ready? blow!"), never frightened by what they have not seen — and they say little. Their lines run on across the moments as one person's talk through one recording: never a fresh start each moment. They never speak about the thing unless THE ONE FILMING is who notices it. What a real person would actually blurt in THIS moment, specific to what they know by now (a name, what they heard, what happened the night before), broken off, 3 to 12 words — never a stock line ("what are you doing", "who is there", "hello?" on its own, "no no", "oh god"). ${plain ? "Nobody is frightened in this film: calm, excited, laughing, annoyed, whispering or shouting." : "The mood builds with the film: nobody is terrified in the first moment — they are annoyed, curious, half asleep; fear is for when it has been earned."}`,
@@ -682,7 +682,7 @@ export function footageDirectionSchema(camera: CameraLook): { name: string; sche
           properties: {
             n, seen, who: str, still: str, opens: str, first: str, finds: str, beats: { type: "array", items: str, minItems: 3, maxItems: 3 },
             says: { type: "array", minItems: 0, maxItems: 2, items: { type: "object", additionalProperties: false, required: ["text", "mood"], properties: { text: str, mood: { type: "string", enum: [...TAKE_MOODS] } } } },
-            asks: { type: "string", enum: ["looking", "found"] }, ends: { type: "string", enum: ["comes", "stays", "dark", "away"] }, sound: str, last: str,
+            asks: { type: "string", enum: ["looking", "found"] }, ends: { type: "string", enum: ["comes", "stays", "dark", "away"] }, sound: str, last: str, there: { type: "boolean" },
           },
         } },
       },
@@ -838,7 +838,7 @@ function handMoment(raw: Record<string, unknown>, o: FootageOutline, i: number, 
   const moods = said.map((s, k) => s.mood || ownMood(o.kind, last, k, lines));
   return {
     cam: "hand", seen,
-    take: { ...take, ...(scare ? {} : { genre: "plain" as const }), seconds: m.seconds, script: momentScript(take, m.seconds, moods), ...(words(raw.last, 300) ? { last: words(raw.last, 300) } : {}) },
+    take: { ...take, ...(scare ? {} : { genre: "plain" as const }), seconds: m.seconds, script: momentScript(take, m.seconds, moods), ...(words(raw.last, 300) ? { last: words(raw.last, 300) } : {}), ...(typeof raw.there === "boolean" ? { there: raw.there } : {}) },
   };
 }
 

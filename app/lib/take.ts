@@ -148,6 +148,8 @@ export type Take = {
    *  everyone is, what has changed, whether the thing is still in it. Drawn from the first frame and handed to the engine
    *  as the take's END frame (footage-film.server.ts → ckLast). Unset: no end frame, as before. */
   last?: string;
+  /** THE DIRECTION'S ANSWER: is the thing in the picture from the first frame (thereFromStart reads the words without one) */
+  there?: boolean;
 };
 
 /** `cams`: the cameras a scare is written for (unset: the three held in a hand — a phone, a camcorder, none).
@@ -411,7 +413,27 @@ export type Carried = {
   /** THE THING'S LOOK IN WORDS — when no reference picture can go with the take (Kling 3 Omni refuses reference
    *  pictures together with an end frame: "Cannot use reference images together with end_image", 2026-12-13) */
   looks?: string;
+  /** THE THING IS THERE FROM THE FIRST FRAME (its take's own words put it there — thereFromStart): the first frame is
+   *  drawn WITH it, and it never "comes in" (2026-12-13, POV "Crook": a woman meant to stand at the corridor's far end
+   *  from the start was drawn out and popped in at ~6 s) */
+  there?: boolean;
+  /** ITS PORTRAIT GOES AS THE SECOND REFERENCE, beside the scene (who it is; the scene is where) */
+  two?: boolean;
 };
+/** The second reference picture, named the way this host names it ("@Image1" → "@Image2", "<<<image_1>>>" → "<<<image_2>>>"). */
+export const secondRef = (ref: string): string => ref.replace("1", "2");
+
+/** Is the take's THING in the picture FROM ITS FIRST FRAME? The direction's own answer when it gave one ("there"), else
+ *  its first beat's words: the thing named there, doing something where it is (standing at the end of the corridor,
+ *  facing the wall, back turned) — and not arriving (comes in, appears, leans out, steps out, from behind…). */
+const ARRIVING = /\b(?:comes?|walks?|steps?|creeps?|crawls?|runs?|slips?|wanders?|shuffles?) (?:in|into|out|through|up|down|round|around|from|toward|towards)\b|\bappears?\b|\benters?\b|\bemerges?\b|\bleans? (?:out|in|round|around|past)\b|\bpeeks?\b|\binto (?:view|the (?:frame|picture|doorway|light))\b|\bfrom behind\b|\bslides? out\b|\bpops? (?:up|out)\b/i;
+export function thereFromStart(t: Pick<Take, "who" | "beats"> & { there?: boolean }): boolean {
+  if (typeof t.there === "boolean") return t.there;
+  const b1 = String(t.beats?.[0] ?? "");
+  const who = String(t.who ?? "").toLowerCase().replace(/^(?:the|a|an)\s+/, "").split(/\s+/).filter((w) => w.length > 2);
+  const named = who.some((w) => new RegExp(`\\b${w.replace(/[^a-z]/g, "")}\\b`, "i").test(b1)) || /\b(?:she|he|her|him)\b/i.test(b1);
+  return named && !ARRIVING.test(b1);
+}
 /** WHO NOTICES (the owner, of "Birthday Candles": "They also all look at the creature, when in reality it should be just
  *  ominous. Or if they do look at it, provide a realistic reaction"). */
 export const NOBODY_NOTICES = "NOBODY IN THE PICTURE NOTICES IT: nobody looks toward it, turns, pauses or reacts; they carry on, backs or sides to it — it is there only for whoever watches this.";
@@ -516,7 +538,15 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   // (a simple time line: thirds of the take — the engine keeps the ORDER even where it does not keep the seconds)
   const a = Math.max(2, Math.round(secs * 0.3)), b = Math.max(a + 1, Math.round(secs * 0.6));
   const [b1, b2, b3] = t.beats.map((x) => one(x, 300));
-  const figure = !seen ? (plain ? "" : NOBODY_THERE) : [
+  // (who it is: the portrait — the SECOND reference beside the scene when both go — or, with an end frame, in words)
+  const fig = c.two ? secondRef(ref) : ref;
+  const looksLine = c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")} — lit ONLY by the room's own dim light, half in shadow, as grainy and muted as everything else, never brighter or sharper than the people there` : `looks exactly as in ${fig} (who, never the place: the face, the hair, the clothes, the way ${pron} holds ${her === "its" ? "itself" : obj + "self"})`;
+  const figure = !seen ? (plain ? "" : NOBODY_THERE) : c.there ? [
+    c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
+    `${cap(who)} ${looksLine} and IS IN THE FIRST FRAME already, exactly where the words put ${obj}, doing what they say — ${pron} never comes in, never fades or pops in, and moves only as the words say.${c.two ? ` ${ref} is the place and everyone in it; ${fig} is only who ${pron} is.` : ""}`,
+    `${cap(pron)} stays in the picture to the last frame — never runs at the camera, never screams.`,
+    SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(her)} mouth stays closed.`,
+  ].filter(Boolean).join(" ") : [
     c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
     `${cap(who)} ${c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")}` : `looks exactly as in ${ref} (who, never the place)`}${c.looks ? " — lit ONLY by the room's own dim light, half in shadow, as grainy and muted as everything else, never brighter or sharper than the people there" : ""} and is NOT in the first frame: ${pron} comes in by moving, from behind a door frame or an edge, lit like the room, small in the picture; ${pron} ${ARRIVES_MOVING}.`,
     glimpse

@@ -1133,7 +1133,7 @@ test("NEVER PAID FOR TWICE: the outline and the direction are kept as ckFo, ever
   assert.ok(take.indexOf("if (o.pending) {") > 0 && take.indexOf("if (o.pending) {") < take.indexOf("const order: Array<{ host: string; fal: boolean; go: () => Promise<string> }> = ["), "waited for before any host is asked");
   // …handed over ONCE, for the take's first roll (a roll asked for after that is a new one), and never when the roll is on the disk
   assert.ok(take.includes("let pending = left;\n  return () => { const p = pending; pending = undefined; return { ...(p ? { pending: p } : {}), onSubmit: (handle: string) => ckpt({ ckRoll: handle }) }; };"));
-  assert.ok(take.includes("const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);") && take.includes("const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : {}) });"));
+  assert.ok(take.includes("const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);") && take.includes("const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });"));
   // A PICTURE IT HAS IS NOT DRAWN AGAIN; A MOMENT IT HAS IS NOT MADE AGAIN
   assert.ok(srv.includes("plan.rest.filter((i) => !text(records[i].ckStill))") && srv.includes("live().filter((i) => !text(records[i].ckOpens))"));
   assert.ok(srv.includes("const finished = (i: number): MadeMoment | null => { const d = records[i].done; return d && d.out && fs.existsSync(path.join(dir, d.out)) ? d : null; };"));

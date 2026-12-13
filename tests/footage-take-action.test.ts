@@ -89,8 +89,8 @@ test("the end frame: drawn FROM the first, the change said first, the framing ke
 test("a take with an end frame goes to the O3 image-to-video endpoints with its first and last frame — never a reference picture", () => {
   const ts = src("../app/lib/take.server.ts");
   assert.ok(ts.includes('const FAL_OMNI_ENDS = "fal-ai/kling-video/o3/pro/image-to-video";') && ts.includes('const FAL_OMNI_ENDS_STD = "fal-ai/kling-video/o3/standard/image-to-video";'));
-  assert.ok(ts.includes("...(o.last ? { endImage: o.last } : { referenceImages: [o.scene] })"));
-  assert.ok(ts.includes("...(o.last ? { end_image: o.last } : { reference_images: [o.scene] })"));
+  assert.ok(ts.includes("...(o.last ? { endImage: o.last } : { referenceImages: o.who ? [o.scene, o.who] : [o.scene] })"));
+  assert.ok(ts.includes("...(o.last ? { end_image: o.last } : { reference_images: o.who ? [o.scene, o.who] : [o.scene] })"));
   assert.ok(ts.includes('o.last ? FAL_OMNI_ENDS : FAL_OMNI') && ts.includes('o.last ? FAL_OMNI_ENDS_STD : FAL_OMNI_STD'));
   assert.ok(ts.includes('const ends = resume.ckLast && resume.ckLast !== "-" ? imageRef(base, resume.ckLast) : undefined;'));
 });

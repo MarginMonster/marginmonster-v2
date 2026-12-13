@@ -143,7 +143,7 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
  *  in the air at once (2026-11-25). So the asking is said (`onSubmit`: its host, model and id, kept as ckRoll), and a
  *  job that stopped with a roll in the air WAITS FOR THAT ROLL (`pending`) instead of asking — and paying — again.
  *  When it cannot be had (it failed; its host has forgotten it), the take is rolled afresh. */
-export async function rollTake(o: { first: string; scene: string; direction: (ref: string) => string; aspect: "9:16" | "16:9"; seconds?: number; /** the frame it must END on (no reference picture then) */ last?: string; pending?: string; onSubmit?: (handle: string) => Promise<void> | void }): Promise<{ url: string; host: string }> {
+export async function rollTake(o: { first: string; scene: string; direction: (ref: string) => string; aspect: "9:16" | "16:9"; seconds?: number; /** the frame it must END on (no reference picture then) */ last?: string; /** WHO the thing is — its portrait, the SECOND reference beside the scene (never with an end frame) */ who?: string; pending?: string; onSubmit?: (handle: string) => Promise<void> | void }): Promise<{ url: string; host: string }> {
   const secs = Math.max(3, Math.min(15, Math.round(o.seconds ?? TAKE_SECONDS)));
   if (o.pending) {
     const [host, model, id] = o.pending.split("|");
@@ -153,12 +153,12 @@ export async function rollTake(o: { first: string; scene: string; direction: (re
     }
   }
   const asked = async (host: string, model: string, id: string): Promise<string> => { try { await o.onSubmit?.(`${host}|${model}|${id}`); } catch { /* the roll is what matters */ } return id; };
-  const viaFal = (host: string, model: string) => async () => falVideoPoll(model, await asked(host, model, await falVideoSubmit(model, { startImage: o.first, ...(o.last ? { endImage: o.last } : { referenceImages: [o.scene] }), prompt: o.direction(TAKE_REF.fal), generateAudio: true, durationSec: secs, aspect: o.aspect })), TAKE_POLL_MS);
+  const viaFal = (host: string, model: string) => async () => falVideoPoll(model, await asked(host, model, await falVideoSubmit(model, { startImage: o.first, ...(o.last ? { endImage: o.last } : { referenceImages: o.who ? [o.scene, o.who] : [o.scene] }), prompt: o.direction(TAKE_REF.fal), generateAudio: true, durationSec: secs, aspect: o.aspect })), TAKE_POLL_MS);
   // (the pro tier — 1080p — first: the owner, of the picture, 2026-11-24: "upgrade the best image possible")
   const order: Array<{ host: string; fal: boolean; go: () => Promise<string> }> = [
     { host: "fal kling 3 omni", fal: true, go: viaFal("fal kling 3 omni", o.last ? FAL_OMNI_ENDS : FAL_OMNI) },
     { host: "fal kling 3 omni standard", fal: true, go: viaFal("fal kling 3 omni standard", o.last ? FAL_OMNI_ENDS_STD : FAL_OMNI_STD) },
-    { host: "replicate kling 3 omni", fal: false, go: async () => repPoll(await asked("replicate kling 3 omni", REP_OMNI, await repCreate(REP_OMNI, { prompt: o.direction(TAKE_REF.replicate), start_image: o.first, ...(o.last ? { end_image: o.last } : { reference_images: [o.scene] }), generate_audio: true, duration: secs, mode: "pro" })), TAKE_POLL_MS, "take") },
+    { host: "replicate kling 3 omni", fal: false, go: async () => repPoll(await asked("replicate kling 3 omni", REP_OMNI, await repCreate(REP_OMNI, { prompt: o.direction(TAKE_REF.replicate), start_image: o.first, ...(o.last ? { end_image: o.last } : { reference_images: o.who ? [o.scene, o.who] : [o.scene] }), generate_audio: true, duration: secs, mode: "pro" })), TAKE_POLL_MS, "take") },
   ];
   let last = "no host";
   for (const h of order) {
@@ -461,6 +461,8 @@ export type TakeOptions = {
   hand?: string;
   /** A CARRIED MOMENT of a film (FOOTAGE_CARRY): its direction holds the shot it opens on — take.ts → carriedPrompt */
   carried?: Carried;
+  /** THE THING'S PORTRAIT (a film's cast): sent as the second reference when the carried take says so (Carried.two) */
+  who?: string;
   /** A FILM's one voice for the one filming (take.ts → FilmVoice) — every moment the same person */
   voice?: FilmVoice;
   /** ONE TAKE: the date ("YYYY-MM-DD") and time ("HH:MM") its camera prints, as the member picked them (a film's moment
@@ -585,7 +587,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
   const roll = async (): Promise<string> => {
     const ends = resume.ckLast && resume.ckLast !== "-" ? imageRef(base, resume.ckLast) : undefined;
-    const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : {}) });
+    const rolled = await rollTake({ ...flying(), first: imageRef(base, firstFrame), scene: imageRef(base, still), direction, aspect, seconds, ...(ends ? { last: ends } : opts.who && opts.carried?.two ? { who: imageRef(base, opts.who) } : {}) });
     host = rolled.host; rolls++;
     return keepRoll(rolled.url);
   };
