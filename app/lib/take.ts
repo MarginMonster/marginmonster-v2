@@ -72,6 +72,7 @@
 
 import { camWhenJob, cameraLookOf, heldJob, type CameraLook } from "./camera-dress.ts";
 import { HOUSE_SCARES, houseRoom, houseScare } from "./house-cam.ts";
+import { THING_NEVER, THING_PERSON, castBrief, castHeld, castJob, type FootageCast } from "./footage-cast.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
 export const TAKE_OPENS_SECONDS = 2;
@@ -83,7 +84,9 @@ export const TAKE_PROMPT_MAX = 2400;
 
 /** The recipe for a first frame (the same three parts the horror stories' creatures are drawn with). */
 export const TAKE_CAUGHT = "A single frame of real footage, caught by accident: shot at night on a handheld camera, badly underexposed, heavy grain and sensor noise, soft focus, a little motion blur, crushed blacks; one weak light that falls off fast into darkness. It is PHOTOGRAPHED — a real thing in a real place, like a practical-effects creature in a 1970s horror film — never CGI, never a 3D render, never an illustration, never a clean studio portrait.";
-export const TAKE_WRONG = "What frightens is how nearly human it is: the proportions are a little off, the skin is waxy and bloodless, the eyes are sunk deep in dark sockets with one small wet glint, and nothing about it moves the way a person would.";
+// (2026-12-12: "waxy and bloodless, eyes sunk deep in dark sockets" drew a bald, chalk-white, black-socketed movie monster
+//  on the VHS twice and the camcorder once — the owner's rule is a PERSON WHO IS WRONG, realistic)
+export const TAKE_WRONG = `What frightens is how nearly human it is: it looks like an ordinary living person — normal skin and hair, real everyday clothes — with ONE or TWO things exactly wrong (the proportions a little off, a stillness no person holds), and nothing about it moves the way a person would. ${THING_NEVER}`;
 export const TAKE_HIDDEN = "Most of it is lost in the dark or behind something; we see less than we want to. No blood, no gore, no wounds.";
 
 /** HOW A WRITTEN TAKE ENDS (every ready-made scare "comes"):
@@ -305,7 +308,9 @@ export const PLAIN_CAUGHT = "A single frame of real footage, caught as it happen
 export const PLAIN_BOUNDS = "Everyone in it is fully clothed. No blood, no gore, nobody hurt.";
 
 /** The picture model's prompt for the scene a take arrives at. */
-export function takeStillPrompt(t: Pick<Take, "still" | "genre">, aspect: "9:16" | "16:9" = "9:16"): string {
+export function takeStillPrompt(t: Pick<Take, "still" | "genre">, aspect: "9:16" | "16:9" = "9:16", cast = false): string {
+  // (WHO'S IN IT, 2026-12-12: a cast figure's portrait is the reference picture — it is drawn as it IS, never "made wrong")
+  if (cast && t.genre !== "drama") return `${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)} ${castHeld()}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "drama") return `${shapeOf(aspect)} ${DRAMA_CAUGHT} ${one(t.still, 700)} ${DRAMA_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`;
   return `${shapeOf(aspect)} ${TAKE_CAUGHT} ${one(t.still, 700)} ${TAKE_WRONG} ${TAKE_HIDDEN} Nothing written anywhere in the picture. No watermark, no signature.`;
@@ -706,7 +711,7 @@ function startsFrom(c: { name: string; premise: string }, direction: string, cha
  *  started from (its own direction is where the writer starts). The answer is JSON:
  *  { title, who, still, opens, first, finds, beats: [3], says: [2], asks, ends, sound } — and, for a body cam, the
  *  dispatcher's call: radio. THE END is the member's: only words that give no ending end with it coming at the lens. */
-export function takeWriterBrief(idea: string, camera?: CameraLook, from?: TakeIdea): string {
+export function takeWriterBrief(idea: string, camera?: CameraLook, from?: TakeIdea, cast?: FootageCast | null): string {
   const worn = camera === "bodycam";
   return [
     worn
@@ -721,7 +726,7 @@ export function takeWriterBrief(idea: string, camera?: CameraLook, from?: TakeId
     "All of it is ONE continuous shot of about twelve seconds that a real camera could film: no cut, no jump in time, nothing a second camera would have to see. If the end needs the camera to leave it, the camera swings away; if it needs the dark, the light goes out — no flash — and comes back.",
     "What frightens is slowness and stillness. It NEVER runs, flinches, turns away or screams, and nothing flashes or glitches — a startled thing is not frightening.",
     "ITS MOUTH NEVER MOVES. Nothing it does involves speaking, mouthing, chewing, or its mouth opening or closing: a smile it has is fixed from the first frame to the last. (The one filming speaks, and a mouth that moves would look like it is saying their words.)",
-    "THE THING is nearly human and slightly wrong: ONE or TWO exact wrongnesses and no more (a smile far too wide, crowded with thin teeth; eyes sunk in dark sockets; a neck or fingers too long; skin like candle wax). Never horns, wings, tentacles, glowing eyes, flames or a bare skull. No blood, no gore, no wounds.",
+    cast ? `${castBrief(cast)} No blood, no gore, no wounds.` : `THE THING is ${THING_PERSON} No blood, no gore, no wounds.`,
     "The one filming is never seen: write what THE CAMERA does (\"the camera backs away\"), never what their body does.",
     'Answer with JSON only, in English whatever language the idea is in: {"title": a short name for this take (2–5 words), "who": what to call the thing in a sentence ("she", "the figure", "the face" — lower case, 1–3 words), "still": THE SCENE THE CAMERA ARRIVES AT, as one picture, in 2–4 sentences — where the camera is, what is in the dark, exactly what is wrong with it, what little light there is, "opens": WHERE THE CAMERA LOOKS FIRST, as one picture of the same place with NOBODY in it, in one or two sentences, "first": what the camera sees and what its holder is doing for those two seconds, one sentence starting "the camera", "finds": how the camera gets from there to the thing, a few words starting with a verb ("swings up to the hallway ahead", "sinks slowly down to the floor and looks under the bed"), "beats": [the stillness — say again here exactly what the thing looks like and where it is, since this is where the camera finds it —, the wrong movement, THE END — one or two sentences each, in the present tense; the first two start with the thing], "says": [what the one filming says first — as they look, or the moment they see it (see "asks") — what a real, frightened person would actually blurt in THIS situation: specific to what the idea says they know (the name of the person they live with, what they heard a minute ago, whose room it is), broken off, breathless, 4 to 12 words — never a stock line ("what are you doing", "who is there", "hello?" on its own), what they whisper as the end lands: what they have just UNDERSTOOD, said out loud and broken off — the turn of THIS idea in their own words (the kind of line: "then who’s in your bed—", for an idea where she is also asleep in her room), 2 to 7 words, never "no", "no no", "oh god" or "what the"], "asks": "looking" if the question is asked BEFORE the camera finds the thing ("Who is up there?"), "found" if it is asked on seeing it ("What is wrong?"), "ends": how THE END ends — "comes" (it comes toward the camera), "stays" (the camera stays on it and the light does not change), "dark" (the light goes out or changes), "away" (the camera turns or swings away from it), "sound": the sound of the thing moving, in a few words}',
     ...(worn ? ['…and with it, "radio": what a dispatcher says over the radio as the take opens — ONE short call: a unit number, why they were sent and a MADE-UP house number and street ("Four-twelve, welfare check at fourteen Alder Lane. No lights in three days."); no real agency, no crime, no weapon.'] : []),
@@ -912,7 +917,7 @@ export function pickCamera(p: FootagePick, camera: CameraLook): FootagePick {
 
 /** The builder's form, as it arrives. `own`: the words in its box — a card's own words when one was tapped and left
  *  as it put them, else the member's. */
-export type FootageForm = { scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown; /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset or anything else: the screen fills the frame */ hand?: unknown; /** the date and time the camera prints, as the page's boxes send them ("YYYY-MM-DD", "HH:MM") — camera-dress.ts → camWhenJob */ date?: unknown; time?: unknown };
+export type FootageForm = { /** WHO'S IN IT: the cast the SERVER read back off the shop's own roster (footage-cast.server.ts) — never the page's */ cast?: FootageCast | null; scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown; /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset or anything else: the screen fills the frame */ hand?: unknown; /** the date and time the camera prints, as the page's boxes send them ("YYYY-MM-DD", "HH:MM") — camera-dress.ts → camWhenJob */ date?: unknown; time?: unknown };
 const yes = (v: unknown) => v === true || v === "1" || v === "on" || v === "true";
 const no = (v: unknown) => v === false || v === "0" || v === "off" || v === "false";
 
@@ -969,6 +974,8 @@ export function footageJob(f: FootageForm, shown?: (s: string) => string): { ok:
       ...heldJob(camera, f.hand),
       // (the date and time the camera prints, when it prints one: camera-dress.ts → camWhenJob)
       ...camWhenJob(camera, f.date, f.time),
+      // (WHO'S IN IT: the one picked to be the thing — footage-cast.ts → castJob; nobody: nothing, the writer invents)
+      ...castJob(f.cast),
       // (what the Archive's tile shows while it is made: its name, and its card's picture)
       productTitle: `Found Footage — ${name}`.slice(0, 60),
       ...(scare ? { productImageUrl: scare.img } : {}),

@@ -421,20 +421,20 @@ test("wiring: the series off the payload, its pictures carried while on disk, th
   assert.ok(srv.includes('const carriedPlace = night && camera !== "house" ? onDisk(night.last.placePic) : "";') && srv.includes("const carriedThing = night ? onDisk(night.last.thingPic) : \"\";"));
   const pics = srv.slice(srv.indexOf("// 3) THE PICTURES"), srv.indexOf("// 4) THE TAKES"));
   // refs 1: the first still FROM the carried place (refs 2 when the thing is in it too)
-  assert.ok(pics.includes("await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(carriedThing && thingIn(plan.place) ? [carriedThing] : [])] : []);"));
+  assert.ok(pics.includes("await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : cast && thingIn(plan.place) ? [cast.pic] : []);") && pics.includes("const givenThing = cast?.pic || carriedThing;"));
   // refs 2: the payoff, and every other moment the thing is in, FROM the carried thing
-  assert.ok(pics.includes("await drawScene(plan.thing, carriedThing ? [placePic, carriedThing] : [placePic]);"));
+  assert.ok(pics.includes("await drawScene(plan.thing, givenThing ? [placePic, givenThing] : [placePic]);"));
   assert.ok(pics.includes("const thingPic = carriedThing || (plan.thing !== null && plan.thing !== plan.place ? text(records[plan.thing].ckStill) : undefined);"));
   assert.ok(pics.includes("(direction[i] as DirectedMoment).seen && thingPic ? [placePic, thingPic] : [placePic]"));
   assert.ok(pics.includes("const thingIn = (i: number): boolean => !!film.thing && !!(direction[i] as DirectedMoment | null)?.seen;"));
   // …everything still through the clothed look, as today
   assert.ok(pics.includes("ckStill: await drawClothed({ prompt,"));
   // a house: the series' thing walks in again
-  assert.ok(srv.includes('let thingPic = resume("ckFt") || carriedThing;'));
+  assert.ok(srv.includes('let thingPic = resume("ckFt") || cast?.pic || carriedThing;'));
   // the writer, on a next night, with the series; and nothing-to-film is no error when the footage so far is the idea
-  assert.ok(srv.includes("outline = await writeFootageOutline({ idea: opts.idea || \"\", camera, aspect, count: momentCount(opts.moments ?? 3), from: opts.from, night });"));
+  assert.ok(srv.includes("outline = await writeFootageOutline({ idea: opts.idea || \"\", camera, aspect, count: momentCount(opts.moments ?? 3), from: opts.from, night, cast });"));
   assert.ok(srv.includes('if (!String(opts.idea || "").trim() && !footageFrom(opts.from, camera) && !night) throw new Error'));
-  assert.ok(srv.includes("if (outline) return night ? onNight(outline, night) : outline;"));
+  assert.ok(srv.includes("if (outline) return castOutline(night ? onNight(outline, night) : outline, cast);"));
   // THE RECORD and THE SERIES on the piece
   assert.ok(srv.includes("placePic: carriedPlace || placeShot, thingPic: carriedThing || filmThing, night: night?.night, before: night?.last,"));
   assert.ok(srv.includes("...(night ? { series: seriesMeta(night) } : {}),\n        // …and every piece says what ITS next night needs\n        ...(nextNight ? { nextNight } : {}),"));

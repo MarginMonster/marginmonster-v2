@@ -88,7 +88,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       next = s ? nightBanner(s) : null;
     } catch (e) { console.error(`[found-footage] the next night could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   }
+  // WHO'S IN IT (2026-12-12): the roster the thing can be cast from — figures and legends, actors, the shop's own
+  // (footage-cast.server.ts: the preview gate kept; never a cartoon or a child; read only)
+  let castRoster: Array<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" }> = [];
+  try { castRoster = await (await import("../lib/footage-cast.server")).footageCastRoster(shop.id, isAdminEmail(account.email)); }
+  catch (e) { console.error(`[found-footage] the cast could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   return json({
+    castRoster,
     hasPlan: !!shop.activePlan?.active,
     canFilm: !!shop.activePlan?.active && capabilitiesFor(shop.activePlan).has("creatorvideo"),
     kept,
@@ -112,6 +118,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (!capabilitiesFor(shop.activePlan).has("creatorvideo")) return json({ error: tr(lang, "Your plan doesn't include video yet — upgrade to make films.") });
   // A NEXT NIGHT (S10c): the series it goes on — read again from this shop's own piece on every post, never from the
   // page (it sends only the id); one that cannot be read is ordinary new footage
+  // WHO'S IN IT: the page sends an id; the cast is read back off this shop's own roster (never the page's words)
+  const castOf = async () => {
+    try { return await (await import("../lib/footage-cast.server")).footageCastFor(shop.id, isAdminEmail(account.email), form.get("cast")); }
+    catch (e) { console.error(`[found-footage] the cast could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); return null; }
+  };
   const nightOf = async () => {
     const id = String(form.get("next") || "");
     if (!id) return null;
@@ -133,7 +144,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (intent === "outline") {
       const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
       if (!ask.ok) return json({ error: ask.error }, { status: 400 });
-      try { return json({ ok: true as const, outline: await writer.writeFootageOutline(ask) }); }
+      try { return json({ ok: true as const, outline: await writer.writeFootageOutline({ ...ask, cast: await castOf() }) }); }
       catch (e) { return json({ error: said(e) }); }
     }
     const outline = cleanFootageOutline(form.get("outline"));
@@ -158,13 +169,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
   if (intent === "film") {
     // A FILM: the outline the member approved, as they left it — cleaned again here (footage-film.ts → footageFilmJob)
-    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), outline: form.get("outline") }, (s) => tr(lang, s), await nightOf());
+    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), outline: form.get("outline"), cast: await castOf() }, (s) => tr(lang, s), await nightOf());
     if (!film.ok) return json({ error: film.error }, { status: 400 });
     return roll(film);
   }
   // ONE TAKE, exactly as it was. (a card's words are compared as the member was shown them — in their own language —
   // as well as in English)
-  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room") }, (s) => tr(lang, s));
+  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), cast: await castOf() }, (s) => tr(lang, s));
   if (!job.ok) return json({ error: tr(lang, job.error) }, { status: 400 });
   return roll(job);
 };
@@ -421,6 +432,9 @@ export default function FoundFootage() {
   // person in the setup"): null = tonight's own, as the frames below already print it; a tap on either box changes it
   const [camDay, setCamDay] = useState<string | null>(null);
   const [camAt, setCamAt] = useState<string | null>(null);
+  // WHO'S IN IT (2026-12-12): "" = nobody picked — the writer invents the thing, exactly as before
+  const [castId, setCastId] = useState("");
+  const [castOpen, setCastOpen] = useState(false);
   // (the room a take of their own words is in — a house card tapped starts it in that card's room)
   const [room, setRoom] = useState<string>(() => houseScare(pick.scare)?.room || d.kept.find((k) => k !== PORCH.key) || "living");
   // THE DOORBELL: the house camera, on the porch (a link: ?camera=doorbell)
@@ -684,10 +698,10 @@ export default function FoundFootage() {
   const blank = shown ? shown.moments.findIndex((m) => !filmable(m.line)) : -1;
   // THE FILM AS THE SERVER WILL FILM IT (cleaned, on this camera, with the house's settings) — what "already rolled" is
   // compared by
-  const filmSig = useMemo(() => { const o = posted ? cleanFootageOutline(posted) : null; return o ? JSON.stringify([o, house ? [lapseOn, ir] : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0]) : ""; }, [posted, house, lapseOn, ir, held, tone, prints, dayShown, atShown]);
+  const filmSig = useMemo(() => { const o = posted ? cleanFootageOutline(posted) : null; return o ? JSON.stringify([o, house ? [lapseOn, ir] : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0, castId]) : ""; }, [posted, house, lapseOn, ir, held, tone, prints, dayShown, atShown, castId]);
 
   // THE REC LIGHT: once a take is rolling the button says so — until a choice changes and another can be made
-  const sig = JSON.stringify([pick, own.trim(), aspect, house ? [lapseOn, ir, roomKey] : 0, film ? posted : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0]);
+  const sig = JSON.stringify([pick, own.trim(), aspect, house ? [lapseOn, ir, roomKey] : 0, film ? posted : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0, castId]);
   const [sentSig, setSentSig] = useState<string | null>(null);
   const data = fetcher.data as { ok?: true; name?: string; error?: string } | undefined;
   const busy = fetcher.state !== "idle";
@@ -743,6 +757,7 @@ export default function FoundFootage() {
       {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
       {held && <input type="hidden" name="hand" value={tone} />}
       {prints && <><input type="hidden" name="date" value={dayShown} /><input type="hidden" name="time" value={atShown} /></>}
+      {castId ? <input type="hidden" name="cast" value={castId} /> : null}
       {doorOn && <input type="hidden" name="room" value={PORCH.key} />}
       {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
       <input type="hidden" name="moments" value={count} />
@@ -817,6 +832,9 @@ export default function FoundFootage() {
           {edited && <button type="button" className="ff-undo" onClick={undo}><Ico n="refresh" size={12} /> {t("Undo")}</button>}
           {!edited && kept && <button type="button" className="ff-undo" onClick={bringBack}><Ico n="refresh" size={12} /> {t("Bring back your words")}</button>}
         </div>
+        {/* WHO'S IN IT (2026-12-12, the owner: "Can you cast who is in the vhs tapes and ring door bells"): ONE optional pick,
+            for every camera — nobody picked, the writer invents who it is, as it always has */}
+        <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} t={t} />
         {/* (the starter cards: not on a next night — its idea is the footage so far, and a card would bring a camera of its own) */}
         {!next && <div role="radiogroup" aria-labelledby="ff-what">
           {FOOTAGE_SHELVES.map((sh) => (
@@ -1115,6 +1133,7 @@ export default function FoundFootage() {
             {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
             {held && <input type="hidden" name="hand" value={tone} />}
             {prints && <><input type="hidden" name="date" value={dayShown} /><input type="hidden" name="time" value={atShown} /></>}
+            {castId ? <input type="hidden" name="cast" value={castId} /> : null}
             {house && <input type="hidden" name="room" value={roomKey} />}
             <button type="submit" className={`ff-go${rolling ? " is-rolling" : ""}`} disabled={!canGo}>
               {busy ? <>… {t("Starting your take")}</>
@@ -1142,6 +1161,7 @@ export default function FoundFootage() {
             {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
             {held && <input type="hidden" name="hand" value={tone} />}
             {prints && <><input type="hidden" name="date" value={dayShown} /><input type="hidden" name="time" value={atShown} /></>}
+            {castId ? <input type="hidden" name="cast" value={castId} /> : null}
             <input type="hidden" name="outline" value={posted} />
             {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
             {next ? <input type="hidden" name="next" value={next.from} /> : null}
@@ -1191,6 +1211,47 @@ export default function FoundFootage() {
 }
 
 /* ---- THE PAGE'S LOOK: the Movie Maker's cream cards and green, with the footage in black screens ---- */
+/** WHO'S IN IT — one row in card 1: who it is (or "The writer picks"); a tap opens the sheet under it — the writer
+ *  first, then the figures and legends, the actors, the shop's own (footage-cast.server.ts → footageCastRoster). The
+ *  Horror hub's cast tray, in this page's hand (FilmRooms.tsx → RoomCastTray): a strip of faces, the one picked ringed. */
+function CastPick({ roster, value, open, onOpen, onPick, t }: { roster: ReadonlyArray<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" }>; value: string; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void; t: (s: string, v?: Record<string, string | number>) => string }) {
+  if (!roster.length) return null;
+  const picked = roster.find((f) => f.id === value) || null;
+  const shelves = ([["figures", "Figures & legends"], ["actors", "Actors"], ["yours", "Your characters"]] as const).map(([g, name]) => ({ g, name, faces: roster.filter((f) => f.group === g) })).filter((x) => x.faces.length);
+  return (
+    <div className={`ff-who${open ? " is-open" : ""}`}>
+      <button type="button" className="ff-who-row" aria-expanded={open} aria-controls="ff-who-sheet" onClick={() => onOpen(!open)}>
+        <span className="ff-who-pic" aria-hidden="true">{picked ? <img src={picked.img} alt="" /> : <i>✦</i>}</span>
+        <span className="ff-who-ttl"><span className="ff-sets-cap">{t("Who's in it")}</span><b>{picked ? picked.name : t("The writer picks")}</b></span>
+        <span className="ff-who-go" aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </button>
+      {open && (
+        <div className="ff-who-sheet" id="ff-who-sheet" role="radiogroup" aria-label={t("Who's in it")}>
+          <div className="ff-who-faces">
+            <button type="button" role="radio" aria-checked={!picked} className={`ff-who-face is-auto${!picked ? " on" : ""}`} onClick={() => onPick("")}>
+              <i className="ff-who-face-pic" aria-hidden="true">✦</i><b>{t("The writer picks")}</b>
+            </button>
+          </div>
+          {shelves.map((sh) => (
+            <div key={sh.g} className="ff-who-shelf">
+              <span className="ff-sets-cap">{t(sh.name)}</span>
+              <div className="ff-who-faces">
+                {sh.faces.map((f) => (
+                  <button type="button" role="radio" aria-checked={value === f.id} key={f.id} data-face={f.id} className={`ff-who-face${value === f.id ? " on" : ""}`} onClick={() => onPick(f.id)}>
+                    <i className="ff-who-face-pic"><img src={f.img} alt="" loading="lazy" decoding="async" /></i>
+                    <b>{f.name}</b>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <p className="ff-who-note">{picked ? t("{name} is the one on the tape. They never speak.", { name: picked.name }) : t("Nobody picked — the writer invents who it is.")}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const FF_STYLE = `
 .ff-wrap{max-width:760px;margin:0 auto;--ff-rec:#E5483A;--ff-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-family:Inter,-apple-system,sans-serif;color:var(--ink,#14201A);}
 .ff-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
@@ -1242,6 +1303,27 @@ const FF_STYLE = `
 .ff-own-in:focus{outline:none;border-color:var(--green,#0C7A46);box-shadow:0 0 0 3px rgba(12,122,70,.12);}
 .ff-own-in.is-yours{border-color:#BFE3CC;background:#F7FCF9;}
 /* whose take the words make: the card's as it is, the member's version of it, or their own */
+.ff-who{margin:0 0 14px;}
+.ff-who-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 12px 6px 6px;border:1.5px solid var(--line,#E4DFCF);border-radius:14px;background:var(--card,#fff);color:var(--ink,#14201A);font:inherit;text-align:left;cursor:pointer;}
+.ff-who.is-open .ff-who-row{border-color:var(--green,#0C7A46);}
+.ff-who-pic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;overflow:hidden;background:#EAF6EF;color:var(--green,#0C7A46);}
+.ff-who-pic img{width:100%;height:100%;object-fit:cover;}
+.ff-who-pic i{font-style:normal;font-size:18px;}
+.ff-who-ttl{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;}
+.ff-who-ttl b{font:700 14px/1.2 Poppins,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ff-who-go{flex:none;font-size:12px;color:var(--ink2,#4A554E);}
+.ff-who-sheet{margin-top:8px;padding:8px 10px 10px;border:1px solid var(--line,#E4DFCF);border-radius:14px;background:var(--card,#fff);}
+.ff-who-shelf{margin-top:8px;}
+.ff-who-faces{display:flex;gap:8px;overflow-x:auto;margin:4px -10px 0;padding:3px 10px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.ff-who-faces::-webkit-scrollbar{display:none;}
+.ff-who-face{flex:0 0 78px;width:78px;min-width:0;box-sizing:border-box;min-height:44px;padding:5px 5px 7px;border:0;border-radius:12px;background:var(--card,#fff);box-shadow:0 0 0 1px var(--line,#E4DFCF);color:var(--ink,#14201A);font:inherit;text-align:center;cursor:pointer;}
+.ff-who-face.on{box-shadow:0 0 0 2px var(--green,#0C7A46),0 10px 18px -12px var(--green,#0C7A46);}
+.ff-who-face.is-auto{flex-basis:78px;}
+.ff-who-face-pic{display:grid;place-items:center;aspect-ratio:1;border-radius:9px;overflow:hidden;background:#EAF6EF;color:var(--green,#0C7A46);font-style:normal;font-size:20px;}
+.ff-who-face-pic img{width:100%;height:100%;object-fit:cover;}
+.ff-who-face b{display:block;margin-top:5px;font-size:10.5px;font-weight:700;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ff-who-face.is-auto b{white-space:normal;}
+.ff-who-note{margin:6px 2px 0;font-size:12px;line-height:1.4;color:var(--ink2,#4A554E);}
 .ff-own-state{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:8px 2px 14px;min-height:24px;font-size:12px;line-height:1.4;color:var(--ink2,#4A554E);}
 .ff-own-state>span{flex:1 1 200px;min-width:0;display:inline-flex;align-items:center;gap:6px;}
 .ff-own-state svg{flex:none;color:var(--green,#0C7A46);}

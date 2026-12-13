@@ -51,11 +51,12 @@ import {
   FOOTAGE_DIRECTED_AT_ONCE, FOOTAGE_OUTLINE_UNREADABLE, FOOTAGE_PART_PIECES, FOOTAGE_REROLLS, FOOTAGE_ROLLS_AT_ONCE,
   FOOTAGE_CARDS, camStamp, cleanFootageOutline, footageCardArgs, footageClocks, footageDirectionBrief, footageDirectionSchema, footageFilmArgs, footageFps, footageFrom, footageIdea,
   footageJoinCheck, footageJoinGraph, footageJoinList, footageJoinParts, footagePartArgs, footageMomentBrief, footageMomentSchema, footageOpensPrompt, footageOutlineBrief, footageOutlineSchema, footageScenePlan,
-  footageScenePrompt, momentCount, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
+  footageScenePrompt, momentCount, castOutline, parseFootageDirection, parseFootageMoment, parseFootageOutline, undirected, withDirected, directionFaults,
   nightTitle, onNight, porchFilm,
   type DirectedMoment, type FootageDirection, type FootageMoment, type FootageOutline,
 } from "./footage-film";
 import { cleanPov, type HorrorPov } from "./horror-pov";
+import { castRecord, cleanFootageCast, type FootageCast } from "./footage-cast";
 import { footageContinues, footageNightOf, footageNightRecord, footageSeriesFromPayload, footageSeriesOf, latestNight, seriesKeyOf, seriesMeta, type FootageSeries } from "./film-series";
 import { houseRoom, keptHouseOf, type KeptHouse } from "./house-cam";
 import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
@@ -89,7 +90,7 @@ const halfWritten = (raw: string): string => {
 /** WRITE THE MOMENTS — a free preview for the page ("describe events flow like the others"): the member's idea, a
  *  camera and how many moments → the outline they will read, edit and approve. `from`: the key of the ready-made
  *  take their words started from. Asked twice at most; throws in words the page can show. */
-export async function writeFootageOutline(o: { idea: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; from?: string; night?: FootageSeries | null; porch?: boolean; pov?: HorrorPov }): Promise<FootageOutline> {
+export async function writeFootageOutline(o: { idea: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; from?: string; night?: FootageSeries | null; porch?: boolean; pov?: HorrorPov; cast?: FootageCast | null }): Promise<FootageOutline> {
   const idea = String(o.idea || "").replace(/\s+/g, " ").trim();
   // (a NEXT NIGHT starts from no card, and needs no words: the footage so far is its idea — S10c)
   const night = o.night || null;
@@ -100,7 +101,8 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
   const porch = o.camera === "house" && !!o.porch;
   // (a HORROR POV's place and meter — Phase C — are its writer's to be told, and ride on the outline)
   const pov = o.camera === "pov" ? cleanPov(o.pov) : undefined;
-  const brief = footageOutlineBrief(night && idea.length < 8 ? "" : idea, o.camera, n, card, night, porch, pov);
+  const cast = cleanFootageCast(o.cast);
+  const brief = footageOutlineBrief(night && idea.length < 8 ? "" : idea, o.camera, n, card, night, porch, pov, cast);
   // (WHY it failed rides on the error — the maker is the owner's own page while it is being built, and "didn't answer"
   //  three times running told him nothing: 2026-12-12)
   let why = "";
@@ -109,7 +111,8 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
       const raw = await anthropicText(brief, { model: WRITER, maxTokens: 700 + 240 * n, jsonSchema: footageOutlineSchema(n, o.camera === "house", porch) });
       const outline = parseFootageOutline(raw, o.camera, shapeFor(o.camera, o.aspect), n, porch, pov);
       // (…and held to its series: the title, the kind, the place and the thing word for word, the cards going on)
-      if (outline) return night ? onNight(outline, night) : outline;
+      // (WHO'S IN IT: the one cast is THE THING, word for word — whatever the writer wrote)
+      if (outline) return castOutline(night ? onNight(outline, night) : outline, cast);
       why = `the answer came back half written (${halfWritten(raw)})`;
       console.error(`[footage-film] the outline came back half written (attempt ${attempt + 1})`);
     } catch (e) { why = short(e); console.error(`[footage-film] the outline's writer did not answer (attempt ${attempt + 1}): ${short(e)}`); }
@@ -359,6 +362,9 @@ export type FootageFilmOptions = {
   ir?: boolean;
   /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset: the screen fills the frame */
   hand?: string;
+  /** WHO'S IN IT (2026-12-12): the one cast as the thing, as the job carries it (footage-cast.ts) — its look is THE
+   *  THING's words, its portrait the thing's reference picture; unset: the writer invents, as always */
+  cast?: unknown;
   /** the date ("YYYY-MM-DD") and time ("HH:MM") the camera prints, as the member picked them — the first moment's */
   date?: string;
   time?: string;
@@ -400,6 +406,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   // one) — while they are still on our disk; one that is not is drawn from words, as a first night is
   const onDisk = (p: string | undefined): string => (p && fs.existsSync(path.join(dir, path.basename(p))) ? p : "");
   const carriedPlace = night && camera !== "house" ? onDisk(night.last.placePic) : "";
+  // (WHO'S IN IT: somebody cast is the thing — their portrait is its picture, ahead of a carried one)
+  const cast = cleanFootageCast(opts.cast);
   const carriedThing = night ? onDisk(night.last.thingPic) : "";
   if (night) console.log(`[footage-film] night ${night.night} of "${night.title}" — goes on from ${night.from}${carriedPlace ? "; the same place" : ""}${carriedThing ? "; the same thing" : ""}`);
 
@@ -448,12 +456,12 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     if (camera === "house") {
       return generateHouseTake({
         shopId: opts.shopId, ...(ready ? { scareKey: ready } : { idea: said, from: card?.key, room: outline?.moments[outline.moments.length - 1]?.room || night?.last.rooms[night.last.rooms.length - 1] }),
-        lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time, section: opts.section, jobId: opts.jobId,
+        lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time, cast: opts.cast, section: opts.section, jobId: opts.jobId,
         resume: { ckScare: resume("ckScare"), ckHouse: resume("ckHouse"), ckSet: resume("ckSet"), ckScene: resume("ckScene"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCut: resume("ckCut") },
       }).then(keep);
     }
     return generateTake({
-      shopId: opts.shopId, ...(ready ? { ideaKey: ready } : { idea: said, from: card?.key }), camera, aspect, hand: opts.hand, date: opts.date, time: opts.time, section: opts.section, jobId: opts.jobId,
+      shopId: opts.shopId, ...(ready ? { ideaKey: ready } : { idea: said, from: card?.key }), camera, aspect, hand: opts.hand, date: opts.date, time: opts.time, cast: opts.cast, section: opts.section, jobId: opts.jobId,
       resume: { ckTake: resume("ckTake"), ckStill: resume("ckStill"), ckOpens: resume("ckOpens"), ckRoll: resume("ckRoll"), ckRaw: resume("ckRaw"), ckHost: resume("ckHost"), ckSpoke: resume("ckSpoke"), ckCuts: resume("ckCuts"), ckTrim: resume("ckTrim") },
     }).then(keep);
   };
@@ -464,7 +472,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   let outline = approved || cleanFootageOutline(kept?.outline);
   if (!outline) {
     if (!String(opts.idea || "").trim() && !footageFrom(opts.from, camera) && !night) throw new Error("[footage-film] nothing to film: no outline, and no idea to write one from");
-    try { outline = await writeFootageOutline({ idea: opts.idea || "", camera, aspect, count: momentCount(opts.moments ?? 3), from: opts.from, night }); }
+    try { outline = await writeFootageOutline({ idea: opts.idea || "", camera, aspect, count: momentCount(opts.moments ?? 3), from: opts.from, night, cast }); }
     catch (e) { return oneTake(`the outline could not be written (${short(e, 80)})`); }
   }
   if (outline.moments.length < 2) return oneTake("the outline has one moment", outline);
@@ -486,7 +494,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     if (direction.filter(Boolean).length < 2) return oneTake(`the direction came back with fewer than two moments${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);
     await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed, direction }) });
   }
-  const film = outline;
+  // (WHO'S IN IT: the approved outline's thing is the cast's own words — the page is never trusted with them)
+  const film = castOutline(outline, cast);
   // (the date and time the member picked: the first moment's; the later ones keep their distance from it — and each
   //  moment's counter starts where the moments before it stopped, so one film reads as one recording)
   const clocks = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time);
@@ -549,7 +558,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       //      next, and the picture the thing was first drawn in is the second reference of every later moment
       //      (on a next night, the one the series' thing was drawn in: the same one walks in again — S10c)
       house = keptHouseOf(resume("ckFh")) || (await keptHouseFor(opts.shopId));
-      let thingPic = resume("ckFt") || carriedThing;
+      let thingPic = resume("ckFt") || cast?.pic || carriedThing;
       for (const i of live()) {
         if (finished(i)) continue;
         const d = direction[i] as Extract<DirectedMoment, { cam: "house" }>;
@@ -582,7 +591,9 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       //  is used is the one its record keeps; the ways in, drawn from these with nobody in them, need nothing)
       const drawScene = async (i: number, refs: string[]): Promise<void> => {
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
-        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, refs.length as 0 | 1 | 2);
+        // (somebody cast and handed over ALONE — the film's first picture, the thing in it: it is who, never the place)
+        const only = !!cast && refs.length === 1 && refs[0] === cast.pic;
+        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!cast, only });
         try { await save(i, { ckStill: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
@@ -591,13 +602,15 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       // (A NEXT NIGHT, S10c: its first still is drawn FROM the carried place — "refs 1", the same place — and any moment
       //  the thing is in FROM the carried thing too — "refs 2", the same one. Nothing carried: as a first night is drawn.)
       const thingIn = (i: number): boolean => !!film.thing && !!(direction[i] as DirectedMoment | null)?.seen;
+      // (the thing's picture handed in: somebody cast — their portrait — else a next night's carried one)
+      const givenThing = cast?.pic || carriedThing;
       for (;;) {
         const plan = footageScenePlan(direction.map((d, i) => (d && d.cam === "hand" && !records[i].left ? d.seen && !!film.thing : null)));
         if (!plan) break;
-        if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(carriedThing && thingIn(plan.place) ? [carriedThing] : [])] : []); continue; }
+        if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : cast && thingIn(plan.place) ? [cast.pic] : []); continue; }
         const placePic = text(records[plan.place].ckStill) as string;
         placeShot = placePic;
-        if (plan.thing !== null && plan.thing !== plan.place && !text(records[plan.thing].ckStill)) { await drawScene(plan.thing, carriedThing ? [placePic, carriedThing] : [placePic]); continue; }
+        if (plan.thing !== null && plan.thing !== plan.place && !text(records[plan.thing].ckStill)) { await drawScene(plan.thing, givenThing ? [placePic, givenThing] : [placePic]); continue; }
         const thingPic = carriedThing || (plan.thing !== null && plan.thing !== plan.place ? text(records[plan.thing].ckStill) : undefined);
         filmThing = carriedThing || (plan.thing !== null ? text(records[plan.thing].ckStill) || "" : "");
         await inTurns(plan.rest.filter((i) => !text(records[i].ckStill)), FOOTAGE_ROLLS_AT_ONCE, (i) => drawScene(i, (direction[i] as DirectedMoment).seen && thingPic ? [placePic, thingPic] : [placePic]));
@@ -697,6 +710,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           ...(camera === "house" ? { ir: opts.ir !== false } : {}),
           // (the phone, seen in a hand: the tone it was asked for)
           ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}),
+          // (WHO'S IN IT: who was cast as the thing)
+          ...castRecord(opts.cast),
         },
         // THE FILM: what was outlined, and what became of every moment — its files, where it starts, or why it was left out
         footage: {

@@ -120,7 +120,7 @@ test("THE OUTLINE'S BRIEF: several moments from ONE camera — the build, the pl
   assert.ok(b.includes("NEVER what anybody says: nobody's words are written in an outline, and nothing in the picture ever speaks."));
   assert.ok(b.includes("THE ONE FILMING is never in the picture") && b.includes("No blood, no gore, no wounds; nobody is hurt; everyone is fully clothed."));
   // the creature's own recipe, as one take's writer has it
-  assert.ok(b.includes("nearly human and slightly wrong, ONE or TWO exact wrongnesses and no more") && b.includes("never horns, wings, tentacles, glowing eyes, flames or a bare skull"));
+  assert.ok(b.includes("nearly human and slightly wrong: an ordinary-looking living person — normal skin and hair, real everyday clothes — with ONE or TWO exact wrongnesses and no more") && b.includes("Never a bald chalk-white head, never black empty eye sockets, never glowing eyes; never horns, wings, tentacles, flames or a bare skull."));
   // what comes back: exactly as many moments as were asked for, each a card, one line, its seconds
   assert.ok(b.includes('"moments": [exactly 4, in the order they are seen:') && b.includes('"when": when this moment is — in ENGLISH CAPITALS, 28 characters at most') && b.includes('"line": what the camera catches — one sentence, 180 characters at most') && b.includes('"seconds": how long the shot is, 6 to 12'));
   assert.ok(b.includes("in the language THE IDEA is written in"));
@@ -1078,13 +1078,13 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   const pics = srv.slice(srv.indexOf("// 3) THE PICTURES"), srv.indexOf("// 4) THE TAKES"));
   // (…the scene's words dressed where they put somebody in water, and its picture drawn CLOTHED — take.server.ts →
   //  drawClothed, 2026-11-25: tests/clothed.test.ts)
-  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, refs.length as 0 | 1 | 2);"));
+  assert.ok(pics.includes("const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!cast, only });"));
   assert.equal(count(pics, 'aspect_ratio: aspect, output_format: "jpg" }, true'), 2, "the scene and the way in, both at their best");
   assert.ok(pics.includes("ckStill: await drawClothed({ prompt,") && pics.includes("opens = await drawPicture({ prompt: footageOpensPrompt(film, d.take),"));
   // (the place first — from words; on a next night FROM the carried place, S10c: tests/footage-next-night.test.ts)
-  assert.ok(pics.includes("if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(carriedThing && thingIn(plan.place) ? [carriedThing] : [])] : []); continue; }"));
+  assert.ok(pics.includes("if (!text(records[plan.place].ckStill)) { await drawScene(plan.place, carriedPlace ? [carriedPlace, ...(givenThing && thingIn(plan.place) ? [givenThing] : [])] : cast && thingIn(plan.place) ? [cast.pic] : []); continue; }"));
   // (then the thing's payoff FROM the place — and on a next night from the carried thing too)
-  assert.ok(pics.includes("if (plan.thing !== null && plan.thing !== plan.place && !text(records[plan.thing].ckStill)) { await drawScene(plan.thing, carriedThing ? [placePic, carriedThing] : [placePic]); continue; }"));
+  assert.ok(pics.includes("if (plan.thing !== null && plan.thing !== plan.place && !text(records[plan.thing].ckStill)) { await drawScene(plan.thing, givenThing ? [placePic, givenThing] : [placePic]); continue; }"));
   assert.ok(pics.includes("(direction[i] as DirectedMoment).seen && thingPic ? [placePic, thingPic] : [placePic]"));
   assert.ok(pics.includes("prompt: footageOpensPrompt(film, d.take), image_input: [imageRef(base, text(records[i].ckStill) as string)]") && pics.includes('let opens = "-";'));
 });
@@ -1345,7 +1345,7 @@ test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it 
   // THE FILM'S MAKER: every moment is dressed with it, the one take it falls back to is too, and the piece records it
   const ff = read("app", "lib", "footage-film.server.ts");
   assert.ok(ff.includes("look: lookFor(camera, clocks[i], counters[i]),\n            hand: opts.hand,"));
-  assert.ok(ff.includes("camera, aspect, hand: opts.hand, date: opts.date, time: opts.time, section: opts.section, jobId: opts.jobId,"));
+  assert.ok(ff.includes("camera, aspect, hand: opts.hand, date: opts.date, time: opts.time, cast: opts.cast, section: opts.section, jobId: opts.jobId,"));
   assert.ok(ff.includes('...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}),'));
   // THE TAKE: the dressing finds the tone's picture; the env gate is now only a kill switch
   const ts = read("app", "lib", "take.server.ts");
@@ -1355,7 +1355,7 @@ test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it 
   assert.ok(ts.includes("`phone-hand-${tone}.png`"));
   assert.ok(ts.includes("held: heldHand(look),"));
   assert.ok(ts.includes("...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) })"));
-  assert.ok(ts.includes('camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), dressed: !!dressed,'), "the piece records it");
+  assert.ok(ts.includes('camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), ...castRecord(opts.cast), dressed: !!dressed,'), "the piece records it");
 
   // THE PAGE: the phone has a settings card; its switch starts off; on, four swatches (≥ 44 px), one tap each; every
   // form posts the tone only while it is on; the action reads it for the outline, the film and the take
@@ -1371,7 +1371,7 @@ test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it 
   const px = /\.ff-tone\{[^}]*width:(\d+)px;height:(\d+)px/.exec(ui);
   assert.ok(px && Number(px[1]) >= 44 && Number(px[2]) >= 44, "a swatch is a full tap");
   // (the rec light is freed when the hand or its tone changes)
-  assert.ok(ui.includes("film ? posted : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0]);"));
+  assert.ok(ui.includes("film ? posted : 0, held ? tone : 0, prints ? [dayShown, atShown] : 0, castId]);"));
   // every new word in five languages
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   for (const w of ["See the hand holding it", "Your phone in your hand, the place soft behind it.", "Off: the phone's screen fills the picture.", "Skin tone", "Light skin", "Tan skin", "Brown skin", "Deep brown skin", "In your hand", "Just the screen"]) {
@@ -1432,7 +1432,7 @@ test("THE DATE AND TIME ON THE CAMERA, PICKED IN SETUP (2026-12-12): the page po
   assert.ok(ui.includes('<input type="date" value={dayShown} min="1980-01-01" max="2099-12-31"') && ui.includes('<input type="time" value={atShown}'));
   assert.equal(ui.split('{prints && <><input type="hidden" name="date" value={dayShown} /><input type="hidden" name="time" value={atShown} /></>}').length - 1, 3, "every form posts it");
   assert.equal(ui.split('date: form.get("date"), time: form.get("time"),').length - 1, 3, "the action reads it");
-  assert.ok(ui.includes("prints ? [dayShown, atShown] : 0]);"), "the rec light is freed when it changes");
+  assert.ok(ui.includes("prints ? [dayShown, atShown] : 0, castId]);"), "the rec light is freed when it changes");
   const px = /\.ff-when-in input\{min-height:(\d+)px/.exec(ui);
   assert.ok(px && Number(px[1]) >= 44);
   const dict = read("app", "lib", "ui-i18n-dict.ts");

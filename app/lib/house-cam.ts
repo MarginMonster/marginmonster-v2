@@ -28,6 +28,7 @@
  * walk-in, h-bed-walkin.txt, rolled at 15 seconds). */
 
 import { camDate, clockAt, type HouseClock, type TimeLapse } from "./camera-dress.ts";
+import { THING_PERSON, castBrief, type FootageCast } from "./footage-cast.ts";
 
 /** What every house camera's picture is — said once, the same for every room. */
 export const HOUSE_CAMERA = "A single frame from a home security camera's own recording: a fixed camera mounted high in the corner of a room, looking down across the whole room through a wide-angle lens, so the walls and the ceiling line bow slightly outward toward the edges. The picture fills the whole frame from edge to edge — no black circle, no round vignette, no black corners. It is night and the camera is in infrared night vision: black and white with a faint cold cast, soft, grainy, a little compressed; the middle of the room washed pale by the infrared, the far corners falling away into darkness. It is real footage of a real room — never CGI, never a 3D render, never an illustration.";
@@ -350,7 +351,7 @@ function houseDirectionLines(s: HouseScare): string {
 /** WRITE ME ONE — the brief for the writer when a member describes a house-camera scare of their own. `from`: the
  *  card their words started from (its own direction is where the writer starts). The answer is JSON:
  *  { title, who, thing, set, door, stands, waits, acts, sound }. */
-export function houseWriterBrief(idea: string, room: Pick<HouseRoom, "name" | "empty" | "camera">, from?: HouseScare): string {
+export function houseWriterBrief(idea: string, room: Pick<HouseRoom, "name" | "empty" | "camera">, from?: HouseScare, cast?: FootageCast | null): string {
   const own = room.camera;
   const brief = [
     own ? own.writer : "You are directing ONE continuous fifteen-second shot from a home security camera: fixed high in the corner of a room, at night. Nobody is holding it; nobody is filming; nothing is said. Not a story: a moment.",
@@ -365,7 +366,7 @@ export function houseWriterBrief(idea: string, room: Pick<HouseRoom, "name" | "e
     own ? own.build : "It is built the way the scares that work are built. (1) An ordinary night: the room is still. (2) THE THING COMES IN through one of the room's own doors or doorways and WALKS the whole way to where it stops — it never appears from nowhere. (3) It stops, and HOLDS PERFECTLY STILL for a long time — this is the scare. (4) THE END — whatever THE IDEA says happens at the end, so long as the camera on the wall can see it: it walks back out the way it came; the sleeper wakes and sees it; it lies down beside them; it looks up at the camera. Only when the idea gives no ending is it ONE slow, wrong movement: a head turning up to the camera, a step toward the lens.",
     "All of it is ONE continuous fifteen-second shot: the camera NEVER moves and the light never changes; no cut, no jump in time — whatever happens, happens in front of it.",
     "What frightens is slowness and stillness. It NEVER runs, flinches, screams or speaks; nothing flashes or glitches. ITS MOUTH NEVER MOVES.",
-    "THE THING is nearly human and slightly wrong: ONE or TWO exact wrongnesses and no more (too tall, too thin, a neck or fingers too long, skin like candle wax, eyes sunk in dark sockets). Never horns, wings, tentacles, glowing eyes, flames or a bare skull. No blood, no gore, no wounds, nobody hurt. Fully clothed.",
+    cast ? `${castBrief(cast)} "thing" starts with "a" or "an". No blood, no gore, no wounds, nobody hurt. Fully clothed.` : `THE THING is ${THING_PERSON} No blood, no gore, no wounds, nobody hurt. Fully clothed.`,
     'Answer with JSON only, in English whatever language the idea is in: {"title": a short name for it (2–5 words), "who": "he", "she" or "it", "thing": what it is and looks like, one phrase starting with "a" or "an" ("a very tall woman in a long grey nightgown, her wet hair hanging over her face"), "set": what is in the room before it arrives, as one short sentence (somebody asleep, a dog in its basket), or "" for nothing, "door": the door or doorway of THIS room it comes in through, as the room names it ("the half-open door on the right"), "stands": where it stops and how it stands there, present tense, without the subject ("stands at the foot of the bed, facing the sleeper, her head bowed"), "waits": what else moves while it stands perfectly still, one short sentence, or "" ("The man turns over in his sleep."), "acts": what it does at THE END — what the idea says happens at the end, else its one slow movement — present tense, without the subject ("turns her head up toward the camera until she is looking straight into the lens", "backs slowly out through the door it came in by"), "sound": the sound of the room and of it, in a few words}',
   ];
   if (!own) return brief.join("\n");

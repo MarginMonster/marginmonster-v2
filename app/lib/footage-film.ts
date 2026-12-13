@@ -62,6 +62,7 @@ import {
   type FootageForm, type Take, type TakeIdea, type TakeMood,
 } from "./take.ts";
 import type { FootageSeries } from "./film-series.ts";
+import { THING_PERSON, castBrief, castHeld, castJob, castThing, type FootageCast } from "./footage-cast.ts";
 import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
 
 /* ---- WHAT THE MEMBER SEES AND EDITS ---- */
@@ -308,7 +309,7 @@ export const FOOTAGE_BUILD = "HOW IT BUILDS — every moment is worse (or bigger
  *  idea. `from`: the ready-made take their words started from (a handheld or body-cam scare, or a house scare). The
  *  answer is JSON — { title, kind, place, thing, moments: [{ when, line, seconds, room? }] } — read by
  *  parseFootageOutline. */
-export function footageOutlineBrief(idea: string, camera: CameraLook, count: number, from?: TakeIdea | HouseScare, night?: FootageSeries | null, porch = false, pov?: HorrorPov): string {
+export function footageOutlineBrief(idea: string, camera: CameraLook, count: number, from?: TakeIdea | HouseScare, night?: FootageSeries | null, porch = false, pov?: HorrorPov, cast?: FootageCast | null): string {
   const n = Math.max(2, momentCount(count));
   const house = camera === "house";
   // (the doorbell's film: the porch's own words wherever a house's cameras would be described)
@@ -329,7 +330,9 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       : house
       ? "THE PLACE, said ONCE: this house — whose it is and what kind of house, in a sentence or two. Its rooms are the ones listed below, exactly as they are: a room is never described differently."
       : "THE PLACE, said ONCE: the one place the whole film happens in, described so that it can be drawn the same in every moment — what kind of place it is, its walls and floor, its light, and two or three things in it that will be recognised each time.",
-    'THE THING, said ONCE: who or what the film is about, when the same one is in more than one moment — its look, what it wears, and for a scare exactly what is wrong with it: nearly human and slightly wrong, ONE or TWO exact wrongnesses and no more (a smile far too wide; a neck or fingers too long; skin like candle wax) — never horns, wings, tentacles, glowing eyes, flames or a bare skull. "" when nothing recurs.',
+    cast
+      ? `THE THING, said ONCE: ${castBrief(cast)} It is in the film — in the payoff at least.`
+      : `THE THING, said ONCE: who or what the film is about, when the same one is in more than one moment — its look, what it wears, and for a scare exactly what is wrong with it: ${THING_PERSON} "" when nothing recurs.`,
     FOOTAGE_BUILD,
     // (…AFTER the build, which it outranks for the first moment: the S10a review's lesson — the later line is the one a
     //  writer weighs most, so the line that must win says so, and comes last)
@@ -385,6 +388,10 @@ export function footageNightBrief(s: FootageSeries): string {
     "Nothing that already happened is filmed again: every moment is new footage.",
   ].join("\n");
 }
+
+/** WHO'S IN IT (2026-12-12): an outline with somebody cast — THE THING is the cast's own words, word for word, whatever
+ *  the writer (or the page) wrote; nobody cast: the outline as it is. */
+export const castOutline = <T extends { thing: string }>(o: T, cast: FootageCast | null | undefined): T => (cast ? { ...o, thing: castThing(cast) } : o);
 
 /** A next night's title: "<series> — Night 4" (the Archive files it under the series either way: meta.series). */
 export const nightTitle = (series: string, night: number): string => words(`${prose(series, 44) || "Found footage"} — Night ${Math.max(1, Math.floor(Number(night)) || 1)}`, FOOTAGE_LIMITS.title);
@@ -806,11 +813,15 @@ const heldTo = (o: Pick<FootageOutline, "kind" | "camera">, seen: boolean): stri
  *    refs 1   drawn FROM the first picture (the reference): the same place, at another moment.
  *    refs 2   …and from the picture the thing was drawn up close in (the second reference): the same one.
  *  `seen`: the thing is in this picture (else it is not named in it at all). */
-export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0): string {
+export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean } = {}): string {
   const still = stop(words(m.still, 700)), place = words(o.place, FOOTAGE_LIMITS.place), thing = m.seen ? words(o.thing, FOOTAGE_LIMITS.thing) : "";
   // (held to what is IN the picture: a scare's moment with something in it — a film whose writer named no thing that
   //  recurs still has one in its moment — is never told "no figure" over a still that has one. Review, 2026-11-25.)
-  const end = `${heldTo(o, m.seen)} Nothing written anywhere in the picture. No watermark, no signature.`;
+  // (WHO'S IN IT, 2026-12-12: a cast figure is held to its own portrait — "the reference image" when it is the only
+  //  picture handed over (cast.only), the second when the place is the first — never "made wrong" on top of it)
+  const castWhich = cast.on && m.seen ? (cast.only && !refs ? "the reference image" : refs === 2 ? "the second reference image" : "") : null;
+  const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich)}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
+  const end = `${held} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (!refs) return `${shapeOf(o.aspect)} ${caughtBy(o)} ${place ? `THE PLACE: ${stop(place)} ` : ""}WHAT THE CAMERA SEES: ${still}${thing ? ` WHO OR WHAT IT IS: ${stop(thing)}` : ""} ${end}`;
   // ("the SAME she as in …" is no sentence: a pronoun is "one"; "the figure" is the SAME figure)
   const named = words(m.who, 40).replace(/^(the|a|an)\s+/i, "");
@@ -1133,6 +1144,7 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
         // (the phone, seen in a hand: its tone — camera-dress.ts → heldJob)
         ...heldJob(camera, f.hand),
         ...camWhenJob(camera, f.date, f.time),
+        ...castJob(f.cast),
         productTitle: `Found Footage — ${film.title}`.slice(0, 60),
         ...(card ? { productImageUrl: card.img } : {}),
         initiator: "web",
@@ -1152,6 +1164,7 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
         ...(camera === "house" ? { takeLapse: yes(f.lapse), takeIr: !no(f.ir) } : {}),
         ...heldJob(camera, f.hand),
         ...camWhenJob(camera, f.date, f.time),
+        ...castJob(f.cast),
         productTitle: `Found Footage — ${name}`.slice(0, 60), initiator: "web", ...series,
       },
     };
