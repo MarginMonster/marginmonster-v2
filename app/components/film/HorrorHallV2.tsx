@@ -2137,7 +2137,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-look-tile .fh-room{background:transparent;background-image:none;}
 /* THE REST OF THE OPTIONS, IN THE ROOM (2026-12-12, the owner: "the options at least" on page one): captions as chips,
    the narrator as one native list with a button to hear it. */
-.fh.is-v2 .hv-caps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 2px;}
+.fh.is-v2 .hv-where{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px;}.fh.is-v2 .hv-place{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--fh-line);cursor:pointer;font:600 14px Poppins,sans-serif;color:#14201A;}.fh.is-v2 .hv-place.on{box-shadow:inset 0 0 0 2px #0C7A46;background:#EAF6EF;color:#0C7A46;}.fh.is-v2 .hv-caps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 2px;}
 .fh.is-v2 .hv-cap{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:5px 5px 8px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--fh-line);cursor:pointer;font-family:Poppins,sans-serif;transition:transform .14s,box-shadow .14s,background .14s;}
 .fh.is-v2 .hv-cap:hover{transform:translateY(-1px);}
 .fh.is-v2 .hv-cap.on{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46,0 10px 20px -14px rgba(12,122,70,.7);}
