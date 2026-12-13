@@ -1071,7 +1071,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.ok(srv.includes("const hand = async () => { while (next < items.length) await work(items[next++]); };") && srv.includes("await Promise.all(Array.from({ length: Math.max(1, Math.min(atOnce, items.length)) }, hand));"));
   const take = read("app", "lib", "take.server.ts");
   assert.ok(take.includes("const turn = opts.turn || (<T>(run: () => Promise<T>): Promise<T> => run());"), "one take runs its encodes at once, as it always has");
-  assert.ok(take.includes('const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-ss", Math.max(0, early - 0.005).toFixed(3),') && take.includes("const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries));"));
+  assert.ok(take.includes('const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-ss", Math.max(0, early - 0.005).toFixed(3),') && take.includes("const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));"));
   // its parts and its two pictures arrive made: makeTake writes and draws nothing for a film
   assert.ok(srv.includes("resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim) },"));
   // A ROLL AGAIN: one for any moment, three for the whole film — counted across a restart — and none when TAKE_REROLLS=0
@@ -1373,7 +1373,7 @@ test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it 
   assert.ok(ts.includes('if (!tone || env === "off") return undefined;'));
   assert.ok(ts.includes("`phone-hand-${tone}.png`"));
   assert.ok(ts.includes(`held: variant === "unheld" ? undefined : heldHand(look),`));
-  assert.ok(ts.includes("...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries)"));
+  assert.ok(ts.includes("...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) })"));
   assert.ok(ts.includes('camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), ...castRecord((take as { uncast?: true }).uncast ? null : opts.cast), dressed: !!dressed,'), "the piece records it");
 
   // THE PAGE: the phone has a settings card; its switch starts off; on, four swatches (≥ 44 px), one tap each; every

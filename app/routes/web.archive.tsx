@@ -294,6 +294,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const timingOf = new URL(request.url).searchParams.get("timing");
   if (timingOf && operator) {
     const piece = await db.asset.findFirst({ where: { id: timingOf.slice(0, 64), shopId: shop.id }, select: { id: true, title: true, metaJson: true, bodyJson: true } });
+    // (2026-12-13: …or a JOB still making, or one that failed — its dress tries as they ended, from its checkpoint
+    //  (take.server → onTry → ckDress), so a take that crawls or falls back is seen before any piece exists)
+    if (!piece) {
+      const job = await db.job.findFirst({ where: { id: timingOf.slice(0, 64), shopId: shop.id }, select: { id: true, status: true, attempts: true, lastError: true, payload: true, createdAt: true, updatedAt: true } });
+      if (job) {
+        let dress: unknown = null;
+        try { const p = JSON.parse(job.payload || "{}"); dress = typeof p.ckDress === "string" ? JSON.parse(p.ckDress) : null; } catch { dress = null; }
+        return json({ timingOf: null, jobOf: job.id, status: job.status, attempts: job.attempts, lastError: job.lastError?.slice(-600) ?? null, elapsedS: Math.round((Date.now() - job.createdAt.getTime()) / 1000), dress }) as never;
+      }
+    }
     let timing: unknown = null;
     try { timing = JSON.parse(piece?.metaJson || "{}").timing ?? null; } catch { timing = null; }
     // (…and how its pictures moved — each clip's last frame looked at beside its picture — and a take's own record:

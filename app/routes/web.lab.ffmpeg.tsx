@@ -17,6 +17,11 @@ import { isAdminEmail } from "../lib/admin.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { cameraLookOf, dressFilter, filtersIn, type CameraLook } from "../lib/camera-dress";
 
+/** THE PROBE'S OWN HARD CAP (2026-12-13 — a ?run=vhs on the first tape dress never answered, and its ffmpeg ran on,
+ *  competing for the CPU): 30 s for the test clip, 60 s for the full look, 30 s for the plain one — two minutes at
+ *  most — and its ffmpeg is killed the moment the request goes away. */
+const LAB_CLIP_MS = 30_000, LAB_FULL_MS = 60_000, LAB_PLAIN_MS = 30_000;
+
 const LOOKS: CameraLook[] = ["phone", "camcorder", "bare", "house", "bodycam", "vhs", "pov"];
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -44,11 +49,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const size = tall ? { w: 1080, h: 1920 } : { w: 1920, h: 1080 };
   const clip = path.join(dir, `probe-${id}.mp4`);
   const made = await run("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc2=s=${size.w}x${size.h}:r=24:d=10`, "-f", "lavfi", "-i", "sine=f=330:d=10", "-shortest",
-    "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", clip], 120_000);
-  if (made.code !== 0) return json({ version, looks, run: want, error: `the test clip: ${made.err.slice(-400)}` });
+    "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", clip], LAB_CLIP_MS, request.signal);
+  if (made.code !== 0) { fs.rmSync(clip, { force: true }); return json({ version, looks, run: want, error: `the test clip: ${made.err.slice(-400)}` }); }
   const tries: Parameters<typeof dressTake>[2] = [];
   const t0 = Date.now();
-  const out = await dressTake(clip, { look: want, w: size.w, h: size.h, seconds: 10, stamp: { date: "OCT 14 1991", time: "9:41 PM" }, ...(url.searchParams.get("plain") === "1" ? { plain: true } : {}) }, tries);
+  const out = await dressTake(clip, { look: want, w: size.w, h: size.h, seconds: 10, stamp: { date: "OCT 14 1991", time: "9:41 PM" }, ...(url.searchParams.get("plain") === "1" ? { plain: true } : {}) }, tries, { fullMs: LAB_FULL_MS, plainMs: LAB_PLAIN_MS, signal: request.signal });
   const seconds = Math.round((Date.now() - t0) / 100) / 10;
   for (const f of [clip, out]) if (f) fs.rmSync(f, { force: true });
   return json({ version, looks, run: want, ok: !!out, seconds, tries });

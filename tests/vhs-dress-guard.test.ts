@@ -30,7 +30,7 @@ test("the tape's sound: every vibrato is followed by the sanitiser, before the m
 test("the plain tape: the old dress — 4:3, PLAY, the counter, no vibrato, its sound outside the graph", () => {
   const d = dressFilter({ look: "vhs", ...base, plain: true });
   assert.ok(d.filter.startsWith("[0:v]") && d.filter.endsWith("format=yuv420p[v]") && !d.audioInGraph);
-  assert.ok(d.filter.includes("text='PLAY'") && d.filter.includes("pts\\:gmtime") && d.filter.includes("pad=1920:1080:"));
+  assert.ok(d.filter.includes("text='PLAY'") && d.filter.includes("pts\\:gmtime") && d.filter.includes("pad=854:480:"), "at the tape's 480 lines, as the full dress");
   assert.ok(!/vibrato|anoisesrc|aevalsrc/.test(d.filter + (d.audio || "")) && /highpass/.test(d.audio || ""));
   // (the full tape is untouched by the flag's absence)
   assert.notEqual(dressFilter({ look: "vhs", ...base }).filter, d.filter);
@@ -38,7 +38,7 @@ test("the plain tape: the old dress — 4:3, PLAY, the counter, no vibrato, its 
 
 test("filtersIn names each filter once — what the server probe checks against `ffmpeg -filters`", () => {
   const names = filtersIn(dressFilter({ look: "vhs", ...base }).filter);
-  for (const f of ["scale", "rotate", "crop", "curves", "gblur", "blend", "drawtext", "chromashift", "noise", "vstack", "drawgrid", "vibrato", "aeval", "anoisesrc", "aevalsrc", "amix"]) assert.ok(names.includes(f), f);
+  for (const f of ["scale", "crop", "curves", "gblur", "blend", "drawtext", "chromashift", "noise", "vstack", "drawgrid", "vibrato", "aeval", "anoisesrc", "aevalsrc", "amix"]) assert.ok(names.includes(f), f);
   assert.equal(new Set(names).size, names.length);
   assert.deepEqual(filtersIn("[0:v]scale=2:2,drawtext=text='a,b=c'[v];[0:a]volume=1[a]"), ["scale", "drawtext", "volume"]);
 });
@@ -46,10 +46,23 @@ test("filtersIn names each filter once — what the server probe checks against 
 test("dressTake: tries recorded, the tape falls back to plain, the phone to unheld; mustDress fails [NO-RETRY]", () => {
   const s = read("app/lib/take.server.ts");
   assert.ok(s.includes('export type DressTry = { look: string; variant: "full" | "plain" | "unheld"; ok: boolean; ms: number; err?: string; timedOut?: boolean };'));
-  assert.ok(s.includes('if (look.look === "vhs") return dressOnce(inPath, look, "plain", tries);'));
-  assert.ok(s.includes('if (look.look === "phone" && heldHand(look)) return dressOnce(inPath, look, "unheld", tries);'));
+  assert.ok(s.includes('if (look.look === "vhs") return dressOnce(inPath, look, "plain", tries, lim.plainMs ?? DRESS_PLAIN_MS, lim);'));
+  assert.ok(s.includes('if (look.look === "phone" && heldHand(look)) return dressOnce(inPath, look, "unheld", tries, lim.plainMs ?? DRESS_PLAIN_MS, lim);'));
   assert.ok(s.includes("throw new Error(`[NO-RETRY] the ${look.look} look would not render"));
-  assert.ok(s.includes("export const DRESS_MAX_MS = 600_000;") && s.includes('"+faststart", out], DRESS_MAX_MS);'));
+  // limits scaled to the server (2026-12-13): full 150 s, plain 90 s, then fail and refund — never 600 s; each try
+  // logged with its wall time and checkpointed as it ends; a caller that goes away kills its ffmpeg
+  assert.ok(s.includes("export const DRESS_FULL_MS = 150_000;") && s.includes("export const DRESS_PLAIN_MS = 90_000;") && !s.includes("600_000"));
+  assert.ok(s.includes("export const DRESS_OTHER_FULL_MS = 300_000;") && s.includes('(look === "vhs" ? DRESS_FULL_MS : DRESS_OTHER_FULL_MS)') && s.includes("lim.fullMs ?? dressFullMs(look.look)"));
+  assert.ok(s.includes('"-preset", d.preset || "medium"') && s.includes('"+faststart", out], left, lim.signal);'));
+  assert.ok(s.includes("dressed in ${(ms / 1000).toFixed(1)} s") && s.includes("try { await lim.onTry?.(tries.slice()); }"));
+  assert.ok(s.includes('signal?.addEventListener("abort", kill, { once: true });'));
+  assert.ok(s.includes("dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) })"));
+  assert.ok(read("app/lib/house-take.server.ts").includes("dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) })"));
+  // the lab probe: its own hard cap, its ffmpeg killed when the request goes away
+  const lab = read("app/routes/web.lab.ffmpeg.tsx");
+  assert.ok(lab.includes("const LAB_CLIP_MS = 30_000, LAB_FULL_MS = 60_000, LAB_PLAIN_MS = 30_000;") && lab.includes("{ fullMs: LAB_FULL_MS, plainMs: LAB_PLAIN_MS, signal: request.signal }"));
+  // ?timing reads a job still making (or failed) too
+  assert.ok(read("app/routes/web.archive.tsx").includes("dress = typeof p.ckDress === \"string\" ? JSON.parse(p.ckDress) : null;"));
   assert.ok(!s.includes("shipping the take as it is"), "the raw take is never shipped as finished");
   assert.ok(s.includes("const dressed = await turn(() => mustDress(") && s.includes("        dress: dressTries,\n"));
   // the house camera, the doorbell and POV (house-take) too

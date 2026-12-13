@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BODYCAM_MARK, VHS_YEAR_DEFAULT, tapeWearOf, vhsYearOf, CAMERA_LOOKS, CAM_DAYS, camDate, cameraLookOf, clockAt, clockExpr, clockText, dressFilter, filterPath, handheld, timeLapseOf, HELD_SCREEN, HAND_SWATCH, HAND_TONES, HELD_BEHIND, HELD_GRAIN, HELD_LIGHT, HELD_ROLL, HELD_ZOOM, handToneOf, heldJob } from "../app/lib/camera-dress.ts";
+import { BODYCAM_MARK, VHS_YEAR_DEFAULT, vhsOut, tapeWearOf, vhsYearOf, CAMERA_LOOKS, CAM_DAYS, camDate, cameraLookOf, clockAt, clockExpr, clockText, dressFilter, filterPath, handheld, timeLapseOf, HELD_SCREEN, HAND_SWATCH, HAND_TONES, HELD_BEHIND, HELD_GRAIN, HELD_LIGHT, HELD_ROLL, HELD_ZOOM, handToneOf, heldJob } from "../app/lib/camera-dress.ts";
 
 const FONT = "C:/fonts/Poppins-Bold.ttf";
 const MONO = "C:/fonts/JetBrainsMono-Regular.ttf";
@@ -31,20 +31,29 @@ test("five cameras, and which one is the maker's pick", () => {
   for (const v of [undefined, null, "", "iphone", "tape", "cctv", "body cam", 1]) assert.equal(cameraLookOf(v), null, String(v));
 });
 
-test("CREEPY VHS, REBUILT (round 3, 2026-12-13): the tape's own picture — 352 x 240 lines, its faults, its VCR letters drawn first, its sound", () => {
+test("CREEPY VHS, REBUILT (round 3, 2026-12-13) AND MADE CHEAP (the same day): the tape's own picture — ALL its work at 352 x 240, its faults, its VCR letters drawn first, its sound", () => {
   const d = dressFilter({ look: "vhs", w: 1280, h: 720, seconds: 10, font: "/f/bold.ttf", fontMono: "/f/mono.ttf", stamp: { date: "DEC 13 2026", time: "9:41 PM" }, tape: { year: 1986, wear: "worn" } });
   assert.ok(!d.chrome && d.audioInGraph && d.audio === null, "the sound is made in the graph");
   const f = d.filter;
-  assert.ok(f.startsWith("[0:v]scale=") && f.includes(",crop=960:720:(iw-960)/2:(ih-720)/2,scale=704:480:flags=area"), "held; 4:3; the heavy work at twice the tape's lines");
-  assert.ok(f.includes("scale=352:240:flags=area") && f.includes("format=yuv411p,format=yuv444p,chromashift="), "the tape's own lines, its quarter colour smeared");
+  // (the live lesson: the first build held the picture at the frame's full size and did its heavy work at 704 x 480 —
+  //  minutes a take on the server. Now: straight down to the tape, the hand held THERE, without the turn)
+  assert.ok(f.startsWith("[0:v]crop='min(iw\\,ih*4/3)':'min(ih\\,iw*3/4)',scale=352:240:flags=bilinear,scale=380:260:flags=bilinear,crop=352:240:x="), "4:3, down to the tape at once, held there");
+  assert.ok(!/rotate=|scale=704|flags=area|flags=bicubic|tblend|geq=/.test(f), "nothing dear: no turn, no work at twice the lines, no per-pixel expressions");
+  assert.ok(f.includes("format=yuv411p,format=yuv444p,chromashift="), "its quarter colour smeared");
+  assert.deepEqual([d.preset, d.size], ["veryfast", { w: 854, h: 480 }], "written at 480 lines, encoded fast");
+  assert.deepEqual(vhsOut(1920, 1080), { w: 854, h: 480 }); assert.deepEqual(vhsOut(1080, 1920), { w: 480, h: 854 }); assert.deepEqual(vhsOut(640, 360), { w: 640, h: 360 });
   // the letters BEFORE the tape: drawn at its size, then subsampled and noised with it
   assert.ok(f.indexOf("text='PLAY'") < f.indexOf("format=yuv411p") && f.indexOf("text='DEC 13 1986'") < f.indexOf("format=yuv411p"), "the date in the tape's year, drawn first");
   assert.ok(f.includes("expansion=none:text='9\\:41 PM'"));
   assert.ok(/blend=all_mode=screen/.test(f) && f.includes("curves=all='0/0.07"), "blooming highlights, lifted blacks");
   assert.ok(f.includes("[p][tkb]overlay=0:") && f.includes("[p1][hdb]overlay=0:234"), "the tracking tear and the head-switch band");
-  assert.ok(f.includes("vstack=inputs=3:shortest=1") && f.includes("between(t\\,5.8\\,6.5)"), "the roll at the scare beat (0.58 of 10 s), and bounded");
-  assert.ok(f.includes("scale=704:240:flags=bilinear,scale=704:480:flags=neighbor"), "line-doubled: the interlaced feel");
-  assert.ok(f.includes("pad=1280:720:") && (f.match(/drawbox=x='\(iw[-+]960\)\/2/g) || []).length === 2, "black either side, its two edges uneven");
+  // the roll: the picture over ITSELF (a second source at another rate once made a 24 fps take 48)
+  assert.ok(f.includes("split[ra][rb]") && f.includes("[rp][rb]vstack=inputs=2,crop=352:240:0:'if(between(t\\,5.8\\,6.5)") && !/color=[^;]*:r=/.test(f), "the roll at the scare beat (0.58 of 10 s), no second frame rate");
+  assert.ok(f.includes("scale=640:240:flags=bilinear,scale=640:480:flags=neighbor,drawgrid="), "line-doubled once, straight to its size: the interlaced feel");
+  assert.ok(f.includes("pad=854:480:") && (f.match(/drawbox=x=\d+:y=0:w=4:h=ih:color=black@0\.7/g) || []).length === 2, "black either side, its two edges uneven");
+  // the plain fallback is cheap too
+  const p = dressFilter({ look: "vhs", w: 1920, h: 1080, seconds: 10, plain: true, font: "/f/bold.ttf" });
+  assert.ok(p.filter.startsWith("[0:v]crop='min(iw\\,ih*4/3)'") && !p.filter.includes("rotate=") && p.preset === "veryfast" && p.size?.h === 480);
   assert.ok(f.includes("[0:a]aformat=channel_layouts=mono,highpass=f=110,lowpass=f=4300,vibrato=") && f.includes("anoisesrc=color=pink") && f.includes("amix=inputs=3:duration=first"), "mono, band-limited, wow and flutter, hiss, tick and thump");
   // chewed: more of everything
   const c = dressFilter({ look: "vhs", w: 1280, h: 720, seconds: 10, font: "/f/bold.ttf", tape: { wear: "chewed" } }).filter;

@@ -194,7 +194,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   assert.ok(!srv.includes("takecut-") && !srv.includes("TRIM_WITHIN"));
   // nobody speaks over it: the room lifted with its hiss — and the house look with the house's night
   assert.ok(srv.includes("const roomed = await roomTake(rawName);"));
-  assert.ok(srv.includes('mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries)'));
+  assert.ok(srv.includes('mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) })'));
   assert.ok(srv.includes("cut = houseNight({ prev: house.night, seconds: rawSeconds, lapse, today:"));
   // the time-lapse is the scare's window, and only when the setting is on
   assert.ok(srv.includes("const lapse = (o.lapse ?? scare.lapseOn) ? timeLapseOf(scare.lapse, rawSeconds) : null;"));

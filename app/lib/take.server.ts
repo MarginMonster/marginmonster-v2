@@ -83,15 +83,19 @@ export const rerolls = (): number => { const n = Number(process.env.TAKE_REROLLS
 export const renders = () => path.join(process.cwd(), "data", "renders");
 export const stamp = () => `${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
 
-export function run(cmd: string, args: string[], maxMs = 180_000): Promise<{ code: number; err: string }> {
+export function run(cmd: string, args: string[], maxMs = 180_000, signal?: AbortSignal): Promise<{ code: number; err: string }> {
   return new Promise((resolve) => {
+    if (signal?.aborted) { resolve({ code: 1, err: "aborted" }); return; }
     // capped like every ffmpeg run (ffmpeg-threads.ts: one decoding thread an input, two for the encoder; ffprobe untouched)
     const p = spawn(cmd, ffmpegArgsFor(cmd, args), { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
     p.stderr.on("data", (d) => { err = (err + String(d)).slice(-4000); });
-    const timer = setTimeout(() => { try { p.kill("SIGKILL"); } catch { /* gone */ } }, maxMs);
-    p.on("close", (code) => { clearTimeout(timer); resolve({ code: code ?? 1, err }); });
-    p.on("error", (e) => { clearTimeout(timer); resolve({ code: 1, err: String(e) }); });
+    const kill = () => { try { p.kill("SIGKILL"); } catch { /* gone */ } };
+    const timer = setTimeout(kill, maxMs);
+    // (a caller that goes away takes its ffmpeg with it — never left running, competing for the CPU)
+    signal?.addEventListener("abort", kill, { once: true });
+    p.on("close", (code) => { clearTimeout(timer); signal?.removeEventListener("abort", kill); resolve({ code: code ?? 1, err }); });
+    p.on("error", (e) => { clearTimeout(timer); signal?.removeEventListener("abort", kill); resolve({ code: 1, err: String(e) }); });
   });
 }
 
@@ -432,12 +436,26 @@ export function heldHand(look: TakeDress, env: string | undefined = process.env.
  *   nothing anywhere said the dress had failed. Never again silently.) */
 export type DressTry = { look: string; variant: "full" | "plain" | "unheld"; ok: boolean; ms: number; err?: string; timedOut?: boolean };
 
-/** How long one dress may run before it is stopped: the encode of a long take on the server's slower cores (the full
- *  tape took 25 s here on a 10 s take; the server's CPU is several times slower — never the 300 s it once had). */
-export const DRESS_MAX_MS = 600_000;
+/** HOW LONG A DRESS MAY RUN (2026-12-13, the second live lesson: the first tape dress crawled for minutes on the
+ *  server's shared CPU, and the 600 s it was allowed only made the member wait): the full look DRESS_FULL_MS, then the
+ *  plain one DRESS_PLAIN_MS, then the job fails and is refunded. Each is stopped — its ffmpeg killed — at its limit. */
+export const DRESS_FULL_MS = 150_000;
+export const DRESS_PLAIN_MS = 90_000;
+/** …but the OTHER looks were never made cheap (measured 2026-12-13, one thread, a 10 s take: camcorder 48 s, house
+ *  49 s, phone held 36 s, POV 33 s, doorbell 25 s, phone 11 s — the tape now 4 s): 150 s would fail a camcorder or a
+ *  house take on the server outright. They keep the 300 s they had before the 600 s, until they are made cheap too. */
+export const DRESS_OTHER_FULL_MS = 300_000;
+export const dressFullMs = (look: string): number => (look === "vhs" ? DRESS_FULL_MS : DRESS_OTHER_FULL_MS);
+export type DressLimits = {
+  fullMs?: number; plainMs?: number;
+  /** stops the dress (its ffmpeg killed) — the lab probe's request, gone */
+  signal?: AbortSignal;
+  /** told of every try as it ends (the job's checkpoint: a running or falling-back job shows them before any piece exists) */
+  onTry?: (tries: DressTry[]) => void | Promise<void>;
+};
 
 /** One dress, one try. */
-async function dressOnce(inPath: string, look: TakeDress, variant: DressTry["variant"], tries: DressTry[]): Promise<string | null> {
+async function dressOnce(inPath: string, look: TakeDress, variant: DressTry["variant"], tries: DressTry[], maxMs: number, lim: DressLimits): Promise<string | null> {
   const t0 = Date.now();
   try {
     const fonts = await overlayFonts(8_000);
@@ -450,7 +468,7 @@ async function dressOnce(inPath: string, look: TakeDress, variant: DressTry["var
     if (d.chrome) {
       const cs = path.join(dir, `take-${id}-chrome.txt`), png = path.join(dir, `take-${id}-chrome.png`);
       fs.writeFileSync(cs, d.chrome);
-      const c = await run("ffmpeg", ["-v", "error", "-y", "-filter_complex_script", cs, "-map", "[c]", "-frames:v", "1", png], 60_000);
+      const c = await run("ffmpeg", ["-v", "error", "-y", "-filter_complex_script", cs, "-map", "[c]", "-frames:v", "1", png], 60_000, lim.signal);
       fs.rmSync(cs, { force: true });
       if (c.code !== 0) throw new Error(`chrome: ${c.err.slice(-600)}`);
       inputs.push("-i", png);
@@ -460,43 +478,48 @@ async function dressOnce(inPath: string, look: TakeDress, variant: DressTry["var
     fs.writeFileSync(script, d.filter);
     // (a time-lapse re-times the sound with the picture, inside the graph: [a] is its sound then)
     const sound = d.audioInGraph ? ["-map", "[a]"] : ["-map", "0:a?", ...(d.audio ? ["-af", d.audio] : [])];
-    // (1080p has twice the pixels of 720p: a little more room for its grain)
-    const hd = look.w * look.h > 1_500_000;
+    // (1080p has twice the pixels of 720p: a little more room for its grain — the size the graph WRITES decides it)
+    const size = d.size || { w: look.w, h: look.h };
+    const hd = size.w * size.h > 1_500_000;
+    const left = Math.max(1_000, maxMs - (Date.now() - t0));
     const r = await run("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex_script", script, "-map", "[v]", ...sound,
-      "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], DRESS_MAX_MS);
+      "-c:v", "libx264", "-preset", d.preset || "medium", "-crf", "22", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], left, lim.signal);
     fs.rmSync(script, { force: true });
     for (const f of fs.readdirSync(dir)) if (f.startsWith(`take-${id}-chrome`)) fs.rmSync(path.join(dir, f), { force: true });
     const ms = Date.now() - t0;
     if (r.code !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 50_000) {
       fs.rmSync(out, { force: true });
-      const timedOut = ms >= DRESS_MAX_MS - 1_000;
-      throw Object.assign(new Error((timedOut ? `stopped after ${Math.round(ms / 1000)} s — ` : `ffmpeg exit ${r.code} — `) + (r.err.slice(-600).trim() || "no file")), { timedOut });
+      const timedOut = ms >= maxMs - 1_000;
+      throw Object.assign(new Error((timedOut ? `stopped at its limit, ${Math.round(ms / 1000)} s — ` : lim.signal?.aborted ? "stopped: the request went away — " : `ffmpeg exit ${r.code} — `) + (r.err.slice(-600).trim() || "no file")), { timedOut });
     }
     tries.push({ look: look.look, variant, ok: true, ms });
+    console.log(`[take] the ${look.look} look (${variant}) dressed in ${(ms / 1000).toFixed(1)} s`);
     return out;
   } catch (e) {
     const err = (e instanceof Error ? e.message : String(e)).slice(-600);
     tries.push({ look: look.look, variant, ok: false, ms: Date.now() - t0, err, ...((e as { timedOut?: boolean })?.timedOut ? { timedOut: true } : {}) });
-    console.error(`[take] the ${look.look} look (${variant}) did not render: ${err}`);
+    console.error(`[take] the ${look.look} look (${variant}) did not render after ${((Date.now() - t0) / 1000).toFixed(1)} s: ${err}`);
     return null;
+  } finally {
+    try { await lim.onTry?.(tries.slice()); } catch { /* the record is not worth failing a dress for */ }
   }
 }
 
 /** The take dressed as its camera. When the full look will not render it is tried again in a simpler form — the VHS
  *  tape's plain dress (camera-dress.ts → vhsPlainDress), a held phone without its hand — and every try is written into
  *  `tries` (the piece's meta.dress). Null when nothing rendered: the caller must NOT ship the raw take (mustDress). */
-export async function dressTake(inPath: string, look: TakeDress, tries: DressTry[] = []): Promise<string | null> {
-  const full = await dressOnce(inPath, look, "full", tries);
-  if (full) return full;
-  if (look.look === "vhs") return dressOnce(inPath, look, "plain", tries);
-  if (look.look === "phone" && heldHand(look)) return dressOnce(inPath, look, "unheld", tries);
+export async function dressTake(inPath: string, look: TakeDress, tries: DressTry[] = [], lim: DressLimits = {}): Promise<string | null> {
+  const full = await dressOnce(inPath, look, "full", tries, lim.fullMs ?? dressFullMs(look.look), lim);
+  if (full || lim.signal?.aborted) return full;
+  if (look.look === "vhs") return dressOnce(inPath, look, "plain", tries, lim.plainMs ?? DRESS_PLAIN_MS, lim);
+  if (look.look === "phone" && heldHand(look)) return dressOnce(inPath, look, "unheld", tries, lim.plainMs ?? DRESS_PLAIN_MS, lim);
   return null;
 }
 
 /** THE GUARD: a take the camera's look would not dress is never delivered as finished — the job fails at once
  *  ([NO-RETRY]: job-queue.server.ts fails it and gives the tokens back) with ffmpeg's last words in its error. */
-export async function mustDress(inPath: string, look: TakeDress, tries: DressTry[] = []): Promise<string> {
-  const out = await dressTake(inPath, look, tries);
+export async function mustDress(inPath: string, look: TakeDress, tries: DressTry[] = [], lim: DressLimits = {}): Promise<string> {
+  const out = await dressTake(inPath, look, tries, lim);
   if (out) return out;
   const last = tries[tries.length - 1];
   throw new Error(`[NO-RETRY] the ${look.look} look would not render (${tries.length} tr${tries.length === 1 ? "y" : "ies"}) — ${last?.err?.slice(-300) || "no file"}`);
@@ -770,7 +793,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const worn = camera === "bodycam" ? { clock: night } : camera === "camcorder" && picked ? { stamp: camStamp(night) } : camera === "vhs" ? { stamp: camStamp(night), seconds } : {};
   // (a film's moment prints what its card says — opts.look — in place of today)
   const dressTries: DressTry[] = [];
-  const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries));
+  const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
   const outPath = dressed || path.join(dir, soundName);
   const outName = path.basename(outPath);
   // 7½) THE LEVEL every film and story plays at (film-loudness.server.ts: one gain for the whole take, a limiter for its

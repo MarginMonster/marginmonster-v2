@@ -149,7 +149,7 @@ const even = (n: number) => Math.max(2, 2 * Math.round(n / 2));
 /** THE HAND. The picture is enlarged by `margin` (a share of its size) and a window of the original size is
  *  moved inside it. Each axis is three sines whose periods share no factor, so the path does not repeat
  *  within any take; a small turn goes with it. `amount` 1 = a steady hand, 2 = somebody walking. */
-export function handheld(w: number, h: number, amount: number): string {
+export function handheld(w: number, h: number, amount: number, opts: { cheap?: boolean } = {}): string {
   const a = Math.max(0, Math.min(3, amount));
   const margin = 0.02 + 0.012 * a;                      // 3.2% … 5.6% of the frame all round
   const W = even(w * (1 + 2 * margin)), H = even(h * (1 + 2 * margin));
@@ -157,9 +157,10 @@ export function handheld(w: number, h: number, amount: number): string {
   const turn = (0.0022 * a).toFixed(4);                 // radians: a degree-ish at most
   const X = `(iw-ow)/2+${sx}*(sin(2*PI*0.31*t)+0.55*sin(2*PI*0.83*t+1.3)+0.3*sin(2*PI*2.17*t+0.4))/1.85`;
   const Y = `(ih-oh)/2+${sy}*(sin(2*PI*0.27*t+0.7)+0.5*sin(2*PI*0.97*t+2.1)+0.35*sin(2*PI*2.61*t+1.1))/1.85`;
+  // (cheap: no turn — at the tape's 352 lines the turn is under a pixel and rotate is the dearest step in its dress)
   return [
-    `scale=${W}:${H}:flags=bicubic`,
-    `rotate=a='${turn}*(sin(2*PI*0.23*t+0.5)+0.6*sin(2*PI*0.71*t+1.9))':fillcolor=black`,
+    `scale=${W}:${H}:flags=${opts.cheap ? "bilinear" : "bicubic"}`,
+    ...(opts.cheap ? [] : [`rotate=a='${turn}*(sin(2*PI*0.23*t+0.5)+0.6*sin(2*PI*0.71*t+1.9))':fillcolor=black`]),
     `crop=${even(w)}:${even(h)}:x='${X}':y='${Y}'`,
   ].join(",");
 }
@@ -262,6 +263,10 @@ export type Dress = {
   /** true when the graph itself writes the sound as [a] (a time-lapse re-times the sound with the picture):
    *  the caller maps "[a]" instead of the take's own sound, and passes no -af. */
   audioInGraph?: boolean;
+  /** the encoder's preset for this look (unset: "medium") — a soft, noisy picture loses nothing to a faster one */
+  preset?: string;
+  /** the size the graph writes, when it is not the w x h asked for (the VHS tape: VHS_OUT at most) */
+  size?: { w: number; h: number };
 };
 
 /** THE PHONE IN A HAND: [a2] is the phone's whole screen, [wide] the take as it was shot, [2:v] the hand (one still).
@@ -711,6 +716,12 @@ export function dressFilter(o: DressOptions): Dress {
  *    the sound     mono, band-limited, wow and flutter, hiss, a head-switch tick at the start, a thump at the roll.
  *  "chewed" is a tape the machine has eaten once: more dropouts, a wider tear, more jitter, less colour. */
 export const VHS_LINES = { w: 352, h: 240 } as const;
+/** The tape's picture is never written bigger than this many lines: its own 240, line-doubled (more is only a bigger file
+ *  to encode — and a 480-line picture is exactly two of the tape's lines to each of its own, no second scaler). */
+export const VHS_OUT_LINES = 480;
+export const vhsOut = (w: number, h: number): { w: number; h: number } => { const k = Math.min(1, VHS_OUT_LINES / Math.min(w, h)); return { w: even(w * k), h: even(h * k) }; };
+/** …and it is encoded fast: a soft, noisy 240-line picture gains nothing from a slower preset. */
+export const VHS_PRESET = "veryfast";
 /** A sound's every sample made a real number between -1 and 1 (a NaN or an infinity becomes silence) — after vibrato. */
 export const VHS_SANE = "aeval=exprs='if(isnan(val(0))+isinf(val(0)),0,clip(val(0),-1,1))'";
 export const VHS_YEARS = [1986, 1991, 1997] as const;
@@ -722,25 +733,26 @@ export const vhsBeat = (seconds?: number): number => Math.round(Math.max(3, (Num
 /** THE PLAIN TAPE (2026-12-13, kept from before the rebuild): the first Creepy VHS dress — 4:3, soft, colour bleeding,
  *  a tracking band, PLAY and the counter. Short and plain, every filter in it long proven on the server; it is what a tape
  *  falls back to when the full tape (vhsDress) does not render, so a "Creepy VHS" is never delivered as a clean HD clip. */
-function vhsPlainDress(o: DressOptions, w: number, h: number): Dress {
+function vhsPlainDress(o: DressOptions, w0: number, h0: number): Dress {
+  // (CHEAP too, 2026-12-13: it is the fallback, and a fallback that crawls is no fallback — written at the tape's
+  //  VHS_OUT size, its hand held at the tape's own few lines, encoded fast)
+  const { w, h } = vhsOut(w0, h0);
   const u = w / 1080;
   // CREEPY VHS (the owner, 2026-12-12: "an off-putting tape … a tape someone shouldn't have"). A camcorder's take,
   // played back years later off a worn tape: the picture cut to 4:3 in the middle of the frame (black either side),
   // low resolution, the colour bleeding sideways out of everything, crushed and a little too warm, a tracking band
   // rolling slowly down the picture and a thinner one now and then, PLAY in the corner for the first seconds and the
   // tape's counter running under it. Held like a camcorder.
-  const hand = handheld(w, h, o.shake ?? 1.7);
   const mono = filterPath(o.fontMono || o.font);
   const cw = even(Math.min(w, (h * 4) / 3)), ch = even(Math.min(h, (cw * 3) / 4));
-  const lo = even(cw / 2.6);                                 // the tape's own resolution, before it is shown big
+  const lo = even(cw / 2.6), loH = even((lo * 3) / 4);
+  const hand = handheld(lo, loH, o.shake ?? 1.7, { cheap: true });                                 // the tape's own resolution, before it is shown big
   const fs4 = r(0.05 * ch), m = r(0.045 * ch), edge = Math.max(2, r(fs4 / 12));
   const face = `fontfile='${mono}':fontcolor=white@0.92:shadowcolor=black@0.7:shadowx=${edge}:shadowy=${edge}`;
   const look = [
-    hand,
-    // 4:3 out of the middle
-    `crop=${cw}:${ch}:(iw-${cw})/2:(ih-${ch})/2`,
-    // the tape's softness: down to its own few lines, back up
-    `scale=${lo}:-2:flags=area`, `scale=${cw}:${ch}:flags=bilinear`,
+    // 4:3 out of the middle, straight down to the tape's own few lines — the hand held there — and back up
+    `crop='min(iw\\,ih*4/3)':'min(ih\\,iw*3/4)'`,
+    `scale=${lo}:${loH}:flags=bilinear`, hand, `scale=${cw}:${ch}:flags=bilinear`,
     // the colour bleeds out sideways; crushed, warm, a little washed
     `chromashift=cbh=${r(7 * u)}:crh=${-r(5 * u)}:cbv=${r(1 * u)}`,
     "eq=contrast=1.12:saturation=1.18:gamma=0.92:brightness=-0.02",
@@ -760,14 +772,21 @@ function vhsPlainDress(o: DressOptions, w: number, h: number): Dress {
     filter: `[0:v]${look},format=yuv420p[v]`,
     // a worn tape's sound: no bass, no air, a little squeezed
     audio: "highpass=f=150,lowpass=f=5200,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=160",
+    preset: VHS_PRESET, size: { w, h },
   };
 }
 
 function vhsDress(o: DressOptions, w: number, h: number): Dress {
+  // (CHEAP, 2026-12-13 — the first build did its heavy work at 704 x 480 and its hand at the frame's full size, then
+  //  encoded 1080p: minutes a take on the server's shared CPU. Now EVERYTHING is done at the tape's own 352 x 240 —
+  //  the hand, the bloom, the letters, the faults, the roll — and the picture is brought up ONCE at the end, to at most
+  //  720 lines (the tape has 240: more is only a bigger file to encode). VHS_OUT, VHS_PRESET.)
   const mono = filterPath(o.fontMono || o.font);
   const chewed = o.tape?.wear === "chewed", year = vhsYearOf(o.tape?.year);
   const LW = VHS_LINES.w, LH = VHS_LINES.h;
-  const cw = even(Math.min(w, (h * 4) / 3)), ch = even(Math.min(h, (cw * 3) / 4));
+  const out = vhsOut(w, h);
+  const W = out.w, H = out.h;
+  const cw = even(Math.min(W, (H * 4) / 3)), ch = even(Math.min(H, (cw * 3) / 4));
   const T = vhsBeat(o.seconds), secs = Math.max(4, Math.ceil(Number(o.seconds) || 15) + 1);
   // the camcorder's date, in the tape's year (its month and day the take's own, when it has them)
   const md = /^([A-Z]{3})\s+(\d{1,2})/.exec(String(o.stamp?.date || "").toUpperCase());
@@ -786,35 +805,42 @@ function vhsDress(o: DressOptions, w: number, h: number): Dress {
   // the tear drifts down the picture and is gone a third of the time
   const trackY = `min(max(mod(t*${chewed ? 31 : 22}\\,${LH + 140})-70\\,0)\\,${LH - band})`;
   const trackOn = `between(mod(t*${chewed ? 31 : 22}\\,${LH + 140})\\,70\\,${LH + 70})`;
+  // a dropout: a thin white streak, somewhere new on the few frames it shows (overlay's x and y move every frame)
+  const dropOn = `lt(mod(floor(t*30)*37\\,100)\\,${drop})`;
   const C = (...a: string[]) => a.join(",");
-  const hand = handheld(w, h, o.shake ?? 1.7);
+  // the hand, at the tape's size (its shake in the tape's pixels — the same movement, a fraction of the work)
+  const hand = handheld(LW, LH, o.shake ?? 1.7, { cheap: true });
   const filter = [
-    `[0:v]${hand},crop=${cw}:${ch}:(iw-${cw})/2:(ih-${ch})/2,scale=${LW * 2}:${LH * 2}:flags=area,curves=all='0/0.07 0.5/0.52 1/0.93',format=gbrp,split[m][hl]`,
-    // the highlights bloom (everything heavy at twice the tape's lines, never the frame's: the tape has no more to give)
-    `[hl]curves=all='0/0 0.72/0 1/1',gblur=sigma=8[hg]`,
-    C(`[m][hg]blend=all_mode=screen:all_opacity=0.55,format=yuv444p,scale=${LW}:${LH}:flags=area`, osd,
-      `format=yuv411p,format=yuv444p,chromashift=cbh=3:crh=-2`, `eq=saturation=${chewed ? 0.85 : 1.12}:contrast=1.04`, "colorbalance=rs=0.04:bs=-0.03",
+    // straight down to the tape: 4:3 out of the middle, to 352 x 240, at once — nothing is ever done at the frame's size
+    `[0:v]crop='min(iw\\,ih*4/3)':'min(ih\\,iw*3/4)',scale=${LW}:${LH}:flags=bilinear,${hand},curves=all='0/0.07 0.5/0.52 1/0.93',format=gbrp,split[m][hl]`,
+    // the highlights bloom (a small blur, at the tape's size)
+    `[hl]curves=all='0/0 0.72/0 1/1',gblur=sigma=4[hg]`,
+    C(`[m][hg]blend=all_mode=screen:all_opacity=0.55,format=yuv444p`, osd,
+      `format=yuv411p,format=yuv444p,chromashift=cbh=2:crh=-1`, `eq=saturation=${chewed ? 0.85 : 1.12}:contrast=1.04`, "colorbalance=rs=0.04:bs=-0.03",
       `noise=c0s=7:c1s=${chewed ? 30 : 22}:c2s=${chewed ? 30 : 22}:allf=t,split=3[p][tk][hd]`),
     // the tracking tear: a strip of the picture slipped sideways, grey and snowy
     `[tk]crop=${LW}:${band}:0:'${trackY}',crop=${LW - 12}:${band}:0:0,pad=${LW}:${band}:12:0:color=0x8a8a8a,eq=brightness=0.1:saturation=0.3,noise=c0s=60:c1s=8:c2s=8:allf=t[tkb]`,
     // the head-switch band at the foot: its few lines pulled sideways, always
     `[hd]crop=${LW}:${hs}:0:${LH - hs},crop=${LW - 9}:${hs}:0:0,pad=${LW}:${hs}:9:0:color=0x707070,noise=alls=50:allf=t[hdb]`,
+    `color=white@0.85:s=${chewed ? 56 : 40}x1,format=yuva444p[dw]`,
     `[p][tkb]overlay=0:'${trackY}':eval=frame:enable='${trackOn}'[p1]`,
     `[p1][hdb]overlay=0:${LH - hs}[p2]`,
-    C(// dropouts: a thin white streak on a few frames
-      `[p2]drawbox=x='mod(floor(t*30)*71\\,${LW})':y='mod(floor(t*30)*131\\,${LH})':w='18+mod(floor(t*30)*53\\,70)':h=1:color=white@0.85:t=fill:enable='lt(mod(floor(t*30)*37\\,100)\\,${drop})'`,
-      // line jitter: the whole picture steps a pixel or two sideways now and then
-      `pad=${LW + 2 * jit}:${LH}:${jit}:0,crop=${LW}:${LH}:'${jit}+${jit}*eq(mod(floor(t*30)*7\\,11)\\,0)-${jit}*eq(mod(floor(t*30)*5\\,13)\\,0)':0,split[ra][rb]`),
-    // the roll at the scare beat: the frame slips down once through its black bar
-    `color=black:s=${LW}x10:r=30[bar]`,
-    C(`[ra][bar][rb]vstack=inputs=3:shortest=1,crop=${LW}:${LH}:0:'if(between(t\\,${T}\\,${T + 0.7})\\,(t-${T})/0.7*${LH + 10}\\,0)'`,
-      // back up: line-doubled, then to the frame's size, a faint line between every two
-      `scale=${LW * 2}:${LH}:flags=bilinear,scale=${LW * 2}:${LH * 2}:flags=neighbor`,
-      `drawgrid=w=iw:h=2:t=1:c=black@0.12,vignette=PI/4.4,scale=${cw}:${ch}:flags=bilinear`,
+    `[p2][dw]overlay=x='mod(floor(t*30)*71\\,${LW - 40})':y='mod(floor(t*30)*131\\,${LH})':eval=frame:shortest=1:enable='${dropOn}'[p3]`,
+    C(// line jitter: the whole picture steps a pixel or two sideways now and then
+      `[p3]pad=${LW + 2 * jit}:${LH}:${jit}:0,crop=${LW}:${LH}:'${jit}+${jit}*eq(mod(floor(t*30)*7\\,11)\\,0)-${jit}*eq(mod(floor(t*30)*5\\,13)\\,0)':0`,
+      // the roll at the scare beat: the frame slips down once through its black bar (the picture over itself — no
+      // second source, so no second frame rate)
+      `split[ra][rb]`),
+    C(`[ra]pad=${LW}:${LH + 10}:0:0:black[rp]`),
+    C(`[rp][rb]vstack=inputs=2,crop=${LW}:${LH}:0:'if(between(t\\,${T}\\,${T + 0.7})\\,(t-${T})/0.7*${LH + 10}\\,0)'`,
+      "vignette=PI/4.4",
+      // up ONCE: line-doubled, a faint line between every two, then to the picture's size with a cheap scaler
+      ...(ch === LH * 2 ? [`scale=${cw}:${LH}:flags=bilinear`, `scale=${cw}:${ch}:flags=neighbor`, `drawgrid=w=iw:h=2:t=1:c=black@0.12`]
+        : [`scale=${LW * 2}:${LH * 2}:flags=neighbor`, `drawgrid=w=iw:h=2:t=1:c=black@0.12`, `scale=${cw}:${ch}:flags=bilinear`]),
       // black either side, its edges never straight
-      `pad=${w}:${h}:(ow-iw)/2+${r(w * 0.004)}:(oh-ih)/2:black`,
-      `drawbox=x='(iw-${cw})/2+${r(w * 0.004)}-2+mod(floor(t*30)\\,3)':y=0:w=4:h=ih:color=black@0.7:t=fill`,
-      `drawbox=x='(iw+${cw})/2+${r(w * 0.004)}-3+mod(floor(t*30)*2\\,3)':y=0:w=4:h=ih:color=black@0.7:t=fill`,
+      `pad=${W}:${H}:(ow-iw)/2+${r(W * 0.004)}:(oh-ih)/2:black`,
+      `drawbox=x=${r((W - cw) / 2 + W * 0.004 - 2)}:y=0:w=4:h=ih:color=black@0.7:t=fill`,
+      `drawbox=x=${r((W + cw) / 2 + W * 0.004 - 3)}:y=0:w=4:h=ih:color=black@0.7:t=fill`,
       `format=yuv420p[v]`),
     // the sound: a worn tape's — mono, no bass, no air, wow and flutter, hiss, a tick, a thump at the roll
     // (THE LIVE FAILURE, 2026-12-13 — "The Hallway Watcher" shipped raw: ffmpeg's vibrato now and then starts from an
@@ -825,7 +851,7 @@ function vhsDress(o: DressOptions, w: number, h: number): Dress {
     `aevalsrc=exprs='0.5*sin(2*PI*2600*t)*between(t\\,0.30\\,0.315)+0.9*sin(2*PI*52*(t-${T}))*exp(-(t-${T})*8)*gte(t\\,${T})':duration=${secs}[fx]`,
     `[sa][hiss][fx]amix=inputs=3:duration=first:normalize=0,aformat=channel_layouts=stereo[a]`,
   ].join(";");
-  return { filter, audio: null, audioInGraph: true };
+  return { filter, audio: null, audioInGraph: true, preset: VHS_PRESET, size: out };
 }
 
 /** A HELD PHONE'S HAND, as a form or a job sends it: one of HAND_TONES — else undefined (the screen fills the frame). */

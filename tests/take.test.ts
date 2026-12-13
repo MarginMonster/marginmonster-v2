@@ -273,7 +273,7 @@ test("the making: started off its subject, listened to, voiced afterwards — an
   // a look that will not render ships the take as it is
   assert.ok(srv.includes("const outPath = dressed || path.join(dir, soundName);"));
   // grain is incompressible: the dressed take is encoded under a cap
-  assert.ok(srv.includes('"-crf", "22", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M"') && srv.includes("const hd = look.w * look.h > 1_500_000;"));
+  assert.ok(srv.includes('"-crf", "22", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M"') && srv.includes("const size = d.size || { w: look.w, h: look.h };") && srv.includes("const hd = size.w * size.h > 1_500_000;"));
   // the phone's two faces are given a moment, never waited on for long
   assert.ok(srv.includes("const fonts = await overlayFonts(8_000);"));
   // the piece says what was laid on, and what the engine said on its own (which should be nothing)

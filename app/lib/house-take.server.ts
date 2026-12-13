@@ -333,7 +333,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const size = await sizeOf(soundPath);
   // (never shipped undressed: mustDress fails the job — and gives the tokens back — when the look will not render)
   const dressTries: DressTry[] = [];
-  const dressed = await mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries);
+  const dressed = await mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) });
   const finished = path.basename(dressed || soundPath);
   const outName = o.most ? await capLength(finished, o.most) : finished;
   const outPath = path.join(dir, outName);
