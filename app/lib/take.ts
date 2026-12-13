@@ -77,6 +77,7 @@ import { namedCamRoom } from "./footage-options.ts";
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_NEVER, THING_PERSON, castBrief, castHeld, castJob, childSafe, farPicture, type FootageCast } from "./footage-cast.ts";
 import { IDEA_WORDS_KEPT, poseFirst, type FigurePose } from "./figure-pose.ts";
 import { clauseCut } from "./clause-cut.ts";
+import { beatsUnclocked, oneChangeLine, timedBeatOf, type TimedBeat } from "./timed-beat.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
 export const TAKE_OPENS_SECONDS = 2;
@@ -429,6 +430,14 @@ export type Carried = {
   there?: boolean;
   /** ITS PORTRAIT GOES AS THE SECOND REFERENCE, beside the scene (who it is; the scene is where) */
   two?: boolean;
+  /** the first frame hides their face ON PURPOSE (a back view — figure-pose.ts): a timed turn toward us ends on the face */
+  faceHidden?: boolean;
+  /** the moment's own reviewed line — a timed action in it is the one thing that changes (timed-beat.ts) */
+  line?: string;
+  /** (the timed action as first read — kept the same while the direction is squeezed) */
+  timed?: TimedBeat | null;
+  /** (squeezed to the last: the rule a timed action already says is left out) */
+  lean?: boolean;
 };
 /** The second reference picture, named the way this host names it ("@Image1" → "@Image2", "<<<image_1>>>" → "<<<image_2>>>"). */
 export const secondRef = (ref: string): string => ref.replace("1", "2");
@@ -481,7 +490,7 @@ export const HOLD_SHOT = "The camera STAYS WHERE IT IS, on exactly the first fra
 /** THE POV ONLY WALKS (2026-12-13, "The Corridor Turn": at ~6 s the picture jumped from the wide corridor to a tight
  *  close-up against another background — read as a cut and a different woman). The camera comes closer only at the
  *  walker's own pace, continuously, in the same stretch of the same place. */
-export const POV_WALK = "THE VIEW ONLY WALKS closer, at a slow walking pace, continuously — never a jump or a cut to a close-up; the same walls and lights stay behind. Whoever is ahead stays where they stand unless the words move them.";
+export const POV_WALK = "THE VIEW ONLY WALKS closer, at a slow walking pace, continuously — never a jump or a cut to a close-up; the same walls and lights stay behind. Whoever is ahead stays where they stand, though they turn and move as the words say.";
 /** …and WHO IS THERE STAYS WHO THEY ARE (same take: her dark hair went blonde in the beam) — restated for every seen figure. */
 export const SAME_ONE = "WHO THEY ARE NEVER CHANGES: the same face, hair colour and clothes to the last frame, whatever the light — dark hair stays dark.";
 export const HOLD_MOVES = "The camera stays on the same scene from the same place: the one filming moves it only as the words below say, slowly, in one smooth move, and comes back to rest — never a whip, never a cut-away, never a close-up, and it never shows a different place.";
@@ -497,7 +506,7 @@ export const HOLD_STATE = "Everything in the first frame stays as it is unless t
 export const HOLD_STATE_SHORT = "Everything in the first frame stays as it is unless the words below change it; nothing is relit or replaced. Nothing has writing on it.";
 
 /** words cut at a word, never mid-word ("he watches the table f.") */
-const clip = (s: string, max: number): string => { const x = one(s, 320); if (x.length <= max) return x; const c = x.slice(0, max); const sp = c.lastIndexOf(" "); return (sp > max * 0.6 ? c.slice(0, sp) : c).replace(/[,;:\s]+$/, ""); };
+const clip = (s: string, max: number): string => { const x = one(s, 320); if (x.length <= max) return x; const c = x.slice(0, max); const sp = c.lastIndexOf(" "); return (sp > max * 0.6 ? c.slice(0, sp) : c).replace(/[,;:\s]+$/, "").replace(/(?:[,;]?\s+(?:and|or|but|with|to|the|a|an|of|as|then))+$/i, "").replace(/[,;:\s—-]+$/, ""); };
 
 export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carried, squeeze = 0): string {
   if (c.opening) return oneTakePrompt(t, camera, ref, c);
@@ -505,6 +514,10 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const who = one(t.who, 40) || "it";
   // ("the woman" is a her, not an it)
   const poss = /\b(?:she|woman|girl|lady|mother|mum|mom|grandma|wife)\b/i.test(who) ? "her" : /\b(?:he|man|boy|father|dad|grandpa|husband)\b/i.test(who) ? "his" : "its";
+  // (THE ONE THING THAT CHANGES — timed-beat.ts: a timed action lifted out, said right after the opening, started early)
+  const tb = c.timed !== undefined ? c.timed : timedBeatOf([c.line, ...t.beats, t.last], t.seconds ?? TAKE_SECONDS);
+  // (read once, and the beats rid of it once — the squeeze below then shortens what is left)
+  if (c.timed === undefined) return carriedPrompt(tb ? { ...t, beats: beatsUnclocked(t.beats, tb) } : t, camera, ref, { ...c, timed: tb }, squeeze);
   const [b1, b2, b3] = t.beats.map((b) => one(b, 300));
   const glimpse = isGlimpse(t);
   const pron = poss === "her" ? "she" : poss === "his" ? "he" : "it";
@@ -520,6 +533,7 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const text = [
     `${heldFor(camera, t.tod, plain)}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
     `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : HOLD_SHOT}`,
+    ...(tb ? [oneChangeLine(tb, !!c.faceHidden)] : []),
     `AS IT STANDS: ${stop(one(c.asIs, 320))} ${squeeze >= 3 ? HOLD_STATE_SHORT : HOLD_STATE}${squeeze >= 1 ? "" : ` ${NOTHING_APPEARS}`}`,
     `WHAT HAPPENS, in this same frame — and it really happens, on screen, in these ${t.seconds ?? TAKE_SECONDS} seconds: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)} ${CHANGES_STAY}`,
     ...(t.last ? [`THE LAST FRAME${c.ends ? ", exactly the end picture given" : ""}: ${stop(one(t.last, 260))}`] : []),
@@ -556,6 +570,10 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const glimpse = seen && isGlimpse(t);
   // (a simple time line: thirds of the take — the engine keeps the ORDER even where it does not keep the seconds)
   const a = Math.max(2, Math.round(secs * 0.3)), b = Math.max(a + 1, Math.round(secs * 0.6));
+  // (THE ONE THING THAT CHANGES — timed-beat.ts: a timed action lifted out, said right after the opening, started early)
+  const tb = c.timed !== undefined ? c.timed : timedBeatOf([c.line, ...t.beats, t.last], secs);
+  // (read once, and the beats rid of it once — the squeeze below then shortens what is left)
+  if (c.timed === undefined) return oneTakePrompt(tb ? { ...t, beats: beatsUnclocked(t.beats, tb) } : t, camera, ref, { ...c, timed: tb }, squeeze);
   const [b1, b2, b3] = t.beats.map((x) => one(x, 300));
   // (who it is: the portrait — the SECOND reference beside the scene when both go — or, with an end frame, in words)
   const fig = c.two ? secondRef(ref) : ref;
@@ -581,8 +599,9 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     `${heldFor(camera, t.tod, plain)}. ONE continuous take of ${secs} seconds, no cuts; nobody speaks.${childSafe(t.still, ...t.beats)}`,
     camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
     `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
+    ...(tb ? [oneChangeLine(tb, !!c.faceHidden)] : []),
     `0 to ${a} seconds: ${stop(b1)} ${a} to ${b} seconds: ${stop(b2)} ${b} to ${secs} seconds: ${stop(b3)}`,
-    CHANGES_STAY,
+    c.lean && tb ? "" : CHANGES_STAY,
     ...(t.last ? [`THE LAST FRAME${c.ends ? " (the end picture given)" : ""}: ${stop(one(t.last, 260))}`] : []),
     figure,
     `Nothing written anywhere; nothing flashes or glitches. Sound: ${one(t.sound, 90) || "the quiet of the place"}${HAND_CAMS.includes(camera) ? `, and ${HAND_SOUND}` : ""}. No voice, no music.`,
@@ -591,6 +610,8 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   //  figure's rules or the sound at the end — 2026-12-13: the POV walk, who-they-are and the signature were cut off the end)
   if (text.length <= TAKE_PROMPT_MAX) return text;
   if (squeeze === 0) return oneTakePrompt(t, camera, ref, { ...c, asIs: clip(c.asIs, 140) }, 1);
+  // (…then the rule a timed action already says, before a word of the beats)
+  if (tb && !c.lean) return oneTakePrompt(t, camera, ref, { ...c, lean: true }, squeeze);
   const long = Math.max(...t.beats.map((x) => one(x, 300).length));
   if (long < 60 || squeeze > 8) return text.slice(0, TAKE_PROMPT_MAX);
   const cut = (x: string) => clip(x, Math.floor(Math.min(long, one(x, 300).length) * 0.75));

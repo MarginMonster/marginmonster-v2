@@ -44,7 +44,8 @@ test("every pose source in the makers reads through poseFrom", () => {
 test("every redraw says the pose FIRST when one is known — pasted or lost, not only a wrong pose", () => {
   const s = src("app/lib/take.server.ts");
   assert.match(s, /const said = look\.pose \? poseFirst\(look\.pose\) : "";/);
-  assert.match(s, /prompt: said \? `\$\{misposed \? "THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{said\} \$\{fixed\.replace\(said, ""\)/);
+  assert.match(s, /const rest = \(said \? fixed\.replace\(said, ""\) : fixed\)/);
+  assert.match(s, /prompt: said \|\| lit2 \? `\$\{misposed \? "THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{said \? `\$\{said\} ` : ""\}\$\{lit2\}\$\{rest\.trim\(\)\}`/);
 });
 
 test("fillBox: exact shape by crop, never a border", () => {

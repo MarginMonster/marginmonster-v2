@@ -24,7 +24,8 @@ export function withStopPoint(beats: readonly string[], idea: unknown, who = "th
   if (!place || !beats.length) return [...beats];
   const last = beats[beats.length - 1];
   if (last.toLowerCase().includes(place.toLowerCase())) return [...beats];
-  const said = `WHERE IT ENDS, as the idea says, above anything before it: ${who} stops ${place} and does not come closer, and is still there in the last frame.`;
+  // (it limits WHERE only — never what they do there: "above anything before it" froze a timed head turn, 2026-12-13)
+  const said = `WHERE IT ENDS, as the idea says: ${who} stops ${place} and does not come closer, and is still there in the last frame — doing there whatever the words have ${who} do.`;
   return [...beats.slice(0, -1), `${last.replace(/\s+$/, "")} ${said}`];
 }
 

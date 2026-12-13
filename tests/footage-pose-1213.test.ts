@@ -102,7 +102,7 @@ test("a stock figure's signature is a constant in the take direction", () => {
   const p = oneTakePrompt(take, "phone", "the first frame", { opening: true, there: true, seen: true, asIs: HALL, keeps: k } as never);
   assert.ok(p.includes(k) && p.length <= 2400);
   assert.match(p, /never silence\. No voice, no music\.$/);
-  assert.match(src("app/lib/take.server.ts"), /castSignature\(AVATAR_BY_ID\[signed\.id\]\?\.continuity\)/);
+  assert.match(src("app/lib/take.server.ts"), /castSignature\(AVATAR_BY_ID\[signed\.id\]\?\.continuity, faceHidden\)/);
 });
 
 test("the finished clip is looked at for who and their signature, and recorded (never rolled again)", () => {
@@ -163,7 +163,7 @@ test("the after-still look asks the pose; a wrong pose is the ONE redraw, pose f
   const s = src("app/lib/take.server.ts");
   const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
   assert.match(fn, /if \(lit\?\.pasted \|\| lost \|\| misposed \|\| unlike\) \{/);
-  assert.match(fn, /THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{said\}/);
+  assert.match(fn, /THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{said \? `\$\{said\} ` : ""\}\$\{lit2\}/);
   assert.match(fn, /const said = look\.pose \? poseFirst\(look\.pose\) : "";/);
   assert.equal(fn.split("await drawPicture(").length - 1, 2, "drawn, and drawn again once at most");
   assert.match(fn, /\.\.\.\(look\.pose \? \{ pose: lit\.posed \} : \{\}\)/);

@@ -105,11 +105,15 @@ export const IDEA_WORDS_KEPT = "THE IDEA'S OWN WORDS FOR HOW ARE KEPT, WORD FOR 
  * wide, hair hanging to one side — came out upright, head straight, mouth neutral, though the idea itself said "a smile that
  * is too wide"). A stock figure's own signature, read off its continuity note ("wrong ONLY in …", "Keep the …"), is said
  * in the take's direction as a constant that holds to the last frame. "" for a note with neither. */
-export function castSignature(continuity: unknown): string {
+/*  …AND FROM BEHIND TOO (2026-12-13, POV "The Corridor": Crook seen from behind had an upright neck and ordinary arms — the
+ *  finished-clip look found "bent neck, long limbs" missing). What shows from any side — a neck bent hard, limbs far too
+ *  long — is said for a back view as well; only the face is waived. */
+export function castSignature(continuity: unknown, back = false): string {
   const s = String(continuity ?? "").replace(/\s+/g, " ");
   const wrong = /\bwrong ONLY in ([^:.]+)/i.exec(s)?.[1]?.trim() || "";
   const keep = /\bKeep (?:the |her |his |its |their )?([^.]+)\./i.exec(s)?.[1]?.trim() || "";
   const parts = [wrong, keep ? `the ${keep.replace(/^the /i, "")}` : ""].filter(Boolean);
   if (!parts.length) return "";
+  if (back) return `ALWAYS, EVERY FRAME, EVEN FROM BEHIND (the body shows it from any side): ${parts.join("; ")} — never straightened; only the face may be hidden.`.slice(0, 320);
   return `ALWAYS, EVERY FRAME, whatever they do: ${parts.join("; ")} — never straightened, dropped or closed.`.slice(0, 320);
 }

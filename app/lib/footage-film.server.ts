@@ -44,7 +44,8 @@ import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
 import { refundTokens } from "./tokens.server";
 import { placeLightWords } from "./footage-cast";
-import { poseFrom } from "./figure-pose";
+import { castSignature, poseFrom } from "./figure-pose";
+import { AVATAR_BY_ID } from "./avatars";
 import { holdThere } from "./stop-point";
 import { anthropicText } from "./anthropic.server";
 import { cameraLookOf, chosenClocks, footageCounters, handToneOf, straightClocks, type CameraLook, type HouseClock } from "./camera-dress";
@@ -71,7 +72,7 @@ import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import type { VoiceRecord } from "./take.server";
 import { ROOM_LEVEL, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
-import { footageLastPrompt, lastFrameWanted } from "./footage-film";
+import { footageLastPrompt, lastFrameWanted, POV_TALL_LIGHT } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
 const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
 import { camToday, capLength, drawClothed, drawPicture, generateTake, imageRef, makeTake, renders, rerolls, run, stamp, type TakeDress } from "./take.server";
@@ -730,12 +731,16 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         // (HOW THEY ARE: the still's own words, else the first beat's, else the reviewed line's, else the idea's — the live
         //  "Corridor, Back Turned" still had no pose in its words and came out frontal, its portrait winning)
         const pose = pictured && !as && d.seen ? poseFrom(d.take.still, d.take.beats[0], film.moments[i]?.line, opts.idea) : null;
-        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });
+        const scene = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who, pose }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });
+        // (WHAT MAKES THEM THEM, in the still too — and from behind, what the body shows from any side: figure-pose.ts →
+        //  castSignature. 2026-12-13, POV "The Corridor": seen from behind, Crook's neck was upright, her arms ordinary)
+        const sig = pictured && !as && d.seen ? castSignature(AVATAR_BY_ID[pictured.id]?.continuity, !!pose?.hidesFace) : "";
+        const prompt = sig ? `${scene} ${sig}` : scene;
         // (somebody cast in it: looked at once for a figure lit by the portrait, not the place — footage-cast.ts → castLit)
         const castIn = !!pictured && !as && d.seen && refs.includes(pictured.pic);
         // (THE CAST MUST CARRY: a moment they are in, drawn from words alone, has their own words — else the job fails)
         if (pictured && !as && d.seen && !refs.length) castCarried(pictured, { prompt, refs, where: `[footage-film] moment ${i + 1}'s scene` });
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}) }) }); }
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}), ...(camera === "pov" && aspect === "9:16" ? { light: POV_TALL_LIGHT } : {}) }) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -851,11 +856,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             ...(givenThing ? { who: givenThing } : {}),
             // (a moment that opens on the last frame of the one before HOLDS that shot — footage-film.ts → carriedState)
             ...(carriedAt(i) ? { carried: carriedOn.get(i) === "open"
-              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i) || present(i), opening: true, noticed: film.noticed,
+              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i) || present(i), opening: true, noticed: film.noticed, line: film.moments[i]?.line || "",
                   ...(present(i) ? { there: true, ...(givenThing && !hasLast(i) ? { two: true } : {}) } : {}),
                   // (with an END frame the thing's portrait cannot go too: who it is, in words — the cast's own look)
                   ...(hasLast(i) ? { ends: true, looks: pictured?.look || film.thing || undefined } : {}) }
-              : { ...carriedState(direction[i - 1], film.moments[i]?.line, film.filmer), seen: d.seen && !!film.thing, noticed: film.noticed } } : {}),
+              : { ...carriedState(direction[i - 1], film.moments[i]?.line, film.filmer), seen: d.seen && !!film.thing, noticed: film.noticed, line: film.moments[i]?.line || "" } } : {}),
             // (ONE voice for the one filming, the whole film through: theirs — a woman's for a woman)
             voice: filmerIsWoman(film.filmer) ? FILM_VOICE_WOMAN : FILM_VOICE_MAN,
             // (the one filming speaks only when the member's words give them words — filmer-words.ts)
