@@ -501,7 +501,7 @@ test("the builder on a next night: the series' camera held, a calm banner, the b
   // THE BOX: empty, and allowed to be — it asks what happens on THIS night
   assert.ok(ui.includes('? t("What happens on night {n}? (or leave it — it picks up where it stopped)", { n: next.night })'));
   assert.ok(ui.includes(': next && !own.trim() ? <><Ico n="check" size={13} /> {t("Empty is fine — the writer picks up where the last night stopped.")}</>'));
-  assert.ok(ui.includes("const ownReady = !!next || !written || own.trim().length >= 8;"));
+  assert.ok(ui.includes("const ownReady = !!next || !written || !!povWalk || own.trim().length >= 8;"));
   assert.ok(ui.includes('{!next && <div role="radiogroup" aria-labelledby="ff-what">'), "no starter cards: a card brings a camera of its own");
   // THE CAMERA: held — the card says so and does not open
   assert.ok(ui.includes('aria-disabled={next ? true : undefined} onClick={() => { if (!next) tap("camera"); }}'));
