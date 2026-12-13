@@ -29,6 +29,7 @@ import {
   parseFootageDirection, parseFootageMoment, parseFootageOutline, prose, undirected, withDirected,
   HOLD_BEAT, beatsFor, directionFaults, quietBeat, threeBeats, unwrapDirection,
   FOOTAGE_PART_PIECES, footageFilmArgs, footageJoinList, footageJoinParts, footagePartArgs,
+  FACES_SEEN,
 } from "../app/lib/footage-film.ts";
 
 /** (the ask also carries the options in the open — footage-options.test.ts holds those; here, the rest of it) */
@@ -586,7 +587,7 @@ test("THE PLACE AND THE THING, WORD FOR WORD, IN EVERY PICTURE — the first fro
   const still = "The camera looks down the hallway from the bedroom door: at the far end, by the coat rack, she stands with her back to the camera.";
   // THE FILM'S FIRST PICTURE: from words — the creature recipe only where the thing is IN it
   const first = footageScenePrompt(o, { still, seen: true, who: "she" });
-  assert.equal(first, `Vertical 9:16 picture. ${TAKE_CAUGHT} THE PLACE: ${PLACE} WHAT THE CAMERA SEES: ${still} WHO OR WHAT IT IS: ${THING} ${TAKE_WRONG} ${TAKE_HIDDEN} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`);
+  assert.equal(first, `Vertical 9:16 picture. ${TAKE_CAUGHT} THE PLACE: ${PLACE} WHAT THE CAMERA SEES: ${still} WHO OR WHAT IT IS: ${THING} ${FACES_SEEN} ${TAKE_WRONG} ${TAKE_HIDDEN} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`);
   const unseen = footageScenePrompt(o, { still, seen: false });
   assert.ok(unseen.includes(`THE PLACE: ${PLACE}`) && !unseen.includes(THING) && !unseen.includes(TAKE_WRONG) && !unseen.includes(TAKE_HIDDEN));
   assert.ok(unseen.includes("NOTHING frightening is in the picture itself: no figure, no face in the dark. No blood, no gore, no wounds.") && unseen.startsWith(`Vertical 9:16 picture. ${TAKE_CAUGHT} `));

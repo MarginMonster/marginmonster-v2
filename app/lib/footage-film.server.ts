@@ -696,7 +696,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           house = m.house;
           if (d.seen && !thingPic) { thingPic = m.scene; await ckpt({ ckFt: thingPic }); }
           await ckpt({ ckFh: JSON.stringify(house) });
-          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.some((x) => !x.ok) ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
+          const done: MadeMoment = { out: m.outName, raw: m.rawName, dressed: m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), still: m.scene, opens: m.set, lines: null, spoke: m.spoke, direction: m.direction.slice(0, 2400), cam: m.cam, room: d.scare.room };
           await save(i, { done });
         } catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }
       }
@@ -716,7 +716,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const castIn = !!pictured && !as && d.seen && refs.includes(pictured.pic);
         // (THE CAST MUST CARRY: a moment they are in, drawn from words alone, has their own words — else the job fails)
         if (pictured && !as && d.seen && !refs.length) castCarried(pictured, { prompt, refs, where: `[footage-film] moment ${i + 1}'s scene` });
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }) }) }); }
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir } }) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -845,7 +845,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             ...(pictured && d.seen ? { guardCast: pictured, castDrawn: true } : {}),
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
-            out: m.outName, raw: m.rawName, dressed: !!m.dressed, ...(m.dressTries.some((x) => !x.ok) ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
+            out: m.outName, raw: m.rawName, dressed: !!m.dressed, ...(m.dressTries.length ? { dress: m.dressTries } : {}), host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
             still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
           };
           await save(i, { done });
@@ -916,6 +916,9 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         ...(castChecks.length ? { castCheck: castChecks } : {}),
         // (an admin sees, small, which moments were directed in code because the writer would not — never a member)
         ...(coded.length ? { directedInCode: coded.map((i) => i + 1) } : {}),
+        // EVERY TRY AT THE CAMERA'S LOOK, every moment's (2026-12-13: a VHS one take — made here, as a film of one
+        //  moment — fell back to the plain tape and its record still read "dress": null; ?timing reads this)
+        dress: made.flatMap((x) => (x.m.dress || []).map((t) => ({ moment: x.i + 1, ...t }))),
         // what it was made on, in one line each — as a take's record has it (the moments' own are under `footage`)
         take: {
           ...(opts.from && footageFrom(opts.from, camera) ? { from: opts.from } : {}), camera, film: made.length > 1, moments: made.length,

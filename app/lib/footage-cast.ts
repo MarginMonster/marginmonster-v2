@@ -149,21 +149,37 @@ export function placeLightWords(o: { camera?: string; tod?: string; ir?: boolean
   if (o.tod === "night") return fixed ? "this place's own dim night light" : "this place's own night light — its lamps, or the one weak light there is — and the camera's own small light";
   return "";
 }
+/** …BUT IT MUST READ (2026-12-13, the live "Christmas Morning, 1991": told to be as dark as its unlit doorway, The
+ *  Neighbour came out a faint grey smudge in black at 480 lines under tape noise — no viewer would notice her, so no
+ *  scare. The owner's complaint was "pasted in", never "too visible"): the place's OWN light reaches the figure enough
+ *  to see — spill, a lit room behind, the edge of the light. */
+export const FIGURE_READS = "BUT IT MUST READ: it is clearly visible at a glance even when the picture is small — its face and its outline readable — lit by the spill of this place's own light: a lamp, the television, a window, a tree's lights, a lit room behind it that shows its outline, or it stands at the edge of a doorway half in that light. Never lost in black, never a faint grey smudge in the dark.";
 export const castHeld = (which = "the reference image", light = ""): string =>
-  `It is EXACTLY the one in ${which} — the same face, hair, build, skin and clothes; nothing about who it is is changed, added or made more monstrous. ${cap1(which)} gives ONLY who it is: never its light, its colours, its exposure or its background. ITS LIGHT COMES ONLY FROM THIS PLACE${light ? `: ${light.replace(/\.$/, "")}` : ""}. The same light sources, direction and colour fall on it as on everything around it, and it is exactly as dark as the spot it stands in — in an unlit doorway or a dark corner it is mostly in shadow, lit only by the spill from the room, part of its face lost in the dark. Its skin and clothes take the place's colour cast; it has the same grain, softness, noise and exposure as the rest of the frame, and casts a shadow where it touches the floor, a wall or a door frame. Never studio light, never an even front light, never a rim light or a glow around it; never brighter, cleaner, sharper, more colourful or greyer than the walls and people beside it. Pale skin is pale SKIN, not pale light: a pale face under a warm lamp is warm-pale. Most of it is lost in the dark or behind something. No blood, no gore, no wounds.`;
+  `It is EXACTLY the one in ${which} — the same face, hair, build, skin and clothes; nothing about who it is is changed, added or made more monstrous. ${cap1(which)} gives ONLY who it is: never its light, its colours, its exposure or its background. ITS LIGHT COMES ONLY FROM THIS PLACE${light ? `: ${light.replace(/\.$/, "")}` : ""}. The same light sources, direction and colour fall on it as on everything around it. ${FIGURE_READS} Its skin and clothes take the place's colour cast; it has the same grain, softness, noise and exposure as the rest of the frame, and casts a shadow where it touches the floor, a wall or a door frame. Never studio light, never an even front light, never a rim light or a glow around it; never cleaner, sharper, more colourful or greyer than the walls and people beside it, and never lit more brightly than this place's light could light that spot. Pale skin is pale SKIN, not pale light: a pale face under a warm lamp is warm-pale. No blood, no gore, no wounds.`;
 const cap1 = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** THE LOOK AFTER THE DRAW: one question to the vision reader about a still with somebody cast in it — and its answer read. */
-export const CAST_LIT_QUESTION = "Look at the person or figure in this picture. Does the light on them — its brightness, colour, direction and shadows, and their grain and sharpness — match the place around them, as if they were really standing there? Or do they look PASTED IN: lit differently from the room (brighter, evenly front-lit, studio-lit, a rim of light, a different colour, greyer or more colourful, cleaner or sharper than the walls and people beside them, no shadow where they touch the floor)? Answer with JSON only: {\"pasted\": true or false, \"why\": one short sentence}.";
-export function readCastLit(raw: unknown): { pasted: boolean; why: string } | null {
+export const CAST_LIT_QUESTION = "The FIRST picture is a still; the SECOND is the same still as a viewer will see it — small (480 pixels wide), through the camera's own look. Look at the person or figure in it. ONE: does the light on them — its brightness, colour, direction and shadows, and their grain and sharpness — match the place around them, as if they were really standing there? Or do they look PASTED IN: lit differently from the room (brighter, evenly front-lit, studio-lit, a rim of light, a different colour, greyer or more colourful, cleaner or sharper than the walls and people beside them, no shadow where they touch the floor)? TWO: in the SECOND picture, can you see the figure clearly at a glance — their face and their outline readable — or are they lost in the dark, a faint smudge a viewer would miss? Answer with JSON only: {\"pasted\": true or false, \"visible\": true or false, \"why\": one short sentence}.";
+export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; why: string } | null {
   const s = String(raw ?? "");
   try {
-    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; why?: unknown };
+    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; visible?: unknown; why?: unknown };
     if (typeof o.pasted !== "boolean" && o.pasted !== "true" && o.pasted !== "false") return null;
-    return { pasted: o.pasted === true || o.pasted === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+    // (no answer to the second question: taken as seen — a picture is never redrawn on a question not answered)
+    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
   } catch { return null; }
 }
-/** what a redraw is told when the first one looked pasted in (once — never a loop) */
-export const castLitFix = (why: string): string => `THE LAST PICTURE WAS WRONG: the figure looked pasted in${why ? ` (${why.replace(/\.$/, "")})` : ""}. Light them ONLY by this place's own light, as dark and as coloured as the spot they stand in.`;
+/** what a redraw is told when the first one looked pasted in, or lost its figure in the dark (once — never a loop) */
+export const castLitFix = (why: string, lost = false, pasted = true): string => `THE LAST PICTURE WAS WRONG: ${[pasted ? "the figure looked pasted in" : "", lost ? "the figure was lost in the dark — a viewer would not see them" : ""].filter(Boolean).join(", and ")}${why ? ` (${why.replace(/\.$/, "")})` : ""}. Light them ONLY by this place's own light${pasted ? ", its colour on them" : ""}${lost ? " — but MORE of it reaches them: the spill of its lamps, the television, a window or a lit room behind them, or they stand at the edge of the light, half in it, so their face and outline read at a glance even when the picture is small; still never studio light, never a glow" : ", as coloured as the spot they stand in"}.`;
+
+/** THE SMALL COPY the second question is asked of (2026-12-13): the still as a viewer meets it — 480 pixels wide, and
+ *  through the camera's own look where that look darkens or smears: the tape (down to its 352 lines and up, its lifted
+ *  blacks and its crushed detail, its noise), a house camera's or doorbell's grey night picture. ffmpeg's -vf. */
+export const SEEN_SMALL_W = 480;
+export function seenSmallFilter(look?: string, ir?: boolean): string {
+  if (look === "vhs") return "scale=352:-2:flags=bilinear,curves=all='0/0.07 0.5/0.52 1/0.93',eq=saturation=1.12:contrast=1.04,gblur=sigma=0.6,noise=c0s=7:c1s=22:c2s=22,scale=480:-2:flags=bilinear";
+  if ((look === "house" || look === "doorbell") && ir !== false) return "hue=s=0,gblur=sigma=0.8,noise=alls=9,scale=480:-2:flags=bilinear";
+  return "scale=480:-2:flags=bilinear";
+}
 
 /** THE DEFAULT THING, when nobody is cast (2026-12-12 — the model kept drawing a bald, chalk-white, black-socketed movie
  *  monster; the owner's rule: a creature is a PERSON WHO IS WRONG, realistic): what it is, and what it never is. */
@@ -202,4 +218,4 @@ export function castCarried(c: FootageCast | null | undefined, o: { prompt: stri
   throw new Error(`${o.where}: ${c.name} (${c.id}) is cast but in neither the picture's references nor its words — refused, never drawn as somebody else`);
 }
 /** what a still with somebody cast in it was looked at for, and what came of it — the piece's admin record */
-export type CastCheck = { what: string; distance?: number | null; again?: number | null; pasted?: boolean; why?: string; kept: "first" | "again" };
+export type CastCheck = { what: string; distance?: number | null; again?: number | null; pasted?: boolean; /** the figure was lost in the dark at the size it is seen (2026-12-13) */ lost?: boolean; why?: string; kept: "first" | "again" };

@@ -159,7 +159,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   const drawDressed = async (prompt: string, refs: string[], what: string, castIn = false, cast: FootageCast | null = null): Promise<string> =>
     // (somebody CAST in it: drawn on the strongest model, and looked at once for a figure that is lit by its portrait rather
     //  than the room — 2026-12-13, "they read as pasted in")
-    drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c) });
+    drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best || castIn, `[house-take] ${what}:`, { castIn, cast, record: (c) => castChecks.push(c), seen: { look: "house", ir } });
 
   // 1) the scare
   let scare: HouseScare & { title: string; /** a random cast the writer found no figure for */ uncast?: true };

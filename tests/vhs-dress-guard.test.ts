@@ -70,7 +70,10 @@ test("dressTake: tries recorded, the tape falls back to plain, the phone to unhe
   assert.ok(h.includes("const dressed = await mustDress(soundPath,") && h.includes("        dress: m.dressTries,\n") && !/\bdressTake\(/.test(h));
   // a film's moment keeps its tries when one failed
   const f = read("app/lib/footage-film.server.ts");
-  assert.equal((f.match(/\.\.\.\(m\.dressTries\.some\(\(x\) => !x\.ok\) \? \{ dress: m\.dressTries \} : \{\}\)/g) || []).length, 2);
+  assert.equal((f.match(/\.\.\.\(m\.dressTries\.length \? \{ dress: m\.dressTries \} : \{\}\)/g) || []).length, 2);
+  // …and the film's (a one take is a film of one moment) whole record has them, every moment's, at the top
+  assert.ok(f.includes("dress: made.flatMap((x) => (x.m.dress || []).map((t) => ({ moment: x.i + 1, ...t }))),"));
+  assert.ok(read("app/routes/web.archive.tsx").includes("left: x.left ?? null, dress: x.dress ?? null }))"));
   // …and a moment that would not dress fails the whole film — never left out and rolled again as one take
   assert.equal((f.match(/if \(DRESS_FAILED\.test\(String\(\(e as Error\)\?\.message \?\? e\)\)\) throw e; await leave\(i, /g) || []).length, 2);
   assert.ok(new RegExp("\\[NO-RETRY\\] the \\w+ look would not render").test("[NO-RETRY] the vhs look would not render (2 tries)"));

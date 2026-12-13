@@ -47,7 +47,7 @@ test("the one-take direction keeps EVERY beat whole, says the last frame and tha
   // (who it is: the portrait — or, with an end frame, in words, lit like the room)
   assert.ok(p.includes(`looks exactly as in ${TAKE_REF.fal}`));
   const worded = oneTakePrompt(t, "camcorder", TAKE_REF.fal, { ...opening, ends: true, looks: "a neat TEST woman in a grey cardigan" });
-  assert.ok(!worded.includes(TAKE_REF.fal) && worded.includes("is a neat TEST woman in a grey cardigan") && worded.includes("lit ONLY by the room's own dim light"));
+  assert.ok(!worded.includes(TAKE_REF.fal) && worded.includes("is a neat TEST woman in a grey cardigan") && worded.includes("lit ONLY by the room's own light, enough of it on them that their face and outline read at a glance"));
   assert.ok(worded.includes("THE LAST FRAME (the end picture given):"));
   // a glimpse leaves, and the place is empty again; anything else that comes in stays
   assert.ok(p.includes("then pull back the same way") && p.includes("empty again to the last frame"));

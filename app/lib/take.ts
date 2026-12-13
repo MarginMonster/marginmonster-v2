@@ -548,7 +548,7 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const [b1, b2, b3] = t.beats.map((x) => one(x, 300));
   // (who it is: the portrait — the SECOND reference beside the scene when both go — or, with an end frame, in words)
   const fig = c.two ? secondRef(ref) : ref;
-  const looksLine = c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")} — lit ONLY by the room's own dim light, half in shadow, as grainy and muted as everything else, never brighter or sharper than the people there` : `looks exactly as in ${fig} (who, never the place or the light: the face, the hair, the clothes, the way ${pron} holds ${her === "its" ? "itself" : obj + "self"})`;
+  const looksLine = c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")} — lit ONLY by the room's own light, enough of it on them that their face and outline read at a glance, as grainy and muted as everything else, never brighter or sharper than the people there` : `looks exactly as in ${fig} (who, never the place or the light: the face, the hair, the clothes, the way ${pron} holds ${her === "its" ? "itself" : obj + "self"})`;
   const figure = !seen ? (plain ? "" : NOBODY_THERE) : c.there ? [
     c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
     `${cap(who)} ${looksLine} and IS IN THE FIRST FRAME already, exactly where the words put ${obj}, doing what they say — ${pron} never comes in, never fades or pops in, and moves only as the words say.${c.two ? ` ${ref} is the place, everyone in it and the light; ${fig} is only who ${pron} is — never ${her} light, colours or background: ${pron} stays lit exactly as in ${ref}.` : ""}`,
@@ -556,7 +556,7 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(her)} mouth stays closed.`,
   ].filter(Boolean).join(" ") : [
     c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
-    `${cap(who)} ${c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")}` : `looks exactly as in ${ref} (who, never the place)`}${c.looks ? " — lit ONLY by the room's own dim light, half in shadow, as grainy and muted as everything else, never brighter or sharper than the people there" : ""} and is NOT in the first frame: ${pron} comes in by moving, from behind a door frame or an edge, lit like the room, small in the picture; ${pron} ${ARRIVES_MOVING}.`,
+    `${cap(who)} ${c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")}` : `looks exactly as in ${ref} (who, never the place)`}${c.looks ? " — lit ONLY by the room's own light, enough of it on them that their face and outline read at a glance, as grainy and muted as everything else, never brighter or sharper than the people there" : ""} and is NOT in the first frame: ${pron} comes in by moving, from behind a door frame or an edge, lit like the room, small in the picture; ${pron} ${ARRIVES_MOVING}.`,
     glimpse
       ? `ONLY ${her.toUpperCase()} HEAD AND ONE SHOULDER lean out past the edge, hold a moment, then pull back the same way and ${pron} is GONE: the place ${pron} came from is empty again to the last frame.`
       : `Once in, ${pron} stays where ${pron} stops, still, to the last frame — never runs at the camera, never screams.`,
