@@ -43,6 +43,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { db } from "../db.server";
 import { refundTokens } from "./tokens.server";
+import { placeLightWords } from "./footage-cast";
 import { anthropicText } from "./anthropic.server";
 import { cameraLookOf, chosenClocks, footageCounters, handToneOf, straightClocks, type CameraLook, type HouseClock } from "./camera-dress";
 import { ffmpegTurn } from "./ffmpeg-turn";
@@ -696,8 +697,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         const d = direction[i] as Extract<DirectedMoment, { cam: "hand" }>;
         // (somebody cast and handed over ALONE — the film's first picture, the thing in it: it is who, never the place)
         const only = !!pictured && refs.length === 1 && refs[0] === pictured.pic;
-        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried });
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`) }); }
+        const prompt = footageScenePrompt(film, { still: dressedInWater(d.take.still), seen: as ? as.seen : d.seen, who: d.take.who }, (only ? 0 : refs.length) as 0 | 1 | 2, { on: !!pictured && !as, only, carried, light: placeLightWords({ camera, tod: film.tod || todOf(opts.tod), ir: opts.ir }) });
+        // (somebody cast in it: looked at once for a figure lit by the portrait, not the place — footage-cast.ts → castLit)
+        const castIn = !!pictured && !as && d.seen && refs.includes(pictured.pic);
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn }) }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose

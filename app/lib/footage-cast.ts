@@ -134,8 +134,36 @@ export const castBrief = (c: FootageCast, none: string = NO_FIGURE_OUTLINE): str
 
 /** What a picture is told of who it is, when the cast's portrait is handed over as a reference picture. `which`: how
  *  that picture is named among the others ("the reference image", "the second reference image"). */
-export const castHeld = (which = "the reference image"): string =>
-  `It is EXACTLY the one in ${which} — the same face, body, hair, skin and clothes; nothing about it is changed, added or made more monstrous, and ${which} shows only WHO it is, never the place or the light. Most of it is lost in the dark or behind something. No blood, no gore, no wounds.`;
+/* LIT BY THE PLACE, NEVER BY THE PORTRAIT (2026-12-13 — the owner: "These two … don't match the lighting of the scene. They
+ * read as pasted in": The Neighbour bright and studio-lit in a pitch-dark doorway of a dim yellow kitchen; Lullaby grey
+ * and flat as her portrait's grey studio inside a warm tungsten hallway). The picture model copied the PORTRAIT'S light
+ * with the identity. Test draws (four cases, old vs new): told that the portrait gives only who they are and that their
+ * light is this place's — named — the figure takes the room's colour, falls into its shadow and casts one. */
+/** THE LIGHT OF A PLACE, named for the picture model: a house camera's infrared at night, the day's, the evening's, or a
+ *  night's own lamps — "" when nothing is known (the picture's own light is then the rule, unnamed). */
+export function placeLightWords(o: { camera?: string; tod?: string; ir?: boolean }): string {
+  const fixed = o.camera === "house";
+  if (fixed && o.tod !== "day" && o.tod !== "evening" && o.ir !== false) return "the security camera's own infrared night vision — black and white only, no colour at all, a flat grey-white glow from the camera that is brightest near it and falls off into black";
+  if (o.tod === "day") return "this place's own daylight, from the same direction and of the same colour as on everything around it";
+  if (o.tod === "evening") return "this place's own evening light — its lamps and the last of the daylight — warm where the lamps are, dim elsewhere";
+  if (o.tod === "night") return fixed ? "this place's own dim night light" : "this place's own night light — its lamps, or the one weak light there is — and the camera's own small light";
+  return "";
+}
+export const castHeld = (which = "the reference image", light = ""): string =>
+  `It is EXACTLY the one in ${which} — the same face, hair, build, skin and clothes; nothing about who it is is changed, added or made more monstrous. ${cap1(which)} gives ONLY who it is: never its light, its colours, its exposure or its background. ITS LIGHT COMES ONLY FROM THIS PLACE${light ? `: ${light.replace(/\.$/, "")}` : ""}. The same light sources, direction and colour fall on it as on everything around it, and it is exactly as dark as the spot it stands in — in an unlit doorway or a dark corner it is mostly in shadow, lit only by the spill from the room, part of its face lost in the dark. Its skin and clothes take the place's colour cast; it has the same grain, softness, noise and exposure as the rest of the frame, and casts a shadow where it touches the floor, a wall or a door frame. Never studio light, never an even front light, never a rim light or a glow around it; never brighter, cleaner, sharper, more colourful or greyer than the walls and people beside it. Pale skin is pale SKIN, not pale light: a pale face under a warm lamp is warm-pale. Most of it is lost in the dark or behind something. No blood, no gore, no wounds.`;
+const cap1 = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** THE LOOK AFTER THE DRAW: one question to the vision reader about a still with somebody cast in it — and its answer read. */
+export const CAST_LIT_QUESTION = "Look at the person or figure in this picture. Does the light on them — its brightness, colour, direction and shadows, and their grain and sharpness — match the place around them, as if they were really standing there? Or do they look PASTED IN: lit differently from the room (brighter, evenly front-lit, studio-lit, a rim of light, a different colour, greyer or more colourful, cleaner or sharper than the walls and people beside them, no shadow where they touch the floor)? Answer with JSON only: {\"pasted\": true or false, \"why\": one short sentence}.";
+export function readCastLit(raw: unknown): { pasted: boolean; why: string } | null {
+  const s = String(raw ?? "");
+  try {
+    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; why?: unknown };
+    if (typeof o.pasted !== "boolean" && o.pasted !== "true" && o.pasted !== "false") return null;
+    return { pasted: o.pasted === true || o.pasted === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+  } catch { return null; }
+}
+/** what a redraw is told when the first one looked pasted in (once — never a loop) */
+export const castLitFix = (why: string): string => `THE LAST PICTURE WAS WRONG: the figure looked pasted in${why ? ` (${why.replace(/\.$/, "")})` : ""}. Light them ONLY by this place's own light, as dark and as coloured as the spot they stand in.`;
 
 /** THE DEFAULT THING, when nobody is cast (2026-12-12 — the model kept drawing a bald, chalk-white, black-socketed movie
  *  monster; the owner's rule: a creature is a PERSON WHO IS WRONG, realistic): what it is, and what it never is. */

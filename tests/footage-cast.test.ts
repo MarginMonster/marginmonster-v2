@@ -139,7 +139,7 @@ test("wiring: the roster (figures and legends first, the preview gate kept, acto
   const ff = read("app/lib/footage-film.server.ts");
   assert.ok(ff.includes("const cast = cleanFootageCast(opts.cast);") && ff.includes("const pictured = castPictured(cast);") && ff.includes("const givenThing = pictured?.pic || carriedThing;"));
   assert.ok(read("app/lib/take.server.ts").includes("...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {})"));
-  { const srv = read("app/lib/house-take.server.ts"); assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";')); }
+  { const srv = read("app/lib/house-take.server.ts"); assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))}` : "";')); }
   // every new word, in every language
   const dict = read("app/lib/ui-i18n-dict.ts");
   for (const w of ["Surprise me", "Figures & legends", "Actors", "Your characters", "{name} is the one on the tape. They never speak.", "Nobody picked — one of the monsters is cast at random. You'll see who before it's filmed."]) assert.equal(dict.split(`  ${JSON.stringify(w)}:`).length - 1, 5, w);

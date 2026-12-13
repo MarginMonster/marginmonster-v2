@@ -29,7 +29,7 @@ test("THERE: she is in the first frame and never comes in; her portrait is the S
   const base = { asIs: "A TEST corridor; at its far end the woman stands facing the wall.", opening: true, seen: true };
   for (const ref of [TAKE_REF.fal, TAKE_REF.replicate]) {
     const p = oneTakePrompt(t, "pov", ref, { ...base, there: true, two: true });
-    assert.ok(p.includes(`looks exactly as in ${secondRef(ref)}`) && p.includes("IS IN THE FIRST FRAME already") && p.includes(`${ref} is the place and everyone in it; ${secondRef(ref)} is only who she is.`));
+    assert.ok(p.includes(`looks exactly as in ${secondRef(ref)}`) && p.includes("IS IN THE FIRST FRAME already") && p.includes(`${ref} is the place, everyone in it and the light; ${secondRef(ref)} is only who she is — never her light, colours or background: she stays lit exactly as in ${ref}.`));
     assert.ok(!p.includes("NOT in the first frame") && !p.includes("comes in by moving"));
   }
   assert.equal(secondRef("@Image1"), "@Image2");

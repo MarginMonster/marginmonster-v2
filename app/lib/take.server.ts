@@ -46,10 +46,10 @@ import { spawn } from "node:child_process";
 import { ffmpegArgsFor, withThreadCap } from "./ffmpeg-threads.ts";
 import { capFile } from "./take-length";
 import { db } from "../db.server";
-import { anthropicText } from "./anthropic.server";
+import { anthropicText, anthropicVision } from "./anthropic.server";
 import { camDate, cameraLookOf, chosenClocks, dressFilter, handToneOf, type CameraLook, type DressOptions } from "./camera-dress";
 import { camStamp } from "./footage-film";
-import { castPictured, castRecord, cleanFootageCast, figureSaid, withFigure } from "./footage-cast";
+import { CAST_LIT_QUESTION, castLitFix, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { levelFilm } from "./film-loudness.server";
@@ -125,15 +125,31 @@ export async function drawPicture(input: Record<string, unknown>, best = false):
  *  made keeps the picture. The caller dresses the words (story-picture.ts → dressedInWater) and checkpoints what comes
  *  back — the picture that is used. For a take's scene and a film's moments (footage-film.server.ts), and a house
  *  camera's room as the take finds it and its scene (house-take.server.ts); never for a picture with nobody in it. */
-export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]"): Promise<string> {
+export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]", look: { castIn?: boolean } = {}): Promise<string> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
-  const drawn = await drawPicture(input, best);
+  // (somebody cast in it: looked at ONCE for a figure lit by its portrait instead of the place, and drawn again ONCE with
+  //  the reason — the redraw is kept, never looked at again: one look, one redraw at most, never a loop)
+  let drawn = await drawPicture(input, best);
+  if (look.castIn) {
+    const lit = await castLitLook(imageRef(base, drawn));
+    if (lit?.pasted) {
+      console.log(`${label} the figure looked pasted in (${lit.why || "no reason given"}) — drawn once more`);
+      try { drawn = await drawPicture({ ...input, prompt: `${input.prompt} ${castLitFix(lit.why)}` }, best); } catch (e) { console.error(`${label} the relit redraw did not come — the first is kept: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+    }
+  }
   return (await keepClothed({
     url: drawn, ref: (u) => imageRef(base, u),
     redraw: () => drawPicture({ ...input, prompt: `${CLOTHED_FIRST} ${input.prompt}` }, best),
     edit: (u, who) => clothedEditOn(u, who, input.aspect_ratio),
     log: (l) => console.log(`${label} ${l}`),
   })) || drawn;
+}
+
+/** THE LOOK FOR A FIGURE PASTED IN (2026-12-13): the vision reader's one question about a still somebody cast is in — null
+ *  when it cannot be asked or read (the picture is then taken as it is). */
+export async function castLitLook(url: string): Promise<{ pasted: boolean; why: string } | null> {
+  try { return readCastLit(await anthropicVision(CAST_LIT_QUESTION, [url], { maxTokens: 200, model: "claude-sonnet-4-6" })); }
+  catch (e) { console.error(`[take] the light look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
 /** The take itself, started on `first` and told to arrive at `scene`: fal's standard tier, then the same
@@ -560,7 +576,8 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   let still = resume.ckStill || "";
   if (!still) {
     // (somebody cast: their portrait is the reference — the scene is drawn with THEM in it — footage-cast.ts → castHeld)
-    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, false, "[take] the scene:");
+    // (…lit by THE PLACE, never the portrait — and with somebody cast, on the strongest model and looked at once: 2026-12-13)
+    still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : ""), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!pictured });
     await ckpt({ ckStill: still });
   }
 

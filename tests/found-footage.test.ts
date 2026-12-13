@@ -177,7 +177,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   // the room as the take finds it is drawn FROM the room; the scene FROM that (with the thing the house has seen)
   // (…each drawn CLOTHED where somebody is in it — take.server.ts → drawClothed, 2026-11-25: tests/clothed.test.ts)
   assert.ok(srv.includes("set = p ? (scare.set.trim() ? await drawDressed(p, [roomPic], \"the room as the take finds it\") : await draw(p, [roomPic])) : roomPic;"));
-  assert.ok(srv.includes("scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], \"the scene\");"));
+  assert.ok(srv.includes("scene = await drawDressed((carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held, known ? [set, known] : [set], \"the scene\", !!known && known === castPic);"));
   // the roll starts on the room as the take finds it and is told to arrive at the scene, fifteen seconds, wide
   // (fifteen unless a found-footage FILM's moment asks for fewer — never under a part's five (a minute over four
   //  cameras — footage-options.ts), never over the walk-in's fifteen)
@@ -220,7 +220,7 @@ test("A FILM'S HOUSE MOMENT is made by makeHouseTake: it arrives written, with t
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "in that order");
   // the same one walks into every moment: the picture the film's thing was first drawn in is the second reference —
   // handed in, never kept in the shop's house
-  assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";'));
+  assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image", placeLightWords({ camera: "house", tod: o.tod, ir }))}` : "";'));
   assert.ok(srv.includes("if (!known && scare.thing.key) {"), "only a thing with a key of its own is kept in the house");
   // THE CLOCK ITS CARD SAYS, and the house's own night stays where it was
   assert.ok(srv.includes("else if (o.clock) cut = { clock: o.clock, night: house.night };"));

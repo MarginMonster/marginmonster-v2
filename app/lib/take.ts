@@ -321,10 +321,10 @@ const GLIMPSE = /\b(?:snaps?|jerks?|ducks?|whips?|pulls?|darts?)\s+(?:back|away|
 const PEOPLE = /\b(?:people|kids?|child(?:ren)?|family|guests?|friends?|party|parents?|mum|mom|dad|mother|father|grandm\w*|grandp\w*|boys?|girls?|men|man|women|woman|toddlers?|bab(?:y|ies)|crowd)\b/i;
 
 /** The picture model's prompt for the scene a take arrives at. */
-export function takeStillPrompt(t: Pick<Take, "still" | "genre">, aspect: "9:16" | "16:9" = "9:16", cast = false): string {
+export function takeStillPrompt(t: Pick<Take, "still" | "genre">, aspect: "9:16" | "16:9" = "9:16", cast = false, light = ""): string {
   // (WHO'S IN IT, 2026-12-12: a cast figure's portrait is the reference picture — it is drawn as it IS, never "made wrong")
   const kids = childSafe(t.still), far = t.genre === "drama" || t.genre === "plain" ? "" : farPicture(t.still);
-  if (cast && t.genre !== "drama") return `${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)}${far} ${castHeld()}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
+  if (cast && t.genre !== "drama") return `${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : TAKE_CAUGHT} ${one(t.still, 700)}${far} ${castHeld("the reference image", light)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "drama") return `${shapeOf(aspect)} ${DRAMA_CAUGHT} ${one(t.still, 700)} ${DRAMA_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`;
   if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
   return `${shapeOf(aspect)} ${TAKE_CAUGHT} ${one(t.still, 700)}${far} ${TAKE_WRONG} ${TAKE_HIDDEN}${kids} Nothing written anywhere in the picture. No watermark, no signature.`;
@@ -540,10 +540,10 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   const [b1, b2, b3] = t.beats.map((x) => one(x, 300));
   // (who it is: the portrait — the SECOND reference beside the scene when both go — or, with an end frame, in words)
   const fig = c.two ? secondRef(ref) : ref;
-  const looksLine = c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")} — lit ONLY by the room's own dim light, half in shadow, as grainy and muted as everything else, never brighter or sharper than the people there` : `looks exactly as in ${fig} (who, never the place: the face, the hair, the clothes, the way ${pron} holds ${her === "its" ? "itself" : obj + "self"})`;
+  const looksLine = c.looks ? `is ${stop(one(c.looks, 330)).replace(/\.$/, "")} — lit ONLY by the room's own dim light, half in shadow, as grainy and muted as everything else, never brighter or sharper than the people there` : `looks exactly as in ${fig} (who, never the place or the light: the face, the hair, the clothes, the way ${pron} holds ${her === "its" ? "itself" : obj + "self"})`;
   const figure = !seen ? (plain ? "" : NOBODY_THERE) : c.there ? [
     c.noticed ? someoneNotices(one(c.noticed, 160)) : "Nobody in the picture notices: nobody looks toward it, turns or reacts.",
-    `${cap(who)} ${looksLine} and IS IN THE FIRST FRAME already, exactly where the words put ${obj}, doing what they say — ${pron} never comes in, never fades or pops in, and moves only as the words say.${c.two ? ` ${ref} is the place and everyone in it; ${fig} is only who ${pron} is.` : ""}`,
+    `${cap(who)} ${looksLine} and IS IN THE FIRST FRAME already, exactly where the words put ${obj}, doing what they say — ${pron} never comes in, never fades or pops in, and moves only as the words say.${c.two ? ` ${ref} is the place, everyone in it and the light; ${fig} is only who ${pron} is — never ${her} light, colours or background: ${pron} stays lit exactly as in ${ref}.` : ""}`,
     `${cap(pron)} stays in the picture to the last frame — never runs at the camera, never screams.`,
     SAYS_MOUTH.test(t.beats.join(" ")) ? "" : `${cap(her)} mouth stays closed.`,
   ].filter(Boolean).join(" ") : [

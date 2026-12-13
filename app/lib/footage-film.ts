@@ -1016,7 +1016,7 @@ const heldTo = (o: Pick<FootageOutline, "kind" | "camera">, seen: boolean): stri
  *    refs 1   drawn FROM the first picture (the reference): the same place, at another moment.
  *    refs 2   …and from the picture the thing was drawn up close in (the second reference): the same one.
  *  `seen`: the thing is in this picture (else it is not named in it at all). */
-export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean } = {}): string {
+export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "aspect" | "place" | "thing" | "filmer">, m: { still: string; seen: boolean; who?: string }, refs: 0 | 1 | 2 = 0, cast: { on?: boolean; only?: boolean; /** this place's light, named (footage-cast.ts → placeLightWords) */ light?: string; /** the first reference is the LAST FRAME of the moment before (FOOTAGE_CARRY) */ carried?: boolean } = {}): string {
   // (WHO IS FILMING is behind the camera: taken out of the place and the scene, and said to be out of the picture)
   const behind = o.filmer && o.camera !== "house" ? ` The one filming — ${words(o.filmer, 80)} — is behind the camera and is NOT in the picture.` : "";
   const still = stop(filmerOut(words(m.still, 700), o.filmer)) + behind, place = filmerOut(words(o.place, FOOTAGE_LIMITS.place), o.filmer), thing = m.seen ? words(o.thing, FOOTAGE_LIMITS.thing) : "";
@@ -1025,7 +1025,7 @@ export function footageScenePrompt(o: Pick<FootageOutline, "kind" | "camera" | "
   // (WHO'S IN IT, 2026-12-12: a cast figure is held to its own portrait — "the reference image" when it is the only
   //  picture handed over (cast.only), the second when the place is the first — never "made wrong" on top of it)
   const castWhich = cast.on && m.seen ? (cast.only && !refs ? "the reference image" : refs === 2 ? "the second reference image" : "") : null;
-  const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich)}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
+  const held = castWhich === null ? heldTo(o, m.seen) : castWhich ? `${castHeld(castWhich, cast.light || "")}${o.kind === "scare" ? "" : ` ${heldTo(o, true)}`}` : o.kind === "scare" ? TAKE_HIDDEN : heldTo(o, true);
   const end = `${held}${m.seen ? farPicture(still) : ""}${childSafe(still, place, thing)} Nothing written anywhere in the picture. No watermark, no signature. No date, time, counter or REC mark is drawn in the picture: the camera adds its own display afterwards.`;
   // (the POV's upright light, 2026-12-13: the film's FIRST picture sets every later one's light)
   const tall = o.camera === "pov" && o.aspect === "9:16" ? ` ${POV_TALL_LIGHT}` : "";
