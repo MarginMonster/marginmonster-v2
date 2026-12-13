@@ -164,18 +164,18 @@ export async function rewriteFootageMoment(o: { outline: FootageOutline; index: 
  *  the WHOLE outline and writes its own half — so that no one answer is long enough to run into the request's own
  *  time limit (http-retry.server.ts gives one attempt 120 seconds; eight moments' parts are some four thousand
  *  tokens). */
-async function directFootage(outline: FootageOutline): Promise<FootageDirection> {
+async function directFootage(outline: FootageOutline, faults?: string[]): Promise<FootageDirection> {
   const all = outline.moments.map((_, i) => i);
   const ask = async (only?: number[]): Promise<FootageDirection> => {
     const raw = await anthropicText(footageDirectionBrief(outline, only), { model: WRITER, maxTokens: 600 + 700 * (only?.length || all.length), jsonSchema: footageDirectionSchema(outline.camera) });
     const d = parseFootageDirection(raw, outline, only);
     // (a refused moment says WHY — the first live film lost all three of its moments with nothing in the log to say why)
-    if ((only || all).some((i) => !d[i])) for (const why of directionFaults(raw, outline, only)) console.error(`[footage-film] refused — ${why}`);
+    if ((only || all).some((i) => !d[i])) for (const why of directionFaults(raw, outline, only)) { console.error(`[footage-film] refused — ${why}`); faults?.push(why); }
     return d;
   };
   const asked = async (only: number[] | undefined, what: string): Promise<FootageDirection> => {
     try { return await ask(only); }
-    catch (e) { console.error(`[footage-film] the direction's writer did not answer ${what}: ${short(e)}`); return all.map(() => null); }
+    catch (e) { console.error(`[footage-film] the direction's writer did not answer ${what}: ${short(e)}`); faults?.push(`the writer did not answer ${what} (${short(e, 80)})`); return all.map(() => null); }
   };
   const half = Math.ceil(all.length / 2);
   const parts: Array<number[] | undefined> = all.length > FOOTAGE_DIRECTED_AT_ONCE ? [all.slice(0, half), all.slice(half)] : [undefined];
@@ -406,11 +406,15 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   // ONE TAKE IN A FILM'S PLACE KEEPS WHAT ITS NEXT NIGHT NEEDS — the record, read off the take it is (film-series.ts →
   // footageNightOf) with the outline's words and the series' pictures — and, on a next night, it stays in its series
   // under the night's own title. Best effort: the take is made either way.
-  const keepNightOn = async (id: string, outline?: FootageOutline | null): Promise<string> => {
+  // …AND WHY IT IS ONE TAKE (2026-12-12): the reason rides on the piece (meta.oneTakeWhy) — the Archive shows it to an
+  // admin, small, on the piece; nobody else ever sees it. Until then it was only in a log nobody could read.
+  const keepNightOn = async (id: string, outline?: FootageOutline | null, why?: string): Promise<string> => {
     try {
       const row = await db.asset.findUnique({ where: { id }, select: { metaJson: true, bodyJson: true } });
       const meta = readJson(row?.metaJson || undefined);
       const took = row && meta ? footageNightOf(meta, row.bodyJson) : null;
+      const single = why ? { oneTakeWhy: why.slice(0, 600) } : {};
+      if (meta && !took && why) await db.asset.update({ where: { id }, data: { metaJson: JSON.stringify({ ...meta, ...single }) } });
       if (!meta || !took) return id;
       const payoff = outline?.moments[outline.moments.length - 1];
       const record = footageNightRecord({
@@ -422,7 +426,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         where: { id },
         data: {
           ...(night ? { title: `Found Footage — ${nightTitle(night.title, night.night)}` } : {}),
-          metaJson: JSON.stringify({ ...meta, ...(night ? { series: seriesMeta(night) } : {}), ...(record ? { nextNight: record } : {}) }),
+          metaJson: JSON.stringify({ ...meta, ...single, ...(night ? { series: seriesMeta(night) } : {}), ...(record ? { nextNight: record } : {}) }),
         },
       });
     } catch (e) { console.error(`[footage-film] the one take's next night could not be kept: ${short(e)}`); }
@@ -440,7 +444,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
     const ready = card && (!idea || sameWords(idea, card.premise)) ? card.key : undefined;
     // (a next night with no outline and no words of its own: one take of where the last night stopped)
     const said = idea || (night ? night.last.line : "");
-    const keep = (id: string) => keepNightOn(id, outline);
+    const keep = (id: string) => keepNightOn(id, outline, why);
     if (camera === "house") {
       return generateHouseTake({
         shopId: opts.shopId, ...(ready ? { scareKey: ready } : { idea: said, from: card?.key, room: outline?.moments[outline.moments.length - 1]?.room || night?.last.rooms[night.last.rooms.length - 1] }),
@@ -471,8 +475,15 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   let direction: FootageDirection = Array.isArray(kept?.direction) && kept.direction.length === outline.moments.length ? (kept.direction as FootageDirection) : [];
   if (!direction.length) {
     await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed }) });
-    direction = await directFootage(outline);
-    if (direction.filter(Boolean).length < 2) return oneTake("the direction came back with fewer than two moments", outline);
+    const faults: string[] = [];
+    direction = await directFootage(outline, faults);
+    // A FALLBACK IS THE LAST RESORT (2026-12-12): a direction that came back short is asked for once more, whole,
+    // before the film is given up for one take — and the reason it gives says what the writer's answers were missing
+    if (direction.filter(Boolean).length < 2) {
+      console.log(`[footage-film] the direction came back with ${direction.filter(Boolean).length} moment(s) — asked for once more, whole`);
+      direction = withDirected(direction, await directFootage(outline, faults));
+    }
+    if (direction.filter(Boolean).length < 2) return oneTake(`the direction came back with fewer than two moments${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);
     await ckpt({ ckFo: JSON.stringify({ v: 1, outline, today, seed, direction }) });
   }
   const film = outline;
@@ -512,6 +523,24 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const alive = setInterval(() => { void ckpt({ ckFbeat: Date.now() }); }, 4 * 60_000);
   if (typeof alive.unref === "function") alive.unref();
   let house: KeptHouse | null = null;
+  // THE LAST FRAME A HOUSE MOMENT GOES ON FROM (FOOTAGE_CARRY, on unless "off"): the clip just before it — made, in the
+  // same room, the thing seen in both — its very last frame, on the renders disk and kept (ckFrom) for a resume.
+  // Anything else, or a frame that cannot be taken: "" — the moment opens on its room as it always has.
+  const carryFrom = async (i: number, d: Extract<DirectedMoment, { cam: "house" }>): Promise<string> => {
+    if (process.env.FOOTAGE_CARRY === "off" || i < 1 || !d.seen) return "";
+    const before = direction[i - 1], made = finished(i - 1);
+    if (!before || before.cam !== "house" || !before.seen || !made || made.room !== d.scare.room) return "";
+    try {
+      const name = `carry-${stamp()}.jpg`, out = path.join(dir, name);
+      const r = await run("ffmpeg", ["-v", "error", "-y", "-sseof", "-0.3", "-i", path.join(dir, made.raw), "-frames:v", "1", "-q:v", "2", out], 60_000);
+      if (r.code !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 5_000) throw new Error(r.err.slice(-160) || "no frame");
+      try { await mirrorRender(name, fs.readFileSync(out)); } catch { /* the disk copy is what is used */ }
+      const frame = `/renders/${name}`;
+      console.log(`[footage-film] moment ${i + 1} goes on from moment ${i}'s last frame (${frame})`);
+      await save(i, { ckFrom: frame });
+      return frame;
+    } catch (e) { console.error(`[footage-film] moment ${i}'s last frame could not be taken — moment ${i + 1} opens as it always has: ${short(e, 120)}`); return ""; }
+  };
   // (what this footage's NEXT night is drawn from — the place's first still and the thing's: kept on the piece, S10c)
   let placeShot = "", filmThing = "";
   try {
@@ -525,12 +554,16 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         if (finished(i)) continue;
         const d = direction[i] as Extract<DirectedMoment, { cam: "house" }>;
         try {
+          // ONE EVENT, NO JUMPS BACK (2026-12-12): a moment in the same room as the one just before it, the thing in
+          // both, opens on that clip's own last frame a few seconds later — not on the empty room, walked in again
+          const carry = text(records[i].ckFrom) || (await carryFrom(i, d));
           const m = await makeHouseTake({
             shopId: opts.shopId, scare: d.scare, room: d.scare.room, seconds: film.moments[i].seconds,
             lapse: opts.lapse === true && d.lapse, ir: opts.ir, clock: clocks[i], best: true,
             ...(d.seen && thingPic ? { thingPic } : {}),
+            ...(carry ? { carry } : {}),
             rerolls: mayRoll(i), onReroll: rolledAgain(i),
-            resume: { ckHouse: text(records[i].ckHouse), ckSet: text(records[i].ckSet), ckScene: text(records[i].ckScene), ckRoll: text(records[i].ckRoll), ckRaw: text(records[i].ckRaw), ckHost: text(records[i].ckHost), ckSpoke: text(records[i].ckSpoke) },
+            resume: { ckHouse: text(records[i].ckHouse), ckSet: text(records[i].ckSet), ckCarried: text(records[i].ckCarried), ckScene: text(records[i].ckScene), ckRoll: text(records[i].ckRoll), ckRaw: text(records[i].ckRaw), ckHost: text(records[i].ckHost), ckSpoke: text(records[i].ckSpoke) },
             house,
           }, (patch) => save(i, patch));
           house = m.house;

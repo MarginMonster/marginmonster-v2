@@ -37,7 +37,7 @@ import path from "node:path";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { camDate, chosenClocks, timeLapseOf, type HouseClock, type TimeLapse } from "./camera-dress";
-import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, keptHouseOf, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
+import { EMPTY_HOUSE, HOUSE_SCARES, HOUSE_TAKE_SECONDS, camOf, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseNight, placeCamera, houseRoom, houseScare, houseScarePrompt, houseScenePrompt, houseSetPrompt, houseWriterBrief, keptHouseOf, parseHouseScare, playedSeconds, roomImg, roomPrompt, roomToDraw, thingImg, withRoom, withThing, type HouseNight, type HouseScare, type KeptHouse } from "./house-cam";
 import { mirrorRender } from "./object-storage.server";
 import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
@@ -78,7 +78,7 @@ export type HouseTakeOptions = {
   time?: string;
   section?: string;
   jobId?: string;
-  resume?: { ckScare?: string; ckHouse?: string; ckSet?: string; ckScene?: string; ckRoll?: string; ckRaw?: string; ckHost?: string; ckSpoke?: string; ckCut?: string };
+  resume?: { ckScare?: string; ckHouse?: string; ckSet?: string; ckScene?: string; ckRoll?: string; ckRaw?: string; ckHost?: string; ckSpoke?: string; ckCut?: string; ckCarried?: string };
   /* ---- A FILM'S MOMENT (footage-film.server.ts) asks for these; one take leaves every one of them unset ---- */
   /** the moment's scare, already written (house-cam.ts → parseHouseScare / parseHouseTrace with a film's shape) */
   scare?: HouseScare & { title: string };
@@ -89,6 +89,9 @@ export type HouseTakeOptions = {
   clock?: HouseClock;
   /** the picture the film's thing was first drawn in: the same one walks into every moment */
   thingPic?: string;
+  /** A MOMENT THAT GOES ON FROM THE LAST (FOOTAGE_CARRY): the last frame of the clip before it, in the same room with
+   *  the thing in it — its first frame is drawn from that, a few seconds later, and nothing walks in again */
+  carry?: string;
   /** draw on the strongest picture model at 2K, the everyday one behind it */
   best?: boolean;
   /** how many more rolls this moment may have (unset: TAKE_REROLLS), and a word when one is spent */
@@ -121,7 +124,7 @@ export type MadeHouseTake = {
 /** THE PICTURES OF A HOUSE TAKE — its scare, its room (drawn now if the house has not got it), the room as the
  *  take finds it, and the scene it arrives at — with the house as it stands after them. Steps 1–4 of a take;
  *  nothing here is the take itself. */
-export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse | null }, ckpt: (patch: Record<string, unknown>) => Promise<void>): Promise<{ scare: HouseScare & { title: string }; house: KeptHouse; cam: string; set: string; scene: string }> {
+export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse | null }, ckpt: (patch: Record<string, unknown>) => Promise<void>): Promise<{ scare: HouseScare & { title: string }; house: KeptHouse; cam: string; set: string; scene: string; carried: boolean }> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   const resume = o.resume || {};
   const ir = o.ir !== false;
@@ -173,8 +176,17 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   if (!roomPic) throw new Error("[house-take] the room could not be drawn");
   const cam = placeCamera(scare.room)?.camName || camOf(house, scare.room);
 
-  // 3) the room as the take finds it
+  // 3) the room as the take finds it — or, A MOMENT THAT GOES ON FROM THE LAST, the last frame of the clip before it a
+  //    few seconds later (the thing has not moved back); a carry that will not draw is the room as it always is
   let set = resume.ckSet || "";
+  let carried = !!set && resume.ckCarried === "1";
+  if (!set && o.carry && o.thingPic) {
+    try {
+      set = await drawDressed(carriedSetPrompt({ room: scare.room }, { ir }), [o.carry], "the moment it goes on from");
+      carried = true;
+      await ckpt({ ckSet: set, ckCarried: "1" });
+    } catch (e) { console.error(`[house-take] the moment could not go on from the last — its room is drawn as it is: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
+  }
   if (!set) {
     const p = houseSetPrompt(scare, { ir });
     // (only the room's lamp, with nothing added to it, has nobody to look at)
@@ -187,14 +199,14 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
   const known = o.thingPic || thingImg(house, scare.thing.key);
   let scene = resume.ckScene || "";
   if (!scene) {
-    scene = await drawDressed(houseScenePrompt(scare, { kept: !!known, ir }), known ? [set, known] : [set], "the scene");
+    scene = await drawDressed(carried && known ? carriedScenePrompt(scare, { ir }) : houseScenePrompt(scare, { kept: !!known, ir }), known ? [set, known] : [set], "the scene");
     await ckpt({ ckScene: scene });
   }
   if (!known && scare.thing.key) {
     house = withThing(house, scare.thing.key, scene);
     await ckpt({ ckHouse: JSON.stringify(house) });
   }
-  return { scare, house, cam, set, scene };
+  return { scare, house, cam, set, scene, carried };
 }
 
 /** MAKE ONE — everything but the database: the house comes in (null: a shop with none yet) and goes out as it
@@ -205,7 +217,9 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const ir = o.ir !== false;
   const dir = renders();
   const pictures = await houseTakePictures(o, ckpt);
-  const { scare, cam, set, scene } = pictures;
+  const { cam, set, scene } = pictures;
+  // (a moment that goes on from the last is directed from where the thing already is: nothing walks in again)
+  const scare = pictures.carried ? carriedHouseScare(pictures.scare) : pictures.scare;
   let house = pictures.house;
 
   // 5) the take — and no words: listened to, rolled once more if the engine spoke

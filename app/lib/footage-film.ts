@@ -624,10 +624,44 @@ export function beatsFor(list: ReadonlyArray<unknown>, speaks: RegExp): string[]
   const three = threeBeats(threeBeats(list).map((b) => quietBeat(b, speaks)).filter(Boolean));
   return three.length === 2 ? [three[0], HOLD_BEAT, three[1]] : three;
 }
+/** A LIST, WHEREVER IT IS: a list; a list written out as a JSON string; an object of objects ({ "1": {…}, "2": {…} }). */
+const listOf = (v: unknown): unknown[] | null => {
+  if (Array.isArray(v)) return v;
+  if (typeof v === "string") {
+    try { const m = JSON.parse(v.slice(v.indexOf("["), v.lastIndexOf("]") + 1)); if (Array.isArray(m)) return m; } catch { /* not a list */ }
+    return null;
+  }
+  if (v && typeof v === "object") { const all = Object.values(v); if (all.length && all.every((x) => x && typeof x === "object")) return all; }
+  return null;
+};
+/** THE DIRECTION, WHEREVER THE WRITER PUT IT (2026-12-12) — the same forced answer the outline's reader was taught to
+ *  read that day (unwrapOutline): one level down ({ direction: {…} }), its list of moments as a JSON string, a moment
+ *  as a string, a moment's beats or lines as a string, "seen" as the word "false". The direction's reader saw none of
+ *  them: "no moments in the answer", asked once more, the same again — and a three-moment film was made as ONE take
+ *  (an iPhone film and Creepy VHS "Under the bed", 2026-12-12). */
+export function unwrapDirection(o: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!o) return null;
+  let r = o;
+  if (r.moments === undefined) {
+    const inner = Object.values(r).map((v) => (typeof v === "string" ? readAnswer(v) : v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null)).find((v) => v && v.moments !== undefined);
+    if (inner) r = { ...(r.radio !== undefined ? { radio: r.radio } : {}), ...inner };
+  }
+  const list = listOf(r.moments);
+  if (!list) return r;
+  const moments = list.map((x) => {
+    const m = typeof x === "string" ? readAnswer(x) : x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null;
+    if (!m) return x;
+    const seen = m.seen === "false" ? false : m.seen === "true" ? true : m.seen;
+    const beats = typeof m.beats === "string" ? listOf(m.beats) || sentencesOf(m.beats) : m.beats;
+    const says = typeof m.says === "string" ? listOf(m.says) || [m.says] : m.says;
+    return { ...m, ...(seen !== undefined ? { seen } : {}), ...(beats !== undefined ? { beats } : {}), ...(says !== undefined ? { says } : {}) };
+  });
+  return { ...r, moments };
+}
 /** WHY a direction's moments would be refused — one line per moment that would be, for the server's log (the first
  *  live film was refused with nothing to say why). Mirrors handMoment's rules. */
 export function directionFaults(raw: unknown, o: FootageOutline, only?: readonly number[]): string[] {
-  const r = readAnswer(raw);
+  const r = unwrapDirection(readAnswer(raw));
   const list = r && Array.isArray(r.moments) ? r.moments : [];
   const wanted = only && only.length ? [...only] : o.moments.map((_, i) => i);
   if (!list.length) return [`no moments in the answer (${String(typeof raw === "string" ? raw : JSON.stringify(raw) || "").slice(0, 160)})`];
@@ -738,7 +772,7 @@ function houseMoment(raw: Record<string, unknown>, top: Record<string, unknown>,
  *  an answer without numbers is read in order.) */
 export function parseFootageDirection(raw: unknown, o: FootageOutline, only?: readonly number[]): FootageDirection {
   const out: FootageDirection = o.moments.map(() => null);
-  const r = readAnswer(raw);
+  const r = unwrapDirection(readAnswer(raw));
   const list = r && Array.isArray(r.moments) ? r.moments : [];
   const radio = words(r?.radio, 140);
   const wanted = only && only.length ? [...only] : o.moments.map((_, i) => i);

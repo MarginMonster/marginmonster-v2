@@ -608,3 +608,39 @@ export function houseNight(o: { prev: HouseNight | null; seconds: number; lapse:
   const start = NIGHT.from + (latest > NIGHT.from ? seed % (latest - NIGHT.from + 1) : 0);
   return { clock: { date, start }, night: { date, end: Math.round(endOf(start)) } };
 }
+
+/* ---- A MOMENT THAT GOES ON FROM THE LAST (2026-12-12, footage-film.server.ts → FOOTAGE_CARRY) ----
+ * A film is ONE event: when the moment before ended with the thing close, in the same room, the next one does not
+ * open on the room empty again and walk it in a second time. Its first frame is drawn FROM the last frame of the clip
+ * before ("the same frame, moments later"), its end from that, and its direction starts where it already is. */
+
+/** The direction of a moment that goes on: the ordinary night and the walk-in (the first two beats of every house
+ *  scare — parseHouseScare) become ONE beat — it is already there, and nothing moves back. A scare of another shape is
+ *  left as it is. */
+export function carriedHouseScare<T extends Pick<HouseScare, "beats" | "thing">>(s: T): T {
+  if (s.beats.length < 3 || !/^FIRST TWO SECONDS:/.test(s.beats[0] || "")) return s;
+  const the = s.thing.first.replace(/^(a|an)\s+/i, "the ");
+  return {
+    ...s,
+    beats: [
+      `FROM THE VERY FIRST FRAME ${the} — the one in {ref} — is ALREADY HERE, exactly where the first frame shows: the same moment the last clip ended on, a few seconds later. Nothing moves back: never back out of the room, never in through the door again, never gone and then there again.`,
+      ...s.beats.slice(2),
+    ],
+  };
+}
+
+const lookOf = (ir?: boolean) => (ir === false ? "the same dim lamp light, in colour, and the same grain" : "the same infrared grey and grain");
+const sameOf = (room?: string) => placeCamera(room)?.scene || "the same room, the same camera high in the corner, every piece of furniture and every door where it is";
+
+/** The FIRST FRAME of a moment that goes on: the last frame of the clip before (the reference), a few seconds later —
+ *  nobody in it has moved back. */
+export function carriedSetPrompt(s: { room?: string }, opts: { ir?: boolean } = {}): string {
+  return `Wide 16:9 picture. EXACTLY the reference image — the same frame, a few seconds later, with exactly its framing: not one inch wider, closer or turned: ${sameOf(s.room)}, ${lookOf(opts.ir)}. Whoever or whatever is in it is still there, exactly where the reference image shows them, the same pose, the same face, the same clothes: it has NOT moved back, not one step back the way it came. Nothing is added and nothing is taken away. No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
+}
+
+/** The END of a moment that goes on: from its first frame (the first reference, the thing already in it) and the
+ *  picture the thing was first drawn in (the second) — the same one moved on, never a second one. */
+export function carriedScenePrompt(s: Pick<HouseScare, "scene" | "thing"> & { room?: string }, opts: { ir?: boolean } = {}): string {
+  const now = s.scene.replace(/\{thing\}/g, s.thing.again).trim().replace(/\.$/, "");
+  return `Wide 16:9 picture. EXACTLY the first reference image — ${sameOf(s.room)}, ${lookOf(opts.ir)} — a few seconds later. NOW: ${now}. There is only ONE of it in the picture: the one already in the first reference image (the same face, body and clothes as in the second reference image), moved on to where it now is — never a second one, and never further away than it was. Nothing else in the picture changes. No blood, no gore. Real footage, never a render. ${NO_WRITING}`;
+}

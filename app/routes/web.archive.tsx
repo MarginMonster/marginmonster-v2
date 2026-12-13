@@ -645,6 +645,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         // …and which of a story's pictures were KEPT with somebody still not right — the best of three goes
         // (story-picture.ts → keptFaults): a story made in one press has no storyboard to flag them on
         opsPictures: operator ? (() => { try { const p = JSON.parse(a.metaJson || "{}").pictureFaults; return Array.isArray(p) && p.length ? p.slice(0, 24) : undefined; } catch { return undefined; } })() : undefined,
+        // …and WHY a found-footage film was made as ONE take instead (footage-film.server.ts → oneTake, 2026-12-12):
+        // the reason it fell back, which until then only went to a log nobody could read
+        opsOneTake: operator ? (() => { try { const w = JSON.parse(a.metaJson || "{}").oneTakeWhy; return typeof w === "string" && w ? w.slice(0, 600) : undefined; } catch { return undefined; } })() : undefined,
         // WHAT COMES NEXT, if it can be continued (film-series.ts → nextMarks): "start" (not in a series yet),
         // "next" (a series' latest) or "older"; the episode a tap makes; the film it continues from — and, for an
         // older one, its series' hashed key (archive-series.ts), where its tap goes. null for an ad, a music
@@ -1606,6 +1609,7 @@ ${FORGE_CSS}
 .wa-boost{font-size:12px;font-weight:800;text-decoration:none;color:#5b3c00;background:#FFF3D6;border:1px solid #EAD79E;border-radius:999px;padding:5px 11px;}
 .wa-boost:hover{background:#FFE9B3;}
 .wa-boosthint{flex-basis:100%;font-size:11.5px;color:var(--ink2,#4a4f4b);opacity:.85;line-height:1.5;}
+.wa-ops{margin:6px 0 0;font-size:11px;line-height:1.4;color:var(--ink2,#4A554E);opacity:.8;word-break:break-word;}
 .wa-recipe{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.02em;
   background:#F3F1E4;color:#6B5312;border:1px solid rgba(176,133,38,.32);}
 .wa-chip{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;letter-spacing:.03em;text-transform:uppercase;}
@@ -3726,6 +3730,8 @@ export default function WebArchive() {
                   : err && actedId === viewer.id ? <span className="wa-verr">{err}</span>
                   : <span className={`wa-chip ${chipFor(viewer)[0]}`}>{chipFor(viewer)[1]}</span>}
               </div>
+              {/* FOR AN ADMIN ONLY (the loader sends it to nobody else): why a film came out as one take */}
+              {viewer.opsOneTake && <p className="wa-ops">{t("Made as one take:")} {viewer.opsOneTake}</p>}
               {/* THE FILM'S CAST, on the film: who the maker picked and who the story invented — the same
                   faces its scenes were drawn from. */}
               {viewer.stars && viewer.stars.length > 0 && (

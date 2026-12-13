@@ -444,7 +444,7 @@ test("wiring: the series off the payload, its pictures carried while on disk, th
   const one = srv.slice(srv.indexOf("const oneTake = async"), srv.indexOf("// 1) THE OUTLINE and 2) THE DIRECTION"));
   assert.equal(one.split("}).then(keep);").length - 1, 2, "both makers' takes are kept");
   const keep = srv.slice(srv.indexOf("const keepNightOn = async"), srv.indexOf("const oneTake = async"));
-  assert.ok(keep.includes("metaJson: JSON.stringify({ ...meta, ...(night ? { series: seriesMeta(night) } : {}), ...(record ? { nextNight: record } : {}) }),"));
+  assert.ok(keep.includes("metaJson: JSON.stringify({ ...meta, ...single, ...(night ? { series: seriesMeta(night) } : {}), ...(record ? { nextNight: record } : {}) }),"));
   assert.ok(keep.includes("...(night ? { title: `Found Footage — ${nightTitle(night.title, night.night)}` } : {}),"));
   assert.ok(keep.includes("} catch (e) { console.error(`[footage-film] the one take's next night could not be kept: ${short(e)}`); }\n    return id;"), "best effort: the take is made either way");
 });

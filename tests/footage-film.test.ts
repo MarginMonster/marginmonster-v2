@@ -27,7 +27,7 @@ import {
   footageDirectionSchema, footageFilmEta, footageFilmJob, footageFps, footageFrom, footageIdea, footageJoinCheck, footageJoinGraph, footageMomentBrief, footageMomentSchema,
   footageOpensPrompt, footageOutlineAsk, footageOutlineBrief, footageOutlineSchema, footageScenePlan, footageScenePrompt, footageSeconds, footageTolerance, momentCount, momentScript, momentSeconds,
   parseFootageDirection, parseFootageMoment, parseFootageOutline, prose, undirected, withDirected,
-  HOLD_BEAT, beatsFor, directionFaults, quietBeat, threeBeats,
+  HOLD_BEAT, beatsFor, directionFaults, quietBeat, threeBeats, unwrapDirection,
   FOOTAGE_PART_PIECES, footageFilmArgs, footageJoinList, footageJoinParts, footagePartArgs,
 } from "../app/lib/footage-film.ts";
 
@@ -53,7 +53,7 @@ test("a moment's beats are made THREE, and a sentence with somebody speaking is 
   assert.deepEqual([schema.properties.moments.items.properties.beats.minItems, schema.properties.moments.items.properties.beats.maxItems], [3, 3]);
   assert.deepEqual([schema.properties.moments.items.properties.says.minItems, schema.properties.moments.items.properties.says.maxItems], [1, 2]);
   // the engine logs why
-  assert.ok(fs.readFileSync(new URL("../app/lib/footage-film.server.ts", import.meta.url), "utf8").includes("for (const why of directionFaults(raw, outline, only)) console.error(`[footage-film] refused — ${why}`);"));
+  assert.ok(fs.readFileSync(new URL("../app/lib/footage-film.server.ts", import.meta.url), "utf8").includes("for (const why of directionFaults(raw, outline, only)) { console.error(`[footage-film] refused — ${why}`); faults?.push(why); }"));
 });
 
 test("the place and the thing are cut as PROSE — at a sentence, else a whole word, never on a dangling comma (live, 2026-11-25)", () => {
@@ -72,7 +72,7 @@ test("the place and the thing are cut as PROSE — at a sentence, else a whole w
   assert.ok(o.place.endsWith("old carvings.") && !/[,;:]$/.test(o.thing), `${o.place} | ${o.thing}`);
 });
 import { DRAMA_BOUNDS, DRAMA_CAUGHT, PLAIN_BOUNDS, PLAIN_CAUGHT, TAKE_CAUGHT, TAKE_HIDDEN, TAKE_MOODS, TAKE_PROMPT_MAX, TAKE_REF, TAKE_WRONG, footageEta, footageJob, takeIdea, takeLines, takePrompt } from "../app/lib/take.ts";
-import { HOUSE_ROOMS, houseScare, houseScarePrompt, houseScenePrompt } from "../app/lib/house-cam.ts";
+import { HOUSE_ROOMS, carriedHouseScare, carriedScenePrompt, carriedSetPrompt, houseScare, houseScarePrompt, houseScenePrompt } from "../app/lib/house-cam.ts";
 import { clockText } from "../app/lib/camera-dress.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -1129,7 +1129,7 @@ test("NEVER PAID FOR TWICE: the outline and the direction are kept as ckFo, ever
   // until 2026-11-25; the worker beats every running job as well, tests/job-beat.test.ts)
   assert.ok(srv.includes("const alive = setInterval(() => { void ckpt({ ckFbeat: Date.now() }); }, 4 * 60_000);") && srv.includes("} finally { clearInterval(alive); }"));
   // every key starts "ck": a retry from the Archive clears them all (web.archive.tsx drops every key that does)
-  for (const key of srv.match(/\bck[A-Z][A-Za-z]*/g) || []) assert.ok(/^ck(F[oamjht]|Fbeat|Take|Still|Opens|Roll|Raw|Host|Spoke|Cuts|Trim|Scare|House|Set|Scene|Cut)$/.test(key), key);
+  for (const key of srv.match(/\bck[A-Z][A-Za-z]*/g) || []) assert.ok(/^ck(F[oamjht]|Fbeat|Take|Still|Opens|Roll|Raw|Host|Spoke|Cuts|Trim|Scare|House|Set|Scene|Cut|From|Carried)$/.test(key), key);
   assert.ok(read("app", "routes", "web.archive.tsx").includes('.filter(([k]) => !k.startsWith("ck"))'));
 });
 
@@ -1154,7 +1154,7 @@ test("A JOB IS NEVER LOST: no outline, or fewer than two moments directed → ON
   assert.equal(FOOTAGE_DIRECTED_AT_ONCE, 5);
   assert.ok(srv.includes("const parts: Array<number[] | undefined> = all.length > FOOTAGE_DIRECTED_AT_ONCE ? [all.slice(0, half), all.slice(half)] : [undefined];"));
   assert.ok(srv.includes('let direction = (await Promise.all(parts.map((only) => asked(only, "the first time")))).reduce(withDirected, all.map(() => null) as FootageDirection);'));
-  assert.ok(srv.includes("catch (e) { console.error(`[footage-film] the direction's writer did not answer ${what}: ${short(e)}`); return all.map(() => null); }"));
+  assert.ok(srv.includes("catch (e) { console.error(`[footage-film] the direction's writer did not answer ${what}: ${short(e)}`); faults?.push(`the writer did not answer ${what} (${short(e, 80)})`); return all.map(() => null); }"));
   // …and two halves put together are the whole film's direction, each moment in its own place
   const o8 = parseFootageOutline({ ...ANSWER, moments: Array.from({ length: 8 }, (_, k) => ({ when: `NIGHT ${k + 1}`, line: `TEST moment number ${k + 1} of eight.`, seconds: 8 })) }, "phone", "9:16", 8)!;
   const first = parseFootageDirection({ moments: [1, 2, 3, 4].map((n) => hand(n, { who: `one${n}` })) }, o8, [0, 1, 2, 3]);
@@ -1167,7 +1167,7 @@ test("A JOB IS NEVER LOST: no outline, or fewer than two moments directed → ON
   // resumed job goes straight back to its take
   assert.ok(srv.includes("catch (e) { return oneTake(`the outline could not be written (${short(e, 80)})`); }"));
   assert.ok(srv.includes('if (outline.moments.length < 2) return oneTake("the outline has one moment", outline);'));
-  assert.ok(srv.includes('if (direction.filter(Boolean).length < 2) return oneTake("the direction came back with fewer than two moments", outline);'));
+  assert.ok(srv.includes('if (direction.filter(Boolean).length < 2) return oneTake(`the direction came back with fewer than two moments'));
   assert.ok(srv.includes('if (!made.length) return oneTake("no moment of the film could be made", film);'));
   assert.ok(srv.includes("await ckpt({ ckFo: JSON.stringify({ v: 1, single: why, ...(outline ? { outline } : {}) }) });") && srv.includes('if (kept && typeof kept.single === "string") return oneTake(kept.single, cleanFootageOutline(kept.outline));'));
   const one = srv.slice(srv.indexOf("const oneTake = async"), srv.indexOf("// 1) THE OUTLINE and 2) THE DIRECTION"));
@@ -1437,4 +1437,81 @@ test("THE DATE AND TIME ON THE CAMERA, PICKED IN SETUP (2026-12-12): the page po
   assert.ok(px && Number(px[1]) >= 44);
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   for (const w of ["Date & time on the camera", "Date", "Time", "On the camera"]) assert.equal(dict.split(`  ${JSON.stringify(w)}:`).length - 1, 5, w);
+});
+
+test("A FILM NEVER SILENTLY BECOMES ONE TAKE (2026-12-12): the direction is read wherever the writer put it, a short one is asked for again, and why it fell back rides on the piece for an admin", () => {
+  const o = outlineOf("phone");
+  const three = [hand(1), hand(2), hand(3)];
+  // the forced answer's own shapes — the outline's reader learnt them that day (unwrapOutline); the direction's had not
+  assert.deepEqual(undirected(parseFootageDirection({ moments: three }, o)), [], "as it is");
+  assert.deepEqual(undirected(parseFootageDirection({ moments: JSON.stringify(three) }, o)), [], "the moments as a JSON string");
+  assert.deepEqual(undirected(parseFootageDirection({ direction: { moments: three } }, o)), [], "one level down");
+  assert.deepEqual(undirected(parseFootageDirection({ direction: JSON.stringify({ moments: three }) }, o)), [], "one level down, as a string");
+  assert.deepEqual(undirected(parseFootageDirection({ moments: three.map((m) => JSON.stringify(m)) }, o)), [], "each moment as a string");
+  assert.deepEqual(undirected(parseFootageDirection({ moments: three.map((m) => ({ ...m, beats: JSON.stringify(m.beats), says: JSON.stringify(m.says) })) }, o)), [], "beats and lines as JSON strings");
+  assert.deepEqual(undirected(parseFootageDirection({ moments: three.map((m) => ({ ...m, beats: m.beats.join(" ") })) }, o)), [], "beats as one string of sentences");
+  assert.deepEqual(undirected(parseFootageDirection({ moments: { 1: three[0], 2: three[1], 3: three[2] } }, o)), [], "an object of moments");
+  assert.equal(unwrapDirection({ direction: { moments: [{ n: 1, seen: "false" }] }, radio: "Unit TEST." })!.radio, "Unit TEST.", "a radio beside it is kept");
+  assert.equal(((unwrapDirection({ moments: [{ n: 1, seen: "false" }] })!.moments as Array<{ seen: unknown }>)[0]).seen, false, '"false" is false');
+  assert.deepEqual(directionFaults({ moments: JSON.stringify(three) }, o), [], "nothing to say when nothing is refused");
+  assert.equal(unwrapDirection(null), null);
+  // the house camera's answer, the same
+  const ho = outlineOf("house", { moments: [{ ...ANSWER.moments[0], room: "bedroom", seconds: 15 }, { ...ANSWER.moments[1], room: "bedroom", seconds: 15 }] });
+  const hm = { seen: true, set: "", door: "the half-open door on the right", stands: "stands at the foot of the bed, facing the sleeper", waits: "", acts: "turns her head up toward the camera", sound: "a quiet bedroom" };
+  assert.deepEqual(undirected(parseFootageDirection({ who: "she", thing: "a tall TEST woman in a grey raincoat", moments: JSON.stringify([{ n: 1, ...hm }, { n: 2, ...hm }]) }, ho)), []);
+
+  const srv = read("app", "lib", "footage-film.server.ts");
+  // a short direction is asked for ONCE more, whole, before the one take — and the reason carries what was missing
+  assert.ok(srv.includes(`    direction = await directFootage(outline, faults);
+    // A FALLBACK IS THE LAST RESORT (2026-12-12)`));
+  assert.ok(srv.includes("      direction = withDirected(direction, await directFootage(outline, faults));"));
+  assert.ok(srv.includes('return oneTake(`the direction came back with fewer than two moments${faults.length ? ` — ${[...new Set(faults)].join("; ")}` : ""}`, outline);'));
+  assert.ok(srv.includes("faults?.push(why);") && srv.includes("faults?.push(`the writer did not answer ${what}"));
+  // the reason on the piece — whichever way the one take is made
+  assert.ok(srv.includes("const keep = (id: string) => keepNightOn(id, outline, why);"));
+  assert.ok(srv.includes('const single = why ? { oneTakeWhy: why.slice(0, 600) } : {};'));
+  assert.ok(srv.includes("if (meta && !took && why) await db.asset.update({ where: { id }, data: { metaJson: JSON.stringify({ ...meta, ...single }) } });"));
+  assert.ok(srv.includes("metaJson: JSON.stringify({ ...meta, ...single, ...(night ?"));
+  // …and the Archive sends it to an admin alone, and shows it small on the piece
+  const arc = read("app", "routes", "web.archive.tsx");
+  assert.ok(arc.includes('opsOneTake: operator ? (() => { try { const w = JSON.parse(a.metaJson || "{}").oneTakeWhy;'));
+  assert.ok(arc.includes('{viewer.opsOneTake && <p className="wa-ops">{t("Made as one take:")} {viewer.opsOneTake}</p>}'));
+  const dict = read("app", "lib", "ui-i18n-dict.ts");
+  assert.equal(dict.split(`  ${JSON.stringify("Made as one take:")}:`).length - 1, 5);
+});
+
+test("ONE EVENT, NO JUMPS BACK (2026-12-12): a house moment in the same room as the one before, the thing in both, goes on from that clip's last frame — behind FOOTAGE_CARRY", () => {
+  const o = outlineOf("house", { moments: [{ ...ANSWER.moments[0], room: "bedroom", seconds: 15 }, { ...ANSWER.moments[1], room: "bedroom", seconds: 15 }] });
+  const hm = { seen: true, set: "A man asleep in the bed on his back", door: "the half-open door on the right", stands: "stands at the foot of the bed, facing the sleeper, her head bowed", waits: "", acts: "turns her head up toward the camera", sound: "a quiet bedroom" };
+  const d = parseFootageDirection({ who: "she", thing: "a tall TEST woman in a grey raincoat", moments: [{ n: 1, ...hm }, { n: 2, ...hm }] }, o);
+  const m = d[1];
+  assert.ok(m && m.cam === "house" && m.seen);
+  // the direction: the ordinary night and the walk-in become ONE beat — it is already there; the rest is as it was
+  const c = carriedHouseScare(m.scare);
+  assert.equal(c.beats.length, m.scare.beats.length - 1);
+  assert.deepEqual(c.beats.slice(1), m.scare.beats.slice(2));
+  assert.ok(c.beats[0].startsWith("FROM THE VERY FIRST FRAME the tall TEST woman in a grey raincoat — the one in {ref} — is ALREADY HERE") && c.beats[0].includes("never in through the door again"));
+  const p = houseScarePrompt(c, "<<<image_1>>>");
+  assert.ok(!p.includes("FIRST TWO SECONDS") && !p.includes("comes in through") && p.includes("the one in <<<image_1>>>"));
+  assert.ok(p.length <= 2400);
+  // a scare of another shape is left alone (nothing comes in: nothing to go on from)
+  const odd = { beats: ["one", "two", "three"], thing: m.scare.thing };
+  assert.equal(carriedHouseScare(odd), odd);
+  // its pictures: the first frame FROM the last frame, a few seconds later; the end from that — ONE of it, never further
+  assert.ok(carriedSetPrompt({ room: "bedroom" }).includes("EXACTLY the reference image — the same frame, a few seconds later") && carriedSetPrompt({ room: "bedroom" }).includes("it has NOT moved back"));
+  assert.ok(carriedSetPrompt({ room: "bedroom" }, { ir: false }).includes("dim lamp light"));
+  const sp = carriedScenePrompt(m.scare);
+  assert.ok(sp.includes("There is only ONE of it in the picture") && sp.includes("never a second one, and never further away than it was") && !sp.includes("{thing}"));
+
+  const ht = read("app", "lib", "house-take.server.ts");
+  assert.ok(ht.includes('if (!set && o.carry && o.thingPic) {') && ht.includes('set = await drawDressed(carriedSetPrompt({ room: scare.room }, { ir }), [o.carry], "the moment it goes on from");'));
+  assert.ok(ht.includes('await ckpt({ ckSet: set, ckCarried: "1" });') && ht.includes('let carried = !!set && resume.ckCarried === "1";'), "a resumed moment knows it went on");
+  assert.ok(ht.includes("carried && known ? carriedScenePrompt(scare, { ir }) : houseScenePrompt("));
+  assert.ok(ht.includes("const scare = pictures.carried ? carriedHouseScare(pictures.scare) : pictures.scare;"));
+  const srv = read("app", "lib", "footage-film.server.ts");
+  assert.ok(srv.includes('if (process.env.FOOTAGE_CARRY === "off" || i < 1 || !d.seen) return "";'), "one switch turns it off");
+  assert.ok(srv.includes('if (!before || before.cam !== "house" || !before.seen || !made || made.room !== d.scare.room) return "";'), "the same room, the thing in both, the clip before made");
+  assert.ok(srv.includes('"-sseof", "-0.3", "-i", path.join(dir, made.raw)'), "the RAW clip's last frame — no clock burnt in");
+  assert.ok(srv.includes("await save(i, { ckFrom: frame });") && srv.includes("const carry = text(records[i].ckFrom) || (await carryFrom(i, d));"), "kept for a resume, taken once");
+  assert.ok(srv.includes("ckCarried: text(records[i].ckCarried),"));
 });
