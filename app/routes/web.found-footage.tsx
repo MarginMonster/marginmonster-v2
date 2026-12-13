@@ -47,6 +47,8 @@ import { enqueueJob } from "../lib/job-queue.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
 import { useT } from "../lib/ui-lang";
 import { Ico } from "../lib/icons";
+import { FS_CSS, FootageStage, stageLookOf } from "../components/film/FootageStage";
+import type { Spin } from "../lib/presenter-kits";
 import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, camDateOf, camTimeOf, cameraLookOf, chosenClocks, handToneOf, printsDate, type CameraLook, type HandTone, type HouseClock } from "../lib/camera-dress";
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, houseScare } from "../lib/house-cam";
 import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace } from "../lib/horror-pov";
@@ -90,7 +92,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
   // WHO'S IN IT (2026-12-12): the roster the thing can be cast from — figures and legends, actors, the shop's own
   // (footage-cast.server.ts: the preview gate kept; never a cartoon or a child; read only)
-  let castRoster: Array<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" }> = [];
+  let castRoster: Array<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours"; spin?: Spin | null }> = [];
   try { castRoster = await (await import("../lib/footage-cast.server")).footageCastRoster(shop.id, isAdminEmail(account.email)); }
   catch (e) { console.error(`[found-footage] the cast could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   return json({
@@ -106,6 +108,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
  *  "outline" — write the moments of a film (free); "rewrite" — another take on one moment of it (free); "film" —
  *  roll the moments the member approved. */
 const INTENTS = ["take", "outline", "rewrite", "film"];
+
+/** THROUGH THE VIEWFINDER (2026-12-12 — the owner: "Make Tiny interactive landers with the 3D cast selection for the
+ *  more cards … simple and lively. With the rotating cast selection. Like the main lander to keep the same flow"): the
+ *  More-horror cameras (iPhone, Camcorder, House camera, Doorbell, Creepy VHS, Horror POV) open on the camera's own live
+ *  screen with WHO'S IN IT standing in it (components/film/FootageStage.tsx), then the idea box with a few ready scenes,
+ *  then the camera's REC button; everything else folds into one Settings row. false: the page exactly as it was. */
+export const FF_LANDER = true;
+
+/** THE DOORBELL'S OWN READY SCENES (no porch card exists): a tap puts the words in the box, as a card does. */
+export const DOOR_IDEAS: ReadonlyArray<{ key: string; name: string; text: string }> = [
+  { key: "delivery", name: "Late delivery", text: "A delivery driver leaves a box on the porch at 3 a.m. and walks away. After he has gone, something is still standing on the porch, facing the door." },
+  { key: "knock", name: "Knock, nobody there", text: "Someone knocks on the front door at 2 a.m. The porch is empty. The knocking comes again — and this time someone is standing very close to the camera." },
+  { key: "back", name: "She's back", text: "The same woman as last night is standing on the porch again, perfectly still, facing the door. Last night she stood at the bottom of the steps." },
+];
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const lang = readUiLang(request);
@@ -435,6 +451,11 @@ export default function FoundFootage() {
   // WHO'S IN IT (2026-12-12): "" = nobody picked — the writer invents the thing, exactly as before
   const [castId, setCastId] = useState("");
   const [castOpen, setCastOpen] = useState(false);
+  // THE LANDER'S SETTINGS ROW: folded unless opened (the defaults are good — most people never open it)
+  const [setsOpen, setSetsOpen] = useState(false);
+  // reduced motion: the stage stands still
+  const [calmMo, setCalmMo] = useState(false);
+  useEffect(() => { setCalmMo(!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches); }, []);
   // (the room a take of their own words is in — a house card tapped starts it in that card's room)
   const [room, setRoom] = useState<string>(() => houseScare(pick.scare)?.room || d.kept.find((k) => k !== PORCH.key) || "living");
   // THE DOORBELL: the house camera, on the porch (a link: ?camera=doorbell)
@@ -470,6 +491,9 @@ export default function FoundFootage() {
   //  the doorbell's are all the porch)
   const roomPick = written && !film && !doorOn;
   const camName = doorOn ? DOORBELL.name : camLook(pick.camera).name;
+  // THROUGH THE VIEWFINDER: this camera's stage — none on a next night (its strip is its start) or a camera without one
+  const stageLook = FF_LANDER && !next ? stageLookOf(pick.camera, doorOn) : null;
+  const lander = !!stageLook;
   const aspect = shapeFor(pick.camera, wide);
   const camOfRoom = (key: string) => { const i = d.kept.indexOf(key); return `CAM ${(i >= 0 ? i : d.kept.length) + 1}`; };
 
@@ -768,11 +792,40 @@ export default function FoundFootage() {
   const writeErr = (writer.data as { error?: string } | undefined)?.error;
 
   return (
-    <div className={`ff-wrap${theme === "dark" ? " ff-dark" : ""}`} data-theme={theme}>
+    <div className={`ff-wrap${theme === "dark" ? " ff-dark" : ""}${lander ? " is-lander" : ""}${lander && pov ? " is-pov" : ""}`} data-theme={theme}>
       <style dangerouslySetInnerHTML={{ __html: FF_STYLE }} />
+      {lander && <style dangerouslySetInnerHTML={{ __html: FS_CSS + FF_LANDER_CSS }} />}
       {theme === "dark" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FF_DARK }} />}
 
-      <header className="ff-hero">
+      {lander && stageLook ? (
+        <>
+          {/* 1 · WHO — the camera's own screen, with who is in it standing there */}
+          <FootageStage look={stageLook} face={d.castRoster.find((f) => f.id === castId) || null} roster={d.castRoster} open={castOpen}
+            onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName}
+            back={{ href: "/web/film", label: t("Movie Maker") }} calm={calmMo} t={t}
+            below={pov ? (
+              <div className="fs-below ff-sets ff-pov">
+                <div role="radiogroup" aria-label={t("Where")}>
+                  <div className="ff-chips ff-chips-row">
+                    {POV_PLACES.map((p) => (
+                      <button type="button" role="radio" aria-checked={povAt === p.key} key={p.key} className={`ff-chip${povAt === p.key ? " on" : ""}`} onClick={() => setPovAt(p.key)}>{t(p.name)}</button>
+                    ))}
+                  </div>
+                </div>
+                <label className="ff-meter">
+                  <span className="ff-sets-cap">{t("How scary")} · <b className="ff-meter-name">{t(POV_SCARY_NAMES[scary - 1])}</b></span>
+                  <span className="ff-meter-row">
+                    <input type="range" min={POV_SCARY_MIN} max={POV_SCARY_MAX} step={1} value={scary} onChange={(e) => setScary(Number(e.target.value))} style={{ "--v": `${((scary - 1) / (POV_SCARY_MAX - 1)) * 100}%` } as CSSProperties} aria-valuetext={t(POV_SCARY_NAMES[scary - 1])} />
+                    <b className="ff-meter-val" data-v={scary}>{scary}</b>
+                  </span>
+                </label>
+              </div>
+            ) : undefined} />
+          {/* the picker: the same sheet, opened by the figure */}
+          <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} sheetOnly t={t} />
+        </>
+      ) : null}
+      {!lander && <header className="ff-hero">
         <video ref={heroVid} className="ff-hero-vid" src="/landing/ff-cam-house.mp4" poster="/landing/ff-cam-house.jpg" muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1} />
         <span className="ff-hero-scrim" aria-hidden="true" />
         <Link to="/web/film" className="ff-back"><span aria-hidden="true">‹</span> {t("Movie Maker")}</Link>
@@ -782,7 +835,7 @@ export default function FoundFootage() {
           <b>{t("Caught on camera.")}</b>
           <span>{t("Write what happens, pick what it was shot on — we film it.")}</span>
         </div>
-      </header>
+      </header>}
 
       {/* THE NEXT NIGHT (S10c, 2026-11-25 — the owner: "need the ability to pick up where left off to continue"): one
           calm strip — which night of what, a frame of the place it goes on in, and where it picks up: the last card as
@@ -811,7 +864,9 @@ export default function FoundFootage() {
           the body cam — a scare, or a police drama — the house) and its own words arrive in the box to change. Left as
           they are: the ready-made take. Changed: the member's own, written from that card */}
       <section className="ff-card ff-what" aria-labelledby="ff-what" ref={what}>
-        <h2 className="ff-lbl" id="ff-what"><span className="ff-n">1</span> <label htmlFor="ff-own-in">{t("What was caught on camera?")}</label></h2>
+        {lander
+          ? <h2 className="ff-lbl" id="ff-what"><span className="ff-n">2</span> <label htmlFor="ff-own-in">{t("What happens?")}</label></h2>
+          : <h2 className="ff-lbl" id="ff-what"><span className="ff-n">1</span> <label htmlFor="ff-own-in">{t("What was caught on camera?")}</label></h2>}
         <textarea id="ff-own-in" ref={boxIn} className={`ff-own-in${edited ? " is-yours" : ""}`} rows={3} maxLength={400} value={own} onChange={(e) => write(e.target.value)}
           placeholder={next
             // (a next night's box asks what happens on THIS night — and may be left as it is: S10c)
@@ -834,9 +889,22 @@ export default function FoundFootage() {
         </div>
         {/* WHO'S IN IT (2026-12-12, the owner: "Can you cast who is in the vhs tapes and ring door bells"): ONE optional pick,
             for every camera — nobody picked, the writer invents who it is, as it always has */}
-        <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} t={t} />
+        {!lander && <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} t={t} />}
+        {/* ON A STAGE: two or three ready scenes for THIS camera, one tap each (the doorbell's own; the others' cards) */}
+        {lander && (
+          <div className="ff-chips ff-ready" role="group" aria-label={t("Ready-made scenes")}>
+            {doorOn
+              ? DOOR_IDEAS.map((x) => {
+                  const on = own === t(x.text);
+                  return <button type="button" key={x.key} aria-pressed={on} className={`ff-chip${on ? " on" : ""}`} onClick={() => { if (written && own.trim().length >= 8 && !DOOR_IDEAS.some((y) => t(y.text) === own)) setKept({ words: own, pick }); setPick((p) => ({ ...p, scare: OWN_SCARE })); setOwn(t(x.text)); }}>{t(x.name)}</button>;
+                })
+              : FOOTAGE_SHELVES.flatMap((sh) => shelfScares(sh.family)).filter((s) => fits(s.key, pick.camera)).slice(0, 3).map((s) => (
+                  <button type="button" key={s.key} aria-pressed={pick.scare === s.key} className={`ff-chip${pick.scare === s.key ? " on" : ""}`} onClick={() => chooseScare(s.key)}>{t(s.name)}</button>
+                ))}
+          </div>
+        )}
         {/* (the starter cards: not on a next night — its idea is the footage so far, and a card would bring a camera of its own) */}
-        {!next && <div role="radiogroup" aria-labelledby="ff-what">
+        {!next && !lander && <div role="radiogroup" aria-labelledby="ff-what">
           {FOOTAGE_SHELVES.map((sh) => (
             <div className={`ff-shelf is-${sh.family}`} key={sh.family}>
               <div className="ff-shelf-h"><b>{t(sh.name)}</b><span>{t(sh.line)}</span></div>
@@ -863,7 +931,14 @@ export default function FoundFootage() {
       </section>
 
       {/* THE STEP CARDS — the Movie Maker's: each says what it is set to, a tap opens it under its row */}
-      <div className="ff-steps">
+      {lander && (
+        <button type="button" className={`ff-sets-row${setsOpen ? " on" : ""}`} aria-expanded={setsOpen} aria-controls="ff-steps" onClick={() => setSetsOpen((o) => !o)}>
+          <Ico n="sliders" size={17} />
+          <span className="ff-sets-row-t"><b>{t("Settings")}</b><small>{[film ? t("{n} moments", { n: count }) : t("One take"), aspect, prints ? stampSum : "", house && !doorOn ? (ir ? t("Night vision") : t("Lamp lit")) : "", held ? t("In your hand") : ""].filter(Boolean).join(" · ")}</small></span>
+          <i aria-hidden="true">{setsOpen ? "▴" : "▾"}</i>
+        </button>
+      )}
+      <div className={`ff-steps${lander && !setsOpen ? " is-folded" : ""}`} id="ff-steps">
         {/* 2 · THE CAMERA — its card plays the camera picked. (A NEXT NIGHT is on the series' own camera: the card says so
             and does not open — "the same camera", S10c; the server films it on that camera whatever is posted) */}
         <button type="button" style={{ order: 1 }} className={`ff-step ff-step-cam${open === "camera" ? " on" : ""}${next ? " is-held" : ""}`} aria-expanded={open === "camera"} aria-controls="ff-p-cam" aria-disabled={next ? true : undefined} onClick={() => { if (!next) tap("camera"); }}>
@@ -913,7 +988,7 @@ export default function FoundFootage() {
         </button>
         {/* 4 · THE SETTINGS — only what this camera has */}
         {settings && (
-          <button type="button" style={{ order: 4 }} className={`ff-step${open === "set" ? " on" : ""}`} aria-expanded={open === "set"} aria-controls="ff-p-set" onClick={() => tap("set")}>
+          <button type="button" style={{ order: 4 }} className={`ff-step ff-step-set${open === "set" ? " on" : ""}`} aria-expanded={open === "set"} aria-controls="ff-p-set" onClick={() => tap("set")}>
             <span className="ff-step-n" aria-hidden="true">4</span>
             <span className="ff-step-top">
               <span className="ff-step-face ff-step-ico" aria-hidden="true"><Ico n={pov ? "eye" : house ? "moon" : "expand"} size={19} /></span>
@@ -1121,6 +1196,7 @@ export default function FoundFootage() {
 
       {/* THE BUTTON — one take: today's, exactly. A film: write it (free), then roll the reel as it stands */}
       <section className="ff-card ff-go-card">
+        {lander && <span className="ff-go-kick"><i>{t("Step 3")}</i> · {t("Go")}</span>}
         {!film ? (
           <fetcher.Form method="post" onSubmit={() => setSentSig(sig)}>
             <input type="hidden" name="intent" value="take" />
@@ -1214,17 +1290,20 @@ export default function FoundFootage() {
 /** WHO'S IN IT — one row in card 1: who it is (or "The writer picks"); a tap opens the sheet under it — the writer
  *  first, then the figures and legends, the actors, the shop's own (footage-cast.server.ts → footageCastRoster). The
  *  Horror hub's cast tray, in this page's hand (FilmRooms.tsx → RoomCastTray): a strip of faces, the one picked ringed. */
-function CastPick({ roster, value, open, onOpen, onPick, t }: { roster: ReadonlyArray<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" }>; value: string; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void; t: (s: string, v?: Record<string, string | number>) => string }) {
+function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, t }: { roster: ReadonlyArray<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" }>; value: string; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void; /** the lander: no row — the stage's figure opens the sheet */ sheetOnly?: boolean; t: (s: string, v?: Record<string, string | number>) => string }) {
   if (!roster.length) return null;
+  if (sheetOnly && !open) return null;
   const picked = roster.find((f) => f.id === value) || null;
   const shelves = ([["figures", "Figures & legends"], ["actors", "Actors"], ["yours", "Your characters"]] as const).map(([g, name]) => ({ g, name, faces: roster.filter((f) => f.group === g) })).filter((x) => x.faces.length);
   return (
-    <div className={`ff-who${open ? " is-open" : ""}`}>
-      <button type="button" className="ff-who-row" aria-expanded={open} aria-controls="ff-who-sheet" onClick={() => onOpen(!open)}>
+    <div className={`ff-who${open ? " is-open" : ""}${sheetOnly ? " is-sheet" : ""}`}>
+      {sheetOnly ? (
+        <div className="ff-who-head"><b>{t("Who's in it")}</b><button type="button" className="ff-who-done" onClick={() => onOpen(false)}>{t("Done")}</button></div>
+      ) : <button type="button" className="ff-who-row" aria-expanded={open} aria-controls="ff-who-sheet" onClick={() => onOpen(!open)}>
         <span className="ff-who-pic" aria-hidden="true">{picked ? <img src={picked.img} alt="" /> : <i>✦</i>}</span>
         <span className="ff-who-ttl"><span className="ff-sets-cap">{t("Who's in it")}</span><b>{picked ? picked.name : t("The writer picks")}</b></span>
         <span className="ff-who-go" aria-hidden="true">{open ? "▴" : "▾"}</span>
-      </button>
+      </button>}
       {open && (
         <div className="ff-who-sheet" id="ff-who-sheet" role="radiogroup" aria-label={t("Who's in it")}>
           <div className="ff-who-faces">
@@ -1251,6 +1330,46 @@ function CastPick({ roster, value, open, onOpen, onPick, t }: { roster: Readonly
     </div>
   );
 }
+
+/** THE LANDER'S LOOK (FF_LANDER): one column — stage, idea, reel, the REC button, Settings, the folded cards. The
+ *  button is the camera's own record button; nothing shimmers. */
+const FF_LANDER_CSS = `
+.ff-wrap.is-lander{display:flex;flex-direction:column}
+.is-lander>.fs,.is-lander>.ff-who{order:0}.is-lander>.ff-night{order:1}.is-lander>.ff-what{order:2}.is-lander>.ff-reel{order:3}.is-lander>.ff-go-card{order:4}.is-lander>.ff-sets-row{order:5}.is-lander>.ff-steps{order:6}
+.ff-steps.is-folded{display:none}
+.is-lander>.ff-who{margin:-4px 0 12px}
+.ff-who.is-sheet .ff-who-sheet{margin-top:0}
+.ff-who-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px 6px}
+.ff-who-head b{font:700 14px/1.2 Poppins,sans-serif}
+.ff-who-done{min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--green,#0C7A46);color:#fff;font:700 13px Poppins,sans-serif;cursor:pointer}
+.is-lander .ff-what{padding:12px 12px 12px}
+.is-lander .ff-what .ff-lbl{margin-bottom:6px}
+.ff-ready{margin-top:8px}
+.ff-ready .ff-chip{min-height:40px;padding:0 13px;font-size:12.5px}
+.ff-chips-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ff-chips-row::-webkit-scrollbar{display:none}
+.ff-chips-row .ff-chip{flex:none}
+.fs-below .ff-meter{margin-top:8px}
+.is-lander .ff-go-card{background:none;border:0;box-shadow:none;padding:2px 0 4px;text-align:center}
+.ff-go-kick{display:block;margin:0 0 6px;font:600 11px/1.2 Poppins,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2,#4A554E)}
+.ff-go-kick i{font-style:normal;color:var(--green,#0C7A46)}
+.is-lander .ff-go{display:flex;flex-direction:column;gap:8px;width:auto;min-width:200px;min-height:0;margin:0 auto;padding:4px 10px;background:none;border-radius:16px;color:var(--ink,#14201A);box-shadow:none;font:700 14.5px/1.25 Poppins,sans-serif}
+.is-lander .ff-go::before{content:"";flex:none;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#FF3B30 0 26px,#fff 27px 31px,#1B1F1D 32px);box-shadow:0 10px 22px -8px rgba(229,72,58,.65)}
+.is-lander .ff-go::after{display:none}
+.is-lander .ff-go .ff-go-dot,.is-lander .ff-go svg{display:none}
+.is-lander .ff-go:disabled{filter:saturate(.75);opacity:.8}
+.is-lander .ff-go.is-rolling:disabled{background:none;color:var(--ink,#14201A);box-shadow:none;opacity:1}
+.is-lander .ff-go.is-rolling::before{background:radial-gradient(circle,#FF3B30 0 13px,#1B1F1D 14px 26px,#fff 27px 31px,#1B1F1D 32px)}
+.is-lander .ff-go:focus-visible{outline:3px solid var(--green,#0C7A46);outline-offset:2px}
+.is-lander .ff-go-card .ff-eta{justify-content:center}
+.ff-sets-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--line,#E4DFCF);border-radius:14px;background:var(--card,#fff);color:var(--ink,#14201A);font:inherit;text-align:left;cursor:pointer}
+.ff-sets-row.on{border-color:var(--green,#0C7A46)}
+.ff-sets-row-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ff-sets-row-t b{font:700 14px/1.2 Poppins,sans-serif}
+.ff-sets-row-t small{font-size:12px;color:var(--ink2,#4A554E);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ff-sets-row i{font-style:normal;font-size:12px;color:var(--ink2,#4A554E)}
+.is-lander.is-pov .ff-step-set,.is-lander.is-pov #ff-p-set{display:none}
+`;
 
 const FF_STYLE = `
 .ff-wrap{max-width:760px;margin:0 auto;--ff-rec:#E5483A;--ff-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-family:Inter,-apple-system,sans-serif;color:var(--ink,#14201A);}

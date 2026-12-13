@@ -502,7 +502,9 @@ test("the builder on a next night: the series' camera held, a calm banner, the b
   assert.ok(ui.includes('? t("What happens on night {n}? (or leave it — it picks up where it stopped)", { n: next.night })'));
   assert.ok(ui.includes(': next && !own.trim() ? <><Ico n="check" size={13} /> {t("Empty is fine — the writer picks up where the last night stopped.")}</>'));
   assert.ok(ui.includes("const ownReady = !!next || !written || !!povWalk || own.trim().length >= 8;"));
-  assert.ok(ui.includes('{!next && <div role="radiogroup" aria-labelledby="ff-what">'), "no starter cards: a card brings a camera of its own");
+  assert.ok(ui.includes('{!next && !lander && <div role="radiogroup" aria-labelledby="ff-what">'), "no starter cards: a card brings a camera of its own");
+  // (nor a stage's ready scenes: a next night has no stage — its strip is its start)
+  assert.ok(ui.includes("const stageLook = FF_LANDER && !next ? stageLookOf(pick.camera, doorOn) : null;"));
   // THE CAMERA: held — the card says so and does not open
   assert.ok(ui.includes('aria-disabled={next ? true : undefined} onClick={() => { if (!next) tap("camera"); }}'));
   assert.ok(ui.includes('{next ? t("The same camera, every night") : t(doorOn ? DOORBELL.line : camLook(pick.camera).line)}'));

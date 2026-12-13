@@ -45,7 +45,7 @@ test("ONE SCREEN: what was caught — one box first, the cards its starters — 
   assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), "in order");
   // ALWAYS THERE (the owner: "These found footage options leave zero room for creativity, it's just what happens"):
   // the box sits right under its heading, which is its label — never behind a button
-  assert.ok(ui.includes('<h2 className="ff-lbl" id="ff-what"><span className="ff-n">1</span> <label htmlFor="ff-own-in">{t("What was caught on camera?")}</label></h2>\n        <textarea id="ff-own-in"'));
+  assert.ok(ui.includes('<h2 className="ff-lbl" id="ff-what"><span className="ff-n">1</span> <label htmlFor="ff-own-in">{t("What was caught on camera?")}</label></h2>}\n        <textarea id="ff-own-in"'));
   // (…and "not limited" — the owner, 2026-11-25: the box says a film is whatever a camera could catch, not only a scare)
   // (…on a next night it asks what happens on THAT night, and may be left as it is — S10c, tests/footage-next-night.test.ts)
   assert.ok(ui.includes(': t("Anything a camera could catch — a haunting, the dog raiding the fridge, a meteor over the road. Or tap a card below.")} />'));

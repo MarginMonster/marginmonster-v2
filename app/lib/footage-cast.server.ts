@@ -7,12 +7,13 @@
  * (footage-cast.ts → castable). Read only. */
 
 import { LIVE_AVATARS, avatarImg, stockCharactersFor } from "./avatars";
+import { stockSpin, type Spin } from "./presenter-kits";
 import { lookWithMotion } from "./character-motion";
 import { customCastFor } from "./custom-avatars.server";
 import { CAST_LOOK_MAX, castable, cleanFootageCast, type FootageCast } from "./footage-cast";
 
 /** One face of the sheet: who, their portrait, a word of what they are, and which shelf they are on. */
-export type FootageCastFace = { id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" };
+export type FootageCastFace = { id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours"; /** a stock face's turnaround frames — the lander's figure turns on them (none: it sways) */ spin?: Spin | null };
 
 type Found = FootageCastFace & { look: string; moves?: string };
 
@@ -32,7 +33,7 @@ async function rosterOf(shopId: string, admin: boolean): Promise<Found[]> {
 
 /** The sheet the page shows: figures and legends, actors, the shop's own — in that order. */
 export async function footageCastRoster(shopId: string, admin: boolean): Promise<FootageCastFace[]> {
-  return (await rosterOf(shopId, admin)).map(({ id, name, img, vibe, group }) => ({ id, name, img, vibe, group }));
+  return (await rosterOf(shopId, admin)).map(({ id, name, img, vibe, group }) => ({ id, name, img, vibe, group, spin: group === "yours" ? null : stockSpin(id) }));
 }
 
 /** THE ID THE PAGE SENT, read back against this shop's own roster — the cast the job carries, or null (nobody picked,

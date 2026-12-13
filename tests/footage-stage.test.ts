@@ -1,0 +1,98 @@
+/* THROUGH THE VIEWFINDER (2026-12-12): the More-horror cameras open on the camera's own live screen with WHO'S IN IT
+ * standing in it (app/components/film/FootageStage.tsx), the idea box with a few ready scenes under it, and the
+ * camera's REC button; everything else folds into one Settings row.
+ *
+ * The owner: "Make Tiny interactive landers with the 3D cast selection for the more cards. Monster should be
+ * selectable." — "The tiny landers need to be simple and lively. With the rotating cast selection. Like the main
+ * lander to keep the same flow - concept."
+ *
+ * Held here: one switch reverts it; each More-horror camera has a stage and a backdrop on disk; the stage turns with
+ * the hall's own Turntable; each thing once (no "Who's in it" row where the stage is); the form still carries
+ * everything it carried; nothing moves under reduced motion; every new word is in five languages. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { POV_BACKDROP, STAGE_BACKDROP, STAGE_LOOKS, stageBackdrop, stageLookOf } from "../app/lib/footage-stage.ts";
+import { POV_PLACES } from "../app/lib/horror-pov.ts";
+import { UI_DICT } from "../app/lib/ui-i18n-dict.ts";
+
+const page = readFileSync(new URL("../app/routes/web.found-footage.tsx", import.meta.url), "utf8");
+const stage = readFileSync(new URL("../app/components/film/FootageStage.tsx", import.meta.url), "utf8");
+const FS_CSS = stage.slice(stage.indexOf("export const FS_CSS"));
+const server = readFileSync(new URL("../app/lib/footage-cast.server.ts", import.meta.url), "utf8");
+
+test("one switch: FF_LANDER = true turns it on; false is the page as it was", () => {
+  assert.match(page, /export const FF_LANDER = true;/);
+  assert.match(page, /const stageLook = FF_LANDER && !next \? stageLookOf\(pick\.camera, doorOn\) : null;/);
+  // the old page is still all there behind it
+  assert.match(page, /\{!lander && <header className="ff-hero">/);
+  assert.match(page, /\{!next && !lander && <div role="radiogroup" aria-labelledby="ff-what">/);
+});
+
+test("the six More-horror cameras have a stage — the body cam and the bare camera do not", () => {
+  assert.deepEqual([...STAGE_LOOKS], ["phone", "camcorder", "house", "doorbell", "vhs", "pov"]);
+  assert.equal(stageLookOf("house", true), "doorbell");
+  assert.equal(stageLookOf("house", false), "house");
+  for (const c of ["phone", "camcorder", "vhs", "pov"]) assert.equal(stageLookOf(c, false), c);
+  for (const c of ["bodycam", "plain", ""]) assert.equal(stageLookOf(c, false), null);
+});
+
+test("every backdrop is on disk; the POV changes its backdrop with its place", () => {
+  const all = [...Object.values(STAGE_BACKDROP), ...Object.values(POV_BACKDROP)];
+  for (const src of all) assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), src);
+  for (const p of POV_PLACES) assert.equal(stageBackdrop("pov", p.key), POV_BACKDROP[p.key], p.key);
+  assert.equal(stageBackdrop("pov", "nowhere"), POV_BACKDROP.house);
+});
+
+test("the figure turns as the hall's cast turns; no frames → it sways; nobody → the Add cast figure", () => {
+  assert.match(stage, /import \{ Turntable \} from "\.\/HorrorHallV2";/);
+  assert.match(stage, /face\?\.spin \? <Turntable key=\{face\.id\} spin=\{face\.spin\}[^>]*front=\{hot\} look="stage" \/>/);
+  assert.match(stage, /className="fs-bust"/);
+  assert.match(FS_CSS, /\.fs-bust\{[^}]*animation:fs-sway/);
+  assert.match(stage, /t\("The writer picks"\)/);
+  assert.match(stage, /aria-controls="ff-who-sheet"/);
+  // the roster carries each stock face's turnaround frames
+  assert.match(server, /spin: group === "yours" \? null : stockSpin\(id\)/);
+});
+
+test("lively, once, and still under reduced motion", () => {
+  assert.match(stage, /Motion detected/);
+  assert.match(stage, /\{ping \? "CAM 2" : "CAM 1"\}/);
+  assert.match(stage, /fs-track\$\{ping \? " is-jump" : ""\}/);
+  assert.match(stage, /fs-dot\$\{rolling \? " is-solid" : ""\}/);
+  for (const k of ["fs-flash", "fs-flip", "fs-jump", "fs-flick"]) assert.match(FS_CSS, new RegExp(`${k} [^;]*\\b1 both`), k);
+  assert.match(FS_CSS, /@media \(prefers-reduced-motion:reduce\)\{\.fs \*,\.fs \*::before,\.fs \*::after\{animation:none!important/);
+  assert.doesNotMatch(FS_CSS, /shimmer|sheen/);
+  assert.match(page, /\.is-lander \.ff-go::after\{display:none\}/);
+});
+
+test("each thing once: the stage opens the same sheet; no Who's-in-it row where the stage is", () => {
+  assert.match(page, /\{!lander && <CastPick roster=\{d\.castRoster\}/);
+  assert.match(page, /<CastPick roster=\{d\.castRoster\} value=\{castId\} open=\{castOpen\} onOpen=\{setCastOpen\} onPick=\{\(id\) => \{ setCastId\(id\); setCastOpen\(false\); \}\} sheetOnly t=\{t\} \/>/);
+  assert.match(page, /if \(sheetOnly && !open\) return null;/);
+  // POV: place + meter live under the stage; its settings card is hidden there
+  assert.match(page, /\.is-lander\.is-pov \.ff-step-set,\.is-lander\.is-pov #ff-p-set\{display:none\}/);
+  // the settings fold into one row
+  assert.match(page, /className=\{`ff-steps\$\{lander && !setsOpen \? " is-folded" : ""\}`\} id="ff-steps"/);
+});
+
+test("the form still carries the cast — the stage only changes castId, the same state the row changed", () => {
+  assert.match(page, /onPick=\{\(id\) => setCastId\(id\)\}/);
+  assert.match(page, /name="cast"/);
+});
+
+test("the doorbell's own ready scenes, and every new word in five languages", () => {
+  const words = ["Ready-made scenes", "Settings", "Step 1", "Step 3", "Go", "What happens?", "The writer picks", "Who's in it", "Tap to change",
+    "Late delivery", "Knock, nobody there", "She's back"];
+  const doors = [...page.matchAll(/\{ key: "\w+", name: "([^"]+)", text: "([^"]+)" \}/g)];
+  assert.equal(doors.length, 3);
+  for (const [, name, text] of doors) words.push(name, text);
+  for (const w of words) {
+    for (const l of ["es", "fr", "de", "zh", "ur"] as const) assert.ok(UI_DICT[l]?.[w], `${w} → ${l}`);
+  }
+});
+
+test("taps are at least 44px on the stage", () => {
+  assert.match(FS_CSS, /\.fs-arrow\{width:44px;height:44px/);
+  assert.match(FS_CSS, /\.fs-back\{[^}]*width:44px;height:44px/);
+});
