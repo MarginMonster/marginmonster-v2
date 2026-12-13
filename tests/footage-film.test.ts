@@ -54,7 +54,7 @@ test("a moment's beats are made THREE, and a sentence with somebody speaking is 
   // the writer is held to it by its schema too: three beats, one or two lines
   const schema = footageDirectionSchema("camcorder").schema as { properties: { moments: { items: { properties: Record<string, { minItems?: number; maxItems?: number }> } } } };
   assert.deepEqual([schema.properties.moments.items.properties.beats.minItems, schema.properties.moments.items.properties.beats.maxItems], [3, 3]);
-  assert.deepEqual([schema.properties.moments.items.properties.says.minItems, schema.properties.moments.items.properties.says.maxItems], [0, 2]);
+  assert.deepEqual([schema.properties.moments.items.properties.says.minItems, schema.properties.moments.items.properties.says.maxItems], [0, 1]);
   // the engine logs why
   assert.ok(fs.readFileSync(new URL("../app/lib/footage-film.server.ts", import.meta.url), "utf8").includes("for (const why of directionFaults(raw, outline, only)) { console.error(`[footage-film] refused — ${why}`); faults?.push(why); }"));
 });
@@ -400,8 +400,8 @@ test("THE DIRECTION'S BRIEF: every line becomes a take's parts — the build mus
     'NOBODY IN THE PICTURE EVER SPEAKS, and no spoken word is written anywhere but in "says": the video model moves the only mouth it can see to any word it is given.',
     'THE ONE FILMING is never seen: write what THE CAMERA does ("the camera backs away"), never what their body does.',
     // what they say: a mood for each line, from the closed list — and the fear is earned
-    `each with the mood it is said in, one of: ${TAKE_MOODS.join(", ")}.`,
-    'never a stock line ("what are you doing", "who is there", "hello?" on its own, "no no", "oh god")',
+    `with the mood it is said in, one of: ${TAKE_MOODS.join(", ")}.`,
+    '"says": NONE ([]) unless THE IDEA gives them words or says they speak',
     "The mood builds with the film: nobody is terrified in the first moment — they are annoyed, curious, half asleep; fear is for when it has been earned.",
     "Answer with JSON only, in English whatever language the outline is in:", '"moments": [one for each of moments 1 to 3, in order:',
   ]) assert.ok(b.includes(rule), rule);
@@ -487,8 +487,8 @@ test("EVERY MOMENT IS CHECKED BY ONE TAKE'S OWN RULES: seen is a scare, unseen i
   assert.deepEqual(spokeBeats, ["she stands at the far end, perfectly still.", HOLD_BEAT, "she walks toward the camera."]);
   const told = parseFootageDirection({ moments: [hand(1, { seen: false, beats: ["the coat sways on the rack.", "a man in the doorway tells the camera to leave.", "the coat is still."] }), hand(2), hand(3)] }, o);
   assert.ok(told[0] && !(told[0] as { take: { beats: string[] } }).take.beats.some((b) => /\btells?\b/.test(b)));
-  // nobody is given a line: a moment with nothing said is no moment (one take's rule)
-  assert.deepEqual(undirected(parseFootageDirection({ moments: [hand(1, { says: [] }), hand(2), hand(3)] }, o)), [0]);
+  // nobody is given a line: since 2026-12-13 a moment with nothing said IS a moment — the one filming is silent by default
+  assert.deepEqual(undirected(parseFootageDirection({ moments: [hand(1, { says: [] }), hand(2), hand(3)] }, o)), []);
   // no answer at all: every moment is still to be written
   for (const none of [null, "", "{", { moments: "x" }]) assert.deepEqual(undirected(parseFootageDirection(none, o)), [0, 1, 2]);
   // moments say which they are; an answer without numbers is read in order; one more than was asked for is not read

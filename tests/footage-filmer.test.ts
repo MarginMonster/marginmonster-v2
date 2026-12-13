@@ -57,21 +57,21 @@ test("the outline names who films and who notices; both kept, and told to every 
   assert.match(dir, /the one filming does not notice it either: no line is about it/);
   assert.match(footageDirectionBrief(back), /WHO NOTICES THE THING: the youngest girl/);
   // what the one filming says: sounds like the scene, says little, runs on, never about the thing unseen by them
-  assert.match(dir, /"says": NONE, one or two short lines/);
-  assert.match(dir, /a parent at a birthday is warm and ordinary \("okay, ready\? blow!"\)/);
-  assert.match(dir, /never a fresh start each moment/);
-  assert.match(src("../app/lib/footage-film.ts"), /says: \{ type: "array", minItems: 0, maxItems: 2,/);
+  assert.match(dir, /"says": NONE \(\[\]\) unless THE IDEA gives them words or says they speak/);
+  assert.match(dir, /warm and ordinary \("okay, ready\? blow!"\)/);
+  // (2026-12-13: no longer "one or two lines that run on" — ONE line at most, and only when the idea gives words)
+  assert.match(src("../app/lib/footage-film.ts"), /says: \{ type: "array", minItems: 0, maxItems: 1,/);
 });
 
 test("ONE voice for the one filming, the whole film through — steady, theirs (a woman's for a woman)", () => {
   assert.ok(FILM_VOICE_MAN.stability >= 0.5 && FILM_VOICE_MAN.style <= 0.4, "steady enough to stay one person");
-  assert.ok(TAKE_ACTED.stability < FILM_VOICE_MAN.stability, "a single scare keeps its big performance");
+  assert.ok(TAKE_ACTED.stability >= 0.5 && TAKE_ACTED.style <= 0.2, "a single scare is an ordinary person too (2026-12-13)");
   assert.equal(FILM_VOICE_WOMAN.stability, FILM_VOICE_MAN.stability);
   assert.ok(filmerIsWoman("mum, a woman in her thirties") && filmerIsWoman("the older sister") && !filmerIsWoman(DAD) && !filmerIsWoman(""));
   const srv = src("../app/lib/footage-film.server.ts");
   assert.match(srv, /voice: filmerIsWoman\(film\.filmer\) \? FILM_VOICE_WOMAN : FILM_VOICE_MAN,/);
   const ts = src("../app/lib/take.server.ts");
-  assert.match(ts, /const voiced = await voiceTake\(rawName, take, trimmed, opts\.voice\);/);
+  assert.match(ts, /const voiced = await voiceTake\(rawName, take, trimmed, opts\.voice, /);
   assert.match(ts, /const a = v \|\| TAKE_ACTED;/);
 });
 

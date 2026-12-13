@@ -293,8 +293,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     try { timing = JSON.parse(piece?.metaJson || "{}").timing ?? null; } catch { timing = null; }
     // (…and how its pictures moved — each clip's last frame looked at beside its picture — and a take's own record:
     //  where its roll cut, what was trimmed, which host rolled it; the long direction left out)
-    let motion: unknown = null, take: unknown = null, threat: unknown = null, sightings: unknown = null;
-    try { const m = JSON.parse(piece?.metaJson || "{}"); motion = m.motion ?? null; take = m.take ? { ...m.take, direction: undefined } : null; threat = m.threat ?? null; sightings = m.sightings ?? null; } catch { /* as nothing */ }
+    // (2026-12-13: …WITH its direction, and what the one filming said — each line's words, start, voice and manner, and
+    //  every line dropped and why — so a clip can be read without being heard; a film's moments' own are in `footage`)
+    let motion: unknown = null, take: unknown = null, threat: unknown = null, sightings: unknown = null, voice: unknown = null, moments: unknown = null;
+    try { const m = JSON.parse(piece?.metaJson || "{}"); motion = m.motion ?? null; take = m.take ?? null; threat = m.threat ?? null; sightings = m.sightings ?? null; voice = m.voice ?? (m.lines ? { lines: m.lines, dropped: null } : null); moments = Array.isArray(m.footage?.moments) ? m.footage.moments.map((x: Record<string, unknown>) => ({ line: x.line ?? null, figure: x.figure ?? null, direction: x.direction ?? null, voice: x.voice ?? null, left: x.left ?? null })) : null; } catch { /* as nothing */ }
     // (…and an acted horror film's THING — the one picture every shot of it is drawn from — and the shots that
     //  first showed it: acted-staging.ts → sightingOf, film-dialogue → meta.threat / meta.sightings)
     // (…and the SCRIPT the engine was handed — its cast lines and each scene's place, what is seen and what is said —
@@ -306,7 +308,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       if (tr && typeof tr === "object") script = { cast: Array.isArray(tr.cast) ? tr.cast.slice(0, 8) : [], scenes: Array.isArray(tr.scenes) ? tr.scenes.slice(0, 60).map((s: Record<string, unknown>) => ({ where: s?.where ?? null, visual: s?.visual ?? null, caption: s?.caption ?? null })) : [] };
     } catch { /* as nothing */ }
     // (typed as nothing, so the page's own data keeps its one shape)
-    return json({ timingOf: piece?.id || null, title: piece?.title || null, timing, motion, take, threat, sightings, script }) as never;
+    return json({ timingOf: piece?.id || null, title: piece?.title || null, timing, motion, take, voice, moments, threat, sightings, script }) as never;
   }
 
   // ONE unified archive (owner 11-01): the Creator/Marketing toggle was far too

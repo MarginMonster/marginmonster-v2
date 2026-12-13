@@ -49,6 +49,7 @@ import { db } from "../db.server";
 import { anthropicText, anthropicVision } from "./anthropic.server";
 import { camDate, cameraLookOf, chosenClocks, dressFilter, handToneOf, type CameraLook, type DressOptions } from "./camera-dress";
 import { camStamp } from "./footage-film";
+import { filmerLines, ideaGivesWords, type FilmerDropped } from "./filmer-words.ts";
 import { CAST_LIT_QUESTION, castLitFix, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
@@ -56,6 +57,7 @@ import { levelFilm } from "./film-loudness.server";
 import { persistRemote, repRun } from "./image-generation.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
+import { isGlimpse, TAKE_OPENS_SECONDS } from "./take";
 import { DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, repCreate, repPoll } from "./ugc-ad-pipeline.server";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
@@ -274,7 +276,7 @@ async function sayLine(text: string, voice: { id: string; emotion: string; speed
 async function actLine(text: string, acting: string, v?: FilmVoice): Promise<string> {
   try {
     const a = v || TAKE_ACTED;
-    const input = { prompt: `${acting} ${text}`, voice: a.voice, stability: a.stability, style: a.style, speed: a.speed, similarity_boost: 0.75, language_code: "en" };
+    const input = { prompt: `${acting ? `${acting} ` : ""}${text}`, voice: a.voice, stability: a.stability, style: a.style, speed: a.speed, similarity_boost: 0.75, language_code: "en" };
     const url = await repPoll(await repCreate("elevenlabs/v3", input), 3 * 60_000, "take-voice");
     const res = await fetch(String(url));
     if (!res.ok) throw new Error(`fetch ${res.status}`);
@@ -311,12 +313,18 @@ async function roomOf(file: string): Promise<{ hasSound: boolean; roomDb: number
 /** THE VOICE BEHIND THE CAMERA, laid over the take's own room (take.ts → takeSound). Returns the voiced
  *  take's file name and the lines as they were placed — or null when nothing could be laid on (the caller
  *  keeps the take as it is). The picture is copied, never re-encoded. */
-async function voiceTake(rawName: string, take: Take, trimmed = 0, filmVoice?: FilmVoice): Promise<{ name: string; lines: Array<{ at: number; text: string; radio?: true }> } | null> {
+async function voiceTake(rawName: string, take: Take, trimmed = 0, filmVoice?: FilmVoice, words: { idea?: string } = {}, rec: VoiceRecord = { lines: [], dropped: [] }): Promise<{ name: string; lines: Array<{ at: number; text: string; radio?: true }> } | null> {
   const dir = renders();
   const said: string[] = [];
   try {
     // (a take that starts after its cut: every line that much earlier)
-    const asked = shiftLines(takeLines(take), trimmed);
+    // THE ONE FILMING IS SILENT unless the idea gives them words; then ONE line, checked — filmer-words.ts (2026-12-13).
+    // A drama's officer is a part written for the card, and the radio is the dispatcher's: they pass as they are.
+    const all = shiftLines(takeLines(take), trimmed);
+    const gate = take.genre === "drama" ? { kept: all, dropped: [] } : filmerLines(all, { allowed: ideaGivesWords(words.idea), foundAt: TAKE_OPENS_SECONDS - trimmed });
+    rec.dropped.push(...gate.dropped);
+    for (const d of gate.dropped) console.log(`[take] the one filming's line "${d.text}" is dropped — ${d.reason}`);
+    const asked = gate.kept;
     if (!asked.length) return null;
     const spoken: Array<{ at: number; text: string; radio?: true; file: string; seconds: number }> = [];
     const own = asked.filter((l) => !l.radio);
@@ -326,9 +334,12 @@ async function voiceTake(rawName: string, take: Take, trimmed = 0, filmVoice?: F
       const voice = l.radio ? TAKE_RADIO_VOICE : take.genre === "drama" ? TAKE_OFFICER_VOICE : TAKE_VOICE;
       // (a FILM's line carries the mood its writer picked — take.ts → TAKE_MOODS: somebody annoyed at a noise is not
       //  whispering in terror — and the plain voice behind it is asked for the same; one take's lines carry none)
-      const acted = !l.radio && take.genre !== "drama" ? await actLine(l.text, takeActing(own.indexOf(l), own.length, l.mood), filmVoice) : "";
-      const file = acted || await sayLine(l.text, moodVoice(filmVoice && !l.radio ? { ...voice, id: filmVoice.plainId } : voice, l.mood));
+      const manner = take.genre !== "drama" && !l.radio ? takeActing(own.indexOf(l), own.length, l.mood, words.idea) : "";
+      const acted = !l.radio && take.genre !== "drama" ? await actLine(l.text, manner, filmVoice) : "";
+      const plain = moodVoice(filmVoice && !l.radio ? { ...voice, id: filmVoice.plainId } : voice, l.mood);
+      const file = acted || await sayLine(l.text, plain);
       if (!file) continue;
+      rec.lines.push({ at: l.at, text: l.text, voice: acted ? `elevenlabs/v3 ${(filmVoice || TAKE_ACTED).voice}` : `minimax ${plain.id}`, manner: acted ? manner : plain.emotion, ...(l.radio ? { radio: true as const } : {}) });
       said.push(file);
       spoken.push({ ...l, file, seconds: await secondsOf(path.join(dir, file)) });
     }
@@ -451,6 +462,9 @@ export type TakeOptions = {
   ideaKey?: string;
   /** …or the member's own idea, in a line */
   idea?: string;
+  /** the member's words the one filming's voice is judged by (filmer-words.ts → ideaGivesWords) — a film's moment
+   *  passes the film's; else `idea` */
+  spokenIdea?: string;
   /** the card that idea started from (they changed its words in the builder's box) — its direction is where the
    *  writer starts, and what a writer that fails falls back to */
   from?: string;
@@ -517,7 +531,14 @@ export type MadeTake = {
   voiced: { name: string; lines: TakeLine[] } | null;
   spoke: Array<{ at: number; text: string }> | null;
   direction: (ref: string) => string;
+  /** what the one filming said, and what was dropped (filmer-words.ts) */
+  said: VoiceRecord;
+  /** HOW THE FIGURE IS IN IT (2026-12-13, for the record): "there" from the first frame, "arrives", "leaves" (a
+   *  glimpse, or the camera leaves it), or "none" */
+  figure: "there" | "arrives" | "leaves" | "none";
 };
+/** THE VOICE'S RECORD — each line said (words, start, voice, manner) and each one dropped with why (2026-12-13). */
+export type VoiceRecord = { lines: Array<{ at: number; text: string; voice: string; manner: string; radio?: true }>; dropped: FilmerDropped[] };
 
 /** MAKE ONE — everything but the database (as house-take.server.ts → makeHouseTake is): every step is checkpointed
  *  through `ckpt`, so a stopped job resumes where it was. generateTake writes the piece from it; a found-footage
@@ -652,7 +673,11 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   }
 
   // 6) the voice behind the camera (and a body cam's radio)
-  const voiced = await voiceTake(rawName, take, trimmed, opts.voice);
+  // (what the one filming said — every line's words, time, voice and manner, and every line dropped and why: the
+  //  piece's record, so a take can be read without being heard — meta.voice, ?timing)
+  const voiceRec: VoiceRecord = { lines: [], dropped: [] };
+  const voiced = await voiceTake(rawName, take, trimmed, opts.voice, { idea: opts.spokenIdea ?? opts.idea ?? "" }, voiceRec);
+  if (voiced) voiceRec.lines = voiceRec.lines.map((l) => ({ ...l, at: voiced.lines.find((p) => p.text === l.text)?.at ?? l.at }));
   const soundName = voiced?.name || rawName;
 
   // 7) the camera (a body cam prints the night it was worn: today, a little before midnight) — at the size it was
@@ -676,13 +701,14 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }
   if (dressed && voiced) fs.rmSync(path.join(dir, voiced.name), { force: true });
 
-  return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, host, rolls, cuts, trimmed, voiced, spoke, direction };
+  const figure: MadeTake["figure"] = opts.carried && opts.carried.seen === false ? "none" : opts.carried?.there ? "there" : isGlimpse(take) ? "leaves" : "arrives";
+  return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, host, rolls, cuts, trimmed, voiced, spoke, direction, said: voiceRec, figure };
 }
 
 /** Make one take. Returns the new piece's id. */
 export async function generateTake(opts: TakeOptions): Promise<string> {
   const ckpt = async (patch: Record<string, unknown>) => { if (opts.jobId) await checkpointJob(opts.jobId, patch); };
-  const { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, host, rolls, cuts, trimmed, voiced, spoke, direction } = await makeTake(opts, ckpt);
+  const { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, host, rolls, cuts, trimmed, voiced, spoke, direction, said, figure } = await makeTake(opts, ckpt);
 
   // 8) the piece
   const asset = await db.asset.create({
@@ -701,6 +727,10 @@ export async function generateTake(opts: TakeOptions): Promise<string> {
         take: { ...(take.key ? { idea: take.key } : {}), ...(from && opts.idea ? { from: from.key } : {}), ...(take.genre ? { genre: take.genre } : {}), ...(take.ends ? { ends: take.ends } : {}), camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), ...castRecord((take as { uncast?: true }).uncast ? null : opts.cast), dressed: !!dressed, host, rolls, ...(cuts.length ? { cuts } : {}), ...(trimmed ? { trimmed } : {}), still, opens: firstFrame === still ? null : opens, raw: `/renders/${rawName}`, direction: direction(TAKE_REF.replicate).slice(0, 2400) },
         // what the one filming says, and when — laid on afterwards (null: the take has no voice on it)
         lines: voiced?.lines || null,
+        // (every line's words, start, voice and manner, and every line dropped and why — ?timing shows it)
+        voice: said,
+        // (how the figure is in it: there / arrives / leaves / none)
+        figure,
         // what the listening model heard in the take AS THE ENGINE MADE IT — it is given no words, so this
         // should be empty (null = it could not be heard)
         spoke,

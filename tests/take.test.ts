@@ -149,11 +149,11 @@ test("THE ENGINE IS GIVEN NO WORDS (\"bro the monster literally lipsynced every 
 
 test("THE VOICE BEHIND THE CAMERA is a separate track: what is said, when, and how it sits in the room", () => {
   // the question on finding her; while still looking for the other two; the plea as it comes
-  assert.deepEqual(takeLines(takeIdea("smile")!), [{ at: 2.8, text: "Babe? ... Babe, what's wrong?" }, { at: 8.6, text: "babe... you're scaring me... stop—" }]);
+  assert.deepEqual(takeLines(takeIdea("smile")!), [{ at: 3.2, text: "Babe? ... Babe, what's wrong?" }, { at: 8.6, text: "babe... you're scaring me... stop—" }]);
   assert.deepEqual(takeLines(takeIdea("bed")!).map((l) => l.at), [0.3, 8.6]);
   assert.deepEqual(takeLines(takeIdea("stairs")!).map((l) => l.at), [0.3, 8.6]);
   assert.deepEqual(takeLines({ says: ["", ""], asks: "found" }), []);
-  assert.deepEqual(takeLines({ says: ['He said "hi"?', ""], asks: "found" }), [{ at: 2.8, text: "He said 'hi'?" }]);
+  assert.deepEqual(takeLines({ says: ['He said "hi"?', ""], asks: "found" }), [{ at: 3.2, text: "He said 'hi'?" }]);
   // the voice and the manner of the takes he called cinema
   assert.deepEqual(TAKE_VOICE, { id: "English_magnetic_voiced_man", emotion: "fearful", speed: 0.95 });
 
@@ -172,9 +172,9 @@ test("THE VOICE BEHIND THE CAMERA is a separate track: what is said, when, and h
   const g = takeSound({ lines: [{ at: 2.8 }, { at: 8.6 }], roomDb: -54.8, hasSound: true });
   assert.ok(g.startsWith("[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=20.8dB[amb];"), "the room is lifted to −34 dB");
   assert.ok(g.includes("[3:a]aformat=channel_layouts=stereo,highpass=f=60,lowpass=f=1400,volume=-17dB[hiss];"), "the hiss is the input after the lines");
-  // (the one filming at +8 dB: the room echo halves its input and the filters take the rest — "Not in Your Bed" measured a
-  //  -21 LUFS line at -34 in the mix, six dB over the room; now about fifteen, the loudest thing at the camera mic)
-  assert.ok(g.includes("[1:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=150,lowpass=f=6500,aecho=0.8:0.5:14:0.18,volume=8dB,adelay=2800|2800[v0];"));
+  // (2026-12-13: the one filming at the camera's own mic, a few dB UNDER the room's peaks — filmerVoiceDb: −20 dB at the
+  //  room level, the room here lifted to it)
+  assert.ok(g.includes("[1:a]aresample=48000,aformat=channel_layouts=mono,highpass=f=200,lowpass=f=5000,aecho=0.8:0.6:18:0.12,volume=-20.0dB,aformat=channel_layouts=stereo,adelay=2800|2800[v0];"));
   assert.ok(g.includes("adelay=8600|8600[v1];") && g.endsWith("[amb][hiss][v0][v1]amix=inputs=4:normalize=0:duration=first,alimiter=limit=0.9[a]"));
   assert.equal(TAKE_ROOM_DB, -34);
   // a room that is already loud is not lifted; a silent one is lifted no further than the cap; one that
@@ -216,7 +216,8 @@ test("a take of the member's own: the writer is told how a scare is built, and i
   // half a direction is no direction
   assert.equal(parseTake(JSON.stringify({ ...good, beats: good.beats.slice(0, 2) })), null);
   assert.equal(parseTake(JSON.stringify({ ...good, still: "a man" })), null);
-  assert.equal(parseTake(JSON.stringify({ ...good, says: [] })), null);
+  // (the one filming may say NOTHING — silent is the default, 2026-12-13: filmer-words.ts)
+  assert.deepEqual(parseTake(JSON.stringify({ ...good, says: [] }))?.says, ["", ""]);
   // …and a take with no way in is not this take
   assert.equal(parseTake(JSON.stringify({ ...good, opens: "" })), null);
   assert.equal(parseTake(JSON.stringify({ ...good, first: "" })), null);
@@ -304,7 +305,7 @@ test("THE BODY CAM (\"What about body cam footage\"): a welfare check — worn, 
   // the DISPATCHER: said first, the moment the take opens, in a voice of its own — the radio's
   assert.deepEqual(takeLines(w), [
     { at: 0.2, text: "Four-twelve, welfare check at fourteen Alder Lane. No lights in three days.", radio: true },
-    { at: 2.8, text: "Hello? ... Ma'am? Are you okay?" },
+    { at: 3.2, text: "Hello? ... Ma'am? Are you okay?" },
     { at: 8.6, text: "ma'am... stop... please..." },
   ]);
   assert.deepEqual(TAKE_RADIO_VOICE, { id: "English_ConfidentWoman", emotion: "neutral", speed: 1.05 });
@@ -316,7 +317,8 @@ test("THE BODY CAM (\"What about body cam footage\"): a welfare check — worn, 
   assert.ok(g.includes("[1:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=450,lowpass=f=2700,acompressor=threshold=-26dB:ratio=8:attack=2:release=60,volume=-3dB,adelay=200|200[v0];"));
   assert.ok(g.includes("anoisesrc=d=0.12:c=white:a=0.22:r=48000,highpass=f=450,lowpass=f=2700,aformat=channel_layouts=stereo,adelay=60|60[q0a];"), "the squelch before the call");
   assert.ok(g.includes("adelay=4620|4620[q0b];"), "…and after it ends");
-  assert.ok(g.includes("[2:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=150,lowpass=f=6500,aecho=0.8:0.5:14:0.18,volume=8dB,adelay=5200|5200[v1];"));
+  // (2026-12-13: the one filming at the camera's own mic — mono, 200–5000 Hz, a touch of echo, under the room)
+  assert.ok(g.includes("[2:a]aresample=48000,aformat=channel_layouts=mono,highpass=f=200,lowpass=f=5000,aecho=0.8:0.6:18:0.12,volume=") && g.includes("dB,aformat=channel_layouts=stereo,adelay=5200|5200[v1];"));
   assert.ok(g.endsWith("[amb][hiss][v0][v1][q0a][q0b]amix=inputs=6:normalize=0:duration=first,alimiter=limit=0.9[a]"));
   // (a radio line whose length is not known still gets the burst before it)
   assert.ok(takeSound({ lines: [{ at: 1, radio: true }], roomDb: null, hasSound: true }).endsWith("[amb][hiss][v0][q0a]amix=inputs=4:normalize=0:duration=first,alimiter=limit=0.9[a]"));
@@ -730,8 +732,8 @@ test("parseTake on a DRAMA answer: the lines with their seconds, the bounds — 
   ]) assert.equal(parseTake(bad, "drama"), null, JSON.stringify(bad).slice(0, 90));
   // …the bounds said back are not a weapon
   assert.ok(parseTake({ ...good, still: `${good.still} No weapon is drawn, no blood, nobody is hurt.` }, "drama"));
-  // read as a scare, a drama's answer is no take (it has no worried question for the one filming)
-  assert.equal(parseTake(good), null);
+  // (read as a scare, a drama's answer is no longer refused for having no question: since 2026-12-13 the one filming may
+  //  say nothing — filmer-words.ts)
 });
 
 test("THE MAKING of a take written from a card: the card goes to its writer — the drama's to the drama writer — and a writer that fails falls back to that card, as it is", () => {
@@ -819,7 +821,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   assert.equal(rollFaulty({ cuts: 0, words: null }, true), false);
   // a take that starts 2.08 s in: the question on finding her comes 0.72 s in (the camera has found her at once), the
   // plea 6.52 s in — still inside its last four seconds — and never before the take's first moment; the radio at its own
-  assert.deepEqual(shiftLines(takeLines(takeIdea("smile")!), 2.08).map((l) => l.at), [0.72, 6.52]);
+  assert.deepEqual(shiftLines(takeLines(takeIdea("smile")!), 2.08).map((l) => l.at), [1.12, 6.52]);
   assert.deepEqual(shiftLines([{ at: 0.3, text: "a" }, { at: 0.2, text: "r", radio: true as const }], 2.08).map((l) => l.at), [0.3, 0.2]);
   assert.deepEqual(shiftLines(takeLines(takeIdea("smile")!), 0), takeLines(takeIdea("smile")!), "no cut: as it was");
 
@@ -832,7 +834,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   assert.ok(srv.includes("const early = cuts.find((t) => t > 0.3 && t < TRIM_WITHIN);") && srv.includes('if (!trimmed && early != null && !rawName.startsWith("takecut-") && !(opts.least && seconds - early < opts.least)) {'));
   assert.ok(srv.includes('"-ss", Math.max(0, early - 0.005).toFixed(3), "-i", path.join(dir, rawName), "-c:v", "libx264", "-preset", "fast", "-tune", "film", "-crf", "18"'));
   assert.ok(srv.includes("(await secondsOf(path.join(dir, cutName))) > 4") && srv.includes("await ckpt({ ckRaw: rawName, ckTrim: String(early) });"));
-  assert.ok(srv.includes("const voiced = await voiceTake(rawName, take, trimmed, opts.voice);") && srv.includes("const asked = shiftLines(takeLines(take), trimmed);"));
+  assert.ok(srv.includes("const voiced = await voiceTake(rawName, take, trimmed, opts.voice, { idea: opts.spokenIdea ?? opts.idea ?? \"\" }, voiceRec);") && srv.includes("const all = shiftLines(takeLines(take), trimmed);"));
   // …and a job that restarts keeps what it found
   assert.ok(read("app", "lib", "job-queue.server.ts").includes('ckSpoke: ck("ckSpoke"), ckCuts: ck("ckCuts"), ckTrim: ck("ckTrim") },'));
   assert.ok(srv.includes("...(cuts.length ? { cuts } : {}), ...(trimmed ? { trimmed } : {}),"), "the piece says where it cut");
@@ -847,29 +849,29 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
 
 test("THE ONE FILMING IS PERFORMED (\"he is in monotone - no fear\") and says what a real person in THAT situation would (\"the wording choice is fucking sad\")", async () => {
   const { TAKE_ACTED, takeActing } = await import("../app/lib/take.ts");
-  // ElevenLabs v3, a man's voice, low stability for a bigger performance — scared, then terrified on the last line
-  assert.deepEqual(TAKE_ACTED, { voice: "Mark", stability: 0.2, style: 0.85, speed: 1 });
-  assert.equal(takeActing(0, 2), "[scared] [shaky breath] [whispering]");
-  assert.equal(takeActing(1, 2), "[terrified] [breathing heavily] [whispering]");
-  assert.equal(takeActing(0, 1), "[scared] [shaky breath] [whispering]", "one line: said as they see it");
+  // (2026-12-13, "wildly fucked… not realistic": a PLAIN voice, steady and barely styled; one plain tag or none)
+  assert.deepEqual(TAKE_ACTED, { voice: "Roger", stability: 0.55, style: 0.15, speed: 1 });
+  assert.equal(takeActing(0, 2), "");
+  assert.equal(takeActing(1, 2, "terrified"), "[quietly]");
+  assert.equal(takeActing(0, 1, "whispering", "she whispers his name"), "[whispering]", "a whisper only when the idea asks");
   const srv = read("app", "lib", "take.server.ts");
-  assert.ok(srv.includes('repCreate("elevenlabs/v3", input)') && srv.includes("const a = v || TAKE_ACTED;") && srv.includes("prompt: `${acting} ${text}`, voice: a.voice, stability: a.stability, style: a.style"));
+  assert.ok(srv.includes('repCreate("elevenlabs/v3", input)') && srv.includes("const a = v || TAKE_ACTED;") && srv.includes("prompt: `${acting ? `${acting} ` : \"\"}${text}`, voice: a.voice, stability: a.stability, style: a.style"));
   // the one filming in a scare is acted; a drama's officer and the radio keep their own voices; the plain voice behind it
   // (`l.mood`: a found-footage FILM's line carries the mood its writer picked; one take's lines carry none, and are
   //  said exactly as above — takeActing(0, 2) and moodVoice(voice) with no mood are the take's own two manners)
-  assert.ok(srv.includes('const acted = !l.radio && take.genre !== "drama" ? await actLine(l.text, takeActing(own.indexOf(l), own.length, l.mood), filmVoice) : "";'));
+  assert.ok(srv.includes('const acted = !l.radio && take.genre !== "drama" ? await actLine(l.text, manner, filmVoice) : "";') && srv.includes('takeActing(own.indexOf(l), own.length, l.mood, words.idea)'));
   // a found-footage film's one filming keeps ONE voice on the fallback too (its own plain voice, the radio its own)
-  assert.ok(srv.includes("const file = acted || await sayLine(l.text, moodVoice(filmVoice && !l.radio ? { ...voice, id: filmVoice.plainId } : voice, l.mood));"));
+  assert.ok(srv.includes("const plain = moodVoice(filmVoice && !l.radio ? { ...voice, id: filmVoice.plainId } : voice, l.mood);") && srv.includes("const file = acted || await sayLine(l.text, plain);"));
   const { moodVoice } = await import("../app/lib/take.ts");
   assert.equal(moodVoice(TAKE_VOICE), TAKE_VOICE, "no mood: the voice as it is");
-  assert.equal(takeActing(0, 2, undefined), "[scared] [shaky breath] [whispering]");
-  // THE WORDS: specific to what the idea says they know, broken off — never a stock line, never just "no no"
+  assert.equal(takeActing(0, 2, undefined), "");
+  // THE WORDS (2026-12-13): silent unless the idea gives them words; then ONE real line — never a question about what is seen
   const brief = takeWriterBrief("my roommate is standing in the hallway at 3am staring at me");
-  for (const rule of ["what a real, frightened person would actually blurt in THIS situation", "the name of the person they live with", "never a stock line (\"what are you doing\", \"who is there\", \"hello?\" on its own)", "what they have just UNDERSTOOD, said out loud and broken off", "never \"no\", \"no no\", \"oh god\" or \"what the\""]) assert.ok(brief.includes(rule), rule);
-  // THE CARD'S LINES ARE NEVER KEPT under the member's own words (the writer of the hallway take kept the smile card's
-  // "no... no..." — what the owner heard as "roommate what are you doing no no")
+  for (const rule of ["\"says\": [] — EMPTY unless THE IDEA gives the one filming words or says they speak", "THE ONE FILMING SAYS NOTHING unless THE IDEA gives them words", "turns and RUNS", "is someone supposed to be there", "If a real person would not say exactly that, out loud, right then, write nothing."]) assert.ok(brief.includes(rule), rule);
+  assert.ok(!brief.includes("what a real, frightened person would actually blurt") && !brief.includes("what they have just UNDERSTOOD"));
+  // THE CARD'S LINES ARE NEVER KEPT under the member's own words
   const fromCard = takeWriterBrief("my roommate is standing in the hallway at 3am staring at me", "phone", takeIdea("smile")!);
-  assert.ok(fromCard.includes("BUT NEVER what the one filming says: write their words NEW, for THE IDEA (see \"says\") — not one of the card's lines, and not their shape."));
+  assert.ok(fromCard.includes("BUT NEVER what the one filming says: never one of the card's lines, nor their shape (see THE ONE FILMING, below)."));
   assert.ok(!takeWriterBrief("x").includes("BUT NEVER what the one filming says"), "no card, nothing to keep");
   // …and no ready-made scare ends on "no" any more: the plea is what they understand, out loud
   assert.deepEqual(SCARES.map((i) => i.says[1]), ["babe... you're scaring me... stop—", "don't come down... please don't come down—", "it's coming out... it's coming out—", "ma'am... stop... please..."]);
@@ -945,18 +947,13 @@ test("A MOOD FOR EACH LINE (a film is not all terror; a plain one is never whisp
   assert.deepEqual([...TAKE_MOODS], ["scared", "terrified", "whispering", "calm", "excited", "laughing", "annoyed", "shouting"]);
   assert.equal(takeMood(" Calm "), "calm");
   for (const not of ["furious", "", null, undefined, 3]) assert.equal(takeMood(not), undefined);
-  // each mood is performed with tags of its own — tags only (the acted voice reads them and does not say them)
+  // (2026-12-13: ONE plain tag or none — never "[shaky breath]" or "[breathing heavily]"; a whisper only when the idea asks)
   const tags = TAKE_MOODS.map((m) => takeActing(0, 2, m));
-  assert.equal(new Set(tags).size, TAKE_MOODS.length);
-  for (const t of tags) assert.ok(/^(\[[a-z ]+\])( \[[a-z ]+\])*$/.test(t), t);
-  // the first two are one take's own two manners, word for word
-  assert.equal(takeActing(1, 2, "scared"), takeActing(0, 2));
-  assert.equal(takeActing(0, 2, "terrified"), takeActing(1, 2));
-  assert.equal(takeActing(1, 2, "calm"), "[calm] [casual]", "the mood wins over the line's place");
-  assert.ok(!/whisper|scared|terrified/.test(takeActing(1, 2, "laughing") + takeActing(1, 2, "annoyed") + takeActing(1, 2, "excited") + takeActing(1, 2, "calm")));
+  for (const t of tags) assert.ok(/^(\[[a-z]+\])?$/.test(t) && !/breath/.test(t) && !/whisper/.test(t), t);
+  assert.equal(takeActing(1, 2, "calm"), "");
   // the plain voice behind it: the same voice at the same speed, asked for the mood in the speech model's own words
   assert.deepEqual(moodVoice(TAKE_VOICE, "annoyed"), { ...TAKE_VOICE, emotion: "angry" });
-  assert.deepEqual(moodVoice(TAKE_VOICE, "scared"), TAKE_VOICE);
+  assert.deepEqual(moodVoice(TAKE_VOICE, "scared"), { ...TAKE_VOICE, emotion: "neutral" });
   for (const m of TAKE_MOODS) assert.ok(["fearful", "neutral", "happy", "angry", "surprised"].includes(moodVoice(TAKE_VOICE, m).emotion), m);
   // the lines carry it from a take's script to the voice — a mood nobody listed is dropped, and a line without one has none
   assert.deepEqual(takeLines({ says: ["", ""], asks: "found", script: [{ at: 2.8, text: "Biscuit?", mood: "calm" }, { at: 6.6, text: "oh you little thief—", mood: "laughing" }, { at: 9, text: "hey", mood: "furious" as never }] }), [

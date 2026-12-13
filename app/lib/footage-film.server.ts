@@ -67,6 +67,7 @@ import { PORCH, houseRoom, keptHouseOf, type KeptHouse } from "./house-cam";
 import { generateHouseTake, keptHouseFor, makeHouseTake } from "./house-take.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
+import type { VoiceRecord } from "./take.server";
 import { FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
 import { footageLastPrompt, lastFrameWanted } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
@@ -226,6 +227,10 @@ type MadeMoment = {
   opens: string | null;
   /** what the one filming says, in the moment's own seconds */
   lines: TakeLine[] | null;
+  /** …with each line's voice and manner, and every line dropped and why (take.server.ts → VoiceRecord) */
+  voice?: VoiceRecord;
+  /** how the cast figure is in it: "there" from the first frame, "arrives", "leaves", or "none" */
+  figure?: string;
   spoke: Array<{ at: number; text: string }> | null;
   direction: string;
   /** house camera: its camera's name and the room */
@@ -823,10 +828,12 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
               : { ...carriedState(direction[i - 1], film.moments[i]?.line, film.filmer), seen: d.seen && !!film.thing, noticed: film.noticed } } : {}),
             // (ONE voice for the one filming, the whole film through: theirs — a woman's for a woman)
             voice: filmerIsWoman(film.filmer) ? FILM_VOICE_WOMAN : FILM_VOICE_MAN,
+            // (the one filming speaks only when the member's words give them words — filmer-words.ts)
+            spokenIdea: opts.idea || "",
           }, (patch) => save(i, patch));
           const done: MadeMoment = {
             out: m.outName, raw: m.rawName, dressed: !!m.dressed, host: m.host, rolls: rolled(i, m.rolls), ...(m.cuts.length ? { cuts: m.cuts } : {}), ...(m.trimmed ? { trimmed: m.trimmed } : {}),
-            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
+            still: m.still, opens: m.firstFrame === m.still ? null : m.opens, lines: m.voiced?.lines || null, voice: m.said, figure: m.figure, spoke: m.spoke, direction: m.direction(TAKE_REF.replicate).slice(0, 2400),
           };
           await save(i, { done });
         } catch (e) { await leave(i, `it would not roll (${short(e, 100)})`); }
@@ -866,6 +873,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   // 7) THE PIECE
   const at = (k: number, t: number) => Math.round((starts[k] + t) * 100) / 100;
   const lines = made.flatMap((x, k) => (x.m.lines || []).map((l) => ({ ...l, at: at(k, l.at) })));
+  // (the voice's record for the whole film, in the FILM's seconds — ?timing shows it)
+  const voice = { lines: made.flatMap((x, k) => (x.m.voice?.lines || []).map((l) => ({ ...l, at: at(k, l.at), moment: x.i + 1 }))), dropped: made.flatMap((x) => (x.m.voice?.dropped || []).map((d) => ({ ...d, moment: x.i + 1 }))), ...(camera === "house" ? { fixed: true } : {}) };
   const heardAny = made.some((x) => x.m.spoke !== null);
   const spoke = heardAny ? made.flatMap((x, k) => (x.m.spoke || []).map((l) => ({ ...l, at: at(k, l.at) }))) : null;
   const madeAt = new Map(made.map((x) => [x.i, x.m]));
@@ -889,6 +898,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         kind: "take", template: "foundfootage", section: opts.section || "creator", aspect: fOpts.square ? "1:1" : aspect, seconds,
         // the job that made it (what waits for "my piece" asks for exactly this)
         ...(opts.jobId ? { jobId: opts.jobId } : {}),
+        voice,
         // (an admin sees, small, which moments were directed in code because the writer would not — never a member)
         ...(coded.length ? { directedInCode: coded.map((i) => i + 1) } : {}),
         // what it was made on, in one line each — as a take's record has it (the moments' own are under `footage`)
@@ -910,7 +920,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             return {
               when: m.when, line: m.line, seconds: m.seconds, ...(m.room ? { room: m.room, roomName: houseRoom(m.room)?.name } : {}),
               ...(done
-                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction }
+                ? { at: starts[k], raw: `/renders/${done.raw}`, out: `/renders/${done.out}`, still: done.still, opens: done.opens, host: done.host, rolls: done.rolls, ...(done.cuts?.length ? { cuts: done.cuts } : {}), ...(done.trimmed ? { trimmed: done.trimmed } : {}), ...(done.cam ? { cam: done.cam } : {}), clock: clocks[i], direction: done.direction, ...(done.figure ? { figure: done.figure } : {}), ...(done.voice ? { voice: done.voice } : {}) }
                 : { left: String(records[i].left || "it was not made") }),
             };
           }),

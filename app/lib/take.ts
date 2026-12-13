@@ -70,6 +70,7 @@
  * parts above; what a film adds to this file is small: a take that is not a scare ("plain"), and a mood for each
  * line of the one filming. ONE take is exactly what it was. */
 
+import { FILMER_SILENT, FILMER_WORDS, filmerManner } from "./filmer-words.ts";
 import { camWhenJob, cameraLookOf, heldJob, type CameraLook } from "./camera-dress.ts";
 import { HOUSE_SCARES, houseRoom, houseScare } from "./house-cam.ts";
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_NEVER, THING_PERSON, castBrief, castHeld, castJob, childSafe, farPicture, type FootageCast } from "./footage-cast.ts";
@@ -445,8 +446,11 @@ export const NOTHING_APPEARS = "Nothing and nobody appears in place: things and 
  *  a different man each time, and a scare's whisper on a birthday). Steady enough to stay one person; the mood tags do
  *  the acting. A man's voice, or a woman's for a woman filming. */
 export type FilmVoice = { voice: string; stability: number; style: number; speed: number; plainId: string };
-export const FILM_VOICE_MAN: FilmVoice = { voice: "Mark", stability: 0.55, style: 0.3, speed: 1.0, plainId: "English_magnetic_voiced_man" };
-export const FILM_VOICE_WOMAN: FilmVoice = { voice: "Hope", stability: 0.55, style: 0.3, speed: 1.0, plainId: "English_ConfidentWoman" };
+/* (2026-12-13, "wildly fucked… not realistic": PLAIN EVERYDAY VOICES, picked by their MEASURED pitch — pitch.ts medianHz
+ *  on a plain line: Roger 129 Hz, an unpolished mid-low man; Rachel 170 Hz, a plain woman — steady (stability ≥ 0.5) and
+ *  barely styled (style ≤ 0.2): an ordinary person, not a performance) */
+export const FILM_VOICE_MAN: FilmVoice = { voice: "Roger", stability: 0.55, style: 0.15, speed: 1.0, plainId: "English_magnetic_voiced_man" };
+export const FILM_VOICE_WOMAN: FilmVoice = { voice: "Rachel", stability: 0.55, style: 0.15, speed: 1.0, plainId: "English_ConfidentWoman" };
 
 /** A GLIMPSE, in any words: it snaps back, leans out, peers, peeks — for a second */
 const BRIEF = /\b(?:lean(?:s|ing)? (?:out|round|around|past)|peer(?:s|ing)?|peek(?:s|ing)?|for a (?:second|moment|split second)|glimpse)\b/i;
@@ -664,7 +668,8 @@ export const TAKE_VOICE = { id: "English_magnetic_voiced_man", emotion: "fearful
  *  voices are ACTED on (character-voices.ts) — takes a man's voice told how to say each line, at low stability for a
  *  bigger performance: the first a scared, shaky whisper as they see it, the last terrified and out of breath.
  *  TAKE_VOICE stays behind it, for when it will not speak. */
-export const TAKE_ACTED = { voice: "Mark", stability: 0.2, style: 0.85, speed: 1.0 } as const;
+/*  (2026-12-13: a plain voice, steady — FILM_VOICE_MAN's; the bigger performance read as nobody real) */
+export const TAKE_ACTED = { voice: "Roger", stability: 0.55, style: 0.15, speed: 1.0 } as const;
 /** HOW A LINE CAN BE SAID — a closed list its writer picks from. One scare is whispered in terror from its first word
  *  (takeActing, below); a found-footage FILM (footage-film.ts) is several moments, and they are not all terror: its
  *  first is somebody annoyed at a noise, and a film that is not a horror at all — a dog caught opening the fridge —
@@ -675,29 +680,20 @@ export const takeMood = (v: unknown): TakeMood | undefined => {
   const k = String(v ?? "").trim().toLowerCase();
   return (TAKE_MOODS as readonly string[]).includes(k) ? (k as TakeMood) : undefined;
 };
-/** The acting tags each mood is performed with (the acted voice reads them and does not say them)… */
-const MOOD_ACTING: Record<TakeMood, string> = {
-  scared: "[scared] [shaky breath] [whispering]",
-  terrified: "[terrified] [breathing heavily] [whispering]",
-  whispering: "[whispering] [quietly]",
-  calm: "[calm] [casual]",
-  excited: "[excited]",
-  laughing: "[laughing] [amused]",
-  annoyed: "[annoyed] [sighs]",
-  shouting: "[shouting] [alarmed]",
-};
+/** HOW A LINE IS SAID (2026-12-13, the owner: the speaking cameramen are "wildly fucked… not realistic" — every line
+ *  was a scared, shaky-breathed whisper or a terrified, heavy-breathing one at stability 0.2): ONE plain
+ *  manner tag or none — filmer-words.ts → filmerManner; a whisper only when the idea asks for one. */
 /** …and the manner the plain voice behind it is asked for (the speech model's own short list). */
-const MOOD_EMOTION: Record<TakeMood, string> = { scared: "fearful", terrified: "fearful", whispering: "neutral", calm: "neutral", excited: "happy", laughing: "happy", annoyed: "angry", shouting: "surprised" };
-/** How the `index`-th of `total` lines is said — as its `mood` says, when its writer picked one (a film's moment);
- *  a single take's lines have none: scared, then terrified on the last. */
-export function takeActing(index: number, total: number, mood?: TakeMood): string {
-  if (mood && MOOD_ACTING[mood]) return MOOD_ACTING[mood];
-  return total > 1 && index === total - 1 ? "[terrified] [breathing heavily] [whispering]" : "[scared] [shaky breath] [whispering]";
+const MOOD_EMOTION: Record<TakeMood, string> = { scared: "neutral", terrified: "neutral", whispering: "neutral", calm: "neutral", excited: "happy", laughing: "happy", annoyed: "angry", shouting: "surprised" };
+/** How the `index`-th of `total` lines is said — one plain tag or none (`idea`: a whisper only when it asks for one). */
+export function takeActing(_index: number, _total: number, mood?: TakeMood, idea?: unknown): string {
+  return filmerManner(mood, idea);
 }
 /** The plain voice for a line with a mood (no mood: the voice as it is). */
 export const moodVoice = <V extends { emotion: string }>(voice: V, mood?: TakeMood): V => (mood && MOOD_EMOTION[mood] ? { ...voice, emotion: MOOD_EMOTION[mood] } : voice);
-/** How long after the camera finds the thing the question comes, when it is asked on seeing it. */
-const ASK_AFTER_FOUND = 0.8;
+/** How long after the camera finds the thing the ONE utterance comes — after the beat it reacts to, never a question
+ *  about it (2026-12-13: "is someone supposed to be there" — "Why in the fuck would that be perceived as real"). */
+const REACT_AFTER_FOUND = 1.2;
 /** The plea comes as it starts toward the lens (the last four seconds begin at TAKE_SECONDS − 4). */
 const PLEA_AT = TAKE_SECONDS - 3.4;
 /** The least silence between the end of one line and the start of the next. */
@@ -726,7 +722,7 @@ export function takeLines(t: Pick<Take, "says" | "asks" | "radio" | "script">): 
     for (const s of t.script) { const text = say(s.text), mood = takeMood(s.mood); if (text) out.push({ at: Math.max(0, Number(s.at) || 0), text, ...(mood ? { mood } : {}) }); }
     return out.sort((a, b) => a.at - b.at);
   }
-  if (ask) out.push({ at: t.asks === "looking" ? 0.3 : TAKE_OPENS_SECONDS + ASK_AFTER_FOUND, text: ask });
+  if (ask) out.push({ at: t.asks === "looking" ? 0.3 : TAKE_OPENS_SECONDS + REACT_AFTER_FOUND, text: ask });
   if (plea) out.push({ at: PLEA_AT, text: plea });
   return out;
 }
@@ -821,6 +817,15 @@ export const TAKE_LIFT_MAX_DB = 30;
  *  with the squelch — a short burst of white noise — either side of it (`seconds`: how long the line is, for the
  *  burst after it). The mix is `[a]`. (No lines at all: the room lifted, and its hiss — a house camera's own
  *  microphone.) */
+/** THE ONE FILMING'S LEVEL (dB of gain on the voice): set from the room as it plays (its measured level plus the lift)
+ *  so the voice's peak sits a few dB UNDER the room's (FILMER_UNDER_DB). Measured 2026-12-13 through this chain: a plain
+ *  ElevenLabs line peaks about 12 dB under full scale, and a room lifted to TAKE_ROOM_DB peaks about 9 dB over its mean —
+  *  so −20 dB at the room level (the three samples: the voice peaked 3 dB under the room), more for a louder room. */
+export const FILMER_UNDER_DB = 3;
+export function filmerVoiceDb(roomDb: number | null, lift = 0): number {
+  const room = roomDb !== null && Number.isFinite(roomDb) ? roomDb + lift : TAKE_ROOM_DB;
+  return Math.max(-30, Math.min(6, room - TAKE_ROOM_DB + 9 - FILMER_UNDER_DB - 26));
+}
 export function takeSound(o: { lines: Array<{ at: number; radio?: boolean; seconds?: number }>; roomDb: number | null; hasSound: boolean }): string {
   const n = o.lines.length;
   const lift = o.hasSound && o.roomDb !== null && Number.isFinite(o.roomDb) ? Math.max(0, Math.min(TAKE_LIFT_MAX_DB, TAKE_ROOM_DB - o.roomDb)) : 0;
@@ -841,9 +846,10 @@ export function takeSound(o: { lines: Array<{ at: number; radio?: boolean; secon
       burst(`q${i}a`, Math.max(0, ms - 140));
       if (l.seconds && l.seconds > 0) burst(`q${i}b`, ms + Math.round(l.seconds * 1000) + 20);
     } else {
-      parts.push(`[${i + 1}:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=150,lowpass=f=6500,aecho=0.8:0.5:14:0.18,volume=8dB,adelay=${ms}|${ms}[v${i}]`);
-      // (+8 dB: the room echo halves what it is given and the filters take the rest — measured on "Not in Your Bed", a
-      //  -21 LUFS line came out at -34, six dB over the room; the one holding the camera is the loudest thing at its mic)
+      // THE ONE FILMING, AT THE CAMERA'S OWN MIC (2026-12-13, "not realistic"): mono, band-limited to a small mic's
+      // 200–5000 Hz, a touch of the room's echo, and a few dB UNDER the room rather than over it — the level follows the
+      // room as it was lifted (filmerVoiceDb). A camcorder's or a tape's own treatment comes after, with the picture.
+      parts.push(`[${i + 1}:a]aresample=48000,aformat=channel_layouts=mono,highpass=f=200,lowpass=f=5000,aecho=0.8:0.6:18:0.12,volume=${filmerVoiceDb(o.hasSound ? o.roomDb : null, lift).toFixed(1)}dB,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[v${i}]`);
     }
   });
   parts.push(`[amb][hiss]${o.lines.map((_, i) => `[v${i}]`).join("")}${squelch.join("")}amix=inputs=${n + 2 + squelch.length}:normalize=0:duration=first,alimiter=limit=0.9[a]`);
@@ -910,7 +916,7 @@ export function takeWriterBrief(idea: string, camera?: CameraLook, from?: TakeId
     ...(from ? startsFrom(from, directionLines(from), "who or what it is, where it is, what is wrong with it, what it does, how it ends") : []),
     // (what the one filming SAYS is never the card's: a writer kept "no... no..." under the member's own words, and the
     //  owner heard "roommate what are you doing no no" — 2026-11-25: "the wording choice is fucking sad")
-    ...(from ? ["BUT NEVER what the one filming says: write their words NEW, for THE IDEA (see \"says\") — not one of the card's lines, and not their shape."] : []),
+    ...(from ? ["BUT NEVER what the one filming says: never one of the card's lines, nor their shape (see THE ONE FILMING, below)."] : []),
     "It is built the way a scare is built. FIRST, for two seconds, the camera is NOT on the thing: it is looking somewhere ordinary in the same place — the floor as its holder walks, the side of a bed, the foot of a staircase, or the people it is filming — and the thing is not in the picture. THEN the camera moves and FINDS it, and three beats follow: (1) STILLNESS — the thing is there, perfectly still, looking at the camera. (2) ONE WRONG MOVEMENT — small, slow, impossible for a person: a head tilting too far, fingers walking. (3) THE END — whatever THE IDEA says happens at the end: it is gone when the light comes back; the camera turns away, turns back, and it is right there; the one filming runs; it was someone they know. Only when the idea gives no ending and does not keep the thing small, far or brief does IT COME — slowly, smoothly, toward the camera, never taking its eyes off the lens, while the camera backs away, until it fills the frame.",
     "THE IDEA DECIDES THE SCENE. When it puts ordinary people in the place doing an ordinary thing (kids round a birthday cake, a family at dinner, a parent filming), they fill the frame — described once, in \"still\", and the same in every beat — and the camera's subject is them; the thing is NOT one of them. When it keeps the thing small, far or brief (its head leaning out past a hallway door frame for a second and snapping back — a \"headglitch\"), it stays that way: it is small in the background, half hidden, it never approaches, and the beats are (1) the ordinary scene, with it there for a moment behind them, (2) the camera noticing — or not — and (3) the end as THE IDEA says; the one quick movement THE IDEA asks for (snapping back out of sight) is allowed.",
     CHILD_SAFE,
@@ -920,7 +926,8 @@ export function takeWriterBrief(idea: string, camera?: CameraLook, from?: TakeId
     // (no cast at all is the last resort — an empty roster: footage-cast.ts → THING_PERSON)
     cast ? `${castBrief(cast, NO_FIGURE_FIELD)} No blood, no gore, no wounds.` : `THE THING is ${THING_PERSON} No blood, no gore, no wounds.`,
     "The one filming is never seen: write what THE CAMERA does (\"the camera backs away\"), never what their body does.",
-    'Answer with JSON only, in English whatever language the idea is in: {"title": a short name for this take (2–5 words), "who": what to call the thing in a sentence ("she", "the figure", "the face" — lower case, 1–3 words), "still": THE SCENE THE CAMERA ARRIVES AT, as one picture, in 2–4 sentences — where the camera is, what is in the dark, exactly what is wrong with it, what little light there is, "opens": WHERE THE CAMERA LOOKS FIRST, as one picture of the same place with the thing NOT in it — nobody at all, unless THE IDEA puts people there (then they are in it, as "still" describes them) — in one or two sentences, "first": what the camera sees and what its holder is doing for those two seconds, one sentence starting "the camera", "finds": how the camera gets from there to the thing, a few words starting with a verb ("swings up to the hallway ahead", "sinks slowly down to the floor and looks under the bed"), "beats": [the stillness — say again here exactly what the thing looks like and where it is, since this is where the camera finds it —, the wrong movement, THE END — one or two sentences each, in the present tense; the first two start with the thing], "says": [what the one filming says first — as they look, or the moment they see it (see "asks") — what a real, frightened person would actually blurt in THIS situation: specific to what the idea says they know (the name of the person they live with, what they heard a minute ago, whose room it is), broken off, breathless, 4 to 12 words — never a stock line ("what are you doing", "who is there", "hello?" on its own), what they whisper as the end lands: what they have just UNDERSTOOD, said out loud and broken off — the turn of THIS idea in their own words (the kind of line: "then who’s in your bed—", for an idea where she is also asleep in her room), 2 to 7 words, never "no", "no no", "oh god" or "what the"], "asks": "looking" if the question is asked BEFORE the camera finds the thing ("Who is up there?"), "found" if it is asked on seeing it ("What is wrong?"), "ends": how THE END ends — "comes" (it comes toward the camera), "stays" (the camera stays on it and the light does not change), "dark" (the light goes out or changes), "away" (the camera turns or swings away from it), "sound": the sound of the thing moving, in a few words}',
+    `${FILMER_SILENT} ${FILMER_WORDS}`,
+    'Answer with JSON only, in English whatever language the idea is in: {"title": a short name for this take (2–5 words), "who": what to call the thing in a sentence ("she", "the figure", "the face" — lower case, 1–3 words), "still": THE SCENE THE CAMERA ARRIVES AT, as one picture, in 2–4 sentences — where the camera is, what is in the dark, exactly what is wrong with it, what little light there is, "opens": WHERE THE CAMERA LOOKS FIRST, as one picture of the same place with the thing NOT in it — nobody at all, unless THE IDEA puts people there (then they are in it, as "still" describes them) — in one or two sentences, "first": what the camera sees and what its holder is doing for those two seconds, one sentence starting "the camera", "finds": how the camera gets from there to the thing, a few words starting with a verb ("swings up to the hallway ahead", "sinks slowly down to the floor and looks under the bed"), "beats": [the stillness — say again here exactly what the thing looks like and where it is, since this is where the camera finds it —, the wrong movement, THE END — one or two sentences each, in the present tense; the first two start with the thing], "says": [] — EMPTY unless THE IDEA gives the one filming words or says they speak; then ONE short line (see THE ONE FILMING, above), "asks": "looking" if that line comes BEFORE the camera finds the thing, "found" if it comes after, "ends": how THE END ends — "comes" (it comes toward the camera), "stays" (the camera stays on it and the light does not change), "dark" (the light goes out or changes), "away" (the camera turns or swings away from it), "sound": the sound of the thing moving, in a few words}',
     ...(worn ? ['…and with it, "radio": what a dispatcher says over the radio as the take opens — ONE short call: a unit number, why they were sent and a MADE-UP house number and street ("Four-twelve, welfare check at fourteen Alder Lane. No lights in three days."); no real agency, no crime, no weapon.'] : []),
   ].join("\n");
 }
@@ -1030,13 +1037,13 @@ export function parseTake(raw: unknown, kind?: "drama"): (Take & { title: string
       ...(/^(?:at|by|beside|outside|in front of)\s\S/.test(stops) ? { stops } : {}),
     };
   }
-  if (says.length < 1) return null;
+  // (the one filming may say NOTHING — silent is the default: filmer-words.ts)
   const ends = String(o.ends ?? "").trim().toLowerCase();
   return {
     title,
     who, still, opens, first, finds,
     beats: [beats[0], beats[1], beats[2]],
-    says: [says[0], says[1] || ""],
+    says: [says[0] || "", says[1] || ""],
     asks: String(o.asks || "").trim().toLowerCase() === "looking" ? "looking" : "found",
     sound,
     ...(radio ? { radio } : {}),

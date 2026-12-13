@@ -350,6 +350,7 @@ export async function generateHouseTake(opts: HouseTakeOptions): Promise<string>
         house: m.house,
         // nobody is filming: nothing is laid on
         lines: null,
+        voice: { lines: [], dropped: [], fixed: true },
         // what the listening model heard in the take AS THE ENGINE MADE IT — it is given no words, so this
         // should be empty (null = it could not be heard)
         spoke: m.spoke,
