@@ -21,6 +21,7 @@ import { storyCameraOf, storyIsStill, type StillCamera } from "./story-motion.ts
 import { posterOf } from "./story-poster.ts";
 import { nameTok } from "./character-prompts.ts";
 import { cameraLookOf, type CameraLook } from "./camera-dress.ts";
+import { FOOTAGE_ONE_TAKE } from "./footage-mode.ts";
 import { houseRoom } from "./house-cam.ts";
 import { placeStateAt, stateNow } from "./place-state.ts";
 // (a character's cast entry ends with what they always have — 2026-11-26, SPEC-S16: cut, it keeps its tag whole)
@@ -718,7 +719,7 @@ export type NextMark = { state: "start" | "next" | "older"; next: number; from: 
 
 /** THE MARKS, for the films a page loaded — NEWEST FIRST, as the Archive reads them. Only a FINISHED film
  *  (not FAILED, its video kept) carries one or is continued from; a film that cannot be continued has none. */
-export function nextMarks(rows: ReadonlyArray<{ id: string; metaJson?: unknown; bodyJson?: unknown; status?: string | null }>): Map<string, NextMark> {
+export function nextMarks(rows: ReadonlyArray<{ id: string; metaJson?: unknown; bodyJson?: unknown; status?: string | null }>, oneTake: boolean = FOOTAGE_ONE_TAKE): Map<string, NextMark> {
   const out = new Map<string, NextMark>();
   const latestOf = new Map<string, { id: string; metaJson?: unknown; bodyJson?: unknown }>();
   const finished = (r: { bodyJson?: unknown; status?: string | null }) => r.status !== "FAILED" && !!oneLine(str(safeParse(r.bodyJson).videoUrl));
@@ -737,6 +738,8 @@ export function nextMarks(rows: ReadonlyArray<{ id: string; metaJson?: unknown; 
     const own = episodeOf(r.metaJson);
     // (found footage: its builder, and the night a tap films — S10c)
     const kept = footageNightOf(latest.metaJson);
+    // (ONE TAKE — footage-mode.ts: found footage is one take, and has no next night to offer)
+    if (kept && oneTake) continue;
     const foot = kept ? { footage: true as const, night: nightAfter(latest.metaJson, kept) } : {};
     out.set(r.id, latest.id === r.id
       // the latest: a film in no series yet starts one; an episode offers the next

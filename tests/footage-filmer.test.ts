@@ -112,7 +112,7 @@ test("the first moment of a held film starts ON its scene, everyone in place —
   assert.match(ONE_RECORDING, /arrives only by being carried or walking in from a real edge of the frame/);
   const srv = src("../app/lib/footage-film.server.ts");
   assert.match(srv, /if \(!from && heldOpening\(i, d\)\) opens = "-";/);
-  assert.match(srv, /const heldOpening = \(i: number, d: DirectedMoment\): boolean => carrying && i === live\(\)\[0\] && live\(\)\.length > 1 && d\.cam === "hand" && !\(d\.seen && !!film\.thing\);/);
+  assert.match(srv, /const heldOpening = \(i: number, d: DirectedMoment\): boolean => carrying && i === live\(\)\[0\] && d\.cam === "hand" && \(live\(\)\.length > 1 \? !\(d\.seen && !!film\.thing\) : FOOTAGE_ONE_TAKE\);/);
 });
 
 test("a carried moment is NOT redrawn: its reference is the thing's portrait when it is seen, else the very frame it goes on from", () => {

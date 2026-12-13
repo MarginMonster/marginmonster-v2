@@ -550,3 +550,30 @@ export const TOKEN_COST_LEGEND: { action: TokenAction; label: string; cost: numb
   { action: "image", label: "Image ad", cost: TOKEN_COST.image },
   { action: "description", label: "Listing / ad copy", cost: TOKEN_COST.description },
 ];
+
+// ---- FOUND FOOTAGE: ONE TAKE, PRICED BY THE SECOND (2026-12-13) ----
+// The owner's rule: "our target profit of 30% … on all things" → price = verified COGS ÷ 0.70, the token valued at the
+// ANNUAL figure (~$0.036 — the cheapest a token is ever sold, so no plan is underwater).
+// The COGS of one take, from the code's own engines and the providers' own pages (fetched 2026-12-13):
+//   THE ROLL — fal "fal-ai/kling-video/o3/pro/reference-to-video", sound on (take.server.ts → rollTake asks
+//     generateAudio: true): "$0.14 (audio on)" a second of video (its standard tier, the fallback, $0.112; Replicate's
+//     Kling 3 Omni pro the same family). A take that comes back with a cut or silent is rolled once more
+//     (TAKE_REROLLS = 1): allowed for at one roll in three → $0.14 × 4/3 = $0.1867 a second.
+//   THE PICTURES — the scene still and the one take's opening frame, google/nano-banana-pro at 2K on Replicate,
+//     $0.15 each, one in three drawn again by the clothed look: 2 × $0.15 × 4/3 = $0.40.
+//   THE REST — the writer and the direction (claude-sonnet-5, two calls, a "write it again" allowed: ~$0.06), the
+//     vision looks at the pictures (~$0.02), the one filming's voice and the listen (~$0.01): $0.09.
+//   → COGS = $0.1867 × seconds + $0.49.   10 s: $2.357 → ÷ 0.70 = $3.367 → ÷ $0.036 = 93.5 → 95 tokens.
+//   (8 s: $1.98 → 80 tokens · 12 s: $2.73 → 110.) The dress (phone, hand, VHS, stamps, clock) is our own ffmpeg: no
+//   surcharge. Rounded UP to a five, as films are.
+export const TOKEN_VALUE_ANNUAL = 0.036;
+export const PROFIT_SHARE = 0.3;
+export const FOOTAGE_COGS = { perSecond: 0.14 * (4 / 3), fixed: 2 * 0.15 * (4 / 3) + 0.09 } as const;
+/** What a found-footage take of these seconds costs us, in dollars. */
+export const footageCogs = (seconds: number): number => FOOTAGE_COGS.perSecond * Math.max(0, Number(seconds) || 0) + FOOTAGE_COGS.fixed;
+/** Its price in tokens: COGS ÷ (1 − PROFIT_SHARE) ÷ the annual token, rounded UP to a five. */
+export function footageTakeTokens(seconds: number): number {
+  const s = Number(seconds) || 0;
+  if (!(s > 0)) return 0;
+  return Math.ceil(footageCogs(s) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL / 5 - 1e-9) * 5;
+}

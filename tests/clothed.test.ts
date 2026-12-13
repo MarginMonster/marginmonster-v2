@@ -280,7 +280,7 @@ test("FOUND FOOTAGE: a take's scene, each moment's, and a house camera's — dre
   assert.ok(take.includes("prompt: takeOpensPrompt(take, aspect), image_input: [imageRef(base, still)]"));
   // A FILM: each moment's scene; its way in drawn from it as it was
   const film = read("app", "lib", "footage-film.server.ts");
-  assert.ok(film.includes("still: dressedInWater(d.take.still)") && film.includes("try { await save(i, { ckStill: await drawClothed({ prompt,"));
+  assert.ok(film.includes("still: dressedInWater(d.take.still)") && film.includes('try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt,'));
   // A HOUSE: the room as the take finds it (somebody asleep) and the scene; the empty room is drawn as it was
   const house = read("app", "lib", "house-take.server.ts");
   assert.ok(house.includes("drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: \"16:9\", output_format: \"jpg\" }, !!o.best, `[house-take] ${what}:`);"));

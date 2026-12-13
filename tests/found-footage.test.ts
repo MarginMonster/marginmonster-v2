@@ -23,18 +23,20 @@ test("the builder is the OWNER'S ALONE until the tier has a name and a price: th
   const ui = read("app", "routes", "web.found-footage.tsx");
   const loader = ui.slice(ui.indexOf("export const loader"), ui.indexOf("export const action"));
   const action = ui.slice(ui.indexOf("export const action"), ui.indexOf("/** A camera card's screen"));
-  assert.ok(loader.includes('if (!isAdminEmail(account.email)) throw new Response("Not found", { status: 404 });'));
-  assert.ok(action.includes('if (!isAdminEmail(account.email)) return json({ error: "Not found" }, { status: 404 });'));
+  // (…until FOUND_FOOTAGE_OPEN=on — footage-mode.ts → footageOpenFrom, the one switch)
+  assert.ok(loader.includes('if (!isAdminEmail(account.email) && !footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN)) throw new Response("Not found", { status: 404 });'));
+  assert.ok(action.includes('if (!isAdminEmail(account.email) && !footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN)) return json({ error: "Not found" }, { status: 404 });'));
   assert.ok(action.indexOf("isAdminEmail") < action.indexOf("enqueueJob"), "the gate comes before anything is queued");
   // what is queued is what take.ts decided — the page sends choices, never a payload; whether a card's words were
   // changed is decided there too, in English and in the words the member was shown (their language)
   assert.ok(action.includes('const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), cast: await castOf(surprise()) }, (s) => tr(lang, s));'));
-  assert.ok(action.includes('await enqueueJob(shop.id, "GENERATE_VIDEO_AD", job.payload);'));
+  assert.ok(action.includes('await enqueueJob(shop.id, "GENERATE_VIDEO_AD", { ...job.payload, ...(cost > 0 ? { prePaid: true, chargedTokens: cost, chargedFromExtra: paid.fromExtra } : {}) });'));
   // a plan with video, and never more than three takes in the making at once
   assert.ok(action.includes('capabilitiesFor(shop.activePlan).has("creatorvideo")'));
   assert.ok(action.includes("if (making >= 3)"));
-  // not charged while it has no price: nothing is spent, so nothing has to be given back
-  assert.ok(!/spendTokens|prePaid|chargedTokens/.test(ui));
+  // PRICED (2026-12-13 — plan-config.ts → footageTakeTokens): taken only when FILM_PRICED is on and it is not an admin
+  // (footage-one-take.test.ts holds the price and the charge)
+  assert.ok(ui.includes("const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds) : 0;"));
 });
 
 test("ONE SCREEN: what was caught — one box first, the cards its starters — the camera, the cut, the settings that apply, the reel, one button; the last tap wins and the button names the pair", () => {
@@ -86,7 +88,8 @@ test("ONE SCREEN: what was caught — one box first, the cards its starters — 
   assert.ok(ui.includes('{s.genre === "drama" ? t("Drama") : t("Horror")}'));
   // settings only where they apply: the house's for the house camera, the shape for the two that can shoot either
   assert.ok(ui.includes("const settings = house || pov || phone || prints || shapeChoosable(pick.camera);") && ui.includes("{settings && ("));
-  for (const s of ['label={t("Time-lapse")}', 'label={t("Night vision")}', '{t("Room")}', '{t("Shape")}']) assert.ok(ui.includes(s), s);
+  assert.ok(!ui.includes('label={t("Time-lapse")}'), "no time-lapse switch (2026-12-13: only when the idea asks)");
+  for (const s of ['label={t("Night vision")}', '{t("Room")}', '{t("Shape")}']) assert.ok(ui.includes(s), s);
   // the room is a ready-made scare's own; any ONE take the writer writes picks one (a house card's version starts in its
   // room) — and the house's kept rooms say their camera. A FILM's moments each have their own room, on the reel.
   assert.ok(ui.includes("const hs = edited ? undefined : houseCard;") && ui.includes("const roomKey = doorOn ? PORCH.key : hs ? hs.room : room;") && ui.includes("const roomPick = written && !film && !doorOn;") && ui.includes("{roomPick ? ("));
@@ -144,7 +147,7 @@ test("THE QUEUE'S BRANCH: one take, handheld or house, resumed from its own chec
   // A FILM — the outline the member approved, or more than one moment asked for — goes to the film's maker, with the
   // payload itself as what it resumes from (its own checkpoints, and the one take's it can fall back to); a film from a
   // card left as it was starts from that card. ANYTHING ELSE is one take, by the same two calls as ever.
-  assert.ok(branch.includes('const takeFilm = !!ck("takeOutline") || (typeof payload.takeMoments === "number" && payload.takeMoments > 1);'));
+  assert.ok(branch.includes('const takeFilm = !!ck("takeOutline") || (typeof payload.takeMoments === "number" && payload.takeMoments > 1)') && branch.includes("|| payload.takeMoments === 1;"));
   assert.ok(branch.includes('const takeAssetId = takeFilm\n          ? await (await import("./footage-film.server")).generateFootageFilm({'));
   assert.ok(branch.includes('outline: (await import("./footage-film")).cleanFootageOutline(ck("takeOutline")) || undefined,'), "what the page sent is cleaned again before it is filmed");
   assert.ok(branch.includes('from: ck("takeFrom") || ck("takeIdea"),') && branch.includes('moments: typeof payload.takeMoments === "number" ? payload.takeMoments : undefined,') && branch.includes("resume: ck,"));
@@ -288,7 +291,7 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
   assert.ok(action.includes("return roll(film);") && action.includes("return roll(job);"));
   // ONE queue for both: three in the making at once (a film counts as one), nothing charged
   const roll = action.slice(action.indexOf("const roll = async"), action.indexOf('if (intent === "film") {'));
-  assert.ok(roll.includes("if (making >= 3)") && roll.includes('await enqueueJob(shop.id, "GENERATE_VIDEO_AD", job.payload);'));
+  assert.ok(roll.includes("if (making >= 3)") && roll.includes('await enqueueJob(shop.id, "GENERATE_VIDEO_AD", { ...job.payload, ...(cost > 0 ? { prePaid: true, chargedTokens: cost, chargedFromExtra: paid.fromExtra } : {}) });'));
   // the writer is the film's server module, loaded only when it is asked for (as the loader loads the house)
   assert.ok(action.includes('const writer = await import("../lib/footage-film.server");'));
   const srv = read("app", "lib", "footage-film.server.ts");
@@ -298,7 +301,8 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
 test("ONE MOMENT IS TODAY'S TAKE: the cut at one posts exactly the form one take always posted", () => {
   const ui = page();
   // a film of three unless they say; one is the single take
-  assert.ok(ui.includes("const [count, setCount] = useState(3);") && ui.includes("const film = count > 1;"));
+  // (ONE TAKE — footage-mode.ts: one, written as one scene, always through the film's maker)
+  assert.ok(ui.includes("const [count, setCount] = useState(FOOTAGE_ONE_TAKE ? 1 : 3);") && ui.includes("const film = FOOTAGE_ONE_TAKE || count > 1;"));
   const at = ui.indexOf("{!film ? (");
   const form = ui.slice(at, ui.indexOf("</fetcher.Form>", at)).split("\n").slice(1).map((l) => l.trim());
   assert.deepEqual(form.slice(0, 14), [
@@ -321,7 +325,7 @@ test("ONE MOMENT IS TODAY'S TAKE: the cut at one posts exactly the form one take
     "<button type=\"submit\" className={`ff-go${rolling ? \" is-rolling\" : \"\"}`} disabled={!canGo}>",
   ]);
   // …with the time-lapse the scare starts with, as before (a FILM's starts off — footageFilmJob)
-  assert.ok(ui.includes("const lapseOn = lapse ?? (film ? false : !!houseCard?.lapseOn);"));
+  assert.ok(ui.includes("const lapseOn = FOOTAGE_ONE_TAKE ? false : lapse ?? (film ? false : !!houseCard?.lapseOn);"));
 });
 
 test("THE CUT: one control — a strip of film over a real range input, one take to eight moments, with the length and how long it takes", () => {
@@ -333,7 +337,7 @@ test("THE CUT: one control — a strip of film over a real range input, one take
   assert.ok(ui.includes("const [lo, hi] = n === 1 ? footageEta(camera) : footageFilmEta({ camera, moments: ms });"));
   // (a reel of that many moments is reckoned by its own seconds; before one is written, each at its camera's usual length)
   assert.ok(ui.includes("const ms = written && written.length === n ? [...written] : standIn(camera, n);"));
-  assert.ok(ui.includes("const standIn = (camera: CameraLook, n: number): FootageMoment[] => Array.from({ length: n }, () => ({ when: \"\", line: \"\", seconds: momentSeconds(camera, undefined) }));"));
+  assert.ok(ui.includes("const standIn = (camera: CameraLook, n: number): FootageMoment[] => Array.from({ length: n }, () => ({ when: \"\", line: \"\", seconds: FOOTAGE_ONE_TAKE ? FOOTAGE_ONE_TAKE_SECONDS : momentSeconds(camera, undefined) }));"));
   // the button's estimate is the same reckoning
   assert.ok(ui.includes("const [lo, hi] = film ? footageFilmEta({ camera: pick.camera, moments: plan }) : footageEta(pick.camera);"));
 });
@@ -361,7 +365,8 @@ test("THE REEL: what is posted is the reel as the member left it — and the ser
   const job = footageFilmJob(form);
   assert.ok(job.ok);
   if (!job.ok) return;
-  assert.equal(job.moments, 2);
+  // (ONE TAKE — an old saved reel of two moments is ONE shot: its first, at the length rule's ten seconds)
+  assert.equal(job.moments, 1);
   const filmed = JSON.parse(String(job.payload.takeOutline));
   // the camera on the form wins (carried the same way: a phone's moments, filmed on a camcorder), its shape with it
   assert.equal(filmed.camera, "camcorder");
@@ -369,11 +374,12 @@ test("THE REEL: what is posted is the reel as the member left it — and the ser
   // their words are the words filmed; the card is a card; the seconds are a moment's; nothing else of the page's survives
   assert.equal(filmed.moments[0].line, "My own line: Biscuit pretends to sleep, one eye open on the fridge.");
   assert.equal(filmed.moments[0].when, "DAY 1 · 7:42 PM");
-  assert.equal(filmed.moments[0].seconds, 12);
-  assert.ok(!("key" in filmed.moments[0]) && !("key" in filmed.moments[1]));
+  assert.equal(filmed.moments[0].seconds, 10);
+  assert.ok(filmed.moments.length === 1 && !("key" in filmed.moments[0]));
   assert.ok(filmed.title.length <= FOOTAGE_LIMITS.title);
   // …and it is exactly what cleanFootageOutline makes of it — the job the queue runs cleans it once more (job-queue.server.ts)
-  assert.deepEqual(filmed, { ...cleanFootageOutline(reel), camera: "camcorder", aspect: "16:9" });
+  const cleaned = cleanFootageOutline(reel)!;
+  assert.deepEqual(filmed, { ...cleaned, camera: "camcorder", aspect: "16:9", moments: [{ ...cleaned.moments[0], seconds: 10 }] });
   // a house's rooms cannot be walked through with a phone: refused, in words the page shows
   const other = footageFilmJob({ ...form, camera: "house" });
   assert.deepEqual(other, { ok: false, error: FOOTAGE_OUTLINE_OTHER_CAMERA });
@@ -381,12 +387,12 @@ test("THE REEL: what is posted is the reel as the member left it — and the ser
   // what is not an outline is refused; an outline cut down to one moment is ONE take, queued as one always is
   assert.deepEqual(footageFilmJob({ ...form, outline: "{not json" }), { ok: false, error: FOOTAGE_OUTLINE_UNREADABLE });
   const one = footageFilmJob({ ...form, outline: JSON.stringify({ ...reel, moments: [reel.moments[0]] }) });
-  assert.ok(one.ok && one.moments === 1 && !("takeOutline" in one.payload) && one.payload.contentType === "take");
+  assert.ok(one.ok && one.moments === 1 && "takeOutline" in one.payload && one.payload.contentType === "take");
   // a HOUSE film: night vision on, the time-lapse off unless switched on
   const house = { ...reel, camera: "house", aspect: "16:9", moments: reel.moments.map((m, i) => ({ ...m, room: i ? "kitchen" : "living", seconds: 15 })) };
   const hj = footageFilmJob({ scare: "own", own: "x", camera: "house", aspect: "16:9", lapse: "0", ir: "1", outline: JSON.stringify(house) });
   assert.ok(hj.ok && hj.payload.takeLapse === false && hj.payload.takeIr === true);
-  if (hj.ok) assert.deepEqual(JSON.parse(String(hj.payload.takeOutline)).moments.map((m: { room: string }) => m.room), ["living", "kitchen"]);
+  if (hj.ok) assert.deepEqual(JSON.parse(String(hj.payload.takeOutline)).moments.map((m: { room: string }) => m.room), ["living"]);
 });
 
 test("THE WRITER, ASKED BY THE PAGE: the moments from what one press would film; one moment again — a new one says where it sits", async () => {
@@ -397,7 +403,7 @@ test("THE WRITER, ASKED BY THE PAGE: the moments from what one press would film;
   for (const f of ['name="intent" value="outline"', 'name="scare" value={pick.scare}', 'name="camera" value={pick.camera}', 'name="aspect" value={aspect}', 'name="own" value={ownSent}', 'name="lapse"', 'name="ir"', 'name="moments" value={count}']) assert.ok(fields.includes(f), f);
   // what the server makes of it: a card left as it was is its own words and where the film starts
   const ask = footageOutlineAsk({ scare: "overbed", camera: "house", aspect: "16:9", lapse: "0", ir: "1", moments: "4" });
-  assert.ok(ask.ok && ask.from === "overbed" && ask.camera === "house" && ask.count === 4 && ask.idea.length > 20);
+  assert.ok(ask.ok && ask.from === "overbed" && ask.camera === "house" && ask.count === 1 && ask.idea.length > 20);
   // words of their own too few to write from: said, in the page's words
   const none = footageOutlineAsk({ scare: "own", own: "dog", camera: "phone", moments: "3" });
   assert.deepEqual(none, { ok: false, error: "Say what happens, in a few words." });
@@ -470,7 +476,7 @@ test("WHILE THE WRITER WRITES, the tape's label says the film the cut asked for 
   const { footageSeconds, momentSeconds } = await import("../app/lib/footage-film.ts");
   assert.ok(!ui.includes("about half a minute"));
   assert.ok(ui.includes("const asked = standIn(pick.camera, count);") && ui.includes("const askedEta = footageFilmEta({ camera: pick.camera, moments: asked });"));
-  assert.ok(ui.includes('{t("{n} moments", { n: count })} · ≈ {clockOf(footageSeconds({ moments: asked }))} · {t("ready in ~{lo}–{hi} min", { lo: askedEta[0], hi: askedEta[1] })}'));
+  assert.ok(ui.includes('{FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: FOOTAGE_ONE_TAKE_SECONDS }) : <>{t("{n} moments", { n: count })} · ≈ {clockOf(footageSeconds({ moments: asked }))}</>} · {t("ready in ~{lo}–{hi} min", { lo: askedEta[0], hi: askedEta[1] })}'));
   // eight house moments are over two minutes of film — what the label printed as "about half a minute"
   const eight = Array.from({ length: 8 }, () => ({ when: "", line: "", seconds: momentSeconds("house", undefined) }));
   assert.ok(footageSeconds({ moments: eight }) >= 120);
@@ -486,7 +492,7 @@ test("THE REEL'S LIMITS: the engine's own — words, seconds, moments; removing 
   assert.deepEqual([momentSeconds("phone", 5), momentSeconds("phone", 13), momentSeconds("house", 9), momentSeconds("house", 16)], [6, 12, 10, 15]);
   // two moments at least (fewer is one take: the cut does that), eight at most
   assert.ok(ui.includes("disabled={shown.moments.length <= 2 || mine}"));
-  assert.ok(ui.includes("{shown.moments.length < FOOTAGE_MAX_MOMENTS && !otherCam && (") && FOOTAGE_MAX_MOMENTS === 8);
+  assert.ok(ui.includes("{!FOOTAGE_ONE_TAKE && shown.moments.length < FOOTAGE_MAX_MOMENTS && !otherCam && (") && FOOTAGE_MAX_MOMENTS === 8);
   // removing is a second tap ("Remove?"), and lets go by itself
   assert.ok(ui.includes("if (armDel !== key) { setArmDel(key); return; }") && ui.includes('{armDel === m.key ? t("Remove?") : <Ico n="x" size={14} />}'));
   assert.ok(ui.includes("useEffect(() => { if (!armDel) return; const id = window.setTimeout(() => setArmDel(null), 3500); return () => window.clearTimeout(id); }, [armDel]);"));
@@ -582,7 +588,7 @@ test("PHASE C — HORROR POV: a camera card; then pick a place and slide the met
   assert.ok(ui.includes('const CAM_ORDER: readonly CameraLook[] = ["house", "bodycam", "phone", "camcorder", "vhs", "pov", "bare"];'));
   // a link opens it with its place and meter showing; tapping its card does the same, and keeps it a film
   assert.ok(ui.includes(`useState<"camera" | "cut" | "set" | null>(() => (!d.next && params.get("camera") === "pov" ? "set" : null))`));
-  assert.ok(ui.includes(`if (cam === "pov") { setOpen("set"); setCount((c) => Math.max(2, c)); }`) && ui.includes("min={next || pov ? 2 : 1} />"));
+  assert.ok(ui.includes(`if (cam === "pov") { setOpen("set"); if (!FOOTAGE_ONE_TAKE) setCount((c) => Math.max(2, c)); }`) && ui.includes("min={next || pov ? 2 : 1} />"));
   // the place: chips, one tap; the meter: a real slider 1–5, 44 px tall, its level named in words
   assert.ok(ui.includes("{POV_PLACES.map((p) => (") && ui.includes('type="range" min={POV_SCARY_MIN} max={POV_SCARY_MAX} step={1} value={scary}'));
   assert.ok(ui.includes(".ff-meter input[type=range]{flex:1;min-height:44px;") && ui.includes(".ff-meter-val{flex:none;display:grid;place-items:center;width:44px;height:44px;"));

@@ -42,6 +42,10 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type R
 import { db } from "../db.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { isAdminEmail } from "../lib/admin.server";
+import { refundTokens, spendTokens } from "../lib/tokens.server";
+import { footageTakeTokens } from "../lib/plan-config";
+import { filmPricedFrom } from "../lib/film-length";
+import { footageOpenFrom } from "../lib/footage-mode";
 import { capabilitiesFor } from "../lib/capabilities.server";
 import { enqueueJob } from "../lib/job-queue.server";
 import { readUiLang, tr } from "../lib/ui-i18n";
@@ -55,7 +59,7 @@ import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace } f
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
-  FOOTAGE_CARDS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_UNREADABLE, camStamp, cardWords, cleanFootageOutline, footageClocks, footageFilmEta, footageFilmJob, footageOutlineAsk, outlineCast,
+  FOOTAGE_CARDS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_ONE_TAKE, FOOTAGE_ONE_TAKE_SECONDS, FOOTAGE_OUTLINE_UNREADABLE, camStamp, cardWords, cleanFootageOutline, footageClocks, footageFilmEta, footageFilmJob, footageOutlineAsk, outlineCast,
   footageSeconds, momentCount, momentSeconds, porchFilm, type FootageMoment, type FootageOutline,
 } from "../lib/footage-film";
 import { nightBanner, type NightBanner } from "../lib/film-series";
@@ -70,7 +74,8 @@ export const meta: MetaFunction = ({ matches }) => {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { account, shop } = await requireWebIdentity(request);
-  if (!isAdminEmail(account.email)) throw new Response("Not found", { status: 404 });
+  // (ADMIN-ONLY until FOUND_FOOTAGE_OPEN=on — footage-mode.ts → footageOpenFrom: the one switch)
+  if (!isAdminEmail(account.email) && !footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN)) throw new Response("Not found", { status: 404 });
   // THE SHOP'S HOUSE: which rooms its cameras have already seen (a room it has is used as it was drawn)
   let kept: string[] = [];
   try {
@@ -83,7 +88,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // another shop's, or not found footage opens the builder as it always opens.
   let next: NightBanner | null = null;
   const askedNext = (new URL(request.url).searchParams.get("next") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
-  if (askedNext) {
+  if (askedNext && !FOOTAGE_ONE_TAKE) {
     try {
       const { footageNextFor } = await import("../lib/footage-film.server");
       const s = await footageNextFor(shop.id, askedNext);
@@ -98,6 +103,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return json({
     castRoster,
     hasPlan: !!shop.activePlan?.active,
+    // THE PRICE (plan-config.ts → footageTakeTokens: COGS ÷ 0.70 at the annual token): what one take of the rule's ten
+    // seconds is charged — and whether it is (the Movie Maker's own switch, FILM_PRICED; an admin is never charged)
+    takeTokens: footageTakeTokens(FOOTAGE_ONE_TAKE_SECONDS),
+    priced: filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email),
     canFilm: !!shop.activePlan?.active && capabilitiesFor(shop.activePlan).has("creatorvideo"),
     kept,
     next,
@@ -126,7 +135,7 @@ export const DOOR_IDEAS: ReadonlyArray<{ key: string; name: string; text: string
 export const action = async ({ request }: ActionFunctionArgs) => {
   const lang = readUiLang(request);
   const { account, shop } = await requireWebIdentity(request);
-  if (!isAdminEmail(account.email)) return json({ error: "Not found" }, { status: 404 });
+  if (!isAdminEmail(account.email) && !footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN)) return json({ error: "Not found" }, { status: 404 });
   const form = await request.formData();
   const intent = String(form.get("intent") || "");
   if (!INTENTS.includes(intent)) return json({ error: tr(lang, "Unknown action.") }, { status: 400 });
@@ -149,7 +158,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const surprise = (): string | undefined => (form.get("next") ? undefined : crypto.randomUUID());
   const nightOf = async () => {
     const id = String(form.get("next") || "");
-    if (!id) return null;
+    if (!id || FOOTAGE_ONE_TAKE) return null;
     try { return await (await import("../lib/footage-film.server")).footageNextFor(shop.id, id); }
     catch (e) { console.error(`[found-footage] the next night could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); return null; }
   };
@@ -189,10 +198,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // (three takes in the making at once is plenty — a fourth press is a slip of the finger)
     const making = await db.job.count({ where: { shopId: shop.id, type: "GENERATE_VIDEO_AD", status: { in: ["PENDING", "IN_PROGRESS"] }, payload: { contains: '"contentType":"take"' } } });
     if (making >= 3) return json({ error: tr(lang, "Three takes are already being made — wait for one to land in your Archive.") });
+    // THE PRICE, BY THE SECOND (plan-config.ts → footageTakeTokens): the one take's own seconds — taken before it is
+    // queued, given back if it cannot be (and by the queue if it fails: prePaid / chargedTokens). FILM_PRICED=off, or
+    // an admin: nothing is taken.
+    const outline = typeof job.payload.takeOutline === "string" ? cleanFootageOutline(job.payload.takeOutline) : null;
+    const seconds = outline?.moments.length === 1 ? outline.moments[0].seconds : FOOTAGE_ONE_TAKE_SECONDS;
+    const cost = filmPricedFrom(process.env.FILM_PRICED) && !isAdminEmail(account.email) ? footageTakeTokens(seconds) : 0;
+    let unbacked = 0, unbackedFromExtra = 0;
     try {
-      const jobId = await enqueueJob(shop.id, "GENERATE_VIDEO_AD", job.payload);
-      return json({ ok: true as const, jobId, name: job.name });
+      const paid = cost > 0 ? await spendTokens(shop.id, cost) : { fromExtra: 0 };
+      unbacked = cost; unbackedFromExtra = paid.fromExtra;
+      const jobId = await enqueueJob(shop.id, "GENERATE_VIDEO_AD", { ...job.payload, ...(cost > 0 ? { prePaid: true, chargedTokens: cost, chargedFromExtra: paid.fromExtra } : {}) });
+      unbacked = 0;
+      return json({ ok: true as const, jobId, name: job.name, cost });
     } catch (e) {
+      if (unbacked > 0) { try { await refundTokens(shop.id, unbacked, unbackedFromExtra); } catch { /* the owed-refund path logs inside */ } }
+      if (e instanceof Error && e.name === "InsufficientTokensError") return json({ error: e.message });
       console.error("[found-footage] the take could not be queued:", e instanceof Error ? e.message : e);
       return json({ error: tr(lang, "Couldn't start the render — try again in a moment.") });
     }
@@ -285,7 +306,7 @@ const filmable = (line: string): boolean => line.replace(/[^\p{L}\p{N}]+/gu, "")
 /** One take's length on this camera (a house take is the walk-in's fifteen seconds). */
 const oneTake = (camera: CameraLook): number => (camera === "house" ? HOUSE_TAKE_SECONDS : TAKE_SECONDS);
 /** Before anything is written, a film of `n` moments as the cut reckons it: each at its camera's usual length. */
-const standIn = (camera: CameraLook, n: number): FootageMoment[] => Array.from({ length: n }, () => ({ when: "", line: "", seconds: momentSeconds(camera, undefined) }));
+const standIn = (camera: CameraLook, n: number): FootageMoment[] => Array.from({ length: n }, () => ({ when: "", line: "", seconds: FOOTAGE_ONE_TAKE ? FOOTAGE_ONE_TAKE_SECONDS : momentSeconds(camera, undefined) }));
 /** How long a moment may be on this camera (footage-film.ts → momentSeconds: 6–12 held or worn; 10–15 on a wall). */
 const secondsSpan = (camera: CameraLook): [number, number] => (camera === "house" ? [10, HOUSE_TAKE_SECONDS] : [6, 12]);
 
@@ -304,6 +325,9 @@ const outlineOf = (r: Reel, camera: CameraLook, aspect: "9:16" | "16:9"): Footag
   moments: r.moments.filter((m) => filmable(m.line)).map(({ key: _key, ...m }) => m),
 });
 /** Where this tab keeps the reel it is working on (sessionStorage). */
+/** BACK — where a camera is picked: the Horror house's "More horror" room (HorrorHallV2.tsx → MENU_HASH), opened at rest on a
+ *  cold load — never the Movie Maker's front (the owner, 2026-12-13). */
+export const FOOTAGE_BACK = "/web/film?room=horror#more-horror";
 const REEL_KEPT = "ff-reel-v1";
 /** THE HAND HOLDING THE PHONE: each skin tone's name (its swatch is camera-dress.ts → HAND_SWATCH) */
 const TONE_NAMES: Record<HandTone, string> = { light: "Light skin", tan: "Tan skin", brown: "Brown skin", deep: "Deep brown skin" };
@@ -475,11 +499,12 @@ export default function FoundFootage() {
   // THE DOORBELL: the house camera, on the porch (a link: ?camera=doorbell)
   const [door, setDoor] = useState(() => !d.next && params.get("camera") === "doorbell");
   // THE CUT: how many moments — a film of three unless they say (one is today's single take)
-  const [count, setCount] = useState(3);
+  // (ONE TAKE — footage-mode.ts: always one, written as one scene)
+  const [count, setCount] = useState(FOOTAGE_ONE_TAKE ? 1 : 3);
   // HORROR POV (Phase C): the place picked and the scary meter (1–5, the middle to start)
   const [povAt, setPovAt] = useState(() => povPlace(params.get("place"))?.key || POV_PLACES[0].key);
   const [scary, setScary] = useState(3);
-  const film = count > 1;
+  const film = FOOTAGE_ONE_TAKE || count > 1;
   // which step card is open (one at a time, none to start: the defaults are made to be breezed through)
   const [open, setOpen] = useState<"camera" | "cut" | "set" | null>(() => (!d.next && params.get("camera") === "pov" ? "set" : null));
   const tap = (k: "camera" | "cut" | "set") => setOpen((o) => (o === k ? null : k));
@@ -499,7 +524,8 @@ export default function FoundFootage() {
   const houseCard = house && scare ? houseScare(scare.key) : undefined;
   // (a ready-made house scare, as it is: its own room)
   const hs = edited ? undefined : houseCard;
-  const lapseOn = lapse ?? (film ? false : !!houseCard?.lapseOn);
+  // (ONE TAKE: no time-lapse switch — the owner, 2026-12-13: "doesn't belong unless prompted")
+  const lapseOn = FOOTAGE_ONE_TAKE ? false : lapse ?? (film ? false : !!houseCard?.lapseOn);
   const roomKey = doorOn ? PORCH.key : hs ? hs.room : room;
   // (the room is picked here for ONE take of their own words; a film's moments each have theirs, on the reel — and
   //  the doorbell's are all the porch)
@@ -568,7 +594,7 @@ export default function FoundFootage() {
   const chooseCamera = (cam: CameraLook) => {
     setDoor(false);
     // (the POV: its place and meter come up at once, and it is a film — two moments at least)
-    if (cam === "pov") { setOpen("set"); setCount((c) => Math.max(2, c)); }
+    if (cam === "pov") { setOpen("set"); if (!FOOTAGE_ONE_TAKE) setCount((c) => Math.max(2, c)); }
     if (familyOf(cam) === "hand") setLastHand(cam);
     setLapse(null);
     // THEIR WORDS ARE NEVER THROWN AWAY: a card being changed that this camera cannot film becomes their own idea
@@ -693,7 +719,7 @@ export default function FoundFootage() {
     try {
       const k = JSON.parse(window.sessionStorage.getItem(REEL_KEPT) || "null") as { reel?: unknown; from?: unknown; count?: unknown; pick?: Partial<FootagePick>; own?: unknown; wide?: unknown; lapse?: unknown; ir?: unknown; hand?: unknown; rolled?: unknown; next?: unknown } | null;
       const o = k ? cleanFootageOutline(k.reel) : null;
-      if (!k || !o || o.moments.length < 2) return;
+      if (!k || !o || (FOOTAGE_ONE_TAKE ? o.moments.length !== 1 : o.moments.length < 2)) return;
       // (a reel comes back only on the night it was written for — a next night's never over new footage, nor the other
       //  way round: S10c)
       if (String(k.next ?? "") !== (d.next?.from || "")) return;
@@ -709,7 +735,7 @@ export default function FoundFootage() {
       { const kept = handToneOf(k.hand); setHandOn(!!kept); if (kept) setTone(kept); }
       setReel(reelOf(o));
       setReelFrom(String(k.from ?? ""));
-      setCount(momentCount(k.count));
+      setCount(FOOTAGE_ONE_TAKE ? 1 : momentCount(k.count));
       if (typeof k.rolled === "string") setRolledAs(k.rolled);
     } catch { /* a nicety: a browser that keeps nothing simply starts empty */ }
   }, []);
@@ -820,7 +846,7 @@ export default function FoundFootage() {
           {/* 1 · WHO — the camera's own screen, with who is in it standing there */}
           <FootageStage look={stageLook} face={d.castRoster.find((f) => f.id === castId) || null} roster={d.castRoster} open={castOpen}
             onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName}
-            back={{ href: "/web/film", label: t("Movie Maker") }} calm={calmMo} t={t}
+            back={{ href: FOOTAGE_BACK, label: t("More horror") }} calm={calmMo} t={t}
             below={pov ? (
               <div className="fs-below ff-sets ff-pov">
                 <div role="radiogroup" aria-label={t("Where")}>
@@ -846,7 +872,7 @@ export default function FoundFootage() {
       {!lander && <header className="ff-hero">
         <video ref={heroVid} className="ff-hero-vid" src="/landing/ff-cam-house.mp4" poster="/landing/ff-cam-house.jpg" muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1} />
         <span className="ff-hero-scrim" aria-hidden="true" />
-        <Link to="/web/film" className="ff-back"><span aria-hidden="true">‹</span> {t("Movie Maker")}</Link>
+        <Link to={FOOTAGE_BACK} className="ff-back"><span aria-hidden="true">‹</span> {t("More horror")}</Link>
         <RecLight />
         <div className="ff-hero-copy">
           <span className="ff-eyebrow"><Ico n="camera" size={13} /> {t("Found footage")}</span>
@@ -956,7 +982,7 @@ export default function FoundFootage() {
       {lander && (
         <button type="button" className={`ff-sets-row${setsOpen ? " on" : ""}`} aria-expanded={setsOpen} aria-controls="ff-steps" onClick={() => setSetsOpen((o) => !o)}>
           <Ico n="sliders" size={17} />
-          <span className="ff-sets-row-t"><b>{t("Settings")}</b><small>{[film ? t("{n} moments", { n: count }) : t("One take"), aspect, prints ? stampSum : "", house && !doorOn ? (ir ? t("Night vision") : t("Lamp lit")) : "", held ? t("In your hand") : ""].filter(Boolean).join(" · ")}</small></span>
+          <span className="ff-sets-row-t"><b>{t("Settings")}</b><small>{[FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: FOOTAGE_ONE_TAKE_SECONDS }) : film ? t("{n} moments", { n: count }) : t("One take"), aspect, prints ? stampSum : "", house && !doorOn ? (ir ? t("Night vision") : t("Lamp lit")) : "", held ? t("In your hand") : ""].filter(Boolean).join(" · ")}</small></span>
           <i aria-hidden="true">{setsOpen ? "▴" : "▾"}</i>
         </button>
       )}
@@ -1000,14 +1026,14 @@ export default function FoundFootage() {
           </div>
         )}
         {/* 3 · THE CUT — one take, or a film of up to eight moments */}
-        <button type="button" style={{ order: 3 }} className={`ff-step${settings ? "" : " ff-step-wide"}${open === "cut" ? " on" : ""}`} aria-expanded={open === "cut"} aria-controls="ff-p-cut" onClick={() => tap("cut")}>
+        {!FOOTAGE_ONE_TAKE && <button type="button" style={{ order: 3 }} className={`ff-step${settings ? "" : " ff-step-wide"}${open === "cut" ? " on" : ""}`} aria-expanded={open === "cut"} aria-controls="ff-p-cut" onClick={() => tap("cut")}>
           <span className="ff-step-n" aria-hidden="true">3</span>
           <span className="ff-step-top">
             <span className="ff-step-face ff-step-counter" aria-hidden="true">{film ? `×${count}` : "×1"}</span>
             <span className="ff-step-ttl"><span className="ff-step-kick">{t("The cut")}</span><b>{film ? t("{n} moments", { n: count }) : t("One take")}</b></span>
           </span>
           <span className="ff-step-val">≈ {clockOf(secs)} · {t("ready in ~{lo}–{hi} min", { lo, hi })}</span>
-        </button>
+        </button>}
         {/* 4 · THE SETTINGS — only what this camera has */}
         {settings && (
           <button type="button" style={{ order: 4 }} className={`ff-step ff-step-set${open === "set" ? " on" : ""}`} aria-expanded={open === "set"} aria-controls="ff-p-set" onClick={() => tap("set")}>
@@ -1019,7 +1045,7 @@ export default function FoundFootage() {
             <span className="ff-step-val">{setSum}</span>
           </button>
         )}
-        {open === "cut" && (
+        {open === "cut" && !FOOTAGE_ONE_TAKE && (
           <div className="ff-panel" id="ff-p-cut" style={{ order: 5 }}>
             <CutStrip value={count} onChange={setCount} camera={pick.camera} written={shown && !otherCam ? shown.moments : undefined} t={t} min={next || pov ? 2 : 1} />
             <p className="ff-panel-note">{t("One take is one moment, as it always was. Two or more is a film from the same camera: a card on black before each moment — NIGHT 2 · 3:07 AM — and each one closer than the last.")}</p>
@@ -1050,7 +1076,6 @@ export default function FoundFootage() {
               </div>
             ) : house ? (
               <div className="ff-sets">
-                <Switch on={lapseOn} onChange={setLapse} label={t("Time-lapse")} sub={t("Hours race by on its clock while it stands there.")} />
                 <Switch on={ir} onChange={setIr} label={t("Night vision")} sub={ir ? t("The camera's infrared: grey, grainy, eyes that catch the light.") : t("Off: one small lamp is lit, in colour.")} />
                 {roomPick ? (
                   <div className="ff-rooms" role="radiogroup" aria-label={t("Room")}>
@@ -1122,7 +1147,7 @@ export default function FoundFootage() {
             <b className="ff-tape-name">{t("Writing the footage…")}</b>
             {/* (what the cut asked for — its own length: a fixed "half a minute" was printed over eight moments, 2:10
                 of film — review, 2026-11-25) */}
-            <span className="ff-tape-sum">{t("{n} moments", { n: count })} · ≈ {clockOf(footageSeconds({ moments: asked }))} · {t("ready in ~{lo}–{hi} min", { lo: askedEta[0], hi: askedEta[1] })}</span>
+            <span className="ff-tape-sum">{FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: FOOTAGE_ONE_TAKE_SECONDS }) : <>{t("{n} moments", { n: count })} · ≈ {clockOf(footageSeconds({ moments: asked }))}</>} · {t("ready in ~{lo}–{hi} min", { lo: askedEta[0], hi: askedEta[1] })}</span>
           </div>
           <ol className="ff-strip">
             {Array.from({ length: count }, (_, i) => (
@@ -1144,7 +1169,7 @@ export default function FoundFootage() {
               onChange={(e) => { const v = e.target.value.replace(/[\r\n]+/g, " "); setReel((x) => (x ? { ...x, title: v } : x)); }}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
             <span className="ff-tape-sum">
-              {t("{n} moments", { n: shown.moments.length })} · ≈ {clockOf(footageSeconds(shown))} · {t("ready in ~{lo}–{hi} min", { lo, hi })}
+              {FOOTAGE_ONE_TAKE ? t("One take · {s} s", { s: FOOTAGE_ONE_TAKE_SECONDS }) : <>{t("{n} moments", { n: shown.moments.length })} · ≈ {clockOf(footageSeconds(shown))}</>} · {t("ready in ~{lo}–{hi} min", { lo, hi })}
             </span>
           </div>
           {/* THE PLACE AND THE THING, said once: drawn from these words in every moment */}
@@ -1164,7 +1189,7 @@ export default function FoundFootage() {
               const n = i + 1;
               return (
                 <li className={`ff-mo${mine ? " is-retaking" : ""}`} key={m.key} style={{ ["--i" as string]: i } as CSSProperties}>
-                  <div className="ff-mo-bar">
+                  {!FOOTAGE_ONE_TAKE && <div className="ff-mo-bar">
                     <span className="ff-mo-n">{t("Moment {n}", { n })}{i === shown.moments.length - 1 ? <em> · {t("the payoff")}</em> : null}</span>
                     <span className="ff-mo-moves">
                       <button type="button" className="ff-ico-btn" onClick={() => move(i, -1)} disabled={i === 0 || mine} aria-label={t("Move moment {n} earlier", { n })}>↑</button>
@@ -1174,7 +1199,7 @@ export default function FoundFootage() {
                         {armDel === m.key ? t("Remove?") : <Ico n="x" size={14} />}
                       </button>
                     </span>
-                  </div>
+                  </div>}
                   {/* ITS CARD, as the film shows it: white on black — tap to retype */}
                   <label className="ff-mo-card" hidden={!FOOTAGE_CARDS} style={FOOTAGE_CARDS ? undefined : { display: "none" }}>
                     <span className="ff-sr">{t("The card before moment {n}", { n })}</span>
@@ -1184,19 +1209,19 @@ export default function FoundFootage() {
                   </label>
                   {/* ITS FRAME — the line set in it like a caption on evidence: tap it to rewrite it */}
                   <Viewfinder camera={shown.camera} tall={tall} clock={clock} seconds={m.seconds} cam={shown.camera === "house" ? (m.room === PORCH.key ? PORCH.camera.camName : `CAM ${houseCams.indexOf(m.room || "living") + 1}`) : undefined} osd={mine ? "◀◀ REWIND" : undefined}>
-                    <GrowArea className="ff-vf-line" value={m.line} maxLength={FOOTAGE_LIMITS.line} disabled={mine} aria-label={t("What the camera catches in moment {n}", { n })}
-                      placeholder={t("What the camera catches…")} onChange={(e) => change(m.key, { line: e.target.value.replace(/[\r\n]+/g, " ") })}
+                    <GrowArea className="ff-vf-line" value={m.line} maxLength={FOOTAGE_LIMITS.line} disabled={mine} aria-label={FOOTAGE_ONE_TAKE ? t("What the camera sees, start to end") : t("What the camera catches in moment {n}", { n })}
+                      placeholder={FOOTAGE_ONE_TAKE ? t("What the camera sees, start to end") : t("What the camera catches…")} onChange={(e) => change(m.key, { line: e.target.value.replace(/[\r\n]+/g, " ") })}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
                   </Viewfinder>
                   <div className="ff-mo-tools">
-                    <button type="button" className="ff-dicebtn" onClick={() => reel && askAgain(reel, m.key)} disabled={retaking || writing || otherCam}>
+                    {!FOOTAGE_ONE_TAKE && <button type="button" className="ff-dicebtn" onClick={() => reel && askAgain(reel, m.key)} disabled={retaking || writing || otherCam}>
                       <Dice /> {mine ? t("Rewinding…") : t("Another take")}
-                    </button>
-                    <span className="ff-secs" role="group" aria-label={t("Seconds of moment {n}", { n })}>
+                    </button>}
+                    {!FOOTAGE_ONE_TAKE && <span className="ff-secs" role="group" aria-label={t("Seconds of moment {n}", { n })}>
                       <button type="button" onClick={() => change(m.key, { seconds: Math.max(loS, m.seconds - 1) })} disabled={m.seconds <= loS || mine} aria-label={t("Shorter")}>−</button>
                       <b>{t("{n} s", { n: m.seconds })}</b>
                       <button type="button" onClick={() => change(m.key, { seconds: Math.min(hiS, m.seconds + 1) })} disabled={m.seconds >= hiS || mine} aria-label={t("Longer")}>+</button>
-                    </span>
+                    </span>}
                     {shown.camera === "house" && m.room !== PORCH.key && (
                       <select className="ff-room-pick" value={m.room || "living"} disabled={mine} aria-label={t("Room of moment {n}", { n })} onChange={(e) => change(m.key, { room: e.target.value })}>
                         {HOUSE_ROOMS.map((r) => <option key={r.key} value={r.key}>{t(r.name)}</option>)}
@@ -1208,7 +1233,7 @@ export default function FoundFootage() {
               );
             })}
           </ol>
-          {shown.moments.length < FOOTAGE_MAX_MOMENTS && !otherCam && (
+          {!FOOTAGE_ONE_TAKE && shown.moments.length < FOOTAGE_MAX_MOMENTS && !otherCam && (
             <button type="button" className="ff-add" onClick={addMoment} disabled={retaking || writing}>
               <b>+ {t("Add a moment")}</b><small>{t("just before the payoff · the writer fills it in, free")}</small>
             </button>
@@ -1266,7 +1291,7 @@ export default function FoundFootage() {
             <button type="submit" className={`ff-go${rolling ? " is-rolling" : ""}`} disabled={!canRoll}>
               {busy ? <>… {t("Starting your take")}</>
                 : rolling ? <><i className="ff-go-dot" aria-hidden="true" /> {t("REC — rolling. It lands in your Archive.")}</>
-                : <><i className="ff-go-dot" aria-hidden="true" /> {t("Roll the footage · {n} moments", { n: shown.moments.length })}</>}
+                : <><i className="ff-go-dot" aria-hidden="true" /> {FOOTAGE_ONE_TAKE ? <>{t("Roll it · {s} seconds", { s: FOOTAGE_ONE_TAKE_SECONDS })}{d.takeTokens > 0 && <span className="ff-go-tok">{d.priced ? t("{n} tokens", { n: d.takeTokens }) : t("{n} tokens · free for you", { n: d.takeTokens })}</span>}</> : t("Roll the footage · {n} moments", { n: shown.moments.length })}</>}
             </button>
           </fetcher.Form>
         )}
@@ -1293,14 +1318,14 @@ export default function FoundFootage() {
         {rolling ? (
           <p className="ff-ok"><Ico n="check" size={14} /> {t("Rolling! It lands in your Archive when it's done — you can keep working.")} <Link to="/web/archive">{t("Open the Archive")}</Link></p>
         ) : film && !shown ? (
-          <p className="ff-note">{t("Free: we write the moments and you check every one — nothing is filmed until you roll it.")}</p>
+          <p className="ff-note">{FOOTAGE_ONE_TAKE ? t("Free: we write the scene and you check it — nothing is filmed until you roll it.") : t("Free: we write the moments and you check every one — nothing is filmed until you roll it.")}</p>
         ) : (
           <p className="ff-note">{t("Free while we build it. Only you can see this page until it has a name and a price.")}</p>
         )}
         {!d.hasPlan && <p className="ff-err">{t("Pick a plan on the Dashboard first — film runs on tokens.")}</p>}
         {d.hasPlan && !d.canFilm && <p className="ff-err">{t("Your plan doesn't include video yet — upgrade to make films.")}</p>}
         {written && !ownReady && <p className="ff-hint ff-hint-c">{lander ? t("Type an idea or tap a scene") : t("Say what happens, in a few words.")}</p>}
-        {film && shown && !otherCam && blank >= 0 && <p className="ff-hint ff-hint-c">{t("Moment {n} has no words yet — write what the camera catches, or remove it.", { n: blank + 1 })}</p>}
+        {film && shown && !otherCam && blank >= 0 && <p className="ff-hint ff-hint-c">{FOOTAGE_ONE_TAKE ? t("Write what the camera sees first.") : t("Moment {n} has no words yet — write what the camera catches, or remove it.", { n: blank + 1 })}</p>}
         {film && writeErr && !writing && <p className="ff-err" role="alert">{writeErr}</p>}
         {data?.error && <p className="ff-err" role="alert">{data.error}</p>}
       </section>
@@ -1724,6 +1749,7 @@ const FF_STYLE = `
 @keyframes ffsheen{0%,55%{left:-60%}100%{left:130%}}
 .ff-go:disabled{filter:grayscale(.55) brightness(.92);opacity:.75;cursor:default;box-shadow:none;}
 .ff-go:disabled::after{display:none;}
+.ff-go-tok{display:block;font:600 12px/1.2 Inter,system-ui,sans-serif;opacity:.75;margin-top:2px}
 .ff-go-dot{flex:none;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.28);}
 .ff-go svg{stroke:#fff;}
 /* rolling: the button is the camera's own REC light */
