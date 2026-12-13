@@ -1495,7 +1495,9 @@ test("A FILM NEVER SILENTLY BECOMES ONE TAKE (2026-12-12): the direction is read
   // …and the Archive sends it to an admin alone, and shows it small on the piece
   const arc = read("app", "routes", "web.archive.tsx");
   assert.ok(arc.includes('opsOneTake: operator ? (() => { try { const w = JSON.parse(a.metaJson || "{}").oneTakeWhy;'));
-  assert.ok(arc.includes('{viewer.opsOneTake && <p className="wa-ops">{t("Made as one take:")} {viewer.opsOneTake}</p>}'));
+  // (2026-12-13: said in plain words; the raw reason is behind it — still an admin's alone)
+  assert.ok(arc.includes("{viewer.opsOneTake && <details className=\"wa-ops\" title={viewer.opsOneTake}><summary>{t(\"Made as one short take — the longer version couldn't be planned.\")}</summary>{viewer.opsOneTake}</details>}"));
+  assert.equal(read("app", "lib", "ui-i18n-dict.ts").split("  \"Made as one short take — the longer version couldn't be planned.\":").length - 1, 5);
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   assert.equal(dict.split(`  ${JSON.stringify("Made as one take:")}:`).length - 1, 5);
 });

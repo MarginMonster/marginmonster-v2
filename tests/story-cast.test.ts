@@ -218,7 +218,8 @@ test("the finished film says who is in it: the maker's cast, then the story's ow
   ]);
   // the Archive: story films only, under the title
   const a = read("app", "routes", "web.archive.tsx");
-  assert.ok(a.includes("stars: a.type === \"VIDEO_AD\" && (!!storyHeroOf(a.metaJson) || isNarratedStory(a.metaJson)) ? storyStars(a.metaJson) : [],"), "story films — and a story told again in another language");
+  // (2026-12-13: every family that had a cast — archive-stars.ts → pieceStars reads a story's by storyStars, as before)
+  assert.ok(a.includes("stars: a.type === \"VIDEO_AD\" ? pieceStars(a.metaJson, whoIs) : [],"), "story films — and a story told again in another language");
   assert.ok(a.includes("{viewer.stars && viewer.stars.length > 0 && ("));
   assert.ok(a.includes("<b>{t(\"Starring\")}</b>"));
   assert.ok(a.includes("<span key={`${c.name}|${c.img}`} className=\"wa-vstar\" title={c.look ? `${c.name} — ${c.look}` : c.name}><img src={c.img} alt=\"\" loading=\"lazy\" /><i>{c.name}</i></span>"));

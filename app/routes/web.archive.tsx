@@ -36,7 +36,12 @@ import { TOKEN_COST, CREATOR_SURCHARGE_MULT, creatorVideoTokens, estimateFilmTok
 import { facelessQualitySurcharge } from "../lib/create-models";
 import { engineSurcharge, normalizeEngineKey } from "../lib/video-engines";
 import { xpForSpend } from "../lib/achievements";
-import { AVATAR_BY_ID } from "../lib/avatars";
+import { AVATAR_BY_ID, avatarImg } from "../lib/avatars";
+// (2026-12-13) "Starring" on every piece that had a cast, each a small turning figure (archive-stars.ts)
+import { pieceStars, starIds, starView, type CastFace } from "../lib/archive-stars";
+import { customSpin, stockSpin } from "../lib/presenter-kits";
+import { customCastFor } from "../lib/custom-avatars.server";
+import { Turntable } from "../components/film/HorrorHallV2";
 
 /** The CURRENT price to retry a failed job, derived from its payload — not the
  *  amount originally charged. A job that failed before a reprice (e.g. faceless
@@ -598,6 +603,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     } catch { /* the page's own films decide, as they do with no search */ }
   }
   const nextOf = nextMarks(markRows);
+  // WHO AN ID IS (archive-stars.ts → pieceStars): a stock actor or figure, at an outfit, with the figure it turns as —
+  // or one of this shop's own cast, read ONCE and only when a piece on this page was cast with one.
+  const ownIds = new Set<string>();
+  for (const a of assets) if (a.type === "VIDEO_AD") for (const id of starIds(a.metaJson)) if (!AVATAR_BY_ID[id]) ownIds.add(id);
+  const ownCast = new Map<string, CastFace>();
+  if (ownIds.size) {
+    try {
+      for (const c of await customCastFor(shop.id)) {
+        if (!ownIds.has(c.id) || !c.img) continue;
+        const s = c.spins.find((x) => x.look === 0);
+        ownCast.set(c.id, { name: c.name, img: c.img, spin: s && s.state === "ready" ? customSpin(c.rowId, { n: s.frames, w: s.frameW, h: s.frameH, dir: s.dir }, 0, s.updatedAt.getTime()) : null });
+      }
+    } catch (e) { console.error(`[archive] the shop's own cast could not be read for "Starring": ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
+  }
+  const whoIs = (id: string, look = 0): CastFace | null => {
+    const a = AVATAR_BY_ID[id];
+    if (a) return { name: a.name, img: avatarImg(id, a.kind && a.kind !== "person" ? 0 : look), spin: stockSpin(id, look) || stockSpin(id, 0) };
+    return ownCast.get(id) || null;
+  };
   const mapAsset = (a: (typeof assets)[number]) => {
       let body: { videoUrl?: string; imageUrl?: string; audioUrl?: string; title?: string; html?: string; needsRegen?: boolean } = {};
       try { body = JSON.parse(a.bodyJson || "{}"); } catch { /* ignore */ }
@@ -675,10 +699,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           const ask = coverAsk({ kind, media: rawMedia, expired, poster: a.type === "VIDEO_AD" ? posterOf(m) : null, cover }) && !coverFailedLately(a.id);
           return { family: kind ? kind.family : null, cover: cover ? cover.src : null, coverAsk: ask };
         })(),
-        // WHO IS IN IT: the presenters the maker cast, then the characters the story invented, each with
-        // the picture it was drawn from (story-picture.ts → storyStars). Shown under the title, "Starring".
-        // (…a telling in another language too: it is not an episode of anything, but the same people are in it)
-        stars: a.type === "VIDEO_AD" && (!!storyHeroOf(a.metaJson) || isNarratedStory(a.metaJson)) ? storyStars(a.metaJson) : [],
+        // WHO IS IN IT (archive-stars.ts → pieceStars, 2026-12-13: every family that had a cast, not only a told story):
+        // the people the maker cast and the ones the story invented (story-picture.ts → storyStars), who was cast in a
+        // found-footage piece, an ad's presenter, an acted film's thing — each with the picture it was drawn from, and
+        // the figure it turns as when there is one. Shown under the title, "Starring". Nobody recorded: no row.
+        stars: a.type === "VIDEO_AD" ? pieceStars(a.metaJson, whoIs) : [],
         // A CHARACTER'S SHOW (character-series.ts): the show this piece is an episode of, and which one —
         // the viewer says so and leads back to the show. null for everything else.
         show: a.type === "VIDEO_AD" ? (() => { try { const s = showMeta(JSON.parse(a.metaJson || "{}").show); return s ? { name: s.name, episode: s.episode } : null; } catch { return null; } })() : null,
@@ -1611,6 +1636,7 @@ ${FORGE_CSS}
 .wa-boost{font-size:12px;font-weight:800;text-decoration:none;color:#5b3c00;background:#FFF3D6;border:1px solid #EAD79E;border-radius:999px;padding:5px 11px;}
 .wa-boost:hover{background:#FFE9B3;}
 .wa-boosthint{flex-basis:100%;font-size:11.5px;color:var(--ink2,#4a4f4b);opacity:.85;line-height:1.5;}
+.wa-ops>summary{cursor:pointer;}
 .wa-ops{margin:6px 0 0;font-size:11px;line-height:1.4;color:var(--ink2,#4A554E);opacity:.8;word-break:break-word;}
 .wa-recipe{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.02em;
   background:#F3F1E4;color:#6B5312;border:1px solid rgba(176,133,38,.32);}
@@ -1710,6 +1736,9 @@ ${FORGE_CSS}
 .wa-vstar{flex:0 0 58px;width:58px;min-width:0;display:flex;flex-direction:column;gap:4px;}
 .wa-vstar img{display:block;width:58px;height:77px;object-fit:cover;object-position:center top;border-radius:10px;border:1px solid var(--line,#E5E0CF);background:#EDE9DF;}
 .wa-vstar i{font-style:normal;font-size:11px;font-weight:800;line-height:1.2;color:var(--ink,#14201A);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* (somebody with a 3D figure: it turns, small, in the same frame a portrait has) */
+.wa-vstar-turn{position:relative;display:block;width:58px;height:72px;border-radius:10px;border:1px solid var(--line,#E5E0CF);background:radial-gradient(ellipse 80% 60% at 50% 100%,#D9D3C0 0,#EDE9DF 70%);overflow:hidden;}
+.wa-vstar .wa-vstar-turn img{position:absolute;left:50%;bottom:2px;width:auto;max-width:none;height:68px;translate:-50% 0;border:0;border-radius:0;background:none;object-fit:contain;}
 /* (a character the story invented: tap to keep them in your cast — the + says so) */
 button.wa-vstar{position:relative;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;}
 button.wa-vstar:hover img{border-color:var(--green2,#12A85E);}
@@ -2450,6 +2479,9 @@ export default function WebArchive() {
   const colHref = (id: string) => `?tab=${tab}${whenQ}${q ? `&q=${encodeURIComponent(q)}` : ""}${id ? `&col=${encodeURIComponent(id)}` : ""}${isCreator ? "&section=creator" : ""}`;
   const whenHref = (k: AWhen) => `?tab=${tab}${k !== "all" ? `&when=${k}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}${colQ}${isCreator ? "&section=creator" : ""}`;
   const [viewer, setViewer] = useState<(typeof assets)[number] | null>(null);
+  // (the cast's figures stand still until the page knows motion is wanted — and stay still when less is asked for)
+  const [starsCalm, setStarsCalm] = useState(true);
+  useEffect(() => { setStarsCalm(!!(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)); }, []);
   // A PIECE CAN BE OPENED BY ITS ADDRESS: /web/archive?open=<id>. The shell's "… is ready · Watch it" notice
   // (web.tsx → ReadyNotice) links here, so the film that just finished opens in the viewer instead of the
   // member hunting for its card. Once only, for a piece in the list this page loaded (this shop's own); the
@@ -3733,7 +3765,7 @@ export default function WebArchive() {
                   : <span className={`wa-chip ${chipFor(viewer)[0]}`}>{chipFor(viewer)[1]}</span>}
               </div>
               {/* FOR AN ADMIN ONLY (the loader sends it to nobody else): why a film came out as one take */}
-              {viewer.opsOneTake && <p className="wa-ops">{t("Made as one take:")} {viewer.opsOneTake}</p>}
+              {viewer.opsOneTake && <details className="wa-ops" title={viewer.opsOneTake}><summary>{t("Made as one short take — the longer version couldn't be planned.")}</summary>{viewer.opsOneTake}</details>}
               {/* THE FILM'S CAST, on the film: who the maker picked and who the story invented — the same
                   faces its scenes were drawn from. */}
               {viewer.stars && viewer.stars.length > 0 && (
@@ -3745,6 +3777,10 @@ export default function WebArchive() {
                       <button type="button" key={`${c.name}|${c.img}`} className="wa-vstar is-own" onClick={() => setKeep({ img: c.img, name: c.name, look: c.look || "", ...keepGuess(c.look || "") })} title={t("Keep {name} in your cast", { name: c.name })}>
                         <img src={c.img} alt="" loading="lazy" /><i>{c.name}</i><span className="wa-vstar-plus" aria-hidden="true">+</span>
                       </button>
+                    ) : starView(c, starsCalm) !== "chip" && c.spin ? (
+                      // A SMALL FIGURE, TURNING (the Horror hall's own turntable): slow, and it stops facing you each time
+                      // round; its frames are fetched only now — this sheet is open and the figure is on screen
+                      <span key={`${c.name}|${c.img}`} className="wa-vstar is-fig" title={c.look ? `${c.name} — ${c.look}` : c.name}><span className="wa-vstar-turn"><Turntable spin={c.spin} name={c.name} start={0} wait={viewer.stars.indexOf(c) * 900} rest={2600} calm={starsCalm} look="file" /></span><i>{c.name}</i></span>
                     ) : (
                       <span key={`${c.name}|${c.img}`} className="wa-vstar" title={c.look ? `${c.name} — ${c.look}` : c.name}><img src={c.img} alt="" loading="lazy" /><i>{c.name}</i></span>
                     ))}
