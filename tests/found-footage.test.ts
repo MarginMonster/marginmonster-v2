@@ -72,7 +72,7 @@ test("ONE SCREEN: what was caught — one box first, the cards its starters — 
   // …and a camera that brings another card with it (the last tap wins — take.ts → pickCamera) brings that card's words
   assert.ok(ui.includes("const next = pickCamera(pick, cam);") && ui.includes("if (s) { setOwn(t(s.premise));"));
   // the words go with the form whenever there are any — the server decides whose take they make
-  assert.ok(ui.includes('{own.trim() ? <input type="hidden" name="own" value={own} /> : null}'));
+  assert.ok(ui.includes('{ownSent ? <input type="hidden" name="own" value={ownSent} /> : null}'));
   // PHONE-FIRST: the box grows with its words, at 16px (a phone never zooms in on it); a card tapped far below brings
   // the page up to the box, so its words are seen arriving
   assert.ok(ui.includes("el.style.height = `${el.scrollHeight + 3}px`;") && /\.ff-own-in\{[^}]*font-size:16px/.test(ui));
@@ -308,7 +308,7 @@ test("ONE MOMENT IS TODAY'S TAKE: the cut at one posts exactly the form one take
     "<input type=\"hidden\" name=\"camera\" value={pick.camera} />",
     "<input type=\"hidden\" name=\"aspect\" value={aspect} />",
     "{/* the words in the box, always — the server decides whether they are still the card's (footageJob) */}",
-    "{own.trim() ? <input type=\"hidden\" name=\"own\" value={own} /> : null}",
+    "{ownSent ? <input type=\"hidden\" name=\"own\" value={ownSent} /> : null}",
     "{house && <input type=\"hidden\" name=\"lapse\" value={lapseOn ? \"1\" : \"0\"} />}",
     "{house && <input type=\"hidden\" name=\"ir\" value={ir ? \"1\" : \"0\"} />}",
     // (the phone, seen in a hand: its tone, only while the switch is on — 2026-12-12)
@@ -392,7 +392,7 @@ test("THE WRITER, ASKED BY THE PAGE: the moments from what one press would film;
   const { footageOutlineAsk, cleanFootageOutline } = await import("../app/lib/footage-film.ts");
   // the writer's form: the card, the camera, the shape, the words, the house's settings, and how many moments
   const fields = ui.slice(ui.indexOf("const writeFields = ("), ui.indexOf("const writeErr ="));
-  for (const f of ['name="intent" value="outline"', 'name="scare" value={pick.scare}', 'name="camera" value={pick.camera}', 'name="aspect" value={aspect}', 'name="own" value={own}', 'name="lapse"', 'name="ir"', 'name="moments" value={count}']) assert.ok(fields.includes(f), f);
+  for (const f of ['name="intent" value="outline"', 'name="scare" value={pick.scare}', 'name="camera" value={pick.camera}', 'name="aspect" value={aspect}', 'name="own" value={ownSent}', 'name="lapse"', 'name="ir"', 'name="moments" value={count}']) assert.ok(fields.includes(f), f);
   // what the server makes of it: a card left as it was is its own words and where the film starts
   const ask = footageOutlineAsk({ scare: "overbed", camera: "house", aspect: "16:9", lapse: "0", ir: "1", moments: "4" });
   assert.ok(ask.ok && ask.from === "overbed" && ask.camera === "house" && ask.count === 4 && ask.idea.length > 20);
@@ -590,4 +590,11 @@ test("PHASE C — HORROR POV: a camera card; then pick a place and slide the met
   assert.equal(ui.split('{pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}').length - 1, 2);
   // its card's picture: a free clip of ours, its marks cropped away and dressed as the POV (made locally, nothing paid)
   for (const f of ["ff-cam-pov.mp4", "ff-cam-pov.jpg"]) assert.ok(fs.existsSync(path.join(root, "public/landing", f)), f);
+});
+
+test("HORROR POV NEEDS NO WORDS (2026-12-12): a place and a scare level are an idea — the empty box sends the walk itself", () => {
+  const ui = page();
+  assert.ok(ui.includes("const povWalk = pov && !own.trim() ?"));
+  assert.ok(ui.includes("const ownSent = own.trim() ? own : povWalk;"));
+  assert.ok(ui.includes("const ownReady = !!next || !written || !!povWalk || own.trim().length >= 8;"));
 });

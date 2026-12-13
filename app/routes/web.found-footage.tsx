@@ -694,7 +694,11 @@ export default function FoundFootage() {
   const rolling = (!!data?.ok && !busy && sentSig === sig) || (film && !busy && !!filmSig && rolledAs === filmSig);
   useEffect(() => { if (film && data?.ok && fetcher.state === "idle" && sentSig === sig && filmSig) setRolledAs(filmSig); }, [data, fetcher.state]);
   // (a next night needs no words: the footage so far is its idea — S10c)
-  const ownReady = !!next || !written || own.trim().length >= 8;
+  // (HORROR POV needs no words — 2026-12-12: a place and a scare level are an idea already; with the box empty the
+  //  walk itself is sent, in English, the way a customer would have typed it)
+  const povWalk = pov && !own.trim() ? `I walk alone through the ${(povPlace(povAt)?.name || POV_PLACES[0].name).toLowerCase()} at night, step by step. I am not alone in here.` : "";
+  const ownSent = own.trim() ? own : povWalk;
+  const ownReady = !!next || !written || !!povWalk || own.trim().length >= 8;
   const canGo = d.canFilm && ownReady && !busy && !rolling;
   const canWrite = d.canFilm && ownReady && !writing && !busy;
   const canRoll = d.canFilm && !!posted && blank < 0 && !retaking && !writing && !busy && !rolling;
@@ -734,7 +738,7 @@ export default function FoundFootage() {
       <input type="hidden" name="scare" value={pick.scare} />
       <input type="hidden" name="camera" value={pick.camera} />
       <input type="hidden" name="aspect" value={aspect} />
-      {own.trim() ? <input type="hidden" name="own" value={own} /> : null}
+      {ownSent ? <input type="hidden" name="own" value={ownSent} /> : null}
       {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
       {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
       {held && <input type="hidden" name="hand" value={tone} />}
@@ -1106,7 +1110,7 @@ export default function FoundFootage() {
             <input type="hidden" name="camera" value={pick.camera} />
             <input type="hidden" name="aspect" value={aspect} />
             {/* the words in the box, always — the server decides whether they are still the card's (footageJob) */}
-            {own.trim() ? <input type="hidden" name="own" value={own} /> : null}
+            {ownSent ? <input type="hidden" name="own" value={ownSent} /> : null}
             {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
             {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
             {held && <input type="hidden" name="hand" value={tone} />}
@@ -1133,7 +1137,7 @@ export default function FoundFootage() {
             <input type="hidden" name="scare" value={pick.scare} />
             <input type="hidden" name="camera" value={pick.camera} />
             <input type="hidden" name="aspect" value={aspect} />
-            {own.trim() ? <input type="hidden" name="own" value={own} /> : null}
+            {ownSent ? <input type="hidden" name="own" value={ownSent} /> : null}
             {house && <input type="hidden" name="lapse" value={lapseOn ? "1" : "0"} />}
             {house && <input type="hidden" name="ir" value={ir ? "1" : "0"} />}
             {held && <input type="hidden" name="hand" value={tone} />}
