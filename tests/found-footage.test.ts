@@ -28,7 +28,7 @@ test("the builder is the OWNER'S ALONE until the tier has a name and a price: th
   assert.ok(action.indexOf("isAdminEmail") < action.indexOf("enqueueJob"), "the gate comes before anything is queued");
   // what is queued is what take.ts decided — the page sends choices, never a payload; whether a card's words were
   // changed is decided there too, in English and in the words the member was shown (their language)
-  assert.ok(action.includes('const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), cast: await castOf() }, (s) => tr(lang, s));'));
+  assert.ok(action.includes('const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), cast: await castOf(surprise()) }, (s) => tr(lang, s));'));
   assert.ok(action.includes('await enqueueJob(shop.id, "GENERATE_VIDEO_AD", job.payload);'));
   // a plan with video, and never more than three takes in the making at once
   assert.ok(action.includes('capabilitiesFor(shop.activePlan).has("creatorvideo")'));
@@ -212,7 +212,7 @@ test("A FILM'S HOUSE MOMENT is made by makeHouseTake: it arrives written, with t
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "in that order");
   // the same one walks into every moment: the picture the film's thing was first drawn in is the second reference —
   // handed in, never kept in the shop's house
-  assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";'));
+  assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";'));
   assert.ok(srv.includes("if (!known && scare.thing.key) {"), "only a thing with a key of its own is kept in the house");
   // THE CLOCK ITS CARD SAYS, and the house's own night stays where it was
   assert.ok(srv.includes("else if (o.clock) cut = { clock: o.clock, night: house.night };"));
@@ -275,7 +275,7 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
   // "outline": the same choices one press would film (footage-film.ts → footageOutlineAsk), then the writer — free
   // (…and, on a next night, the series read off the piece itself — S10c: nightOf)
   assert.ok(action.includes('const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());'));
-  assert.ok(action.includes("try { return json({ ok: true as const, outline: await writer.writeFootageOutline({ ...ask, cast: await castOf() }) }); }"));
+  assert.ok(action.includes("return json({ ok: true as const, outline, cast: shown ? { id: shown.id, name: shown.name } : null });"));
   // "rewrite": the outline the page sent is cleaned before the writer sees it, and the index must be one of its moments
   assert.ok(action.includes('const outline = cleanFootageOutline(form.get("outline"));'));
   assert.ok(action.includes("if (!outline || !Number.isInteger(index) || index < 0 || index >= outline.moments.length) return json({ error: tr(lang, FOOTAGE_OUTLINE_UNREADABLE) }, { status: 400 });"));
@@ -284,7 +284,7 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
   // the writer's refusals reach the member only as words the page can show; anything else it throws is "try again"
   assert.ok(action.includes("return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : \"\");"));
   // "film": the reel the member approved, cleaned again on the server (footageFilmJob) — then queued like one take
-  assert.ok(action.includes('const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), outline: form.get("outline"), cast: await castOf() }, (s) => tr(lang, s), await nightOf());'));
+  assert.ok(action.includes('const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), outline: form.get("outline"), cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());'));
   assert.ok(action.includes("return roll(film);") && action.includes("return roll(job);"));
   // ONE queue for both: three in the making at once (a film counts as one), nothing charged
   const roll = action.slice(action.indexOf("const roll = async"), action.indexOf('if (intent === "film") {'));

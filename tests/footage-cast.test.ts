@@ -131,18 +131,18 @@ test("wiring: the roster (figures and legends first, the preview gate kept, acto
   assert.ok(ui.includes("<CastPick roster={d.castRoster} value={castId}"));
   assert.equal(ui.split('{castId ? <input type="hidden" name="cast" value={castId} /> : null}').length - 1, 3, "the writer's form, one take's, the reel's");
   assert.ok(ui.includes('const [castId, setCastId] = useState("");'), "nobody, unless they pick");
-  assert.ok(ui.includes("footageCastRoster(shop.id, isAdminEmail(account.email))") && ui.includes('footageCastFor(shop.id, isAdminEmail(account.email), form.get("cast"))'));
-  assert.ok(ui.includes("writer.writeFootageOutline({ ...ask, cast: await castOf() })") && ui.split("cast: await castOf() }").length - 1 === 3);
+  assert.ok(ui.includes("footageCastRoster(shop.id, isAdminEmail(account.email))") && ui.includes('cast.footageCastFor(shop.id, admin, form.get("cast"))'));
+  assert.ok(ui.includes("const outline = await writer.writeFootageOutline({ ...ask, cast });") && ui.includes("const cast = await castOf(surprise());") && ui.includes("cast: await castOf(surprise()) }") && ui.includes("cast: await castOf(cleanFootageOutline(form.get(\"outline\"))?.thing.trim() ? surprise() : undefined) }"));
   // the queue hands it to every maker
   const q = read("app/lib/job-queue.server.ts");
   assert.equal(q.split('cast: ck("takeCast")').length - 1, 3, "a film, a house take, one take");
   const ff = read("app/lib/footage-film.server.ts");
   assert.ok(ff.includes("const cast = cleanFootageCast(opts.cast);") && ff.includes("const pictured = castPictured(cast);") && ff.includes("const givenThing = pictured?.pic || carriedThing;"));
   assert.ok(read("app/lib/take.server.ts").includes("...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {})"));
-  { const srv = read("app/lib/house-take.server.ts"); assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";')); }
+  { const srv = read("app/lib/house-take.server.ts"); assert.ok(srv.includes('const known = o.thingPic || castPic || thingImg(house, scare.thing.key);') && srv.includes('const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";') && srv.includes('const held = known && known === castPic ? ` ${castHeld("the second reference image")}` : "";')); }
   // every new word, in every language
   const dict = read("app/lib/ui-i18n-dict.ts");
-  for (const w of ["The writer picks", "Figures & legends", "Actors", "Your characters", "{name} is the one on the tape. They never speak.", "Nobody picked — the writer invents who it is."]) assert.equal(dict.split(`  ${JSON.stringify(w)}:`).length - 1, 5, w);
+  for (const w of ["Surprise me", "Figures & legends", "Actors", "Your characters", "{name} is the one on the tape. They never speak.", "Nobody picked — one of the monsters is cast at random. You'll see who before it's filmed."]) assert.equal(dict.split(`  ${JSON.stringify(w)}:`).length - 1, 5, w);
 });
 
 /* ---- FREE SCENES + THE KIDS RULE (the owner, 2026-12-12) ----

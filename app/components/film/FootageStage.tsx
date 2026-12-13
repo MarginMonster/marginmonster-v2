@@ -9,7 +9,7 @@
  * the clock running, CAM / FRONT DOOR / PLAY), and — standing in the picture — WHO'S IN IT: the one picked, turning
  * as the Horror hall's cast turns (HorrorHallV2 → Turntable: slow at the front, quick at the back, faces you when
  * pointed at); a portrait with no turnaround frames sways instead; nobody picked is the dashed "Add cast" figure, tagged
- * "The writer picks". A tap on the figure opens the picker (the page's own "Who's in it" sheet); the arrows either side
+ * "Surprise me" (one of the monsters is cast at random — the monster is always cast). A tap on the figure opens the picker (the page's own "Who's in it" sheet); the arrows either side
  * of the name step through the same list. Step 1 of the hall's 1-2-3: who → what → go.
  *
  * LIVELY, cheaply (CSS, once, never a shimmer; prefers-reduced-motion: nothing moves): picking somebody makes the camera
@@ -84,7 +84,7 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   const ids = ["", ...roster.map((f) => f.id)];
   const step = (d: number) => { const i = Math.max(0, ids.indexOf(picked)); onPick(ids[(i + d + ids.length) % ids.length]); };
   const stamp = camStamp({ ...clock, start: clock.start + s });
-  const name = face ? face.name : t("The writer picks");
+  const name = face ? face.name : t("Surprise me");
   const rolling = !!face;
   // the phone's timer: it starts when somebody is picked
   const phoneT = rolling ? hms(Math.max(0, s - since)) : "00:00:00";

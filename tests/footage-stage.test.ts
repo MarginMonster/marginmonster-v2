@@ -53,7 +53,7 @@ test("the figure turns as the hall's cast turns; no frames → it sways; nobody 
   assert.match(FS_CSS, /\.fs-who\{position:absolute;left:var\(--gx\);bottom:var\(--gy\);[^}]*height:76%/);
   assert.match(stage, /className="fs-bust"/);
   assert.match(FS_CSS, /\.fs-bust\{[^}]*animation:fs-sway/);
-  assert.match(stage, /t\("The writer picks"\)/);
+  assert.match(stage, /t\("Surprise me"\)/);
   assert.match(stage, /aria-controls="ff-who-sheet"/);
   // the roster carries each stock face's turnaround frames
   assert.match(server, /spin: group === "yours" \? null : stockSpin\(id\)/);
@@ -86,7 +86,7 @@ test("the form still carries the cast — the stage only changes castId, the sam
 });
 
 test("the doorbell's own ready scenes, and every new word in five languages", () => {
-  const words = ["Ready-made scenes", "Settings", "Roll it", "Type an idea or tap a scene", "What happens?", "The writer picks", "Who's in it", "Tap to change",
+  const words = ["Ready-made scenes", "Settings", "Roll it", "Type an idea or tap a scene", "What happens?", "Surprise me", "Who's in it", "Tap to change",
     "Late delivery", "Knock, nobody there", "She's back"];
   const doors = [...page.matchAll(/\{ key: "\w+", name: "([^"]+)", text: "([^"]+)" \}/g)];
   assert.equal(doors.length, 3);

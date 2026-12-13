@@ -55,7 +55,7 @@ import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace } f
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
-  FOOTAGE_CARDS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_UNREADABLE, camStamp, cardWords, cleanFootageOutline, footageClocks, footageFilmEta, footageFilmJob, footageOutlineAsk,
+  FOOTAGE_CARDS, FOOTAGE_LIMITS, FOOTAGE_MAX_MOMENTS, FOOTAGE_OUTLINE_UNREADABLE, camStamp, cardWords, cleanFootageOutline, footageClocks, footageFilmEta, footageFilmJob, footageOutlineAsk, outlineCast,
   footageSeconds, momentCount, momentSeconds, porchFilm, type FootageMoment, type FootageOutline,
 } from "../lib/footage-film";
 import { nightBanner, type NightBanner } from "../lib/film-series";
@@ -134,11 +134,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (!capabilitiesFor(shop.activePlan).has("creatorvideo")) return json({ error: tr(lang, "Your plan doesn't include video yet — upgrade to make films.") });
   // A NEXT NIGHT (S10c): the series it goes on — read again from this shop's own piece on every post, never from the
   // page (it sends only the id); one that cannot be read is ordinary new footage
-  // WHO'S IN IT: the page sends an id; the cast is read back off this shop's own roster (never the page's words)
-  const castOf = async () => {
-    try { return await (await import("../lib/footage-cast.server")).footageCastFor(shop.id, isAdminEmail(account.email), form.get("cast")); }
+  // WHO'S IN IT: the page sends an id; the cast is read back off this shop's own roster (never the page's words).
+  // Nobody picked: SURPRISE ME (the owner, 2026-12-12 — "the monster will always need casted … no created monsters
+  // (only casted)"): one of the monsters this account may use, picked at random ONCE, here — the job carries who it was,
+  // so a resumed job keeps them. A next night keeps its series' own thing (no seed: nobody new is cast into it).
+  const castOf = async (seed?: string) => {
+    try {
+      const cast = await import("../lib/footage-cast.server");
+      const admin = isAdminEmail(account.email);
+      return (await cast.footageCastFor(shop.id, admin, form.get("cast"))) || (seed ? await cast.footageSurpriseFor(shop.id, admin, seed) : null);
+    }
     catch (e) { console.error(`[found-footage] the cast could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); return null; }
   };
+  const surprise = (): string | undefined => (form.get("next") ? undefined : crypto.randomUUID());
   const nightOf = async () => {
     const id = String(form.get("next") || "");
     if (!id) return null;
@@ -160,7 +168,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (intent === "outline") {
       const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
       if (!ask.ok) return json({ error: ask.error }, { status: 400 });
-      try { return json({ ok: true as const, outline: await writer.writeFootageOutline({ ...ask, cast: await castOf() }) }); }
+      try {
+        const cast = await castOf(surprise());
+        const outline = await writer.writeFootageOutline({ ...ask, cast });
+        // (who it was written with — shown on the stage, to swap before rolling; nobody when the idea has no figure)
+        const shown = outlineCast(outline, cast);
+        return json({ ok: true as const, outline, cast: shown ? { id: shown.id, name: shown.name } : null });
+      }
       catch (e) { return json({ error: said(e) }); }
     }
     const outline = cleanFootageOutline(form.get("outline"));
@@ -185,13 +199,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
   if (intent === "film") {
     // A FILM: the outline the member approved, as they left it — cleaned again here (footage-film.ts → footageFilmJob)
-    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), outline: form.get("outline"), cast: await castOf() }, (s) => tr(lang, s), await nightOf());
+    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), outline: form.get("outline"), cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());
     if (!film.ok) return json({ error: film.error }, { status: 400 });
     return roll(film);
   }
   // ONE TAKE, exactly as it was. (a card's words are compared as the member was shown them — in their own language —
   // as well as in English)
-  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), cast: await castOf() }, (s) => tr(lang, s));
+  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), room: form.get("room"), cast: await castOf(surprise()) }, (s) => tr(lang, s));
   if (!job.ok) return json({ error: tr(lang, job.error) }, { status: 400 });
   return roll(job);
 };
@@ -594,10 +608,12 @@ export default function FoundFootage() {
   // the writer's answer: the reel (and the cut follows it), brought into view
   const wrote = useRef<unknown>(null);
   useEffect(() => {
-    const r = writer.data as { ok?: true; outline?: FootageOutline; error?: string } | undefined;
+    const r = writer.data as { ok?: true; outline?: FootageOutline; cast?: { id: string; name: string } | null; error?: string } | undefined;
     if (writer.state !== "idle" || !r || wrote.current === r) return;
     wrote.current = r;
     if (!r.ok || !r.outline) return;
+    // (SURPRISE ME: who the writer was given at random is the one on the stage now — theirs to swap before rolling)
+    if (r.cast && !castId && d.castRoster.some((f) => f.id === r.cast?.id)) setCastId(r.cast.id);
     setReel(reelOf(r.outline));
     setReelFrom(sentIdea.current);
     setCount(r.outline.moments.length);
@@ -1289,7 +1305,7 @@ export default function FoundFootage() {
 }
 
 /* ---- THE PAGE'S LOOK: the Movie Maker's cream cards and green, with the footage in black screens ---- */
-/** WHO'S IN IT — one row in card 1: who it is (or "The writer picks"); a tap opens the sheet under it — the writer
+/** WHO'S IN IT — one row in card 1: who it is (or "Surprise me": one of the monsters, at random); a tap opens the sheet under it — the writer
  *  first, then the figures and legends, the actors, the shop's own (footage-cast.server.ts → footageCastRoster). The
  *  Horror hub's cast tray, in this page's hand (FilmRooms.tsx → RoomCastTray): a strip of faces, the one picked ringed. */
 function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, t }: { roster: ReadonlyArray<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" }>; value: string; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void; /** the lander: no row — the stage's figure opens the sheet */ sheetOnly?: boolean; t: (s: string, v?: Record<string, string | number>) => string }) {
@@ -1303,14 +1319,14 @@ function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, t }:
         <div className="ff-who-head"><b>{t("Who's in it")}</b><button type="button" className="ff-who-done" onClick={() => onOpen(false)}>{t("Done")}</button></div>
       ) : <button type="button" className="ff-who-row" aria-expanded={open} aria-controls="ff-who-sheet" onClick={() => onOpen(!open)}>
         <span className="ff-who-pic" aria-hidden="true">{picked ? <img src={picked.img} alt="" /> : <i>✦</i>}</span>
-        <span className="ff-who-ttl"><span className="ff-sets-cap">{t("Who's in it")}</span><b>{picked ? picked.name : t("The writer picks")}</b></span>
+        <span className="ff-who-ttl"><span className="ff-sets-cap">{t("Who's in it")}</span><b>{picked ? picked.name : t("Surprise me")}</b></span>
         <span className="ff-who-go" aria-hidden="true">{open ? "▴" : "▾"}</span>
       </button>}
       {open && (
         <div className="ff-who-sheet" id="ff-who-sheet" role="radiogroup" aria-label={t("Who's in it")}>
           <div className="ff-who-faces">
             <button type="button" role="radio" aria-checked={!picked} className={`ff-who-face is-auto${!picked ? " on" : ""}`} onClick={() => onPick("")}>
-              <i className="ff-who-face-pic" aria-hidden="true">✦</i><b>{t("The writer picks")}</b>
+              <i className="ff-who-face-pic" aria-hidden="true">✦</i><b>{t("Surprise me")}</b>
             </button>
           </div>
           {shelves.map((sh) => (
@@ -1326,7 +1342,7 @@ function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, t }:
               </div>
             </div>
           ))}
-          <p className="ff-who-note">{picked ? t("{name} is the one on the tape. They never speak.", { name: picked.name }) : t("Nobody picked — the writer invents who it is.")}</p>
+          <p className="ff-who-note">{picked ? t("{name} is the one on the tape. They never speak.", { name: picked.name }) : t("Nobody picked — one of the monsters is cast at random. You'll see who before it's filmed.")}</p>
         </div>
       )}
     </div>

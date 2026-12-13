@@ -48,7 +48,7 @@ import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 import { camDate, cameraLookOf, chosenClocks, dressFilter, handToneOf, type CameraLook, type DressOptions } from "./camera-dress";
 import { camStamp } from "./footage-film";
-import { castPictured, castRecord, cleanFootageCast } from "./footage-cast";
+import { castPictured, castRecord, cleanFootageCast, figureSaid, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { levelFilm } from "./film-loudness.server";
@@ -491,9 +491,8 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   fs.mkdirSync(dir, { recursive: true });
 
   // 1) the take's parts
-  let take: Take & { title: string; key?: string };
+  let take: Take & { title: string; key?: string; /** a random cast the writer found no figure for */ uncast?: true };
   const cast = cleanFootageCast(opts.cast);
-  const pictured = castPictured(cast);
   const ready = cast ? undefined : takeIdea(opts.ideaKey);
   // (the card the member's words started from — only ever one this camera can film; with somebody cast, a ready card
   //  is where the writer starts, around them)
@@ -508,12 +507,15 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     // the radio — and filmed exactly as the ready-made one is (genre, speaks, script, fifteen seconds); anything else
     // by the scare writer, starting from the card when there is one
     const drama = from?.genre === "drama";
-    let written: (Take & { title: string }) | null = null;
+    let written: (Take & { title: string; uncast?: true }) | null = null;
     try {
-      written = parseTake(await anthropicText(drama && from ? dramaWriterBrief(opts.idea || "", from, castPick(from, seed)) : takeWriterBrief(opts.idea || (cast && from ? from.premise : ""), camera, from, cast), {
+      const said = await anthropicText(drama && from ? dramaWriterBrief(opts.idea || "", from, castPick(from, seed)) : takeWriterBrief(opts.idea || (cast && from ? from.premise : ""), camera, from, cast), {
         maxTokens: drama ? 2400 : 1600,
-        jsonSchema: drama ? DRAMA_SCHEMA : TAKE_SCHEMA,
-      }), drama ? "drama" : undefined);
+        jsonSchema: drama ? DRAMA_SCHEMA : cast?.surprise ? withFigure(TAKE_SCHEMA) : TAKE_SCHEMA,
+      });
+      written = parseTake(said, drama ? "drama" : undefined);
+      // (SURPRISE ME: the idea has no figure — a meteor, the dog at the fridge — so nobody is cast)
+      if (written && cast?.surprise && !drama && !figureSaid(said)) written = { ...written, uncast: true };
     } catch (e) { console.error(`[take] the writer did not answer — a ready-made scare is used: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
     // (a body cam's radio call is kept only on a body cam)
     if (written && camera !== "bodycam") delete written.radio;
@@ -522,6 +524,8 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     take = written || { ...fallback, title: fallback.name };
   }
   await ckpt({ ckTake: JSON.stringify(take) });
+  // (who is in it, as written: the random cast is dropped where the writer found no figure)
+  const pictured = (take as { uncast?: true }).uncast ? null : castPictured(cast);
 
   // 2) the scene the take arrives at
   //    — EVERYBODY IN IT CLOTHED (2026-11-25): its words dressed where they put somebody in water (dressedInWater), the
@@ -649,7 +653,7 @@ export async function generateTake(opts: TakeOptions): Promise<string> {
         ...(opts.jobId ? { jobId: opts.jobId } : {}),
         // what it was made from, so a take can be looked into (and rolled again) later
         // (`cuts`: where the kept roll cut, in its own seconds; `trimmed`: the seconds cut off its start, a cut with them)
-        take: { ...(take.key ? { idea: take.key } : {}), ...(from && opts.idea ? { from: from.key } : {}), ...(take.genre ? { genre: take.genre } : {}), ...(take.ends ? { ends: take.ends } : {}), camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), ...castRecord(opts.cast), dressed: !!dressed, host, rolls, ...(cuts.length ? { cuts } : {}), ...(trimmed ? { trimmed } : {}), still, opens: firstFrame === still ? null : opens, raw: `/renders/${rawName}`, direction: direction(TAKE_REF.replicate).slice(0, 2400) },
+        take: { ...(take.key ? { idea: take.key } : {}), ...(from && opts.idea ? { from: from.key } : {}), ...(take.genre ? { genre: take.genre } : {}), ...(take.ends ? { ends: take.ends } : {}), camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), ...castRecord((take as { uncast?: true }).uncast ? null : opts.cast), dressed: !!dressed, host, rolls, ...(cuts.length ? { cuts } : {}), ...(trimmed ? { trimmed } : {}), still, opens: firstFrame === still ? null : opens, raw: `/renders/${rawName}`, direction: direction(TAKE_REF.replicate).slice(0, 2400) },
         // what the one filming says, and when — laid on afterwards (null: the take has no voice on it)
         lines: voiced?.lines || null,
         // what the listening model heard in the take AS THE ENGINE MADE IT — it is given no words, so this

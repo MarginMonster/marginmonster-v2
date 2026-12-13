@@ -331,7 +331,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       ? "THE PLACE, said ONCE: this house — whose it is and what kind of house, in a sentence or two. Its rooms are the ones listed below, exactly as they are: a room is never described differently."
       : "THE PLACE, said ONCE: the one place the whole film happens in, described so that it can be drawn the same in every moment — what kind of place it is, its walls and floor, its light, and two or three things in it that will be recognised each time — AND THE PEOPLE IN IT WHO ARE NOT THE THING, when THE IDEA has any (a family, kids round a birthday cake, guests): who they are and what they wear, in a few words (the place is 280 characters at most, the people included), so they are the same people in every moment. They fill the frame doing the ordinary thing; the thing is never one of them.",
     cast
-      ? `THE THING, said ONCE: ${castBrief(cast)} It is in the film — in the payoff at least.`
+      ? `THE THING, said ONCE: ${castBrief(cast)} ${cast.surprise ? "When they are used, they are" : "It is"} in the film — in the payoff at least.`
       : `THE THING, said ONCE: who or what the film is about, when the same one is in more than one moment — its look, what it wears, and for a scare exactly what is wrong with it: ${THING_PERSON} "" when nothing recurs.`,
     FOOTAGE_BUILD,
     // (…AFTER the build, which it outranks for the first moment: the S10a review's lesson — the later line is the one a
@@ -392,7 +392,11 @@ export function footageNightBrief(s: FootageSeries): string {
 
 /** WHO'S IN IT (2026-12-12): an outline with somebody cast — THE THING is the cast's own words, word for word, whatever
  *  the writer (or the page) wrote; nobody cast: the outline as it is. */
-export const castOutline = <T extends { thing: string }>(o: T, cast: FootageCast | null | undefined): T => (cast && !cast.child ? { ...o, thing: castThing(cast) } : o);
+export const castOutline = <T extends { thing: string }>(o: T, cast: FootageCast | null | undefined): T => (cast && !cast.child && !(cast.surprise && !o.thing.trim()) ? { ...o, thing: castThing(cast) } : o);
+/** WHO THE OUTLINE CAST: the one it was written with — unless they were a random pick and the writer found no figure in
+ *  the idea (a meteor, the dog at the fridge: THE THING left empty), when nobody is cast and the page shows nobody. */
+export const outlineCast = (o: { thing: string }, cast: FootageCast | null | undefined): FootageCast | null =>
+  !cast || (cast.surprise && !o.thing.trim()) ? null : cast;
 
 /** A next night's title: "<series> — Night 4" (the Archive files it under the series either way: meta.series). */
 export const nightTitle = (series: string, night: number): string => words(`${prose(series, 44) || "Found footage"} — Night ${Math.max(1, Math.floor(Number(night)) || 1)}`, FOOTAGE_LIMITS.title);

@@ -43,7 +43,7 @@ import { TAKE_REF, betterRoll, rollFaulty } from "./take";
 import { dressedInWater } from "./story-picture";
 import { cutsIn, drawClothed, drawPicture, dressTake, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
-import { castHeld, castPictured, castRecord, cleanFootageCast } from "./footage-cast";
+import { castHeld, castPictured, castRecord, cleanFootageCast, figureSaid, withFigure } from "./footage-cast";
 
 /** What a house take's record carries its house under — and how the newest one is found. */
 export const HOUSE_NEEDLE = '"house":{"v":1';
@@ -144,7 +144,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     drawClothed({ prompt: dressedInWater(prompt), ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: "16:9", output_format: "jpg" }, !!o.best, `[house-take] ${what}:`);
 
   // 1) the scare
-  let scare: HouseScare & { title: string };
+  let scare: HouseScare & { title: string; /** a random cast the writer found no figure for */ uncast?: true };
   const cast = o.scare ? null : cleanFootageCast(o.cast);
   // (somebody cast: a ready-made scare is where the writer starts, around them)
   const ready = cast ? undefined : houseScare(o.scareKey);
@@ -156,19 +156,22 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     // (the card their words started from — a written scare's starting point, and what a failed writer falls back to)
     const from = houseScare(o.from || (cast ? o.scareKey : undefined));
     const room = houseRoom(o.room) || (from ? houseRoom(from.room) : undefined) || houseRoom("living");
-    let written: (HouseScare & { title: string }) | null = null;
+    let written: (HouseScare & { title: string; uncast?: true }) | null = null;
     try {
       if (room) {
-        written = parseHouseScare(await anthropicText(houseWriterBrief(o.idea || (cast && from ? from.premise : ""), room, from, cast), {
+        const said = await anthropicText(houseWriterBrief(o.idea || (cast && from ? from.premise : ""), room, from, cast), {
           maxTokens: 1200,
-          jsonSchema: { name: "house_take", schema: { type: "object", additionalProperties: false, required: ["title", "who", "thing", "set", "door", "stands", "waits", "acts", "sound"], properties: { title: { type: "string" }, who: { type: "string", enum: ["he", "she", "it"] }, thing: { type: "string" }, set: { type: "string" }, door: { type: "string" }, stands: { type: "string" }, waits: { type: "string" }, acts: { type: "string" }, sound: { type: "string" } } } },
-        }), room.key);
+          jsonSchema: (cast?.surprise ? withFigure : <S,>(s: S): S => s)({ name: "house_take", schema: { type: "object", additionalProperties: false, required: ["title", "who", "thing", "set", "door", "stands", "waits", "acts", "sound"], properties: { title: { type: "string" }, who: { type: "string", enum: ["he", "she", "it"] }, thing: { type: "string" }, set: { type: "string" }, door: { type: "string" }, stands: { type: "string" }, waits: { type: "string" }, acts: { type: "string" }, sound: { type: "string" } } } }),
+        });
+        written = parseHouseScare(said, room.key);
+        // (SURPRISE ME: the idea has no figure — nobody is cast)
+        if (written && cast?.surprise && !figureSaid(said)) written = { ...written, uncast: true };
       }
     } catch (e) { console.error(`[house-take] the writer did not answer — a ready-made scare is used: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
     const fallback = from || HOUSE_SCARES[0];
     scare = written || { ...fallback, title: fallback.name };
     // (the one cast: drawn from their portrait — "the second reference image" — and never kept as the house's own)
-    if (castPictured(cast)) scare = { ...scare, thing: { key: "", first: scare.thing.first, again: `${scare.thing.first.replace(/^(a|an)\s+/i, "the ")} from the second reference image` } };
+    if (castPictured(cast) && !scare.uncast) scare = { ...scare, thing: { key: "", first: scare.thing.first, again: `${scare.thing.first.replace(/^(a|an)\s+/i, "the ")} from the second reference image` } };
   }
   await ckpt({ ckScare: JSON.stringify(scare) });
 
@@ -204,7 +207,7 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
 
   // 4) the scene it arrives at — with the thing the house has already seen, when it has (a film's thing is the
   //    film's own: the picture it was first drawn in is handed in, and the house does not keep it)
-  const castPic = o.scare ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";
+  const castPic = o.scare || scare.uncast ? "" : castPictured(cleanFootageCast(o.cast))?.pic || "";
   const known = o.thingPic || castPic || thingImg(house, scare.thing.key);
   let scene = resume.ckScene || "";
   if (!scene) {
@@ -325,7 +328,7 @@ export async function generateHouseTake(opts: HouseTakeOptions): Promise<string>
         // the job that made it (what waits for "my piece" asks for exactly this)
         ...(opts.jobId ? { jobId: opts.jobId } : {}),
         // what it was made from, so a take can be looked into (and rolled again) later
-        take: { ...(m.scare.key !== "own" ? { idea: m.scare.key } : {}), ...(opts.from && opts.idea ? { from: opts.from } : {}), camera: "house", dressed: m.dressed, host: m.host, rolls: m.rolls, room: m.scare.room, roomName, ...castRecord(opts.cast), cam: m.cam, set: m.set, still: m.scene, raw: `/renders/${m.rawName}`, ir: m.ir, lapse: m.lapse, clock: m.clock, direction: m.direction.slice(0, 2400) },
+        take: { ...(m.scare.key !== "own" ? { idea: m.scare.key } : {}), ...(opts.from && opts.idea ? { from: opts.from } : {}), camera: "house", dressed: m.dressed, host: m.host, rolls: m.rolls, room: m.scare.room, roomName, ...castRecord((m.scare as { uncast?: true }).uncast ? null : opts.cast), cam: m.cam, set: m.set, still: m.scene, raw: `/renders/${m.rawName}`, ir: m.ir, lapse: m.lapse, clock: m.clock, direction: m.direction.slice(0, 2400) },
         // THE HOUSE as it now stands — its rooms, the things seen in it, its night: the next house take starts here
         house: m.house,
         // nobody is filming: nothing is laid on

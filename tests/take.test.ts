@@ -739,8 +739,8 @@ test("THE MAKING of a take written from a card: the card goes to its writer — 
   assert.ok(srv.includes("const card = ready ? undefined : takeIdea(opts.from || (cast ? opts.ideaKey : undefined));"));
   assert.ok(srv.includes("const from = card && (card.cams || HAND_CAMS).includes(camera) ? card : undefined;"), "only a card this camera can film");
   assert.ok(srv.includes('const drama = from?.genre === "drama";'));
-  assert.ok(srv.includes('written = parseTake(await anthropicText(drama && from ? dramaWriterBrief(opts.idea || "", from, castPick(from, seed)) : takeWriterBrief(opts.idea || (cast && from ? from.premise : ""), camera, from, cast), {'));
-  assert.ok(srv.includes("maxTokens: drama ? 2400 : 1600,") && srv.includes("jsonSchema: drama ? DRAMA_SCHEMA : TAKE_SCHEMA,") && srv.includes('}), drama ? "drama" : undefined);'));
+  assert.ok(srv.includes('const said = await anthropicText(drama && from ? dramaWriterBrief(opts.idea || "", from, castPick(from, seed)) : takeWriterBrief(opts.idea || (cast && from ? from.premise : ""), camera, from, cast), {'));
+  assert.ok(srv.includes("maxTokens: drama ? 2400 : 1600,") && srv.includes("jsonSchema: drama ? DRAMA_SCHEMA : cast?.surprise ? withFigure(TAKE_SCHEMA) : TAKE_SCHEMA,") && srv.includes('written = parseTake(said, drama ? "drama" : undefined);'));
   assert.ok(srv.includes("const fallback = from ? castTake(from, seed) : fallbackFor(camera);") && srv.includes("take = written || { ...fallback, title: fallback.name };"));
   // a written drama is made as the ready-made one is: its fifteen seconds, the person's words not rolled away, the officer's voice
   assert.ok(srv.includes("const seconds = take.seconds || TAKE_SECONDS;") && srv.includes('const silent = take.genre !== "drama";') && srv.includes('const voice = l.radio ? TAKE_RADIO_VOICE : take.genre === "drama" ? TAKE_OFFICER_VOICE : TAKE_VOICE;'));

@@ -1355,7 +1355,7 @@ test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it 
   assert.ok(ts.includes("`phone-hand-${tone}.png`"));
   assert.ok(ts.includes("held: heldHand(look),"));
   assert.ok(ts.includes("...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) })"));
-  assert.ok(ts.includes('camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), ...castRecord(opts.cast), dressed: !!dressed,'), "the piece records it");
+  assert.ok(ts.includes('camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), ...castRecord((take as { uncast?: true }).uncast ? null : opts.cast), dressed: !!dressed,'), "the piece records it");
 
   // THE PAGE: the phone has a settings card; its switch starts off; on, four swatches (≥ 44 px), one tap each; every
   // form posts the tone only while it is on; the action reads it for the outline, the film and the take
