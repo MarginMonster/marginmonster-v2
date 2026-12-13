@@ -143,7 +143,7 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
 /** The stage's look: light page, the camera's screen dark; nothing shimmers; reduced motion: nothing moves. */
 export const FS_CSS = `
 .fs{margin:0 0 12px;order:0}
-.fs-screen{position:relative;height:clamp(236px,34vh,300px);border-radius:18px;overflow:hidden;background:#0b0d0c;box-shadow:0 14px 30px -18px rgba(20,32,26,.55)}
+.fs-screen{position:relative;height:clamp(176px,24vh,300px);border-radius:18px;overflow:hidden;background:#0b0d0c;box-shadow:0 14px 30px -18px rgba(20,32,26,.55)}
 .fs-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 45%;filter:saturate(.92)}
 .fs-house .fs-bg,.fs-doorbell .fs-bg{filter:grayscale(1) contrast(1.06)}
 .fs-doorbell .fs-screen{border-radius:18px}
@@ -179,7 +179,7 @@ export const FS_CSS = `
 .fs-torch{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 46% 40% at 50% 66%,rgba(255,240,200,.16),transparent 70%)}
 .fs-torch.is-flick{animation:fs-flick .8s steps(1) 1 both}
 @keyframes fs-flick{0%{opacity:1}12%{opacity:.15}24%{opacity:1}40%{opacity:.4}52%{opacity:1}}
-.fs-lbl{margin:0 0 8px}
+.fs-lbl{margin:0 0 6px}
 /* THE FIGURE: about three quarters of the picture, feet on the backdrop's own floor (--gx/--gy: where the floor is open at
    the stage's crop — measured on each backdrop; the stairs fill the camcorder's middle, the bed the tape's right) */
 .fs{--gx:50%;--gy:6%}
@@ -195,7 +195,7 @@ export const FS_CSS = `
 .fs-add-fig{height:100%;width:auto;fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.8);stroke-width:2.2;stroke-dasharray:6 5}
 .fs-plus{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:#0C7A46;color:#fff;display:grid;place-items:center;box-shadow:0 6px 14px -4px rgba(0,0,0,.6)}
 .fs-plus b{font:700 24px/1 Poppins,system-ui,sans-serif;margin-top:-2px}
-.fs-tag{position:relative;z-index:2;display:flex;align-items:center;width:max-content;max-width:calc(100% - 24px);margin:-22px auto 0;padding:0 2px;border-radius:99px;background:#fff;box-shadow:0 8px 20px -10px rgba(20,32,26,.55),0 0 0 1px rgba(20,32,26,.06)}
+.fs-tag{position:relative;z-index:2;display:flex;align-items:center;width:max-content;max-width:calc(100% - 24px);margin:-22px auto -4px;padding:0 2px;border-radius:99px;background:#fff;box-shadow:0 8px 20px -10px rgba(20,32,26,.55),0 0 0 1px rgba(20,32,26,.06)}
 .fs-arrow{width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#0C7A46;font:700 24px/1 Poppins,system-ui,sans-serif;cursor:pointer}
 .fs-name{min-height:44px;max-width:180px;padding:0 4px;border:0;border-radius:99px;background:transparent;color:#14201A;font:700 14px/1.1 Poppins,system-ui,sans-serif;cursor:pointer}
 .fs-name span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -203,7 +203,7 @@ export const FS_CSS = `
 .fs-back{position:absolute;top:4px;left:4px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:#fff;text-decoration:none;font:600 26px/1 Poppins,system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .fs-back:focus-visible,.fs-arrow:focus-visible,.fs-name:focus-visible{outline:3px solid #7ee0a6;outline-offset:1px}
 .fs-below{margin-top:8px}
-.fs-pov .fs-screen{height:clamp(200px,27vh,300px)}
+.fs-pov .fs-screen{height:clamp(136px,17vh,300px)}
 @media (min-width:768px){.fs-screen,.fs-pov .fs-screen{height:360px}}
 @media (prefers-reduced-motion:reduce){.fs *,.fs *::before,.fs *::after{animation:none!important;transition:none!important}}
 .fs.is-calm *{animation:none!important}

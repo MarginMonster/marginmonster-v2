@@ -116,7 +116,7 @@ test("one step style: 1 Who's in it, 2 What happens?, 3 Roll it — the numbered
 });
 
 test("the REC button: camera red when it can start; grey ring + one line saying what to do when it can't", () => {
-  assert.match(page, /\.is-lander \.ff-go::before\{[^}]*#E8231A 0 26px/);
+  assert.match(page, /\.is-lander \.ff-go::before\{[^}]*#E8231A 0 19px/);
   assert.match(page, /\.is-lander \.ff-go:disabled\{filter:none;opacity:1;/);
   assert.match(page, /\.is-lander \.ff-go:disabled::before\{background:radial-gradient\(circle,#C8CDCA/);
   assert.match(page, /lander \? t\("Type an idea or tap a scene"\) : t\("Say what happens, in a few words\."\)/);
@@ -125,4 +125,23 @@ test("the REC button: camera red when it can start; grey ring + one line saying 
   assert.match(page, /\.is-lander \.ff-go-card:has\(\.ff-go:disabled\) \.ff-eta\{display:none\}/);
   // the POV can always start: its place and its scare are an idea
   assert.match(page, /const ownReady = !!next \|\| !written \|\| !!povWalk \|\| own\.trim\(\)\.length >= 8;/);
+});
+
+test("ABOVE THE APP'S OWN NAV (2026-12-13): who / what / go fit a 390x812 phone between the app's header (~140) and its floating nav (top 719)", () => {
+  // a shorter stage (POV shorter still), its tag tucked up
+  assert.ok(FS_CSS.includes(".fs-screen{position:relative;height:clamp(176px,24vh,300px);"));
+  assert.ok(FS_CSS.includes(".fs-pov .fs-screen{height:clamp(136px,17vh,300px)}"));
+  // the idea box two lines tall on a stage, with a placeholder that fits them — in all five languages
+  assert.ok(page.includes("rows={lander ? 2 : 3}"));
+  assert.ok(page.includes(': lander ? t("A haunting, a prowler, a meteor… or tap a scene.")'));
+  for (const l of ["es", "fr", "de", "zh", "ur"] as const) assert.ok(UI_DICT[l]?.["A haunting, a prowler, a meteor… or tap a scene."], l);
+  // the ready scenes: one sideways row on every camera (never wrapping into a second)
+  assert.ok(!page.includes(".ff-ready.ff-chips-row{flex-wrap:wrap"));
+  assert.ok(page.includes(".ff-chips-row{flex-wrap:nowrap;overflow-x:auto;"));
+  // a smaller REC ring, its words beside it (still well over 44 px to tap)
+  assert.ok(page.includes(".is-lander .ff-go{display:flex;flex-direction:row;align-items:center;gap:12px;"));
+  assert.ok(page.includes('.is-lander .ff-go::before{content:"";flex:none;width:58px;height:58px;'));
+  // POV: the place row never widens the page; the meter's words and slider share one row
+  assert.ok(page.includes(".ff-pov.fs-below{gap:6px;grid-template-columns:minmax(0,1fr)}"));
+  assert.ok(page.includes(".fs-below .ff-meter{margin-top:0;grid-template-columns:auto 1fr;align-items:center;column-gap:10px}"));
 });

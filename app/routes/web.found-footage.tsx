@@ -885,10 +885,12 @@ export default function FoundFootage() {
         {lander
           ? <h2 className="ff-lbl" id="ff-what"><span className="ff-n">2</span> <label htmlFor="ff-own-in">{t("What happens?")}</label></h2>
           : <h2 className="ff-lbl" id="ff-what"><span className="ff-n">1</span> <label htmlFor="ff-own-in">{t("What was caught on camera?")}</label></h2>}
-        <textarea id="ff-own-in" ref={boxIn} className={`ff-own-in${edited ? " is-yours" : ""}`} rows={3} maxLength={400} value={own} onChange={(e) => write(e.target.value)}
+        <textarea id="ff-own-in" ref={boxIn} className={`ff-own-in${edited ? " is-yours" : ""}`} rows={lander ? 2 : 3} maxLength={400} value={own} onChange={(e) => write(e.target.value)}
           placeholder={next
             // (a next night's box asks what happens on THIS night — and may be left as it is: S10c)
             ? t("What happens on night {n}? (or leave it — it picks up where it stopped)", { n: next.night })
+            // (a stage's box is two lines: a placeholder that fits them)
+            : lander ? t("A haunting, a prowler, a meteor… or tap a scene.")
             : t("Anything a camera could catch — a haunting, the dog raiding the fridge, a meteor over the road. Or tap a card below.")} />
         {/* whose take the words make: the card's as it is, the member's version of it, or their own */}
         <div className={`ff-own-state${edited ? " is-yours" : scare ? " is-card" : ""}`}>
@@ -1362,33 +1364,34 @@ const FF_LANDER_CSS = `
 .ff-who-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px 6px}
 .ff-who-head b{font:700 14px/1.2 Poppins,sans-serif}
 .ff-who-done{min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--green,#0C7A46);color:#fff;font:700 13px Poppins,sans-serif;cursor:pointer}
-.is-lander .ff-what{padding:12px 12px 12px}
-.is-lander .ff-what .ff-lbl{margin-bottom:6px}
+.is-lander .ff-what{padding:10px 12px 10px;margin-bottom:8px}
+.is-lander .ff-what .ff-lbl{margin-bottom:4px}
+.is-lander .ff-own-in{min-height:0;height:auto;padding-top:8px;padding-bottom:8px}
 .ff-ready{margin-top:8px}
-.ff-ready.ff-chips-row{flex-wrap:wrap;overflow:visible}
 .ff-ready .ff-chip{min-height:40px;padding:0 12px;font-size:12.5px}
-.is-pov .ff-ready.ff-chips-row{flex-wrap:nowrap;overflow-x:auto}
-.is-pov .ff-ready .ff-chip{padding:0 10px;font-size:12px}
+.ff-ready{margin-right:-12px;padding-right:12px}
 .ff-chips-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .ff-chips-row::-webkit-scrollbar{display:none}
 .ff-chips-row .ff-chip{flex:none}
-.fs-below .ff-meter{margin-top:4px}
+.ff-pov.fs-below{gap:6px;grid-template-columns:minmax(0,1fr)}
+.fs-below .ff-meter{margin-top:0;grid-template-columns:auto 1fr;align-items:center;column-gap:10px}
+.fs-below .ff-meter .ff-sets-cap{margin:0;white-space:nowrap}
 .fs-below .ff-chip{min-height:40px;padding:0 12px;font-size:12.5px}
 .is-lander .ff-what .ff-own-state:not(:has(button)):not(:has(svg)){display:none}
 .is-lander .ff-go-card{background:none;border:0;box-shadow:none;padding:2px 0 4px;text-align:center}
-.ff-go-lbl{justify-content:center;margin:0 0 6px}
+.ff-go-lbl{justify-content:center;margin:0 0 2px}
 .is-lander .ff-go-card .ff-note{display:none}
 .is-lander .ff-go-card:has(.ff-go:disabled) .ff-eta{display:none}
 .is-lander .ff-go-card .ff-eta{margin-top:4px}
 .is-lander .ff-go-card .ff-hint-c{margin:4px 0 0}
-.is-lander .ff-go{display:flex;flex-direction:column;gap:8px;width:auto;min-width:200px;min-height:0;margin:0 auto;padding:4px 10px;background:none;border-radius:16px;color:var(--ink,#14201A);box-shadow:none;font:700 14.5px/1.25 Poppins,sans-serif}
-.is-lander .ff-go::before{content:"";flex:none;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#E8231A 0 26px,#fff 27px 31px,#1B1F1D 32px);box-shadow:0 10px 22px -8px rgba(232,35,26,.7)}
+.is-lander .ff-go{display:flex;flex-direction:row;align-items:center;gap:12px;text-align:left;width:auto;max-width:100%;min-width:200px;min-height:0;margin:0 auto;padding:4px 10px;background:none;border-radius:16px;color:var(--ink,#14201A);box-shadow:none;font:700 14.5px/1.25 Poppins,sans-serif}
+.is-lander .ff-go::before{content:"";flex:none;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle,#E8231A 0 19px,#fff 20px 23px,#1B1F1D 24px);box-shadow:0 10px 22px -8px rgba(232,35,26,.7)}
 .is-lander .ff-go::after{display:none}
 .is-lander .ff-go .ff-go-dot,.is-lander .ff-go svg{display:none}
 .is-lander .ff-go:disabled{filter:none;opacity:1;color:var(--ink2,#4A554E);cursor:not-allowed}
-.is-lander .ff-go:disabled::before{background:radial-gradient(circle,#C8CDCA 0 26px,#fff 27px 31px,#8E9691 32px);box-shadow:none}
+.is-lander .ff-go:disabled::before{background:radial-gradient(circle,#C8CDCA 0 19px,#fff 20px 23px,#8E9691 24px);box-shadow:none}
 .is-lander .ff-go.is-rolling:disabled{background:none;color:var(--ink,#14201A);box-shadow:none;opacity:1}
-.is-lander .ff-go.is-rolling::before{background:radial-gradient(circle,#E8231A 0 13px,#1B1F1D 14px 26px,#fff 27px 31px,#1B1F1D 32px)}
+.is-lander .ff-go.is-rolling::before{background:radial-gradient(circle,#E8231A 0 10px,#1B1F1D 11px 19px,#fff 20px 23px,#1B1F1D 24px)}
 .is-lander .ff-go:focus-visible{outline:3px solid var(--green,#0C7A46);outline-offset:2px}
 .is-lander .ff-go-card .ff-eta{justify-content:center}
 .ff-sets-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--line,#E4DFCF);border-radius:14px;background:var(--card,#fff);color:var(--ink,#14201A);font:inherit;text-align:left;cursor:pointer}
