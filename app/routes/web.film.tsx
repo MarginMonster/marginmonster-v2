@@ -83,7 +83,7 @@ import { builderLook, phaseHero, swapPick, tellingRate } from "../lib/film-rooms
 import type { RoomCasting, RoomPickFace } from "../components/film/FilmRooms";
 // (2026-11-30) PHASE ONE, THE FIVE — the owner: "Do all five ideas": the total on Start, three seconds of each telling on
 // its card, the length and the shape picked in the room, "Surprise me", and the room's last cast remembered (film-rooms.ts)
-import { ROOM_CAST_KEY, ROOM_SHAPES, cleanRoomCast, lengthSaid, mergeRoomCast, packRoomCast, readRoomCast, roomSamples, roomSurprise, roomTotal, type RoomCastPick } from "../lib/film-rooms";
+import { ROOM_CAST_KEY, ROOM_SHAPES, cleanRoomCast, lengthSaid, mergeRoomCast, packRoomCast, readRoomCast, roomSamples, roomSurprise, roomTotal, startWrites, surpriseDeals, type RoomCastPick } from "../lib/film-rooms";
 import type { RoomShape } from "../components/film/FilmRooms";
 // (2026-11-30) THE HOUSE — a phase-one room that runs dark (Horror) is drawn as the hub its owner picked, mock-up B: the
 // whole page dark, a hallway with the cast standing in it and a monster of the cast in the far doorway, the wings as its
@@ -152,7 +152,7 @@ import { THEATER_SHELL_CSS } from "../lib/theater-shell";
 // (2026-11-25) THE GENRES ARE MOVIE CATEGORIES — each genre's own places for a scene (the page kept three lists
 // of its own; there are eleven genres now, and the table is film-genres.ts) — and its starter ideas, dealt
 // under the idea box so the writer is never handed nothing (the film kit's StarterNudges)
-import { backdropsOf, dealStarters, notesOf, placedIdea } from "../lib/film-genres";
+import { backdropsOf, dealStarters, notesOf, placeFor, placedIdea, type PlacePick } from "../lib/film-genres";
 import { StarterNudges } from "../components/film/StarterNudges";
 import { FILM_KIT_CSS } from "../components/film/film-kit-style";
 // (2026-11-25) THE SCENE BOARD: an acted film's script as a storyboard you direct (the owner, of the editor it
@@ -2981,7 +2981,11 @@ export default function FilmStudio() {
   // CAPTIONS ("" = the usual for the way it is told: big words on a narrated story, none on an acted film)
   const [capPick, setCapPick] = useState<CaptionStyle | "">("");
   // WHERE IT HAPPENS, picked in the room: a backdrop's key of this genre, "" = the writer decides
-  const [filmPlace, setFilmPlace] = useState("");
+  // (…of THIS genre only — film-genres.ts → placeFor, 2026-12-14: Horror's "Motel" was still held in the Thriller house,
+  //  which has a motel of its own and no Where row to show or clear it)
+  const [placePick, setPlacePick] = useState<PlacePick | null>(null);
+  const filmPlace = placeFor(placePick, template);
+  const setFilmPlace = (key: string) => setPlacePick(key ? { tmpl: template, key } : null);
   const captions: CaptionStyle = capPick || (narrated ? "bold" : "off");
   // NEXT EPISODE (film-series.ts): the film this one continues — its series' title and this episode's
   // number, shown above the idea box; only `from` (the earlier film's id) is sent, the server reads the
@@ -3936,7 +3940,11 @@ export default function FilmStudio() {
     // START WRITES THE SCRIPT (2026-12-01, going through the Horror room as a customer: Start landed on a page whose
     // next button was "Write the dialogue" — a second Start). The room already has the idea, the cast and the length:
     // the script is asked for as the builder opens (free, as that button is). Nothing is made or spent.
-    roomWrites.current = true;
+    // (…only when there IS an idea, and only for an ACTED telling — film-rooms.ts → startWrites, 2026-12-14. The mark used
+    //  to be set on every Start and cleared only by a write: pressed with an empty box, the writer was called at the first
+    //  LETTER typed in the builder; pressed for a narrated telling, which never writes here, it stayed up for the next
+    //  acted builder opened by any other door. With no idea the builder's own "Write the dialogue" is the next step.)
+    roomWrites.current = startWrites(topic, heroById(go.heroId)?.told);
   };
   const pickStarter = (st: HeroStarter) => {
     const shown = t(st.text);
@@ -4131,6 +4139,8 @@ export default function FilmStudio() {
    * The cast goes in through the Cast step's state and its "tap again": with a script on the page the first tap asks. */
   /** (v2) what Surprise me has already said this visit — its keys, never said again */
   const surpriseSeen = useRef<string[]>([]);
+  /** the cast "Surprise me" last dealt — the only picks it may deal over (surpriseDeals) */
+  const surpriseDealt = useRef<string[]>([]);
   const surpriseRoom = () => {
     if (!room || !roomSynced) return;
     const deal = roomSurprise({ starters: roomStarters(room, roomPick, d.day).map((s) => t(s)), now: topic, roster: starRoster.filter((r) => (r.kind || "person") === "person").map((r) => r.id), places: maxPick }, Math.random);
@@ -4143,7 +4153,10 @@ export default function FilmStudio() {
       if (fresh) { surpriseSeen.current = [...surpriseSeen.current, fresh.key].slice(-SURPRISE_MEMORY); setTopic(fresh.idea.slice(0, IDEA_MAX)); }
       else if (deal.idea) setTopic(deal.idea.slice(0, IDEA_MAX));
       // (the v2 hub — the owner, 2026-12-12: "clicking Suggest a plot changing the cast is bad": it writes the idea only)
-      if (!hallV2On) setStoryPick(deal.cast);
+      // (…and in every other house a cast the MEMBER picked is kept too — film-rooms.ts → surpriseDeals, 2026-12-14: one actor
+      //  picked in the Comedy house, then "Surprise me" for an idea, and both places were re-dealt to strangers. It still
+      //  deals a cast where nobody chose one, and deals its own last deal again.)
+      if (!hallV2On && surpriseDeals(storyPick, surpriseDealt.current)) { surpriseDealt.current = deal.cast; setStoryPick(deal.cast); }
     });
   };
   // Rewrite: the new length, and the script written again at it — free, as "Write the dialogue" is; a told story
