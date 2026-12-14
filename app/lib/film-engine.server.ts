@@ -49,7 +49,7 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
+import { TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { speakerKey, takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -1142,7 +1142,7 @@ export async function previewFilmTreatment(opts: {
     : tmpl.sung
     ? `\nReturn EXACTLY ${scenes} scenes. Each scene = a VISUAL (${tmpl.sceneHint}, featuring the artist/cast performing) and a CAPTION that is the SUNG LYRIC LINE for that beat — one short, catchy, singable line (<=10 words) that rhymes and flows with the others. Read in order the captions ARE the song's lyrics: give the whole thing a clear, repeating, sing-along HOOK${tmpl.childSafe ? " a toddler can sing along to" : ""}, like a real ${tmpl.childSafe ? "preschool nursery sing-along" : "pop song"}.\n${VISUAL_STANDS_ALONE}\n`
     : tmpl.narrated
-    ? `\nReturn EXACTLY ${scenes} scenes. Each scene = a VISUAL (${tmpl.sceneHint}) and a CAPTION that is the NARRATOR'S spoken line for that beat — ONE natural sentence, <=14 words, moving the story forward; read in order the captions are a continuous, emotive voiceover that tells the whole story and lands the ending.\n${VISUAL_STANDS_ALONE}\n`
+    ? `\nReturn EXACTLY ${scenes} scenes. Each scene = a VISUAL (${tmpl.sceneHint}) and a CAPTION that is the NARRATOR'S spoken line for that beat — ONE natural sentence, <=14 words, moving the story forward; read in order the captions are a continuous, emotive voiceover that tells the whole story and lands the ending.\n${TOLD_FOLLOWS}\n${VISUAL_STANDS_ALONE}\n`
     : `\nReturn EXACTLY ${scenes} scenes. Each scene = a VISUAL (${tmpl.sceneHint}) and a short CAPTION (one punchy on-screen line, <=8 words; the hook or the joke's line for that beat).\n${VISUAL_STANDS_ALONE}\n`;
   // THE FILM'S GRAMMAR (acted-grammar.ts → grammarBrief, 2026-12-01): the acted brief above, as written, and then what the
   // grammar changes in it — the four beats, a horror film's restraint, the button offered to the ending, two to a place

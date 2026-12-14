@@ -119,9 +119,21 @@ const IN_BED = /\b(?:in (?:(?:his|her|their|the|a) )?(?:own )?bed|under the (?:c
 const ASLEEP = /\b(?:asleep|sleeping|sleeps|wakes?|woken|awakens?|awoken|jolts? awake|startles? awake)\b/i;
 /** …but not a bed or a sleep that is no nightclothes: a ward, a nap, a seat, a camp. */
 const NOT_NIGHTCLOTHES = /\b(?:hospital|ward|gurney|stretcher|clinic|infirmary|naps?|napping|dozes?|dozing|sofa|couch|armchair|sleeping bag|tent|hammock|bunk|barracks|trench|at (?:his|her|their|the|a) desk|at the wheel|back ?seat|on the (?:bus|train|plane))\b/i;
-/** Is {name} in bed for the night in these words? `night`: the scene is at night (story-picture.ts → storyNight). */
-export function abedIn(words: string | null | undefined, night = false): boolean {
+/** THE WORDS ABOUT {name} ONLY (2026-12-14, Horror "The Sheets Are Warm": the porter stood at a hospital bed with THE KEEPER
+ *  "under the sheets" in it — the bed was read as his, and scene 2 dressed him in NIGHTCLOTHES, a grey long-sleeved top and
+ *  dark trousers, between two scenes in his uniform). A sentence that names somebody else, or a someone/something, and not
+ *  {name} is not about {name}. Unset name: every sentence. */
+const SOMEONE_ELSE = /\b(?:someone|somebody|something|a figure|the figure|a shape|the shape|a body|the body|a stranger|the stranger)\b/i;
+export function wordsAbout(words: string | null | undefined, name = "", others: ReadonlyArray<string> = []): string {
   const w = String(words || "");
+  const n = String(name || "").trim();
+  if (!n) return w;
+  const has = (s: string, who: string): boolean => !!who.trim() && new RegExp(`\\b${esc(who.trim())}\\b`, "i").test(s);
+  return w.split(/(?<=[.!?])\s+/).filter((s) => has(s, n) || !(others.some((o) => has(s, o)) || SOMEONE_ELSE.test(s))).join(" ");
+}
+/** Is {name} in bed for the night in these words? `night`: the scene is at night (story-picture.ts → storyNight). */
+export function abedIn(words: string | null | undefined, night = false, name = "", others: ReadonlyArray<string> = []): boolean {
+  const w = wordsAbout(words, name, others);
   if (NOT_NIGHTCLOTHES.test(w)) return false;
   return IN_BED.test(w) || (night && ASLEEP.test(w));
 }
@@ -154,7 +166,7 @@ export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: 
         base = next;
       }
       night = null;
-    } else if (abedIn(s.words, !!s.night)) night = night || nightclothes;
+    } else if (abedIn(s.words, !!s.night, o.name, o.others || [])) night = night || nightclothes;
     else if (day) night = null;
     out.push(night || base);
   });
@@ -168,14 +180,16 @@ export function wornLine(name: string, w: Worn | null | undefined, ref: number):
   const same = "the same garments in the same colours in every scene of this story, never a different top";
   if (w.from === "portrait" || !tidy(w.worn)) return `${n} wears exactly the clothes of reference image ${ref} — ${same}.`;
   if (w.over) return `${n} wears ${tidy(w.worn).slice(0, 140)} over exactly the clothes of reference image ${ref} — ${same}.`;
-  return `${n} wears exactly this: ${tidy(w.worn).slice(0, 140)} — ${same}. Reference image ${ref} gives ${n}'s face, hair and beard only: its clothes are replaced by these, whatever is said below about clothing.`;
+  // (in bed: the face, hair and beard only — never a cap in bed; dressed by the story: the head stays theirs, cap and all)
+  const head = w.from === "night" ? "face, hair and beard only" : "face, hair, beard and cap or hat (or none)";
+  return `${n} wears exactly this: ${tidy(w.worn).slice(0, 140)} — ${same}. Reference image ${ref} gives ${n}'s ${head}: its ${w.from === "night" ? "" : "other "}clothes are replaced by these, whatever is said below about clothing.`;
 }
 
 /** THE FACE IS THE PORTRAIT'S — said of every PERSON drawn from a picture: the age, the hair and the beard are what
  *  drifted (an older, heavier-bearded man in one scene; a clean-shaven one in the last). */
 export function faceHeld(name: string, ref: number): string {
   const n = tidy(name);
-  return n && ref >= 1 ? `${n}'s face is exactly the face in reference image ${ref}: the same age, the same hair and hairline, the same beard at the same length or the same clean-shaven chin — never older, never younger, never more or less bearded.` : "";
+  return n && ref >= 1 ? `${n}'s face is exactly the face in reference image ${ref}: the same age, hair and hairline, the same beard at the same length or the same clean-shaven chin, the same cap or hat (or none) — never older, younger, balder or more or less bearded.` : "";
 }
 
 /** NO LIGHT IN A HAND THE WORDS DO NOT PUT ONE IN. A night scene is told its light is "what is really there — a lamp, a

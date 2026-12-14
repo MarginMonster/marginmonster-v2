@@ -190,7 +190,10 @@ export function parseDrift(raw: string): { drifted: boolean; what: string } | nu
   } catch { return null; }
 }
 /** Is a drifted clip DROPPED (its scene keeps its still), or only written down? */
-export const driftEnforced = (env: Record<string, string | undefined> = {}): boolean => String(env.MOTION_DRIFT || "").trim().toLowerCase() === "enforce";
+/*  (2026-12-14, Horror "The Sheets Are Warm": the look said "drifted: true — expression changed from wide-eyed and tense to a
+ *   slight smile" and the grin in a dread scene was KEPT: recording only was the default. Now dropped unless
+ *   MOTION_DRIFT=record; the scene keeps its still and its slow push-in.) */
+export const driftEnforced = (env: Record<string, string | undefined> = {}): boolean => String(env.MOTION_DRIFT || "").trim().toLowerCase() !== "record";
 
 /** Where a picture's clip is kept: beside the picture, under the picture's own name — so the same
  *  picture told again (another language, a changed line) finds it, and a re-drawn picture does not. */

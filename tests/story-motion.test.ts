@@ -275,7 +275,9 @@ test("each new clip's last frame is looked at beside its picture — written dow
   assert.deepEqual(sm.parseDrift('{"different":"her smile became an ordinary closed smile","drifted":true}'), { drifted: true, what: "her smile became an ordinary closed smile" });
   assert.deepEqual(sm.parseDrift('```json {"different":"she blinked","drifted":false} ```'), { drifted: false, what: "she blinked" });
   assert.equal(sm.parseDrift("no idea"), null);
-  assert.equal(sm.driftEnforced({}), false, "written down only, by default");
+  // (2026-12-14, "The Sheets Are Warm": a grin kept in a dread scene — a drifted clip is DROPPED by default now)
+  assert.equal(sm.driftEnforced({}), true, "dropped by default");
+  assert.equal(sm.driftEnforced({ MOTION_DRIFT: "record" }), false, "MOTION_DRIFT=record: written down only");
   assert.equal(sm.driftEnforced({ MOTION_DRIFT: " Enforce " }), true);
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes("const r = await runFfmpeg([\"-y\", \"-sseof\", \"-0.25\", \"-i\", clip, \"-frames:v\", \"1\", \"-q:v\", \"3\", end]);"), "the clip's last frame, on our own disk");
