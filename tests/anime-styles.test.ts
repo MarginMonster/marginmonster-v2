@@ -157,9 +157,9 @@ test("through the real picture asks: a drawn story's creature is DRAWN, and its 
     assert.ok(portraitPrompt(creature, hint, "").includes("wardrobe-test photograph"));
     // a person's portrait: the lead first, then the style
     assert.ok(portraitPrompt("Odessa Lark, a woman in her thirties with a short black bob", hint, drawnLead(s.key)).startsWith(`${drawnLead(s.key)}${hint}. A character portrait of Odessa Lark`));
-    // the place sheet: the lead before "like a scale model photographed on a table"
+    // the place sheet: the lead before "not a photographed print"
     const sheet = placeSheetPrompt({ name: "the ferry", look: "a low black wooden ferry with a glass wheelhouse" }, hint, drawnLead(s.key), true);
-    assert.ok(sheet.startsWith(drawnLead(s.key)) && sheet.indexOf("EVERYTHING IN THIS PICTURE IS DRAWN") < sheet.indexOf("photographed on a table"), s.key);
+    assert.ok(sheet.startsWith(drawnLead(s.key)) && sheet.indexOf("EVERYTHING IN THIS PICTURE IS DRAWN") < sheet.indexOf("not a photographed print"), s.key);
   }
 });
 

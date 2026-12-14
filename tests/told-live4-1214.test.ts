@@ -232,7 +232,7 @@ test("B/C/D/E: a back view keeps build, cap and clothes; the place is checked ag
   const { TOLD_ONE_VIEW } = await import("../app/lib/natural-lines.ts");
   assert.ok(TOLD_ONE_VIEW.startsWith("ONE VIEW A PICTURE"));
   const n = src("../app/lib/narrated-story.server.ts");
-  assert.ok(n.includes("const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got);") && n.includes("return c && (placeMiss || markMiss) ? { ...c, ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}) } : c; };"));
+  assert.ok(n.includes("const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got);") && n.includes("...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}) } : c; };"));
   assert.ok(n.includes("anthropicVision(storyPlacePrompt(`${place.name}: ${place.look}`), [pic, placeUrl]"));
   assert.ok(n.includes("notes.push(backNote(c.name,") && n.includes("const badge = badgeNote("));
 });
@@ -260,4 +260,29 @@ test("Mystery re-run 12-14: no real logo (words, picture, check), a walker looks
   assert.ok(n.includes("const eyeNote = (stareHere || cam === \"walk\") && here.length ?") && n.includes("notes.push(NO_REAL_MARKS);") && n.includes("anthropicVision(storyMarksPrompt(), [pic]"));
   assert.ok(n.includes("if (g && castRead.length) g.read = castRead.map("));
   assert.ok(src("../app/lib/film-engine.server.ts").includes("if (narrated) list = list.map((s) => ({ ...s, visual: noRealOrgs(s.visual) }));"));
+});
+
+test("Mystery run 3 (12-14): the place is real and full size, never a model; inside an outside-sheeted place passes; a logo fault turns the outfit plain, then one edit; a habitual night is not this hour; TOGETHER shows both faces", async () => {
+  const sp = await import("../app/lib/story-picture.ts");
+  assert.ok(sp.PLACE_FULL_SIZE.startsWith("The sheet shows WHAT the place looks like, never HOW it is shown — never a model, a miniature, a print, a backdrop, a studio floor or a plain ground"));
+  assert.ok(sp.PLACE_FULL_SIZE.includes("here it is the REAL place at full size") && !sp.PLACE_FULL_SIZE.includes("scale model on a table"));
+  const sheet = sp.placeSheetPrompt({ name: "the house", look: "a small yellow house" }, "mystery");
+  assert.ok(sheet.includes("not a photographed print or page, no desk, no table, no lamp") && !sheet.includes("scale model"));
+  const q = sp.storyPlacePrompt("the house: a small yellow house");
+  assert.ok(q.includes("INSIDE AND OUTSIDE: when the first image shows the place from INSIDE and the sheet shows its OUTSIDE (or the reverse), it is the same place — true") && q.includes("\"model\": true or false"));
+  assert.deepEqual(sp.parseStoryPlace('{"sheet":"a yellow house","here":"a model on a white floor","same":true,"model":true}'), { model: true, same: true, sheet: "a yellow house", here: "a model on a white floor" });
+  assert.equal(sp.storyFaults({ seen: [true], panels: false, studio: true }), 4);
+  assert.ok(sp.storyFix({ seen: [true], panels: false, studio: true }, []).includes("draw the REAL place at full size in its real surroundings"));
+  assert.equal(sp.plainWorn("a navy-blue postal uniform shirt, matching shorts, a brown leather satchel strap and black shoes"), "a navy-blue plain work shirt, matching shorts, a brown leather satchel strap and black shoes — the shirt's chest and sleeves completely plain fabric: no patch, badge, emblem, eagle or lettering anywhere");
+  assert.ok(sp.plainWorn("a postal service shirt with an eagle patch, postal shorts").startsWith("a plain work shirt, plain work shorts"));
+  assert.ok(sp.storyMarksEdit.startsWith("Edit this picture: take every logo") && sp.storyMarksEdit.includes("Change NOTHING else"));
+  const { nightSetting } = await import("../app/lib/acted-staging.ts");
+  const night = (said: string) => sp.storyNight({ words: "INSIDE: the front hallway of the yellow house, rain on the glass.", said }, nightSetting);
+  assert.equal(night("He kept returning each night to the empty house."), false);
+  assert.equal(night("That night he stood in the empty hall."), true, "this night is still night");
+  assert.ok(sp.BOTH_FACES.startsWith("TOGETHER: BOTH of them are seen"));
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("if (cam === \"two\" && here.filter((c) => (c.kind || \"person\") === \"person\").length >= 2) notes.push(BOTH_FACES);"));
+  assert.ok(n.includes("if (seenAs!.realMark && wardrobeOn) here.forEach((c) => { const w = wornIn(c.name, i).worn;"));
+  assert.ok(n.includes("if (!img && best?.check.realMark && process.env.STORY_MARKS_EDIT !== \"off\") {") && n.includes("prompt: storyMarksEdit"));
 });

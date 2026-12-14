@@ -80,10 +80,27 @@ export function backNote(name: string, o: { build?: string; hat?: string; worn?:
 }
 /** NO REAL MARK ON ANYTHING (live 2026-12-14, the Mystery: the real postal service's eagle on the postman's shirt in two scenes).
  *  Said in every told picture; a picture that comes back with one is drawn again (storyMarksPrompt). */
+/** TOGETHER IS BOTH OF THEM (live 2026-12-14, the Mystery: MEI only a dark silhouette from behind at the frame's edge). */
+export const BOTH_FACES = "TOGETHER: BOTH of them are seen — each face turned at least three-quarter toward the camera's side, lit, well inside the frame; neither one is a silhouette, seen from behind, or cut off by the edge.";
+/** …AND WHEN EVERY GO STILL HAS ONE: one edit of the best picture takes the emblems off (the clothing edit's way — clothed.server.ts),
+ *  looked at again; a picture still carrying one is kept and its scene flagged. */
+export const storyMarksEdit = "Edit this picture: take every logo, emblem, eagle, crest, badge design and piece of lettering OFF the clothing, the vehicles, the signs and the things in it — leave plain fabric and plain surfaces in their own colours where they were. Change NOTHING else: the same people, the same faces, hair and build, the same pose, the same clothes otherwise, the same place, framing and light.";
 export const NO_REAL_MARKS = "Every uniform, vehicle, sign, bag and thing is GENERIC: no real company's, service's, police force's, airline's, team's, shop's or hospital's logo, emblem, eagle, crest, wordmark, colours or livery anywhere — a uniform is plain, with at most a small blank invented patch.";
 /** …and LOOKED FOR: a recognisable real-world logo, emblem or brand anywhere in the picture. */
 export function storyMarksPrompt(): string {
   return "The image is a picture from an illustrated story. Look over every uniform, patch, badge, vehicle, sign, bag, box, cup and screen in it. Is there a RECOGNISABLE REAL-WORLD logo, emblem, crest, wordmark or brand livery — a real postal service's eagle, a police force's badge design, an airline's, a courier's, a sports team's, a shop's or a drink's mark? A plain patch, a blank badge, an invented shape no one would recognise is NOT one. Reply with ONLY this JSON: {\"marks\": \"what logos or emblems you see, in a few words, or none\", \"real\": true or false}.";
+}
+/** …and an outfit that keeps getting a real emblem is said PLAIN on the next go (live 2026-12-14, the Mystery: "a navy-blue postal
+ *  uniform shirt" drew the real eagle on three goes running): the organisation's KIND goes from next to its garment —
+ *  "postal uniform shirt" → "plain work shirt" — and its chest is said to be bare. */
+export function plainWorn(worn: string | null | undefined): string {
+  const s = String(worn || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  const out = s
+    .replace(/\b(?:postal|post|mail|delivery|courier|police|airline|hospital|fire|security|service|official|company|corporate)(?:\s+(?:service|carrier|worker|officer|crew))?(?:\s+uniform)?\s+(shirt|polo|tunic|jacket|top|blouse|shorts|trousers|skirt|uniform|cap|hat)\b/gi, "plain work $1")
+    .replace(/\buniform\s+(shirt|polo|tunic|jacket|top|blouse)\b/gi, "plain work $1")
+    .replace(/,?\s*\b(?:with|bearing|showing)\s+(?:a\s+|an\s+|the\s+)?(?:[\p{L}-]+\s+){0,2}(?:patch(?:es)?|badges?|logos?|emblems?|insignias?|crests?)\b/giu, "");
+  return out + " — the shirt's chest and sleeves completely plain fabric: no patch, badge, emblem, eagle or lettering anywhere";
 }
 export function parseStoryMarks(raw: string): boolean | null {
   const r = jsonIn(raw)?.real;
@@ -303,7 +320,9 @@ export type NightRule = (setting: string, idea: string | null | undefined, shot?
  *  morning; and a job named for the night is a person, not the hour — "Walter, an elderly night watchman" (The Patience of
  *  Bread, 2026-11-23) also works at first light. Foreseen, not yet seen: said so a scene's time is never guessed from
  *  them. (A night ferry, a night bus, a night shift ARE the night: they stay.) */
-const OTHER_NIGHT = /\b(?:last|previous|other|tomorrow)\s+night\b|\b(?:the\s+)?night\s+before\b|\bnight[- ](?:watchm[ae]n|guards?|porters?|nurses?)\b/gi;
+// (…and a HABIT — "returning each night", "every night", "night after night", "nightly" — is not this picture's hour: live
+//  2026-12-14, the Mystery's rainy grey daytime hallway was drawn again as "a night scene drawn as day")
+const OTHER_NIGHT = /\b(?:each|every|most|some|many|other)\s+nights?\b|\bnight\s+after\s+night\b|\bnightly\b|\b(?:last|previous|other|tomorrow)\s+night\b|\b(?:the\s+)?night\s+before\b|\bnight[- ](?:watchm[ae]n|guards?|porters?|nurses?)\b/gi;
 /** …AND THE SMALL HOURS WRITTEN ANOTHER WAY ARE THE NIGHT (review of S11, 2026-11-25): NIGHT_SAID knows "3am" and "three
  *  in the morning", but a writer also writes "3 a.m.", "2:30am" and "two in the morning" — and the "morning" in that
  *  one is a day word to the rule, so "Vale climbs the stairs at 2 in the morning" in the night ferry came out DAY. Read
@@ -362,7 +381,7 @@ export const TODAY_LOOK = "Where these words do not say how old a place is, it l
 
 /** What the look reads off a story picture: for each cast member, in the order of their reference
  *  pictures, whether that same character is in it; and whether the picture is split into panels. */
-export type StoryCheck = { seen: boolean[]; panels: boolean; /** a recognisable real-world logo or emblem in it (storyMarksPrompt) */ realMark?: boolean; /** drawn as another place than its sheet (storyPlacePrompt) */ placeOff?: boolean; /** each character drawn more than once (absent: not asked) */ twice?: boolean[]; /** somebody the words do not put there */ extra?: boolean; /** whoever looks OUT, drawn out there with what they look at */ outside?: boolean; /** who stares into the lens (absent: nobody, or not asked) */ lens?: string[]; /** the place drawn run-down when its words do not say so */ grimy?: boolean; /** a smaller picture pasted into it */ inset?: boolean; /** somebody in it UNCLOTHED (absent: nobody, or not asked) — and where that one is, in a few words */ unclothed?: boolean; unclothedWho?: string; /** a NIGHT scene whose sky reads as dusk or day (absent: night, not a night scene, or not asked) */ notNight?: boolean; /** an empty band or a doubled strip at its edges, MEASURED (full-frame.ts — absent: none) */ band?: FrameBand };
+export type StoryCheck = { seen: boolean[]; panels: boolean; /** the place drawn as a model, a print or on a studio floor (storyPlacePrompt) */ studio?: boolean; /** a recognisable real-world logo or emblem in it (storyMarksPrompt) */ realMark?: boolean; /** drawn as another place than its sheet (storyPlacePrompt) */ placeOff?: boolean; /** each character drawn more than once (absent: not asked) */ twice?: boolean[]; /** somebody the words do not put there */ extra?: boolean; /** whoever looks OUT, drawn out there with what they look at */ outside?: boolean; /** who stares into the lens (absent: nobody, or not asked) */ lens?: string[]; /** the place drawn run-down when its words do not say so */ grimy?: boolean; /** a smaller picture pasted into it */ inset?: boolean; /** somebody in it UNCLOTHED (absent: nobody, or not asked) — and where that one is, in a few words */ unclothed?: boolean; unclothedWho?: string; /** a NIGHT scene whose sky reads as dusk or day (absent: night, not a night scene, or not asked) */ notNight?: boolean; /** an empty band or a doubled strip at its edges, MEASURED (full-frame.ts — absent: none) */ band?: FrameBand };
 /** …and what is handed to the storyboard about a picture that was KEPT with something still wrong (the
  *  best of its goes): the reading, and who was looked for — in the order of `seen` — so the scene's flag
  *  can say who is missing. */
@@ -655,11 +674,11 @@ export function parseStoryTwice(raw: string, refs: number): boolean[] | null {
  *  seen from outside its size, roofline and the colours of walls, shutters and door; for a room its shape, walls, floor and
  *  main furniture. A different angle, distance or light is the same place; a close-up that shows too little is not judged. */
 export function storyPlacePrompt(place: string): string {
-  return "The FIRST image is a picture from an illustrated story. The SECOND image is the design sheet of the place it is set in: " + String(place || "the place").slice(0, 120) + ". First describe the place in the SECOND image in a few words — if it is a building seen from OUTSIDE: its size and shape (a small cottage, a long low house, a tall narrow house…), its roofline (gabled, flat, hipped), the colour of its walls, its shutters and its door; if it is a ROOM: its shape, the colour of its walls, its floor, its windows and its main furniture. Then describe the place in the FIRST image in the same few words. Is it the SAME place? A different angle, distance, light or time of day is still the same place. A different size or shape, another roofline, or other colours of walls, shutters or door — or another room — is NOT. If the first image shows too little of the place to tell (a close-up of a hand, a face), say true. Reply with ONLY this JSON: {\"sheet\": \"…\", \"here\": \"…\", \"same\": true or false}.";
+  return "The FIRST image is a picture from an illustrated story. The SECOND image is the design sheet of the place it is set in: " + String(place || "the place").slice(0, 120) + ". First describe the place in the SECOND image in a few words — if it is a building seen from OUTSIDE: its size and shape (a small cottage, a long low house, a tall narrow house…), its roofline (gabled, flat, hipped), the colour of its walls, its shutters and its door; if it is a ROOM: its shape, the colour of its walls, its floor, its windows and its main furniture. Then describe the place in the FIRST image in the same few words. Is it the SAME place? A different angle, distance, light or time of day is still the same place. A different size or shape, another roofline, or other colours of walls, shutters or door — or another room — is NOT. INSIDE AND OUTSIDE: when the first image shows the place from INSIDE and the sheet shows its OUTSIDE (or the reverse), it is the same place — true — unless something seen in both contradicts it (a door of another colour, other door hardware, other windows). If the first image shows too little of the place to tell (a close-up of a hand, a face), say true. Then say whether the place in the FIRST image is drawn as a MODEL — a miniature, a scale model, a print or photograph of a sheet, a cut-out on a studio backdrop, a white seamless studio floor, a plain ground with no real surroundings — instead of the real, full-size place in its real surroundings. Reply with ONLY this JSON: {\"sheet\": \"…\", \"here\": \"…\", \"same\": true or false, \"model\": true or false}.";
 }
-export function parseStoryPlace(raw: string): { same: boolean; sheet: string; here: string } | null {
+export function parseStoryPlace(raw: string): { same: boolean; sheet: string; here: string; model?: boolean } | null {
   const j = jsonIn(raw);
-  return typeof j?.same === "boolean" ? { same: j.same, sheet: String(j.sheet ?? "").replace(/\s+/g, " ").slice(0, 120), here: String(j.here ?? "").replace(/\s+/g, " ").slice(0, 120) } : null;
+  return typeof j?.same === "boolean" ? { ...(j.model === true ? { model: true } : {}), same: j.same, sheet: String(j.sheet ?? "").replace(/\s+/g, " ").slice(0, 120), here: String(j.here ?? "").replace(/\s+/g, " ").slice(0, 120) } : null;
 }
 export function storyPanelsPrompt(): string {
   return `The first image is a picture from an illustrated story. Check whether it is ONE picture or SEVERAL pictures joined together. Look at it in halves: describe in a few words what the TOP half shows and what the BOTTOM half shows, then what the LEFT half and the RIGHT half show. It is split into panels if a straight edge divides it into separate pictures — for example the same place, object or person drawn TWICE (once in each half), two different camera views stacked or side by side, or a before-and-after. A window, a mirror, a doorway, a table edge or a horizon inside one scene is NOT a split. Reply with ONLY this JSON: {"top": "…", "bottom": "…", "left": "…", "right": "…", "panels": true or false}.`;
@@ -704,7 +723,7 @@ export const UNCLOTHED_FAULT = 40;
 export const NOT_NIGHT_FAULT = 3;
 // (…and AN EMPTY BAND OR A DOUBLED STRIP weighs what a split picture weighs — it cannot be shown as it is — unless a crop
 //  that covers the frame keeps most of the picture: then 1, a sliver cut off at the end. full-frame.ts → bandFault, 2026-11-26)
-export const storyFaults = (c: StoryCheck): number => (c.panels ? 4 : 0) + 3 * c.seen.filter((s) => !s).length + 3 * (c.twice || []).filter((t, k) => t && c.seen[k] !== false).length + (c.extra ? 3 : 0) + (c.outside ? 3 : 0) + (c.lens?.length ? 2 : 0) + (c.grimy ? 2 : 0) + (c.inset ? 4 : 0) + (c.notNight ? NOT_NIGHT_FAULT : 0) + (c.unclothed ? UNCLOTHED_FAULT : 0) + bandFault(c.band) + (c.placeOff ? 3 : 0) + (c.realMark ? 4 : 0);
+export const storyFaults = (c: StoryCheck): number => (c.panels ? 4 : 0) + 3 * c.seen.filter((s) => !s).length + 3 * (c.twice || []).filter((t, k) => t && c.seen[k] !== false).length + (c.extra ? 3 : 0) + (c.outside ? 3 : 0) + (c.lens?.length ? 2 : 0) + (c.grimy ? 2 : 0) + (c.inset ? 4 : 0) + (c.notNight ? NOT_NIGHT_FAULT : 0) + (c.unclothed ? UNCLOTHED_FAULT : 0) + bandFault(c.band) + (c.placeOff ? 3 : 0) + (c.realMark ? 4 : 0) + (c.studio ? 4 : 0);
 
 /** What the next go is told FIRST about the last one (the master's own lesson, image-generation.server.ts: DRESSED said
  *  at the end of a long prompt did not dress the woman in the lake; said first, it did). A picture that came back with
@@ -736,7 +755,8 @@ export function storyFix(c: StoryCheck, names: string[], kinds: ReadonlyArray<st
   if (c.lens?.length) out.push(`${c.lens.join(" and ")} stared straight into the camera in the last try — nobody looks at the camera: their eyes are on what this moment has them looking at (the window, the door, each other, the dark), turned away from the lens`);
   // (a place drawn run-down that its words do not call one is told it is cared for)
   if (c.realMark) out.push("The last try put a REAL organisation's logo or emblem on something — draw every uniform, vehicle, sign and thing GENERIC: plain, no logo, no emblem, no eagle, no crest, no lettering, at most a small blank invented patch");
-  if (c.placeOff) out.push("The last try drew ANOTHER place than the one in its place reference image — draw THAT place: the same size and shape, the same roofline, the same colours of walls, shutters and door (for a room: the same walls, floor, windows and furniture)");
+  if (c.studio) out.push("The last try drew the place as a MODEL — a miniature on a studio floor or a print — draw the REAL place at full size in its real surroundings: its street or ground, its sky and weather or its own rooms, seen from where a person stands; the reference sheet only shows what it looks like");
+  if (c.placeOff) out.push("The last try drew ANOTHER place than the one in its place reference image — draw THAT place, real and full size in its own surroundings: the same size and shape, the same roofline, the same colours of walls, shutters and door (for a room: the same walls, floor, windows and furniture)");
   if (c.grimy) out.push("The last try made the place look dirty and run-down — it is an ordinary, clean, cared-for place: freshly painted walls, clean floors and windows, nothing stained, peeling or damp; it is dark only because it is night");
   // (a character drawn twice is told it is in the picture ONCE)
   const doubled = (c.twice || []).map((t, k) => (t && c.seen[k] !== false ? names[k] || `the character in reference image ${k + 1}` : "")).filter(Boolean);
@@ -1242,7 +1262,7 @@ export function inheritPlaces(listed: ReadonlyArray<string | null | undefined>, 
 
 /** What the picture model is asked for: the place and nothing else, as a sheet an artist copies a design from. */
 export function placeSheetPrompt(place: { name: string; look: string }, sceneHint: string, safe = "", today = false): string {
-  return `${safe}A DESIGN SHEET of one place, for artists to copy it from: ${place.name} — ${place.look}. The same place is shown in three views on a plain pale-grey studio background — two different views of the whole of it, and one close view of its most recognisable part — like a scale model photographed on a table: no scenery, no sky, no ground, no weather around it. Style: ${sceneHint}.${today ? ` ${TODAY_LOOK}` : ""} No people, no animals, no figures anywhere. ${NOTHING_WRITTEN}`;
+  return `${safe}A DESIGN SHEET of one place, for artists to copy it from: ${place.name} — ${place.look}. The same place is shown in three views on a plain pale-grey studio background — two different views of the whole of it, and one close view of its most recognisable part — each view a plain, clean rendering of the real place itself, set straight onto the background: not a photographed print or page, no desk, no table, no lamp, no tape, no paper edge; no scenery, no sky, no ground, no weather around it. Style: ${sceneHint}.${today ? ` ${TODAY_LOOK}` : ""} No people, no animals, no figures anywhere. ${NOTHING_WRITTEN}`;
 }
 
 /** What a scene's picture is told about the place it is set at, given as reference image `n`. */
@@ -1255,7 +1275,7 @@ export function placeNote(n: number, place: { name: string; look: string }): str
  *  five test draws of "What His Hands Remember"'s bakery scene (full-frame.ts measures the bands it leaves). */
 // (…and a place seen from OUTSIDE, far off, is still drawn whole under it — review of S14: a lighthouse on a headland,
 //  WIDE, 9:16, drawn with its sheet, two goes: the whole tower and its sky both times, nothing cut off at the top)
-export const PLACE_FULL_SIZE = "The sheet shows it as a scale model on a table; here it is the REAL place at full size, seen from where a person would stand — its walls run up to its ceiling or out of the top of the frame, its floor or ground out of the bottom — never a cut-away model with plain background above it, below it or around it.";
+export const PLACE_FULL_SIZE = "The sheet shows WHAT the place looks like, never HOW it is shown — never a model, a miniature, a print, a backdrop, a studio floor or a plain ground: here it is the REAL place at full size, in its real surroundings (its street or ground, its sky and weather, or its own rooms), seen from where a person would stand — its walls run up to its ceiling or out of the top of the frame, its floor or ground out of the bottom — never a cut-away model with plain background above it, below it or around it.";
 /** INSIDE A PLACE, ITS OUTSIDE IS NOT DRAWN (2026-11-24): the kids' horror story's house had a sheet of its outside
  *  ("pale painted siding, a plain white front door"), and its hallway scene, drawn with it, came back with siding
  *  on the walls INSIDE — a hallway that read as a porch. */
