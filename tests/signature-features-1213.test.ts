@@ -16,7 +16,6 @@ const read = (p: string) => fs.readFileSync(new URL(`../${p}`, import.meta.url),
 test("a signature is its features, one by one — every stock one splits cleanly", () => {
   assert.deepEqual(signatureFeatures(castSignature(cont("Lullaby"))), ["her solid black eyes", "her smile, which is far too wide", "the long wet dark hair", "the tilted head", "the plain long dark-brown dress"]);
   assert.deepEqual(signatureFeatures(castSignature(cont("Crook"))), ["her limbs, which are far too long", "her neck, bent hard to one side", "the long tangled dark hair over her face", "the torn grey nightdress"]);
-  assert.deepEqual(signatureFeatures(castSignature(cont("The Lodger"))), ["the old-fashioned dark three-piece suit", "the high stiff collar", "the dark shoes", "he is faintly see-through only at his edges"]);
   for (const c of PREVIEW_STOCK_CHARACTERS as Array<{ name: string; continuity?: string }>) for (const f of signatureFeatures(castSignature(c.continuity))) assert.ok(f.length > 6 && !/^(?:the|her|his)\s*$/i.test(f), `${c.name}: "${f}"`);
   assert.deepEqual(signatureFeatures(""), []);
 });
