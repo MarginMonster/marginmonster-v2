@@ -182,8 +182,8 @@ export const SCENE_ACTION_LINE_MAX = 320;
 export const SCENE_ACTIONS_SCHEMA = { type: "object", properties: { actions: { type: "array", items: { type: "string" } } }, required: ["actions"] } as const;
 
 /** What the writer of the action lines is asked. `seconds` = how long each scene is told. */
-export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; caption?: string; seconds: number }>, cast: ReadonlyArray<string>): string {
-  const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
+export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; caption?: string; seconds: number; shot?: string | null }>, cast: ReadonlyArray<string>): string {
+  const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)${FAR_SHOTS.has(String(s.shot || "")) ? "\nSHOT: WIDE — the people are small in the frame" : ""}\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
   return [
     "You direct the motion of a narrated story. Each scene already has its PICTURE drawn: the clip BEGINS on that exact picture and plays for the seconds given, while a storyteller reads the NARRATION over it.",
     `For each scene write ONE action line: what CHANGES over the clip, in order. Who moves and how (a real, visible movement that fills the seconds — walks, turns, reaches, lifts, opens, backs away), what each person looks at, what the camera does (follows, pushes in, holds, tilts), and how the moment ends.${cast.length ? ` The people, by name: ${cast.join(", ")}.` : ""}`,
@@ -193,6 +193,7 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; capti
     "- The movement is what the NARRATION says happens in that scene — not what happens later in the story.",
     "- EYELINE, in the line itself: say what each person LOOKS AT, and it is always something IN the scene — the bed, the door, the floor, their own hands, the other person. Nobody looks at the camera, toward the viewer, or 'ahead' out of the picture; a person facing us looks down, aside, or at the thing they handle.",
     "- DIRECTION: people move ACROSS the frame, AWAY from the camera, or PAST it to one side — never toward the camera, never 'toward us', never up to the lens. The camera may follow, hold, or push in from behind or beside them.",
+    "- A WIDE SHOT (marked SHOT: WIDE, or a PICTURE where the people are small and far off) needs a BIG movement, or nothing is seen to move: the person covers real ground — walks half the length of the corridor to a side door, crosses the whole room to the far wall, climbs the stairs out of sight. A step, a nudge or a turn of the head does not read from that far. Still ACROSS, AWAY or PAST — never toward the camera.",
     "- Nobody speaks or mouths words.",
     "- Present tense, plain words, one or two sentences, at most 50 words. Call people by the names given.",
     `Answer with "actions": a list of exactly ${scenes.length} lines, one per scene, in order.`,
@@ -200,6 +201,13 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; capti
     list,
   ].join("\n");
 }
+
+/** Why a creature's close-up has no clip, as its story's record says it (story-motion.server.ts → outcomes). */
+export const HELD_WHY = "a creature's face, seen close: kept as its picture by our own rule - the engine was not asked";
+
+/** The shots a person is SMALL in (story-shots.ts → StoryShot): a move must cover ground to be seen at all. The first
+ *  scene of a told story was a wide corridor and its nurse pushed a cart one metre — "barely reads as motion" (2026-12-14). */
+export const FAR_SHOTS: ReadonlySet<string> = new Set(["wide"]);
 
 /** The lines as they came back: one per scene, or null for a scene whose line is missing or empty. Never throws. */
 export function parseSceneActions(raw: unknown, n: number): (string | null)[] {

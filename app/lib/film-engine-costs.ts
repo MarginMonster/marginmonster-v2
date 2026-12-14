@@ -160,7 +160,16 @@ export const ranSecondsOf = (meta: unknown): number => {
  *  and ran 24.4. `delivered` = the seconds the finished piece really runs, when its record says (ranSecondsOf): the film
  *  is then worth those seconds — at the rate of the engine that ran, never above the quote's — and the rest goes back.
  *  A film that ran LONGER than its quote: nothing more is charged. */
-export function engineRefundOwed(o: { charged: number; seconds: number; quoted: unknown; ran: unknown; delivered?: number }, tokens: (rate: number, seconds: number) => number): number {
+/*  …AND WHEN ONLY SOME OF IT MOVED (2026-12-14): a story made on a reference engine whose third scene stayed a picture
+ *  was charged the engine's rate for all of its seconds. `moved` = the seconds of the scenes that got a clip (the piece's
+ *  record: motion.movedSeconds → movedSecondsOnRecord): those are worth the engine's rate, the rest the rate of a story told
+ *  over still pictures. Only for a story engine (operators today); a story with no clip at all already settles as stills. */
+export const movedSecondsOnRecord = (meta: unknown): number => {
+  const mo = meta && typeof meta === "object" ? (meta as Record<string, unknown>).motion : null;
+  const n = Number(mo && typeof mo === "object" ? (mo as Record<string, unknown>).movedSeconds : 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+export function engineRefundOwed(o: { charged: number; seconds: number; quoted: unknown; ran: unknown; delivered?: number; moved?: number }, tokens: (rate: number, seconds: number) => number): number {
   const quoted = anyEngineOf(o.quoted), ran = anyEngineOf(o.ran);
   const charged = Math.max(0, Math.floor(Number(o.charged) || 0));
   const seconds = Number(o.seconds);
@@ -168,8 +177,13 @@ export function engineRefundOwed(o: { charged: number; seconds: number; quoted: 
   const got = Math.round(Number(o.delivered));
   const ranFor = got > 0 && got < seconds ? got : seconds;
   const cheaper = anyEngineRate(ran) < anyEngineRate(quoted);
-  if (!cheaper && ranFor === seconds) return 0;
-  return Math.max(0, charged - Math.min(charged, tokens(cheaper ? anyEngineRate(ran) : anyEngineRate(quoted), ranFor)));
+  const rate = cheaper ? anyEngineRate(ran) : anyEngineRate(quoted);
+  const mv = Math.round(Number(o.moved));
+  const part = storyEngineOf(o.ran) && mv > 0 && mv < ranFor ? mv : 0;
+  if (!cheaper && ranFor === seconds && !part) return 0;
+  const still = Math.min(rate, engineRate("stills"));
+  const worth = part ? tokens((rate * part + still * (ranFor - part)) / ranFor, ranFor) : tokens(rate, ranFor);
+  return Math.max(0, charged - Math.min(charged, worth));
 }
 
 /* ---- THE REFERENCE ENGINES (2026-12-14) ---------------------------------------------------------------------------------

@@ -14,7 +14,7 @@ import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { checkpointJob, download, ffprobeDuration, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { MOTION_MAX_SCENES, STORY_MOTION_MODEL, driftEnforced, driftPrompt, motionName, motionOn, motionPrompt, motionReusable, motionSeconds, parseDrift, servable } from "./story-motion";
 import { REF_ENGINES, type StoryEngine } from "./film-engine-costs";
-import { actedDriftNote, refSceneTake } from "./ref-engines";
+import { HELD_WHY, actedDriftNote, refSceneTake } from "./ref-engines";
 
 /** WHO IS IN A SCENE'S PICTURE, for an engine that holds a cast from portraits: each one's name and portrait (a full
  *  address the engine can fetch), in the order the scene's words are told about them. */
@@ -52,7 +52,14 @@ export type MotionResult = {
   faults: Array<{ scene: number; error: string }>;
   /** what the look at each NEW clip's last frame said (story-motion.ts → driftPrompt): written down for the operator */
   looks: Array<{ scene: number; drifted: boolean; what: string }>;
+  /** WHAT BECAME OF EACH SCENE (2026-12-14), one entry a scene that was reached: "made" or "reused" (it moves), "held"
+   *  (a rule of ours kept it as its picture — nothing was asked of the engine), "drifted" (its clip was made, looked at and
+   *  dropped) or "failed" (the engine refused it, errored or ran out of time: `why` is the provider's own words, as they
+   *  came). A scene without a clip is never silent again: the third scene of a told story stayed a still and its record
+   *  had no line for it. For operators: the piece's record, read at /web/archive?timing=<id>. */
+  outcomes: SceneOutcome[];
 };
+export type SceneOutcome = { scene: number; outcome: "made" | "reused" | "held" | "drifted" | "failed"; why?: string };
 
 /** THE CLIP IS LOOKED AT: its last frame beside the picture it was made from. Null when it cannot be looked at. */
 async function lookAtClip(base: string, seed: string, clip: string, words?: string | null, /** what the clip was ASKED to do, when it was asked to act (ref-engines.ts → actedDriftNote) */ action?: string | null): Promise<{ drifted: boolean; what: string } | null> {
@@ -100,7 +107,7 @@ export async function animateScenes(o: {
   ref?: RefMotion;
 }): Promise<MotionResult> {
   const N = o.seeds.length;
-  const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [] };
+  const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [], outcomes: [] };
   if (!N || !o.base) return out;
   let ids: Record<string, string> = {};
   try { const j = JSON.parse(o.ckMotion || "{}"); if (j && typeof j === "object") ids = j as Record<string, string>; } catch { ids = {}; }
@@ -110,6 +117,7 @@ export async function animateScenes(o: {
 
   // one clip per PICTURE: a scene that borrowed its neighbour's picture shares its neighbour's clip
   const making = new Map<string, Promise<string>>();
+  const found = new Set<string>(); // the clips that were already there (the rest were made now)
   const clipFor = (i: number): Promise<string> => {
     const seed = o.seeds[i];
     // (a clip made on a reference engine is kept under that engine's name: the same picture moved on two engines is two clips)
@@ -120,6 +128,7 @@ export async function animateScenes(o: {
     if (had) return had;
     const p = (async (): Promise<string> => {
       const need = o.told[i];
+      if (fs.existsSync(file)) found.add(file); // (taken back below if it is made again after all)
       if (fs.existsSync(file) && motionReusable(seconds(file), need)) { out.reused++; return file; }
       let ask = motionSeconds(need);
       // (what a reference engine is asked to DO in this scene: its action line, else its picture's own words)
@@ -164,6 +173,7 @@ export async function animateScenes(o: {
       }
       delete ids[name];
       await saveIds().catch(() => undefined);
+      found.delete(file);
       out.made++;
       out.seconds += ask; // counted when the clip is MADE: a request the provider refuses is not paid for
       // THE CLIP IS LOOKED AT (story-motion.ts → driftPrompt): written down on the piece; dropped only when enforced
@@ -188,9 +198,13 @@ export async function animateScenes(o: {
     const worker = async () => {
       while (next < Math.min(N, MOTION_MAX_SCENES)) {
         const i = next++;
+        if (o.still?.[i]) out.outcomes.push({ scene: i + 1, outcome: "held", why: HELD_WHY });
         if (o.still?.[i]) { console.log(`[story-motion] scene ${i + 1} stays still: a creature's face, seen close`); continue; }
         try { out.clips[i] = await clipFor(i); }
         catch (e) { out.faults.push({ scene: i + 1, error: (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, o.ref ? 600 : 180) }); }
+        // (…and what became of it is written down either way: the provider's own words when it has no clip)
+        const clip = out.clips[i], fault = clip ? undefined : out.faults.find((f) => f.scene === i + 1);
+        out.outcomes.push(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" : "made" } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" : "failed", why: fault?.error || "no reason was given" });
       }
     };
     await Promise.all(Array.from({ length: Math.min(AT_ONCE, N) }, () => worker()));
@@ -198,6 +212,7 @@ export async function animateScenes(o: {
     if (alive) clearInterval(alive);
   }
   out.faults.sort((a, b) => a.scene - b.scene);
+  out.outcomes.sort((a, b) => a.scene - b.scene);
   if (out.faults.length) console.error(`[story-motion] ${out.faults.length} of ${N} scenes keep their still: ${out.faults.map((f) => `#${f.scene} ${f.error}`).join(" | ").slice(0, 400)}`);
   console.log(`[story-motion] ${out.made} made, ${out.reused} already there, ${out.seconds}s asked for`);
   return out;

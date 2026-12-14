@@ -320,6 +320,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // (…and the SCRIPT the engine was handed — its cast lines and each scene's place, what is seen and what is said —
     //  so a film can be read against its own words: the ninth lake film, 2026-11-25, had no thing, and nothing on the
     //  page said whether its writer had given the woman a cast line)
+    // (…and what a film's price came to: the seconds it runs and what was settled — quoted, ran, moved, charged, returned:
+    //  job-queue.server.ts → settleFilmEngine, 2026-12-14)
+    //  — carried ON `timing` (the answer's own keys are pinned by many tests): timing.ranSeconds, timing.settled
+    try {
+      const m = JSON.parse(piece?.metaJson || "{}");
+      if (m.ranSeconds != null || m.settled != null) timing = { ...(timing && typeof timing === "object" && !Array.isArray(timing) ? timing : timing != null ? { timing } : {}), ranSeconds: m.ranSeconds ?? null, settled: m.settled ?? null };
+    } catch { /* as nothing */ }
     let script: unknown = null;
     try {
       const tr = JSON.parse(piece?.bodyJson || "{}").treatment;

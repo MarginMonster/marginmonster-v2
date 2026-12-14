@@ -641,10 +641,18 @@ export async function recastStoryCharacter(o: {
  *  story's own order (a scene's number in a fault or a look is its number in the story). A story of twelve scenes or
  *  fewer is one run, exactly as before; and the runs share the checkpoint of the clips still being waited for, which
  *  is kept by picture, so a story picked up again neither waits for nor pays for a clip twice. */
+/** THE SECONDS OF A STORY THAT MOVE: what its scenes that got a clip are told for (the last one with the story's tail).
+ *  A story whose third scene stayed a picture is charged the engine's rate for the first two only (film-engine-costs.ts
+ *  → engineRefundOwed, `moved`). */
+export function movedSecondsOf(clips: ReadonlyArray<string | null>, windows: ReadonlyArray<{ t0: number; t1: number }>): number {
+  const sum = windows.reduce((a, w, i) => a + (clips[i] ? w.t1 + (i === windows.length - 1 ? TAIL_S : 0) - w.t0 : 0), 0);
+  return Math.round(sum * 10) / 10;
+}
+
 async function animateInRuns(o: Parameters<typeof animateScenes>[0]): Promise<MotionResult> {
   const N = o.seeds.length;
   if (N <= MOTION_MAX_SCENES) return animateScenes(o);
-  const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [] };
+  const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [], outcomes: [] };
   for (let from = 0; from < N; from += MOTION_MAX_SCENES) {
     const to = Math.min(N, from + MOTION_MAX_SCENES);
     const run = await animateScenes({ ...o, seeds: o.seeds.slice(from, to), visuals: o.visuals.slice(from, to), cams: o.cams?.slice(from, to), told: o.told.slice(from, to), still: o.still?.slice(from, to) });
@@ -652,6 +660,7 @@ async function animateInRuns(o: Parameters<typeof animateScenes>[0]): Promise<Mo
     out.made += run.made; out.reused += run.reused; out.seconds += run.seconds;
     out.faults.push(...run.faults.map((f) => ({ ...f, scene: f.scene + from })));
     out.looks.push(...run.looks.map((l) => ({ ...l, scene: l.scene + from })));
+    out.outcomes.push(...run.outcomes.map((x) => ({ ...x, scene: x.scene + from })));
   }
   console.log(`[narrated] ${N} scenes brought to life in runs of ${MOTION_MAX_SCENES}: ${out.clips.filter(Boolean).length} move`);
   return out;
@@ -1188,7 +1197,7 @@ export async function generateNarratedStory(opts: {
         const actions = new Map<string, string>();
         try {
           const { anthropicText } = await import("./anthropic.server");
-          const lines = parseSceneActions(await anthropicText(sceneActionsPrompt(treatment.scenes.map((s, i) => ({ visual: s.visual || "", caption: s.caption || "", seconds: windows[i] ? windows[i].t1 + (i === windows.length - 1 ? TAIL_S : 0) - windows[i].t0 : 0 })), [...picked.map((c) => c.name), ...cards.map((c) => c.name)]), { model: "claude-sonnet-4-6", maxTokens: 1500, jsonSchema: { name: "scene_actions", schema: SCENE_ACTIONS_SCHEMA } }), treatment.scenes.length);
+          const lines = parseSceneActions(await anthropicText(sceneActionsPrompt(treatment.scenes.map((s, i) => ({ visual: s.visual || "", caption: s.caption || "", shot: sceneShot(s), seconds: windows[i] ? windows[i].t1 + (i === windows.length - 1 ? TAIL_S : 0) - windows[i].t0 : 0 })), [...picked.map((c) => c.name), ...cards.map((c) => c.name)]), { model: "claude-sonnet-4-6", maxTokens: 1500, jsonSchema: { name: "scene_actions", schema: SCENE_ACTIONS_SCHEMA } }), treatment.scenes.length);
           lines.forEach((l, i) => { if (l && seeds[i] && !actions.has(seeds[i])) actions.set(seeds[i], l); });
           console.log(`[narrated] action lines: ${actions.size} of ${seeds.length} — ${lines.map((l, i) => `#${i + 1} ${l || "(its picture's words)"}`).join(" | ").slice(0, 900)}`);
         } catch (e) { console.error(`[narrated] no action lines — each scene is sent its picture's words: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
@@ -1301,7 +1310,7 @@ export async function generateNarratedStory(opts: {
         // …and THE CAMERA its stills were told with, when its maker picked one (Edit story, Next episode and Another
         // language tell it again with it — story-motion.ts → storyCameraOf); a scene's own stays on the scene
         ...(cameras && stillCamera !== "gentle" ? { stillCamera } : {}),
-        ...(motion ? { motion: { engine: motionEngineName, scenes: motion.clips.filter(Boolean).length, of: stills.length, made: motion.made, reused: motion.reused, seconds: motion.seconds, ...(motion.faults.length ? { faults: motion.faults.slice(0, 8) } : {}), ...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {}) } } : {}),
+        ...(motion ? { motion: { engine: motionEngineName, scenes: motion.clips.filter(Boolean).length, of: stills.length, made: motion.made, reused: motion.reused, seconds: motion.seconds, movedSeconds: movedSecondsOf(motion.clips, windows), ...(motion.faults.length ? { faults: motion.faults.slice(0, 8) } : {}), ...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {}), ...(motion.outcomes.length ? { outcomes: motion.outcomes.slice(0, 60) } : {}) } } : {}),
       }),
     },
   });
