@@ -130,14 +130,22 @@ export const NOT_MOVING = /\b(?:does ?n[o']t|do ?n[o']t|never|not) (?:move[sd]?|
 /** …and what is said of one, beside the signature (2026-12-13, "Hallway Light (2)": the line said "she does not move at
  *  all"; the tilt held 0–2 s, then she straightened and raised a hand to her chest) */
 export const HELD_LIKE_A_PHOTO = "The figure holds EXACTLY the first frame's pose the whole take — the head as tipped over as it is, the hands where they are — like a photograph; only breathing.";
+/* ---- THE OPEN MOUTH HAS DEPTH (2026-12-14, house "Back Door" with Grey: on the wide infrared camera, ~7-9 s, his mouth a flat
+ *  black disc popping on and off — the rule reached the rush only, and the who line carrying it was the first dropped to
+ *  fit). Said in every still and every take of a figure whose signature is an open mouth, on a line of its own. ---- */
+export const OPEN_MOUTH_SIG = /\b(?:open mouth|mouth (?:open|wide|hangs)|jaw (?:always )?hang\w*|bared teeth|dark O)\b/i;
+export const MOUTH_DEPTH = "The open mouth has depth — lips and shadow inside, the same shape in every frame, never a flat black disc.";
+export const mouthDepthOf = (signature: string | null | undefined): string => (OPEN_MOUTH_SIG.test(String(signature || "")) ? MOUTH_DEPTH : "");
+
 export function heldSignature(signature: string, seconds: number, words = ""): string {
   const s = String(signature || "").trim();
   if (!s) return NOT_MOVING.test(words) ? HELD_LIKE_A_PHOTO : "";
   if (NOT_MOVING.test(words)) return `${heldSignature(s, seconds)} ${HELD_LIKE_A_PHOTO}`;
   // (…the two the clips let go, said in the body: "The Hallway Light (4)" — head a few degrees over, hair clean and brushed)
-  return s.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, `HELD THE WHOLE TAKE, 0 to ${seconds} seconds, every frame, through every movement — never relaxing, never straightening, not for a moment: `)
+  const held = s.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, `HELD THE WHOLE TAKE, 0 to ${seconds} seconds, every frame, through every movement — never relaxing, never straightening, not for a moment: `)
     .replace(/\bthe tilted head\b/i, "the head tipped hard to one side, ear near the shoulder")
     .replace(/\bthe long wet dark hair\b/i, "the long dark hair soaking wet and stringy, never dry or brushed");
+  return mouthDepthOf(s) ? `${held} ${MOUTH_DEPTH}` : held;
 }
 /* EACH FEATURE ON ITS OWN (2026-12-13, phone "The Hallway Light (4)": Lullaby's smile and black eyes held, her head only a few
  * degrees over and her hair clean and brushed — the still was passed "signed" as one lump, its why beginning "…displays the
