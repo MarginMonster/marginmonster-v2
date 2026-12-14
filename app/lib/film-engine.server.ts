@@ -28,10 +28,10 @@ import crypto from "node:crypto";
 import { db } from "../db.server";
 import { anthropicText } from "./anthropic.server";
 // (2026-12-12) a told story never SAYS its chosen creature's catalogue name
-import { threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "./premise-rules";
+import { castUnnamed, personCalled, threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "./premise-rules";
 // (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
 import { TOLD_CAPTION_WORDS, takeToldFit, toldFitAsk, toldOff } from "./told-length";
-import { takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
+import { namesSaid, takeToldCaptions, takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
 import { lookWithoutWear } from "./story-wardrobe";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { renderCreativeSeed, renderStyledSeed } from "./image-generation.server";
@@ -893,6 +893,11 @@ export async function previewFilmTreatment(opts: {
   // Keeper ever moved"): the writer is told so, and the name is taken out of every caption after the writing. Its VISUALs
   // keep the name — a picture is drawn from it. Not a creature that tells its own story, nor one the idea itself names.
   const toldUnnamed = narrated ? threatsToUnname(threatNames, topic).filter((n) => !teller || n.trim().toLowerCase() !== String(teller).trim().toLowerCase()) : [];
+  // …AND NO ACTOR'S NAME AT ALL (premise-rules.ts → castUnnamed, 2026-12-14 — the owner: "The narrator shouldn't be saying the
+  // actors names"): every genre, Pictures and Video alike — but a name the maker's own idea uses on purpose, and the teller.
+  const toldUnsaid = narrated && storyFormat ? threatsToUnname(picked.map((c) => c.name), typedIdea).filter((n) => !teller || n.trim().toLowerCase() !== String(teller).trim().toLowerCase()) : [];
+  const toldPeopleUnsaid = toldUnsaid.filter((n) => !toldUnnamed.includes(n) && !threatNames.includes(n));
+  const nameCalled = (n: string): string => { const c = picked.find((x) => x.name === n); return threatNames.includes(n) || c?.kind === "monster" ? threatCalled(c?.desc) : personCalled(c?.desc); };
   // …and in an ACTED film it is told apart from the cast, not as one of it: told "the cast is already chosen:
   // Howl … (a chosen creature that is the threat excepted)", the writer kept Howl in "cast" and invented one boy
   // — the two the film puts in every shot, the werewolf beside the boy again (live preview, 2026-11-24). Now
@@ -1075,9 +1080,10 @@ export async function previewFilmTreatment(opts: {
       // …and with NO teller the storyteller stands outside the story. A Horror Story was written as "I" — a
       // cleaning woman's night — and told in the storyteller's voice, a man's (live, 2026-11-24: "that clip
       // is told in the creature voice - but from the womens perspective").
-      (teller ? "" : `THE STORYTELLER is outside the story — a narrator, the kind a documentary has: every CAPTION is in the third person (the characters by their names, "she", "he", "they"), never "I", "me", "my" or "we"; what a character says is reported, not spoken as them.\n`) +
+      (teller ? "" : `THE STORYTELLER is outside the story — a narrator, the kind a documentary has: every CAPTION is in the third person (${toldPeopleUnsaid.length ? "the characters by their part in the story" : "the characters by their names"}, "she", "he", "they"), never "I", "me", "my" or "we"; what a character says is reported, not spoken as them.\n`) +
       (teller ? `THE TELLER: ${teller} tells this story THEMSELVES — it is ${teller}'s own voice we hear, start to finish. Every CAPTION is ${teller} speaking in the first person ("I", "me", "my"): it happened to ${teller}, and ${teller} is telling us about it. The captions never say "${teller}" and never call ${teller} "he", "she", "it" or "they". The VISUALS do not change: every VISUAL still calls ${teller} by NAME and never says "I", "me" or "my" — a picture is drawn from its words, and "I" is nobody.\n` : "") +
       (toldUnnamed.length ? `${threatUnnamed(toldUnnamed)}\n` : "") +
+      (toldPeopleUnsaid.length ? `${castUnnamed(toldPeopleUnsaid)}\n` : "") +
       // (a character's show ends every episode on the same line — the storyteller's very last words)
       (signoff && ends ? `THE SIGN-OFF: the last scene's CAPTION ends with exactly these words, after its own last sentence, changed in no way: "${signoff}"\n` : "") +
       // THE STORY'S PLACES (story-picture.ts): the first Horror Story made in one press had a ferry that was
@@ -2357,17 +2363,28 @@ export async function previewFilmTreatment(opts: {
   }
   // EACH VISUAL SHOWS ITS CAPTION (told-truth.ts → toldMatchAsk, 2026-12-14 "Bed Fourteen"): once the captions are settled,
   // every VISUAL goes back beside its caption ONCE, and one that would not show it is rewritten. Any trouble: kept as written.
-  if (narrated && storyFormat && toldMatchOn(process.env) && list.length) {
+  // (…and, in the same call, a CAPTION that still says an actor's name is rewritten without it — takeToldCaptions)
+  const nameSaid = toldUnsaid.length > 0 && list.some((s) => namesSaid(s.caption, toldUnsaid).length > 0);
+  if (narrated && storyFormat && (toldMatchOn(process.env) || nameSaid) && list.length) {
     try {
-      const raw = await anthropicText(toldMatchAsk(list), {
+      const raw = await anthropicText(toldMatchAsk(list, nameSaid ? toldUnsaid : []), {
         model: "claude-sonnet-5", maxTokens: Math.min(8000, 600 + 260 * list.length),
-        jsonSchema: { name: "told_match", schema: { type: "object", properties: { scenes: { type: "array", items: { type: "object", properties: { fits: { type: "boolean" }, visual: { type: "string" } }, required: ["fits", "visual"], additionalProperties: false } } }, required: ["scenes"], additionalProperties: false } },
+        jsonSchema: { name: "told_match", schema: { type: "object", properties: { scenes: { type: "array", items: { type: "object", properties: { fits: { type: "boolean" }, visual: { type: "string" }, ...(nameSaid ? { caption: { type: "string" } } : {}) }, required: nameSaid ? ["fits", "visual", "caption"] : ["fits", "visual"], additionalProperties: false } } }, required: ["scenes"], additionalProperties: false } },
       });
-      const next = takeToldMatch(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, picked.map((c) => c.name).filter(Boolean));
+      const answer = (JSON.parse(raw) as { scenes?: unknown }).scenes;
+      const next = toldMatchOn(process.env) ? takeToldMatch(list, answer, picked.map((c) => c.name).filter(Boolean)) : list.map((s) => s.visual);
+      if (nameSaid) {
+        const said = takeToldCaptions(list, answer, toldUnsaid, nameCalled, unnameThreat);
+        const fixed = said.map((c, i) => (c !== (list[i].caption || "") ? i + 1 : 0)).filter(Boolean);
+        list = list.map((s, i) => (said[i] !== (s.caption || "") ? { ...s, caption: said[i] } : s));
+        console.log(`[film] the actors' names were taken out of the narration (scene${fixed.length > 1 ? "s" : ""} ${fixed.join(", ")})`);
+      }
       const changed = next.map((v, i) => (v !== list[i].visual ? i + 1 : 0)).filter(Boolean);
       list = list.map((s, i) => (next[i] !== s.visual ? { ...s, visual: next[i] } : s));
       console.log(`[film] told pictures — ${changed.length ? `scene${changed.length > 1 ? "s" : ""} ${changed.join(", ")} rewritten to show ${changed.length > 1 ? "their captions" : "its caption"}` : "every VISUAL shows its caption"}`);
     } catch (e) {
+      // (the names still come out: in code)
+      if (nameSaid) list = list.map((s) => (s.caption ? { ...s, caption: toldUnsaid.reduce((c, n) => unnameThreat(c, n, nameCalled(n)), s.caption) } : s));
       console.error(`[film] told pictures — the VISUALs could not be checked against their captions, kept as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
     }
   }
