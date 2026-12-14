@@ -23,7 +23,8 @@ test("the short glimpse: action first, the way in empty before and after, head a
   assert.ok(p.includes("For most of the shot the hallway doorway on the left is empty."));
   assert.ok(p.includes("the woman's head and one shoulder lean out from behind the left edge of the hallway doorway — the wall hides the rest"));
   // (live, "Behind the Hallway Door (4)": in sight ~5 s — the hold is one beat, and it comes after half the shot)
-  assert.ok(p.includes("More than half the shot has passed before she appears."));
+  // (Door (5), told "more than half the shot", came at 2.5 s — said as seconds now)
+  assert.ok(p.includes("The hallway doorway stays empty for the first 4 seconds."));
   assert.ok(p.includes("she is in sight for about one second, staring, then gone behind it. The hallway doorway is empty again until the end."));
   assert.ok(!p.includes("holds still for one second"));
   assert.ok(p.includes(NEIGHBOUR), "the cast's words, word for word (castCarried)");
@@ -100,7 +101,8 @@ test("the house camera has the same short glimpse: bolted camera, the way in its
   const p = houseGlimpsePrompt(bed, { ir: true, looks: NEIGHBOUR, solid: true });
   assert.ok(p.startsWith("Recorded at night by a fixed security camera") && p.includes("in infrared"));
   assert.ok(p.includes("For most of the shot the half-open bedroom door on the right is empty."));
-  assert.ok(p.includes("More than half the shot has passed before she appears."));
+  assert.match(p, /stays empty for the first \d+ seconds\./);
+  assert.ok(houseGlimpsePrompt(bed, { ir: true, looks: NEIGHBOUR, seconds: 10 }).includes("stays empty for the first 5 seconds."));
   assert.ok(p.includes(NEIGHBOUR) && p.endsWith(HOUSE_IR_SOLID));
   assert.ok(p.length < 1600, String(p.length));
   const day = houseGlimpsePrompt(bed, { ir: false, looks: NEIGHBOUR });

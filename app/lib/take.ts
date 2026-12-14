@@ -573,7 +573,8 @@ const SAYS_MOUTH = /\b(?:snarl\w*|grin\w*|bared?|bares|baring|teeth|fangs?|open 
  *  a woman — for a second and back, and nobody came to the doorway; Lullaby leaned out on the right, so dark her face barely
  *  read. So: they are somebody ELSE, everyone keeps their own face, and the room's light reaches the face at the edge.)
  *  (…LIVE on fal, "Behind the Hallway Door (4)": it worked — The Neighbour in words alone, the doorway empty before and after —
- *  but she was in sight ~5 s, 1.5 to 6.5 s. The hold is said as one beat, and the lean comes after half the shot.) */
+ *  but she was in sight ~5 s, 1.5 to 6.5 s. The hold is said as one beat, and the lean comes after half the shot —
+ *  said as seconds, "stays empty for the first 5 seconds": Door (5), told "more than half the shot", came at 2.5 s.) */
 const GLIMPSE_OPEN_MOUTH = /\b(?:snarl\w*|bared?|bares|baring|teeth|fangs?|open mouth|mouth (?:open|wide|hangs|gapes)|jaw hung|scream\w*)\b/i;
 export const glimpseShortOn = (env: string | undefined = process.env.GLIMPSE_SHORT): boolean => String(env || "").trim().toLowerCase() !== "off";
 export function glimpsePrompt(t: Take, camera: CameraLook, c: Carried): string {
@@ -587,7 +588,7 @@ export function glimpsePrompt(t: Take, camera: CameraLook, c: Carried): string {
   return [
     `${heldFor(camera, t.tod)}. One continuous shot, no cuts, nothing written on screen; nobody speaks.${childSafe(t.still, c.asIs, c.line, ...t.beats)}`,
     `${cap(stop(one(c.asIs, 240)))}${c.noticed ? "" : " Nobody looks round."}`,
-    `For most of the shot ${where}${side ? ` on the ${side}` : ""} is empty. More than half the shot has passed before ${pron} appears. Then ${who}'s head and one shoulder lean out from behind the ${side ? `${side} ` : ""}edge of ${where} — the wall hides the rest — ${pron} is in sight for about one second, staring, then gone behind it. ${cap(where)} is empty again until the end.`,
+    `For most of the shot ${where}${side ? ` on the ${side}` : ""} is empty. ${cap(where)} stays empty for the first ${Math.max(3, Math.round((t.seconds ?? TAKE_SECONDS) / 2))} seconds. Then ${who}'s head and one shoulder lean out from behind the ${side ? `${side} ` : ""}edge of ${where} — the wall hides the rest — ${pron} is in sight for about one second, staring, then gone behind it. ${cap(where)} is empty again until the end.`,
     looks ? `${cap(pron)} is ${looks}. ${face}` : face,
     `${cap(pron)} is somebody else, never one of the people already in the picture: they keep their own faces and clothes throughout.`,
     `Lit only by the room's own light, enough of it on ${poss} face at the edge that it reads at a glance.`,
@@ -597,7 +598,7 @@ export function glimpsePrompt(t: Take, camera: CameraLook, c: Carried): string {
 /** THE SHORT GLIMPSE ON THE HOUSE CAMERA (2026-12-13, the coordinator: "the house maker needs the same short glimpse path"):
  *  the same shape — the room as it stands, the way in empty most of the shot, a head and one shoulder for about a second
  *  late in it, empty again to the end — said from the bolted security camera, in infrared or not, the figure in words. */
-export function houseGlimpsePrompt(scare: Pick<HouseScare, "set" | "beats" | "room" | "thing">, o: { ir: boolean; tod?: string; looks: string; solid?: boolean }): string {
+export function houseGlimpsePrompt(scare: Pick<HouseScare, "set" | "beats" | "room" | "thing">, o: { ir: boolean; tod?: string; looks: string; solid?: boolean; seconds?: number }): string {
   const thing = String(scare.thing?.first || "");
   const said = `${o.looks} ${thing}`;
   const who = /\b(?:woman|girl|lady|she)\b/i.test(said) ? "the woman" : /\b(?:man|boy|he)\b/i.test(said) ? "the man" : "the figure";
@@ -607,7 +608,7 @@ export function houseGlimpsePrompt(scare: Pick<HouseScare, "set" | "beats" | "ro
   const way = black ? `the ${black.replace(/\s*\bon the (?:left|right)\b/i, "").trim()}` : entranceOf(...scare.beats) || "the doorway";
   const room = houseRoom(scare.room);
   const asIs = String(scare.set || "").trim() || `The ${(room?.name || "room").toLowerCase()} is empty and still`;
-  const t = { who, still: asIs, beats: ["", "", ""], ...(o.tod ? { tod: o.tod } : {}) } as unknown as Take;
+  const t = { who, still: asIs, beats: ["", "", ""], ...(o.tod ? { tod: o.tod } : {}), ...(o.seconds ? { seconds: o.seconds } : {}) } as unknown as Take;
   const c: Carried = { asIs, entrance: way, ...(side ? { entranceAt: side } : {}), short: true, looks: o.looks, noticed: "nobody" };
   const p = glimpsePrompt(t, "house", c);
   return `${o.ir || !p.startsWith(HELD.house) ? p : HELD_PLAIN.house + p.slice(HELD.house.length)}${o.solid ? ` ${HOUSE_IR_SOLID}` : ""}`;

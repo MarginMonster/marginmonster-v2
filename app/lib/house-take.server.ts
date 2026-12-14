@@ -324,7 +324,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   //  short direction that ENDS on the empty room it starts on, carried in its own words — no picture rides with an end frame)
   const houseGlimpse = !pictures.carried && !o.fear?.jump && glimpseShortOn() && glimpseLine(o.stopIdea ?? o.idea, ...scare.beats);
   const glimpseLooks = o.castFig ? castWords(o.castFig) : scare.thing.first;
-  const glimpseDirection = () => houseGlimpsePrompt(scare, { ir, ...(o.tod ? { tod: o.tod } : {}), looks: glimpseLooks, solid: houseLightOf({ ir, tod: o.tod }) === "ir" && !ghost });
+  const glimpseDirection = () => houseGlimpsePrompt(scare, { ir, ...(o.tod ? { tod: o.tod } : {}), looks: glimpseLooks, seconds: houseTakeSeconds(o, HOUSE_TAKE_SECONDS), solid: houseLightOf({ ir, tod: o.tod }) === "ir" && !ghost });
   // (WHO THEY ARE, said in the take too — the cast figure's signature, as a hand-held take says it: "The Back Door")
   const houseKeeps = o.castFig ? castSignature(AVATAR_BY_ID[o.castFig.id]?.continuity) : "";
   const direction = (ref: string) => houseGlimpse ? glimpseDirection() : houseScarePrompt({ ...scare, beats: o.stopHere === false ? scare.beats : withStopPoint(scare.beats, o.stopIdea ?? o.idea) }, ref, { ir, tod: o.tod, seconds: houseTakeSeconds(o, HOUSE_TAKE_SECONDS), ...(ghost ? { ghost } : {}), ...(o.fear ? { fear: o.fear } : {}), ...(houseKeeps ? { keeps: houseKeeps } : {}) });
