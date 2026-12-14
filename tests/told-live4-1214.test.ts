@@ -83,3 +83,22 @@ test("his cap is NAMED in every picture of his face; the check's reading and the
   assert.ok(n.includes("if (best.img === got) bestGo = a + 1;"));
   assert.ok(n.includes("if (!img && best && goesOut[i]) { goesOut[i]!.kept = bestGo; goesOut[i]!.fault = best.faults; }"));
 });
+
+test("a placeholder is never a look: the portrait is read once instead (live c232e22f)", async () => {
+  const { realLook, takePortraitLook, toldCastEntry, PORTRAIT_LOOK_ASK } = await import("../app/lib/story-wardrobe.ts");
+  assert.equal(realLook("Daniel", "Daniel, the brand's own presenter character"), "");
+  assert.equal(realLook("Daniel", "Daniel, a heavyset bearded man"), "a heavyset bearded man");
+  assert.equal(realLook("Daniel", "a heavyset bearded man"), "a heavyset bearded man");
+  assert.equal(toldCastEntry("Daniel", "Daniel, the brand's own presenter character", "Daniel, wearing a navy coverall"), "Daniel, wearing a navy coverall", "never the placeholder, never the name twice");
+  assert.equal(takePortraitLook("a man in his thirties, heavyset, a full dark beard, a black baseball cap."), "a man in his thirties, heavyset, a full dark beard, a black baseball cap");
+  assert.equal(takePortraitLook("I can't tell."), "");
+  assert.ok(PORTRAIT_LOOK_ASK.includes("Say NOTHING of their other clothes"));
+  const f = src("../app/lib/film-engine.server.ts");
+  assert.ok(f.includes("const lookFor = await portraitLooks(opts.cast || [], opts.shopId);"));
+  assert.ok(f.includes("const cut = scrubFranchise(lookFor(c).trim().replace(/\\s+/g, \" \"), keepNames).slice(0, 220);"));
+  assert.ok(f.includes("if (!c?.name || (c.kind && c.kind !== \"person\") || (desc.trim() && !PLACEHOLDER_LOOK_TEST.test(desc))) continue;"), "every real look passes on as it was");
+});
+
+test("a DETAIL clip keeps its frame: nothing leans in from an edge", () => {
+  assert.ok(STORY_SHOTS.detail.motion.endsWith("The frame stays exactly as it is: only what is in the picture is ever in it — no head, face or body leans or comes in from any edge."));
+});

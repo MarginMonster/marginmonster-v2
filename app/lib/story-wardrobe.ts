@@ -158,6 +158,25 @@ export function entryWorn(look: string | null | undefined): string {
 export const lookWithoutWear = (look: string | null | undefined): string =>
   String(look || "").replace(/\s+/g, " ").replace(/,?\s*\b(?:wearing|dressed in|clad in)\b[^.;]*/gi, "").replace(/\s+([,.;])/g, "$1").trim();
 
+/** A LOOK THAT IS NO LOOK (2026-12-14, live c232e22f: "Daniel, Daniel, the brand's own presenter character, wearing…"). A
+ *  person forged with no description is stored as "<name>, the brand's own presenter character" (api.character.tsx) — a
+ *  line for the Presenters page, never a look: it is never sent to a writer or a picture. "" when that is all there is;
+ *  a look that starts with the person's own name has the name taken off (it is said once, in front of it). */
+export const PLACEHOLDER_LOOK = /,?\s*\bthe brand['’]s own presenter character\b\.?/gi;
+export function realLook(name: string, look: string | null | undefined): string {
+  const n = tidy(name);
+  let s = String(look || "").replace(PLACEHOLDER_LOOK, "").replace(/\s+/g, " ").trim();
+  if (n && s.toLowerCase().startsWith(n.toLowerCase())) s = s.slice(n.length).replace(/^[\s,:;—–-]+/, "");
+  return s.replace(/^[\s,.;]+|[\s,;]+$/g, "");
+}
+/** WHAT A PORTRAIT SHOWS OF A PERSON, asked once when their stored look is no look (realLook ""): the reader answers in
+ *  one line of fixed features — the clothes are the story's, so only what is on their head is said of what they wear. */
+export const PORTRAIT_LOOK_ASK = "This is a portrait of one person. Describe ONLY what stays the same about them, in ONE line of at most 35 words, in this order: apparent age (e.g. \"in his thirties\"), build (lean, average, heavyset), skin tone, hair (colour, length and style, or bald or shaved), beard or moustache (or clean-shaven), glasses if any, and what is on their head (e.g. \"a black baseball cap\") if anything. Start with \"a man\" or \"a woman\" or \"a person\". Say NOTHING of their other clothes, the background, the light or the mood. Reply with ONLY that line.";
+export function takePortraitLook(raw: string | null | undefined): string {
+  const s = String(raw || "").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim();
+  return /^(?:a|an)\s+(?:man|woman|person|boy|girl|young|old|older|middle-aged|teenage)\b/i.test(s) && s.length >= 12 ? s.slice(0, 220).replace(/[.\s]+$/, "") : "";
+}
+
 /** A PICKED PERSON'S CAST ENTRY IN A TOLD STORY IS THEIR OWN LOOK (2026-12-14, live 784e8199: the writer returned "Daniel, a man
  *  in his forties with a lean weathered face, short grey-flecked hair and a tired stoop, wearing a navy…" for a heavyset bearded
  *  man in a cap — the pictures held, the portrait was passed, but every engine that reads the cast's words read the invention).
@@ -165,7 +184,7 @@ export const lookWithoutWear = (look: string | null | undefined): string =>
  *  outfit (entryWorn of what it wrote). `look`: the picked look; `written`: the writer's entry for them. */
 const HEADWEAR = /\b(?:cap|caps|hat|beanie|beret|bandana|headscarf|head ?wrap|hijab|turban|kufi|durag|hood up)\b/i;
 export function toldCastEntry(name: string, look: string | null | undefined, written: string | null | undefined): string {
-  const said = String(look || "").replace(/\s+/g, " ").trim().replace(/[.;]+$/, "");
+  const said = realLook(name, look).replace(/[.;]+$/, "");
   const own = lookWithoutWear(said).replace(/[.;,]+$/, "") || said;
   const head = own === said ? "" : (entryWorn(said).split(/,|;|\band\b|\bwith\b/i).map((x) => x.trim()).find((x) => HEADWEAR.test(x)) || "");
   const worn = entryWorn(written);

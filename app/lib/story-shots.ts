@@ -89,7 +89,9 @@ export const STORY_SHOTS: Record<StoryShot, ShotSpec> = {
     //  keep two people's fingers apart on one thing filling the frame)
     write: "A DETAIL — no face at all: ONE person's hand (or their two hands), an object, a footprint, a door handle — the one thing this moment turns on, filling the frame (name nobody in this VISUAL unless it is their hand or their paw). Never two people's hands together on one thing — when two share it, the DETAIL is the thing itself, or one of their hands on it. A hand in it is always somebody's, and the VISUAL says whose (\"Nadia's small hand on the lock\"), never just \"a hand\" (2026-11-25: \"a hand turning the small brass lock\" in a story about two children was drawn as a grown man's)",
     camera: "CAMERA: an extreme close-up of that one thing — it fills the frame; no faces in the picture; at most one person's hands, and they are the hands of whoever these words name (a child's hand is a child's: small).",
-    motion: "Almost still: the smallest movement. The camera holds still.",
+    // (…AND NOTHING ENTERS IT: 2026-12-14, live c232e22f — the still was his hand in the pillow, and the clip leant a bare head
+    //  in from the top for seconds; the video model adds whoever the hand belongs to unless told the frame stays as it is)
+    motion: "Almost still: the smallest movement. The camera holds still. The frame stays exactly as it is: only what is in the picture is ever in it — no head, face or body leans or comes in from any edge.",
   },
 };
 

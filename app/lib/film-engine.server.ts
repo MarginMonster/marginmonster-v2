@@ -32,7 +32,7 @@ import { castUnnamed, personCalled, threatCalled, threatsToUnname, threatUnnamed
 // (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
 import { TOLD_CAPTION_WORDS, takeToldFit, toldFitAsk, toldOff } from "./told-length";
 import { namesSaid, takeToldCaptions, takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
-import { lookWithoutWear, toldCastEntry } from "./story-wardrobe";
+import { lookWithoutWear, PORTRAIT_LOOK_ASK, realLook, takePortraitLook, toldCastEntry } from "./story-wardrobe";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { renderCreativeSeed, renderStyledSeed } from "./image-generation.server";
 import { SCENE_PROMPT_MAX, SHEET_PROMPT_MAX, VISUAL_STANDS_ALONE, castSheetPrompt, sceneFromSheetPrompt, sceneInWordsPrompt } from "./film-cast-sheet";
@@ -649,6 +649,50 @@ function captionSafe(s: string): string {
  *  token spend, our account. Returns scenes + a music mood (+ a recurring cast
  *  for character-locked templates). The caller shows it for approval/edit; the
  *  approved object rides into generateFilm.resume. */
+/** THE LOOK OF A PICKED PERSON WHO HAS NONE — read once off their portrait (story-wardrobe.ts → PORTRAIT_LOOK_ASK), cached by
+ *  the portrait for this server, so a story and its next episode ask once. Used ONLY when the stored look is no look
+ *  (realLook: empty, or "the brand's own presenter character"); every other look is passed on exactly as it was. The
+ *  portrait is the pick's own (faceUrl, a /renders file) or, for a custom avatar, its first portrait on its record — read
+ *  from the disk and sent inline. Nothing is written to the avatar: the look rides on the story's cast entry. */
+const PORTRAIT_LOOKS = new Map<string, string>();
+async function portraitLooks(cast: ReadonlyArray<{ name: string; desc?: string; faceUrl?: string | null; kind?: string }>, shopId: string): Promise<(c: { name: string; desc?: string }) => string> {
+  const got = new Map<string, string>();
+  for (const c of cast) {
+    const desc = String(c?.desc || "");
+    if (!c?.name || (c.kind && c.kind !== "person") || (desc.trim() && !PLACEHOLDER_LOOK_TEST.test(desc))) continue;
+    const own = realLook(c.name, desc);
+    if (own) { got.set(c.name, own); continue; }
+    let file = String(c.faceUrl || "").split("?")[0];
+    if (!/^\/renders\//.test(file)) {
+      try {
+        const rec = await db.customAvatar.findFirst({ where: { shopId, name: c.name }, select: { files: true, refFile: true } });
+        const files = (() => { try { const a = JSON.parse(rec?.files || "[]"); return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []; } catch { return []; } })();
+        file = files[0] || rec?.refFile || "";
+      } catch { file = ""; }
+    }
+    const name = path.basename(file);
+    if (!name) { got.set(c.name, ""); continue; }
+    if (!PORTRAIT_LOOKS.has(name)) {
+      let look = "";
+      try {
+        const disk = path.join(process.cwd(), "data", "renders", name);
+        if (fs.existsSync(disk)) {
+          const mime = /\.png$/i.test(name) ? "image/png" : /\.webp$/i.test(name) ? "image/webp" : "image/jpeg";
+          const { anthropicVision } = await import("./anthropic.server");
+          look = takePortraitLook(await anthropicVision(PORTRAIT_LOOK_ASK, [`data:${mime};base64,${fs.readFileSync(disk).toString("base64")}`], { maxTokens: 200, model: "claude-sonnet-4-6" }));
+        }
+      } catch (e) {
+        console.error(`[film] ${c.name}'s portrait could not be read for a look: ${e instanceof Error ? e.message.slice(0, 120) : e}`);
+      }
+      if (PORTRAIT_LOOKS.size > 300) PORTRAIT_LOOKS.clear();
+      PORTRAIT_LOOKS.set(name, look);
+      console.log(`[film] ${c.name} had no look — read off the portrait: ${look || "(nothing usable; the name alone)"}`);
+    }
+    got.set(c.name, PORTRAIT_LOOKS.get(name) || "");
+  }
+  return (c) => (got.has(c.name) ? got.get(c.name)! : String(c.desc || ""));
+}
+const PLACEHOLDER_LOOK_TEST = /\bthe brand['’]s own presenter character\b/i;
 export async function previewFilmTreatment(opts: {
   shopId: string;
   template?: string;
@@ -671,7 +715,7 @@ export async function previewFilmTreatment(opts: {
   mode?: "narrated";
   /** The cast the maker PICKED for a story format, before a word was written: each one's name and what
    *  they are. The writer writes FOR them instead of inventing a cast of its own. */
-  cast?: Array<{ name: string; desc?: string; /** what it is, when it is not a person */ kind?: string; /** what they always have, and their move, from their card (character-mark.ts → markOf: `{has, move}`, an object or JSON) — a TOLD story's writer is handed it (SPEC-S16) */ mark?: unknown }>;
+  cast?: Array<{ name: string; desc?: string; /** their portrait — read for a look when `desc` is none (story-wardrobe.ts → realLook) */ faceUrl?: string | null; /** what it is, when it is not a person */ kind?: string; /** what they always have, and their move, from their card (character-mark.ts → markOf: `{has, move}`, an object or JSON) — a TOLD story's writer is handed it (SPEC-S16) */ mark?: unknown }>;
   /** Music Video: how long each scene is — 10 seconds (the default) or 5. The video runs
    *  sceneCount × this many seconds, and the song is written for THAT length. */
   sceneSeconds?: SceneSeconds;
@@ -729,9 +773,13 @@ export async function previewFilmTreatment(opts: {
   //  "Gojo" in the answer's cast and scenes would come back "a sorcerer", match no picked face, and be drawn in no scene.
   //  Review of S16a, 2026-11-26: character-mark.ts → kept)
   const keepNames = (opts.cast || []).map((c) => (c?.name || "").trim().slice(0, 40)).filter(Boolean);
+  // A PICKED PERSON WITH NO LOOK (story-wardrobe.ts → realLook: "the brand's own presenter character" is never a look) has
+  // one read off their portrait ONCE — portraitLooks, cached for this server by the portrait — and the story carries it on in
+  // its cast entry. No portrait, or no answer: their name alone.
+  const lookFor = await portraitLooks(opts.cast || [], opts.shopId);
   const pickedAll = tmpl.lipSyncSinger ? [] : (opts.cast || [])
     .map((c) => {
-      const cut = scrubFranchise((c?.desc || "").trim().replace(/\s+/g, " "), keepNames).slice(0, 220);
+      const cut = scrubFranchise(lookFor(c).trim().replace(/\s+/g, " "), keepNames).slice(0, 220);
       return { name: (c?.name || "").trim().slice(0, 40), desc: narrated ? scrubFranchise(withMark(cut, markForFormat(markOf(c?.mark), markFmt)), keepNames) : cut, kind: c?.kind === "monster" || c?.kind === "cartoon" ? c.kind : undefined };
     })
     .filter((c) => c.name);
