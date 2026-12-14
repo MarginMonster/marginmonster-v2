@@ -28,7 +28,7 @@ import type { ComponentType, CSSProperties, MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import { spinFrame, type Spin } from "../../lib/presenter-kits";
 import { MORE_HORROR, MORE_MAX, moreGroups, type MoreShelf, type MoreTile } from "../../lib/more-shelf";
-import { HouseClip } from "./HorrorHouse";
+import { HouseClip, MENU_EVENT } from "./HorrorHouse";
 
 type T = (source: string, params?: Record<string, string | number>) => string;
 
@@ -648,6 +648,8 @@ function holdRate(v: HTMLVideoElement): void {
   for (const ev of ["loadedmetadata", "play", "playing"]) v.addEventListener(ev, keep, { once: true });
 }
 /** …and the way back, by the same rule. */
+/** How long after the room opens the way back's film is fetched: after the ride in, never beside it. */
+export const BACK_FETCH_MS = 3500;
 export function rideBackClip(tallRoom: boolean): string {
   return tallRoom ? SLIDE.rideBackTall : SLIDE.rideBack;
 }
@@ -865,8 +867,11 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
   // under less motion, never for a menu opened straight from a link; a film not ready yet: the quick fade, as before.
   useEffect(() => {
     if (!menuOpen || back || calm || reducedNow() || typeof window === "undefined" || !window.matchMedia) return;
-    setBack(rideBackClip(SLIDE_TALL));
+    const id = window.setTimeout(() => setBack(rideBackClip(SLIDE_TALL)), BACK_FETCH_MS);
+    return () => window.clearTimeout(id);
   }, [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (the room is up: everything under it rests — HorrorHouse → useMenuUp)
+  useEffect(() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(MENU_EVENT, { detail: menuOpen })); }, [menuOpen]);
   const reverse = (): boolean => {
     const v = backFilm.current;
     const rb = rbox.current;

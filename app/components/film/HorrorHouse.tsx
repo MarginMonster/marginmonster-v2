@@ -142,17 +142,46 @@ function HallPlate({ still, loop, calm, asleep = false }: { still: string; loop?
  *  or — on a phone — it is the one picked and on screen). Muted, looping, inline; nothing is fetched until it first
  *  plays (preload none, and no `poster` on the video: that would be fetched at once); when it stops it is the poster
  *  again. It is a picture, not a control: taps go to what it sits in. */
-export function HouseClip({ src, poster, live, calm }: { src: string; poster?: string | null; live: boolean; calm: boolean }) {
-  const ref = useRef<HTMLVideoElement | null>(null);
+/** THE PAGE STAYS LIGHT (the owner, 2026-12-14: "hitting the interactive slide in horror damn near crashes the website"):
+ *  a clip rests while it is off the screen, and while the "More" room is open over it (unless it is IN that room) —
+ *  measured live: eight films decoding at once behind the ride froze the page for 2.6 s. */
+export const MENU_EVENT = "hv:menu";
+export function useMenuUp(): boolean {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => setUp(!!(e as CustomEvent).detail);
+    window.addEventListener(MENU_EVENT, on);
+    return () => window.removeEventListener(MENU_EVENT, on);
+  }, []);
+  return up;
+}
+function useClipRest(ref: { current: HTMLVideoElement | null }): boolean {
+  const [seen, setSeen] = useState(false);
+  const up = useMenuUp();
+  const [inRoom, setInRoom] = useState(false);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    if (!live || calm) { v.pause(); return; }
+    setInRoom(!!v.closest(".hv-trip"));
+    if (typeof IntersectionObserver === "undefined") { setSeen(true); return; }
+    const io = new IntersectionObserver((e) => setSeen(!!e[e.length - 1]?.isIntersecting));
+    io.observe(v.parentElement || v);
+    return () => io.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return !seen || (up && !inRoom);
+}
+export function HouseClip({ src, poster, live, calm }: { src: string; poster?: string | null; live: boolean; calm: boolean }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const rests = useClipRest(ref);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (!live || calm || rests) { v.pause(); return; }
     v.muted = true;
     const p = v.play();
     if (p && typeof p.catch === "function") p.catch(() => { /* a browser that will not play it shows the poster */ });
     return () => v.pause();
-  }, [live, calm, src]);
+  }, [live, calm, src, rests]);
   return (
     <>
       {poster ? <img className="fh-clip-still" src={poster} alt="" loading="lazy" decoding="async" onError={hide} /> : null}
@@ -370,6 +399,7 @@ export function FilmHouse({ extras, room, away, arrive = true, still = false, to
   const [tellsSeen, setTellsSeen] = useState(false);
   /** the hall is on the screen (a phone scrolled down to the studio has it above the screen: nothing in it runs then) */
   const [hallSeen, setHallSeen] = useState(true);
+  const menuUp = useMenuUp();
   const seenNow = useRef(true);
   seenNow.current = hallSeen;
   const calm = still || less;
@@ -755,7 +785,7 @@ export function FilmHouse({ extras, room, away, arrive = true, still = false, to
     //  drawn icon. Where the page has no stock figure to darken: the hall's own shadow of one.)
     if (f.shade) {
       const who = spare.length ? spare[i % spare.length] : null;
-      return who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen} /> : ghost(true);
+      return who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true);
     }
     // (a place we cast: SOMEBODY IS STANDING THERE, in the dark — a real figure of the stock cast with the light off
     //  them, only the bulb catching the top of their head and shoulders: nobody you can name yet — and a +. Never a
@@ -763,13 +793,13 @@ export function FilmHouse({ extras, room, away, arrive = true, still = false, to
     if (!f.face) {
       const who = spare.length ? spare[i % spare.length] : null;
       return (<>
-        {who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen} /> : ghost(true)}
+        {who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true)}
         <i className="fh-fig-plus" aria-hidden="true">{PLUS}</i>
       </>);
     }
     // (v2: a STOCK actor turns a whole 360° — looked at, or their file open, they face you; a member's own never turns)
-    if (f.face.spin && v2?.stockId(f.face.spin)) return <v2.Turntable spin={f.face.spin} name={f.face.name} start={spot.turn * f.face.spin.dir} wait={(i % 2) * 2900} calm={calm} asleep={!hallSeen} front={hot === `fig:${i}` || (f.slot !== null && file === f.slot)} />;
-    if (f.face.spin) return <HallFigure spin={f.face.spin} name={f.face.name} base={spot.turn * f.face.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen} />;
+    if (f.face.spin && v2?.stockId(f.face.spin)) return <v2.Turntable spin={f.face.spin} name={f.face.name} start={spot.turn * f.face.spin.dir} wait={(i % 2) * 2900} calm={calm} asleep={!hallSeen || menuUp} front={hot === `fig:${i}` || (f.slot !== null && file === f.slot)} />;
+    if (f.face.spin) return <HallFigure spin={f.face.spin} name={f.face.name} base={spot.turn * f.face.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen || menuUp} />;
     // (no kit — a member's own avatar, a cartoon: their PORTRAIT is the figure's face, lit by the bulb; the rest of them
     //  is somebody real standing in the hall's shadow — the same stand-in a place we cast has — so they are a person
     //  in a dark hall and never a badge on a drawn body. Where the page has no stock figure: the hall's own shadow of one.)
@@ -854,7 +884,7 @@ export function FilmHouse({ extras, room, away, arrive = true, still = false, to
         <div className="fh-view">
           {/* ── THE SET: the photograph, and everything that is IN it — every place a percent of the plate ── */}
           <div className="fh-plane fh-set">
-            <HallPlate still={set.still} loop={set.loop} calm={calm} asleep={!hallSeen} />
+            <HallPlate still={set.still} loop={set.loop} calm={calm} asleep={!hallSeen || menuUp} />
             {/* (light the photograph does not move by itself: the bulb's glow and its pool on the carpet — both go out
                 with the bulb — the red light under the left door, breathing, and the shelf's picture light) */}
             <i className="fh-emit fh-warm" aria-hidden="true" /><i className="fh-emit fh-pool" aria-hidden="true" />
