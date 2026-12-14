@@ -495,7 +495,7 @@ test("THE LOOK judges a clip that was asked to act against its picture AND its a
   assert.ok(!actedDriftNote('He says "go" and turns.').includes('"go"'), "a quote in the line cannot close the sentence it sits in");
   // it is ADDED to the look's own question (its JSON answer is read the same way), and only for a clip asked to act
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""} ${CREATURE_DRIFT_NOTE}`, ['));
+  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ['));
   assert.ok(srv.includes("const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
   assert.ok(driftPrompt({ middle: true }).includes('"drifted"'));
   assert.deepEqual(parseDrift('{"different": "only what was asked", "drifted": false}'), { drifted: false, what: "only what was asked" });
@@ -679,7 +679,7 @@ test("THE ACTION LINES ARE COUNTED IN A TOLD STORY'S COST — and today's 3.5 to
 
 /* A CAST CREATURE'S CLOSE-UP WAS MOVED (2026-12-14): its skull grew, small flames became a large orange fire, the glow
  * spread over the floor — and the look answered "only what was asked". */
-import { CREATURE_DRIFT_NOTE } from "../app/lib/ref-engines.ts";
+import { CREATURE_DRIFT_NOTE, HELD_THINGS_DRIFT_NOTE } from "../app/lib/ref-engines.ts";
 
 test("A CREATURE KEEPS WHAT MAKES IT THAT CREATURE — the look is told last, over the action line; the line is never written to change it", () => {
   const n = CREATURE_DRIFT_NOTE;
@@ -689,7 +689,7 @@ test("A CREATURE KEEPS WHAT MAKES IT THAT CREATURE — the look is told last, ov
   assert.ok(!/keeper|blue|orange|nurse|hospital/i.test(n));
   // said on every look, AFTER the action note (which calls what the line asks for expected)
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.indexOf("${CREATURE_DRIFT_NOTE}`, [") > srv.indexOf("actedDriftNote(action)"));
+  assert.ok(srv.indexOf("${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, [") > srv.indexOf("actedDriftNote(action)"));
   // …and the writer of the lines is told the same: a creature moves, it does not change
   const p = sceneActionsPrompt([{ visual: "CLOSE: a figure leans in beside the bed.", seconds: 8 }], []);
   assert.ok(p.includes("- A CREATURE KEEPS ITS LOOK:") && p.includes("never write it growing, changing shape, or its fire, glow or light flaring, spreading or changing colour"));
@@ -732,4 +732,25 @@ test("A TOLD STORY IS NEVER SOLD OR SETTLED UNDER ITS FLOOR — its seconds' cos
   assert.equal(toldFloorOf(0), 0);
   // one function for the page, the action and the settling
   assert.ok(read("app", "lib", "film-length.ts").includes('const floor = o.way === "narrated" ? toldFloor(at.engine, seconds) : 0;'));
+});
+
+/* TWO MORE RULES FROM LIVE FILMS (2026-12-14): a capless head leaned into a DETAIL clip of a hand on a pillow; a desk
+ * clock read 3:17, then 3:19, then nothing readable. */
+test("A DETAIL MOVES ONLY WHAT IT SHOWS, AND ANYTHING WRITTEN STAYS AS DRAWN — in the line's writer and in the drift look", () => {
+  const p = sceneActionsPrompt([{ visual: "A detail: a gloved hand flat on a pillow.", seconds: 6, shot: "detail" }, { visual: "Wide. A corridor.", seconds: 8, shot: "wide" }, { visual: "Two at a desk.", seconds: 7, shot: "two" }], []);
+  assert.ok(p.includes("SCENE 1 (6 seconds)\nSHOT: DETAIL — a hand or a thing fills the frame; no face is in it\nPICTURE: A detail:"));
+  assert.ok(p.includes("SCENE 2 (8 seconds)\nSHOT: WIDE —") && p.includes("SCENE 3 (7 seconds)\nPICTURE: Two at a desk."), "only a detail and a wide are marked");
+  assert.ok(p.includes("- A DETAIL SHOT (marked SHOT: DETAIL, or a PICTURE of only a hand or a thing) moves ONLY what the PICTURE shows: the hand, the object. Never bring a head, a face or a body into the frame, and never pull back, tilt up or pan to show whose hand it is."));
+  assert.ok(p.includes("- READABLE THINGS STAY AS DRAWN: any clock, sign, label, badge or screen in the PICTURE keeps the same digits, letters and marks in every frame."));
+  assert.ok(p.includes("Never write it changing, counting, ticking over, flickering, lighting up or being rewritten") && p.includes("leave it still and unread"));
+  // the look is told both, by what the FIRST image shows (it is never told the shot's name), after the creature rule
+  const n = HELD_THINGS_DRIFT_NOTE;
+  assert.ok(n.includes("with NO head or face in it") && n.includes("a head, a face or a body coming into the later images") && n.includes("pulling back or tilting up to show whose hand it is"));
+  assert.ok(n.includes("Any clock, sign, label, badge or screen in the FIRST image must read exactly the same in the later ones") && n.includes("changed, counted on, was rewritten or turned into marks that cannot be read"));
+  assert.equal(n.split('answer "drifted": true').length - 1, 2);
+  assert.ok(n.includes("too small or too blurred to read in the FIRST image is not judged"), "what could never be read is not a drift");
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes("${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ["));
+  // neither rule is sent to the VIDEO engine: it draws what it is told about (story-motion.ts → motionPrompt's own note)
+  for (const sent of [actionMotionPrompt("A hand presses the pillow."), refScenePrompt("seedance25", "A hand presses the pillow.", [])]) assert.ok(!/clock|badge|label|digits/i.test(sent));
 });
