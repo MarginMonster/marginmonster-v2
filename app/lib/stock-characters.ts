@@ -108,7 +108,7 @@ export const STOCK_CHARACTERS: Avatar[] = [
  * owner's own picked pictures); kits by scripts/build-presenter-kits.ts like everyone else's. */
 
 /** One flag: false = only the admin account sees the characters below; true = everyone does. */
-export const STOCK_PREVIEW_PUBLIC = false;
+export const STOCK_PREVIEW_PUBLIC = true;
 
 export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   {

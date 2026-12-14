@@ -860,7 +860,7 @@ test("BACK REVERSES THE RIDE: the ride backwards from the room's still to the ha
   assert.equal(v2Mod.rideBackClip(true), "/film-rooms/horror-slide-ride-back-tall.mp4");
   assert.equal(v2Mod.rideBackClip(false), "/film-rooms/horror-slide-ride-back.mp4");
   // fetched once the menu is open — never with the hall (the hall's first load is no heavier), by the same media rule
-  assert.ok(slideSrc.includes("if (!menuOpen || back || calm || reducedNow() || typeof window === \"undefined\" || !window.matchMedia) return;") && slideSrc.includes("setBack(rideBackClip(SLIDE_TALL));"));
+  assert.ok(slideSrc.includes("if (!menuOpen || back || calm || reducedNow() || typeof window === \"undefined\" || !window.matchMedia) return;") && slideSrc.includes("window.setTimeout(() => setBack(rideBackClip(SLIDE_TALL)), BACK_FETCH_MS)"));
   const hall = draw({ v2: v2Mod.HALL_V2 });
   assert.ok(!hall.includes("ride-back"), "not in the hall as served");
   assert.ok(view.includes("menuOpen={!!trip} reverseRef={reverseRef}") && view.includes("onReverse={() => reverseRef.current?.() ?? false}"));

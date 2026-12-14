@@ -61,9 +61,13 @@ export const FEAR_TAKE: Readonly<Record<FearLevel, string>> = {
  *  (2026-12-13, house "The Back Door (2)": at the table at 18.75 s, a blur at 19.0, a face against a plain wall at 19.25 —
  *  a TELEPORT that read as a cut. The crossing is SEEN now, 0.8 s of it, in the same bolted frame, and the face holds ~1 s.) */
 export const JUMP_RUSH_S = 0.8;
+/** how long before a hand-held take's end its rush starts */
+export const JUMP_HAND_LEAD_S = 2.5;
 export function jumpClock(seconds: number, o: { camera: string; who?: string; kids?: boolean; /** what makes them wrong, held up close (2026-12-13, "The Hallway Light (5)": at 8.5–10 s the face filling the frame had ordinary eyes and no smile) */ look?: string }): { at: number; hit: number; line: string } {
   const secs = Math.max(6, Math.min(60, Math.round(seconds)));
-  const at = Math.max(3, secs - 2), hit = Math.round((at + JUMP_RUSH_S) * 10) / 10;
+  // (a HAND-HELD rush starts half a second earlier — 2026-12-14, phone "End of the Hallway": the rush down the hall took 8.0 →
+  //  9.5 s and the face filled the frame for the last half second only; a fixed camera's crosses a room, 2 s is enough)
+  const at = Math.max(3, secs - (fixedCam(o.camera) ? 2 : JUMP_HAND_LEAD_S)), hit = Math.round((at + JUMP_RUSH_S) * 10) / 10;
   const who = String(o.who || "the figure").trim() || "the figure";
   const cam = fixedCam(o.camera)
     ? "the camera stays bolted, the frame never moves"
@@ -115,15 +119,24 @@ export function sceneScoresOf(text: string, from = 0): Array<[number, number]> {
   }
   return out;
 }
+/** WHERE THE STING GOES, from the clip's first big change and the clock (2026-12-14, phone "End of the Hallway": the change
+ *  read at 9.25 s was the FACE ARRIVING — the run down the hall began at 8.0, where the clock said, and barely changes a frame).
+ *  A change at or before the clock is the rush: there. One after it is its end: the run began about RUSH_RUN_S before it —
+ *  never before the clock. */
+export const RUSH_RUN_S = 1;
+export const stingPlace = (onset: number | null, clockAt: number): number => (onset == null ? clockAt : onset <= clockAt ? onset : Math.round(Math.max(clockAt, onset - RUSH_RUN_S) * 100) / 100);
 /** the sting goes where the clip's own rush starts — within its last four seconds — else where the clock said */
 export const RUSH_LOOK_S = 4;
 
-/** THE STING at the rush: a low hit, a noise burst and a rising screech, mixed under the take's own sound — the mix is
- *  held under the peak ceiling (-1 dBFS). An ffmpeg audio source, delayed to the second it lands. */
-export const STING_LIMIT = 0.89;
+/** THE STING at the rush: LOW ONLY — a 48 Hz boom and a slam of noise with everything above 700 Hz taken out, mixed under
+ *  the take's own sound, the mix held about -2 dB. An ffmpeg audio source, delayed to the second it lands.
+ *  (2026-12-14, the owner on the mocks: "no screech thats ass. foreal ass" — the rising screech is gone, and the noise
+ *  burst's top end with it: nothing shrill anywhere in it; "the thud is bussin" — a second thud where the face lands:
+ *  jump-rework.ts → jumpThud) */
+export const STING_LIMIT = 0.79;
 export const stingSource = (at: number): string => {
   const ms = Math.max(0, Math.round(at * 1000));
-  return `aevalsrc='0.55*exp(-5*t)*(sin(2*PI*52*t)+0.6*sin(2*PI*78*t))+0.35*(random(0)*2-1)*exp(-12*t)+0.22*sin(2*PI*(1300+1700*t)*t)*exp(-2.5*t)':s=48000:d=1.8,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}|${ms}`;
+  return `aevalsrc='0.8*exp(-2.2*t)*sin(2*PI*48*t)+0.9*(random(0)*2-1)*exp(-7*t)':s=48000:d=1.6,lowpass=f=700,lowpass=f=700,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}|${ms}`;
 };
 /* ---- THE STING, MEASURED WHERE IT LANDS (2026-12-13, phone "The Hallway Light (6)": per-second peaks -17.7 / -14.2 / -12.4 dB
  *  over the rush, and NO sting in the file at all — its 52 Hz hit absent, the low band at -66 dB where a mixed sting reads

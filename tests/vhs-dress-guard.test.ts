@@ -67,7 +67,7 @@ test("dressTake: tries recorded, the tape falls back to plain, the phone to unhe
   assert.ok(s.includes("const dressed = await turn(() => mustDress(") && s.includes("        dress: dressTries,\n"));
   // the house camera, the doorbell and POV (house-take) too
   const h = read("app/lib/house-take.server.ts");
-  assert.ok(h.includes("const dressed = await turn(() => mustDress(soundPath,") && h.includes("        dress: m.dressTries,\n") && !/\bdressTake\(/.test(h));
+  assert.ok(h.includes("const dressed = await turn(() => mustDress(jumpRe?.path || soundPath,") && h.includes("        dress: m.dressTries,\n") && !/\bdressTake\(/.test(h));
   // a film's moment keeps its tries when one failed
   const f = read("app/lib/footage-film.server.ts");
   assert.equal((f.match(/\.\.\.\(m\.dressTries\.length \? \{ dress: m\.dressTries \} : \{\}\)/g) || []).length, 2);

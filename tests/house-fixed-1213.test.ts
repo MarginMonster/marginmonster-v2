@@ -74,7 +74,7 @@ test("the room alone is levelled on a house take and a house film — the limite
   assert.equal(peakOver(-1.3, undefined), false, "no ceiling set: as before");
   const lv = read("app", "lib", "film-loudness.server.ts");
   assert.ok(lv.includes("if (!gain && !peakOver(m.tp, o.peak)) return { from: m.i, gain: 0 };"));
-  assert.ok(read("app", "lib", "house-take.server.ts").includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL);"));
+  assert.ok(read("app", "lib", "house-take.server.ts").includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(Math.min(stingAt, jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: \"house\" }).at)) : ROOM_LEVEL);"));
   const srv = read("app", "lib", "footage-film.server.ts");
   assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name), -16, joinedSting != null ? { peak: jumpLevel(joinedSting - 1).peak, measureTo: jumpLevel(joinedSting - 1).measureTo } : {}); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting - 1) : ROOM_LEVEL); }'));
 });
@@ -87,7 +87,7 @@ test("a house film's rolls go side by side; only a moment that goes on from the 
   assert.deepEqual(houseChains([0, 2], room(["kitchen", "x", "kitchen"]), true), [[0], [2]], "the one before was left out: nothing to go on from");
   // (side by side, so its encodes take their turn with every other job's — the server has 2 GB)
   const ht = read("app", "lib", "house-take.server.ts");
-  assert.ok(ht.includes("const roomed = await turn(() => roomTake(rawName));") && ht.includes("const dressed = await turn(() => mustDress(soundPath,") && ht.includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL);") && !ht.includes("turn(() => levelFilm("));
+  assert.ok(ht.includes("const roomed = await turn(() => roomTake(rawName));") && ht.includes("const dressed = await turn(() => mustDress(jumpRe?.path || soundPath,") && ht.includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(Math.min(stingAt, jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: \"house\" }).at)) : ROOM_LEVEL);") && !ht.includes("turn(() => levelFilm("));
   assert.ok(read("app", "lib", "footage-film.server.ts").includes("...(pictured ? { castFig: pictured } : {}),\n          // (…its encodes in turn with every other job's: its rolls now go side by side)\n          turn: ffmpegTurn,"));
 });
 

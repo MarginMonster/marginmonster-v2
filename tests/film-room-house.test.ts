@@ -224,7 +224,7 @@ test("the view: films play only while looked at, the entrance is one class, and 
   // every film-like thing is one piece: muted, inline, nothing fetched until it first plays, no poster of the video's own
   const clip = view.slice(view.indexOf("function HouseClip("), view.indexOf("/** How far either side"));
   assert.ok(clip.includes('<video ref={ref} className="fh-clip" src={src} muted loop playsInline preload="none" tabIndex={-1} aria-hidden="true" disablePictureInPicture'));
-  assert.ok(clip.includes("if (!live || calm) { v.pause(); return; }") && clip.includes("return () => v.pause();"));
+  assert.ok(clip.includes("if (!live || calm || rests) { v.pause(); return; }") && clip.includes("return () => v.pause();"));
   assert.ok(!/autoPlay|poster=\{/.test(clip.replace("{poster ? <img", "")), "never autoplay, never a poster on the video");
   assert.equal(count(code, "<video"), 0, "the house itself draws no video: its two kinds are pieces of their own");
   // …the other kind is THE PLATE's loop (HallPlate): the hall IS the photograph, and the same frame as a silent loop
@@ -242,7 +242,7 @@ test("the view: films play only while looked at, the entrance is one class, and 
   assert.ok(plate.includes('document.addEventListener("visibilitychange", go);') && plate.includes('onError={(e) => { e.currentTarget.style.display = "none"; }}'));
   assert.ok(!/autoPlay|controls/.test(plate));
   // RAISED ON PURPOSE (owner 2026-12-06: "We need interactive hubs similar to horror for all of the themes and unique to the themes with a 'special' similar to caught on film section in horror"); old value: const set = HOUSE_SETS[room.key] || HOUSE_SETS.horror;
-  assert.ok(code.includes("<HallPlate still={set.still} loop={set.loop} calm={calm} asleep={!hallSeen} />") && code.includes("const set = scene?.set || HOUSE_SETS[room.key] || HOUSE_SETS.horror;"));
+  assert.ok(code.includes("<HallPlate still={set.still} loop={set.loop} calm={calm} asleep={!hallSeen || menuUp} />") && code.includes("const set = scene?.set || HOUSE_SETS[room.key] || HOUSE_SETS.horror;"));
   // the three tellings' samples, the cameras, the tapes — the little monitor that folds out of the left door's sign,
   // and the newest tape, in the shelf's
   assert.equal(count(code, "<HouseClip "), 5);
@@ -387,7 +387,7 @@ test("THE HALL IS A PHOTOGRAPH: one plate in the picture's own shape, scaled to 
   assert.ok(/\.fh \.fh-fig\.is-open \.fh-fig-lit\{filter:brightness\(\.36\)[^}]*mask-image:radial-gradient\(ellipse 60% 21% at var\(--lx,50%\) 0,/.test(css));
   assert.ok(!css.includes("stroke-dasharray"), "no dashed outline of a person");
   assert.ok(code.includes("const spare = cast.filter((c) => !!c.spin && !(stars || []).some((s) => s?.id === c.id));"), "the stand-in is never somebody already picked");
-  assert.ok(code.includes('{who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen} /> : ghost(true)}'));
+  assert.ok(code.includes('{who ? <HallFigure spin={who.spin} name="" base={spot.turn * who.spin.dir} hot={hot === `fig:${i}`} nudge={beat} calm={calm} asleep={!hallSeen || menuUp} /> : ghost(true)}'));
   // SOMEBODY WITH NO KIT (a member's own avatar) is a person in the hall, not a badge: their portrait is the FACE of a
   // real figure standing in the shadow — no ring, no circle
   assert.ok(code.includes('<img className="fh-fig-face" src={f.face.img} alt={f.face.name} draggable={false} decoding="async" onError={hide} />'));

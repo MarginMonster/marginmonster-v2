@@ -45,10 +45,11 @@ import { ROOM_LEVEL, jumpLevel, TAKE_REF, TAKE_ROOM_LUFS, betterRoll, glimpseLin
 import { levelFilm } from "./film-loudness.server";
 import { AVATAR_BY_ID } from "./avatars";
 import { dressedInWater } from "./story-picture";
-import { capLength, castRollLook, castSeenSpan, cutsIn, rushAt, drawClothed, drawPicture, mustDress, type DressTry, type RollTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
+import { capLength, reworkJump, castRollLook, castSeenSpan, cutsIn, rushAt, drawClothed, drawPicture, mustDress, type DressTry, type RollTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { withStopPoint } from "./stop-point";
 import { cutsBeforeRush, jumpClock, type Fear } from "./scare-dial";
+import { jumpPostOn, type JumpRecord } from "./jump-rework";
 import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, stockPortrait, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
 import { castSignature, irSignature, poseFrom, type FigurePose } from "./figure-pose";
 
@@ -139,7 +140,7 @@ export type MadeHouseTake = {
   /** seconds each step took: pictures, roll, sound, dress (admin record — as take.server.ts → MadeTake.steps) */
   steps?: Record<string, number>;
   /** every try at its roll: host, seconds, failed or not (take.server.ts → RollTry) */
-  rollLog?: Array<RollTry & { again?: string }>;
+  rollLog?: Array<RollTry & { again?: string; jump?: JumpRecord }>;
   /** how the figure is in it: "there" (it goes on from the last), "arrives", and ", leaves" when the words walk it out */
   figure?: string;
   /** the words its pictures were drawn from (the room as the take finds it, and the scene) — admin record */
@@ -305,7 +306,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const steps: Record<string, number> = {};
   let lap = Date.now();
   const clock = (step: string) => { const now = Date.now(); steps[step] = Math.round((now - lap) / 100) / 10; lap = now; };
-  const rollLog: Array<RollTry & { again?: string }> = [];
+  const rollLog: Array<RollTry & { again?: string; jump?: JumpRecord }> = [];
   const pictures = await houseTakePictures(o, ckpt);
   clock("pictures");
   const { cam, set, scene } = pictures;
@@ -398,16 +399,20 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const dressTries: DressTry[] = [];
   // (the sting where the clip's own rush starts — take.server.ts → rushAt; the clock's second when none is clear)
   const stingAt = o.fear?.jump ? await rushAt(soundPath, jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: "house" }).at) : null;
-  const dressed = await turn(() => mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir, ...(stingAt != null ? { sting: stingAt } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
+  // (THE JUMPSCARE REWORKED before the dress — the camera's clock keeps running over the held face: jump-rework.ts)
+  const jumpRe = stingAt != null && jumpPostOn(process.env.JUMP_POST) ? await turn(() => reworkJump(soundPath, { rushFrom: stingAt, clockAt: jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: "house" }).at, look: "house" })) : null;
+  if (jumpRe) { const l = rollLog[rollLog.length - 1]; if (l) l.jump = jumpRe.record; }
+  const dressed = await turn(() => mustDress(jumpRe?.path || soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir, ...(stingAt != null ? { sting: stingAt } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
   const finished = path.basename(dressed || soundPath);
   const outName = o.most ? await turn(() => capLength(finished, o.most as number)) : finished;
   const outPath = path.join(dir, outName);
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }
   if (dressed && roomed) fs.rmSync(path.join(dir, roomed), { force: true });
+  if (dressed && jumpRe && dressed !== jumpRe.path) fs.rmSync(jumpRe.path, { force: true });
   // (THE ROOM ALONE, levelled as a handheld take with nobody speaking is — TAKE_ROOM_LUFS, its peaks held under the
   //  limiter: 2026-12-13, "Home Late" peaked at -1.3 dB. A film's join is levelled again — footage-film.server.ts)
   //  (levelFilm's own runner takes its turn — it is never wrapped in one: ffmpeg-turn.ts)
-  if (outName !== rawName) { try { await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* left as it was */ } }
+  if (outName !== rawName) { try { await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(Math.min(stingAt, jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: "house" }).at)) : ROOM_LEVEL); await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* left as it was */ } }
   clock("dress");
   // (THE FINISHED CLIP, looked at once for the one cast — likeness, signature, lit by the room: recorded, never rolled
   //  again. Where they stand: the arrival's second and one more; a moment that goes on from the last, its middle)

@@ -149,7 +149,7 @@ test("THE PRICE: 30% profit at the annual token — never under COGS ÷ 0.70, by
 
 test("ADMIN-ONLY behind ONE switch: FOUND_FOOTAGE_OPEN=on opens the page, its action and the hub's cameras", async () => {
   const { footageOpenFrom } = await import("../app/lib/footage-mode.ts");
-  assert.deepEqual([undefined, "", "off", "yes", "1", "on", " ON "].map((v) => footageOpenFrom(v)), [false, false, false, false, false, true, true]);
+  assert.deepEqual([undefined, "", "off", " OFF ", "yes", "1", "on", " ON "].map((v) => footageOpenFrom(v)), [true, true, false, false, true, true, true, true]);
   const ui = src("../app/routes/web.found-footage.tsx");
   assert.equal(ui.split("!isAdminEmail(account.email) && !footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN)").length - 1, 2, "the loader and the action");
   assert.ok(src("../app/routes/web.film.tsx").includes("foundFootage: isAdminEmail(account.email) || footageOpenFrom(process.env.FOUND_FOOTAGE_OPEN),"));

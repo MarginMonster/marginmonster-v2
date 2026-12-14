@@ -7,7 +7,7 @@
  * (footage-cast.ts → castable). Read only. */
 
 import { LIVE_AVATARS, avatarImg, stockCharactersFor } from "./avatars";
-import { stockSpin, type Spin } from "./presenter-kits";
+import { customSpin, stockSpin, type Spin } from "./presenter-kits";
 import { lookWithMotion } from "./character-motion";
 import { customCastFor } from "./custom-avatars.server";
 import { CAST_LOOK_MAX, castable, cleanFootageCast, surprisePick, type FootageCast } from "./footage-cast";
@@ -17,6 +17,13 @@ export type FootageCastFace = { id: string; name: string; img: string; vibe: str
 
 type Found = FootageCastFace & { look: string; moves?: string; kind?: string | null; legend?: boolean };
 
+/** A shop's OWN character turns too (the owner, 2026-12-14: "Custom characters are not logging the 3D look"): the
+ *  turnaround its row recorded, when one is ready — the same rule as the Movie Maker's hall (web.film.tsx → ownFigure). */
+function ownSpin(c: { status: string; rowId: string; spins: Array<{ look: number; state: string; frames: number; frameW: number; frameH: number; dir: number; updatedAt: Date }> }): Spin | null {
+  if (process.env.OWN_FIGURES === "off" || c.status !== "ready") return null;
+  const t = c.spins.find((x) => x.look === 0);
+  return t && t.state === "ready" ? customSpin(c.rowId, { n: t.frames, w: t.frameW, h: t.frameH, dir: t.dir }, 0, t.updatedAt.getTime()) : null;
+}
 async function rosterOf(shopId: string, admin: boolean): Promise<Found[]> {
   const out: Found[] = [];
   const stock = stockCharactersFor(admin).filter((a) => a.kind === "monster" || a.legend).filter(castable);
@@ -25,7 +32,7 @@ async function rosterOf(shopId: string, admin: boolean): Promise<Found[]> {
   try {
     for (const c of await customCastFor(shopId)) {
       if (c.status !== "ready" || !c.img || !castable(c)) continue;
-      out.push({ id: c.id, name: c.name, img: c.img, vibe: c.vibe || "", group: "yours", look: lookWithMotion(c.desc, null, CAST_LOOK_MAX), kind: c.kind, ...(c.motion ? { moves: c.motion } : {}) });
+      out.push({ id: c.id, name: c.name, img: c.img, vibe: c.vibe || "", group: "yours", spin: ownSpin(c), look: lookWithMotion(c.desc, null, CAST_LOOK_MAX), kind: c.kind, ...(c.motion ? { moves: c.motion } : {}) });
     }
   } catch (e) { console.error(`[footage-cast] the shop's own cast could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); }
   return out;
@@ -33,7 +40,7 @@ async function rosterOf(shopId: string, admin: boolean): Promise<Found[]> {
 
 /** The sheet the page shows: figures and legends, actors, the shop's own — in that order. */
 export async function footageCastRoster(shopId: string, admin: boolean): Promise<FootageCastFace[]> {
-  return (await rosterOf(shopId, admin)).map(({ id, name, img, vibe, group }) => ({ id, name, img, vibe, group, spin: group === "yours" ? null : stockSpin(id) }));
+  return (await rosterOf(shopId, admin)).map(({ id, name, img, vibe, group, spin }) => ({ id, name, img, vibe, group, spin: group === "yours" ? spin || null : stockSpin(id) }));
 }
 
 /** THE ID THE PAGE SENT, read back against this shop's own roster — the cast the job carries, or null (nobody picked,
