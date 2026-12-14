@@ -13,6 +13,28 @@ import path from "node:path";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { checkpointJob, download, ffprobeDuration, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { MOTION_MAX_SCENES, STORY_MOTION_MODEL, driftEnforced, driftPrompt, motionName, motionOn, motionPrompt, motionReusable, motionSeconds, parseDrift, servable } from "./story-motion";
+import { REF_ENGINES, type StoryEngine } from "./film-engine-costs";
+import { refSceneTake } from "./ref-engines";
+
+/** WHO IS IN A SCENE'S PICTURE, for an engine that holds a cast from portraits: each one's name and portrait (a full
+ *  address the engine can fetch), in the order the scene's words are told about them. */
+export type ScenePeople = ReadonlyArray<{ name: string; img: string }>;
+/** A story moved on a reference engine (film-engine-costs.ts → StoryEngine): the engine, the story's shape, and who is in
+ *  each picture — by the picture's own file, as `seeds` names it. */
+export type RefMotion = { engine: StoryEngine; aspect: string; people: ReadonlyMap<string, ScenePeople> };
+
+/** One take asked of a reference engine: its request id. What the provider answers when it will not is thrown AS IT
+ *  CAME — nothing is asked again in other words, and no other engine is tried in its place (a refusal is the answer). */
+async function refSubmit(endpoint: string, input: Record<string, unknown>, name: string): Promise<string> {
+  if (!falEnabled()) throw new Error("FAL_KEY not set");
+  const res = await fetch(`https://queue.fal.run/${endpoint}`, { method: "POST", headers: { Authorization: `Key ${process.env.FAL_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(input) });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${name} answered ${res.status}: ${text.slice(0, 500)}`);
+  let id = "";
+  try { id = String((JSON.parse(text) as { request_id?: string }).request_id || ""); } catch { /* below */ }
+  if (!id) throw new Error(`${name} gave no request id: ${text.slice(0, 200)}`);
+  return id;
+}
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 /** How many clips are asked for at once. */
@@ -73,6 +95,9 @@ export async function animateScenes(o: {
   /** scenes that stay STILL (their picture's slow push-in): a creature's face seen close — the engine softened the
    *  lake woman's too-wide smile into an ordinary face as her close-up moved (2026-11-25); the still is the scare */
   still?: ReadonlyArray<boolean>;
+  /** MOVED ON A REFERENCE ENGINE (operators only today): each scene from its still, the portraits of who is in it and
+   *  its own action. Absent: as ever — the picture alone, on STORY_MOTION_MODEL. */
+  ref?: RefMotion;
 }): Promise<MotionResult> {
   const N = o.seeds.length;
   const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [] };
@@ -87,25 +112,35 @@ export async function animateScenes(o: {
   const making = new Map<string, Promise<string>>();
   const clipFor = (i: number): Promise<string> => {
     const seed = o.seeds[i];
-    const name = motionName(seed);
+    // (a clip made on a reference engine is kept under that engine's name: the same picture moved on two engines is two clips)
+    const name = o.ref ? motionName(seed).replace(/\.mv\.mp4$/, `-${o.ref.engine.key}.mv.mp4`) : motionName(seed);
     const file = path.join(RENDERS(), name);
+    const model = o.ref ? REF_ENGINES[o.ref.engine.key].endpoint : STORY_MOTION_MODEL;
     const had = making.get(name);
     if (had) return had;
     const p = (async (): Promise<string> => {
       const need = o.told[i];
       if (fs.existsSync(file) && motionReusable(seconds(file), need)) { out.reused++; return file; }
-      const ask = motionSeconds(need);
+      let ask = motionSeconds(need);
       let id = ids[name];
       if (!id) {
         // the engine fetches the picture from this app's own address — a name that address will not serve
         // is a clip that cannot be made, and is said so here rather than by the provider a minute later
         if (!servable(path.basename(seed)) || !fs.existsSync(seed)) throw new Error(`the picture cannot be fetched (${path.basename(seed)})`);
-        id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: motionPrompt(o.visuals[i] || "", o.cams?.[i]), durationSec: ask });
+        if (o.ref) {
+          // START = the scene's still, REFERENCES = each portrait, WORDS = the scene's action only (ref-engines.ts)
+          const made = refSceneTake({ engine: o.ref.engine.key, resolution: o.ref.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref.people.get(seed) || [], action: o.visuals[i] || "", told: need, aspect: o.ref.aspect });
+          if (!made.ok) throw new Error(made.error);
+          ask = made.take.seconds;
+          id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);
+        } else {
+          id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: motionPrompt(o.visuals[i] || "", o.cams?.[i]), durationSec: ask });
+        }
         ids[name] = id;
         await saveIds();
       }
       let url: string;
-      try { url = await falVideoPoll(STORY_MOTION_MODEL, id, CLIP_WAIT_MS); }
+      try { url = await falVideoPoll(model, id, CLIP_WAIT_MS); }
       catch (e) {
         // a clip that failed in the queue is not waited for again by a job that starts over
         if (!/still running/.test(e instanceof Error ? e.message : "")) { delete ids[name]; await saveIds().catch(() => undefined); }
@@ -133,7 +168,8 @@ export async function animateScenes(o: {
       const look = await lookAtClip(o.base, seed, file, o.visuals[i]).catch(() => null);
       if (look) {
         out.looks.push({ scene: i + 1, ...look });
-        if (look.drifted && driftEnforced(process.env)) {
+        // (a reference engine is ASKED to act the scene: its last frame is meant to differ from its first — written down, never dropped for it)
+        if (look.drifted && !o.ref && driftEnforced(process.env)) {
           try { fs.rmSync(file, { force: true }); } catch { /* gone */ }
           throw new Error(`the clip drifted from its picture: ${look.what}`);
         }
@@ -151,7 +187,7 @@ export async function animateScenes(o: {
         const i = next++;
         if (o.still?.[i]) { console.log(`[story-motion] scene ${i + 1} stays still: a creature's face, seen close`); continue; }
         try { out.clips[i] = await clipFor(i); }
-        catch (e) { out.faults.push({ scene: i + 1, error: (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 180) }); }
+        catch (e) { out.faults.push({ scene: i + 1, error: (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, o.ref ? 600 : 180) }); }
       }
     };
     await Promise.all(Array.from({ length: Math.min(AT_ONCE, N) }, () => worker()));

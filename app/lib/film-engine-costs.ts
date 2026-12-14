@@ -107,10 +107,13 @@ export const engineRate = (key: PriceEngineKey): number => tokensPerSecondFor(FI
 /** The engine each telling is made on when nobody picks one. */
 export const DEFAULT_PRICE_ENGINE: Readonly<Record<EngineTelling, PriceEngineKey>> = { acted: "kling4", narrated: "storymotion", still: "stills" };
 
-/** Is this engine offered to this account? One whose cost is not verified: operators only. */
+/** TAKEN OFF (the owner, 2026-12-14: "remove veo."): offered to nobody, an operator included. Its line of the table and
+ *  its path stay — a film already queued on it is still made and still priced. */
+export const RETIRED_ENGINES: readonly PriceEngineKey[] = ["veo"];
+/** Is this engine offered to this account? One whose cost is not verified: operators only. One taken off: nobody. */
 export const engineOfferedTo = (key: unknown, admin: boolean): boolean => {
   const k = priceEngineOf(key);
-  return !!k && (FILM_ENGINE_COSTS[k].verified || admin);
+  return !!k && !RETIRED_ENGINES.includes(k) && (FILM_ENGINE_COSTS[k].verified || admin);
 };
 
 /** THE ENGINE A FILM'S JOB IS PRICED ON — from the fields the job carries (web.film.tsx's action builds them from picks it
@@ -118,8 +121,8 @@ export const engineOfferedTo = (key: unknown, admin: boolean): boolean => {
  *   a told story — its pictures' engine (moving, or still); an acted film — the engine
  *   on trial (`filmTrialEngine`), else the one picked in the Engine step (`filmEngine`), else Veo when the camera is
  *   Veo, else Kling 4. */
-export function priceEngineOfJob(o: { narrated: boolean; still?: boolean; filmEngine?: unknown; dialogueEngine?: unknown; filmTrialEngine?: unknown }): PriceEngineKey {
-  if (o.narrated) return o.still ? "stills" : "storymotion";
+export function priceEngineOfJob(o: { narrated: boolean; still?: boolean; filmEngine?: unknown; dialogueEngine?: unknown; filmTrialEngine?: unknown; /** a told story moved on a reference engine (storyEngineOf) */ filmStoryEngine?: unknown }): PriceEngineKey | StoryEngineId {
+  if (o.narrated) return o.still ? "stills" : storyEngineOf(o.filmStoryEngine)?.id || "storymotion";
   const acted = (raw: unknown): PriceEngineKey | "" => { const k = priceEngineOf(raw); return k && FILM_ENGINE_COSTS[k].telling === "acted" ? k : ""; };
   // (an engine on trial is what today's path films on whatever else is said: film-dialogue.server.ts → trialKey)
   return acted(o.filmTrialEngine) || acted(o.filmEngine) || (o.dialogueEngine === "veo" ? "veo" : DEFAULT_PRICE_ENGINE.acted);
@@ -128,7 +131,7 @@ export function priceEngineOfJob(o: { narrated: boolean; still?: boolean; filmEn
 /** THE ENGINE A FINISHED FILM WAS REALLY MADE ON, read off its piece's record ("" — it does not say):
  *   a lean film says so (`lean.engine`); today's engine writes `engine`: "kling3", "veo" or "trial:<key>";
  *   a told story is "storymotion" when at least one of its scenes moved, else "stills". */
-export function ranEngineOf(meta: unknown): PriceEngineKey | "" {
+export function ranEngineOf(meta: unknown): PriceEngineKey | StoryEngineId | "" {
   const m = (meta && typeof meta === "object" ? meta : {}) as Record<string, unknown>;
   const leanRec = (m.lean && typeof m.lean === "object" ? m.lean : null) as Record<string, unknown> | null;
   if (leanRec) return priceEngineOf(leanRec.engine);
@@ -138,7 +141,8 @@ export function ranEngineOf(meta: unknown): PriceEngineKey | "" {
   }
   if (m.kind === "narrated" || m.kind === "story") {
     const motion = (m.motion && typeof m.motion === "object" ? m.motion : null) as Record<string, unknown> | null;
-    return motion && Number(motion.scenes) > 0 ? "storymotion" : "stills";
+    // (…moved on a reference engine: its record names it — "story:seedance25@720p")
+    return motion && Number(motion.scenes) > 0 ? storyEngineOf(motion.engine)?.id || "storymotion" : "stills";
   }
   return "";
 }
@@ -147,11 +151,11 @@ export function ranEngineOf(meta: unknown): PriceEngineKey | "" {
  *  ran, against what was charged — only ever DOWN. Made on a dearer engine (a lean film that fell back to today's engine):
  *  nothing more is charged, the quote stands. `tokens` is the caller's rounding (film-length.ts → tokensFor's). */
 export function engineRefundOwed(o: { charged: number; seconds: number; quoted: unknown; ran: unknown }, tokens: (rate: number, seconds: number) => number): number {
-  const quoted = priceEngineOf(o.quoted), ran = priceEngineOf(o.ran);
+  const quoted = anyEngineOf(o.quoted), ran = anyEngineOf(o.ran);
   const charged = Math.max(0, Math.floor(Number(o.charged) || 0));
   if (!quoted || !ran || quoted === ran || !(charged > 0) || !(Number(o.seconds) > 0)) return 0;
-  if (engineRate(ran) >= engineRate(quoted)) return 0;
-  return Math.max(0, charged - Math.min(charged, tokens(engineRate(ran), Number(o.seconds))));
+  if (anyEngineRate(ran) >= anyEngineRate(quoted)) return 0;
+  return Math.max(0, charged - Math.min(charged, tokens(anyEngineRate(ran), Number(o.seconds))));
 }
 
 /* ---- THE REFERENCE ENGINES (2026-12-14) ---------------------------------------------------------------------------------
@@ -160,6 +164,10 @@ export function engineRefundOwed(o: { charged: number; seconds: number; quoted: 
  * story telling it seems". These are the engines that can HOLD A CAST FROM REFERENCE PICTURES, with sound: what each can do
  * (its flags), what a second costs by resolution, and where that was read. Every maker reads THIS list and offers only the
  * engines that can do its job (refEnginesFor); the price is the same 30% function as every film's (refEngineRate).
+ *
+ * WHICH ARE OFFERED — the owner, 2026-12-14: "no wan only seedance high qualities + veo", and then: "remove veo." So: Kling 4
+ * (the engine films are made on today) and Seedance 2.5 at 720p and 1080p. Every other row — Veo, Wan, the cheaper Seedance
+ * tiers, Kling 4 Flash, the 480p sizes — is RECORDED and not offered: the bench may still run one for comparison.
  *
  * Read off fal's own model pages on 2026-12-14 (REF_READ). `offered: false` rows were read too and are kept for the
  * record: they are not offered to any maker. `realFace` — may a reference picture show a real person's face (a custom
@@ -180,8 +188,12 @@ export type RefEngine = {
   offered: boolean;
   /** $ a second of output WITH sound and no video input, by resolution */
   prices: Partial<Record<RefResolution, number>>;
+  /** $ a second WITHOUT sound, where the engine charges less for it (a told story's scene: only the storyteller speaks) */
+  silent?: Partial<Record<RefResolution, number>>;
   /** the resolution a maker asks for when it names none */
   resolution: RefResolution;
+  /** the resolutions offered to makers (its own, when it names none): the rest are priced and recorded only */
+  sold?: readonly RefResolution[];
   source: string;
   /** every price above was read off the provider's page (or is plain arithmetic on a figure that was) */
   verified: boolean;
@@ -201,6 +213,8 @@ export type RefEngine = {
     aspects: readonly string[];
     realFace: "unknown" | "yes" | "no";
   };
+  /** where its realFace answer came from, when it is not "unknown" */
+  realFaceSource?: string;
   /** the price line of the table this engine already has (an acted film's), when it has one */
   priceKey?: PriceEngineKey;
   note?: string;
@@ -215,50 +229,51 @@ export const REF_ENGINES: Readonly<Record<RefEngineKey, RefEngine>> = {
     key: "kling4", name: "Kling 4", endpoint: "kling/v4/reference-to-video", offered: true, priceKey: "kling4",
     prices: { "720p": 0.157, "1080p": 0.235, "4k": 0.549 }, resolution: "1080p", verified: true,
     source: "fal.ai/models/kling/v4/reference-to-video",
-    caps: { refImages: 10, startFrame: true, boundVoices: 3, audio: true, minSeconds: 3, maxSeconds: 30, multiShot: true, aspects: ASPECTS_6, realFace: "unknown" },
+    caps: { refImages: 10, startFrame: true, boundVoices: 3, audio: true, minSeconds: 3, maxSeconds: 30, multiShot: true, aspects: ASPECTS_6, realFace: "yes" },
+    realFaceSource: "bench take 2026-12-14, one take",
     note: "7 elements (3 with a voice) beside the 10 pictures; the only one with bound voices and per-shot prompts",
   },
   kling4flash: {
-    key: "kling4flash", name: "Kling 4 Flash", endpoint: "kling/v4/flash/reference-to-video", offered: true, priceKey: "kling4flash",
+    key: "kling4flash", name: "Kling 4 Flash", endpoint: "kling/v4/flash/reference-to-video", offered: false, priceKey: "kling4flash",
     prices: { "720p": 0.094 }, resolution: "720p", verified: true,
     source: "fal.ai/models/kling/v4/flash/reference-to-video",
     caps: { refImages: 10, startFrame: true, boundVoices: 0, audio: true, minSeconds: 3, maxSeconds: 20, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
   },
   seedance25flash: {
-    key: "seedance25flash", name: "Seedance 2.5 Flash", endpoint: "bytedance/seedance-2.5/flash/reference-to-video", offered: true,
+    key: "seedance25flash", name: "Seedance 2.5 Flash", endpoint: "bytedance/seedance-2.5/flash/reference-to-video", offered: false,
     prices: { "480p": 0.1345, "720p": 0.3024 }, resolution: "720p", verified: true,
     source: "fal.ai/models/bytedance/seedance-2.5/flash/reference-to-video",
     caps: { refImages: 10, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 30, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
     note: "third-party guides: the Seedance 2.x series refuses reference pictures with a real human face — not on fal's page",
   },
   seedance20mini: {
-    key: "seedance20mini", name: "Seedance 2.0 Mini", endpoint: "bytedance/seedance-2.0/mini/reference-to-video", offered: true,
+    key: "seedance20mini", name: "Seedance 2.0 Mini", endpoint: "bytedance/seedance-2.0/mini/reference-to-video", offered: false,
     prices: { "480p": tokenPricedSecond(854, 480, 0.007), "720p": tokenPricedSecond(1280, 720, 0.007) }, resolution: "720p", verified: true,
     source: "fal.ai/models/bytedance/seedance-2.0/mini/reference-to-video ($0.007 per 1,000 video tokens; the per-second figure is arithmetic on it)",
     caps: { refImages: 9, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 15, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
     note: "Seedance's cheap tier; the same real-face reports as 2.5",
   },
   wan30: {
-    key: "wan30", name: "Wan 3.0", endpoint: "alibaba/wan-3.0/reference-to-video", offered: true,
+    key: "wan30", name: "Wan 3.0", endpoint: "alibaba/wan-3.0/reference-to-video", offered: false,
     prices: { "480p": 0.05, "720p": 0.1, "1080p": 0.2 }, resolution: "1080p", verified: true,
     source: "fal.ai/models/alibaba/wan-3.0/reference-to-video",
     caps: { refImages: 10, startFrame: false, boundVoices: 0, audio: true, minSeconds: 2, maxSeconds: 30, multiShot: false, aspects: ASPECTS_5, realFace: "unknown" },
   },
   veo31ref: {
-    key: "veo31ref", name: "Veo 3.1", endpoint: "fal-ai/veo3.1/reference-to-video", offered: true,
-    prices: { "720p": 0.4, "1080p": 0.4, "4k": 0.6 }, resolution: "1080p", verified: true,
-    source: "fal.ai/models/fal-ai/veo3.1/reference-to-video (with audio)",
+    key: "veo31ref", name: "Veo 3.1", endpoint: "fal-ai/veo3.1/reference-to-video", offered: false,
+    prices: { "720p": 0.4, "1080p": 0.4, "4k": 0.6 }, silent: { "720p": 0.2, "1080p": 0.2, "4k": 0.4 }, resolution: "1080p", verified: true,
+    source: "fal.ai/models/fal-ai/veo3.1/reference-to-video (with audio; half without)",
     // (the page gives no count for its reference pictures and no length but "8s": three and eight are what it shows)
     caps: { refImages: 3, startFrame: false, boundVoices: 0, audio: true, minSeconds: 8, maxSeconds: 8, multiShot: false, aspects: ["16:9", "9:16"], realFace: "unknown" },
     note: "eight seconds, two shapes — a premium beat, not a scene",
   },
-  // ---- read, recorded, NOT offered ----
   seedance25: {
-    key: "seedance25", name: "Seedance 2.5", endpoint: "bytedance/seedance-2.5/reference-to-video", offered: false,
-    prices: { "480p": 0.2205, "720p": 0.473, "1080p": 1.164, "4k": 1.84 }, resolution: "720p", verified: true,
+    key: "seedance25", name: "Seedance 2.5", endpoint: "bytedance/seedance-2.5/reference-to-video", offered: true,
+    prices: { "480p": 0.2205, "720p": 0.473, "1080p": 1.164, "4k": 1.84 }, resolution: "720p", sold: ["720p", "1080p"], verified: true,
     source: "fal.ai/models/bytedance/seedance-2.5/reference-to-video",
-    caps: { refImages: 30, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 30, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
-    note: "five times Kling 4 at 1080p",
+    caps: { refImages: 30, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 30, multiShot: false, aspects: ASPECTS_6, realFace: "yes" },
+    realFaceSource: "bench take 2026-12-14, one take (720p)",
+    note: "the owner's pick with Veo (2026-12-14); five times Kling 4 at 1080p. Third-party guides: the Seedance 2.x series refuses reference pictures with a real human face — the bench's one take of the owner's own avatar was made",
   },
   seedance20fast: {
     key: "seedance20fast", name: "Seedance 2.0 Fast", endpoint: "bytedance/seedance-2.0/fast/reference-to-video", offered: false,
@@ -307,8 +322,13 @@ export const refResolution = (key: RefEngineKey, asked?: unknown): RefResolution
   const e = REF_ENGINES[key];
   return typeof asked === "string" && Object.prototype.hasOwnProperty.call(e.prices, asked) ? (asked as RefResolution) : e.resolution;
 };
-/** What a second of the engine's own output costs ($) at a resolution. */
-export const refListPrice = (key: RefEngineKey, resolution?: unknown): number => REF_ENGINES[key].prices[refResolution(key, resolution)] || 0;
+/** What a second of the engine's own output costs ($) at a resolution — with sound, or without where that is cheaper. */
+export const refListPrice = (key: RefEngineKey, resolution?: unknown, audio = true): number => {
+  const e = REF_ENGINES[key], r = refResolution(key, resolution);
+  return (!audio && e.silent?.[r]) || e.prices[r] || 0;
+};
+/** The resolutions an engine is offered at. */
+export const refSold = (key: RefEngineKey): readonly RefResolution[] => REF_ENGINES[key].sold || [REF_ENGINES[key].resolution];
 
 /** WHAT A MAKER USES AN ENGINE FOR — and so what a FILM second on it costs beside the engine's own second:
  *   "acted"    a scene in one call (the lean path, a one-take maker): the engine's second, and about a cent;
@@ -316,17 +336,32 @@ export const refListPrice = (key: RefEngineKey, resolution?: unknown): number =>
  *              as today's motion), its 2K picture and looks, and the voice, the listen, the portraits and the music bed. */
 export type RefUse = "acted" | "narrated";
 const WHOLE_SECONDS = STORY_MOTION_FILM / STORY_MOTION_LIST;
+/** An engine that makes ONE length (Veo: eight seconds) is paid that length for a scene told in less: priced as if every
+ *  scene of the story were this short (a told scene is about 9.5 s; the quickest tellings are near seven). */
+export const FIXED_LENGTH_SCENE = 7;
+/** A clip shorter than its scene is slowed by at most this (story-motion.ts → MOTION_STRETCH_MAX, held equal by a test). */
+export const STORY_STRETCH = 1.25;
 export function refEngineCost(key: RefEngineKey, use: RefUse, resolution?: unknown): number {
+  if (use === "narrated") {
+    // (a told story's scene is asked for WITHOUT sound: only the storyteller speaks)
+    const list = refListPrice(key, resolution, false);
+    if (!(list > 0)) return 0;
+    const c = REF_ENGINES[key].caps;
+    const share = c.minSeconds === c.maxSeconds ? Math.max(WHOLE_SECONDS, c.maxSeconds / FIXED_LENGTH_SCENE) : WHOLE_SECONDS;
+    return r4(list * share + STORY_PICTURES + STORY_REST);
+  }
   const list = refListPrice(key, resolution);
-  if (!(list > 0)) return 0;
-  return use === "narrated" ? r4(list * WHOLE_SECONDS + STORY_PICTURES + STORY_REST) : r4(list + LEAN_EXTRA);
+  return list > 0 ? r4(list + LEAN_EXTRA) : 0;
 }
 /** What a film second on it is SOLD for, in tokens: the same 30% function as every film's price. */
 export const refEngineRate = (key: RefEngineKey, use: RefUse, resolution?: unknown): number => tokensPerSecondFor(refEngineCost(key, use, resolution));
-/** Is this engine offered to this account? Not offered, or its cost not verified: operators only. */
-export const refEngineOfferedTo = (key: unknown, admin: boolean): boolean => {
+/** Is this engine offered to this account — at this resolution, when one is named? Not offered, its cost not verified, or
+ *  a size it is not sold at: operators only. */
+export const refEngineOfferedTo = (key: unknown, admin: boolean, resolution?: unknown): boolean => {
   const k = refEngineOf(key);
-  return !!k && (admin || (REF_ENGINES[k].offered && REF_ENGINES[k].verified));
+  if (!k) return false;
+  if (admin) return true;
+  return REF_ENGINES[k].offered && REF_ENGINES[k].verified && (resolution === undefined || refSold(k).includes(refResolution(k, resolution)));
 };
 
 /** WHAT A MAKER NEEDS of an engine — every field optional; what is not named is not asked. */
@@ -365,12 +400,67 @@ export const refEnginesFor = (need: RefNeed, admin: boolean): RefEngineKey[] =>
   REF_ENGINE_KEYS.filter((k) => REF_ENGINES[k].offered && refEngineOfferedTo(k, admin) && !refEngineLacks(k, need));
 /** What each maker asks (the three that exist today). A one-take maker's and the lean path's are the other builder's to read. */
 export const MAKER_NEEDS: Readonly<Record<"narrated" | "actedScene" | "oneTake" | "houseCamera", RefNeed>> = {
-  // a told story's scene: its still and the cast's portraits as references, no speech on screen, 2–12 s a scene
-  narrated: { refs: 2, seconds: 12 },
+  // a told story's scene: its still and the cast's portraits as references, no speech on screen. (No length is asked here:
+  // a clip shorter than its scene is slowed a little to fit — storyEngineFits says which stories an engine can tell.)
+  narrated: { refs: 2 },
   // an acted scene in one call: the place picture first, the cast, their speech
   // (a pinned first frame is Kling's alone: on the others the place picture is one more reference — named, not required)
   actedScene: { refs: 3, audio: true, seconds: 15 },
   // a found-footage take: 8–12 s, one take, sound
   oneTake: { refs: 2, audio: true, seconds: 12, minSeconds: 8 },
   houseCamera: { refs: 2, audio: true, seconds: 30 },
+};
+
+/* ---- A TOLD STORY MOVED ON A REFERENCE ENGINE (2026-12-14) -----------------------------------------------------------
+ * Today a told story's pictures move one at a time from the still alone (story-motion.ts: Seedance 1 Pro Fast), and what
+ * fails is the MOTION: a face that drifts as it moves, an action the engine invents. A reference engine is handed the
+ * scene's still to begin on, each cast member's portrait to hold, and the scene's own action. Which engine a story is
+ * moved on is written on its job as ONE word — "story:<engine>@<resolution>" — and that word is what it is quoted by,
+ * charged by, made on and recorded as. Operators only until the owner has watched one: no member's story carries it. */
+export type StoryEngineId = `story:${string}`;
+export type StoryEngine = { id: StoryEngineId; key: RefEngineKey; resolution: RefResolution };
+/** The engines a told story can be moved on, Seedance first. */
+export const STORY_ENGINE_ORDER: readonly RefEngineKey[] = ["seedance25", "kling4"];
+/** A story engine as an operator names it on the switch — "seedance25", "seedance25@1080p", or the whole word — or null:
+ *  only an OFFERED engine that can do a told scene, at a resolution it is sold at. */
+export function storyEnginePick(raw: unknown): StoryEngine | null {
+  if (typeof raw !== "string") return null;
+  const [name, res = ""] = raw.trim().replace(/^story:/, "").split("@");
+  const key = refEngineOf(name);
+  if (!key || !REF_ENGINES[key].offered || !REF_ENGINES[key].verified || refEngineLacks(key, MAKER_NEEDS.narrated)) return null;
+  const resolution = res ? refResolution(key, res) : REF_ENGINES[key].resolution;
+  if ((res && resolution !== res) || !refSold(key).includes(resolution)) return null;
+  return { id: `story:${key}@${resolution}`, key, resolution };
+}
+/** …and as it is WRITTEN on a job and a record: the whole word, "story:<engine>@<resolution>", and nothing else — an acted
+ *  engine's own name ("kling4") on a job is never read as a story engine. */
+export const storyEngineOf = (raw: unknown): StoryEngine | null => {
+  const e = typeof raw === "string" && raw.startsWith("story:") ? storyEnginePick(raw) : null;
+  return e && e.id === raw ? e : null;
+};
+/** Every story engine there is, for the operator's switch. */
+export const STORY_ENGINES: readonly StoryEngine[] = STORY_ENGINE_ORDER.flatMap((k) => refSold(k).map((r) => storyEnginePick(`${k}@${r}`))).filter((e): e is StoryEngine => !!e);
+/** CAN THIS ENGINE TELL A STORY WHOSE SCENES RUN `per` SECONDS? Its longest clip, slowed as far as a clip may be, must
+ *  cover a scene (an engine that makes eight seconds tells a story of up to ten a scene). A scene is never split in two clips: the second would begin from nothing the first ended on. */
+export const storyEngineFits = (key: RefEngineKey, per: number): boolean => !(Number(per) > 0) || Number(per) <= REF_ENGINES[key].caps.maxSeconds * STORY_STRETCH + 1e-9;
+/** THE SWITCH: the engine THIS story is moved on, or null — as it is today. Operators only: the one picked for the film,
+ *  else the server's own (STORY_MOTION_ENGINE); and only an engine that can tell a story at this pace. */
+export function storyEngineFor(o: { picked?: unknown; admin: boolean; env?: Record<string, string | undefined>; per?: number }): StoryEngine | null {
+  if (!o.admin) return null;
+  const pick = typeof o.picked === "string" ? o.picked.trim() : "";
+  // (a film that says "today" is moved as today whatever the server's own switch says)
+  if (pick === "today") return null;
+  const e = storyEnginePick(pick) || storyEnginePick(o.env?.STORY_MOTION_ENGINE);
+  return e && storyEngineFits(e.key, Number(o.per) || 0) ? e : null;
+}
+/** What a film second of a story moved on it is sold for, in tokens. */
+export const storyEngineRate = (e: Pick<StoryEngine, "key" | "resolution">): number => refEngineRate(e.key, "narrated", e.resolution);
+/** Any engine a film is priced by — a line of the first table, or a story engine — as its one word ("" — neither). */
+export const anyEngineOf = (raw: unknown): PriceEngineKey | StoryEngineId | "" => priceEngineOf(raw) || storyEngineOf(raw)?.id || "";
+/** …and what a film second on it is sold for (0 — not an engine). */
+export const anyEngineRate = (raw: unknown): number => {
+  const k = priceEngineOf(raw);
+  if (k) return engineRate(k);
+  const s = storyEngineOf(raw);
+  return s ? storyEngineRate(s) : 0;
 };

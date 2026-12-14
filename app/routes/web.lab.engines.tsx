@@ -40,7 +40,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     try { const a = JSON.parse(r.files); if (Array.isArray(a)) files = a.filter((x): x is string => typeof x === "string" && /^[\w.~-]+$/.test(x)); } catch { /* no pictures */ }
     return { id: `own:${r.id}`, name: r.name, kind: r.kind, pictures: files.map((f) => `/renders/${f}`) };
   }).filter((p) => p.pictures.length > 0);
-  const engines = REF_BODY_KNOWN.map((k) => {
+  // (the offered engines first; the recorded ones after them, for comparison)
+  const engines = [...REF_BODY_KNOWN].sort((a, b) => Number(REF_ENGINES[b].offered) - Number(REF_ENGINES[a].offered)).map((k) => {
     const e = REF_ENGINES[k];
     return { key: k, name: e.name, endpoint: e.endpoint, offered: e.offered, verified: e.verified, prices: e.prices, resolution: e.resolution, caps: e.caps, note: e.note || "", source: e.source, acted: refEngineRate(k, "acted"), narrated: refEngineRate(k, "narrated"), word: refWord(k, 1) };
   });

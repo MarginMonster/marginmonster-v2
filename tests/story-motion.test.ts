@@ -211,7 +211,7 @@ test("a clip never costs a story", () => {
   assert.ok(srv.includes("try { out.clips[i] = await clipFor(i); }\n        catch (e) { out.faults.push({ scene: i + 1, error: "));
   // asked for ONCE: a kept clip is used, a job that starts again picks its request up by id
   assert.ok(srv.includes("if (fs.existsSync(file) && motionReusable(seconds(file), need)) { out.reused++; return file; }"));
-  assert.ok(srv.includes("let id = ids[name];\n      if (!id) {\n") && srv.includes("        id = await falVideoSubmit(STORY_MOTION_MODEL, "));
+  assert.ok(srv.includes("let id = ids[name];\n      if (!id) {\n") && srv.includes("          id = await falVideoSubmit(STORY_MOTION_MODEL, "));
   assert.ok(srv.includes("ids[name] = id;\n        await saveIds();"), "the id is saved before the wait");
   assert.ok(srv.includes("out.made++;\n      out.seconds += ask; // counted when the clip is MADE"), "a request the provider refuses is not counted as paid for");
   assert.ok(srv.includes("if (!/still running/.test(e instanceof Error ? e.message : \"\")) { delete ids[name];"), "a clip still being made keeps its id for the next try");
@@ -236,7 +236,7 @@ test("a clip never costs a story", () => {
   assert.ok(nar.includes("const run = await runFfmpeg(build(withCaps, kb, mus, false, false));"), "every older rung is cut without clips");
   assert.ok(nar.includes("if (!c || !fs.existsSync(c)) return null;"), "a clip that is not on the disk is not a clip");
   // the piece says what moved, what was paid for, and why any scene did not
-  assert.ok(nar.includes("...(motion ? { motion: { engine: STORY_MOTION_ENGINE, scenes: motion.clips.filter(Boolean).length, of: stills.length, made: motion.made, reused: motion.reused, seconds: motion.seconds, ...(motion.faults.length ? { faults: motion.faults.slice(0, 8) } : {}), ...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {}) } } : {}),"));
+  assert.ok(nar.includes("...(motion ? { motion: { engine: motionEngineName, scenes: motion.clips.filter(Boolean).length, of: stills.length, made: motion.made, reused: motion.reused, seconds: motion.seconds, ...(motion.faults.length ? { faults: motion.faults.slice(0, 8) } : {}), ...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {}) } } : {}),"));
   // a job that starts again is handed the clips it was waiting for
   const jq = read("app", "lib", "job-queue.server.ts");
   assert.ok(jq.includes("ckMotion: payload.ckMotion as string | undefined,"));
@@ -281,6 +281,6 @@ test("each new clip's last frame is looked at beside its picture — written dow
   assert.equal(sm.driftEnforced({ MOTION_DRIFT: " Enforce " }), true);
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes("const r = await runFfmpeg([\"-y\", \"-sseof\", \"-0.25\", \"-i\", clip, \"-frames:v\", \"1\", \"-q:v\", \"3\", end]);"), "the clip's last frame, on our own disk");
-  assert.ok(srv.includes("if (look.drifted && driftEnforced(process.env)) {"));
+  assert.ok(srv.includes("if (look.drifted && !o.ref && driftEnforced(process.env)) {"));
   assert.ok(read("app", "lib", "narrated-story.server.ts").includes("...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {})"), "what it said is kept on the piece");
 });

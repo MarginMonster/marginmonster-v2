@@ -77,7 +77,7 @@ test("the page: the loader says whom it is offered to; the Engine step lists eve
   // the action: read only for an account it is offered to, an acted film only; spread AFTER today's engine fields
   assert.ok(ui.includes("const engineJob = !narrated && engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)) && filmEngineOf(form.get(\"filmEngine\"))"));
   // (2026-12-14: the three are ONE object now — built once, priced from, and put on the job as it is; the pick still last)
-  assert.ok(ui.includes("const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}) };"));
+  assert.ok(ui.includes("const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };"));
   assert.ok(ui.includes("        ...jobEngine, filmAspect,"));
   // (the page still never offers the trial engine's own field: a pick goes through filmEngine)
   assert.ok(!/name="filmTrialEngine"/.test(ui));

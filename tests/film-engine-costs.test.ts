@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, PRICE_ENGINE_KEYS, VEO_LIST_HIGHER, VEO_LIST_REMEMBERED, engineOfferedTo, engineRate, engineRefundOwed,
+  RETIRED_ENGINES, DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, PRICE_ENGINE_KEYS, VEO_LIST_HIGHER, VEO_LIST_REMEMBERED, engineOfferedTo, engineRate, engineRefundOwed,
   priceEngineOf, priceEngineOfJob, ranEngineOf, tokensPerSecondFor, type PriceEngineKey,
 } from "../app/lib/film-engine-costs.ts";
 import { FILM_TOKENS_PER_SECOND, filmQuote, rateFor, secondsFor, tokensAt, tokensFor } from "../app/lib/film-length.ts";
@@ -123,7 +123,7 @@ test("THE QUOTE IS THE CHARGE: the page and the action ask the same function wit
   const ui = read("app", "routes", "web.film.tsx");
   const action = between(ui, 'if (intent === "film" || intent === "drawFilmSeeds") {', 'return json({ error: tr(lang, "Unknown action.") });');
   // THE ACTION: the engine fields are built from picks it has checked, put on the job AS THEY ARE, and the price is read from them
-  assert.ok(action.includes('const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}) };'));
+  assert.ok(action.includes('const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };'));
   assert.ok(action.includes("        ...jobEngine, filmAspect,"), "what the job carries");
   const q = between(action, "    const quote = filmQuote({", "    const cost = ");
   assert.ok(q.includes("engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email) }),"), "what the charge reads (tests/lean-fallback-1214.test.ts)");
@@ -134,7 +134,7 @@ test("THE QUOTE IS THE CHARGE: the page and the action ask the same function wit
   // THE PAGE: the same fields — the Engine step's pick through engineJobFields, else the camera
   assert.ok(ui.includes("const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin });"));
   const pq = between(ui, "  const quoteNow = filmQuote({", "  const cost = d.filmPriced");
-  assert.ok(pq.includes("engine: actedEngine,"));
+  assert.ok(pq.includes("engine: narrated ? toldEngine : actedEngine,"));
   assert.ok(ui.includes("rate: String(quoteNow.rate), cost: cost.toLocaleString(\"en-US\"),"), "the line under Generate says the engine's own rate");
   assert.ok(!ui.includes("FILM_TOKENS_PER_SECOND"), "the page types no rate of its own");
   for (const line of [
@@ -144,7 +144,7 @@ test("THE QUOTE IS THE CHARGE: the page and the action ask the same function wit
   // WORKED THROUGH, for every engine and both kinds of account: what the page quotes is what the action takes
   for (const admin of [false, true]) for (const choice of [false, true]) for (const pick of FILM_ENGINE_OPTIONS.map((o) => o.key)) for (const camera of ["kling3", "veo"] as const) {
     // (the page never holds a pick this account is not offered: the list is filtered, the Veo button and the restores gated)
-    if (!engineOfferedTo(pick, admin) || (camera === "veo" && !admin)) continue;
+    if (!engineOfferedTo(pick, admin) || !engineOfferedTo(camera, admin)) continue;
     const pageFields = choice ? engineJobFields(pick) : { dialogueEngine: camera };
     const page = filmQuote({ way: "acted", scenes: 4, engine: priceEngineOfJob({ narrated: false, ...pageFields }) });
     // the action: the camera it accepts, then the pick it accepts, spread over it
@@ -166,8 +166,9 @@ test("AN ENGINE WHOSE COST IS NOT VERIFIED: priced from the higher figure, and a
   assert.equal(FILM_ENGINE_COSTS.veo.list, VEO_LIST_HIGHER);
   assert.ok(FILM_ENGINE_COSTS.veo.source.includes("NOT read"));
   for (const k of PRICE_ENGINE_KEYS) {
-    assert.equal(engineOfferedTo(k, true), true, k);
-    assert.equal(engineOfferedTo(k, false), FILM_ENGINE_COSTS[k].verified, k);
+    // (…and one TAKEN OFF — the owner, 2026-12-14: "remove veo." — is offered to nobody, an operator included)
+    assert.equal(engineOfferedTo(k, true), !RETIRED_ENGINES.includes(k), k);
+    assert.equal(engineOfferedTo(k, false), FILM_ENGINE_COSTS[k].verified && !RETIRED_ENGINES.includes(k), k);
   }
   assert.equal(engineOfferedTo("kling5", true), false);
   const ui = read("app", "routes", "web.film.tsx");
@@ -175,7 +176,7 @@ test("AN ENGINE WHOSE COST IS NOT VERIFIED: priced from the higher figure, and a
   assert.ok(ui.includes('const dialogueEngine = ((form.get("dialogueEngine") as string) || "").trim() === "veo" && engineOfferedTo("veo", isAdminEmail(account.email)) ? "veo" : "kling3";'));
   assert.ok(ui.includes('&& filmEngineOf(form.get("filmEngine")) && engineOfferedTo(filmEngineOf(form.get("filmEngine")), isAdminEmail(account.email))'));
   // the page: the loader says so, the Veo button and the Engine step's list follow it, and a kept draft cannot bring Veo back
-  assert.ok(ui.includes("    unverifiedEngines: isAdminEmail(account.email),"));
+  assert.ok(ui.includes("    unverifiedEngines: engineOfferedTo(\"veo\", isAdminEmail(account.email)),"));
   assert.ok(ui.includes('{d.unverifiedEngines && <button type="button" className={`mm-told${dialogueEngine === "veo" ? " on" : ""}`}'));
   assert.ok(ui.includes("{FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.unverifiedEngines)).map((o) => ("));
   assert.ok(ui.includes('if (!isNarr && s.engine && (s.engine !== "veo" || d.unverifiedEngines)) { setDialogueEngine(s.engine); done.voice = true; }'));
@@ -217,7 +218,7 @@ test("MADE ON ANOTHER ENGINE: the cheaper of quoted and run is what is kept — 
   // the records ranEngineOf reads are the ones the engines write
   assert.ok(read("app", "lib", "lean-scenes.server.ts").includes("engine: engine.key, model: engine.model,"));
   assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("scenes: clips.length, aspect, engine: dialogueEngine, voicesLocked, captions: captioned,"));
-  assert.ok(read("app", "lib", "narrated-story.server.ts").includes("...(motion ? { motion: { engine: STORY_MOTION_ENGINE, scenes: motion.clips.filter(Boolean).length,"));
+  assert.ok(read("app", "lib", "narrated-story.server.ts").includes("...(motion ? { motion: { engine: motionEngineName, scenes: motion.clips.filter(Boolean).length,"));
   // THE WORKER settles a finished film once: claim, credit, then the amount — which a later failure's refund subtracts
   const q = read("app", "lib", "job-queue.server.ts");
   const settle = between(q, "async function settleFilmEngine(", "/** Refund a terminally-failed pre-paid job EXACTLY ONCE.");

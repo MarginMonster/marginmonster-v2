@@ -15,7 +15,7 @@
 import { leanAllowed, leanCastOf, leanEngineOf, type LeanCastIn, type LeanMode } from "./lean-scenes.ts";
 import { isPersonalVoice } from "./avatar-voice-catalog.ts";
 import { isCharacterVoice } from "./character-voices.ts";
-import { priceEngineOfJob, type PriceEngineKey } from "./film-engine-costs.ts";
+import { priceEngineOfJob, type PriceEngineKey, type StoryEngineId } from "./film-engine-costs.ts";
 
 /** A cast row as the job carries it (web.film.tsx's action → `cast`; the page's hidden "cast" field). */
 export type FallbackCastRow = { name?: string | null; faceUrl?: string | null; voiceId?: string | null; kind?: string | null; role?: string | null } | null | undefined;
@@ -32,6 +32,8 @@ export type FilmEngineJob = {
   filmEngine?: unknown;
   dialogueEngine?: unknown;
   filmTrialEngine?: unknown;
+  /** a told story moved on a reference engine (film-engine-costs.ts → storyEngineOf) — read by priceEngineOfJob */
+  filmStoryEngine?: unknown;
   /** not drawn, not a cartoon, not sung — film-dialogue.server.ts → photoreal: !drawn && !cartoon && !sing */
   photoreal: boolean;
   cast?: ReadonlyArray<FallbackCastRow> | null;
@@ -56,7 +58,7 @@ export function leanFallbackWhy(o: FilmEngineJob): string {
 
 /** THE ENGINE A FILM IS PRICED ON — page and action alike: the job's engine (priceEngineOfJob), and Kling 3 for a Kling 4
  *  film the lean path will not make. */
-export function priceEngineOfFilm(o: FilmEngineJob): PriceEngineKey {
+export function priceEngineOfFilm(o: FilmEngineJob): PriceEngineKey | StoryEngineId {
   const e = priceEngineOfJob(o);
   return (e === "kling4" || e === "kling4flash") && leanFallbackWhy(o) ? "kling3" : e;
 }

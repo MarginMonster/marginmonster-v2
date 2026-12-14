@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { MOTION_STRETCH_MAX } from "../app/lib/story-motion.ts";
 import {
+  FIXED_LENGTH_SCENE, RETIRED_ENGINES, STORY_STRETCH, engineOfferedTo, refSold,
   FILM_ENGINE_COSTS, LEAN_EXTRA, MAKER_NEEDS, REF_ENGINES, REF_ENGINE_KEYS, REF_READ, engineRate, refEngineCost, refEngineLacks, refEngineOf,
   refEngineOfferedTo, refEngineRate, refEnginesFor, refListPrice, refResolution, tokenPricedSecond, tokensPerSecondFor,
 } from "../app/lib/film-engine-costs.ts";
@@ -19,7 +21,8 @@ import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p: string[]) => fs.readFileSync(path.join(root, ...p), "utf8").split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
-const OFFERED = ["kling4", "kling4flash", "seedance25flash", "seedance20mini", "wan30", "veo31ref"] as const;
+// (the owner, 2026-12-14: "no wan only seedance high qualities + veo", then "remove veo.")
+const OFFERED = ["kling4", "seedance25"] as const;
 // the human in every take here is the owner's own avatar
 const DANIEL = "/renders/daniel-o0.webp";
 const STILL = "/renders/scene-01.jpg";
@@ -27,7 +30,7 @@ const take = (engine: string, over: Record<string, unknown> = {}) => refTake({ e
 
 test("THE LIST: the engines the owner asked for are offered, the rest are recorded and not offered", () => {
   assert.deepEqual(REF_ENGINE_KEYS.filter((k) => REF_ENGINES[k].offered), [...OFFERED]);
-  assert.deepEqual(REF_ENGINE_KEYS.filter((k) => !REF_ENGINES[k].offered).sort(), ["happywan", "minimaxh3", "omniflash12", "pixversec1", "seedance20fast", "seedance25", "wan30prime"]);
+  assert.deepEqual(REF_ENGINE_KEYS.filter((k) => !REF_ENGINES[k].offered).sort(), ["happywan", "kling4flash", "minimaxh3", "omniflash12", "pixversec1", "seedance20fast", "seedance20mini", "seedance25flash", "veo31ref", "wan30", "wan30prime"]);
   assert.match(REF_READ, /^2026-12-14$/);
   const endpoints = new Set<string>();
   for (const k of REF_ENGINE_KEYS) {
@@ -63,7 +66,7 @@ test("THE PRICE: the same 30% function, on every engine, at every resolution, fo
     for (const r of Object.keys(REF_ENGINES[k].prices)) {
       for (const use of ["acted", "narrated"] as const) {
         const cost = refEngineCost(k, use, r), rate = refEngineRate(k, use, r);
-        assert.ok(cost > refListPrice(k, r), `${k} ${r} ${use}: a film second costs more than the engine's own`);
+        assert.ok(cost > refListPrice(k, r, use === "acted"), `${k} ${r} ${use}: a film second costs more than the engine's own`);
         assert.equal(rate, tokensPerSecondFor(cost), `${k} ${r} ${use}`);
         assert.equal(rate * 2, Math.round(rate * 2), `${k} ${r} ${use}: a half token`);
         const sold = rate * TOKEN_VALUE_ANNUAL;
@@ -81,10 +84,14 @@ test("THE PRICE: the same 30% function, on every engine, at every resolution, fo
   assert.equal(refResolution("wan30", "480p"), "480p");
   assert.ok(refEngineRate("kling4flash", "acted", "4k") > 0);
   // the figures a report quotes
-  assert.deepEqual(OFFERED.map((k) => refEngineRate(k, "narrated")), [11.5, 5.5, 14, 8, 10, 18]);
-  assert.deepEqual(OFFERED.map((k) => refEngineRate(k, "acted")), [10, 4.5, 12.5, 6.5, 8.5, 16.5]);
-  assert.equal(refEngineRate("wan30", "narrated", "480p"), 3.5);
-  assert.equal(refEngineRate("seedance20mini", "narrated", "480p"), 4.5);
+  assert.deepEqual([refEngineRate("kling4", "acted"), refEngineRate("seedance25", "acted", "720p"), refEngineRate("seedance25", "acted", "1080p")], [10, 19.5, 47]);
+  assert.deepEqual([refEngineRate("kling4", "narrated"), refEngineRate("seedance25", "narrated", "720p"), refEngineRate("seedance25", "narrated", "1080p")], [11.5, 21, 50]);
+  // a told scene is asked for WITHOUT sound: an engine that charges less for that is priced by it — and one that makes a
+  // single length is priced as if every scene were short (it is paid its whole length for each)
+  assert.equal(refListPrice("veo31ref", "1080p", false), 0.2);
+  assert.equal(refListPrice("seedance25", "720p", false), 0.473);
+  assert.equal(refEngineCost("veo31ref", "narrated"), Math.round((0.2 * (8 / FIXED_LENGTH_SCENE) + 0.031) * 10000) / 10000);
+  assert.equal(STORY_STRETCH, MOTION_STRETCH_MAX);
 });
 
 test("WHO IS OFFERED WHAT: an engine not offered, or not verified, is an operator's alone", () => {
@@ -92,33 +99,50 @@ test("WHO IS OFFERED WHAT: an engine not offered, or not verified, is an operato
     assert.equal(refEngineOfferedTo(k, true), true, k);
     assert.equal(refEngineOfferedTo(k, false), REF_ENGINES[k].offered && REF_ENGINES[k].verified, k);
   }
+  // …and at the sizes it is sold at: Seedance 2.5's "high qualities", Kling 4 as films are made today
+  assert.deepEqual([...refSold("seedance25")], ["720p", "1080p"]);
+  assert.deepEqual([...refSold("kling4")], ["1080p"]);
+  assert.deepEqual(["480p", "720p", "1080p", "4k"].map((r) => refEngineOfferedTo("seedance25", false, r)), [false, true, true, false]);
+  assert.equal(refEngineOfferedTo("kling4", false, "720p"), false);
+  for (const k of ["veo31ref", "wan30", "seedance20mini", "seedance25flash", "kling4flash"]) assert.equal(refEngineOfferedTo(k, false), false, k);
+  // the acted "Veo 3" of the Engine step is taken off for everybody, an operator included; its price line stays
+  assert.deepEqual([...RETIRED_ENGINES], ["veo"]);
+  assert.equal(engineOfferedTo("veo", true), false);
+  assert.ok(FILM_ENGINE_COSTS.veo.film > 0);
   assert.equal(REF_ENGINES.omniflash12.verified, false, "its page leaves token charges unpriced");
   assert.equal(refEngineOfferedTo("omniflash12", false), false);
-  assert.equal(refEngineOfferedTo("seedance25", false), false);
+  assert.equal(refEngineOfferedTo("seedance25flash", false), false);
   assert.equal(refEngineOfferedTo("nope", true), false);
 });
 
 test("WHAT A MAKER NEEDS decides which engines it may offer — and no engine is offered a real face until it is settled", () => {
-  assert.deepEqual(refEnginesFor(MAKER_NEEDS.narrated, false), ["kling4", "kling4flash", "seedance25flash", "seedance20mini", "wan30"]);
-  assert.deepEqual(refEnginesFor(MAKER_NEEDS.actedScene, false), ["kling4", "kling4flash", "seedance25flash", "seedance20mini", "wan30"]);
-  assert.deepEqual(refEnginesFor({ ...MAKER_NEEDS.actedScene, startFrame: true }, false), ["kling4", "kling4flash"]);
+  for (const need of [MAKER_NEEDS.narrated, MAKER_NEEDS.actedScene, MAKER_NEEDS.oneTake, MAKER_NEEDS.houseCamera]) for (const admin of [false, true]) assert.deepEqual(refEnginesFor(need, admin), [...OFFERED]);
+  assert.deepEqual(refEnginesFor({ ...MAKER_NEEDS.actedScene, startFrame: true }, false), ["kling4"]);
   assert.deepEqual(refEnginesFor({ ...MAKER_NEEDS.actedScene, boundVoices: 2 }, false), ["kling4"]);
   assert.deepEqual(refEnginesFor({ ...MAKER_NEEDS.actedScene, multiShot: true }, false), ["kling4"]);
-  assert.deepEqual(refEnginesFor(MAKER_NEEDS.houseCamera, false), ["kling4", "seedance25flash", "wan30"]);
-  assert.deepEqual(refEnginesFor({ seconds: 8, minSeconds: 8, aspect: "9:16", refs: 2, audio: true }, false), [...OFFERED]);
   assert.equal(refEngineLacks("veo31ref", { seconds: 10 }), "8 seconds at most");
   assert.equal(refEngineLacks("veo31ref", { aspect: "1:1" }), "no 1:1");
   assert.equal(refEngineLacks("seedance25flash", { minSeconds: 3 }), "4 seconds at least");
   assert.equal(refEngineLacks("wan30", {}), "");
-  // a real person's face: every engine is "unknown" today, so none is offered for one — to a member or an operator
-  for (const k of REF_ENGINE_KEYS) assert.equal(REF_ENGINES[k].caps.realFace, "unknown", k);
-  assert.deepEqual(refEnginesFor({ realFace: true }, false), []);
-  assert.deepEqual(refEnginesFor({ realFace: true }, true), []);
+  // a real person's face: "yes" only where the bench has made a take of one (and says so); every other engine is
+  // "unknown" and is offered for none
+  for (const k of REF_ENGINE_KEYS) {
+    assert.equal(REF_ENGINES[k].caps.realFace, k === "kling4" || k === "seedance25" ? "yes" : "unknown", k);
+    assert.equal(!!REF_ENGINES[k].realFaceSource, REF_ENGINES[k].caps.realFace !== "unknown", k);
+  }
+  assert.ok(REF_ENGINES.seedance25.realFaceSource?.startsWith("bench take 2026-12-14"));
+  assert.deepEqual(refEnginesFor({ realFace: true }, false), ["kling4", "seedance25"]);
   assert.equal(refEngineLacks("seedance25flash", { realFace: true }), "a real person's face is not settled on it");
 });
 
 test("ONE TAKE, asked of each engine the way its own page says", () => {
-  assert.deepEqual([...REF_BODY_KNOWN].slice(0, 6), [...OFFERED], "every offered engine can be asked");
+  for (const k of OFFERED) assert.ok(REF_BODY_KNOWN.includes(k), `${k}: every offered engine can be asked`);
+  // Seedance 2.5 itself: the body its own page gives (read 2026-12-14) — pictures, a length said as a string, sound off
+  const full = take("seedance25", { start: STILL, resolution: "1080p", audio: false });
+  assert.ok(full.ok);
+  assert.equal(full.take.endpoint, "bytedance/seedance-2.5/reference-to-video");
+  assert.deepEqual(full.take.input, { prompt: "Daniel looks up from the desk and smiles.", image_urls: [STILL, DANIEL], resolution: "1080p", duration: "8", aspect_ratio: "9:16", generate_audio: false });
+  assert.equal(full.take.cost, 9.31);
   const k4 = take("kling4", { start: STILL });
   assert.ok(k4.ok);
   assert.deepEqual(k4.take.input, { prompt: "Daniel looks up from the desk and smiles.", duration: 8, start_image_url: STILL, image_urls: [DANIEL], resolution: "1080p", aspect_ratio: "9:16" });
@@ -142,7 +166,7 @@ test("ONE TAKE, asked of each engine the way its own page says", () => {
   assert.equal(wan.take.cost, 1.6);
   const veo = take("veo31ref");
   assert.ok(veo.ok);
-  assert.deepEqual(veo.take.input, { prompt: "Daniel looks up from the desk and smiles.", image_urls: [DANIEL], duration: "8s", aspect_ratio: "9:16", resolution: "1080p", generate_audio: true });
+  assert.deepEqual(veo.take.input, { prompt: "Daniel looks up from the desk and smiles.", image_urls: [DANIEL], duration: "8s", aspect_ratio: "9:16", resolution: "1080p", generate_audio: true, auto_fix: false });
   assert.equal(veo.take.cost, 3.2);
   // how the words name a picture
   assert.equal(refWord("kling4", 1), "@Image1");
@@ -221,4 +245,140 @@ test("THE BENCH: operators only, our files only, capped — and a refusal is sho
   // it is linked from nowhere a member sees
   const film = read("app", "routes", "web.film.tsx");
   assert.ok(!film.includes("/web/lab/engines"));
+});
+
+/* ---- A TOLD STORY MOVED ON A REFERENCE ENGINE --------------------------------------------------------------------------
+ * Live, 2026-12-14: the stills hold the cast across scenes; what fails is MOTION from the still alone. So a scene is asked
+ * for as: start = its still, references = each cast portrait, words = its action only — on Seedance 2.5 first — for an
+ * operator's story only, priced by the engine (quote == charge), with the engine every member's story moves on unchanged. */
+import { STORY_ENGINES, anyEngineOf, anyEngineRate, engineRefundOwed, priceEngineOfJob, ranEngineOf, storyEngineFits, storyEngineFor, storyEngineOf, storyEnginePick, storyEngineRate } from "../app/lib/film-engine-costs.ts";
+import { SCENE_PORTRAITS_MAX, refScenePrompt, refSceneSeconds, refSceneTake } from "../app/lib/ref-engines.ts";
+import { filmQuote, rateFor, tokensAt } from "../app/lib/film-length.ts";
+import { STORY_MOTION_MODEL } from "../app/lib/story-motion.ts";
+
+test("THE SWITCH: an operator's story only; every member's story moves as it does today", () => {
+  assert.deepEqual(STORY_ENGINES.map((e) => e.id), ["story:seedance25@720p", "story:seedance25@1080p", "story:kling4@1080p"]);
+  assert.deepEqual(STORY_ENGINES.map((e) => storyEngineRate(e)), [21, 50, 11.5]);
+  assert.deepEqual(storyEnginePick("seedance25"), { id: "story:seedance25@720p", key: "seedance25", resolution: "720p" });
+  // on a job or a record only the whole word is a story engine: an acted engine's own name is never read as one
+  for (const no of ["seedance25", "kling4", "seedance25@720p", "story:seedance25", "story:kling4"]) assert.equal(storyEngineOf(no), null, no);
+  assert.equal(storyEngineOf("story:seedance25@1080p")?.id, "story:seedance25@1080p");
+  // not a story engine: a size it is not sold at, an engine that is recorded only, anything else
+  for (const no of ["seedance25@480p", "seedance25@4k", "seedance25@nope", "kling4@720p", "veo31ref", "wan30", "seedance25flash", "seedance20mini", "kling4flash", "storymotion", "", "today", null, 7]) assert.equal(storyEnginePick(no), null, String(no));
+  const env = { STORY_MOTION_ENGINE: "seedance25@720p" };
+  // a member: never, whatever the page sent and whatever the server's switch says
+  assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false, env }), null);
+  assert.equal(storyEngineFor({ admin: false, env }), null);
+  // an operator: the film's own pick, else the server's switch, else as today — and "today" wins over the switch
+  assert.equal(storyEngineFor({ picked: "story:seedance25@1080p", admin: true, env })?.id, "story:seedance25@1080p");
+  assert.equal(storyEngineFor({ admin: true, env })?.id, "story:seedance25@720p");
+  assert.equal(storyEngineFor({ picked: "today", admin: true, env }), null);
+  assert.equal(storyEngineFor({ admin: true, env: {} }), null);
+  assert.equal(storyEngineFor({ picked: "wan30", admin: true, env: {} }), null);
+  // the engine every other story moves on is not touched
+  assert.equal(STORY_MOTION_MODEL, "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video");
+  // a scene is never split: an engine tells a story only when its longest clip, slowed as far as a clip may be, covers a scene
+  assert.equal(storyEngineFits("veo31ref", 9.5), true);
+  assert.equal(storyEngineFits("veo31ref", 12), false);
+  assert.equal(storyEngineFits("seedance25", 14), true);
+});
+
+test("QUOTE == CHARGE for a story on a reference engine, and a story that did not move on it is given the difference back", () => {
+  const id = "story:seedance25@720p";
+  assert.equal(priceEngineOfJob({ narrated: true, filmStoryEngine: id }), id);
+  assert.equal(priceEngineOfJob({ narrated: true, still: true, filmStoryEngine: id }), "stills");
+  assert.equal(priceEngineOfJob({ narrated: true, filmStoryEngine: "story:wan30@720p" }), "storymotion");
+  assert.equal(priceEngineOfJob({ narrated: true }), "storymotion");
+  assert.equal(priceEngineOfJob({ narrated: false, filmStoryEngine: id }), "kling4", "an acted film is never priced by a story engine");
+  assert.deepEqual(rateFor("narrated", id), { rate: 21, engine: id });
+  assert.deepEqual(rateFor("narrated"), { rate: 3.5, engine: "storymotion" });
+  assert.deepEqual(rateFor("still", id), { rate: 1.5, engine: "stills" });
+  assert.equal(rateFor("acted", id).engine, "kling4");
+  // the page's quote and the action's charge are one function over the job's own fields
+  for (const e of STORY_ENGINES) for (const scenes of [3, 6, 9]) {
+    const page = filmQuote({ way: "narrated", scenes, engine: e.id });
+    const charge = filmQuote({ way: "narrated", scenes, engine: priceEngineOfJob({ narrated: true, filmStoryEngine: e.id }) });
+    assert.deepEqual(page, charge);
+    assert.equal(page.engine, e.id);
+    assert.equal(page.tokens, tokensAt(storyEngineRate(e), page.seconds));
+  }
+  assert.equal(anyEngineOf(id), id);
+  assert.equal(anyEngineOf("story:wan30@720p"), "");
+  assert.equal(anyEngineRate(id), 21);
+  assert.equal(anyEngineRate("kling4"), 10);
+  assert.equal(anyEngineRate("nope"), 0);
+  // what the finished story's record says it moved on
+  assert.equal(ranEngineOf({ kind: "narrated", motion: { engine: id, scenes: 4 } }), id);
+  assert.equal(ranEngineOf({ kind: "narrated", motion: { engine: id, scenes: 0 } }), "stills");
+  assert.equal(ranEngineOf({ kind: "narrated", motion: { engine: "seedance-1-pro-fast", scenes: 4 } }), "storymotion");
+  // every scene refused (its stills told the story): charged as a still story, the rest returned — never more than charged
+  const charged = tokensAt(21, 57);
+  assert.equal(engineRefundOwed({ charged, seconds: 57, quoted: id, ran: "stills" }, tokensAt), charged - tokensAt(1.5, 57));
+  assert.equal(engineRefundOwed({ charged, seconds: 57, quoted: id, ran: id }, tokensAt), 0);
+  assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 57), seconds: 57, quoted: "storymotion", ran: id }, tokensAt), 0, "made on a dearer engine than quoted: the quote stands");
+});
+
+test("A SCENE AS IT IS ASKED: start = its still, references = each portrait, words = its action only; nobody speaks", () => {
+  const still = "https://easymodeapp.com/renders/nst-1-0-abc.jpg", daniel = "https://easymodeapp.com/renders/daniel-o0.webp", mei = "https://easymodeapp.com/cast-elements/mei/front.jpg";
+  const action = "Daniel lifts the flashlight and sweeps it along the hallway wall while Mei watches the door.";
+  const s = refSceneTake({ engine: "seedance25", resolution: "720p", still, cast: [{ name: "Daniel", img: daniel }, { name: "Mei", img: mei }], action, told: 9.4, aspect: "9:16" });
+  assert.ok(s.ok);
+  assert.deepEqual(s.take.input, {
+    prompt: `The shot begins on @Image1 exactly as it is: the same place, light, clothes and framing. Daniel is the person in @Image2 and keeps that face for the whole shot. Mei is the person in @Image3 and keeps that face for the whole shot. ${action} One continuous shot, no cut. Nobody speaks; no words appear on screen.`,
+    image_urls: [still, daniel, mei], resolution: "720p", duration: "10", aspect_ratio: "9:16", generate_audio: false,
+  });
+  // an engine that pins its first frame: the still is the frame, and the portraits are numbered from one
+  const k = refSceneTake({ engine: "kling4", still, cast: [{ name: "Daniel", img: daniel }], action, told: 6, aspect: "16:9" });
+  assert.ok(k.ok);
+  assert.equal(k.take.input.start_image_url, still);
+  assert.deepEqual(k.take.input.image_urls, [daniel]);
+  assert.ok(String(k.take.input.prompt).startsWith("The shot begins on its first frame exactly as it is. Daniel is the person in @Image1 and keeps that face for the whole shot. "));
+  // a scene with nobody in it is its still and its action
+  const empty = refSceneTake({ engine: "seedance25", still, cast: [], action: "Rain runs down the window.", told: 5, aspect: "1:1" });
+  assert.ok(empty.ok);
+  assert.deepEqual(empty.take.input.image_urls, [still]);
+  assert.equal(empty.take.input.prompt, "The shot begins on @Image1 exactly as it is: the same place, light, clothes and framing. Rain runs down the window. One continuous shot, no cut. Nobody speaks; no words appear on screen.");
+  // three portraits at most; the words are the scene's own and nothing is added to them
+  assert.equal(SCENE_PORTRAITS_MAX, 3);
+  const many = refSceneTake({ engine: "seedance25", still, cast: ["A", "B", "C", "D"].map((n) => ({ name: n, img: daniel })), action: "They wait.", told: 8, aspect: "9:16" });
+  assert.ok(many.ok);
+  assert.equal((many.take.input.image_urls as string[]).length, 4);
+  assert.ok(!String(many.take.input.prompt).includes("D is the person"));
+  assert.ok(!/smile|creature|fire|blood/i.test(refScenePrompt("seedance25", "", ["Daniel"])), "nothing is named that the scene did not say");
+  // the length: the scene's own in whole seconds, within what the engine makes, twelve at the most
+  assert.deepEqual([2.5, 4, 9.4, 12, 20].map((n) => refSceneSeconds("seedance25", n)), [4, 4, 10, 12, 12]);
+  assert.deepEqual([2.5, 9.4, 20].map((n) => refSceneSeconds("kling4", n)), [3, 10, 12]);
+});
+
+test("IN THE CODE: the engine is on the job by the action's own rule, the scene is asked once, and a refusal leaves the still", () => {
+  const film = read("app", "routes", "web.film.tsx");
+  assert.ok(film.includes('const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: NARRATOR_PACE[filmNarrator] }) : null;'));
+  assert.ok(film.includes("...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };"));
+  assert.ok(film.includes("      engine: priceEngineOfFilm({ narrated, ...jobEngine, "), "the charge reads the job's own fields");
+  // the page: nothing of it for a member (an empty list), an operator's switch where a told story's pictures move
+  assert.ok(film.includes("storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map("));
+  assert.ok(film.includes('{narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && ('));
+  assert.ok(film.includes('{isStoryboard && narrated && d.storyEngines.length > 0 && <input type="hidden" name="filmStoryEngine" value={storyEngine} />}'));
+  assert.ok(film.includes("const toldEngine = d.storyEngines.some((e) => e.id === storyEngine) ? storyEngine : undefined;"));
+  assert.ok(film.includes("    engine: narrated ? toldEngine : actedEngine,"));
+  // the worker hands the job's word to the story, which checks it again
+  assert.ok(read("app", "lib", "job-queue.server.ts").includes('storyEngine: typeof payload.filmStoryEngine === "string" ? payload.filmStoryEngine : undefined,'));
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes("const storyEngine = storyEngineOf(opts.storyEngine);"));
+  assert.ok(nar.includes("const motionEngineName = storyEngine ? storyEngine.id : STORY_MOTION_ENGINE;"));
+  assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people };"));
+  // the step: one request a scene; what the provider answers is thrown as it came; the other engine is NOT tried in its place
+  const srv = read("app", "lib", "story-motion.server.ts");
+  const branch = srv.slice(srv.indexOf("        if (o.ref) {"), srv.indexOf("        ids[name] = id;"));
+  assert.ok(branch.includes("if (!made.ok) throw new Error(made.error);"));
+  assert.ok(branch.includes("id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);"));
+  assert.ok(branch.indexOf("} else {") > branch.indexOf("refSubmit("), "today's engine is the OTHER branch, never a fallback");
+  const submit = srv.slice(srv.indexOf("async function refSubmit"), srv.indexOf("const RENDERS"));
+  assert.equal(submit.split("fetch(").length - 1, 1);
+  assert.ok(submit.includes("if (!res.ok) throw new Error(`${name} answered ${res.status}: ${text.slice(0, 500)}`);"));
+  assert.ok(!/retry|again|for \(|while \(/.test(submit.split("\n").filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*") && !l.trim().startsWith("/**")).join("\n")));
+  // a clip asked to ACT is not dropped for differing from its still; its clip is kept under the engine's own name
+  assert.ok(srv.includes("if (look.drifted && !o.ref && driftEnforced(process.env)) {"));
+  assert.ok(srv.includes("const model = o.ref ? REF_ENGINES[o.ref.engine.key].endpoint : STORY_MOTION_MODEL;"));
+  assert.ok(srv.includes("try { url = await falVideoPoll(model, id, CLIP_WAIT_MS); }"));
 });

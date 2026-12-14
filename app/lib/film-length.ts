@@ -17,7 +17,7 @@
 /** The two ways a story format is made: ACTED (the cast speak on camera — film-dialogue.server.ts) or NARRATED
  *  (a storyteller's voice over pictures — narrated-story.server.ts). */
 export type FilmWay = "acted" | "narrated";
-import { DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, engineRate, priceEngineOf, type PriceEngineKey } from "./film-engine-costs.ts";
+import { DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, engineRate, priceEngineOf, storyEngineOf, storyEngineRate, type PriceEngineKey, type StoryEngineId } from "./film-engine-costs.ts";
 
 /** The longest film either engine makes, in seconds: five minutes. */
 export const MAX_FILM_SECONDS = 300;
@@ -189,7 +189,11 @@ export function tokensFor(way: PriceWay, seconds: number): number {
 }
 /** What a second of this rung is sold for: an ACTED film's own engine when one is named (film-engine-costs.ts), else the
  *  rung's usual one. An engine that is not an acted one never prices an acted film. */
-export function rateFor(rung: PriceWay, engine?: unknown): { rate: number; engine: PriceEngineKey } {
+export function rateFor(rung: PriceWay, engine?: unknown): { rate: number; engine: PriceEngineKey | StoryEngineId } {
+  // (a told story MOVED on a reference engine is priced by that engine — film-engine-costs.ts → storyEngineOf; over its
+  //  stills it is a still story whatever engine its job names)
+  const story = rung === "narrated" ? storyEngineOf(engine) : null;
+  if (story) return { rate: storyEngineRate(story), engine: story.id };
   const k = rung === "acted" ? priceEngineOf(engine) : "";
   const key = k && FILM_ENGINE_COSTS[k].telling === "acted" ? k : DEFAULT_PRICE_ENGINE[rung];
   return { rate: engineRate(key), engine: key };
@@ -213,7 +217,7 @@ export const filmPricedFrom = (env: string | undefined | null): boolean => Strin
  *   · a MUSIC VIDEO — `mvSeconds`, the seconds it runs (its scenes × each scene's seconds), at the ACTED rate.
  *  Rounded UP to a five (tokensAt). `scenes` = shots of an acted film, scenes of a told one. It answers the rate and the
  *  engine it priced by, so the page says them and the job keeps them. */
-export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; per?: number; mvSeconds?: number; /** an acted film whose lean script is written: the seconds that script really runs (lean-scenes.ts → leanRunSeconds) */ runSeconds?: number; /** the engine an ACTED film is made on (a key of film-engine-costs.ts) */ engine?: unknown }): { tokens: number; seconds: number; rung: PriceWay; rate: number; engine: PriceEngineKey } {
+export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; per?: number; mvSeconds?: number; /** an acted film whose lean script is written: the seconds that script really runs (lean-scenes.ts → leanRunSeconds) */ runSeconds?: number; /** the engine an ACTED film is made on (a key of film-engine-costs.ts) */ engine?: unknown }): { tokens: number; seconds: number; rung: PriceWay; rate: number; engine: PriceEngineKey | StoryEngineId } {
   const mv = Number(o.mvSeconds);
   if (o.mvSeconds !== undefined && mv > 0) {
     const seconds = Math.round(mv);
