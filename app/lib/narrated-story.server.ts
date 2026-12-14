@@ -215,6 +215,9 @@ export function wardrobeTrace(o: { treatment: FilmTreatment; cast?: ReadonlyArra
     scenes: (o.treatment.scenes || []).map((s, i) => (presentIn(c.name, s?.visual || "") ? (({ worn, from }) => ({ worn: worn.slice(0, 160), from }))(wornIn(c.name, i)) : null)),
   }));
 }
+// (where each scene was set, for the record — story-picture.ts → placeTrace)
+export { placeTrace, type PlaceTrace } from "./story-picture";
+import { placeTrace } from "./story-picture";
 export async function narratedSceneSeeds(o: {
   template?: string; treatment: FilmTreatment; cast?: StoryCast; aspect?: string; /** draw only this scene, or only these */ only?: number | number[]; castRef?: string | null;
   /** A JOB THAT IS DRAWING SAYS SO (2026-11-25, stories up to five minutes): called whenever a picture comes back.
@@ -228,7 +231,7 @@ export async function narratedSceneSeeds(o: {
    *  night wherever a scene's own words name no other time of day — story-picture.ts → storyNight. Unset: a scene is at
    *  night only where its own words, its narration or its place say so. */
   idea?: string | null;
-}): Promise<{ sceneImgs: (string | null)[]; castRef: string | null; /** the story's own characters, each with its portrait — to be shown */ castCards: StoryCastRef[]; /** the places the story comes back to, each with its design sheet — to be shown */ placeCards: StoryPlaceRef[]; /** for each scene drawn: how wrong the picture that was KEPT still is (0 = nothing; null = not drawn here), and what the look read off it */ sceneFaults: (number | null)[]; sceneChecks: (StoryKept | null)[]; /** what this drawing spent: scenes drawn, scene pictures drawn, the redraw cap and the redraws spent (story-picture.ts → redrawCap) */ draws: { scenes: number; pictures: number; cap: number; spent: number } }> {
+}): Promise<{ sceneImgs: (string | null)[]; castRef: string | null; /** the story's own characters, each with its portrait — to be shown */ castCards: StoryCastRef[]; /** the places the story comes back to, each with its design sheet — to be shown */ placeCards: StoryPlaceRef[]; /** for each scene drawn: how wrong the picture that was KEPT still is (0 = nothing; null = not drawn here), and what the look read off it */ sceneFaults: (number | null)[]; sceneChecks: (StoryKept | null)[]; /** what this drawing spent: scenes drawn, scene pictures drawn, the redraw cap and the redraws spent (story-picture.ts → redrawCap) */ placePassed?: Array<boolean | null>; draws: { scenes: number; pictures: number; cap: number; spent: number } }> {
   const tmpl = filmTemplate(o.template, o.idea);
   const { aspect } = storyFrame(o.aspect);
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
@@ -326,6 +329,8 @@ export async function narratedSceneSeeds(o: {
   // fault is written down as ever. STORY_REDRAW_CAP=off: three goes a scene for every fault, as before.
   const purse = redrawPurse(todo.length, process.env.STORY_REDRAW_CAP !== "off");
   let drawnPictures = 0;
+  // (whether the kept go of each scene was drawn WITH its place's sheet — null: not drawn here; placeTrace says the rest)
+  const placePassed: Array<boolean | null> = scenes.map(() => null);
   // (…and everything the story says of its places — its idea, every scene's picture and narration, its places' own words:
   //  "The old roller rink had been closed for hours…" in the first scene's narration is the rink of every scene after it —
   //  story-picture.ts → wornAsked)
@@ -513,6 +518,7 @@ export async function narratedSceneSeeds(o: {
         // (every go is on the good model now — story-picture.ts → STORY_LADDER; the last go of a scene whose cast
         //  came out wrong twice used to be the one moved up to it)
         const got = await drawScene(`${first}${promptOf(withPlace)}${fix}`, withPlace ? refs : people, aspect);
+        placePassed[i] = withPlace;
         await alive();
         if (got) drawnPictures++;
         // (a letterboxed picture and a framed panel are hard faults: drawn again up to the scene's three goes, counted in the
@@ -616,7 +622,7 @@ export async function narratedSceneSeeds(o: {
   // (the cast is billed in the story's own order — a character drawn again does not move to the end of the row)
   const billed = (c: StoryCastRef): number => { const k = others.findIndex((e) => sameCharacter(c.name, castEntry(e).name)); return k < 0 ? others.length : k; };
   cards.sort((a, b) => billed(a) - billed(b));
-  return { sceneImgs: out.map((u) => abs(u)), castRef: carried.sheet || castToken(cards, placeCards) || null, castCards: cards, placeCards, sceneFaults: faultsOut, sceneChecks: checksOut, draws: { scenes: todo.length, pictures: drawnPictures, cap: purse.cap, spent: purse.spent } };
+  return { sceneImgs: out.map((u) => abs(u)), castRef: carried.sheet || castToken(cards, placeCards) || null, castCards: cards, placeCards, sceneFaults: faultsOut, sceneChecks: checksOut, draws: { scenes: todo.length, pictures: drawnPictures, cap: purse.cap, spent: purse.spent }, placePassed };
 }
 
 /** DRAW ONE CHARACTER AGAIN. The maker does not like how Walter came out: his portrait is dropped, a new one
@@ -1133,6 +1139,7 @@ export async function generateNarratedStory(opts: {
   let storyCastRef = resume.ckCast || opts.castRef || "";
   let pictureFaults: ReturnType<typeof keptFaults> = [];
   let pictureDraws: { scenes: number; pictures: number; cap: number; spent: number } | null = null;
+  let placePassed: Array<boolean | null> | null = null;
   if (resume.ckPictureFaults) { try { const p = JSON.parse(resume.ckPictureFaults); if (Array.isArray(p)) pictureFaults = p; } catch { /* none kept */ } }
   let imgs: (string | null)[] = [];
   if (resume.ckImages) { try { imgs = JSON.parse(resume.ckImages) as (string | null)[]; } catch { imgs = []; } }
@@ -1152,10 +1159,15 @@ export async function generateNarratedStory(opts: {
       if (pictureFaults.length) await ckpt({ ckPictureFaults: JSON.stringify(pictureFaults) });
       // (…and how many pictures its scenes took, against the redraws it may spend — story-picture.ts → redrawCap, 2026-11-26)
       pictureDraws = drawn.draws;
+      placePassed = drawn.placePassed || null;
       imgs = treatment.scenes.map((_, i) => approved[i] || drawn.sceneImgs[i] || null);
     }
     await ckpt({ ckImages: JSON.stringify(imgs), ...(storyCastRef ? { ckCast: storyCastRef } : {}) });
   }
+  // (…and where each scene was set — placeTrace: its place, whether that place had a design sheet, and — for a picture drawn
+  //  here — whether its kept go was drawn WITH the sheet; a storyboard's pictures say that on the storyboard)
+  try { timing.places = { ...placeTrace({ treatment, castRef: storyCastRef || null }), ...(placePassed ? { passed: placePassed } : {}) }; }
+  catch (e) { console.error(`[story] the places could not be recorded: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
   // every scene needs a picture on the disk: fetch what is not there, and let a missing one borrow its neighbour's
   const stills: string[] = [];
   for (let i = 0; i < imgs.length; i++) {

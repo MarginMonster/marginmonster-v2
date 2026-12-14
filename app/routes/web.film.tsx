@@ -1137,7 +1137,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         // (THE WARDROBE, FOR THE OPERATOR — narrated-story.server.ts → wardrobeTrace: what the writer dressed each picked person
         //  in, and what each scene's picture was dressed as; readable right after "Write it and draw it", before any Generate)
         const wardrobe = isAdminEmail(account.email) ? (await import("../lib/narrated-story.server")).wardrobeTrace({ treatment: tr0, cast: storyCast, template: tmpl.key, idea: topic }) : undefined;
-        return json({ ok: true, sceneImgs: r.sceneImgs, sceneFaults: r.sceneFaults, sceneChecks: r.sceneChecks, treatment: tr0, propForScene: {}, castRef: r.castRef, castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}) });
+        // (…and where each scene was set: its place, whether that place had a design sheet, whether its picture was drawn WITH it)
+        const places = isAdminEmail(account.email) ? { ...(await import("../lib/narrated-story.server")).placeTrace({ treatment: tr0, castRef: r.castRef }), passed: r.placePassed || [] } : undefined;
+        return json({ ok: true, sceneImgs: r.sceneImgs, sceneFaults: r.sceneFaults, sceneChecks: r.sceneChecks, treatment: tr0, propForScene: {}, castRef: r.castRef, castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}), ...(places ? { places } : {}) });
       }
       if (tmpl.lipSyncSinger) {
         // Music Video engine: artist hero (merchant-picked avatar or auto-cast) + extra cast + props.
