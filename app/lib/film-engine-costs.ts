@@ -147,15 +147,29 @@ export function ranEngineOf(meta: unknown): PriceEngineKey | StoryEngineId | "" 
   return "";
 }
 
+/** The seconds a finished piece really runs, when its record says so (a told story's `ranSeconds`); 0 — it does not. */
+export const ranSecondsOf = (meta: unknown): number => {
+  const n = Number(meta && typeof meta === "object" ? (meta as Record<string, unknown>).ranSeconds : 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
 /** WHAT GOES BACK when a film was made on another engine than it was quoted on: the film's own seconds at the engine that
  *  ran, against what was charged — only ever DOWN. Made on a dearer engine (a lean film that fell back to today's engine):
  *  nothing more is charged, the quote stands. `tokens` is the caller's rounding (film-length.ts → tokensFor's). */
-export function engineRefundOwed(o: { charged: number; seconds: number; quoted: unknown; ran: unknown }, tokens: (rate: number, seconds: number) => number): number {
+/*  …AND WHEN IT CAME OUT SHORTER THAN IT WAS QUOTED (2026-12-14): a told story is quoted by the length its slider says
+ *  (its scenes at the usual pace) and runs as long as its narration does — "The Bed That Waits" was quoted at 29 seconds
+ *  and ran 24.4. `delivered` = the seconds the finished piece really runs, when its record says (ranSecondsOf): the film
+ *  is then worth those seconds — at the rate of the engine that ran, never above the quote's — and the rest goes back.
+ *  A film that ran LONGER than its quote: nothing more is charged. */
+export function engineRefundOwed(o: { charged: number; seconds: number; quoted: unknown; ran: unknown; delivered?: number }, tokens: (rate: number, seconds: number) => number): number {
   const quoted = anyEngineOf(o.quoted), ran = anyEngineOf(o.ran);
   const charged = Math.max(0, Math.floor(Number(o.charged) || 0));
-  if (!quoted || !ran || quoted === ran || !(charged > 0) || !(Number(o.seconds) > 0)) return 0;
-  if (anyEngineRate(ran) >= anyEngineRate(quoted)) return 0;
-  return Math.max(0, charged - Math.min(charged, tokens(anyEngineRate(ran), Number(o.seconds))));
+  const seconds = Number(o.seconds);
+  if (!quoted || !ran || !(charged > 0) || !(seconds > 0)) return 0;
+  const got = Math.round(Number(o.delivered));
+  const ranFor = got > 0 && got < seconds ? got : seconds;
+  const cheaper = anyEngineRate(ran) < anyEngineRate(quoted);
+  if (!cheaper && ranFor === seconds) return 0;
+  return Math.max(0, charged - Math.min(charged, tokens(cheaper ? anyEngineRate(ran) : anyEngineRate(quoted), ranFor)));
 }
 
 /* ---- THE REFERENCE ENGINES (2026-12-14) ---------------------------------------------------------------------------------

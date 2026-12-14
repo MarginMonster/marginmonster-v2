@@ -378,7 +378,7 @@ test("IN THE CODE: the engine is on the job by the action's own rule, the scene 
   assert.ok(submit.includes("if (!res.ok) throw new Error(`${name} answered ${res.status}: ${text.slice(0, 500)}`);"));
   assert.ok(!/retry|again|for \(|while \(/.test(submit.split("\n").filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*") && !l.trim().startsWith("/**")).join("\n")));
   // a clip asked to ACT is not dropped for differing from its still; its clip is kept under the engine's own name
-  assert.ok(srv.includes("if (look.drifted && !o.ref && driftEnforced(process.env)) {"));
+  assert.ok(srv.includes("if (look.drifted && driftEnforced(process.env)) {"));
   assert.ok(srv.includes("const model = o.ref ? REF_ENGINES[o.ref.engine.key].endpoint : STORY_MOTION_MODEL;"));
   assert.ok(srv.includes("try { url = await falVideoPoll(model, id, CLIP_WAIT_MS); }"));
 });
@@ -400,7 +400,13 @@ test("AN ACTION LINE A SCENE: what changes over the clip, from the scene's own p
   assert.ok(p.includes("what CHANGES over the clip"));
   assert.ok(p.includes("The people, by name: Daniel, Keeper."));
   assert.ok(p.includes("Use ONLY the people, things and place the PICTURE and NARRATION of that scene name. Add nobody and nothing"));
-  assert.ok(p.includes("Nobody speaks or mouths words. Nobody looks at the camera."));
+  assert.ok(p.includes("- Nobody speaks or mouths words."));
+  // EVERY PERSON HAS AN EYELINE IN THE SCENE, written into the line itself, and nobody comes at the lens ("The Bed That
+  // Waits", 2026-12-14: he pushed a cart straight at the camera staring into it — the closing sentence alone did not hold)
+  assert.ok(p.includes("what each person looks at"));
+  assert.ok(p.includes("- EYELINE, in the line itself: say what each person LOOKS AT, and it is always something IN the scene"));
+  assert.ok(p.includes("Nobody looks at the camera, toward the viewer, or 'ahead' out of the picture"));
+  assert.ok(p.includes("- DIRECTION: people move ACROSS the frame, AWAY from the camera, or PAST it to one side — never toward the camera"));
   assert.ok(p.includes('a list of exactly 2 lines'));
   assert.deepEqual(SCENE_ACTIONS_SCHEMA.required, ["actions"]);
   // read back: one line a scene, a missing or empty one is null (that scene is sent its picture's words), never a throw
@@ -420,7 +426,8 @@ test("AN ACTION LINE A SCENE: what changes over the clip, from the scene's own p
   assert.ok(nar.includes("const lines = parseSceneActions(await anthropicText(sceneActionsPrompt("));
   assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people, actions };"));
   assert.ok(nar.indexOf("sceneActionsPrompt(") > nar.indexOf("if (storyEngine) {"), "only a story moved on a reference engine pays for it");
-  assert.ok(read("app", "lib", "story-motion.server.ts").includes('action: o.ref.actions?.get(seed) || o.visuals[i] || "", told: need,'));
+  const srvA = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srvA.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : "";') && srvA.includes("action: asked, told: need,"));
 });
 
 test("A VOICE ON THE BENCH: one the cast member already has, the engine's own way — none is ever made", () => {
@@ -466,4 +473,55 @@ test("THE OPERATOR'S SWITCH is on the Horror hall's slim page two as well — an
   assert.equal(film.split("<select value={storyEngine} onChange={(e) => setStoryEngine(e.target.value)}").length - 1, 2, "one state, two places");
   assert.equal(film.split("d.storyEngines.length > 0").length - 1, 3, "each of them — and the hidden field — only where the loader listed engines: an operator");
   assert.equal(film.split('name="filmStoryEngine"').length - 1, 1, "one field posts it");
+});
+
+/* ---- AFTER "The Bed That Waits" (2026-12-14): the look at a clip that was asked to act, and a story shorter than its quote ---- */
+import { actedDriftNote } from "../app/lib/ref-engines.ts";
+import { ranSecondsOf } from "../app/lib/film-engine-costs.ts";
+import { driftPrompt, parseDrift } from "../app/lib/story-motion.ts";
+
+test("THE LOOK judges a clip that was asked to act against its picture AND its action line — so 'drifted' on the record is true", () => {
+  const line = "Daniel pushes the metal cart along the corridor past the camera, eyes on the far door.";
+  const note = actedDriftNote(line);
+  assert.ok(note.includes(`this shot was ASKED to do the following — "${line}"`));
+  assert.ok(note.includes("a thing it names coming into the shot or being used"));
+  assert.ok(note.includes('Answer "drifted": false when the only differences are what the line asks for.'));
+  // a REAL drift is still one: a face, somebody or something nobody asked for, a different place
+  assert.ok(note.includes('Answer "drifted": true ONLY for something the line did NOT ask for: a face that became a different person\'s'));
+  assert.ok(note.includes("somebody or something added that the line does not name"));
+  assert.equal(actedDriftNote(""), "");
+  assert.equal(actedDriftNote(null), "");
+  assert.ok(!actedDriftNote('He says "go" and turns.').includes('"go"'), "a quote in the line cannot close the sentence it sits in");
+  // it is ADDED to the look's own question (its JSON answer is read the same way), and only for a clip asked to act
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}`, ['));
+  assert.ok(srv.includes("const look = await (o.ref ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  assert.ok(driftPrompt({ middle: true }).includes('"drifted"'));
+  assert.deepEqual(parseDrift('{"different": "only what was asked", "drifted": false}'), { drifted: false, what: "only what was asked" });
+  // …and a clip that DID drift is dropped on this path as on every other: its scene keeps its still
+  const kept = srv.slice(srv.indexOf("const look = await (o.ref ? lookAtClip("), srv.indexOf("      return file;"));
+  assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
+  assert.ok(!kept.includes("!o.ref"));
+});
+
+test("A STORY THAT CAME OUT SHORTER THAN ITS QUOTE is worth the seconds it runs — only ever down, on every engine", () => {
+  const id = "story:seedance25@720p";
+  // quoted at 29 s (three scenes at the usual pace), ran 24.4: 24 seconds at the engine's own rate, the rest goes back
+  const charged = tokensAt(21, 29);
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), charged - tokensAt(21, 24));
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), 105);
+  // today's engine the same way; a story that ran as long as, or longer than, its quote: nothing changes hands
+  assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 29), seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 24.4 }, tokensAt), tokensAt(3.5, 29) - tokensAt(3.5, 24));
+  for (const delivered of [29, 29.4, 33, 0, undefined, NaN]) assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered }, tokensAt), 0, String(delivered));
+  // shorter AND on a cheaper engine (every scene kept its still): the seconds it runs at the engine that ran
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: "stills", delivered: 24.4 }, tokensAt), charged - tokensAt(1.5, 24));
+  // shorter on a DEARER engine than quoted: the quote's rate, never the dearer one
+  assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 29), seconds: 29, quoted: "storymotion", ran: id, delivered: 24 }, tokensAt), tokensAt(3.5, 29) - tokensAt(3.5, 24));
+  // never more than was charged
+  assert.equal(engineRefundOwed({ charged: 10, seconds: 29, quoted: id, ran: id, delivered: 1 }, tokensAt), 0);
+  assert.equal(ranSecondsOf({ ranSeconds: 24.4 }), 24.4);
+  for (const m of [{}, null, { ranSeconds: "x" }, { ranSeconds: -3 }]) assert.equal(ranSecondsOf(m), 0);
+  // the story writes how long it runs — its narration and the tail — and the worker settles by it
+  assert.ok(read("app", "lib", "narrated-story.server.ts").includes("ranSeconds: Math.round((windows[windows.length - 1].t1 + TAIL_S) * 10) / 10,"));
+  assert.ok(read("app", "lib", "job-queue.server.ts").includes("quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta) }, tokensAt);"));
 });

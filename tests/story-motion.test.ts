@@ -281,6 +281,6 @@ test("each new clip's last frame is looked at beside its picture — written dow
   assert.equal(sm.driftEnforced({ MOTION_DRIFT: " Enforce " }), true);
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes("const r = await runFfmpeg([\"-y\", \"-sseof\", \"-0.25\", \"-i\", clip, \"-frames:v\", \"1\", \"-q:v\", \"3\", end]);"), "the clip's last frame, on our own disk");
-  assert.ok(srv.includes("if (look.drifted && !o.ref && driftEnforced(process.env)) {"));
+  assert.ok(srv.includes("if (look.drifted && driftEnforced(process.env)) {"));
   assert.ok(read("app", "lib", "narrated-story.server.ts").includes("...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {})"), "what it said is kept on the piece");
 });

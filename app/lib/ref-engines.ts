@@ -186,13 +186,15 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; capti
   const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
   return [
     "You direct the motion of a narrated story. Each scene already has its PICTURE drawn: the clip BEGINS on that exact picture and plays for the seconds given, while a storyteller reads the NARRATION over it.",
-    `For each scene write ONE action line: what CHANGES over the clip, in order. Who moves and how (a real, visible movement that fills the seconds — walks, turns, reaches, lifts, opens, backs away), what the camera does (follows, pushes in, holds, tilts), and how the moment ends.${cast.length ? ` The people, by name: ${cast.join(", ")}.` : ""}`,
+    `For each scene write ONE action line: what CHANGES over the clip, in order. Who moves and how (a real, visible movement that fills the seconds — walks, turns, reaches, lifts, opens, backs away), what each person looks at, what the camera does (follows, pushes in, holds, tilts), and how the moment ends.${cast.length ? ` The people, by name: ${cast.join(", ")}.` : ""}`,
     "RULES:",
     "- Begin from the pose and place the PICTURE shows; do not describe the picture again. Describe the movement that follows from it.",
     "- Use ONLY the people, things and place the PICTURE and NARRATION of that scene name. Add nobody and nothing: no new object, creature, light, weather or event.",
     "- The movement is what the NARRATION says happens in that scene — not what happens later in the story.",
-    "- Nobody speaks or mouths words. Nobody looks at the camera.",
-    "- Present tense, plain words, one or two sentences, at most 45 words. Call people by the names given.",
+    "- EYELINE, in the line itself: say what each person LOOKS AT, and it is always something IN the scene — the bed, the door, the floor, their own hands, the other person. Nobody looks at the camera, toward the viewer, or 'ahead' out of the picture; a person facing us looks down, aside, or at the thing they handle.",
+    "- DIRECTION: people move ACROSS the frame, AWAY from the camera, or PAST it to one side — never toward the camera, never 'toward us', never up to the lens. The camera may follow, hold, or push in from behind or beside them.",
+    "- Nobody speaks or mouths words.",
+    "- Present tense, plain words, one or two sentences, at most 50 words. Call people by the names given.",
     `Answer with "actions": a list of exactly ${scenes.length} lines, one per scene, in order.`,
     "",
     list,
@@ -208,4 +210,16 @@ export function parseSceneActions(raw: unknown, n: number): (string | null)[] {
     const s = typeof got[i] === "string" ? (got[i] as string).replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_LINE_MAX) : "";
     return s.length >= 12 ? s : null;
   });
+}
+
+/* ---- THE LOOK AT A CLIP THAT WAS ASKED TO ACT (2026-12-14) ---------------------------------------------------------------
+ * A clip is looked at beside the picture it was made from (story-motion.ts → driftPrompt), and a clip that changed what the
+ * picture had settled is dropped. Asked of a clip that was TOLD to act, that question called the action itself a drift:
+ * "pushing a metal cart that was not present in the original" — the cart its action line asked for — and the record said
+ * drifted:true beside a clip that was rightly kept. So the look is told what the clip was asked to do: what the line asks
+ * for is not a change; anything else that changed still is, and still drops the clip. Added AFTER the look's own question. */
+export function actedDriftNote(action: string | null | undefined): string {
+  const said = String(action || "").replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_LINE_MAX).replace(/"/g, "'");
+  if (!said) return "";
+  return `ONE MORE THING, AND IT DECIDES THE ANSWER: this shot was ASKED to do the following — "${said}". Everything that line asks for is EXPECTED and is NOT a change that should not have happened: the movement it describes, a new pose or place in the frame, where somebody ends up, a thing it names coming into the shot or being used. Answer "drifted": false when the only differences are what the line asks for. Answer "drifted": true ONLY for something the line did NOT ask for: a face that became a different person's or lost what made it what it was, somebody or something added that the line does not name, somebody the picture shows gone without the line saying so, a different place, different clothes. In "different", name only such an un-asked change — or say "only what was asked" when there is none.`;
 }
