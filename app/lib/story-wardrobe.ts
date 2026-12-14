@@ -179,10 +179,16 @@ export function realLook(name: string, look: string | null | undefined): string 
 }
 /** WHAT A PORTRAIT SHOWS OF A PERSON, asked once when their stored look is no look (realLook ""): the reader answers in
  *  one line of fixed features — the clothes are the story's, so only what is on their head is said of what they wear. */
-export const PORTRAIT_LOOK_ASK = "This is a portrait of one person. Describe ONLY what stays the same about them, in ONE line of at most 35 words, in this order: apparent age (e.g. \"in his thirties\"), build (lean, average, heavyset), skin tone, hair (colour, length and style, or bald or shaved), beard or moustache (or clean-shaven), glasses if any, and what is on their head (e.g. \"a black baseball cap\") if anything. Start with \"a man\" or \"a woman\" or \"a person\". Say NOTHING of their other clothes, the background, the light or the mood. Reply with ONLY that line.";
+// (what is on their head is said EXACTLY, after a marker, in the reader's own words — 2026-12-14: Daniel's is a trucker cap with a
+//  cream front panel and a dark mesh back that sits high, read as "a bald head" by one reader and defaulted to "a black baseball cap"
+//  by another; the cap line and the cast check use this text as it is: headwearOf)
+export const PORTRAIT_LOOK_ASK = "This is a portrait of one person. Describe ONLY what stays the same about them, in ONE line of at most 45 words, in this order: apparent age, build (lean, average, heavyset), skin tone, hair (colour, length and style, or bald or shaved), beard or moustache (or clean-shaven), glasses if any. Then end the line with \" — on their head: \" and EXACTLY what is on their head in this picture: its kind (baseball cap, trucker cap, beanie, hat…) and the colour of each part you can see (front, back, brim, any patch) — or \"nothing\". A cap that sits high on the head, or whose front is pale, is still a cap: never call a capped head bald or shaved. Start with \"a man\" or \"a woman\" or \"a person\". Say NOTHING of their other clothes, the background, the light or the mood. Reply with ONLY that line.";
 export function takePortraitLook(raw: string | null | undefined): string {
-  const s = String(raw || "").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim();
-  return /^(?:a|an)\s+(?:man|woman|person|boy|girl|young|old|older|middle-aged|teenage)\b/i.test(s) && s.length >= 12 ? s.slice(0, 220).replace(/[.\s]+$/, "") : "";
+  const s = String(raw || "").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim()
+    // (the marker kept as one plain clause; "nothing" on their head is no clause at all)
+    .replace(/\s*[—–-]+\s*on (?:their|his|her) head:\s*(?:nothing|none|bare|no (?:cap|hat|headwear))\b[^]*$/i, "")
+    .replace(/\s*[—–-]+\s*on (?:their|his|her) head:\s*/i, ", on their head: ");
+  return /^(?:a|an)\s+(?:man|woman|person|boy|girl|young|old|older|middle-aged|teenage)\b/i.test(s) && s.length >= 12 ? s.slice(0, 260).replace(/[.\s]+$/, "") : "";
 }
 
 /** A PICKED PERSON'S CAST ENTRY IN A TOLD STORY IS THEIR OWN LOOK (2026-12-14, live 784e8199: the writer returned "Daniel, a man
@@ -304,6 +310,9 @@ export function faceHeld(name: string, ref: number, hat = ""): string {
 /** The cap or hat a look says the person wears ("…, in a black baseball cap", "wearing a red beanie and a hoodie") — or "". */
 const HAT_SAID = /\b(?:a|an|his|her|their)\s+(?:[a-z-]+\s+){0,3}?(?:baseball cap|cap|hat|beanie|beret|bandana|headscarf|head ?wrap|hijab|turban|kufi|durag)\b/i;
 export function headwearOf(look: string | null | undefined): string {
+  // (the portrait reader's own words, after its marker, as they are — PORTRAIT_LOOK_ASK)
+  const said = /\bon (?:their|his|her) head:\s*([^;.]+)/i.exec(String(look || "").replace(/\s+/g, " "))?.[1]?.replace(/,?\s*wearing\b[^]*$/i, "").trim() || "";
+  if (said) return /^(?:nothing|none|bare)\b/i.test(said) ? "" : said;
   const m = HAT_SAID.exec(String(look || "").replace(/\s+/g, " "));
   return m ? m[0].replace(/^(?:his|her|their)\s+/i, "a ") : "";
 }

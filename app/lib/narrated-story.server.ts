@@ -459,6 +459,8 @@ export async function narratedSceneSeeds(o: {
       //  had three such calls, all on DETAILs of hands. The other looks are asked as ever.)
       const castPics = cam === "detail" ? [] : here.map((c) => abs(c.faceUrl)).filter((u): u is string => !!u);
       // (…each creature's signature, in the same order, judged by the cast check: story-picture.ts → signatureLine)
+      // (…and what is on each PERSON's head in their own picture, said to the check — story-picture.ts → hatLine)
+      const castHats = cam === "detail" ? [] : here.filter((c) => !!abs(c.faceUrl)).map((c) => ((c.kind || "person") === "person" ? headwearOf(c.look) || headwearOf(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), c.name)) || "").look) : ""));
       const castSigs = cam === "detail" ? [] : here.filter((c) => !!abs(c.faceUrl)).map((c) => { if (c.kind !== "monster") return ""; const st = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === stockIdOfFace(c.faceUrl)); return st ? castSignature(st.continuity) : ""; });
       // (…and whoever is in it only by a part that shows no face — "the skater's bare feet" — is not asked about: narrated-core.ts
       //  → partOnlyIn, 2026-11-26. They are drawn from their portrait as ever; their answer counts as seen.)
@@ -473,7 +475,7 @@ export async function narratedSceneSeeds(o: {
         try {
           const { anthropicVision } = await import("./anthropic.server");
           const [castRaw, panelsRaw, extrasRaw, grimeRaw] = await Promise.all([
-            castPics.length ? anthropicVision(storyCastPrompt(castPics.length, castSigs), [pic, ...castPics], { maxTokens: 500, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
+            castPics.length ? anthropicVision(storyCastPrompt(castPics.length, castSigs, castHats), [pic, ...castPics], { maxTokens: 500, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
             // (…and of EVERY drawn picture, 2026-11-26: anime and manga styling invites panels whatever the words say —
             //  anime-styles.ts → ANIME_TAIL says "never a manga page, panels", and this looks; about a cent a go)
             (twoMoments || tmpl.drawn) ? anthropicVision(storyPanelsPrompt(), [pic], { maxTokens: 320, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
