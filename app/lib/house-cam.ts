@@ -347,9 +347,11 @@ export function scenePrompt(adds: string, opts: { withPerson?: boolean; place?: 
  * room — the engine followed him). The frame is bolted: whoever leaves walks out of its edge, on a clock, and the room
  * stays as it was. A small action the words name (he "wipes his feet twice on the mat" — he stood on it, no wipe) is done
  * on screen too. And in INFRARED nobody glows: his "faintly see-through" edges came out as glowing white legs. */
-export const HOUSE_BOLTED = "THE FRAME IS BOLTED TO THE WALL: the identical background in every frame, first to last — never a push-in, a closer shot, a new angle or another room, and it never follows anyone. Whoever leaves walks out past the edge of the picture, and the room stays exactly as it was, empty.";
-export const HOUSE_EVERY_ACTION = "Every action the words name is done plainly on screen — small ones too (wiping feet, a hand on a handle), each in its own seconds, as many times as the words say.";
-export const HOUSE_IR_SOLID = "In the infrared every person is a SOLID figure, the same grey as the walls and furniture: no glow, no light of their own; whatever is faint about them stays faint and dark, never glowing white.";
+export const HOUSE_BOLTED = "THE FRAME IS BOLTED: the same background in every frame, first to last — no push-in, no closer shot, no new angle or room, never following anyone; whoever leaves walks out past the picture's edge and the room stays as it was.";
+export const HOUSE_EVERY_ACTION = "Every action named is done plainly on screen — small ones too, as many times as said.";
+/*  (…and from the FIRST frame they are visible — "Back Door, Late": in the Kitchen doorway's dark he was a see-through white
+ *   outline for ~2 s before turning solid) */
+export const HOUSE_IR_SOLID = "In infrared every person is SOLID, grey like the walls — no glow, no light of their own, nothing faint turned white — from the first frame they are seen, even in a dark doorway: never a see-through or white outline.";
 /** words that put a figure OUT of the picture */
 const EXITS = /\b(?:walks?|goes|steps?|heads?|slips?|backs?|wanders?|shuffles?)\s+(?:slowly\s+)?(?:back\s+)?(?:out|off|away)\b|\bout of (?:frame|shot|view|sight|the (?:picture|frame|room))\b|\bleaves?\b/i;
 /** …and a GHOST the idea asks for: its glow is the idea's */
@@ -372,19 +374,22 @@ export function houseTakePrompt(o: { beats: string[]; never: string; sound: stri
   const light = hl === "ir" ? "at night in infrared" : lightWords(hl, o.place).take;
   // (a place's own night words, by the time of day's light — the beats and the sound its writer was given included)
   const L = (s: string): string => { const x = byLight(s, o.tod); return o.place && x !== s ? x.replace(/\ba quiet house by day, a clock ticking\b/, "a quiet street by day, birds, a car passing far off").replace(/\ba quiet house at dusk, a clock ticking\b/, "a quiet street at dusk, a dog barking far off") : x; };
-  const text = [
+  // (THE FIT, 2026-12-13: the rules said beside a take never cut ITS OWN end — the never and the sound; past 2,400 the
+  //  "every action" line goes first, then the exit's clock — the bolt and the beats stay)
+  const build = (every: boolean, exit: boolean): string => [
     `${o.place ? o.place.take(light) : `A fixed home security camera mounted high in the corner of ${where} records ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is screwed to the wall.`} One continuous shot, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.`,
     HOUSE_BOLTED,
-    ...(o.seconds ? [houseExitLine(o.beats, o.seconds)].filter(Boolean) : []),
+    ...(exit && o.seconds ? [houseExitLine(o.beats, o.seconds)].filter(Boolean) : []),
     ...o.beats.map((b) => L(b.trim())),
-    HOUSE_EVERY_ACTION,
+    ...(every ? [HOUSE_EVERY_ACTION] : []),
     ...(hl === "ir" && !o.ghost ? [HOUSE_IR_SOLID] : []),
     ...(childSafe(...o.beats) ? [childSafe(...o.beats).trim()] : []),
     L(o.never.trim()),
     "The light does not change; the picture never glitches.",
     `Sound: ${L(o.sound.trim().replace(/\.$/, ""))}. No voice at all. No music.`,
   ].join(" ");
-  return text.slice(0, 2400);
+  const fits = [build(true, true), build(false, true), build(false, false)].find((t) => t.length <= 2400);
+  return (fits ?? build(false, false)).slice(0, 2400);
 }
 
 /** ONE CUT of a house's footage: which camera, how long its take is (as it is played — a time-lapse is
@@ -693,7 +698,8 @@ export function parseHouseScare(raw: unknown, roomKey: string, shape: HouseShape
         //  hall exactly as in <<<image_1>>>", 2026-12-13)
         `BY THE ${NTH[t.arrive]} SECOND ${pro}, exactly as ${pro} looks in {ref}, ${stands}.`,
         // (…and what it does once there ON A CLOCK of its own — "wipes his feet twice on the mat" was never done, 2026-12-13)
-        ...(waits ? [`FROM ${t.arrive} TO ${t.seconds - t.last} SECONDS: ${stop(cap(waits))}`] : []),
+        // (…as its own plain movement, facing so it can be seen — "Back Door, Late": he stood on the mat facing the door, no wipe)
+        ...(waits ? [`FROM ${t.arrive} TO ${t.seconds - t.last} SECONDS, as its own plain movement the camera clearly sees: ${stop(cap(waits))}`] : []),
         `LAST ${COUNT[t.last].toUpperCase()} SECONDS: ${pro} ${acts}.`,
       ],
       never: "Nobody speaks. Nothing in it is staged or slowed down; nobody is hurt.",

@@ -276,7 +276,7 @@ test("A FILM'S MOMENT ON A HOUSE CAMERA: the walk-in at its own length, a moment
   assert.ok(pp.startsWith("A fixed home security camera mounted high in the corner of a kitchen records at night in infrared. The camera NEVER moves"));
   assert.ok(pp.includes("FIRST TWO SECONDS: an ordinary night. The kitchen is empty and still. The doorway to the dark hall is black."));
   assert.ok(pp.includes("THEN the small brown TEST terrier with one white ear — the one in <<<image_1>>> — comes in through the doorway to the dark hall and crosses the room the way it really would. It comes the whole way: it never appears from nowhere, never jumps, never fades in."));
-  assert.ok(pp.includes("BY THE FIFTH SECOND it, exactly as it looks in <<<image_1>>>, stands on its hind legs at the fridge, its front paws on the door. FROM 5 TO 8 SECONDS: The fridge door swings open. LAST FOUR SECONDS: it takes a packet from the bottom shelf and trots back out through the doorway."));
+  assert.ok(pp.includes("BY THE FIFTH SECOND it, exactly as it looks in <<<image_1>>>, stands on its hind legs at the fridge, its front paws on the door. FROM 5 TO 8 SECONDS, as its own plain movement the camera clearly sees: The fridge door swings open. LAST FOUR SECONDS: it takes a packet from the bottom shelf and trots back out through the doorway."));
   assert.ok(pp.includes("Nobody speaks. Nothing in it is staged or slowed down; nobody is hurt."));
   for (const scare of ["slowly and stiffly", "DOES NOT MOVE AT ALL", "perfectly still", "does not blink", "never opens", "very slowly"]) assert.ok(!pp.includes(scare), scare);
   assert.ok(pp.includes("NOBODY SPEAKS in this shot") && !/["“”]/.test(pp) && pp.length <= 2400);

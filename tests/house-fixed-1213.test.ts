@@ -9,7 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { GHOSTLY, HOUSE_BOLTED, HOUSE_EVERY_ACTION, HOUSE_IR_SOLID, houseExitLine, houseScarePrompt, parseHouseScare } from "../app/lib/house-cam.ts";
+import { GHOSTLY, HOUSE_BOLTED, HOUSE_EVERY_ACTION, HOUSE_IR_SOLID, HOUSE_SCARES as HOUSE_SCARES_ALL, houseExitLine, houseScarePrompt, parseHouseScare } from "../app/lib/house-cam.ts";
 import { houseChains } from "../app/lib/footage-film.ts";
 import { peakOver } from "../app/lib/narrated-core.ts";
 
@@ -19,7 +19,7 @@ const LODGER = { title: "Home Late", who: "he", thing: "a gaunt man in a long da
 test("the frame is bolted: never a push-in or another angle, whoever leaves walks out of its edge — and the exit is on a clock", () => {
   const s = parseHouseScare(LODGER, "kitchen", { seconds: 10, plain: true })!;
   const p = houseScarePrompt(s, "the scene picture", { ir: true, seconds: 10 });
-  assert.ok(p.includes(HOUSE_BOLTED) && /never a push-in, a closer shot, a new angle or another room/.test(HOUSE_BOLTED));
+  assert.ok(p.includes(HOUSE_BOLTED) && /no push-in, no closer shot, no new angle or room, never following anyone/.test(HOUSE_BOLTED));
   assert.ok(p.includes("THE EXIT, ON THIS CLOCK: by 9 seconds whoever leaves has walked out past the edge of the picture; 9 to 10 seconds the same room, EMPTY"));
   assert.ok(p.length <= 2400 && p.endsWith("No music."), "nothing cut off the end");
   // (the walk-in's LAST N SECONDS: out a second before the end; words with no second — three quarters in; nobody leaving — none)
@@ -32,9 +32,9 @@ test("the frame is bolted: never a push-in or another angle, whoever leaves walk
 
 test("a small action the words name gets its own seconds, and every action is done on screen", () => {
   const s = parseHouseScare(LODGER, "kitchen", { seconds: 10, plain: true })!;
-  assert.ok(s.beats.includes("FROM 5 TO 7 SECONDS: He wipes his feet twice on the mat."), s.beats.join(" | "));
+  assert.ok(s.beats.includes("FROM 5 TO 7 SECONDS, as its own plain movement the camera clearly sees: He wipes his feet twice on the mat."), s.beats.join(" | "));
   assert.ok(houseScarePrompt(s, "x", { ir: true, seconds: 10 }).includes(HOUSE_EVERY_ACTION));
-  assert.match(HOUSE_EVERY_ACTION, /small ones too \(wiping feet/);
+  assert.match(HOUSE_EVERY_ACTION, /small ones too, as many times as said/);
 });
 
 test("in infrared nobody glows — unless the idea asks for a ghost; by day and at dusk it is not said", () => {
@@ -44,6 +44,7 @@ test("in infrared nobody glows — unless the idea asks for a ghost; by day and 
   assert.ok(!houseScarePrompt(s, "x", { ir: true, tod: "day", seconds: 10 }).includes(HOUSE_IR_SOLID));
   assert.ok(!houseScarePrompt(s, "x", { ir: false, seconds: 10 }).includes(HOUSE_IR_SOLID));
   assert.match(HOUSE_IR_SOLID, /no glow, no light of their own/);
+  assert.match(HOUSE_IR_SOLID, /from the first frame they are seen, even in a dark doorway: never a see-through or white outline\./);
   for (const w of ["a ghost in the hall", "her spirit returns", "a translucent figure", "his eyes glowing"]) assert.ok(GHOSTLY.test(w), w);
   for (const w of ["the lodger comes home late", "a man wipes his feet"]) assert.ok(!GHOSTLY.test(w), w);
   // (the house take reads the IDEA's words for a ghost — never the stock look's — and says it in the scene still too)
@@ -73,7 +74,7 @@ test("the room alone is levelled on a house take and a house film — the limite
   assert.equal(peakOver(-1.3, undefined), false, "no ceiling set: as before");
   const lv = read("app", "lib", "film-loudness.server.ts");
   assert.ok(lv.includes("if (!gain && !peakOver(m.tp, o.peak)) return { from: m.i, gain: 0 };"));
-  assert.ok(read("app", "lib", "house-take.server.ts").includes("await turn(() => levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL));"));
+  assert.ok(read("app", "lib", "house-take.server.ts").includes("await levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL);"));
   const srv = read("app", "lib", "footage-film.server.ts");
   assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); }'));
 });
@@ -86,7 +87,7 @@ test("a house film's rolls go side by side; only a moment that goes on from the 
   assert.deepEqual(houseChains([0, 2], room(["kitchen", "x", "kitchen"]), true), [[0], [2]], "the one before was left out: nothing to go on from");
   // (side by side, so its encodes take their turn with every other job's — the server has 2 GB)
   const ht = read("app", "lib", "house-take.server.ts");
-  assert.ok(ht.includes("const roomed = await turn(() => roomTake(rawName));") && ht.includes("const dressed = await turn(() => mustDress(soundPath,") && ht.includes("await turn(() => levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL));"));
+  assert.ok(ht.includes("const roomed = await turn(() => roomTake(rawName));") && ht.includes("const dressed = await turn(() => mustDress(soundPath,") && ht.includes("await levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL);") && !ht.includes("turn(() => levelFilm("));
   assert.ok(read("app", "lib", "footage-film.server.ts").includes("...(pictured ? { castFig: pictured } : {}),\n          // (…its encodes in turn with every other job's: its rolls now go side by side)\n          turn: ffmpegTurn,"));
 });
 
@@ -138,4 +139,39 @@ test("the one filming is never in the first frame — no arm at the edge — unl
   assert.ok(filmerShown("my hand reaches for the door") && !filmerShown("a family sings to grandma"));
   // (THE BIRTHDAY: 605 s to roll — the family singing was heard as the engine speaking, and rolled again)
   assert.ok(peopleHeard("The family sings happy birthday") && peopleHeard("a party in the garden") && !peopleHeard("a quiet hallway at night"));
+});
+
+// 2026-12-13, the house film "Back Door, Late" stood still ~25 minutes: each moment's level was wrapped in an encode turn
+// and levelFilm's own runner asked for a turn too — it waited on the turn it was inside until the 12-minute bound let it
+// go. A turn asked for from inside one now runs at once; and the level is never wrapped.
+import { asJob, ffmpegTurn, ffmpegTurns } from "../app/lib/ffmpeg-turn.ts";
+test("an encode turn asked for from inside a turn runs at once — never waits on itself", async () => {
+  const t0 = Date.now();
+  const order: string[] = [];
+  const r = await asJob(() => ffmpegTurn(async () => {
+    order.push("outer");
+    // (the inner one's bound is 5 s: before the fix it waited the whole bound)
+    const inner = await ffmpegTurn(async () => { order.push("inner"); return 7; }, 5_000);
+    const inner2 = await ffmpegTurn(async () => { order.push("inner2"); return 8; }, 5_000);
+    return inner + inner2;
+  }));
+  assert.equal(r, 15);
+  assert.deepEqual(order, ["outer", "inner", "inner2"]);
+  assert.ok(Date.now() - t0 < 1_000, `${Date.now() - t0} ms`);
+  // (…and turns outside it still go one after another)
+  const seen: string[] = [];
+  const sleep = (ms: number) => new Promise((r2) => setTimeout(r2, ms));
+  await Promise.all([asJob(() => ffmpegTurn(async () => { seen.push("a+"); await sleep(30); seen.push("a-"); })), asJob(() => ffmpegTurn(async () => { seen.push("b+"); await sleep(5); seen.push("b-"); }))]);
+  assert.deepEqual(seen, ["a+", "a-", "b+", "b-"]);
+  assert.equal(ffmpegTurns().running, 0);
+});
+
+test("the rules beside a house take never cut its own end — the ready-made cards keep their never and their sound", () => {
+  for (const s of HOUSE_SCARES_ALL) for (const ir of [true, false]) {
+    const p = houseScarePrompt(s, "<<<image_1>>>", { ir, seconds: 15 });
+    assert.ok(p.length <= 2400 && p.endsWith("No voice at all. No music."), `${s.key}: ${p.length}`);
+    assert.ok(p.includes(HOUSE_BOLTED));
+  }
+  const src = read("app", "lib", "house-cam.ts");
+  assert.ok(src.includes("const fits = [build(true, true), build(false, true), build(false, false)].find((t) => t.length <= 2400);"));
 });

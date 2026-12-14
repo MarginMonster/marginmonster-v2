@@ -33,6 +33,10 @@ export const TURN_BEAT_MS = 60_000;
 
 type Job = { beat?: () => unknown };
 const job = new AsyncLocalStorage<Job>();
+/** INSIDE A TURN ALREADY (2026-12-13, the house film "Back Door, Late": a take wrapped its level in a turn, and the level's
+ *  own runner asked for one too — it waited on the turn it was inside until the 12-minute bound let it go, twice, and the
+ *  film stood still ~25 minutes). A turn asked for from inside one runs at once: it IS that turn's work. */
+const holding = new AsyncLocalStorage<true>();
 
 /** Everything `work` does — every await, however deep, in whichever module — is a job's work: its encodes
  *  take turns. `beat` is called once a minute while one of them waits or runs (it must never throw). */
@@ -52,6 +56,8 @@ let running = 0;
 /** Run `run` when every turn asked for before it has ended (or `maxWaitMs` has gone by) — whoever asks.
  *  For work that is never urgent and is heavy: a presenter's 3D view is built this way. */
 export function ffmpegTurnAlways<T>(run: () => Promise<T>, maxWaitMs: number = FFMPEG_TURN_WAIT_MS, beat?: () => unknown, beatMs: number = TURN_BEAT_MS): Promise<T> {
+  // (asked from inside a turn: never waits on itself)
+  if (holding.getStore()) return Promise.resolve().then(run);
   const before = last;
   let bound: ReturnType<typeof setTimeout> | undefined;
   const alive = beat
@@ -67,7 +73,7 @@ export function ffmpegTurnAlways<T>(run: () => Promise<T>, maxWaitMs: number = F
     waiting--;
     running++;
     // `run` may throw before it returns a promise; that is a failed turn like any other
-    return Promise.resolve().then(run).finally(() => { running--; if (alive) clearInterval(alive); });
+    return holding.run(true, () => Promise.resolve().then(run)).finally(() => { running--; if (alive) clearInterval(alive); });
   });
   // whatever became of this turn, the next one may go when it has ended
   last = mine.then(() => undefined, () => undefined);

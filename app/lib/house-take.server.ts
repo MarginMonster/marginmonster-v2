@@ -389,7 +389,8 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   if (dressed && roomed) fs.rmSync(path.join(dir, roomed), { force: true });
   // (THE ROOM ALONE, levelled as a handheld take with nobody speaking is — TAKE_ROOM_LUFS, its peaks held under the
   //  limiter: 2026-12-13, "Home Late" peaked at -1.3 dB. A film's join is levelled again — footage-film.server.ts)
-  if (outName !== rawName) { try { await turn(() => levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL)); await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* left as it was */ } }
+  //  (levelFilm's own runner takes its turn — it is never wrapped in one: ffmpeg-turn.ts)
+  if (outName !== rawName) { try { await levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL); await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* left as it was */ } }
   clock("dress");
   // (THE FINISHED CLIP, looked at once for the one cast — likeness, signature, lit by the room: recorded, never rolled
   //  again. Where they stand: the arrival's second and one more; a moment that goes on from the last, its middle)
