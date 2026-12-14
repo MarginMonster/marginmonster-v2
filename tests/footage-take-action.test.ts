@@ -93,7 +93,7 @@ test("a take with an end frame goes to the O3 image-to-video endpoints with its 
   assert.ok(ts.includes("...(o.last ? { endImage: o.last } : { referenceImages: o.who ? [o.scene, o.who] : [o.scene] })"));
   assert.ok(ts.includes("...(o.last ? { end_image: o.last } : { reference_images: o.who ? [o.scene, o.who] : [o.scene] })"));
   assert.ok(ts.includes('o.last ? FAL_OMNI_ENDS : FAL_OMNI') && ts.includes('o.last ? FAL_OMNI_ENDS_STD : FAL_OMNI_STD'));
-  assert.ok(ts.includes('const ends = resume.ckLast && resume.ckLast !== "-" ? imageRef(base, resume.ckLast) : undefined;'));
+  assert.ok(ts.includes('const ends = glimpseShort ? imageRef(base, firstFrame) : resume.ckLast && resume.ckLast !== "-" ? imageRef(base, resume.ckLast) : undefined;'));
 });
 
 test("the writers: a figure that comes in STAYS unless the idea says it goes; the one take's direction asks for its last frame", () => {

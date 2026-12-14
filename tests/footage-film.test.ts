@@ -1223,7 +1223,7 @@ test("THE JOIN AND THE PIECE: measured or the job fails; levelled where somebody
   // the takes' own rate control, capped (grain is incompressible)
   assert.ok(srv.includes('"-crf", "20", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M"'));
   // THE LEVEL every film plays at — where somebody speaks; a house camera's film is the room alone
-  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ }'));
+  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting) : ROOM_LEVEL); } catch { /* left as it was */ }'));
   // THE PIECE: still a take — the Archive's footage family, its cover and its labels (archive-cover.ts, web.archive.tsx)
   assert.ok(srv.includes('type: "VIDEO_AD",') && srv.includes("title: `Found Footage — ${String(film.title || \"a film\").slice(0, 60)}`,"));
   assert.ok(srv.includes('bodyJson: JSON.stringify({ style: "TAKE", videoUrl: `/renders/${outName}`, prompt: opts.idea || film.title || "", script: lines.map((l) => l.text).join(" … ") }),'));

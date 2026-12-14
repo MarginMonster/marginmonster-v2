@@ -55,7 +55,7 @@ import { withStopPoint } from "./stop-point";
 import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
 import { castSignature, missingFix, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
-import { castLitQuestion, castRollQuestion, readCastRoll, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
+import { castLitQuestion, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
 import { briefHold, entranceIn, entranceOf } from "./figure-entrance";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
@@ -64,8 +64,8 @@ import { levelFilm } from "./film-loudness.server";
 import { persistRemote, repRun } from "./image-generation.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
-import { figureClockFor, filmerShown, isGlimpse, peopleHeard, TAKE_OPENS_SECONDS } from "./take";
-import { ROOM_LEVEL, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
+import { figureClockFor, filmerShown, glimpseShortOn, isGlimpse, peopleHeard, TAKE_OPENS_SECONDS } from "./take";
+import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, hasAudioStream, repCreate, repPoll } from "./ugc-ad-pipeline.server";
 import { stingMix, type Fear } from "./scare-dial";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
@@ -331,6 +331,26 @@ export async function castRollLook(file: string, portrait: string, signature: st
     console.log(`[take] the finished clip at ${at}s: ${!seen.seen ? "nobody in it" : seen.same ? "it is them" : "NOT them"}${seen.missing.length ? ` — missing: ${seen.missing.join(", ")}` : ""} (${seen.why || "no reason given"})`);
     return { what: "[take] the finished clip", same: seen.seen && seen.same, missing: seen.missing, ...(o.lit && seen.seen && typeof seen.pasted === "boolean" ? { pasted: seen.pasted } : {}), ...(o.lit && seen.seen && seen.visible === false ? { lost: true } : {}), ...(o.glimpse && seen.seen && typeof seen.whole === "boolean" ? { whole: seen.whole } : {}), ...(seen.why ? { why: seen.why } : {}), at, kept: "recorded" };
   } catch (e) { console.error(`[take] the finished clip could not be looked at: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
+}
+
+/** HOW LONG THEY ARE SEEN in a finished clip (footage-cast.ts → seenQuestion): every SEEN_STEP s, one grid, one question —
+ *  null when it cannot be made or read. Recorded only. */
+export async function castSeenSpan(file: string, portrait: string, signature: string, base: string): Promise<CastCheck | null> {
+  try {
+    const total = (await secondsOf(file)) || TAKE_SECONDS;
+    const n = Math.max(1, Math.min(30, Math.floor(total / SEEN_STEP)));
+    const rows = Math.ceil(n / SEEN_COLS);
+    const out = path.join(renders(), `seenspan-${stamp()}.jpg`);
+    const r = await run("ffmpeg", ["-v", "error", "-y", "-i", file, "-vf", `fps=${1 / SEEN_STEP},scale=240:-2,tile=${SEEN_COLS}x${rows}:padding=4`, "-frames:v", "1", "-q:v", "4", out], 60_000);
+    if (r.code !== 0 || !fs.existsSync(out)) return null;
+    const grid = `data:image/jpeg;base64,${fs.readFileSync(out).toString("base64")}`;
+    try { fs.unlinkSync(out); } catch { /* a scratch picture */ }
+    const frames = readSeenFrames(await anthropicVision(seenQuestion(n, signature), [imageRef(base, portrait), grid], { maxTokens: 200, model: "claude-sonnet-4-6" }), n);
+    if (!frames) return null;
+    const span = seenSpan(frames);
+    console.log(`[take] seen across the clip: ${span ? `${span.seenS} s (${span.seenFrom}–${span.seenTo} s)` : "not at all"}`);
+    return { what: "[take] seen across the clip", kept: "recorded", ...(span || { seenS: 0 }) };
+  } catch (e) { console.error(`[take] the clip could not be sampled: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
 /** THE LOOK AT A STILL NOBODY CAST IS IN (footage-cast.ts → placeQuestion): a camera's display drawn in, and where a figure
@@ -765,7 +785,7 @@ export type TakeOptions = {
   turn?: <T>(run: () => Promise<T>) => Promise<T>;
   /** what its dressing prints instead of today: the clock its card says (a body cam's), the date and the hour a
    *  camcorder burns into its corner */
-  look?: Pick<TakeDress, "clock" | "stamp" | "counter" | "phone" | "digital" | "square" | "tape">;
+  look?: Pick<TakeDress, "clock" | "stamp" | "counter" | "phone" | "digital" | "square" | "tape" | "sting">;
   /** the phone, seen in a hand: the hand's skin tone (unset: the screen fills the frame) */
   hand?: string;
   /** A CARRIED MOMENT of a film (FOOTAGE_CARRY): its direction holds the shot it opens on — take.ts → carriedPrompt */
@@ -951,6 +971,10 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   // (…and WHERE IN THE FRAME the way in is, as the kept still was read — said in the clock: "Behind the Cake (2)")
   const entranceAt = opts.carried?.entranceAt || [...castCheck].reverse().find((c) => c.entranceAt)?.entranceAt;
   const carried = opts.carried ? { ...opts.carried, ...(opts.fear ? { fear: opts.fear } : {}), ...(faceHidden ? { faceHidden } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}), ...(entranceAt ? { entranceAt } : {}) } : null;
+  // (THE SHORT GLIMPSE — take.ts → glimpsePrompt: a figure that comes AND goes is rolled on a short direction that ends on
+  //  its own first frame, the way in empty again, and is carried in its own words — no picture can ride with an end frame)
+  const glimpseShort = !!carried && !carried.there && carried.seen !== false && glimpseShortOn() && isGlimpse(lit, carried.line);
+  if (carried && glimpseShort) { carried.short = true; if (signed) carried.looks = castWords(signed); }
   const direction = (ref: string) => (carried ? carriedPrompt(lit, camera, ref, keeps && carried.seen !== false ? { ...carried, keeps } : carried) : takePrompt(lit, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)
@@ -958,7 +982,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   // (EVERY TRY AT THE ROLL, for the record: which host, how long, why it failed — and why it was rolled again)
   const rollLog: NonNullable<MadeTake["rollLog"]> = [];
   const roll = async (): Promise<string> => {
-    const ends = resume.ckLast && resume.ckLast !== "-" ? imageRef(base, resume.ckLast) : undefined;
+    const ends = glimpseShort ? imageRef(base, firstFrame) : resume.ckLast && resume.ckLast !== "-" ? imageRef(base, resume.ckLast) : undefined;
     // (THE CAST MUST CARRY into the take too: the still it starts from was drawn with them — or, ending on a frame where no
     //  portrait can ride, their own words are in the direction, word for word; else no roll at all)
     const g = opts.guardCast || castFig;
@@ -1042,6 +1066,11 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     const fc = carried ? figureClockFor(lit, carried, seconds) : null;
     const c = await castRollLook(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base, fc ? { at: fc.clock.mid - trimmed, lit: true, glimpse: fc.clock.back != null } : {});
     if (c) castCheck.push(c);
+    // (…a JUMPSCARE looked at again where its face fills the frame — at the end, less a third of a second: 2026-12-13, "The
+    //  Hallway Light (5)" was looked at only at 5.3 s, before the rush, and her ordinary eyes at 8.5–10 s went unrecorded)
+    if (typeof opts.look?.sting === "number") { const j = await castRollLook(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base, { at: seconds - trimmed - 0.3, lit: true }); if (j) castCheck.push({ ...j, what: "[take] the finished clip, the jumpscare's end" }); }
+    // (…and a SHORT GLIMPSE sampled across the clip: how long they are seen, first to last — take.ts → glimpsePrompt)
+    if (glimpseShort) { const s = await castSeenSpan(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base); if (s) castCheck.push(s); }
   }
   const handHeld = HAND_CAMS.includes(camera);
   const voiced = await voiceTake(rawName, take, trimmed, opts.voice, { idea: opts.spokenIdea ?? opts.idea ?? "", hand: handHeld }, voiceRec);
@@ -1073,7 +1102,9 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   //     catalogue is −16: on a phone the one filming was barely there (2026-11-25). Never the roll itself.
   //     …and a take with NOBODY SPEAKING is the room alone: levelled to TAKE_ROOM_LUFS, never turned up into its hiss
   //     (2026-12-13: two room-only takes finished at -16 LUFS, peaks -0.3 dB)
-  if (outName !== rawName) { try { if (voiced) await levelFilm(outPath); else await levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ } }
+  //     (…and a JUMPSCARE's room is measured before its hit, the hit kept loud — take.ts → jumpLevel)
+  const stingAt = typeof opts.look?.sting === "number" ? opts.look.sting : null;
+  if (outName !== rawName) { try { if (voiced) await levelFilm(outPath); else await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); } catch { /* left as it was */ } }
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }
   if (dressed && voiced) fs.rmSync(path.join(dir, voiced.name), { force: true });
   clock("level");

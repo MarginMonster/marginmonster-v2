@@ -73,7 +73,7 @@ import { generateHouseTake, houseTakePictures, keptHouseFor, makeHouseTake } fro
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import type { VoiceRecord } from "./take.server";
-import { ROOM_LEVEL, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, filmerShown, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
+import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, filmerShown, glimpseShortOn, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
 import { footageLastPrompt, lastFrameWanted, POV_TALL_LIGHT } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
 const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
@@ -856,7 +856,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           // THE LAST FRAME (one take): drawn from its first, only what the take's own last frame says changed
           if (lastFrameOn() && !text(records[i].ckLast)) {
             let lastPic = "-";
-            if (lastFrameWanted({ oneShot, first, last: d.take.last, seen: d.seen && !!film.thing, glimpse: isGlimpse(d.take) })) {
+            if (lastFrameWanted({ oneShot, first, last: d.take.last, seen: d.seen && !!film.thing, glimpse: isGlimpse(d.take, film.moments[i]?.line) && !glimpseShortOn() })) {
               const opened = text(records[i].ckOpens);
               const fromPic = opened && opened !== "-" ? opened : text(records[i].ckStill);
               try { if (fromPic) lastPic = await drawPicture({ prompt: footageLastPrompt(film, d.take.last || "", false), image_input: [imageRef(base, fromPic)], aspect_ratio: aspect, output_format: "jpg" }, true); }
@@ -951,7 +951,10 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       // THE LEVEL every film plays at — where somebody speaks.
       //  (…and a film where nobody speaks is the room alone: TAKE_ROOM_LUFS, never into its hiss — 2026-12-13)
       //  (…a house camera's film too, 2026-12-13 — "Home Late" peaked at -1.3 dB: the room alone, its peaks held)
-      try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ }
+      //  (…and a JUMPSCARE's film is measured up to its hit: where the last moment starts in the join, plus its sting)
+      const lastAt = made.findIndex((x) => x.i === film.moments.length - 1);
+      const joinedSting = fOpts.fear?.jump && lastAt >= 0 && typeof j.starts[lastAt] === "number" ? j.starts[lastAt] + jumpClock(film.moments[film.moments.length - 1].seconds || fOpts.seconds, { camera }).at : null;
+      try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting) : ROOM_LEVEL); } catch { /* left as it was */ }
       try { await mirrorRender(j.name, fs.readFileSync(path.join(dir, j.name))); } catch { /* the disk copy is what is used */ }
       await ckpt({ ckFj: JSON.stringify(j) });
       await writing;

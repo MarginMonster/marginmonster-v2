@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GLIMPSE_LINE, glimpseLine, isGlimpse, thereFromStart } from "../app/lib/take.ts";
+import { GLIMPSE_LINE, RUSH_LINE, glimpseLine, isGlimpse, thereFromStart } from "../app/lib/take.ts";
 import { entranceOf, openingOf } from "../app/lib/figure-entrance.ts";
 
 /* SHE STOOD THERE ALL TEN SECONDS (2026-12-13, camcorder "Behind the Hallway Door (2)", The Neighbour): the line said she
@@ -29,8 +29,8 @@ test("…and each one's way in is the hallway doorway", () => {
 });
 
 test("the verbs and the clock that make a glimpse; a figure that simply stands is still there", () => {
-  for (const w of ["she peers round the corner", "he peeks out from the wardrobe", "she steps back behind the curtain", "and then she is gone", "for a moment a face", "briefly at the window", "at about 3 seconds she looks in and by about 5 seconds she has turned away"]) assert.ok(GLIMPSE_LINE.test(w), w);
-  for (const w of ["she stands at the end of the hall, smiling", "he sits on the bed facing the wall", "at about 4 seconds she turns her head"]) assert.ok(!GLIMPSE_LINE.test(w), w);
+  for (const w of ["she peers round the corner", "he peeks out from the wardrobe", "she steps back behind the curtain", "and then she is gone", "for a moment a face", "briefly at the window"]) assert.ok(GLIMPSE_LINE.test(w), w);
+  for (const w of ["she stands at the end of the hall, smiling", "he sits on the bed facing the wall", "at about 4 seconds she turns her head", "at about 3 seconds she looks in and by about 5 seconds she has turned away"]) assert.ok(!GLIMPSE_LINE.test(w), w);
   assert.equal(thereFromStart({ who: "the woman", beats: ["The woman stands at the end of the hall, smiling.", "", ""] }, "she stands at the end of the hall, smiling, and does not move"), true);
   // the film asks with the moment's own line
   assert.ok(src("../app/lib/footage-film.server.ts").includes("thereFromStart(d.take, film.moments[i]?.line)"));
@@ -40,4 +40,26 @@ test("the light outranks a small likeness difference: a pasted or lost first is 
   const t = src("../app/lib/take.server.ts");
   assert.ok(t.includes("export const LIGHT_OVER_LIKENESS = 0.1;"));
   assert.ok(t.includes("(d2 <= (dist as number) || (forLight && d2 - (dist as number) <= LIGHT_OVER_LIKENESS))"));
+});
+
+/* A RUSH IS THERE (2026-12-13, phone + Lullaby + Jumpscare, "The Hallway Light (5)"): this line was recorded figure:"leaves",
+ * entrance:true, the still drawn as an empty hall, and she peeked round a corner before the rush. A clock pair alone is not a
+ * glimpse; "already stands", "is still", "rushes forward" are a figure that is THERE. */
+const RUSH = "The phone films down the dark hallway; at the far end under the ceiling light the woman already stands facing the camera, head tilted hard to one side, her too-wide smile fixed; at about 4 seconds she is still, unmoving, and by about 7 seconds she rushes forward at an inhuman speed";
+
+test("the Lullaby rush line is THERE from the start — not a glimpse, no way in", () => {
+  assert.equal(glimpseLine(RUSH), false);
+  assert.equal(isGlimpse({ beats: ["She stands at the far end.", "She is still.", "She rushes forward."] }, RUSH), false);
+  assert.equal(thereFromStart({ who: "the woman", beats: ["The woman stands at the far end, facing the camera.", "", ""] }, RUSH), true);
+  assert.equal(thereFromStart({ who: "the woman", beats: ["The phone films the hall.", "", ""], there: true }, RUSH), true);
+  // the take only looks for a way in when the figure is not there (take.server.ts)
+  assert.ok(src("../app/lib/take.server.ts").includes("const entrance = opts.carried && !opts.carried.there ? entranceOf("));
+});
+
+test("a rush is never 'leaves', even with a peek in it; a leave verb is still a glimpse", () => {
+  for (const w of ["she lunges at the camera", "he charges straight down the hall", "her face fills the frame", "she runs toward the lens"]) assert.ok(RUSH_LINE.test(w), w);
+  assert.equal(glimpseLine("she peeks round the corner, then rushes forward"), false);
+  assert.equal(glimpseLine("she peeks round the corner and pulls back out of sight"), true);
+  // the end frame is chosen with the moment's own line too
+  assert.ok(src("../app/lib/footage-film.server.ts").includes("glimpse: isGlimpse(d.take, film.moments[i]?.line)"));
 });

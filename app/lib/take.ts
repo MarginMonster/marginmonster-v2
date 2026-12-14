@@ -357,10 +357,10 @@ export function takeStillPrompt(t: Pick<Take, "still" | "genre"> & { tod?: strin
   const unseen = t.genre === "drama" || t.filmerSeen ? "" : ` ${FILMER_UNSEEN}`;
   // (WHO'S IN IT, 2026-12-12: a cast figure's portrait is the reference picture — it is drawn as it IS, never "made wrong")
   const kids = childSafe(t.still), far = t.genre === "drama" || t.genre === "plain" ? "" : farPicture(t.still);
-  if (cast && t.genre !== "drama") return `${pose ? `${poseFirst(pose)} ` : ""}${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : caughtAt(t.tod)} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature.`;
-  if (t.genre === "drama") return `${shapeOf(aspect)} ${DRAMA_CAUGHT} ${one(t.still, 700)} ${DRAMA_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature.`;
-  if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature.`;
-  return `${shapeOf(aspect)} ${caughtAt(t.tod)} ${one(t.still, 700)}${far} ${TAKE_WRONG} ${TAKE_HIDDEN}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature.`;
+  if (cast && t.genre !== "drama") return `${pose ? `${poseFirst(pose)} ` : ""}${shapeOf(aspect)} ${t.genre === "plain" ? PLAIN_CAUGHT : caughtAt(t.tod)} ${one(t.still, 700)}${far} ${castHeld("the reference image", light, pose)}${t.genre === "plain" ? ` ${PLAIN_BOUNDS}` : ""}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature. No date or time stamp, no camera display — the camera's screen is put on afterwards.`;
+  if (t.genre === "drama") return `${shapeOf(aspect)} ${DRAMA_CAUGHT} ${one(t.still, 700)} ${DRAMA_BOUNDS} Nothing written anywhere in the picture. No watermark, no signature. No date or time stamp, no camera display — the camera's screen is put on afterwards.`;
+  if (t.genre === "plain") return `${shapeOf(aspect)} ${PLAIN_CAUGHT} ${one(t.still, 700)} ${PLAIN_BOUNDS}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature. No date or time stamp, no camera display — the camera's screen is put on afterwards.`;
+  return `${shapeOf(aspect)} ${caughtAt(t.tod)} ${one(t.still, 700)}${far} ${TAKE_WRONG} ${TAKE_HIDDEN}${kids}${unseen} Nothing written anywhere in the picture. No watermark, no signature. No date or time stamp, no camera display — the camera's screen is put on afterwards.`;
 }
 
 /** The picture model's prompt for the take's FIRST frame — off its subject — drawn FROM the scene's own
@@ -468,15 +468,20 @@ export type Carried = {
   entrance?: string;
   /** …and where in the frame it is, read off the kept still ("left" | "centre" | "right") */
   entranceAt?: string;
+  /** THE SHORT GLIMPSE (glimpsePrompt): a figure that comes AND goes, rolled on a short direction that ends on its own
+   *  first frame — the way in empty again — and carried in its own words (`looks`) */
+  short?: boolean;
   /** how long a glimpse holds when the idea keeps it brief — "for a second" (figure-entrance.ts → briefHold) */
   hold?: number;
   /** THE SCARY METER AND THE JUMPSCARE (scare-dial.ts) — the member's, as fields; the jump only on the film's last take */
   fear?: Fear;
 };
 /** what a take's direction says of the meter and the jumpscare (scare-dial.ts): "" for neither */
-export function fearTakeLines(fear: Fear | undefined, secs: number, camera: CameraLook, who: string, kids: boolean): string[] {
+export function fearTakeLines(fear: Fear | undefined, secs: number, camera: CameraLook, who: string, kids: boolean, keeps?: string): string[] {
   if (!fear) return [];
-  return [FEAR_TAKE[fear.level], fear.jump ? jumpClock(secs, { camera, who, kids }).line : ""].filter(Boolean);
+  // (the wrong part of a cast figure, from its signature — "ALWAYS, EVERY FRAME, whatever they do: <wrong>; the <kept>…")
+  const look = /:\s*([^;—]+?)\s*(?:;|—)/.exec(keeps || "")?.[1]?.trim();
+  return [FEAR_TAKE[fear.level], fear.jump ? jumpClock(secs, { camera, who, kids, ...(look ? { look } : {}) }).line : ""].filter(Boolean);
 }
 
 /** A FIGURE THAT COMES IN (and, a glimpse, goes) — its clock (figure-entrance.ts → figureClock); null when nobody comes
@@ -514,9 +519,13 @@ export const GLIMPSE_LINE = new RegExp([
   String.raw`\b(?:is|are) gone\b`,
   String.raw`\bstays? empty\b`,
   String.raw`\bfor (?:a|one) (?:second|moment|split second|heartbeat)\b|\bbriefly\b`,
-  String.raw`\bat about \d+(?:\.\d+)? seconds?\b[^.]*?\bby about \d+(?:\.\d+)? seconds?\b`,
 ].join("|"), "i");
-export const glimpseLine = (...texts: ReadonlyArray<unknown>): boolean => GLIMPSE_LINE.test(texts.map((x) => String(x ?? "")).join(" "));
+/** A RUSH IS NEVER A GLIMPSE (2026-12-13, phone + Lullaby + Jumpscare, "The Hallway Light (5)": "…already stands facing the
+ *  camera … at about 4 seconds she is still, unmoving, and by about 7 seconds she rushes forward" was read as a glimpse off its
+ *  "at about … by about" pair — the still drew an empty hall and she peeked round a corner before the rush). A clock alone is
+ *  only a clock: a glimpse needs a hide-or-leave verb, and a figure that rushes at the camera is THERE, it does not leave. */
+export const RUSH_LINE = /\b(?:rush(?:es|ing)?|charg(?:es|ing)|lung(?:es|ing)|hurtl(?:es|ing)|sprint(?:s|ing)?|bolt(?:s|ing)?|runs?|running|races?|racing) (?:forward|straight|at|toward|towards|up to|down the|the length|right at)\b|\bfills? the (?:frame|screen|lens)\b/i;
+export const glimpseLine = (...texts: ReadonlyArray<unknown>): boolean => { const all = texts.map((x) => String(x ?? "")).join(" "); return GLIMPSE_LINE.test(all) && !RUSH_LINE.test(all); };
 export function thereFromStart(t: Pick<Take, "who" | "beats"> & { there?: boolean }, line?: string): boolean {
   // (the line's own verbs and clock outrank the writer's "there" and where the figure is named)
   if (glimpseLine(line, ...(t.beats || []))) return false;
@@ -550,9 +559,39 @@ const BRIEF = /\b(?:lean(?:s|ing)? (?:out|round|around|past)|peer(?:s|ing)?|peek
  *  and spawned out"): from somewhere the frame gives it, back the same way, never faded in or out in place. */
 export const ARRIVES_MOVING = "never fades or materialises in or out in place";
 /** A GLIMPSE, in any words — its beats give way to the glimpse, the whole of its take (carriedPrompt). */
-export const isGlimpse = (t: Pick<Take, "beats">, line?: string): boolean => GLIMPSE.test(t.beats.join(" ")) || BRIEF.test(t.beats.join(" ")) || glimpseLine(line, ...t.beats);
+export const isGlimpse = (t: Pick<Take, "beats">, line?: string): boolean => !RUSH_LINE.test([line ?? "", ...t.beats].join(" ")) && (GLIMPSE.test(t.beats.join(" ")) || BRIEF.test(t.beats.join(" ")) || glimpseLine(line, ...t.beats));
 /** …and only a head comes past the edge, its face as the idea has it — closed and still, unless the words say a mouth */
 const SAYS_MOUTH = /\b(?:snarl\w*|grin\w*|bared?|bares|baring|teeth|fangs?|open mouth|mouth (?:open|wide|hangs)|smil\w*|grimac\w*|scream\w*)\b/i;
+/** THE SHORT GLIMPSE (2026-12-13, camcorder "Behind the Hallway Door (3)": the full direction — clock, rules, the portrait —
+ *  was ignored and The Neighbour stood whole in the doorway from 1 s to the end. Tested on Replicate from that clip's own
+ *  first frame: a SHORT direction that leads with the action, ending on the SAME empty frame, gave a head and one shoulder
+ *  leaning out from behind the doorway's left edge for ~2.8 s (1.9–4.7 s), the doorway empty before and after; without the
+ *  end frame she stayed 7.5 s. Kling 3 Omni takes at most two pictures with an end frame — "Cannot use reference images
+ *  together with end_image" — so who they are goes in WORDS, as fully as the short budget allows, with the face they must
+ *  NOT make: the end-frame roll gave a laughing young woman.) Only the hard rules stay, in their shortest form.
+ *  (…rolled again on this direction, 2026-12-13: The Neighbour's words were put on the MOTHER at the table — the same age,
+ *  a woman — for a second and back, and nobody came to the doorway; Lullaby leaned out on the right, so dark her face barely
+ *  read. So: they are somebody ELSE, everyone keeps their own face, and the room's light reaches the face at the edge.) */
+const GLIMPSE_OPEN_MOUTH = /\b(?:snarl\w*|bared?|bares|baring|teeth|fangs?|open mouth|mouth (?:open|wide|hangs|gapes)|jaw hung|scream\w*)\b/i;
+export const glimpseShortOn = (env: string | undefined = process.env.GLIMPSE_SHORT): boolean => String(env || "").trim().toLowerCase() !== "off";
+export function glimpsePrompt(t: Take, camera: CameraLook, c: Carried): string {
+  const who = one(t.who, 40) || "someone";
+  const poss = /\b(?:she|woman|girl|lady|mother|mum|mom|grandma|wife)\b/i.test(who) ? "her" : /\b(?:he|man|boy|father|dad|grandpa|husband)\b/i.test(who) ? "his" : "its";
+  const pron = poss === "her" ? "she" : poss === "his" ? "he" : "it";
+  const where = String(c.entrance || "").trim() || "the doorway";
+  const side = c.entranceAt === "left" || c.entranceAt === "right" ? c.entranceAt : "";
+  const looks = String(c.looks || "").replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  const face = GLIMPSE_OPEN_MOUTH.test(looks) ? `${cap(poss)} face never changes.` : `${cap(poss)} face never changes: not cheerful, not laughing, not talking — mouth closed.`;
+  return [
+    `${heldFor(camera, t.tod)}. One continuous shot, no cuts, nothing written on screen; nobody speaks.${childSafe(t.still, c.asIs, c.line, ...t.beats)}`,
+    `${stop(one(c.asIs, 240))}${c.noticed ? "" : " Nobody looks round."}`,
+    `For most of the shot ${where}${side ? ` on the ${side}` : ""} is empty. Once, briefly, ${who}'s head and one shoulder lean out from behind the ${side ? `${side} ` : ""}edge of ${where} — the wall hides the rest — ${pron} holds still for one second, staring, and pulls back behind it. ${cap(where)} is empty again until the end.`,
+    looks ? `${cap(pron)} is ${looks}. ${face}` : face,
+    `${cap(pron)} is somebody else, never one of the people already in the picture: they keep their own faces and clothes throughout.`,
+    `Lit only by the room's own light, enough of it on ${poss} face at the edge that it reads at a glance.`,
+  ].join(" ").replace(/\s+/g, " ").trim();
+}
+
 export const NOBODY_THERE = "Nothing and nobody else is in it: every doorway, window and dark place stays EMPTY and dark — no person, no figure, no face, no shape, nobody standing anywhere.";
 
 /** HOLD THE SHOT (the owner's "Candles Out", 2026-12-13: its second moment whipped off the family to a close-up of the
@@ -582,6 +621,7 @@ export const HOLD_STATE_SHORT = "Everything in the first frame stays as it is un
 const clip = (s: string, max: number): string => { const x = one(s, 320); if (x.length <= max) return x; const c = x.slice(0, max); const sp = c.lastIndexOf(" "); return (sp > max * 0.6 ? c.slice(0, sp) : c).replace(/[,;:\s]+$/, "").replace(/(?:[,;]?\s+(?:and|or|but|with|to|the|a|an|of|as|then))+$/i, "").replace(/[,;:\s—-]+$/, ""); };
 
 export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carried, squeeze = 0): string {
+  if (c.short && c.seen !== false && !c.there) return glimpsePrompt(t, camera, c);
   if (c.opening) return oneTakePrompt(t, camera, ref, c);
   const plain = t.genre === "plain" || t.genre === "drama";
   const who = one(t.who, 40) || "it";
@@ -607,7 +647,7 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     `${heldFor(camera, t.tod, plain)}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
     `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : HOLD_SHOT}`,
     ...(tb ? [oneChangeLine(tb, !!c.faceHidden, t.seconds ?? TAKE_SECONDS, camera === "pov" || !!c.moves)] : []),
-    ...(seen && !plain ? fearTakeLines(c.fear, t.seconds ?? TAKE_SECONDS, camera, cap(who), !!childSafe(t.still, ...t.beats)) : []),
+    ...(seen && !plain ? fearTakeLines(c.fear, t.seconds ?? TAKE_SECONDS, camera, cap(who), !!childSafe(t.still, ...t.beats), c.keeps) : []),
     ...(seen && !plain && c.keeps && squeeze < 3 ? [heldSignature(c.keeps, t.seconds ?? TAKE_SECONDS, [c.line, b1].join(" "))] : []),
     `AS IT STANDS: ${stop(one(c.asIs, 320))} ${squeeze >= 3 ? HOLD_STATE_SHORT : HOLD_STATE}${squeeze >= 1 ? "" : ` ${NOTHING_APPEARS}`}`,
     `WHAT HAPPENS, in this same frame — and it really happens, on screen, in these ${t.seconds ?? TAKE_SECONDS} seconds: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)} ${CHANGES_STAY}`,
@@ -677,7 +717,7 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
     ...(tb && !fc?.own ? [oneChangeLine(tb, !!c.faceHidden, secs, camera === "pov" || !!c.moves, c.hold)] : []),
     ...(fc ? [fc.clock.line] : []),
-    ...(seen ? fearTakeLines(c.fear, secs, camera, cap(who), !!childSafe(t.still, ...t.beats)) : []),
+    ...(seen ? fearTakeLines(c.fear, secs, camera, cap(who), !!childSafe(t.still, ...t.beats), c.keeps) : []),
     // (WHAT MAKES THEM THEM, as a state held on the clock — figure-pose.ts → heldSignature)
     seen && c.keeps ? heldSignature(c.keeps, secs, [c.line, ...t.beats].join(" ")) : "",
     tb || fc ? (c.bare ? "" : `Along the way: ${stop(b1)} ${stop(b2)} ${stop(b3)}`) : `0 to ${a} seconds: ${stop(b1)} ${a} to ${b} seconds: ${stop(b2)} ${b} to ${secs} seconds: ${stop(b3)}`,
@@ -966,6 +1006,12 @@ export const TAKE_ROOM_LEVEL_MAX_DB = 20;
 export const TAKE_ROOM_HISS_LUFS = -50;
 /** levelFilm's options for a take with nobody speaking */
 export const ROOM_LEVEL = { maxBoost: TAKE_ROOM_LEVEL_MAX_DB, peak: TAKE_HAND_PEAK, quietUnder: TAKE_ROOM_HISS_LUFS } as const;
+/** A JUMPSCARE IS ALLOWED ITS HIT (2026-12-13, phone + Lullaby + Jumpscare, "The Hallway Light (5)": the sting was mixed at -1 dB,
+ *  then the room leveller measured the whole clip — sting and all — turned it down 7 dB and held its peaks under -6 dB: the
+ *  hit finished at -13 dB, no louder than the room's own bumps). The room is measured only BEFORE the rush, levelled to
+ *  TAKE_ROOM_LUFS as any silent take, and the peaks are held at about -3 dB instead of -6. */
+export const JUMP_PEAK = 0.708;
+export const jumpLevel = (stingAt: number) => ({ ...ROOM_LEVEL, peak: JUMP_PEAK, measureTo: Math.max(1, Math.round((stingAt - 0.2) * 100) / 100) });
 /** under this after the lift, the room is next to nothing: the hiss bed comes up to a room tone */
 export const TAKE_ROOM_FLOOR_DB = -50;
 /** …and under this the engine gave silence, not a room */

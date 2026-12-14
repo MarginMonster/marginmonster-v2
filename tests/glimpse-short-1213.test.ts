@@ -1,0 +1,78 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { TAKE_REF, carriedPrompt, glimpsePrompt, glimpseShortOn, fearTakeLines } from "../app/lib/take.ts";
+import { SEEN_STEP, readSeenFrames, seenQuestion, seenSpan, castWords } from "../app/lib/footage-cast.ts";
+import { castSignature } from "../app/lib/figure-pose.ts";
+import { jumpClock } from "../app/lib/scare-dial.ts";
+
+/* THE SHORT GLIMPSE (2026-12-13, camcorder "Behind the Hallway Door (3)": the full direction was ignored and The Neighbour stood
+ * whole in the doorway from 1 s to the end). Tested on Replicate from that clip's own first frame: a short direction that leads
+ * with the action, ending on the SAME empty frame, gave a head and one shoulder from behind the doorway's left edge for ~2.8 s,
+ * the doorway empty before and after. No picture can ride with an end frame (Kling: "Cannot use reference images together with
+ * end_image"), so who they are goes in words — with the face they must NOT make. TEST — stock cast only. */
+const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+const NEIGHBOUR = "a neat woman of about forty who looks almost real: a faint waxy sheen on her skin, a wide fixed smile that never moves and unblinking eyes, short dark set hair, wearing a grey cardigan over a polka-dot blouse, a long dark skirt and flat shoes";
+const take = { title: "TEST", who: "the woman", still: "The family round the lit cake, the dark hallway doorway open on the left.", beats: ["The family sing round the cake.", "", ""], seconds: 8, genre: "creepy" } as never;
+const carried = { asIs: "Mum stands behind the lit birthday cake singing, three children in paper party hats sit round the table singing with her", line: "at about 4 seconds a woman leans her head out past the hallway door frame and pulls back out of sight", entrance: "the hallway doorway", entranceAt: "left", short: true, looks: castWords({ id: "neighbour", name: "The Neighbour", look: NEIGHBOUR, pic: "" }) };
+
+test("the short glimpse: action first, the way in empty before and after, head and one shoulder, the cast in its own words", () => {
+  const p = carriedPrompt(take, "camcorder", TAKE_REF.replicate, carried);
+  assert.equal(p, glimpsePrompt(take, "camcorder", carried));
+  assert.ok(p.length < 1300, String(p.length));
+  assert.ok(p.includes("For most of the shot the hallway doorway on the left is empty."));
+  assert.ok(p.includes("the woman's head and one shoulder lean out from behind the left edge of the hallway doorway — the wall hides the rest"));
+  assert.ok(p.includes("pulls back behind it. The hallway doorway is empty again until the end."));
+  assert.ok(p.includes(NEIGHBOUR), "the cast's words, word for word (castCarried)");
+  assert.ok(p.includes("not cheerful, not laughing, not talking — mouth closed"));
+  // (the second roll put her look on the MOTHER at the table: she is somebody else, everyone keeps their own face)
+  assert.ok(p.includes("She is somebody else, never one of the people already in the picture: they keep their own faces and clothes throughout."));
+  assert.ok(p.includes("enough of it on her face at the edge that it reads at a glance"));
+  // the hard rules, shortest form: no cuts, nothing written, nobody speaks, children safe, nobody looks round
+  for (const w of ["One continuous shot, no cuts, nothing written on screen; nobody speaks.", "Every child in it is ordinary, unharmed and fully clothed", "Nobody looks round."]) assert.ok(p.includes(w), w);
+  // none of the long direction's machinery
+  assert.ok(!p.includes(TAKE_REF.replicate) && !/THE LAST FRAME|AS IT STANDS/.test(p));
+});
+
+test("a figure whose words open its mouth is not told 'mouth closed'; no side known says no side", () => {
+  const p = glimpsePrompt(take, "phone", { ...carried, entranceAt: "centre", looks: "a man with bared teeth and a jaw hung too far" });
+  assert.ok(p.includes("His face never changes.") || p.includes("Her face never changes."));
+  assert.ok(!p.includes("mouth closed"));
+  assert.ok(p.includes("from behind the edge of the hallway doorway"));
+  assert.ok(!glimpseShortOn("off") && glimpseShortOn(undefined) && glimpseShortOn(""));
+});
+
+test("the take rolls a short glimpse on its own first frame as the END frame, the cast carried in words", () => {
+  const t = src("../app/lib/take.server.ts");
+  assert.ok(t.includes("const glimpseShort = !!carried && !carried.there && carried.seen !== false && glimpseShortOn() && isGlimpse(lit, carried.line);"));
+  assert.ok(t.includes("if (carried && glimpseShort) { carried.short = true; if (signed) carried.looks = castWords(signed); }"));
+  assert.ok(t.includes("const ends = glimpseShort ? imageRef(base, firstFrame) :"));
+  // the film does not draw a last frame for it
+  assert.ok(src("../app/lib/footage-film.server.ts").includes("glimpse: isGlimpse(d.take, film.moments[i]?.line) && !glimpseShortOn()"));
+  // a figure that is there keeps the long path
+  assert.ok(src("../app/lib/take.ts").includes("if (c.short && c.seen !== false && !c.there) return glimpsePrompt(t, camera, c);"));
+});
+
+test("how long they are seen: one grid, every half second, read to first/last/seconds", () => {
+  assert.equal(SEEN_STEP, 0.5);
+  assert.ok(seenQuestion(16, "x").includes("a grid of 16 small frames"));
+  assert.deepEqual(readSeenFrames('{"frames": [6, 5, 7, 7, 40, 0, 8]}', 16), [5, 6, 7, 8]);
+  assert.equal(readSeenFrames("nothing", 16), null);
+  // C's roll: seen in samples 5–10 (2.0–4.5 s) → from 2, to 5, 3 s
+  assert.deepEqual(seenSpan([5, 6, 7, 8, 9, 10]), { seenFrom: 2, seenTo: 5, seenS: 3 });
+  assert.equal(seenSpan([]), null);
+  const t = src("../app/lib/take.server.ts");
+  assert.ok(t.includes("if (glimpseShort) { const s = await castSeenSpan("));
+});
+
+test("a jumpscare holds the figure's wrongness up close, and its clip is looked at where the face fills the frame", () => {
+  const sig = castSignature("She looks like a real human woman, wrong ONLY in her solid black eyes and her smile, which is far too wide: ordinary human skin. Keep the long wet dark hair.", false);
+  const line = fearTakeLines({ level: "scary", jump: true }, 10, "phone", "The woman", false, sig).join(" ");
+  assert.ok(line.includes("up close, to the last frame, still her solid black eyes and her smile, which is far too wide: never an ordinary face, mouth closed"));
+  assert.ok(!jumpClock(10, { camera: "phone" }).line.includes("up close"));
+  assert.ok(src("../app/lib/take.server.ts").includes("{ at: seconds - trimmed - 0.3, lit: true }"));
+});
+
+test("a still never draws a date stamp or a camera display (2026-12-13: a PHONE still drew 'DEC 14 1998 – 11:42 PM')", () => {
+  assert.equal((src("../app/lib/take.ts").match(/No date or time stamp, no camera display — the camera's screen is put on afterwards\./g) || []).length, 4);
+});

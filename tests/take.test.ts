@@ -78,7 +78,7 @@ test("the scene is drawn by the creature recipe: caught, wrong, hidden — and n
   assert.ok(p.startsWith("Vertical 9:16 picture filling the whole upright frame edge to edge: no border, no black bars, never seen through a dark doorway that blacks out its sides. A single frame of real footage, caught by accident"));
   for (const part of [TAKE_CAUGHT, TAKE_WRONG, TAKE_HIDDEN, TAKE_IDEAS[0].still]) assert.ok(p.includes(part));
   assert.ok(p.indexOf(TAKE_CAUGHT) < p.indexOf(TAKE_IDEAS[0].still) && p.indexOf(TAKE_IDEAS[0].still) < p.indexOf(TAKE_WRONG));
-  assert.ok(p.endsWith("Nothing written anywhere in the picture. No watermark, no signature."));
+  assert.ok(p.endsWith("Nothing written anywhere in the picture. No watermark, no signature. No date or time stamp, no camera display — the camera's screen is put on afterwards."));
   assert.ok(takeStillPrompt(TAKE_IDEAS[1], "16:9").startsWith("Wide 16:9 picture."));
   assert.ok(/never CGI, never a 3D render, never an illustration/.test(TAKE_CAUGHT) && /No blood, no gore/.test(TAKE_HIDDEN));
 });
@@ -851,7 +851,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   // THE LEVEL every film plays at: the finished take (never the roll) is levelled before its copy is kept — the
   // hallway take came out at −28 LUFS, its voice at −30, where the catalogue is −16
   assert.ok(srv.includes('import { levelFilm } from "./film-loudness.server";'));
-  const lvl = srv.indexOf("if (outName !== rawName) { try { if (voiced) await levelFilm(outPath); else await levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL); } catch { /* left as it was */ } }");
+  const lvl = srv.indexOf("if (outName !== rawName) { try { if (voiced) await levelFilm(outPath); else await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); } catch { /* left as it was */ } }");
   assert.ok(lvl > 0 && lvl < srv.indexOf("if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); }"), "levelled before it is mirrored");
 });
 
@@ -908,7 +908,7 @@ test("A TAKE THAT IS NOT A SCARE (\"make it look banging and not limited\"): no 
   const { FILMER_UNSEEN, PLAIN_BOUNDS, PLAIN_CAUGHT, hurtIn, plainPrompt } = await import("../app/lib/take.ts");
   // THE PICTURE: caught as it happened, in whatever light there was — never the creature recipe
   const p = takeStillPrompt(DOG, "16:9");
-  assert.equal(p, `Wide 16:9 picture. ${PLAIN_CAUGHT} ${DOG.still} ${PLAIN_BOUNDS} ${FILMER_UNSEEN} Nothing written anywhere in the picture. No watermark, no signature.`);
+  assert.equal(p, `Wide 16:9 picture. ${PLAIN_CAUGHT} ${DOG.still} ${PLAIN_BOUNDS} ${FILMER_UNSEEN} Nothing written anywhere in the picture. No watermark, no signature. No date or time stamp, no camera display — the camera's screen is put on afterwards.`);
   for (const creature of [TAKE_CAUGHT, TAKE_WRONG, TAKE_HIDDEN]) assert.ok(!p.includes(creature));
   assert.ok(/never CGI, never a 3D render, never an illustration/.test(PLAIN_CAUGHT) && !/night|underexposed/.test(PLAIN_CAUGHT), "real footage, and no night is claimed");
   assert.equal(PLAIN_BOUNDS, "Everyone in it is fully clothed. No blood, no gore, nobody hurt.");

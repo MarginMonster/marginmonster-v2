@@ -41,7 +41,7 @@ import { EMPTY_HOUSE, GHOSTLY, HOUSE_IR_SOLID, HOUSE_SCARES, HOUSE_TAKE_SECONDS,
 import { houseTakeSeconds } from "./footage-options";
 import { oneTakeClock } from "./footage-film";
 import { mirrorRender } from "./object-storage.server";
-import { ROOM_LEVEL, TAKE_REF, TAKE_ROOM_LUFS, betterRoll, rollFaulty } from "./take";
+import { ROOM_LEVEL, jumpLevel, TAKE_REF, TAKE_ROOM_LUFS, betterRoll, rollFaulty } from "./take";
 import { levelFilm } from "./film-loudness.server";
 import { AVATAR_BY_ID } from "./avatars";
 import { dressedInWater } from "./story-picture";
@@ -384,7 +384,8 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const size = await sizeOf(soundPath);
   // (never shipped undressed: mustDress fails the job — and gives the tokens back — when the look will not render)
   const dressTries: DressTry[] = [];
-  const dressed = await turn(() => mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir, ...(o.fear?.jump ? { sting: jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: "house" }).at } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
+  const stingAt = o.fear?.jump ? jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: "house" }).at : null;
+  const dressed = await turn(() => mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir, ...(stingAt != null ? { sting: stingAt } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
   const finished = path.basename(dressed || soundPath);
   const outName = o.most ? await turn(() => capLength(finished, o.most as number)) : finished;
   const outPath = path.join(dir, outName);
@@ -393,7 +394,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   // (THE ROOM ALONE, levelled as a handheld take with nobody speaking is — TAKE_ROOM_LUFS, its peaks held under the
   //  limiter: 2026-12-13, "Home Late" peaked at -1.3 dB. A film's join is levelled again — footage-film.server.ts)
   //  (levelFilm's own runner takes its turn — it is never wrapped in one: ffmpeg-turn.ts)
-  if (outName !== rawName) { try { await levelFilm(outPath, TAKE_ROOM_LUFS, ROOM_LEVEL); await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* left as it was */ } }
+  if (outName !== rawName) { try { await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* left as it was */ } }
   clock("dress");
   // (THE FINISHED CLIP, looked at once for the one cast — likeness, signature, lit by the room: recorded, never rolled
   //  again. Where they stand: the arrival's second and one more; a moment that goes on from the last, its middle)

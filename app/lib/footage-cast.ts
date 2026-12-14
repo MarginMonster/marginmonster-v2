@@ -305,7 +305,30 @@ export type CastCheck = { what: string; distance?: number | null; again?: number
   /** the KEPT redraw, looked at again: did it still look pasted in (the first answer stays in `pasted`) */
   pastedKept?: boolean;
   /** (the finished clip, a figure that comes and goes) seen WHOLE, standing in the room, where only a head and shoulder were asked */
-  whole?: boolean };
+  whole?: boolean;
+  /** HOW LONG THEY ARE SEEN (the clip sampled every SEEN_STEP s — castSeenSpan): the first and last sample they are in, and
+   *  the seconds they are seen in all — "seen 2.8 s" read off the record (2026-12-13, the short glimpse) */
+  seenFrom?: number; seenTo?: number; seenS?: number };
+
+/** THE CLIP SAMPLED FOR WHEN THEY ARE SEEN: one picture of small frames, every SEEN_STEP seconds, read left to right and
+ *  top to bottom, beside the portrait — ONE question, not one per frame. */
+export const SEEN_STEP = 0.5;
+export const SEEN_COLS = 6;
+export const seenQuestion = (n: number, signature: string): string => `The FIRST picture is a character's portrait. The SECOND is a grid of ${n} small frames from one video, in time order, read left to right and top to bottom (frame 1 is top left), one every ${SEEN_STEP} seconds. In which frames can ANY part of this character be seen — even only a head or a face at the edge of a doorway? (${signature.replace(/\s+/g, " ").slice(0, 200)}) Count the other people in the video as NOT them. Answer ONLY with JSON: {"frames": [numbers]} — [] when they are in none.`;
+export function readSeenFrames(raw: unknown, n: number): number[] | null {
+  const s = String(raw ?? "");
+  try {
+    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { frames?: unknown };
+    if (!Array.isArray(o.frames)) return null;
+    return [...new Set(o.frames.map((x) => Math.round(Number(x))).filter((x) => Number.isFinite(x) && x >= 1 && x <= n))].sort((a, b) => a - b);
+  } catch { return null; }
+}
+/** frame k (1-based) is the sample at (k - 1) × SEEN_STEP: seen from the first, to the last plus one step */
+export function seenSpan(frames: ReadonlyArray<number>, step = SEEN_STEP): { seenFrom: number; seenTo: number; seenS: number } | null {
+  if (!frames.length) return null;
+  const r = (x: number) => Math.round(x * 10) / 10;
+  return { seenFrom: r((frames[0] - 1) * step), seenTo: r(frames[frames.length - 1] * step), seenS: r(frames.length * step) };
+}
 /** THE LOOK AT THE FINISHED CLIP (2026-12-13, "The Hallway Light": Lullaby came out upright, head straight, mouth neutral,
  *  and nothing on the record said so — for a figure that ARRIVES no picture with them in it is drawn before the roll, so
  *  only the clip can be looked at; a painted or monstrous face is not one Facenet scores). The vision reader is shown the

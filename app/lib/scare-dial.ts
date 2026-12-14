@@ -59,7 +59,7 @@ export const FEAR_TAKE: Readonly<Record<FearLevel, string>> = {
 
 /** THE RUSH ON THE TAKE'S CLOCK: where it starts (2–3 s before the end), how long it takes, and the line that says it */
 export const JUMP_RUSH_S = 0.6;
-export function jumpClock(seconds: number, o: { camera: string; who?: string; kids?: boolean }): { at: number; hit: number; line: string } {
+export function jumpClock(seconds: number, o: { camera: string; who?: string; kids?: boolean; /** what makes them wrong, held up close (2026-12-13, "The Hallway Light (5)": at 8.5–10 s the face filling the frame had ordinary eyes and no smile) */ look?: string }): { at: number; hit: number; line: string } {
   const secs = Math.max(6, Math.min(60, Math.round(seconds)));
   const at = Math.max(3, secs - 3), hit = Math.round((at + JUMP_RUSH_S) * 10) / 10;
   const who = String(o.who || "the figure").trim() || "the figure";
@@ -68,7 +68,7 @@ export function jumpClock(seconds: number, o: { camera: string; who?: string; ki
     : o.camera === "pov" ? "the view jerks back" : "the camera jerks back in the hand, no cut";
   return {
     at, hit,
-    line: `THE JUMPSCARE, on this clock: 0 to ${at} seconds as written; ${at} to ${hit} seconds ${who} RUSHES STRAIGHT AT THE LENS from exactly where they are — the whole distance in a fraction of a second, too fast for a person, jerky, never a blur; ${hit} to ${secs} seconds their face and body FILL THE FRAME, held; ${cam}.${o.kids ? " Only at the camera — nobody else is touched." : ""} The same look through the rush.`,
+    line: `THE JUMPSCARE, on this clock: 0 to ${at} seconds as written; ${at} to ${hit} seconds ${who} RUSHES STRAIGHT AT THE LENS from exactly where they are — the whole distance in a fraction of a second, too fast for a person, jerky, never a blur; ${hit} to ${secs} seconds their face and body FILL THE FRAME, held${o.look ? ` — up close, to the last frame, still ${o.look}: never an ordinary face, mouth closed` : ""}; ${cam}.${o.kids ? " Only at the camera — nobody else is touched." : ""} The same look through the rush.`,
   };
 }
 

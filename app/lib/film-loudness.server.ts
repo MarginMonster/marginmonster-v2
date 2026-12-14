@@ -11,11 +11,11 @@ import { levelGain, parseLoudness, peakOver } from "./narrated-core";
 
 /** `o` (2026-12-13, a take with nobody speaking — the room alone): `maxBoost` the most it is turned up, `peak` the
  *  limiter's ceiling (linear), `quietUnder` a level under which the sound is hiss or silence and is never turned up. */
-export async function levelFilm(filmPath: string, target = -16, o: { maxBoost?: number; peak?: number; quietUnder?: number } = {}): Promise<{ from: number; gain: number } | null> {
+export async function levelFilm(filmPath: string, target = -16, o: { maxBoost?: number; peak?: number; quietUnder?: number; /** measure only the first this-many seconds (a jumpscare: the room before its hit) */ measureTo?: number } = {}): Promise<{ from: number; gain: number } | null> {
   if (!fs.existsSync(filmPath)) return null;
   const tmp = filmPath.replace(/\.mp4$/, "") + ".lvl.mp4";
   try {
-    const probe = await runFfmpeg(["-i", filmPath, "-vn", "-af", `loudnorm=I=${target}:TP=-1.5:LRA=11:print_format=json`, "-f", "null", "-"]);
+    const probe = await runFfmpeg([...(o.measureTo && o.measureTo > 0 ? ["-t", String(o.measureTo)] : []), "-i", filmPath, "-vn", "-af", `loudnorm=I=${target}:TP=-1.5:LRA=11:print_format=json`, "-f", "null", "-"]);
     const m = parseLoudness(probe.stderr);
     if (!m) return null;
     const gain = o.quietUnder != null && m.i < o.quietUnder ? Math.min(0, levelGain(m, target, o.maxBoost)) : levelGain(m, target, o.maxBoost);
