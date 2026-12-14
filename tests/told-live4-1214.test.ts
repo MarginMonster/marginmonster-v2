@@ -63,7 +63,23 @@ test("the picture checks: a pasted-in head is nobody, a colour is part of a sign
 test("each scene's goes and why are on the record and the storyboard", () => {
   const n = src("../app/lib/narrated-story.server.ts");
   assert.ok(n.includes("{ const g = goesOut[i] || (goesOut[i] = { goes: 0, why: [] }); g.goes++; if (!got) g.why.push(\"no picture came back\"); }"));
-  assert.ok(n.includes("goesOut[i]?.why.push(whyNow.slice(0, 160));"));
+  assert.ok(n.includes("goesOut[i]?.why.push(whyNow.slice(0, 320));"));
   assert.ok(n.includes("if (sceneGoes) timing.goes = sceneGoes;"));
   assert.ok(src("../app/routes/web.film.tsx").includes("passed: r.placePassed || [], goes: r.sceneGoes || [] } : undefined;"));
+});
+
+test("his cap is NAMED in every picture of his face; the check's reading and the kept go are on the record (live 1cd3926d)", async () => {
+  const { faceHeld, headwearOf } = await import("../app/lib/story-wardrobe.ts");
+  const { parseStoryCastRead } = await import("../app/lib/story-picture.ts");
+  assert.equal(headwearOf("a heavyset man with a full dark beard, in a black baseball cap, wearing a navy coverall"), "a black baseball cap");
+  assert.equal(headwearOf("a woman wearing her red beanie and a grey hoodie"), "a red beanie");
+  assert.equal(headwearOf("a man with short dark hair"), "");
+  assert.ok(faceHeld("Daniel", 1, "a black baseball cap").includes("the same clean-shaven chin, a black baseball cap on Daniel's head exactly as in reference image 1 — never taken off, whatever Daniel wears — never older"));
+  assert.ok(faceHeld("Daniel", 1).includes("the same cap or hat (or none)"), "no cap known: as before");
+  assert.deepEqual(parseStoryCastRead('{"own": ["bearded man, black cap"], "inPicture": ["shaved head, no cap"], "seen": [false]}', 1), [{ own: "bearded man, black cap", here: "shaved head, no cap" }]);
+  assert.deepEqual(parseStoryCastRead("nonsense", 1), []);
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("${castRead[n] ? ` — their picture: ${castRead[n].own}; here: ${castRead[n].here}` : \"\"}"));
+  assert.ok(n.includes("if (best.img === got) bestGo = a + 1;"));
+  assert.ok(n.includes("if (!img && best && goesOut[i]) { goesOut[i]!.kept = bestGo; goesOut[i]!.fault = best.faults; }"));
 });
