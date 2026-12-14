@@ -44,5 +44,5 @@ test("a clip that drifted from its picture is DROPPED by default — the scene k
 test("the told writer is told a first-time viewer must follow it: one threat early, cause then effect, a concrete ending, a self-check", () => {
   assert.ok(TOLD_FOLLOWS.includes("ONE threat or problem, named in plain words by the second caption"));
   assert.ok(TOLD_FOLLOWS.includes("never a riddle, a hint or a metaphor") && TOLD_FOLLOWS.includes("BEFORE ANSWERING"));
-  assert.ok(src("../app/lib/film-engine.server.ts").includes("whole story and lands the ending.\\n${TOLD_FOLLOWS}\\n${VISUAL_STANDS_ALONE}\\n`"));
+  assert.ok(src("../app/lib/film-engine.server.ts").includes("whole story and lands the ending.\\n${TOLD_FOLLOWS}\\n${TOLD_WARDROBE}\\n${VISUAL_STANDS_ALONE}\\n`"));
 });

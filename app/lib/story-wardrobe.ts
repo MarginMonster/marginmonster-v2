@@ -149,6 +149,9 @@ export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: 
   const PORTRAIT: Worn = tidy(o.entry) ? { worn: tidy(o.entry).slice(0, 140), from: "story" } : { worn: "", from: "portrait" };
   const nightclothes: Worn = { worn: o.ownWorld ? NIGHTCLOTHES_OWN_WORLD : NIGHTCLOTHES, from: "night" };
   let base: Worn = PORTRAIT;
+  // (the writer's ONE exact outfit, off the cast entry, is the line in every scene: a scene that only re-words it — "in his
+  //  uniform" — is not a new outfit; only a CHANGE the words show is. 2026-12-14, TOLD_WARDROBE)
+  const fixed = PORTRAIT.from === "story";
   let night: Worn | null = null; // on while it is their night
   const out: Array<Worn | null> = [];
   o.scenes.forEach((s, i) => {
@@ -158,7 +161,7 @@ export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: 
     const same = (w: Worn | null): boolean => !!said && !!w && w.worn.toLowerCase() === said.worn.toLowerCase();
     if (said && said.night) night = same(night) ? night : { worn: said.worn, from: "story" };
     else if (said) {
-      if (!same(base)) {
+      if (!same(base) && !(fixed && !said.change)) {
         const next: Worn = { worn: said.worn, from: "story", ...(said.over ? { over: true } : {}) };
         // (the story's own dress, first said in a later scene and not as a change, is what they wore all along —
         //  wherever they were dressed from their portrait)
