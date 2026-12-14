@@ -284,11 +284,11 @@ test("wired: the loop listens to the story, spends from the story's purse, cover
   // …and the cover is the one after the goes (S14): a sliver kept as best is cut to its content there
   assert.ok(loop.indexOf("if (!again) break;") < loop.indexOf("if (!img && best?.check.band) {"));
   // a letterboxed picture and a framed panel are hard faults that spend too
-  assert.ok(loop.includes("if (got && (await letterboxed(got))) { barred = got; const more = a < 2 && spendRedraw(purse, \"hard\");") && loop.includes("if (more) continue; break; }"));
-  assert.ok(loop.includes("if (got && withPlace && (await framedPanel(got))) { framedGoes++; fix = FRAMED_FIX; const more = a < 2 && spendRedraw(purse, \"hard\");"));
+  assert.ok(loop.includes("if (got && (await letterboxed(got))) { barred = got; goesOut[i]?.why.push(\"letterboxed\"); const more = a < 2 && spendRedraw(purse, \"hard\");") && loop.includes("if (more) continue; break; }"));
+  assert.ok(loop.includes("if (got && withPlace && (await framedPanel(got))) { framedGoes++; fix = FRAMED_FIX; goesOut[i]?.why.push(\"a framed panel\"); const more = a < 2 && spendRedraw(purse, \"hard\");"));
   // what it spent: in the log, in what it hands back, and on the piece
   assert.ok(fn.includes("if (got) drawnPictures++;"));
   assert.ok(fn.includes("console.log(`[narrated] the pictures: ${todo.length} scene${todo.length === 1 ? \"\" : \"s\"}, ${drawnPictures} drawn (${(drawnPictures / todo.length).toFixed(2)} a scene), ${purse.spent} of ${purse.cap} redraws spent"));
-  assert.ok(fn.includes("draws: { scenes: todo.length, pictures: drawnPictures, cap: purse.cap, spent: purse.spent }, placePassed };"));
+  assert.ok(fn.includes("draws: { scenes: todo.length, pictures: drawnPictures, cap: purse.cap, spent: purse.spent }, placePassed, sceneGoes: goesOut };"));
   assert.ok(nar.includes("pictureDraws = drawn.draws;") && nar.includes("...(pictureDraws ? { pictureDraws } : {}),"));
 });

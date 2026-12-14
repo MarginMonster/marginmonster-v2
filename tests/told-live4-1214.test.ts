@@ -1,0 +1,69 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { roleOutfit, storyWardrobe } from "../app/lib/story-wardrobe.ts";
+import { castLinesAsk, takeCastLines, toldOnePlace } from "../app/lib/natural-lines.ts";
+import { fillPlaceMarks, mainMarkOf, mainPlaceOf, pickedPlaceIn, placeTrace, recurringPlaces, signatureLine, storyCastPrompt } from "../app/lib/story-picture.ts";
+import { placedIdea } from "../app/lib/film-genres.ts";
+import { STORY_SHOTS } from "../app/lib/story-shots.ts";
+
+/* 2026-12-14 — TEST: the owner's test avatar Daniel, the roster's The Keeper; live bd93e975 and 22d3a5c8. */
+const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+const HOSPITAL = "an empty hospital corridor at night, one fluorescent light flickering";
+const IDEA = placedIdea("A night porter at St Agatha's hospital pushes his cart through the closed wing.", HOSPITAL);
+
+test("a role's working clothes dress the idea's lead when the writer gave none — and only the lead's", () => {
+  assert.equal(roleOutfit(IDEA)?.role, "porter");
+  assert.equal(roleOutfit("Sam, a night guard at the mall, hears footsteps.")?.role, "guard");
+  assert.equal(roleOutfit("She works as a dog groomer and the dogs stop barking.")?.worn, "the plain everyday work uniform of a dog groomer");
+  assert.equal(roleOutfit("A woman waits for the doctor in an empty room."), null, "somebody else's job");
+  assert.equal(roleOutfit("He hears a knock and calls the police."), null);
+  const w = storyWardrobe({ name: "Daniel", entry: "", table: roleOutfit(IDEA)!.worn, scenes: [{ words: "Daniel pushes his cart", in: true }, { words: "Daniel in his uniform stops", in: true }] });
+  assert.deepEqual(w.map((x) => x?.from), ["table", "table"], "the table's outfit holds, a re-wording is no new outfit");
+  assert.equal(storyWardrobe({ name: "Daniel", entry: "a grey suit", table: "a porter tunic", scenes: [{ words: "Daniel", in: true }] })[0]?.from, "story", "the writer's own outfit wins");
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("const role = people.length === 1 && !o.tmpl.childSafe ? roleOutfit(o.idea) : null;"));
+});
+
+test("an empty cast is a fault: asked again once, else each picked character's own look", () => {
+  const ask = castLinesAsk({ people: [{ name: "Daniel", look: "a heavyset bearded man" }], idea: "A night porter…", visuals: ["Daniel pushes his cart"] });
+  assert.ok(ask.includes("- Daniel — a heavyset bearded man") && ask.includes("ONE EXACT OUTFIT A PERSON"));
+  assert.deepEqual(takeCastLines({ cast: ["Daniel, a heavyset bearded man, wearing a navy tunic", "Somebody else"] }, ["Daniel"]), ["Daniel, a heavyset bearded man, wearing a navy tunic"]);
+  assert.deepEqual(takeCastLines({ cast: [] }, ["Daniel"]), []);
+  const f = src("../app/lib/film-engine.server.ts");
+  assert.ok(f.includes("parsed.cast = [...have, ...missing.map((c) => got.find((e) => sameCharacter(entryName(e), c.name)) || `${c.name}, ${lookOf(c)}`)];"));
+});
+
+test("a short told story stays in one place; a picked place has its main place's sheet", () => {
+  assert.ok(toldOnePlace(3).startsWith("ONE PLACE — this story is 3 scenes: list ONE place"));
+  assert.ok(src("../app/lib/film-engine.server.ts").includes("(scenes <= 4 && !one ? `${toldOnePlace(scenes)}\\n` : \"\") +"));
+  assert.equal(pickedPlaceIn(IDEA), HOSPITAL);
+  assert.equal(pickedPlaceIn(placedIdea("", HOSPITAL)), HOSPITAL);
+  assert.equal(pickedPlaceIn("A night porter."), "");
+  assert.equal(mainMarkOf(["", "the corridor", "the corridor", "the ward"], ["the ward: a ward", "the corridor: a corridor"]), "the corridor");
+  assert.deepEqual(fillPlaceMarks(["the ward", "", "the corridor"], "the ward"), ["the ward", "the ward", "the corridor"]);
+  assert.deepEqual(fillPlaceMarks(["", ""], "the ward"), ["the ward", "the ward"]);
+  const places = ["the closed ward: a long dark hospital ward of iron beds", "the linen room: a small room of shelves and folded sheets"];
+  const visuals = ["At the closed ward: Daniel walks", "Daniel stops by a bed", "At the linen room: shelves"];
+  assert.equal(mainPlaceOf(visuals, places), "the closed ward");
+  assert.deepEqual(recurringPlaces(visuals, places), [], "no picked place: a place seen once has no sheet");
+  assert.deepEqual(recurringPlaces(visuals, places, [], "the closed ward").map((p) => [p.name, p.scenes]), [["the closed ward", [0, 1]]], "picked: the main place, and the scene that names none");
+  const t = placeTrace({ treatment: { places, scenes: visuals.map((visual) => ({ visual })) }, idea: IDEA });
+  assert.equal(t.main, "the closed ward");
+  assert.deepEqual(t.scenes.map((s) => s.sheeted), [true, true, false]);
+});
+
+test("the picture checks: a pasted-in head is nobody, a colour is part of a signature, a wide's person stands in light", () => {
+  assert.ok(signatureLine(["a bone skull face with cold-blue flames in the eye sockets"]).includes("The COLOURS said are part of it: say the colour you see of each one, and the same part in another colour (orange or red flames where they are cold-blue) is NOT it (false)."));
+  assert.ok(storyCastPrompt(2).includes("A character who is only a HEAD or a FACE with no body standing in the place — cut out and pasted in, inside a pane, a frame, a poster or a rectangle floating in the scene — is NOT in the picture (false)."));
+  assert.ok(src("../app/lib/story-picture.ts").includes("But a pane, frame, poster or rectangle FLOATING in the scene with heads or faces inside it (heads with no bodies, cut out and pasted in), even one meant as glass, IS an inset (true)."));
+  assert.ok(STORY_SHOTS.wide.camera.endsWith("Each person stands where a light in the place falls on them — a lamp, a lit doorway, a window — so they read plainly as themselves, never a black shape in an unlit stretch."));
+});
+
+test("each scene's goes and why are on the record and the storyboard", () => {
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("{ const g = goesOut[i] || (goesOut[i] = { goes: 0, why: [] }); g.goes++; if (!got) g.why.push(\"no picture came back\"); }"));
+  assert.ok(n.includes("goesOut[i]?.why.push(whyNow.slice(0, 160));"));
+  assert.ok(n.includes("if (sceneGoes) timing.goes = sceneGoes;"));
+  assert.ok(src("../app/routes/web.film.tsx").includes("passed: r.placePassed || [], goes: r.sceneGoes || [] } : undefined;"));
+});
