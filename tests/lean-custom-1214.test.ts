@@ -52,7 +52,7 @@ test("the page and the action price it by the same rule (quote == charge)", () =
   assert.match(leanFallbackWhy({ ...base, leanCustom: "admin", admin: false, ownFigures: [DANIEL_FACE] }), /not one of our stock actors/);
   assert.match(leanFallbackWhy({ ...base, leanCustom: "admin", ownFigures: [] }), /DANIEL's picture/);
   const page = src("../app/routes/web.film.tsx");
-  assert.ok(page.includes("leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures });"));
+  assert.ok(page.includes("leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });"));
   assert.ok(page.includes("ownFigures: custom.filter((c) => c.img && ownFigureReady(c, process.env)).map((c) => c.img.split(/[?#]/)[0]),"));
   assert.ok(page.includes("leanCustom: leanCustomMode(process.env), ownFigures: !narrated && cast && leanCustomAllowed("));
   const srv = src("../app/lib/lean-scenes.server.ts");
@@ -70,4 +70,14 @@ test("an own avatar's set is named by its row and its turnaround, built from its
   assert.equal(ownFigureReady({ ...row, status: "forging" }), false);
   assert.equal(ownFigureReady({ status: "ready", spins: [{ look: 0, state: "building", frames: 0 }] }), false);
   assert.ok(!src("../app/lib/own-elements.server.ts").includes("registerCharacter"), "never built at Register");
+});
+
+test("a thing the script gives LINES keeps its character voice: today's engine; a silent one goes lean", () => {
+  const thing = { ...KEEPER, role: "threat", ownVoice: true, charVoice: true };
+  assert.equal(leanCastOf([OMAR, thing], { custom: true, speakers: ["OMAR"] }).ok, true, "silent");
+  assert.equal(leanCastOf([OMAR, thing], { custom: true, speakers: ["OMAR", "THE KEEPER"] }).ok, false, "it speaks");
+  const job: FilmEngineJob = { narrated: false, dialogueEngine: "kling3", photoreal: true, cast: [{ ...OMAR, voiceId: null }, { ...KEEPER, voiceId: "char:keeper", role: "threat" }], leanMode: "on", admin: true, leanCustom: "admin" };
+  assert.equal(priceEngineOfFilm({ ...job, script: [{ caption: "OMAR: Who's there?" }, { caption: "The ward is silent." }] }), "kling4");
+  assert.equal(priceEngineOfFilm({ ...job, script: [{ caption: "OMAR: Who's there?" }, { caption: "THE KEEPER: Lie down." }] }), "kling3");
+  assert.ok(src("../app/lib/lean-scenes.server.ts").includes("{ custom, speakers: (o.treatment.scenes || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });"));
 });

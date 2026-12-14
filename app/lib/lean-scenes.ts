@@ -263,7 +263,7 @@ export const leanCustomAllowed = (mode: LeanCustom, admin: boolean): boolean => 
 
 /** EVERY cast member a stock actor with element pictures, or a person the story invented — else why not. A stock actor whose
  *  voice the maker chose (ownVoice: their clone, a voice they locked) is not: the lean film has no re-voice step. */
-export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o: { custom?: boolean } = {}): { ok: true; people: LeanPerson[] } | { ok: false; why: string } {
+export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o: { custom?: boolean; /** who speaks in the written script (turnsOf) — a thing given LINES keeps its character voice: today's engine */ speakers?: ReadonlyArray<string> | null } = {}): { ok: true; people: LeanPerson[] } | { ok: false; why: string } {
   const people: LeanPerson[] = [];
   for (const c of cast || []) {
     const name = String(c?.name || "").replace(/\s+/g, " ").trim();
@@ -275,7 +275,9 @@ export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o
     if (c?.role === "threat" || c?.kind === "monster") {
       if (!figure) return { ok: false, why: c?.role === "threat" ? `${name} is the film's thing` : `${name} is a ${c?.kind}` };
       // (a silent thing: its own character voice is not used — any other voice the maker chose is a voice to keep)
-      if (c?.ownVoice && !(c?.role === "threat" && c?.charVoice)) return { ok: false, why: `${name} speaks in a voice the maker chose` };
+      // (…but a thing the script gives LINES keeps its character voice — the coordinator, 2026-12-14: "character voice matters")
+      const speaks = (o.speakers || []).some((s) => nameToken(s) && nameToken(s) === nameToken(name));
+      if (c?.ownVoice && (speaks || !(c?.role === "threat" && c?.charVoice))) return { ok: false, why: `${name} speaks in a voice the maker chose` };
       if (!people.some((p) => nameToken(p.name) === nameToken(name))) people.push({ name, id: stock });
       continue;
     }
