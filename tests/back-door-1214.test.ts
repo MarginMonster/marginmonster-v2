@@ -26,7 +26,7 @@ test("the WHOLE FACE fills the frame — forehead to chin, both eyes — never o
   assert.equal(faceFillsFrame("Her eyes fill the screen."), "Her whole face fills the frame — forehead to chin, both eyes in view — her eyes plain on it.");
   assert.equal(faceFillsFrame("his face fills the frame"), "his face fills the frame");
   assert.equal(faceFillsFrame(faceFillsFrame("Her eyes fill the screen.")), faceFillsFrame("Her eyes fill the screen."));
-  assert.ok(jumpClock(10, { camera: "house" }).line.includes("their WHOLE FACE FILLS THE FRAME — forehead to chin, both eyes in view, never closer than that —"));
+  assert.ok(jumpClock(10, { camera: "house" }).line.includes("their WHOLE FACE FILLS THE FRAME, forehead to chin, both eyes, never closer, held, readable, never blown white"));
   const p = houseScarePrompt(BACK_DOOR, "<<<image_1>>>", { ir: true, seconds: 20, fear: { level: "terrifying", jump: true }, keeps: GREY });
   assert.ok(!/mouth filling the frame/.test(p) && p.includes("his whole face filling the frame"));
   assert.ok(src("../app/lib/take.ts").includes("const [t, c] = faceFirst(t0, c0);"));
@@ -37,7 +37,7 @@ test("a member's card keeps its actions under a jump, and in infrared the cast i
   const p = houseScarePrompt(BACK_DOOR, "<<<image_1>>>", { ir: true, seconds: 20, fear: { level: "terrifying", jump: true }, keeps: GREY });
   assert.ok(p.length <= 2400 && p.endsWith("No music."));
   assert.ok(p.includes("pushes it shut behind him, and wipes his feet on the mat"));
-  assert.ok(p.includes("0 to 18 seconds exactly as written — every action in it done plainly, small ones too —") && !p.includes(HOUSE_EVERY_ACTION));
+  assert.ok(p.includes("Before it: 0 to 17.3 seconds exactly as written, every action done plainly,") && !p.includes(HOUSE_EVERY_ACTION));
   assert.ok(p.includes(irKeeps(GREY)) && p.includes("up close still all of who they are, as said above"));
   assert.equal(irKeeps(GREY), "SEEN IN INFRARED, THEY KEEP THIS UP THE WHOLE TIME THEY MOVE — never relaxing into an ordinary person: his lips always drawn into a small, perfectly round open mouth, a dark O no bigger than a coin; the torn dirt-stained checked shirt; the worn trousers; the one boot. Also: ashen grey human skin, clouded milky eyes.");
   // (in daylight, as it was)

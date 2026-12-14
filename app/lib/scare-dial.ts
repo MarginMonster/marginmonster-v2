@@ -63,18 +63,33 @@ export const FEAR_TAKE: Readonly<Record<FearLevel, string>> = {
 export const JUMP_RUSH_S = 0.8;
 /** how long before a hand-held take's end its rush starts */
 export const JUMP_HAND_LEAD_S = 2.5;
-export function jumpClock(seconds: number, o: { camera: string; who?: string; kids?: boolean; /** what makes them wrong, held up close (2026-12-13, "The Hallway Light (5)": at 8.5–10 s the face filling the frame had ordinary eyes and no smile) */ look?: string }): { at: number; hit: number; line: string } {
+/* ---- HOW IT COMES — NEVER A RUN (2026-12-14, the owner: "Jump scares need to be extreme, not just them running at the camera.
+ *  Extreme, fast, and appear as anomaly movement (like a real demon)"). Still the cast member, still one shot, the same room:
+ *  a PERSON who moves wrong. An upright figure comes in sudden jerks, the head level and locked on the lens; a bent one,
+ *  at the top of the meter, drops and scuttles. A small wrong thing comes first, ~0.7 s before. ---- */
+export type JumpStyle = "jerk" | "crawl";
+const BENT = /\b(?:bent|stoop\w*|hunch\w*|crooked|twisted|contorted|folded|crawl\w*|all fours)\b/i;
+export const jumpStyle = (level: FearLevel, look = ""): JumpStyle => (level === "terrifying" && BENT.test(look) ? "crawl" : "jerk");
+export const JUMP_MOVES: Readonly<Record<JumpStyle, string>> = {
+  jerk: "does NOT run: head dead level, locked on the lens, the body lurching at it in sudden jerks, each one far closer, limbs snapping into place a beat late, elbows at wrong angles",
+  crawl: "does NOT run: drops onto all fours, spine arched backward, joints bending the wrong way, scuttling at it impossibly fast, head twisted up to keep the lens in view",
+};
+/** the small wrong thing before it goes, this long before the rush */
+export const JUMP_TELL_S = 0.7;
+export function jumpClock(seconds: number, o: { camera: string; who?: string; kids?: boolean; style?: JumpStyle; /** what makes them wrong, held up close (2026-12-13, "The Hallway Light (5)": at 8.5–10 s the face filling the frame had ordinary eyes and no smile) */ look?: string }): { at: number; hit: number; line: string } {
   const secs = Math.max(6, Math.min(60, Math.round(seconds)));
   // (a HAND-HELD rush starts half a second earlier — 2026-12-14, phone "End of the Hallway": the rush down the hall took 8.0 →
   //  9.5 s and the face filled the frame for the last half second only; a fixed camera's crosses a room, 2 s is enough)
   const at = Math.max(3, secs - (fixedCam(o.camera) ? 2 : JUMP_HAND_LEAD_S)), hit = Math.round((at + JUMP_RUSH_S) * 10) / 10;
   const who = String(o.who || "the figure").trim() || "the figure";
+  const tell = Math.round((at - JUMP_TELL_S) * 10) / 10;
   const cam = fixedCam(o.camera)
     ? "the camera stays bolted, the frame never moves"
     : o.camera === "pov" ? "the view jerks back" : "the camera jerks back in the hand, no cut";
   return {
     at, hit,
-    line: `THE JUMPSCARE, on this clock: 0 to ${at} seconds exactly as written — every action in it done plainly, small ones too — where they stand and the way they face held; ${at} to ${hit} seconds ${who} RUSHES STRAIGHT AT THE LENS from exactly where they are, the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them, too fast for a person; never a cut, never just appearing at the lens; ${hit} to ${secs} seconds their WHOLE FACE FILLS THE FRAME — forehead to chin, both eyes in view, never closer than that — held, the same room still behind them, the face readable, never blown white${o.look ? `; up close still ${o.look}${/\b(?:open mouth|mouth (?:open|wide|hangs)|jaw (?:always )?hang\w*|teeth|fangs?)\b/i.test(o.look) ? "" : ", mouth closed"}` : ""}; ${cam}.${o.kids ? " Only at the camera — nobody else is touched." : ""}${o.look ? "" : " The same look through the rush."}`,
+    // (ACTION FIRST, then what comes before it — 2026-12-14, the owner: short, the action first)
+    line: `THE JUMPSCARE at ${at} seconds: ${who} ${JUMP_MOVES[o.kids ? "jerk" : o.style ?? "jerk"]}, from where they are, in this same frame, the same room behind — never a cut, never just appearing at the lens; ${hit} to ${secs} seconds their WHOLE FACE FILLS THE FRAME, forehead to chin, both eyes, never closer, held, readable, never blown white${o.look ? `; up close still ${o.look}${/\b(?:open mouth|mouth (?:open|wide|hangs)|jaw (?:always )?hang\w*|teeth|fangs?)\b/i.test(o.look) ? "" : ", mouth closed"}` : ""}; ${cam}. Before it: 0 to ${tell} seconds exactly as written, every action done plainly, where they stand and the way they face held; at ${tell} seconds DEAD still, and the head snaps to the other side.${o.kids ? " Only at the camera — nobody else is touched." : ""}${o.look ? "" : " The same look through the rush."}`,
   };
 }
 

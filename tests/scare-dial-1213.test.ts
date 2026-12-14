@@ -56,9 +56,10 @@ test("the rush on the clock: 2–3 s from the end, 0.6 s long, from where they a
   const ten = jumpClock(10, { camera: "phone", who: "The Neighbour" });
   // (a hand-held rush starts 2.5 s from the end — 2026-12-14, "End of the Hallway": the face held only half a second)
   assert.deepEqual([ten.at, ten.hit], [7.5, 8.3]);
-  assert.match(ten.line, /^THE JUMPSCARE, on this clock: 0 to 7\.5 seconds exactly as written — every action in it done plainly, small ones too — where they stand and the way they face held; 7\.5 to 8\.3 seconds The Neighbour RUSHES STRAIGHT AT THE LENS from exactly where they are, the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them, too fast for a person; never a cut, never just appearing at the lens; 8\.3 to 10 seconds their WHOLE FACE FILLS THE FRAME — forehead to chin, both eyes in view, never closer than that — held, the same room still behind them, the face readable, never blown white; the camera jerks back in the hand, no cut\. The same look through the rush\./);
+  // (2026-12-14, Layer 2: never a run — a wrong movement, said first; the stillness before it after)
+  assert.match(ten.line, /^THE JUMPSCARE at 7\.5 seconds: The Neighbour does NOT run: head dead level, locked on the lens, the body lurching at it in sudden jerks, each one far closer, limbs snapping into place a beat late, elbows at wrong angles, from where they are, in this same frame, the same room behind — never a cut, never just appearing at the lens; 8\.3 to 10 seconds their WHOLE FACE FILLS THE FRAME, forehead to chin, both eyes, never closer, held, readable, never blown white; the camera jerks back in the hand, no cut\. Before it: 0 to 6\.8 seconds exactly as written, every action done plainly, where they stand and the way they face held; at 6\.8 seconds DEAD still, and the head snaps to the other side\. The same look through the rush\.$/);
   assert.match(jumpClock(10, { camera: "house" }).line, /the camera stays bolted, the frame never moves/);
-  assert.match(jumpClock(8, { camera: "vhs", kids: true }).line, /5\.5 to 6\.3 seconds .* Only at the camera — nobody else is touched\./);
+  assert.match(jumpClock(8, { camera: "vhs", kids: true }).line, /^THE JUMPSCARE at 5\.5 seconds: .* Only at the camera — nobody else is touched\./);
   assert.match(jumpClock(12, { camera: "pov" }).line, /the view jerks back/);
   assert.deepEqual(fearTakeLines(undefined, 10, "phone", "It", false), []);
   assert.deepEqual(fearTakeLines({ level: "scary", jump: false }, 10, "phone", "It", false), [], "Scary is what the makers did before");
@@ -69,7 +70,7 @@ test("the house take says it and still fits; the ready-made card keeps its end",
   const bed = houseScare("overbed")!;
   const p = houseScarePrompt(bed, "<<<image_1>>>", { ir: true, seconds: 15, fear: { level: "terrifying", jump: true } });
   assert.ok(p.length <= 2400 && p.endsWith("No voice at all. No music."), `${p.length}`);
-  assert.ok(p.includes("THE JUMPSCARE, on this clock: 0 to 13 seconds") && p.includes("the camera stays bolted"));
+  assert.ok(p.includes("THE JUMPSCARE at 13 seconds:") && p.includes("Before it: 0 to 12.3 seconds exactly as written") && p.includes("the camera stays bolted"));
   // (the meter's own line is kept while it fits — on a long ready-made card with a jump it goes before the card's own
   //  actions and end: "The Back Door (2)" lost its feet-wipe when the actions went first)
   assert.ok(typeof FEAR_TAKE.terrifying === "string");

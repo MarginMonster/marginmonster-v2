@@ -80,7 +80,7 @@ import { clauseCut } from "./clause-cut.ts";
 import { beatsUnclocked, oneChangeLine, timedBeatOf, type TimedBeat } from "./timed-beat.ts";
 import { arriverLit, entranceOf, figureClock, type FigureClock } from "./figure-entrance.ts";
 import { heldSignature } from "./figure-pose.ts";
-import { FEAR_TAKE, faceFillsFrame, jumpClock, type Fear } from "./scare-dial.ts";
+import { FEAR_TAKE, faceFillsFrame, jumpClock, jumpStyle, type Fear } from "./scare-dial.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
 export const TAKE_OPENS_SECONDS = 2;
@@ -481,7 +481,7 @@ export function fearTakeLines(fear: Fear | undefined, secs: number, camera: Came
   if (!fear) return [];
   // (the wrong part of a cast figure, from its signature — "ALWAYS, EVERY FRAME, whatever they do: <wrong>; the <kept>…")
   const look = /:\s*([^;—]+?)\s*(?:;|—)/.exec(keeps || "")?.[1]?.trim();
-  return [FEAR_TAKE[fear.level], fear.jump ? jumpClock(secs, { camera, who, kids, ...(look ? { look } : {}) }).line : ""].filter(Boolean);
+  return [FEAR_TAKE[fear.level], fear.jump ? jumpClock(secs, { camera, who, kids, style: jumpStyle(fear.level, keeps), ...(look ? { look } : {}) }).line : ""].filter(Boolean);
 }
 
 /** A FIGURE THAT COMES IN (and, a glimpse, goes) — its clock (figure-entrance.ts → figureClock); null when nobody comes
