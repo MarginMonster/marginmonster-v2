@@ -158,3 +158,34 @@ test("a near face is told where its eyes go, harder after a stare; NEAR AND FAR 
   assert.ok(srv.includes("if (cam === \"depth\") notes.push(NEAR_STAYS);"));
   assert.ok(srv.includes("if (stareHere && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n,"));
 });
+
+test("a told story still more than a tenth long is cut last, by whole sentences, its ending kept (live 12-14: 36 s quoted, 43.3 s made)", async () => {
+  const { trimToldLong, toldOff, toldWords } = await import("../app/lib/told-length.ts");
+  const c = [
+    "At three in the morning the phone at the front desk rang once. Omar picked it up and heard only breathing. The light for room nine glowed red on the old switchboard, steady and patient.",
+    "Room nine had been empty since the summer. Omar took the flashlight and walked the length of the walkway. Behind the thin curtain a warm orange light was burning, and somebody was moving.",
+    "He came back to the desk and the phone rang again. This time a woman's voice said his name, soft and close. Then the line went dead, and the red light kept glowing. Nobody ever checked in.",
+  ];
+  assert.equal(toldOff(c).words, 105);
+  const t = trimToldLong(c);
+  assert.ok(t.reduce((a, s) => a + toldWords(s), 0) <= 78 * 1.1);
+  assert.ok(t[2].endsWith("Nobody ever checked in."), "the story's last words stay");
+  assert.ok(t.every((s) => toldWords(s) >= 21));
+  const fine = ["one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty one two three four five six."];
+  assert.deepEqual(trimToldLong(fine), fine);
+  const srv = src("../app/lib/film-engine.server.ts");
+  assert.ok(srv.includes("const cut = trimToldLong(said);"));
+  assert.ok(srv.indexOf("const cut = trimToldLong(said);") > srv.indexOf("if (toldUnnamed.length) {"), "after every caption pass");
+});
+
+test("a told VISUAL asks for no readout: the clock stays, its digits go (live 12-14: 3:17, then 3:19, then garbled)", async () => {
+  const { noReadout } = await import("../app/lib/story-picture.ts");
+  const { TOLD_NO_READOUT } = await import("../app/lib/natural-lines.ts");
+  assert.equal(noReadout("CLOSE: Omar's hand on the receiver, the digital clock beside it reading 3:17 in red, the light glowing."), "CLOSE: Omar's hand on the receiver, the digital clock beside it in red, the light glowing.");
+  assert.equal(noReadout("A digital wall clock blinking 12:00 AM above the door."), "A digital wall clock above the door.");
+  assert.equal(noReadout("Mei reads the note by the window."), "Mei reads the note by the window.");
+  assert.ok(TOLD_NO_READOUT.startsWith("NOTHING TO READ IN A PICTURE") && TOLD_NO_READOUT.includes("unless the idea itself turns on that time or number"));
+  const srv = src("../app/lib/film-engine.server.ts");
+  assert.ok(srv.includes("      `${TOLD_NO_CAMERA}\\n` +\n      `${TOLD_NO_READOUT}\\n` +\n") || srv.includes("      `${TOLD_NO_CAMERA}\\n` +\r\n      `${TOLD_NO_READOUT}\\n` +\r\n"));
+  assert.ok(srv.includes("some((m) => typedIdea.includes(m[0])) ? s.visual : noReadout(s.visual)"));
+});

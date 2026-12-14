@@ -31,6 +31,7 @@ import { anthropicText } from "./anthropic.server";
 import { castUnnamed, personCalled, threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "./premise-rules";
 // (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
 import { TOLD_CAPTION_WORDS, takeToldFit, toldFitAsk, toldOff } from "./told-length";
+import { trimToldLong } from "./told-length";
 import { namesSaid, takeToldCaptions, takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
 import { lookWithoutWear, PORTRAIT_LOOK_ASK, realLook, takePortraitLook, toldCastEntry } from "./story-wardrobe";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
@@ -51,6 +52,8 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
+import { TOLD_NO_READOUT } from "./natural-lines";
+import { noReadout } from "./story-picture";
 import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_NO_CAMERA, TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { speakerKey, takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
@@ -1125,6 +1128,7 @@ export async function previewFilmTreatment(opts: {
       // (…AND A SHORT STORY STAYS IN ONE PLACE — natural-lines.ts → toldOnePlace, 2026-12-14)
       (scenes <= 4 && !one ? `${toldOnePlace(scenes)}\n` : "") +
       `${TOLD_NO_CAMERA}\n` +
+      `${TOLD_NO_READOUT}\n` +
       `${TOLD_WARDROBE}\n` +
       `${CLOCKS_DIGITAL}\n` + `${WARDROBE_FIXED}\n` + `${IDEA_PARTS}\n` + `${PREMISE_HOLDS}\n` +
       (one ? `Read in order, the captions carry this part of the story on, in the one voice that tells all of it.\n` : `Read in order, the captions are the whole story, start to finish, in one voice.\n`) +
@@ -2385,6 +2389,8 @@ export async function previewFilmTreatment(opts: {
   // (…and a scene given no place is where the scenes beside it are — story-picture.ts → fillPlaceMarks)
   // (…and nobody in a told VISUAL looks at the camera — story-picture.ts → noCameraLook, 2026-12-14)
   if (narrated) list = list.map((s) => ({ ...s, visual: noCameraLook(s.visual) }));
+  // (…and no exact time or number for a picture to draw: story-picture.ts → noReadout — unless the idea itself says it)
+  if (narrated) list = list.map((s) => ({ ...s, visual: noReadout(s.visual) === s.visual || [...(s.visual || "").matchAll(/\d{1,2}[:.]\d{2}|\d{2,}/g)].some((m) => typedIdea.includes(m[0])) ? s.visual : noReadout(s.visual) }));
   //  (…and when the maker PICKED the place, a scene still without one is at the story's main place — story-picture.ts → mainMarkOf)
   if (places.length) { const marks = fillPlaceMarks(placeMarks, pickedPlaceIn(typedIdea) ? mainMarkOf(placeMarks, places) : ""); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }
   // PROPS & MOVES, AS THE STORY LEAVES ITS WRITER (SPEC-S16, character-mark.ts) — a told story only:
@@ -2484,6 +2490,14 @@ export async function previewFilmTreatment(opts: {
     for (const n of toldUnnamed) { const as = threatCalled(picked.find((c) => c.name === n)?.desc); list = list.map((s) => (s.caption ? { ...s, caption: unnameThreat(s.caption, n, as) } : s)); }
     const changed = list.map((s, i) => ((s.caption || "") !== before[i] ? i + 1 : 0)).filter(Boolean);
     if (changed.length) console.log(`[film] the chosen creature's name was taken out of the narration (scene${changed.length > 1 ? "s" : ""} ${changed.join(", ")}): ${toldUnnamed.join(", ")}`);
+  }
+  // …AND STILL TOO LONG IS CUT, last (told-length.ts → trimToldLong): the seconds a member is quoted and charged are the
+  // Length's, so after every caption pass a story more than a tenth long loses whole sentences in code. TOLD_LENGTH_FIT=off: not cut.
+  if (narrated && storyFormat && process.env.TOLD_LENGTH_FIT !== "off") {
+    const said = list.map((s) => s.caption || "");
+    const cut = trimToldLong(said);
+    const trimmed = cut.map((c, i) => (c !== said[i].replace(/\s+/g, " ").trim() ? i + 1 : 0)).filter(Boolean);
+    if (trimmed.length) { list = list.map((s, i) => (cut[i] && cut[i] !== said[i].replace(/\s+/g, " ").trim() ? { ...s, caption: cut[i] } : s)); console.log(`[film] told length — still ${toldOff(said).words} words (wanted about ${toldOff(said).want}): scene${trimmed.length > 1 ? "s" : ""} ${trimmed.join(", ")} cut to ${toldOff(cut).words}`); }
   }
   // (what it was dealt, so the maker's next story is dealt something else)
   const dealt = fresh ? { hook: fresh.hook, ...Object.fromEntries(freshKeys(series ? null : fresh).map((k) => k.split(":"))) } : null;

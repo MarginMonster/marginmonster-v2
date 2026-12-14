@@ -53,6 +53,12 @@ export function noLettering(visual: string): string {
 
 /** What is asked of the picture model, said in the prompt itself. */
 export const ONE_PICTURE = "ONE single continuous picture of ONE moment, filling the whole frame — never a split screen, a collage, comic panels, a before-and-after or a grid.";
+/* A TOLD PICTURE ASKS FOR NO READOUT (live 2026-12-14, the motel: "a digital clock reading 3:17" on the desk was drawn
+ * 3:17 in the still, then read 3:19 and then garbled digits in the clip — the motion model redraws every digit). From a told
+ * VISUAL the exact time or number a clock, screen or display "reads" is taken out — the thing itself stays, glowing. The
+ * CAPTION, which is heard and never drawn, may still say it. */
+const READOUT = /,?\s*\b(?:reading|that reads|which reads|showing|that shows|which shows|displaying|flashing|blinking|frozen (?:at|on)|stuck (?:at|on)|that says|which says)\s+["“']?(?:\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*[ap]\.?\s?m\.?)?|\d{2,})["”']?(?=[\s,.;:!?—–)]|$)/giu;
+export const noReadout = (visual: string | null | undefined): string => String(visual || "").replace(READOUT, "").replace(/\s{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1");
 export const NOTHING_WRITTEN = "Nothing in the picture is written: no signs with words, labels, notices, numbers, letters or captions — a door, a shopfront or a page is drawn plain.";
 /** NOBODY ELSE (2026-11-24, a Horror Story made from a tester's idea): its first scene was "the house sits alone at
  *  dusk" — and the picture model put a man walking up to it; its last had the little brother on the sofa AND a

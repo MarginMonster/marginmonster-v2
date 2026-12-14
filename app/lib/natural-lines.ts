@@ -145,6 +145,9 @@ export function toldOnePlace(scenes: number): string {
   return `ONE PLACE — this story is ${scenes} scenes: list ONE place under "places" and set EVERY scene there — its rooms, corners and corridors are views of that one place (the same walls, floors, light and fittings), never a second place that looks different. Only when the idea ITSELF moves the story somewhere else (a journey; "then drives to…"; "back at home") is a second place listed.`;
 }
 /** NOBODY LOOKS AT THE CAMERA IN A TOLD PICTURE (2026-12-14, live c232e22f: a VISUAL said "eyes wide toward the camera"). */
+/** NOTHING TO READ IN A TOLD PICTURE (live 2026-12-14, the motel's clock: 3:17 in the still, 3:19 and then garbled in the
+ *  clip). Said to the told writer beside TOLD_NO_CAMERA; its VISUALs are also cleaned in code (story-picture.ts → noReadout). */
+export const TOLD_NO_READOUT = "NOTHING TO READ IN A PICTURE — a VISUAL never asks for an exact time, number or word on a thing (no \"a clock reading 3:17\", no room number on a door, no name on a badge or a screen): pictures that move redraw every digit and letter differently. A clock, a sign or a screen may be IN the picture, glowing, but what it says is told by the CAPTION, never drawn — unless the idea itself turns on that time or number.";
 export const TOLD_NO_CAMERA = "NOBODY LOOKS AT THE CAMERA — a VISUAL never turns anyone toward the camera, the lens or the viewer: they look at what is in the scene (the phone, the board, the door, each other).";
 /** AN EMPTY CAST IS A FAULT (2026-12-14, live bd93e975: the writer returned "cast": [] — no outfit for anybody, and the porter
  *  was drawn in his portrait's plaid). The writer is asked once more, for those lines only. */
