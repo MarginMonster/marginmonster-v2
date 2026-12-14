@@ -102,3 +102,22 @@ test("a placeholder is never a look: the portrait is read once instead (live c23
 test("a DETAIL clip keeps its frame: nothing leans in from an edge", () => {
   assert.ok(STORY_SHOTS.detail.motion.endsWith("The frame stays exactly as it is: only what is in the picture is ever in it — no head, face or body leans or comes in from any edge."));
 });
+
+test("one more go for a picked person's likeness, at most one; nobody in a VISUAL looks at the camera (live c232e22f, Motel)", async () => {
+  const { likenessFirst } = await import("../app/lib/story-wardrobe.ts");
+  const { noCameraLook } = await import("../app/lib/story-picture.ts");
+  const { TOLD_NO_CAMERA } = await import("../app/lib/natural-lines.ts");
+  assert.ok(likenessFirst([{ name: "Daniel", ref: 1 }]).startsWith("FIRST, ABOVE ALL: Daniel is EXACTLY the person in reference image 1 — the same face, age, build, skin, hair and hairline, the same beard, and the same cap or hat (or none) as in that image"));
+  assert.equal(likenessFirst([]), "");
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("n < chosen.length && (c.kind || \"person\") === \"person\" && best!.check.seen[n] === false"), "only the maker's people, only a likeness miss");
+  assert.ok(n.includes("process.env.STORY_LIKENESS_GO !== \"off\""));
+  assert.equal(n.split("ONE MORE GO FOR A LIKENESS").length - 1, 1, "one go, not a loop");
+  assert.equal(noCameraLook("CLOSE: Daniel at the desk, eyes wide toward the camera, the phone ringing."), "CLOSE: Daniel at the desk, eyes wide, the phone ringing.");
+  assert.equal(noCameraLook("Daniel looks straight into the camera."), "Daniel looks off to one side.");
+  assert.equal(noCameraLook("Daniel stares at the phone."), "Daniel stares at the phone.");
+  assert.ok(TOLD_NO_CAMERA.startsWith("NOBODY LOOKS AT THE CAMERA"));
+  const f = src("../app/lib/film-engine.server.ts");
+  assert.ok(f.includes("if (narrated) list = list.map((s) => ({ ...s, visual: noCameraLook(s.visual) }));"));
+  assert.ok(f.includes("      `${TOLD_NO_CAMERA}\\n` +\n") || f.includes("      `${TOLD_NO_CAMERA}\\n` +\r\n"));
+});

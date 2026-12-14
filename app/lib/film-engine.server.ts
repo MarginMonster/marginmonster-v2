@@ -51,11 +51,11 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
+import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_NO_CAMERA, TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { speakerKey, takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
-import { WHAT_FRIGHTENS, fillPlaceMarks, inheritPlaces, keepGuess, mainMarkOf, pickedPlaceIn, placeNamed, placesAsk, takePlaces } from "./story-picture";
+import { WHAT_FRIGHTENS, fillPlaceMarks, inheritPlaces, keepGuess, mainMarkOf, noCameraLook, pickedPlaceIn, placeNamed, placesAsk, takePlaces } from "./story-picture";
 // PROPS & MOVES (2026-11-26, SPEC-S16): what a told story's characters always have, their moves — and nobody else's character
 import { ORIGINAL_CAST, castMoves, dealMarkThings, franchiseIn, markForFormat, markLead, markOf, markWriter, normalizeCastEntry, peelMark, scrubFranchise, setMarkIn, withMark } from "./character-mark";
 import { castEntry, sameCharacter } from "./story-picture";
@@ -1124,6 +1124,7 @@ export async function previewFilmTreatment(opts: {
       //  writer, never here; a Horror, Drama or Comedy STORY is written in this branch, and Daniel stayed in his flannel as the porter)
       // (…AND A SHORT STORY STAYS IN ONE PLACE — natural-lines.ts → toldOnePlace, 2026-12-14)
       (scenes <= 4 && !one ? `${toldOnePlace(scenes)}\n` : "") +
+      `${TOLD_NO_CAMERA}\n` +
       `${TOLD_WARDROBE}\n` +
       `${CLOCKS_DIGITAL}\n` + `${WARDROBE_FIXED}\n` + `${IDEA_PARTS}\n` + `${PREMISE_HOLDS}\n` +
       (one ? `Read in order, the captions carry this part of the story on, in the one voice that tells all of it.\n` : `Read in order, the captions are the whole story, start to finish, in one voice.\n`) +
@@ -2382,6 +2383,8 @@ export async function previewFilmTreatment(opts: {
   }
   // …and a scene set at one of them says so in its own words ("At the ferry: …") when they did not already
   // (…and a scene given no place is where the scenes beside it are — story-picture.ts → fillPlaceMarks)
+  // (…and nobody in a told VISUAL looks at the camera — story-picture.ts → noCameraLook, 2026-12-14)
+  if (narrated) list = list.map((s) => ({ ...s, visual: noCameraLook(s.visual) }));
   //  (…and when the maker PICKED the place, a scene still without one is at the story's main place — story-picture.ts → mainMarkOf)
   if (places.length) { const marks = fillPlaceMarks(placeMarks, pickedPlaceIn(typedIdea) ? mainMarkOf(placeMarks, places) : ""); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }
   // PROPS & MOVES, AS THE STORY LEAVES ITS WRITER (SPEC-S16, character-mark.ts) — a told story only:

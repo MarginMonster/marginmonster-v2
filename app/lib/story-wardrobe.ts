@@ -158,6 +158,14 @@ export function entryWorn(look: string | null | undefined): string {
 export const lookWithoutWear = (look: string | null | undefined): string =>
   String(look || "").replace(/\s+/g, " ").replace(/,?\s*\b(?:wearing|dressed in|clad in)\b[^.;]*/gi, "").replace(/\s+([,.;])/g, "$1").trim();
 
+/** ONE MORE GO FOR A LIKENESS (2026-12-14, live c232e22f, the Motel story: scene 3 failed its three goes on Daniel's likeness —
+ *  no cap — and the best of them was kept with it). Said FIRST, before the scene's own words, which are drawn again as they were:
+ *  nothing new in the story, only who these people are. `who`: each missed person's name and their reference image's number. */
+export function likenessFirst(who: ReadonlyArray<{ name: string; ref: number }>): string {
+  const list = who.filter((w) => tidy(w.name) && w.ref >= 1).map((w) => `${tidy(w.name)} is EXACTLY the person in reference image ${w.ref}`);
+  return list.length ? `FIRST, ABOVE ALL: ${list.join("; ")} — the same face, age, build, skin, hair and hairline, the same beard, and the same cap or hat (or none) as in that image, seen as clearly as the scene allows. Everything else is drawn as these words say. ` : "";
+}
+
 /** A LOOK THAT IS NO LOOK (2026-12-14, live c232e22f: "Daniel, Daniel, the brand's own presenter character, wearing…"). A
  *  person forged with no description is stored as "<name>, the brand's own presenter character" (api.character.tsx) — a
  *  line for the Presenters page, never a look: it is never sent to a writer or a picture. "" when that is all there is;

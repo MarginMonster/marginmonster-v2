@@ -144,6 +144,8 @@ export const NOTHING_READ = "NOTHING IS READ OFF A THING — the video cannot wr
 export function toldOnePlace(scenes: number): string {
   return `ONE PLACE — this story is ${scenes} scenes: list ONE place under "places" and set EVERY scene there — its rooms, corners and corridors are views of that one place (the same walls, floors, light and fittings), never a second place that looks different. Only when the idea ITSELF moves the story somewhere else (a journey; "then drives to…"; "back at home") is a second place listed.`;
 }
+/** NOBODY LOOKS AT THE CAMERA IN A TOLD PICTURE (2026-12-14, live c232e22f: a VISUAL said "eyes wide toward the camera"). */
+export const TOLD_NO_CAMERA = "NOBODY LOOKS AT THE CAMERA — a VISUAL never turns anyone toward the camera, the lens or the viewer: they look at what is in the scene (the phone, the board, the door, each other).";
 /** AN EMPTY CAST IS A FAULT (2026-12-14, live bd93e975: the writer returned "cast": [] — no outfit for anybody, and the porter
  *  was drawn in his portrait's plaid). The writer is asked once more, for those lines only. */
 export function castLinesAsk(o: { people: ReadonlyArray<{ name: string; look: string }>; idea: string; visuals: ReadonlyArray<string> }): string {
