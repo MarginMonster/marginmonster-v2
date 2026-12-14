@@ -65,7 +65,7 @@ test("every other script is cut exactly as before: at its spaces", () => {
   // a colon, a semicolon or a dash between words is a pause: it cannot be drawn, so a comma stands for it
   // (it used to vanish: "she heard it: a slow bell" ran together as "IT A SLOW")
   assert.deepEqual(saidUnits("Then she heard it: a slow bell; far off — and gone."), ["Then", "she", "heard", "it,", "a", "slow", "bell,", "far", "off,", "and", "gone."]);
-  assert.deepEqual(saidUnits("door—open at 10:30"), ["door", "open", "at", "1030"], "a dash inside a word and a colon inside a time are not pauses");
+  assert.deepEqual(saidUnits("door—open at 10:30"), ["door", "open", "at", "10:30"], "a dash inside a word and a colon inside a time are not pauses");
 });
 
 test("units go back together the way Chinese is set: nothing between glyphs, a space where a comma was", () => {
