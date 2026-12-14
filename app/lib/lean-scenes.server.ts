@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken, stockIdOfFace } from "./take-elements.ts";
@@ -181,7 +181,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const needsCustom = o.cast.some((c) => c && (c.kind === "monster" || c.role === "threat" || (!!c.faceUrl && !ELEMENT_CAST_IDS.includes(stockIdOfFace(c.faceUrl)))));
   const custom = needsCustom && customMode !== "off" && leanCustomAllowed(customMode, customMode === "admin" ? await deps.isAdminShop(o.shopId).catch(() => false) : false);
   const ownFaces = custom && deps.ownFigures ? await deps.ownFigures(o.shopId).catch(() => [] as string[]) : [];
-  const cast = leanCastOf(o.cast.map((c) => ({ ...c, charVoice: isCharacterVoice(c.voiceId || ""), figure: ownFaces.includes(String(c.faceUrl || "").split(/[?#]/)[0]) })), { custom });
+  const cast = leanCastOf(o.cast.map((c) => ({ ...c, charVoice: isCharacterVoice(c.voiceId || ""), figure: ownFaces.includes(String(c.faceUrl || "").split(/[?#]/)[0]) })), { custom, speakers: (o.treatment.scenes || []).flatMap((s) => turnsOf(s?.caption).map((t) => t.speaker)).filter(Boolean) });
   if (!cast.ok) { deps.log(`[lean] not this film — ${cast.why}: today's engine`); return null; }
   const kept = leanKeptOf(await deps.kept(o.jobId, "ckLean"));
   if (kept.failed) { deps.log(`[lean] this film's lean run failed before (${kept.failed.slice(0, 120)}) — today's engine`); return null; }

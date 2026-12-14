@@ -1297,11 +1297,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     let scenes = clampScenes(parseInt((form.get("filmScenes") as string) || "", 10) || tmpl.defaultScenes);
     // (a written lean script's own run, for the price — filmQuote's runSeconds, the same figure the page quotes with)
     let scriptRun: number | undefined;
+    // (…and who speaks in it: a thing given lines keeps its character voice — lean-fallback.ts → script)
+    let scriptScenes: Array<{ caption?: string | null }> | null = null;
     if (approvedRaw) {
       try {
         const t = JSON.parse(approvedRaw) as { scenes?: unknown[]; targetSeconds?: unknown };
         const n = Array.isArray(t.scenes) ? t.scenes.length : 0;
-        if (n > 0) { approvedTreatment = approvedRaw; scenes = clampScenes(n); }
+        if (n > 0) { approvedTreatment = approvedRaw; scenes = clampScenes(n); scriptScenes = t.scenes as Array<{ caption?: string | null }>; }
         if (n > 0 && Number(t.targetSeconds) > 0) scriptRun = leanRunSeconds(t.scenes as Array<{ caption?: string; beat?: string; secs?: unknown }>, Number(t.targetSeconds), tmpl.key);
       } catch { /* malformed — fall back to the slider count + engine-written treatment */ }
     }
@@ -1471,7 +1473,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // (an acted film at the rate of the engine its job carries — "Engine type will need to change the specific token costs")
       // (…and Kling 3's for a film the lean path will not make: a cartoon, a creature or the thing in its cast, a face not ours,
       //  a voice the maker chose — lean-fallback.ts, the page's own call with the cast it posted)
-      engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email),
+      engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email), script: scriptScenes,
         leanCustom: leanCustomMode(process.env), ownFigures: !narrated && cast && leanCustomAllowed(leanCustomMode(process.env), isAdminEmail(account.email)) ? await (await import("../lib/own-elements.server")).ownFigureFaces(shop.id).catch(() => [] as string[]) : [] }),
     });
     const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
@@ -3255,7 +3257,7 @@ export default function FilmStudio() {
   // (the engine an acted film's job will carry — the action's own fields: film-engine-costs.ts → priceEngineOfJob)
   // (…and Kling 3's when the lean path will not make it — lean-fallback.ts, with the very cast the hidden "cast" field posts)
   const postedCast = isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) ? [...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== "person" ? { kind: c.kind } : {}) })), ...(thingPost ? [thingPost] : [])] : null;
-  const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures });
+  const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });
   // (…and a told story's: the reference engine an operator picked for it, when one is — the action's own rule)
   const toldEngine = d.storyEngines.some((e) => e.id === storyEngine) ? storyEngine : undefined;
   const quoteNow = filmQuote({
