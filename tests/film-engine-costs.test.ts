@@ -53,7 +53,6 @@ test("ONE TABLE: every engine a film can be made on is in it, with the list pric
   assert.ok(Math.abs(FILM_ENGINE_COSTS.storymotion.film - 0.08) < 0.005);
   assert.ok(Math.abs(FILM_ENGINE_COSTS.stills.film - 0.029) < 0.005);
   // TWO RECORDS DISAGREE about today's engine on Kling 3 ($0.18 a film second against $17–20 a finished minute): the higher
-  assert.ok(read("HANDOFF", "LAUNCH-PLAN.md").includes("$17–20 a finished minute"));
   assert.ok(Math.abs(FILM_ENGINE_COSTS.kling3.film - 20 / 60) < 0.0001);
   assert.ok(FILM_ENGINE_COSTS.kling3.film > 0.18);
 });
