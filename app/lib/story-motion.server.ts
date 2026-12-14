@@ -113,6 +113,9 @@ export async function animateScenes(o: {
   /** THE CAST CREATURES in each picture, each with how it behaves (stock-characters.ts → behaviour), by its picture: the
    *  look fails a clip where one's expression or posture changed. On every engine. */
   creatures?: ReadonlyMap<string, ReadonlyArray<SceneCreature>>;
+  /** HOW MANY OF THE CAST are in each picture, by its picture (ref-engines.ts → headsIn): said to today's engine with a
+   *  scene's action line. A picture not in it is not given a count. */
+  heads?: ReadonlyMap<string, number>;
 }): Promise<MotionResult> {
   const N = o.seeds.length;
   const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [], outcomes: [] };
@@ -154,7 +157,7 @@ export async function animateScenes(o: {
           id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);
         } else if (asked) {
           // (today's engine, ASKED TO ACT: the line and what is held — never the scene's own words)
-          id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: actionMotionPrompt(asked), durationSec: ask });
+          id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: actionMotionPrompt(asked, o.heads?.get(seed)), durationSec: ask });
         } else {
           id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: motionPrompt(o.visuals[i] || "", o.cams?.[i]), durationSec: ask });
         }

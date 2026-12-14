@@ -569,7 +569,7 @@ test("A WIDE SHOT IS GIVEN A BIG MOVE — across, away or past, never at the len
   assert.deepEqual([...FAR_SHOTS], ["wide"]);
   // without a shot the prompt is as it was; the story hands each scene's own shot over
   assert.ok(!sceneActionsPrompt([{ visual: "A room.", seconds: 5 }], []).includes("\nSHOT: WIDE —"));
-  assert.ok(read("app", "lib", "narrated-story.server.ts").includes('caption: s.caption || "", shot: sceneShot(s), creatures: creaturesIn(s.visual || ""), seconds:'));
+  assert.ok(read("app", "lib", "narrated-story.server.ts").includes('caption: s.caption || "", shot: sceneShot(s), creatures: creaturesIn(s.visual || ""), people: headsOf(s), seconds:'));
 });
 
 test("A STORY THAT ONLY PARTLY MOVED is charged the engine's rate for the seconds that moved, the still rate for the rest", () => {
@@ -640,13 +640,13 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
   assert.ok(motionPrompt("x", "walk").length > 100);
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";'));
-  const a = srv.indexOf("        } else if (asked) {"), b = srv.indexOf("prompt: actionMotionPrompt(asked), durationSec: ask });"), c = srv.indexOf("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durationSec: ask });");
+  const a = srv.indexOf("        } else if (asked) {"), b = srv.indexOf("prompt: actionMotionPrompt(asked, o.heads?.get(seed)), durationSec: ask });"), c = srv.indexOf("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durationSec: ask });");
   assert.ok(a > 0 && b > a && c > b, "a line: the action prompt; none: the picture held");
   // the line is written for every moving story now (one call), and handed over by its picture
   const nar = read("app", "lib", "narrated-story.server.ts");
   assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"), "a story engine (operators only already) always; today's engine by the switch");
   assert.ok(nar.indexOf("sceneActionsPrompt(") < nar.indexOf("      if (storyEngine) {\n        const full = "), "no longer only on a reference engine");
-  assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}), ...(sceneCreatures.size ? { creatures: sceneCreatures } : {}),"));
+  assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}), ...(sceneCreatures.size ? { creatures: sceneCreatures } : {}), ...(sceneHeads.size ? { heads: sceneHeads } : {}),"));
   // the scene's own words are still never sent to today's engine: the line is all it is told to do
   const submit = srv.slice(a, c);
   assert.ok(!submit.includes("o.visuals[i]"));
@@ -792,7 +792,7 @@ test("A CAST CREATURE MOVES ONLY AS ITS OWN BEHAVIOUR LINE ALLOWS — handed to 
   const nar = read("app", "lib", "narrated-story.server.ts");
   assert.ok(nar.includes('const behaviours: SceneCreature[] = (opts.cast || []).filter((c) => c && c.name && c.kind === "monster").map((c) => ({ name: c.name, behaviour: [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === stockIdOfFace(c.faceUrl))?.behaviour || "" })).filter((c) => !!c.behaviour);'));
   assert.ok(nar.includes("const creaturesIn = (seen: string): SceneCreature[] => behaviours.filter((c) => presentIn(c.name, seen));"));
-  assert.ok(nar.includes("...(sceneCreatures.size ? { creatures: sceneCreatures } : {}),"));
+  assert.ok(nar.includes("...(sceneCreatures.size ? { creatures: sceneCreatures } : {}), ...(sceneHeads.size ? { heads: sceneHeads } : {}),"));
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes("const beings = creatureBehaviourNote(o.creatures?.get(seed));"));
   // said AFTER what the shot was asked (which calls the line's asks expected) and BEFORE the rules that stand over everything
@@ -861,4 +861,37 @@ test("A CAPTION NEVER SITS OVER THE CUT — each card ends before the frame its 
   // the cut itself is on the narration, never on a clip's length: every scene is exactly its window's frames
   assert.ok(nar.includes("const frames = o.windows.map((w, i) => Math.round((i === N - 1 ? total : w.t1) * FPS) - Math.round(w.t0 * FPS));"));
   assert.ok(read("app", "lib", "story-motion.ts").includes("trim=end_frame=${Math.max(2, Math.round(frames))},setpts=PTS-STARTPTS"));
+});
+
+/* TWO-PERSON SHOTS (2026-12-14): six films on today's engine with action lines, eighteen clips, two dropped — both the
+ * LAST scene, both with two people in frame (an envelope thrown down; "a second copy of the worker figure appeared"). */
+import { headsIn } from "../app/lib/ref-engines.ts";
+
+test("A TWO-PERSON SHOT IS WRITTEN SMALL, AND TODAY'S ENGINE IS TOLD THE HEAD COUNT — only where the count can be trusted", () => {
+  // THE WRITER: the scene says how many are in frame, and the rule says why it is kept small
+  const p = sceneActionsPrompt([{ visual: "Together: MEI holds the door open for DANIEL.", seconds: 9, shot: "two", people: 2 }, { visual: "DANIEL at the window.", seconds: 7, people: 1 }, { visual: "A hallway.", seconds: 6 }], ["MEI", "DANIEL"]);
+  assert.ok(p.includes("SCENE 1 (9 seconds)\nPEOPLE IN FRAME: 2\nPICTURE: Together:"));
+  assert.ok(p.includes("SCENE 2 (7 seconds)\nPICTURE: DANIEL at the window.") && p.includes("SCENE 3 (6 seconds)\nPICTURE: A hallway."), "one person, or nobody counted: no mark");
+  for (const must of ["- TWO OR MORE PEOPLE IN FRAME (marked PEOPLE IN FRAME, or a PICTURE with two people in it) is where the video engine goes wrong", "it invents a second copy of somebody, an extra person, or a thing thrown or dropped", "ONE clear action by ONE person — a turn of the head, a hand, one step — while the other stays nearly still", "Nobody enters, nobody leaves, nobody crosses in front of the other, and nothing is handed, passed, thrown or dropped between them", "The camera holds or pushes in slowly."]) assert.ok(p.includes(must), must);
+  // TODAY'S ENGINE: the head count, after what is held and before the eyeline — the one thing it is told is in its picture
+  const two = actionMotionPrompt("MEI turns her head toward the door.", 2);
+  assert.ok(two.includes("nobody and nothing is added. Exactly 2 people are in this shot from its first frame to its last; nobody else appears, and nobody is seen twice. Nobody looks at the camera"));
+  assert.ok(actionMotionPrompt("He turns.", 1).includes(" Exactly one person is in this shot from its first frame to its last;"));
+  for (const none of [undefined, null, 0, NaN, -1]) assert.equal(actionMotionPrompt("He turns.", none as number), actionMotionPrompt("He turns."), String(none));
+  assert.ok(!actionMotionPrompt("He turns.").includes("Exactly"));
+  // WHERE THE COUNT IS NOT SAID: a detail (a hand is not a person to draw whole), words that put others in the room, nobody
+  assert.equal(headsIn("Together: MEI holds the door for DANIEL.", "two", 2), 2);
+  assert.equal(headsIn("DANIEL alone on the stairs.", "walk", 1), 1);
+  assert.equal(headsIn("A detail: DANIEL's hand on the envelope.", "detail", 1), 0);
+  assert.equal(headsIn("Wide. DANIEL pushes through the crowd at the station.", "wide", 1), 0);
+  assert.equal(headsIn("MEI and DANIEL among the other guests.", "two", 2), 0);
+  assert.equal(headsIn("Two nurses pass behind DANIEL.", null, 1), 0);
+  assert.equal(headsIn("An empty hallway.", "wide", 0), 0);
+  assert.equal(headsIn(null, null, 3), 3);
+  // the story counts the maker's cast and its own, each once, per scene — to the writer and to the engine
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes("const everyone = [...new Set([...(opts.cast || []).map((c) => c?.name || \"\").filter(Boolean), ...cards.map((c) => c.name)])];"));
+  assert.ok(nar.includes("const headsOf = (s: { visual?: string | null; cam?: unknown }): number => headsIn(s.visual, sceneShot(s), everyone.filter((n) => presentIn(n, s.visual || \"\")).length);"));
+  assert.ok(nar.includes("people: headsOf(s), seconds:") && nar.includes("...(sceneHeads.size ? { heads: sceneHeads } : {}),"));
+  assert.ok(read("app", "lib", "story-motion.server.ts").includes("prompt: actionMotionPrompt(asked, o.heads?.get(seed)), durationSec: ask });"));
 });

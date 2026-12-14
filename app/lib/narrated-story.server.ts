@@ -39,7 +39,7 @@ import { readVoiceSound } from "./voice-sound.server";
 import { MOTION_MAX_SCENES, STORY_MOTION_ENGINE, fitMotion, motionChain, seedName, stillCameraOf, storyActionsOn, storyPicturesOf, type StillCamera } from "./story-motion";
 import { animateScenes, storyMotionOn, type MotionResult, type RefMotion, type ScenePeople } from "./story-motion.server";
 import { storyEngineOf } from "./film-engine-costs";
-import { SCENE_ACTIONS_SCHEMA, parseSceneActions, sceneActionsPrompt, type SceneCreature } from "./ref-engines";
+import { SCENE_ACTIONS_SCHEMA, headsIn, parseSceneActions, sceneActionsPrompt, type SceneCreature } from "./ref-engines";
 import { cameraLine, sceneShot } from "./story-shots";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed; story-picture.ts → UNCLOTHED_ASKED)
 import { CLOTHED_FIRST, dressedInWater, parseStoryUnclothed, storyFirst } from "./story-picture";
@@ -1332,6 +1332,12 @@ export async function generateNarratedStory(opts: {
       const creaturesIn = (seen: string): SceneCreature[] => behaviours.filter((c) => presentIn(c.name, seen));
       const sceneCreatures = new Map<string, SceneCreature[]>();
       treatment.scenes.forEach((s, i) => { const here = creaturesIn(s.visual || ""); if (here.length && seeds[i] && !sceneCreatures.has(seeds[i])) sceneCreatures.set(seeds[i], here); });
+      // HOW MANY OF THE CAST are in each picture (ref-engines.ts → headsIn): the writer keeps a two-person line small, and
+      // today's engine is told the count. The maker's cast and the story's own, each once; 0 where it cannot be trusted.
+      const everyone = [...new Set([...(opts.cast || []).map((c) => c?.name || "").filter(Boolean), ...cards.map((c) => c.name)])];
+      const headsOf = (s: { visual?: string | null; cam?: unknown }): number => headsIn(s.visual, sceneShot(s), everyone.filter((n) => presentIn(n, s.visual || "")).length);
+      const sceneHeads = new Map<string, number>();
+      treatment.scenes.forEach((s, i) => { const n = headsOf(s); if (n && seeds[i] && !sceneHeads.has(seeds[i])) sceneHeads.set(seeds[i], n); });
       // EACH SCENE'S ACTION (ref-engines.ts → sceneActionsPrompt): what changes over the clip, written in one call from the
       // scenes' own pictures and narration. Not written: every scene is sent its picture's words, as the first story was.
       // …ON TODAY'S ENGINE TOO (2026-12-14): the same story on Seedance 1 Pro Fast had its porter push the cart straight at
@@ -1341,7 +1347,7 @@ export async function generateNarratedStory(opts: {
       if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {
         try {
           const { anthropicText } = await import("./anthropic.server");
-          const lines = parseSceneActions(await anthropicText(sceneActionsPrompt(treatment.scenes.map((s, i) => ({ visual: s.visual || "", caption: s.caption || "", shot: sceneShot(s), creatures: creaturesIn(s.visual || ""), seconds: windows[i] ? windows[i].t1 + (i === windows.length - 1 ? TAIL_S : 0) - windows[i].t0 : 0 })), [...picked.map((c) => c.name), ...cards.map((c) => c.name)]), { model: "claude-sonnet-4-6", maxTokens: 1500, jsonSchema: { name: "scene_actions", schema: SCENE_ACTIONS_SCHEMA } }), treatment.scenes.length);
+          const lines = parseSceneActions(await anthropicText(sceneActionsPrompt(treatment.scenes.map((s, i) => ({ visual: s.visual || "", caption: s.caption || "", shot: sceneShot(s), creatures: creaturesIn(s.visual || ""), people: headsOf(s), seconds: windows[i] ? windows[i].t1 + (i === windows.length - 1 ? TAIL_S : 0) - windows[i].t0 : 0 })), [...picked.map((c) => c.name), ...cards.map((c) => c.name)]), { model: "claude-sonnet-4-6", maxTokens: 1500, jsonSchema: { name: "scene_actions", schema: SCENE_ACTIONS_SCHEMA } }), treatment.scenes.length);
           lines.forEach((l, i) => { if (l && seeds[i] && !actions.has(seeds[i])) actions.set(seeds[i], l); });
           console.log(`[narrated] action lines: ${actions.size} of ${seeds.length} — ${lines.map((l, i) => `#${i + 1} ${l || "(its picture's words)"}`).join(" | ").slice(0, 900)}`);
         } catch (e) { console.error(`[narrated] no action lines — each scene is sent its picture's words: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
@@ -1370,7 +1376,7 @@ export async function generateNarratedStory(opts: {
       motion = await animateInRuns({
         seeds, visuals: treatment.scenes.map((s) => s.visual || s.caption || ""), cams: treatment.scenes.map((s) => sceneShot(s)),
         told: windows.map((w, i) => (i === windows.length - 1 ? end : w.t1) - w.t0),
-        base, W, H, jobId, ckMotion: resume.ckMotion, still, ...(ref ? { ref } : actions.size ? { actions } : {}), ...(sceneCreatures.size ? { creatures: sceneCreatures } : {}),
+        base, W, H, jobId, ckMotion: resume.ckMotion, still, ...(ref ? { ref } : actions.size ? { actions } : {}), ...(sceneCreatures.size ? { creatures: sceneCreatures } : {}), ...(sceneHeads.size ? { heads: sceneHeads } : {}),
       });
     } catch (e) { console.error(`[narrated] the pictures could not be brought to life — told over the still pictures: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
   }

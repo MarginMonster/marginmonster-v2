@@ -182,8 +182,8 @@ export const SCENE_ACTION_LINE_MAX = 320;
 export const SCENE_ACTIONS_SCHEMA = { type: "object", properties: { actions: { type: "array", items: { type: "string" } } }, required: ["actions"] } as const;
 
 /** What the writer of the action lines is asked. `seconds` = how long each scene is told. */
-export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; caption?: string; seconds: number; shot?: string | null; /** the cast creatures in this scene, each with how it behaves (stock-characters.ts → behaviour) */ creatures?: ReadonlyArray<SceneCreature> }>, cast: ReadonlyArray<string>): string {
-  const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)${FAR_SHOTS.has(String(s.shot || "")) ? "\nSHOT: WIDE — the people are small in the frame" : String(s.shot || "") === "detail" ? "\nSHOT: DETAIL — a hand or a thing fills the frame; no face is in it" : ""}${creatureLines(s.creatures)}\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
+export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; caption?: string; seconds: number; shot?: string | null; /** the cast creatures in this scene, each with how it behaves (stock-characters.ts → behaviour) */ creatures?: ReadonlyArray<SceneCreature>; /** how many of the cast are in this picture (headsIn; 0 or absent — not said) */ people?: number }>, cast: ReadonlyArray<string>): string {
+  const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)${FAR_SHOTS.has(String(s.shot || "")) ? "\nSHOT: WIDE — the people are small in the frame" : String(s.shot || "") === "detail" ? "\nSHOT: DETAIL — a hand or a thing fills the frame; no face is in it" : ""}${Number(s.people) >= 2 ? `\nPEOPLE IN FRAME: ${Math.round(Number(s.people))}` : ""}${creatureLines(s.creatures)}\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
   return [
     "You direct the motion of a narrated story. Each scene already has its PICTURE drawn: the clip BEGINS on that exact picture and plays for the seconds given, while a storyteller reads the NARRATION over it.",
     `For each scene write ONE action line: what CHANGES over the clip, in order. Who moves and how (a real, visible movement that fills the seconds — walks, turns, reaches, lifts, opens, backs away), what each person looks at, what the camera does (follows, pushes in, holds, tilts), and how the moment ends.${cast.length ? ` The people, by name: ${cast.join(", ")}.` : ""}`,
@@ -194,6 +194,7 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; capti
     "- EYELINE, in the line itself: say what each person LOOKS AT, and it is always something IN the scene — the bed, the door, the floor, their own hands, the other person. Nobody looks at the camera, toward the viewer, or 'ahead' out of the picture; a person facing us looks down, aside, or at the thing they handle.",
     "- DIRECTION: people move ACROSS the frame, AWAY from the camera, or PAST it to one side — never toward the camera, never 'toward us', never up to the lens. The camera may follow, hold, or push in from behind or beside them.",
     "- A WIDE SHOT (marked SHOT: WIDE, or a PICTURE where the people are small and far off) needs a BIG movement, or nothing is seen to move: the person covers real ground — walks half the length of the corridor to a side door, crosses the whole room to the far wall, climbs most of the stairs. A step, a nudge or a turn of the head does not read from that far. Still ACROSS, AWAY or PAST — never toward the camera.",
+    "- TWO OR MORE PEOPLE IN FRAME (marked PEOPLE IN FRAME, or a PICTURE with two people in it) is where the video engine goes wrong: it invents a second copy of somebody, an extra person, or a thing thrown or dropped. Keep that line SMALL and safe: ONE clear action by ONE person — a turn of the head, a hand, one step — while the other stays nearly still. Nobody enters, nobody leaves, nobody crosses in front of the other, and nothing is handed, passed, thrown or dropped between them. The camera holds or pushes in slowly.",
     "- EVERYONE STAYS IN THE FRAME FOR THE WHOLE CLIP: nobody walks out of the picture, leaves through a door or passes out of sight unless the PICTURE's own words say they leave. A clip that ends on an empty room is wrong.",
     "- FILL THE SECONDS: each scene says how many seconds it runs. Pace the action so it is still going at the END of them — spread it out (crosses slowly, stops, does the thing, stays there doing it) and never finish it in the first half. The person is on screen, doing something, in the last second.",
     "- A DETAIL SHOT (marked SHOT: DETAIL, or a PICTURE of only a hand or a thing) moves ONLY what the PICTURE shows: the hand, the object. Never bring a head, a face or a body into the frame, and never pull back, tilt up or pan to show whose hand it is. The camera holds or creeps in.",
@@ -231,6 +232,19 @@ export function creatureBehaviourNote(list: ReadonlyArray<SceneCreature> | null 
   const who = (list || []).filter((c) => c && c.name && c.behaviour).slice(0, 3).map((c) => `${String(c.name).trim()} — ${String(c.behaviour).replace(/\s+/g, " ").trim().slice(0, 320).replace(/"/g, "'")}`);
   if (!who.length) return "";
   return `THIS PICTURE HAS A CREATURE IN IT, AND THIS IS HOW IT BEHAVES: ${who.join(" | ")}. Its EXPRESSION and its POSTURE in the FIRST image are its signature. Answer "drifted": true if, in the later images, its expression changed (a fixed smile dropped, softened or became another expression), or its posture changed (sitting became standing, standing became sitting or crouching, upright became slumped), or it turned away or looked elsewhere when it was watching someone, or it does something its line says it never does — EVEN IF the shot was asked to do so, and even when everything else is as asked. Moving the way its line says it moves (drifting nearer, a tilt of the head) with the same expression and posture is not a change.`;
+}
+
+/* HOW MANY ARE IN THE PICTURE (2026-12-14). Six films on today's engine with action lines: eighteen clips, two dropped —
+ * both the LAST scene, both two-person shots (a man threw down the envelope he was handed; "a second copy of the worker
+ * figure appeared on the left"). So a scene with two or more of the cast in it is written small (sceneActionsPrompt), and
+ * the engine is told the head count — the one thing it is told about what is in the picture (story-motion.ts →
+ * actionMotionPrompt). Not counted — 0 — where the count cannot be trusted: a DETAIL (a hand is not a person to be drawn
+ * whole), or words that put others in the room (a crowd, guests, nurses…): "exactly two" there would be a lie. */
+const OTHERS_IN_IT = /\b(?:crowds?|people|others|strangers|guests|passers-?by|audience|onlookers|mourners|children|kids|men|women|nurses|doctors|soldiers|officers|figures|silhouettes|everyone|everybody|family|families|customers|patients|students|neighbou?rs)\b/i;
+export function headsIn(visual: string | null | undefined, shot: string | null | undefined, present: number): number {
+  const n = Math.max(0, Math.round(Number(present) || 0));
+  if (!n || String(shot || "") === "detail" || OTHERS_IN_IT.test(String(visual || ""))) return 0;
+  return n;
 }
 
 /* TWO MORE THINGS A CLIP MAY NOT DO (2026-12-14, live films): a DETAIL clip of a hand on a pillow had a capless head lean
