@@ -69,6 +69,8 @@ import { entryWorn, faceHeld, nightHands, storyWardrobe, wornLine, type Worn } f
 import { streamSeconds } from "./film-join.server";
 import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-series";
 import { episodeOwnName, type ShowMeta } from "./character-series";
+// (2026-12-14 — told-truth.ts: a picture shows its own narration, in the place the maker picked)
+import { placeHolds, placeOfIdea, saidShown, toldPlaceOn, toldSaidOn } from "./told-truth";
 import { barBox, barsIn, boldCards, cameraMove, keepToldScenes, captionFilters, captionStyleOf, entryName, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -390,6 +392,9 @@ export async function narratedSceneSeeds(o: {
       // (…and no torch in a hand nobody wrote: the night's lines name lights, and a picture model reads a list of props —
       //  story-wardrobe.ts → NIGHT_HANDS)
       if (wardrobeOn && nightHands(visual, night)) notes.push(nightHands(visual, night));
+      // (WHAT THE NARRATOR SAYS IS SEEN, AND WHERE THE STORY IS IT STAYS — told-truth.ts)
+      if (toldSaidOn(process.env) && saidShown(scene.caption)) notes.push(saidShown(scene.caption));
+      if (toldPlaceOn(process.env) && placeHolds(placeOfIdea(o.idea))) notes.push(placeHolds(placeOfIdea(o.idea)));
       const wornHere = cam === "detail" || wornAsked(`${written} ${scene.caption || ""} ${setAt ? `${setAt.name}: ${setAt.look}` : ""}`, storyWords, idea);
       const stareHere = stareCounts(cam, written);
       // (a genre whose world is its OWN — Fantasy, film-genres.ts → ownWorld — is told everybody is clothed, and not that

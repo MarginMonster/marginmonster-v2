@@ -84,7 +84,7 @@ export function saidUnits(line: string): string[] {
   // (a colon, a semicolon or a dash between words is a pause, and cannot be drawn — the first two
   //  separate a filter's options: a comma stands for it, where it used to vanish and run "she heard
   //  it: a slow bell" together)
-  if (!WIDE.test(line)) return drawable(line.replace(/[:;](?=\s|$)/g, ",").replace(/(?<=[\p{L}\p{N}])\s+[—–]+\s+/gu, ", ")).split(" ").filter(Boolean);
+  if (!WIDE.test(line)) return drawableClock(line.replace(/[:;](?=\s|$)/g, ",").replace(/(?<=[\p{L}\p{N}])\s+[—–]+\s+/gu, ", ")).split(" ").filter(Boolean);
   // the full-width marks as the plain ones drawable() keeps; a dash between glyphs is a pause too
   const plain = line
     .replace(/[，、；：]/g, ",").replace(/[。．]/g, ".").replace(/！/g, "!").replace(/？/g, "?")
@@ -498,6 +498,13 @@ export function trimToSound(windows: Window[], silenceReport: string): Window[] 
  *  becomes a space, so "door—open" does not close up into one word.
  *  (Hindi and Urdu — scripts that are SHAPED — keep their marks: see shapedDrawable.) */
 export const drawable = (s: string): string => (needsShaping(s) ? shapedDrawable(s) : s.replace(/[']/g, "’").replace(/[—–]/g, " ").replace(/[^\p{L}\p{N} .,!?$%’…-]/gu, "").replace(/\s+/g, " ").trim());
+/** A CAPTION KEEPS ITS CLOCK TIME (2026-12-14: "11:58 pm" was drawn "1158 PM" — drawable() drops every colon, as the
+ *  covers and posters need). The caption cards alone keep the colon BETWEEN DIGITS; captionFilters hands it to drawtext as
+ *  "\\:", which draws a colon (checked with the local ffmpeg); the highlight renderer (.ass) draws it as it is. */
+const CLOCK_MARK = "QXCLOCKQX";
+export const drawableClock = (s: string): string => drawable(String(s || "").replace(/(\d):(?=\d\d)/g, `$1${CLOCK_MARK}`)).split(CLOCK_MARK).join(":");
+/** …and drawn by drawtext, whose options a bare colon would split. */
+export const drawtextClock = (s: string): string => s.replace(/:/g, "\\:");
 
 /* ---- scripts that are SHAPED (Hindi, Urdu — content-lang.ts → needsShaping) ----
  * Their marks are half of every word: a Hindi vowel sign (ा ि ी ु े ो ं ्…) is a mark, not a letter, and
@@ -863,7 +870,7 @@ export function boldCards(words: WordT[], lang?: string | null): Card[] {
       chunks = phraseCards(ph, LEAN[code] || LEAN.en, LEAN_BACK[code]);
     }
     for (const ch of chunks) {
-      const upTo = (k: number): string => drawable(joinUnits(ch.slice(0, k + 1).map((w) => w.word))).toUpperCase().replace(/[.,…]+$/u, "").trim();
+      const upTo = (k: number): string => drawableClock(joinUnits(ch.slice(0, k + 1).map((w) => w.word))).toUpperCase().replace(/[.,…]+$/u, "").trim();
       const text = upTo(ch.length - 1);
       if (!text) continue;
       // each word's own piece of the card (they join back into it), so one can be lit while it is said
@@ -1033,7 +1040,7 @@ export function captionFilters(cards: Card[], style: CaptionStyle, font: string,
   const u = Math.min(W, H) / 720; // one design unit: sizes were drawn on a 720-wide phone frame
   const out: string[] = [];
   for (const c of cards) {
-    const lines = c.text.split("\n").map(drawable).filter(Boolean);
+    const lines = c.text.split("\n").map(drawableClock).filter(Boolean);
     const when = `enable='gte(t,${c.t0.toFixed(2)})*lt(t,${c.t1.toFixed(2)})'`;
     lines.forEach((ln, li) => {
       const fromBottom = lines.length - 1 - li;
@@ -1041,7 +1048,7 @@ export function captionFilters(cards: Card[], style: CaptionStyle, font: string,
         // ONE size for every card (a card is at most BOLD_LINE characters); only a single giant word shrinks
         const size = Math.round(Math.max(30, Math.min(54, Math.floor((720 * 0.9) / (Math.max(BOLD_LINE, textWidth(ln)) * 0.62)))) * u);
         const y = W > H ? `h-${Math.round(150 * u)}-${fromBottom * Math.round(size * 1.25)}` : `h-${Math.round(H * 0.28)}-${fromBottom * Math.round(size * 1.25)}`;
-        out.push(`drawtext=expansion=none:fontfile='${f}':text='${ln}':fontsize=${size}:fontcolor=white:borderw=${Math.max(4, Math.round(8 * u))}:bordercolor=black:x=(w-text_w)/2:y=${y}:${when}`);
+        out.push(`drawtext=expansion=none:fontfile='${f}':text='${drawtextClock(ln)}':fontsize=${size}:fontcolor=white:borderw=${Math.max(4, Math.round(8 * u))}:bordercolor=black:x=(w-text_w)/2:y=${y}:${when}`);
       } else {
         const size = Math.round(34 * u);
         // a wide frame keeps them low, like a film; a tall or square one lifts them clear of the strip
@@ -1049,7 +1056,7 @@ export function captionFilters(cards: Card[], style: CaptionStyle, font: string,
         const base = W > H ? Math.round(70 * u) : W === H ? Math.round(H * 0.12) : Math.round(H * 0.2);
         const y = `h-${base}-${fromBottom * Math.round(size * 1.42)}`;
         // a soft dark backing behind each line: readable over a bright cartoon and a dark cellar alike
-        out.push(`drawtext=expansion=none:fontfile='${f}':text='${ln}':fontsize=${size}:fontcolor=white:borderw=${Math.max(1, Math.round(1.5 * u))}:bordercolor=black@0.85:box=1:boxcolor=black@0.45:boxborderw=${Math.max(6, Math.round(9 * u))}:x=(w-text_w)/2:y=${y}:${when}`);
+        out.push(`drawtext=expansion=none:fontfile='${f}':text='${drawtextClock(ln)}':fontsize=${size}:fontcolor=white:borderw=${Math.max(1, Math.round(1.5 * u))}:bordercolor=black@0.85:box=1:boxcolor=black@0.45:boxborderw=${Math.max(6, Math.round(9 * u))}:x=(w-text_w)/2:y=${y}:${when}`);
       }
     });
   }
