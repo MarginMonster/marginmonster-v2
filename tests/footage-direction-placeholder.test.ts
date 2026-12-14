@@ -82,7 +82,7 @@ test("only the moments the writer would not direct are built in code; a line wit
 });
 
 test("every camera: a held camera's moment is built the same way, from its own line", () => {
-  const o: FootageOutline = { v: 1, title: "TEST Hall", camera: "phone", aspect: "9:16", kind: "scare", place: "A TEST narrow upstairs hallway with a runner carpet and family photos.", thing: lodger.desc, moments: [{ when: "11:02 PM", line: "TEST: a pale man stands at the far end of the hallway, perfectly still.", seconds: 10 }] };
+  const o: FootageOutline = { v: 1, title: "TEST Hall", camera: "phone", aspect: "9:16", kind: "scare", place: "A TEST narrow upstairs hallway with a runner carpet and family photos.", thing: grey.desc, moments: [{ when: "11:02 PM", line: "TEST: a pale man stands at the far end of the hallway, perfectly still.", seconds: 10 }] };
   const d = codeDirection(castOutline(o, CAST));
   const m = d[0] as Extract<DirectedMoment, { cam: "hand" }>;
   assert.ok(m && m.cam === "hand");
