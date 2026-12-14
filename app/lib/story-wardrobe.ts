@@ -125,6 +125,20 @@ export function entryWorn(look: string | null | undefined): string {
 export const lookWithoutWear = (look: string | null | undefined): string =>
   String(look || "").replace(/\s+/g, " ").replace(/,?\s*\b(?:wearing|dressed in|clad in)\b[^.;]*/gi, "").replace(/\s+([,.;])/g, "$1").trim();
 
+/** A PICKED PERSON'S CAST ENTRY IN A TOLD STORY IS THEIR OWN LOOK (2026-12-14, live 784e8199: the writer returned "Daniel, a man
+ *  in his forties with a lean weathered face, short grey-flecked hair and a tired stoop, wearing a navy…" for a heavyset bearded
+ *  man in a cap — the pictures held, the portrait was passed, but every engine that reads the cast's words read the invention).
+ *  Their look as it was picked, without its clothes (lookWithoutWear) but with what is on their head, then ONLY the writer's
+ *  outfit (entryWorn of what it wrote). `look`: the picked look; `written`: the writer's entry for them. */
+const HEADWEAR = /\b(?:cap|caps|hat|beanie|beret|bandana|headscarf|head ?wrap|hijab|turban|kufi|durag|hood up)\b/i;
+export function toldCastEntry(name: string, look: string | null | undefined, written: string | null | undefined): string {
+  const said = String(look || "").replace(/\s+/g, " ").trim().replace(/[.;]+$/, "");
+  const own = lookWithoutWear(said).replace(/[.;,]+$/, "") || said;
+  const head = own === said ? "" : (entryWorn(said).split(/,|;|\band\b|\bwith\b/i).map((x) => x.trim()).find((x) => HEADWEAR.test(x)) || "");
+  const worn = entryWorn(written);
+  return `${tidy(name)}${own ? `, ${own}` : ""}${head && !HEADWEAR.test(own) ? `, in ${head.replace(/^(?:his|her|their)\s+/i, "a ")}` : ""}${worn ? `, wearing ${worn}` : ""}`;
+}
+
 /** In bed, by words that leave no doubt — and asleep or waking, which is a bed only at night. */
 const IN_BED = /\b(?:in (?:(?:his|her|their|the|a) )?(?:own )?bed|under the (?:covers|blankets?|duvet|sheets|quilt|bedclothes)|bedcovers|(?:on|against|into) (?:his|her|their|the) pillows?)\b/i;
 const ASLEEP = /\b(?:asleep|sleeping|sleeps|wakes?|woken|awakens?|awoken|jolts? awake|startles? awake)\b/i;

@@ -32,7 +32,7 @@ import { castUnnamed, personCalled, threatCalled, threatsToUnname, threatUnnamed
 // (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
 import { TOLD_CAPTION_WORDS, takeToldFit, toldFitAsk, toldOff } from "./told-length";
 import { namesSaid, takeToldCaptions, takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
-import { lookWithoutWear } from "./story-wardrobe";
+import { lookWithoutWear, toldCastEntry } from "./story-wardrobe";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { renderCreativeSeed, renderStyledSeed } from "./image-generation.server";
 import { SCENE_PROMPT_MAX, SHEET_PROMPT_MAX, VISUAL_STANDS_ALONE, castSheetPrompt, sceneFromSheetPrompt, sceneInWordsPrompt } from "./film-cast-sheet";
@@ -2325,6 +2325,14 @@ export async function previewFilmTreatment(opts: {
         cast[i] = normalizeCastEntry(inventMarks ? cast[i] : setMarkIn(cast[i], null), markFmt, 400, keepNames);
         const was = castEntry(cast[i]).mark ? null : marksWritten.find((c) => sameCharacter(c.name, castEntry(cast[i]).name));
         if (was) cast[i] = setMarkIn(cast[i], was.mark);
+      }
+    }
+    // (A PICKED PERSON IS DESCRIBED BY THEIR OWN LOOK — never the writer's invention; the writer gives only the outfit:
+    //  story-wardrobe.ts → toldCastEntry. A creature's entry is its card's words already, and its clothes are part of it.)
+    if (cast && castChosen.length) {
+      for (let i = 0; i < cast.length; i++) {
+        const own = castChosen.find((c) => sameCharacter(c.name, castEntry(cast[i]).name));
+        if (own && own.desc && own.kind !== "monster" && (own.kind || keepGuess(peelMark(own.desc).text).kind) === "person") cast[i] = toldCastEntry(own.name, peelMark(own.desc).text, peelMark(cast[i]).text);
       }
     }
     if (cast && castChosen.length) {
