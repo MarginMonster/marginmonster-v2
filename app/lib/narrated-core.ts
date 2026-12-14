@@ -897,6 +897,26 @@ export function boldCards(words: WordT[], lang?: string | null): Card[] {
   return cards;
 }
 
+/* A CAPTION NEVER SITS OVER THE CUT (2026-12-14). A card is up "while it is being said", in seconds; the picture changes on
+ * a whole FRAME — the frame nearest the next scene's first word (assembleNarrated: Math.round(t0 × fps)). The last card
+ * of a scene is held until the next card starts, which is that same first word: so when the cut's frame fell at or just
+ * before it, the old scene's last words ("QUITE SAT RIGHT") were drawn on the first frame of the new picture. Each card
+ * is kept inside its OWN scene's frames: it ends half a frame before the frame its scene is cut away on, and does not
+ * start before the frame its scene is cut to. A card is its scene's by when it STARTS. Nothing else about it moves. */
+export function cardsInsideCuts(cards: Card[], windows: Window[], fps = 30): Card[] {
+  if (!cards.length || windows.length < 2 || !(fps > 0)) return cards;
+  const cutAt = (k: number): number => Math.round(windows[k].t0 * fps) / fps; // the first frame of scene k
+  return cards.map((c) => {
+    let k = 0;
+    for (let i = 1; i < windows.length; i++) if (c.t0 >= windows[i].t0 - 1e-6) k = i;
+    const from = k > 0 ? Math.max(c.t0, cutAt(k)) : c.t0;
+    const until = k + 1 < windows.length ? Math.min(c.t1, cutAt(k + 1) - 0.5 / fps) : c.t1;
+    if (from === c.t0 && until === c.t1) return c;
+    if (!(until > from)) return c; // (a card with no frame of its own scene left is not made worse)
+    return { ...c, t0: from, t1: until, ...(c.words ? { words: c.words.map((w) => ({ ...w, t0: Math.min(Math.max(w.t0, from), until), t1: Math.min(Math.max(w.t1, from), until) })) } : {}) };
+  });
+}
+
 /** Break a text into lines of at most `max` characters, at spaces (a single word longer than a line
  *  stands alone). */
 export function wrapLines(text: string, max: number): string[] {

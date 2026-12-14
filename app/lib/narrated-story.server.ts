@@ -76,7 +76,7 @@ import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-
 import { episodeOwnName, type ShowMeta } from "./character-series";
 // (2026-12-14 — told-truth.ts: a picture shows its own narration, in the place the maker picked)
 import { placeHolds, placeOfIdea, saidShown, toldPlaceOn, toldSaidOn } from "./told-truth";
-import { barBox, barsIn, boldCards, cameraMove, creatureStandIn, keepToldScenes, captionFilters, captionStyleOf, entryName, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
+import { barBox, barsIn, boldCards, cameraMove, cardsInsideCuts, creatureStandIn, keepToldScenes, captionFilters, captionStyleOf, entryName, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const rid = () => crypto.randomBytes(6).toString("hex");
@@ -820,6 +820,8 @@ export async function assembleNarrated(o: {
   const N = o.stills.length;
   const FPS = 30;
   const total = o.windows[N - 1].t1 + TAIL_S;
+  // (a caption stays inside its own scene's frames: narrated-core.ts → cardsInsideCuts — the cut is on a whole frame)
+  o = { ...o, cards: cardsInsideCuts(o.cards, o.windows, FPS) };
   // every picture for its window (the last holds through the tail), in whole frames that add up exactly
   const frames = o.windows.map((w, i) => Math.round((i === N - 1 ? total : w.t1) * FPS) - Math.round(w.t0 * FPS));
   const norm: string[] = [];

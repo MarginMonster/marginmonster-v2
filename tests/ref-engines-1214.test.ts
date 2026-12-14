@@ -799,3 +799,66 @@ test("A CAST CREATURE MOVES ONLY AS ITS OWN BEHAVIOUR LINE ALLOWS — handed to 
   const line = srv.slice(srv.indexOf("return parseDrift(String(await anthropicVision("));
   assert.ok(line.indexOf("actedDriftNote(action)") < line.indexOf("${beings ? ` ${beings}` : \"\"}") && line.indexOf("${beings ? ` ${beings}` : \"\"}") < line.indexOf("${CREATURE_DRIFT_NOTE}"));
 });
+
+/* THE FIRST OTHER-GENRE FILM (Mystery, 2026-12-14): its wide scene's man walked out of frame by four seconds and the rest
+ * was an empty house; and the last words of scene two were still drawn on the first frame of scene three. */
+import { cardsInsideCuts, type Card } from "../app/lib/narrated-core.ts";
+
+test("EVERYONE STAYS IN FRAME AND THE ACTION FILLS ITS SECONDS — the line's writer is told both, and how long each scene runs", () => {
+  const p = sceneActionsPrompt([{ visual: "Wide. A hallway; DANIEL kneels at the letterbox.", caption: "He posted it.", seconds: 9.2, shot: "wide" }], ["DANIEL"]);
+  assert.ok(p.includes("SCENE 1 (9 seconds)"), "the writer is told the scene's length");
+  assert.ok(p.includes("- EVERYONE STAYS IN THE FRAME FOR THE WHOLE CLIP: nobody walks out of the picture, leaves through a door or passes out of sight unless the PICTURE's own words say they leave. A clip that ends on an empty room is wrong."));
+  assert.ok(p.includes("- FILL THE SECONDS: each scene says how many seconds it runs. Pace the action so it is still going at the END of them") && p.includes("never finish it in the first half") && p.includes("in the last second."));
+  // the wide rule's own examples no longer send anybody out of the picture
+  const wide = p.slice(p.indexOf("- A WIDE SHOT"), p.indexOf("- EVERYONE STAYS"));
+  assert.ok(wide.length > 100 && !wide.includes("out of sight") && !wide.includes("out of frame"));
+  assert.ok(p.includes("climbs most of the stairs."));
+});
+
+test("A CAPTION NEVER SITS OVER THE CUT — each card ends before the frame its scene is cut away on, and starts on its own scene", () => {
+  const fps = 30;
+  // scene 2's first word is heard at 9.3167 s: the cut's frame is round(9.3167 x 30) = 280, which is 9.3333 s
+  const windows = [{ t0: 0, t1: 9.3167 }, { t0: 9.3167, t1: 18.49 }, { t0: 18.49, t1: 27 }];
+  const cards: Card[] = [
+    { text: "A LETTER CAME", t0: 0.2, t1: 1.4 },
+    { text: "QUITE SAT RIGHT", t0: 8.1, t1: 9.3167, words: [{ text: "QUITE", t0: 8.1, t1: 8.5 }, { text: " SAT", t0: 8.5, t1: 8.9 }, { text: " RIGHT", t0: 8.9, t1: 9.3167 }] },
+    { text: "SHE HELD IT", t0: 9.3167, t1: 10.4 },
+    { text: "OUT TO HIM", t0: 17.6, t1: 18.49 },
+    { text: "THE END", t0: 18.49, t1: 26.5 },
+  ];
+  const out = cardsInsideCuts(cards, windows, fps);
+  const frameOf = (k: number) => Math.round(windows[k].t0 * fps); // the first frame of scene k
+  const drawnOn = (c: Card, f: number) => f / fps >= c.t0 && f / fps <= c.t1; // ffmpeg's between(t, t0, t1)
+  // BEFORE: scene two's last card was drawn on the first frame of scene three (18.49 s is frame 555, at 18.5 s — no:
+  // frame 555 is 18.5 s, after the card; the fault is the frame the cut ROUNDS DOWN to) — so the example has one of each
+  assert.equal(frameOf(1), 280);
+  assert.equal(frameOf(2), 555);
+  for (const [i, k] of [[0, 0], [1, 0], [2, 1], [3, 1], [4, 2]] as const) {
+    if (k + 1 < windows.length) for (let f = frameOf(k + 1); f < frameOf(k + 1) + 3; f++) assert.ok(!drawnOn(out[i], f), `${out[i].text} is not on frame ${f} of the next picture`);
+    if (k > 0) assert.ok(!drawnOn(out[i], frameOf(k) - 1), `${out[i].text} is not on the last frame of the picture before`);
+    assert.ok(out[i].t1 > out[i].t0 && out[i].text === cards[i].text);
+  }
+  // it is still up on the LAST frame of its own scene, and nothing that was already inside its scene moves
+  assert.ok(drawnOn(out[1], frameOf(1) - 1) && drawnOn(out[3], frameOf(2) - 1));
+  assert.deepEqual(out[0], cards[0]);
+  assert.equal(out[4].t1, 26.5);
+  // a lit word never outlasts its card
+  for (const w of out[1].words || []) assert.ok(w.t0 >= out[1].t0 && w.t1 <= out[1].t1);
+  // THE FAULT ITSELF: a cut whose frame falls BEFORE the next scene's first word (rounded down) had the old card on it
+  const early = [{ t0: 0, t1: 9.349 }, { t0: 9.349, t1: 20 }]; // round(9.349 x 30) = 280, which is 9.3333 s: before 9.349
+  const old: Card = { text: "QUITE SAT RIGHT", t0: 8.1, t1: 9.349 };
+  assert.ok(drawnOn(old, 280), "as it was: the old scene's words on the new picture's first frame");
+  assert.ok(!drawnOn(cardsInsideCuts([old], early, fps)[0], 280) && drawnOn(cardsInsideCuts([old], early, fps)[0], 279));
+  // one scene, no cards, or a card with no frame of its own left: as they came
+  assert.deepEqual(cardsInsideCuts(cards, [windows[0]], fps), cards);
+  assert.deepEqual(cardsInsideCuts([], windows, fps), []);
+  const sliver: Card = { text: "X", t0: 9.32, t1: 9.325 };
+  assert.ok(cardsInsideCuts([sliver], windows, fps)[0].t1 > cardsInsideCuts([sliver], windows, fps)[0].t0);
+  // the cut applies it once, before anything is drawn — a long story's parts and the styled look get the same cards
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  const at = nar.indexOf("o = { ...o, cards: cardsInsideCuts(o.cards, o.windows, FPS) };");
+  assert.ok(at > 0 && at < nar.indexOf("const cap = captionGraph(o.cards,") && at < nar.indexOf("return cutInParts({ ...o,"));
+  // the cut itself is on the narration, never on a clip's length: every scene is exactly its window's frames
+  assert.ok(nar.includes("const frames = o.windows.map((w, i) => Math.round((i === N - 1 ? total : w.t1) * FPS) - Math.round(w.t0 * FPS));"));
+  assert.ok(read("app", "lib", "story-motion.ts").includes("trim=end_frame=${Math.max(2, Math.round(frames))},setpts=PTS-STARTPTS"));
+});
