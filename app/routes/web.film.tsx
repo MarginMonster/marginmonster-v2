@@ -7207,6 +7207,17 @@ export default function FilmStudio() {
         {/* (a story builder's card starts with its button: a "Generate" heading above "Generate Horror Film · Free" said the
             word twice — UI audit 2026-12-02; the other formats keep their "3 · Generate") */}
         {!isStoryboard && <div className="fs-lbl"><span className="fs-n">3</span> {t("Generate")}</div>}
+        {/* OPERATORS ONLY, on the Horror hall's slim page two — where the Still/Moving step and its select are not shown:
+            the engine this story's pictures are moved on (the same state, the same hidden field) */}
+        {v2Builder && narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && (
+          <label style={{ display: "block", margin: "0 0 10px", fontSize: 12 }}>
+            <span style={{ display: "block", fontWeight: 700, marginBottom: 4 }}>Admin · motion engine</span>
+            <select value={storyEngine} onChange={(e) => setStoryEngine(e.target.value)} style={{ width: "100%", minHeight: 44 }}>
+              <option value="today">As today · Seedance 1 Pro Fast (from the still alone)</option>
+              {d.storyEngines.map((e) => <option key={e.id} value={e.id}>{e.name} · still + portraits + action · ≈ {e.rate} tokens / second</option>)}
+            </select>
+          </label>
+        )}
         {/* (THE WRITER'S NUDGE: Generate with nothing written and an empty box would have the writer make one up —
             the box asks instead; with a script or a storyboard on the page, the writer is not called at all) */}
         <Form method="post" onSubmit={(e) => { if (!treatment && !seeds && noIdeaYet()) { e.preventDefault(); return; } sigAtSubmit.current = storySig; }}>

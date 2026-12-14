@@ -27,7 +27,7 @@ export const benchEndpointOk = (endpoint: string): boolean => BENCH_ENDPOINTS.in
 /** Requests one server process will make before it refuses (a runaway loop costs at most this many takes). */
 export const BENCH_MAX_SUBMITS = 40;
 
-const OUR_PATH = /^\/(?:renders|kits|avatars|voices|cast-elements)\/[\w.~\-/]+\.(?:jpe?g|png|webp|mp4|mp3|wav|m4a)$/i;
+const OUR_PATH = /^\/(?:renders|kits|avatars|voices|voice-samples|cast-elements)\/[\w.~\-/]+\.(?:jpe?g|png|webp|mp4|mp3|wav|m4a)$/i;
 const FAL_FILES = /^(?:[\w-]+\.)*fal\.media$/i;
 
 /** Every string in the request that looks like a file: a path of ours becomes a full URL on our site; a full URL must

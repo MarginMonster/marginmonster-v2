@@ -12,7 +12,12 @@ import { REF_ENGINES, refEngineCost, refEngineLacks, refEngineOf, refEngineRate,
 /** The engines whose request body was read off their page — the only ones a take can be asked of. */
 export const REF_BODY_KNOWN: readonly RefEngineKey[] = ["kling4", "kling4flash", "seedance25flash", "seedance20mini", "wan30", "veo31ref", "seedance25", "seedance20fast"];
 
+/** A voice handed to a take, the engine's own way: a SAMPLE of ours (Seedance: an audio reference, named in the words as
+ *  @Audio1) or a Kling voice id that ALREADY EXISTS (Kling 4: voice_ids, named @Voice1). Nothing here makes a voice. */
+export type RefVoice = { sample?: string; klingVoiceId?: string };
 export type RefTakeIn = {
+  /** the voice of who speaks, when one is handed over (refVoiceWay says what this engine takes) */
+  voice?: RefVoice;
   engine: unknown;
   prompt: string;
   /** the cast's pictures (and anything else to hold), in the order the prompt names them */
@@ -44,6 +49,16 @@ export function refWord(key: RefEngineKey, n: number): string {
   return `@Image${n}`;
 }
 
+/** How this engine is handed a voice ("" — it is not): Seedance 2.5 takes audio references (its page: "Reference audio to
+ *  guide video generation", named @Audio1 — it does not say the speech takes that voice: the bench is how that is heard);
+ *  Kling 4 takes voice ids made by create-voice ("voice_ids", named @Voice1; Flash takes none). Read 2026-12-14. */
+export function refVoiceWay(key: RefEngineKey): "sample" | "klingVoice" | "" {
+  if (key === "seedance25" || key === "seedance25flash") return "sample";
+  return key === "kling4" ? "klingVoice" : "";
+}
+/** …and how the words name it. */
+export const refVoiceWord = (key: RefEngineKey): string => (refVoiceWay(key) === "sample" ? "@Audio1" : refVoiceWay(key) === "klingVoice" ? "@Voice1" : "");
+
 /** ONE TAKE, as its endpoint takes it — or why this engine cannot make it. */
 export function refTake(o: RefTakeIn): { ok: true; take: RefTake } | { ok: false; error: string } {
   const key = refEngineOf(o.engine);
@@ -66,9 +81,16 @@ export function refTake(o: RefTakeIn): { ok: true; take: RefTake } | { ok: false
   const resolution = refResolution(key, o.resolution);
   const audio = o.audio !== false;
   const pictures = pinned || !start ? refs : [start, ...refs];
+  // A VOICE, the engine's own way — and only what was handed over: a sample of ours, or a Kling voice that already exists
+  const way = refVoiceWay(key);
+  const sample = String(o.voice?.sample || "").trim(), klingVoice = String(o.voice?.klingVoiceId || "").trim();
+  if ((sample || klingVoice) && !audio) return { ok: false, error: "a voice is for a take with sound" };
+  if (sample && way !== "sample") return { ok: false, error: `${e.name}: takes no voice sample${way === "klingVoice" ? " (it binds a Kling voice id)" : ""}` };
+  if (klingVoice && way !== "klingVoice") return { ok: false, error: `${e.name}: takes no Kling voice id${way === "sample" ? " (it takes a voice sample)" : ""}` };
+  if (klingVoice && !/^\d{6,30}$/.test(klingVoice)) return { ok: false, error: "that is not a Kling voice id" };
   let input: Record<string, unknown>;
   if (key === "kling4" || key === "kling4flash") {
-    input = { prompt, duration: seconds, ...(pinned ? { start_image_url: start } : {}), ...(pictures.length ? { image_urls: pictures } : {}), resolution, aspect_ratio: o.aspect };
+    input = { prompt, duration: seconds, ...(pinned ? { start_image_url: start } : {}), ...(pictures.length ? { image_urls: pictures } : {}), ...(klingVoice ? { voice_ids: [klingVoice] } : {}), resolution, aspect_ratio: o.aspect };
   } else if (key === "wan30") {
     input = { prompt, reference_image_urls: pictures, resolution, aspect_ratio: o.aspect, duration: seconds, audio };
   } else if (key === "veo31ref") {
@@ -76,7 +98,7 @@ export function refTake(o: RefTakeIn): { ok: true; take: RefTake } | { ok: false
     input = { prompt, image_urls: pictures, duration: `${seconds}s`, aspect_ratio: o.aspect, resolution, generate_audio: audio, auto_fix: false };
   } else {
     // (the Seedance family: its length is a string, "4" to "30")
-    input = { prompt, image_urls: pictures, resolution, duration: String(seconds), aspect_ratio: o.aspect, generate_audio: audio };
+    input = { prompt, image_urls: pictures, ...(sample ? { audio_urls: [sample] } : {}), resolution, duration: String(seconds), aspect_ratio: o.aspect, generate_audio: audio };
   }
   return { ok: true, take: { engine: key, endpoint: e.endpoint, input, seconds, resolution, pictures: pinned ? [start, ...refs] : pictures, cost: Math.round(refListPrice(key, resolution, audio) * seconds * 100) / 100 } };
 }
@@ -133,7 +155,9 @@ export function refScenePrompt(key: RefEngineKey, action: string, cast: Readonly
   const first = pinned ? 1 : 2;
   const begin = pinned ? "The shot begins on its first frame exactly as it is." : `The shot begins on ${refWord(key, 1)} exactly as it is: the same place, light, clothes and framing.`;
   const who = cast.slice(0, SCENE_PORTRAITS_MAX).map((n, i) => `${String(n).trim()} is the person in ${refWord(key, first + i)} and keeps that face for the whole shot.`).join(" ");
-  return [begin, who, said, "One continuous shot, no cut. Nobody speaks; no words appear on screen."].filter(Boolean).join(" ");
+  // (NOBODY LOOKS AT THE CAMERA: the first story moved this way ended two of its three scenes with its lead looking into
+  //  the lens — live, 2026-12-14)
+  return [begin, who, said, "One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen."].filter(Boolean).join(" ");
 }
 
 /** ONE SCENE of a told story as a take: its still to begin on, the portraits of who is in it, its action, its length. */
@@ -142,5 +166,46 @@ export function refSceneTake(o: { engine: RefEngineKey; resolution?: unknown; st
   return refTake({
     engine: o.engine, resolution: o.resolution, start: o.still, refs: cast.map((c) => c.img), aspect: o.aspect, audio: false,
     seconds: refSceneSeconds(o.engine, o.told), prompt: refScenePrompt(o.engine, o.action, cast.map((c) => c.name)),
+  });
+}
+
+/* ---- A SCENE'S ACTION (2026-12-14) -------------------------------------------------------------------------------------
+ * The first story moved this way held every face — and barely moved: nine seconds of a corridor, a kneel held for six.
+ * The words sent were each scene's VISUAL, which describes a frozen picture ("Daniel kneels by the fourth bed, torch set
+ * aside…"), with that picture as the first frame: the engine was told what it was already looking at. So each scene is
+ * given an ACTION line — what CHANGES over the clip: who moves and how, what the camera does, where the beat ends — written
+ * in one cheap call for the whole story, from each scene's own picture and narration and nothing else. A scene whose
+ * line does not come back is sent its picture's words, as before. */
+
+/** The longest an action line is kept. */
+export const SCENE_ACTION_LINE_MAX = 320;
+export const SCENE_ACTIONS_SCHEMA = { type: "object", properties: { actions: { type: "array", items: { type: "string" } } }, required: ["actions"] } as const;
+
+/** What the writer of the action lines is asked. `seconds` = how long each scene is told. */
+export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; caption?: string; seconds: number }>, cast: ReadonlyArray<string>): string {
+  const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
+  return [
+    "You direct the motion of a narrated story. Each scene already has its PICTURE drawn: the clip BEGINS on that exact picture and plays for the seconds given, while a storyteller reads the NARRATION over it.",
+    `For each scene write ONE action line: what CHANGES over the clip, in order. Who moves and how (a real, visible movement that fills the seconds — walks, turns, reaches, lifts, opens, backs away), what the camera does (follows, pushes in, holds, tilts), and how the moment ends.${cast.length ? ` The people, by name: ${cast.join(", ")}.` : ""}`,
+    "RULES:",
+    "- Begin from the pose and place the PICTURE shows; do not describe the picture again. Describe the movement that follows from it.",
+    "- Use ONLY the people, things and place the PICTURE and NARRATION of that scene name. Add nobody and nothing: no new object, creature, light, weather or event.",
+    "- The movement is what the NARRATION says happens in that scene — not what happens later in the story.",
+    "- Nobody speaks or mouths words. Nobody looks at the camera.",
+    "- Present tense, plain words, one or two sentences, at most 45 words. Call people by the names given.",
+    `Answer with "actions": a list of exactly ${scenes.length} lines, one per scene, in order.`,
+    "",
+    list,
+  ].join("\n");
+}
+
+/** The lines as they came back: one per scene, or null for a scene whose line is missing or empty. Never throws. */
+export function parseSceneActions(raw: unknown, n: number): (string | null)[] {
+  let list: unknown = null;
+  try { const j = typeof raw === "string" ? JSON.parse(raw) : raw; list = j && typeof j === "object" ? (j as { actions?: unknown }).actions : null; } catch { list = null; }
+  const got = Array.isArray(list) ? list : [];
+  return Array.from({ length: Math.max(0, n) }, (_, i) => {
+    const s = typeof got[i] === "string" ? (got[i] as string).replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_LINE_MAX) : "";
+    return s.length >= 12 ? s : null;
   });
 }
