@@ -111,7 +111,7 @@ test("CASE 4 — no figure: decided from the writer's own answer, and then nobod
 test("wired: the page's action casts at random when nobody is picked; the stage shows who; servers drop an uncast", () => {
   const page = src("../app/routes/web.found-footage.tsx");
   assert.match(page, /return \(await cast\.footageCastFor\(shop\.id, admin, form\.get\("cast"\)\)\) \|\| \(seed \? await cast\.footageSurpriseFor\(shop\.id, admin, seed\) : null\);/);
-  assert.match(page, /const surprise = \(\): string \| undefined => \(form\.get\("next"\) \? undefined : crypto\.randomUUID\(\)\);/);
+  assert.match(page, /const surprise = \(\): string \| undefined => \(form\.get\("next"\) \|\| nobodyPov \? undefined : crypto\.randomUUID\(\)\);/);
   assert.match(page, /const shown = outlineCast\(outline, cast\);/);
   assert.match(page, /cast: await castOf\(cleanFootageOutline\(form\.get\("outline"\)\)\?\.thing\.trim\(\) \? surprise\(\) : undefined\)/);
   assert.match(page, /if \(r\.cast && !castId && d\.castRoster\.some\(\(f\) => f\.id === r\.cast\?\.id\)\) setCastId\(r\.cast\.id\);/);

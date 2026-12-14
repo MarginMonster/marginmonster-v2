@@ -479,7 +479,8 @@ test("THE BUILDER'S RULES: what can film what, the shape that follows the camera
   assert.ok(mine.ok && mine.payload.takeOwn === "the babysitter is still standing in the nursery at 4 a.m." && mine.payload.takeRoom === "nursery" && mine.payload.takeLapse === true && !("takeIdea" in mine.payload) && !("productImageUrl" in mine.payload));
   assert.ok(mine.ok && mine.name.length <= 45 && mine.name.endsWith("…"));
   const phone = footageJob({ scare: "bed", camera: "phone", aspect: "16:9", lapse: "1" });
-  assert.ok(phone.ok && phone.payload.takeAspect === "9:16" && !("takeLapse" in phone.payload) && !("takeRoom" in phone.payload), "a phone is tall; the house's settings are the house's");
+  assert.ok(phone.ok && phone.payload.takeAspect === "16:9" && !("takeLapse" in phone.payload) && !("takeRoom" in phone.payload), "a phone asked wide is held sideways (take.ts → takeShape); the house's settings are the house's");
+  assert.equal((footageJob({ scare: "bed", camera: "phone" }) as { payload: { takeAspect: string } }).payload.takeAspect, "9:16", "a phone is tall unless asked");
   const cc = footageJob({ scare: "stairs", camera: "camcorder", aspect: "9:16" });
   assert.ok(cc.ok && cc.payload.takeAspect === "9:16");
   // …or why not, in words the page can show

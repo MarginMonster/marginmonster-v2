@@ -150,7 +150,10 @@ test("wired: every told picture says the outfit and the face of each person in i
   const nar = read("app", "lib", "narrated-story.server.ts");
   const fn = nar.slice(nar.indexOf("export async function narratedSceneSeeds"), nar.indexOf("export async function", nar.indexOf("export async function narratedSceneSeeds") + 10));
   // decided from EVERY scene of the story, not only the ones drawn here
-  assert.ok(fn.includes("scenes: scenes.map((s, k) => ({ words: `${s?.visual || \"\"} ${s?.caption || \"\"}`, in: presentIn(name, s?.visual || \"\"), night: nightAt[k] }))"));
+  // (…in one function shared with the piece's record — narrated-story.server.ts → storyWardrobes / wardrobeTrace)
+  const shared = nar.slice(nar.indexOf("function storyWardrobes("), nar.indexOf("export type WardrobeTrace"));
+  assert.ok(shared.includes("scenes: scenes.map((s, k) => ({ words: `${s?.visual || \"\"} ${s?.caption || \"\"}`, in: presentIn(name, s?.visual || \"\"), night: nightAt[k] }))"));
+  assert.ok(fn.includes("const wornIn = storyWardrobes({ treatment: o.treatment, picked, tmpl, idea });"));
   assert.ok(fn.includes("if (wardrobeOn) here.forEach((c, n) => { if ((c.kind || \"person\") !== \"person\") return; notes.push(wornLine(c.name, wornIn(c.name, i), n + 1)); if (cam !== \"detail\") notes.push(faceHeld(c.name, n + 1)); });"));
   assert.ok(fn.includes("if (wardrobeOn && nightHands(visual, night)) notes.push(nightHands(visual, night));"));
   assert.ok(fn.includes("const wardrobeOn = process.env.STORY_WARDROBE !== \"off\";"), "and it can be switched off");

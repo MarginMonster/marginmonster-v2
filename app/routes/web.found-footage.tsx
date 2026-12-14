@@ -58,7 +58,8 @@ import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, PORCH_SPOTS, houseScare, isPorc
 import { HAND_WHERE_BACKDROP, POV_BACKDROP, STAGE_BACKDROP, handWherePlate } from "../lib/footage-stage";
 import { PORCH_PREVIEWS_PER_DAY, WHERE_ANY, WHERE_CAMS, porchStagePlate, porchThumb } from "../lib/porches";
 import { POV_PLACES, povPlace, povPlaceOf, POV_OWN } from "../lib/horror-pov";
-import { FEAR_LEVELS, FEAR_NAMES, fearLevelOf, type FearLevel } from "../lib/scare-dial";
+import { FEAR_LEVELS, FEAR_NAMES, fearLevelOf, fearOf, type FearLevel } from "../lib/scare-dial";
+import { footageNobody } from "../lib/footage-cast";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
@@ -169,7 +170,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     catch (e) { console.error(`[found-footage] the cast could not be read: ${e instanceof Error ? e.message.slice(0, 140) : e}`); return null; }
   };
-  const surprise = (): string | undefined => (form.get("next") ? undefined : crypto.randomUUID());
+  // HORROR POV, NOBODY PICKED = NOBODY (footage-cast.ts → footageNobody, the owner 2026-12-14): no Surprise-me cast —
+  // unless the jumpscare is on, whose rush needs somebody ("surprise" is Surprise me, asked for)
+  const nobodyPov = footageNobody(form.get("camera"), form.get("cast"), fearOf(form.get("fear"), form.get("jump"), String(form.get("own") || "")).jump);
+  const surprise = (): string | undefined => (form.get("next") || nobodyPov ? undefined : crypto.randomUUID());
   // THE PORCH IS THE SERVER'S (round 4): a stock porch, or one of THIS shop's own — anyone else's, a deleted one or a
   // made-up key is the first porch (porch.server.ts → ownPorchRoom); an outline's rooms are held to the same
   const ps = await import("../lib/porch.server");
@@ -204,7 +208,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (!ask.ok) return json({ error: ask.error }, { status: 400 });
       try {
         const cast = await castOf(surprise());
-        const outline = await writer.writeFootageOutline({ ...ask, cast });
+        const outline = await writer.writeFootageOutline({ ...ask, cast, nobody: nobodyPov });
         // (who it was written with — shown on the stage, to swap before rolling; nobody when the idea has no figure)
         const shown = outlineCast(outline, cast);
         return json({ ok: true as const, outline, cast: shown ? { id: shown.id, name: shown.name } : null });

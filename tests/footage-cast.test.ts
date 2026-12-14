@@ -132,7 +132,7 @@ test("wiring: the roster (figures and legends first, the preview gate kept, acto
   assert.equal(ui.split('{castId ? <input type="hidden" name="cast" value={castId} /> : null}').length - 1, 3, "the writer's form, one take's, the reel's");
   assert.ok(ui.includes('const [castId, setCastId] = useState("");'), "nobody, unless they pick");
   assert.ok(ui.includes("footageCastRoster(shop.id, isAdminEmail(account.email))") && ui.includes('cast.footageCastFor(shop.id, admin, form.get("cast"))'));
-  assert.ok(ui.includes("const outline = await writer.writeFootageOutline({ ...ask, cast });") && ui.includes("const cast = await castOf(surprise());") && ui.includes("cast: await castOf(surprise()) }") && ui.includes("cast: await castOf(cleanFootageOutline(form.get(\"outline\"))?.thing.trim() ? surprise() : undefined) }"));
+  assert.ok(ui.includes("const outline = await writer.writeFootageOutline({ ...ask, cast, nobody: nobodyPov });") && ui.includes("const cast = await castOf(surprise());") && ui.includes("cast: await castOf(surprise()) }") && ui.includes("cast: await castOf(cleanFootageOutline(form.get(\"outline\"))?.thing.trim() ? surprise() : undefined) }"));
   // the queue hands it to every maker
   const q = read("app/lib/job-queue.server.ts");
   assert.equal(q.split('cast: ck("takeCast")').length - 1, 3, "a film, a house take, one take");

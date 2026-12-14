@@ -43,8 +43,8 @@ test("(2) every VISUAL is checked against its CAPTION once, and a rewrite is tak
   assert.equal(toldMatchOn({}), true);
   assert.equal(toldMatchOn({ STORY_MATCH: "off" }), false);
   const fe = src("../app/lib/film-engine.server.ts");
-  assert.ok(fe.includes("if (narrated && storyFormat && toldMatchOn(process.env) && list.length) {"));
-  assert.ok(fe.indexOf("toldMatchAsk(list)") > fe.indexOf("toldFitAsk(written"), "checked after the captions are settled");
+  assert.ok(fe.includes("if (narrated && storyFormat && (toldMatchOn(process.env) || nameSaid) && list.length) {"));
+  assert.ok(fe.indexOf("toldMatchAsk(list, nameSaid") > fe.indexOf("toldFitAsk(written"), "checked after the captions are settled");
 });
 
 test("(3) the drift look sees the middle of the clip and the scene's words, and fails actions nobody asked for", () => {

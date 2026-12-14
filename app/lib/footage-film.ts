@@ -70,7 +70,7 @@ import { entranceIn } from "./figure-entrance.ts";
 import { LEAVES } from "./stop-point.ts";
 import { clauseCut } from "./clause-cut.ts";
 export { clauseCut };
-import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
+import { POV_NOBODY_THING, cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
 import { FEAR_CAMS, fearOf, fearWriterLines, type Fear } from "./scare-dial.ts";
 import { WHERE_ANY, WHERE_CAMS, whereLine, whereOf } from "./porches.ts";
 
@@ -412,7 +412,9 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       : house
       ? "THE PLACE, said ONCE: this house — whose it is and what kind of house, in a sentence or two. Its rooms are the ones listed below, exactly as they are: a room is never described differently."
       : "THE PLACE, said ONCE: the one place the whole film happens in, described so that it can be drawn the same in every moment — what kind of place it is, its walls and floor, its light, and two or three things in it that will be recognised each time — AND THE PEOPLE IN IT WHO ARE NOT THE THING, when THE IDEA has any (a family, kids round a birthday cake, guests): who they are and what they wear, in a few words (the place is 280 characters at most, the people included), so they are the same people in every moment. They fill the frame doing the ordinary thing; the thing is never one of them.",
-    cast
+    pov?.nobody
+      ? POV_NOBODY_THING
+      : cast
       ? `THE THING, said ONCE: ${castBrief(cast)} ${cast.surprise ? "When they are used, they are" : "It is"} in the film where THE IDEA puts ${cast.surprise ? "them" : "it"} and nowhere else — in an idea of one beat, in that beat only, never again after it.`
       : `THE THING, said ONCE: who or what the film is about, when the same one is in more than one moment — its look, what it wears, and for a scare exactly what is wrong with it: ${THING_PERSON} "" when nothing recurs.`,
     ...(one ? [ONE_TAKE_SHOT, IDEA_WORDS_KEPT] : [FOOTAGE_BUILD, ONE_RECORDING, IDEA_WORDS_KEPT]),
@@ -1408,7 +1410,7 @@ export function footageFilmJob(f: FootageFilmForm, t: (s: string) => string = (s
     //  moments can be filmed on a camcorder; a house's rooms cannot be walked through with a phone)
     const camera = (night ? night.last.camera : cameraLookOf(f.camera)) || outline.camera;
     if (familyOf(camera) !== familyOf(outline.camera)) return refuse(FOOTAGE_OUTLINE_OTHER_CAMERA);
-    const pov = camera === "pov" ? cleanPov({ place: f.place, scary: f.scary }) || outline.pov : undefined;
+    const pov = camera === "pov" ? cleanPov({ place: f.place, scary: f.scary, nobody: outline.pov?.nobody }) || outline.pov : undefined;
     const { pov: _was, ...rest } = outline;
     // (THE OPTIONS — footage-options.ts: the shape, the length, a house's cameras, the time of day — off the form, cleaned)
     const porchFilm = camera === "house" && outline.moments.length > 0 && outline.moments.every((m) => isPorch(m.room));

@@ -41,7 +41,13 @@ const SCARY_RULES: readonly string[] = [
 /** THE REALISM RULE, at every level. */
 export const POV_REAL = "Anything frightening is a PERSON who is wrong — standing too still, a smile far too wide, too tall, a face that does not blink — real, in real clothes, in a real place. Never a monster, a creature, a ghost effect, glowing eyes, or anything that looks made by a computer.";
 
-export type HorrorPov = { place: string; scary: number };
+/** `nobody` (2026-12-14, the owner: "the cast selection needs optional (could potentially just be ominous walking through
+ *  eerie setting)"): the member left WHO'S IN IT empty — nobody is in the film, and nothing is cast. */
+export type HorrorPov = { place: string; scary: number; nobody?: boolean };
+/** …AN EMPTY WALK: what its writer is told in place of the meter's figure and the realism rule (both are about a person). */
+export const POV_EMPTY = "NOBODY IS THERE: this is a walk through an EMPTY place, and nobody and nothing is ever seen in it — no person, no figure, no face, no shape, no creature, not even far off or in a doorway. The dread comes from the place itself: a door ajar that was shut, a light that goes out behind, something that has been moved, a sound from a room ahead, a corridor longer than it should be. The meter sets how much of that happens: at 1 one small wrong thing, at 5 several, close together, ending on the worst.";
+/** …and its THE THING, for the writer: nothing recurs, because nothing is there. */
+export const POV_NOBODY_THING = 'THE THING: "" — nobody and nothing is ever seen in this film (NOBODY IS THERE, below).';
 
 /** THE IDEA'S OWN PLACE (2026-12-13): the writer put the walk somewhere none of the chips is — no chip is lit, and every
  *  writer is told the place is the one the idea's words name. */
@@ -66,9 +72,10 @@ export const povScary = (v: unknown): number => {
 /** A POV's choices as a page or a record sent them, checked — a place the app has, the meter in range — or undefined. */
 export function cleanPov(raw: unknown): HorrorPov | undefined {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
-  if (String(o?.place ?? "").trim().toLowerCase() === POV_OWN) return { place: POV_OWN, scary: povScary(o?.scary) };
+  const nobody = o?.nobody === true || o?.nobody === "1" || o?.nobody === "true" ? { nobody: true as const } : {};
+  if (String(o?.place ?? "").trim().toLowerCase() === POV_OWN) return { place: POV_OWN, scary: povScary(o?.scary), ...nobody };
   const place = povPlace(o?.place);
-  return place ? { place: place.key, scary: povScary(o?.scary) } : undefined;
+  return place ? { place: place.key, scary: povScary(o?.scary), ...nobody } : undefined;
 }
 
 /** WHAT EVERY WRITER OF A POV FILM IS TOLD: whose eyes these are, the place, the meter, the realism rule. */
@@ -77,7 +84,6 @@ export function povLines(p: HorrorPov): string[] {
   return [
     "IT IS A POINT OF VIEW: the picture is exactly what the one walking sees, through their own eyes — it is not a phone or a camera recording: no screen, nothing written. They are never seen; the view moves with every step and every turn of the head.",
     own ? "THE PLACE: the one THE IDEA's own words name — every moment is in it." : `THE PLACE (the member picked it — every moment is in it): ${place.words}.`,
-    SCARY_RULES[povScary(p.scary) - 1],
-    POV_REAL,
+    ...(p.nobody ? [POV_EMPTY] : [SCARY_RULES[povScary(p.scary) - 1], POV_REAL]),
   ];
 }

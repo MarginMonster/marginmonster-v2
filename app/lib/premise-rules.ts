@@ -126,6 +126,25 @@ const CALLED: ReadonlyArray<[RegExp, string]> = [
   [/\b(?:wolf|werewolf|hound|dog|beast|animal|bear)\b/i, "the beast"], [/\b(?:creature|monster|demon|insect|spider|reptile|serpent)\b/i, "the creature"],
   [/\b(?:shadow|silhouette)\b/i, "the shadow"], [/\b(?:man|figure|ghost|spirit|person|stranger|priest|butler|keeper|watchman)\b/i, "the figure"],
 ];
+/** …AND NO CAST MEMBER'S OWN NAME IS SAID AT ALL (2026-12-14, the owner on two told films: "The narrator shouldn't be saying
+ *  the actors names I don't think"): "Daniel", "OMAR" are only what the cast list calls the actor playing the part. What a
+ *  told story's writer is told about the PEOPLE (a creature is threatUnnamed's). "" for none. Invented names stay the
+ *  dealt hand's (story-variety.ts → freshBrief). */
+export function castUnnamed(names: ReadonlyArray<string>): string {
+  const list = names.map((n) => String(n || "").trim()).filter(Boolean);
+  if (!list.length) return "";
+  const who = list.map((n) => `"${n}"`).join(" and ");
+  return `THE ACTORS' NAMES ARE NEVER SAID: ${who} ${list.length > 1 ? "are the names of the actors" : "is the name of the actor"} playing the part — the VISUALs use ${list.length > 1 ? "them" : "it"}, no CAPTION ever does. The narrator calls each one by their part in the story ("the porter", "the night nurse", "his brother"), by "he", "she" or "they" — or, only when the story needs a name for them, by a name of its own from the NAMES hand, the same one every time ("a night nurse called Ruth").`;
+}
+/** What a narrator calls a PERSON whose name is not said, when the words must be changed in code: by what their own
+ *  description says they are — else "someone". */
+export function personCalled(look: string | null | undefined): string {
+  const l = String(look || "");
+  const all: ReadonlyArray<[RegExp, string]> = [[/\b(?:girl|daughter)\b/i, "the girl"], [/\b(?:boy|son)\b/i, "the boy"], [/\b(?:child|kid|toddler|baby)\b/i, "the child"], [/\b(?:woman|lady|she|her|mother|wife|grandmother)\b/i, "the woman"], [/\b(?:man|guy|he|his|him|father|husband|grandfather)\b/i, "the man"]];
+  let best: { at: number; as: string } | null = null;
+  for (const [re, as] of all) { const m = re.exec(l); if (m && (!best || m.index < best.at)) best = { at: m.index, as }; }
+  return best ? best.as : "someone";
+}
 /** What a narrator calls a creature nobody has named: by the first plain thing its own description says it is — else "the thing". */
 export function threatCalled(look: string | null | undefined): string {
   const l = String(look || "");

@@ -187,6 +187,34 @@ async function makeStoryPoster(o: { stills: string[]; visuals: string[]; names: 
  *  names nobody is drawn with nobody. Cast the maker picked are drawn FROM their own pictures; the
  *  story's other recurring characters from one cast sheet, so they look the same throughout. `only`
  *  re-draws a single scene. Returns /renders URLs made absolute (null where a still could not be made). */
+/** WHAT EACH PERSON WEARS IN EACH SCENE (story-wardrobe.ts → storyWardrobe), decided once for the whole story — one function
+ *  for the pictures (narratedSceneSeeds) and the piece's own record (wardrobeTrace), so what is recorded is what was drawn. */
+function storyWardrobes(o: { treatment: FilmTreatment; picked: ReadonlyArray<{ name: string }>; tmpl: ReturnType<typeof filmTemplate>; idea: string }): (name: string, i: number) => Worn {
+  const scenes = o.treatment.scenes || [];
+  const nightAt = scenes.map((s) => storyNight({ words: s?.visual || "", said: s?.caption, idea: o.idea, childSafe: o.tmpl.childSafe, cartoon: o.tmpl.cartoon }, nightSetting));
+  const everybody = [...o.picked.map((c) => c.name), ...(o.treatment.cast || []).map((e) => entryName(e))].filter(Boolean);
+  const wardrobes = new Map<string, Array<Worn | null>>();
+  return (name: string, i: number): Worn => {
+    const key = name.trim().toLowerCase();
+    if (!wardrobes.has(key)) wardrobes.set(key, storyWardrobe({ name, entry: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), name)) || "").look), others: everybody.filter((n) => !sameCharacter(n, name)), ownWorld: !!o.tmpl.ownWorld, scenes: scenes.map((s, k) => ({ words: `${s?.visual || ""} ${s?.caption || ""}`, in: presentIn(name, s?.visual || ""), night: nightAt[k] })) }));
+    return wardrobes.get(key)![i] || { worn: "", from: "portrait" };
+  };
+}
+/** THE WARDROBE ON THE PIECE'S OWN RECORD (2026-12-14 — the coordinator: Daniel stayed in his flannel as the porter on live, and
+ *  nobody can read the job): per picked PERSON, the outfit the writer's "cast" entry ended with ("" = none — the portrait's
+ *  clothes were drawn) and, per scene they are in, what their picture was dressed as (null: not in it). Read at ?timing=<id>. */
+export type WardrobeTrace = Array<{ name: string; wrote: string; scenes: Array<{ worn: string; from: Worn["from"] } | null> }>;
+export function wardrobeTrace(o: { treatment: FilmTreatment; cast?: ReadonlyArray<{ name: string; faceUrl?: string | null; kind?: string }> | null; template?: string; idea?: string }): WardrobeTrace {
+  const tmpl = filmTemplate(o.template, o.idea);
+  const picked = (o.cast || []).filter((c) => c && c.name && c.faceUrl && (c.kind || "person") === "person");
+  const idea = `${o.idea || ""} ${o.treatment.nudge || ""}`.trim();
+  const wornIn = storyWardrobes({ treatment: o.treatment, picked, tmpl, idea });
+  return picked.slice(0, 4).map((c) => ({
+    name: c.name,
+    wrote: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), c.name)) || "").look).slice(0, 160),
+    scenes: (o.treatment.scenes || []).map((s, i) => (presentIn(c.name, s?.visual || "") ? (({ worn, from }) => ({ worn: worn.slice(0, 160), from }))(wornIn(c.name, i)) : null)),
+  }));
+}
 export async function narratedSceneSeeds(o: {
   template?: string; treatment: FilmTreatment; cast?: StoryCast; aspect?: string; /** draw only this scene, or only these */ only?: number | number[]; castRef?: string | null;
   /** A JOB THAT IS DRAWING SAYS SO (2026-11-25, stories up to five minutes): called whenever a picture comes back.
@@ -305,14 +333,7 @@ export async function narratedSceneSeeds(o: {
   // (the story's own words: the ONE outfit the writer ends each "cast" entry with — WARDROBE_FIXED asked for it, and no told
   //  picture was ever told it — then what a scene says of them)
   const wardrobeOn = process.env.STORY_WARDROBE !== "off";
-  const nightAt = scenes.map((s) => storyNight({ words: s?.visual || "", said: s?.caption, idea, childSafe: tmpl.childSafe, cartoon: tmpl.cartoon }, nightSetting));
-  const everybody = [...picked.map((c) => c.name), ...(o.treatment.cast || []).map((e) => entryName(e))].filter(Boolean);
-  const wardrobes = new Map<string, Array<Worn | null>>();
-  const wornIn = (name: string, i: number): Worn => {
-    const key = name.trim().toLowerCase();
-    if (!wardrobes.has(key)) wardrobes.set(key, storyWardrobe({ name, entry: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), name)) || "").look), others: everybody.filter((n) => !sameCharacter(n, name)), ownWorld: !!tmpl.ownWorld, scenes: scenes.map((s, k) => ({ words: `${s?.visual || ""} ${s?.caption || ""}`, in: presentIn(name, s?.visual || ""), night: nightAt[k] })) }));
-    return wardrobes.get(key)![i] || { worn: "", from: "portrait" };
-  };
+  const wornIn = storyWardrobes({ treatment: o.treatment, picked, tmpl, idea });
   let next = 0;
   const worker = async () => {
     while (next < todo.length) {
@@ -416,6 +437,8 @@ export async function narratedSceneSeeds(o: {
       //  her EXACTLY as in her reference image — a face in a picture planned to have none. The S14b review's measured day
       //  had three such calls, all on DETAILs of hands. The other looks are asked as ever.)
       const castPics = cam === "detail" ? [] : here.map((c) => abs(c.faceUrl)).filter((u): u is string => !!u);
+      // (…each creature's signature, in the same order, judged by the cast check: story-picture.ts → signatureLine)
+      const castSigs = cam === "detail" ? [] : here.filter((c) => !!abs(c.faceUrl)).map((c) => { if (c.kind !== "monster") return ""; const st = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === stockIdOfFace(c.faceUrl)); return st ? castSignature(st.continuity) : ""; });
       // (…and whoever is in it only by a part that shows no face — "the skater's bare feet" — is not asked about: narrated-core.ts
       //  → partOnlyIn, 2026-11-26. They are drawn from their portrait as ever; their answer counts as seen.)
       const partOnly = here.map((c) => partOnlyIn(c.name, written));
@@ -429,7 +452,7 @@ export async function narratedSceneSeeds(o: {
         try {
           const { anthropicVision } = await import("./anthropic.server");
           const [castRaw, panelsRaw, extrasRaw, grimeRaw] = await Promise.all([
-            castPics.length ? anthropicVision(storyCastPrompt(castPics.length), [pic, ...castPics], { maxTokens: 500, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
+            castPics.length ? anthropicVision(storyCastPrompt(castPics.length, castSigs), [pic, ...castPics], { maxTokens: 500, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
             // (…and of EVERY drawn picture, 2026-11-26: anime and manga styling invites panels whatever the words say —
             //  anime-styles.ts → ANIME_TAIL says "never a manga page, panels", and this looks; about a cent a go)
             (twoMoments || tmpl.drawn) ? anthropicVision(storyPanelsPrompt(), [pic], { maxTokens: 320, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
@@ -1080,6 +1103,9 @@ export async function generateNarratedStory(opts: {
   // WHAT THE TIMING WAS MADE FROM stays with the piece (narrated-core → timingRecord): nobody can read
   // this server's log, and a film listened to again afterwards does not hear what was heard here.
   const timing = timingRecord({ lines, listened, speech, seconds: voDur, timed, plain: scriptWordTimes(lines, words, windows), first: firstShare, soft: keptSoft, unread: sound.unread });
+  // (…and what each person was dressed as — wardrobeTrace: the writer's outfit, then each scene's)
+  try { const w = wardrobeTrace({ treatment, cast: opts.cast, template: tmpl.key, idea: opts.topic }); if (w.length) timing.wardrobe = w; }
+  catch (e) { console.error(`[story] the wardrobe could not be recorded: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
   const cards: Card[] = style === "bold" || style === "highlight"
     ? boldCards(timed, normalizeContentLang(lang))
     : style === "subtitles" ? subtitleCards(lines, windows, subtitleChars(W, H), words.length ? timed : undefined) : [];
