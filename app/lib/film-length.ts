@@ -17,6 +17,7 @@
 /** The two ways a story format is made: ACTED (the cast speak on camera — film-dialogue.server.ts) or NARRATED
  *  (a storyteller's voice over pictures — narrated-story.server.ts). */
 export type FilmWay = "acted" | "narrated";
+import { DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, engineRate, priceEngineOf, type PriceEngineKey } from "./film-engine-costs.ts";
 
 /** The longest film either engine makes, in seconds: five minutes. */
 export const MAX_FILM_SECONDS = 300;
@@ -156,11 +157,20 @@ export function sceneSize(shots: number, o: { /** this scene, counted from 0 */ 
  *   pictures with narration as an extremely cheap base tier"). The same story with nothing spent on motion: the 2K
  *   picture a scene and its looks, $0.026; the voice, the listen, the cast's portraits, the music bed, under half a
  *   cent. ≈ $0.029 a second — a five-minute one is about $8.70. (The cut that moves the stills is our own ffmpeg.)
- * A Studio-plan token is worth $0.0433, and his rule is at least 20% profit on every generation: acted needs
- * $0.245 × 1.2 ÷ $0.0433 = 6.8 tokens a second or more — so 7 ($0.303 a second); told $0.08 × 1.2 ÷ $0.0433 = 2.2,
- * so 2.5; told over stills $0.029 × 1.2 ÷ $0.0433 = 0.80 — so 1. A one-minute story: still 60 · moving 150 · acted 420.
+ * (Until 2026-12-14 the rates were typed here from his older rule — 20% at the Studio token, $0.0433: acted 7, told 2.5,
+ * told over stills 1.)
+ *
+ * THE PRICE IS DERIVED (2026-12-14 — the owner: "30% needs to be the deal", and "Engine type will need to change the
+ * specific token costs"). Nothing is typed here any more: film-engine-costs.ts holds ONE table — every engine a film can
+ * be made on, what a film second on it costs us, its source — and the price of a second is that cost ÷ 0.70 ÷ the annual
+ * token ($0.036), rounded UP to the next half token (tokensPerSecondFor). The rates below are the engines a film is made on
+ * when nobody picks one: acted on Kling 4 ($0.245 → 10), told with moving pictures ($0.082 → 3.5), told over stills
+ * ($0.031 → 1.5). A one-minute story: still 90 · moving 210 · acted 600. An acted film on ANOTHER engine is priced at
+ * that engine's rate (filmQuote's `engine`).
  * A MUSIC VIDEO is priced at the ACTED rate, by the seconds it runs (filmQuote → mvSeconds). */
-export const FILM_TOKENS_PER_SECOND: Record<PriceWay, number> = { acted: 7, narrated: 2.5, still: 1 };
+export const FILM_TOKENS_PER_SECOND: Record<PriceWay, number> = {
+  acted: engineRate(DEFAULT_PRICE_ENGINE.acted), narrated: engineRate(DEFAULT_PRICE_ENGINE.narrated), still: engineRate(DEFAULT_PRICE_ENGINE.still),
+};
 
 /** WHAT A FILM IS PRICED AS — the two ways a film is made, and the cheapest rung of a told one: told over its
  *  STILL pictures ("narrated" is a told story whose pictures move). */
@@ -168,11 +178,21 @@ export type PriceWay = FilmWay | "still";
 /** The rung a film is priced at: a told story over still pictures is "still", anything else its way. */
 export const priceWay = (way: FilmWay, still?: boolean): PriceWay => (way === "narrated" && still ? "still" : way);
 
-/** What a film of this many seconds is estimated at, in tokens — rounded UP to a five. */
-export function tokensFor(way: PriceWay, seconds: number): number {
+/** So many seconds at so many tokens a second — rounded UP to a five. */
+export function tokensAt(rate: number, seconds: number): number {
   const s = Number(seconds) || 0;
-  const rate = FILM_TOKENS_PER_SECOND[way];
   return s > 0 && rate > 0 ? Math.ceil((s * rate) / 5 - 1e-9) * 5 : 0;
+}
+/** What a film of this many seconds is estimated at, in tokens, on the engine its telling is made on when nobody picks one. */
+export function tokensFor(way: PriceWay, seconds: number): number {
+  return tokensAt(FILM_TOKENS_PER_SECOND[way], seconds);
+}
+/** What a second of this rung is sold for: an ACTED film's own engine when one is named (film-engine-costs.ts), else the
+ *  rung's usual one. An engine that is not an acted one never prices an acted film. */
+export function rateFor(rung: PriceWay, engine?: unknown): { rate: number; engine: PriceEngineKey } {
+  const k = rung === "acted" ? priceEngineOf(engine) : "";
+  const key = k && FILM_ENGINE_COSTS[k].telling === "acted" ? k : DEFAULT_PRICE_ENGINE[rung];
+  return { rate: engineRate(key), engine: key };
 }
 
 /** A told story's pace when its narrator is a slow, performed voice: seconds a scene (the first live story, told
@@ -188,14 +208,17 @@ export const filmPricedFrom = (env: string | undefined | null): boolean => Strin
 /** WHAT A FILM IS QUOTED AND CHARGED (2026-12-09). The ONE function the Film page's Generate, its Length slider and the
  *  rooms' figures quote with AND the action charges with, so the number a member sees is the number taken:
  *   · a story (acted, or told) — its seconds as the Length slider says them (secondsFor, at the narrator's pace `per`)
- *     at its rung's rate: acted 7, told with moving pictures 2.5, told over still pictures 1 (priceWay);
+ *     at its rung's rate (priceWay; FILM_TOKENS_PER_SECOND) — an ACTED film at the rate of the ENGINE it is made on
+ *     (`engine`: film-engine-costs.ts → priceEngineOfJob; none named: Kling 4);
  *   · a MUSIC VIDEO — `mvSeconds`, the seconds it runs (its scenes × each scene's seconds), at the ACTED rate.
- *  Rounded UP to a five (tokensFor). `scenes` = shots of an acted film, scenes of a told one. */
-export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; per?: number; mvSeconds?: number; /** an acted film whose lean script is written: the seconds that script really runs (lean-scenes.ts → leanRunSeconds) */ runSeconds?: number }): { tokens: number; seconds: number; rung: PriceWay } {
+ *  Rounded UP to a five (tokensAt). `scenes` = shots of an acted film, scenes of a told one. It answers the rate and the
+ *  engine it priced by, so the page says them and the job keeps them. */
+export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; per?: number; mvSeconds?: number; /** an acted film whose lean script is written: the seconds that script really runs (lean-scenes.ts → leanRunSeconds) */ runSeconds?: number; /** the engine an ACTED film is made on (a key of film-engine-costs.ts) */ engine?: unknown }): { tokens: number; seconds: number; rung: PriceWay; rate: number; engine: PriceEngineKey } {
   const mv = Number(o.mvSeconds);
   if (o.mvSeconds !== undefined && mv > 0) {
     const seconds = Math.round(mv);
-    return { tokens: tokensFor("acted", seconds), seconds, rung: "acted" };
+    const at = rateFor("acted");
+    return { tokens: tokensAt(at.rate, seconds), seconds, rung: "acted", ...at };
   }
   // (A WRITTEN ACTED SCRIPT IS PRICED BY WHAT IT RUNS — 2026-12-09, the first priced test: the room said ≈120 tokens for
   //  17 s, then the written script's five shots were counted at the old engine's 5.8 s a shot — "29 seconds of film: 205
@@ -203,11 +226,13 @@ export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; pe
   const run = Number(o.runSeconds);
   if (o.way === "acted" && o.runSeconds !== undefined && run > 0) {
     const seconds = Math.round(run);
-    return { tokens: tokensFor("acted", seconds), seconds, rung: "acted" };
+    const at = rateFor("acted", o.engine);
+    return { tokens: tokensAt(at.rate, seconds), seconds, rung: "acted", ...at };
   }
   const rung = priceWay(o.way, o.still);
   const seconds = secondsFor(o.way, o.scenes, o.way === "narrated" ? o.per : undefined);
-  return { tokens: tokensFor(rung, seconds), seconds, rung };
+  const at = rateFor(rung, o.engine);
+  return { tokens: tokensAt(at.rate, seconds), seconds, rung, ...at };
 }
 
 /* ---- HOW LONG IT TAKES TO MAKE ----

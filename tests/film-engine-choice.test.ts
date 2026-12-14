@@ -68,14 +68,17 @@ test("the page: the loader says whom it is offered to; the Engine step lists eve
   const ui = read("app", "routes", "web.film.tsx");
   assert.ok(ui.includes("engineChoice: engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)),"));
   assert.ok(ui.includes("const [filmEngine, setFilmEngine] = useState<FilmEngineKey>(DEFAULT_FILM_ENGINE);"));
-  assert.ok(ui.includes("{FILM_ENGINE_OPTIONS.map((o) => ("));
-  assert.ok(ui.includes("<b>{t(o.name)} · {perSecondLabel(o.perSecond)}</b>"));
+  // (2026-12-14: only the engines this account is offered — one whose cost is not verified is an operator's — each with
+  //  what a second of film on it is sold for, from the one table: film-engine-costs.ts)
+  assert.ok(ui.includes("{FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.unverifiedEngines)).map((o) => ("));
+  assert.ok(ui.includes('<b>{t(o.name)} · {perSecondLabel(o.perSecond)} · {t("≈ {n} tokens / second", { n: String(engineRate(o.key)) })}</b>'));
   assert.equal(count(ui, '<input type="hidden" name="filmEngine" value={filmEngine} />'), 1);
   assert.ok(ui.includes('{isStoryboard && !narrated && d.engineChoice && <input type="hidden" name="filmEngine" value={filmEngine} />}'));
   // the action: read only for an account it is offered to, an acted film only; spread AFTER today's engine fields
   assert.ok(ui.includes("const engineJob = !narrated && engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)) && filmEngineOf(form.get(\"filmEngine\"))"));
-  const payload = ui.indexOf("        ...(engineJob || {}),");
-  assert.ok(payload > ui.indexOf("        dialogueEngine, filmAspect,") && payload > ui.indexOf("        ...(filmTrialEngine ? { filmTrialEngine } : {}),"));
+  // (2026-12-14: the three are ONE object now — built once, priced from, and put on the job as it is; the pick still last)
+  assert.ok(ui.includes("const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}) };"));
+  assert.ok(ui.includes("        ...jobEngine, filmAspect,"));
   // (the page still never offers the trial engine's own field: a pick goes through filmEngine)
   assert.ok(!/name="filmTrialEngine"/.test(ui));
   // the old two-engine panel stays for whoever is not offered the choice

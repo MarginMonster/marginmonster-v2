@@ -107,12 +107,13 @@ test("the same inputs, the same number: the page's figures and the action's debi
       assert.equal(r.free, false);
     }
   }
-  // the report's examples: a 30 s acted film 210 (five shots run 29 s: 205), a 1:00 told video 150, a 1:00 told-over-stills 60, a 30 s MV 210
-  assert.equal(tokensFor("acted", 30), 210);
-  assert.equal(filmQuote({ way: "acted", scenes: 5 }).tokens, 205);
-  assert.equal(tokensFor("narrated", 60), 150);
-  assert.equal(tokensFor("still", 60), 60);
-  assert.equal(filmQuote({ way: "acted", scenes: 3, mvSeconds: 30 }).tokens, 210);
+  // the report's examples (UPDATED 2026-12-14, 30% at the annual token: 10 · 3.5 · 1.5 a second — they were 210 · 205 · 150 · 60 · 210):
+  // a 30 s acted film 300 (five shots run 29 s: 290), a 1:00 told video 210, a 1:00 told-over-stills 90, a 30 s MV 300
+  assert.equal(tokensFor("acted", 30), 300);
+  assert.equal(filmQuote({ way: "acted", scenes: 5 }).tokens, 290);
+  assert.equal(tokensFor("narrated", 60), 210);
+  assert.equal(tokensFor("still", 60), 90);
+  assert.equal(filmQuote({ way: "acted", scenes: 3, mvSeconds: 30 }).tokens, 300);
 });
 
 test("FILM_PRICED=off is the old behaviour: free, capped, said free", () => {
@@ -125,7 +126,7 @@ test("FILM_PRICED=off is the old behaviour: free, capped, said free", () => {
   const arch = read("app", "routes", "web.archive.tsx");
   assert.ok(arch.includes("freeCap > 0 && !filmPricedFrom(process.env.FILM_PRICED) && estimateFilmTokens(1) === 0 && !isAdminEmail(account.email)"));
   // the rooms' charge: plan-config's 0 → tellingRate says free (the estimate beside "free while we finish films")
-  assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per }).tokens : estimateFilmTokens(n);"));
+  assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine }).tokens : estimateFilmTokens(n);"));
   assert.equal(tellingRate({ acted: true, shots: 4 }, estimateFilmTokens)!.free, true);
   // every "free" word of the page is behind `cost === 0` / `cost > 0` (a priced film is never 0 tokens)
   assert.ok(ui.includes('cost > 0 ? t("Generate {name} · {cost} Tokens", { name: t(heroTitle), cost }) : t("Generate {name} · Free", { name: t(heroTitle) })'));
@@ -163,20 +164,20 @@ test("tell it again: a narrated film at the story's own telling — moving or st
   assert.equal(tellScenesOf(six), 6);
   assert.equal(tellScenesOf("{}"), 0);
   assert.equal(tellScenesOf("not json"), 0);
-  // moving pictures, the usual voice: six scenes, 57 s, 145
+  // moving pictures, the usual voice: six scenes, 57 s, 200 (3.5 a second since 2026-12-14; it was 145)
   const moving = { kind: "narrated", narrator: "English_Trustworth_Man" };
   assert.equal(tellAgainQuote(moving, 6, on), filmQuote({ way: "narrated", scenes: 6 }).tokens);
-  assert.equal(tellAgainQuote(JSON.stringify(moving), 6, on), 145, "the record as it is stored (a JSON string)");
-  // over still pictures — the new rung's `rung`, and an older story's `pictures` — 60
-  assert.equal(tellAgainQuote({ kind: "narrated", rung: "still" }, 6, on), 60);
-  assert.equal(tellAgainQuote({ kind: "narrated", pictures: "still" }, 6, on), 60);
+  assert.equal(tellAgainQuote(JSON.stringify(moving), 6, on), 200, "the record as it is stored (a JSON string)");
+  // over still pictures — the new rung's `rung`, and an older story's `pictures` — 90
+  assert.equal(tellAgainQuote({ kind: "narrated", rung: "still" }, 6, on), 90);
+  assert.equal(tellAgainQuote({ kind: "narrated", pictures: "still" }, 6, on), 90);
   // a server whose pictures cannot move tells every story over its stills — and so prices it (the Film page's rule)
-  assert.equal(tellAgainQuote(moving, 6, { priced: true, motion: false }), 60);
-  // a slow narrator: the seconds it runs (6 × 14 = 84 s → 210)
+  assert.equal(tellAgainQuote(moving, 6, { priced: true, motion: false }), 90);
+  // a slow narrator: the seconds it runs (6 × 14 = 84 s → 295)
   assert.equal(tellAgainQuote({ kind: "narrated", narrator: "char:keeper" }, 6, on), filmQuote({ way: "narrated", scenes: 6, per: NARRATOR_PACE["char:keeper"] }).tokens);
-  assert.equal(tellAgainQuote({ kind: "narrated", narrator: "char:keeper" }, 6, on), 210);
-  // a one-minute moving story is 150, as on the Film page
-  assert.equal(tellAgainQuote(moving, 6, on) <= 150 && tellAgainQuote(moving, 7, on) > 150, true);
+  assert.equal(tellAgainQuote({ kind: "narrated", narrator: "char:keeper" }, 6, on), 295);
+  // a one-minute moving story is 210, as on the Film page
+  assert.equal(tellAgainQuote(moving, 6, on) <= 210 && tellAgainQuote(moving, 7, on) > 210, true);
   // FILM_PRICED=off: free, whatever the story
   for (const m of [moving, { kind: "narrated", rung: "still" }, { narrator: "char:keeper" }]) assert.equal(tellAgainQuote(m, 6, { priced: false, motion: true }), 0);
   // the translation keeps every scene, so the count the button priced is the count charged

@@ -183,7 +183,8 @@ import { grammarFor } from "../lib/acted-grammar";
 import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { footageOpenFrom } from "../lib/footage-mode";
-import { priceWay, filmQuote, filmPricedFrom, FILM_TOKENS_PER_SECOND, NARRATOR_PACE } from "../lib/film-length";
+import { priceWay, filmQuote, filmPricedFrom, NARRATOR_PACE } from "../lib/film-length";
+import { engineOfferedTo, engineRate, priceEngineOfJob } from "../lib/film-engine-costs";
 import { sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
@@ -403,6 +404,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     filmShorts: shortsOn(process.env, isAdminEmail(account.email)),
     // THE ENGINE, A REAL CHOICE (film-engine-choice.ts — FILM_ENGINE_CHOICE: an operator's unless "on"; "off": nobody)
     engineChoice: engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)),
+    // AN ENGINE WHOSE COST IS NOT VERIFIED (film-engine-costs.ts → engineOfferedTo: Veo today) is an operator's only
+    unverifiedEngines: isAdminEmail(account.email),
     // THE WAY A LINK OPENS ON (?way=still|told|acted|anime|kids|sung|cam — film-heroes.ts → wayParamOf): read here so the
     // first paint is already right; a way this account is not offered falls back to the Story on the page
     openWay: wayParamOf(new URL(request.url).searchParams.get("way")),
@@ -1367,13 +1370,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const filmLockVoices = ((form.get("filmLockVoices") as string) || "") === "1";
     // Swappable render engine (Test Movie): Kling 3 Omni is the DEFAULT (owner A/B win —
     // cheaper, quality held); "veo" switches to premium Veo 3. Only Test Movie reads it.
-    const dialogueEngine = ((form.get("dialogueEngine") as string) || "").trim() === "veo" ? "veo" : "kling3";
+    // (VEO'S COST IS NOT VERIFIED — film-engine-costs.ts: an operator's until it is; anyone else's film is Kling's)
+    const dialogueEngine = ((form.get("dialogueEngine") as string) || "").trim() === "veo" && engineOfferedTo("veo", isAdminEmail(account.email)) ? "veo" : "kling3";
     // (A CHEAPER ENGINE ON TRIAL — an operator's film only; nothing on the page sends it: fal-video-body.ts)
     const filmTrialEngine = isAdminEmail(account.email) ? trialEngineOf(((form.get("filmTrialEngine") as string) || "").trim()) : "";
     // THE ENGINE, A REAL CHOICE (film-engine-choice.ts): the Engine step's pick, read only from an account it is offered to — an
     // acted film's only. What it puts on the job (engineJobFields) is spread after dialogueEngine below, so it is what is made.
-    const engineJob = !narrated && engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)) && filmEngineOf(form.get("filmEngine"))
+    const engineJob = !narrated && engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)) && filmEngineOf(form.get("filmEngine")) && engineOfferedTo(filmEngineOf(form.get("filmEngine")), isAdminEmail(account.email))
       ? engineJobFields(filmEngineOf(form.get("filmEngine")) as FilmEngineKey) : null;
+    // THE ENGINE THIS FILM'S JOB CARRIES — built here, from picks checked above, and put on the job as it is: the price below
+    // is read from THESE fields (film-engine-costs.ts → priceEngineOfJob), never from a price the page sent.
+    const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}) };
     const filmAspectRaw = ((form.get("filmAspect") as string) || "").trim();
     const filmAspect = filmAspectRaw === "16:9" || filmAspectRaw === "1:1" ? filmAspectRaw : "9:16";
     // Music Video genre (rap/pop/rock/rnb/country) — only the lip-sync Music Video reads it.
@@ -1431,7 +1438,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const seedsRaw = ((form.get("approvedSceneImgs") as string) || "").trim();
     if (seedsRaw) { try { const s = JSON.parse(seedsRaw); if (Array.isArray(s) && s.length) approvedSceneImgs = s.map((x) => (typeof x === "string" && x ? x.slice(0, 2000) : null)); } catch { /* ignore malformed */ } }
     // THE PRICE (2026-12-09 — film-length.ts → filmQuote, the one function the page quotes with): a story by the seconds
-    // the Length slider says it runs, at its rung (acted 7 a second, told 2.5, told over stills 1 — a told story is
+    // the Length slider says it runs, at its rung (film-length.ts's rates, derived from film-engine-costs.ts's table — a told story is
     // "still" when asked for over its stills or when this server's pictures cannot move, as the page says it); a sung film
     // by the seconds it runs (its scenes × each scene's seconds) at the acted rate. `scenes` is the count made: the approved
     // script's, else the slider's — and the page quotes that same count. FILM_PRICED=off: free, as before (the estimate
@@ -1444,6 +1451,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
       ...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),
       ...(!narrated && scriptRun ? { runSeconds: scriptRun } : {}),
+      // (an acted film at the rate of the engine its job carries — "Engine type will need to change the specific token costs")
+      engine: priceEngineOfJob({ narrated, ...jobEngine }),
     });
     const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
     // EDIT STORY (story-edit.ts): a narrated story opened from a finished one and told again carries over
@@ -1499,9 +1508,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         // new film's asset row when the pipeline creates it (meta.series)
         ...(series ? { filmSeries: series } : {}),
         ...(edited ? { filmLang: edited.lang, ...(edited.translatedFrom ? { filmTranslatedFrom: edited.translatedFrom } : {}), ...(edited.musicFile ? { ckMusic: edited.musicFile } : {}) } : {}),
-        dialogueEngine, filmAspect,
-        ...(filmTrialEngine ? { filmTrialEngine } : {}),
-        ...(engineJob || {}),
+        ...jobEngine, filmAspect,
         ...(tmpl.needsProduct ? { filmProductTitle: productTitle, filmProductImageUrl: productImageUrl, filmProductDescription: productDescription } : {}),
         productTitle: (productTitle || topic || tmpl.name).slice(0, 60),
     };
@@ -1573,6 +1580,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         // (an OPERATOR's film may render beside their others — job-lanes.ts → OPERATOR_MARK: accuracy testing, 2026-12-09)
         ...operatorMark,
         prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: "web",
+        // (what it was quoted on: a film made on a cheaper engine is given the difference back — job-queue.server.ts → settleFilmEngine)
+        ...(filmPriced ? { quotedEngine: quote.engine, quotedSeconds: quote.seconds } : {}),
       });
       unbacked = 0;
       return json({ ok: true, queued: "film", cost, scenes });
@@ -1942,7 +1951,7 @@ function LoopCover({ k, loop, tall, still, clip, strip }: { k: string; /** it ha
  * told a story over its still pictures when asked (story-motion.ts → THE LADDER) — but the asking was the sixth of
  * six cards, with no price on it, and he had never met it. So the choice sits in the Length step, under the slider
  * that already shows the estimate: two tiles, each with its OWN estimate for the length on the slider (film-length.ts
- * → tokensFor, 1 token a second over stills against 2.5 moving), the still one marked the cheapest — and the slider's
+ * → tokensFor, 1.5 tokens a second over stills against 3.5 moving), the still one marked the cheapest — and the slider's
  * own estimate follows the one picked. Each tile shows what it makes, on the format's own poster picture: the still
  * one creeps in as a still story's picture does; the moving one runs in a strip of film, and plays the format's own
  * clip where it has one. (Moving stays the default: it is the fuller film, and the tester whose stories were told
@@ -3220,7 +3229,10 @@ export default function FilmStudio() {
   // (a written lean script: priced by the seconds it really runs — the same leanRunSeconds the action prices with)
   const priceScript = (seeds?.treatment || treatment) as unknown as { scenes?: Array<{ caption?: string; beat?: string; secs?: unknown }>; targetSeconds?: number } | undefined;
   const scriptRunNow = !narrated && priceScript?.scenes?.length && Number(priceScript.targetSeconds) > 0 ? leanRunSeconds(priceScript.scenes, Number(priceScript.targetSeconds), tmpl?.key) : 0;
+  // (the engine an acted film's job will carry — the action's own fields: film-engine-costs.ts → priceEngineOfJob)
+  const actedEngine = priceEngineOfJob({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }) });
   const quoteNow = filmQuote({
+    engine: actedEngine,
     way: narrated ? "narrated" : "acted",
     still: narrated && (!d.storyMotion || pictures === "still"),
     scenes: mvSceneCount,
@@ -3230,17 +3242,17 @@ export default function FilmStudio() {
     ...(scriptRunNow ? { runSeconds: scriptRunNow } : {}),
   });
   const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);
-  // …said under Generate, how it is reached: "35 seconds of film at 7 tokens a second: 245 Tokens" (with "you have N" beside it)
+  // …said under Generate, how it is reached: "35 seconds of film at 10 tokens a second: 350 Tokens" — the rate is the film's own engine's (with "you have N" beside it)
   const costRuns = lengthSaid(quoteNow.seconds);
   const costLine = t("{time} of film at {rate} tokens a second: {cost} Tokens", {
     time: costRuns.clock !== null ? costRuns.clock : t("{n} seconds", { n: costRuns.seconds }),
-    rate: String(FILM_TOKENS_PER_SECOND[quoteNow.rung]), cost: cost.toLocaleString("en-US"),
+    rate: String(quoteNow.rate), cost: cost.toLocaleString("en-US"),
   });
   /** What a told or acted film of n shots (scenes) comes to — filmQuote again, for the slider's stops and the rooms' figures
    *  (a telling's own: acted, or told at its rung and narrator's pace). FILM_PRICED=off: plan-config.ts's 0 — the rooms
    *  then show the estimate beside "free while we finish films", as before (film-rooms.ts → tellingRate). */
   const chargeFor = (o: { acted: boolean; still?: boolean; per?: number }) => (n: number): number =>
-    d.filmPriced ? filmQuote({ way: o.acted ? "acted" : "narrated", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per }).tokens : estimateFilmTokens(n);
+    d.filmPriced ? filmQuote({ way: o.acted ? "acted" : "narrated", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine }).tokens : estimateFilmTokens(n);
   const affordable = d.tokens >= cost;
   const productReady = !tmpl?.needsProduct || !!prodImage.trim();
   const canGo = d.hasPlan && d.canFilm && affordable && productReady && !generating;
@@ -3391,7 +3403,7 @@ export default function FilmStudio() {
       const cap = CAPTION_STYLES.find((k) => k.key === s.captions);
       if (cap) { setCapPick(cap.key); done.captions = true; }
       if (isNarr && s.narrator && (CHARACTER_VOICES.some((v) => v.id === s.narrator) || d.voices.some((v) => v.id === s.narrator) || d.myVoices.some((v) => v.voiceId === s.narrator))) { setNarrPick(s.narrator); done.voice = true; }
-      if (!isNarr && s.engine) { setDialogueEngine(s.engine); done.voice = true; }
+      if (!isNarr && s.engine && (s.engine !== "veo" || d.unverifiedEngines)) { setDialogueEngine(s.engine); done.voice = true; }
       if (!isNarr) setLockVoices(s.lockVoices);
       // (a story made over STILL pictures goes on over still pictures — the cheap tier its maker picked; it used to
       //  open on Moving, and the next episode was told over paid motion — review of S13)
@@ -4084,7 +4096,7 @@ export default function FilmStudio() {
   const lenStill = narrated && (!d.storyMotion || pictures === "still");
   // …AND PRICED (2026-12-09): the figure is filmQuote's — what Generate says and the action takes — priced or free; while
   // FILM_PRICED=off it is the estimate beside "free while we finish films", as before (the very same number)
-  const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer }).tokens;
+  const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;
   // what the story at the slider's length comes to told each way — the two tiles under the slider (PicturesPick)
   const picTokens = (k: StoryPictures) => filmQuote({ way: lenWay, still: k === "still", scenes: lenPending ?? scenes, per: lenPer }).tokens;
   // A SLIDER CANNOT ASK FIRST PER VALUE. Each length button was armed before it threw a written script away (the
@@ -5405,7 +5417,7 @@ export default function FilmStudio() {
       const pk = k.picks;
       if (CAPTION_STYLES.some((c) => c.key === pk.captions)) setCapPick(pk.captions as CaptionStyle);
       if (pk.narrator && (CHARACTER_VOICES.some((v) => v.id === pk.narrator) || d.voices.some((v) => v.id === pk.narrator) || d.myVoices.some((v) => v.voiceId === pk.narrator))) setNarrPick(pk.narrator);
-      if (pk.engine === "veo" || pk.engine === "kling3") setDialogueEngine(pk.engine);
+      if ((pk.engine === "veo" && d.unverifiedEngines) || pk.engine === "kling3") setDialogueEngine(pk.engine);
       setLockVoices(pk.lockVoices);
       if ((STILL_CAMERAS as ReadonlyArray<string>).includes(pk.camera)) setStillCamera(pk.camera as StillCamera);
       setStoryDone({ genre: true, cast: true, length: true, shape: true, captions: true, voice: true });
@@ -6966,9 +6978,9 @@ export default function FilmStudio() {
                 <div className="mm-opts-h">{t("Which engine?")}</div>
                 <div className="mm-opts-sub">{t("Same film, a different AI behind the lens — each priced by the second of film. Each one is tagged in your Archive, so you can run two and compare.")}</div>
                 <div className="mm-toldpick" role="group" aria-label={t("Render engine")}>
-                  {FILM_ENGINE_OPTIONS.map((o) => (
+                  {FILM_ENGINE_OPTIONS.filter((o) => engineOfferedTo(o.key, d.unverifiedEngines)).map((o) => (
                     <button key={o.key} type="button" className={`mm-told${filmEngine === o.key ? " on" : ""}`} aria-pressed={filmEngine === o.key} onClick={() => pickEngine(o.key)}>
-                      <b>{t(o.name)} · {perSecondLabel(o.perSecond)}</b><small>{t(o.blurb)}</small>{o.tag ? <em>{t(o.tag === "recommended" ? "best · recommended" : o.tag === "draft" ? "drafts" : "premium")}</em> : null}
+                      <b>{t(o.name)} · {perSecondLabel(o.perSecond)} · {t("≈ {n} tokens / second", { n: String(engineRate(o.key)) })}</b><small>{t(o.blurb)}</small>{o.tag ? <em>{t(o.tag === "recommended" ? "best · recommended" : o.tag === "draft" ? "drafts" : "premium")}</em> : null}
                     </button>
                   ))}
                 </div>
@@ -6982,9 +6994,10 @@ export default function FilmStudio() {
                   <button type="button" className={`mm-told${dialogueEngine === "kling3" ? " on" : ""}`} aria-pressed={dialogueEngine === "kling3"} onClick={() => setDialogueEngine("kling3")}>
                     <b>{t("Kling 3")}</b><small>{t("Long single takes with natural lip-sync. What we recommend.")}</small><em>{t("recommended")}</em>
                   </button>
-                  <button type="button" className={`mm-told${dialogueEngine === "veo" ? " on" : ""}`} aria-pressed={dialogueEngine === "veo"} onClick={() => setDialogueEngine("veo")}>
+                  {/* (Veo's cost is not verified — film-engine-costs.ts: an operator's until it is) */}
+                  {d.unverifiedEngines && <button type="button" className={`mm-told${dialogueEngine === "veo" ? " on" : ""}`} aria-pressed={dialogueEngine === "veo"} onClick={() => setDialogueEngine("veo")}>
                     <b>{t("Veo 3")}</b><small>{t("Short, glossy, cinematic beats.")}</small><em>{t("premium")}</em>
-                  </button>
+                  </button>}
                 </div>
               </div>
             )}

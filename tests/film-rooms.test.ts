@@ -346,8 +346,9 @@ test("PHASE ONE: a telling's tokens a second are the page's own price function �
     shown[op.key] = r.perSecond;
   }
   // …and the three figures Horror's cards show today (films are free while they are finished: the estimate, said beside "free")
-  // (acted UPDATED 2026-12-09: 7 a second, was 5 — four shots, 23 s, 165 tokens: 7.2 shown, as still's 60 over 57 s is 1.1)
-  if (estimateFilmTokens(1) === 0) assert.deepEqual(shown, { still: 1.1, told: 2.5, acted: 7.2 });
+  // (UPDATED 2026-12-14, 30% at the annual token — acted 10 a second: four shots, 23 s, 230 tokens, 10 shown; told 200 over
+  //  57 s, 3.5; still's 90 over 57 s is 1.6. They were 7.2 · 2.5 · 1.1.)
+  if (estimateFilmTokens(1) === 0) assert.deepEqual(shown, { still: 1.6, told: 3.5, acted: 10 });
   // PRICED (2026-12-09): the page's charge is filmQuote at each telling (chargeFor) — the same three figures, said as charged
   for (const op of horror.options) {
     const told = !op.acted;
@@ -377,7 +378,7 @@ test("PHASE ONE: a telling's tokens a second are the page's own price function �
   assert.ok(ui.includes("openNarrated ? d.narratedScenes.def : (nt?.defaultScenes || 6)"));
   assert.ok(rate.includes("still: tells && (!d.storyMotion || op.rung === \"still\"),") && ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");"));
   assert.ok(rate.includes("per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || \"English_Trustworth_Man\"] : undefined,"));
-  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer }).tokens;"));
+  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;"));
   // no number is written in the view or the page: the card prints what it is handed
   assert.ok(view.includes('{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}'));
   assert.ok(ui.includes("rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}"));
