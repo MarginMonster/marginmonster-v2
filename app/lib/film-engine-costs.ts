@@ -187,9 +187,38 @@ export function engineRefundOwed(o: { charged: number; seconds: number; quoted: 
   const part = storyEngineOf(o.ran) && mv > 0 && mv < ranFor ? mv : 0;
   if (!cheaper && ranFor === seconds && !part) return 0;
   const still = Math.min(rate, engineRate("stills"));
-  const worth = part ? tokens((rate * part + still * (ranFor - part)) / ranFor, ranFor) : tokens(rate, ranFor);
+  const byRate = part ? tokens((rate * part + still * (ranFor - part)) / ranFor, ranFor) : tokens(rate, ranFor);
+  // (…never worth less than a told story's FLOOR — toldFloor, below: its seconds' cost and what one story costs whatever
+  //  its length, ÷ 0.70. A story quoted at 29 s that ran 20 was being refunded down to under 30%.)
+  const by = cheaper ? ran : quoted;
+  const told = toldEngine(quoted) && toldEngine(ran); // (a told story, quoted and made as one)
+  const floor = !told ? 0 : part ? toldFloorOf(anyEngineCost(by) * part + anyEngineCost("stills") * (ranFor - part)) : toldFloor(by, ranFor);
+  const worth = Math.max(byRate, floor > 0 ? tokens(1, floor) : 0);
   return Math.max(0, charged - Math.min(charged, worth));
 }
+
+/* A TOLD STORY'S FLOOR (2026-12-14). Every rate above is a cost a SECOND; a told story also has a cost that does not grow
+ * with its length: ONE place design sheet, drawn for every story whose maker picked a place (story-picture.ts →
+ * mainPlaceOf; one 2K picture on nano-banana-pro, $0.15 — film-length.ts's own figure for a 2K picture). On a long story
+ * the half-token rounding of its rate covers it; on a short one it does not: 20 seconds on today's engine is $1.80 of
+ * cost against 70 tokens ($2.52 — 28.6% kept). The owner's rule is 30% on everything, so a told story is never sold — or
+ * settled — for less than (its seconds' cost + STORY_FIXED) ÷ 0.70 ÷ the annual token. A FLOOR, not a surcharge: a story
+ * whose rate already covers it pays exactly what it did. Told stories only; an acted film has no such sheet here.
+ * (Charged to every told story, picked place or not: the quote does not know the place, and the figure is cents.) */
+export const STORY_FIXED = 0.15;
+/** What a film second on any engine COSTS us (0 — not an engine). */
+export const anyEngineCost = (raw: unknown): number => {
+  const k = priceEngineOf(raw);
+  if (k) return FILM_ENGINE_COSTS[k].film;
+  const s = storyEngineOf(raw);
+  return s ? refEngineCost(s.key, "narrated", s.resolution) : 0;
+};
+/** Is this an engine a TOLD story is priced by (its moving pictures, its stills, a story engine)? */
+export const toldEngine = (raw: unknown): boolean => { const k = priceEngineOf(raw); return k ? FILM_ENGINE_COSTS[k].telling !== "acted" : !!storyEngineOf(raw); };
+/** The floor for so many dollars of per-second cost, in tokens (not rounded: the caller rounds as it rounds a price). */
+export const toldFloorOf = (secondsCost: number, told = true): number => (told && secondsCost > 0 ? (secondsCost + STORY_FIXED) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL : 0);
+/** …for a told story of so many seconds on this engine (0 — not a told engine, or no seconds). */
+export const toldFloor = (engine: unknown, seconds: number): number => toldFloorOf(anyEngineCost(engine) * Math.max(0, Number(seconds) || 0), toldEngine(engine));
 
 /* ---- THE REFERENCE ENGINES (2026-12-14) ---------------------------------------------------------------------------------
  * The owner: "get custom creatures and avatars on there. all systems available. we need the main 3-4 ai providers that can
