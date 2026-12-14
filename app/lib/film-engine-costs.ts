@@ -153,3 +153,224 @@ export function engineRefundOwed(o: { charged: number; seconds: number; quoted: 
   if (engineRate(ran) >= engineRate(quoted)) return 0;
   return Math.max(0, charged - Math.min(charged, tokens(engineRate(ran), Number(o.seconds))));
 }
+
+/* ---- THE REFERENCE ENGINES (2026-12-14) ---------------------------------------------------------------------------------
+ * The owner: "get custom creatures and avatars on there. all systems available. we need the main 3-4 ai providers that can
+ * do things like this applicable to all systems also" — and: "seedance being popular needs to be there, they do well with
+ * story telling it seems". These are the engines that can HOLD A CAST FROM REFERENCE PICTURES, with sound: what each can do
+ * (its flags), what a second costs by resolution, and where that was read. Every maker reads THIS list and offers only the
+ * engines that can do its job (refEnginesFor); the price is the same 30% function as every film's (refEngineRate).
+ *
+ * Read off fal's own model pages on 2026-12-14 (REF_READ). `offered: false` rows were read too and are kept for the
+ * record: they are not offered to any maker. `realFace` — may a reference picture show a real person's face (a custom
+ * avatar of the member themself)? No page says; third-party guides say Seedance refuses one. "unknown" until the bench
+ * (routes/web.lab.engines.tsx) has settled it with a real portrait — and an engine that is not "yes" is never offered for a
+ * real person's avatar outside the bench. */
+export const REF_READ = "2026-12-14";
+export type RefResolution = "480p" | "720p" | "768p" | "1080p" | "4k";
+export type RefEngineKey =
+  | "kling4" | "kling4flash" | "seedance25flash" | "seedance20mini" | "wan30" | "veo31ref"
+  | "seedance25" | "seedance20fast" | "happywan" | "wan30prime" | "omniflash12" | "pixversec1" | "minimaxh3";
+export type RefEngine = {
+  key: RefEngineKey;
+  name: string;
+  /** the fal endpoint */
+  endpoint: string;
+  /** offered to makers (and the bench's first list); false: read, recorded, not offered */
+  offered: boolean;
+  /** $ a second of output WITH sound and no video input, by resolution */
+  prices: Partial<Record<RefResolution, number>>;
+  /** the resolution a maker asks for when it names none */
+  resolution: RefResolution;
+  source: string;
+  /** every price above was read off the provider's page (or is plain arithmetic on a figure that was) */
+  verified: boolean;
+  caps: {
+    /** reference pictures one call takes */
+    refImages: number;
+    /** a start picture pinned as the FIRST FRAME (else a start still is only one more reference) */
+    startFrame: boolean;
+    /** voices that can be bound to a character */
+    boundVoices: number;
+    /** makes its own sound and speech */
+    audio: boolean;
+    minSeconds: number;
+    maxSeconds: number;
+    /** per-shot prompts in one call */
+    multiShot: boolean;
+    aspects: readonly string[];
+    realFace: "unknown" | "yes" | "no";
+  };
+  /** the price line of the table this engine already has (an acted film's), when it has one */
+  priceKey?: PriceEngineKey;
+  note?: string;
+};
+const ASPECTS_6 = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"] as const;
+const ASPECTS_5 = ["16:9", "9:16", "1:1", "4:3", "3:4"] as const;
+/** A token-priced engine's $ a second: (height × width × 24 fps ÷ 1024) tokens a second at $ per thousand tokens. */
+export const tokenPricedSecond = (width: number, height: number, usdPerThousand: number): number => r4(((width * height * 24) / 1024 / 1000) * usdPerThousand);
+
+export const REF_ENGINES: Readonly<Record<RefEngineKey, RefEngine>> = {
+  kling4: {
+    key: "kling4", name: "Kling 4", endpoint: "kling/v4/reference-to-video", offered: true, priceKey: "kling4",
+    prices: { "720p": 0.157, "1080p": 0.235, "4k": 0.549 }, resolution: "1080p", verified: true,
+    source: "fal.ai/models/kling/v4/reference-to-video",
+    caps: { refImages: 10, startFrame: true, boundVoices: 3, audio: true, minSeconds: 3, maxSeconds: 30, multiShot: true, aspects: ASPECTS_6, realFace: "unknown" },
+    note: "7 elements (3 with a voice) beside the 10 pictures; the only one with bound voices and per-shot prompts",
+  },
+  kling4flash: {
+    key: "kling4flash", name: "Kling 4 Flash", endpoint: "kling/v4/flash/reference-to-video", offered: true, priceKey: "kling4flash",
+    prices: { "720p": 0.094 }, resolution: "720p", verified: true,
+    source: "fal.ai/models/kling/v4/flash/reference-to-video",
+    caps: { refImages: 10, startFrame: true, boundVoices: 0, audio: true, minSeconds: 3, maxSeconds: 20, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
+  },
+  seedance25flash: {
+    key: "seedance25flash", name: "Seedance 2.5 Flash", endpoint: "bytedance/seedance-2.5/flash/reference-to-video", offered: true,
+    prices: { "480p": 0.1345, "720p": 0.3024 }, resolution: "720p", verified: true,
+    source: "fal.ai/models/bytedance/seedance-2.5/flash/reference-to-video",
+    caps: { refImages: 10, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 30, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
+    note: "third-party guides: the Seedance 2.x series refuses reference pictures with a real human face — not on fal's page",
+  },
+  seedance20mini: {
+    key: "seedance20mini", name: "Seedance 2.0 Mini", endpoint: "bytedance/seedance-2.0/mini/reference-to-video", offered: true,
+    prices: { "480p": tokenPricedSecond(854, 480, 0.007), "720p": tokenPricedSecond(1280, 720, 0.007) }, resolution: "720p", verified: true,
+    source: "fal.ai/models/bytedance/seedance-2.0/mini/reference-to-video ($0.007 per 1,000 video tokens; the per-second figure is arithmetic on it)",
+    caps: { refImages: 9, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 15, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
+    note: "Seedance's cheap tier; the same real-face reports as 2.5",
+  },
+  wan30: {
+    key: "wan30", name: "Wan 3.0", endpoint: "alibaba/wan-3.0/reference-to-video", offered: true,
+    prices: { "480p": 0.05, "720p": 0.1, "1080p": 0.2 }, resolution: "1080p", verified: true,
+    source: "fal.ai/models/alibaba/wan-3.0/reference-to-video",
+    caps: { refImages: 10, startFrame: false, boundVoices: 0, audio: true, minSeconds: 2, maxSeconds: 30, multiShot: false, aspects: ASPECTS_5, realFace: "unknown" },
+  },
+  veo31ref: {
+    key: "veo31ref", name: "Veo 3.1", endpoint: "fal-ai/veo3.1/reference-to-video", offered: true,
+    prices: { "720p": 0.4, "1080p": 0.4, "4k": 0.6 }, resolution: "1080p", verified: true,
+    source: "fal.ai/models/fal-ai/veo3.1/reference-to-video (with audio)",
+    // (the page gives no count for its reference pictures and no length but "8s": three and eight are what it shows)
+    caps: { refImages: 3, startFrame: false, boundVoices: 0, audio: true, minSeconds: 8, maxSeconds: 8, multiShot: false, aspects: ["16:9", "9:16"], realFace: "unknown" },
+    note: "eight seconds, two shapes — a premium beat, not a scene",
+  },
+  // ---- read, recorded, NOT offered ----
+  seedance25: {
+    key: "seedance25", name: "Seedance 2.5", endpoint: "bytedance/seedance-2.5/reference-to-video", offered: false,
+    prices: { "480p": 0.2205, "720p": 0.473, "1080p": 1.164, "4k": 1.84 }, resolution: "720p", verified: true,
+    source: "fal.ai/models/bytedance/seedance-2.5/reference-to-video",
+    caps: { refImages: 30, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 30, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
+    note: "five times Kling 4 at 1080p",
+  },
+  seedance20fast: {
+    key: "seedance20fast", name: "Seedance 2.0 Fast", endpoint: "bytedance/seedance-2.0/fast/reference-to-video", offered: false,
+    prices: { "720p": 0.2419 }, resolution: "720p", verified: true,
+    source: "fal.ai/models/bytedance/seedance-2.0/fast/reference-to-video",
+    caps: { refImages: 9, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 15, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
+  },
+  happywan: {
+    key: "happywan", name: "Happy Wan", endpoint: "alibaba/happy-wan/reference-to-video", offered: false,
+    prices: { "480p": 0.05, "720p": 0.1, "1080p": 0.2 }, resolution: "1080p", verified: true,
+    source: "fal.ai/models/alibaba/happy-wan/reference-to-video (list price; half price until 2027-01-14 is not counted)",
+    caps: { refImages: 50, startFrame: false, boundVoices: 0, audio: true, minSeconds: 2, maxSeconds: 45, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
+  },
+  wan30prime: {
+    key: "wan30prime", name: "Wan 3.0 Prime", endpoint: "alibaba/wan-3.0-prime/reference-to-video", offered: false,
+    prices: { "480p": 0.068, "720p": 0.14, "1080p": 0.28 }, resolution: "1080p", verified: true,
+    source: "fal.ai/models/alibaba/wan-3.0-prime/reference-to-video",
+    caps: { refImages: 10, startFrame: false, boundVoices: 0, audio: true, minSeconds: 2, maxSeconds: 30, multiShot: false, aspects: ASPECTS_5, realFace: "unknown" },
+  },
+  omniflash12: {
+    key: "omniflash12", name: "Gemini Omni Flash 1.2", endpoint: "google/gemini-omni-flash/v1.2/reference-to-video", offered: false,
+    prices: { "720p": 0.0819, "1080p": 0.1229, "4k": 0.2457 }, resolution: "1080p", verified: false,
+    source: "fal.ai/models/google/gemini-omni-flash/v1.2/reference-to-video — PLUS input and text tokens the page does not price",
+    caps: { refImages: 10, startFrame: false, boundVoices: 0, audio: true, minSeconds: 3, maxSeconds: 15, multiShot: false, aspects: ["16:9", "9:16"], realFace: "unknown" },
+  },
+  pixversec1: {
+    key: "pixversec1", name: "PixVerse C1", endpoint: "fal-ai/pixverse/c1/reference-to-video", offered: false,
+    prices: { "720p": 0.065, "1080p": 0.12 }, resolution: "1080p", verified: true,
+    source: "fal.ai/models/fal-ai/pixverse/c1/reference-to-video (with audio)",
+    // (the page states no cap on its named subjects: one is all that is counted on)
+    caps: { refImages: 1, startFrame: false, boundVoices: 0, audio: true, minSeconds: 1, maxSeconds: 15, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
+  },
+  minimaxh3: {
+    key: "minimaxh3", name: "MiniMax H3", endpoint: "minimax/h3/reference-to-video", offered: false,
+    prices: { "480p": 0.05, "768p": 0.06 }, resolution: "768p", verified: true,
+    source: "fal.ai/models/minimax/h3/reference-to-video (its page does not say it makes speech)",
+    caps: { refImages: 9, startFrame: false, boundVoices: 0, audio: false, minSeconds: 5, maxSeconds: 15, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
+  },
+};
+export const REF_ENGINE_KEYS = Object.keys(REF_ENGINES) as RefEngineKey[];
+/** A key of the reference engines, or "". */
+export const refEngineOf = (raw: unknown): RefEngineKey | "" =>
+  typeof raw === "string" && Object.prototype.hasOwnProperty.call(REF_ENGINES, raw) ? (raw as RefEngineKey) : "";
+/** The resolution an engine is asked for: the one named when it has a price for it, else its own. */
+export const refResolution = (key: RefEngineKey, asked?: unknown): RefResolution => {
+  const e = REF_ENGINES[key];
+  return typeof asked === "string" && Object.prototype.hasOwnProperty.call(e.prices, asked) ? (asked as RefResolution) : e.resolution;
+};
+/** What a second of the engine's own output costs ($) at a resolution. */
+export const refListPrice = (key: RefEngineKey, resolution?: unknown): number => REF_ENGINES[key].prices[refResolution(key, resolution)] || 0;
+
+/** WHAT A MAKER USES AN ENGINE FOR — and so what a FILM second on it costs beside the engine's own second:
+ *   "acted"    a scene in one call (the lean path, a one-take maker): the engine's second, and about a cent;
+ *   "narrated" a told story's scene moved from its still: asked for in whole seconds (the same share over the film second
+ *              as today's motion), its 2K picture and looks, and the voice, the listen, the portraits and the music bed. */
+export type RefUse = "acted" | "narrated";
+const WHOLE_SECONDS = STORY_MOTION_FILM / STORY_MOTION_LIST;
+export function refEngineCost(key: RefEngineKey, use: RefUse, resolution?: unknown): number {
+  const list = refListPrice(key, resolution);
+  if (!(list > 0)) return 0;
+  return use === "narrated" ? r4(list * WHOLE_SECONDS + STORY_PICTURES + STORY_REST) : r4(list + LEAN_EXTRA);
+}
+/** What a film second on it is SOLD for, in tokens: the same 30% function as every film's price. */
+export const refEngineRate = (key: RefEngineKey, use: RefUse, resolution?: unknown): number => tokensPerSecondFor(refEngineCost(key, use, resolution));
+/** Is this engine offered to this account? Not offered, or its cost not verified: operators only. */
+export const refEngineOfferedTo = (key: unknown, admin: boolean): boolean => {
+  const k = refEngineOf(key);
+  return !!k && (admin || (REF_ENGINES[k].offered && REF_ENGINES[k].verified));
+};
+
+/** WHAT A MAKER NEEDS of an engine — every field optional; what is not named is not asked. */
+export type RefNeed = {
+  /** reference pictures in one call (a start still that is not pinned counts as one) */
+  refs?: number;
+  audio?: boolean;
+  /** the longest single call the maker makes, in seconds */
+  seconds?: number;
+  /** the shortest */
+  minSeconds?: number;
+  aspect?: string;
+  /** its start picture must be the first frame, not just a reference */
+  startFrame?: boolean;
+  boundVoices?: number;
+  multiShot?: boolean;
+  /** a reference shows a real person's face (a custom avatar of the member themself) */
+  realFace?: boolean;
+};
+/** Why this engine cannot do the job ("" — it can). */
+export function refEngineLacks(key: RefEngineKey, need: RefNeed): string {
+  const c = REF_ENGINES[key].caps;
+  if (need.refs !== undefined && need.refs > c.refImages) return `takes ${c.refImages} reference pictures, ${need.refs} asked`;
+  if (need.audio && !c.audio) return "makes no sound";
+  if (need.seconds !== undefined && need.seconds > c.maxSeconds) return `${c.maxSeconds} seconds at most`;
+  if (need.minSeconds !== undefined && need.minSeconds < c.minSeconds) return `${c.minSeconds} seconds at least`;
+  if (need.aspect && !c.aspects.includes(need.aspect)) return `no ${need.aspect}`;
+  if (need.startFrame && !c.startFrame) return "cannot pin a first frame";
+  if (need.boundVoices !== undefined && need.boundVoices > c.boundVoices) return `binds ${c.boundVoices} voices, ${need.boundVoices} asked`;
+  if (need.multiShot && !c.multiShot) return "one prompt a call";
+  if (need.realFace && c.realFace !== "yes") return c.realFace === "no" ? "refuses a real person's face" : "a real person's face is not settled on it";
+  return "";
+}
+/** THE ENGINES A MAKER MAY OFFER this account for a job: offered to it, and able to do it — in the table's order. */
+export const refEnginesFor = (need: RefNeed, admin: boolean): RefEngineKey[] =>
+  REF_ENGINE_KEYS.filter((k) => REF_ENGINES[k].offered && refEngineOfferedTo(k, admin) && !refEngineLacks(k, need));
+/** What each maker asks (the three that exist today). A one-take maker's and the lean path's are the other builder's to read. */
+export const MAKER_NEEDS: Readonly<Record<"narrated" | "actedScene" | "oneTake" | "houseCamera", RefNeed>> = {
+  // a told story's scene: its still and the cast's portraits as references, no speech on screen, 2–12 s a scene
+  narrated: { refs: 2, seconds: 12 },
+  // an acted scene in one call: the place picture first, the cast, their speech
+  // (a pinned first frame is Kling's alone: on the others the place picture is one more reference — named, not required)
+  actedScene: { refs: 3, audio: true, seconds: 15 },
+  // a found-footage take: 8–12 s, one take, sound
+  oneTake: { refs: 2, audio: true, seconds: 12, minSeconds: 8 },
+  houseCamera: { refs: 2, audio: true, seconds: 30 },
+};
