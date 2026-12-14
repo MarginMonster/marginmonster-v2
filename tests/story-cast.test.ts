@@ -132,7 +132,7 @@ test("where the pictures are drawn: a portrait each, the reference in every scen
   assert.ok(fn.includes("fix = storyFix(seenAs!, here.map((c) => c.name), here.map((c) => c.kind || \"person\"));"), "the fix says what a creature must be");
   // what goes back: the pictures, the token, and the cards to show (an older storyboard keeps its sheet)
   // (…and what the drawing spent, since 2026-11-26 — tests/redraw-economy.test.ts)
-  assert.ok(fn.includes("return { sceneImgs: out.map((u) => abs(u)), castRef: carried.sheet || castToken(cards, placeCards) || null, castCards: cards, placeCards, sceneFaults: faultsOut, sceneChecks: checksOut, draws: { scenes: todo.length, pictures: drawnPictures, cap: purse.cap, spent: purse.spent } };"), "…and the story's places travel in the same token (tests/story-places.test.ts)");
+  assert.ok(fn.includes("return { sceneImgs: out.map((u) => abs(u)), castRef: carried.sheet || castToken(cards, placeCards) || null, castCards: cards, placeCards, sceneFaults: faultsOut, sceneChecks: checksOut, draws: { scenes: todo.length, pictures: drawnPictures, cap: purse.cap, spent: purse.spent }, placePassed };"), "…and the story's places travel in the same token (tests/story-places.test.ts)");
   assert.ok(fn.includes("const sheet = who[k].others.length && sheetRef ? sheetRef : null;"));
 });
 
@@ -153,7 +153,7 @@ test("the cast rides with the story: storyboard → job → the finished piece",
   // drawing them all: the cards come back with the pictures; the next episode opens with the last one's faces
   // (…and the IDEA rides along, for a night idea's scenes — story-picture.ts → storyNight, 2026-11-25)
   assert.ok(page.includes("const r = await narratedSceneSeeds({ template: tmpl.key, treatment: tr0, cast: storyCast, aspect: filmAspect, castRef: seriesCastRef || null, idea: topic });"));
-  assert.ok(page.includes("return json({ ok: true, sceneImgs: r.sceneImgs, sceneFaults: r.sceneFaults, sceneChecks: r.sceneChecks, treatment: tr0, propForScene: {}, castRef: r.castRef, castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}) });"));
+  assert.ok(page.includes("return json({ ok: true, sceneImgs: r.sceneImgs, sceneFaults: r.sceneFaults, sceneChecks: r.sceneChecks, treatment: tr0, propForScene: {}, castRef: r.castRef, castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}), ...(places ? { places } : {}) });"));
   assert.ok(page.includes("const seriesCastRef = seriesHit?.ownCast || \"\";"));
   // re-drawing one: the same portraits go in, and a character first seen there comes back with its own
   assert.ok(page.includes("ownCast = { castRef: r.castRef, castCards: r.castCards };"));

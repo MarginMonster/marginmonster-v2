@@ -701,6 +701,8 @@ export type TimingRecord = {
   unread?: string;
   /** what each picked person wore — the writer's outfit, then each scene's picture (narrated-story.server.ts → wardrobeTrace) */
   wardrobe?: Array<{ name: string; wrote: string; scenes: Array<{ worn: string; from: string } | null> }>;
+  /** where each scene was set, and whether its place had a design sheet — narrated-story.server.ts → placeTrace */
+  places?: { listed: string[]; scenes: Array<{ place: string; sheeted: boolean; sheet: boolean }>; passed?: Array<boolean | null> };
   /** how much of the script was heard and sure (0 to 1); what the FIRST listen had heard when a softer
    *  second one was made; and whether the softer one was the one kept */
   share: number;
@@ -1311,6 +1313,16 @@ function presence(name: string, text: string): "whole" | "part" | null {
 }
 /** Who is in this scene's picture: which of the PICKED cast (by index) and which of the story's other
  *  cast-list entries. */
+/** THE CREATURE A SCENE CALLS "A HOODED SHAPE" (2026-12-14, live 784e8199: scene 2 said "a hooded shape" far down the corridor,
+ *  never "The Keeper" — so sceneCast found nobody, no portrait was passed and no signature said, and it drew as a plain dark
+ *  silhouette). With ONE creature in the picked cast and none named in the scene, words that can only be a creature — a shape,
+ *  a silhouette, a creature, a presence, a hooded / cloaked / robed figure — are it. Returns those words, or "". */
+const STAND_IN = /\b(?:a|an|the|that|this)\s+(?:[a-z-]+\s+){0,2}?(?:shape|silhouette|creature|presence)\b(?!\s+of\b)|\b(?:a|an|the|that|this)\s+(?:[a-z-]+\s+){0,2}?(?:hooded|cloaked|robed)\s+(?:figure|form|thing)\b/i;
+export function creatureStandIn(visual: string, creatures: string[], named: string[]): string {
+  if (creatures.length !== 1 || named.some((n) => creatures.includes(n))) return "";
+  return STAND_IN.exec(String(visual || ""))?.[0] || "";
+}
+
 export function sceneCast(visual: string, pickedNames: string[], others: string[]): { picked: number[]; others: string[] } {
   return {
     picked: pickedNames.map((n, i) => (presentIn(n, visual) ? i : -1)).filter((i) => i >= 0),
