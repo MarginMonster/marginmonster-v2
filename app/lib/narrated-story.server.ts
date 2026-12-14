@@ -518,8 +518,8 @@ export async function narratedSceneSeeds(o: {
         // (every go is on the good model now — story-picture.ts → STORY_LADDER; the last go of a scene whose cast
         //  came out wrong twice used to be the one moved up to it)
         const got = await drawScene(`${first}${promptOf(withPlace)}${fix}`, withPlace ? refs : people, aspect);
-        placePassed[i] = withPlace;
         await alive();
+        placePassed[i] = withPlace;
         if (got) drawnPictures++;
         // (a letterboxed picture and a framed panel are hard faults: drawn again up to the scene's three goes, counted in the
         //  story's purse — story-picture.ts → spendRedraw; after the last, the letterboxed one is kept, its bars cropped in the
