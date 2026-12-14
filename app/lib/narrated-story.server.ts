@@ -1003,6 +1003,9 @@ export async function generateNarratedStory(opts: {
    *  still, the portraits of who is in it and its own action. Written on the job by the action, for an operator's story
    *  only; anything that is not a story engine is a story moved as ever. */
   storyEngine?: string | null;
+  /** an OPERATOR's own story (the job's own mark — job-lanes.ts → OPERATOR_MARK): today's engine is given its action
+   *  lines for operators only until a real film holds (story-motion.ts → storyActionsMode) */
+  byOperator?: boolean;
   resume?: { ckTreatment?: string; ckApproved?: string; ckVoPath?: string; ckVoUrl?: string; ckWords?: string; ckImages?: string; ckMusic?: string; ckMotion?: string; ckCast?: string; ckPictureFaults?: string };
 }): Promise<string> {
   const tmpl = filmTemplate(opts.template, opts.topic);
@@ -1188,9 +1191,9 @@ export async function generateNarratedStory(opts: {
       // scenes' own pictures and narration. Not written: every scene is sent its picture's words, as the first story was.
       // …ON TODAY'S ENGINE TOO (2026-12-14): the same story on Seedance 1 Pro Fast had its porter push the cart straight at
       // the lens, staring into it, and stand still for the whole of the next scene — the line's eyeline, direction and real
-      // movement were only on the reference engines. One text call a story; STORY_ACTIONS=off is the picture held, as before.
+      // movement were only on the reference engines. One text call a story. OPERATORS' stories only by default (STORY_ACTIONS).
       const actions = new Map<string, string>();
-      if (storyEngine || storyActionsOn(process.env)) {
+      if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {
         try {
           const { anthropicText } = await import("./anthropic.server");
           const lines = parseSceneActions(await anthropicText(sceneActionsPrompt(treatment.scenes.map((s, i) => ({ visual: s.visual || "", caption: s.caption || "", shot: sceneShot(s), seconds: windows[i] ? windows[i].t1 + (i === windows.length - 1 ? TAIL_S : 0) - windows[i].t0 : 0 })), [...picked.map((c) => c.name), ...cards.map((c) => c.name)]), { model: "claude-sonnet-4-6", maxTokens: 1500, jsonSchema: { name: "scene_actions", schema: SCENE_ACTIONS_SCHEMA } }), treatment.scenes.length);

@@ -425,8 +425,8 @@ test("AN ACTION LINE A SCENE: what changes over the clip, from the scene's own p
   const nar = read("app", "lib", "narrated-story.server.ts");
   assert.ok(nar.includes("const lines = parseSceneActions(await anthropicText(sceneActionsPrompt("));
   assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people, actions };"));
-  // (2026-12-14: today's engine is given the lines too — one call a story, whatever it moves on; STORY_ACTIONS=off)
-  assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env)) {"));
+  // (2026-12-14: today's engine is given the lines too — operators' stories only by default; STORY_ACTIONS)
+  assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"));
   const srvA = read("app", "lib", "story-motion.server.ts");
   assert.ok(srvA.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";') && srvA.includes("action: asked, told: need,"));
 });
@@ -609,7 +609,7 @@ test("WHAT WAS SETTLED IS ON THE PIECE and read with its timing — quoted, ran,
 
 /* TODAY'S ENGINE IS ASKED TO ACT TOO (2026-12-14): the same hospital story on Seedance 1 Pro Fast — what members get —
  * had its porter push the cart straight at the lens, staring into it, and stand still for the whole next scene. */
-import { actionMotionPrompt, motionPrompt, storyActionsOn } from "../app/lib/story-motion.ts";
+import { actionMotionPrompt, motionPrompt, storyActionsMode, storyActionsOn } from "../app/lib/story-motion.ts";
 import { STORY_ACTIONS } from "../app/lib/film-engine-costs.ts";
 
 test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a wide covering ground — and never the scene's own words", () => {
@@ -622,10 +622,18 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
   assert.ok(p.includes("Nobody speaks; mouths stay closed. No cuts, no writing."));
   assert.ok(!/walks toward us|toward the viewer/.test(p));
   assert.ok(actionMotionPrompt("She turns to the window.").includes("comes to life. She turns to the window. Everybody"), "a line that ends itself is not ended twice");
-  // on by default; one word turns it off, and a scene without a line is asked for exactly as it always was
-  assert.equal(storyActionsOn({}), true);
-  assert.equal(storyActionsOn({ STORY_ACTIONS: "off" }), false);
+  // OPERATORS ONLY BY DEFAULT (the 11-24 history: words acted out into extra figures): unset = an operator's own story,
+  // "on" = everyone's, "off" = nobody's; a scene without a line is asked for exactly as it always was
+  assert.deepEqual([storyActionsMode({}), storyActionsMode({ STORY_ACTIONS: "ON " }), storyActionsMode({ STORY_ACTIONS: " off" }), storyActionsMode({ STORY_ACTIONS: "yes" })], ["admin", "on", "off", "admin"]);
+  assert.equal(storyActionsOn({}), false, "a member's story: the picture held, as before");
+  assert.equal(storyActionsOn({}, true), true);
+  assert.equal(storyActionsOn({ STORY_ACTIONS: "on" }), true);
+  assert.equal(storyActionsOn({ STORY_ACTIONS: "on" }, true), true);
+  assert.equal(storyActionsOn({ STORY_ACTIONS: "off" }, true), false);
   assert.equal(storyActionsOn({ STORY_ACTIONS: " OFF " }), false);
+  // who an operator is: the mark the action already writes on an operator's film job, read by the worker
+  assert.ok(read("app", "routes", "web.film.tsx").includes("const operatorMark = isAdminEmail(account.email) ? { __operator: true } : {};"));
+  assert.ok(read("app", "lib", "job-queue.server.ts").includes("byOperator: payload.__operator === true,"));
   assert.ok(motionPrompt("x", "walk").length > 100);
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";'));
@@ -633,7 +641,7 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
   assert.ok(a > 0 && b > a && c > b, "a line: the action prompt; none: the picture held");
   // the line is written for every moving story now (one call), and handed over by its picture
   const nar = read("app", "lib", "narrated-story.server.ts");
-  assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env)) {"));
+  assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"), "a story engine (operators only already) always; today's engine by the switch");
   assert.ok(nar.indexOf("sceneActionsPrompt(") < nar.indexOf("      if (storyEngine) {\n        const full = "), "no longer only on a reference engine");
   assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}),"));
   // the scene's own words are still never sent to today's engine: the line is all it is told to do

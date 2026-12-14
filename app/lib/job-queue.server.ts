@@ -1718,6 +1718,8 @@ async function runJob(
             // MOVED ON A REFERENCE ENGINE (film-engine-costs.ts → storyEngineOf — checked again there): the one word the
             // action wrote on an operator's story, which it was quoted and charged by
             storyEngine: typeof payload.filmStoryEngine === "string" ? payload.filmStoryEngine : undefined,
+            // (an operator's own story: today's engine's action lines are theirs alone by default — story-motion.ts → storyActionsMode)
+            byOperator: payload.__operator === true,
             // A CHARACTER'S SHOW (character-series.ts): the line it ends on, and which episode this is
             signoff: typeof payload.filmSignoff === "string" ? payload.filmSignoff : undefined,
             show: (await import("./character-series")).showMeta(payload.filmShow),

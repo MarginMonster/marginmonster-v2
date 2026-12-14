@@ -148,8 +148,15 @@ export function motionPrompt(_visual: string, shot?: string | null): string {
  * The line is NOT the scene's words: those were acted out into extra figures and fires (motionPrompt's own note, above),
  * so they are still never sent. It is written under rules that name nothing the picture does not show, the face and
  * clothes are still held, and every clip is still looked at and DROPPED when it drifts (judged against its picture and
- * this line: what the line asked for is not a drift). STORY_ACTIONS=off: the picture held, as it was. */
-export const storyActionsOn = (env: Record<string, string | undefined> = {}): boolean => String(env.STORY_ACTIONS || "").trim().toLowerCase() !== "off";
+ * this line: what the line asked for is not a drift).
+ * OPERATORS ONLY UNTIL A REAL FILM HOLDS (the 2026-11-24 history above): STORY_ACTIONS unset = "admin" (an operator's own
+ * story), "on" = everyone's, "off" = nobody's — the picture held, as it was. The same three words as LEAN_CUSTOM. */
+export type StoryActions = "off" | "admin" | "on";
+export function storyActionsMode(env: Record<string, string | undefined> = {}): StoryActions {
+  const v = String(env.STORY_ACTIONS ?? "").trim().toLowerCase();
+  return v === "on" ? "on" : v === "off" ? "off" : "admin";
+}
+export const storyActionsOn = (env: Record<string, string | undefined> = {}, operator = false): boolean => { const m = storyActionsMode(env); return m === "on" || (m === "admin" && !!operator); };
 export function actionMotionPrompt(action: string): string {
   const said = String(action || "").replace(/\s+/g, " ").trim();
   const line = said && !/[.!?]$/.test(said) ? `${said}.` : said;
