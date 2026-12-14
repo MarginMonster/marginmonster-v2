@@ -277,14 +277,19 @@ async function settleFilmEngine(o: { assetId: string; shopId: string; payload: R
     const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta), moved: movedSecondsOnRecord(meta) }, tokensAt);
     // WHAT WAS SETTLED IS WRITTEN ON THE PIECE (2026-12-14): quoted on what for how long, what ran, how long it runs,
     // how much of it moved, what was charged and what went back — read by operators at /web/archive?timing=<id>.
-    // Written again by nothing else; a record that cannot be written costs the film nothing.
+    // Written against the blob it was READ from (tests/no-blind-writes): a write that lost a race re-reads and tries
+    // again. A record that cannot be written costs the film nothing.
     const record = async (refunded: number) => {
       try {
-        const now = await db.asset.findUnique({ where: { id: o.assetId }, select: { metaJson: true } });
-        let m: Record<string, unknown> = {};
-        try { m = JSON.parse(now?.metaJson || "{}") as Record<string, unknown>; } catch { return; }
-        m.settled = { quotedEngine: p.quotedEngine, quotedSeconds: Number(p.quotedSeconds) || 0, ran, ranSeconds: ranSecondsOf(meta), movedSeconds: movedSecondsOnRecord(meta), charged, refunded };
-        await db.asset.update({ where: { id: o.assetId }, data: { metaJson: JSON.stringify(m) } });
+        const settled = { quotedEngine: p.quotedEngine, quotedSeconds: Number(p.quotedSeconds) || 0, ran, ranSeconds: ranSecondsOf(meta), movedSeconds: movedSecondsOnRecord(meta), charged, refunded };
+        for (let k = 0; k < 3; k++) {
+          const now = await db.asset.findUnique({ where: { id: o.assetId }, select: { metaJson: true } });
+          if (!now) return; // the piece was deleted meanwhile
+          let m: Record<string, unknown> = {};
+          try { m = JSON.parse(now.metaJson || "{}") as Record<string, unknown>; } catch { return; }
+          const noted = await db.asset.updateMany({ where: { id: o.assetId, metaJson: now.metaJson }, data: { metaJson: JSON.stringify({ ...m, settled }) } });
+          if (noted.count > 0) return;
+        }
       } catch { /* the film is delivered either way */ }
     };
     if (!(owed > 0)) { await record(0); return; }

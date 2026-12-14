@@ -593,7 +593,9 @@ test("A STORY THAT ONLY PARTLY MOVED is charged the engine's rate for the second
 
 test("WHAT WAS SETTLED IS ON THE PIECE and read with its timing — quoted, ran, moved, charged, returned", () => {
   const q = read("app", "lib", "job-queue.server.ts");
-  assert.ok(q.includes("m.settled = { quotedEngine: p.quotedEngine, quotedSeconds: Number(p.quotedSeconds) || 0, ran, ranSeconds: ranSecondsOf(meta), movedSeconds: movedSecondsOnRecord(meta), charged, refunded };"));
+  assert.ok(q.includes("const settled = { quotedEngine: p.quotedEngine, quotedSeconds: Number(p.quotedSeconds) || 0, ran, ranSeconds: ranSecondsOf(meta), movedSeconds: movedSecondsOnRecord(meta), charged, refunded };"));
+  // (against the blob it was read from: somebody else's change to the piece is never written over)
+  assert.ok(q.includes("const noted = await db.asset.updateMany({ where: { id: o.assetId, metaJson: now.metaJson }, data: { metaJson: JSON.stringify({ ...m, settled }) } });"));
   // written when nothing was owed too (the record says the settling ran), and after the credit when something was
   assert.ok(q.includes("if (!(owed > 0)) { await record(0); return; }"));
   const credit = q.indexOf("await refundTokens(o.shopId, owed,"), rec = q.indexOf("await record(owed);");
