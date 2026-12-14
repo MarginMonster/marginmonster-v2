@@ -17,13 +17,15 @@
  * job-queue.server.ts → testMovieOpts (filmEngine) and, as today, dialogueEngine / filmTrialEngine. */
 import { TRIAL_DIALOGUE_ENGINES } from "./fal-video-body.ts";
 import { LEAN_ENGINES } from "./lean-scenes.ts";
+import { FILM_ENGINE_COSTS } from "./film-engine-costs.ts";
 
 export type FilmEngineKey = "kling4" | "kling4flash" | "kling3" | "veo" | "seedance15" | "pixverse6" | "wan26f";
 export type FilmEngineOption = {
   key: FilmEngineKey;
   name: string;
   blurb: string;
-  /** what one second of film costs us on it (fal's pages, read 2026-11-30 and 2026-12-06; Veo's NOT read — see below) */
+  /** the provider's list price for a second of it (fal's pages, read 2026-11-30 and 2026-12-06; Veo's NOT read — see below).
+   *  What a FILM second on it costs us, and what it is sold for, is film-engine-costs.ts's table — the one source. */
   perSecond: number;
   tag?: "recommended" | "premium" | "draft";
 };
@@ -31,9 +33,10 @@ export type FilmEngineOption = {
 export const FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
   { key: "kling4", name: "Kling 4", blurb: "Each scene in one take — the best faces, voices and continuity.", perSecond: LEAN_ENGINES.kling4.perSecond, tag: "recommended" },
   { key: "kling4flash", name: "Kling 4 Flash", blurb: "Faster, cheaper drafts at 720p. Voices are not held from scene to scene.", perSecond: LEAN_ENGINES.kling4flash.perSecond, tag: "draft" },
-  { key: "kling3", name: "Kling 3", blurb: "A take for every shot, with natural lip-sync.", perSecond: 0.14 },
-  // (Veo 3.1 with sound on fal: $0.40 a second is fal's list price as remembered, NOT read from its page this time — check it)
-  { key: "veo", name: "Veo 3", blurb: "Short, glossy, cinematic beats.", perSecond: 0.4, tag: "premium" },
+  { key: "kling3", name: "Kling 3", blurb: "A take for every shot, with natural lip-sync.", perSecond: FILM_ENGINE_COSTS.kling3.list },
+  // (Veo 3.1 with sound on fal: $0.40 a second is fal's list price as remembered, NOT read from its page — check it. Until it
+  //  is, film-engine-costs.ts counts the HIGHER plausible figure and offers Veo to operators only: engineOfferedTo)
+  { key: "veo", name: "Veo 3", blurb: "Short, glossy, cinematic beats.", perSecond: FILM_ENGINE_COSTS.veo.list, tag: "premium" },
   { key: "seedance15", name: TRIAL_DIALOGUE_ENGINES.seedance15.name, blurb: "A cheaper engine with its own speech, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.seedance15.perSecond },
   { key: "pixverse6", name: TRIAL_DIALOGUE_ENGINES.pixverse6.name, blurb: "A cheaper engine with its own speech, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.pixverse6.perSecond },
   { key: "wan26f", name: TRIAL_DIALOGUE_ENGINES.wan26f.name, blurb: "The cheapest — 5, 10 or 15 second takes, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.wan26f.perSecond },

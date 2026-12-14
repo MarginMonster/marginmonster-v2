@@ -361,7 +361,8 @@ test("the cost line is filmQuote's figure — priced, or with 'free while we fin
   //  tests/video-ladder.test.ts)
   // (UPDATED 2026-12-09, the price on: the slider's figure is filmQuote — the function the action charges with — priced
   //  or not; it was "cost > 0 ? estimateFilmTokens(n) : tokensFor(…)", the same number while films were free)
-  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer }).tokens;"));
+  // (…and an acted film at the rate of the engine its job will carry, 2026-12-14: film-engine-costs.ts → priceEngineOfJob)
+  assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;"));
   // with FILM_PRICED=off the page's own price is plan-config's nothing — so the slider shows the estimate AND the tag
   assert.equal(estimateFilmTokens(52), 0);
   assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"));
@@ -375,9 +376,9 @@ test("the cost line is filmQuote's figure — priced, or with 'free while we fin
     assert.ok(dict.includes(`\n  "free while we finish films": ${JSON.stringify(said)},`), said);
     assert.ok(said.length <= "free while we finish films".length, said);
   }
-  // what five minutes is estimated at (acted UPDATED 2026-12-09: 7 a second, was 5 → 1500)
-  assert.equal(tokensFor("acted", secondsFor("acted", maxShots("acted"))), 2100);
-  assert.equal(tokensFor("narrated", secondsFor("narrated", maxShots("narrated"))), 750);
+  // what five minutes is estimated at (UPDATED 2026-12-14, 30% at the annual token: acted 10 a second, told 3.5 — were 2100, 750)
+  assert.equal(tokensFor("acted", secondsFor("acted", maxShots("acted"))), 3000);
+  assert.equal(tokensFor("narrated", secondsFor("narrated", maxShots("narrated"))), 1050);
   // the page's FREE wording stays for FILM_PRICED=off (each behind `cost > 0`, which a priced film always is)
   // (UPDATED 2026-12-02, UI audit S23 — the owner's "Fix all": the footnote no longer hints the section is unfinished)
   assert.ok(ui.includes("t(\"Generate {name} · Free\", { name: t(heroTitle) })") && ui.includes("t(\"Free for now — pricing comes later.\")"));

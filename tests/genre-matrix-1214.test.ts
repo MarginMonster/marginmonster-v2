@@ -22,6 +22,8 @@ import { FILM_HEROES, TALL_STILL_MEDIA, heroById, heroOf, heroShelves, heroesFor
 import { ENGINE_CAST, ROOM_SAMPLES, filmRooms, hallPlaces, isHouse, phaseHero, roomSamples, roomStart, roomStarters, roomSurprise, roomTotal, startWrites, surpriseDeals, type FilmRoom } from "../app/lib/film-rooms.ts";
 import { GENRE_HOUSES, genreHouseKeys, houseUp } from "../app/lib/film-houses.ts";
 import { FILM_TOKENS_PER_SECOND, filmQuote, lengthStops, maxShots, minShots, secondsFor } from "../app/lib/film-length.ts";
+import { DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS } from "../app/lib/film-engine-costs.ts";
+import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "../app/lib/plan-config.ts";
 import { ANIME_STYLES } from "../app/lib/anime-styles.ts";
 import { BUTTON_GENRES, grammarFor } from "../app/lib/acted-grammar.ts";
 import { FIGURE_GENRES } from "../app/lib/acted-staging.ts";
@@ -251,18 +253,30 @@ test("EVERY GENRE x EVERY TELLING: a length it can be made at, and a price for i
   assert.ok(between(ui, "    const quote = filmQuote({", "    const cost = ").indexOf("tmpl.key") < 0, "the charge reads no genre");
 });
 
-/* What a second costs us, by film-length.ts's own note (read from the providers' pages on the dates it gives). */
-const COST = { acted: 0.245, narrated: 0.08, still: 0.029 } as const;
-test("THE PRICE, as the code's own note sets it: at least 20% over cost at the Studio token ($0.0433)", () => {
+/* What a second costs us, by film-length.ts's own note (read from the providers' pages on the dates it gives) — and by the
+ * table the price is now derived from (film-engine-costs.ts), whichever is HIGHER. */
+const NOTE_COST = { acted: 0.245, narrated: 0.08, still: 0.029 } as const;
+const COST = {
+  acted: Math.max(NOTE_COST.acted, FILM_ENGINE_COSTS[DEFAULT_PRICE_ENGINE.acted].film),
+  narrated: Math.max(NOTE_COST.narrated, FILM_ENGINE_COSTS[DEFAULT_PRICE_ENGINE.narrated].film),
+  still: Math.max(NOTE_COST.still, FILM_ENGINE_COSTS[DEFAULT_PRICE_ENGINE.still].film),
+} as const;
+// MET SINCE 2026-12-14 (it was a todo: acted 7, told 2.5, stills 1). The owner: "30% needs to be the deal" — price = cost
+// / 0.70, the token at its ANNUAL value (plan-config.ts → PROFIT_SHARE, TOKEN_VALUE_ANNUAL): acted 10 tokens a second, told
+// with moving pictures 3.5, told over stills 1.5. Every genre and Horror alike: the price reads no genre.
+test("THE PRICE at the 30% target, every telling: price a second × $0.036 × 0.70 is at least the cost a second", () => {
   const note = read("app", "lib", "film-length.ts");
   assert.ok(note.includes("≈ $0.245 a second") && note.includes("≈ $0.08 a second") && note.includes("≈ $0.029 a second"), "the costs this test uses are the file's own");
-  for (const k of ["acted", "narrated", "still"] as const) assert.ok(FILM_TOKENS_PER_SECOND[k] * 0.0433 >= COST[k] * 1.2, k);
+  assert.equal(PROFIT_SHARE, 0.3);
+  assert.equal(TOKEN_VALUE_ANNUAL, 0.036);
+  for (const k of ["acted", "narrated", "still"] as const) assert.ok(FILM_TOKENS_PER_SECOND[k] * 0.036 * 0.7 >= COST[k], `${k}: ${FILM_TOKENS_PER_SECOND[k]} tokens a second`);
+  // …in every genre × every way of telling, at every length its slider offers: what is charged leaves the 30%
+  for (const cell of cells) for (const n of lengthStops(cell.acted ? "acted" : "narrated")) {
+    const q = filmQuote({ way: cell.acted ? "acted" : "narrated", still: cell.way === "still", scenes: n });
+    assert.ok(q.tokens * 0.036 * 0.7 >= q.seconds * COST[q.rung], `${cell.genre} ${q.rung} ${n}`);
+  }
 });
-// NOT MET TODAY — recorded, not fixed (a price is the owner's to change). His rule of 2026-12-13 ("our target profit of
-// 30% … on all things": price = cost / 0.70, the token at its ANNUAL value — plan-config.ts → PROFIT_SHARE,
-// TOKEN_VALUE_ANNUAL) needs acted 10 tokens a second (it is 7), told with moving pictures 3.5 (2.5), told over stills
-// 1.5 (1). Every genre and Horror alike: the price reads no genre.
-test("THE PRICE at the 30% target: cost / 0.70 at the annual token ($0.036)", { todo: "film rates predate the 30% rule — the owner's to set" }, () => {
+test("THE PRICE at the 30% target, rate by rate (a todo until 2026-12-14)", () => {
   for (const k of ["acted", "narrated", "still"] as const) assert.ok(FILM_TOKENS_PER_SECOND[k] * 0.036 >= COST[k] / 0.7, `${k}: ${FILM_TOKENS_PER_SECOND[k]} tokens a second is $${(FILM_TOKENS_PER_SECOND[k] * 0.036).toFixed(3)}, needs $${(COST[k] / 0.7).toFixed(3)}`);
 });
 

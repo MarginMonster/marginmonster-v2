@@ -376,7 +376,7 @@ test("E4 repair · the page: the board's turned-down places come back with its j
   assert.ok(ui.includes("{anchorOn && seedJob && refusedNow.length > 0 && <input type=\"hidden\" name=\"seedsSkip\" value={JSON.stringify(refusedNow)} />}"));
   // …the steps' picks, each checked again as startEdit checks a story's
   const re = between(ui, "  const restoreFilmDraft = () => {", "\n  };\n");
-  for (const set of ["if (CAPTION_STYLES.some((c) => c.key === pk.captions)) setCapPick(pk.captions as CaptionStyle);", "d.myVoices.some((v) => v.voiceId === pk.narrator))) setNarrPick(pk.narrator);", "if (pk.engine === \"veo\" || pk.engine === \"kling3\") setDialogueEngine(pk.engine);", "setLockVoices(pk.lockVoices);", "if ((STILL_CAMERAS as ReadonlyArray<string>).includes(pk.camera)) setStillCamera(pk.camera as StillCamera);"]) assert.ok(re.includes(set), set);
+  for (const set of ["if (CAPTION_STYLES.some((c) => c.key === pk.captions)) setCapPick(pk.captions as CaptionStyle);", "d.myVoices.some((v) => v.voiceId === pk.narrator))) setNarrPick(pk.narrator);", "if ((pk.engine === \"veo\" && d.unverifiedEngines) || pk.engine === \"kling3\") setDialogueEngine(pk.engine);", "setLockVoices(pk.lockVoices);", "if ((STILL_CAMERAS as ReadonlyArray<string>).includes(pk.camera)) setStillCamera(pk.camera as StillCamera);"]) assert.ok(re.includes(set), set);
   assert.ok(re.indexOf("switchHero(h.id);") < re.indexOf("setCapPick(") && re.indexOf("setCapPick(") < re.indexOf("setStoryDone("), "after switchHero clears them");
   // FORGOTTEN on a start-over only in that room: another room's film begun leaves this room's draft kept
   const over = between(ui, "  const draftWas = useRef<{ key: string | null; had: boolean }>({ key: null, had: false });", "}, [!treatment]);");

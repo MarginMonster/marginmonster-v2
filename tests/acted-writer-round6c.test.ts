@@ -391,7 +391,11 @@ test("E1 · whereCut — at the last comma or space before 120, never mid-word; 
   assert.ok(dialogue.includes("staging: locOrder.map((k) => ({ where: whereCut(whereAt[locFirst.get(k) ?? 0] || \"\"), as: stagingOf(masters[k]) }))"));
   const len = read("app", "lib", "film-length.ts");
   assert.ok(len.includes("return { where: whereCut(oneLine(e.where)), what: oneLine(e.what).slice(0, 600) };"));
-  assert.ok(!/^import /m.test(len), "film-length.ts stays pure — the page reads it too");
+  // (UPDATED 2026-12-14: ONE import — the engine cost table its rates are derived from, itself a pure leaf that reads only
+  //  plan-config.ts, which imports nothing. Still nothing of the server's.)
+  assert.deepEqual(len.match(/^import .*$/gm), ['import { DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, engineRate, priceEngineOf, type PriceEngineKey } from "./film-engine-costs.ts";'], "film-length.ts stays pure — the page reads it too");
+  assert.deepEqual(read("app", "lib", "film-engine-costs.ts").match(/^import .*$/gm), ['import { PROFIT_SHARE, TOKEN_VALUE_ANNUAL } from "./plan-config.ts";']);
+  assert.equal(read("app", "lib", "plan-config.ts").match(/^import .*$/gm), null);
 });
 
 /* ═════════ W7 · A SIGHTING THAT LOST SOMEBODY IS TAKEN ONCE MORE ═════════ */

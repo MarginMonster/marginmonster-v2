@@ -128,7 +128,7 @@ test("what the page promises follows the pick: the estimate (each tile's, the sl
   assert.ok(film.includes('const lenStill = narrated && (!d.storyMotion || pictures === "still");'));
   // (UPDATED 2026-12-09, the price on: filmQuote — the function the action charges with — at the rung; the same number the
   //  old "cost > 0 ? estimateFilmTokens : tokensFor(priceWay(…), lenSecs(…))" gave while films were free)
-  assert.ok(film.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer }).tokens;"));
+  assert.ok(film.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;"));
   // each tile: the story at the length the slider shows, told that way (a length waiting on "Rewrite" included)
   assert.ok(film.includes('const picTokens = (k: StoryPictures) => filmQuote({ way: lenWay, still: k === "still", scenes: lenPending ?? scenes, per: lenPer }).tokens;'));
   // the slider takes lenTokens, as it always did
@@ -139,8 +139,9 @@ test("what the page promises follows the pick: the estimate (each tile's, the sl
   assert.ok(film.includes('{d.storyMotion && pictures !== "still" ? <> {t("In the finished story every picture moves.")}</> : null}'));
   // the numbers the tiles show for a one-minute story, and still the quicker
   const sec = secondsFor("narrated", 6);
-  assert.equal(tokensFor(priceWay("narrated", true), sec), 60);
-  assert.equal(tokensFor(priceWay("narrated", false), sec), 145);
+  // (UPDATED 2026-12-14, 30% at the annual token: 1.5 and 3.5 a second — they were 60 and 145)
+  assert.equal(tokensFor(priceWay("narrated", true), sec), 90);
+  assert.equal(tokensFor(priceWay("narrated", false), sec), 200);
   assert.ok(renderMinutes("narrated", 6, { moves: false })[1] < renderMinutes("narrated", 6, { moves: true })[1]);
 });
 

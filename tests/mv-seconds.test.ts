@@ -75,11 +75,11 @@ test("a video costs its length, whatever the pace", () => {
   assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"));
   assert.ok(ui.includes("...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),"));
   assert.ok(ui.includes("...(tmpl?.lipSyncSinger || tmpl?.sung ? { mvSeconds: mvSceneCount * (tmpl?.lipSyncSinger ? mvSceneSec : 10) } : {}),"));
-  // the same 30 seconds at either pace is one price: 210 tokens
+  // the same 30 seconds at either pace is one price: 300 tokens (10 a second since 2026-12-14; it was 210)
   for (const s of MV_SECONDS) {
     assert.equal(filmQuote({ way: "acted", scenes: sceneCountFor(s, 5), mvSeconds: sceneCountFor(s, 5) * 5 }).tokens, filmQuote({ way: "acted", scenes: sceneCountFor(s, 10), mvSeconds: sceneCountFor(s, 10) * 10 }).tokens, `${s}s`);
   }
-  assert.equal(filmQuote({ way: "acted", scenes: 3, mvSeconds: 30 }).tokens, 210);
+  assert.equal(filmQuote({ way: "acted", scenes: 3, mvSeconds: 30 }).tokens, 300);
 });
 
 test("a short video leads with the performance; a longer one follows the director's cadence", () => {

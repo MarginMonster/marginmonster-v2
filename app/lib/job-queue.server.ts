@@ -26,6 +26,8 @@ import { awardXp, checkLevelAchievements, unlockAchievement, checkCreationAchiev
 import { XP_EVENTS } from "./achievements";
 import { refundTokens } from "./tokens.server";
 import { TOKEN_COST } from "./plan-config";
+import { engineRefundOwed, ranEngineOf } from "./film-engine-costs";
+import { tokensAt } from "./film-length";
 import { launchCampaign } from "./campaign-launch.server";
 import { runDecisioningPass } from "./decisioning-engine.server";
 
@@ -254,6 +256,41 @@ async function returnDeclinedEdit(o: { assetId: string; shopId: string; jobType:
   }
 }
 
+/** A FILM MADE ON A CHEAPER ENGINE THAN IT WAS QUOTED ON gets the difference back (2026-12-14 — the owner: "Engine type
+ *  will need to change the specific token costs"; film-engine-costs.ts → engineRefundOwed: the film's own quoted seconds at
+ *  the rate of the engine that really ran — read off the finished piece's record, ranEngineOf). Made on a DEARER engine
+ *  (a lean film that fell back to today's engine): nothing more is taken — a film is never charged above its quote.
+ *  The same order as every mid-job credit here: CLAIM, credit, then record the amount — refundPrepaidOnce subtracts it.
+ *  Never throws: a film that was delivered is not failed by its settling. */
+async function settleFilmEngine(o: { assetId: string; shopId: string; payload: Record<string, unknown> }): Promise<void> {
+  try {
+    const p = o.payload;
+    if (p.freeGen || !p.prePaid || p.ckFilmEngineRefunded || typeof p.quotedEngine !== "string") return;
+    const jobId = typeof p.__jobId === "string" ? p.__jobId : "";
+    const charged = typeof p.chargedTokens === "number" ? p.chargedTokens : 0;
+    if (!jobId || !(charged > 0)) return;
+    const asset = await db.asset.findUnique({ where: { id: o.assetId }, select: { metaJson: true } });
+    let meta: Record<string, unknown> = {};
+    try { meta = JSON.parse(asset?.metaJson || "{}") as Record<string, unknown>; } catch { /* a record nobody can read says nothing */ }
+    const ran = ranEngineOf(meta);
+    const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran }, tokensAt);
+    if (!(owed > 0)) return;
+    const { checkpointJob } = await import("./ugc-ad-pipeline.server");
+    await checkpointJob(jobId, { ckFilmEngineRefunded: true }); // claim BEFORE crediting
+    p.ckFilmEngineRefunded = true;
+    try {
+      await refundTokens(o.shopId, owed, typeof p.chargedFromExtra === "number" ? p.chargedFromExtra : 0);
+      await checkpointJob(jobId, { ckFilmEngineRefundedAmount: owed });
+      p.ckFilmEngineRefundedAmount = owed;
+      console.log(`[film] quoted on ${p.quotedEngine}, made on ${ran} — ${owed} tokens returned to shop ${o.shopId}`);
+    } catch (e) {
+      console.error(`[film] ENGINE REFUND FAILED after being claimed — shop ${o.shopId} is owed ${owed} tokens: `, e instanceof Error ? e.message.slice(0, 200) : e);
+    }
+  } catch (e) {
+    console.error("[film] could not settle a film's engine:", e instanceof Error ? e.message.slice(0, 200) : e);
+  }
+}
+
 /** Refund a terminally-failed pre-paid job EXACTLY ONCE. The payload is
  *  rewritten first (prePaid→false, refunded→true) so a second terminal
  *  failure — or the archive's free retry failing again — can never mint
@@ -313,7 +350,9 @@ async function refundPrepaidOnce(job: { id: string; shopId: string; type: string
       // …and for a photo edit the model did not make (returnDeclinedEdit, above): already given back.
       (typeof p.ckDeclinedRefundedAmount === "number" && p.ckDeclinedRefundedAmount > 0 ? p.ckDeclinedRefundedAmount : 0) +
       // …and for a found-footage film that came back as one take (footage-film.server.ts → settle): the difference went back.
-      (typeof p.ckShortRefundedAmount === "number" && p.ckShortRefundedAmount > 0 ? p.ckShortRefundedAmount : 0);
+      (typeof p.ckShortRefundedAmount === "number" && p.ckShortRefundedAmount > 0 ? p.ckShortRefundedAmount : 0) +
+      // …and for a film made on a cheaper engine than it was quoted on (settleFilmEngine, above): the difference went back.
+      (typeof p.ckFilmEngineRefundedAmount === "number" && p.ckFilmEngineRefundedAmount > 0 ? p.ckFilmEngineRefundedAmount : 0);
     const amount = Math.max(0, charged - alreadyRefunded);
     try {
       // chargedFromExtra records which bucket the spend came out of, so the
@@ -1777,6 +1816,8 @@ async function runJob(
           });
         }
         await tagAssetSection(filmAssetId, payload.section as string | undefined, payload.__jobId as string | undefined);
+        // (made on a cheaper engine than it was quoted on: the difference goes back — never the other way)
+        await settleFilmEngine({ assetId: filmAssetId, shopId, payload });
         // A CHARACTER'S SHOW: an episode a channel made is posted the way any channel's drop is (when the
         // show is on auto-post). Non-fatal — the episode is in the Archive whether or not the post lands.
         if (payload.seriesId && payload.seriesAutoPost) {
