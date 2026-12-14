@@ -1216,7 +1216,10 @@ export async function generateNarratedStory(opts: {
       // (a CREATURE'S face seen close stays still — its picture's slow push-in: the engine softened the lake woman's
       //  too-wide smile into an ordinary face as her close-up moved, 2026-11-25. Only a creature the story invented:
       //  a show's own star moves.)
-      const creatures = (treatment.cast || []).map((e) => castEntry(e)).filter((c) => !!c.name && characterKind(c.name, c.look) === "monster").map((c) => c.name);
+      // (…AND A CAST CREATURE, BY ITS OWN KIND — 2026-12-14: the rule read only the writer's cast entry, so the same cast
+      //  creature's close-up was held on one run and moved on the next, as its look happened to be worded: its skull grew
+      //  and its flames turned to a large orange fire. A creature the maker CAST is one whatever the writer called it.)
+      const creatures = [...(treatment.cast || []).map((e) => castEntry(e)).filter((c) => !!c.name && characterKind(c.name, c.look) === "monster").map((c) => c.name), ...(opts.series ? [] : (opts.cast || []).filter((c) => !!c?.name && c.kind === "monster").map((c) => c.name))];
       const still = treatment.scenes.map((s) => sceneShot(s) === "close" && creatures.some((n) => presentIn(n, s.visual || "")));
       // (…a run of twelve at a time, for a story longer than that: animateInRuns, above)
       motion = await animateInRuns({
