@@ -38,6 +38,6 @@ test("where each scene was set is on the record: its place, whether that place h
   assert.deepEqual(split.scenes.map((s) => [s.place, s.sheeted]), [["the open ward", false], ["the corridor", false]], "a place seen once has no sheet");
   const n = src("../app/lib/narrated-story.server.ts");
   assert.ok(n.includes("try { timing.places = { ...placeTrace({ treatment, castRef: storyCastRef || null }), ...(placePassed ? { passed: placePassed } : {}) }; }"));
-  assert.ok(n.includes("        placePassed[i] = withPlace;\n") || n.includes("        placePassed[i] = withPlace;\r\n"));
+  assert.ok(/await alive\(\);\r?\n        placePassed\[i\] = withPlace;/.test(n));
   assert.ok(src("../app/routes/web.film.tsx").includes("const places = isAdminEmail(account.email) ? { ...(await import(\"../lib/narrated-story.server\")).placeTrace({ treatment: tr0, castRef: r.castRef }), passed: r.placePassed || [] } : undefined;"));
 });
