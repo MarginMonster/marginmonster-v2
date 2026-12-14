@@ -73,12 +73,12 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
     }
   }
   // the owner's example, as the page stands today (films are free while they are finished — it is what it WOULD come to):
-  // a Horror film at the four shots its builder opens with is 23 seconds, ≈ 165 tokens (UPDATED 2026-12-09: acted is 7 a
-  // second, was 5 → 115; with FILM_PRICED=off this is the estimate beside "free")
-  if (estimateFilmTokens(4) === 0) assert.deepEqual(roomTotal({ acted: true, shots: 4 }, estimateFilmTokens), { tokens: 165, seconds: 23, free: true });
+  // a Horror film at the four shots its builder opens with is 23 seconds, ≈ 230 tokens (UPDATED 2026-12-14: acted is 10 a
+  // second — 30% at the annual token; it was 7 → 165; with FILM_PRICED=off this is the estimate beside "free")
+  if (estimateFilmTokens(4) === 0) assert.deepEqual(roomTotal({ acted: true, shots: 4 }, estimateFilmTokens), { tokens: 230, seconds: 23, free: true });
   // PRICED (2026-12-09): the page's charge is filmQuote at the telling — the very same figure, said as charged
   const quoted = (n: number) => filmQuote({ way: "acted", scenes: n }).tokens;
-  assert.deepEqual(roomTotal({ acted: true, shots: 4 }, quoted), { tokens: 165, seconds: 23, free: false });
+  assert.deepEqual(roomTotal({ acted: true, shots: 4 }, quoted), { tokens: 230, seconds: 23, free: false });
   // the day a price is set it is that price, said as charged
   assert.deepEqual(roomTotal({ acted: true, shots: 4 }, priced), { tokens: 175, seconds: 23, free: false });
   assert.equal(roomTotal({ acted: true, shots: 0 }, () => 0), null, "nothing to say → nothing said");
@@ -95,7 +95,7 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
   assert.ok(ui.includes("const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === \"still\"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;"));
   // (UPDATED 2026-12-09, the price on: the charge is chargeFor(the telling) — filmQuote when FILM_PRICED, else plan-config's 0)
   assert.ok(ui.includes("const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, chargeFor(roomTelling)) : null;"));
-  assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per }).tokens : estimateFilmTokens(n);"));
+  assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine }).tokens : estimateFilmTokens(n);"));
   assert.ok(ui.includes("const lenPer = narrated ? NARRATOR_PACE[narratorId] : undefined;"), "the pace is the Length step's own expression");
   assert.ok(ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");") && ui.includes("if (rung) setPictures(rung);"), "the builder's rung after Start is the card's");
   assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"), "Generate's price is the same function at the same length");

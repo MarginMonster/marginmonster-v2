@@ -52,7 +52,8 @@ test("never a child, a cartoon, a stock human actor, a person, or a legend that 
 
 test("the admin's pool: stock horror figures (preview too) + horror legends + the shop's own; a member's: the public monsters + their own", () => {
   const ids = (admin: boolean) => rosterFor(admin).filter(surpriseable).map((c) => c.id).sort();
-  assert.deepEqual(ids(false), ["c1", "howl", "keeper", "mary"]);
+  // OPEN TO EVERY MEMBER (the owner, 2026-12-14: "Switch them to online not admin only"): a member's pool is the admin's
+  assert.deepEqual(ids(false), ids(true));
   const admin = ids(true);
   for (const id of ["lullaby", "neighbour", "crook", "grey", "ash", "bigfoot", "mothman", "krampus", "count", "howl", "keeper", "mary", "c1"]) assert.ok(admin.includes(id), id);
   for (const id of ["santa", "bunny"]) assert.ok(!admin.includes(id), id);
