@@ -37,7 +37,7 @@ test("poseFrom: the writer's 'far end' and the idea's 'stands' are BOTH kept", (
 });
 
 test("every pose source in the makers reads through poseFrom", () => {
-  assert.match(src("app/lib/take.server.ts"), /poseFrom\(take\.still, take\.beats\[0\], opts\.idea\)/);
+  assert.match(src("app/lib/take.server.ts"), /poseFrom\(take\.still, take\.beats\[0\], opts\.carried\?\.line, opts\.idea\)/);
   assert.match(src("app/lib/footage-film.server.ts"), /poseFrom\(d\.take\.still, d\.take\.beats\[0\], film\.moments\[i\]\?\.line, opts\.idea\)/);
   assert.match(src("app/lib/house-take.server.ts"), /poseFrom\(scare\.scene, scare\.beats\[0\], o\.stopIdea \?\? o\.idea\)/);
 });
@@ -90,8 +90,8 @@ test("a room-only take plays at about -30 LUFS, peaks under -6 dB, never turned 
   // a near-silent room (-55.8) is lifted by 20 dB at most, never 40
   assert.match(takeSound({ lines: [], roomDb: -55.8, hasSound: true, hand: true }), /volume=20\.0dB\[amb\]/);
   assert.match(takeSound({ lines: [], roomDb: -19.4, hasSound: true, hand: true }), /alimiter=limit=0\.5\[a\]/);
-  assert.match(src("app/lib/take.server.ts"), /if \(voiced\) await levelFilm\(outPath\); else await levelFilm\(outPath, TAKE_ROOM_LUFS, stingAt != null \? jumpLevel\(stingAt\) : ROOM_LEVEL\);/);
-  assert.match(src("app/lib/footage-film.server.ts"), /made\.some\(\(x\) => x\.m\.lines\?\.length\)\) await levelFilm\(path\.join\(dir, j\.name\)\); else await levelFilm\(path\.join\(dir, j\.name\), TAKE_ROOM_LUFS, joinedSting != null \? jumpLevel\(joinedSting - 1\) : ROOM_LEVEL\)/);
+  assert.match(src("app/lib/take.server.ts"), /if \(voiced\) await levelFilm\(outPath, -16, stingAt != null \? \{ peak: jumpLevel\(stingAt\)\.peak, measureTo: jumpLevel\(stingAt\)\.measureTo \} : \{\}\); else await levelFilm\(outPath, TAKE_ROOM_LUFS, stingAt != null \? jumpLevel\(stingAt\) : ROOM_LEVEL\);/);
+  assert.match(src("app/lib/footage-film.server.ts"), /made\.some\(\(x\) => x\.m\.lines\?\.length\)\) await levelFilm\(path\.join\(dir, j\.name\), -16, joinedSting != null \? \{ peak: jumpLevel\(joinedSting - 1\)\.peak, measureTo: jumpLevel\(joinedSting - 1\)\.measureTo \} : \{\}\); else await levelFilm\(path\.join\(dir, j\.name\), TAKE_ROOM_LUFS, joinedSting != null \? jumpLevel\(joinedSting - 1\) : ROOM_LEVEL\)/);
   const lv = src("app/lib/film-loudness.server.ts");
   assert.match(lv, /o\.quietUnder != null && m\.i < o\.quietUnder \? Math\.min\(0, levelGain\(m, target, o\.maxBoost\)\)/);
   assert.match(lv, /alimiter=limit=\$\{o\.peak \?\? 0\.89\}/);
@@ -112,6 +112,6 @@ test("fillBox: one dark edge is the picture's own, not a bar (the real 2K corrid
 });
 
 test("a kept redraw names the first picture in the record", () => {
-  assert.match(src("app/lib/take.server.ts"), /\{ check\.first = drawn; drawn = again; check\.kept = "again"; \}/);
+  assert.match(src("app/lib/take.server.ts"), /\{ check\.first = drawn; drawn = again; check\.kept = "again"; keptLit = null; \}/);
   assert.match(src("app/lib/footage-cast.ts"), /first\?: string;/);
 });

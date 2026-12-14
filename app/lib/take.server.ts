@@ -55,7 +55,7 @@ import { withStopPoint } from "./stop-point";
 import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
 import { castSignature, missingFix, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
-import { castLitQuestion, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
+import { castLitQuestion, settleLit, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
 import { briefHold, entranceIn, entranceOf } from "./figure-entrance";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
@@ -66,8 +66,9 @@ import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import { figureClockFor, filmerShown, glimpseShortOn, isGlimpse, peopleHeard, TAKE_OPENS_SECONDS } from "./take";
 import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
-import { checkpointJob, hasAudioStream, repCreate, repPoll } from "./ugc-ad-pipeline.server";
-import { RUSH_LOOK_S, rushOnset, sceneScoresOf, stingMix, type Fear } from "./scare-dial";
+import { checkpointJob, hasAudioStream, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
+import { HEARD_MIN_SOUND_S, SPEECH_BAND_FILTER, heardPollMs, soundedSeconds } from "./clip-trim";
+import { RUSH_LOOK_S, STING_HEARD_LOW_DB, STING_LOW_FILTER, astatsOf, rushOnset, sceneScoresOf, stingMix, type Fear } from "./scare-dial";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
 import { CLOTHED_FIRST, dressedInWater } from "./story-picture";
 import { clothedEditOn, keepClothed } from "./clothed.server";
@@ -180,6 +181,8 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
     const lost = lit ? !lit.visible : false;
     const misposed = !!look.pose && lit ? !lit.posed : false;
     const unsigned = !!look.signature && lit ? !lit.signed : false;
+    // (the look at the picture KEPT — its face's place goes on the record: FACE_AT_QUESTION)
+    let keptLit: typeof lit = lit;
     // (WHICH features it lacked — each judged on its own; unnamed: all of them — figure-pose.ts → signatureFeatures)
     const features = look.signature ? signatureFeatures(look.signature) : [];
     const lackingOf = (l: { missing: number[] } | null): string[] => (l ? l.missing.map((n) => features[n - 1]).filter(Boolean) : []);
@@ -218,14 +221,14 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         //  because the redraw's face was a hair further: a first redrawn for its light or for being lost is replaced unless
         //  the redraw's face is more than LIGHT_OVER_LIKENESS further off)
         const forLight = !!(lit?.pasted || lost);
-        if (!unlike || (d2 !== null && (d2 <= (dist as number) || (forLight && d2 - (dist as number) <= LIGHT_OVER_LIKENESS)))) { check.first = drawn; drawn = again; check.kept = "again"; }
+        if (!unlike || (d2 !== null && (d2 <= (dist as number) || (forLight && d2 - (dist as number) <= LIGHT_OVER_LIKENESS)))) { check.first = drawn; drawn = again; check.kept = "again"; keptLit = null; }
         // (THE KEPT REDRAW'S POSE IS LOOKED AT TOO — 2026-12-13, "Hallway Light": both draws sat where the words said she
         //  stands, and the second shipped unremarked. Its pose is recorded on the kept picture; a POSE still wrong — the
         //  member's own words — is drawn ONE more time (pasted/lost/likeness stay at one): three stills a take at most)
         if ((look.pose || look.signature || look.marks) && check.kept === "again") {
           const lit3 = await castLitLook(imageRef(base, drawn), await seenSmall(drawn, look.seen), back, look.pose, look.signature, !!look.marks, colouring);
           if (lit3) { check.pose = lit3.posed; if (look.signature) { check.signed = lit3.signed; const lk = lit3.signed ? [] : lackingOf(lit3).length ? lackingOf(lit3) : features; if (lk.length) check.lackingKept = lk; } if (look.marks) check.marked = lit3.marked; }
-          if (lit3) check.pastedKept = lit3.pasted;
+          if (lit3) { check.pastedKept = lit3.pasted; keptLit = lit3; }
           if (lit3 && look.pose && !lit3.posed) {
             console.log(`${label} the redraw is not posed as the words say either (${lit3.why || "no reason given"}) — drawn a third and last time, the pose first`);
             const thirdPrompt = `${said} THE LAST TWO PICTURES HAD THE POSE WRONG (${(lit3.why || "").slice(0, 120)}). ${redrawPrompt.replace(said, "").replace("THE LAST PICTURE HAD THE POSE WRONG. ", "").trim()}`;
@@ -246,6 +249,7 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
               else if (top.k === "first") { check.second = drawn; drawn = top.pic; check.kept = "first"; check.third = third; }
               else { check.third = third; check.kept = "again"; }
               check.pose = !!top.l?.posed;
+              keptLit = top.l ?? null;
               if (look.signature && top.l) { check.signed = top.l.signed; const k2 = top.l.signed ? [] : lackingOf(top.l).length ? lackingOf(top.l) : features; if (k2.length) check.lackingKept = k2; else delete check.lackingKept; }
               if (look.marks && top.l) check.marked = top.l.marked;
               console.log(`${label} of three draws the ${top.k} is kept (pose ${check.pose ? "right" : "still wrong"})`);
@@ -254,6 +258,7 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         }
       } catch (e) { console.error(`${label} the redraw did not come — the first is kept: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     }
+    if (keptLit?.faceAt) check.faceAt = keptLit.faceAt;
     look.record?.(check);
   } else if (look.marks || look.entrance) {
     // (NOBODY CAST IN IT — 2026-12-13, "Behind the Cake": the first frame of a figure that comes in was never looked at;
@@ -337,6 +342,30 @@ export async function castRollLook(file: string, portrait: string, signature: st
   } catch (e) { console.error(`[take] the finished clip could not be looked at: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
+/** THE STING AS THE FINISHED FILE HAS IT (scare-dial.ts → STING_HEARD_LOW_DB): where it lands, its hit's low band, the
+ *  peak of its first second — and whether it had to be mixed in again (lost on the way: "The Hallway Light (6)"). */
+export type StingHeard = { at: number; lowDb: number | null; peakDb: number | null; remixed?: boolean };
+async function stingRead(file: string, at: number): Promise<{ low: number | null; peak: number | null }> {
+  const [lo, pk] = await Promise.all([
+    runFfmpeg(["-hide_banner", "-ss", String(at), "-t", "0.5", "-i", file, "-vn", "-af", STING_LOW_FILTER, "-f", "null", "-"]),
+    runFfmpeg(["-hide_banner", "-ss", String(at), "-t", "1", "-i", file, "-vn", "-af", "astats=metadata=0", "-f", "null", "-"]),
+  ]);
+  return { low: astatsOf(lo.stderr)?.rms ?? null, peak: astatsOf(pk.stderr)?.peak ?? null };
+}
+export async function stingHeard(file: string, at: number): Promise<StingHeard | null> {
+  try {
+    const r = await stingRead(file, at);
+    if (r.low == null || r.low >= STING_HEARD_LOW_DB || !hasAudioStream(file)) return { at, lowDb: r.low, peakDb: r.peak };
+    console.error(`[take] the sting is not in the finished file (its hit at ${r.low} dB) — mixed in again at ${at} s`);
+    const tmp = file.replace(/\.mp4$/, "") + ".sting.mp4";
+    const m = await runFfmpeg(["-y", "-i", file, "-filter_complex", `[0:a]anull[st0];${stingMix("st0", at, "ast")}`, "-map", "0:v", "-map", "[ast]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", tmp]);
+    if (m.status !== 0 || !fs.existsSync(tmp) || fs.statSync(tmp).size < 50_000) { fs.rmSync(tmp, { force: true }); return { at, lowDb: r.low, peakDb: r.peak }; }
+    fs.renameSync(tmp, file);
+    const again = await stingRead(file, at);
+    return { at, lowDb: again.low, peakDb: again.peak, remixed: true };
+  } catch (e) { console.error(`[take] the sting could not be read: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
+}
+
 /** THE STING WHERE THE RUSH IS (scare-dial.ts → rushOnset): the clip's last RUSH_LOOK_S seconds read for the frame its big
  *  change starts — the clock's second when nothing clear is found. Never earlier than those last seconds, never past the end. */
 export async function rushAt(file: string, clockAt: number): Promise<number> {
@@ -396,8 +425,8 @@ export async function wedgesIn(file: string): Promise<number> {
     return wedgeZoom(widths, W);
   } catch { return 1; } finally { fs.rmSync(out, { force: true }); }
 }
-export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[] } | null> {
-  try { return readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}), ...(marks ? { marks } : {}), ...(colouring ? { colouring } : {}) }), [url, small || url], { maxTokens: 220, model: "claude-sonnet-4-6" })); }
+export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; faceSmall?: boolean; faceAt?: [number, number] } | null> {
+  try { return settleLit(readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}), ...(marks ? { marks } : {}), ...(colouring ? { colouring } : {}) }), [url, small || url], { maxTokens: 260, model: "claude-sonnet-4-6" })), { pose, signature }); }
   catch (e) { console.error(`[take] the light look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
@@ -466,8 +495,20 @@ export async function keepRoll(url: string): Promise<string> {
  *  a take with nothing said in it is the usual case, and the aligner fails on one.) */
 export async function heard(base: string, fileName: string): Promise<Array<{ at: number; text: string }> | null> {
   if (!base || !process.env.REPLICATE_API_TOKEN || inline()) return null;
+  // (nothing in the voice band → nothing said, never sent to be heard; a short take is waited on 30 s at most —
+  //  clip-trim.ts → soundedSeconds, heardPollMs)
+  const file = path.join(renders(), path.basename(fileName));
+  const seconds = await secondsOf(file).catch(() => 0);
   try {
-    const words = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${fileName}`, "en"), 90_000, "take-words")) as Array<{ start: number; end: number; word?: string; text?: string }>;
+    if (!(await hasAudioStream(file))) return [];
+    if (seconds > 0) {
+      const band = await runFfmpeg(["-hide_banner", "-i", file, "-vn", "-af", SPEECH_BAND_FILTER, "-f", "null", "-"]);
+      const sounded = soundedSeconds(band.stderr, seconds);
+      if (sounded < HEARD_MIN_SOUND_S) { console.log(`[take] nothing in the voice band (${sounded}s of ${seconds}s) — not sent to be heard`); return []; }
+    }
+  } catch { /* the look failed: listen as before */ }
+  try {
+    const words = wordsFromWhisperx(await repPoll(await createWhisperx(`${base}/renders/${fileName}`, "en"), heardPollMs(seconds), "take-words")) as Array<{ start: number; end: number; word?: string; text?: string }>;
     const lines: Array<{ at: number; text: string }> = [];
     let prevEnd = -9;
     for (const w of words) {
@@ -873,7 +914,7 @@ export type MadeTake = {
    *  glimpse, or the camera leaves it), or "none" */
   figure: "there" | "arrives" | "leaves" | "none";
   /** EVERY TRY AT THE ROLL (rollTake → RollTry): host, seconds, failed or not, and why it was rolled again */
-  rollLog?: Array<RollTry & { again?: string; listen?: number }>;
+  rollLog?: Array<RollTry & { again?: string; listen?: number; /** the sting as the finished file has it — stingHeard */ sting?: StingHeard }>;
   /** the zoom that pushed black wedges out of the roll's sides (wedgesIn) — unset: none were found */
   widened?: number;
 };
@@ -953,7 +994,8 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     // (somebody cast: their portrait is the reference — the scene is drawn with THEM in it — footage-cast.ts → castHeld)
     // (…lit by THE PLACE, never the portrait — and with somebody cast, on the strongest model and looked at once: 2026-12-13)
     // (HOW THEY STAND, SIT OR FACE — the still's own words, else the first beat's, else the idea's: never the portrait's pose)
-    const pose: FigurePose | null = pictured ? poseFrom(take.still, take.beats[0], opts.idea) : null;
+    // (…and the carried line's — "already stands under the far light" lives there: 2026-12-13, "The Hallway Light (6)")
+    const pose: FigurePose | null = pictured ? poseFrom(take.still, take.beats[0], opts.carried?.line, opts.idea) : null;
     still = await drawClothed({ prompt: takeStillPrompt({ ...take, still: dressedInWater(take.still), ...(opts.tod ? { tod: opts.tod } : {}), ...(filmerShown(opts.stopIdea ?? opts.idea) ? { filmerSeen: true } : {}) }, aspect, !!pictured, pictured ? placeLightWords({ camera }) : "", pose) + castWordsLine + (castFig && pictured ? ` ${castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace)}`.trimEnd() : ""), ...(pictured ? { image_input: [imageRef(base, pictured.pic)] } : {}), aspect_ratio: aspect, output_format: "jpg" }, !!pictured, "[take] the scene:", { castIn: !!castFig, cast: castFig, record: (c) => castCheck.push(c), seen: { look: camera }, marks: true, ...(pose?.hidesFace ? { backView: true } : {}), ...(pose ? { pose } : {}), ...(castFig && pictured && AVATAR_BY_ID[castFig.id]?.continuity ? { signature: castSignature(AVATAR_BY_ID[castFig.id]?.continuity, !!pose?.hidesFace) } : {}) });
     await ckpt({ ckStill: still });
   }
@@ -1125,7 +1167,9 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const dressTries: DressTry[] = [];
   // (a JUMPSCARE's sting where the clip's own rush starts, not where the clock said — scare-dial.ts → rushOnset)
   const stung = typeof opts.look?.sting === "number" ? { ...opts.look, sting: await rushAt(path.join(dir, soundName), opts.look.sting) } : opts.look;
-  const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(stung || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
+  // (THE PHONE'S FOCUS SQUARE ON THEIR FACE when the take opens on them — the still's own look said where: FACE_AT_QUESTION)
+  const faceAt = camera === "phone" && firstFrame === still ? castCheck.find((c) => c.what === "[take] the scene:" && c.faceAt)?.faceAt : undefined;
+  const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(stung || {}), ...(opts.hand ? { hand: opts.hand } : {}), ...(faceAt ? { focusAt: { x: faceAt[0], y: faceAt[1] } } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
   const outPath = dressed || path.join(dir, soundName);
   const outName = path.basename(outPath);
   clock("dress");
@@ -1136,7 +1180,10 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   //     (2026-12-13: two room-only takes finished at -16 LUFS, peaks -0.3 dB)
   //     (…and a JUMPSCARE's room is measured before its hit, the hit kept loud — take.ts → jumpLevel)
   const stingAt = typeof stung?.sting === "number" ? stung.sting : null;
-  if (outName !== rawName) { try { if (voiced) await levelFilm(outPath); else await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); } catch { /* left as it was */ } }
+  //     (…a VOICED jumpscare too: its voice measured before the hit, the hit kept loud — never the whole clip, sting and all)
+  if (outName !== rawName) { try { if (voiced) await levelFilm(outPath, -16, stingAt != null ? { peak: jumpLevel(stingAt).peak, measureTo: jumpLevel(stingAt).measureTo } : {}); else await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); } catch { /* left as it was */ } }
+  // (…and the sting MEASURED in the finished file, mixed in again when it is not there — on the record: rollLog.sting)
+  if (stingAt != null && outName !== rawName) { const s = await stingHeard(outPath, stingAt); const l = rollLog[rollLog.length - 1]; if (s && l) l.sting = s; }
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }
   if (dressed && voiced) fs.rmSync(path.join(dir, voiced.name), { force: true });
   clock("level");

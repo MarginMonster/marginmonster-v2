@@ -46,7 +46,7 @@ test("the look after the draw never 'fixes' a deliberate back view; the likeness
   assert.match(s, /const back = !!\(look\.backView \|\| look\.pose\?\.hidesFace\);\n    const stock = back \? null : stockPortrait\(look\.cast\)/);
   assert.match(s, /castLitQuestion\(\{ backView, pose, \.\.\.\(signature \? \{ signature \} : \{\}\), \.\.\.\(marks \? \{ marks \} : \{\}\), \.\.\.\(colouring \? \{ colouring \} : \{\}\) \}\)/);
   assert.ok(castLitQuestion({ backView: true }).startsWith(CAST_LIT_QUESTION_BACK.slice(0, 60)) && castLitQuestion({ backView: true }) === CAST_LIT_QUESTION_BACK);
-  assert.match(s, /poseFrom\(take\.still, take\.beats\[0\], opts\.idea\)/);
+  assert.match(s, /poseFrom\(take\.still, take\.beats\[0\], opts\.carried\?\.line, opts\.idea\)/);
   assert.match(src("app/lib/house-take.server.ts"), /poseFrom\(scare\.scene, /);
   assert.match(src("app/lib/footage-film.ts"), /castHeld\(castWhich, cast\.light \|\| "", pose\)/);
 });

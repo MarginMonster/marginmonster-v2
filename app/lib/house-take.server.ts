@@ -50,7 +50,7 @@ import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { withStopPoint } from "./stop-point";
 import { jumpClock, type Fear } from "./scare-dial";
 import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, stockPortrait, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
-import { castSignature, poseFrom, type FigurePose } from "./figure-pose";
+import { castSignature, irSignature, poseFrom, type FigurePose } from "./figure-pose";
 
 /** What a house take's record carries its house under — and how the newest one is found. */
 export const HOUSE_NEEDLE = '"house":{"v":1';
@@ -282,7 +282,8 @@ export async function houseTakePictures(o: HouseTakeOptions & { house: KeptHouse
     // (IN INFRARED NOBODY GLOWS unless the idea asks for a ghost — house-cam.ts → HOUSE_IR_SOLID)
     const solid = houseLightOf({ ir, tod: o.tod }) === "ir" && !GHOSTLY.test(String(o.stopIdea ?? o.idea ?? "")) ? ` ${HOUSE_IR_SOLID}` : "";
     prompts.scene = (carried && known ? carriedScenePrompt(scare, { ir, tod: o.tod }) : houseScenePrompt(scare, { kept: !!known, ir, tod: o.tod })) + held + (sig ? ` ${sig}` : "") + solid;
-    scene = await drawDressed(prompts.scene, known ? [set, known] : [set], "the scene", !!castNow || !!figCast, castNow || figCast, !!pose?.hidesFace, pose, sig);
+    // (in infrared the still is LOOKED at only for what black-and-white can show — figure-pose.ts → irSignature)
+    scene = await drawDressed(prompts.scene, known ? [set, known] : [set], "the scene", !!castNow || !!figCast, castNow || figCast, !!pose?.hidesFace, pose, houseLightOf({ ir, tod: o.tod }) === "ir" ? irSignature(sig) : sig);
     await ckpt({ ckScene: scene });
   }
   if (!known && scare.thing.key) {

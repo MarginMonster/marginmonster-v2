@@ -1072,7 +1072,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.ok(srv.includes("const hand = async () => { while (next < items.length) await work(items[next++]); };") && srv.includes("await Promise.all(Array.from({ length: Math.max(1, Math.min(atOnce, items.length)) }, hand));"));
   const take = read("app", "lib", "take.server.ts");
   assert.ok(take.includes("const turn = opts.turn || (<T>(run: () => Promise<T>): Promise<T> => run());"), "one take runs its encodes at once, as it always has");
-  assert.ok(take.includes('const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-ss", Math.max(0, early - 0.005).toFixed(3),') && take.includes("const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(stung || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));"));
+  assert.ok(take.includes('const r = await turn(() => run("ffmpeg", ["-v", "error", "-y", "-ss", Math.max(0, early - 0.005).toFixed(3),') && take.includes("const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(stung || {}), ...(opts.hand ? { hand: opts.hand } : {}), ...(faceAt ? { focusAt: { x: faceAt[0], y: faceAt[1] } } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));"));
   // its parts and its two pictures arrive made: makeTake writes and draws nothing for a film
   assert.ok(srv.includes("resume: { ckTake: JSON.stringify(d.take), ckStill: text(r.ckStill), ckOpens: text(r.ckOpens), ckLast: text(r.ckLast), ckRoll: text(r.ckRoll), ckRaw: text(r.ckRaw), ckHost: text(r.ckHost), ckSpoke: text(r.ckSpoke), ckCuts: text(r.ckCuts), ckTrim: text(r.ckTrim), ckWide: text(r.ckWide) },"));
   // A ROLL AGAIN: one for any moment, three for the whole film — counted across a restart — and none when TAKE_REROLLS=0
@@ -1223,7 +1223,7 @@ test("THE JOIN AND THE PIECE: measured or the job fails; levelled where somebody
   // the takes' own rate control, capped (grain is incompressible)
   assert.ok(srv.includes('"-crf", "20", "-maxrate", hd ? "10M" : "7M", "-bufsize", hd ? "20M" : "14M"'));
   // THE LEVEL every film plays at — where somebody speaks; a house camera's film is the room alone
-  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting - 1) : ROOM_LEVEL); } catch { /* left as it was */ }'));
+  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name), -16, joinedSting != null ? { peak: jumpLevel(joinedSting - 1).peak, measureTo: jumpLevel(joinedSting - 1).measureTo } : {}); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting - 1) : ROOM_LEVEL); } catch { /* left as it was */ }'));
   // THE PIECE: still a take — the Archive's footage family, its cover and its labels (archive-cover.ts, web.archive.tsx)
   assert.ok(srv.includes('type: "VIDEO_AD",') && srv.includes("title: `Found Footage — ${String(film.title || \"a film\").slice(0, 60)}`,"));
   assert.ok(srv.includes('bodyJson: JSON.stringify({ style: "TAKE", videoUrl: `/renders/${outName}`, prompt: opts.idea || film.title || "", script: lines.map((l) => l.text).join(" … ") }),'));
@@ -1376,7 +1376,7 @@ test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it 
   assert.ok(ts.includes('if (!tone || env === "off") return undefined;'));
   assert.ok(ts.includes("`phone-hand-${tone}.png`"));
   assert.ok(ts.includes(`held: variant === "unheld" ? undefined : heldHand(look),`));
-  assert.ok(ts.includes("...(stung || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) })"));
+  assert.ok(ts.includes("...(stung || {}), ...(opts.hand ? { hand: opts.hand } : {}), ...(faceAt ? { focusAt: { x: faceAt[0], y: faceAt[1] } } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) })"));
   assert.ok(ts.includes('camera, ...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}), ...castRecord((take as { uncast?: true }).uncast ? null : opts.cast), dressed: !!dressed,'), "the piece records it");
 
   // THE PAGE: the phone has a settings card; its switch starts off; on, four swatches (≥ 44 px), one tap each; every

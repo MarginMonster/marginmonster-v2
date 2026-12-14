@@ -228,6 +228,9 @@ export type DressOptions = {
   /** THE PLAIN DRESS (2026-12-13): the simple, long-proven version of a look — what take.server.ts → dressTake falls back to
    *  when the full one does not render (only the VHS tape has one: vhsPlainDress) */
   plain?: boolean;
+  /** THE PHONE'S FOCUS SQUARE where the figure's face is (fractions of the picture, top-left) — unset: the middle, a
+   *  little high, as before (2026-12-13, "The Hallway Light (6)": it sat on empty wall above her head) */
+  focusAt?: { x: number; y: number };
 };
 
 /** Where the screen is in the hand's picture, in pixels of its 1080 x 1920. */
@@ -684,7 +687,10 @@ export function dressFilter(o: DressOptions): Dress {
     return `drawtext=fontfile='${wd.f}':text='${wd.str}':fontsize=${r(wd.size * s)}:fontcolor=${wd.color || "white"}:x=${x}:y=${y}${crisp}`;
   };
   // THE FOCUS: the yellow square a phone shows where it set its focus and light, for the first second and a half
-  const fb = even(150 * s), fcx = w / 2, fcy = topH + vh * 0.42, ft = Math.max(2, px(3));
+  const fb = even(150 * s), ft = Math.max(2, px(3));
+  const fAt = !sideways && o.focusAt && [o.focusAt.x, o.focusAt.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1) ? o.focusAt : null;
+  const fcx = fAt ? Math.min(w - fb / 2 - px(4), Math.max(fb / 2 + px(4), w * fAt.x)) : w / 2;
+  const fcy = fAt ? Math.min(topH + vh - fb / 2 - px(4), Math.max(topH + fb / 2 + px(4), topH + vh * fAt.y)) : topH + vh * 0.42;
   const focus = sideways
     ? `drawbox=x=${r(fcy - fb / 2)}:y=${r(w - fcx - fb / 2)}:w=${fb}:h=${fb}:color=0xFFD60A@0.85:t=${ft}:enable='lt(t,1.5)'`
     : `drawbox=x=${r(fcx - fb / 2)}:y=${r(fcy - fb / 2)}:w=${fb}:h=${fb}:color=0xFFD60A@0.85:t=${ft}:enable='lt(t,1.5)'`;

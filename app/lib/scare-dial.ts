@@ -109,6 +109,24 @@ export const stingSource = (at: number): string => {
   const ms = Math.max(0, Math.round(at * 1000));
   return `aevalsrc='0.55*exp(-5*t)*(sin(2*PI*52*t)+0.6*sin(2*PI*78*t))+0.35*(random(0)*2-1)*exp(-12*t)+0.22*sin(2*PI*(1300+1700*t)*t)*exp(-2.5*t)':s=48000:d=1.8,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}|${ms}`;
 };
+/* ---- THE STING, MEASURED WHERE IT LANDS (2026-12-13, phone "The Hallway Light (6)": per-second peaks -17.7 / -14.2 / -12.4 dB
+ *  over the rush, and NO sting in the file at all — its 52 Hz hit absent, the low band at -66 dB where a mixed sting reads
+ *  ~-18). The finished take is read at its sting: the low band and the peak; under STING_HEARD_LOW_DB it was lost on the
+ *  way, and is mixed in again. ---- */
+export const STING_HEARD_LOW_DB = -35;
+/** the window read: the sting's first half second, its low band (the hit) — and its first second's peak */
+export const STING_LOW_FILTER = "lowpass=f=90,astats=metadata=0";
+/** ffmpeg astats' Overall block → its peak and RMS (dB); null when it printed none */
+export function astatsOf(stderr: string): { peak: number; rms: number } | null {
+  const all = String(stderr || "");
+  const i = all.lastIndexOf("Overall");
+  if (i < 0) return null;
+  const s = all.slice(i);
+  const num = (re: RegExp) => { const m = re.exec(s); if (!m) return NaN; const v = m[1] === "-inf" ? -120 : Number(m[1]); return Number.isFinite(v) ? Math.round(v * 10) / 10 : NaN; };
+  const peak = num(/Peak level dB:\s*(-inf|-?[\d.]+)/), rms = num(/RMS level dB:\s*(-inf|-?[\d.]+)/);
+  return Number.isFinite(peak) && Number.isFinite(rms) ? { peak, rms } : null;
+}
+
 /** the take's sound with the sting mixed in: `[in]` → `[out]` (both labels the caller's) */
 export const stingMix = (inLabel: string, at: number, outLabel: string): string =>
   `${stingSource(at)}[sting];[${inLabel}]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[stbed];[stbed][sting]amix=inputs=2:duration=first:normalize=0,alimiter=limit=${STING_LIMIT}:level=false[${outLabel}]`;

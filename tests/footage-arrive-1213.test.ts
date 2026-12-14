@@ -146,7 +146,7 @@ test("the light question knows a stock figure's own colouring; the kept redraw i
   assert.ok(q.includes(ownColouring("a woman with a chalk-white face and solid black eyes.")) && q.indexOf("Judge the LIGHT") < q.indexOf("TWO:"));
   const s = src("app/lib/take.server.ts");
   assert.match(s, /if \(\(look\.pose \|\| look\.signature \|\| look\.marks\) && check\.kept === "again"\) \{/);
-  assert.match(s, /if \(lit3\) check\.pastedKept = lit3\.pasted;/);
+  assert.match(s, /if \(lit3\) \{ check\.pastedKept = lit3\.pasted; keptLit = lit3; \}/);
   assert.match(s, /const colouring = stockPortrait\(look\.cast\) && look\.cast \? look\.cast\.look : "";/);
 });
 

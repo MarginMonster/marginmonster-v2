@@ -15,7 +15,7 @@
  *
  * Pure: no imports — the page, the job and the tests all read it. */
 
-import { OUTLINE_READS, poseLine, poseQuestion, signatureFeatures, type FigurePose } from "./figure-pose.ts";
+import { FACE_FEATURE, NOT_STANDING_WHY, OUTLINE_READS, poseLine, poseQuestion, signatureFeatures, type FigurePose } from "./figure-pose.ts";
 /** A cast figure, as the job carries it. `pic`: their portrait, on our own site (/avatars/… or /renders/…). */
 export type FootageCast = { id: string; name: string; look: string; pic: string; moves?: string; child?: true; /** picked AT RANDOM (nobody was picked — "Surprise me"): the thing only when the idea has a figure — surprisePick */ surprise?: true };
 
@@ -175,7 +175,7 @@ export const CAST_LIT_QUESTION_BACK = CAST_LIT_QUESTION.replace("their face and 
 export const signatureQuestion = (signature: string, backView = false): string => {
   const fs = signatureFeatures(signature);
   const list = fs.length ? fs.map((f, i) => `(${i + 1}) ${f}`).join("; ") : signature.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never.*$/, "");
-  return `FOUR: judge EACH of these features of who they are ON ITS OWN${backView ? " (seen from behind: judge the body and outline only — a hidden face is not a fault)" : ""} — ${list}. A feature only hinted at (a head tipped a few degrees, a smile a little wide, hair dark but not wet) or made ordinary (straightened, normal length, gone) is MISSING. "signed" is true only when every one is plainly there; "missing" lists the numbers of those that are not.`;
+  return `FOUR: judge EACH of these features of who they are ON ITS OWN${backView ? " (seen from behind: judge the body and outline only — a hidden face is not a fault)" : ""} — ${list}. A feature only hinted at (a head tipped a few degrees, a smile a little wide, hair dark but not wet) or made ordinary (straightened, normal length, gone) is MISSING. "signed" is true only when every one is plainly there; "missing" lists the numbers of those that are not. "faceSmall" is true when the face is so small in the picture (under about 40 pixels tall) that its eyes, mouth or smile cannot be made out at all.`;
 };
 /*  …and WRITING DRAWN INTO THE PICTURE (2026-12-13, the camcorder birthday "Behind the Cake": under the camera's own
  *  "DEC 13 2026 7:40 PM" a drawn "DEC 24 1978" and a ghost "REC" sat in the picture itself the whole clip — the still's
@@ -191,13 +191,17 @@ export function castLitQuestion(o: { backView?: boolean; pose?: FigurePose | nul
   const base0 = o.backView ? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION;
   const base = o.colouring ? base0.replace(" TWO: ", `${ownColouring(o.colouring)} TWO: `) : base0;
   if (!o.pose && !o.signature && !o.marks) return base;
-  const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : "", o.marks ? MARKS_QUESTION : ""].filter(Boolean).join(" ");
-  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false, "missing": [numbers],` : ""}${o.marks ? ` "marked": true or false,` : ""}`;
+  const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : "", o.marks ? MARKS_QUESTION : "", o.backView ? "" : FACE_AT_QUESTION].filter(Boolean).join(" ");
+  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false, "missing": [numbers], "faceSmall": true or false,` : ""}${o.marks ? ` "marked": true or false,` : ""}${o.backView ? "" : ` "faceAt": [x, y] or null,`}`;
   return base.replace("Answer with JSON only: {\"pasted\": true or false, \"visible\": true or false,", `${asks} Answer with JSON only: {"pasted": true or false, "visible": true or false,${fields}`);
 }
 /** the feature numbers a look named missing (1-based, whole, at most 8) */
 const missingOf = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 8))] : []);
-export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[] } | null {
+/** WHERE THEIR FACE IS (2026-12-13, phone "The Hallway Light (6)": the phone's yellow focus square sat on empty wall above
+ *  her head for its first 1.5 s) — read off the still, the square put there: camera-dress.ts → focusAt */
+export const FACE_AT_QUESTION = `"faceAt" is where the figure's face is in the FIRST picture, as fractions of its width and height from the top-left corner (the middle is [0.5, 0.5]), or null when no face is seen.`;
+const faceAtOf = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1) ? [Math.round((v[0] as number) * 1000) / 1000, Math.round((v[1] as number) * 1000) / 1000] : null);
+export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; faceSmall?: boolean; faceAt?: [number, number] } | null {
   const s = String(raw ?? "");
   try {
     const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; visible?: unknown; posed?: unknown; why?: unknown };
@@ -205,9 +209,26 @@ export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; 
     // (no answer to the second question: taken as seen — a picture is never redrawn on a question not answered)
     // (a feature named missing is unsigned, whatever "signed" says)
     const missing = missingOf((o as { missing?: unknown }).missing);
-    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false") && !missing.length, marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), missing };
+    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false") && !missing.length, marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), missing, ...((o as { faceSmall?: unknown }).faceSmall === true || (o as { faceSmall?: unknown }).faceSmall === "true" ? { faceSmall: true } : {}), ...(faceAtOf((o as { faceAt?: unknown }).faceAt) ? { faceAt: faceAtOf((o as { faceAt?: unknown }).faceAt) as [number, number] } : {}) };
   } catch { return null; }
 }
+/** WHAT A LOOK'S ANSWER MEANS, settled against its own words (2026-12-13, phone "The Hallway Light (6)"):
+ *  - a figure meant to STAND whose `why` says they sit, kneel, crouch or are on the floor is NOT posed, whatever `posed` says;
+ *  - a face too small to see (faceSmall) never counts its FACE features missing — the redraws they burned (still step
+ *    100 s) could never show them. Features of the body, the head's tilt and the clothes are still judged. */
+export function settleLit<T extends { posed: boolean; signed: boolean; why: string; missing: number[]; faceSmall?: boolean }>(lit: T | null, o: { pose?: FigurePose | null; signature?: string } = {}): T | null {
+  if (!lit) return lit;
+  const out = { ...lit };
+  if (o.pose?.kinds.includes("standing") && out.posed && NOT_STANDING_WHY.test(out.why)) out.posed = false;
+  if (out.faceSmall && o.signature && !out.signed) {
+    const feats = signatureFeatures(o.signature);
+    const named = out.missing.length ? out.missing : feats.map((_, i) => i + 1);
+    const left = named.filter((n) => !FACE_FEATURE.test(feats[n - 1] || ""));
+    if (feats.length && left.length < named.length) { out.missing = left; out.signed = !left.length; }
+  }
+  return out;
+}
+
 /** THE LOOK AT A STILL NOBODY CAST IS IN (2026-12-13, "Behind the Cake"): a drawn camera display (FIVE), and — the first
  *  frame of a figure that comes in — whether the place they come from is there, visible and empty. One redraw. */
 /*  …and WHERE IN THE FRAME it is (2026-12-13, "Behind the Cake (2)": the doorway was in the centre, she came up at the right
@@ -280,6 +301,8 @@ export type CastCheck = { what: string; distance?: number | null; again?: number
   /** THE FINISHED CLIP, looked at (castRollLook): is the one in it the cast figure — and which of their signature features
    *  were missing. RECORDED ONLY: a roll is paid for, so nothing is rolled again on it. */
   same?: boolean; missing?: string[]; at?: number;
+  /** where the KEPT still's face is (fractions, top-left) — the phone's focus square goes there (FACE_AT_QUESTION) */
+  faceAt?: [number, number];
   /** the first picture, when a redraw was kept in its place (/renders/…) — to be looked at after */
   first?: string;
   /** the still shows the stock figure's signature (the fourth question — asked when they have one) */

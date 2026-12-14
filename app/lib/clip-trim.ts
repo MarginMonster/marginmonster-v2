@@ -43,6 +43,20 @@ export function parseSilences(stderr: string): SilenceRun[] {
   return runs;
 }
 
+/* ---- IS ANYTHING SAID IN A TAKE AT ALL (2026-12-13, phone "The Hallway Light (2)": the transcription poll ran to its
+ *  90 s cap on a 10 s SILENT take — listen:90.1). A cheap local look first: the voice band only (300–3400 Hz), and how
+ *  long of it is above the quiet. Under HEARD_MIN_SOUND_S of it → nothing is said, no transcription at all. ---- */
+export const SPEECH_BAND_FILTER = "highpass=f=300,lowpass=f=3400,silencedetect=noise=-38dB:d=0.25";
+export const HEARD_MIN_SOUND_S = 0.3;
+/** The seconds of a take's voice band that are NOT quiet (silencedetect runs of SPEECH_BAND_FILTER over `total`). */
+export function soundedSeconds(stderr: string, total: number): number {
+  if (!(total > 0)) return 0;
+  const quiet = parseSilences(stderr).reduce((s, r) => s + Math.max(0, Math.min(total, r.end ?? total) - Math.max(0, r.start)), 0);
+  return Math.max(0, Math.round((total - quiet) * 100) / 100);
+}
+/** How long the transcription is waited for: a short take (≤ 12 s) never costs more than 30 s of listening. */
+export const heardPollMs = (seconds: number): number => (seconds > 0 && seconds <= 12 ? 30_000 : 90_000);
+
 /** The ffmpeg filter the runs come from. 0.35 s is the shortest quiet worth acting on: at 0.6 s a
  *  half-second lead-in went unseen, so a film opened on dead air. */
 export const SILENCE_FILTER = "silencedetect=noise=-33dB:d=0.35";

@@ -55,7 +55,7 @@ test("in infrared nobody glows — unless the idea asks for a ghost; by day and 
 test("every house moment is on the record: its looks (scene + finished clip), steps, roll tries, figure and picture words", () => {
   const ht = read("app", "lib", "house-take.server.ts");
   assert.ok(ht.includes("const figCast = !castNow && o.castFig && known && known === o.castFig.pic ? o.castFig : null;"));
-  assert.ok(ht.includes('scene = await drawDressed(prompts.scene, known ? [set, known] : [set], "the scene", !!castNow || !!figCast, castNow || figCast, !!pose?.hidesFace, pose, sig);'));
+  assert.ok(ht.includes('scene = await drawDressed(prompts.scene, known ? [set, known] : [set], "the scene", !!castNow || !!figCast, castNow || figCast, !!pose?.hidesFace, pose, houseLightOf({ ir, tod: o.tod }) === "ir" ? irSignature(sig) : sig);'));
   assert.ok(ht.includes("const c = await castRollLook(path.join(dir, rawName), stockPortrait(fig) as string,") && ht.includes("lit: true, ...(houseLightOf({ ir, tod: o.tod }) === \"ir\" ? { ir: true } : {}) });"));
   assert.ok(ht.includes("onTry: (t) => { rollLog.push(t); }") && ht.includes('clock("pictures");') && ht.includes('clock("roll");') && ht.includes('clock("dress");'));
   assert.ok(ht.includes("steps, ...(rollLog.length ? { rollLog } : {}), figure, prompts: pictures.prompts,"));
@@ -76,7 +76,7 @@ test("the room alone is levelled on a house take and a house film — the limite
   assert.ok(lv.includes("if (!gain && !peakOver(m.tp, o.peak)) return { from: m.i, gain: 0 };"));
   assert.ok(read("app", "lib", "house-take.server.ts").includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL);"));
   const srv = read("app", "lib", "footage-film.server.ts");
-  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting - 1) : ROOM_LEVEL); }'));
+  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name), -16, joinedSting != null ? { peak: jumpLevel(joinedSting - 1).peak, measureTo: jumpLevel(joinedSting - 1).measureTo } : {}); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting - 1) : ROOM_LEVEL); }'));
 });
 
 test("a house film's rolls go side by side; only a moment that goes on from the one just before waits for it", () => {

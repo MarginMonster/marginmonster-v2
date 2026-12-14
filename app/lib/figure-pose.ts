@@ -99,7 +99,12 @@ export function poseFirst(p: FigurePose | null | undefined): string {
   return `${body}HOW THEY ARE, before anything else: "${p.words}"${rest ? ` — ${rest}` : ""}. Any reference picture of them gives WHO they are only; their pose is the words', whatever that picture shows.`;
 }
 /** The after-draw look's pose question (footage-cast.ts → castLitQuestion). */
-export const poseQuestion = (p: FigurePose): string => `THREE: is the figure posed as these words say — "${p.words}" (${POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => POSE_ASKED[x.kind] || x.kind).join(", ")})? Judge the body — standing, sitting, lying or crouched — and which way they face; a different one is false.${p.kinds.includes("standing") ? " Are they standing on their own feet, or sitting on something? If ANY chair, stool, bench or seat is under them, or their knees are bent over a seat, they are SITTING — false." : ""}`;
+export const poseQuestion = (p: FigurePose): string => `THREE: is the figure posed as these words say — "${p.words}" (${POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => POSE_ASKED[x.kind] || x.kind).join(", ")})? Judge the body — standing, sitting, lying or crouched — and which way they face; a different one is false.${p.kinds.includes("standing") ? " Are they STANDING upright on their feet, full height, legs straight? Sitting, kneeling, crouching or down on the floor is NO — false. If ANY chair, stool, bench or seat is under them, or their knees are bent over a seat, they are SITTING — false." : ""}`;
+/** A look's own words that say the body is NOT standing (2026-12-13, phone "The Hallway Light (6)": why said "sits facing
+ *  the camera at the far end" and posed came back true — she sat on the floor for 6 s). "not sitting" is not one. */
+export const NOT_STANDING_WHY = /(?<!\b(?:not|never|no|nor|isn't|without)\s)\b(?:sits?|sitting|seated|kneel\w*|knelt|crouch\w*|squat\w*|lies|lying|on the floor|on the ground)\b/i;
+/** the features of a signature that are of the FACE — not to be judged on a face too small to see (2026-12-13) */
+export const FACE_FEATURE = /\b(?:eyes?|eyed|smile|smiling|grin\w*|mouth|lips|teeth|jaw|gaze|stare|staring|brows?|nose|cheeks?|face)\b/i;
 const POSE_ASKED: Record<string, string> = { back: "seen from behind, the face not visible", standing: "standing upright", facing: "facing the camera", seated: "sitting", lying: "lying down", crouched: "crouched low", far: "far from the camera", half: "half hidden" };
 
 /** …and what MUST READ of somebody whose face is hidden on purpose: their outline, never a turned-round face. */
@@ -149,6 +154,25 @@ export function signatureFeatures(signature: string): string[] {
     .filter((f) => f.length > 3 && !/^(?:the|her|his|its|their)$/i.test(f));
   return out.slice(0, 8);
 }
+/** WHAT A BLACK-AND-WHITE INFRARED PICTURE CAN SHOW OF A SIGNATURE (2026-12-13, house "The Back Door (2)": the still step
+ *  grew to 84–93 s — Grey's "ashen grey human skin, clouded milky eyes" were judged missing in IR and drawn again). A
+ *  clause that is only the COLOUR of the skin or the eyes is left out of the check; shapes, the mouth, the clothes stay.
+ *  The prompt still says the whole signature — this is only what the still is LOOKED at for. */
+const SKIN_EYES = /\b(?:skin|complexion|eyes?)\b/i;
+const TONE = /\b(?:gr[ae]y|ashen|pale|pallid|waxy|sheen|milky|clouded|green\w*|blue\w*|red\w*|yellow\w*|pink\w*|purple\w*|bruised|blotch\w*|white|tone|colou?r\w*|tint\w*|flush\w*|sallow|jaundiced|glassy)\b/i;
+export function irSignature(signature: string): string {
+  const feats = signatureFeatures(signature);
+  if (!feats.length) return signature;
+  const kept = feats
+    .map((f) => f.split(/,\s*(?:and\s+)?/).filter((c) => !(SKIN_EYES.test(c) && TONE.test(c))).join(", "))
+    .filter((f) => f.trim().length > 3);
+  if (!kept.length) return "";
+  if (kept.length === feats.length && kept.every((f, i) => f === feats[i])) return signature;
+  const head = /^ALWAYS, EVERY FRAME[^:]*:\s*/.exec(signature)?.[0] ?? "";
+  const tail = /\s*—\s*never.*$/.exec(signature)?.[0] ?? ".";
+  return `${head}${kept.join("; ")}${tail}`;
+}
+
 /** WHAT A FEATURE IS IN THE BODY — said to a redraw that lost it (a few degrees of tilt read as "tilted"): known ones in
  *  physical terms; anything else, its own words. */
 const PHYSICAL: Array<[RegExp, string]> = [

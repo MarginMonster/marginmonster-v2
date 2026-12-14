@@ -1,0 +1,25 @@
+[Parsed_astats_1] Overall
+[Parsed_astats_1] DC offset: 0.000015
+[Parsed_astats_1] Min level: -0.002309
+[Parsed_astats_1] Max level: 0.002598
+[Parsed_astats_1] Min difference: 0.000000
+[Parsed_astats_1] Max difference: 0.000029
+[Parsed_astats_1] Mean difference: 0.000004
+[Parsed_astats_1] RMS difference: 0.000006
+[Parsed_astats_1] Peak level dB: -51.708398
+[Parsed_astats_1] RMS level dB: -66.162163
+[Parsed_astats_1] RMS peak dB: -61.501262
+[Parsed_astats_1] RMS through dB: -73.320009
+[Parsed_astats_1] Flat factor: 0.000000
+[Parsed_astats_1] Peak count: 2.000000
+[Parsed_astats_1] Abs Peak count: 1.000000
+[Parsed_astats_1] Noise floor dB: -68.492670
+[Parsed_astats_1] Noise floor count: 664.000000
+[Parsed_astats_1] Entropy: 0.230573
+[Parsed_astats_1] Bit depth: 23/32/32/32
+[Parsed_astats_1] Number of samples: 24000
+[Parsed_astats_1] Number of NaNs: 0.000000
+[Parsed_astats_1] Number of Infs: 0.000000
+[Parsed_astats_1] Number of denormals: 0.000000
+[out#0/null] video:0KiB audio:94KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:00.50 bitrate=N/A speed= 7.7x elapsed=0:00:00.06    
