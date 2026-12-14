@@ -1134,7 +1134,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const r = await narratedSceneSeeds({ template: tmpl.key, treatment: tr0, cast: storyCast, aspect: filmAspect, castRef: seriesCastRef || null, idea: topic });
         if (!r.sceneImgs.some(Boolean)) return json({ error: tr(lang, "Couldn't preview the scenes — try again in a moment.") });
         // (sceneFaults / sceneChecks: a picture kept with someone still missing is flagged on its card)
-        return json({ ok: true, sceneImgs: r.sceneImgs, sceneFaults: r.sceneFaults, sceneChecks: r.sceneChecks, treatment: tr0, propForScene: {}, castRef: r.castRef, castCards: r.castCards });
+        // (THE WARDROBE, FOR THE OPERATOR — narrated-story.server.ts → wardrobeTrace: what the writer dressed each picked person
+        //  in, and what each scene's picture was dressed as; readable right after "Write it and draw it", before any Generate)
+        const wardrobe = isAdminEmail(account.email) ? (await import("../lib/narrated-story.server")).wardrobeTrace({ treatment: tr0, cast: storyCast, template: tmpl.key, idea: topic }) : undefined;
+        return json({ ok: true, sceneImgs: r.sceneImgs, sceneFaults: r.sceneFaults, sceneChecks: r.sceneChecks, treatment: tr0, propForScene: {}, castRef: r.castRef, castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}) });
       }
       if (tmpl.lipSyncSinger) {
         // Music Video engine: artist hero (merchant-picked avatar or auto-cast) + extra cast + props.

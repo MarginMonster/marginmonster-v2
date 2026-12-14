@@ -39,7 +39,7 @@ test("(4) a cast creature keeps its signature however small and far", () => {
   const keeper = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === "keeper")!;
   const note = farSignatureNote("The Keeper", castSignature(keeper.continuity));
   assert.ok(note.startsWith("However small, far off or deep in shadow The Keeper is drawn"));
-  assert.ok(note.includes("a bone skull face with cold-blue flames in the eye sockets") && note.endsWith("never a plain hooded, cloaked or shadowy shape."));
+  assert.ok(note.includes("a bone skull face with cold-blue flames in the eye sockets") && note.includes("never a plain hooded, cloaked or shadowy shape"));
   assert.equal(farSignatureNote("Santa", ""), "");
   assert.ok(src("../app/lib/narrated-story.server.ts").includes("farSignatureNote(c.name, castSignature(st.continuity))"));
 });

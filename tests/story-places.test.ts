@@ -97,7 +97,7 @@ test("the words say where: a scene the writer set at a place, whose words do not
   assert.ok(engine.includes("where: { type: \"string\" }, place: { type: \"string\" }, shot: { type: \"string\" },"));
   const read1 = engine.indexOf("const saidPlaces = list.map((s) => (typeof (s as { place?: unknown }).place === \"string\"");
   const tidy = engine.indexOf("list = list.map((s, i) => ({\n    visual: s.visual,");
-  const fold = engine.indexOf("if (places.length) list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, placeMarks[i], places) }));");
+  const fold = engine.indexOf("if (places.length) { const marks = fillPlaceMarks(placeMarks); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }");
   assert.ok(read1 > 0 && tidy > read1 && fold > tidy, "read, tidied, then folded");
 });
 
@@ -426,5 +426,5 @@ test("a story whose writer listed no place is asked again, about nothing else", 
   assert.ok(engine.includes("if (asked.places.length) { places = asked.places; placeMarks = asked.marks; }"));
   assert.ok(engine.includes("the places could not be asked for, the story is drawn from its words"), "never fatal");
   // …and a scene it marks says so in its own words, exactly as when the writer had marked it
-  assert.ok(engine.indexOf("places = asked.places; placeMarks = asked.marks;") < engine.indexOf("visual: placeNamed(s.visual, placeMarks[i], places)"));
+  assert.ok(engine.indexOf("places = asked.places; placeMarks = asked.marks;") < engine.indexOf("visual: placeNamed(s.visual, marks[i], places)"));
 });

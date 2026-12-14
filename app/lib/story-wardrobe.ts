@@ -206,6 +206,17 @@ export function wornLine(name: string, w: Worn | null | undefined, ref: number):
   return `${n} wears exactly this: ${tidy(w.worn).slice(0, 140)} — ${same}. Reference image ${ref} gives ${n}'s ${head}: its ${w.from === "night" ? "" : "other "}clothes are replaced by these, whatever is said below about clothing.`;
 }
 
+/** What a picture model must keep about the characters it is shown (moved here from narrated-story.server.ts, to be read
+ *  beside the wardrobe). `dressed`: the people this picture's words dress (wornLine, from the story): the lock's "the same
+ *  … clothing" was said AFTER "its other clothes are replaced by these" and won — the coordinator's third live run, 2026-12-14,
+ *  reproduced locally: a navy porter tunic said, the portrait's plaid flannel drawn in every scene. */
+export const STORY_CAST_LOCK = "CRITICAL: every character taken from a reference image is the EXACT same one here — the same face, body, colours, fur or skin, markings, hair and clothing, and nothing added to what it wears. A creature stays a creature and a cartoon character stays a cartoon character: never made human, never redrawn in another style. A real person stays the exact same individual at the same age. Each keeps its own colours whatever this scene's lighting. Draw ONLY the characters named for this picture — nobody else from the reference images.";
+export function castLock(dressed: ReadonlyArray<string> = []): string {
+  const who = dressed.map((n) => tidy(n)).filter(Boolean);
+  if (!who.length) return STORY_CAST_LOCK;
+  const list = who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}` : who[0];
+  return STORY_CAST_LOCK.replace("hair and clothing, and nothing added to what it wears.", `hair and clothing, and nothing added to what it wears — EXCEPT the clothes of ${list}: ${who.length > 1 ? "they wear" : `${list} wears`} the outfit said above for this story INSTEAD of the clothes in ${who.length > 1 ? "their" : "the"} reference picture, which gives only the face, hair, beard and any cap.`);
+}
 /** THE FACE IS THE PORTRAIT'S — said of every PERSON drawn from a picture: the age, the hair and the beard are what
  *  drifted (an older, heavier-bearded man in one scene; a clean-shaven one in the last). */
 export function faceHeld(name: string, ref: number): string {

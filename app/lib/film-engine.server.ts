@@ -55,7 +55,7 @@ import { TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WA
 import { unflat } from "./lean-scenes";
 import { speakerKey, takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
-import { WHAT_FRIGHTENS, inheritPlaces, keepGuess, placeNamed, placesAsk, takePlaces } from "./story-picture";
+import { WHAT_FRIGHTENS, fillPlaceMarks, inheritPlaces, keepGuess, placeNamed, placesAsk, takePlaces } from "./story-picture";
 // PROPS & MOVES (2026-11-26, SPEC-S16): what a told story's characters always have, their moves — and nobody else's character
 import { ORIGINAL_CAST, castMoves, dealMarkThings, franchiseIn, markForFormat, markLead, markOf, markWriter, normalizeCastEntry, peelMark, scrubFranchise, setMarkIn, withMark } from "./character-mark";
 import { castEntry, sameCharacter } from "./story-picture";
@@ -2308,7 +2308,8 @@ export async function previewFilmTreatment(opts: {
     }
   }
   // …and a scene set at one of them says so in its own words ("At the ferry: …") when they did not already
-  if (places.length) list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, placeMarks[i], places) }));
+  // (…and a scene given no place is where the scenes beside it are — story-picture.ts → fillPlaceMarks)
+  if (places.length) { const marks = fillPlaceMarks(placeMarks); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }
   // PROPS & MOVES, AS THE STORY LEAVES ITS WRITER (SPEC-S16, character-mark.ts) — a told story only:
   //  · a face the MAKER chose has exactly what its card gave it, and nothing the writer added: its reference is its own
   //    photo, which shows nothing new, and a thing said only in words is drawn differently in every picture (the places
