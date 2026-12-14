@@ -300,7 +300,7 @@ test("QUOTE == CHARGE for a story on a reference engine, and a story that did no
     const charge = filmQuote({ way: "narrated", scenes, engine: priceEngineOfJob({ narrated: true, filmStoryEngine: e.id }) });
     assert.deepEqual(page, charge);
     assert.equal(page.engine, e.id);
-    assert.equal(page.tokens, tokensAt(storyEngineRate(e), page.seconds));
+    assert.equal(page.tokens, Math.max(tokensAt(storyEngineRate(e), page.seconds), tokensAt(1, toldFloor(e.id, page.seconds))), "its rate, and never under a told story's floor");
   }
   assert.equal(anyEngineOf(id), id);
   assert.equal(anyEngineOf("story:wan30@720p"), "");
@@ -478,7 +478,7 @@ test("THE OPERATOR'S SWITCH is on the Horror hall's slim page two as well — an
 
 /* ---- AFTER "The Bed That Waits" (2026-12-14): the look at a clip that was asked to act, and a story shorter than its quote ---- */
 import { actedDriftNote } from "../app/lib/ref-engines.ts";
-import { ranSecondsOf } from "../app/lib/film-engine-costs.ts";
+import { STORY_FIXED, anyEngineCost, ranSecondsOf, toldEngine, toldFloor, toldFloorOf } from "../app/lib/film-engine-costs.ts";
 import { driftPrompt, parseDrift } from "../app/lib/story-motion.ts";
 
 test("THE LOOK judges a clip that was asked to act against its picture AND its action line — so 'drifted' on the record is true", () => {
@@ -509,8 +509,9 @@ test("A STORY THAT CAME OUT SHORTER THAN ITS QUOTE is worth the seconds it runs 
   const id = "story:seedance25@720p";
   // quoted at 29 s (three scenes at the usual pace), ran 24.4: 24 seconds at the engine's own rate, the rest goes back
   const charged = tokensAt(21, 29);
-  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), charged - tokensAt(21, 24));
-  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), 105);
+  // (…and never worth less than a told story's floor: 24 s at 21 is 505, its floor 510 — so 100 go back, not 105)
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), charged - Math.max(tokensAt(21, 24), tokensAt(1, toldFloor(id, 24))));
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), 100);
   // today's engine the same way; a story that ran as long as, or longer than, its quote: nothing changes hands
   assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 29), seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 24.4 }, tokensAt), tokensAt(3.5, 29) - tokensAt(3.5, 24));
   for (const delivered of [29, 29.4, 33, 0, undefined, NaN]) assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered }, tokensAt), 0, String(delivered));
@@ -576,11 +577,11 @@ test("A STORY THAT ONLY PARTLY MOVED is charged the engine's rate for the second
   const charged = tokensAt(21, 29);
   assert.equal(charged, 610);
   // quoted 29 s, runs 24.9 (25), two of three scenes moved for 17 s: 17 × 21 + 8 × 1.5 = 369 → 370; 240 go back
-  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved: 17 }, tokensAt), 240);
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved: 17 }, tokensAt), 235); // (369 by rate; its floor — 17 s of the engine's cost, 8 of the stills', one place sheet, ÷ 0.70 — is 375)
   // as long as quoted, and a part of it still: the part alone goes back
-  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 29, moved: 20 }, tokensAt), 610 - tokensAt(1, 21 * 20 + 1.5 * 9));
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 29, moved: 20 }, tokensAt), 610 - Math.max(tokensAt(1, 21 * 20 + 1.5 * 9), tokensAt(1, toldFloorOf(anyEngineCost(id) * 20 + anyEngineCost("stills") * 9))));
   // all of it moved, or nothing is said of it: as before
-  for (const moved of [25, 24.9, 40, 0, undefined, NaN]) assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved }, tokensAt), charged - tokensAt(21, 25), String(moved));
+  for (const moved of [25, 24.9, 40, 0, undefined, NaN]) assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved }, tokensAt), charged - Math.max(tokensAt(21, 25), tokensAt(1, toldFloor(id, 25))), String(moved));
   // today's engine is left as it is (a members' price: the owner's to change)
   assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 29), seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 29, moved: 10 }, tokensAt), 0);
   // quoted on today's engine, made on a dearer story engine, partly still: the quote's rate for what moved — never more than charged
@@ -692,4 +693,43 @@ test("A CREATURE KEEPS WHAT MAKES IT THAT CREATURE — the look is told last, ov
   // …and the writer of the lines is told the same: a creature moves, it does not change
   const p = sceneActionsPrompt([{ visual: "CLOSE: a figure leans in beside the bed.", seconds: 8 }], []);
   assert.ok(p.includes("- A CREATURE KEEPS ITS LOOK:") && p.includes("never write it growing, changing shape, or its fire, glow or light flaring, spreading or changing colour"));
+});
+
+/* A TOLD STORY'S FLOOR (2026-12-14): one place design sheet a story ($0.15) does not grow with its length, and a short
+ * story's rate did not cover it — 20 seconds on today's engine kept 28.6%. The owner's rule is 30% on everything. */
+test("A TOLD STORY IS NEVER SOLD OR SETTLED UNDER ITS FLOOR — its seconds' cost and one place sheet, ÷ 0.70 — and a long story pays what it did", () => {
+  assert.equal(STORY_FIXED, 0.15);
+  const keeps = (tokens: number, engine: string, s: number) => 1 - (anyEngineCost(engine) * s + STORY_FIXED) / (tokens * TOKEN_VALUE_ANNUAL);
+  const engines = ["stills", "storymotion", ...STORY_ENGINES.map((e) => e.id)];
+  // EVERY told engine at EVERY whole second to five minutes: the price keeps 30% of itself over ALL the story costs
+  for (const e of engines) for (let s = 1; s <= 300; s++) {
+    const price = Math.max(tokensAt(anyEngineRate(e), s), tokensAt(1, toldFloor(e, s)));
+    assert.ok(keeps(price, e, s) >= PROFIT_SHARE - 1e-9, `${e} ${s}s keeps ${keeps(price, e, s)}`);
+    assert.ok(price - tokensAt(anyEngineRate(e), s) <= 10, `${e} ${s}s: a floor, not a surcharge`);
+  }
+  // the gap it closes: by its rate alone, 20 s on today's engine and on the stills kept under 30%
+  assert.ok(keeps(tokensAt(3.5, 20), "storymotion", 20) < 0.3 && keeps(tokensAt(1.5, 20), "stills", 20) < 0.3);
+  assert.equal(tokensAt(1, toldFloor("storymotion", 20)), 75);
+  assert.equal(tokensAt(1, toldFloor("stills", 20)), 35);
+  // WHAT THE SLIDER SELLS IS UNCHANGED on today's engine and over stills (a told story is three scenes or more — 29 s)
+  for (const still of [true, false]) for (let n = 3; n <= 32; n++) {
+    const q = filmQuote({ way: "narrated", still, scenes: n });
+    assert.equal(q.tokens, tokensAt(q.rate, q.seconds), `${still ? "stills" : "today"} ${n} scenes`);
+  }
+  // a story engine's rate is cut finer: Seedance 2.5 at 720p pays five tokens more under about a minute, nothing after two
+  assert.equal(filmQuote({ way: "narrated", scenes: 3, engine: "story:seedance25@720p" }).tokens, 615);
+  assert.equal(filmQuote({ way: "narrated", scenes: 13, engine: "story:seedance25@720p" }).tokens, tokensAt(21, filmQuote({ way: "narrated", scenes: 13, engine: "story:seedance25@720p" }).seconds));
+  // THE SETTLING KEEPS IT: quoted 29 s, ran 20 — worth its floor (75), not its rate (70); stills the same way (35, not 30)
+  assert.equal(engineRefundOwed({ charged: 105, seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 20 }, tokensAt), 30);
+  assert.equal(engineRefundOwed({ charged: 45, seconds: 29, quoted: "stills", ran: "stills", delivered: 20 }, tokensAt), 10);
+  assert.equal(engineRefundOwed({ charged: 105, seconds: 29, quoted: "storymotion", ran: "stills", delivered: 20 }, tokensAt), 70);
+  // never above what was charged, and nothing to do with an acted film
+  assert.equal(engineRefundOwed({ charged: 20, seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 10 }, tokensAt), 0);
+  assert.equal(toldFloor("kling4", 20), 0);
+  assert.equal(toldEngine("kling4"), false);
+  assert.ok(toldEngine("stills") && toldEngine("storymotion") && toldEngine("story:seedance25@720p"));
+  assert.equal(filmQuote({ way: "acted", scenes: 1 }).tokens, tokensAt(10, filmQuote({ way: "acted", scenes: 1 }).seconds));
+  assert.equal(toldFloorOf(0), 0);
+  // one function for the page, the action and the settling
+  assert.ok(read("app", "lib", "film-length.ts").includes('const floor = o.way === "narrated" ? toldFloor(at.engine, seconds) : 0;'));
 });

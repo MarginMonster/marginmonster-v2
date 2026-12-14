@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   RETIRED_ENGINES, DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, PRICE_ENGINE_KEYS, VEO_LIST_HIGHER, VEO_LIST_REMEMBERED, engineOfferedTo, engineRate, engineRefundOwed,
-  priceEngineOf, priceEngineOfJob, ranEngineOf, tokensPerSecondFor, type PriceEngineKey,
+  priceEngineOf, priceEngineOfJob, ranEngineOf, tokensPerSecondFor, STORY_FIXED, toldFloor, type PriceEngineKey,
 } from "../app/lib/film-engine-costs.ts";
 import { FILM_TOKENS_PER_SECOND, filmQuote, rateFor, secondsFor, tokensAt, tokensFor } from "../app/lib/film-length.ts";
 import { FILM_ENGINE_OPTIONS, engineJobFields, type FilmEngineKey } from "../app/lib/film-engine-choice.ts";
@@ -92,8 +92,10 @@ test("EVERY ENGINE × EVERY TELLING: what is charged × $0.036 × 0.70 is never 
     if (tl.rung === "acted" && engine && FILM_ENGINE_COSTS[engine].telling === "acted") assert.equal(q.engine, engine);
     else assert.equal(q.engine, DEFAULT_PRICE_ENGINE[tl.rung]);
     assert.equal(q.rate, engineRate(q.engine));
-    assert.equal(q.tokens, tokensAt(q.rate, q.seconds));
-    assert.ok(q.tokens * TOKEN_VALUE_ANNUAL * (1 - PROFIT_SHARE) >= q.seconds * FILM_ENGINE_COSTS[q.engine].film - 1e-9, `${engine} ${tl.rung} ${n}`);
+    // (a TOLD story is never under its floor — its seconds' cost and one place sheet, ÷ 0.70: film-engine-costs.ts → toldFloor)
+    const told = tl.way === "narrated";
+    assert.equal(q.tokens, Math.max(tokensAt(q.rate, q.seconds), told ? tokensAt(1, toldFloor(q.engine, q.seconds)) : 0));
+    assert.ok(q.tokens * TOKEN_VALUE_ANNUAL * (1 - PROFIT_SHARE) >= q.seconds * FILM_ENGINE_COSTS[q.engine].film + (told ? STORY_FIXED : 0) - 1e-9, `${engine} ${tl.rung} ${n}`);
     assert.equal(q.tokens % 5, 0);
   }
   // a written lean script is priced by the seconds it runs, at its engine's rate; a music video at the acted rate
@@ -191,7 +193,10 @@ test("MADE ON ANOTHER ENGINE: the cheaper of quoted and run is what is kept — 
     assert.ok(owed >= 0 && owed <= charged, `${quoted} → ${ran}`);
     const kept = charged - owed;
     assert.ok(kept <= charged, "never above the quote");
-    assert.equal(kept, Math.min(charged, tokensAt(engineRate(ran), seconds)), `${quoted} → ${ran} ${seconds}s: the cheaper of the two`);
+    // (…and a TOLD story made as a told story is never worth less than its floor — toldFloor, 2026-12-14)
+    const told = FILM_ENGINE_COSTS[quoted].telling !== "acted" && FILM_ENGINE_COSTS[ran].telling !== "acted";
+    const by = engineRate(ran) < engineRate(quoted) ? ran : quoted;
+    assert.equal(kept, Math.min(charged, Math.max(tokensAt(engineRate(ran), seconds), told ? tokensAt(1, toldFloor(by, seconds)) : 0)), `${quoted} → ${ran} ${seconds}s: the cheaper of the two`);
     if (engineRate(ran) >= engineRate(quoted)) assert.equal(owed, 0, `${quoted} → ${ran}: a dearer engine takes nothing more`);
   }
   // a lean film that fell back to today's engine (dearer by the table): the quote stands
