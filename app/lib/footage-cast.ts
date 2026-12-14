@@ -95,6 +95,13 @@ export function seedIndex(seed: string, n: number): number {
 }
 /** THE RANDOM PICK: one of the ones it may land on, by seed — or null when there are none (then, and only then, the
  *  writer's last-resort thing — THING_PERSON — is written). */
+/** SURPRISE ME, ASKED FOR: on a Horror POV an empty WHO'S IN IT means nobody, so the page sends this to ask for one. */
+export const FOOTAGE_SURPRISE = "surprise";
+/** HORROR POV, NOBODY PICKED (2026-12-14, the owner: "the cast selection needs optional (could potentially just be ominous
+ *  walking through eerie setting)"): empty is NOBODY — no Surprise-me cast, no figure, no thing. Not with the jumpscare on:
+ *  its rush is somebody's (scare-dial.ts → JUMP_WRITER), so then one of the monsters is cast at random, as on every other
+ *  camera (the monster is always cast). */
+export const footageNobody = (camera: unknown, cast: unknown, jump: boolean): boolean => String(camera ?? "").trim() === "pov" && !String(cast ?? "").trim() && !jump;
 export function surprisePick<T extends SurpriseCandidate>(roster: readonly T[], seed: string): T | null {
   const pool = roster.filter(surpriseable);
   return pool.length ? pool[seedIndex(seed, pool.length)] : null;
