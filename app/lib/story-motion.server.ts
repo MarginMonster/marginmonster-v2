@@ -21,7 +21,7 @@ import { refSceneTake } from "./ref-engines";
 export type ScenePeople = ReadonlyArray<{ name: string; img: string }>;
 /** A story moved on a reference engine (film-engine-costs.ts → StoryEngine): the engine, the story's shape, and who is in
  *  each picture — by the picture's own file, as `seeds` names it. */
-export type RefMotion = { engine: StoryEngine; aspect: string; people: ReadonlyMap<string, ScenePeople> };
+export type RefMotion = { engine: StoryEngine; aspect: string; people: ReadonlyMap<string, ScenePeople>; /** each picture's ACTION line (ref-engines.ts → sceneActionsPrompt), by the picture's file; a picture with none is sent its own words */ actions?: ReadonlyMap<string, string> };
 
 /** One take asked of a reference engine: its request id. What the provider answers when it will not is thrown AS IT
  *  CAME — nothing is asked again in other words, and no other engine is tried in its place (a refusal is the answer). */
@@ -129,7 +129,7 @@ export async function animateScenes(o: {
         if (!servable(path.basename(seed)) || !fs.existsSync(seed)) throw new Error(`the picture cannot be fetched (${path.basename(seed)})`);
         if (o.ref) {
           // START = the scene's still, REFERENCES = each portrait, WORDS = the scene's action only (ref-engines.ts)
-          const made = refSceneTake({ engine: o.ref.engine.key, resolution: o.ref.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref.people.get(seed) || [], action: o.visuals[i] || "", told: need, aspect: o.ref.aspect });
+          const made = refSceneTake({ engine: o.ref.engine.key, resolution: o.ref.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref.people.get(seed) || [], action: o.ref.actions?.get(seed) || o.visuals[i] || "", told: need, aspect: o.ref.aspect });
           if (!made.ok) throw new Error(made.error);
           ask = made.take.seconds;
           id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);

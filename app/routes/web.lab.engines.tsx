@@ -21,35 +21,68 @@ import { isAdminEmail } from "../lib/admin.server";
 import { requireWebIdentity } from "../lib/web-auth.server";
 import { benchBody, BENCH_MAX_SUBMITS } from "../lib/kling-bench";
 import { REF_ENGINES, REF_READ, refEngineRate, type RefEngineKey } from "../lib/film-engine-costs";
-import { REF_BODY_KNOWN, falQueueUrl, refQueueUrls, refTake, refTakeTokens, refVideoUrl, refWord } from "../lib/ref-engines";
-import { ELEMENT_CAST_IDS, ELEMENT_PICTURES } from "../lib/take-elements";
+import { REF_BODY_KNOWN, falQueueUrl, refQueueUrls, refTake, refTakeTokens, refVideoUrl, refVoiceWay, refVoiceWord, refWord, type RefVoice } from "../lib/ref-engines";
+import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, ELEMENT_VOICE_FILE, KNOWN_KLING_VOICES, VOICE_SAMPLE_V } from "../lib/take-elements";
 
 let submits = 0;
 /** where fal said each request's status and answer are (kept for this process; after a restart the usual address is used) */
 const asked = new Map<string, { status: string; response: string; endpoint: string }>();
 
-type Person = { id: string; name: string; kind: string; pictures: string[] };
+/** A cast member's voice AS IT ALREADY EXISTS — nothing here makes one (the owner's rule: no voice is ever created for him,
+ *  or for anyone, on this bench): `sample` = a recording of ours (a stock actor's voice.mp3; the preview line of a voice
+ *  the shop already has; a stock voice's own sample), `klingVoiceId` = a Kling voice already made for a stock actor by a
+ *  film (kept in Setting) or on the first bench. Either may be empty: then nothing is sent, and the page says so. */
+type PersonVoice = { sample: string; klingVoiceId: string; from: string };
+type Person = { id: string; name: string; kind: string; pictures: string[]; voice: PersonVoice };
+
+const keptKlingId = (value: string | null | undefined): string => {
+  const v = String(value || "").trim();
+  if (!v) return "";
+  try { const j = JSON.parse(v) as { voiceId?: unknown }; if (j && typeof j === "object" && typeof j.voiceId === "string") return /^\d{6,30}$/.test(j.voiceId) ? j.voiceId : ""; } catch { /* a bare id */ }
+  return /^\d{6,30}$/.test(v) ? v : "";
+};
+
+/** Everybody the bench can cast, each with the pictures and the voice they already have. */
+async function benchPeople(shopId: string): Promise<{ roster: Person[]; own: Person[] }> {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const kept = new Map((await db.setting.findMany({ where: { key: { in: ELEMENT_CAST_IDS.map((id) => `kling-voice:${id}`) } } })).map((r) => [r.key.slice("kling-voice:".length), keptKlingId(r.value)]));
+  const roster: Person[] = ELEMENT_CAST_IDS.map((id) => ({
+    id: `stock:${id}`, name: id.toUpperCase(), kind: "roster", pictures: [ELEMENT_PICTURES.front, ...ELEMENT_PICTURES.refs].map((f) => `/cast-elements/${id}/${f}`),
+    // (a Kling voice made on the first bench stands only while the actor's sample is the one it was made from)
+    voice: { sample: `/cast-elements/${id}/${ELEMENT_VOICE_FILE}`, klingVoiceId: kept.get(id) || (VOICE_SAMPLE_V[id] ? "" : KNOWN_KLING_VOICES[id] || ""), from: "their stock voice sample" },
+  }));
+  const rows = await db.customAvatar.findMany({ where: { shopId, status: "ready" }, orderBy: { createdAt: "desc" }, take: 60 });
+  const clones = await db.voiceClone.findMany({ where: { shopId, status: "ready" }, select: { voiceId: true, previewFile: true } });
+  const own: Person[] = rows.map((r) => {
+    let files: string[] = [];
+    try { const a = JSON.parse(r.files); if (Array.isArray(a)) files = a.filter((x): x is string => typeof x === "string" && /^[\w.~-]+$/.test(x)); } catch { /* no pictures */ }
+    // THE VOICE ALREADY ON THE AVATAR, and only that: the preview line of the shop's own voice it was given, or the stock
+    // voice's own sample. An avatar with no voice, or one with no recording on file: nothing — and nothing is made.
+    const vid = String(r.voiceId || "");
+    const clone = vid ? clones.find((c) => c.voiceId === vid) : undefined;
+    let voice: PersonVoice = { sample: "", klingVoiceId: "", from: "" };
+    if (clone?.previewFile && /^[\w.~-]+\.mp3$/.test(clone.previewFile)) voice = { sample: `/renders/${clone.previewFile}`, klingVoiceId: "", from: "the preview line of the voice already on this avatar" };
+    else if (/^[\w-]{1,80}$/.test(vid) && fs.existsSync(path.join(process.cwd(), "public", "voice-samples", `${vid}.mp3`))) voice = { sample: `/voice-samples/${vid}.mp3`, klingVoiceId: "", from: "the stock voice already on this avatar" };
+    return { id: `own:${r.id}`, name: r.name, kind: r.kind, pictures: files.map((f) => `/renders/${f}`), voice };
+  }).filter((p) => p.pictures.length > 0);
+  return { roster, own };
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { account, shop } = await requireWebIdentity(request);
   if (!isAdminEmail(account.email)) throw json({ error: "Not found" }, { status: 404 });
-  const roster: Person[] = ELEMENT_CAST_IDS.map((id) => ({ id: `stock:${id}`, name: id.toUpperCase(), kind: "roster", pictures: [ELEMENT_PICTURES.front, ...ELEMENT_PICTURES.refs].map((f) => `/cast-elements/${id}/${f}`) }));
-  const rows = await db.customAvatar.findMany({ where: { shopId: shop.id, status: "ready" }, orderBy: { createdAt: "desc" }, take: 60 });
-  const own: Person[] = rows.map((r) => {
-    let files: string[] = [];
-    try { const a = JSON.parse(r.files); if (Array.isArray(a)) files = a.filter((x): x is string => typeof x === "string" && /^[\w.~-]+$/.test(x)); } catch { /* no pictures */ }
-    return { id: `own:${r.id}`, name: r.name, kind: r.kind, pictures: files.map((f) => `/renders/${f}`) };
-  }).filter((p) => p.pictures.length > 0);
+  const { roster, own } = await benchPeople(shop.id);
   // (the offered engines first; the recorded ones after them, for comparison)
   const engines = [...REF_BODY_KNOWN].sort((a, b) => Number(REF_ENGINES[b].offered) - Number(REF_ENGINES[a].offered)).map((k) => {
     const e = REF_ENGINES[k];
-    return { key: k, name: e.name, endpoint: e.endpoint, offered: e.offered, verified: e.verified, prices: e.prices, resolution: e.resolution, caps: e.caps, note: e.note || "", source: e.source, acted: refEngineRate(k, "acted"), narrated: refEngineRate(k, "narrated"), word: refWord(k, 1) };
+    return { key: k, name: e.name, endpoint: e.endpoint, offered: e.offered, verified: e.verified, prices: e.prices, resolution: e.resolution, caps: e.caps, note: e.note || "", source: e.source, acted: refEngineRate(k, "acted"), narrated: refEngineRate(k, "narrated"), word: refWord(k, 1), voiceWay: refVoiceWay(k), voiceWord: refVoiceWord(k) };
   });
   return json({ engines, roster, own, read: REF_READ, cap: BENCH_MAX_SUBMITS, hasKey: !!process.env.FAL_KEY });
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { account } = await requireWebIdentity(request);
+  const { account, shop } = await requireWebIdentity(request);
   if (!isAdminEmail(account.email)) return json({ error: "Not found" }, { status: 404 });
   const key = process.env.FAL_KEY;
   if (!key) return json({ error: "no fal key on this server" }, { status: 503 });
@@ -61,10 +94,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (submits >= BENCH_MAX_SUBMITS) return json({ error: `the bench has made ${submits} requests since the server started — the cap` }, { status: 429 });
     let refs: string[] = [];
     try { const a = JSON.parse(String(form.get("refs") || "[]")); if (Array.isArray(a)) refs = a.filter((x): x is string => typeof x === "string"); } catch { return json({ error: "refs must be a JSON list" }, { status: 400 }); }
+    // A VOICE (optional): whose — looked up HERE, from what that cast member already has; the page sends only who
+    let voice: RefVoice | undefined;
+    const voiceOf = String(form.get("voiceOf") || "").trim();
+    if (voiceOf) {
+      const people = await benchPeople(shop.id);
+      const who = [...people.own, ...people.roster].find((p) => p.id === voiceOf);
+      const engineKey = REF_BODY_KNOWN.find((k) => k === String(form.get("engine") || ""));
+      const way = engineKey ? refVoiceWay(engineKey) : "";
+      if (!who || !way) return json({ error: !who ? "that cast member is not on the bench" : "this engine takes no voice — nothing was sent" }, { status: 400 });
+      if (way === "sample" && who.voice.sample) voice = { sample: who.voice.sample };
+      else if (way === "klingVoice" && who.voice.klingVoiceId) voice = { klingVoiceId: who.voice.klingVoiceId };
+      // (no voice on file for this engine: nothing is made for them here — the take is not sent, and the page says why)
+      else return json({ error: `${who.name} has no ${way === "sample" ? "voice sample" : "Kling voice"} on file — none is made here, and nothing was sent` }, { status: 400 });
+    }
     const made = refTake({
       engine: String(form.get("engine") || ""), prompt: String(form.get("prompt") || ""), refs, start: String(form.get("start") || ""),
       seconds: Number(form.get("seconds")), aspect: String(form.get("aspect") || ""), resolution: String(form.get("resolution") || "") || undefined,
-      audio: String(form.get("audio") || "1") !== "0",
+      audio: String(form.get("audio") || "1") !== "0", ...(voice ? { voice } : {}),
     });
     if (!made.ok) return json({ error: made.error }, { status: 400 });
     const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
@@ -134,6 +181,7 @@ export default function EngineBench() {
   const [audio, setAudio] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
   const [start, setStart] = useState("");
+  const [voiceOf, setVoiceOf] = useState("");
   const [prompt, setPrompt] = useState("");
   const [runs, setRuns] = useState<Run[]>([]);
   const [pending, setPending] = useState<number | null>(null);
@@ -147,7 +195,7 @@ export default function EngineBench() {
     const n = runs.length + 1;
     setRuns((rs) => [{ n, engine: e.key, name: e.name, state: "sending", began: Date.now() }, ...rs]);
     setPending(n);
-    send.submit({ intent: "submit", engine: e.key, prompt, refs: JSON.stringify(picked), start, seconds: String(seconds), aspect, resolution, audio: audio ? "1" : "0" }, { method: "post" });
+    send.submit({ intent: "submit", engine: e.key, prompt, refs: JSON.stringify(picked), start, voiceOf: e.voiceWay ? voiceOf : "", seconds: String(seconds), aspect, resolution, audio: audio ? "1" : "0" }, { method: "post" });
   };
   // the submit's answer: an id to wait on, the provider's refusal at the door, or our own reason for not sending
   useEffect(() => {
@@ -227,6 +275,20 @@ export default function EngineBench() {
             </div>
           </div>
         ))}
+        {/* A VOICE (optional): one a cast member ALREADY has, handed over the engine's own way. None is ever made here. */}
+        <label style={lab} htmlFor="eb-voice">Voice (optional) — one the cast member already has; none is ever made here</label>
+        {e && !e.voiceWay ? <p style={{ fontSize: 12, margin: 0, color: "#4A554E" }}>{e.name} takes no voice.</p> : (
+          <>
+            <select id="eb-voice" style={field} value={voiceOf} onChange={(ev) => setVoiceOf(ev.target.value)}>
+              <option value="">No voice — pictures only</option>
+              {people.map((p) => {
+                const has = e?.voiceWay === "sample" ? !!p.voice.sample : !!p.voice.klingVoiceId;
+                return <option key={p.id} value={p.id} disabled={!has}>{p.name}{has ? ` — ${e?.voiceWay === "sample" ? p.voice.from : "a Kling voice already made"}` : ` — no ${e?.voiceWay === "sample" ? "voice sample" : "Kling voice"} on file: nothing is sent`}</option>;
+              })}
+            </select>
+            {voiceOf && e?.voiceWord && <p style={{ fontSize: 12, margin: "6px 0 0", color: "#4A554E" }}>Name it in the words as {e.voiceWord} — e.g. “Daniel says, in the voice of {e.voiceWord}: …”. {e.voiceWay === "sample" ? "Sent as an audio reference; its page does not promise the speech takes that voice — listen." : "Sent as voice_ids."}</p>}
+          </>
+        )}
         <label style={lab} htmlFor="eb-start">Start still (optional) — a path of ours, e.g. /renders/…jpg</label>
         <input id="eb-start" style={field} value={start} onChange={(ev) => setStart(ev.target.value)} placeholder="/renders/…" />
       </div>

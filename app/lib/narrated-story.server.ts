@@ -39,6 +39,7 @@ import { readVoiceSound } from "./voice-sound.server";
 import { MOTION_MAX_SCENES, STORY_MOTION_ENGINE, fitMotion, motionChain, seedName, stillCameraOf, storyPicturesOf, type StillCamera } from "./story-motion";
 import { animateScenes, storyMotionOn, type MotionResult, type RefMotion, type ScenePeople } from "./story-motion.server";
 import { storyEngineOf } from "./film-engine-costs";
+import { SCENE_ACTIONS_SCHEMA, parseSceneActions, sceneActionsPrompt } from "./ref-engines";
 import { cameraLine, sceneShot } from "./story-shots";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed; story-picture.ts → UNCLOTHED_ASKED)
 import { CLOTHED_FIRST, dressedInWater, parseStoryUnclothed, storyFirst } from "./story-picture";
@@ -1158,7 +1159,16 @@ export async function generateNarratedStory(opts: {
           const here = [...picked.filter((c) => presentIn(c.name, seen)).map((c) => ({ name: c.name, img: full(c.faceUrl) })), ...cards.filter((c) => presentIn(c.name, seen)).map((c) => ({ name: c.name, img: full(c.img) }))];
           if (seeds[i] && !people.has(seeds[i])) people.set(seeds[i], here);
         });
-        ref = { engine: storyEngine, aspect, people };
+        // EACH SCENE'S ACTION (ref-engines.ts → sceneActionsPrompt): what changes over the clip, written in one call from the
+        // scenes' own pictures and narration. Not written: every scene is sent its picture's words, as the first story was.
+        const actions = new Map<string, string>();
+        try {
+          const { anthropicText } = await import("./anthropic.server");
+          const lines = parseSceneActions(await anthropicText(sceneActionsPrompt(treatment.scenes.map((s, i) => ({ visual: s.visual || "", caption: s.caption || "", seconds: windows[i] ? windows[i].t1 + (i === windows.length - 1 ? TAIL_S : 0) - windows[i].t0 : 0 })), [...picked.map((c) => c.name), ...cards.map((c) => c.name)]), { model: "claude-sonnet-4-6", maxTokens: 1500, jsonSchema: { name: "scene_actions", schema: SCENE_ACTIONS_SCHEMA } }), treatment.scenes.length);
+          lines.forEach((l, i) => { if (l && seeds[i] && !actions.has(seeds[i])) actions.set(seeds[i], l); });
+          console.log(`[narrated] action lines: ${actions.size} of ${seeds.length} — ${lines.map((l, i) => `#${i + 1} ${l || "(its picture's words)"}`).join(" | ").slice(0, 900)}`);
+        } catch (e) { console.error(`[narrated] no action lines — each scene is sent its picture's words: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+        ref = { engine: storyEngine, aspect, people, actions };
         console.log(`[narrated] moved on ${storyEngine.id}: ${[...people.values()].filter((p) => p.length).length} of ${seeds.length} scenes with a portrait beside their still`);
       }
       const end = windows[windows.length - 1].t1 + TAIL_S;

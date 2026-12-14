@@ -227,7 +227,7 @@ test("THE BENCH: operators only, our files only, capped — and a refusal is sho
   assert.ok(action.includes('if (!isAdminEmail(account.email)) return json({ error: "Not found" }, { status: 404 });'));
   assert.ok(action.indexOf("isAdminEmail(account.email)") < action.indexOf("request.formData()"));
   // an operator's own shop's avatars only
-  assert.ok(loader.includes('db.customAvatar.findMany({ where: { shopId: shop.id, status: "ready" }'));
+  assert.ok(loader.includes("const { roster, own } = await benchPeople(shop.id);") && page.includes('db.customAvatar.findMany({ where: { shopId, status: "ready" }'));
   // one take, built by the registry's builder, every file ours, under the cap
   assert.ok(action.includes("const made = refTake({"));
   assert.ok(action.includes("const body = benchBody(made.take.input, base);"));
@@ -324,7 +324,7 @@ test("A SCENE AS IT IS ASKED: start = its still, references = each portrait, wor
   const s = refSceneTake({ engine: "seedance25", resolution: "720p", still, cast: [{ name: "Daniel", img: daniel }, { name: "Mei", img: mei }], action, told: 9.4, aspect: "9:16" });
   assert.ok(s.ok);
   assert.deepEqual(s.take.input, {
-    prompt: `The shot begins on @Image1 exactly as it is: the same place, light, clothes and framing. Daniel is the person in @Image2 and keeps that face for the whole shot. Mei is the person in @Image3 and keeps that face for the whole shot. ${action} One continuous shot, no cut. Nobody speaks; no words appear on screen.`,
+    prompt: `The shot begins on @Image1 exactly as it is: the same place, light, clothes and framing. Daniel is the person in @Image2 and keeps that face for the whole shot. Mei is the person in @Image3 and keeps that face for the whole shot. ${action} One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen.`,
     image_urls: [still, daniel, mei], resolution: "720p", duration: "10", aspect_ratio: "9:16", generate_audio: false,
   });
   // an engine that pins its first frame: the still is the frame, and the portraits are numbered from one
@@ -337,7 +337,7 @@ test("A SCENE AS IT IS ASKED: start = its still, references = each portrait, wor
   const empty = refSceneTake({ engine: "seedance25", still, cast: [], action: "Rain runs down the window.", told: 5, aspect: "1:1" });
   assert.ok(empty.ok);
   assert.deepEqual(empty.take.input.image_urls, [still]);
-  assert.equal(empty.take.input.prompt, "The shot begins on @Image1 exactly as it is: the same place, light, clothes and framing. Rain runs down the window. One continuous shot, no cut. Nobody speaks; no words appear on screen.");
+  assert.equal(empty.take.input.prompt, "The shot begins on @Image1 exactly as it is: the same place, light, clothes and framing. Rain runs down the window. One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen.");
   // three portraits at most; the words are the scene's own and nothing is added to them
   assert.equal(SCENE_PORTRAITS_MAX, 3);
   const many = refSceneTake({ engine: "seedance25", still, cast: ["A", "B", "C", "D"].map((n) => ({ name: n, img: daniel })), action: "They wait.", told: 8, aspect: "9:16" });
@@ -366,7 +366,7 @@ test("IN THE CODE: the engine is on the job by the action's own rule, the scene 
   const nar = read("app", "lib", "narrated-story.server.ts");
   assert.ok(nar.includes("const storyEngine = storyEngineOf(opts.storyEngine);"));
   assert.ok(nar.includes("const motionEngineName = storyEngine ? storyEngine.id : STORY_MOTION_ENGINE;"));
-  assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people };"));
+  assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people, actions };"));
   // the step: one request a scene; what the provider answers is thrown as it came; the other engine is NOT tried in its place
   const srv = read("app", "lib", "story-motion.server.ts");
   const branch = srv.slice(srv.indexOf("        if (o.ref) {"), srv.indexOf("        ids[name] = id;"));
@@ -381,4 +381,89 @@ test("IN THE CODE: the engine is on the job by the action's own rule, the scene 
   assert.ok(srv.includes("if (look.drifted && !o.ref && driftEnforced(process.env)) {"));
   assert.ok(srv.includes("const model = o.ref ? REF_ENGINES[o.ref.engine.key].endpoint : STORY_MOTION_MODEL;"));
   assert.ok(srv.includes("try { url = await falVideoPoll(model, id, CLIP_WAIT_MS); }"));
+});
+
+/* ---- THE SCENE'S ACTION, and a voice on the bench ----------------------------------------------------------------------
+ * The first story moved on Seedance 2.5 (2026-12-14) held every face and barely moved: it was sent each scene's VISUAL — a
+ * frozen picture's description — with that picture as its first frame. Each scene now gets an ACTION line. And the bench's
+ * two clips spoke in a generic voice: it sent pictures only. It can now hand over a voice the cast member ALREADY has. */
+import { SCENE_ACTIONS_SCHEMA, SCENE_ACTION_LINE_MAX, parseSceneActions, refVoiceWay, refVoiceWord, sceneActionsPrompt } from "../app/lib/ref-engines.ts";
+
+test("AN ACTION LINE A SCENE: what changes over the clip, from the scene's own picture and narration — and nothing else", () => {
+  const p = sceneActionsPrompt([
+    { visual: "Daniel kneels by the fourth bed, torch set aside on the floor.", caption: "He lifted the blanket, and the bed was warm.", seconds: 6.2 },
+    { visual: "Over Daniel's shoulder: a hooded shape at the far end of the corridor.", caption: "", seconds: 9 },
+  ], ["Daniel", "Keeper"]);
+  assert.ok(p.includes("SCENE 1 (6 seconds)") && p.includes("SCENE 2 (9 seconds)"));
+  assert.ok(p.includes("PICTURE: Daniel kneels by the fourth bed, torch set aside on the floor.") && p.includes("NARRATION: He lifted the blanket, and the bed was warm."));
+  assert.ok(p.includes("NARRATION: (none)"));
+  assert.ok(p.includes("what CHANGES over the clip"));
+  assert.ok(p.includes("The people, by name: Daniel, Keeper."));
+  assert.ok(p.includes("Use ONLY the people, things and place the PICTURE and NARRATION of that scene name. Add nobody and nothing"));
+  assert.ok(p.includes("Nobody speaks or mouths words. Nobody looks at the camera."));
+  assert.ok(p.includes('a list of exactly 2 lines'));
+  assert.deepEqual(SCENE_ACTIONS_SCHEMA.required, ["actions"]);
+  // read back: one line a scene, a missing or empty one is null (that scene is sent its picture's words), never a throw
+  const a = "Daniel reaches out and slowly lifts the blanket; the camera pushes in on his hand.";
+  assert.deepEqual(parseSceneActions(JSON.stringify({ actions: [a, "  "] }), 2), [a, null]);
+  assert.deepEqual(parseSceneActions({ actions: [a] }, 3), [a, null, null]);
+  assert.deepEqual(parseSceneActions("not json", 2), [null, null]);
+  assert.deepEqual(parseSceneActions(JSON.stringify({ actions: "one string" }), 1), [null]);
+  assert.deepEqual(parseSceneActions(JSON.stringify({ actions: [7, "ok"] }), 2), [null, null], "a number is no line; a word is too short to be one");
+  assert.equal(parseSceneActions(JSON.stringify({ actions: ["x".repeat(900)] }), 1)[0]?.length, SCENE_ACTION_LINE_MAX);
+  // …and what the engine is sent is the line, with nobody looking at the lens
+  const t = refSceneTake({ engine: "seedance25", still: "https://x/renders/s.jpg", cast: [{ name: "Daniel", img: "https://x/renders/d.webp" }], action: a, told: 6, aspect: "9:16" });
+  assert.ok(t.ok);
+  assert.ok(String(t.take.input.prompt).includes(` ${a} One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen.`));
+  // in the code: written in one call for an operator's reference-engine story, and a scene without a line keeps its own words
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes("const lines = parseSceneActions(await anthropicText(sceneActionsPrompt("));
+  assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people, actions };"));
+  assert.ok(nar.indexOf("sceneActionsPrompt(") > nar.indexOf("if (storyEngine) {"), "only a story moved on a reference engine pays for it");
+  assert.ok(read("app", "lib", "story-motion.server.ts").includes('action: o.ref.actions?.get(seed) || o.visuals[i] || "", told: need,'));
+});
+
+test("A VOICE ON THE BENCH: one the cast member already has, the engine's own way — none is ever made", () => {
+  assert.deepEqual(["seedance25", "seedance25flash", "kling4", "kling4flash", "wan30", "veo31ref"].map((k) => refVoiceWay(k as never)), ["sample", "sample", "klingVoice", "", "", ""]);
+  assert.deepEqual([refVoiceWord("seedance25"), refVoiceWord("kling4"), refVoiceWord("wan30")], ["@Audio1", "@Voice1", ""]);
+  const sample = "/cast-elements/mei/voice.mp3";
+  const s = take("seedance25", { voice: { sample } });
+  assert.ok(s.ok);
+  assert.deepEqual(s.take.input.audio_urls, [sample]);
+  const ours = benchBody(s.take.input, "https://easymodeapp.com");
+  assert.ok(ours.ok && (ours.input.audio_urls as string[])[0] === "https://easymodeapp.com/cast-elements/mei/voice.mp3");
+  assert.equal(benchBody({ audio_urls: ["/voice-samples/English_CalmWoman.mp3"] }, "https://easymodeapp.com").ok, true);
+  const k = take("kling4", { voice: { klingVoiceId: "958076419534371472" } });
+  assert.ok(k.ok);
+  assert.deepEqual(k.take.input.voice_ids, ["958076419534371472"]);
+  // no voice handed over: nothing about one is sent
+  const plain = take("seedance25");
+  assert.ok(plain.ok && !("audio_urls" in plain.take.input));
+  const plainK = take("kling4");
+  assert.ok(plainK.ok && !("voice_ids" in plainK.take.input));
+  // the wrong way for the engine, or a voice on a silent take: refused with the reason, never dropped quietly
+  const no = (r: ReturnType<typeof refTake>) => (r.ok ? "" : r.error);
+  assert.equal(no(take("kling4", { voice: { sample } })), "Kling 4: takes no voice sample (it binds a Kling voice id)");
+  assert.equal(no(take("seedance25", { voice: { klingVoiceId: "958076419534371472" } })), "Seedance 2.5: takes no Kling voice id (it takes a voice sample)");
+  assert.equal(no(take("wan30", { voice: { sample } })), "Wan 3.0: takes no voice sample");
+  assert.equal(no(take("kling4", { voice: { klingVoiceId: "abc" } })), "that is not a Kling voice id");
+  assert.equal(no(take("seedance25", { voice: { sample }, audio: false })), "a voice is for a take with sound");
+  // THE BENCH: whose voice is looked up on the server from what they already have; the page sends only who
+  const page = read("app", "routes", "web.lab.engines.tsx");
+  assert.ok(page.includes('const voiceOf = String(form.get("voiceOf") || "").trim();'));
+  assert.ok(page.includes("const who = [...people.own, ...people.roster].find((p) => p.id === voiceOf);"));
+  assert.ok(page.includes("has no ${way === \"sample\" ? \"voice sample\" : \"Kling voice\"} on file — none is made here, and nothing was sent"));
+  // an own avatar: only the voice already on it — the shop's own voice's preview line, or the stock voice's sample; never a Kling voice
+  assert.ok(page.includes("const clone = vid ? clones.find((c) => c.voiceId === vid) : undefined;"));
+  assert.equal(page.split('klingVoiceId: ""').length - 1, 3, "an own avatar never has a Kling voice here");
+  // NOTHING on the bench makes a voice: no create-voice, no clone, no consent, no write
+  for (const w of ["create-voice", "createVoice", "falCreateVoice", "klingVoiceFor", "voice-clone", "consentAt", "voiceClone.create", "setting.upsert", "setting.create", "setting.update"]) assert.ok(!page.includes(w), w);
+});
+
+test("THE OPERATOR'S SWITCH is on the Horror hall's slim page two as well — and still nothing for a member", () => {
+  const film = read("app", "routes", "web.film.tsx");
+  assert.ok(film.includes('{v2Builder && narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && ('));
+  assert.equal(film.split("<select value={storyEngine} onChange={(e) => setStoryEngine(e.target.value)}").length - 1, 2, "one state, two places");
+  assert.equal(film.split("d.storyEngines.length > 0").length - 1, 3, "each of them — and the hidden field — only where the loader listed engines: an operator");
+  assert.equal(film.split('name="filmStoryEngine"').length - 1, 1, "one field posts it");
 });
