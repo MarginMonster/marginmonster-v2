@@ -54,10 +54,11 @@ test("the fields ride the job: the form → the options → the queue → the wr
 
 test("the rush on the clock: 2–3 s from the end, 0.6 s long, from where they are, filling the frame; fixed stays bolted, held jerks back", () => {
   const ten = jumpClock(10, { camera: "phone", who: "The Neighbour" });
-  assert.deepEqual([ten.at, ten.hit], [8, 8.8]);
-  assert.match(ten.line, /^THE JUMPSCARE, on this clock: 0 to 8 seconds exactly as written — every action in it done plainly, small ones too — where they stand and the way they face held; 8 to 8\.8 seconds The Neighbour RUSHES STRAIGHT AT THE LENS from exactly where they are, the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them, too fast for a person; never a cut, never just appearing at the lens; 8\.8 to 10 seconds their WHOLE FACE FILLS THE FRAME — forehead to chin, both eyes in view, never closer than that — held, the same room still behind them, the face readable, never blown white; the camera jerks back in the hand, no cut\. The same look through the rush\./);
+  // (a hand-held rush starts 2.5 s from the end — 2026-12-14, "End of the Hallway": the face held only half a second)
+  assert.deepEqual([ten.at, ten.hit], [7.5, 8.3]);
+  assert.match(ten.line, /^THE JUMPSCARE, on this clock: 0 to 7\.5 seconds exactly as written — every action in it done plainly, small ones too — where they stand and the way they face held; 7\.5 to 8\.3 seconds The Neighbour RUSHES STRAIGHT AT THE LENS from exactly where they are, the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them, too fast for a person; never a cut, never just appearing at the lens; 8\.3 to 10 seconds their WHOLE FACE FILLS THE FRAME — forehead to chin, both eyes in view, never closer than that — held, the same room still behind them, the face readable, never blown white; the camera jerks back in the hand, no cut\. The same look through the rush\./);
   assert.match(jumpClock(10, { camera: "house" }).line, /the camera stays bolted, the frame never moves/);
-  assert.match(jumpClock(8, { camera: "vhs", kids: true }).line, /6 to 6\.8 seconds .* Only at the camera — nobody else is touched\./);
+  assert.match(jumpClock(8, { camera: "vhs", kids: true }).line, /5\.5 to 6\.3 seconds .* Only at the camera — nobody else is touched\./);
   assert.match(jumpClock(12, { camera: "pov" }).line, /the view jerks back/);
   assert.deepEqual(fearTakeLines(undefined, 10, "phone", "It", false), []);
   assert.deepEqual(fearTakeLines({ level: "scary", jump: false }, 10, "phone", "It", false), [], "Scary is what the makers did before");

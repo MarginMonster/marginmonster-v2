@@ -53,7 +53,7 @@ test("the sting is measured in the finished file and mixed in again when it is n
   assert.equal(astatsOf("nothing"), null);
   const t = src("../app/lib/take.server.ts");
   assert.ok(t.includes("if (stingAt != null && outName !== rawName) { const s = await stingHeard(outPath, stingAt);"));
-  assert.ok(t.includes("if (voiced) await levelFilm(outPath, -16, stingAt != null ? { peak: jumpLevel(stingAt).peak, measureTo: jumpLevel(stingAt).measureTo } : {});"));
+  assert.ok(t.includes("if (voiced) await levelFilm(outPath, -16, roomTo != null ? { peak: jumpLevel(roomTo).peak, measureTo: jumpLevel(roomTo).measureTo } : {});"));
   assert.ok(src("../app/lib/footage-film.server.ts").includes("await levelFilm(path.join(dir, j.name), -16, joinedSting != null ? { peak: jumpLevel(joinedSting - 1).peak, measureTo: jumpLevel(joinedSting - 1).measureTo } : {});"));
 });
 

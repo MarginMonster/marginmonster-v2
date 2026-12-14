@@ -22,9 +22,9 @@ test("jumpLevel: the room measured before the hit, peaks held at about -3 dB, ev
 
 test("levelFilm measures only up to measureTo; every jump path levels with jumpLevel", () => {
   assert.ok(src("../app/lib/film-loudness.server.ts").includes('const probe = await runFfmpeg([...(o.measureTo && o.measureTo > 0 ? ["-t", String(o.measureTo)] : []), "-i", filmPath,'));
-  assert.ok(src("../app/lib/take.server.ts").includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL)"));
+  assert.ok(src("../app/lib/take.server.ts").includes("await levelFilm(outPath, TAKE_ROOM_LUFS, roomTo != null ? jumpLevel(roomTo) : ROOM_LEVEL)"));
   const house = src("../app/lib/house-take.server.ts");
-  assert.ok(house.includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL)"));
+  assert.ok(house.includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(Math.min(stingAt, jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: \"house\" }).at)) : ROOM_LEVEL)"));
   assert.ok(house.includes("...(stingAt != null ? { sting: stingAt } : {})"));
   const film = src("../app/lib/footage-film.server.ts");
   assert.ok(film.includes("jumpLevel(joinedSting - 1)"));

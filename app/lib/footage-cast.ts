@@ -172,10 +172,13 @@ export const CAST_LIT_QUESTION_BACK = CAST_LIT_QUESTION.replace("their face and 
  *  them them — for a back view, the body's features only. Same single redraw. */
 /*  …EACH FEATURE ON ITS OWN (2026-12-13, "The Hallway Light (4)": one lumped "signed" passed a head tipped a few degrees):
  *  numbered, judged one by one, the missing ones named by number (figure-pose.ts → signatureFeatures). */
+/** a face MADE to look unreal is theirs (2026-12-14: "wears a white mask rather than…" — four features judged lacking on a still
+ *  that plainly had them) */
+export const FEATURE_NOT_REALISM = "A face that looks unreal — mask-like, painted, doll-like — is how this figure is MEANT to look: judge whether each feature is THERE, never whether it looks real or like a mask.";
 export const signatureQuestion = (signature: string, backView = false): string => {
   const fs = signatureFeatures(signature);
   const list = fs.length ? fs.map((f, i) => `(${i + 1}) ${f}`).join("; ") : signature.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never.*$/, "");
-  return `FOUR: judge EACH of these features of who they are ON ITS OWN${backView ? " (seen from behind: judge the body and outline only — a hidden face is not a fault)" : ""} — ${list}. A feature only hinted at (a head tipped a few degrees, a smile a little wide, hair dark but not wet) or made ordinary (straightened, normal length, gone) is MISSING. "signed" is true only when every one is plainly there; "missing" lists the numbers of those that are not. "faceSmall" is true when the face is so small in the picture (under about 40 pixels tall) that its eyes, mouth or smile cannot be made out at all.`;
+  return `FOUR: judge EACH of these features of who they are ON ITS OWN${backView ? " (seen from behind: judge the body and outline only — a hidden face is not a fault)" : ""} — ${list}. ${FEATURE_NOT_REALISM} A feature only hinted at (a head tipped a few degrees, a smile a little wide, hair dark but not wet) or made ordinary (straightened, normal length, gone) is MISSING. "signed" is true only when every one is plainly there; "missing" lists the numbers of those that are not. "faceSmall" is true when the face is so small in the picture (under about 40 pixels tall) that its eyes, mouth or smile cannot be made out at all.`;
 };
 /*  …and WRITING DRAWN INTO THE PICTURE (2026-12-13, the camcorder birthday "Behind the Cake": under the camera's own
  *  "DEC 13 2026 7:40 PM" a drawn "DEC 24 1978" and a ghost "REC" sat in the picture itself the whole clip — the still's
@@ -214,7 +217,7 @@ export function figureCrop(b: [number, number, number, number]): { x: number; y:
   return { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, w: Math.round((r - x) * 1000) / 1000, h: Math.round((d - y) * 1000) / 1000 };
 }
 /** the signature asked again of the enlarged crop alone */
-export const cropSignedQuestion = (signature: string, backView = false): string => `This is an ENLARGED CROP of one figure from a picture: judge only what is in it. ${signatureQuestion(signature, backView).replace(/^FOUR: /, "")} Answer with JSON only: {"signed": true or false, "missing": [numbers]}`;
+export const cropSignedQuestion = (signature: string, backView = false): string => `This is an ENLARGED CROP of one figure from a picture: judge only what is in it. ${FEATURE_NOT_REALISM} ${signatureQuestion(signature, backView).replace(/^FOUR: /, "")} Answer with JSON only: {"signed": true or false, "missing": [numbers]}`;
 export function readCropSigned(raw: unknown): { signed: boolean; missing: number[] } | null {
   const s = String(raw ?? "");
   try {

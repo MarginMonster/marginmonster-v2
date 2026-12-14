@@ -44,3 +44,24 @@ test("a member's card keeps its actions under a jump, and in infrared the cast i
   const day = houseScarePrompt(BACK_DOOR, "<<<image_1>>>", { ir: false, seconds: 20, keeps: GREY });
   assert.ok(day.includes(`WHO THEY ARE, IN THIS LIGHT TOO: ${GREY}`) && day.includes(HOUSE_EVERY_ACTION));
 });
+
+// 2026-12-14, phone "End of the Hallway": sting at 9.25 (the face arriving) where the run began at 8.0; the room measured to
+// 9.05 s with the run's own loud sound in it — the whole take went down 10 dB, the hit -11.4; all four features "lacking" on a
+// still that had them, her face read as "a white mask"; the face held half a second
+test("the sting goes where the run starts, the room is measured before it, and a face made unreal is never 'lacking'", async () => {
+  const { stingPlace, RUSH_RUN_S, JUMP_HAND_LEAD_S } = await import("../app/lib/scare-dial.ts");
+  const { signatureQuestion, cropSignedQuestion, FEATURE_NOT_REALISM } = await import("../app/lib/footage-cast.ts");
+  assert.equal(stingPlace(9.25, 8), 8.25);
+  assert.equal(stingPlace(17.0, 18), 17);
+  assert.equal(stingPlace(null, 8), 8);
+  assert.equal(stingPlace(12, 8), 11);
+  assert.ok(RUSH_RUN_S === 1 && JUMP_HAND_LEAD_S === 2.5);
+  assert.deepEqual([jumpClock(10, { camera: "phone" }).at, jumpClock(10, { camera: "house" }).at, jumpClock(10, { camera: "pov" }).at], [7.5, 8, 7.5]);
+  const t = src("../app/lib/take.server.ts");
+  assert.ok(t.includes("const placed = Math.min(Math.max(stingPlace(at, clockAt), from), Math.max(from, total - 0.3));"));
+  assert.ok(t.includes("const roomTo = stingAt != null ? Math.min(stingAt, typeof opts.look?.sting === \"number\" ? opts.look.sting : stingAt) : null;"));
+  assert.ok(src("../app/lib/house-take.server.ts").includes("jumpLevel(Math.min(stingAt, jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: \"house\" }).at))"));
+  assert.ok(signatureQuestion("ALWAYS, EVERY FRAME, whatever they do: her solid black eyes; her too-wide smile — never straightened.").includes(FEATURE_NOT_REALISM));
+  assert.ok(cropSignedQuestion("ALWAYS, EVERY FRAME, whatever they do: her solid black eyes — never straightened.").includes(FEATURE_NOT_REALISM));
+  assert.ok(FEATURE_NOT_REALISM.includes("mask-like") && FEATURE_NOT_REALISM.includes("never whether it looks real"));
+});
