@@ -495,12 +495,12 @@ test("THE LOOK judges a clip that was asked to act against its picture AND its a
   assert.ok(!actedDriftNote('He says "go" and turns.').includes('"go"'), "a quote in the line cannot close the sentence it sits in");
   // it is ADDED to the look's own question (its JSON answer is read the same way), and only for a clip asked to act
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""} ${CREATURE_DRIFT_NOTE}`, ['));
-  assert.ok(srv.includes("const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}${beings ? ` ${beings}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ['));
+  assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
   assert.ok(driftPrompt({ middle: true }).includes('"drifted"'));
   assert.deepEqual(parseDrift('{"different": "only what was asked", "drifted": false}'), { drifted: false, what: "only what was asked" });
   // …and a clip that DID drift is dropped on this path as on every other: its scene keeps its still
-  const kept = srv.slice(srv.indexOf("const look = await (asked ? lookAtClip("), srv.indexOf("      return file;"));
+  const kept = srv.slice(srv.indexOf("const look = await (asked || beings ? lookAtClip("), srv.indexOf("      return file;"));
   assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
   assert.ok(!kept.includes("!o.ref"));
 });
@@ -569,7 +569,7 @@ test("A WIDE SHOT IS GIVEN A BIG MOVE — across, away or past, never at the len
   assert.deepEqual([...FAR_SHOTS], ["wide"]);
   // without a shot the prompt is as it was; the story hands each scene's own shot over
   assert.ok(!sceneActionsPrompt([{ visual: "A room.", seconds: 5 }], []).includes("\nSHOT: WIDE —"));
-  assert.ok(read("app", "lib", "narrated-story.server.ts").includes('caption: s.caption || "", shot: sceneShot(s), seconds:'));
+  assert.ok(read("app", "lib", "narrated-story.server.ts").includes('caption: s.caption || "", shot: sceneShot(s), creatures: creaturesIn(s.visual || ""), seconds:'));
 });
 
 test("A STORY THAT ONLY PARTLY MOVED is charged the engine's rate for the seconds that moved, the still rate for the rest", () => {
@@ -646,7 +646,7 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
   const nar = read("app", "lib", "narrated-story.server.ts");
   assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"), "a story engine (operators only already) always; today's engine by the switch");
   assert.ok(nar.indexOf("sceneActionsPrompt(") < nar.indexOf("      if (storyEngine) {\n        const full = "), "no longer only on a reference engine");
-  assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}),"));
+  assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}), ...(sceneCreatures.size ? { creatures: sceneCreatures } : {}),"));
   // the scene's own words are still never sent to today's engine: the line is all it is told to do
   const submit = srv.slice(a, c);
   assert.ok(!submit.includes("o.visuals[i]"));
@@ -654,8 +654,8 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
 
 test("TODAY'S ENGINE'S CLIP IS JUDGED AGAINST ITS PICTURE AND ITS LINE — and a clip that drifts is still dropped", () => {
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes("const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
-  const kept = srv.slice(srv.indexOf("const look = await (asked ? lookAtClip("), srv.indexOf("      return file;"));
+  assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  const kept = srv.slice(srv.indexOf("const look = await (asked || beings ? lookAtClip("), srv.indexOf("      return file;"));
   assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
   assert.ok(!kept.includes("o.ref") && !kept.includes("o.actions"), "the same on every engine");
 });
@@ -679,7 +679,7 @@ test("THE ACTION LINES ARE COUNTED IN A TOLD STORY'S COST — and today's 3.5 to
 
 /* A CAST CREATURE'S CLOSE-UP WAS MOVED (2026-12-14): its skull grew, small flames became a large orange fire, the glow
  * spread over the floor — and the look answered "only what was asked". */
-import { CREATURE_DRIFT_NOTE } from "../app/lib/ref-engines.ts";
+import { CREATURE_DRIFT_NOTE, HELD_THINGS_DRIFT_NOTE } from "../app/lib/ref-engines.ts";
 
 test("A CREATURE KEEPS WHAT MAKES IT THAT CREATURE — the look is told last, over the action line; the line is never written to change it", () => {
   const n = CREATURE_DRIFT_NOTE;
@@ -689,7 +689,7 @@ test("A CREATURE KEEPS WHAT MAKES IT THAT CREATURE — the look is told last, ov
   assert.ok(!/keeper|blue|orange|nurse|hospital/i.test(n));
   // said on every look, AFTER the action note (which calls what the line asks for expected)
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.indexOf("${CREATURE_DRIFT_NOTE}`, [") > srv.indexOf("actedDriftNote(action)"));
+  assert.ok(srv.indexOf("${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, [") > srv.indexOf("actedDriftNote(action)"));
   // …and the writer of the lines is told the same: a creature moves, it does not change
   const p = sceneActionsPrompt([{ visual: "CLOSE: a figure leans in beside the bed.", seconds: 8 }], []);
   assert.ok(p.includes("- A CREATURE KEEPS ITS LOOK:") && p.includes("never write it growing, changing shape, or its fire, glow or light flaring, spreading or changing colour"));
@@ -732,4 +732,133 @@ test("A TOLD STORY IS NEVER SOLD OR SETTLED UNDER ITS FLOOR — its seconds' cos
   assert.equal(toldFloorOf(0), 0);
   // one function for the page, the action and the settling
   assert.ok(read("app", "lib", "film-length.ts").includes('const floor = o.way === "narrated" ? toldFloor(at.engine, seconds) : 0;'));
+});
+
+/* TWO MORE RULES FROM LIVE FILMS (2026-12-14): a capless head leaned into a DETAIL clip of a hand on a pillow; a desk
+ * clock read 3:17, then 3:19, then nothing readable. */
+test("A DETAIL MOVES ONLY WHAT IT SHOWS, AND ANYTHING WRITTEN STAYS AS DRAWN — in the line's writer and in the drift look", () => {
+  const p = sceneActionsPrompt([{ visual: "A detail: a gloved hand flat on a pillow.", seconds: 6, shot: "detail" }, { visual: "Wide. A corridor.", seconds: 8, shot: "wide" }, { visual: "Two at a desk.", seconds: 7, shot: "two" }], []);
+  assert.ok(p.includes("SCENE 1 (6 seconds)\nSHOT: DETAIL — a hand or a thing fills the frame; no face is in it\nPICTURE: A detail:"));
+  assert.ok(p.includes("SCENE 2 (8 seconds)\nSHOT: WIDE —") && p.includes("SCENE 3 (7 seconds)\nPICTURE: Two at a desk."), "only a detail and a wide are marked");
+  assert.ok(p.includes("- A DETAIL SHOT (marked SHOT: DETAIL, or a PICTURE of only a hand or a thing) moves ONLY what the PICTURE shows: the hand, the object. Never bring a head, a face or a body into the frame, and never pull back, tilt up or pan to show whose hand it is."));
+  assert.ok(p.includes("- READABLE THINGS STAY AS DRAWN: any clock, sign, label, badge or screen in the PICTURE keeps the same digits, letters and marks in every frame."));
+  assert.ok(p.includes("Never write it changing, counting, ticking over, flickering, lighting up or being rewritten") && p.includes("leave it still and unread"));
+  // the look is told both, by what the FIRST image shows (it is never told the shot's name), after the creature rule
+  const n = HELD_THINGS_DRIFT_NOTE;
+  assert.ok(n.includes("with NO head or face in it") && n.includes("a head, a face or a body coming into the later images") && n.includes("pulling back or tilting up to show whose hand it is"));
+  assert.ok(n.includes("Any clock, sign, label, badge or screen in the FIRST image must read exactly the same in the later ones") && n.includes("changed, counted on, was rewritten or turned into marks that cannot be read"));
+  assert.equal(n.split('answer "drifted": true').length - 1, 2);
+  assert.ok(n.includes("too small or too blurred to read in the FIRST image is not judged"), "what could never be read is not a drift");
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes("${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ["));
+  // neither rule is sent to the VIDEO engine: it draws what it is told about (story-motion.ts → motionPrompt's own note)
+  for (const sent of [actionMotionPrompt("A hand presses the pillow."), refScenePrompt("seedance25", "A hand presses the pillow.", [])]) assert.ok(!/clock|badge|label|digits/i.test(sent));
+});
+
+/* A CAST CREATURE KEEPS ITS BEHAVIOUR IN MOTION (2026-12-14): a creature written "sits upright on the sagging bed… smiling
+ * at him" stood up in her clip, dropped her smile, looked down and turned away — and the look passed it. */
+import { creatureBehaviourNote } from "../app/lib/ref-engines.ts";
+import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "../app/lib/stock-characters.ts";
+
+test("A CAST CREATURE MOVES ONLY AS ITS OWN BEHAVIOUR LINE ALLOWS — handed to the line's writer and to the look, for every creature", () => {
+  // every stock creature has its line (the other builder's: what it does, what it never does)
+  const creatures = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].filter((c) => c.kind === "monster");
+  assert.ok(creatures.length >= 6);
+  for (const c of creatures) assert.ok(typeof c.behaviour === "string" && c.behaviour.length > 30, `${c.id} says how it behaves`);
+  for (const c of creatures) {
+    const one = { name: c.name, behaviour: c.behaviour as string };
+    // THE WRITER: the scene the creature is in carries its line; a scene it is not in carries none
+    const p = sceneActionsPrompt([{ visual: `Over the shoulder: ${c.name} sits on the bed.`, seconds: 8, shot: "over", creatures: [one] }, { visual: "A corridor.", seconds: 6 }], [c.name]);
+    assert.ok(p.includes(`SCENE 1 (8 seconds)\nCREATURE: ${c.name} — how it behaves: ${(c.behaviour as string).replace(/\s+/g, " ").trim().slice(0, 320)}\nPICTURE: Over the shoulder:`), c.id);
+    assert.ok(p.includes("SCENE 2 (6 seconds)\nPICTURE: A corridor."), c.id);
+    // THE LOOK: its expression and posture are its signature, whatever the shot was asked
+    const n = creatureBehaviourNote([one]);
+    assert.ok(n.startsWith(`THIS PICTURE HAS A CREATURE IN IT, AND THIS IS HOW IT BEHAVES: ${c.name} — `), c.id);
+    assert.ok(n.includes("Its EXPRESSION and its POSTURE in the FIRST image are its signature."), c.id);
+  }
+  const p = sceneActionsPrompt([{ visual: "A room.", seconds: 5 }], []);
+  assert.ok(p.includes("- A CREATURE MOVES ONLY AS ITS OWN LINE ALLOWS:") && p.includes("sitting stays sitting, standing stays standing, a smile stays that smile, stillness stays still"));
+  assert.ok(p.includes("It does not get up, sit down, turn away, look elsewhere or change its expression on its own.") && p.includes("Give the scene's movement to the other people and to the camera."));
+  assert.ok(!p.includes("\nCREATURE: "), "no creature in the scene: no line");
+  const n = creatureBehaviourNote([{ name: "X", behaviour: 'still, "watching"' }]);
+  for (const must of ["a fixed smile dropped, softened or became another expression", "sitting became standing, standing became sitting or crouching", "turned away or looked elsewhere when it was watching someone", "something its line says it never does", "EVEN IF the shot was asked to do so", "is not a change."]) assert.ok(n.includes(must), must);
+  assert.ok(!n.includes('"watching"'), "a quote in a line cannot close the sentence");
+  assert.equal(creatureBehaviourNote([]), "");
+  assert.equal(creatureBehaviourNote(null), "");
+  assert.equal(creatureBehaviourNote([{ name: "X", behaviour: "" }]), "", "a creature with no line is not judged by one");
+  // BY KIND: nothing in the rule or the note names one creature
+  for (const c of creatures) assert.ok(!new RegExp(`\\b${c.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(creatureBehaviourNote([{ name: "X", behaviour: "y" }])), c.id);
+  // the story finds each cast creature's line by its own portrait, per scene, and hands it to both — on every engine
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes('const behaviours: SceneCreature[] = (opts.cast || []).filter((c) => c && c.name && c.kind === "monster").map((c) => ({ name: c.name, behaviour: [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === stockIdOfFace(c.faceUrl))?.behaviour || "" })).filter((c) => !!c.behaviour);'));
+  assert.ok(nar.includes("const creaturesIn = (seen: string): SceneCreature[] => behaviours.filter((c) => presentIn(c.name, seen));"));
+  assert.ok(nar.includes("...(sceneCreatures.size ? { creatures: sceneCreatures } : {}),"));
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes("const beings = creatureBehaviourNote(o.creatures?.get(seed));"));
+  // said AFTER what the shot was asked (which calls the line's asks expected) and BEFORE the rules that stand over everything
+  const line = srv.slice(srv.indexOf("return parseDrift(String(await anthropicVision("));
+  assert.ok(line.indexOf("actedDriftNote(action)") < line.indexOf("${beings ? ` ${beings}` : \"\"}") && line.indexOf("${beings ? ` ${beings}` : \"\"}") < line.indexOf("${CREATURE_DRIFT_NOTE}"));
+});
+
+/* THE FIRST OTHER-GENRE FILM (Mystery, 2026-12-14): its wide scene's man walked out of frame by four seconds and the rest
+ * was an empty house; and the last words of scene two were still drawn on the first frame of scene three. */
+import { cardsInsideCuts, type Card } from "../app/lib/narrated-core.ts";
+
+test("EVERYONE STAYS IN FRAME AND THE ACTION FILLS ITS SECONDS — the line's writer is told both, and how long each scene runs", () => {
+  const p = sceneActionsPrompt([{ visual: "Wide. A hallway; DANIEL kneels at the letterbox.", caption: "He posted it.", seconds: 9.2, shot: "wide" }], ["DANIEL"]);
+  assert.ok(p.includes("SCENE 1 (9 seconds)"), "the writer is told the scene's length");
+  assert.ok(p.includes("- EVERYONE STAYS IN THE FRAME FOR THE WHOLE CLIP: nobody walks out of the picture, leaves through a door or passes out of sight unless the PICTURE's own words say they leave. A clip that ends on an empty room is wrong."));
+  assert.ok(p.includes("- FILL THE SECONDS: each scene says how many seconds it runs. Pace the action so it is still going at the END of them") && p.includes("never finish it in the first half") && p.includes("in the last second."));
+  // the wide rule's own examples no longer send anybody out of the picture
+  const wide = p.slice(p.indexOf("- A WIDE SHOT"), p.indexOf("- EVERYONE STAYS"));
+  assert.ok(wide.length > 100 && !wide.includes("out of sight") && !wide.includes("out of frame"));
+  assert.ok(p.includes("climbs most of the stairs."));
+});
+
+test("A CAPTION NEVER SITS OVER THE CUT — each card ends before the frame its scene is cut away on, and starts on its own scene", () => {
+  const fps = 30;
+  // scene 2's first word is heard at 9.3167 s: the cut's frame is round(9.3167 x 30) = 280, which is 9.3333 s
+  const windows = [{ t0: 0, t1: 9.3167 }, { t0: 9.3167, t1: 18.49 }, { t0: 18.49, t1: 27 }];
+  const cards: Card[] = [
+    { text: "A LETTER CAME", t0: 0.2, t1: 1.4 },
+    { text: "QUITE SAT RIGHT", t0: 8.1, t1: 9.3167, words: [{ text: "QUITE", t0: 8.1, t1: 8.5 }, { text: " SAT", t0: 8.5, t1: 8.9 }, { text: " RIGHT", t0: 8.9, t1: 9.3167 }] },
+    { text: "SHE HELD IT", t0: 9.3167, t1: 10.4 },
+    { text: "OUT TO HIM", t0: 17.6, t1: 18.49 },
+    { text: "THE END", t0: 18.49, t1: 26.5 },
+  ];
+  const out = cardsInsideCuts(cards, windows, fps);
+  const frameOf = (k: number) => Math.round(windows[k].t0 * fps); // the first frame of scene k
+  const drawnOn = (c: Card, f: number) => f / fps >= c.t0 && f / fps <= c.t1; // ffmpeg's between(t, t0, t1)
+  // BEFORE: scene two's last card was drawn on the first frame of scene three (18.49 s is frame 555, at 18.5 s — no:
+  // frame 555 is 18.5 s, after the card; the fault is the frame the cut ROUNDS DOWN to) — so the example has one of each
+  assert.equal(frameOf(1), 280);
+  assert.equal(frameOf(2), 555);
+  for (const [i, k] of [[0, 0], [1, 0], [2, 1], [3, 1], [4, 2]] as const) {
+    if (k + 1 < windows.length) for (let f = frameOf(k + 1); f < frameOf(k + 1) + 3; f++) assert.ok(!drawnOn(out[i], f), `${out[i].text} is not on frame ${f} of the next picture`);
+    if (k > 0) assert.ok(!drawnOn(out[i], frameOf(k) - 1), `${out[i].text} is not on the last frame of the picture before`);
+    assert.ok(out[i].t1 > out[i].t0 && out[i].text === cards[i].text);
+  }
+  // it is still up on the LAST frame of its own scene, and nothing that was already inside its scene moves
+  assert.ok(drawnOn(out[1], frameOf(1) - 1) && drawnOn(out[3], frameOf(2) - 1));
+  assert.deepEqual(out[0], cards[0]);
+  assert.equal(out[4].t1, 26.5);
+  // a lit word never outlasts its card
+  for (const w of out[1].words || []) assert.ok(w.t0 >= out[1].t0 && w.t1 <= out[1].t1);
+  // THE FAULT ITSELF: a cut whose frame falls BEFORE the next scene's first word (rounded down) had the old card on it
+  const early = [{ t0: 0, t1: 9.349 }, { t0: 9.349, t1: 20 }]; // round(9.349 x 30) = 280, which is 9.3333 s: before 9.349
+  const old: Card = { text: "QUITE SAT RIGHT", t0: 8.1, t1: 9.349 };
+  assert.ok(drawnOn(old, 280), "as it was: the old scene's words on the new picture's first frame");
+  assert.ok(!drawnOn(cardsInsideCuts([old], early, fps)[0], 280) && drawnOn(cardsInsideCuts([old], early, fps)[0], 279));
+  // one scene, no cards, or a card with no frame of its own left: as they came
+  assert.deepEqual(cardsInsideCuts(cards, [windows[0]], fps), cards);
+  assert.deepEqual(cardsInsideCuts([], windows, fps), []);
+  const sliver: Card = { text: "X", t0: 9.32, t1: 9.325 };
+  assert.ok(cardsInsideCuts([sliver], windows, fps)[0].t1 > cardsInsideCuts([sliver], windows, fps)[0].t0);
+  // the cut applies it once, before anything is drawn — a long story's parts and the styled look get the same cards
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  const at = nar.indexOf("o = { ...o, cards: cardsInsideCuts(o.cards, o.windows, FPS) };");
+  assert.ok(at > 0 && at < nar.indexOf("const cap = captionGraph(o.cards,") && at < nar.indexOf("return cutInParts({ ...o,"));
+  // the cut itself is on the narration, never on a clip's length: every scene is exactly its window's frames
+  assert.ok(nar.includes("const frames = o.windows.map((w, i) => Math.round((i === N - 1 ? total : w.t1) * FPS) - Math.round(w.t0 * FPS));"));
+  assert.ok(read("app", "lib", "story-motion.ts").includes("trim=end_frame=${Math.max(2, Math.round(frames))},setpts=PTS-STARTPTS"));
 });

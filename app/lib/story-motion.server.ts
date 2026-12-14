@@ -14,7 +14,7 @@ import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { checkpointJob, download, ffprobeDuration, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { MOTION_MAX_SCENES, STORY_MOTION_MODEL, actionMotionPrompt, driftEnforced, driftPrompt, motionName, motionOn, motionPrompt, motionReusable, motionSeconds, parseDrift, servable } from "./story-motion";
 import { REF_ENGINES, type StoryEngine } from "./film-engine-costs";
-import { CREATURE_DRIFT_NOTE, HELD_WHY, actedDriftNote, refSceneTake } from "./ref-engines";
+import { CREATURE_DRIFT_NOTE, HELD_THINGS_DRIFT_NOTE, HELD_WHY, actedDriftNote, creatureBehaviourNote, refSceneTake, type SceneCreature } from "./ref-engines";
 
 /** WHO IS IN A SCENE'S PICTURE, for an engine that holds a cast from portraits: each one's name and portrait (a full
  *  address the engine can fetch), in the order the scene's words are told about them. */
@@ -64,7 +64,7 @@ export type MotionResult = {
 export type SceneOutcome = { scene: number; outcome: "made" | "reused" | "held" | "drifted" | "failed"; why?: string; action?: string };
 
 /** THE CLIP IS LOOKED AT: its last frame beside the picture it was made from. Null when it cannot be looked at. */
-async function lookAtClip(base: string, seed: string, clip: string, words?: string | null, /** what the clip was ASKED to do, when it was asked to act (ref-engines.ts → actedDriftNote) */ action?: string | null): Promise<{ drifted: boolean; what: string } | null> {
+async function lookAtClip(base: string, seed: string, clip: string, words?: string | null, /** what the clip was ASKED to do, when it was asked to act (ref-engines.ts → actedDriftNote) */ action?: string | null, /** the cast creatures in the picture and how each behaves (ref-engines.ts → creatureBehaviourNote) */ beings?: string | null): Promise<{ drifted: boolean; what: string } | null> {
   const seedName = path.basename(seed);
   const endName = `${seedName.replace(/\.(?:jpe?g|png|webp)$/i, "")}-end.jpg`;
   if (!servable(seedName) || !servable(endName)) return null;
@@ -78,7 +78,7 @@ async function lookAtClip(base: string, seed: string, clip: string, words?: stri
   const middle = half > 0.5 && servable(midName) && (await runFfmpeg(["-y", "-ss", half.toFixed(2), "-i", clip, "-frames:v", "1", "-q:v", "3", mid])).status === 0 && fs.existsSync(mid);
   try {
     const { anthropicVision } = await import("./anthropic.server");
-    return parseDrift(String(await anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""} ${CREATURE_DRIFT_NOTE}`, [`${base}/renders/${seedName}`, ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
+    return parseDrift(String(await anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}${beings ? ` ${beings}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, [`${base}/renders/${seedName}`, ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
   } catch { return null; }
 }
 
@@ -110,6 +110,9 @@ export async function animateScenes(o: {
   /** ON TODAY'S ENGINE: each picture's ACTION line, by its picture (story-motion.ts → actionMotionPrompt). A scene
    *  without one is asked for as ever: its picture, held. */
   actions?: ReadonlyMap<string, string>;
+  /** THE CAST CREATURES in each picture, each with how it behaves (stock-characters.ts → behaviour), by its picture: the
+   *  look fails a clip where one's expression or posture changed. On every engine. */
+  creatures?: ReadonlyMap<string, ReadonlyArray<SceneCreature>>;
 }): Promise<MotionResult> {
   const N = o.seeds.length;
   const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [], outcomes: [] };
@@ -187,7 +190,9 @@ export async function animateScenes(o: {
       // THE CLIP IS LOOKED AT (story-motion.ts → driftPrompt): written down on the piece; dropped only when enforced
       // (a clip that was ASKED to act is judged against its picture AND what it was asked: what the line asked for is not a
       //  drift — so "drifted" on the record means a change nobody asked for, and such a clip is dropped like any other)
-      const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);
+      // (…and a cast creature in the picture is judged by its own behaviour line: its expression and posture are kept)
+      const beings = creatureBehaviourNote(o.creatures?.get(seed));
+      const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);
       if (look) {
         out.looks.push({ scene: i + 1, ...look });
         if (look.drifted && driftEnforced(process.env)) {
