@@ -67,7 +67,7 @@ import { markForFormat, markLine, moveLine, pictureText, scrubFranchise } from "
 import { castMarks, mainPlaceOf, pickedPlaceIn } from "./story-picture";
 // ONE OUTFIT A PERSON, ONE FACE (2026-12-12 — story-wardrobe.ts): what each person wears is decided once for the whole story
 // and said in every picture they are in; their face is the portrait's, said in words; and no torch in a hand nobody wrote
-import { castLock, entryWorn, faceHeld, headwearOf, nightHands, roleOutfit, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
+import { castLock, entryWorn, faceHeld, headwearOf, likenessFirst, nightHands, roleOutfit, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
@@ -568,6 +568,24 @@ export async function narratedSceneSeeds(o: {
         goesOut[i]?.why.push(whyNow.slice(0, 320));
         console.log(`[narrated] scene ${i + 1} try ${a + 1}: ${whyNow} — ${then}`);
         if (!again) break;
+      }
+      // ONE MORE GO FOR A LIKENESS (story-wardrobe.ts → likenessFirst): every go faulted, and the best of them still misses one of
+      // the MAKER'S people — their face, hair, beard or cap. One go more, the scene's own words as they were with who they are said
+      // first; kept only if it weighs less (storyFaults). At most one, on the record; STORY_LIKENESS_GO=off: as before.
+      const missedHere = !img && best && process.env.STORY_LIKENESS_GO !== "off" ? here.map((c, n) => ({ c, n })).filter(({ c, n }) => n < chosen.length && (c.kind || "person") === "person" && best!.check.seen[n] === false) : [];
+      if (missedHere.length && best) {
+        const withPlace = placeNotes.length > 0 && framedGoes < 2;
+        spendRedraw(purse, "hard");
+        const got = await drawScene(`${likenessFirst(missedHere.map(({ c, n }) => ({ name: c.name, ref: n + 1 })))}${promptOf(withPlace)}`, withPlace ? refs : people, aspect);
+        await alive();
+        const g = goesOut[i] || (goesOut[i] = { goes: 0, why: [] });
+        g.goes++;
+        if (got) drawnPictures++;
+        const seenAs = got && !(await letterboxed(got)) ? await lookAt(got) : null;
+        const faults = seenAs ? storyFaults(seenAs) : Infinity;
+        g.why.push(`one more go for ${missedHere.map(({ c }) => c.name).join(", ")}'s likeness — ${!got ? "no picture came back" : faults === 0 ? "kept, nothing wrong" : faults < best.faults ? "kept, it weighs less" : "not kept"}`);
+        if (got && seenAs && faults === 0) img = got;
+        else if (got && seenAs && faults < best.faults) { best = { img: got, faults, check: seenAs }; bestGo = g.goes; }
       }
       // THE BEST OF THE GOES STILL HAS SOMEBODY UNCLOTHED (every go had: one without it would have weighed less —
       // story-picture.ts → UNCLOTHED_FAULT): that picture is dressed by ONE edit on the story's best model and looked at

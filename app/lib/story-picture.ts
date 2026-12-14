@@ -1047,6 +1047,15 @@ export function fillPlaceMarks(marks: ReadonlyArray<string | null | undefined>, 
     return before || after || String(main || "").trim();
   });
 }
+/** NOBODY IN A VISUAL LOOKS AT THE CAMERA (2026-12-14, live c232e22f: "eyes wide toward the camera" — and he stared into the
+ *  lens). The words that turn someone to the camera, the lens or the viewer are taken out; a look that was only that is
+ *  turned off to one side. What they look at in the scene (the phone, the board, the door) is the writer's to say. */
+export function noCameraLook(visual: string | null | undefined): string {
+  return String(visual || "")
+    .replace(/\b(looks?|looking|stares?|staring|gazes?|gazing|glances?|glancing|peers?|peering)\s+(?:straight\s+|right\s+|directly\s+)?(?:at|into|toward|towards|to)\s+(?:the\s+)?(?:camera|lens|viewer)\b/gi, "$1 off to one side")
+    .replace(/,?\s*(?:straight\s+|right\s+|directly\s+)?(?:toward|towards|into|at)\s+(?:the\s+)?(?:camera|lens|viewer)\b/gi, "")
+    .replace(/\s+([,.;])/g, "$1").replace(/\s{2,}/g, " ").trim();
+}
 /** THE PLACE THE MAKER PICKED, read back off the idea (film-genres.ts → placedIdea writes it: "… It all happens here: <where>.").
  *  "" when no place was picked. */
 export function pickedPlaceIn(idea: string | null | undefined): string {
