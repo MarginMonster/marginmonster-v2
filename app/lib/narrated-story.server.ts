@@ -72,6 +72,7 @@ import { badgeNote, leadRole, roleFor, withLegs } from "./story-wardrobe";
 import { backNote, backSeen, buildOf, parseStoryPlace, storyPlacePrompt } from "./story-picture";
 import { NO_REAL_MARKS, parseStoryMarks, storyMarksPrompt } from "./story-picture";
 import { BOTH_FACES, plainWorn, storyMarksEdit, STORY_MODEL } from "./story-picture";
+import { insideView, parseStoryNear } from "./story-picture";
 import { ageHeld, ageOf } from "./story-wardrobe";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
@@ -245,7 +246,7 @@ export async function narratedSceneSeeds(o: {
    *  night wherever a scene's own words name no other time of day — story-picture.ts → storyNight. Unset: a scene is at
    *  night only where its own words, its narration or its place say so. */
   idea?: string | null;
-}): Promise<{ sceneImgs: (string | null)[]; castRef: string | null; /** the story's own characters, each with its portrait — to be shown */ castCards: StoryCastRef[]; /** the places the story comes back to, each with its design sheet — to be shown */ placeCards: StoryPlaceRef[]; /** for each scene drawn: how wrong the picture that was KEPT still is (0 = nothing; null = not drawn here), and what the look read off it */ sceneFaults: (number | null)[]; sceneChecks: (StoryKept | null)[]; /** what this drawing spent: scenes drawn, scene pictures drawn, the redraw cap and the redraws spent (story-picture.ts → redrawCap) */ placePassed?: Array<boolean | null>; /** each scene's goes, and why each was drawn again */ sceneGoes?: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string } | null>; draws: { scenes: number; pictures: number; cap: number; spent: number } }> {
+}): Promise<{ sceneImgs: (string | null)[]; castRef: string | null; /** the story's own characters, each with its portrait — to be shown */ castCards: StoryCastRef[]; /** the places the story comes back to, each with its design sheet — to be shown */ placeCards: StoryPlaceRef[]; /** for each scene drawn: how wrong the picture that was KEPT still is (0 = nothing; null = not drawn here), and what the look read off it */ sceneFaults: (number | null)[]; sceneChecks: (StoryKept | null)[]; /** what this drawing spent: scenes drawn, scene pictures drawn, the redraw cap and the redraws spent (story-picture.ts → redrawCap) */ placePassed?: Array<boolean | null>; /** each scene's goes, and why each was drawn again */ sceneGoes?: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string; /** what was decided after the last faulted go */ then?: string; /** the last-resort logo edit: kept | still marked | failed | off */ edited?: string } | null>; draws: { scenes: number; pictures: number; cap: number; spent: number } }> {
   const tmpl = filmTemplate(o.template, o.idea);
   const { aspect } = storyFrame(o.aspect);
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
@@ -352,7 +353,7 @@ export async function narratedSceneSeeds(o: {
   const placeReads: Array<{ same: boolean; sheet: string; here: string } | null> = scenes.map(() => null);
   // (…and how many goes each scene took, and why each was drawn again — on the storyboard and the piece's record)
   // (`kept`: which go was kept when every go had a fault — the one with the fewest, weighed — and `fault`: its weight)
-  const goesOut: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string } | null> = scenes.map(() => null);
+  const goesOut: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string; /** what was decided after the last faulted go */ then?: string; /** the last-resort logo edit: kept | still marked | failed | off */ edited?: string } | null> = scenes.map(() => null);
   // (…and everything the story says of its places — its idea, every scene's picture and narration, its places' own words:
   //  "The old roller rink had been closed for hours…" in the first scene's narration is the rink of every scene after it —
   //  story-picture.ts → wornAsked)
@@ -461,6 +462,8 @@ export async function narratedSceneSeeds(o: {
       const eyeNote = (stareHere || cam === "walk") && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : "";
       if (eyeNote) notes.push(eyeNote);
       if (cam === "depth") notes.push(NEAR_STAYS);
+      // (inside a place with a sheet, its windows show its surroundings, never itself — story-picture.ts → insideView)
+      if (place) { const iv = insideView(place.name, written); if (iv) notes.push(iv); }
       // (TOGETHER: both faces seen — story-picture.ts → BOTH_FACES, live 2026-12-14: MEI a dark silhouette from behind at the edge)
       if (cam === "two" && here.filter((c) => (c.kind || "person") === "person").length >= 2) notes.push(BOTH_FACES);
       // NO REAL MARK ON ANYTHING, and EACH ONE'S AGE HOLDS near or far (story-picture.ts → NO_REAL_MARKS; story-wardrobe.ts → ageHeld)
@@ -495,10 +498,13 @@ export async function narratedSceneSeeds(o: {
       let placeMiss = false;
       let studioMiss = false;
       let markMiss = false;
+      // (a WALKING figure near the camera who stares: counted — live 2026-12-14, run 4; a small far walker still is not)
+      let walkStare: string[] = [];
       const lookAtAll = async (got: string): Promise<StoryCheck | null> => {
         placeMiss = false;
         studioMiss = false;
         markMiss = false;
+        walkStare = [];
         const pic = abs(got);
         // (every picture is looked at now — at least for anybody its words do not put there: an empty room at
         //  night came back with a grown man at a screen in it, a house at dusk with a man walking up to it)
@@ -525,6 +531,7 @@ export async function narratedSceneSeeds(o: {
           placeMiss = placeRead?.same === false;
           studioMiss = placeRead?.model === true;
           markMiss = parseStoryMarks(String(marksRaw || "")) === true;
+          walkStare = cam === "walk" && parseStoryNear(String(marksRaw || "")) === true ? parseStoryLens(String(extrasRaw || "")) || [] : [];
           if (placeRead) placeReads[i] = placeRead;
           const seen = castPics.length ? parseStoryCast(String(castRaw || ""), castPics.length) : [];
           // (…and whoever is drawn TWICE — the little brother on the sofa and again on the porch: story-picture.ts)
@@ -553,7 +560,7 @@ export async function narratedSceneSeeds(o: {
         }
       };
       // (…and a place drawn other than its sheet, read in the same look — story-picture.ts → storyPlacePrompt, 2026-12-14)
-      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ").slice(0, 400); } return c && (placeMiss || markMiss || studioMiss) ? { ...c, ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}) } : c; };
+      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ").slice(0, 400); } return c && (placeMiss || markMiss || studioMiss || walkStare.length) ? { ...c, ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}), ...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {}) } : c; };
       // up to three goes: a failed draw is tried again, so is a picture that came back letterboxed (kept
       // only if every go did, and then the cut crops into it), and so is one the look found wrong — told
       // what was wrong. The best of the goes is kept, so a picky look can never leave a scene bare.
@@ -603,7 +610,7 @@ export async function narratedSceneSeeds(o: {
         // (a REAL logo: the outfit is said plain from now on in this scene's notes — story-picture.ts → plainWorn)
         if (seenAs!.realMark && wardrobeOn) here.forEach((c) => { const w = wornIn(c.name, i).worn; if (!w || w.includes("completely plain fabric")) return; const plain = plainWorn(w); for (let k = 0; k < notes.length; k++) if (notes[k].includes(w)) notes[k] = notes[k].split(w).join(plain); });
         // (a stare the shot does not ask for: the next go is told FIRST where those eyes go — story-picture.ts → eyelineLine)
-        if (stareHere && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n, eyeTarget((written.split(/[;:.]/).find((c) => c.includes(n)) || written)))).join(" ")} ${first}`;
+        if ((stareHere || cam === "walk") && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n, eyeTarget((written.split(/[;:.]/).find((c) => c.includes(n)) || written)))).join(" ")} ${first}`;
         // IS IT DRAWN AGAIN? A band a crop puts right, and nothing else wrong, is covered at once (story-picture.ts → coverNow:
         // below, after the goes — review of S14). A hard fault is drawn again whatever the purse holds; a stare or a run-down
         // room only while the story's purse lasts (story-picture.ts → faultTier, spendRedraw); past it, the best try is kept
@@ -614,6 +621,7 @@ export async function narratedSceneSeeds(o: {
         const then = again ? "drawing it again" : cover ? "a band a crop puts right, and nothing else — covered, not drawn again" : a < 2 ? `the story's redraws${tier === "stare" ? " for a stare" : ""} are spent (${purse.spent} of ${purse.cap} in all, ${purse.spentStares} of ${purse.stares} on stares) — keeping its best try` : "keeping its best try";
         const whyNow = [seenAs!.unclothed ? `somebody unclothed (${seenAs!.unclothedWho || "somewhere in it"})` : "", seenAs!.panels ? "split into panels" : "", seenAs!.seen.includes(false) ? `cast not in it (${here.map((c, n) => (seenAs!.seen[n] ? "" : `${c.name}${castRead[n] ? ` — their picture: ${castRead[n].own}; here: ${castRead[n].here}` : ""}`)).filter(Boolean).join("; ")})` : "", (seenAs!.twice || []).some(Boolean) ? "somebody drawn twice" : "", seenAs!.extra ? "somebody the words do not put there" : "", seenAs!.outside ? "whoever looks out stood outside" : "", seenAs!.lens?.length ? `${seenAs!.lens.join(" and ")} stared into the lens` : "", seenAs!.grimy ? "the place came out run-down" : "", seenAs!.inset ? "a smaller picture pasted into it" : "", seenAs!.notNight ? "a night scene drawn as dusk or day" : "", seenAs!.realMark ? "a real logo or emblem on something" : "", seenAs!.studio ? "the place drawn as a model or on a studio floor" : "", seenAs!.placeOff ? `another place than its sheet${placeReads[i] ? ` (sheet: ${placeReads[i]!.sheet}; here: ${placeReads[i]!.here})` : ""}` : "", seenAs!.band ? `an empty band or a doubled strip (${[...seenAs!.band.sides, ...seenAs!.band.doubled.map((s) => `doubled ${s}`)].join(", ")})` : ""].filter(Boolean).join(", ");
         goesOut[i]?.why.push(whyNow.slice(0, 320));
+        if (goesOut[i]) goesOut[i]!.then = then.slice(0, 200);
         console.log(`[narrated] scene ${i + 1} try ${a + 1}: ${whyNow} — ${then}`);
         if (!again) break;
       }
@@ -653,6 +661,7 @@ export async function narratedSceneSeeds(o: {
       // the emblems off (story-picture.ts → storyMarksEdit, the clothing edit's way, on the story's model — about the price of a
       // draw) and looked at again. Clean, it is kept; still marked, the picture is kept as it was and its scene flagged.
       // STORY_MARKS_EDIT=off: no edit, kept and flagged.
+      if (!img && best?.check.realMark && process.env.STORY_MARKS_EDIT === "off" && goesOut[i]) goesOut[i]!.edited = "off — kept and flagged";
       if (!img && best?.check.realMark && process.env.STORY_MARKS_EDIT !== "off") {
         const was = best;
         try {
@@ -662,8 +671,11 @@ export async function narratedSceneSeeds(o: {
           drawnPictures++;
           const still = edited ? parseStoryMarks(String(await anthropicVision(storyMarksPrompt(), [abs(edited) || edited], { maxTokens: 200, model: "claude-sonnet-4-6" }).catch(() => ""))) : null;
           goesOut[i]?.why.push(still === false ? "a real logo — taken off by one edit" : "a real logo — one edit could not take it off: kept and flagged");
+          if (goesOut[i]) goesOut[i]!.edited = !edited ? "no picture came back" : still === false ? "kept" : "still marked";
+          console.log(`[narrated] scene ${i + 1}: every go had a real logo — one edit: ${goesOut[i]?.edited || (still === false ? "kept" : "still marked")}`);
           if (edited && still === false) { const { realMark: _mark, ...rest } = was.check; best = { img: edited, faults: storyFaults(rest), check: rest }; if (!best.faults) img = edited; }
         } catch (e) {
+          if (goesOut[i]) { goesOut[i]!.edited = "failed"; goesOut[i]!.why.push(`a real logo — the edit failed: ${e instanceof Error ? e.message.slice(0, 80) : e}`); }
           console.error(`[narrated] scene ${i + 1}: the logo could not be edited off — kept and flagged: ${e instanceof Error ? e.message.slice(0, 120) : e}`);
         }
         await alive();
@@ -1249,7 +1261,7 @@ export async function generateNarratedStory(opts: {
   let pictureFaults: ReturnType<typeof keptFaults> = [];
   let pictureDraws: { scenes: number; pictures: number; cap: number; spent: number } | null = null;
   let placePassed: Array<boolean | null> | null = null;
-  let sceneGoes: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string } | null> | null = null;
+  let sceneGoes: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string; /** what was decided after the last faulted go */ then?: string; /** the last-resort logo edit: kept | still marked | failed | off */ edited?: string } | null> | null = null;
   if (resume.ckPictureFaults) { try { const p = JSON.parse(resume.ckPictureFaults); if (Array.isArray(p)) pictureFaults = p; } catch { /* none kept */ } }
   let imgs: (string | null)[] = [];
   if (resume.ckImages) { try { imgs = JSON.parse(resume.ckImages) as (string | null)[]; } catch { imgs = []; } }

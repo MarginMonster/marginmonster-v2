@@ -156,7 +156,7 @@ test("a near face is told where its eyes go, harder after a stare; NEAR AND FAR 
   const srv = src("../app/lib/narrated-story.server.ts");
   assert.ok(srv.includes("const eyeNote = (stareHere || cam === \"walk\") && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : \"\";"));
   assert.ok(srv.includes("if (cam === \"depth\") notes.push(NEAR_STAYS);"));
-  assert.ok(srv.includes("if (stareHere && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n,"));
+  assert.ok(srv.includes("if ((stareHere || cam === \"walk\") && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n,"));
 });
 
 test("a told story still more than a tenth long is cut last, by whole sentences, its ending kept (live 12-14: 36 s quoted, 43.3 s made)", async () => {
@@ -232,7 +232,7 @@ test("B/C/D/E: a back view keeps build, cap and clothes; the place is checked ag
   const { TOLD_ONE_VIEW } = await import("../app/lib/natural-lines.ts");
   assert.ok(TOLD_ONE_VIEW.startsWith("ONE VIEW A PICTURE"));
   const n = src("../app/lib/narrated-story.server.ts");
-  assert.ok(n.includes("const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got);") && n.includes("...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}) } : c; };"));
+  assert.ok(n.includes("const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got);") && n.includes("...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}), ...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {}) } : c; };"));
   assert.ok(n.includes("anthropicVision(storyPlacePrompt(`${place.name}: ${place.look}`), [pic, placeUrl]"));
   assert.ok(n.includes("notes.push(backNote(c.name,") && n.includes("const badge = badgeNote("));
 });
@@ -243,7 +243,7 @@ test("Mystery re-run 12-14: no real logo (words, picture, check), a walker looks
   assert.equal(sw.noRealOrgs("a navy USPS uniform shirt with the U.S. Postal Service eagle"), "a navy postal uniform shirt");
   assert.equal(sw.noRealOrgs("a FedEx van and an NYPD cruiser"), "a delivery van and a police cruiser");
   assert.equal(sw.noRealOrgs("the Amazon rainforest and a subway platform"), "the Amazon rainforest and a subway platform");
-  assert.equal(sw.storyWardrobe({ name: "Omar", entry: "a navy USPS uniform shirt", scenes: [{ words: "Omar", in: true }] })[0]?.worn, "a navy postal uniform shirt");
+  assert.equal(sw.storyWardrobe({ name: "Omar", entry: "a navy USPS uniform shirt", scenes: [{ words: "Omar", in: true }] })[0]?.worn, "a navy work shirt", "the organisation kind goes at the first draw too (run 4)");
   assert.ok(sp.NO_REAL_MARKS.includes("no real company's, service's, police force's"));
   assert.equal(sp.parseStoryMarks('{"marks":"an eagle emblem","real":true}'), true);
   assert.equal(sp.storyFaults({ seen: [true], panels: false, realMark: true }), 4);
@@ -259,7 +259,7 @@ test("Mystery re-run 12-14: no real logo (words, picture, check), a walker looks
   const n = src("../app/lib/narrated-story.server.ts");
   assert.ok(n.includes("const eyeNote = (stareHere || cam === \"walk\") && here.length ?") && n.includes("notes.push(NO_REAL_MARKS);") && n.includes("anthropicVision(storyMarksPrompt(), [pic]"));
   assert.ok(n.includes("if (g && castRead.length) g.read = castRead.map("));
-  assert.ok(src("../app/lib/film-engine.server.ts").includes("if (narrated) list = list.map((s) => ({ ...s, visual: noRealOrgs(s.visual) }));"));
+  assert.ok(src("../app/lib/film-engine.server.ts").includes("if (narrated) list = list.map((s) => ({ ...s, visual: genericWorn(noRealOrgs(s.visual)) }));"));
 });
 
 test("Mystery run 3 (12-14): the place is real and full size, never a model; inside an outside-sheeted place passes; a logo fault turns the outfit plain, then one edit; a habitual night is not this hour; TOGETHER shows both faces", async () => {
@@ -285,4 +285,50 @@ test("Mystery run 3 (12-14): the place is real and full size, never a model; ins
   assert.ok(n.includes("if (cam === \"two\" && here.filter((c) => (c.kind || \"person\") === \"person\").length >= 2) notes.push(BOTH_FACES);"));
   assert.ok(n.includes("if (seenAs!.realMark && wardrobeOn) here.forEach((c) => { const w = wornIn(c.name, i).worn;"));
   assert.ok(n.includes("if (!img && best?.check.realMark && process.env.STORY_MARKS_EDIT !== \"off\") {") && n.includes("prompt: storyMarksEdit"));
+});
+
+/* 2026-12-14 — Mystery run 4 leftovers (TEST: stock cast DANIEL). */
+import { genericWorn } from "../app/lib/story-wardrobe.ts";
+import { insideView, parseStoryNear, storyMarksPrompt } from "../app/lib/story-picture.ts";
+
+test("an organisation's kind on a garment goes at the FIRST draw — the bag that says the job stays", () => {
+  assert.equal(genericWorn("a navy-blue postal-service short-sleeved shirt"), "a navy-blue short-sleeved work shirt");
+  assert.equal(genericWorn("a postal uniform, navy trousers and a brown leather mail satchel"), "a work uniform, navy trousers and a brown leather mail satchel");
+  assert.equal(genericWorn("a grey courier jacket over a hoodie"), "a grey work jacket over a hoodie");
+  assert.equal(genericWorn("a dark blue police uniform"), "a dark blue police uniform", "police, fire, security left as they are");
+  assert.equal(genericWorn("a brown leather mail satchel over one shoulder"), "a brown leather mail satchel over one shoulder");
+  const d = storyWardrobe({ name: "Daniel", entry: "Daniel: a navy-blue postal-service short-sleeved shirt, grey trousers", scenes: [{ words: "WALKING: Daniel strides up the path, letter held out", in: true }] });
+  assert.ok(!/postal/i.test(d[0]?.worn || ""), d[0]?.worn);
+  assert.equal(roleOutfit("Daniel, a postman, brings a letter to the empty house.")?.worn.includes("patch"), false, "the table's postman has no patch");
+  assert.ok(src("../app/lib/film-engine.server.ts").includes("visual: genericWorn(noRealOrgs(s.visual))"));
+});
+
+test("the last-resort logo edit is on the page's record whatever happened, and runs past a spent purse", () => {
+  const n = src("../app/lib/narrated-story.server.ts");
+  const block = n.slice(n.indexOf("if (!img && best?.check.realMark && process.env.STORY_MARKS_EDIT !== \"off\")"));
+  assert.ok(!/spendRedraw/.test(block.slice(0, block.indexOf("// A PICTURE STILL BANDED"))), "the edit never asks the purse");
+  assert.ok(n.includes('goesOut[i]!.edited = !edited ? "no picture came back" : still === false ? "kept" : "still marked";'));
+  assert.ok(n.includes('goesOut[i]!.edited = "failed";'));
+  assert.ok(n.includes('goesOut[i]!.edited = "off — kept and flagged";'));
+  assert.ok(n.includes("goesOut[i]!.then = then.slice(0, 200);"));
+  assert.ok(src("../app/lib/narrated-core.ts").includes("edited?: string }"));
+});
+
+test("a WALKING figure NEAR the camera who stares counts; a small far walker does not", () => {
+  assert.equal(parseStoryNear('{"marks": "none", "real": false, "near": true}'), true);
+  assert.equal(parseStoryNear('{"marks": "none", "real": false, "near": false}'), false);
+  assert.equal(parseStoryNear('{"marks": "none", "real": false}'), null, "an old answer: nothing counted");
+  assert.ok(storyMarksPrompt().includes('"near": true or false'));
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes('walkStare = cam === "walk" && parseStoryNear(String(marksRaw || "")) === true ? parseStoryLens(String(extrasRaw || "")) || [] : [];'));
+  assert.ok(n.includes("...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {})"));
+});
+
+test("seen from inside a sheeted place, its windows show its surroundings, never itself", () => {
+  const p = "the pale green house";
+  assert.match(insideView(p, "Inside the hallway, Daniel turns the letter over by the window"), /never the pale green house itself/);
+  assert.match(insideView(p, "In the kitchen, MEI listens at the back door"), /SURROUNDINGS/);
+  assert.equal(insideView(p, "WALKING: Daniel strides up the path to the pale green house"), "", "outside: nothing said");
+  assert.equal(insideView(p, "Inside, MEI watches from the house across the street"), "", "the camera in another building looking at it");
+  assert.ok(src("../app/lib/narrated-story.server.ts").includes("const iv = insideView(place.name, written); if (iv) notes.push(iv);"));
 });

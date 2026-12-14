@@ -47,7 +47,7 @@ const ROLE_OUTFITS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bpilots?\b/i, "a white short-sleeved pilot's shirt with black-and-gold epaulettes, black trousers and black shoes"],
   [/\b(?:waiters?|waitress(?:es)?|bartenders?)\b/i, "a white long-sleeved shirt, a black waistcoat, black trousers and a black apron"],
   // (…and the jobs a story gives most often — live 2026-12-14, the Mystery's village postman drawn in his portrait's plaid)
-  [/\b(?:postm[ae]n|postwom[ae]n|mail ?carriers?|mailm[ae]n|letter carriers?|post(?:al)? workers?)\b/i, "a light blue short-sleeved postal uniform shirt with a small patch on the sleeve, navy trousers, black shoes and a brown leather mail satchel over one shoulder"],
+  [/\b(?:postm[ae]n|postwom[ae]n|mail ?carriers?|mailm[ae]n|letter carriers?|post(?:al)? workers?)\b/i, "a light blue short-sleeved work shirt, navy trousers, black shoes and a brown leather mail satchel over one shoulder"],
   [/\b(?:couriers?|delivery (?:drivers?|m[ae]n|riders?|guys?)|parcel drivers?)\b/i, "a dark grey short-sleeved courier polo shirt, dark grey work trousers, black trainers and a black shoulder bag"],
   [/\blibrarians?\b/i, "a beige cardigan over a white collared shirt, brown corduroy trousers and brown leather shoes"],
   [/\b(?:shopkeepers?|shop ?assistants?|store clerks?|clerks?|cashiers?|grocers?)\b/i, "a dark green long-sleeved shirt under a plain tan shop apron, dark trousers and black shoes"],
@@ -121,6 +121,16 @@ const REAL_ORGS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:Starbucks|McDonald['’]?s|Burger\s+King|KFC|Walmart|Costco|Tesco|Sainsbury['’]?s|Aldi|Lidl|IKEA|Home\s+Depot|7-?Eleven|Uber(?:\s+Eats)?|Lyft|DoorDash|Deliveroo)(?:['’]s)?\b/g, "shop"],
   [/\b(?:Nike|Adidas|Under\s+Armour|Coca-?Cola|Pepsi|Red\s+Bull)(?:['’]s)?\b/g, ""],
 ];
+/** …AND NO ORGANISATION'S KIND ON A GARMENT, from the first draw (live 2026-12-14, the Mystery run 4: "a navy-blue postal-service
+ *  short-sleeved shirt" drew a patch on its chest on both goes). The kind next to a garment — postal, post-office, mail, courier,
+ *  delivery, airline, hospital, "-service", company — goes, and the garment is a WORK one: "a navy-blue short-sleeved work shirt".
+ *  The bag or tool that says the job (a mail satchel) is left. A police, fire or security uniform is left as it is. */
+const ORG_KIND = String.raw`(?:postal(?:[- ]service)?|post[- ]office|mail(?:[- ]carrier)?|courier|delivery|airline|hospital|company|corporate|[\p{L}]+-service)`;
+const GARMENT_AFTER = new RegExp(String.raw`\b${ORG_KIND}\s+((?:[\p{L}-]+\s+){0,2}?)(?:uniform\s+)?(shirts?|polos?|tunics?|jackets?|tops?|blouses?|shorts|trousers|skirts?|uniforms?|caps?|hats?|vests?)\b`, "giu");
+export function genericWorn(worn: string | null | undefined): string {
+  const s = String(worn || "");
+  return s.replace(GARMENT_AFTER, (_m, mid: string, g: string) => (/^uniforms?$/i.test(g) ? `${mid}work uniform` : /^(?:shirts?|polos?|tunics?|jackets?|tops?|blouses?|vests?)$/i.test(g) ? `${mid}work ${g}` : `${mid}${g}`)).replace(/\bwork\s+work\b/gi, "work").replace(/\s{2,}/g, " ");
+}
 export function noRealOrgs(text: string | null | undefined): string {
   let s = String(text || "");
   for (const [re, as] of REAL_ORGS) s = s.replace(re, as);
@@ -322,7 +332,7 @@ export const DAY_NAMED = /\b(?:morning|sunrise|daylight|sunlight|sunlit|sunny|no
  *  (entryWorn) — the story's own dress from its first scene. */
 export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: string; in: boolean; night?: boolean }>; others?: ReadonlyArray<string>; ownWorld?: boolean; entry?: string | null; /** a role's working clothes, when the writer gave none — roleOutfit */ table?: string | null }): Array<Worn | null> {
   // (no real organisation's name in what they wear — noRealOrgs, live 2026-12-14)
-  o = { ...o, entry: o.entry ? noRealOrgs(o.entry) : o.entry };
+  o = { ...o, entry: o.entry ? genericWorn(noRealOrgs(o.entry)) : o.entry };
   const PORTRAIT: Worn = tidy(o.entry) ? { worn: tidy(o.entry).slice(0, 140), from: "story" } : tidy(o.table) ? { worn: tidy(o.table).slice(0, 140), from: "table" } : { worn: "", from: "portrait" };
   const nightclothes: Worn = { worn: o.ownWorld ? NIGHTCLOTHES_OWN_WORLD : NIGHTCLOTHES, from: "night" };
   let base: Worn = PORTRAIT;
