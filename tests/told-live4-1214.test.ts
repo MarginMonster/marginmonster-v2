@@ -140,3 +140,21 @@ test("the portrait read says EXACTLY what is on their head, and the cap line and
   const srv = src("../app/lib/narrated-story.server.ts");
   assert.ok(srv.includes("storyCastPrompt(castPics.length, castSigs, castHats)") && srv.includes("const castHats = cam === \"detail\" ? [] :"));
 });
+
+test("a near face is told where its eyes go, harder after a stare; NEAR AND FAR keeps its near place; the check judges only people in the place (live 12-14, the motel)", async () => {
+  const { eyelineNote, eyelineLine, eyeTarget, NEAR_STAYS, PRINTED_FACES, storyCastPrompt } = await import("../app/lib/story-picture.ts");
+  const v = "NEAR AND FAR: Omar stands close behind the front desk, chest up, gripping a corded phone whose extension light glows red for room nine; far off down the shadowed walkway, a thin curtain glows orange.";
+  assert.equal(eyelineNote("depth", v, ["Omar", "Mei"]), "WHERE OMAR LOOKS: Omar's eyes are ON the corded phone, head turned toward it, face seen three-quarter to the camera — never looking into the lens.");
+  assert.ok(eyelineNote("close", "CLOSE: Mei, her eyes fixed on the pot of broth bubbling over.", ["Mei"]).includes("Mei's eyes are ON the pot of broth bubbling over"));
+  assert.ok(eyelineNote("close", "CLOSE: Omar's face, sweat on his brow.", ["Omar"]).includes("looks off past the camera at something out of frame"));
+  assert.equal(eyelineNote("wide", "WIDE: Omar small in the doorway.", ["Omar"]), "");
+  assert.equal(eyelineNote("depth", "NEAR AND FAR: a door frame close at the edge; far off, Omar walks down the hall.", ["Omar"]), "");
+  assert.equal(eyeTarget("staring into the camera"), "");
+  assert.ok(eyelineLine("Omar", "the corded phone", true).startsWith("EYES FIRST: in the last try Omar stared straight into the camera"));
+  assert.ok(NEAR_STAYS.includes("THROUGH a window, a door or an opening") && !/motel|front desk/i.test(NEAR_STAYS));
+  assert.ok(storyCastPrompt(2).includes(PRINTED_FACES) && PRINTED_FACES.includes("name badge or ID card") && PRINTED_FACES.includes("character 1: …\" for the second image"));
+  const srv = src("../app/lib/narrated-story.server.ts");
+  assert.ok(srv.includes("const eyeNote = stareHere && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : \"\";"));
+  assert.ok(srv.includes("if (cam === \"depth\") notes.push(NEAR_STAYS);"));
+  assert.ok(srv.includes("if (stareHere && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n,"));
+});

@@ -221,6 +221,7 @@ export function wardrobeTrace(o: { treatment: FilmTreatment; cast?: ReadonlyArra
 // (where each scene was set, for the record — story-picture.ts → placeTrace)
 export { placeTrace, type PlaceTrace } from "./story-picture";
 import { placeTrace } from "./story-picture";
+import { eyelineLine, eyelineNote, eyeTarget, NEAR_STAYS } from "./story-picture";
 export async function narratedSceneSeeds(o: {
   template?: string; treatment: FilmTreatment; cast?: StoryCast; aspect?: string; /** draw only this scene, or only these */ only?: number | number[]; castRef?: string | null;
   /** A JOB THAT IS DRAWING SAYS SO (2026-11-25, stories up to five minutes): called whenever a picture comes back.
@@ -444,6 +445,10 @@ export async function narratedSceneSeeds(o: {
       if (toldPlaceOn(process.env) && placeHolds(placeOfIdea(o.idea))) notes.push(placeHolds(placeOfIdea(o.idea)));
       const wornHere = cam === "detail" || wornAsked(`${written} ${scene.caption || ""} ${setAt ? `${setAt.name}: ${setAt.look}` : ""}`, storyWords, idea);
       const stareHere = stareCounts(cam, written);
+      // WHERE A NEAR FACE LOOKS, said — and a NEAR AND FAR keeps its near place (story-picture.ts → eyelineNote, NEAR_STAYS)
+      const eyeNote = stareHere && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : "";
+      if (eyeNote) notes.push(eyeNote);
+      if (cam === "depth") notes.push(NEAR_STAYS);
       // (a genre whose world is its OWN — Fantasy, film-genres.ts → ownWorld — is told everybody is clothed, and not that
       //  its places look the way they look TODAY: "no cottage and no castle unless they name one", 2026-11-25)
       // (whoever the story dresses here is let out of the lock's "the same clothing" — story-wardrobe.ts → castLock)
@@ -558,6 +563,8 @@ export async function narratedSceneSeeds(o: {
         if (best.img === got) bestGo = a + 1;
         fix = storyFix(seenAs!, here.map((c) => c.name), here.map((c) => c.kind || "person"));
         first = storyFirst(seenAs);
+        // (a stare the shot does not ask for: the next go is told FIRST where those eyes go — story-picture.ts → eyelineLine)
+        if (stareHere && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n, eyeTarget((written.split(/[;:.]/).find((c) => c.includes(n)) || written)))).join(" ")} ${first}`;
         // IS IT DRAWN AGAIN? A band a crop puts right, and nothing else wrong, is covered at once (story-picture.ts → coverNow:
         // below, after the goes — review of S14). A hard fault is drawn again whatever the purse holds; a stare or a run-down
         // room only while the story's purse lasts (story-picture.ts → faultTier, spendRedraw); past it, the best try is kept
