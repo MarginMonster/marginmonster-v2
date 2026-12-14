@@ -223,7 +223,7 @@ test("MADE ON ANOTHER ENGINE: the cheaper of quoted and run is what is kept — 
   const q = read("app", "lib", "job-queue.server.ts");
   const settle = between(q, "async function settleFilmEngine(", "/** Refund a terminally-failed pre-paid job EXACTLY ONCE.");
   assert.ok(settle.includes('if (p.freeGen || !p.prePaid || p.ckFilmEngineRefunded || typeof p.quotedEngine !== "string") return;'));
-  assert.ok(settle.includes("const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta) }, tokensAt);"));
+  assert.ok(settle.includes("const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta), moved: movedSecondsOnRecord(meta) }, tokensAt);"));
   const claim = settle.indexOf("await checkpointJob(jobId, { ckFilmEngineRefunded: true });"), credit = settle.indexOf("await refundTokens(o.shopId, owed,"), noted = settle.indexOf("await checkpointJob(jobId, { ckFilmEngineRefundedAmount: owed });");
   assert.ok(claim > 0 && credit > claim && noted > credit, "claim, credit, record");
   assert.ok(!settle.includes("spendTokens"), "the settling never takes a token");

@@ -26,7 +26,7 @@ import { awardXp, checkLevelAchievements, unlockAchievement, checkCreationAchiev
 import { XP_EVENTS } from "./achievements";
 import { refundTokens } from "./tokens.server";
 import { TOKEN_COST } from "./plan-config";
-import { engineRefundOwed, ranEngineOf, ranSecondsOf } from "./film-engine-costs";
+import { engineRefundOwed, movedSecondsOnRecord, ranEngineOf, ranSecondsOf } from "./film-engine-costs";
 import { tokensAt } from "./film-length";
 import { launchCampaign } from "./campaign-launch.server";
 import { runDecisioningPass } from "./decisioning-engine.server";
@@ -274,8 +274,25 @@ async function settleFilmEngine(o: { assetId: string; shopId: string; payload: R
     try { meta = JSON.parse(asset?.metaJson || "{}") as Record<string, unknown>; } catch { /* a record nobody can read says nothing */ }
     const ran = ranEngineOf(meta);
     // (…and a story that came out shorter than its quote is worth the seconds it runs — film-engine-costs.ts → ranSecondsOf)
-    const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta) }, tokensAt);
-    if (!(owed > 0)) return;
+    const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta), moved: movedSecondsOnRecord(meta) }, tokensAt);
+    // WHAT WAS SETTLED IS WRITTEN ON THE PIECE (2026-12-14): quoted on what for how long, what ran, how long it runs,
+    // how much of it moved, what was charged and what went back — read by operators at /web/archive?timing=<id>.
+    // Written against the blob it was READ from (tests/no-blind-writes): a write that lost a race re-reads and tries
+    // again. A record that cannot be written costs the film nothing.
+    const record = async (refunded: number) => {
+      try {
+        const settled = { quotedEngine: p.quotedEngine, quotedSeconds: Number(p.quotedSeconds) || 0, ran, ranSeconds: ranSecondsOf(meta), movedSeconds: movedSecondsOnRecord(meta), charged, refunded };
+        for (let k = 0; k < 3; k++) {
+          const now = await db.asset.findUnique({ where: { id: o.assetId }, select: { metaJson: true } });
+          if (!now) return; // the piece was deleted meanwhile
+          let m: Record<string, unknown> = {};
+          try { m = JSON.parse(now.metaJson || "{}") as Record<string, unknown>; } catch { return; }
+          const noted = await db.asset.updateMany({ where: { id: o.assetId, metaJson: now.metaJson }, data: { metaJson: JSON.stringify({ ...m, settled }) } });
+          if (noted.count > 0) return;
+        }
+      } catch { /* the film is delivered either way */ }
+    };
+    if (!(owed > 0)) { await record(0); return; }
     const { checkpointJob } = await import("./ugc-ad-pipeline.server");
     await checkpointJob(jobId, { ckFilmEngineRefunded: true }); // claim BEFORE crediting
     p.ckFilmEngineRefunded = true;
@@ -283,6 +300,7 @@ async function settleFilmEngine(o: { assetId: string; shopId: string; payload: R
       await refundTokens(o.shopId, owed, typeof p.chargedFromExtra === "number" ? p.chargedFromExtra : 0);
       await checkpointJob(jobId, { ckFilmEngineRefundedAmount: owed });
       p.ckFilmEngineRefundedAmount = owed;
+      await record(owed);
       console.log(`[film] quoted on ${p.quotedEngine} for ${p.quotedSeconds}s, made on ${ran}${ranSecondsOf(meta) ? ` and runs ${ranSecondsOf(meta)}s` : ""} — ${owed} tokens returned to shop ${o.shopId}`);
     } catch (e) {
       console.error(`[film] ENGINE REFUND FAILED after being claimed — shop ${o.shopId} is owed ${owed} tokens: `, e instanceof Error ? e.message.slice(0, 200) : e);

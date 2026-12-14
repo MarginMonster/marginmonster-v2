@@ -236,7 +236,7 @@ test("a clip never costs a story", () => {
   assert.ok(nar.includes("const run = await runFfmpeg(build(withCaps, kb, mus, false, false));"), "every older rung is cut without clips");
   assert.ok(nar.includes("if (!c || !fs.existsSync(c)) return null;"), "a clip that is not on the disk is not a clip");
   // the piece says what moved, what was paid for, and why any scene did not
-  assert.ok(nar.includes("...(motion ? { motion: { engine: motionEngineName, scenes: motion.clips.filter(Boolean).length, of: stills.length, made: motion.made, reused: motion.reused, seconds: motion.seconds, ...(motion.faults.length ? { faults: motion.faults.slice(0, 8) } : {}), ...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {}) } } : {}),"));
+  assert.ok(nar.includes("...(motion ? { motion: { engine: motionEngineName, scenes: motion.clips.filter(Boolean).length, of: stills.length, made: motion.made, reused: motion.reused, seconds: motion.seconds, movedSeconds: movedSecondsOf(motion.clips, windows), ...(motion.faults.length ? { faults: motion.faults.slice(0, 8) } : {}), ...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {}), ...(motion.outcomes.length ? { outcomes: motion.outcomes.slice(0, 60) } : {}) } } : {}),"));
   // a job that starts again is handed the clips it was waiting for
   const jq = read("app", "lib", "job-queue.server.ts");
   assert.ok(jq.includes("ckMotion: payload.ckMotion as string | undefined,"));

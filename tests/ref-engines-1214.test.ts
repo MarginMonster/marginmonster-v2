@@ -523,5 +523,85 @@ test("A STORY THAT CAME OUT SHORTER THAN ITS QUOTE is worth the seconds it runs 
   for (const m of [{}, null, { ranSeconds: "x" }, { ranSeconds: -3 }]) assert.equal(ranSecondsOf(m), 0);
   // the story writes how long it runs — its narration and the tail — and the worker settles by it
   assert.ok(read("app", "lib", "narrated-story.server.ts").includes("ranSeconds: Math.round((windows[windows.length - 1].t1 + TAIL_S) * 10) / 10,"));
-  assert.ok(read("app", "lib", "job-queue.server.ts").includes("quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta) }, tokensAt);"));
+  assert.ok(read("app", "lib", "job-queue.server.ts").includes("quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta), moved: movedSecondsOnRecord(meta) }, tokensAt);"));
+});
+
+/* THE THIRD LIVE STORY (2026-12-14, "The Fourth Floor Round"): its climax — a creature leaning in, seen close — got no
+ * clip and its record had no line for the scene; its first scene was a wide corridor whose nurse moved a cart one metre;
+ * and it was charged the engine's rate for all its seconds though a third of it never moved. */
+import { FAR_SHOTS, HELD_WHY } from "../app/lib/ref-engines.ts";
+import { movedSecondsOnRecord } from "../app/lib/film-engine-costs.ts";
+import { cameraMove } from "../app/lib/narrated-core.ts";
+test("EVERY SCENE'S OUTCOME IS ON THE RECORD — held by our rule, made, reused, drifted, or failed in the provider's own words", () => {
+  const srv = read("app", "lib", "story-motion.server.ts");
+  // the one path that left a scene without a clip and without a word: a creature's close-up, held by our own rule
+  const held = srv.indexOf('if (o.still?.[i]) out.outcomes.push({ scene: i + 1, outcome: "held", why: HELD_WHY });');
+  assert.ok(held > 0 && held < srv.indexOf("if (o.still?.[i]) { console.log("), "written down before the scene is passed over");
+  assert.ok(/kept as its picture by our own rule/.test(HELD_WHY) && /engine was not asked/.test(HELD_WHY));
+  // a scene that has no clip says why, in the words that came (600 characters of them on a reference engine — never reworded)
+  assert.ok(srv.includes('out.outcomes.push(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" : "made" } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" : "failed", why: fault?.error || "no reason was given" });'));
+  assert.ok(srv.includes("slice(0, o.ref ? 600 : 180) }); }"));
+  // a refusal is asked ONCE: nothing in the scene loop asks again, and no words are changed to get one through
+  const loop = srv.slice(srv.indexOf("const worker = async () => {"), srv.indexOf("await Promise.all(Array.from("));
+  assert.equal(loop.split("clipFor(i)").length - 1, 1);
+  assert.ok(!/retry|again/i.test(loop));
+  // a long story's runs keep each scene's own number; the piece keeps the list beside the seconds that moved
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes("out.outcomes.push(...run.outcomes.map((x) => ({ ...x, scene: x.scene + from })));"));
+  assert.ok(nar.includes("...(motion.outcomes.length ? { outcomes: motion.outcomes.slice(0, 60) } : {})"));
+  // the un-made scene is not a dead freeze in the cut: every scene without a clip gets its still's slow move
+  assert.ok(nar.includes("stillMoves(norm.map((_, i) => ({ move: clipOf(i) ? null : stillMoveOf(i), frames: frames[i] })))"));
+  assert.ok(cameraMove(undefined, 2) !== null && cameraMove(undefined, 0) !== null);
+});
+
+test("A WIDE SHOT IS GIVEN A BIG MOVE — across, away or past, never at the lens", () => {
+  const scenes = [{ visual: "Wide. A long hospital corridor, DANIEL small at the far end with a cart.", caption: "He started his round.", seconds: 8, shot: "wide" }, { visual: "Close on DANIEL's hands on the rail.", caption: "The rail was cold.", seconds: 7, shot: "close" }];
+  const p = sceneActionsPrompt(scenes, ["DANIEL"]);
+  assert.ok(p.includes("SCENE 1 (8 seconds)\nSHOT: WIDE — the people are small in the frame\nPICTURE: Wide."));
+  assert.ok(p.includes("SCENE 2 (7 seconds)\nPICTURE: Close on"), "only a far shot is marked");
+  assert.ok(/A WIDE SHOT .* needs a BIG movement/.test(p) && /walks half the length of the corridor to a side door/.test(p));
+  assert.ok(/Still ACROSS, AWAY or PAST — never toward the camera\./.test(p));
+  assert.ok(p.includes("never toward the camera, never 'toward us', never up to the lens"), "the direction rule stands");
+  assert.deepEqual([...FAR_SHOTS], ["wide"]);
+  // without a shot the prompt is as it was; the story hands each scene's own shot over
+  assert.ok(!sceneActionsPrompt([{ visual: "A room.", seconds: 5 }], []).includes("\nSHOT: WIDE —"));
+  assert.ok(read("app", "lib", "narrated-story.server.ts").includes('caption: s.caption || "", shot: sceneShot(s), seconds:'));
+});
+
+test("A STORY THAT ONLY PARTLY MOVED is charged the engine's rate for the seconds that moved, the still rate for the rest", () => {
+  const id = "story:seedance25@720p";
+  const charged = tokensAt(21, 29);
+  assert.equal(charged, 610);
+  // quoted 29 s, runs 24.9 (25), two of three scenes moved for 17 s: 17 × 21 + 8 × 1.5 = 369 → 370; 240 go back
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved: 17 }, tokensAt), 240);
+  // as long as quoted, and a part of it still: the part alone goes back
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 29, moved: 20 }, tokensAt), 610 - tokensAt(1, 21 * 20 + 1.5 * 9));
+  // all of it moved, or nothing is said of it: as before
+  for (const moved of [25, 24.9, 40, 0, undefined, NaN]) assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved }, tokensAt), charged - tokensAt(21, 25), String(moved));
+  // today's engine is left as it is (a members' price: the owner's to change)
+  assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 29), seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 29, moved: 10 }, tokensAt), 0);
+  // quoted on today's engine, made on a dearer story engine, partly still: the quote's rate for what moved — never more than charged
+  assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 29), seconds: 29, quoted: "storymotion", ran: id, delivered: 29, moved: 20 }, tokensAt), tokensAt(3.5, 29) - tokensAt(1, 3.5 * 20 + 1.5 * 9));
+  assert.equal(engineRefundOwed({ charged: 10, seconds: 29, quoted: id, ran: id, delivered: 25, moved: 1 }, tokensAt), 0);
+  // the record's own number, and the story's sum of the scenes that got a clip (the last with the story's tail)
+  assert.equal(movedSecondsOnRecord({ motion: { movedSeconds: 16.8 } }), 16.8);
+  for (const m of [{}, null, { motion: null }, { motion: { movedSeconds: "x" } }, { motion: { movedSeconds: -1 } }]) assert.equal(movedSecondsOnRecord(m), 0);
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes("const sum = windows.reduce((a, w, i) => a + (clips[i] ? w.t1 + (i === windows.length - 1 ? TAIL_S : 0) - w.t0 : 0), 0);"));
+  assert.ok(nar.includes("seconds: motion.seconds, movedSeconds: movedSecondsOf(motion.clips, windows),"));
+});
+
+test("WHAT WAS SETTLED IS ON THE PIECE and read with its timing — quoted, ran, moved, charged, returned", () => {
+  const q = read("app", "lib", "job-queue.server.ts");
+  assert.ok(q.includes("const settled = { quotedEngine: p.quotedEngine, quotedSeconds: Number(p.quotedSeconds) || 0, ran, ranSeconds: ranSecondsOf(meta), movedSeconds: movedSecondsOnRecord(meta), charged, refunded };"));
+  // (against the blob it was read from: somebody else's change to the piece is never written over)
+  assert.ok(q.includes("const noted = await db.asset.updateMany({ where: { id: o.assetId, metaJson: now.metaJson }, data: { metaJson: JSON.stringify({ ...m, settled }) } });"));
+  // written when nothing was owed too (the record says the settling ran), and after the credit when something was
+  assert.ok(q.includes("if (!(owed > 0)) { await record(0); return; }"));
+  const credit = q.indexOf("await refundTokens(o.shopId, owed,"), rec = q.indexOf("await record(owed);");
+  assert.ok(credit > 0 && rec > credit, "recorded after the tokens went back");
+  // the operator's answer carries it on `timing` (its own keys are pinned elsewhere and stay as they were)
+  const arch = read("app", "routes", "web.archive.tsx");
+  assert.ok(arch.includes("ranSeconds: m.ranSeconds ?? null, settled: m.settled ?? null };"));
+  assert.ok(arch.includes("moments, threat, sightings, script }) as never;"));
 });
