@@ -80,6 +80,7 @@ import { clauseCut } from "./clause-cut.ts";
 import { beatsUnclocked, oneChangeLine, timedBeatOf, type TimedBeat } from "./timed-beat.ts";
 import { arriverLit, entranceOf, figureClock, type FigureClock } from "./figure-entrance.ts";
 import { heldSignature } from "./figure-pose.ts";
+import { FEAR_TAKE, jumpClock, type Fear } from "./scare-dial.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
 export const TAKE_OPENS_SECONDS = 2;
@@ -469,7 +470,14 @@ export type Carried = {
   entranceAt?: string;
   /** how long a glimpse holds when the idea keeps it brief — "for a second" (figure-entrance.ts → briefHold) */
   hold?: number;
+  /** THE SCARY METER AND THE JUMPSCARE (scare-dial.ts) — the member's, as fields; the jump only on the film's last take */
+  fear?: Fear;
 };
+/** what a take's direction says of the meter and the jumpscare (scare-dial.ts): "" for neither */
+export function fearTakeLines(fear: Fear | undefined, secs: number, camera: CameraLook, who: string, kids: boolean): string[] {
+  if (!fear) return [];
+  return [FEAR_TAKE[fear.level], fear.jump ? jumpClock(secs, { camera, who, kids }).line : ""].filter(Boolean);
+}
 
 /** A FIGURE THAT COMES IN (and, a glimpse, goes) — its clock (figure-entrance.ts → figureClock); null when nobody comes
  *  (unseen, there from the first frame, a plain take). `own`: the timed action IS their coming, so its clock is this one.
@@ -581,7 +589,8 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     `${heldFor(camera, t.tod, plain)}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
     `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : HOLD_SHOT}`,
     ...(tb ? [oneChangeLine(tb, !!c.faceHidden, t.seconds ?? TAKE_SECONDS, camera === "pov" || !!c.moves)] : []),
-    ...(seen && !plain && c.keeps && squeeze < 3 ? [heldSignature(c.keeps, t.seconds ?? TAKE_SECONDS)] : []),
+    ...(seen && !plain ? fearTakeLines(c.fear, t.seconds ?? TAKE_SECONDS, camera, cap(who), !!childSafe(t.still, ...t.beats)) : []),
+    ...(seen && !plain && c.keeps && squeeze < 3 ? [heldSignature(c.keeps, t.seconds ?? TAKE_SECONDS, [c.line, b1].join(" "))] : []),
     `AS IT STANDS: ${stop(one(c.asIs, 320))} ${squeeze >= 3 ? HOLD_STATE_SHORT : HOLD_STATE}${squeeze >= 1 ? "" : ` ${NOTHING_APPEARS}`}`,
     `WHAT HAPPENS, in this same frame — and it really happens, on screen, in these ${t.seconds ?? TAKE_SECONDS} seconds: ${stop(b1)} THEN: ${stop(b2)} LAST ${endWord(t).toUpperCase()} SECONDS: ${stop(b3)} ${CHANGES_STAY}`,
     ...(t.last ? [`THE LAST FRAME${c.ends ? ", exactly the end picture given" : ""}: ${stop(one(t.last, 260))}`] : []),
@@ -650,8 +659,9 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
     `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
     ...(tb && !fc?.own ? [oneChangeLine(tb, !!c.faceHidden, secs, camera === "pov" || !!c.moves, c.hold)] : []),
     ...(fc ? [fc.clock.line] : []),
+    ...(seen ? fearTakeLines(c.fear, secs, camera, cap(who), !!childSafe(t.still, ...t.beats)) : []),
     // (WHAT MAKES THEM THEM, as a state held on the clock — figure-pose.ts → heldSignature)
-    seen && c.keeps ? heldSignature(c.keeps, secs) : "",
+    seen && c.keeps ? heldSignature(c.keeps, secs, [c.line, ...t.beats].join(" ")) : "",
     tb || fc ? (c.bare ? "" : `Along the way: ${stop(b1)} ${stop(b2)} ${stop(b3)}`) : `0 to ${a} seconds: ${stop(b1)} ${a} to ${b} seconds: ${stop(b2)} ${b} to ${secs} seconds: ${stop(b3)}`,
     c.lean && (tb || fc) ? "" : CHANGES_STAY,
     ...(t.last ? [`THE LAST FRAME${c.ends ? " (the end picture given)" : ""}: ${stop(one(t.last, 260))}`] : []),
@@ -1259,7 +1269,7 @@ export function pickCamera(p: FootagePick, camera: CameraLook): FootagePick {
 
 /** The builder's form, as it arrives. `own`: the words in its box — a card's own words when one was tapped and left
  *  as it put them, else the member's. */
-export type FootageForm = { /** WHO'S IN IT: the cast the SERVER read back off the shop's own roster (footage-cast.server.ts) — never the page's */ cast?: FootageCast | null; scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown; /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset or anything else: the screen fills the frame */ hand?: unknown; /** the date and time the camera prints, as the page's boxes send them ("YYYY-MM-DD", "HH:MM") — camera-dress.ts → camWhenJob */ date?: unknown; time?: unknown; /** THE OPTIONS (2026-12-13 — footage-options.ts; read by footage-film.ts → footageOptsOf) */ tod?: unknown; phone?: unknown; orient?: unknown; shape?: unknown; /** THE VHS TAPE's year (camera-dress.ts → VHS_YEARS) */ year?: unknown; look?: unknown; seconds?: unknown; cams?: unknown; /** WHERE (round 4 — porches.ts → whereOf): a hand-held camera's place */ where?: unknown };
+export type FootageForm = { /** the scary meter and the jumpscare (scare-dial.ts) */ fear?: unknown; jump?: unknown; /** WHO'S IN IT: the cast the SERVER read back off the shop's own roster (footage-cast.server.ts) — never the page's */ cast?: FootageCast | null; scare?: unknown; own?: unknown; camera?: unknown; aspect?: unknown; lapse?: unknown; ir?: unknown; room?: unknown; place?: unknown; scary?: unknown; /** the phone, seen in a hand: the hand's skin tone (camera-dress.ts → HAND_TONES); unset or anything else: the screen fills the frame */ hand?: unknown; /** the date and time the camera prints, as the page's boxes send them ("YYYY-MM-DD", "HH:MM") — camera-dress.ts → camWhenJob */ date?: unknown; time?: unknown; /** THE OPTIONS (2026-12-13 — footage-options.ts; read by footage-film.ts → footageOptsOf) */ tod?: unknown; phone?: unknown; orient?: unknown; shape?: unknown; /** THE VHS TAPE's year (camera-dress.ts → VHS_YEARS) */ year?: unknown; look?: unknown; seconds?: unknown; cams?: unknown; /** WHERE (round 4 — porches.ts → whereOf): a hand-held camera's place */ where?: unknown };
 const yes = (v: unknown) => v === true || v === "1" || v === "on" || v === "true";
 const no = (v: unknown) => v === false || v === "0" || v === "off" || v === "false";
 

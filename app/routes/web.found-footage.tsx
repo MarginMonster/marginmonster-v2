@@ -57,7 +57,8 @@ import { CAMERA_LOOKS, HAND_SWATCH, HAND_TONES, VHS_YEARS, VHS_YEAR_DEFAULT, typ
 import { HOUSE_ROOMS, HOUSE_TAKE_SECONDS, PORCH, PORCH_SPOTS, houseScare, isPorch, porchRoomKey } from "../lib/house-cam";
 import { HAND_WHERE_BACKDROP, POV_BACKDROP, STAGE_BACKDROP, handWherePlate } from "../lib/footage-stage";
 import { PORCH_PREVIEWS_PER_DAY, WHERE_ANY, WHERE_CAMS, porchStagePlate, porchThumb } from "../lib/porches";
-import { POV_PLACES, POV_SCARY_MAX, POV_SCARY_MIN, POV_SCARY_NAMES, povPlace, povPlaceOf, POV_OWN } from "../lib/horror-pov";
+import { POV_PLACES, povPlace, povPlaceOf, POV_OWN } from "../lib/horror-pov";
+import { FEAR_LEVELS, FEAR_NAMES, fearLevelOf, type FearLevel } from "../lib/scare-dial";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
@@ -199,7 +200,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : "");
     };
     if (intent === "outline") {
-      const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
+      const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), fear: form.get("fear"), jump: form.get("jump"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());
       if (!ask.ok) return json({ error: ask.error }, { status: 400 });
       try {
         const cast = await castOf(surprise());
@@ -246,13 +247,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
   if (intent === "film") {
     // A FILM: the outline the member approved, as they left it — cleaned again here (footage-film.ts → footageFilmJob)
-    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), outline: outlineIn, cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());
+    const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), fear: form.get("fear"), jump: form.get("jump"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), outline: outlineIn, cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());
     if (!film.ok) return json({ error: film.error }, { status: 400 });
     return roll(film);
   }
   // ONE TAKE, exactly as it was. (a card's words are compared as the member was shown them — in their own language —
   // as well as in English)
-  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), cast: await castOf(surprise()) }, (s) => tr(lang, s));
+  const job = footageJob({ scare: form.get("scare"), own: form.get("own"), fear: form.get("fear"), jump: form.get("jump"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), cast: await castOf(surprise()) }, (s) => tr(lang, s));
   if (!job.ok) return json({ error: tr(lang, job.error) }, { status: 400 });
   return roll(job);
 };
@@ -415,7 +416,9 @@ function OptionRows(p: {
   camShape: CamShape; setCamShape: (v: CamShape) => void; camLook: CamcorderLook; setCamLook: (v: CamcorderLook) => void;
   takeLen: number; setTakeLen: (v: number) => void; houseLen: number; setHouseLen: (v: number) => void;
   camCount: number; camsMax: number; setCamCount: (v: number) => void; camList: HouseCam[]; camNames: Array<string | undefined>; setCamName: (i: number, v: string) => void;
-  day: string; setDay: (v: string) => void; povAt: string; setPovAt: (v: string) => void; scary: number; setScary: (v: number) => void;
+  day: string; setDay: (v: string) => void; povAt: string; setPovAt: (v: string) => void;
+  /** THE SCARY METER AND THE JUMPSCARE (scare-dial.ts) — one row, the same on all six */
+  fear: FearLevel; setFear: (v: FearLevel) => void; jump: boolean; setJump: (v: boolean) => void;
   tapeYear: number; setTapeYear: (v: number) => void; tapeWear: TapeWear; setTapeWear: (v: TapeWear) => void;
   /** THE DOORBELL'S WHERE: the porches (stock and their own), what follows the strip, and what opens under it */
   porch?: { value: string; onChange: (v: string) => void; items: ReadonlyArray<WhereItem>; tail?: ReactNode; below?: ReactNode };
@@ -481,13 +484,13 @@ function OptionRows(p: {
         if (row === "pov") return (
           <div key={row} className="ff-opt-pair ff-pov">
             <WhereRow name={row} label={t("Where")} value={p.povAt} onChange={p.setPovAt} items={POV_PLACES.map((x) => ({ v: x.key, label: t(x.name), img: POV_BACKDROP[x.key] }))} />
-            <label className="ff-meter ff-opt">
-              <span className="ff-opt-cap">{t("How scary")} · <b className="ff-meter-name">{t(POV_SCARY_NAMES[p.scary - 1])}</b></span>
-              <span className="ff-meter-row">
-                <input type="range" min={POV_SCARY_MIN} max={POV_SCARY_MAX} step={1} value={p.scary} onChange={(e) => p.setScary(Number(e.target.value))} style={{ "--v": `${((p.scary - 1) / (POV_SCARY_MAX - 1)) * 100}%` } as CSSProperties} aria-valuetext={t(POV_SCARY_NAMES[p.scary - 1])} />
-                <b className="ff-meter-val" data-v={p.scary}>{p.scary}</b>
-              </span>
-            </label>
+          </div>
+        );
+        // (THE SCARY METER AND THE JUMPSCARE — scare-dial.ts: three stops and a switch, chips like every other row)
+        if (row === "fear") return (
+          <div key={row} className="ff-opt-pair ff-fear">
+            <Chips name="fear" label={t("How scary")} value={p.fear} onChange={p.setFear} options={FEAR_LEVELS.map((l) => ({ v: l, label: t(FEAR_NAMES[l]) }))} />
+            <Chips name="jump" label={t("Jumpscare")} value={p.jump ? "on" : "off"} onChange={(v) => p.setJump(v === "on")} options={[{ v: "off", label: t("Off") }, { v: "on", label: t("On") }]} />
           </div>
         );
         return null;
@@ -748,7 +751,10 @@ export default function FoundFootage() {
   const [porchSheet, setPorchSheet] = useState<"create" | "upload" | null>(null);
   const [where, setWhere] = useState<string>(WHERE_ANY);
   const porchDrop = useFetcher<{ ok?: true; error?: string }>();
-  const [scary, setScary] = useState(3);
+  // THE SCARY METER AND THE JUMPSCARE (scare-dial.ts): Scary and off to start — the POV's old 1–5 is read from them
+  const [fear, setFear] = useState<FearLevel>(() => fearLevelOf(params.get("fear")));
+  const [jump, setJump] = useState(() => params.get("jump") === "1");
+  const scary = fear === "uneasy" ? 2 : fear === "terrifying" ? 5 : 3;
   // THE OPTIONS, IN THE OPEN (2026-12-13 — footage-options.ts): each camera's own rows of chips, before REC
   const [tod, setTod] = useState<TimeOfDay>(TOD_DEFAULT);
   const [phoneKind, setPhoneKind] = useState<PhoneKind>("apple");
@@ -1091,7 +1097,7 @@ export default function FoundFootage() {
   // the settings card: the one that shows most (the house's time of day, else the shape), and under it the rest
   const placeName = povAt === POV_OWN ? t("Your idea's place") : t(povPlace(povAt)?.name || POV_PLACES[0].name);
   const setName = pov ? placeName : house ? t(TOD_NAMES[tod]) : phone ? (held ? t("In your hand") : t("Just the screen")) : !shapeChoosable(pick.camera) && prints ? t("On the camera") : aspect === "9:16" ? t("Tall") : t("Wide");
-  const setSum = pov ? `${t("How scary")} ${scary}/${POV_SCARY_MAX} · ${t(POV_SCARY_NAMES[scary - 1])}` : house ? [t("{s} s", { s: lenSecs }), roomPick ? roomName(roomKey) : ""].filter(Boolean).join(" · ") : held ? t(TONE_NAMES[tone]) : prints ? (shapeChoosable(pick.camera) ? `${aspect} · ${stampSum}` : stampSum) : aspect;
+  const setSum = pov ? `${t("How scary")} · ${t(FEAR_NAMES[fear])}${jump ? ` · ${t("Jumpscare")}` : ""}` : house ? [t("{s} s", { s: lenSecs }), roomPick ? roomName(roomKey) : ""].filter(Boolean).join(" · ") : held ? t(TONE_NAMES[tone]) : prints ? (shapeChoosable(pick.camera) ? `${aspect} · ${stampSum}` : stampSum) : aspect;
 
   // a house camera's CAM numbers: the shop's own rooms first, then each new room in the order the film comes to it
   const houseCams = shown ? [...new Set([...d.kept, ...shown.moments.map((m) => m.room || "living")])] : d.kept;
@@ -1143,7 +1149,7 @@ export default function FoundFootage() {
       handOn={handOn} setHandOn={setHandOn} tone={tone} setTone={setTone} camShape={camShape} setCamShape={setCamShape} camLook={camLookPick} setCamLook={setCamLookPick}
       takeLen={takeLen} setTakeLen={setTakeLen} houseLen={houseLen} setHouseLen={setHouseLen} camCount={Math.min(camCount, camsMax)} camsMax={camsMax} setCamCount={setCamCount}
       camList={camList} camNames={camNames} setCamName={(i, v) => setCamNames((x) => { const y = [...x]; y[i] = camNameTyped(v); return y; })}
-      day={dayShown} setDay={(v) => setCamDay(v || null)} povAt={povAt} setPovAt={setPovAt} scary={scary} setScary={setScary}
+      day={dayShown} setDay={(v) => setCamDay(v || null)} povAt={povAt} setPovAt={setPovAt} fear={fear} setFear={setFear} jump={jump} setJump={setJump}
       tapeYear={tapeYear} setTapeYear={setTapeYear} tapeWear={tapeWear} setTapeWear={setTapeWear}
       where={where} setWhere={setWhere} whereLook={stageLook === "phone" || stageLook === "camcorder" || stageLook === "vhs" ? stageLook : undefined} porch={doorOn ? porchRow : undefined} />
   );
@@ -1163,6 +1169,7 @@ export default function FoundFootage() {
       {optFields}
       {doorOn && <input type="hidden" name="room" value={porchAt} />}
       {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
+      {rows.includes("fear") && <><input type="hidden" name="fear" value={fear} /><input type="hidden" name="jump" value={jump ? "1" : "0"} /></>}
       <input type="hidden" name="moments" value={count} />
       {/* (a next night: only the piece's id — the server reads the series off that piece itself) */}
       {next ? <input type="hidden" name="next" value={next.from} /> : null}
@@ -1182,17 +1189,10 @@ export default function FoundFootage() {
           <FootageStage look={stageLook} face={d.castRoster.find((f) => f.id === castId) || null} roster={d.castRoster} open={castOpen}
             onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName} place={porchPic || handWherePlate(stageLook, where) || undefined}
             back={{ href: FOOTAGE_BACK, label: t("More horror") }} calm={calmMo} t={t}
-            opts={{ tod, phone: phoneKind, orient, view: handOn ? "hand" : "screen", tone, shape: camShape, camLook: camLookPick, tapeYear, tapeWear, cams: houseFilm ? camList : undefined, seconds: lenSecs, scary }}
+            opts={{ tod, phone: phoneKind, orient, view: handOn ? "hand" : "screen", tone, shape: camShape, camLook: camLookPick, tapeYear, tapeWear, cams: houseFilm ? camList : undefined, seconds: lenSecs, scary, jump }}
             below={pov && !FOOTAGE_ONE_TAKE ? (
               <div className="fs-below ff-sets ff-pov">
                 <WhereRow name="pov" label={t("Where")} value={povAt} onChange={setPovAt} items={POV_PLACES.map((x) => ({ v: x.key, label: t(x.name), img: POV_BACKDROP[x.key] }))} />
-                <label className="ff-meter">
-                  <span className="ff-sets-cap">{t("How scary")} · <b className="ff-meter-name">{t(POV_SCARY_NAMES[scary - 1])}</b></span>
-                  <span className="ff-meter-row">
-                    <input type="range" min={POV_SCARY_MIN} max={POV_SCARY_MAX} step={1} value={scary} onChange={(e) => setScary(Number(e.target.value))} style={{ "--v": `${((scary - 1) / (POV_SCARY_MAX - 1)) * 100}%` } as CSSProperties} aria-valuetext={t(POV_SCARY_NAMES[scary - 1])} />
-                    <b className="ff-meter-val" data-v={scary}>{scary}</b>
-                  </span>
-                </label>
               </div>
             ) : undefined} />
           {/* the picker: the same sheet, opened by the figure */}
@@ -1542,6 +1542,7 @@ export default function FoundFootage() {
       {optFields}
             <input type="hidden" name="outline" value={posted} />
             {pov && <><input type="hidden" name="place" value={povAt} /><input type="hidden" name="scary" value={scary} /></>}
+      {rows.includes("fear") && <><input type="hidden" name="fear" value={fear} /><input type="hidden" name="jump" value={jump ? "1" : "0"} /></>}
             {next ? <input type="hidden" name="next" value={next.from} /> : null}
             <button type="submit" className={`ff-go${rolling ? " is-rolling" : ""}`} disabled={!canRoll}>
               {busy ? <>… {t("Starting your take")}</>

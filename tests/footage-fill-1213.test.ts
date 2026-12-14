@@ -46,7 +46,8 @@ test("every redraw says the pose FIRST when one is known — pasted or lost, not
   const s = src("app/lib/take.server.ts");
   assert.match(s, /const said = look\.pose \? poseFirst\(look\.pose\) : "";/);
   assert.match(s, /const rest = \(said \? fixed\.replace\(said, ""\) : fixed\)/);
-  assert.match(s, /const redrawPrompt = said \|\| lit2 \|\| lost1 \? `\$\{lost1 \? `\$\{lost1\} ` : ""\}\$\{said \? `\$\{said\} ` : ""\}\$\{misposed \? "THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{lit2\}\$\{rest\.trim\(\)\}` : fixed;/);
+  // (pose FIRST, then the lost features — "Hallway Light (2)": the features opening had pushed the standing sentence back)
+  assert.ok(s.includes("const redrawPrompt = said || lit2 || lost1 ? `${said ? `${said} ` : \"\"}${misposed ? \"THE LAST PICTURE HAD THE POSE WRONG. \" : \"\"}${lost1 ? `${lost1} ` : \"\"}${lit2}${rest.trim()}` : fixed;"));
 });
 
 test("fillBox: exact shape by crop, never a border", () => {

@@ -1549,6 +1549,8 @@ async function runJob(
             tod: ck("takeTod"), phone: ck("takePhone"), shape: ck("takeShape"), camLook: ck("takeCamLook"), cams: ck("takeCams"),
             // (WHERE — porches.ts: a hand-held camera's place, cleaned again where it is used)
             where: ck("takeWhere"),
+            // (THE SCARY METER AND THE JUMPSCARE — scare-dial.ts, cleaned again where they are used)
+            fear: ck("takeFear"), jump: payload.takeJump === true,
             tapeYear: typeof payload.takeTapeYear === "number" ? payload.takeTapeYear : undefined,
             seconds: typeof payload.takeSeconds === "number" ? payload.takeSeconds : undefined,
             // (WHO'S IN IT: the one cast as the thing — checked again where it is used: footage-cast.ts)

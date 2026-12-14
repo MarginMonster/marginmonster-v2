@@ -182,14 +182,15 @@ export function houseParts(seconds: number, cams: readonly HouseCam[]): Array<{ 
 }
 
 /** WHICH ROWS EACH CAMERA SHOWS, in order (the doorbell is the house camera on its porch). */
-export type OptionRow = "porch" | "where" | "tod" | "length" | "phoneKind" | "orient" | "view" | "shape" | "camLook" | "houseLength" | "houseCams" | "date" | "pov" | "tapeYear" | "tapeWear";
+export type OptionRow = "fear" | "porch" | "where" | "tod" | "length" | "phoneKind" | "orient" | "view" | "shape" | "camLook" | "houseLength" | "houseCams" | "date" | "pov" | "tapeYear" | "tapeWear";
 export function optionRows(camera: CameraLook, doorbell = false): OptionRow[] {
   // (WHERE, round 4: the doorbell's porches first — its place is what it is; a hand-held camera's place before its light)
-  if (camera === "house") return doorbell ? ["porch", "tod", "date"] : ["tod", "houseLength", "houseCams", "date"];
-  if (camera === "phone") return ["phoneKind", "orient", "view", "where", "tod", "length"];
-  if (camera === "camcorder") return ["shape", "camLook", "where", "tod", "length", "date"];
-  if (camera === "pov") return ["pov", "tod", "length"];
+  // (THE SCARY METER AND THE JUMPSCARE — scare-dial.ts: ONE row, the same on all six, last — right above REC)
+  if (camera === "house") return doorbell ? ["porch", "tod", "date", "fear"] : ["tod", "houseLength", "houseCams", "date", "fear"];
+  if (camera === "phone") return ["phoneKind", "orient", "view", "where", "tod", "length", "fear"];
+  if (camera === "camcorder") return ["shape", "camLook", "where", "tod", "length", "date", "fear"];
+  if (camera === "pov") return ["pov", "tod", "length", "fear"];
   // (THE TAPE, round 3: the year it was recorded and how worn it is — in the open, before the time and the length)
-  if (camera === "vhs") return ["tapeYear", "tapeWear", "where", "tod", "length"];
+  if (camera === "vhs") return ["tapeYear", "tapeWear", "where", "tod", "length", "fear"];
   return ["tod"];
 }

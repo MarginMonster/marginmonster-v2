@@ -61,6 +61,8 @@ export type StageOpts = {
   cams?: ReadonlyArray<{ room: string; name: string }>;
   seconds?: number;
   scary?: number;
+  /** THE JUMPSCARE switched on (scare-dial.ts) — the viewfinder shows it, still */
+  jump?: boolean;
 };
 /** A fixed camera's place BY DAY and AT DUSK: the same porch and the same upstairs hall in colour — drawn from the
  *  night-vision frames themselves (the grey picture graded would be a fake day). Night: the night-vision frame. */

@@ -173,5 +173,5 @@ test("the rules beside a house take never cut its own end — the ready-made car
     assert.ok(p.includes(HOUSE_BOLTED));
   }
   const src = read("app", "lib", "house-cam.ts");
-  assert.ok(src.includes("const fits = [build(true, true), build(false, true), build(false, false)].find((t) => t.length <= 2400);"));
+  assert.ok(src.includes("const fits = [build(true, true), build(false, true), build(false, false), build(false, false, false)].find((t) => t.length <= 2400);"));
 });

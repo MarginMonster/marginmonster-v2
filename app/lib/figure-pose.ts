@@ -8,7 +8,7 @@
 
 /** STANDING, UNMISSABLE (2026-12-13, "Hallway Light": "already stands facing the camera" was drawn SITTING on the carpet in
  *  both draws, twice in a row): positive and concrete, and the negative named */
-export const STANDING_SAYS = "STANDING UPRIGHT ON THEIR OWN FEET AT FULL HEIGHT — legs straight, feet flat on the floor, the head as high as a standing adult's, well above a door handle; NOT sitting, NOT kneeling, NOT crouching, NOT lying, never down on the floor";
+export const STANDING_SAYS = "STANDING UPRIGHT ON THEIR OWN FEET AT FULL HEIGHT — legs straight, feet flat on the floor, the head as high as a standing adult's, well above a door handle; NOT sitting, NOT kneeling, NOT crouching, NOT lying, never down on the floor; no chair, no stool, no seat, nothing to sit on anywhere near them";
 
 /** the kinds of pose the words can name, each with what the picture model is told it means */
 const POSES: ReadonlyArray<{ kind: string; re: RegExp; says: string; hidesFace?: true }> = [
@@ -99,7 +99,7 @@ export function poseFirst(p: FigurePose | null | undefined): string {
   return `${body}HOW THEY ARE, before anything else: "${p.words}"${rest ? ` — ${rest}` : ""}. Any reference picture of them gives WHO they are only; their pose is the words', whatever that picture shows.`;
 }
 /** The after-draw look's pose question (footage-cast.ts → castLitQuestion). */
-export const poseQuestion = (p: FigurePose): string => `THREE: is the figure posed as these words say — "${p.words}" (${POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => POSE_ASKED[x.kind] || x.kind).join(", ")})? Judge the body — standing, sitting, lying or crouched — and which way they face; a different one is false.`;
+export const poseQuestion = (p: FigurePose): string => `THREE: is the figure posed as these words say — "${p.words}" (${POSES.filter((x) => p.kinds.includes(x.kind)).map((x) => POSE_ASKED[x.kind] || x.kind).join(", ")})? Judge the body — standing, sitting, lying or crouched — and which way they face; a different one is false.${p.kinds.includes("standing") ? " Are they standing on their own feet, or sitting on something? If ANY chair, stool, bench or seat is under them, or their knees are bent over a seat, they are SITTING — false." : ""}`;
 const POSE_ASKED: Record<string, string> = { back: "seen from behind, the face not visible", standing: "standing upright", facing: "facing the camera", seated: "sitting", lying: "lying down", crouched: "crouched low", far: "far from the camera", half: "half hidden" };
 
 /** …and what MUST READ of somebody whose face is hidden on purpose: their outline, never a turned-round face. */
@@ -120,9 +120,15 @@ export const IDEA_WORDS_KEPT = "THE IDEA'S OWN WORDS FOR HOW ARE KEPT, WORD FOR 
  *  Light (3)": both stills had it — signed:true — and the finished clips relaxed it: Crook's neck straight and her arms
  *  ordinary, Lullaby's head upright, her hair dry, her smile smaller. Said as a constant at the end, the engine let it go
  *  as the take went on). Said with the clock, early, as what the body DOES for every second of it. "" for none. */
-export function heldSignature(signature: string, seconds: number): string {
+/** words that keep a figure STILL ("she does not move at all", "stands motionless") */
+export const NOT_MOVING = /\b(?:does ?n[o']t|do ?n[o']t|never|not) (?:move[sd]?|moving|stirs?)\b|\bmotionless\b|\b(?:stands?|stays?|is|waits?) (?:perfectly |completely |utterly |dead |stock[- ])?still\b|\bnot (?:a|one) (?:muscle|movement)\b/i;
+/** …and what is said of one, beside the signature (2026-12-13, "Hallway Light (2)": the line said "she does not move at
+ *  all"; the tilt held 0–2 s, then she straightened and raised a hand to her chest) */
+export const HELD_LIKE_A_PHOTO = "The figure holds EXACTLY the first frame's pose the whole take — the head as tipped over as it is, the hands where they are — like a photograph; only breathing.";
+export function heldSignature(signature: string, seconds: number, words = ""): string {
   const s = String(signature || "").trim();
-  if (!s) return "";
+  if (!s) return NOT_MOVING.test(words) ? HELD_LIKE_A_PHOTO : "";
+  if (NOT_MOVING.test(words)) return `${heldSignature(s, seconds)} ${HELD_LIKE_A_PHOTO}`;
   // (…the two the clips let go, said in the body: "The Hallway Light (4)" — head a few degrees over, hair clean and brushed)
   return s.replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, `HELD THE WHOLE TAKE, 0 to ${seconds} seconds, every frame, through every movement — never relaxing, never straightening, not for a moment: `)
     .replace(/\bthe tilted head\b/i, "the head tipped hard to one side, ear near the shoulder")

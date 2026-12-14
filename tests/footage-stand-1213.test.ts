@@ -24,7 +24,7 @@ test("the portrait is never something to differ FROM", () => {
 
 test("standing is the FIRST sentence of the still prompts, concrete and with its negatives, said once there", () => {
   const p = figurePoseOf(LINE)!;
-  assert.match(STANDING_SAYS, /^STANDING UPRIGHT ON THEIR OWN FEET AT FULL HEIGHT — legs straight, feet flat on the floor, the head as high as a standing adult's, well above a door handle; NOT sitting, NOT kneeling, NOT crouching, NOT lying, never down on the floor$/);
+  assert.match(STANDING_SAYS, /^STANDING UPRIGHT ON THEIR OWN FEET AT FULL HEIGHT — legs straight, feet flat on the floor, the head as high as a standing adult's, well above a door handle; NOT sitting, NOT kneeling, NOT crouching, NOT lying, never down on the floor; no chair, no stool, no seat, nothing to sit on anywhere near them$/);
   const film = { kind: "scare", camera: "phone", aspect: "9:16", place: "A TEST hallway.", thing: "a TEST pale woman", filmer: "" } as never;
   const f = footageScenePrompt(film, { still: `The TEST hallway, ${LINE}.`, seen: true, pose: p }, 0, { on: true, only: true, light: "" });
   assert.ok(f.startsWith(STANDING_SAYS));
@@ -39,8 +39,8 @@ test("the kept redraw is looked at for its pose; a pose still wrong is drawn ONE
   const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
   assert.match(fn, /if \(\(look\.pose \|\| look\.signature \|\| look\.marks\) && check\.kept === "again"\) \{/);
   assert.match(fn, /if \(lit3\) \{ check\.pose = lit3\.posed;/);
-  assert.match(fn, /check\.second = drawn; drawn = third; check\.kept = "third";/);
-  assert.match(fn, /check\.pose = lit4 \? lit4\.posed : false;/);
+  assert.ok(fn.includes('if (top.k === "third") { drawn = third; check.kept = "third"; }'), "three draws ranked: posed first (pose-seated-1213.test.ts)");
+  assert.ok(fn.includes("check.pose = !!top.l?.posed;"));
   assert.equal(fn.slice(0, fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 3);
   // every still prompt, word for word, on the record
   assert.match(fn, /prompts: \{ first: input\.prompt \}/);

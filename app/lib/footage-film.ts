@@ -71,6 +71,7 @@ import { LEAVES } from "./stop-point.ts";
 import { clauseCut } from "./clause-cut.ts";
 export { clauseCut };
 import { cleanPov, povLines, type HorrorPov } from "./horror-pov.ts";
+import { FEAR_CAMS, fearOf, fearWriterLines, type Fear } from "./scare-dial.ts";
 import { WHERE_ANY, WHERE_CAMS, whereLine, whereOf } from "./porches.ts";
 
 /* ---- WHAT THE MEMBER SEES AND EDITS ---- */
@@ -425,7 +426,7 @@ export function footageOutlineBrief(idea: string, camera: CameraLook, count: num
       ? bell.outline
       : house
       ? told ? "NOBODY IS FILMING: these are a house's own cameras, each fixed in its place, and every moment is at night. Each moment is in its camera's place, as THE HOUSE'S CAMERAS below list them." : `NOBODY IS FILMING: these are a house's own cameras, one in each room, and every moment is at night. Each moment names the room its camera is in — one of:\n${ROOMS_LIST}\nIn a moment the thing comes in through one of THAT room's own doors and is seen the whole way — or, in an early moment, nothing comes in at all and ONE thing in the room changes with nobody there to do it (${HOUSE_TRACE_EXAMPLES}) — never a light: the light in a house camera's picture never changes.`
-      : camera === "pov" && pov ? povLines(pov).join("\n")
+      : camera === "pov" && pov ? povLines(pov).filter((l) => !(opts.fear && /^HOW SCARY: \d of 5/.test(l))).join("\n")
       : `THE ONE FILMING is ONE specific person — "filmer": who they are to the people there and whether a man or a woman ("dad, a man in his forties", "the older sister, a girl of about fifteen"); THE IDEA's, when it says who films, else yours. They hold the camera and are NEVER in the picture: THE PLACE and every line name only the others (if dad films the party, there is no father at the table — mum, the kids, the guests). Their voice and words are that person's. WHO NOTICES — "noticed": "" when nobody in the picture notices the thing (the usual: it is there only for whoever watches, and the one filming does not notice it either), else exactly who notices it, in which moment, and how that one person reacts; only when THE IDEA says someone sees it. They hold the camera, and it sees what they look at — the people they are filming, when there are any. A scare is at night, or somewhere dark, unless THE IDEA says otherwise (a party, a birthday: the room's own light).${camera === "phone" ? " THE LIGHT is the room's own or the phone camera's — flat and white, from the lens itself: nobody carries a flashlight, and no line mentions a beam." : ""}`,
     ...optionLines(camera, opts, told, !!porch),
     "No blood, no gore, no wounds; nobody is hurt; everyone is fully clothed.",
@@ -1542,8 +1543,14 @@ export type FootageOpts = {
   tape?: { year: number; wear: TapeWear };
   /** WHERE (round 4): a hand-held camera's place picked (porches.ts → whereOf); unset: Anywhere — the idea decides */
   where?: string;
+  /** THE SCARY METER AND THE JUMPSCARE (scare-dial.ts) — every "More horror" camera's */
+  fear?: Fear;
 };
 export function footageOptsOf(camera: CameraLook, f: FootageFilmForm, porch: boolean | string = false, room?: string): FootageOpts {
+  const o = footageOptsBare(camera, f, porch, room);
+  return FEAR_CAMS.includes(camera) ? { ...o, fear: fearOf(f.fear, f.jump, String(f.own ?? "")) } : o;
+}
+function footageOptsBare(camera: CameraLook, f: FootageFilmForm, porch: boolean | string = false, room?: string): FootageOpts {
   const asked = todOf(f.tod);
   const tod = asked || TOD_DEFAULT;
   if (camera === "house" && !porch) {
@@ -1574,6 +1581,7 @@ export function footageOptsPayload(camera: CameraLook, o: FootageOpts, f: { ir?:
     ...(o.tape ? { takeCamLook: o.tape.wear, takeTapeYear: o.tape.year } : {}),
     ...(o.cams ? { takeCams: JSON.stringify(o.cams) } : {}),
     ...(o.where ? { takeWhere: o.where } : {}),
+    ...(o.fear ? { takeFear: o.fear.level, takeJump: o.fear.jump } : {}),
   };
 }
 /** THE MOMENTS, SHAPED TO THE OPTIONS: one take at its length — or a house film's parts, each in its camera's room
@@ -1616,6 +1624,8 @@ function optionLines(camera: CameraLook, o: Partial<FootageOpts>, parts: Footage
   const out: string[] = [];
   if (o.tod) out.push(`THE TIME OF DAY — ${todLight(o.tod, camera)} Whatever is said above about night gives way to this; only THE IDEA's own words naming a time ("at noon", "3 a.m.") outrank it — then light it as they say, and answer that time of day.`);
   if (camera === "vhs" && o.tape) out.push(vhsEraLine(o.tape.year));
+  // (THE SCARY METER AND THE JUMPSCARE — scare-dial.ts: the member's, as fields)
+  if (o.fear) out.push(...fearWriterLines(o.fear));
   // (WHERE, round 4: the place the member picked for a hand-held camera — the idea's own words outrank it)
   const at = o.where ? whereLine(o.where) : null;
   if (at) out.push(at);

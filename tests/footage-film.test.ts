@@ -284,14 +284,14 @@ test("THE JOB A FILM IS QUEUED AS: a take's job with the approved outline — or
     assert.ok(j.ok && j.moments === 1);
     // (ONE TAKE — footage-mode.ts: the single take's payload, marked one moment for the film's maker's held shot)
     // (…and the options in the open, at their defaults — footage-options.ts: Night, ten seconds, the Apple phone)
-    assert.deepEqual(j.ok && j.payload, single.ok && { ...single.payload, takeMoments: 1, takeTod: "night", takeSeconds: 10, takePhone: "apple" }, `moments ${moments}`);
+    assert.deepEqual(j.ok && j.payload, single.ok && { ...single.payload, takeMoments: 1, takeTod: "night", takeSeconds: 10, takePhone: "apple", takeFear: "scary", takeJump: false }, `moments ${moments}`);
     assert.ok(j.ok && !("takeOutline" in j.payload));
   }
   // ONE PRESS: the same job, and how many moments to write
   // (ONE TAKE: whatever count is pressed, ONE shot)
   const press = footageFilmJob({ ...form, moments: "4" });
   assert.ok(press.ok && press.moments === 1);
-  assert.deepEqual(press.ok && press.payload, { ...(single.ok ? single.payload : {}), takeMoments: 1, takeTod: "night", takeSeconds: 10, takePhone: "apple" });
+  assert.deepEqual(press.ok && press.payload, { ...(single.ok ? single.payload : {}), takeMoments: 1, takeTod: "night", takeSeconds: 10, takePhone: "apple", takeFear: "scary", takeJump: false });
   assert.equal(press.ok && press.payload.contentType, "take", "still a take: the Archive's footage family, the story lane");
   assert.equal((footageFilmJob({ ...form, moments: 99 }) as { moments: number }).moments, 1);
   // …a card left as it was: the film grows from the card's own words — its premise is the idea, the card where it starts
@@ -317,7 +317,7 @@ test("THE JOB A FILM IS QUEUED AS: a take's job with the approved outline — or
     section: "creator", contentType: "take", takeCamera: "phone", takeAspect: "9:16", takeOutline: JSON.stringify(o1), takeOwn: IDEA,
     productTitle: "Found Footage — TEST The Other Roommate", initiator: "web",
     // (the options in the open, at their defaults — footage-options.ts)
-    takeTod: "night", takeSeconds: 10, takePhone: "apple",
+    takeTod: "night", takeSeconds: 10, takePhone: "apple", takeFear: "scary", takeJump: false,
   });
   assert.deepEqual(cleanFootageOutline(film.ok && film.payload.takeOutline), o1, "what is queued reads back as the outline");
   // their edit is what is queued; a line too long is clamped before it is
@@ -1083,7 +1083,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.ok(take.includes("— rolled again`);\n      const l = rollLog[rollLog.length - 1];\n      if (l) l.again = cuts.length ? `it cut at ${cuts.join(\"s, \")}s` : `the engine spoke ${wordsIn(spoke)} words`;\n      opts.onReroll?.();\n      try {"), "said before the second roll is asked for");
   assert.equal(count(srv, "rerolls: mayRoll(i), onReroll: rolledAgain(i),"), 2, "a handheld moment's and a house moment's");
   // the clock its card says: a body camera prints it, a camcorder burns its date and hour in
-  assert.ok(srv.includes('const printed = !clock ? undefined : camera === "bodycam" ? { clock } : camera === "camcorder" ? { stamp: camStamp(clock) } : undefined;') && srv.includes("look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts },"));
+  assert.ok(srv.includes('const printed = !clock ? undefined : camera === "bodycam" ? { clock } : camera === "camcorder" ? { stamp: camStamp(clock) } : undefined;') && srv.includes("look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts, "));
   assert.ok(srv.includes("const picked = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time || (tod && FOOTAGE_ONE_TAKE && !night ? todTime(tod) : undefined));"));
   // A MOMENT THAT WILL NOT ROLL IS LEFT OUT, and the film goes on with what it has
   assert.equal(count(srv, "} catch (e) { if (DRESS_FAILED.test(String((e as Error)?.message ?? e))) throw e; await leave(i, `it would not roll (${short(e, 100)})`); }"), 2);
@@ -1366,7 +1366,7 @@ test("THE PHONE, SEEN IN A HAND — A TOGGLE (2026-12-12, the owner: \"Maybe it 
   assert.equal(queue.split('hand: ck("takeHand"),').length - 1, 2, "both makers get the tone");
   // THE FILM'S MAKER: every moment is dressed with it, the one take it falls back to is too, and the piece records it
   const ff = read("app", "lib", "footage-film.server.ts");
-  assert.ok(ff.includes("look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts },\n            hand: opts.hand,"));
+  assert.ok(ff.includes("look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts, ") && ff.includes("            hand: opts.hand,"));
   assert.ok(ff.includes("camera, aspect, hand: opts.hand, date: opts.date, time: opts.time, cast: opts.cast, section: opts.section, jobId: opts.jobId,"));
   assert.ok(ff.includes('...(camera === "phone" && handToneOf(opts.hand) ? { hand: handToneOf(opts.hand) } : {}),'));
   // THE TAKE: the dressing finds the tone's picture; the env gate is now only a kill switch
@@ -1436,7 +1436,7 @@ test("THE DATE AND TIME ON THE CAMERA, PICKED IN SETUP (2026-12-12): the page po
   const ff = read("app", "lib", "footage-film.server.ts");
   assert.ok(ff.includes("const picked = chosenClocks(footageClocks(film.moments.map((m) => m.when), today, seed), opts.date, opts.time || (tod && FOOTAGE_ONE_TAKE && !night ? todTime(tod) : undefined));"));
   assert.ok(ff.includes("const counters = footageCounters(film.moments.map((m) => m.seconds));"));
-  assert.ok(ff.includes("look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts },"));
+  assert.ok(ff.includes("look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts, "));
   assert.ok(ff.includes("lapse: opts.lapse, ir: opts.ir, date: opts.date, time: opts.time,") && ff.includes("hand: opts.hand, date: opts.date, time: opts.time,"));
   // ONE TAKE: the body cam's clock and the camcorder's stamp; a house take's clock — as chosen
   const ts = read("app", "lib", "take.server.ts");

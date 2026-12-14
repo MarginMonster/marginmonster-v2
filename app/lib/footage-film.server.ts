@@ -45,6 +45,7 @@ import { db } from "../db.server";
 import { refundTokens } from "./tokens.server";
 import { placeLightWords } from "./footage-cast";
 import { castSignature, poseFrom } from "./figure-pose";
+import { jumpClock } from "./scare-dial";
 import { entranceOf } from "./figure-entrance";
 import { AVATAR_BY_ID } from "./avatars";
 import { holdThere, stopsHere } from "./stop-point";
@@ -411,6 +412,9 @@ export type FootageFilmOptions = {
   camLook?: string;
   /** the VHS tape's year */
   tapeYear?: number;
+  /** THE SCARY METER AND THE JUMPSCARE (scare-dial.ts) — cleaned again here */
+  fear?: string;
+  jump?: boolean;
   seconds?: number;
   cams?: string;
   /** WHERE (round 4): a hand-held camera's place picked — porches.ts → whereOf; unset: Anywhere */
@@ -553,7 +557,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   };
 
   // THE OPTIONS (footage-options.ts): read again off the job — never the page's
-  const fOpts = footageOptsOf(camera, { tod: opts.tod, phone: opts.phone, shape: opts.shape, look: opts.camLook, year: opts.tapeYear, seconds: opts.seconds, cams: opts.cams, where: opts.where, room: approved?.moments[0]?.room }, !!approved && camera === "house" && approved.moments.length > 0 && approved.moments.every((m) => isPorch(m.room)), approved?.moments[0]?.room);
+  const fOpts = footageOptsOf(camera, { tod: opts.tod, phone: opts.phone, shape: opts.shape, look: opts.camLook, year: opts.tapeYear, seconds: opts.seconds, cams: opts.cams, where: opts.where, fear: opts.fear, jump: opts.jump, room: approved?.moments[0]?.room }, !!approved && camera === "house" && approved.moments.length > 0 && approved.moments.every((m) => isPorch(m.room)), approved?.moments[0]?.room);
   // 1) THE OUTLINE and 2) THE DIRECTION — kept as ckFo the moment each exists
   const kept = readJson(resume("ckFo"));
   if (kept && typeof kept.single === "string") return oneTake(kept.single, cleanFootageOutline(kept.outline));
@@ -714,6 +718,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
           // (the idea's stop-point ends only the moment whose own line is there — stop-point.ts → stopsHere)
           ...(film.moments.length > 1 && !stopsHere(opts.idea, film.moments[i].line) ? { stopHere: false } : {}),
           lapse: lapseOn && d.lapse, ir: opts.ir, clock: clocks[i], best: true,
+          // (THE METER on every moment; THE JUMPSCARE on the last one only — scare-dial.ts)
+          ...(fOpts.fear ? { fear: { ...fOpts.fear, jump: fOpts.fear.jump && i === film.moments.length - 1 } } : {}),
           ...(tod ? { tod } : {}), ...(film.moments[i].cam ? { camName: film.moments[i].cam } : {}),
           ...(d.seen && thingPic ? { thingPic } : {}),
           ...(carry ? { carry } : {}),
@@ -899,7 +905,8 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             // (its early cut is cut off only when the rule's eight seconds are left)
             ...(oneShot ? { least: FOOTAGE_LEAST_SECONDS } : {}),
             turn: ffmpegTurn,
-            look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts },
+            look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts, ...(fOpts.fear?.jump && i === film.moments.length - 1 ? { sting: jumpClock(film.moments[i].seconds || fOpts.seconds, { camera }).at } : {}) },
+            ...(fOpts.fear ? { fear: { ...fOpts.fear, jump: fOpts.fear.jump && i === film.moments.length - 1 } } : {}),
             hand: opts.hand,
             ...(givenThing ? { who: givenThing } : {}),
             // (a moment that opens on the last frame of the one before HOLDS that shot — footage-film.ts → carriedState)

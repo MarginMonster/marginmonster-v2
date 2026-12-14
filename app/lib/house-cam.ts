@@ -29,6 +29,7 @@
 
 import { camDate, clockAt, type HouseClock, type TimeLapse } from "./camera-dress.ts";
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_PERSON, castBrief, childSafe, type FootageCast } from "./footage-cast.ts";
+import { FEAR_TAKE, jumpClock, type Fear } from "./scare-dial.ts";
 
 /** What every house camera's picture is — said once, the same for every room. */
 export const HOUSE_CAMERA = "A single frame from a home security camera's own recording: a fixed camera mounted high in the corner of a room, looking down across the whole room through a wide-angle lens, so the walls and the ceiling line bow slightly outward toward the edges. The picture fills the whole frame from edge to edge — no black circle, no round vignette, no black corners. It is night and the camera is in infrared night vision: black and white with a faint cold cast, soft, grainy, a little compressed; the middle of the room washed pale by the infrared, the far corners falling away into darkness. It is real footage of a real room — never CGI, never a 3D render, never an illustration.";
@@ -368,7 +369,7 @@ export function houseExitLine(beats: ReadonlyArray<string>, seconds: number): st
   const t = Math.max(2, Math.min(seconds - 1, Math.round(Number.isFinite(n) ? Math.max(seconds - n + 2, seconds - 1) : seconds * 0.75)));
   return `THE EXIT, ON THIS CLOCK: by ${t} seconds whoever leaves has walked out past the edge of the picture; ${t} to ${seconds} seconds the same room, EMPTY, framed exactly as at the start — the camera has not moved.`;
 }
-export function houseTakePrompt(o: { beats: string[]; never: string; sound: string; room?: string; ir?: boolean; tod?: string; place?: PlaceCamera; /** how long the take is (the exit's clock) */ seconds?: number; /** the idea asks for a ghost: its glow is kept */ ghost?: boolean }): string {
+export function houseTakePrompt(o: { /** the scary meter and the jumpscare (scare-dial.ts) */ fear?: Fear; beats: string[]; never: string; sound: string; room?: string; ir?: boolean; tod?: string; place?: PlaceCamera; /** how long the take is (the exit's clock) */ seconds?: number; /** the idea asks for a ghost: its glow is kept */ ghost?: boolean }): string {
   const where = o.room ? `a ${o.room.trim().toLowerCase()}` : "the room";
   const hl = houseLightOf(o);
   const light = hl === "ir" ? "at night in infrared" : lightWords(hl, o.place).take;
@@ -376,20 +377,23 @@ export function houseTakePrompt(o: { beats: string[]; never: string; sound: stri
   const L = (s: string): string => { const x = byLight(s, o.tod); return o.place && x !== s ? x.replace(/\ba quiet house by day, a clock ticking\b/, "a quiet street by day, birds, a car passing far off").replace(/\ba quiet house at dusk, a clock ticking\b/, "a quiet street at dusk, a dog barking far off") : x; };
   // (THE FIT, 2026-12-13: the rules said beside a take never cut ITS OWN end — the never and the sound; past 2,400 the
   //  "every action" line goes first, then the exit's clock — the bolt and the beats stay)
-  const build = (every: boolean, exit: boolean): string => [
+  const build = (every: boolean, exit: boolean, solid = true): string => [
     `${o.place ? o.place.take(light) : `A fixed home security camera mounted high in the corner of ${where} records ${light}. The camera NEVER moves: no pan, no tilt, no zoom, no shake — it is screwed to the wall.`} One continuous shot, no cuts, nothing written on screen. NOBODY SPEAKS in this shot: no voice, no words, no whisper.`,
     HOUSE_BOLTED,
-    ...(exit && o.seconds ? [houseExitLine(o.beats, o.seconds)].filter(Boolean) : []),
+    ...(exit && o.seconds && !o.fear?.jump ? [houseExitLine(o.beats, o.seconds)].filter(Boolean) : []),
     ...o.beats.map((b) => L(b.trim())),
     ...(every ? [HOUSE_EVERY_ACTION] : []),
-    ...(hl === "ir" && !o.ghost ? [HOUSE_IR_SOLID] : []),
+    // (THE METER AND THE JUMPSCARE — scare-dial.ts: the frame stays bolted through the rush; never given way to)
+    ...(o.fear ? [FEAR_TAKE[o.fear.level], o.fear.jump && o.seconds ? jumpClock(o.seconds, { camera: "house", who: "the figure", kids: !!childSafe(...o.beats) }).line : ""].filter(Boolean) : []),
+    ...(hl === "ir" && !o.ghost && solid ? [HOUSE_IR_SOLID] : []),
     ...(childSafe(...o.beats) ? [childSafe(...o.beats).trim()] : []),
-    L(o.never.trim()),
+    // (a jumpscare: the card's own "never runs" gives way to the rush — scare-dial.ts)
+    L((o.fear?.jump ? o.never.replace(/\bnever runs,\s*/i, "").replace(/\bnever (?:rushes|lunges|runs)\b[^,.;]*[,;]?\s*/gi, "") : o.never).trim()),
     "The light does not change; the picture never glitches.",
     `Sound: ${L(o.sound.trim().replace(/\.$/, ""))}. No voice at all. No music.`,
   ].join(" ");
-  const fits = [build(true, true), build(false, true), build(false, false)].find((t) => t.length <= 2400);
-  return (fits ?? build(false, false)).slice(0, 2400);
+  const fits = [build(true, true), build(false, true), build(false, false), build(false, false, false)].find((t) => t.length <= 2400);
+  return (fits ?? build(false, false, false)).slice(0, 2400);
 }
 
 /** ONE CUT of a house's footage: which camera, how long its take is (as it is played — a time-lapse is
@@ -523,9 +527,9 @@ export function houseSetPrompt(s: Pick<HouseScare, "set"> & { room?: string }, o
 }
 
 /** The direction for a house scare: its beats with the reference named the way this host names it. */
-export function houseScarePrompt(s: HouseScare, ref: string, opts: { ir?: boolean; tod?: string; seconds?: number; ghost?: boolean } = {}): string {
+export function houseScarePrompt(s: HouseScare, ref: string, opts: { ir?: boolean; tod?: string; seconds?: number; ghost?: boolean; fear?: Fear } = {}): string {
   const room = houseRoom(s.room)?.name || "room";
-  return houseTakePrompt({ room, ir: opts.ir, tod: opts.tod, place: placeCamera(s.room), beats: s.beats.map((b) => b.replace(/\{ref\}/g, ref)), never: s.never, sound: s.sound, ...(opts.seconds ? { seconds: opts.seconds } : {}), ...(opts.ghost ? { ghost: true } : {}) });
+  return houseTakePrompt({ room, ir: opts.ir, tod: opts.tod, place: placeCamera(s.room), beats: s.beats.map((b) => b.replace(/\{ref\}/g, ref)), never: s.never, sound: s.sound, ...(opts.seconds ? { seconds: opts.seconds } : {}), ...(opts.ghost ? { ghost: true } : {}), ...(opts.fear ? { fear: opts.fear } : {}) });
 }
 
 /* ---- A HOUSE SCARE OF THE MEMBER'S OWN ----

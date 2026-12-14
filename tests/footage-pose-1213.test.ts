@@ -163,7 +163,7 @@ test("the after-still look asks the pose; a wrong pose is the ONE redraw, pose f
   const s = src("app/lib/take.server.ts");
   const fn = s.slice(s.indexOf("export async function drawClothed("), s.indexOf("export async function castRollLook("));
   assert.match(fn, /if \(lit\?\.pasted \|\| lost \|\| misposed \|\| unsigned \|\| unlike \|\| stamped\) \{/);
-  assert.match(fn, /\$\{said \? `\$\{said\} ` : ""\}\$\{misposed \? "THE LAST PICTURE HAD THE POSE WRONG\. " : ""\}\$\{lit2\}/);
+  assert.ok(fn.includes("${said ? `${said} ` : \"\"}${misposed ? \"THE LAST PICTURE HAD THE POSE WRONG. \" : \"\"}"));
   assert.match(fn, /const said = look\.pose \? poseFirst\(look\.pose\) : "";/);
   assert.equal(fn.slice(0, fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 3, "three stills at most — the third for a pose alone");
   assert.match(fn, /\.\.\.\(look\.pose \? \{ pose: lit\.posed \} : \{\}\)/);

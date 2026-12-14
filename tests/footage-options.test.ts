@@ -100,7 +100,7 @@ test("each camera offers only its own rows: the camcorder never upright or in a 
   assert.ok(!optionRows("phone").includes("shape"));
   assert.deepEqual(optionRows("phone").slice(0, 3), ["phoneKind", "orient", "view"]);
   // (WHERE, round 4: the doorbell's porches first; a hand-held camera's place before its light)
-  assert.deepEqual(optionRows("house", true), ["porch", "tod", "date"]);
+  assert.deepEqual(optionRows("house", true), ["porch", "tod", "date", "fear"]);
   for (const c of ["phone", "camcorder", "vhs"] as const) assert.ok(optionRows(c).indexOf("where") === optionRows(c).indexOf("tod") - 1, c);
   assert.ok(!optionRows("house").includes("where") && !optionRows("pov").includes("where") && !optionRows("house").includes("porch"));
   for (const c of ["phone", "camcorder", "house", "vhs", "pov", "bodycam", "bare"] as const) assert.ok(optionRows(c).includes("tod"), c);

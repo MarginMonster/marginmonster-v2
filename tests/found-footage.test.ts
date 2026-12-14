@@ -29,7 +29,7 @@ test("the builder is the OWNER'S ALONE until the tier has a name and a price: th
   assert.ok(action.indexOf("isAdminEmail") < action.indexOf("enqueueJob"), "the gate comes before anything is queued");
   // what is queued is what take.ts decided — the page sends choices, never a payload; whether a card's words were
   // changed is decided there too, in English and in the words the member was shown (their language)
-  assert.ok(action.includes('const job = footageJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), cast: await castOf(surprise()) }, (s) => tr(lang, s));'));
+  assert.ok(action.includes('const job = footageJob({ scare: form.get("scare"), own: form.get("own"), fear: form.get("fear"), jump: form.get("jump"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), cast: await castOf(surprise()) }, (s) => tr(lang, s));'));
   assert.ok(action.includes('await enqueueJob(shop.id, "GENERATE_VIDEO_AD", { ...job.payload, ...(cost > 0 ? { prePaid: true, chargedTokens: cost, chargedFromExtra: paid.fromExtra } : {}) });'));
   // a plan with video, and never more than three takes in the making at once
   assert.ok(action.includes('capabilitiesFor(shop.activePlan).has("creatorvideo")'));
@@ -194,7 +194,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   assert.ok(!srv.includes("takecut-") && !srv.includes("TRIM_WITHIN"));
   // nobody speaks over it: the room lifted with its hiss — and the house look with the house's night
   assert.ok(srv.includes("const roomed = await turn(() => roomTake(rawName));"));
-  assert.ok(srv.includes('mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) })'));
+  assert.ok(srv.includes('mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir, ...(o.fear?.jump ? { sting: jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: "house" }).at } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) })'));
   assert.ok(srv.includes("cut = houseNight({ prev: house.night, seconds: rawSeconds, lapse, today:"));
   // the time-lapse is the scare's window, and only when the setting is on
   assert.ok(srv.includes("const lapse = (o.lapse ?? scare.lapseOn) ? timeLapseOf(scare.lapse, rawSeconds) : null;"));
@@ -282,7 +282,7 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
   for (const g of ["isAdminEmail(account.email)", "if (!shop.activePlan?.active)", 'capabilitiesFor(shop.activePlan).has("creatorvideo")']) assert.ok(action.indexOf(g) > 0 && action.indexOf(g) < first, g);
   // "outline": the same choices one press would film (footage-film.ts → footageOutlineAsk), then the writer — free
   // (…and, on a next night, the series read off the piece itself — S10c: nightOf)
-  assert.ok(action.includes('const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());'));
+  assert.ok(action.includes('const ask = footageOutlineAsk({ scare: form.get("scare"), own: form.get("own"), fear: form.get("fear"), jump: form.get("jump"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), moments: form.get("moments") }, (s) => tr(lang, s), await nightOf());'));
   assert.ok(action.includes("return json({ ok: true as const, outline, cast: shown ? { id: shown.id, name: shown.name } : null });"));
   // "rewrite": the outline the page sent is cleaned before the writer sees it, and the index must be one of its moments
   assert.ok(action.includes('const outline = cleanFootageOutline(form.get("outline"));'));
@@ -292,7 +292,7 @@ test("FOUR INTENTS: one take, exactly as it was; the moments written (free); one
   // the writer's refusals reach the member only as words the page can show; anything else it throws is "try again"
   assert.ok(action.includes("return tr(lang, [writer.FOOTAGE_WRITER_BUSY, writer.FOOTAGE_NEEDS_IDEA, FOOTAGE_OUTLINE_UNREADABLE].includes(m) ? m : writer.FOOTAGE_WRITER_BUSY) + (why ? ` (${why})` : \"\");"));
   // "film": the reel the member approved, cleaned again on the server (footageFilmJob) — then queued like one take
-  assert.ok(action.includes('const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), outline: outlineIn, cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());'));
+  assert.ok(action.includes('const film = footageFilmJob({ scare: form.get("scare"), own: form.get("own"), fear: form.get("fear"), jump: form.get("jump"), camera: form.get("camera"), aspect: form.get("aspect"), lapse: form.get("lapse"), ir: form.get("ir"), hand: form.get("hand"), date: form.get("date"), time: form.get("time"), tod: form.get("tod"), phone: form.get("phone"), orient: form.get("orient"), shape: form.get("shape"), look: form.get("look"), seconds: form.get("seconds"), cams: form.get("cams"), room, where: form.get("where"), outline: outlineIn, cast: await castOf(cleanFootageOutline(form.get("outline"))?.thing.trim() ? surprise() : undefined) }, (s) => tr(lang, s), await nightOf());'));
   assert.ok(action.includes("return roll(film);") && action.includes("return roll(job);"));
   // ONE queue for both: three in the making at once (a film counts as one), nothing charged
   const roll = action.slice(action.indexOf("const roll = async"), action.indexOf('if (intent === "film") {'));
@@ -600,7 +600,7 @@ test("PHASE C — HORROR POV: a camera card; then pick a place and slide the met
   assert.ok(ui.includes(`useState<"camera" | "cut" | "set" | null>(() => (!d.next && params.get("camera") === "pov" ? "set" : null))`));
   assert.ok(ui.includes(`if (cam === "pov") { setOpen("set"); if (!FOOTAGE_ONE_TAKE) setCount((c) => Math.max(2, c)); }`) && ui.includes("min={next || pov ? 2 : 1} />"));
   // the place: chips, one tap; the meter: a real slider 1–5, 44 px tall, its level named in words
-  assert.ok(ui.includes('<WhereRow name={row} label={t("Where")} value={p.povAt} onChange={p.setPovAt} items={POV_PLACES.map((x) => ({ v: x.key, label: t(x.name), img: POV_BACKDROP[x.key] }))} />') && ui.includes('type="range" min={POV_SCARY_MIN} max={POV_SCARY_MAX} step={1} value={scary}'));
+  assert.ok(ui.includes('<WhereRow name={row} label={t("Where")} value={p.povAt} onChange={p.setPovAt} items={POV_PLACES.map((x) => ({ v: x.key, label: t(x.name), img: POV_BACKDROP[x.key] }))} />') && ui.includes('if (row === "fear") return ('));
   assert.ok(ui.includes(".ff-meter input[type=range]{flex:1;min-height:44px;") && ui.includes(".ff-meter-val{flex:none;display:grid;place-items:center;width:44px;height:44px;"));
   const css = ui.slice(ui.indexOf(".ff-pov{"), ui.indexOf(".ff-house-note{"));
   assert.ok(css.length > 200 && !/animation|transition|@keyframes/.test(css), "no motion of its own");

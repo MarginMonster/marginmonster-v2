@@ -117,7 +117,7 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   // the house's feeds: the camera on screen steps along the strip every few seconds (reduced motion: the first stays)
   const live = cams ? Math.floor(s / 3) % cams.length : 0;
   const plate = place || stagePlate(look, tod, povAt);
-  const cls = ["fs", `fs-${look}`, `tod-${tod}`, `fs-shape-${shape}`, rolling ? "is-cast" : "", calm ? "is-calm" : "", ir ? "is-ir" : "", droid ? "is-droid" : "", hand ? "is-hand" : "", digital ? "is-digital" : ""].filter(Boolean).join(" ");
+  const cls = ["fs", `fs-${look}`, `tod-${tod}`, `fs-shape-${shape}`, rolling ? "is-cast" : "", calm ? "is-calm" : "", ir ? "is-ir" : "", droid ? "is-droid" : "", hand ? "is-hand" : "", digital ? "is-digital" : "", opts.jump ? "is-jump" : ""].filter(Boolean).join(" ");
   const scary = Math.max(1, Math.min(5, opts.scary || 3));
   return (
     <section className={cls} aria-labelledby="fs-who-h" style={{ "--scary": scary } as CSSProperties}>
@@ -333,6 +333,10 @@ export const FS_CSS = `
 /* the POV's scary meter: a darker rim and a quicker heartbeat on the REC light */
 .fs-pov .fs-scene{filter:brightness(calc(1 - var(--scary) * .07)) contrast(calc(1 + var(--scary) * .03))}
 .fs-pov .fs-grain{background:radial-gradient(ellipse at center,transparent calc(62% - var(--scary) * 5%),rgba(0,0,0,calc(.35 + var(--scary) * .1)) 100%)}
+/* THE SCARY METER on every camera's viewfinder (scare-dial.ts): the same darker rim, still — and the jumpscare a thin red
+   edge, nothing moving */
+.fs:not(.fs-pov) .fs-scene{filter:brightness(calc(1.12 - var(--scary) * .05))}
+.fs.is-jump .fs-scene{box-shadow:inset 0 0 0 2px rgba(229,72,77,.7)}
 .fs-beat i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:fs-beat calc(1.5s - var(--scary) * .2s) ease-in-out infinite}
 @keyframes fs-beat{0%,100%{transform:scale(1);opacity:.85}15%{transform:scale(1.45);opacity:1}30%{transform:scale(1)}45%{transform:scale(1.25)}}
 @media (prefers-reduced-motion:reduce){.fs *,.fs *::before,.fs *::after{animation:none!important;transition:none!important}}

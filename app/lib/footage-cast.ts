@@ -290,6 +290,8 @@ export type CastCheck = { what: string; distance?: number | null; again?: number
   lackingKept?: string[];
   /** …and the redraw, when a third (pose-only) draw was kept in its place */
   second?: string;
+  /** the third draw when it was NOT the one kept (ranked: pose first, then fewest features lacking) */
+  third?: string;
   /** THE PROMPTS each still was drawn from, word for word (first, the redraw, the third) — the record, admin-only */
   prompts?: { first?: string; again?: string; third?: string };
   /** the still is posed as the words say (the third question — only asked when they give a pose) */

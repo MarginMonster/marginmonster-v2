@@ -66,7 +66,8 @@ import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import { figureClockFor, filmerShown, isGlimpse, peopleHeard, TAKE_OPENS_SECONDS } from "./take";
 import { ROOM_LEVEL, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
-import { checkpointJob, repCreate, repPoll } from "./ugc-ad-pipeline.server";
+import { checkpointJob, hasAudioStream, repCreate, repPoll } from "./ugc-ad-pipeline.server";
+import { stingMix, type Fear } from "./scare-dial";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
 import { CLOTHED_FIRST, dressedInWater } from "./story-picture";
 import { clothedEditOn, keepClothed } from "./clothed.server";
@@ -203,7 +204,9 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         // (…and a lost FEATURE opens it, in physical terms — "the head tipped hard over to one side, about 40 degrees" — before
         //  the pose: 2026-12-13, "The Hallway Light (4)")
         const lost1 = unsigned ? missingFix(lacking) : "";
-        const redrawPrompt = said || lit2 || lost1 ? `${lost1 ? `${lost1} ` : ""}${said ? `${said} ` : ""}${misposed ? "THE LAST PICTURE HAD THE POSE WRONG. " : ""}${lit2}${rest.trim()}` : fixed;
+        //  (…but the POSE still leads, then the lost features — "Hallway Light (2)": the features opening pushed "STANDING
+        //  UPRIGHT … NOT sitting" back and all three draws sat her on a chair)
+        const redrawPrompt = said || lit2 || lost1 ? `${said ? `${said} ` : ""}${misposed ? "THE LAST PICTURE HAD THE POSE WRONG. " : ""}${lost1 ? `${lost1} ` : ""}${lit2}${rest.trim()}` : fixed;
         check.prompts = { ...check.prompts, again: redrawPrompt };
         const again = await drawPicture({ ...input, prompt: redrawPrompt }, best);
         const d2 = unlike && stock ? await stockLikeness(imageRef(base, again), stock) : null;
@@ -224,11 +227,22 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
             try {
               const third = await drawPicture({ ...input, prompt: thirdPrompt }, best);
               const lit4 = await castLitLook(imageRef(base, third), await seenSmall(third, look.seen), back, look.pose, look.signature, !!look.marks, colouring);
-              if (lit4 && look.signature) check.signed = lit4.signed;
-              if (lit4 && look.marks) check.marked = lit4.marked;
-              check.second = drawn; drawn = third; check.kept = "third";
-              check.pose = lit4 ? lit4.posed : false;
-              if (lit4 && !lit4.posed) console.log(`${label} the third is not posed as the words say either — kept, pose:false on the record`);
+              // (THE KEPT ONE IS RANKED — "Hallway Light (2)" kept a seated third where the FIRST stood: posed first, then
+              //  the fewest features lacking, then the latest drawn)
+              const lk = (l: typeof lit4): number => (look.signature && l && !l.signed ? Math.max(1, lackingOf(l).length) : 0);
+              const ranked = [{ pic: check.first || "", l: lit, k: "first" as const }, { pic: drawn, l: lit3, k: "again" as const }, { pic: third, l: lit4, k: "third" as const }]
+                .map((c, i) => ({ ...c, i, score: (c.l?.posed ? 0 : 100) + lk(c.l) * 10 - i }))
+                .filter((c) => c.pic)
+                .sort((a, b) => a.score - b.score);
+              const top = ranked[0];
+              check.second = drawn;
+              if (top.k === "third") { drawn = third; check.kept = "third"; }
+              else if (top.k === "first") { check.second = drawn; drawn = top.pic; check.kept = "first"; check.third = third; }
+              else { check.third = third; check.kept = "again"; }
+              check.pose = !!top.l?.posed;
+              if (look.signature && top.l) { check.signed = top.l.signed; const k2 = top.l.signed ? [] : lackingOf(top.l).length ? lackingOf(top.l) : features; if (k2.length) check.lackingKept = k2; else delete check.lackingKept; }
+              if (look.marks && top.l) check.marked = top.l.marked;
+              console.log(`${label} of three draws the ${top.k} is kept (pose ${check.pose ? "right" : "still wrong"})`);
             } catch (e) { console.error(`${label} the third draw did not come — the redraw is kept, pose:false: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
           }
         }
@@ -588,6 +602,8 @@ export async function roomTake(rawName: string, hand = false): Promise<string | 
 
 /** What a take is dressed with — everything camera-dress.ts takes but the fonts, which are found here. */
 export type TakeDress = Omit<DressOptions, "font" | "fontThin" | "fontMono" | "held"> & {
+  /** THE JUMPSCARE'S STING (scare-dial.ts): the second the rush lands — a hard hit mixed into the sound there */
+  sting?: number;
   /** THE PHONE, SEEN IN A HAND (the owner, 2026-12-12: "Maybe it can be a toggle … Hand would need to match skin color
    *  of who is recording"): the hand's skin tone, as the member picked it — its picture is found here. */
   hand?: string;
@@ -633,7 +649,7 @@ async function dressOnce(inPath: string, look: TakeDress, variant: DressTry["var
     const fonts = await overlayFonts(8_000);
     // (the owner, 2026-12-12, of the first phone seen in a hand: "looks like a fake hand. Just go back to the old
     //  method" — then: "Maybe it can be a toggle". The member's own switch: off, the screen fills the frame)
-    const { hand: _tone, ...worn } = look;
+    const { hand: _tone, sting, ...worn } = look;
     const d = dressFilter({ ...worn, ...(variant === "plain" ? { plain: true } : {}), held: variant === "unheld" ? undefined : heldHand(look), font: fonts.font, fontThin: fonts.thin, fontMono: fonts.mono });
     const dir = renders(), id = stamp();
     const inputs = ["-i", inPath];
@@ -647,9 +663,12 @@ async function dressOnce(inPath: string, look: TakeDress, variant: DressTry["var
     }
     for (const p of d.extra || []) inputs.push("-i", p);
     const script = path.join(dir, `take-${id}-graph.txt`), out = path.join(dir, `take-${id}.mp4`);
-    fs.writeFileSync(script, d.filter);
+    // (THE JUMPSCARE'S STING — scare-dial.ts: mixed in at the rush, under the peak ceiling; a take with no sound gets none)
+    const stung = typeof sting === "number" && Number.isFinite(sting) && hasAudioStream(inPath);
+    const graph = stung ? `${d.filter};${d.audioInGraph ? "[a]anull[st0]" : `[0:a]${d.audio || "anull"}[st0]`};${stingMix("st0", sting as number, "ast")}` : d.filter;
+    fs.writeFileSync(script, graph);
     // (a time-lapse re-times the sound with the picture, inside the graph: [a] is its sound then)
-    const sound = d.audioInGraph ? ["-map", "[a]"] : ["-map", "0:a?", ...(d.audio ? ["-af", d.audio] : [])];
+    const sound = stung ? ["-map", "[ast]"] : d.audioInGraph ? ["-map", "[a]"] : ["-map", "0:a?", ...(d.audio ? ["-af", d.audio] : [])];
     // (1080p has twice the pixels of 720p: a little more room for its grain — the size the graph WRITES decides it)
     const size = d.size || { w: look.w, h: look.h };
     const hd = size.w * size.h > 1_500_000;
@@ -745,6 +764,8 @@ export type TakeOptions = {
   hand?: string;
   /** A CARRIED MOMENT of a film (FOOTAGE_CARRY): its direction holds the shot it opens on — take.ts → carriedPrompt */
   carried?: Carried;
+  /** THE SCARY METER AND THE JUMPSCARE (scare-dial.ts): told to the take's direction */
+  fear?: Fear;
   /** THE THING'S PORTRAIT (a film's cast): sent as the second reference when the carried take says so (Carried.two) */
   who?: string;
   /** A FILM'S CAST, for the guard at the roll (makeTake draws nothing for a film): who must carry into it, and whether the
@@ -923,7 +944,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const hold = opts.carried ? briefHold(ideaWords, opts.carried.line, ...take.beats) : null;
   // (…and WHERE IN THE FRAME the way in is, as the kept still was read — said in the clock: "Behind the Cake (2)")
   const entranceAt = opts.carried?.entranceAt || [...castCheck].reverse().find((c) => c.entranceAt)?.entranceAt;
-  const carried = opts.carried ? { ...opts.carried, ...(faceHidden ? { faceHidden } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}), ...(entranceAt ? { entranceAt } : {}) } : null;
+  const carried = opts.carried ? { ...opts.carried, ...(opts.fear ? { fear: opts.fear } : {}), ...(faceHidden ? { faceHidden } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}), ...(entranceAt ? { entranceAt } : {}) } : null;
   const direction = (ref: string) => (carried ? carriedPrompt(lit, camera, ref, keeps && carried.seen !== false ? { ...carried, keeps } : carried) : takePrompt(lit, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)

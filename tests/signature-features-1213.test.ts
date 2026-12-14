@@ -43,7 +43,7 @@ test("the one redraw opens with what was lost, in the body — tilt, neck, arms,
   assert.equal(missingFix([]), "");
   const t = read("app/lib/take.server.ts");
   assert.ok(t.includes("const lacking = unsigned ? (lackingOf(lit).length ? lackingOf(lit) : features) : [];"));
-  assert.ok(t.includes("const lost1 = unsigned ? missingFix(lacking) : \"\";") && t.includes("${lost1 ? `${lost1} ` : \"\"}${said ? `${said} ` : \"\"}"), "before the pose");
+  assert.ok(t.includes("const lost1 = unsigned ? missingFix(lacking) : \"\";") && t.includes("${said ? `${said} ` : \"\"}${misposed ? \"THE LAST PICTURE HAD THE POSE WRONG. \" : \"\"}${lost1 ? `${lost1} ` : \"\"}"), "after the pose (pose leads: Hallway Light (2))");
   assert.ok(t.includes("...(lacking.length ? { lacking } : {})") && t.includes("if (lk.length) check.lackingKept = lk;"), "on the record, first and kept");
 });
 

@@ -1,0 +1,84 @@
+/* THE SCARY METER AND THE JUMPSCARE (2026-12-13 — the owner: "We need a Scary meter on these, and or Jumpscare toggle.
+ * Where the creature speeds towards camera and inhuman rate").
+ *
+ * ONE control on every "More horror" maker — phone, camcorder, house camera, doorbell, VHS and POV — the same look and the
+ * same words everywhere (the design is the coordinator's, not his words):
+ *   the meter      three stops: Uneasy (wrong details only, the figure far and still, nothing sudden) · Scary (the default:
+ *                  what the makers did before) · Terrifying (closer, moves wrong, a hard sound);
+ *   the jumpscare  off unless switched on (or the idea's own words ask for one), at any stop: in the LAST 2–3 seconds the
+ *                  cast figure rushes the camera at an inhuman rate — the whole distance in well under a second, from
+ *                  where it already is — and fills the frame to the end; a fixed camera stays bolted, a held one jerks
+ *                  back. A hard sting in the mix at the rush.
+ * What always holds: the figure is the cast one (never invented); with children in the picture the rush goes at the
+ * CAMERA only, nobody touched; the signature look held through it; one take, no cuts. Both ride as FIELDS — the writer,
+ * the still and the take are told them — never left to the idea's words. Pure: no calls. */
+
+export type FearLevel = "uneasy" | "scary" | "terrifying";
+export const FEAR_LEVELS: readonly FearLevel[] = ["uneasy", "scary", "terrifying"];
+export const FEAR_DEFAULT: FearLevel = "scary";
+/** what each stop is called on the page (ui-i18n-dict.ts has each in five languages) */
+export const FEAR_NAMES: Readonly<Record<FearLevel, string>> = { uneasy: "Uneasy", scary: "Scary", terrifying: "Terrifying" };
+export type Fear = { level: FearLevel; jump: boolean };
+
+/** a stop as a page or a record sent it — an old POV meter's 1–5 too (1–2 uneasy, 3 scary, 4–5 terrifying) */
+export function fearLevelOf(v: unknown): FearLevel {
+  const s = String(v ?? "").trim().toLowerCase();
+  if ((FEAR_LEVELS as readonly string[]).includes(s)) return s as FearLevel;
+  const n = Math.round(Number(s));
+  if (s && Number.isFinite(n)) return n <= 2 ? "uneasy" : n >= 4 ? "terrifying" : "scary";
+  return FEAR_DEFAULT;
+}
+/** the idea's own words asking for a jumpscare */
+export const JUMP_WORDS = /\bjump[\s-]?scares?\b|\b(?:rushes|lunges|charges|sprints|races|darts|bolts|launches) (?:at|toward|towards|straight at|right at|into) (?:the )?(?:camera|lens|screen|us|you|viewer)\b/i;
+const on = (v: unknown) => v === true || v === "1" || v === "on" || v === "true";
+/** the meter and the switch, from a form or a record: the switch is on when asked, or when the idea's words ask for one */
+export function fearOf(level: unknown, jump: unknown, idea = ""): Fear {
+  return { level: fearLevelOf(level), jump: on(jump) || JUMP_WORDS.test(String(idea || "")) };
+}
+/** the cameras the control is on */
+export const FEAR_CAMS: readonly string[] = ["phone", "camcorder", "house", "vhs", "pov"];
+/** a camera nobody holds (its frame stays bolted through the rush) */
+export const fixedCam = (camera: string): boolean => camera === "house";
+
+/** WHAT THE WRITERS ARE TOLD of each stop */
+const FEAR_WRITER: Readonly<Record<FearLevel, string>> = {
+  uneasy: "HOW SCARY: UNEASY — only WRONG DETAILS. The figure stays far off and still; nothing sudden, nothing rushes, no loud sound. Something is simply wrong.",
+  scary: "HOW SCARY: SCARY — the figure is there and wrong, and the one turn of the take lands plainly.",
+  terrifying: "HOW SCARY: TERRIFYING — the figure is CLOSER than is comfortable and moves WRONG (too smooth, too fast, a joint bending the wrong way, a head turning too far); one hard, sudden sound at the turn.",
+};
+/** …and the jumpscare, for the writer */
+export const JUMP_WRITER = "THE JUMPSCARE IS ON: the LAST 2–3 SECONDS are the rush — the cast figure, from exactly where it already is, comes straight at the camera at an inhuman speed and fills the frame to the end. Write the line so it ends on that rush. Nobody is grabbed or touched; with children there it goes at the camera only. The one filming may shout or swear once at it — the only place a shout is right.";
+export const fearWriterLines = (f: Fear): string[] => [FEAR_WRITER[f.level], ...(f.jump ? [JUMP_WRITER] : [])];
+
+/** WHAT THE TAKE IS TOLD of each stop (short: the engine's direction is near its limit) */
+export const FEAR_TAKE: Readonly<Record<FearLevel, string>> = {
+  uneasy: "Quiet and wrong: the figure keeps its distance and stays still; nothing sudden.",
+  scary: "",
+  terrifying: "The figure moves WRONG — too smooth, too fast, the head turning too far.",
+};
+
+/** THE RUSH ON THE TAKE'S CLOCK: where it starts (2–3 s before the end), how long it takes, and the line that says it */
+export const JUMP_RUSH_S = 0.6;
+export function jumpClock(seconds: number, o: { camera: string; who?: string; kids?: boolean }): { at: number; hit: number; line: string } {
+  const secs = Math.max(6, Math.min(60, Math.round(seconds)));
+  const at = Math.max(3, secs - 3), hit = Math.round((at + JUMP_RUSH_S) * 10) / 10;
+  const who = String(o.who || "the figure").trim() || "the figure";
+  const cam = fixedCam(o.camera)
+    ? "the camera stays bolted, the frame never moves"
+    : o.camera === "pov" ? "the view jerks back" : "the camera jerks back in the hand, no cut";
+  return {
+    at, hit,
+    line: `THE JUMPSCARE, on this clock: 0 to ${at} seconds as written; ${at} to ${hit} seconds ${who} RUSHES STRAIGHT AT THE LENS from exactly where they are — the whole distance in a fraction of a second, too fast for a person, jerky, never a blur; ${hit} to ${secs} seconds their face and body FILL THE FRAME, held; ${cam}.${o.kids ? " Only at the camera — nobody else is touched." : ""} The same look through the rush.`,
+  };
+}
+
+/** THE STING at the rush: a low hit, a noise burst and a rising screech, mixed under the take's own sound — the mix is
+ *  held under the peak ceiling (-1 dBFS). An ffmpeg audio source, delayed to the second it lands. */
+export const STING_LIMIT = 0.89;
+export const stingSource = (at: number): string => {
+  const ms = Math.max(0, Math.round(at * 1000));
+  return `aevalsrc='0.55*exp(-5*t)*(sin(2*PI*52*t)+0.6*sin(2*PI*78*t))+0.35*(random(0)*2-1)*exp(-12*t)+0.22*sin(2*PI*(1300+1700*t)*t)*exp(-2.5*t)':s=48000:d=1.8,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}|${ms}`;
+};
+/** the take's sound with the sting mixed in: `[in]` → `[out]` (both labels the caller's) */
+export const stingMix = (inLabel: string, at: number, outLabel: string): string =>
+  `${stingSource(at)}[sting];[${inLabel}]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[stbed];[stbed][sting]amix=inputs=2:duration=first:normalize=0,alimiter=limit=${STING_LIMIT}:level=false[${outLabel}]`;

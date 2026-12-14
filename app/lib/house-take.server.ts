@@ -48,6 +48,7 @@ import { dressedInWater } from "./story-picture";
 import { capLength, castRollLook, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, type RollTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { withStopPoint } from "./stop-point";
+import { jumpClock, type Fear } from "./scare-dial";
 import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, stockPortrait, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
 import { castSignature, poseFrom, type FigurePose } from "./figure-pose";
 
@@ -122,6 +123,8 @@ export type HouseTakeOptions = {
    *  the thing's picture, the scene is looked at for them (light, likeness, pose, signature) and so is the finished
    *  clip — recorded per moment as a handheld film's are (2026-12-13, "Home Late": a house film's moments had none) */
   castFig?: FootageCast | null;
+  /** THE SCARY METER AND THE JUMPSCARE (scare-dial.ts): told to the take; the jump also stings the sound */
+  fear?: Fear;
   /** ITS ENCODES IN TURN (a film's moments roll side by side since 2026-12-13): the room's sound, the camera's look, the
    *  level — each waits for every other job's (ffmpeg-turn.ts; the server has 2 GB). Unset: at once, as one take always has. */
   turn?: <T>(run: () => Promise<T>) => Promise<T>;
@@ -317,7 +320,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   // (where the idea says the figure stops is where it ends — stop-point.ts)
   // (…its exit ON A CLOCK, and nobody glowing in the infrared unless the idea asks for a ghost — house-cam.ts)
   const ghost = GHOSTLY.test(String(o.stopIdea ?? o.idea ?? ""));
-  const direction = (ref: string) => houseScarePrompt({ ...scare, beats: o.stopHere === false ? scare.beats : withStopPoint(scare.beats, o.stopIdea ?? o.idea) }, ref, { ir, tod: o.tod, seconds: houseTakeSeconds(o, HOUSE_TAKE_SECONDS), ...(ghost ? { ghost } : {}) });
+  const direction = (ref: string) => houseScarePrompt({ ...scare, beats: o.stopHere === false ? scare.beats : withStopPoint(scare.beats, o.stopIdea ?? o.idea) }, ref, { ir, tod: o.tod, seconds: houseTakeSeconds(o, HOUSE_TAKE_SECONDS), ...(ghost ? { ghost } : {}), ...(o.fear ? { fear: o.fear } : {}) });
   // (fifteen seconds — the walk-in's own length; a film's moment may ask for fewer, never under ten)
   // (a film's part may be as short as HOUSE_PART_MIN — four cameras sharing twenty seconds: footage-options.ts)
   // (ONE TAKE — `most`: never longer than the one take's rule, whatever the walk-in's own length; 2026-12-13)
@@ -381,7 +384,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const size = await sizeOf(soundPath);
   // (never shipped undressed: mustDress fails the job — and gives the tokens back — when the look will not render)
   const dressTries: DressTry[] = [];
-  const dressed = await turn(() => mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
+  const dressed = await turn(() => mustDress(soundPath, { look: placeCamera(scare.room)?.look || "house", w: size.w || 1280, h: size.h || 720, clock: cut.clock, timelapse: lapse, seconds: rawSeconds, camName: cam, ir, ...(o.fear?.jump ? { sting: jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: "house" }).at } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
   const finished = path.basename(dressed || soundPath);
   const outName = o.most ? await turn(() => capLength(finished, o.most as number)) : finished;
   const outPath = path.join(dir, outName);
