@@ -70,8 +70,24 @@ export function jumpClock(seconds: number, o: { camera: string; who?: string; ki
     : o.camera === "pov" ? "the view jerks back" : "the camera jerks back in the hand, no cut";
   return {
     at, hit,
-    line: `THE JUMPSCARE, on this clock: 0 to ${at} seconds exactly as written, where they stand and the way they face held; ${at} to ${hit} seconds ${who} RUSHES STRAIGHT AT THE LENS from exactly where they are, the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them, too fast for a person; never a cut, never just appearing at the lens; ${hit} to ${secs} seconds their face and body FILL THE FRAME, held, the same room still behind them, the face readable, never blown white${o.look ? `; up close still ${o.look}${/\b(?:open mouth|mouth (?:open|wide|hangs)|jaw (?:always )?hang\w*|teeth|fangs?)\b/i.test(o.look) ? "" : ", mouth closed"}` : ""}; ${cam}.${o.kids ? " Only at the camera — nobody else is touched." : ""}${o.look ? "" : " The same look through the rush."}`,
+    line: `THE JUMPSCARE, on this clock: 0 to ${at} seconds exactly as written — every action in it done plainly, small ones too — where they stand and the way they face held; ${at} to ${hit} seconds ${who} RUSHES STRAIGHT AT THE LENS from exactly where they are, the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them, too fast for a person; never a cut, never just appearing at the lens; ${hit} to ${secs} seconds their WHOLE FACE FILLS THE FRAME — forehead to chin, both eyes in view, never closer than that — held, the same room still behind them, the face readable, never blown white${o.look ? `; up close still ${o.look}${/\b(?:open mouth|mouth (?:open|wide|hangs)|jaw (?:always )?hang\w*|teeth|fangs?)\b/i.test(o.look) ? "" : ", mouth closed"}` : ""}; ${cam}.${o.kids ? " Only at the camera — nobody else is touched." : ""}${o.look ? "" : " The same look through the rush."}`,
   };
+}
+
+/** THE FACE FILLS THE FRAME, NEVER ONE PART OF IT (2026-12-13, house "Back Door, 1:12 AM": the writer's "his ashen grey face
+ *  and small round dark-O mouth filling the frame" was taken literally — the last 2 s were lips and teeth, no eyes, no face).
+ *  "<his/her> … <mouth|eyes|teeth…> filling the frame" is said as the whole face filling it, the feature plain on it. */
+const PART_FILLS = /\b(his|her|their|its)\s+((?:[\w'-]+,?\s+){0,8}?)(mouth|eyes?|teeth|lips|jaw|grin|smile|maw)\s+(fill(?:s|ing)?)\s+the\s+(?:frame|screen|lens|shot|picture)\b/gi;
+export const faceFillsFrame = (s: string): string => String(s ?? "").replace(PART_FILLS, (_m, p: string, mid: string, part: string, fill: string) => `${p} whole face ${/ing$/i.test(fill) ? "filling" : "fills"} the frame — forehead to chin, both eyes in view — ${p.toLowerCase()} ${mid}${part} plain on it`);
+
+/** A JUMPSCARE'S RUSH IS NOT A CUT (2026-12-13, house "Back Door, 1:12 AM": the kitchen camera rolled TWICE, both ok — a
+ *  13.6-minute wait. The rush — a whip round, a lunge that fills the frame — reads as a scene change to the cut finder, and
+ *  a cut rolls again). Changes from RUSH_CUT_LEAD seconds before the rush's clock on are the rush's own, never a cut. */
+export const RUSH_CUT_LEAD = 1.5;
+export function cutsBeforeRush(cuts: readonly number[], seconds: number, o: { jump?: boolean; camera: string }): number[] {
+  if (!o.jump) return [...cuts];
+  const from = jumpClock(seconds, { camera: o.camera }).at - RUSH_CUT_LEAD;
+  return cuts.filter((c) => c < from);
 }
 
 /** WHERE THE RUSH REALLY STARTS (2026-12-13, house "The Back Door": the sting by the clock peaked ~1.5 s before the visible

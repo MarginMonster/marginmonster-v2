@@ -42,7 +42,7 @@ test("a face too small to see never counts its face features missing; the body's
   // (a face that can be seen: as it was)
   const d = settleLit(lit({ signed: false, missing: [1] }), { signature: SIG })!;
   assert.deepEqual([d.signed, d.missing], [false, [1]]);
-  assert.ok(src("../app/lib/take.server.ts").includes("return settleLit(readCastLit(await anthropicVision(castLitQuestion("));
+  assert.ok(src("../app/lib/take.server.ts").includes("const l = settleLit(readCastLit(await anthropicVision(castLitQuestion("));
 });
 
 // …the delivered file had NO sting: its 52 Hz hit absent (low band -66 dB where a mixed one reads -18) — measured, mixed again

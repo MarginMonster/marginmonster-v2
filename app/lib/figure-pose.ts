@@ -13,7 +13,7 @@ export const STANDING_SAYS = "STANDING UPRIGHT ON THEIR OWN FEET AT FULL HEIGHT 
 /** the kinds of pose the words can name, each with what the picture model is told it means */
 const POSES: ReadonlyArray<{ kind: string; re: RegExp; says: string; hidesFace?: true }> = [
   { kind: "back", hidesFace: true, re: /\b(?:back (?:turned )?(?:is )?(?:to|toward|towards) (?:the |us|the viewer|the lens)\w*|(?:with|her|his|their|its) back (?:turned |to )|back to (?:the )?camera|seen from behind|from behind|facing (?:the |a )?(?:wall|corner|away|the window|the door)\b|faces (?:the |a )?(?:wall|corner)|facing away|turned away|looking away from (?:the )?camera)/i,
-    says: "seen FROM BEHIND: the back of the head and the back toward the camera, the face NOT visible, facing away (as the words say)" },
+    says: "seen FROM BEHIND: the back of the head, the shoulder blades and the heels toward the camera, the face NOT visible, facing away (as the words say)" },
   // (2026-12-13, "The Hallway Light (2)": "she stands at the far end" was drawn SITTING on the floor — "far" was the only
   //  kind read, so nothing said or asked STANDING)
   { kind: "standing", re: /\b(?:stands?|standing|stood|upright|on (?:her|his|their|its) feet)\b/i, says: STANDING_SAYS },
@@ -105,7 +105,7 @@ export const poseQuestion = (p: FigurePose): string => `THREE: is the figure pos
 export const NOT_STANDING_WHY = /(?<!\b(?:not|never|no|nor|isn't|without)\s)\b(?:sits?|sitting|seated|kneel\w*|knelt|crouch\w*|squat\w*|lies|lying|on the floor|on the ground)\b/i;
 /** the features of a signature that are of the FACE — not to be judged on a face too small to see (2026-12-13) */
 export const FACE_FEATURE = /\b(?:eyes?|eyed|smile|smiling|grin\w*|mouth|lips|teeth|jaw|gaze|stare|staring|brows?|nose|cheeks?|face)\b/i;
-const POSE_ASKED: Record<string, string> = { back: "seen from behind, the face not visible", standing: "standing upright", facing: "facing the camera", seated: "sitting", lying: "lying down", crouched: "crouched low", far: "far from the camera", half: "half hidden" };
+const POSE_ASKED: Record<string, string> = { back: "seen from behind — the back of the head, the shoulder blades, the heels; a face turned toward the camera is false", standing: "standing upright", facing: "facing the camera", seated: "sitting", lying: "lying down", crouched: "crouched low", far: "far from the camera", half: "half hidden" };
 
 /** …and what MUST READ of somebody whose face is hidden on purpose: their outline, never a turned-round face. */
 export const OUTLINE_READS = "BUT IT MUST READ: its outline — head, hair, shoulders and back — is clearly visible at a glance even when the picture is small, lit by the spill of this place's own light; it is NEVER turned round to show its face, and never lost in black.";

@@ -191,8 +191,8 @@ export function castLitQuestion(o: { backView?: boolean; pose?: FigurePose | nul
   const base0 = o.backView ? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION;
   const base = o.colouring ? base0.replace(" TWO: ", `${ownColouring(o.colouring)} TWO: `) : base0;
   if (!o.pose && !o.signature && !o.marks) return base;
-  const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : "", o.marks ? MARKS_QUESTION : "", o.backView ? "" : FACE_AT_QUESTION].filter(Boolean).join(" ");
-  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false, "missing": [numbers], "faceSmall": true or false,` : ""}${o.marks ? ` "marked": true or false,` : ""}${o.backView ? "" : ` "faceAt": [x, y] or null,`}`;
+  const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : "", o.marks ? MARKS_QUESTION : "", o.backView ? "" : FACE_AT_QUESTION, o.signature ? FIGURE_BOX_QUESTION : ""].filter(Boolean).join(" ");
+  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false, "missing": [numbers], "faceSmall": true or false,` : ""}${o.marks ? ` "marked": true or false,` : ""}${o.backView ? "" : ` "faceAt": [x, y] or null,`}${o.signature ? ` "figureBox": [left, top, right, bottom],` : ""}`;
   return base.replace("Answer with JSON only: {\"pasted\": true or false, \"visible\": true or false,", `${asks} Answer with JSON only: {"pasted": true or false, "visible": true or false,${fields}`);
 }
 /** the feature numbers a look named missing (1-based, whole, at most 8) */
@@ -200,8 +200,32 @@ const missingOf = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.ma
 /** WHERE THEIR FACE IS (2026-12-13, phone "The Hallway Light (6)": the phone's yellow focus square sat on empty wall above
  *  her head for its first 1.5 s) — read off the still, the square put there: camera-dress.ts → focusAt */
 export const FACE_AT_QUESTION = `"faceAt" is where the figure's face is in the FIRST picture, as fractions of its width and height from the top-left corner (the middle is [0.5, 0.5]), or null when no face is seen.`;
+/** WHERE THE WHOLE FIGURE IS (2026-12-13, POV "The Bent Woman" and phone "The Hallway Light (6)": a far figure's features —
+ *  limbs too long, a bent neck, hair over the face — judged "lacking" at a few dozen pixels, redrawn for nothing; the take
+ *  showed them). A small figure's signature is judged AGAIN on an enlarged crop of this box: take.server.ts → castLitLook */
+export const FIGURE_BOX_QUESTION = `"figureBox" is the box around the figure's whole body in the FIRST picture, as fractions [left, top, right, bottom] of its width and height.`;
+/** a figure under this share of the picture's height is judged on an enlarged crop of it */
+export const FIGURE_SMALL_H = 0.4;
+export const figureBoxOf = (v: unknown): [number, number, number, number] | null => (Array.isArray(v) && v.length === 4 && v.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1) && (v[2] as number) > (v[0] as number) && (v[3] as number) > (v[1] as number) ? (v.map((n) => Math.round((n as number) * 1000) / 1000) as [number, number, number, number]) : null);
+/** the crop of a figure's box: a quarter of its size more on every side, inside the picture (fractions) */
+export function figureCrop(b: [number, number, number, number]): { x: number; y: number; w: number; h: number } {
+  const pw = (b[2] - b[0]) * 0.25, ph = (b[3] - b[1]) * 0.25;
+  const x = Math.max(0, b[0] - pw), y = Math.max(0, b[1] - ph), r = Math.min(1, b[2] + pw), d = Math.min(1, b[3] + ph);
+  return { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, w: Math.round((r - x) * 1000) / 1000, h: Math.round((d - y) * 1000) / 1000 };
+}
+/** the signature asked again of the enlarged crop alone */
+export const cropSignedQuestion = (signature: string, backView = false): string => `This is an ENLARGED CROP of one figure from a picture: judge only what is in it. ${signatureQuestion(signature, backView).replace(/^FOUR: /, "")} Answer with JSON only: {"signed": true or false, "missing": [numbers]}`;
+export function readCropSigned(raw: unknown): { signed: boolean; missing: number[] } | null {
+  const s = String(raw ?? "");
+  try {
+    const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { signed?: unknown; missing?: unknown };
+    if (typeof o.signed !== "boolean" && o.signed !== "true" && o.signed !== "false") return null;
+    const missing = missingOf(o.missing);
+    return { signed: (o.signed === true || o.signed === "true") && !missing.length, missing };
+  } catch { return null; }
+}
 const faceAtOf = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1) ? [Math.round((v[0] as number) * 1000) / 1000, Math.round((v[1] as number) * 1000) / 1000] : null);
-export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; faceSmall?: boolean; faceAt?: [number, number] } | null {
+export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; faceSmall?: boolean; faceAt?: [number, number]; figureBox?: [number, number, number, number] } | null {
   const s = String(raw ?? "");
   try {
     const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; visible?: unknown; posed?: unknown; why?: unknown };
@@ -209,7 +233,7 @@ export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; 
     // (no answer to the second question: taken as seen — a picture is never redrawn on a question not answered)
     // (a feature named missing is unsigned, whatever "signed" says)
     const missing = missingOf((o as { missing?: unknown }).missing);
-    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false") && !missing.length, marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), missing, ...((o as { faceSmall?: unknown }).faceSmall === true || (o as { faceSmall?: unknown }).faceSmall === "true" ? { faceSmall: true } : {}), ...(faceAtOf((o as { faceAt?: unknown }).faceAt) ? { faceAt: faceAtOf((o as { faceAt?: unknown }).faceAt) as [number, number] } : {}) };
+    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false") && !missing.length, marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), missing, ...((o as { faceSmall?: unknown }).faceSmall === true || (o as { faceSmall?: unknown }).faceSmall === "true" ? { faceSmall: true } : {}), ...(faceAtOf((o as { faceAt?: unknown }).faceAt) ? { faceAt: faceAtOf((o as { faceAt?: unknown }).faceAt) as [number, number] } : {}), ...(figureBoxOf((o as { figureBox?: unknown }).figureBox) ? { figureBox: figureBoxOf((o as { figureBox?: unknown }).figureBox) as [number, number, number, number] } : {}) };
   } catch { return null; }
 }
 /** WHAT A LOOK'S ANSWER MEANS, settled against its own words (2026-12-13, phone "The Hallway Light (6)"):

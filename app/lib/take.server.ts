@@ -55,7 +55,7 @@ import { withStopPoint } from "./stop-point";
 import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
 import { castSignature, missingFix, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
-import { castLitQuestion, settleLit, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
+import { castLitQuestion, settleLit, FIGURE_SMALL_H, cropSignedQuestion, figureCrop, readCropSigned, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
 import { briefHold, entranceIn, entranceOf } from "./figure-entrance";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
@@ -68,7 +68,7 @@ import { figureClockFor, filmerShown, glimpseShortOn, isGlimpse, peopleHeard, TA
 import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, hasAudioStream, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { HEARD_MIN_SOUND_S, SPEECH_BAND_FILTER, heardPollMs, soundedSeconds } from "./clip-trim";
-import { RUSH_LOOK_S, STING_HEARD_LOW_DB, STING_LOW_FILTER, astatsOf, rushOnset, sceneScoresOf, stingMix, type Fear } from "./scare-dial";
+import { RUSH_LOOK_S, STING_HEARD_LOW_DB, cutsBeforeRush, STING_LOW_FILTER, astatsOf, rushOnset, sceneScoresOf, stingMix, type Fear } from "./scare-dial";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
 import { CLOTHED_FIRST, dressedInWater } from "./story-picture";
 import { clothedEditOn, keepClothed } from "./clothed.server";
@@ -305,6 +305,18 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
 
 /** THE STILL AS A VIEWER MEETS IT (2026-12-13): 480 pixels wide, through the camera's look — a data URL, made here and
  *  its file removed; null when it cannot be made (the question is then asked of the still itself). */
+/** THE FIGURE, ENLARGED (footage-cast.ts → figureCrop): its box and a quarter more, 768 px tall — a data URL, or null */
+export async function figureCropOf(rel: string, box: [number, number, number, number]): Promise<string | null> {
+  const src = path.join(renders(), path.basename(rel.split("?")[0]));
+  if (!fs.existsSync(src)) return null;
+  const c = figureCrop(box);
+  const out = path.join(renders(), `crop-${stamp()}.jpg`);
+  try {
+    const r = await run("ffmpeg", ["-v", "error", "-y", "-i", src, "-vf", `crop=iw*${c.w}:ih*${c.h}:iw*${c.x}:ih*${c.y},scale=-2:768:flags=lanczos`, "-frames:v", "1", "-q:v", "3", out], 30_000);
+    return r.code === 0 && fs.existsSync(out) ? `data:image/jpeg;base64,${fs.readFileSync(out).toString("base64")}` : null;
+  } catch { return null; } finally { fs.rmSync(out, { force: true }); }
+}
+
 export async function seenSmall(rel: string, seen?: { look?: string; ir?: boolean }): Promise<string | null> {
   const src = path.join(renders(), path.basename(rel.split("?")[0]));
   if (!fs.existsSync(src)) return null;
@@ -425,8 +437,19 @@ export async function wedgesIn(file: string): Promise<number> {
     return wedgeZoom(widths, W);
   } catch { return 1; } finally { fs.rmSync(out, { force: true }); }
 }
-export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; faceSmall?: boolean; faceAt?: [number, number] } | null> {
-  try { return settleLit(readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}), ...(marks ? { marks } : {}), ...(colouring ? { colouring } : {}) }), [url, small || url], { maxTokens: 260, model: "claude-sonnet-4-6" })), { pose, signature }); }
+export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; faceSmall?: boolean; faceAt?: [number, number]; figureBox?: [number, number, number, number]; cropJudged?: boolean } | null> {
+  try {
+    const l = settleLit(readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}), ...(marks ? { marks } : {}), ...(colouring ? { colouring } : {}) }), [url, small || url], { maxTokens: 300, model: "claude-sonnet-4-6" })), { pose, signature });
+    // (A SMALL FIGURE'S SIGNATURE, JUDGED AGAIN UP CLOSE — footage-cast.ts → FIGURE_BOX_QUESTION: one more look, never a draw)
+    const b = l?.figureBox;
+    if (!l || !signature || l.signed || !b || b[3] - b[1] >= FIGURE_SMALL_H) return l;
+    const crop = await figureCropOf(url, b);
+    if (!crop) return l;
+    const again = readCropSigned(await anthropicVision(cropSignedQuestion(signature, backView), [crop], { maxTokens: 120, model: "claude-sonnet-4-6" }));
+    if (!again) return l;
+    console.log(`[take] a small figure (${Math.round((b[3] - b[1]) * 100)}% of the height) judged again up close: ${again.signed ? "signed" : `missing ${again.missing.join(", ") || "some"}`} (was missing ${l.missing.join(", ") || "all"})`);
+    return { ...l, signed: again.signed, missing: again.missing, cropJudged: true };
+  }
   catch (e) { console.error(`[take] the light look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
 
@@ -1074,16 +1097,18 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     await ckpt({ ckRaw: rawName });
     await ckpt({ ckHost: host });
     spoke = await listened(() => heard(base, rawName));
-    cuts = await listened(() => cutsIn(path.join(dir, rawName)));
+    // (a jumpscare's own rush is never a cut — scare-dial.ts → cutsBeforeRush)
+    const rushFree = (c: number[]) => cutsBeforeRush(c, seconds, { jump: !!opts.fear?.jump, camera });
+    cuts = rushFree(await listened(() => cutsIn(path.join(dir, rawName))));
     for (let again = 0; again < more() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, silent); again++) {
       console.log(`[take] ${cuts.length ? `the take cuts (at ${cuts.join("s, ")}s)` : `the engine spoke (${wordsIn(spoke)} words)`} — rolled again`);
       const l = rollLog[rollLog.length - 1];
-      if (l) l.again = cuts.length ? `it cut at ${cuts.join("s, ")}s` : `the engine spoke ${wordsIn(spoke)} words`;
+      if (l) l.again = cuts.length ? `it cut at ${cuts.join("s, ")}s` : `the engine spoke ${wordsIn(spoke)} words: ${(spoke || []).map((s) => s.text).join(" / ").slice(0, 120)}`;
       opts.onReroll?.();
       try {
         const next = await roll();
         const nextSpoke = await listened(() => heard(base, next));
-        const nextCuts = await listened(() => cutsIn(path.join(dir, next)));
+        const nextCuts = rushFree(await listened(() => cutsIn(path.join(dir, next))));
         if (betterRoll({ cuts: nextCuts.length, words: said(nextSpoke) }, { cuts: cuts.length, words: said(spoke) }, silent)) { rawName = next; spoke = nextSpoke; cuts = nextCuts; await ckpt({ ckRaw: rawName }); }
       } catch (e) { console.error(`[take] the second roll failed — the first is kept: ${e instanceof Error ? e.message.slice(0, 140) : e}`); break; }
     }

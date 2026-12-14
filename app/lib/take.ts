@@ -80,7 +80,7 @@ import { clauseCut } from "./clause-cut.ts";
 import { beatsUnclocked, oneChangeLine, timedBeatOf, type TimedBeat } from "./timed-beat.ts";
 import { arriverLit, entranceOf, figureClock, type FigureClock } from "./figure-entrance.ts";
 import { heldSignature } from "./figure-pose.ts";
-import { FEAR_TAKE, jumpClock, type Fear } from "./scare-dial.ts";
+import { FEAR_TAKE, faceFillsFrame, jumpClock, type Fear } from "./scare-dial.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
 export const TAKE_OPENS_SECONDS = 2;
@@ -625,6 +625,9 @@ export const HOLD_SHOT = "The camera STAYS WHERE IT IS, on exactly the first fra
  *  close-up against another background — read as a cut and a different woman). The camera comes closer only at the
  *  walker's own pace, continuously, in the same stretch of the same place. */
 export const POV_WALK = "THE VIEW ONLY WALKS closer, at a slow walking pace, continuously — never a jump or a cut to a close-up; the same walls and lights stay behind. Whoever is ahead stays there, moving only as the words have them; the view halts on the clock below.";
+/** …and WHERE IT HALTS (2026-12-13, POV "The Bent Woman": the walk ended on her torso, the head cut off by the top of the frame,
+ *  the dress blown white) — said where somebody is walked up to (carriedPrompt, oneTakePrompt) */
+export const POV_HALT = "It stops two steps short: head and shoulders in frame to the end, the light on the face, never blown white.";
 /** …and WHO IS THERE STAYS WHO THEY ARE (same take: her dark hair went blonde in the beam) — restated for every seen figure. */
 export const SAME_ONE = "WHO THEY ARE NEVER CHANGES: the same face, hair colour and clothes to the last frame, whatever the light — dark hair stays dark.";
 export const HOLD_MOVES = "The camera stays on the same scene from the same place: the one filming moves it only as the words below say, slowly, in one smooth move, and comes back to rest — never a whip, never a cut-away, never a close-up, and it never shows a different place.";
@@ -642,7 +645,10 @@ export const HOLD_STATE_SHORT = "Everything in the first frame stays as it is un
 /** words cut at a word, never mid-word ("he watches the table f.") */
 const clip = (s: string, max: number): string => { const x = one(s, 320); if (x.length <= max) return x; const c = x.slice(0, max); const sp = c.lastIndexOf(" "); return (sp > max * 0.6 ? c.slice(0, sp) : c).replace(/[,;:\s]+$/, "").replace(/(?:[,;]?\s+(?:and|or|but|with|to|the|a|an|of|as|then))+$/i, "").replace(/[,;:\s—-]+$/, ""); };
 
-export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carried, squeeze = 0): string {
+/** the writer's words with "<part> filling the frame" said as the whole face (scare-dial.ts → faceFillsFrame) */
+const faceFirst = (t: Take, c: Carried): [Take, Carried] => [{ ...t, still: faceFillsFrame(t.still), first: faceFillsFrame(t.first), beats: t.beats.map(faceFillsFrame) as Take["beats"] }, c.line ? { ...c, line: faceFillsFrame(c.line) } : c];
+export function carriedPrompt(t0: Take, camera: CameraLook, ref: string, c0: Carried, squeeze = 0): string {
+  const [t, c] = faceFirst(t0, c0);
   if (c.short && c.seen !== false && !c.there) return glimpsePrompt(t, camera, c);
   if (c.opening) return oneTakePrompt(t, camera, ref, c);
   const plain = t.genre === "plain" || t.genre === "drama";
@@ -667,7 +673,7 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
       : `${cap(pron)} comes into the picture BY MOVING, from somewhere the frame gives ${poss === "its" ? "it" : poss === "her" ? "her" : "him"} (from behind a door frame or an edge, out of the dark), a real body movement. ${cap(pron)} ${ARRIVES_MOVING}; stays small: a head on a body just out of sight, lit like the room, never a floating face; never runs at the camera, never screams, never moves ${poss} mouth.`}`;
   const text = [
     `${heldFor(camera, t.tod, plain)}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
-    `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : HOLD_SHOT}`,
+    `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${camera === "pov" ? `${POV_WALK} ${POV_HALT}` : c.moves ? HOLD_MOVES : HOLD_SHOT}`,
     ...(tb ? [oneChangeLine(tb, !!c.faceHidden, t.seconds ?? TAKE_SECONDS, camera === "pov" || !!c.moves)] : []),
     ...(seen && !plain ? fearTakeLines(c.fear, t.seconds ?? TAKE_SECONDS, camera, cap(who), !!childSafe(t.still, ...t.beats), c.keeps) : []),
     ...(seen && !plain && c.keeps && squeeze < 3 ? [heldSignature(c.keeps, t.seconds ?? TAKE_SECONDS, [c.line, b1].join(" "))] : []),
@@ -696,7 +702,8 @@ export function carriedPrompt(t: Take, camera: CameraLook, ref: string, c: Carri
  *  the woman, from the reference, standing — while the children never blew the candles out). Now: the camera rule, what
  *  happens on a simple time line, the LAST FRAME (also handed in as a picture when `c.ends`), who the thing is and how
  *  it comes and goes, sound. The action is never cut: the rules are few enough that it fits whole. */
-export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carried, squeeze = 0): string {
+export function oneTakePrompt(t0: Take, camera: CameraLook, ref: string, c0: Carried, squeeze = 0): string {
+  const [t, c] = faceFirst(t0, c0);
   const plain = t.genre === "plain" || t.genre === "drama";
   const secs = t.seconds ?? TAKE_SECONDS;
   const who = one(t.who, 40) || "it";
@@ -735,7 +742,7 @@ export function oneTakePrompt(t: Take, camera: CameraLook, ref: string, c: Carri
   ].filter(Boolean).join(" ");
   const text = [
     `${heldFor(camera, t.tod, plain)}. ONE continuous take of ${secs} seconds, no cuts; nobody speaks.${childSafe(t.still, ...t.beats)}`,
-    camera === "pov" ? POV_WALK : c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
+    camera === "pov" ? `${POV_WALK} ${POV_HALT}` : c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
     `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
     ...(tb && !fc?.own ? [oneChangeLine(tb, !!c.faceHidden, secs, camera === "pov" || !!c.moves, c.hold)] : []),
     ...(fc ? [fc.clock.line] : []),

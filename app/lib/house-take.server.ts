@@ -48,7 +48,7 @@ import { dressedInWater } from "./story-picture";
 import { capLength, castRollLook, castSeenSpan, cutsIn, rushAt, drawClothed, drawPicture, mustDress, type DressTry, type RollTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { withStopPoint } from "./stop-point";
-import { jumpClock, type Fear } from "./scare-dial";
+import { cutsBeforeRush, jumpClock, type Fear } from "./scare-dial";
 import { castHeld, castPictured, castRecord, castWords, cleanFootageCast, figureSaid, placeLightWords, stockPortrait, withFigure, type CastCheck, type FootageCast } from "./footage-cast";
 import { castSignature, irSignature, poseFrom, type FigurePose } from "./figure-pose";
 
@@ -139,7 +139,7 @@ export type MadeHouseTake = {
   /** seconds each step took: pictures, roll, sound, dress (admin record — as take.server.ts → MadeTake.steps) */
   steps?: Record<string, number>;
   /** every try at its roll: host, seconds, failed or not (take.server.ts → RollTry) */
-  rollLog?: RollTry[];
+  rollLog?: Array<RollTry & { again?: string }>;
   /** how the figure is in it: "there" (it goes on from the last), "arrives", and ", leaves" when the words walk it out */
   figure?: string;
   /** the words its pictures were drawn from (the room as the take finds it, and the scene) — admin record */
@@ -305,7 +305,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const steps: Record<string, number> = {};
   let lap = Date.now();
   const clock = (step: string) => { const now = Date.now(); steps[step] = Math.round((now - lap) / 100) / 10; lap = now; };
-  const rollLog: RollTry[] = [];
+  const rollLog: Array<RollTry & { again?: string }> = [];
   const pictures = await houseTakePictures(o, ckpt);
   clock("pictures");
   const { cam, set, scene } = pictures;
@@ -351,14 +351,18 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
     rawName = await roll();
     await ckpt({ ckRaw: rawName, ckHost: host });
     spoke = await heard(base, rawName);
-    cuts = await cutsIn(path.join(dir, rawName));
+    // (a jumpscare's own rush is never a cut — scare-dial.ts → cutsBeforeRush)
+    const rushFree = (c: number[]) => cutsBeforeRush(c, houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { jump: !!o.fear?.jump, camera: "house" });
+    cuts = rushFree(await cutsIn(path.join(dir, rawName)));
     for (let again = 0; again < more() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, true); again++) {
       console.log(`[house-take] ${cuts.length ? `the take cuts (at ${cuts.join("s, ")}s)` : `the engine spoke (${wordsIn(spoke)} words)`} — rolled again`);
+      // (WHY it rolled again, on the record — the house had none: 2026-12-13, "Back Door, 1:12 AM" rolled twice, both ok)
+      { const l = rollLog[rollLog.length - 1]; if (l) l.again = cuts.length ? `it cut at ${cuts.join("s, ")}s` : `the engine spoke ${wordsIn(spoke)} words: ${(spoke || []).map((s) => s.text).join(" / ").slice(0, 120)}`; }
       o.onReroll?.();
       try {
         const next = await roll();
         const nextSpoke = await heard(base, next);
-        const nextCuts = await cutsIn(path.join(dir, next));
+        const nextCuts = rushFree(await cutsIn(path.join(dir, next)));
         if (betterRoll({ cuts: nextCuts.length, words: said(nextSpoke) }, { cuts: cuts.length, words: said(spoke) }, true)) { rawName = next; spoke = nextSpoke; cuts = nextCuts; await ckpt({ ckRaw: rawName }); }
       } catch (e) { console.error(`[house-take] the second roll failed — the first is kept: ${e instanceof Error ? e.message.slice(0, 140) : e}`); break; }
     }

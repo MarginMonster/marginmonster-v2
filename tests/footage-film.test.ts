@@ -1080,7 +1080,7 @@ test("THE MAKING: three rolls at once and their encodes in turn; one more roll a
   assert.ok(srv.includes("const mayRoll = (i: number) => () => (rerolls() > 0 && again > 0 && !(Number(records[i].rerolls) > 0) ? 1 : 0);"));
   // (counted the moment it is spent — before the roll is even asked for — and kept on the moment's own record)
   assert.ok(srv.includes("const rolledAgain = (i: number) => () => { again--; void save(i, { rerolls: (Number(records[i].rerolls) || 0) + 1 }); };"));
-  assert.ok(take.includes("— rolled again`);\n      const l = rollLog[rollLog.length - 1];\n      if (l) l.again = cuts.length ? `it cut at ${cuts.join(\"s, \")}s` : `the engine spoke ${wordsIn(spoke)} words`;\n      opts.onReroll?.();\n      try {"), "said before the second roll is asked for");
+  assert.ok(take.includes("— rolled again`);\n      const l = rollLog[rollLog.length - 1];\n      if (l) l.again = cuts.length ? `it cut at ${cuts.join(\"s, \")}s` : `the engine spoke ${wordsIn(spoke)} words: ${(spoke || []).map((s) => s.text).join(\" / \").slice(0, 120)}`;\n      opts.onReroll?.();\n      try {"), "said before the second roll is asked for");
   assert.equal(count(srv, "rerolls: mayRoll(i), onReroll: rolledAgain(i),"), 2, "a handheld moment's and a house moment's");
   // the clock its card says: a body camera prints it, a camcorder burns its date and hour in
   assert.ok(srv.includes('const printed = !clock ? undefined : camera === "bodycam" ? { clock } : camera === "camcorder" ? { stamp: camStamp(clock) } : undefined;') && srv.includes("look: { ...lookFor(camera, clocks[i], counters[i]), ...dressOpts, "));

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { castSignature, signatureFeatures } from "../app/lib/figure-pose.ts";
-import { HOUSE_SCARES, houseScarePrompt, wrongOf } from "../app/lib/house-cam.ts";
+import { HOUSE_SCARES, houseScarePrompt, irKeeps, wrongOf } from "../app/lib/house-cam.ts";
 import { castRollQuestion } from "../app/lib/footage-cast.ts";
 import { jumpClock, rushOnset, sceneScoresOf } from "../app/lib/scare-dial.ts";
 
@@ -25,7 +25,8 @@ test("the house take says who they are; a jump says it up close, its card's end 
   const g = castSignature(GREY);
   for (const s of HOUSE_SCARES) {
     const calm = houseScarePrompt(s, "<<<image_1>>>", { ir: true, seconds: 15, keeps: g });
-    assert.ok(calm.includes(`WHO THEY ARE, IN THIS LIGHT TOO: ${g}`) && calm.endsWith("No music."), s.key);
+    assert.ok(calm.includes(irKeeps(g)) && calm.endsWith("No music."), s.key);
+    assert.ok(houseScarePrompt(s, "<<<image_1>>>", { ir: false, seconds: 15, keeps: g }).includes(`WHO THEY ARE, IN THIS LIGHT TOO: ${g}`), s.key);
     for (const seconds of [10, 15]) {
       const j = houseScarePrompt(s, "<<<image_1>>>", { ir: true, seconds, fear: { level: "terrifying", jump: true }, keeps: g });
       assert.ok(j.length <= 2400 && j.endsWith("No music."), `${s.key} ${seconds}: ${j.length}`);
@@ -39,7 +40,7 @@ test("the house take says who they are; a jump says it up close, its card's end 
 
 test("the jump holds the pose until the rush, and a face that fills the frame stays readable", () => {
   const l = jumpClock(10, { camera: "house", look: "her solid black eyes" }).line;
-  assert.ok(l.includes("0 to 8 seconds exactly as written, where they stand and the way they face held;"));
+  assert.ok(l.includes("0 to 8 seconds exactly as written — every action in it done plainly, small ones too — where they stand and the way they face held;"));
   assert.ok(l.includes("held, the same room still behind them, the face readable, never blown white; up close still her solid black eyes, mouth closed"));
   assert.ok(!jumpClock(10, { camera: "house", look: "a jaw always hanging open" }).line.includes("mouth closed"));
 });
@@ -77,7 +78,7 @@ test("the rush is a crossing SEEN in the same frame, 2 s from the end; an open m
     for (const seconds of [10, 15]) {
       const p = houseScarePrompt(s, "<<<image_1>>>", { ir: true, seconds, fear: { level: "terrifying", jump: true }, keeps: g });
       assert.ok(p.length <= 2400 && p.endsWith("No music."), `${s.key} ${seconds}: ${p.length}`);
-      assert.ok(p.includes("the mouth with depth, never a flat disc"), s.key);
+      assert.ok(p.includes("the mouth one part of the whole face") || p.includes("up close still all of who they are, as said above"), s.key);
     }
   }
   assert.ok(castRollQuestion("ashen grey skin", { lit: true, ir: true }).startsWith("The video frame is BLACK-AND-WHITE INFRARED: no skin, eye or clothes COLOUR can be judged in it — never list a colour as missing"));

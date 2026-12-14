@@ -837,7 +837,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   // looked at as it is made, the way ffmpeg logs it (a whole take's log is far longer than `run` keeps) — with one
   // decoding thread since 2026-11-25, as every ffmpeg the app runs (ffmpeg-threads.ts)
   assert.ok(srv.includes('const p = spawn("ffmpeg", withThreadCap(cutLookArgs(file)), { stdio: ["ignore", "ignore", "pipe"] });') && srv.includes("resolve(code === 0 ? cutsAt(framesOf(kept)) : []);"));
-  assert.ok(srv.includes("cuts = await listened(() => cutsIn(path.join(dir, rawName)));") && srv.includes("const nextCuts = await listened(() => cutsIn(path.join(dir, next)));"));
+  assert.ok(srv.includes("cuts = rushFree(await listened(() => cutsIn(path.join(dir, rawName))));") && srv.includes("const nextCuts = rushFree(await listened(() => cutsIn(path.join(dir, next))));"));
   // a cut before TRIM_WITHIN is cut off — once — and the take must still be more than four seconds long
   assert.ok(srv.includes("const early = cuts.find((t) => t > 0.3 && t < TRIM_WITHIN);") && srv.includes('if (!trimmed && early != null && !rawName.startsWith("takecut-") && !(opts.least && seconds - early < opts.least)) {'));
   assert.ok(srv.includes('"-ss", Math.max(0, early - 0.005).toFixed(3), "-i", path.join(dir, rawName), "-c:v", "libx264", "-preset", "fast", "-tune", "film", "-crf", "18"'));

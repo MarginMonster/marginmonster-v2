@@ -29,8 +29,9 @@
 
 import { camDate, clockAt, type HouseClock, type TimeLapse } from "./camera-dress.ts";
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_PERSON, castBrief, childSafe, type FootageCast } from "./footage-cast.ts";
-import { FEAR_TAKE, jumpClock, type Fear } from "./scare-dial.ts";
+import { FEAR_TAKE, faceFillsFrame, jumpClock, type Fear } from "./scare-dial.ts";
 import { clauseCut } from "./clause-cut.ts";
+import { irSignature, signatureFeatures } from "./figure-pose.ts";
 
 /** What every house camera's picture is — said once, the same for every room. */
 export const HOUSE_CAMERA = "A single frame from a home security camera's own recording: a fixed camera mounted high in the corner of a room, looking down across the whole room through a wide-angle lens, so the walls and the ceiling line bow slightly outward toward the edges. The picture fills the whole frame from edge to edge — no black circle, no round vignette, no black corners. It is night and the camera is in infrared night vision: black and white with a faint cold cast, soft, grainy, a little compressed; the middle of the room washed pale by the infrared, the far corners falling away into darkness. It is real footage of a real room — never CGI, never a 3D render, never an illustration.";
@@ -383,11 +384,13 @@ export function houseTakePrompt(o: { /** the scary meter and the jumpscare (scar
     HOUSE_BOLTED,
     ...(exit && o.seconds && !o.fear?.jump ? [houseExitLine(o.beats, o.seconds)].filter(Boolean) : []),
     // (a jumpscare's last beat is the rush: "very slowly" gives way — scare-dial.ts)
-    ...o.beats.map((b) => L((o.fear?.jump ? b.replace(/\bvery slowly,\s*/i, "") : b).trim())).map((b) => (beatMax ? clauseCut(b, beatMax) : b)),
-    ...(o.keeps && who ? [`WHO THEY ARE, IN THIS LIGHT TOO: ${o.keeps.trim()}${OPEN_MOUTH.test(o.keeps) || /\bdark O\b/i.test(o.keeps) ? " The open mouth has depth — lips and shadow inside, never a flat black disc." : ""}`] : []),
-    ...(every ? [HOUSE_EVERY_ACTION] : []),
+    // (…and "his mouth filling the frame" is his whole FACE filling it — scare-dial.ts → faceFillsFrame)
+    ...o.beats.map((b) => L(faceFillsFrame(o.fear?.jump ? b.replace(/\bvery slowly,\s*/i, "") : b).trim())).map((b) => (beatMax ? clauseCut(b, beatMax) : b)),
+    ...(o.keeps && who ? [`${hl === "ir" ? irKeeps(o.keeps) : `WHO THEY ARE, IN THIS LIGHT TOO: ${o.keeps.trim()}`}${OPEN_MOUTH.test(o.keeps) || /\bdark O\b/i.test(o.keeps) ? " The open mouth has depth — lips and shadow inside, never a flat black disc." : ""}`] : []),
+    // (a jumpscare's clock says it — "every action in it done plainly": scare-dial.ts → jumpClock)
+    ...(every && !o.fear?.jump ? [HOUSE_EVERY_ACTION] : []),
     // (THE METER AND THE JUMPSCARE — scare-dial.ts: the frame stays bolted through the rush; never given way to)
-    ...(o.fear ? [meter ? FEAR_TAKE[o.fear.level] : "", o.fear.jump && o.seconds ? jumpClock(o.seconds, { camera: "house", who: "the figure", kids: !!childSafe(...o.beats), ...(wrongOf(o.keeps) ? { look: `${wrongOf(o.keeps)}${/\bdark O\b|open mouth/i.test(wrongOf(o.keeps)) ? ", the mouth with depth, never a flat disc" : ""}` } : {}) }).line : ""].filter(Boolean) : []),
+    ...(o.fear ? [meter ? FEAR_TAKE[o.fear.level] : "", o.fear.jump && o.seconds ? jumpClock(o.seconds, { camera: "house", who: "the figure", kids: !!childSafe(...o.beats), ...(wrongOf(o.keeps) ? { look: who && o.keeps ? "all of who they are, as said above" : `${wrongOf(o.keeps)}${/\bdark O\b|open mouth/i.test(wrongOf(o.keeps)) ? ", the mouth one part of the whole face" : ""}` } : {}) }).line : ""].filter(Boolean) : []),
     ...(hl === "ir" && !o.ghost && solid ? [HOUSE_IR_SOLID] : []),
     ...(childSafe(...o.beats) ? [childSafe(...o.beats).trim()] : []),
     // (a jumpscare: the card's own "never runs" gives way to the rush — scare-dial.ts)
@@ -545,6 +548,15 @@ export function houseScarePrompt(s: HouseScare, ref: string, opts: { keeps?: str
   return houseTakePrompt({ room, ir: opts.ir, tod: opts.tod, place: placeCamera(s.room), beats: s.beats.map((b) => b.replace(/\{ref\}/g, ref)), never: s.never, sound: s.sound, ...(opts.seconds ? { seconds: opts.seconds } : {}), ...(opts.ghost ? { ghost: true } : {}), ...(opts.fear ? { fear: opts.fear } : {}), ...(opts.keeps ? { keeps: opts.keeps } : {}) });
 }
 /** the wrong part of a signature ("ALWAYS, EVERY FRAME, whatever they do: <wrong>; the <kept>…") */
+/** WHO THEY ARE IN INFRARED (2026-12-13, house "Back Door, 1:12 AM": both cameras "an ordinary person" — he faced the lens
+ *  4 s as a normal man; only a close-up ever carried Grey). Black-and-white shows SHAPES: they are said first, as what he
+ *  keeps DOING the whole time he moves — never a portrait — and the colours after. */
+export function irKeeps(keeps: string): string {
+  const all = signatureFeatures(keeps), shapes = signatureFeatures(irSignature(keeps));
+  if (!all.length || !shapes.length) return `WHO THEY ARE, IN THIS LIGHT TOO: ${keeps.trim()}`;
+  const rest = all.flatMap((f) => f.split(/,\s*(?:and\s+)?/)).filter((c) => !shapes.some((s) => s.includes(c.trim())));
+  return `SEEN IN INFRARED, THEY KEEP THIS UP THE WHOLE TIME THEY MOVE — never relaxing into an ordinary person: ${shapes.join("; ")}.${rest.length ? ` Also: ${rest.join(", ")}.` : ""}`;
+}
 export const wrongOf = (keeps?: string): string => /:\s*([^;—]+?)\s*(?:;|—)/.exec(keeps || "")?.[1]?.trim() || "";
 
 /* ---- A HOUSE SCARE OF THE MEMBER'S OWN ----

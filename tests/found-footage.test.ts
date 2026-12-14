@@ -190,7 +190,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   // (`more` is TAKE_REROLLS for one take; a film's moment hands in its own, from the few the film has for all of them)
   assert.ok(srv.includes("const more = o.rerolls ?? rerolls;"));
   assert.ok(srv.includes("for (let again = 0; again < more() && rollFaulty({ cuts: cuts.length, words: said(spoke) }, true); again++) {"));
-  assert.ok(srv.includes("cuts = await cutsIn(path.join(dir, rawName));") && srv.includes("if (betterRoll({ cuts: nextCuts.length, words: said(nextSpoke) }, { cuts: cuts.length, words: said(spoke) }, true)) {"));
+  assert.ok(srv.includes("cuts = rushFree(await cutsIn(path.join(dir, rawName)));") && srv.includes("if (betterRoll({ cuts: nextCuts.length, words: said(nextSpoke) }, { cuts: cuts.length, words: said(spoke) }, true)) {"));
   assert.ok(!srv.includes("takecut-") && !srv.includes("TRIM_WITHIN"));
   // nobody speaks over it: the room lifted with its hiss — and the house look with the house's night
   assert.ok(srv.includes("const roomed = await turn(() => roomTake(rawName));"));
@@ -234,7 +234,7 @@ test("A FILM'S HOUSE MOMENT is made by makeHouseTake: it arrives written, with t
   assert.ok(draw.includes('if (best) {\n    try { return await fillStill(await persistRemote(await repRun("google/nano-banana-pro", { ...input, resolution: "2K" }, 180_000), "jpg"), input.aspect_ratio); }'));
   assert.ok(draw.includes('return fillStill(await persistRemote(await repRun("google/nano-banana", input), "jpg"), input.aspect_ratio);'));
   // a roll spent again says so (the film counts them: one a moment, three a film)
-  assert.ok(srv.includes("— rolled again`);\n      o.onReroll?.();"));
+  assert.ok(srv.includes("— rolled again`);\n") && srv.includes("\n      o.onReroll?.();"));
 });
 
 test("the Archive's in-progress card expects a take to take about eight and a half minutes (not a single clip's three)", async () => {
