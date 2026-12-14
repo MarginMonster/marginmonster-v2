@@ -59,7 +59,7 @@ import { HAND_WHERE_BACKDROP, POV_BACKDROP, STAGE_BACKDROP, handWherePlate } fro
 import { PORCH_PREVIEWS_PER_DAY, WHERE_ANY, WHERE_CAMS, porchStagePlate, porchThumb } from "../lib/porches";
 import { POV_PLACES, povPlace, povPlaceOf, POV_OWN } from "../lib/horror-pov";
 import { FEAR_LEVELS, FEAR_NAMES, fearLevelOf, fearOf, type FearLevel } from "../lib/scare-dial";
-import { footageNobody } from "../lib/footage-cast";
+import { FOOTAGE_SURPRISE, footageNobody } from "../lib/footage-cast";
 import { FOOTAGE_SHELVES, OWN_SCARE, TAKE_SECONDS, cardUnchanged, familyOf, fits, footageEta, footageJob, footageScare, pickCamera, pickScare, shapeChoosable, shapeFor, shelfScares, type FootagePick } from "../lib/take";
 import { IDEA_HANDOFF_KEY, readHandoff } from "../lib/idea-route";
 import {
@@ -1191,7 +1191,7 @@ export default function FoundFootage() {
         <>
           {/* 1 · WHO — the camera's own screen, with who is in it standing there */}
           <FootageStage look={stageLook} face={d.castRoster.find((f) => f.id === castId) || null} roster={d.castRoster} open={castOpen}
-            onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName} place={porchPic || handWherePlate(stageLook, where) || undefined}
+            optional={pov} who={castId} onOpen={() => setCastOpen((o) => !o)} onPick={(id) => setCastId(id)} clock={clocks[0] || tonight} povAt={povAt} camName={PORCH.camera.camName} place={porchPic || handWherePlate(stageLook, where) || undefined}
             back={{ href: FOOTAGE_BACK, label: t("More horror") }} calm={calmMo} t={t}
             opts={{ tod, phone: phoneKind, orient, view: handOn ? "hand" : "screen", tone, shape: camShape, camLook: camLookPick, tapeYear, tapeWear, cams: houseFilm ? camList : undefined, seconds: lenSecs, scary, jump }}
             below={pov && !FOOTAGE_ONE_TAKE ? (
@@ -1200,7 +1200,7 @@ export default function FoundFootage() {
               </div>
             ) : undefined} />
           {/* the picker: the same sheet, opened by the figure */}
-          <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} sheetOnly t={t} />
+          <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} sheetOnly nobodyOk={pov} jump={jump} t={t} />
         </>
       ) : null}
       {!lander && <header className="ff-hero">
@@ -1271,7 +1271,7 @@ export default function FoundFootage() {
         </div>
         {/* WHO'S IN IT (2026-12-12, the owner: "Can you cast who is in the vhs tapes and ring door bells"): ONE optional pick,
             for every camera — nobody picked, the writer invents who it is, as it always has */}
-        {!lander && <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} t={t} />}
+        {!lander && <CastPick roster={d.castRoster} value={castId} open={castOpen} onOpen={setCastOpen} onPick={(id) => { setCastId(id); setCastOpen(false); }} nobodyOk={pov} jump={jump} t={t} />}
         {/* ON A STAGE: two or three ready scenes for THIS camera, one tap each (the doorbell's own; the others' cards) */}
         {lander && (
           <div className="ff-chips ff-chips-row ff-ready" role="group" aria-label={t("Ready-made scenes")}>
@@ -1597,10 +1597,13 @@ export default function FoundFootage() {
 /** WHO'S IN IT — one row in card 1: who it is (or "Surprise me": one of the monsters, at random); a tap opens the sheet under it — the writer
  *  first, then the figures and legends, the actors, the shop's own (footage-cast.server.ts → footageCastRoster). The
  *  Horror hub's cast tray, in this page's hand (FilmRooms.tsx → RoomCastTray): a strip of faces, the one picked ringed. */
-function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, t }: { roster: ReadonlyArray<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" }>; value: string; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void; /** the lander: no row — the stage's figure opens the sheet */ sheetOnly?: boolean; t: (s: string, v?: Record<string, string | number>) => string }) {
+function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, nobodyOk = false, jump = false, t }: { /** HORROR POV: nobody is a choice (footage-cast.ts → footageNobody) */ nobodyOk?: boolean; jump?: boolean; roster: ReadonlyArray<{ id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours" }>; value: string; open: boolean; onOpen: (v: boolean) => void; onPick: (id: string) => void; /** the lander: no row — the stage's figure opens the sheet */ sheetOnly?: boolean; t: (s: string, v?: Record<string, string | number>) => string }) {
   if (!roster.length) return null;
   if (sheetOnly && !open) return null;
   const picked = roster.find((f) => f.id === value) || null;
+  // (HORROR POV: empty is Nobody, and Surprise me is asked for — FOOTAGE_SURPRISE)
+  const wantsSurprise = !nobodyOk || value === FOOTAGE_SURPRISE;
+  const autoName = wantsSurprise ? t("Surprise me") : t("Nobody");
   const shelves = ([["figures", "Figures & legends"], ["actors", "Actors"], ["yours", "Your characters"]] as const).map(([g, name]) => ({ g, name, faces: roster.filter((f) => f.group === g) })).filter((x) => x.faces.length);
   return (
     <div className={`ff-who${open ? " is-open" : ""}${sheetOnly ? " is-sheet" : ""}`}>
@@ -1608,13 +1611,18 @@ function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, t }:
         <div className="ff-who-head"><b>{t("Who's in it")}</b><button type="button" className="ff-who-done" onClick={() => onOpen(false)}>{t("Done")}</button></div>
       ) : <button type="button" className="ff-who-row" aria-expanded={open} aria-controls="ff-who-sheet" onClick={() => onOpen(!open)}>
         <span className="ff-who-pic" aria-hidden="true">{picked ? <img src={picked.img} alt="" /> : <i>✦</i>}</span>
-        <span className="ff-who-ttl"><span className="ff-sets-cap">{t("Who's in it")}</span><b>{picked ? picked.name : t("Surprise me")}</b></span>
+        <span className="ff-who-ttl"><span className="ff-sets-cap">{t("Who's in it")}</span><b>{picked ? picked.name : autoName}</b></span>
         <span className="ff-who-go" aria-hidden="true">{open ? "▴" : "▾"}</span>
       </button>}
       {open && (
         <div className="ff-who-sheet" id="ff-who-sheet" role="radiogroup" aria-label={t("Who's in it")}>
           <div className="ff-who-faces">
-            <button type="button" role="radio" aria-checked={!picked} className={`ff-who-face is-auto${!picked ? " on" : ""}`} onClick={() => onPick("")}>
+            {nobodyOk && (
+              <button type="button" role="radio" aria-checked={!picked && !wantsSurprise} className={`ff-who-face is-auto${!picked && !wantsSurprise ? " on" : ""}`} onClick={() => onPick("")}>
+                <i className="ff-who-face-pic" aria-hidden="true">∅</i><b>{t("Nobody")}</b>
+              </button>
+            )}
+            <button type="button" role="radio" aria-checked={!picked && wantsSurprise} className={`ff-who-face is-auto${!picked && wantsSurprise ? " on" : ""}`} onClick={() => onPick(nobodyOk ? FOOTAGE_SURPRISE : "")}>
               <i className="ff-who-face-pic" aria-hidden="true">✦</i><b>{t("Surprise me")}</b>
             </button>
           </div>
@@ -1631,7 +1639,7 @@ function CastPick({ roster, value, open, onOpen, onPick, sheetOnly = false, t }:
               </div>
             </div>
           ))}
-          <p className="ff-who-note">{picked ? t("{name} is the one on the tape. They never speak.", { name: picked.name }) : t("Nobody picked — one of the monsters is cast at random. You'll see who before it's filmed.")}</p>
+          <p className="ff-who-note">{picked ? t("{name} is the one on the tape. They never speak.", { name: picked.name }) : wantsSurprise ? t("Nobody picked — one of the monsters is cast at random. You'll see who before it's filmed.") : jump ? t("A jumpscare needs someone in it — one of the monsters is cast at random.") : t("Nobody — an empty walk. The place itself is the scare.")}</p>
         </div>
       )}
     </div>

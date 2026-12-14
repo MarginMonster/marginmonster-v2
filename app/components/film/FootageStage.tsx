@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import type { Spin } from "../../lib/presenter-kits";
 import { camStamp } from "../../lib/footage-film";
+import { FOOTAGE_SURPRISE } from "../../lib/footage-cast";
 import type { HouseClock } from "../../lib/camera-dress";
 import { Turntable } from "./HorrorHallV2";
 import { stageBackdrop, stagePlate, type StageLook } from "../../lib/footage-stage";
@@ -45,7 +46,7 @@ const ADD_FIG = (
   </svg>
 );
 
-export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, povAt, camName, back, calm, below, t, opts = {}, place }: {
+export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, povAt, camName, back, calm, below, t, opts = {}, place, optional = false, who = "" }: {
   look: StageLook;
   face: StageFace | null;
   roster: ReadonlyArray<StageFace>;
@@ -62,6 +63,10 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   calm: boolean;
   /** under the screen: the POV's place and scary meter (its identity — kept in view) */
   below?: ReactNode;
+  /** HORROR POV (2026-12-14): nobody is a choice — the empty figure is tagged "Optional", and Surprise me is one step on the
+   *  arrows. `who` is the page's pick ("" nobody, FOOTAGE_SURPRISE Surprise me, else an id). */
+  optional?: boolean;
+  who?: string;
   t: T;
   /** THE OPTIONS, LIVE (2026-12-13 — footage-options.ts): the time of day, the phone's family / way up / hand, the
    *  camcorder's shape and look, the house's cameras, the length, the scary meter — every chip shows here at once */
@@ -93,10 +98,10 @@ export function FootageStage({ look, face, roster, onOpen, onPick, open, clock, 
   // pointed at: it comes round to face you
   const [hot, setHot] = useState(false);
   // the arrows: the writer's pick, then everybody on the list, round and round
-  const ids = ["", ...roster.map((f) => f.id)];
-  const step = (d: number) => { const i = Math.max(0, ids.indexOf(picked)); onPick(ids[(i + d + ids.length) % ids.length]); };
+  const ids = optional ? ["", FOOTAGE_SURPRISE, ...roster.map((f) => f.id)] : ["", ...roster.map((f) => f.id)];
+  const step = (d: number) => { const i = Math.max(0, ids.indexOf(optional && !face ? who : picked)); onPick(ids[(i + d + ids.length) % ids.length]); };
   const stamp = camStamp({ ...clock, start: clock.start + s });
-  const name = face ? face.name : t("Surprise me");
+  const name = face ? face.name : optional && who !== FOOTAGE_SURPRISE ? t("Optional") : t("Surprise me");
   const rolling = !!face;
   // THE COUNTER RUNS TO THE LENGTH picked (8, 10, 12 — a house's 10 to 60), then starts again
   const len = Math.max(1, opts.seconds || 10);
