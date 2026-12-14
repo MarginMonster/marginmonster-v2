@@ -153,14 +153,6 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
     continuity: "She is a dead woman walking who still looks like a real person: ashen grey human skin, clouded milky eyes, and her jaw always hanging open far too wide. Keep the matted dark-blonde hair, the torn dirt-stained cardigan, the faded floral dress and the bare feet. No wounds, no blood, no bone showing.",
   },
   {
-    id: "lodger", name: "The Lodger", vibe: "Ghost with no mouth", kind: "monster",
-    desc: "the ghost of a pale, thin man in an old-fashioned dark three-piece suit with a high stiff collar, with a hollow dark-eyed stare and no mouth at all — smooth unbroken skin where his mouth should be — faintly see-through at his edges",
-    gender: "m", ageBand: "mid", energy: "calm",
-    voiceId: "char:keeper",
-    voiceStyle: "a deep, hollow, echoing voice, slow and deliberate, as if spoken from the bottom of a well",
-    continuity: "He is a ghost who looks like a real, pale man: he has NO mouth — smooth unbroken skin from his nose to his chin — and hollow dark eyes. Keep the old-fashioned dark three-piece suit, the high stiff collar and the dark shoes; he is faintly see-through only at his edges. Never a skull, never cracks, never blood.",
-  },
-  {
     id: "santa", name: "Santa Claus", vibe: "Legend", kind: "person", legend: true,
     desc: "a stout, kind old man with a full white beard, rosy cheeks and small round wire glasses, wearing a long hooded deep-red wool coat trimmed with grey-white fur that reaches his shins, a wide brown leather belt with a brass buckle and worn brown leather boots",
     gender: "m", ageBand: "mature", energy: "warm",

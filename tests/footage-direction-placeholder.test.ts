@@ -21,8 +21,8 @@ const FORM = { scare: "own", own: IDEA, camera: "house", tod: "night", seconds: 
 // exactly what the writer answered, live
 const PLACEHOLDER = JSON.stringify({ moments: JSON.stringify({ value: "placeholder" }) });
 
-const lodger = PREVIEW_STOCK_CHARACTERS.find((c) => c.id === "lodger")!;
-const CAST = cleanFootageCast({ id: "lodger", name: lodger.name, pic: "/avatars/lodger.jpg", look: lodger.desc })!;
+const grey = PREVIEW_STOCK_CHARACTERS.find((c) => c.id === "grey")!;
+const CAST = cleanFootageCast({ id: "grey", name: grey.name, pic: "/avatars/grey.jpg", look: grey.desc })!;
 
 const reviewed = (): FootageOutline => {
   const outline = JSON.stringify({ v: 1, title: "TEST The Man at the Table", camera: "house", aspect: "16:9", kind: "scare", place: "A TEST terraced house.", thing: "a TEST man in a dark coat", filmer: "", noticed: "",
@@ -40,10 +40,10 @@ test("the live answer: a placeholder is no direction — and the reason says it 
   assert.ok(!placeholderAnswer(JSON.stringify({ moments: [{ n: 1, seen: true, set: "A dark kitchen." }] })));
 });
 
-test("THE PLACEHOLDER, THEN THE CODE: both rooms, both camera names, 20 s and The Lodger — never a stock scene", () => {
+test("THE PLACEHOLDER, THEN THE CODE: both rooms, both camera names, 20 s and the cast figure — never a stock scene", () => {
   const o = reviewed();
   const cast1 = castOutline(o, CAST);
-  assert.ok(cast1.thing.includes("no mouth"), "the outline's figure is the cast's own words");
+  assert.ok(cast1.thing.includes("perfectly round open mouth"), "the outline's figure is the cast's own words");
   const written = parseFootageDirection(PLACEHOLDER, o);
   const d = written.map((m, i) => m || codeDirection(cast1)[i]);
   assert.ok(d.every(Boolean), "every moment directed");
@@ -55,7 +55,7 @@ test("THE PLACEHOLDER, THEN THE CODE: both rooms, both camera names, 20 s and Th
   // the figure is The Lodger, word for word — and he is seen (the lines have him in them)
   for (const m of house) {
     assert.equal(m.seen, true);
-    assert.ok(m.scare.scene.includes("no mouth at all"), m.scare.scene);
+    assert.ok(m.scare.scene.includes("perfectly round open mouth"), m.scare.scene);
     assert.ok(!/bald|mask/i.test(`${m.scare.scene} ${m.scare.beats.join(" ")}`));
   }
   assert.equal(thingPronoun(cast1.thing), "he");

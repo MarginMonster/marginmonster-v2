@@ -22,7 +22,8 @@ type Entry = { cuts?: number; v?: number; spins?: Array<{ n: number; w: number; 
 const kits = JSON.parse(read("app", "lib", "presenter-kits.json")) as Record<string, Entry>;
 const people = (JSON.parse(read("app", "lib", "avatars-data.json")) as string[][]).map((a) => a[0]);
 
-const HORROR = ["lullaby", "neighbour", "crook", "grey", "ash", "lodger"];
+// The Lodger (the no-mouth ghost) was removed 2026-12-13 on the owner's word: "He is terrible, remove him entirely".
+const HORROR = ["lullaby", "neighbour", "crook", "grey", "ash"];
 const LEGENDS = ["santa", "bunny", "bigfoot", "mothman", "krampus", "count"];
 const by = (id: string) => PREVIEW_STOCK_CHARACTERS.find((c) => c.id === id)!;
 /** The turns that were built and MEASURED as not one full rotation (2026-12-12: the draw budget ran out before
@@ -51,10 +52,10 @@ test("the roster: six horror creatures and six legends, beside the six everyone 
 });
 
 test("the new horror faces: no mouth, a round mouth, a jaw hung too far — and no smile on any of the three", () => {
-  assert.match(by("lodger").desc, /no mouth at all/);
+  assert.equal(PREVIEW_STOCK_CHARACTERS.some((c) => c.id === "lodger"), false, "The Lodger is gone for good");
   assert.match(by("grey").desc, /small, perfectly round open mouth/);
   assert.match(by("ash").desc, /jaw hanging open far too wide/);
-  for (const id of ["lodger", "grey", "ash"]) assert.doesNotMatch(by(id).desc, /smil|grin/i, `${id} must not smile`);
+  for (const id of ["grey", "ash"]) assert.doesNotMatch(by(id).desc, /smil|grin/i, `${id} must not smile`);
   // the two the owner had already approved keep their smiles
   assert.match(by("lullaby").desc, /smile is far too wide/);
   assert.match(by("neighbour").desc, /fixed smile/);
@@ -94,7 +95,7 @@ test("each has a portrait and a cut-out on our own disk — and a full 3D turn, 
   }
 });
 
-test("THE GATE, both ways: a member is handed the six they had; the admin account the eighteen", () => {
+test("THE GATE, both ways: a member is handed the six they had; the admin account the seventeen", () => {
   assert.equal(STOCK_PREVIEW_PUBLIC, false, "the preview characters are admin-only until the owner says otherwise");
   // a member: the very same array, so nothing built from it can differ
   assert.equal(stockCharactersFor(false), STOCK_CHARACTERS);
