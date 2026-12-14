@@ -168,7 +168,7 @@ test("every length and every house film is priced at 30% profit, at the annual t
 test("the dress renders every option: Apple and Android differ, a sideways phone is turned, a square camcorder is cut, digital has no tape", () => {
   const apple = dressFilter({ look: "phone", w: 720, h: 1280, ...fonts }), droid = dressFilter({ look: "phone", w: 720, h: 1280, phone: "android", ...fonts });
   assert.notEqual(apple.chrome, droid.chrome);
-  assert.ok(droid.filter.includes("MORE") && !apple.filter.includes("MORE") && apple.filter.includes("FPS"));
+  assert.ok(droid.filter.includes("More") && !apple.filter.includes("More") && apple.filter.includes("HD · 30"));
   const side = dressFilter({ look: "phone", w: 1280, h: 720, ...fonts });
   assert.ok(side.filter.startsWith("[0:v]transpose=clock,") && side.filter.includes("transpose=cclock,format=yuv420p[v]"));
   // (its words drawn upright: the screen is turned back for them)

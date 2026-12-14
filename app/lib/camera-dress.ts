@@ -554,19 +554,22 @@ export function dressFilter(o: DressOptions): Dress {
   const cy = r((h - vh) * 0.3);                         // the picture gives up more of its foot than of its head
   const hand = handheld(w, h, o.shake ?? 1);
   const pillH = even(75 * s), pillY = topH + px(35);
-  const tlX = px(35), tlW = even(246 * s), trW = even(150 * s), trX = w - px(39) - trW;
+  const tlX = px(35), tlW = even(150 * s), trW = even(150 * s), trX = w - px(39) - trW;
   const tmW = even(190 * s), tmH = even(54 * s), tmY = r(topH * 0.62 - tmH / 2);
   // (SMALLER AND LOWER, the owner 2026-12-13: the shutter a quarter smaller, sitting IN the black band under the
   //  picture between the last shot and the flip button — as a real phone has it — the modes just above the band, the
   //  zoom steps just above them)
-  const ctlY = vfB + r(botH / 2), thD = even(104 * s), thX = px(125);
+  const ctlY = vfB + r(botH / 2), thD = even(84 * s), thX = px(125);
   //  (sideways the band is too narrow for the modes AND the shutter: the modes stay in it, the shutter sits just inside
   //  the picture's edge — still lower than it was)
   const turned = !!(o as DressOptions & { sideways?: boolean }).sideways;
   const modeY = turned ? ctlY : vfB - px(62), zoomY = turned ? vfB - px(240) : modeY - px(100), zd = even(82 * s), zStep = px(85);
-  const shY = turned ? vfB - px(95) : ctlY, ringD = even(129 * s), ringT = Math.max(3, px(7)), sq = even(46 * s);
+  // (REALISTIC, the owner 2026-12-13 — "I don't really like the red circle button" / "Make it realistic"; the reading is
+  //  OURS, not his words: a phone mid-recording shows a THIN white ring round a SMALL red rounded square — the stop — so
+  //  the control is a quarter smaller again, the ring ~2 px at 1080 wide, the red a touch softer (#E5484D at ~90%))
+  const shY = turned ? vfB - px(95) : ctlY, ringD = even(97 * s), ringT = Math.max(2, r(2 * w / 1080)), sq = even(34 * s);
   const modeW = even(378 * s), modeH = even(100 * s), selW = even(190 * s), selH = even(86 * s), modeX = r((w - modeW) / 2);
-  const flipD = even(104 * s), flipX = w - px(125), arcD = even(50 * s), arcT = Math.max(3, px(5));
+  const flipD = even(84 * s), flipX = w - px(125), arcD = even(42 * s), arcT = Math.max(2, px(4));
   const boltW = even(26 * s), boltH = even(40 * s), gridW = even(40 * s), gridH = even(26 * s), dotD = even(12 * s);
 
   // a triangle's inside, as a geq alpha term (which side of each edge the third corner is on)
@@ -600,45 +603,47 @@ export function dressFilter(o: DressOptions): Dress {
   const pillAt = (pw: number, ph: number): [number, number, number, number] => (sideways ? [ph, pw, r(w / 2 - ph / 2), r(tcy - pw / 2)] : [pw, ph, r((w - pw) / 2), r(tcy - ph / 2)]);
   const thumbY = droid ? shY : ctlY;
   const flipY = droid ? shY : ctlY;
-  const btnD = even(72 * s), btnL = tlX, btnR = w - px(39) - btnD;
+  const btnD = even(64 * s), btnL = tlX, btnR = w - px(39) - btnD;
+  // (chips over the picture are a dark glass — see-through — never flat grey discs)
+  const GLASS: [number, number, number] = [18, 18, 20], STOP: [number, number, number] = [229, 72, 77];
   const chipW = even(236 * s), chipX = r((w - chipW) / 2), rdD = even(16 * s);
   const zc = even(70 * s);
-  const ringW = even(134 * s), redD = even(96 * s), stopD = even(34 * s);
+  const ringW = even(100 * s), stopD = even(36 * s);
   // THE CHROME: every shape that does not move, drawn once onto a clear frame
   const layers: Array<[string, number, number]> = droid ? [
     // the punch-hole camera, a dark dot with a faint rim
     [one(ring(even(40 * s), Math.max(2, px(3)), [40, 40, 44])), r((w - even(40 * s)) / 2), px(8)],
     [one(disc(even(30 * s), [6, 6, 8])), r((w - even(30 * s)) / 2), px(13)],
-    [one(disc(btnD, [44, 44, 46], 170)), btnL, pillY],
-    [one(disc(btnD, [44, 44, 46], 170)), btnR, pillY],
+    [one(disc(btnD, GLASS, 115)), btnL, pillY],
+    [one(disc(btnD, GLASS, 115)), btnR, pillY],
     [bolt, btnL + r((btnD - boltW) / 2), pillY + r((btnD - boltH) / 2)],
     [grid, btnR + r((btnD - gridW) / 2), pillY + r((btnD - gridH) / 2)],
-    ((): [string, number, number] => { const [a, b, x, y] = pillAt(chipW, tmH); return [one(pill(a, b, tmH / 2, [34, 34, 36], 220)), x, y]; })(),
-    (sideways ? [one(disc(rdD, [234, 67, 53])), r(w / 2 - rdD / 2), r(tcy - chipW / 2 + px(22))] : [one(disc(rdD, [234, 67, 53])), chipX + px(22), r(tcy - rdD / 2)]) as [string, number, number],
-    [one(disc(zc, [28, 28, 30], 130)), r(w / 2 - zStep - zc / 2), r(zoomY - zc / 2)],
-    [one(disc(zc, [70, 70, 74], 210)), r((w - zc) / 2), r(zoomY - zc / 2)],
-    [one(disc(zc, [28, 28, 30], 130)), r(w / 2 + zStep - zc / 2), r(zoomY - zc / 2)],
-    [one(ring(ringW, Math.max(4, px(8)), [245, 245, 245])), r((w - ringW) / 2), r(shY - ringW / 2)],
-    [one(disc(redD, [234, 67, 53])), r((w - redD) / 2), r(shY - redD / 2)],
-    [one(pill(stopD, stopD, r(stopD * 0.18), [255, 255, 255])), r((w - stopD) / 2), r(shY - stopD / 2)],
-    [one(disc(flipD, [44, 44, 46], 190)), flipX - flipD / 2, flipY - flipD / 2],
+    ((): [string, number, number] => { const [a, b, x, y] = pillAt(chipW, tmH); return [one(pill(a, b, tmH / 2, GLASS, 150)), x, y]; })(),
+    (sideways ? [one(disc(rdD, STOP, 235)), r(w / 2 - rdD / 2), r(tcy - chipW / 2 + px(22))] : [one(disc(rdD, STOP, 235)), chipX + px(22), r(tcy - rdD / 2)]) as [string, number, number],
+    [one(disc(zc, GLASS, 100)), r(w / 2 - zStep - zc / 2), r(zoomY - zc / 2)],
+    [one(disc(zc, GLASS, 165)), r((w - zc) / 2), r(zoomY - zc / 2)],
+    [one(disc(zc, GLASS, 100)), r(w / 2 + zStep - zc / 2), r(zoomY - zc / 2)],
+    // the stop: a thin white ring, a small red rounded square — no solid red disc
+    [one(ring(ringW, ringT, [255, 255, 255])), r((w - ringW) / 2), r(shY - ringW / 2)],
+    [one(pill(stopD, stopD, r(stopD * 0.22), STOP, 232)), r((w - stopD) / 2), r(shY - stopD / 2)],
+    [one(disc(flipD, [38, 38, 40])), flipX - flipD / 2, flipY - flipD / 2],
     [flip, flipX - arcD / 2, flipY - arcD / 2],
-    [one(pill(selW, selH, selH / 2, [60, 60, 64])), r((w - selW) / 2), modeY - selH / 2],
+    [one(pill(selW, selH, selH / 2, GLASS, 150)), r((w - selW) / 2), modeY - selH / 2],
     [one(disc(even(12 * s), [48, 209, 88])), r(w * 0.86), r(topH * 0.14)],
   ] : [
     // the island, a dark pill a little lighter than the band
     [one(pill(even(180 * s), even(44 * s), even(22 * s), [22, 22, 24])), r((w - even(180 * s)) / 2), px(4)],
-    [one(pill(tlW, pillH, pillH / 2, [44, 44, 46], 168)), tlX, pillY],
-    [one(pill(trW, pillH, pillH / 2, [44, 44, 46], 168)), trX, pillY],
+    [one(pill(tlW, pillH, pillH / 2, GLASS, 115)), tlX, pillY],
+    [one(pill(trW, pillH, pillH / 2, GLASS, 115)), trX, pillY],
     [bolt, trX + px(30), pillY + r((pillH - boltH) / 2)],
     [grid, trX + trW - px(28) - gridW, pillY + r((pillH - gridH) / 2)],
-    ((): [string, number, number] => { const [a, b, x, y] = pillAt(tmW, tmH); return [one(pill(a, b, r(tmH * 0.28), [235, 69, 62])), x, y]; })(),
-    [one(disc(zd, [28, 28, 30], 150)), r((w - zd) / 2), zoomY - zd / 2],
-    [one(ring(ringD, ringT, [150, 150, 152])), r((w - ringD) / 2), shY - ringD / 2],
-    [one(pill(sq, sq, r(sq * 0.24), [235, 69, 62])), r((w - sq) / 2), shY - sq / 2],
-    [one(pill(modeW, modeH, modeH / 2, [28, 28, 30])), modeX, modeY - modeH / 2],
-    [one(pill(selW, selH, selH / 2, [48, 48, 51])), modeX + px(7), modeY - selH / 2],
-    [one(disc(flipD, [28, 28, 30])), flipX - flipD / 2, ctlY - flipD / 2],
+    ((): [string, number, number] => { const [a, b, x, y] = pillAt(tmW, tmH); return [one(pill(a, b, r(tmH * 0.28), STOP, 235)), x, y]; })(),
+    [one(disc(zd, GLASS, 140)), r((w - zd) / 2), zoomY - zd / 2],
+    [one(ring(ringD, ringT, [255, 255, 255])), r((w - ringD) / 2), shY - ringD / 2],
+    [one(pill(sq, sq, r(sq * 0.22), STOP, 232)), r((w - sq) / 2), shY - sq / 2],
+    [one(pill(modeW, modeH, modeH / 2, GLASS, 115)), modeX, modeY - modeH / 2],
+    [one(pill(selW, selH, selH / 2, [255, 255, 255], 38)), modeX + px(7), modeY - selH / 2],
+    [one(disc(flipD, [38, 38, 40])), flipX - flipD / 2, ctlY - flipD / 2],
     [flip, flipX - arcD / 2, ctlY - arcD / 2],
     // the little green light a phone shows while its camera is on
     [one(disc(even(12 * s), [48, 209, 88])), r(w * 0.766), r(topH * 0.14)],
@@ -650,34 +655,31 @@ export function dressFilter(o: DressOptions): Dress {
   // THE WORDS: each placed by its middle, so a phone held sideways can draw them upright where they end up (the
   // screen is drawn upright on the turned frame; its words are drawn on the frame turned back — x = the middle's y,
   // y = the width less its x). A thin shadow keeps the small ones crisp over a bright picture.
-  type Word = { f: string; str: string; size: number; cx: number; cy: number; color?: string; left?: number; top?: number };
+  type Word = { f: string; str: string; size: number; cx: number; cy: number; color?: string; left?: number; top?: number; /** a running number: held at a fixed left edge (this many characters wide), so it never jiggles as its digits change */ fixed?: number };
   const counter = `%{pts\\:gmtime\\:${counterOf(o)}\\:%H\\\\\\:%M\\\\\\:%S}`;
   const wide = (str: string, size: number) => str.length * size * s * 0.56;
   const at = (str: string, size: number, left: number, cy: number, color?: string, top?: number): Word => ({ f: thin, str, size, cx: left + wide(str, size) / 2, cy, color, left, top });
   const words: Word[] = droid ? [
-    { f: mono, str: counter, size: 30, cx: sideways ? w / 2 : chipX + chipW / 2 + px(12), cy: sideways ? tcy + px(12) : tcy },
-    { f: mono, str: ".5", size: 26, cx: w / 2 - zStep, cy: zoomY },
-    { f: mono, str: "1x", size: 28, cx: w / 2, cy: zoomY, color: "0xFFFFFF" },
-    { f: mono, str: "2", size: 26, cx: w / 2 + zStep, cy: zoomY },
-    { f: thin, str: "PHOTO", size: 25, cx: w / 2 - px(196), cy: modeY, color: "0xC8C8CC" },
-    { f: thin, str: "VIDEO", size: 27, cx: w / 2, cy: modeY },
-    { f: thin, str: "MORE", size: 25, cx: w / 2 + px(196), cy: modeY, color: "0xC8C8CC" },
+    { f: thin, str: counter, size: 29, cx: sideways ? w / 2 : chipX + chipW / 2 + px(12), cy: sideways ? tcy + px(12) : tcy, fixed: 8 },
+    { f: thin, str: "0.5", size: 24, cx: w / 2 - zStep, cy: zoomY },
+    { f: thin, str: "1x", size: 26, cx: w / 2, cy: zoomY, color: "0xFFFFFF" },
+    { f: thin, str: "2", size: 24, cx: w / 2 + zStep, cy: zoomY },
+    { f: thin, str: "Photo", size: 26, cx: w / 2 - px(176), cy: modeY, color: "0xC8C8CC" },
+    { f: thin, str: "Video", size: 27, cx: w / 2, cy: modeY },
+    { f: thin, str: "More", size: 26, cx: w / 2 + px(176), cy: modeY, color: "0xC8C8CC" },
   ] : [
-    { f: mono, str: counter, size: 31, cx: w / 2, cy: tcy },
-    at("HD", 34, tlX + px(24), pillY + pillH / 2 + px(2)),
-    at("RES", 15, tlX + px(75), pillY + px(24) + px(8), "0xB4B4B8", pillY + px(24)),
-    at("30", 34, tlX + px(142), pillY + pillH / 2 + px(2)),
-    at("FPS", 15, tlX + px(184), pillY + px(24) + px(8), "0xB4B4B8", pillY + px(24)),
-    { f: mono, str: "0.5", size: 30, cx: w / 2 - zStep, cy: zoomY },
-    { f: mono, str: "1×", size: 30, cx: w / 2, cy: zoomY, color: "0xFFD60A" },
-    { f: mono, str: "2.5", size: 30, cx: w / 2 + zStep, cy: zoomY },
+    { f: thin, str: counter, size: 30, cx: w / 2, cy: tcy, fixed: 8 },
+    { f: thin, str: "HD · 30", size: 28, cx: tlX + tlW / 2, cy: pillY + pillH / 2 },
+    { f: thin, str: ".5", size: 26, cx: w / 2 - zStep, cy: zoomY },
+    { f: thin, str: "1×", size: 27, cx: w / 2, cy: zoomY, color: "0xFFD60A" },
+    { f: thin, str: "2", size: 26, cx: w / 2 + zStep, cy: zoomY },
     { f: thin, str: "VIDEO", size: 27, cx: modeX + px(7) + selW / 2, cy: modeY, color: "0xFFD60A" },
     { f: thin, str: "PHOTO", size: 27, cx: modeX + (modeW + selW) / 2 + px(3), cy: modeY },
   ];
   const crisp = `:shadowcolor=black@0.35:shadowx=${Math.max(1, px(1))}:shadowy=${Math.max(1, px(1))}`;
   const drawWord = (wd: Word) => {
     const X = sideways ? wd.cy : wd.cx, Y = sideways ? w - wd.cx : wd.cy;
-    const x = !sideways && wd.left != null ? `${r(wd.left)}` : `${r(X)}-tw/2`;
+    const x = !sideways && wd.left != null ? `${r(wd.left)}` : wd.fixed ? `${r(X - wd.fixed * wd.size * s * 0.24)}` : `${r(X)}-tw/2`;
     const y = !sideways && wd.top != null ? `${r(wd.top)}` : `${r(Y)}-th/2`;
     return `drawtext=fontfile='${wd.f}':text='${wd.str}':fontsize=${r(wd.size * s)}:fontcolor=${wd.color || "white"}:x=${x}:y=${y}${crisp}`;
   };
@@ -696,7 +698,7 @@ export function dressFilter(o: DressOptions): Dress {
     // the picture: a hand holds it; clean and a little crisp ("crystal clear"); between the two bands
     `[pic]${hand},unsharp=5:5:0.45:5:5:0,eq=contrast=1.03:saturation=1.05,crop=${w}:${vh}:0:${cy},pad=${w}:${h}:0:${topH}:black,format=rgba[base]`,
     // the last shot's thumbnail: this take's own first frame, in a circle
-    `[shot]select='eq(n,0)',scale=${thD}:${thD}:force_original_aspect_ratio=increase,crop=${thD}:${thD},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*clip(${TH}-hypot(X-${TH}+0.5,Y-${TH}+0.5),0,1)',loop=loop=-1:size=1:start=0,setpts=N/FRAME_RATE/TB[thumb]`,
+    `[shot]select='eq(n,0)',scale=${thD}:${thD}:force_original_aspect_ratio=increase,crop=${thD}:${thD},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='${droid ? `255*clip(${TH}-hypot(X-${TH}+0.5,Y-${TH}+0.5),0,1)` : `255*clip(${r(thD * 0.16)}-hypot(max(abs(X-${TH}+0.5)-${TH - r(thD * 0.16)},0),max(abs(Y-${TH}+0.5)-${TH - r(thD * 0.16)},0)),0,1)`}',loop=loop=-1:size=1:start=0,setpts=N/FRAME_RATE/TB[thumb]`,
     `[base][1:v]overlay=0:0:format=auto[a1]`,
     `[a1][thumb]overlay=x=${thX - TH}:y=${thumbY - TH}:shortest=1:format=auto[a2]`,
     ...(held ? heldGraph(w, h, texts, sideways) : [`[a2]${texts},format=yuv420p[v]`]),

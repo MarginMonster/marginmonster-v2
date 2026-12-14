@@ -13,8 +13,8 @@ const FONT = "C:/Windows/Fonts/arial.ttf";
 
 test("the phone's shutter is a quarter smaller and sits IN the band under the picture (upright); sideways just inside the edge", () => {
   const s = src("../app/lib/camera-dress.ts");
-  assert.ok(s.includes("ringD = even(129 * s)") && s.includes("sq = even(46 * s)"), "apple: 172 → 129, 62 → 46");
-  assert.ok(s.includes("const ringW = even(134 * s), redD = even(96 * s), stopD = even(34 * s);"), "android: 178/128/46 → 134/96/34");
+  assert.ok(s.includes("ringD = even(97 * s), ringT = Math.max(2, r(2 * w / 1080)), sq = even(34 * s);"), "apple: 129 → 97, 46 → 34, a thin ring");
+  assert.ok(s.includes("const ringW = even(100 * s), stopD = even(36 * s);") && !s.includes("redD"), "android: a thin ring round a small red square — the solid red disc is gone");
   assert.ok(s.includes("const shY = turned ? vfB - px(95) : ctlY"), "upright: the shutter is in the band");
   assert.ok(s.includes("const modeY = turned ? ctlY : vfB - px(62)"), "upright: the modes just above the band");
   for (const phone of [undefined, "android"]) for (const [w, h] of [[720, 1280], [1280, 720]]) {
@@ -57,4 +57,25 @@ test("the stage box takes the film's shape (tall for upright and the POV), and t
   // the cat: 56px at right:16px on a phone (web.tsx) — the bar ends 12px short of him
   assert.ok(src("../app/routes/web.tsx").includes(".mm-fab{bottom:calc(97px + env(safe-area-inset-bottom,0px));right:16px;width:56px;height:56px}"));
   assert.ok(src("../app/routes/web.found-footage.tsx").includes("@media(max-width:760px){.ff-recbar{right:84px}}"));
+});
+
+test("THE RECORDING SCREEN READS REAL (the owner 2026-12-13: \"I don't really like the red circle button\" / \"Make it realistic\")", () => {
+  const s = src("../app/lib/camera-dress.ts");
+  // the stop control on both: a thin white ring and a small, softer red rounded square — the same red everywhere
+  assert.ok(s.includes("STOP: [number, number, number] = [229, 72, 77]"));
+  assert.ok(s.includes("[one(ring(ringW, ringT, [255, 255, 255])), r((w - ringW) / 2), r(shY - ringW / 2)],") && s.includes("[one(pill(stopD, stopD, r(stopD * 0.22), STOP, 232))"));
+  assert.ok(s.includes("[one(ring(ringD, ringT, [255, 255, 255])), r((w - ringD) / 2), shY - ringD / 2],") && s.includes("[one(pill(sq, sq, r(sq * 0.22), STOP, 232))"));
+  // chips over the picture are dark glass, never flat grey discs; no code font; the timer never jiggles
+  assert.ok(s.includes("GLASS: [number, number, number] = [18, 18, 20]") && !/disc\(btnD, \[44, 44, 46\]/.test(s));
+  assert.ok(s.includes("wd.fixed ? `${r(X - wd.fixed * wd.size * s * 0.24)}`"));
+  // the apple last shot is a rounded square; android keeps its circle
+  assert.ok(s.includes("a='${droid ? `255*clip(${TH}-hypot("));
+  // the band under the picture stays under 14% of the frame, both families
+  for (const phone of [undefined, "android"]) {
+    const d = dressFilter({ look: "phone", w: 1080, h: 1920, font: FONT, ...(phone ? { phone } : {}) } as never);
+    const pad = /crop=1080:(\d+):0:\d+,pad=1080:1920:0:(\d+):black/.exec(d.filter)!;
+    assert.ok((1920 - Number(pad[1]) - Number(pad[2])) / 1920 < 0.14, `${phone || "apple"}`);
+  }
+  // the hub's own viewfinder draws the same control
+  assert.ok(src("../app/routes/web.found-footage.tsx").includes('.ff-vf-stop::after{content:"";position:absolute;inset:32%;border-radius:22%;background:rgba(229,72,77,.92);}'));
 });

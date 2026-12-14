@@ -2022,9 +2022,9 @@ const FF_STYLE = `
 .ff-vf-corners{position:absolute;inset:3.5%;border:0;}
 .ff-vf-corners::before,.ff-vf-corners::after{content:"";position:absolute;inset:0;border:2px solid rgba(255,255,255,.9);clip-path:polygon(0 0,9% 0,9% 2px,2px 2px,2px 12%,0 12%,0 0,100% 0,100% 12%,calc(100% - 2px) 12%,calc(100% - 2px) 2px,91% 2px,91% 0);}
 .ff-vf-corners::after{transform:scaleY(-1);}
-.ff-vf-timer{padding:.22em .55em;border-radius:5px;background:#E5483A;color:#fff;text-shadow:none;}
+.ff-vf-timer{padding:.22em .55em;border-radius:5px;background:rgba(229,72,77,.92);color:#fff;text-shadow:none;}
 .ff-vf-stop{position:absolute;left:50%;bottom:3.5%;width:13cqi;height:13cqi;max-width:44px;max-height:44px;margin-left:-6.5cqi;border-radius:50%;border:2px solid rgba(255,255,255,.92);box-sizing:border-box;}
-.ff-vf-stop::after{content:"";position:absolute;inset:26%;border-radius:3px;background:#E5483A;}
+.ff-vf-stop::after{content:"";position:absolute;inset:32%;border-radius:22%;background:rgba(229,72,77,.92);}
 .ff-vf-osd{position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);padding:.35em .6em;background:rgba(10,26,140,.55);color:#fff;font:800 clamp(11px,4.4cqi,18px)/1 var(--ff-mono);letter-spacing:.12em;white-space:nowrap;animation:ffblink 1.1s steps(1,end) infinite;}
 /* the line, set in the frame like a caption on evidence — a box to write in, the moment it is tapped */
 .ff-vf-line{position:relative;z-index:4;display:block;width:100%;box-sizing:border-box;resize:none;overflow:hidden;margin:0;padding:6px 9px;border:1px solid transparent;border-radius:3px;background:rgba(0,0,0,.6);color:#F6F2E6;font:600 16px/1.35 var(--ff-mono);letter-spacing:-.02em;cursor:text;transition:background .15s,border-color .15s;}

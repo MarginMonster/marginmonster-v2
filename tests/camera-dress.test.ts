@@ -222,9 +222,9 @@ test("a phone: the screen of a real one, recording — bands, pills, bare zoom n
   assert.ok(d.filter.includes("[shot]select='eq(n,0)',scale=") && d.filter.includes("loop=loop=-1:size=1:start=0,setpts=N/FRAME_RATE/TB[thumb]"));
   // THE WORDS, as a phone sets them: labels in the light face, numbers in the fixed-width one
   const thin = `fontfile='${filterPath("C:/fonts/Thin.ttf")}'`, mono = `fontfile='${filterPath("C:/fonts/Mono.ttf")}'`;
-  for (const label of ["HD", "RES", "30", "FPS", "VIDEO", "PHOTO"]) assert.ok(d.filter.includes(`${thin}:text='${label}'`), label);
-  for (const num of ["0.5", "1×", "2.5"]) assert.ok(d.filter.includes(`${mono}:text='${num}'`), num);
-  assert.ok(d.filter.includes(`${mono}:text='%{pts\\:gmtime\\:0\\:%H\\\\\\:%M\\\\\\:%S}'`), "the time counts up");
+  for (const label of ["HD · 30", "VIDEO", "PHOTO", ".5", "1×", "2"]) assert.ok(d.filter.includes(`${thin}:text='${label}'`), label);
+  assert.ok(!d.filter.includes(mono), "no code font: a phone sets its numbers in its own sans (2026-12-13, \"make it realistic\")");
+  assert.ok(d.filter.includes(`${thin}:text='%{pts\\:gmtime\\:0\\:%H\\\\\\:%M\\\\\\:%S}'`), "the time counts up");
   // the chosen zoom and the chosen mode are the phone's yellow
   assert.equal(count(d.filter, "fontcolor=0xFFD60A"), 2);
   // crystal clear: no grain on a phone
@@ -232,7 +232,7 @@ test("a phone: the screen of a real one, recording — bands, pills, bare zoom n
   assert.ok(d.filter.endsWith("format=yuv420p[v]") && d.audio === null);
   // with only the app's own face, every word still has a font
   const plain = dressFilter({ look: "phone", w, h, font: FONT });
-  assert.equal(count(plain.filter, `fontfile='${filterPath(FONT)}'`), 10);
+  assert.equal(count(plain.filter, `fontfile='${filterPath(FONT)}'`), 7);
   // another size: everything is measured from the frame's width
   const small = dressFilter({ look: "phone", w: 720, h: 1280, font: FONT });
   assert.ok(small.chrome!.startsWith("color=c=black@0:s=720x1280") && /pad=720:1280:0:\d+:black/.test(small.filter));
@@ -291,7 +291,7 @@ test("THE PHONE, HELD (2026-12-12): on a tall frame the screen is on a phone in 
   // (the drift never goes back past the left or top edge: both offsets are a + a·(weights summing to 1) ≥ 0)
   // the screen itself is the same one: fourteen marks, ten words
   assert.equal(count(d.chrome!, "overlay=x="), 14);
-  assert.equal(count(d.filter, "drawtext="), 10);
+  assert.equal(count(d.filter, "drawtext="), 7);
   // no hand: as before (a WIDE frame held is the phone turned sideways in the other hand — footage-options.test.ts)
   for (const plain of [dressFilter({ look: "phone", w, h, font: FONT })]) {
     assert.ok(plain.filter.includes("[0:v]split=2[pic][shot]") && !plain.filter.includes("[2:v]") && plain.extra === undefined);
