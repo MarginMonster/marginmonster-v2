@@ -140,6 +140,22 @@ export function motionPrompt(_visual: string, shot?: string | null): string {
   return `One continuous shot of this exact picture coming to life. ${move} ${hold} Everything stays exactly as it is in the picture — the same shapes, the same colours, the same light, the same place; nothing is added, nothing is taken away, nothing changes. What moves is small and natural: breathing, a slow blink, a slight turn of the head, a small shift of weight. Every face stays exactly the face it is — its features, its skin, its smile — never turning into another face or a more ordinary one. Nobody speaks; mouths stay closed. The same faces, the same designs, the same place; no cuts, no writing.${what ? ` (What the picture shows: ${what})` : ""}`;
 }
 
+/* THE SCENE'S ACTION, ON TODAY'S ENGINE (2026-12-14). The same hospital story made on Seedance 1 Pro Fast: its porter
+ * pushed his cart STRAIGHT AT THE LENS staring into it (a "walk" shot's own move is "toward us"), and stood still for
+ * the whole next scene (every other shot is told to hold its pose). The reference engines were already given one ACTION
+ * line a scene — what moves, what each person looks at, across / away / past and never at the lens, a wide shot covering
+ * real ground (ref-engines.ts → sceneActionsPrompt) — and it is now this engine's too.
+ * The line is NOT the scene's words: those were acted out into extra figures and fires (motionPrompt's own note, above),
+ * so they are still never sent. It is written under rules that name nothing the picture does not show, the face and
+ * clothes are still held, and every clip is still looked at and DROPPED when it drifts (judged against its picture and
+ * this line: what the line asked for is not a drift). STORY_ACTIONS=off: the picture held, as it was. */
+export const storyActionsOn = (env: Record<string, string | undefined> = {}): boolean => String(env.STORY_ACTIONS || "").trim().toLowerCase() !== "off";
+export function actionMotionPrompt(action: string): string {
+  const said = String(action || "").replace(/\s+/g, " ").trim();
+  const line = said && !/[.!?]$/.test(said) ? `${said}.` : said;
+  return `One continuous shot that begins on this exact picture and comes to life. ${line} Everybody keeps the face, the body, the build and the clothes they have in the picture for the whole shot; the place, the light and the colours stay as they are; nobody and nothing is added. Nobody looks at the camera and nobody comes toward it. Every face stays exactly the face it is — its features, its skin, its smile — never turning into another face or a more ordinary one. Nobody speaks; mouths stay closed. No cuts, no writing.`;
+}
+
 /** How a clip `have` seconds long fills a scene told in `need` seconds: as it is when it is long enough
  *  (the cut trims it); else slowed a little (never past MOTION_STRETCH_MAX), and whatever is still
  *  missing after that is its last frame, held. */

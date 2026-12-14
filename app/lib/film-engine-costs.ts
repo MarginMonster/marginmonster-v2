@@ -72,6 +72,11 @@ const STORY_MOTION_LIST = 0.0486;
 const STORY_MOTION_FILM = 0.051;
 const STORY_PICTURES = 0.026;
 const STORY_REST = 0.005;
+/** …and its ACTION LINES (2026-12-14): one text call a story (ref-engines.ts → sceneActionsPrompt, claude-sonnet-4-6 at
+ *  $3 / $15 a million tokens in / out AS REMEMBERED, not read off a page). Reckoned: about 450 tokens of rules + 300 a
+ *  scene in, 90 a scene out — a three-scene, 29-second story about $0.008, a twelve-scene one about $0.026. A second
+ *  of story: $0.0003 at most; carried here at $0.0005. Today's engine keeps its 3.5 tokens a second (34.5% kept). */
+export const STORY_ACTIONS = 0.0005;
 
 const r4 = (n: number): number => Math.round(n * 10000) / 10000;
 const lean = (list: number): number => r4(list + LEAN_EXTRA);
@@ -86,7 +91,7 @@ export const FILM_ENGINE_COSTS: Readonly<Record<PriceEngineKey, EngineCost>> = {
   seedance15: { key: "seedance15", name: "Seedance 1.5 Pro", telling: "acted", list: 0.052, film: today(0.052), source: "fal's page, 720p, read 2026-11-30 (fal-video-body.ts → TRIAL_DIALOGUE_ENGINES); the rest of today's path as on Kling 3", verified: true },
   pixverse6: { key: "pixverse6", name: "PixVerse v6", telling: "acted", list: 0.06, film: today(0.06), source: "fal's page, 720p with sound, read 2026-11-30 (fal-video-body.ts); the rest of today's path as on Kling 3", verified: true },
   wan26f: { key: "wan26f", name: "Wan 2.6 Flash", telling: "acted", list: 0.05, film: today(0.05), source: "fal's page, 720p, read 2026-11-30 (fal-video-body.ts); the rest of today's path as on Kling 3", verified: true },
-  storymotion: { key: "storymotion", name: "Seedance 1 Pro Fast", telling: "narrated", list: STORY_MOTION_LIST, film: r4(STORY_MOTION_FILM + STORY_PICTURES + STORY_REST), source: "fal's price page, read 2026-11-23, at 1080p (story-motion.ts → MOTION_USD_PER_SECOND); pictures and voice from film-length.ts's note", verified: true },
+  storymotion: { key: "storymotion", name: "Seedance 1 Pro Fast", telling: "narrated", list: STORY_MOTION_LIST, film: r4(STORY_MOTION_FILM + STORY_PICTURES + STORY_REST + STORY_ACTIONS), source: "fal's price page, read 2026-11-23, at 1080p (story-motion.ts → MOTION_USD_PER_SECOND); pictures and voice from film-length.ts's note", verified: true },
   stills: { key: "stills", name: "Still pictures", telling: "still", list: 0, film: r4(STORY_PICTURES + STORY_REST), source: "film-length.ts's note (2026-11-25): a 2K picture a scene with its looks, the voice, the listen, the portraits, the music bed", verified: true },
 };
 export const PRICE_ENGINE_KEYS = Object.keys(FILM_ENGINE_COSTS) as PriceEngineKey[];
@@ -376,7 +381,7 @@ export function refEngineCost(key: RefEngineKey, use: RefUse, resolution?: unkno
     if (!(list > 0)) return 0;
     const c = REF_ENGINES[key].caps;
     const share = c.minSeconds === c.maxSeconds ? Math.max(WHOLE_SECONDS, c.maxSeconds / FIXED_LENGTH_SCENE) : WHOLE_SECONDS;
-    return r4(list * share + STORY_PICTURES + STORY_REST);
+    return r4(list * share + STORY_PICTURES + STORY_REST + STORY_ACTIONS);
   }
   const list = refListPrice(key, resolution);
   return list > 0 ? r4(list + LEAN_EXTRA) : 0;
