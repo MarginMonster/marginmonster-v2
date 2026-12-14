@@ -71,7 +71,7 @@ import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-
 import { episodeOwnName, type ShowMeta } from "./character-series";
 // (2026-12-14 — told-truth.ts: a picture shows its own narration, in the place the maker picked)
 import { placeHolds, placeOfIdea, saidShown, toldPlaceOn, toldSaidOn } from "./told-truth";
-import { barBox, barsIn, boldCards, cameraMove, keepToldScenes, captionFilters, captionStyleOf, entryName, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
+import { barBox, barsIn, boldCards, cameraMove, keepToldScenes, captionFilters, captionStyleOf, entryName, STAND_IN_PUSH, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const rid = () => crypto.randomBytes(6).toString("hex");
@@ -774,7 +774,9 @@ export async function assembleNarrated(o: {
     let v = "[vcat]";
     // THE STILLS' SLOW MOVES (narrated-core.ts → A STILL PICTURE'S SLOW MOVE): each held picture moved by its own move
     // over its own frames, in ONE pass over the joined picture — before the words, which stay where they are
-    const still = moving ? stillMoves(norm.map((_, i) => ({ move: clipOf(i) ? null : stillMoveOf(i), frames: frames[i] }))) : "";
+    // (a still standing in for a clip — a story that has moving clips, a scene without one — pushes farther: STAND_IN_PUSH)
+    const standIn = useClips && moves.some(Boolean);
+    const still = moving ? stillMoves(norm.map((_, i) => ({ move: clipOf(i) ? null : stillMoveOf(i), frames: frames[i], ...(standIn ? { push: STAND_IN_PUSH } : {}) }))) : "";
     if (still) { f.push(`[vcat]${still}[vmv]`); v = "[vmv]"; }
     if (useCaptions && captions.length) { f.push(`${v}${(styled && cap.styled ? cap.styled : captions).join(",")}[vf]`); v = "[vf]"; }
     f.push(`[${N}:a]aresample=44100,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,apad=pad_dur=${TAIL_S}[vo]`);
@@ -883,7 +885,7 @@ async function cutInParts(o: {
           const words = !cap ? [] : rung.words === "styled" ? cap.styled || cap.plain : cap.plain;
           const scenes = Array.from({ length: part.to - part.from }, (_, k) => {
             const i = part.from + k;
-            return sceneIn(i, { still: o.norm[i], clip: o.moves[i], camera: o.cameras?.[i] }, o.frames[i], o.W, o.H, rung);
+            return sceneIn(i, { still: o.norm[i], clip: o.moves[i], camera: o.cameras?.[i] }, o.frames[i], o.W, o.H, { ...rung, standIn: o.moves.some(Boolean) });
           });
           const run = await runFfmpeg(storyPartArgs(scenes, o.frames.slice(part.from, part.to), words, part.clock, files[p]));
           const got = run.status === 0 && fs.existsSync(files[p]) ? streamSeconds(files[p]).video : null;
