@@ -32,7 +32,7 @@ test("the action charges filmQuote — the telling, the rung, the count made, th
   assert.ok(actionPart.includes("const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);"));
   // `scenes` is the count made: the approved script's, else the slider's (clamped to what is made)
   assert.ok(actionPart.includes('let scenes = clampScenes(parseInt((form.get("filmScenes") as string) || "", 10) || tmpl.defaultScenes);'));
-  assert.ok(actionPart.includes("if (n > 0) { approvedTreatment = approvedRaw; scenes = clampScenes(n); }"));
+  assert.ok(actionPart.includes("if (n > 0) { approvedTreatment = approvedRaw; scenes = clampScenes(n); scriptScenes = t.scenes as Array<{ caption?: string | null }>; }"));
   // …and what is charged is that cost, through the prepaid path the queue refunds exactly once (refundPrepaidOnce reads chargedTokens)
   assert.ok(actionPart.includes("const { fromExtra } = await spendTokens(shop.id, cost);"));
   assert.ok(actionPart.includes("prePaid: true, chargedTokens: cost, chargedFromExtra: fromExtra, initiator: \"web\","));
