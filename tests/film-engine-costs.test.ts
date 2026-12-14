@@ -126,13 +126,13 @@ test("THE QUOTE IS THE CHARGE: the page and the action ask the same function wit
   assert.ok(action.includes('const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };'));
   assert.ok(action.includes("        ...jobEngine, filmAspect,"), "what the job carries");
   const q = between(action, "    const quote = filmQuote({", "    const cost = ");
-  assert.ok(q.includes("engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email) }),"), "what the charge reads (tests/lean-fallback-1214.test.ts)");
+  assert.ok(q.includes("engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email), script: scriptScenes,"), "what the charge reads (tests/lean-fallback-1214.test.ts)");
   assert.ok(action.indexOf("const jobEngine = ") < action.indexOf("    const quote = filmQuote({"));
   assert.ok(!/form[.]get[(]"(cost|price|rate|quotedEngine|tokens)"[)]/.test(action), "no price is read from the page");
   // …and the job keeps what it was quoted on, for the settling
   assert.ok(action.includes("...(filmPriced ? { quotedEngine: quote.engine, quotedSeconds: quote.seconds } : {}),"));
   // THE PAGE: the same fields — the Engine step's pick through engineJobFields, else the camera
-  assert.ok(ui.includes("const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin });"));
+  assert.ok(ui.includes("const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });"));
   const pq = between(ui, "  const quoteNow = filmQuote({", "  const cost = d.filmPriced");
   assert.ok(pq.includes("engine: narrated ? toldEngine : actedEngine,"));
   assert.ok(ui.includes("rate: String(quoteNow.rate), cost: cost.toLocaleString(\"en-US\"),"), "the line under Generate says the engine's own rate");

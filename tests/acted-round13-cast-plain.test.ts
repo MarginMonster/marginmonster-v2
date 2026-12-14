@@ -51,7 +51,7 @@ test("left exactly as it came: not horror, the switch off, a look that is not th
 });
 
 test("the writer: only the acted film's cast line is told it — 'THE CAST IS ALREADY CHOSEN' — never the portrait", () => {
-  assert.ok(WRITER.includes("const castPlainFor = (desc: string): string => (acted ? castPlain(desc, { horror: tmpl.key === \"horror\", stock: AVATARS.map((a) => a.desc) }) : desc);"));
+  assert.ok(WRITER.includes("const castPlainFor = (desc: string): string => (acted ? castPlain(desc, { horror: tmpl.key === \"horror\", stock: AVATARS.map((a) => a.desc) }) : narrated ? lookWithoutWear(desc) || desc : desc);"));
   assert.ok(WRITER.includes("THE CAST IS ALREADY CHOSEN — write the story for exactly these characters: ${castChosen.map((c) => `${c.name}${c.desc ? ` — ${castPlainFor(c.desc)}` : \"\"}`).join(\"; \")}."));
   assert.equal(WRITER.split("castPlainFor(").length - 1, 1, "used once — the writer's cast line");
 });

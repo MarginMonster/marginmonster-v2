@@ -84,6 +84,20 @@ export function elementPictureArgs(src: string, out: string, kind: "portrait" | 
   return ["-y", "-v", "error", "-i", src, "-filter_complex", `color=c=0x7f7f7f:s=${ELEMENT_W}x${ELEMENT_H}[bg];[0]scale=-2:${ELEMENT_H - 72}[f];[bg][f]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuvj420p`, "-frames:v", "1", "-q:v", "2", out];
 }
 
+/* A MAKER'S OWN AVATAR AS AN ELEMENT (2026-12-14, LEAN_CUSTOM — lean-scenes.ts → leanCastOf). The same four pictures as a
+ * stock figure's: its portrait in front, and three frames of its OWN turnaround (/renders/kit<rowId>-sNN.webp, the full-body
+ * turn its creation paid for) on the grey backdrop. Built for $0 by our own ffmpeg the first time a film needs it — never
+ * at Register — and kept under /renders by its row and the turnaround's updatedAt, so a rebuilt turn makes a new set. */
+export const ownElementName = (rowId: string, stamp: number, file: string): string =>
+  `el-${String(rowId || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 40)}-${Math.max(0, Math.round(Number(stamp) || 0))}-${file}`;
+export type OwnFigureRow = { status: string; spins: ReadonlyArray<{ look: number; state: string; frames: number }> };
+/** Has this avatar a turnaround to build its set from? (The page's own hall figure — web.film.tsx → ownFigure — reads the
+ *  same: a ready avatar, a ready first-outfit turn, OWN_FIGURES not off.) */
+export const ownFigureReady = (c: OwnFigureRow | null | undefined, env: Record<string, string | undefined> = {}): boolean =>
+  String(env.OWN_FIGURES || "").trim().toLowerCase() !== "off" && !!c && c.status === "ready" && c.spins.some((s) => s.look === 0 && s.state === "ready" && s.frames > 0);
+/** The turnaround frame one of its three references is cut from, as /renders names it. */
+export const ownTurnFrame = (rowId: string, n: number, degrees: number): string => `kit${rowId}-${turnFrameName(turnFrameAt(n, degrees))}`;
+
 /** The version on every element address: the site serves /public files under an immutable cache, so a redrawn set is
  *  fetched again only under a new ?v= (the favicon lesson). */
 export const ELEMENTS_V = 1;

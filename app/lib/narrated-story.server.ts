@@ -47,7 +47,7 @@ import { clothedEditOn, keepClothed } from "./clothed.server";
 // EVERY PICTURE FILLS ITS FRAME (2026-11-26 — full-frame.ts: an empty band or a doubled strip, measured; cut off at the end)
 import { bandOf, coverBand } from "./full-frame.server";
 import { bandCuttable, bandFault } from "./full-frame";
-import { DOORS_SHUT, DRESSED, FRAMED_FIX, FRAMED_SIZE, framedIn, INSIDE_STAYS, NO_EXTRAS, NO_LENS, NOTHING_WRITTEN, ONE_PICTURE, SHADOW_SHAPE, shadowNote, STORY_SOUND, TODAY_LOOK, TRUE_SIZE, parseStoryGrime, parseStoryInset, storyGrimePrompt, PLACE_FRAMING, PLACE_SHEET_ASPECT, PORTRAIT_ASPECT, STORY_CAST_MAX, STORY_LADDER, castEntry, characterKind, creatureHidden, creatureNote, keptFaults, castStillIn, castToken, noLettering, oneMoment, parseStoryCast, parseStoryExtras, parseStoryLens, parseStoryOutside, parseStoryPanels, parseStoryTwice, placeKey, placeNote, placeSheetPrompt, placesStillIn, portraitPrompt, readCastToken, recurringPlaces, sameCharacter, insideNote, storyCastPrompt, storyExtrasPrompt, storyPictureInput, storyFaults, storyFix, storyPanelsPrompt, type StoryCastRef, type StoryCheck, type StoryKept, type StoryPlaceRef } from "./story-picture";
+import { farSignatureNote, DOORS_SHUT, DRESSED, FRAMED_FIX, FRAMED_SIZE, framedIn, INSIDE_STAYS, NO_EXTRAS, NO_LENS, NOTHING_WRITTEN, ONE_PICTURE, SHADOW_SHAPE, shadowNote, STORY_SOUND, TODAY_LOOK, TRUE_SIZE, parseStoryGrime, parseStoryInset, storyGrimePrompt, PLACE_FRAMING, PLACE_SHEET_ASPECT, PORTRAIT_ASPECT, STORY_CAST_MAX, STORY_LADDER, castEntry, characterKind, creatureHidden, creatureNote, keptFaults, castStillIn, castToken, noLettering, oneMoment, parseStoryCast, parseStoryExtras, parseStoryLens, parseStoryOutside, parseStoryPanels, parseStoryTwice, placeKey, placeNote, placeSheetPrompt, placesStillIn, portraitPrompt, readCastToken, recurringPlaces, sameCharacter, insideNote, storyCastPrompt, storyExtrasPrompt, storyPictureInput, storyFaults, storyFix, storyPanelsPrompt, type StoryCastRef, type StoryCheck, type StoryKept, type StoryPlaceRef } from "./story-picture";
 import { clampNarrated, filmTemplate, previewFilmTreatment, type FilmTreatment } from "./film-engine.server";
 // (2026-11-26) an anime style's story is DRAWN: its own narrator, and its style said first in every picture
 import { ANIME_STYLES, drawnLead } from "./anime-styles";
@@ -68,6 +68,9 @@ import { castMarks } from "./story-picture";
 // ONE OUTFIT A PERSON, ONE FACE (2026-12-12 — story-wardrobe.ts): what each person wears is decided once for the whole story
 // and said in every picture they are in; their face is the portrait's, said in words; and no torch in a hand nobody wrote
 import { entryWorn, faceHeld, nightHands, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
+import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
+import { castSignature } from "./figure-pose";
+import { stockIdOfFace } from "./take-elements";
 import { streamSeconds } from "./film-join.server";
 import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-series";
 import { episodeOwnName, type ShowMeta } from "./character-series";
@@ -340,6 +343,8 @@ export async function narratedSceneSeeds(o: {
       // A CREATURE STAYS THAT CREATURE (story-picture.ts → creatureNote): a werewolf asked to "crouch" came back
       // an ordinary wolf, and one gripped by the sleeve came back a man with a wolf's head in a clean shirt.
       here.forEach((c) => { const note = creatureNote(c.name, c.kind); if (note) notes.push(note); });
+      // (…and keeps what makes it itself however small: story-picture.ts → farSignatureNote)
+      here.forEach((c) => { if (c.kind !== "monster") return; const st = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === stockIdOfFace(c.faceUrl)); const note = st ? farSignatureNote(c.name, castSignature(st.continuity)) : ""; if (note) notes.push(note); });
       // WHAT THEY ALWAYS HAVE (SPEC-S16, character-mark.ts → markLine): said again in every scene they are in, the same as
       // in their portrait — the owner, 2026-11-26: "specific props … that often show in scenes"
       here.forEach((c, n) => { const m = marks.get(c.name.trim().toLowerCase()); if (m?.has) notes.push(markLine(c.name, m.has, n + 1)); });

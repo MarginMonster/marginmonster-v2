@@ -698,6 +698,14 @@ export function takePlaces(answer: unknown, scenes: number): { places: string[];
  *  person: a werewolf whose scene said "crouches" came back an ordinary black wolf (three goes running), and
  *  one whose sleeve was gripped came back a man with a wolf's head, in a clean shirt and a wristwatch (live,
  *  2026-11-24). "" for a person. */
+/** A CAST CREATURE IS ITSELF EVEN SMALL AND FAR OFF (2026-12-14, the coordinator's second "Bed Fourteen": The Keeper at the end
+ *  of the corridor was a ragged hooded shape — no skull face, no blue flames). Its signature (figure-pose.ts → castSignature),
+ *  said with every picture it is in, however small. "" without one. */
+export function farSignatureNote(name: string, signature: string | null | undefined): string {
+  const n = String(name || "").replace(/\s+/g, " ").trim();
+  const f = String(signature || "").replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never straightened[^]*$/, "").trim();
+  return n && f ? `However small, far off or deep in shadow ${n} is drawn, what makes ${n} ${n} is plainly there: ${f} — never a plain hooded, cloaked or shadowy shape.` : "";
+}
 export function creatureNote(name: string, kind: string | null | undefined): string {
   const n = String(name || "").replace(/\s+/g, " ").trim();
   if (!n || (kind !== "monster" && kind !== "cartoon")) return "";

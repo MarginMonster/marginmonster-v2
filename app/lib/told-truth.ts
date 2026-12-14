@@ -58,6 +58,10 @@ export function takeToldMatch(scenes: ReadonlyArray<{ visual?: string | null; ca
     if (now.length < 40 || now.length > 1200) return was;
     if (names.some((n) => has(was, n) && has(flatTold(s.caption), n) && !has(now, n))) return was;
     if (shotInWords(was) && !shotInWords(now)) return was;
+    // (…and the place it was set at: the places pass wrote "At the closed wing: …" into it, and a design sheet is drawn only
+    //  for a place two scenes are set at — the coordinator's second "Bed Fourteen", 2026-12-14, lost its sheet this way)
+    const at = /^at [^:]{1,60}:\s*/i.exec(flatTold(was))?.[0] || "";
+    if (at && !now.toLowerCase().startsWith(at.trim().toLowerCase())) return `${at.trim()} ${now}`;
     return now;
   });
 }
