@@ -495,12 +495,12 @@ test("THE LOOK judges a clip that was asked to act against its picture AND its a
   assert.ok(!actedDriftNote('He says "go" and turns.').includes('"go"'), "a quote in the line cannot close the sentence it sits in");
   // it is ADDED to the look's own question (its JSON answer is read the same way), and only for a clip asked to act
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ['));
-  assert.ok(srv.includes("const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}${beings ? ` ${beings}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ['));
+  assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
   assert.ok(driftPrompt({ middle: true }).includes('"drifted"'));
   assert.deepEqual(parseDrift('{"different": "only what was asked", "drifted": false}'), { drifted: false, what: "only what was asked" });
   // …and a clip that DID drift is dropped on this path as on every other: its scene keeps its still
-  const kept = srv.slice(srv.indexOf("const look = await (asked ? lookAtClip("), srv.indexOf("      return file;"));
+  const kept = srv.slice(srv.indexOf("const look = await (asked || beings ? lookAtClip("), srv.indexOf("      return file;"));
   assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
   assert.ok(!kept.includes("!o.ref"));
 });
@@ -569,7 +569,7 @@ test("A WIDE SHOT IS GIVEN A BIG MOVE — across, away or past, never at the len
   assert.deepEqual([...FAR_SHOTS], ["wide"]);
   // without a shot the prompt is as it was; the story hands each scene's own shot over
   assert.ok(!sceneActionsPrompt([{ visual: "A room.", seconds: 5 }], []).includes("\nSHOT: WIDE —"));
-  assert.ok(read("app", "lib", "narrated-story.server.ts").includes('caption: s.caption || "", shot: sceneShot(s), seconds:'));
+  assert.ok(read("app", "lib", "narrated-story.server.ts").includes('caption: s.caption || "", shot: sceneShot(s), creatures: creaturesIn(s.visual || ""), seconds:'));
 });
 
 test("A STORY THAT ONLY PARTLY MOVED is charged the engine's rate for the seconds that moved, the still rate for the rest", () => {
@@ -646,7 +646,7 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
   const nar = read("app", "lib", "narrated-story.server.ts");
   assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"), "a story engine (operators only already) always; today's engine by the switch");
   assert.ok(nar.indexOf("sceneActionsPrompt(") < nar.indexOf("      if (storyEngine) {\n        const full = "), "no longer only on a reference engine");
-  assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}),"));
+  assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}), ...(sceneCreatures.size ? { creatures: sceneCreatures } : {}),"));
   // the scene's own words are still never sent to today's engine: the line is all it is told to do
   const submit = srv.slice(a, c);
   assert.ok(!submit.includes("o.visuals[i]"));
@@ -654,8 +654,8 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
 
 test("TODAY'S ENGINE'S CLIP IS JUDGED AGAINST ITS PICTURE AND ITS LINE — and a clip that drifts is still dropped", () => {
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes("const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
-  const kept = srv.slice(srv.indexOf("const look = await (asked ? lookAtClip("), srv.indexOf("      return file;"));
+  assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  const kept = srv.slice(srv.indexOf("const look = await (asked || beings ? lookAtClip("), srv.indexOf("      return file;"));
   assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
   assert.ok(!kept.includes("o.ref") && !kept.includes("o.actions"), "the same on every engine");
 });
@@ -753,4 +753,49 @@ test("A DETAIL MOVES ONLY WHAT IT SHOWS, AND ANYTHING WRITTEN STAYS AS DRAWN —
   assert.ok(srv.includes("${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ["));
   // neither rule is sent to the VIDEO engine: it draws what it is told about (story-motion.ts → motionPrompt's own note)
   for (const sent of [actionMotionPrompt("A hand presses the pillow."), refScenePrompt("seedance25", "A hand presses the pillow.", [])]) assert.ok(!/clock|badge|label|digits/i.test(sent));
+});
+
+/* A CAST CREATURE KEEPS ITS BEHAVIOUR IN MOTION (2026-12-14): a creature written "sits upright on the sagging bed… smiling
+ * at him" stood up in her clip, dropped her smile, looked down and turned away — and the look passed it. */
+import { creatureBehaviourNote } from "../app/lib/ref-engines.ts";
+import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "../app/lib/stock-characters.ts";
+
+test("A CAST CREATURE MOVES ONLY AS ITS OWN BEHAVIOUR LINE ALLOWS — handed to the line's writer and to the look, for every creature", () => {
+  // every stock creature has its line (the other builder's: what it does, what it never does)
+  const creatures = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].filter((c) => c.kind === "monster");
+  assert.ok(creatures.length >= 6);
+  for (const c of creatures) assert.ok(typeof c.behaviour === "string" && c.behaviour.length > 30, `${c.id} says how it behaves`);
+  for (const c of creatures) {
+    const one = { name: c.name, behaviour: c.behaviour as string };
+    // THE WRITER: the scene the creature is in carries its line; a scene it is not in carries none
+    const p = sceneActionsPrompt([{ visual: `Over the shoulder: ${c.name} sits on the bed.`, seconds: 8, shot: "over", creatures: [one] }, { visual: "A corridor.", seconds: 6 }], [c.name]);
+    assert.ok(p.includes(`SCENE 1 (8 seconds)\nCREATURE: ${c.name} — how it behaves: ${(c.behaviour as string).replace(/\s+/g, " ").trim().slice(0, 320)}\nPICTURE: Over the shoulder:`), c.id);
+    assert.ok(p.includes("SCENE 2 (6 seconds)\nPICTURE: A corridor."), c.id);
+    // THE LOOK: its expression and posture are its signature, whatever the shot was asked
+    const n = creatureBehaviourNote([one]);
+    assert.ok(n.startsWith(`THIS PICTURE HAS A CREATURE IN IT, AND THIS IS HOW IT BEHAVES: ${c.name} — `), c.id);
+    assert.ok(n.includes("Its EXPRESSION and its POSTURE in the FIRST image are its signature."), c.id);
+  }
+  const p = sceneActionsPrompt([{ visual: "A room.", seconds: 5 }], []);
+  assert.ok(p.includes("- A CREATURE MOVES ONLY AS ITS OWN LINE ALLOWS:") && p.includes("sitting stays sitting, standing stays standing, a smile stays that smile, stillness stays still"));
+  assert.ok(p.includes("It does not get up, sit down, turn away, look elsewhere or change its expression on its own.") && p.includes("Give the scene's movement to the other people and to the camera."));
+  assert.ok(!p.includes("\nCREATURE: "), "no creature in the scene: no line");
+  const n = creatureBehaviourNote([{ name: "X", behaviour: 'still, "watching"' }]);
+  for (const must of ["a fixed smile dropped, softened or became another expression", "sitting became standing, standing became sitting or crouching", "turned away or looked elsewhere when it was watching someone", "something its line says it never does", "EVEN IF the shot was asked to do so", "is not a change."]) assert.ok(n.includes(must), must);
+  assert.ok(!n.includes('"watching"'), "a quote in a line cannot close the sentence");
+  assert.equal(creatureBehaviourNote([]), "");
+  assert.equal(creatureBehaviourNote(null), "");
+  assert.equal(creatureBehaviourNote([{ name: "X", behaviour: "" }]), "", "a creature with no line is not judged by one");
+  // BY KIND: nothing in the rule or the note names one creature
+  for (const c of creatures) assert.ok(!new RegExp(`\\b${c.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(creatureBehaviourNote([{ name: "X", behaviour: "y" }])), c.id);
+  // the story finds each cast creature's line by its own portrait, per scene, and hands it to both — on every engine
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes('const behaviours: SceneCreature[] = (opts.cast || []).filter((c) => c && c.name && c.kind === "monster").map((c) => ({ name: c.name, behaviour: [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === stockIdOfFace(c.faceUrl))?.behaviour || "" })).filter((c) => !!c.behaviour);'));
+  assert.ok(nar.includes("const creaturesIn = (seen: string): SceneCreature[] => behaviours.filter((c) => presentIn(c.name, seen));"));
+  assert.ok(nar.includes("...(sceneCreatures.size ? { creatures: sceneCreatures } : {}),"));
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes("const beings = creatureBehaviourNote(o.creatures?.get(seed));"));
+  // said AFTER what the shot was asked (which calls the line's asks expected) and BEFORE the rules that stand over everything
+  const line = srv.slice(srv.indexOf("return parseDrift(String(await anthropicVision("));
+  assert.ok(line.indexOf("actedDriftNote(action)") < line.indexOf("${beings ? ` ${beings}` : \"\"}") && line.indexOf("${beings ? ` ${beings}` : \"\"}") < line.indexOf("${CREATURE_DRIFT_NOTE}"));
 });
