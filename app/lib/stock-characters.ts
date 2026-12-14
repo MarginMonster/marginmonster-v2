@@ -128,7 +128,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
     continuity: "She looks like a real human woman, wrong ONLY in the faint waxy sheen of her skin and her fixed, unmoving smile: an ordinary human body, face and hands. Keep the short dark set hair, the grey cardigan, the polka-dot blouse, the long dark skirt and the flat shoes. Nothing more monstrous is added.",
   },
   {
-    id: "crook", name: "Crook", vibe: "The twisted woman", kind: "monster",
+    id: "crook", name: "The Bent Woman", vibe: "The twisted woman", kind: "monster",
     desc: "a gaunt woman whose arms and legs are far too long and whose neck is bent hard to one side, her face hidden behind long tangled dark hair, standing with her thin legs crossed, wearing a torn grey nightdress, barefoot",
     gender: "f", ageBand: "young", energy: "calm",
     voiceId: "char:mary",
