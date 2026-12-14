@@ -184,7 +184,7 @@ import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { footageOpenFrom } from "../lib/footage-mode";
 import { priceWay, filmQuote, filmPricedFrom, NARRATOR_PACE } from "../lib/film-length";
-import { engineOfferedTo, engineRate, priceEngineOfJob } from "../lib/film-engine-costs";
+import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGINES, storyEngineFor, storyEngineRate } from "../lib/film-engine-costs";
 import { sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
@@ -405,7 +405,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // THE ENGINE, A REAL CHOICE (film-engine-choice.ts — FILM_ENGINE_CHOICE: an operator's unless "on"; "off": nobody)
     engineChoice: engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)),
     // AN ENGINE WHOSE COST IS NOT VERIFIED (film-engine-costs.ts → engineOfferedTo: Veo today) is an operator's only
-    unverifiedEngines: isAdminEmail(account.email),
+    unverifiedEngines: engineOfferedTo("veo", isAdminEmail(account.email)),
+    // A TOLD STORY MOVED ON A REFERENCE ENGINE (film-engine-costs.ts → storyEngineFor): an operator's switch, film by film —
+    // empty for every other account, whose stories move as they do today
+    storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map((e) => ({ id: e.id, name: `${REF_ENGINES[e.key].name} ${e.resolution}`, rate: storyEngineRate(e) })) : [],
+    storyEngineDefault: storyEngineFor({ admin: isAdminEmail(account.email), env: process.env })?.id || "",
     // THE WAY A LINK OPENS ON (?way=still|told|acted|anime|kids|sung|cam — film-heroes.ts → wayParamOf): read here so the
     // first paint is already right; a way this account is not offered falls back to the Story on the page
     openWay: wayParamOf(new URL(request.url).searchParams.get("way")),
@@ -1380,7 +1384,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       ? engineJobFields(filmEngineOf(form.get("filmEngine")) as FilmEngineKey) : null;
     // THE ENGINE THIS FILM'S JOB CARRIES — built here, from picks checked above, and put on the job as it is: the price below
     // is read from THESE fields (film-engine-costs.ts → priceEngineOfJob), never from a price the page sent.
-    const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}) };
+    // …and A TOLD STORY MOVED ON A REFERENCE ENGINE: an operator's story only (storyEngineFor answers null for anyone else),
+    // the one picked for this film, else the server's own switch
+    const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: NARRATOR_PACE[filmNarrator] }) : null;
+    const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };
     const filmAspectRaw = ((form.get("filmAspect") as string) || "").trim();
     const filmAspect = filmAspectRaw === "16:9" || filmAspectRaw === "1:1" ? filmAspectRaw : "9:16";
     // Music Video genre (rap/pop/rock/rnb/country) — only the lip-sync Music Video reads it.
@@ -2985,6 +2992,8 @@ export default function FilmStudio() {
   const thingPost = treatment && !narrated ? thingCastEntry(thing) : null;
   // THE NARRATOR ("" = the format's own: a hollow voice for horror, a warm one for a moral…)
   const [narrPick, setNarrPick] = useState("");
+  // (an operator's switch: the reference engine this told story is moved on — "today" = as every member's is)
+  const [storyEngine, setStoryEngine] = useState<string>(d.storyEngineDefault || "today");
   const narratorId = narrPick || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";
   const narratorName = CHARACTER_VOICES.find((v) => v.id === narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || d.myVoices.find((v) => v.voiceId === narratorId)?.label || "";
   // CAPTIONS ("" = the usual for the way it is told: big words on a narrated story, none on an acted film)
@@ -3231,8 +3240,10 @@ export default function FilmStudio() {
   const scriptRunNow = !narrated && priceScript?.scenes?.length && Number(priceScript.targetSeconds) > 0 ? leanRunSeconds(priceScript.scenes, Number(priceScript.targetSeconds), tmpl?.key) : 0;
   // (the engine an acted film's job will carry — the action's own fields: film-engine-costs.ts → priceEngineOfJob)
   const actedEngine = priceEngineOfJob({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }) });
+  // (…and a told story's: the reference engine an operator picked for it, when one is — the action's own rule)
+  const toldEngine = d.storyEngines.some((e) => e.id === storyEngine) ? storyEngine : undefined;
   const quoteNow = filmQuote({
-    engine: actedEngine,
+    engine: narrated ? toldEngine : actedEngine,
     way: narrated ? "narrated" : "acted",
     still: narrated && (!d.storyMotion || pictures === "still"),
     scenes: mvSceneCount,
@@ -6911,6 +6922,16 @@ export default function FilmStudio() {
                 {narrated && d.storyMotion && (
                   <PicturesPick value={pictures} onPick={setPictures} media={heroById(heroId)?.media || "shortstory"} tokens={picTokens} t={t} />
                 )}
+                {/* OPERATORS ONLY: the engine this story's pictures are moved on (film-engine-costs.ts → storyEngineFor) */}
+                {narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && (
+                  <label className="mm-camrow" style={{ display: "block" }}>
+                    <div className="mm-pics-h">Admin · motion engine</div>
+                    <select value={storyEngine} onChange={(e) => setStoryEngine(e.target.value)} style={{ width: "100%", minHeight: 44 }}>
+                      <option value="today">As today · Seedance 1 Pro Fast (from the still alone)</option>
+                      {d.storyEngines.map((e) => <option key={e.id} value={e.id}>{e.name} · still + portraits + action · ≈ {e.rate} tokens / second</option>)}
+                    </select>
+                  </label>
+                )}
                 {/* THE CAMERA (a story told over its stills — picked Still, or where pictures cannot move at all): how they
                     move, each tile the format's own picture doing it. Optional: Gentle is picked until another is. */}
                 {lenStill && (
@@ -7219,6 +7240,7 @@ export default function FilmStudio() {
           {anchorOn && seedJob && refusedNow.length > 0 && <input type="hidden" name="seedsSkip" value={JSON.stringify(refusedNow)} />}
           {isStoryboard && narrated && editing && <input type="hidden" name="editFrom" value={editing.from} />}
           {isStoryboard && narrated && pictures === "still" && <input type="hidden" name="filmPictures" value="still" />}
+          {isStoryboard && narrated && d.storyEngines.length > 0 && <input type="hidden" name="filmStoryEngine" value={storyEngine} />}
           {/* (…and how its stills move, when its maker picked other than Gentle — a picture's own rides on its scene) */}
           {isStoryboard && lenStill && stillCamera !== "gentle" && <input type="hidden" name="filmStillCamera" value={stillCamera} />}
           {/* (2026-11-25, review of the scene board: while a director's note is being written, Generate waits — sent

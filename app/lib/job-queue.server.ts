@@ -1696,6 +1696,9 @@ async function runJob(
             pictures: typeof payload.filmPictures === "string" ? payload.filmPictures : undefined,
             // …and, over its stills, how they move (story-motion.ts → StillCamera — checked again there)
             stillCamera: typeof payload.filmStillCamera === "string" ? payload.filmStillCamera : undefined,
+            // MOVED ON A REFERENCE ENGINE (film-engine-costs.ts → storyEngineOf — checked again there): the one word the
+            // action wrote on an operator's story, which it was quoted and charged by
+            storyEngine: typeof payload.filmStoryEngine === "string" ? payload.filmStoryEngine : undefined,
             // A CHARACTER'S SHOW (character-series.ts): the line it ends on, and which episode this is
             signoff: typeof payload.filmSignoff === "string" ? payload.filmSignoff : undefined,
             show: (await import("./character-series")).showMeta(payload.filmShow),

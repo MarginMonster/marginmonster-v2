@@ -37,7 +37,8 @@ import { posterFilters, posterLayout, posterName, posterScene } from "./story-po
 import { trimTitle } from "./text-trim";
 import { readVoiceSound } from "./voice-sound.server";
 import { MOTION_MAX_SCENES, STORY_MOTION_ENGINE, fitMotion, motionChain, seedName, stillCameraOf, storyPicturesOf, type StillCamera } from "./story-motion";
-import { animateScenes, storyMotionOn, type MotionResult } from "./story-motion.server";
+import { animateScenes, storyMotionOn, type MotionResult, type RefMotion, type ScenePeople } from "./story-motion.server";
+import { storyEngineOf } from "./film-engine-costs";
 import { cameraLine, sceneShot } from "./story-shots";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed; story-picture.ts → UNCLOTHED_ASKED)
 import { CLOTHED_FIRST, dressedInWater, parseStoryUnclothed, storyFirst } from "./story-picture";
@@ -958,6 +959,10 @@ export async function generateNarratedStory(opts: {
   /** …and, told over its stills, how they move (story-motion.ts → StillCamera; unset = Gentle). A scene of the
    *  approved story may name its own (`camera` on the scene: the storyboard's chip on its picture). */
   stillCamera?: string | null;
+  /** MOVED ON A REFERENCE ENGINE (film-engine-costs.ts → storyEngineOf: "story:seedance25@720p"): each scene from its
+   *  still, the portraits of who is in it and its own action. Written on the job by the action, for an operator's story
+   *  only; anything that is not a story engine is a story moved as ever. */
+  storyEngine?: string | null;
   resume?: { ckTreatment?: string; ckApproved?: string; ckVoPath?: string; ckVoUrl?: string; ckWords?: string; ckImages?: string; ckMusic?: string; ckMotion?: string; ckCast?: string; ckPictureFaults?: string };
 }): Promise<string> {
   const tmpl = filmTemplate(opts.template, opts.topic);
@@ -1125,10 +1130,28 @@ export async function generateNarratedStory(opts: {
   //     as long as the scene is told. A scene whose clip cannot be made keeps its still; the story is
   //     never held up or failed by it.
   let motion: MotionResult | null = null;
+  const storyEngine = storyEngineOf(opts.storyEngine);
+  const motionEngineName = storyEngine ? storyEngine.id : STORY_MOTION_ENGINE;
   if (storyMotionOn(opts.pictures)) {
     try {
       const seeds: string[] = [];
       for (const s of stills) seeds.push(await withoutBars(s));
+      // ON A REFERENCE ENGINE: who is in each picture, each with the portrait the picture was drawn from — the maker's own
+      // cast first (a stock actor, their own avatar), then the characters the story invented (story-picture.ts)
+      let ref: RefMotion | undefined;
+      if (storyEngine) {
+        const full = (u: string | null | undefined): string => (u ? (u.startsWith("http") ? u : `${base}${u}`) : "");
+        const picked = (opts.cast || []).filter((c) => c && c.name && c.faceUrl);
+        const cards = readCastToken(storyCastRef).refs.filter((c) => !picked.some((p) => namedIn(p.name, c.name) || namedIn(c.name, p.name)));
+        const people = new Map<string, ScenePeople>();
+        treatment.scenes.forEach((s, i) => {
+          const seen = s.visual || "";
+          const here = [...picked.filter((c) => presentIn(c.name, seen)).map((c) => ({ name: c.name, img: full(c.faceUrl) })), ...cards.filter((c) => presentIn(c.name, seen)).map((c) => ({ name: c.name, img: full(c.img) }))];
+          if (seeds[i] && !people.has(seeds[i])) people.set(seeds[i], here);
+        });
+        ref = { engine: storyEngine, aspect, people };
+        console.log(`[narrated] moved on ${storyEngine.id}: ${[...people.values()].filter((p) => p.length).length} of ${seeds.length} scenes with a portrait beside their still`);
+      }
       const end = windows[windows.length - 1].t1 + TAIL_S;
       // (a CREATURE'S face seen close stays still — its picture's slow push-in: the engine softened the lake woman's
       //  too-wide smile into an ordinary face as her close-up moved, 2026-11-25. Only a creature the story invented:
@@ -1139,7 +1162,7 @@ export async function generateNarratedStory(opts: {
       motion = await animateInRuns({
         seeds, visuals: treatment.scenes.map((s) => s.visual || s.caption || ""), cams: treatment.scenes.map((s) => sceneShot(s)),
         told: windows.map((w, i) => (i === windows.length - 1 ? end : w.t1) - w.t0),
-        base, W, H, jobId, ckMotion: resume.ckMotion, still,
+        base, W, H, jobId, ckMotion: resume.ckMotion, still, ...(ref ? { ref } : {}),
       });
     } catch (e) { console.error(`[narrated] the pictures could not be brought to life — told over the still pictures: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
   }
@@ -1232,7 +1255,7 @@ export async function generateNarratedStory(opts: {
         // …and THE CAMERA its stills were told with, when its maker picked one (Edit story, Next episode and Another
         // language tell it again with it — story-motion.ts → storyCameraOf); a scene's own stays on the scene
         ...(cameras && stillCamera !== "gentle" ? { stillCamera } : {}),
-        ...(motion ? { motion: { engine: STORY_MOTION_ENGINE, scenes: motion.clips.filter(Boolean).length, of: stills.length, made: motion.made, reused: motion.reused, seconds: motion.seconds, ...(motion.faults.length ? { faults: motion.faults.slice(0, 8) } : {}), ...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {}) } } : {}),
+        ...(motion ? { motion: { engine: motionEngineName, scenes: motion.clips.filter(Boolean).length, of: stills.length, made: motion.made, reused: motion.reused, seconds: motion.seconds, ...(motion.faults.length ? { faults: motion.faults.slice(0, 8) } : {}), ...(motion.looks.length ? { looks: motion.looks.slice(0, 12) } : {}) } } : {}),
       }),
     },
   });

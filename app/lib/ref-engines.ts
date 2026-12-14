@@ -72,12 +72,13 @@ export function refTake(o: RefTakeIn): { ok: true; take: RefTake } | { ok: false
   } else if (key === "wan30") {
     input = { prompt, reference_image_urls: pictures, resolution, aspect_ratio: o.aspect, duration: seconds, audio };
   } else if (key === "veo31ref") {
-    input = { prompt, image_urls: pictures, duration: `${seconds}s`, aspect_ratio: o.aspect, resolution, generate_audio: audio };
+    // (auto_fix would have the provider REWRITE words it refused: never — a refusal is the answer)
+    input = { prompt, image_urls: pictures, duration: `${seconds}s`, aspect_ratio: o.aspect, resolution, generate_audio: audio, auto_fix: false };
   } else {
     // (the Seedance family: its length is a string, "4" to "30")
     input = { prompt, image_urls: pictures, resolution, duration: String(seconds), aspect_ratio: o.aspect, generate_audio: audio };
   }
-  return { ok: true, take: { engine: key, endpoint: e.endpoint, input, seconds, resolution, pictures: pinned ? [start, ...refs] : pictures, cost: Math.round(refListPrice(key, resolution) * seconds * 100) / 100 } };
+  return { ok: true, take: { engine: key, endpoint: e.endpoint, input, seconds, resolution, pictures: pinned ? [start, ...refs] : pictures, cost: Math.round(refListPrice(key, resolution, audio) * seconds * 100) / 100 } };
 }
 
 /** What the take is sold for, in tokens, as a maker's film second would be (the table's 30%) — for the bench's read-out. */
@@ -104,3 +105,42 @@ export const falQueueUrl = (u: unknown): string => {
   if (typeof u !== "string") return "";
   try { const x = new URL(u); return x.protocol === "https:" && x.host === "queue.fal.run" ? u : ""; } catch { return ""; }
 };
+
+/* ---- A TOLD STORY'S SCENE, MOVED (2026-12-14) ------------------------------------------------------------------------
+ * What failed on the live site with the pictures already holding the cast: MOTION from the still alone — a smile that
+ * drifted as it moved and was dropped for a dead still; a flashlight swung into its holder's own face. So a scene is
+ * asked for as: START = the scene's still, REFERENCES = each cast member's portrait, WORDS = the scene's action only. */
+
+/** The longest a scene's words are sent (a scene is two or three sentences). */
+export const SCENE_ACTION_MAX = 600;
+/** No more portraits than this beside the still (a told scene has two or three people at most). */
+export const SCENE_PORTRAITS_MAX = 3;
+
+/** The length asked for a scene told in `need` seconds: whole seconds, within what the engine makes — never past
+ *  `most` (a told scene's clip is twelve seconds at the longest: story-motion.ts → MOTION_MAX_S). */
+export function refSceneSeconds(key: RefEngineKey, need: number, most = 12): number {
+  const c = REF_ENGINES[key].caps;
+  const n = Math.ceil(Number(need) - 1e-6);
+  return Math.max(c.minSeconds, Math.min(c.maxSeconds, most, Number.isFinite(n) ? n : c.minSeconds));
+}
+
+/** THE WORDS OF A SCENE: which picture it begins on, whose face each portrait is, then the scene's own action and
+ *  nothing else. Nobody speaks — it is a told story. `cast` in the order their portraits are sent. */
+export function refScenePrompt(key: RefEngineKey, action: string, cast: ReadonlyArray<string>): string {
+  const pinned = REF_ENGINES[key].caps.startFrame;
+  const said = String(action || "").replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_MAX);
+  // (an engine that pins its first frame numbers only the portraits; on the others the still is the first picture)
+  const first = pinned ? 1 : 2;
+  const begin = pinned ? "The shot begins on its first frame exactly as it is." : `The shot begins on ${refWord(key, 1)} exactly as it is: the same place, light, clothes and framing.`;
+  const who = cast.slice(0, SCENE_PORTRAITS_MAX).map((n, i) => `${String(n).trim()} is the person in ${refWord(key, first + i)} and keeps that face for the whole shot.`).join(" ");
+  return [begin, who, said, "One continuous shot, no cut. Nobody speaks; no words appear on screen."].filter(Boolean).join(" ");
+}
+
+/** ONE SCENE of a told story as a take: its still to begin on, the portraits of who is in it, its action, its length. */
+export function refSceneTake(o: { engine: RefEngineKey; resolution?: unknown; still: string; cast: ReadonlyArray<{ name: string; img: string }>; action: string; told: number; aspect: string }): ReturnType<typeof refTake> {
+  const cast = o.cast.filter((c) => c && c.name && c.img).slice(0, SCENE_PORTRAITS_MAX);
+  return refTake({
+    engine: o.engine, resolution: o.resolution, start: o.still, refs: cast.map((c) => c.img), aspect: o.aspect, audio: false,
+    seconds: refSceneSeconds(o.engine, o.told), prompt: refScenePrompt(o.engine, o.action, cast.map((c) => c.name)),
+  });
+}
