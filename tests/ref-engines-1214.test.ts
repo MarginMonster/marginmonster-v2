@@ -495,7 +495,7 @@ test("THE LOOK judges a clip that was asked to act against its picture AND its a
   assert.ok(!actedDriftNote('He says "go" and turns.').includes('"go"'), "a quote in the line cannot close the sentence it sits in");
   // it is ADDED to the look's own question (its JSON answer is read the same way), and only for a clip asked to act
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}`, ['));
+  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""} ${CREATURE_DRIFT_NOTE}`, ['));
   assert.ok(srv.includes("const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
   assert.ok(driftPrompt({ middle: true }).includes('"drifted"'));
   assert.deepEqual(parseDrift('{"different": "only what was asked", "drifted": false}'), { drifted: false, what: "only what was asked" });
@@ -540,7 +540,9 @@ test("EVERY SCENE'S OUTCOME IS ON THE RECORD — held by our rule, made, reused,
   assert.ok(held > 0 && held < srv.indexOf("if (o.still?.[i]) { console.log("), "written down before the scene is passed over");
   assert.ok(/kept as its picture by our own rule/.test(HELD_WHY) && /engine was not asked/.test(HELD_WHY));
   // a scene that has no clip says why, in the words that came (600 characters of them on a reference engine — never reworded)
-  assert.ok(srv.includes('out.outcomes.push(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" : "made" } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" : "failed", why: fault?.error || "no reason was given" });'));
+  assert.ok(srv.includes('out.outcomes.push({ ...(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" as const : "made" as const } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" as const : "failed" as const, why: fault?.error || "no reason was given" }), ...(line ? { action: line } : {}) });'));
+  // …with the ACTION LINE it was asked with, word for word, on either engine (a clip is judged against a line that can be read)
+  assert.ok(srv.includes('const line = (o.ref ? o.ref.actions : o.actions)?.get(o.seeds[i]) || "";'));
   assert.ok(srv.includes("slice(0, o.ref ? 600 : 180) }); }"));
   // a refusal is asked ONCE: nothing in the scene loop asks again, and no words are changed to get one through
   const loop = srv.slice(srv.indexOf("const worker = async () => {"), srv.indexOf("await Promise.all(Array.from("));
@@ -672,4 +674,22 @@ test("THE ACTION LINES ARE COUNTED IN A TOLD STORY'S COST — and today's 3.5 to
   assert.equal(refEngineRate("seedance25", "narrated", "720p"), 21);
   assert.equal(refEngineRate("seedance25", "narrated", "1080p"), 50);
   assert.equal(refEngineRate("kling4", "narrated", "1080p"), 11.5);
+});
+
+/* A CAST CREATURE'S CLOSE-UP WAS MOVED (2026-12-14): its skull grew, small flames became a large orange fire, the glow
+ * spread over the floor — and the look answered "only what was asked". */
+import { CREATURE_DRIFT_NOTE } from "../app/lib/ref-engines.ts";
+
+test("A CREATURE KEEPS WHAT MAKES IT THAT CREATURE — the look is told last, over the action line; the line is never written to change it", () => {
+  const n = CREATURE_DRIFT_NOTE;
+  assert.ok(n.startsWith("AND ONE RULE STANDS OVER EVERYTHING ABOVE:"));
+  for (const must of ["the same size beside the people and the room", "the same colour, size and reach of its fire, glow or light", "It may move; it may not change.", 'Answer "drifted": true if it grew or shrank', "changed colour, got larger or smaller, or spread onto the floor", "even when the shot was asked to move"]) assert.ok(n.includes(must), must);
+  // by KIND, never one film's creature or its colours
+  assert.ok(!/keeper|blue|orange|nurse|hospital/i.test(n));
+  // said on every look, AFTER the action note (which calls what the line asks for expected)
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.indexOf("${CREATURE_DRIFT_NOTE}`, [") > srv.indexOf("actedDriftNote(action)"));
+  // …and the writer of the lines is told the same: a creature moves, it does not change
+  const p = sceneActionsPrompt([{ visual: "CLOSE: a figure leans in beside the bed.", seconds: 8 }], []);
+  assert.ok(p.includes("- A CREATURE KEEPS ITS LOOK:") && p.includes("never write it growing, changing shape, or its fire, glow or light flaring, spreading or changing colour"));
 });
