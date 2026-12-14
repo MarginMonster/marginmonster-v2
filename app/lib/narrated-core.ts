@@ -704,7 +704,7 @@ export type TimingRecord = {
   /** where each scene was set, and whether its place had a design sheet — narrated-story.server.ts → placeTrace */
   places?: { listed: string[]; main?: string; scenes: Array<{ place: string; sheeted: boolean; sheet: boolean }>; passed?: Array<boolean | null> };
   /** how many goes each scene's picture took, and why each was drawn again (null: not drawn in the job) */
-  goes?: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string } | null>;
+  goes?: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string; /** what was decided after the last faulted go */ then?: string; /** the last-resort logo edit: kept | still marked | failed | off */ edited?: string } | null>;
   /** how much of the script was heard and sure (0 to 1); what the FIRST listen had heard when a softer
    *  second one was made; and whether the softer one was the one kept */
   share: number;

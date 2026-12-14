@@ -88,7 +88,7 @@ export const storyMarksEdit = "Edit this picture: take every logo, emblem, eagle
 export const NO_REAL_MARKS = "Every uniform, vehicle, sign, bag and thing is GENERIC: no real company's, service's, police force's, airline's, team's, shop's or hospital's logo, emblem, eagle, crest, wordmark, colours or livery anywhere — a uniform is plain, with at most a small blank invented patch.";
 /** …and LOOKED FOR: a recognisable real-world logo, emblem or brand anywhere in the picture. */
 export function storyMarksPrompt(): string {
-  return "The image is a picture from an illustrated story. Look over every uniform, patch, badge, vehicle, sign, bag, box, cup and screen in it. Is there a RECOGNISABLE REAL-WORLD logo, emblem, crest, wordmark or brand livery — a real postal service's eagle, a police force's badge design, an airline's, a courier's, a sports team's, a shop's or a drink's mark? A plain patch, a blank badge, an invented shape no one would recognise is NOT one. Reply with ONLY this JSON: {\"marks\": \"what logos or emblems you see, in a few words, or none\", \"real\": true or false}.";
+  return "The image is a picture from an illustrated story. Look over every uniform, patch, badge, vehicle, sign, bag, box, cup and screen in it. Is there a RECOGNISABLE REAL-WORLD logo, emblem, crest, wordmark or brand livery — a real postal service's eagle, a police force's badge design, an airline's, a courier's, a sports team's, a shop's or a drink's mark? A plain patch, a blank badge, an invented shape no one would recognise is NOT one. Then, separately: is the NEAREST person in it seen from the knees up or closer — their body filling more than half the frame's height (\"near\": true) — or small, full figure with room around them, or far off (false)? Reply with ONLY this JSON: {\"marks\": \"what logos or emblems you see, in a few words, or none\", \"real\": true or false, \"near\": true or false}.";
 }
 /** …and an outfit that keeps getting a real emblem is said PLAIN on the next go (live 2026-12-14, the Mystery: "a navy-blue postal
  *  uniform shirt" drew the real eagle on three goes running): the organisation's KIND goes from next to its garment —
@@ -101,6 +101,11 @@ export function plainWorn(worn: string | null | undefined): string {
     .replace(/\buniform\s+(shirt|polo|tunic|jacket|top|blouse)\b/gi, "plain work $1")
     .replace(/,?\s*\b(?:with|bearing|showing)\s+(?:a\s+|an\s+|the\s+)?(?:[\p{L}-]+\s+){0,2}(?:patch(?:es)?|badges?|logos?|emblems?|insignias?|crests?)\b/giu, "");
   return out + " — the shirt's chest and sleeves completely plain fabric: no patch, badge, emblem, eagle or lettering anywhere";
+}
+/** …whether the nearest person is NEAR (knees up or closer) — a WALKING figure that near who stares counts (live 2026-12-14, run 4). */
+export function parseStoryNear(raw: string): boolean | null {
+  const v = jsonIn(raw)?.near;
+  return typeof v === "boolean" ? v : null;
 }
 export function parseStoryMarks(raw: string): boolean | null {
   const r = jsonIn(raw)?.real;
@@ -1279,6 +1284,15 @@ export const PLACE_FULL_SIZE = "The sheet shows WHAT the place looks like, never
 /** INSIDE A PLACE, ITS OUTSIDE IS NOT DRAWN (2026-11-24): the kids' horror story's house had a sheet of its outside
  *  ("pale painted siding, a plain white front door"), and its hallway scene, drawn with it, came back with siding
  *  on the walls INSIDE — a hallway that read as a porch. */
+/** …AND FROM INSIDE IT, ITS WINDOWS SHOW ITS SURROUNDINGS, NEVER ITSELF (live 2026-12-14, the Mystery run 4: inside the pale green
+ *  house, the window and the door showed the same pale green house outside — the sheet copied into the view). Said when a scene
+ *  with a place sheet is inside it, unless its words put the camera in another building looking at it. */
+const INSIDE_WORDS = /\b(?:inside|indoors|in the (?:front |back )?(?:hall|hallway|kitchen|living room|sitting room|parlou?r|bedroom|room|stairwell|corridor|attic|cellar|basement)|hallway|stairwell|corridor|through the (?:window|door|glass) (?:at|to|onto) the (?:street|yard|garden|lane|road))\b/i;
+const LOOKS_AT_IT = /\b(?:across the (?:street|road|lane)|opposite|from (?:the|a|his|her|their) (?:house|window|car|building|flat|apartment) (?:across|opposite|next door)|neighbou?r['’]?s? (?:window|house))\b/i;
+export function insideView(place: string, words: string | null | undefined): string {
+  const w = String(words || "");
+  return INSIDE_WORDS.test(w) && !LOOKS_AT_IT.test(w) ? "Seen from INSIDE " + place + ": through its windows and doors are its SURROUNDINGS — the street, the yard, the garden, other buildings that look different from it — never " + place + " itself, never its own outside walls or front." : "";
+}
 export const PLACE_INSIDE = "When this moment is INSIDE it, its rooms have ordinary indoor walls, floors and ceilings — its outside walls (siding, brick, stone, planks) are never drawn indoors; from the sheet take what is seen from inside: its doors, its windows, its colours.";
 /** …and, when the scene has people in it, how near the camera is. (Without it a figure comes out small.) */
 export const PLACE_FRAMING = "FRAMING: this is a picture of the CHARACTERS in that place, not a picture of the place. The camera is near them — each one fills at least a third of the picture's height, and their faces are clear — and only the part of the place around them is in view.";
