@@ -851,7 +851,7 @@ test("A ROLL THAT CUTS IS ROLLED AGAIN, the better roll kept — and a cut still
   // THE LEVEL every film plays at: the finished take (never the roll) is levelled before its copy is kept — the
   // hallway take came out at −28 LUFS, its voice at −30, where the catalogue is −16
   assert.ok(srv.includes('import { levelFilm } from "./film-loudness.server";'));
-  const lvl = srv.indexOf("if (outName !== rawName) { try { if (voiced) await levelFilm(outPath, -16, stingAt != null ? { peak: jumpLevel(stingAt).peak, measureTo: jumpLevel(stingAt).measureTo } : {}); else await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); } catch { /* left as it was */ } }");
+  const lvl = srv.indexOf("if (outName !== rawName) { try { if (voiced) await levelFilm(outPath, -16, roomTo != null ? { peak: jumpLevel(roomTo).peak, measureTo: jumpLevel(roomTo).measureTo } : {}); else await levelFilm(outPath, TAKE_ROOM_LUFS, roomTo != null ? jumpLevel(roomTo) : ROOM_LEVEL); } catch { /* left as it was */ } }");
   assert.ok(lvl > 0 && lvl < srv.indexOf("if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); }"), "levelled before it is mirrored");
 });
 

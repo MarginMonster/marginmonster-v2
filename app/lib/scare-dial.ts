@@ -61,9 +61,13 @@ export const FEAR_TAKE: Readonly<Record<FearLevel, string>> = {
  *  (2026-12-13, house "The Back Door (2)": at the table at 18.75 s, a blur at 19.0, a face against a plain wall at 19.25 —
  *  a TELEPORT that read as a cut. The crossing is SEEN now, 0.8 s of it, in the same bolted frame, and the face holds ~1 s.) */
 export const JUMP_RUSH_S = 0.8;
+/** how long before a hand-held take's end its rush starts */
+export const JUMP_HAND_LEAD_S = 2.5;
 export function jumpClock(seconds: number, o: { camera: string; who?: string; kids?: boolean; /** what makes them wrong, held up close (2026-12-13, "The Hallway Light (5)": at 8.5–10 s the face filling the frame had ordinary eyes and no smile) */ look?: string }): { at: number; hit: number; line: string } {
   const secs = Math.max(6, Math.min(60, Math.round(seconds)));
-  const at = Math.max(3, secs - 2), hit = Math.round((at + JUMP_RUSH_S) * 10) / 10;
+  // (a HAND-HELD rush starts half a second earlier — 2026-12-14, phone "End of the Hallway": the rush down the hall took 8.0 →
+  //  9.5 s and the face filled the frame for the last half second only; a fixed camera's crosses a room, 2 s is enough)
+  const at = Math.max(3, secs - (fixedCam(o.camera) ? 2 : JUMP_HAND_LEAD_S)), hit = Math.round((at + JUMP_RUSH_S) * 10) / 10;
   const who = String(o.who || "the figure").trim() || "the figure";
   const cam = fixedCam(o.camera)
     ? "the camera stays bolted, the frame never moves"
@@ -115,6 +119,12 @@ export function sceneScoresOf(text: string, from = 0): Array<[number, number]> {
   }
   return out;
 }
+/** WHERE THE STING GOES, from the clip's first big change and the clock (2026-12-14, phone "End of the Hallway": the change
+ *  read at 9.25 s was the FACE ARRIVING — the run down the hall began at 8.0, where the clock said, and barely changes a frame).
+ *  A change at or before the clock is the rush: there. One after it is its end: the run began about RUSH_RUN_S before it —
+ *  never before the clock. */
+export const RUSH_RUN_S = 1;
+export const stingPlace = (onset: number | null, clockAt: number): number => (onset == null ? clockAt : onset <= clockAt ? onset : Math.round(Math.max(clockAt, onset - RUSH_RUN_S) * 100) / 100);
 /** the sting goes where the clip's own rush starts — within its last four seconds — else where the clock said */
 export const RUSH_LOOK_S = 4;
 

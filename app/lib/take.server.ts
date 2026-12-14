@@ -55,7 +55,7 @@ import { withStopPoint } from "./stop-point";
 import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
 import { castSignature, missingFix, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
-import { castLitQuestion, settleLit, FIGURE_SMALL_H, cropSignedQuestion, figureCrop, readCropSigned, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
+import { castLitQuestion, settleLit, cropSignedQuestion, figureCrop, readCropSigned, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
 import { briefHold, entranceIn, entranceOf } from "./figure-entrance";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
@@ -68,7 +68,7 @@ import { figureClockFor, filmerShown, glimpseShortOn, isGlimpse, peopleHeard, TA
 import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, hasAudioStream, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { HEARD_MIN_SOUND_S, SPEECH_BAND_FILTER, heardPollMs, soundedSeconds } from "./clip-trim";
-import { RUSH_LOOK_S, STING_HEARD_LOW_DB, cutsBeforeRush, STING_LOW_FILTER, astatsOf, rushOnset, sceneScoresOf, stingMix, type Fear } from "./scare-dial";
+import { RUSH_LOOK_S, STING_HEARD_LOW_DB, cutsBeforeRush, stingPlace, STING_LOW_FILTER, astatsOf, rushOnset, sceneScoresOf, stingMix, type Fear } from "./scare-dial";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
 import { CLOTHED_FIRST, dressedInWater } from "./story-picture";
 import { clothedEditOn, keepClothed } from "./clothed.server";
@@ -392,7 +392,8 @@ export async function rushAt(file: string, clockAt: number): Promise<number> {
     try { fs.unlinkSync(out); } catch { /* a scratch file */ }
     const at = rushOnset(sceneScoresOf(text, from));
     if (at == null) return clockAt;
-    const placed = Math.min(Math.max(at, from), Math.max(from, total - 0.3));
+    // (a change after the clock is the face arriving, not the run starting — scare-dial.ts → stingPlace)
+    const placed = Math.min(Math.max(stingPlace(at, clockAt), from), Math.max(from, total - 0.3));
     console.log(`[take] the rush starts at ${placed} s (the clock said ${clockAt} s) — the sting goes there`);
     return placed;
   } catch { return clockAt; }
@@ -442,7 +443,9 @@ export async function castLitLook(url: string, small?: string | null, backView =
     const l = settleLit(readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}), ...(marks ? { marks } : {}), ...(colouring ? { colouring } : {}) }), [url, small || url], { maxTokens: 300, model: "claude-sonnet-4-6" })), { pose, signature });
     // (A SMALL FIGURE'S SIGNATURE, JUDGED AGAIN UP CLOSE — footage-cast.ts → FIGURE_BOX_QUESTION: one more look, never a draw)
     const b = l?.figureBox;
-    if (!l || !signature || l.signed || !b || b[3] - b[1] >= FIGURE_SMALL_H) return l;
+    // (…and ANY figure whose features read as lacking, before a redraw is spent — 2026-12-14, "End of the Hallway": at 45% of
+    //  the height all four were "lacking", her face read as "a white mask", the kept still plainly had them)
+    if (!l || !signature || l.signed || !b) return l;
     const crop = await figureCropOf(url, b);
     if (!crop) return l;
     const again = readCropSigned(await anthropicVision(cropSignedQuestion(signature, backView), [crop], { maxTokens: 120, model: "claude-sonnet-4-6" }));
@@ -1206,7 +1209,11 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   //     (…and a JUMPSCARE's room is measured before its hit, the hit kept loud — take.ts → jumpLevel)
   const stingAt = typeof stung?.sting === "number" ? stung.sting : null;
   //     (…a VOICED jumpscare too: its voice measured before the hit, the hit kept loud — never the whole clip, sting and all)
-  if (outName !== rawName) { try { if (voiced) await levelFilm(outPath, -16, stingAt != null ? { peak: jumpLevel(stingAt).peak, measureTo: jumpLevel(stingAt).measureTo } : {}); else await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); } catch { /* left as it was */ } }
+  //     (…the room measured only before the RUN starts — the clock's second or the sting's, whichever is first: 2026-12-14,
+  //      "End of the Hallway" was measured to 9.05 s, its own loud run down the hall in it — -30 LUFS with the room at -48 —
+  //      and the whole take, sting and all, went down 10 dB: the hit finished at -11.4)
+  const roomTo = stingAt != null ? Math.min(stingAt, typeof opts.look?.sting === "number" ? opts.look.sting : stingAt) : null;
+  if (outName !== rawName) { try { if (voiced) await levelFilm(outPath, -16, roomTo != null ? { peak: jumpLevel(roomTo).peak, measureTo: jumpLevel(roomTo).measureTo } : {}); else await levelFilm(outPath, TAKE_ROOM_LUFS, roomTo != null ? jumpLevel(roomTo) : ROOM_LEVEL); } catch { /* left as it was */ } }
   // (…and the sting MEASURED in the finished file, mixed in again when it is not there — on the record: rollLog.sting)
   if (stingAt != null && outName !== rawName) { const s = await stingHeard(outPath, stingAt); const l = rollLog[rollLog.length - 1]; if (s && l) l.sting = s; }
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }

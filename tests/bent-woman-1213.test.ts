@@ -38,12 +38,12 @@ test("a small figure's signature is judged again on an enlarged crop of its box 
   assert.deepEqual(figureCrop([0, 0.9, 0.2, 1]), { x: 0, y: 0.875, w: 0.25, h: 0.125 });
   assert.ok(FIGURE_SMALL_H > 0.2 && FIGURE_SMALL_H <= 0.5);
   const c = cropSignedQuestion("ALWAYS, EVERY FRAME, whatever they do: her neck bent hard; her hair over her face — never straightened.", true);
-  assert.ok(c.startsWith("This is an ENLARGED CROP of one figure from a picture: judge only what is in it. judge EACH of these features") && c.endsWith("Answer with JSON only: {\"signed\": true or false, \"missing\": [numbers]}"));
+  assert.ok(c.startsWith("This is an ENLARGED CROP of one figure from a picture: judge only what is in it. A face that looks unreal") && c.includes("judge EACH of these features") && c.endsWith("Answer with JSON only: {\"signed\": true or false, \"missing\": [numbers]}"));
   assert.deepEqual(readCropSigned("{\"signed\": true, \"missing\": []}"), { signed: true, missing: [] });
   assert.deepEqual(readCropSigned("{\"signed\": true, \"missing\": [2]}"), { signed: false, missing: [2] });
   assert.equal(readCropSigned("no"), null);
   const t = src("../app/lib/take.server.ts");
-  assert.ok(t.includes("if (!l || !signature || l.signed || !b || b[3] - b[1] >= FIGURE_SMALL_H) return l;"));
+  assert.ok(t.includes("if (!l || !signature || l.signed || !b) return l;"));
   assert.ok(t.includes("return { ...l, signed: again.signed, missing: again.missing, cropJudged: true };"));
 });
 
