@@ -501,7 +501,25 @@ export const secondRef = (ref: string): string => ref.replace("1", "2");
  *  its first beat's words: the thing named there, doing something where it is (standing at the end of the corridor,
  *  facing the wall, back turned) — and not arriving (comes in, appears, leans out, steps out, from behind…). */
 const ARRIVING = /\b(?:comes?|walks?|steps?|creeps?|crawls?|runs?|slips?|wanders?|shuffles?) (?:in|into|out|through|up|down|round|around|from|toward|towards)\b|\bappears?\b|\benters?\b|\bemerges?\b|\bleans? (?:out|in|round|around|past)\b|\bpeeks?\b|\binto (?:view|the (?:frame|picture|doorway|light))\b|\bfrom behind\b|\bslides? out\b|\bpops? (?:up|out)\b/i;
-export function thereFromStart(t: Pick<Take, "who" | "beats"> & { there?: boolean }): boolean {
+/** A FIGURE THAT COMES AND GOES, read off the line's own VERBS AND CLOCK (2026-12-13, "Behind the Hallway Door (2)": "at about
+ *  4 seconds … a woman leans her head out past the frame … by about 5.5 seconds pulls back out of sight" was recorded
+ *  figure:"there" — the writer said there:true, the still drew her standing whole in the doorway, and she stood there all
+ *  ten seconds). Any of these for the figure is a glimpse — it arrives AND leaves — whatever else says "there". */
+export const GLIMPSE_LINE = new RegExp([
+  String.raw`\blean(?:s|ing)? (?:(?:her|his|its|their) (?:head|face) )?(?:out|round|around|past)\b`,
+  String.raw`\b(?:peer|peek)(?:s|ing)? (?:out|round|around|past|from)\b`,
+  String.raw`\bpull(?:s|ing)? (?:(?:her|his|its|their|it) (?:head )?)?back\b`,
+  String.raw`\bout of sight\b`,
+  String.raw`\bsteps? back (?:behind|into|out of)\b`,
+  String.raw`\b(?:is|are) gone\b`,
+  String.raw`\bstays? empty\b`,
+  String.raw`\bfor (?:a|one) (?:second|moment|split second|heartbeat)\b|\bbriefly\b`,
+  String.raw`\bat about \d+(?:\.\d+)? seconds?\b[^.]*?\bby about \d+(?:\.\d+)? seconds?\b`,
+].join("|"), "i");
+export const glimpseLine = (...texts: ReadonlyArray<unknown>): boolean => GLIMPSE_LINE.test(texts.map((x) => String(x ?? "")).join(" "));
+export function thereFromStart(t: Pick<Take, "who" | "beats"> & { there?: boolean }, line?: string): boolean {
+  // (the line's own verbs and clock outrank the writer's "there" and where the figure is named)
+  if (glimpseLine(line, ...(t.beats || []))) return false;
   if (typeof t.there === "boolean") return t.there;
   const b1 = String(t.beats?.[0] ?? "");
   const who = String(t.who ?? "").toLowerCase().replace(/^(?:the|a|an)\s+/, "").split(/\s+/).filter((w) => w.length > 2);
@@ -532,7 +550,7 @@ const BRIEF = /\b(?:lean(?:s|ing)? (?:out|round|around|past)|peer(?:s|ing)?|peek
  *  and spawned out"): from somewhere the frame gives it, back the same way, never faded in or out in place. */
 export const ARRIVES_MOVING = "never fades or materialises in or out in place";
 /** A GLIMPSE, in any words — its beats give way to the glimpse, the whole of its take (carriedPrompt). */
-export const isGlimpse = (t: Pick<Take, "beats">): boolean => GLIMPSE.test(t.beats.join(" ")) || BRIEF.test(t.beats.join(" "));
+export const isGlimpse = (t: Pick<Take, "beats">, line?: string): boolean => GLIMPSE.test(t.beats.join(" ")) || BRIEF.test(t.beats.join(" ")) || glimpseLine(line, ...t.beats);
 /** …and only a head comes past the edge, its face as the idea has it — closed and still, unless the words say a mouth */
 const SAYS_MOUTH = /\b(?:snarl\w*|grin\w*|bared?|bares|baring|teeth|fangs?|open mouth|mouth (?:open|wide|hangs)|smil\w*|grimac\w*|scream\w*)\b/i;
 export const NOBODY_THERE = "Nothing and nobody else is in it: every doorway, window and dark place stays EMPTY and dark — no person, no figure, no face, no shape, nobody standing anywhere.";

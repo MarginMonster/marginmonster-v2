@@ -40,7 +40,7 @@ test("THERE: she is in the first frame and never comes in; her portrait is the S
 
 test("the opening: a thing there from the start is drawn IN, not parted out — and the portrait rides as the second reference, never with an end frame", () => {
   const srv = src("../app/lib/footage-film.server.ts");
-  assert.ok(srv.includes("return !!d && d.cam === \"hand\" && !!d.seen && !!film.thing && thereFromStart(d.take);"));
+  assert.ok(srv.includes("return !!d && d.cam === \"hand\" && !!d.seen && !!film.thing && thereFromStart(d.take, film.moments[i]?.line);"));
   assert.ok(srv.includes("&& !!givenThing && !present(i);"), "parted only when it arrives");
   assert.ok(srv.includes("...(present(i) ? { there: true, ...(givenThing && !hasLast(i) ? { two: true } : {}) } : {}),"));
   assert.ok(srv.includes("...(givenThing ? { who: givenThing } : {}),"));

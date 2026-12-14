@@ -33,6 +33,12 @@ export function entranceOf(...texts: ReadonlyArray<unknown>): string | null {
     }
   }
   found.sort((a, b) => b.score - a.score || a.k - b.k);
+  // (none said with a preposition — "the dark hallway doorway open behind them … she leans her head out past the frame":
+  //  a doorway the words name anywhere is where she comes from)
+  if (!found.length) for (const t of texts) {
+    const d = new RegExp(`(?<![\\p{L}])(?:the|a|an) (?:(?:${NOT_A_WORD}[\\p{L}'’-]+) ){0,2}(?:doorways?|door ?frames?|archways?|hallways?)(?![\\p{L}])`, "iu").exec(String(t ?? "").replace(/\s+/g, " "));
+    if (d) return d[0].replace(/^(?:a|an)\s+/i, "the ").replace(/^the (?:dark|open|black|lit|empty|half-open|unlit) /i, "the ").toLowerCase();
+  }
   const won = found[0]?.e ?? null;
   // (a bare "the door frame" takes the room the words gave its door elsewhere — "the dark hallway doorway open behind them")
   const bare = won && /^the (door ?frames?|doorways?|doors?)$/.exec(won);

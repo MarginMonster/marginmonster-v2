@@ -808,7 +808,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       //  NOT there; the take's reference is the thing's own portrait, and it comes in by moving — never drawn in place)
       // (THERE FROM THE START, 2026-12-13: a thing its take puts in the first frame is drawn IN it, its portrait the take's
       //  second reference — only a thing that ARRIVES is drawn out of the first frame and comes in)
-      const present = (i: number): boolean => { const d = direction[i] as DirectedMoment | null; return !!d && d.cam === "hand" && !!d.seen && !!film.thing && thereFromStart(d.take); };
+      const present = (i: number): boolean => { const d = direction[i] as DirectedMoment | null; return !!d && d.cam === "hand" && !!d.seen && !!film.thing && thereFromStart(d.take, film.moments[i]?.line); };
       const parted = (i: number): boolean => carriedOn.get(i) === "open" && !!(direction[i] as DirectedMoment | null)?.seen && !!film.thing && !!givenThing && !present(i);
       // ONE RECORDING (FOOTAGE_CARRY — 2026-12-13, the owner: "These are all intended to be singular short videos … that
       // reads as several videos jumbled together"): the first moment is drawn as it always was; every later one is drawn

@@ -159,6 +159,8 @@ export async function fillStill(rel: string, aspect: unknown): Promise<string> {
  *  made keeps the picture. The caller dresses the words (story-picture.ts → dressedInWater) and checkpoints what comes
  *  back — the picture that is used. For a take's scene and a film's moments (footage-film.server.ts), and a house
  *  camera's room as the take finds it and its scene (house-take.server.ts); never for a picture with nobody in it. */
+/** how much further a redraw's face may be (Facenet distance) and still replace a first drawn pasted-in or lost */
+export const LIGHT_OVER_LIKENESS = 0.1;
 export async function drawClothed(input: Record<string, unknown> & { prompt: string; aspect_ratio: string }, best = false, label = "[take]", look: { castIn?: boolean; /** who is cast in it: the guard (footage-cast.ts → castCarried) and, for a stock actor, the likeness look */ cast?: FootageCast | null; record?: (c: CastCheck) => void; /** the camera it will be seen through (the small copy the look asks of: footage-cast.ts → seenSmallFilter) */ seen?: { look?: string; ir?: boolean }; /** the words show them from behind on purpose (figure-pose.ts): the outline is looked for, never a face */ backView?: boolean; /** the pose the words give: asked of the look, and a wrong one is the redraw */ pose?: FigurePose | null; /** the camera's own light, said again right after the pose in any redraw (2026-12-13, POV "The Corridor": the kept redraw's beam shrank to a small oval) */ light?: string; /** a stock figure's signature (figure-pose.ts → castSignature): asked of the look, a missing one is the redraw, said after the pose */ signature?: string; /** ask whether a camera's display (date, time, REC…) is drawn into it — one is the redraw (2026-12-13, "Behind the Cake") */ marks?: boolean; /** (nobody cast in it) where a figure will come from: asked to be there, visible and empty — missing is the redraw */ entrance?: string | null } = {}): Promise<string> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   // (THE CAST MUST CARRY: their portrait among the references, or their own words in the prompt — else no picture at all)
@@ -212,7 +214,11 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         const d2 = unlike && stock ? await stockLikeness(imageRef(base, again), stock) : null;
         if (unlike) check.again = d2;
         // (the first picture is named in the record when the redraw is kept — so it can be looked at after: 2026-12-13)
-        if (!unlike || (d2 !== null && d2 <= (dist as number))) { check.first = drawn; drawn = again; check.kept = "again"; }
+        // (THE LIGHT OUTRANKS A SMALL LIKENESS DIFFERENCE — 2026-12-13, "Behind the Hallway Door (2)" kept a PASTED first
+        //  because the redraw's face was a hair further: a first redrawn for its light or for being lost is replaced unless
+        //  the redraw's face is more than LIGHT_OVER_LIKENESS further off)
+        const forLight = !!(lit?.pasted || lost);
+        if (!unlike || (d2 !== null && (d2 <= (dist as number) || (forLight && d2 - (dist as number) <= LIGHT_OVER_LIKENESS)))) { check.first = drawn; drawn = again; check.kept = "again"; }
         // (THE KEPT REDRAW'S POSE IS LOOKED AT TOO — 2026-12-13, "Hallway Light": both draws sat where the words said she
         //  stands, and the second shipped unremarked. Its pose is recorded on the kept picture; a POSE still wrong — the
         //  member's own words — is drawn ONE more time (pasted/lost/likeness stay at one): three stills a take at most)
@@ -1072,7 +1078,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   if (dressed && voiced) fs.rmSync(path.join(dir, voiced.name), { force: true });
   clock("level");
 
-  const figure: MadeTake["figure"] = opts.carried && opts.carried.seen === false ? "none" : opts.carried?.there ? "there" : isGlimpse(take) ? "leaves" : "arrives";
+  const figure: MadeTake["figure"] = opts.carried && opts.carried.seen === false ? "none" : opts.carried?.there ? "there" : isGlimpse(take, opts.carried?.line) ? "leaves" : "arrives";
   return { take, from, camera, aspect, seconds, still, opens, firstFrame, rawName, outName, dressed, dressTries, host, rolls, cuts, trimmed, voiced, spoke, direction, said: voiceRec, figure, castCheck, steps, ...(rollLog.length ? { rollLog } : {}), ...(widened > 1 ? { widened } : {}) };
 }
 
