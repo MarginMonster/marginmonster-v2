@@ -29,3 +29,15 @@ test("the one creature a scene calls 'a hooded shape' is in it", () => {
   assert.ok(n.includes("standIns.forEach((w, k) => { if (w) who[k].picked.push(picked.findIndex((c) => c.name === creatures[0])); });"));
   assert.ok(n.includes("if (standIns[k]) notes.push(`In these words, \"${standIns[k]}\" is ${creatures[0]}.`);"));
 });
+
+test("where each scene was set is on the record: its place, whether that place has a sheet, whether its picture had it", async () => {
+  const { placeTrace } = await import("../app/lib/story-picture.ts");
+  const one = placeTrace({ treatment: { title: "TEST", cast: [], places: ["the closed ward: a long dark ward"], scenes: [{ visual: "At the closed ward: a pillow" }, { visual: "At the closed ward: WIDE: Daniel" }] } as never });
+  assert.deepEqual(one.scenes.map((s) => [s.place, s.sheeted]), [["the closed ward", true], ["the closed ward", true]]);
+  const split = placeTrace({ treatment: { title: "TEST", cast: [], places: ["the open ward: a long ward", "the corridor: a dark corridor"], scenes: [{ visual: "At the open ward: Daniel" }, { visual: "At the corridor: Daniel" }] } as never });
+  assert.deepEqual(split.scenes.map((s) => [s.place, s.sheeted]), [["the open ward", false], ["the corridor", false]], "a place seen once has no sheet");
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("try { timing.places = { ...placeTrace({ treatment, castRef: storyCastRef || null }), ...(placePassed ? { passed: placePassed } : {}) }; }"));
+  assert.ok(n.includes("        placePassed[i] = withPlace;\n") || n.includes("        placePassed[i] = withPlace;\r\n"));
+  assert.ok(src("../app/routes/web.film.tsx").includes("const places = isAdminEmail(account.email) ? { ...(await import(\"../lib/narrated-story.server\")).placeTrace({ treatment: tr0, castRef: r.castRef }), passed: r.placePassed || [] } : undefined;"));
+});

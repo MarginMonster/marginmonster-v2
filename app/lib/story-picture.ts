@@ -1267,3 +1267,24 @@ export function castStillIn(refs: ReadonlyArray<StoryCastRef>, castList: Readonl
   const names = castList.map((e) => castEntry(e).name).filter(Boolean);
   return refs.filter((r) => names.some((n) => sameCharacter(n, r.name)));
 }
+
+/** THE PLACE ON THE PIECE'S OWN RECORD (2026-12-14 — the coordinator: three different-looking rooms on 22d3a5c8, one held
+ *  corridor on 784e8199, same idea): per scene, the place it is set at (the writer's listed place its words name — "" for
+ *  none), whether that place is one with a design sheet (seen in two scenes or more, or carried in with one — recurringPlaces)
+ *  and whether a sheet was already drawn for it in the story's token. The places the writer listed come first. Read at ?timing=<id>. */
+export type PlaceTrace = { listed: string[]; scenes: Array<{ place: string; sheeted: boolean; sheet: boolean }> };
+export function placeTrace(o: { treatment: { places?: ReadonlyArray<string | null | undefined> | null; scenes?: ReadonlyArray<{ visual?: string | null } | null> | null }; castRef?: string | null }): PlaceTrace {
+  const listed = (o.treatment.places || []).filter((e): e is string => typeof e === "string" && !!e.trim());
+  const cards = placesStillIn(readCastToken(o.castRef || null).places, listed);
+  const visuals = (o.treatment.scenes || []).map((s) => s?.visual || "");
+  const wanted = recurringPlaces(visuals, listed, cards.map((c) => c.name));
+  const named = listed.map((e) => placeEntry(e)).filter((p) => p.name);
+  return {
+    listed: named.map((p) => p.name.slice(0, 80)),
+    scenes: visuals.map((v, i) => {
+      const at = named[scenePlace(v, named)]?.name || "";
+      const w = wanted.find((p) => p.scenes.includes(i));
+      return { place: at.slice(0, 80), sheeted: !!w, sheet: !!w && cards.some((c) => placeKey(c.name) === placeKey(w.name)) };
+    }),
+  };
+}

@@ -289,6 +289,6 @@ test("wired: the loop listens to the story, spends from the story's purse, cover
   // what it spent: in the log, in what it hands back, and on the piece
   assert.ok(fn.includes("if (got) drawnPictures++;"));
   assert.ok(fn.includes("console.log(`[narrated] the pictures: ${todo.length} scene${todo.length === 1 ? \"\" : \"s\"}, ${drawnPictures} drawn (${(drawnPictures / todo.length).toFixed(2)} a scene), ${purse.spent} of ${purse.cap} redraws spent"));
-  assert.ok(fn.includes("draws: { scenes: todo.length, pictures: drawnPictures, cap: purse.cap, spent: purse.spent } };"));
+  assert.ok(fn.includes("draws: { scenes: todo.length, pictures: drawnPictures, cap: purse.cap, spent: purse.spent }, placePassed };"));
   assert.ok(nar.includes("pictureDraws = drawn.draws;") && nar.includes("...(pictureDraws ? { pictureDraws } : {}),"));
 });

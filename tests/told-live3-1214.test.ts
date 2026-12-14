@@ -44,5 +44,5 @@ test("a hood with glowing eyes and a black face is not The Keeper — said to th
 test("the wardrobe is readable right after 'Write it and draw it' — the operator only", () => {
   const page = src("../app/routes/web.film.tsx");
   assert.ok(page.includes("const wardrobe = isAdminEmail(account.email) ? (await import(\"../lib/narrated-story.server\")).wardrobeTrace({ treatment: tr0, cast: storyCast, template: tmpl.key, idea: topic }) : undefined;"));
-  assert.ok(page.includes("castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}) });"));
+  assert.ok(page.includes("castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}), ...(places ? { places } : {}) });"));
 });
