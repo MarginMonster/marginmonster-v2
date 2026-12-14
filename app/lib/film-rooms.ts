@@ -337,6 +337,18 @@ export function roomSurprise(
   const from = fresh.length ? fresh : all;
   return { idea: from.length ? from[throwOf(rand, from.length)] : null, cast: dealCast(o.roster, o.places, rand) };
 }
+/** WHOSE CAST "Surprise me" MAY DEAL OVER (2026-12-14 — the genre audit; the owner, 2026-12-12, of Horror's hub: "clicking
+ *  Suggest a plot changing the cast is bad"). Only a cast nobody CHOSE: no picks at all, or the very cast its own last
+ *  deal put there (or what is left of it — another telling holds fewer places). Anybody the member picked — or a cast
+ *  remembered from their last visit — stays; the idea still changes. */
+export const surpriseDeals = (picks: ReadonlyArray<string>, lastDealt: ReadonlyArray<string>): boolean =>
+  picks.length === 0 || picks.every((id) => lastDealt.includes(id));
+
+/** DOES A ROOM'S START ASK FOR THE SCRIPT as the builder opens (web.film.tsx → startRoom, roomWrites)? Only an ACTED
+ *  telling's, and only with an idea in the box (2026-12-14 — the genre audit): the page's mark waits for an idea, so set
+ *  with an empty box it called the writer at the first letter typed; set for a narrated telling — which never writes
+ *  there — it was never taken down. `told` is the hero's own (film-heroes.ts: "acted" | "narrated" | null). */
+export const startWrites = (idea: unknown, told: string | null | undefined): boolean => told === "acted" && String(idea ?? "").trim().length > 0;
 
 /** 5 · THE LAST CAST, REMEMBERED PER ROOM — a convenience of this browser, nothing more (the page reads it in an effect
  *  and writes it when Start is pressed; both in try/catch). One key: { horror: { cast: [roster ids], monster: id | null } }. */

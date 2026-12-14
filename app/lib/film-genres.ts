@@ -723,3 +723,14 @@ export function placedIdea(idea: string, where: string): string {
   if (!i) return `It all happens in one place: ${w}.`;
   return `${i}${/[.!?…]$/.test(i) ? "" : "."} It all happens here: ${w}.`;
 }
+
+/** A PICKED PLACE IS ITS GENRE'S ONLY (2026-12-14 — the genre audit). The page kept the picked backdrop's key alone, and
+ *  only Horror's hub has the Where row: "Motel" picked there was still held in the Thriller house (which has a motel of
+ *  its own, and no row to show or clear it), "Attic" in Mystery's — and every story request from that house was told
+ *  "It all happens here: …" by a place nobody there had picked. So a pick remembers the template it was made for, and is
+ *  a place only while the page is still on that template and the key is still one of its backdrops; else "". */
+export type PlacePick = { tmpl: string; key: string };
+export function placeFor(pick: PlacePick | null | undefined, tmplKey: string | null | undefined): string {
+  if (!pick || !pick.key || !tmplKey || pick.tmpl !== tmplKey) return "";
+  return backdropsOf(tmplKey).some((b) => b.key === pick.key) ? pick.key : "";
+}
