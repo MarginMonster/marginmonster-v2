@@ -46,7 +46,47 @@ const ROLE_OUTFITS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bteachers?\b/i, "a pale blue long-sleeved button-down shirt, grey trousers and brown leather shoes"],
   [/\bpilots?\b/i, "a white short-sleeved pilot's shirt with black-and-gold epaulettes, black trousers and black shoes"],
   [/\b(?:waiters?|waitress(?:es)?|bartenders?)\b/i, "a white long-sleeved shirt, a black waistcoat, black trousers and a black apron"],
+  // (…and the jobs a story gives most often — live 2026-12-14, the Mystery's village postman drawn in his portrait's plaid)
+  [/\b(?:postm[ae]n|postwom[ae]n|mail ?carriers?|mailm[ae]n|letter carriers?|post(?:al)? workers?)\b/i, "a light blue short-sleeved postal uniform shirt with a small patch on the sleeve, navy trousers, black shoes and a brown leather mail satchel over one shoulder"],
+  [/\b(?:couriers?|delivery (?:drivers?|m[ae]n|riders?|guys?)|parcel drivers?)\b/i, "a dark grey short-sleeved courier polo shirt, dark grey work trousers, black trainers and a black shoulder bag"],
+  [/\blibrarians?\b/i, "a beige cardigan over a white collared shirt, brown corduroy trousers and brown leather shoes"],
+  [/\b(?:shopkeepers?|shop ?assistants?|store clerks?|clerks?|cashiers?|grocers?)\b/i, "a dark green long-sleeved shirt under a plain tan shop apron, dark trousers and black shoes"],
+  [/\b(?:detectives?|inspectors?)\b/i, "a grey wool overcoat over a white shirt and dark tie, charcoal trousers and black leather shoes"],
+  [/\b(?:fisherm[ae]n|fishers?|trawlerm[ae]n)\b/i, "a yellow waterproof fishing jacket over a navy knit jumper, dark waterproof trousers and black rubber boots"],
+  [/\bminers?\b/i, "dark blue long-sleeved work coveralls with reflective stripes, a hard hat with a headlamp and black steel-toe boots"],
+  [/\blifeguards?\b/i, "a red short-sleeved lifeguard shirt with white lettering-free stripes, red shorts and a whistle on a cord"],
+  [/\bbakers?\b/i, "a white short-sleeved baker's shirt, a white apron dusted with flour and checked trousers"],
+  [/\bbutchers?\b/i, "a white long-sleeved butcher's coat under a navy-and-white striped apron, dark trousers and black boots"],
+  [/\bbarbers?\b/i, "a black short-sleeved barber's tunic, dark jeans and black shoes"],
+  [/\b(?:taxi ?drivers?|cab ?drivers?|cabbies|cabby|bus ?drivers?|chauffeurs?)\b/i, "a light blue long-sleeved driver's shirt, a navy tie, navy trousers and black shoes"],
+  [/\b(?:flight attendants?|stewards?|stewardess(?:es)?|cabin crew)\b/i, "a navy fitted flight attendant's uniform jacket with a silk scarf at the neck, matching navy skirt or trousers and black shoes"],
+  [/\b(?:scientists?|researchers?|lab technicians?|chemists?)\b/i, "a white long-sleeved lab coat over a grey shirt, dark trousers and safety glasses"],
+  [/\bjudges?\b/i, "a black judge's robe over a white shirt, dark trousers and black shoes"],
+  [/\b(?:lawyers?|attorneys?|solicitors?|barristers?)\b/i, "a charcoal two-piece suit, a white shirt, a dark tie and black leather shoes"],
+  [/\b(?:reporters?|journalists?)\b/i, "a navy blazer over a light blue open-collared shirt, grey trousers and brown shoes"],
+  [/\bphotographers?\b/i, "a dark olive field jacket over a black tee, dark jeans and boots, a camera on a strap"],
+  [/\b(?:coach(?:es)?|referees?|umpires?)\b/i, "a black-and-white striped short-sleeved referee shirt, black trousers and black trainers"],
+  [/\bmonks?\b/i, "a plain brown hooded monk's habit tied with a rope belt and sandals"],
+  [/\bnuns?\b/i, "a black nun's habit with a white-edged veil and black shoes"],
 ];
+/** THE JOB OF ONE PERSON, as the story's own words give it (live 2026-12-14, the Mystery: Daniel was the village postman,
+ *  MEI was not — and with two people picked the idea's lead role could not be given to either): "Daniel, the village
+ *  postman", "the postman Daniel", "Daniel works as a postman". The working clothes of that job from the table, or null. */
+export function roleFor(name: string | null | undefined, texts: ReadonlyArray<string | null | undefined>): { role: string; worn: string } | null {
+  const n = String(name || "").trim();
+  if (!n) return null;
+  const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const s = texts.map((t) => String(t || "")).join(" \n ").replace(/[ \t]+/g, " ");
+  const windows: string[] = [];
+  for (const m of s.matchAll(new RegExp("\\b" + esc + "\\b\\s*(?:,|—|–|\\(|-)\\s*(?:the|a|an|our|their|this)\\s+([^,.;:)\\n]{0,48})", "gi"))) windows.push(m[1]);
+  for (const m of s.matchAll(new RegExp("\\b" + esc + "\\b\\s+(?:is|was|works as|worked as|has been)\\s+(?:a|an|the)\\s+([^,.;:\\n]{0,48})", "gi"))) windows.push(m[1]);
+  for (const m of s.matchAll(new RegExp("\\b(?:the|a|an)\\s+((?:[\\p{L}-]+\\s+){0,2}[\\p{L}-]+)\\s*,?\\s+" + esc + "\\b", "giu"))) windows.push(m[1]);
+  for (const w of windows) {
+    const head = w.split(/\s+/).slice(0, 5).join(" ");
+    for (const [re, worn] of ROLE_OUTFITS) { const m = re.exec(head); if (m) return { role: m[0].toLowerCase(), worn }; }
+  }
+  return null;
+}
 export function roleOutfit(idea: string | null | undefined): { role: string; worn: string } | null {
   const s = String(idea || "").replace(/\s+/g, " ").trim();
   const lead = s.split(" ").slice(0, 5).join(" ");
@@ -59,6 +99,15 @@ export function roleOutfit(idea: string | null | undefined): { role: string; wor
   return job ? { role: job.toLowerCase(), worn: `the plain everyday work uniform of a ${job.toLowerCase()}` } : null;
 }
 
+/** …and the IDEA's lead role ("A village postman notices…") when the story's words tie no job to anybody: it is the lead's —
+ *  the picked person named first in the scenes' VISUALs. null when the idea leads with no job, or nobody is named. */
+export function leadRole(idea: string | null | undefined, names: ReadonlyArray<string>, visuals: ReadonlyArray<string | null | undefined>): { name: string; role: string; worn: string } | null {
+  const r = roleOutfit(idea);
+  if (!r) return null;
+  const all = visuals.map((v) => String(v || "")).join(" \n ");
+  const at = names.map((n) => ({ n, k: all.search(new RegExp("\\b" + String(n || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i")) })).filter((x) => x.n && x.k >= 0).sort((a, b) => a.k - b.k);
+  return at.length ? { name: at[0].n, ...r } : null;
+}
 /** The nightclothes of a story set today, and of one whose world is its own (film-genres.ts → ownWorld). One fixed
  *  description each: the same words in every scene are what keep the same garment. */
 export const NIGHTCLOTHES = "plain pyjamas — a grey long-sleeved cotton top and dark blue cotton trousers";
@@ -275,6 +324,19 @@ export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: 
 }
 
 /** THE WARDROBE SENTENCE of one person in one scene's picture. `ref`: which reference image is their portrait (1-based). */
+/** A BADGE CARRIES NO NAME (live 2026-12-14, the motel: Daniel's badge was printed "Daniel"). Said in a picture where anybody's
+ *  outfit has a badge, a name tag, a lanyard or an ID: blank, or a small plain logo — never a name, never a cast member's. */
+const BADGE_WORN = /\b(?:badges?|name ?tags?|lanyards?|ID cards?|IDs?|name plates?)\b/i;
+export function badgeNote(worn: ReadonlyArray<string | null | undefined>, names: ReadonlyArray<string>): string {
+  if (!worn.some((w) => BADGE_WORN.test(String(w || "")))) return "";
+  const who = names.map((n) => String(n || "").trim()).filter(Boolean);
+  return "Every badge, name tag or ID card is drawn BLANK or with a small plain logo — no name and no words on it" + (who.length ? ", never \"" + who.join("\" or \"") + "\"" : "") + ".";
+}
+/** THE LEGS ARE SAID (live 2026-12-14, the motel: khaki trousers in one scene, dark in the others — the outfit named only a
+ *  shirt). An outfit from the story or the table that names a top and nothing for the legs gets plain dark trousers, the
+ *  same in every scene; a whole garment (a dress, a uniform, coveralls, a robe, a habit) and the night's clothes are left. */
+const LEGS = /\b(?:trousers|pants|jeans|slacks|shorts|skirts?|leggings|chinos|joggers|sweatpants|overalls|coveralls|dungarees|jumpsuits?|dress(?:es)?|gowns?|robes?|habits?|scrubs|uniforms?(?!\s+(?:shirt|tunic|top|polo|jacket|blouse|sweater|jumper|vest))|suits?|kilts?|saris?|kimonos?|cassocks?|onesies?|pyjamas|pajamas|nightgowns?|nightshirts?|wetsuits?|habit|tracksuits?)\b/i;
+export const withLegs = (worn: string): string => (!tidy(worn) || LEGS.test(worn) ? worn : tidy(worn) + ", with plain dark trousers");
 export function wornLine(name: string, w: Worn | null | undefined, ref: number): string {
   const n = tidy(name);
   if (!n || !w || !(ref >= 1)) return "";
@@ -283,7 +345,8 @@ export function wornLine(name: string, w: Worn | null | undefined, ref: number):
   if (w.over) return `${n} wears ${tidy(w.worn).slice(0, 140)} over exactly the clothes of reference image ${ref} — ${same}.`;
   // (in bed: the face, hair and beard only — never a cap in bed; dressed by the story: the head stays theirs, cap and all)
   const head = w.from === "night" ? "face, hair and beard only" : "face, hair, beard and cap or hat (or none)";
-  return `${n} wears exactly this: ${tidy(w.worn).slice(0, 140)} — ${same}. Reference image ${ref} gives ${n}'s ${head}: its ${w.from === "night" ? "" : "other "}clothes are replaced by these, whatever is said below about clothing.`;
+  const outfit = withLegs(tidy(w.worn)).length <= 140 ? withLegs(tidy(w.worn)) : tidy(w.worn).slice(0, 140);
+  return `${n} wears exactly this: ${outfit} — ${same}. Reference image ${ref} gives ${n}'s ${head}: its ${w.from === "night" ? "" : "other "}clothes are replaced by these, whatever is said below about clothing.`;
 }
 
 /** What a picture model must keep about the characters it is shown (moved here from narrated-story.server.ts, to be read

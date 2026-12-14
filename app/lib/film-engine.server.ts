@@ -32,6 +32,7 @@ import { castUnnamed, personCalled, threatCalled, threatsToUnname, threatUnnamed
 // (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
 import { TOLD_CAPTION_WORDS, takeToldFit, toldFitAsk, toldOff } from "./told-length";
 import { trimToldLong } from "./told-length";
+import { entryWorn, leadRole, roleFor, roleOutfit } from "./story-wardrobe";
 import { namesSaid, takeToldCaptions, takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
 import { lookWithoutWear, PORTRAIT_LOOK_ASK, realLook, takePortraitLook, toldCastEntry } from "./story-wardrobe";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
@@ -52,7 +53,8 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { TOLD_NO_READOUT } from "./natural-lines";
+import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
+import { noInset } from "./story-picture";
 import { noReadout } from "./story-picture";
 import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_NO_CAMERA, TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
@@ -503,6 +505,8 @@ export interface FilmTreatment {
   /** An ACTED film's lines by somebody who is not on screen (dialogue-cast.ts): how many there were, how
    *  many were rewritten for one of the two who are, and what went wrong if anything did. */
   castFit?: { unseen: number; fixed: number; note?: string };
+  /** A TOLD story: the picked people whose outfit came from asking the writer once more (they had a job and none) — the wardrobe trace's "asked" */
+  outfitAsked?: string[];
   /** A cast of two whose stated ages broke what they are to each other (acted-staging.ts → castAgeProblem):
    *  the relation, the ages as written, as they are now, and whether the writer rewrote them or they were put
    *  right here. */
@@ -1129,6 +1133,7 @@ export async function previewFilmTreatment(opts: {
       (scenes <= 4 && !one ? `${toldOnePlace(scenes)}\n` : "") +
       `${TOLD_NO_CAMERA}\n` +
       `${TOLD_NO_READOUT}\n` +
+      `${TOLD_ONE_VIEW}\n` +
       `${TOLD_WARDROBE}\n` +
       `${CLOCKS_DIGITAL}\n` + `${WARDROBE_FIXED}\n` + `${IDEA_PARTS}\n` + `${PREMISE_HOLDS}\n` +
       (one ? `Read in order, the captions carry this part of the story on, in the one voice that tells all of it.\n` : `Read in order, the captions are the whole story, start to finish, in one voice.\n`) +
@@ -2229,6 +2234,37 @@ export async function previewFilmTreatment(opts: {
       parsed.cast = [...have, ...missing.map((c) => got.find((e) => sameCharacter(entryName(e), c.name)) || `${c.name}, ${lookOf(c)}`)];
     }
   }
+  // A PICKED PERSON WITH A JOB AND NO OUTFIT IS ASKED ONCE MORE (live 2026-12-14, the Mystery: the village postman's entry came
+  // back with no "wearing", and he was drawn in his portrait's plaid). Their job from the story's own words (story-wardrobe.ts →
+  // roleFor; the idea's lead role when only one person is picked); those entries only, asked once (natural-lines.ts →
+  // castLinesAsk with jobs). An answer with no outfit leaves them to the job table, then the portrait. On the treatment:
+  // "outfitAsked" — whose outfit came from this ask — so the wardrobe trace can say so.
+  const outfitAsked: string[] = [];
+  if (narrated && castChosen.length && Array.isArray(parsed.cast)) {
+    const entries = (parsed.cast as unknown[]).filter((e): e is string => typeof e === "string");
+    const texts = [topic, ...entries, ...list.map((s) => s.visual), ...list.map((s) => s.caption || "")];
+    const persons = castChosen.filter((c) => (c.kind || "person") === "person");
+    // (the idea's lead role goes to the lead when the words tie no job to anybody — story-wardrobe.ts → leadRole)
+    const lead = persons.some((c) => roleFor(c.name, texts)) ? null : leadRole(topic, persons.map((c) => c.name), list.map((s) => s.visual));
+    const bare = persons
+      .map((c) => ({ c, entry: entries.find((e) => sameCharacter(entryName(e), c.name)) || "" }))
+      .filter(({ entry }) => !!entry && !entryWorn(castEntry(entry).look))
+      .map(({ c, entry }) => ({ c, entry, job: roleFor(c.name, texts)?.role || (lead && sameCharacter(lead.name, c.name) ? lead.role : "") || (persons.length === 1 ? roleOutfit(topic)?.role || "" : "") }))
+      .filter(({ job }) => !!job);
+    if (bare.length) {
+      try {
+        const raw = await anthropicText(castLinesAsk({ people: bare.map(({ c, entry }) => ({ name: c.name, look: castEntry(entry).look || c.name })), idea: topic, visuals: list.map((s) => s.visual), jobs: bare.map((b) => b.job) }), {
+          model: "claude-sonnet-5", maxTokens: 600,
+          jsonSchema: { name: "story_cast", schema: { type: "object", properties: { cast: { type: "array", items: { type: "string" } } }, required: ["cast"], additionalProperties: false } },
+        });
+        const got = takeCastLines(JSON.parse(raw), bare.map((b) => b.c.name)).filter((e) => !!entryWorn(castEntry(e).look));
+        parsed.cast = (parsed.cast as unknown[]).filter((e): e is string => typeof e === "string").map((e) => { const now = got.find((g) => sameCharacter(entryName(g), entryName(e))); if (now) outfitAsked.push(entryName(e)); return now || e; });
+        console.log(`[film] no outfit for ${bare.map((b) => `${b.c.name} (${b.job})`).join(", ")} — asked again: ${outfitAsked.length} of ${bare.length} came back dressed`);
+      } catch (e) {
+        console.error(`[film] the outfits could not be asked for again — the job table dresses them: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+      }
+    }
+  }
   const castIp = narrated && Array.isArray(parsed.cast) ? parsed.cast.map((e) => (typeof e === "string" ? franchiseIn(e, keepNames) : null)).find(Boolean) || null : null;
   // (…and outside a drawn story nobody leaves the writer with a thing or a move it invented — whatever it wrote: the chosen
   //  characters' own are set back below, from their cards — `inventMarks`, above)
@@ -2389,6 +2425,9 @@ export async function previewFilmTreatment(opts: {
   // (…and a scene given no place is where the scenes beside it are — story-picture.ts → fillPlaceMarks)
   // (…and nobody in a told VISUAL looks at the camera — story-picture.ts → noCameraLook, 2026-12-14)
   if (narrated) list = list.map((s) => ({ ...s, visual: noCameraLook(s.visual) }));
+  // (…and no second view inside one picture — "CLOSE ON INSET:", "INSERT:", "CUT TO" — its words kept as part of the one picture:
+  //  story-picture.ts → noInset, live 2026-12-14)
+  if (narrated) list = list.map((s) => ({ ...s, visual: noInset(s.visual) }));
   // (…and no exact time or number for a picture to draw: story-picture.ts → noReadout — unless the idea itself says it)
   if (narrated) list = list.map((s) => ({ ...s, visual: noReadout(s.visual) === s.visual || [...(s.visual || "").matchAll(/\d{1,2}[:.]\d{2}|\d{2,}/g)].some((m) => typedIdea.includes(m[0])) ? s.visual : noReadout(s.visual) }));
   //  (…and when the maker PICKED the place, a scene still without one is at the story's main place — story-picture.ts → mainMarkOf)
@@ -2582,7 +2621,7 @@ export async function previewFilmTreatment(opts: {
     }
   }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
-  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------

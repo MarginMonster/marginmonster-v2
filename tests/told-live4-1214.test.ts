@@ -189,3 +189,50 @@ test("a told VISUAL asks for no readout: the clock stays, its digits go (live 12
   assert.ok(srv.includes("      `${TOLD_NO_CAMERA}\\n` +\n      `${TOLD_NO_READOUT}\\n` +\n") || srv.includes("      `${TOLD_NO_CAMERA}\\n` +\r\n      `${TOLD_NO_READOUT}\\n` +\r\n"));
   assert.ok(srv.includes("some((m) => typedIdea.includes(m[0])) ? s.visual : noReadout(s.visual)"));
 });
+
+test("A: a job the story gives a picked person dresses them — from the words, the idea's lead, or one more ask (live 12-14: the village postman in his plaid)", async () => {
+  const { roleFor, leadRole, roleOutfit } = await import("../app/lib/story-wardrobe.ts");
+  for (const job of ["postman", "mail carrier", "courier", "librarian", "shopkeeper", "bartender", "janitor", "detective", "fisherman", "miner", "lifeguard", "baker", "butcher", "barber", "taxi driver", "bus driver", "flight attendant", "scientist", "judge", "lawyer", "reporter", "photographer", "referee", "monk", "nun"])
+    assert.ok(roleOutfit(`A ${job} finds a door`), job);
+  assert.equal(roleFor("Omar", ["Omar, the village postman, stops at the gate."])?.role, "postman");
+  assert.equal(roleFor("Omar", ["The postman Omar walks up the lane."])?.role, "postman");
+  assert.equal(roleFor("Mei", ["The postman Omar walks up the lane past Mei."]), null);
+  assert.equal(roleFor("Omar", ["Omar, a heavyset man"]), null);
+  assert.equal(leadRole("A village postman notices one house gets a letter every day", ["Mei", "Omar"], ["WIDE: Omar at the cottage gate", "Mei at the window"])?.name, "Omar");
+  const { castLinesAsk } = await import("../app/lib/natural-lines.ts");
+  assert.ok(castLinesAsk({ people: [{ name: "Omar", look: "a heavyset man" }], idea: "x", visuals: ["v"], jobs: ["postman"] }).startsWith("A told story was written for these characters, but their cast entries came back with NO OUTFIT, though the story gives each a job (Omar: postman)"));
+  assert.ok(castLinesAsk({ people: [{ name: "Omar", look: "a heavyset man" }], idea: "x", visuals: ["v"] }).startsWith("A told story was written for these characters, but its cast list came back without them:"));
+  const f = src("../app/lib/film-engine.server.ts");
+  assert.ok(f.includes("jobs: bare.map((b) => b.job)") && f.includes("...(outfitAsked.length ? { outfitAsked } : {}),"));
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("table: tableFor(name),") && n.includes("path: (o.treatment.outfitAsked || []).some((n) => sameCharacter(n, c.name)) ? \"asked\""));
+});
+
+test("B/C/D/E: a back view keeps build, cap and clothes; the place is checked against its sheet; one view a picture; no name on a badge; the legs said", async () => {
+  const sp = await import("../app/lib/story-picture.ts");
+  const sw = await import("../app/lib/story-wardrobe.ts");
+  assert.ok(sp.backSeen("Omar", "OVER THE SHOULDER: over Omar's shoulder, Mei opens the door.") && !sp.backSeen("Mei", "OVER THE SHOULDER: over Omar's shoulder, Mei opens the door."));
+  assert.equal(sp.buildOf("a man in his thirties, heavyset, full beard"), "heavyset");
+  assert.ok(sp.backNote("Omar", { build: "heavyset", hat: "a trucker cap with a dark mesh back", worn: "a blue shirt" }).includes("the same heavyset build; the back of the same trucker cap with a dark mesh back; exactly the same clothes — a blue shirt"));
+  assert.ok(sp.storyCastPrompt(1, [], [{ hat: "a trucker cap", build: "heavyset", worn: "a blue shirt" }]).includes("WHEN A FACE IS HIDDEN (seen from behind, turned away, in shadow) — character 1 is heavyset in build, wearing a trucker cap, dressed in a blue shirt."));
+  assert.ok(sp.storyCastPrompt(1, [], ["a trucker cap"]).includes("character 1's OWN image shows them wearing a trucker cap") && !sp.storyCastPrompt(1, [], ["a trucker cap"]).includes("WHEN A FACE IS HIDDEN"));
+  assert.ok(sp.storyPlacePrompt("the cottage: a small mint gabled cottage").includes("its roofline (gabled, flat, hipped), the colour of its walls, its shutters and its door"));
+  assert.deepEqual(sp.parseStoryPlace('{"sheet":"small mint cottage","here":"long low ranch house","same":false}'), { same: false, sheet: "small mint cottage", here: "long low ranch house" });
+  assert.equal(sp.parseStoryPlace("{}"), null);
+  assert.equal(sp.storyFaults({ seen: [true], panels: false, placeOff: true }), 3);
+  assert.equal(sp.faultTier({ seen: [true], panels: false, placeOff: true }), "hard");
+  assert.ok(sp.storyFix({ seen: [true], panels: false, placeOff: true }, ["Omar"]).includes("drew ANOTHER place"));
+  assert.equal(sp.noInset("WIDE: the lane at dawn; CLOSE ON INSET: Omar slides an envelope through the slot."), "WIDE: the lane at dawn; Omar slides an envelope through the slot.");
+  assert.equal(sp.noInset("Omar reads the letter."), "Omar reads the letter.");
+  assert.ok(sw.badgeNote(["a navy shirt with a name badge"], ["Omar"]).endsWith("never \"Omar\"."));
+  assert.equal(sw.badgeNote(["a navy shirt"], ["Omar"]), "");
+  assert.equal(sw.withLegs("a navy short-sleeved clerk shirt"), "a navy short-sleeved clerk shirt, with plain dark trousers");
+  assert.equal(sw.withLegs("navy scrubs"), "navy scrubs");
+  assert.equal(sw.withLegs("a light blue postal uniform shirt"), "a light blue postal uniform shirt, with plain dark trousers");
+  const { TOLD_ONE_VIEW } = await import("../app/lib/natural-lines.ts");
+  assert.ok(TOLD_ONE_VIEW.startsWith("ONE VIEW A PICTURE"));
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); return c && placeMiss ? { ...c, placeOff: true } : c; };"));
+  assert.ok(n.includes("anthropicVision(storyPlacePrompt(`${place.name}: ${place.look}`), [pic, placeUrl]"));
+  assert.ok(n.includes("notes.push(backNote(c.name,") && n.includes("const badge = badgeNote("));
+});
