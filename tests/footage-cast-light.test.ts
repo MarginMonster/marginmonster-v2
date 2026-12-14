@@ -56,7 +56,7 @@ test("THE LOOK: one question, read; pasted → one redraw with the reason, never
   assert.equal(fn.split("castLitLook(").length - 1, 3, "the first, the kept redraw (for its pose), the third");
   assert.equal(fn.slice(0, fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 3, "three stills at most");
   assert.ok(fn.includes("const fixed = lit && (lit.pasted || lost) ? `${input.prompt} ${castLitFix(lit.why, lost, lit.pasted, back)}` : input.prompt;"), "the redraw is told why");
-  assert.ok(fn.includes("castLitLook(url, await seenSmall(drawn, look.seen), back, look.pose, look.signature, !!look.marks, colouring)") && fn.includes("if (lit?.pasted || lost || misposed || unsigned || unlike || stamped) {"), "a lost figure is redrawn too — the same one redraw");
+  assert.ok(fn.includes("castLitLook(url, await seenSmall(drawn, look.seen), back, look.pose, look.signature, !!look.marks, colouring)") && fn.includes("if (lit?.pasted || lost || misposed || unsigned || unlike || stamped || doubled) {"), "a lost figure is redrawn too — the same one redraw");
   assert.ok(fn.includes("if (look.castIn) {"), "only when somebody cast is in it");
 });
 

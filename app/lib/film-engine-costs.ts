@@ -213,6 +213,8 @@ export type RefEngine = {
     aspects: readonly string[];
     realFace: "unknown" | "yes" | "no";
   };
+  /** where its realFace answer came from, when it is not "unknown" */
+  realFaceSource?: string;
   /** the price line of the table this engine already has (an acted film's), when it has one */
   priceKey?: PriceEngineKey;
   note?: string;
@@ -227,7 +229,8 @@ export const REF_ENGINES: Readonly<Record<RefEngineKey, RefEngine>> = {
     key: "kling4", name: "Kling 4", endpoint: "kling/v4/reference-to-video", offered: true, priceKey: "kling4",
     prices: { "720p": 0.157, "1080p": 0.235, "4k": 0.549 }, resolution: "1080p", verified: true,
     source: "fal.ai/models/kling/v4/reference-to-video",
-    caps: { refImages: 10, startFrame: true, boundVoices: 3, audio: true, minSeconds: 3, maxSeconds: 30, multiShot: true, aspects: ASPECTS_6, realFace: "unknown" },
+    caps: { refImages: 10, startFrame: true, boundVoices: 3, audio: true, minSeconds: 3, maxSeconds: 30, multiShot: true, aspects: ASPECTS_6, realFace: "yes" },
+    realFaceSource: "bench take 2026-12-14, one take",
     note: "7 elements (3 with a voice) beside the 10 pictures; the only one with bound voices and per-shot prompts",
   },
   kling4flash: {
@@ -268,8 +271,9 @@ export const REF_ENGINES: Readonly<Record<RefEngineKey, RefEngine>> = {
     key: "seedance25", name: "Seedance 2.5", endpoint: "bytedance/seedance-2.5/reference-to-video", offered: true,
     prices: { "480p": 0.2205, "720p": 0.473, "1080p": 1.164, "4k": 1.84 }, resolution: "720p", sold: ["720p", "1080p"], verified: true,
     source: "fal.ai/models/bytedance/seedance-2.5/reference-to-video",
-    caps: { refImages: 30, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 30, multiShot: false, aspects: ASPECTS_6, realFace: "unknown" },
-    note: "the owner's pick with Veo (2026-12-14); five times Kling 4 at 1080p. Third-party guides: the Seedance 2.x series refuses reference pictures with a real human face — not on fal's page",
+    caps: { refImages: 30, startFrame: false, boundVoices: 0, audio: true, minSeconds: 4, maxSeconds: 30, multiShot: false, aspects: ASPECTS_6, realFace: "yes" },
+    realFaceSource: "bench take 2026-12-14, one take (720p)",
+    note: "the owner's pick with Veo (2026-12-14); five times Kling 4 at 1080p. Third-party guides: the Seedance 2.x series refuses reference pictures with a real human face — the bench's one take of the owner's own avatar was made",
   },
   seedance20fast: {
     key: "seedance20fast", name: "Seedance 2.0 Fast", endpoint: "bytedance/seedance-2.0/fast/reference-to-video", offered: false,

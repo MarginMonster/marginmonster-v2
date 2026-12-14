@@ -52,6 +52,38 @@ export const ELEMENT_CAST_IDS: readonly string[] = [
 export const ELEMENT_PICTURES = { front: "front.jpg", refs: ["q-left.jpg", "q-right.jpg", "profile.jpg"] } as const;
 export const ELEMENT_VOICE_FILE = "voice.mp3";
 export const ELEMENT_FILES: readonly string[] = [ELEMENT_PICTURES.front, ...ELEMENT_PICTURES.refs, ELEMENT_VOICE_FILE];
+/* CREATURES, LEGENDS AND A SHOP'S OWN AVATARS AS ELEMENTS (2026-12-14 — the owner: "get custom creatures and avatars on
+ * there. all systems available"). Their four pictures are not drawn: the FRONT is the portrait they were cast with (face and
+ * costume), the three angles are frames of their measured 3D turnaround (presenter-kits — whole body, cut out), laid on the
+ * actors' grey backdrop at the actors' size. For a creature the whole body and costume is what holds it (The Keeper is a
+ * robe, a hood and two bony hands, not a face), and the turnaround is exactly that. No voice: one that speaks in a voice the
+ * maker chose (a creature's character voice, a shop's clone) stays on today's path (lean-scenes.ts → leanCastOf). Built by
+ * scripts/build-figure-elements.ts for the stock ones (committed assets), at first use for a shop's own (element-sets.server.ts). */
+/** The stock creatures and legends whose four pictures are on disk (tests/figure-elements-1214.test.ts). */
+export const ELEMENT_FIGURE_IDS: readonly string[] = [
+  "howl", "mary", "keeper", "lullaby", "neighbour", "crook", "grey", "ash", "santa", "bunny", "bigfoot", "mothman", "krampus", "count",
+];
+/** …their four pictures: an actor's element files without the voice. */
+export const FIGURE_ELEMENT_FILES: readonly string[] = [ELEMENT_PICTURES.front, ...ELEMENT_PICTURES.refs];
+/** Which turnaround frame each angle is — the three-quarter view each side and the profile. */
+export const TURN_ANGLES: ReadonlyArray<readonly [string, number]> = [["q-left.jpg", 45], ["q-right.jpg", 315], ["profile.jpg", 90]];
+/** Of n frames to a full turn, the frame at this many degrees from the front. */
+export const turnFrameAt = (n: number, degrees: number): number => {
+  const total = Math.max(0, Math.floor(Number(n) || 0));
+  if (!total) return 0;
+  return Math.round((total * ((((degrees % 360) + 360) % 360))) / 360) % total;
+};
+/** Turnaround frame k's file name ("s08.webp"), as presenter-kit-core.ts writes them. */
+export const turnFrameName = (k: number): string => `s${String(k).padStart(2, "0")}.webp`;
+/** The element pictures' size: the actors' (front.jpg is 1024 × 1272). */
+export const ELEMENT_W = 1024;
+export const ELEMENT_H = 1272;
+/** ffmpeg's arguments for one element picture: the portrait, filled to the size; a cut-out turnaround frame, on the grey. */
+export function elementPictureArgs(src: string, out: string, kind: "portrait" | "turn"): string[] {
+  if (kind === "portrait") return ["-y", "-v", "error", "-i", src, "-vf", `scale=${ELEMENT_W}:${ELEMENT_H}:force_original_aspect_ratio=increase,crop=${ELEMENT_W}:${ELEMENT_H},format=yuvj420p`, "-frames:v", "1", "-q:v", "2", out];
+  return ["-y", "-v", "error", "-i", src, "-filter_complex", `color=c=0x7f7f7f:s=${ELEMENT_W}x${ELEMENT_H}[bg];[0]scale=-2:${ELEMENT_H - 72}[f];[bg][f]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuvj420p`, "-frames:v", "1", "-q:v", "2", out];
+}
+
 /** The version on every element address: the site serves /public files under an immutable cache, so a redrawn set is
  *  fetched again only under a new ?v= (the favicon lesson). */
 export const ELEMENTS_V = 1;

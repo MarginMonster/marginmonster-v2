@@ -55,16 +55,21 @@ export type MotionResult = {
 };
 
 /** THE CLIP IS LOOKED AT: its last frame beside the picture it was made from. Null when it cannot be looked at. */
-async function lookAtClip(base: string, seed: string, clip: string): Promise<{ drifted: boolean; what: string } | null> {
+async function lookAtClip(base: string, seed: string, clip: string, words?: string | null): Promise<{ drifted: boolean; what: string } | null> {
   const seedName = path.basename(seed);
   const endName = `${seedName.replace(/\.(?:jpe?g|png|webp)$/i, "")}-end.jpg`;
   if (!servable(seedName) || !servable(endName)) return null;
   const end = path.join(RENDERS(), endName);
   const r = await runFfmpeg(["-y", "-sseof", "-0.25", "-i", clip, "-frames:v", "1", "-q:v", "3", end]);
   if (r.status !== 0 || !fs.existsSync(end)) return null;
+  // (…and a frame from its MIDDLE: "Bed Fourteen" turned its flashlight onto his own face at 14–16 s and was back by the end)
+  const midName = `${seedName.replace(/\.(?:jpe?g|png|webp)$/i, "")}-mid.jpg`;
+  const mid = path.join(RENDERS(), midName);
+  const half = seconds(clip) / 2;
+  const middle = half > 0.5 && servable(midName) && (await runFfmpeg(["-y", "-ss", half.toFixed(2), "-i", clip, "-frames:v", "1", "-q:v", "3", mid])).status === 0 && fs.existsSync(mid);
   try {
     const { anthropicVision } = await import("./anthropic.server");
-    return parseDrift(String(await anthropicVision(driftPrompt(), [`${base}/renders/${seedName}`, `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
+    return parseDrift(String(await anthropicVision(driftPrompt({ middle, words }), [`${base}/renders/${seedName}`, ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
   } catch { return null; }
 }
 
@@ -160,7 +165,7 @@ export async function animateScenes(o: {
       out.made++;
       out.seconds += ask; // counted when the clip is MADE: a request the provider refuses is not paid for
       // THE CLIP IS LOOKED AT (story-motion.ts → driftPrompt): written down on the piece; dropped only when enforced
-      const look = await lookAtClip(o.base, seed, file).catch(() => null);
+      const look = await lookAtClip(o.base, seed, file, o.visuals[i]).catch(() => null);
       if (look) {
         out.looks.push({ scene: i + 1, ...look });
         // (a reference engine is ASKED to act the scene: its last frame is meant to differ from its first — written down, never dropped for it)

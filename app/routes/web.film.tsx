@@ -185,6 +185,9 @@ import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 import { footageOpenFrom } from "../lib/footage-mode";
 import { priceWay, filmQuote, filmPricedFrom, NARRATOR_PACE } from "../lib/film-length";
 import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGINES, storyEngineFor, storyEngineRate } from "../lib/film-engine-costs";
+// (2026-12-14 — lean-fallback.ts: a film the lean path will not make is priced at Kling 3, on the page and in the action alike)
+import { priceEngineOfFilm } from "../lib/lean-fallback";
+import { leanMode } from "../lib/lean-scenes";
 import { sungFilmMinutes } from "../lib/film-length";
 // (2026-11-26) …and how its still pictures move — CameraPick, under Still, and on each picture of the storyboard
 import { STILL_CAMERAS, STILL_CAMERA_NAMES, stillCameraOf, type StillCamera } from "../lib/story-motion";
@@ -221,7 +224,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // no Anime shelf, no anime Next episode and no anime story to edit; the action refuses one besides.
   const offered = (t: { drawn?: boolean } | undefined) => !t?.drawn || isAdminEmail(account.email);
   const templates = LIVE_FILM_TEMPLATES.filter(offered).map((t) => ({
-    key: t.key, name: t.name, brief: t.brief, defaultScenes: t.defaultScenes, minScenes: t.minScenes, maxScenes: t.maxScenes, needsProduct: !!t.needsProduct, dialogue: !!t.dialogue, lipSyncSinger: !!t.lipSyncSinger, cartoon: !!t.cartoon, sung: !!t.sung, drawn: !!t.drawn,
+    key: t.key, name: t.name, brief: t.brief, defaultScenes: t.defaultScenes, minScenes: t.minScenes, maxScenes: t.maxScenes, needsProduct: !!t.needsProduct, dialogue: !!t.dialogue, lipSyncSinger: !!t.lipSyncSinger, cartoon: !!t.cartoon, sung: !!t.sung, drawn: !!t.drawn, sing: !!t.sing,
   }));
   const narratable = NARRATABLE_KEYS.filter((k) => offered(FILM_TEMPLATES[k]));
   const genres = Object.entries(GENRES).map(([key, g]) => ({ key, label: g.label }));
@@ -410,6 +413,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // empty for every other account, whose stories move as they do today
     storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map((e) => ({ id: e.id, name: `${REF_ENGINES[e.key].name} ${e.resolution}`, rate: storyEngineRate(e) })) : [],
     storyEngineDefault: storyEngineFor({ admin: isAdminEmail(account.email), env: process.env })?.id || "",
+    // (ACTED_LEAN, as the action prices with it — lean-fallback.ts → priceEngineOfFilm)
+    leanMode: leanMode(process.env),
+    leanAdmin: isAdminEmail(account.email),
     // THE WAY A LINK OPENS ON (?way=still|told|acted|anime|kids|sung|cam — film-heroes.ts → wayParamOf): read here so the
     // first paint is already right; a way this account is not offered falls back to the Story on the page
     openWay: wayParamOf(new URL(request.url).searchParams.get("way")),
@@ -1459,7 +1465,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       ...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),
       ...(!narrated && scriptRun ? { runSeconds: scriptRun } : {}),
       // (an acted film at the rate of the engine its job carries — "Engine type will need to change the specific token costs")
-      engine: priceEngineOfJob({ narrated, ...jobEngine }),
+      // (…and Kling 3's for a film the lean path will not make: a cartoon, a creature or the thing in its cast, a face not ours,
+      //  a voice the maker chose — lean-fallback.ts, the page's own call with the cast it posted)
+      engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email) }),
     });
     const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);
     // EDIT STORY (story-edit.ts): a narrated story opened from a finished one and told again carries over
@@ -2491,6 +2499,7 @@ export default function FilmStudio() {
   // Cast (dialogue): the locked actors + which one is being cast right now.
   const portraitFetcher = useFetcher<{ portraitUrl?: string; castIndex?: number; error?: string }>();
   const [cast, setCast] = useState<CastMember[]>([]);
+  const [lockVoices, setLockVoices] = useState(false);
   const [castingIndex, setCastingIndex] = useState<number | null>(null);
   // Build the cast from the treatment's character list: parse a name, keep the
   // description, and auto-pick a gender-appropriate voice the merchant can change.
@@ -3239,7 +3248,9 @@ export default function FilmStudio() {
   const priceScript = (seeds?.treatment || treatment) as unknown as { scenes?: Array<{ caption?: string; beat?: string; secs?: unknown }>; targetSeconds?: number } | undefined;
   const scriptRunNow = !narrated && priceScript?.scenes?.length && Number(priceScript.targetSeconds) > 0 ? leanRunSeconds(priceScript.scenes, Number(priceScript.targetSeconds), tmpl?.key) : 0;
   // (the engine an acted film's job will carry — the action's own fields: film-engine-costs.ts → priceEngineOfJob)
-  const actedEngine = priceEngineOfJob({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }) });
+  // (…and Kling 3's when the lean path will not make it — lean-fallback.ts, with the very cast the hidden "cast" field posts)
+  const postedCast = isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) ? [...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== "person" ? { kind: c.kind } : {}) })), ...(thingPost ? [thingPost] : [])] : null;
+  const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin });
   // (…and a told story's: the reference engine an operator picked for it, when one is — the action's own rule)
   const toldEngine = d.storyEngines.some((e) => e.id === storyEngine) ? storyEngine : undefined;
   const quoteNow = filmQuote({
@@ -5637,7 +5648,6 @@ export default function FilmStudio() {
   // "Lock these voices" (dialogue films): each character speaks in exactly the voice picked for them.
   // Off by default — the video model voices the lines itself — and it switches itself ON the moment a
   // character is given one of your OWN voices, because picking that only means something if it's used.
-  const [lockVoices, setLockVoices] = useState(false);
   const castHasOwnVoice = cast.some((c) => !!c.voiceId && d.myVoices.some((v) => v.voiceId === c.voiceId));
   useEffect(() => { if (castHasOwnVoice) setLockVoices(true); }, [castHasOwnVoice]);
   // THE OTHER FORMATS' GENERATE BUTTON SAYS IT WORKED, the way the music video's does (`alreadySent`): it

@@ -31,7 +31,7 @@ import { camDate, clockAt, type HouseClock, type TimeLapse } from "./camera-dres
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_PERSON, castBrief, childSafe, type FootageCast } from "./footage-cast.ts";
 import { FEAR_TAKE, faceFillsFrame, jumpClock, type Fear } from "./scare-dial.ts";
 import { clauseCut } from "./clause-cut.ts";
-import { irSignature, signatureFeatures } from "./figure-pose.ts";
+import { MOUTH_DEPTH, OPEN_MOUTH_SIG, irSignature, mouthDepthOf, signatureFeatures } from "./figure-pose.ts";
 
 /** What every house camera's picture is — said once, the same for every room. */
 export const HOUSE_CAMERA = "A single frame from a home security camera's own recording: a fixed camera mounted high in the corner of a room, looking down across the whole room through a wide-angle lens, so the walls and the ceiling line bow slightly outward toward the edges. The picture fills the whole frame from edge to edge — no black circle, no round vignette, no black corners. It is night and the camera is in infrared night vision: black and white with a faint cold cast, soft, grainy, a little compressed; the middle of the room washed pale by the infrared, the far corners falling away into darkness. It is real footage of a real room — never CGI, never a 3D render, never an illustration.";
@@ -386,7 +386,9 @@ export function houseTakePrompt(o: { /** the scary meter and the jumpscare (scar
     // (a jumpscare's last beat is the rush: "very slowly" gives way — scare-dial.ts)
     // (…and "his mouth filling the frame" is his whole FACE filling it — scare-dial.ts → faceFillsFrame)
     ...o.beats.map((b) => L(faceFillsFrame(o.fear?.jump ? b.replace(/\bvery slowly,\s*/i, "") : b).trim())).map((b) => (beatMax ? clauseCut(b, beatMax) : b)),
-    ...(o.keeps && who ? [`${hl === "ir" ? irKeeps(o.keeps) : `WHO THEY ARE, IN THIS LIGHT TOO: ${o.keeps.trim()}`}${OPEN_MOUTH.test(o.keeps) || /\bdark O\b/i.test(o.keeps) ? " The open mouth has depth — lips and shadow inside, never a flat black disc." : ""}`] : []),
+    ...(o.keeps && who ? [`${hl === "ir" ? irKeeps(o.keeps) : `WHO THEY ARE, IN THIS LIGHT TOO: ${o.keeps.trim()}`}`] : []),
+    // (…and the open mouth's depth on a line of its own: kept when the who line is dropped to fit — figure-pose.ts)
+    ...(o.keeps && mouthDepthOf(o.keeps) ? [MOUTH_DEPTH] : []),
     // (a jumpscare's clock says it — "every action in it done plainly": scare-dial.ts → jumpClock)
     ...(every && !o.fear?.jump ? [HOUSE_EVERY_ACTION] : []),
     // (THE METER AND THE JUMPSCARE — scare-dial.ts: the frame stays bolted through the rush; never given way to)
@@ -410,7 +412,7 @@ export function houseTakePrompt(o: { /** the scary meter and the jumpscare (scar
   return (cut ?? build(false, false, false, false, !o.fear?.jump, !o.fear?.jump, 120)).slice(0, 2400);
 }
 
-const OPEN_MOUTH = /\b(?:open mouth|mouth (?:open|wide|hangs)|jaw (?:always )?hang\w*|bared teeth)\b/i;
+const OPEN_MOUTH = OPEN_MOUTH_SIG;
 
 /** ONE CUT of a house's footage: which camera, how long its take is (as it is played — a time-lapse is
  *  shorter), and its time-lapse, if it is one. */

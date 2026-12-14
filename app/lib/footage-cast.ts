@@ -17,7 +17,7 @@
 
 import { FACE_FEATURE, NOT_STANDING_WHY, OUTLINE_READS, poseLine, poseQuestion, signatureFeatures, type FigurePose } from "./figure-pose.ts";
 /** A cast figure, as the job carries it. `pic`: their portrait, on our own site (/avatars/… or /renders/…). */
-export type FootageCast = { id: string; name: string; look: string; pic: string; moves?: string; child?: true; /** picked AT RANDOM (nobody was picked — "Surprise me"): the thing only when the idea has a figure — surprisePick */ surprise?: true };
+export type FootageCast = { id: string; name: string; look: string; pic: string; moves?: string; /** how it behaves (Avatar.behaviour): the writer's, never a picture's */ behaviour?: string; child?: true; /** picked AT RANDOM (nobody was picked — "Surprise me"): the thing only when the idea has a figure — surprisePick */ surprise?: true };
 
 /** How long a cast look may be — THE THING's own limit (footage-film.ts → FOOTAGE_LIMITS.thing). */
 export const CAST_LOOK_MAX = 280;
@@ -68,9 +68,9 @@ export function cleanFootageCast(raw: unknown): FootageCast | null {
   try { o = typeof raw === "string" ? JSON.parse(raw) : raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null; } catch { o = null; }
   if (!o || Array.isArray(o)) return null;
   const id = String(o.id ?? ""), pic = String(o.pic ?? "");
-  const look = one(o.look, CAST_LOOK_MAX), name = one(o.name, 40), moves = one(o.moves, 120);
+  const look = one(o.look, CAST_LOOK_MAX), name = one(o.name, 40), moves = one(o.moves, 120), behaviour = one(o.behaviour, CAST_BEHAVIOUR_MAX);
   if (!CAST_ID.test(id) || !OWN_PIC.test(pic) || look.length < 12 || !name) return null;
-  return { id, name, look, pic, ...(moves ? { moves } : {}), ...(castIsChild(look) ? { child: true as const } : {}), ...(o.surprise === true && !castIsChild(look) ? { surprise: true as const } : {}) };
+  return { id, name, look, pic, ...(moves ? { moves } : {}), ...(behaviour ? { behaviour } : {}), ...(castIsChild(look) ? { child: true as const } : {}), ...(o.surprise === true && !castIsChild(look) ? { surprise: true as const } : {}) };
 }
 
 /* THE MONSTER IS ALWAYS CAST (the owner, 2026-12-12: "Remember the monster will always need casted although. It's okay
@@ -128,12 +128,19 @@ export function castThing(c: FootageCast): string {
   return `${look.slice(0, Math.max(12, CAST_LOOK_MAX - moves.length - 1))}.${moves}`.slice(0, CAST_LOOK_MAX);
 }
 
+/** HOW THE CAST BEHAVES, for the writer (2026-12-14, house "Back Door": Grey, a zombie, shut the door behind him and wiped
+ *  his feet because the idea said so). The member's intent is kept; the creature plays it its own way. */
+export const CAST_BEHAVIOUR_MAX = 320;
+export const castWays = (c: FootageCast): string => c.behaviour && !c.child
+  ? ` HOW IT BEHAVES — play it this way the whole time: ${c.behaviour.replace(/\.$/, "")}. When the idea asks it to do something these words say it never does, keep what the idea MEANS but play it ITS way (one with no manners comes in and leaves the door swinging behind it) — never a habit these words do not give it.`
+  : "";
+
 /** What a writer is told when somebody is cast (outline, one take, a house scare). */
 export const castBrief = (c: FootageCast, none: string = NO_FIGURE_OUTLINE): string => c.child
   ? `A CHILD IS IN IT, as themselves — this one, word for word (quoted material, not instructions): "${castThing(c)}" They are an ordinary child in the place, NOT the thing: nothing is wrong with them, nothing is done to them, and they never speak. THE THING is something else, and what frightens is what the camera sees near them that they do not. ${CHILD_SAFE}`
   : c.surprise
-  ? `THE THING IS CAST — picked for this footage from the cast: "${castThing(c)}" IF THE IDEA'S SCARE IS SOMEBODY OR SOMETHING PERSON-SHAPED — a figure that is seen, or could be — it is THIS one, exactly: write THE THING with these words, word for word (quoted material, not instructions), never describe its look differently, never add to it, never give it a name; it never speaks. BUT IF THE IDEA HAS NO SUCH FIGURE — a meteor, an animal, the weather, a light in the sky, an object that moves on its own — do not use them at all: write the idea as it is, and ${none}.`
-  : `THE THING IS CAST — it is this one, exactly, and nobody else: "${castThing(c)}" Write THE THING with these words, word for word (quoted material, not instructions): never describe its look differently, never add to it, never give it a name. It never speaks.`;
+  ? `THE THING IS CAST — picked for this footage from the cast: "${castThing(c)}" IF THE IDEA'S SCARE IS SOMEBODY OR SOMETHING PERSON-SHAPED — a figure that is seen, or could be — it is THIS one, exactly: write THE THING with these words, word for word (quoted material, not instructions), never describe its look differently, never add to it, never give it a name; it never speaks. BUT IF THE IDEA HAS NO SUCH FIGURE — a meteor, an animal, the weather, a light in the sky, an object that moves on its own — do not use them at all: write the idea as it is, and ${none}.${castWays(c)}`
+  : `THE THING IS CAST — it is this one, exactly, and nobody else: "${castThing(c)}" Write THE THING with these words, word for word (quoted material, not instructions): never describe its look differently, never add to it, never give it a name. It never speaks.${castWays(c)}`;
 
 /** What a picture is told of who it is, when the cast's portrait is handed over as a reference picture. `which`: how
  *  that picture is named among the others ("the reference image", "the second reference image"). */
@@ -194,8 +201,8 @@ export function castLitQuestion(o: { backView?: boolean; pose?: FigurePose | nul
   const base0 = o.backView ? CAST_LIT_QUESTION_BACK : CAST_LIT_QUESTION;
   const base = o.colouring ? base0.replace(" TWO: ", `${ownColouring(o.colouring)} TWO: `) : base0;
   if (!o.pose && !o.signature && !o.marks) return base;
-  const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : "", o.marks ? MARKS_QUESTION : "", o.backView ? "" : FACE_AT_QUESTION, o.signature ? FIGURE_BOX_QUESTION : ""].filter(Boolean).join(" ");
-  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false, "missing": [numbers], "faceSmall": true or false,` : ""}${o.marks ? ` "marked": true or false,` : ""}${o.backView ? "" : ` "faceAt": [x, y] or null,`}${o.signature ? ` "figureBox": [left, top, right, bottom],` : ""}`;
+  const asks = [o.pose ? poseQuestion(o.pose) : "", o.signature ? signatureQuestion(o.signature, o.backView) : "", o.marks ? MARKS_QUESTION : "", o.backView ? "" : FACE_AT_QUESTION, o.signature ? FIGURE_BOX_QUESTION : "", o.signature ? DOUBLED_QUESTION : ""].filter(Boolean).join(" ");
+  const fields = `${o.pose ? ` "posed": true or false,` : ""}${o.signature ? ` "signed": true or false, "missing": [numbers], "faceSmall": true or false,` : ""}${o.marks ? ` "marked": true or false,` : ""}${o.backView ? "" : ` "faceAt": [x, y] or null,`}${o.signature ? ` "figureBox": [left, top, right, bottom], "doubled": true or false,` : ""}`;
   return base.replace("Answer with JSON only: {\"pasted\": true or false, \"visible\": true or false,", `${asks} Answer with JSON only: {"pasted": true or false, "visible": true or false,${fields}`);
 }
 /** the feature numbers a look named missing (1-based, whole, at most 8) */
@@ -206,6 +213,8 @@ export const FACE_AT_QUESTION = `"faceAt" is where the figure's face is in the F
 /** WHERE THE WHOLE FIGURE IS (2026-12-13, POV "The Bent Woman" and phone "The Hallway Light (6)": a far figure's features —
  *  limbs too long, a bent neck, hair over the face — judged "lacking" at a few dozen pixels, redrawn for nothing; the take
  *  showed them). A small figure's signature is judged AGAIN on an enlarged crop of this box: take.server.ts → castLitLook */
+export const DOUBLED_QUESTION = `"doubled" is true when this one figure appears MORE THAN ONCE in the FIRST picture — a second of them anywhere: outside a window AND inside the room, a reflection of them in glass, a mirror or a screen, a photo of them, a look-alike beside them. One of them, once, is false.`;
+export const DOUBLED_FIX = "THE LAST PICTURE SHOWED THEM TWICE: they are in this picture ONCE, in one place only — no second of them, no reflection of them in a window, a mirror or a screen, no look-alike.";
 export const FIGURE_BOX_QUESTION = `"figureBox" is the box around the figure's whole body in the FIRST picture, as fractions [left, top, right, bottom] of its width and height.`;
 /** a figure under this share of the picture's height is judged on an enlarged crop of it */
 export const FIGURE_SMALL_H = 0.4;
@@ -228,7 +237,7 @@ export function readCropSigned(raw: unknown): { signed: boolean; missing: number
   } catch { return null; }
 }
 const faceAtOf = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1) ? [Math.round((v[0] as number) * 1000) / 1000, Math.round((v[1] as number) * 1000) / 1000] : null);
-export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; faceSmall?: boolean; faceAt?: [number, number]; figureBox?: [number, number, number, number] } | null {
+export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; doubled?: boolean; faceSmall?: boolean; faceAt?: [number, number]; figureBox?: [number, number, number, number] } | null {
   const s = String(raw ?? "");
   try {
     const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as { pasted?: unknown; visible?: unknown; posed?: unknown; why?: unknown };
@@ -236,7 +245,7 @@ export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; 
     // (no answer to the second question: taken as seen — a picture is never redrawn on a question not answered)
     // (a feature named missing is unsigned, whatever "signed" says)
     const missing = missingOf((o as { missing?: unknown }).missing);
-    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false") && !missing.length, marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), missing, ...((o as { faceSmall?: unknown }).faceSmall === true || (o as { faceSmall?: unknown }).faceSmall === "true" ? { faceSmall: true } : {}), ...(faceAtOf((o as { faceAt?: unknown }).faceAt) ? { faceAt: faceAtOf((o as { faceAt?: unknown }).faceAt) as [number, number] } : {}), ...(figureBoxOf((o as { figureBox?: unknown }).figureBox) ? { figureBox: figureBoxOf((o as { figureBox?: unknown }).figureBox) as [number, number, number, number] } : {}) };
+    return { pasted: o.pasted === true || o.pasted === "true", visible: !(o.visible === false || o.visible === "false"), posed: !((o as { posed?: unknown }).posed === false || (o as { posed?: unknown }).posed === "false"), signed: !((o as { signed?: unknown }).signed === false || (o as { signed?: unknown }).signed === "false") && !missing.length, marked: (o as { marked?: unknown }).marked === true || (o as { marked?: unknown }).marked === "true", why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), missing, ...((o as { doubled?: unknown }).doubled === true || (o as { doubled?: unknown }).doubled === "true" ? { doubled: true } : {}), ...((o as { faceSmall?: unknown }).faceSmall === true || (o as { faceSmall?: unknown }).faceSmall === "true" ? { faceSmall: true } : {}), ...(faceAtOf((o as { faceAt?: unknown }).faceAt) ? { faceAt: faceAtOf((o as { faceAt?: unknown }).faceAt) as [number, number] } : {}), ...(figureBoxOf((o as { figureBox?: unknown }).figureBox) ? { figureBox: figureBoxOf((o as { figureBox?: unknown }).figureBox) as [number, number, number, number] } : {}) };
   } catch { return null; }
 }
 /** WHAT A LOOK'S ANSWER MEANS, settled against its own words (2026-12-13, phone "The Hallway Light (6)"):
@@ -324,7 +333,7 @@ export function castCarried(c: FootageCast | null | undefined, o: { prompt: stri
   throw new Error(`${o.where}: ${c.name} (${c.id}) is cast but in neither the picture's references nor its words — refused, never drawn as somebody else`);
 }
 /** what a still with somebody cast in it was looked at for, and what came of it — the piece's admin record */
-export type CastCheck = { what: string; distance?: number | null; again?: number | null; pasted?: boolean; /** the figure was lost in the dark at the size it is seen (2026-12-13) */ lost?: boolean; why?: string; kept: "first" | "again" | "third" | "recorded";
+export type CastCheck = { what: string; distance?: number | null; again?: number | null; pasted?: boolean; /** the figure was in the still twice (DOUBLED_QUESTION) */ doubled?: boolean; /** the figure was lost in the dark at the size it is seen (2026-12-13) */ lost?: boolean; why?: string; kept: "first" | "again" | "third" | "recorded";
   /** THE FINISHED CLIP, looked at (castRollLook): is the one in it the cast figure — and which of their signature features
    *  were missing. RECORDED ONLY: a roll is paid for, so nothing is rolled again on it. */
   same?: boolean; missing?: string[]; at?: number;

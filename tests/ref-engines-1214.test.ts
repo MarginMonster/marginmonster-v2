@@ -124,10 +124,14 @@ test("WHAT A MAKER NEEDS decides which engines it may offer — and no engine is
   assert.equal(refEngineLacks("veo31ref", { aspect: "1:1" }), "no 1:1");
   assert.equal(refEngineLacks("seedance25flash", { minSeconds: 3 }), "4 seconds at least");
   assert.equal(refEngineLacks("wan30", {}), "");
-  // a real person's face: every engine is "unknown" today, so none is offered for one — to a member or an operator
-  for (const k of REF_ENGINE_KEYS) assert.equal(REF_ENGINES[k].caps.realFace, "unknown", k);
-  assert.deepEqual(refEnginesFor({ realFace: true }, false), []);
-  assert.deepEqual(refEnginesFor({ realFace: true }, true), []);
+  // a real person's face: "yes" only where the bench has made a take of one (and says so); every other engine is
+  // "unknown" and is offered for none
+  for (const k of REF_ENGINE_KEYS) {
+    assert.equal(REF_ENGINES[k].caps.realFace, k === "kling4" || k === "seedance25" ? "yes" : "unknown", k);
+    assert.equal(!!REF_ENGINES[k].realFaceSource, REF_ENGINES[k].caps.realFace !== "unknown", k);
+  }
+  assert.ok(REF_ENGINES.seedance25.realFaceSource?.startsWith("bench take 2026-12-14"));
+  assert.deepEqual(refEnginesFor({ realFace: true }, false), ["kling4", "seedance25"]);
   assert.equal(refEngineLacks("seedance25flash", { realFace: true }), "a real person's face is not settled on it");
 });
 
@@ -350,7 +354,7 @@ test("IN THE CODE: the engine is on the job by the action's own rule, the scene 
   const film = read("app", "routes", "web.film.tsx");
   assert.ok(film.includes('const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: NARRATOR_PACE[filmNarrator] }) : null;'));
   assert.ok(film.includes("...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };"));
-  assert.ok(film.includes("      engine: priceEngineOfJob({ narrated, ...jobEngine }),"), "the charge reads the job's own fields");
+  assert.ok(film.includes("      engine: priceEngineOfFilm({ narrated, ...jobEngine, "), "the charge reads the job's own fields");
   // the page: nothing of it for a member (an empty list), an operator's switch where a told story's pictures move
   assert.ok(film.includes("storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map("));
   assert.ok(film.includes('{narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && ('));
