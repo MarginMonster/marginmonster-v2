@@ -179,7 +179,7 @@ test("WIRING: decided once a scene, from its words, its narration, its place and
   assert.ok(decided > fn.indexOf("const visual = dressedInWater(oneMoment(noLettering(written)));") && decided < fn.indexOf("const promptOf = "), "from the words the picture is drawn from, before the prompt");
   // looked at in the question that already looks at the place — still four questions to a picture, never a fifth
   assert.ok(fn.includes("anthropicVision(storyGrimePrompt(visual, night), [pic], { maxTokens: night ? 420 : 360, model: \"claude-sonnet-4-6\" }).catch(() => \"\"),"));
-  assert.equal((nar.match(/anthropicVision\(/g) || []).length, 5);
+  assert.equal((nar.match(/anthropicVision\(/g) || []).length, 6);
   assert.ok(fn.includes("const dark = night ? parseStoryNight(String(grimeRaw || \"\")) : null;"));
   assert.ok(fn.includes("&& bare == null && dark == null) return null;") && fn.includes("...(dark === false ? { notNight: true } : {}),"), "only a clear dusk or day is the fault");
   // the next go is told FIRST (storyFirst), and the log says why it was drawn again

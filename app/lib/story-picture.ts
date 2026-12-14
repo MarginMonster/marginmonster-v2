@@ -78,6 +78,17 @@ export function backNote(name: string, o: { build?: string; hat?: string; worn?:
   const parts = [o.build ? "the same " + o.build + " build" : "the same build", o.hat ? "the back of the same " + o.hat.replace(/^(?:a|an|the)\s+/i, "") : "", o.worn ? "exactly the same clothes — " + o.worn : "exactly the same clothes, the same colours"].filter(Boolean);
   return "SEEN FROM BEHIND, " + name + " is still exactly " + name + ": " + parts.join("; ") + " — never a slimmer or heavier body, never another cap or other colours.";
 }
+/** NO REAL MARK ON ANYTHING (live 2026-12-14, the Mystery: the real postal service's eagle on the postman's shirt in two scenes).
+ *  Said in every told picture; a picture that comes back with one is drawn again (storyMarksPrompt). */
+export const NO_REAL_MARKS = "Every uniform, vehicle, sign, bag and thing is GENERIC: no real company's, service's, police force's, airline's, team's, shop's or hospital's logo, emblem, eagle, crest, wordmark, colours or livery anywhere — a uniform is plain, with at most a small blank invented patch.";
+/** …and LOOKED FOR: a recognisable real-world logo, emblem or brand anywhere in the picture. */
+export function storyMarksPrompt(): string {
+  return "The image is a picture from an illustrated story. Look over every uniform, patch, badge, vehicle, sign, bag, box, cup and screen in it. Is there a RECOGNISABLE REAL-WORLD logo, emblem, crest, wordmark or brand livery — a real postal service's eagle, a police force's badge design, an airline's, a courier's, a sports team's, a shop's or a drink's mark? A plain patch, a blank badge, an invented shape no one would recognise is NOT one. Reply with ONLY this JSON: {\"marks\": \"what logos or emblems you see, in a few words, or none\", \"real\": true or false}.";
+}
+export function parseStoryMarks(raw: string): boolean | null {
+  const r = jsonIn(raw)?.real;
+  return typeof r === "boolean" ? r : null;
+}
 export const NOTHING_WRITTEN = "Nothing in the picture is written: no signs with words, labels, notices, numbers, letters or captions — a door, a shopfront or a page is drawn plain.";
 /** NOBODY ELSE (2026-11-24, a Horror Story made from a tester's idea): its first scene was "the house sits alone at
  *  dusk" — and the picture model put a man walking up to it; its last had the little brother on the sofa AND a
@@ -108,11 +119,12 @@ const NEAR_SHOTS: ReadonlySet<string> = new Set(["depth", "close", "low", "two"]
 const NEAR_WORDS = /\b(?:close(?:\s+to\s+the\s+(?:camera|lens))?|near(?:est|er)?|chest[-\s]up|from the chest up|in the foreground|foreground|close-up)\b/i;
 const LOOKS_AT = /\b(?:eyes?\s+(?:fixed|locked|glued|set|trained)?\s*on|(?:looking|staring|gazing|peering|glancing|squinting|looks|stares|gazes|peers|glances)\s+(?:down\s+|up\s+|out\s+|across\s+|over\s+)?(?:at|toward|towards|into|through))\s+((?:the|a|an|his|her|their)\s+[^,;.—]+)/i;
 const HOLDS = /\b(?:gripping|holding|clutching|cradling|reading|lifting|raising|studying|examining|checking|dialing|dialling|pressing|turning|opening|unlocking|counting|wiping|writing in)\s+((?:the|a|an|his|her|their)\s+[^,;.—]+)/i;
+const WALKS_TO = /\b(?:walks?|walking|heads?|heading|strides?|striding|hurries|hurrying|runs?|running|paus(?:es|ing|e)|stops?|stopping|approach(?:es|ing)?|reach(?:es|ing)|cross(?:es|ing)|steps?|stepping|makes? (?:his|her|their) way)\s+(?:slowly\s+|quickly\s+|briskly\s+)?(?:up\s+|over\s+|across\s+|down\s+)?(?:toward|towards|to|at|for|beside|by)\s+((?:the|a|an|his|her|their)\s+[^,;.—]+)/i;
 const THING_END = /\s+(?:whose|that|which|while|as|and|with|where|when|to|for|from|in his|in her|in their|against|beside|behind)\b[^]*$/i;
 /** What a person's eyes are on, from the VISUAL's own words — "" when the words give nothing to look at. */
-export function eyeTarget(words: string | null | undefined): string {
+export function eyeTarget(words: string | null | undefined, walking = false): string {
   const w = String(words || "").replace(/\s+/g, " ");
-  const m = LOOKS_AT.exec(w) || HOLDS.exec(w);
+  const m = (walking ? WALKS_TO.exec(w) : null) || LOOKS_AT.exec(w) || HOLDS.exec(w);
   if (!m) return "";
   const thing = m[1].replace(THING_END, "").trim().split(" ").slice(0, 6).join(" ").replace(/^(?:a|an)\s+/i, "the ").replace(/^(?:his|her|their)\s+/i, "the ");
   return /\b(?:camera|lens|viewer|us)\b/i.test(thing) || thing.split(" ").length < 2 ? "" : thing;
@@ -137,6 +149,15 @@ export function eyelineLine(name: string, thing: string, again = false): string 
 }
 /** Said when the shot is near and a stare would count (stareCounts): the line, or "". */
 export function eyelineNote(shot: string | null | undefined, words: string | null | undefined, names: ReadonlyArray<string>): string {
+  // (WALKING toward the camera, they look where they are going or at the thing they walk to — never down the lens: live
+  //  2026-12-14, the postman "pausing at the mailbox" walked at us staring into it)
+  if (shot === "walk") {
+    const w = String(words || "").replace(/\s+/g, " ");
+    const who = names.find((n) => n && new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(w)) || "";
+    if (!who) return "";
+    const thing = eyeTarget(w, true);
+    return thing ? `WHERE ${who.toUpperCase()} LOOKS: ${who}'s eyes are ON ${thing}, where they are going, head turned toward it — never looking into the lens.` : `WHERE ${who.toUpperCase()} LOOKS: ${who} looks ahead to where they are going, past the camera — never into the lens.`;
+  }
   const who = nearOne(shot, words, names);
   if (!who) return "";
   const clause = String(words || "").replace(/\s+/g, " ").split(/[;:.]|,\s+(?=far\b)/i).find((c) => c.includes(who)) || String(words || "");
@@ -341,7 +362,7 @@ export const TODAY_LOOK = "Where these words do not say how old a place is, it l
 
 /** What the look reads off a story picture: for each cast member, in the order of their reference
  *  pictures, whether that same character is in it; and whether the picture is split into panels. */
-export type StoryCheck = { seen: boolean[]; panels: boolean; /** drawn as another place than its sheet (storyPlacePrompt) */ placeOff?: boolean; /** each character drawn more than once (absent: not asked) */ twice?: boolean[]; /** somebody the words do not put there */ extra?: boolean; /** whoever looks OUT, drawn out there with what they look at */ outside?: boolean; /** who stares into the lens (absent: nobody, or not asked) */ lens?: string[]; /** the place drawn run-down when its words do not say so */ grimy?: boolean; /** a smaller picture pasted into it */ inset?: boolean; /** somebody in it UNCLOTHED (absent: nobody, or not asked) — and where that one is, in a few words */ unclothed?: boolean; unclothedWho?: string; /** a NIGHT scene whose sky reads as dusk or day (absent: night, not a night scene, or not asked) */ notNight?: boolean; /** an empty band or a doubled strip at its edges, MEASURED (full-frame.ts — absent: none) */ band?: FrameBand };
+export type StoryCheck = { seen: boolean[]; panels: boolean; /** a recognisable real-world logo or emblem in it (storyMarksPrompt) */ realMark?: boolean; /** drawn as another place than its sheet (storyPlacePrompt) */ placeOff?: boolean; /** each character drawn more than once (absent: not asked) */ twice?: boolean[]; /** somebody the words do not put there */ extra?: boolean; /** whoever looks OUT, drawn out there with what they look at */ outside?: boolean; /** who stares into the lens (absent: nobody, or not asked) */ lens?: string[]; /** the place drawn run-down when its words do not say so */ grimy?: boolean; /** a smaller picture pasted into it */ inset?: boolean; /** somebody in it UNCLOTHED (absent: nobody, or not asked) — and where that one is, in a few words */ unclothed?: boolean; unclothedWho?: string; /** a NIGHT scene whose sky reads as dusk or day (absent: night, not a night scene, or not asked) */ notNight?: boolean; /** an empty band or a doubled strip at its edges, MEASURED (full-frame.ts — absent: none) */ band?: FrameBand };
 /** …and what is handed to the storyboard about a picture that was KEPT with something still wrong (the
  *  best of its goes): the reading, and who was looked for — in the order of `seen` — so the scene's flag
  *  can say who is missing. */
@@ -380,7 +401,7 @@ const hatOf = (h: CastLook): string => (typeof h === "string" ? h : h?.hat || ""
  *  the clothes this scene dresses them in (live 2026-12-14, the Mystery's scene 3). */
 export function hiddenFaceLine(looks: ReadonlyArray<CastLook> = []): string {
   const parts = looks.map((h, k) => { if (!h || typeof h === "string") return ""; const bits = [h.build ? `${h.build} in build` : "", h.hat ? `wearing ${h.hat}` : "", h.worn ? `dressed in ${h.worn}` : ""].filter(Boolean); return bits.length ? `character ${k + 1} is ${bits.join(", ")}` : ""; }).filter(Boolean);
-  return parts.length ? ` WHEN A FACE IS HIDDEN (seen from behind, turned away, in shadow) — ${parts.join("; ")}. Then compare what shows: a clearly different build, another cap or hat (other colours, another patch) or clearly different clothes is false.` : "";
+  return parts.length ? ` IN THIS SCENE — ${parts.join("; ")}. Compare these whether the face shows or not (and above all when it is hidden — seen from behind, turned away, in shadow): a clearly different build (a lean man for a heavy-set one), another cap or hat (another kind, other colours, another patch) or clearly different clothes (a jacket for a shirt, other colours) is false — for THESE clothes, said for this scene, clothes DO count.` : "";
 }
 export function hatLine(hats: ReadonlyArray<CastLook> = []): string {
   const parts = hats.map(hatOf).map((h, k) => (String(h || "").trim() ? `character ${k + 1}'s OWN image shows them wearing ${String(h).trim()}` : "")).filter(Boolean);
@@ -389,7 +410,7 @@ export function hatLine(hats: ReadonlyArray<CastLook> = []): string {
 export function storyCastPrompt(refs: number, signatures: ReadonlyArray<string | null | undefined> = [], hats: ReadonlyArray<CastLook> = []): string {
   const n = Math.max(1, Math.min(3, Math.round(refs || 1)));
   const who = `The FIRST image is a picture from an illustrated story. The ${n === 1 ? "image after it is the one character" : `${n} images after it are the ${n} characters`} who must be in it (${Array.from({ length: n }, (_, k) => `character ${k + 1} is the ${NTH[k]} image`).join(", ")}).`;
-  return `${who} For EACH character, first write down in a few words what identifies them in their OWN image — for a person: hair colour, hair length and style (or bald), skin tone, apparent age, build, beard or none, and what is on their head (a cap or hat, or none); for a creature or cartoon: what kind of creature, HOW IT IS BUILT (standing upright on two legs like a person, or going on four legs like an animal; a body covered in fur, scales or bare skin), its colours, the shape of its ears, its markings, and what it wears — and then the one in the first image who is closest to that, in the same few words (or "nobody"). Then COMPARE the two descriptions you wrote and say whether that character IS in the first image. It is the same individual only if the hair colour, the skin tone and the apparent age all agree (for a creature or cartoon: the kind of creature, how it is built, its colours, its ears and its markings). Seen from behind, small in the frame or in different clothes still counts — for a PERSON clothes do NOT matter, a story dresses people for the part. A creature or cartoon is another matter: an ordinary animal on four legs is NOT an upright creature, and a human being with that creature's head — a person's body in ordinary clothes — is NOT that creature either. If your two descriptions differ in hair colour (silver against brown, red against black), in skin tone or clearly in age — or, for a creature, in what kind of creature it is, in how it is built, in its colour, its ears or its markings — the answer is false. For a PERSON whose face is clearly seen in both, a full beard against a clean-shaven chin is false too (stubble, a shadow, or a face too small, too dark or too turned away to tell is NOT a difference); so is a bald or shaved head against a full head of hair, and a clearly different build (a heavy-set man against a lean one). A cap or hat in their OWN image that is gone here is false too — unless they are in bed, asleep or bathing in this picture. A character who is only a HEAD or a FACE with no body standing in the place — cut out and pasted in, inside a pane, a frame, a poster or a rectangle floating in the scene — is NOT in the picture (false). (2026-12-14: a bald, rounder man was passed as the bearded man in a camo cap.) ${PRINTED_FACES}${hatLine(hats.slice(0, n))}${hiddenFaceLine(hats.slice(0, n))}${signatureLine(signatures.slice(0, n))} Last, for EACH character, look across the WHOLE first image for a second copy of them — the same person drawn again somewhere else in the same picture (on the sofa and again outside the window), not a reflection in a mirror or glass. Reply with ONLY this JSON: {"own": ["…" for each character], "inPicture": ["…" for each], "seen": [true or false for each, in order], "twice": [true if that character is drawn more than once, else false — for each, in order]}.`;
+  return `${who} For EACH character, first write down in a few words what identifies them in their OWN image — for a person: hair colour, hair length and style (or bald), skin tone, apparent age, build, beard or none, and what is on their head (a cap or hat, or none); for a creature or cartoon: what kind of creature, HOW IT IS BUILT (standing upright on two legs like a person, or going on four legs like an animal; a body covered in fur, scales or bare skin), its colours, the shape of its ears, its markings, and what it wears — and then the one in the first image who is closest to that, in the same few words (or "nobody"). Then COMPARE the two descriptions you wrote and say whether that character IS in the first image. It is the same individual only if the hair colour, the skin tone and the apparent age all agree (for a creature or cartoon: the kind of creature, how it is built, its colours, its ears and its markings). Seen from behind, small in the frame or in different clothes still counts — for a PERSON clothes do NOT matter, a story dresses people for the part. A creature or cartoon is another matter: an ordinary animal on four legs is NOT an upright creature, and a human being with that creature's head — a person's body in ordinary clothes — is NOT that creature either. If your two descriptions differ in hair colour (silver against brown, red against black), in skin tone or clearly in age — or, for a creature, in what kind of creature it is, in how it is built, in its colour, its ears or its markings — the answer is false. For a PERSON whose face is clearly seen in both — a face in PROFILE counts as seen — a full beard against a clean-shaven chin is false too (stubble, a shadow, or a face too small, too dark or too turned away to tell is NOT a difference); so is a bald or shaved head against a full head of hair, and a clearly different build (a heavy-set man against a lean one). A cap or hat in their OWN image that is gone here is false too — unless they are in bed, asleep or bathing in this picture. So is a cap or hat of another kind or other colours. A character who is only a HEAD or a FACE with no body standing in the place — cut out and pasted in, inside a pane, a frame, a poster or a rectangle floating in the scene — is NOT in the picture (false). (2026-12-14: a bald, rounder man was passed as the bearded man in a camo cap.) ${PRINTED_FACES}${hatLine(hats.slice(0, n))}${hiddenFaceLine(hats.slice(0, n))}${signatureLine(signatures.slice(0, n))} Last, for EACH character, look across the WHOLE first image for a second copy of them — the same person drawn again somewhere else in the same picture (on the sofa and again outside the window), not a reflection in a mirror or glass. Reply with ONLY this JSON: {"own": ["…" for each character], "inPicture": ["…" for each], "seen": [true or false for each, in order], "twice": [true if that character is drawn more than once, else false — for each, in order]}.`;
 }
 
 /** ANYBODY THE WORDS DO NOT PUT THERE — asked of every picture, with its own words (2026-11-24: a told horror
@@ -532,8 +553,12 @@ export function wornPlaces(text: string | null | undefined): string[] {
   return found.filter((p, k) => found.indexOf(p) === k);
 }
 /** Do these words — a scene's own: its VISUAL, its narration, the place it is set at — ask for a worn place? */
+// (…and a place NOBODY LIVES IN is worn too — live 2026-12-14, the Mystery's "though nobody has lived there for years": its house
+//  was drawn again twice for looking run-down)
+const LEFT_EMPTY = /\b(?:abandoned|derelict|deserted|disused|boarded[- ]up|dilapidated|neglected|overgrown|unoccupied|uninhabited|(?:nobody|no one|no-one)\s+(?:has\s+|had\s+)?(?:lived|lives|living|been)\s+(?:there|here|in it|inside)|(?:empty|vacant|untouched|unlived-in)\s+for\s+(?:years|decades|a decade|months|ages)|(?:has|had)\s+(?:stood|sat|been)\s+empty)\b/i;
 export function wornSaid(text: string | null | undefined): boolean {
   const t = String(text || "").replace(/\s+/g, " ");
+  if (LEFT_EMPTY.test(t)) return true;
   return wornPlaces(t).length > 0 || unDenied(t, WORN_ANYWHERE).length > 0;
 }
 /** IS A WORN PLACE ASKED FOR HERE? The scene's own words say so — or the STORY's words (its idea, its other scenes, its
@@ -679,7 +704,7 @@ export const UNCLOTHED_FAULT = 40;
 export const NOT_NIGHT_FAULT = 3;
 // (…and AN EMPTY BAND OR A DOUBLED STRIP weighs what a split picture weighs — it cannot be shown as it is — unless a crop
 //  that covers the frame keeps most of the picture: then 1, a sliver cut off at the end. full-frame.ts → bandFault, 2026-11-26)
-export const storyFaults = (c: StoryCheck): number => (c.panels ? 4 : 0) + 3 * c.seen.filter((s) => !s).length + 3 * (c.twice || []).filter((t, k) => t && c.seen[k] !== false).length + (c.extra ? 3 : 0) + (c.outside ? 3 : 0) + (c.lens?.length ? 2 : 0) + (c.grimy ? 2 : 0) + (c.inset ? 4 : 0) + (c.notNight ? NOT_NIGHT_FAULT : 0) + (c.unclothed ? UNCLOTHED_FAULT : 0) + bandFault(c.band) + (c.placeOff ? 3 : 0);
+export const storyFaults = (c: StoryCheck): number => (c.panels ? 4 : 0) + 3 * c.seen.filter((s) => !s).length + 3 * (c.twice || []).filter((t, k) => t && c.seen[k] !== false).length + (c.extra ? 3 : 0) + (c.outside ? 3 : 0) + (c.lens?.length ? 2 : 0) + (c.grimy ? 2 : 0) + (c.inset ? 4 : 0) + (c.notNight ? NOT_NIGHT_FAULT : 0) + (c.unclothed ? UNCLOTHED_FAULT : 0) + bandFault(c.band) + (c.placeOff ? 3 : 0) + (c.realMark ? 4 : 0);
 
 /** What the next go is told FIRST about the last one (the master's own lesson, image-generation.server.ts: DRESSED said
  *  at the end of a long prompt did not dress the woman in the lake; said first, it did). A picture that came back with
@@ -710,6 +735,7 @@ export function storyFix(c: StoryCheck, names: string[], kinds: ReadonlyArray<st
   // (whoever stared into the lens is told where their eyes are)
   if (c.lens?.length) out.push(`${c.lens.join(" and ")} stared straight into the camera in the last try — nobody looks at the camera: their eyes are on what this moment has them looking at (the window, the door, each other, the dark), turned away from the lens`);
   // (a place drawn run-down that its words do not call one is told it is cared for)
+  if (c.realMark) out.push("The last try put a REAL organisation's logo or emblem on something — draw every uniform, vehicle, sign and thing GENERIC: plain, no logo, no emblem, no eagle, no crest, no lettering, at most a small blank invented patch");
   if (c.placeOff) out.push("The last try drew ANOTHER place than the one in its place reference image — draw THAT place: the same size and shape, the same roofline, the same colours of walls, shutters and door (for a room: the same walls, floor, windows and furniture)");
   if (c.grimy) out.push("The last try made the place look dirty and run-down — it is an ordinary, clean, cared-for place: freshly painted walls, clean floors and windows, nothing stained, peeling or damp; it is dark only because it is night");
   // (a character drawn twice is told it is in the picture ONCE)

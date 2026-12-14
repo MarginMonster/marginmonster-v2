@@ -32,7 +32,7 @@ import { castUnnamed, personCalled, threatCalled, threatsToUnname, threatUnnamed
 // (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
 import { TOLD_CAPTION_WORDS, takeToldFit, toldFitAsk, toldOff } from "./told-length";
 import { trimToldLong } from "./told-length";
-import { entryWorn, leadRole, roleFor, roleOutfit } from "./story-wardrobe";
+import { entryWorn, leadRole, noRealOrgs, roleFor, roleOutfit } from "./story-wardrobe";
 import { namesSaid, takeToldCaptions, takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
 import { lookWithoutWear, PORTRAIT_LOOK_ASK, realLook, takePortraitLook, toldCastEntry } from "./story-wardrobe";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
@@ -2428,6 +2428,8 @@ export async function previewFilmTreatment(opts: {
   // (…and no second view inside one picture — "CLOSE ON INSET:", "INSERT:", "CUT TO" — its words kept as part of the one picture:
   //  story-picture.ts → noInset, live 2026-12-14)
   if (narrated) list = list.map((s) => ({ ...s, visual: noInset(s.visual) }));
+  // (…and no real organisation's name in a told VISUAL — story-wardrobe.ts → noRealOrgs, live 2026-12-14)
+  if (narrated) list = list.map((s) => ({ ...s, visual: noRealOrgs(s.visual) }));
   // (…and no exact time or number for a picture to draw: story-picture.ts → noReadout — unless the idea itself says it)
   if (narrated) list = list.map((s) => ({ ...s, visual: noReadout(s.visual) === s.visual || [...(s.visual || "").matchAll(/\d{1,2}[:.]\d{2}|\d{2,}/g)].some((m) => typedIdea.includes(m[0])) ? s.visual : noReadout(s.visual) }));
   //  (…and when the maker PICKED the place, a scene still without one is at the story's main place — story-picture.ts → mainMarkOf)
