@@ -31,6 +31,7 @@ import { anthropicText } from "./anthropic.server";
 import { threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "./premise-rules";
 // (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
 import { TOLD_CAPTION_WORDS, takeToldFit, toldFitAsk, toldOff } from "./told-length";
+import { takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
 import { animateCreate, animatePoll, checkpointJob, download, downloadBuffer, ffprobeDuration, repCreate, repPoll, resolveTextFont, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { renderCreativeSeed, renderStyledSeed } from "./image-generation.server";
 import { SCENE_PROMPT_MAX, SHEET_PROMPT_MAX, VISUAL_STANDS_ALONE, castSheetPrompt, sceneFromSheetPrompt, sceneInWordsPrompt } from "./film-cast-sheet";
@@ -909,7 +910,7 @@ export async function previewFilmTreatment(opts: {
   // (every stock look on the roster — castPlain only changes a look that holds one)
   const castPlainFor = (desc: string): string => (acted ? castPlain(desc, { horror: tmpl.key === "horror", stock: AVATARS.map((a) => a.desc) }) : desc);
   const pickedLine = castChosen.length
-    ? `\nTHE CAST IS ALREADY CHOSEN — write the story for exactly these characters: ${castChosen.map((c) => `${c.name}${c.desc ? ` — ${castPlainFor(c.desc)}` : ""}`).join("; ")}. Return them as "cast": ONE entry each, in this order, EACH STARTING WITH THE CHARACTER'S EXACT NAME followed by that fixed look (e.g. "${castChosen[0].name}, …"). Use these exact names in every scene and never rename them. THE CHOSEN CAST PLAY THE IDEA'S ROLES: when the idea names its own characters or roles (\"BARNABY\", \"the Duchess\", \"my brother\"), each chosen character plays one of them — in the order the idea brings them in — called only by the chosen name, and the role is fitted to whoever plays it (a Duchess played by a man is a Duke, a sister played by a man is a brother). The idea's own names for those roles are never used. Only a role left over once every chosen character has one is somebody else. A character who is a creature or a cartoon stays exactly that — never turn them into a person.${acted ? " NEVER say what a chosen character WEARS — not in \"cast\", not in any visual: no garment, colour of clothing, uniform or costume on them. Each is dressed once for the whole film, elsewhere; a visual says what they DO." : ""}${narrated ? " Anyone else who is SEEN in more than one scene (a child, a partner, a friend, a parent, a victim) IS added to \"cast\" — up to TWO more recurring characters: give each a simple first name and add them after the chosen ones, each entry starting with the name followed by one fixed, vivid look (their age said plainly)." : castChosen.length < 2 ? " The story needs a second voice: invent ONE more character with a simple first name, described just as vividly, and add them to \"cast\" after the first." : " Do NOT add any other named character."}${noSlop}${actedThreat ? "" : chosenThreat(threatNames, acted)}`
+    ? `\nTHE CAST IS ALREADY CHOSEN — write the story for exactly these characters: ${castChosen.map((c) => `${c.name}${c.desc ? ` — ${castPlainFor(c.desc)}` : ""}`).join("; ")}. Return them as "cast": ONE entry each, in this order, EACH STARTING WITH THE CHARACTER'S EXACT NAME followed by that fixed look (e.g. "${castChosen[0].name}, …"). Use these exact names in every scene and never rename them. THE CHOSEN CAST PLAY THE IDEA'S ROLES: when the idea names its own characters or roles (\"BARNABY\", \"the Duchess\", \"my brother\"), each chosen character plays one of them — in the order the idea brings them in — called only by the chosen name, and the role is fitted to whoever plays it (a Duchess played by a man is a Duke, a sister played by a man is a brother). The idea's own names for those roles are never used. Only a role left over once every chosen character has one is somebody else. A character who is a creature or a cartoon stays exactly that — never turn them into a person.${acted ? " NEVER say what a chosen character WEARS — not in \"cast\", not in any visual: no garment, colour of clothing, uniform or costume on them. Each is dressed once for the whole film, elsewhere; a visual says what they DO." : ""}${narrated ? " That fixed look fixes their FACE, HAIR and BUILD — not their clothes: what each one WEARS in this story ends their entry, by the ONE EXACT OUTFIT rule below, dressed for the job or role the idea gives them." : ""}${narrated ? " Anyone else who is SEEN in more than one scene (a child, a partner, a friend, a parent, a victim) IS added to \"cast\" — up to TWO more recurring characters: give each a simple first name and add them after the chosen ones, each entry starting with the name followed by one fixed, vivid look (their age said plainly)." : castChosen.length < 2 ? " The story needs a second voice: invent ONE more character with a simple first name, described just as vividly, and add them to \"cast\" after the first." : " Do NOT add any other named character."}${noSlop}${actedThreat ? "" : chosenThreat(threatNames, acted)}`
     : "";
   const castLine = pickedLine ? pickedLine : tmpl.castBible
     ? (tmpl.sing && !tmpl.childSafe
@@ -2351,6 +2352,22 @@ export async function previewFilmTreatment(opts: {
         console.error(`[film] told length — ${off.words} words for ${written.length} scenes (wanted about ${off.want}); the captions could not be rewritten, kept as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
       }
     } else if (off.words && Math.abs(off.words - off.want) > off.want * 0.1) console.log(`[film] told length — ${off.words} words for ${written.length} scenes (wanted about ${off.want}); no caption is outside its range`);
+  }
+  // EACH VISUAL SHOWS ITS CAPTION (told-truth.ts → toldMatchAsk, 2026-12-14 "Bed Fourteen"): once the captions are settled,
+  // every VISUAL goes back beside its caption ONCE, and one that would not show it is rewritten. Any trouble: kept as written.
+  if (narrated && storyFormat && toldMatchOn(process.env) && list.length) {
+    try {
+      const raw = await anthropicText(toldMatchAsk(list), {
+        model: "claude-sonnet-5", maxTokens: Math.min(8000, 600 + 260 * list.length),
+        jsonSchema: { name: "told_match", schema: { type: "object", properties: { scenes: { type: "array", items: { type: "object", properties: { fits: { type: "boolean" }, visual: { type: "string" } }, required: ["fits", "visual"], additionalProperties: false } } }, required: ["scenes"], additionalProperties: false } },
+      });
+      const next = takeToldMatch(list, (JSON.parse(raw) as { scenes?: unknown }).scenes, picked.map((c) => c.name).filter(Boolean));
+      const changed = next.map((v, i) => (v !== list[i].visual ? i + 1 : 0)).filter(Boolean);
+      list = list.map((s, i) => (next[i] !== s.visual ? { ...s, visual: next[i] } : s));
+      console.log(`[film] told pictures — ${changed.length ? `scene${changed.length > 1 ? "s" : ""} ${changed.join(", ")} rewritten to show ${changed.length > 1 ? "their captions" : "its caption"}` : "every VISUAL shows its caption"}`);
+    } catch (e) {
+      console.error(`[film] told pictures — the VISUALs could not be checked against their captions, kept as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+    }
   }
   // …AND THE CHOSEN CREATURE'S NAME IS IN NO CAPTION (premise-rules.ts → unnameThreat): told so, a writer still said it —
   // so it is taken out in code, by what the creature's own description says it is. The VISUALs are left alone.
