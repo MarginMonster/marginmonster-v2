@@ -58,6 +58,30 @@ export function toldFitAsk(captions: ReadonlyArray<string | null | undefined>, a
   );
 }
 
+/** THE LAST WORD ON LENGTH (live 2026-12-14, the motel: the shortest Length, three scenes quoted 36 s at its narrator's
+ *  12 s a scene, made 43.3 s — about 35 words a caption against 26). Whatever the re-ask and the later caption passes did,
+ *  a story still more than a tenth LONG is cut here, in code, before a voice reads it: from each caption over
+ *  ${TOLD_WORDS_HIGH} words — the longest first — its last sentence is dropped (the LAST caption's sentence before its last,
+ *  so a story's ending and a show's sign-off stay), only while what is left is still ${TOLD_WORDS_LOW - 3} words or more
+ *  and the story is still long. A caption of one sentence is left as it is. A short story is never padded here. */
+export function trimToldLong(captions: ReadonlyArray<string | null | undefined>): string[] {
+  const out = captions.map((c) => String(c || "").replace(/\s+/g, " ").trim());
+  const off = toldOff(out);
+  if (off.short || !off.at.length) return out;
+  const total = () => out.reduce((a, c) => a + toldWords(c), 0);
+  const most = off.want * (1 + TOLD_OFF);
+  const order = out.map((c, i) => i).sort((a, b) => toldWords(out[b]) - toldWords(out[a]));
+  for (let pass = 0; pass < 3 && total() > most; pass++)
+    for (const i of order) {
+      if (total() <= most || toldWords(out[i]) <= TOLD_WORDS_HIGH) continue;
+      const parts = out[i].split(/(?<=[.!?…]["'”’)]?)\s+(?=\S)/u);
+      if (parts.length < 2) continue;
+      const cut = i === out.length - 1 ? [...parts.slice(0, -2), parts[parts.length - 1]] : parts.slice(0, -1);
+      const next = cut.join(" ");
+      if (toldWords(next) >= TOLD_WORDS_LOW - 3) out[i] = next;
+    }
+  return out;
+}
 /** The captions with the rewrites that can be taken: only for a marked one, only a caption nearer ${TOLD_SCENE_WORDS}
  *  words than it was and no more than a few words outside the range, and (the last, with `keepEnd`) still ending on it. */
 export function takeToldFit(captions: ReadonlyArray<string | null | undefined>, at: ReadonlyArray<number>, answer: unknown, o: { keepEnd?: string | null } = {}): string[] {
