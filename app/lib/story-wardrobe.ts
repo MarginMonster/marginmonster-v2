@@ -139,8 +139,27 @@ export function noRealOrgs(text: string | null | undefined): string {
   return s.replace(/\b(postal|delivery|police|fire|hospital|airline|shop)\s+\1\b/gi, "$1").replace(/\s{2,}/g, " ").replace(/\s+([,.;:])/g, "$1").trim();
 }
 /** HOW OLD THEY LOOK, as their look says it — "in her thirties", "middle-aged", "elderly" — or "". */
-const AGE_SAID = /\b(?:in (?:his|her|their) (?:early |mid-?|late )?(?:teens|twenties|thirties|forties|fifties|sixties|seventies|eighties)|(?:early |mid-?|late )?(?:twenties|thirties|forties|fifties|sixties|seventies)|middle-aged|elderly|teenage|(?:aged?|about) \d{2}|\d{2}-year-old)\b/i;
+const AGE_SAID = /\b(?:in (?:his|her|their) (?:early |mid[- ]?|late )?(?:teens|twenties|thirties|forties|fifties|sixties|seventies|eighties)|(?:early |mid[- ]?|late )?(?:twenties|thirties|forties|fifties|sixties|seventies)|middle-aged|elderly|teenage|(?:aged?|about) \d{2}|\d{2}-year-old)\b/i;
 export const ageOf = (look: string | null | undefined): string => AGE_SAID.exec(String(look || ""))?.[0] || "";
+/** …AS A NUMBER OF YEARS, the middle of what is said — "in her mid twenties" 25, "early thirties" 32, "middle-aged" 50 — or
+ *  null. The story's ONE age for a person (live 2026-12-14, the library Mystery: MEI read about forty CLOSE, about twenty in the
+ *  next two scenes, and the cast check passed all three): the cast check's age read is held to it, ±8 years. */
+const DECADE: Record<string, number> = { teens: 10, twenties: 20, thirties: 30, forties: 40, fifties: 50, sixties: 60, seventies: 70, eighties: 80 };
+export function ageYears(said: string | null | undefined): number | null {
+  const s = String(said || "").toLowerCase();
+  const n = /\b(\d{2})\b/.exec(s);
+  if (n) return Number(n[1]);
+  if (/middle-aged/.test(s)) return 50;
+  if (/elderly/.test(s)) return 75;
+  if (/teenage/.test(s)) return 16;
+  const d = /(early |mid[- ]?|late )?(teens|twenties|thirties|forties|fifties|sixties|seventies|eighties)/.exec(s);
+  if (!d) return null;
+  const base = DECADE[d[2]];
+  if (d[2] === "teens") return /early/.test(d[1] || "") ? 14 : /late/.test(d[1] || "") ? 18 : 16;
+  return base + (/early/.test(d[1] || "") ? 2 : /late/.test(d[1] || "") ? 8 : 5);
+}
+/** How far a drawn age may stray from the story's one age before the person is not them. */
+export const AGE_BAND = 8;
 /** …said of them in every picture (live 2026-12-14, the Mystery: MEI read about twenty far off in one scene, forty in the next). */
 export function ageHeld(name: string, age: string): string {
   const n = tidy(name), a = tidy(age);

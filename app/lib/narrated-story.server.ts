@@ -73,6 +73,8 @@ import { backNote, backSeen, buildOf, parseStoryPlace, storyPlacePrompt } from "
 import { NO_REAL_MARKS, parseStoryMarks, storyMarksPrompt } from "./story-picture";
 import { BOTH_FACES, plainWorn, storyMarksEdit, STORY_MODEL } from "./story-picture";
 import { insideView, parseStoryNear } from "./story-picture";
+import { agesOff, eachOther, overOnce, parseStoryAges, shoulderOf } from "./story-picture";
+import { AGE_BAND, ageYears } from "./story-wardrobe";
 import { ageHeld, ageOf } from "./story-wardrobe";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
@@ -351,6 +353,10 @@ export async function narratedSceneSeeds(o: {
   const placePassed: Array<boolean | null> = scenes.map(() => null);
   // (…and what the place check last read of each scene: the sheet's place, the picture's, same or not — storyPlacePrompt)
   const placeReads: Array<{ same: boolean; sheet: string; here: string } | null> = scenes.map(() => null);
+  // THE STORY'S ONE AGE FOR EACH PERSON (live 2026-12-14, the library Mystery: MEI about forty, then about twenty): from their look's
+  // own words (story-wardrobe.ts → ageYears) or, with none, the cast check's FIRST read of their portrait — kept for the story,
+  // said the same in every scene, and every picture's age read is held to it (±AGE_BAND years).
+  const ageAnchor = new Map<string, number>();
   // (…and how many goes each scene took, and why each was drawn again — on the storyboard and the piece's record)
   // (`kept`: which go was kept when every go had a fault — the one with the fewest, weighed — and `fault`: its weight)
   const goesOut: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string; /** what was decided after the last faulted go */ then?: string; /** the last-resort logo edit: kept | still marked | failed | off */ edited?: string } | null> = scenes.map(() => null);
@@ -462,13 +468,15 @@ export async function narratedSceneSeeds(o: {
       const eyeNote = (stareHere || cam === "walk") && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : "";
       if (eyeNote) notes.push(eyeNote);
       if (cam === "depth") notes.push(NEAR_STAYS);
+      // (OVER THE SHOULDER: whose shoulder it is is in the picture once — story-picture.ts → overOnce)
+      if (cam === "over") { const sh = shoulderOf(written, here.map((c) => c.name)); if (sh) notes.push(overOnce(sh)); }
       // (inside a place with a sheet, its windows show its surroundings, never itself — story-picture.ts → insideView)
       if (place) { const iv = insideView(place.name, written); if (iv) notes.push(iv); }
       // (TOGETHER: both faces seen — story-picture.ts → BOTH_FACES, live 2026-12-14: MEI a dark silhouette from behind at the edge)
       if (cam === "two" && here.filter((c) => (c.kind || "person") === "person").length >= 2) notes.push(BOTH_FACES);
       // NO REAL MARK ON ANYTHING, and EACH ONE'S AGE HOLDS near or far (story-picture.ts → NO_REAL_MARKS; story-wardrobe.ts → ageHeld)
       notes.push(NO_REAL_MARKS);
-      if (cam !== "detail") here.forEach((c) => { if ((c.kind || "person") !== "person") return; const age = ageHeld(c.name, ageOf(c.look)); if (age) notes.push(age); });
+      if (cam !== "detail") here.forEach((c) => { if ((c.kind || "person") !== "person") return; const age = ageHeld(c.name, ageOf(c.look) || (ageAnchor.has(c.name) ? `about ${ageAnchor.get(c.name)}` : "")); if (age) notes.push(age); });
       // SEEN FROM BEHIND, STILL THEM — and A BADGE CARRIES NO NAME (story-picture.ts → backNote; story-wardrobe.ts → badgeNote)
       if (wardrobeOn) here.forEach((c) => { if ((c.kind || "person") !== "person" || !backSeen(c.name, written)) return; const w = wornIn(c.name, i); notes.push(backNote(c.name, { build: buildOf(c.look), hat: w.from === "night" ? "" : headwearOf(c.look), worn: w.from === "portrait" ? "" : withLegs(w.worn) })); });
       if (wardrobeOn) { const badge = badgeNote(here.map((c) => wornIn(c.name, i).worn), [...here.map((c) => c.name), ...chosen.map((c) => c.name)]); if (badge) notes.push(badge); }
@@ -500,11 +508,13 @@ export async function narratedSceneSeeds(o: {
       let markMiss = false;
       // (a WALKING figure near the camera who stares: counted — live 2026-12-14, run 4; a small far walker still is not)
       let walkStare: string[] = [];
+      let agedWrong: Array<{ k: number; line: string }> = [];
       const lookAtAll = async (got: string): Promise<StoryCheck | null> => {
         placeMiss = false;
         studioMiss = false;
         markMiss = false;
         walkStare = [];
+        agedWrong = [];
         const pic = abs(got);
         // (every picture is looked at now — at least for anybody its words do not put there: an empty room at
         //  night came back with a grown man at a screen in it, a house at dusk with a man walking up to it)
@@ -553,6 +563,13 @@ export async function narratedSceneSeeds(o: {
           const dark = night ? parseStoryNight(String(grimeRaw || "")) : null;
           if (seen == null && panels == null && extra == null && outside == null && lens == null && grimy == null && inset == null && bare == null && dark == null) return null;
           castRead = castPics.length ? parseStoryCastRead(String(castRaw || ""), castPics.length) : [];
+          if (castPics.length) {
+            const lit = here.filter((h) => !!abs(h.faceUrl));
+            const ages = parseStoryAges(String(castRaw || ""), castPics.length);
+            lit.forEach((h, k) => { if ((h.kind || "person") !== "person" || ageAnchor.has(h.name)) return; const own = ageYears(ageOf(h.look)) ?? ages.own[k]; if (own != null) ageAnchor.set(h.name, own); });
+            agedWrong = agesOff(ages.here, lit.map((h) => ((h.kind || "person") === "person" ? ageAnchor.get(h.name) ?? null : null)), lit.map((h) => h.name), AGE_BAND);
+            if (ages.here.some((a) => a != null)) castAges = lit.map((h, k) => (ages.here[k] != null ? `${h.name} ~${ages.here[k]}` : "")).filter(Boolean).join(", ");
+          }
           return { seen: (seen || castPics.map(() => true)).map((v, n) => v || !!partOnly[n]), panels: panels === true, ...(twice ? { twice } : {}), ...(extra ? { extra: true } : {}), ...(outside ? { outside: true } : {}), ...(lens?.length && stareHere ? { lens } : {}), ...(grimy ? { grimy: true } : {}), ...(inset ? { inset: true } : {}), ...(dark === false ? { notNight: true } : {}), ...(bare?.unclothed ? { unclothed: true, unclothedWho: bare.who } : {}) };
         } catch (e) {
           console.error(`[narrated] scene ${i + 1}: the picture could not be looked at, keeping it: ${e instanceof Error ? e.message.slice(0, 120) : e}`);
@@ -560,7 +577,7 @@ export async function narratedSceneSeeds(o: {
         }
       };
       // (…and a place drawn other than its sheet, read in the same look — story-picture.ts → storyPlacePrompt, 2026-12-14)
-      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ").slice(0, 400); } return c && (placeMiss || markMiss || studioMiss || walkStare.length) ? { ...c, ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}), ...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {}) } : c; };
+      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = (castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ") + (castAges ? ` · ages ${castAges}` : "")).slice(0, 460); } return c && (placeMiss || markMiss || studioMiss || walkStare.length || agedWrong.length) ? { ...c, ...(agedWrong.length ? { seen: c.seen.map((v, k) => v && !agedWrong.some((x) => x.k === k)), aged: agedWrong.map((x) => x.line) } : {}), ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}), ...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {}) } : c; };
       // up to three goes: a failed draw is tried again, so is a picture that came back letterboxed (kept
       // only if every go did, and then the cut crops into it), and so is one the look found wrong — told
       // what was wrong. The best of the goes is kept, so a picky look can never leave a scene bare.
@@ -569,6 +586,7 @@ export async function narratedSceneSeeds(o: {
       let best: { img: string; faults: number; check: StoryCheck } | null = null;
       // (what the cast check said it saw on the last go — parseStoryCastRead — and which go is the best so far)
       let castRead: Array<{ own: string; here: string }> = [];
+      let castAges = "";
       let bestGo = 0;
       let fix = "";
       // (…and what the next go is told FIRST: a go that came back with somebody unclothed — CLOTHED_FIRST, ahead of
@@ -610,7 +628,7 @@ export async function narratedSceneSeeds(o: {
         // (a REAL logo: the outfit is said plain from now on in this scene's notes — story-picture.ts → plainWorn)
         if (seenAs!.realMark && wardrobeOn) here.forEach((c) => { const w = wornIn(c.name, i).worn; if (!w || w.includes("completely plain fabric")) return; const plain = plainWorn(w); for (let k = 0; k < notes.length; k++) if (notes[k].includes(w)) notes[k] = notes[k].split(w).join(plain); });
         // (a stare the shot does not ask for: the next go is told FIRST where those eyes go — story-picture.ts → eyelineLine)
-        if ((stareHere || cam === "walk") && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n, eyeTarget((written.split(/[;:.]/).find((c) => c.includes(n)) || written)))).join(" ")} ${first}`;
+        if ((stareHere || cam === "walk") && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n, eachOther(cam, written, here.map((c) => c.name), n) || eyeTarget((written.split(/[;:.]/).find((c) => c.includes(n)) || written)))).join(" ")} ${first}`;
         // IS IT DRAWN AGAIN? A band a crop puts right, and nothing else wrong, is covered at once (story-picture.ts → coverNow:
         // below, after the goes — review of S14). A hard fault is drawn again whatever the purse holds; a stare or a run-down
         // room only while the story's purse lasts (story-picture.ts → faultTier, spendRedraw); past it, the best try is kept

@@ -60,7 +60,7 @@ test("the cast question: write down each character in their own picture and in t
   assert.ok(q2.includes("clothes do NOT matter, a story dresses people for the part"), "a baker in an apron is still the baker");
   assert.ok(q2.includes("Seen from behind, small in the frame or in different clothes still counts"));
   assert.ok(q2.includes("If your two descriptions differ in hair colour"));
-  assert.ok(q2.endsWith(`Reply with ONLY this JSON: {"own": ["…" for each character], "inPicture": ["…" for each], "seen": [true or false for each, in order], "twice": [true if that character is drawn more than once, else false — for each, in order]}.`));
+  assert.ok(q2.endsWith(`Reply with ONLY this JSON: {"own": ["…" for each character], "inPicture": ["…" for each], "seen": [true or false for each, in order], "twice": [true if that character is drawn more than once, else false — for each, in order], "ageOwn": [a number for each], "ageHere": [a number or null for each]}.`), "…and each one's age in years, held to the story's one age (live 2026-12-14)");
   assert.ok(!/panel/i.test(q2), "one question, one job");
   // creatures and cartoons are told apart their own way — ears included (a cartoon puppy became a fox-eared
   // dog between two scenes of a Kids Cartoon, 2026-11-22). This wording, on the real reader: 9 of 9 story
