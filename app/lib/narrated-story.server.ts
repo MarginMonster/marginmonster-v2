@@ -68,6 +68,8 @@ import { castMarks, mainPlaceOf, pickedPlaceIn } from "./story-picture";
 // ONE OUTFIT A PERSON, ONE FACE (2026-12-12 — story-wardrobe.ts): what each person wears is decided once for the whole story
 // and said in every picture they are in; their face is the portrait's, said in words; and no torch in a hand nobody wrote
 import { castLock, entryWorn, faceHeld, headwearOf, likenessFirst, nightHands, roleOutfit, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
+import { badgeNote, leadRole, roleFor, withLegs } from "./story-wardrobe";
+import { backNote, backSeen, buildOf, parseStoryPlace, storyPlacePrompt } from "./story-picture";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
@@ -193,20 +195,24 @@ function storyWardrobes(o: { treatment: FilmTreatment; picked: ReadonlyArray<{ n
   // (the ONE picked person of a story whose idea leads with their job is dressed for it when the writer gave no outfit — roleOutfit)
   const people = o.picked.filter((c) => (c.kind || "person") === "person");
   const role = people.length === 1 && !o.tmpl.childSafe ? roleOutfit(o.idea) : null;
+  // (…and with ANY number picked, the job the story's own words give each one — story-wardrobe.ts → roleFor, live 2026-12-14)
+  const jobTexts = [o.idea, ...(o.treatment.cast || []).map((e) => String(e || "")), ...(o.treatment.scenes || []).map((s) => `${s?.visual || ""} ${s?.caption || ""}`)];
+  const lead = o.tmpl.childSafe || people.some((p) => roleFor(p.name, jobTexts)) ? null : leadRole(o.idea, people.map((p) => p.name), (o.treatment.scenes || []).map((s) => s?.visual || ""));
+  const tableFor = (name: string): string | null => (o.tmpl.childSafe ? null : roleFor(name, jobTexts)?.worn || (lead && sameCharacter(lead.name, name) ? lead.worn : null) || (role && sameCharacter(people[0].name, name) ? role.worn : null));
   const scenes = o.treatment.scenes || [];
   const nightAt = scenes.map((s) => storyNight({ words: s?.visual || "", said: s?.caption, idea: o.idea, childSafe: o.tmpl.childSafe, cartoon: o.tmpl.cartoon }, nightSetting));
   const everybody = [...o.picked.map((c) => c.name), ...(o.treatment.cast || []).map((e) => entryName(e))].filter(Boolean);
   const wardrobes = new Map<string, Array<Worn | null>>();
   return (name: string, i: number): Worn => {
     const key = name.trim().toLowerCase();
-    if (!wardrobes.has(key)) wardrobes.set(key, storyWardrobe({ name, entry: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), name)) || "").look), table: role && sameCharacter(people[0].name, name) ? role.worn : null, others: everybody.filter((n) => !sameCharacter(n, name)), ownWorld: !!o.tmpl.ownWorld, scenes: scenes.map((s, k) => ({ words: `${s?.visual || ""} ${s?.caption || ""}`, in: presentIn(name, s?.visual || ""), night: nightAt[k] })) }));
+    if (!wardrobes.has(key)) wardrobes.set(key, storyWardrobe({ name, entry: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), name)) || "").look), table: tableFor(name), others: everybody.filter((n) => !sameCharacter(n, name)), ownWorld: !!o.tmpl.ownWorld, scenes: scenes.map((s, k) => ({ words: `${s?.visual || ""} ${s?.caption || ""}`, in: presentIn(name, s?.visual || ""), night: nightAt[k] })) }));
     return wardrobes.get(key)![i] || { worn: "", from: "portrait" };
   };
 }
 /** THE WARDROBE ON THE PIECE'S OWN RECORD (2026-12-14 — the coordinator: Daniel stayed in his flannel as the porter on live, and
  *  nobody can read the job): per picked PERSON, the outfit the writer's "cast" entry ended with ("" = none — the portrait's
  *  clothes were drawn) and, per scene they are in, what their picture was dressed as (null: not in it). Read at ?timing=<id>. */
-export type WardrobeTrace = Array<{ name: string; wrote: string; scenes: Array<{ worn: string; from: Worn["from"] } | null> }>;
+export type WardrobeTrace = Array<{ name: string; wrote: string; /** where the outfit came from: the writer, the writer ASKED again, the job table, or none (the portrait) */ path?: "writer" | "asked" | "table" | "portrait"; scenes: Array<{ worn: string; from: Worn["from"] } | null> }>;
 export function wardrobeTrace(o: { treatment: FilmTreatment; cast?: ReadonlyArray<{ name: string; faceUrl?: string | null; kind?: string }> | null; template?: string; idea?: string }): WardrobeTrace {
   const tmpl = filmTemplate(o.template, o.idea);
   const picked = (o.cast || []).filter((c) => c && c.name && c.faceUrl && (c.kind || "person") === "person");
@@ -215,6 +221,7 @@ export function wardrobeTrace(o: { treatment: FilmTreatment; cast?: ReadonlyArra
   return picked.slice(0, 4).map((c) => ({
     name: c.name,
     wrote: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), c.name)) || "").look).slice(0, 160),
+    path: (o.treatment.outfitAsked || []).some((n) => sameCharacter(n, c.name)) ? "asked" : entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), c.name)) || "").look) ? "writer" : (o.treatment.scenes || []).some((s, i) => presentIn(c.name, s?.visual || "") && wornIn(c.name, i).from === "table") ? "table" : "portrait",
     scenes: (o.treatment.scenes || []).map((s, i) => (presentIn(c.name, s?.visual || "") ? (({ worn, from }) => ({ worn: worn.slice(0, 160), from }))(wornIn(c.name, i)) : null)),
   }));
 }
@@ -338,6 +345,8 @@ export async function narratedSceneSeeds(o: {
   let drawnPictures = 0;
   // (whether the kept go of each scene was drawn WITH its place's sheet — null: not drawn here; placeTrace says the rest)
   const placePassed: Array<boolean | null> = scenes.map(() => null);
+  // (…and what the place check last read of each scene: the sheet's place, the picture's, same or not — storyPlacePrompt)
+  const placeReads: Array<{ same: boolean; sheet: string; here: string } | null> = scenes.map(() => null);
   // (…and how many goes each scene took, and why each was drawn again — on the storyboard and the piece's record)
   // (`kept`: which go was kept when every go had a fault — the one with the fewest, weighed — and `fault`: its weight)
   const goesOut: Array<{ goes: number; why: string[]; kept?: number; fault?: number } | null> = scenes.map(() => null);
@@ -449,6 +458,9 @@ export async function narratedSceneSeeds(o: {
       const eyeNote = stareHere && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : "";
       if (eyeNote) notes.push(eyeNote);
       if (cam === "depth") notes.push(NEAR_STAYS);
+      // SEEN FROM BEHIND, STILL THEM — and A BADGE CARRIES NO NAME (story-picture.ts → backNote; story-wardrobe.ts → badgeNote)
+      if (wardrobeOn) here.forEach((c) => { if ((c.kind || "person") !== "person" || !backSeen(c.name, written)) return; const w = wornIn(c.name, i); notes.push(backNote(c.name, { build: buildOf(c.look), hat: w.from === "night" ? "" : headwearOf(c.look), worn: w.from === "portrait" ? "" : withLegs(w.worn) })); });
+      if (wardrobeOn) { const badge = badgeNote(here.map((c) => wornIn(c.name, i).worn), [...here.map((c) => c.name), ...chosen.map((c) => c.name)]); if (badge) notes.push(badge); }
       // (a genre whose world is its OWN — Fantasy, film-genres.ts → ownWorld — is told everybody is clothed, and not that
       //  its places look the way they look TODAY: "no cottage and no castle unless they name one", 2026-11-25)
       // (whoever the story dresses here is let out of the lock's "the same clothing" — story-wardrobe.ts → castLock)
@@ -465,21 +477,23 @@ export async function narratedSceneSeeds(o: {
       const castPics = cam === "detail" ? [] : here.map((c) => abs(c.faceUrl)).filter((u): u is string => !!u);
       // (…each creature's signature, in the same order, judged by the cast check: story-picture.ts → signatureLine)
       // (…and what is on each PERSON's head in their own picture, said to the check — story-picture.ts → hatLine)
-      const castHats = cam === "detail" ? [] : here.filter((c) => !!abs(c.faceUrl)).map((c) => ((c.kind || "person") === "person" ? headwearOf(c.look) || headwearOf(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), c.name)) || "").look) : ""));
+      const castHats = cam === "detail" ? [] : here.filter((c) => !!abs(c.faceUrl)).map((c) => ((c.kind || "person") === "person" ? { hat: headwearOf(c.look) || headwearOf(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), c.name)) || "").look), build: buildOf(c.look), worn: wardrobeOn && wornIn(c.name, i).from !== "portrait" ? withLegs(wornIn(c.name, i).worn) : "" } : ""));
       const castSigs = cam === "detail" ? [] : here.filter((c) => !!abs(c.faceUrl)).map((c) => { if (c.kind !== "monster") return ""; const st = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === stockIdOfFace(c.faceUrl)); return st ? castSignature(st.continuity) : ""; });
       // (…and whoever is in it only by a part that shows no face — "the skater's bare feet" — is not asked about: narrated-core.ts
       //  → partOnlyIn, 2026-11-26. They are drawn from their portrait as ever; their answer counts as seen.)
       const partOnly = here.map((c) => partOnlyIn(c.name, written));
       // (who is who, by their looks — so the look can tell the girl at the window from the ghost on the porch)
       const whoIsWho = here.map((c) => (c.look ? `${c.name}: ${c.look.slice(0, 120)}` : c.name));
-      const lookAt = async (got: string): Promise<StoryCheck | null> => {
+      let placeMiss = false;
+      const lookAtAll = async (got: string): Promise<StoryCheck | null> => {
+        placeMiss = false;
         const pic = abs(got);
         // (every picture is looked at now — at least for anybody its words do not put there: an empty room at
         //  night came back with a grown man at a screen in it, a house at dusk with a man walking up to it)
         if (!pic) return null;
         try {
           const { anthropicVision } = await import("./anthropic.server");
-          const [castRaw, panelsRaw, extrasRaw, grimeRaw] = await Promise.all([
+          const [castRaw, panelsRaw, extrasRaw, grimeRaw, placeRaw] = await Promise.all([
             castPics.length ? anthropicVision(storyCastPrompt(castPics.length, castSigs, castHats), [pic, ...castPics], { maxTokens: 500, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
             // (…and of EVERY drawn picture, 2026-11-26: anime and manga styling invites panels whatever the words say —
             //  anime-styles.ts → ANIME_TAIL says "never a manga page, panels", and this looks; about a cent a go)
@@ -490,7 +504,12 @@ export async function narratedSceneSeeds(o: {
             //  pasted into a corner of it — any story's: story-picture.ts)
             // (…and a NIGHT scene's sky, last in the same question — no extra call; its answer a line longer: NIGHT_ASKED)
             anthropicVision(storyGrimePrompt(visual, night), [pic], { maxTokens: night ? 420 : 360, model: "claude-sonnet-4-6" }).catch(() => ""),
+            // (…and IS IT THE SHEET'S PLACE — only where the scene has a sheet: story-picture.ts → storyPlacePrompt, live 2026-12-14)
+            place && placeUrl && cam !== "detail" && process.env.STORY_PLACE_CHECK !== "off" ? anthropicVision(storyPlacePrompt(`${place.name}: ${place.look}`), [pic, placeUrl], { maxTokens: 300, model: "claude-sonnet-4-6" }).catch(() => "") : Promise.resolve(""),
           ]);
+          const placeRead = parseStoryPlace(String(placeRaw || ""));
+          placeMiss = placeRead?.same === false;
+          if (placeRead) placeReads[i] = placeRead;
           const seen = castPics.length ? parseStoryCast(String(castRaw || ""), castPics.length) : [];
           // (…and whoever is drawn TWICE — the little brother on the sofa and again on the porch: story-picture.ts)
           const twice = castPics.length ? parseStoryTwice(String(castRaw || ""), castPics.length) : null;
@@ -517,6 +536,8 @@ export async function narratedSceneSeeds(o: {
           return null;
         }
       };
+      // (…and a place drawn other than its sheet, read in the same look — story-picture.ts → storyPlacePrompt, 2026-12-14)
+      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); return c && placeMiss ? { ...c, placeOff: true } : c; };
       // up to three goes: a failed draw is tried again, so is a picture that came back letterboxed (kept
       // only if every go did, and then the cut crops into it), and so is one the look found wrong — told
       // what was wrong. The best of the goes is kept, so a picky look can never leave a scene bare.
@@ -573,7 +594,7 @@ export async function narratedSceneSeeds(o: {
         const tier = faultTier(seenAs);
         const again = !cover && a < 2 && spendRedraw(purse, tier);
         const then = again ? "drawing it again" : cover ? "a band a crop puts right, and nothing else — covered, not drawn again" : a < 2 ? `the story's redraws${tier === "stare" ? " for a stare" : ""} are spent (${purse.spent} of ${purse.cap} in all, ${purse.spentStares} of ${purse.stares} on stares) — keeping its best try` : "keeping its best try";
-        const whyNow = [seenAs!.unclothed ? `somebody unclothed (${seenAs!.unclothedWho || "somewhere in it"})` : "", seenAs!.panels ? "split into panels" : "", seenAs!.seen.includes(false) ? `cast not in it (${here.map((c, n) => (seenAs!.seen[n] ? "" : `${c.name}${castRead[n] ? ` — their picture: ${castRead[n].own}; here: ${castRead[n].here}` : ""}`)).filter(Boolean).join("; ")})` : "", (seenAs!.twice || []).some(Boolean) ? "somebody drawn twice" : "", seenAs!.extra ? "somebody the words do not put there" : "", seenAs!.outside ? "whoever looks out stood outside" : "", seenAs!.lens?.length ? `${seenAs!.lens.join(" and ")} stared into the lens` : "", seenAs!.grimy ? "the place came out run-down" : "", seenAs!.inset ? "a smaller picture pasted into it" : "", seenAs!.notNight ? "a night scene drawn as dusk or day" : "", seenAs!.band ? `an empty band or a doubled strip (${[...seenAs!.band.sides, ...seenAs!.band.doubled.map((s) => `doubled ${s}`)].join(", ")})` : ""].filter(Boolean).join(", ");
+        const whyNow = [seenAs!.unclothed ? `somebody unclothed (${seenAs!.unclothedWho || "somewhere in it"})` : "", seenAs!.panels ? "split into panels" : "", seenAs!.seen.includes(false) ? `cast not in it (${here.map((c, n) => (seenAs!.seen[n] ? "" : `${c.name}${castRead[n] ? ` — their picture: ${castRead[n].own}; here: ${castRead[n].here}` : ""}`)).filter(Boolean).join("; ")})` : "", (seenAs!.twice || []).some(Boolean) ? "somebody drawn twice" : "", seenAs!.extra ? "somebody the words do not put there" : "", seenAs!.outside ? "whoever looks out stood outside" : "", seenAs!.lens?.length ? `${seenAs!.lens.join(" and ")} stared into the lens` : "", seenAs!.grimy ? "the place came out run-down" : "", seenAs!.inset ? "a smaller picture pasted into it" : "", seenAs!.notNight ? "a night scene drawn as dusk or day" : "", seenAs!.placeOff ? `another place than its sheet${placeReads[i] ? ` (sheet: ${placeReads[i]!.sheet}; here: ${placeReads[i]!.here})` : ""}` : "", seenAs!.band ? `an empty band or a doubled strip (${[...seenAs!.band.sides, ...seenAs!.band.doubled.map((s) => `doubled ${s}`)].join(", ")})` : ""].filter(Boolean).join(", ");
         goesOut[i]?.why.push(whyNow.slice(0, 320));
         console.log(`[narrated] scene ${i + 1} try ${a + 1}: ${whyNow} — ${then}`);
         if (!again) break;
