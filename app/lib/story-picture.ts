@@ -294,7 +294,7 @@ export function signatureLine(signatures: ReadonlyArray<string | null | undefine
     const f = String(s || "").replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never straightened[^]*$/, "").trim();
     return f ? `character ${k + 1} — ${f}` : "";
   }).filter(Boolean);
-  return parts.length ? ` A CREATURE IS ONLY ITSELF WITH WHAT MAKES IT IT — ${parts.join("; ")}. Small, far off or in shadow is NO excuse: if that creature is in the first image, these must be visible on it; a plain hood, cloak, sheet or shadow where they should be — no skull where a skull face is, no glowing eyes where they glow — means that character is NOT in the picture (false).` : "";
+  return parts.length ? ` A CREATURE IS ONLY ITSELF WITH WHAT MAKES IT IT — ${parts.join("; ")}. Small, far off or in shadow is NO excuse: if that creature is in the first image, these must be visible on it; a plain hood, cloak, sheet or shadow where they should be — no skull where a skull face is, no glowing eyes where they glow, a black or empty face where its face should be (glowing eyes in a dark hood are NOT a skull face) — means that character is NOT in the picture (false).` : "";
 }
 export function storyCastPrompt(refs: number, signatures: ReadonlyArray<string | null | undefined> = []): string {
   const n = Math.max(1, Math.min(3, Math.round(refs || 1)));
@@ -715,7 +715,7 @@ export function takePlaces(answer: unknown, scenes: number): { places: string[];
 export function farSignatureNote(name: string, signature: string | null | undefined): string {
   const n = String(name || "").replace(/\s+/g, " ").trim();
   const f = String(signature || "").replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never straightened[^]*$/, "").trim();
-  return n && f ? `However small, far off or deep in shadow ${n} is drawn, what makes ${n} ${n} is plainly there: ${f} — never a plain hooded, cloaked or shadowy shape.` : "";
+  return n && f ? `However small, far off or deep in shadow ${n} is drawn, what makes ${n} ${n} is plainly there: ${f} — never a plain hooded, cloaked or shadowy shape, and never a black or empty face where its face should be.` : "";
 }
 export function creatureNote(name: string, kind: string | null | undefined): string {
   const n = String(name || "").replace(/\s+/g, " ").trim();
@@ -1024,6 +1024,19 @@ export function placeNamed(visual: string | null | undefined, place: string | nu
   return `At ${hit.name}: ${v}`;
 }
 
+/** A SCENE THE WRITER GAVE NO PLACE (2026-12-14, the coordinator's third live run: scene 1, "A DETAIL: the empty bed's dented
+ *  pillow…", came back with no place while scenes 2 and 3 were "At the ward corridor:" — drawn with no sheet, it was a clean
+ *  green modern room): it is where the scenes beside it are — the one beside it when only one has a place, both when they
+ *  agree. Scenes either side at different places: left as it is (it could be either). */
+export function fillPlaceMarks(marks: ReadonlyArray<string | null | undefined>): string[] {
+  const m = (marks || []).map((x) => String(x || "").trim());
+  return m.map((x, i) => {
+    if (x) return x;
+    const before = m.slice(0, i).reverse().find(Boolean) || "", after = m.slice(i + 1).find(Boolean) || "";
+    if (before && after) return placeKey(before) === placeKey(after) ? after : "";
+    return before || after;
+  });
+}
 /** Which of the story's places a scene is set at: the first in the list that its words name — or -1. */
 export const scenePlace = (visual: string, places: ReadonlyArray<{ name: string }>): number => places.findIndex((p) => placeIn(visual || "", p.name));
 

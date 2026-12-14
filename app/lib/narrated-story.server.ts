@@ -67,7 +67,7 @@ import { markForFormat, markLine, moveLine, pictureText, scrubFranchise } from "
 import { castMarks } from "./story-picture";
 // ONE OUTFIT A PERSON, ONE FACE (2026-12-12 — story-wardrobe.ts): what each person wears is decided once for the whole story
 // and said in every picture they are in; their face is the portrait's, said in words; and no torch in a hand nobody wrote
-import { entryWorn, faceHeld, nightHands, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
+import { castLock, entryWorn, faceHeld, nightHands, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
@@ -120,7 +120,7 @@ export const narratorFor = (template: string | undefined, picked?: string | null
 
 /** What a picture model must keep about the characters it is shown. Said once, for people and
  *  creatures alike — and it draws ONLY who the scene names, whoever else is on a reference. */
-const CAST_LOCK = "CRITICAL: every character taken from a reference image is the EXACT same one here — the same face, body, colours, fur or skin, markings, hair and clothing, and nothing added to what it wears. A creature stays a creature and a cartoon character stays a cartoon character: never made human, never redrawn in another style. A real person stays the exact same individual at the same age. Each keeps its own colours whatever this scene's lighting. Draw ONLY the characters named for this picture — nobody else from the reference images.";
+// (story-wardrobe.ts → castLock: the same lock, with whoever the story dresses let out of "the same clothing")
 
 /** One picture from a prompt of any length (the shared helpers cut a prompt at ~460 characters, which is where
  *  a scene's cast notes live), on the good model — and, when it refuses or cannot be reached, on the next one
@@ -427,7 +427,9 @@ export async function narratedSceneSeeds(o: {
       const stareHere = stareCounts(cam, written);
       // (a genre whose world is its OWN — Fantasy, film-genres.ts → ownWorld — is told everybody is clothed, and not that
       //  its places look the way they look TODAY: "no cottage and no castle unless they name one", 2026-11-25)
-      const promptOf = (withPlace: boolean): string => `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}${night ? ` ${NIGHT_LINE} ${NIGHT_STYLE_LIGHT}` : ""} Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : ""}${cam ? ` ${cameraLine(cam, aspect)}` : ""} ${[...notes, ...(withPlace ? placeNotes : [])].join(" ")}${(withPlace ? refs : people).length ? ` ${CAST_LOCK}` : ""} ${ONE_PICTURE} ${NO_EXTRAS}${here.length ? ` ${NO_LENS}` : ""}${insideNote(visual) ? ` ${INSIDE_STAYS} ${DOORS_SHUT} ${TRUE_SIZE}` : ""}${tmpl.childSafe || tmpl.ownWorld ? ` ${DRESSED}` : ` ${TODAY_LOOK}`}${!tmpl.childSafe && shadowNote(visual) ? ` ${SHADOW_SHAPE}` : ""} ${STORY_SOUND} ${NOTHING_WRITTEN}`;
+      // (whoever the story dresses here is let out of the lock's "the same clothing" — story-wardrobe.ts → castLock)
+      const dressedHere = wardrobeOn && cam !== "detail" ? here.filter((c) => (c.kind || "person") === "person" && (({ worn, from }) => from !== "portrait" && !!worn.trim())(wornIn(c.name, i))).map((c) => c.name) : [];
+      const promptOf = (withPlace: boolean): string => `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}${night ? ` ${NIGHT_LINE} ${NIGHT_STYLE_LIGHT}` : ""} Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : ""}${cam ? ` ${cameraLine(cam, aspect)}` : ""} ${[...notes, ...(withPlace ? placeNotes : [])].join(" ")}${(withPlace ? refs : people).length ? ` ${castLock(dressedHere)}` : ""} ${ONE_PICTURE} ${NO_EXTRAS}${here.length ? ` ${NO_LENS}` : ""}${insideNote(visual) ? ` ${INSIDE_STAYS} ${DOORS_SHUT} ${TRUE_SIZE}` : ""}${tmpl.childSafe || tmpl.ownWorld ? ` ${DRESSED}` : ` ${TODAY_LOOK}`}${!tmpl.childSafe && shadowNote(visual) ? ` ${SHADOW_SHAPE}` : ""} ${STORY_SOUND} ${NOTHING_WRITTEN}`;
       // …and THE PICTURE IS LOOKED AT before it is kept: is each of the maker's cast in it (never asked
       // about clothes — a story dresses people for the part), and is it one picture. The cast is looked for
       // whenever the scene has any; panels only where the words described two moments (that is when a
