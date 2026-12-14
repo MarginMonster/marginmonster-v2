@@ -51,11 +51,11 @@ import { lyricLinesOf, sceneLineTimes } from "./lyric-sync";
 import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
-import { TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
+import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { speakerKey, takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
-import { WHAT_FRIGHTENS, fillPlaceMarks, inheritPlaces, keepGuess, placeNamed, placesAsk, takePlaces } from "./story-picture";
+import { WHAT_FRIGHTENS, fillPlaceMarks, inheritPlaces, keepGuess, mainMarkOf, pickedPlaceIn, placeNamed, placesAsk, takePlaces } from "./story-picture";
 // PROPS & MOVES (2026-11-26, SPEC-S16): what a told story's characters always have, their moves — and nobody else's character
 import { ORIGINAL_CAST, castMoves, dealMarkThings, franchiseIn, markForFormat, markLead, markOf, markWriter, normalizeCastEntry, peelMark, scrubFranchise, setMarkIn, withMark } from "./character-mark";
 import { castEntry, sameCharacter } from "./story-picture";
@@ -1074,6 +1074,8 @@ export async function previewFilmTreatment(opts: {
       // (natural-lines.ts — "any clocks should be digital… tell this to the writer": a told story's pictures too)
       // (…AND A ROLE IS DRESSED FOR — natural-lines.ts → TOLD_WARDROBE, 2026-12-14: it was said only to a storyteller template's
       //  writer, never here; a Horror, Drama or Comedy STORY is written in this branch, and Daniel stayed in his flannel as the porter)
+      // (…AND A SHORT STORY STAYS IN ONE PLACE — natural-lines.ts → toldOnePlace, 2026-12-14)
+      (scenes <= 4 && !one ? `${toldOnePlace(scenes)}\n` : "") +
       `${TOLD_WARDROBE}\n` +
       `${CLOCKS_DIGITAL}\n` + `${WARDROBE_FIXED}\n` + `${IDEA_PARTS}\n` + `${PREMISE_HOLDS}\n` +
       (one ? `Read in order, the captions carry this part of the story on, in the one voice that tells all of it.\n` : `Read in order, the captions are the whole story, start to finish, in one voice.\n`) +
@@ -2151,6 +2153,29 @@ export async function previewFilmTreatment(opts: {
   // in it, each entry one line, what they always have moved to the END as its tag — its parts capped, fit for the story (no
   // weapon in a children's story, no move in a horror one) — a comma after the name, and 400 characters at most with the
   // tag whole.
+  // AN EMPTY CAST IS A FAULT (2026-12-14, live bd93e975: "cast": [] — no outfit for anybody, the porter drawn in his portrait's
+  // plaid). A picked character the writer returned no entry for is asked for ONCE more, those lines only (natural-lines.ts →
+  // castLinesAsk); what still comes back without them is their own look, so the cast is never empty — and a role's working
+  // clothes are then the picture's (story-wardrobe.ts → roleOutfit).
+  if (narrated && castChosen.length) {
+    const have = (Array.isArray(parsed.cast) ? parsed.cast : []).filter((e): e is string => typeof e === "string" && !!e.trim());
+    const missing = castChosen.filter((c) => !have.some((e) => sameCharacter(entryName(e), c.name)));
+    if (missing.length) {
+      const lookOf = (c: (typeof castChosen)[number]): string => castPlainFor(peelMark(c.desc || "").text) || c.name;
+      let got: string[] = [];
+      try {
+        const raw = await anthropicText(castLinesAsk({ people: missing.map((c) => ({ name: c.name, look: lookOf(c) })), idea: topic, visuals: list.map((s) => s.visual) }), {
+          model: "claude-sonnet-5", maxTokens: 700,
+          jsonSchema: { name: "story_cast", schema: { type: "object", properties: { cast: { type: "array", items: { type: "string" } } }, required: ["cast"], additionalProperties: false } },
+        });
+        got = takeCastLines(JSON.parse(raw), missing.map((c) => c.name));
+      } catch (e) {
+        console.error(`[film] the cast lines could not be asked for again: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
+      }
+      console.log(`[film] the writer returned no cast entry for ${missing.map((c) => c.name).join(", ")} — asked again: ${got.length} of ${missing.length} came back`);
+      parsed.cast = [...have, ...missing.map((c) => got.find((e) => sameCharacter(entryName(e), c.name)) || `${c.name}, ${lookOf(c)}`)];
+    }
+  }
   const castIp = narrated && Array.isArray(parsed.cast) ? parsed.cast.map((e) => (typeof e === "string" ? franchiseIn(e, keepNames) : null)).find(Boolean) || null : null;
   // (…and outside a drawn story nobody leaves the writer with a thing or a move it invented — whatever it wrote: the chosen
   //  characters' own are set back below, from their cards — `inventMarks`, above)
@@ -2309,7 +2334,8 @@ export async function previewFilmTreatment(opts: {
   }
   // …and a scene set at one of them says so in its own words ("At the ferry: …") when they did not already
   // (…and a scene given no place is where the scenes beside it are — story-picture.ts → fillPlaceMarks)
-  if (places.length) { const marks = fillPlaceMarks(placeMarks); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }
+  //  (…and when the maker PICKED the place, a scene still without one is at the story's main place — story-picture.ts → mainMarkOf)
+  if (places.length) { const marks = fillPlaceMarks(placeMarks, pickedPlaceIn(typedIdea) ? mainMarkOf(placeMarks, places) : ""); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }
   // PROPS & MOVES, AS THE STORY LEAVES ITS WRITER (SPEC-S16, character-mark.ts) — a told story only:
   //  · a face the MAKER chose has exactly what its card gave it, and nothing the writer added: its reference is its own
   //    photo, which shows nothing new, and a thing said only in words is drawn differently in every picture (the places

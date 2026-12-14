@@ -24,7 +24,40 @@
 import { nameWords } from "./narrated-core.ts";
 
 /** What one person wears in one scene, and why. `over`: worn OVER the portrait's clothes (a coat, an apron). */
-export type Worn = { worn: string; from: "story" | "night" | "portrait"; over?: boolean };
+export type Worn = { worn: string; from: "story" | "night" | "portrait" | "table"; over?: boolean };
+
+/** THE WORKING CLOTHES OF A ROLE, when the writer gave the person none (2026-12-14, live bd93e975: "cast": [] came back, and the
+ *  night porter was drawn in his portrait's plaid). Only the idea's OWN lead role: its first five words ("A night porter at…",
+ *  "Sam, a night guard…") or "as a …" — never a role somebody else in it has ("waits for the doctor", "calls the police"). */
+const ROLE_OUTFITS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bporters?\b/i, "a navy short-sleeved porter tunic with an ID badge on a lanyard, navy work trousers and black work shoes"],
+  [/\bnurses?\b/i, "navy short-sleeved nurse's scrubs, an ID badge on a lanyard and white clogs"],
+  [/\b(?:doctors?|surgeons?|physicians?)\b/i, "a white long-sleeved doctor's coat over light blue scrubs, an ID badge and a stethoscope around the neck"],
+  [/\bparamedics?\b/i, "a dark green long-sleeved paramedic uniform with reflective stripes and black boots"],
+  [/\b(?:security guards?|guards?|night ?watchm[ae]n|watchm[ae]n)\b/i, "a black long-sleeved security uniform shirt with epaulettes, black trousers, a duty belt and black boots"],
+  [/\b(?:police ?(?:man|woman|officers?)|policem[ae]n|policewom[ae]n|cops?|patrol officers?|deputy|deputies|sheriffs?)\b/i, "a navy long-sleeved police uniform shirt with a silver badge, navy trousers, a duty belt and black boots"],
+  [/\b(?:chefs?|cooks?)\b/i, "a white double-breasted long-sleeved chef's jacket, black-and-white check trousers and a white apron"],
+  [/\bmechanics?\b/i, "grey long-sleeved mechanic's coveralls with oil stains and black work boots"],
+  [/\bsoldiers?\b/i, "a green camouflage long-sleeved army uniform, a tan belt and brown combat boots"],
+  [/\b(?:priests?|vicars?|pastors?|chaplains?)\b/i, "a black long-sleeved clerical shirt with a white collar, black trousers and black shoes"],
+  [/\b(?:cleaners?|janitors?|custodians?)\b/i, "a grey short-sleeved janitor's uniform shirt, grey work trousers and black work shoes"],
+  [/\b(?:firefighters?|firem[ae]n)\b/i, "a tan firefighter's turnout coat and trousers with yellow reflective stripes and black boots"],
+  [/\bfarmers?\b/i, "a faded blue long-sleeved denim work shirt, brown canvas overalls and muddy rubber boots"],
+  [/\bteachers?\b/i, "a pale blue long-sleeved button-down shirt, grey trousers and brown leather shoes"],
+  [/\bpilots?\b/i, "a white short-sleeved pilot's shirt with black-and-gold epaulettes, black trousers and black shoes"],
+  [/\b(?:waiters?|waitress(?:es)?|bartenders?)\b/i, "a white long-sleeved shirt, a black waistcoat, black trousers and a black apron"],
+];
+export function roleOutfit(idea: string | null | undefined): { role: string; worn: string } | null {
+  const s = String(idea || "").replace(/\s+/g, " ").trim();
+  const lead = s.split(" ").slice(0, 5).join(" ");
+  // (a job is its words up to the first that joins it to the rest: "a dog groomer AND the dogs…")
+  const jobWords = (w: string | undefined): string => String(w || "").split(/\s+\b(?:and|but|or|who|whose|at|in|on|for|when|while|with|until|the|a|an|is|was|has|had)\b/i)[0].trim();
+  const asA = jobWords(/\b(?:works? as|working as|job as|as)\s+(?:a|an)\s+((?:[a-z-]+\s+){0,2}[a-z-]+)/i.exec(s)?.[1]);
+  for (const [re, worn] of ROLE_OUTFITS) { const m = re.exec(lead) || re.exec(asA); if (m) return { role: m[0].toLowerCase(), worn }; }
+  // ("uniform for <role>": a job the table does not know, said as one)
+  const job = jobWords(/\b(?:works? as|working as|job as)\s+(?:a|an)\s+((?:[a-z-]+\s+){0,2}[a-z-]+)/i.exec(s)?.[1]);
+  return job ? { role: job.toLowerCase(), worn: `the plain everyday work uniform of a ${job.toLowerCase()}` } : null;
+}
 
 /** The nightclothes of a story set today, and of one whose world is its own (film-genres.ts → ownWorld). One fixed
  *  description each: the same words in every scene are what keep the same garment. */
@@ -177,13 +210,13 @@ export const DAY_NAMED = /\b(?:morning|sunrise|daylight|sunlight|sunlit|sunny|no
  *  of the story in its order — its words (the picture's, then the narration's), whether {name} is in its picture, and
  *  whether it is at night. `others`: everybody else the story names. `entry`: the outfit their "cast" entry gives them
  *  (entryWorn) — the story's own dress from its first scene. */
-export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: string; in: boolean; night?: boolean }>; others?: ReadonlyArray<string>; ownWorld?: boolean; entry?: string | null }): Array<Worn | null> {
-  const PORTRAIT: Worn = tidy(o.entry) ? { worn: tidy(o.entry).slice(0, 140), from: "story" } : { worn: "", from: "portrait" };
+export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: string; in: boolean; night?: boolean }>; others?: ReadonlyArray<string>; ownWorld?: boolean; entry?: string | null; /** a role's working clothes, when the writer gave none — roleOutfit */ table?: string | null }): Array<Worn | null> {
+  const PORTRAIT: Worn = tidy(o.entry) ? { worn: tidy(o.entry).slice(0, 140), from: "story" } : tidy(o.table) ? { worn: tidy(o.table).slice(0, 140), from: "table" } : { worn: "", from: "portrait" };
   const nightclothes: Worn = { worn: o.ownWorld ? NIGHTCLOTHES_OWN_WORLD : NIGHTCLOTHES, from: "night" };
   let base: Worn = PORTRAIT;
   // (the writer's ONE exact outfit, off the cast entry, is the line in every scene: a scene that only re-words it — "in his
   //  uniform" — is not a new outfit; only a CHANGE the words show is. 2026-12-14, TOLD_WARDROBE)
-  const fixed = PORTRAIT.from === "story";
+  const fixed = PORTRAIT.from === "story" || PORTRAIT.from === "table";
   let night: Worn | null = null; // on while it is their night
   const out: Array<Worn | null> = [];
   o.scenes.forEach((s, i) => {

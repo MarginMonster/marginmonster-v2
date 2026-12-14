@@ -97,7 +97,7 @@ test("the words say where: a scene the writer set at a place, whose words do not
   assert.ok(engine.includes("where: { type: \"string\" }, place: { type: \"string\" }, shot: { type: \"string\" },"));
   const read1 = engine.indexOf("const saidPlaces = list.map((s) => (typeof (s as { place?: unknown }).place === \"string\"");
   const tidy = engine.indexOf("list = list.map((s, i) => ({\n    visual: s.visual,");
-  const fold = engine.indexOf("if (places.length) { const marks = fillPlaceMarks(placeMarks); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }");
+  const fold = engine.indexOf("if (places.length) { const marks = fillPlaceMarks(placeMarks, pickedPlaceIn(typedIdea) ? mainMarkOf(placeMarks, places) : \"\"); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }");
   assert.ok(read1 > 0 && tidy > read1 && fold > tidy, "read, tidied, then folded");
 });
 
@@ -179,7 +179,7 @@ test("where the pictures are drawn: one sheet per place, beside the portraits, t
   const nar = read("app", "lib", "narrated-story.server.ts");
   const fn = nar.slice(nar.indexOf("export async function narratedSceneSeeds("), nar.indexOf("/** DRAW ONE CHARACTER AGAIN."));
   // which places: the ones the WHOLE story comes back to (not only the scenes drawn in this call) — and one switch
-  assert.ok(fn.includes("const wanted = process.env.STORY_PLACES !== \"off\" && !sheetRef ? recurringPlaces(scenes.map((s) => s?.visual || \"\"), placeList, placeCards.map((c) => c.name)) : [];"));
+  assert.ok(fn.includes("const wanted = process.env.STORY_PLACES !== \"off\" && !sheetRef ? recurringPlaces(scenes.map((s) => s?.visual || \"\"), placeList, placeCards.map((c) => c.name), mainPlace) : [];"));
   // a sheet that came in with the token is used again when it is still this story's and still on our disk
   assert.ok(fn.includes("const placeCards: StoryPlaceRef[] = placesStillIn(carried.places, placeList).filter((c) => fs.existsSync(path.join(RENDERS(), path.basename(c.img))));"));
   assert.ok(fn.includes("const needPlaces = wanted.filter((p) => p.scenes.some((i) => todo.includes(i)) && !sheetFor(p.name));"), "only a sheet a scene being drawn NOW needs, and does not have");
@@ -304,7 +304,7 @@ test("the next episode opens in the same place: the writer is told, the sheet is
   assert.ok(page.includes("return brief ? { brief, ownCast: want.narrated ? castToken(castCardsOf(from.metaJson), placesOf(from.metaJson)) : \"\" } : null;"));
   const nar = read("app", "lib", "narrated-story.server.ts");
   const cards = nar.indexOf("const placeCards: StoryPlaceRef[] = placesStillIn(carried.places, placeList)");
-  const wanted = nar.indexOf("recurringPlaces(scenes.map((s) => s?.visual || \"\"), placeList, placeCards.map((c) => c.name))");
+  const wanted = nar.indexOf("recurringPlaces(scenes.map((s) => s?.visual || \"\"), placeList, placeCards.map((c) => c.name), mainPlace)");
   assert.ok(cards > 0 && wanted > cards, "the carried sheets first, then which places are drawn from one");
   // a sheet is only ever THIS story's: carried under a name the new episode does not list, it is left behind
   assert.deepEqual(placesStillIn(placesOf(prev.metaJson), ["the lighthouse: a tall white tower with one red band"]), []);

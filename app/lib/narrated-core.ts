@@ -702,7 +702,9 @@ export type TimingRecord = {
   /** what each picked person wore — the writer's outfit, then each scene's picture (narrated-story.server.ts → wardrobeTrace) */
   wardrobe?: Array<{ name: string; wrote: string; scenes: Array<{ worn: string; from: string } | null> }>;
   /** where each scene was set, and whether its place had a design sheet — narrated-story.server.ts → placeTrace */
-  places?: { listed: string[]; scenes: Array<{ place: string; sheeted: boolean; sheet: boolean }>; passed?: Array<boolean | null> };
+  places?: { listed: string[]; main?: string; scenes: Array<{ place: string; sheeted: boolean; sheet: boolean }>; passed?: Array<boolean | null> };
+  /** how many goes each scene's picture took, and why each was drawn again (null: not drawn in the job) */
+  goes?: Array<{ goes: number; why: string[] } | null>;
   /** how much of the script was heard and sure (0 to 1); what the FIRST listen had heard when a softer
    *  second one was made; and whether the softer one was the one kept */
   share: number;

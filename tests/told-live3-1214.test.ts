@@ -29,7 +29,7 @@ test("a scene the writer gave no place is where the scenes beside it are", () =>
   assert.deepEqual(fillPlaceMarks(["the ward", "", "the car park"]), ["the ward", "", "the car park"], "between two places: left as it is");
   assert.deepEqual(fillPlaceMarks(["the ward", "", ""]), ["the ward", "the ward", "the ward"]);
   assert.deepEqual(fillPlaceMarks(["", ""]), ["", ""]);
-  assert.ok(src("../app/lib/film-engine.server.ts").includes("const marks = fillPlaceMarks(placeMarks); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) }));"));
+  assert.ok(src("../app/lib/film-engine.server.ts").includes("const marks = fillPlaceMarks(placeMarks, pickedPlaceIn(typedIdea) ? mainMarkOf(placeMarks, places) : \"\"); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) }));"));
 });
 
 test("a low angle is the camera's — nobody looks up because of it", () => {

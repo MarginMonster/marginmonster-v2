@@ -40,7 +40,7 @@ export const STORY_SHOTS: Record<StoryShot, ShotSpec> = {
   //  of the bakery with an empty cream band under it, 2026-11-26 — full-frame.ts)
   wide: {
     write: "WIDE — the place is the picture: we see it whole, from far back, and whoever is in it is small in it (a quarter of the frame's height at most); say what fills the TOP of the picture and what fills the BOTTOM (the ceiling and the floor, the sky and the ground)",
-    camera: "CAMERA: a wide shot from far back — the place fills the frame and every figure in it is small, a quarter of the picture's height at most, each at its true size beside the others and the place (whoever is farther away is smaller).",
+    camera: "CAMERA: a wide shot from far back — the place fills the frame and every figure in it is small, a quarter of the picture's height at most, each at its true size beside the others and the place (whoever is farther away is smaller). Each person stands where a light in the place falls on them — a lamp, a lit doorway, a window — so they read plainly as themselves, never a black shape in an unlit stretch.",
     motion: "The camera drifts very slowly forward. Everybody holds their place; only small movement.",
     far: true,
   },

@@ -1138,7 +1138,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         //  in, and what each scene's picture was dressed as; readable right after "Write it and draw it", before any Generate)
         const wardrobe = isAdminEmail(account.email) ? (await import("../lib/narrated-story.server")).wardrobeTrace({ treatment: tr0, cast: storyCast, template: tmpl.key, idea: topic }) : undefined;
         // (…and where each scene was set: its place, whether that place had a design sheet, whether its picture was drawn WITH it)
-        const places = isAdminEmail(account.email) ? { ...(await import("../lib/narrated-story.server")).placeTrace({ treatment: tr0, castRef: r.castRef }), passed: r.placePassed || [] } : undefined;
+        const places = isAdminEmail(account.email) ? { ...(await import("../lib/narrated-story.server")).placeTrace({ treatment: tr0, castRef: r.castRef, idea: topic }), passed: r.placePassed || [], goes: r.sceneGoes || [] } : undefined;
         return json({ ok: true, sceneImgs: r.sceneImgs, sceneFaults: r.sceneFaults, sceneChecks: r.sceneChecks, treatment: tr0, propForScene: {}, castRef: r.castRef, castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}), ...(places ? { places } : {}) });
       }
       if (tmpl.lipSyncSinger) {

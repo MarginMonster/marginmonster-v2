@@ -294,12 +294,12 @@ export function signatureLine(signatures: ReadonlyArray<string | null | undefine
     const f = String(s || "").replace(/^ALWAYS, EVERY FRAME[^:]*:\s*/, "").replace(/\s*—\s*never straightened[^]*$/, "").trim();
     return f ? `character ${k + 1} — ${f}` : "";
   }).filter(Boolean);
-  return parts.length ? ` A CREATURE IS ONLY ITSELF WITH WHAT MAKES IT IT — ${parts.join("; ")}. Small, far off or in shadow is NO excuse: if that creature is in the first image, these must be visible on it; a plain hood, cloak, sheet or shadow where they should be — no skull where a skull face is, no glowing eyes where they glow, a black or empty face where its face should be (glowing eyes in a dark hood are NOT a skull face) — means that character is NOT in the picture (false).` : "";
+  return parts.length ? ` A CREATURE IS ONLY ITSELF WITH WHAT MAKES IT IT — ${parts.join("; ")}. Small, far off or in shadow is NO excuse: if that creature is in the first image, these must be visible on it; a plain hood, cloak, sheet or shadow where they should be — no skull where a skull face is, no glowing eyes where they glow, a black or empty face where its face should be (glowing eyes in a dark hood are NOT a skull face) — means that character is NOT in the picture (false). The COLOURS said are part of it: say the colour you see of each one, and the same part in another colour (orange or red flames where they are cold-blue) is NOT it (false).` : "";
 }
 export function storyCastPrompt(refs: number, signatures: ReadonlyArray<string | null | undefined> = []): string {
   const n = Math.max(1, Math.min(3, Math.round(refs || 1)));
   const who = `The FIRST image is a picture from an illustrated story. The ${n === 1 ? "image after it is the one character" : `${n} images after it are the ${n} characters`} who must be in it (${Array.from({ length: n }, (_, k) => `character ${k + 1} is the ${NTH[k]} image`).join(", ")}).`;
-  return `${who} For EACH character, first write down in a few words what identifies them in their OWN image — for a person: hair colour, hair length and style (or bald), skin tone, apparent age, build, beard or none, and what is on their head (a cap or hat, or none); for a creature or cartoon: what kind of creature, HOW IT IS BUILT (standing upright on two legs like a person, or going on four legs like an animal; a body covered in fur, scales or bare skin), its colours, the shape of its ears, its markings, and what it wears — and then the one in the first image who is closest to that, in the same few words (or "nobody"). Then COMPARE the two descriptions you wrote and say whether that character IS in the first image. It is the same individual only if the hair colour, the skin tone and the apparent age all agree (for a creature or cartoon: the kind of creature, how it is built, its colours, its ears and its markings). Seen from behind, small in the frame or in different clothes still counts — for a PERSON clothes do NOT matter, a story dresses people for the part. A creature or cartoon is another matter: an ordinary animal on four legs is NOT an upright creature, and a human being with that creature's head — a person's body in ordinary clothes — is NOT that creature either. If your two descriptions differ in hair colour (silver against brown, red against black), in skin tone or clearly in age — or, for a creature, in what kind of creature it is, in how it is built, in its colour, its ears or its markings — the answer is false. For a PERSON whose face is clearly seen in both, a full beard against a clean-shaven chin is false too (stubble, a shadow, or a face too small, too dark or too turned away to tell is NOT a difference); so is a bald or shaved head against a full head of hair, and a clearly different build (a heavy-set man against a lean one). A cap or hat in their OWN image that is gone here is false too — unless they are in bed, asleep or bathing in this picture. (2026-12-14: a bald, rounder man was passed as the bearded man in a camo cap.)${signatureLine(signatures.slice(0, n))} Last, for EACH character, look across the WHOLE first image for a second copy of them — the same person drawn again somewhere else in the same picture (on the sofa and again outside the window), not a reflection in a mirror or glass. Reply with ONLY this JSON: {"own": ["…" for each character], "inPicture": ["…" for each], "seen": [true or false for each, in order], "twice": [true if that character is drawn more than once, else false — for each, in order]}.`;
+  return `${who} For EACH character, first write down in a few words what identifies them in their OWN image — for a person: hair colour, hair length and style (or bald), skin tone, apparent age, build, beard or none, and what is on their head (a cap or hat, or none); for a creature or cartoon: what kind of creature, HOW IT IS BUILT (standing upright on two legs like a person, or going on four legs like an animal; a body covered in fur, scales or bare skin), its colours, the shape of its ears, its markings, and what it wears — and then the one in the first image who is closest to that, in the same few words (or "nobody"). Then COMPARE the two descriptions you wrote and say whether that character IS in the first image. It is the same individual only if the hair colour, the skin tone and the apparent age all agree (for a creature or cartoon: the kind of creature, how it is built, its colours, its ears and its markings). Seen from behind, small in the frame or in different clothes still counts — for a PERSON clothes do NOT matter, a story dresses people for the part. A creature or cartoon is another matter: an ordinary animal on four legs is NOT an upright creature, and a human being with that creature's head — a person's body in ordinary clothes — is NOT that creature either. If your two descriptions differ in hair colour (silver against brown, red against black), in skin tone or clearly in age — or, for a creature, in what kind of creature it is, in how it is built, in its colour, its ears or its markings — the answer is false. For a PERSON whose face is clearly seen in both, a full beard against a clean-shaven chin is false too (stubble, a shadow, or a face too small, too dark or too turned away to tell is NOT a difference); so is a bald or shaved head against a full head of hair, and a clearly different build (a heavy-set man against a lean one). A cap or hat in their OWN image that is gone here is false too — unless they are in bed, asleep or bathing in this picture. A character who is only a HEAD or a FACE with no body standing in the place — cut out and pasted in, inside a pane, a frame, a poster or a rectangle floating in the scene — is NOT in the picture (false). (2026-12-14: a bald, rounder man was passed as the bearded man in a camo cap.)${signatureLine(signatures.slice(0, n))} Last, for EACH character, look across the WHOLE first image for a second copy of them — the same person drawn again somewhere else in the same picture (on the sofa and again outside the window), not a reflection in a mirror or glass. Reply with ONLY this JSON: {"own": ["…" for each character], "inPicture": ["…" for each], "seen": [true or false for each, in order], "twice": [true if that character is drawn more than once, else false — for each, in order]}.`;
 }
 
 /** ANYBODY THE WORDS DO NOT PUT THERE — asked of every picture, with its own words (2026-11-24: a told horror
@@ -354,7 +354,7 @@ export function parseStoryUnclothed(raw: string): { unclothed: boolean; who: str
 // (…and, for a NIGHT scene only, its sky — NIGHT_ASKED, 2026-11-25: a day scene's question is word for word as it was tuned)
 export function storyGrimePrompt(visual: string, night = false): string {
   const words = String(visual || "").replace(/\s+/g, " ").replace(/"/g, "'").trim().replace(/[.\s]+$/, "").slice(0, 600);
-  return `The image is a picture from an illustrated story. It was asked to show exactly this: "${words}". First look at the PLACE and describe in a few words its walls, floor and windows and the state they are in. "grimy" is true only if the place looks dirty, stained, damp, peeling, cracked, crumbling, dusty or abandoned — and those words do not say it is old, abandoned or ruined; an ordinary clean home that is simply dark at night is NOT grimy. Then look at the WHOLE frame, corner to corner: "inset" is true only if a SMALLER separate picture sits inside this one — a framed box, a picture-in-picture, a second view or a close-up pasted into a corner or along an edge. A window, a mirror, a screen or a doorway that belongs to the scene is NOT an inset.${night ? ` ${NIGHT_ASKED}` : ""} Reply with ONLY this JSON: {"place": "…", "grimy": true or false, "corners": "what is in each corner, in a few words", "inset": true or false${night ? ', "outdoors": "how the sky and the outdoors are lit, in a few words", "sky": "night" or "dusk" or "day"' : ""}}.`;
+  return `The image is a picture from an illustrated story. It was asked to show exactly this: "${words}". First look at the PLACE and describe in a few words its walls, floor and windows and the state they are in. "grimy" is true only if the place looks dirty, stained, damp, peeling, cracked, crumbling, dusty or abandoned — and those words do not say it is old, abandoned or ruined; an ordinary clean home that is simply dark at night is NOT grimy. Then look at the WHOLE frame, corner to corner: "inset" is true only if a SMALLER separate picture sits inside this one — a framed box, a picture-in-picture, a second view or a close-up pasted into a corner or along an edge. A window, a mirror, a screen or a doorway that belongs to the scene is NOT an inset. But a pane, frame, poster or rectangle FLOATING in the scene with heads or faces inside it (heads with no bodies, cut out and pasted in), even one meant as glass, IS an inset (true).${night ? ` ${NIGHT_ASKED}` : ""} Reply with ONLY this JSON: {"place": "…", "grimy": true or false, "corners": "what is in each corner, in a few words", "inset": true or false${night ? ', "outdoors": "how the sky and the outdoors are lit, in a few words", "sky": "night" or "dusk" or "day"' : ""}}.`;
 }
 /** …its answer — null when it cannot be read. */
 export function parseStoryGrime(raw: string): boolean | null {
@@ -1028,14 +1028,32 @@ export function placeNamed(visual: string | null | undefined, place: string | nu
  *  pillow…", came back with no place while scenes 2 and 3 were "At the ward corridor:" — drawn with no sheet, it was a clean
  *  green modern room): it is where the scenes beside it are — the one beside it when only one has a place, both when they
  *  agree. Scenes either side at different places: left as it is (it could be either). */
-export function fillPlaceMarks(marks: ReadonlyArray<string | null | undefined>): string[] {
+export function fillPlaceMarks(marks: ReadonlyArray<string | null | undefined>, main = ""): string[] {
   const m = (marks || []).map((x) => String(x || "").trim());
   return m.map((x, i) => {
     if (x) return x;
     const before = m.slice(0, i).reverse().find(Boolean) || "", after = m.slice(i + 1).find(Boolean) || "";
-    if (before && after) return placeKey(before) === placeKey(after) ? after : "";
-    return before || after;
+    // (…and when the maker PICKED the place, a scene still without one is at the story's main place — mainMarkOf)
+    if (before && after) return placeKey(before) === placeKey(after) ? after : String(main || "").trim();
+    return before || after || String(main || "").trim();
   });
+}
+/** THE PLACE THE MAKER PICKED, read back off the idea (film-genres.ts → placedIdea writes it: "… It all happens here: <where>.").
+ *  "" when no place was picked. */
+export function pickedPlaceIn(idea: string | null | undefined): string {
+  return /\bIt all happens (?:here|in one place): ([^]+?)\.?\s*$/.exec(String(idea || "").trim())?.[1]?.trim() || "";
+}
+/** THE STORY'S MAIN PLACE — of the writer's listed places, the one most scenes are set at (the first listed on a tie, and when no
+ *  scene names one). `marks`: what the writer marked each scene with; `entries`: the places it listed ("name: look"). */
+export function mainMarkOf(marks: ReadonlyArray<string | null | undefined>, entries: ReadonlyArray<string | null | undefined>): string {
+  const names = (entries || []).map((e) => placeEntry(String(e || "")).name).filter(Boolean);
+  const count = (n: string): number => (marks || []).filter((m) => placeKey(String(m || "")) === placeKey(n)).length;
+  return names.reduce((best, n) => (count(n) > count(best) ? n : best), names[0] || "");
+}
+/** …the same, from the scenes' own words (a storyboard's scenes already say "At <place>: …"). */
+export function mainPlaceOf(visuals: ReadonlyArray<string | null | undefined>, entries: ReadonlyArray<string | null | undefined>): string {
+  const places = (entries || []).map((e) => placeEntry(String(e || ""))).filter((p) => p.name);
+  return mainMarkOf((visuals || []).map((v) => places[scenePlace(String(v || ""), places)]?.name || ""), entries);
 }
 /** Which of the story's places a scene is set at: the first in the list that its words name — or -1. */
 export const scenePlace = (visual: string, places: ReadonlyArray<{ name: string }>): number => places.findIndex((p) => placeIn(visual || "", p.name));
@@ -1043,14 +1061,16 @@ export const scenePlace = (visual: string, places: ReadonlyArray<{ name: string 
 /** The places worth a sheet: the ones at least TWO of the story's scenes are set at (a place seen once
  *  cannot drift) — the most used first, STORY_PLACE_MAX at most — each with the scenes that are set there
  *  (a scene is set at one place: the first of the list it names). */
-export function recurringPlaces(visuals: ReadonlyArray<string | null | undefined>, entries: ReadonlyArray<string | null | undefined>, have: ReadonlyArray<string> = []): Array<{ name: string; look: string; scenes: number[] }> {
+// (`main`: the story's main place when the maker PICKED one — mainPlaceOf. It has a sheet even when one scene names it, and the
+//  scenes that name no place are set there: 2026-12-14, three scenes in three listed rooms of the picked Hospital, no sheet)
+export function recurringPlaces(visuals: ReadonlyArray<string | null | undefined>, entries: ReadonlyArray<string | null | undefined>, have: ReadonlyArray<string> = [], main = ""): Array<{ name: string; look: string; scenes: number[] }> {
   const places = (entries || []).map((e) => placeEntry(String(e || ""))).filter((p, k, a) => p.name && p.look.length > 12 && a.findIndex((x) => placeKey(x.name) === placeKey(p.name)) === k);
   const at = (visuals || []).map((v) => scenePlace(String(v || ""), places));
   return places
-    .map((p, k) => ({ ...p, scenes: at.map((x, i) => (x === k ? i : -1)).filter((i) => i >= 0), k }))
+    .map((p, k) => ({ ...p, scenes: at.map((x, i) => (x === k || (x < 0 && !!main && placeKey(p.name) === placeKey(main)) ? i : -1)).filter((i) => i >= 0), k }))
     // (`have`: places that ALREADY have a sheet — the last episode's. One scene there is enough: seen once in
     //  this episode, it can still drift from how it looked in the last)
-    .filter((p) => p.scenes.length >= (have.some((n) => placeKey(n) === placeKey(p.name)) ? 1 : 2))
+    .filter((p) => (!!main && placeKey(p.name) === placeKey(main)) || p.scenes.length >= (have.some((n) => placeKey(n) === placeKey(p.name)) ? 1 : 2))
     .sort((a, b) => b.scenes.length - a.scenes.length || a.k - b.k)
     .slice(0, STORY_PLACE_MAX)
     .map(({ name, look, scenes }) => ({ name, look, scenes }));
@@ -1272,15 +1292,17 @@ export function castStillIn(refs: ReadonlyArray<StoryCastRef>, castList: Readonl
  *  corridor on 784e8199, same idea): per scene, the place it is set at (the writer's listed place its words name — "" for
  *  none), whether that place is one with a design sheet (seen in two scenes or more, or carried in with one — recurringPlaces)
  *  and whether a sheet was already drawn for it in the story's token. The places the writer listed come first. Read at ?timing=<id>. */
-export type PlaceTrace = { listed: string[]; scenes: Array<{ place: string; sheeted: boolean; sheet: boolean }> };
-export function placeTrace(o: { treatment: { places?: ReadonlyArray<string | null | undefined> | null; scenes?: ReadonlyArray<{ visual?: string | null } | null> | null }; castRef?: string | null }): PlaceTrace {
+export type PlaceTrace = { listed: string[]; /** the main place, when the maker picked one */ main?: string; scenes: Array<{ place: string; sheeted: boolean; sheet: boolean }> };
+export function placeTrace(o: { treatment: { places?: ReadonlyArray<string | null | undefined> | null; scenes?: ReadonlyArray<{ visual?: string | null } | null> | null }; castRef?: string | null; /** the maker's idea: a PICKED place makes the main place's sheet (pickedPlaceIn) */ idea?: string | null }): PlaceTrace {
   const listed = (o.treatment.places || []).filter((e): e is string => typeof e === "string" && !!e.trim());
   const cards = placesStillIn(readCastToken(o.castRef || null).places, listed);
   const visuals = (o.treatment.scenes || []).map((s) => s?.visual || "");
-  const wanted = recurringPlaces(visuals, listed, cards.map((c) => c.name));
+  const main = pickedPlaceIn(o.idea) ? mainPlaceOf(visuals, listed) : "";
+  const wanted = recurringPlaces(visuals, listed, cards.map((c) => c.name), main);
   const named = listed.map((e) => placeEntry(e)).filter((p) => p.name);
   return {
     listed: named.map((p) => p.name.slice(0, 80)),
+    ...(main ? { main: main.slice(0, 80) } : {}),
     scenes: visuals.map((v, i) => {
       const at = named[scenePlace(v, named)]?.name || "";
       const w = wanted.find((p) => p.scenes.includes(i));

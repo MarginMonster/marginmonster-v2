@@ -37,7 +37,7 @@ test("where each scene was set is on the record: its place, whether that place h
   const split = placeTrace({ treatment: { title: "TEST", cast: [], places: ["the open ward: a long ward", "the corridor: a dark corridor"], scenes: [{ visual: "At the open ward: Daniel" }, { visual: "At the corridor: Daniel" }] } as never });
   assert.deepEqual(split.scenes.map((s) => [s.place, s.sheeted]), [["the open ward", false], ["the corridor", false]], "a place seen once has no sheet");
   const n = src("../app/lib/narrated-story.server.ts");
-  assert.ok(n.includes("try { timing.places = { ...placeTrace({ treatment, castRef: storyCastRef || null }), ...(placePassed ? { passed: placePassed } : {}) }; }"));
+  assert.ok(n.includes("try { timing.places = { ...placeTrace({ treatment, castRef: storyCastRef || null, idea: opts.topic }), ...(placePassed ? { passed: placePassed } : {}) }; if (sceneGoes) timing.goes = sceneGoes; }"));
   assert.ok(/await alive\(\);\r?\n        placePassed\[i\] = withPlace;/.test(n));
-  assert.ok(src("../app/routes/web.film.tsx").includes("const places = isAdminEmail(account.email) ? { ...(await import(\"../lib/narrated-story.server\")).placeTrace({ treatment: tr0, castRef: r.castRef }), passed: r.placePassed || [] } : undefined;"));
+  assert.ok(src("../app/routes/web.film.tsx").includes("const places = isAdminEmail(account.email) ? { ...(await import(\"../lib/narrated-story.server\")).placeTrace({ treatment: tr0, castRef: r.castRef, idea: topic }), passed: r.placePassed || [], goes: r.sceneGoes || [] } : undefined;"));
 });
