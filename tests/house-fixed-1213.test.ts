@@ -87,7 +87,7 @@ test("a house film's rolls go side by side; only a moment that goes on from the 
   assert.deepEqual(houseChains([0, 2], room(["kitchen", "x", "kitchen"]), true), [[0], [2]], "the one before was left out: nothing to go on from");
   // (side by side, so its encodes take their turn with every other job's — the server has 2 GB)
   const ht = read("app", "lib", "house-take.server.ts");
-  assert.ok(ht.includes("const roomed = await turn(() => roomTake(rawName));") && ht.includes("const dressed = await turn(() => mustDress(soundPath,") && ht.includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(Math.min(stingAt, jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: \"house\" }).at)) : ROOM_LEVEL);") && !ht.includes("turn(() => levelFilm("));
+  assert.ok(ht.includes("const roomed = await turn(() => roomTake(rawName));") && ht.includes("const dressed = await turn(() => mustDress(jumpRe?.path || soundPath,") && ht.includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(Math.min(stingAt, jumpClock(houseTakeSeconds(o, HOUSE_TAKE_SECONDS), { camera: \"house\" }).at)) : ROOM_LEVEL);") && !ht.includes("turn(() => levelFilm("));
   assert.ok(read("app", "lib", "footage-film.server.ts").includes("...(pictured ? { castFig: pictured } : {}),\n          // (…its encodes in turn with every other job's: its rolls now go side by side)\n          turn: ffmpegTurn,"));
 });
 

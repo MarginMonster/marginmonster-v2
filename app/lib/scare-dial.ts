@@ -128,12 +128,15 @@ export const stingPlace = (onset: number | null, clockAt: number): number => (on
 /** the sting goes where the clip's own rush starts — within its last four seconds — else where the clock said */
 export const RUSH_LOOK_S = 4;
 
-/** THE STING at the rush: a low hit, a noise burst and a rising screech, mixed under the take's own sound — the mix is
- *  held under the peak ceiling (-1 dBFS). An ffmpeg audio source, delayed to the second it lands. */
-export const STING_LIMIT = 0.89;
+/** THE STING at the rush: LOW ONLY — a 48 Hz boom and a slam of noise with everything above 700 Hz taken out, mixed under
+ *  the take's own sound, the mix held about -2 dB. An ffmpeg audio source, delayed to the second it lands.
+ *  (2026-12-14, the owner on the mocks: "no screech thats ass. foreal ass" — the rising screech is gone, and the noise
+ *  burst's top end with it: nothing shrill anywhere in it; "the thud is bussin" — a second thud where the face lands:
+ *  jump-rework.ts → jumpThud) */
+export const STING_LIMIT = 0.79;
 export const stingSource = (at: number): string => {
   const ms = Math.max(0, Math.round(at * 1000));
-  return `aevalsrc='0.55*exp(-5*t)*(sin(2*PI*52*t)+0.6*sin(2*PI*78*t))+0.35*(random(0)*2-1)*exp(-12*t)+0.22*sin(2*PI*(1300+1700*t)*t)*exp(-2.5*t)':s=48000:d=1.8,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}|${ms}`;
+  return `aevalsrc='0.8*exp(-2.2*t)*sin(2*PI*48*t)+0.9*(random(0)*2-1)*exp(-7*t)':s=48000:d=1.6,lowpass=f=700,lowpass=f=700,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}|${ms}`;
 };
 /* ---- THE STING, MEASURED WHERE IT LANDS (2026-12-13, phone "The Hallway Light (6)": per-second peaks -17.7 / -14.2 / -12.4 dB
  *  over the rush, and NO sting in the file at all — its 52 Hz hit absent, the low band at -66 dB where a mixed sting reads
