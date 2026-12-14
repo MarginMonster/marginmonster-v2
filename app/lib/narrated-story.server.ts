@@ -70,6 +70,8 @@ import { castMarks, mainPlaceOf, pickedPlaceIn } from "./story-picture";
 import { castLock, entryWorn, faceHeld, headwearOf, likenessFirst, nightHands, roleOutfit, storyWardrobe, wornLine, type Worn } from "./story-wardrobe";
 import { badgeNote, leadRole, roleFor, withLegs } from "./story-wardrobe";
 import { backNote, backSeen, buildOf, parseStoryPlace, storyPlacePrompt } from "./story-picture";
+import { NO_REAL_MARKS, parseStoryMarks, storyMarksPrompt } from "./story-picture";
+import { ageHeld, ageOf } from "./story-wardrobe";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
@@ -242,7 +244,7 @@ export async function narratedSceneSeeds(o: {
    *  night wherever a scene's own words name no other time of day — story-picture.ts → storyNight. Unset: a scene is at
    *  night only where its own words, its narration or its place say so. */
   idea?: string | null;
-}): Promise<{ sceneImgs: (string | null)[]; castRef: string | null; /** the story's own characters, each with its portrait — to be shown */ castCards: StoryCastRef[]; /** the places the story comes back to, each with its design sheet — to be shown */ placeCards: StoryPlaceRef[]; /** for each scene drawn: how wrong the picture that was KEPT still is (0 = nothing; null = not drawn here), and what the look read off it */ sceneFaults: (number | null)[]; sceneChecks: (StoryKept | null)[]; /** what this drawing spent: scenes drawn, scene pictures drawn, the redraw cap and the redraws spent (story-picture.ts → redrawCap) */ placePassed?: Array<boolean | null>; /** each scene's goes, and why each was drawn again */ sceneGoes?: Array<{ goes: number; why: string[]; kept?: number; fault?: number } | null>; draws: { scenes: number; pictures: number; cap: number; spent: number } }> {
+}): Promise<{ sceneImgs: (string | null)[]; castRef: string | null; /** the story's own characters, each with its portrait — to be shown */ castCards: StoryCastRef[]; /** the places the story comes back to, each with its design sheet — to be shown */ placeCards: StoryPlaceRef[]; /** for each scene drawn: how wrong the picture that was KEPT still is (0 = nothing; null = not drawn here), and what the look read off it */ sceneFaults: (number | null)[]; sceneChecks: (StoryKept | null)[]; /** what this drawing spent: scenes drawn, scene pictures drawn, the redraw cap and the redraws spent (story-picture.ts → redrawCap) */ placePassed?: Array<boolean | null>; /** each scene's goes, and why each was drawn again */ sceneGoes?: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string } | null>; draws: { scenes: number; pictures: number; cap: number; spent: number } }> {
   const tmpl = filmTemplate(o.template, o.idea);
   const { aspect } = storyFrame(o.aspect);
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
@@ -349,7 +351,7 @@ export async function narratedSceneSeeds(o: {
   const placeReads: Array<{ same: boolean; sheet: string; here: string } | null> = scenes.map(() => null);
   // (…and how many goes each scene took, and why each was drawn again — on the storyboard and the piece's record)
   // (`kept`: which go was kept when every go had a fault — the one with the fewest, weighed — and `fault`: its weight)
-  const goesOut: Array<{ goes: number; why: string[]; kept?: number; fault?: number } | null> = scenes.map(() => null);
+  const goesOut: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string } | null> = scenes.map(() => null);
   // (…and everything the story says of its places — its idea, every scene's picture and narration, its places' own words:
   //  "The old roller rink had been closed for hours…" in the first scene's narration is the rink of every scene after it —
   //  story-picture.ts → wornAsked)
@@ -455,9 +457,12 @@ export async function narratedSceneSeeds(o: {
       const wornHere = cam === "detail" || wornAsked(`${written} ${scene.caption || ""} ${setAt ? `${setAt.name}: ${setAt.look}` : ""}`, storyWords, idea);
       const stareHere = stareCounts(cam, written);
       // WHERE A NEAR FACE LOOKS, said — and a NEAR AND FAR keeps its near place (story-picture.ts → eyelineNote, NEAR_STAYS)
-      const eyeNote = stareHere && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : "";
+      const eyeNote = (stareHere || cam === "walk") && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : "";
       if (eyeNote) notes.push(eyeNote);
       if (cam === "depth") notes.push(NEAR_STAYS);
+      // NO REAL MARK ON ANYTHING, and EACH ONE'S AGE HOLDS near or far (story-picture.ts → NO_REAL_MARKS; story-wardrobe.ts → ageHeld)
+      notes.push(NO_REAL_MARKS);
+      if (cam !== "detail") here.forEach((c) => { if ((c.kind || "person") !== "person") return; const age = ageHeld(c.name, ageOf(c.look)); if (age) notes.push(age); });
       // SEEN FROM BEHIND, STILL THEM — and A BADGE CARRIES NO NAME (story-picture.ts → backNote; story-wardrobe.ts → badgeNote)
       if (wardrobeOn) here.forEach((c) => { if ((c.kind || "person") !== "person" || !backSeen(c.name, written)) return; const w = wornIn(c.name, i); notes.push(backNote(c.name, { build: buildOf(c.look), hat: w.from === "night" ? "" : headwearOf(c.look), worn: w.from === "portrait" ? "" : withLegs(w.worn) })); });
       if (wardrobeOn) { const badge = badgeNote(here.map((c) => wornIn(c.name, i).worn), [...here.map((c) => c.name), ...chosen.map((c) => c.name)]); if (badge) notes.push(badge); }
@@ -485,15 +490,17 @@ export async function narratedSceneSeeds(o: {
       // (who is who, by their looks — so the look can tell the girl at the window from the ghost on the porch)
       const whoIsWho = here.map((c) => (c.look ? `${c.name}: ${c.look.slice(0, 120)}` : c.name));
       let placeMiss = false;
+      let markMiss = false;
       const lookAtAll = async (got: string): Promise<StoryCheck | null> => {
         placeMiss = false;
+        markMiss = false;
         const pic = abs(got);
         // (every picture is looked at now — at least for anybody its words do not put there: an empty room at
         //  night came back with a grown man at a screen in it, a house at dusk with a man walking up to it)
         if (!pic) return null;
         try {
           const { anthropicVision } = await import("./anthropic.server");
-          const [castRaw, panelsRaw, extrasRaw, grimeRaw, placeRaw] = await Promise.all([
+          const [castRaw, panelsRaw, extrasRaw, grimeRaw, placeRaw, marksRaw] = await Promise.all([
             castPics.length ? anthropicVision(storyCastPrompt(castPics.length, castSigs, castHats), [pic, ...castPics], { maxTokens: 500, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
             // (…and of EVERY drawn picture, 2026-11-26: anime and manga styling invites panels whatever the words say —
             //  anime-styles.ts → ANIME_TAIL says "never a manga page, panels", and this looks; about a cent a go)
@@ -506,9 +513,12 @@ export async function narratedSceneSeeds(o: {
             anthropicVision(storyGrimePrompt(visual, night), [pic], { maxTokens: night ? 420 : 360, model: "claude-sonnet-4-6" }).catch(() => ""),
             // (…and IS IT THE SHEET'S PLACE — only where the scene has a sheet: story-picture.ts → storyPlacePrompt, live 2026-12-14)
             place && placeUrl && cam !== "detail" && process.env.STORY_PLACE_CHECK !== "off" ? anthropicVision(storyPlacePrompt(`${place.name}: ${place.look}`), [pic, placeUrl], { maxTokens: 300, model: "claude-sonnet-4-6" }).catch(() => "") : Promise.resolve(""),
+            // (…and a REAL logo or emblem anywhere in it — story-picture.ts → storyMarksPrompt, live 2026-12-14)
+            process.env.STORY_MARKS_CHECK !== "off" ? anthropicVision(storyMarksPrompt(), [pic], { maxTokens: 200, model: "claude-sonnet-4-6" }).catch(() => "") : Promise.resolve(""),
           ]);
           const placeRead = parseStoryPlace(String(placeRaw || ""));
           placeMiss = placeRead?.same === false;
+          markMiss = parseStoryMarks(String(marksRaw || "")) === true;
           if (placeRead) placeReads[i] = placeRead;
           const seen = castPics.length ? parseStoryCast(String(castRaw || ""), castPics.length) : [];
           // (…and whoever is drawn TWICE — the little brother on the sofa and again on the porch: story-picture.ts)
@@ -537,7 +547,7 @@ export async function narratedSceneSeeds(o: {
         }
       };
       // (…and a place drawn other than its sheet, read in the same look — story-picture.ts → storyPlacePrompt, 2026-12-14)
-      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); return c && placeMiss ? { ...c, placeOff: true } : c; };
+      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ").slice(0, 400); } return c && (placeMiss || markMiss) ? { ...c, ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}) } : c; };
       // up to three goes: a failed draw is tried again, so is a picture that came back letterboxed (kept
       // only if every go did, and then the cut crops into it), and so is one the look found wrong — told
       // what was wrong. The best of the goes is kept, so a picky look can never leave a scene bare.
@@ -594,7 +604,7 @@ export async function narratedSceneSeeds(o: {
         const tier = faultTier(seenAs);
         const again = !cover && a < 2 && spendRedraw(purse, tier);
         const then = again ? "drawing it again" : cover ? "a band a crop puts right, and nothing else — covered, not drawn again" : a < 2 ? `the story's redraws${tier === "stare" ? " for a stare" : ""} are spent (${purse.spent} of ${purse.cap} in all, ${purse.spentStares} of ${purse.stares} on stares) — keeping its best try` : "keeping its best try";
-        const whyNow = [seenAs!.unclothed ? `somebody unclothed (${seenAs!.unclothedWho || "somewhere in it"})` : "", seenAs!.panels ? "split into panels" : "", seenAs!.seen.includes(false) ? `cast not in it (${here.map((c, n) => (seenAs!.seen[n] ? "" : `${c.name}${castRead[n] ? ` — their picture: ${castRead[n].own}; here: ${castRead[n].here}` : ""}`)).filter(Boolean).join("; ")})` : "", (seenAs!.twice || []).some(Boolean) ? "somebody drawn twice" : "", seenAs!.extra ? "somebody the words do not put there" : "", seenAs!.outside ? "whoever looks out stood outside" : "", seenAs!.lens?.length ? `${seenAs!.lens.join(" and ")} stared into the lens` : "", seenAs!.grimy ? "the place came out run-down" : "", seenAs!.inset ? "a smaller picture pasted into it" : "", seenAs!.notNight ? "a night scene drawn as dusk or day" : "", seenAs!.placeOff ? `another place than its sheet${placeReads[i] ? ` (sheet: ${placeReads[i]!.sheet}; here: ${placeReads[i]!.here})` : ""}` : "", seenAs!.band ? `an empty band or a doubled strip (${[...seenAs!.band.sides, ...seenAs!.band.doubled.map((s) => `doubled ${s}`)].join(", ")})` : ""].filter(Boolean).join(", ");
+        const whyNow = [seenAs!.unclothed ? `somebody unclothed (${seenAs!.unclothedWho || "somewhere in it"})` : "", seenAs!.panels ? "split into panels" : "", seenAs!.seen.includes(false) ? `cast not in it (${here.map((c, n) => (seenAs!.seen[n] ? "" : `${c.name}${castRead[n] ? ` — their picture: ${castRead[n].own}; here: ${castRead[n].here}` : ""}`)).filter(Boolean).join("; ")})` : "", (seenAs!.twice || []).some(Boolean) ? "somebody drawn twice" : "", seenAs!.extra ? "somebody the words do not put there" : "", seenAs!.outside ? "whoever looks out stood outside" : "", seenAs!.lens?.length ? `${seenAs!.lens.join(" and ")} stared into the lens` : "", seenAs!.grimy ? "the place came out run-down" : "", seenAs!.inset ? "a smaller picture pasted into it" : "", seenAs!.notNight ? "a night scene drawn as dusk or day" : "", seenAs!.realMark ? "a real logo or emblem on something" : "", seenAs!.placeOff ? `another place than its sheet${placeReads[i] ? ` (sheet: ${placeReads[i]!.sheet}; here: ${placeReads[i]!.here})` : ""}` : "", seenAs!.band ? `an empty band or a doubled strip (${[...seenAs!.band.sides, ...seenAs!.band.doubled.map((s) => `doubled ${s}`)].join(", ")})` : ""].filter(Boolean).join(", ");
         goesOut[i]?.why.push(whyNow.slice(0, 320));
         console.log(`[narrated] scene ${i + 1} try ${a + 1}: ${whyNow} — ${then}`);
         if (!again) break;
@@ -1212,7 +1222,7 @@ export async function generateNarratedStory(opts: {
   let pictureFaults: ReturnType<typeof keptFaults> = [];
   let pictureDraws: { scenes: number; pictures: number; cap: number; spent: number } | null = null;
   let placePassed: Array<boolean | null> | null = null;
-  let sceneGoes: Array<{ goes: number; why: string[]; kept?: number; fault?: number } | null> | null = null;
+  let sceneGoes: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string } | null> | null = null;
   if (resume.ckPictureFaults) { try { const p = JSON.parse(resume.ckPictureFaults); if (Array.isArray(p)) pictureFaults = p; } catch { /* none kept */ } }
   let imgs: (string | null)[] = [];
   if (resume.ckImages) { try { imgs = JSON.parse(resume.ckImages) as (string | null)[]; } catch { imgs = []; } }

@@ -224,7 +224,7 @@ test("TOLD STORIES: the lake scene's words dress her before the picture model re
   assert.ok(nar.includes("const visual = dressedInWater(oneMoment(noLettering(written)));") && nar.includes("${safe}${visual.slice(0, 600)}"), "what the picture model reads");
   // the look: in the question that lists the people (no fifth call), read back into the story's check
   assert.ok(nar.includes("const bare = parseStoryUnclothed(String(extrasRaw || \"\"));") && nar.includes("...(bare?.unclothed ? { unclothed: true, unclothedWho: bare.who } : {}) };"));
-  assert.equal((nar.match(/anthropicVision\(/g) || []).length, 5, "five questions to a picture — the fifth is the place check (story-picture.ts → storyPlacePrompt, 2026-12-14)");
+  assert.equal((nar.match(/anthropicVision\(/g) || []).length, 6, "six questions to a picture — the fifth is the place check, the sixth the real-logo check (story-picture.ts → storyPlacePrompt, storyMarksPrompt, 2026-12-14)");
   // the redraw: told CLOTHED_FIRST ahead of everything on the next go
   assert.ok(nar.includes("first = storyFirst(seenAs);") && nar.includes("const got = await drawScene(`${first}${promptOf(withPlace)}${fix}`, withPlace ? refs : people, aspect);"));
   // the edit: a best-of still unclothed is dressed by ONE edit and looked at again — before it is kept, still bare → flagged

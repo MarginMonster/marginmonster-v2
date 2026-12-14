@@ -108,6 +108,34 @@ export function leadRole(idea: string | null | undefined, names: ReadonlyArray<s
   const at = names.map((n) => ({ n, k: all.search(new RegExp("\\b" + String(n || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i")) })).filter((x) => x.n && x.k >= 0).sort((a, b) => a.k - b.k);
   return at.length ? { name: at[0].n, ...r } : null;
 }
+/** NO REAL ORGANISATION ON ANYBODY (live 2026-12-14, the Mystery: the postman's shirt carried the real postal service's eagle).
+ *  Its name is taken out of an outfit or a VISUAL the writer wrote — "a navy USPS uniform shirt" → "a navy postal uniform
+ *  shirt" — so nothing asks a picture model for it. The words a name stands for are kept where they say what the thing IS. */
+const REAL_ORGS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\b(?:U\.?\s?S\.?\s?P\.?\s?S\.?|(?:the\s+)?(?:United States|U\.S\.)\s+Postal\s+Service|Royal\s+Mail|Canada\s+Post|Australia\s+Post|Deutsche\s+Post|La\s+Poste|Correos|Poste\s+Italiane|An\s+Post|PostNL|Japan\s+Post)(?:['’]s)?\b/gi, "postal"],
+  [/\b(?:FedEx|Fed\s?Ex|UPS|DHL|Amazon\s+Prime|Evri|DPD|TNT|USPS)(?:['’]s)?\b/g, "delivery"],
+  [/\b(?:NYPD|LAPD|CPD|LVMPD|Metropolitan\s+Police|Scotland\s+Yard|RCMP|FBI|CIA|DEA|ATF|Interpol|Gendarmerie)(?:['’]s)?\b/g, "police"],
+  [/\b(?:FDNY|LAFD)(?:['’]s)?\b/g, "fire"],
+  [/\b(?:NHS|Red\s+Cross|Kaiser\s+Permanente|Mayo\s+Clinic)(?:['’]s)?\b/g, "hospital"],
+  [/\b(?:Delta\s+Air\s+Lines|United\s+Airlines|American\s+Airlines|British\s+Airways|Lufthansa|Emirates|Qantas|Air\s+France|KLM|Ryanair|easyJet|Southwest\s+Airlines|JetBlue)(?:['’]s)?\b/g, "airline"],
+  [/\b(?:Starbucks|McDonald['’]?s|Burger\s+King|KFC|Walmart|Costco|Tesco|Sainsbury['’]?s|Aldi|Lidl|IKEA|Home\s+Depot|7-?Eleven|Uber(?:\s+Eats)?|Lyft|DoorDash|Deliveroo)(?:['’]s)?\b/g, "shop"],
+  [/\b(?:Nike|Adidas|Under\s+Armour|Coca-?Cola|Pepsi|Red\s+Bull)(?:['’]s)?\b/g, ""],
+];
+export function noRealOrgs(text: string | null | undefined): string {
+  let s = String(text || "");
+  for (const [re, as] of REAL_ORGS) s = s.replace(re, as);
+  // (…and the mark itself: "with the eagle", "bearing its crest")
+  s = s.replace(/,?\s*\b(?:with|bearing|showing|carrying)\s+(?:the\s+|a\s+|an\s+|its\s+)?(?:[\p{L}-]+\s+){0,2}(?:logos?|emblems?|eagles?|crests?|insignias?|wordmarks?)\b/giu, "").replace(/\ban\s+(?=(?:postal|delivery|police|fire|hospital|airline|shop)\b)/gi, "a ");
+  return s.replace(/\b(postal|delivery|police|fire|hospital|airline|shop)\s+\1\b/gi, "$1").replace(/\s{2,}/g, " ").replace(/\s+([,.;:])/g, "$1").trim();
+}
+/** HOW OLD THEY LOOK, as their look says it — "in her thirties", "middle-aged", "elderly" — or "". */
+const AGE_SAID = /\b(?:in (?:his|her|their) (?:early |mid-?|late )?(?:teens|twenties|thirties|forties|fifties|sixties|seventies|eighties)|(?:early |mid-?|late )?(?:twenties|thirties|forties|fifties|sixties|seventies)|middle-aged|elderly|teenage|(?:aged?|about) \d{2}|\d{2}-year-old)\b/i;
+export const ageOf = (look: string | null | undefined): string => AGE_SAID.exec(String(look || ""))?.[0] || "";
+/** …said of them in every picture (live 2026-12-14, the Mystery: MEI read about twenty far off in one scene, forty in the next). */
+export function ageHeld(name: string, age: string): string {
+  const n = tidy(name), a = tidy(age);
+  return n && a ? n + " is " + (/^(?:in |middle-aged|elderly|teenage)/i.test(a) ? a : a + " in age") + " in this picture as in every other — near or far, small or large in the frame, never drawn younger or older." : "";
+}
 /** The nightclothes of a story set today, and of one whose world is its own (film-genres.ts → ownWorld). One fixed
  *  description each: the same words in every scene are what keep the same garment. */
 export const NIGHTCLOTHES = "plain pyjamas — a grey long-sleeved cotton top and dark blue cotton trousers";
@@ -293,6 +321,8 @@ export const DAY_NAMED = /\b(?:morning|sunrise|daylight|sunlight|sunlit|sunny|no
  *  whether it is at night. `others`: everybody else the story names. `entry`: the outfit their "cast" entry gives them
  *  (entryWorn) — the story's own dress from its first scene. */
 export function storyWardrobe(o: { name: string; scenes: ReadonlyArray<{ words: string; in: boolean; night?: boolean }>; others?: ReadonlyArray<string>; ownWorld?: boolean; entry?: string | null; /** a role's working clothes, when the writer gave none — roleOutfit */ table?: string | null }): Array<Worn | null> {
+  // (no real organisation's name in what they wear — noRealOrgs, live 2026-12-14)
+  o = { ...o, entry: o.entry ? noRealOrgs(o.entry) : o.entry };
   const PORTRAIT: Worn = tidy(o.entry) ? { worn: tidy(o.entry).slice(0, 140), from: "story" } : tidy(o.table) ? { worn: tidy(o.table).slice(0, 140), from: "table" } : { worn: "", from: "portrait" };
   const nightclothes: Worn = { worn: o.ownWorld ? NIGHTCLOTHES_OWN_WORLD : NIGHTCLOTHES, from: "night" };
   let base: Worn = PORTRAIT;

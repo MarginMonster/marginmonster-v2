@@ -154,7 +154,7 @@ test("a near face is told where its eyes go, harder after a stare; NEAR AND FAR 
   assert.ok(NEAR_STAYS.includes("THROUGH a window, a door or an opening") && !/motel|front desk/i.test(NEAR_STAYS));
   assert.ok(storyCastPrompt(2).includes(PRINTED_FACES) && PRINTED_FACES.includes("name badge or ID card") && PRINTED_FACES.includes("character 1: …\" for the second image"));
   const srv = src("../app/lib/narrated-story.server.ts");
-  assert.ok(srv.includes("const eyeNote = stareHere && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : \"\";"));
+  assert.ok(srv.includes("const eyeNote = (stareHere || cam === \"walk\") && here.length ? eyelineNote(cam, written, here.map((c) => c.name)) : \"\";"));
   assert.ok(srv.includes("if (cam === \"depth\") notes.push(NEAR_STAYS);"));
   assert.ok(srv.includes("if (stareHere && seenAs!.lens?.length) first = `${seenAs!.lens.map((n) => eyelineLine(n,"));
 });
@@ -214,8 +214,8 @@ test("B/C/D/E: a back view keeps build, cap and clothes; the place is checked ag
   assert.ok(sp.backSeen("Omar", "OVER THE SHOULDER: over Omar's shoulder, Mei opens the door.") && !sp.backSeen("Mei", "OVER THE SHOULDER: over Omar's shoulder, Mei opens the door."));
   assert.equal(sp.buildOf("a man in his thirties, heavyset, full beard"), "heavyset");
   assert.ok(sp.backNote("Omar", { build: "heavyset", hat: "a trucker cap with a dark mesh back", worn: "a blue shirt" }).includes("the same heavyset build; the back of the same trucker cap with a dark mesh back; exactly the same clothes — a blue shirt"));
-  assert.ok(sp.storyCastPrompt(1, [], [{ hat: "a trucker cap", build: "heavyset", worn: "a blue shirt" }]).includes("WHEN A FACE IS HIDDEN (seen from behind, turned away, in shadow) — character 1 is heavyset in build, wearing a trucker cap, dressed in a blue shirt."));
-  assert.ok(sp.storyCastPrompt(1, [], ["a trucker cap"]).includes("character 1's OWN image shows them wearing a trucker cap") && !sp.storyCastPrompt(1, [], ["a trucker cap"]).includes("WHEN A FACE IS HIDDEN"));
+  assert.ok(sp.storyCastPrompt(1, [], [{ hat: "a trucker cap", build: "heavyset", worn: "a blue shirt" }]).includes("IN THIS SCENE — character 1 is heavyset in build, wearing a trucker cap, dressed in a blue shirt."));
+  assert.ok(sp.storyCastPrompt(1, [], ["a trucker cap"]).includes("character 1's OWN image shows them wearing a trucker cap") && !sp.storyCastPrompt(1, [], ["a trucker cap"]).includes("IN THIS SCENE —"));
   assert.ok(sp.storyPlacePrompt("the cottage: a small mint gabled cottage").includes("its roofline (gabled, flat, hipped), the colour of its walls, its shutters and its door"));
   assert.deepEqual(sp.parseStoryPlace('{"sheet":"small mint cottage","here":"long low ranch house","same":false}'), { same: false, sheet: "small mint cottage", here: "long low ranch house" });
   assert.equal(sp.parseStoryPlace("{}"), null);
@@ -232,7 +232,32 @@ test("B/C/D/E: a back view keeps build, cap and clothes; the place is checked ag
   const { TOLD_ONE_VIEW } = await import("../app/lib/natural-lines.ts");
   assert.ok(TOLD_ONE_VIEW.startsWith("ONE VIEW A PICTURE"));
   const n = src("../app/lib/narrated-story.server.ts");
-  assert.ok(n.includes("const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); return c && placeMiss ? { ...c, placeOff: true } : c; };"));
+  assert.ok(n.includes("const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got);") && n.includes("return c && (placeMiss || markMiss) ? { ...c, ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}) } : c; };"));
   assert.ok(n.includes("anthropicVision(storyPlacePrompt(`${place.name}: ${place.look}`), [pic, placeUrl]"));
   assert.ok(n.includes("notes.push(backNote(c.name,") && n.includes("const badge = badgeNote("));
+});
+
+test("Mystery re-run 12-14: no real logo (words, picture, check), a walker looks where they go, an empty house may look run-down, age holds, the check counts profile, cap colours and this scene's clothes", async () => {
+  const sw = await import("../app/lib/story-wardrobe.ts");
+  const sp = await import("../app/lib/story-picture.ts");
+  assert.equal(sw.noRealOrgs("a navy USPS uniform shirt with the U.S. Postal Service eagle"), "a navy postal uniform shirt");
+  assert.equal(sw.noRealOrgs("a FedEx van and an NYPD cruiser"), "a delivery van and a police cruiser");
+  assert.equal(sw.noRealOrgs("the Amazon rainforest and a subway platform"), "the Amazon rainforest and a subway platform");
+  assert.equal(sw.storyWardrobe({ name: "Omar", entry: "a navy USPS uniform shirt", scenes: [{ words: "Omar", in: true }] })[0]?.worn, "a navy postal uniform shirt");
+  assert.ok(sp.NO_REAL_MARKS.includes("no real company's, service's, police force's"));
+  assert.equal(sp.parseStoryMarks('{"marks":"an eagle emblem","real":true}'), true);
+  assert.equal(sp.storyFaults({ seen: [true], panels: false, realMark: true }), 4);
+  assert.equal(sp.faultTier({ seen: [true], panels: false, realMark: true }), "hard");
+  assert.ok(sp.storyFix({ seen: [true], panels: false, realMark: true }, []).includes("REAL organisation's logo"));
+  assert.ok(sp.eyelineNote("walk", "WALKING: Omar walks a quiet street carrying letters, pausing at the mailbox on the corner.", ["Omar"]).includes("Omar's eyes are ON the mailbox on the corner, where they are going"));
+  assert.ok(sp.eyelineNote("walk", "WALKING: Omar strides toward the camera down the hall.", ["Omar"]).includes("looks ahead to where they are going, past the camera"));
+  assert.ok(sp.wornAsked("WIDE: the yellow house at the end of the lane", "", "A postman notices one house gets a letter every day, though nobody has lived there for years."));
+  assert.ok(!sp.wornAsked("WIDE: the yellow house at the end of the lane", "", "A postman delivers to a busy family home."));
+  assert.equal(sw.ageHeld("Mei", sw.ageOf("a woman in her thirties, slim")), "Mei is in her thirties in this picture as in every other — near or far, small or large in the frame, never drawn younger or older.");
+  const q = sp.storyCastPrompt(1, [], [{ hat: "a trucker cap", build: "heavyset", worn: "a blue shirt" }]);
+  assert.ok(q.includes("a face in PROFILE counts as seen") && q.includes("So is a cap or hat of another kind or other colours.") && q.includes("a jacket for a shirt"));
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("const eyeNote = (stareHere || cam === \"walk\") && here.length ?") && n.includes("notes.push(NO_REAL_MARKS);") && n.includes("anthropicVision(storyMarksPrompt(), [pic]"));
+  assert.ok(n.includes("if (g && castRead.length) g.read = castRead.map("));
+  assert.ok(src("../app/lib/film-engine.server.ts").includes("if (narrated) list = list.map((s) => ({ ...s, visual: noRealOrgs(s.visual) }));"));
 });
