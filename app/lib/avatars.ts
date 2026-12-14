@@ -57,6 +57,9 @@ export type Avatar = {
   legend?: boolean;
   /** How this character MOVES, when it is not how a person does ("jerks and snaps between poses"). */
   moves?: string;
+  /** HOW IT BEHAVES (2026-12-14, the owner on Grey: "i think that character is a zombie. it wouldnt give a fuck about shutting
+   *  the door, only eating"): how it moves, what it wants, what it never does — the writers play the idea ITS way. */
+  behaviour?: string;
 };
 
 /* Derive persona traits from the desc + vibe (the cast is authored with clear

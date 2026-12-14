@@ -15,7 +15,7 @@ import { CAST_LOOK_MAX, castable, cleanFootageCast, surprisePick, type FootageCa
 /** One face of the sheet: who, their portrait, a word of what they are, and which shelf they are on. */
 export type FootageCastFace = { id: string; name: string; img: string; vibe: string; group: "figures" | "actors" | "yours"; /** a stock face's turnaround frames — the lander's figure turns on them (none: it sways) */ spin?: Spin | null };
 
-type Found = FootageCastFace & { look: string; moves?: string; kind?: string | null; legend?: boolean };
+type Found = FootageCastFace & { look: string; moves?: string; behaviour?: string; kind?: string | null; legend?: boolean };
 
 /** A shop's OWN character turns too (the owner, 2026-12-14: "Custom characters are not logging the 3D look"): the
  *  turnaround its row recorded, when one is ready — the same rule as the Movie Maker's hall (web.film.tsx → ownFigure). */
@@ -27,7 +27,7 @@ function ownSpin(c: { status: string; rowId: string; spins: Array<{ look: number
 async function rosterOf(shopId: string, admin: boolean): Promise<Found[]> {
   const out: Found[] = [];
   const stock = stockCharactersFor(admin).filter((a) => a.kind === "monster" || a.legend).filter(castable);
-  for (const a of stock) out.push({ id: a.id, name: a.name, img: avatarImg(a.id, 0), vibe: a.vibe || "", group: "figures", look: a.desc, kind: a.kind, legend: !!a.legend, ...(a.moves ? { moves: a.moves } : {}) });
+  for (const a of stock) out.push({ id: a.id, name: a.name, img: avatarImg(a.id, 0), vibe: a.vibe || "", group: "figures", look: a.desc, kind: a.kind, legend: !!a.legend, ...(a.moves ? { moves: a.moves } : {}), ...(a.behaviour ? { behaviour: a.behaviour } : {}) });
   for (const a of LIVE_AVATARS.filter(castable)) out.push({ id: a.id, name: a.name, img: avatarImg(a.id, 0), vibe: a.vibe || "", group: "actors", look: a.desc, kind: a.kind });
   try {
     for (const c of await customCastFor(shopId)) {
@@ -49,7 +49,7 @@ export async function footageCastFor(shopId: string, admin: boolean, id: unknown
   const want = String(id ?? "").trim();
   if (!want) return null;
   const f = (await rosterOf(shopId, admin)).find((x) => x.id === want);
-  return f ? cleanFootageCast({ id: f.id, name: f.name, look: f.look, pic: f.img, moves: f.moves }) : null;
+  return f ? cleanFootageCast({ id: f.id, name: f.name, look: f.look, pic: f.img, moves: f.moves, behaviour: f.behaviour }) : null;
 }
 
 /** SURPRISE ME (2026-12-12 — the monster is always cast): nobody picked → one of the monsters this account may use, by
@@ -57,5 +57,5 @@ export async function footageCastFor(shopId: string, admin: boolean, id: unknown
  *  the shop's own finished monsters; anyone else: the public monsters and their own. null only when there are none. */
 export async function footageSurpriseFor(shopId: string, admin: boolean, seed: string): Promise<FootageCast | null> {
   const f = surprisePick(await rosterOf(shopId, admin), seed);
-  return f ? cleanFootageCast({ id: f.id, name: f.name, look: f.look, pic: f.img, moves: f.moves, surprise: true }) : null;
+  return f ? cleanFootageCast({ id: f.id, name: f.name, look: f.look, pic: f.img, moves: f.moves, behaviour: f.behaviour, surprise: true }) : null;
 }

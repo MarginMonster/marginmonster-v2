@@ -74,7 +74,7 @@ test("the rush is a crossing SEEN in the same frame, 2 s from the end; an open m
   const g = castSignature(GREY);
   for (const s of HOUSE_SCARES) {
     const calm = houseScarePrompt(s, "<<<image_1>>>", { ir: true, seconds: 10, keeps: g });
-    assert.ok(calm.includes("The open mouth has depth — lips and shadow inside, never a flat black disc."), s.key);
+    assert.ok(calm.includes("The open mouth has depth — lips and shadow inside, the same shape in every frame, never a flat black disc."), s.key);
     for (const seconds of [10, 15]) {
       const p = houseScarePrompt(s, "<<<image_1>>>", { ir: true, seconds, fear: { level: "terrifying", jump: true }, keeps: g });
       assert.ok(p.length <= 2400 && p.endsWith("No music."), `${s.key} ${seconds}: ${p.length}`);

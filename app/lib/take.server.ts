@@ -53,9 +53,9 @@ import { filmerLines, ideaGivesWords, type FilmerDropped } from "./filmer-words.
 import { stockLikeness } from "./footage-likeness.server";
 import { withStopPoint } from "./stop-point";
 import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
-import { castSignature, missingFix, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
+import { castSignature, missingFix, mouthDepthOf, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
-import { castLitQuestion, settleLit, cropSignedQuestion, figureCrop, readCropSigned, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
+import { DOUBLED_FIX, castLitQuestion, settleLit, cropSignedQuestion, figureCrop, readCropSigned, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
 import { briefHold, entranceIn, entranceOf } from "./figure-entrance";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
@@ -170,6 +170,9 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
   // (somebody cast in it: looked at ONCE — is the figure lit by its portrait instead of the place (2026-12-13, "pasted in"),
   //  and is a STOCK actor's face theirs (the likeness look, Facenet ≤ LIKENESS_CUT) — and drawn again ONCE: the closer face
   //  of the two is kept, a redraw for the light alone is kept. Never looked at again, never a loop)
+  // (THE OPEN MOUTH HAS DEPTH in every still of an open-mouthed figure — figure-pose.ts → mouthDepthOf)
+  const depth = look.castIn ? mouthDepthOf(look.signature) : "";
+  if (depth && !input.prompt.includes(depth)) input = { ...input, prompt: `${input.prompt} ${depth}` };
   let drawn = await drawPicture(input, best);
   if (look.castIn) {
     // (a face hidden ON PURPOSE — a back view, figure-pose.ts: only the outline is asked for, and no face is matched)
@@ -191,9 +194,13 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
     const unlike = dist !== null && dist > LIKENESS_CUT;
     // (a camera's display drawn into the picture — FIVE: the same single redraw, said after the pose)
     const stamped = !!look.marks && !!lit?.marked;
+    // (the figure TWICE in it — outside and inside, a "reflection": footage-cast.ts → DOUBLED_QUESTION)
+    const doubled = !!look.signature && !!lit?.doubled;
     // (every still prompt is kept on the record — admin-only, ?timing — never rebuilt again: 2026-12-13)
     const check: CastCheck = { what: label, prompts: { first: input.prompt }, ...(stock ? { distance: dist } : {}), ...(lit ? { pasted: lit.pasted, ...(lost ? { lost: true } : {}), ...(look.pose ? { pose: lit.posed } : {}), ...(look.signature ? { signed: lit.signed } : {}), ...(lacking.length ? { lacking } : {}), ...(look.marks ? { marked: lit.marked } : {}), ...(lit.why ? { why: lit.why } : {}) } : {}), kept: "first" };
-    if (lit?.pasted || lost || misposed || unsigned || unlike || stamped) {
+    if (doubled) check.doubled = true;
+    if (lit?.pasted || lost || misposed || unsigned || unlike || stamped || doubled) {
+      if (doubled) console.log(`${label} the figure is in the picture twice — drawn again, told to draw them once`);
       if (stamped) console.log(`${label} a camera's display is drawn into the picture — drawn again, told to keep it clean`);
       if (unsigned) console.log(`${label} the figure does not show ${lacking.join(", ") || "their signature"} — drawn again, those FIRST, in the body`);
       if (misposed) console.log(`${label} the figure is not posed as the words say ("${look.pose?.words.slice(0, 80)}") — drawn again, the pose first`);
@@ -205,7 +212,7 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         //  back SITTING where the words said "stands": said once, so the copy inside the prompt is taken out)
         const said = look.pose ? poseFirst(look.pose) : "";
         // (…and the camera's own light right after it: said early, and once)
-        const lit2 = `${unsigned && look.signature ? `THE LAST PICTURE MADE THEM ORDINARY: ${look.signature} ` : ""}${stamped ? `${MARKS_FIX} ` : ""}${look.light ? `${look.light} ` : ""}`;
+        const lit2 = `${doubled ? `${DOUBLED_FIX} ` : ""}${unsigned && look.signature ? `THE LAST PICTURE MADE THEM ORDINARY: ${look.signature} ` : ""}${stamped ? `${MARKS_FIX} ` : ""}${look.light ? `${look.light} ` : ""}`;
         const rest = (said ? fixed.replace(said, "") : fixed).replace(look.light || "\u0000", "").replace(unsigned && look.signature ? look.signature : "\u0000", "").replace(/ {2,}/g, " ");
         // (…and a lost FEATURE opens it, in physical terms — "the head tipped hard over to one side, about 40 degrees" — before
         //  the pose: 2026-12-13, "The Hallway Light (4)")
@@ -493,7 +500,7 @@ export async function wedgesIn(file: string): Promise<number> {
     return wedgeZoom(widths, W);
   } catch { return 1; } finally { fs.rmSync(out, { force: true }); }
 }
-export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; faceSmall?: boolean; faceAt?: [number, number]; figureBox?: [number, number, number, number]; cropJudged?: boolean } | null> {
+export async function castLitLook(url: string, small?: string | null, backView = false, pose: FigurePose | null = null, signature = "", marks = false, colouring = ""): Promise<{ pasted: boolean; visible: boolean; posed: boolean; signed: boolean; marked: boolean; why: string; missing: number[]; doubled?: boolean; faceSmall?: boolean; faceAt?: [number, number]; figureBox?: [number, number, number, number]; cropJudged?: boolean } | null> {
   try {
     const l = settleLit(readCastLit(await anthropicVision(castLitQuestion({ backView, pose, ...(signature ? { signature } : {}), ...(marks ? { marks } : {}), ...(colouring ? { colouring } : {}) }), [url, small || url], { maxTokens: 300, model: "claude-sonnet-4-6" })), { pose, signature });
     // (A SMALL FIGURE'S SIGNATURE, JUDGED AGAIN UP CLOSE — footage-cast.ts → FIGURE_BOX_QUESTION: one more look, never a draw)

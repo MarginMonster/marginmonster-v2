@@ -54,6 +54,7 @@ export const STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "howl", name: "Howl", vibe: "Werewolf", kind: "monster",
+    behaviour: "a hunting animal on two legs: sniffs the air, stalks low, tears doors open and leaves them hanging; wants the scent it is following; never anything polite, never tidies, never closes a door behind him",
     desc: "a huge werewolf standing upright, with shaggy dark-grey fur, glowing yellow eyes and bared fangs, wearing the torn remains of a red plaid shirt",
     gender: "m", ageBand: "mid", energy: "hype",
     voiceId: "char:howl",
@@ -70,6 +71,7 @@ export const STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "mary", name: "Mourning Mary", vibe: "Ghost bride", kind: "monster",
+    behaviour: "glides, drifts and is suddenly nearer; lingers where she was wronged, waiting for someone; never hurries, never walks like a living person, never touches the ordinary things of a house",
     desc: "a ghostly bride with long black hair, hollow dark eyes and skin like cracked white porcelain, wearing a tattered ivory lace wedding dress and a torn veil",
     gender: "f", ageBand: "mid", energy: "calm",
     voiceId: "char:mary",
@@ -78,6 +80,7 @@ export const STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "keeper", name: "The Keeper", vibe: "Hooded reaper", kind: "monster",
+    behaviour: "stands utterly still and patient, then is simply closer; comes for one person; never hurries, never fidgets, never does anything a living person does about the house",
     desc: "a tall skeletal figure in a heavy charcoal hooded robe, with a weathered bone skull for a face, small cold-blue flames burning in the eye sockets and long bony hands",
     gender: "m", ageBand: "mature", energy: "calm",
     voiceId: "char:keeper",
@@ -113,6 +116,7 @@ export const STOCK_PREVIEW_PUBLIC = true;
 export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   {
     id: "lullaby", name: "Lullaby", vibe: "The black-eyed woman", kind: "monster",
+    behaviour: "still, head tilted, watching; drifts closer when nobody looks, the smile never moving; wants to be let in, to be near; never runs, never anything brisk or busy",
     desc: "a pale woman whose eyes are solid black from lid to lid and whose closed-lipped smile is far too wide for her face, her head tilted hard to one side, with long wet dark hair hanging down, wearing a plain long-sleeved dark-brown dress to her shins, barefoot",
     gender: "f", ageBand: "young", energy: "calm",
     voiceId: "char:mary",
@@ -121,6 +125,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "neighbour", name: "The Neighbour", vibe: "The waxy woman", kind: "monster",
+    behaviour: "the one who does polite human things — knocks, waits, smiles, tidies, wipes her feet — always slightly WRONG: too long, too exact, at the wrong hour; wants to be invited in",
     desc: "a neat woman of about forty who looks almost real: a faint waxy sheen on her skin, a wide fixed smile that never moves and unblinking eyes, short dark set hair, wearing a grey cardigan over a polka-dot blouse, a long dark skirt and flat shoes",
     gender: "f", ageBand: "mid", energy: "warm",
     voiceId: "English_CalmWoman",
@@ -129,6 +134,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "crook", name: "The Bent Woman", vibe: "The twisted woman", kind: "monster",
+    behaviour: "jerks and snaps between poses, crawls and folds where a person would walk; hunts whoever is filming; never graceful, never polite, never anything ordinary about the house",
     desc: "a gaunt woman whose arms and legs are far too long and whose neck is bent hard to one side, her face hidden behind long tangled dark hair, standing with her thin legs crossed, wearing a torn grey nightdress, barefoot",
     gender: "f", ageBand: "young", energy: "calm",
     voiceId: "char:mary",
@@ -138,6 +144,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "grey", name: "Grey", vibe: "Zombie", kind: "monster",
+    behaviour: "a shambling dead man: stumbles, drags his one-booted foot, pushes through doors and leaves them swinging open; drawn only to the living, to food, to the sound of them; no manners — never shuts a door behind him, never wipes his feet, never tidies or does anything a living person does out of habit",
     desc: "a zombie who was an ordinary man of about forty: ashen grey skin, clouded milky eyes and his lips drawn into a small, perfectly round open mouth — a dark O no bigger than a coin — lank thinning hair, wearing a torn and dirt-stained checked work shirt, worn trousers and one boot, with earth on his hands and face",
     gender: "m", ageBand: "mid", energy: "calm",
     voiceId: "char:howl",
@@ -146,6 +153,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "ash", name: "Ash", vibe: "Zombie", kind: "monster",
+    behaviour: "a shambling dead woman: lurches, drags her bare feet, pushes through doors and leaves them hanging open; drawn only to the living, to food, to the sound of them; no manners — never shuts a door behind her, never tidies or does anything a living person does out of habit",
     desc: "a zombie who was an ordinary woman of about thirty: ashen grey skin, clouded milky eyes and her jaw hanging open far too wide, much further than a jaw can go, her mouth a long dark hollow, matted dark-blonde hair, wearing a torn and dirt-stained cardigan over a faded floral dress, barefoot, with earth on her hands and feet",
     gender: "f", ageBand: "mid", energy: "calm",
     voiceId: "char:mary",
@@ -154,6 +162,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "santa", name: "Santa Claus", vibe: "Legend", kind: "person", legend: true,
+    behaviour: "warm, unhurried and careful, quietly busy with presents and the tree; wants to leave things and slip away unseen; never frightening, never rough",
     desc: "a stout, kind old man with a full white beard, rosy cheeks and small round wire glasses, wearing a long hooded deep-red wool coat trimmed with grey-white fur that reaches his shins, a wide brown leather belt with a brass buckle and worn brown leather boots",
     gender: "m", ageBand: "mature", energy: "warm",
     voiceId: "English_ManWithDeepVoice",
@@ -162,6 +171,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "bunny", name: "The Easter Bunny", vibe: "Legend", kind: "monster", legend: true,
+    behaviour: "hops, sniffs, twitches and darts; busy hiding eggs and treats; never walks like a man, never does chores or anything a person does about the house",
     desc: "a rabbit as tall as a man who stands upright on his hind legs, with real cream-and-fawn fur, two long ears standing straight up, gentle dark eyes and a pink nose, wearing a moss-green waistcoat with brass buttons and a pale-yellow bow tie",
     gender: "m", ageBand: "young", energy: "hype",
     voiceId: "char:pip",
@@ -170,6 +180,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "bigfoot", name: "Bigfoot", vibe: "Legend", kind: "monster", legend: true,
+    behaviour: "a huge wary animal: lumbers, pauses, sniffs, knocks things over with his bulk; wants food and to stay hidden; never handles things like a person, never opens or shuts a door politely — he pushes through",
     desc: "a huge, heavy forest giant standing upright, eight feet tall, covered in long shaggy red-brown hair, with a bare dark leathery face, a heavy brow, deep-set amber eyes, arms that hang to his knees and enormous bare feet",
     gender: "m", ageBand: "mid", energy: "calm",
     voiceId: "char:howl",
@@ -178,6 +189,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "mothman", name: "Mothman", vibe: "Legend", kind: "monster", legend: true,
+    behaviour: "perches and stays still, then unfolds and is gone in a rush of wings; drawn to light; never walks about a house like a person, never handles things",
     desc: "a tall, thin winged figure covered in soot-grey velvety moth fur, with two great dusty moth wings folded behind him like a cloak, a head set low between his shoulders, two large round glowing red eyes, feathery antennae and long thin clawed hands",
     gender: "m", ageBand: "mid", energy: "calm",
     voiceId: "char:keeper",
@@ -186,6 +198,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "krampus", name: "Krampus", vibe: "Legend", kind: "monster", legend: true,
+    behaviour: "stalks with a heavy limping hoof-step, chains and bells rattling, birch twigs in hand; comes for the naughty; never polite, never quiet for long, never anything a person does about the house",
     desc: "a tall horned winter demon covered in shaggy black goat hair, with long curling ram's horns, a long gaunt grey face with a pointed beard and pale yellow eyes, rusted chains and small bells slung across his chest, a bundle of birch twigs at his belt, one cloven hoof and one clawed foot",
     gender: "m", ageBand: "mature", energy: "hype",
     voiceId: "char:howl",
@@ -194,6 +207,7 @@ export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "count", name: "The Count", vibe: "Legend", kind: "monster", legend: true,
+    behaviour: "old-world, poised and very still, moves with slow deliberate grace and is suddenly closer; wants to be invited in, then wants blood; courteous on the surface, never hurried, never clumsy",
     desc: "a tall, gaunt vampire nobleman of about fifty with chalk-white skin, slicked-back black hair streaked with silver, pale grey eyes and the tips of two fangs just showing between his closed lips, wearing an old-world charcoal velvet frock coat with a high collar, a burgundy brocade waistcoat, a white cravat, black trousers, polished black leather shoes and a heavy signet ring",
     gender: "m", ageBand: "mature", energy: "calm",
     voiceId: "char:keeper",
