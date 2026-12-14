@@ -54,6 +54,7 @@ import { stockLikeness } from "./footage-likeness.server";
 import { withStopPoint } from "./stop-point";
 import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
 import { castSignature, missingFix, mouthDepthOf, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
+import { VEILED_FACE } from "./timed-beat";
 import { AVATAR_BY_ID } from "./avatars";
 import { DOUBLED_FIX, castLitQuestion, settleLit, cropSignedQuestion, figureCrop, readCropSigned, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
 import { briefHold, entranceIn, entranceOf } from "./figure-entrance";
@@ -65,7 +66,7 @@ import { persistRemote, repRun } from "./image-generation.server";
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import { figureClockFor, filmerShown, glimpseShortOn, isGlimpse, peopleHeard, TAKE_OPENS_SECONDS } from "./take";
-import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
+import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, takeShape, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, hasAudioStream, repCreate, repPoll, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { HEARD_MIN_SOUND_S, SPEECH_BAND_FILTER, heardPollMs, soundedSeconds } from "./clip-trim";
 import { faceLooks, jumpFaceQuestion, jumpFaultOn, jumpGraph, jumpPostOn, readJumpFace, type JumpLook, type JumpRecord } from "./jump-rework";
@@ -1016,7 +1017,7 @@ export type VoiceRecord = { lines: Array<{ at: number; text: string; voice: stri
 export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, unknown>) => Promise<void>): Promise<MadeTake> {
   const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
   const camera: CameraLook = cameraLookOf(opts.camera) || "phone";
-  const aspect: "9:16" | "16:9" = shapeFor(camera, opts.aspect);
+  const aspect: "9:16" | "16:9" = takeShape(camera, opts.aspect);
   const resume = opts.resume || {};
   const turn = opts.turn || (<T>(run: () => Promise<T>): Promise<T> => run());
   const dir = renders();
@@ -1117,6 +1118,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const signed = opts.guardCast || castFig;
   const faceHidden = !!opts.carried?.there && !!poseFrom(take.still, take.beats[0], opts.carried?.line, opts.idea)?.hidesFace;
   const keeps = signed ? castSignature(AVATAR_BY_ID[signed.id]?.continuity, faceHidden) : "";
+  const veiled = faceHidden && VEILED_FACE.test(keeps);
   // (A FIGURE THAT COMES IN: where from, named from the words, and how long a glimpse holds when the idea keeps it brief —
   //  figure-entrance.ts; the take's clock is built from them: take.ts → figureClockFor)
   const ideaWords = opts.stopIdea ?? opts.idea;
@@ -1124,7 +1126,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const hold = opts.carried ? briefHold(ideaWords, opts.carried.line, ...take.beats) : null;
   // (…and WHERE IN THE FRAME the way in is, as the kept still was read — said in the clock: "Behind the Cake (2)")
   const entranceAt = opts.carried?.entranceAt || [...castCheck].reverse().find((c) => c.entranceAt)?.entranceAt;
-  const carried = opts.carried ? { ...opts.carried, ...(opts.fear ? { fear: opts.fear } : {}), ...(faceHidden ? { faceHidden } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}), ...(entranceAt ? { entranceAt } : {}) } : null;
+  const carried = opts.carried ? { ...opts.carried, ...(opts.fear ? { fear: opts.fear } : {}), ...(faceHidden ? { faceHidden } : {}), ...(veiled ? { veiled } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}), ...(entranceAt ? { entranceAt } : {}) } : null;
   // (THE SHORT GLIMPSE — take.ts → glimpsePrompt: a figure that comes AND goes is rolled on a short direction that ends on
   //  its own first frame, the way in empty again, and is carried in its own words — no picture can ride with an end frame)
   const glimpseShort = !!carried && !carried.there && carried.seen !== false && !opts.fear?.jump && glimpseShortOn() && isGlimpse(lit, carried.line);

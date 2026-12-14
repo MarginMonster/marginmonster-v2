@@ -43,16 +43,22 @@ export function timedBeatOf(texts: ReadonlyArray<unknown>, seconds: number): Tim
  *  the first frame hides the face on purpose (a back view): a turn toward us ends with the face seen. */
 /*  …and a beat the idea keeps BRIEF ("for a second" — figure-entrance.ts → briefHold) is that long on the clock, never
  *  stretched to the 70% mark (2026-12-13, "Behind the Cake": "for a second" was written 4 → 8 s). */
-export function oneChangeLine(b: TimedBeat, faceHidden = false, seconds = 10, walks = false, hold?: number | null): string {
+/** A FACE KEPT BEHIND SOMETHING by what the figure IS (a stock figure's signature — figure-pose.ts → castSignature: Crook's
+ *  "long tangled dark hair over her face"): turned to us, it is still behind it. */
+export const VEILED_FACE = /\b(?:hair|veil|cloth|sack|bag|mask)\b[^.;]{0,40}\bover (?:her|his|its|their|the) (?:whole )?face\b|\bface (?:is )?(?:hidden|covered|veiled)\b/i;
+/*  …`o.scare`: a frightening take — a turn from a back view is the HEAD alone unless the words turn the whole body (the
+ *  wrong-jointed head is the scare: POV "The Bent Woman (2)", 2026-12-14 — "she turns" and she turned all of her). `o.veiled`:
+ *  the face stays behind what hides it (same take: Crook turned to show an ordinary young woman's clear face). */
+export function oneChangeLine(b: TimedBeat, faceHidden = false, seconds = 10, walks = false, hold?: number | null, o: { scare?: boolean; veiled?: boolean } = {}): string {
   // (AS A CLOCK OF SECOND RANGES that add up to the take: what leads up to it, bounded; the action; what it comes to, held)
   const start = Math.max(2, Math.min(b.at, Math.round(seconds * TIMED_START_SHARE)));
   const done = hold ? Math.min(seconds - 1, Math.round((start + Math.max(1, hold)) * 2) / 2) : Math.max(start + 2, Math.min(seconds - 1, Math.round(seconds * TIMED_DONE_SHARE)));
   const turns = TURNS_TO_US.test(b.words);
   const before = walks ? `the view walks closer, and by ${start} seconds it has STOPPED, a few steps away` : "everything is as the first frame has it";
-  const after = faceHidden && turns ? "the face is turned to the camera, SEEN, and held" : "it is done, and what it came to is held";
+  const after = faceHidden && turns ? (o.veiled ? "the face is turned to the camera and held — STILL BEHIND the hair hanging over it, one eye through it, never a clear face" : "the face is turned to the camera, SEEN, and held") : "it is done, and what it came to is held";
   // (THE HEAD, NOT THE BODY — 2026-12-13, POV "The Turn in the Corridor": "she slowly turns her head" from a back view,
   //  and she turned her whole body round; a head or a look over the shoulder is the head alone)
-  const headOnly = faceHidden && turns && HEAD_TURN.test(b.words) && !WHOLE_TURN.test(b.words) ? " — ONLY THE HEAD turns, slowly, over the shoulder; the body keeps facing the way it faced, never turning round" : "";
+  const headOnly = faceHidden && turns && (HEAD_TURN.test(b.words) || !!o.scare) && !WHOLE_TURN.test(b.words) ? " — ONLY THE HEAD turns, slowly, over the shoulder; the body keeps facing the way it faced, never turning round" : "";
   return `THE ONE THING THAT CHANGES, plainly, on screen, on this clock: 0 to ${start} seconds, ${before}; ${start} to ${done} seconds, ${b.words}${headOnly}; ${done} to ${seconds} seconds, ${after}. The starting pose is the FIRST FRAME only — nothing below stops this.`;
 }
 

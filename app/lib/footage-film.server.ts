@@ -73,7 +73,7 @@ import { generateHouseTake, houseTakePictures, keptHouseFor, makeHouseTake } fro
 import { mirrorRender } from "./object-storage.server";
 import { overlayFonts } from "./overlay-fonts.server";
 import type { VoiceRecord } from "./take.server";
-import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, filmerShown, glimpseShortOn, isGlimpse, thereFromStart, sameWords, shapeFor, type TakeLine } from "./take";
+import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, FILM_VOICE_MAN, FILM_VOICE_WOMAN, TAKE_REF, filmerShown, glimpseShortOn, isGlimpse, thereFromStart, sameWords, shapeFor, takeShape, type TakeLine } from "./take";
 import { footageLastPrompt, lastFrameWanted, POV_TALL_LIGHT } from "./footage-film";
 /** THE LAST FRAME OF A ONE TAKE (2026-12-13 — footage-film.ts → footageLastPrompt): on unless FOOTAGE_LAST_FRAME=off */
 const lastFrameOn = (): boolean => String(process.env.FOOTAGE_LAST_FRAME || "").trim().toLowerCase() !== "off";
@@ -104,7 +104,7 @@ const halfWritten = (raw: string): string => {
 /** WRITE THE MOMENTS — a free preview for the page ("describe events flow like the others"): the member's idea, a
  *  camera and how many moments → the outline they will read, edit and approve. `from`: the key of the ready-made
  *  take their words started from. Asked twice at most; throws in words the page can show. */
-export async function writeFootageOutline(o: { idea: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; from?: string; night?: FootageSeries | null; /** the doorbell's porch: its key ("porch", "porch-stoop" …) — true is the first */ porch?: boolean | string; pov?: HorrorPov; cast?: FootageCast | null; /** THE OPTIONS (footage-options.ts): the light, the length, a house's cameras */ opts?: FootageOpts }): Promise<FootageOutline> {
+export async function writeFootageOutline(o: { idea: string; camera: CameraLook; aspect: "9:16" | "16:9"; count: number; from?: string; night?: FootageSeries | null; /** the doorbell's porch: its key ("porch", "porch-stoop" …) — true is the first */ porch?: boolean | string; pov?: HorrorPov; /** HORROR POV, nobody picked (footage-cast.ts → footageNobody) */ nobody?: boolean; cast?: FootageCast | null; /** THE OPTIONS (footage-options.ts): the light, the length, a house's cameras */ opts?: FootageOpts }): Promise<FootageOutline> {
   const idea = String(o.idea || "").replace(/\s+/g, " ").trim();
   // (a NEXT NIGHT starts from no card, and needs no words: the footage so far is its idea — S10c)
   const night = o.night || null;
@@ -115,8 +115,10 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
   // (the doorbell's film is the porch's: footage-film.ts → porchFilm)
   const porch: boolean | string = o.camera === "house" && !!o.porch ? (typeof o.porch === "string" ? o.porch : true) : false;
   // (a HORROR POV's place and meter — Phase C — are its writer's to be told, and ride on the outline)
-  const pov = o.camera === "pov" ? cleanPov(o.pov) : undefined;
-  const cast = cleanFootageCast(o.cast);
+  const pov0 = o.camera === "pov" ? cleanPov(o.pov) : undefined;
+  // (POV, NOBODY PICKED — footage-cast.ts → footageNobody: an empty walk; nothing is cast and no thing is written)
+  const pov = pov0 && o.nobody ? { ...pov0, nobody: true as const } : pov0;
+  const cast = pov?.nobody ? null : cleanFootageCast(o.cast);
   const brief = footageOutlineBrief(night && idea.length < 8 ? "" : idea, o.camera, n, card, night, porch, pov, cast, night ? {} : o.opts);
   // (the moments shaped to the options: one take at its length, or a house's parts in their cameras' rooms, named)
   const shaped = (x: FootageOutline): FootageOutline => (FOOTAGE_ONE_TAKE && !night && o.opts ? { ...x, moments: shapeMoments(x.moments, o.camera, o.opts, porch) } : x);
@@ -129,6 +131,7 @@ export async function writeFootageOutline(o: { idea: string; camera: CameraLook;
       const outline = parseFootageOutline(raw, o.camera, shapeFor(o.camera, o.aspect), n, porch, pov);
       // (…and held to its series: the title, the kind, the place and the thing word for word, the cards going on)
       // (WHO'S IN IT: the one cast is THE THING, word for word — whatever the writer wrote)
+      if (outline && pov?.nobody) return { ...shaped(outline), thing: "", pov };
       if (outline) return castOutline(night ? onNight(outline, night) : shaped(outline), cast);
       why = `the answer came back half written (${halfWritten(raw)})`;
       console.error(`[footage-film] the outline came back half written (attempt ${attempt + 1})`);
@@ -456,7 +459,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
   const approved = cleanFootageOutline(opts.outline);
   const camera: CameraLook = approved?.camera || night?.last.camera || cameraLookOf(opts.camera) || "phone";
   // (a phone HELD SIDEWAYS films wide — footage-options.ts → orientAspect; every other phone is upright)
-  const aspect = FOOTAGE_ONE_TAKE && !night && camera === "phone" && (approved?.aspect || opts.aspect) === "16:9" ? "16:9" : shapeFor(camera, approved?.aspect || opts.aspect || night?.last.aspect);
+  const aspect = !night ? takeShape(camera, approved?.aspect || opts.aspect) : shapeFor(camera, night.last.aspect);
   // …AND THE PICTURES IT CARRIES: the place's first still ("refs 1": the same place) and the thing's ("refs 2": the same
   // one) — while they are still on our disk; one that is not is drawn from words, as a first night is
   const onDisk = (p: string | undefined): string => (p && fs.existsSync(path.join(dir, path.basename(p))) ? p : "");

@@ -70,6 +70,7 @@
  * parts above; what a film adds to this file is small: a take that is not a scare ("plain"), and a mood for each
  * line of the one filming. ONE take is exactly what it was. */
 
+import { FOOTAGE_ONE_TAKE } from "./footage-mode.ts";
 import { FILMER_SILENT, FILMER_WORDS, filmerManner } from "./filmer-words.ts";
 import { camWhenJob, cameraLookOf, heldJob, type CameraLook } from "./camera-dress.ts";
 import { HOUSE_IR_SOLID, HOUSE_ROOMS, HOUSE_SCARES, houseRoom, houseScare, type HouseScare } from "./house-cam.ts";
@@ -456,6 +457,8 @@ export type Carried = {
   two?: boolean;
   /** the first frame hides their face ON PURPOSE (a back view — figure-pose.ts): a timed turn toward us ends on the face */
   faceHidden?: boolean;
+  /** …and the face is kept hidden by what they ARE (timed-beat.ts → VEILED_FACE): turned to us, it is still behind it */
+  veiled?: boolean;
   /** the moment's own reviewed line — a timed action in it is the one thing that changes (timed-beat.ts) */
   line?: string;
   /** (the timed action as first read — kept the same while the direction is squeezed) */
@@ -674,7 +677,7 @@ export function carriedPrompt(t0: Take, camera: CameraLook, ref: string, c0: Car
   const text = [
     `${heldFor(camera, t.tod, plain)}. One continuous take, no cuts; nobody in it speaks.${childSafe(t.still, ...t.beats)}`,
     `${c.opening ? "It starts on the first frame, everyone already in place, and stays on it." : "Seconds later in the same recording."} ${camera === "pov" ? `${POV_WALK} ${POV_HALT}` : c.moves ? HOLD_MOVES : HOLD_SHOT}`,
-    ...(tb ? [oneChangeLine(tb, !!c.faceHidden, t.seconds ?? TAKE_SECONDS, camera === "pov" || !!c.moves)] : []),
+    ...(tb ? [oneChangeLine(tb, !!c.faceHidden, t.seconds ?? TAKE_SECONDS, camera === "pov" || !!c.moves, undefined, { scare: !plain, veiled: !!c.veiled })] : []),
     ...(seen && !plain ? fearTakeLines(c.fear, t.seconds ?? TAKE_SECONDS, camera, cap(who), !!childSafe(t.still, ...t.beats), c.keeps) : []),
     ...(seen && !plain && c.keeps && squeeze < 3 ? [heldSignature(c.keeps, t.seconds ?? TAKE_SECONDS, [c.line, b1].join(" "))] : []),
     `AS IT STANDS: ${stop(one(c.asIs, 320))} ${squeeze >= 3 ? HOLD_STATE_SHORT : HOLD_STATE}${squeeze >= 1 ? "" : ` ${NOTHING_APPEARS}`}`,
@@ -744,7 +747,7 @@ export function oneTakePrompt(t0: Take, camera: CameraLook, ref: string, c0: Car
     `${heldFor(camera, t.tod, plain)}. ONE continuous take of ${secs} seconds, no cuts; nobody speaks.${childSafe(t.still, ...t.beats)}`,
     camera === "pov" ? `${POV_WALK} ${POV_HALT}` : c.moves ? HOLD_MOVES : "The camera stays on the first frame's framing, with only a hand's small drift: no pan, no zoom, no new angle.",
     `It starts on the first frame, everyone in place: ${stop(one(c.asIs, 260))}`,
-    ...(tb && !fc?.own ? [oneChangeLine(tb, !!c.faceHidden, secs, camera === "pov" || !!c.moves, c.hold)] : []),
+    ...(tb && !fc?.own ? [oneChangeLine(tb, !!c.faceHidden, secs, camera === "pov" || !!c.moves, c.hold, { scare: !(t.genre === "plain" || t.genre === "drama"), veiled: !!c.veiled })] : []),
     ...(fc ? [fc.clock.line] : []),
     ...(seen ? fearTakeLines(c.fear, secs, camera, cap(who), !!childSafe(t.still, ...t.beats), c.keeps) : []),
     // (WHAT MAKES THEM THEM, as a state held on the clock — figure-pose.ts → heldSignature)
@@ -1316,6 +1319,12 @@ export const OWN_SCARE = "own";
  *  camcorder and the bare hand are the maker's pick, wide unless asked (the owner: "for the wider that could be
  *  cam corder style … with no actual overlay"). */
 export const shapeChoosable = (c: CameraLook): boolean => c === "camcorder" || c === "bare";
+/** …AND A PHONE HELD SIDEWAYS FILMS WIDE (footage-options.ts → orientAspect). One rule for the take, the film and the job
+ *  (2026-12-14, "The Wave": Apple, HORIZONTAL, Held in hand came out 1080 x 1920 — the film asked 16:9, makeTake re-read
+ *  shapeFor, which holds every phone upright). Only one take (FOOTAGE_ONE_TAKE) has the way-up choice. */
+export function takeShape(c: CameraLook, asked?: unknown): "9:16" | "16:9" {
+  return FOOTAGE_ONE_TAKE && c === "phone" && asked === "16:9" ? "16:9" : shapeFor(c, asked);
+}
 export function shapeFor(c: CameraLook, asked?: unknown): "9:16" | "16:9" {
   if (c === "phone" || c === "pov") return "9:16";
   if (c === "house" || c === "bodycam" || c === "vhs") return "16:9";
@@ -1407,7 +1416,7 @@ export function footageJob(f: FootageForm, shown?: (s: string) => string): { ok:
     ok: true, name,
     payload: {
       section: "creator", contentType: "take",
-      takeCamera: camera, takeAspect: shapeFor(camera, f.aspect),
+      takeCamera: camera, takeAspect: takeShape(camera, f.aspect),
       // (2026-12-13: words of their own carry NO card key — the bedroom clip was filmed as the page's first card, "Over the
       //  bed", under words the member typed; their words decide, never a card they did not keep)
       //  (THE ONE EXCEPTION: the police drama — words changed there are still a drama, and only its card makes them one)
