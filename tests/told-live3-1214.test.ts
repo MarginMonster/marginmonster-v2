@@ -14,7 +14,7 @@ const keeper = castSignature([...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].
 test("the lock lets whoever the story dresses out of 'the same clothing' — and nobody else", () => {
   assert.equal(castLock([]), STORY_CAST_LOCK, "nobody dressed: the lock as it was");
   const l = castLock(["Daniel"]);
-  assert.ok(l.includes("— EXCEPT the clothes of Daniel: Daniel wears the outfit said above for this story INSTEAD of the clothes in the reference picture, which gives only the face, hair, beard and any cap."));
+  assert.ok(l.includes("— EXCEPT the clothes of Daniel: Daniel wears the outfit said above for this story INSTEAD of the clothes in the reference picture, which gives the face, hair, beard and the cap or hat they wear in it."));
   assert.ok(l.includes("A creature stays a creature"), "the rest of the lock holds");
   assert.ok(castLock(["Daniel", "MEI"]).includes("EXCEPT the clothes of Daniel and MEI: they wear the outfit said above for this story INSTEAD of the clothes in their reference picture"));
   const n = src("../app/lib/narrated-story.server.ts");

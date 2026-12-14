@@ -542,6 +542,15 @@ export function storyPanelsPrompt(): string {
 const jsonIn = firstJson; // the FIRST complete object in an answer (first-json.ts)
 /** Who was seen, in the order asked — null when the answer cannot be read (the caller then keeps the
  *  picture: a look that says nothing must never cost a story its picture). */
+/** What the cast check SAID it saw, per character: their own picture and the one in this picture closest to them ("own",
+ *  "inPicture" of its answer) — for the record, so a "cast not in it" can be read (2026-12-14, 5 of 8 draws said it). */
+export function parseStoryCastRead(raw: string, refs: number): Array<{ own: string; here: string }> {
+  const n = Math.max(1, Math.min(3, Math.round(refs || 1)));
+  const j = jsonIn(raw);
+  const own = Array.isArray(j?.own) ? j.own : [], here = Array.isArray(j?.inPicture) ? j.inPicture : [];
+  if (!own.length && !here.length) return [];
+  return Array.from({ length: n }, (_, k) => ({ own: String(own[k] ?? "").replace(/\s+/g, " ").slice(0, 120), here: String(here[k] ?? "").replace(/\s+/g, " ").slice(0, 120) }));
+}
 export function parseStoryCast(raw: string, refs: number): boolean[] | null {
   const n = Math.max(1, Math.min(3, Math.round(refs || 1)));
   const seen = jsonIn(raw)?.seen;

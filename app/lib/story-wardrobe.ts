@@ -262,13 +262,23 @@ export function castLock(dressed: ReadonlyArray<string> = []): string {
   const who = dressed.map((n) => tidy(n)).filter(Boolean);
   if (!who.length) return STORY_CAST_LOCK;
   const list = who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}` : who[0];
-  return STORY_CAST_LOCK.replace("hair and clothing, and nothing added to what it wears.", `hair and clothing, and nothing added to what it wears — EXCEPT the clothes of ${list}: ${who.length > 1 ? "they wear" : `${list} wears`} the outfit said above for this story INSTEAD of the clothes in ${who.length > 1 ? "their" : "the"} reference picture, which gives only the face, hair, beard and any cap.`);
+  return STORY_CAST_LOCK.replace("hair and clothing, and nothing added to what it wears.", `hair and clothing, and nothing added to what it wears — EXCEPT the clothes of ${list}: ${who.length > 1 ? "they wear" : `${list} wears`} the outfit said above for this story INSTEAD of the clothes in ${who.length > 1 ? "their" : "the"} reference picture, which gives the face, hair, beard and the cap or hat they wear in it.`);
 }
 /** THE FACE IS THE PORTRAIT'S — said of every PERSON drawn from a picture: the age, the hair and the beard are what
  *  drifted (an older, heavier-bearded man in one scene; a clean-shaven one in the last). */
-export function faceHeld(name: string, ref: number): string {
+export function faceHeld(name: string, ref: number, hat = ""): string {
   const n = tidy(name);
-  return n && ref >= 1 ? `${n}'s face is exactly the face in reference image ${ref}: the same age, hair and hairline, the same beard at the same length or the same clean-shaven chin, the same cap or hat (or none) — never older, younger, balder or more or less bearded.` : "";
+  // (a cap or hat the person always wears is NAMED: "the same cap or hat (or none)" left it to the picture model, and in a
+  //  close-up in a porter's coverall Daniel came out bare-headed — live 1cd3926d, 2026-12-14; the owner's first complaint
+  //  that day was a bald Daniel)
+  const head = tidy(hat) ? `${tidy(hat)} on ${n}'s head exactly as in reference image ${ref} — never taken off, whatever ${n} wears` : "the same cap or hat (or none)";
+  return n && ref >= 1 ? `${n}'s face is exactly the face in reference image ${ref}: the same age, hair and hairline, the same beard at the same length or the same clean-shaven chin, ${head} — never older, younger, balder or more or less bearded.` : "";
+}
+/** The cap or hat a look says the person wears ("…, in a black baseball cap", "wearing a red beanie and a hoodie") — or "". */
+const HAT_SAID = /\b(?:a|an|his|her|their)\s+(?:[a-z-]+\s+){0,3}?(?:baseball cap|cap|hat|beanie|beret|bandana|headscarf|head ?wrap|hijab|turban|kufi|durag)\b/i;
+export function headwearOf(look: string | null | undefined): string {
+  const m = HAT_SAID.exec(String(look || "").replace(/\s+/g, " "));
+  return m ? m[0].replace(/^(?:his|her|their)\s+/i, "a ") : "";
 }
 
 /** NO LIGHT IN A HAND THE WORDS DO NOT PUT ONE IN. A night scene is told its light is "what is really there — a lamp, a
