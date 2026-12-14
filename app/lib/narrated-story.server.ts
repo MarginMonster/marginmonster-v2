@@ -1285,6 +1285,9 @@ export async function generateNarratedStory(opts: {
         ...(opts.show ? { show: { ...opts.show, ...(showEpisodeName ? { title: showEpisodeName } : {}) } } : {}),
         // what its timing was made from — for the operator alone (web.archive's loader)
         timing,
+        // HOW LONG IT RUNS: its narration and the tail — what it is worth when that is under what it was quoted for
+        // (film-engine-costs.ts → ranSecondsOf; job-queue.server.ts → settleFilmEngine)
+        ranSeconds: Math.round((windows[windows.length - 1].t1 + TAIL_S) * 10) / 10,
         // …and which of its pictures were KEPT with somebody still not right (the best of three goes)
         ...(pictureFaults.length ? { pictureFaults } : {}),
         // …and what its scenes' pictures cost to draw: scenes, pictures, the redraw cap and what was spent of it (not kept

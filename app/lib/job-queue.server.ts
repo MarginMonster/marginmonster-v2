@@ -26,7 +26,7 @@ import { awardXp, checkLevelAchievements, unlockAchievement, checkCreationAchiev
 import { XP_EVENTS } from "./achievements";
 import { refundTokens } from "./tokens.server";
 import { TOKEN_COST } from "./plan-config";
-import { engineRefundOwed, ranEngineOf } from "./film-engine-costs";
+import { engineRefundOwed, ranEngineOf, ranSecondsOf } from "./film-engine-costs";
 import { tokensAt } from "./film-length";
 import { launchCampaign } from "./campaign-launch.server";
 import { runDecisioningPass } from "./decisioning-engine.server";
@@ -273,7 +273,8 @@ async function settleFilmEngine(o: { assetId: string; shopId: string; payload: R
     let meta: Record<string, unknown> = {};
     try { meta = JSON.parse(asset?.metaJson || "{}") as Record<string, unknown>; } catch { /* a record nobody can read says nothing */ }
     const ran = ranEngineOf(meta);
-    const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran }, tokensAt);
+    // (…and a story that came out shorter than its quote is worth the seconds it runs — film-engine-costs.ts → ranSecondsOf)
+    const owed = engineRefundOwed({ charged, seconds: Number(p.quotedSeconds) || 0, quoted: p.quotedEngine, ran, delivered: ranSecondsOf(meta) }, tokensAt);
     if (!(owed > 0)) return;
     const { checkpointJob } = await import("./ugc-ad-pipeline.server");
     await checkpointJob(jobId, { ckFilmEngineRefunded: true }); // claim BEFORE crediting
@@ -282,7 +283,7 @@ async function settleFilmEngine(o: { assetId: string; shopId: string; payload: R
       await refundTokens(o.shopId, owed, typeof p.chargedFromExtra === "number" ? p.chargedFromExtra : 0);
       await checkpointJob(jobId, { ckFilmEngineRefundedAmount: owed });
       p.ckFilmEngineRefundedAmount = owed;
-      console.log(`[film] quoted on ${p.quotedEngine}, made on ${ran} — ${owed} tokens returned to shop ${o.shopId}`);
+      console.log(`[film] quoted on ${p.quotedEngine} for ${p.quotedSeconds}s, made on ${ran}${ranSecondsOf(meta) ? ` and runs ${ranSecondsOf(meta)}s` : ""} — ${owed} tokens returned to shop ${o.shopId}`);
     } catch (e) {
       console.error(`[film] ENGINE REFUND FAILED after being claimed — shop ${o.shopId} is owed ${owed} tokens: `, e instanceof Error ? e.message.slice(0, 200) : e);
     }

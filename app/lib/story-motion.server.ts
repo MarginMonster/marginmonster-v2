@@ -14,7 +14,7 @@ import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { checkpointJob, download, ffprobeDuration, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { MOTION_MAX_SCENES, STORY_MOTION_MODEL, driftEnforced, driftPrompt, motionName, motionOn, motionPrompt, motionReusable, motionSeconds, parseDrift, servable } from "./story-motion";
 import { REF_ENGINES, type StoryEngine } from "./film-engine-costs";
-import { refSceneTake } from "./ref-engines";
+import { actedDriftNote, refSceneTake } from "./ref-engines";
 
 /** WHO IS IN A SCENE'S PICTURE, for an engine that holds a cast from portraits: each one's name and portrait (a full
  *  address the engine can fetch), in the order the scene's words are told about them. */
@@ -55,7 +55,7 @@ export type MotionResult = {
 };
 
 /** THE CLIP IS LOOKED AT: its last frame beside the picture it was made from. Null when it cannot be looked at. */
-async function lookAtClip(base: string, seed: string, clip: string, words?: string | null): Promise<{ drifted: boolean; what: string } | null> {
+async function lookAtClip(base: string, seed: string, clip: string, words?: string | null, /** what the clip was ASKED to do, when it was asked to act (ref-engines.ts → actedDriftNote) */ action?: string | null): Promise<{ drifted: boolean; what: string } | null> {
   const seedName = path.basename(seed);
   const endName = `${seedName.replace(/\.(?:jpe?g|png|webp)$/i, "")}-end.jpg`;
   if (!servable(seedName) || !servable(endName)) return null;
@@ -69,7 +69,7 @@ async function lookAtClip(base: string, seed: string, clip: string, words?: stri
   const middle = half > 0.5 && servable(midName) && (await runFfmpeg(["-y", "-ss", half.toFixed(2), "-i", clip, "-frames:v", "1", "-q:v", "3", mid])).status === 0 && fs.existsSync(mid);
   try {
     const { anthropicVision } = await import("./anthropic.server");
-    return parseDrift(String(await anthropicVision(driftPrompt({ middle, words }), [`${base}/renders/${seedName}`, ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
+    return parseDrift(String(await anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}`, [`${base}/renders/${seedName}`, ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
   } catch { return null; }
 }
 
@@ -122,6 +122,8 @@ export async function animateScenes(o: {
       const need = o.told[i];
       if (fs.existsSync(file) && motionReusable(seconds(file), need)) { out.reused++; return file; }
       let ask = motionSeconds(need);
+      // (what a reference engine is asked to DO in this scene: its action line, else its picture's own words)
+      const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : "";
       let id = ids[name];
       if (!id) {
         // the engine fetches the picture from this app's own address — a name that address will not serve
@@ -129,7 +131,7 @@ export async function animateScenes(o: {
         if (!servable(path.basename(seed)) || !fs.existsSync(seed)) throw new Error(`the picture cannot be fetched (${path.basename(seed)})`);
         if (o.ref) {
           // START = the scene's still, REFERENCES = each portrait, WORDS = the scene's action only (ref-engines.ts)
-          const made = refSceneTake({ engine: o.ref.engine.key, resolution: o.ref.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref.people.get(seed) || [], action: o.ref.actions?.get(seed) || o.visuals[i] || "", told: need, aspect: o.ref.aspect });
+          const made = refSceneTake({ engine: o.ref.engine.key, resolution: o.ref.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref.people.get(seed) || [], action: asked, told: need, aspect: o.ref.aspect });
           if (!made.ok) throw new Error(made.error);
           ask = made.take.seconds;
           id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);
@@ -165,11 +167,12 @@ export async function animateScenes(o: {
       out.made++;
       out.seconds += ask; // counted when the clip is MADE: a request the provider refuses is not paid for
       // THE CLIP IS LOOKED AT (story-motion.ts → driftPrompt): written down on the piece; dropped only when enforced
-      const look = await lookAtClip(o.base, seed, file, o.visuals[i]).catch(() => null);
+      // (a clip that was ASKED to act is judged against its picture AND what it was asked: what the line asked for is not a
+      //  drift — so "drifted" on the record means a change nobody asked for, and such a clip is dropped like any other)
+      const look = await (o.ref ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);
       if (look) {
         out.looks.push({ scene: i + 1, ...look });
-        // (a reference engine is ASKED to act the scene: its last frame is meant to differ from its first — written down, never dropped for it)
-        if (look.drifted && !o.ref && driftEnforced(process.env)) {
+        if (look.drifted && driftEnforced(process.env)) {
           try { fs.rmSync(file, { force: true }); } catch { /* gone */ }
           throw new Error(`the clip drifted from its picture: ${look.what}`);
         }
