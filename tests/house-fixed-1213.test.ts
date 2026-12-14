@@ -56,7 +56,7 @@ test("every house moment is on the record: its looks (scene + finished clip), st
   const ht = read("app", "lib", "house-take.server.ts");
   assert.ok(ht.includes("const figCast = !castNow && o.castFig && known && known === o.castFig.pic ? o.castFig : null;"));
   assert.ok(ht.includes('scene = await drawDressed(prompts.scene, known ? [set, known] : [set], "the scene", !!castNow || !!figCast, castNow || figCast, !!pose?.hidesFace, pose, sig);'));
-  assert.ok(ht.includes("const c = await castRollLook(path.join(dir, rawName), stockPortrait(fig) as string,") && ht.includes("lit: true });"));
+  assert.ok(ht.includes("const c = await castRollLook(path.join(dir, rawName), stockPortrait(fig) as string,") && ht.includes("lit: true, ...(houseLightOf({ ir, tod: o.tod }) === \"ir\" ? { ir: true } : {}) });"));
   assert.ok(ht.includes("onTry: (t) => { rollLog.push(t); }") && ht.includes('clock("pictures");') && ht.includes('clock("roll");') && ht.includes('clock("dress");'));
   assert.ok(ht.includes("steps, ...(rollLog.length ? { rollLog } : {}), figure, prompts: pictures.prompts,"));
   assert.ok(ht.includes("...(m.steps ? { steps: m.steps } : {}), ...(m.rollLog?.length ? { rollLog: m.rollLog } : {}), ...(m.figure ? { figure: m.figure } : {}), ...(m.prompts ? { prompts: m.prompts } : {}),"), "one take's record too");
@@ -173,5 +173,5 @@ test("the rules beside a house take never cut its own end — the ready-made car
     assert.ok(p.includes(HOUSE_BOLTED));
   }
   const src = read("app", "lib", "house-cam.ts");
-  assert.ok(src.includes("const fits = [build(true, true), build(false, true), build(false, false), build(false, false, false), build(false, false, false, true, true, false), build(false, false, false, false, true, false)") && src.includes(".slice(0, 2400)"));
+  assert.ok(src.includes("const fits = [build(true, true), build(true, true, true, true, true, false), build(true, true, true, false, true, false), build(false, true, true, false, true, false), build(false, false, true, false, true, false), build(false, false, false, false, true, false)") && src.includes(".slice(0, 2400)"));
 });

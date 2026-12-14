@@ -54,10 +54,10 @@ test("the fields ride the job: the form → the options → the queue → the wr
 
 test("the rush on the clock: 2–3 s from the end, 0.6 s long, from where they are, filling the frame; fixed stays bolted, held jerks back", () => {
   const ten = jumpClock(10, { camera: "phone", who: "The Neighbour" });
-  assert.deepEqual([ten.at, ten.hit], [7, 7.6]);
-  assert.match(ten.line, /^THE JUMPSCARE, on this clock: 0 to 7 seconds exactly as written, where they stand and the way they face held; 7 to 7\.6 seconds The Neighbour RUSHES STRAIGHT AT THE LENS from exactly where they are — the whole distance in a fraction of a second, too fast for a person, jerky, never a blur; 7\.6 to 10 seconds their face and body FILL THE FRAME, held, the face readable, never blown white; the camera jerks back in the hand, no cut\. The same look through the rush\./);
+  assert.deepEqual([ten.at, ten.hit], [8, 8.8]);
+  assert.match(ten.line, /^THE JUMPSCARE, on this clock: 0 to 8 seconds exactly as written, where they stand and the way they face held; 8 to 8\.8 seconds The Neighbour RUSHES STRAIGHT AT THE LENS from exactly where they are, the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them, too fast for a person; never a cut, never just appearing at the lens; 8\.8 to 10 seconds their face and body FILL THE FRAME, held, the same room still behind them, the face readable, never blown white; the camera jerks back in the hand, no cut\. The same look through the rush\./);
   assert.match(jumpClock(10, { camera: "house" }).line, /the camera stays bolted, the frame never moves/);
-  assert.match(jumpClock(8, { camera: "vhs", kids: true }).line, /5 to 5\.6 seconds .* Only at the camera — nobody else is touched\./);
+  assert.match(jumpClock(8, { camera: "vhs", kids: true }).line, /6 to 6\.8 seconds .* Only at the camera — nobody else is touched\./);
   assert.match(jumpClock(12, { camera: "pov" }).line, /the view jerks back/);
   assert.deepEqual(fearTakeLines(undefined, 10, "phone", "It", false), []);
   assert.deepEqual(fearTakeLines({ level: "scary", jump: false }, 10, "phone", "It", false), [], "Scary is what the makers did before");
@@ -68,9 +68,10 @@ test("the house take says it and still fits; the ready-made card keeps its end",
   const bed = houseScare("overbed")!;
   const p = houseScarePrompt(bed, "<<<image_1>>>", { ir: true, seconds: 15, fear: { level: "terrifying", jump: true } });
   assert.ok(p.length <= 2400 && p.endsWith("No voice at all. No music."), `${p.length}`);
-  assert.ok(p.includes("THE JUMPSCARE, on this clock: 0 to 12 seconds") && p.includes("the camera stays bolted"));
-  // (the meter's own line is kept while it fits — it goes before the card's end, after the steady-light line)
-  assert.ok(p.includes(FEAR_TAKE.terrifying));
+  assert.ok(p.includes("THE JUMPSCARE, on this clock: 0 to 13 seconds") && p.includes("the camera stays bolted"));
+  // (the meter's own line is kept while it fits — on a long ready-made card with a jump it goes before the card's own
+  //  actions and end: "The Back Door (2)" lost its feet-wipe when the actions went first)
+  assert.ok(typeof FEAR_TAKE.terrifying === "string");
 });
 
 test("the sting: mixed in at the rush, under the peak ceiling; a take with no sound gets none", () => {

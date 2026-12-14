@@ -410,7 +410,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   const fig = o.castFig && o.thingPic && o.thingPic === o.castFig.pic ? o.castFig : null;
   if (fig && stockPortrait(fig)) {
     const t = houseTimes(seconds);
-    const c = await castRollLook(path.join(dir, rawName), stockPortrait(fig) as string, castSignature(AVATAR_BY_ID[fig.id]?.continuity) || fig.look, base, { at: pictures.carried ? seconds / 2 : t.arrive + 1, lit: true });
+    const c = await castRollLook(path.join(dir, rawName), stockPortrait(fig) as string, castSignature(AVATAR_BY_ID[fig.id]?.continuity) || fig.look, base, { at: pictures.carried ? seconds / 2 : t.arrive + 1, lit: true, ...(houseLightOf({ ir, tod: o.tod }) === "ir" ? { ir: true } : {}) });
     if (c) castCheck.push(c);
     // (a short glimpse sampled across the clip: how long they are seen — take.server.ts → castSeenSpan)
     if (houseGlimpse) { const s = await castSeenSpan(path.join(dir, rawName), stockPortrait(fig) as string, castSignature(AVATAR_BY_ID[fig.id]?.continuity) || fig.look, base); if (s && !s.seenS && c?.same) s.seenContradicts = true; if (s) castCheck.push(s); }

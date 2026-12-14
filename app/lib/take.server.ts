@@ -317,7 +317,7 @@ export async function seenSmall(rel: string, seen?: { look?: string; ir?: boolea
 /*  …A FIGURE THAT COMES AND GOES is looked at at the MIDDLE OF ITS HOLD (`o.at`, figure-entrance.ts → figureClock) — at
  *  three quarters in it may be gone — and asked, too, whether it is lit like the people or pasted in, seen at a glance,
  *  and (a glimpse) seen WHOLE where only a head and shoulder were asked (2026-12-13, "Behind the Cake"). Recorded only. */
-export async function castRollLook(file: string, portrait: string, signature: string, base: string, o: { at?: number | null; lit?: boolean; glimpse?: boolean } = {}): Promise<CastCheck | null> {
+export async function castRollLook(file: string, portrait: string, signature: string, base: string, o: { at?: number | null; lit?: boolean; glimpse?: boolean; ir?: boolean } = {}): Promise<CastCheck | null> {
   try {
     const total = (await secondsOf(file)) || TAKE_SECONDS;
     const at = o.at != null && o.at > 0 && o.at < total ? Math.round(o.at * 10) / 10 : Math.round(total * 0.75 * 10) / 10;
@@ -326,7 +326,7 @@ export async function castRollLook(file: string, portrait: string, signature: st
     if (r.code !== 0 || !fs.existsSync(out)) return null;
     const frame = `data:image/jpeg;base64,${fs.readFileSync(out).toString("base64")}`;
     try { fs.unlinkSync(out); } catch { /* a scratch frame */ }
-    const seen = readCastRoll(await anthropicVision(castRollQuestion(signature, { lit: !!o.lit, glimpse: !!o.glimpse }), [imageRef(base, portrait), frame], { maxTokens: 300, model: "claude-sonnet-4-6" }));
+    const seen = readCastRoll(await anthropicVision(castRollQuestion(signature, { lit: !!o.lit, glimpse: !!o.glimpse, ...(o.ir ? { ir: true } : {}) }), [imageRef(base, portrait), frame], { maxTokens: 300, model: "claude-sonnet-4-6" }));
     if (!seen) return null;
     console.log(`[take] the finished clip at ${at}s: ${!seen.seen ? "nobody in it" : seen.same ? "it is them" : "NOT them"}${seen.missing.length ? ` — missing: ${seen.missing.join(", ")}` : ""} (${seen.why || "no reason given"})`);
     // (clothes alone never pass: half or more of their signature features missing is NOT them — "The Back Door", Grey as an

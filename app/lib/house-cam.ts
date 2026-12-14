@@ -384,10 +384,10 @@ export function houseTakePrompt(o: { /** the scary meter and the jumpscare (scar
     ...(exit && o.seconds && !o.fear?.jump ? [houseExitLine(o.beats, o.seconds)].filter(Boolean) : []),
     // (a jumpscare's last beat is the rush: "very slowly" gives way — scare-dial.ts)
     ...o.beats.map((b) => L((o.fear?.jump ? b.replace(/\bvery slowly,\s*/i, "") : b).trim())).map((b) => (beatMax ? clauseCut(b, beatMax) : b)),
-    ...(o.keeps && who ? [`WHO THEY ARE, IN THIS LIGHT TOO: ${o.keeps.trim()}`] : []),
+    ...(o.keeps && who ? [`WHO THEY ARE, IN THIS LIGHT TOO: ${o.keeps.trim()}${OPEN_MOUTH.test(o.keeps) || /\bdark O\b/i.test(o.keeps) ? " The open mouth has depth — lips and shadow inside, never a flat black disc." : ""}`] : []),
     ...(every ? [HOUSE_EVERY_ACTION] : []),
     // (THE METER AND THE JUMPSCARE — scare-dial.ts: the frame stays bolted through the rush; never given way to)
-    ...(o.fear ? [meter ? FEAR_TAKE[o.fear.level] : "", o.fear.jump && o.seconds ? jumpClock(o.seconds, { camera: "house", who: "the figure", kids: !!childSafe(...o.beats), ...(wrongOf(o.keeps) ? { look: wrongOf(o.keeps) } : {}) }).line : ""].filter(Boolean) : []),
+    ...(o.fear ? [meter ? FEAR_TAKE[o.fear.level] : "", o.fear.jump && o.seconds ? jumpClock(o.seconds, { camera: "house", who: "the figure", kids: !!childSafe(...o.beats), ...(wrongOf(o.keeps) ? { look: `${wrongOf(o.keeps)}${/\bdark O\b|open mouth/i.test(wrongOf(o.keeps)) ? ", the mouth with depth, never a flat disc" : ""}` } : {}) }).line : ""].filter(Boolean) : []),
     ...(hl === "ir" && !o.ghost && solid ? [HOUSE_IR_SOLID] : []),
     ...(childSafe(...o.beats) ? [childSafe(...o.beats).trim()] : []),
     // (a jumpscare: the card's own "never runs" gives way to the rush — scare-dial.ts)
@@ -399,10 +399,12 @@ export function houseTakePrompt(o: { /** the scary meter and the jumpscare (scar
   // (…and, the cast's signature said too — "The Back Door" — the scary meter's own line goes last of all)
   // (…then the steady-light line, then the meter's own line; a jumpscare's own line says their wrong features up close, so
   //  its signature line can go last — never the card's own end)
-  const fits = [build(true, true), build(false, true), build(false, false), build(false, false, false), build(false, false, false, true, true, false), build(false, false, false, false, true, false), ...(o.fear?.jump ? [build(false, false, false, false, false, false)] : [])].find((t) => t.length <= 2400);
+  // (…the card's own ACTIONS outrank the meter — 2026-12-13, "The Back Door (2)": the feet-wipe, the walk off and the door left
+  //  open were lost once the signature was said and "every action" went first)
+  const fits = [build(true, true), build(true, true, true, true, true, false), build(true, true, true, false, true, false), build(false, true, true, false, true, false), build(false, false, true, false, true, false), build(false, false, false, false, true, false), ...(o.fear?.jump ? [build(true, true, false, false, false, false), build(true, false, false, false, false, false), build(false, false, false, false, false, false)] : [])].find((t) => t.length <= 2400);
   // (…and last, every beat cut back at a clause, a little at a time, so the take's own end is never cut off)
-  const cut = fits ?? [400, 340, 290, 250, 210].map((m) => build(false, false, false, false, !o.fear?.jump, !o.fear?.jump, m)).find((t) => t.length <= 2400);
-  return (cut ?? build(false, false, false, false, !o.fear?.jump, !o.fear?.jump, 210)).slice(0, 2400);
+  const cut = fits ?? [400, 340, 290, 250, 210, 180, 150, 120].map((m) => build(false, false, false, false, !o.fear?.jump, !o.fear?.jump, m)).find((t) => t.length <= 2400);
+  return (cut ?? build(false, false, false, false, !o.fear?.jump, !o.fear?.jump, 120)).slice(0, 2400);
 }
 
 const OPEN_MOUTH = /\b(?:open mouth|mouth (?:open|wide|hangs)|jaw (?:always )?hang\w*|bared teeth)\b/i;

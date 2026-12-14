@@ -39,8 +39,8 @@ test("the house take says who they are; a jump says it up close, its card's end 
 
 test("the jump holds the pose until the rush, and a face that fills the frame stays readable", () => {
   const l = jumpClock(10, { camera: "house", look: "her solid black eyes" }).line;
-  assert.ok(l.includes("0 to 7 seconds exactly as written, where they stand and the way they face held;"));
-  assert.ok(l.includes("held, the face readable, never blown white; up close still her solid black eyes, mouth closed"));
+  assert.ok(l.includes("0 to 8 seconds exactly as written, where they stand and the way they face held;"));
+  assert.ok(l.includes("held, the same room still behind them, the face readable, never blown white; up close still her solid black eyes, mouth closed"));
   assert.ok(!jumpClock(10, { camera: "house", look: "a jaw always hanging open" }).line.includes("mouth closed"));
 });
 
@@ -58,4 +58,28 @@ test("the sting goes where the clip's own rush starts — read on 'The Back Door
   assert.ok(t.includes("sting: await rushAt(path.join(dir, soundName), opts.look.sting)"));
   assert.ok(h.includes("const stingAt = o.fear?.jump ? await rushAt(soundPath, jumpClock("));
   assert.ok(src("../app/lib/footage-film.server.ts").includes("jumpLevel(joinedSting - 1)"));
+});
+
+// 2026-12-13, house "The Back Door (2)": the rush was a TELEPORT (table at 18.75 s, blur, a face on a plain wall at 19.25 s);
+// the open mouth read as a flat black sticker under IR; the clip check counted skin colour as missing in black-and-white.
+test("the rush is a crossing SEEN in the same frame, 2 s from the end; an open mouth has depth; IR never judges colour", async () => {
+  const { jumpClock } = await import("../app/lib/scare-dial.ts");
+  const { houseScarePrompt, HOUSE_SCARES } = await import("../app/lib/house-cam.ts");
+  const { castRollQuestion } = await import("../app/lib/footage-cast.ts");
+  const j = jumpClock(20, { camera: "house" });
+  assert.deepEqual([j.at, j.hit], [18, 18.8]);
+  assert.ok(j.line.includes("the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them"));
+  assert.ok(j.line.includes("never a cut, never just appearing at the lens"));
+  const g = castSignature(GREY);
+  for (const s of HOUSE_SCARES) {
+    const calm = houseScarePrompt(s, "<<<image_1>>>", { ir: true, seconds: 10, keeps: g });
+    assert.ok(calm.includes("The open mouth has depth — lips and shadow inside, never a flat black disc."), s.key);
+    for (const seconds of [10, 15]) {
+      const p = houseScarePrompt(s, "<<<image_1>>>", { ir: true, seconds, fear: { level: "terrifying", jump: true }, keeps: g });
+      assert.ok(p.length <= 2400 && p.endsWith("No music."), `${s.key} ${seconds}: ${p.length}`);
+      assert.ok(p.includes("the mouth with depth, never a flat disc"), s.key);
+    }
+  }
+  assert.ok(castRollQuestion("ashen grey skin", { lit: true, ir: true }).startsWith("The video frame is BLACK-AND-WHITE INFRARED: no skin, eye or clothes COLOUR can be judged in it — never list a colour as missing"));
+  assert.ok(!castRollQuestion("ashen grey skin", { lit: true }).includes("INFRARED"));
 });
