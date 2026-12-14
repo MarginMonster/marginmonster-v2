@@ -56,7 +56,7 @@ test("the figure turns as the hall's cast turns; no frames → it sways; nobody 
   assert.match(stage, /t\("Surprise me"\)/);
   assert.match(stage, /aria-controls="ff-who-sheet"/);
   // the roster carries each stock face's turnaround frames
-  assert.match(server, /spin: group === "yours" \? null : stockSpin\(id\)/);
+  assert.match(server, /spin: group === "yours" \? spin \|\| null : stockSpin\(id\)/);
 });
 
 test("lively, once, and still under reduced motion", () => {

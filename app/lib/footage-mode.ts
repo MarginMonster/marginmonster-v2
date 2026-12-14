@@ -24,7 +24,7 @@ export function oneTakeSeconds(v: unknown): number {
   return Math.max(FOOTAGE_LEAST_SECONDS, Math.min(FOOTAGE_MOST_SECONDS, Math.round(n)));
 }
 
-/** WHO MAY MAKE FOUND FOOTAGE — THE ONE SWITCH (FOUND_FOOTAGE_OPEN in the environment): admins only, unless it says
- *  "on" — then every member with video on their plan (the coordinator opens it after the six test clips pass review).
- *  Pure: the caller passes process.env.FOUND_FOOTAGE_OPEN. */
-export const footageOpenFrom = (env: string | undefined | null): boolean => String(env ?? "").trim().toLowerCase() === "on";
+/** WHO MAY MAKE FOUND FOOTAGE — THE ONE SWITCH (FOUND_FOOTAGE_OPEN in the environment). OPEN TO EVERY MEMBER (the owner,
+ *  2026-12-14: "Switch them to online not admin only" — "No one is on the site yet aside from testers"); only
+ *  FOUND_FOOTAGE_OPEN=off closes it back to admins. Pure: the caller passes process.env.FOUND_FOOTAGE_OPEN. */
+export const footageOpenFrom = (env: string | undefined | null): boolean => String(env ?? "").trim().toLowerCase() !== "off";

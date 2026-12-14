@@ -95,17 +95,12 @@ test("each has a portrait and a cut-out on our own disk — and a full 3D turn, 
   }
 });
 
-test("THE GATE, both ways: a member is handed the six they had; the admin account the seventeen", () => {
-  assert.equal(STOCK_PREVIEW_PUBLIC, false, "the preview characters are admin-only until the owner says otherwise");
-  // a member: the very same array, so nothing built from it can differ
-  assert.equal(stockCharactersFor(false), STOCK_CHARACTERS);
-  assert.equal(stockCharactersFor(false).some((c) => HORROR.includes(c.id) || LEGENDS.includes(c.id)), false);
-  // the admin account: the six first, in their order, then the twelve
-  assert.deepEqual(stockCharactersFor(true).map((c) => c.id), [...STOCK_CHARACTERS.map((c) => c.id), ...HORROR, ...LEGENDS]);
-  // …and which ids are behind the gate (a style of one is too; nobody else's is)
-  for (const id of [...HORROR, ...LEGENDS]) assert.equal(isPreviewStock(id), true, id);
-  assert.equal(isPreviewStock(styleId("lullaby", "film")), true);
-  for (const id of ["howl", "mary", "keeper", "pip", "mei", "", null, undefined, "cav_123"]) assert.equal(isPreviewStock(id), false, String(id));
+test("THE GATE IS OPEN (the owner, 2026-12-14: \"Switch them to online not admin only\"): every member is handed all of them", () => {
+  assert.equal(STOCK_PREVIEW_PUBLIC, true, "the preview characters are open to every member");
+  // a member and the admin account: the six first, in their order, then the horror creatures and the legends
+  for (const admin of [false, true]) assert.deepEqual(stockCharactersFor(admin).map((c) => c.id), [...STOCK_CHARACTERS.map((c) => c.id), ...HORROR, ...LEGENDS]);
+  // …and nobody's id is behind the gate any more
+  for (const id of [...HORROR, ...LEGENDS, styleId("lullaby", "film"), "howl", "mary", "keeper", "pip", "mei", "", null, undefined, "cav_123"]) assert.equal(isPreviewStock(id), false, String(id));
 });
 
 test("the pages ask the gate: the cast page and the Movie Maker show them to the admin account alone", () => {
