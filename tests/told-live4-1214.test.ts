@@ -258,7 +258,7 @@ test("Mystery re-run 12-14: no real logo (words, picture, check), a walker looks
   assert.ok(q.includes("a face in PROFILE counts as seen") && q.includes("So is a cap or hat of another kind or other colours.") && q.includes("a jacket for a shirt"));
   const n = src("../app/lib/narrated-story.server.ts");
   assert.ok(n.includes("const eyeNote = (stareHere || cam === \"walk\") && here.length ?") && n.includes("notes.push(NO_REAL_MARKS);") && n.includes("anthropicVision(storyMarksPrompt(), [pic]"));
-  assert.ok(n.includes("if (g && castRead.length) g.read = castRead.map("));
+  assert.ok(n.includes("if (g && castRead.length) g.read = (castRead.map("));
   assert.ok(src("../app/lib/film-engine.server.ts").includes("if (narrated) list = list.map((s) => ({ ...s, visual: genericWorn(noRealOrgs(s.visual)) }));"));
 });
 
@@ -331,4 +331,48 @@ test("seen from inside a sheeted place, its windows show its surroundings, never
   assert.equal(insideView(p, "WALKING: Daniel strides up the path to the pale green house"), "", "outside: nothing said");
   assert.equal(insideView(p, "Inside, MEI watches from the house across the street"), "", "the camera in another building looking at it");
   assert.ok(src("../app/lib/narrated-story.server.ts").includes("const iv = insideView(place.name, written); if (iv) notes.push(iv);"));
+});
+
+/* 2026-12-14 — the library Mystery (TEST: stock cast MEI + DANIEL). */
+import { AGE_BAND, ageOf, ageYears } from "../app/lib/story-wardrobe.ts";
+import { agesOff, eachOther, eyelineNote, overOnce, parseStoryAges, shoulderOf, storyCastPrompt as castAsk, storyFix } from "../app/lib/story-picture.ts";
+
+test("one age per person: read from their look (or the first portrait read), and a picture more than 8 years off fails", () => {
+  const mei = "a gentle East Asian woman in her mid twenties with sleek dark hair and a soft smile";
+  assert.equal(ageOf(mei), "in her mid twenties", "was bare \"twenties\"");
+  assert.equal(ageYears(ageOf(mei)), 25);
+  assert.equal(ageYears("in his early thirties"), 32);
+  assert.equal(ageYears("middle-aged"), 50);
+  assert.equal(ageYears("a 34-year-old"), 34);
+  assert.equal(ageYears(""), null);
+  assert.equal(AGE_BAND, 8);
+  const ages = parseStoryAges('{"seen":[true,true],"ageOwn":[26,41],"ageHere":[40,"44"]}', 2);
+  assert.deepEqual(ages, { own: [26, 41], here: [40, 44] });
+  assert.deepEqual(agesOff(ages.here, [25, 40], ["MEI", "Daniel"]), [{ k: 0, line: "MEI drawn about 40, not about 25" }]);
+  assert.deepEqual(agesOff([20, null], [25, null], ["MEI", "Daniel"]), [], "within the band, or unknown: never judged");
+  assert.ok(castAsk(2).includes('"ageHere": [a number or null for each]'));
+  assert.match(storyFix({ seen: [false], panels: false, aged: ["MEI drawn about 40, not about 25"] }, ["MEI"]), /AGE: MEI drawn about 40, not about 25/);
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("const ageAnchor = new Map<string, number>();"));
+  assert.ok(n.includes("const own = ageYears(ageOf(h.look)) ?? ages.own[k]; if (own != null) ageAnchor.set(h.name, own);"), "set ONCE per story");
+  assert.ok(n.includes("...(agedWrong.length ? { seen: c.seen.map((v, k) => v && !agedWrong.some((x) => x.k === k)), aged: agedWrong.map((x) => x.line) } : {})"));
+});
+
+test("over the shoulder: whose shoulder it is is in the picture once; a back plus a front copy is twice", () => {
+  const w = "OVER THE SHOULDER: over MEI's shoulder, a woman with pale grey hair returns a book; MEI watches her hands";
+  assert.equal(shoulderOf(w, ["MEI", "Daniel"]), "MEI");
+  assert.equal(shoulderOf("over the librarian's shoulder", ["MEI"]), "");
+  assert.match(overOnce("MEI"), /MEI is in this picture ONCE — from BEHIND/);
+  assert.match(overOnce("MEI"), /the one facing us is the OTHER person/);
+  assert.ok(castAsk(1).includes("One of them seen from BEHIND (a back and shoulder at the frame's edge) AND a person facing the camera with the same hair and the same clothes is that character TWICE."));
+  assert.ok(src("../app/lib/narrated-story.server.ts").includes('if (cam === "over") { const sh = shoulderOf(written, here.map((c) => c.name)); if (sh) notes.push(overOnce(sh)); }'));
+});
+
+test("TOGETHER, facing each other: each one's eyes are on the other, first time and after a stare", () => {
+  const w = "TOGETHER: Daniel and Mei facing each other across the returns desk";
+  assert.equal(eyelineNote("two", w, ["Daniel", "MEI"]), "WHERE THEY LOOK: Daniel's eyes are ON MEI; MEI's eyes are ON Daniel — they look at EACH OTHER, each face three-quarter toward the camera's side, never into the lens.");
+  assert.equal(eachOther("two", w, ["Daniel", "MEI"], "MEI"), "Daniel");
+  assert.equal(eachOther("close", "CLOSE: MEI reads the folded page", ["Daniel", "MEI"], "MEI"), "");
+  assert.match(eyelineNote("close", "CLOSE: MEI's eyes on the folded page", ["Daniel", "MEI"]), /MEI's eyes are ON the folded page/);
+  assert.ok(src("../app/lib/narrated-story.server.ts").includes("eyelineLine(n, eachOther(cam, written, here.map((c) => c.name), n) || eyeTarget("));
 });
