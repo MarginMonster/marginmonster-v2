@@ -109,10 +109,21 @@ export function wornSaid(words: string | null | undefined, name: string, others:
 /** THE WRITER'S ONE OUTFIT, off the end of a "cast" entry's look: "a warm man in his late thirties with a groomed beard,
  *  wearing a white button-down shirt and grey trousers" → "a white button-down shirt and grey trousers". "" when the
  *  entry says none. Carried word for word. */
+// (…the LAST "wearing" — 2026-12-14, the coordinator's second "Bed Fourteen": a writer that copies the picked person's look,
+//  clothes and all, and then dresses them for the story wrote two, and the FIRST — the portrait's plaid — was carried)
 export function entryWorn(look: string | null | undefined): string {
-  const m = /\b(?:wearing|dressed in|wears)\s+([^.;]{3,200}?)\s*[.;]?\s*$/i.exec(String(look || "").replace(/\s+/g, " ").trim());
+  const s = String(look || "").replace(/\s+/g, " ").trim();
+  let at = -1;
+  for (const m of s.matchAll(/\b(?:wearing|dressed in|wears)\s+/gi)) at = (m.index ?? 0) + m[0].length;
+  if (at < 0) return "";
+  const m = /^([^.;]{3,200}?)\s*[.;]?\s*$/.exec(s.slice(at));
   return m ? tidy(m[1]).slice(0, 140) : "";
 }
+/** A picked person's look WITHOUT its clothes, as a told story's writer is handed it: the face, hair and build are theirs;
+ *  what they wear is the story's (TOLD_WARDROBE). "…with a full beard, wearing a plaid flannel shirt and a cap" → "…with a
+ *  full beard". */
+export const lookWithoutWear = (look: string | null | undefined): string =>
+  String(look || "").replace(/\s+/g, " ").replace(/,?\s*\b(?:wearing|dressed in|clad in)\b[^.;]*/gi, "").replace(/\s+([,.;])/g, "$1").trim();
 
 /** In bed, by words that leave no doubt — and asleep or waking, which is a bed only at night. */
 const IN_BED = /\b(?:in (?:(?:his|her|their|the|a) )?(?:own )?bed|under the (?:covers|blankets?|duvet|sheets|quilt|bedclothes)|bedcovers|(?:on|against|into) (?:his|her|their|the) pillows?)\b/i;
@@ -132,8 +143,15 @@ export function wordsAbout(words: string | null | undefined, name = "", others: 
   return w.split(/(?<=[.!?])\s+/).filter((s) => has(s, n) || !(others.some((o) => has(s, o)) || SOMEONE_ELSE.test(s))).join(" ");
 }
 /** Is {name} in bed for the night in these words? `night`: the scene is at night (story-picture.ts → storyNight). */
+/* …ONLY WHEN THEY ARE THE ONE IN IT (2026-12-14, the coordinator's second "Bed Fourteen": "Daniel kneels at the fourth bed…
+ * beneath the lifted blanket his own face stares back… sleeping in the warm sheets" dressed the KNEELING Daniel in
+ * nightclothes). A sentence whose bed is a DOUBLE's — "his own face", "himself lying there", his twin — or where they are
+ * upright beside it (kneeling, standing, lifting the blanket) and not getting into it, does not put them in bed. */
+const A_DOUBLE = /\b(?:his|her|their) own (?:face|body|eyes|double|reflection|sleeping)\b|\b(?:himself|herself|themselves)\b|\b(?:his|her|their) (?:double|twin|doppelg[aä]nger|copy)\b|\banother (?:him|her|of (?:him|her))\b/i;
+const UPRIGHT_BY = /\b(?:kneel(?:s|ing)?|knelt|stand(?:s|ing)?|stood|walk(?:s|ing)?|crouch(?:es|ing)?|lift(?:s|ing)?|pulls? (?:back|down)|peel(?:s|ing)? back|lean(?:s|ing)? over|bend(?:s|ing)? over|peer(?:s|ing)?|reach(?:es|ing)?)\b/i;
+const INTO_BED = /\b(?:lies down|lays down|lie down|climbs? (?:in|into)|gets? (?:in|into) (?:the |his |her )?bed|crawls? (?:in|into)|falls? asleep|drifts? off)\b/i;
 export function abedIn(words: string | null | undefined, night = false, name = "", others: ReadonlyArray<string> = []): boolean {
-  const w = wordsAbout(words, name, others);
+  const w = wordsAbout(words, name, others).split(/(?<=[.!?])\s+/).filter((s) => !A_DOUBLE.test(s) && !(UPRIGHT_BY.test(s) && !INTO_BED.test(s))).join(" ");
   if (NOT_NIGHTCLOTHES.test(w)) return false;
   return IN_BED.test(w) || (night && ASLEEP.test(w));
 }
