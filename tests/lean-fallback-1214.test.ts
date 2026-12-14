@@ -59,8 +59,8 @@ test("quote == charge: the fallback film is quoted above Kling 4, and a film quo
 
 test("the page and the action both price with priceEngineOfFilm, from the same fields", () => {
   const ui = src("../app/routes/web.film.tsx");
-  assert.ok(ui.includes("engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email) }),"));
-  assert.ok(ui.includes("const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin });"));
+  assert.ok(ui.includes("engine: priceEngineOfFilm({ narrated, ...jobEngine, photoreal: !tmpl.drawn && !tmpl.cartoon && !tmpl.sing, cast: cast || null, lockVoices: !!cast && filmLockVoices, leanMode: leanMode(process.env), admin: isAdminEmail(account.email),"));
+  assert.ok(ui.includes("const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures });"));
   assert.ok(/    leanMode: leanMode\(process\.env\),\r?\n    leanAdmin: isAdminEmail\(account\.email\),\r?\n/.test(ui));
   // the cast the page prices with is the very one its hidden field posts
   assert.ok(ui.includes("const postedCast = isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) ? [...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== \"person\" ? { kind: c.kind } : {}) })), ...(thingPost ? [thingPost] : [])] : null;"));

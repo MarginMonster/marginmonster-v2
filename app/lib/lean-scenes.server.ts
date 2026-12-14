@@ -36,7 +36,9 @@ import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
-import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
+import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken, stockIdOfFace } from "./take-elements.ts";
+import { leanCustomAllowed, leanCustomMode } from "./lean-scenes.ts";
+import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
 type Env = Record<string, string | undefined>;
@@ -117,6 +119,10 @@ export type LeanDeps = {
   /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
    *  absent or null: that person is spoken for by name only, as before */
   drawPortrait?: (look: string) => Promise<string | null>;
+  /** LEAN_CUSTOM: the portraits of the shop's own avatars with a turnaround ready (own-elements.server.ts → ownFigureFaces) */
+  ownFigures?: (shopId: string) => Promise<string[]>;
+  /** …and one's element set, built from that turnaround at first use (→ ownElementSet); null: it cannot be */
+  ownSet?: (shopId: string, face: string) => Promise<{ front: string; refs: string[] } | null>;
   /** our stock actors who can be elements, with their looks — who may PLAY a writer-cast person (lean-scenes.ts → stockForLook) */
   stockRoster?: () => Promise<Array<{ id: string; desc: string }>>;
   submit: (model: string, body: Record<string, unknown>) => Promise<string>;
@@ -168,7 +174,14 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const chosen = leanEngineOf(o.chosen);
   // (a Kling 4 engine the maker PICKED was offered to them by the page's own switch; nothing picked: ACTED_LEAN decides)
   if (!chosen && !leanAllowed(mode, mode === "admin" ? await deps.isAdminShop(o.shopId).catch(() => false) : false)) return null;
-  const cast = leanCastOf(o.cast);
+  // (CUSTOM CREATURES AND AVATARS — lean-scenes.ts → leanCustomMode, LEAN_CUSTOM: operators only by default; the page's price
+  //  and the action's charge read the same rule, lean-fallback.ts → leanFallbackWhy)
+  const customMode = leanCustomMode(deps.env());
+  // (asked only when a cast member needs it: a creature, the thing, or a face that is not one of our actors)
+  const needsCustom = o.cast.some((c) => c && (c.kind === "monster" || c.role === "threat" || (!!c.faceUrl && !ELEMENT_CAST_IDS.includes(stockIdOfFace(c.faceUrl)))));
+  const custom = needsCustom && customMode !== "off" && leanCustomAllowed(customMode, customMode === "admin" ? await deps.isAdminShop(o.shopId).catch(() => false) : false);
+  const ownFaces = custom && deps.ownFigures ? await deps.ownFigures(o.shopId).catch(() => [] as string[]) : [];
+  const cast = leanCastOf(o.cast.map((c) => ({ ...c, charVoice: isCharacterVoice(c.voiceId || ""), figure: ownFaces.includes(String(c.faceUrl || "").split(/[?#]/)[0]) })), { custom });
   if (!cast.ok) { deps.log(`[lean] not this film — ${cast.why}: today's engine`); return null; }
   const kept = leanKeptOf(await deps.kept(o.jobId, "ckLean"));
   if (kept.failed) { deps.log(`[lean] this film's lean run failed before (${kept.failed.slice(0, 120)}) — today's engine`); return null; }
@@ -177,6 +190,16 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   if (!base || !deps.falEnabled()) { deps.log("[lean] no fal key or no site address — today's engine"); return null; }
   const scenes = o.treatment.scenes || [];
   if (!scenes.length) return null;
+  // (a maker's own avatar: its element set, built from its own turnaround once — never at Register; one that cannot be built
+  //  sends the film to today's engine, priced at no more than the page showed)
+  const ownSets: Record<string, { front: string; refs: string[] }> = {};
+  for (const p of cast.people) {
+    if (!p.own) continue;
+    const set = deps.ownSet ? await deps.ownSet(o.shopId, p.own).catch(() => null) : null;
+    if (!set || !set.front || !set.refs.length) { deps.log(`[lean] not this film — ${p.name}'s element pictures could not be built from their turnaround: today's engine`); return null; }
+    ownSets[p.id] = set;
+    deps.log(`[lean] ${p.name}: their own element set, from their turnaround (${set.refs.length + 1} pictures)`);
+  }
 
   // 1) THE PLACE PICTURES — the board's, unless its place's words changed since; else drawn once and kept
   const masters = parse(o.resume.ckMasters) as Record<string, { url?: unknown; a?: unknown; b?: unknown; aOnLeft?: unknown }>;
@@ -297,7 +320,9 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   const aspects: Record<string, LeanAspect> = {};
   for (const k of Object.keys(pictures)) { const [w, h] = await deps.sizeOf(pictures[k]).catch(() => [0, 0] as [number, number]); aspects[k] = aspectOfSize(w, h, o.aspect); }
   // (a writer-cast person's element is their one drawn portrait; our actors', their element pictures)
-  const filesFor = (id: string) => (faces[id]
+  const filesFor = (id: string) => (ownSets[id]
+    ? { frontalImage: absOf(base, ownSets[id].front), referenceImages: ownSets[id].refs.map((u) => absOf(base, u)) }
+    : faces[id]
     ? { frontalImage: absOf(base, faces[id]), referenceImages: [absOf(base, faces[id])] }
     : { frontalImage: elementFileUrl(base, id, ELEMENT_PICTURES.front), referenceImages: ELEMENT_PICTURES.refs.map((f) => elementFileUrl(base, id, f)) });
 
@@ -515,6 +540,8 @@ export const liveDeps: LeanDeps = {
   base: () => (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""),
   // (fal-video.server.ts → falEnabled, word for word)
   falEnabled: () => !!process.env.FAL_KEY,
+  ownFigures: async (shopId) => (await import("./own-elements.server")).ownFigureFaces(shopId),
+  ownSet: async (shopId, face) => (await import("./own-elements.server")).ownElementSet(shopId, face),
   isAdminShop: async (shopId) => {
     const { db } = await import("../db.server");
     const { isAdminEmail } = await import("./admin.server");

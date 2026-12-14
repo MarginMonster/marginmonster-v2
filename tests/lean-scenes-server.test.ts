@@ -212,7 +212,8 @@ test("not a lean film: a board's seed job, a drawn/cartoon/sung film, Veo or a t
   assert.match(leanRefusal({ photoreal: true, engine: "kling3", resume: {}, chosen: "kling3" }), /picked kling3/);
   assert.equal(leanRefusal({ photoreal: true, engine: "kling3", resume: {}, chosen: "kling4" }), "");
   for (const o of [{ seedsOnly: true }, { photoreal: false }, { engine: "veo" }, { resume: { ckMasters: masters, ckClips: ["x.mp4"] } }, { cast: [{ name: "Sam", faceUrl: "/renders/upload.jpg" }] }, { cast: [{ name: "Howl", faceUrl: "/avatars/howl_0.jpg", kind: "monster" }] }]) {
-    const s = stand({ admin: true });
+    // (LEAN_CUSTOM off: a creature goes to today's engine — with it, an operator's Howl is an element: tests/lean-custom-1214.test.ts)
+    const s = stand({ admin: true, env: { LEAN_CUSTOM: "off" } });
     assert.equal(await leanFilm(film(o as Partial<LeanFilmIn>), s.deps), null, JSON.stringify(o));
     assert.equal(s.asked.length, 0);
   }
