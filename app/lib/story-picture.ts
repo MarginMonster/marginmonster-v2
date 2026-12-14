@@ -74,6 +74,53 @@ export const insideNote = (visual: string): string => (INSIDE_OUT.test(String(vi
  *  parents' doorframe and both parents, "turning toward him in alarm", sat up in bed looking straight at the lens
  *  — the owner, of a film the day before: "talking about something outside yet looking towards the camera"). */
 export const NO_LENS = "Nobody looks into the camera: each one looks at whoever or whatever this moment has them looking at — each other, the door, the window — the way people in a film never notice the camera.";
+/* WHERE THE NEAR FIGURE'S EYES ARE — said, not only banned (live 2026-12-14, the motel: "NEAR AND FAR: Daniel stands close
+ * behind the front desk, chest up, gripping a corded phone…" stared into the lens on BOTH goes; the ban alone, drawn again
+ * with the same words, drew the same stare). A face near the lens — NEAR AND FAR, CLOSE, FROM BELOW, TOGETHER, or words
+ * that put someone close or chest up — is given a thing to look AT, taken from the VISUAL's own words (what they look at,
+ * else what they hold), or else told to look off past the camera at something out of frame. */
+const NEAR_SHOTS: ReadonlySet<string> = new Set(["depth", "close", "low", "two"]);
+const NEAR_WORDS = /\b(?:close(?:\s+to\s+the\s+(?:camera|lens))?|near(?:est|er)?|chest[-\s]up|from the chest up|in the foreground|foreground|close-up)\b/i;
+const LOOKS_AT = /\b(?:eyes?\s+(?:fixed|locked|glued|set|trained)?\s*on|(?:looking|staring|gazing|peering|glancing|squinting|looks|stares|gazes|peers|glances)\s+(?:down\s+|up\s+|out\s+|across\s+|over\s+)?(?:at|toward|towards|into|through))\s+((?:the|a|an|his|her|their)\s+[^,;.—]+)/i;
+const HOLDS = /\b(?:gripping|holding|clutching|cradling|reading|lifting|raising|studying|examining|checking|dialing|dialling|pressing|turning|opening|unlocking|counting|wiping|writing in)\s+((?:the|a|an|his|her|their)\s+[^,;.—]+)/i;
+const THING_END = /\s+(?:whose|that|which|while|as|and|with|where|when|to|for|from|in his|in her|in their|against|beside|behind)\b[^]*$/i;
+/** What a person's eyes are on, from the VISUAL's own words — "" when the words give nothing to look at. */
+export function eyeTarget(words: string | null | undefined): string {
+  const w = String(words || "").replace(/\s+/g, " ");
+  const m = LOOKS_AT.exec(w) || HOLDS.exec(w);
+  if (!m) return "";
+  const thing = m[1].replace(THING_END, "").trim().split(" ").slice(0, 6).join(" ").replace(/^(?:a|an)\s+/i, "the ").replace(/^(?:his|her|their)\s+/i, "the ");
+  return /\b(?:camera|lens|viewer|us)\b/i.test(thing) || thing.split(" ").length < 2 ? "" : thing;
+}
+/** The near person, by the words: whoever is named in the clause that puts someone close, else (a CLOSE shot) the first named. */
+export function nearOne(shot: string | null | undefined, words: string | null | undefined, names: ReadonlyArray<string>): string {
+  const w = String(words || "").replace(/\s+/g, " ");
+  const clauses = w.split(/[;:.]|,\s+(?=(?:far|while|beyond|behind (?:them|him|her)|and far)\b)/i);
+  const named = (s: string) => names.find((n) => n && new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(s)) || "";
+  for (const c of clauses) if (NEAR_WORDS.test(c) && named(c)) return named(c);
+  // (a NEAR AND FAR whose near edge is a thing of the place has nobody near: the person in it is the far one)
+  if (shot === "depth" || (!(shot && NEAR_SHOTS.has(shot)) && !NEAR_WORDS.test(w))) return "";
+  return named(w);
+}
+/** The line itself — `again`: the last go stared, so it is said first and harder. */
+export function eyelineLine(name: string, thing: string, again = false): string {
+  if (!name) return "";
+  const at = thing ? `${name}'s eyes are ON ${thing}, head turned toward it` : `${name} looks off past the camera at something out of frame, head turned away from the lens`;
+  return again
+    ? `EYES FIRST: in the last try ${name} stared straight into the camera — wrong. This time ${at}, face seen three-quarter, the lens never in their gaze.`
+    : `WHERE ${name.toUpperCase()} LOOKS: ${at}, face seen three-quarter to the camera — never looking into the lens.`;
+}
+/** Said when the shot is near and a stare would count (stareCounts): the line, or "". */
+export function eyelineNote(shot: string | null | undefined, words: string | null | undefined, names: ReadonlyArray<string>): string {
+  const who = nearOne(shot, words, names);
+  if (!who) return "";
+  const clause = String(words || "").replace(/\s+/g, " ").split(/[;:.]|,\s+(?=far\b)/i).find((c) => c.includes(who)) || String(words || "");
+  return eyelineLine(who, eyeTarget(clause));
+}
+/* THE NEAR FIGURE STAYS WHERE THE WORDS PUT THEM (live 2026-12-14: "NEAR AND FAR: Daniel stands close behind the front desk
+ * … far off down the motel's shadowed walkway…" stood the front desk out on the open walkway — the near place carried out
+ * into the far one). Said of every NEAR AND FAR. */
+export const NEAR_STAYS = "NEAR AND FAR keeps two places apart: the near figure stays exactly where these words put them — behind the desk or counter, in the room, in the doorway, in the car — with that place around them; what is far off is seen BEYOND it. When the near place is indoors, the far thing is seen THROUGH a window, a door or an opening in its wall, never by carrying the near place out into the far one.";
 /** A DOOR THE WORDS DO NOT OPEN IS SHUT (2026-11-25): the kids' story's last picture — the children on the sofa after
  *  they locked the front door — stood the front door wide open onto the lit porch; its "turning the lock" picture
  *  turned a bolt on a door standing open. */
@@ -299,6 +346,9 @@ export function signatureLine(signatures: ReadonlyArray<string | null | undefine
 /** WHAT IS ON A PERSON'S HEAD IN THEIR OWN PICTURE, said to the check (2026-12-14: Daniel's trucker cap sits high with a pale front,
  *  and the reader called his own portrait "a bald / shaved head" — then failed every picture with the cap on). The cap is
  *  named, and cap-present against cap-absent is asked plainly. `hats`: each character's headwear (story-wardrobe.ts → headwearOf), "" for none known. */
+/** ONLY PEOPLE IN THE PLACE ARE JUDGED (live 2026-12-14: a picture plainly showing heavyset bearded Daniel in his cap, a
+ *  photo ID badge on his shirt and The Neighbour far off, was read "here: lean build, no beard or clean-shaven, mid-20s"). */
+export const PRINTED_FACES = "Judge ONLY people standing in the place: a face printed on a name badge or ID card, in a photo, on a poster, on a screen or a sign is NOBODY — never describe it. When more than one person is in the first image, look at EACH of them for each character and describe the one who matches best — never simply the nearest, the largest or the first you see. Keep the characters IN ORDER and start each of your descriptions with its number — \"character 1: …\" for the second image, \"character 2: …\" for the third — so no answer lands on the wrong one.";
 export function hatLine(hats: ReadonlyArray<string | null | undefined> = []): string {
   const parts = hats.map((h, k) => (String(h || "").trim() ? `character ${k + 1}'s OWN image shows them wearing ${String(h).trim()}` : "")).filter(Boolean);
   return parts.length ? ` WHAT IS ON THEIR HEAD — ${parts.join("; ")}. It may sit high on the head or have a pale front: their own image is NOT a bald or shaved head. For each of them say plainly whether that cap is on their head in the first image (present) or not (absent) — absent is false, unless they are in bed, asleep or bathing.` : "";
@@ -306,7 +356,7 @@ export function hatLine(hats: ReadonlyArray<string | null | undefined> = []): st
 export function storyCastPrompt(refs: number, signatures: ReadonlyArray<string | null | undefined> = [], hats: ReadonlyArray<string | null | undefined> = []): string {
   const n = Math.max(1, Math.min(3, Math.round(refs || 1)));
   const who = `The FIRST image is a picture from an illustrated story. The ${n === 1 ? "image after it is the one character" : `${n} images after it are the ${n} characters`} who must be in it (${Array.from({ length: n }, (_, k) => `character ${k + 1} is the ${NTH[k]} image`).join(", ")}).`;
-  return `${who} For EACH character, first write down in a few words what identifies them in their OWN image — for a person: hair colour, hair length and style (or bald), skin tone, apparent age, build, beard or none, and what is on their head (a cap or hat, or none); for a creature or cartoon: what kind of creature, HOW IT IS BUILT (standing upright on two legs like a person, or going on four legs like an animal; a body covered in fur, scales or bare skin), its colours, the shape of its ears, its markings, and what it wears — and then the one in the first image who is closest to that, in the same few words (or "nobody"). Then COMPARE the two descriptions you wrote and say whether that character IS in the first image. It is the same individual only if the hair colour, the skin tone and the apparent age all agree (for a creature or cartoon: the kind of creature, how it is built, its colours, its ears and its markings). Seen from behind, small in the frame or in different clothes still counts — for a PERSON clothes do NOT matter, a story dresses people for the part. A creature or cartoon is another matter: an ordinary animal on four legs is NOT an upright creature, and a human being with that creature's head — a person's body in ordinary clothes — is NOT that creature either. If your two descriptions differ in hair colour (silver against brown, red against black), in skin tone or clearly in age — or, for a creature, in what kind of creature it is, in how it is built, in its colour, its ears or its markings — the answer is false. For a PERSON whose face is clearly seen in both, a full beard against a clean-shaven chin is false too (stubble, a shadow, or a face too small, too dark or too turned away to tell is NOT a difference); so is a bald or shaved head against a full head of hair, and a clearly different build (a heavy-set man against a lean one). A cap or hat in their OWN image that is gone here is false too — unless they are in bed, asleep or bathing in this picture. A character who is only a HEAD or a FACE with no body standing in the place — cut out and pasted in, inside a pane, a frame, a poster or a rectangle floating in the scene — is NOT in the picture (false). (2026-12-14: a bald, rounder man was passed as the bearded man in a camo cap.)${hatLine(hats.slice(0, n))}${signatureLine(signatures.slice(0, n))} Last, for EACH character, look across the WHOLE first image for a second copy of them — the same person drawn again somewhere else in the same picture (on the sofa and again outside the window), not a reflection in a mirror or glass. Reply with ONLY this JSON: {"own": ["…" for each character], "inPicture": ["…" for each], "seen": [true or false for each, in order], "twice": [true if that character is drawn more than once, else false — for each, in order]}.`;
+  return `${who} For EACH character, first write down in a few words what identifies them in their OWN image — for a person: hair colour, hair length and style (or bald), skin tone, apparent age, build, beard or none, and what is on their head (a cap or hat, or none); for a creature or cartoon: what kind of creature, HOW IT IS BUILT (standing upright on two legs like a person, or going on four legs like an animal; a body covered in fur, scales or bare skin), its colours, the shape of its ears, its markings, and what it wears — and then the one in the first image who is closest to that, in the same few words (or "nobody"). Then COMPARE the two descriptions you wrote and say whether that character IS in the first image. It is the same individual only if the hair colour, the skin tone and the apparent age all agree (for a creature or cartoon: the kind of creature, how it is built, its colours, its ears and its markings). Seen from behind, small in the frame or in different clothes still counts — for a PERSON clothes do NOT matter, a story dresses people for the part. A creature or cartoon is another matter: an ordinary animal on four legs is NOT an upright creature, and a human being with that creature's head — a person's body in ordinary clothes — is NOT that creature either. If your two descriptions differ in hair colour (silver against brown, red against black), in skin tone or clearly in age — or, for a creature, in what kind of creature it is, in how it is built, in its colour, its ears or its markings — the answer is false. For a PERSON whose face is clearly seen in both, a full beard against a clean-shaven chin is false too (stubble, a shadow, or a face too small, too dark or too turned away to tell is NOT a difference); so is a bald or shaved head against a full head of hair, and a clearly different build (a heavy-set man against a lean one). A cap or hat in their OWN image that is gone here is false too — unless they are in bed, asleep or bathing in this picture. A character who is only a HEAD or a FACE with no body standing in the place — cut out and pasted in, inside a pane, a frame, a poster or a rectangle floating in the scene — is NOT in the picture (false). (2026-12-14: a bald, rounder man was passed as the bearded man in a camo cap.) ${PRINTED_FACES}${hatLine(hats.slice(0, n))}${signatureLine(signatures.slice(0, n))} Last, for EACH character, look across the WHOLE first image for a second copy of them — the same person drawn again somewhere else in the same picture (on the sofa and again outside the window), not a reflection in a mirror or glass. Reply with ONLY this JSON: {"own": ["…" for each character], "inPicture": ["…" for each], "seen": [true or false for each, in order], "twice": [true if that character is drawn more than once, else false — for each, in order]}.`;
 }
 
 /** ANYBODY THE WORDS DO NOT PUT THERE — asked of every picture, with its own words (2026-11-24: a told horror
