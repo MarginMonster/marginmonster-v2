@@ -59,6 +59,11 @@ export type FalVideoOpts = {
    *  endpoint only; given them, it is also sent the take's end frame and the still's own frame, square included. Without
    *  them every body below is exactly what it was. */
   elements?: FalElement[];
+  /** A CAMERA THAT DOES NOT MOVE — read only by Seedance 1 Pro Fast, where fal's schema has it as `camera_fixed`, a boolean,
+   *  "Whether to fix the camera position" (read off the model's page 2026-12-14; the same field its Replicate twin takes —
+   *  presenter-kit-core.ts's turntable). A told story's DETAIL scene asks for it (story-motion.server.ts). Sent only when
+   *  asked: every other body is exactly what it was. */
+  cameraFixed?: boolean;
 };
 /** One element, as fal's schema (KlingV3ComboElementInput, read 2026-12-05) has it: `frontal_image_url`,
  *  `reference_image_urls` ("1-3 images supported. At least one image is required"), `voice_id` (from create-voice). */
@@ -216,7 +221,7 @@ export function falVideoBody(model: string, opts: FalVideoOpts): Record<string, 
     // resolution (its default is 1080p — asked for by name), no sound, no negative_prompt, and an "auto" aspect
     // that follows the seed. Its one caller asks a whole second from 2 to 12 (motionSeconds). (720p until the
     // owner, 2026-11-25, of the stories' "rough" look: "yes obviously upgrade the best image possible".)
-    return { prompt: opts.prompt, image_url: opts.startImage, resolution: "1080p", duration: String(opts.durationSec ?? 5) };
+    return { prompt: opts.prompt, image_url: opts.startImage, resolution: "1080p", duration: String(opts.durationSec ?? 5), ...(opts.cameraFixed === true ? { camera_fixed: true } : {}) };
   }
   if (/kling-video\/v2\.6\//.test(model)) {
     // KLING 2.6 PRO (fal's schema, read 2026-11-24): required ["prompt", "start_image_url"] — its seed is

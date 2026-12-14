@@ -157,7 +157,7 @@ export async function animateScenes(o: {
           id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);
         } else if (asked) {
           // (today's engine, ASKED TO ACT: the line and what is held — never the scene's own words)
-          id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: actionMotionPrompt(asked, o.heads?.get(seed)), durationSec: ask });
+          id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i]), durationSec: ask, ...(o.cams?.[i] === "detail" ? { cameraFixed: true } : {}) });
         } else {
           id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: motionPrompt(o.visuals[i] || "", o.cams?.[i]), durationSec: ask });
         }
