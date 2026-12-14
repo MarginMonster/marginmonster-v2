@@ -76,7 +76,7 @@ import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-
 import { episodeOwnName, type ShowMeta } from "./character-series";
 // (2026-12-14 — told-truth.ts: a picture shows its own narration, in the place the maker picked)
 import { placeHolds, placeOfIdea, saidShown, toldPlaceOn, toldSaidOn } from "./told-truth";
-import { barBox, barsIn, boldCards, cameraMove, keepToldScenes, captionFilters, captionStyleOf, entryName, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
+import { barBox, barsIn, boldCards, cameraMove, creatureStandIn, keepToldScenes, captionFilters, captionStyleOf, entryName, frameWords, namedIn, presentIn, sceneCast, sceneWindows, scriptWordTimes, stillHeld, stillMoves, storyFrame, subtitleCards, subtitleChars, type CaptionStyle, type Card, type Window, type WordT } from "./narrated-core";
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
 const rid = () => crypto.randomBytes(6).toString("hex");
@@ -254,6 +254,10 @@ export async function narratedSceneSeeds(o: {
   const scenes = o.treatment.scenes;
   const todo = (Array.isArray(o.only) ? o.only : typeof o.only === "number" ? [o.only] : scenes.map((_, i) => i)).filter((i, k, a) => Number.isInteger(i) && i >= 0 && i < scenes.length && a.indexOf(i) === k);
   const who = todo.map((i) => sceneCast(scenes[i]?.visual || "", picked.map((c) => c.name), others));
+  // (…and the one creature a scene calls "a hooded shape" is in it — drawn from its portrait, its signature said: narrated-core.ts → creatureStandIn)
+  const creatures = picked.filter((c) => c.kind === "monster").map((c) => c.name);
+  const standIns = todo.map((i, k) => creatureStandIn(scenes[i]?.visual || "", creatures, who[k].picked.map((p) => picked[p].name)));
+  standIns.forEach((w, k) => { if (w) who[k].picked.push(picked.findIndex((c) => c.name === creatures[0])); });
 
   // THE STORY'S OWN CAST (story-picture.ts): every character the story invented that a scene being drawn
   // needs gets ONE portrait of its own — drawn once, carried between the storyboard's calls in `castRef` —
@@ -365,6 +369,7 @@ export async function narratedSceneSeeds(o: {
       // an ordinary wolf, and one gripped by the sleeve came back a man with a wolf's head in a clean shirt.
       here.forEach((c) => { const note = creatureNote(c.name, c.kind); if (note) notes.push(note); });
       // (…and keeps what makes it itself however small: story-picture.ts → farSignatureNote)
+      if (standIns[k]) notes.push(`In these words, "${standIns[k]}" is ${creatures[0]}.`);
       here.forEach((c) => { if (c.kind !== "monster") return; const st = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((a) => a.id === stockIdOfFace(c.faceUrl)); const note = st ? farSignatureNote(c.name, castSignature(st.continuity)) : ""; if (note) notes.push(note); });
       // WHAT THEY ALWAYS HAVE (SPEC-S16, character-mark.ts → markLine): said again in every scene they are in, the same as
       // in their portrait — the owner, 2026-11-26: "specific props … that often show in scenes"
