@@ -699,6 +699,8 @@ export type TimingRecord = {
   any: number[];
   /** why the voice track was not read, when it was not */
   unread?: string;
+  /** what each picked person wore — the writer's outfit, then each scene's picture (narrated-story.server.ts → wardrobeTrace) */
+  wardrobe?: Array<{ name: string; wrote: string; scenes: Array<{ worn: string; from: string } | null> }>;
   /** how much of the script was heard and sure (0 to 1); what the FIRST listen had heard when a softer
    *  second one was made; and whether the softer one was the one kept */
   share: number;
