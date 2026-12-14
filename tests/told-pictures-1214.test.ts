@@ -18,7 +18,7 @@ test("(a) the told cast check judges a creature's signature, however small it is
   assert.equal(signatureLine(["", ""]), "");
   assert.equal(storyCastPrompt(1), storyCastPrompt(1, []), "a story of people is asked as before");
   const srv = src("../app/lib/narrated-story.server.ts");
-  assert.ok(srv.includes("anthropicVision(storyCastPrompt(castPics.length, castSigs), [pic, ...castPics],"));
+  assert.ok(srv.includes("anthropicVision(storyCastPrompt(castPics.length, castSigs, castHats), [pic, ...castPics],"));
   assert.ok(srv.includes("const castSigs = cam === \"detail\" ? [] : here.filter((c) => !!abs(c.faceUrl)).map("), "in the order of the portraits");
 });
 
@@ -30,5 +30,5 @@ test("(b) Narrated Pictures takes the told path whole: nothing in the writer or 
   const nar = src("../app/lib/narrated-story.server.ts");
   const seeds = nar.slice(nar.indexOf("export async function narratedSceneSeeds("), nar.indexOf("export async function", nar.indexOf("export async function narratedSceneSeeds(") + 10));
   assert.ok(seeds.length > 1000 && !/\b(?:rung|storyPictures|motionOn)\b/.test(code(seeds)), "the pictures never ask which rung");
-  for (const fix of ["saidShown(scene.caption)", "farSignatureNote(c.name, castSignature(st.continuity))", "storyCastPrompt(castPics.length, castSigs)", "wornLine("]) assert.ok(seeds.includes(fix), fix);
+  for (const fix of ["saidShown(scene.caption)", "farSignatureNote(c.name, castSignature(st.continuity))", "storyCastPrompt(castPics.length, castSigs, castHats)", "wornLine("]) assert.ok(seeds.includes(fix), fix);
 });

@@ -129,7 +129,7 @@ test("the pipeline: words tidied, picture drawn, picture looked at, drawn again 
   // (…and whoever is in it only by a part that shows no face counts as seen: narrated-core.ts → partOnlyIn, 2026-11-26)
   assert.ok(s.includes("const partOnly = here.map((c) => partOnlyIn(c.name, written));"));
   assert.ok(s.includes("return { seen: (seen || castPics.map(() => true)).map((v, n) => v || !!partOnly[n]), panels: panels === true,"));
-  assert.ok(s.includes("anthropicVision(storyCastPrompt(castPics.length, castSigs), [pic, ...castPics], { maxTokens: 500, model: \"claude-sonnet-4-6\" })"));
+  assert.ok(s.includes("anthropicVision(storyCastPrompt(castPics.length, castSigs, castHats), [pic, ...castPics], { maxTokens: 500, model: \"claude-sonnet-4-6\" })"));
   // panels are looked for only where the words described two moments — and in EVERY picture of a drawn story (2026-11-26:
   // anime and manga styling invites panels whatever the words say — tests/anime-shelf.test.ts)
   assert.ok(s.includes("const twoMoments = oneMoment(written) !== written;") && s.includes("(twoMoments || tmpl.drawn) ? anthropicVision(storyPanelsPrompt(), [pic], { maxTokens: 320, model: \"claude-sonnet-4-6\" })"));

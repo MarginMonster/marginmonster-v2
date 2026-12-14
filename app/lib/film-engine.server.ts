@@ -779,7 +779,7 @@ export async function previewFilmTreatment(opts: {
   const lookFor = await portraitLooks(opts.cast || [], opts.shopId);
   const pickedAll = tmpl.lipSyncSinger ? [] : (opts.cast || [])
     .map((c) => {
-      const cut = scrubFranchise(lookFor(c).trim().replace(/\s+/g, " "), keepNames).slice(0, 220);
+      const cut = scrubFranchise(lookFor(c).trim().replace(/\s+/g, " "), keepNames).slice(0, 280); // (280: a read look ends with the exact cap — story-wardrobe.ts → PORTRAIT_LOOK_ASK)
       return { name: (c?.name || "").trim().slice(0, 40), desc: narrated ? scrubFranchise(withMark(cut, markForFormat(markOf(c?.mark), markFmt)), keepNames) : cut, kind: c?.kind === "monster" || c?.kind === "cartoon" ? c.kind : undefined };
     })
     .filter((c) => c.name);

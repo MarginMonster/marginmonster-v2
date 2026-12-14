@@ -128,7 +128,7 @@ test("where the pictures are drawn: a portrait each, the reference in every scen
   // THE LOOK now asks about them too — the question and the fix are the ones the picked cast always had
   // (…in every scene but a DETAIL, which shows no face — not asked there since 2026-11-26: tests/story-picture.test.ts)
   assert.ok(fn.includes("const castPics = cam === \"detail\" ? [] : here.map((c) => abs(c.faceUrl)).filter((u): u is string => !!u);"));
-  assert.ok(fn.includes("castPics.length ? anthropicVision(storyCastPrompt(castPics.length, castSigs), [pic, ...castPics], { maxTokens: 500, model: \"claude-sonnet-4-6\" }) : Promise.resolve(\"\"),"));
+  assert.ok(fn.includes("castPics.length ? anthropicVision(storyCastPrompt(castPics.length, castSigs, castHats), [pic, ...castPics], { maxTokens: 500, model: \"claude-sonnet-4-6\" }) : Promise.resolve(\"\"),"));
   assert.ok(fn.includes("fix = storyFix(seenAs!, here.map((c) => c.name), here.map((c) => c.kind || \"person\"));"), "the fix says what a creature must be");
   // what goes back: the pictures, the token, and the cards to show (an older storyboard keeps its sheet)
   // (…and what the drawing spent, since 2026-11-26 — tests/redraw-economy.test.ts)

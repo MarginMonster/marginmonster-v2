@@ -95,7 +95,7 @@ test("a placeholder is never a look: the portrait is read once instead (live c23
   assert.ok(PORTRAIT_LOOK_ASK.includes("Say NOTHING of their other clothes"));
   const f = src("../app/lib/film-engine.server.ts");
   assert.ok(f.includes("const lookFor = await portraitLooks(opts.cast || [], opts.shopId);"));
-  assert.ok(f.includes("const cut = scrubFranchise(lookFor(c).trim().replace(/\\s+/g, \" \"), keepNames).slice(0, 220);"));
+  assert.ok(f.includes("const cut = scrubFranchise(lookFor(c).trim().replace(/\\s+/g, \" \"), keepNames).slice(0, 280);"));
   assert.ok(f.includes("if (!c?.name || (c.kind && c.kind !== \"person\") || (desc.trim() && !PLACEHOLDER_LOOK_TEST.test(desc))) continue;"), "every real look passes on as it was");
 });
 
@@ -120,4 +120,23 @@ test("one more go for a picked person's likeness, at most one; nobody in a VISUA
   const f = src("../app/lib/film-engine.server.ts");
   assert.ok(f.includes("if (narrated) list = list.map((s) => ({ ...s, visual: noCameraLook(s.visual) }));"));
   assert.ok(f.includes("      `${TOLD_NO_CAMERA}\\n` +\n") || f.includes("      `${TOLD_NO_CAMERA}\\n` +\r\n"));
+});
+
+test("the portrait read says EXACTLY what is on their head, and the cap line and the cast check carry those words (live 12-14: a cream-fronted trucker cap)", async () => {
+  const { PORTRAIT_LOOK_ASK, takePortraitLook, headwearOf, faceHeld } = await import("../app/lib/story-wardrobe.ts");
+  const { storyCastPrompt, hatLine } = await import("../app/lib/story-picture.ts");
+  assert.ok(PORTRAIT_LOOK_ASK.includes(" — on their head: ") && PORTRAIT_LOOK_ASK.includes("never call a capped head bald or shaved"));
+  assert.ok(!PORTRAIT_LOOK_ASK.includes("black baseball cap"));
+  const look = takePortraitLook("a man in his thirties, heavyset, full dark beard — on their head: a trucker cap with a cream front panel, a dark mesh back and a dark brim, sitting high.");
+  const hat = headwearOf(look);
+  assert.equal(hat, "a trucker cap with a cream front panel, a dark mesh back and a dark brim, sitting high");
+  assert.ok(faceHeld("Omar", 1, hat).includes(hat));
+  assert.equal(headwearOf(takePortraitLook("a woman in her twenties, long red hair — on their head: nothing")), "");
+  assert.equal(hatLine(["", ""]), "");
+  const ask = storyCastPrompt(2, [], [hat, ""]);
+  assert.ok(ask.includes(`character 1's OWN image shows them wearing ${hat}`) && !ask.includes("character 2's OWN image shows"));
+  assert.ok(ask.includes("NOT a bald or shaved head") && ask.includes("(present) or not (absent)"));
+  assert.ok(!storyCastPrompt(2).includes("WHAT IS ON THEIR HEAD"));
+  const srv = src("../app/lib/narrated-story.server.ts");
+  assert.ok(srv.includes("storyCastPrompt(castPics.length, castSigs, castHats)") && srv.includes("const castHats = cam === \"detail\" ? [] :"));
 });
