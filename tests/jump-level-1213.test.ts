@@ -27,6 +27,6 @@ test("levelFilm measures only up to measureTo; every jump path levels with jumpL
   assert.ok(house.includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL)"));
   assert.ok(house.includes("...(stingAt != null ? { sting: stingAt } : {})"));
   const film = src("../app/lib/footage-film.server.ts");
-  assert.ok(film.includes("jumpLevel(joinedSting)"));
+  assert.ok(film.includes("jumpLevel(joinedSting - 1)"));
   assert.ok(film.includes("j.starts[lastAt] + jumpClock("));
 });

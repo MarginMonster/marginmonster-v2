@@ -68,9 +68,37 @@ export function jumpClock(seconds: number, o: { camera: string; who?: string; ki
     : o.camera === "pov" ? "the view jerks back" : "the camera jerks back in the hand, no cut";
   return {
     at, hit,
-    line: `THE JUMPSCARE, on this clock: 0 to ${at} seconds as written; ${at} to ${hit} seconds ${who} RUSHES STRAIGHT AT THE LENS from exactly where they are — the whole distance in a fraction of a second, too fast for a person, jerky, never a blur; ${hit} to ${secs} seconds their face and body FILL THE FRAME, held${o.look ? ` — up close, to the last frame, still ${o.look}: never an ordinary face, mouth closed` : ""}; ${cam}.${o.kids ? " Only at the camera — nobody else is touched." : ""} The same look through the rush.`,
+    line: `THE JUMPSCARE, on this clock: 0 to ${at} seconds exactly as written, where they stand and the way they face held; ${at} to ${hit} seconds ${who} RUSHES STRAIGHT AT THE LENS from exactly where they are — the whole distance in a fraction of a second, too fast for a person, jerky, never a blur; ${hit} to ${secs} seconds their face and body FILL THE FRAME, held, the face readable, never blown white${o.look ? `; up close still ${o.look}${/\b(?:open mouth|mouth (?:open|wide|hangs)|jaw (?:always )?hang\w*|teeth|fangs?)\b/i.test(o.look) ? "" : ", mouth closed"}` : ""}; ${cam}.${o.kids ? " Only at the camera — nobody else is touched." : ""}${o.look ? "" : " The same look through the rush."}`,
   };
 }
+
+/** WHERE THE RUSH REALLY STARTS (2026-12-13, house "The Back Door": the sting by the clock peaked ~1.5 s before the visible
+ *  rush). The last seconds' frame-to-frame change (ffmpeg's scene score), read for the first frame where it jumps: at
+ *  least a fifth of the biggest change and 0.015, with two of three frames from there over it. null: no clear rush. */
+export function rushOnset(scores: ReadonlyArray<readonly [number, number]>): number | null {
+  if (scores.length < 4) return null;
+  const max = Math.max(...scores.map((s) => s[1]));
+  if (!(max >= 0.03)) return null;
+  const thr = Math.max(0.015, 0.2 * max);
+  for (let i = 0; i + 2 < scores.length; i++) {
+    if (scores[i][1] >= thr && [0, 1, 2].filter((k) => scores[i + k][1] >= thr).length >= 2) return Math.round(scores[i][0] * 100) / 100;
+  }
+  return null;
+}
+/** ffmpeg's metadata print ("frame:… pts_time:12.3" / "lavfi.scene_score=0.02"), `from` added back to each time */
+export function sceneScoresOf(text: string, from = 0): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  let t: number | null = null;
+  for (const line of String(text).split(/\r?\n/)) {
+    const pt = /pts_time:([\d.]+)/.exec(line);
+    if (pt) { t = Number(pt[1]) + from; continue; }
+    const sc = /lavfi\.scene_score=([\d.]+)/.exec(line);
+    if (sc && t != null) { out.push([Math.round(t * 1000) / 1000, Number(sc[1])]); t = null; }
+  }
+  return out;
+}
+/** the sting goes where the clip's own rush starts — within its last four seconds — else where the clock said */
+export const RUSH_LOOK_S = 4;
 
 /** THE STING at the rush: a low hit, a noise burst and a rising screech, mixed under the take's own sound — the mix is
  *  held under the peak ceiling (-1 dBFS). An ffmpeg audio source, delayed to the second it lands. */

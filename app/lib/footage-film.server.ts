@@ -951,10 +951,11 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
       // THE LEVEL every film plays at — where somebody speaks.
       //  (…and a film where nobody speaks is the room alone: TAKE_ROOM_LUFS, never into its hiss — 2026-12-13)
       //  (…a house camera's film too, 2026-12-13 — "Home Late" peaked at -1.3 dB: the room alone, its peaks held)
-      //  (…and a JUMPSCARE's film is measured up to its hit: where the last moment starts in the join, plus its sting)
+      //  (…and a JUMPSCARE's film is measured up to its hit: where the last moment starts in the join, plus its sting —
+      //   less a second: the sting goes where the clip's own rush is, at most a second before the clock's — rushAt)
       const lastAt = made.findIndex((x) => x.i === film.moments.length - 1);
       const joinedSting = fOpts.fear?.jump && lastAt >= 0 && typeof j.starts[lastAt] === "number" ? j.starts[lastAt] + jumpClock(film.moments[film.moments.length - 1].seconds || fOpts.seconds, { camera }).at : null;
-      try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting) : ROOM_LEVEL); } catch { /* left as it was */ }
+      try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting - 1) : ROOM_LEVEL); } catch { /* left as it was */ }
       try { await mirrorRender(j.name, fs.readFileSync(path.join(dir, j.name))); } catch { /* the disk copy is what is used */ }
       await ckpt({ ckFj: JSON.stringify(j) });
       await writing;

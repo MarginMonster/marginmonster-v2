@@ -71,7 +71,7 @@ test("how long they are seen: one grid, every half second, read to first/last/se
 test("a jumpscare holds the figure's wrongness up close, and its clip is looked at where the face fills the frame", () => {
   const sig = castSignature("She looks like a real human woman, wrong ONLY in her solid black eyes and her smile, which is far too wide: ordinary human skin. Keep the long wet dark hair.", false);
   const line = fearTakeLines({ level: "scary", jump: true }, 10, "phone", "The woman", false, sig).join(" ");
-  assert.ok(line.includes("up close, to the last frame, still her solid black eyes and her smile, which is far too wide: never an ordinary face, mouth closed"));
+  assert.ok(line.includes("up close still her solid black eyes and her smile, which is far too wide, mouth closed"));
   assert.ok(!jumpClock(10, { camera: "phone" }).line.includes("up close"));
   assert.ok(src("../app/lib/take.server.ts").includes("{ at: seconds - trimmed - 0.3, lit: true }"));
 });

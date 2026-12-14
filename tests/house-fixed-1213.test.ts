@@ -76,7 +76,7 @@ test("the room alone is levelled on a house take and a house film — the limite
   assert.ok(lv.includes("if (!gain && !peakOver(m.tp, o.peak)) return { from: m.i, gain: 0 };"));
   assert.ok(read("app", "lib", "house-take.server.ts").includes("await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL);"));
   const srv = read("app", "lib", "footage-film.server.ts");
-  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting) : ROOM_LEVEL); }'));
+  assert.ok(srv.includes('try { if (camera !== "house" && made.some((x) => x.m.lines?.length)) await levelFilm(path.join(dir, j.name)); else await levelFilm(path.join(dir, j.name), TAKE_ROOM_LUFS, joinedSting != null ? jumpLevel(joinedSting - 1) : ROOM_LEVEL); }'));
 });
 
 test("a house film's rolls go side by side; only a moment that goes on from the one just before waits for it", () => {
@@ -173,5 +173,5 @@ test("the rules beside a house take never cut its own end — the ready-made car
     assert.ok(p.includes(HOUSE_BOLTED));
   }
   const src = read("app", "lib", "house-cam.ts");
-  assert.ok(src.includes("const fits = [build(true, true), build(false, true), build(false, false), build(false, false, false)].find((t) => t.length <= 2400);"));
+  assert.ok(src.includes("const fits = [build(true, true), build(false, true), build(false, false), build(false, false, false), build(false, false, false, true, true, false), build(false, false, false, false, true, false)") && src.includes(".slice(0, 2400)"));
 });

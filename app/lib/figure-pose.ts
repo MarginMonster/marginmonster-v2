@@ -167,7 +167,10 @@ export const missingFix = (features: readonly string[]): string =>
   features.length ? `THE LAST PICTURE LOST WHAT MAKES THEM THEM — FIRST, IN THE BODY, PLAINLY: ${features.map(physicalOf).join("; ")}.` : "";
 export function castSignature(continuity: unknown, back = false): string {
   const s = String(continuity ?? "").replace(/\s+/g, " ");
-  const wrong = /\bwrong ONLY in ([^:.]+)/i.exec(s)?.[1]?.trim() || "";
+  // (…or, where the look is not said as "wrong ONLY in", the first sentence's own list: "He is a dead man walking who still
+  //  looks like a real person: ashen grey human skin, clouded milky eyes, and his lips … a dark O" — 2026-12-13, "The Back
+  //  Door": Grey's signature was his shirt, trousers and boot alone, and he rolled as an ordinary man in a plaid shirt)
+  const wrong = /\bwrong ONLY in ([^:.]+)/i.exec(s)?.[1]?.trim() || /^[^.:]*\b(?:is|are)\b[^.:]*:\s*([^.]+)\./i.exec(s)?.[1]?.trim() || "";
   const keep = /\bKeep (?:the |her |his |its |their )?([^.]+)\./i.exec(s)?.[1]?.trim() || "";
   const parts = [wrong, keep ? `the ${keep.replace(/^the /i, "")}` : ""].filter(Boolean);
   if (!parts.length) return "";

@@ -67,7 +67,7 @@ import { overlayFonts } from "./overlay-fonts.server";
 import { figureClockFor, filmerShown, glimpseShortOn, isGlimpse, peopleHeard, TAKE_OPENS_SECONDS } from "./take";
 import { ROOM_LEVEL, jumpLevel, TAKE_ROOM_LUFS, DRAMA_SCHEMA, TAKE_ACTED, TAKE_HISS, TAKE_IDEAS, TAKE_OFFICER_VOICE, TAKE_RADIO_VOICE, TAKE_REF, TAKE_SCHEMA, TAKE_SECONDS, TAKE_VOICE, TRIM_WITHIN, HAND_CAMS, betterRoll, cutLookArgs, cutsAt, framesOf, moodVoice, rollFaulty, shiftLines, takeActing, castPick, castTake, dramaWriterBrief, parseTake, placeLines, shapeFor, takeIdea, takeLines, takeOpensPrompt, takePrompt, carriedPrompt, takeSound, takeStillPrompt, takeWriterBrief, type Carried, type FilmVoice, type Take, type TakeIdea, type TakeLine } from "./take";
 import { checkpointJob, hasAudioStream, repCreate, repPoll } from "./ugc-ad-pipeline.server";
-import { stingMix, type Fear } from "./scare-dial";
+import { RUSH_LOOK_S, rushOnset, sceneScoresOf, stingMix, type Fear } from "./scare-dial";
 // EVERYBODY IN EVERY PICTURE IS CLOTHED (2026-11-25 — clothed.server.ts → keepClothed)
 import { CLOTHED_FIRST, dressedInWater } from "./story-picture";
 import { clothedEditOn, keepClothed } from "./clothed.server";
@@ -329,8 +329,32 @@ export async function castRollLook(file: string, portrait: string, signature: st
     const seen = readCastRoll(await anthropicVision(castRollQuestion(signature, { lit: !!o.lit, glimpse: !!o.glimpse }), [imageRef(base, portrait), frame], { maxTokens: 300, model: "claude-sonnet-4-6" }));
     if (!seen) return null;
     console.log(`[take] the finished clip at ${at}s: ${!seen.seen ? "nobody in it" : seen.same ? "it is them" : "NOT them"}${seen.missing.length ? ` — missing: ${seen.missing.join(", ")}` : ""} (${seen.why || "no reason given"})`);
-    return { what: "[take] the finished clip", same: seen.seen && seen.same, missing: seen.missing, ...(o.lit && seen.seen && typeof seen.pasted === "boolean" ? { pasted: seen.pasted } : {}), ...(o.lit && seen.seen && seen.visible === false ? { lost: true } : {}), ...(o.glimpse && seen.seen && typeof seen.whole === "boolean" ? { whole: seen.whole } : {}), ...(seen.why ? { why: seen.why } : {}), at, kept: "recorded" };
+    // (clothes alone never pass: half or more of their signature features missing is NOT them — "The Back Door", Grey as an
+    //  ordinary man in a plaid shirt, "shows none of the zombie makeup", was recorded same:true)
+    const feats = signatureFeatures(signature);
+    const unlike = feats.length > 0 && seen.missing.length >= Math.ceil(feats.length / 2);
+    return { what: "[take] the finished clip", same: seen.seen && seen.same && !unlike, missing: seen.missing, ...(o.lit && seen.seen && typeof seen.pasted === "boolean" ? { pasted: seen.pasted } : {}), ...(o.lit && seen.seen && seen.visible === false ? { lost: true } : {}), ...(o.glimpse && seen.seen && typeof seen.whole === "boolean" ? { whole: seen.whole } : {}), ...(seen.why ? { why: seen.why } : {}), at, kept: "recorded" };
   } catch (e) { console.error(`[take] the finished clip could not be looked at: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
+}
+
+/** THE STING WHERE THE RUSH IS (scare-dial.ts → rushOnset): the clip's last RUSH_LOOK_S seconds read for the frame its big
+ *  change starts — the clock's second when nothing clear is found. Never earlier than those last seconds, never past the end. */
+export async function rushAt(file: string, clockAt: number): Promise<number> {
+  try {
+    const total = await secondsOf(file);
+    if (!total) return clockAt;
+    const from = Math.max(0, Math.round((total - RUSH_LOOK_S) * 100) / 100);
+    const out = path.join(renders(), `rush-${stamp()}.txt`);
+    const esc = out.replace(/\\/g, "/").replace(/:/g, "\\:");
+    const r = await run("ffmpeg", ["-v", "error", "-y", "-ss", String(from), "-i", file, "-an", "-vf", `scale=160:-2,select='gte(scene,0)',metadata=print:file=${esc}`, "-f", "null", "-"], 60_000);
+    const text = r.code === 0 && fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
+    try { fs.unlinkSync(out); } catch { /* a scratch file */ }
+    const at = rushOnset(sceneScoresOf(text, from));
+    if (at == null) return clockAt;
+    const placed = Math.min(Math.max(at, from), Math.max(from, total - 0.3));
+    console.log(`[take] the rush starts at ${placed} s (the clock said ${clockAt} s) — the sting goes there`);
+    return placed;
+  } catch { return clockAt; }
 }
 
 /** HOW LONG THEY ARE SEEN in a finished clip (footage-cast.ts → seenQuestion): every SEEN_STEP s, one grid, one question —
@@ -1099,7 +1123,9 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const worn = camera === "bodycam" ? { clock: night } : camera === "camcorder" && picked ? { stamp: camStamp(night) } : camera === "vhs" ? { stamp: camStamp(night), seconds } : {};
   // (a film's moment prints what its card says — opts.look — in place of today)
   const dressTries: DressTry[] = [];
-  const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(opts.look || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
+  // (a JUMPSCARE's sting where the clip's own rush starts, not where the clock said — scare-dial.ts → rushOnset)
+  const stung = typeof opts.look?.sting === "number" ? { ...opts.look, sting: await rushAt(path.join(dir, soundName), opts.look.sting) } : opts.look;
+  const dressed = await turn(() => mustDress(path.join(dir, soundName), { look: camera, w: size.w, h: size.h, ...worn, ...(stung || {}), ...(opts.hand ? { hand: opts.hand } : {}) }, dressTries, { onTry: (t) => ckpt({ ckDress: JSON.stringify(t) }) }));
   const outPath = dressed || path.join(dir, soundName);
   const outName = path.basename(outPath);
   clock("dress");
@@ -1109,7 +1135,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   //     …and a take with NOBODY SPEAKING is the room alone: levelled to TAKE_ROOM_LUFS, never turned up into its hiss
   //     (2026-12-13: two room-only takes finished at -16 LUFS, peaks -0.3 dB)
   //     (…and a JUMPSCARE's room is measured before its hit, the hit kept loud — take.ts → jumpLevel)
-  const stingAt = typeof opts.look?.sting === "number" ? opts.look.sting : null;
+  const stingAt = typeof stung?.sting === "number" ? stung.sting : null;
   if (outName !== rawName) { try { if (voiced) await levelFilm(outPath); else await levelFilm(outPath, TAKE_ROOM_LUFS, stingAt != null ? jumpLevel(stingAt) : ROOM_LEVEL); } catch { /* left as it was */ } }
   if (outName !== rawName) { try { await mirrorRender(outName, fs.readFileSync(outPath)); } catch { /* non-fatal */ } }
   if (dressed && voiced) fs.rmSync(path.join(dir, voiced.name), { force: true });
