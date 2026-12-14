@@ -54,8 +54,8 @@ export const STORY_SHOTS: Record<StoryShot, ShotSpec> = {
   //  drawn as a grown man in a dark jumper, who then walked to the door in the clip. Each line that wants a
   //  figure near the lens now says it is one of the people the words NAME, and what stands there instead.)
   depth: {
-    write: "NEAR AND FAR — one of them close to the camera at one edge of the frame (perhaps only a shoulder, or half a face), the other far off and small, deep in the picture, with clear distance between them",
-    camera: "CAMERA: deep staging — one figure close to the lens at one edge of the frame, the other far away and small in the background, real distance between them. Both are people these words NAME; when they name only one, the near edge is a thing of the place (a door frame, a lamp, a chair back) — never a stranger.",
+    write: "NEAR AND FAR — one of them close to the camera at one edge of the frame, seen from the chest up and standing IN the room (lit by its light, the place around and behind them — never a head floating at the edge), the other far off and small, deep in the picture, with clear distance between them; with ONE person, they are the far one and the near edge is a thing of the place (a door frame, a bed rail, a chair back)",
+    camera: "CAMERA: deep staging — one figure close to the lens at one edge of the frame, the other far away and small in the background, real distance between them. Both are people these words NAME; when they name only one, the near edge is a thing of the place (a door frame, a lamp, a chair back) — never a stranger. A near figure stands in the room, lit by the same light as everything around them, their shoulders and chest in the frame — never a head or a bust cut out and floating at the edge of the picture.",
     motion: "Both hold their places; only small movement. The camera holds still.",
     far: true,
   },
@@ -174,7 +174,7 @@ export function shotListBrief(plan: ReadonlyArray<StoryShot>): string {
   //  boy stared into the lens, his run down the hall became a hand on a doorknob (2026-11-25). The one story whose
   //  writer had opened every VISUAL with its line's name came out right in every scene. shotInWords reads it.)
   return (
-    `THE SHOT LIST — a film is not shot from one spot, and people in it do not line up side by side facing the camera. Each scene is SEEN in the way its line says; write its VISUAL so the picture comes out that way, saying where each one is — near us or far off, facing us or seen from behind, walking or still. When a line is written for two and your scene has one (or the other way round), keep its distance and its angle and stage whoever is there:\n` +
+    `THE SHOT LIST — a film is not shot from one spot, and people in it do not line up side by side facing the camera. Each scene is SEEN in the way its line says; write its VISUAL so the picture comes out that way, saying where each one is — near us or far off, facing us or seen from behind, walking or still. When a line is written for two and your scene has one (or the other way round), keep its distance and its angle and stage whoever is there — but THE CAPTION COMES FIRST: a line that cannot show what that scene's CAPTION says happens gives way (a caption about a pillow, a hand or a sheet is A DETAIL or CLOSE, never a NEAR AND FAR with the thing far off), and that scene is written as the line that does show it:\n` +
     plan.map((k, i) => `  ${i + 1}. ${STORY_SHOTS[k].write}`).join("\n") +
     `\nEVERY VISUAL OPENS WITH THE NAME OF THE LINE IT IS SEEN AS, in capitals, and a colon — ${SHOT_LABELS} — and then describes exactly that way of seeing. You may give a scene another line of the list than its number when the story needs it; its VISUAL then opens with THAT line's name.\n`
   );
