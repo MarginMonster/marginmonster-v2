@@ -19,10 +19,13 @@ const carried = { asIs: "Mum stands behind the lit birthday cake singing, three 
 test("the short glimpse: action first, the way in empty before and after, head and one shoulder, the cast in its own words", () => {
   const p = carriedPrompt(take, "camcorder", TAKE_REF.replicate, carried);
   assert.equal(p, glimpsePrompt(take, "camcorder", carried));
-  assert.ok(p.length < 1300, String(p.length));
+  assert.ok(p.length < 1500, String(p.length));
   assert.ok(p.includes("For most of the shot the hallway doorway on the left is empty."));
   assert.ok(p.includes("the woman's head and one shoulder lean out from behind the left edge of the hallway doorway — the wall hides the rest"));
-  assert.ok(p.includes("pulls back behind it. The hallway doorway is empty again until the end."));
+  // (live, "Behind the Hallway Door (4)": in sight ~5 s — the hold is one beat, and it comes after half the shot)
+  assert.ok(p.includes("More than half the shot has passed before she appears."));
+  assert.ok(p.includes("she is in sight for about one second, staring, then gone behind it. The hallway doorway is empty again until the end."));
+  assert.ok(!p.includes("holds still for one second"));
   assert.ok(p.includes(NEIGHBOUR), "the cast's words, word for word (castCarried)");
   assert.ok(p.includes("not cheerful, not laughing, not talking — mouth closed"));
   // (the second roll put her look on the MOTHER at the table: she is somebody else, everyone keeps their own face)
@@ -44,7 +47,7 @@ test("a figure whose words open its mouth is not told 'mouth closed'; no side kn
 
 test("the take rolls a short glimpse on its own first frame as the END frame, the cast carried in words", () => {
   const t = src("../app/lib/take.server.ts");
-  assert.ok(t.includes("const glimpseShort = !!carried && !carried.there && carried.seen !== false && glimpseShortOn() && isGlimpse(lit, carried.line);"));
+  assert.ok(t.includes("const glimpseShort = !!carried && !carried.there && carried.seen !== false && !opts.fear?.jump && glimpseShortOn() && isGlimpse(lit, carried.line);"));
   assert.ok(t.includes("if (carried && glimpseShort) { carried.short = true; if (signed) carried.looks = castWords(signed); }"));
   assert.ok(t.includes("const ends = glimpseShort ? imageRef(base, firstFrame) :"));
   // the film does not draw a last frame for it
@@ -62,7 +65,7 @@ test("how long they are seen: one grid, every half second, read to first/last/se
   assert.deepEqual(seenSpan([5, 6, 7, 8, 9, 10]), { seenFrom: 2, seenTo: 5, seenS: 3 });
   assert.equal(seenSpan([]), null);
   const t = src("../app/lib/take.server.ts");
-  assert.ok(t.includes("if (glimpseShort) { const s = await castSeenSpan("));
+  assert.ok(t.includes("const s = await castSeenSpan("));
 });
 
 test("a jumpscare holds the figure's wrongness up close, and its clip is looked at where the face fills the frame", () => {
@@ -75,4 +78,37 @@ test("a jumpscare holds the figure's wrongness up close, and its clip is looked 
 
 test("a still never draws a date stamp or a camera display (2026-12-13: a PHONE still drew 'DEC 14 1998 – 11:42 PM')", () => {
   assert.equal((src("../app/lib/take.ts").match(/No date or time stamp, no camera display — the camera's screen is put on afterwards\./g) || []).length, 4);
+});
+
+test("the seen grid is cropped to the side the way in is on, enlarged; never-seen while one frame was them is logged", async () => {
+  const { seenCrop, SEEN_COLS } = await import("../app/lib/footage-cast.ts");
+  assert.deepEqual(seenCrop("right"), { x: 0.45, w: 0.55 });
+  assert.deepEqual(seenCrop("left"), { x: 0, w: 0.55 });
+  assert.deepEqual(seenCrop("centre"), { x: 0.2, w: 0.6 });
+  assert.deepEqual(seenCrop(undefined), { x: 0, w: 1 });
+  assert.equal(SEEN_COLS, 4);
+  const t = src("../app/lib/take.server.ts");
+  assert.ok(t.includes("crop=iw*${seenCrop(at).w}:ih:iw*${seenCrop(at).x}:0,scale=360:-2,tile=${SEEN_COLS}x${rows}:padding=4"));
+  assert.ok(t.includes("castSeenSpan(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base, carried?.entranceAt)"));
+  assert.ok(t.includes("if (s && !s.seenS && c?.same) { s.seenContradicts = true;"));
+});
+
+test("the house camera has the same short glimpse: bolted camera, the way in its first seconds name, ends on the empty room", async () => {
+  const { houseGlimpsePrompt } = await import("../app/lib/take.ts");
+  const { HOUSE_SCARES, HOUSE_IR_SOLID } = await import("../app/lib/house-cam.ts");
+  const bed = HOUSE_SCARES.find((s) => s.key === "overbed")!;
+  const p = houseGlimpsePrompt(bed, { ir: true, looks: NEIGHBOUR, solid: true });
+  assert.ok(p.startsWith("Recorded at night by a fixed security camera") && p.includes("in infrared"));
+  assert.ok(p.includes("For most of the shot the half-open bedroom door on the right is empty."));
+  assert.ok(p.includes("More than half the shot has passed before she appears."));
+  assert.ok(p.includes(NEIGHBOUR) && p.endsWith(HOUSE_IR_SOLID));
+  assert.ok(p.length < 1600, String(p.length));
+  const day = houseGlimpsePrompt(bed, { ir: false, looks: NEIGHBOUR });
+  assert.ok(day.startsWith("Recorded by a fixed security camera") && !day.includes("infrared"));
+  const h = src("../app/lib/house-take.server.ts");
+  assert.ok(h.includes("const houseGlimpse = !pictures.carried && !o.fear?.jump && glimpseShortOn() && glimpseLine(o.stopIdea ?? o.idea, ...scare.beats);"));
+  assert.ok(h.includes("...(houseGlimpse ? { last: imageRef(base, set) } : {})"));
+  assert.ok(h.includes("if (houseGlimpse) { const s = await castSeenSpan("));
+  // a jumpscare is never rolled as a glimpse (hand-held either)
+  assert.ok(src("../app/lib/take.server.ts").includes("carried.seen !== false && !opts.fear?.jump && glimpseShortOn()"));
 });

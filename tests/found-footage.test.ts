@@ -183,7 +183,7 @@ test("A HOUSE TAKE KEEPS THE HOUSE: the room is drawn once and kept on the take'
   //  cameras — footage-options.ts), never over the walk-in's fifteen)
   assert.ok(srv.includes("const seconds = houseTakeSeconds(o, HOUSE_TAKE_SECONDS);") /* (never over the one take's rule as one take: footage-doorbell-day.test.ts) */);
   // (…flying(): a roll this job asked for before it was stopped is waited for, never asked — and paid — for again)
-  assert.ok(srv.includes('rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, set), scene: imageRef(base, scene), direction, aspect: "16:9", seconds })'));
+  assert.ok(srv.includes('rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, set), scene: imageRef(base, scene), direction, aspect: "16:9", seconds, ...(houseGlimpse ? { last: imageRef(base, set) } : {}) })'));
   assert.ok(srv.includes("const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);"));
   // no words, no cut: listened to and looked at, and rolled once more if the engine spoke or CUT — the handheld take's
   // own rule (a camera screwed to the wall never cuts) — but never trimmed: the house's clock runs from its first frame

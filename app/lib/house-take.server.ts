@@ -41,11 +41,11 @@ import { EMPTY_HOUSE, GHOSTLY, HOUSE_IR_SOLID, HOUSE_SCARES, HOUSE_TAKE_SECONDS,
 import { houseTakeSeconds } from "./footage-options";
 import { oneTakeClock } from "./footage-film";
 import { mirrorRender } from "./object-storage.server";
-import { ROOM_LEVEL, jumpLevel, TAKE_REF, TAKE_ROOM_LUFS, betterRoll, rollFaulty } from "./take";
+import { ROOM_LEVEL, jumpLevel, TAKE_REF, TAKE_ROOM_LUFS, betterRoll, glimpseLine, glimpseShortOn, houseGlimpsePrompt, rollFaulty } from "./take";
 import { levelFilm } from "./film-loudness.server";
 import { AVATAR_BY_ID } from "./avatars";
 import { dressedInWater } from "./story-picture";
-import { capLength, castRollLook, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, type RollTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
+import { capLength, castRollLook, castSeenSpan, cutsIn, drawClothed, drawPicture, mustDress, type DressTry, type RollTry, heard, imageRef, inTheAir, keepRoll, renders, rerolls, rollTake, roomTake, secondsOf, sizeOf, stamp, wordsIn } from "./take.server";
 import { checkpointJob } from "./ugc-ad-pipeline.server";
 import { withStopPoint } from "./stop-point";
 import { jumpClock, type Fear } from "./scare-dial";
@@ -320,7 +320,12 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   // (where the idea says the figure stops is where it ends — stop-point.ts)
   // (…its exit ON A CLOCK, and nobody glowing in the infrared unless the idea asks for a ghost — house-cam.ts)
   const ghost = GHOSTLY.test(String(o.stopIdea ?? o.idea ?? ""));
-  const direction = (ref: string) => houseScarePrompt({ ...scare, beats: o.stopHere === false ? scare.beats : withStopPoint(scare.beats, o.stopIdea ?? o.idea) }, ref, { ir, tod: o.tod, seconds: houseTakeSeconds(o, HOUSE_TAKE_SECONDS), ...(ghost ? { ghost } : {}), ...(o.fear ? { fear: o.fear } : {}) });
+  // (THE SHORT GLIMPSE — take.ts → houseGlimpsePrompt: a figure that leans out and is gone, never a jumpscare, is rolled on a
+  //  short direction that ENDS on the empty room it starts on, carried in its own words — no picture rides with an end frame)
+  const houseGlimpse = !pictures.carried && !o.fear?.jump && glimpseShortOn() && glimpseLine(o.stopIdea ?? o.idea, ...scare.beats);
+  const glimpseLooks = o.castFig ? castWords(o.castFig) : scare.thing.first;
+  const glimpseDirection = () => houseGlimpsePrompt(scare, { ir, ...(o.tod ? { tod: o.tod } : {}), looks: glimpseLooks, solid: houseLightOf({ ir, tod: o.tod }) === "ir" && !ghost });
+  const direction = (ref: string) => houseGlimpse ? glimpseDirection() : houseScarePrompt({ ...scare, beats: o.stopHere === false ? scare.beats : withStopPoint(scare.beats, o.stopIdea ?? o.idea) }, ref, { ir, tod: o.tod, seconds: houseTakeSeconds(o, HOUSE_TAKE_SECONDS), ...(ghost ? { ghost } : {}), ...(o.fear ? { fear: o.fear } : {}) });
   // (fifteen seconds — the walk-in's own length; a film's moment may ask for fewer, never under ten)
   // (a film's part may be as short as HOUSE_PART_MIN — four cameras sharing twenty seconds: footage-options.ts)
   // (ONE TAKE — `most`: never longer than the one take's rule, whatever the walk-in's own length; 2026-12-13)
@@ -328,7 +333,7 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
   // (a roll this job asked for before it was stopped is waited for, not asked for again — take.server.ts → rollTake)
   const flying = inTheAir(rawName ? undefined : resume.ckRoll, ckpt);
   const roll = async (): Promise<string> => {
-    const rolled = await rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, set), scene: imageRef(base, scene), direction, aspect: "16:9", seconds });
+    const rolled = await rollTake({ ...flying(), onTry: (t) => { rollLog.push(t); }, first: imageRef(base, set), scene: imageRef(base, scene), direction, aspect: "16:9", seconds, ...(houseGlimpse ? { last: imageRef(base, set) } : {}) });
     host = rolled.host; rolls++;
     return keepRoll(rolled.url);
   };
@@ -404,10 +409,12 @@ export async function makeHouseTake(o: HouseTakeOptions & { house: KeptHouse | n
     const t = houseTimes(seconds);
     const c = await castRollLook(path.join(dir, rawName), stockPortrait(fig) as string, castSignature(AVATAR_BY_ID[fig.id]?.continuity) || fig.look, base, { at: pictures.carried ? seconds / 2 : t.arrive + 1, lit: true });
     if (c) castCheck.push(c);
+    // (a short glimpse sampled across the clip: how long they are seen — take.server.ts → castSeenSpan)
+    if (houseGlimpse) { const s = await castSeenSpan(path.join(dir, rawName), stockPortrait(fig) as string, castSignature(AVATAR_BY_ID[fig.id]?.continuity) || fig.look, base); if (s && !s.seenS && c?.same) s.seenContradicts = true; if (s) castCheck.push(s); }
     clock("look");
   }
   const exits = !!houseExitLine(scare.beats, seconds);
-  const figure = `${pictures.carried ? "there" : "arrives"}${exits ? ", leaves" : ""}`;
+  const figure = houseGlimpse ? "arrives, leaves" : `${pictures.carried ? "there" : "arrives"}${exits ? ", leaves" : ""}`;
 
   return {
     outName, rawName, dressed: !!dressed, dressTries, scare, house, cam, clock: cut.clock, lapse, ir,

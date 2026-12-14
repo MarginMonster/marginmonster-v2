@@ -55,7 +55,7 @@ import { withStopPoint } from "./stop-point";
 import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
 import { castSignature, missingFix, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
-import { castLitQuestion, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
+import { castLitQuestion, castRollQuestion, readCastRoll, SEEN_COLS, SEEN_STEP, seenCrop, readSeenFrames, seenQuestion, seenSpan, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
 import { briefHold, entranceIn, entranceOf } from "./figure-entrance";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
@@ -335,13 +335,13 @@ export async function castRollLook(file: string, portrait: string, signature: st
 
 /** HOW LONG THEY ARE SEEN in a finished clip (footage-cast.ts → seenQuestion): every SEEN_STEP s, one grid, one question —
  *  null when it cannot be made or read. Recorded only. */
-export async function castSeenSpan(file: string, portrait: string, signature: string, base: string): Promise<CastCheck | null> {
+export async function castSeenSpan(file: string, portrait: string, signature: string, base: string, at?: string | null): Promise<CastCheck | null> {
   try {
     const total = (await secondsOf(file)) || TAKE_SECONDS;
     const n = Math.max(1, Math.min(30, Math.floor(total / SEEN_STEP)));
     const rows = Math.ceil(n / SEEN_COLS);
     const out = path.join(renders(), `seenspan-${stamp()}.jpg`);
-    const r = await run("ffmpeg", ["-v", "error", "-y", "-i", file, "-vf", `fps=${1 / SEEN_STEP},scale=240:-2,tile=${SEEN_COLS}x${rows}:padding=4`, "-frames:v", "1", "-q:v", "4", out], 60_000);
+    const r = await run("ffmpeg", ["-v", "error", "-y", "-i", file, "-vf", `fps=${1 / SEEN_STEP},crop=iw*${seenCrop(at).w}:ih:iw*${seenCrop(at).x}:0,scale=360:-2,tile=${SEEN_COLS}x${rows}:padding=4`, "-frames:v", "1", "-q:v", "4", out], 60_000);
     if (r.code !== 0 || !fs.existsSync(out)) return null;
     const grid = `data:image/jpeg;base64,${fs.readFileSync(out).toString("base64")}`;
     try { fs.unlinkSync(out); } catch { /* a scratch picture */ }
@@ -973,7 +973,7 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const carried = opts.carried ? { ...opts.carried, ...(opts.fear ? { fear: opts.fear } : {}), ...(faceHidden ? { faceHidden } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}), ...(entranceAt ? { entranceAt } : {}) } : null;
   // (THE SHORT GLIMPSE — take.ts → glimpsePrompt: a figure that comes AND goes is rolled on a short direction that ends on
   //  its own first frame, the way in empty again, and is carried in its own words — no picture can ride with an end frame)
-  const glimpseShort = !!carried && !carried.there && carried.seen !== false && glimpseShortOn() && isGlimpse(lit, carried.line);
+  const glimpseShort = !!carried && !carried.there && carried.seen !== false && !opts.fear?.jump && glimpseShortOn() && isGlimpse(lit, carried.line);
   if (carried && glimpseShort) { carried.short = true; if (signed) carried.looks = castWords(signed); }
   const direction = (ref: string) => (carried ? carriedPrompt(lit, camera, ref, keeps && carried.seen !== false ? { ...carried, keeps } : carried) : takePrompt(lit, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
@@ -1070,7 +1070,13 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
     //  Hallway Light (5)" was looked at only at 5.3 s, before the rush, and her ordinary eyes at 8.5–10 s went unrecorded)
     if (typeof opts.look?.sting === "number") { const j = await castRollLook(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base, { at: seconds - trimmed - 0.3, lit: true }); if (j) castCheck.push({ ...j, what: "[take] the finished clip, the jumpscare's end" }); }
     // (…and a SHORT GLIMPSE sampled across the clip: how long they are seen, first to last — take.ts → glimpsePrompt)
-    if (glimpseShort) { const s = await castSeenSpan(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base); if (s) castCheck.push(s); }
+    //  (…on the side of the picture the way in is on, enlarged — and a clip never seen across while one frame of it was them
+    //   is a contradiction, logged: 2026-12-13, "Behind the Hallway Door (4)" seenS 0, same:true, she was in sight 5 s)
+    if (glimpseShort) {
+      const s = await castSeenSpan(path.join(dir, rawName), stockPortrait(signed) as string, keeps || signed.look, base, carried?.entranceAt);
+      if (s && !s.seenS && c?.same) { s.seenContradicts = true; console.error(`[take] seen across the clip: never — yet the finished clip at ${c.at ?? "?"} s was them: one reader is wrong`); }
+      if (s) castCheck.push(s);
+    }
   }
   const handHeld = HAND_CAMS.includes(camera);
   const voiced = await voiceTake(rawName, take, trimmed, opts.voice, { idea: opts.spokenIdea ?? opts.idea ?? "", hand: handHeld }, voiceRec);

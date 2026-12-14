@@ -308,12 +308,18 @@ export type CastCheck = { what: string; distance?: number | null; again?: number
   whole?: boolean;
   /** HOW LONG THEY ARE SEEN (the clip sampled every SEEN_STEP s — castSeenSpan): the first and last sample they are in, and
    *  the seconds they are seen in all — "seen 2.8 s" read off the record (2026-12-13, the short glimpse) */
-  seenFrom?: number; seenTo?: number; seenS?: number };
+  seenFrom?: number; seenTo?: number; seenS?: number;
+  /** never seen across the clip, while the look at one frame of it found them (same:true) — one reader is wrong: logged */
+  seenContradicts?: boolean };
 
 /** THE CLIP SAMPLED FOR WHEN THEY ARE SEEN: one picture of small frames, every SEEN_STEP seconds, read left to right and
  *  top to bottom, beside the portrait — ONE question, not one per frame. */
 export const SEEN_STEP = 0.5;
-export const SEEN_COLS = 6;
+export const SEEN_COLS = 4;
+/** …each frame CROPPED to the side of the picture the way in is on (the still check's entranceAt) and enlarged: a head at a
+ *  doorway's edge is ~4% of the frame's width (2026-12-13, "Behind the Hallway Door (4)": seen 5 s, the full-frame grid said
+ *  never) — x from, and width, as fractions of the frame */
+export const seenCrop = (at?: string | null): { x: number; w: number } => (at === "left" ? { x: 0, w: 0.55 } : at === "right" ? { x: 0.45, w: 0.55 } : at === "centre" ? { x: 0.2, w: 0.6 } : { x: 0, w: 1 });
 export const seenQuestion = (n: number, signature: string): string => `The FIRST picture is a character's portrait. The SECOND is a grid of ${n} small frames from one video, in time order, read left to right and top to bottom (frame 1 is top left), one every ${SEEN_STEP} seconds. In which frames can ANY part of this character be seen — even only a head or a face at the edge of a doorway? (${signature.replace(/\s+/g, " ").slice(0, 200)}) Count the other people in the video as NOT them. Answer ONLY with JSON: {"frames": [numbers]} — [] when they are in none.`;
 export function readSeenFrames(raw: unknown, n: number): number[] | null {
   const s = String(raw ?? "");
