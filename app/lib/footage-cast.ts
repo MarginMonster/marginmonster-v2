@@ -210,14 +210,17 @@ export function readCastLit(raw: unknown): { pasted: boolean; visible: boolean; 
 }
 /** THE LOOK AT A STILL NOBODY CAST IS IN (2026-12-13, "Behind the Cake"): a drawn camera display (FIVE), and — the first
  *  frame of a figure that comes in — whether the place they come from is there, visible and empty. One redraw. */
-export const placeQuestion = (entrance?: string | null): string => `Look at this still from a home video. ${MARKS_QUESTION.replace(/^FIVE: is/, "ONE: is")}${entrance ? ` TWO: is ${entrance} in the picture — plainly visible inside the frame, its edge clearly seen, and EMPTY (nobody and nothing standing in it)?` : ""} Answer with JSON only: {"marked": true or false,${entrance ? ` "entrance": true or false,` : ""} "why": one short sentence}.`;
-export function readPlaceLook(raw: unknown): { marked: boolean; entrance: boolean; why: string } | null {
+/*  …and WHERE IN THE FRAME it is (2026-12-13, "Behind the Cake (2)": the doorway was in the centre, she came up at the right
+ *  edge among the family — the take never said where the doorway was) */
+export const placeQuestion = (entrance?: string | null): string => `Look at this still from a home video. ${MARKS_QUESTION.replace(/^FIVE: is/, "ONE: is")}${entrance ? ` TWO: is ${entrance} in the picture — plainly visible inside the frame, its edge clearly seen, and EMPTY (nobody and nothing standing in it)? A counter, a table or furniture is not it. And where in the frame is it: "left", "centre" or "right"?` : ""} Answer with JSON only: {"marked": true or false,${entrance ? ` "entrance": true or false, "where": "left", "centre", "right" or "none",` : ""} "why": one short sentence}.`;
+export function readPlaceLook(raw: unknown): { marked: boolean; entrance: boolean; why: string; where?: "left" | "centre" | "right" } | null {
   const s = String(raw ?? "");
   try {
     const o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)) as Record<string, unknown>;
     if (typeof o.marked !== "boolean" && o.marked !== "true" && o.marked !== "false") return null;
     // (no answer to the second question: taken as there — a picture is never redrawn on a question not answered)
-    return { marked: o.marked === true || o.marked === "true", entrance: !(o.entrance === false || o.entrance === "false"), why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200) };
+    const w = String(o.where ?? "").toLowerCase().replace("center", "centre");
+    return { marked: o.marked === true || o.marked === "true", entrance: !(o.entrance === false || o.entrance === "false"), why: String(o.why ?? "").replace(/\s+/g, " ").trim().slice(0, 200), ...(w === "left" || w === "centre" || w === "right" ? { where: w as "left" | "centre" | "right" } : {}) };
   } catch { return null; }
 }
 /** what that redraw is told: the faults, said FIRST */
@@ -295,6 +298,8 @@ export type CastCheck = { what: string; distance?: number | null; again?: number
   marked?: boolean;
   /** the place a figure comes from is in the first frame, visible and empty (placeQuestion) */
   entrance?: boolean;
+  /** …where in the frame it is, on the kept still ("left" | "centre" | "right") — said in the take (figure-entrance.ts) */
+  entranceAt?: string;
   /** the KEPT redraw, looked at again: did it still look pasted in (the first answer stays in `pasted`) */
   pastedKept?: boolean;
   /** (the finished clip, a figure that comes and goes) seen WHOLE, standing in the room, where only a head and shoulder were asked */

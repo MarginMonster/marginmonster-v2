@@ -788,7 +788,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
         if (pictured && !as && d.seen && !refs.length) castCarried(pictured, { prompt, refs, where: `[footage-film] moment ${i + 1}'s scene` });
         // (THE CLOCK: a moment's pictures are drawn here, before its take — their seconds kept with them, for its steps)
         const t0 = Date.now();
-        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => castChecks.push({ ...c, what: `moment ${i + 1}` }), seen: { look: camera, ir: opts.ir }, marks: true, ...(entrance ? { entrance } : {}), ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}), ...(camera === "pov" && aspect === "9:16" ? { light: POV_TALL_LIGHT } : {}), ...(castIn && sig ? { signature: sig } : {}) }) }); await save(i, { [`${as?.key || "ckStill"}S`]: Math.round((Date.now() - t0) / 100) / 10 }); }
+        try { await save(i, { [as?.key || "ckStill"]: await drawClothed({ prompt, ...(refs.length ? { image_input: refs.map((r) => imageRef(base, r)) } : {}), aspect_ratio: aspect, output_format: "jpg" }, true, `[footage-film] moment ${i + 1}'s scene:`, { castIn, cast: pictured, record: (c) => { castChecks.push({ ...c, what: `moment ${i + 1}` }); if (c.entranceAt) void save(i, { ckEntranceAt: c.entranceAt }); }, seen: { look: camera, ir: opts.ir }, marks: true, ...(entrance ? { entrance } : {}), ...(castIn && pose?.hidesFace ? { backView: true } : {}), ...(castIn && pose ? { pose } : {}), ...(camera === "pov" && aspect === "9:16" ? { light: POV_TALL_LIGHT } : {}), ...(castIn && sig ? { signature: sig } : {}) }) }); await save(i, { [`${as?.key || "ckStill"}S`]: Math.round((Date.now() - t0) / 100) / 10 }); }
         catch (e) { await leave(i, `its picture would not draw (${short(e, 100)})`); }
       };
       // (the thing is drawn up close once and then handed on — only when there IS one thing that recurs: a scare whose
@@ -904,7 +904,7 @@ export async function generateFootageFilm(opts: FootageFilmOptions): Promise<str
             ...(givenThing ? { who: givenThing } : {}),
             // (a moment that opens on the last frame of the one before HOLDS that shot — footage-film.ts → carriedState)
             ...(carriedAt(i) ? { carried: carriedOn.get(i) === "open"
-              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i) || present(i), opening: true, noticed: film.noticed, line: film.moments[i]?.line || "",
+              ? { asIs: filmerOut(d.take.still, film.filmer), moves: FILMER_MOVES.test(film.moments[i]?.line || ""), seen: parted(i) || present(i), opening: true, noticed: film.noticed, line: film.moments[i]?.line || "", ...(text(records[i].ckEntranceAt) ? { entranceAt: text(records[i].ckEntranceAt) } : {}),
                   ...(present(i) ? { there: true, ...(givenThing && !hasLast(i) ? { two: true } : {}) } : {}),
                   // (with an END frame the thing's portrait cannot go too: who it is, in words — the cast's own look)
                   ...(hasLast(i) ? { ends: true, looks: pictured?.look || film.thing || undefined } : {}) }

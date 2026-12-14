@@ -35,8 +35,8 @@ test("a glimpse's clock: the doorway held empty to 3.5 s, out by 4 s, held a sec
   assert.deepEqual([c.out, c.back, c.mid], [4, 6, 4.8]);
   // (2026-12-13, "Behind the Hallway Door": in sight ~2 s to ~6.5 s, half her body — the empty doorway is HELD, the lean
   //  and the pull back half a second each, never more than the head and a shoulder, and the time in sight in words)
-  assert.match(c.line, /0 to 3\.5 seconds, the hallway doorway stays EMPTY — held; 3\.5 to 4 seconds, ONLY HER HEAD AND ONE SHOULDER lean out from behind the hallway door frame, never more — her body and legs hidden by the wall throughout;/);
-  assert.match(c.line, /4 to 5\.5 seconds, held still, only a moment; 5\.5 to 6 seconds, she pulls back and is gone; 6 to 10 seconds, the hallway doorway is EMPTY to the end — in sight about 2\.5 seconds in all\./);
+  assert.match(c.line, /0 to 3\.5 seconds, the hallway doorway stays EMPTY — held; 3\.5 to 4 seconds, ONLY HER HEAD AND ONE SHOULDER lean out from behind the hallway door frame, in its opening only — never among the people, never more of her;/);
+  assert.match(c.line, /4 to 5\.5 seconds, held still, only a moment; 5\.5 to 6 seconds, she pulls back behind it and is gone; 6 to 10 seconds, the hallway doorway is EMPTY to the end — in sight about 2\.5 seconds in all\./);
   const a = figureClock({ seconds: 10, glimpse: false, pron: "he", her: "his", obj: "him" });
   assert.equal(a.back, null);
   assert.match(a.line, /stays where he stopped, still, to the last frame/);

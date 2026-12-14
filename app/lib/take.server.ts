@@ -56,7 +56,7 @@ import { edgeWedge, fillBox, readCropDetect, wedgeZoom } from "./still-fill";
 import { castSignature, missingFix, poseFrom, poseFirst, signatureFeatures, type FigurePose } from "./figure-pose";
 import { AVATAR_BY_ID } from "./avatars";
 import { castLitQuestion, castRollQuestion, readCastRoll, MARKS_FIX, placeFix, placeQuestion, readPlaceLook } from "./footage-cast";
-import { briefHold, entranceOf } from "./figure-entrance";
+import { briefHold, entranceIn, entranceOf } from "./figure-entrance";
 import { CAST_LIT_QUESTION, CAST_LIT_QUESTION_BACK, seenSmallFilter, LIKENESS_CUT, castCarried, castLitFix, castWords, stockPortrait, type CastCheck, type FootageCast, castPictured, castRecord, cleanFootageCast, figureSaid, placeLightWords, readCastLit, withFigure } from "./footage-cast";
 import { createWhisperx, wordsFromWhisperx } from "./faceless-video.server";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
@@ -242,7 +242,7 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
     const faults = (p: { marked: boolean; entrance: boolean }): number => (p.marked ? 1 : 0) + (look.entrance && !p.entrance ? 1 : 0);
     const pl = await placeLook(imageRef(base, drawn), look.entrance);
     if (pl) {
-      const check: CastCheck = { what: label, prompts: { first: input.prompt }, marked: pl.marked, ...(look.entrance ? { entrance: pl.entrance } : {}), ...(pl.why ? { why: pl.why } : {}), kept: "first" };
+      const check: CastCheck = { what: label, prompts: { first: input.prompt }, marked: pl.marked, ...(look.entrance ? { entrance: pl.entrance, ...(pl.entrance && pl.where ? { entranceAt: pl.where } : {}) } : {}), ...(pl.why ? { why: pl.why } : {}), kept: "first" };
       if (faults(pl)) {
         console.log(`${label} ${[pl.marked ? "a camera's display is drawn into it" : "", look.entrance && !pl.entrance ? `${look.entrance} is not in it` : ""].filter(Boolean).join(" and ")} (${pl.why || "no reason given"}) — drawn once more`);
         const again = `${placeFix(pl, look.entrance)} ${input.prompt}`;
@@ -250,8 +250,20 @@ export async function drawClothed(input: Record<string, unknown> & { prompt: str
         try {
           const d2 = await drawPicture({ ...input, prompt: again }, best);
           const pl2 = await placeLook(imageRef(base, d2), look.entrance);
-          if (!pl2 || faults(pl2) <= faults(pl)) { check.first = drawn; drawn = d2; check.kept = "again"; if (pl2) { check.marked = pl2.marked; if (look.entrance) check.entrance = pl2.entrance; } }
+          if (!pl2 || faults(pl2) <= faults(pl)) { check.first = drawn; drawn = d2; check.kept = "again"; if (pl2) { check.marked = pl2.marked; if (look.entrance) { check.entrance = pl2.entrance; if (pl2.entrance && pl2.where) check.entranceAt = pl2.where; else delete check.entranceAt; } } }
         } catch (e) { console.error(`${label} the redraw did not come — the first is kept: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+        // (STILL NO WAY IN — "Behind the Cake (2)" kept a redraw with entrance:false and she came up among the family: a
+        //  third and last draw for the way in alone, said FIRST, as the pose's is; kept only if it has it)
+        if (look.entrance && check.entrance === false) {
+          const third = `THE WAY IN, FIRST: ${entranceIn(look.entrance)} ${input.prompt}`;
+          check.prompts = { ...check.prompts, third };
+          try {
+            const d3 = await drawPicture({ ...input, prompt: third }, best);
+            const pl3 = await placeLook(imageRef(base, d3), look.entrance);
+            if (pl3?.entrance && !pl3.marked) { check.second = drawn; drawn = d3; check.kept = "third"; check.entrance = true; if (pl3.where) check.entranceAt = pl3.where; }
+            else console.log(`${label} the third draw has no way in either (${pl3?.why || "no reason given"}) — the last is kept; the take names it in words`);
+          } catch (e) { console.error(`${label} the third draw did not come: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
+        }
       }
       look.record?.(check);
     }
@@ -303,7 +315,7 @@ export async function castRollLook(file: string, portrait: string, signature: st
 
 /** THE LOOK AT A STILL NOBODY CAST IS IN (footage-cast.ts → placeQuestion): a camera's display drawn in, and where a figure
  *  will come from — null when it cannot be asked or read (the picture is then taken as it is). */
-export async function placeLook(url: string, entrance?: string | null): Promise<{ marked: boolean; entrance: boolean; why: string } | null> {
+export async function placeLook(url: string, entrance?: string | null): Promise<{ marked: boolean; entrance: boolean; why: string; where?: "left" | "centre" | "right" } | null> {
   try { return readPlaceLook(await anthropicVision(placeQuestion(entrance), [url], { maxTokens: 160, model: "claude-sonnet-4-6" })); }
   catch (e) { console.error(`[take] the place look could not be made — the picture is taken as it is: ${e instanceof Error ? e.message.slice(0, 120) : e}`); return null; }
 }
@@ -909,7 +921,9 @@ export async function makeTake(opts: TakeOptions, ckpt: (patch: Record<string, u
   const ideaWords = opts.stopIdea ?? opts.idea;
   const entrance = opts.carried && !opts.carried.there ? entranceOf(opts.carried.line, ...take.beats, ideaWords) : null;
   const hold = opts.carried ? briefHold(ideaWords, opts.carried.line, ...take.beats) : null;
-  const carried = opts.carried ? { ...opts.carried, ...(faceHidden ? { faceHidden } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}) } : null;
+  // (…and WHERE IN THE FRAME the way in is, as the kept still was read — said in the clock: "Behind the Cake (2)")
+  const entranceAt = opts.carried?.entranceAt || [...castCheck].reverse().find((c) => c.entranceAt)?.entranceAt;
+  const carried = opts.carried ? { ...opts.carried, ...(faceHidden ? { faceHidden } : {}), ...(entrance ? { entrance } : {}), ...(hold ? { hold } : {}), ...(entranceAt ? { entranceAt } : {}) } : null;
   const direction = (ref: string) => (carried ? carriedPrompt(lit, camera, ref, keeps && carried.seen !== false ? { ...carried, keeps } : carried) : takePrompt(lit, camera, ref));
   const seconds = take.seconds || TAKE_SECONDS;
   // (a roll this job asked for before it was stopped is waited for, not asked for again — rollTake)

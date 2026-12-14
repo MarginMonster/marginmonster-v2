@@ -465,6 +465,8 @@ export type Carried = {
   bare?: boolean;
   /** WHERE A FIGURE THAT COMES IN COMES FROM, named from the words (figure-entrance.ts → entranceOf) */
   entrance?: string;
+  /** …and where in the frame it is, read off the kept still ("left" | "centre" | "right") */
+  entranceAt?: string;
   /** how long a glimpse holds when the idea keeps it brief — "for a second" (figure-entrance.ts → briefHold) */
   hold?: number;
 };
@@ -482,7 +484,7 @@ export function figureClockFor(t: Take, c: Carried, secs: number): { clock: Figu
   const tb = c.timed !== undefined ? c.timed : timedBeatOf([c.line, ...t.beats, t.last], secs);
   const own = !!tb && (isGlimpse({ beats: [tb.words, "", ""] }) || ARRIVING.test(tb.words));
   const glimpse = isGlimpse({ beats: [t.beats.join(" "), own && tb ? tb.words : "", c.line || ""] });
-  return { clock: figureClock({ seconds: secs, glimpse, at: own && tb ? tb.at : null, hold: c.hold ?? null, entrance: c.entrance ?? entranceOf(c.line, ...t.beats, own && tb ? tb.words : ""), pron, her, obj: her === "its" ? "it" : her === "his" ? "him" : "her" }), own };
+  return { clock: figureClock({ seconds: secs, glimpse, at: own && tb ? tb.at : null, hold: c.hold ?? null, entrance: c.entrance ?? entranceOf(c.line, ...t.beats, own && tb ? tb.words : ""), ...(c.entranceAt ? { side: c.entranceAt } : {}), pron, her, obj: her === "its" ? "it" : her === "his" ? "him" : "her" }), own };
 }
 /** The second reference picture, named the way this host names it ("@Image1" → "@Image2", "<<<image_1>>>" → "<<<image_2>>>"). */
 export const secondRef = (ref: string): string => ref.replace("1", "2");

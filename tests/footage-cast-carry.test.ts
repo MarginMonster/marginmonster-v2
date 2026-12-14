@@ -58,7 +58,7 @@ test("THE LIKENESS LOOK: stock actors only, the owner's Facenet cut, one redraw,
   assert.equal(fn.split("stockLikeness(").length - 1, 2, "the first draw, and the one redraw");
   assert.equal(fn.slice(0, fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 3, "drawn at most three times — the third for a pose alone");
   // (nobody cast: the place look's one redraw — 2026-12-13, "Behind the Cake" — the other branch, never both)
-  assert.equal(fn.slice(fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 1);
+  assert.equal(fn.slice(fn.indexOf("} else if (look.marks || look.entrance)")).split("await drawPicture(").length - 1, 2, "the redraw, and a third for the way in alone");
   assert.ok(fn.includes("if (!unlike || (d2 !== null && d2 <= (dist as number))) { check.first = drawn; drawn = again; check.kept = \"again\"; }"), "the closer face");
   const lk = src("../app/lib/footage-likeness.server.ts");
   assert.ok(lk.includes('FACEMATCH_VERSION = "adf1446079e66b6f800017f63b53e49bfa581ab6df761fb3f52a6f94da68ba17"') && lk.includes('recognition_model: "Facenet512"') && lk.includes('path.join(process.cwd(), "public"'));
