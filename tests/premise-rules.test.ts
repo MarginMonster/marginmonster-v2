@@ -412,7 +412,9 @@ test("a nearly-human thing is a creature; its close-up stays still; a voice's ma
   for (const look of ["a tired widow with hollow eyes and a black shawl", "an old fisherman with a wide grin and crooked teeth", "a nervous man with long fingers and a thin neck", "a ghostly pale child in a nightgown"]) assert.equal(sp.keepGuess(look).kind, "person", look);
   assert.ok(sp.STORY_SOUND.endsWith("— and whoever makes it is not in the picture unless these words put them there."));
   const nar = read("app", "lib", "narrated-story.server.ts");
-  assert.ok(nar.includes("const creatures = (treatment.cast || []).map((e) => castEntry(e)).filter((c) => !!c.name && characterKind(c.name, c.look) === \"monster\").map((c) => c.name);"));
+  // (2026-12-14: …and a creature the maker CAST, by its own kind — held on every run, however the writer worded its look;
+  //  a show's own star still moves)
+  assert.ok(nar.includes("const creatures = [...(treatment.cast || []).map((e) => castEntry(e)).filter((c) => !!c.name && characterKind(c.name, c.look) === \"monster\").map((c) => c.name), ...(opts.series ? [] : (opts.cast || []).filter((c) => !!c?.name && c.kind === \"monster\").map((c) => c.name))];"));
   assert.ok(nar.includes("const still = treatment.scenes.map((s) => sceneShot(s) === \"close\" && creatures.some((n) => presentIn(n, s.visual || \"\")));") && nar.includes("ckMotion: resume.ckMotion, still,"));
   const mo = read("app", "lib", "story-motion.server.ts");
   assert.ok(mo.includes("if (o.still?.[i]) { console.log(`[story-motion] scene ${i + 1} stays still: a creature's face, seen close`); continue; }"));

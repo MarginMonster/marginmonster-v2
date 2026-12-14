@@ -36,7 +36,7 @@ import { heroName } from "./film-heroes";
 import { posterFilters, posterLayout, posterName, posterScene } from "./story-poster";
 import { trimTitle } from "./text-trim";
 import { readVoiceSound } from "./voice-sound.server";
-import { MOTION_MAX_SCENES, STORY_MOTION_ENGINE, fitMotion, motionChain, seedName, stillCameraOf, storyPicturesOf, type StillCamera } from "./story-motion";
+import { MOTION_MAX_SCENES, STORY_MOTION_ENGINE, fitMotion, motionChain, seedName, stillCameraOf, storyActionsOn, storyPicturesOf, type StillCamera } from "./story-motion";
 import { animateScenes, storyMotionOn, type MotionResult, type RefMotion, type ScenePeople } from "./story-motion.server";
 import { storyEngineOf } from "./film-engine-costs";
 import { SCENE_ACTIONS_SCHEMA, parseSceneActions, sceneActionsPrompt } from "./ref-engines";
@@ -1027,6 +1027,9 @@ export async function generateNarratedStory(opts: {
    *  still, the portraits of who is in it and its own action. Written on the job by the action, for an operator's story
    *  only; anything that is not a story engine is a story moved as ever. */
   storyEngine?: string | null;
+  /** an OPERATOR's own story (the job's own mark — job-lanes.ts → OPERATOR_MARK): today's engine is given its action
+   *  lines for operators only until a real film holds (story-motion.ts → storyActionsMode) */
+  byOperator?: boolean;
   resume?: { ckTreatment?: string; ckApproved?: string; ckVoPath?: string; ckVoUrl?: string; ckWords?: string; ckImages?: string; ckMusic?: string; ckMotion?: string; ckCast?: string; ckPictureFaults?: string };
 }): Promise<string> {
   const tmpl = filmTemplate(opts.template, opts.topic);
@@ -1214,25 +1217,30 @@ export async function generateNarratedStory(opts: {
       // ON A REFERENCE ENGINE: who is in each picture, each with the portrait the picture was drawn from — the maker's own
       // cast first (a stock actor, their own avatar), then the characters the story invented (story-picture.ts)
       let ref: RefMotion | undefined;
-      if (storyEngine) {
-        const full = (u: string | null | undefined): string => (u ? (u.startsWith("http") ? u : `${base}${u}`) : "");
-        const picked = (opts.cast || []).filter((c) => c && c.name && c.faceUrl);
-        const cards = readCastToken(storyCastRef).refs.filter((c) => !picked.some((p) => namedIn(p.name, c.name) || namedIn(c.name, p.name)));
-        const people = new Map<string, ScenePeople>();
-        treatment.scenes.forEach((s, i) => {
-          const seen = s.visual || "";
-          const here = [...picked.filter((c) => presentIn(c.name, seen)).map((c) => ({ name: c.name, img: full(c.faceUrl) })), ...cards.filter((c) => presentIn(c.name, seen)).map((c) => ({ name: c.name, img: full(c.img) }))];
-          if (seeds[i] && !people.has(seeds[i])) people.set(seeds[i], here);
-        });
-        // EACH SCENE'S ACTION (ref-engines.ts → sceneActionsPrompt): what changes over the clip, written in one call from the
-        // scenes' own pictures and narration. Not written: every scene is sent its picture's words, as the first story was.
-        const actions = new Map<string, string>();
+      const picked = (opts.cast || []).filter((c) => c && c.name && c.faceUrl);
+      const cards = readCastToken(storyCastRef).refs.filter((c) => !picked.some((p) => namedIn(p.name, c.name) || namedIn(c.name, p.name)));
+      // EACH SCENE'S ACTION (ref-engines.ts → sceneActionsPrompt): what changes over the clip, written in one call from the
+      // scenes' own pictures and narration. Not written: every scene is sent its picture's words, as the first story was.
+      // …ON TODAY'S ENGINE TOO (2026-12-14): the same story on Seedance 1 Pro Fast had its porter push the cart straight at
+      // the lens, staring into it, and stand still for the whole of the next scene — the line's eyeline, direction and real
+      // movement were only on the reference engines. One text call a story. OPERATORS' stories only by default (STORY_ACTIONS).
+      const actions = new Map<string, string>();
+      if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {
         try {
           const { anthropicText } = await import("./anthropic.server");
           const lines = parseSceneActions(await anthropicText(sceneActionsPrompt(treatment.scenes.map((s, i) => ({ visual: s.visual || "", caption: s.caption || "", shot: sceneShot(s), seconds: windows[i] ? windows[i].t1 + (i === windows.length - 1 ? TAIL_S : 0) - windows[i].t0 : 0 })), [...picked.map((c) => c.name), ...cards.map((c) => c.name)]), { model: "claude-sonnet-4-6", maxTokens: 1500, jsonSchema: { name: "scene_actions", schema: SCENE_ACTIONS_SCHEMA } }), treatment.scenes.length);
           lines.forEach((l, i) => { if (l && seeds[i] && !actions.has(seeds[i])) actions.set(seeds[i], l); });
           console.log(`[narrated] action lines: ${actions.size} of ${seeds.length} — ${lines.map((l, i) => `#${i + 1} ${l || "(its picture's words)"}`).join(" | ").slice(0, 900)}`);
         } catch (e) { console.error(`[narrated] no action lines — each scene is sent its picture's words: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+      }
+      if (storyEngine) {
+        const full = (u: string | null | undefined): string => (u ? (u.startsWith("http") ? u : `${base}${u}`) : "");
+        const people = new Map<string, ScenePeople>();
+        treatment.scenes.forEach((s, i) => {
+          const seen = s.visual || "";
+          const here = [...picked.filter((c) => presentIn(c.name, seen)).map((c) => ({ name: c.name, img: full(c.faceUrl) })), ...cards.filter((c) => presentIn(c.name, seen)).map((c) => ({ name: c.name, img: full(c.img) }))];
+          if (seeds[i] && !people.has(seeds[i])) people.set(seeds[i], here);
+        });
         ref = { engine: storyEngine, aspect, people, actions };
         console.log(`[narrated] moved on ${storyEngine.id}: ${[...people.values()].filter((p) => p.length).length} of ${seeds.length} scenes with a portrait beside their still`);
       }
@@ -1240,13 +1248,16 @@ export async function generateNarratedStory(opts: {
       // (a CREATURE'S face seen close stays still — its picture's slow push-in: the engine softened the lake woman's
       //  too-wide smile into an ordinary face as her close-up moved, 2026-11-25. Only a creature the story invented:
       //  a show's own star moves.)
-      const creatures = (treatment.cast || []).map((e) => castEntry(e)).filter((c) => !!c.name && characterKind(c.name, c.look) === "monster").map((c) => c.name);
+      // (…AND A CAST CREATURE, BY ITS OWN KIND — 2026-12-14: the rule read only the writer's cast entry, so the same cast
+      //  creature's close-up was held on one run and moved on the next, as its look happened to be worded: its skull grew
+      //  and its flames turned to a large orange fire. A creature the maker CAST is one whatever the writer called it.)
+      const creatures = [...(treatment.cast || []).map((e) => castEntry(e)).filter((c) => !!c.name && characterKind(c.name, c.look) === "monster").map((c) => c.name), ...(opts.series ? [] : (opts.cast || []).filter((c) => !!c?.name && c.kind === "monster").map((c) => c.name))];
       const still = treatment.scenes.map((s) => sceneShot(s) === "close" && creatures.some((n) => presentIn(n, s.visual || "")));
       // (…a run of twelve at a time, for a story longer than that: animateInRuns, above)
       motion = await animateInRuns({
         seeds, visuals: treatment.scenes.map((s) => s.visual || s.caption || ""), cams: treatment.scenes.map((s) => sceneShot(s)),
         told: windows.map((w, i) => (i === windows.length - 1 ? end : w.t1) - w.t0),
-        base, W, H, jobId, ckMotion: resume.ckMotion, still, ...(ref ? { ref } : {}),
+        base, W, H, jobId, ckMotion: resume.ckMotion, still, ...(ref ? { ref } : actions.size ? { actions } : {}),
       });
     } catch (e) { console.error(`[narrated] the pictures could not be brought to life — told over the still pictures: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
   }

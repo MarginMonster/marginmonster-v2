@@ -12,9 +12,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { checkpointJob, download, ffprobeDuration, runFfmpeg } from "./ugc-ad-pipeline.server";
-import { MOTION_MAX_SCENES, STORY_MOTION_MODEL, driftEnforced, driftPrompt, motionName, motionOn, motionPrompt, motionReusable, motionSeconds, parseDrift, servable } from "./story-motion";
+import { MOTION_MAX_SCENES, STORY_MOTION_MODEL, actionMotionPrompt, driftEnforced, driftPrompt, motionName, motionOn, motionPrompt, motionReusable, motionSeconds, parseDrift, servable } from "./story-motion";
 import { REF_ENGINES, type StoryEngine } from "./film-engine-costs";
-import { HELD_WHY, actedDriftNote, refSceneTake } from "./ref-engines";
+import { CREATURE_DRIFT_NOTE, HELD_WHY, actedDriftNote, refSceneTake } from "./ref-engines";
 
 /** WHO IS IN A SCENE'S PICTURE, for an engine that holds a cast from portraits: each one's name and portrait (a full
  *  address the engine can fetch), in the order the scene's words are told about them. */
@@ -59,7 +59,9 @@ export type MotionResult = {
    *  had no line for it. For operators: the piece's record, read at /web/archive?timing=<id>. */
   outcomes: SceneOutcome[];
 };
-export type SceneOutcome = { scene: number; outcome: "made" | "reused" | "held" | "drifted" | "failed"; why?: string };
+/*  …AND THE LINE IT WAS ASKED WITH (`action`, 2026-12-14): a clip cannot be judged against a line nobody can read. A
+ *  creature's close-up was made, its fire grew and turned orange, and the record did not say what had been asked of it. */
+export type SceneOutcome = { scene: number; outcome: "made" | "reused" | "held" | "drifted" | "failed"; why?: string; action?: string };
 
 /** THE CLIP IS LOOKED AT: its last frame beside the picture it was made from. Null when it cannot be looked at. */
 async function lookAtClip(base: string, seed: string, clip: string, words?: string | null, /** what the clip was ASKED to do, when it was asked to act (ref-engines.ts → actedDriftNote) */ action?: string | null): Promise<{ drifted: boolean; what: string } | null> {
@@ -76,7 +78,7 @@ async function lookAtClip(base: string, seed: string, clip: string, words?: stri
   const middle = half > 0.5 && servable(midName) && (await runFfmpeg(["-y", "-ss", half.toFixed(2), "-i", clip, "-frames:v", "1", "-q:v", "3", mid])).status === 0 && fs.existsSync(mid);
   try {
     const { anthropicVision } = await import("./anthropic.server");
-    return parseDrift(String(await anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}`, [`${base}/renders/${seedName}`, ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
+    return parseDrift(String(await anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""} ${CREATURE_DRIFT_NOTE}`, [`${base}/renders/${seedName}`, ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
   } catch { return null; }
 }
 
@@ -105,6 +107,9 @@ export async function animateScenes(o: {
   /** MOVED ON A REFERENCE ENGINE (operators only today): each scene from its still, the portraits of who is in it and
    *  its own action. Absent: as ever — the picture alone, on STORY_MOTION_MODEL. */
   ref?: RefMotion;
+  /** ON TODAY'S ENGINE: each picture's ACTION line, by its picture (story-motion.ts → actionMotionPrompt). A scene
+   *  without one is asked for as ever: its picture, held. */
+  actions?: ReadonlyMap<string, string>;
 }): Promise<MotionResult> {
   const N = o.seeds.length;
   const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [], outcomes: [] };
@@ -132,7 +137,7 @@ export async function animateScenes(o: {
       if (fs.existsSync(file) && motionReusable(seconds(file), need)) { out.reused++; return file; }
       let ask = motionSeconds(need);
       // (what a reference engine is asked to DO in this scene: its action line, else its picture's own words)
-      const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : "";
+      const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";
       let id = ids[name];
       if (!id) {
         // the engine fetches the picture from this app's own address — a name that address will not serve
@@ -144,6 +149,9 @@ export async function animateScenes(o: {
           if (!made.ok) throw new Error(made.error);
           ask = made.take.seconds;
           id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);
+        } else if (asked) {
+          // (today's engine, ASKED TO ACT: the line and what is held — never the scene's own words)
+          id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: actionMotionPrompt(asked), durationSec: ask });
         } else {
           id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: motionPrompt(o.visuals[i] || "", o.cams?.[i]), durationSec: ask });
         }
@@ -179,7 +187,7 @@ export async function animateScenes(o: {
       // THE CLIP IS LOOKED AT (story-motion.ts → driftPrompt): written down on the piece; dropped only when enforced
       // (a clip that was ASKED to act is judged against its picture AND what it was asked: what the line asked for is not a
       //  drift — so "drifted" on the record means a change nobody asked for, and such a clip is dropped like any other)
-      const look = await (o.ref ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);
+      const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);
       if (look) {
         out.looks.push({ scene: i + 1, ...look });
         if (look.drifted && driftEnforced(process.env)) {
@@ -204,7 +212,9 @@ export async function animateScenes(o: {
         catch (e) { out.faults.push({ scene: i + 1, error: (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, o.ref ? 600 : 180) }); }
         // (…and what became of it is written down either way: the provider's own words when it has no clip)
         const clip = out.clips[i], fault = clip ? undefined : out.faults.find((f) => f.scene === i + 1);
-        out.outcomes.push(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" : "made" } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" : "failed", why: fault?.error || "no reason was given" });
+        // (the ACTION LINE the scene was asked with, word for word — none: it was asked as its picture, held)
+        const line = (o.ref ? o.ref.actions : o.actions)?.get(o.seeds[i]) || "";
+        out.outcomes.push({ ...(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" as const : "made" as const } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" as const : "failed" as const, why: fault?.error || "no reason was given" }), ...(line ? { action: line } : {}) });
       }
     };
     await Promise.all(Array.from({ length: Math.min(AT_ONCE, N) }, () => worker()));

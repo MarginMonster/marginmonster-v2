@@ -72,6 +72,11 @@ const STORY_MOTION_LIST = 0.0486;
 const STORY_MOTION_FILM = 0.051;
 const STORY_PICTURES = 0.026;
 const STORY_REST = 0.005;
+/** …and its ACTION LINES (2026-12-14): one text call a story (ref-engines.ts → sceneActionsPrompt, claude-sonnet-4-6 at
+ *  $3 / $15 a million tokens in / out AS REMEMBERED, not read off a page). Reckoned: about 450 tokens of rules + 300 a
+ *  scene in, 90 a scene out — a three-scene, 29-second story about $0.008, a twelve-scene one about $0.026. A second
+ *  of story: $0.0003 at most; carried here at $0.0005. Today's engine keeps its 3.5 tokens a second (34.5% kept). */
+export const STORY_ACTIONS = 0.0005;
 
 const r4 = (n: number): number => Math.round(n * 10000) / 10000;
 const lean = (list: number): number => r4(list + LEAN_EXTRA);
@@ -86,7 +91,7 @@ export const FILM_ENGINE_COSTS: Readonly<Record<PriceEngineKey, EngineCost>> = {
   seedance15: { key: "seedance15", name: "Seedance 1.5 Pro", telling: "acted", list: 0.052, film: today(0.052), source: "fal's page, 720p, read 2026-11-30 (fal-video-body.ts → TRIAL_DIALOGUE_ENGINES); the rest of today's path as on Kling 3", verified: true },
   pixverse6: { key: "pixverse6", name: "PixVerse v6", telling: "acted", list: 0.06, film: today(0.06), source: "fal's page, 720p with sound, read 2026-11-30 (fal-video-body.ts); the rest of today's path as on Kling 3", verified: true },
   wan26f: { key: "wan26f", name: "Wan 2.6 Flash", telling: "acted", list: 0.05, film: today(0.05), source: "fal's page, 720p, read 2026-11-30 (fal-video-body.ts); the rest of today's path as on Kling 3", verified: true },
-  storymotion: { key: "storymotion", name: "Seedance 1 Pro Fast", telling: "narrated", list: STORY_MOTION_LIST, film: r4(STORY_MOTION_FILM + STORY_PICTURES + STORY_REST), source: "fal's price page, read 2026-11-23, at 1080p (story-motion.ts → MOTION_USD_PER_SECOND); pictures and voice from film-length.ts's note", verified: true },
+  storymotion: { key: "storymotion", name: "Seedance 1 Pro Fast", telling: "narrated", list: STORY_MOTION_LIST, film: r4(STORY_MOTION_FILM + STORY_PICTURES + STORY_REST + STORY_ACTIONS), source: "fal's price page, read 2026-11-23, at 1080p (story-motion.ts → MOTION_USD_PER_SECOND); pictures and voice from film-length.ts's note", verified: true },
   stills: { key: "stills", name: "Still pictures", telling: "still", list: 0, film: r4(STORY_PICTURES + STORY_REST), source: "film-length.ts's note (2026-11-25): a 2K picture a scene with its looks, the voice, the listen, the portraits, the music bed", verified: true },
 };
 export const PRICE_ENGINE_KEYS = Object.keys(FILM_ENGINE_COSTS) as PriceEngineKey[];
@@ -182,9 +187,38 @@ export function engineRefundOwed(o: { charged: number; seconds: number; quoted: 
   const part = storyEngineOf(o.ran) && mv > 0 && mv < ranFor ? mv : 0;
   if (!cheaper && ranFor === seconds && !part) return 0;
   const still = Math.min(rate, engineRate("stills"));
-  const worth = part ? tokens((rate * part + still * (ranFor - part)) / ranFor, ranFor) : tokens(rate, ranFor);
+  const byRate = part ? tokens((rate * part + still * (ranFor - part)) / ranFor, ranFor) : tokens(rate, ranFor);
+  // (…never worth less than a told story's FLOOR — toldFloor, below: its seconds' cost and what one story costs whatever
+  //  its length, ÷ 0.70. A story quoted at 29 s that ran 20 was being refunded down to under 30%.)
+  const by = cheaper ? ran : quoted;
+  const told = toldEngine(quoted) && toldEngine(ran); // (a told story, quoted and made as one)
+  const floor = !told ? 0 : part ? toldFloorOf(anyEngineCost(by) * part + anyEngineCost("stills") * (ranFor - part)) : toldFloor(by, ranFor);
+  const worth = Math.max(byRate, floor > 0 ? tokens(1, floor) : 0);
   return Math.max(0, charged - Math.min(charged, worth));
 }
+
+/* A TOLD STORY'S FLOOR (2026-12-14). Every rate above is a cost a SECOND; a told story also has a cost that does not grow
+ * with its length: ONE place design sheet, drawn for every story whose maker picked a place (story-picture.ts →
+ * mainPlaceOf; one 2K picture on nano-banana-pro, $0.15 — film-length.ts's own figure for a 2K picture). On a long story
+ * the half-token rounding of its rate covers it; on a short one it does not: 20 seconds on today's engine is $1.80 of
+ * cost against 70 tokens ($2.52 — 28.6% kept). The owner's rule is 30% on everything, so a told story is never sold — or
+ * settled — for less than (its seconds' cost + STORY_FIXED) ÷ 0.70 ÷ the annual token. A FLOOR, not a surcharge: a story
+ * whose rate already covers it pays exactly what it did. Told stories only; an acted film has no such sheet here.
+ * (Charged to every told story, picked place or not: the quote does not know the place, and the figure is cents.) */
+export const STORY_FIXED = 0.15;
+/** What a film second on any engine COSTS us (0 — not an engine). */
+export const anyEngineCost = (raw: unknown): number => {
+  const k = priceEngineOf(raw);
+  if (k) return FILM_ENGINE_COSTS[k].film;
+  const s = storyEngineOf(raw);
+  return s ? refEngineCost(s.key, "narrated", s.resolution) : 0;
+};
+/** Is this an engine a TOLD story is priced by (its moving pictures, its stills, a story engine)? */
+export const toldEngine = (raw: unknown): boolean => { const k = priceEngineOf(raw); return k ? FILM_ENGINE_COSTS[k].telling !== "acted" : !!storyEngineOf(raw); };
+/** The floor for so many dollars of per-second cost, in tokens (not rounded: the caller rounds as it rounds a price). */
+export const toldFloorOf = (secondsCost: number, told = true): number => (told && secondsCost > 0 ? (secondsCost + STORY_FIXED) / (1 - PROFIT_SHARE) / TOKEN_VALUE_ANNUAL : 0);
+/** …for a told story of so many seconds on this engine (0 — not a told engine, or no seconds). */
+export const toldFloor = (engine: unknown, seconds: number): number => toldFloorOf(anyEngineCost(engine) * Math.max(0, Number(seconds) || 0), toldEngine(engine));
 
 /* ---- THE REFERENCE ENGINES (2026-12-14) ---------------------------------------------------------------------------------
  * The owner: "get custom creatures and avatars on there. all systems available. we need the main 3-4 ai providers that can
@@ -376,7 +410,7 @@ export function refEngineCost(key: RefEngineKey, use: RefUse, resolution?: unkno
     if (!(list > 0)) return 0;
     const c = REF_ENGINES[key].caps;
     const share = c.minSeconds === c.maxSeconds ? Math.max(WHOLE_SECONDS, c.maxSeconds / FIXED_LENGTH_SCENE) : WHOLE_SECONDS;
-    return r4(list * share + STORY_PICTURES + STORY_REST);
+    return r4(list * share + STORY_PICTURES + STORY_REST + STORY_ACTIONS);
   }
   const list = refListPrice(key, resolution);
   return list > 0 ? r4(list + LEAN_EXTRA) : 0;

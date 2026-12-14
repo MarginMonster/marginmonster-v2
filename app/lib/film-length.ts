@@ -17,7 +17,7 @@
 /** The two ways a story format is made: ACTED (the cast speak on camera — film-dialogue.server.ts) or NARRATED
  *  (a storyteller's voice over pictures — narrated-story.server.ts). */
 export type FilmWay = "acted" | "narrated";
-import { DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, engineRate, priceEngineOf, storyEngineOf, storyEngineRate, type PriceEngineKey, type StoryEngineId } from "./film-engine-costs.ts";
+import { DEFAULT_PRICE_ENGINE, FILM_ENGINE_COSTS, engineRate, priceEngineOf, storyEngineOf, storyEngineRate, toldFloor, type PriceEngineKey, type StoryEngineId } from "./film-engine-costs.ts";
 
 /** The longest film either engine makes, in seconds: five minutes. */
 export const MAX_FILM_SECONDS = 300;
@@ -236,7 +236,10 @@ export function filmQuote(o: { way: FilmWay; still?: boolean; scenes: number; pe
   const rung = priceWay(o.way, o.still);
   const seconds = secondsFor(o.way, o.scenes, o.way === "narrated" ? o.per : undefined);
   const at = rateFor(rung, o.engine);
-  return { tokens: tokensAt(at.rate, seconds), seconds, rung, ...at };
+  // (A TOLD STORY'S FLOOR — film-engine-costs.ts → toldFloor: never under its seconds' cost and one place sheet, ÷ 0.70.
+  //  Nothing for an acted film, and nothing for a told story whose rate already covers it.)
+  const floor = o.way === "narrated" ? toldFloor(at.engine, seconds) : 0;
+  return { tokens: Math.max(tokensAt(at.rate, seconds), floor > 0 ? tokensAt(1, floor) : 0), seconds, rung, ...at };
 }
 
 /* ---- HOW LONG IT TAKES TO MAKE ----

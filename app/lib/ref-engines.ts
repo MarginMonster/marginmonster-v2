@@ -194,6 +194,7 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; capti
     "- EYELINE, in the line itself: say what each person LOOKS AT, and it is always something IN the scene — the bed, the door, the floor, their own hands, the other person. Nobody looks at the camera, toward the viewer, or 'ahead' out of the picture; a person facing us looks down, aside, or at the thing they handle.",
     "- DIRECTION: people move ACROSS the frame, AWAY from the camera, or PAST it to one side — never toward the camera, never 'toward us', never up to the lens. The camera may follow, hold, or push in from behind or beside them.",
     "- A WIDE SHOT (marked SHOT: WIDE, or a PICTURE where the people are small and far off) needs a BIG movement, or nothing is seen to move: the person covers real ground — walks half the length of the corridor to a side door, crosses the whole room to the far wall, climbs the stairs out of sight. A step, a nudge or a turn of the head does not read from that far. Still ACROSS, AWAY or PAST — never toward the camera.",
+    "- A CREATURE KEEPS ITS LOOK: anybody who is not an ordinary person (a creature, a ghost, a figure with a skull, fire or glow of its own) may move, lean, turn or reach — but never write it growing, changing shape, or its fire, glow or light flaring, spreading or changing colour. Those stay exactly as the PICTURE shows.",
     "- Nobody speaks or mouths words.",
     "- Present tense, plain words, one or two sentences, at most 50 words. Call people by the names given.",
     `Answer with "actions": a list of exactly ${scenes.length} lines, one per scene, in order.`,
@@ -201,6 +202,14 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; capti
     list,
   ].join("\n");
 }
+
+/* A CREATURE KEEPS WHAT MAKES IT THAT CREATURE (2026-12-14). A cast creature's close-up was moved on today's engine: across
+ * the clip its skull grew, its small flames became a large ORANGE fire and their glow spread over the floor — and the look,
+ * told that everything its action line asked for was expected, answered "only what was asked". Said to the look LAST, so
+ * it stands over the line: for anything in the picture that is not an ordinary person, its size beside the people, the
+ * shape of its head and body, and the colour, size and reach of any fire, glow or light of its own are its face — a
+ * change in any of them is a drift whatever the line asked. Named by kind, never by one film's creature. */
+export const CREATURE_DRIFT_NOTE = 'AND ONE RULE STANDS OVER EVERYTHING ABOVE: if the picture shows anybody or anything that is NOT an ordinary person — a creature, a monster, a ghost, a figure with a skull, fire, glow or light of its own — it must end the shot as the SAME creature it began as: the same size beside the people and the room, the same shape of head and body, and the same colour, size and reach of its fire, glow or light. It may move; it may not change. Answer "drifted": true if it grew or shrank, if its fire or glow changed colour, got larger or smaller, or spread onto the floor, the walls or a person, or if its head or body changed shape — even when the shot was asked to move, and even when everything else is as asked — and name that change in "different".';
 
 /** Why a creature's close-up has no clip, as its story's record says it (story-motion.server.ts → outcomes). */
 export const HELD_WHY = "a creature's face, seen close: kept as its picture by our own rule - the engine was not asked";

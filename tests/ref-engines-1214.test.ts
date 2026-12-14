@@ -90,7 +90,7 @@ test("THE PRICE: the same 30% function, on every engine, at every resolution, fo
   // single length is priced as if every scene were short (it is paid its whole length for each)
   assert.equal(refListPrice("veo31ref", "1080p", false), 0.2);
   assert.equal(refListPrice("seedance25", "720p", false), 0.473);
-  assert.equal(refEngineCost("veo31ref", "narrated"), Math.round((0.2 * (8 / FIXED_LENGTH_SCENE) + 0.031) * 10000) / 10000);
+  assert.equal(refEngineCost("veo31ref", "narrated"), Math.round((0.2 * (8 / FIXED_LENGTH_SCENE) + 0.0315) * 10000) / 10000); // (pictures, the rest, and the action lines)
   assert.equal(STORY_STRETCH, MOTION_STRETCH_MAX);
 });
 
@@ -300,7 +300,7 @@ test("QUOTE == CHARGE for a story on a reference engine, and a story that did no
     const charge = filmQuote({ way: "narrated", scenes, engine: priceEngineOfJob({ narrated: true, filmStoryEngine: e.id }) });
     assert.deepEqual(page, charge);
     assert.equal(page.engine, e.id);
-    assert.equal(page.tokens, tokensAt(storyEngineRate(e), page.seconds));
+    assert.equal(page.tokens, Math.max(tokensAt(storyEngineRate(e), page.seconds), tokensAt(1, toldFloor(e.id, page.seconds))), "its rate, and never under a told story's floor");
   }
   assert.equal(anyEngineOf(id), id);
   assert.equal(anyEngineOf("story:wan30@720p"), "");
@@ -425,9 +425,10 @@ test("AN ACTION LINE A SCENE: what changes over the clip, from the scene's own p
   const nar = read("app", "lib", "narrated-story.server.ts");
   assert.ok(nar.includes("const lines = parseSceneActions(await anthropicText(sceneActionsPrompt("));
   assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people, actions };"));
-  assert.ok(nar.indexOf("sceneActionsPrompt(") > nar.indexOf("if (storyEngine) {"), "only a story moved on a reference engine pays for it");
+  // (2026-12-14: today's engine is given the lines too — operators' stories only by default; STORY_ACTIONS)
+  assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"));
   const srvA = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srvA.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : "";') && srvA.includes("action: asked, told: need,"));
+  assert.ok(srvA.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";') && srvA.includes("action: asked, told: need,"));
 });
 
 test("A VOICE ON THE BENCH: one the cast member already has, the engine's own way — none is ever made", () => {
@@ -477,7 +478,7 @@ test("THE OPERATOR'S SWITCH is on the Horror hall's slim page two as well — an
 
 /* ---- AFTER "The Bed That Waits" (2026-12-14): the look at a clip that was asked to act, and a story shorter than its quote ---- */
 import { actedDriftNote } from "../app/lib/ref-engines.ts";
-import { ranSecondsOf } from "../app/lib/film-engine-costs.ts";
+import { STORY_FIXED, anyEngineCost, ranSecondsOf, toldEngine, toldFloor, toldFloorOf } from "../app/lib/film-engine-costs.ts";
 import { driftPrompt, parseDrift } from "../app/lib/story-motion.ts";
 
 test("THE LOOK judges a clip that was asked to act against its picture AND its action line — so 'drifted' on the record is true", () => {
@@ -494,12 +495,12 @@ test("THE LOOK judges a clip that was asked to act against its picture AND its a
   assert.ok(!actedDriftNote('He says "go" and turns.').includes('"go"'), "a quote in the line cannot close the sentence it sits in");
   // it is ADDED to the look's own question (its JSON answer is read the same way), and only for a clip asked to act
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}`, ['));
-  assert.ok(srv.includes("const look = await (o.ref ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""} ${CREATURE_DRIFT_NOTE}`, ['));
+  assert.ok(srv.includes("const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
   assert.ok(driftPrompt({ middle: true }).includes('"drifted"'));
   assert.deepEqual(parseDrift('{"different": "only what was asked", "drifted": false}'), { drifted: false, what: "only what was asked" });
   // …and a clip that DID drift is dropped on this path as on every other: its scene keeps its still
-  const kept = srv.slice(srv.indexOf("const look = await (o.ref ? lookAtClip("), srv.indexOf("      return file;"));
+  const kept = srv.slice(srv.indexOf("const look = await (asked ? lookAtClip("), srv.indexOf("      return file;"));
   assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
   assert.ok(!kept.includes("!o.ref"));
 });
@@ -508,8 +509,9 @@ test("A STORY THAT CAME OUT SHORTER THAN ITS QUOTE is worth the seconds it runs 
   const id = "story:seedance25@720p";
   // quoted at 29 s (three scenes at the usual pace), ran 24.4: 24 seconds at the engine's own rate, the rest goes back
   const charged = tokensAt(21, 29);
-  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), charged - tokensAt(21, 24));
-  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), 105);
+  // (…and never worth less than a told story's floor: 24 s at 21 is 505, its floor 510 — so 100 go back, not 105)
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), charged - Math.max(tokensAt(21, 24), tokensAt(1, toldFloor(id, 24))));
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.4 }, tokensAt), 100);
   // today's engine the same way; a story that ran as long as, or longer than, its quote: nothing changes hands
   assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 29), seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 24.4 }, tokensAt), tokensAt(3.5, 29) - tokensAt(3.5, 24));
   for (const delivered of [29, 29.4, 33, 0, undefined, NaN]) assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered }, tokensAt), 0, String(delivered));
@@ -539,7 +541,9 @@ test("EVERY SCENE'S OUTCOME IS ON THE RECORD — held by our rule, made, reused,
   assert.ok(held > 0 && held < srv.indexOf("if (o.still?.[i]) { console.log("), "written down before the scene is passed over");
   assert.ok(/kept as its picture by our own rule/.test(HELD_WHY) && /engine was not asked/.test(HELD_WHY));
   // a scene that has no clip says why, in the words that came (600 characters of them on a reference engine — never reworded)
-  assert.ok(srv.includes('out.outcomes.push(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" : "made" } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" : "failed", why: fault?.error || "no reason was given" });'));
+  assert.ok(srv.includes('out.outcomes.push({ ...(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" as const : "made" as const } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" as const : "failed" as const, why: fault?.error || "no reason was given" }), ...(line ? { action: line } : {}) });'));
+  // …with the ACTION LINE it was asked with, word for word, on either engine (a clip is judged against a line that can be read)
+  assert.ok(srv.includes('const line = (o.ref ? o.ref.actions : o.actions)?.get(o.seeds[i]) || "";'));
   assert.ok(srv.includes("slice(0, o.ref ? 600 : 180) }); }"));
   // a refusal is asked ONCE: nothing in the scene loop asks again, and no words are changed to get one through
   const loop = srv.slice(srv.indexOf("const worker = async () => {"), srv.indexOf("await Promise.all(Array.from("));
@@ -573,11 +577,11 @@ test("A STORY THAT ONLY PARTLY MOVED is charged the engine's rate for the second
   const charged = tokensAt(21, 29);
   assert.equal(charged, 610);
   // quoted 29 s, runs 24.9 (25), two of three scenes moved for 17 s: 17 × 21 + 8 × 1.5 = 369 → 370; 240 go back
-  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved: 17 }, tokensAt), 240);
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved: 17 }, tokensAt), 235); // (369 by rate; its floor — 17 s of the engine's cost, 8 of the stills', one place sheet, ÷ 0.70 — is 375)
   // as long as quoted, and a part of it still: the part alone goes back
-  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 29, moved: 20 }, tokensAt), 610 - tokensAt(1, 21 * 20 + 1.5 * 9));
+  assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 29, moved: 20 }, tokensAt), 610 - Math.max(tokensAt(1, 21 * 20 + 1.5 * 9), tokensAt(1, toldFloorOf(anyEngineCost(id) * 20 + anyEngineCost("stills") * 9))));
   // all of it moved, or nothing is said of it: as before
-  for (const moved of [25, 24.9, 40, 0, undefined, NaN]) assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved }, tokensAt), charged - tokensAt(21, 25), String(moved));
+  for (const moved of [25, 24.9, 40, 0, undefined, NaN]) assert.equal(engineRefundOwed({ charged, seconds: 29, quoted: id, ran: id, delivered: 24.9, moved }, tokensAt), charged - Math.max(tokensAt(21, 25), tokensAt(1, toldFloor(id, 25))), String(moved));
   // today's engine is left as it is (a members' price: the owner's to change)
   assert.equal(engineRefundOwed({ charged: tokensAt(3.5, 29), seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 29, moved: 10 }, tokensAt), 0);
   // quoted on today's engine, made on a dearer story engine, partly still: the quote's rate for what moved — never more than charged
@@ -604,4 +608,128 @@ test("WHAT WAS SETTLED IS ON THE PIECE and read with its timing — quoted, ran,
   const arch = read("app", "routes", "web.archive.tsx");
   assert.ok(arch.includes("ranSeconds: m.ranSeconds ?? null, settled: m.settled ?? null };"));
   assert.ok(arch.includes("moments, threat, sightings, script }) as never;"));
+});
+
+/* TODAY'S ENGINE IS ASKED TO ACT TOO (2026-12-14): the same hospital story on Seedance 1 Pro Fast — what members get —
+ * had its porter push the cart straight at the lens, staring into it, and stand still for the whole next scene. */
+import { actionMotionPrompt, motionPrompt, storyActionsMode, storyActionsOn } from "../app/lib/story-motion.ts";
+import { STORY_ACTIONS } from "../app/lib/film-engine-costs.ts";
+
+test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a wide covering ground — and never the scene's own words", () => {
+  const line = "DANIEL pushes the cart half the length of the corridor away from us to the side door, eyes on the door";
+  const p = actionMotionPrompt(line);
+  assert.ok(p.startsWith("One continuous shot that begins on this exact picture and comes to life. DANIEL pushes the cart half the length of the corridor away from us to the side door, eyes on the door. Everybody keeps the face,"));
+  assert.ok(p.includes("Nobody looks at the camera and nobody comes toward it."));
+  assert.ok(p.includes("the clothes they have in the picture for the whole shot") && p.includes("nobody and nothing is added"));
+  assert.ok(p.includes("Every face stays exactly the face it is — its features, its skin, its smile — never turning into another face or a more ordinary one."));
+  assert.ok(p.includes("Nobody speaks; mouths stay closed. No cuts, no writing."));
+  assert.ok(!/walks toward us|toward the viewer/.test(p));
+  assert.ok(actionMotionPrompt("She turns to the window.").includes("comes to life. She turns to the window. Everybody"), "a line that ends itself is not ended twice");
+  // OPERATORS ONLY BY DEFAULT (the 11-24 history: words acted out into extra figures): unset = an operator's own story,
+  // "on" = everyone's, "off" = nobody's; a scene without a line is asked for exactly as it always was
+  assert.deepEqual([storyActionsMode({}), storyActionsMode({ STORY_ACTIONS: "ON " }), storyActionsMode({ STORY_ACTIONS: " off" }), storyActionsMode({ STORY_ACTIONS: "yes" })], ["admin", "on", "off", "admin"]);
+  assert.equal(storyActionsOn({}), false, "a member's story: the picture held, as before");
+  assert.equal(storyActionsOn({}, true), true);
+  assert.equal(storyActionsOn({ STORY_ACTIONS: "on" }), true);
+  assert.equal(storyActionsOn({ STORY_ACTIONS: "on" }, true), true);
+  assert.equal(storyActionsOn({ STORY_ACTIONS: "off" }, true), false);
+  assert.equal(storyActionsOn({ STORY_ACTIONS: " OFF " }), false);
+  // who an operator is: the mark the action already writes on an operator's film job, read by the worker
+  assert.ok(read("app", "routes", "web.film.tsx").includes("const operatorMark = isAdminEmail(account.email) ? { __operator: true } : {};"));
+  assert.ok(read("app", "lib", "job-queue.server.ts").includes("byOperator: payload.__operator === true,"));
+  assert.ok(motionPrompt("x", "walk").length > 100);
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";'));
+  const a = srv.indexOf("        } else if (asked) {"), b = srv.indexOf("prompt: actionMotionPrompt(asked), durationSec: ask });"), c = srv.indexOf("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durationSec: ask });");
+  assert.ok(a > 0 && b > a && c > b, "a line: the action prompt; none: the picture held");
+  // the line is written for every moving story now (one call), and handed over by its picture
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"), "a story engine (operators only already) always; today's engine by the switch");
+  assert.ok(nar.indexOf("sceneActionsPrompt(") < nar.indexOf("      if (storyEngine) {\n        const full = "), "no longer only on a reference engine");
+  assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}),"));
+  // the scene's own words are still never sent to today's engine: the line is all it is told to do
+  const submit = srv.slice(a, c);
+  assert.ok(!submit.includes("o.visuals[i]"));
+});
+
+test("TODAY'S ENGINE'S CLIP IS JUDGED AGAINST ITS PICTURE AND ITS LINE — and a clip that drifts is still dropped", () => {
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes("const look = await (asked ? lookAtClip(o.base, seed, file, o.visuals[i], asked) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  const kept = srv.slice(srv.indexOf("const look = await (asked ? lookAtClip("), srv.indexOf("      return file;"));
+  assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
+  assert.ok(!kept.includes("o.ref") && !kept.includes("o.actions"), "the same on every engine");
+});
+
+test("THE ACTION LINES ARE COUNTED IN A TOLD STORY'S COST — and today's 3.5 tokens a second still keeps 30%", () => {
+  const cost = FILM_ENGINE_COSTS.storymotion.film;
+  assert.equal(cost, 0.0825);
+  assert.ok(STORY_ACTIONS > 0 && STORY_ACTIONS <= 0.001);
+  assert.equal(engineRate("storymotion"), 3.5);
+  const kept = 1 - cost / (engineRate("storymotion") * TOKEN_VALUE_ANNUAL);
+  assert.ok(kept >= PROFIT_SHARE, `kept ${kept}`);
+  assert.ok(Math.abs(kept - 0.345) < 0.002);
+  // the reckoning behind the number: a three-scene story is under a cent, and under the carried figure a second
+  const usd = (scenes: number) => ((450 + 300 * scenes) * 3 + 90 * scenes * 15) / 1e6;
+  assert.ok(usd(3) < 0.01 && usd(3) / 29 < STORY_ACTIONS && usd(12) / 80 < STORY_ACTIONS);
+  // the reference engines' told rates do not move by it
+  assert.equal(refEngineRate("seedance25", "narrated", "720p"), 21);
+  assert.equal(refEngineRate("seedance25", "narrated", "1080p"), 50);
+  assert.equal(refEngineRate("kling4", "narrated", "1080p"), 11.5);
+});
+
+/* A CAST CREATURE'S CLOSE-UP WAS MOVED (2026-12-14): its skull grew, small flames became a large orange fire, the glow
+ * spread over the floor — and the look answered "only what was asked". */
+import { CREATURE_DRIFT_NOTE } from "../app/lib/ref-engines.ts";
+
+test("A CREATURE KEEPS WHAT MAKES IT THAT CREATURE — the look is told last, over the action line; the line is never written to change it", () => {
+  const n = CREATURE_DRIFT_NOTE;
+  assert.ok(n.startsWith("AND ONE RULE STANDS OVER EVERYTHING ABOVE:"));
+  for (const must of ["the same size beside the people and the room", "the same colour, size and reach of its fire, glow or light", "It may move; it may not change.", 'Answer "drifted": true if it grew or shrank', "changed colour, got larger or smaller, or spread onto the floor", "even when the shot was asked to move"]) assert.ok(n.includes(must), must);
+  // by KIND, never one film's creature or its colours
+  assert.ok(!/keeper|blue|orange|nurse|hospital/i.test(n));
+  // said on every look, AFTER the action note (which calls what the line asks for expected)
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.indexOf("${CREATURE_DRIFT_NOTE}`, [") > srv.indexOf("actedDriftNote(action)"));
+  // …and the writer of the lines is told the same: a creature moves, it does not change
+  const p = sceneActionsPrompt([{ visual: "CLOSE: a figure leans in beside the bed.", seconds: 8 }], []);
+  assert.ok(p.includes("- A CREATURE KEEPS ITS LOOK:") && p.includes("never write it growing, changing shape, or its fire, glow or light flaring, spreading or changing colour"));
+});
+
+/* A TOLD STORY'S FLOOR (2026-12-14): one place design sheet a story ($0.15) does not grow with its length, and a short
+ * story's rate did not cover it — 20 seconds on today's engine kept 28.6%. The owner's rule is 30% on everything. */
+test("A TOLD STORY IS NEVER SOLD OR SETTLED UNDER ITS FLOOR — its seconds' cost and one place sheet, ÷ 0.70 — and a long story pays what it did", () => {
+  assert.equal(STORY_FIXED, 0.15);
+  const keeps = (tokens: number, engine: string, s: number) => 1 - (anyEngineCost(engine) * s + STORY_FIXED) / (tokens * TOKEN_VALUE_ANNUAL);
+  const engines = ["stills", "storymotion", ...STORY_ENGINES.map((e) => e.id)];
+  // EVERY told engine at EVERY whole second to five minutes: the price keeps 30% of itself over ALL the story costs
+  for (const e of engines) for (let s = 1; s <= 300; s++) {
+    const price = Math.max(tokensAt(anyEngineRate(e), s), tokensAt(1, toldFloor(e, s)));
+    assert.ok(keeps(price, e, s) >= PROFIT_SHARE - 1e-9, `${e} ${s}s keeps ${keeps(price, e, s)}`);
+    assert.ok(price - tokensAt(anyEngineRate(e), s) <= 10, `${e} ${s}s: a floor, not a surcharge`);
+  }
+  // the gap it closes: by its rate alone, 20 s on today's engine and on the stills kept under 30%
+  assert.ok(keeps(tokensAt(3.5, 20), "storymotion", 20) < 0.3 && keeps(tokensAt(1.5, 20), "stills", 20) < 0.3);
+  assert.equal(tokensAt(1, toldFloor("storymotion", 20)), 75);
+  assert.equal(tokensAt(1, toldFloor("stills", 20)), 35);
+  // WHAT THE SLIDER SELLS IS UNCHANGED on today's engine and over stills (a told story is three scenes or more — 29 s)
+  for (const still of [true, false]) for (let n = 3; n <= 32; n++) {
+    const q = filmQuote({ way: "narrated", still, scenes: n });
+    assert.equal(q.tokens, tokensAt(q.rate, q.seconds), `${still ? "stills" : "today"} ${n} scenes`);
+  }
+  // a story engine's rate is cut finer: Seedance 2.5 at 720p pays five tokens more under about a minute, nothing after two
+  assert.equal(filmQuote({ way: "narrated", scenes: 3, engine: "story:seedance25@720p" }).tokens, 615);
+  assert.equal(filmQuote({ way: "narrated", scenes: 13, engine: "story:seedance25@720p" }).tokens, tokensAt(21, filmQuote({ way: "narrated", scenes: 13, engine: "story:seedance25@720p" }).seconds));
+  // THE SETTLING KEEPS IT: quoted 29 s, ran 20 — worth its floor (75), not its rate (70); stills the same way (35, not 30)
+  assert.equal(engineRefundOwed({ charged: 105, seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 20 }, tokensAt), 30);
+  assert.equal(engineRefundOwed({ charged: 45, seconds: 29, quoted: "stills", ran: "stills", delivered: 20 }, tokensAt), 10);
+  assert.equal(engineRefundOwed({ charged: 105, seconds: 29, quoted: "storymotion", ran: "stills", delivered: 20 }, tokensAt), 70);
+  // never above what was charged, and nothing to do with an acted film
+  assert.equal(engineRefundOwed({ charged: 20, seconds: 29, quoted: "storymotion", ran: "storymotion", delivered: 10 }, tokensAt), 0);
+  assert.equal(toldFloor("kling4", 20), 0);
+  assert.equal(toldEngine("kling4"), false);
+  assert.ok(toldEngine("stills") && toldEngine("storymotion") && toldEngine("story:seedance25@720p"));
+  assert.equal(filmQuote({ way: "acted", scenes: 1 }).tokens, tokensAt(10, filmQuote({ way: "acted", scenes: 1 }).seconds));
+  assert.equal(toldFloorOf(0), 0);
+  // one function for the page, the action and the settling
+  assert.ok(read("app", "lib", "film-length.ts").includes('const floor = o.way === "narrated" ? toldFloor(at.engine, seconds) : 0;'));
 });

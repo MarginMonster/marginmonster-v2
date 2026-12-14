@@ -18,6 +18,8 @@ import {
   priceWay, renderMinutes, scriptParts, secondsFor, takePlan, tokensFor, turnPart, type FilmWay, filmQuote, filmPricedFrom,
   ONE_PLACE_KEPT,
 } from "../app/lib/film-length.ts";
+import { toldFloor } from "../app/lib/film-engine-costs.ts";
+import { tokensAt } from "../app/lib/film-length.ts";
 import { TYPICAL_SHOT_SECONDS, clipSecondsFor, estimateSpeakSeconds } from "../app/lib/speech-meter.ts";
 import { MOTION_USD_PER_SECOND, motionSeconds, storyTypicalSeconds } from "../app/lib/story-motion.ts";
 import { storyThreat } from "../app/lib/acted-staging.ts";
@@ -244,7 +246,8 @@ test("filmQuote: each telling by the seconds the slider says, still vs moving, a
       const q = filmQuote({ way, still, scenes: n });
       assert.equal(q.tokens % 5, 0);
       assert.ok(q.tokens > 0 && q.tokens >= q.seconds * FILM_TOKENS_PER_SECOND[q.rung], `${way} ${n} ${still}`);
-      assert.ok(q.tokens - q.seconds * FILM_TOKENS_PER_SECOND[q.rung] < 5);
+      // (…or, for a told story shorter than its rate covers, its floor: film-engine-costs.ts → toldFloor, 2026-12-14)
+      assert.ok(q.tokens - q.seconds * FILM_TOKENS_PER_SECOND[q.rung] < 5 || (way === "narrated" && q.tokens === tokensAt(1, toldFloor(q.engine, q.seconds))), `${way} ${n} ${still}`);
     }
   }
   assert.equal(filmQuote({ way: "acted", scenes: 1, mvSeconds: 0 }).tokens, tokensFor("acted", secondsFor("acted", 1)), "no MV length: priced as the story it is");
