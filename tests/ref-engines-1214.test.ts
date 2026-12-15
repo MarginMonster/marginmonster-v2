@@ -106,7 +106,8 @@ test("WHO IS OFFERED WHAT: an engine not offered, or not verified, is an operato
   assert.equal(refEngineOfferedTo("kling4", false, "720p"), false);
   for (const k of ["veo31ref", "wan30", "seedance20mini", "seedance25flash", "kling4flash"]) assert.equal(refEngineOfferedTo(k, false), false, k);
   // the acted "Veo 3" of the Engine step is taken off for everybody, an operator included; its price line stays
-  assert.deepEqual([...RETIRED_ENGINES], ["veo"]);
+  // (…and Seedance 1.5 Pro, which fal removed on 2026-11-11: tests/removed-endpoints-1214.test.ts)
+  assert.deepEqual([...RETIRED_ENGINES], ["veo", "seedance15"]);
   assert.equal(engineOfferedTo("veo", true), false);
   assert.ok(FILM_ENGINE_COSTS.veo.film > 0);
   assert.equal(REF_ENGINES.omniflash12.verified, false, "its page leaves token charges unpriced");
@@ -912,7 +913,7 @@ test("A DETAIL'S CAMERA IS LOCKED — in the engine's own prompt and in the requ
   assert.deepEqual(falVideoBody(M, { ...base, cameraFixed: true }), { prompt: "p", image_url: "https://x/renders/a-n.jpg", resolution: "1080p", duration: "6", camera_fixed: true });
   assert.deepEqual(falVideoBody(M, base), { prompt: "p", image_url: "https://x/renders/a-n.jpg", resolution: "1080p", duration: "6" });
   assert.deepEqual(falVideoBody(M, { ...base, cameraFixed: false }), falVideoBody(M, base));
-  for (const other of ["fal-ai/kling-video/v2.6/pro/image-to-video", "fal-ai/bytedance/seedance/v1.5/pro/image-to-video", "bytedance/seedance-2.5/image-to-video"]) {
+  for (const other of ["fal-ai/kling-video/v2.6/pro/image-to-video", "fal-ai/pixverse/v6/image-to-video", "bytedance/seedance-2.5/image-to-video"]) {
     assert.ok(!("camera_fixed" in falVideoBody(other, { ...base, cameraFixed: true })), `${other} is not sent a field it may not have`);
   }
   // asked for a DETAIL scene that has an action line — the held-picture path (what members get today) is as it was

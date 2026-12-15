@@ -105,19 +105,24 @@ export function modelMakesSound(model: string): boolean {
 /**
  * CHEAPER DIALOGUE ENGINES, ON TRIAL (fal's own pages, read 2026-11-30; Kling 3 Omni standard with sound is $0.112 a
  * second). Each makes speech from the prompt, from a first picture:
- *   seedance15 — fal-ai/bytedance/seedance/v1.5/pro/image-to-video · ~$0.052/s at 720p · "4"…"12" s · takes the frame's
- *                shape by name and an end picture
+ *   (seedance15 — Seedance 1.5 Pro, ~$0.052/s at 720p — was the third: fal REMOVED it on 2026-11-11. REMOVED_ENDPOINTS.)
  *   pixverse6  — fal-ai/pixverse/v6/image-to-video · $0.060/s at 720p with sound · 1–15 s (a number) · prompt ≤ 2048 bytes
  *   wan26f     — wan/v2.6/image-to-video/flash · $0.05/s at 720p · "5" | "10" | "15" only · prompt ≤ 1500 characters
  */
 export const TRIAL_DIALOGUE_ENGINES: Readonly<Record<string, { model: string; name: string; promptMax: number; perSecond: number }>> = {
-  seedance15: { model: "fal-ai/bytedance/seedance/v1.5/pro/image-to-video", name: "Seedance 1.5 Pro", promptMax: 2500, perSecond: 0.052 },
   pixverse6: { model: "fal-ai/pixverse/v6/image-to-video", name: "PixVerse v6", promptMax: 2000, perSecond: 0.06 },
   wan26f: { model: "wan/v2.6/image-to-video/flash", name: "Wan 2.6 Flash", promptMax: 1500, perSecond: 0.05 },
 };
-/** THE ENGINE A DRAWN (ANIME) FILM IS MADE ON: the owner, 2026-11-30, of the same script on Kling, Seedance and PixVerse —
- *  "Quality wise they all look similar tbh"; anime runs long, so it runs on the cheapest that held. `ANIME_ENGINE=kling` undoes it. */
-export const ANIME_DIALOGUE_ENGINE = "seedance15";
+/** ENDPOINTS THE PROVIDER HAS REMOVED (fal's own page: "This model was removed on November 11, 2026. API requests are no
+ *  longer supported." — read 2026-12-14). Nothing offered and no default may name one (tests/removed-endpoints-1214.test.ts),
+ *  and falVideoBody refuses to build a request for one: a call to a dead endpoint is a failed shot nobody chose. */
+export const REMOVED_ENDPOINTS: readonly string[] = ["fal-ai/bytedance/seedance/v1.5/pro/image-to-video"];
+/** THE ENGINE A DRAWN (ANIME) FILM IS MADE ON, when it is a cheaper one on trial — "" is none: the film's own engine,
+ *  Kling 3 Omni. (The owner, 2026-11-30, of the same script on Kling, Seedance and PixVerse — "Quality wise they all look
+ *  similar tbh" — so anime ran on Seedance 1.5 Pro, the cheapest that held; fal removed that endpoint on 2026-11-11 and
+ *  every drawn shot since was refused there and made on Kling 3 by the fall-back. Now it is asked of Kling 3 at once — what
+ *  `ANIME_ENGINE=kling` always did. A key of TRIAL_DIALOGUE_ENGINES here puts drawn films on that engine instead.) */
+export const ANIME_DIALOGUE_ENGINE: string = "";
 export const trialEngineOf = (key: unknown): string => (typeof key === "string" && Object.prototype.hasOwnProperty.call(TRIAL_DIALOGUE_ENGINES, key) ? key : "");
 /** Wan 2.6 Flash makes five, ten or fifteen seconds: the shortest that holds the shot. */
 export function wanFlashSeconds(sec: number | undefined): 5 | 10 | 15 {
@@ -126,6 +131,7 @@ export function wanFlashSeconds(sec: number | undefined): 5 | 10 | 15 {
 }
 
 export function falVideoBody(model: string, opts: FalVideoOpts): Record<string, unknown> {
+  if (REMOVED_ENDPOINTS.includes(model)) throw new Error(`${model} was removed by its provider - nothing is sent to it`);
   if (/seedance\/v1\.5\//.test(model)) {
     const n = Math.round(Number(opts.durationSec));
     return {

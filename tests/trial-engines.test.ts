@@ -6,24 +6,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ANIME_DIALOGUE_ENGINE, TRIAL_DIALOGUE_ENGINES, falVideoBody, trialEngineOf, wanFlashSeconds } from "../app/lib/fal-video-body.ts";
+import { ANIME_DIALOGUE_ENGINE, REMOVED_ENDPOINTS, TRIAL_DIALOGUE_ENGINES, falVideoBody, trialEngineOf, wanFlashSeconds } from "../app/lib/fal-video-body.ts";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8").split("\r\n").join("\n");
 const base = { startImage: "https://x/seed.png", prompt: "She says: put it down.", generateAudio: true };
 
 test("every trial engine is cheaper than Kling 3 Omni standard with sound ($0.112 a second)", () => {
   for (const e of Object.values(TRIAL_DIALOGUE_ENGINES)) assert.ok(e.perSecond < 0.112 && e.promptMax <= 2500, e.name);
-  assert.equal(trialEngineOf("seedance15"), "seedance15");
+  assert.equal(trialEngineOf("pixverse6"), "pixverse6");
+  assert.equal(trialEngineOf("seedance15"), "", "removed by fal on 2026-11-11: no longer a trial engine");
   assert.equal(trialEngineOf("kling3"), "");
   assert.equal(trialEngineOf("constructor"), "");
   assert.equal(trialEngineOf(null), "");
 });
 
-test("Seedance 1.5 Pro: 720p, the frame's shape by name, 4 to 12 seconds, sound asked, an end picture when given", () => {
-  const b = falVideoBody(TRIAL_DIALOGUE_ENGINES.seedance15.model, { ...base, durationSec: 7, aspect: "9:16", endImage: "https://x/end.png" });
-  assert.deepEqual(b, { prompt: base.prompt, image_url: base.startImage, resolution: "720p", aspect_ratio: "9:16", duration: "7", generate_audio: true, end_image_url: "https://x/end.png" });
-  assert.equal(falVideoBody(TRIAL_DIALOGUE_ENGINES.seedance15.model, { ...base, durationSec: 15 }).duration, "12");
-  assert.equal(falVideoBody(TRIAL_DIALOGUE_ENGINES.seedance15.model, { ...base, durationSec: 2 }).duration, "4");
+test("Seedance 1.5 Pro was removed by fal (2026-11-11): no request is built for it", () => {
+  assert.deepEqual([...REMOVED_ENDPOINTS], ["fal-ai/bytedance/seedance/v1.5/pro/image-to-video"]);
+  for (const gone of REMOVED_ENDPOINTS) assert.throws(() => falVideoBody(gone, { ...base, durationSec: 7 }), /removed by its provider/);
+  assert.ok(!("seedance15" in TRIAL_DIALOGUE_ENGINES));
 });
 
 test("PixVerse v6: its own sound switch, a number of seconds; Wan 2.6 Flash: 5, 10 or 15, one shot, the words as written", () => {
@@ -44,9 +44,11 @@ test("the older Seedance and Kling bodies are what they were", () => {
   assert.equal(falVideoBody("fal-ai/kling-video/o3/standard/image-to-video", { ...base, durationSec: 6 }).duration, "6");
 });
 
-test("a drawn film is made on the cheaper engine unless told otherwise", () => {
+test("a drawn film is made on Kling 3 (its cheaper engine was removed by fal); a trial key named there would move it", () => {
   const eng = read("../app/lib/film-dialogue.server.ts");
-  assert.equal(ANIME_DIALOGUE_ENGINE, "seedance15");
+  assert.equal(ANIME_DIALOGUE_ENGINE, "");
+  assert.equal(trialEngineOf(ANIME_DIALOGUE_ENGINE), "", "no trial engine: dialogueEngine stays kling3");
+  assert.ok(eng.includes("const dialogueEngine: string = trialKey ? `trial:${trialKey}` : opts.dialogueEngine === \"veo\" ? \"veo\" : \"kling3\";"));
   assert.ok(eng.includes("|| (drawn && opts.dialogueEngine !== \"veo\" && process.env.ANIME_ENGINE !== \"kling\" ? ANIME_DIALOGUE_ENGINE : \"\");"));
 });
 
