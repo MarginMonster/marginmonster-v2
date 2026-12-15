@@ -81,7 +81,7 @@ import { clauseCut } from "./clause-cut.ts";
 import { beatsUnclocked, oneChangeLine, timedBeatOf, type TimedBeat } from "./timed-beat.ts";
 import { arriverLit, entranceOf, figureClock, type FigureClock } from "./figure-entrance.ts";
 import { heldSignature } from "./figure-pose.ts";
-import { FEAR_TAKE, faceFillsFrame, jumpClock, type Fear } from "./scare-dial.ts";
+import { FEAR_TAKE, faceFillsFrame, jumpClock, jumpStyle, type Fear } from "./scare-dial.ts";
 
 /** How long the camera is off its subject at the start, in seconds. */
 export const TAKE_OPENS_SECONDS = 2;
@@ -384,7 +384,7 @@ const HELD: Record<CameraLook, string> = {
   // (a VHS tape is a camcorder's: the tape's own look is put on afterwards, camera-dress.ts)
   vhs: "Shot on an old VHS camcorder at night, held in one hand, its little lamp on",
   // (a POV is nobody's camera: the picture is the eyes of the one walking)
-  pov: "Seen through the eyes of the one walking at night, a small flashlight in hand AIMED AT whoever is ahead, lighting them head to foot from the first frame — a tall pool in this tall picture; only the corners go black",
+  pov: "Seen through the eyes of the one walking at night, a small flashlight in hand AIMED AT whoever is ahead, lighting them head to foot from the first frame — a tall SOFT pool, never a hard disc; only the corners go black",
   bare: "Handheld, at night, one small light on",
   // (a house camera is nobody's: it is screwed to the wall, and the take's way in is the room itself)
   house: "Recorded at night by a fixed security camera mounted high in the corner of the room, in infrared; the camera never moves, pans, tilts or zooms",
@@ -484,7 +484,7 @@ export function fearTakeLines(fear: Fear | undefined, secs: number, camera: Came
   if (!fear) return [];
   // (the wrong part of a cast figure, from its signature — "ALWAYS, EVERY FRAME, whatever they do: <wrong>; the <kept>…")
   const look = /:\s*([^;—]+?)\s*(?:;|—)/.exec(keeps || "")?.[1]?.trim();
-  return [FEAR_TAKE[fear.level], fear.jump ? jumpClock(secs, { camera, who, kids, ...(look ? { look } : {}) }).line : ""].filter(Boolean);
+  return [FEAR_TAKE[fear.level], fear.jump ? jumpClock(secs, { camera, who, kids, style: jumpStyle(fear.level, keeps), ...(look ? { look } : {}) }).line : ""].filter(Boolean);
 }
 
 /** A FIGURE THAT COMES IN (and, a glimpse, goes) — its clock (figure-entrance.ts → figureClock); null when nobody comes

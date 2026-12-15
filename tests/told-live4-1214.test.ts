@@ -355,7 +355,7 @@ test("one age per person: read from their look (or the first portrait read), and
   const n = src("../app/lib/narrated-story.server.ts");
   assert.ok(n.includes("const ageAnchor = new Map<string, number>();"));
   assert.ok(n.includes("const own = ageYears(ageOf(h.look)) ?? ages.own[k]; if (own != null) ageAnchor.set(h.name, own);"), "set ONCE per story");
-  assert.ok(n.includes("...(agedWrong.length ? { seen: c.seen.map((v, k) => v && !agedWrong.some((x) => x.k === k)), aged: agedWrong.map((x) => x.line) } : {})"));
+  assert.ok(n.includes("const offK = [...agedWrong, ...builtWrong];") && n.includes("...(offK.length ? { seen: c.seen.map((v, k) => v && !offK.some((x) => x.k === k)) } : {}), ...(agedWrong.length ? { aged: agedWrong.map((x) => x.line) } : {})"));
 });
 
 test("over the shoulder: whose shoulder it is is in the picture once; a back plus a front copy is twice", () => {
@@ -414,4 +414,40 @@ test("the place check: a tint is not another place when layout and fixtures matc
   const q = storyPlacePrompt("the office kitchen: a small white office kitchen");
   assert.ok(q.includes("So is a small difference of TINT — beige against white"));
   assert.ok(q.includes("clearly other colours of walls, shutters or door (green against white, red against blue)"));
+});
+
+/* 2026-12-14 — the Romance run (TEST: stock cast DANIEL + MEI): build at any distance, hair worn one way, a reflection is the person. */
+import { buildClass, buildHeld, buildsOff, hairHeld, parseStoryBuilds, storyPeopleSeen } from "../app/lib/story-picture.ts";
+
+test("build: said first and plain at any distance, answered by the check for each, and a lean drawing of a heavy-set man fails", () => {
+  const daniel = "a man in his mid-thirties, heavy-set build, fair skin, short brown hair, a full brown beard — on their head: a cream-fronted trucker cap";
+  assert.equal(buildClass("heavy-set"), "heavy");
+  assert.equal(buildClass("slim"), "lean");
+  assert.equal(buildClass("average build"), "");
+  assert.equal(buildHeld("Daniel", daniel), "Daniel is a heavy-set, broad, thick-waisted man — draw his full weight at any distance, near or far, small or large in the frame, never slimmer.");
+  assert.equal(buildHeld("MEI", "a gentle East Asian woman in her mid twenties with sleek dark hair"), "", "no build said: nothing");
+  assert.deepEqual(parseStoryBuilds('{"buildHere": ["lean", "unclear"]}', 2), ["lean", null]);
+  assert.deepEqual(buildsOff(["lean", "lean"], [daniel, "a slim woman"], ["Daniel", "MEI"]), [{ k: 0, line: "Daniel drawn lean, not heavy-set" }]);
+  assert.deepEqual(buildsOff(["average", null], [daniel, ""], ["Daniel", "MEI"]), [], "average or unclear: never judged");
+  const q = castAsk(2);
+  assert.ok(q.includes("A clearly different BUILD — a heavy-set, broad person drawn lean or slim, or a slim one drawn heavy — is false at ANY distance, small or large in the frame, face seen or not."));
+  assert.ok(q.includes('"buildHere": ["heavy", "average", "lean" or "unclear" for each]'));
+  assert.match(storyFix({ seen: [false], panels: false, built: ["Daniel drawn lean, not heavy-set"] }, ["Daniel"]), /BUILD: Daniel drawn lean, not heavy-set/);
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("const b = buildHeld(c.name, c.look); if (b) notes.push(b);"));
+  // the best of the goes is kept — the lowest weight, an earlier go on a tie (never simply the last)
+  assert.ok(n.includes("if (!best || faults < best.faults) best = { img: got, faults, check: seenAs! };"));
+});
+
+test("hair is worn one way in every scene unless the words change it; a reflection is the person again; the key object is on the trace", () => {
+  assert.equal(hairHeld("MEI", "a gentle East Asian woman", "WIDE: MEI wipes the café counter"), "MEI's hair is worn exactly as in her own reference picture — the same style (loose, tied back, a ponytail, a bun, braids), length and parting in every scene.");
+  assert.equal(hairHeld("MEI", "a woman", "CLOSE: MEI lets her hair down in the rain"), "");
+  assert.ok(castAsk(1).includes("say how their hair is WORN (loose, a ponytail, a bun, braids)"));
+  assert.ok(storyExtrasPrompt("OVER THE SHOULDER: over MEI's shoulder, Daniel at the glass door").includes("a person's reflection in a glass door, a window or a mirror is THAT person again, never somebody else, and never counts"));
+  assert.equal(storyPeopleSeen('{"people": ["a man at the door", "  his reflection in the glass "], "uninvited": true}'), "a man at the door; his reflection in the glass");
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("if (c?.extra && extraSaw) goesOut[i]?.why.push(`the extras look saw: ${extraSaw}`);"));
+  assert.ok(n.includes('timing.key = String(treatment.keyObject || "");'));
+  assert.ok(src("../app/lib/film-engine.server.ts").includes('required: [...TREATMENT_SCHEMA.required, "places", "keyObject"]'));
+  assert.ok(src("../app/routes/web.film.tsx").includes('if (places) (places as Record<string, unknown>).key = tr0?.keyObject || "";'));
 });

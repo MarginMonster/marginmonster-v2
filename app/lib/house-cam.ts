@@ -29,7 +29,7 @@
 
 import { camDate, clockAt, type HouseClock, type TimeLapse } from "./camera-dress.ts";
 import { CHILD_SAFE, NO_FIGURE_FIELD, THING_PERSON, castBrief, childSafe, type FootageCast } from "./footage-cast.ts";
-import { FEAR_TAKE, faceFillsFrame, jumpClock, type Fear } from "./scare-dial.ts";
+import { FEAR_TAKE, faceFillsFrame, jumpClock, jumpStyle, type Fear } from "./scare-dial.ts";
 import { clauseCut } from "./clause-cut.ts";
 import { MOUTH_DEPTH, OPEN_MOUTH_SIG, irSignature, mouthDepthOf, signatureFeatures } from "./figure-pose.ts";
 
@@ -392,7 +392,7 @@ export function houseTakePrompt(o: { /** the scary meter and the jumpscare (scar
     // (a jumpscare's clock says it — "every action in it done plainly": scare-dial.ts → jumpClock)
     ...(every && !o.fear?.jump ? [HOUSE_EVERY_ACTION] : []),
     // (THE METER AND THE JUMPSCARE — scare-dial.ts: the frame stays bolted through the rush; never given way to)
-    ...(o.fear ? [meter ? FEAR_TAKE[o.fear.level] : "", o.fear.jump && o.seconds ? jumpClock(o.seconds, { camera: "house", who: "the figure", kids: !!childSafe(...o.beats), ...(wrongOf(o.keeps) ? { look: who && o.keeps ? "all of who they are, as said above" : `${wrongOf(o.keeps)}${/\bdark O\b|open mouth/i.test(wrongOf(o.keeps)) ? ", the mouth one part of the whole face" : ""}` } : {}) }).line : ""].filter(Boolean) : []),
+    ...(o.fear ? [meter ? FEAR_TAKE[o.fear.level] : "", o.fear.jump && o.seconds ? jumpClock(o.seconds, { camera: "house", who: "the figure", kids: !!childSafe(...o.beats), style: jumpStyle(o.fear.level, o.keeps || ""), ...(wrongOf(o.keeps) ? { look: who && o.keeps ? "all of who they are, as said above" : `${wrongOf(o.keeps)}${/\bdark O\b|open mouth/i.test(wrongOf(o.keeps)) ? ", the mouth one part of the whole face" : ""}` } : {}) }).line : ""].filter(Boolean) : []),
     ...(hl === "ir" && !o.ghost && solid ? [HOUSE_IR_SOLID] : []),
     ...(childSafe(...o.beats) ? [childSafe(...o.beats).trim()] : []),
     // (a jumpscare: the card's own "never runs" gives way to the rush — scare-dial.ts)

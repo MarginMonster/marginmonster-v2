@@ -40,8 +40,8 @@ test("the house take says who they are; a jump says it up close, its card's end 
 
 test("the jump holds the pose until the rush, and a face that fills the frame stays readable", () => {
   const l = jumpClock(10, { camera: "house", look: "her solid black eyes" }).line;
-  assert.ok(l.includes("0 to 8 seconds exactly as written — every action in it done plainly, small ones too — where they stand and the way they face held;"));
-  assert.ok(l.includes("held, the same room still behind them, the face readable, never blown white; up close still her solid black eyes, mouth closed"));
+  assert.ok(l.includes("Before it: 0 to 7.3 seconds exactly as written, every action done plainly, where they stand and the way they face held; at 7.3 seconds DEAD still"));
+  assert.ok(l.includes("held, readable, never blown white; up close still her solid black eyes, mouth closed"));
   assert.ok(!jumpClock(10, { camera: "house", look: "a jaw always hanging open" }).line.includes("mouth closed"));
 });
 
@@ -69,7 +69,7 @@ test("the rush is a crossing SEEN in the same frame, 2 s from the end; an open m
   const { castRollQuestion } = await import("../app/lib/footage-cast.ts");
   const j = jumpClock(20, { camera: "house" });
   assert.deepEqual([j.at, j.hit], [18, 18.8]);
-  assert.ok(j.line.includes("the crossing SEEN in this same frame — three or four quick strides, motion-blurred, larger with each, the same room behind them"));
+  assert.ok(j.line.includes("does NOT run") && j.line.includes("in this same frame, the same room behind — never a cut, never just appearing at the lens"));
   assert.ok(j.line.includes("never a cut, never just appearing at the lens"));
   const g = castSignature(GREY);
   for (const s of HOUSE_SCARES) {

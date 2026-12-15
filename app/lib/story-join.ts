@@ -16,7 +16,7 @@
  * Pure (no server file): tests/story-join.test.ts cuts a story of fifteen stand-in scenes both ways, with the very
  * arguments below, and compares the two frame by frame. */
 
-import { cameraMove, stillHeld, stillMoves, type StillMove } from "./narrated-core.ts";
+import { STAND_IN_PUSH, cameraMove, stillHeld, stillMoves, type StillMove } from "./narrated-core.ts";
 import { motionChain, type StillCamera } from "./story-motion.ts";
 
 const FPS = 30;
@@ -95,10 +95,10 @@ export type StoryScene = {
  *  partGraph: narrated-core.ts → A STILL PICTURE'S SLOW MOVE; `move` says which, scene `i` counted through the whole
  *  story so that no two neighbours move alike across a part's edge — by the scene's CAMERA, when its story has one:
  *  narrated-core.ts → cameraMove; a picture that does not move at all has no `move`); else its picture held. */
-export function sceneIn(i: number, s: StoryScene, frames: number, W: number, H: number, how: { clips: boolean; moving: boolean }): { input: string[]; chain: string; move?: StillMove } {
+export function sceneIn(i: number, s: StoryScene, frames: number, W: number, H: number, how: { clips: boolean; moving: boolean; standIn?: boolean }): { input: string[]; chain: string; move?: StillMove; push?: number } {
   const m = how.clips && how.moving ? s.clip : null;
   if (m) return { input: ["-i", m.file], chain: motionChain(m.fit, frames, W, H) };
-  if (how.moving) { const move = cameraMove(s.camera, i); return { input: ["-i", s.still], chain: stillHeld(frames, W, H), ...(move ? { move } : {}) }; }
+  if (how.moving) { const move = cameraMove(s.camera, i); return { input: ["-i", s.still], chain: stillHeld(frames, W, H), ...(move ? { move } : {}), ...(move && how.clips && how.standIn ? { push: STAND_IN_PUSH } : {}) }; }
   return { input: ["-loop", "1", "-t", (frames / FPS).toFixed(3), "-i", s.still], chain: `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=${FPS},format=yuv420p` };
 }
 
@@ -118,10 +118,10 @@ export const exactly = (frames: number): string =>
  *  (Handheld, Shake) keeps the story's clock as the words do: the part's first frame is the story's frame `clock`
  *  says (whole frames at 30 a second, so the millionths round back to it exactly), and a story cut in parts sways
  *  frame for frame as the story cut once. */
-export function partGraph(chains: ReadonlyArray<string>, frames: ReadonlyArray<number>, captions: ReadonlyArray<string>, clock = 0, moves: ReadonlyArray<StillMove | null | undefined> = []): string {
+export function partGraph(chains: ReadonlyArray<string>, frames: ReadonlyArray<number>, captions: ReadonlyArray<string>, clock = 0, moves: ReadonlyArray<StillMove | null | undefined> = [], pushes: ReadonlyArray<number | undefined> = []): string {
   const g = chains.map((c, k) => `[${k}:v]${c},${exactly(frames[k])}[c${k}]`);
   g.push(`${chains.map((_, k) => `[c${k}]`).join("")}concat=n=${chains.length}:v=1:a=0[vcat]`);
-  const mv = stillMoves(chains.map((_, k) => ({ move: moves[k] || null, frames: frames[k] })), Math.round((Math.max(0, clock) * FPS) / 1e6));
+  const mv = stillMoves(chains.map((_, k) => ({ move: moves[k] || null, frames: frames[k], ...(pushes[k] ? { push: pushes[k] } : {}) })), Math.round((Math.max(0, clock) * FPS) / 1e6));
   g.push(captions.length ? `[vcat]${mv ? `${mv},` : ""}settb=AVTB,setpts=PTS+${Math.max(0, Math.round(clock))},${captions.join(",")},setpts=PTS-STARTPTS[v]` : `[vcat]${mv || "null"}[v]`);
   return g.join(";");
 }
@@ -135,8 +135,8 @@ export const STORY_PICTURE = ["-threads", "2", "-filter_complex_threads", "2", "
  *  part of six moving scenes peaked at 662 MB with every H.264 decoder sized to the cores, 527 MB with one thread
  *  each — and was made in 69 seconds, not 92: the scenes play one after another, so their decoders never needed
  *  the cores). */
-export function storyPartArgs(scenes: ReadonlyArray<{ input: string[]; chain: string; move?: StillMove }>, frames: ReadonlyArray<number>, captions: ReadonlyArray<string>, clock: number, out: string): string[] {
-  return ["-y", ...scenes.flatMap((s) => ["-threads", "1", ...s.input]), "-filter_complex", partGraph(scenes.map((s) => s.chain), frames, captions, clock, scenes.map((s) => s.move)), "-map", "[v]", "-an", ...STORY_PICTURE, "-f", "mp4", out];
+export function storyPartArgs(scenes: ReadonlyArray<{ input: string[]; chain: string; move?: StillMove; push?: number }>, frames: ReadonlyArray<number>, captions: ReadonlyArray<string>, clock: number, out: string): string[] {
+  return ["-y", ...scenes.flatMap((s) => ["-threads", "1", ...s.input]), "-filter_complex", partGraph(scenes.map((s) => s.chain), frames, captions, clock, scenes.map((s) => s.move), scenes.map((s) => s.push)), "-map", "[v]", "-an", ...STORY_PICTURE, "-f", "mp4", out];
 }
 
 /** ffmpeg's arguments for THE STORY'S SOUND, once, for all of it — the single cut's own mix: the voice levelled and

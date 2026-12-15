@@ -73,7 +73,7 @@ test("lively, once, and still under reduced motion", () => {
 
 test("each thing once: the stage opens the same sheet; no Who's-in-it row where the stage is", () => {
   assert.match(page, /\{!lander && <CastPick roster=\{d\.castRoster\}/);
-  assert.match(page, /<CastPick roster=\{d\.castRoster\} value=\{castId\} open=\{castOpen\} onOpen=\{setCastOpen\} onPick=\{\(id\) => \{ setCastId\(id\); setCastOpen\(false\); \}\} sheetOnly t=\{t\} \/>/);
+  assert.match(page, /<CastPick roster=\{d\.castRoster\} value=\{castId\} open=\{castOpen\} onOpen=\{setCastOpen\} onPick=\{\(id\) => \{ setCastId\(id\); setCastOpen\(false\); \}\} sheetOnly nobodyOk=\{pov\} jump=\{jump\} t=\{t\} \/>/);
   assert.match(page, /if \(sheetOnly && !open\) return null;/);
   // POV: place + meter live under the stage; its settings card is hidden there
   assert.match(page, /\.is-lander\.is-pov \.ff-step-set,\.is-lander\.is-pov #ff-p-set\{display:none\}/);

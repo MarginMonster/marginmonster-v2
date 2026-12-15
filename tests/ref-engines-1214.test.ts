@@ -581,7 +581,7 @@ test("EVERY SCENE'S OUTCOME IS ON THE RECORD — held by our rule, made, reused,
   assert.ok(nar.includes("out.outcomes.push(...run.outcomes.map((x) => ({ ...x, scene: x.scene + from })));"));
   assert.ok(nar.includes("...(motion.outcomes.length ? { outcomes: motion.outcomes.slice(0, 60) } : {})"));
   // the un-made scene is not a dead freeze in the cut: every scene without a clip gets its still's slow move
-  assert.ok(nar.includes("stillMoves(norm.map((_, i) => ({ move: clipOf(i) ? null : stillMoveOf(i), frames: frames[i] })))"));
+  assert.ok(nar.includes("stillMoves(norm.map((_, i) => ({ move: clipOf(i) ? null : stillMoveOf(i), frames: frames[i]"), "(…with or without the stand-in push — the held LOOK commit c3075e02)");
   assert.ok(cameraMove(undefined, 2) !== null && cameraMove(undefined, 0) !== null);
 });
 

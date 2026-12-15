@@ -703,6 +703,8 @@ export type TimingRecord = {
   wardrobe?: Array<{ name: string; wrote: string; scenes: Array<{ worn: string; from: string } | null> }>;
   /** where each scene was set, and whether its place had a design sheet — narrated-story.server.ts → placeTrace */
   places?: { listed: string[]; main?: string; scenes: Array<{ place: string; sheeted: boolean; sheet: boolean }>; passed?: Array<boolean | null> };
+  /** the story's one key object as the writer gave it — "" when it gave none (natural-lines.ts → TOLD_KEY_OBJECT) */
+  key?: string;
   /** how many goes each scene's picture took, and why each was drawn again (null: not drawn in the job) */
   goes?: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string; /** what was decided after the last faulted go */ then?: string; /** the last-resort logo edit: kept | still marked | failed | off */ edited?: string } | null>;
   /** how much of the script was heard and sure (0 to 1); what the FIRST listen had heard when a softer
@@ -1508,6 +1510,11 @@ export function stillHandMargin(move: "sway" | "shake", W: number, H: number): n
 /** How far a push goes (1 → 1.10, the reach it always had: ten seconds of it is a slow creep, not a lurch) and how
  *  close a drift sits (1.08: it crosses 7.4% of the picture — about 80 px of a phone frame in a scene). */
 export const STILL_PUSH = 0.1;
+/** …and how far a still pushes when it STANDS IN for a moving clip (2026-12-14, "Bed Fourteen": its first scene's clip
+ *  drifted and was dropped, and the 10% creep over eleven seconds read as a dead still in a story where every other scene
+ *  moves): twice as far, 1 → 1.20 — still a creep, never a lurch. Only in a story that HAS moving clips, only on a scene
+ *  without one; a story told over stills alone moves as it always did. */
+export const STAND_IN_PUSH = 0.2;
 export const STILL_DRIFT_ZOOM = 1.08;
 
 /** WHERE THE WINDOW IS at `p` (0 at the scene's first frame, 1 at its last): its zoom (1 = the whole picture) and its
@@ -1536,10 +1543,10 @@ export function stillHeld(frames: number, W: number, H: number): string {
  *  untouched ones too, so the numbering stays the run's own (they are only not redrawn: `enable`).
  *  `from`: the frame of the STORY the run starts on (a long story's part — story-join.ts → partGraph): a hand keeps the
  *  story's clock (THE CAMERA OF A STILL STORY, above); the slow moves are each their own scene's and never need it. */
-export function stillMoves(scenes: ReadonlyArray<{ move: StillMove | null; frames: number }>, from = 0): string {
-  const runs: Array<{ move: StillMove | null; at: number; n: number }> = [];
+export function stillMoves(scenes: ReadonlyArray<{ move: StillMove | null; frames: number; push?: number }>, from = 0): string {
+  const runs: Array<{ move: StillMove | null; at: number; n: number; push: number }> = [];
   let at = 0;
-  for (const s of scenes) { const n = Math.max(1, Math.round(Number(s.frames) || 0)); runs.push({ move: s.move, at, n }); at += n; }
+  for (const s of scenes) { const n = Math.max(1, Math.round(Number(s.frames) || 0)); runs.push({ move: s.move, at, n, push: s.push && s.push > 0 && s.push <= 0.3 ? s.push : STILL_PUSH }); at += n; }
   if (!runs.some((r) => r.move)) return "";
   const f = 1 / STILL_DRIFT_ZOOM;
   // each scene's four edges as expressions of the frame number (stillWindow, said for ffmpeg); untouched: the whole frame
@@ -1549,7 +1556,7 @@ export function stillMoves(scenes: ReadonlyArray<{ move: StillMove | null; frame
     const p = `(on-${r.at + 1})/${Math.max(1, r.n - 1)}`;
     const q = r.move === "in" || r.move === "right" ? p : `(1-${p})`;
     const push = r.move === "in" || r.move === "out";
-    const z = push ? `(1+${num(STILL_PUSH)}*${q})` : num(STILL_DRIFT_ZOOM);
+    const z = push ? `(1+${num(r.push)}*${q})` : num(STILL_DRIFT_ZOOM);
     const cx = push ? "0.5" : `(${num(f / 2)}+${num(1 - f)}*${q})`;
     return { x0: `W*(${cx}-0.5/${z})`, x1: `W*(${cx}+0.5/${z})`, y0: `H*(0.5-0.5/${z})`, y1: `H*(0.5+0.5/${z})` };
   });

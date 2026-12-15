@@ -1141,6 +1141,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const wardrobe = isAdminEmail(account.email) ? (await import("../lib/narrated-story.server")).wardrobeTrace({ treatment: tr0, cast: storyCast, template: tmpl.key, idea: topic }) : undefined;
         // (…and where each scene was set: its place, whether that place had a design sheet, whether its picture was drawn WITH it)
         const places = isAdminEmail(account.email) ? { ...(await import("../lib/narrated-story.server")).placeTrace({ treatment: tr0, castRef: r.castRef, idea: topic }), passed: r.placePassed || [], goes: r.sceneGoes || [] } : undefined;
+        // (…and the story's one key object — natural-lines.ts → TOLD_KEY_OBJECT; "" when the writer gave none)
+        if (places) (places as Record<string, unknown>).key = tr0?.keyObject || "";
         return json({ ok: true, sceneImgs: r.sceneImgs, sceneFaults: r.sceneFaults, sceneChecks: r.sceneChecks, treatment: tr0, propForScene: {}, castRef: r.castRef, castCards: r.castCards, ...(wardrobe ? { wardrobe } : {}), ...(places ? { places } : {}) });
       }
       if (tmpl.lipSyncSinger) {
