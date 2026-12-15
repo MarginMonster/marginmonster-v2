@@ -482,3 +482,14 @@ test("the look at a clip sees a frame just after its start too — somebody ther
   assert.ok(q.includes("even when they are gone again by the last"));
   assert.ok(driftPrompt({ middle: true }).startsWith("The FIRST image is a still picture from a film. The SECOND image is a frame from the MIDDLE"), "a short clip: as before");
 });
+
+/* 2026-12-14 — Start said "≈ 105 tokens" and the story then cost 335: the page quoted a told story on no engine. */
+import { filmQuote } from "../app/lib/film-length.ts";
+import { storyEngineFor } from "../app/lib/film-engine-costs.ts";
+
+test("the page's told quote with nothing picked is the loader's default (storyEngineFor's) — never the engine-less one", () => {
+  const f = src("../app/routes/web.film.tsx");
+  assert.ok(f.includes('const toldEngine = toldPicked ?? (storyEngine === "today" && d.storyEngines.length ? undefined : d.storyEngineDefault || undefined);'));
+  assert.equal(filmQuote({ way: "narrated", scenes: 3 }).tokens, 105, "what an engine-less quote says — what Start showed");
+  assert.equal(filmQuote({ way: "narrated", scenes: 3, engine: storyEngineFor({ admin: false, env: {} })?.id }).tokens, 335, "what the action charges");
+});

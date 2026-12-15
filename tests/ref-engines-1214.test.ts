@@ -383,7 +383,7 @@ test("IN THE CODE: the engine is on the job by the action's own rule, the scene 
   assert.ok(film.includes("storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map("));
   assert.ok(film.includes('{narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && ('));
   assert.ok(film.includes('{isStoryboard && narrated && d.storyEngines.length > 0 && <input type="hidden" name="filmStoryEngine" value={storyEngine} />}'));
-  assert.ok(film.includes("const toldEngine = storyEngine !== \"today\" && (d.storyEngines.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;"));
+  assert.ok(film.includes("const toldPicked = storyEngine !== \"today\" && (d.storyEngines.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;"));
   // …and every told figure on the page is that engine's: the slider's stops, the Still / Moving tiles, the rooms'
   assert.ok(film.includes("const filmQuote = (o: Parameters<typeof filmQuoteAsIs>[0]): ReturnType<typeof filmQuoteAsIs> => filmQuoteAsIs(o.way === \"narrated\" ? { ...o, engine: toldEngine } : o);"));
   assert.ok(film.indexOf("const filmQuote = (o: Parameters<typeof filmQuoteAsIs>[0])") < film.indexOf("  const quoteNow = filmQuote({"), "before the first figure the page shows");

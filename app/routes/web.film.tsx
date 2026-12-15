@@ -3269,7 +3269,11 @@ export default function FilmStudio() {
   const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });
   // (…and a told story's: the reference engine an operator picked for it, when one is — the action's own rule)
   // (…and every other story's: the engine a told story moves on when nobody picks — Kling 4 — as the loader named it)
-  const toldEngine = storyEngine !== "today" && (d.storyEngines.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;
+  const toldPicked = storyEngine !== "today" && (d.storyEngines.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;
+  // (…and with no engine picked, THE LOADER'S DEFAULT — storyEngineFor's, the one the action makes and charges by — never the
+  //  engine-less quote (Seedance 1 Pro Fast): live 2026-12-14, Start said "≈ 105 tokens" and the story then cost 335 on Kling 4.
+  //  Only an operator's own "As today" — offered by the operators' list alone — leaves it to the old engine.)
+  const toldEngine = toldPicked ?? (storyEngine === "today" && d.storyEngines.length ? undefined : d.storyEngineDefault || undefined);
   // (EVERY TOLD FIGURE ON THIS PAGE IS THAT ENGINE'S — Generate's, the slider's stops, the Still / Moving tiles, the rooms':
   //  below this line a told quote is asked for on the story's own engine whatever else it names; an acted one passes as it is)
   const filmQuote = (o: Parameters<typeof filmQuoteAsIs>[0]): ReturnType<typeof filmQuoteAsIs> => filmQuoteAsIs(o.way === "narrated" ? { ...o, engine: toldEngine } : o);
