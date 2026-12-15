@@ -42,5 +42,5 @@ test("the page: the rows' chips, the hidden fields, the stage's letters in the t
   assert.ok(st.includes("OCT 14 {opts.tapeYear || 1991}") && st.includes('<b className="tr fs-vcr">SP</b>') && st.includes("fs-headsw"));
   for (const k of ["Tape year", "Tape", "Worn", "Chewed"]) for (const l of ["es", "fr", "de", "zh", "ur"] as const) assert.ok(UI_DICT[l]?.[k], `${k} in ${l}`);
   // the card's own clip, made again in the new look from the free bare clip, under a new address past the cache
-  assert.ok(src("../app/lib/more-shelf.ts").includes("still: `${L}ff-cam-vhs.jpg?v=2`, clip: `${L}ff-cam-vhs.mp4?v=2`"));
+  assert.ok(src("../app/lib/more-shelf.ts").includes("still: `${L}ff-cam-vhs.jpg?v=3`, clip: `${L}ff-cam-vhs.mp4?v=3`"));
 });

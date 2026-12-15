@@ -224,7 +224,7 @@ test("the view: films play only while looked at, the entrance is one class, and 
   // every film-like thing is one piece: muted, inline, nothing fetched until it first plays, no poster of the video's own
   const clip = view.slice(view.indexOf("function HouseClip("), view.indexOf("/** How far either side"));
   assert.ok(clip.includes('<video ref={ref} className="fh-clip" src={src} muted loop playsInline preload="none" tabIndex={-1} aria-hidden="true" disablePictureInPicture'));
-  assert.ok(clip.includes("if (!live || calm || rests) { v.pause(); return; }") && clip.includes("return () => v.pause();"));
+  assert.ok(clip.includes("if (!live || calm || rests) { v.pause(); return; }") && clip.includes("return () => { window.clearTimeout(id); v.pause(); };") && clip.includes("CLIP_STAGGER_MS"));
   assert.ok(!/autoPlay|poster=\{/.test(clip.replace("{poster ? <img", "")), "never autoplay, never a poster on the video");
   assert.equal(count(code, "<video"), 0, "the house itself draws no video: its two kinds are pieces of their own");
   // …the other kind is THE PLATE's loop (HallPlate): the hall IS the photograph, and the same frame as a silent loop

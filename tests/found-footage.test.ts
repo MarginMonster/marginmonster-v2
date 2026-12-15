@@ -590,7 +590,8 @@ test("PHASE B — THE DOORBELL: the house camera on the porch — its own card b
   // its screen: still — no clip of a porch exists that was made for free, and none is faked
   const css = ui.slice(ui.indexOf(".ff-door-screen{"), ui.indexOf(".ff-house-note{"));
   assert.ok(css.length > 100 && !/animation|transition|@keyframes/.test(css));
-  assert.ok(!fs.existsSync(path.join(root, "public/landing/ff-cam-doorbell.mp4")));
+  // (2026-12-15, the owner: "none of the placeholders were fixed" — the doorbell card plays its own porch take now)
+  assert.ok(fs.existsSync(path.join(root, "public/landing/ff-cam-doorbell.mp4")));
 });
 
 test("PHASE C — HORROR POV: a camera card; then pick a place and slide the meter (the settings card, opened for it); a film of two moments at least; both sent to the writer and the roll", () => {
