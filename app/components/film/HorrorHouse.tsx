@@ -1793,15 +1793,6 @@ export const FILM_HOUSE_CSS = `
 }
 .fh .fh-pane{position:relative;z-index:1;display:flex;flex:1;flex-direction:column;animation:fhRise .36s cubic-bezier(.2,.8,.2,1) both;}
 .fh .fh-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:8px;}
-/* HELPURR'S TIP (2026-12-15): the film cat and one tip, a line under the heading */
-.fh .fh-head-studio .fh-tip{order:9;flex:1 0 100%;display:flex;align-items:center;gap:10px;margin:6px 0 2px;padding:6px 8px 6px 4px;border-radius:14px;background:rgba(12,122,70,.08);box-shadow:inset 0 0 0 1px rgba(12,122,70,.22);}
-.fh .fh-head-studio:has(.fh-tip){flex-wrap:wrap !important;}
-.fh .fh-tip-cat{flex:0 0 auto;width:44px;height:44px;object-fit:contain;animation:fhTipBob 3.2s ease-in-out infinite alternate;}
-.fh .fh-tip-tx{flex:1 1 auto;margin:0;font:600 13px/1.35 Poppins,system-ui,sans-serif;color:inherit;animation:fhTipIn .35s ease-out;}
-.fh .fh-tip-next{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:50%;background:#0C7A46;color:#fff;font:700 18px/1 Poppins,sans-serif;cursor:pointer;}
-@keyframes fhTipBob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
-@keyframes fhTipIn{from{opacity:.2;transform:translateY(3px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.fh .fh-tip-cat,.fh .fh-tip-tx{animation:none;}}
 .fh .fh-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--fh-gold);}
 .fh .fh-head h2{flex-basis:100%;font-size:clamp(24px,2.4vw,30px);font-weight:700;letter-spacing:-.02em;line-height:1.1;}
 .fh .fh-head p{color:var(--fh-mute);font-size:13.5px;}

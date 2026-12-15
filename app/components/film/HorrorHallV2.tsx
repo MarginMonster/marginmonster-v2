@@ -2254,6 +2254,15 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-cap-demo i b{color:#E7C879;}
 .fh.is-v2 .hv-cap-demo i.sub{position:absolute;left:0;right:0;bottom:6px;font-weight:600;font-size:8px;text-transform:none;}
 .fh.is-v2 .hv-cap>b{font-size:11.5px;font-weight:700;color:#14201A;text-align:center;}
+/* HELPURR'S TIP (2026-12-15): the film cat and one tip, a line under the heading */
+.fh.is-v2 .fh-head-studio .fh-tip{order:9;flex:1 0 100%;display:flex;align-items:center;gap:10px;margin:6px 0 2px;padding:6px 8px 6px 4px;border-radius:14px;background:rgba(12,122,70,.08);box-shadow:inset 0 0 0 1px rgba(12,122,70,.22);}
+.fh.is-v2 .fh-head-studio:has(.fh-tip){flex-wrap:wrap !important;}
+.fh.is-v2 .fh-tip-cat{flex:0 0 auto;width:44px;height:44px;object-fit:contain;animation:hvTipBob 3.2s ease-in-out infinite alternate;}
+.fh.is-v2 .fh-tip-tx{flex:1 1 auto;margin:0;font:600 13px/1.35 Poppins,system-ui,sans-serif;color:inherit;animation:hvTipIn .35s ease-out;}
+.fh.is-v2 .fh-tip-next{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:50%;background:#0C7A46;color:#fff;font:700 18px/1 Poppins,sans-serif;cursor:pointer;}
+@keyframes hvTipBob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+@keyframes hvTipIn{from{opacity:.2;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.fh.is-v2 .fh-tip-cat,.fh.is-v2 .fh-tip-tx{animation:none;}}
 .fh.is-v2 .hv-cap>small.hv-cap-where{margin-top:-4px;font-size:10px;font-weight:600;line-height:1.2;color:#4B5E53;text-align:center;}
 .fh.is-v2 .hv-voices{overflow-anchor:none;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 26px 6px 2px;margin:0 -2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);}
 .fh.is-v2 .hv-voices::-webkit-scrollbar{display:none;}
