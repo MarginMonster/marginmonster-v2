@@ -7,6 +7,7 @@
  * A take that an engine cannot do is REFUSED here with the reason, before anything is bought: nothing is clamped, trimmed
  * or quietly changed to make it fit. And what a provider refuses is never asked again in other words: the caller is
  * handed the provider's own answer, as it came (the owner's rule: a safety refusal is never worked around). */
+import { heldNotes } from "./story-motion.ts";
 import { REF_ENGINES, refEngineCost, refEngineLacks, refEngineOf, refEngineRate, refListPrice, refResolution, type RefEngineKey, type RefResolution, type RefUse } from "./film-engine-costs.ts";
 
 /** The engines whose request body was read off their page — the only ones a take can be asked of. */
@@ -148,7 +149,7 @@ export function refSceneSeconds(key: RefEngineKey, need: number, most = 12): num
 
 /** THE WORDS OF A SCENE: which picture it begins on, whose face each portrait is, then the scene's own action and
  *  nothing else. Nobody speaks — it is a told story. `cast` in the order their portraits are sent. */
-export function refScenePrompt(key: RefEngineKey, action: string, cast: ReadonlyArray<string>): string {
+export function refScenePrompt(key: RefEngineKey, action: string, cast: ReadonlyArray<string>, /** what is held in this scene, as today's engine is told it (story-motion.ts → heldNotes): the head count, what is on each person, a detail's locked camera */ held?: { people?: number | null; shot?: string | null; several?: boolean }): string {
   const pinned = REF_ENGINES[key].caps.startFrame;
   const said = String(action || "").replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_MAX);
   // (an engine that pins its first frame numbers only the portraits; on the others the still is the first picture)
@@ -157,15 +158,18 @@ export function refScenePrompt(key: RefEngineKey, action: string, cast: Readonly
   const who = cast.slice(0, SCENE_PORTRAITS_MAX).map((n, i) => `${String(n).trim()} is the person in ${refWord(key, first + i)} and keeps that face for the whole shot.`).join(" ");
   // (NOBODY LOOKS AT THE CAMERA: the first story moved this way ended two of its three scenes with its lead looking into
   //  the lens — live, 2026-12-14)
-  return [begin, who, said, "One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen."].filter(Boolean).join(" ");
+  // (WHAT TODAY'S ENGINE WAS TAUGHT, said here in the same words: Kling 4 has no fixed-camera switch, so a detail's lock is words alone)
+  const notes = held ? heldNotes(held.people, held.shot, held.several).trim() : "";
+  return [begin, who, said, notes, "One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen."].filter(Boolean).join(" ");
 }
 
 /** ONE SCENE of a told story as a take: its still to begin on, the portraits of who is in it, its action, its length. */
-export function refSceneTake(o: { engine: RefEngineKey; resolution?: unknown; still: string; cast: ReadonlyArray<{ name: string; img: string }>; action: string; told: number; aspect: string }): ReturnType<typeof refTake> {
-  const cast = o.cast.filter((c) => c && c.name && c.img).slice(0, SCENE_PORTRAITS_MAX);
+export function refSceneTake(o: { engine: RefEngineKey; resolution?: unknown; still: string; cast: ReadonlyArray<{ name: string; img: string }>; action: string; told: number; aspect: string; held?: { people?: number | null; shot?: string | null; several?: boolean } }): ReturnType<typeof refTake> {
+  // (A DETAIL holds no face: a portrait handed over beside a hand is an invitation to show whose hand it is — none is sent)
+  const cast = String(o.held?.shot || "") === "detail" ? [] : o.cast.filter((c) => c && c.name && c.img).slice(0, SCENE_PORTRAITS_MAX);
   return refTake({
     engine: o.engine, resolution: o.resolution, start: o.still, refs: cast.map((c) => c.img), aspect: o.aspect, audio: false,
-    seconds: refSceneSeconds(o.engine, o.told), prompt: refScenePrompt(o.engine, o.action, cast.map((c) => c.name)),
+    seconds: refSceneSeconds(o.engine, o.told), prompt: refScenePrompt(o.engine, o.action, cast.map((c) => c.name), o.held),
   });
 }
 

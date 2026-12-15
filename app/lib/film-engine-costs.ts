@@ -487,11 +487,15 @@ export const MAKER_NEEDS: Readonly<Record<"narrated" | "actedScene" | "oneTake" 
  * fails is the MOTION: a face that drifts as it moves, an action the engine invents. A reference engine is handed the
  * scene's still to begin on, each cast member's portrait to hold, and the scene's own action. Which engine a story is
  * moved on is written on its job as ONE word — "story:<engine>@<resolution>" — and that word is what it is quoted by,
- * charged by, made on and recorded as. Operators only until the owner has watched one: no member's story carries it. */
+ * charged by, made on and recorded as.
+ * EVERY TOLD STORY'S ENGINE IS KLING 4 (the owner, 2026-12-14, told that fal marks Seedance 1 Pro Fast deprecated: "just use
+ * the other default Kling 4 with the toggle"): storyEngineFor answers Kling 4 for every account, Seedance 2.5 is the
+ * premium pick, and "today" — Seedance 1 Pro Fast, from the still alone — is left for a story already queued without the
+ * word and for STORY_ENGINE=today, the switch back that needs no deploy. */
 export type StoryEngineId = `story:${string}`;
 export type StoryEngine = { id: StoryEngineId; key: RefEngineKey; resolution: RefResolution };
-/** The engines a told story can be moved on, Seedance first. */
-export const STORY_ENGINE_ORDER: readonly RefEngineKey[] = ["seedance25", "kling4"];
+/** The engines a told story can be moved on: Kling 4 — the default — first, then the premium pick. */
+export const STORY_ENGINE_ORDER: readonly RefEngineKey[] = ["kling4", "seedance25"];
 /** A story engine as an operator names it on the switch — "seedance25", "seedance25@1080p", or the whole word — or null:
  *  only an OFFERED engine that can do a told scene, at a resolution it is sold at. */
 export function storyEnginePick(raw: unknown): StoryEngine | null {
@@ -514,15 +518,34 @@ export const STORY_ENGINES: readonly StoryEngine[] = STORY_ENGINE_ORDER.flatMap(
 /** CAN THIS ENGINE TELL A STORY WHOSE SCENES RUN `per` SECONDS? Its longest clip, slowed as far as a clip may be, must
  *  cover a scene (an engine that makes eight seconds tells a story of up to ten a scene). A scene is never split in two clips: the second would begin from nothing the first ended on. */
 export const storyEngineFits = (key: RefEngineKey, per: number): boolean => !(Number(per) > 0) || Number(per) <= REF_ENGINES[key].caps.maxSeconds * STORY_STRETCH + 1e-9;
-/** THE SWITCH: the engine THIS story is moved on, or null — as it is today. Operators only: the one picked for the film,
- *  else the server's own (STORY_MOTION_ENGINE); and only an engine that can tell a story at this pace. */
+/** THE ENGINE EVERY TOLD STORY MOVES ON WHEN NOBODY PICKS ONE: Kling 4, at the size it is sold at — or null, "as today"
+ *  (Seedance 1 Pro Fast), when the server says STORY_ENGINE=today: the way back without a deploy. */
+export const STORY_ENGINE_DEFAULT_KEY: RefEngineKey = "kling4";
+export const storyEngineDefault = (env: Record<string, string | undefined> = {}): StoryEngine | null =>
+  String(env.STORY_ENGINE ?? "").trim().toLowerCase() === "today" ? null : storyEnginePick(STORY_ENGINE_DEFAULT_KEY);
+/** WHO MAY PICK another engine for their story (the toggle): STORY_ENGINE_TOGGLE — "on" every member, "off" nobody,
+ *  anything else (unset included) operators only: a member's story is simply on the default until the owner has seen the
+ *  control. */
+export type StoryToggleMode = "admin" | "on" | "off";
+export function storyEngineToggleMode(env: Record<string, string | undefined> = {}): StoryToggleMode {
+  const v = String(env.STORY_ENGINE_TOGGLE ?? "").trim().toLowerCase();
+  return v === "on" ? "on" : v === "off" ? "off" : "admin";
+}
+export const storyEngineToggleOffered = (env: Record<string, string | undefined> = {}, admin = false): boolean => { const m = storyEngineToggleMode(env); return m === "on" || (m === "admin" && !!admin); };
+/** THE SWITCH: the engine THIS story is moved on, or null — as today (Seedance 1 Pro Fast, from the still alone).
+ *   · an account the toggle is offered to: the engine picked for the film;
+ *   · an operator: also "today" for one film, and the server's own STORY_MOTION_ENGINE when the film names none;
+ *   · everybody else, and anything that is not a pick: the default — Kling 4, or null under STORY_ENGINE=today.
+ *  Only an engine that can tell a story at this pace; one that cannot gives way to the default. */
 export function storyEngineFor(o: { picked?: unknown; admin: boolean; env?: Record<string, string | undefined>; per?: number }): StoryEngine | null {
-  if (!o.admin) return null;
+  const env = o.env || {};
+  const fits = (e: StoryEngine | null): StoryEngine | null => (e && storyEngineFits(e.key, Number(o.per) || 0) ? e : null);
   const pick = typeof o.picked === "string" ? o.picked.trim() : "";
-  // (a film that says "today" is moved as today whatever the server's own switch says)
-  if (pick === "today") return null;
-  const e = storyEnginePick(pick) || storyEnginePick(o.env?.STORY_MOTION_ENGINE);
-  return e && storyEngineFits(e.key, Number(o.per) || 0) ? e : null;
+  // (an operator's film that says "today" is moved as today whatever the server's own switches say)
+  if (o.admin && pick === "today") return null;
+  const chosen = storyEngineToggleOffered(env, o.admin) ? fits(storyEnginePick(pick)) : null;
+  const own = o.admin ? fits(storyEnginePick(env.STORY_MOTION_ENGINE)) : null;
+  return chosen || own || fits(storyEngineDefault(env));
 }
 /** What a film second of a story moved on it is sold for, in tokens. */
 export const storyEngineRate = (e: Pick<StoryEngine, "key" | "resolution">): number => refEngineRate(e.key, "narrated", e.resolution);

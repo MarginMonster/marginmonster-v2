@@ -36,7 +36,7 @@ import { heroName } from "./film-heroes";
 import { posterFilters, posterLayout, posterName, posterScene } from "./story-poster";
 import { trimTitle } from "./text-trim";
 import { readVoiceSound } from "./voice-sound.server";
-import { MOTION_MAX_SCENES, STORY_MOTION_ENGINE, fitMotion, motionChain, seedName, stillCameraOf, storyActionsOn, storyPicturesOf, type StillCamera } from "./story-motion";
+import { MOTION_MAX_SCENES, STORY_MOTION_ENGINE, fitMotion, motionChain, seedName, stillCameraOf, storyActionsMode, storyActionsOn, storyPicturesOf, type StillCamera } from "./story-motion";
 import { animateScenes, storyMotionOn, type MotionResult, type RefMotion, type ScenePeople } from "./story-motion.server";
 import { storyEngineOf } from "./film-engine-costs";
 import { SCENE_ACTIONS_SCHEMA, companyIn, headsIn, parseSceneActions, sceneActionsPrompt, type SceneCreature } from "./ref-engines";
@@ -1365,7 +1365,9 @@ export async function generateNarratedStory(opts: {
       // the lens, staring into it, and stand still for the whole of the next scene — the line's eyeline, direction and real
       // movement were only on the reference engines. One text call a story. OPERATORS' stories only by default (STORY_ACTIONS).
       const actions = new Map<string, string>();
-      if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {
+      // …AND ON A STORY ENGINE — every member's, now that Kling 4 is what a told story moves on (2026-12-14): written for
+      // every story unless STORY_ACTIONS=off.
+      if ((storyEngine && storyActionsMode(process.env) !== "off") || storyActionsOn(process.env, !!opts.byOperator)) {
         try {
           const { anthropicText } = await import("./anthropic.server");
           const lines = parseSceneActions(await anthropicText(sceneActionsPrompt(treatment.scenes.map((s, i) => ({ crowd: companyOf(s) === "crowd", visual: s.visual || "", caption: s.caption || "", shot: sceneShot(s), creatures: creaturesIn(s.visual || ""), people: headsOf(s), seconds: windows[i] ? windows[i].t1 + (i === windows.length - 1 ? TAIL_S : 0) - windows[i].t0 : 0 })), [...picked.map((c) => c.name), ...cards.map((c) => c.name)]), { model: "claude-sonnet-4-6", maxTokens: 1500, jsonSchema: { name: "scene_actions", schema: SCENE_ACTIONS_SCHEMA } }), treatment.scenes.length);

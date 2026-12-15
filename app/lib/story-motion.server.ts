@@ -154,7 +154,7 @@ export async function animateScenes(o: {
         if (!servable(path.basename(seed)) || !fs.existsSync(seed)) throw new Error(`the picture cannot be fetched (${path.basename(seed)})`);
         if (o.ref) {
           // START = the scene's still, REFERENCES = each portrait, WORDS = the scene's action only (ref-engines.ts)
-          const made = refSceneTake({ engine: o.ref.engine.key, resolution: o.ref.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref.people.get(seed) || [], action: asked, told: need, aspect: o.ref.aspect });
+          const made = refSceneTake({ engine: o.ref.engine.key, resolution: o.ref.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref.people.get(seed) || [], action: asked, told: need, aspect: o.ref.aspect, held: { people: o.heads?.get(seed), shot: o.cams?.[i], several: o.several?.has(seed) } });
           if (!made.ok) throw new Error(made.error);
           ask = made.take.seconds;
           id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);

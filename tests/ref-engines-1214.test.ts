@@ -253,14 +253,14 @@ test("THE BENCH: operators only, our files only, capped — and a refusal is sho
  * Live, 2026-12-14: the stills hold the cast across scenes; what fails is MOTION from the still alone. So a scene is asked
  * for as: start = its still, references = each cast portrait, words = its action only — on Seedance 2.5 first — for an
  * operator's story only, priced by the engine (quote == charge), with the engine every member's story moves on unchanged. */
-import { STORY_ENGINES, anyEngineOf, anyEngineRate, engineRefundOwed, priceEngineOfJob, ranEngineOf, storyEngineFits, storyEngineFor, storyEngineOf, storyEnginePick, storyEngineRate } from "../app/lib/film-engine-costs.ts";
+import { STORY_ENGINES, anyEngineOf, anyEngineRate, engineRefundOwed, priceEngineOfJob, ranEngineOf, storyEngineDefault, storyEngineFits, storyEngineFor, storyEngineOf, storyEnginePick, storyEngineRate, storyEngineToggleMode, storyEngineToggleOffered } from "../app/lib/film-engine-costs.ts";
 import { SCENE_PORTRAITS_MAX, refScenePrompt, refSceneSeconds, refSceneTake } from "../app/lib/ref-engines.ts";
 import { filmQuote, rateFor, tokensAt } from "../app/lib/film-length.ts";
 import { STORY_MOTION_MODEL } from "../app/lib/story-motion.ts";
 
-test("THE SWITCH: an operator's story only; every member's story moves as it does today", () => {
-  assert.deepEqual(STORY_ENGINES.map((e) => e.id), ["story:seedance25@720p", "story:seedance25@1080p", "story:kling4@1080p"]);
-  assert.deepEqual(STORY_ENGINES.map((e) => storyEngineRate(e)), [21, 50, 11.5]);
+test("THE SWITCH: every told story moves on Kling 4; the pick is an operator's until the toggle is on; STORY_ENGINE=today is the way back", () => {
+  assert.deepEqual(STORY_ENGINES.map((e) => e.id), ["story:kling4@1080p", "story:seedance25@720p", "story:seedance25@1080p"]);
+  assert.deepEqual(STORY_ENGINES.map((e) => storyEngineRate(e)), [11.5, 21, 50]);
   assert.deepEqual(storyEnginePick("seedance25"), { id: "story:seedance25@720p", key: "seedance25", resolution: "720p" });
   // on a job or a record only the whole word is a story engine: an acted engine's own name is never read as one
   for (const no of ["seedance25", "kling4", "seedance25@720p", "story:seedance25", "story:kling4"]) assert.equal(storyEngineOf(no), null, no);
@@ -268,15 +268,37 @@ test("THE SWITCH: an operator's story only; every member's story moves as it doe
   // not a story engine: a size it is not sold at, an engine that is recorded only, anything else
   for (const no of ["seedance25@480p", "seedance25@4k", "seedance25@nope", "kling4@720p", "veo31ref", "wan30", "seedance25flash", "seedance20mini", "kling4flash", "storymotion", "", "today", null, 7]) assert.equal(storyEnginePick(no), null, String(no));
   const env = { STORY_MOTION_ENGINE: "seedance25@720p" };
-  // a member: never, whatever the page sent and whatever the server's switch says
-  assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false, env }), null);
-  assert.equal(storyEngineFor({ admin: false, env }), null);
-  // an operator: the film's own pick, else the server's switch, else as today — and "today" wins over the switch
+  // a member: Kling 4 — whatever the page sent and whatever the operators' own switch says (the toggle is not theirs yet)
+  const K4 = "story:kling4@1080p";
+  assert.equal(storyEngineDefault({})?.id, K4);
+  assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false, env })?.id, K4);
+  assert.equal(storyEngineFor({ admin: false, env })?.id, K4);
+  assert.equal(storyEngineFor({ admin: false })?.id, K4);
+  assert.equal(storyEngineFor({ picked: "today", admin: false, env: {} })?.id, K4, "a member cannot ask for the engine that is going");
+  // an operator: the film's own pick, else the operators' switch, else Kling 4 — and "today" for one film still stands
   assert.equal(storyEngineFor({ picked: "story:seedance25@1080p", admin: true, env })?.id, "story:seedance25@1080p");
   assert.equal(storyEngineFor({ admin: true, env })?.id, "story:seedance25@720p");
   assert.equal(storyEngineFor({ picked: "today", admin: true, env }), null);
-  assert.equal(storyEngineFor({ admin: true, env: {} }), null);
-  assert.equal(storyEngineFor({ picked: "wan30", admin: true, env: {} }), null);
+  assert.equal(storyEngineFor({ admin: true, env: {} })?.id, K4);
+  assert.equal(storyEngineFor({ picked: "wan30", admin: true, env: {} })?.id, K4, "not a pick: the default");
+  // THE TOGGLE (STORY_ENGINE_TOGGLE): operators only until it is on; off — nobody picks, an operator included
+  assert.deepEqual([{}, { STORY_ENGINE_TOGGLE: "On" }, { STORY_ENGINE_TOGGLE: "off" }, { STORY_ENGINE_TOGGLE: "maybe" }].map((e) => storyEngineToggleMode(e)), ["admin", "on", "off", "admin"]);
+  assert.deepEqual([[{}, true], [{}, false], [{ STORY_ENGINE_TOGGLE: "on" }, false], [{ STORY_ENGINE_TOGGLE: "off" }, true]].map(([e, a]) => storyEngineToggleOffered(e as Record<string, string>, a as boolean)), [true, false, true, false]);
+  assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false, env: { STORY_ENGINE_TOGGLE: "on" } })?.id, "story:seedance25@720p");
+  assert.equal(storyEngineFor({ picked: "today", admin: false, env: { STORY_ENGINE_TOGGLE: "on" } })?.id, K4);
+  assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: true, env: { STORY_ENGINE_TOGGLE: "off" } })?.id, K4);
+  // THE WAY BACK (STORY_ENGINE=today): every member's story moves as it did, with no deploy; an operator may still pick
+  const back = { STORY_ENGINE: "Today" };
+  assert.equal(storyEngineDefault(back), null);
+  assert.equal(storyEngineFor({ admin: false, env: back }), null);
+  assert.equal(storyEngineFor({ picked: K4, admin: false, env: back }), null);
+  assert.equal(storyEngineFor({ admin: true, env: back }), null);
+  assert.equal(storyEngineFor({ picked: K4, admin: true, env: back })?.id, K4);
+  // a job that carries no word (queued before, a show's episode, a re-telling) is still told on today's engine
+  assert.equal(priceEngineOfJob({ narrated: true }), "storymotion");
+  // what it costs and is sold for: Kling 4 at 1080p — the one size it is sold at for a story
+  assert.equal(REF_ENGINES.kling4.prices["1080p"], 0.235);
+  assert.deepEqual([29, 57].map((s) => Math.max(tokensAt(11.5, s), tokensAt(1, toldFloor(K4, s)))), [335, 660]);
   // the engine every other story moves on is not touched
   assert.equal(STORY_MOTION_MODEL, "fal-ai/bytedance/seedance/v1/pro/fast/image-to-video");
   // a scene is never split: an engine tells a story only when its longest clip, slowed as far as a clip may be, covers a scene
@@ -361,7 +383,10 @@ test("IN THE CODE: the engine is on the job by the action's own rule, the scene 
   assert.ok(film.includes("storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map("));
   assert.ok(film.includes('{narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && ('));
   assert.ok(film.includes('{isStoryboard && narrated && d.storyEngines.length > 0 && <input type="hidden" name="filmStoryEngine" value={storyEngine} />}'));
-  assert.ok(film.includes("const toldEngine = d.storyEngines.some((e) => e.id === storyEngine) ? storyEngine : undefined;"));
+  assert.ok(film.includes("const toldEngine = storyEngine !== \"today\" && (d.storyEngines.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;"));
+  // …and every told figure on the page is that engine's: the slider's stops, the Still / Moving tiles, the rooms'
+  assert.ok(film.includes("const filmQuote = (o: Parameters<typeof filmQuoteAsIs>[0]): ReturnType<typeof filmQuoteAsIs> => filmQuoteAsIs(o.way === \"narrated\" ? { ...o, engine: toldEngine } : o);"));
+  assert.ok(film.indexOf("const filmQuote = (o: Parameters<typeof filmQuoteAsIs>[0])") < film.indexOf("  const quoteNow = filmQuote({"), "before the first figure the page shows");
   assert.ok(film.includes("    engine: narrated ? toldEngine : actedEngine,"));
   // the worker hands the job's word to the story, which checks it again
   assert.ok(read("app", "lib", "job-queue.server.ts").includes('storyEngine: typeof payload.filmStoryEngine === "string" ? payload.filmStoryEngine : undefined,'));
@@ -428,7 +453,7 @@ test("AN ACTION LINE A SCENE: what changes over the clip, from the scene's own p
   assert.ok(nar.includes("const lines = parseSceneActions(await anthropicText(sceneActionsPrompt("));
   assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people, actions };"));
   // (2026-12-14: today's engine is given the lines too — operators' stories only by default; STORY_ACTIONS)
-  assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"));
+  assert.ok(nar.includes('if ((storyEngine && storyActionsMode(process.env) !== "off") || storyActionsOn(process.env, !!opts.byOperator)) {'));
   const srvA = read("app", "lib", "story-motion.server.ts");
   assert.ok(srvA.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";') && srvA.includes("action: asked, told: need,"));
 });
@@ -646,7 +671,7 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
   assert.ok(a > 0 && b > a && c > b, "a line: the action prompt; none: the picture held");
   // the line is written for every moving story now (one call), and handed over by its picture
   const nar = read("app", "lib", "narrated-story.server.ts");
-  assert.ok(nar.includes("if (storyEngine || storyActionsOn(process.env, !!opts.byOperator)) {"), "a story engine (operators only already) always; today's engine by the switch");
+  assert.ok(nar.includes('if ((storyEngine && storyActionsMode(process.env) !== "off") || storyActionsOn(process.env, !!opts.byOperator)) {'), "a story engine — every member's now — unless STORY_ACTIONS=off; today's engine by the switch");
   assert.ok(nar.indexOf("sceneActionsPrompt(") < nar.indexOf("      if (storyEngine) {\n        const full = "), "no longer only on a reference engine");
   assert.ok(nar.includes("still, ...(ref ? { ref } : actions.size ? { actions } : {}), ...(sceneCreatures.size ? { creatures: sceneCreatures } : {}), ...(sceneHeads.size ? { heads: sceneHeads } : {}),"));
   // the scene's own words are still never sent to today's engine: the line is all it is told to do
@@ -966,4 +991,46 @@ test("WHAT IS ON A PERSON STAYS ON THEM, AND A CROWD STANDS AS IT IS — said to
   assert.ok(srv.includes("prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i], o.several?.has(seed)), durationSec: ask, "));
   // …and a scene with no action line (what members get today) is asked exactly as before
   assert.ok(srv.includes("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durati"));
+});
+
+test("WHAT TODAY'S ENGINE WAS TAUGHT IS SAID TO KLING 4 TOO — the head count, what is on each person, a detail's lock (words: it has no switch)", async () => {
+  const { heldNotes } = await import("../app/lib/story-motion.ts");
+  const still = "https://easymodeapp.com/renders/nst-1-0-abc.jpg", daniel = "https://easymodeapp.com/renders/daniel-o0.webp", omar = "https://easymodeapp.com/cast-elements/omar/front.jpg";
+  // one function writes the sentences for both engines: today's prompt is what it was
+  assert.equal(heldNotes(), "");
+  assert.equal(heldNotes(2, "two", true), " Exactly 2 people are in this shot from its first frame to its last; nobody else appears, and nobody is seen twice. Nothing on anyone's face, hands or clothes appears, spreads, or moves to another person; what each person wears and carries at the first frame is what they wear and carry at the last.");
+  assert.ok(actionMotionPrompt("OMAR turns.", 2, "two", true).includes(`nobody and nothing is added.${heldNotes(2, "two", true)} Nobody looks at the camera`));
+  // a story engine's scene: the same sentences, after the action and before the closing line
+  const line = "OMAR turns his head toward the cake.";
+  const two = refSceneTake({ engine: "kling4", still, cast: [{ name: "Daniel", img: daniel }, { name: "Omar", img: omar }], action: line, told: 8, aspect: "9:16", held: { people: 2, shot: "two", several: true } });
+  assert.ok(two.ok);
+  assert.equal(two.take.input.prompt, `The shot begins on its first frame exactly as it is. Daniel is the person in @Image1 and keeps that face for the whole shot. Omar is the person in @Image2 and keeps that face for the whole shot. ${line} ${heldNotes(2, "two", true).trim()} One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen.`);
+  assert.equal(two.take.input.start_image_url, still);
+  assert.deepEqual(two.take.input.image_urls, [daniel, omar]);
+  assert.equal(two.take.input.resolution, "1080p");
+  assert.ok(!("camera_fixed" in two.take.input) && !("generate_audio" in two.take.input), "Kling 4's request has neither field");
+  // a DETAIL: the camera is locked in words, and NO portrait is handed over beside a hand
+  const detail = refSceneTake({ engine: "kling4", still, cast: [{ name: "Daniel", img: daniel }], action: "The fingers lift the card an inch.", told: 5, aspect: "9:16", held: { people: 0, shot: "detail" } });
+  assert.ok(detail.ok);
+  assert.ok(String(detail.take.input.prompt).includes("The camera is locked on this close view for the whole clip: no pull back, no tilt up, no pan;"));
+  assert.ok(!String(detail.take.input.prompt).includes("is the person in") && !("image_urls" in detail.take.input));
+  assert.equal(detail.take.input.start_image_url, still);
+  // the same on the premium pick (its still is its first picture)
+  const sd = refSceneTake({ engine: "seedance25", resolution: "720p", still, cast: [{ name: "Daniel", img: daniel }], action: "The fingers lift the card an inch.", told: 5, aspect: "9:16", held: { shot: "detail" } });
+  assert.ok(sd.ok);
+  assert.deepEqual(sd.take.input.image_urls, [still]);
+  // nothing held, nothing added: a scene asked as before is asked exactly as before
+  assert.equal(refScenePrompt("kling4", line, ["Daniel"], {}), refScenePrompt("kling4", line, ["Daniel"]));
+  // a scene shorter than the engine's shortest clip: its shortest is taken (and cut to the scene by the story's own cut)
+  assert.deepEqual([1.5, 2.2, 3].map((n) => refSceneSeconds("kling4", n)), [3, 3, 3]);
+  // in the code: handed over by the picture; the lines are written for every story on a story engine unless switched off
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes("action: asked, told: need, aspect: o.ref.aspect, held: { people: o.heads?.get(seed), shot: o.cams?.[i], several: o.several?.has(seed) } });"));
+  // …every clip is stripped of its sound and looked at, whatever engine made it; a clip that drifted is dropped
+  assert.ok(srv.includes('const r = await runFfmpeg(["-y", "-i", raw, "-an", "-vf",'));
+  assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  // …and a scene kept as its still, or moved for only part of the story, is given back at the still rate
+  assert.equal(engineRefundOwed({ charged: 335, seconds: 29, quoted: "story:kling4@1080p", ran: "stills" }, tokensAt), 335 - Math.max(tokensAt(1.5, 29), tokensAt(1, toldFloor("stills", 29))));
+  assert.ok(engineRefundOwed({ charged: 335, seconds: 29, quoted: "story:kling4@1080p", ran: "story:kling4@1080p", moved: 19 }, tokensAt) > 0);
+  assert.equal(engineRefundOwed({ charged: 335, seconds: 29, quoted: "story:kling4@1080p", ran: "story:kling4@1080p", moved: 29 }, tokensAt), 0);
 });

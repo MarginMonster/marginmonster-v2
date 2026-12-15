@@ -184,6 +184,8 @@ import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { footageOpenFrom } from "../lib/footage-mode";
 import { priceWay, filmQuote, filmPricedFrom, NARRATOR_PACE } from "../lib/film-length";
+/** film-length.ts's own filmQuote, by another name: the page's component asks through one that knows the story's engine. */
+const filmQuoteAsIs = filmQuote;
 import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGINES, storyEngineFor, storyEngineRate } from "../lib/film-engine-costs";
 // (2026-12-14 — lean-fallback.ts: a film the lean path will not make is priced at Kling 3, on the page and in the action alike)
 import { priceEngineOfFilm } from "../lib/lean-fallback";
@@ -410,8 +412,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     engineChoice: engineChoiceOffered(filmEngineChoiceMode(process.env), isAdminEmail(account.email)),
     // AN ENGINE WHOSE COST IS NOT VERIFIED (film-engine-costs.ts → engineOfferedTo: Veo today) is an operator's only
     unverifiedEngines: engineOfferedTo("veo", isAdminEmail(account.email)),
-    // A TOLD STORY MOVED ON A REFERENCE ENGINE (film-engine-costs.ts → storyEngineFor): an operator's switch, film by film —
-    // empty for every other account, whose stories move as they do today
+    // THE ENGINE A TOLD STORY MOVES ON (film-engine-costs.ts → storyEngineFor): an operator's switch, film by film — the list
+    // is empty for every other account, whose stories move on the default (storyEngineDefault, below: Kling 4)
     storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map((e) => ({ id: e.id, name: `${REF_ENGINES[e.key].name} ${e.resolution}`, rate: storyEngineRate(e) })) : [],
     storyEngineDefault: storyEngineFor({ admin: isAdminEmail(account.email), env: process.env })?.id || "",
     // (ACTED_LEAN, as the action prices with it — lean-fallback.ts → priceEngineOfFilm)
@@ -1401,8 +1403,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       ? engineJobFields(filmEngineOf(form.get("filmEngine")) as FilmEngineKey) : null;
     // THE ENGINE THIS FILM'S JOB CARRIES — built here, from picks checked above, and put on the job as it is: the price below
     // is read from THESE fields (film-engine-costs.ts → priceEngineOfJob), never from a price the page sent.
-    // …and A TOLD STORY MOVED ON A REFERENCE ENGINE: an operator's story only (storyEngineFor answers null for anyone else),
-    // the one picked for this film, else the server's own switch
+    // …and THE ENGINE A TOLD STORY MOVES ON (storyEngineFor): Kling 4 for every account; the one picked for this film where
+    // the pick is offered (operators, until the owner has seen the control); null — as today — only under STORY_ENGINE=today
     const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: NARRATOR_PACE[filmNarrator] }) : null;
     const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };
     const filmAspectRaw = ((form.get("filmAspect") as string) || "").trim();
@@ -3264,7 +3266,11 @@ export default function FilmStudio() {
   const postedCast = isStoryboard && !narrated && (cast.some((c) => c.faceUrl || c.voiceId) || !!thingPost) ? [...cast.map((c) => ({ name: c.name, faceUrl: c.faceUrl, voiceId: c.voiceId, ...(c.faceUrl && c.kind && c.kind !== "person" ? { kind: c.kind } : {}) })), ...(thingPost ? [thingPost] : [])] : null;
   const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });
   // (…and a told story's: the reference engine an operator picked for it, when one is — the action's own rule)
-  const toldEngine = d.storyEngines.some((e) => e.id === storyEngine) ? storyEngine : undefined;
+  // (…and every other story's: the engine a told story moves on when nobody picks — Kling 4 — as the loader named it)
+  const toldEngine = storyEngine !== "today" && (d.storyEngines.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;
+  // (EVERY TOLD FIGURE ON THIS PAGE IS THAT ENGINE'S — Generate's, the slider's stops, the Still / Moving tiles, the rooms':
+  //  below this line a told quote is asked for on the story's own engine whatever else it names; an acted one passes as it is)
+  const filmQuote = (o: Parameters<typeof filmQuoteAsIs>[0]): ReturnType<typeof filmQuoteAsIs> => filmQuoteAsIs(o.way === "narrated" ? { ...o, engine: toldEngine } : o);
   const quoteNow = filmQuote({
     engine: narrated ? toldEngine : actedEngine,
     way: narrated ? "narrated" : "acted",
