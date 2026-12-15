@@ -304,13 +304,16 @@ export function shelfFor(offered: MoreShelf, cams: ReadonlyArray<unknown>): More
  *  stand-in art) */
 /** EACH CARD'S LITTLE THING (2026-12-15, the owner: "a tiny Hypereal image of each thing that appears floating on the
  *  cards"): the phone, the camcorder, the head torch for POV, the house camera, the doorbell, the priest. */
-const MORE_TOKENS: Record<string, string> = { phone: "phone", camcorder: "camcorder", pov: "pov", house: "house", cameras: "house", doorbell: "doorbell", exorcism: "exorcism" };
+const MORE_TOKENS: Record<string, string> = { vhs: "vhs", phone: "phone", camcorder: "camcorder", pov: "pov", house: "house", cameras: "house", doorbell: "doorbell", exorcism: "exorcism" };
 export function moreToken(key: string): string | null { const k = MORE_TOKENS[key]; return k ? `/film-rooms/tokens/${k}.webp` : null; }
-function MorePic({ x, calm, t }: { x: MoreTile; calm: boolean; t: T }) {
+/** The card's own thing, drawn by the card — outside its picture, so it breaks out of the edge. */
+function MoreThing({ x }: { x: MoreTile }) {
   const tok = moreToken(x.key);
-  const thing = tok ? <img className="hv-token" src={tok} alt="" loading="lazy" decoding="async" draggable={false} /> : null;
-  if (x.clip) return <><HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} />{thing}</>;
-  if (thing && !x.still) return <><span className="hv-ph" />{thing}</>;
+  return tok ? <img className="hv-token" src={tok} alt="" loading="lazy" decoding="async" draggable={false} /> : null;
+}
+function MorePic({ x, calm, t }: { x: MoreTile; calm: boolean; t: T }) {
+  if (x.clip) return <HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} />;
+  if (moreToken(x.key) && !x.still) return <span className="hv-ph" />;
   if (x.still) return <img src={x.still} alt="" loading="lazy" decoding="async" />;
   return <span className="hv-ph"><small>{t("Preview coming")}</small></span>;
 }
@@ -1154,18 +1157,18 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf: offered, 
                         if (x.go.kind === "prompt" || x.go.kind === "cameras") {
                           return (
                             <button type="button" key={x.key} data-more={x.key} className="hv-mcard" style={style} onClick={() => { if (x.go.kind === "cameras") { setCamsOpen(true); return; } unhash(); onPrompt(x); }}>
-                              <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span>{txt}
+                              <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span><MoreThing x={x} />{txt}
                             </button>
                           );
                         }
                         const href = moreHref(x, cams);
                         return href ? (
                           <a key={x.key} data-more={x.key} className="hv-mcard" href={href} style={style} onClick={() => { unhash(); onCamera(); }}>
-                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span>{x.adult ? <i className="hv-adult">18+</i> : null}{txt}
+                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span><MoreThing x={x} />{x.adult ? <i className="hv-adult">18+</i> : null}{txt}
                           </a>
                         ) : (
                           <div key={x.key} data-more={x.key} className="hv-mcard is-soon" aria-disabled="true" style={style}>
-                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span><i className="hv-soon">{t("Coming soon")}</i>{txt}
+                            <span className="hv-mcard-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /></span><MoreThing x={x} /><i className="hv-soon">{t("Coming soon")}</i>{txt}
                           </div>
                         );
                       })}
@@ -2244,7 +2247,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{padding-top:44px;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-menu-grid{display:contents;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-gname{display:none;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{grid-column:span 2;aspect-ratio:1 / 1.1547;border-radius:0;box-shadow:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{grid-column:span 2;aspect-ratio:1 / 1.1547;border-radius:0;box-shadow:none;overflow:visible;background:transparent;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=phone]{grid-row:1;grid-column:2 / 4;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=camcorder]{grid-row:1;grid-column:4 / 6;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=house]{grid-row:2;grid-column:1 / 3;margin-top:-6.2%;}
@@ -2252,10 +2256,13 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=doorbell]{grid-row:2;grid-column:5 / 7;margin-top:-6.2%;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=vhs]{grid-row:3;grid-column:2 / 4;margin-top:-6.2%;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=pov]{grid-row:3;grid-column:4 / 6;margin-top:-6.2%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{left:12%;right:12%;bottom:17%;padding:18px 4px 4px;align-items:center;text-align:center;background:none;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8);}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{left:10%;right:30%;bottom:20%;padding:18px 4px 4px;align-items:flex-start;text-align:left;background:none;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(2,7,12,.88) 8%,rgba(2,7,12,0) 55%);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt small{display:none;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-mcard-pic>.hv-token{top:auto;bottom:38%;left:auto;right:8%;width:27%;max-height:30%;z-index:3;}
+.fh.is-v2 .hv-mcard>.hv-token{position:absolute;z-index:4;bottom:-3%;right:-12%;width:50%;height:auto;max-height:52%;object-fit:contain;pointer-events:none;
+  filter:drop-shadow(0 10px 10px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(180,255,220,.18));animation:hvToken 3.6s ease-in-out infinite alternate;}
+.fh.is-v2 .hv-mcard:nth-child(2n)>.hv-token{animation-delay:-1.7s;}
+@media (prefers-reduced-motion:reduce){.fh.is-v2 .hv-mcard>.hv-token{animation:none;}}
 @keyframes hvTokenC{from{translate:-50% 0;rotate:-4deg;}to{translate:-50% -7px;rotate:3deg;}}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-soon,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-adult{top:auto;bottom:9%;left:50%;right:auto;translate:-50% 0;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism] .hv-soon{top:7%;bottom:auto;}
