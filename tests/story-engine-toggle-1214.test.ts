@@ -35,3 +35,16 @@ test("each chip shows this story's own price on its engine — the same quote th
   const dict = src("../app/lib/ui-i18n-dict.ts");
   for (const k of ["The motion", "the default · 1080p", "Seedance 2.5 · premium"]) assert.equal(dict.split(`"${k}":`).length - 1, 5, k);
 });
+
+test("the chips wear each engine's maker's mark (2026-12-15, the owner: \"add the Kling and Seedance logos… Make it premium\")", () => {
+  const f = src("../app/routes/web.film.tsx");
+  assert.ok(f.includes('<img src={kling ? "/ai-logos/kuaishou.svg" : "/ai-logos/bytedance.svg"} alt={name} width={18} height={18} />'));
+  assert.ok(f.includes('<em className="mm-eng-tag">{t("Premium")}</em>'));
+  // the marks are shapes only — nothing that runs or loads
+  for (const m of ["kuaishou", "bytedance"]) {
+    const svg = src(`../public/ai-logos/${m}.svg`);
+    assert.ok(svg.startsWith("<svg") && !/<script|href=|<image|@import|<style|<foreignObject|on[a-z]+=/i.test(svg), m);
+  }
+  const dict = src("../app/lib/ui-i18n-dict.ts");
+  assert.equal(dict.split('"Premium":').length - 1, 5, "Premium, five languages");
+});

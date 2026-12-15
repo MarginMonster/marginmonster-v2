@@ -2057,11 +2057,18 @@ function StoryEnginePick({ value, onPick, chips, tokens, t }: {
           const on = value === c.id;
           const n = Math.max(0, Math.round(tokens(c.id)));
           const kling = c.key === "kling4";
+          // (THE OWNER, 2026-12-15: "add the Kling and Seedance logos… Make it premium" — each engine's maker's mark on a small
+          //  white plate, the name beside it, the price, and Seedance's PREMIUM tag; the marks the landing page's
+          //  trust strip already serves: public/ai-logos)
+          const name = kling ? "Kling 4" : "Seedance 2.5";
           return (
             <button type="button" key={c.id} className={`mm-eng-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => onPick(c.id)}>
-              <b>{kling ? "Kling 4" : t("Seedance 2.5 · premium")}</b>
+              <span className="mm-eng-top">
+                <span className="mm-eng-mark"><img src={kling ? "/ai-logos/kuaishou.svg" : "/ai-logos/bytedance.svg"} alt={name} width={18} height={18} /></span>
+                <b>{name}</b>
+              </span>
               <span className="mm-pic-cost">{t("≈ {n} tokens", { n: n.toLocaleString("en-US") })}</span>
-              <small>{kling ? t("the default · 1080p") : c.resolution}</small>
+              <small>{kling ? t("the default · 1080p") : <><em className="mm-eng-tag">{t("Premium")}</em>{c.resolution}</>}</small>
             </button>
           );
         })}
@@ -8174,12 +8181,18 @@ a.mm-pace-auto{text-decoration:none;}
 /* THE TOGGLE (StoryEnginePick): two chips in the picture tiles' look — no picture, 44 px and more to the finger */
 .mm-eng{margin-top:12px;}
 .mm-eng-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-.mm-eng-chip{display:flex;flex-direction:column;gap:2px;min-width:0;min-height:44px;padding:10px 12px;text-align:start;border:1.5px solid var(--line,#E4DFCF);background:#fff;border-radius:14px;cursor:pointer;font-family:Poppins,sans-serif;color:var(--ink,#14201A);transition:border-color .15s,box-shadow .15s;}
+.mm-eng-chip{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;min-height:44px;padding:12px 12px 11px;text-align:start;border:1.5px solid var(--line,#E4DFCF);background:#fff;border-radius:16px;cursor:pointer;font-family:Poppins,sans-serif;color:var(--ink,#14201A);box-shadow:0 1px 0 rgba(20,32,26,.04),0 8px 18px -16px rgba(20,32,26,.45);transition:border-color .15s,box-shadow .15s,background .15s;}
 .mm-eng-chip:hover{border-color:var(--green2,#1EA85C);}
-.mm-eng-chip.on{border-color:var(--green,#0C7A46);box-shadow:0 0 0 1.5px var(--green,#0C7A46),0 12px 26px -18px rgba(12,122,70,.55);}
-.mm-eng-chip b{font-size:14px;font-weight:800;line-height:1.2;}
+.mm-eng-chip.on{border-color:var(--green,#0C7A46);background:linear-gradient(180deg,#fff 0%,#EDF7F1 100%);box-shadow:0 0 0 3px rgba(12,122,70,.15),0 14px 28px -18px rgba(12,122,70,.65);}
+.mm-eng-top{display:flex;align-items:center;gap:7px;min-width:0;}
+.mm-eng-mark{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#fff;border:1px solid var(--line,#E4DFCF);box-shadow:0 3px 8px -5px rgba(20,32,26,.35);}
+.mm-eng-mark img{display:block;width:18px;height:18px;}
+.mm-eng-chip .mm-pic-cost{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em;}
+.mm-eng-tag{font-style:normal;font-family:Poppins,sans-serif;font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:2px 7px;border-radius:999px;color:#F3DFA2;background:linear-gradient(135deg,#14201A,#2E3D34);}
+.mm-eng-chip b{min-width:0;font-size:14px;font-weight:800;line-height:1.15;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .mm-eng-chip.on b,.mm-eng-chip.on .mm-pic-cost{color:var(--green,#0C7A46);}
-.mm-eng-chip small{font-family:Inter,sans-serif;font-size:11px;font-weight:600;line-height:1.35;color:var(--ink2,#4A554E);}
+.mm-eng-chip small{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-family:Inter,sans-serif;font-size:11px;font-weight:600;line-height:1.35;color:var(--ink2,#4A554E);}
+@media(max-width:440px){.mm-eng-chip{padding:11px 10px 10px;}.mm-eng-top{gap:6px;}.mm-eng-mark{width:26px;height:26px;border-radius:8px;}.mm-eng-mark img{width:16px;height:16px;}.mm-eng-chip b{font-size:13px;letter-spacing:-.015em;}}
 @media(min-width:700px){.mm-eng-chip{padding:12px 14px;}.mm-eng-chip b{font-size:15px;}.mm-eng-chip small{font-size:12px;}}
 /* …and the Length CARD says the rung too: a told story's pictures, and what the story comes to */
 .mm-val.mm-val-pics{margin-top:5px;font-size:12px;}
