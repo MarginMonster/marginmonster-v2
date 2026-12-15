@@ -2347,19 +2347,19 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{padding-top:44px;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-menu-grid{display:contents;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-gname{display:none;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{grid-column:span 2;aspect-ratio:1 / 1.1547;border-radius:0;box-shadow:none;overflow:visible;background:transparent;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{grid-column:span 2;aspect-ratio:4 / 3;border-radius:0;box-shadow:none;overflow:visible;background:transparent;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic{border-radius:16px;box-shadow:0 10px 22px -12px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.14);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=phone]{grid-row:1;grid-column:2 / 4;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=camcorder]{grid-row:1;grid-column:4 / 6;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=house]{grid-row:2;grid-column:1 / 3;margin-top:-6.2%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism]{grid-row:2;grid-column:3 / 5;margin-top:-6.2%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=doorbell]{grid-row:2;grid-column:5 / 7;margin-top:-6.2%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=vhs]{grid-row:3;grid-column:2 / 4;margin-top:-6.2%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=pov]{grid-row:3;grid-column:4 / 6;margin-top:-6.2%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{left:10%;right:30%;bottom:20%;padding:18px 4px 4px;align-items:flex-start;text-align:left;background:none;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8);}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=house]{grid-row:2;grid-column:1 / 3;margin-top:12px;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism]{grid-row:2;grid-column:3 / 5;margin-top:12px;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=doorbell]{grid-row:2;grid-column:5 / 7;margin-top:12px;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=vhs]{grid-row:3;grid-column:2 / 4;margin-top:12px;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=pov]{grid-row:3;grid-column:4 / 6;margin-top:12px;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{left:8%;right:34%;bottom:7%;padding:18px 4px 4px;align-items:flex-start;text-align:left;background:none;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(2,7,12,.88) 8%,rgba(2,7,12,0) 55%);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt small{display:none;}
-.fh.is-v2 .hv-mcard>.hv-token{position:absolute;z-index:4;bottom:-3%;right:-12%;width:50%;height:auto;max-height:52%;object-fit:contain;pointer-events:none;
+.fh.is-v2 .hv-mcard>.hv-token{position:absolute;z-index:4;bottom:-10%;right:-8%;width:42%;height:auto;max-height:56%;object-fit:contain;pointer-events:none;
   filter:drop-shadow(0 10px 10px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(180,255,220,.18));animation:hvToken 3.6s ease-in-out infinite alternate;}
 .fh.is-v2 .hv-mcard:nth-child(2n)>.hv-token{animation-delay:-1.7s;}
 @media (prefers-reduced-motion:reduce){.fh.is-v2 .hv-mcard>.hv-token{animation:none;}}
