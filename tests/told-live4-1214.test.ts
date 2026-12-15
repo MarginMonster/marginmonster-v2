@@ -376,3 +376,42 @@ test("TOGETHER, facing each other: each one's eyes are on the other, first time 
   assert.match(eyelineNote("close", "CLOSE: MEI's eyes on the folded page", ["Daniel", "MEI"]), /MEI's eyes are ON the folded page/);
   assert.ok(src("../app/lib/narrated-story.server.ts").includes("eyelineLine(n, eachOther(cam, written, here.map((c) => c.name), n) || eyeTarget("));
 });
+
+/* 2026-12-14 — the Comedy run (TEST: stock cast DANIEL + OMAR): one key object, one description. */
+import { keyObjectOf, objectIn, objectNote, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD, TOLD_NO_READOUT as NO_READOUT } from "../app/lib/natural-lines.ts";
+import { faultTier, parseStoryObject, storyExtrasPrompt, storyFaults, storyPlacePrompt } from "../app/lib/story-picture.ts";
+
+test("the story's one key object: asked of the writer, said word for word where it is shown, looked for — a SOFT fault, once", () => {
+  const k = keyObjectOf("the cake slice — one slice of white birthday cake with blue icing in a small clear plastic takeaway box with a snap lid");
+  assert.deepEqual(k, { name: "the cake slice", look: "one slice of white birthday cake with blue icing in a small clear plastic takeaway box with a snap lid" });
+  assert.equal(keyObjectOf(""), null);
+  assert.equal(keyObjectOf("KEY OBJECT: the letter: a cream envelope sealed with red wax")?.name, "the letter");
+  assert.equal(objectIn(k!.name, "CLOSE: OMAR lifts the lid off the cake slice"), true);
+  assert.equal(objectIn(k!.name, "WIDE: the office kitchen, Daniel at the fridge with two slices"), true);
+  assert.equal(objectIn(k!.name, "WIDE: the office kitchen at noon"), false);
+  assert.match(objectNote(k!), /^THE KEY OBJECT, THE SAME OBJECT IN EVERY SCENE: the cake slice is one slice of white birthday cake .* only its state may differ here/);
+  assert.match(TOLD_KEY_OBJECT, /"keyObject"/);
+  assert.match(TOLD_WORDS_HEARD, /the CAPTION says them; the VISUAL shows the thing they are on/);
+  assert.match(NO_READOUT, /what it says is told by the CAPTION, never drawn/);
+  // the look: one more field in the extras answer only when the scene shows it
+  const plain = storyExtrasPrompt("WIDE: the office kitchen", ["Daniel: a man"]);
+  const asked = storyExtrasPrompt("CLOSE: OMAR opens the cake slice", ["OMAR: a man"], "the cake slice: one slice of white cake in a clear box");
+  assert.ok(!plain.includes('"object"'));
+  assert.ok(asked.endsWith(', "object": true, false or null}.') && asked.includes("Then, about THE KEY OBJECT — the cake slice: one slice of white cake in a clear box"));
+  assert.equal(parseStoryObject('{"people": [], "object": false}'), false);
+  assert.equal(parseStoryObject('{"people": []}'), null);
+  // SOFT: one point, redrawn only while the purse lasts — and only on its first finding (narrated-story → objectFlags)
+  assert.equal(storyFaults({ seen: [true], panels: false, objectOff: true }), 1);
+  assert.equal(faultTier({ seen: [true], panels: false, objectOff: true }), "soft");
+  const n = src("../app/lib/narrated-story.server.ts");
+  assert.ok(n.includes("const objNow = !!c && objectMiss && objectFlags++ === 0;"));
+  assert.ok(n.includes("if (objHere) notes.push(objectNote(objHere));"));
+  const f = src("../app/lib/film-engine.server.ts");
+  assert.ok(f.includes("`${TOLD_KEY_OBJECT}\\n` + `${TOLD_WORDS_HEARD}\\n` +") && f.includes("keyObject: { type: \"string\" },") && f.includes("...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood:"));
+});
+
+test("the place check: a tint is not another place when layout and fixtures match", () => {
+  const q = storyPlacePrompt("the office kitchen: a small white office kitchen");
+  assert.ok(q.includes("So is a small difference of TINT — beige against white"));
+  assert.ok(q.includes("clearly other colours of walls, shutters or door (green against white, red against blue)"));
+});

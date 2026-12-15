@@ -75,6 +75,8 @@ import { BOTH_FACES, plainWorn, storyMarksEdit, STORY_MODEL } from "./story-pict
 import { insideView, parseStoryNear } from "./story-picture";
 import { agesOff, eachOther, overOnce, parseStoryAges, shoulderOf } from "./story-picture";
 import { AGE_BAND, ageYears } from "./story-wardrobe";
+import { keyObjectOf, objectIn, objectNote } from "./natural-lines";
+import { parseStoryObject } from "./story-picture";
 import { ageHeld, ageOf } from "./story-wardrobe";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
@@ -357,6 +359,9 @@ export async function narratedSceneSeeds(o: {
   // own words (story-wardrobe.ts → ageYears) or, with none, the cast check's FIRST read of their portrait — kept for the story,
   // said the same in every scene, and every picture's age read is held to it (±AGE_BAND years).
   const ageAnchor = new Map<string, number>();
+  // THE STORY'S ONE KEY OBJECT (natural-lines.ts → TOLD_KEY_OBJECT, live 2026-12-14): its one description, word for word, in
+  // every picture whose words show it — and looked for in the same look as the extras (a SOFT fault, one redraw at most).
+  const keyObj = keyObjectOf(o.treatment.keyObject);
   // (…and how many goes each scene took, and why each was drawn again — on the storyboard and the piece's record)
   // (`kept`: which go was kept when every go had a fault — the one with the fewest, weighed — and `fault`: its weight)
   const goesOut: Array<{ goes: number; why: string[]; kept?: number; fault?: number; /** what the cast check said it saw on the last go — who, and what is here */ read?: string; /** what was decided after the last faulted go */ then?: string; /** the last-resort logo edit: kept | still marked | failed | off */ edited?: string } | null> = scenes.map(() => null);
@@ -469,6 +474,8 @@ export async function narratedSceneSeeds(o: {
       if (eyeNote) notes.push(eyeNote);
       if (cam === "depth") notes.push(NEAR_STAYS);
       // (OVER THE SHOULDER: whose shoulder it is is in the picture once — story-picture.ts → overOnce)
+      const objHere = keyObj && objectIn(keyObj.name, written) ? keyObj : null;
+      if (objHere) notes.push(objectNote(objHere));
       if (cam === "over") { const sh = shoulderOf(written, here.map((c) => c.name)); if (sh) notes.push(overOnce(sh)); }
       // (inside a place with a sheet, its windows show its surroundings, never itself — story-picture.ts → insideView)
       if (place) { const iv = insideView(place.name, written); if (iv) notes.push(iv); }
@@ -509,12 +516,15 @@ export async function narratedSceneSeeds(o: {
       // (a WALKING figure near the camera who stares: counted — live 2026-12-14, run 4; a small far walker still is not)
       let walkStare: string[] = [];
       let agedWrong: Array<{ k: number; line: string }> = [];
+      let objectMiss = false;
+      let objectFlags = 0;
       const lookAtAll = async (got: string): Promise<StoryCheck | null> => {
         placeMiss = false;
         studioMiss = false;
         markMiss = false;
         walkStare = [];
         agedWrong = [];
+        objectMiss = false;
         const pic = abs(got);
         // (every picture is looked at now — at least for anybody its words do not put there: an empty room at
         //  night came back with a grown man at a screen in it, a house at dusk with a man walking up to it)
@@ -527,7 +537,7 @@ export async function narratedSceneSeeds(o: {
             //  anime-styles.ts → ANIME_TAIL says "never a manga page, panels", and this looks; about a cent a go)
             (twoMoments || tmpl.drawn) ? anthropicVision(storyPanelsPrompt(), [pic], { maxTokens: 320, model: "claude-sonnet-4-6" }) : Promise.resolve(""),
             // (…its answer a line longer since it also says whether anybody is unclothed: story-picture.ts → UNCLOTHED_ASKED)
-            anthropicVision(storyExtrasPrompt(visual, whoIsWho), [pic], { maxTokens: 900, model: "claude-sonnet-4-6" }).catch(() => ""),
+            anthropicVision(storyExtrasPrompt(visual, whoIsWho, objHere ? `${objHere.name}: ${objHere.look}` : ""), [pic], { maxTokens: 900, model: "claude-sonnet-4-6" }).catch(() => ""),
             // (…and a place drawn run-down that its words do not call one — a grown-up story's — or a smaller picture
             //  pasted into a corner of it — any story's: story-picture.ts)
             // (…and a NIGHT scene's sky, last in the same question — no extra call; its answer a line longer: NIGHT_ASKED)
@@ -541,6 +551,7 @@ export async function narratedSceneSeeds(o: {
           placeMiss = placeRead?.same === false;
           studioMiss = placeRead?.model === true;
           markMiss = parseStoryMarks(String(marksRaw || "")) === true;
+          objectMiss = !!objHere && parseStoryObject(String(extrasRaw || "")) === false;
           walkStare = cam === "walk" && parseStoryNear(String(marksRaw || "")) === true ? parseStoryLens(String(extrasRaw || "")) || [] : [];
           if (placeRead) placeReads[i] = placeRead;
           const seen = castPics.length ? parseStoryCast(String(castRaw || ""), castPics.length) : [];
@@ -577,7 +588,7 @@ export async function narratedSceneSeeds(o: {
         }
       };
       // (…and a place drawn other than its sheet, read in the same look — story-picture.ts → storyPlacePrompt, 2026-12-14)
-      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = (castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ") + (castAges ? ` · ages ${castAges}` : "")).slice(0, 460); } return c && (placeMiss || markMiss || studioMiss || walkStare.length || agedWrong.length) ? { ...c, ...(agedWrong.length ? { seen: c.seen.map((v, k) => v && !agedWrong.some((x) => x.k === k)), aged: agedWrong.map((x) => x.line) } : {}), ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}), ...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {}) } : c; };
+      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = (castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ") + (castAges ? ` · ages ${castAges}` : "")).slice(0, 460); } const objNow = !!c && objectMiss && objectFlags++ === 0; if (objNow) goesOut[i]?.why.push("the key object drawn otherwise than described"); return c && (objNow || placeMiss || markMiss || studioMiss || walkStare.length || agedWrong.length) ? { ...c, ...(objNow ? { objectOff: true } : {}), ...(agedWrong.length ? { seen: c.seen.map((v, k) => v && !agedWrong.some((x) => x.k === k)), aged: agedWrong.map((x) => x.line) } : {}), ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}), ...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {}) } : c; };
       // up to three goes: a failed draw is tried again, so is a picture that came back letterboxed (kept
       // only if every go did, and then the cut crops into it), and so is one the look found wrong — told
       // what was wrong. The best of the goes is kept, so a picky look can never leave a scene bare.

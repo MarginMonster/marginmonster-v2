@@ -54,6 +54,7 @@ import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
+import { keyObjectOf, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD } from "./natural-lines";
 import { noInset } from "./story-picture";
 import { noReadout } from "./story-picture";
 import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_NO_CAMERA, TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
@@ -485,6 +486,9 @@ export interface FilmTreatment {
    *  keeps coming back to, each as "name: look" — every scene whose words name one is drawn from that
    *  place's own design sheet, so it is the same place each time. */
   places?: string[];
+  /** A NARRATED story's ONE key object (natural-lines.ts → TOLD_KEY_OBJECT): "name — exact description", told word for word to
+   *  every picture that shows it. */
+  keyObject?: string;
   /** FRESH EVERY TIME (story-variety.ts): what this story was dealt — the kind of opening and, where its
    *  idea left it open, its angle. Kept so the maker's NEXT story is dealt something else. */
   fresh?: { hook?: string; kind?: string; ending?: string; theme?: string; world?: string; place?: string };
@@ -536,6 +540,7 @@ const TREATMENT_SCHEMA = {
     musicMood: { type: "string" },
     cast: { type: "array", items: { type: "string" } },
     places: { type: "array", items: { type: "string" } },
+    keyObject: { type: "string" },
     scenes: {
       type: "array",
       items: {
@@ -1135,6 +1140,8 @@ export async function previewFilmTreatment(opts: {
       `${TOLD_NO_READOUT}\n` +
       `${TOLD_ONE_VIEW}\n` +
       `${TOLD_WARDROBE}\n` +
+      // (…ONE KEY OBJECT, one description; and written words are heard, never read — natural-lines.ts, live 2026-12-14)
+      `${TOLD_KEY_OBJECT}\n` + `${TOLD_WORDS_HEARD}\n` +
       `${CLOCKS_DIGITAL}\n` + `${WARDROBE_FIXED}\n` + `${IDEA_PARTS}\n` + `${PREMISE_HOLDS}\n` +
       (one ? `Read in order, the captions carry this part of the story on, in the one voice that tells all of it.\n` : `Read in order, the captions are the whole story, start to finish, in one voice.\n`) +
       // THE STAR TELLS IT (character-series.ts): a show told in its star's own voice is told BY them. The
@@ -2433,6 +2440,9 @@ export async function previewFilmTreatment(opts: {
   // (…and no exact time or number for a picture to draw: story-picture.ts → noReadout — unless the idea itself says it)
   if (narrated) list = list.map((s) => ({ ...s, visual: noReadout(s.visual) === s.visual || [...(s.visual || "").matchAll(/\d{1,2}[:.]\d{2}|\d{2,}/g)].some((m) => typedIdea.includes(m[0])) ? s.visual : noReadout(s.visual) }));
   //  (…and when the maker PICKED the place, a scene still without one is at the story's main place — story-picture.ts → mainMarkOf)
+  // THE STORY'S ONE KEY OBJECT (natural-lines.ts → keyObjectOf), no real organisation in it
+  const keyObj = narrated ? keyObjectOf(noRealOrgs((parsed as { keyObject?: unknown }).keyObject as string)) : null;
+  const keyObject = keyObj ? `${keyObj.name} — ${keyObj.look}` : "";
   if (places.length) { const marks = fillPlaceMarks(placeMarks, pickedPlaceIn(typedIdea) ? mainMarkOf(placeMarks, places) : ""); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }
   // PROPS & MOVES, AS THE STORY LEAVES ITS WRITER (SPEC-S16, character-mark.ts) — a told story only:
   //  · a face the MAKER chose has exactly what its card gave it, and nothing the writer added: its reference is its own
@@ -2623,7 +2633,7 @@ export async function previewFilmTreatment(opts: {
     }
   }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
-  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
+  return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
 
 // ---- Assembly ---------------------------------------------------------------
