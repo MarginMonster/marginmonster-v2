@@ -50,6 +50,6 @@ test("one exact outfit line: the writer names it once; a scene re-wording it nev
 test("the cast check looks at the head and build: bald against hair, a cap gone, a heavier man", () => {
   const q = storyCastPrompt(1);
   assert.ok(q.includes("hair length and style (or bald), skin tone, apparent age, build, beard or none, and what is on their head (a cap or hat, or none);"));
-  assert.ok(q.includes("so is a bald or shaved head against a full head of hair, and a clearly different build"));
+  assert.ok(q.includes("so is a bald or shaved head against a full head of hair. A clearly different BUILD"));
   assert.ok(q.includes("A cap or hat in their OWN image that is gone here is false too — unless they are in bed, asleep or bathing in this picture."));
 });

@@ -588,7 +588,8 @@ const TREATMENT_SCHEMA_STAGED = {
  * for a story that goes back to "the well" in five of its six pictures (a Moral Story made on the live site,
  * 2026-11-24) — and the well was a ring of rubble, then a well with a pulley, then a square one under
  * trees. The two stories before it had listed theirs. Asked for outright, it is always answered. */
-const NARRATED_SCHEMA = { ...TREATMENT_SCHEMA, required: [...TREATMENT_SCHEMA.required, "places"] } as const;
+// (keyObject REQUIRED of a told story — an empty string when no one thing comes back: optional, it was never given, live 2026-12-14)
+const NARRATED_SCHEMA = { ...TREATMENT_SCHEMA, required: [...TREATMENT_SCHEMA.required, "places", "keyObject"] } as const;
 
 /* NARRATED stories — one storyteller, illustrated scenes. Each scene is 2-3 spoken sentences (about ten
  * seconds), so the length is the scene count: 4 ≈ 45 s, 6 ≈ a minute, 12 ≈ 2 minutes — and, since 2026-11-25,
@@ -2443,6 +2444,7 @@ export async function previewFilmTreatment(opts: {
   // THE STORY'S ONE KEY OBJECT (natural-lines.ts → keyObjectOf), no real organisation in it
   const keyObj = narrated ? keyObjectOf(noRealOrgs((parsed as { keyObject?: unknown }).keyObject as string)) : null;
   const keyObject = keyObj ? `${keyObj.name} — ${keyObj.look}` : "";
+  if (narrated) console.log(`[film] the story's key object: ${keyObject || "(none given)"}`);
   if (places.length) { const marks = fillPlaceMarks(placeMarks, pickedPlaceIn(typedIdea) ? mainMarkOf(placeMarks, places) : ""); list = list.map((s, i) => ({ ...s, visual: placeNamed(s.visual, marks[i], places) })); }
   // PROPS & MOVES, AS THE STORY LEAVES ITS WRITER (SPEC-S16, character-mark.ts) — a told story only:
   //  · a face the MAKER chose has exactly what its card gave it, and nothing the writer added: its reference is its own

@@ -77,6 +77,7 @@ import { agesOff, eachOther, overOnce, parseStoryAges, shoulderOf } from "./stor
 import { AGE_BAND, ageYears } from "./story-wardrobe";
 import { keyObjectOf, objectIn, objectNote } from "./natural-lines";
 import { parseStoryObject } from "./story-picture";
+import { buildHeld, buildsOff, hairHeld, parseStoryBuilds, storyPeopleSeen } from "./story-picture";
 import { ageHeld, ageOf } from "./story-wardrobe";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
@@ -484,6 +485,8 @@ export async function narratedSceneSeeds(o: {
       // NO REAL MARK ON ANYTHING, and EACH ONE'S AGE HOLDS near or far (story-picture.ts → NO_REAL_MARKS; story-wardrobe.ts → ageHeld)
       notes.push(NO_REAL_MARKS);
       if (cam !== "detail") here.forEach((c) => { if ((c.kind || "person") !== "person") return; const age = ageHeld(c.name, ageOf(c.look) || (ageAnchor.has(c.name) ? `about ${ageAnchor.get(c.name)}` : "")); if (age) notes.push(age); });
+      // (…and EACH ONE'S BUILD, at any distance, and HAIR worn one way — story-picture.ts → buildHeld, hairHeld; live 2026-12-14, the Romance)
+      if (cam !== "detail") here.forEach((c) => { if ((c.kind || "person") !== "person") return; const b = buildHeld(c.name, c.look); if (b) notes.push(b); if (abs(c.faceUrl)) { const h = hairHeld(c.name, c.look, written); if (h) notes.push(h); } });
       // SEEN FROM BEHIND, STILL THEM — and A BADGE CARRIES NO NAME (story-picture.ts → backNote; story-wardrobe.ts → badgeNote)
       if (wardrobeOn) here.forEach((c) => { if ((c.kind || "person") !== "person" || !backSeen(c.name, written)) return; const w = wornIn(c.name, i); notes.push(backNote(c.name, { build: buildOf(c.look), hat: w.from === "night" ? "" : headwearOf(c.look), worn: w.from === "portrait" ? "" : withLegs(w.worn) })); });
       if (wardrobeOn) { const badge = badgeNote(here.map((c) => wornIn(c.name, i).worn), [...here.map((c) => c.name), ...chosen.map((c) => c.name)]); if (badge) notes.push(badge); }
@@ -517,6 +520,8 @@ export async function narratedSceneSeeds(o: {
       let walkStare: string[] = [];
       let agedWrong: Array<{ k: number; line: string }> = [];
       let objectMiss = false;
+      let builtWrong: Array<{ k: number; line: string }> = [];
+      let extraSaw = "";
       let objectFlags = 0;
       const lookAtAll = async (got: string): Promise<StoryCheck | null> => {
         placeMiss = false;
@@ -525,6 +530,8 @@ export async function narratedSceneSeeds(o: {
         walkStare = [];
         agedWrong = [];
         objectMiss = false;
+        builtWrong = [];
+        extraSaw = "";
         const pic = abs(got);
         // (every picture is looked at now — at least for anybody its words do not put there: an empty room at
         //  night came back with a grown man at a screen in it, a house at dusk with a man walking up to it)
@@ -552,6 +559,7 @@ export async function narratedSceneSeeds(o: {
           studioMiss = placeRead?.model === true;
           markMiss = parseStoryMarks(String(marksRaw || "")) === true;
           objectMiss = !!objHere && parseStoryObject(String(extrasRaw || "")) === false;
+          if (parseStoryExtras(String(extrasRaw || "")) === true) extraSaw = storyPeopleSeen(String(extrasRaw || ""));
           walkStare = cam === "walk" && parseStoryNear(String(marksRaw || "")) === true ? parseStoryLens(String(extrasRaw || "")) || [] : [];
           if (placeRead) placeReads[i] = placeRead;
           const seen = castPics.length ? parseStoryCast(String(castRaw || ""), castPics.length) : [];
@@ -578,6 +586,7 @@ export async function narratedSceneSeeds(o: {
             const lit = here.filter((h) => !!abs(h.faceUrl));
             const ages = parseStoryAges(String(castRaw || ""), castPics.length);
             lit.forEach((h, k) => { if ((h.kind || "person") !== "person" || ageAnchor.has(h.name)) return; const own = ageYears(ageOf(h.look)) ?? ages.own[k]; if (own != null) ageAnchor.set(h.name, own); });
+            builtWrong = buildsOff(parseStoryBuilds(String(castRaw || ""), castPics.length), lit.map((h) => ((h.kind || "person") === "person" ? h.look : "")), lit.map((h) => h.name));
             agedWrong = agesOff(ages.here, lit.map((h) => ((h.kind || "person") === "person" ? ageAnchor.get(h.name) ?? null : null)), lit.map((h) => h.name), AGE_BAND);
             if (ages.here.some((a) => a != null)) castAges = lit.map((h, k) => (ages.here[k] != null ? `${h.name} ~${ages.here[k]}` : "")).filter(Boolean).join(", ");
           }
@@ -588,7 +597,7 @@ export async function narratedSceneSeeds(o: {
         }
       };
       // (…and a place drawn other than its sheet, read in the same look — story-picture.ts → storyPlacePrompt, 2026-12-14)
-      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = (castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ") + (castAges ? ` · ages ${castAges}` : "")).slice(0, 460); } const objNow = !!c && objectMiss && objectFlags++ === 0; if (objNow) goesOut[i]?.why.push("the key object drawn otherwise than described"); return c && (objNow || placeMiss || markMiss || studioMiss || walkStare.length || agedWrong.length) ? { ...c, ...(objNow ? { objectOff: true } : {}), ...(agedWrong.length ? { seen: c.seen.map((v, k) => v && !agedWrong.some((x) => x.k === k)), aged: agedWrong.map((x) => x.line) } : {}), ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}), ...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {}) } : c; };
+      const lookAt = async (got: string): Promise<StoryCheck | null> => { const c = await lookAtAll(got); { const g = goesOut[i]; const lit = here.filter((h) => !!abs(h.faceUrl)); if (g && castRead.length) g.read = (castRead.map((r, n) => `${lit[n]?.name || n + 1}: here ${r.here || "?"}`).join("; ") + (castAges ? ` · ages ${castAges}` : "")).slice(0, 460); } const objNow = !!c && objectMiss && objectFlags++ === 0; if (objNow) goesOut[i]?.why.push("the key object drawn otherwise than described"); if (c?.extra && extraSaw) goesOut[i]?.why.push(`the extras look saw: ${extraSaw}`); if (c && builtWrong.length) goesOut[i]?.why.push(`build: ${builtWrong.map((x) => x.line).join("; ")}`); const offK = [...agedWrong, ...builtWrong]; return c && (objNow || placeMiss || markMiss || studioMiss || walkStare.length || offK.length) ? { ...c, ...(objNow ? { objectOff: true } : {}), ...(offK.length ? { seen: c.seen.map((v, k) => v && !offK.some((x) => x.k === k)) } : {}), ...(agedWrong.length ? { aged: agedWrong.map((x) => x.line) } : {}), ...(builtWrong.length ? { built: builtWrong.map((x) => x.line) } : {}), ...(placeMiss ? { placeOff: true } : {}), ...(markMiss ? { realMark: true } : {}), ...(studioMiss ? { studio: true } : {}), ...(walkStare.length && !c.lens?.length ? { lens: walkStare } : {}) } : c; };
       // up to three goes: a failed draw is tried again, so is a picture that came back letterboxed (kept
       // only if every go did, and then the cut crops into it), and so is one the look found wrong — told
       // what was wrong. The best of the goes is kept, so a picky look can never leave a scene bare.
@@ -1318,6 +1327,8 @@ export async function generateNarratedStory(opts: {
   }
   // (…and where each scene was set — placeTrace: its place, whether that place had a design sheet, and — for a picture drawn
   //  here — whether its kept go was drawn WITH the sheet; a storyboard's pictures say that on the storyboard)
+  // (…and the story's one key object, "" when the writer gave none — natural-lines.ts → TOLD_KEY_OBJECT)
+  timing.key = String(treatment.keyObject || "");
   try { timing.places = { ...placeTrace({ treatment, castRef: storyCastRef || null, idea: opts.topic }), ...(placePassed ? { passed: placePassed } : {}) }; if (sceneGoes) timing.goes = sceneGoes; }
   catch (e) { console.error(`[story] the places could not be recorded: ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
   // every scene needs a picture on the disk: fetch what is not there, and let a missing one borrow its neighbour's
