@@ -34,10 +34,15 @@ export const MAX_FILM_SECONDS = 300;
  *  turns shots into time takes that pace as its last argument, so a page can be honest about a slow voice. */
 export const SHOT_SECONDS: Record<FilmWay, number> = { acted: 5.8, narrated: 9.5 };
 
-const MIN_SHOTS: Record<FilmWay, number> = { acted: 1, narrated: 3 };
+/* EIGHT SECONDS IS WHERE A STORY STARTS (the owner, 2026-12-15: "30 seconds being the defualt is no good. default needs to be
+ * 8 Seconds as the default minimum"). A told story may be ONE scene — one picture, one or two sentences, one clip — and
+ * then it runs 8 seconds at the usual narrator's pace (ONE_SCENE_SECONDS; a slower voice, in proportion), not a full
+ * scene's 9.5. Two scenes and more are as ever. */
+export const ONE_SCENE_SECONDS = 8;
+const MIN_SHOTS: Record<FilmWay, number> = { acted: 1, narrated: 1 };
 const pace = (way: FilmWay, per?: number): number => (Number(per) >= 2 ? Number(per) : SHOT_SECONDS[way]);
 
-/** The fewest shots a film has: one acted line; three told scenes (a beginning, a middle and an end). A format
+/** The fewest shots a film has: one acted line; one told scene (ONE_SCENE_SECONDS). A format
  *  may ask for more (a horror film is a line and then the scare: two) — every function below takes that floor. */
 export const minShots = (way: FilmWay): number => MIN_SHOTS[way];
 
@@ -62,13 +67,16 @@ export function clampShots(way: FilmWay, n: unknown, o: { min?: number; fallback
  *  stop is the fewest shots that REACH five minutes, a second or four over). */
 export function secondsFor(way: FilmWay, shots: number, per?: number): number {
   const n = Math.max(0, Math.round(Number(shots) || 0));
+  if (way === "narrated" && n === 1) return Math.round(ONE_SCENE_SECONDS * pace(way, per) / SHOT_SECONDS.narrated);
   return Math.min(MAX_FILM_SECONDS, Math.round(n * pace(way, per)));
 }
 
 /** A length as a clock reads it, to the nearest five seconds (an estimate is not said to the second):
  *  20 → "0:20", 87 → "1:25", 300 → "5:00". */
 export function clockLabel(seconds: number): string {
-  const r = Math.max(0, Math.round((Number(seconds) || 0) / 5) * 5);
+  // (under a quarter minute, to the second: the one-scene story's "0:08" is not "0:10")
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  const r = s < 15 ? s : Math.round(s / 5) * 5;
   return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`;
 }
 

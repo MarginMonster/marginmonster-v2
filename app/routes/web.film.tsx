@@ -2068,7 +2068,7 @@ function StoryEnginePick({ value, onPick, chips, tokens, t }: {
                 <b>{name}</b>
               </span>
               <span className="mm-pic-cost">{t("≈ {n} tokens", { n: n.toLocaleString("en-US") })}</span>
-              <small>{kling ? t("the default · 1080p") : <><em className="mm-eng-tag">{t("Premium")}</em>{c.resolution}</>}</small>
+              <small>{kling ? t("Recommended · 1080p") : <><em className="mm-eng-tag">{t("Premium")}</em>{c.resolution}</>}</small>
             </button>
           );
         })}
@@ -3113,7 +3113,7 @@ export default function FilmStudio() {
     if (!tmpl?.dialogue) return;
     // (a next episode is opened with its own length, cast and shape: those are set with it)
     if (restoring.current) return;
-    setScenes(told === "narrated" && canTell ? d.narratedScenes.def : (tmpl?.defaultScenes || 4));
+    setScenes(told === "narrated" && canTell ? d.narratedScenes.def : (tmpl?.minScenes || 1));
     setStoryPick((p) => p.slice(0, told === "narrated" ? 3 : 2));
     // a narrated story is made for a phone, an acted film for a wide screen — until the maker picks a shape
     if (!storyDone.shape) setFilmAspect(told === "narrated" && canTell ? "9:16" : "16:9");
@@ -3408,7 +3408,7 @@ export default function FilmStudio() {
     const nt = d.templates.find((x) => x.key === h.tmpl);
     const openNarrated = !!nt?.dialogue && h.told === "narrated" && (d.narratable || []).includes(h.tmpl);
     setHeroId(h.id);
-    setTemplate(h.tmpl); setScenes(nt?.lipSyncSinger ? mvWant : openNarrated ? d.narratedScenes.def : (nt?.defaultScenes || 6)); setTreatment(null); setFrames([]); setCast([]);
+    setTemplate(h.tmpl); setScenes(nt?.lipSyncSinger ? mvWant : openNarrated ? d.narratedScenes.def : (nt?.minScenes || 1)); setTreatment(null); setFrames([]); setCast([]);
     setTold(openNarrated ? "narrated" : "acted"); setStoryPick([]); setStoryMonster(null); setNarrPick(""); setCapPick(""); setStoryCard(null); setStoryDone({}); setPictures("moving");
     setStillCamera("gentle"); setCamPick(null);
     if (nt?.dialogue) setFilmAspect(openNarrated ? "9:16" : "16:9");
@@ -3841,7 +3841,7 @@ export default function FilmStudio() {
     const o = {
       acted: !tells,
       still: tells && (!d.storyMotion || op.rung === "still"),
-      shots: tells ? d.narratedScenes.def : (nt?.defaultScenes || 6),
+      shots: tells ? d.narratedScenes.def : (nt?.minScenes || 1),
       per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || "English_Trustworth_Man"] : undefined,
     };
     // (priced: filmQuote at this telling — chargeFor; FILM_PRICED=off: 0, and the estimate is shown beside "free")

@@ -33,7 +33,7 @@ test("each chip shows this story's own price on its engine — the same quote th
   // 44 px to the finger; five languages for the new words
   assert.match(f, /\.mm-eng-chip\{[^}]*min-height:44px/);
   const dict = src("../app/lib/ui-i18n-dict.ts");
-  for (const k of ["The motion", "the default · 1080p", "Seedance 2.5 · premium"]) assert.equal(dict.split(`"${k}":`).length - 1, 5, k);
+  for (const k of ["The motion", "Recommended · 1080p", "Seedance 2.5 · premium"]) assert.equal(dict.split(`"${k}":`).length - 1, 5, k);
 });
 
 test("the chips wear each engine's maker's mark (2026-12-15, the owner: \"add the Kling and Seedance logos… Make it premium\")", () => {

@@ -2243,13 +2243,13 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-menu-grid{display:contents;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-gname{display:none;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{grid-column:span 2;aspect-ratio:1 / 1.1547;border-radius:0;box-shadow:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=phone]{grid-row:1;grid-column:2 / 4;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=camcorder]{grid-row:1;grid-column:4 / 6;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=house]{grid-row:2;grid-column:1 / 3;margin-top:-9.6%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=exorcism]{grid-row:2;grid-column:3 / 5;margin-top:-9.6%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=doorbell]{grid-row:2;grid-column:5 / 7;margin-top:-9.6%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=vhs]{grid-row:3;grid-column:2 / 4;margin-top:-9.6%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=pov]{grid-row:3;grid-column:4 / 6;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=phone]{grid-row:1;grid-column:2 / 4;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=camcorder]{grid-row:1;grid-column:4 / 6;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=house]{grid-row:2;grid-column:1 / 3;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism]{grid-row:2;grid-column:3 / 5;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=doorbell]{grid-row:2;grid-column:5 / 7;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=vhs]{grid-row:3;grid-column:2 / 4;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=pov]{grid-row:3;grid-column:4 / 6;margin-top:-9.6%;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{left:12%;right:12%;bottom:17%;padding:18px 4px 4px;align-items:center;text-align:center;background:none;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(2,7,12,.88) 8%,rgba(2,7,12,0) 55%);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt small{display:none;}
@@ -2257,8 +2257,12 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-mcard-pic>.hv-token{animation-name:hvTokenC;}
 @keyframes hvTokenC{from{translate:-50% 0;rotate:-4deg;}to{translate:-50% -7px;rotate:3deg;}}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-soon,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-adult{top:auto;bottom:9%;left:50%;right:auto;translate:-50% 0;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=exorcism] .hv-soon{bottom:5%;}
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=exorcism] .hv-adult{top:7%;bottom:auto;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism] .hv-soon{top:7%;bottom:auto;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt b{color:#fff;font-size:12.5px;line-height:1.15;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard.is-soon .hv-mcard-txt{opacity:1;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic>.hv-token{width:38%;top:12%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism]{filter:drop-shadow(0 0 14px rgba(255,90,60,.45));}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism] .hv-adult{top:auto;bottom:9%;}
 .fh.is-v2.hv-trip .hv-mcard.is-soon .hv-ph small{display:none;}
 .fh.is-v2.hv-trip .hv-menu-group .hv-mcard small{min-height:0;}
 @media(min-width:720px){
