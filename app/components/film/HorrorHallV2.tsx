@@ -2311,7 +2311,7 @@ export const HALL_V2_CSS = `
 /* (THE PHONE'S WORDS ON THE SLIDE — below a desktop the slide is the only way to the templates, so it says so) */
 .fh.is-v2 .hv-sh-hint{display:none;}
 @media(max-width:1023.98px){
-  .fh.is-v2 .hv-sh-hint{display:flex;flex-direction:column;align-items:flex-start;gap:1px;position:absolute;z-index:6;right:3%;top:47%;padding:7px 11px 8px;border-radius:12px;
+  .fh.is-v2 .hv-sh-hint{display:flex;flex-direction:column;align-items:flex-start;gap:1px;position:absolute;z-index:6;right:62%;bottom:-6%;white-space:nowrap;padding:7px 11px 8px;border-radius:12px;
     background:rgba(10,24,18,.82);border:1px solid rgba(214,255,170,.55);box-shadow:0 6px 16px -8px rgba(0,0,0,.7);font:700 11px/1.2 Poppins,system-ui,sans-serif;color:#d6ffaa;pointer-events:none;
     animation:hvHint 2.4s ease-in-out infinite alternate;}
   .fh.is-v2 .hv-sh-hint b{font-size:12.5px;font-weight:800;color:#fff;}
