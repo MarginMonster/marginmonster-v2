@@ -404,6 +404,9 @@ export const refSold = (key: RefEngineKey): readonly RefResolution[] => REF_ENGI
  *              as today's motion), its 2K picture and looks, and the voice, the listen, the portraits and the music bed. */
 export type RefUse = "acted" | "narrated";
 const WHOLE_SECONDS = STORY_MOTION_FILM / STORY_MOTION_LIST;
+/** A told film second on an engine whose own second lists at this — today's arithmetic for any image-to-video engine
+ *  (told-candidates.ts reads it for the bench's estimates): whole seconds asked, the picture, the rest, the action lines. */
+export const toldCostOfList = (list: number): number => (list > 0 ? r4(list * WHOLE_SECONDS + STORY_PICTURES + STORY_REST + STORY_ACTIONS) : 0);
 /** An engine that makes ONE length (Veo: eight seconds) is paid that length for a scene told in less: priced as if every
  *  scene of the story were this short (a told scene is about 9.5 s; the quickest tellings are near seven). */
 export const FIXED_LENGTH_SCENE = 7;

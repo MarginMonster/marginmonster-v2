@@ -230,7 +230,8 @@ test("THE BENCH: operators only, our files only, capped — and a refusal is sho
   // an operator's own shop's avatars only
   assert.ok(loader.includes("const { roster, own } = await benchPeople(shop.id);") && page.includes('db.customAvatar.findMany({ where: { shopId, status: "ready" }'));
   // one take, built by the registry's builder, every file ours, under the cap
-  assert.ok(action.includes("const made = refTake({"));
+  // (…or, for a told-video candidate, by told-candidates.ts's — the same one submit: tests/told-candidates-1214.test.ts)
+  assert.ok(action.includes("const refMade = cand ? null : refTake({"));
   assert.ok(action.includes("const body = benchBody(made.take.input, base);"));
   assert.ok(action.indexOf("submits >= BENCH_MAX_SUBMITS") < action.indexOf("fetch("));
   // ONE request to the provider a submit, and the result never sends another take: nothing is retried or reworded
