@@ -8,10 +8,11 @@ import { filmQuote } from "../app/lib/film-length.ts";
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("two chips, Kling 4 then Seedance 2.5 at 720p — only where STORY_ENGINE_TOGGLE offers them, and never under STORY_ENGINE=today", () => {
-  assert.deepEqual(STORY_TOGGLE_PICKS, ["kling4", "seedance25@720p"]);
-  assert.deepEqual(storyToggleEngines({}, true).map((e) => e.id), ["story:kling4@1080p", "story:seedance25@720p"]);
+  // (2026-12-15, the owner: "Seedance needs to be the 1080 option… Needs the Kling 4 720 and Seedance 2.5 720 also": four)
+  assert.deepEqual(STORY_TOGGLE_PICKS, ["kling4@1080p", "kling4@720p", "seedance25@1080p", "seedance25@720p"]);
+  assert.deepEqual(storyToggleEngines({}, true).map((e) => e.id), ["story:kling4@1080p", "story:kling4@720p", "story:seedance25@1080p", "story:seedance25@720p"]);
   assert.deepEqual(storyToggleEngines({}, false), [], "unset: operators only");
-  assert.equal(storyToggleEngines({ STORY_ENGINE_TOGGLE: "on" }, false).length, 2, "on: every member");
+  assert.equal(storyToggleEngines({ STORY_ENGINE_TOGGLE: "on" }, false).length, 4, "on: every member");
   assert.deepEqual(storyToggleEngines({ STORY_ENGINE_TOGGLE: "off" }, true), [], "off: nobody");
   assert.deepEqual(storyToggleEngines({ STORY_ENGINE: "today" }, true), [], "the way back: no toggle");
   // the action takes a chip's pick exactly where the chips are shown

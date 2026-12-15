@@ -295,7 +295,7 @@ export const tokenPricedSecond = (width: number, height: number, usdPerThousand:
 export const REF_ENGINES: Readonly<Record<RefEngineKey, RefEngine>> = {
   kling4: {
     key: "kling4", name: "Kling 4", endpoint: "kling/v4/reference-to-video", offered: true, priceKey: "kling4",
-    prices: { "720p": 0.157, "1080p": 0.235, "4k": 0.549 }, resolution: "1080p", verified: true,
+    prices: { "720p": 0.157, "1080p": 0.235, "4k": 0.549 }, resolution: "1080p", sold: ["720p", "1080p"], verified: true,
     source: "fal.ai/models/kling/v4/reference-to-video",
     caps: { refImages: 10, startFrame: true, boundVoices: 3, audio: true, minSeconds: 3, maxSeconds: 30, multiShot: true, aspects: ASPECTS_6, realFace: "yes" },
     realFaceSource: "bench take 2026-12-14, one take",
@@ -550,7 +550,8 @@ export function storyEngineFor(o: { picked?: unknown; admin: boolean; env?: Reco
 /** THE TOGGLE'S TWO CHIPS (the owner, 2026-12-14: "Kling 4" the default | "Seedance 2.5 · premium" at 720p — Seedance 1080p
  *  stays for the bench and an operator's switch, never on the step). Shown only where the toggle is offered and a default
  *  engine is on (STORY_ENGINE=today: none). */
-export const STORY_TOGGLE_PICKS: readonly string[] = ["kling4", "seedance25@720p"];
+// (the owner, 2026-12-15: "Seedance needs to be the 1080 option… Needs the Kling 4 720 and Seedance 2.5 720 also": four)
+export const STORY_TOGGLE_PICKS: readonly string[] = ["kling4@1080p", "kling4@720p", "seedance25@1080p", "seedance25@720p"];
 export function storyToggleEngines(env: Record<string, string | undefined> = {}, admin = false): StoryEngine[] {
   if (!storyEngineToggleOffered(env, admin) || !storyEngineDefault(env)) return [];
   const list = STORY_TOGGLE_PICKS.map((p) => storyEnginePick(p)).filter((e): e is StoryEngine => !!e);

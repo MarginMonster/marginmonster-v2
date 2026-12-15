@@ -2068,7 +2068,7 @@ function StoryEnginePick({ value, onPick, chips, tokens, t }: {
                 <b>{name}</b>
               </span>
               <span className="mm-pic-cost">{t("≈ {n} tokens", { n: n.toLocaleString("en-US") })}</span>
-              <small>{kling ? t("Recommended · 1080p") : <><em className="mm-eng-tag">{t("Premium")}</em>{c.resolution}</>}</small>
+              <small>{kling && c.resolution === "1080p" ? <>{t("Recommended")} · 1080p</> : !kling ? <><em className="mm-eng-tag">{t("Premium")}</em>{c.resolution}</> : c.resolution}</small>
             </button>
           );
         })}
@@ -5779,18 +5779,30 @@ export default function FilmStudio() {
     return at > 0 ? [all[at], ...all.slice(0, at), ...all.slice(at + 1)] : all;
   })() : [];
   const roomPlaces = hallV2On && room ? backdropsOf(room.key) : [];
-  const roomExtras = hallV2On ? (<>
-    <div className="fh-sec hv-sec-extras hv-sec-where">
-      <div className="fh-lab"><i>06</i><span id="fh-h-where">{t("Where")}</span></div>
-      <div className="hv-where" role="group" aria-labelledby="fh-h-where">
-        <button type="button" className={`hv-place${filmPlace ? "" : " on"}`} aria-pressed={!filmPlace} onClick={() => setFilmPlace("")}>{t("Anywhere")}</button>
-        {roomPlaces.map((b) => (
-          <button type="button" key={b.key} className={`hv-place${filmPlace === b.key ? " on" : ""}`} aria-pressed={filmPlace === b.key} onClick={() => setFilmPlace(b.key)}>{t(b.label)}</button>
-        ))}
+  // (THE ORDER — the owner, 2026-12-15: "Narrator needs to be first selection when clicking either Narrated option",
+  //  "Captions directly after Narrator", "the engine options should be at bottom before final CTA"): under the type of video,
+  //  the narrator then the captions; the shape and length; then where, the engine, and Start
+  const roomNarrOn = roomPick !== "acted";
+  const roomTop = (roomNarrOn ? 1 : 0) + 1;
+  const roomMid = (roomShape ? 1 : 0) + (roomLength ? 1 : 0);
+  const step = (k: number) => String(4 + k).padStart(2, "0");
+  const roomEngineChips = hallV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
+  const roomExtrasTop = hallV2On ? (<>
+    {roomPick !== "acted" && (
+      <div className="fh-sec hv-sec-extras">
+        <div className="fh-lab"><i>{step(0)}</i><span id="fh-h-voice">{t("Narrator")}</span></div>
+        <div className="hv-voices" key={roomVoiceDef} role="group" aria-labelledby="fh-h-voice">
+          {roomVoices.map((v) => (
+            <div className={`hv-vo${narratorId === v.id ? " on" : ""}`} key={v.id}>
+              <button type="button" className="hv-vo-pick" aria-pressed={narratorId === v.id} onClick={() => setNarrPick(v.id)}><b>{v.label}</b><small>{!narrPick && narratorId === v.id ? t("Our pick") : v.blurb}</small></button>
+              <button type="button" className="hv-vo-play" onClick={() => playVoice(v.id)} aria-label={t("Hear {name}", { name: v.label })} title={t("Hear this voice")}><span><Ico n="sound" size={14} /></span></button>
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+    )}
     <div className="fh-sec hv-sec-extras">
-      <div className="fh-lab"><i>07</i><span id="fh-h-caps">{t("Captions")}</span></div>
+      <div className="fh-lab"><i>{step(roomNarrOn ? 1 : 0)}</i><span id="fh-h-caps">{t("Captions")}</span></div>
       <div className="hv-caps" role="group" aria-labelledby="fh-h-caps">
         {CAPTION_STYLES.map((c) => (
           <button type="button" key={c.key} className={`hv-cap${captions === c.key ? " on" : ""}`} aria-pressed={captions === c.key} title={t(c.blurb)} onClick={() => setCapPick(c.key)}>
@@ -5805,19 +5817,40 @@ export default function FilmStudio() {
         ))}
       </div>
     </div>
-    {roomPick !== "acted" && (
-      <div className="fh-sec hv-sec-extras">
-        <div className="fh-lab"><i>08</i><span id="fh-h-voice">{t("Narrator")}</span></div>
-        <div className="hv-voices" key={roomVoiceDef} role="group" aria-labelledby="fh-h-voice">
-          {roomVoices.map((v) => (
-            <div className={`hv-vo${narratorId === v.id ? " on" : ""}`} key={v.id}>
-              <button type="button" className="hv-vo-pick" aria-pressed={narratorId === v.id} onClick={() => setNarrPick(v.id)}><b>{v.label}</b><small>{!narrPick && narratorId === v.id ? t("Our pick") : v.blurb}</small></button>
-              <button type="button" className="hv-vo-play" onClick={() => playVoice(v.id)} aria-label={t("Hear {name}", { name: v.label })} title={t("Hear this voice")}><span><Ico n="sound" size={14} /></span></button>
-            </div>
-          ))}
-        </div>
+  </>) : null;
+  const roomExtras = hallV2On ? (<>
+    <div className="fh-sec hv-sec-extras hv-sec-where">
+      <div className="fh-lab"><i>{step(roomTop + roomMid)}</i><span id="fh-h-where">{t("Where")}</span></div>
+      <div className="hv-where" role="group" aria-labelledby="fh-h-where">
+        <button type="button" className={`hv-place hv-place-any${filmPlace ? "" : " on"}`} aria-pressed={!filmPlace} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true">?</span><b>{t("Anywhere")}</b></button>
+        {roomPlaces.map((b) => (
+          <button type="button" key={b.key} className={`hv-place${filmPlace === b.key ? " on" : ""}`} aria-pressed={filmPlace === b.key} onClick={() => setFilmPlace(b.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/film-rooms/places/${room?.key}-${b.key}.webp)` }} /><b>{t(b.label)}</b></button>
+        ))}
       </div>
-    )}
+    </div>
+    {roomEngineChips ? (
+      <div className="fh-sec hv-sec-extras hv-sec-engine">
+        <div className="fh-lab"><i>{step(roomTop + roomMid + 1)}</i><span>{t("The motion")}</span></div>
+        {roomEngineChips}
+      </div>
+    ) : null}
+    {/* (THE RECAP — the owner, 2026-12-15: "Last thing before the commit button should repeat back… what is selected. Simply… visuals
+        for the avatars. But again, slim and simple"): one line — their faces, then what they picked */}
+    {roomPicked ? (
+      <div className="hv-picked" aria-label={t("Your film")}>
+        <span className="hv-picked-faces" aria-hidden="true">
+          {[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].slice(0, 4).map((r) => <img key={r.id} src={r.img} alt="" loading="lazy" />)}
+          {!pickedStars.length && !pickedMonster ? <i>?</i> : null}
+        </span>
+        <span className="hv-picked-tx">{[
+          t(roomPicked.name),
+          roomNarrOn ? (CHARACTER_VOICES.find((v) => v.id === narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || "") : "",
+          captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)?.label || ""),
+          filmPlace ? t(roomPlaces.find((p) => p.key === filmPlace)?.label || "") : "",
+          roomEngineChips ? (() => { const e = d.storyEngineChips.find((x) => x.id === storyEngine) || d.storyEngineChips[0]; return `${e.key === "seedance25" ? "Seedance 2.5" : "Kling 4"} ${e.resolution}`; })() : "",
+        ].filter(Boolean).join(" · ")}</span>
+      </div>
+    ) : null}
   </>) : null;
   // (a format's badge — since the ROWS, 2026-11-26, the builder's Genre card's icon, on the genre's own tint)
   const fmtIcon = (key: string, told = false) => {
@@ -5970,7 +6003,8 @@ export default function FilmStudio() {
             v2={d.horrorHallV2 && room.key === "horror" && !genreScene ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
-            engine={roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null}
+            engine={!hallV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null}
+            extrasTop={roomExtrasTop} topSteps={roomTop}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
             casting={roomCasting} summary={roomSummary} t={t} />
         ) : (

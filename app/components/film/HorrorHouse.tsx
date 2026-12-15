@@ -330,28 +330,43 @@ const STUDIO_TIPS = [
   "Pick at least one avatar. Fewer actors are easier for the models to film well.",
   "One actor alone is often the scariest film.",
   "Short and simple ideas come out best. Say who, where, and the one thing that goes wrong.",
+  "Pick a place under Where. One setting keeps every scene in the same room.",
+  "Start with 8 seconds. Check the look, then make it longer.",
+  "Tap ▶ on a narrator to hear them before you pick.",
 ];
-function StudioTip({ calm, t }: { calm: boolean; t: (s: string) => string }) {
+function StudioTip({ calm, t }: { calm: boolean; t: (s: string, p?: Record<string, string | number>) => string }) {
   const [page, setPage] = useState(0);
   const [blink, setBlink] = useState(false);
+  const n = STUDIO_TIPS.length;
   useEffect(() => {
     if (calm) return;
-    const turn = window.setInterval(() => setPage((p) => (p + 1) % STUDIO_TIPS.length), 8000);
+    const turn = window.setInterval(() => setPage((p) => (p + 1) % n), 8000);
+    return () => window.clearInterval(turn);
+  }, [calm, page, n]);
+  useEffect(() => {
+    if (calm) return;
     let b1 = 0, b2 = 0, alive = true;
     const loop = () => { b1 = window.setTimeout(() => { if (!alive) return; setBlink(true); b2 = window.setTimeout(() => { if (alive) { setBlink(false); loop(); } }, 150); }, 2600 + Math.random() * 3400); };
     loop();
-    return () => { alive = false; window.clearInterval(turn); window.clearTimeout(b1); window.clearTimeout(b2); };
+    return () => { alive = false; window.clearTimeout(b1); window.clearTimeout(b2); };
   }, [calm]);
+  const go = (d: number) => setPage((p) => (p + d + n) % n);
   return (
     <div className="fh-tip" role="note">
-      <img className="fh-tip-cat" src={blink ? "/helpurr-film-blink.png?v=1" : "/helpurr-film.png?v=1"} alt="" aria-hidden="true" />
-      <p className="fh-tip-tx" key={page}>{t(STUDIO_TIPS[page])}</p>
-      <button type="button" className="fh-tip-next" onClick={() => setPage((p) => (p + 1) % STUDIO_TIPS.length)} aria-label={t("Next tip")}>›</button>
+      <span className="fh-tip-pet" aria-hidden="true"><img src={blink ? "/helpurr-film-blink.png?v=1" : "/helpurr-film.png?v=1"} alt="" /></span>
+      <span className="fh-tip-bub">
+        <span className="fh-tip-tx" key={page}>{t(STUDIO_TIPS[page])}</span>
+        <span className="fh-tip-nav">
+          <button type="button" className="fh-tip-arw" onClick={() => go(-1)} aria-label={t("Previous tip")}>‹</button>
+          <span className="fh-tip-pg">{page + 1}/{n}</span>
+          <button type="button" className="fh-tip-arw" onClick={() => go(1)} aria-label={t("Next tip")}>›</button>
+        </span>
+      </span>
     </div>
   );
 }
 
-export function FilmHouse({ extras, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ extras, extrasTop, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -388,6 +403,9 @@ export function FilmHouse({ extras, engine, room, away, arrive = true, still = f
   lengthNote?: string;
   /** v2: the film's remaining options (captions, the narrator), asked in the room so the next page asks nothing twice */
   extras?: import("react").ReactNode;
+  /** (v2) the steps that stand right under the type of video — the narrator, the captions — and how many they are */
+  extrasTop?: import("react").ReactNode;
+  topSteps?: number;
   shape?: RoomShape | null;
   total?: string;
   surprise?: { armed: boolean; onTap: () => void } | null;
@@ -1107,6 +1125,7 @@ export function FilmHouse({ extras, engine, room, away, arrive = true, still = f
               </div>
               {/* (v2, a phone: the chosen way, said once — what it is, and what a second of it costs) */}
               {v2 ? (() => { const sel = picks.find((p) => p.key === pick); return sel ? <p className="hv-tell-line" aria-live="polite"><b>{t(sel.name)}</b>{sel.short ? ` — ${t(sel.short)}` : ""}{rates?.[sel.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[sel.key]) })}</em> : null}</p> : null; })() : null}
+              {v2 && extrasTop ? <div className="hv-top-steps">{extrasTop}</div> : null}
             </div>
 
             <div className="fh-sec">
@@ -1158,7 +1177,7 @@ export function FilmHouse({ extras, engine, room, away, arrive = true, still = f
             {length ? (() => {
               const lenSec = (
               <div className="fh-sec">
-                <div className="fh-lab"><i>{v2 ? "05" : "04"}</i><span>{t("How long?")}</span>
+                <div className="fh-lab"><i>{v2 ? String(4 + topSteps + (shape ? 1 : 0)).padStart(2, "0") : "04"}</i><span>{t("How long?")}</span>
                   {shape && !v2 ? (
                     <div className="fh-shapes" id="fh-shapes" role="group" aria-label={t("Shape")}>
                       {shape.options.map((s) => (
@@ -1178,7 +1197,7 @@ export function FilmHouse({ extras, engine, room, away, arrive = true, still = f
               );
               return v2 && shape ? (<>
               <div className="fh-sec hv-sec-shape">
-                <div className="fh-lab"><i>04</i><span id="fh-h-shape">{t("Shape")}</span>
+                <div className="fh-lab"><i>{String(4 + topSteps).padStart(2, "0")}</i><span id="fh-h-shape">{t("Shape")}</span>
                   <div className="fh-shapes" id="fh-shapes" role="group" aria-labelledby="fh-h-shape">
                     {shape.options.map((s) => (
                       <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>
