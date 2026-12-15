@@ -187,6 +187,7 @@ import { priceWay, filmQuote, filmPricedFrom, NARRATOR_PACE } from "../lib/film-
 /** film-length.ts's own filmQuote, by another name: the page's component asks through one that knows the story's engine. */
 const filmQuoteAsIs = filmQuote;
 import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGINES, storyEngineFor, storyEngineRate } from "../lib/film-engine-costs";
+import { storyToggleEngines } from "../lib/film-engine-costs";
 // (2026-12-14 — lean-fallback.ts: a film the lean path will not make is priced at Kling 3, on the page and in the action alike)
 import { priceEngineOfFilm } from "../lib/lean-fallback";
 import { leanCustomAllowed, leanCustomMode, leanMode } from "../lib/lean-scenes";
@@ -416,6 +417,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // is empty for every other account, whose stories move on the default (storyEngineDefault, below: Kling 4)
     storyEngines: isAdminEmail(account.email) ? STORY_ENGINES.map((e) => ({ id: e.id, name: `${REF_ENGINES[e.key].name} ${e.resolution}`, rate: storyEngineRate(e) })) : [],
     storyEngineDefault: storyEngineFor({ admin: isAdminEmail(account.email), env: process.env })?.id || "",
+    // …and THE TOGGLE on the story's Length step (film-engine-costs.ts → storyToggleEngines): Kling 4 | Seedance 2.5 · premium,
+    // where STORY_ENGINE_TOGGLE offers it (unset: operators only, until the owner has seen it)
+    storyEngineChips: storyToggleEngines(process.env, isAdminEmail(account.email)).map((e) => ({ id: e.id, key: e.key, resolution: e.resolution })),
     // (ACTED_LEAN, as the action prices with it — lean-fallback.ts → priceEngineOfFilm)
     leanMode: leanMode(process.env),
     leanAdmin: isAdminEmail(account.email),
@@ -2034,6 +2038,38 @@ function PicturesPick({ value, onPick, media, tokens, t }: {
   );
 }
 
+/* THE ENGINE A MOVING STORY IS MADE ON — the toggle (2026-12-14, the owner: "Kling 4" the default | "Seedance 2.5 · premium").
+ * Two chips under the pictures, in their tiles' own look (no picture: the engine is not a thing to see), each with what THIS
+ * story comes to on it. The pick posts as filmStoryEngine; the action takes it only where the toggle is offered
+ * (film-engine-costs.ts → storyEngineFor). */
+function StoryEnginePick({ value, onPick, chips, tokens, t }: {
+  value: string; onPick: (id: string) => void;
+  chips: ReadonlyArray<{ id: string; key: string; resolution: string }>;
+  /** what the story at the slider's length comes to on this engine */
+  tokens: (id: string) => number;
+  t: (s: string, p?: Record<string, string | number>) => string;
+}) {
+  return (
+    <div className="mm-eng">
+      <div className="mm-pics-h" aria-hidden="true">{t("The motion")}</div>
+      <div className="mm-eng-row" role="group" aria-label={t("The motion")}>
+        {chips.map((c) => {
+          const on = value === c.id;
+          const n = Math.max(0, Math.round(tokens(c.id)));
+          const kling = c.key === "kling4";
+          return (
+            <button type="button" key={c.id} className={`mm-eng-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => onPick(c.id)}>
+              <b>{kling ? "Kling 4" : t("Seedance 2.5 · premium")}</b>
+              <span className="mm-pic-cost">{t("≈ {n} tokens", { n: n.toLocaleString("en-US") })}</span>
+              <small>{kling ? t("the default · 1080p") : c.resolution}</small>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /* THE CAMERA OF A STILL STORY (2026-11-26). The owner, of the still tier: "Image still story line needs optional selects
  * for the image similar to other providers (shake, slight motion, etch etch)". So a story told over its stills says how
  * they move — Gentle (what a still story always did, and stays unless its maker picks another), Zoom in, Zoom out, Pan,
@@ -3269,7 +3305,7 @@ export default function FilmStudio() {
   const actedEngine = priceEngineOfFilm({ narrated: false, ...(d.engineChoice ? engineJobFields(filmEngine) : { dialogueEngine }), photoreal: !tmpl?.drawn && !tmpl?.cartoon && !tmpl?.sing, cast: postedCast, lockVoices: !!postedCast && lockVoices && cast.some((c) => c.voiceId), leanMode: d.leanMode, admin: d.leanAdmin, leanCustom: d.leanCustom, ownFigures: d.ownFigures, script: priceScript?.scenes || null });
   // (…and a told story's: the reference engine an operator picked for it, when one is — the action's own rule)
   // (…and every other story's: the engine a told story moves on when nobody picks — Kling 4 — as the loader named it)
-  const toldPicked = storyEngine !== "today" && (d.storyEngines.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;
+  const toldPicked = storyEngine !== "today" && (d.storyEngines.some((e) => e.id === storyEngine) || d.storyEngineChips.some((e) => e.id === storyEngine) || storyEngine === d.storyEngineDefault) ? storyEngine : undefined;
   // (…and with no engine picked, THE LOADER'S DEFAULT — storyEngineFor's, the one the action makes and charges by — never the
   //  engine-less quote (Seedance 1 Pro Fast): live 2026-12-14, Start said "≈ 105 tokens" and the story then cost 335 on Kling 4.
   //  Only an operator's own "As today" — offered by the operators' list alone — leaves it to the old engine.)
@@ -4145,6 +4181,8 @@ export default function FilmStudio() {
   const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;
   // what the story at the slider's length comes to told each way — the two tiles under the slider (PicturesPick)
   const picTokens = (k: StoryPictures) => filmQuote({ way: lenWay, still: k === "still", scenes: lenPending ?? scenes, per: lenPer }).tokens;
+  // …and what it comes to moved on each engine of the toggle (StoryEnginePick) — each engine's own quote, not the picked one's
+  const engTokens = (id: string) => filmQuoteAsIs({ way: "narrated", still: false, scenes: lenPending ?? scenes, per: lenPer, engine: id }).tokens;
   // A SLIDER CANNOT ASK FIRST PER VALUE. Each length button was armed before it threw a written script away (the
   // page's "tap again" way); a drag passes through a dozen lengths. So with a script on the page a new length is
   // held as PENDING — the thumb shows it, nothing is thrown away — and one calm line under the slider asks, "This
@@ -6956,8 +6994,13 @@ export default function FilmStudio() {
                 {narrated && d.storyMotion && (
                   <PicturesPick value={pictures} onPick={setPictures} media={heroById(heroId)?.media || "shortstory"} tokens={picTokens} t={t} />
                 )}
+                {/* THE TOGGLE: the engine a moving story is made on — Kling 4 or Seedance 2.5 · premium, each at this story's price
+                    (film-engine-costs.ts → storyToggleEngines; STORY_ENGINE_TOGGLE). Where it shows, the operators' list below does not. */}
+                {narrated && d.storyMotion && d.storyEngineChips.length > 1 && pictures !== "still" && (
+                  <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} />
+                )}
                 {/* OPERATORS ONLY: the engine this story's pictures are moved on (film-engine-costs.ts → storyEngineFor) */}
-                {narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && (
+                {!(d.storyEngineChips.length > 1) && narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && (
                   <label className="mm-camrow" style={{ display: "block" }}>
                     <div className="mm-pics-h">Admin · motion engine</div>
                     <select value={storyEngine} onChange={(e) => setStoryEngine(e.target.value)} style={{ width: "100%", minHeight: 44 }}>
@@ -7285,7 +7328,7 @@ export default function FilmStudio() {
           {anchorOn && seedJob && refusedNow.length > 0 && <input type="hidden" name="seedsSkip" value={JSON.stringify(refusedNow)} />}
           {isStoryboard && narrated && editing && <input type="hidden" name="editFrom" value={editing.from} />}
           {isStoryboard && narrated && pictures === "still" && <input type="hidden" name="filmPictures" value="still" />}
-          {isStoryboard && narrated && d.storyEngines.length > 0 && <input type="hidden" name="filmStoryEngine" value={storyEngine} />}
+          {isStoryboard && narrated && (d.storyEngines.length > 0 || d.storyEngineChips.length > 1) && <input type="hidden" name="filmStoryEngine" value={storyEngine} />}
           {/* (…and how its stills move, when its maker picked other than Gentle — a picture's own rides on its scene) */}
           {isStoryboard && lenStill && stillCamera !== "gentle" && <input type="hidden" name="filmStillCamera" value={stillCamera} />}
           {/* (2026-11-25, review of the scene board: while a director's note is being written, Generate waits — sent
@@ -8128,6 +8171,16 @@ a.mm-pace-auto{text-decoration:none;}
 }
 @media(prefers-reduced-motion:reduce){.mm-pic .mm-pic-view img,.mm-pic .mm-pic-view::before,.mm-pic .mm-pic-view::after{animation:none;}}
 [dir=rtl] .mm-pics-h,[dir=rtl] .mm-pic-tag{letter-spacing:0;}
+/* THE TOGGLE (StoryEnginePick): two chips in the picture tiles' look — no picture, 44 px and more to the finger */
+.mm-eng{margin-top:12px;}
+.mm-eng-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.mm-eng-chip{display:flex;flex-direction:column;gap:2px;min-width:0;min-height:44px;padding:10px 12px;text-align:start;border:1.5px solid var(--line,#E4DFCF);background:#fff;border-radius:14px;cursor:pointer;font-family:Poppins,sans-serif;color:var(--ink,#14201A);transition:border-color .15s,box-shadow .15s;}
+.mm-eng-chip:hover{border-color:var(--green2,#1EA85C);}
+.mm-eng-chip.on{border-color:var(--green,#0C7A46);box-shadow:0 0 0 1.5px var(--green,#0C7A46),0 12px 26px -18px rgba(12,122,70,.55);}
+.mm-eng-chip b{font-size:14px;font-weight:800;line-height:1.2;}
+.mm-eng-chip.on b,.mm-eng-chip.on .mm-pic-cost{color:var(--green,#0C7A46);}
+.mm-eng-chip small{font-family:Inter,sans-serif;font-size:11px;font-weight:600;line-height:1.35;color:var(--ink2,#4A554E);}
+@media(min-width:700px){.mm-eng-chip{padding:12px 14px;}.mm-eng-chip b{font-size:15px;}.mm-eng-chip small{font-size:12px;}}
 /* …and the Length CARD says the rung too: a told story's pictures, and what the story comes to */
 .mm-val.mm-val-pics{margin-top:5px;font-size:12px;}
 .mm-val-pics b{font-weight:800;color:var(--ink,#14201A);white-space:nowrap;}

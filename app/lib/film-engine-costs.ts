@@ -547,6 +547,15 @@ export function storyEngineFor(o: { picked?: unknown; admin: boolean; env?: Reco
   const own = o.admin ? fits(storyEnginePick(env.STORY_MOTION_ENGINE)) : null;
   return chosen || own || fits(storyEngineDefault(env));
 }
+/** THE TOGGLE'S TWO CHIPS (the owner, 2026-12-14: "Kling 4" the default | "Seedance 2.5 · premium" at 720p — Seedance 1080p
+ *  stays for the bench and an operator's switch, never on the step). Shown only where the toggle is offered and a default
+ *  engine is on (STORY_ENGINE=today: none). */
+export const STORY_TOGGLE_PICKS: readonly string[] = ["kling4", "seedance25@720p"];
+export function storyToggleEngines(env: Record<string, string | undefined> = {}, admin = false): StoryEngine[] {
+  if (!storyEngineToggleOffered(env, admin) || !storyEngineDefault(env)) return [];
+  const list = STORY_TOGGLE_PICKS.map((p) => storyEnginePick(p)).filter((e): e is StoryEngine => !!e);
+  return list.length > 1 ? list : [];
+}
 /** What a film second of a story moved on it is sold for, in tokens. */
 export const storyEngineRate = (e: Pick<StoryEngine, "key" | "resolution">): number => refEngineRate(e.key, "narrated", e.resolution);
 /** Any engine a film is priced by — a line of the first table, or a story engine — as its one word ("" — neither). */

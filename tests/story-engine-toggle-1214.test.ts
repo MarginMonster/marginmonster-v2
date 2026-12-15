@@ -1,0 +1,37 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { STORY_TOGGLE_PICKS, storyEngineFor, storyToggleEngines } from "../app/lib/film-engine-costs.ts";
+import { filmQuote } from "../app/lib/film-length.ts";
+
+/* 2026-12-14 — the toggle on a told story's Length step: "Kling 4" (default) | "Seedance 2.5 · premium" (720p only). */
+const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+
+test("two chips, Kling 4 then Seedance 2.5 at 720p — only where STORY_ENGINE_TOGGLE offers them, and never under STORY_ENGINE=today", () => {
+  assert.deepEqual(STORY_TOGGLE_PICKS, ["kling4", "seedance25@720p"]);
+  assert.deepEqual(storyToggleEngines({}, true).map((e) => e.id), ["story:kling4@1080p", "story:seedance25@720p"]);
+  assert.deepEqual(storyToggleEngines({}, false), [], "unset: operators only");
+  assert.equal(storyToggleEngines({ STORY_ENGINE_TOGGLE: "on" }, false).length, 2, "on: every member");
+  assert.deepEqual(storyToggleEngines({ STORY_ENGINE_TOGGLE: "off" }, true), [], "off: nobody");
+  assert.deepEqual(storyToggleEngines({ STORY_ENGINE: "today" }, true), [], "the way back: no toggle");
+  // the action takes a chip's pick exactly where the chips are shown
+  assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false, env: { STORY_ENGINE_TOGGLE: "on" } })?.id, "story:seedance25@720p");
+  assert.equal(storyEngineFor({ picked: "story:seedance25@720p", admin: false, env: {} })?.id, "story:kling4@1080p", "not offered: the default");
+});
+
+test("each chip shows this story's own price on its engine — the same quote the charge uses", () => {
+  const k = filmQuote({ way: "narrated", scenes: 3, engine: "story:kling4@1080p" });
+  const s = filmQuote({ way: "narrated", scenes: 3, engine: "story:seedance25@720p" });
+  assert.deepEqual([k.seconds, k.tokens, s.tokens], [29, 335, 615]);
+  assert.equal(filmQuote({ way: "narrated", scenes: 6, engine: "story:kling4@1080p" }).tokens, 660);
+  assert.equal(filmQuote({ way: "narrated", scenes: 6, engine: "story:seedance25@720p" }).tokens, 1205);
+  const f = src("../app/routes/web.film.tsx");
+  assert.ok(f.includes('const engTokens = (id: string) => filmQuoteAsIs({ way: "narrated", still: false, scenes: lenPending ?? scenes, per: lenPer, engine: id }).tokens;'));
+  assert.ok(f.includes("<StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} />"));
+  assert.ok(f.includes('{!(d.storyEngineChips.length > 1) && narrated && d.storyMotion && d.storyEngines.length > 0 && pictures !== "still" && ('), "the operators' list steps aside where the chips show");
+  assert.ok(f.includes("storyEngineChips: storyToggleEngines(process.env, isAdminEmail(account.email)).map("));
+  // 44 px to the finger; five languages for the new words
+  assert.match(f, /\.mm-eng-chip\{[^}]*min-height:44px/);
+  const dict = src("../app/lib/ui-i18n-dict.ts");
+  for (const k of ["The motion", "the default · 1080p", "Seedance 2.5 · premium"]) assert.equal(dict.split(`"${k}":`).length - 1, 5, k);
+});
