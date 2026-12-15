@@ -150,6 +150,32 @@ export function toldOnePlace(scenes: number): string {
 export const TOLD_NO_READOUT = "NOTHING TO READ IN A PICTURE — a VISUAL never asks for an exact time, number or word on a thing (no \"a clock reading 3:17\", no room number on a door, no name on a badge or a screen): pictures that move redraw every digit and letter differently. A clock, a sign or a screen may be IN the picture, glowing, but what it says is told by the CAPTION, never drawn — unless the idea itself turns on that time or number.";
 /** ONE VIEW A PICTURE (live 2026-12-14, the Mystery's first VISUAL: "WIDE: … ; CLOSE ON INSET: Daniel slides an envelope…" — a
  *  picture-in-picture asked for in so many words). Beside TOLD_NO_CAMERA; also cleaned in code (story-picture.ts → noInset). */
+/** ONE KEY OBJECT, ONE DESCRIPTION (live 2026-12-14, the Comedy run: "the last slice of birthday cake … in a box labelled SALAD" was
+ *  a plastic box with a white slice, then a WHOLE blue cake under a dome, then an empty clamshell). Like a place's sheet, but
+ *  words only: the writer gives the one thing that comes back ONE exact description, and every picture of it is told it word
+ *  for word (narrated-story.server.ts → objectNote). */
+export const TOLD_KEY_OBJECT = "ONE KEY OBJECT, THE SAME IN EVERY PICTURE — when ONE thing (not a person, not a place) is in two or more VISUALs — the slice of cake, the letter, the music box — also return \"keyObject\": \"<a short plain name> — <ONE exact description: its container, colours, size and what is in it>\" (e.g. \"the cake slice — one slice of white birthday cake with blue icing in a small clear plastic takeaway box with a snap lid\"). Every VISUAL that shows it calls it by that name and keeps it that same thing: only its state changes (lid on, open, empty). An empty string when no one thing comes back.";
+/** …AND WRITTEN WORDS ARE HEARD, NEVER READ (the same run: the box's "SALAD" label is never drawn readable — NOTHING TO READ): the
+ *  writer never makes a written word the thing a picture must show. */
+export const TOLD_WORDS_HEARD = "WRITTEN WORDS ARE HEARD, NOT READ — when the idea turns on written words (a label, a note, a sign, a message), the CAPTION says them; the VISUAL shows the thing they are on (\"a box with a handwritten label\") and never needs them read.";
+/** The key object as the writer gave it: { name, look }, or null. */
+export function keyObjectOf(raw: unknown): { name: string; look: string } | null {
+  const s = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().replace(/^key object:\s*/i, "") : "";
+  const m = /^(.{2,60}?)\s*(?:—|–|:| - )\s*(.{10,})$/.exec(s);
+  if (!m) return null;
+  return { name: m[1].replace(/["“”]/g, "").trim(), look: m[2].replace(/["“”]/g, "").trim().slice(0, 300) };
+}
+const OBJECT_STOP = new Set(["the", "a", "an", "of", "in", "on", "with", "his", "her", "their", "last", "one", "old", "little", "small", "big"]);
+/** Do these words show the key object — any of its name's own words, whole? */
+export function objectIn(name: string, words: string | null | undefined): boolean {
+  const w = String(words || "");
+  const parts = String(name || "").toLowerCase().split(/[^\p{L}]+/u).filter((p) => p.length >= 3 && !OBJECT_STOP.has(p));
+  return parts.some((p) => new RegExp("\\b" + p + "(?:e?s)?\\b", "i").test(w));
+}
+/** What every picture that shows it is told, word for word. */
+export function objectNote(o: { name: string; look: string }): string {
+  return "THE KEY OBJECT, THE SAME OBJECT IN EVERY SCENE: " + o.name + " is " + o.look + ". Draw it exactly so — never bigger, whole, another colour or another container; only its state may differ here, as these words say (lid on, open, empty).";
+}
 export const TOLD_ONE_VIEW = "ONE VIEW A PICTURE — each VISUAL is ONE camera on ONE moment: never an inset, an insert, a close-up inside a wide, a split screen, \"CLOSE ON\", \"CUT TO\" or a second view of anything. A detail that matters is part of that one view, or its own scene.";
 export const TOLD_NO_CAMERA = "NOBODY LOOKS AT THE CAMERA — a VISUAL never turns anyone toward the camera, the lens or the viewer: they look at what is in the scene (the phone, the board, the door, each other).";
 /** AN EMPTY CAST IS A FAULT (2026-12-14, live bd93e975: the writer returned "cast": [] — no outfit for anybody, and the porter
