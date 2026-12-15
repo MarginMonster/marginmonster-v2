@@ -642,7 +642,7 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
   assert.ok(motionPrompt("x", "walk").length > 100);
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";'));
-  const a = srv.indexOf("        } else if (asked) {"), b = srv.indexOf("prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i]), durationSec: ask, ...(o.cams?.[i] === \"detail\" ? { cameraFixed: true } : {}) });"), c = srv.indexOf("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durationSec: ask });");
+  const a = srv.indexOf("        } else if (asked) {"), b = srv.indexOf("prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i], o.several?.has(seed)), durationSec: ask, ...(o.cams?.[i] === \"detail\" ? { cameraFixed: true } : {}) });"), c = srv.indexOf("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durationSec: ask });");
   assert.ok(a > 0 && b > a && c > b, "a line: the action prompt; none: the picture held");
   // the line is written for every moving story now (one call), and handed over by its picture
   const nar = read("app", "lib", "narrated-story.server.ts");
@@ -895,7 +895,7 @@ test("A TWO-PERSON SHOT IS WRITTEN SMALL, AND TODAY'S ENGINE IS TOLD THE HEAD CO
   assert.ok(nar.includes("const everyone = [...new Set([...(opts.cast || []).map((c) => c?.name || \"\").filter(Boolean), ...cards.map((c) => c.name)])];"));
   assert.ok(nar.includes("const headsOf = (s: { visual?: string | null; cam?: unknown }): number => headsIn(s.visual, sceneShot(s), everyone.filter((n) => presentIn(n, s.visual || \"\")).length);"));
   assert.ok(nar.includes("people: headsOf(s), seconds:") && nar.includes("...(sceneHeads.size ? { heads: sceneHeads } : {}),"));
-  assert.ok(read("app", "lib", "story-motion.server.ts").includes("prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i]), durationSec: ask, "));
+  assert.ok(read("app", "lib", "story-motion.server.ts").includes("prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i], o.several?.has(seed)), durationSec: ask, "));
 });
 
 /* A DETAIL WAS PULLED BACK (2026-12-14, a Drama film): "a flour-dusted hand lifts a worn recipe card" — the engine pulled
@@ -919,10 +919,51 @@ test("A DETAIL'S CAMERA IS LOCKED — in the engine's own prompt and in the requ
   }
   // asked for a DETAIL scene that has an action line — the held-picture path (what members get today) is as it was
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes('prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i]), durationSec: ask, ...(o.cams?.[i] === "detail" ? { cameraFixed: true } : {}) });'));
+  assert.ok(srv.includes('prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i], o.several?.has(seed)), durationSec: ask, ...(o.cams?.[i] === "detail" ? { cameraFixed: true } : {}) });'));
   assert.ok(srv.includes('prompt: motionPrompt(o.visuals[i] || "", o.cams?.[i]), durationSec: ask });'));
   // THE WRITER: a detail's line is tiny, and its camera does not move
   const p = sceneActionsPrompt([{ visual: "A detail: a flour-dusted hand on a recipe card.", seconds: 7, shot: "detail" }], []);
   assert.ok(p.includes("The camera is LOCKED: it does not move at all. Keep the action TINY — fingers closing, a card lifting an inch, a thumb moving across it — one small motion that lasts the seconds."));
   assert.ok(!p.includes("The camera holds or creeps in."));
+});
+
+test("WHAT IS ON A PERSON STAYS ON THEM, AND A CROWD STANDS AS IT IS — said to today's engine wherever two or more share the picture", async () => {
+  const { companyIn } = await import("../app/lib/ref-engines.ts");
+  // who else is in it: two or three of the cast — several; words that put others in the room, or four of the cast — a crowd
+  assert.equal(companyIn("DANIEL and OMAR at the cake table.", "two", 2), "several");
+  assert.equal(companyIn("DANIEL, OMAR and MEI by the door.", "wide", 3), "several");
+  assert.equal(companyIn("DANIEL and OMAR at the cake table, a crowd of coworkers behind them.", "wide", 2), "crowd");
+  assert.equal(companyIn("MEI on the stage, the audience below.", "wide", 1), "crowd");
+  assert.equal(companyIn("Four of them around the table.", "wide", 4), "crowd");
+  assert.equal(companyIn("MEI alone at the window.", "close", 1), "");
+  assert.equal(companyIn("An empty kitchen.", "wide", 0), "");
+  assert.equal(companyIn("A hand on the cake knife, guests behind.", "detail", 2), "", "a detail holds no whole person");
+  // the engine's prompt: the sentence, only when told so — and it names nothing in the picture
+  const WORN = " Nothing on anyone's face, hands or clothes appears, spreads, or moves to another person; what each person wears and carries at the first frame is what they wear and carry at the last.";
+  const two = actionMotionPrompt("OMAR turns his head toward the cake.", 2, "two", true);
+  assert.ok(two.includes(WORN));
+  assert.ok(two.indexOf("Exactly 2 people are in this shot") < two.indexOf(WORN) && two.indexOf(WORN) < two.indexOf("Nobody looks at the camera"));
+  // a crowd: no head count (it cannot be trusted there), and still the sentence
+  const crowd = actionMotionPrompt("OMAR turns his head toward the cake.", 0, "wide", true);
+  assert.ok(crowd.includes(WORN) && !crowd.includes("Exactly"));
+  for (const off of [undefined, false, null]) assert.equal(actionMotionPrompt("He turns.", 1, "close", off as boolean), actionMotionPrompt("He turns.", 1, "close"), String(off));
+  assert.ok(!actionMotionPrompt("He turns.", 1, "close").includes("Nothing on anyone's"));
+  assert.ok(!/\b(?:frosting|blood|mud|bandage|glasses|hat)\b/i.test(WORN), "it names nothing new");
+  // the line's writer: a crowd is marked, and the line stays on the named people
+  const p = sceneActionsPrompt([
+    { visual: "DANIEL and OMAR at the cake table, a crowd of coworkers behind them.", seconds: 9, shot: "wide", crowd: true },
+    { visual: "MEI alone at the window.", seconds: 8, shot: "close" },
+  ], ["DANIEL", "OMAR", "MEI"]);
+  assert.equal(p.split("\nOTHERS IN FRAME: a crowd beside the named people").length - 1, 1, "only the crowd scene is marked");
+  assert.ok(p.includes("- A CROWD (marked OTHERS IN FRAME, or four or more PEOPLE IN FRAME): the line stays on the NAMED people only"));
+  assert.ok(p.includes("Everyone else in the picture stands as they are, small shifts of weight only"));
+  // in the code: the story works it out by the picture and hands it to the writer and to today's engine
+  const nar = read("app", "lib", "narrated-story.server.ts");
+  assert.ok(nar.includes("companyIn(s.visual, sceneShot(s), everyone.filter((n) => presentIn(n, s.visual || \"\")).length);"));
+  assert.ok(nar.includes("({ crowd: companyOf(s) === \"crowd\", visual: s.visual || \"\","));
+  assert.ok(nar.includes("...(sceneSeveral.size ? { several: sceneSeveral } : {}),"));
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes("prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i], o.several?.has(seed)), durationSec: ask, "));
+  // …and a scene with no action line (what members get today) is asked exactly as before
+  assert.ok(srv.includes("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durati"));
 });
