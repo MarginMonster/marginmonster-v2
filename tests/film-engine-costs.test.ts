@@ -35,7 +35,7 @@ test("ONE TABLE: every engine a film can be made on is in it, with the list pric
   // the list prices are the engines' own (the table is a leaf, so it writes them again — held equal here)
   assert.equal(FILM_ENGINE_COSTS.kling4.list, LEAN_ENGINES.kling4.perSecond);
   assert.equal(FILM_ENGINE_COSTS.kling4flash.list, LEAN_ENGINES.kling4flash.perSecond);
-  for (const k of ["seedance15", "pixverse6", "wan26f"] as const) assert.equal(FILM_ENGINE_COSTS[k].list, TRIAL_DIALOGUE_ENGINES[k].perSecond, k);
+  for (const k of ["pixverse6", "wan26f"] as const) assert.equal(FILM_ENGINE_COSTS[k].list, TRIAL_DIALOGUE_ENGINES[k].perSecond, k);
   assert.equal(FILM_ENGINE_COSTS.storymotion.list, MOTION_USD_PER_SECOND);
   assert.ok(read("app", "lib", "film-dialogue.server.ts").includes("fal O3 pro $0.14"), "Kling 3 Omni pro's list price, where the engine is");
   assert.equal(FILM_ENGINE_COSTS.kling3.list, 0.14);

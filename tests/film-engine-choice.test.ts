@@ -18,7 +18,7 @@ const read = (...p: string[]): string => fs.readFileSync(path.join(here, "..", .
 const count = (s: string, sub: string): number => s.split(sub).length - 1;
 
 test("the list: Kling 4 (recommended, the default), Kling 4 Flash, Kling 3, Veo 3, then the cheaper engines — each priced a second", () => {
-  assert.deepEqual(FILM_ENGINE_OPTIONS.map((o) => o.key), ["kling4", "kling4flash", "kling3", "veo", "seedance15", "pixverse6", "wan26f"]);
+  assert.deepEqual(FILM_ENGINE_OPTIONS.map((o) => o.key), ["kling4", "kling4flash", "kling3", "veo", "pixverse6", "wan26f"]);
   assert.equal(DEFAULT_FILM_ENGINE, "kling4");
   assert.deepEqual(FILM_ENGINE_OPTIONS.filter((o) => o.tag === "recommended").map((o) => o.key), ["kling4"]);
   const price = Object.fromEntries(FILM_ENGINE_OPTIONS.map((o) => [o.key, o.perSecond]));
@@ -27,7 +27,7 @@ test("the list: Kling 4 (recommended, the default), Kling 4 Flash, Kling 3, Veo 
   assert.equal(price.kling4, LEAN_ENGINES.kling4.perSecond);
   assert.equal(price.kling4flash, LEAN_ENGINES.kling4flash.perSecond);
   assert.equal(price.kling3, 0.14, "fal's O3 pro with sound — today's take");
-  for (const k of ["seedance15", "pixverse6", "wan26f"] as const) assert.equal(price[k], TRIAL_DIALOGUE_ENGINES[k].perSecond, k);
+  for (const k of ["pixverse6", "wan26f"] as const) assert.equal(price[k], TRIAL_DIALOGUE_ENGINES[k].perSecond, k);
   for (const o of FILM_ENGINE_OPTIONS) { assert.ok(o.perSecond > 0 && o.name && o.blurb, o.key); assert.ok(!/"/.test(o.blurb)); }
   assert.match(filmEngineOption("kling4flash")!.blurb, /cheaper drafts/);
   assert.equal(perSecondLabel(0.235), "$0.235/s");
@@ -51,16 +51,16 @@ test("a pick reaches the job: the lean engines as filmEngine; Veo as dialogueEng
   assert.deepEqual(engineJobFields("kling4flash"), { filmEngine: "kling4flash", dialogueEngine: "kling3" });
   assert.deepEqual(engineJobFields("kling3"), { filmEngine: "kling3", dialogueEngine: "kling3" });
   assert.deepEqual(engineJobFields("veo"), { filmEngine: "veo", dialogueEngine: "veo" });
-  for (const k of ["seedance15", "pixverse6", "wan26f"] as const) {
+  for (const k of ["pixverse6", "wan26f"] as const) {
     const f = engineJobFields(k);
     assert.deepEqual(f, { filmEngine: k, dialogueEngine: "kling3", filmTrialEngine: k });
     assert.equal(trialEngineOf(f.filmTrialEngine), k, "a key today's trial path takes");
   }
   // the lean path takes exactly the two Kling 4 picks
   assert.ok(leanEngineOf(engineJobFields("kling4").filmEngine) && leanEngineOf(engineJobFields("kling4flash").filmEngine));
-  for (const k of ["kling3", "veo", "seedance15"] as const) assert.equal(leanEngineOf(engineJobFields(k).filmEngine), null);
+  for (const k of ["kling3", "veo", "pixverse6"] as const) assert.equal(leanEngineOf(engineJobFields(k).filmEngine), null);
   // nothing posted that is not ours is a pick
-  for (const bad of ["", "kling5", "KLING4", null, 4, "trial:wan26f"]) assert.equal(filmEngineOf(bad), "", String(bad));
+  for (const bad of ["", "kling5", "KLING4", null, 4, "trial:wan26f", "seedance15"]) assert.equal(filmEngineOf(bad), "", String(bad));
   assert.equal(filmEngineOf(" kling4flash "), "kling4flash");
 });
 

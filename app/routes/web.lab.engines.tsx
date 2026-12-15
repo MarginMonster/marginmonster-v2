@@ -22,6 +22,7 @@ import { requireWebIdentity } from "../lib/web-auth.server";
 import { benchBody, BENCH_MAX_SUBMITS } from "../lib/kling-bench";
 import { REF_ENGINES, REF_READ, refEngineRate, type RefEngineKey } from "../lib/film-engine-costs";
 import { REF_BODY_KNOWN, falQueueUrl, refQueueUrls, refTake, refTakeTokens, refVideoUrl, refVoiceWay, refVoiceWord, refWord, type RefVoice } from "../lib/ref-engines";
+import { TOLD_CANDIDATES, TOLD_CANDIDATES_READ, toldCandidateCost, toldCandidateOf, toldCandidateRate, toldCandidateStory, toldCandidateTake, toldCandidateTokens } from "../lib/told-candidates";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, ELEMENT_VOICE_FILE, KNOWN_KLING_VOICES, VOICE_SAMPLE_V } from "../lib/take-elements";
 
 let submits = 0;
@@ -78,7 +79,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const e = REF_ENGINES[k];
     return { key: k, name: e.name, endpoint: e.endpoint, offered: e.offered, verified: e.verified, prices: e.prices, resolution: e.resolution, caps: e.caps, note: e.note || "", source: e.source, acted: refEngineRate(k, "acted"), narrated: refEngineRate(k, "narrated"), word: refWord(k, 1), voiceWay: refVoiceWay(k), voiceWord: refVoiceWord(k) };
   });
-  return json({ engines, roster, own, read: REF_READ, cap: BENCH_MAX_SUBMITS, hasKey: !!process.env.FAL_KEY });
+  // (…and the told-video CANDIDATES — told-candidates.ts: today's engine as the baseline, then what could stand in for it)
+  const candidates = TOLD_CANDIDATES.map((c) => ({ ...c, cost: toldCandidateCost(c.key), rate: toldCandidateRate(c.key), s29: toldCandidateStory(c.key, 29), s57: toldCandidateStory(c.key, 57) }));
+  return json({ engines, candidates, candidatesRead: TOLD_CANDIDATES_READ, roster, own, read: REF_READ, cap: BENCH_MAX_SUBMITS, hasKey: !!process.env.FAL_KEY });
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -108,11 +111,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // (no voice on file for this engine: nothing is made for them here — the take is not sent, and the page says why)
       else return json({ error: `${who.name} has no ${way === "sample" ? "voice sample" : "Kling voice"} on file — none is made here, and nothing was sent` }, { status: 400 });
     }
-    const made = refTake({
+    // (a told-video CANDIDATE — told-candidates.ts: one start still and the words, as its own endpoint takes them; no cast, no voice)
+    const cand = toldCandidateOf(form.get("engine"));
+    const refMade = cand ? null : refTake({
       engine: String(form.get("engine") || ""), prompt: String(form.get("prompt") || ""), refs, start: String(form.get("start") || ""),
       seconds: Number(form.get("seconds")), aspect: String(form.get("aspect") || ""), resolution: String(form.get("resolution") || "") || undefined,
       audio: String(form.get("audio") || "1") !== "0", ...(voice ? { voice } : {}),
     });
+    const made = cand ? toldCandidateTake({ engine: cand.key, prompt: form.get("prompt"), start: form.get("start"), seconds: Number(form.get("seconds")) }) : refMade;
+    if (!made) return json({ error: "engine?" }, { status: 400 });
     if (!made.ok) return json({ error: made.error }, { status: 400 });
     const base = (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "");
     const body = benchBody(made.take.input, base);
@@ -131,7 +138,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     asked.set(id, { status: falQueueUrl(got.status_url) || usual.status, response: falQueueUrl(got.response_url) || usual.response, endpoint: made.take.endpoint });
     return json({
       ok: true, id, engine: made.take.engine, sent: body.input, seconds: made.take.seconds, resolution: made.take.resolution, cost: made.take.cost,
-      acted: refTakeTokens(made.take, "acted"), narrated: refTakeTokens(made.take, "narrated"),
+      ...(refMade?.ok ? { acted: refTakeTokens(refMade.take, "acted"), narrated: refTakeTokens(refMade.take, "narrated") } : cand ? { narrated: toldCandidateTokens(cand.key, made.take.seconds) } : {}),
     });
   }
 
@@ -139,8 +146,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const id = String(form.get("id") || "").trim();
     if (!/^[\w-]{8,80}$/.test(id)) return json({ error: "id?" }, { status: 400 });
     const engine = REF_BODY_KNOWN.find((k) => k === String(form.get("engine") || ""));
-    if (!engine) return json({ error: "engine?" }, { status: 400 });
-    const at = asked.get(id) || { ...refQueueUrls(REF_ENGINES[engine].endpoint, id), endpoint: REF_ENGINES[engine].endpoint };
+    const endpoint = engine ? REF_ENGINES[engine].endpoint : toldCandidateOf(form.get("engine"))?.endpoint || "";
+    if (!endpoint) return json({ error: "engine?" }, { status: 400 });
+    const at = asked.get(id) || { ...refQueueUrls(endpoint, id), endpoint };
     const s = await fetch(at.status, { headers: auth });
     const stText = await s.text();
     let st: { status?: string } = {};
@@ -186,6 +194,14 @@ export default function EngineBench() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [pending, setPending] = useState<number | null>(null);
   const e = d.engines.find((x) => x.key === engine);
+  // the told-video candidates: their own engine, still, seconds and words — the same Run list
+  const [cKey, setCKey] = useState<string>(d.candidates[0]?.key || "");
+  const [cStart, setCStart] = useState("");
+  const [cSeconds, setCSeconds] = useState(8);
+  const [cPrompt, setCPrompt] = useState("");
+  const c = d.candidates.find((x) => x.key === cKey);
+  const today = d.candidates.find((x) => x.baseline);
+  const cEstimate = c ? Math.round(c.perSecond * cSeconds * 100) / 100 : 0;
   const people = [...d.own, ...d.roster];
   const toggle = (u: string) => setPicked((p) => (p.includes(u) ? p.filter((x) => x !== u) : [...p, u]));
   const patch = (n: number, w: Partial<Run>) => setRuns((rs) => rs.map((r) => (r.n === n ? { ...r, ...w } : r)));
@@ -196,6 +212,13 @@ export default function EngineBench() {
     setRuns((rs) => [{ n, engine: e.key, name: e.name, state: "sending", began: Date.now() }, ...rs]);
     setPending(n);
     send.submit({ intent: "submit", engine: e.key, prompt, refs: JSON.stringify(picked), start, voiceOf: e.voiceWay ? voiceOf : "", seconds: String(seconds), aspect, resolution, audio: audio ? "1" : "0" }, { method: "post" });
+  };
+  const runCandidate = () => {
+    if (!c || send.state !== "idle") return;
+    const n = runs.length + 1;
+    setRuns((rs) => [{ n, engine: c.key, name: `${c.baseline ? "BASELINE" : "CANDIDATE"} · ${c.name} · ${c.resolution}`, state: "sending", began: Date.now() }, ...rs]);
+    setPending(n);
+    send.submit({ intent: "submit", engine: c.key, prompt: cPrompt, start: cStart, seconds: String(cSeconds) }, { method: "post" });
   };
   // the submit's answer: an id to wait on, the provider's refusal at the door, or our own reason for not sending
   useEffect(() => {
@@ -302,6 +325,32 @@ export default function EngineBench() {
         </button>
       </div>
 
+      {/* TOLD-VIDEO CANDIDATES (told-candidates.ts): what could move a told story when today's engine goes. Bench only. */}
+      <div style={box}>
+        <div style={{ background: "#FFF4D6", border: "1px solid #E0C36A", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}>CANDIDATES · what could move a told story when today's engine goes · image-to-video: one start still and the words, no cast · not on any member's path · prices read {d.candidatesRead}</div>
+        <label style={lab} htmlFor="ec-engine">Told-video engine</label>
+        <select id="ec-engine" style={field} value={cKey} onChange={(ev) => setCKey(ev.target.value)}>
+          {d.candidates.map((x) => <option key={x.key} value={x.key}>{x.baseline ? "BASELINE" : "CANDIDATE"} — {x.name} · {x.resolution} · ${x.perSecond}/s — {x.endpoint}</option>)}
+        </select>
+        {c && (
+          <p style={{ fontSize: 12, margin: "8px 0 0", color: "#4A554E", lineHeight: 1.5 }}>
+            {c.baseline ? "BASELINE — today's engine, asked exactly as a member's scene asks it." : "CANDIDATE — compared here only."} Read price: ${c.perSecond} a second at {c.resolution}. Sound: {c.sound === "off" ? "sent off" : "its request has no switch for it"}. {c.minSeconds}–{c.maxSeconds} s ({c.secondsFrom}). {c.status}
+            <br />If it were the members' engine (an estimate — everything beside the engine's second as today): ≈ {c.rate} tokens / second; a 29 s story {c.s29} tokens, a 57 s story {c.s57}{today && !c.baseline ? ` (today ${today.s29} and ${today.s57})` : ""}.
+          </p>
+        )}
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2fr)", gap: 8 }}>
+          <div><label style={lab} htmlFor="ec-sec">Seconds</label>
+            <input id="ec-sec" style={field} type="number" min={2} max={20} value={cSeconds} onChange={(ev) => setCSeconds(Number(ev.target.value) || 0)} /></div>
+          <div><label style={lab} htmlFor="ec-start">Start still — a path of ours, e.g. /renders/…jpg</label>
+            <input id="ec-start" style={field} value={cStart} onChange={(ev) => setCStart(ev.target.value)} placeholder="/renders/…" /></div>
+        </div>
+        <label style={lab} htmlFor="ec-prompt">The words — the scene's action</label>
+        <textarea id="ec-prompt" style={{ ...field, minHeight: 90 }} value={cPrompt} onChange={(ev) => setCPrompt(ev.target.value)} />
+        <p style={{ fontSize: 12, color: "#4A554E", margin: "8px 0" }}>The same still and the same words on each engine is the comparison. {cSeconds} s on {c?.name}: about ${cEstimate.toFixed(2)} by its page's price.</p>
+        <button type="button" onClick={runCandidate} disabled={!d.hasKey || !c || send.state !== "idle" || !cPrompt.trim() || !cStart.trim()} style={{ background: "#0C7A46", color: "#fff", border: 0, borderRadius: 10, padding: "12px 18px", fontWeight: 700, fontSize: 15, minHeight: 44, cursor: "pointer", opacity: !d.hasKey || !cPrompt.trim() || !cStart.trim() ? 0.5 : 1 }}>
+          {send.state !== "idle" ? "Sending…" : `Run one ${c?.baseline ? "baseline" : "candidate"} take · ≈ $${cEstimate.toFixed(2)}`}
+        </button>
+      </div>
       {runs.map((r) => (
         <div key={r.n} style={{ ...box, borderColor: r.state === "refused" || r.state === "error" ? "#b3261e" : r.state === "done" ? "#0C7A46" : "#d8d2c2" }}>
           <div style={{ fontSize: 13, fontWeight: 700 }}>#{r.n} · {r.name} · {r.state === "sending" ? "sending…" : r.state === "waiting" ? `waiting (${r.status || "queued"})` : r.state === "done" ? "made" : r.state === "refused" ? `refused by the provider${r.http ? ` (HTTP ${r.http})` : ""}` : "not sent"}</div>

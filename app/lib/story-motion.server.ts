@@ -116,6 +116,9 @@ export async function animateScenes(o: {
   /** HOW MANY OF THE CAST are in each picture, by its picture (ref-engines.ts → headsIn): said to today's engine with a
    *  scene's action line. A picture not in it is not given a count. */
   heads?: ReadonlyMap<string, number>;
+  /** THE PICTURES TWO OR MORE PEOPLE SHARE, a crowd included (ref-engines.ts → companyIn): today's engine is told that
+   *  what is on each person stays on them. */
+  several?: ReadonlySet<string>;
 }): Promise<MotionResult> {
   const N = o.seeds.length;
   const out: MotionResult = { clips: new Array(N).fill(null), made: 0, reused: 0, seconds: 0, faults: [], looks: [], outcomes: [] };
@@ -157,7 +160,7 @@ export async function animateScenes(o: {
           id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);
         } else if (asked) {
           // (today's engine, ASKED TO ACT: the line and what is held — never the scene's own words)
-          id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i]), durationSec: ask, ...(o.cams?.[i] === "detail" ? { cameraFixed: true } : {}) });
+          id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i], o.several?.has(seed)), durationSec: ask, ...(o.cams?.[i] === "detail" ? { cameraFixed: true } : {}) });
         } else {
           id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: motionPrompt(o.visuals[i] || "", o.cams?.[i]), durationSec: ask });
         }

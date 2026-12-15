@@ -113,8 +113,14 @@ export const engineRate = (key: PriceEngineKey): number => tokensPerSecondFor(FI
 export const DEFAULT_PRICE_ENGINE: Readonly<Record<EngineTelling, PriceEngineKey>> = { acted: "kling4", narrated: "storymotion", still: "stills" };
 
 /** TAKEN OFF (the owner, 2026-12-14: "remove veo."): offered to nobody, an operator included. Its line of the table and
- *  its path stay — a film already queued on it is still made and still priced. */
-export const RETIRED_ENGINES: readonly PriceEngineKey[] = ["veo"];
+ *  its path stay — a film already queued on it is still made and still priced. (Seedance 1.5 Pro is here for another
+ *  reason: its provider removed it — REMOVED_ENGINE_RUNS_ON, below.) */
+export const RETIRED_ENGINES: readonly PriceEngineKey[] = ["veo", "seedance15"];
+/** GONE AT THE PROVIDER (fal removed Seedance 1.5 Pro on 2026-11-11 — fal-video-body.ts → REMOVED_ENDPOINTS): a job that
+ *  still names one — stored before, or posted by hand — is made on the engine named here (film-dialogue.server.ts: a key
+ *  that is no trial engine is today's Kling 3), so that is the engine it is priced on. Its own line of the table stays for
+ *  the films already made on it. */
+export const REMOVED_ENGINE_RUNS_ON: Readonly<Partial<Record<PriceEngineKey, PriceEngineKey>>> = { seedance15: "kling3" };
 /** Is this engine offered to this account? One whose cost is not verified: operators only. One taken off: nobody. */
 export const engineOfferedTo = (key: unknown, admin: boolean): boolean => {
   const k = priceEngineOf(key);
@@ -128,7 +134,7 @@ export const engineOfferedTo = (key: unknown, admin: boolean): boolean => {
  *   Veo, else Kling 4. */
 export function priceEngineOfJob(o: { narrated: boolean; still?: boolean; filmEngine?: unknown; dialogueEngine?: unknown; filmTrialEngine?: unknown; /** a told story moved on a reference engine (storyEngineOf) */ filmStoryEngine?: unknown }): PriceEngineKey | StoryEngineId {
   if (o.narrated) return o.still ? "stills" : storyEngineOf(o.filmStoryEngine)?.id || "storymotion";
-  const acted = (raw: unknown): PriceEngineKey | "" => { const k = priceEngineOf(raw); return k && FILM_ENGINE_COSTS[k].telling === "acted" ? k : ""; };
+  const acted = (raw: unknown): PriceEngineKey | "" => { const k = priceEngineOf(raw); return k && FILM_ENGINE_COSTS[k].telling === "acted" ? REMOVED_ENGINE_RUNS_ON[k] || k : ""; };
   // (an engine on trial is what today's path films on whatever else is said: film-dialogue.server.ts → trialKey)
   return acted(o.filmTrialEngine) || acted(o.filmEngine) || (o.dialogueEngine === "veo" ? "veo" : DEFAULT_PRICE_ENGINE.acted);
 }
@@ -398,6 +404,9 @@ export const refSold = (key: RefEngineKey): readonly RefResolution[] => REF_ENGI
  *              as today's motion), its 2K picture and looks, and the voice, the listen, the portraits and the music bed. */
 export type RefUse = "acted" | "narrated";
 const WHOLE_SECONDS = STORY_MOTION_FILM / STORY_MOTION_LIST;
+/** A told film second on an engine whose own second lists at this — today's arithmetic for any image-to-video engine
+ *  (told-candidates.ts reads it for the bench's estimates): whole seconds asked, the picture, the rest, the action lines. */
+export const toldCostOfList = (list: number): number => (list > 0 ? r4(list * WHOLE_SECONDS + STORY_PICTURES + STORY_REST + STORY_ACTIONS) : 0);
 /** An engine that makes ONE length (Veo: eight seconds) is paid that length for a scene told in less: priced as if every
  *  scene of the story were this short (a told scene is about 9.5 s; the quickest tellings are near seven). */
 export const FIXED_LENGTH_SCENE = 7;

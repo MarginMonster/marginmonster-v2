@@ -7,8 +7,9 @@
  *   Kling 4 Flash  — the same lean path on Kling 4 Flash: faster, cheaper drafts, 720p, no bound voices.
  *   Kling 3        — today's engine (a take per shot on Kling 3 Omni, fal pro).
  *   Veo 3          — today's engine on Veo (the page's old second choice).
- *   Seedance 1.5 · PixVerse v6 · Wan 2.6 Flash — today's engine with a cheaper dialogue engine (fal-video-body.ts →
- *                    TRIAL_DIALOGUE_ENGINES, until now an operator's hand-posted trial only).
+ *   PixVerse v6 · Wan 2.6 Flash — today's engine with a cheaper dialogue engine (fal-video-body.ts →
+ *                    TRIAL_DIALOGUE_ENGINES, until now an operator's hand-posted trial only). (Seedance 1.5 Pro was a
+ *                    third: fal removed it on 2026-11-11, so it is offered to nobody and a posted "seedance15" is no pick.)
  * FILM_ENGINE_CHOICE: "admin" (the default) — offered to ADMIN_EMAILS accounts only; "on" — to every customer; "off" — to
  * nobody (the page is as it was, and nothing new reaches the job). ACTED_LEAN=off still stops every lean film: a pick of
  * Kling 4 is then made on today's engine.
@@ -19,7 +20,7 @@ import { TRIAL_DIALOGUE_ENGINES } from "./fal-video-body.ts";
 import { LEAN_ENGINES } from "./lean-scenes.ts";
 import { FILM_ENGINE_COSTS } from "./film-engine-costs.ts";
 
-export type FilmEngineKey = "kling4" | "kling4flash" | "kling3" | "veo" | "seedance15" | "pixverse6" | "wan26f";
+export type FilmEngineKey = "kling4" | "kling4flash" | "kling3" | "veo" | "pixverse6" | "wan26f";
 export type FilmEngineOption = {
   key: FilmEngineKey;
   name: string;
@@ -37,7 +38,6 @@ export const FILM_ENGINE_OPTIONS: readonly FilmEngineOption[] = [
   // (Veo 3.1 with sound on fal: $0.40 a second is fal's list price as remembered, NOT read from its page — check it. Until it
   //  is, film-engine-costs.ts counts the HIGHER plausible figure and offers Veo to operators only: engineOfferedTo)
   { key: "veo", name: "Veo 3", blurb: "Short, glossy, cinematic beats.", perSecond: FILM_ENGINE_COSTS.veo.list, tag: "premium" },
-  { key: "seedance15", name: TRIAL_DIALOGUE_ENGINES.seedance15.name, blurb: "A cheaper engine with its own speech, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.seedance15.perSecond },
   { key: "pixverse6", name: TRIAL_DIALOGUE_ENGINES.pixverse6.name, blurb: "A cheaper engine with its own speech, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.pixverse6.perSecond },
   { key: "wan26f", name: TRIAL_DIALOGUE_ENGINES.wan26f.name, blurb: "The cheapest — 5, 10 or 15 second takes, 720p.", perSecond: TRIAL_DIALOGUE_ENGINES.wan26f.perSecond },
 ];
@@ -65,7 +65,7 @@ export const engineChoiceOffered = (mode: EngineChoiceMode, admin: boolean): boo
  *  (`dialogueEngine`: "veo" or "kling3"), and — for the cheaper engines — `filmTrialEngine`, which today's path already reads. */
 export function engineJobFields(key: FilmEngineKey): { filmEngine: FilmEngineKey; dialogueEngine: "veo" | "kling3"; filmTrialEngine?: string } {
   if (key === "veo") return { filmEngine: key, dialogueEngine: "veo" };
-  if (key === "seedance15" || key === "pixverse6" || key === "wan26f") return { filmEngine: key, dialogueEngine: "kling3", filmTrialEngine: key };
+  if (key === "pixverse6" || key === "wan26f") return { filmEngine: key, dialogueEngine: "kling3", filmTrialEngine: key };
   return { filmEngine: key, dialogueEngine: "kling3" };
 }
 

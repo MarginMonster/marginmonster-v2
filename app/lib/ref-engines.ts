@@ -182,8 +182,8 @@ export const SCENE_ACTION_LINE_MAX = 320;
 export const SCENE_ACTIONS_SCHEMA = { type: "object", properties: { actions: { type: "array", items: { type: "string" } } }, required: ["actions"] } as const;
 
 /** What the writer of the action lines is asked. `seconds` = how long each scene is told. */
-export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; caption?: string; seconds: number; shot?: string | null; /** the cast creatures in this scene, each with how it behaves (stock-characters.ts → behaviour) */ creatures?: ReadonlyArray<SceneCreature>; /** how many of the cast are in this picture (headsIn; 0 or absent — not said) */ people?: number }>, cast: ReadonlyArray<string>): string {
-  const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)${FAR_SHOTS.has(String(s.shot || "")) ? "\nSHOT: WIDE — the people are small in the frame" : String(s.shot || "") === "detail" ? "\nSHOT: DETAIL — a hand or a thing fills the frame; no face is in it" : ""}${Number(s.people) >= 2 ? `\nPEOPLE IN FRAME: ${Math.round(Number(s.people))}` : ""}${creatureLines(s.creatures)}\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
+export function sceneActionsPrompt(scenes: ReadonlyArray<{ /** others are in the frame beside the named people (companyIn → "crowd") */ crowd?: boolean; visual: string; caption?: string; seconds: number; shot?: string | null; /** the cast creatures in this scene, each with how it behaves (stock-characters.ts → behaviour) */ creatures?: ReadonlyArray<SceneCreature>; /** how many of the cast are in this picture (headsIn; 0 or absent — not said) */ people?: number }>, cast: ReadonlyArray<string>): string {
+  const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)${FAR_SHOTS.has(String(s.shot || "")) ? "\nSHOT: WIDE — the people are small in the frame" : String(s.shot || "") === "detail" ? "\nSHOT: DETAIL — a hand or a thing fills the frame; no face is in it" : ""}${s.crowd ? "\nOTHERS IN FRAME: a crowd beside the named people" : ""}${Number(s.people) >= 2 ? `\nPEOPLE IN FRAME: ${Math.round(Number(s.people))}` : ""}${creatureLines(s.creatures)}\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
   return [
     "You direct the motion of a narrated story. Each scene already has its PICTURE drawn: the clip BEGINS on that exact picture and plays for the seconds given, while a storyteller reads the NARRATION over it.",
     `For each scene write ONE action line: what CHANGES over the clip, in order. Who moves and how (a real, visible movement that fills the seconds — walks, turns, reaches, lifts, opens, backs away), what each person looks at, what the camera does (follows, pushes in, holds, tilts), and how the moment ends.${cast.length ? ` The people, by name: ${cast.join(", ")}.` : ""}`,
@@ -195,6 +195,7 @@ export function sceneActionsPrompt(scenes: ReadonlyArray<{ visual: string; capti
     "- DIRECTION: people move ACROSS the frame, AWAY from the camera, or PAST it to one side — never toward the camera, never 'toward us', never up to the lens. The camera may follow, hold, or push in from behind or beside them.",
     "- A WIDE SHOT (marked SHOT: WIDE, or a PICTURE where the people are small and far off) needs a BIG movement, or nothing is seen to move: the person covers real ground — walks half the length of the corridor to a side door, crosses the whole room to the far wall, climbs most of the stairs. A step, a nudge or a turn of the head does not read from that far. Still ACROSS, AWAY or PAST — never toward the camera.",
     "- TWO OR MORE PEOPLE IN FRAME (marked PEOPLE IN FRAME, or a PICTURE with two people in it) is where the video engine goes wrong: it invents a second copy of somebody, an extra person, or a thing thrown or dropped. Keep that line SMALL and safe: ONE clear action by ONE person — a turn of the head, a hand, one step — while the other stays nearly still. Nobody enters, nobody leaves, nobody crosses in front of the other, and nothing is handed, passed, thrown or dropped between them. The camera holds or pushes in slowly.",
+    "- A CROWD (marked OTHERS IN FRAME, or four or more PEOPLE IN FRAME): the line stays on the NAMED people only — one small action by one of them. Everyone else in the picture stands as they are, small shifts of weight only, and the line SAYS so in those words. Nobody in the crowd steps forward, reacts big, turns to the camera or does anything of their own.",
     "- EVERYONE STAYS IN THE FRAME FOR THE WHOLE CLIP: nobody walks out of the picture, leaves through a door or passes out of sight unless the PICTURE's own words say they leave. A clip that ends on an empty room is wrong.",
     "- FILL THE SECONDS: each scene says how many seconds it runs. Pace the action so it is still going at the END of them — spread it out (crosses slowly, stops, does the thing, stays there doing it) and never finish it in the first half. The person is on screen, doing something, in the last second.",
     "- A DETAIL SHOT (marked SHOT: DETAIL, or a PICTURE of only a hand or a thing) moves ONLY what the PICTURE shows: the hand, the object. Never bring a head, a face or a body into the frame, and never pull back, tilt up or pan to show whose hand it is. The camera is LOCKED: it does not move at all. Keep the action TINY — fingers closing, a card lifting an inch, a thumb moving across it — one small motion that lasts the seconds.",
@@ -245,6 +246,20 @@ export function headsIn(visual: string | null | undefined, shot: string | null |
   const n = Math.max(0, Math.round(Number(present) || 0));
   if (!n || String(shot || "") === "detail" || OTHERS_IN_IT.test(String(visual || ""))) return 0;
   return n;
+}
+
+/** WHO ELSE IS IN THE PICTURE (2026-12-14). The tenth film with action lines lost its last scene — two of the cast and a
+ *  crowd of coworkers: "frosting appears on Omar's nose/face in the later frames" (it was on the other man's beard). The
+ *  head count is not said there (headsIn: a crowd makes it a lie), so nothing told the engine what was on whom.
+ *    "several" — two or three of the cast, nobody else: what is ON each person stays on them (actionMotionPrompt);
+ *    "crowd"   — words that put others in the room, or four or more of the cast: that, and the action line stays on the
+ *                named people while everyone else stands as they are (sceneActionsPrompt).
+ *  "" — one person, nobody, or a DETAIL (no whole person is in it). */
+export function companyIn(visual: string | null | undefined, shot: string | null | undefined, present: number): "" | "several" | "crowd" {
+  if (String(shot || "") === "detail") return "";
+  const n = Math.max(0, Math.round(Number(present) || 0));
+  if (OTHERS_IN_IT.test(String(visual || "")) || n >= 4) return "crowd";
+  return n >= 2 ? "several" : "";
 }
 
 /* TWO MORE THINGS A CLIP MAY NOT DO (2026-12-14, live films): a DETAIL clip of a hand on a pillow had a capless head lean
