@@ -451,3 +451,16 @@ test("hair is worn one way in every scene unless the words change it; a reflecti
   assert.ok(src("../app/lib/film-engine.server.ts").includes('required: [...TREATMENT_SCHEMA.required, "places", "keyObject"]'));
   assert.ok(src("../app/routes/web.film.tsx").includes('if (places) (places as Record<string, unknown>).key = tr0?.keyObject || "";'));
 });
+
+/* 2026-12-14 — the Romance's scene 2: a person only SPOKEN OF is not asked for. */
+import { presentIn as presentInScene, sceneCast as castOfScene } from "../app/lib/narrated-core.ts";
+
+test("a scene's cast is who its words put in it — never somebody only spoken of by a thing of theirs", () => {
+  const v = "CLOSE: MEI, behind the tiled counter, holds up the red umbrella Daniel keeps leaving";
+  assert.deepEqual(castOfScene(v, ["Daniel", "MEI"], []).picked, [1], "MEI alone");
+  assert.equal(presentInScene("Daniel", "CLOSE: MEI holds up the umbrella left behind by Daniel"), false);
+  assert.equal(presentInScene("Daniel", "CLOSE: MEI holds Daniel's red umbrella"), false);
+  assert.equal(presentInScene("Daniel", "CLOSE: MEI hands the umbrella to Daniel"), true);
+  assert.equal(presentInScene("Daniel", "At the door Daniel smiles"), true);
+  assert.equal(presentInScene("Daniel", "WALKING: Daniel strides in out of the rain"), true);
+});

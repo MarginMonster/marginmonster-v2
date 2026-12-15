@@ -1284,6 +1284,12 @@ export const entryName = (entry: string): string => ((entry || "").split(/[,:—
 //  the look never asked about her. A fist, a wrist, a leg is them too, by a part that shows no face — NO_FACE_PART.)
 const OF_THEIR_OWN = /^(?:hands?|face|eyes?|arms?|shoulders?|hair|back|fingers?|feet|foot|head|coat|cloak|dress|gown|scarf|hat|cap|side|lap|knees?|cheeks?|mouth|lips|chest|neck|sleeves?|apron|jacket|boots|shoes|grip|grasp|gaze|smile|expression|shell|tail|paws?|fur|wings?|beak|ears?|nose|whiskers|claws|breath|shadow|body|figure|silhouette|reflection|glare|stares?|glances?|look|frown|scowl|grin|tears|brow|jaw|chin|profile|posture|stance|fists?|wrists?|elbows?|legs?|toes|knuckles|palms?)$/i;
 const GONE_AFTER = /^\s*(?:is|was|has|had)?\s*(?:no longer\b|not (?:there|here)\b|nowhere\b|gone\b(?!\s+(?:still|quiet|silent|pale|white|cold|rigid|grey|gray|slack))|vanished\b|disappeared\b|missing\b)/i;
+/* ONLY SPOKEN OF, NOT THERE (live 2026-12-14, the Romance: "CLOSE: MEI, behind the tiled counter, holds up the red umbrella…" —
+ * MEI alone — named Daniel by his umbrella, and his portrait was asked for three goes and a likeness go). A thing of theirs
+ * that is not a part of them ("the umbrella Daniel keeps leaving", "left by Daniel") puts nobody in the picture. */
+const MENTION_BEFORE = /\b(?:belonging to|left (?:behind )?by|forgotten by|brought by|lent by|given by|a gift from)\s+$/i;
+const THING_BEFORE = /\b(?:the|a|an|that|this)\s+(?:[\p{L}-]+\s+){0,2}[\p{L}-]+\s+$/iu;
+const DEED_AFTER = /^\s+(?:left|forgot|had (?:left|forgotten)|has (?:left|forgotten)|keeps (?:leaving|forgetting)|always (?:leaves|forgets))\b/i;
 const GONE_BEFORE = /\b(?:no sign of|no trace of|without|instead of|(?:search(?:es|ing|ed)?|look(?:s|ing|ed)?|call(?:s|ing|ed)?|wait(?:s|ing|ed)?) for)\s+$/i;
 /** Is this character IN the picture these words describe? Named, and at least once as somebody: not as the
  *  owner of something ("Edda's cottage"), unless what is theirs is part of them ("Edda's hand", "her" coat
@@ -1324,6 +1330,7 @@ function presence(name: string, text: string): "whole" | "part" | null {
       // (…unless the words go straight on to what they are doing: "waits for Finn, who walks toward her")
       const goesOn = /^\s*,?\s*(?:who|as (?:he|she|they|it))\b/i.test(after);
       if (!owns && (GONE_AFTER.test(after) || (GONE_BEFORE.test(lead) && !goesOn) || (/\bwhere\s+$/i.test(lead) && /^\s*(?:was|stood|sat|lay|had been|had stood|used to)\b/i.test(after)))) continue;
+      if (!owns && (MENTION_BEFORE.test(lead) || (THING_BEFORE.test(lead) && DEED_AFTER.test(after)))) continue; // only spoken of
       if (!owns) return "whole"; // named as somebody
       const next = after.slice(owns[0].length).split(/[^\p{L}\p{N}'’-]+/u).filter(Boolean).slice(0, 4);
       const theirs = next.filter((w) => OF_THEIR_OWN.test(w));
