@@ -2226,7 +2226,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-tell>em{display:block !important;margin:4px 4px 0;font-size:11px;line-height:1.25;text-align:start;}
 @media(max-width:600px){
   .fh.is-v2 .fh-tell .fh-vid{aspect-ratio:1 / 1;}
-  .fh.is-v2 .fh-tell .hv-chip-n{text-align:start;margin:0 4px;font-size:14px;}
+  .fh.is-v2 .fh-tell .hv-chip-n{text-align:start;margin:0 4px;font-size:14px;white-space:normal;overflow:visible;text-overflow:clip;}
   .fh.is-v2 .fh-tell>small{font-size:10.5px;}
   .fh.is-v2 .fh-tell>em{font-size:10.5px;}
 }

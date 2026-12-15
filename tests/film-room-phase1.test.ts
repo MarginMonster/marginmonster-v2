@@ -131,12 +131,12 @@ test("2 · a sample on each telling card: from a map, for a phase-one room's own
       assert.match(base, /^\/film-samples\/[a-z0-9-]+$/, "a path under public/, without its ending");
     }
   }
-  assert.deepEqual(ROOM_SAMPLES.horror, { still: "/film-samples/horror-pictures-6", told: "/film-samples/horror-video-6", acted: "/film-samples/horror-acted-6" });
+  assert.deepEqual(ROOM_SAMPLES.horror, { still: "/film-samples/horror-pictures-7", told: "/film-samples/horror-video-7", acted: "/film-samples/horror-acted-7" });
   const horror = roomOf(roomsOf(), "horror")!;
   assert.deepEqual(roomSamples(horror), {
-    still: { src: "/film-samples/horror-pictures-6.mp4", poster: "/film-samples/horror-pictures-6.jpg" },
-    told: { src: "/film-samples/horror-video-6.mp4", poster: "/film-samples/horror-video-6.jpg" },
-    acted: { src: "/film-samples/horror-acted-6.mp4", poster: "/film-samples/horror-acted-6.jpg" },
+    still: { src: "/film-samples/horror-pictures-7.mp4", poster: "/film-samples/horror-pictures-7.jpg" },
+    told: { src: "/film-samples/horror-video-7.mp4", poster: "/film-samples/horror-video-7.jpg" },
+    acted: { src: "/film-samples/horror-acted-7.mp4", poster: "/film-samples/horror-acted-7.jpg" },
   });
   // where pictures cannot move the room has no still card — and so no still sample
   assert.deepEqual(Object.keys(roomSamples(roomOf(roomsOf({ still: false }), "horror")!)), ["told", "acted"]);
