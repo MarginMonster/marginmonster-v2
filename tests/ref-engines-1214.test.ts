@@ -522,7 +522,7 @@ test("THE LOOK judges a clip that was asked to act against its picture AND its a
   assert.ok(!actedDriftNote('He says "go" and turns.').includes('"go"'), "a quote in the line cannot close the sentence it sits in");
   // it is ADDED to the look's own question (its JSON answer is read the same way), and only for a clip asked to act
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}${beings ? ` ${beings}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ['));
+  assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, early, words })}${action ? ` ${actedDriftNote(action)}` : ""}${beings ? ` ${beings}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ['));
   assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
   assert.ok(driftPrompt({ middle: true }).includes('"drifted"'));
   assert.deepEqual(parseDrift('{"different": "only what was asked", "drifted": false}'), { drifted: false, what: "only what was asked" });

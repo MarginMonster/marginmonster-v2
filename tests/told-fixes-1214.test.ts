@@ -57,6 +57,6 @@ test("(3) the drift look sees the middle of the clip and the scene's words, and 
     assert.ok(p.includes("the person turning their back to us, or away from what they were looking at"));
   }
   const srv = src("../app/lib/story-motion.server.ts");
-  assert.ok(srv.includes(`driftPrompt({ middle, words })`) && srv.includes("...(middle ? [`${base}/renders/${midName}`] : [])"));
+  assert.ok(srv.includes(`driftPrompt({ middle, early, words })`) && srv.includes("...(middle ? [`${base}/renders/${midName}`] : [])"));
   assert.ok(srv.includes("lookAtClip(o.base, seed, file, o.visuals[i])"));
 });

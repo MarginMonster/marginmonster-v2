@@ -471,3 +471,14 @@ test("a room's sheet is photographed from inside it, and a cut-away room in a sc
   assert.ok(sp.includes("never a floor or wall that ENDS in an edge inside the frame with pavement, a backdrop or empty ground beyond it."));
   assert.ok(storyPlacePrompt("the café: a small corner café").includes("A room drawn CUT AWAY counts as a model too"));
 });
+
+import { driftPrompt } from "../app/lib/story-motion.ts";
+test("the look at a clip sees a frame just after its start too — somebody there only for its first seconds counts", () => {
+  const srv = src("../app/lib/story-motion.server.ts");
+  assert.ok(srv.includes('(await runFfmpeg(["-y", "-ss", "0.6", "-i", clip, "-frames:v", "1", "-q:v", "3", earlyAt])).status === 0'));
+  assert.ok(srv.includes("...(early ? [`${base}/renders/${earlyName}`] : []), ...(middle ? [`${base}/renders/${midName}`] : [])"));
+  const q = driftPrompt({ middle: true, early: true });
+  assert.ok(q.startsWith("The FIRST image is a still picture from a film. The SECOND image is a frame from just after the START of the same shot, the THIRD a frame from its MIDDLE, and the FOURTH its LAST frame"));
+  assert.ok(q.includes("even when they are gone again by the last"));
+  assert.ok(driftPrompt({ middle: true }).startsWith("The FIRST image is a still picture from a film. The SECOND image is a frame from the MIDDLE"), "a short clip: as before");
+});

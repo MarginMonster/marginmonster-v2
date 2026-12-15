@@ -76,9 +76,14 @@ async function lookAtClip(base: string, seed: string, clip: string, words?: stri
   const mid = path.join(RENDERS(), midName);
   const half = seconds(clip) / 2;
   const middle = half > 0.5 && servable(midName) && (await runFfmpeg(["-y", "-ss", half.toFixed(2), "-i", clip, "-frames:v", "1", "-q:v", "3", mid])).status === 0 && fs.existsSync(mid);
+  // (…and one just after its START, 0.6 s in: a man in a plaid shirt stood beside MEI in a one-person CLOSE for its first ~2 s
+  //  and was gone by the middle — the look said "only what was asked". Live 2026-12-14, "The Umbrella He Forgot".)
+  const earlyName = `${seedName.replace(/\.(?:jpe?g|png|webp)$/i, "")}-early.jpg`;
+  const earlyAt = path.join(RENDERS(), earlyName);
+  const early = middle && half > 1.2 && servable(earlyName) && (await runFfmpeg(["-y", "-ss", "0.6", "-i", clip, "-frames:v", "1", "-q:v", "3", earlyAt])).status === 0 && fs.existsSync(earlyAt);
   try {
     const { anthropicVision } = await import("./anthropic.server");
-    return parseDrift(String(await anthropicVision(`${driftPrompt({ middle, words })}${action ? ` ${actedDriftNote(action)}` : ""}${beings ? ` ${beings}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, [`${base}/renders/${seedName}`, ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
+    return parseDrift(String(await anthropicVision(`${driftPrompt({ middle, early, words })}${action ? ` ${actedDriftNote(action)}` : ""}${beings ? ` ${beings}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, [`${base}/renders/${seedName}`, ...(early ? [`${base}/renders/${earlyName}`] : []), ...(middle ? [`${base}/renders/${midName}`] : []), `${base}/renders/${endName}`], { maxTokens: 300, model: "claude-sonnet-4-6" }) || ""));
   } catch { return null; }
 }
 
