@@ -2253,6 +2253,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-sec-where .hv-where::-webkit-scrollbar{display:none;}
 .fh.is-v2 .hv-sec-where .hv-place{flex:0 0 auto;width:124px;min-height:0;padding:4px 4px 7px;display:flex;flex-direction:column;align-items:stretch;gap:6px;border-radius:14px;scroll-snap-align:start;font-size:12.5px;text-align:center;}
 .fh.is-v2 .hv-place-pic{display:block;aspect-ratio:4 / 3;border-radius:10px;background:#1b2520 center/cover no-repeat;}
+.fh.is-v2 .hv-place-own .hv-place-pic{display:grid;place-items:center;background:linear-gradient(135deg,#0C7A46,#064d2b);color:#fff;font:700 28px Poppins,sans-serif;}
+.fh.is-v2 .hv-place-box{display:block;width:100%;box-sizing:border-box;margin:6px 0 2px;padding:10px 12px;border:0;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2px #0C7A46;font:500 14px/1.4 Poppins,sans-serif;color:#14201A;resize:vertical;}
 .fh.is-v2 .hv-place-any .hv-place-pic{display:grid;place-items:center;background:linear-gradient(135deg,#2a3a30,#0e1612);color:#9fe0b8;font:800 26px Poppins,sans-serif;}
 /* THE ENGINE, four ways, two by two */
 .fh.is-v2 .hv-sec-engine .mm-eng{margin:6px 0 0;}
@@ -2263,6 +2265,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-picked-faces img,.fh.is-v2 .hv-picked-faces i{width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 15%;background:#dfe9e2;border:2px solid #fff;margin-left:-8px;}
 .fh.is-v2 .hv-picked-faces>:first-child{margin-left:0;}
 .fh.is-v2 .hv-picked-faces i{display:grid;place-items:center;font:700 13px Poppins,sans-serif;color:#0C7A46;font-style:normal;}
+.fh.is-v2 .hv-picked.is-missing{flex-wrap:wrap;border-color:#C8372D !important;box-shadow:0 0 0 2px rgba(200,55,45,.18) !important;}
+.fh.is-v2 .hv-picked-miss{flex:1 0 100%;font:600 12px/1.35 Poppins,sans-serif;color:#B0291F;padding-left:2px;}
 .fh.is-v2 .hv-picked-tx{min-width:0;font:600 12.5px/1.3 Poppins,sans-serif;color:#14201A;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
 .fh.is-v2 .hv-top-steps{margin-top:18px;}
 .fh.is-v2 .hv-caps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 2px;}
@@ -2520,7 +2524,7 @@ export type HallV2 = {
 };
 /** (the owner, 2026-12-10: "the big cards for video type are hard to understand… Needs simplified now": on a phone,
  *  three plain chips — the selected one's line and price said once, under them) */
-export const TELL_CHIP: Readonly<Record<string, string>> = { still: "Pictures", told: "Video", acted: "Acted" };
+export const TELL_CHIP: Readonly<Record<string, string>> = { still: "Narrated Pictures", told: "Narrated Video", acted: "Acted" }; // (the owner, 2026-12-15: "make sure Narrated Video, Narrated pictures is mentioned on first two cards")
 export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, TemplateComb, roomStill: SLIDE.roomTall, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP };
 
 /** THE LINE UNDER START, v2's words (the owner, 2026-12-09: "VALENTINA & JAMAL vs. a monster we pick" → "Valentina &

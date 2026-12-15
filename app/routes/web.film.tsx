@@ -750,7 +750,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // (2026-12-13, the owner: "Need a location selecter") THE PLACE PICKED IN THE ROOM — one of the genre's own backdrops, by key —
   // is told to the writer with the idea, in the backdrop's own words. An unknown key is nothing.
   const topicSaid = ((form.get("filmTopic") as string) || "").trim().slice(0, IDEA_MAX);
-  const placeSaid = backdropsOf(tmpl.key).find((b) => b.key === ((form.get("filmPlace") as string) || "").trim())?.where || "";
+  // (…or THEIR OWN SETTING — the owner, 2026-12-15: "Need a 'Describe a Setting' tab… created exactly how customer desires": "own:<words>")
+  const placeRaw = ((form.get("filmPlace") as string) || "").trim();
+  const placeSaid = placeRaw.startsWith("own:") ? placeRaw.slice(4).replace(/\s+/g, " ").trim().slice(0, 240) : backdropsOf(tmpl.key).find((b) => b.key === placeRaw)?.where || "";
   const topic = placedIdea(topicSaid, placeSaid).slice(0, IDEA_MAX);
   // NARRATED: a storyteller's voice over pictures instead of the cast acting it (story formats only).
   // (…and an ANIME style is ALWAYS told, whatever the request says — the guard above refuses an acted script or film for
@@ -2052,27 +2054,34 @@ function StoryEnginePick({ value, onPick, chips, tokens, t }: {
   return (
     <div className="mm-eng">
       <div className="mm-pics-h" aria-hidden="true">{t("The motion")}</div>
-      <div className="mm-eng-row" role="group" aria-label={t("The motion")}>
-        {chips.map((c) => {
+      {(() => {
+        // (the owner, 2026-12-15: "the options to the right being the lesser options look backwards. Need a 'Budget Engines' above the
+        //  ones on the left and remove the premium tabs… This is a simple option — not an upgrade. One just happens to cost more")
+        const chip = (c: { id: string; key: string; resolution: string }) => {
           const on = value === c.id;
           const n = Math.max(0, Math.round(tokens(c.id)));
           const kling = c.key === "kling4";
-          // (THE OWNER, 2026-12-15: "add the Kling and Seedance logos… Make it premium" — each engine's maker's mark on a small
-          //  white plate, the name beside it, the price, and Seedance's PREMIUM tag; the marks the landing page's
-          //  trust strip already serves: public/ai-logos)
           const name = kling ? "Kling 4" : "Seedance 2.5";
           return (
             <button type="button" key={c.id} className={`mm-eng-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => onPick(c.id)}>
               <span className="mm-eng-top">
-                <span className="mm-eng-mark"><img src={kling ? "/ai-logos/kuaishou.svg" : "/ai-logos/bytedance.svg"} alt={name} width={18} height={18} /></span>
+                <span className="mm-eng-mark"><img src={kling ? "/ai-logos/kuaishou.svg" : "/ai-logos/bytedance.svg"} alt="" width={18} height={18} /></span>
                 <b>{name}</b>
               </span>
               <span className="mm-pic-cost">{t("≈ {n} tokens", { n: n.toLocaleString("en-US") })}</span>
-              <small>{kling && c.resolution === "1080p" ? <>{t("Recommended")} · 1080p</> : !kling ? <><em className="mm-eng-tag">{t("Premium")}</em>{c.resolution}</> : c.resolution}</small>
+              <small>{c.resolution}{kling && c.resolution === "1080p" ? <> · {t("Recommended")}</> : null}</small>
             </button>
           );
-        })}
-      </div>
+        };
+        const lo = chips.filter((c) => c.resolution === "720p"), hi = chips.filter((c) => c.resolution !== "720p");
+        if (!lo.length || !hi.length) return <div className="mm-eng-row" role="group" aria-label={t("The motion")}>{chips.map(chip)}</div>;
+        return (
+          <div className="mm-eng-cols" role="group" aria-label={t("The motion")}>
+            <div className="mm-eng-col"><span className="mm-eng-colh">{t("Budget engines")}</span>{lo.map(chip)}</div>
+            <div className="mm-eng-col"><span className="mm-eng-colh">{t("Full HD engines")}</span>{hi.map(chip)}</div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -3071,8 +3080,10 @@ export default function FilmStudio() {
   // (…of THIS genre only — film-genres.ts → placeFor, 2026-12-14: Horror's "Motel" was still held in the Thriller house,
   //  which has a motel of its own and no Where row to show or clear it)
   const [placePick, setPlacePick] = useState<PlacePick | null>(null);
-  const filmPlace = placeFor(placePick, template);
-  const setFilmPlace = (key: string) => setPlacePick(key ? { tmpl: template, key } : null);
+  const [placeOwn, setPlaceOwn] = useState<string | null>(null);
+  useEffect(() => { setPlaceOwn(null); }, [template]);
+  const filmPlace = placeOwn !== null && placeOwn.trim() ? `own:${placeOwn.trim().slice(0, 240)}` : placeFor(placePick, template);
+  const setFilmPlace = (key: string) => { setPlaceOwn(null); setPlacePick(key ? { tmpl: template, key } : null); };
   const captions: CaptionStyle = capPick || "off";
   // NEXT EPISODE (film-series.ts): the film this one continues — its series' title and this episode's
   // number, shown above the idea box; only `from` (the earlier film's id) is sent, the server reads the
@@ -5824,11 +5835,15 @@ export default function FilmStudio() {
     <div className="fh-sec hv-sec-extras hv-sec-where">
       <div className="fh-lab"><i>{step(roomTop + roomMid)}</i><span id="fh-h-where">{t("Where")}</span></div>
       <div className="hv-where" role="group" aria-labelledby="fh-h-where">
-        <button type="button" className={`hv-place hv-place-any${filmPlace ? "" : " on"}`} aria-pressed={!filmPlace} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true">?</span><b>{t("Anywhere")}</b></button>
+        <button type="button" className={`hv-place hv-place-any${filmPlace || placeOwn !== null ? "" : " on"}`} aria-pressed={!filmPlace && placeOwn === null} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true">?</span><b>{t("Anywhere")}</b></button>
+        <button type="button" className={`hv-place hv-place-own${placeOwn !== null ? " on" : ""}`} aria-pressed={placeOwn !== null} onClick={() => { setPlacePick(null); setPlaceOwn((o) => (o === null ? "" : o)); }}><span className="hv-place-pic" aria-hidden="true">✎</span><b>{t("Describe a setting")}</b></button>
         {roomPlaces.map((b) => (
           <button type="button" key={b.key} className={`hv-place${filmPlace === b.key ? " on" : ""}`} aria-pressed={filmPlace === b.key} onClick={() => setFilmPlace(b.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/film-rooms/places/${room?.key}-${b.key}.webp)` }} /><b>{t(b.label)}</b></button>
         ))}
       </div>
+      {placeOwn !== null ? (
+        <textarea className="hv-place-box" rows={2} maxLength={240} autoFocus value={placeOwn} onChange={(e) => setPlaceOwn(e.target.value)} placeholder={t("e.g. a lake cabin in winter, snow on the porch, one lamp on")} aria-label={t("Describe a setting")} />
+      ) : null}
     </div>
     {roomEngineChips ? (
       <div className="fh-sec hv-sec-extras hv-sec-engine">
@@ -5838,8 +5853,11 @@ export default function FilmStudio() {
     ) : null}
     {/* (THE RECAP — the owner, 2026-12-15: "Last thing before the commit button should repeat back… what is selected. Simply… visuals
         for the avatars. But again, slim and simple"): one line — their faces, then what they picked */}
-    {roomPicked ? (
-      <div className="hv-picked" aria-label={t("Your film")}>
+    {roomPicked ? (() => {
+      // (the owner, 2026-12-15: "better with a red outline and description for things that are missing preventing video from being generated")
+      const missing = [!topic.trim() ? t("Type what happens (step 02)") : "", placeOwn !== null && !placeOwn.trim() ? t("Describe your setting, or pick a place") : ""].filter(Boolean);
+      return (
+      <div className={`hv-picked${missing.length ? " is-missing" : ""}`} aria-label={t("Your film")}>
         <span className="hv-picked-faces" aria-hidden="true">
           {[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].slice(0, 4).map((r) => <img key={r.id} src={r.img} alt="" loading="lazy" />)}
           {!pickedStars.length && !pickedMonster ? <i>?</i> : null}
@@ -5848,11 +5866,13 @@ export default function FilmStudio() {
           t(roomPicked.name),
           roomNarrOn ? (characterVoice(narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || "") : "",
           captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)?.label || ""),
-          filmPlace ? t(roomPlaces.find((p) => p.key === filmPlace)?.label || "") : "",
+          filmPlace.startsWith("own:") ? t("Your setting") : filmPlace ? t(roomPlaces.find((p) => p.key === filmPlace)?.label || "") : "",
           roomEngineChips ? (() => { const e = d.storyEngineChips.find((x) => x.id === storyEngine) || d.storyEngineChips[0]; return `${e.key === "seedance25" ? "Seedance 2.5" : "Kling 4"} ${e.resolution}`; })() : "",
         ].filter(Boolean).join(" · ")}</span>
+      {missing.length ? <span className="hv-picked-miss" role="status">{t("Still needed:")} {missing.join(" · ")}</span> : null}
       </div>
-    ) : null}
+      );
+    })() : null}
   </>) : null;
   // (a format's badge — since the ROWS, 2026-11-26, the builder's Genre card's icon, on the genre's own tint)
   const fmtIcon = (key: string, told = false) => {
@@ -8225,6 +8245,15 @@ a.mm-pace-auto{text-decoration:none;}
 .mm-eng-top{display:flex;align-items:center;gap:7px;min-width:0;}
 .mm-eng-mark{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#fff;border:1px solid var(--line,#E4DFCF);box-shadow:0 3px 8px -5px rgba(20,32,26,.35);}
 .mm-eng-mark img{display:block;width:18px;height:18px;}
+.mm-eng-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.mm-eng-col{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.mm-eng-colh{font:700 10.5px/1.2 Poppins,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2,#4A554E);padding:0 2px;}
+.mm-eng-col .mm-eng-chip{border:1.5px solid var(--line,#E4DFCF) !important;background:#fff !important;border-radius:14px !important;padding:10px 12px !important;gap:3px !important;box-shadow:0 2px 8px -6px rgba(20,32,26,.3) !important;}
+.mm-eng-col .mm-eng-chip.on{border-color:var(--green,#0C7A46) !important;background:#EDF7F1 !important;box-shadow:0 0 0 2px rgba(12,122,70,.18) !important;}
+.mm-eng-col .mm-eng-chip b{font-size:14px;}
+.mm-eng-col .mm-eng-chip .mm-pic-cost{font-size:16px !important;}
+.mm-eng-col .mm-eng-chip small{font:600 11.5px/1.2 Poppins,sans-serif;color:var(--ink2,#4A554E);}
+.mm-eng-col .mm-eng-chip.on small,.mm-eng-col .mm-eng-chip.on .mm-pic-cost,.mm-eng-col .mm-eng-chip.on b{color:var(--green,#0C7A46);}
 .mm-eng-chip .mm-pic-cost{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em;}
 .mm-eng-tag{font-style:normal;font-family:Poppins,sans-serif;font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:2px 7px;border-radius:999px;color:#F3DFA2;background:linear-gradient(135deg,#14201A,#2E3D34);}
 .mm-eng-chip b{min-width:0;font-size:14px;font-weight:800;line-height:1.15;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}

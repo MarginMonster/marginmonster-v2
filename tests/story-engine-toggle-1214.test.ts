@@ -39,8 +39,10 @@ test("each chip shows this story's own price on its engine — the same quote th
 
 test("the chips wear each engine's maker's mark (2026-12-15, the owner: \"add the Kling and Seedance logos… Make it premium\")", () => {
   const f = src("../app/routes/web.film.tsx");
-  assert.ok(f.includes('<img src={kling ? "/ai-logos/kuaishou.svg" : "/ai-logos/bytedance.svg"} alt={name} width={18} height={18} />'));
-  assert.ok(f.includes('<em className="mm-eng-tag">{t("Premium")}</em>'));
+  assert.ok(f.includes('<img src={kling ? "/ai-logos/kuaishou.svg" : "/ai-logos/bytedance.svg"} alt="" width={18} height={18} />'));
+  // (the owner, 2026-12-15: "remove the premium tabs… This is a simple option — not an upgrade"): Budget | Full HD columns, no tag
+  assert.ok(!f.includes('className="mm-eng-tag">{t("Premium")}'));
+  assert.ok(f.includes('<span className="mm-eng-colh">{t("Budget engines")}</span>'));
   // the marks are shapes only — nothing that runs or loads
   for (const m of ["kuaishou", "bytedance"]) {
     const svg = src(`../public/ai-logos/${m}.svg`);

@@ -106,8 +106,8 @@ test("THE GATE: no v2 handed in, the house is drawn exactly as it was before v2 
   // (taken again 2026-12-12: only the two sample clips' file names changed — horror-pictures-4, horror-acted-4 — new names
   //  because the old ones are cached for a year; the house itself is as it was)
   // (taken again 2026-12-15: only the three sample clips changed — the owner: "These placeholder images also need to go… realism here,
-  //  not ai cheap thrills" — new names horror-pictures-5, horror-video-5, horror-acted-5; the house itself is as it was)
-  assert.equal(crypto.createHash("sha256").update(off).digest("hex"), "6307c5097abb1755b973f80feb20d5315a5814381d6925aa804bad6640b17e6a");
+  //  not ai cheap thrills" — new names horror-pictures-6, horror-video-6, horror-acted-6; the house itself is as it was)
+  assert.equal(crypto.createHash("sha256").update(off).digest("hex"), "04c0d21cbdfad56573d88a7a296e609657dca7162a84204ec50049faf30963e1");
   for (const mark of ["is-v2", "hv-", "CAM 01", "03:14:07", "Hear their voice", "data-v2door"]) assert.ok(!off.includes(mark), `no ${mark} without v2`);
 });
 
@@ -270,7 +270,7 @@ test("WHAT IT STANDS ON is in the repository: every stock actor's 60 frames and 
   assert.equal(v2Mod.voiceOf("mei"), "/voices/mei.mp3");
   // HOW IT'S TOLD: each card's own film, muted, on hover / focus (the house's HouseClip) — the three are there
   const s = roomSamples(horror);
-  assert.deepEqual(Object.values(s).map((x) => x.src).sort(), ["/film-samples/horror-acted-5.mp4", "/film-samples/horror-pictures-5.mp4", "/film-samples/horror-video-5.mp4"]);
+  assert.deepEqual(Object.values(s).map((x) => x.src).sort(), ["/film-samples/horror-acted-6.mp4", "/film-samples/horror-pictures-6.mp4", "/film-samples/horror-video-6.mp4"]);
   for (const x of Object.values(s)) { assert.ok(fs.existsSync(path.join(root, "public", x.src)), x.src); assert.ok(fs.existsSync(path.join(root, "public", x.poster)), x.poster); }
   const html = draw({ v2: v2Mod.HALL_V2 });
   for (const x of Object.values(s)) assert.ok(html.includes(`<video class="fh-clip" src="${x.src}" muted="" loop="" playsinline="" preload="none"`), x.src);
@@ -1003,9 +1003,9 @@ test("STEP 1, A LINE NOT A BUTTON (\"'Pick your cast' must NOT be a button\"), a
 });
 
 test("TYPE OF VIDEO, LIVE CARDS ON A PHONE TOO (\"must be LIVE CARDS cycling through premium examples\"); no empty fourth; no suggestion rows; \"Suggest a plot\"", () => {
-  assert.deepEqual(v2Mod.HALL_V2.tellChip, { still: "Pictures", told: "Video", acted: "Acted" });
+  assert.deepEqual(v2Mod.HALL_V2.tellChip, { still: "Narrated Pictures", told: "Narrated Video", acted: "Acted" });
   const on = draw({ v2: v2Mod.HALL_V2 });
-  for (const n of ["Pictures", "Video", "Acted"]) assert.ok(on.includes(`<span class="hv-chip-n" aria-hidden="true">${n}</span>`), n);
+  for (const n of ["Narrated Pictures", "Narrated Video", "Acted"]) assert.ok(on.includes(`<span class="hv-chip-n" aria-hidden="true">${n}</span>`), n);
   // the heading (the Horror house's own: the room's own words stay for every other house)
   assert.ok(view.includes('{v2 ? t("Type of video") : t(room.pick)}') && on.includes(">Type of video<"));
   // only the house's three ways are cards — never a blank fourth

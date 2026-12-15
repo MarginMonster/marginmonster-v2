@@ -346,7 +346,7 @@ test("captions, the narrator, the shape and the cast reach the job for every sto
 /* ---- BUG 1: A PICKED PLACE IS ITS GENRE'S ONLY ---- */
 test("the picked place reaches the story writer for the genre it was picked in — by that genre's own backdrops", () => {
   // the action: the place is looked up in THIS template's backdrops, and told with the idea to every request
-  assert.ok(ui.includes('const placeSaid = backdropsOf(tmpl.key).find((b) => b.key === ((form.get("filmPlace") as string) || "").trim())?.where || "";'));
+  assert.ok(ui.includes('const placeSaid = placeRaw.startsWith("own:") ? placeRaw.slice(4).replace(/\\s+/g, " ").trim().slice(0, 240) : backdropsOf(tmpl.key).find((b) => b.key === placeRaw)?.where || "";'));
   assert.ok(ui.includes("const topic = placedIdea(topicSaid, placeSaid).slice(0, IDEA_MAX);"));
   for (const g of [...GENRES, { room: "horror", tmpl: "horror" }]) {
     for (const b of backdropsOf(g.tmpl)) {
@@ -373,8 +373,8 @@ test("a place picked in Horror's Where row is NOT carried into another genre's h
   assert.equal(placeFor({ tmpl: "horror", key: "diner" }, "musicvideo"), "");
   // THE PAGE: the pick remembers its template, and what every request sends is read through placeFor
   assert.ok(ui.includes("const [placePick, setPlacePick] = useState<PlacePick | null>(null);"));
-  assert.ok(ui.includes("const filmPlace = placeFor(placePick, template);"));
-  assert.ok(ui.includes("const setFilmPlace = (key: string) => setPlacePick(key ? { tmpl: template, key } : null);"));
+  assert.ok(ui.includes("const filmPlace = placeOwn !== null && placeOwn.trim() ? `own:${placeOwn.trim().slice(0, 240)}` : placeFor(placePick, template);"));
+  assert.ok(ui.includes("const setFilmPlace = (key: string) => { setPlaceOwn(null); setPlacePick(key ? { tmpl: template, key } : null); };"));
   assert.ok(!ui.includes('const [filmPlace, setFilmPlace] = useState("");'));
   // (the Where row itself is still the v2 Horror hub's alone — no other house draws one)
   assert.ok(ui.includes("const roomPlaces = hallV2On && room ? backdropsOf(room.key) : [];"));
