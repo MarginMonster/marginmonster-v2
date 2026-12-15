@@ -101,9 +101,9 @@ test("WHO IS OFFERED WHAT: an engine not offered, or not verified, is an operato
   }
   // …and at the sizes it is sold at: Seedance 2.5's "high qualities", Kling 4 as films are made today
   assert.deepEqual([...refSold("seedance25")], ["720p", "1080p"]);
-  assert.deepEqual([...refSold("kling4")], ["1080p"]);
+  assert.deepEqual([...refSold("kling4")], ["720p", "1080p"]); // (the owner, 2026-12-15: "Needs the Kling 4 720… also")
   assert.deepEqual(["480p", "720p", "1080p", "4k"].map((r) => refEngineOfferedTo("seedance25", false, r)), [false, true, true, false]);
-  assert.equal(refEngineOfferedTo("kling4", false, "720p"), false);
+  assert.equal(refEngineOfferedTo("kling4", false, "720p"), true);
   for (const k of ["veo31ref", "wan30", "seedance20mini", "seedance25flash", "kling4flash"]) assert.equal(refEngineOfferedTo(k, false), false, k);
   // the acted "Veo 3" of the Engine step is taken off for everybody, an operator included; its price line stays
   // (…and Seedance 1.5 Pro, which fal removed on 2026-11-11: tests/removed-endpoints-1214.test.ts)
@@ -259,14 +259,14 @@ import { filmQuote, rateFor, tokensAt } from "../app/lib/film-length.ts";
 import { STORY_MOTION_MODEL } from "../app/lib/story-motion.ts";
 
 test("THE SWITCH: every told story moves on Kling 4; the pick is an operator's until the toggle is on; STORY_ENGINE=today is the way back", () => {
-  assert.deepEqual(STORY_ENGINES.map((e) => e.id), ["story:kling4@1080p", "story:seedance25@720p", "story:seedance25@1080p"]);
-  assert.deepEqual(STORY_ENGINES.map((e) => storyEngineRate(e)), [11.5, 21, 50]);
+  assert.deepEqual(STORY_ENGINES.map((e) => e.id), ["story:kling4@720p", "story:kling4@1080p", "story:seedance25@720p", "story:seedance25@1080p"]);
+  assert.deepEqual(STORY_ENGINES.map((e) => storyEngineRate(e)), [8, 11.5, 21, 50]);
   assert.deepEqual(storyEnginePick("seedance25"), { id: "story:seedance25@720p", key: "seedance25", resolution: "720p" });
   // on a job or a record only the whole word is a story engine: an acted engine's own name is never read as one
   for (const no of ["seedance25", "kling4", "seedance25@720p", "story:seedance25", "story:kling4"]) assert.equal(storyEngineOf(no), null, no);
   assert.equal(storyEngineOf("story:seedance25@1080p")?.id, "story:seedance25@1080p");
   // not a story engine: a size it is not sold at, an engine that is recorded only, anything else
-  for (const no of ["seedance25@480p", "seedance25@4k", "seedance25@nope", "kling4@720p", "veo31ref", "wan30", "seedance25flash", "seedance20mini", "kling4flash", "storymotion", "", "today", null, 7]) assert.equal(storyEnginePick(no), null, String(no));
+  for (const no of ["seedance25@480p", "seedance25@4k", "seedance25@nope", "kling4@4k", "veo31ref", "wan30", "seedance25flash", "seedance20mini", "kling4flash", "storymotion", "", "today", null, 7]) assert.equal(storyEnginePick(no), null, String(no));
   const env = { STORY_MOTION_ENGINE: "seedance25@720p" };
   // a member: Kling 4 — whatever the page sent and whatever the operators' own switch says (the toggle is not theirs yet)
   const K4 = "story:kling4@1080p";
