@@ -464,3 +464,10 @@ test("a scene's cast is who its words put in it — never somebody only spoken o
   assert.equal(presentInScene("Daniel", "At the door Daniel smiles"), true);
   assert.equal(presentInScene("Daniel", "WALKING: Daniel strides in out of the rain"), true);
 });
+
+test("a room's sheet is photographed from inside it, and a cut-away room in a scene is a model", () => {
+  const sp = src("../app/lib/story-picture.ts");
+  assert.ok(sp.includes("A ROOM, or the inside of a building, is never cut open: each of its views is a photograph taken from INSIDE the real room"));
+  assert.ok(sp.includes("never a floor or wall that ENDS in an edge inside the frame with pavement, a backdrop or empty ground beyond it."));
+  assert.ok(storyPlacePrompt("the café: a small corner café").includes("A room drawn CUT AWAY counts as a model too"));
+});
