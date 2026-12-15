@@ -27,7 +27,7 @@ export type CharacterVoice = {
   label: string;
   blurb: string;
   /** Which kind of character it was made for — a cartoon voice is offered to cartoons first. */
-  kind: "cartoon" | "monster";
+  kind: "cartoon" | "monster" | "narrator";
   gender: "f" | "m";
   /** The voice in words, for the film models that perform a voice themselves from a description. */
   style: string;
@@ -71,7 +71,31 @@ export const CHARACTER_VOICES: CharacterVoice[] = [
   },
 ];
 
-const BY_ID: Record<string, CharacterVoice> = Object.fromEntries(CHARACTER_VOICES.map((v) => [v.id, v]));
+/** NARRATORS THAT SOUND LIKE PEOPLE (the owner, 2026-12-15: "the ones we have are obviously ai as fuck… Human like narrator…
+ *  I like the idea of having the discovery channel voice as one of the options"): ElevenLabs v3 storytellers, read plainly with
+ *  a light direction — no creature chain. Offered for a told story's narrator; never on a cartoon or a creature. */
+export const NARRATOR_VOICES: CharacterVoice[] = [
+  { id: "char:nar-documentary", key: "nar-documentary", label: "Documentary", blurb: "Measured, like a nature film", kind: "narrator", gender: "m",
+    style: "a calm, measured documentary narrator, warm and authoritative",
+    acting: { voice: "Drew", before: "[calm documentary narration] [measured]", stability: 0.55, style: 0.25, speed: 0.95 } },
+  { id: "char:nar-storyteller", key: "nar-storyteller", label: "Storyteller", blurb: "Warm British teller of tales", kind: "narrator", gender: "m",
+    style: "a warm British storyteller reading aloud by the fire",
+    acting: { voice: "Bradford", before: "[storytelling] [warm]", stability: 0.5, style: 0.35, speed: 0.95 } },
+  { id: "char:nar-campfire", key: "nar-campfire", label: "Campfire", blurb: "Low and gravelly, a ghost story", kind: "narrator", gender: "m",
+    style: "a low, gravelly older man telling a ghost story at a campfire",
+    acting: { voice: "Clyde", before: "[low voice] [telling a ghost story]", stability: 0.45, style: 0.4, speed: 0.92 } },
+  { id: "char:nar-latenight", key: "nar-latenight", label: "Late night", blurb: "Relaxed, close, like a podcast", kind: "narrator", gender: "m",
+    style: "a relaxed, close late-night radio host",
+    acting: { voice: "Roger", before: "[quietly] [relaxed]", stability: 0.5, style: 0.25, speed: 0.96 } },
+  { id: "char:nar-audiobook", key: "nar-audiobook", label: "Audiobook", blurb: "Clear, warm reader", kind: "narrator", gender: "f",
+    style: "a clear, warm audiobook reader",
+    acting: { voice: "Jane", before: "[reading aloud] [warm]", stability: 0.55, style: 0.25, speed: 0.96 } },
+  { id: "char:nar-hushed", key: "nar-hushed", label: "Hushed", blurb: "Soft and close, a secret", kind: "narrator", gender: "f",
+    style: "a soft, hushed woman telling a secret",
+    acting: { voice: "Arabella", before: "[hushed] [quietly]", stability: 0.45, style: 0.35, speed: 0.94 } },
+];
+
+const BY_ID: Record<string, CharacterVoice> = Object.fromEntries([...CHARACTER_VOICES, ...NARRATOR_VOICES].map((v) => [v.id, v]));
 
 /** Is this id one of the performed character voices? (Not merely "starts with char:" — a made-up id is
  *  not a voice, and must fall back like any other unknown id.) */

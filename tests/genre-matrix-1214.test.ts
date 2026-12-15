@@ -163,7 +163,7 @@ test("EVERY GENRE x EVERY TELLING: the engine has its template, its writer's bri
     }
   }
   // (the page's fallback for a template with no narrator row — the matrix proves no genre reaches it)
-  assert.ok(ui.includes('const narratorId = narrPick || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";'));
+  assert.ok(ui.includes('const narratorId = narrPick || (d.horrorHallV2 && room?.key === "horror" ? "char:nar-documentary" : "") || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";'));
   // Action is told by nobody: no told hero, so no room offers it — though the engine could
   assert.equal(heroOf("action", true), undefined);
 });

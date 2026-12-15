@@ -35,7 +35,7 @@ import { enqueueJob } from "../lib/job-queue.server";
 import { estimateFilmTokens, FILM_PER_SCENE, FILM_BASE } from "../lib/plan-config";
 import { externalOrigin } from "../lib/origin.server";
 import { AVATAR_VOICES, AVATAR_VOICE_IDS, autoCastVoices } from "../lib/avatar-voice-catalog";
-import { CHARACTER_VOICES, characterVoice, characterVoiceSample, isCharacterVoice } from "../lib/character-voices";
+import { CHARACTER_VOICES, NARRATOR_VOICES, characterVoice, characterVoiceSample, isCharacterVoice } from "../lib/character-voices";
 import { lookWithMotion } from "../lib/character-motion";
 import { GENRE_PACE, MV_DEFAULT_SECONDS, MV_MAX_SECONDS, MV_SECONDS, PACES, PACE_KEYS, cutCount, defaultRole, isPace, lengthLabel, mvBillScenes, paceFor, sceneCountFor, sceneSecondsFor, sceneSecondsOf, shotSlot, type Pace } from "../lib/mv-pace";
 import { MAX_COSTARS, sceneCast, singerOf } from "../lib/mv-cast";
@@ -3062,8 +3062,9 @@ export default function FilmStudio() {
   const [narrPick, setNarrPick] = useState("");
   // (an operator's switch: the reference engine this told story is moved on — "today" = as every member's is)
   const [storyEngine, setStoryEngine] = useState<string>(d.storyEngineDefault || "today");
-  const narratorId = narrPick || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";
-  const narratorName = CHARACTER_VOICES.find((v) => v.id === narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || d.myVoices.find((v) => v.voiceId === narratorId)?.label || "";
+  // (the Horror room — the owner, 2026-12-15, "human like narrator… the discovery channel voice": the documentary reader by default)
+  const narratorId = narrPick || (d.horrorHallV2 && room?.key === "horror" ? "char:nar-documentary" : "") || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";
+  const narratorName = characterVoice(narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || d.myVoices.find((v) => v.voiceId === narratorId)?.label || "";
   // CAPTIONS ("" = the usual for the way it is told: big words on a narrated story, none on an acted film)
   const [capPick, setCapPick] = useState<CaptionStyle | "">("");
   // WHERE IT HAPPENS, picked in the room: a backdrop's key of this genre, "" = the writer decides
@@ -5769,9 +5770,10 @@ export default function FilmStudio() {
   const heroTitle = hero?.name || tmpl?.name || "Film";
   /* THE ROOM ASKS THE REST TOO (the owner, 2026-12-12: "the options at least"): captions and the narrator sit under Shape
    * in the slide room — the same state the builder's Captions and Narrator cards set, so the next page asks neither again. */
-  const roomVoiceDef = (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";
+  const roomVoiceDef = "char:nar-documentary";
   const roomVoices = hallV2On ? (() => {
-    const all = [...d.myVoices.map((v) => ({ id: v.voiceId, label: v.label, blurb: t("your own voice") })), ...d.voices.map((v) => ({ id: v.id, label: v.label, blurb: v.blurb })), ...CHARACTER_VOICES.map((v) => ({ id: v.id, label: t(v.label), blurb: t(v.blurb) }))];
+    // (people-like narrators first; the old speech-model voices are not offered here — "obviously ai")
+    const all = [...NARRATOR_VOICES.map((v) => ({ id: v.id, label: t(v.label), blurb: t(v.blurb) })), ...d.myVoices.map((v) => ({ id: v.voiceId, label: v.label, blurb: t("your own voice") })), ...CHARACTER_VOICES.map((v) => ({ id: v.id, label: t(v.label), blurb: t(v.blurb) }))];
     // (OUR PICK STANDS FIRST — not whoever was tapped: a tapped chip that jumped to the front moved under the finger; and
     //  the row is keyed by our pick, so when the pick changes with the type of video it starts again at its left edge —
     //  found on the live page 2026-12-12: the row had slid 800 px along and our pick was out of sight)
@@ -5844,7 +5846,7 @@ export default function FilmStudio() {
         </span>
         <span className="hv-picked-tx">{[
           t(roomPicked.name),
-          roomNarrOn ? (CHARACTER_VOICES.find((v) => v.id === narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || "") : "",
+          roomNarrOn ? (characterVoice(narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || "") : "",
           captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)?.label || ""),
           filmPlace ? t(roomPlaces.find((p) => p.key === filmPlace)?.label || "") : "",
           roomEngineChips ? (() => { const e = d.storyEngineChips.find((x) => x.id === storyEngine) || d.storyEngineChips[0]; return `${e.key === "seedance25" ? "Seedance 2.5" : "Kling 4"} ${e.resolution}`; })() : "",
