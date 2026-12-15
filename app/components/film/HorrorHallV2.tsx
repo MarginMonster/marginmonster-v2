@@ -2239,7 +2239,9 @@ export const HALL_V2_CSS = `
 @media (prefers-reduced-motion:reduce){.fh.is-v2 .hv-mcard-pic>.hv-token{animation:none;}}
 /* THE HONEYCOMB (2026-12-15, the owner's pick): seven hexagons — the four cameras and VHS / POV round EXORCISM in the
    middle, 2 · 3 · 2. The two groups' sections step aside (display:contents) so all seven share one grid. */
-.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-groups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:6px;row-gap:0;width:100%;max-width:min(600px,calc((100vh - 200px) * 1.15));margin-inline:auto;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-groups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:6px;row-gap:0;width:100%;max-width:min(600px,calc((100vh - 270px) * 1.05));margin-inline:auto;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{z-index:2;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{padding-top:44px;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-menu-grid{display:contents;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-gname{display:none;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{grid-column:span 2;aspect-ratio:1 / 1.1547;border-radius:0;box-shadow:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);}
