@@ -36,7 +36,7 @@ test("five minutes is 52 acted shots or 32 told scenes — and a slow narrator's
   assert.equal(maxShots("acted"), 52);
   assert.equal(maxShots("narrated"), 32);
   assert.equal(minShots("acted"), 1);
-  assert.equal(minShots("narrated"), 3);
+  assert.equal(minShots("narrated"), 1);
   // the fewest shots that REACH five minutes: one fewer falls short of it
   for (const way of WAYS) {
     assert.ok(maxShots(way) * SHOT_SECONDS[way] >= MAX_FILM_SECONDS, way);
@@ -78,12 +78,12 @@ test("a count is held to what is made: whole, between the floor and five minutes
   assert.equal(clampShots("acted", 4.4), 4);
   assert.equal(clampShots("acted", 999), 52);
   assert.equal(clampShots("acted", -3), 1);
-  assert.equal(clampShots("narrated", 1), 3);
+  assert.equal(clampShots("narrated", 1), 1);
   assert.equal(clampShots("narrated", 40), 32);
   // nothing usable: the fallback (held too), else the floor
   assert.equal(clampShots("acted", NaN, { fallback: 4 }), 4);
   assert.equal(clampShots("acted", "", { fallback: 400 }), 52);
-  assert.equal(clampShots("narrated", undefined), 3);
+  assert.equal(clampShots("narrated", undefined), 1);
   assert.equal(clampShots("narrated", 0, { fallback: 6 }), 6);
   // a format's own floor (a horror film is a line and then the scare)
   assert.equal(clampShots("acted", 1, { min: 2 }), 2);
@@ -117,11 +117,11 @@ test("the slider's stops: increasing, from the floor, every shot up to a minute,
     }
   }
   assert.deepEqual(lengthStops("acted"), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 21, 26, 31, 36, 41, 46, 52]);
-  assert.deepEqual(lengthStops("narrated"), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 19, 22, 25, 28, 32]);
+  assert.deepEqual(lengthStops("narrated"), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 19, 22, 25, 28, 32]);
   // a format's own floor; a slow narrator's own five minutes
   assert.equal(lengthStops("acted", { min: 2 })[0], 2);
   const slow = lengthStops("narrated", { per: 14 });
-  assert.equal(slow[0], 3);
+  assert.equal(slow[0], 1);
   assert.equal(slow[slow.length - 1], 22);
   assert.equal(clockLabel(secondsFor("narrated", 22, 14)), "5:00");
 });

@@ -327,7 +327,7 @@ test("the Length step's panel is the slider — up to five minutes, by the way t
   }
   for (const per of [undefined, 12, 13, 14]) {
     const s = lengthStops("narrated", { per });
-    assert.equal(s[0], 3);
+    assert.equal(s[0], 1);
     assert.equal(filmClock(secondsFor("narrated", s[s.length - 1], per)), "5:00", `a told story at ${per ?? "the usual"} s a scene ends at five minutes`);
   }
 });

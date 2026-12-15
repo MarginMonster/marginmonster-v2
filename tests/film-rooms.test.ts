@@ -374,8 +374,8 @@ test("PHASE ONE: a telling's tokens a second are the page's own price function â
   const rate = ui.slice(ui.indexOf("const roomRateOf = "), ui.indexOf("const roomRates = "));
   // (UPDATED 2026-12-09, the price on: chargeFor(the telling) â€” filmQuote when FILM_PRICED, else plan-config's 0)
   assert.ok(rate.includes("return tellingRate(o, chargeFor(o));"));
-  assert.ok(rate.includes("shots: tells ? d.narratedScenes.def : (nt?.defaultScenes || 6),"), "the length switchHero opens that telling with");
-  assert.ok(ui.includes("openNarrated ? d.narratedScenes.def : (nt?.defaultScenes || 6)"));
+  assert.ok(rate.includes("shots: tells ? d.narratedScenes.def : (nt?.minScenes || 1),"), "the length switchHero opens that telling with");
+  assert.ok(ui.includes("openNarrated ? d.narratedScenes.def : (nt?.minScenes || 1)"));
   assert.ok(rate.includes("still: tells && (!d.storyMotion || op.rung === \"still\"),") && ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");"));
   assert.ok(rate.includes("per: tells ? NARRATOR_PACE[(d.defaultNarrator as Record<string, string>)[op.tmpl] || \"English_Trustworth_Man\"] : undefined,"));
   assert.ok(ui.includes("const lenTokens = (n: number) => filmQuote({ way: lenWay, still: lenStill, scenes: n, per: lenPer, engine: actedEngine }).tokens;"));

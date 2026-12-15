@@ -110,7 +110,7 @@ test("the home shows a tile per FORMAT, and opening one sets the format AND how 
   assert.ok(sw.includes("const openNarrated = !!nt?.dialogue && h.told === \"narrated\" && (d.narratable || []).includes(h.tmpl);"));
   assert.ok(sw.includes("setHeroId(h.id);") && sw.includes("setTemplate(h.tmpl);") && sw.includes("setTold(openNarrated ? \"narrated\" : \"acted\");"));
   // its length and shape are set with it: the effect that follows `told` does not run when two heroes in a row are told the same way
-  assert.ok(sw.includes("openNarrated ? d.narratedScenes.def : (nt?.defaultScenes || 6)"));
+  assert.ok(sw.includes("openNarrated ? d.narratedScenes.def : (nt?.minScenes || 1)"));
   assert.ok(sw.includes("if (nt?.dialogue) setFilmAspect(openNarrated ? \"9:16\" : \"16:9\");"));
   // two heroes can share a template, so "the same one again" is judged on the hero (and since 2026-11-26 a told
   // hero opened from a tile with a rung — Narrated Video, Narrated Pictures — is opened on that rung, after switchHero's reset)

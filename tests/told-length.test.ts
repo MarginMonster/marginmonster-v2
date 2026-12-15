@@ -78,12 +78,13 @@ test("a rewrite is taken only when it is nearer, still a caption, and only where
   // the sign-off stays
   const end = `${words(15)} Sleep tight.`;
   assert.deepEqual(takeToldFit([end], [0], [words(26, "now")], { keepEnd: "Sleep tight." }), [end]);
-  assert.equal(takeToldFit([end], [0], [`${words(24, "now")} Sleep tight.`], { keepEnd: "Sleep tight." })[0], `${words(24, "now")} Sleep tight.`);
+  // (one caption is a one-scene story: its band is 16-22 words)
+  assert.equal(takeToldFit([end], [0], [`${words(18, "now")} Sleep tight.`], { keepEnd: "Sleep tight." })[0], `${words(18, "now")} Sleep tight.`);
 });
 
 test("wired: the writer is asked for the range, and a told story's words are counted once", () => {
   const eng = read("app", "lib", "film-engine.server.ts");
-  assert.ok(eng.includes("written to be READ ALOUD: ${TOLD_CAPTION_WORDS}. Plain, vivid, concrete storytelling"));
+  assert.ok(eng.includes("written to be READ ALOUD: ${toldCaptionWords(scenes)}. Plain, vivid, concrete storytelling"));
   assert.ok(!eng.includes("about 25-35 words"));
   assert.ok(eng.includes("if (narrated && storyFormat && process.env.TOLD_LENGTH_FIT !== \"off\") {"));
   assert.ok(eng.includes("const next = takeToldFit(written, off.at, (JSON.parse(raw) as { lines?: unknown }).lines, { keepEnd: signoff });"));
