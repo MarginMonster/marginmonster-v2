@@ -323,7 +323,7 @@ const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: 
 /** What each shape is for, said under the chosen one. */
 const SHAPE_FOR: Readonly<Record<string, string>> = { "16:9": "Wide — best for YouTube, TVs and computers", "9:16": "Vertical — best for TikTok, Reels and Shorts on a phone", "1:1": "Square — best for Instagram and Facebook feeds" };
 
-export function FilmHouse({ extras, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ extras, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -355,6 +355,8 @@ export function FilmHouse({ extras, room, away, arrive = true, still = false, to
   samples?: Readonly<Record<string, RoomSampleClip>> | null;
   /** the builder's own Length slider, on the builder's own length */
   length?: Omit<LengthSliderProps, "t"> | null;
+  /** (the owner, 2026-12-15: "open that kling seedance toggle") the engine a moving story is made on, under the length — the page draws it */
+  engine?: ReactNode;
   lengthNote?: string;
   /** v2: the film's remaining options (captions, the narrator), asked in the room so the next page asks nothing twice */
   extras?: import("react").ReactNode;
@@ -1142,6 +1144,7 @@ export function FilmHouse({ extras, room, away, arrive = true, still = false, to
                 </div>
                 <div id="fh-len"><LengthSlider {...length} t={t} /></div>
                 {lengthNote ? <p className="fh-note">{lengthNote}</p> : null}
+                {engine || null}
                 {shape?.armed && !v2 ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
               </div>
               );

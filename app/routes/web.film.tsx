@@ -5969,6 +5969,7 @@ export default function FilmStudio() {
             v2={d.horrorHallV2 && room.key === "horror" && !genreScene ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
+            engine={roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
             casting={roomCasting} summary={roomSummary} t={t} />
         ) : (
