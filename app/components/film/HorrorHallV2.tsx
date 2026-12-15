@@ -302,8 +302,15 @@ export function shelfFor(offered: MoreShelf, cams: ReadonlyArray<unknown>): More
 }
 /** a card's picture: its clip, its still — or, where there is no real picture yet, a plainly marked empty frame (never
  *  stand-in art) */
+/** EACH CARD'S LITTLE THING (2026-12-15, the owner: "a tiny Hypereal image of each thing that appears floating on the
+ *  cards"): the phone, the camcorder, the head torch for POV, the house camera, the doorbell, the priest. */
+const MORE_TOKENS: Record<string, string> = { phone: "phone", camcorder: "camcorder", pov: "pov", house: "house", cameras: "house", doorbell: "doorbell", exorcism: "exorcism" };
+export function moreToken(key: string): string | null { const k = MORE_TOKENS[key]; return k ? `/film-rooms/tokens/${k}.webp` : null; }
 function MorePic({ x, calm, t }: { x: MoreTile; calm: boolean; t: T }) {
-  if (x.clip) return <HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} />;
+  const tok = moreToken(x.key);
+  const thing = tok ? <img className="hv-token" src={tok} alt="" loading="lazy" decoding="async" draggable={false} /> : null;
+  if (x.clip) return <><HouseClip src={x.clip} poster={x.still || ""} live={!calm} calm={calm} />{thing}</>;
+  if (thing && !x.still) return <><span className="hv-ph" />{thing}</>;
   if (x.still) return <img src={x.still} alt="" loading="lazy" decoding="async" />;
   return <span className="hv-ph"><small>{t("Preview coming")}</small></span>;
 }
@@ -619,6 +626,19 @@ export function rideFirst(o: { calm: boolean; reduced: boolean }): boolean {
   return !o.calm && !o.reduced;
 }
 /** The ride whose first frame IS the room on the screen: the phone's crop → the tall ride, the wide room → the wide one. */
+/** A FILM FETCHED WHOLE: the file is read into memory and handed back as a local address, so its video never waits on
+ *  the network mid-play. Returns an undo (stops the fetch, frees the copy). A fetch that fails changes nothing. */
+export function wholeFilm(url: string, use: (src: string) => void): () => void {
+  if (typeof window === "undefined" || typeof fetch !== "function" || typeof URL.createObjectURL !== "function") return () => {};
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  let made: string | null = null;
+  fetch(url, ctl ? { signal: ctl.signal } : undefined)
+    .then((r) => (r.ok ? r.blob() : null))
+    .then((b) => { if (b && b.size > 0) { made = URL.createObjectURL(b); use(made); } })
+    .catch(() => { /* the plain address stays */ });
+  return () => { ctl?.abort(); if (made) URL.revokeObjectURL(made); };
+}
+
 export function rideClip(tallRoom: boolean): string {
   return tallRoom ? SLIDE.rideTall : SLIDE.ride;
 }
@@ -752,6 +772,10 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
     if (calm || reducedNow() || typeof window === "undefined" || !window.matchMedia) return;
     // (every screen rides the TALL film — the room is the tall picture everywhere now)
     setClip({ src: rideClip(SLIDE_TALL), tall: SLIDE_TALL });
+    // (2026-12-15, the owner: "the slide is still gltiching when click" — the live page showed the film WAITING 1.2 s a
+    //  third of the way in: "preload" had not fetched it all. So the whole film is fetched into memory and played from
+    //  there — a ride never stops for the network.)
+    return wholeFilm(rideClip(SLIDE_TALL), (src) => { if (!riding.current) setClip({ src, tall: SLIDE_TALL }); });
   }, [calm]);
   // (a refresh, or a link straight to the menu: the pool room at rest — no ride)
   useEffect(() => {
@@ -867,8 +891,9 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
   // under less motion, never for a menu opened straight from a link; a film not ready yet: the quick fade, as before.
   useEffect(() => {
     if (!menuOpen || back || calm || reducedNow() || typeof window === "undefined" || !window.matchMedia) return;
-    const id = window.setTimeout(() => setBack(rideBackClip(SLIDE_TALL)), BACK_FETCH_MS);
-    return () => window.clearTimeout(id);
+    let undo: (() => void) | undefined;
+    const id = window.setTimeout(() => { setBack(rideBackClip(SLIDE_TALL)); undo = wholeFilm(rideBackClip(SLIDE_TALL), (src) => { if (rideNow.current !== "back" && rideNow.current !== "flyin") setBack(src); }); }, BACK_FETCH_MS);
+    return () => { window.clearTimeout(id); undo?.(); };
   }, [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   // (the room is up: everything under it rests — HorrorHouse → useMenuUp)
   useEffect(() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(MENU_EVENT, { detail: menuOpen })); }, [menuOpen]);
@@ -1092,7 +1117,7 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf: offered, 
     <div className={`fh is-v2 hv-trip is-${entry}${approach > 0 ? " is-approach" : ""}${travel > 0 ? " is-travel" : ""}${entry === "ride" && !roomOk ? " is-roomwait" : ""}${leaving === "fade" ? " is-leaving" : leaving === "reverse" ? " is-reversing" : ""}`} role="dialog" aria-modal="true" aria-label={t("More horror")}
       style={travel > 0 ? ({ ["--travel" as string]: `${Math.round(travel)}ms` } as CSSProperties) : undefined}>
       {/* THE ROOM: the ride's last frame, as a still — exactly where the ride left it */}
-      <span className="hv-room" aria-hidden="true"><img ref={pic} className="hv-room-pic" src={SLIDE.roomTall} alt="" draggable={false} onLoad={() => setRoomOk(true)} /></span>
+      <span className="hv-room" aria-hidden="true"><img ref={pic} className="hv-room-pic" src={SLIDE.roomTall} alt="" draggable={false} onLoad={() => setRoomOk(true)} />{calm ? null : <><span className="hv-room-water" /><span className="hv-room-sky" /></>}</span>
       <i className="hv-room-scrim" aria-hidden="true" />
       <div className="hv-menu">
         <div className={shelf.groups ? "hv-menu-in is-grouped" : "hv-menu-in"}>
@@ -1776,6 +1801,27 @@ export const HALL_V2_CSS = `
    growth ends on, measured from the film itself — so the cut from one to the other is invisible) */
 .fh.is-v2.hv-trip .hv-room{position:absolute;inset:0;overflow:hidden;}
 .fh.is-v2.hv-trip .hv-room-pic{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;user-select:none;}
+/* THE ROOM BREATHES (2026-12-15, the owner: "the background is not alive like it needs to be"): light dances on the
+   pool's water — two soft shimmer layers drifting against each other over its lower half — and the skylight's glow
+   swells and settles. Subtle; nothing over the cards; none of it under less motion. */
+.fh.is-v2.hv-trip .hv-room-water{position:absolute;left:-10%;right:-10%;top:50%;bottom:0;pointer-events:none;mix-blend-mode:soft-light;opacity:.55;
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 22%,#000);mask-image:linear-gradient(to bottom,transparent,#000 22%,#000);
+  background:
+    radial-gradient(ellipse 18px 7px at 20% 30%,rgba(255,255,255,.9),transparent 70%) 0 0/90px 46px,
+    radial-gradient(ellipse 26px 9px at 70% 60%,rgba(255,255,255,.8),transparent 70%) 0 0/130px 64px,
+    radial-gradient(ellipse 14px 5px at 40% 80%,rgba(220,255,255,.85),transparent 70%) 0 0/70px 38px;
+  animation:hvWater 9s linear infinite;}
+.fh.is-v2.hv-trip .hv-room-water::after{content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 22px 8px at 60% 40%,rgba(255,255,255,.85),transparent 70%) 0 0/110px 54px,
+    radial-gradient(ellipse 16px 6px at 30% 70%,rgba(230,255,255,.8),transparent 70%) 0 0/80px 42px;
+  animation:hvWater2 7s linear infinite;}
+@keyframes hvWater{from{background-position:0 0,0 0,0 0;}to{background-position:90px 46px,-130px 64px,70px -38px;}}
+@keyframes hvWater2{from{background-position:0 0,0 0;}to{background-position:-110px 54px,80px 42px;}}
+.fh.is-v2.hv-trip .hv-room-sky{position:absolute;left:25%;right:25%;top:22%;height:16%;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(ellipse at 50% 40%,rgba(255,255,250,.55),transparent 65%);animation:hvSky 6s ease-in-out infinite alternate;}
+@keyframes hvSky{from{opacity:.25;}to{opacity:.75;}}
+@media (prefers-reduced-motion:reduce){.fh.is-v2.hv-trip .hv-room-water,.fh.is-v2.hv-trip .hv-room-water::after,.fh.is-v2.hv-trip .hv-room-sky{animation:none;}}
 .fh.is-v2.hv-trip .hv-room-scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(2,8,14,.42),rgba(2,8,14,0) 22%,rgba(2,8,14,0) 52%,rgba(2,8,14,.5) 100%);animation:hvMenuIn .6s ease-out both;}
 /* THE APPROACH (the ride's last seconds): the room is still the film under it — nothing of the page but the cards, far
    off in the room and coming up to meet the camera; the words and the scrim come up as it arrives; nothing takes a tap */
@@ -2185,6 +2231,34 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-ph small{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.55);}
 .fh.is-v2 .hv-soon,.fh.is-v2 .hv-adult{position:absolute;z-index:2;top:8px;left:8px;padding:3px 7px;border-radius:99px;font-size:9.5px;font-style:normal;font-weight:800;letter-spacing:.04em;line-height:1.2;color:#14201A;background:#ffd38a;}
 .fh.is-v2 .hv-adult{left:auto;right:8px;color:#fff;background:#b3261e;}
+/* THE FLOATING THING over each card's film: small, lit, gently bobbing; still under less motion */
+.fh.is-v2 .hv-mcard-pic>.hv-token{position:absolute;z-index:1;top:9%;right:8%;left:auto;bottom:auto;inset-inline-start:auto;width:30%;height:auto;max-height:42%;object-fit:contain;scale:1;pointer-events:none;
+  filter:drop-shadow(0 8px 10px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(180,255,220,.18));animation:hvToken 3.6s ease-in-out infinite alternate;}
+.fh.is-v2 .hv-mcard:nth-child(2n) .hv-mcard-pic>.hv-token{animation-delay:-1.7s;}
+@keyframes hvToken{from{translate:0 0;rotate:-4deg;}to{translate:0 -7px;rotate:3deg;}}
+@media (prefers-reduced-motion:reduce){.fh.is-v2 .hv-mcard-pic>.hv-token{animation:none;}}
+/* THE HONEYCOMB (2026-12-15, the owner's pick): seven hexagons — the four cameras and VHS / POV round EXORCISM in the
+   middle, 2 · 3 · 2. The two groups' sections step aside (display:contents) so all seven share one grid. */
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-groups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:6px;row-gap:0;width:100%;max-width:min(600px,calc((100vh - 200px) * 1.15));margin-inline:auto;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-menu-grid{display:contents;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-gname{display:none;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{grid-column:span 2;aspect-ratio:1 / 1.1547;border-radius:0;box-shadow:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=phone]{grid-row:1;grid-column:2 / 4;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=camcorder]{grid-row:1;grid-column:4 / 6;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=house]{grid-row:2;grid-column:1 / 3;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=exorcism]{grid-row:2;grid-column:3 / 5;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=doorbell]{grid-row:2;grid-column:5 / 7;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=vhs]{grid-row:3;grid-column:2 / 4;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=pov]{grid-row:3;grid-column:4 / 6;margin-top:-9.6%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{left:12%;right:12%;bottom:17%;padding:18px 4px 4px;align-items:center;text-align:center;background:none;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8);}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(2,7,12,.88) 8%,rgba(2,7,12,0) 55%);}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt small{display:none;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-mcard-pic>.hv-token{top:13%;right:auto;left:50%;width:34%;translate:-50% 0;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-mcard-pic>.hv-token{animation-name:hvTokenC;}
+@keyframes hvTokenC{from{translate:-50% 0;rotate:-4deg;}to{translate:-50% -7px;rotate:3deg;}}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-soon,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more] .hv-adult{top:auto;bottom:9%;left:50%;right:auto;translate:-50% 0;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=exorcism] .hv-soon{bottom:5%;}
+.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-mcard[data-more=exorcism] .hv-adult{top:7%;bottom:auto;}
 .fh.is-v2.hv-trip .hv-mcard.is-soon .hv-ph small{display:none;}
 .fh.is-v2.hv-trip .hv-menu-group .hv-mcard small{min-height:0;}
 @media(min-width:720px){

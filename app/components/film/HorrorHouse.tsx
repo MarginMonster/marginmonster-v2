@@ -170,6 +170,10 @@ function useClipRest(ref: { current: HTMLVideoElement | null }): boolean {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return !seen || (up && !inRoom);
 }
+/** Each card's film waits its turn: the next one starts CLIP_STAGGER_MS after the last (2026-12-15 — six films starting
+ *  in the frame the slide lands on stuttered the landing). */
+const CLIP_STAGGER_MS = 160;
+let clipQueue = 0;
 export function HouseClip({ src, poster, live, calm }: { src: string; poster?: string | null; live: boolean; calm: boolean }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   const rests = useClipRest(ref);
@@ -178,9 +182,14 @@ export function HouseClip({ src, poster, live, calm }: { src: string; poster?: s
     if (!v) return;
     if (!live || calm || rests) { v.pause(); return; }
     v.muted = true;
-    const p = v.play();
-    if (p && typeof p.catch === "function") p.catch(() => { /* a browser that will not play it shows the poster */ });
-    return () => v.pause();
+    const now = typeof performance !== "undefined" ? performance.now() : 0;
+    clipQueue = Math.max(clipQueue, now) + CLIP_STAGGER_MS;
+    const wait = Math.max(0, clipQueue - now);
+    const id = window.setTimeout(() => {
+      const p = v.play();
+      if (p && typeof p.catch === "function") p.catch(() => { /* a browser that will not play it shows the poster */ });
+    }, wait);
+    return () => { window.clearTimeout(id); v.pause(); };
   }, [live, calm, src, rests]);
   return (
     <>
