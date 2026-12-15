@@ -640,7 +640,7 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
   assert.ok(motionPrompt("x", "walk").length > 100);
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes('const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";'));
-  const a = srv.indexOf("        } else if (asked) {"), b = srv.indexOf("prompt: actionMotionPrompt(asked, o.heads?.get(seed)), durationSec: ask });"), c = srv.indexOf("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durationSec: ask });");
+  const a = srv.indexOf("        } else if (asked) {"), b = srv.indexOf("prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i]), durationSec: ask, ...(o.cams?.[i] === \"detail\" ? { cameraFixed: true } : {}) });"), c = srv.indexOf("prompt: motionPrompt(o.visuals[i] || \"\", o.cams?.[i]), durationSec: ask });");
   assert.ok(a > 0 && b > a && c > b, "a line: the action prompt; none: the picture held");
   // the line is written for every moving story now (one call), and handed over by its picture
   const nar = read("app", "lib", "narrated-story.server.ts");
@@ -893,5 +893,34 @@ test("A TWO-PERSON SHOT IS WRITTEN SMALL, AND TODAY'S ENGINE IS TOLD THE HEAD CO
   assert.ok(nar.includes("const everyone = [...new Set([...(opts.cast || []).map((c) => c?.name || \"\").filter(Boolean), ...cards.map((c) => c.name)])];"));
   assert.ok(nar.includes("const headsOf = (s: { visual?: string | null; cam?: unknown }): number => headsIn(s.visual, sceneShot(s), everyone.filter((n) => presentIn(n, s.visual || \"\")).length);"));
   assert.ok(nar.includes("people: headsOf(s), seconds:") && nar.includes("...(sceneHeads.size ? { heads: sceneHeads } : {}),"));
-  assert.ok(read("app", "lib", "story-motion.server.ts").includes("prompt: actionMotionPrompt(asked, o.heads?.get(seed)), durationSec: ask });"));
+  assert.ok(read("app", "lib", "story-motion.server.ts").includes("prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i]), durationSec: ask, "));
+});
+
+/* A DETAIL WAS PULLED BACK (2026-12-14, a Drama film): "a flour-dusted hand lifts a worn recipe card" — the engine pulled
+ * back and tilted up, and the look rightly threw the clip away. Nine films, twenty-seven clips, three drops. */
+import { falVideoBody } from "../app/lib/fal-video-body.ts";
+
+test("A DETAIL'S CAMERA IS LOCKED — in the engine's own prompt and in the request, and its action is tiny", () => {
+  // THE ENGINE PROMPT: only how the view is held — it names nothing new — and only for a detail
+  const d = actionMotionPrompt("The fingers lift the card an inch.", 0, "detail");
+  assert.ok(d.includes(" The camera is locked on this close view for the whole clip: no pull back, no tilt up, no pan; the framing in the first frame is the framing in the last. Only what is already in frame moves. Nobody looks at the camera"));
+  for (const shot of [undefined, null, "wide", "two", "close", "over", "walk", "nonsense"]) assert.equal(actionMotionPrompt("He turns.", 2, shot as string), actionMotionPrompt("He turns.", 2), String(shot));
+  assert.ok(!actionMotionPrompt("He turns.", 1, "close").includes("locked"));
+  assert.ok(!d.includes("Exactly"), "a detail is never given a head count (headsIn)");
+  // THE REQUEST: Seedance 1 Pro Fast's own field, sent only when asked — every other body is what it was
+  const M = STORY_MOTION_MODEL, base = { startImage: "https://x/renders/a-n.jpg", prompt: "p", durationSec: 6 };
+  assert.deepEqual(falVideoBody(M, { ...base, cameraFixed: true }), { prompt: "p", image_url: "https://x/renders/a-n.jpg", resolution: "1080p", duration: "6", camera_fixed: true });
+  assert.deepEqual(falVideoBody(M, base), { prompt: "p", image_url: "https://x/renders/a-n.jpg", resolution: "1080p", duration: "6" });
+  assert.deepEqual(falVideoBody(M, { ...base, cameraFixed: false }), falVideoBody(M, base));
+  for (const other of ["fal-ai/kling-video/v2.6/pro/image-to-video", "fal-ai/bytedance/seedance/v1.5/pro/image-to-video", "bytedance/seedance-2.5/image-to-video"]) {
+    assert.ok(!("camera_fixed" in falVideoBody(other, { ...base, cameraFixed: true })), `${other} is not sent a field it may not have`);
+  }
+  // asked for a DETAIL scene that has an action line — the held-picture path (what members get today) is as it was
+  const srv = read("app", "lib", "story-motion.server.ts");
+  assert.ok(srv.includes('prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i]), durationSec: ask, ...(o.cams?.[i] === "detail" ? { cameraFixed: true } : {}) });'));
+  assert.ok(srv.includes('prompt: motionPrompt(o.visuals[i] || "", o.cams?.[i]), durationSec: ask });'));
+  // THE WRITER: a detail's line is tiny, and its camera does not move
+  const p = sceneActionsPrompt([{ visual: "A detail: a flour-dusted hand on a recipe card.", seconds: 7, shot: "detail" }], []);
+  assert.ok(p.includes("The camera is LOCKED: it does not move at all. Keep the action TINY — fingers closing, a card lifting an inch, a thumb moving across it — one small motion that lasts the seconds."));
+  assert.ok(!p.includes("The camera holds or creeps in."));
 });

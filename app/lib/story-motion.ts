@@ -157,14 +157,18 @@ export function storyActionsMode(env: Record<string, string | undefined> = {}): 
   return v === "on" ? "on" : v === "off" ? "off" : "admin";
 }
 export const storyActionsOn = (env: Record<string, string | undefined> = {}, operator = false): boolean => { const m = storyActionsMode(env); return m === "on" || (m === "admin" && !!operator); };
-export function actionMotionPrompt(action: string, /** how many of the cast are in the picture (ref-engines.ts → headsIn; none — not said) */ people?: number | null): string {
+export function actionMotionPrompt(action: string, /** how many of the cast are in the picture (ref-engines.ts → headsIn; none — not said) */ people?: number | null, /** how the scene is seen (story-shots.ts): a "detail" locks the camera */ shot?: string | null): string {
   const said = String(action || "").replace(/\s+/g, " ").trim();
   const line = said && !/[.!?]$/.test(said) ? `${said}.` : said;
   // (THE HEAD COUNT — the one thing this engine is told about what is in its picture: both clips it dropped in its first six
   //  films were two-person shots that grew an extra person or thing. Said only when the count can be trusted: headsIn.)
   const n = Math.round(Number(people) || 0);
+  // (A DETAIL'S CAMERA IS LOCKED — said to the engine too: told only in its action line and to the look, a hand lifting a
+  //  recipe card was pulled back and tilted up to show whose hand it was, and the clip was rightly thrown away. It names
+  //  nothing new: only how the view is held. story-motion.server.ts also asks the engine for a fixed camera there.)
+  const locked = String(shot || "") === "detail" ? " The camera is locked on this close view for the whole clip: no pull back, no tilt up, no pan; the framing in the first frame is the framing in the last. Only what is already in frame moves." : "";
   const heads = n >= 1 ? ` Exactly ${n === 1 ? "one person is" : `${n} people are`} in this shot from its first frame to its last; nobody else appears, and nobody is seen twice.` : "";
-  return `One continuous shot that begins on this exact picture and comes to life. ${line} Everybody keeps the face, the body, the build and the clothes they have in the picture for the whole shot; the place, the light and the colours stay as they are; nobody and nothing is added.${heads} Nobody looks at the camera and nobody comes toward it. Every face stays exactly the face it is — its features, its skin, its smile — never turning into another face or a more ordinary one. Nobody speaks; mouths stay closed. No cuts, no writing.`;
+  return `One continuous shot that begins on this exact picture and comes to life. ${line} Everybody keeps the face, the body, the build and the clothes they have in the picture for the whole shot; the place, the light and the colours stay as they are; nobody and nothing is added.${heads}${locked} Nobody looks at the camera and nobody comes toward it. Every face stays exactly the face it is — its features, its skin, its smile — never turning into another face or a more ordinary one. Nobody speaks; mouths stay closed. No cuts, no writing.`;
 }
 
 /** How a clip `have` seconds long fills a scene told in `need` seconds: as it is when it is long enough
