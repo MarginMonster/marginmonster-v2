@@ -1020,7 +1020,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
     b.classList.add("is-press");
     window.setTimeout(() => b.classList.remove("is-press"), 120);
   };
-  const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span><span className="hv-sh-hint" aria-hidden="true"><b>{t("More creative templates")}</b>{t("Tap the slide")} ›</span></button>;
+  const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span></button>;
   return (
     <div ref={box} className={`hv-sh${ride !== "off" ? " is-riding" : ""}`}>
       <div ref={plate} className="hv-sh-plate">
@@ -1036,6 +1036,8 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
         <button type="button" className="hv-sh-arrow" tabIndex={-1} aria-hidden="true" onClick={go} onPointerDown={press} />
         {sign}
       </div>
+      {/* (a phone's hint, high on the right of the hall: the slide is the way to the templates) */}
+      <button type="button" className="hv-sh-hint" tabIndex={-1} aria-hidden="true" onClick={go} onPointerDown={press}><img src="/film-rooms/tokens/phone.webp" alt="" draggable={false} /><span><b>{t("More templates")}</b><small>{t("Tap the slide")} ›</small></span></button>
       {title ? <div className="hv-sh-title" aria-hidden="true" style={{ ["--n" as string]: Math.max(4, [...title].length) } as CSSProperties}><b>{title}</b></div> : null}
       {/* (no "Your horror films" button in the hall — the owner, 2026-12-10: "doesn't need a tab button"; they are at the
           page's foot, and in the Archive) */}
@@ -2308,15 +2310,16 @@ export const HALL_V2_CSS = `
   .fh.is-v2 .hv-cb .hv-adult{position:absolute;z-index:5;top:10%;left:50%;translate:-50% 0;}
   @media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-cb>.hv-token{animation:none;}.fh.is-v2 .hv-cb{transition:none;}}
 }
-/* (THE PHONE'S WORDS ON THE SLIDE — below a desktop the slide is the only way to the templates, so it says so) */
+/* (THE PHONE'S HINT — the owner, 2026-12-15: "put it high and right heavy on the hub itself for mobile": below a
+   desktop a slim dark card high on the right of the hall; a tap rides the slide) */
 .fh.is-v2 .hv-sh-hint{display:none;}
 @media(max-width:1023.98px){
-  .fh.is-v2 .hv-sh-hint{display:flex;flex-direction:column;align-items:flex-start;gap:1px;position:absolute;z-index:6;right:62%;bottom:-6%;white-space:nowrap;padding:7px 11px 8px;border-radius:12px;
-    background:rgba(10,24,18,.82);border:1px solid rgba(214,255,170,.55);box-shadow:0 6px 16px -8px rgba(0,0,0,.7);font:700 11px/1.2 Poppins,system-ui,sans-serif;color:#d6ffaa;pointer-events:none;
-    animation:hvHint 2.4s ease-in-out infinite alternate;}
-  .fh.is-v2 .hv-sh-hint b{font-size:12.5px;font-weight:800;color:#fff;}
-  @keyframes hvHint{to{transform:translateY(-3px);}}
-  @media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-sh-hint{animation:none;}}
+  .fh.is-v2 .hv-sh-hint{display:flex;align-items:center;gap:7px;position:absolute;z-index:8;top:14px;right:12px;padding:6px 11px 6px 7px;border-radius:12px;
+    border:1px solid rgba(214,255,170,.55);background:rgba(10,24,18,.78);box-shadow:0 6px 16px -8px rgba(0,0,0,.7);font-family:Poppins,system-ui,sans-serif;cursor:pointer;}
+  .fh.is-v2 .hv-sh-hint img{width:26px;height:26px;object-fit:contain;}
+  .fh.is-v2 .hv-sh-hint span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;}
+  .fh.is-v2 .hv-sh-hint b{font-size:12px;font-weight:800;color:#fff;}
+  .fh.is-v2 .hv-sh-hint small{font-size:10.5px;font-weight:700;color:#d6ffaa;}
   .fh.is-v2[data-v2ride] .hv-sh-hint,.fh.is-v2.hv-ridebox .hv-sh-hint{display:none;}
 }
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{padding-top:44px;}

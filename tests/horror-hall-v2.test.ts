@@ -67,7 +67,7 @@ const say = (s: string, p?: Record<string, string | number>) => s.replace(/\{(\w
 const nothing = () => {};
 /** the way into the menu, as drawn: a clear button over the painted "MORE HORROR", its name said in words (the owner,
  *  2026-12-11: every label drawn over the hall turned down — the words are painted IN the photo) */
-const GO_PILL = '<button type="button" class="hv-sh-go" aria-haspopup="dialog" aria-label="More horror — ready-made starting points"><span class="hv-sh-cta" aria-hidden="true"><i></i>Tap here</span><span class="hv-sh-hint" aria-hidden="true"><b>More creative templates</b>Tap the slide ›</span></button>';
+const GO_PILL = '<button type="button" class="hv-sh-go" aria-haspopup="dialog" aria-label="More horror — ready-made starting points"><span class="hv-sh-cta" aria-hidden="true"><i></i>Tap here</span></button>';
 const kit = (id: string) => ({ id, name: id.toUpperCase(), img: `/avatars/${id}_0.jpg`, spin: { base: `/kits/${id}/`, q: "?v=1", n: 60, w: 330, h: 900, dir: -1 } });
 // (a MEMBER's own character with a kit of their own — under /renders/, never /kits/: it never turns here)
 const own = (id: string) => ({ id, name: `TEST ${id.toUpperCase()}`, img: `/renders/${id}.jpg`, spin: { base: `/renders/kit${id}-`, q: "?v=7", n: 60, w: 330, h: 900, dir: 1 } });
@@ -606,7 +606,7 @@ test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 4
   assert.ok(!/export const (SIGN|LOOK)\b|SCRAWL|hv-scrawl|hv-sign-|hv-inlay|hv-decal|PILL_AT|SCRATCH_ARROW|Permanent\+Marker/.test(v2src), "no label drawn over the hall");
   assert.ok(on.includes(GO_PILL));
   assert.equal(v2Mod.GO_NAME, "More horror — ready-made starting points");
-  assert.ok(slideSrc.includes('const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span><span className="hv-sh-hint" aria-hidden="true"><b>{t("More creative templates")}</b>{t("Tap the slide")} ›</span></button>;'));
+  assert.ok(slideSrc.includes('const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span></button>;'));
   assert.ok(!/Scare starters/.test(v2src + view), "\"Scare starters\" is gone");
   for (const w of [v2Mod.GO_NAME, "More horror", "Formats you can only make here.", "Found footage", "Only here", "Coming soon", "Preview coming"]) assert.equal(dict.split("\n  " + JSON.stringify(w) + ": ").length - 1, 5, w);
   for (const w of ["Scare starters", "Scare starters — ride the slide", "Tap one to start your film."]) assert.ok(!dict.includes("\n  " + JSON.stringify(w) + ": "), w);
