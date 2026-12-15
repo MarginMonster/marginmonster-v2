@@ -1255,7 +1255,7 @@ export function FilmHouse({ extras, room, away, arrive = true, still = false, to
       {/* (…and on a phone the open cast file, a sheet over the page — in the same one place, so nothing before it moves) */}
       {/* (…and the trip down the slide: the ride, then the full-page menu — over the whole page; a card taken is the
           switch's own: back to Make a film, filled in; "Back" is the hall, the slide given the keyboard again) */}
-      {v2 ? <><v2.Sheet />{phone ? fileNode : null}{trip ? <v2.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t} onReverse={() => reverseRef.current?.() ?? false}
+      {v2 ? <><v2.TemplateComb shelf={v2.shelf} cams={cams} calm={calm} room={v2.roomStill} t={t} onPrompt={(x) => takeMore(x)} /><v2.Sheet />{phone ? fileNode : null}{trip ? <v2.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} shelf={v2.shelf} cams={cams} onCamera={onCamera} t={t} onReverse={() => reverseRef.current?.() ?? false}
         onPrompt={(x) => { setTrip(null); takeMore(x); }}
         onClose={() => { setTrip(null); window.requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".hv-sh-go")?.focus({ preventScroll: true })); }} /> : null}</> : null}
     </div>

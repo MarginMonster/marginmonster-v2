@@ -1020,7 +1020,7 @@ export function SlideHall({ calm, title = "", items, onOpen, monsterFace, monste
     b.classList.add("is-press");
     window.setTimeout(() => b.classList.remove("is-press"), 120);
   };
-  const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span></button>;
+  const sign = <button type="button" className="hv-sh-go" aria-haspopup="dialog" aria-label={t(GO_NAME)} onClick={go} onPointerDown={press}><span className="hv-sh-cta" aria-hidden="true"><i />{t("Tap here")}</span><span className="hv-sh-hint" aria-hidden="true"><b>{t("More creative templates")}</b>{t("Tap the slide")} ›</span></button>;
   return (
     <div ref={box} className={`hv-sh${ride !== "off" ? " is-riding" : ""}`}>
       <div ref={plate} className="hv-sh-plate">
@@ -1203,6 +1203,46 @@ export function SlideTrip({ calm, entry = "fade", approach = 0, shelf: offered, 
  *  its own, never a class). Not under less motion, not in a hidden tab, not while the hall is off the screen, never
  *  during the way in or the blackout. (Its camera stamp and its clock are gone — the owner, 2026-12-12: "remove
  *  it entirely, every screen size"; what is drawn is only an empty, hidden mark the house is found from.) */
+
+/** THE TEMPLATES ON THE PAGE (the owner, 2026-12-15: "we need to use the termonology Templates"; the honeycomb "under the
+ *  live hubs on the left side utilizing space" — and on a phone "it looks destracting… mobile just has the animation"):
+ *  on a desktop the room's templates stand under the hall, over the picture of the room they lead to, 2-3-2; a phone and
+ *  a tablet keep the slide (the comb is not drawn below 1024 px). A card does what it does in the room: a camera opens
+ *  its maker, a prompt fills the builder, "Coming soon" waits. */
+const COMB_ROWS = [["phone", "camcorder"], ["house", "exorcism", "doorbell"], ["vhs", "pov"]];
+export function TemplateComb({ shelf: offered, cams, calm, room, onPrompt, t }: {
+  shelf: MoreShelf;
+  cams: ReadonlyArray<{ key: string; name: string; still: string; clip: string; href: string }>;
+  calm: boolean;
+  /** the picture of the room the templates live in */
+  room: string;
+  onPrompt: (tile: MoreTile) => void;
+  t: T;
+}) {
+  const shelf = shelfFor(offered, cams);
+  const tiles = shelf.tiles.filter((x) => x.go.kind !== "cameras" || cams.length > 0).slice(0, MORE_MAX);
+  const byKey = new Map(tiles.map((x) => [x.key, x]));
+  const placed = new Set(COMB_ROWS.flat());
+  const rows = COMB_ROWS.map((r) => r.map((k) => byKey.get(k)).filter((x): x is MoreTile => !!x)).filter((r) => r.length);
+  const rest = tiles.filter((x) => !placed.has(x.key));
+  for (let i = 0; i < rest.length; i += 3) rows.push(rest.slice(i, i + 3));
+  if (!rows.length) return null;
+  const card = (x: MoreTile) => {
+    const inner = <><span className="hv-cb-pic"><MorePic x={x} calm={calm} t={t} /><MoreMark x={x} t={t} /><b>{t(x.name)}</b></span><MoreThing x={x} /></>;
+    if (x.go.kind === "prompt") return <button type="button" key={x.key} data-more={x.key} className="hv-cb" onClick={() => onPrompt(x)}>{inner}</button>;
+    const href = x.go.kind === "cameras" ? (cams[0]?.href ?? null) : moreHref(x, cams);
+    return href
+      ? <a key={x.key} data-more={x.key} className="hv-cb" href={href}>{inner}{x.adult ? <i className="hv-adult">18+</i> : null}</a>
+      : <div key={x.key} data-more={x.key} className="hv-cb is-soon" aria-disabled="true">{inner}<i className="hv-soon">{t("Coming soon")}</i></div>;
+  };
+  return (
+    <section className="hv-comb" aria-label={t("Horror templates")} style={{ ["--hv-cb-room" as string]: `url(${room})` } as CSSProperties}>
+      <h2 className="hv-cb-h"><b>{t("Horror templates")}</b> <span>{t("Formats you can only make here")}</span></h2>
+      {rows.map((r, i) => <div key={i} className="hv-cb-row">{r.map(card)}</div>)}
+    </section>
+  );
+}
+
 export function Feed({ calm, seen }: { calm: boolean; seen: boolean }) {
   const clock = useRef<HTMLElement | null>(null);
   const seenNow = useRef(seen);
@@ -2244,6 +2284,41 @@ export const HALL_V2_CSS = `
    middle, 2 · 3 · 2. The two groups' sections step aside (display:contents) so all seven share one grid. */
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-groups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:14px;row-gap:0;width:100%;max-width:min(600px,calc((100vh - 270px) * 1.05));margin-inline:auto;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{z-index:2;}
+/* (THE TEMPLATES ON THE PAGE — a desktop only; the comb sits under the hall in its column, the studio beside both) */
+.fh.is-v2 .hv-comb{display:none;}
+@media screen and (min-width:1024px){
+  .fh.is-v2 .fh-hall{grid-column:1;grid-row:1;}
+  .fh.is-v2 .fh-room{grid-column:2;grid-row:1 / span 2;}
+  .fh.is-v2 .hv-comb{display:block;grid-column:1;grid-row:2;align-self:start;margin:18px 0 90px;padding:20px 22px 30px;border-radius:22px;
+    background:linear-gradient(180deg,rgba(8,20,16,.4),rgba(8,20,16,.15) 40%,rgba(8,20,16,.5)),var(--hv-cb-room) center/cover #17494b;box-shadow:0 18px 40px -22px rgba(0,0,0,.6);}
+  .fh.is-v2 .hv-cb-h{margin:0 0 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-family:Poppins,system-ui,sans-serif;}
+  .fh.is-v2 .hv-cb-h b{font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6);}
+  .fh.is-v2 .hv-cb-h span{font-size:14px;font-weight:600;color:#c9ffe0;text-shadow:0 1px 4px rgba(0,0,0,.7);}
+  .fh.is-v2 .hv-cb-row{display:flex;justify-content:center;gap:14px;}
+  .fh.is-v2 .hv-cb-row+.hv-cb-row{margin-top:-6.4%;}
+  .fh.is-v2 .hv-cb{position:relative;display:block;flex:0 0 auto;width:min(180px,30%);aspect-ratio:1 / 1.1547;padding:0;border:0;background:none;color:inherit;text-decoration:none;cursor:pointer;transition:transform .18s var(--hv-ease);}
+  .fh.is-v2 .hv-cb:hover,.fh.is-v2 .hv-cb:focus-visible{transform:translateY(-4px) scale(1.03);}
+  .fh.is-v2 .hv-cb.is-soon{cursor:default;}
+  .fh.is-v2 .hv-cb-pic{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 40%,#3a2a14,#0d0a06);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
+  .fh.is-v2 .hv-cb-pic>video,.fh.is-v2 .hv-cb-pic>img,.fh.is-v2 .hv-cb-pic .fh-vid,.fh.is-v2 .hv-cb-pic>span:not(.hv-ph){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  .fh.is-v2 .hv-cb-pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.78));pointer-events:none;}
+  .fh.is-v2 .hv-cb-pic>b{position:absolute;z-index:2;left:11%;right:30%;bottom:21%;font:800 clamp(13px,1.25vw,17px)/1.1 Poppins,system-ui,sans-serif;color:#fff;text-align:left;text-shadow:0 1px 3px #000;}
+  .fh.is-v2 .hv-cb>.hv-token{position:absolute;z-index:4;bottom:-3%;right:-12%;width:50%;height:auto;max-height:52%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 8px rgba(0,0,0,.5));animation:hvToken 3.6s ease-in-out infinite alternate;}
+  .fh.is-v2 .hv-cb .hv-soon{position:absolute;z-index:5;top:9%;left:50%;translate:-50% 0;}
+  .fh.is-v2 .hv-cb .hv-adult{position:absolute;z-index:5;top:10%;left:50%;translate:-50% 0;}
+  @media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-cb>.hv-token{animation:none;}.fh.is-v2 .hv-cb{transition:none;}}
+}
+/* (THE PHONE'S WORDS ON THE SLIDE — below a desktop the slide is the only way to the templates, so it says so) */
+.fh.is-v2 .hv-sh-hint{display:none;}
+@media(max-width:1023.98px){
+  .fh.is-v2 .hv-sh-hint{display:flex;flex-direction:column;align-items:flex-start;gap:1px;position:absolute;z-index:6;right:3%;top:47%;padding:7px 11px 8px;border-radius:12px;
+    background:rgba(10,24,18,.82);border:1px solid rgba(214,255,170,.55);box-shadow:0 6px 16px -8px rgba(0,0,0,.7);font:700 11px/1.2 Poppins,system-ui,sans-serif;color:#d6ffaa;pointer-events:none;
+    animation:hvHint 2.4s ease-in-out infinite alternate;}
+  .fh.is-v2 .hv-sh-hint b{font-size:12.5px;font-weight:800;color:#fff;}
+  @keyframes hvHint{to{transform:translateY(-3px);}}
+  @media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-sh-hint{animation:none;}}
+  .fh.is-v2[data-v2ride] .hv-sh-hint,.fh.is-v2.hv-ridebox .hv-sh-hint{display:none;}
+}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{padding-top:44px;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group,.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-menu-grid{display:contents;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-gname{display:none;}
@@ -2380,6 +2455,9 @@ export type HallV2 = {
   /** the slide room (the hall itself) and the trip down its slide into the menu */
   SlideHall: typeof SlideHall;
   SlideTrip: typeof SlideTrip;
+  /** the templates on the page (a desktop) and the picture of the room they live in */
+  TemplateComb: typeof TemplateComb;
+  roomStill: string;
   /** THIS HOUSE'S shelf and step lines (lib/more-shelf.ts) — another house hands in its own: { ...HALL_V2, shelf } */
   shelf: MoreShelf;
   stockId: (spin?: Spin | null) => string | null;
@@ -2389,7 +2467,7 @@ export type HallV2 = {
 /** (the owner, 2026-12-10: "the big cards for video type are hard to understand… Needs simplified now": on a phone,
  *  three plain chips — the selected one's line and price said once, under them) */
 export const TELL_CHIP: Readonly<Record<string, string>> = { still: "Pictures", told: "Video", acted: "Acted" };
-export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP };
+export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, TemplateComb, roomStill: SLIDE.roomTall, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP };
 
 /** THE LINE UNDER START, v2's words (the owner, 2026-12-09: "VALENTINA & JAMAL vs. a monster we pick" → "Valentina &
  *  Jamal and a monster"): the people standing in the hall as they are named, then "and" the monster — no "vs", no "we
