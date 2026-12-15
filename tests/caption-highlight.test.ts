@@ -37,7 +37,7 @@ const events = (ass: string) => ass.split("\n").filter((l) => l.startsWith("Dial
 const secs = (t: string) => { const [h, m, s] = t.split(":"); return Number(h) * 3600 + Number(m) * 60 + Number(s); };
 
 test("it is one of the caption styles, and its plain look is Bold", () => {
-  assert.deepEqual(CAPTION_STYLES.map((c) => c.key), ["bold", "highlight", "subtitles", "off"]);
+  assert.deepEqual(CAPTION_STYLES.map((c) => c.key), ["off", "bold", "highlight", "subtitles"]);
   assert.equal(captionStyleOf("highlight"), "highlight");
   assert.equal(captionStyleOf("karaoke", "bold"), "bold", "nothing else is a style");
   const cards = cardsOf();

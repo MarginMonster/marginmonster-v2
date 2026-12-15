@@ -222,7 +222,11 @@ function RoomFigure({ spin, name, at }: { spin: Spin; name: string; at: number }
     if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     let alive = true;
     const loaded: (HTMLImageElement | null)[] = new Array(spin.n).fill(null);
-    const order = spinLoadOrder(spin.n);
+    // (THE PAN, not a turn — the owner, 2026-12-15: "the 360 is a no go, have them pan to each side, stop at center for 1
+    //  second then complete pan"): only the frames within ±55° of where it faces, the nearest first
+    const reach = Math.max(1, Math.round((spin.n * 55) / 360));
+    const order: number[] = [((at % spin.n) + spin.n) % spin.n];
+    for (let d = 1; d <= reach; d++) order.push((((at + d) % spin.n) + spin.n) % spin.n, (((at - d) % spin.n) + spin.n) % spin.n);
     let next = 0;
     let have = 0;
     const pump = () => {
@@ -240,9 +244,12 @@ function RoomFigure({ spin, name, at }: { spin: Spin; name: string; at: number }
     let t0 = 0;
     const tick = (now: number) => {
       // (it starts once there are enough frames for it to read as a turn — the stage's own rule)
-      if (have >= Math.min(spin.n, Math.ceil(spin.n / 4) + 1)) {
+      if (have >= Math.min(order.length, 3)) {
         if (!t0) t0 = now;
-        const i = nearestLoaded(at + spin.dir * ((now - t0) / TURN_MS) * spin.n, loaded, spin.n);
+        // (front for a second · out to one side and back · front a second · the other side and back)
+        const HOLD = 1000, SIDE = 1700, half = HOLD + SIDE, t = (now - t0) % (2 * half), u = t % half;
+        const off = u < HOLD ? 0 : (reach + 0.49) * Math.sin(((u - HOLD) / SIDE) * Math.PI);
+        const i = nearestLoaded(at + (t < half ? off : -off), loaded, spin.n);
         if (i >= 0 && i !== shown && ref.current) { shown = i; ref.current.src = spinFrame(spin, i); }
       }
       raf = requestAnimationFrame(tick);

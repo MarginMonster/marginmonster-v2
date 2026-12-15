@@ -34,10 +34,10 @@ export type Card = { text: string; t0: number; t1: number; words?: Array<{ text:
  *   subtitles  a clean line or two of sentence-case text at the bottom (the film look) */
 export type CaptionStyle = "off" | "bold" | "highlight" | "subtitles";
 export const CAPTION_STYLES: Array<{ key: CaptionStyle; label: string; blurb: string }> = [
+  { key: "off", label: "Off", blurb: "No words on screen" },
   { key: "bold", label: "Bold", blurb: "Big words that pop in time with the voice" },
   { key: "highlight", label: "Highlight", blurb: "Big words — the one being said lights up" },
   { key: "subtitles", label: "Subtitles", blurb: "A clean line along the bottom, like a film" },
-  { key: "off", label: "Off", blurb: "No words on screen" },
 ];
 export const captionStyleOf = (v: unknown, fallback: CaptionStyle = "off"): CaptionStyle => (v === "off" || v === "bold" || v === "highlight" || v === "subtitles" ? v : fallback);
 

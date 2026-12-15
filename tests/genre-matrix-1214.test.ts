@@ -339,8 +339,8 @@ test("captions, the narrator, the shape and the cast reach the job for every sto
   ]) assert.ok(form.includes(line), line);
   assert.ok(!/template === "horror"/.test(form), "the Generate form has no Horror-only field");
   // the action reads them the same way for every template
-  assert.ok(ui.includes('const filmCaptions: CaptionStyle = captionStyleOf(((form.get("filmCaptions") as string) || "").trim(), narrated ? "bold" : "off");'));
-  assert.ok(ui.includes('const captions: CaptionStyle = capPick || (narrated ? "bold" : "off");'));
+  assert.ok(ui.includes('const filmCaptions: CaptionStyle = captionStyleOf(((form.get("filmCaptions") as string) || "").trim(), "off");'));
+  assert.ok(ui.includes('const captions: CaptionStyle = capPick || "off";'));
 });
 
 /* ---- BUG 1: A PICKED PLACE IS ITS GENRE'S ONLY ---- */

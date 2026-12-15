@@ -323,6 +323,34 @@ const SPOTS = [{ pos: "a", turn: 3 }, { pos: "b", turn: -3 }, { pos: "c", turn: 
 /** What each shape is for, said under the chosen one. */
 const SHAPE_FOR: Readonly<Record<string, string>> = { "16:9": "Wide — best for YouTube, TVs and computers", "9:16": "Vertical — best for TikTok, Reels and Shorts on a phone", "1:1": "Square — best for Instagram and Facebook feeds" };
 
+
+/** HELPURR'S TIP (the owner, 2026-12-15: Creator's cat with hints, here — "Select atleast one avatar, clips with less actors
+ *  will be easier for the models to create… as a hint"): the film cat, blinking, and one tip at a time, turning on its own */
+const STUDIO_TIPS = [
+  "Pick at least one avatar. Fewer actors are easier for the models to film well.",
+  "One actor alone is often the scariest film.",
+  "Short and simple ideas come out best. Say who, where, and the one thing that goes wrong.",
+];
+function StudioTip({ calm, t }: { calm: boolean; t: (s: string) => string }) {
+  const [page, setPage] = useState(0);
+  const [blink, setBlink] = useState(false);
+  useEffect(() => {
+    if (calm) return;
+    const turn = window.setInterval(() => setPage((p) => (p + 1) % STUDIO_TIPS.length), 8000);
+    let b1 = 0, b2 = 0, alive = true;
+    const loop = () => { b1 = window.setTimeout(() => { if (!alive) return; setBlink(true); b2 = window.setTimeout(() => { if (alive) { setBlink(false); loop(); } }, 150); }, 2600 + Math.random() * 3400); };
+    loop();
+    return () => { alive = false; window.clearInterval(turn); window.clearTimeout(b1); window.clearTimeout(b2); };
+  }, [calm]);
+  return (
+    <div className="fh-tip" role="note">
+      <img className="fh-tip-cat" src={blink ? "/helpurr-film-blink.png?v=1" : "/helpurr-film.png?v=1"} alt="" aria-hidden="true" />
+      <p className="fh-tip-tx" key={page}>{t(STUDIO_TIPS[page])}</p>
+      <button type="button" className="fh-tip-next" onClick={() => setPage((p) => (p + 1) % STUDIO_TIPS.length)} aria-label={t("Next tip")}>›</button>
+    </div>
+  );
+}
+
 export function FilmHouse({ extras, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
@@ -1036,7 +1064,7 @@ export function FilmHouse({ extras, engine, room, away, arrive = true, still = f
         {wing === "studio" ? (
           <div className="fh-pane" key="studio">
             {offer}
-            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2></header>
+            <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} t={t} /> : null}</header>
 
             <div className="fh-sec">
               <div className="fh-lab"><i>{v2 ? "02" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
@@ -1765,6 +1793,15 @@ export const FILM_HOUSE_CSS = `
 }
 .fh .fh-pane{position:relative;z-index:1;display:flex;flex:1;flex-direction:column;animation:fhRise .36s cubic-bezier(.2,.8,.2,1) both;}
 .fh .fh-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:8px;}
+/* HELPURR'S TIP (2026-12-15): the film cat and one tip, a line under the heading */
+.fh .fh-head-studio .fh-tip{order:9;flex:1 0 100%;display:flex;align-items:center;gap:10px;margin:6px 0 2px;padding:6px 8px 6px 4px;border-radius:14px;background:rgba(12,122,70,.08);box-shadow:inset 0 0 0 1px rgba(12,122,70,.22);}
+.fh .fh-head-studio:has(.fh-tip){flex-wrap:wrap !important;}
+.fh .fh-tip-cat{flex:0 0 auto;width:44px;height:44px;object-fit:contain;animation:fhTipBob 3.2s ease-in-out infinite alternate;}
+.fh .fh-tip-tx{flex:1 1 auto;margin:0;font:600 13px/1.35 Poppins,system-ui,sans-serif;color:inherit;animation:fhTipIn .35s ease-out;}
+.fh .fh-tip-next{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:50%;background:#0C7A46;color:#fff;font:700 18px/1 Poppins,sans-serif;cursor:pointer;}
+@keyframes fhTipBob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+@keyframes fhTipIn{from{opacity:.2;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.fh .fh-tip-cat,.fh .fh-tip-tx{animation:none;}}
 .fh .fh-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--fh-gold);}
 .fh .fh-head h2{flex-basis:100%;font-size:clamp(24px,2.4vw,30px);font-weight:700;letter-spacing:-.02em;line-height:1.1;}
 .fh .fh-head p{color:var(--fh-mute);font-size:13.5px;}

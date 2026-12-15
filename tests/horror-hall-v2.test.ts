@@ -240,10 +240,13 @@ test("THE TURN: by the clock, ~6 s a turn, only the shown one's frames, faces yo
   const turn = v2src.slice(v2src.indexOf("export function Turntable("), v2src.indexOf("const SWAP"));
   assert.ok(turn.includes('if (calm || asleep || !onScreen || typeof window === "undefined") return;'), "under less motion, asleep, or off the screen: it stands and fetches nothing");
   assert.ok(turn.includes("const io = new IntersectionObserver((seen) => setOnScreen(!!seen[seen.length - 1]?.isIntersecting));"), "on screen is asked of the browser");
-  assert.ok(turn.includes("for (let d = 0; d < n; d++) order.push(wrap(start + d));") && turn.includes("img.src = spinFrame(spin, i);"), "its own frames — the turn of the one shown, no one else's");
+  assert.ok(turn.includes("else { order.push(wrap(start)); for (let d = 1; d <= panReach; d++) order.push(wrap(start + d), wrap(start - d)); }") && turn.includes("img.src = spinFrame(spin, i);"), "its own frames — the turn of the one shown, no one else's");
   assert.ok(turn.includes("const perMs = n / TURN_MS;") && turn.includes("const dt = Math.min(100, now - last);"), "time-based, not frame-counted");
   assert.ok(turn.includes("if (i !== shown && ready[i]) {"), "a frame is shown only once it is decoded");
-  assert.ok(turn.includes("const goal = Math.ceil(pos / n - 0.001) * n;") && turn.includes("pos = Math.min(goal, pos + dt * perMs * 3);"), "looked at: round to face you, and it stays");
+  assert.ok(turn.includes("pos = Math.abs(pos - start) < dt * perMs * 3 ? start : pos + Math.sign(start - pos) * dt * perMs * 3;"), "looked at: straight back to face you, and it stays");
+  // THE PAN (the owner, 2026-12-15): never round — a second facing you, one side and back, a second, the other side
+  assert.ok(v2Mod.PAN_DEG > 0 && v2Mod.PAN_DEG < 90 && v2Mod.PAN_HOLD_MS === 1000);
+  assert.ok(turn.includes("pos = start + (t < half ? off : -off);"));
   assert.ok(turn.includes("return () => { alive = false; cancelAnimationFrame(raf); };"));
   // the house: looked at (pointer or keyboard), or their file open → front; the second of a pair waits a moment
   assert.ok(view.includes("front={hot === `fig:${i}` || (f.slot !== null && file === f.slot)} />"));

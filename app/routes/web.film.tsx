@@ -1362,7 +1362,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // NARRATED: who tells it, and how the words are put on screen. A narrator is a stock voice, a
     // character voice, or one of THIS shop's own voices — anything else falls back to the format's own.
     let filmNarrator = "";
-    const filmCaptions: CaptionStyle = captionStyleOf(((form.get("filmCaptions") as string) || "").trim(), narrated ? "bold" : "off");
+    const filmCaptions: CaptionStyle = captionStyleOf(((form.get("filmCaptions") as string) || "").trim(), "off");
     if (narrated) {
       const want = ((form.get("filmNarrator") as string) || "").trim().slice(0, 80);
       if (want && (AVATAR_VOICE_IDS.has(want) || isCharacterVoice(want))) filmNarrator = want;
@@ -3072,7 +3072,7 @@ export default function FilmStudio() {
   const [placePick, setPlacePick] = useState<PlacePick | null>(null);
   const filmPlace = placeFor(placePick, template);
   const setFilmPlace = (key: string) => setPlacePick(key ? { tmpl: template, key } : null);
-  const captions: CaptionStyle = capPick || (narrated ? "bold" : "off");
+  const captions: CaptionStyle = capPick || "off";
   // NEXT EPISODE (film-series.ts): the film this one continues — its series' title and this episode's
   // number, shown above the idea box; only `from` (the earlier film's id) is sent, the server reads the
   // rest from that film itself. null = an ordinary new film.
@@ -5800,6 +5800,7 @@ export default function FilmStudio() {
               {c.key === "subtitles" && <i className="sub">{t("the door opened")}</i>}
             </span>
             <b>{t(c.label)}</b>
+            <small className="hv-cap-where">{t(c.key === "off" ? "No words on screen" : c.key === "subtitles" ? "A small line at the bottom" : c.key === "highlight" ? "Big, low in the middle · lit word by word" : "Big, low in the middle")}</small>
           </button>
         ))}
       </div>

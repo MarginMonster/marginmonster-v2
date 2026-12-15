@@ -50,6 +50,12 @@ export const voiceOf = (id: string): string => `/voices/${id}.mp3`;
 /** THE SWAY (the slide room's figures): how far either side of the front they rock, and one full rock's length. */
 export const SWAY_DEG = 12;
 export const SWAY_MS = 3600;
+/** THE PAN (the owner, 2026-12-15: "the 360 is a no go, have them pan to each side, stop at center for 1 second then complete
+ *  pan" — and again "the avatars are all still spinning"): every figure faces you for PAN_HOLD_MS, turns to one side and
+ *  back over PAN_SIDE_MS, faces you again, then the other side. Never round. */
+export const PAN_DEG = 55;
+export const PAN_HOLD_MS = 1000;
+export const PAN_SIDE_MS = 1700;
 /** THE TURN: a stock actor's figure, turning by the clock. `look`: "hall" draws it as the house draws a figure (the
  *  same two pictures — in the hall's shadow, and in the bulb's light — so the hall's own grading lights it); "file"
  *  draws it once, for the cast file. `front`: looked at — it comes round to face you, and stops. */
@@ -80,8 +86,9 @@ export function Turntable({ spin, name, start, wait = 0, rest = 0, calm, asleep 
     // (SWAY — the owner, 2026-12-10: "360 Spin is also killing me on the avatars, do subtle sway left and right": only
     //  the few frames either side of the front, ±SWAY_DEG, fetched; it rocks between them, slowly, never turning round)
     const reach = Math.max(1, Math.round((n * SWAY_DEG) / 360));
+    const panReach = Math.max(1, Math.round((n * PAN_DEG) / 360));
     if (sway) { order.push(wrap(start)); for (let d = 1; d <= reach; d++) order.push(wrap(start + d), wrap(start - d)); }
-    else for (let d = 0; d < n; d++) order.push(wrap(start + d));
+    else { order.push(wrap(start)); for (let d = 1; d <= panReach; d++) order.push(wrap(start + d), wrap(start - d)); }
     let next = 0;
     const pump = () => {
       if (!alive || next >= order.length) return;
@@ -109,11 +116,16 @@ export function Turntable({ spin, name, start, wait = 0, rest = 0, calm, asleep 
         // (weight from one foot to the other: a sine over SWAY_MS, each figure at its own phase — `wait` — so no two
         //  rock in step; it lingers at each end, as somebody standing does)
         pos = start + (reach + 0.49) * Math.sin(((now + wait) / SWAY_MS) * Math.PI * 2);
-      } else if (held > 0 && !toFront.current) { held -= dt; return; }
-      else if (toFront.current) {
-        // (on round the way it turns, three times as quick, to the next time it faces you — and it stays there)
-        const goal = Math.ceil(pos / n - 0.001) * n;
-        pos = Math.min(goal, pos + dt * perMs * 3);
+      } else if (toFront.current) {
+        // (asked to face you: straight back to the front, quickly, and it stays there)
+        pos = Math.abs(pos - start) < dt * perMs * 3 ? start : pos + Math.sign(start - pos) * dt * perMs * 3;
+      } else if (held > 0) { held -= dt; return; }
+      else if (PAN_DEG > 0) {
+        // (THE PAN: front · one side and back · front · the other side and back — each figure at its own point in it)
+        const cyc = 2 * (PAN_HOLD_MS + PAN_SIDE_MS), t = (((now + wait) % cyc) + cyc) % cyc;
+        const half = PAN_HOLD_MS + PAN_SIDE_MS, u = t % half;
+        const off = u < PAN_HOLD_MS ? 0 : (panReach + 0.49) * Math.sin(((u - PAN_HOLD_MS) / PAN_SIDE_MS) * Math.PI);
+        pos = start + (t < half ? off : -off);
       } else {
         const lap = Math.floor((pos - start) / n);
         pos += dt * perMs * (1 - TURN_EASE * Math.cos(((pos - start) / n) * Math.PI * 2)); // (slow while facing you, quick while the back is to you — the owner, 2026-12-12)
@@ -2242,6 +2254,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-cap-demo i b{color:#E7C879;}
 .fh.is-v2 .hv-cap-demo i.sub{position:absolute;left:0;right:0;bottom:6px;font-weight:600;font-size:8px;text-transform:none;}
 .fh.is-v2 .hv-cap>b{font-size:11.5px;font-weight:700;color:#14201A;text-align:center;}
+.fh.is-v2 .hv-cap>small.hv-cap-where{margin-top:-4px;font-size:10px;font-weight:600;line-height:1.2;color:#4B5E53;text-align:center;}
 .fh.is-v2 .hv-voices{overflow-anchor:none;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 26px 6px 2px;margin:0 -2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);}
 .fh.is-v2 .hv-voices::-webkit-scrollbar{display:none;}
 .fh.is-v2 .hv-vo{flex:none;scroll-snap-align:start;display:flex;align-items:stretch;min-height:52px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 1px var(--fh-line);transition:box-shadow .14s,background .14s;}
@@ -2297,17 +2310,17 @@ export const HALL_V2_CSS = `
   .fh.is-v2 .hv-cb-h b{font-size:22px;font-weight:800;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6);}
   .fh.is-v2 .hv-cb-h span{font-size:14px;font-weight:600;color:#c9ffe0;text-shadow:0 1px 4px rgba(0,0,0,.7);}
   .fh.is-v2 .hv-cb-row{display:flex;justify-content:center;gap:14px;}
-  .fh.is-v2 .hv-cb-row+.hv-cb-row{margin-top:-6.4%;}
-  .fh.is-v2 .hv-cb{position:relative;display:block;flex:0 0 auto;width:min(180px,30%);aspect-ratio:1 / 1.1547;padding:0;border:0;background:none;color:inherit;text-decoration:none;cursor:pointer;transition:transform .18s var(--hv-ease);}
+  .fh.is-v2 .hv-cb-row+.hv-cb-row{margin-top:14px;}
+  .fh.is-v2 .hv-cb{position:relative;display:block;flex:0 0 auto;width:min(210px,31%);aspect-ratio:4 / 3;padding:0;border:0;background:none;color:inherit;text-decoration:none;cursor:pointer;transition:transform .18s var(--hv-ease);}
   .fh.is-v2 .hv-cb:hover,.fh.is-v2 .hv-cb:focus-visible{transform:translateY(-4px) scale(1.03);}
   .fh.is-v2 .hv-cb.is-soon{cursor:default;}
-  .fh.is-v2 .hv-cb-pic{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 40%,#3a2a14,#0d0a06);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpath d='M40.47 5.50Q50 0 59.53 5.50L90.47 23.37Q100 28.87 100 39.87L100 75.60Q100 86.6 90.47 92.10L59.53 109.97Q50 115.47 40.47 109.97L9.53 92.10Q0 86.6 0 75.60L0 39.87Q0 28.87 9.53 23.37Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;}
+  .fh.is-v2 .hv-cb-pic{position:absolute;inset:0;overflow:hidden;border-radius:16px;background:radial-gradient(circle at 50% 40%,#3a2a14,#0d0a06);box-shadow:0 10px 22px -12px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.14);}
   .fh.is-v2 .hv-cb-pic>video,.fh.is-v2 .hv-cb-pic>img,.fh.is-v2 .hv-cb-pic .fh-vid,.fh.is-v2 .hv-cb-pic>span:not(.hv-ph){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
   .fh.is-v2 .hv-cb-pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.78));pointer-events:none;}
-  .fh.is-v2 .hv-cb-pic>b{position:absolute;z-index:2;left:11%;right:30%;bottom:21%;font:800 clamp(13px,1.25vw,17px)/1.1 Poppins,system-ui,sans-serif;color:#fff;text-align:left;text-shadow:0 1px 3px #000;}
-  .fh.is-v2 .hv-cb>.hv-token{position:absolute;z-index:4;bottom:-3%;right:-12%;width:50%;height:auto;max-height:52%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 8px rgba(0,0,0,.5));animation:hvToken 3.6s ease-in-out infinite alternate;}
-  .fh.is-v2 .hv-cb .hv-soon{position:absolute;z-index:5;top:9%;left:50%;translate:-50% 0;}
-  .fh.is-v2 .hv-cb .hv-adult{position:absolute;z-index:5;top:10%;left:50%;translate:-50% 0;}
+  .fh.is-v2 .hv-cb-pic>b{position:absolute;z-index:2;left:9%;right:34%;bottom:9%;font:800 clamp(13px,1.25vw,17px)/1.1 Poppins,system-ui,sans-serif;color:#fff;text-align:left;text-shadow:0 1px 3px #000;}
+  .fh.is-v2 .hv-cb>.hv-token{position:absolute;z-index:4;bottom:-10%;right:-8%;width:42%;height:auto;max-height:56%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 8px rgba(0,0,0,.5));animation:hvToken 3.6s ease-in-out infinite alternate;}
+  .fh.is-v2 .hv-cb .hv-soon{position:absolute;z-index:5;top:8px;left:8px;translate:none;}
+  .fh.is-v2 .hv-cb .hv-adult{position:absolute;z-index:5;top:8px;left:8px;translate:none;}
   @media(prefers-reduced-motion:reduce){.fh.is-v2 .hv-cb>.hv-token{animation:none;}.fh.is-v2 .hv-cb{transition:none;}}
 }
 /* (THE PHONE'S HINT — the owner, 2026-12-15: "put it high and right heavy on the hub itself for mobile": below a
