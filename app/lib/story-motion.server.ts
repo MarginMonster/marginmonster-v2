@@ -14,14 +14,20 @@ import { falEnabled, falVideoPoll, falVideoSubmit } from "./fal-video.server";
 import { checkpointJob, download, ffprobeDuration, runFfmpeg } from "./ugc-ad-pipeline.server";
 import { MOTION_MAX_SCENES, STORY_MOTION_MODEL, actionMotionPrompt, driftEnforced, driftPrompt, motionName, motionOn, motionPrompt, motionReusable, motionSeconds, parseDrift, servable } from "./story-motion";
 import { REF_ENGINES, type StoryEngine } from "./film-engine-costs";
-import { CREATURE_DRIFT_NOTE, HELD_THINGS_DRIFT_NOTE, HELD_WHY, actedDriftNote, creatureBehaviourNote, refSceneTake, type SceneCreature } from "./ref-engines";
+import { CREATURE_DRIFT_NOTE, HELD_THINGS_DRIFT_NOTE, HELD_WHY, actedDriftNote, creatureBehaviourNote, fromCastSceneTake, refSceneTake, type SceneCreature } from "./ref-engines";
 
 /** WHO IS IN A SCENE'S PICTURE, for an engine that holds a cast from portraits: each one's name and portrait (a full
  *  address the engine can fetch), in the order the scene's words are told about them. */
 export type ScenePeople = ReadonlyArray<{ name: string; img: string }>;
 /** A story moved on a reference engine (film-engine-costs.ts → StoryEngine): the engine, the story's shape, and who is in
  *  each picture — by the picture's own file, as `seeds` names it. */
-export type RefMotion = { engine: StoryEngine; aspect: string; people: ReadonlyMap<string, ScenePeople>; /** each picture's ACTION line (ref-engines.ts → sceneActionsPrompt), by the picture's file; a picture with none is sent its own words */ actions?: ReadonlyMap<string, string> };
+/** FILMED FROM THE CAST (ref-engines.ts → fromCastSceneTake): by the picture's file, the scene's place words and who is in it
+ *  with their pictures. A scene with nobody here is moved from its still as before; a scene whose cast take fails falls
+ *  back to its still (the owner, 2026-12-16: "Just incase the new shit breaks everything I want the fallback"). */
+/** A provider REFUSING the words or pictures (content, safety, policy) — never worked around: that answer stands. */
+const REFUSED = /\b(422|content|safety|policy|moderat|nsfw|prohibit)/i;
+export type FromCast = { places: ReadonlyMap<string, string>; cast: ReadonlyMap<string, ReadonlyArray<{ name: string; imgs: ReadonlyArray<string>; creature?: boolean }>> };
+export type RefMotion = { fromCast?: FromCast; engine: StoryEngine; aspect: string; people: ReadonlyMap<string, ScenePeople>; /** each picture's ACTION line (ref-engines.ts → sceneActionsPrompt), by the picture's file; a picture with none is sent its own words */ actions?: ReadonlyMap<string, string> };
 
 /** One take asked of a reference engine: its request id. What the provider answers when it will not is thrown AS IT
  *  CAME — nothing is asked again in other words, and no other engine is tried in its place (a refusal is the answer). */
@@ -152,6 +158,24 @@ export async function animateScenes(o: {
       let ask = motionSeconds(need);
       // (what a reference engine is asked to DO in this scene: its action line, else its picture's own words)
       const asked = o.ref ? o.ref.actions?.get(seed) || o.visuals[i] || "" : o.actions?.get(seed) || "";
+      // FILMED FROM THE CAST when this scene has its cast's pictures — else, and on any failure, from its still as before
+      const castHere = o.ref?.fromCast?.cast.get(seed) || [];
+      let castWay = castHere.length > 0 && !ids[`${name}#still`];
+      const submitRef = async (): Promise<string> => {
+        const held = { people: o.heads?.get(seed), shot: o.cams?.[i], several: o.several?.has(seed) };
+        if (castWay) {
+          const take = fromCastSceneTake({ engine: o.ref!.engine.key, resolution: o.ref!.engine.resolution, place: o.ref!.fromCast!.places.get(seed) || o.visuals[i] || "", cast: castHere, action: asked, told: need, aspect: o.ref!.aspect, held });
+          if (take.ok) {
+            try { ask = take.take.seconds; console.log(`[story-motion] scene ${i + 1}: filmed from the cast (${castHere.map((c) => c.name).join(", ")})`); return await refSubmit(take.take.endpoint, take.take.input, REF_ENGINES[o.ref!.engine.key].name); }
+            catch (e) { if (REFUSED.test(e instanceof Error ? e.message : String(e))) throw e; console.error(`[story-motion] scene ${i + 1}: the cast take was refused — from its still instead: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+          } else console.error(`[story-motion] scene ${i + 1}: no cast take (${take.error}) — from its still instead`);
+          castWay = false; ids[`${name}#still`] = "1";
+        }
+        const made = refSceneTake({ engine: o.ref!.engine.key, resolution: o.ref!.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref!.people.get(seed) || [], action: asked, told: need, aspect: o.ref!.aspect, held });
+        if (!made.ok) throw new Error(made.error);
+        ask = made.take.seconds;
+        return refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref!.engine.key].name);
+      };
       let id = ids[name];
       if (!id) {
         // the engine fetches the picture from this app's own address — a name that address will not serve
@@ -159,10 +183,7 @@ export async function animateScenes(o: {
         if (!servable(path.basename(seed)) || !fs.existsSync(seed)) throw new Error(`the picture cannot be fetched (${path.basename(seed)})`);
         if (o.ref) {
           // START = the scene's still, REFERENCES = each portrait, WORDS = the scene's action only (ref-engines.ts)
-          const made = refSceneTake({ engine: o.ref.engine.key, resolution: o.ref.engine.resolution, still: `${o.base}/renders/${path.basename(seed)}`, cast: o.ref.people.get(seed) || [], action: asked, told: need, aspect: o.ref.aspect, held: { people: o.heads?.get(seed), shot: o.cams?.[i], several: o.several?.has(seed) } });
-          if (!made.ok) throw new Error(made.error);
-          ask = made.take.seconds;
-          id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);
+          id = await submitRef();
         } else if (asked) {
           // (today's engine, ASKED TO ACT: the line and what is held — never the scene's own words)
           id = await falVideoSubmit(STORY_MOTION_MODEL, { startImage: `${o.base}/renders/${path.basename(seed)}`, prompt: actionMotionPrompt(asked, o.heads?.get(seed), o.cams?.[i], o.several?.has(seed)), durationSec: ask, ...(o.cams?.[i] === "detail" ? { cameraFixed: true } : {}) });
@@ -175,9 +196,17 @@ export async function animateScenes(o: {
       let url: string;
       try { url = await falVideoPoll(model, id, CLIP_WAIT_MS); }
       catch (e) {
+        // (THE FALLBACK: a cast take that failed in the queue is made once more from the scene's still)
+        if (castWay && !/still running/.test(e instanceof Error ? e.message : "") && !REFUSED.test(e instanceof Error ? e.message : "")) {
+          console.error(`[story-motion] scene ${i + 1}: the cast take failed — from its still instead: ${e instanceof Error ? e.message.slice(0, 160) : e}`);
+          castWay = false; ids[`${name}#still`] = "1";
+          id = await submitRef(); ids[name] = id; await saveIds();
+          url = await falVideoPoll(model, id, CLIP_WAIT_MS);
+        } else {
         // a clip that failed in the queue is not waited for again by a job that starts over
         if (!/still running/.test(e instanceof Error ? e.message : "")) { delete ids[name]; await saveIds().catch(() => undefined); }
         throw e;
+        }
       }
       const raw = `${file}.raw.mp4`, tmp = `${file}.part.mp4`;
       try {
@@ -203,7 +232,8 @@ export async function animateScenes(o: {
       //  drift — so "drifted" on the record means a change nobody asked for, and such a clip is dropped like any other)
       // (…and a cast creature in the picture is judged by its own behaviour line: its expression and posture are kept)
       const beings = creatureBehaviourNote(o.creatures?.get(seed));
-      const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);
+      // (a clip FILMED FROM THE CAST is not its still — it is never judged against it)
+      const look = castWay ? null : await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);
       if (look) {
         out.looks.push({ scene: i + 1, ...look });
         if (look.drifted && driftEnforced(process.env)) {

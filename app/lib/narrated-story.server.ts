@@ -83,6 +83,7 @@ import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
 import { stockSpin } from "./presenter-kits";
+import { fromCastAllowed, fromCastMode } from "./ref-engines";
 import { ownSpinForFace } from "./custom-avatars.server";
 import { streamSeconds } from "./film-join.server";
 import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-series";
@@ -1434,6 +1435,33 @@ export async function generateNarratedStory(opts: {
           if (seeds[i] && !people.has(seeds[i])) people.set(seeds[i], here);
         });
         ref = { engine: storyEngine, aspect, people, actions };
+        // FILMED FROM THE CAST (ref-engines.ts → fromCastSceneTake; STORY_FROM_CAST, operators only by default): each scene
+        // that has cast in it is filmed from their pictures — a person's portrait and a side view, a creature's photo — with
+        // no still as its first frame. Any scene whose take fails is made from its still (story-motion.server.ts).
+        if (fromCastAllowed(fromCastMode(process.env), !!opts.byOperator)) {
+          const sideOf = async (faceUrl: string | null | undefined): Promise<string> => {
+            const id = stockIdOfFace(faceUrl);
+            if (id && fs.existsSync(path.join(process.cwd(), "public", "cast-elements", id, "q-left.jpg"))) return full(`/cast-elements/${id}/q-left.jpg`);
+            const turn = id ? stockSpin(id) : await ownSpinForFace(faceUrl);
+            return turn ? full(`${turn.base}s${String(Math.round(turn.n / 8) % turn.n).padStart(2, "0")}.webp${turn.q}`) : "";
+          };
+          const cast = new Map<string, Array<{ name: string; imgs: string[]; creature?: boolean }>>();
+          const places = new Map<string, string>();
+          for (let i = 0; i < treatment.scenes.length; i++) {
+            const seen = treatment.scenes[i].visual || "";
+            if (!seeds[i] || cast.has(seeds[i])) continue;
+            const here: Array<{ name: string; imgs: string[]; creature?: boolean }> = [];
+            for (const c of picked.filter((c) => presentIn(c.name, seen))) {
+              const creature = c.kind === "monster";
+              const side = creature ? "" : await sideOf(c.faceUrl);
+              here.push({ name: c.name, imgs: [full(c.faceUrl), side].filter(Boolean), ...(creature ? { creature } : {}) });
+            }
+            for (const c of cards.filter((c) => presentIn(c.name, seen))) here.push({ name: c.name, imgs: [full(c.img)].filter(Boolean) });
+            if (here.length) { cast.set(seeds[i], here); places.set(seeds[i], seen); }
+          }
+          if (cast.size) ref.fromCast = { places, cast };
+          console.log(`[narrated] filmed from the cast: ${cast.size} of ${seeds.length} scenes (the rest from their stills)`);
+        }
         console.log(`[narrated] moved on ${storyEngine.id}: ${[...people.values()].filter((p) => p.length).length} of ${seeds.length} scenes with a portrait beside their still`);
       }
       const end = windows[windows.length - 1].t1 + TAIL_S;

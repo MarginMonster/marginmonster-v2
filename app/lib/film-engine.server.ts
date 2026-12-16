@@ -57,7 +57,7 @@ import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
 import { keyObjectOf, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD } from "./natural-lines";
 import { noInset } from "./story-picture";
 import { noReadout } from "./story-picture";
-import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_NO_CAMERA, TOLD_WARDROBE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
+import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_NO_CAMERA, TOLD_WARDROBE, TOLD_FILMABLE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { speakerKey, takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -1145,6 +1145,7 @@ export async function previewFilmTreatment(opts: {
       `${TOLD_NO_READOUT}\n` +
       `${TOLD_ONE_VIEW}\n` +
       `${TOLD_WARDROBE}\n` +
+      `${TOLD_FILMABLE}\n` +
       // (…ONE KEY OBJECT, one description; and written words are heard, never read — natural-lines.ts, live 2026-12-14)
       `${TOLD_KEY_OBJECT}\n` + `${TOLD_WORDS_HEARD}\n` +
       `${CLOCKS_DIGITAL}\n` + `${WARDROBE_FIXED}\n` + `${IDEA_PARTS}\n` + `${PREMISE_HOLDS}\n` +

@@ -396,10 +396,10 @@ test("IN THE CODE: the engine is on the job by the action's own rule, the scene 
   assert.ok(nar.includes("ref = { engine: storyEngine, aspect, people, actions };"));
   // the step: one request a scene; what the provider answers is thrown as it came; the other engine is NOT tried in its place
   const srv = read("app", "lib", "story-motion.server.ts");
-  const branch = srv.slice(srv.indexOf("        if (o.ref) {"), srv.indexOf("        ids[name] = id;"));
+  const branch = srv.slice(srv.indexOf("      const submitRef = async"), srv.indexOf("      let id = ids[name];"));
   assert.ok(branch.includes("if (!made.ok) throw new Error(made.error);"));
-  assert.ok(branch.includes("id = await refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref.engine.key].name);"));
-  assert.ok(branch.indexOf("} else {") > branch.indexOf("refSubmit("), "today's engine is the OTHER branch, never a fallback");
+  assert.ok(branch.includes("return refSubmit(made.take.endpoint, made.take.input, REF_ENGINES[o.ref!.engine.key].name);"));
+  assert.ok(!branch.includes("falVideoSubmit("), "today's engine is the OTHER branch, never a fallback");
   const submit = srv.slice(srv.indexOf("async function refSubmit"), srv.indexOf("const RENDERS"));
   assert.equal(submit.split("fetch(").length - 1, 1);
   assert.ok(submit.includes("if (!res.ok) throw new Error(`${name} answered ${res.status}: ${text.slice(0, 500)}`);"));
@@ -523,11 +523,11 @@ test("THE LOOK judges a clip that was asked to act against its picture AND its a
   // it is ADDED to the look's own question (its JSON answer is read the same way), and only for a clip asked to act
   const srv = read("app", "lib", "story-motion.server.ts");
   assert.ok(srv.includes('anthropicVision(`${driftPrompt({ middle, early, words })}${action ? ` ${actedDriftNote(action)}` : ""}${beings ? ` ${beings}` : ""} ${CREATURE_DRIFT_NOTE} ${HELD_THINGS_DRIFT_NOTE}`, ['));
-  assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  assert.ok(srv.includes("const look = castWay ? null : await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
   assert.ok(driftPrompt({ middle: true }).includes('"drifted"'));
   assert.deepEqual(parseDrift('{"different": "only what was asked", "drifted": false}'), { drifted: false, what: "only what was asked" });
   // …and a clip that DID drift is dropped on this path as on every other: its scene keeps its still
-  const kept = srv.slice(srv.indexOf("const look = await (asked || beings ? lookAtClip("), srv.indexOf("      return file;"));
+  const kept = srv.slice(srv.indexOf("const look = castWay ? null : await (asked || beings ? lookAtClip("), srv.indexOf("      return file;"));
   assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
   assert.ok(!kept.includes("!o.ref"));
 });
@@ -681,8 +681,8 @@ test("TODAY'S ENGINE gets each scene's ACTION line — eyeline, across / away, a
 
 test("TODAY'S ENGINE'S CLIP IS JUDGED AGAINST ITS PICTURE AND ITS LINE — and a clip that drifts is still dropped", () => {
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
-  const kept = srv.slice(srv.indexOf("const look = await (asked || beings ? lookAtClip("), srv.indexOf("      return file;"));
+  assert.ok(srv.includes("const look = castWay ? null : await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  const kept = srv.slice(srv.indexOf("const look = castWay ? null : await (asked || beings ? lookAtClip("), srv.indexOf("      return file;"));
   assert.ok(kept.includes("if (look.drifted && driftEnforced(process.env)) {") && kept.includes("throw new Error(`the clip drifted from its picture: ${look.what}`);"));
   assert.ok(!kept.includes("o.ref") && !kept.includes("o.actions"), "the same on every engine");
 });
@@ -1025,10 +1025,10 @@ test("WHAT TODAY'S ENGINE WAS TAUGHT IS SAID TO KLING 4 TOO — the head count, 
   assert.deepEqual([1.5, 2.2, 3].map((n) => refSceneSeconds("kling4", n)), [3, 3, 3]);
   // in the code: handed over by the picture; the lines are written for every story on a story engine unless switched off
   const srv = read("app", "lib", "story-motion.server.ts");
-  assert.ok(srv.includes("action: asked, told: need, aspect: o.ref.aspect, held: { people: o.heads?.get(seed), shot: o.cams?.[i], several: o.several?.has(seed) } });"));
+  assert.ok(srv.includes("action: asked, told: need, aspect: o.ref!.aspect, held });"));
   // …every clip is stripped of its sound and looked at, whatever engine made it; a clip that drifted is dropped
   assert.ok(srv.includes('const r = await runFfmpeg(["-y", "-i", raw, "-an", "-vf",'));
-  assert.ok(srv.includes("const look = await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
+  assert.ok(srv.includes("const look = castWay ? null : await (asked || beings ? lookAtClip(o.base, seed, file, o.visuals[i], asked, beings) : lookAtClip(o.base, seed, file, o.visuals[i])).catch(() => null);"));
   // …and a scene kept as its still, or moved for only part of the story, is given back at the still rate
   assert.equal(engineRefundOwed({ charged: 335, seconds: 29, quoted: "story:kling4@1080p", ran: "stills" }, tokensAt), 335 - Math.max(tokensAt(1.5, 29), tokensAt(1, toldFloor("stills", 29))));
   assert.ok(engineRefundOwed({ charged: 335, seconds: 29, quoted: "story:kling4@1080p", ran: "story:kling4@1080p", moved: 19 }, tokensAt) > 0);

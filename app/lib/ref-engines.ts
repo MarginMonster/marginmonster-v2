@@ -301,3 +301,61 @@ export function actedDriftNote(action: string | null | undefined): string {
   if (!said) return "";
   return `ONE MORE THING, AND IT DECIDES THE ANSWER: this shot was ASKED to do the following — "${said}". Everything that line asks for is EXPECTED and is NOT a change that should not have happened: the movement it describes, a new pose or place in the frame, where somebody ends up, a thing it names coming into the shot or being used. Answer "drifted": false when the only differences are what the line asks for. Answer "drifted": true ONLY for something the line did NOT ask for: a face that became a different person's or lost what made it what it was, somebody or something added that the line does not name, somebody the picture shows gone without the line saying so, a different place, different clothes. In "different", name only such an un-asked change — or say "only what was asked" when there is none.`;
 }
+
+/* ---- FILMED FROM THE ACTORS, NOT FROM A STILL (2026-12-16) -------------------------------------------------------------
+ * The owner, of a seeded scene: the creature "looks like he isn't apart of the scene but just pasted in, and Cole doesnt
+ * look right" — the still is drawn by a picture model from separately lit portraits, then pinned as the clip's first frame,
+ * so every flaw of the still is filmed. The same scene asked of Kling 4 with NO first frame — only the actors' own pictures
+ * and the words — held both faces and lit the creature by the room ("We're definitely in right direction" … "those are
+ * pretty good lowkey"; scratchpad keeper/kling-h, -i). So a scene can be FILMED FROM THE CAST: no start still, the cast's
+ * portraits (a stock actor's three-quarter view beside it), the scene's place and action, an 85 mm look ("tell it to film in
+ * 85mm"), and the staging that made it frightening — the threat unseen until late, then a real reaction.
+ * STORY_FROM_CAST: "off" — never (today's engine: the still is the first frame); "on" — every story on a reference engine;
+ * anything else (unset included) — "admin": only a story an operator started. The tag engine-seeded-stills-1216 is the
+ * engine as it ran before this. */
+export type FromCastMode = "admin" | "on" | "off";
+export function fromCastMode(env: Record<string, string | undefined> = process.env): FromCastMode {
+  const v = String(env.STORY_FROM_CAST ?? "").trim().toLowerCase();
+  return v === "off" ? "off" : v === "on" ? "on" : "admin";
+}
+export const fromCastAllowed = (mode: FromCastMode, byOperator: boolean): boolean => mode === "on" || (mode === "admin" && byOperator);
+
+/** The look every filmed-from-the-cast scene is asked for — the owner's "85mm", and real film, not a render. */
+export const FILM_85 = "Shot on a full-frame cinema camera with an 85mm lens: shallow depth of field, faces sharp, the background softly out of focus; natural motivated light from the scene's own sources, real shadows, fine film grain. Real people in a real place — not CGI, not a render, not an illustration.";
+/** How a creature's photo is read: the figure, never the set it was photographed on — and never a glowing prop. */
+export const FIGURE_ONLY = "take only the figure itself from that picture, never its background; lit only by this scene's light, dull real surfaces, no glow unless the words give it one";
+
+/** Most pictures a filmed-from-the-cast scene hands over (Kling 4 takes seven). */
+export const FROM_CAST_PICTURES_MAX = 6;
+
+/** THE WORDS OF A SCENE FILMED FROM THE CAST: where it is, who is who (each by their picture), what happens, the look. */
+export function fromCastPrompt(key: RefEngineKey, o: { place: string; action: string; cast: ReadonlyArray<{ name: string; pictures: number; creature?: boolean }>; held?: { people?: number | null; shot?: string | null; several?: boolean } }): string {
+  let n = 1;
+  const who = o.cast.map((c) => {
+    const words = Array.from({ length: c.pictures }, (_, k) => refWord(key, n + k)).filter(Boolean);
+    n += c.pictures;
+    const named = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0] || "";
+    return c.creature ? `${c.name} is the figure in ${named} — ${FIGURE_ONLY}.` : `${c.name} is the person in ${named}: exactly that face, hair, beard and build for the whole shot.`;
+  }).join(" ");
+  const place = String(o.place || "").replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_MAX);
+  const said = String(o.action || "").replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_MAX);
+  const notes = o.held ? heldNotes(o.held.people, o.held.shot, o.held.several).trim() : "";
+  return [`The scene: ${place}`, who, said, notes, FILM_85, "One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen."].filter(Boolean).join(" ");
+}
+
+/** ONE SCENE FILMED FROM THE CAST: no start still — the cast's pictures, the scene's place and action, its length. */
+export function fromCastSceneTake(o: { engine: RefEngineKey; resolution?: unknown; place: string; cast: ReadonlyArray<{ name: string; imgs: ReadonlyArray<string>; creature?: boolean }>; action: string; told: number; aspect: string; held?: { people?: number | null; shot?: string | null; several?: boolean } }) {
+  const refs: string[] = [];
+  const cast: Array<{ name: string; pictures: number; creature?: boolean }> = [];
+  for (const c of o.cast.filter((c) => c && c.name && c.imgs.length).slice(0, SCENE_PORTRAITS_MAX)) {
+    const room = FROM_CAST_PICTURES_MAX - refs.length;
+    const take = c.imgs.filter(Boolean).slice(0, Math.min(2, room));
+    if (!take.length) break;
+    refs.push(...take);
+    cast.push({ name: c.name, pictures: take.length, creature: c.creature });
+  }
+  return refTake({
+    engine: o.engine, resolution: o.resolution, refs, aspect: o.aspect, audio: false,
+    seconds: refSceneSeconds(o.engine, o.told), prompt: fromCastPrompt(o.engine, { place: o.place, action: o.action, cast, held: o.held }),
+  });
+}
