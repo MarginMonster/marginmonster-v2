@@ -376,7 +376,7 @@ test("A SCENE AS IT IS ASKED: start = its still, references = each portrait, wor
 
 test("IN THE CODE: the engine is on the job by the action's own rule, the scene is asked once, and a refusal leaves the still", () => {
   const film = read("app", "routes", "web.film.tsx");
-  assert.ok(film.includes('const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: NARRATOR_PACE[filmNarrator] }) : null;'));
+  assert.ok(film.includes('const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: toldPer ?? NARRATOR_PACE[filmNarrator] }) : null;'));
   assert.ok(film.includes("...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };"));
   assert.ok(film.includes("      engine: priceEngineOfFilm({ narrated, ...jobEngine, "), "the charge reads the job's own fields");
   // the page: nothing of it for a member (an empty list), an operator's switch where a told story's pictures move

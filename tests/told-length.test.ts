@@ -84,10 +84,10 @@ test("a rewrite is taken only when it is nearer, still a caption, and only where
 
 test("wired: the writer is asked for the range, and a told story's words are counted once", () => {
   const eng = read("app", "lib", "film-engine.server.ts");
-  assert.ok(eng.includes("written to be READ ALOUD: ${toldCaptionWords(scenes)}. Plain, vivid, concrete storytelling"));
+  assert.ok(eng.includes("written to be READ ALOUD: ${toldCaptionWords(scenes, opts.toldSecs)}. Plain, vivid, concrete storytelling"));
   assert.ok(!eng.includes("about 25-35 words"));
   assert.ok(eng.includes("if (narrated && storyFormat && process.env.TOLD_LENGTH_FIT !== \"off\") {"));
-  assert.ok(eng.includes("const next = takeToldFit(written, off.at, (JSON.parse(raw) as { lines?: unknown }).lines, { keepEnd: signoff });"));
+  assert.ok(eng.includes("const next = takeToldFit(written, off.at, (JSON.parse(raw) as { lines?: unknown }).lines, { keepEnd: signoff, secs: opts.toldSecs });"));
   // counted BEFORE the creature's name is taken out, so a rewrite is unnamed too
-  assert.ok(eng.indexOf("const off = toldOff(written);") < eng.indexOf("caption: unnameThreat(s.caption, n, as)"));
+  assert.ok(eng.indexOf("const off = toldOff(written, opts.toldSecs);") < eng.indexOf("caption: unnameThreat(s.caption, n, as)"));
 });

@@ -174,8 +174,8 @@ test("a told story still more than a tenth long is cut last, by whole sentences,
   const fine = ["one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty one two three four five six."];
   assert.deepEqual(trimToldLong(fine), fine);
   const srv = src("../app/lib/film-engine.server.ts");
-  assert.ok(srv.includes("const cut = trimToldLong(said);"));
-  assert.ok(srv.indexOf("const cut = trimToldLong(said);") > srv.indexOf("if (toldUnnamed.length) {"), "after every caption pass");
+  assert.ok(srv.includes("const cut = trimToldLong(said, opts.toldSecs);"));
+  assert.ok(srv.indexOf("const cut = trimToldLong(said, opts.toldSecs);") > srv.indexOf("if (toldUnnamed.length) {"), "after every caption pass");
 });
 
 test("a told VISUAL asks for no readout: the clock stays, its digits go (live 12-14: 3:17, then 3:19, then garbled)", async () => {
