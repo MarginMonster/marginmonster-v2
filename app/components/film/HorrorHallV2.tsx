@@ -2267,7 +2267,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-picked-faces i{display:grid;place-items:center;font:700 13px Poppins,sans-serif;color:#0C7A46;font-style:normal;}
 .fh.is-v2 .hv-picked.is-missing{flex-wrap:wrap;border-radius:18px !important;border:2px solid #C8372D !important;box-shadow:0 0 0 3px rgba(200,55,45,.14) !important;}
 .fh.is-v2 .hv-picked-miss{flex:1 0 100%;font:600 12px/1.35 Poppins,sans-serif;color:#B0291F;padding-left:2px;}
-.fh.is-v2 .hv-picked-tx{min-width:0;font:600 12.5px/1.3 Poppins,sans-serif;color:#14201A;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.fh.is-v2 .hv-picked-plot{display:block;margin-bottom:3px;font:700 13px/1.35 Poppins,sans-serif;color:#0C7A46;quotes:"“" "”";overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.fh.is-v2 .hv-picked-tx{min-width:0;font:600 12.5px/1.3 Poppins,sans-serif;color:#14201A;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;}
 .fh.is-v2 .hv-top-steps{margin-top:18px;}
 .fh.is-v2 .hv-caps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 2px;}
 .fh.is-v2 .hv-cap{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:5px 5px 8px;border:0;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--fh-line);cursor:pointer;font-family:Poppins,sans-serif;transition:transform .14s,box-shadow .14s,background .14s;}

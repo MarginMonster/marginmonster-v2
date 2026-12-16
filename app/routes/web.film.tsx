@@ -5866,7 +5866,7 @@ export default function FilmStudio() {
           {[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].slice(0, 4).map((r) => <img key={r.id} src={r.img} alt="" loading="lazy" />)}
           {!pickedStars.length && !pickedMonster ? <i>?</i> : null}
         </span>
-        <span className="hv-picked-tx">{[
+        <span className="hv-picked-tx">{topic.trim() ? <q className="hv-picked-plot">{topic.trim()}</q> : null}{[
           t(roomPicked.name),
           roomNarrOn ? (characterVoice(narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || "") : "",
           captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)?.label || ""),
@@ -7749,7 +7749,7 @@ ${CAST_ID_CSS}
    waits for the script (data-wait), so there is one button. */
 .fs-v2b .fs-hero{height:auto;background:none;border-radius:0;overflow:visible;margin:2px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;box-shadow:none;}
 .fs-v2b .fs-hero-blur,.fs-v2b .fs-hero-art,.fs-v2b .fs-hero-scrim{display:none;}
-.mm-topic-film.is-said>label,.mm-topic-film.is-said>#fs-topic-in,.mm-topic-film.is-said .fs-len-topic,.mm-topic-film.is-said .mm-nudge,.mm-topic-film.is-said .fh-starters{display:none !important;}
+.mm-topic-film.is-said{display:none !important;}
 .fs-v2-said{margin:0;font:600 15px/1.45 Poppins,sans-serif;color:#14201A;}
 .mm-topic-film:not(.is-said) .fs-v2-said{display:none;}
 .fs-v2b .fs-hero-back{position:static;color:#14201A;background:#fff;border-color:rgba(20,32,26,.16);}
