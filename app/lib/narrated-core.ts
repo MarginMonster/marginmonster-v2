@@ -1255,7 +1255,12 @@ export function nameWords(name: string): string[] {
   const words = nameSplit(name);
   const head = nameSplit((name || "").split(ABOUT_HEAD)[0]);
   const describing = head.length > 0 && !head.some((w) => /^\p{Lu}/u.test(w)) && head.some((w) => /\p{Ll}/u.test(w)) && (head.length > 1 || head.length < words.length);
-  return describing ? [head[head.length - 1]] : words;
+  const out = describing ? [head[head.length - 1]] : words;
+  // (A STOCK ACTOR'S NAME IS SHOUTED — "COLE", "JAMAL" — and the writer writes "Cole": the same name in ordinary case is
+  //  the same person. 2026-12-16, live: neither man was found in "Cole freezes… held by Jamal", so neither portrait was
+  //  sent and the picture invented two strangers. An all-capitals word is also matched as Cole/cole.)
+  const more = out.filter((w) => w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()).map((w) => w[0] + w.slice(1).toLowerCase());
+  return [...out, ...more.filter((w) => !out.includes(w))];
 }
 /** Is this character named in the text? The whole name in any case, or one of its own words exactly as
  *  written — as a word of its own, so "Dot" is not in "dotted", and "Howl" is not "a distant howl". */

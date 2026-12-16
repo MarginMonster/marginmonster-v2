@@ -3877,9 +3877,13 @@ export default function FilmStudio() {
    * narrator are that film's, and the rung is the one Start opens it on — so Start, the slider above it and the builder's
    * Length card after it say one number — and in ONE wording: the slider's own "≈ {n} tokens", and the same words for a
    * short length on Start and in the line read back above it ("23 seconds"). */
+  // (A TOLD STORY TO THE SECOND — the seconds picked on the slider; read here so Start and the line above it say them too —
+  //  2026-12-16: the slider read 0:10 and Start "8 seconds", the scenes' own length)
+  const [toldPick, setToldPick] = useState<number | null>(null);
+  const toldNow = narrated && toldPick !== null ? toldPick : null;
   const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === "still"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;
   const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, chargeFor(roomTelling)) : null;
-  const roomRuns = roomTotalNow ? lengthSaid(roomTotalNow.seconds) : null;
+  const roomRuns = roomTotalNow ? lengthSaid(toldNow ?? roomTotalNow.seconds) : null;
   const roomTotalSaid = roomTotalNow && roomRuns
     ? `${t("≈ {n} tokens", { n: roomTotalNow.tokens.toLocaleString("en-US") })} · ${roomRuns.clock !== null ? roomRuns.clock : t("{n} seconds", { n: roomRuns.seconds })}`
     : "";
@@ -4204,8 +4208,6 @@ export default function FilmStudio() {
   const lenWay: FilmWay = narrated ? "narrated" : "acted";
   // (A TOLD STORY TO THE SECOND — the owner, 2026-12-15: "should be to the second"): the seconds picked on the slider; until one is
   // picked, what the scenes come to. They decide the scenes (toldScenesFor) and each scene's share (toldPerFor).
-  const [toldPick, setToldPick] = useState<number | null>(null);
-  const toldNow = narrated && toldPick !== null ? toldPick : null;
   // (a told story goes at its narrator's pace: a slow, performed voice takes longer a scene — and still stops at 5:00)
   const lenPer = narrated ? (toldNow !== null ? toldPerFor(toldNow, scenes) : NARRATOR_PACE[narratorId]) : undefined;
   const lenSecs = (n: number) => secondsFor(lenWay, n, lenPer);

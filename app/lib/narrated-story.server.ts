@@ -1250,7 +1250,7 @@ export async function generateNarratedStory(opts: {
     treatment.scenes = kept.scenes;
     approved = kept.approved;
   }
-  if (treatment.scenes.length < 2) throw new Error("[narrated] the story has nothing to tell");
+  if (treatment.scenes.length < 1) throw new Error("[narrated] the story has nothing to tell"); // (one scene is a whole story since 2026-12-15 — ONE_SCENE_STORY; it was "< 2", and every 8–15 s film failed at Generate)
   await ckpt({ ckTreatment: JSON.stringify(treatment), ckApproved: JSON.stringify(approved) });
   const lines = treatment.scenes.map((s) => (s.caption || "").replace(/\s+/g, " ").trim());
 
