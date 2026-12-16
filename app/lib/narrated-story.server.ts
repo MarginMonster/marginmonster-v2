@@ -84,7 +84,7 @@ import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
 import { stockSpin } from "./presenter-kits";
 import { fromCastAllowed, fromCastMode } from "./ref-engines";
-import { STILL_85 } from "./story-picture";
+import { PHONE_SENSE, STILL_85, hasPhone } from "./story-picture";
 /** STILL_85=off: the seed pictures are asked for as before (no 85 mm film-frame words). */
 const still85On = (env: Record<string, string | undefined>): boolean => String(env.STILL_85 || "").trim().toLowerCase() !== "off";
 import { ownSpinForFace } from "./custom-avatars.server";
@@ -524,7 +524,7 @@ export async function narratedSceneSeeds(o: {
       //  its places look the way they look TODAY: "no cottage and no castle unless they name one", 2026-11-25)
       // (whoever the story dresses here is let out of the lock's "the same clothing" — story-wardrobe.ts → castLock)
       const dressedHere = wardrobeOn && cam !== "detail" ? here.filter((c) => (c.kind || "person") === "person" && (({ worn, from }) => from !== "portrait" && !!worn.trim())(wornIn(c.name, i))).map((c) => c.name) : [];
-      const promptOf = (withPlace: boolean): string => `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}${night ? ` ${NIGHT_LINE} ${NIGHT_STYLE_LIGHT}` : ""} Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : ""}${still85On(process.env) ? ` ${STILL_85}` : ""}${cam ? ` ${cameraLine(cam, aspect)}` : ""} ${[...notes, ...(withPlace ? placeNotes : [])].join(" ")}${(withPlace ? refs : people).length ? ` ${castLock(dressedHere)}` : ""} ${ONE_PICTURE} ${NO_EXTRAS}${here.length ? ` ${NO_LENS}` : ""}${here.length > 1 ? ` ${NO_LINEUP}` : ""}${insideNote(visual) ? ` ${INSIDE_STAYS} ${DOORS_SHUT} ${TRUE_SIZE}` : ""}${tmpl.childSafe || tmpl.ownWorld ? ` ${DRESSED}` : ` ${TODAY_LOOK}`}${!tmpl.childSafe && shadowNote(visual) ? ` ${SHADOW_SHAPE}` : ""} ${STORY_SOUND} ${NOTHING_WRITTEN}`;
+      const promptOf = (withPlace: boolean): string => `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}${night ? ` ${NIGHT_LINE} ${NIGHT_STYLE_LIGHT}` : ""} Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : ""}${still85On(process.env) ? ` ${STILL_85}` : ""}${hasPhone(visual) ? ` ${PHONE_SENSE}` : ""}${cam ? ` ${cameraLine(cam, aspect)}` : ""} ${[...notes, ...(withPlace ? placeNotes : [])].join(" ")}${(withPlace ? refs : people).length ? ` ${castLock(dressedHere)}` : ""} ${ONE_PICTURE} ${NO_EXTRAS}${here.length ? ` ${NO_LENS}` : ""}${here.length > 1 ? ` ${NO_LINEUP}` : ""}${insideNote(visual) ? ` ${INSIDE_STAYS} ${DOORS_SHUT} ${TRUE_SIZE}` : ""}${tmpl.childSafe || tmpl.ownWorld ? ` ${DRESSED}` : ` ${TODAY_LOOK}`}${!tmpl.childSafe && shadowNote(visual) ? ` ${SHADOW_SHAPE}` : ""} ${STORY_SOUND} ${NOTHING_WRITTEN}`;
       // …and THE PICTURE IS LOOKED AT before it is kept: is each of the maker's cast in it (never asked
       // about clothes — a story dresses people for the part), and is it one picture. The cast is looked for
       // whenever the scene has any; panels only where the words described two moments (that is when a
