@@ -185,7 +185,8 @@ test("each story format offers its own places — a kids' cartoon is not asked a
     for (const b of list) assert.equal(list.filter((o) => b.where.toLowerCase().includes(o.key)).length, 1, `${fmt}: ${b.where}`);
   }
   for (const grown of ["Bar", "Diner", "Warehouse", "Office"]) assert.ok(!rows("kidstv").some((b) => b.label === grown), grown);
-  for (const b of rows("horror")) assert.ok(/night|bare bulb/.test(b.where), `a horror place is dark: ${b.where}`);
+  // (2026-12-16, the owner: "The horror where's should only be dark if scripted towards" — no place says its time of day)
+  for (const b of rows("horror")) assert.ok(!/\bnight\b|moonlight|\bmoon\b/.test(b.where), `a horror place says no time of day: ${b.where}`);
   // the Short Film (Drama) keeps the general list — and so does a format with none of its own
   assert.deepEqual(rows("testmovie").map((b) => b.key), ["diner", "street", "office", "kitchen", "car", "living", "bar", "park", "warehouse"]);
   assert.deepEqual(rows("musicvideo"), rows("testmovie"), "Short Film keeps the general list");

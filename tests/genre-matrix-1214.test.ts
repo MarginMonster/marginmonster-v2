@@ -346,7 +346,7 @@ test("captions, the narrator, the shape and the cast reach the job for every sto
 /* ---- BUG 1: A PICKED PLACE IS ITS GENRE'S ONLY ---- */
 test("the picked place reaches the story writer for the genre it was picked in — by that genre's own backdrops", () => {
   // the action: the place is looked up in THIS template's backdrops, and told with the idea to every request
-  assert.ok(ui.includes('const placeSaid = placeRaw.startsWith("own:") ? placeRaw.slice(4).replace(/\\s+/g, " ").trim().slice(0, 240) : backdropsOf(tmpl.key).find((b) => b.key === placeRaw)?.where || "";'));
+  assert.ok(ui.includes('const placeSaid = placeRaw.startsWith("own:") ? placeRaw.slice(4).replace(/\\s+/g, " ").trim().slice(0, 240) : placeWords(tmpl.key, placeRaw);'));
   assert.ok(ui.includes("const topic = placedIdea(topicSaid, placeSaid).slice(0, IDEA_MAX);"));
   for (const g of [...GENRES, { room: "horror", tmpl: "horror" }]) {
     for (const b of backdropsOf(g.tmpl)) {

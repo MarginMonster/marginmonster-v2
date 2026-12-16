@@ -1305,6 +1305,11 @@ const NOISE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/s
 
 /** V2's own sheet: every rule names `.fh.is-v2` — the house's own sheet (FILM_HOUSE_CSS) is not touched. */
 export const HALL_V2_CSS = `
+/* A SPOT INSIDE THE PLACE (the owner, 2026-12-16) — a row of small chips under the places, wrapping */
+.fh.is-v2 .hv-spots{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;}
+.fh.is-v2 .hv-spots-h{width:100%;font:700 12.5px/1.3 Poppins,sans-serif;color:#4A554E;}
+.fh.is-v2 .hv-spot{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #C9D3CC;background:#fff;color:#14201A;font:600 13px/1.2 Poppins,sans-serif;cursor:pointer;}
+.fh.is-v2 .hv-spot.on{background:#0C7A46;border-color:#0C7A46;color:#fff;}
 /* ---- THE HORROR HALL, V2 (components/film/HorrorHallV2.tsx) — an operator's, behind HORROR_HALL_V2 ---- */
 /* 1 · THE SCREEN FILLED. Nothing runs off the right edge: the house clips sideways, the starters and the cast line wrap
    inside the studio instead of running under its edge (and no "vs" between the people and the monster). */

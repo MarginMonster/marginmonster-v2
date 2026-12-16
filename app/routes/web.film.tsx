@@ -152,7 +152,7 @@ import { THEATER_SHELL_CSS } from "../lib/theater-shell";
 // (2026-11-25) THE GENRES ARE MOVIE CATEGORIES — each genre's own places for a scene (the page kept three lists
 // of its own; there are eleven genres now, and the table is film-genres.ts) — and its starter ideas, dealt
 // under the idea box so the writer is never handed nothing (the film kit's StarterNudges)
-import { backdropsOf, dealStarters, notesOf, placeFor, placedIdea, type PlacePick } from "../lib/film-genres";
+import { backdropsOf, dealStarters, notesOf, placeFor, placedIdea, placeWords, type PlacePick } from "../lib/film-genres";
 import { StarterNudges } from "../components/film/StarterNudges";
 import { FILM_KIT_CSS } from "../components/film/film-kit-style";
 // (2026-11-25) THE SCENE BOARD: an acted film's script as a storyboard you direct (the owner, of the editor it
@@ -752,7 +752,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const topicSaid = ((form.get("filmTopic") as string) || "").trim().slice(0, IDEA_MAX);
   // (…or THEIR OWN SETTING — the owner, 2026-12-15: "Need a 'Describe a Setting' tab… created exactly how customer desires": "own:<words>")
   const placeRaw = ((form.get("filmPlace") as string) || "").trim();
-  const placeSaid = placeRaw.startsWith("own:") ? placeRaw.slice(4).replace(/\s+/g, " ").trim().slice(0, 240) : backdropsOf(tmpl.key).find((b) => b.key === placeRaw)?.where || "";
+  const placeSaid = placeRaw.startsWith("own:") ? placeRaw.slice(4).replace(/\s+/g, " ").trim().slice(0, 240) : placeWords(tmpl.key, placeRaw);
   const topic = placedIdea(topicSaid, placeSaid).slice(0, IDEA_MAX);
   // NARRATED: a storyteller's voice over pictures instead of the cast acting it (story formats only).
   // (…and an ANIME style is ALWAYS told, whatever the request says — the guard above refuses an acted script or film for
@@ -4065,6 +4065,9 @@ export default function FilmStudio() {
     //  LETTER typed in the builder; pressed for a narrated telling, which never writes here, it stayed up for the next
     //  acted builder opened by any other door. With no idea the builder's own "Write the dialogue" is the next step.)
     roomWrites.current = startWrites(topic, heroById(go.heroId)?.told);
+    // (…AND A TOLD ONE IS WRITTEN AND DRAWN — the owner, 2026-12-16, of page two's "Write it and draw it — free": "im still
+    //  getting the second layer option here. It should be direct to prompt writing." In the v2 studio, Start IS that button.)
+    roomDraws.current = studioV2On && heroById(go.heroId)?.told !== "acted" && !!topic.trim();
   };
   const pickStarter = (st: HeroStarter) => {
     const shown = t(st.text);
@@ -4175,6 +4178,14 @@ export default function FilmStudio() {
     setChainToScenes(true);
     writeTreatment();
   };
+  // (the room's Start asked for the story and its pictures — startRoom → roomDraws: done once the told builder it opened is up)
+  const roomDraws = useRef(false);
+  useEffect(() => {
+    if (!roomDraws.current || !entered || !isStoryboard || !narrated) return;
+    if (treatment || seeds || writing || seedBusy || !topic.trim()) { if (treatment || seeds) roomDraws.current = false; return; }
+    roomDraws.current = false;
+    makeStoryboard();
+  });
   // When the song lands during a chain, auto-continue into the stills (with the fresh treatment).
   // If the writer came back with an ERROR instead, the chain ends there and the button comes back: it
   // used to stay "Building the scenes…", disabled, until the page was reloaded — one failed write was a
@@ -5867,9 +5878,17 @@ export default function FilmStudio() {
         <button type="button" className={`hv-place hv-place-any${filmPlace || placeOwn !== null ? "" : " on"}`} aria-pressed={!filmPlace && placeOwn === null} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true">?</span><b>{t("Anywhere")}</b></button>
         <button type="button" className={`hv-place hv-place-own${placeOwn !== null ? " on" : ""}`} aria-pressed={placeOwn !== null} onClick={() => { setPlacePick(null); setPlaceOwn((o) => (o === null ? "" : o)); }}><span className="hv-place-pic" aria-hidden="true">✎</span><b>{t("Describe a setting")}</b></button>
         {roomPlaces.map((b) => (
-          <button type="button" key={b.key} className={`hv-place${filmPlace === b.key ? " on" : ""}`} aria-pressed={filmPlace === b.key} onClick={() => setFilmPlace(b.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/film-rooms/places/${room?.key}-${b.key}.webp)` }} /><b>{t(b.label)}</b></button>
+          <button type="button" key={b.key} className={`hv-place${filmPlace.split("/")[0] === b.key ? " on" : ""}`} aria-pressed={filmPlace.split("/")[0] === b.key} onClick={() => setFilmPlace(b.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/film-rooms/places/${room?.key}-${b.key}.webp)` }} /><b>{t(b.label)}</b></button>
         ))}
       </div>
+      {/* (A SPOT INSIDE THE PLACE — the owner, 2026-12-16: "a where inside the where… inside a church sitting at a pew, or praying") */}
+      {(() => { const base = filmPlace.split("/")[0]; const b = placeOwn === null ? roomPlaces.find((x) => x.key === base) : null; return b?.spots?.length ? (
+        <div className="hv-spots" role="group" aria-label={t("Where inside")}>
+          <span className="hv-spots-h">{t("Where inside?")}</span>
+          <button type="button" className={`hv-spot${filmPlace === base ? " on" : ""}`} aria-pressed={filmPlace === base} onClick={() => setFilmPlace(base)}>{t("Anywhere")}</button>
+          {b.spots.map((s) => <button type="button" key={s.key} className={`hv-spot${filmPlace === `${base}/${s.key}` ? " on" : ""}`} aria-pressed={filmPlace === `${base}/${s.key}`} onClick={() => setFilmPlace(`${base}/${s.key}`)}>{t(s.label)}</button>)}
+        </div>
+      ) : null; })()}
       {placeOwn !== null ? (
         <textarea className="hv-place-box" rows={2} maxLength={240} autoFocus value={placeOwn} onChange={(e) => setPlaceOwn(e.target.value)} placeholder={t("e.g. a lake cabin in winter, snow on the porch, one lamp on")} aria-label={t("Describe a setting")} />
       ) : null}
@@ -5897,7 +5916,7 @@ export default function FilmStudio() {
           t(roomPicked.name),
           roomNarrOn ? (characterVoice(narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || "") : "",
           captions === "off" ? t("No captions") : t(CAPTION_STYLES.find((x) => x.key === captions)?.label || ""),
-          filmPlace.startsWith("own:") ? t("Your setting") : filmPlace ? t(roomPlaces.find((p) => p.key === filmPlace)?.label || "") : "",
+          filmPlace.startsWith("own:") ? t("Your setting") : filmPlace ? (() => { const [pk, sk] = filmPlace.split("/"); const b = roomPlaces.find((p) => p.key === pk); const s = sk ? b?.spots?.find((x) => x.key === sk) : null; return b ? `${t(b.label)}${s ? ` · ${t(s.label)}` : ""}` : ""; })() : "",
           roomEngineChips ? (() => { const e = d.storyEngineChips.find((x) => x.id === storyEngine) || d.storyEngineChips[0]; return `${e.key === "seedance25" ? "Seedance 2.5" : "Kling 4"} ${e.resolution}`; })() : "",
         ].filter(Boolean).join(" · ")}</span>
       {missing.length ? <span className="hv-picked-miss" role="status">{t("Still needed:")} {missing.join(" · ")}</span> : null}

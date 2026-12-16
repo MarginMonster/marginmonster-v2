@@ -31,7 +31,9 @@
 
 import { ANIME_STYLES } from "./anime-styles.ts";
 
-export type Backdrop = { key: string; label: string; where: string };
+/** (a place may have SPOTS — the owner, 2026-12-16: "a where inside the where… inside a church sitting at a pew, or praying") */
+export type BackdropSpot = { key: string; label: string; where: string };
+export type Backdrop = { key: string; label: string; where: string; spots?: readonly BackdropSpot[] };
 export type DirectorNote = { key: string; label: string; ask: string };
 export type FilmGenre = {
   /** the engine's template key */
@@ -116,15 +118,15 @@ export const FILM_GENRES: readonly FilmGenre[] = [
     card: "Horror",
     // (the page's own nine for a horror story, word for word)
     backdrops: [
-      { key: "house", label: "Old house", where: "the hallway of an old house at night, wallpaper peeling, one bulb flickering" },
-      { key: "woods", label: "Woods", where: "dark woods at night, thin fog between the trees, a pale moon" },
-      { key: "hospital", label: "Hospital", where: "an empty hospital corridor at night, one fluorescent light flickering" },
-      { key: "basement", label: "Basement", where: "a damp basement lit by a single bare bulb" },
-      { key: "cemetery", label: "Cemetery", where: "an old cemetery at night, mist low over the headstones" },
-      { key: "motel", label: "Motel", where: "a highway motel room at night, the neon sign buzzing behind thin curtains" },
-      { key: "attic", label: "Attic", where: "a dusty attic at night, moonlight through a round window" },
-      { key: "road", label: "Empty road", where: "an empty country road at night, headlights fading into fog" },
-      { key: "chapel", label: "Chapel", where: "an abandoned chapel at night, candles guttering in the draft" },
+      { key: "house", label: "Old house", where: "an old house, wallpaper peeling, floorboards worn", spots: [{ key: "hall", label: "Hallway", where: "the long upstairs hallway" }, { key: "stairs", label: "Staircase", where: "on the staircase" }, { key: "kitchen", label: "Kitchen", where: "at the kitchen table" }, { key: "bedroom", label: "Bedroom", where: "in a bedroom, by the bed" }, { key: "nursery", label: "Nursery", where: "in the old nursery" }] },
+      { key: "woods", label: "Woods", where: "deep woods, tall trees close together", spots: [{ key: "path", label: "On the path", where: "walking a narrow path" }, { key: "clearing", label: "Clearing", where: "in a small clearing" }, { key: "cabin", label: "Old cabin", where: "at the door of an old cabin" }, { key: "creek", label: "By the creek", where: "beside a shallow creek" }, { key: "tent", label: "At a tent", where: "by a tent at a campsite" }] },
+      { key: "hospital", label: "Hospital", where: "an old hospital, worn floors, tired paint", spots: [{ key: "corridor", label: "Corridor", where: "in a long corridor" }, { key: "ward", label: "Ward", where: "in a ward beside a bed" }, { key: "waiting", label: "Waiting room", where: "in the waiting room chairs" }, { key: "elevator", label: "Elevator", where: "inside the elevator" }, { key: "morgue", label: "Morgue", where: "in the morgue, by the steel drawers" }] },
+      { key: "basement", label: "Basement", where: "a damp basement, concrete walls, old boxes stacked", spots: [{ key: "stairs", label: "On the stairs", where: "halfway down the basement stairs" }, { key: "boiler", label: "Boiler", where: "by the old boiler" }, { key: "laundry", label: "Laundry", where: "at the washing machine" }, { key: "shelves", label: "Storage shelves", where: "between the storage shelves" }, { key: "crawl", label: "Crawlspace", where: "at the mouth of a crawlspace" }] },
+      { key: "cemetery", label: "Cemetery", where: "an old cemetery, leaning headstones, long grass", spots: [{ key: "grave", label: "At a grave", where: "kneeling at a grave" }, { key: "gate", label: "At the gate", where: "at the iron gate" }, { key: "mausoleum", label: "Mausoleum", where: "at the door of a stone mausoleum" }, { key: "path", label: "Between rows", where: "walking between the rows of headstones" }, { key: "bench", label: "On a bench", where: "sitting on a bench under a tree" }] },
+      { key: "motel", label: "Motel", where: "a highway motel, worn carpet, thin curtains", spots: [{ key: "bed", label: "On the bed", where: "sitting on the edge of the bed" }, { key: "bathroom", label: "Bathroom", where: "at the bathroom mirror" }, { key: "door", label: "At the door", where: "at the room's door, chain on" }, { key: "walkway", label: "Walkway", where: "on the outside walkway by the doors" }, { key: "office", label: "Front desk", where: "at the front desk" }] },
+      { key: "attic", label: "Attic", where: "a dusty attic, sloped beams, old furniture under sheets", spots: [{ key: "hatch", label: "At the hatch", where: "coming up through the hatch" }, { key: "trunk", label: "Old trunk", where: "kneeling at an old trunk" }, { key: "window", label: "By the window", where: "by the small round window" }, { key: "mirror", label: "Old mirror", where: "in front of an old standing mirror" }, { key: "dolls", label: "Toy corner", where: "by a corner of old toys" }] },
+      { key: "road", label: "Empty road", where: "an empty country road, fields and trees on both sides", spots: [{ key: "car", label: "In the car", where: "driving, seen from inside the car" }, { key: "shoulder", label: "Broken down", where: "beside a car stopped on the shoulder" }, { key: "walking", label: "Walking", where: "walking along the side of the road" }, { key: "gas", label: "Gas station", where: "at a lonely gas station" }, { key: "bridge", label: "Old bridge", where: "on an old bridge" }] },
+      { key: "chapel", label: "Chapel", where: "an old chapel, wooden pews, faded paint", spots: [{ key: "pew", label: "In a pew", where: "sitting in a pew" }, { key: "praying", label: "Praying", where: "kneeling in prayer at the front" }, { key: "altar", label: "At the altar", where: "at the altar" }, { key: "confessional", label: "Confessional", where: "inside the confessional" }, { key: "bell", label: "Bell tower", where: "climbing the bell tower stairs" }] },
     ],
     starters: [
       "Two sisters clearing out their late mother's house at night hear her lullaby being hummed behind the locked door of the sewing room.",
@@ -730,7 +732,19 @@ export function placedIdea(idea: string, where: string): string {
  *  "It all happens here: …" by a place nobody there had picked. So a pick remembers the template it was made for, and is
  *  a place only while the page is still on that template and the key is still one of its backdrops; else "". */
 export type PlacePick = { tmpl: string; key: string };
+/** THE WORDS OF A PICKED PLACE, its spot first: "in a pew, an old chapel, wooden pews, faded paint". "" when not one. */
+export function placeWords(tmplKey: string, key: string): string {
+  const [pk, sk] = String(key || "").split("/");
+  const b = backdropsOf(tmplKey).find((x) => x.key === pk);
+  if (!b) return "";
+  const s = sk ? b.spots?.find((x) => x.key === sk) : null;
+  return s ? `${s.where}, in ${b.where}` : b.where;
+}
 export function placeFor(pick: PlacePick | null | undefined, tmplKey: string | null | undefined): string {
   if (!pick || !pick.key || !tmplKey || pick.tmpl !== tmplKey) return "";
-  return backdropsOf(tmplKey).some((b) => b.key === pick.key) ? pick.key : "";
+  // (a spot rides as "place/spot" — kept only while both are still this template's)
+  const [pk, sk] = pick.key.split("/");
+  const b = backdropsOf(tmplKey).find((x) => x.key === pk);
+  if (!b) return "";
+  return sk && b.spots?.some((s) => s.key === sk) ? `${pk}/${sk}` : pk;
 }
