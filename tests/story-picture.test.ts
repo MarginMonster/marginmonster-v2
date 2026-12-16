@@ -161,7 +161,7 @@ test("a horror cast's mood: fear when the moment frightens them, a nervous grin 
   // only horror has a say (a kids' cartoon, a moral story and a short film keep whatever the scene calls for)
   assert.equal(engine.split("\n    faceMood: ").length - 1, 1);
   // (the camera line takes the frame's shape since 2026-11-26 — story-shots.ts → frameShapeLine; tests/full-frame.test.ts)
-  assert.ok(read("app", "lib", "narrated-story.server.ts").includes("Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : \"\"}${cam ? ` ${cameraLine(cam, aspect)}` : \"\"} ${[...notes, ...(withPlace ? placeNotes : [])].join(\" \")}"));
+  assert.ok(read("app", "lib", "narrated-story.server.ts").includes("Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : \"\"}${still85On(process.env) ? ` ${STILL_85}` : \"\"}${cam ? ` ${cameraLine(cam, aspect)}` : \"\"} ${[...notes, ...(withPlace ? placeNotes : [])].join(\" \")}"));
   // (…the film's THING by its own picture rides after it since 2026-11-25 — tests/acted-sighting.test.ts — and the
   //  genre's own world after that: tests/clothed.test.ts)
   // (RAISED ON PURPOSE — the owner, 2026-12-06: 'There can be grins in horror movies homie' — overfit audit §4.1; it was `action, mood: tmpl.faceMood, setting:` — a place whose words smile keeps no mood)

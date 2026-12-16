@@ -1589,3 +1589,8 @@ export function placeTrace(o: { treatment: { places?: ReadonlyArray<string | nul
     }),
   };
 }
+
+/** THE SEED PICTURE AS A REAL FILM FRAME (2026-12-16). The owner, of a seed (three people lined up for a selfie, the
+ *  creature pasted behind them): "The outputs here give obvious ai vibes" — and, of the creature he picked: "not real as in
+ *  shot on an 85mm camera". Every told picture is asked for as an unretouched frame off an 85 mm cinema lens. */
+export const STILL_85 = "Photographed as a real, unretouched frame from a film shot on an 85mm cinema lens: shallow depth of field, natural light from the scene's own sources with real falloff and deep shadow, true skin texture with pores and blemishes, nobody posed or arranged for the camera, slightly imperfect handheld framing, fine film grain. Not glossy, not airbrushed, not symmetrical, not CGI, not an illustration; every figure, creature included, lit by the same light and casting real shadows in the same space.";
