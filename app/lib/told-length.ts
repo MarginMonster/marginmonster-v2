@@ -27,10 +27,19 @@ export const ONE_SCENE_WORDS = 19;
 export const ONE_WORDS_LOW = 16;
 export const ONE_WORDS_HIGH = 22;
 /** The words a story of so many scenes is asked for, a caption each: the one-scene story's own band, else the usual. */
-export const toldBand = (scenes: number): { want: number; low: number; high: number } =>
-  scenes === 1 ? { want: ONE_SCENE_WORDS, low: ONE_WORDS_LOW, high: ONE_WORDS_HIGH } : { want: TOLD_SCENE_WORDS, low: TOLD_WORDS_LOW, high: TOLD_WORDS_HIGH };
+export const toldBand = (scenes: number, secs?: number): { want: number; low: number; high: number } => {
+  // (TO THE SECOND — the owner, 2026-12-15: the member picks the seconds; a scene's words are its share of them, at 2.74 words a second)
+  const t = Number(secs);
+  if (t > 0 && scenes > 0) {
+    const want = Math.max(8, Math.round(scenes === 1 ? (t - 0.8) * 2.74 : (t / scenes) * 2.74));
+    return { want, low: Math.max(6, Math.round(want * 0.9)), high: Math.round(want * 1.12) };
+  }
+  return scenes === 1 ? { want: ONE_SCENE_WORDS, low: ONE_WORDS_LOW, high: ONE_WORDS_HIGH } : { want: TOLD_SCENE_WORDS, low: TOLD_WORDS_LOW, high: TOLD_WORDS_HIGH };
+};
 /** What the writer is asked for, for a story of `scenes` scenes. */
-export const toldCaptionWords = (scenes: number): string => scenes === 1
+export const toldCaptionWords = (scenes: number, secs?: number): string => Number(secs) > 0
+  ? (({ low, high }) => `${scenes === 1 ? "1-2" : "2-3"} sentences of ${low} to ${high} words — COUNT them: the film is these words read aloud and runs ${Math.round(Number(secs))} seconds in all, so every caption keeps to its share`)(toldBand(scenes, secs))
+  : scenes === 1
   ? `1-2 sentences of ${ONE_WORDS_LOW} to ${ONE_WORDS_HIGH} words — COUNT them: the film is these words read aloud, about eight seconds`
   : TOLD_CAPTION_WORDS;
 export const TOLD_CAPTION_WORDS = `2-3 sentences of ${TOLD_WORDS_LOW} to ${TOLD_WORDS_HIGH} words — COUNT them: the film's length is these words read aloud, a caption under ${TOLD_WORDS_LOW} words leaves the film shorter than it was promised, and one over ${TOLD_WORDS_HIGH} makes it run over`;
@@ -41,8 +50,8 @@ export const toldWords = (caption: string | null | undefined): number => (String
 
 /** WHICH CAPTIONS GO BACK — none when the story's words are within a tenth of its scenes × 26, or cannot be counted.
  *  A story that runs SHORT sends back its captions under 24 words; one that runs LONG, those over 29. */
-export function toldOff(captions: ReadonlyArray<string | null | undefined>): { short: boolean; at: number[]; words: number; want: number } {
-  const band = toldBand(captions.length);
+export function toldOff(captions: ReadonlyArray<string | null | undefined>, secs?: number): { short: boolean; at: number[]; words: number; want: number } {
+  const band = toldBand(captions.length, secs);
   const want = captions.length * band.want;
   const counts = captions.map((c) => toldWords(c));
   const words = counts.reduce((a, b) => a + b, 0);
@@ -55,9 +64,9 @@ export function toldOff(captions: ReadonlyArray<string | null | undefined>): { s
 
 /** The one request: every caption is shown, in order, so a rewrite keeps the thread; the ones to rewrite are marked.
  *  `keepEnd`: words the LAST caption must still end with (a show's sign-off). */
-export function toldFitAsk(captions: ReadonlyArray<string | null | undefined>, at: ReadonlyArray<number>, o: { short: boolean; keepEnd?: string | null } = { short: true }): string {
+export function toldFitAsk(captions: ReadonlyArray<string | null | undefined>, at: ReadonlyArray<number>, o: { short: boolean; keepEnd?: string | null; secs?: number } = { short: true }): string {
   const mark = o.short ? "TOO SHORT" : "TOO LONG";
-  const { low: TOLD_WORDS_LOW, high: TOLD_WORDS_HIGH } = toldBand(captions.length);
+  const { low: TOLD_WORDS_LOW, high: TOLD_WORDS_HIGH } = toldBand(captions.length, o.secs);
   const sheet = captions.map((c, i) => `${i + 1}. ${at.includes(i) ? `[${mark} — ${toldWords(c)} words] ` : ""}${String(c || "").replace(/\s+/g, " ").trim()}`).join("\n");
   return (
     `These are the CAPTIONS of a narrated story, in order: the narrator's words, read aloud over one picture each. The film's length is these words, so each caption is to be ${TOLD_WORDS_LOW} to ${TOLD_WORDS_HIGH} words. The ones marked [${mark}] are not.\n\n` +
@@ -77,11 +86,11 @@ export function toldFitAsk(captions: ReadonlyArray<string | null | undefined>, a
  *  ${TOLD_WORDS_HIGH} words — the longest first — its last sentence is dropped (the LAST caption's sentence before its last,
  *  so a story's ending and a show's sign-off stay), only while what is left is still ${TOLD_WORDS_LOW - 3} words or more
  *  and the story is still long. A caption of one sentence is left as it is. A short story is never padded here. */
-export function trimToldLong(captions: ReadonlyArray<string | null | undefined>): string[] {
+export function trimToldLong(captions: ReadonlyArray<string | null | undefined>, secs?: number): string[] {
   const out = captions.map((c) => String(c || "").replace(/\s+/g, " ").trim());
-  const off = toldOff(out);
+  const off = toldOff(out, secs);
   if (off.short || !off.at.length) return out;
-  const { low: TOLD_WORDS_LOW, high: TOLD_WORDS_HIGH } = toldBand(out.length);
+  const { low: TOLD_WORDS_LOW, high: TOLD_WORDS_HIGH } = toldBand(out.length, secs);
   const total = () => out.reduce((a, c) => a + toldWords(c), 0);
   const most = off.want * (1 + TOLD_OFF);
   const order = out.map((c, i) => i).sort((a, b) => toldWords(out[b]) - toldWords(out[a]));
@@ -98,10 +107,10 @@ export function trimToldLong(captions: ReadonlyArray<string | null | undefined>)
 }
 /** The captions with the rewrites that can be taken: only for a marked one, only a caption nearer ${TOLD_SCENE_WORDS}
  *  words than it was and no more than a few words outside the range, and (the last, with `keepEnd`) still ending on it. */
-export function takeToldFit(captions: ReadonlyArray<string | null | undefined>, at: ReadonlyArray<number>, answer: unknown, o: { keepEnd?: string | null } = {}): string[] {
+export function takeToldFit(captions: ReadonlyArray<string | null | undefined>, at: ReadonlyArray<number>, answer: unknown, o: { keepEnd?: string | null; secs?: number } = {}): string[] {
   const lines = Array.isArray(answer) ? answer : [];
   const flat = (s: unknown): string => String(s || "").replace(/\s+/g, " ").trim();
-  const { want: TOLD_SCENE_WORDS, low: TOLD_WORDS_LOW, high: TOLD_WORDS_HIGH } = toldBand(captions.length);
+  const { want: TOLD_SCENE_WORDS, low: TOLD_WORDS_LOW, high: TOLD_WORDS_HIGH } = toldBand(captions.length, o.secs);
   return captions.map((c, i) => {
     const was = String(c || "");
     if (!at.includes(i) || typeof lines[i] !== "string") return was;

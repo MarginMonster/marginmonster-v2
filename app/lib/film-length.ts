@@ -507,3 +507,25 @@ export function partBrief(way: FilmWay, o: { plan: FilmPlan; index: number; shot
       : `IT ENDS THE ${way === "acted" ? "FILM" : "STORY"}: what the plan has been heading for happens here, in its last ${way === "acted" ? "shots" : "scenes"}.\n`)
   );
 }
+
+/* ---- A TOLD STORY TO THE SECOND (the owner, 2026-12-15: "The how long meter goes into intervals of 8 on changing, but should be
+ * to the second… Do it, get it done") ----
+ * The slider of a told story counts SECONDS, not scenes. The seconds decide the scenes (toldScenesFor: one scene up to 15 s,
+ * then about one every ten seconds) and each scene's share of the time (toldPerFor) — a `per` every function above already
+ * takes, so the quote, the render time and the price follow the seconds picked. (One scene is quoted by ONE_SCENE_SECONDS
+ * scaled by its pace — secondsFor — so its `per` is the one that makes that come to the seconds picked.) The writer is told
+ * the seconds too (told-length.ts → toldBand: its words a scene, from the seconds a scene). */
+export const TOLD_MIN_SECONDS = 8;
+export const toldSecondsHeld = (s: unknown): number => Math.max(TOLD_MIN_SECONDS, Math.min(MAX_FILM_SECONDS, Math.round(Number(s) || TOLD_MIN_SECONDS)));
+export const toldScenesFor = (secs: number): number => { const s = toldSecondsHeld(secs); return s <= 15 ? 1 : Math.max(2, Math.round(s / 10)); };
+export const toldPerFor = (secs: number, scenes = toldScenesFor(secs)): number => {
+  const s = toldSecondsHeld(secs);
+  return scenes === 1 ? (s * SHOT_SECONDS.narrated) / ONE_SCENE_SECONDS : s / scenes;
+};
+/** The slider's positions: every second to a minute, every five to two minutes, every ten to five. */
+export function toldSecondStops(): number[] {
+  const out: number[] = [];
+  for (let s = TOLD_MIN_SECONDS; s <= MAX_FILM_SECONDS; s += s < 60 ? 1 : s < 120 ? 5 : 10) out.push(s);
+  if (out[out.length - 1] !== MAX_FILM_SECONDS) out.push(MAX_FILM_SECONDS);
+  return out;
+}

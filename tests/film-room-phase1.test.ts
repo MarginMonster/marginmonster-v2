@@ -96,7 +96,7 @@ test("1 · the total on Start is the Length slider's own figure — the page's p
   // (UPDATED 2026-12-09, the price on: the charge is chargeFor(the telling) — filmQuote when FILM_PRICED, else plan-config's 0)
   assert.ok(ui.includes("const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, chargeFor(roomTelling)) : null;"));
   assert.ok(ui.includes("d.filmPriced ? filmQuote({ way: o.acted ? \"acted\" : \"narrated\", still: !o.acted && !!o.still, scenes: n, per: o.acted ? undefined : o.per, engine: actedEngine }).tokens : estimateFilmTokens(n);"));
-  assert.ok(ui.includes("const lenPer = narrated ? NARRATOR_PACE[narratorId] : undefined;"), "the pace is the Length step's own expression");
+  assert.ok(ui.includes("const lenPer = narrated ? (toldNow !== null ? toldPerFor(toldNow, scenes) : NARRATOR_PACE[narratorId]) : undefined;"), "the pace is the Length step's own expression");
   assert.ok(ui.includes("const lenStill = narrated && (!d.storyMotion || pictures === \"still\");") && ui.includes("if (rung) setPictures(rung);"), "the builder's rung after Start is the card's");
   assert.ok(ui.includes("const cost = d.filmPriced ? quoteNow.tokens : estimateFilmTokens(tmpl?.lipSyncSinger ? mvBillScenes(mvSceneCount, mvSceneSec) : scenes);"), "Generate's price is the same function at the same length");
   // …said through t(), the number as the slider writes it; no figure is written in the page or the view. ONE WORDING on
@@ -188,7 +188,7 @@ test("3 · length and shape are picked in the room — on the builder's own slid
   assert.ok(ui.includes('{([["16:9", "Wide"], ["9:16", "Vertical"], ["1:1", "Square"]] as const).map(([a, name]) => ('), "the Shape step's own list");
   // THE PAGE — the room's slider is the builder's: the Length step's stops (its very expression), its length, its handler,
   // its seconds; only while the builder IS the room's hero
-  const len = ui.slice(ui.indexOf("  const roomLength = roomLenOn && roomTelling ? {"), ui.indexOf("  const roomShape: RoomShape | null"));
+  const len = ui.slice(ui.indexOf("  const roomLength = roomLenOn && roomTelling && narrated && toldSlider ? {"), ui.indexOf("  const roomShape: RoomShape | null"));
   assert.ok(ui.includes("const roomLenOn = roomSynced && !!roomTelling && !!tmpl;"));
   const stops = "stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes)";
   assert.ok(len.includes(`stops: ${stops},`) && ui.includes(`const lenStops = ${stops};`), "one expression, the Length step's");

@@ -315,7 +315,7 @@ test("the Length step's panel is the slider — up to five minutes, by the way t
   assert.ok(ui.includes("<div className=\"mm-lenpick mm-shapepick\" role=\"group\" aria-label={t(\"Shape\")}>"));
   // acted or told: the way, and a told story's narrator's own pace
   assert.ok(ui.includes("const lenWay: FilmWay = narrated ? \"narrated\" : \"acted\";"));
-  assert.ok(ui.includes("const lenPer = narrated ? NARRATOR_PACE[narratorId] : undefined;"));
+  assert.ok(ui.includes("const lenPer = narrated ? (toldNow !== null ? toldPerFor(toldNow, scenes) : NARRATOR_PACE[narratorId]) : undefined;"));
   assert.ok(ui.includes("const lenSecs = (n: number) => secondsFor(lenWay, n, lenPer);"));
   assert.ok(ui.includes("const lenStops = stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes);"));
   // every story format's strip starts at its floor and ends at exactly five minutes
@@ -390,7 +390,7 @@ test("the action holds a story to the slider's own numbers (filmShots); the Musi
   const act = page.slice(page.indexOf("export const action = async"), page.indexOf("export default function FilmStudio"));
   assert.ok(act.includes("const { FILM_TEMPLATES, filmTemplate, previewFilmTreatment, canNarrate, filmShots } = await import(\"../lib/film-engine.server\");"));
   assert.ok(act.includes("const storyLength = !!tmpl.dialogue && !tmpl.lipSyncSinger && !tmpl.sung;"));
-  assert.ok(act.includes("const clampScenes = (n: number) => (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));"));
+  assert.ok(act.includes("const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));"));
   // the sung formats' own: a Music Video's length in seconds
   assert.ok(act.includes("const maxScenes = tmpl.lipSyncSinger ? Math.min(tmpl.maxScenes, Math.floor(MV_MAX_SECONDS / filmSceneSeconds)) : tmpl.maxScenes;"));
   // all three places a length comes in go through it (the write, the storyboard, the film) — and the length of a
@@ -422,7 +422,7 @@ test("a slow narrator picked after a long length: the story still ends at five m
   assert.ok(fx.includes("const most = maxShots(\"narrated\", lenPer);\n    if (scenes > most) setScenes(most);"));
   // (UPDATED 2026-12-09: the table moved to film-length.ts — the Archive's "tell it again" is priced at the same pace)
   assert.ok(read("app", "lib", "film-length.ts").includes("export const NARRATOR_PACE: Readonly<Record<string, number>> = { \"char:keeper\": 14, \"char:mary\": 13, \"char:coco\": 12, \"char:howl\": 12 };"));
-  assert.ok(ui.includes("NARRATOR_PACE } from \"../lib/film-length\";"));
+  assert.ok(ui.includes("NARRATOR_PACE, toldSecondsHeld, toldPerFor, toldScenesFor, toldSecondStops } from \"../lib/film-length\";"));
   assert.equal(maxShots("narrated", 14), 22);
   assert.ok(22 * 14 >= MAX_FILM_SECONDS && 21 * 14 < MAX_FILM_SECONDS);
 });

@@ -183,7 +183,7 @@ import { grammarFor } from "../lib/acted-grammar";
 import { namedFigure, namedFigureOn } from "../lib/acted-grammar";
 // (2026-11-25) a told story over still pictures is priced as the cheapest rung — PicturesPick, under the Length slider
 import { footageOpenFrom } from "../lib/footage-mode";
-import { priceWay, filmQuote, filmPricedFrom, NARRATOR_PACE } from "../lib/film-length";
+import { priceWay, filmQuote, filmPricedFrom, NARRATOR_PACE, toldSecondsHeld, toldPerFor, toldScenesFor, toldSecondStops } from "../lib/film-length";
 /** film-length.ts's own filmQuote, by another name: the page's component asks through one that knows the story's engine. */
 const filmQuoteAsIs = filmQuote;
 import { engineOfferedTo, engineRate, priceEngineOfJob, REF_ENGINES, STORY_ENGINES, storyEngineFor, storyEngineRate } from "../lib/film-engine-costs";
@@ -768,7 +768,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // offers (2026-11-25; the owner: "allowing up to 5 minutes"). The Music Video and the Kids Music Video keep their
   // own: a sung film's length is its song's.
   const storyLength = !!tmpl.dialogue && !tmpl.lipSyncSinger && !tmpl.sung;
-  const clampScenes = (n: number) => (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));
+  // (A TOLD STORY TO THE SECOND — the owner, 2026-12-15: the slider sends the seconds; they decide the scenes and each one's share)
+  const toldSecs = narrated && Number(form.get("filmSeconds")) > 0 ? toldSecondsHeld(form.get("filmSeconds")) : 0;
+  const toldPer = toldSecs ? toldPerFor(toldSecs) : undefined;
+  const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));
   // The cast the maker picked before the script was written (story formats).
   // (…never for an ANIME story, 2026-11-26: in v1 it draws its own cast, each a portrait in its style. A picked presenter
   //  is a PHOTO — drawn from in a drawn scene it is pasted in photoreal, or the cast check fails it three times a scene;
@@ -1133,7 +1136,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (narrated) {
         // NARRATED: one picture a scene; picked cast are drawn from their own pictures.
         let tr0 = approvedTreatment as unknown as import("../lib/film-engine.server").FilmTreatment | undefined;
-        if (!tr0) tr0 = await previewFilmTreatment({ shopId: shop.id, template: tmpl.key, topic, sceneCount: scenes, contentLang: writeLang, mode: "narrated", ...(filmTeller ? { teller: filmTeller } : {}), cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })), castGenders: parseCastGenders(form.get("filmCastGenders") as string), series });
+        if (!tr0) tr0 = await previewFilmTreatment({ shopId: shop.id, template: tmpl.key, topic, sceneCount: scenes, ...(toldSecs ? { toldSecs } : {}), contentLang: writeLang, mode: "narrated", ...(filmTeller ? { teller: filmTeller } : {}), cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })), castGenders: parseCastGenders(form.get("filmCastGenders") as string), series });
         const { narratedSceneSeeds } = await import("../lib/narrated-story.server");
         // (the story's own cast is drawn here — a portrait each — unless it is the next episode of a series,
         //  which opens with the faces the last one had)
@@ -1413,7 +1416,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // is read from THESE fields (film-engine-costs.ts → priceEngineOfJob), never from a price the page sent.
     // …and THE ENGINE A TOLD STORY MOVES ON (storyEngineFor): Kling 4 for every account; the one picked for this film where
     // the pick is offered (operators, until the owner has seen the control); null — as today — only under STORY_ENGINE=today
-    const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: NARRATOR_PACE[filmNarrator] }) : null;
+    const storyEngine = narrated ? storyEngineFor({ picked: form.get("filmStoryEngine"), admin: isAdminEmail(account.email), env: process.env, per: toldPer ?? NARRATOR_PACE[filmNarrator] }) : null;
     const jobEngine = { dialogueEngine, ...(filmTrialEngine ? { filmTrialEngine } : {}), ...(engineJob || {}), ...(storyEngine ? { filmStoryEngine: storyEngine.id } : {}) };
     const filmAspectRaw = ((form.get("filmAspect") as string) || "").trim();
     const filmAspect = filmAspectRaw === "16:9" || filmAspectRaw === "1:1" ? filmAspectRaw : "9:16";
@@ -1481,7 +1484,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       way: narrated ? "narrated" : "acted",
       still: narrated && (storyPicturesOf(form.get("filmPictures")) === "still" || !storyMotionOn()),
       scenes,
-      per: narrated ? NARRATOR_PACE[filmNarrator] : undefined,
+      per: narrated ? toldPer ?? NARRATOR_PACE[filmNarrator] : undefined,
       // (the Kids Music Video — sung, not lip-synced — is at the acted rate too: errs toward profit until its cost is re-measured)
       ...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),
       ...(!narrated && scriptRun ? { runSeconds: scriptRun } : {}),
@@ -4141,7 +4144,7 @@ export default function FilmStudio() {
     if (noIdeaYet()) return;
     sentTopic.current = topic;
     treatmentFetcher.submit(
-      { intent: "previewFilmTreatment", template, filmTopic: topic, filmPlace, filmScenes: String(scenes), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
+      { intent: "previewFilmTreatment", template, filmTopic: topic, filmPlace, filmScenes: String(scenes), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmProductTitle: prodTitle, filmProductImageUrl: prodImage, filmProductDescription: prodDesc, ...(tmpl?.lipSyncSinger ? { ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
       { method: "post" }
     );
   };
@@ -4149,7 +4152,7 @@ export default function FilmStudio() {
   const firePreviewScenes = (tr?: Treatment | null) => {
     const useTr = tr || treatment;
     sceneSeedsFetcher.submit(
-      { intent: "previewFilmScenes", template, filmTopic: topic, filmPlace, filmScenes: String(scenes), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmAspect: tmpl?.lipSyncSinger ? mvAspect : filmAspect, ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(filmProps.length ? { filmProps: JSON.stringify(filmProps) } : {}), ...(customProps.length ? { filmCustomProps: JSON.stringify(customProps) } : {}), ...(artistPick ? { filmHeroUrl: artistPick } : {}), ...(castExtra.length ? { filmCastExtra: JSON.stringify(castExtra) } : {}), ...(useTr && castExtra.length ? { filmCastForScene: JSON.stringify(resolveCastMap(useTr.scenes)) } : {}), ...(Object.keys(outfits).length ? { filmOutfits: JSON.stringify(outfits) } : {}), ...(Object.keys(outfitImgs).length ? { filmOutfitImgs: JSON.stringify(outfitImgs) } : {}), ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), ...(artistGender ? { filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(useTr ? { approvedTreatment: JSON.stringify(useTr) } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
+      { intent: "previewFilmScenes", template, filmTopic: topic, filmPlace, filmScenes: String(scenes), ...(toldNow !== null ? { filmSeconds: String(toldNow) } : {}), ...(tmpl?.lipSyncSinger ? { filmSceneSeconds: String(mvSceneSec) } : {}), ...(tmpl?.lipSyncSinger && featured.length ? { filmFeature: featureJson } : {}), filmGenre, filmAspect: tmpl?.lipSyncSinger ? mvAspect : filmAspect, ...(narrated ? { filmMode: "narrated" } : {}), ...(narrated && tellerFace ? { filmTeller: tellerFace.name } : {}), ...(!tmpl?.lipSyncSinger && pickedCast.length ? { filmCast: filmCastJson } : {}), ...(filmProps.length ? { filmProps: JSON.stringify(filmProps) } : {}), ...(customProps.length ? { filmCustomProps: JSON.stringify(customProps) } : {}), ...(artistPick ? { filmHeroUrl: artistPick } : {}), ...(castExtra.length ? { filmCastExtra: JSON.stringify(castExtra) } : {}), ...(useTr && castExtra.length ? { filmCastForScene: JSON.stringify(resolveCastMap(useTr.scenes)) } : {}), ...(Object.keys(outfits).length ? { filmOutfits: JSON.stringify(outfits) } : {}), ...(Object.keys(outfitImgs).length ? { filmOutfitImgs: JSON.stringify(outfitImgs) } : {}), ...(artistName ? { filmArtistName: artistName } : {}), ...(castNames.length ? { filmCastNames: JSON.stringify(castNames) } : {}), ...(artistGender ? { filmArtistGender: artistGender } : {}), ...(tmpl?.lipSyncSinger ? (castGenders.length ? { filmCastGenders: JSON.stringify(castGenders) } : {}) : storyGenders.length ? { filmCastGenders: JSON.stringify(storyGenders) } : {}), ...(useTr ? { approvedTreatment: JSON.stringify(useTr) } : {}), ...(series && isStoryboard ? { seriesFrom: series.from } : {}), ...(langOn ? { filmLang: storyLang } : {}) },
       { method: "post" }
     );
   };
@@ -4184,8 +4187,12 @@ export default function FilmStudio() {
    * it says — the stops, how long the film runs, what it will cost, how long it takes to make — is film-length.ts's,
    * by the way the story is told, and the action holds the film to the same numbers (filmShots). */
   const lenWay: FilmWay = narrated ? "narrated" : "acted";
+  // (A TOLD STORY TO THE SECOND — the owner, 2026-12-15: "should be to the second"): the seconds picked on the slider; until one is
+  // picked, what the scenes come to. They decide the scenes (toldScenesFor) and each scene's share (toldPerFor).
+  const [toldPick, setToldPick] = useState<number | null>(null);
+  const toldNow = narrated && toldPick !== null ? toldPick : null;
   // (a told story goes at its narrator's pace: a slow, performed voice takes longer a scene — and still stops at 5:00)
-  const lenPer = narrated ? NARRATOR_PACE[narratorId] : undefined;
+  const lenPer = narrated ? (toldNow !== null ? toldPerFor(toldNow, scenes) : NARRATOR_PACE[narratorId]) : undefined;
   const lenSecs = (n: number) => secondsFor(lenWay, n, lenPer);
   const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== "still", per: lenPer, veo: dialogueEngine === "veo" });
   // what the film will cost: while films are free, the ESTIMATE film-length.ts makes (said beside "free while we
@@ -4217,6 +4224,17 @@ export default function FilmStudio() {
     if (wipeArm !== "len:") orArm("len:", true, () => setStoryLen(n));
   };
   const keepLen = () => { setLenDraft(null); setWipeArm(""); };
+  /** the told slider: seconds in; the scenes follow */
+  const pickSecs = (secs: number) => { setToldPick(toldSecondsHeld(secs)); pickLen(toldScenesFor(secs)); };
+  const toldSlider = narrated ? {
+    stops: toldSecondStops(),
+    value: toldNow ?? secondsFor("narrated", scenes, NARRATOR_PACE[narratorId]),
+    onChange: pickSecs,
+    secondsOf: (x: number) => x,
+    tokensOf: (x: number) => filmQuote({ way: "narrated", still: lenStill, scenes: toldScenesFor(x), per: toldPerFor(x), engine: actedEngine }).tokens,
+    minutesOf: (x: number): [number, number] => storyMinutes("narrated", toldScenesFor(x), { moves: d.storyMotion && pictures !== "still", per: toldPerFor(x), veo: false }),
+    unit: "seconds" as const,
+  } : null;
   /* LENGTH AND SHAPE, IN THE ROOM (film-rooms.ts → PHASE1_ROOMS; 2026-11-30 — "Do all five ideas"). The room's slider is
    * THIS slider — the film kit's LengthSlider on the builder's own stops (the Length step's expression, below), its own
    * `scenes`, its own pickLen, its own seconds and render time — and its three chips are the Shape step's three, on the
@@ -4230,7 +4248,12 @@ export default function FilmStudio() {
    * A SCRIPT ALREADY ON THE PAGE (the room come back to from its builder): a slider cannot ask first per value, so here
    * it stands still and says where the length is changed — the builder's Length step, which asks (pickLen, above). */
   const roomLenOn = roomSynced && !!roomTelling && !!tmpl;
-  const roomLength = roomLenOn && roomTelling ? {
+  const roomLength = roomLenOn && roomTelling && narrated && toldSlider ? {
+    ...toldSlider,
+    tokensOf: (x: number) => roomTotal({ ...roomTelling, shots: toldScenesFor(x), per: toldPerFor(x) }, chargeFor(roomTelling))?.tokens ?? 0,
+    free: cost === 0,
+    disabled: writing || storyHasWork,
+  } : roomLenOn && roomTelling ? {
     stops: stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes),
     value: scenes,
     onChange: pickLen,
@@ -6533,7 +6556,7 @@ export default function FilmStudio() {
               {tmpl?.lipSyncSinger && singVoice && artistVoiceId && <input type="hidden" name="filmArtistVoiceId" value={artistVoiceId} />}
               {tmpl?.lipSyncSinger && singingNow.length > 0 && <input type="hidden" name="filmFeature" value={featureAllJson} />}
               <input type="hidden" name="filmTopic" value={topic} /><input type="hidden" name="filmPlace" value={filmPlace} />
-              <input type="hidden" name="filmScenes" value={String(scenes)} />
+              <input type="hidden" name="filmScenes" value={String(scenes)} />{toldNow !== null ? <input type="hidden" name="filmSeconds" value={String(toldNow)} /> : null}
               {(seeds?.treatment || treatment) && <input type="hidden" name="approvedTreatment" value={JSON.stringify(seeds?.treatment || treatment)} />}
               {seeds && <input type="hidden" name="approvedSceneImgs" value={JSON.stringify(seeds.imgs)} />}
               {/* Generating is GATED on making the scenes first — you must script + preview the
@@ -7049,8 +7072,8 @@ export default function FilmStudio() {
                 <div className="mm-opts-sub">{narrated
                   ? t("Each scene is one picture and two or three spoken sentences — about ten seconds. A slow, spooky narrator takes a little longer.")
                   : t("Each shot is one spoken line on camera, up to about ten seconds. More shots, longer film — and a longer render.")}</div>
-                <LengthSlider stops={lenStops} value={lenPending ?? scenes} onChange={pickLen} secondsOf={lenSecs} tokensOf={lenTokens} minutesOf={lenMinutes}
-                  unit={narrated ? "scenes" : "shots"} free={cost === 0} disabled={writing} t={t} />
+                {toldSlider ? <LengthSlider {...toldSlider} free={cost === 0} disabled={writing} t={t} /> : <LengthSlider stops={lenStops} value={lenPending ?? scenes} onChange={pickLen} secondsOf={lenSecs} tokensOf={lenTokens} minutesOf={lenMinutes}
+                  unit={narrated ? "scenes" : "shots"} free={cost === 0} disabled={writing} t={t} />}
                 {/* a new length under a written script waits here for its answer (pickLen) */}
                 {lenPending !== null && (
                   <p className="mm-note mm-shape-warn mm-lenwipe" role="status">
@@ -7380,7 +7403,7 @@ export default function FilmStudio() {
           {tmpl?.lipSyncSinger && songSource === "upload" && filmSongUrl && <input type="hidden" name="filmSongUrl" value={filmSongUrl} />}
           {tmpl?.lipSyncSinger && filmProps.length > 0 && <input type="hidden" name="filmProps" value={JSON.stringify(filmProps)} />}
           <input type="hidden" name="filmTopic" value={topic} /><input type="hidden" name="filmPlace" value={filmPlace} />
-          <input type="hidden" name="filmScenes" value={String(scenes)} />
+          <input type="hidden" name="filmScenes" value={String(scenes)} />{toldNow !== null ? <input type="hidden" name="filmSeconds" value={String(toldNow)} /> : null}
           {tmpl?.needsProduct && <input type="hidden" name="filmProductTitle" value={prodTitle} />}
           {tmpl?.needsProduct && <input type="hidden" name="filmProductImageUrl" value={prodImage} />}
           {tmpl?.needsProduct && <input type="hidden" name="filmProductDescription" value={prodDesc} />}

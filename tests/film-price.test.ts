@@ -27,7 +27,7 @@ test("the action charges filmQuote — the telling, the rung, the count made, th
   assert.ok(q.includes('way: narrated ? "narrated" : "acted",'));
   assert.ok(q.includes('still: narrated && (storyPicturesOf(form.get("filmPictures")) === "still" || !storyMotionOn()),'));
   assert.ok(q.includes("scenes,"));
-  assert.ok(q.includes("per: narrated ? NARRATOR_PACE[filmNarrator] : undefined,"));
+  assert.ok(q.includes("per: narrated ? toldPer ?? NARRATOR_PACE[filmNarrator] : undefined,"));
   assert.ok(q.includes("...(tmpl.lipSyncSinger || tmpl.sung ? { mvSeconds: scenes * filmSceneSeconds } : {}),"));
   assert.ok(actionPart.includes("const cost = filmPriced ? quote.tokens : estimateFilmTokens(tmpl.lipSyncSinger ? mvBillScenes(scenes, filmSceneSeconds) : scenes);"));
   // `scenes` is the count made: the approved script's, else the slider's (clamped to what is made)
