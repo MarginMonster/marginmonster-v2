@@ -5820,11 +5820,8 @@ export default function FilmStudio() {
       <div className="hv-caps" role="group" aria-labelledby="fh-h-caps">
         {CAPTION_STYLES.map((c) => (
           <button type="button" key={c.key} className={`hv-cap${captions === c.key ? " on" : ""}`} aria-pressed={captions === c.key} title={t(c.blurb)} onClick={() => setCapPick(c.key)}>
-            <span className="hv-cap-demo" aria-hidden="true">
-              {c.key === "bold" && <i>{t("the door opened")}</i>}
-              {c.key === "highlight" && (() => { const w = t("the door opened").split(" "); return <i>{w.slice(0, -1).join(" ")}{w.length > 1 ? " " : ""}<b>{w[w.length - 1]}</b></i>; })()}
-              {c.key === "subtitles" && <i className="sub">{t("the door opened")}</i>}
-            </span>
+            {/* (the owner, 2026-12-15: "Caption placeholders need to be examples") a real frame, captioned in that style */}
+            <span className="hv-cap-demo is-shot" aria-hidden="true" style={{ backgroundImage: `url(/film-samples/cap-${c.key}.jpg)` }} />
             <b>{t(c.label)}</b>
             <small className="hv-cap-where">{t(c.key === "off" ? "No words on screen" : c.key === "subtitles" ? "A small line at the bottom" : c.key === "highlight" ? "Big, low in the middle · lit word by word" : "Big, low in the middle")}</small>
           </button>

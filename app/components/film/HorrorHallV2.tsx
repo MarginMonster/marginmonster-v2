@@ -2275,6 +2275,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-cap:hover{transform:translateY(-1px);}
 .fh.is-v2 .hv-cap.on{background:#EAF6EF;box-shadow:inset 0 0 0 2px #0C7A46,0 10px 20px -14px rgba(12,122,70,.7);}
 .fh.is-v2 .hv-cap-demo{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:radial-gradient(120% 90% at 50% 20%,#2A5A41 0%,#0F2A1C 55%,#0A1C13 100%);display:flex;align-items:center;justify-content:center;}
+.fh.is-v2 .hv-cap-demo.is-shot{background-color:#111;background-size:cover;background-position:50% 40%;}
 .fh.is-v2 .hv-cap-demo i{font-style:normal;font-weight:800;font-size:11px;line-height:1.05;text-align:center;text-transform:uppercase;color:#fff;text-shadow:0 1px 0 #000,0 0 8px rgba(0,0,0,.7);padding:0 4px;}
 .fh.is-v2 .hv-cap-demo i b{color:#E7C879;}
 .fh.is-v2 .hv-cap-demo i.sub{position:absolute;left:0;right:0;bottom:6px;font-weight:600;font-size:8px;text-transform:none;}
