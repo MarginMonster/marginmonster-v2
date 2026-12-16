@@ -225,3 +225,21 @@ export async function requireWebIdentity(request: Request): Promise<WebIdentity>
   if (!id) throw redirect("/web/login");
   return id;
 }
+
+/** THE TEST DOOR (the owner, 2026-12-16: "Build the test door" — tests through the real page while he is away from the laptop).
+ *  A cookie for the FIRST admin account, made only when the caller shows LAB_RUN_KEY (32+ characters, set on the server and
+ *  nowhere public). Unset → the route does not exist. Deleting the key on Render shuts it. Never any other account. */
+export async function labSessionCookie(key: string | null | undefined): Promise<string | null> {
+  const want = String(process.env.LAB_RUN_KEY || "");
+  const got = String(key || "");
+  if (want.length < 32 || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) return null;
+  const first = String(process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)[0];
+  if (!first) return null;
+  const account = await db.account.findFirst({ where: { email: { equals: first, mode: "insensitive" } } });
+  if (!account) return null;
+  const session = await storage.getSession();
+  session.set("accountId", account.id);
+  session.set("pwv", pwFingerprint(account.passwordHash));
+  console.log(`[lab] test door opened for the admin account at ${new Date().toISOString()}`);
+  return storage.commitSession(session);
+}
