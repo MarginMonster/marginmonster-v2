@@ -1353,7 +1353,7 @@ function presence(name: string, text: string): "whole" | "part" | null {
  *  never "The Keeper" — so sceneCast found nobody, no portrait was passed and no signature said, and it drew as a plain dark
  *  silhouette). With ONE creature in the picked cast and none named in the scene, words that can only be a creature — a shape,
  *  a silhouette, a creature, a presence, a hooded / cloaked / robed figure — are it. Returns those words, or "". */
-const STAND_IN = /\b(?:a|an|the|that|this)\s+(?:[a-z-]+\s+){0,2}?(?:shape|silhouette|creature|presence)\b(?!\s+of\b)|\b(?:a|an|the|that|this)\s+(?:[a-z-]+\s+){0,2}?(?:hooded|cloaked|robed)\s+(?:figure|form|thing)\b/i;
+const STAND_IN = /\b(?:a|an|the|that|this)\s+(?:[a-z-]+,?\s+){0,3}?(?:shape|silhouette|creature|presence)\b(?!\s+of\b)|\b(?:a|an|the|that|this)\s+(?:[a-z-]+,?\s+){0,3}?(?:hooded|cloaked|robed)\s+(?:figure|form|thing)\b/i;
 export function creatureStandIn(visual: string, creatures: string[], named: string[]): string {
   if (creatures.length !== 1 || named.some((n) => creatures.includes(n))) return "";
   return STAND_IN.exec(String(visual || ""))?.[0] || "";
