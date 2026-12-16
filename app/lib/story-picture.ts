@@ -1604,9 +1604,11 @@ export const hasPhone = (words: string): boolean => /\b(phone|cellphone|smartpho
 /** THE FACE A SCENE NEEDS (2026-12-16). The owner, of seeds where everyone grinned like their headshot: each stock actor has an
  *  expression set (public/cast-expr/<id>/{neutral,scared,serious}.jpg, drawn from their own portrait), and a scene is drawn
  *  from the one its words call for. A smiling, laughing or happy moment keeps the portrait itself. */
-export type SceneMood = "scared" | "serious" | "neutral" | "smile";
+export type SceneMood = "crying" | "scared" | "serious" | "neutral" | "smile";
 export function sceneMood(words: string): SceneMood {
   const w = String(words || "").toLowerCase();
+  // (crying first — the owner, 2026-12-16: "Add crying also")
+  if (/\b(cry|cries|crying|cried|tears?|tearful|sob|sobs|sobbing|weep|weeps|weeping|wept|grie(f|ves|ving)|mourn|heartbroken)/.test(w)) return "crying";
   if (/\b(laugh|laughs|laughing|smil|grin|happy|joy|cheer|celebrat|joke)/.test(w)) return "smile";
   if (/\b(scared|afraid|terrif|fear|frighten|panic|horror|horrif|scream|gasp|startl|frozen|freezes|backs? away|flee|uneasy|dread|tremb|trapped|hides?|hiding)/.test(w)) return "scared";
   if (/\b(serious|tense|focus|determin|grim|stern|careful|creep|listen|whisper|search|investigat|stares?|studies|argu|angry|furious|warn)/.test(w)) return "serious";
