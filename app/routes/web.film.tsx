@@ -5796,15 +5796,17 @@ export default function FilmStudio() {
   //  "Captions directly after Narrator", "the engine options should be at bottom before final CTA"): under the type of video,
   //  the narrator then the captions; the shape and length; then where, the engine, and Start
   const roomNarrOn = roomPick !== "acted";
-  const roomTop = (roomNarrOn ? 1 : 0) + 1;
+  // (Narrator & captions are ONE step now, 05 — the owner, 2026-12-15)
+  const roomTop = 1;
   // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA": Where and the engine come before it now)
   const roomMid = roomShape ? 1 : 0;
   const step = (k: number) => String(4 + k).padStart(2, "0");
   const roomEngineChips = hallV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
   const roomExtrasTop = hallV2On ? (<>
+    <div className="fh-sec hv-sec-extras">
+    <div className="fh-lab"><i>{step(1)}</i><span id="fh-h-voice">{roomPick !== "acted" ? t("Narrator & captions") : t("Captions")}</span></div>
     {roomPick !== "acted" && (
-      <div className="fh-sec hv-sec-extras">
-        <div className="fh-lab"><i>{step(0)}</i><span id="fh-h-voice">{t("Narrator")}</span></div>
+      <div>
         <div className="hv-voices" key={roomVoiceDef} role="group" aria-labelledby="fh-h-voice">
           {roomVoices.map((v) => (
             <div className={`hv-vo${narratorId === v.id ? " on" : ""}`} key={v.id}>
@@ -5815,8 +5817,8 @@ export default function FilmStudio() {
         </div>
       </div>
     )}
-    <div className="fh-sec hv-sec-extras">
-      <div className="fh-lab"><i>{step(roomNarrOn ? 1 : 0)}</i><span id="fh-h-caps">{t("Captions")}</span></div>
+    <div>
+      {roomPick !== "acted" ? <span className="hv-cap-h" id="fh-h-caps">{t("Captions")}</span> : <span id="fh-h-caps" hidden>{t("Captions")}</span>}
       <div className="hv-caps" role="group" aria-labelledby="fh-h-caps">
         {CAPTION_STYLES.map((c) => (
           <button type="button" key={c.key} className={`hv-cap${captions === c.key ? " on" : ""}`} aria-pressed={captions === c.key} title={t(c.blurb)} onClick={() => setCapPick(c.key)}>
@@ -5828,11 +5830,12 @@ export default function FilmStudio() {
         ))}
       </div>
     </div>
+    </div>
   </>) : null;
-  const roomLenStep = 4 + roomTop + roomMid + 1 + (roomEngineChips ? 1 : 0);
+  const roomLenStep = 4 + 3 + (roomEngineChips ? 1 : 0);
   const roomExtras = hallV2On ? (<>
     <div className="fh-sec hv-sec-extras hv-sec-where">
-      <div className="fh-lab"><i>{step(roomTop + roomMid)}</i><span id="fh-h-where">{t("Where")}</span></div>
+      <div className="fh-lab"><i>{step(2)}</i><span id="fh-h-where">{t("Where")}</span></div>
       <div className="hv-where" role="group" aria-labelledby="fh-h-where">
         <button type="button" className={`hv-place hv-place-any${filmPlace || placeOwn !== null ? "" : " on"}`} aria-pressed={!filmPlace && placeOwn === null} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true">?</span><b>{t("Anywhere")}</b></button>
         <button type="button" className={`hv-place hv-place-own${placeOwn !== null ? " on" : ""}`} aria-pressed={placeOwn !== null} onClick={() => { setPlacePick(null); setPlaceOwn((o) => (o === null ? "" : o)); }}><span className="hv-place-pic" aria-hidden="true">✎</span><b>{t("Describe a setting")}</b></button>
@@ -5846,7 +5849,7 @@ export default function FilmStudio() {
     </div>
     {roomEngineChips ? (
       <div className="fh-sec hv-sec-extras hv-sec-engine">
-        <div className="fh-lab"><i>{step(roomTop + roomMid + 1)}</i><span>{t("The motion")}</span></div>
+        <div className="fh-lab"><i>{step(3)}</i><span>{t("The motion")}</span></div>
         {roomEngineChips}
       </div>
     ) : null}

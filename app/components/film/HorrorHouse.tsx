@@ -1098,7 +1098,7 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} t={t} /> : null}</header>
 
             <div className="fh-sec">
-              <div className="fh-lab"><i>{v2 ? "02" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
+              <div className="fh-lab"><i>{v2 ? "04" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
@@ -1106,10 +1106,11 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
               <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
               {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
               {surprise?.armed ? <p className="fh-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
+              {v2 && extrasTop ? <div className="hv-top-steps">{extrasTop}</div> : null}
             </div>
 
             <div className="fh-sec fh-sec-tells">
-              <div className="fh-lab"><i>{v2 ? "03" : "02"}</i><span id="fh-h-tells">{v2 ? t("Type of video") : t(room.pick)}</span>
+              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{v2 ? t("Type of video") : t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}
@@ -1140,7 +1141,6 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
               {/* (v2, a phone: the chosen way, said once — what it is, and what a second of it costs) */}
               {v2 ? (() => { const sel = picks.find((p) => p.key === pick); return sel ? <p className="hv-tell-line" aria-live="polite"><b>{t(sel.name)}</b>{sel.short ? ` — ${t(sel.short)}` : ""}{rates?.[sel.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[sel.key]) })}</em> : null}</p> : null; })() : null}
               {v2 ? <p className="hv-tell-cc">{t("Every type is available with or without captions.")}</p> : null}
-              {v2 && extrasTop ? <div className="hv-top-steps">{extrasTop}</div> : null}
             </div>
 
             <div className="fh-sec">
@@ -1212,7 +1212,7 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
               );
               return v2 && shape ? (<>
               <div className="fh-sec hv-sec-shape">
-                <div className="fh-lab"><i>{String(4 + topSteps).padStart(2, "0")}</i><span id="fh-h-shape">{t("Shape")}</span>
+                <div className="fh-lab"><i>03</i><span id="fh-h-shape">{t("Shape")}</span>
                   <div className="fh-shapes" id="fh-shapes" role="group" aria-labelledby="fh-h-shape">
                     {shape.options.map((s) => (
                       <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>
@@ -1264,7 +1264,7 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
              // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA" — and it says what that length is FOR)
              const lenLast = v2 && length ? (
                <div className="fh-sec hv-sec-len">
-                 <div className="fh-lab"><i>{String(lenStep ?? 4 + topSteps + (shape ? 1 : 0)).padStart(2, "0")}</i><span>{t("How long?")}</span>
+                 <div className="fh-lab"><i>{String(lenStep ?? 5 + topSteps).padStart(2, "0")}</i><span>{t("How long?")}</span>
                    <span className="hv-how">{t(lengthUse(length.secondsOf ? length.secondsOf(length.value) : 0))}</span>
                  </div>
                  <div id="fh-len"><LengthSlider {...length} t={t} /></div>

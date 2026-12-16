@@ -2277,6 +2277,13 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-picked-miss{flex:1 0 100%;font:600 12px/1.35 Poppins,sans-serif;color:#B0291F;padding-left:2px;}
 .fh.is-v2 .fh-tell[data-pick=still] .fh-pop{background:#F2C94C !important;color:#3D2C00 !important;}
 .fh.is-v2 .fh-tell[data-pick=acted] .fh-pop{background:#6B3FA8 !important;color:#fff !important;}
+/* (the owner, 2026-12-15: "Type of video should be #2… Shape step should be directly after type"): the studio reads
+   Type → Shape → What happens (+ Narrator & captions) → the rest */
+.fh.is-v2 .fh-pane>.fh-sec-tells{order:1;border-top:0 !important;margin-top:4px !important;padding-top:0 !important;}
+.fh.is-v2 .fh-pane>.fh-sec-tells~*{order:5;}
+.fh.is-v2 .fh-pane>.hv-sec-shape{order:2;}
+.fh.is-v2 .fh-pane>.fh-sec:has(>#fr-idea){order:3;border-top:1px solid rgba(20,32,26,.09);padding-top:18px;margin-top:18px;}
+.fh.is-v2 .hv-cap-h{display:block;margin:16px 0 8px;font:800 12px/1.2 Poppins,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#4A554E;}
 .fh.is-v2 .hv-tell-best{display:block;margin:6px 4px 0;padding:5px 8px;border-radius:9px;font:700 11px/1.3 Poppins,sans-serif;text-align:start;}
 .fh.is-v2 .fh-tell[data-pick=still] .hv-tell-best{background:#FFF4CC;color:#8A6400;}
 .fh.is-v2 .fh-tell[data-pick=told] .hv-tell-best{background:#E5F4EC;color:#0C7A46;}

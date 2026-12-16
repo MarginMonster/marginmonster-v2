@@ -440,8 +440,8 @@ test("STUPID-PROOF: every step says in one plain line what to do — from the ho
   // (the cast is the hall’s Step 1: in the studio a plain row, no number, no helper line — the owner’s review, 2026-12-11)
   assert.equal(count(on, `<span class="hv-how">${steps.cast}</span>`), 0);
   assert.ok(on.includes('<div class="fh-lab hv-castlab"><span>Your cast · tap to change</span></div>'));
-  // ONE SEQUENCE with the hall’s Step 1: 02 What happens, 03 Type of video, 04 Shape, 05 How long
-  assert.deepEqual([...on.matchAll(/<div class="fh-lab"><i>(\d\d)<\/i><(?:label|span)[^>]*>([^<]+)</g)].map((m) => m[1] + " " + m[2]), ["02 What happens?", "03 Type of video", "04 Shape", "05 How long?"]);
+  // THE ORDER (the owner, 2026-12-15): 02 Type of video, 03 Shape, 04 What happens — drawn in that order by CSS, numbered so here
+  assert.deepEqual([...on.matchAll(/<div class="fh-lab"><i>(\d\d)<\/i><(?:label|span)[^>]*>([^<]+)</g)].map((m) => m[1] + " " + m[2]), ["04 What happens?", "02 Type of video", "03 Shape", "05 How long?"]);
   assert.ok(on.includes(`<small>${steps.monster}</small>`), "the monster's line on its tile");
   for (const k of ["idea", "tells"] as const) assert.ok(view.includes(`{t(v2.shelf.steps.${k})}`), k);
   // a different house's shelf is said instead — nothing about Horror is written in the house
