@@ -82,6 +82,8 @@ import { ageHeld, ageOf } from "./story-wardrobe";
 import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
+import { stockSpin } from "./presenter-kits";
+import { ownSpinForFace } from "./custom-avatars.server";
 import { streamSeconds } from "./film-join.server";
 import { castForMeta, episodeTitle, seriesMeta, type SeriesBrief } from "./film-series";
 import { episodeOwnName, type ShowMeta } from "./character-series";
@@ -409,16 +411,20 @@ export async function narratedSceneSeeds(o: {
       // words drew another man with the same hair, skin and age.
       const angleRefs: string[] = [];
       const angleNotes: string[] = [];
-      here.forEach((c) => {
-        if ((c.kind || "person") !== "person" || angleRefs.length >= 4) return;
+      for (const c of here) {
+        if ((c.kind || "person") !== "person" || angleRefs.length >= 4) continue;
+        // (a stock actor: the angle pictures cut from their turnaround; else their turnaround itself — a stock kit, or the
+        //  shop's own actor's, found by the portrait they were cast with — at a three-quarter turn and in profile)
         const id = stockIdOfFace(c.faceUrl);
-        if (!id) return;
-        const got = ["q-left.jpg", "profile.jpg"].filter((f) => fs.existsSync(path.join(process.cwd(), "public", "cast-elements", id, f))).map((f) => abs(`/cast-elements/${id}/${f}`)).filter((u): u is string => !!u);
-        if (!got.length) return;
+        const els = id ? ["q-left.jpg", "profile.jpg"].filter((x) => fs.existsSync(path.join(process.cwd(), "public", "cast-elements", id, x))).map((x) => `/cast-elements/${id}/${x}`) : [];
+        const turn = els.length ? null : id ? stockSpin(id) : await ownSpinForFace(c.faceUrl);
+        const frames = turn ? [Math.round(turn.n / 8), Math.round(turn.n / 4)].map((k) => `${turn.base}s${String(k % turn.n).padStart(2, "0")}.webp${turn.q}`) : [];
+        const got = [...els, ...frames].map((u) => abs(u)).filter((u): u is string => !!u);
+        if (!got.length) continue;
         const first = people.length + (placeUrl ? 1 : 0) + angleRefs.length + 1;
         angleRefs.push(...got);
         angleNotes.push(`Reference image${got.length > 1 ? `s ${first} and ${first + 1} are` : ` ${first} is`} ${c.name} again, turned to the side — the very same face, hair, beard and build as reference image ${here.indexOf(c) + 1}.`);
-      });
+      }
       const refs = [...people, ...(placeUrl ? [placeUrl] : []), ...angleRefs];
       const notes: string[] = [];
       here.forEach((c, n) => notes.push((c.kind || "person") === "person" && abs(c.faceUrl)

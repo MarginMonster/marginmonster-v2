@@ -276,3 +276,16 @@ async function forgePortraits(row: { id: string; refFile: string | null; desc?: 
   }));
   await db.customAvatar.update({ where: { id: row.id }, data: { status: "ready", files: JSON.stringify(files), error: null } });
 }
+
+/** A shop's own actor's TURNAROUND, found by the portrait the film was cast with ("/renders/<file>") — read only; null when
+ *  that picture is no custom actor's, or its turnaround is not ready. (The owner, 2026-12-16: "Use the reference images and
+ *  3d images": the told pictures hand a person their side views too — narrated-story.server.ts → angleRefs.) */
+export async function ownSpinForFace(faceUrl: string | null | undefined): Promise<{ base: string; q: string; n: number } | null> {
+  const m = /\/renders\/([A-Za-z0-9._-]+)(?:[?#].*)?$/.exec(String(faceUrl || ""));
+  if (!m) return null;
+  try {
+    const row = await db.customAvatar.findFirst({ where: { files: { contains: `"${m[1]}"` }, status: "ready" }, include: { spins: true } });
+    const t = row?.spins.find((x) => x.look === 0 && x.state === "ready" && x.frames > 0);
+    return row && t ? { base: `/renders/kit${row.id}-`, q: `?v=${t.updatedAt.getTime()}`, n: t.frames } : null;
+  } catch { return null; }
+}
