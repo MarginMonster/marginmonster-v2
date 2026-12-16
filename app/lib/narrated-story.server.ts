@@ -84,7 +84,7 @@ import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
 import { stockSpin } from "./presenter-kits";
 import { fromCastAllowed, fromCastMode } from "./ref-engines";
-import { PHONE_SENSE, STILL_85, hasPhone } from "./story-picture";
+import { PHONE_SENSE, STILL_85, hasPhone, sceneMood } from "./story-picture";
 /** STILL_85=off: the seed pictures are asked for as before (no 85 mm film-frame words). */
 const still85On = (env: Record<string, string | undefined>): boolean => String(env.STILL_85 || "").trim().toLowerCase() !== "off";
 import { ownSpinForFace } from "./custom-avatars.server";
@@ -402,7 +402,15 @@ export async function narratedSceneSeeds(o: {
       // (…and, for a far view in a tall frame, the frame's shape with it: the bakery's WIDE came back a landscape on a cream
       //  band — story-shots.ts → frameShapeLine, 2026-11-26)
       const cam = sceneShot(scene);
-      const people = [...here.map((c) => abs(c.faceUrl)).filter((u): u is string => !!u), ...(sheet ? [sheet] : [])];
+      // (THE FACE THIS MOMENT NEEDS — story-picture.ts → sceneMood: a stock actor is drawn from the expression the scene's words
+      //  call for, not their smiling headshot; CAST_EXPRESSIONS=off: the portrait as before)
+      const mood = sceneMood(scene.visual || "");
+      const faceFor = (c: { faceUrl?: string | null; kind?: string }): string | null | undefined => {
+        if (mood === "smile" || (c.kind || "person") !== "person" || String(process.env.CAST_EXPRESSIONS || "").trim().toLowerCase() === "off") return c.faceUrl;
+        const id = stockIdOfFace(c.faceUrl);
+        return id && fs.existsSync(path.join(process.cwd(), "public", "cast-expr", id, `${mood}.jpg`)) ? `/cast-expr/${id}/${mood}.jpg` : c.faceUrl;
+      };
+      const people = [...here.map((c) => abs(faceFor(c))).filter((u): u is string => !!u), ...(sheet ? [sheet] : [])];
       // WHERE IT IS SET: the design sheet of the place this scene's words name, as one more reference —
       // after the people, and not counted as one of them when the picture model is chosen
       const setAt = wanted.find((p) => p.scenes.includes(i));

@@ -1600,3 +1600,15 @@ export const STILL_85 = "The reference portraits give each person's IDENTITY onl
  *  to any picture whose words have a phone in them. */
 export const PHONE_SENSE = "A phone works as a real phone: its camera and its light are on its BACK. Whoever films or lights the way ahead holds it out with the screen toward themselves and the back — with its light — pointing away from them at what they look at; a selfie turns the screen away and the back toward the holder, and then its light, if on, falls on their own face. Never both at once.";
 export const hasPhone = (words: string): boolean => /\b(phone|cellphone|smartphone|selfie|iphone)\b/i.test(String(words || ""));
+
+/** THE FACE A SCENE NEEDS (2026-12-16). The owner, of seeds where everyone grinned like their headshot: each stock actor has an
+ *  expression set (public/cast-expr/<id>/{neutral,scared,serious}.jpg, drawn from their own portrait), and a scene is drawn
+ *  from the one its words call for. A smiling, laughing or happy moment keeps the portrait itself. */
+export type SceneMood = "scared" | "serious" | "neutral" | "smile";
+export function sceneMood(words: string): SceneMood {
+  const w = String(words || "").toLowerCase();
+  if (/\b(laugh|laughs|laughing|smil|grin|happy|joy|cheer|celebrat|joke)/.test(w)) return "smile";
+  if (/\b(scared|afraid|terrif|fear|frighten|panic|horror|horrif|scream|gasp|startl|frozen|freezes|backs? away|flee|uneasy|dread|tremb|trapped|hides?|hiding)/.test(w)) return "scared";
+  if (/\b(serious|tense|focus|determin|grim|stern|careful|creep|listen|whisper|search|investigat|stares?|studies|argu|angry|furious|warn)/.test(w)) return "serious";
+  return "neutral";
+}

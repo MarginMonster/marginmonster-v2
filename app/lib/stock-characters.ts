@@ -80,12 +80,12 @@ export const STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "keeper", name: "The Keeper", vibe: "Hooded reaper", kind: "monster",
-    behaviour: "stands utterly still, then is simply closer; comes for one person; never hurries or fidgets; his skull rests closed — only at the worst moment does the jaw unhinge, dropping far too long, then close",
-    desc: "a tall skeletal figure in a heavy charcoal hooded robe, with a weathered bone skull for a face, small cold-blue flames burning in the eye sockets and long bony hands",
+    behaviour: "stands utterly still, then is simply closer; comes for one person; never hurries or fidgets; his long unhinged jaw hangs open, silent",
+    desc: "a tall figure in a frayed, dirty black wool hooded robe, with a cracked, dull bone skull for a face, dark hollow eye sockets and a jaw hanging unhinged far too long, wide open",
     gender: "m", ageBand: "mature", energy: "calm",
     voiceId: "char:keeper",
     voiceStyle: "a deep, hollow, echoing voice, slow and deliberate, as if spoken from the bottom of a well",
-    continuity: "He is a skeleton in a robe: a bone skull face with cold-blue flames in the eye sockets, bone hands — never skin. The heavy charcoal hooded robe falls to the floor and hides his feet.",
+    continuity: "He is a reaper in a robe: a dull cracked bone skull face with dark hollow eye sockets and no glow, a jaw hanging unhinged far too long and wide open, bone hands — never skin. The frayed black wool hooded robe falls to the floor and hides his feet.",
   },
 ];
 

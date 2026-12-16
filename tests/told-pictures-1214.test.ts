@@ -12,7 +12,7 @@ const sig = (id: string) => castSignature([...STOCK_CHARACTERS, ...PREVIEW_STOCK
 
 test("(a) the told cast check judges a creature's signature, however small it is drawn", () => {
   const q = storyCastPrompt(2, ["", sig("keeper")]);
-  assert.ok(q.includes("A CREATURE IS ONLY ITSELF WITH WHAT MAKES IT IT — character 2 — a bone skull face with cold-blue flames in the eye sockets"));
+  assert.ok(q.includes("A CREATURE IS ONLY ITSELF WITH WHAT MAKES IT IT — character 2 — a dull cracked bone skull face with dark hollow eye sockets and no glow"));
   assert.ok(q.includes("Small, far off or in shadow is NO excuse") && q.includes("means that character is NOT in the picture (false)"));
   assert.ok(!q.includes("character 1 —"), "a person has no signature line");
   assert.equal(signatureLine(["", ""]), "");
