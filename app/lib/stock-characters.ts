@@ -80,7 +80,7 @@ export const STOCK_CHARACTERS: Avatar[] = [
   },
   {
     id: "keeper", name: "The Keeper", vibe: "Hooded reaper", kind: "monster",
-    behaviour: "stands utterly still and patient, then is simply closer; comes for one person; never hurries, never fidgets, never does anything a living person does about the house",
+    behaviour: "stands utterly still, then is simply closer; comes for one person; never hurries or fidgets; his skull rests closed — only at the worst moment does the jaw unhinge, dropping far too long, then close",
     desc: "a tall skeletal figure in a heavy charcoal hooded robe, with a weathered bone skull for a face, small cold-blue flames burning in the eye sockets and long bony hands",
     gender: "m", ageBand: "mature", energy: "calm",
     voiceId: "char:keeper",
