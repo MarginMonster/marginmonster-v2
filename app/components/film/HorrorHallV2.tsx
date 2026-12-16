@@ -1391,8 +1391,10 @@ export const HALL_V2_CSS = `
 /* (the owner, 2026-12-15: "the text beside step numbers are relatively bland and don't segregate things too much"): each step opens
    with a filled number badge and a bold title, and a soft rule above it parts it from the step before */
 .fh.is-v2 .fh-pane .fh-sec+.fh-sec,.fh.is-v2 .hv-top-steps .fh-sec,.fh.is-v2 .hv-sec-extras,.fh.is-v2 .hv-sec-len{border-top:1px solid rgba(20,32,26,.09);padding-top:18px;margin-top:18px;}
-.fh.is-v2 .fh-lab{align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:.06em;color:#14201A;}
-.fh.is-v2 .fh-lab>i{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:10px;background:var(--hv-acc,#0C7A46);color:#fff;font:800 13px/1 Poppins,sans-serif;font-style:normal;letter-spacing:0;box-shadow:0 6px 14px -8px rgba(12,122,70,.8);}
+.fh.is-v2 .fh-lab{align-items:baseline;gap:8px;font:800 14px/1.3 Poppins,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#14201A;}
+.fh.is-v2 .fh-lab>i{display:inline;flex:none;width:auto;height:auto;border-radius:0;background:none !important;box-shadow:none;color:#1E9E58 !important;font:800 13px/1 Poppins,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;}
+.fh.is-v2 .fh-lab>i::before{content:"Step ";}
+.fh.is-v2 .fh-lab>i::after{content:" ·";color:#14201A;}
 .fh.is-v2 .fh-lab .hv-how{flex-basis:100%;margin-top:4px;font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:#4A554E;}
 .fh.is-v2 .fh-rule{color:var(--hv-ink2);}
 /* every control: the same fill, the same 1px line, the same corner, the same quick ease */
