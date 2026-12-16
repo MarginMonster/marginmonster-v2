@@ -2389,6 +2389,17 @@ export const HALL_V2_CSS = `
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=doorbell]{grid-row:2;grid-column:5 / 7;margin-top:12px;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=vhs]{grid-row:3;grid-column:2 / 4;margin-top:12px;}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=pov]{grid-row:3;grid-column:4 / 6;margin-top:12px;}
+/* (THE PHONE — the owner, 2026-12-15: "this page needs to cover more screen on mobile, top and bottom are empty"): two big columns,
+   Exorcism a wide card across the middle, the cards fill the screen */
+@media(max-width:600px){
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-groups{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:12px;max-width:none;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more]{grid-column:auto !important;grid-row:auto !important;margin-top:0 !important;aspect-ratio:1 / 1;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=phone]{order:1;}.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=camcorder]{order:2;}.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=house]{order:3;}.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=doorbell]{order:4;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=exorcism]{order:5;grid-column:1 / -1 !important;aspect-ratio:2.4 / 1;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=vhs]{order:6;}.fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more=pov]{order:7;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped>.hv-menu-head{padding-top:64px;}
+  .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt b{font-size:17px;}
+}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt{left:8%;right:34%;bottom:7%;padding:18px 4px 4px;align-items:flex-start;text-align:left;background:none;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.8);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-pic::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(2,7,12,.88) 8%,rgba(2,7,12,0) 55%);}
 .fh.is-v2.hv-trip .hv-menu-in.is-grouped .hv-menu-group .hv-mcard[data-more] .hv-mcard-txt small{display:none;}

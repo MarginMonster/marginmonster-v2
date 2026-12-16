@@ -366,7 +366,16 @@ function StudioTip({ calm, t }: { calm: boolean; t: (s: string, p?: Record<strin
   );
 }
 
-export function FilmHouse({ extras, extrasTop, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+/** WHAT A LENGTH IS FOR (the owner, 2026-12-15: "8-12 seconds… short videos suitable for social medias… mid length… suitable for X…
+ *  3 minutes plus — lengthy sections designed to create series") */
+export function lengthUse(sec: number): string {
+  if (sec <= 15) return "Short: made for TikTok, Reels and Shorts";
+  if (sec <= 60) return "Mid length: made for X, Instagram and Facebook";
+  if (sec < 180) return "Long: a short film for YouTube";
+  return "Lengthy: chapters made to grow into a series";
+}
+
+export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -400,6 +409,10 @@ export function FilmHouse({ extras, extrasTop, topSteps = 0, engine, room, away,
   length?: Omit<LengthSliderProps, "t"> | null;
   /** (the owner, 2026-12-15: "open that kling seedance toggle") the engine a moving story is made on, under the length — the page draws it */
   engine?: ReactNode;
+  /** (v2) the one-line recap of what was picked, drawn after the length, right above Start */
+  recap?: ReactNode;
+  /** (v2) the length's step number, now that it is the last step */
+  lenStep?: number;
   lengthNote?: string;
   /** v2: the film's remaining options (captions, the narrator), asked in the room so the next page asks nothing twice */
   extras?: import("react").ReactNode;
@@ -1210,7 +1223,6 @@ export function FilmHouse({ extras, extrasTop, topSteps = 0, engine, room, away,
                 {SHAPE_FOR[shape.value] ? <p className="hv-shape-hint" aria-live="polite">{t(SHAPE_FOR[shape.value])}</p> : null}
                 {shape.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
               </div>
-                {lenSec}
               </>) : lenSec;
             })() : null}
 
@@ -1247,7 +1259,17 @@ export function FilmHouse({ extras, extrasTop, topSteps = 0, engine, room, away,
              // (v2's remaining options — captions, the narrator — stand just above Start, INSIDE this child: a new child of
              //  the pane would move every generated id drawn after it in the houses without v2)
              const opts = v2 && extras ? extras : null;
-             return shelfFilms || opts ? <>{opts}{bar}{shelfFilms}</> : bar; })()}
+             // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA" — and it says what that length is FOR)
+             const lenLast = v2 && length ? (
+               <div className="fh-sec hv-sec-len">
+                 <div className="fh-lab"><i>{String(lenStep ?? 4 + topSteps + (shape ? 1 : 0)).padStart(2, "0")}</i><span>{t("How long?")}</span>
+                   <span className="hv-how">{t(lengthUse(length.secondsOf ? length.secondsOf(length.value) : 0))}</span>
+                 </div>
+                 <div id="fh-len"><LengthSlider {...length} t={t} /></div>
+                 {lengthNote ? <p className="fh-note">{lengthNote}</p> : null}
+               </div>
+             ) : null;
+             return shelfFilms || opts || lenLast ? <>{opts}{lenLast}{v2 ? recap : null}{bar}{shelfFilms}</> : bar; })()}
           </div>
         ) : wing === "ff" && G && special ? (
           /* (a genre house: the left door's wing is its SPECIAL — its cards go where the page says; a card that is only an

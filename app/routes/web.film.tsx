@@ -2077,8 +2077,8 @@ function StoryEnginePick({ value, onPick, chips, tokens, t }: {
         if (!lo.length || !hi.length) return <div className="mm-eng-row" role="group" aria-label={t("The motion")}>{chips.map(chip)}</div>;
         return (
           <div className="mm-eng-cols" role="group" aria-label={t("The motion")}>
-            <div className="mm-eng-col"><span className="mm-eng-colh">{t("Budget engines")}</span>{lo.map(chip)}</div>
             <div className="mm-eng-col"><span className="mm-eng-colh">{t("Full HD engines")}</span>{hi.map(chip)}</div>
+            <div className="mm-eng-col"><span className="mm-eng-colh">{t("Budget engines")}</span>{lo.map(chip)}</div>
           </div>
         );
       })()}
@@ -5797,7 +5797,8 @@ export default function FilmStudio() {
   //  the narrator then the captions; the shape and length; then where, the engine, and Start
   const roomNarrOn = roomPick !== "acted";
   const roomTop = (roomNarrOn ? 1 : 0) + 1;
-  const roomMid = (roomShape ? 1 : 0) + (roomLength ? 1 : 0);
+  // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA": Where and the engine come before it now)
+  const roomMid = roomShape ? 1 : 0;
   const step = (k: number) => String(4 + k).padStart(2, "0");
   const roomEngineChips = hallV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
   const roomExtrasTop = hallV2On ? (<>
@@ -5831,6 +5832,7 @@ export default function FilmStudio() {
       </div>
     </div>
   </>) : null;
+  const roomLenStep = 4 + roomTop + roomMid + 1 + (roomEngineChips ? 1 : 0);
   const roomExtras = hallV2On ? (<>
     <div className="fh-sec hv-sec-extras hv-sec-where">
       <div className="fh-lab"><i>{step(roomTop + roomMid)}</i><span id="fh-h-where">{t("Where")}</span></div>
@@ -5851,6 +5853,8 @@ export default function FilmStudio() {
         {roomEngineChips}
       </div>
     ) : null}
+  </>) : null;
+  const roomRecap = hallV2On ? (<>
     {/* (THE RECAP — the owner, 2026-12-15: "Last thing before the commit button should repeat back… what is selected. Simply… visuals
         for the avatars. But again, slim and simple"): one line — their faces, then what they picked */}
     {roomPicked ? (() => {
@@ -6021,7 +6025,7 @@ export default function FilmStudio() {
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
-            extras={roomExtras}
+            extras={roomExtras} recap={roomRecap} lenStep={roomLenStep}
             v2={d.horrorHallV2 && room.key === "horror" && !genreScene ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
@@ -6584,7 +6588,7 @@ export default function FilmStudio() {
 
       {/* Step 1 — the vibe + length */}
       {/* Describe-first entry — same premium look as the Music Video builder's topic box. */}
-      <div className="mm-topic mm-topic-film">
+      <div className={`mm-topic mm-topic-film${v2Builder && !series && topic.trim() ? " is-said" : ""}`}>
         {/* EDIT STORY: the one line that says what this storyboard is, and what Generate will do */}
         {isStoryboard && narrated && editing && (
           <p className="fs-editline" role="status">
@@ -6620,6 +6624,9 @@ export default function FilmStudio() {
           <label htmlFor="fs-topic-in">{tmpl?.needsProduct ? t("What's the gag?") : narrated ? t("What's your story about?") : tmpl?.sung ? t("What's your song about?") : t("What's your movie about?")}</label>
         )}
         {wipeNote("series:")}
+        {/* (PAGE TWO FROM THE ROOM — the owner, 2026-12-15: "the second page now just prompts the original prompt again with an unnecessary
+            second CTA"): their idea is quoted back, not asked for again; Back changes it */}
+        {v2Builder && !series && topic.trim() ? <p className="fs-v2-said">“{topic.trim()}”</p> : null}
         {/* (THE WRITER'S NUDGE: a story's box asks for who, where and what goes wrong — it no longer promises to
             "surprise you" with a blank; a next episode's may be left empty: it picks up where the last one ended) */}
         <textarea id="fs-topic-in" rows={3} value={topic} onChange={(e) => { setTopic(e.target.value); if (e.target.value.trim()) setNudgeUrge(false); }}
@@ -7742,6 +7749,9 @@ ${CAST_ID_CSS}
    waits for the script (data-wait), so there is one button. */
 .fs-v2b .fs-hero{height:auto;background:none;border-radius:0;overflow:visible;margin:2px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;box-shadow:none;}
 .fs-v2b .fs-hero-blur,.fs-v2b .fs-hero-art,.fs-v2b .fs-hero-scrim{display:none;}
+.mm-topic-film.is-said>label,.mm-topic-film.is-said>#fs-topic-in,.mm-topic-film.is-said .fs-len-topic,.mm-topic-film.is-said .mm-nudge,.mm-topic-film.is-said .fh-starters{display:none !important;}
+.fs-v2-said{margin:0;font:600 15px/1.45 Poppins,sans-serif;color:#14201A;}
+.mm-topic-film:not(.is-said) .fs-v2-said{display:none;}
 .fs-v2b .fs-hero-back{position:static;color:#14201A;background:#fff;border-color:rgba(20,32,26,.16);}
 .fs-v2b .fs-hero-ttl{position:static;flex:1 1 auto;font-size:22px;color:#14201A;text-shadow:none;}
 .fs-v2b .fs-hero-sub{position:static;flex:1 1 100%;font-size:13px;color:#4A554E;text-shadow:none;}

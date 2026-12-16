@@ -434,14 +434,16 @@ test("STUPID-PROOF: every step says in one plain line what to do — from the ho
   const steps = moreLib.MORE_HORROR.steps;
   assert.deepEqual(steps, { idea: "Type what happens.", tells: "Tap one", cast: "Tap an actor to swap them, or add cast.", monster: "Pick the anomaly, or go without one", length: "Drag to choose how long" });
   const on = draw({ v2: v2Mod.HALL_V2 });
-  for (const k of ["idea", "tells", "length"] as const) assert.equal(count(on, `<span class="hv-how">${steps[k]}</span>`), 1, k);
+  for (const k of ["idea", "tells"] as const) assert.equal(count(on, `<span class="hv-how">${steps[k]}</span>`), 1, k);
+  // (the length is the LAST step now, and its line says what that length is FOR — the owner, 2026-12-15)
+  assert.ok(/<div class="fh-sec hv-sec-len">[\s\S]*?<span class="hv-how">(Short|Mid length|Long|Lengthy)[^<]*<\/span>/.test(on));
   // (the cast is the hall’s Step 1: in the studio a plain row, no number, no helper line — the owner’s review, 2026-12-11)
   assert.equal(count(on, `<span class="hv-how">${steps.cast}</span>`), 0);
   assert.ok(on.includes('<div class="fh-lab hv-castlab"><span>Your cast · tap to change</span></div>'));
   // ONE SEQUENCE with the hall’s Step 1: 02 What happens, 03 Type of video, 04 Shape, 05 How long
   assert.deepEqual([...on.matchAll(/<div class="fh-lab"><i>(\d\d)<\/i><(?:label|span)[^>]*>([^<]+)</g)].map((m) => m[1] + " " + m[2]), ["02 What happens?", "03 Type of video", "04 Shape", "05 How long?"]);
   assert.ok(on.includes(`<small>${steps.monster}</small>`), "the monster's line on its tile");
-  for (const k of ["idea", "tells", "length"] as const) assert.ok(view.includes(`{t(v2.shelf.steps.${k})}`), k);
+  for (const k of ["idea", "tells"] as const) assert.ok(view.includes(`{t(v2.shelf.steps.${k})}`), k);
   // a different house's shelf is said instead — nothing about Horror is written in the house
   const other = { ...moreLib.MORE_HORROR, steps: { ...steps, idea: "TEST step line" } };
   assert.ok(draw({ v2: { ...v2Mod.HALL_V2, shelf: other } }).includes('<span class="hv-how">TEST step line</span>'));
