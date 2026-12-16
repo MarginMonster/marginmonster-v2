@@ -1388,6 +1388,12 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-head h2{font-weight:800;letter-spacing:-.025em;color:var(--hv-ink);}
 .fh.is-v2 .fh-lab{font-size:11px;letter-spacing:.2em;color:var(--hv-ink);}
 .fh.is-v2 .fh-lab>i{color:var(--hv-acc);font-weight:700;}
+/* (the owner, 2026-12-15: "the text beside step numbers are relatively bland and don't segregate things too much"): each step opens
+   with a filled number badge and a bold title, and a soft rule above it parts it from the step before */
+.fh.is-v2 .fh-pane .fh-sec+.fh-sec,.fh.is-v2 .hv-top-steps .fh-sec,.fh.is-v2 .hv-sec-extras,.fh.is-v2 .hv-sec-len{border-top:1px solid rgba(20,32,26,.09);padding-top:18px;margin-top:18px;}
+.fh.is-v2 .fh-lab{align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:.06em;color:#14201A;}
+.fh.is-v2 .fh-lab>i{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:10px;background:var(--hv-acc,#0C7A46);color:#fff;font:800 13px/1 Poppins,sans-serif;font-style:normal;letter-spacing:0;box-shadow:0 6px 14px -8px rgba(12,122,70,.8);}
+.fh.is-v2 .fh-lab .hv-how{flex-basis:100%;margin-top:4px;font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:#4A554E;}
 .fh.is-v2 .fh-rule{color:var(--hv-ink2);}
 /* every control: the same fill, the same 1px line, the same corner, the same quick ease */
 .fh.is-v2 .fh-idea,.fh.is-v2 .fh-tell,.fh.is-v2 .fh-chip,.fh.is-v2 .fh-shape,.fh.is-v2 .fh-starters button,.fh.is-v2 .fk-len,.fh.is-v2 .fh-camt{border-radius:var(--hv-r);background:var(--hv-fill);box-shadow:inset 0 0 0 1px var(--hv-line);transition:box-shadow .14s ease-out,background .14s ease-out,color .14s ease-out,scale .16s var(--hv-ease),transform .16s var(--hv-ease);}
@@ -2267,6 +2273,13 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-picked-faces i{display:grid;place-items:center;font:700 13px Poppins,sans-serif;color:#0C7A46;font-style:normal;}
 .fh.is-v2 .hv-picked.is-missing{flex-wrap:wrap;border-radius:18px !important;border:2px solid #C8372D !important;box-shadow:0 0 0 3px rgba(200,55,45,.14) !important;}
 .fh.is-v2 .hv-picked-miss{flex:1 0 100%;font:600 12px/1.35 Poppins,sans-serif;color:#B0291F;padding-left:2px;}
+.fh.is-v2 .hv-tell-best{display:block;margin:6px 4px 0;padding:5px 8px;border-radius:9px;font:700 11px/1.3 Poppins,sans-serif;text-align:start;}
+.fh.is-v2 .fh-tell[data-pick=still] .hv-tell-best{background:#FFF4CC;color:#8A6400;}
+.fh.is-v2 .fh-tell[data-pick=told] .hv-tell-best{background:#E5F4EC;color:#0C7A46;}
+.fh.is-v2 .fh-tell[data-pick=acted] .hv-tell-best{background:#F0E8FB;color:#6B3FA8;}
+.fh.is-v2 .fh-tell .fh-vid>.hv-tell-cap{position:absolute;left:6%;right:6%;bottom:9%;z-index:3;font:800 12px/1.15 Poppins,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85);pointer-events:none;}
+.fh.is-v2 .fh-tell>em{white-space:nowrap !important;}
+.fh.is-v2 .hv-tell-cc{display:block;margin:6px 0 0;font:600 11.5px/1.3 Poppins,sans-serif;color:#4A554E;}
 .fh.is-v2 .hv-picked-plot{display:block;margin-bottom:3px;font:700 13px/1.35 Poppins,sans-serif;color:#0C7A46;quotes:"“" "”";overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
 .fh.is-v2 .hv-picked-tx{min-width:0;font:600 12.5px/1.3 Poppins,sans-serif;color:#14201A;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;}
 .fh.is-v2 .hv-top-steps{margin-top:18px;}
@@ -2534,11 +2547,19 @@ export type HallV2 = {
   stockId: (spin?: Spin | null) => string | null;
   /** HOW IT'S TOLD, on a phone: each way's plain chip name, by its key */
   tellChip: Readonly<Record<string, string>>;
+  /** what each way of telling is BEST FOR, and the line shown on its picture (the owner, 2026-12-15) */
+  tellBest: Readonly<Record<string, string>>;
+  tellCap: Readonly<Record<string, string>>;
 };
+/** (the owner, 2026-12-15: "highlights for 'Best suitable when making X content' like acted would be best used for making Movies or Tv Shows…
+ *  Maybe different color highlights on the cards") */
+export const TELL_BEST: Readonly<Record<string, string>> = { still: "Best for story channels and quick posts", told: "Best for TikTok, Reels and YouTube stories", acted: "Best for movies and TV shows" };
+/** the caption drawn ON the card's picture (in the page, so no crop can cut it) — "Available with or without captions" */
+export const TELL_CAP: Readonly<Record<string, string>> = { still: "She was alone.", told: "Then came a knock." };
 /** (the owner, 2026-12-10: "the big cards for video type are hard to understand… Needs simplified now": on a phone,
  *  three plain chips — the selected one's line and price said once, under them) */
 export const TELL_CHIP: Readonly<Record<string, string>> = { still: "Narrated Pictures", told: "Narrated Video", acted: "Acted" }; // (the owner, 2026-12-15: "make sure Narrated Video, Narrated pictures is mentioned on first two cards")
-export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, TemplateComb, roomStill: SLIDE.roomTall, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP };
+export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, TemplateComb, roomStill: SLIDE.roomTall, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP, tellBest: TELL_BEST, tellCap: TELL_CAP };
 
 /** THE LINE UNDER START, v2's words (the owner, 2026-12-09: "VALENTINA & JAMAL vs. a monster we pick" → "Valentina &
  *  Jamal and a monster"): the people standing in the hall as they are named, then "and" the monster — no "vs", no "we

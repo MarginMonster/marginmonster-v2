@@ -1125,19 +1125,21 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
                   return (
                     <button type="button" key={p.key} data-pick={p.key} className={`fh-tell fh-film${on ? " on" : ""}${plays ? " is-live" : ""}`} aria-pressed={on} onClick={() => onPick(p.key)} {...lit(`tell:${p.key}`)}>
                       {/* (v2, a phone too: a LIVE card — its sample film, muted, looping, playing while the row is on the screen) */}
-                      <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={plays} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" /></span>
+                      <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={plays} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" />{v2 && v2.tellCap?.[p.key] ? <span className="hv-tell-cap" aria-hidden="true">{t(v2.tellCap[p.key])}</span> : null}</span>
                       {p.tag ? <span className="fh-pop">{t(p.tag)}</span> : null}
                       <span className="fh-tick" aria-hidden="true">{CHECK}</span>
                       <b>{t(p.name)}</b>
                       {v2 && v2.tellChip[p.key] ? <span className="hv-chip-n" aria-hidden="true">{t(v2.tellChip[p.key])}</span> : null}
                       {p.short ? <small>{t(p.short)}</small> : null}
-                      {rates?.[p.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[p.key]) })}</em> : null}
+                      {rates?.[p.key] ? <em>{t(v2 ? "≈ {n} tokens/sec" : "≈ {n} tokens / second", { n: String(rates[p.key]) })}</em> : null}
+                      {v2 && v2.tellBest?.[p.key] ? <span className="hv-tell-best">{t(v2.tellBest[p.key])}</span> : null}
                     </button>
                   );
                 })}
               </div>
               {/* (v2, a phone: the chosen way, said once — what it is, and what a second of it costs) */}
               {v2 ? (() => { const sel = picks.find((p) => p.key === pick); return sel ? <p className="hv-tell-line" aria-live="polite"><b>{t(sel.name)}</b>{sel.short ? ` — ${t(sel.short)}` : ""}{rates?.[sel.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[sel.key]) })}</em> : null}</p> : null; })() : null}
+              {v2 ? <p className="hv-tell-cc">{t("Every type is available with or without captions.")}</p> : null}
               {v2 && extrasTop ? <div className="hv-top-steps">{extrasTop}</div> : null}
             </div>
 
