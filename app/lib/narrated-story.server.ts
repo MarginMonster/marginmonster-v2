@@ -402,9 +402,29 @@ export async function narratedSceneSeeds(o: {
       const setAt = wanted.find((p) => p.scenes.includes(i));
       const place = setAt ? sheetFor(setAt.name) : undefined;
       const placeUrl = place ? abs(place.img) : null;
-      const refs = [...people, ...(placeUrl ? [placeUrl] : [])];
+      // THE ACTOR FROM EVERY SIDE, NOT IN WORDS (the owner, 2026-12-16: "Use the reference images and 3d images. Why the fuck
+      // we giving the prompt descriptions?"): a stock PERSON with angle pictures on disk (public/cast-elements/<id>/ — the
+      // three-quarter and the profile cut from their own turnaround) is handed them too, AFTER the people and the place so
+      // every number said above stays the same; and a person drawn from a picture is not described in words at all — the
+      // words drew another man with the same hair, skin and age.
+      const angleRefs: string[] = [];
+      const angleNotes: string[] = [];
+      here.forEach((c) => {
+        if ((c.kind || "person") !== "person" || angleRefs.length >= 4) return;
+        const id = stockIdOfFace(c.faceUrl);
+        if (!id) return;
+        const got = ["q-left.jpg", "profile.jpg"].filter((f) => fs.existsSync(path.join(process.cwd(), "public", "cast-elements", id, f))).map((f) => abs(`/cast-elements/${id}/${f}`)).filter((u): u is string => !!u);
+        if (!got.length) return;
+        const first = people.length + (placeUrl ? 1 : 0) + angleRefs.length + 1;
+        angleRefs.push(...got);
+        angleNotes.push(`Reference image${got.length > 1 ? `s ${first} and ${first + 1} are` : ` ${first} is`} ${c.name} again, turned to the side — the very same face, hair, beard and build as reference image ${here.indexOf(c) + 1}.`);
+      });
+      const refs = [...people, ...(placeUrl ? [placeUrl] : []), ...angleRefs];
       const notes: string[] = [];
-      here.forEach((c, n) => notes.push(`${c.name} is the character in reference image ${n + 1}${c.look ? ` (${c.look.slice(0, 160)})` : ""}.`));
+      here.forEach((c, n) => notes.push((c.kind || "person") === "person" && abs(c.faceUrl)
+        ? `${c.name} is the person in reference image ${n + 1}: draw exactly that face — the same features, hair, beard and age — never another person who merely fits a description.`
+        : `${c.name} is the character in reference image ${n + 1}${c.look ? ` (${c.look.slice(0, 160)})` : ""}.`));
+      notes.push(...angleNotes);
       // A CREATURE STAYS THAT CREATURE (story-picture.ts → creatureNote): a werewolf asked to "crouch" came back
       // an ordinary wolf, and one gripped by the sleeve came back a man with a wolf's head in a clean shirt.
       here.forEach((c) => { const note = creatureNote(c.name, c.kind); if (note) notes.push(note); });

@@ -384,7 +384,7 @@ test("wiring that cannot run here (no writer, no picture model locally) — pinn
   assert.ok(seeds.includes("who[k].others.map((e) => pictureText(e, 200)).join(\"; and \")") && seeds.includes("unpictured.map((e) => pictureText(e, 200)).join(\"; and \")"));
   assert.ok(!seeds.includes("e.slice(0, 200)"), "no character said from words with its tag");
   // untouched: the scene note, the portrait call (portraitPrompt peels the tag itself)
-  assert.ok(seeds.includes("here.forEach((c, n) => notes.push(`${c.name} is the character in reference image ${n + 1}${c.look ? ` (${c.look.slice(0, 160)})` : \"\"}.`));"));
+  assert.ok(seeds.includes(": `${c.name} is the character in reference image ${n + 1}${c.look ? ` (${c.look.slice(0, 160)})` : \"\"}.`));"));
   assert.ok(seeds.includes("const ask = portraitPrompt(dressedInWater(e), tmpl.sceneHint, safe);"));
 
   // the carries
