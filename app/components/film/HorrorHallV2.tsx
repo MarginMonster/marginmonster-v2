@@ -2275,6 +2275,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-picked-faces i{display:grid;place-items:center;font:700 13px Poppins,sans-serif;color:#0C7A46;font-style:normal;}
 .fh.is-v2 .hv-picked.is-missing{flex-wrap:wrap;border-radius:18px !important;border:2px solid #C8372D !important;box-shadow:0 0 0 3px rgba(200,55,45,.14) !important;}
 .fh.is-v2 .hv-picked-miss{flex:1 0 100%;font:600 12px/1.35 Poppins,sans-serif;color:#B0291F;padding-left:2px;}
+.fh.is-v2 .fh-tell[data-pick=still] .fh-pop{background:#F2C94C !important;color:#3D2C00 !important;}
+.fh.is-v2 .fh-tell[data-pick=acted] .fh-pop{background:#6B3FA8 !important;color:#fff !important;}
 .fh.is-v2 .hv-tell-best{display:block;margin:6px 4px 0;padding:5px 8px;border-radius:9px;font:700 11px/1.3 Poppins,sans-serif;text-align:start;}
 .fh.is-v2 .fh-tell[data-pick=still] .hv-tell-best{background:#FFF4CC;color:#8A6400;}
 .fh.is-v2 .fh-tell[data-pick=told] .hv-tell-best{background:#E5F4EC;color:#0C7A46;}
@@ -2552,7 +2554,10 @@ export type HallV2 = {
   /** what each way of telling is BEST FOR, and the line shown on its picture (the owner, 2026-12-15) */
   tellBest: Readonly<Record<string, string>>;
   tellCap: Readonly<Record<string, string>>;
+  /** a ribbon for the cards that have none (the owner, 2026-12-15: "the others need corresponding highlights as Premium and Budget") */
+  tellTag: Readonly<Record<string, string>>;
 };
+export const TELL_TAG: Readonly<Record<string, string>> = { still: "Best value", acted: "Premium" };
 /** (the owner, 2026-12-15: "highlights for 'Best suitable when making X content' like acted would be best used for making Movies or Tv Shows…
  *  Maybe different color highlights on the cards") */
 export const TELL_BEST: Readonly<Record<string, string>> = { still: "Best for story channels and quick posts", told: "Best for TikTok, Reels and YouTube stories", acted: "Best for movies and TV shows" };
@@ -2561,7 +2566,7 @@ export const TELL_CAP: Readonly<Record<string, string>> = { still: "She was alon
 /** (the owner, 2026-12-10: "the big cards for video type are hard to understand… Needs simplified now": on a phone,
  *  three plain chips — the selected one's line and price said once, under them) */
 export const TELL_CHIP: Readonly<Record<string, string>> = { still: "Narrated Pictures", told: "Narrated Video", acted: "Acted" }; // (the owner, 2026-12-15: "make sure Narrated Video, Narrated pictures is mentioned on first two cards")
-export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, TemplateComb, roomStill: SLIDE.roomTall, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP, tellBest: TELL_BEST, tellCap: TELL_CAP };
+export const HALL_V2: HallV2 = { Sheet, Feed, DoorStatic, Turntable, CastFile, CastStage, HallCast, MoreWing, ModeSwitch, SlideHall, SlideTrip, TemplateComb, roomStill: SLIDE.roomTall, shelf: MORE_HORROR, stockId: stockKitId, tellChip: TELL_CHIP, tellBest: TELL_BEST, tellCap: TELL_CAP, tellTag: TELL_TAG };
 
 /** THE LINE UNDER START, v2's words (the owner, 2026-12-09: "VALENTINA & JAMAL vs. a monster we pick" → "Valentina &
  *  Jamal and a monster"): the people standing in the hall as they are named, then "and" the monster — no "vs", no "we

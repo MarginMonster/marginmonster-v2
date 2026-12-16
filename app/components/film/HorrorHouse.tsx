@@ -1126,7 +1126,7 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
                     <button type="button" key={p.key} data-pick={p.key} className={`fh-tell fh-film${on ? " on" : ""}${plays ? " is-live" : ""}`} aria-pressed={on} onClick={() => onPick(p.key)} {...lit(`tell:${p.key}`)}>
                       {/* (v2, a phone too: a LIVE card — its sample film, muted, looping, playing while the row is on the screen) */}
                       <span className="fh-vid"><img className="fh-vid-pic" src={p.pic} alt="" loading="lazy" decoding="async" onError={hide} />{clip ? <HouseClip src={clip.src} poster={clip.poster} live={plays} calm={calm} /> : null}<i className="fh-scan" aria-hidden="true" />{v2 && v2.tellCap?.[p.key] ? <span className="hv-tell-cap" aria-hidden="true">{t(v2.tellCap[p.key])}</span> : null}</span>
-                      {p.tag ? <span className="fh-pop">{t(p.tag)}</span> : null}
+                      {p.tag ? <span className="fh-pop">{t(p.tag)}</span> : v2 && v2.tellTag?.[p.key] ? <span className="fh-pop">{t(v2.tellTag[p.key])}</span> : null}
                       <span className="fh-tick" aria-hidden="true">{CHECK}</span>
                       <b>{t(p.name)}</b>
                       {v2 && v2.tellChip[p.key] ? <span className="hv-chip-n" aria-hidden="true">{t(v2.tellChip[p.key])}</span> : null}
