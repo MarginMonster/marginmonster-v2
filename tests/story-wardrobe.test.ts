@@ -162,7 +162,7 @@ test("wired: every told picture says the outfit and the face of each person in i
 });
 
 test("the look and the redraw know a beard", () => {
-  assert.ok(storyCastPrompt(1).includes("a full beard against a clean-shaven chin is false too"));
+  assert.ok(storyCastPrompt(1).includes("a full OR SHORT beard against a clean-shaven chin is false too"));
   assert.ok(storyCastPrompt(1).includes("too small, too dark or too turned away to tell is NOT a difference"));
   assert.ok(storyFix({ seen: [false], panels: false }, ["OMAR"]).includes("the same age, the same beard or the same clean-shaven chin"));
 });
