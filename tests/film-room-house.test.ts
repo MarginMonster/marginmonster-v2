@@ -133,7 +133,7 @@ test("THE CAST RULE, read back: the people, then \"vs.\" the monster — and a p
   // RAISED ON PURPOSE (owner 2026-12-08, the Horror hall v2 — an operator's, behind HORROR_HALL_V2: the hall asks what the
   // studio's row asks, "Pick a monster"); old value: {pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}
   // (without v2 the expression is the old one, word for word — tests/horror-hall-v2.test.ts draws both)
-  assert.ok(code.includes('{v2 && monsterRow && !pickedMonster ? t("Pick a monster") : pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}'));
+  assert.ok(code.includes('{hv && monsterRow && !pickedMonster ? t("Pick a monster") : pickedMonster ? pickedMonster.name : monsterRow ? t("Choose your monster") : t("The monster")}'));
   assert.ok(code.includes('{monsterRow ? <small>{pickedMonster ? t("Tap to change") : t("from the cast, or we’ll make you one")}</small> : null}'));
   assert.ok(code.includes('<b>{pickedMonster ? pickedMonster.name : v2 ? t("Pick an anomaly") : t("Pick a monster")}</b>'), "the studio's cast row: its name, or that we pick (v2's Horror says \"anomaly\")");
   // (2026-12-01: the door's words are a hotspot's now — its marker is a thing of its own, `fh-dot`, not a lamp in the title)
@@ -193,7 +193,7 @@ test("\"Your films\": the shelf is sorted out of the story films the page alread
 
 test("the page: the house is the WHOLE page, dark by the page's one switch — and the room's own state on the room's own handlers", () => {
   assert.equal(count(ui, "const house = !entered && hubs && isHouse(room);"), 1);
-  assert.equal(count(ui, "const look = entered ? (v2Builder ? theme : builderLook(roomOf(rooms, fromRoom), theme)) : house && !hallV2On ? \"dark\" : theme;"), 1);
+  assert.equal(count(ui, "const look = entered ? (v2Builder ? theme : builderLook(roomOf(rooms, fromRoom), theme)) : house && !studioV2On ? \"dark\" : theme;"), 1);
   // …the Movie Maker's own dark, mounted the one way it always was; the house's sheet only while a house is open
   assert.equal(count(ui, "<div className={`fs-wrap${look === \"dark\" ? \" fs-theater\" : \"\"}`} data-theme={look}>"), 1);
   assert.equal(count(ui, "{look === \"dark\" && <style dangerouslySetInnerHTML={{ __html: THEATER_SHELL_CSS + FS_THEATER }} />}"), 1);
@@ -752,7 +752,7 @@ test("the hall holds four: two lit, and two SILHOUETTES that can be added to —
   // opens their cast file, whose Change is this same tray); old value: onClick={() => openTray(f.slot as number, "hall")}
   // (without v2 `filed` is false: the tap is the tray's, as it was — tests/horror-hall-v2.test.ts draws both)
   assert.ok(view.includes('aria-label={label} onClick={() => (filed ? openFile(f.slot as number) : openTray(f.slot as number, "hall"))} {...mine} onFocus={() => { hold(); mine.onFocus(); }} onPointerDown={hold}>'));
-  assert.ok(view.includes("const filed = !!v2 && !f.shade && !!f.face && !!v2.stockId(f.face.spin);"));
+  assert.ok(view.includes("const filed = !!hv && !f.shade && !!f.face && !!hv.stockId(f.face.spin);"));
   assert.ok(view.includes('const openTray = (slot: number | "monster", from: "hall" | "studio") => { if (slot !== "monster") hold(); setTray('));
 
   // THE CYCLE: silhouette → filled → emptied. Filled: the lit figure, their name, a tap changes them

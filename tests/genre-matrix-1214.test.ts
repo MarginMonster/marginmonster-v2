@@ -163,7 +163,7 @@ test("EVERY GENRE x EVERY TELLING: the engine has its template, its writer's bri
     }
   }
   // (the page's fallback for a template with no narrator row — the matrix proves no genre reaches it)
-  assert.ok(ui.includes('const narratorId = narrPick || (d.horrorHallV2 && room?.key === "horror" ? "char:nar-documentary" : "") || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";'));
+  assert.ok(ui.includes('const narratorId = narrPick || (d.horrorHallV2 && (room?.key === "horror" || !!room?.house) ? "char:nar-documentary" : "") || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";'));
   // Action is told by nobody: no told hero, so no room offers it — though the engine could
   assert.equal(heroOf("action", true), undefined);
 });
@@ -377,7 +377,7 @@ test("a place picked in Horror's Where row is NOT carried into another genre's h
   assert.ok(ui.includes("const setFilmPlace = (key: string) => { setPlaceOwn(null); setPlacePick(key ? { tmpl: template, key } : null); };"));
   assert.ok(!ui.includes('const [filmPlace, setFilmPlace] = useState("");'));
   // (the Where row itself is still the v2 Horror hub's alone — no other house draws one)
-  assert.ok(ui.includes("const roomPlaces = hallV2On && room ? backdropsOf(room.key) : [];"));
+  assert.ok(ui.includes("const roomPlaces = studioV2On && room ? backdropsOf(room.key) : [];"));
 });
 
 /* ---- BUG 2: "SURPRISE ME" KEEPS A CAST THE MEMBER PICKED ---- */

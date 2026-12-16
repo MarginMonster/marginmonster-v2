@@ -3075,7 +3075,7 @@ export default function FilmStudio() {
   // (an operator's switch: the reference engine this told story is moved on — "today" = as every member's is)
   const [storyEngine, setStoryEngine] = useState<string>(d.storyEngineDefault || "today");
   // (the Horror room — the owner, 2026-12-15, "human like narrator… the discovery channel voice": the documentary reader by default)
-  const narratorId = narrPick || (d.horrorHallV2 && room?.key === "horror" ? "char:nar-documentary" : "") || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";
+  const narratorId = narrPick || (d.horrorHallV2 && (room?.key === "horror" || !!room?.house) ? "char:nar-documentary" : "") || (d.defaultNarrator as Record<string, string>)[template] || "English_Trustworth_Man";
   const narratorName = characterVoice(narratorId)?.label || d.voices.find((v) => v.id === narratorId)?.label || d.myVoices.find((v) => v.voiceId === narratorId)?.label || "";
   // CAPTIONS ("" = the usual for the way it is told: big words on a narrated story, none on an acted film)
   const [capPick, setCapPick] = useState<CaptionStyle | "">("");
@@ -3918,14 +3918,18 @@ export default function FilmStudio() {
    * words (the owner, 2026-12-09, of "VALENTINA & JAMAL vs. a monster we pick"): "Valentina & Jamal and a monster" —
    * names as they are written, "and" the monster, no "vs", no "we pick", no "we cast … for you" */
   const hallV2On = !!d.horrorHallV2 && room?.key === "horror" && !genreScene;
+  // (EVERY ROOM, THE SAME STUDIO — the owner, 2026-12-16: "The exact flow in horror main hub needs to match every theme
+  //  systematically"): a genre house takes Horror's v2 studio — its steps, narrator & captions, Where, motion, length, recap —
+  //  under its own hall. The hall-only parts (the slide, the anomaly, the templates) stay hallV2On's.
+  const studioV2On = !!d.horrorHallV2 && !!room && (room.key === "horror" ? !genreScene : !!genreScene);
   // (the v2 Horror hub is a light page of its own — the owner, 2026-12-12: "the background needs to be shared" — so it
   //  keeps the member's own theme, the app's background; every other house is still the dark page it was)
   /* PAGE TWO OF THE SLIDE ROOM (2026-12-12, found testing it as a customer): the hub is light, and Start dropped the
    * member into the dark builder under the old hero picture, asked for the idea again and showed four ticked cards for
    * what the hub had just asked. From the slide room the builder keeps the member's theme, wears a plain header that
    * says what was chosen, hides the four cards the hub already answered, and shows ONE button until the script exists. */
-  const v2Builder = entered && !!d.horrorHallV2 && fromRoom === "horror";
-  const look = entered ? (v2Builder ? theme : builderLook(roomOf(rooms, fromRoom), theme)) : house && !hallV2On ? "dark" : theme;
+  const v2Builder = entered && !!d.horrorHallV2 && (fromRoom === "horror" || !!roomOf(rooms, fromRoom)?.house);
+  const look = entered ? (v2Builder ? theme : builderLook(roomOf(rooms, fromRoom), theme)) : house && !studioV2On ? "dark" : theme;
   /* AN ANOMALY STANDS THERE FROM THE START (the owner, 2026-12-11: "The silhouette is fucked… PRE-SELECT a default
    * one"): in v2's hall, while the member has not chosen one themselves (anomalyChosen) and nothing is written yet
    * (hallOn), the house's default stands in the water — DEFAULT_ANOMALY, the stock Keeper (a hooded figure: scary from
@@ -5805,7 +5809,7 @@ export default function FilmStudio() {
   /* THE ROOM ASKS THE REST TOO (the owner, 2026-12-12: "the options at least"): captions and the narrator sit under Shape
    * in the slide room — the same state the builder's Captions and Narrator cards set, so the next page asks neither again. */
   const roomVoiceDef = "char:nar-documentary";
-  const roomVoices = hallV2On ? (() => {
+  const roomVoices = studioV2On ? (() => {
     // (people-like narrators first; the old speech-model voices are not offered here — "obviously ai")
     const all = [...NARRATOR_VOICES.map((v) => ({ id: v.id, label: t(v.label), blurb: t(v.blurb) })), ...d.myVoices.map((v) => ({ id: v.voiceId, label: v.label, blurb: t("your own voice") })), ...CHARACTER_VOICES.map((v) => ({ id: v.id, label: t(v.label), blurb: t(v.blurb) }))];
     // (OUR PICK STANDS FIRST — not whoever was tapped: a tapped chip that jumped to the front moved under the finger; and
@@ -5814,7 +5818,7 @@ export default function FilmStudio() {
     const at = all.findIndex((v) => v.id === roomVoiceDef);
     return at > 0 ? [all[at], ...all.slice(0, at), ...all.slice(at + 1)] : all;
   })() : [];
-  const roomPlaces = hallV2On && room ? backdropsOf(room.key) : [];
+  const roomPlaces = studioV2On && room ? backdropsOf(room.key) : [];
   // (THE ORDER — the owner, 2026-12-15: "Narrator needs to be first selection when clicking either Narrated option",
   //  "Captions directly after Narrator", "the engine options should be at bottom before final CTA"): under the type of video,
   //  the narrator then the captions; the shape and length; then where, the engine, and Start
@@ -5824,8 +5828,8 @@ export default function FilmStudio() {
   // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA": Where and the engine come before it now)
   const roomMid = roomShape ? 1 : 0;
   const step = (k: number) => String(4 + k).padStart(2, "0");
-  const roomEngineChips = hallV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
-  const roomExtrasTop = hallV2On ? (<>
+  const roomEngineChips = studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
+  const roomExtrasTop = studioV2On ? (<>
     <div className="fh-sec hv-sec-extras">
     <div className="fh-lab"><i>{step(1)}</i><span id="fh-h-voice">{roomPick !== "acted" ? t("Narrator & captions") : t("Captions")}</span></div>
     {roomPick !== "acted" && (
@@ -5856,7 +5860,7 @@ export default function FilmStudio() {
     </div>
   </>) : null;
   const roomLenStep = 4 + 3 + (roomEngineChips ? 1 : 0);
-  const roomExtras = hallV2On ? (<>
+  const roomExtras = studioV2On ? (<>
     <div className="fh-sec hv-sec-extras hv-sec-where">
       <div className="fh-lab"><i>{step(2)}</i><span id="fh-h-where">{t("Where")}</span></div>
       <div className="hv-where" role="group" aria-labelledby="fh-h-where">
@@ -5877,7 +5881,7 @@ export default function FilmStudio() {
       </div>
     ) : null}
   </>) : null;
-  const roomRecap = hallV2On ? (<>
+  const roomRecap = studioV2On ? (<>
     {/* (THE RECAP — the owner, 2026-12-15: "Last thing before the commit button should repeat back… what is selected. Simply… visuals
         for the avatars. But again, slim and simple"): one line — their faces, then what they picked */}
     {roomPicked ? (() => {
@@ -6049,10 +6053,10 @@ export default function FilmStudio() {
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} offer={draftLine}
             extras={roomExtras} recap={roomRecap} lenStep={roomLenStep}
-            v2={d.horrorHallV2 && room.key === "horror" && !genreScene ? HALL_V2 : null} v2Summary={roomSummaryV2}
+            v2={studioV2On ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
             samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
-            engine={!hallV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null}
+            engine={!studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null}
             extrasTop={roomExtrasTop} topSteps={roomTop}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
             casting={roomCasting} summary={roomSummary} t={t} />
@@ -6175,7 +6179,7 @@ export default function FilmStudio() {
               <img className="fs-hero-art" src={stillOf(hero?.media || template)} alt="" onError={stillFallback} />
               <div className="fs-hero-scrim" aria-hidden="true" />
               <button type="button" className="fs-hero-back" onClick={exitFormat}><span aria-hidden="true">‹</span> {t(v2Builder ? "Back" : "Formats")}</button>
-              {v2Builder ? <div className="fs-hero-ttl">{t("Your horror film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
+              {v2Builder ? <div className="fs-hero-ttl">{t(fromRoom === "horror" ? "Your horror film" : "Your film")}</div> : <div className="fs-hero-ttl">{t(heroTitle)}</div>}
               <div className="fs-hero-sub">{v2Builder ? [[...pickedStars.map((r) => r.name), ...(pickedMonster ? [pickedMonster.name] : [])].join(" + "), t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"), t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || "")].filter(Boolean).join(" · ") : <>{t(hero?.kick || "")}{hero?.meta ? ` · ${t(hero.meta)}` : ""}</>}</div>
             </div>
             {/* (another GENRE is the same builder — the Genre card changes the template, not the format: nothing rises in

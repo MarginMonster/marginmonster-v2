@@ -114,7 +114,7 @@ test("THE GATE: no v2 handed in, the house is drawn exactly as it was before v2 
 test("THE GATE, on the page: an operator's, in Horror only, behind HORROR_HALL_V2 — and the house imports only v2's type", () => {
   assert.ok(ui.includes("horrorHallV2: switchOn(process.env.HORROR_HALL_V2),"));
   assert.ok(ui.includes('import { HALL_V2, nameCase, v2CastLine } from "../components/film/HorrorHallV2";'));
-  assert.equal(count(ui, "v2={d.horrorHallV2 && room.key === \"horror\" && !genreScene ? HALL_V2 : null}"), 1);
+  assert.equal(count(ui, "v2={studioV2On ? HALL_V2 : null}"), 1);
   // (the plain room, FilmRoom, is never handed it: the pieces are named once, on the house)
   assert.equal(count(ui, "? HALL_V2 : null"), 1);
   assert.equal(count(ui.replace(/HORROR_HALL_V2/g, ""), "HALL_V2"), 2);
@@ -396,7 +396,7 @@ test("A PHONE · THE CAST ROW: the whole cast and the monster side by side — s
   assert.ok(!/border-radius:50%[^}]*hv-hc|hv-face|hv-starring/.test(v2css), "no circles for people");
   // (the hall's people stand in the slide room — v2's own SlideHall draws them, in the picture's own measure)
   assert.ok(v2src.includes("<HallCast items={items} monster={hallMonster} calm={calm} onOpen={onOpen} t={t} />"));
-  assert.ok(view.includes("{v2 ? <v2.Feed calm={calm} seen={hallSeen} /> : null}") && view.includes("items={stageItems.length ? [...stageItems.filter((it) => it.kind !== \"add\"), ...figures.filter((f) => f.slot !== null && f.shade)"));
+  assert.ok(view.includes("{hv ? <hv.Feed calm={calm} seen={hallSeen} /> : null}") && view.includes("items={stageItems.length ? [...stageItems.filter((it) => it.kind !== \"add\"), ...figures.filter((f) => f.slot !== null && f.shade)"));
 });
 
 test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and the helper cat step away — nothing floats over a control", () => {
@@ -420,7 +420,7 @@ test("A PHONE · LOBBY FIRST, THE START PILL SAYS WHAT IT DOES, the tab bar and 
   // the file and the trays: sheets at the foot of a phone; the close is 44 × 44 everywhere
   assert.ok(v2css.includes(".fh.is-v2 .hv-file-x{position:absolute;right:4px;top:4px;width:44px;height:44px;"));
   assert.ok(phoneCss.includes(".fh.is-v2 .hv-file{position:fixed;") && phoneCss.includes(".fh.is-v2 .fh-sec>.fh-tray{position:fixed;"));
-  assert.ok(view.includes("{v2 && !phone ? fileNode : null}") && view.includes("<v2.Sheet />{phone ? fileNode : null}{trip ? <v2.SlideTrip ") && view.includes("{v2 ? <><v2.TemplateComb "));
+  assert.ok(view.includes("{hv && !phone ? fileNode : null}") && view.includes("<v2.Sheet />{phone ? fileNode : null}{trip && hv ? <hv.SlideTrip ") && view.includes("{v2 ? <>{hv ? <hv.TemplateComb "));
   // the slide room's ways out read as BUTTONS: the slide ("View More Horror ›") and the shelf of their films (its count, ›)
   const on = draw({ v2: v2Mod.HALL_V2 });
   // (no films button in the hall — the owner, 2026-12-10: "doesn't need a tab button": they are at the page's foot)
@@ -484,12 +484,12 @@ test("MORE IN HORROR: out of the flow — a two-way switch at the top; a calm tw
   // (the switch is gone from the hall AND the studio's heading — the owner: "The toggle at the top for more horror is
   //  obsolete"; the tunnel is the way in, #more-horror still links; the categories' own wing keeps it, to come back)
   assert.equal(count(on, '<div class="hv-mode"'), 0, "no switch on the page");
-  assert.ok(view.includes("{v2 ? <v2.Feed calm={calm} seen={hallSeen} /> : null}"));
+  assert.ok(view.includes("{hv ? <hv.Feed calm={calm} seen={hallSeen} /> : null}"));
   assert.ok(!view.includes("modeSwitch") && !view.includes("<v2.ModeSwitch"), "the studio's heading has no switch");
   for (const rule of [".fh.is-v2 .fh-hall .hv-mode{display:none;}", ".fh.is-v2 .fh-hall .hv-mode{display:inline-flex;position:absolute;z-index:7;top:14px;right:12px;}"]) assert.ok(v2css.includes(rule), rule);
   // the hall's left door: no "More" words of its own (the switch says it) — it still opens the view on a wide screen
   assert.ok(v2css.includes(".fh.is-v2 .fh-d-ff .fh-sign{display:none;}"));
-  assert.ok(view.includes("{cams.length || v2 ? ("));
+  assert.ok(view.includes("{cams.length || hv ? ("));
   // THE VIEW: a calm two-column grid of poster cards — a picture, the name, one plain line; the cameras only where offered
   const wing = (cams: unknown[]) => renderToStaticMarkup(React.createElement(v2Mod.MoreWing, { shelf, cams, calm: false, onPrompt: nothing, onCamera: nothing, onFilm: nothing, t: say }));
   const w = wing([]);
@@ -634,7 +634,7 @@ test("THE SLIDE IS THE BUTTON: \"View More Horror ›\" — a real button, ≥ 4
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh-go:focus-visible{outline:2px solid var(--hv-acc);outline-offset:-3px;}"), "the keyboard's focus outline");
   assert.ok(slideSrc.includes('b.classList.add("is-press");') && slideSrc.includes('window.setTimeout(() => b.classList.remove("is-press"), 120);'), "a finger: ~120 ms");
   // THE HOUSE'S NAME, BACK ACROSS THE TOP — the old hall's lettering, and it goes with the ride
-  assert.ok(on.includes('<div class="hv-sh-title" aria-hidden="true" style="--n:6"><b>Horror</b></div>') && view.includes("<v2.SlideHall calm={calm} t={t} title={name} onOpen={openItem}"));
+  assert.ok(on.includes('<div class="hv-sh-title" aria-hidden="true" style="--n:6"><b>Horror</b></div>') && view.includes("<hv.SlideHall calm={calm} t={t} title={name} onOpen={openItem}"));
   // …BIGGER ("Top HORROR needs to be bigger"): ~1.7×, across the top on a wide hall, on its own line under "‹ Movies" on
   // a phone; a longer word steps down to fit; the STEP 1 panel stands under it
   assert.ok(v2css.includes(".fh.is-v2 .hv-sh{--tf:clamp(34px,11cqw,88px);--tt:12px;--tw:min(56cqw,520px);}") && v2css.includes("  .fh.is-v2 .hv-sh{--tf:clamp(36px,14cqw,72px);--tt:60px;--tw:min(62cqw,420px);}"));
@@ -688,7 +688,7 @@ test("TAP → RIDE → THE DARK ROOM: the still becomes the ride where it stands
   assert.ok(slideSrc.includes('if (pr && typeof pr.catch === "function") pr.catch(() => arrive("fade"));'), "a film that will not play: straight to the room");
   // TAP TO SKIP: a tap anywhere on the ride jumps to the room (its picture and cast are inert — the tap is the box's)
   assert.ok(slideSrc.includes("onClick={() => skip.current()}") && slideSrc.includes('skip.current = () => arrive("fade");') && slideSrc.includes('rplate.current?.setAttribute("inert", "")'));
-  assert.ok(view.includes("{trip ? <v2.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} "));
+  assert.ok(view.includes("{trip && hv ? <hv.SlideTrip calm={calm} entry={trip.entry} approach={trip.approach} "));
   // THE FLY-PAST: over 1.2 s, ease-in, to 2.2×, each off its own side (the centre off its nearer side, a little down), gone in the last 0.3 s
   assert.equal(v2Mod.FLY_S, 1.2);
   assert.deepEqual([10, 41, 45, 50, 55, 59, 90].map(v2Mod.flyWay), ["l", "l", "cl", "cr", "cr", "r", "r"]);
@@ -1171,7 +1171,7 @@ test("THE LAPTOP REVIEW, 2026-12-12: no CAM stamp; a taller cast; three dashed p
   assert.equal(v2Mod.MONSTER_SPOT.tall.h, v2Mod.HALL_LINE.tall.h);
   assert.ok(v2css.includes(".fh.is-v2 .hv-hc{height:calc(var(--th) * var(--hk,1));}") && v2css.includes("@media(max-width:600px){.fh.is-v2 .hv-sh{--hk:.84;}}"));
   // (3) STARTING OUT: three dashed places, each its own tap, "Add cast" on its dark tag; the anomaly keeps its default
-  assert.ok(view.includes("const mine = !s && i < lits && !v2 ? auto?.stand[i] || null : null;") && view.includes("shade: !s && (!!v2 || i >= lits) };"));
+  assert.ok(view.includes("const mine = !s && i < lits && !hv ? auto?.stand[i] || null : null;") && view.includes("shade: !s && (!!hv || i >= lits) };"));
   const first = draw({ v2: v2Mod.HALL_V2 }, { monster: { picked: kit("keeper"), roster: [kit("keeper")] } });
   assert.equal(count(first, 'class="hv-hc is-add'), 3);
   assert.ok(first.includes(">KEEPER</b>"), "the anomaly stands there");
