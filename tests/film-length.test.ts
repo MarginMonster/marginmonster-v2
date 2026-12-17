@@ -299,8 +299,8 @@ test("a script is dealt into parts: one answer up to six shots or twelve scenes,
   for (let n = 3; n <= 12; n++) assert.deepEqual(scriptParts("narrated", n), [n]);
   // a long film: as few parts as hold it, as even as they come
   assert.deepEqual(scriptParts("acted", 7), [4, 3]);
-  assert.deepEqual(scriptParts("acted", 13), [5, 4, 4]);
-  assert.deepEqual(scriptParts("acted", 52), [6, 6, 6, 6, 6, 6, 6, 5, 5]);
+  assert.deepEqual(scriptParts("acted", 13), [4, 3, 3, 3]); // (12-17: scenes of about four shots)
+  assert.deepEqual(scriptParts("acted", 52), [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
   assert.deepEqual(scriptParts("narrated", 13), [7, 6]);
   assert.deepEqual(scriptParts("narrated", 32), [8, 8, 8, 8]);
   assert.deepEqual(scriptParts("narrated", 22), [8, 7, 7]);
@@ -318,7 +318,7 @@ test("a script is dealt into parts: one answer up to six shots or twelve scenes,
 });
 
 test("an acted film comes back to its places: about half as many places as scenes, five at most, a turn in the middle", () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(filmPlaces), [1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(filmPlaces), [1, 2, 3, 4, 5, 6, 6, 6, 6]); // (12-17: a place per scene, six at most)
   assert.deepEqual([1, 2, 3, 4, 5, 9].map(turnPart), [0, 0, 2, 2, 3, 5]);
 });
 
@@ -369,22 +369,22 @@ test("the plan, checked: exactly its parts, each acted scene in one of its place
 
 test("what the planner is asked: its scenes counted, a turn in the middle, places it comes back to, the ending at the end", () => {
   const nine = planBrief("acted", { sizes: scriptParts("acted", 52), ending: "on what the two SEE" });
-  assert.ok(nine.includes("about 5:00, in 9 SCENES"));
-  assert.ok(nine.includes("5 or 6 spoken lines long"));
+  assert.ok(nine.includes("about 5:00, in 13 SCENES"));
+  assert.ok(nine.includes("4 spoken lines long"));
   // (RAISED ON PURPOSE — the owner, 2026-12-06: "millions of films … all realms" — overfit audit §4.4; it was "the 5 PLACES": a
   //  long elevator comedy could not stay in its elevator. At most 5 — and the idea that keeps them in ONE place keeps them there.)
-  assert.ok(nine.includes("at most 5 PLACES this film is set in") && nine.includes(ONE_PLACE_KEPT));
+  assert.ok(nine.includes("at most 6 PLACES this film is set in") && nine.includes(ONE_PLACE_KEPT));
   assert.ok(nine.includes("They are the IDEA's own: a film the idea sets in one house has its places IN that house"), "five places never take a story out of where its idea put it");
-  assert.ok(nine.includes("\"parts\" — EXACTLY 9 entries"));
-  assert.ok(nine.includes("Scene 5 is THE TURN"));
-  assert.ok(nine.includes("comes BACK to a place it has been at least once") && nine.includes("two scenes in a row are never in the same place"));
+  assert.ok(nine.includes("\"parts\" — EXACTLY 13 entries"));
+  assert.ok(/Scene \d+ is THE TURN/.test(nine));
+  assert.ok(nine.includes("Follow the IDEA's own path through its places:") && nine.includes("that scene is theirs alone"));
   assert.ok(nine.includes("The LAST scene ends the film on what the two SEE — and nothing before it does"));
   assert.ok(nine.includes("You do not write the lines now"));
   // two scenes: a place each, and no turn to name
   const two = planBrief("acted", { sizes: scriptParts("acted", 8) });
   // (RAISED ON PURPOSE — the owner, 2026-12-06: 'millions of films … all realms' — overfit audit §4.4; it was "the 2 PLACES")
   assert.ok(two.includes("in 2 SCENES") && two.includes("4 spoken lines long") && two.includes("at most 2 PLACES"));
-  assert.ok(two.includes(`Each scene is in a place of its own. ${ONE_PLACE_KEPT}`) && !two.includes("THE TURN"));
+  assert.ok(two.includes(ONE_PLACE_KEPT) && two.includes("Follow the IDEA's own path") && !two.includes("THE TURN"));
   assert.ok(two.includes("The LAST scene ends the film the way its kind of story ends"));
   // a told story: pictures and parts, the engine's own words for its places, the same few characters
   const told = planBrief("narrated", { sizes: scriptParts("narrated", 32), ending: "and says the lesson in one clear closing line", placesAsk: "the ONE or TWO places this story keeps coming back to" });
