@@ -168,8 +168,12 @@ export function takeCastOf(o: { cast: ReadonlyArray<CastIn> | null | undefined; 
   for (const c of o.cast || []) {
     const name = String(c?.name || "").replace(/\s+/g, " ").trim();
     const id = stockIdOfFace(c?.faceUrl);
-    if (!name || !id || !ELEMENT_CAST_IDS.includes(id) || c?.kind === "cartoon" || c?.kind === "monster" || c?.role === "threat") continue;
-    if (!cast.some((x) => nameToken(x.name) === nameToken(name))) cast.push({ name, id, ...(c?.ownVoice ? { ownVoice: true as const } : {}) });
+    // (A STOCK CREATURE IS SENT TOO — live 2026-12-17: 'Nobody Called Four' named The Keeper but handed Kling only JAMAL, and Kling
+    //  invented a skeleton in plastic sheeting. A creature with its four pictures on disk goes as an element of pictures only:
+    //  no voice is bound to it.)
+    const figure = !!id && ELEMENT_FIGURE_IDS.includes(id) && (c?.kind === "monster" || c?.role === "threat");
+    if (!name || !id || c?.kind === "cartoon" || (!figure && (!ELEMENT_CAST_IDS.includes(id) || c?.kind === "monster" || c?.role === "threat"))) continue;
+    if (!cast.some((x) => nameToken(x.name) === nameToken(name))) cast.push({ name, id, ...(c?.ownVoice || figure ? { ownVoice: true as const } : {}) });
   }
   const aspect = o.aspect === "16:9" || o.aspect === "1:1" ? o.aspect : "9:16";
   return cast.length ? { cast, aspect } : null;

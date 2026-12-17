@@ -100,7 +100,9 @@ test("a film's actors who go to Kling: stock portraits with elements, in a photo
     { name: "GUS", faceUrl: "/avatars/gus_0.jpg" },
     { name: "", faceUrl: "/avatars/raj_0.jpg" },
   ];
-  assert.equal(takeCastOf({ cast: others }, ON), null);
+  // (…except a STOCK CREATURE with its four pictures on disk: it goes, pictures only — 2026-12-17, the Keeper was invented)
+  assert.deepEqual(takeCastOf({ cast: others }, ON), { cast: [{ name: "HOWL", id: "howl", ownVoice: true }], aspect: "9:16" });
+  assert.equal(takeCastOf({ cast: others.filter((c) => c.name !== "HOWL") }, ON), null);
   // one actor under one name
   assert.equal(takeCastOf({ cast: [...FILM_CAST, { name: "VALENTINA", faceUrl: "/avatars/valentina_1.jpg" }] }, ON)!.cast.length, 2);
   assert.equal(actedElementsOn({}), true);
