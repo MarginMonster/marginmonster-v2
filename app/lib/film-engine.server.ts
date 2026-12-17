@@ -25,6 +25,7 @@
 import fs from "node:fs";
 import { STOCK_CHARACTERS } from "./stock-characters";
 import { stockIdOfFace } from "./take-elements";
+import { nameTok } from "./character-prompts";
 import path from "node:path";
 import crypto from "node:crypto";
 import { db } from "../db.server";
@@ -67,7 +68,7 @@ import { WHAT_FRIGHTENS, fillPlaceMarks, inheritPlaces, keepGuess, mainMarkOf, n
 // PROPS & MOVES (2026-11-26, SPEC-S16): what a told story's characters always have, their moves — and nobody else's character
 import { ORIGINAL_CAST, castMoves, dealMarkThings, franchiseIn, markForFormat, markLead, markOf, markWriter, normalizeCastEntry, peelMark, scrubFranchise, setMarkIn, withMark } from "./character-mark";
 import { castEntry, sameCharacter } from "./story-picture";
-import { HORROR_CLASSIC, HORROR_FAMILIAR, HORROR_GORE, HORROR_SAFETY, HORROR_SCARES, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from "./premise-rules";
+import { HORROR_CLASSIC, HORROR_FAMILIAR, HORROR_GORE, HORROR_SAFETY, HORROR_SCARES, HORROR_SCARES_STILL, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from "./premise-rules";
 import { DRAMA_BRIEF, GENRE_FILMS, backdropsOf, genreLook, genreTemplate, nudgeFor, startLine, worldFor, FANTASY_TODAY } from "./film-genres";
 // (2026-11-26) the anime maker: six drawn styles, each a told template of its own
 import { ANIME_STYLES, DRAWN_WORLD, animeBrief, animeTemplate } from "./anime-styles";
@@ -717,6 +718,8 @@ export async function previewFilmTreatment(opts: {
   toldSecs?: number;
   /** Horror: the member's Blood & gore switch (premise-rules.ts → HORROR_GORE / HORROR_CLASSIC) */
   gore?: boolean;
+  /** told over still pictures (Narrated Pictures): nothing in a picture can jump, so no jump scare is asked (the owner 12-17) */
+  still?: boolean;
   contentLang?: string | null;
   productTitle?: string;
   productDescription?: string;
@@ -1259,7 +1262,7 @@ export async function previewFilmTreatment(opts: {
   const safetyLine = tmpl.childSafe
     ? `SAFETY: this is for very young children — keep it 100% wholesome and G-rated: happy, gentle and safe. NOTHING scary, sad, violent, adult or unsafe; no real named people or brands; invent no claims.`
     : tmpl.key === "horror"
-    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR} ${HORROR_SCARES}`
+    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR} ${opts.still ? HORROR_SCARES_STILL : HORROR_SCARES}`
     : plainWords ? STORY_SAFETY_PLAIN : STORY_SAFETY;
   // The template brief says "a full ~2-minute MUSIC VIDEO … across several vivid settings" — say what a
   // short cut actually is, so the brief doesn't fight the hook-sized lyric budget above.
@@ -2617,11 +2620,14 @@ export async function previewFilmTreatment(opts: {
   if (freeLines && list.length) {
     try {
       const { headWriterAsk, takeHeadWriter, HEAD_WRITER_SCHEMA } = await import("./head-writer");
-      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: (cast || []).map(String), scenes: list, seconds: Number(opts.targetSeconds) || undefined }), {
+      // (THE CHOSEN CREATURE IS CAST TOO — 12-17: the head writer was handed only the writer's own list, which leaves an acted film's
+      //  threat out; it called Grey "a third figure who is not in THE CAST", and its fix turned him into "the child-shaped thing")
+      const headCast = [...(cast || []).map(String), ...picked.filter((p) => !(cast || []).some((c) => nameTok(String(c)) === nameTok(p.name))).map((p) => `${p.name} — ${p.desc}`)];
+      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined }), {
         model: "claude-opus-5", maxTokens: 4000,
         jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
       });
-      const took = takeHeadWriter(list, JSON.parse(raw), (cast || []).map(String));
+      const took = takeHeadWriter(list, JSON.parse(raw), headCast);
       list = took.scenes;
       headNote = { problems: took.problems, changed: took.changed }; void headNote;
       console.log(`[film] head writer: ${took.changed} shot(s) rewritten — ${took.problems.join("; ").slice(0, 400) || "no problems found"}`);
@@ -2634,11 +2640,11 @@ export async function previewFilmTreatment(opts: {
         const note = coldReadNote(JSON.parse(read), genreName);
         console.log(`[film] cold read: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (note) {
-          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: (cast || []).map(String), scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note }), {
+          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note }), {
             model: "claude-opus-5", maxTokens: 4000,
             jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
           });
-          const again = takeHeadWriter(list, JSON.parse(raw2), (cast || []).map(String));
+          const again = takeHeadWriter(list, JSON.parse(raw2), headCast);
           list = again.scenes;
           console.log(`[film] head writer after the cold read: ${again.changed} shot(s) rewritten — ${again.problems.join("; ").slice(0, 300)}`);
         }

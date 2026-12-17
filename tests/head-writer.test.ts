@@ -37,7 +37,7 @@ test("a rewrite is taken only where it keeps the shape: same count, same speaker
 test("the engine runs the pass on lean films only, and any trouble leaves the script as written", () => {
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes("if (freeLines && list.length) {"));
-  assert.ok(src.includes("const took = takeHeadWriter(list, JSON.parse(raw), (cast || []).map(String));"));
+  assert.ok(src.includes("const took = takeHeadWriter(list, JSON.parse(raw), headCast);") && src.includes("const headCast = [...(cast || []).map(String), ...picked.filter("), "the chosen creature is in the cast it checks against (12-17)");
   assert.ok(src.includes("} catch (e) { console.error(`[film] head writer pass skipped:"));
 });
 
