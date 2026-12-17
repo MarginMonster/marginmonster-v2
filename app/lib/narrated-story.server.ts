@@ -551,7 +551,7 @@ export async function narratedSceneSeeds(o: {
       const leanOf = (withPlace: boolean): string => {
         const who = here.map((c, n) => `Image ${n + 1} is ${c.name}${(c.kind || "person") === "person" ? "" : " — this exact figure, not a person in a costume"}.`);
         const extra = sheet ? [`Image ${here.length + 1} shows the other people in this scene.`] : [];
-        const plc = withPlace && placeUrl ? [`Image ${people.length + 1} shows the place: this is that place, seen from where a person stands in it — not the sheet itself. Every picture of this story here shows the SAME room: the same furniture, walls, fixtures and layout; only the light and the moment change.`] : [];
+        const plc = withPlace && placeUrl ? [`Image ${people.length + 1} shows the place: this is that place, seen from where a person stands in it — not the sheet itself. Every picture of this story here shows the SAME room: the same furniture, walls, fixtures and layout — seen from a new camera angle each time (a different side, height or distance), as the light and the moment change.`] : [];
         const stand = standIns[k] ? [`"${standIns[k]}" is ${creatures[0]}.`] : [];
         return [
           `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}`,
