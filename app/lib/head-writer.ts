@@ -53,6 +53,23 @@ export function coldReadNote(answer: unknown, genre: string): string {
   return [`A viewer who saw ONLY the film (not the idea) understood: ${String(a.story ?? "").trim()}`, `They took the ${/comedy/i.test(genre) ? "joke" : "turn"} to be: ${point || "(nothing)"}`, lost.length ? `They were lost at: ${lost.join(" | ")}` : "", broken.length ? `The film CONTRADICTS ITSELF at (fix every one — rule 7): ${broken.join(" | ")}` : ""].filter(Boolean).join("\n");
 }
 
+/* THE BEAT CHECK (12-17 — the owner's Christmas-basement idea: "the lightbulb breaks" never happened in three scripts). The cold
+ * read is blind to the idea on purpose; this reader holds the IDEA against the script and lists each thing the idea says HAPPENS
+ * that no shot SHOWS — the head writer is handed that list and must put each one on screen. */
+export function beatCheckAsk(o: { idea: string; scenes: ReadonlyArray<ReviewShot> }): string {
+  return [
+    `THE IDEA the customer wrote:\n${o.idea.trim()}`,
+    `THE SCRIPT:\n${sheetOf(o.scenes)}`,
+    'Break the IDEA into its beats — each thing it says someone does, sees, hears or feels, or that HAPPENS (an object moves, a light breaks, someone charges). For each beat, check that some shot\'s VISUAL or line SHOWS it, in the idea\'s order. Return "missing": every beat no shot shows, or shows out of order, said plainly (e.g. "the lightbulb breaks before she charges"); empty if every beat is on screen.',
+  ].join("\n\n");
+}
+export const BEAT_CHECK_SCHEMA = { type: "object", properties: { missing: { type: "array", items: { type: "string" } } }, required: ["missing"], additionalProperties: false } as const;
+export function beatCheckNote(answer: unknown): string {
+  const a = (answer && typeof answer === "object" ? answer : {}) as { missing?: unknown };
+  const m = Array.isArray(a.missing) ? a.missing.map((x) => String(x).trim()).filter(Boolean).slice(0, 8) : [];
+  return m.length ? `The IDEA's beats NOT on screen (put EVERY one into a shot's VISUAL, in the idea's order — rule 9): ${m.join(" | ")}` : "";
+}
+
 /** The one request. `coldRead`: what a viewer without the idea made of it (coldReadNote) — the second pass fixes that. */
 export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyArray<string>; scenes: ReadonlyArray<ReviewShot>; seconds?: number; coldRead?: string }): string {
   const sheet = sheetOf(o.scenes);

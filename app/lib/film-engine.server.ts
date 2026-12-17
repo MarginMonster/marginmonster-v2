@@ -2640,13 +2640,20 @@ export async function previewFilmTreatment(opts: {
       // THE COLD READ (head-writer.ts): the script as rewritten, read by someone who never saw the idea; where they were lost
       // (or, in a comedy, saw no joke), one more head-writer pass is handed their misreading. Any trouble: as it stands.
       try {
-        const { coldReadAsk, coldReadNote, COLD_READ_SCHEMA } = await import("./head-writer");
+        const { coldReadAsk, coldReadNote, COLD_READ_SCHEMA, beatCheckAsk, beatCheckNote, BEAT_CHECK_SCHEMA } = await import("./head-writer");
         const genreName = tmpl.name || tmpl.key;
         // (the owner 12-17: "BEAT THE WRITERS ASSES TILL THE FUCKING GET IT" — read, fix, read AGAIN: up to two rounds, until a
         //  viewer finds nothing lost and nothing contradicting itself)
         for (let round = 1; round <= 2; round++) {
         const read = await anthropicText(coldReadAsk({ genre: genreName, scenes: list }), { model: "claude-opus-5", maxTokens: 1200, jsonSchema: { name: "cold_read", schema: COLD_READ_SCHEMA as unknown as Record<string, unknown> } });
-        const note = coldReadNote(JSON.parse(read), genreName);
+        const blind = coldReadNote(JSON.parse(read), genreName);
+        // (…and THE BEAT CHECK: the idea held against the script — every beat it names is on screen)
+        let beats = "";
+        if (topic && topic.trim().length > 20) {
+          try { beats = beatCheckNote(JSON.parse(await anthropicText(beatCheckAsk({ idea: topic, scenes: list }), { model: "claude-opus-5", maxTokens: 800, jsonSchema: { name: "beat_check", schema: BEAT_CHECK_SCHEMA as unknown as Record<string, unknown> } }))); } catch { /* as it stands */ }
+          console.log(`[film] beat check ${round}: ${beats ? beats.slice(0, 300) : "every beat on screen"}`);
+        }
+        const note = [blind, beats].filter(Boolean).join("\n");
         console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (!note) break;
         {
