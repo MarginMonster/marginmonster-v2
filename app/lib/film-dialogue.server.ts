@@ -315,6 +315,7 @@ const trimClipOf = trimClip;
 import { takeCastOf } from "./take-elements";
 import { elementsTake, takeCastRun, withTakeCast } from "./take-elements.server";
 import { horrorEventTake } from "./acted-event-take.server";
+import { creatureActsIn } from "./acted-event-take";
 const dialogueClipOf = dialogueClip;
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -5744,7 +5745,7 @@ export async function generateTestMovie(opts: {
     // (…ending on the picture of what it does to its place, when it does something and that picture came — S12)
     // (HORROR'S ENDING, FILMED FROM THE CAST — acted-event-take.ts, the owner 12-17: the last silent shot of a horror film is asked
     //  of the engine the narrated films use, from the cast's and the creature's own pictures; "" = made as before)
-    const eventUrl = horror && silent && i === treatment.scenes.length - 1
+    const eventUrl = horror && silent && (i === treatment.scenes.length - 1 || creatureActsIn(scene.visual, castActors))
       ? await horrorEventTake({ actors: castActors, base, place: String((scene as { where?: string }).where || ""), visual: String(scene.visual || ""), seconds: clipSecs, aspect, thing: String((scene as { thing?: string }).thing || "") || null, stage: `testmovie-${i}` })
       : "";
     const clipUrl = eventUrl || await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}`, clipSecs, aspect, undefined, alive, endImage);

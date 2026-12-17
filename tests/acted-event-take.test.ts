@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { actedEventTakeOn, eventCastOf } from "../app/lib/acted-event-take.ts";
+import { actedEventTakeOn, creatureActsIn, eventCastOf } from "../app/lib/acted-event-take.ts";
 
 test("the horror ending is filmed from the cast's own pictures, the creature marked", () => {
   const cast = eventCastOf([
@@ -21,5 +21,12 @@ test("it can be switched off, and the render falls back to the old clip on any f
   assert.equal(actedEventTakeOn({ ACTED_HORROR_EVENT_TAKE: "off" }), false);
   const src = readFileSync(new URL("../app/lib/film-dialogue.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes("const clipUrl = eventUrl || await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}`, clipSecs, aspect, undefined, alive, endImage);"));
-  assert.ok(src.includes("horror && silent && i === treatment.scenes.length - 1"));
+  assert.ok(src.includes("horror && silent && (i === treatment.scenes.length - 1 || creatureActsIn(scene.visual, castActors))"));
+});
+
+test("every shot the creature acts in is a creature moment, not only the last (12-17)", () => {
+  const actors = [{ name: "Daniel", faceUrl: "/x.jpg" }, { name: "Grey", faceUrl: "/avatars/grey_0.jpg", kind: "monster" }];
+  assert.equal(creatureActsIn("Grey lurches out from behind the boxes toward Mei", actors), true);
+  assert.equal(creatureActsIn("Daniel grabs the torch from the shelf", actors), false);
+  assert.equal(creatureActsIn("Grey is a dark shape far behind them", actors), false);
 });

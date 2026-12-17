@@ -579,7 +579,7 @@ test("an acted film's takes are asked inside its cast; a re-roll's inside its fi
   // (over the shoulder: the listener, set where the cut is made, before the take)
   const back = "    if (overShoulder && otherOf) shotBacks.set(i, otherOf);\n";
   assert.equal(count(film, back), 1);
-  assert.ok(film.indexOf(back) > film.indexOf("seedAbs = abs(pic); overShoulder = true;") && film.indexOf(back) < film.indexOf("const clipUrl = await dialogueClip("));
+  assert.ok(film.indexOf(back) > film.indexOf("seedAbs = abs(pic); overShoulder = true;") && film.indexOf(back) < film.indexOf("const clipUrl = eventUrl || await dialogueClip("));
   // the re-roll
   const regen = EDIT.slice(EDIT.indexOf("export async function regenerateFilmShot"), EDIT.indexOf("export async function engineTestFilmShot"));
   assert.ok(EDIT.includes("const renderDialogueClipToOf = renderDialogueClipTo;"));

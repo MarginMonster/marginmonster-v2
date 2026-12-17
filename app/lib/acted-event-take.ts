@@ -23,3 +23,12 @@ export function eventCastOf(actors: ReadonlyArray<Actor>, base: string, thingNam
   return out;
 }
 
+
+/** A SHOT THE CREATURE ACTS IN (the owner 12-17: several altercations in a long film): its VISUAL names a creature of the cast and has it
+ *  DO something — not only be there. The last silent shot of a horror film is always one (horrorEventTake's caller). */
+export const CREATURE_ACTS = /\b(grabs?|grabbing|seiz(?:es|ing|e)|lunges?|lunging|drags?|dragging|rush(?:es|ing)?|charges?|charging|pounces?|yanks?|snatch(?:es)?|attacks?|leaps?|lurch(?:es|ing)?|shambles?|lurches|steps? (?:in|out|closer|toward)|moves? toward|crawls?|crawling|reaches? for|bursts?|slams?|is suddenly)\b/i;
+export function creatureActsIn(visual: string | null | undefined, actors: ReadonlyArray<Actor>): boolean {
+  const v = String(visual || "");
+  if (!CREATURE_ACTS.test(v)) return false;
+  return actors.some((a) => (a.kind === "monster" || a.role === "threat") && !!a.name && v.toLowerCase().includes(String(a.name).toLowerCase()));
+}
