@@ -2659,7 +2659,9 @@ export async function generateTestMovie(opts: {
    * shots chain among themselves, and the first shot after it is a straight cut to the place's own picture — the other
    * has come in. A picture that will not come: the stretch is filmed with the two, as before, and the log says so.
    * The same films the one-person place is for (soloWhole — computed here, used as `soloBy` below); never beside one. */
-  const soloWhole: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon && !castHasCreature
+  // (12-17: a creature film too — "mei is in that basement shot and shouldn't be": Daniel went down ALONE, Mei only called
+  //  down the stairs; the picture of a one-person place binds the creature in when its shot shows it — soloPlacePicture `thing`)
+  const soloWhole: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon
     ? soloPlaces({ pair: [spkA, spkB], places: scenesArr.map((_, j) => locKeyAt(j)), leads, solos: scenesArr.map((s) => s.solo), visuals: scenesArr.map((s) => s.visual), empty: scenesArr.map((s) => beatOf(s) === "insert") })
     : {};
   let soloRunPlan: SoloRun | null = null;

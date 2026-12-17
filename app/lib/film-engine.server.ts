@@ -1427,7 +1427,8 @@ export async function previewFilmTreatment(opts: {
     // (…and nobody goes off alone in a film with a creature or a character chosen: the engine makes no one-person place
     //  there — film-dialogue.server.ts → soloBy, `!castHasCreature` — so a writer told it may write one would have its
     //  "alone" scene filmed with the other standing in the room, the very fault the rule is there to end. Review, 2026-12-01.)
-    const twoOnly = grammarPeople.length <= 2 && !actedThreat && !picked.some((c) => c.kind === "monster" || c.kind === "cartoon");
+    // (12-17: a creature film may send one of the two somewhere alone too — the basement, the attic)
+    const twoOnly = grammarPeople.length <= 2 && !picked.some((c) => c.kind === "cartoon");
     // (EVERY SCENE OF A LONG FILM is told its size too — the whole film's length, which of its shots it is, and what that part of
     //  a story this size does: film-length.ts → sceneSize. Until the writer lab, round 3, only its PLAN was: the scene that ends a
     //  75-second film was never told its last shot lands the punch line.)

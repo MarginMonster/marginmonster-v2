@@ -1627,7 +1627,7 @@ export function soloSceneOf(what: unknown, names: ReadonlyArray<string | null | 
 }
 /** …and what that scene's writer is told. */
 export const soloScene = (name: string, other?: string | null): string =>
-  `THIS SCENE IS ${name} ALONE — the one exception to "these same two in every shot": ${one(other) || "the other one"} is somewhere else. EVERY shot of this scene has one more field, "solo": "${name}"; no VISUAL here names or shows ${one(other) || "the other one"}; and every line is ${name}'s — said to themselves, or to whoever the story has in this room — or the shot has no line.`;
+  `THIS SCENE IS ${name} ALONE — the one exception to "these same two in every shot": ${one(other) || "the other one"} is somewhere else. EVERY shot of this scene has one more field, "solo": "${name}"; no VISUAL here names or shows ${one(other) || "the other one"}; and every line is ${name}'s — said to themselves, or to whoever the story has in this room — or ${one(other) || "the other one"}'s VOICE heard from somewhere else (calling down the stairs, through a door), never seen — or the shot has no line.`;
 const ALONE_SAID = /\b(?:alone|by (?:her|him|them)sel(?:f|ves)|on (?:her|his|their) own)\b/i;
 const namedIn = (name: string, text: string): boolean => { const k = nameKey(name); if (!k) return false; try { return new RegExp(`(?<![\\p{L}\\p{N}])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text); } catch { return false; } };
 /** WHICH PLACE HAS ONE OF THE TWO ALONE — by place key, the one who is there. A place is a one-person place when every
@@ -1643,7 +1643,9 @@ export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; 
   const order: string[] = [];
   for (const p of o.places) if (!order.includes(p)) order.push(p);
   for (const place of order) {
-    if (place === first || place === last) continue;
+    // (12-17: the LAST place may be one person's too — the one who went down to the basement alone)
+    if (place === first) continue;
+    void last;
     const at = o.places.map((p, i) => (p === place ? i : -1)).filter((i) => i >= 0);
     const speakers = at.map((i) => one(o.leads[i])).filter(Boolean).map((l) => nameKey(l));
     const marks = at.map((i) => nameKey(o.solos?.[i]));
@@ -1652,8 +1654,9 @@ export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; 
     const words = at.map((i) => one(o.visuals?.[i]));
     for (const who of pair) {
       const other = pair.find((p) => nameKey(p) !== nameKey(who)) || "";
-      if (speakers.some((s) => s !== nameKey(who))) continue;
       const marked = held.length > 0 && held.every((m) => m === nameKey(who));
+      // (the other may be HEARD there — calling down the stairs — when the writer marked the place theirs alone and no VISUAL shows the other)
+      if (speakers.some((s) => s !== nameKey(who)) && !(marked && !words.some((w) => namedIn(other, w)))) continue;
       const said = !marks.some(Boolean) && !words.some((w) => namedIn(other, w)) && words.some((w) => namedIn(who, w) && ALONE_SAID.test(w));
       if (marked || said) return { [place]: who };
     }
