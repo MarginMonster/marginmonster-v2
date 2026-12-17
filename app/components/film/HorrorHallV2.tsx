@@ -2296,7 +2296,7 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-tell[data-pick=told] .hv-tell-best{background:#E5F4EC;color:#0C7A46;}
 .fh.is-v2 .fh-tell[data-pick=acted] .hv-tell-best{background:#F0E8FB;color:#6B3FA8;}
 /* (the owner 12-17: the type cards' films "slightly larger on desktop… to show all video" — the whole square frame, no zoom) */
-@media(min-width:1024px){.fh.is-v2 .fh-tells .fh-tell .fh-vid{flex:none;aspect-ratio:1 / 1;max-height:none;min-height:0;width:100%;}.fh.is-v2 .fh-tells .fh-tell[data-pick] .fh-vid>img,.fh.is-v2 .fh-tells .fh-tell[data-pick] .fh-vid>video{width:100%;left:0;right:0;object-fit:cover;object-position:50% 50%;}}
+@media (min-width:1024px){.fh.is-v2 .fh-tells .fh-tell .fh-vid{flex:none;aspect-ratio:1 / 1;max-height:none;min-height:0;width:100%;}.fh.is-v2 .fh-tells .fh-tell[data-pick] .fh-vid>img,.fh.is-v2 .fh-tells .fh-tell[data-pick] .fh-vid>video{width:100%;left:0;right:0;object-fit:cover;object-position:50% 50%;}}
 .fh.is-v2 .fh-tell .fh-vid>.hv-tell-cap{position:absolute;left:6%;right:6%;bottom:9%;z-index:3;font:800 12px/1.15 Poppins,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85);pointer-events:none;}
 .fh.is-v2 .fh-tell>em{white-space:nowrap !important;}
 .fh.is-v2 .hv-tell-cc{display:block;margin:6px 0 0;font:600 11.5px/1.3 Poppins,sans-serif;color:#4A554E;}

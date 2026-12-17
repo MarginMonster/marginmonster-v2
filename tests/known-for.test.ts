@@ -24,7 +24,9 @@ test("the writer is handed them as a choice — one if it lifts the story, never
   assert.ok(engine.includes("Array.isArray(c?.knownFor) && c.knownFor.length ? c.knownFor : stock?.knownFor"), "the member's own words first, else the stock creature's");
   const page = read("app", "routes", "web.film.tsx");
   assert.ok(page.includes("cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })"));
-  assert.ok(page.includes("<FilmHouse key={room.key} room={room} known={knownBox}"), "the box sits under the idea in the Horror hub");
+  assert.ok(!page.includes("known={knownBox}"), "(12-17: on the creature's ID card, not under the idea)");
+  assert.ok(read("app", "routes", "web.presenters.tsx").includes("<KnownForBox t={t} name={c.name} lines={knownLines} own={c.custom}"));
+  assert.ok(read("app", "components", "CharacterForge.tsx").includes("fd.set(\"avatarKnownFor\", JSON.stringify(knownNew))"), "asked when a creature is made");
 });
 
 test("a member's own creature keeps what it is known for ON THE ACCOUNT (the owner 12-17: \"have it store all custom character data\")", () => {
@@ -35,12 +37,12 @@ test("a member's own creature keeps what it is known for ON THE ACCOUNT (the own
   assert.ok(lib.includes("...(knownForOfRow(r).length ? { knownFor: knownForOfRow(r) } : {}),"), "read back with the character");
   const page = read("app", "routes", "web.film.tsx");
   assert.ok(page.includes("if (intent === \"saveKnownFor\") {"));
-  assert.ok(page.includes("if (ownKnown(id)) saveKnownSoon(id, next); else {"), "own creatures save to the account; stock edits stay on the device");
-  assert.ok(page.includes("STOCK_CREATURES.find((c) => c.id === id)?.knownFor || d.customKnown?.[id] || []"));
+  assert.ok(read("app", "routes", "web.presenters.tsx").includes("if (c.custom) { if (knownTimer.current)"), "own creatures save to the account; stock edits stay on the device");
+  assert.ok(page.includes("const knownOf = (id: string): string[] => d.customKnown?.[id] || knownEdits[id] || [];"));
 });
 
 test("Grey and every newer creature are found in BOTH lists, on the page and for the writer (12-17: Grey showed as a member's own creature)", () => {
   assert.ok([...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].some((c) => c.id === "grey" && c.knownFor?.length === 3));
-  assert.ok(read("app", "routes", "web.film.tsx").includes("const STOCK_CREATURES = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS];"));
+  assert.equal(read("app", "routes", "web.film.tsx").includes("PREVIEW_STOCK_CHARACTERS"), false, "the Movie Maker never reads the preview list (stock-preview.test)");
   assert.ok(read("app", "lib", "film-engine.server.ts").includes("const stock = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((s) => s.id === stockIdOfFace(c?.faceUrl));"));
 });

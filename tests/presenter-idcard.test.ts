@@ -283,7 +283,7 @@ test("on inspection: the character view shows the card, and everything the old l
   assert.equal(count(view, "<CastIdCard"), 1);
   assert.ok(view.includes("          <CastIdCard\n            {...cardOf(c, t)}\n            lead={isBrandFace}\n"));
   // it stands where the loose lines stood: under the badge, above the error line, the Outfits and the Voice
-  const order = ['<span className={`pc-badge', "<CastIdCard", '{fetcher.data?.error ? <p className="pc-err" role="alert">{fetcher.data.error}</p> : null}\n\n          {/* Outfits */}', "{/* Voice */}", '{danger("in")}'].map((s) => view.indexOf(s));
+  const order = ['<span className={`pc-badge', "<CastIdCard", '{fetcher.data?.error ? <p className="pc-err" role="alert">{fetcher.data.error}</p> : null}\n          {/* KNOWN FOR', '{/* Outfits */}', "{/* Voice */}", '{danger("in")}'].map((s) => view.indexOf(s));
   assert.ok(order.every((at) => at > 0), JSON.stringify(order));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   // THE FACTS' MEANING — who they are, energy, the age when it is known, how many outfits, whether one turns.

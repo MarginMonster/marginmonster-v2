@@ -1268,7 +1268,7 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
              // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA" — and it says what that length is FOR)
              const lenLast = v2 && length ? (
                <div className="fh-sec hv-sec-len">
-                 <div className="fh-lab"><i>{String(lenStep ?? 5 + topSteps).padStart(2, "0")}</i><span>{t("How long?")}</span>
+                 <div className="fh-lab"><i>{String(lenStep ?? 4 + topSteps).padStart(2, "0")}</i><span>{t("How long?")}</span>
                    <span className="hv-how">{t(lengthUse(length.secondsOf ? length.secondsOf(length.value) : 0))}</span>
                  </div>
                  <div id="fh-len"><LengthSlider {...length} t={t} /></div>

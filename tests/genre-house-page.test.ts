@@ -114,8 +114,8 @@ test("Drama's teller, picked in an Acted house: the telling switches FIRST, so t
 
 test("Horror is Horror: its sheet unchanged to the byte, and its file imports nothing new", () => {
   const css = view.slice(view.indexOf("export const FILM_HOUSE_CSS"));
-  // (taken 2026-12-06, before the genre houses were built; retaken 2026-12-16 for the Blood & gore switch)
-  assert.equal(crypto.createHash("sha256").update(css).digest("hex"), "cd7906dee6141ed119ff770c4d56ff6a4483c9ba11db1d42b5b313f6c864033b");
+  // (taken 2026-12-06, before the genre houses were built; retaken 2026-12-16 for the Blood & gore switch, 2026-12-17 for shape inside the type step)
+  assert.equal(crypto.createHash("sha256").update(css).digest("hex"), "277c78b3176b4a2124f6b126586cf6f89b5895c0514041318cbe8511c5ea1a3c");
   // the genre's types only — erased when it is built — and nothing of the genre pieces' (they are handed in)
   assert.ok(view.includes('import type { GenreScene, SpecialItem } from "../../lib/film-houses";'));
   assert.ok(!/from "\.\/GenreHouseParts"|from "\.\/genre-house-css"/.test(view));

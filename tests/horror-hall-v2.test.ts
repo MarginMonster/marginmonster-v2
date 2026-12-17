@@ -441,7 +441,7 @@ test("STUPID-PROOF: every step says in one plain line what to do — from the ho
   assert.equal(count(on, `<span class="hv-how">${steps.cast}</span>`), 0);
   assert.ok(on.includes('<div class="fh-lab hv-castlab"><span>Your cast · tap to change</span></div>'));
   // THE ORDER (the owner, 2026-12-15): 02 Type of video, 03 Shape, 04 What happens — drawn in that order by CSS, numbered so here
-  assert.deepEqual([...on.matchAll(/<div class="fh-lab"><i>(\d\d)<\/i><(?:label|span)[^>]*>([^<]+)</g)].map((m) => m[1] + " " + m[2]), ["04 What happens?", "02 Type of video", "03 Shape", "05 How long?"]);
+  assert.deepEqual([...on.matchAll(/<div class="fh-lab"><i>(\d\d)<\/i><(?:label|span)[^>]*>([^<]+)</g)].map((m) => m[1] + " " + m[2]), ["03 What happens?", "02 Type &amp; shape", "04 How long?"]);
   assert.ok(on.includes(`<small>${steps.monster}</small>`), "the monster's line on its tile");
   for (const k of ["idea", "tells"] as const) assert.ok(view.includes(`{t(v2.shelf.steps.${k})}`), k);
   // a different house's shelf is said instead — nothing about Horror is written in the house
@@ -1009,7 +1009,7 @@ test("TYPE OF VIDEO, LIVE CARDS ON A PHONE TOO (\"must be LIVE CARDS cycling thr
   const on = draw({ v2: v2Mod.HALL_V2 });
   for (const n of ["Narrated Pictures", "Narrated Video", "Acted"]) assert.ok(on.includes(`<span class="hv-chip-n" aria-hidden="true">${n}</span>`), n);
   // the heading (the Horror house's own: the room's own words stay for every other house)
-  assert.ok(view.includes('{v2 ? t("Type of video") : t(room.pick)}') && on.includes(">Type of video<"));
+  assert.ok(view.includes('{v2 ? t(shape ? "Type & shape" : "Type of video") : t(room.pick)}') && on.includes(">Type &amp; shape<"));
   // only the house's three ways are cards — never a blank fourth
   assert.ok(view.includes("const tellPicks = v2 ? picks.filter((p) => !!v2.tellChip[p.key]) : picks;"));
   // the chosen one, once: its name, what it is, its price a second
