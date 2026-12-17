@@ -39,3 +39,11 @@ test("round 9: a room the other is never seen in is the one person's, even when 
   const visuals = ["JAMAL and VALENTINA hang ornaments.", "JAMAL wipes his hands.", "JAMAL starts down while VALENTINA holds the door.", "JAMAL crouches by the bins.", "An ornament rolls to JAMAL's boot.", "THE KEEPER stands in the corner; JAMAL freezes.", "The bulb bursts; JAMAL stands frozen in the spill of light."];
   assert.equal(soloPlaces({ pair: ["JAMAL", "VALENTINA"], places, leads, solos, visuals }).basement, "JAMAL");
 });
+
+test("round 9's last shot: 'cuts to black on VALENTINA's scream from the stairs' is her voice, not her", () => {
+  const places = ["living", "living", "stairs", "basement", "basement", "basement"];
+  const leads = ["VALENTINA", "JAMAL", "JAMAL", "JAMAL", "JAMAL", null];
+  const solos = ["", "", "", "JAMAL", "", ""];
+  const visuals = ["JAMAL and VALENTINA hang ornaments.", "JAMAL wipes his hands.", "JAMAL starts down while VALENTINA holds the door.", "JAMAL crouches by the bins.", "THE KEEPER stands in the corner; JAMAL freezes.", "THE KEEPER charges JAMAL and the picture cuts to black on VALENTINA's scream from the stairs."];
+  assert.equal(soloPlaces({ pair: ["JAMAL", "VALENTINA"], places, leads, solos, visuals }).basement, "JAMAL");
+});

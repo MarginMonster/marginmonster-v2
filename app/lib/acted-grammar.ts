@@ -1657,7 +1657,9 @@ export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; 
       const other = pair.find((p) => nameKey(p) !== nameKey(who)) || "";
       const marked = held.length > 0 && held.every((m) => m === nameKey(who));
       // (the other may be HEARD there — calling down the stairs — but never SEEN: no VISUAL there names them)
-      const otherSeen = words.some((w) => namedIn(other, w));
+      // (…and "on VALENTINA's scream from the stairs" is her VOICE, not her — round 9's last shot)
+      const heardOnly = (w: string): string => w.replace(new RegExp(`${other.replace(/[.*+?^${}()|[\]\\]/g, "\\      const otherSeen = words.some((w) => namedIn(other, w));")}['’]s\\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|footsteps|sob|sobs|gasp)`, "gi"), "");
+      const otherSeen = words.some((w) => namedIn(other, heardOnly(w)));
       const otherSpeaks = speakers.some((x) => x !== nameKey(who));
       const said = !otherSpeaks && !marks.some(Boolean) && !otherSeen && words.some((w) => namedIn(who, w) && ALONE_SAID.test(w));
       // (12-17: "mei is in that basement shot and shouldn't be" — a place where only THIS one is named, the other never in a
