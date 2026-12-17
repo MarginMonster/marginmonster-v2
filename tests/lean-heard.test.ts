@@ -58,3 +58,17 @@ test("after the bulb bursts, every later shot in that room is told the light is 
   assert.doesNotMatch(at(1), /light here is DEAD/);
   assert.match(at(2), /light here is DEAD/);
 });
+
+test("someone walking into a place starts a new call there (round 13: Valentina stood in the basement from its first shot)", () => {
+  const people = [{ name: "Jamal", id: "jamal" }, { name: "Valentina", id: "valentina" }] as never;
+  const scenes = [
+    { where: "the living room — tree", visual: "VALENTINA hands JAMAL a box.", caption: "" },
+    { where: "the basement — concrete", visual: "JAMAL digs through a bin.", caption: "JAMAL: Come on." },
+    { where: "the basement — concrete", visual: "JAMAL freezes.", caption: "" },
+    { where: "the basement — concrete", visual: "VALENTINA comes down the last step with her phone light.", caption: "VALENTINA: Jamal?" },
+    { where: "the basement — concrete", visual: "VALENTINA's voice from the stairs as JAMAL backs away.", caption: "" },
+  ];
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ scene: number; shots: Array<{ index: number }> }>;
+  assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0], [1, 2], [3, 4]]);
+  assert.notEqual(calls[1].scene, calls[2].scene);
+});

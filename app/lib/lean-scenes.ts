@@ -578,6 +578,8 @@ function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTur
 /** THE CALLS FOR A FILM: each scene (a run of shots in one place) one call, split where its shots pass the engine's longest
  *  call (Kling 4: 30 seconds; Flash: 20). `present`: who the place's picture shows, by place key (the board's two, or its
  *  one) — handed over as elements with the people its shots name; `sides`: which of the two the picture has on the left. */
+/** someone ARRIVING in the shot's words — "comes down off the bottom step into the basement", "walks in", "enters" */
+const ARRIVES = /\b(?:enters?|entering|arrives?|arriving|(?:comes?|coming|came|walks?|walking|steps?|stepping|runs?|running|hurries|hurrying|rushes|rushing|bursts?|creeps?|creeping|descends?|descending|appears?|appearing)\b[^.;]{0,40}?\b(?:in|into|down|through|onto|off|from))\b/i;
 export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; /** the length asked, in seconds (stretchToLength) */ targetSeconds?: number; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number }): LeanCall[] {
   // (each person by the one word the script calls them — "SIGNORA CONTI" is CONTI: the lines' labels and the actions say
   //  "CONTI"/"Conti", and matched by her first word, "signora", she was never found — Kling was told of a faceless "CONTI" who
@@ -601,9 +603,23 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   // (a silent REACTION is 3 s at most — "Fluent In Trouble" held one for 8 s of two people staring at nothing: the reviews)
   const shotSecs = stretchToLength(scenes.map((s) => { const t = s?.beat === "insert" ? [] : turnsOf(s?.caption); return t.length ? shotSeconds(t) : s?.beat === "react" ? Math.min(REACT_MAX_SECONDS, wordlessSeconds(s?.secs)) : wordlessSeconds(s?.secs); }), scenes.map((s) => s?.beat === "insert" || s?.beat === "react"), o.targetSeconds);
   // (a scene = a run of shots in one place; one longer than a call is cut into EVEN parts — evenParts)
+  const placeSeen = new Map<string, Set<string>>();
+  const lastAt = new Map<string, string>();
   for (let i = 0; i < scenes.length; ) {
     let j = i + 1;
-    while (j < scenes.length && keys[j] === keys[i]) j++;
+    // (SOMEONE WALKS IN, A NEW CALL — round 13: Valentina came down at the end of the basement stretch, and as one call's element
+    //  she stood in the basement from its first shot. A shot naming someone the stretch has not shown yet starts a new scene,
+    //  which starts on the frame the one before ended on — continuedFrom/returnedFrom. LEAN_ENTRANCE_SPLIT=off: as before.)
+    const seenRun = placeSeen.get(keys[i]) || new Set<string>();
+    placeSeen.set(keys[i], seenRun);
+    namedIn([String(scenes[i]?.visual || "")], o.people).forEach((p) => { seenRun.add(nameToken(p.name)); lastAt.set(nameToken(p.name), keys[i]); });
+    while (j < scenes.length && keys[j] === keys[i]) {
+      const here = namedIn([String(scenes[j]?.visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers)\b/giu, "")], o.people).map((p) => nameToken(p.name));
+      // (only someone ARRIVING — last seen in another place: two people first named one shot apart in a talk are both there)
+      if (process.env.LEAN_ENTRANCE_SPLIT !== "off" && seenRun.size && ARRIVES.test(String(scenes[j]?.visual || "")) && here.some((t) => !seenRun.has(t) && !!lastAt.get(t) && lastAt.get(t) !== keys[i])) break;
+      here.forEach((t) => { seenRun.add(t); lastAt.set(t, keys[i]); });
+      j++;
+    }
     scene++;
     const run = Array.from({ length: j - i }, (_, k) => i + k);
     evenParts(run.map((x) => shotSecs[x]), CALL_MAX).forEach((part, p) => {
