@@ -40,7 +40,7 @@ export function RenderRoom({ t, faces, title, minutes, archiveHref }: { t: T; fa
       </ol>
       <HelpurrBar pct={Math.round(frac * 100)} />
       <p className="rr-note">{t("You can close this page — your film keeps rolling and lands in your Archive.")} <a href={archiveHref}>{t("Open Archive")} →</a></p>
-      <style>{RR_CSS + HELPURR_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: RR_CSS + HELPURR_CSS }} />
     </div>
   );
 }

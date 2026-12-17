@@ -78,7 +78,7 @@ export function WritersRoom({ t, faces = [], plot = "", chips = [], writing, onW
         </>
       )}
       {error ? <p className="fs-err">{error}</p> : null}
-      <style>{WR_CSS + HELPURR_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: WR_CSS + HELPURR_CSS }} />
     </div>
   );
 }

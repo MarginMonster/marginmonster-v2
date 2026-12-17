@@ -142,7 +142,7 @@ test("the writer is dealt its hand where the story is written — a story format
   assert.ok(engine.includes("const dealt = fresh ? { hook: fresh.hook, ...Object.fromEntries(freshKeys(series ? null : fresh).map((k) => k.split(\":\"))) } : null;"));
   assert.ok(engine.includes("...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote"));
   // Horror Story is photographed — its own poster is, and a story half painted, half photographed is two films
-  assert.ok(engine.includes("a dark, moody, cinematic horror scene, photorealistic like a frame from a live-action horror film — deep shadows"));
+  assert.ok(engine.includes("a cinematic horror scene, photorealistic like a frame from a live-action horror film — a real, ordinary, well-kept, lived-in place"), "(the owner 12-17: photographed, and the place real — never an abandoned-looking house)");
   // A TOLD STORY IS TOLD BY A STORYTELLER (the owner, 2026-11-24: "Narrated needs the 'discovery channel guy'… that
   // clip is told in the creature voice - but from the womens perspective"): outside the story, in the third
   // person — unless a character hosts their own show — and in a familiar documentary voice by default.
