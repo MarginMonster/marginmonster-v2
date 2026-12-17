@@ -813,7 +813,7 @@ export const leanPromptMode = (env: Record<string, string | undefined> = process
 /** The call in Kling's own structure: roles, cast count, look, timed shots, audio. */
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   const roles = call.elements.map((p, i) => p.creature
-    ? `@Element${i + 1} is ${p.name}, the creature — keep its face and body exactly as in its pictures in every shot.`
+    ? `@Element${i + 1} is ${p.name}, the creature — keep its face and body exactly as in its pictures in every shot${process.env.LEAN_CREATURE_LIT === "off" ? "" : "; whenever it is in the picture its FACE is seen — lit by whatever light the scene has, exactly the face in its pictures — never an empty hood, a faceless dark shape or a shadow"}.`
     : `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""} — keep the face, hair and outfit exactly the same in every shot.`);
   // (THE CREATURE IS NOT COUNTED AS A PERSON, AND IT ACTS — the owner 12-17: two acted horror films ended on the creature standing
   //  at the back. Whenever it is seen it moves on the people; eyes on them, never the lens; they flee AWAY from it, never through it)
