@@ -436,7 +436,7 @@ export function planBrief(way: FilmWay, o: { sizes: ReadonlyArray<number>; per?:
       (turn ? `Scene ${turn} is THE TURN — what the two believed is shown to be wrong, or what one of them wants changes — so the second half is not more of the first. ` : "") +
       // (…the two sentences kept word for word — acted-grammar.ts → planEndsHere lays a horror plan's ending over them — and the
       //  idea's ONE place said after them)
-      (k > 1 ? `Follow the IDEA's own path through its places: when someone goes somewhere, the way there is its own scene (the basement door and the stairs down, the walk up the drive), and a scene may be the same room a moment later with a new label ("the basement, after the bulb blows"). ${ONE_PLACE_KEPT} ` : "") +
+      (k > 1 ? `Follow the IDEA's own path through its places: when someone goes somewhere, the way there is its own scene (the basement door and the stairs down, the walk up the drive), and ONE room keeps ONE WHERE, word for word, in every shot set in it — the WHERE names the room, never a corner of it or a moment in it ("the basement", never "the basement corner" or "the basement after the bulb blows"): every new WHERE is drawn as a new room. ${ONE_PLACE_KEPT} ` : "") +
       `The people the idea names carry the film, but only who is really THERE is in a scene: when the idea sends one of them somewhere alone, that scene is theirs alone — the other is only heard, calling from elsewhere, or not at all. Every beat the idea names happens on screen, in its order. ${last}\n`
     );
   }

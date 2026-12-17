@@ -256,8 +256,7 @@ export function inTake(prompt: string, cast: TakeCast["cast"], o: { leaveOut?: R
     const re = new RegExp(wordRe(tok).source, wordRe(tok).flags.includes("g") ? wordRe(tok).flags : `${wordRe(tok).flags}g`);
     let m: RegExpExecArray | null = null;
     for (let x = re.exec(seen); x; x = re.exec(seen)) {
-      const asName = /\p{Lu}/u.test(x[0]) && !/\b(?:a|an|the|of a|some)\s+$/i.test(seen.slice(Math.max(0, x.index - 8), x.index));
-      if (asName) { m = x; break; }
+      if (asName(seen, x.index, x[0], c.name)) { m = x; break; }
       if (x[0].length === 0) re.lastIndex++;
     }
     if (m && !hits.some((h) => h.id === c.id)) hits.push({ name: c.name, id: c.id, said: m[0], at: m.index, ...(c.ownVoice ? { ownVoice: true as const } : {}) });
@@ -360,4 +359,14 @@ export const elementsNote = (names: ReadonlyArray<string>, outcome: string): str
 export function elementsNoteNames(note: unknown): string[] {
   if (typeof note !== "string" || !note.includes(" · ")) return [];
   return note.split(" · ")[0].split(", ").map((x) => x.trim()).filter(Boolean).slice(0, ELEMENTS_MAX);
+}
+
+/** IS THIS A NAME, OR JUST THE WORD? (12-17 — "a soft hum of a lullaby" put the creature LULLABY on the stairs, twice, on both
+ *  engines.) A cast name that is also a word (Lullaby, Grey, Ash, Mary…) is the person only when it is written as a name:
+ *  capitalised, and not straight after "a / an / the / of a / some". `at` is where the match starts in `text`. */
+export function asName(text: string, at: number, matched: string, name?: string): boolean {
+  // (only a one-word name written like a name — "Lullaby", "Grey": a role the writer cast — "THE CLIENT", "the client" — and an
+  //  all-caps name are matched as before)
+  if (name !== undefined && !/^\p{Lu}[\p{Ll}\p{M}'-]+$/u.test(name.trim())) return true;
+  return /\p{Lu}/u.test(matched) && !/\b(?:a|an|the|of a|some)\s+$/i.test(text.slice(Math.max(0, at - 8), at));
 }

@@ -22,7 +22,7 @@
 import { enginePlaceWheres, placeKeyOf, SPEAKER_LABEL } from "./film-seeds.ts";
 import { wordless } from "./acted-staging.ts";
 import { feelingOf, readsOf } from "./acted-grammar.ts";
-import { ELEMENT_CAST_IDS, ELEMENT_FIGURE_IDS, nameToken, stockIdOfFace } from "./take-elements.ts";
+import { ELEMENT_CAST_IDS, ELEMENT_FIGURE_IDS, asName, nameToken, stockIdOfFace } from "./take-elements.ts";
 
 /* ---- the switch ---------------------------------------------------------------------------------------------------- */
 
@@ -486,7 +486,8 @@ export function personName(name: string): string {
 function tagger(elements: ReadonlyArray<LeanPerson>): { tag: (name: string) => string; swap: (text: string) => string } {
   const tags = new Map<string, string>();
   const looks = new Map<string, string>();
-  elements.forEach((p, k) => { tags.set(nameToken(p.name), `@Element${k + 1}`); if (p.look) looks.set(nameToken(p.name), p.look); });
+  const named = new Map<string, string>();
+  elements.forEach((p, k) => { named.set(nameToken(p.name), p.name); tags.set(nameToken(p.name), `@Element${k + 1}`); if (p.look) looks.set(nameToken(p.name), p.look); });
   const tag = (name: string): string => tags.get(nameToken(name)) || oneLine(name);
   // (a name in the words — "Valentina lifts…", "JAMAL's" — becomes its element's tag; nothing inside quotes is touched)
   // (…and a WRITER-CAST person's first mention carries their look — "@Element3 (a silver-haired man in his fifties, grey
@@ -498,7 +499,7 @@ function tagger(elements: ReadonlyArray<LeanPerson>): { tag: (name: string) => s
       if (!tok) continue;
       const look = looks.get(tok);
       let first = true;
-      out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])${escapeRe(tok)}(?![\\p{L}\\p{N}_])`, "giu"), () => { const r = look && first ? `${t} (${look})` : t; first = false; return r; });
+      out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_@])${escapeRe(tok)}(?![\\p{L}\\p{N}_])`, "giu"), (w: string, at: number, str: string) => { if (!asName(str, at, w, named.get(tok))) return w; const r = look && first ? `${t} (${look})` : t; first = false; return r; });
     }
     // (a person the story calls "the client": the words' own "the" before the tag goes — "shouts at the @Element2" read as a
     //  thing, not a person; "@Element2" alone is who it is. Only in the words outside the quotes: oneLine keeps no quotes here)
@@ -514,7 +515,10 @@ function namedIn(texts: ReadonlyArray<string>, people: ReadonlyArray<LeanPerson>
   for (const p of people) {
     const tok = nameToken(p.name);
     if (!tok) continue;
-    const m = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRe(tok)}(?![\\p{L}\\p{N}_])`, "iu").exec(all);
+    // (a name that is also a word counts only where it is written as a name — take-elements.ts → asName)
+    const re = new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRe(tok)}(?![\\p{L}\\p{N}_])`, "giu");
+    let m: RegExpExecArray | null = null;
+    for (let x = re.exec(all); x; x = re.exec(all)) if (asName(all, x.index, x[0], p.name)) { m = x; break; }
     if (m) hits.push({ p, at: m.index });
   }
   return hits.sort((a, b) => a.at - b.at).map((h) => h.p);
