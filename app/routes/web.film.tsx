@@ -770,9 +770,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const storyLength = !!tmpl.dialogue && !tmpl.lipSyncSinger && !tmpl.sung;
   // (A TOLD STORY TO THE SECOND — the owner, 2026-12-15: the slider sends the seconds; they decide the scenes and each one's share)
   const toldSecs = narrated && Number(form.get("filmSeconds")) > 0 ? toldSecondsHeld(form.get("filmSeconds")) : 0;
-  const toldPer = toldSecs ? toldPerFor(toldSecs) : undefined;
+  const toldStill = narrated && (storyPicturesOf(form.get("filmPictures")) === "still" || !storyMotionOn());
+  const toldPer = toldSecs ? toldPerFor(toldSecs, toldScenesFor(toldSecs, toldStill)) : undefined;
   const gore = tmpl.key === "horror" && form.get("filmGore") === "1";
-  const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));
+  const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs, toldStill) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));
   // The cast the maker picked before the script was written (story formats).
   // (…never for an ANIME story, 2026-11-26: in v1 it draws its own cast, each a portrait in its style. A picked presenter
   //  is a PHOTO — drawn from in a drawn scene it is pasted in photoreal, or the cast check fails it three times a scene;
@@ -4246,14 +4247,14 @@ export default function FilmStudio() {
   };
   const keepLen = () => { setLenDraft(null); setWipeArm(""); };
   /** the told slider: seconds in; the scenes follow */
-  const pickSecs = (secs: number) => { setToldPick(toldSecondsHeld(secs)); pickLen(toldScenesFor(secs)); };
+  const pickSecs = (secs: number) => { setToldPick(toldSecondsHeld(secs)); pickLen(toldScenesFor(secs, lenStill)); };
   const toldSlider = narrated ? {
     stops: toldSecondStops(),
     value: toldNow ?? secondsFor("narrated", scenes, NARRATOR_PACE[narratorId]),
     onChange: pickSecs,
     secondsOf: (x: number) => x,
-    tokensOf: (x: number) => filmQuote({ way: "narrated", still: lenStill, scenes: toldScenesFor(x), per: toldPerFor(x), engine: actedEngine }).tokens,
-    minutesOf: (x: number): [number, number] => storyMinutes("narrated", toldScenesFor(x), { moves: d.storyMotion && pictures !== "still", per: toldPerFor(x), veo: false }),
+    tokensOf: (x: number) => filmQuote({ way: "narrated", still: lenStill, scenes: toldScenesFor(x, lenStill), per: toldPerFor(x, toldScenesFor(x, lenStill)), engine: actedEngine }).tokens,
+    minutesOf: (x: number): [number, number] => storyMinutes("narrated", toldScenesFor(x, lenStill), { moves: d.storyMotion && pictures !== "still", per: toldPerFor(x, toldScenesFor(x, lenStill)), veo: false }),
     unit: "seconds" as const,
   } : null;
   /* LENGTH AND SHAPE, IN THE ROOM (film-rooms.ts → PHASE1_ROOMS; 2026-11-30 — "Do all five ideas"). The room's slider is
@@ -4271,7 +4272,7 @@ export default function FilmStudio() {
   const roomLenOn = roomSynced && !!roomTelling && !!tmpl;
   const roomLength = roomLenOn && roomTelling && narrated && toldSlider ? {
     ...toldSlider,
-    tokensOf: (x: number) => roomTotal({ ...roomTelling, shots: toldScenesFor(x), per: toldPerFor(x) }, chargeFor(roomTelling))?.tokens ?? 0,
+    tokensOf: (x: number) => roomTotal({ ...roomTelling, shots: toldScenesFor(x, lenStill), per: toldPerFor(x, toldScenesFor(x, lenStill)) }, chargeFor(roomTelling))?.tokens ?? 0,
     free: cost === 0,
     disabled: writing || storyHasWork,
   } : roomLenOn && roomTelling ? {

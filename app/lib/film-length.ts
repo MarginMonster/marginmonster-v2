@@ -517,7 +517,10 @@ export function partBrief(way: FilmWay, o: { plan: FilmPlan; index: number; shot
  * the seconds too (told-length.ts → toldBand: its words a scene, from the seconds a scene). */
 export const TOLD_MIN_SECONDS = 8;
 export const toldSecondsHeld = (s: unknown): number => Math.max(TOLD_MIN_SECONDS, Math.min(MAX_FILM_SECONDS, Math.round(Number(s) || TOLD_MIN_SECONDS)));
-export const toldScenesFor = (secs: number): number => { const s = toldSecondsHeld(secs); return s <= 15 ? 1 : Math.max(2, Math.round(s / 10)); };
+/** (PICTURES ARE PUNCHY — the owner, 2026-12-17: "1 pic every 4 seconds keep it punchy": a told story of still pictures gets one
+ *  picture about every four seconds; a moving one keeps one scene up to 15 s, then about one every ten.) */
+export const STILL_SECONDS_EACH = 4;
+export const toldScenesFor = (secs: number, still = false): number => { const s = toldSecondsHeld(secs); return still ? Math.max(1, Math.round(s / STILL_SECONDS_EACH)) : s <= 15 ? 1 : Math.max(2, Math.round(s / 10)); };
 export const toldPerFor = (secs: number, scenes = toldScenesFor(secs)): number => {
   const s = toldSecondsHeld(secs);
   return scenes === 1 ? (s * SHOT_SECONDS.narrated) / ONE_SCENE_SECONDS : s / scenes;
