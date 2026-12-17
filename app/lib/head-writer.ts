@@ -32,23 +32,24 @@ export function coldReadAsk(o: { genre: string; scenes: ReadonlyArray<ReviewShot
   return [
     `You are watching a short ${o.genre} film for the first time. You know NOTHING except what is below: what each shot shows and what is said. Do not guess generously — if something is not shown or said, you do not know it.`,
     `THE FILM:\n${sheetOf(o.scenes)}`,
-    `Return "story": in two sentences, who these people are to each other and what happens; "point": ${/comedy/i.test(o.genre) ? "the joke — what is funny, in one sentence (\"none I could see\" if nothing)" : "the turn — what changes, in one sentence"}; "lost": every moment where you did not understand what a line refers to or why someone says it (empty if none).`,
+    `Return "story": in two sentences, who these people are to each other and what happens; "point": ${/comedy/i.test(o.genre) ? "the joke — what is funny, in one sentence (\"none I could see\" if nothing)" : "the turn — what changes, in one sentence"}; "lost": every moment where you did not understand what a line refers to or why someone says it (empty if none); "broken": every moment the film contradicts ITSELF — someone speaks as if they are somewhere they are not (\"don't come down\" to a person already down there), reacts to something they could not see, says their own name to someone else, mentions a thing never shown or heard before, or a light, door or object is back the way it was without anyone changing it (empty if none).`,
   ].join("\n\n");
 }
 export const COLD_READ_SCHEMA = {
   type: "object",
-  properties: { story: { type: "string" }, point: { type: "string" }, lost: { type: "array", items: { type: "string" } } },
-  required: ["story", "point", "lost"],
+  properties: { story: { type: "string" }, point: { type: "string" }, lost: { type: "array", items: { type: "string" } }, broken: { type: "array", items: { type: "string" } } },
+  required: ["story", "point", "lost", "broken"],
   additionalProperties: false,
 } as const;
 /** The cold reading as the head writer is handed it — or "" when it found nothing it could not follow. */
 export function coldReadNote(answer: unknown, genre: string): string {
-  const a = (answer && typeof answer === "object" ? answer : {}) as { story?: unknown; point?: unknown; lost?: unknown };
+  const a = (answer && typeof answer === "object" ? answer : {}) as { story?: unknown; point?: unknown; lost?: unknown; broken?: unknown };
+  const broken = Array.isArray(a.broken) ? a.broken.map((x) => String(x).trim()).filter(Boolean).slice(0, 8) : [];
   const lost = Array.isArray(a.lost) ? a.lost.map((x) => String(x).trim()).filter(Boolean).slice(0, 6) : [];
   const point = String(a.point ?? "").trim();
   const missed = /comedy/i.test(genre) && /^none\b|not sure|unclear|no joke/i.test(point);
-  if (!lost.length && !missed) return "";
-  return [`A viewer who saw ONLY the film (not the idea) understood: ${String(a.story ?? "").trim()}`, `They took the ${/comedy/i.test(genre) ? "joke" : "turn"} to be: ${point || "(nothing)"}`, lost.length ? `They were lost at: ${lost.join(" | ")}` : ""].filter(Boolean).join("\n");
+  if (!lost.length && !missed && !broken.length) return "";
+  return [`A viewer who saw ONLY the film (not the idea) understood: ${String(a.story ?? "").trim()}`, `They took the ${/comedy/i.test(genre) ? "joke" : "turn"} to be: ${point || "(nothing)"}`, lost.length ? `They were lost at: ${lost.join(" | ")}` : "", broken.length ? `The film CONTRADICTS ITSELF at (fix every one — rule 7): ${broken.join(" | ")}` : ""].filter(Boolean).join("\n");
 }
 
 /** The one request. `coldRead`: what a viewer without the idea made of it (coldReadNote) — the second pass fixes that. */
@@ -69,6 +70,13 @@ export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyAr
     // (6. the owner, 12-17: "remember the cast dialogue need to speak like humans with slang, not robotically" — this pass rewrites
     //  lines, and it was never told how people talk; natural-lines.ts → talkLikePeople, the writer's own rule)
     `6. EVERY LINE SOUNDS LIKE A REAL PERSON — fix any line that reads like a script or a robot. ${talkLikePeople({ child: /kid|child/i.test(o.genre) })}`,
+    // (7. the owner, 12-17, of a 1-minute horror: "Mei is talking about a woman in the corner, then he says she is still there
+    //  don't come down. Bulbs gone, doors open… SHIT AINT CINEMA" — the review never tracked the room: who is where, who can
+    //  see what, what has been set up. Every film, every genre.)
+    `7. THE WORLD STAYS STRAIGHT — walk the script shot by shot keeping a running map, and fix every line or VISUAL that breaks it: (a) WHERE each person is (room, floor, near/far): a line only makes sense from where its speaker stands — nobody says "don't come down" to someone already down there, "come to my voice" only to someone out of sight; anyone who moves is SEEN moving in a VISUAL. (b) WHO SEES WHAT: a person reacts only to what they could see or hear from there; the one who sees a thing first is the one who says it; nobody describes aloud what the viewer is already watching ("something just rolled at me") — they react to it (a breath, a name, a swear, one short question). (c) WHO TALKS TO WHOM: never a person saying their own name to someone else, or answering their own line; a name in a line belongs to someone else in the scene. (d) NOTHING ARRIVES FROM NOWHERE: a sound, object or person a line refers to has been heard or seen in an EARLIER shot's VISUAL or line ("That's not the furnace" needs the noise first). (e) WHAT HAPPENED STAYS HAPPENED: a light that died stays dark, a door that opened stays open, a thing that was seen is still remembered — until a VISUAL changes it. (f) CAUSE AND EFFECT: every reaction has its cause on screen, every escalation is earned by the shot before it, and the film ENDS on something that answers the idea — never on a loose line.`,
+    /horror|thrill|scary|mystery/i.test(o.genre)
+      ? `8. IT SCARES LIKE CINEMA: dread first — a sign (a sound, a moved object, a cold breath) before any glimpse, a glimpse before the thing acts, and ONE simple rule the threat keeps. As it gets close the lines get SHORTER and quieter, then nothing at all — fear is shown in VISUALS (a hand over a mouth, backing into a wall), not explained in dialogue. Nobody calmly discusses the monster. The scare lands on a cut, and the last shot leaves the audience with a turn, not a summary.`
+      : "",
     `5. NOTHING IMPOSSIBLE TO FILM: no clock except in one close-up insert; nothing is read off a screen, note or sign — what matters is said aloud. Every person a VISUAL shows is one of THE CAST — rewrite any VISUAL that brings in anyone else (a boss walking over, a colleague patting a shoulder): the video invents a face for them, and it comes out as a copy of the cast. A THING THE STORY TURNS ON IS NAMED CONCRETELY in every VISUAL that shows it — "a thick stack of crisp fifty-dollar bills, sharp and in focus", never "the money" ("Half of Nothing Left": the money they handled "looks like a blur and not money"). CLOSE-UPS ONLY OF SIMPLE THINGS ("The Ring He Wore", the owner: "the wrench, the battery in the car, the details are not realistic"): a close-up or insert shows ONE simple object — a ring, a watch, a key, a cup, a photo — never machinery, an engine bay, a battery, wiring, or hands working a tool; the video renders those wrong. Show that work in a wider shot, on the person's face and body, or let the line say it.`,
     tooQuiet(o.scenes)
       ? `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; a shot that has a speaker keeps that SPEAKER. ⚠ THIS SCRIPT IS ALMOST ALL SILENT — a talking film with no talk. Give the silent shots their LINES now (leave at most one shot in three silent), each with its "speaker": one of THE CAST, exactly as named. Lines are short. You may rewrite a VISUAL to match.`

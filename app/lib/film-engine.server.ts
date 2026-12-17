@@ -2641,10 +2641,14 @@ export async function previewFilmTreatment(opts: {
       try {
         const { coldReadAsk, coldReadNote, COLD_READ_SCHEMA } = await import("./head-writer");
         const genreName = tmpl.name || tmpl.key;
+        // (the owner 12-17: "BEAT THE WRITERS ASSES TILL THE FUCKING GET IT" — read, fix, read AGAIN: up to two rounds, until a
+        //  viewer finds nothing lost and nothing contradicting itself)
+        for (let round = 1; round <= 2; round++) {
         const read = await anthropicText(coldReadAsk({ genre: genreName, scenes: list }), { model: "claude-opus-5", maxTokens: 1200, jsonSchema: { name: "cold_read", schema: COLD_READ_SCHEMA as unknown as Record<string, unknown> } });
         const note = coldReadNote(JSON.parse(read), genreName);
-        console.log(`[film] cold read: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
-        if (note) {
+        console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
+        if (!note) break;
+        {
           const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note }), {
             model: "claude-opus-5", maxTokens: 4000,
             jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
@@ -2652,6 +2656,7 @@ export async function previewFilmTreatment(opts: {
           const again = takeHeadWriter(list, JSON.parse(raw2), headCast);
           list = again.scenes;
           console.log(`[film] head writer after the cold read: ${again.changed} shot(s) rewritten — ${again.problems.join("; ").slice(0, 300)}`);
+        }
         }
       } catch (e) { console.error(`[film] cold read skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
     } catch (e) { console.error(`[film] head writer pass skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
