@@ -375,7 +375,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ gore, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -389,6 +389,8 @@ export function FilmHouse({ gore, extras, extrasTop, recap, lenStep, topSteps = 
   onTopic: (v: string) => void;
   /** Horror: the Blood & gore switch (off = classic) */
   gore?: { on: boolean; set: (v: boolean) => void };
+  /** WHAT THE CREATURE IS KNOWN FOR (the owner 12-17): its three editable lines, under the idea — web.film.tsx → KnownForBox */
+  known?: ReactNode;
   /** the telling picked: an option's key */
   pick: string | null;
   onPick: (key: string) => void;
@@ -1111,6 +1113,7 @@ export function FilmHouse({ gore, extras, extrasTop, recap, lenStep, topSteps = 
               </div>
               <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
               {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
+              {known || null}
               {gore ? <div className={`fh-gore${gore.on ? " is-on" : ""}`}><button type="button" role="switch" aria-checked={gore.on} onClick={() => gore.set(!gore.on)}>{t("Blood & gore")}<span className="fh-gore-sw" aria-hidden="true"><i /></span></button><small>{gore.on ? `⚠ ${t("May be age-restricted or removed on TikTok, Instagram and YouTube; the video engine may refuse some scenes.")}` : t("Classic horror — the dread comes from what you don’t see.")}</small></div> : null}
               {surprise?.armed ? <p className="fh-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
               {v2 && extrasTop ? <div className="hv-top-steps">{extrasTop}</div> : null}

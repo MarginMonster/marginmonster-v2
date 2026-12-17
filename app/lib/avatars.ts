@@ -60,6 +60,9 @@ export type Avatar = {
   /** HOW IT BEHAVES (2026-12-14, the owner on Grey: "i think that character is a zombie. it wouldnt give a fuck about shutting
    *  the door, only eating"): how it moves, what it wants, what it never does — the writers play the idea ITS way. */
   behaviour?: string;
+  /** THREE things it is KNOWN FOR — things that can happen when it is around, each one showable on screen; handed to the
+   *  writer, who uses one if it lifts the story, two at most, none if they do not fit (the owner 12-17) */
+  knownFor?: string[];
 };
 
 /* Derive persona traits from the desc + vibe (the cast is authored with clear

@@ -168,6 +168,9 @@ import { SEED_INTENTS, filmBoardSeedsOn, filmPrintOf, placeKeys, placeOrder, see
 import { SEED_NO_LIMIT, SEED_REDRAWS_A_PLACE, seedsSkipOf } from "../lib/film-seeds";
 import { boardSeedOf, type BoardSeed } from "../components/film/SceneBoard";
 import { namesSaid, placePeople, redrawsLeftSaid, turnedDown, withFaces } from "../components/film/SceneBoard";
+import { KNOWN_FOR_MAX, knownForClean } from "../lib/known-for";
+import { KnownForBox } from "../components/film/KnownForBox";
+import { STOCK_CHARACTERS as STOCK_CREATURES } from "../lib/stock-characters";
 import { addCloseUp, addLine, addScene, cycleSpeaker, flowOf, movePlace, parseBeat, removeAngle, removeLine, removePlace, setAngleShot, setLine, setWhere, speakersOf } from "../lib/film-flow";
 import { keepSketches, placesForSketch, sketchKey, sketchesFor, unsketched, type SketchPlace } from "../lib/film-sketch";
 import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine } from "../lib/film-rewrite";
@@ -593,7 +596,7 @@ function parseOutfitImgs(raw: string | null): Record<string, string> | undefined
  *  kind of character they are and what they look like. At most 4; a face must be a site path or http(s).
  *  (2026-11-25) …and the film's THING, when a Horror film's monster was picked in its own row: `role: "threat"`
  *  (dialogue-cast.ts → castRoleOf; one at most — pickedAsCast and castThreat take the first). */
-type StoryCastIn = { name: string; faceUrl: string | null; kind: "person" | "cartoon" | "monster"; look: string; voiceId: string | null; role?: CastRole };
+type StoryCastIn = { name: string; faceUrl: string | null; kind: "person" | "cartoon" | "monster"; look: string; voiceId: string | null; role?: CastRole; /** what a creature is KNOWN FOR, as the member left it (the owner 12-17) */ knownFor?: string[] };
 function parseStoryCast(raw: string | null): StoryCastIn[] {
   if (!raw) return [];
   try {
@@ -604,7 +607,8 @@ function parseStoryCast(raw: string | null): StoryCastIn[] {
       .map((x) => {
         const face = typeof x.faceUrl === "string" && /^(https?:\/\/|\/)/i.test(x.faceUrl.trim()) ? x.faceUrl.trim().slice(0, 2000) : null;
         const kind: StoryCastIn["kind"] = x.kind === "cartoon" || x.kind === "monster" ? x.kind : "person";
-        return { name: String(x.name).trim().slice(0, 40), faceUrl: face, kind, look: typeof x.look === "string" ? x.look.replace(/\s+/g, " ").trim().slice(0, 220) : "", voiceId: typeof x.voiceId === "string" && x.voiceId ? x.voiceId.slice(0, 80) : null, ...castRoleOf(x) };
+        const knownFor = Array.isArray(x.knownFor) ? x.knownFor.filter((k: unknown) => typeof k === "string" && k.trim()).map((k: string) => k.replace(/\s+/g, " ").trim().slice(0, KNOWN_FOR_MAX)).slice(0, 3) : [];
+        return { name: String(x.name).trim().slice(0, 40), faceUrl: face, kind, look: typeof x.look === "string" ? x.look.replace(/\s+/g, " ").trim().slice(0, 220) : "", voiceId: typeof x.voiceId === "string" && x.voiceId ? x.voiceId.slice(0, 80) : null, ...castRoleOf(x), ...(knownFor.length ? { knownFor } : {}) };
       })
       .slice(0, 4);
   } catch { return []; }
@@ -862,7 +866,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const freeLines = freeLinesFor({ admin: isAdminEmail(account.email), acted: !!tmpl.dialogue && !narrated && !tmpl.drawn && !tmpl.cartoon && !tmpl.lipSyncSinger });
       // (a lean film is written in shots of ITS pace, so it runs the length asked — lean-scenes.ts → leanShotCount: 52 s is 12 shots, not 9)
       const writeScenes = freeLines && storyLength ? clampScenes(leanShotCount(scenes)) : scenes;
-      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines && storyLength ? { targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines && storyLength ? { targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
       // the live site (2026-11-21) and the very same request then succeeded twelve times running.
@@ -1140,7 +1144,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (narrated) {
         // NARRATED: one picture a scene; picked cast are drawn from their own pictures.
         let tr0 = approvedTreatment as unknown as import("../lib/film-engine.server").FilmTreatment | undefined;
-        if (!tr0) tr0 = await previewFilmTreatment({ shopId: shop.id, template: tmpl.key, topic, sceneCount: scenes, ...(toldSecs ? { toldSecs } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), contentLang: writeLang, mode: "narrated", ...(filmTeller ? { teller: filmTeller } : {}), cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })), castGenders: parseCastGenders(form.get("filmCastGenders") as string), series });
+        if (!tr0) tr0 = await previewFilmTreatment({ shopId: shop.id, template: tmpl.key, topic, sceneCount: scenes, ...(toldSecs ? { toldSecs } : {}), ...(gore ? { gore } : {}), ...(toldStill ? { still: true } : {}), contentLang: writeLang, mode: "narrated", ...(filmTeller ? { teller: filmTeller } : {}), cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })), castGenders: parseCastGenders(form.get("filmCastGenders") as string), series });
         const { narratedSceneSeeds } = await import("../lib/narrated-story.server");
         // (the story's own cast is drawn here — a portrait each — unless it is the next episode of a series,
         //  which opens with the faces the last one had)
@@ -3009,8 +3013,28 @@ export default function FilmStudio() {
   // of a man). A music video always told its writer (castGenders); a story never did. People only — a monster or a
   // cartoon is never "a man" or "a woman" to the writer.
   const storyGenders = pickedStars.filter((r) => (r.kind || "person") === "person" && !!(r.name || "").trim()).map((r) => ({ name: (r.name || "").trim(), gender: ((r as { gender?: string }).gender === "f" ? "f" : "m") as "m" | "f" }));
+  // WHAT THE CREATURE IS KNOWN FOR (KnownForBox.tsx — the owner 12-17): a stock creature's three, filled in; a member's own
+  // asked for. Edits are kept on this device per creature, so a member's own creature keeps what they wrote.
+  const [knownEdits, setKnownEdits] = useState<Record<string, string[]>>({});
+  const knownStock = (id: string): string[] => STOCK_CREATURES.find((c) => c.id === id)?.knownFor || [];
+  const knownOf = (id: string): string[] => knownEdits[id] ?? knownStock(id);
+  useEffect(() => {
+    if (!pickedMonster || knownEdits[pickedMonster.id]) return;
+    try { const kept = JSON.parse(localStorage.getItem(`kf:${pickedMonster.id}`) || "null"); if (Array.isArray(kept)) setKnownEdits((m) => ({ ...m, [pickedMonster.id]: kept.map(String).slice(0, 3) })); } catch { /* none kept */ }
+  }, [pickedMonster?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setKnown = (id: string, i: number, v: string) => setKnownEdits((m) => {
+    const next = [...(m[id] ?? knownStock(id))]; while (next.length < 3) next.push(""); next[i] = v;
+    try { localStorage.setItem(`kf:${id}`, JSON.stringify(next)); } catch { /* none */ }
+    return { ...m, [id]: next };
+  });
+  const resetKnown = (id: string) => { setKnownEdits((m) => { const n = { ...m }; delete n[id]; return n; }); try { localStorage.removeItem(`kf:${id}`); } catch { /* none */ } };
+  const knownBox = pickedMonster && monsterOn ? (
+    <KnownForBox t={t} name={pickedMonster.name} img={pickedMonster.img} lines={knownOf(pickedMonster.id)}
+      own={!STOCK_CREATURES.some((c) => c.id === pickedMonster.id)}
+      onChange={(i, v) => setKnown(pickedMonster.id, i, v)} onReset={() => resetKnown(pickedMonster.id)} />
+  ) : null;
   const filmCastJson = JSON.stringify(pickedCast.map((r) => (r === pickedMonster
-    ? { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: null, role: "threat" }
+    ? { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: null, role: "threat", ...(knownForClean(knownOf(r.id)).length ? { knownFor: knownForClean(knownOf(r.id)) } : {}) }
     : { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: r.voiceId })));
   const toggleStoryPick = (id: string) => setStoryPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= maxPick ? p : [...p, id]));
   // (in Horror the stars are PEOPLE, and its monsters are offered in their own row)
@@ -6087,7 +6111,7 @@ export default function FilmStudio() {
         {!entered && hubs && (room ? (house ? (
           /* THE HOUSE (HorrorHouse.tsx): the room's own props, on the room's own handlers — and what only a house shows:
              every monster of the cast (stock and the member's own) for its far doorway, and the member's films for its shelf */
-          <FilmHouse key={room.key} room={room} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
+          <FilmHouse key={room.key} room={room} known={knownBox} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}

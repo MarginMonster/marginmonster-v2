@@ -737,7 +737,7 @@ export async function previewFilmTreatment(opts: {
   mode?: "narrated";
   /** The cast the maker PICKED for a story format, before a word was written: each one's name and what
    *  they are. The writer writes FOR them instead of inventing a cast of its own. */
-  cast?: Array<{ name: string; desc?: string; /** their portrait — read for a look when `desc` is none (story-wardrobe.ts → realLook) */ faceUrl?: string | null; /** what it is, when it is not a person */ kind?: string; /** what they always have, and their move, from their card (character-mark.ts → markOf: `{has, move}`, an object or JSON) — a TOLD story's writer is handed it (SPEC-S16) */ mark?: unknown }>;
+  cast?: Array<{ name: string; /** the film's thing ("threat"), when it is */ role?: string; /** THREE things it is KNOWN FOR (the owner 12-17) — the member's own, else the stock creature's */ knownFor?: string[]; desc?: string; /** their portrait — read for a look when `desc` is none (story-wardrobe.ts → realLook) */ faceUrl?: string | null; /** what it is, when it is not a person */ kind?: string; /** what they always have, and their move, from their card (character-mark.ts → markOf: `{has, move}`, an object or JSON) — a TOLD story's writer is handed it (SPEC-S16) */ mark?: unknown }>;
   /** Music Video: how long each scene is — 10 seconds (the default) or 5. The video runs
    *  sceneCount × this many seconds, and the song is written for THAT length. */
   sceneSeconds?: SceneSeconds;
@@ -808,7 +808,12 @@ export async function previewFilmTreatment(opts: {
       //  A stock creature now also says what it IS and how it behaves: stock-characters.ts → vibe + behaviour.)
       const stock = STOCK_CHARACTERS.find((s) => s.id === stockIdOfFace(c?.faceUrl));
       const nature = stock && stock.behaviour ? ` WHAT THIS IS: a ${String(stock.vibe || "creature").toLowerCase()}, not a person — ${stock.behaviour}. Write it doing only what such a thing would do.` : "";
-      return { name: (c?.name || "").trim().slice(0, 40), desc: look + nature, kind: c?.kind === "monster" || c?.kind === "cartoon" ? c.kind : undefined };
+      // (KNOWN FOR — the owner 12-17: "creature has the potential to do X, or X happens typically when creature is around… the writer
+      //  can decide if abilities fit the story": three things, the member's own words or the stock creature's; one if it lifts the
+      //  story, two at most, none if they do not fit)
+      const known = (Array.isArray(c?.knownFor) && c.knownFor.length ? c.knownFor : stock?.knownFor || []).map((k) => String(k || "").replace(/\s+/g, " ").trim().slice(0, 80)).filter(Boolean).slice(0, 3);
+      const knownLine = known.length && (c?.kind === "monster" || stock?.kind === "monster" || c?.role === "threat") ? ` KNOWN FOR (things that can happen when it is around — use ONE if it makes this story better, two at most, none if they do not fit; never all of them): ${known.join("; ")}.` : "";
+      return { name: (c?.name || "").trim().slice(0, 40), desc: look + nature + knownLine, kind: c?.kind === "monster" || c?.kind === "cartoon" ? c.kind : undefined };
     })
     .filter((c) => c.name);
   // THE FILM'S GRAMMAR (acted-grammar.ts, 2026-12-01): which of its pieces this format gets — none for a kids' format, a

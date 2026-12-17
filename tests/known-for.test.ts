@@ -1,0 +1,28 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { STOCK_CHARACTERS } from "../app/lib/stock-characters.ts";
+import { KNOWN_FOR_COUNT, KNOWN_FOR_MAX, knownForClean } from "../app/lib/known-for.ts";
+
+const read = (...p: string[]) => readFileSync(new URL(`../${p.join("/")}`, import.meta.url), "utf8");
+
+test("every stock creature and legend is KNOWN FOR three short things (the owner 12-17)", () => {
+  for (const c of STOCK_CHARACTERS.filter((x) => x.kind === "monster" || x.legend)) {
+    assert.equal(c.knownFor?.length, KNOWN_FOR_COUNT, c.id);
+    for (const k of c.knownFor || []) assert.ok(k.length <= KNOWN_FOR_MAX, `${c.id}: "${k}" is too long to edit in the box`);
+  }
+});
+
+test("the member's lines are kept short and three at most", () => {
+  assert.deepEqual(knownForClean(["  a  b ", "", 7, "c", "d", "e"]), ["a b", "c", "d"]);
+  assert.equal(knownForClean(["x".repeat(200)])[0].length, KNOWN_FOR_MAX);
+});
+
+test("the writer is handed them as a choice — one if it lifts the story, never all", () => {
+  const engine = read("app", "lib", "film-engine.server.ts");
+  assert.ok(engine.includes("KNOWN FOR (things that can happen when it is around — use ONE if it makes this story better, two at most, none if they do not fit; never all of them)"));
+  assert.ok(engine.includes("Array.isArray(c?.knownFor) && c.knownFor.length ? c.knownFor : stock?.knownFor"), "the member's own words first, else the stock creature's");
+  const page = read("app", "routes", "web.film.tsx");
+  assert.ok(page.includes("cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })"));
+  assert.ok(page.includes("<FilmHouse key={room.key} room={room} known={knownBox}"), "the box sits under the idea in the Horror hub");
+});
