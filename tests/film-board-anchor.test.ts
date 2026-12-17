@@ -54,7 +54,7 @@ const { renderToStaticMarkup } = requireCjs("react-dom/server") as { renderToSta
 const icons = loadTsx(["app", "lib", "icons.tsx"], {});
 type Seed = { show: string; src?: string; full?: string; stale?: string; left?: number; doubt?: string; fresh?: boolean } | null;
 type Say = (s: string, p?: Record<string, string | number>) => string;
-const board = loadTsx(["app", "components", "film", "SceneBoard.tsx"], { "../../lib/icons": icons, "../../lib/film-flow": flowLib, "../../lib/length-energy": energyLib }) as {
+const board = loadTsx(["app", "components", "film", "SceneBoard.tsx"], { "../../lib/icons": icons, "../../lib/film-flow": flowLib, "../../lib/length-energy": energyLib, "./SceneDebrief": loadTsx(["app", "components", "film", "SceneDebrief.tsx"], {}) }) as {
   SceneBoard: unknown;
   boardSeedOf: (s: { kind: string; url?: string; stale?: boolean }, filmStale?: boolean) => Seed;
   withFaces: (b: Seed, o: { refused: boolean; filmStale: boolean; left: number; doubt: string }) => Seed;

@@ -50,7 +50,7 @@ const { renderToStaticMarkup } = requireCjs("react-dom/server") as { renderToSta
 const icons = loadTsx(["app", "lib", "icons.tsx"], {});
 const kit = { "../../lib/icons": icons, "../../lib/film-flow": flowLib, "../../lib/length-energy": energyLib };
 type Seed = { show: string; src?: string; full?: string; stale?: string } | null;
-const { SceneBoard, boardSeedOf } = loadTsx(["app", "components", "film", "SceneBoard.tsx"], kit) as { SceneBoard: unknown; boardSeedOf: (s: { kind: string; url?: string; stale?: boolean }, filmStale?: boolean) => Seed };
+const { SceneBoard, boardSeedOf } = loadTsx(["app", "components", "film", "SceneBoard.tsx"], { ...kit, "./SceneDebrief": loadTsx(["app", "components", "film", "SceneDebrief.tsx"], {}) }) as { SceneBoard: unknown; boardSeedOf: (s: { kind: string; url?: string; stale?: boolean }, filmStale?: boolean) => Seed };
 const draw = (props: Record<string, unknown>) => renderToStaticMarkup(React.createElement(SceneBoard, props));
 const say = (s: string, p?: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(p?.[k] ?? `{${k}}`));
 const nothing = () => {};
