@@ -173,6 +173,7 @@ import { KNOWN_FOR_MAX, knownForClean } from "../lib/known-for";
 import { addCloseUp, addLine, addScene, cycleSpeaker, flowOf, movePlace, parseBeat, removeAngle, removeLine, removePlace, setAngleShot, setLine, setWhere, speakersOf } from "../lib/film-flow";
 import { keepSketches, placesForSketch, sketchKey, sketchesFor, unsketched, type SketchPlace } from "../lib/film-sketch";
 import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine } from "../lib/film-rewrite";
+import { applySceneEdit, debriefOf } from "../lib/scene-edit";
 // (2026-11-25) HOW LONG A FILM IS — a slider up to five minutes, with what it will cost (the owner: "The how long
 // can be adjusted to a sexy slider allowing up to 5 minutes with estimated final pricing for generations"). Its
 // stops, seconds, tokens and render minutes are film-length.ts's: the very numbers both engines hold a film to.
@@ -832,6 +833,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // The browser sends the note's KEY; the sentence the writer reads is looked up here, never taken from a form.
   // The reply is that place's new lines — the page puts them into the script itself; a failure says so in one
   // line and the script is as it was.
+  // THE SCENE DEBRIEF'S EDIT (lib/scene-edit.ts — the owner, 2026-12-17): one scene written again with the people, place and
+  // happening the member set; the rest of the script as it was. Free, like a note.
+  if (intent === "editFilmScene") {
+    const { editPlace } = await import("../lib/scene-edit.server");
+    const placeIndex = parseInt((form.get("placeIndex") as string) || "", 10);
+    let scenes: import("../lib/film-flow").FlowScene[] = []; let title: string | undefined;
+    try { const t0 = JSON.parse((form.get("approvedTreatment") as string) || ""); if (t0 && Array.isArray(t0.scenes)) { scenes = t0.scenes.slice(0, 80); title = typeof t0.title === "string" ? t0.title : undefined; } } catch { /* none */ }
+    let cast: string[] = []; let edit = { people: [] as string[], where: "", what: "" };
+    try { const a = JSON.parse((form.get("cast") as string) || "[]"); if (Array.isArray(a)) cast = a.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 40)).slice(0, 6); } catch { /* none */ }
+    try { const e = JSON.parse((form.get("edit") as string) || "{}"); edit = { people: Array.isArray(e.people) ? e.people.filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 40)).slice(0, 6) : [], where: String(e.where || "").slice(0, 160), what: String(e.what || "").slice(0, 1200) }; } catch { /* none */ }
+    if (!scenes.length || !(placeIndex >= 0)) return json({ error: tr(lang, REWRITE_FAILED), placeIndex });
+    const shots = await editPlace({ title, genre: tmpl.name || tmpl.key, scenes, placeIndex, edit, cast });
+    return shots ? json({ sceneEdit: { placeIndex, shots, where: edit.where } }) : json({ error: tr(lang, REWRITE_FAILED), placeIndex });
+  }
   if (intent === "rewriteFilmScene") {
     const { noteByKey } = await import("../lib/film-rewrite");
     const { rewritePlace } = await import("../lib/film-rewrite.server");
@@ -5308,6 +5323,26 @@ export default function FilmStudio() {
   const [notingPlace, setNotingPlace] = useState<number | null>(null);
   const [noteFail, setNoteFail] = useState<{ place: number; text: string } | null>(null);
   const rewriteFetcher = useFetcher<{ rewrite?: { placeIndex: number; lines: RewrittenLine[] }; error?: string; placeIndex?: number }>();
+  // (THE SCENE DEBRIEF — lib/scene-edit.ts: a scene written again with the people, place and happening the member set)
+  const sceneEditFetcher = useFetcher<{ sceneEdit?: { placeIndex: number; shots: { visual: string; caption: string }[]; where: string }; error?: string; placeIndex?: number }>();
+  const sceneEditSent = useRef(false);
+  const editScene = (li: number, edit: { people: string[]; where: string; what: string }) => {
+    if (!treatment || notingPlace !== null || sceneEditFetcher.state !== "idle" || writing) return;
+    setNotingPlace(li); setNoteFail(null);
+    noteAt.current = scriptGen.current;
+    const tr = scriptNow.current;
+    if (!tr) { setNotingPlace(null); return; }
+    sceneEditSent.current = true;
+    sceneEditFetcher.submit({ intent: "editFilmScene", template, placeIndex: String(li), edit: JSON.stringify(edit), approvedTreatment: JSON.stringify(tr), cast: JSON.stringify(cast.map((c) => c.name)) }, { method: "post" });
+  };
+  useEffect(() => {
+    if (sceneEditFetcher.state !== "idle" || !sceneEditSent.current) return;
+    sceneEditSent.current = false;
+    const got = sceneEditFetcher.data;
+    if (got?.sceneEdit && noteAt.current === scriptGen.current) { const { placeIndex, shots, where } = got.sceneEdit; mutateScenes((ss) => applySceneEdit(ss, placeIndex, shots, where)); }
+    else if (!got?.sceneEdit) setNoteFail({ place: typeof got?.placeIndex === "number" ? got.placeIndex : notingPlace ?? 0, text: got?.error || t(REWRITE_FAILED) });
+    setNotingPlace(null);
+  }, [sceneEditFetcher.state, sceneEditFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const noteAt = useRef(0);
   const noteSent = useRef(false);
   const noteScene = (li: number, key: string) => {
@@ -7319,6 +7354,7 @@ export default function FilmStudio() {
             onMove={(li, dir) => mutateScenes((ss) => movePlace(ss, li, dir))}
             onRemovePlace={(li) => mutateScenes((ss) => removePlace(ss, li))}
             onAddScene={() => mutateScenes((ss) => addScene(ss, speakerNames))}
+            castNames={cast.map((c) => c.name)} onEditScene={editScene} debriefs={treatment ? flow.map((_, li) => debriefOf(treatment.scenes, li, cast.map((c) => c.name))) : []}
             onNote={noteScene} onRewriteAll={() => orArm("rewrite", true, writeTreatment)} t={t} />
           {/* a scene's real picture, tapped: the page's own big view (the markup storyboard() mounts for the told story's
               stills — that one is not mounted beside an acted board) */}

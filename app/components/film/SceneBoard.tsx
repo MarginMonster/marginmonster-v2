@@ -41,6 +41,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Ico } from "../../lib/icons";
 import { backdropIs, filmClock, sideOf, type FlowLoc } from "../../lib/film-flow";
+import { SceneDebrief } from "./SceneDebrief";
+import type { SceneDebrief as Debrief } from "../../lib/scene-edit";
 
 export type BoardBackdrop = { key: string; label: string; where?: string };
 export type BoardNote = { key: string; label: string };
@@ -175,6 +177,12 @@ export type SceneBoardProps = {
   rewriteArmed?: boolean;
   /** The whole script is being written again: every sheet holds. */
   busy?: boolean;
+  /** THE SCENE DEBRIEF (SceneDebrief.tsx): each place spelled out — who is in it, heard, where, what happens; unset: none. */
+  debriefs?: ReadonlyArray<Debrief | null>;
+  /** The film's cast, as the page names them (the debrief's faces to tap in or out). */
+  castNames?: ReadonlyArray<string>;
+  /** "Rewrite scene N" with the member's people, place and happening. */
+  onEditScene?: (placeIndex: number, edit: { people: string[]; where: string; what: string }) => void;
   t: T;
 };
 
@@ -594,6 +602,10 @@ export function SceneBoard(props: SceneBoardProps) {
                       </div>
                     )}
                   </div>
+                )}
+
+                {props.debriefs?.[li] && props.onEditScene && (
+                  <SceneDebrief debrief={props.debriefs[li]!} cast={props.castNames || []} faceOf={props.faceOf} held={held} n={li + 1} onEdit={(e) => { settle(); props.onEditScene?.(li, e); }} t={t} />
                 )}
 
                 <div className="fk-lines">

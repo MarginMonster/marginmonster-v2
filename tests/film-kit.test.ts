@@ -707,7 +707,9 @@ function loadTsx(file: string[], mods: Record<string, unknown>): Record<string, 
 const React = requireCjs("react") as { createElement: (type: unknown, props: unknown) => unknown };
 const { renderToStaticMarkup } = requireCjs("react-dom/server") as { renderToStaticMarkup: (el: unknown) => string };
 const icons = loadTsx(["app", "lib", "icons.tsx"], {});
-const kit = { "../../lib/icons": icons, "../../lib/film-flow": flowLib, "../../lib/length-energy": energyLib };
+const kit: Record<string, unknown> = { "../../lib/icons": icons, "../../lib/film-flow": flowLib, "../../lib/length-energy": energyLib };
+// (the scene debrief, 2026-12-17: drawn with the board)
+kit["./SceneDebrief"] = loadTsx(["app", "components", "film", "SceneDebrief.tsx"], {});
 const { SceneBoard, NEW_TAKE_KEY } = loadTsx(["app", "components", "film", "SceneBoard.tsx"], kit) as { SceneBoard: unknown; NEW_TAKE_KEY: string };
 const slider = loadTsx(["app", "components", "film", "LengthSlider.tsx"], kit) as {
   LengthSlider: unknown; LENGTH_TICKS: readonly number[];
