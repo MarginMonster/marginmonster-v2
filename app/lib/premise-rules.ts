@@ -172,4 +172,7 @@ export const HORROR_GORE = "BLOOD & GORE (the member switched it on — they WAN
 
 /** FAMILIAR PLACES (the owner, 2026-12-16: "it needs to just be a regular house. thats really scary - horror in familiar
  *  enviornments"). Every horror story's places are ordinary and lived-in; only the light and what happens make them frightening. */
+/** SUSPENSE, AND THE SCARE MIXED UP (the owner, 2026-12-17: "suspense and build up is important… jumpscares would also be a good
+ *  thing to add, like mix it up"). */
+export const HORROR_SCARES = "SUSPENSE FIRST, AND MIX THE SCARE — horror lives on the build-up: give the dread room (a held look, a silence, a sound nobody explains, the thing glimpsed and gone) before anything happens. Then choose the scare that fits THIS story, and do not always use the same one: sometimes a slow burn that ends on something seen too late; sometimes a JUMP SCARE — the quiet held a beat too long, then the creature is suddenly right there, close and fast; sometimes the wrong detail noticed in a normal moment. A jump scare is written plainly in the VISUAL (\"suddenly, inches from the lens\"), never only in the narration.";
 export const HORROR_FAMILIAR = "FAMILIAR PLACES: every place is ordinary, lived-in and well kept — a normal family home, a working office, a clean motel — exactly as people really live today. Never abandoned, derelict, decayed, cobwebbed or dressed up to look scary unless the idea itself says so; the fear comes from something wrong inside a place that feels safe.";

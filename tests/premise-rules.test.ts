@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { CHILDREN_STAY, HORROR_SAFETY, IDEA_CHECK, IDEA_MAX, PREMISE_WINS, STORY_SAFETY, chosenThreat, threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "../app/lib/premise-rules.ts";
+import { CHILDREN_STAY, HORROR_SAFETY, HORROR_SCARES, IDEA_CHECK, IDEA_MAX, PREMISE_WINS, STORY_SAFETY, chosenThreat, threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "../app/lib/premise-rules.ts";
 import { STORY_SHOTS } from "../app/lib/story-shots.ts";
 
 const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
@@ -61,9 +61,9 @@ test("a creature the maker chose plays the idea's threat — in an acted film it
 
 test("the writer is given all of it — the idea's rules right after the idea, and the idea whole", () => {
   const eng = read("app", "lib", "film-engine.server.ts");
-  assert.ok(eng.includes("import { HORROR_CLASSIC, HORROR_FAMILIAR, HORROR_GORE, HORROR_SAFETY, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from \"./premise-rules\";"));
+  assert.ok(eng.includes("import { HORROR_CLASSIC, HORROR_FAMILIAR, HORROR_GORE, HORROR_SAFETY, HORROR_SCARES, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from \"./premise-rules\";"));
   assert.ok(eng.includes("\"${topic.slice(0, ideaMax)}\". Tell EXACTLY this") && eng.includes("${storyFormat ? `${plainWords ? PREMISE_WINS_PLAIN : PREMISE_WINS}\\n` : \"\"}"), "said right after the idea, in every story format");
-  assert.ok(eng.includes("    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR}`\n    : plainWords ? STORY_SAFETY_PLAIN : STORY_SAFETY;") || eng.includes("    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR}`\r\n    : plainWords ? STORY_SAFETY_PLAIN : STORY_SAFETY;"));
+  assert.ok(eng.includes("    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR} ${HORROR_SCARES}`\n    : plainWords ? STORY_SAFETY_PLAIN : STORY_SAFETY;") || eng.includes("    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR} ${HORROR_SCARES}`\r\n    : plainWords ? STORY_SAFETY_PLAIN : STORY_SAFETY;"));
   assert.ok(!eng.includes("CAST ONLY ADULTS") && !eng.includes("recast any such role as an adult"));
   // a chosen creature in a horror idea: by its look; an acted film's two are then the idea's own people
   // (…the look read WITHOUT the tag of what they always have, since 2026-11-26 — character-mark.ts: a hero's "mask with

@@ -23,6 +23,8 @@
 // Skit is charged a FLAT TOKEN_COST.video (capped at 3 scenes) in its own route.
 // Charged up front; the queue's refundPrepaidOnce returns it on terminal failure.
 import fs from "node:fs";
+import { STOCK_CHARACTERS } from "./stock-characters";
+import { stockIdOfFace } from "./take-elements";
 import path from "node:path";
 import crypto from "node:crypto";
 import { db } from "../db.server";
@@ -57,7 +59,7 @@ import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
 import { keyObjectOf, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD } from "./natural-lines";
 import { noInset } from "./story-picture";
 import { noReadout } from "./story-picture";
-import { castLinesAsk, takeCastLines, toldOnePlace, TOLD_NO_CAMERA, TOLD_WARDROBE, TOLD_FILMABLE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
+import { ACTED_HORROR_EVENT, ACTED_STORY_CORE, castLinesAsk, takeCastLines, toldOnePlace, TOLD_NO_CAMERA, TOLD_WARDROBE, TOLD_FILMABLE, TOLD_FOLLOWS, BEHAVE_BY_RELATIONSHIP, CLOCKS_DIGITAL, WARDROBE_FIXED, IDEA_PARTS, PREMISE_HOLDS, DIRECTOR_GENIUS, castHeld, FIGURE_PRESENT, FREE_LINES, NO_FLAT_TONE, NOTHING_READ, ONE_ACTION, VIEWER_FOLLOWS, PAYOFF_LANDS, SEEN_PLAINLY, STAGING_FIELD, secondsBudget, talkLikePeople } from "./natural-lines";
 import { unflat } from "./lean-scenes";
 import { speakerKey, takeSeen, unseenAsk, unseenLines } from "./dialogue-cast";
 // (2026-11-24) a told story's places: a scene set at one says so in its own words
@@ -65,7 +67,7 @@ import { WHAT_FRIGHTENS, fillPlaceMarks, inheritPlaces, keepGuess, mainMarkOf, n
 // PROPS & MOVES (2026-11-26, SPEC-S16): what a told story's characters always have, their moves — and nobody else's character
 import { ORIGINAL_CAST, castMoves, dealMarkThings, franchiseIn, markForFormat, markLead, markOf, markWriter, normalizeCastEntry, peelMark, scrubFranchise, setMarkIn, withMark } from "./character-mark";
 import { castEntry, sameCharacter } from "./story-picture";
-import { HORROR_CLASSIC, HORROR_FAMILIAR, HORROR_GORE, HORROR_SAFETY, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from "./premise-rules";
+import { HORROR_CLASSIC, HORROR_FAMILIAR, HORROR_GORE, HORROR_SAFETY, HORROR_SCARES, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from "./premise-rules";
 import { DRAMA_BRIEF, GENRE_FILMS, backdropsOf, genreLook, genreTemplate, nudgeFor, startLine, worldFor, FANTASY_TODAY } from "./film-genres";
 // (2026-11-26) the anime maker: six drawn styles, each a told template of its own
 import { ANIME_STYLES, DRAWN_WORLD, animeBrief, animeTemplate } from "./anime-styles";
@@ -797,7 +799,13 @@ export async function previewFilmTreatment(opts: {
   const pickedAll = tmpl.lipSyncSinger ? [] : (opts.cast || [])
     .map((c) => {
       const cut = scrubFranchise(lookFor(c).trim().replace(/\s+/g, " "), keepNames).slice(0, 280); // (280: a read look ends with the exact cap — story-wardrobe.ts → PORTRAIT_LOOK_ASK)
-      return { name: (c?.name || "").trim().slice(0, 40), desc: narrated ? scrubFranchise(withMark(cut, markForFormat(markOf(c?.mark), markFmt)), keepNames) : cut, kind: c?.kind === "monster" || c?.kind === "cartoon" ? c.kind : undefined };
+      const look = narrated ? scrubFranchise(withMark(cut, markForFormat(markOf(c?.mark), markFmt)), keepNames) : cut;
+      // (WHAT A STOCK CREATURE IS — the owner 12-17: "grey is a zombie, who wouldnt be in thier house doing laundry". The writer was
+      //  handed only how Grey LOOKS — an ashen man in a checked shirt — and wrote him as a man whose clothes were in the dryer.
+      //  A stock creature now also says what it IS and how it behaves: stock-characters.ts → vibe + behaviour.)
+      const stock = STOCK_CHARACTERS.find((s) => s.id === stockIdOfFace(c?.faceUrl));
+      const nature = stock && stock.behaviour ? ` WHAT THIS IS: a ${String(stock.vibe || "creature").toLowerCase()}, not a person — ${stock.behaviour}. Write it doing only what such a thing would do.` : "";
+      return { name: (c?.name || "").trim().slice(0, 40), desc: look + nature, kind: c?.kind === "monster" || c?.kind === "cartoon" ? c.kind : undefined };
     })
     .filter((c) => c.name);
   // THE FILM'S GRAMMAR (acted-grammar.ts, 2026-12-01): which of its pieces this format gets — none for a kids' format, a
@@ -1225,7 +1233,10 @@ export async function previewFilmTreatment(opts: {
       //  thriller's and mystery's SEEN_FROM_THE_FIRST of the same morning: anybody ELSE seen is still there from a place's
       //  first shot. The owner, 2026-11-26: "a clone of the best section we have with genre changing prompt suggestions".)
       // (horror's figure is seen far off and small, on purpose; every other genre's is IN THE ROOM — natural-lines.ts → FIGURE_PRESENT)
-      (figureGenre(tmpl.key) ? `${tmpl.key === "horror" ? FIGURE_SEEN : FIGURE_PRESENT}\n${ends ? `${FIGURE_AT_THE_END}\n` : ""}${tmpl.key !== "horror" ? `${SEEN_PLAINLY}\n` : ""}` : "")
+      (figureGenre(tmpl.key) ? `${tmpl.key === "horror" ? FIGURE_SEEN : FIGURE_PRESENT}\n${ends ? `${FIGURE_AT_THE_END}\n` : ""}${tmpl.key !== "horror" ? `${SEEN_PLAINLY}\n` : ""}` : "") +
+      // (natural-lines.ts → ACTED_HORROR_EVENT: the owner 12-17 of "Barefoot on the Gravel" — the werewolf just stood there)
+      (tmpl.key === "horror" ? `${ACTED_HORROR_EVENT}\n` : "") +
+      `${ACTED_STORY_CORE}\n`
     : tmpl.sung
     ? `\nReturn EXACTLY ${scenes} scenes. Each scene = a VISUAL (${tmpl.sceneHint}, featuring the artist/cast performing) and a CAPTION that is the SUNG LYRIC LINE for that beat — one short, catchy, singable line (<=10 words) that rhymes and flows with the others. Read in order the captions ARE the song's lyrics: give the whole thing a clear, repeating, sing-along HOOK${tmpl.childSafe ? " a toddler can sing along to" : ""}, like a real ${tmpl.childSafe ? "preschool nursery sing-along" : "pop song"}.\n${VISUAL_STANDS_ALONE}\n`
     : tmpl.narrated
@@ -1248,7 +1259,7 @@ export async function previewFilmTreatment(opts: {
   const safetyLine = tmpl.childSafe
     ? `SAFETY: this is for very young children — keep it 100% wholesome and G-rated: happy, gentle and safe. NOTHING scary, sad, violent, adult or unsafe; no real named people or brands; invent no claims.`
     : tmpl.key === "horror"
-    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR}`
+    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR} ${HORROR_SCARES}`
     : plainWords ? STORY_SAFETY_PLAIN : STORY_SAFETY;
   // The template brief says "a full ~2-minute MUSIC VIDEO … across several vivid settings" — say what a
   // short cut actually is, so the brief doesn't fight the hook-sized lyric budget above.
