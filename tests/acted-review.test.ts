@@ -171,15 +171,17 @@ test("a one-person place: every line there is one of the two's and the writer ma
   assert.deepEqual(soloPlaces({ pair: ["VALENTINA", "OMAR"], places, leads, solos }), { "room nine": "VALENTINA" });
   // not every shot marked: nobody is alone
   assert.deepEqual(soloPlaces({ pair: ["VALENTINA", "OMAR"], places, leads, solos: ["", "", "VALENTINA", "", "VALENTINA", "", ""] }), {});
-  // the other one speaks there: nobody is alone
-  assert.deepEqual(soloPlaces({ pair: ["VALENTINA", "OMAR"], places, leads: ["VALENTINA", "OMAR", "VALENTINA", "OMAR", "VALENTINA", "VALENTINA", null], solos }), {});
+  // the other one is SEEN there: nobody is alone
+  assert.deepEqual(soloPlaces({ pair: ["VALENTINA", "OMAR"], places, leads: ["VALENTINA", "OMAR", "VALENTINA", "OMAR", "VALENTINA", "VALENTINA", null], solos, visuals: ["", "", "", "OMAR leans in the doorway.", "", "", ""] }), {});
+  // …but only HEARD there (calling down the stairs — 12-17), and every shot marked hers: she is alone
+  assert.deepEqual(soloPlaces({ pair: ["VALENTINA", "OMAR"], places, leads: ["VALENTINA", "OMAR", "VALENTINA", "OMAR", "VALENTINA", "VALENTINA", null], solos }), { "room nine": "VALENTINA" });
   // unmarked, but its words name only her, alone
   const visuals = ["", "", "VALENTINA steps into room nine alone and stops at the foot of the bed.", "The empty bed, the sheets flat.", "VALENTINA lifts the pillow.", "", ""];
   assert.deepEqual(soloPlaces({ pair: ["VALENTINA", "OMAR"], places, leads, visuals }), { "room nine": "VALENTINA" });
   assert.deepEqual(soloPlaces({ pair: ["VALENTINA", "OMAR"], places, leads, visuals: visuals.map((v, k) => (k === 4 ? "VALENTINA lifts the pillow while OMAR watches from the door." : v)) }), {}, "the other is named there");
   // never the film's first place nor its last; never a film that is not two people; a writer who never does it changes nothing
   assert.deepEqual(soloPlaces({ pair: ["MEI", "RAJ"], places: ["a", "a", "b", "b"], leads: ["MEI", "MEI", "RAJ", "MEI"], solos: ["MEI", "MEI", "", ""] }), {});
-  assert.deepEqual(soloPlaces({ pair: ["MEI", "RAJ"], places: ["a", "b", "b"], leads: ["MEI", "RAJ", "RAJ"], solos: ["", "RAJ", "RAJ"] }), {});
+  assert.deepEqual(soloPlaces({ pair: ["MEI", "RAJ"], places: ["a", "b", "b"], leads: ["MEI", "RAJ", "RAJ"], solos: ["", "RAJ", "RAJ"] }), { b: "RAJ" }, "(12-17: the LAST place may be one person's — the basement)");
   assert.deepEqual(soloPlaces({ pair: ["MEI"], places, leads, solos }), {});
   assert.deepEqual(soloPlaces({ pair: ["MEI", "RAJ"], places: ["a", "a", "b", "a"], leads: ["MEI", "RAJ", "MEI", "RAJ"] }), {});
 });
@@ -320,7 +322,7 @@ test("the engine: one voice a person, the listener alive, the feeling in the see
   assert.ok(eng.includes("console.log(`[testmovie] whose figure — "));
   // 4 — the solo place: only a photographed two-hander with beats; its picture stands in for the place's; nobody else is told of
   // (worked out a little earlier since the fourth film's review, beside the solo STRETCH — the same call, the same films)
-  assert.ok(eng.includes("const soloWhole: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon && !castHasCreature") && eng.includes("const soloBy: Record<string, string> = soloWhole;"));
+  assert.ok(eng.includes("const soloWhole: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon" + "\n") || eng.includes("const soloWhole: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon\r\n") && eng.includes("const soloBy: Record<string, string> = soloWhole;"));
   assert.ok(eng.includes("if (soloBy[locKey]) {") && eng.includes("delete soloBy[locKey];") && eng.includes("await ckpt({ ckSoloMasters: JSON.stringify(soloMasters) });"));
   assert.ok(eng.includes("const soloSpoken = !!soloName && !silent && !!speaker && !single;") && eng.includes("if (soloSpoken) single = false;\n    const twoBefore = twoFrame;\n    if (single || overShoulder) prevFrameUrl = twoFrame || master?.url || prevFrameUrl; else twoFrame = prevFrameUrl;"));
   // (the frame before it is kept for a sighting that lost one of the two — round 6, tests/acted-round6-picture.test.ts)

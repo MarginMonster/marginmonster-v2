@@ -92,7 +92,7 @@ test("a film for small children is told its size with no scare in the words", ()
 
 test("the writer is told one may go off alone only in a film the engine films that way; a chosen person is never the figure", () => {
   const eng = read("app/lib/film-engine.server.ts");
-  assert.ok(eng.includes("const twoOnly = grammarPeople.length <= 2 && !actedThreat && !picked.some((c) => c.kind === \"monster\" || c.kind === \"cartoon\");"));
+  assert.ok(eng.includes("const twoOnly = grammarPeople.length <= 2 && !picked.some((c) => c.kind === \"cartoon\");"), "(12-17: a creature film may send one somewhere alone)");
   // (the rule — after the two; with more than two chosen, the first that is none of them; never an animal — is one function
   //  since 2026-12-01, read the same way by a long film's scenes and its held ending: acted-grammar.ts → figureEntryOf)
   // (…an animal only when the idea fears it and the last shot shows it: the repair pass, 2026-12-01)

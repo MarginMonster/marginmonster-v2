@@ -4295,7 +4295,7 @@ export default function FilmStudio() {
     ...toldSlider,
     tokensOf: (x: number) => roomTotal({ ...roomTelling, shots: toldScenesFor(x, lenStill), per: toldPerFor(x, toldScenesFor(x, lenStill)) }, chargeFor(roomTelling))?.tokens ?? 0,
     free: cost === 0,
-    disabled: writing || storyHasWork,
+    disabled: writing, // (12-17: "after hitting write scenes then going back… the control for the length" was locked — a new length arms, then writes again)
   } : roomLenOn && roomTelling ? {
     stops: stopsWith(lengthStops(lenWay, { min: narrated ? undefined : tmpl.minScenes, per: lenPer }), scenes),
     value: scenes,
@@ -4306,7 +4306,7 @@ export default function FilmStudio() {
     // (an acted film is metered in SECONDS — the owner, 2026-12-06: "meter by second not by shots"; a told story counts scenes)
     unit: (narrated ? "scenes" : "seconds") as "scenes" | "seconds",
     free: cost === 0,
-    disabled: writing || storyHasWork,
+    disabled: writing, // (12-17: "after hitting write scenes then going back… the control for the length" was locked — a new length arms, then writes again)
   } : null;
   const roomShape: RoomShape | null = roomLenOn ? {
     value: filmAspect,
@@ -6121,7 +6121,7 @@ export default function FilmStudio() {
             extras={roomExtras} recap={roomRecap} lenStep={roomLenStep}
             v2={studioV2On ? HALL_V2 : null} v2Summary={roomSummaryV2}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
-            samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
+            samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written — a new length writes it again.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
             engine={!studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null}
             extrasTop={roomExtrasTop} topSteps={roomTop}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
@@ -6131,7 +6131,7 @@ export default function FilmStudio() {
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             onBack={leaveRoom} onStart={startRoom} onCamera={handOffIdea} drawn={roomDrawn}
             rates={roomRates.length ? Object.fromEntries(roomRates.map((x) => [x.key, x.rate!.perSecond])) : null} ratesFree={roomRates.some((x) => x.rate!.free)}
-            samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written. Change its length in the next step.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
+            samples={roomSamples(room)} length={roomLength} lengthNote={roomLength && storyHasWork ? t("Your script is written — a new length writes it again.") : roomLength && writing ? `… ${t("Writing your story")}` : undefined} shape={roomShape}
             total={roomTotalSaid} surprise={roomCasting ? { armed: wipeArm === "room:surprise", onTap: surpriseRoom } : null}
             casting={roomCasting} summary={roomSummary} t={t} />
         )) : (

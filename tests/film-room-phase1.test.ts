@@ -196,11 +196,11 @@ test("3 · length and shape are picked in the room — on the builder's own slid
   assert.ok(len.includes("tokensOf: (n: number) => roomTotal({ ...roomTelling, shots: n }, chargeFor(roomTelling))?.tokens ?? 0,"), "the figure on Start, at every stop");
   assert.ok(len.includes("minutesOf: (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && roomPicked?.rung !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" }),"));
   assert.ok(ui.includes("const lenMinutes = (n: number): [number, number] => storyMinutes(lenWay, n, { moves: d.storyMotion && pictures !== \"still\", per: lenPer, veo: dialogueEngine === \"veo\" });"), "…the Length step's, at the rung the card opens");
-  assert.ok(len.includes("free: cost === 0,") && len.includes("disabled: writing || storyHasWork,"));
+  assert.ok(len.includes("free: cost === 0,") && len.includes("disabled: writing, // (12-17:"));
   // (with a script already on the page the room's slider stands still: a length is never changed under a script without being asked)
   // …and it never stands greyed without a word: a script on the page says where the length is changed; a script being
   // written right now says so, in the builder's own words for it (its Write button's)
-  assert.ok(ui.includes("lengthNote={roomLength && storyHasWork ? t(\"Your script is written. Change its length in the next step.\") : roomLength && writing ? `… ${t(\"Writing your story\")}` : undefined}"));
+  assert.ok(ui.includes("lengthNote={roomLength && storyHasWork ? t(\"Your script is written — a new length writes it again.\") : roomLength && writing ? `… ${t(\"Writing your story\")}` : undefined}"));
   assert.ok(ui.includes("<>… {tmpl?.lipSyncSinger ? t(\"Writing your song\") : t(\"Writing your story\")}</>"), "the builder's own words while it writes");
   // ONE length and ONE shape on the page: the room keeps neither
   assert.equal(count(ui, "const [filmAspect, setFilmAspect] = useState<\"9:16\" | \"16:9\" | \"1:1\">(\"16:9\");"), 1);
@@ -515,7 +515,7 @@ test("every new word of the room is in all five languages, and said through t()"
   for (const s of ROOM_SHAPES) said(s.name);
   assert.ok(roomView.includes("<b>{t(s.name)}</b>"));
   // the page's
-  for (const w of ["≈ {n} tokens", "{n} seconds", "Writing your story", "Your script is written. Change its length in the next step."]) {
+  for (const w of ["≈ {n} tokens", "{n} seconds", "Writing your story", "Your script is written — a new length writes it again."]) {
     said(w);
     assert.ok(ui.includes(`t(${JSON.stringify(w)}`), `the page says ${w} through t()`);
   }
