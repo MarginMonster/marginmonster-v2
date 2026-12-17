@@ -186,8 +186,22 @@ export const SCENE_ACTION_LINE_MAX = 320;
 export const SCENE_ACTIONS_SCHEMA = { type: "object", properties: { actions: { type: "array", items: { type: "string" } } }, required: ["actions"] } as const;
 
 /** What the writer of the action lines is asked. `seconds` = how long each scene is told. */
-export function sceneActionsPrompt(scenes: ReadonlyArray<{ /** others are in the frame beside the named people (companyIn → "crowd") */ crowd?: boolean; visual: string; caption?: string; seconds: number; shot?: string | null; /** the cast creatures in this scene, each with how it behaves (stock-characters.ts → behaviour) */ creatures?: ReadonlyArray<SceneCreature>; /** how many of the cast are in this picture (headsIn; 0 or absent — not said) */ people?: number }>, cast: ReadonlyArray<string>): string {
+export function sceneActionsPrompt(scenes: ReadonlyArray<{ /** others are in the frame beside the named people (companyIn → "crowd") */ crowd?: boolean; visual: string; caption?: string; seconds: number; shot?: string | null; /** the cast creatures in this scene, each with how it behaves (stock-characters.ts → behaviour) */ creatures?: ReadonlyArray<SceneCreature>; /** how many of the cast are in this picture (headsIn; 0 or absent — not said) */ people?: number }>, cast: ReadonlyArray<string>, o: { filmed?: boolean } = {}): string {
   const list = scenes.map((s, i) => `SCENE ${i + 1} (${Math.max(1, Math.round(Number(s.seconds) || 0))} seconds)${FAR_SHOTS.has(String(s.shot || "")) ? "\nSHOT: WIDE — the people are small in the frame" : String(s.shot || "") === "detail" ? "\nSHOT: DETAIL — a hand or a thing fills the frame; no face is in it" : ""}${s.crowd ? "\nOTHERS IN FRAME: a crowd beside the named people" : ""}${Number(s.people) >= 2 ? `\nPEOPLE IN FRAME: ${Math.round(Number(s.people))}` : ""}${creatureLines(s.creatures)}\nPICTURE: ${String(s.visual || "").replace(/\s+/g, " ").trim().slice(0, 700)}\nNARRATION: ${String(s.caption || "").replace(/\s+/g, " ").trim().slice(0, 500) || "(none)"}`).join("\n\n");
+  // SOMETHING HAPPENS (the owner, 2026-12-16: "we need to make an action or resolution in each video… like Picks up and
+  // throws the person, or they run away"): a clip filmed from the cast's own pictures does not start on a still, so the
+  // still-animation rules below (add no event, nobody leaves the frame, never toward the camera) do not hold it back. Its
+  // brief is short — less is better — and every line ends on an event with a result.
+  if (o.filmed) return [
+    "You direct the action of short film clips, each one continuous take, while a storyteller reads the NARRATION over it.",
+    "For each scene write ONE action line, present tense, at most 50 words: what happens, in order, and how it ENDS.",
+    "Every line ENDS ON AN EVENT with a result — something physical that changes the situation: the creature lunges and drags someone out of the frame, a hand pulls someone into the dark, they turn and run, someone is lifted off their feet and thrown, a door slams and someone is gone. Never only a look, a stare or a reveal.",
+    "People react like real people: fear, flight, freezing, fighting back. A creature behaves as its CREATURE line says until the event. Nobody speaks. No blood, wounds or gore are shown.",
+    `Use only the people, creatures and place of that scene; call people by name${cast.length ? ` (${cast.join(", ")})` : ""}.`,
+    `Answer with "actions": a list of exactly ${scenes.length} lines, one per scene, in order.`,
+    "",
+    list,
+  ].join("\n");
   return [
     "You direct the motion of a narrated story. Each scene already has its PICTURE drawn: the clip BEGINS on that exact picture and plays for the seconds given, while a storyteller reads the NARRATION over it.",
     `For each scene write ONE action line: what CHANGES over the clip, in order. Who moves and how (a real, visible movement that fills the seconds — walks, turns, reaches, lifts, opens, backs away), what each person looks at, what the camera does (follows, pushes in, holds, tilts), and how the moment ends.${cast.length ? ` The people, by name: ${cast.join(", ")}.` : ""}`,
@@ -343,7 +357,7 @@ export function fromCastPrompt(key: RefEngineKey, o: { place: string; action: st
   // (THE BUILD-UP — live 2026-12-16: The Keeper stood beside COLE from the first frame; the stairs bench take, where he
   //  faded in behind Daniel only at the end, was the one that frightened)
   const thing = o.cast.find((c) => c.creature);
-  const buildUp = thing ? `BUILD-UP: for most of this take ${thing.name} is not in the frame — or only a still, vague shape deep in the dark nobody has noticed; ${thing.name} is seen clearly only in the last two or three seconds.` : "";
+  const buildUp = thing ? `BUILD-UP: for most of this take ${thing.name} is not in the frame — or only a still, vague shape deep in the dark nobody has noticed; ${thing.name} is seen clearly only in the last three or four seconds — and then what the words above say happens, fast and for real.` : "";
   return [`The scene: ${place}`, who, said, notes, buildUp, FILM_85, "One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen."].filter(Boolean).join(" ");
 }
 

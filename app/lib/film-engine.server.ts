@@ -1487,7 +1487,10 @@ export async function previewFilmTreatment(opts: {
   const prompt = promptFor(scenes, camPlan, null);
   const write = async (p: string): Promise<FilmTreatment> => {
     const raw = await anthropicText(p, {
-      model: "claude-sonnet-5",
+      // (PREMIUM GAS, A LITE ENGINE — the owner, 2026-12-16: "keep the engine lite but feed it premium gas"; "the underwriter is
+      //  the biggest and most important thing"): a story is written by Opus 5, the strongest model that takes this structured
+      //  call (Opus 5.5 refuses forced tool calls). A song keeps Sonnet 5. STORY_WRITER_MODEL overrides.)
+      model: tmpl.lipSyncSinger || tmpl.sung ? "claude-sonnet-5" : (process.env.STORY_WRITER_MODEL || "claude-opus-5"),
       // a full ~2-min song's lyrics — and a narrated story's every word — run long; a music video of
       // five-second scenes has up to 24 scenes to describe
       // (a lean film's shots carry five fields and are more — natural-lines.ts; at 1500 a part came back empty, 2026-12-07)
