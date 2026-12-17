@@ -1618,7 +1618,7 @@ export function sceneMood(words: string): SceneMood {
 
 /** THE LEAN SCENE PICTURE'S TWO STYLE LINES (2026-12-16, "less is better on the prompting"). */
 export const LEAN_FILM = "A real, unretouched frame from a film shot on an 85mm lens: lit only by the scene's own light, true skin, nobody posed for the camera, nobody looking into the lens, fine film grain.";
-export const LEAN_PHONE = "A phone's camera and light are on its back: filming or lighting the way, the light points away from the holder.";
+export const LEAN_PHONE = "A phone's camera and light are on its back: filming or lighting the way, the light points away from the holder. Whoever films FACES what they film — so we see their back or their side, the phone held out toward the thing, never its light shining at us.";
 
 /** THE PLACE IS A REAL ONE, NOT A SET (the owner, 2026-12-16: "The room 'looks' too creepy. Like it's trying too hard to be
  *  scary. That's the where"): a realistic story's place sheet is drawn as the place really is, in plain even light — the
