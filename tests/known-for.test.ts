@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STOCK_CHARACTERS } from "../app/lib/stock-characters.ts";
+import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "../app/lib/stock-characters.ts";
 import { KNOWN_FOR_COUNT, KNOWN_FOR_MAX, knownForClean } from "../app/lib/known-for.ts";
 
 const read = (...p: string[]) => readFileSync(new URL(`../${p.join("/")}`, import.meta.url), "utf8");
 
 test("every stock creature and legend is KNOWN FOR three short things (the owner 12-17)", () => {
-  for (const c of STOCK_CHARACTERS.filter((x) => x.kind === "monster" || x.legend)) {
+  for (const c of [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].filter((x) => x.kind === "monster" || x.legend)) {
     assert.equal(c.knownFor?.length, KNOWN_FOR_COUNT, c.id);
     for (const k of c.knownFor || []) assert.ok(k.length <= KNOWN_FOR_MAX, `${c.id}: "${k}" is too long to edit in the box`);
   }
@@ -37,4 +37,10 @@ test("a member's own creature keeps what it is known for ON THE ACCOUNT (the own
   assert.ok(page.includes("if (intent === \"saveKnownFor\") {"));
   assert.ok(page.includes("if (ownKnown(id)) saveKnownSoon(id, next); else {"), "own creatures save to the account; stock edits stay on the device");
   assert.ok(page.includes("STOCK_CREATURES.find((c) => c.id === id)?.knownFor || d.customKnown?.[id] || []"));
+});
+
+test("Grey and every newer creature are found in BOTH lists, on the page and for the writer (12-17: Grey showed as a member's own creature)", () => {
+  assert.ok([...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].some((c) => c.id === "grey" && c.knownFor?.length === 3));
+  assert.ok(read("app", "routes", "web.film.tsx").includes("const STOCK_CREATURES = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS];"));
+  assert.ok(read("app", "lib", "film-engine.server.ts").includes("const stock = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((s) => s.id === stockIdOfFace(c?.faceUrl));"));
 });

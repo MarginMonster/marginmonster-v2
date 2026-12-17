@@ -23,7 +23,7 @@
 // Skit is charged a FLAT TOKEN_COST.video (capped at 3 scenes) in its own route.
 // Charged up front; the queue's refundPrepaidOnce returns it on terminal failure.
 import fs from "node:fs";
-import { STOCK_CHARACTERS } from "./stock-characters";
+import { PREVIEW_STOCK_CHARACTERS, STOCK_CHARACTERS } from "./stock-characters";
 import { stockIdOfFace } from "./take-elements";
 import { nameTok } from "./character-prompts";
 import path from "node:path";
@@ -806,7 +806,7 @@ export async function previewFilmTreatment(opts: {
       // (WHAT A STOCK CREATURE IS — the owner 12-17: "grey is a zombie, who wouldnt be in thier house doing laundry". The writer was
       //  handed only how Grey LOOKS — an ashen man in a checked shirt — and wrote him as a man whose clothes were in the dryer.
       //  A stock creature now also says what it IS and how it behaves: stock-characters.ts → vibe + behaviour.)
-      const stock = STOCK_CHARACTERS.find((s) => s.id === stockIdOfFace(c?.faceUrl));
+      const stock = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((s) => s.id === stockIdOfFace(c?.faceUrl));
       const nature = stock && stock.behaviour ? ` WHAT THIS IS: a ${String(stock.vibe || "creature").toLowerCase()}, not a person — ${stock.behaviour}. Write it doing only what such a thing would do.` : "";
       // (KNOWN FOR — the owner 12-17: "creature has the potential to do X, or X happens typically when creature is around… the writer
       //  can decide if abilities fit the story": three things, the member's own words or the stock creature's; one if it lifts the

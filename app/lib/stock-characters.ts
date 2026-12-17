@@ -119,7 +119,7 @@ export const STOCK_PREVIEW_PUBLIC = true;
 export const PREVIEW_STOCK_CHARACTERS: Avatar[] = [
   {
     id: "lullaby", name: "Lullaby", vibe: "The black-eyed woman", kind: "monster",
-    knownFor: ["a soft hum of a lullaby with no one singing","black eyes reflected in a window or mirror before she is seen","a polite knock, asking to be let in"],
+    knownFor: ["a soft hum of a lullaby with no one singing","black eyes in a window or mirror before she is seen","a polite knock, asking to be let in"],
     behaviour: "still, head tilted, watching; drifts closer when nobody looks, the smile never moving; wants to be let in, to be near; never runs, never anything brisk or busy",
     desc: "a pale woman whose eyes are solid black from lid to lid and whose closed-lipped smile is far too wide for her face, her head tilted hard to one side, with long wet dark hair hanging down, wearing a plain long-sleeved dark-brown dress to her shins, barefoot",
     gender: "f", ageBand: "young", energy: "calm",
