@@ -42,3 +42,19 @@ test("…but not when time has passed — 'the next morning' starts from the roo
   assert.equal(returnedFrom(calls, 2, {}), -1);
   assert.equal(returnedFrom(calls, 3, {}), 1);
 });
+
+
+test("after the bulb bursts, every later shot in that room is told the light is dead (round 11)", () => {
+  const people = [{ name: "Daniel", id: "daniel" }] as never;
+  const scenes = [
+    { where: "the basement", visual: "DANIEL digs through a bin under the bulb.", caption: "DANIEL: Come on." },
+    { where: "the basement", visual: "The bare bulb bursts with a pop and the basement drops to black.", caption: "" },
+    { where: "the basement", visual: "In the dark left by the blown bulb, DANIEL backs into the bins.", caption: "DANIEL: No." },
+  ];
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }> }>;
+  const shots = calls.flatMap((c) => c.shots);
+  const at = (i: number) => shots.find((x) => x.index === i)?.prompt || "";
+  assert.doesNotMatch(at(0), /light here is DEAD/);
+  assert.doesNotMatch(at(1), /light here is DEAD/);
+  assert.match(at(2), /light here is DEAD/);
+});

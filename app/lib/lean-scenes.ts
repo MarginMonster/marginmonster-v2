@@ -21,7 +21,7 @@
  * a voice_id"; `resolution` 720p | 1080p | 4k; aspect 16:9 | 9:16 | 1:1 | 4:3 | 3:4 | 21:9 | auto. $0.235 a second at 1080p. */
 import { enginePlaceWheres, placeKeyOf, SPEAKER_LABEL } from "./film-seeds.ts";
 import { wordless } from "./acted-staging.ts";
-import { feelingOf, readsOf } from "./acted-grammar.ts";
+import { feelingOf, lightsOutShots, readsOf } from "./acted-grammar.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_FIGURE_IDS, asName, nameToken, stockIdOfFace } from "./take-elements.ts";
 
 /* ---- the switch ---------------------------------------------------------------------------------------------------- */
@@ -586,6 +586,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   const scenes = o.scenes || [];
   const wheres = enginePlaceWheres(scenes, o.topic);
   const keys = wheres.map(placeKeyOf);
+  const darkSet = lightsOutShots({ visuals: scenes.map((x) => x?.visual), places: keys });
   const global = leanGlobalLine(o.genre);
   const byTok = (n: string): LeanPerson | undefined => o.people.find((p) => nameToken(p.name) === nameToken(n));
   const CALL_MAX = Math.max(CALL_MIN_SECONDS + SHOT_MAX_SECONDS, Math.min(CALL_MAX_SECONDS, Math.floor(o.maxSeconds ?? CALL_MAX_SECONDS)));
@@ -715,7 +716,10 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const seenWords = String(s.visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, "");
       const offScreen = process.env.LEAN_HEARD_OFF === "off" || kind === "insert" ? [] : [...new Set(turns.map((t) => byTok(t.speaker)).filter((p): p is LeanPerson => !!p && elements.includes(p) && !namedIn([seenWords], [p]).length))];
       const heard = offScreen.length ? ` ${offScreen.map((p) => tag(p.name)).join(" and ")} ${offScreen.length > 1 ? "are" : "is"} NOT in this picture — only heard, from off screen, never walking into the frame.` : "";
-      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard };
+      // (12-17, round 11 — the bulb burst and two shots later the basement was lit again: once the script kills the light, every
+      //  shot after it in that place is told so. acted-grammar.ts → lightsOutShots; LEAN_LIGHTS_OUT=off: as before.)
+      const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
+      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + dark };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
     // table and the one it was aimed at never reacted). When a film's last shot is spoken — never horror's, whose last shot is

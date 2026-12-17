@@ -4,16 +4,16 @@ import { roomCheckNote } from "../app/lib/head-writer.ts";
 
 test("round 9's faults are caught: Valentina speaking from the stairs, and the cut back to the stairs", () => {
   const scenes = [
-    { where: "the living room", visual: "JAMAL and VALENTINA hang ornaments.", caption: "VALENTINA: Star's downstairs." },
-    { where: "the basement stairs", visual: "JAMAL goes down the stairs.", caption: "JAMAL: It's freezing." },
-    { where: "the basement", visual: "JAMAL crouches by the bins.", caption: "VALENTINA: The taped one." },
-    { where: "the basement stairs", visual: "VALENTINA leans over the rail.", caption: "VALENTINA: Jamal?" },
-    { where: "the basement", visual: "THE KEEPER charges JAMAL on VALENTINA's scream from the stairs.", caption: "" },
+    { where: "the living room — tree, sofa", visual: "JAMAL and VALENTINA hang ornaments.", caption: "VALENTINA: Star's downstairs." },
+    { where: "the basement stairs — bare wood", visual: "JAMAL goes down the stairs.", caption: "JAMAL: It's freezing." },
+    { where: "the basement — concrete", visual: "JAMAL crouches by the bins.", caption: "VALENTINA: The taped one." },
+    { where: "the basement stairs — bare wood", visual: "VALENTINA leans over the rail.", caption: "VALENTINA: Jamal?" },
+    { where: "the basement — concrete", visual: "THE KEEPER charges JAMAL on VALENTINA's scream from the stairs.", caption: "" },
   ];
   const n = roomCheckNote(scenes, {});
   assert.match(n, /Shot 3: VALENTINA speaks but this shot does not show VALENTINA/);
-  assert.match(n, /Shot 4: the film cuts BACK to "the basement stairs"/);
-  assert.match(n, /Shot 5: the film cuts BACK to "the basement"/);
+  assert.match(n, /Shot 4: the film cuts BACK to "the basement stairs — bare wood"/);
+  assert.match(n, /Shot 5: the film cuts BACK to "the basement — concrete"/);
   assert.doesNotMatch(n, /Shot 1:|Shot 2:/);
   assert.equal(roomCheckNote(scenes, { ACTED_ROOM_CHECK: "off" }), "");
   assert.equal(roomCheckNote(scenes.slice(0, 2), {}), "");
@@ -21,12 +21,12 @@ test("round 9's faults are caught: Valentina speaking from the stairs, and the c
 
 test("round 10's fault: the creature only ever 'a pale shape' — never named, never drawn", () => {
   const scenes = [
-    { where: "the basement", visual: "DANIEL pulls the chain; in the far corner a pale shape shifts.", caption: "" },
-    { where: "the basement", visual: "Two pale bare feet lurch at DANIEL.", caption: "" },
+    { where: "the basement — concrete", visual: "DANIEL pulls the chain; in the far corner a pale shape shifts.", caption: "" },
+    { where: "the basement — concrete", visual: "Two pale bare feet lurch at DANIEL.", caption: "" },
   ];
   assert.match(roomCheckNote(scenes, {}, ["Daniel", "Lullaby — a pale girl"]), /Lullaby is never NAMED/);
   assert.doesNotMatch(roomCheckNote(scenes, {}, ["Daniel", "Lullaby — a pale girl"]), /Daniel is never/);
-  assert.equal(roomCheckNote([{ where: "b", visual: "LULLABY, a pale shape, in the corner.", caption: "" }], {}, ["Lullaby"]), "");
+  assert.equal(roomCheckNote([{ where: "the cellar — bare concrete", visual: "LULLABY, a pale shape, in the corner.", caption: "" }], {}, ["Lullaby"]), "");
   assert.match(roomCheckNote([{ where: "b", visual: "a lullaby hums", caption: "" }], {}, ["Lullaby"]), /never NAMED/);
 });
 
@@ -37,4 +37,9 @@ test("backstop: the unnamed creature gets its name in the shots that call it a s
   assert.match(out[1].visual, /LULLABY \(a pale shape\)/);
   assert.match(out[2].visual, /LULLABY \(Two pale bare feet\)/);
   assert.equal(nameTheUnnamed([{ visual: "LULLABY waits. A pale shape." }], ["Lullaby"], {})[0].visual, "LULLABY waits. A pale shape.");
+});
+
+test("a bare WHERE is flagged (round 11's basement became a den)", () => {
+  assert.match(roomCheckNote([{ where: "the basement", visual: "DANIEL looks.", caption: "" }], {}), /WHERE "the basement" is too bare/);
+  assert.equal(roomCheckNote([{ where: "the unfinished basement — bare concrete, shelves", visual: "DANIEL looks.", caption: "" }], {}), "");
 });

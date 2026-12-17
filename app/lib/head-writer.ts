@@ -213,6 +213,9 @@ export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?:
     const own = String(s.visual || "").replace(new RegExp(`${esc(tok)}[\x27’]s\\s+(?:voice|scream|shout|call|cry|whisper)`, "giu"), "");
     if (!re.test(own)) notes.push(`Shot ${i + 1}: ${who} speaks but this shot does not show ${who} in "${String(s.where || "").slice(0, 60)}" — either ${who} is there and the VISUAL shows them, or the line goes (nobody speaks from another room).`);
   });
+  // (a bare WHERE — "the basement" — is drawn as any basement: round 11's became a finished den with a sofa and a TV)
+  const bare = [...new Set(scenes.map((s) => String(s.where || "").trim()).filter((w) => w && !/[—,:-]/.test(w) && w.replace(/^(?:the|a|an)\s+/i, "").split(/\s+/).length <= 2))];
+  for (const w of bare) notes.push(`WHERE "${w}" is too bare to draw the same way twice — say what KIND of place it is, the same words in every shot there (rule 16): "${w} — …" with its floor, walls, light and what fills it.`);
   // places returned to
   const seen: string[] = [];
   let prev = "";
