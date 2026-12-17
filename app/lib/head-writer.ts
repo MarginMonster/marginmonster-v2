@@ -67,7 +67,7 @@ export const BEAT_CHECK_SCHEMA = { type: "object", properties: { missing: { type
 export function beatCheckNote(answer: unknown): string {
   const a = (answer && typeof answer === "object" ? answer : {}) as { missing?: unknown };
   const m = Array.isArray(a.missing) ? a.missing.map((x) => String(x).trim()).filter(Boolean).slice(0, 8) : [];
-  return m.length ? `The IDEA's beats NOT on screen (put EVERY one into a shot's VISUAL, in the idea's order — rule 9): ${m.join(" | ")}` : "";
+  return m.length ? `The IDEA's beats NOT on screen (put EVERY one into the VISUAL of the shot where it BELONGS in the idea's order — a beat that comes before another goes into an EARLIER shot, never tacked onto the last one; nothing after the idea's ending — rule 9): ${m.join(" | ")}` : "";
 }
 
 /** The one request. `coldRead`: what a viewer without the idea made of it (coldReadNote) — the second pass fixes that. */

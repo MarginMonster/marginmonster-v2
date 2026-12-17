@@ -1660,7 +1660,9 @@ export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; 
       const said = !marks.some(Boolean) && !words.some((w) => namedIn(other, w)) && words.some((w) => namedIn(who, w) && ALONE_SAID.test(w));
       // (12-17: "mei is in that basement shot and shouldn't be" — a place where only THIS one speaks and only THIS one is named, the
       //  other never in a VISUAL and never heard there, is theirs alone, marked or not)
-      const unseen = !marks.some(Boolean) && !speakers.some((x) => x !== nameKey(who)) && speakers.length > 0 && !words.some((w) => namedIn(other, w)) && words.some((w) => namedIn(who, w));
+      // (…and the owner, same day: "We would just need to make sure that mei voices is the right voice because casted from the upstairs" — her
+      //  voice heard there does not put her in the picture)
+      const unseen = !marks.some(Boolean) && speakers.includes(nameKey(who)) && !words.some((w) => namedIn(other, w)) && words.some((w) => namedIn(who, w));
       if (marked || said || unseen) return { [place]: who };
     }
   }
