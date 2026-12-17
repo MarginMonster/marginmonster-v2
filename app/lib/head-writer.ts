@@ -9,7 +9,7 @@ import { talkLikePeople } from "./natural-lines.ts";
  *
  * Pure: the ask and the taking. The model call is the caller's (film-engine.server.ts). Any trouble: the script as written. */
 
-export type ReviewShot = { caption?: string | null; visual?: string | null; beat?: string | null };
+export type ReviewShot = { caption?: string | null; visual?: string | null; beat?: string | null; where?: string | null };
 
 const LABEL = /^\s*([^:]{1,40}):\s*([\s\S]*)$/;
 /** A talking film that came back (almost) all silent — fewer than half its shots have a line ("Two Men Lifting", 2026-12-07:
@@ -20,7 +20,8 @@ const wordsIn = (s: string): number => String(s || "").split(/\s+/).filter((w) =
 const sheetOf = (scenes: ReadonlyArray<ReviewShot>): string => scenes.map((s, i) => {
   const m = LABEL.exec(String(s.caption || ""));
   const said = m ? `${m[1].trim()}: "${m[2].trim()}"` : "(nobody speaks)";
-  return `${i + 1}. VISUAL: ${String(s.visual || "").replace(/\s+/g, " ").trim()}\n   LINE: ${said}`;
+  const where = String(s.where || "").replace(/\s+/g, " ").trim();
+  return `${i + 1}. ${where ? `WHERE: ${where}\n   ` : ""}VISUAL: ${String(s.visual || "").replace(/\s+/g, " ").trim()}\n   LINE: ${said}`;
 }).join("\n");
 
 /* THE COLD READ (2026-12-07 — the owner, of "Three Car Lengths": "not understandable without reading the prompt"). The
@@ -80,8 +81,9 @@ export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyAr
     `5. NOTHING IMPOSSIBLE TO FILM: no clock except in one close-up insert; nothing is read off a screen, note or sign — what matters is said aloud. Every person a VISUAL shows is one of THE CAST — rewrite any VISUAL that brings in anyone else (a boss walking over, a colleague patting a shoulder): the video invents a face for them, and it comes out as a copy of the cast. A THING THE STORY TURNS ON IS NAMED CONCRETELY in every VISUAL that shows it — "a thick stack of crisp fifty-dollar bills, sharp and in focus", never "the money" ("Half of Nothing Left": the money they handled "looks like a blur and not money"). CLOSE-UPS ONLY OF SIMPLE THINGS ("The Ring He Wore", the owner: "the wrench, the battery in the car, the details are not realistic"): a close-up or insert shows ONE simple object — a ring, a watch, a key, a cup, a photo — never machinery, an engine bay, a battery, wiring, or hands working a tool; the video renders those wrong. Show that work in a wider shot, on the person's face and body, or let the line say it.`,
     tooQuiet(o.scenes)
       ? `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; a shot that has a speaker keeps that SPEAKER. ⚠ THIS SCRIPT IS ALMOST ALL SILENT — a talking film with no talk. Give the silent shots their LINES now (leave at most one shot in three silent), each with its "speaker": one of THE CAST, exactly as named. Lines are short. You may rewrite a VISUAL to match.`
-      : `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; each shot keeps its SPEAKER (a shot where nobody speaks stays silent); a line is as long as it is now or shorter. You may rewrite a VISUAL only when the story needs it to match a changed line.`,
-    `Return "problems" (each fault you found, in a few words — empty if none) and "shots": one entry per shot, in order, each { "speaker": who says it ("" for a silent shot), "line": the line's words WITHOUT the speaker's name ("" for a silent shot), "visual": the shot's VISUAL (as it was, unless you changed it) }.`,
+      : `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; a shot where nobody speaks stays silent; a line is as long as it is now or shorter. You MAY give a line to the OTHER cast member when it plainly belongs to them (the one who knows where the box is says where it is), and you MAY move a shot to another WHERE that this script already uses (copy it exactly) when that is where the moment happens (a line about the cold basement is never said in the living room). Rewrite a VISUAL when the story needs it.`,
+    `9. THE IDEA'S BEATS ARE ALL ON SCREEN, IN ORDER: every event the idea names happens in a VISUAL (not only in a line), in the idea's order, each built up before the next. No two VISUALs are the same — an insert is never repeated word for word.`,
+    `Return "problems" (each fault you found, in a few words — empty if none) and "shots": one entry per shot, in order, each { "speaker": who says it ("" for a silent shot), "line": the line's words WITHOUT the speaker's name ("" for a silent shot), "visual": the shot's VISUAL (as it was, unless you changed it), "where": the shot's WHERE (as it was, unless you moved it — exactly as written in the script) }.`,
   ].filter(Boolean).join("\n\n");
 }
 
@@ -89,7 +91,7 @@ export const HEAD_WRITER_SCHEMA = {
   type: "object",
   properties: {
     problems: { type: "array", items: { type: "string" } },
-    shots: { type: "array", items: { type: "object", properties: { speaker: { type: "string" }, line: { type: "string" }, visual: { type: "string" } }, required: ["speaker", "line", "visual"], additionalProperties: false } },
+    shots: { type: "array", items: { type: "object", properties: { speaker: { type: "string" }, line: { type: "string" }, visual: { type: "string" }, where: { type: "string" } }, required: ["speaker", "line", "visual", "where"], additionalProperties: false } },
   },
   required: ["problems", "shots"],
   additionalProperties: false,
@@ -106,8 +108,9 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
   const shots = Array.isArray(a.shots) ? a.shots : [];
   if (shots.length !== scenes.length) return { scenes: [...scenes], problems, changed: 0 };
   let changed = 0;
+  const wheres = [...new Set(scenes.map((x) => String(x.where || "").replace(/\s+/g, " ").trim()).filter(Boolean))];
   const out = scenes.map((s, i) => {
-    const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { speaker?: unknown; line?: unknown; visual?: unknown };
+    const sh = (shots[i] && typeof shots[i] === "object" ? shots[i] : {}) as { speaker?: unknown; line?: unknown; visual?: unknown; where?: unknown };
     const m = LABEL.exec(String(s.caption || ""));
     const line = String(sh.line ?? "").replace(/^\s*[^:]{1,40}:\s*/, (x) => (m && x.trim().toLowerCase().startsWith(m[1].trim().toLowerCase()) ? "" : x)).replace(/\s+/g, " ").trim();
     const visual = String(sh.visual ?? "").replace(/\s+/g, " ").trim();
@@ -116,6 +119,14 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
     // (a silent shot is given its line only in a film that came back almost all silent — and only by one of the cast)
     else if (!m && quiet && line && wordsIn(line) <= 25 && castName(sh.speaker)) next = { ...next, caption: `${castName(sh.speaker)}: ${line}` };
     if (visual && visual.length <= 400 && visual !== String(s.visual || "").trim()) next = { ...next, visual };
+    // (12-17: a line given to the cast member it belongs to — only another of the cast, only a shot that already speaks)
+    const mNow = LABEL.exec(String(next.caption || ""));
+    const who = castName(sh.speaker);
+    if (mNow && who && who.toLowerCase() !== mNow[1].trim().toLowerCase()) next = { ...next, caption: `${who}: ${mNow[2].trim()}` };
+    // (…and a shot moved to the place it happens — only to a WHERE the script already uses)
+    const wantWhere = String(sh.where ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+    const hitWhere = wantWhere ? wheres.find((w) => w.toLowerCase() === wantWhere) : undefined;
+    if (hitWhere && hitWhere !== String(s.where || "").replace(/\s+/g, " ").trim()) next = { ...next, where: hitWhere };
     if (next !== s) changed++;
     return next;
   });

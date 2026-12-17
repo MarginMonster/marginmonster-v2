@@ -134,3 +134,20 @@ test("close-ups only of simple things (\"The Ring He Wore\": the wrench and the 
   const ask = headWriterAsk({ idea: "i", genre: "Thriller", cast: ["ISLA", "COLE"], scenes: [{ caption: "ISLA: Hi.", visual: "Cole works a wrench on the battery." }] });
   assert.ok(ask.includes("CLOSE-UPS ONLY OF SIMPLE THINGS") && ask.includes("never machinery, an engine bay, a battery, wiring, or hands working a tool"));
 });
+
+test("the review may hand a line to the cast member it belongs to, and move a shot to a place the script already uses (12-17)", () => {
+  const shots = [
+    { caption: "MEI: Gold star. Flat box, basement shelf.", visual: "living room", where: "a cozy living room" },
+    { caption: "DANIEL: Christ. It's an icebox down here.", visual: "his breath fogs", where: "a cozy living room" },
+    { caption: "DANIEL: Shelf by the stairs. It's marked.", visual: "Mei calls down the stairs", where: "a cold basement" },
+  ];
+  const answer = { problems: ["icebox line in the living room", "Daniel tells himself where the box is"], shots: [
+    { speaker: "MEI", line: "Gold star. Flat box, basement shelf.", visual: "living room", where: "a cozy living room" },
+    { speaker: "DANIEL", line: "Christ. It's an icebox down here.", visual: "his breath fogs", where: "a cold basement" },
+    { speaker: "MEI", line: "Shelf by the stairs. It's marked.", visual: "Mei calls down the stairs", where: "a castle" },
+  ] };
+  const took = takeHeadWriter(shots, answer, ["DANIEL, a bearded man", "MEI, a young woman", "Lullaby — a black-eyed woman"]);
+  assert.equal(took.scenes[1].where, "a cold basement", "moved to where it happens");
+  assert.equal(took.scenes[2].caption, "MEI: Shelf by the stairs. It's marked.", "given to the one who knows");
+  assert.equal(took.scenes[2].where, "a cold basement", "never to a place the script does not use");
+});
