@@ -417,7 +417,7 @@ test("a nearly-human thing is a creature; its close-up stays still; a voice's ma
   assert.ok(nar.includes("const creatures = [...(treatment.cast || []).map((e) => castEntry(e)).filter((c) => !!c.name && characterKind(c.name, c.look) === \"monster\").map((c) => c.name), ...(opts.series ? [] : (opts.cast || []).filter((c) => !!c?.name && c.kind === \"monster\").map((c) => c.name))];"));
   assert.ok(nar.includes("const still = treatment.scenes.map((s) => sceneShot(s) === \"close\" && creatures.some((n) => presentIn(n, s.visual || \"\")));") && nar.includes("ckMotion: resume.ckMotion, still,"));
   const mo = read("app", "lib", "story-motion.server.ts");
-  assert.ok(mo.includes("if (o.still?.[i]) { console.log(`[story-motion] scene ${i + 1} stays still: a creature's face, seen close`); continue; }"));
+  assert.ok(mo.includes("if (held) { console.log(`[story-motion] scene ${i + 1} stays still: a creature's face, seen close`); continue; }"));
   assert.ok(mo.includes("\"-c:v\", \"libx264\", \"-preset\", \"fast\", \"-tune\", \"film\", \"-crf\", \"18\"") && !mo.includes("\"-crf\", \"24\""), "a clip is kept at the story's own quality, not squeezed before its last encode");
 });
 

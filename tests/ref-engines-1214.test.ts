@@ -564,8 +564,8 @@ import { cameraMove } from "../app/lib/narrated-core.ts";
 test("EVERY SCENE'S OUTCOME IS ON THE RECORD — held by our rule, made, reused, drifted, or failed in the provider's own words", () => {
   const srv = read("app", "lib", "story-motion.server.ts");
   // the one path that left a scene without a clip and without a word: a creature's close-up, held by our own rule
-  const held = srv.indexOf('if (o.still?.[i]) out.outcomes.push({ scene: i + 1, outcome: "held", why: HELD_WHY });');
-  assert.ok(held > 0 && held < srv.indexOf("if (o.still?.[i]) { console.log("), "written down before the scene is passed over");
+  const held = srv.indexOf('if (held) out.outcomes.push({ scene: i + 1, outcome: "held", why: HELD_WHY });');
+  assert.ok(held > 0 && held < srv.indexOf("if (held) { console.log("), "written down before the scene is passed over");
   assert.ok(/kept as its picture by our own rule/.test(HELD_WHY) && /engine was not asked/.test(HELD_WHY));
   // a scene that has no clip says why, in the words that came (600 characters of them on a reference engine — never reworded)
   assert.ok(srv.includes('out.outcomes.push({ ...(clip ? { scene: i + 1, outcome: found.has(clip) ? "reused" as const : "made" as const } : { scene: i + 1, outcome: /^the clip drifted from its picture/.test(fault?.error || "") ? "drifted" as const : "failed" as const, why: fault?.error || "no reason was given" }), ...(line ? { action: line } : {}) });'));
