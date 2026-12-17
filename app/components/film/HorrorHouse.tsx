@@ -1106,7 +1106,7 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
             <header className="fh-head fh-head-studio"><span className="fh-eyebrow">{t("The studio")}</span><h2>{t(scene?.head || HOUSE_HEADS[room.key] || room.name)}</h2>{v2 ? <StudioTip calm={calm} t={t} /> : null}</header>
 
             <div className="fh-sec">
-              <div className="fh-lab"><i>{v2 ? "04" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
+              <div className="fh-lab"><i>{v2 ? "03" : "01"}</i><label htmlFor="fr-idea" id="fh-h-idea">{t("What happens?")}</label>
                 {surprise ? <button type="button" data-surprise="" className={`fh-surprise${surprise.armed ? " is-arm" : ""}`} onClick={surprise.onTap}>{SPARK}{v2 ? t("Suggest a plot") : t("Surprise me")}</button> : null}
                 {/* (v2: every step says, in one plain line, what to do) */}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.idea)}</span> : null}
@@ -1120,7 +1120,7 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
             </div>
 
             <div className="fh-sec fh-sec-tells">
-              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{v2 ? t("Type of video") : t(room.pick)}</span>
+              <div className="fh-lab"><i>{v2 ? "02" : "02"}</i><span id="fh-h-tells">{v2 ? t(shape ? "Type & shape" : "Type of video") : t(room.pick)}</span>
                 {/* (said ONCE: where the slider below says it beside its estimate, it is not said here too) */}
                 {ratesFree && !length?.free && rates && picks.some((p) => rates[p.key]) ? <span className="fh-free">{t("free while we finish films")}</span> : null}
                 {v2 ? <span className="hv-how">{t(v2.shelf.steps.tells)}</span> : null}
@@ -1151,6 +1151,15 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
               {/* (v2, a phone: the chosen way, said once — what it is, and what a second of it costs) */}
               {v2 ? (() => { const sel = picks.find((p) => p.key === pick); return sel ? <p className="hv-tell-line" aria-live="polite"><b>{t(sel.name)}</b>{sel.short ? ` — ${t(sel.short)}` : ""}{rates?.[sel.key] ? <em>{t("≈ {n} tokens / second", { n: String(rates[sel.key]) })}</em> : null}</p> : null; })() : null}
               {v2 ? <p className="hv-tell-cc">{t("Every type is available with or without captions.")}</p> : null}
+              {/* SHAPE, in the same step as the type (the owner 12-17: "Video shape and type need combined into same step") */}
+              {v2 && shape ? (
+                <div className="hv-sec-shape hv-shape-in">
+                  <div className="fh-lab hv-shape-lab"><span id="fh-h-shape">{t("Shape")}</span>
+                  <div className="fh-shapes" id="fh-shapes" role="group" aria-labelledby="fh-h-shape"> {shape.options.map((s) => ( <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}> <i className={`fh-shape-ico s${s.key.replace(":", "x")}`} aria-hidden="true" /><b>{t(s.name)}</b> </button> ))} </div>
+                  </div>
+                  {/* (what the chosen shape is FOR — the owner, 2026-12-12: "hint text under while selected… to avoid confusion") */} {SHAPE_FOR[shape.value] ? <p className="hv-shape-hint" aria-live="polite">{t(SHAPE_FOR[shape.value])}</p> : null} {shape.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
+                </div>
+              ) : null}
             </div>
 
             <div className="fh-sec">
@@ -1202,7 +1211,7 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
             {length ? (() => {
               const lenSec = (
               <div className="fh-sec">
-                <div className="fh-lab"><i>{v2 ? String(4 + topSteps + (shape ? 1 : 0)).padStart(2, "0") : "04"}</i><span>{t("How long?")}</span>
+                <div className="fh-lab"><i>{v2 ? String(4 + topSteps).padStart(2, "0") : "04"}</i><span>{t("How long?")}</span>
                   {shape && !v2 ? (
                     <div className="fh-shapes" id="fh-shapes" role="group" aria-label={t("Shape")}>
                       {shape.options.map((s) => (
@@ -1220,22 +1229,7 @@ export function FilmHouse({ gore, known, extras, extrasTop, recap, lenStep, topS
                 {shape?.armed && !v2 ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
               </div>
               );
-              return v2 && shape ? (<>
-              <div className="fh-sec hv-sec-shape">
-                <div className="fh-lab"><i>03</i><span id="fh-h-shape">{t("Shape")}</span>
-                  <div className="fh-shapes" id="fh-shapes" role="group" aria-labelledby="fh-h-shape">
-                    {shape.options.map((s) => (
-                      <button type="button" key={s.key} data-shape={s.key} className={`fh-shape${shape.value === s.key ? " on" : ""}${shape.armed === s.key ? " is-arm" : ""}`} aria-pressed={shape.value === s.key} onClick={() => shape.onPick(s.key)}>
-                        <i className={`fh-shape-ico s${s.key.replace(":", "x")}`} aria-hidden="true" /><b>{t(s.name)}</b>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {/* (what the chosen shape is FOR — the owner, 2026-12-12: "hint text under while selected… to avoid confusion") */}
-                {SHAPE_FOR[shape.value] ? <p className="hv-shape-hint" aria-live="polite">{t(SHAPE_FOR[shape.value])}</p> : null}
-                {shape.armed ? <p className="fh-warn" role="status">{t("A new shape draws every scene again, and your scene edits start over.")}</p> : null}
-              </div>
-              </>) : lenSec;
+              return v2 && shape ? null : lenSec;
             })() : null}
 
             {/* (START — and, v2, their films under it: one child of the pane either way, so nothing drawn before moves) */}
@@ -1939,6 +1933,7 @@ export const FILM_HOUSE_CSS = `
 @media(max-width:599px){.fh .fh-castrow{flex-wrap:wrap;overflow:visible;margin-inline-end:0;padding-inline-end:2px;row-gap:8px;}}
 .fh .fh-sec>.fh-tray{margin-top:8px;}
 
+.fh .hv-shape-in{margin-top:14px;padding-top:12px;border-top:1px dashed rgba(20,32,26,.14)}.fh .hv-shape-lab{margin:0}.fh .hv-shape-lab>span{font:700 12px Poppins,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(20,32,26,.62)}
 .fh .fh-shapes{margin-inline-start:auto;display:flex;gap:6px;border-radius:12px;}
 .fh .fh-shape{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 11px;border-radius:10px;font-size:12px;letter-spacing:0;text-transform:none;box-shadow:inset 0 0 0 1px var(--fh-line);background:rgba(244,241,230,.04);position:relative;}
 .fh .fh-shape::before{content:"";position:absolute;inset:-4px 0;}

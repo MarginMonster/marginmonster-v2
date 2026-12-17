@@ -179,6 +179,14 @@ export async function action({ request }: ActionFunctionArgs) {
     if (!fileName) return json({ error: tr(lang, "Make a preview of your character first — you see them before anything is charged.") });
     // HOW THEY MOVE (optional, ≤120): new words, screened like a description — before anything is claimed or charged
     const motion = cleanMotion(form.get("avatarMotion"));
+    // KNOWN FOR (a creature's three, 12-17): screened with the move, kept on its row
+    let knownFor: string[] = [];
+    try { const { knownForClean } = await import("../lib/known-for"); knownFor = knownForClean(JSON.parse(String(form.get("avatarKnownFor") || "[]").slice(0, 2000))); } catch { /* none */ }
+    if (knownFor.length) {
+      const { screenCreatePrompt } = await import("../lib/prompt-safety.server");
+      const verdict = await screenCreatePrompt(knownFor.join("; "));
+      if (!verdict.ok) return json({ error: verdict.message });
+    }
     if (motion) {
       const { screenCreatePrompt } = await import("../lib/prompt-safety.server");
       const verdict = await screenCreatePrompt(motion);
@@ -227,6 +235,7 @@ export async function action({ request }: ActionFunctionArgs) {
       const row = await db.customAvatar.create({
         data: {
           shopId: shop.id, name, gender, energy, voiceId, kind,
+          ...(kind === "monster" && knownFor.length ? { knownFor: JSON.stringify(knownFor) } : {}),
           // a person with no description keeps the old neutral line; a creature gets none — the line is
           // quoted into "This is a creature, not a person (…)" wherever it is drawn again
           desc: rec.desc || (kind === "person" ? `${name}, the brand's own presenter character` : ""),

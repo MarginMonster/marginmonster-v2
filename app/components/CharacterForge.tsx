@@ -27,6 +27,7 @@ import { AVATAR_VOICES, DEFAULT_AVATAR_VOICE } from "../lib/avatar-voice-catalog
 import { DEFAULT_CHARACTER_VOICE, characterVoice, characterVoiceSample } from "../lib/character-voices";
 import { CHAR_DESC_MAX, genderFromWords, type CharKind } from "../lib/character-prompts";
 import { MOTION_MAX } from "../lib/character-motion";
+import { KnownForBox } from "./film/KnownForBox";
 import { VoicePicker, type MyVoiceT } from "./VoicePicker";
 
 /** One look drawn today — this sitting's, or (from the server) earlier today's: tap it to bring it back. */
@@ -65,6 +66,8 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
   const [desc, setDesc] = useState("");
   // HOW THEY MOVE — optional, one short line; sent at Register and kept with the character (character-motion.ts)
   const [motion, setMotion] = useState("");
+  // KNOWN FOR (the owner 12-17: "also prompted upon creature creation") — a creature's three, asked as it is made
+  const [knownNew, setKnownNew] = useState<string[]>(["", "", ""]);
   const [preview, setPreview] = useState<{ file: string; refFile: string; from?: string } | null>(null);
   // EDITING A LOOK (the owner, 2026-11-24: "I tried to edit her hair to blonde and it changed her face"): after
   // "Edit description" the next preview is that look, changed only where the words change — not a new face
@@ -238,6 +241,7 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
     fd.set("avatarVoice", voice);
     fd.set("avatarEnergy", energy);
     if (motion.trim()) fd.set("avatarMotion", motion.trim().slice(0, MOTION_MAX));
+    if (kind === "monster" && knownNew.some((x) => x.trim())) fd.set("avatarKnownFor", JSON.stringify(knownNew));
     registrar.submit(fd, { method: "post", action: "/api/character" });
     setRegistering(true);
   };
@@ -342,6 +346,10 @@ export function CharacterForge({ open, onClose, seed }: { open: boolean; onClose
                 <span className={`cf-count${desc.length >= CHAR_DESC_MAX * 0.9 ? " near" : ""}`} aria-live="polite">{desc.length}/{CHAR_DESC_MAX}</span>
                 <label className="cf-lbl cf-lbl-mv" htmlFor="cf-move"><Ico n="sparkle" size={13} /> {t("How they move")}<span>{t("optional")}</span></label>
                 <input id="cf-move" className="wb-in cf-move" maxLength={MOTION_MAX} placeholder={t(spec.mv)} value={motion} onChange={(e) => setMotion(e.target.value)} autoComplete="off" />
+                {kind === "monster" ? (
+                  <KnownForBox t={t} name={name.trim() || t("Your creature")} lines={knownNew} own
+                    onChange={(i, v) => setKnownNew((l) => { const n = [...l]; n[i] = v; return n; })} />
+                ) : null}
                 {drawError}
                 {d && !d.hasPlan && <p className="cf-gate">{t("Pick a plan first — creating a character runs on tokens.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}
                 {d && d.hasPlan && !d.canCreate && <p className="cf-gate">{t("Custom characters need a plan with video — Studio and up.")} <Link to="/web#plans" onClick={close}>{t("See plans")}</Link></p>}

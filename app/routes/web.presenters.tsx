@@ -18,6 +18,7 @@ import { DEFAULT_CHARACTER_VOICE, characterVoice, characterVoiceSample } from ".
 import { SpinStage, SPIN_STAGE_CSS } from "../components/SpinStage";
 import { CastIdCard, CastFigure, CastHoverCard, useCastHover, CAST_ID_CSS, idCardOf, castVoiceWord, castAgeText, castSentence } from "../components/CastIdCard";
 import { favouritesFirst, passes, NO_FILTER, type CastFilter } from "../lib/favourites";
+import { KnownForBox } from "../components/film/KnownForBox";
 
 export const meta: MetaFunction = () => [{ title: "Your cast · EasyMode" }];
 
@@ -57,6 +58,8 @@ type Member = {
   /** Only a stock presenter with a voice DESIGNED for them has one: that voice's clip. (It used to be
    *  set for every stock member, so the owner's mascot — which has none — read "Signature voice".) */
   signature: { sample: string } | null;
+  /** WHAT A CREATURE IS KNOWN FOR (the owner 12-17: on its ID card) — stock: its own three; a member's own: off its row */
+  knownFor: string[];
 };
 
 // Their age ("Mid 20s", only when the description states one) and their description as a sentence: the
@@ -106,7 +109,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       };
     });
     return {
-      id: c.id, rowId: c.rowId, name: c.name, custom: true, kind: (c.kind || "person") as CharacterKind, legend: false,
+      id: c.id, rowId: c.rowId, name: c.name, custom: true, kind: (c.kind || "person") as CharacterKind, legend: false, knownFor: c.knownFor || [],
       vibe: c.kind === "monster" ? "Your creature" : c.kind === "cartoon" ? "Your cartoon" : "Your character", about: /the brand's own presenter character$/.test(c.desc) ? "" : sentence(c.desc),
       gender: c.gender, age: "", energy: c.energy,
       img: c.img, cut: cutAt(0),
@@ -132,7 +135,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       looks.push({ label: st.label, img: st.img, cut: stockCut(kit, 0), spin: stockSpin(kit, 0), spinState: "none" });
     }
     return {
-      id: a.id, rowId: "", name: a.name, custom: false, kind: a.kind || "person", legend: !!a.legend,
+      id: a.id, rowId: "", name: a.name, custom: false, kind: a.kind || "person", legend: !!a.legend, knownFor: a.knownFor || [],
       vibe: a.vibe, about: sentence(a.desc), gender: a.gender, age: ageText(a), energy: a.energy,
       img, cut, looks: [...looks, ...extraLooks(a.id)],
       cutsPending: false,
@@ -273,6 +276,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return json({ ok: "fav" });
   }
 
+  if (intent === "saveKnownFor") {
+    let lines: unknown = [];
+    try { lines = JSON.parse(((form.get("lines") as string) || "[]").slice(0, 2000)); } catch { /* none */ }
+    const { saveKnownFor } = await import("../lib/custom-avatars.server");
+    return json({ ok: (await saveKnownFor(shop.id, String(form.get("avatarId") || "").slice(0, 60), lines)) ? "known" : "" });
+  }
   if (intent === "rename") {
     const row = await ownRow();
     if (!row) return gone();
@@ -708,6 +717,21 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
     if (fetcher.data.ok === "rename") setRenaming(false);
     if (fetcher.data.ok === "delete") onClose();
   }, [fetcher.state, fetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // KNOWN FOR: the member's own creature saves to the account a moment after typing stops; a stock creature's edits
+  // stay on this device under kf:<id> (the Movie Maker sends them to the writer)
+  const [knownLines, setKnownLines] = useState<string[]>(c.knownFor);
+  const knownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    let next = c.knownFor;
+    if (!c.custom) { try { const kept = JSON.parse(localStorage.getItem(`kf:${c.id}`) || "null"); if (Array.isArray(kept)) next = kept.map(String).slice(0, 3); } catch { /* none */ } }
+    setKnownLines(next);
+  }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setKnownAt = (i: number, v: string) => {
+    const next = [...knownLines]; while (next.length < 3) next.push(""); next[i] = v; setKnownLines(next);
+    if (c.custom) { if (knownTimer.current) clearTimeout(knownTimer.current); knownTimer.current = setTimeout(() => post({ intent: "saveKnownFor", lines: JSON.stringify(next) }), 900); }
+    else { try { localStorage.setItem(`kf:${c.id}`, JSON.stringify(next)); } catch { /* none */ } }
+  };
+  const resetKnown = () => { setKnownLines(c.knownFor); try { localStorage.removeItem(`kf:${c.id}`); } catch { /* none */ } };
   const post = (fields: Record<string, string>) => {
     const fd = new FormData();
     fd.set("avatarId", c.id);
@@ -842,6 +866,11 @@ function CharacterView({ c, isBrandFace, fav, onFav, myVoices, canMakeVoice, spi
             </>}
           />
           {fetcher.data?.error ? <p className="pc-err" role="alert">{fetcher.data.error}</p> : null}
+          {/* KNOWN FOR — a creature's three, on its ID card (KnownForBox.tsx): the writer weaves one in when it fits */}
+          {c.kind === "monster" ? (
+            <KnownForBox t={t} name={c.name} lines={knownLines} own={c.custom}
+              onChange={(i, v) => setKnownAt(i, v)} onReset={c.custom ? undefined : resetKnown} />
+          ) : null}
 
           {/* Outfits */}
           {showLooks && (

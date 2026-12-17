@@ -169,9 +169,7 @@ import { SEED_NO_LIMIT, SEED_REDRAWS_A_PLACE, seedsSkipOf } from "../lib/film-se
 import { boardSeedOf, type BoardSeed } from "../components/film/SceneBoard";
 import { namesSaid, placePeople, redrawsLeftSaid, turnedDown, withFaces } from "../components/film/SceneBoard";
 import { KNOWN_FOR_MAX, knownForClean } from "../lib/known-for";
-import { KnownForBox } from "../components/film/KnownForBox";
-import { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS } from "../lib/stock-characters";
-const STOCK_CREATURES = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS];
+
 import { addCloseUp, addLine, addScene, cycleSpeaker, flowOf, movePlace, parseBeat, removeAngle, removeLine, removePlace, setAngleShot, setLine, setWhere, speakersOf } from "../lib/film-flow";
 import { keepSketches, placesForSketch, sketchKey, sketchesFor, unsketched, type SketchPlace } from "../lib/film-sketch";
 import { REWRITE_FAILED, applyRewrite, type RewriteTreatment, type RewrittenLine } from "../lib/film-rewrite";
@@ -3022,35 +3020,14 @@ export default function FilmStudio() {
   // of a man). A music video always told its writer (castGenders); a story never did. People only — a monster or a
   // cartoon is never "a man" or "a woman" to the writer.
   const storyGenders = pickedStars.filter((r) => (r.kind || "person") === "person" && !!(r.name || "").trim()).map((r) => ({ name: (r.name || "").trim(), gender: ((r as { gender?: string }).gender === "f" ? "f" : "m") as "m" | "f" }));
-  // WHAT THE CREATURE IS KNOWN FOR (KnownForBox.tsx — the owner 12-17): a stock creature's three, filled in; a member's own
-  // asked for. Edits are kept on this device per creature, so a member's own creature keeps what they wrote.
+  // WHAT THE CREATURE IS KNOWN FOR (the owner 12-17 — set on its ID card in Presenters, not here): a member's own creature's
+  // lines ride from its row; a stock creature's edits from this device; none → the writer uses the stock creature's three.
   const [knownEdits, setKnownEdits] = useState<Record<string, string[]>>({});
-  // (a member's OWN creature: what it is known for is kept on its row, on the account — read from the loader and saved back
-  //  a moment after typing stops; a stock creature's edits stay on this device)
-  const ownKnown = (id: string) => id.startsWith("cav");
-  const knownStock = (id: string): string[] => STOCK_CREATURES.find((c) => c.id === id)?.knownFor || d.customKnown?.[id] || [];
-  const knownSave = useFetcher<{ ok?: boolean }>();
-  const knownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveKnownSoon = (id: string, lines: string[]) => {
-    if (knownTimer.current) clearTimeout(knownTimer.current);
-    knownTimer.current = setTimeout(() => knownSave.submit({ intent: "saveKnownFor", avatarId: id, lines: JSON.stringify(lines) }, { method: "post" }), 900);
-  };
-  const knownOf = (id: string): string[] => knownEdits[id] ?? knownStock(id);
   useEffect(() => {
-    if (!pickedMonster || knownEdits[pickedMonster.id] || ownKnown(pickedMonster.id)) return;
+    if (!pickedMonster || knownEdits[pickedMonster.id]) return;
     try { const kept = JSON.parse(localStorage.getItem(`kf:${pickedMonster.id}`) || "null"); if (Array.isArray(kept)) setKnownEdits((m) => ({ ...m, [pickedMonster.id]: kept.map(String).slice(0, 3) })); } catch { /* none kept */ }
   }, [pickedMonster?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const setKnown = (id: string, i: number, v: string) => setKnownEdits((m) => {
-    const next = [...(m[id] ?? knownStock(id))]; while (next.length < 3) next.push(""); next[i] = v;
-    if (ownKnown(id)) saveKnownSoon(id, next); else { try { localStorage.setItem(`kf:${id}`, JSON.stringify(next)); } catch { /* none */ } }
-    return { ...m, [id]: next };
-  });
-  const resetKnown = (id: string) => { setKnownEdits((m) => { const n = { ...m }; delete n[id]; return n; }); try { localStorage.removeItem(`kf:${id}`); } catch { /* none */ } };
-  const knownBox = pickedMonster && monsterOn ? (
-    <KnownForBox t={t} name={pickedMonster.name} img={pickedMonster.img} lines={knownOf(pickedMonster.id)}
-      own={!STOCK_CREATURES.some((c) => c.id === pickedMonster.id)}
-      onChange={(i, v) => setKnown(pickedMonster.id, i, v)} onReset={() => resetKnown(pickedMonster.id)} />
-  ) : null;
+  const knownOf = (id: string): string[] => d.customKnown?.[id] || knownEdits[id] || [];
   const filmCastJson = JSON.stringify(pickedCast.map((r) => (r === pickedMonster
     ? { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: null, role: "threat", ...(knownForClean(knownOf(r.id)).length ? { knownFor: knownForClean(knownOf(r.id)) } : {}) }
     : { name: r.name, faceUrl: r.img, kind: r.kind, look: r.look, voiceId: r.voiceId })));
@@ -4917,6 +4894,8 @@ export default function FilmStudio() {
   const makeBtn = () => {
     const hasStills = !!seeds;
     const busy = writing || seedBusy || chainToScenes;
+    // (the owner 12-17, a told film: "The writing your story still looks pretty not good" — the same writers' room as Acted)
+    if (writing && !tmpl?.lipSyncSinger) return <WritersRoom t={t} writing onWrite={makeStoryboard} error={null} />;
     return (<>
       <button type="button" className="mm-preview-btn" onClick={makeStoryboard} disabled={busy || !d.hasPlan}>
         {busy ? (writing ? <>… {tmpl?.lipSyncSinger ? t("Writing your song") : t("Writing your story")}</> : <>… {tmpl?.lipSyncSinger ? t("Building the scenes") : t("Drawing the scenes")}</>)
@@ -5901,7 +5880,7 @@ export default function FilmStudio() {
   const roomTop = 1;
   // (the owner, 2026-12-15: "The length slider needs to be the last thing before CTA": Where and the engine come before it now)
   const roomMid = roomShape ? 1 : 0;
-  const step = (k: number) => String(4 + k).padStart(2, "0");
+  const step = (k: number) => String(3 + k).padStart(2, "0"); // (shape shares the type's step — 12-17)
   const roomEngineChips = studioV2On && roomPick === "told" && d.storyMotion && d.storyEngineChips.length > 1 ? <StoryEnginePick value={storyEngine} onPick={setStoryEngine} chips={d.storyEngineChips} tokens={engTokens} t={t} /> : null;
   const roomExtrasTop = studioV2On ? (<>
     <div className="fh-sec hv-sec-extras">
@@ -5933,16 +5912,21 @@ export default function FilmStudio() {
     </div>
     </div>
   </>) : null;
-  const roomLenStep = 4 + 3 + (roomEngineChips ? 1 : 0);
+  const roomLenStep = 3 + 3 + (roomEngineChips ? 1 : 0);
   const roomExtras = studioV2On ? (<>
     <div className="fh-sec hv-sec-extras hv-sec-where">
       <div className="fh-lab"><i>{step(2)}</i><span id="fh-h-where">{t("Where")}</span></div>
+      {/* (the owner 12-17: "There no way to scroll through where's on desktop controls" — arrows on a computer; a phone swipes) */}
+      <div className="hv-where-wrap">
+      <button type="button" className="hv-where-arrow is-prev" aria-label={t("Earlier places")} onClick={(e) => { const r = e.currentTarget.parentElement?.querySelector(".hv-where") as HTMLElement | null; r?.scrollBy({ left: -r.clientWidth * 0.8, behavior: "smooth" }); }}>‹</button>
       <div className="hv-where" role="group" aria-labelledby="fh-h-where">
         <button type="button" className={`hv-place hv-place-any${filmPlace || placeOwn !== null ? "" : " on"}`} aria-pressed={!filmPlace && placeOwn === null} onClick={() => setFilmPlace("")}><span className="hv-place-pic" aria-hidden="true">?</span><b>{t("Anywhere")}</b></button>
         <button type="button" className={`hv-place hv-place-own${placeOwn !== null ? " on" : ""}`} aria-pressed={placeOwn !== null} onClick={() => { setPlacePick(null); setPlaceOwn((o) => (o === null ? "" : o)); }}><span className="hv-place-pic" aria-hidden="true">✎</span><b>{t("Describe a setting")}</b></button>
         {roomPlaces.map((b) => (
           <button type="button" key={b.key} className={`hv-place${filmPlace.split("/")[0] === b.key ? " on" : ""}`} aria-pressed={filmPlace.split("/")[0] === b.key} onClick={() => setFilmPlace(b.key)}><span className="hv-place-pic" aria-hidden="true" style={{ backgroundImage: `url(/film-rooms/places/${room?.key}-${b.key}.webp)` }} /><b>{t(b.label)}</b></button>
         ))}
+      </div>
+      <button type="button" className="hv-where-arrow is-next" aria-label={t("More places")} onClick={(e) => { const r = e.currentTarget.parentElement?.querySelector(".hv-where") as HTMLElement | null; r?.scrollBy({ left: r.clientWidth * 0.8, behavior: "smooth" }); }}>›</button>
       </div>
       {/* (A SPOT INSIDE THE PLACE — the owner, 2026-12-16: "a where inside the where… inside a church sitting at a pew, or praying") */}
       {(() => { const base = filmPlace.split("/")[0]; const b = placeOwn === null ? roomPlaces.find((x) => x.key === base) : null; return b?.spots?.length ? (
@@ -6129,7 +6113,7 @@ export default function FilmStudio() {
         {!entered && hubs && (room ? (house ? (
           /* THE HOUSE (HorrorHouse.tsx): the room's own props, on the room's own handlers — and what only a house shows:
              every monster of the cast (stock and the member's own) for its far doorway, and the member's films for its shelf */
-          <FilmHouse key={room.key} room={room} known={knownBox} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
+          <FilmHouse key={room.key} room={room} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
@@ -6911,7 +6895,7 @@ export default function FilmStudio() {
               <span className="mm-val">{capName}{captions !== "off" ? <> · {t(captions === "bold" ? "big words, in time" : captions === "highlight" ? "the spoken word lights up" : "a line along the bottom")}</> : null}</span>
             </button>
             {/* 5 · Narrator (narrated) or Engine (acted) */}
-            <button type="button" data-keep={v2Builder && !narrated ? "" : undefined} style={{ order: 11 }} className={`mm-card${storyCard === "voice" ? " on" : ""}${storyDone.voice ? " done" : ""}`} onClick={() => tapStory("voice")}>
+            <button type="button" style={{ order: 11 }} className={`mm-card${storyCard === "voice" ? " on" : ""}${storyDone.voice ? " done" : ""}`} onClick={() => tapStory("voice")}>
               <span className="mm-step" aria-hidden="true">{storyDone.voice ? <Ico n="check" size={13} /> : 5 + stepAt}</span>
               {narrated
                 ? <><span className="mm-card-top"><span className="mm-card-ico c5"><Ico n="headphones" size={20} /></span><span className="mm-card-ttl"><span className="mm-card-kick">{t("The voice")}</span><b>{t("Narrator")}</b></span></span>

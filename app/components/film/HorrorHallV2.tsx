@@ -2264,6 +2264,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .hv-where{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px;}.fh.is-v2 .hv-place{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--fh-line);cursor:pointer;font:600 14px Poppins,sans-serif;color:#14201A;}.fh.is-v2 .hv-place.on{box-shadow:inset 0 0 0 2px #0C7A46;background:#EAF6EF;color:#0C7A46;}/* WHERE AS PICTURES (the owner, 2026-12-15: "images that slide to the right"): a row to swipe; the picture is only for choosing */
 .fh.is-v2 .hv-sec-where .hv-where{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:4px 2px 8px;margin-inline:-2px;overscroll-behavior-x:contain;}
 .fh.is-v2 .hv-sec-where .hv-where::-webkit-scrollbar{display:none;}
+.fh.is-v2 .hv-where-wrap{position:relative;}.fh.is-v2 .hv-where-arrow{display:none;}
+@media (hover:hover) and (pointer:fine){.fh.is-v2 .hv-where-wrap{padding-inline:40px;}.fh.is-v2 .hv-where-arrow{display:grid;place-items:center;position:absolute;top:50%;translate:0 -50%;z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:#0C7A46;color:#fff;font:700 20px/1 Poppins,sans-serif;cursor:pointer;box-shadow:0 4px 12px -4px rgba(12,122,70,.6);}.fh.is-v2 .hv-where-arrow:hover{background:#095A34;}.fh.is-v2 .hv-where-arrow.is-prev{left:0;}.fh.is-v2 .hv-where-arrow.is-next{right:0;}}
 .fh.is-v2 .hv-sec-where .hv-place{flex:0 0 auto;width:124px;min-height:0;padding:4px 4px 7px;display:flex;flex-direction:column;align-items:stretch;gap:6px;border-radius:14px;scroll-snap-align:start;font-size:12.5px;text-align:center;}
 .fh.is-v2 .hv-place-pic{display:block;aspect-ratio:4 / 3;border-radius:10px;background:#1b2520 center/cover no-repeat;}
 .fh.is-v2 .hv-place-own .hv-place-pic{display:grid;place-items:center;background:linear-gradient(135deg,#0C7A46,#064d2b);color:#fff;font:700 28px Poppins,sans-serif;}
@@ -2293,6 +2295,8 @@ export const HALL_V2_CSS = `
 .fh.is-v2 .fh-tell[data-pick=still] .hv-tell-best{background:#FFF4CC;color:#8A6400;}
 .fh.is-v2 .fh-tell[data-pick=told] .hv-tell-best{background:#E5F4EC;color:#0C7A46;}
 .fh.is-v2 .fh-tell[data-pick=acted] .hv-tell-best{background:#F0E8FB;color:#6B3FA8;}
+/* (the owner 12-17: the type cards' films "slightly larger on desktop… to show all video" — the whole square frame, no zoom) */
+@media(min-width:1024px){.fh.is-v2 .fh-tells .fh-tell .fh-vid{flex:none;aspect-ratio:1 / 1;max-height:none;min-height:0;width:100%;}.fh.is-v2 .fh-tells .fh-tell[data-pick] .fh-vid>img,.fh.is-v2 .fh-tells .fh-tell[data-pick] .fh-vid>video{width:100%;left:0;right:0;object-fit:cover;object-position:50% 50%;}}
 .fh.is-v2 .fh-tell .fh-vid>.hv-tell-cap{position:absolute;left:6%;right:6%;bottom:9%;z-index:3;font:800 12px/1.15 Poppins,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.85);pointer-events:none;}
 .fh.is-v2 .fh-tell>em{white-space:nowrap !important;}
 .fh.is-v2 .hv-tell-cc{display:block;margin:6px 0 0;font:600 11.5px/1.3 Poppins,sans-serif;color:#4A554E;}

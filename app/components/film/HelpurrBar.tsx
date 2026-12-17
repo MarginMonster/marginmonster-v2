@@ -31,11 +31,11 @@ export function HelpurrSays({ text }: { text: string }) {
 }
 
 export const HELPURR_CSS = `
-.hpb{position:relative;display:block;width:100%;height:30px}
+.hpb{position:relative;display:block;width:100%;height:58px}
 .hpb-track{position:absolute;left:0;right:0;bottom:4px;height:8px;border-radius:8px;background:rgba(20,32,26,.08);overflow:hidden;box-shadow:inset 0 1px 2px rgba(20,32,26,.08)}
 .hpb-track i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#0C7A46,#15B165 60%,#E7C879);transition:width 1s linear}
-.hpb-cat{position:absolute;bottom:8px;width:34px;height:auto;transform:translateX(-50%);transition:left 1s linear;filter:drop-shadow(0 2px 2px rgba(20,32,26,.18))}
-.hpb.is-small{height:26px}.hpb.is-small .hpb-cat{width:28px}
+.hpb-cat{position:absolute;bottom:8px;width:66px;height:auto;transform:translateX(-50%);transition:left 1s linear;filter:drop-shadow(0 2px 2px rgba(20,32,26,.18))}
+.hpb.is-small{height:46px}.hpb.is-small .hpb-cat{width:52px}
 .hps{display:flex;align-items:flex-end;gap:8px}
 .hps-pet{width:58px;height:auto;flex:none;filter:drop-shadow(0 3px 4px rgba(20,32,26,.15))}
 .hps-bub{position:relative;margin-bottom:14px;padding:9px 13px;border-radius:14px 14px 14px 4px;background:#fff;border:1px solid rgba(12,122,70,.18);box-shadow:0 6px 16px -10px rgba(20,32,26,.35);font:600 13px/1.35 Poppins,sans-serif;color:#14201A;animation:hps-in .35s cubic-bezier(.2,.9,.3,1.2)}
