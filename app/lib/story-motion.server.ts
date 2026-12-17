@@ -252,8 +252,11 @@ export async function animateScenes(o: {
     const worker = async () => {
       while (next < Math.min(N, MOTION_MAX_SCENES)) {
         const i = next++;
-        if (o.still?.[i]) out.outcomes.push({ scene: i + 1, outcome: "held", why: HELD_WHY });
-        if (o.still?.[i]) { console.log(`[story-motion] scene ${i + 1} stays still: a creature's face, seen close`); continue; }
+        // (THE HOLD IS FOR A STILL BEING MOVED — a scene FILMED FROM THE CAST is a new take of the creature itself, so it is never
+        //  held: live 2026-12-17, 'Water at Three' came out as its still because a CLOSE shot had The Keeper in it)
+        const held = !!o.still?.[i] && !((o.ref?.fromCast?.cast.get(o.seeds[i]) || []).length);
+        if (held) out.outcomes.push({ scene: i + 1, outcome: "held", why: HELD_WHY });
+        if (held) { console.log(`[story-motion] scene ${i + 1} stays still: a creature's face, seen close`); continue; }
         try { out.clips[i] = await clipFor(i); }
         catch (e) { out.faults.push({ scene: i + 1, error: (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, o.ref ? 600 : 180) }); }
         // (…and what became of it is written down either way: the provider's own words when it has no clip)
