@@ -126,3 +126,26 @@ export function takeToldFit(captions: ReadonlyArray<string | null | undefined>, 
 /** THE ONE-SCENE STORY (the owner, 2026-12-15 — eight seconds, the shortest length): told to its writer. A whole tiny story in
  *  ONE picture and ONE caption: who and where is plain at once, something turns, and the last words land it. */
 export const ONE_SCENE_STORY = "ONE SCENE — this whole story is ONE moment, in ONE picture, about eight seconds long: no build-up and no second beat. Its VISUAL is the single picture that holds the whole of it — who, where, and the thing that happens. Its CAPTION sets the moment up in its first words and lands the turn (the punch line, the scare, the surprise) in its last; it is a complete story on its own, never the opening of a longer one.";
+
+/** A CAPTION HELD TO ITS LENGTH (2026-12-16, live: 10 seconds picked, a 62-word caption written, its rewrite refused — the
+ *  film ran 22.4 s). When asking once has not brought a caption near its length, it is CUT: whole sentences while they fit;
+ *  a first sentence that is itself too long is cut at the last comma, semicolon or dash that fits, else at the word, and
+ *  ended with a full stop. Pure. */
+export function cutToWords(caption: string, max: number): string {
+  const text = String(caption || "").replace(/\s+/g, " ").trim();
+  if (!text || max <= 0 || toldWords(text) <= max) return text;
+  const sentences = text.match(/[^.!?]+[.!?]+["'’”)]*|[^.!?]+$/g) || [text];
+  let out = "";
+  for (const s of sentences) {
+    const next = (out ? out + " " : "") + s.trim();
+    if (toldWords(next) > max) break;
+    out = next;
+  }
+  if (out) return out;
+  const words = text.split(" ");
+  let head = "";
+  for (const w of words) { const next = head ? head + " " + w : w; if (toldWords(next) > max) break; head = next; }
+  const at = Math.max(head.lastIndexOf(","), head.lastIndexOf(";"), head.lastIndexOf(" —"), head.lastIndexOf(" –"));
+  const clause = at > 0 && toldWords(head.slice(0, at)) >= Math.round(max * 0.6) ? head.slice(0, at) : head;
+  return clause.replace(/[\s,;:—–-]+$/, "") + ".";
+}

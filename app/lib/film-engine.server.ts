@@ -30,7 +30,7 @@ import { anthropicText } from "./anthropic.server";
 // (2026-12-12) a told story never SAYS its chosen creature's catalogue name
 import { castUnnamed, personCalled, threatCalled, threatsToUnname, threatUnnamed, unnameThreat } from "./premise-rules";
 // (2026-12-12) a told story is as long as its words: the captions are counted, and sent back once when the story runs short
-import { ONE_SCENE_STORY, takeToldFit, toldCaptionWords, toldFitAsk, toldOff } from "./told-length";
+import { ONE_SCENE_STORY, cutToWords, takeToldFit, toldBand, toldCaptionWords, toldFitAsk, toldOff, toldWords } from "./told-length";
 import { trimToldLong } from "./told-length";
 import { entryWorn, genericWorn, leadRole, noRealOrgs, roleFor, roleOutfit } from "./story-wardrobe";
 import { namesSaid, takeToldCaptions, takeToldMatch, toldMatchAsk, toldMatchOn } from "./told-truth";
@@ -2513,6 +2513,16 @@ export async function previewFilmTreatment(opts: {
         console.error(`[film] told length — ${off.words} words for ${written.length} scenes (wanted about ${off.want}); the captions could not be rewritten, kept as written: ${e instanceof Error ? e.message.slice(0, 140) : e}`);
       }
     } else if (off.words && Math.abs(off.words - off.want) > off.want * 0.1) console.log(`[film] told length — ${off.words} words for ${written.length} scenes (wanted about ${off.want}); no caption is outside its range`);
+    // (…and a caption STILL well over its length after that is cut to it — told-length.ts → cutToWords; the film's length
+    //  is its words read aloud, and a member who picked 10 seconds got 22)
+    const most = Math.round(toldBand(list.length, opts.toldSecs).high * 1.1);
+    list = list.map((s, i) => {
+      const c = s.caption || "";
+      if (toldWords(c) <= most) return s;
+      const cut = cutToWords(c, most);
+      console.log(`[film] told length — scene ${i + 1}: ${toldWords(c)} words cut to ${toldWords(cut)} (at most ${most})`);
+      return { ...s, caption: cut };
+    });
   }
   // EACH VISUAL SHOWS ITS CAPTION (told-truth.ts → toldMatchAsk, 2026-12-14 "Bed Fourteen"): once the captions are settled,
   // every VISUAL goes back beside its caption ONCE, and one that would not show it is rewritten. Any trouble: kept as written.

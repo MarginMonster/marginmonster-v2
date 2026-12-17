@@ -340,7 +340,11 @@ export function fromCastPrompt(key: RefEngineKey, o: { place: string; action: st
   const place = String(o.place || "").replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_MAX);
   const said = String(o.action || "").replace(/\s+/g, " ").trim().slice(0, SCENE_ACTION_MAX);
   const notes = o.held ? heldNotes(o.held.people, o.held.shot, o.held.several).trim() : "";
-  return [`The scene: ${place}`, who, said, notes, FILM_85, "One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen."].filter(Boolean).join(" ");
+  // (THE BUILD-UP — live 2026-12-16: The Keeper stood beside COLE from the first frame; the stairs bench take, where he
+  //  faded in behind Daniel only at the end, was the one that frightened)
+  const thing = o.cast.find((c) => c.creature);
+  const buildUp = thing ? `BUILD-UP: for most of this take ${thing.name} is not in the frame — or only a still, vague shape deep in the dark nobody has noticed; ${thing.name} is seen clearly only in the last two or three seconds.` : "";
+  return [`The scene: ${place}`, who, said, notes, buildUp, FILM_85, "One continuous shot, no cut. Nobody speaks and nobody looks at the camera; no words appear on screen."].filter(Boolean).join(" ");
 }
 
 /** ONE SCENE FILMED FROM THE CAST: no start still — the cast's pictures, the scene's place and action, its length. */
