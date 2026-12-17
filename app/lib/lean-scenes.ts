@@ -667,7 +667,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       else frame = s.beat === "react" ? "close-up" : "medium";
       const speakerTok = nameToken(turns[0]?.speaker || "");
       const others = seen.filter((p) => nameToken(p.name) !== speakerTok);
-      const namedPeople = namedIn([String(s.visual || ""), ...turns.map((t) => `${t.speaker}:`)], o.people);
+      // (a VOICE is not a person in the room — "VALENTINA's voice from the stairs" never makes her the one talked to: round 12)
+      const namedPeople = namedIn([String(s.visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, ""), ...turns.map((t) => `${t.speaker}:`)], o.people);
       const named = namedPeople.map((p) => tag(p.name));
       // (THE LISTENER IS THIS SHOT'S — the other person its own words name; else the call's other person, unless the shot has
       //  the speaker ALONE: "VALENTINA, alone at the bed, says to JAMAL" before he came in — the test review, 2026-12-06)

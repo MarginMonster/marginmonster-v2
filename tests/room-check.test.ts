@@ -51,3 +51,20 @@ test("a cast entry with its description after a comma: only the NAME is used (ro
   assert.deepEqual(nameTheUnnamed(scenes, cast, {}), scenes);
   assert.match(roomCheckNote([{ where: "the cellar — bare concrete", visual: "A figure in the corner.", caption: "" }], {}, cast), /^ROOM CHECK[\s\S]*JAMAL is never NAMED[\s\S]*"JAMAL"/);
 });
+
+import { presentOnlyLines } from "../app/lib/head-writer.ts";
+test("no talking from another room: Valentina's lines down the stairs are dropped, Jamal's stay (round 12)", () => {
+  const scenes = [
+    { where: "the stairs — bare wood", visual: "JAMAL goes down while VALENTINA waits in the doorway.", caption: "VALENTINA: Grab it and come back." },
+    { where: "the basement — concrete", visual: "JAMAL stands rigid among the bins.", caption: "VALENTINA: Why? Jamal, why?" },
+    { where: "the basement — concrete", visual: "JAMAL backs away, VALENTINA's voice from the stairs.", caption: "JAMAL: Val — stay up there." },
+    { where: "the basement — concrete", visual: "THE KEEPER in the corner.", caption: "VALENTINA: Jamal?!" },
+  ];
+  const r = presentOnlyLines(scenes, {});
+  assert.equal(r.scenes[0].caption, "VALENTINA: Grab it and come back.");
+  assert.equal(r.scenes[1].caption, "");
+  assert.equal(r.scenes[2].caption, "JAMAL: Val — stay up there.");
+  assert.equal(r.scenes[3].caption, "");
+  assert.deepEqual(r.dropped, ["shot 2: VALENTINA", "shot 4: VALENTINA"]);
+  assert.equal(presentOnlyLines(scenes, { ACTED_PRESENT_LINES: "off" }).scenes[1].caption, "VALENTINA: Why? Jamal, why?");
+});

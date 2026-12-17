@@ -260,3 +260,32 @@ export function nameTheUnnamed<T extends { visual?: string }>(scenes: ReadonlyAr
   }
   return out;
 }
+
+/** NO TALKING FROM ANOTHER ROOM, ENFORCED (2026-12-17 — the owner: "if someone must be in room together to have verbal exchange -
+ *  no speaking from another room"). Rounds 9 and 12: a line called down the stairs made the video engine put the caller IN the
+ *  basement (as a speaker she became a picture in that room, and the one she answered was filmed over her shoulder). A line
+ *  whose speaker no VISUAL of that stretch of the place shows ("VALENTINA's voice from the stairs" is her voice, not her) is
+ *  dropped; the shot plays silent. ACTED_PRESENT_LINES=off: unchanged. */
+export function presentOnlyLines<T extends { visual?: string; caption?: string; where?: string }>(scenes: ReadonlyArray<T>, env: Record<string, string | undefined> = process.env): { scenes: T[]; dropped: string[] } {
+  const out = scenes.map((s) => ({ ...s }));
+  const dropped: string[] = [];
+  if (env.ACTED_PRESENT_LINES === "off") return { scenes: out, dropped };
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const norm = (w: unknown) => String(w || "").trim().toLowerCase();
+  const seenWords = (v: string) => v.replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, "");
+  for (let i = 0; i < out.length; ) {
+    let j = i + 1;
+    while (j < out.length && norm(out[j].where) === norm(out[i].where)) j++;
+    const text = out.slice(i, j).map((s) => seenWords(String(s.visual || ""))).join(" ");
+    for (let k = i; k < j; k++) {
+      const m = String(out[k].caption || "").match(/^\s*([^:\n]{1,40}):/);
+      if (!m) continue;
+      const tok = m[1].trim().replace(/^the\s+/i, "").split(/\s+/).pop() || "";
+      if (tok.length < 2) continue;
+      const re = new RegExp(`(?<![\\p{L}])${esc(tok)}(?![\\p{L}])`, "iu");
+      if (!re.test(text)) { dropped.push(`shot ${k + 1}: ${m[1].trim()}`); out[k].caption = ""; }
+    }
+    i = j;
+  }
+  return { scenes: out, dropped };
+}
