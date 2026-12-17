@@ -1786,7 +1786,7 @@ body{font-family:Inter,-apple-system,sans-serif;}
 /* No product photo → the card is the EasyMode green canvas (gold rosette over
  * green, on-brand) rather than a flat near-black tile. A product photo still
  * overrides background-image inline (with its own dark legibility overlay). */
-.wb-cookimg{position:relative;aspect-ratio:4/5;height:auto;background-color:#0A5F38;background-image:linear-gradient(160deg,#0E8A4F,#0A5F38 55%,#084A2C);background-size:cover;background-position:center;display:grid;place-items:center;overflow:hidden;}
+.wb-cookimg{position:relative;aspect-ratio:4/5;height:auto;background-color:#F4ECD8;background-image:radial-gradient(60% 46% at 50% 42%,rgba(231,200,121,.42),rgba(231,200,121,0) 72%),linear-gradient(160deg,#FBF6E8,#F1E5C8);background-size:cover;background-position:center;display:grid;place-items:center;overflow:hidden;}
 .wb-cookimg::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 32%,rgba(255,255,255,.13) 50%,transparent 68%);animation:wbShimmer 1.7s linear infinite;}
 @keyframes wbShimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 /* THE REEL — while a story renders, its own pictures pass behind the spinner: four frames, each held and
@@ -1805,11 +1805,15 @@ body{font-family:Inter,-apple-system,sans-serif;}
  * is built from overlapping petal loops, and that's what gives it the guilloche
  * shimmer. Nothing approximates it, so we reuse the real curve. */
 .wb-bufwrap::before{content:"";position:absolute;width:210px;height:210px;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,rgba(6,42,24,.6),rgba(6,42,24,.34) 36%,rgba(6,42,24,.15) 56%,transparent 74%);}
+  background:radial-gradient(circle,rgba(12,122,70,.16),rgba(12,122,70,.08) 40%,transparent 72%);}
+/* (the owner 12-17: the loading card in CREAM, like the storyboard's — the words in ink; over a picture or a reel they stay white) */
+.wb-cookimg:not(.has-reel):not([style]) .wb-eta{color:#14201A;text-shadow:none;}
+.wb-cookimg:not(.has-reel):not([style]) .wb-spin,.wb-spin.is-cream{background:#BE8F22;-webkit-mask:url(/gstyle-rosette.svg) center/contain no-repeat;mask:url(/gstyle-rosette.svg) center/contain no-repeat;filter:none;}
+.wb-cookimg.has-reel .wb-bufwrap::before,.wb-cookimg[style] .wb-bufwrap::before{background:radial-gradient(circle,rgba(6,42,24,.6),rgba(6,42,24,.34) 36%,rgba(6,42,24,.15) 56%,transparent 74%);}
 .wb-spin{position:relative;z-index:1;width:104px;height:104px;display:block;
   background:url(/gstyle-rosette.svg) center / contain no-repeat;
   animation:wbRot 13s linear infinite;
-  filter:drop-shadow(0 0 10px rgba(255,210,74,.3));}
+  filter:drop-shadow(0 0 10px rgba(255,210,74,.3)) drop-shadow(0 1px 2px rgba(120,90,20,.35));}
 /* A gold bead orbits the rim: the rosette turns too gracefully to signal
    activity on its own, and merchants need to see that it's still working. */
 .wb-spin::after{content:"";position:absolute;inset:2px;border-radius:50%;animation:wbRot 1.7s linear infinite;

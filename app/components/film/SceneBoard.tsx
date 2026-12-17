@@ -345,9 +345,9 @@ function DrawingNow({ t }: { t: T }) {
   const say = sec < 6 ? t("Setting the room") : sec < 14 ? t("Placing the cast") : sec < 24 ? t("Lighting the shot") : t("Final touches");
   return (
     <div className="fk-drawnow" role="status" aria-live="polite">
-      <span className="fk-drawnow-pen" aria-hidden="true" />
+      <span className="wb-spin is-cream fk-drawnow-rose" aria-hidden="true" />
       <b>{say}…</b>
-      <span className="fk-drawnow-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
+      <span className="fk-hpb is-small" aria-hidden="true"><span className="fk-hpb-track"><i style={{ width: `${Math.max(2, pct)}%` }} /></span><img className="fk-hpb-cat" src="/helpurr-run.gif?v=walk5" alt="" style={{ left: `${Math.max(2, pct)}%` }} /></span>
       <small>{sec < DRAW_SECONDS ? t("about {n} s left", { n: DRAW_SECONDS - sec }) : t("almost there")}</small>
     </div>
   );

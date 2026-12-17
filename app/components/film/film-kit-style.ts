@@ -126,6 +126,12 @@ export const FILM_KIT_CSS = `
 .fk-wait-say{position:relative;z-index:1;max-width:86%;margin-bottom:22px;text-align:center;font:700 12px/1.35 Poppins,sans-serif;color:#4A554E;}
 .fk-wait.is-busy::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 46% at 50% 42%,rgba(231,200,121,.42),rgba(231,200,121,0) 72%);animation:fk-breathe 2.6s ease-in-out infinite;}
 .fk-drawnow{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:7px;width:78%;margin-bottom:18px;text-align:center;font-family:Poppins,sans-serif;color:#3B463F}
+.fk-hpb{position:relative;display:block;width:100%;height:30px}
+.fk-hpb-track{position:absolute;left:0;right:0;bottom:4px;height:8px;border-radius:8px;background:rgba(20,32,26,.08);overflow:hidden;box-shadow:inset 0 1px 2px rgba(20,32,26,.08)}
+.fk-hpb-track i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#0C7A46,#15B165 60%,#E7C879);transition:width 1s linear}
+.fk-hpb-cat{position:absolute;bottom:8px;width:34px;height:auto;transform:translateX(-50%);transition:left 1s linear;filter:drop-shadow(0 2px 2px rgba(20,32,26,.18))}
+.fk-hpb.is-small{height:26px}.fk-hpb.is-small .fk-hpb-cat{width:28px}
+.fk-drawnow .fk-drawnow-rose{width:54px;height:54px}
 .fk-drawnow b{font:700 13px/1.3 Poppins,sans-serif}
 .fk-drawnow small{font:500 11px/1 Poppins,sans-serif;opacity:.7;font-variant-numeric:tabular-nums}
 .fk-drawnow-bar{display:block;width:100%;height:6px;border-radius:6px;background:rgba(20,32,26,.10);overflow:hidden}

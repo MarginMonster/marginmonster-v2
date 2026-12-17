@@ -213,7 +213,7 @@ test("what frightens: a creature a horror story invents is photographed, slightl
   assert.ok(!portraitPrompt("Grum, a friendly green monster with one big eye", "a bright cartoon", "Wholesome, child-safe. ").includes("PHOTOGRAPHED"), "a children's monster stays a cartoon");
   const engine = read("app", "lib", "film-engine.server.ts");
   assert.ok(engine.includes("(tmpl.key === \"horror\" ? `${WHAT_FRIGHTENS}\\n` : \"\") +"), "a horror story only");
-  assert.ok(engine.includes("deep shadows that hide more than they show, shot on 35mm at night, underexposed, film grain"));
+  assert.ok(engine.includes("with deep shadows that hide more than they show where the light does not reach, shot on 35mm, natural film grain"));
   const nar = read("app", "lib", "narrated-story.server.ts");
   assert.ok(nar.includes("if (!tmpl.childSafe) own.forEach((c) => { if (characterKind(c.name, c.look) === \"monster\") notes.push(creatureHidden(c.name)); });"), "only a creature the STORY invented — a cast member the maker chose is seen");
 });

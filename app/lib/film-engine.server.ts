@@ -334,7 +334,7 @@ export const FILM_TEMPLATES: Record<string, FilmTemplate> = {
     key: "horror",
     name: "Horror Story",
     brief: "a short SUSPENSEFUL HORROR STORY: a creepy, atmospheric scene where a small cast speak their own tense dialogue, building dread to a chilling twist; unsettling and spooky, NOT gory or graphically violent",
-    sceneHint: "a dark, moody, cinematic horror scene, photorealistic like a frame from a live-action horror film — deep shadows that hide more than they show, shot on 35mm at night, underexposed, film grain, eerie atmosphere, cold desaturated color grade, practical effects (never CGI, never an illustration), suspenseful; unsettling but not graphically gory",
+    sceneHint: "a cinematic horror scene, photorealistic like a frame from a live-action horror film — a real, ordinary, well-kept, lived-in place exactly as people live in it today (clean painted walls, real furniture and belongings, nothing peeling, rotting, cobwebbed or abandoned unless the story says so), lit the way it really is at that hour, with deep shadows that hide more than they show where the light does not reach, shot on 35mm, natural film grain, a restrained cool color grade, practical effects (never CGI, never an illustration); the dread comes from what is IN the place, never from the place looking haunted; unsettling but not graphically gory",
     musicHint: "tense, eerie, suspenseful horror score — low drones, uneasy strings",
     // (THE OVERFIT AUDIT, 2026-12-06 — §4.1. The owner: "There can be grins in horror movies homie". "Nobody smiles, grins or
     //  laughs" was put on EVERY horror place picture — the nervous joke before the scare included. Fear when the moment frightens.)
