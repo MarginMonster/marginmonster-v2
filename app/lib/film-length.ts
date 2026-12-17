@@ -533,3 +533,33 @@ export function toldSecondStops(): number[] {
   if (out[out.length - 1] !== MAX_FILM_SECONDS) out.push(MAX_FILM_SECONDS);
   return out;
 }
+
+/* ONE ROOM, ONE NAME (2026-12-17 — the owner's Christmas basement, rounds 8 and 9: the writer set shots in "the basement among
+ * the boxes" and "the basement corner by the shelves", and every new WHERE is drawn as a new room — the corner came out a
+ * den). The room a WHERE names, its corners, ends and "by the…" left off: "the basement corner by the shelves" and "the
+ * basement among the boxes" are both "the basement"; "the basement stairs" stays its own place. Two or more WHEREs naming the
+ * same room become the first of them, word for word. Pure; FILM_ONE_ROOM=off: as written. */
+const ROOM_TAIL = /\s*(?:,|—|–|-|\b(?:by|beside|among|amid|near|next to|under|underneath|behind|at|in front of|against|with|where|after|before|during|while|as)\b).*$/i;
+const ROOM_PART = /\b(?:far |back |dark |shadowy |deep )?(?:corner|end|side|back|middle|centre|center|area|part|edge|wall)s?\b/gi;
+export function roomOf(where: string): string {
+  let s = String(where || "").toLowerCase().trim();
+  s = s.replace(ROOM_TAIL, "");
+  s = s.replace(ROOM_PART, "").replace(/\b(?:of|the)\s*$/i, "").replace(/\s+/g, " ").trim();
+  return s.replace(/^(?:the|a|an)\s+/, "");
+}
+export function oneRoomOneName<S extends { where?: string }>(scenes: ReadonlyArray<S>, env: Record<string, string | undefined> = process.env): { scenes: S[]; merged: string[] } {
+  if (env.FILM_ONE_ROOM === "off") return { scenes: scenes.slice(), merged: [] };
+  const first = new Map<string, string>();
+  const merged: string[] = [];
+  const out = scenes.map((s) => {
+    const w = String(s.where || "").trim();
+    const room = roomOf(w);
+    if (!w || !room) return s;
+    const name = first.get(room);
+    if (!name) { first.set(room, w); return s; }
+    if (name === w) return s;
+    if (!merged.includes(`"${w}" → "${name}"`)) merged.push(`"${w}" → "${name}"`);
+    return { ...s, where: name };
+  });
+  return { scenes: out, merged };
+}

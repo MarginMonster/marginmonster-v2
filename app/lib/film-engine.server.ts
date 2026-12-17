@@ -2690,6 +2690,8 @@ export async function previewFilmTreatment(opts: {
       } catch (e) { console.error(`[film] the fit skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
     }
   }
+  // (ONE ROOM, ONE NAME — film-length.ts → oneRoomOneName: a corner of the basement is the basement, drawn once)
+  { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name — ${r.merged.join("; ")}`); } }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
   return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }
