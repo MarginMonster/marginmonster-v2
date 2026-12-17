@@ -6072,7 +6072,7 @@ export default function FilmStudio() {
         {!entered && hubs && (room ? (house ? (
           /* THE HOUSE (HorrorHouse.tsx): the room's own props, on the room's own handlers — and what only a house shows:
              every monster of the cast (stock and the member's own) for its far doorway, and the member's films for its shelf */
-          <FilmHouse gore={room.key === "horror" ? { on: goreOn, set: setGoreOn } : undefined} key={room.key} room={room} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
+          <FilmHouse key={room.key} room={room} gore={room.key === "horror" ? { on: goreOn, set: setGoreOn } : undefined} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
