@@ -1642,6 +1642,7 @@ export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; 
   const first = o.places[0], last = o.places[n - 1];
   const order: string[] = [];
   for (const p of o.places) if (!order.includes(p)) order.push(p);
+  const out: Record<string, string> = {};
   for (const place of order) {
     // (12-17: the LAST place may be one person's too — the one who went down to the basement alone)
     if (place === first) continue;
@@ -1655,18 +1656,19 @@ export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; 
     for (const who of pair) {
       const other = pair.find((p) => nameKey(p) !== nameKey(who)) || "";
       const marked = held.length > 0 && held.every((m) => m === nameKey(who));
-      // (the other may be HEARD there — calling down the stairs — when the writer marked the place theirs alone and no VISUAL shows the other)
-      if (speakers.some((s) => s !== nameKey(who)) && !(marked && !words.some((w) => namedIn(other, w)))) continue;
-      const said = !marks.some(Boolean) && !words.some((w) => namedIn(other, w)) && words.some((w) => namedIn(who, w) && ALONE_SAID.test(w));
-      // (12-17: "mei is in that basement shot and shouldn't be" — a place where only THIS one speaks and only THIS one is named, the
-      //  other never in a VISUAL and never heard there, is theirs alone, marked or not)
-      // (…and the owner, same day: "We would just need to make sure that mei voices is the right voice because casted from the upstairs" — her
-      //  voice heard there does not put her in the picture)
-      const unseen = !marks.some(Boolean) && speakers.includes(nameKey(who)) && !words.some((w) => namedIn(other, w)) && words.some((w) => namedIn(who, w));
-      if (marked || said || unseen) return { [place]: who };
+      // (the other may be HEARD there — calling down the stairs — but never SEEN: no VISUAL there names them)
+      const otherSeen = words.some((w) => namedIn(other, w));
+      const otherSpeaks = speakers.some((x) => x !== nameKey(who));
+      const said = !otherSpeaks && !marks.some(Boolean) && !otherSeen && words.some((w) => namedIn(who, w) && ALONE_SAID.test(w));
+      // (12-17: "mei is in that basement shot and shouldn't be" — a place where only THIS one is named, the other never in a
+      //  VISUAL, is theirs alone, marked or not; the other's voice from upstairs does not put her in the picture — the owner:
+      //  "make sure that mei voices is the right voice because casted from the upstairs")
+      const unseen = !marks.some(Boolean) && speakers.includes(nameKey(who)) && !otherSeen && words.some((w) => namedIn(who, w));
+      // (12-17: EVERY place one of them is alone in — the stairs AND the basement corner — not only the first)
+      if ((marked && !otherSeen) || said || unseen) { out[place] = who; break; }
     }
   }
-  return {};
+  return out;
 }
 /** THE PICTURE OF A ONE-PERSON PLACE — its master: the one who is there, alone in it, drawn from the first shot set
  *  there. Reference image 1 is their own photo; `clothes` says which reference is a frame of this film they are in (so
@@ -1679,7 +1681,7 @@ export function soloPlacePicture(o: { name: string; look?: string | null; settin
   const thing = o.thing && one(o.thing.name) ? `THE ONE THEY FEAR: reference image ${o.thing.refNo} is ${one(o.thing.name)} and ONLY ${one(o.thing.name)}${one(o.thing.look) ? ` (${one(o.thing.look).slice(0, 200)})` : ""} — drawn exactly as in that picture, where this moment has them: away from ${n}, never in the light beside ${n}.` : "";
   return [
     `A single photorealistic frame from a live-action film: ${n} ALONE in ${one(o.setting) || "this place"} — ONE person in the picture, a MEDIUM-WIDE shot with the place seen around them, ${n} seen from about the knees up, a little to one side of the frame, the face three-quarters toward the camera, sharp and clearly seen; ${n} looks at what they are doing or at what is in the room, never into the lens.`,
-    o.faceRef ? `Reference image 1 is ${n}'s own photo: the same face, hair and build, exactly — with the face of this moment, not the photo's smile.${look ? ` (${n}: ${look}.)` : ""}` : look ? `${n} is ${look}.` : "",
+    o.faceRef ? `Reference image 1 is ${n}'s own photo: the same face, hair and build, exactly${o.clothes ? "" : ", in EXACTLY the clothes of that photo — every garment, and any hat or cap on their head, kept on"} — with the face of this moment, not the photo's smile: its FIRST instant, before what happens in it — nobody is already shouting or screaming at a thing they have not yet seen.${look ? ` (${n}: ${look}.)` : ""}` : look ? `${n} is ${look}.` : "",
     o.clothes ? `Reference image ${o.clothes.refNo} is a frame of this same film${o.clothes.side ? `: ${n} is the one on its ${o.clothes.side} side` : ""} — ${n} wears EXACTLY those clothes here, the same garments in the same colours; nothing else of that picture comes into this one: not its place, and NOT the other person.` : "",
     moment ? `THE MOMENT this frame is taken at: ${moment} — everything it names is IN the picture, seen the way the moment says it is seen (what it says is empty is empty; what it says lies flat lies flat). Draw the instant it BEGINS: ONE picture of ONE instant.` : "",
     thing,
