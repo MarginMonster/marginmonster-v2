@@ -1889,9 +1889,11 @@ export function soloRunOf(o: { pair: ReadonlyArray<string | null | undefined>; p
   const n = o.places.length;
   const none = (note = ""): { run: null; note: string } => ({ run: null, note });
   if (pair.length !== 2 || n < 3) return none();
-  const mark = (i: number): string => { const k = nameKey(o.solos?.[i]); return k ? pair.find((p) => nameKey(p) === k) || "" : ""; };
+  // (12-17 — the Christmas basement: the stairs and the corner were Daniel's own places, so the shelves, where Mei comes down LATER,
+  //  were drawn with her from the start. A place of one's own is not a stretch; any OTHER place can still hold one.)
+  const ownPlace = (i: number): boolean => !!o.whole && Object.prototype.hasOwnProperty.call(o.whole, o.places[i]);
+  const mark = (i: number): string => { if (ownPlace(i)) return ""; const k = nameKey(o.solos?.[i]); return k ? pair.find((p) => nameKey(p) === k) || "" : ""; };
   if (!o.places.some((_, i) => !!mark(i))) return none();
-  if (o.whole && Object.keys(o.whole).length) return none("the film already has a place one of them is alone in — one solo stretch a film");
   let from = -1;
   for (let i = 1; i <= n - 2; i++) if (mark(i)) { from = i; break; }
   if (from < 0) return none("only the film's first or last shot is marked solo — the two are together there");

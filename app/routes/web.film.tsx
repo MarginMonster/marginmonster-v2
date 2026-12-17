@@ -5265,6 +5265,8 @@ export default function FilmStudio() {
   const speakerNames = speakersOf(treatment?.scenes, cast.map((c) => c.name));
   const displayName = (sp: string) => speakerNames.find((n) => nameTok(n) === nameTok(sp)) || sp;
   const faceOf = (name: string) => cast.find((c) => c.name && name && nameTok(c.name) === nameTok(name))?.faceUrl || null;
+  // (the scene debrief: the cast AND the picked creature — 12-17, the corner scene listed Daniel alone with Lullaby in it)
+  const debriefCast = [...cast.map((c) => c.name), ...(pickedMonster?.name && !cast.some((c) => nameTok(c.name) === nameTok(pickedMonster.name)) ? [pickedMonster.name] : [])];
   /* EVERY EDIT IS MADE ON THE LATEST SCRIPT (2026-11-25). The next script was built from the `treatment` this
    * render saw, so two edits in one event lost the first — and the board makes that likely: a place being
    * retyped is sent, then a move, a removal or a note, in one tap. Each edit is now handed the script as it
@@ -7354,7 +7356,7 @@ export default function FilmStudio() {
             onMove={(li, dir) => mutateScenes((ss) => movePlace(ss, li, dir))}
             onRemovePlace={(li) => mutateScenes((ss) => removePlace(ss, li))}
             onAddScene={() => mutateScenes((ss) => addScene(ss, speakerNames))}
-            castNames={cast.map((c) => c.name)} onEditScene={editScene} debriefs={treatment ? flow.map((_, li) => debriefOf(treatment.scenes, li, cast.map((c) => c.name))) : []}
+            castNames={debriefCast} onEditScene={editScene} debriefs={treatment ? flow.map((_, li) => debriefOf(treatment.scenes, li, debriefCast)) : []}
             onNote={noteScene} onRewriteAll={() => orArm("rewrite", true, writeTreatment)} t={t} />
           {/* a scene's real picture, tapped: the page's own big view (the markup storyboard() mounts for the told story's
               stills — that one is not mounted beside an acted board) */}

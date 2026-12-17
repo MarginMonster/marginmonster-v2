@@ -58,8 +58,9 @@ test("A: where a stretch begins and ends — and when there is none", () => {
   const spoke = soloRunOf({ ...base, solos: ["", "OMAR", "", "", "", ""], leads: ["MEI", "MEI", "MEI", null, "MEI", "OMAR"] });
   assert.equal(spoke.run, null);
   assert.ok(spoke.note.includes("shot 2 is marked solo for OMAR, and MEI speaks in it"));
-  // a film that already has a place of one's own: one solo stretch a film
-  assert.equal(soloRunOf({ ...base, solos: ["", "", "MEI", "", "MEI", ""], whole: { b: "MEI" } }).run, null);
+  // (12-17) a place of one's own is never a stretch — but another place can still hold one
+  assert.equal(soloRunOf({ ...base, solos: ["", "", "MEI", "", "MEI", ""], whole: { a: "MEI" } }).run, null);
+  assert.equal(soloRunOf({ ...base, solos: ["", "", "MEI", "", "MEI", ""], whole: { b: "MEI" } }).run?.from, 2);
   // nobody marked: nothing — every film written before today
   assert.deepEqual(soloRunOf({ ...base, solos: [] }), { run: null, note: "" });
   assert.deepEqual(soloRunOf({ ...base }), { run: null, note: "" });
