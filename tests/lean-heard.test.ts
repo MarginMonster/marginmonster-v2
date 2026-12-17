@@ -72,3 +72,29 @@ test("someone walking into a place starts a new call there (round 13: Valentina 
   assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0], [1, 2], [3, 4]]);
   assert.notEqual(calls[1].scene, calls[2].scene);
 });
+
+import { asName } from "../app/lib/take-elements.ts";
+test("THE KEEPER / The Keeper is a name; 'a lullaby' is not (round 14: The Keeper was dropped from every call)", () => {
+  const t = "JAMAL turns to the corner where THE KEEPER stands. The Keeper sways. A soft lullaby hums. the Lullaby box.";
+  assert.equal(asName(t, t.indexOf("KEEPER"), "KEEPER", "Keeper"), true);
+  assert.equal(asName(t, t.indexOf("Keeper sways"), "Keeper", "Keeper"), true);
+  assert.equal(asName(t, t.indexOf("lullaby"), "lullaby", "Lullaby"), false);
+  assert.equal(asName(t, t.indexOf("Lullaby box"), "Lullaby", "Lullaby"), false);
+  const people = [{ name: "JAMAL", id: "tunde" }, { name: "The Keeper", id: "keeper", creature: true }] as never;
+  const calls = leanCalls({ scenes: [{ where: "the basement — concrete", visual: "JAMAL turns; in the far corner THE KEEPER stands.", caption: "JAMAL: Hey —" }], people, genre: "horror" } as never) as unknown as Array<{ elements: Array<{ id: string }> }>;
+  assert.deepEqual(calls[0].elements.map((e) => e.id).sort(), ["keeper", "tunde"]);
+});
+
+test("the dark carries into the next place until someone relights (round 14: the stair bulb died, the basement was lit)", () => {
+  const people = [{ name: "Jamal", id: "tunde" }] as never;
+  const scenes = [
+    { where: "the stairs — wood", visual: "JAMAL goes down.", caption: "" },
+    { where: "the stairs — wood", visual: "The bare bulb dims and dies out.", caption: "" },
+    { where: "the basement — concrete", visual: "JAMAL feels his way past the bins.", caption: "" },
+    { where: "the basement — concrete", visual: "JAMAL pulls the chain of a second bulb; weak light.", caption: "" },
+    { where: "the basement — concrete", visual: "JAMAL digs.", caption: "" },
+  ];
+  const shots = (leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }> }>).flatMap((c) => c.shots);
+  const dead = (i: number) => /light here is DEAD/.test(shots.find((x) => x.index === i)?.prompt || "");
+  assert.deepEqual([0, 1, 2, 3, 4].map(dead), [false, false, true, false, false]);
+});

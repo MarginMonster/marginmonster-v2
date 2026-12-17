@@ -588,7 +588,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   const scenes = o.scenes || [];
   const wheres = enginePlaceWheres(scenes, o.topic);
   const keys = wheres.map(placeKeyOf);
-  const darkSet = lightsOutShots({ visuals: scenes.map((x) => x?.visual), places: keys });
+  // (the dark CARRIES on into the next place until a shot relights — the owner on round 14: "The light dimmed then came back on
+  //  in next scene": the stair bulb died and the basement below was lit. LEAN_DARK_CARRY=off: one place at a time, as before)
+  const darkSet = lightsOutShots({ visuals: scenes.map((x) => x?.visual), places: process.env.LEAN_DARK_CARRY === "off" ? keys : keys.map(() => "the film") });
   const global = leanGlobalLine(o.genre);
   const byTok = (n: string): LeanPerson | undefined => o.people.find((p) => nameToken(p.name) === nameToken(n));
   const CALL_MAX = Math.max(CALL_MIN_SECONDS + SHOT_MAX_SECONDS, Math.min(CALL_MAX_SECONDS, Math.floor(o.maxSeconds ?? CALL_MAX_SECONDS)));

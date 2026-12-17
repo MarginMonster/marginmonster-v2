@@ -368,5 +368,9 @@ export function asName(text: string, at: number, matched: string, name?: string)
   // (only a one-word name written like a name — "Lullaby", "Grey": a role the writer cast — "THE CLIENT", "the client" — and an
   //  all-caps name are matched as before)
   if (name !== undefined && !/^\p{Lu}[\p{Ll}\p{M}'-]+$/u.test(name.trim())) return true;
-  return /\p{Lu}/u.test(matched) && !/\b(?:a|an|the|of a|some)\s+$/i.test(text.slice(Math.max(0, at - 8), at));
+  // (…"THE KEEPER", "The Keeper": a capitalised "The" or an all-caps name is the NAME — round 14: the lowercase-article rule
+  //  dropped The Keeper from every call, so Kling never had his pictures)
+  if (!/\p{Lu}/u.test(matched)) return false;
+  if (matched === matched.toUpperCase() && matched.length > 1) return true;
+  return !/\b(?:a|an|the|of a|some)\s+$/.test(text.slice(Math.max(0, at - 8), at));
 }
