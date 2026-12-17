@@ -164,3 +164,12 @@ export function unnameThreat(caption: string | null | undefined, name: string, a
     return `${lead}${starts ? to.charAt(0).toUpperCase() + to.slice(1) : to}`;
   });
 }
+
+/** BLOOD & GORE, the member's switch (the owner, 2026-12-16: "blood and gore available with a toggle"). OFF — the default —
+ *  is classic horror: the dread is what is not seen. ON lets wounds and blood be shown. Grown-ups only either way. */
+export const HORROR_CLASSIC = "CLASSIC HORROR (the member's choice): no visible wounds, blood or gore — the violence happens just out of frame, in the dark, behind a door, or is heard; the fear comes from what is not seen.";
+export const HORROR_GORE = "BLOOD & GORE (the member switched it on): wounds, blood and gore may be shown plainly when they serve the scare — still never involving a child.";
+
+/** FAMILIAR PLACES (the owner, 2026-12-16: "it needs to just be a regular house. thats really scary - horror in familiar
+ *  enviornments"). Every horror story's places are ordinary and lived-in; only the light and what happens make them frightening. */
+export const HORROR_FAMILIAR = "FAMILIAR PLACES: every place is ordinary, lived-in and well kept — a normal family home, a working office, a clean motel — exactly as people really live today. Never abandoned, derelict, decayed, cobwebbed or dressed up to look scary unless the idea itself says so; the fear comes from something wrong inside a place that feels safe.";

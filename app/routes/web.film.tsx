@@ -771,6 +771,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // (A TOLD STORY TO THE SECOND — the owner, 2026-12-15: the slider sends the seconds; they decide the scenes and each one's share)
   const toldSecs = narrated && Number(form.get("filmSeconds")) > 0 ? toldSecondsHeld(form.get("filmSeconds")) : 0;
   const toldPer = toldSecs ? toldPerFor(toldSecs) : undefined;
+  const gore = tmpl.key === "horror" && form.get("filmGore") === "1";
   const clampScenes = (n: number) => toldSecs ? toldScenesFor(toldSecs) : (storyLength ? filmShots(tmpl.key, narrated, n) : Math.max(tmpl.minScenes, Math.min(maxScenes, Math.round(n || tmpl.defaultScenes))));
   // The cast the maker picked before the script was written (story formats).
   // (…never for an ANIME story, 2026-11-26: in v1 it draws its own cast, each a portrait in its style. A picked presenter
@@ -858,7 +859,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const freeLines = freeLinesFor({ admin: isAdminEmail(account.email), acted: !!tmpl.dialogue && !narrated && !tmpl.drawn && !tmpl.cartoon && !tmpl.lipSyncSinger });
       // (a lean film is written in shots of ITS pace, so it runs the length asked — lean-scenes.ts → leanShotCount: 52 s is 12 shots, not 9)
       const writeScenes = freeLines && storyLength ? clampScenes(leanShotCount(scenes)) : scenes;
-      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines && storyLength ? { targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
+      const args = { shopId: shop.id, template: tmpl.key, topic, freeLines, ...(freeLines && storyLength ? { targetSeconds: Math.round(scenes * OLD_SHOT_SECONDS) } : {}), sceneCount: writeScenes, sceneSeconds: filmSceneSeconds, contentLang: writeLang, productTitle, productDescription, genre, ...(tmpl.lipSyncSinger ? { artistName, castNames, artistGender: parseArtistGender(form.get("filmArtistGender") as string) } : {}), castGenders: parseCastGenders(form.get("filmCastGenders") as string), ...(tmpl.lipSyncSinger ? { featureNames: parseFeature(form.get("filmFeature") as string).map((f) => f.name) } : {}), ...(narrated ? { mode: "narrated" as const } : {}), ...(gore ? { gore } : {}), ...(toldSecs ? { toldSecs } : {}), ...(storyCast.length ? { cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })) } : {}), ...(narrated && filmTeller ? { teller: filmTeller } : {}), ...(series ? { series } : {}) };
       let treatment;
       // One more go before the maker is told it failed: the first write after a restart failed once on
       // the live site (2026-11-21) and the very same request then succeeded twelve times running.
@@ -1136,7 +1137,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (narrated) {
         // NARRATED: one picture a scene; picked cast are drawn from their own pictures.
         let tr0 = approvedTreatment as unknown as import("../lib/film-engine.server").FilmTreatment | undefined;
-        if (!tr0) tr0 = await previewFilmTreatment({ shopId: shop.id, template: tmpl.key, topic, sceneCount: scenes, ...(toldSecs ? { toldSecs } : {}), contentLang: writeLang, mode: "narrated", ...(filmTeller ? { teller: filmTeller } : {}), cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })), castGenders: parseCastGenders(form.get("filmCastGenders") as string), series });
+        if (!tr0) tr0 = await previewFilmTreatment({ shopId: shop.id, template: tmpl.key, topic, sceneCount: scenes, ...(toldSecs ? { toldSecs } : {}), ...(gore ? { gore } : {}), contentLang: writeLang, mode: "narrated", ...(filmTeller ? { teller: filmTeller } : {}), cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })), castGenders: parseCastGenders(form.get("filmCastGenders") as string), series });
         const { narratedSceneSeeds } = await import("../lib/narrated-story.server");
         // (the story's own cast is drawn here — a portrait each — unless it is the next episode of a series,
         //  which opens with the faces the last one had)
@@ -1511,6 +1512,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ...(cast ? { cast } : {}),
         ...(cast && filmLockVoices ? { filmLockVoices: true } : {}),
         ...(narrated ? { filmMode: "narrated", ...(filmNarrator ? { filmNarrator } : {}) } : {}),
+        ...(gore ? { filmGore: true } : {}),
         ...(narrated && filmTeller ? { filmTeller } : {}),
         // (…told in the language it was written in — an edited story's own, below, wins)
         ...(narrated && askedLang ? { filmLang: askedLang } : {}),
@@ -3880,6 +3882,8 @@ export default function FilmStudio() {
   // (A TOLD STORY TO THE SECOND — the seconds picked on the slider; read here so Start and the line above it say them too —
   //  2026-12-16: the slider read 0:10 and Start "8 seconds", the scenes' own length)
   const [toldPick, setToldPick] = useState<number | null>(null);
+  // (Horror: the Blood & gore switch — off is classic horror; the owner, 2026-12-16)
+  const [goreOn, setGoreOn] = useState(false);
   const toldNow = narrated && toldPick !== null ? toldPick : null;
   const roomTelling = roomSynced && roomPicked ? { acted: !narrated, still: narrated && (!d.storyMotion || roomPicked.rung === "still"), per: narrated ? NARRATOR_PACE[narratorId] : undefined } : null;
   const roomTotalNow = roomTelling ? roomTotal({ ...roomTelling, shots: scenes }, chargeFor(roomTelling)) : null;
@@ -6068,7 +6072,7 @@ export default function FilmStudio() {
         {!entered && hubs && (room ? (house ? (
           /* THE HOUSE (HorrorHouse.tsx): the room's own props, on the room's own handlers — and what only a house shows:
              every monster of the cast (stock and the member's own) for its far doorway, and the member's films for its shelf */
-          <FilmHouse key={room.key} room={room} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
+          <FilmHouse gore={room.key === "horror" ? { on: goreOn, set: setGoreOn } : undefined} key={room.key} room={room} away={anim === "in"} arrive={houseSeen.current !== room.key} topic={topic} ideaMax={IDEA_MAX} onTopic={setTopic}
             pick={roomPick} onPick={pickRoom} starters={roomStarters(room, roomPick, d.day)} cast={roomCast} stillOf={stillOf}
             monsters={d.roster.filter((r) => r.kind === "monster").map(roomFace)} films={d.roomFilms[room.key] || []}
             scene={genreScene} parts={genreScene ? GENRE_PARTS : null} onSpecial={takeSpecial} teller={tellerRow} ideas={houseIdeas}
@@ -6581,7 +6585,7 @@ export default function FilmStudio() {
               {tmpl?.lipSyncSinger && singVoice && artistVoiceId && <input type="hidden" name="filmArtistVoiceId" value={artistVoiceId} />}
               {tmpl?.lipSyncSinger && singingNow.length > 0 && <input type="hidden" name="filmFeature" value={featureAllJson} />}
               <input type="hidden" name="filmTopic" value={topic} /><input type="hidden" name="filmPlace" value={filmPlace} />
-              <input type="hidden" name="filmScenes" value={String(scenes)} />{toldNow !== null ? <input type="hidden" name="filmSeconds" value={String(toldNow)} /> : null}
+              <input type="hidden" name="filmScenes" value={String(scenes)} />{toldNow !== null ? <input type="hidden" name="filmSeconds" value={String(toldNow)} /> : null}{goreOn ? <input type="hidden" name="filmGore" value="1" /> : null}
               {(seeds?.treatment || treatment) && <input type="hidden" name="approvedTreatment" value={JSON.stringify(seeds?.treatment || treatment)} />}
               {seeds && <input type="hidden" name="approvedSceneImgs" value={JSON.stringify(seeds.imgs)} />}
               {/* Generating is GATED on making the scenes first — you must script + preview the
@@ -7428,7 +7432,7 @@ export default function FilmStudio() {
           {tmpl?.lipSyncSinger && songSource === "upload" && filmSongUrl && <input type="hidden" name="filmSongUrl" value={filmSongUrl} />}
           {tmpl?.lipSyncSinger && filmProps.length > 0 && <input type="hidden" name="filmProps" value={JSON.stringify(filmProps)} />}
           <input type="hidden" name="filmTopic" value={topic} /><input type="hidden" name="filmPlace" value={filmPlace} />
-          <input type="hidden" name="filmScenes" value={String(scenes)} />{toldNow !== null ? <input type="hidden" name="filmSeconds" value={String(toldNow)} /> : null}
+          <input type="hidden" name="filmScenes" value={String(scenes)} />{toldNow !== null ? <input type="hidden" name="filmSeconds" value={String(toldNow)} /> : null}{goreOn ? <input type="hidden" name="filmGore" value="1" /> : null}
           {tmpl?.needsProduct && <input type="hidden" name="filmProductTitle" value={prodTitle} />}
           {tmpl?.needsProduct && <input type="hidden" name="filmProductImageUrl" value={prodImage} />}
           {tmpl?.needsProduct && <input type="hidden" name="filmProductDescription" value={prodDesc} />}

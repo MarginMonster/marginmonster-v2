@@ -375,7 +375,7 @@ export function lengthUse(sec: number): string {
   return "Lengthy: chapters made to grow into a series";
 }
 
-export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
+export function FilmHouse({ gore, extras, extrasTop, recap, lenStep, topSteps = 0, engine, room, away, arrive = true, still = false, topic, ideaMax, onTopic, pick, onPick, starters, cast, monsters: castMonsters, films, stillOf, onBack, onStart, onCamera, rates, ratesFree, samples, length, lengthNote, shape, total, surprise, scene, parts, onSpecial, teller, ideas, v2, v2Summary, casting, summary, offer, t }: {
   room: Room;
   /** a builder is opening: the house steps back */
   away?: boolean;
@@ -387,6 +387,8 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
   topic: string;
   ideaMax: number;
   onTopic: (v: string) => void;
+  /** Horror: the Blood & gore switch (off = classic) */
+  gore?: { on: boolean; set: (v: boolean) => void };
   /** the telling picked: an option's key */
   pick: string | null;
   onPick: (key: string) => void;
@@ -1109,6 +1111,7 @@ export function FilmHouse({ extras, extrasTop, recap, lenStep, topSteps = 0, eng
               </div>
               <textarea id="fr-idea" className="fh-idea" rows={2} ref={(el) => { if (el && v2) { el.style.height = "auto"; el.style.height = `${Math.min(260, el.scrollHeight)}px`; } }} value={topic} maxLength={ideaMax} placeholder={t("Describe your movie in a sentence…")} onChange={(e) => onTopic(e.target.value.replace(/[\r\n]+/g, " "))} />
               {starters.length && !v2 ? <div className="fh-starters">{starters.map((s) => <button type="button" key={s} onClick={() => onTopic(t(s))}>{t(s)}</button>)}</div> : null}
+              {gore ? <div className={`fh-gore${gore.on ? " is-on" : ""}`}><button type="button" role="switch" aria-checked={gore.on} onClick={() => gore.set(!gore.on)}>{t("Blood & gore")}<span className="fh-gore-sw" aria-hidden="true"><i /></span></button><small>{gore.on ? `⚠ ${t("May be age-restricted or removed on TikTok, Instagram and YouTube; the video engine may refuse some scenes.")}` : t("Classic horror — the dread comes from what you don’t see.")}</small></div> : null}
               {surprise?.armed ? <p className="fh-warn" role="status">{t("That starts your script over — tap it again to go ahead.")}</p> : null}
               {v2 && extrasTop ? <div className="hv-top-steps">{extrasTop}</div> : null}
             </div>
@@ -1867,6 +1870,12 @@ export const FILM_HOUSE_CSS = `
 /* (to a finger a starter is 44px tall — the row scrolls, so nothing reaching out of the chip itself would count) */
 @media(max-width:1023px){.fh .fh-starters button{min-height:44px;}}
 @media(min-width:1024px){.fh .fh-starters{margin-inline-end:-30px;padding-inline-end:30px;}}
+.fh .fh-gore{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.fh .fh-gore button{display:inline-flex;align-self:flex-start;align-items:center;gap:8px;min-height:30px;padding:4px 6px 4px 11px;border-radius:999px;border:1px solid color-mix(in srgb,var(--fh-ink,#14201A) 15%,transparent);background:var(--fh-card,#fff);color:inherit;font:600 12.5px/1 Poppins,system-ui,sans-serif;cursor:pointer}
+.fh .fh-gore-sw{position:relative;width:30px;height:18px;border-radius:9px;background:#cfd6d2;transition:background .2s}
+.fh .fh-gore-sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .2s}
+.fh .fh-gore.is-on .fh-gore-sw{background:#9B1C1C}.fh .fh-gore.is-on .fh-gore-sw i{left:14px}
+.fh .fh-gore small{font:400 11px/1.4 Poppins,system-ui,sans-serif;opacity:.65;padding-left:4px}.fh .fh-gore.is-on small{opacity:1;color:#8A5A00}
 .fh .fh-warn{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:10px;background:var(--fh-gold);color:var(--fh-ink);font-size:12px;font-weight:600;}
 .fh .fh-note{margin-top:8px;font-size:12px;color:var(--fh-mute);}
 

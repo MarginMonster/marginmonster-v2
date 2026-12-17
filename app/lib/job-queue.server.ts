@@ -1697,6 +1697,7 @@ async function runJob(
             sceneCount: typeof payload.filmScenes === "number" ? payload.filmScenes : undefined,
             narrator: typeof payload.filmNarrator === "string" ? payload.filmNarrator : undefined,
             captions: typeof payload.filmCaptions === "string" ? payload.filmCaptions : undefined,
+            gore: payload.filmGore === true,
             aspect: (payload.filmAspect as string | undefined) || undefined,
             cast: Array.isArray(payload.cast) ? (payload.cast as Array<{ name: string; faceUrl?: string | null; kind?: "person" | "cartoon" | "monster"; look?: string }>) : undefined,
             castGenders: Array.isArray(payload.filmCastGenders) ? (payload.filmCastGenders as Array<{ name: string; gender: "m" | "f" }>) : undefined,

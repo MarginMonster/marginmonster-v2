@@ -65,7 +65,7 @@ import { WHAT_FRIGHTENS, fillPlaceMarks, inheritPlaces, keepGuess, mainMarkOf, n
 // PROPS & MOVES (2026-11-26, SPEC-S16): what a told story's characters always have, their moves — and nobody else's character
 import { ORIGINAL_CAST, castMoves, dealMarkThings, franchiseIn, markForFormat, markLead, markOf, markWriter, normalizeCastEntry, peelMark, scrubFranchise, setMarkIn, withMark } from "./character-mark";
 import { castEntry, sameCharacter } from "./story-picture";
-import { HORROR_SAFETY, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from "./premise-rules";
+import { HORROR_CLASSIC, HORROR_FAMILIAR, HORROR_GORE, HORROR_SAFETY, IDEA_CHECK, IDEA_CHECK_PLAIN, IDEA_MAX, PREMISE_WINS, PREMISE_WINS_PLAIN, REAL_WORLD, REAL_WORLD_PLAIN, STORY_SAFETY, STORY_SAFETY_PLAIN, chosenThreat, frightens } from "./premise-rules";
 import { DRAMA_BRIEF, GENRE_FILMS, backdropsOf, genreLook, genreTemplate, nudgeFor, startLine, worldFor, FANTASY_TODAY } from "./film-genres";
 // (2026-11-26) the anime maker: six drawn styles, each a told template of its own
 import { ANIME_STYLES, DRAWN_WORLD, animeBrief, animeTemplate } from "./anime-styles";
@@ -713,6 +713,8 @@ export async function previewFilmTreatment(opts: {
   sceneCount?: number;
   /** (a told story TO THE SECOND — the owner, 2026-12-15) the seconds the member picked: each caption's words are its share */
   toldSecs?: number;
+  /** Horror: the member's Blood & gore switch (premise-rules.ts → HORROR_GORE / HORROR_CLASSIC) */
+  gore?: boolean;
   contentLang?: string | null;
   productTitle?: string;
   productDescription?: string;
@@ -1246,7 +1248,7 @@ export async function previewFilmTreatment(opts: {
   const safetyLine = tmpl.childSafe
     ? `SAFETY: this is for very young children — keep it 100% wholesome and G-rated: happy, gentle and safe. NOTHING scary, sad, violent, adult or unsafe; no real named people or brands; invent no claims.`
     : tmpl.key === "horror"
-    ? HORROR_SAFETY
+    ? `${HORROR_SAFETY} ${opts.gore ? HORROR_GORE : HORROR_CLASSIC} ${HORROR_FAMILIAR}`
     : plainWords ? STORY_SAFETY_PLAIN : STORY_SAFETY;
   // The template brief says "a full ~2-minute MUSIC VIDEO … across several vivid settings" — say what a
   // short cut actually is, so the brief doesn't fight the hook-sized lyric budget above.
