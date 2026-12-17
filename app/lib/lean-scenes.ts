@@ -124,7 +124,7 @@ export const SILENT_SECONDS = 3;
 export type LeanCastIn = { name?: string | null; faceUrl?: string | null; kind?: string | null; role?: string | null; ownVoice?: boolean | null; /** its voice is a CHARACTER voice (a creature's own) — a silent threat goes lean without it */ charVoice?: boolean | null; /** a maker's own avatar whose turnaround is ready (take-elements.ts → ownFigureReady): its element set is built from it */ figure?: boolean | null } | null | undefined;
 /** One of the film's people as the calls see them: `id` — the stock actor's id (their element pictures and voice), "" for a
  *  person the story invented (no picture of their own: the place picture is all Kling has of them). */
-export type LeanPerson = { name: string; id: string; /** a maker's own avatar (LEAN_CUSTOM): its portrait's address — its element set is built from its turnaround at first use (lean-scenes.server.ts) */ own?: string; /** a person the WRITER cast (leanFiguresOf): their drawn portrait — handed to Kling as an element like our actors */ face?: string; /** …and their look in a few words, said at their first mention in every shot (tagger) */ look?: string };
+export type LeanPerson = { name: string; id: string; /** a maker's own avatar (LEAN_CUSTOM): its portrait's address — its element set is built from its turnaround at first use (lean-scenes.server.ts) */ own?: string; /** a person the WRITER cast (leanFiguresOf): their drawn portrait — handed to Kling as an element like our actors */ face?: string; /** …and their look in a few words, said at their first mention in every shot (tagger) */ look?: string; /** the film's CREATURE, not a person: guidePrompt names it and has it act (the owner 12-17) */ creature?: boolean };
 
 /** THE WRITER'S OTHER PEOPLE GET A FACE (2026-12-06 — the owner: "after writing if there are characters assigned like 'boss or
  *  client' they generate the reference face of them before shipping to video"; "We need accuracy"). A person the writer adds to
@@ -278,7 +278,7 @@ export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o
       // (…but a thing the script gives LINES keeps its character voice — the coordinator, 2026-12-14: "character voice matters")
       const speaks = (o.speakers || []).some((s) => nameToken(s) && nameToken(s) === nameToken(name));
       if (c?.ownVoice && (speaks || !(c?.role === "threat" && c?.charVoice))) return { ok: false, why: `${name} speaks in a voice the maker chose` };
-      if (!people.some((p) => nameToken(p.name) === nameToken(name))) people.push({ name, id: stock });
+      if (!people.some((p) => nameToken(p.name) === nameToken(name))) people.push({ name, id: stock, creature: true });
       continue;
     }
     let id = "";
@@ -797,9 +797,18 @@ export const leanPromptMode = (env: Record<string, string | undefined> = process
   String(env.LEAN_PROMPT ?? "").trim().toLowerCase() === "shots" ? "shots" : "guide";
 /** The call in Kling's own structure: roles, cast count, look, timed shots, audio. */
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
-  const roles = call.elements.map((p, i) => `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""} — keep the face, hair and outfit exactly the same in every shot.`);
-  const n = call.elements.length;
-  const who = n === 0 ? "Nobody is in this scene." : `Exactly ${n === 1 ? "one person" : n === 2 ? "two people" : `${n} people`} in this scene: ${call.elements.map((_, i) => `@Element${i + 1}`).join(n === 2 ? " and " : ", ")}. Nobody else is ever seen.`;
+  const roles = call.elements.map((p, i) => p.creature
+    ? `@Element${i + 1} is ${p.name}, the creature — keep its face and body exactly as in its pictures in every shot.`
+    : `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""} — keep the face, hair and outfit exactly the same in every shot.`);
+  // (THE CREATURE IS NOT COUNTED AS A PERSON, AND IT ACTS — the owner 12-17: two acted horror films ended on the creature standing
+  //  at the back. Whenever it is seen it moves on the people; eyes on them, never the lens; they flee AWAY from it, never through it)
+  const tagged = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` }));
+  const humans = tagged.filter((x) => !x.p.creature);
+  const things = tagged.filter((x) => x.p.creature);
+  const n = humans.length;
+  const thingWords = things.length ? ` ${things.map((x) => x.t).join(" and ")} is the creature.` : "";
+  const who = !call.elements.length ? "Nobody is in this scene." : n === 0 ? `No people in this scene.${thingWords} Nobody else is ever seen.` : `Exactly ${n === 1 ? "one person" : n === 2 ? "two people" : `${n} people`} in this scene: ${humans.map((x) => x.t).join(n === 2 ? " and " : ", ")}.${thingWords} Nobody else is ever seen.`;
+  const acts = things.length ? `CREATURE: ${things.map((x) => x.t).join(" and ")} is never only standing still — whenever it is seen it moves with purpose toward the people (creeping, lurching, closing the distance), its eyes on them and never on the camera. The people react to it with real fear and flee AWAY from it, never through or past where it stands.` : "";
   const global = leanGlobalLine(genre);
   const strip = (p: string): string => {
     let s = p;
@@ -811,6 +820,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   return [
     `ASSETS: ${roles.join(" ")} @Image1 is the place: ${oneLine(call.where)}.`,
     `CAST: ${who}`,
+    ...(acts ? [acts] : []),
     `LOOK: ${global} Real skin with natural texture and pores; anything held is real, sharp and in focus.`,
     `SHOTS (each line starts the moment its shot begins; one speaker at a time):`,
     ...shots,
