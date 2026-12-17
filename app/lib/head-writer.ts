@@ -190,3 +190,40 @@ export function takeFit<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: 
   if (kept.length < 2) return { scenes: [...scenes], dropped: 0, shortened: 0 };
   return { scenes: kept, dropped: scenes.length - kept.length, shortened };
 }
+
+/* THE ROOM CHECK (2026-12-17 — the owner, after rounds 8 and 9: "if someone must be in room together to have verbal exchange - no
+ * speaking from another room" … "Scenes need to be as long as possible to prevent the bad room cuts"). Read off the script, no
+ * model: a line said by someone the shot's VISUAL never puts in that place (someone calling down the stairs), and a cut BACK to
+ * a place the film already left (the stairs, the basement, the stairs again). Each became a jump in the film: Kling put the
+ * caller in the room, or drew the room anew. "" when the script is clean. ACTED_ROOM_CHECK=off: "". */
+export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?: string; where?: string; beat?: string }>, env: Record<string, string | undefined> = process.env): string {
+  if (env.ACTED_ROOM_CHECK === "off") return "";
+  const norm = (w: string | undefined) => String(w || "").trim().toLowerCase();
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const notes: string[] = [];
+  // who is SEEN in each place: everyone any visual set there names
+  const placeText = new Map<string, string>();
+  scenes.forEach((s) => { const k = norm(s.where); placeText.set(k, `${placeText.get(k) || ""} ${String(s.visual || "")}`); });
+  scenes.forEach((s, i) => {
+    const m = String(s.caption || "").match(/^\s*([^:\n]{1,40}):/);
+    if (!m || s.beat === "insert") return;
+    const who = m[1].trim();
+    const tok = who.split(/\s+/).pop() || who;
+    const re = new RegExp(`(?<![\\p{L}])${esc(tok)}(?![\\p{L}])`, "iu");
+    const own = String(s.visual || "").replace(new RegExp(`${esc(tok)}[\x27’]s\\s+(?:voice|scream|shout|call|cry|whisper)`, "giu"), "");
+    if (!re.test(own)) notes.push(`Shot ${i + 1}: ${who} speaks but this shot does not show ${who} in "${String(s.where || "").slice(0, 60)}" — either ${who} is there and the VISUAL shows them, or the line goes (nobody speaks from another room).`);
+  });
+  // places returned to
+  const seen: string[] = [];
+  let prev = "";
+  scenes.forEach((s, i) => {
+    const k = norm(s.where);
+    if (k && k !== prev) {
+      if (seen.includes(k)) notes.push(`Shot ${i + 1}: the film cuts BACK to "${String(s.where || "").slice(0, 60)}", a place it already left — play each place as ONE unbroken stretch; never cut back and forth between places.`);
+      seen.push(k);
+    }
+    prev = k;
+  });
+  void placeText;
+  return notes.length ? `ROOM CHECK — fix every one (rules 11 and 12):\n${notes.join("\n")}` : "";
+}

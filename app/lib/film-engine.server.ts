@@ -2654,7 +2654,10 @@ export async function previewFilmTreatment(opts: {
           try { beats = beatCheckNote(JSON.parse(await anthropicText(beatCheckAsk({ idea: topic, scenes: list }), { model: "claude-opus-5", maxTokens: 800, jsonSchema: { name: "beat_check", schema: BEAT_CHECK_SCHEMA as unknown as Record<string, unknown> } }))); } catch { /* as it stands */ }
           console.log(`[film] beat check ${round}: ${beats ? beats.slice(0, 300) : "every beat on screen"}`);
         }
-        const note = [blind, beats].filter(Boolean).join("\n");
+        // (THE ROOM CHECK — head-writer.ts → roomCheckNote: no talk from another room, no cutting back to a place)
+        let rooms = "";
+        try { const { roomCheckNote } = await import("./head-writer"); const { oneRoomOneName } = await import("./film-length"); rooms = roomCheckNote(oneRoomOneName(list as Array<{ visual?: string; caption?: string; where?: string; beat?: string }>).scenes); if (rooms) console.log(`[film] room check ${round}: ${rooms.slice(0, 600)}`); } catch { /* none */ }
+        const note = [blind, beats, rooms].filter(Boolean).join("\n");
         console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (!note) break;
         {
