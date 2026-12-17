@@ -1468,7 +1468,18 @@ export async function generateTestMovie(opts: {
   // other one's only shot IS the silent one (a two-shot horror film: a line, then the scare), the second
   // person is the other name on the cast list, when that list is exactly two. A film with no wordless shot
   // is read exactly as it always was.
-  const leads = treatment.scenes.map((s) => (wordless(s.caption) ? null : splitExchange(s.caption || "").find((t) => t.speaker)?.speaker || ""));
+  // (12-17: "DANIEL" and "Daniel" are ONE person — the review wrote some names in capitals, the film counted four speakers,
+  //  went two-to-a-place and drew Mei in the basement Daniel went down to alone: each name is said the way the cast says it)
+  const castSpell = new Map<string, string>();
+  for (const c of castActors) if (c.name) castSpell.set(c.name.trim().toLowerCase(), c.name.trim());
+  for (const sc of treatment.scenes) if (sc.caption) for (const [k, name] of castSpell) sc.caption = sc.caption.replace(new RegExp(`(^|[/\\n]\\s*)${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s*:)`, "gi"), (_m, pre: string, colon: string) => `${pre}${name}${colon}`);
+  const leads = treatment.scenes.map((s) => {
+    if (wordless(s.caption)) return null;
+    const who = splitExchange(s.caption || "").find((t) => t.speaker)?.speaker || "";
+    const k = who.trim().toLowerCase();
+    if (!castSpell.has(k) && k) castSpell.set(k, who.trim());
+    return k ? castSpell.get(k)! : "";
+  });
   // (the film's THING is never one of the two who talk — dialogue-cast.ts → castThreat)
   const allSpeakers = twoOnScreen(leads, treatment.cast, castActors.filter((c) => c.role !== "threat").map((c) => c.name));
   // (`let`, since 2026-12-01: with three or four people the two are a PLACE's two — TWO TO A PLACE, below; a film of two
