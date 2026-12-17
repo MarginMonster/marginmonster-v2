@@ -37,7 +37,7 @@ import {
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken, stockIdOfFace } from "./take-elements.ts";
-import { leanCustomAllowed, leanCustomMode } from "./lean-scenes.ts";
+import { leanCustomAllowed, leanCustomMode, namedIn } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
 
@@ -294,7 +294,10 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     const visual = `${noClock(String(scenes[at >= 0 ? at : c.shots[0].index]?.visual || "").trim())} — ${noClock(c.where)}. No clock anywhere in the room.`;
     // (EVERYONE in the call is drawn into the place, dressed as the script says — the writer's people too, played by our actors:
     //  "Fluent In Front Of Her", 2026-12-07: the client was not in the place's picture, and Kling dressed her in her photo's tee)
-    const here = c.elements.map((p2) => {
+    // (12-17 — round 9: VALENTINA, who only comes down at the end, was drawn smiling in the basement from its first shot. The
+    //  place is drawn with who its FIRST shot names; the rest arrive as their elements. A first shot that names nobody: everyone, as before)
+    const firstNamed = namedIn([String(scenes[at >= 0 ? at : c.shots[0].index]?.visual || "")], c.elements).map((p) => nameToken(p.name));
+    const here = c.elements.filter((p2) => !firstNamed.length || firstNamed.includes(nameToken(p2.name))).map((p2) => {
       const m = o.cast.find((x) => nameToken(x.name) === nameToken(p2.name));
       const faceUrl = (m?.faceUrl ? String(m.faceUrl) : "") || p2.face || (ELEMENT_CAST_IDS.includes(p2.id) ? elementFileUrl("", p2.id, ELEMENT_PICTURES.front) : "");
       return { name: p2.name, faceUrl };

@@ -509,7 +509,7 @@ function tagger(elements: ReadonlyArray<LeanPerson>): { tag: (name: string) => s
 }
 
 /** Who the words of some shots name (whole word, any case; never inside a spoken line), in the order they first come. */
-function namedIn(texts: ReadonlyArray<string>, people: ReadonlyArray<LeanPerson>): LeanPerson[] {
+export function namedIn(texts: ReadonlyArray<string>, people: ReadonlyArray<LeanPerson>): LeanPerson[] {
   const hits: Array<{ p: LeanPerson; at: number }> = [];
   const all = texts.map((t) => String(t || "").replace(/"[^"]*"|“[^”]*”/g, (q) => " ".repeat(q.length))).join(" \n ");
   for (const p of people) {
