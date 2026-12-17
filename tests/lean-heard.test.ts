@@ -14,3 +14,31 @@ test("round 9: a line called down the stairs by someone the shot never shows is 
   assert.match(second, /NOT in this picture — only heard, from off screen/);
   assert.doesNotMatch(c.shots[0].prompt, /only heard/);
 });
+
+import { returnedFrom } from "../app/lib/lean-scenes.ts";
+test("back in a room: the call starts on the last frame filmed there (the owner's idea, 12-17)", () => {
+  const calls = [
+    { scene: 0, part: 0, placeKey: "living" },
+    { scene: 1, part: 0, placeKey: "stairs" },
+    { scene: 2, part: 0, placeKey: "basement" },
+    { scene: 2, part: 1, placeKey: "basement" },
+    { scene: 3, part: 0, placeKey: "stairs" },
+    { scene: 4, part: 0, placeKey: "basement" },
+  ];
+  assert.equal(returnedFrom(calls, 4, {}), 1);
+  assert.equal(returnedFrom(calls, 5, {}), 3, "the LAST call filmed there");
+  assert.equal(returnedFrom(calls, 2, {}), -1);
+  assert.equal(returnedFrom(calls, 3, {}), -1, "a split part continues as before");
+  assert.equal(returnedFrom(calls, 4, { LEAN_RETURN_FRAME: "off" }), -1);
+});
+
+test("…but not when time has passed — 'the next morning' starts from the room's own picture (the owner, 12-17)", () => {
+  const calls = [
+    { scene: 0, part: 0, placeKey: "kitchen", shots: [{ prompt: "They argue at the sink." }] },
+    { scene: 1, part: 0, placeKey: "hall", shots: [{ prompt: "She walks out." }] },
+    { scene: 2, part: 0, placeKey: "kitchen", shots: [{ prompt: "The next morning, he sits alone at the table." }] },
+    { scene: 3, part: 0, placeKey: "hall", shots: [{ prompt: "She comes back in." }] },
+  ];
+  assert.equal(returnedFrom(calls, 2, {}), -1);
+  assert.equal(returnedFrom(calls, 3, {}), 1);
+});

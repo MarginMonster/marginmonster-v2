@@ -860,3 +860,18 @@ export function leanRunSeconds(scenes: ReadonlyArray<{ caption?: string | null; 
   return shots.reduce((a, b) => a + b, 0) + (endsSpoken && genre !== "horror" ? REACTION_SECONDS : 0);
 }
 export const leanCost = (calls: ReadonlyArray<LeanCall>, perSecond = LEAN_PER_SECOND): number => Math.round(leanSeconds(calls) * perSecond * 100) / 100;
+
+/** BACK IN A ROOM, WHERE IT WAS LEFT (2026-12-17 — the owner: "If the writer does cut back and forth from different rooms maybe
+ *  grab the last frame from the room as the new starting point after the cut"). A call that opens a scene in a place an EARLIER
+ *  scene was set in starts on the last frame filmed there: the same room, the same light, people where they were. The index of
+ *  that earlier call, or -1. LEAN_RETURN_FRAME=off: -1. */
+// (…unless time has passed — the owner: "Unless it was days apart within the logic of the video it wouldn't make sense": a scene
+//  whose words say the next morning, hours later, that night, days later starts from the room's own picture, as before)
+const TIME_PASSED = /\b(?:next (?:morning|day|night|evening|week)|the following (?:morning|day|night)|(?:hours?|days?|weeks?|months?|years?) later|later that (?:night|day|evening)|that (?:night|evening|morning)|the morning after|at dawn|by morning|by nightfall|weeks pass|days pass)\b/i;
+export function returnedFrom(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part" | "placeKey"> & { shots?: ReadonlyArray<{ prompt?: string }> }>, i: number, env: Record<string, string | undefined> = process.env): number {
+  const c = calls[i];
+  if (!c || c.part > 0 || env.LEAN_RETURN_FRAME === "off") return -1;
+  if ((c.shots || []).some((sh) => TIME_PASSED.test(String(sh.prompt || "")))) return -1;
+  for (let k = i - 1; k >= 0; k--) if (calls[k].placeKey === c.placeKey && calls[k].scene !== c.scene) return k;
+  return -1;
+}

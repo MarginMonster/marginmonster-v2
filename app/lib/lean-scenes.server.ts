@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken, stockIdOfFace } from "./take-elements.ts";
@@ -351,11 +351,13 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     let rid = had.rid || "";
     if (!rid) {
       let start = "";
-      const prev = continuedFrom(calls, i);
+      // (…or, opening a scene back in a room the film already filmed, on the last frame filmed THERE — lean-scenes.ts → returnedFrom)
+      const back = continuedFrom(calls, i) >= 0 ? -1 : returnedFrom(calls, i);
+      const prev = back >= 0 ? back : continuedFrom(calls, i);
       if (prev >= 0 && deps.lastFrame) {
         await gates[prev].p;
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
-        if (frame) { start = absOf(base, frame); deps.log(`[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
+        if (frame) { start = absOf(base, frame); deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
       }
       const body = leanRequestBody(c, { placeImage: absOf(base, pictures[c.placeKey]), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
