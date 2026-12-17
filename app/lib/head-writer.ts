@@ -230,7 +230,7 @@ export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?:
   // (every cast member is NAMED in a VISUAL — round 10: Lullaby was only ever "a pale shape", so the video engine was never
   //  handed her picture and she never appeared. A name in a line or a lowercase word does not count.)
   for (const c of cast) {
-    const nm = String(c).split(/\s+[—-]\s+/)[0].trim();
+    const nm = String(c).split(/[,:(—–]|\s-\s/)[0].trim();
     const tok = nm.replace(/^the\s+/i, "").split(/\s+/).pop() || nm;
     if (!tok || tok.length < 3) continue;
     const re = new RegExp(`(?<![\\p{L}])${esc(tok)}(?![\\p{L}])`, "u");
@@ -251,7 +251,7 @@ export function nameTheUnnamed<T extends { visual?: string }>(scenes: ReadonlyAr
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const VAGUE = /\b(?:a|an|the|two)\s+(?:(?:pale|dark|tall|thin|small|white|grey|gray|black|bent|still|wet|bare)\s+){0,3}(?:shape|figure|silhouette|form|thing|feet|hand|hands|face|woman|girl|man)\b/i;
   for (const c of cast) {
-    const nm = String(c).split(/\s+[—-]\s+/)[0].trim();
+    const nm = String(c).split(/[,:(—–]|\s-\s/)[0].trim();
     const tok = nm.replace(/^the\s+/i, "").split(/\s+/).pop() || nm;
     if (!tok || tok.length < 3) continue;
     const cap = new RegExp(`(?<![\\p{L}])(?:${esc(tok[0].toUpperCase() + tok.slice(1).toLowerCase())}|${esc(tok.toUpperCase())})(?![\\p{L}])`, "u");

@@ -43,3 +43,11 @@ test("a bare WHERE is flagged (round 11's basement became a den)", () => {
   assert.match(roomCheckNote([{ where: "the basement", visual: "DANIEL looks.", caption: "" }], {}), /WHERE "the basement" is too bare/);
   assert.equal(roomCheckNote([{ where: "the unfinished basement — bare concrete, shelves", visual: "DANIEL looks.", caption: "" }], {}), "");
 });
+
+test("a cast entry with its description after a comma: only the NAME is used (round 12's caps-description bug)", () => {
+  const cast = ["JAMAL, a magnetic Black man in his early thirties, wearing a dark green knit sweater", "The Keeper — a tall robed figure"];
+  const scenes = [{ where: "the cellar — bare concrete", visual: "JAMAL digs; THE KEEPER waits in the corner.", caption: "" }];
+  assert.equal(roomCheckNote(scenes, {}, cast), "");
+  assert.deepEqual(nameTheUnnamed(scenes, cast, {}), scenes);
+  assert.match(roomCheckNote([{ where: "the cellar — bare concrete", visual: "A figure in the corner.", caption: "" }], {}, cast), /^ROOM CHECK[\s\S]*JAMAL is never NAMED[\s\S]*"JAMAL"/);
+});
