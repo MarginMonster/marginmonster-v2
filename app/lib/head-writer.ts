@@ -196,7 +196,7 @@ export function takeFit<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: 
  * model: a line said by someone the shot's VISUAL never puts in that place (someone calling down the stairs), and a cut BACK to
  * a place the film already left (the stairs, the basement, the stairs again). Each became a jump in the film: Kling put the
  * caller in the room, or drew the room anew. "" when the script is clean. ACTED_ROOM_CHECK=off: "". */
-export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?: string; where?: string; beat?: string }>, env: Record<string, string | undefined> = process.env): string {
+export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?: string; where?: string; beat?: string }>, env: Record<string, string | undefined> = process.env, cast: ReadonlyArray<string> = []): string {
   if (env.ACTED_ROOM_CHECK === "off") return "";
   const norm = (w: string | undefined) => String(w || "").trim().toLowerCase();
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -224,6 +224,36 @@ export function roomCheckNote(scenes: ReadonlyArray<{ visual?: string; caption?:
     }
     prev = k;
   });
+  // (every cast member is NAMED in a VISUAL — round 10: Lullaby was only ever "a pale shape", so the video engine was never
+  //  handed her picture and she never appeared. A name in a line or a lowercase word does not count.)
+  for (const c of cast) {
+    const nm = String(c).split(/\s+[—-]\s+/)[0].trim();
+    const tok = nm.replace(/^the\s+/i, "").split(/\s+/).pop() || nm;
+    if (!tok || tok.length < 3) continue;
+    const re = new RegExp(`(?<![\\p{L}])${esc(tok)}(?![\\p{L}])`, "u");
+    const cap = new RegExp(`(?<![\\p{L}])${esc(tok[0].toUpperCase() + tok.slice(1).toLowerCase())}(?![\\p{L}])|(?<![\\p{L}])${esc(tok.toUpperCase())}(?![\\p{L}])`, "u");
+    if (!scenes.some((s) => cap.test(String(s.visual || "")))) notes.push(`${nm} is never NAMED in any VISUAL — wherever ${nm} is in a shot, even half seen in the dark, the VISUAL calls them "${nm.toUpperCase()}" ("${nm.toUpperCase()}, a pale shape in the corner…"), or the picture never shows them.`);
+    void re;
+  }
   void placeText;
   return notes.length ? `ROOM CHECK — fix every one (rules 11 and 12):\n${notes.join("\n")}` : "";
+}
+
+/** THE UNNAMED CREATURE, NAMED (2026-12-17, round 10's backstop): a cast member the finished script never names in a VISUAL,
+ *  while some VISUAL has "a pale shape", "the figure", "two pale bare feet"… — that phrase gets the name in front, so the video
+ *  engine is handed their picture. Scenes unchanged when everyone is named. ACTED_NAME_UNNAMED=off: unchanged. */
+export function nameTheUnnamed<T extends { visual?: string }>(scenes: ReadonlyArray<T>, cast: ReadonlyArray<string>, env: Record<string, string | undefined> = process.env): T[] {
+  const out = scenes.map((s) => ({ ...s }));
+  if (env.ACTED_NAME_UNNAMED === "off") return out;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const VAGUE = /\b(?:a|an|the|two)\s+(?:(?:pale|dark|tall|thin|small|white|grey|gray|black|bent|still|wet|bare)\s+){0,3}(?:shape|figure|silhouette|form|thing|feet|hand|hands|face|woman|girl|man)\b/i;
+  for (const c of cast) {
+    const nm = String(c).split(/\s+[—-]\s+/)[0].trim();
+    const tok = nm.replace(/^the\s+/i, "").split(/\s+/).pop() || nm;
+    if (!tok || tok.length < 3) continue;
+    const cap = new RegExp(`(?<![\\p{L}])(?:${esc(tok[0].toUpperCase() + tok.slice(1).toLowerCase())}|${esc(tok.toUpperCase())})(?![\\p{L}])`, "u");
+    if (out.some((s) => cap.test(String(s.visual || "")))) continue;
+    out.forEach((s) => { const v = String(s.visual || ""); if (VAGUE.test(v)) s.visual = v.replace(VAGUE, (m) => `${nm.toUpperCase()} (${m})`); });
+  }
+  return out;
 }

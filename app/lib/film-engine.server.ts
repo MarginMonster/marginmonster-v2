@@ -2656,7 +2656,7 @@ export async function previewFilmTreatment(opts: {
         }
         // (THE ROOM CHECK — head-writer.ts → roomCheckNote: no talk from another room, no cutting back to a place)
         let rooms = "";
-        try { const { roomCheckNote } = await import("./head-writer"); const { oneRoomOneName } = await import("./film-length"); rooms = roomCheckNote(oneRoomOneName(list as Array<{ visual?: string; caption?: string; where?: string; beat?: string }>).scenes); if (rooms) console.log(`[film] room check ${round}: ${rooms.slice(0, 600)}`); } catch { /* none */ }
+        try { const { roomCheckNote } = await import("./head-writer"); const { oneRoomOneName } = await import("./film-length"); rooms = roomCheckNote(oneRoomOneName(list as Array<{ visual?: string; caption?: string; where?: string; beat?: string }>).scenes, process.env, headCast); if (rooms) console.log(`[film] room check ${round}: ${rooms.slice(0, 600)}`); } catch { /* none */ }
         const note = [blind, beats, rooms].filter(Boolean).join("\n");
         console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (!note) break;
@@ -2695,6 +2695,8 @@ export async function previewFilmTreatment(opts: {
   }
   // (ONE ROOM, ONE NAME — film-length.ts → oneRoomOneName: a corner of the basement is the basement, drawn once)
   { const { oneRoomOneName } = await import("./film-length"); const r = oneRoomOneName(list as Array<{ where?: string }>); if (r.merged.length) { list = r.scenes as typeof list; console.log(`[film] one room, one name — ${r.merged.join("; ")}`); } }
+  // (THE UNNAMED CREATURE, NAMED — head-writer.ts → nameTheUnnamed: round 10's Lullaby was only "a pale shape" and never drawn)
+  if (acted) { try { const { nameTheUnnamed } = await import("./head-writer"); const names = [...(cast || []).map(String), ...picked.map((p) => p.name)]; const before = list.map((s) => String((s as { visual?: string }).visual || "")).join("|"); const named = nameTheUnnamed(list as Array<{ visual?: string }>, names); if (named.map((s) => String(s.visual || "")).join("|") !== before) { list = named as typeof list; console.log("[film] named the unnamed — a cast member the script only called a shape/figure now has their name in those shots"); } } catch { /* as written */ } }
   // (the seconds asked ride on the script — the lean engine holds the film to them: lean-scenes.ts → stretchToLength)
   return { title: outTitle, scenes: list, ...(nudged ? { nudge: nudged.nudge } : {}), ...(figureSaid ? { figure: figureSaid } : {}), ...(outfitAsked.length ? { outfitAsked } : {}), ...(pickedCap.dropped.length ? { castSpread: { dropped: pickedCap.dropped } } : {}), ...(freeLines && Number(opts.targetSeconds) > 0 ? { targetSeconds: Math.round(Number(opts.targetSeconds)) } : {}), ...(acts ? { acts } : {}), ...(ageNote ? { ageFit: ageNote } : {}), ...(keyObject ? { keyObject } : {}), musicMood: parsed.musicMood || tmpl.musicHint, ...(acted ? { events: true } : {}), ...(dealt ? { fresh: dealt } : {}), ...(places.length ? { places } : {}), cast, ...(lineNote ? { lineFit: lineNote } : {}), ...(castNote ? { castFit: castNote } : {}), ...(fitNote ? { lyricFit: fitNote } : {}) };
 }

@@ -18,3 +18,23 @@ test("round 9's faults are caught: Valentina speaking from the stairs, and the c
   assert.equal(roomCheckNote(scenes, { ACTED_ROOM_CHECK: "off" }), "");
   assert.equal(roomCheckNote(scenes.slice(0, 2), {}), "");
 });
+
+test("round 10's fault: the creature only ever 'a pale shape' — never named, never drawn", () => {
+  const scenes = [
+    { where: "the basement", visual: "DANIEL pulls the chain; in the far corner a pale shape shifts.", caption: "" },
+    { where: "the basement", visual: "Two pale bare feet lurch at DANIEL.", caption: "" },
+  ];
+  assert.match(roomCheckNote(scenes, {}, ["Daniel", "Lullaby — a pale girl"]), /Lullaby is never NAMED/);
+  assert.doesNotMatch(roomCheckNote(scenes, {}, ["Daniel", "Lullaby — a pale girl"]), /Daniel is never/);
+  assert.equal(roomCheckNote([{ where: "b", visual: "LULLABY, a pale shape, in the corner.", caption: "" }], {}, ["Lullaby"]), "");
+  assert.match(roomCheckNote([{ where: "b", visual: "a lullaby hums", caption: "" }], {}, ["Lullaby"]), /never NAMED/);
+});
+
+import { nameTheUnnamed } from "../app/lib/head-writer.ts";
+test("backstop: the unnamed creature gets its name in the shots that call it a shape", () => {
+  const out = nameTheUnnamed([{ visual: "DANIEL by the bins." }, { visual: "In the corner a pale shape shifts." }, { visual: "Two pale bare feet lurch at him." }], ["Daniel", "Lullaby — a girl"], {});
+  assert.equal(out[0].visual, "DANIEL by the bins.");
+  assert.match(out[1].visual, /LULLABY \(a pale shape\)/);
+  assert.match(out[2].visual, /LULLABY \(Two pale bare feet\)/);
+  assert.equal(nameTheUnnamed([{ visual: "LULLABY waits. A pale shape." }], ["Lullaby"], {})[0].visual, "LULLABY waits. A pale shape.");
+});
