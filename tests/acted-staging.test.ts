@@ -556,7 +556,7 @@ test("who the two are: a shot nobody speaks in names nobody, and changes nothing
   assert.deepEqual(twoOnScreen([], null, undefined), []);
   // …and the engine reads its speakers this way
   const eng = read("app", "lib", "film-dialogue.server.ts");
-  assert.ok(eng.includes("const leads = treatment.scenes.map((s) => (wordless(s.caption) ? null : splitExchange(s.caption || \"\").find((t) => t.speaker)?.speaker || \"\"));"));
+  assert.ok(eng.includes("const leads = treatment.scenes.map((s) => {") && eng.includes("if (wordless(s.caption)) return null;"), "(12-17: a shot nobody speaks in names nobody; each name spelled as the cast spells it)");
   // (…never counting the film's THING, a cast entry with role "threat" — dialogue-cast.ts → castThreat, 2026-11-25)
   assert.ok(eng.includes("const allSpeakers = twoOnScreen(leads, treatment.cast, castActors.filter((c) => c.role !== \"threat\").map((c) => c.name));"));
 });
