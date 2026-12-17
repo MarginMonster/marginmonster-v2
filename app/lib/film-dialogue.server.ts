@@ -3427,7 +3427,7 @@ export async function generateTestMovie(opts: {
     //  HORROR_HIDDEN_ENTRY=off: as before)
     //  …"Unless specifically requested… the writer should understand when to place them": she is drawn in only when the place's
     //  first shot SAYS she is already there (stands, sits, waits in it), not when she comes, steps or crawls out.)
-    if (horror && threat?.creature && process.env.HORROR_HIDDEN_ENTRY !== "off" && !/\b(?:already|stands?|standing|sits?|sitting|waits?|waiting|hangs?|hanging|crouch(?:es|ing)?|lies|lying)\b/i.test(scenesArr[i]?.visual || "")) return false;
+    if (horror && threat?.creature && process.env.HORROR_HIDDEN_ENTRY !== "off") return false; // (…and the owner, after seeing her stand in the corner's picture: never in it — her shot brings her out)
     const f = figureIn(scenesArr[i]?.visual, { speakers: [spkA, spkB], cast: thingCast, names: peopleNames });
     return !!f && isTheThing(f.entry, f.who);
   };
