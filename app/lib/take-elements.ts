@@ -251,7 +251,15 @@ export function inTake(prompt: string, cast: TakeCast["cast"], o: { leaveOut?: R
   for (const c of cast) {
     const tok = nameToken(c.name);
     if (!tok || out.has(tok) || (only && !only.has(tok)) || (oneTok && tok !== oneTok)) continue;
-    const m = wordRe(tok).exec(seen);
+    // (12-17 — the owner's Christmas-basement film: "a soft hum of a lullaby" put the creature LULLABY on the stairs at 0:29. A
+    //  name that is also a word — Lullaby, Grey, Ash, Mary — is a NAME only written as one: capitalised, and not after "a/an/the")
+    const re = new RegExp(wordRe(tok).source, wordRe(tok).flags.includes("g") ? wordRe(tok).flags : `${wordRe(tok).flags}g`);
+    let m: RegExpExecArray | null = null;
+    for (let x = re.exec(seen); x; x = re.exec(seen)) {
+      const asName = /\p{Lu}/u.test(x[0]) && !/\b(?:a|an|the|of a|some)\s+$/i.test(seen.slice(Math.max(0, x.index - 8), x.index));
+      if (asName) { m = x; break; }
+      if (x[0].length === 0) re.lastIndex++;
+    }
     if (m && !hits.some((h) => h.id === c.id)) hits.push({ name: c.name, id: c.id, said: m[0], at: m.index, ...(c.ownVoice ? { ownVoice: true as const } : {}) });
   }
   return hits.sort((a, b) => a.at - b.at).slice(0, one === null ? ELEMENTS_MAX : 1).map(({ at: _at, ...w }) => w);

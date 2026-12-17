@@ -114,7 +114,9 @@ test("a film's actors who go to Kling: stock portraits with elements, in a photo
 test("who is in a take: each named in its prompt — whole word, any case — in the order first named, at most three", () => {
   const cast = [{ name: "Valentina", id: "valentina" }, { name: "JAMAL", id: "tunde" }, { name: "Mei", id: "mei" }, { name: "Omar", id: "omar" }];
   assert.deepEqual(inTake(`ONLY JAMAL's mouth moves while VALENTINA stays silent.`, cast), [{ name: "JAMAL", id: "tunde", said: "JAMAL" }, { name: "Valentina", id: "valentina", said: "VALENTINA" }]);
-  assert.deepEqual(inTake("valentina looks up", cast).map((w) => w.said), ["valentina"]);
+  // (12-17: a name is a NAME only written as one — "a soft hum of a lullaby" never put Lullaby in a take)
+  assert.deepEqual(inTake("valentina looks up", cast).map((w) => w.said), []);
+  assert.deepEqual(inTake("Valentina looks up", cast).map((w) => w.said), ["Valentina"]);
   // a whole word only: "Meier" and "Omaro" are nobody here
   assert.deepEqual(inTake("Dr. Meier hands Omaro the chart.", cast), []);
   assert.equal(inTake("OMAR, MEI, JAMAL and VALENTINA stand there.", cast).length, ELEMENTS_MAX);

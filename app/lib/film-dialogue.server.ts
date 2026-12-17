@@ -80,7 +80,7 @@ import { storyOnGround } from "./acted-staging";
 import { STILL_LIPS, floorPoseAsk, floorPoseSeen, mouthBusy, soundRule, unspoken } from "./acted-grammar";
 // THE SAME REVIEW, items 2–6 and 10–12: the feeling of a line · whose figure · a one-person place · what is read ·
 // the listener is alive · one voice per person (acted-grammar.ts)
-import { FILM_SOLO_LOOK, FILM_SOLO_LOOK_TIGHT, aliveRules, digitalRead, feelingOf, heldClip, heldFace, namedFigure, noFigure, soloPlacePicture, soloPlaces, voiceSentence } from "./acted-grammar";
+import { LIGHTS_OUT_GRADE, lightsOutShots, FILM_SOLO_LOOK, FILM_SOLO_LOOK_TIGHT, aliveRules, digitalRead, feelingOf, heldClip, heldFace, namedFigure, noFigure, soloPlacePicture, soloPlaces, voiceSentence } from "./acted-grammar";
 import { listenerBusy } from "./acted-grammar"; // (the overfit audit, 2026-12-06 — §4.5: the listener's eyes on their own work)
 import { KEEP_TWO, actedRealism } from "./acted-staging";
 // (the film's thing as it was always found, drawn and revealed — under other names, so that the story's OWN figure can
@@ -805,6 +805,22 @@ export async function extractLastFrame(videoPath: string): Promise<string | null
     if (r.status === 0 && fs.existsSync(out)) return `/renders/${name}`;
   } catch { /* fall through — chain falls back to the scene's own seed still */ }
   return null;
+}
+
+/** THE ROOM WITH ITS LIGHT GONE (acted-grammar.ts → lightsOutShots): the shot's starting picture, darkened. null when it cannot
+ *  be made (the shot then starts from the lit picture, as before). */
+async function lightsOutPicture(seedAbs: string, base: string): Promise<string | null> {
+  try {
+    const rel = seedAbs.startsWith(`${base}/renders/`) ? seedAbs.slice(base.length) : seedAbs.startsWith("/renders/") ? seedAbs : "";
+    let local = rel ? path.join(RENDERS(), path.basename(rel)) : "";
+    if (!local || !fs.existsSync(local)) { local = path.join(RENDERS(), `lo-src-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.jpg`); await download(seedAbs, local); }
+    const name = `dark-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.jpg`;
+    const out = path.join(RENDERS(), name);
+    const r = await runFfmpeg(["-y", "-i", local, "-vf", LIGHTS_OUT_GRADE, "-frames:v", "1", "-q:v", "2", out]);
+    if (r.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 3_000) return null;
+    try { await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
+    return `/renders/${name}`;
+  } catch { return null; }
 }
 
 /** A SINGLE'S FAR EDGE CUT OFF (acted-picture.ts → edgeTrimCrop): the speaker stood on `side`; the other edge goes, and the
@@ -2676,7 +2692,10 @@ export async function generateTestMovie(opts: {
     ? soloPlaces({ pair: [spkA, spkB], places: scenesArr.map((_, j) => locKeyAt(j)), leads, solos: scenesArr.map((s) => s.solo), visuals: scenesArr.map((s) => s.visual), empty: scenesArr.map((s) => beatOf(s) === "insert") })
     : {};
   let soloRunPlan: SoloRun | null = null;
-  if (beatsOn && isTwoHander && !pairMode && !drawn && !cartoon && !castHasCreature) {
+  // (12-17 — the bulb broke and every later shot was filmed lit: acted-grammar.ts → lightsOutShots)
+  const darkShots = lightsOutShots({ visuals: scenesArr.map((s) => s.visual), places: scenesArr.map((_, j) => locKeyAt(j)) });
+  if (darkShots.size) console.log(`[testmovie] the light goes out — shots ${[...darkShots].map((k) => k + 1).join(", ")} start from their place's picture darkened`);
+  if (beatsOn && isTwoHander && !pairMode && !drawn && !cartoon) { // (12-17: creature films too — Mei was drawn in the basement before she came down)
     // (…and the stretch ends BEFORE a shot whose own words have the other come in — round 6, fix 6, acted-grammar.ts →
     //  soloRunOf `visuals`: the eighth film's shot 9, "Jamal enters behind Valentina", was filmed alone, "she turns toward him"
     //  with nobody there. ACTED_SOLO_OWN=off: as before.)
@@ -5218,6 +5237,11 @@ export async function generateTestMovie(opts: {
       sides: Object.fromEntries([spkA, spkB].filter((n): n is string => !!n).map((n) => [n, sideFor(n)])), kept: stateNow(placeBefore) || null,
     });
     if (gateStill && gateStill.seed && gateStill.seed !== seedAbs) { seedAbs = gateStill.seed; sinceAnchor = 0; softSeams.add(i); hardSeams.add(i); }
+    // (the room after its light went out — darkened once from whatever this shot starts from; a chained frame is already dark)
+    if (darkShots.has(i) && seedAbs && !/\/renders\/(?:dark-|tmf-)/.test(seedAbs)) {
+      const d = await lightsOutPicture(seedAbs, (process.env.SHOPIFY_APP_URL || "").replace(/\/$/, ""));
+      if (d) { seedAbs = abs(d) || seedAbs; console.log(`[testmovie] shot ${i + 1}: starts in the dark — its picture with the light gone`); }
+    }
     const heldShown = heldFig ? ((await whoSeen(seedAbs, heldAsk))?.figure ?? null) : null;
     // (…and ROUND 12's repair: a sighting that could not be seen at a glance twice is not used, and its one is left out of the
     //  clip's words the same way — sightUnseen; unset: as before)

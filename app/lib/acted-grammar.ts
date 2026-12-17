@@ -7398,3 +7398,27 @@ export function simpleFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: 
   }
   return out;
 }
+
+/* THE ROOM AFTER ITS LIGHT GOES OUT (2026-12-17 — the owner's Christmas-basement film: "the lightbulb breaks" was written, and
+ * every shot after it was filmed from the place's LIT picture — the bulb shone on). The shot whose own words break or kill the
+ * light films the moment itself, from the lit picture; every LATER shot set in the same place, until a shot's words bring the
+ * light back, starts from that picture darkened (lightsOutGrade — film-dialogue.server.ts). Read from the shots' VISUALS, any
+ * place, any film. ACTED_LIGHTS_OUT=off: as before. */
+const LIGHT_DIES = /\b(?:bulb|light|lights|lamp|lamps|fluorescent|tube|power)\b[^.;!?]{0,40}\b(?:bursts?|burst|pops?|popped|blows?|blew|blown|shatters?|shattered|explodes?|exploded|breaks?|broke|broken|dies|died|goes out|went out|cuts? out|cut out|fails?|failed|flickers? out|snaps? off|goes dark|went dark)\b|\b(?:blackout|plunged into (?:darkness|dark|black)|pitch[- ]black|the room goes dark|everything goes dark|darkness swallows)\b/i;
+const LIGHT_BACK = /\b(?:lights? (?:come|comes|came|flicker|flickers) (?:back )?on|power (?:comes|came) back|switches? (?:on )?the (?:light|lamp)|flashlight beam|phone(?:'s)? (?:light|torch|flashlight) (?:on|clicks on)|turns on (?:the|a) (?:light|lamp))\b/i;
+export function lightsOutShots(o: { visuals: ReadonlyArray<string | null | undefined>; places: ReadonlyArray<string>; env?: Record<string, string | undefined> }): Set<number> {
+  const out = new Set<number>();
+  if ((o.env ?? process.env).ACTED_LIGHTS_OUT === "off") return out;
+  let dark = "";
+  for (let i = 0; i < o.places.length; i++) {
+    const v = String(o.visuals[i] || "");
+    if (dark && o.places[i] !== dark) dark = "";
+    if (dark && LIGHT_BACK.test(v)) dark = "";
+    if (dark) out.add(i);
+    if (!dark && LIGHT_DIES.test(v)) dark = o.places[i];
+  }
+  return out;
+}
+/** ffmpeg's picture of the same room with its own light gone: much darker, colder, the brightest spots pulled down hardest — a
+ *  room lit only by what spills in from elsewhere. */
+export const LIGHTS_OUT_GRADE = "eq=gamma=0.62:brightness=-0.10:saturation=0.70,colorbalance=bs=0.06:bm=0.04:rh=-0.04,curves=all='0/0 0.5/0.22 1/0.55',vignette=PI/4";
