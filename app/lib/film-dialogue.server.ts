@@ -3421,6 +3421,13 @@ export async function generateTestMovie(opts: {
    *  last horror shot's own place: that one is drawn with only the two in it, and the reveal adds the thing). */
   const thingInMaster = (i: number, lastReveal: boolean): boolean => {
     if (!sightOn || (lastReveal && transitionAt(i) === "location") || (locFirst.get(locKeyAt(i)) ?? i) !== i) return false;
+    // (12-17, the owner: "would be better if she was not made into the initial scene but came out from somewhere hidden… That
+    //  scene seed would make believe in the video she will just spawn in on the cut" — a horror film's CAST creature is never
+    //  drawn into a place's picture: the place is drawn empty of her, and her own shots bring her out of the dark.
+    //  HORROR_HIDDEN_ENTRY=off: as before)
+    //  …"Unless specifically requested… the writer should understand when to place them": she is drawn in only when the place's
+    //  first shot SAYS she is already there (stands, sits, waits in it), not when she comes, steps or crawls out.)
+    if (horror && threat?.creature && process.env.HORROR_HIDDEN_ENTRY !== "off" && !/\b(?:already|stands?|standing|sits?|sitting|waits?|waiting|hangs?|hanging|crouch(?:es|ing)?|lies|lying)\b/i.test(scenesArr[i]?.visual || "")) return false;
     const f = figureIn(scenesArr[i]?.visual, { speakers: [spkA, spkB], cast: thingCast, names: peopleNames });
     return !!f && isTheThing(f.entry, f.who);
   };
