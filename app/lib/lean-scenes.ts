@@ -709,7 +709,13 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         sides: frame === "wide" ? sides : null,
         tag, swap,
       });
-      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt };
+      // (12-17, round 9 — VALENTINA only called and screamed from the stairs, and Kling put her IN the basement: a speaker
+      //  this shot's own words never put in the room — "VALENTINA's scream from the stairs" is her voice, not her — is heard,
+      //  not seen. Said in so many words, after the shot. LEAN_HEARD_OFF=off: as before.)
+      const seenWords = String(s.visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, "");
+      const offScreen = process.env.LEAN_HEARD_OFF === "off" || kind === "insert" ? [] : [...new Set(turns.map((t) => byTok(t.speaker)).filter((p): p is LeanPerson => !!p && elements.includes(p) && !namedIn([seenWords], [p]).length))];
+      const heard = offScreen.length ? ` ${offScreen.map((p) => tag(p.name)).join(" and ")} ${offScreen.length > 1 ? "are" : "is"} NOT in this picture — only heard, from off screen, never walking into the frame.` : "";
+      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
     // table and the one it was aimed at never reacted). When a film's last shot is spoken — never horror's, whose last shot is
