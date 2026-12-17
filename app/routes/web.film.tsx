@@ -386,10 +386,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const hero = storyHeroOf(r.metaJson);
     return { id: r.id, title: r.title, tmpl: hero?.tmpl ?? null, video: String(jsonOf(r.bodyJson).videoUrl || ""), poster: posterOf(r.metaJson), told: hero?.told === "acted" ? ("acted" as const) : storyIsStill(jsonOf(r.metaJson)) ? ("still" as const) : ("told" as const) };
   }), 6, genreHouses);
-  // what each of the shop's own creatures is KNOWN FOR, as saved on its row (KnownForBox)
-  const customKnown: Record<string, string[]> = Object.fromEntries(custom.filter((c) => c.knownFor?.length).map((c) => [c.id, c.knownFor!]));
   return json({
-    customKnown,
+    // what each of the shop's own creatures is KNOWN FOR, as saved on its row (KnownForBox)
+    customKnown: Object.fromEntries(custom.filter((c) => c.knownFor?.length).map((c) => [c.id, c.knownFor!])) as Record<string, string[]>,
     tokens: tokensRemainingLive(shop.activePlan),
     roster,
     nextEpisodes,
