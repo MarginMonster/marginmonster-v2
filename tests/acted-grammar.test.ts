@@ -475,7 +475,7 @@ test("the engine: every piece rides the one switch, and an old treatment is film
   // …and every beat is filmed on KLING, the engine that takes its length (a Veo film's writer writes beats too; an
   // engine on trial would run a 3-second insert at 5) — kept on the shot, so a re-roll uses Kling again
   assert.ok(eng.includes(`const beatEngine = beatTake && dialogueEngine !== "kling3" ? "kling3" : dialogueEngine;`));
-  assert.ok(eng.includes("const clipUrl = await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}`, clipSecs, aspect, undefined, alive, endImage);"));
+  assert.ok(eng.includes("const clipUrl = eventUrl || await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}`, clipSecs, aspect, undefined, alive, endImage);"), "(…or, a horror film's silent last shot, filmed from the cast — acted-event-take.server.ts, 12-17)");
   assert.ok(eng.includes("shotOnKling.push(beatEngine !== dialogueEngine);") && eng.includes(`...(shotOnKling[i] ? { engine: "kling3" } : {}),`) && eng.includes(`...(shotOnKling[i] ? { engine: "kling3" as const } : {}),`));
   assert.ok(read("app/lib/film-edit.server.ts").includes(`const engine: "veo" | "kling3" = film.meta.engine === "veo" && shot.engine !== "kling3" ? "veo" : "kling3";`));
   // A BEAT WHOSE PICTURE CAME KEEPS ITS BEAT. (`else { … beat = null }` hung off `if (pic && tr === "location")`: every

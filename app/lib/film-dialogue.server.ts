@@ -314,6 +314,7 @@ const trimClipOf = trimClip;
 // pinned take calls are left word for word and reach the film's own wrapper under the module function's name (generateTestMovie).
 import { takeCastOf } from "./take-elements";
 import { elementsTake, takeCastRun, withTakeCast } from "./take-elements.server";
+import { horrorEventTake } from "./acted-event-take.server";
 const dialogueClipOf = dialogueClip;
 
 const RENDERS = () => path.join(process.cwd(), "data", "renders");
@@ -5741,7 +5742,12 @@ export async function generateTestMovie(opts: {
     //  the film says it is at work now, at every host that gives up, and when the take is back. See `say`.)
     await say(alive);
     // (…ending on the picture of what it does to its place, when it does something and that picture came — S12)
-    const clipUrl = await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}`, clipSecs, aspect, undefined, alive, endImage);
+    // (HORROR'S ENDING, FILMED FROM THE CAST — acted-event-take.ts, the owner 12-17: the last silent shot of a horror film is asked
+    //  of the engine the narrated films use, from the cast's and the creature's own pictures; "" = made as before)
+    const eventUrl = horror && silent && i === treatment.scenes.length - 1
+      ? await horrorEventTake({ actors: castActors, base, place: String((scene as { where?: string }).where || ""), visual: String(scene.visual || ""), seconds: clipSecs, aspect, thing: String((scene as { thing?: string }).thing || "") || null, stage: `testmovie-${i}` })
+      : "";
+    const clipUrl = eventUrl || await dialogueClip(beatEngine, seedAbs, prompt, `testmovie-${i}`, clipSecs, aspect, undefined, alive, endImage);
     await say(alive);
     const rawPath = path.join(RENDERS(), `tm-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.mp4`);
     await download(clipUrl, rawPath);
