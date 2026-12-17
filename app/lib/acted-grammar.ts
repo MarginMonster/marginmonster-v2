@@ -1663,7 +1663,9 @@ export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; 
       // (12-17: "mei is in that basement shot and shouldn't be" — a place where only THIS one is named, the other never in a
       //  VISUAL, is theirs alone, marked or not; the other's voice from upstairs does not put her in the picture — the owner:
       //  "make sure that mei voices is the right voice because casted from the upstairs")
-      const unseen = !marks.some(Boolean) && speakers.includes(nameKey(who)) && !otherSeen && words.some((w) => namedIn(who, w));
+      // (12-17, round 9: the writer marked only shots 9–12 of the basement "solo" and left the rest unmarked — VALENTINA never came
+      //  down, but the room was drawn with her AND the creature in plain view. No shot there marked for the OTHER is enough.)
+      const unseen = !marks.some((m) => m && m !== nameKey(who)) && !otherSeen && words.some((w) => namedIn(who, w));
       // (12-17: EVERY place one of them is alone in — the stairs AND the basement corner — not only the first)
       if ((marked && !otherSeen) || said || unseen) { out[place] = who; break; }
     }

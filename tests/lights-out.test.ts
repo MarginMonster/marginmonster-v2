@@ -30,3 +30,12 @@ test("round 8's script: the dark carries into the writer's other name for the ba
   ];
   assert.deepEqual([...lightsOutShots({ visuals, places, env: {} })], [2, 3, 4]);
 });
+
+import { soloPlaces } from "../app/lib/acted-grammar.ts";
+test("round 9: a room the other is never seen in is the one person's, even when the writer marked only some shots there", () => {
+  const places = ["living", "living", "stairs", "basement", "basement", "basement", "basement"];
+  const leads = ["VALENTINA", "JAMAL", "JAMAL", "JAMAL", "JAMAL", "JAMAL", "VALENTINA"];
+  const solos = ["", "", "", "JAMAL", "JAMAL", "", ""];
+  const visuals = ["JAMAL and VALENTINA hang ornaments.", "JAMAL wipes his hands.", "JAMAL starts down while VALENTINA holds the door.", "JAMAL crouches by the bins.", "An ornament rolls to JAMAL's boot.", "THE KEEPER stands in the corner; JAMAL freezes.", "The bulb bursts; JAMAL stands frozen in the spill of light."];
+  assert.equal(soloPlaces({ pair: ["JAMAL", "VALENTINA"], places, leads, solos, visuals }).basement, "JAMAL");
+});
