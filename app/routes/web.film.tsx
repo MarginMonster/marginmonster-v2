@@ -386,7 +386,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const hero = storyHeroOf(r.metaJson);
     return { id: r.id, title: r.title, tmpl: hero?.tmpl ?? null, video: String(jsonOf(r.bodyJson).videoUrl || ""), poster: posterOf(r.metaJson), told: hero?.told === "acted" ? ("acted" as const) : storyIsStill(jsonOf(r.metaJson)) ? ("still" as const) : ("told" as const) };
   }), 6, genreHouses);
+  // what each of the shop's own creatures is KNOWN FOR, as saved on its row (KnownForBox)
+  const customKnown: Record<string, string[]> = Object.fromEntries(custom.filter((c) => c.knownFor?.length).map((c) => [c.id, c.knownFor!]));
   return json({
+    customKnown,
     tokens: tokensRemainingLive(shop.activePlan),
     roster,
     nextEpisodes,
@@ -1079,6 +1082,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // saves it as that avatar's "style"; the picked outfit also rides the render as a description.
   // LOOKS THIS BROWSER MADE BEFORE LOOKS WERE KEPT ON THE PRESENTER (they lived in its storage only):
   // handed over once, so they show on the presenter's card too. Nothing is generated or charged.
+  if (intent === "saveKnownFor") {
+    let lines: unknown = [];
+    try { lines = JSON.parse(((form.get("lines") as string) || "[]").slice(0, 2000)); } catch { /* none */ }
+    const { saveKnownFor } = await import("../lib/custom-avatars.server");
+    return json({ ok: await saveKnownFor(shop.id, String(form.get("avatarId") || "").slice(0, 60), lines) });
+  }
   if (intent === "adoptOutfitLooks") {
     let list: unknown = [];
     try { list = JSON.parse(((form.get("looks") as string) || "[]").slice(0, 60_000)); } catch { /* nothing to adopt */ }
@@ -3016,15 +3025,24 @@ export default function FilmStudio() {
   // WHAT THE CREATURE IS KNOWN FOR (KnownForBox.tsx — the owner 12-17): a stock creature's three, filled in; a member's own
   // asked for. Edits are kept on this device per creature, so a member's own creature keeps what they wrote.
   const [knownEdits, setKnownEdits] = useState<Record<string, string[]>>({});
-  const knownStock = (id: string): string[] => STOCK_CREATURES.find((c) => c.id === id)?.knownFor || [];
+  // (a member's OWN creature: what it is known for is kept on its row, on the account — read from the loader and saved back
+  //  a moment after typing stops; a stock creature's edits stay on this device)
+  const ownKnown = (id: string) => id.startsWith("cav");
+  const knownStock = (id: string): string[] => STOCK_CREATURES.find((c) => c.id === id)?.knownFor || d.customKnown?.[id] || [];
+  const knownSave = useFetcher<{ ok?: boolean }>();
+  const knownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveKnownSoon = (id: string, lines: string[]) => {
+    if (knownTimer.current) clearTimeout(knownTimer.current);
+    knownTimer.current = setTimeout(() => knownSave.submit({ intent: "saveKnownFor", avatarId: id, lines: JSON.stringify(lines) }, { method: "post" }), 900);
+  };
   const knownOf = (id: string): string[] => knownEdits[id] ?? knownStock(id);
   useEffect(() => {
-    if (!pickedMonster || knownEdits[pickedMonster.id]) return;
+    if (!pickedMonster || knownEdits[pickedMonster.id] || ownKnown(pickedMonster.id)) return;
     try { const kept = JSON.parse(localStorage.getItem(`kf:${pickedMonster.id}`) || "null"); if (Array.isArray(kept)) setKnownEdits((m) => ({ ...m, [pickedMonster.id]: kept.map(String).slice(0, 3) })); } catch { /* none kept */ }
   }, [pickedMonster?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const setKnown = (id: string, i: number, v: string) => setKnownEdits((m) => {
     const next = [...(m[id] ?? knownStock(id))]; while (next.length < 3) next.push(""); next[i] = v;
-    try { localStorage.setItem(`kf:${id}`, JSON.stringify(next)); } catch { /* none */ }
+    if (ownKnown(id)) saveKnownSoon(id, next); else { try { localStorage.setItem(`kf:${id}`, JSON.stringify(next)); } catch { /* none */ } }
     return { ...m, [id]: next };
   });
   const resetKnown = (id: string) => { setKnownEdits((m) => { const n = { ...m }; delete n[id]; return n; }); try { localStorage.removeItem(`kf:${id}`); } catch { /* none */ } };

@@ -23,6 +23,7 @@ import { mirrorRender } from "./object-storage.server";
 import { AVATAR_VOICE_IDS } from "./avatar-voice-catalog";
 import { characterVoice, isCharacterVoice } from "./character-voices";
 import { motionOf } from "./character-motion";
+import { knownForClean } from "./known-for";
 
 export const CUSTOM_PREFIX = "cav";
 export const isCustomAvatarId = (id: string): boolean => id.startsWith(CUSTOM_PREFIX);
@@ -38,7 +39,21 @@ type Row = {
   voiceId: string | null; status: string; error: string | null; files: string;
   kind?: string | null;
   mark?: string | null;
+  knownFor?: string | null;
 };
+/** what a creature is known for, off its row (app/lib/known-for.ts) */
+export const knownForOfRow = (r: { knownFor?: string | null }): string[] => {
+  try { return knownForClean(JSON.parse(r.knownFor || "[]")); } catch { return []; }
+};
+/** KEEP what the member wrote for their own creature (the owner 12-17: "have it store all custom character data") —
+ *  only their own row, three short lines at most; all blank clears it. */
+export async function saveKnownFor(shopId: string, avatarId: string, lines: unknown): Promise<boolean> {
+  if (!avatarId.startsWith(CUSTOM_PREFIX)) return false;
+  const raw = Array.isArray(lines) ? lines.slice(0, 3).map((x) => (typeof x === "string" ? x.replace(/\s+/g, " ").slice(0, 60) : "")) : [];
+  const keep = raw.some((x) => x.trim()) ? JSON.stringify(raw) : null;
+  const r = await db.customAvatar.updateMany({ where: { id: avatarId.slice(CUSTOM_PREFIX.length), shopId }, data: { knownFor: keep } });
+  return r.count > 0;
+}
 
 const toAvatar = (r: Row): Avatar => ({
   id: `${CUSTOM_PREFIX}${r.id}`,
@@ -57,6 +72,7 @@ const toAvatar = (r: Row): Avatar => ({
   ...(characterVoice(r.voiceId) ? { voiceStyle: characterVoice(r.voiceId)!.style } : {}),
   // how they move, in the maker's words (kept in `mark` — character-motion.ts)
   ...(motionOf(r.mark) ? { motion: motionOf(r.mark) } : {}),
+  ...(knownForOfRow(r).length ? { knownFor: knownForOfRow(r) } : {}),
 });
 
 const fileList = (r: { files: string }): string[] => {

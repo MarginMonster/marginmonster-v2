@@ -26,3 +26,15 @@ test("the writer is handed them as a choice — one if it lifts the story, never
   assert.ok(page.includes("cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })"));
   assert.ok(page.includes("<FilmHouse key={room.key} room={room} known={knownBox}"), "the box sits under the idea in the Horror hub");
 });
+
+test("a member's own creature keeps what it is known for ON THE ACCOUNT (the owner 12-17: \"have it store all custom character data\")", () => {
+  const schema = read("prisma", "schema.prisma");
+  assert.ok(/model CustomAvatar \{[\s\S]*?\n  knownFor  String\?/.test(schema), "a nullable column — prisma db push at boot adds it");
+  const lib = read("app", "lib", "custom-avatars.server.ts");
+  assert.ok(lib.includes("where: { id: avatarId.slice(CUSTOM_PREFIX.length), shopId }"), "only the shop's own row is written");
+  assert.ok(lib.includes("...(knownForOfRow(r).length ? { knownFor: knownForOfRow(r) } : {}),"), "read back with the character");
+  const page = read("app", "routes", "web.film.tsx");
+  assert.ok(page.includes("if (intent === \"saveKnownFor\") {"));
+  assert.ok(page.includes("if (ownKnown(id)) saveKnownSoon(id, next); else {"), "own creatures save to the account; stock edits stay on the device");
+  assert.ok(page.includes("STOCK_CREATURES.find((c) => c.id === id)?.knownFor || d.customKnown?.[id] || []"));
+});

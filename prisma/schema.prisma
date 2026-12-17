@@ -340,6 +340,9 @@ model CustomAvatar {
   // PROPS & MOVES (S16, 2026-11-26): what this character always has and the move they are known for — JSON
   // {"has":"…","move":"…"} (app/lib/character-mark.ts → CharacterMark), set on its ID card. Null = none.
   mark      String?
+  // KNOWN FOR (2026-12-17): the three things a creature is known for, JSON string[] (app/lib/known-for.ts) — set
+  // under the idea in the Movie Maker; the writer uses one if it lifts the story. Null = none written yet.
+  knownFor  String?
   // The "character kit" the Presenters section shows (app/lib/presenter-kit.server.ts). Files live on the
   // renders disk: kit<id>-o<N>.webp are the portraits with the background removed, and each outfit's
   // full-body rotation is a PresenterSpin row plus its frames.
