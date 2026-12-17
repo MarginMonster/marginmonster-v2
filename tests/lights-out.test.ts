@@ -13,8 +13,20 @@ test("after a shot breaks the light, the later shots in that place start dark â€
     "Daniel scrambles up the stairs.",
   ];
   assert.deepEqual([...lightsOutShots({ visuals, places, env: {} })], [3, 4]);
-  const back = [...visuals]; back[4] = "Daniel's phone flashlight clicks on.";
+  const back = [...visuals]; back[4] = "The bulb flickers back on.";
   assert.deepEqual([...lightsOutShots({ visuals: back, places, env: {} })], [3]);
   assert.deepEqual([...lightsOutShots({ visuals, places, env: { ACTED_LIGHTS_OUT: "off" } })], []);
   assert.deepEqual([...lightsOutShots({ visuals: ["Mei turns on the light.", "Mei reads."], places: ["a", "a"], env: {} })], []);
+});
+
+test("round 8's script: the dark carries into the writer's other name for the basement, and a flashlight does not light the room", () => {
+  const places = ["corner", "corner", "rows", "rows", "rows"];
+  const visuals = [
+    "Daniel squints into the dark.",
+    "The bare bulb above Daniel pops with a sharp crack and everything drops to near-black.",
+    "In the dark left by the blown bulb, Mei comes down with a flashlight, swinging the beam toward the crash.",
+    "Daniel points into the unlit floor in front of him.",
+    "Mei's flashlight beam swings past the water heater and far back in the unlit dark stands Lullaby.",
+  ];
+  assert.deepEqual([...lightsOutShots({ visuals, places, env: {} })], [2, 3, 4]);
 });

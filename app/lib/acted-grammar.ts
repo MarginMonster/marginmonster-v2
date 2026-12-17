@@ -7405,17 +7405,21 @@ export function simpleFaults(s: ReadonlyArray<HeldScene | null | undefined>, o: 
  * light back, starts from that picture darkened (lightsOutGrade — film-dialogue.server.ts). Read from the shots' VISUALS, any
  * place, any film. ACTED_LIGHTS_OUT=off: as before. */
 const LIGHT_DIES = /\b(?:bulb|light|lights|lamp|lamps|fluorescent|tube|power)\b[^.;!?]{0,40}\b(?:bursts?|burst|pops?|popped|blows?|blew|blown|shatters?|shattered|explodes?|exploded|breaks?|broke|broken|dies|died|goes out|went out|cuts? out|cut out|fails?|failed|flickers? out|snaps? off|goes dark|went dark)\b|\b(?:blackout|plunged into (?:darkness|dark|black)|pitch[- ]black|the room goes dark|everything goes dark|darkness swallows)\b/i;
-const LIGHT_BACK = /\b(?:lights? (?:come|comes|came|flicker|flickers) (?:back )?on|power (?:comes|came) back|switches? (?:on )?the (?:light|lamp)|flashlight beam|phone(?:'s)? (?:light|torch|flashlight) (?:on|clicks on)|turns on (?:the|a) (?:light|lamp))\b/i;
+const LIGHT_BACK = /\b(?:(?:the )?(?:lights?|lamps?|bulb) (?:come|comes|came|flicker|flickers|flickered|blink|blinks) (?:back )?on|power (?:comes|came) back|(?:switches|flips|turns|switched|flipped|turned) (?:on )?(?:the|a) (?:light|lamp)(?: on)?)\b/i; // (a flashlight or a phone torch is a light in the dark, not the room lit again)
+// a shot that says it is still dark — after the light has died somewhere in the film, whatever the writer called the place
+const STILL_DARK = /\b(?:in the dark left by|blown bulb|dead bulb|near-black|near black|pitch[- ](?:black|dark)|unlit|in the darkness|in the dark\b)/i;
 export function lightsOutShots(o: { visuals: ReadonlyArray<string | null | undefined>; places: ReadonlyArray<string>; env?: Record<string, string | undefined> }): Set<number> {
   const out = new Set<number>();
   if ((o.env ?? process.env).ACTED_LIGHTS_OUT === "off") return out;
   let dark = "";
+  let died = false;
   for (let i = 0; i < o.places.length; i++) {
     const v = String(o.visuals[i] || "");
     if (dark && o.places[i] !== dark) dark = "";
+    if (!dark && died && STILL_DARK.test(v) && !LIGHT_BACK.test(v)) dark = o.places[i];
     if (dark && LIGHT_BACK.test(v)) dark = "";
     if (dark) out.add(i);
-    if (!dark && LIGHT_DIES.test(v)) dark = o.places[i];
+    if (!dark && LIGHT_DIES.test(v)) { dark = o.places[i]; died = true; }
   }
   return out;
 }
