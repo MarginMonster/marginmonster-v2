@@ -158,6 +158,8 @@ import { FILM_KIT_CSS } from "../components/film/film-kit-style";
 // (2026-11-25) THE SCENE BOARD: an acted film's script as a storyboard you direct (the owner, of the editor it
 // replaced: "Scene design also comes across as fucking boring and a chore") — the script grouped into places
 // (film-flow.ts: every edit a function of the flat list), a pencil sketch per place, one-tap director's notes
+import { WritersRoom } from "../components/film/WritersRoom";
+import { RenderRoom } from "../components/film/RenderRoom";
 import { SceneBoard, SKETCHES_DRAWN } from "../components/film/SceneBoard";
 // (2026-12-02) …and on each sheet the film's REAL opening picture of that place, drawn as its own job after Start and
 // filmed from exactly (the owner: "It needs to use the actual scene seeds"; film-seeds.ts — FILM_BOARD_SEEDS)
@@ -5715,10 +5717,17 @@ export default function FilmStudio() {
   // as the style reference so faces + wardrobe stay consistent across shots.
   // The locked cast faces for the characters whose name appears in a shot — so the
   // frame is composed from the exact same actors every time (the consistency lever).
+  // (WHO IS IN THE PICTURE — the owner 12-17: "I prompted Daniel to go to the basement, but it drew Mei in the basement also":
+  //  the people its VISUAL names; a voice heard from off screen is not drawn. Only when the visual names nobody, its speakers)
+  const shotNames = (s: Scene): string[] => {
+    const inPic = cast.filter((c) => c.name && !!nameTok(c.name) && s.visual.toLowerCase().includes(nameTok(c.name)));
+    const heard = cast.filter((c) => c.name && !!nameTok(c.name) && String(s.caption || "").toLowerCase().includes(nameTok(c.name)));
+    return (inPic.length ? inPic : heard).map((c) => c.name as string);
+  };
   const shotCastRefs = (s: Scene): string[] => {
-    const hay = `${s.visual} ${s.caption || ""}`.toLowerCase();
+    const names = shotNames(s);
     return cast
-      .filter((c) => c.faceUrl && c.name && !!nameTok(c.name) && hay.includes(nameTok(c.name)))
+      .filter((c) => c.faceUrl && c.name && names.includes(c.name))
       .map((c) => c.faceUrl as string)
       .slice(0, 3);
   };
@@ -5726,11 +5735,16 @@ export default function FilmStudio() {
     if (!treatment || framingIndex !== null) return;
     const s = treatment.scenes[i];
     if (!s?.visual.trim()) return;
-    const castText = (treatment.cast || []).join("; ");
+    const names = shotNames(s);
+    const castAll = (treatment.cast || []).map(String);
+    const castOnly = names.length ? castAll.filter((line) => names.some((n) => line.toLowerCase().includes(nameTok(n)))) : castAll;
+    const castText = `${(castOnly.length ? castOnly : castAll).join("; ")}${names.length ? `. ONLY ${names.join(" and ")} ${names.length === 1 ? "is" : "are"} in this picture — nobody else.` : ""}`;
     // Anchor every shot to the ESTABLISHING frame (the first one set), not the most
     // recent — chaining shot→shot let the room drift a little each time and it compounded.
     // One fixed anchor keeps all shots in the same set (same booth, new angles).
-    const styleRef = frames.find((f, j) => !!f && j !== i) || "";
+    // (…and the room it is drawn in is a SAME-PLACE picture only: the living room's frame dragged its people into the basement)
+    const samePlace = (j: number): boolean => !!s.where && String(treatment.scenes[j]?.where || "").trim().toLowerCase() === String(s.where).trim().toLowerCase();
+    const styleRef = frames.find((f, j) => !!f && j !== i && samePlace(j)) || "";
     setFramingIndex(i);
     previewFrameFetcher.submit(
       { intent: "previewFilmFrame", template, sceneVisual: s.visual, castText, styleRefUrl: styleRef, sceneIndex: String(i), castRefs: JSON.stringify(shotCastRefs(s)), ...(cast.some((c) => c.faceUrl && c.kind && c.kind !== "person") ? { creatureCast: "1" } : {}) },
@@ -7306,12 +7320,16 @@ export default function FilmStudio() {
         </>
       ) : isStoryboard ? (
         <div className="fs-card fs-scenecard">
-          <div className="fs-lbl"><span className="fs-n"><Ico n="pencil" size={13} /></span> {t("Your scene")} <span className="fs-free">{t("free")}</span></div>
-          <p className="fs-hint">{t("We'll write the dialogue — then you direct it on a storyboard: tap a line to change it, a note to rewrite a scene. No tokens until you Generate.")}</p>
-          <button type="button" className="fs-write" onClick={writeTreatment} disabled={writing}>
-            {writing ? <>… {t("Writing")}</> : <><Ico n="wand" size={14} /> {t("Write the dialogue — free")}</>}
-          </button>
-          {treatmentFetcher.data?.error && <p className="fs-err">{treatmentFetcher.data.error}</p>}
+          {/* THE WRITERS' ROOM (WritersRoom.tsx — the owner 12-17): the film as set up, and the script being written, alive */}
+          <WritersRoom t={t} writing={writing} onWrite={writeTreatment} error={treatmentFetcher.data?.error || null}
+            faces={[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].map((r) => ({ name: r.name, img: r.img }))}
+            plot={topic.trim()}
+            chips={[
+              t(roomPick === "acted" ? "Acted Film" : roomPick === "still" ? "Narrated Pictures" : "Narrated Video"),
+              filmPlace.startsWith("own:") ? t("Your setting") : filmPlace ? (() => { const [pk, sk] = filmPlace.split("/"); const b = roomPlaces.find((p) => p.key === pk); const sp = sk ? b?.spots?.find((x) => x.key === sk) : null; return b ? `${t(b.label)}${sp ? ` · ${t(sp.label)}` : ""}` : ""; })() : "",
+              t(ROOM_SHAPES.find((sh) => sh.key === filmAspect)?.name || ""),
+              d.engineChoice ? t(filmEngineOption(filmEngine)?.name || "Kling 4") : "",
+            ]} />
         </div>
       ) : (
         <div className="fs-card">
@@ -7535,7 +7553,7 @@ export default function FilmStudio() {
         {actionData?.error && <p className="fs-err">{actionData.error}</p>}
         {actionData?.ok && (<>
           <Slate title={slateTitle(seeds?.treatment?.title || treatment?.title || (series ? `${series.title} — ${t("Episode {n}", { n: series.episode })}` : ""), topic, t(hero?.name || "Film"))} format={t(hero?.name || "Film")} scenes={isStoryboard && !narrated && flow.length ? flow.length : scenes} />
-          <p className="fs-ok"><Ico n="check" size={14} /> {t("Rolling! Your film is rendering — it'll land in your Archive when it's done. You can keep working.")}</p>
+          <RenderRoom t={t} title={seeds?.treatment?.title || treatment?.title || topic || "film"} minutes={renderAbout} archiveHref="/web/archive" faces={[...pickedStars, ...(pickedMonster ? [pickedMonster] : [])].map((r) => ({ name: r.name, img: r.img }))} />
         </>)}
       </div>
       </>)}

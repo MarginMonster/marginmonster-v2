@@ -168,7 +168,8 @@ test("WHILE IT IS DRAWN: a calm word on the plain sheet — being drawn, up next
   const two = sheets(draw(boardProps({ seeds: slots(st) })));
   // (UPDATED 2026-12-02, UI audit S18: the faint scene number is gone from a waiting sheet — "SC n" on the strip just below
   //  already says it; the plain sheet keeps its own)
-  assert.ok(two[0].includes('<div class="fk-panel"><div class="fk-blank fk-wait is-busy"><span class="fk-wait-say">Drawing this scene…</span></div></div>'), two[0].slice(0, 600));
+  // (UPDATED 2026-12-17 — the owner: "The drawing this scene has no loader or estimation": DrawingNow, a bar and the seconds)
+  assert.ok(two[0].includes('<div class="fk-panel"><div class="fk-blank fk-wait is-busy"><div class="fk-drawnow" role="status" aria-live="polite">'), two[0].slice(0, 600));
   assert.ok(two[1].includes('<div class="fk-panel"><div class="fk-blank fk-wait"><span class="fk-wait-say">Up next</span></div></div>'));
   assert.ok(!two.some((sh) => sh.includes("fk-blank-n")));
   // the first place lands: it shows; the second is now being drawn
@@ -233,7 +234,7 @@ test("THE LOOK: the picture in colour (no grey, no blend, no blur), cropped high
 });
 
 test("every new word is in all five languages", () => {
-  for (const k of ["Drawing this scene…", "Up next", "Drawn when you press Generate", "Redraw", "Redraw all", "Draw", "See scene {n} big", "Changed since it was drawn"]) {
+  for (const k of ["Setting the room", "Up next", "Drawn when you press Generate", "Redraw", "Redraw all", "Draw", "See scene {n} big", "Changed since it was drawn"]) {
     assert.equal(count(dict, `\n  ${JSON.stringify(k)}:`), 5, k);
     assert.ok(boardSrc.includes(`t(${JSON.stringify(k)}`), `the board says ${k}`);
   }

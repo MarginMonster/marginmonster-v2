@@ -335,13 +335,31 @@ function NotThem({ left, doubt, n, held, onRedraw, t }: { left: number; doubt: s
 /** …and before it is there: the plain sheet, with one calm word — being drawn (a soft light breathing on the paper, no
  *  pencil), next in line, a place that can be drawn, or one the render draws when Generate is pressed (`fresh`: a picture
  *  the member turned down with no redraw left — ACTED_ANCHOR_FACES). */
+/** A SCENE BEING DRAWN, ALIVE (the owner 12-17: "The drawing this scene has no loader or estimation"): a bar that fills over the
+ *  usual time a picture takes, the seconds counting, and what is happening said in words. */
+const DRAW_SECONDS = 35;
+function DrawingNow({ t }: { t: T }) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => { const id = setInterval(() => setSec((n) => n + 1), 1000); return () => clearInterval(id); }, []);
+  const pct = Math.min(94, Math.round((sec / DRAW_SECONDS) * 100));
+  const say = sec < 6 ? t("Setting the room") : sec < 14 ? t("Placing the cast") : sec < 24 ? t("Lighting the shot") : t("Final touches");
+  return (
+    <div className="fk-drawnow" role="status" aria-live="polite">
+      <span className="fk-drawnow-pen" aria-hidden="true" />
+      <b>{say}…</b>
+      <span className="fk-drawnow-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
+      <small>{sec < DRAW_SECONDS ? t("about {n} s left", { n: DRAW_SECONDS - sec }) : t("almost there")}</small>
+    </div>
+  );
+}
 function SeedWait({ show, fresh, held, onRedraw, t }: { show: Exclude<BoardSeed["show"], "seed">; fresh?: boolean; n: number; held: boolean; onRedraw: () => void; t: T }) {
   // (no faint scene number here: the slate strip just below already says "SC n" — UI audit 2026-12-02)
   return (
     <div className={`fk-blank fk-wait${show === "drawing" ? " is-busy" : ""}`}>
       {show === "draw"
         ? <button type="button" className="fk-redo" onClick={onRedraw} disabled={held}>{t("Draw")}</button>
-        : <span className="fk-wait-say">{show === "drawing" ? t("Drawing this scene…") : show === "next" ? t("Up next") : fresh ? t("Drawn fresh when you press Generate") : t("Drawn when you press Generate")}</span>}
+        : show === "drawing" ? <DrawingNow t={t} />
+        : <span className="fk-wait-say">{show === "next" ? t("Up next") : fresh ? t("Drawn fresh when you press Generate") : t("Drawn when you press Generate")}</span>}
     </div>
   );
 }

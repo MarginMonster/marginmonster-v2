@@ -52,7 +52,7 @@ test("the slate claps ONCE when a film is sent off: this film's title, its direc
   // (UPDATED 2026-12-02, UI audit S12: an acted film's `scenes` is its shot count — the slate said "Scenes 13" under a board
   //  of 2 scenes; it now counts the board's scenes, and a told story keeps its own count)
   assert.ok(page.includes("<Slate title={slateTitle(seeds?.treatment?.title || treatment?.title || (series ? `${series.title} — ${t(\"Episode {n}\", { n: series.episode })}` : \"\"), topic, t(hero?.name || \"Film\"))} format={t(hero?.name || \"Film\")} scenes={isStoryboard && !narrated && flow.length ? flow.length : scenes} />"));
-  assert.ok(page.indexOf("<Slate title=") < page.indexOf("{t(\"Rolling! Your film is rendering"), "the slate, then the words");
+  assert.ok(page.indexOf("<Slate title=") < page.indexOf("<RenderRoom t={t}"), "the slate, then the words");
   // one clap (the stick is hinged at its left end and bounces once); shut for anyone who asks for less motion
   assert.ok(page.includes("transform-origin:9px 60%;animation:fsClap .66s cubic-bezier(.45,0,.9,.45) .18s both;"));
   assert.ok(page.includes("@keyframes fsClap{0%{transform:rotate(-15deg)}58%{transform:rotate(0deg)}72%{transform:rotate(-2.6deg)}100%{transform:rotate(0deg)}}"));

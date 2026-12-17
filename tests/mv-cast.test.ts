@@ -745,7 +745,7 @@ test("the Render button says it worked — and the same storyboard is not sent t
   // the line under it names the tab the video lands in, and does not promise "a few minutes"
   assert.ok(!ui.includes("land in your Gallery"), "the tab is called Archive");
   assert.ok(ui.includes("t(\"Rolling! Your video is rendering — it'll land in your Archive when it's done. You can keep working.\")"));
-  assert.ok(ui.includes("t(\"Rolling! Your film is rendering — it'll land in your Archive when it's done. You can keep working.\")"));
+  assert.ok(ui.includes("<RenderRoom t={t}"), "the film rolling, alive (RenderRoom.tsx, the owner 12-17)");
   const dict = read("app", "lib", "ui-i18n-dict.ts");
   for (const k of ["Rendering — it lands in your Archive", "Rolling! Your video is rendering — it'll land in your Archive when it's done. You can keep working.", "Rolling! Your film is rendering — it'll land in your Archive when it's done. You can keep working."]) {
     assert.equal(dict.split(`\n  ${JSON.stringify(k)}:`).length - 1, 5, k);
