@@ -2024,6 +2024,9 @@ export function sightPlaceNote(o: { moment: string | null | undefined; room?: st
 /** THE CLIP OF A SIGHTING: what is in its picture, and the ONE thing it does — what the scene's words say it does,
  *  slowed: a few slow steps at most, never running, never reaching, never at the camera, never growing. (No quotation
  *  marks: a shot nobody speaks in has none.) */
+/** …the words that make a sighting the EVENT (sightingClip, 2026-12-17) */
+export const SIGHT_EVENT = /\b(grabs?|grabbing|seiz(?:es|ing|e)|lunges?|lunging|drags?|dragging|rush(?:es|ing)?|charges?|charging|pounces?|yanks?|pulls? (?:him|her|them)|snatch(?:es)?|attacks?|leaps?)\b/i;
+export const SIGHT_EVENT_PLAYS = "This is the moment it happens: it moves FAST and for real, its eyes on the people, never on the camera; they react the instant it moves — they flee AWAY from it, never past or through it.";
 export const SIGHT_MOVES = "What they see stays FAR OFF, small and half in the dark: it does only what these words say it does, SLOWLY — a few slow steps at most — never running, never reaching, never coming near the camera and never growing; they look toward it, never at the camera.";
 export const sightingClip = (said: string | null | undefined, who?: string | null, shadow?: boolean, /** a film that is not horror: its FIGURE, plainly (FIGURE_FAR_MOVES) — never a shadow */ plain?: boolean, /** THE SIGHTED ONE STAYS PUT (round 6, fix 5 — ACTED_SIGHT_HOLD): words with no verb of going for it are SIGHT_HOLDS */ hold?: boolean, /** ROUND 13'S REPAIR — ACTED_SIGHT_GAZE: WHERE they are in the picture ("through the door at the LEFT of the picture"), said in place of "Far off beyond them" (sightHoldsAt). Unset: as before */ at?: string | null): string => {
   const s = oneLine(said);
@@ -2033,6 +2036,10 @@ export const sightingClip = (said: string | null | undefined, who?: string | nul
   // (its SHADOW on the shut tent's cloth — never the scene's own words, which put it out by the water: told them, the
   //  engine draws it there, through a door that is shut — S12)
   if (shadow) return `On the cloth wall behind them, thrown from outside, is the shadow of ${w || "something standing close outside"}. ${SIGHT_SHADOW_MOVES}`;
+  // (THE EVENT IS FILMED — the owner, 2026-12-17: an acted horror film ended on Grey standing still in the middle of the room,
+  //  because SIGHT_MOVES allows "a few slow steps at most — never running, never reaching". When the writer's words for this shot
+  //  ARE the event — it grabs, lunges, drags, rushes — that is what the clip does, fast; the restraint stays for the build-up.)
+  if (w && !plain && !shadow && SIGHT_EVENT.test(s)) return `${w} is in the picture. ${s} ${SIGHT_EVENT_PLAYS}`;
   const where = oneLine(at);
   // (…and never one whose own words have it DO something in place — rock, knock, wave: figureDoes, the overfit audit §4.5)
   if (hold && !figureGoes(s, w) && !figureDoes(s, w)) return where ? sightHoldsAt(w, where) : SIGHT_HOLDS(w);
