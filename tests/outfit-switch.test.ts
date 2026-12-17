@@ -83,7 +83,7 @@ test("the writer never dresses a chosen actor", () => {
 
 test("the page: one switch on the Cast step, sent with the film, never a rewrite of the script", () => {
   const ui = read("app", "routes", "web.film.tsx");
-  assert.ok(ui.includes('const outfitNow: "keep" | "story" = outfitPick ?? (outfitMade ? "keep" : "story");'));
+  assert.ok(ui.includes('const outfitNow: "keep" | "story" = outfitPick ?? "keep";'));
   assert.ok(ui.includes("const outfitOn = isStoryboard && !narrated && !tmpl?.lipSyncSinger && outfitPeople.length > 0;"));
   assert.ok(ui.includes('{outfitOn && <input type="hidden" name="filmOutfitMode" value={outfitNow} />}'));
   assert.equal(ui.split('<div className="mm-outfit" role="radiogroup"').length - 1, 2, "with a script on the page, and without");

@@ -250,7 +250,7 @@ test("FANTASY KEEPS ITS OWN WORLD: everybody clothed, but never told its places 
   assert.ok(nar.includes("${tmpl.childSafe || tmpl.ownWorld ? ` ${DRESSED}` : ` ${TODAY_LOOK}`}"));
   assert.ok(sp.TODAY_LOOK.endsWith(sp.DRESSED) && sp.TODAY_LOOK.includes("no cottage and no castle unless they name one"));
   // …its places' sheets too (nobody in a sheet to dress)
-  assert.ok(nar.includes("placeSheetPrompt(p, tmpl.sceneHint, safe, !tmpl.childSafe && !tmpl.ownWorld)"));
+  assert.ok(nar.includes("placeSheetPrompt(p, leanSeeds && !tmpl.drawn && !tmpl.cartoon ? PLAIN_PLACE : tmpl.sceneHint, safe, !tmpl.childSafe && !tmpl.ownWorld)"));
   assert.ok(!sp.placeSheetPrompt({ name: "the hall", look: "a long timber hall with a stone hearth" }, "fantasy", "", false).includes("TODAY"));
   // the genre that is its own world is Fantasy, and only Fantasy
   const g = await import("../app/lib/film-genres.ts");

@@ -1614,3 +1614,14 @@ export function sceneMood(words: string): SceneMood {
   if (/\b(serious|tense|focus|determin|grim|stern|careful|creep|listen|whisper|search|investigat|stares?|studies|argu|angry|furious|warn)/.test(w)) return "serious";
   return "neutral";
 }
+
+
+/** THE LEAN SCENE PICTURE'S TWO STYLE LINES (2026-12-16, "less is better on the prompting"). */
+export const LEAN_FILM = "A real, unretouched frame from a film shot on an 85mm lens: lit only by the scene's own light, true skin, nobody posed for the camera, nobody looking into the lens, fine film grain.";
+export const LEAN_PHONE = "A phone's camera and light are on its back: filming or lighting the way, the light points away from the holder.";
+
+/** THE PLACE IS A REAL ONE, NOT A SET (the owner, 2026-12-16: "The room 'looks' too creepy. Like it's trying too hard to be
+ *  scary. That's the where"): a realistic story's place sheet is drawn as the place really is, in plain even light — the
+ *  scene's own light makes it dark or frightening, never grime and decay painted on. */
+export const PLAIN_PLACE = "a plain, true-to-life photograph of a real, ordinary place as it actually looks, in soft even daylight — lived-in or empty as the words say, never dressed up to look scary: no added grime, stains, cobwebs or decay";
+export const LEAN_PLACE = "The place is a real, ordinary one, exactly as in its picture — only the light makes it dark; nothing in it is dressed up to look scary.";

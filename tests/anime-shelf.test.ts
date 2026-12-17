@@ -200,7 +200,7 @@ test("THE PICTURES' LOOKS: every drawn picture is asked about panels; the grime 
   for (const s of ANIME_STYLES) { const n = drawnLead(s.key).length; assert.ok(n > 150 && n <= 200, `${s.key}: ${n}`); }
   assert.ok(read("app", "lib", "image-generation.server.ts").includes("export async function renderCreativeSeed(prompt: string, aspect = \"9:16\", maxPrompt = 500): Promise<string | null> {"));
   // (iii) the place sheets came back DRAWN in S15a's look test (not a photographed model), so placeSheetPrompt is as it was
-  assert.ok(nar.includes("placeSheetPrompt(p, tmpl.sceneHint, safe, !tmpl.childSafe && !tmpl.ownWorld)"));
+  assert.ok(nar.includes("placeSheetPrompt(p, leanSeeds && !tmpl.drawn && !tmpl.cartoon ? PLAIN_PLACE : tmpl.sceneHint, safe, !tmpl.childSafe && !tmpl.ownWorld)"));
 });
 
 test("THE ARCHIVE: a cover says the title without the style's name, and a title-only piece is a story", () => {

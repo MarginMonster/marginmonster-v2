@@ -239,9 +239,9 @@ test("THE WIRING: a drawn story's narrator, and its style said first in every on
   assert.equal(count(nar, "const safe = "), 1);
   assert.ok(nar.includes("  const safe = `${tmpl.childSafe ? \"Wholesome, child-safe, G-rated, bright and friendly. \" : \"\"}${tmpl.drawn ? drawnLead(tmpl.key) : \"\"}`;"));
   // …said in all four picture asks of a told story, as it was: the sheets, the portraits, every scene, the lenient path
-  assert.ok(nar.includes("placeSheetPrompt(p, tmpl.sceneHint, safe, !tmpl.childSafe && !tmpl.ownWorld)"));
+  assert.ok(nar.includes("placeSheetPrompt(p, leanSeeds && !tmpl.drawn && !tmpl.cartoon ? PLAIN_PLACE : tmpl.sceneHint, safe, !tmpl.childSafe && !tmpl.ownWorld)"));
   assert.ok(nar.includes("const ask = portraitPrompt(dressedInWater(e), tmpl.sceneHint, safe);"));
-  assert.ok(nar.includes("const promptOf = (withPlace: boolean): string => `${safe}${visual.slice(0, 600)}"));
+  assert.ok(nar.includes("const promptOf = (withPlace: boolean): string => leanOn ? leanOf(withPlace) : `${safe}${visual.slice(0, 600)}"));
   assert.ok(nar.includes("await renderCreativeSeed(`${safe}${night ? `${NIGHT_LINE} ` : \"\"}"));
 });
 

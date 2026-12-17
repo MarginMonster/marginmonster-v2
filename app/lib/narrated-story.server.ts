@@ -84,7 +84,7 @@ import { castSignature } from "./figure-pose";
 import { stockIdOfFace } from "./take-elements";
 import { stockSpin } from "./presenter-kits";
 import { fromCastAllowed, fromCastMode } from "./ref-engines";
-import { PHONE_SENSE, STILL_85, hasPhone, sceneMood } from "./story-picture";
+import { LEAN_FILM, LEAN_PHONE, LEAN_PLACE, PLAIN_PLACE, PHONE_SENSE, STILL_85, hasPhone, sceneMood } from "./story-picture";
 /** STILL_85=off: the seed pictures are asked for as before (no 85 mm film-frame words). */
 const still85On = (env: Record<string, string | undefined>): boolean => String(env.STILL_85 || "").trim().toLowerCase() !== "off";
 import { ownSpinForFace } from "./custom-avatars.server";
@@ -206,6 +206,8 @@ async function makeStoryPoster(o: { stills: string[]; visuals: string[]; names: 
  *  re-draws a single scene. Returns /renders URLs made absolute (null where a still could not be made). */
 /** WHAT EACH PERSON WEARS IN EACH SCENE (story-wardrobe.ts → storyWardrobe), decided once for the whole story — one function
  *  for the pictures (narratedSceneSeeds) and the piece's own record (wardrobeTrace), so what is recorded is what was drawn. */
+/** LESS IS BETTER (2026-12-16) — SEED_LEAN=off brings back the long scene prompt and the genre-styled place sheet. */
+const leanSeeds = String(process.env.SEED_LEAN || "").trim().toLowerCase() !== "off";
 function storyWardrobes(o: { treatment: FilmTreatment; picked: ReadonlyArray<{ name: string; kind?: string }>; tmpl: ReturnType<typeof filmTemplate>; idea: string }): (name: string, i: number) => Worn {
   // (the ONE picked person of a story whose idea leads with their job is dressed for it when the writer gave no outfit — roleOutfit)
   const people = o.picked.filter((c) => (c.kind || "person") === "person");
@@ -218,8 +220,14 @@ function storyWardrobes(o: { treatment: FilmTreatment; picked: ReadonlyArray<{ n
   const nightAt = scenes.map((s) => storyNight({ words: s?.visual || "", said: s?.caption, idea: o.idea, childSafe: o.tmpl.childSafe, cartoon: o.tmpl.cartoon }, nightSetting));
   const everybody = [...o.picked.map((c) => c.name), ...(o.treatment.cast || []).map((e) => entryName(e))].filter(Boolean);
   const wardrobes = new Map<string, Array<Worn | null>>();
+  // (THE PICTURE, NOT WORDS — the owner, 2026-12-16: "there shouldnt be build and weight descriptions? just use the fucking
+  //  refrence image"): a person PICKED from the cast wears exactly the clothes of their own picture — no outfit is written
+  //  for them. The story's own invented people are still dressed by it. STORY_DRESS=on brings back dressing the cast too.)
+  const keepLook = String(process.env.STORY_DRESS || "").trim().toLowerCase() !== "on";
+  const pickedPeople = new Set(people.map((p) => p.name.trim().toLowerCase()));
   return (name: string, i: number): Worn => {
     const key = name.trim().toLowerCase();
+    if (keepLook && pickedPeople.has(key)) return { worn: "", from: "portrait" };
     if (!wardrobes.has(key)) wardrobes.set(key, storyWardrobe({ name, entry: entryWorn(castEntry((o.treatment.cast || []).find((e) => sameCharacter(entryName(e), name)) || "").look), table: tableFor(name), others: everybody.filter((n) => !sameCharacter(n, name)), ownWorld: !!o.tmpl.ownWorld, scenes: scenes.map((s, k) => ({ words: `${s?.visual || ""} ${s?.caption || ""}`, in: presentIn(name, s?.visual || ""), night: nightAt[k] })) }));
     return wardrobes.get(key)![i] || { worn: "", from: "portrait" };
   };
@@ -316,7 +324,7 @@ export async function narratedSceneSeeds(o: {
   //  children's house came back rough grey stone twice: story-picture.ts → TODAY_LOOK)
   // (…and a genre whose world is its OWN is not — a Fantasy tale's hall drawn as a modern flat, "no cottage and no castle
   //  unless they name one": film-genres.ts → ownWorld, 2026-11-25. A sheet has nobody in it to dress.)
-  const sheetsDrawing = Promise.all(needPlaces.map(async (p) => ({ p, img: await drawScene(placeSheetPrompt(p, tmpl.sceneHint, safe, !tmpl.childSafe && !tmpl.ownWorld), [], PLACE_SHEET_ASPECT) })));
+  const sheetsDrawing = Promise.all(needPlaces.map(async (p) => ({ p, img: await drawScene(placeSheetPrompt(p, leanSeeds && !tmpl.drawn && !tmpl.cartoon ? PLAIN_PLACE : tmpl.sceneHint, safe, !tmpl.childSafe && !tmpl.ownWorld), [], PLACE_SHEET_ASPECT) })));
 
   if (!sheetRef) {
     const need = others
@@ -423,6 +431,7 @@ export async function narratedSceneSeeds(o: {
       // words drew another man with the same hair, skin and age.
       const angleRefs: string[] = [];
       const angleNotes: string[] = [];
+      const leanAngles: string[] = [];
       for (const c of here) {
         if ((c.kind || "person") !== "person" || angleRefs.length >= 4) continue;
         // (a stock actor: the angle pictures cut from their turnaround; else their turnaround itself — a stock kit, or the
@@ -435,13 +444,14 @@ export async function narratedSceneSeeds(o: {
         if (!got.length) continue;
         const first = people.length + (placeUrl ? 1 : 0) + angleRefs.length + 1;
         angleRefs.push(...got);
+        leanAngles.push(`Image${got.length > 1 ? `s ${first} and ${first + 1} are` : ` ${first} is`} ${c.name} from the side.`);
         angleNotes.push(`Reference image${got.length > 1 ? `s ${first} and ${first + 1} are` : ` ${first} is`} ${c.name} again, turned to the side — the very same face, hair, beard and build as reference image ${here.indexOf(c) + 1}.`);
       }
       const refs = [...people, ...(placeUrl ? [placeUrl] : []), ...angleRefs];
       const notes: string[] = [];
       here.forEach((c, n) => notes.push((c.kind || "person") === "person" && abs(c.faceUrl)
         ? `${c.name} is the person in reference image ${n + 1}: draw exactly that face — the same features, hair, beard and age — never another person who merely fits a description.`
-        : `${c.name} is the character in reference image ${n + 1}${c.look ? ` (${c.look.slice(0, 160)})` : ""}.`));
+        : `${c.name} is the character in reference image ${n + 1}${c.look ? ` (${c.look.length > 320 ? c.look.slice(0, 320).replace(/\s+\S*$/, "") : c.look})` : ""}.`));
       notes.push(...angleNotes);
       // A CREATURE STAYS THAT CREATURE (story-picture.ts → creatureNote): a werewolf asked to "crouch" came back
       // an ordinary wolf, and one gripped by the sleeve came back a man with a wolf's head in a clean shirt.
@@ -473,7 +483,7 @@ export async function narratedSceneSeeds(o: {
       //  more WITHOUT its place's sheet — from its words, as every scene was before there were sheets)
       // (the "camera is near them" line is for a scene with NO camera line of its own — it made every picture
       //  at a place the same medium two-shot; a planned scene says where the camera is itself)
-      const placeNotes = place && placeUrl ? [placeNote(refs.length, place), ...(here.length && !cam ? [PLACE_FRAMING] : [])] : [];
+      const placeNotes = place && placeUrl ? [placeNote(people.length + 1, place), ...(here.length && !cam ? [PLACE_FRAMING] : [])] : [];
       // (a character with no picture of its own here — its portrait could not be drawn, or it is a fourth
       //  in one scene — is drawn from its words, as every invented character once was)
       const unpictured = sheet ? [] : who[k].others.filter((e) => !own.some((c) => c === cardFor(e)));
@@ -532,7 +542,29 @@ export async function narratedSceneSeeds(o: {
       //  its places look the way they look TODAY: "no cottage and no castle unless they name one", 2026-11-25)
       // (whoever the story dresses here is let out of the lock's "the same clothing" — story-wardrobe.ts → castLock)
       const dressedHere = wardrobeOn && cam !== "detail" ? here.filter((c) => (c.kind || "person") === "person" && (({ worn, from }) => from !== "portrait" && !!worn.trim())(wornIn(c.name, i))).map((c) => c.name) : [];
-      const promptOf = (withPlace: boolean): string => `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}${night ? ` ${NIGHT_LINE} ${NIGHT_STYLE_LIGHT}` : ""} Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : ""}${still85On(process.env) ? ` ${STILL_85}` : ""}${hasPhone(visual) ? ` ${PHONE_SENSE}` : ""}${cam ? ` ${cameraLine(cam, aspect)}` : ""} ${[...notes, ...(withPlace ? placeNotes : [])].join(" ")}${(withPlace ? refs : people).length ? ` ${castLock(dressedHere)}` : ""} ${ONE_PICTURE} ${NO_EXTRAS}${here.length ? ` ${NO_LENS}` : ""}${here.length > 1 ? ` ${NO_LINEUP}` : ""}${insideNote(visual) ? ` ${INSIDE_STAYS} ${DOORS_SHUT} ${TRUE_SIZE}` : ""}${tmpl.childSafe || tmpl.ownWorld ? ` ${DRESSED}` : ` ${TODAY_LOOK}`}${!tmpl.childSafe && shadowNote(visual) ? ` ${SHADOW_SHAPE}` : ""} ${STORY_SOUND} ${NOTHING_WRITTEN}`;
+      // LESS IS BETTER (the owner, 2026-12-16: "remeber in the past we leaerned less is better on the prompting" — the 12-06
+      // bench: one short direction + the actors' pictures beat the whole engine). A realistic story's picture is told only:
+      // the scene, who each picture is, a real 85mm film frame, the night if it is night, a phone that works like one, one
+      // picture with nothing written. The live prompt it replaces was 13,689 characters, and the faces drifted in it.
+      // SEED_LEAN=off brings back the full prompt; a drawn or cartoon format keeps it (its style rules ARE the look).
+      const leanOn = String(process.env.SEED_LEAN || "").trim().toLowerCase() !== "off" && !tmpl.drawn && !tmpl.cartoon;
+      const leanOf = (withPlace: boolean): string => {
+        const who = here.map((c, n) => `Image ${n + 1} is ${c.name}${(c.kind || "person") === "person" ? "" : " — this exact figure, not a person in a costume"}.`);
+        const extra = sheet ? [`Image ${here.length + 1} shows the other people in this scene.`] : [];
+        const plc = withPlace && placeUrl ? [`Image ${people.length + 1} shows the place: this is that place, seen from where a person stands in it — not the sheet itself.`] : [];
+        const stand = standIns[k] ? [`"${standIns[k]}" is ${creatures[0]}.`] : [];
+        return [
+          `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}`,
+          ...who, ...(withPlace ? leanAngles : []), ...extra, ...plc, ...stand,
+          (withPlace ? refs : people).length ? "Draw each one exactly as in their pictures — the same face, hair, body and clothes." : "",
+          night ? NIGHT_LINE : "",
+          LEAN_FILM,
+          LEAN_PLACE,
+          hasPhone(visual) ? LEAN_PHONE : "",
+          "One single picture. Nothing written anywhere in it.",
+        ].filter(Boolean).join(" ");
+      };
+      const promptOf = (withPlace: boolean): string => leanOn ? leanOf(withPlace) : `${safe}${visual.slice(0, 600)}${/[.!?]$/.test(visual) ? "" : "."}${night ? ` ${NIGHT_LINE} ${NIGHT_STYLE_LIGHT}` : ""} Style: ${tmpl.sceneHint}.${tmpl.faceMood ? ` ${tmpl.faceMood}` : ""}${still85On(process.env) ? ` ${STILL_85}` : ""}${hasPhone(visual) ? ` ${PHONE_SENSE}` : ""}${cam ? ` ${cameraLine(cam, aspect)}` : ""} ${[...notes, ...(withPlace ? placeNotes : [])].join(" ")}${(withPlace ? refs : people).length ? ` ${castLock(dressedHere)}` : ""} ${ONE_PICTURE} ${NO_EXTRAS}${here.length ? ` ${NO_LENS}` : ""}${here.length > 1 ? ` ${NO_LINEUP}` : ""}${insideNote(visual) ? ` ${INSIDE_STAYS} ${DOORS_SHUT} ${TRUE_SIZE}` : ""}${tmpl.childSafe || tmpl.ownWorld ? ` ${DRESSED}` : ` ${TODAY_LOOK}`}${!tmpl.childSafe && shadowNote(visual) ? ` ${SHADOW_SHAPE}` : ""} ${STORY_SOUND} ${NOTHING_WRITTEN}`;
       // …and THE PICTURE IS LOOKED AT before it is kept: is each of the maker's cast in it (never asked
       // about clothes — a story dresses people for the part), and is it one picture. The cast is looked for
       // whenever the scene has any; panels only where the words described two moments (that is when a
@@ -1453,7 +1485,10 @@ export async function generateNarratedStory(opts: {
           const sideOf = async (faceUrl: string | null | undefined): Promise<string> => {
             const id = stockIdOfFace(faceUrl);
             if (id && fs.existsSync(path.join(process.cwd(), "public", "cast-elements", id, "q-left.jpg"))) return full(`/cast-elements/${id}/q-left.jpg`);
-            const turn = id ? stockSpin(id) : await ownSpinForFace(faceUrl);
+            // (a CUSTOM actor's turnaround frames are thin 326×900 strips that Kling refuses for their shape — the whole take then
+            //  fell back to the still, live-tested 2026-12-16 on Replicate; a custom actor is filmed from the portrait alone)
+            if (!id) return "";
+            const turn = stockSpin(id);
             return turn ? full(`${turn.base}s${String(Math.round(turn.n / 8) % turn.n).padStart(2, "0")}.webp${turn.q}`) : "";
           };
           const cast = new Map<string, Array<{ name: string; imgs: string[]; creature?: boolean }>>();

@@ -2997,7 +2997,7 @@ export default function FilmStudio() {
   const chooseOutfit = (v: "keep" | "story") => { setOutfitPick(v); try { window.localStorage.setItem("mm-outfit-mode", v); } catch { /* not remembered, still chosen */ } };
   const outfitPeople = pickedStars.filter((r) => (r.kind || "person") === "person");
   const outfitMade = outfitPeople.some((r) => !/^\/avatars\/[a-z0-9-]+_0\.jpg(?:\?.*)?$/i.test(String(r.img || "")));
-  const outfitNow: "keep" | "story" = outfitPick ?? (outfitMade ? "keep" : "story");
+  const outfitNow: "keep" | "story" = outfitPick ?? "keep";
   const outfitOn = isStoryboard && !narrated && !tmpl?.lipSyncSinger && outfitPeople.length > 0;
   // THE PICKED STARS' GENDERS REACH THE STORY'S WRITER (2026-11-26 — a tester's Comedy Story: three men picked for an idea
   // with a Barnaby, a Pippin and a Duchess; the narration had the third "enter, teacup in hand … she mused" over a picture
