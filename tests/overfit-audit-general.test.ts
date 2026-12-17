@@ -86,9 +86,9 @@ test("§4.4 · ages the idea gives stand: a 70-year-old and her 19-year-old sist
 
 test("§4.4 · a long film's plan: at most its places, and an idea in ONE place keeps them there", () => {
   const nine = planBrief("acted", { sizes: scriptParts("acted", 52), ending: "on what the two SEE" });
-  assert.ok(nine.includes("at most 5 PLACES") && nine.includes(ONE_PLACE_KEPT));
+  assert.ok(nine.includes("at most 6 PLACES") && nine.includes(ONE_PLACE_KEPT));
   // (planEndsHere lays a horror plan's ending over the sentence before it: kept word for word)
-  assert.ok(nine.includes("The film comes BACK to a place it has been at least once (people go home; they return to where it happened) — and two scenes in a row are never in the same place."));
+  assert.ok(nine.includes("Follow the IDEA's own path through its places:"));
 });
 
 test("§4.4 · short lines: only under SIX words go back; a heard short line's dead tail is cut", () => {

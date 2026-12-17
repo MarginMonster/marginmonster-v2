@@ -167,21 +167,17 @@ test("where the threat lives is read off the idea's TROUBLE (not its setup) and 
 
 test("THE PLAN ENDS WHERE THE THREAT LIVES: told so in its own rules (no more A, B, A back to the start), held, and moved", () => {
   const sizes = scriptParts("acted", 13);
-  assert.deepEqual(sizes, [5, 4, 4]);
+  assert.deepEqual(sizes, [4, 3, 3, 3]);
   const brief = planBrief("acted", { sizes, ending: "on what the two SEE" });
   const told = planEndsHere(brief, { scenes: 3, places: filmPlaces(3) });
-  assert.ok(brief.includes("The film comes BACK to a place it has been at least once (people go home; they return to where it happened) — and two scenes in a row are never in the same place."), "the words this is laid over");
-  assert.ok(told.includes("the place it comes back to at the END is WHERE THE IDEA'S THREAT LIVES") && !told.includes("people go home"));
-  // (three scenes in two places: the threat's place holds scenes 1 and 3 — OR 2 and 3, when the two only come to it; "scenes
-  //  1 and 3" alone made a house idea open in its basement before its own event: the writer lab, round 1)
-  assert.ok(told.includes("scenes 1 and 3 when the idea has the two there from the start") && told.includes("scenes 2 and 3 when the idea has them COME to it") && told.includes("Otherwise two scenes in a row are never in the same place."));
-  assert.ok(told.includes("5 or 4 shots long — most of them a spoken line, some silent.") || told.includes("4 or 5 shots long — most of them a spoken line, some silent."));
+  assert.ok(brief.includes("Follow the IDEA's own path through its places:"), "the words this is laid over (12-17: the idea's own path)");
+  assert.ok(told.includes("The LAST scene is set WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names).") && told.includes("shots long — most of them a spoken line, some silent."));
   assert.equal(planEndsHere(brief, null), brief, "any other plan, word for word");
   // another acted genre with the beats: its scenes are SHOTS, and where it ends is its own
   const comedy = planEndsHere(brief, { scenes: 3, places: 2, threat: false });
-  assert.ok(comedy.includes("shots long — most of them a spoken line, some silent.") && !comedy.includes("THREAT") && comedy.includes("people go home"));
+  assert.ok(comedy.includes("shots long — most of them a spoken line, some silent.") && !comedy.includes("THREAT"));
   const two = planEndsHere(planBrief("acted", { sizes: scriptParts("acted", 8) }), { scenes: 2, places: filmPlaces(2) });
-  assert.ok(two.includes("Each scene is in a place of its own — and the LAST scene's place is WHERE THE IDEA'S THREAT LIVES"));
+  assert.ok(two.includes("The LAST scene is set WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names)."));
   const four = planEndsHere(planBrief("acted", { sizes: scriptParts("acted", 24) }), { scenes: 4, places: filmPlaces(4) });
   assert.ok(four.includes("WHERE THE IDEA'S THREAT LIVES") && !four.includes("scenes 1 and 3"));
   assert.ok(PLAN_FIGURE_SEEN.includes("scene 1's \"what\" says the two SEE it there"));

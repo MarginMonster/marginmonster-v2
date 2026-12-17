@@ -2826,7 +2826,9 @@ export function planEndsHere(written: string, o: { scenes: number; places: numbe
   //  stands open either open IN the basement — before its own event — or never go down: the writer lab, round 1)
   return shots
     .replace(back, () => `The film comes BACK to a place it has been — and the place it comes back to at the END is WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names): the LAST scene is set there.${aba ? " With three scenes in two places that place holds TWO of them: scenes 1 and 3 when the idea has the two there from the start (the film opens where the threat lives, goes away from it in scene 2, and comes back to it); scenes 2 and 3 when the idea has them COME to it (they reach it in scene 2 and are still there at the end — the one time two scenes in a row share a place). Otherwise" : ""} ${aba ? "two" : "Two"} scenes in a row are never in the same place.`)
-    .replace(own, () => "Each scene is in a place of its own — and the LAST scene's place is WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names).");
+    .replace(own, () => "Each scene is in a place of its own — and the LAST scene's place is WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names).")
+    // (12-17: the plan now follows the idea's own path — its threat's place still ends it)
+    .replace("Follow the IDEA's own path through its places:", () => "The LAST scene is set WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names). Follow the IDEA's own path through its places:");
 }
 /** "Two scenes in a row are never in the same place" — with the one exception SOLO_PLAN makes. */
 export const SOLO_MAY_SHARE = " — but for the scene one of them is ALONE in, which may share its place with the scene right after it (ONE SCENE MAY HAVE ONE OF THE TWO ALONE, below).";

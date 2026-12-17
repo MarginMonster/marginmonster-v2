@@ -41,13 +41,13 @@ const PATIENT = "the old patient in bed nine, a frail woman in her eighties with
 
 test("sceneSize: each scene is told the WHOLE film's length, which of its shots it is — and the last one that its last shot LANDS the ending", () => {
   const sizes = scriptParts("acted", 13);
-  assert.deepEqual(sizes, [5, 4, 4]);
-  const at = (i: number) => sceneSize(13, { index: i, parts: 3, from: sizes.slice(0, i).reduce((a, b) => a + b, 0), size: sizes[i] });
-  const [first, mid, last] = [at(0), at(1), at(2)];
+  assert.deepEqual(sizes, [4, 3, 3, 3]);
+  const at = (i: number) => sceneSize(13, { index: i, parts: 4, from: sizes.slice(0, i).reduce((a, b) => a + b, 0), size: sizes[i] });
+  const [first, mid, last] = [at(0), at(1), at(3)];
   for (const s of [first, mid, last]) assert.ok(s.startsWith("THE LENGTH IS THE STORY'S SIZE — the whole film runs about 75 seconds: 13 shots, and not one more."), s);
-  assert.ok(first.includes("This scene is shots 1 to 5 of them") && first.includes("It OPENS the film") && !first.includes("LANDS"));
-  assert.ok(mid.includes("This scene is shots 6 to 9 of them") && mid.includes("ONE thing changes here") && !mid.includes("LANDS"));
-  assert.ok(last.includes("This scene is shots 10 to 13 of them") && last.includes("LANDS in its LAST shot") && last.includes("the punch line, the scare, the answer") && last.includes("nothing new is set up"));
+  assert.ok(first.includes("This scene is shots 1 to 4 of them") && first.includes("It OPENS the film") && !first.includes("LANDS"));
+  assert.ok(mid.includes("This scene is shots 5 to 7 of them") && mid.includes("ONE thing changes here") && !mid.includes("LANDS"));
+  assert.ok(last.includes("This scene is shots 11 to 13 of them") && last.includes("LANDS in its LAST shot") && last.includes("the punch line, the scare, the answer") && last.includes("nothing new is set up"));
   // (the whole film's own words are the plan's and a one-answer film's — unchanged)
   assert.ok(storySize(13, { long: true }).includes("The PLAN carries this") && !last.includes("The PLAN carries this"));
   // a film for small children: no scare in the words
@@ -114,8 +114,9 @@ test("planEndsHere `solo`: 'two scenes in a row are never in the same place' say
       const o = { scenes: k, places: Math.min(5, Math.ceil((k + 1) / 2)), threat };
       const plain = planEndsHere(written, o);
       const solo = planEndsHere(written, { ...o, solo: true });
-      assert.equal(solo.split(SOLO_MAY_SHARE).length - 1, 1, `${k} scenes, threat ${threat}: said once`);
-      assert.equal(solo.replace(SOLO_MAY_SHARE, "."), plain.replace(/(never in the same place)\./, "$1."), "the rest word for word");
+      // (12-17: the plan itself now says a scene may be one person's alone — no exception is laid over it)
+      assert.ok(solo.includes("when the idea sends one of them somewhere alone, that scene is theirs alone") && !solo.includes(SOLO_MAY_SHARE), `${k} scenes, threat ${threat}`);
+      assert.equal(solo, plain, "nothing else changes");
       assert.equal(planEndsHere(written, { ...o, solo: false }), plain);
     }
   }

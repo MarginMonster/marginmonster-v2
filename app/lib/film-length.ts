@@ -335,7 +335,7 @@ export const laneMinutes = (way: FilmWay, shots: number, o: { moves?: boolean; p
 /** The most shots ONE answer writes: an acted scene of six (a whole film, until now), a told story of twelve. */
 export const WRITE_AT_ONCE: Record<FilmWay, number> = { acted: 6, narrated: 12 };
 /** …and once a story is too long for one answer, the most a part of it has. */
-const PART_MOST: Record<FilmWay, number> = { acted: 6, narrated: 8 };
+const PART_MOST: Record<FilmWay, number> = { acted: 4, narrated: 8 }; // (12-17: acted 6 → 4 — a minute is four scenes, not two long talks)
 
 /** HOW A SCRIPT OF SO MANY SHOTS IS DEALT INTO PARTS: their sizes, in order — one part (the script as it always
  *  was) up to WRITE_AT_ONCE, else as few parts as hold it, as even as they come (the longer ones first). */
@@ -351,7 +351,8 @@ export function scriptParts(way: FilmWay, shots: number): number[] {
  *  seconds is nine rooms in five minutes: nobody knows where they are, and every one is a picture to draw.) */
 export const filmPlaces = (scenes: number): number => {
   const k = Math.max(1, Math.round(Number(scenes) || 0));
-  return k <= 2 ? k : Math.min(5, Math.ceil((k + 1) / 2));
+  // (12-17: every scene may be a place of its own — going down to the basement is a door, the stairs, the basement)
+  return Math.min(6, k);
 };
 
 /** Which part is THE TURN (counted from 1): the one that ends the first half — none in a film of two parts. */
@@ -428,15 +429,15 @@ export function planBrief(way: FilmWay, o: { sizes: ReadonlyArray<number>; per?:
     //  film's plan was told "the 3 PLACES" and "two scenes in a row are never in the same place" — a long elevator comedy could not
     //  stay in its elevator. AT MOST that many, and the idea that keeps the two in ONE place keeps them there.)
     return (
-      `\nTHIS IS THE PLAN OF A LONGER FILM — about ${clock}, in ${k} SCENES. A scene is ONE conversation between the two in ONE place, ${Math.min(...o.sizes) === Math.max(...o.sizes) ? `${o.sizes[0]}` : `${Math.min(...o.sizes)} or ${Math.max(...o.sizes)}`} spoken lines long. You do not write the lines now: you say what each scene IS, and the lines are written from it. Return:\n` +
+      `\nTHIS IS THE PLAN OF A LONGER FILM — about ${clock}, in ${k} SCENES. A scene is ONE stretch of the story in ONE place (a talk, a search, a walk somewhere, a scare), ${Math.min(...o.sizes) === Math.max(...o.sizes) ? `${o.sizes[0]}` : `${Math.min(...o.sizes)} or ${Math.max(...o.sizes)}`} spoken lines long. You do not write the lines now: you say what each scene IS, and the lines are written from it. Return:\n` +
       `• "places" — at most ${P} PLACE${P === 1 ? "" : "S"} this film is set in, each a short vivid label a set could be built from (e.g. "${oneLine(o.placeExample) || "a dim old diner at night, rain on the windows"}"). They are the IDEA's own: a film the idea sets in one house has its places IN that house — its kitchen, its stairs, its porch — never somewhere the idea does not go.\n` +
       `• "parts" — EXACTLY ${k} entries, the scenes in order. Each has "where": ONE of the places, copied letter for letter; and "what": two or three plain sentences — what each of the two wants here, the ONE thing that is said, found or done that changes it, and how the scene ends. A scene's last sentence is what the next scene starts from.\n` +
       `HOW A FILM THIS LONG HOLDS: scene 1 opens with the trouble already under way — nobody is introduced, nobody explains what both already know. Every scene changes something: what one of them knows, wants or has. ` +
       (turn ? `Scene ${turn} is THE TURN — what the two believed is shown to be wrong, or what one of them wants changes — so the second half is not more of the first. ` : "") +
       // (…the two sentences kept word for word — acted-grammar.ts → planEndsHere lays a horror plan's ending over them — and the
       //  idea's ONE place said after them)
-      (P < k ? `The film comes BACK to a place it has been at least once (people go home; they return to where it happened) — and two scenes in a row are never in the same place. ${ONE_PLACE_KEPT} ` : k > 1 ? `Each scene is in a place of its own. ${ONE_PLACE_KEPT} ` : "") +
-      `The same two people carry every scene. ${last}\n`
+      (k > 1 ? `Follow the IDEA's own path through its places: when someone goes somewhere, the way there is its own scene (the basement door and the stairs down, the walk up the drive), and a scene may be the same room a moment later with a new label ("the basement, after the bulb blows"). ${ONE_PLACE_KEPT} ` : "") +
+      `The people the idea names carry the film, but only who is really THERE is in a scene: when the idea sends one of them somewhere alone, that scene is theirs alone — the other is only heard, calling from elsewhere, or not at all. Every beat the idea names happens on screen, in its order. ${last}\n`
     );
   }
   return (

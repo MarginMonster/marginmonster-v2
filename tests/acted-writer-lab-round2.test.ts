@@ -144,7 +144,7 @@ test("a plan may keep an idea that happens in one place in that place — never 
   assert.ok(brief.includes("never somewhere the idea does not go."), "the words it is said after");
   const told = planEndsHere(brief, { scenes: 2, places: 2 });
   assert.ok(told.includes(`never somewhere the idea does not go. ${ONE_PLACE_ENOUGH}`) && ONE_PLACE_ENOUGH.includes("never the same place again under another label"));
-  assert.ok(told.includes("Each scene is in a place of its own — and the LAST scene's place is WHERE THE IDEA'S THREAT LIVES"), "an idea that moves: as before");
+  assert.ok(told.includes("The LAST scene is set WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names)."), "an idea that moves: its threat's place ends it (12-17)");
   assert.ok(planEndsHere(brief, { scenes: 2, places: 2, threat: false }).includes(ONE_PLACE_ENOUGH), "every acted genre with beats");
   assert.equal(planEndsHere(brief, null), brief, "no grammar: word for word");
   // a one-place plan ends where its threat lives: nothing to hold

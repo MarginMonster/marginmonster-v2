@@ -40,7 +40,7 @@ test("the switch: told unless ACTED_NOTE_TOLD=off — and only while the rule is
 });
 
 test("the eleventh film: the note is still unread where scene 3 begins — that scene is told its FIRST line reads it", () => {
-  assert.deepEqual(scriptParts("acted", 13), [5, 4, 4]);
+  assert.deepEqual(scriptParts("acted", 13), [4, 3, 3, 3]);
   assert.equal(noteUnread(ELEVENTH.slice(0, 5), { env: {} }), null, "where scene 2 begins: no note yet");
   const u = noteUnread(BEFORE_3, { env: {} });
   assert.deepEqual(u, { noun: "note", at: 8, close: 8, who: "VALENTINA", waited: 0 });

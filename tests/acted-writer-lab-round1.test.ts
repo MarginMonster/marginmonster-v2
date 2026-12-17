@@ -143,7 +143,7 @@ test("endsMoved: the last scene's line says, first, that all of it happens where
 
 test("three scenes in two places may end A, B, B where the two only COME to the threat's place — and are held to end there either way", () => {
   const told = planEndsHere(planBrief("acted", { sizes: scriptParts("acted", 13), ending: "on what the two SEE" }), { scenes: 3, places: 2 });
-  assert.ok(told.includes("scenes 2 and 3 when the idea has them COME to it (they reach it in scene 2 and are still there at the end — the one time two scenes in a row share a place)"));
+  assert.ok(told.includes("The LAST scene is set WHERE THE IDEA'S THREAT LIVES (the room, the corner, the door the idea names)."), "(12-17: the plan follows the idea's own path; its threat's place still ends it)");
   const kitchen = "the kitchen of a big old house at night", basement = "the basement, among the boxes";
   assert.equal(planEndsAway({ parts: [{ where: kitchen }, { where: basement }, { where: basement }] }, HOUSE), null, "A, B, B ending in the basement holds");
   const away = planEndsAway({ parts: [{ where: basement }, { where: kitchen }, { where: kitchen }] }, HOUSE);
@@ -152,7 +152,7 @@ test("three scenes in two places may end A, B, B where the two only COME to the 
   assert.deepEqual(threatPlacesIn([kitchen, basement], HOUSE), [basement]);
   // four scenes or more: as it was
   const four = planEndsHere(planBrief("acted", { sizes: scriptParts("acted", 24) }), { scenes: 4, places: 3 });
-  assert.ok(!four.includes("scenes 2 and 3") && four.includes("Two scenes in a row are never in the same place."));
+  assert.ok(!four.includes("scenes 2 and 3") && four.includes("Follow the IDEA's own path through its places:"), "(12-17)");
 });
 
 /* ───────── a SHORT film is told what a short film can carry ───────── */
