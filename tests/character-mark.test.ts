@@ -337,7 +337,7 @@ test("wiring that cannot run here (no writer, no picture model locally) — pinn
   // (the picked names are never scrubbed out of anything — review of S16a: a member's own "Gojo" would match no face)
   assert.ok(fn.includes("const keepNames = (opts.cast || []).map((c) => (c?.name || \"\").trim().slice(0, 40)).filter(Boolean);") && fn.indexOf("const keepNames = ") < fn.indexOf("const picked = "));
   assert.ok(fn.includes("const cut = scrubFranchise(lookFor(c).trim().replace(/\\s+/g, \" \"), keepNames).slice(0, 280);"), "(…the look, or one read off the portrait when it is none — portraitLooks)");
-  assert.ok(fn.includes("const look = narrated ? scrubFranchise(withMark(cut, markForFormat(markOf(c?.mark), markFmt)), keepNames) : cut;") && fn.includes("desc: look + nature,"), "(…and a stock creature says what it IS — 12-17)");
+  assert.ok(fn.includes("const look = narrated ? scrubFranchise(withMark(cut, markForFormat(markOf(c?.mark), markFmt)), keepNames) : cut;") && fn.includes("desc: look + nature + knownLine,"), "(…and a stock creature says what it IS, and what it is known for — 12-17)");
   assert.ok(fn.includes("const typedIdea = scrubFranchise((opts.topic || \"\").trim(), keepNames);") && fn.indexOf("const typedIdea = ") < fn.indexOf("const nudged = "), "scrubbed before a starter is chosen from it");
   // the writer's lines: ORIGINAL_CAST after the idea (whole, plan) and the part's brief; markBrief after the cast — 3 each
   // (…and only a drawn story is asked to INVENT a thing or a move; any other is told of a chosen card's, or of nothing at

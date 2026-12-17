@@ -340,7 +340,7 @@ test("A STORY'S PICKED STARS REACH ITS WRITER WITH THEIR GENDERS (2026-11-26: th
   // …and a film made IN ONE PRESS is written with them too (2026-11-26): Generate posts them, the job carries them to
   // the acted and the told engine, each hands them to its writer — and the storyboard's own told write takes them
   assert.ok(ui.includes("{isStoryboard && storyGenders.length > 0 && <input type=\"hidden\" name=\"filmCastGenders\" value={JSON.stringify(storyGenders)} />}"));
-  assert.ok(ui.includes("cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind })), castGenders: parseCastGenders(form.get(\"filmCastGenders\") as string), series });"));
+  assert.ok(ui.includes("cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) })), castGenders: parseCastGenders(form.get(\"filmCastGenders\") as string), series });"));
   const jq = fs.readFileSync(path.join(root, "app", "lib", "job-queue.server.ts"), "utf8");
   assert.equal(jq.split("castGenders: Array.isArray(payload.filmCastGenders)").length - 1, 3, "the music video, the told story and the acted film");
   for (const f of ["film-dialogue.server.ts", "narrated-story.server.ts"]) {

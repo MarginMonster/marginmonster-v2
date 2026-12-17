@@ -73,7 +73,7 @@ test("the writer is given all of it — the idea's rules right after the idea, a
   // that…", was guessed a person — cut at its comma — and kept in the cast)
   assert.ok(eng.includes("kind: c?.kind === \"monster\" || c?.kind === \"cartoon\" ? c.kind : undefined"));
   const film = read("app", "routes", "web.film.tsx");
-  assert.equal(film.split("cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind }))").length - 1, 2, "the free write and the one-press story");
+  assert.equal(film.split("cast: storyCast.map((c) => ({ name: c.name, desc: c.look, kind: c.kind, faceUrl: c.faceUrl, ...(c.role ? { role: c.role } : {}), ...(c.knownFor?.length ? { knownFor: c.knownFor } : {}) }))").length - 1, 2, "the free write and the one-press story (face, role and what a creature is known for ride along — 12-17)");
   assert.ok(read("app", "lib", "narrated-story.server.ts").includes("cast: (opts.cast || []).map((c) => ({ name: c.name, desc: c.look, kind: c.kind }))"));
   // A TOLD story keeps the creature in its cast (seen only the way the idea sees it)…
   assert.ok(eng.includes("${noSlop}${actedThreat ? \"\" : chosenThreat(threatNames, acted)}`"));
