@@ -603,7 +603,11 @@ async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain =
   const key = (process.env.ANTHROPIC_API_KEY || "").trim();
   if (!key) throw new Error("no ANTHROPIC_API_KEY");
   const model = (process.env.THINKING_WRITER_MODEL || "").trim() || "claude-opus-5-5";
-  const schema = opts.jsonSchema?.schema;
+  // (structured outputs want every object closed — 'additionalProperties' must be explicitly false: the first live call, 12-18)
+  const closed = (v: unknown): unknown => Array.isArray(v) ? v.map(closed) : v && typeof v === "object"
+    ? Object.fromEntries([...Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, closed(x)]), ...((v as { type?: unknown }).type === "object" ? [["additionalProperties", false]] : [])])
+    : v;
+  const schema = opts.jsonSchema?.schema ? (closed(opts.jsonSchema.schema) as Record<string, unknown>) : undefined;
   const ask = schema && plain
     ? `${prompt}\n\nAnswer with ONLY one JSON object matching this JSON Schema — no other text:\n${JSON.stringify(schema)}`
     : prompt;
