@@ -385,6 +385,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       }
       const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
+      // (the owner, 12-18: "review render for fixes" — every call's exact words are in the log, so a film can be read against them)
+      if (process.env.LEAN_LOG_PROMPTS !== "off") { const p = String((body as Record<string, unknown>).prompt ?? JSON.stringify((body as Record<string, unknown>).multi_prompt ?? "")); for (let at = 0, n = 1; at < p.length; at += 900, n++) deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} prompt ${n}/${Math.ceil(p.length / 900)}: ${p.slice(at, at + 900)}`); }
       rid = await deps.submit(engine.model, body);
       state.calls[key] = { rid };
       await save();

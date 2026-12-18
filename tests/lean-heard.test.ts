@@ -216,3 +216,25 @@ test("a bulb that breaks in the LAST shot is seen bursting; a person beside the 
   assert.match(shot(2).prompt, /NEVER calm beside/);
   assert.doesNotMatch(shot(1).prompt, /NEVER calm beside/);
 });
+
+test("the camera fits the shot: the writer's framing leads; a thing or a crossing is never a face close-up; a shape is the creature (round 29)", () => {
+  const people = [{ name: "JAMAL", id: "tunde" }, { name: "THE KEEPER", id: "keeper", creature: true }] as never;
+  const B = "the basement";
+  const scenes = [
+    { where: "the living room", visual: "JAMAL hangs an ornament.", caption: "JAMAL: Star's downstairs." },
+    { where: B, visual: "JAMAL digs through a box.", caption: "JAMAL: Found it." },
+    { where: B, visual: "Close on the single bare bulb, swaying.", caption: "" },
+    { where: B, visual: "The bare bulb bursts in a rain of glass.", caption: "", beat: "react" },
+    { where: B, visual: "JAMAL walks backward toward the stairs.", caption: "JAMAL: Nope.", beat: "single" },
+    { where: B, visual: "JAMAL's POV: deep in the far corner, a tall hooded shape sits in the black.", caption: "" },
+  ];
+  const shots = (leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string; frame: string }>; elements: Array<{ name: string }> }>);
+  const shot = (n: number) => shots.flatMap((c) => c.shots).find((x) => x.index === n)!;
+  assert.equal(shot(2).frame, "own");
+  assert.doesNotMatch(shot(2).prompt, /Medium shot|Close-up of/);
+  assert.equal(shot(3).frame, "wide");
+  assert.notEqual(shot(4).frame, "close-up");
+  assert.equal(shot(5).frame, "own");
+  const povCall = shots.find((c) => c.shots.some((x) => x.index === 5))!;
+  assert.ok(povCall.elements.some((e) => /KEEPER/.test(e.name)));
+});

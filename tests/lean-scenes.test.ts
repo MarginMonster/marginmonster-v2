@@ -169,7 +169,7 @@ test("framing: a scene's first shot wide; then the writer's beat — single/reac
   const calls = leanCalls({ scenes: TWELFTH, people: NURSES, genre: "horror" });
   // (the twelfth's beats: hold two over single hold | two single insert two | single insert two reveal)
   assert.deepEqual(calls.map((c) => c.shots.map((s) => s.frame)), [
-    ["wide", "medium", "over-the-shoulder", "close-up", "medium"],
+    ["wide", "medium", "over-the-shoulder", "close-up", "wide"], // (the door swinging shut is a THING's shot: wide — round 29)
     ["wide", "close-up", "insert", "medium"],
     ["wide", "insert", "medium", "medium"],
   ]);
@@ -384,7 +384,7 @@ test("a shot with no feeling of its own is told none — the engine never invent
   }
   // a silent shot with no feel of its own: its people, and nothing said of how they feel
   const twelfth = leanCalls({ scenes: TWELFTH, people: NURSES, genre: "horror" });
-  assert.match(twelfth[0].shots[4].prompt, /^In @Image1\. Medium shot of @Element1 and @Element2\. The door swings shut/);
+  assert.match(twelfth[0].shots[4].prompt, /^In @Image1\. Wide shot of [^.]+\. The door swings shut/);
   // the writer's fields, read the engine's way (acted-grammar.ts → feelingOf): the face, then the voice; the same words once
   assert.deepEqual(shotFeeling({ feel: "hopeful.", tone: "hopeful" }), { feel: "hopeful", tone: "" });
   assert.deepEqual(shotFeeling({ tone: "low, uneasy" }), { feel: "", tone: "low, uneasy" });

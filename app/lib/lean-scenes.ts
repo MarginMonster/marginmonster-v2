@@ -428,7 +428,7 @@ export function shotFeeling(s: { feel?: unknown; tone?: unknown }): { feel: stri
   return { feel, tone: tone && tone.toLowerCase() !== felt.toLowerCase() ? tone : "" };
 }
 
-export type LeanFrame = "wide" | "medium" | "close-up" | "over-the-shoulder" | "insert";
+export type LeanFrame = "wide" | "medium" | "close-up" | "over-the-shoulder" | "insert" | "own";
 export type LeanShot = {
   /** the shot's index in the script */
   index: number;
@@ -547,6 +547,8 @@ function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTur
       //  the camera sat where her head would be and OMAR spoke into the lens: the review of "Found In Translation Chaos")
       case "over-the-shoulder": return `Over-the-shoulder shot: ${o.listener}'s shoulder and the back of their head in the foreground, ${speaker} facing them.`;
       case "insert": return "Close-up insert, no faces:";
+      // (the writer framed the shot itself — "Wide:", "Close on the bulb", "JAMAL's POV" — its own words lead, nothing added)
+      case "own": return "";
       default: return `Medium shot${who ? ` of ${who}` : ""}${silentFeel}.`;
     }
   };
@@ -581,12 +583,29 @@ function shotWords(o: { frame: LeanFrame; kind: LeanShot["kind"]; turns: LeanTur
  *  one) — handed over as elements with the people its shots name; `sides`: which of the two the picture has on the left. */
 /** someone ARRIVING in the shot's words — "comes down off the bottom step into the basement", "walks in", "enters" */
 const ARRIVES = /\b(?:enters?|entering|arrives?|arriving|(?:comes?|coming|came|walks?|walking|steps?|stepping|runs?|running|hurries|hurrying|rushes|rushing|bursts?|creeps?|creeping|descends?|descending|appears?|appearing)\b[^.;]{0,40}?\b(?:in|into|down|through|onto|off|from))\b/i;
+/** A SHAPE IS THE CREATURE (round 29: "a tall hooded shape sits half-resolved in the black" — never named, so THE KEEPER's
+ *  pictures were not sent and Kling drew a strange patterned thing in the doorway). In a film with ONE creature, a shot that
+ *  speaks of an unnamed shape, figure or silhouette and names no creature is told it is that creature, as a shape: its picture
+ *  goes with the shot. LEAN_SHAPE_IS_THING=off: as before. */
+export function shapesAreTheThing<T extends { visual?: unknown }>(scenes: ReadonlyArray<T>, people: ReadonlyArray<LeanPerson>): T[] {
+  const things = people.filter((p) => p.creature);
+  if (process.env.LEAN_SHAPE_IS_THING === "off" || things.length !== 1) return [...scenes];
+  const t = things[0];
+  const tok = nameToken(t.name);
+  const re = /\b((?:a|an|the)\s+(?:(?:tall|thin|dark|pale|hooded|black|hunched|still|motionless|crooked|robed|faceless|human)[ ,-]+){0,3}(?:shape|figure|silhouette|form|outline))\b/i;
+  return scenes.map((s) => {
+    const v = String(s.visual || "");
+    if (!re.test(v) || namedIn([v], [t]).length || !tok) return s;
+    return { ...s, visual: v.replace(re, `$1 — ${t.name}, barely seen —`) };
+  });
+}
+
 export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: ReadonlyArray<LeanPerson>; /** the length asked, in seconds (stretchToLength) */ targetSeconds?: number; genre?: string | null; topic?: string | null; present?: Readonly<Record<string, ReadonlyArray<string>>>; sides?: Readonly<Record<string, { left: string; right: string }>>; maxSeconds?: number }): LeanCall[] {
   // (each person by the one word the script calls them — "SIGNORA CONTI" is CONTI: the lines' labels and the actions say
   //  "CONTI"/"Conti", and matched by her first word, "signora", she was never found — Kling was told of a faceless "CONTI" who
   //  spoke and patted shoulders, and made one up: the "second Omar". personName)
   o = { ...o, people: o.people.map((p) => ({ ...p, name: personName(p.name) })) };
-  const scenes = o.scenes || [];
+  const scenes = shapesAreTheThing(o.scenes || [], o.people);
   const wheres = enginePlaceWheres(scenes, o.topic);
   const keys = wheres.map(placeKeyOf);
   // (the dark CARRIES on into the next place until a shot relights — the owner on round 14: "The light dimmed then came back on
@@ -731,6 +750,20 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       listenersAt[k] = listenerP;
       // (over the shoulder only with THIS shot's listener to look past — else a close-up)
       if (frame === "over-the-shoulder" && (!speakerTok || !listener)) frame = "close-up";
+      // (THE CAMERA FITS THE SHOT — round 29: "Close-up of @Element1. The bulb bursts… @Element2 glides at @Element1" filmed only his
+      //  face, so the burst and the charge were never seen; "Close-up of @Element1 walks down three steps" never showed the stairs;
+      //  "Medium shot. Close on the bulb" gave two framings. The writer's own framing leads when it gives one; a shot whose
+      //  subject is a THING ("The bulb bursts", "A silver ornament rolls") or that MOVES across the room is never a face's
+      //  close-up. LEAN_WRITER_FRAME=off: as before.)
+      if (process.env.LEAN_WRITER_FRAME !== "off" && kind !== "insert") {
+        const v0 = String(s.visual || "");
+        const art = /^\s*(the|a|an)\s+(\S+)/i.exec(v0);
+        const thingLed = !!art && art[2] !== art[2].toUpperCase();
+        const travels = /\b(?:walks?|walking|runs?|running|glides?|gliding|charges?|charging|lunges?|lunging|backs? (?:away|into|up|toward)|stumbles?|descends?|climbs?|crosses|crossing|rushes?|rushing|rolls?|rolling|bursts?|explodes?|shatters?|falls?|drags?)\b/i.test(v0);
+        if (/^\s*(?:(?:extreme |very )?wide|medium|close(?:-up| on| up)|insert|low[- ]angle|high[- ]angle|overhead|from (?:behind|above|below)|over[- ]the[- ]shoulder|pov\b)/i.test(v0) || /^\s*\S+(?:\s\S+)?['’]s POV\b/i.test(v0)) frame = "own";
+        else if (thingLed && (frame === "close-up" || frame === "medium")) frame = "wide";
+        else if (frame === "close-up" && travels) frame = "medium";
+      }
       // (THIS shot's own feeling and delivery — never the genre's: an insert is a thing, and has none)
       const feeling = kind === "insert" ? { feel: "", tone: "" } : shotFeeling(s);
       // (where its people are — names as their elements' tags; an insert has nobody, so none)
