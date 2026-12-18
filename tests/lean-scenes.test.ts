@@ -157,7 +157,8 @@ test("speaker tags: each line is `@ElementN says: \"<line>\"` — N the speaker'
       // (said TO the other one of the two — never to the speaker; to nobody only when the shot has the speaker ALONE, or the
       //  call has nobody else: the eleventh's JAMAL line, split off into a 6 s part of its own, names only him)
       const src = script[s.index];
-      if (/\balone\b/i.test(String(src.visual || "")) || c.elements.length === 1) assert.equal(m![1], undefined, s.prompt);
+      // (…or the line is said to oneself — "mouths the words to himself": round 30, no listener)
+      if (/\balone\b|\bto (?:himself|herself|themselves)\b|\bmutter/i.test(`${String(src.visual || "")} ${String((src as { tone?: string }).tone || "")}`) || c.elements.length === 1) assert.equal(m![1], undefined, s.prompt);
       else assert.ok(m![1] && Number(m![1]) !== n, s.prompt);
       // a name in the words is its tag; no name is left untagged
       for (const e of c.elements) assert.ok(!new RegExp(`\\b${e.name}\\b`, "i").test(s.prompt.replace(/"[^"]*"/g, "")), `${e.name} left as a name in: ${s.prompt}`);

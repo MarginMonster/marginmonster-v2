@@ -238,3 +238,21 @@ test("the camera fits the shot: the writer's framing leads; a thing or a crossin
   const povCall = shots.find((c) => c.shots.some((x) => x.index === 5))!;
   assert.ok(povCall.elements.some((e) => /KEEPER/.test(e.name)));
 });
+
+test("someone who appears only in a place's LAST shot is not sent to its earlier calls; a line muttered to oneself has no listener (round 30)", () => {
+  const people = [{ name: "JAMAL", id: "tunde" }, { name: "VALENTINA", id: "valentina" }, { name: "THE KEEPER", id: "keeper", creature: true }] as never;
+  const B = "the basement, cluttered with boxes";
+  const scenes = [
+    { where: "the living room", visual: "Wide: JAMAL and VALENTINA hang ornaments.", caption: "VALENTINA: Star's downstairs." },
+    { where: B, visual: "Wide: JAMAL drags a carton off a shelf.", caption: "JAMAL: Flat box, gold star.", tone: "muttering to himself" },
+    { where: B, visual: "Medium, low: an ornament rolls to JAMAL's boot.", caption: "" },
+    { where: B, visual: "Close on JAMAL's face, staring at the corner.", caption: "" },
+    { where: B, visual: "Wide: THE KEEPER glides out of the corner at JAMAL.", caption: "" },
+    { where: B, visual: "Wide: JAMAL staggers back into the stair light.", caption: "" },
+    { where: B, visual: "Wide from the floor: VALENTINA leans into the doorway at the top, hand on the frame.", caption: "VALENTINA: Jamal?" },
+  ];
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }>; elements: Array<{ name: string }> }>;
+  const first = calls.find((c) => c.shots.some((x) => x.index === 1))!;
+  assert.ok(!first.elements.some((e) => e.name === "VALENTINA"), JSON.stringify(first.elements.map((e) => e.name)));
+  assert.doesNotMatch(first.shots.find((x) => x.index === 1)!.prompt, /says to/);
+});

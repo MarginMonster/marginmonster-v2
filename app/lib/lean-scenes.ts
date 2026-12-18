@@ -682,9 +682,14 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     // (A VOICE FROM ANOTHER ROOM IS NOT SENT — round 22: "MEI: (from upstairs) Danny?" in the basement made her an element there,
     //  and an element is drawn. A speaker no shot of this place SHOWS is heard only: their picture stays home. LEAN_VOICE_ELEMENTS=on: as before.)
     if (process.env.LEAN_VOICE_ELEMENTS !== "on") {
-      const sceneIdx = drafts.filter((x) => x.scene === d.scene).flatMap((x) => x.idx); // (THIS scene only — round 25: Valentina came down later, and counting the whole basement sent her picture from its first shot)
+      const sceneIdx = drafts.filter((x) => x.scene === d.scene).flatMap((x) => x.idx);
+      // (…but someone whose FIRST shot in this scene is an ARRIVAL after this call is not here yet — round 30: VALENTINA came to
+      //  the stairwell door in the basement's last shot, and the calls before it were sent her picture)
+      const upTo = Math.max(...d.idx);
+      const arrivesLater = (p: LeanPerson): boolean => { const first = sceneIdx.filter((n) => namedIn([seenOnly(String(scenes[n]?.visual || ""), String(scenes[n]?.where || ""))], [p]).length).sort((x, y) => x - y)[0]; return first !== undefined && first > upTo && (ARRIVES.test(String(scenes[first]?.visual || "")) || /\b(?:leans? into|steps? into|appears?|comes? down|at the top of the stairs)\b/i.test(String(scenes[first]?.visual || ""))); }; // (THIS scene only — round 25: Valentina came down later, and counting the whole basement sent her picture from its first shot)
       const placeShown = new Set(namedIn(sceneIdx.map((n) => scenes[n] || {}).map((x) => seenOnly(String(x?.visual || ""), String(x?.where || ""))), o.people).map((p) => nameToken(p.name)));
       for (let n = seen.length - 1; n >= 0; n--) if (!placeShown.has(nameToken(seen[n].name)) && !(o.present?.[d.placeKey] || []).some((m) => nameToken(m) === nameToken(seen[n].name))) seen.splice(n, 1);
+      if (process.env.LEAN_ARRIVES_LATER !== "off") for (let n = seen.length - 1; n >= 0; n--) if (arrivesLater(seen[n])) seen.splice(n, 1);
     }
     const speakers = new Set(turnsAt.flat().map((t) => nameToken(t.speaker)).filter(Boolean));
     // (more than 7 of ours: whoever SPEAKS is kept first — in the order they come — then the rest as they come)
@@ -742,10 +747,12 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
         for (let a = k + 1; a < turnsAt.length; a++) for (const t of turnsAt[a]) { const n = nameToken(t.speaker); if (n && n !== speakerTok) return n; }
         return "";
       })();
-      const partner = speakerTok && partnerTok && !alone ? elements.find((p) => nameToken(p.name) === partnerTok) : undefined;
+      // (round 30: "muttering to himself" was sent as "says to @Element2" — a line said to oneself has no listener)
+      const selfTalk = process.env.LEAN_SELF_TALK !== "off" && /\bto (?:himself|herself|themselves|themself)\b|\bunder (?:his|her|their) breath\b|\bmutter/i.test(`${String(s.tone || "")} ${String(s.feel || "")} ${String(s.caption || "")} ${String(s.visual || "")}`);
+      const partner = speakerTok && partnerTok && !alone && !selfTalk ? elements.find((p) => nameToken(p.name) === partnerTok) : undefined;
       // (the shot's own words still choose when the one they name SPEAKS in this call — "hands Hana a cup, says…")
       const speaksHere = (p?: LeanPerson) => !!p && turnsAt.some((ts) => ts.some((t) => nameToken(t.speaker) === nameToken(p.name)));
-      const listenerP = (speaksHere(hereOther) ? hereOther : partner || hereOther) || (others.length && !alone ? others[0] : undefined);
+      const listenerP = (speaksHere(hereOther) ? hereOther : partner || hereOther) || (others.length && !alone && !selfTalk ? others[0] : undefined);
       const listener = listenerP ? tag(listenerP.name) : "";
       listenersAt[k] = listenerP;
       // (over the shoulder only with THIS shot's listener to look past — else a close-up)
@@ -802,7 +809,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       // (round 28: JAMAL stood calmly beside THE KEEPER — a person in the same shot as the creature is never at ease with it)
       const reacts = process.env.LEAN_REACTS !== "off" && thing && looker ? ` ${tag(looker.name)} is NEVER calm beside ${tag(thing.name)}: frozen rigid with fear, or recoiling — stumbling back, hands up, breath ragged — the fear in the whole body.` : "";
       const burst = process.env.LEAN_LIGHTS_OUT !== "off" && !darkSet.has(d.idx[k]) && (darkSet.has(d.idx[k] + 1) || (d.idx[k] === scenes.length - 1 && lightDies(String(s.visual || "")))) ? " We SEE it happen in this shot: the light bursts in a flash of sparks and falling glass, and the room drops dark before the shot ends." : "";
-      const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
+      const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room is DIM, lit only by the spill from a doorway, a phone or a flashlight, yet bright enough that faces and whatever moves are clearly seen." : "";
       return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + reacts + burst + dark };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
@@ -1000,7 +1007,7 @@ export function seenOnly(visual: string, where = ""): string {
   const v = String(visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, "");
   // (a shot SET on the stairs or upstairs has its own people there — only elsewhere-placing words in another place count)
   if (/stair|upstairs|landing|hall/i.test(where)) return v;
-  const UP = "(?:at the top of the (?:stairs|steps|stairwell)|upstairs|far above|far up the stairs|in the (?:lit )?doorway (?:above|at the top|far up))";
+  const UP = "(?:at the top of the (?:stairs|steps|stairwell)|upstairs|far above|far up the stairs|in(?:to)? the (?:lit |open )?doorway (?:above|at the top|far up))";
   return v
     // (round 27: "toward the lit stairwell where VALENTINA calls down" — a NAME that CALLS/SHOUTS DOWN or FROM upstairs, or stands
     //  in the stairwell, is a voice from another floor, not a person in this room)
