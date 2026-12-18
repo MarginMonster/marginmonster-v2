@@ -960,6 +960,8 @@ export function seenOnly(visual: string, where = ""): string {
   if (/stair|upstairs|landing|hall/i.test(where)) return v;
   const UP = "(?:at the top of the (?:stairs|steps|stairwell)|upstairs|far above|far up the stairs|in the (?:lit )?doorway (?:above|at the top|far up))";
   return v
-    .replace(new RegExp(`\\b\\p{Lu}[\\p{L}'’-]+\\b[^.;—]{0,40}?\\b${UP}`, "gu"), " ")
-    .replace(new RegExp(`\\b${UP}[^.;—]{0,30}?\\b(?:where|as)\\s+\\p{Lu}[\\p{L}'’-]+`, "giu"), " ");
+    // ("…toward the doorway at the top of the stairs where VALENTINA stands" first; then a NAME whose own words put them up there —
+    //  never one LOOKING up there: "JAMAL lifts his head toward the doorway at the top of the stairs" is Jamal in the basement)
+    .replace(new RegExp(`\\b${UP}[^.;—]{0,60}?\\b(?:where|as)\\s+\\p{Lu}[\\p{L}'’-]+`, "giu"), " ")
+    .replace(new RegExp(`\\b\\p{Lu}[\\p{L}'’-]+\\b([^.;—]{0,60}?)\\b${UP}`, "gu"), (m, gap: string) => (/\b(?:toward|towards|up at|looks?|looking|glances?|stares?|staring|calls?|shouts?|yells?|head|turns?|eyes|gaze)\b/i.test(gap) ? m : " "));
 }
