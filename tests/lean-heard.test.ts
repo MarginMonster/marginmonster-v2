@@ -177,3 +177,11 @@ test("a person looking at the creature faces it — never with it behind their b
   assert.match(shots.find((x) => x.index === 1)!.prompt, /FACES/);
   assert.doesNotMatch(shots.find((x) => x.index === 0)!.prompt, /FACES/);
 });
+
+test("no visible breath is told to Kling (the owner 12-18: 'the breath looks too ai')", () => {
+  const people = [{ name: "JAMAL", id: "tunde" }] as never;
+  const scenes = [{ where: "the basement", visual: "JAMAL, breath steaming, drags a bin off the shelf.", caption: "" }];
+  const [c] = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ prompt: string }> }>;
+  assert.doesNotMatch(c.shots[0].prompt, /breath/i);
+  assert.match(c.shots[0].prompt, /drags a bin/);
+});

@@ -737,7 +737,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const prompt = shotWords({
         frame, kind, turns,
         // (an insert that READS something says what it reads — the clock insert came out at the wrong time: the review)
-        visual: kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre),
+        visual: noBreath(kind === "insert" ? String(s.visual || s.thing || "") : plainPeople(String(s.visual || ""), o.genre)),
         reads: kind === "insert" ? readsOf(s.reads) : "",
         feel: feeling.feel,
         tone: kind === "spoken" ? feeling.tone : "",
@@ -970,4 +970,17 @@ export function seenOnly(visual: string, where = ""): string {
     //  never one LOOKING up there: "JAMAL lifts his head toward the doorway at the top of the stairs" is Jamal in the basement)
     .replace(new RegExp(`\\b${UP}[^.;—]{0,60}?\\b(?:where|as)\\s+\\p{Lu}[\\p{L}'’-]+`, "giu"), " ")
     .replace(new RegExp(`\\b\\p{Lu}[\\p{L}'’-]+\\b([^.;—]{0,60}?)\\b${UP}`, "gu"), (m, gap: string) => (/\b(?:toward|towards|up at|looks?|looking|glances?|stares?|staring|calls?|shouts?|yells?|head|turns?|eyes|gaze)\b/i.test(gap) ? m : " "));
+}
+
+/** NO VISIBLE BREATH (the owner, 2026-12-18: "the breath looks too ai"): breath that fogs, clouds or steams is taken out of what
+ *  Kling is told. LEAN_NO_BREATH=off: as before. */
+export function noBreath(text: string): string {
+  if (process.env.LEAN_NO_BREATH === "off") return text;
+  return String(text || "")
+    .replace(/,?\s*(?:with\s+)?(?:(?:his|her|their|the)\s+)?breath(?:s)?\s+(?:already\s+|suddenly\s+|now\s+)?(?:fogging|clouding|steaming|misting|smoking|going|showing|hanging|visible|white|grey|gray|pluming)[^,.;—]*/giu, "")
+    .replace(/,?\s*(?:a\s+)?(?:cloud|puff|plume)s?\s+of\s+(?:white\s+|visible\s+)?breath[^,.;—]*/giu, "")
+    .replace(/\s*(?:huffs?|lets?|blows?|breathes?)\s+out\s+a\s+breath\s+that\s+(?:fogs|clouds|steams|mists|hangs)[^,.;—]*?(?=\s+and\b|[,.;—]|$)(?:\s+and(?=\s))?/giu, "")
+    .replace(/\b(\p{Lu}[\p{L}]+),\s+(?=\p{Ll})(?![^,]*,)/gu, "$1 ")
+    .replace(/,?\s*(?:as\s+)?(?:he|she|they)\s+(?:can\s+)?see(?:s)?\s+(?:his|her|their)\s+(?:own\s+)?breath[^,.;—]*/giu, "")
+    .replace(/\s{2,}/g, " ").replace(/\s+([,.;])/g, "$1");
 }
