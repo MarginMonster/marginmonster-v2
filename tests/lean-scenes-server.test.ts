@@ -456,3 +456,12 @@ test("THE PLACE IS DRAWN EMPTY by default — never the board's picture with the
   assert.deepEqual(s.asked[0].body.image_urls, [`${BASE}/renders/lean-place-1.jpg`], "the empty room is @Image1, not the board's still");
   assert.ok(Object.keys(lastLean(f).places).every((k) => k.startsWith("empty:")), "kept apart from a board picture of the same place");
 });
+
+test("the film wears the board's outfit — the portrait's, never a sweater the writer named (rounds 25–28)", async () => {
+  const s = stand({ admin: true, kept: { ckCastLooks: JSON.stringify({ jamal: "A man in his twenties with a full beard, wearing a dark blue t-shirt", valentina: "A woman with long black hair, wearing a dark green velvet blazer over layered pearl necklaces" }) } });
+  await leanFilm(film({ chosen: "kling4", treatment: { title: "T", scenes: TWELFTH, cast: ["VALENTINA, a nurse wearing a red wool sweater", "JAMAL, a nurse wearing a cream knit sweater"] } } as never), s.deps);
+  const all = JSON.stringify(s.asked.map((a) => a.body));
+  assert.match(all, /dark blue t-shirt/);
+  assert.match(all, /green velvet blazer/);
+  assert.doesNotMatch(all, /cream knit sweater|red wool sweater/);
+});

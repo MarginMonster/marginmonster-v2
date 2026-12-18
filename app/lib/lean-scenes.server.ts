@@ -247,10 +247,22 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
   // ONE OUTFIT A FILM (lean-scenes.ts → wearOf; the owner: "mei attire change… from a white shirt to black shirt"): what each
   // cast entry says they wear rides at their first mention in every call — our actors' photos are all one plain dark tee,
   // so without words every call dressed them its own way.
+  const boardLooks = parse(await deps.kept(o.jobId, "ckCastLooks")) as Record<string, unknown>;
+  const boardWear = (name: string): string => {
+    if (process.env.LEAN_BOARD_WEAR === "off") return "";
+    const k = Object.keys(boardLooks).find((x) => !x.startsWith("@") && nameToken(x) === nameToken(name));
+    const worn = Object.keys(boardLooks).find((x) => x.startsWith("@worn:") && nameToken(x.slice(6)) === nameToken(name));
+    if (worn && typeof boardLooks[worn] === "string") return `wearing ${String(boardLooks[worn]).replace(/^wearing\s+/i, "")}`;
+    const w = k && typeof boardLooks[k] === "string" ? wearOf(String(boardLooks[k])) : "";
+    return w;
+  };
   const entryOf = (name: string): string => (Array.isArray(o.treatment.cast) ? (o.treatment.cast as unknown[]).map(String).find((e) => nameToken(e.split(/[,:—–(]/)[0]) === nameToken(name)) || "" : "");
   const people: LeanPerson[] = [
     // (no outfit in the script: our actor wears what their photos show — the one plain tee — in every call, never a new one)
-    ...castPeople.map((p) => { const wear = wearOf(entryOf(p.name)) || (ELEMENT_CAST_IDS.includes(p.id) ? PHOTO_WEAR : ""); return wear && !p.look ? { ...p, look: wear } : p; }),
+    // (2026-12-18, rounds 25–28: the board's pictures dressed JAMAL in his portrait's navy tee, then the film put him in whatever
+    //  sweater the writer named — the pictures he approved were not the film. One outfit: the board's — the story's wardrobe when
+    //  the film was dressed for it ("@worn:"), else what their portrait shows. LEAN_BOARD_WEAR=off: the writer's words, as before.)
+    ...castPeople.map((p) => { const wear = boardWear(p.name) || wearOf(entryOf(p.name)) || (ELEMENT_CAST_IDS.includes(p.id) ? PHOTO_WEAR : ""); return wear && !p.look ? { ...p, look: wear } : p; }),
     ...figures.filter((f) => playedBy[f.id] || faces[f.id]).map((f) => (playedBy[f.id]
       // (one of our actors plays them: the face is the actor's, the clothes are the writer's — "a tailored grey suit")
       ? { name: f.name, id: playedBy[f.id], look: [stockLook(playedBy[f.id]).replace(/,?\s*wearing .*$/i, ""), wearOf(f.look)].filter(Boolean).join(", ") }
