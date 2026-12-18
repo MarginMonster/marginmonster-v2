@@ -201,3 +201,18 @@ test("someone who calls down and comes down LATER is not in the basement calls b
   const after = calls.find((c) => c.shots.some((x) => x.index === 4))!;
   assert.ok(after.elements.some((e) => e.name === "VALENTINA"));
 });
+
+test("a bulb that breaks in the LAST shot is seen bursting; a person beside the creature is never calm (round 28)", () => {
+  const people = [{ name: "JAMAL", id: "tunde" }, { name: "THE KEEPER", id: "keeper", creature: true }] as never;
+  const scenes = [
+    { where: "the living room", visual: "JAMAL hangs an ornament.", caption: "JAMAL: Star's downstairs." },
+    { where: "the basement", visual: "JAMAL digs through a box.", caption: "" },
+    { where: "the basement", visual: "JAMAL stares at THE KEEPER in the corner.", caption: "" },
+    { where: "the basement", visual: "The bulb above JAMAL bursts.", caption: "" },
+  ];
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }> }>;
+  const shot = (n: number) => calls.flatMap((c) => c.shots).find((x) => x.index === n)!;
+  assert.match(shot(3).prompt, /We SEE it happen/);
+  assert.match(shot(2).prompt, /NEVER calm beside/);
+  assert.doesNotMatch(shot(1).prompt, /NEVER calm beside/);
+});

@@ -7416,6 +7416,8 @@ const LIGHT_DIES = /\b(?:bulb|light|lights|lamp|lamps|fluorescent|tube|power)\b[
 const LIGHT_BACK = /\b(?:(?:the )?(?:lights?|lamps?|bulb) (?:come|comes|came|flicker|flickers|flickered|blink|blinks) (?:back )?on|power (?:comes|came) back|(?:pulls|tugs|yanks|pulled|tugged|yanked) (?:on )?(?:the|a) (?:pull-?)?(?:chain|cord|string)|(?:flips|flicks|hits|flipped|flicked) (?:the|a) (?:wall )?switch|(?:switches|flips|turns|switched|flipped|turned) (?:on )?(?:the|a) (?:light|lamp)(?: on)?)\b/i; // (a flashlight or a phone torch is a light in the dark, not the room lit again)
 // a shot that says it is still dark — after the light has died somewhere in the film, whatever the writer called the place
 const STILL_DARK = /\b(?:in the dark left by|blown bulb|dead bulb|near-black|near black|pitch[- ](?:black|dark)|unlit|in the darkness|in the dark\b)/i;
+/** Does this VISUAL say the light dies here? (round 28: the bulb broke in the film's LAST shot, which no later shot marked) */
+export const lightDies = (v: string): boolean => LIGHT_DIES.test(String(v || ""));
 export function lightsOutShots(o: { visuals: ReadonlyArray<string | null | undefined>; places: ReadonlyArray<string>; env?: Record<string, string | undefined> }): Set<number> {
   const out = new Set<number>();
   if ((o.env ?? process.env).ACTED_LIGHTS_OUT === "off") return out;
