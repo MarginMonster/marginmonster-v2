@@ -681,9 +681,9 @@ import { LEAN_SHOT_SECONDS, OLD_SHOT_SECONDS, leanShotCount, leanTargetSeconds, 
 
 test("seconds, not shots: 52 s asked is 12 lean shots (not 9), and held to ~52 s", () => {
   assert.equal(OLD_SHOT_SECONDS, 5.8);
-  assert.equal(LEAN_SHOT_SECONDS, 3.5);
-  assert.equal(leanShotCount(9), 15);
-  assert.equal(leanTargetSeconds(15), 53);
+  assert.equal(LEAN_SHOT_SECONDS, 4.5);
+  assert.equal(leanShotCount(9), 12);
+  assert.equal(leanTargetSeconds(12), 54);
   assert.equal(leanShotCount(0), 1);
 });
 
@@ -695,8 +695,8 @@ test("stretchToLength: short films stretched evenly to the seconds asked — nev
   assert.ok(out.every((s) => s <= 8));
   const total = out.reduce((a, b) => a + b, 0);
   // (a second a shot at most — the rest of the length is the writer's to fill with lines, not dead air)
-  assert.deepEqual(out, [4, 2, 5, 4, 3]);
-  assert.equal(total, 18);
+  assert.deepEqual(out, [5, 2, 6, 5, 4]);
+  assert.equal(total, 22);
   assert.deepEqual(stretchToLength(secs, ins, 10), secs, "never shortened");
   assert.deepEqual(stretchToLength(secs, ins, undefined), secs, "no seconds asked: as written");
   // every shot already at 8: the most the model gives — no further
@@ -714,14 +714,14 @@ test("a wordless shot is as long as the writer says — 1 second for a glance, s
   assert.deepEqual(c.shots.slice(1, 3).map((s) => s.seconds), [1, 4]);
 });
 
-test("a film short of the seconds asked is stretched at most a second a shot — never padded with dead air (\"Hit It Again\": not natural)", () => {
+test("a film short of the seconds asked is stretched at most two seconds a shot (2026-12-17: fewer, longer shots) — never padded with dead air (\"Hit It Again\": not natural)", () => {
   const where = "a kitchen";
   const scenes: LeanScriptShot[] = Array.from({ length: 12 }, (_, i) => ({ visual: i % 2 ? "Mei looks up." : "Omar shrugs.", caption: i % 2 ? "MEI: Seriously?" : "OMAR: Yeah.", where }));
   const short = leanCalls({ scenes, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "drama" });
   const held = leanCalls({ scenes, people: [{ name: "MEI", id: "mei" }, { name: "OMAR", id: "omar" }], genre: "drama", targetSeconds: 52 });
   const sum = (cs: typeof short) => cs.reduce((n, c) => n + c.seconds, 0);
   assert.ok(sum(short) < 40, `as written: ${sum(short)} s`);
-  assert.ok(sum(held) > sum(short) && sum(held) <= sum(short) + 12, `stretched a second a shot at most: ${sum(short)} → ${sum(held)} s`);
+  assert.ok(sum(held) > sum(short) && sum(held) <= sum(short) + 24, `stretched two seconds a shot at most: ${sum(short)} → ${sum(held)} s`);
   assert.ok(held.every((c) => c.seconds <= 30));
 });
 

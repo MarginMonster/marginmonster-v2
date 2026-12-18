@@ -80,7 +80,10 @@ export const SHOT_MAX_SECONDS = 8;
  *  the shots to the length asked when they still add up short (stretchToLength). */
 // (3.5, was 4.5 — a shot is now its line and a breath, not a line and a second plus padding: "Hit It Again", 2026-12-07.
 //  So the writer is asked for more lines to fill the length asked — talk, not dead air.)
-export const LEAN_SHOT_SECONDS = 3.5;
+// (5.5, was 3.5 — the owner, 2026-12-17: "Maybe we are making it too advanced… the sequencing appears to be continuously breaking.
+//  We maybe need simpler stories / simpler rules / simpler things". FEWER, LONGER shots: a 64 s film is 12 shots, not 15 — fewer
+//  joins to break. Each shot holds one action through, not one line.)
+export const LEAN_SHOT_SECONDS = 4.5;
 export const OLD_SHOT_SECONDS = 5.8;
 /** The shots a lean film's writer is asked for, for the page's count of `asked` shots at the old pace. */
 export const leanShotCount = (asked: number): number => Math.max(1, Math.round((Math.max(0, Number(asked) || 0) * OLD_SHOT_SECONDS) / LEAN_SHOT_SECONDS));
@@ -90,7 +93,7 @@ export const leanTargetSeconds = (shots: number): number => Math.round(Math.max(
  *  SHOT_MAX_SECONDS, whole seconds. Never shortened; no target: as they were. */
 /** (no shot is stretched more than this past its own length — the padding was dead air: "Hit It Again", 2026-12-07. A film
  *  still short of the length asked runs a little short; the writer is asked for enough lines to fill it.) */
-export const STRETCH_MAX_ADD_SECONDS = 1;
+export const STRETCH_MAX_ADD_SECONDS = 2; // (2, was 1 — fewer, longer shots hold their action: 2026-12-17)
 export function stretchToLength(secs: ReadonlyArray<number>, insert: ReadonlyArray<boolean>, target?: number): number[] {
   const out = secs.map((s) => Math.max(0, Number(s) || 0));
   const own = [...out];
