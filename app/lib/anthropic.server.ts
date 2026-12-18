@@ -599,7 +599,10 @@ export async function anthropicVision(
 
 /** THE THINKING CALL (see AnthropicOptions.think): Opus 5.5, adaptive thinking, the JSON held to the schema by structured
  *  outputs. Long thinking takes minutes, so one attempt may run up to 7 minutes. */
+/** schemas the API refused once ("Schema is too complex") — asked as plain JSON from then on, no wasted call */
+const plainSchemas = new Set<string>();
 async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain = false): Promise<string> {
+  if (!plain && opts.jsonSchema && plainSchemas.has(opts.jsonSchema.name || "emit")) plain = true;
   const key = (process.env.ANTHROPIC_API_KEY || "").trim();
   if (!key) throw new Error("no ANTHROPIC_API_KEY");
   const model = (process.env.THINKING_WRITER_MODEL || "").trim() || "claude-sonnet-5-5"; // (the owner, 12-18: "Now that the writer is live, sonnet can likely handle it and should be faster")
@@ -626,6 +629,7 @@ async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain =
   }, { label: "anthropic-think", attempts: 3, totalCapMs: 60_000, timeoutMs: 420_000 });
   const bodyText = await res.text();
   if (!res.ok && res.status === 400 && schema && !plain) {
+    plainSchemas.add(opts.jsonSchema?.name || "emit");
     console.error(`[anthropic] thinking writer: the schema was refused (${bodyText.slice(0, 200)}) — asked as plain JSON`);
     return anthropicThinking(prompt, opts, true);
   }
