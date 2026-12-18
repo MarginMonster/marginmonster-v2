@@ -135,6 +135,8 @@ export type LeanDeps = {
   lastFrame?: (clipPath: string) => Promise<string>;
   /** the same /renders picture with its light gone (acted-grammar.ts → LIGHTS_OUT_GRADE) — a call that opens in the dark */
   darken?: (rel: string) => Promise<string>;
+  /** the clip graded down to the dead light (Kling lights a dark call again; the grade keeps it dark) — its new path */
+  darkenClip?: (clip: string) => Promise<string>;
   finish: (o: LeanFinishIn) => Promise<string>;
   log: (line: string) => void;
 };
@@ -391,7 +393,13 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} refused by the content checker — asked again, softer (${attempt + 1}): ${rid}`);
       }
     }
-    const clip = await deps.fetchClip(url, `${c.scene}-${c.part}`);
+    let clip = await deps.fetchClip(url, `${c.scene}-${c.part}`);
+    // (A DARK CALL IS GRADED DARK — round 18: from a darkened first picture Kling still lit the basement again. Every shot of
+    //  this call is after the light died, so the whole clip is graded down; the scare stays visible. LEAN_DARK_GRADE=off: as before.)
+    if (process.env.LEAN_DARK_GRADE !== "off" && deps.darkenClip && c.shots.length && c.shots.every((x) => /light here is DEAD/.test(String(x.prompt || "")))) {
+      const d = await deps.darkenClip(clip).catch((e) => { deps.log(`[lean] scene ${c.scene + 1} could not be graded dark: ${why(e)}`); return ""; });
+      if (d) { clip = d; deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} graded dark (the light is dead)`); }
+    }
     clips[i] = clip;
     state.calls[key] = { rid, clip };
     await save();
@@ -611,6 +619,14 @@ export const liveDeps: LeanDeps = {
     await download(url, file);
     if (!(fs.existsSync(file) && ffprobeDuration(file) > 1)) throw new Error("the clip did not download");
     return file;
+  },
+  darkenClip: async (clip) => {
+    const { runFfmpeg, ffprobeDuration } = await import("./ugc-ad-pipeline.server");
+    const out = clip.replace(/\.mp4$/i, "") + "-dark.mp4";
+    const vf = "eq=gamma=0.72:brightness=-0.07:saturation=0.72,colorbalance=bs=0.05:bm=0.03,curves=all='0/0 0.5/0.28 1/0.68',vignette=PI/4";
+    const r = await runFfmpeg(["-y", "-i", clip, "-vf", vf, "-c:v", "libx264", "-crf", "17", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "copy", out]);
+    if (r.status !== 0 || !fs.existsSync(out) || Math.abs(ffprobeDuration(out) - ffprobeDuration(clip)) > 0.2) throw new Error(`not graded (${(r.stderr || "").slice(-120)})`);
+    return out;
   },
   onDisk: (p) => !!p && fs.existsSync(p),
   lastFrame: async (clip) => {
