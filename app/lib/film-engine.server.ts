@@ -2649,7 +2649,8 @@ export async function previewFilmTreatment(opts: {
         // (the owner 12-17: "BEAT THE WRITERS ASSES TILL THE FUCKING GET IT" — read, fix, read AGAIN: up to two rounds, until a
         //  viewer finds nothing lost and nothing contradicting itself)
         // (12-17: a third read checks the last fix — the fix passes are told to change only what the notes name)
-        for (let round = 1; round <= 3; round++) {
+        // (12-18, the owner: "Cut review from three to two" — the thinking writers need fewer passes; REVIEW_ROUNDS overrides)
+        for (let round = 1; round <= Math.max(1, Number(process.env.REVIEW_ROUNDS) || 2); round++) {
         const read = await anthropicText(coldReadAsk({ genre: genreName, scenes: list }), { model: "claude-opus-5", maxTokens: 1200, jsonSchema: { name: "cold_read", schema: COLD_READ_SCHEMA as unknown as Record<string, unknown> } });
         const blind = coldReadNote(JSON.parse(read), genreName);
         // (…and THE BEAT CHECK: the idea held against the script — every beat it names is on screen)
