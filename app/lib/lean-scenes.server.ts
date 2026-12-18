@@ -622,8 +622,14 @@ export const liveDeps: LeanDeps = {
   },
   darkenClip: async (clip) => {
     const { runFfmpeg, ffprobeDuration } = await import("./ugc-ad-pipeline.server");
+    // (only a clip that came back LIT is graded — one Kling already made dark would go black: round 21. Its mid frame's mean
+    //  brightness: a relit room measured 40–70, a dark one 16–20; above 30 it was lit again.)
+    const mid = Math.max(0, ffprobeDuration(clip) / 2);
+    const probe = await runFfmpeg(["-v", "info", "-ss", mid.toFixed(2), "-i", clip, "-frames:v", "1", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG", "-f", "null", "-"]);
+    const yavg = Number(((probe.stderr || "").match(/YAVG=([\d.]+)/) || [])[1]);
+    if (Number.isFinite(yavg) && yavg <= 30) throw new Error(`already dark (mean ${Math.round(yavg)})`);
     const out = clip.replace(/\.mp4$/i, "") + "-dark.mp4";
-    const vf = "eq=gamma=0.72:brightness=-0.07:saturation=0.72,colorbalance=bs=0.05:bm=0.03,curves=all='0/0 0.5/0.28 1/0.68',vignette=PI/4";
+    const vf = "eq=gamma=0.85:brightness=-0.04:saturation=0.75,colorbalance=bs=0.05:bm=0.03,curves=all='0/0 0.5/0.36 1/0.85',vignette=PI/5";
     const r = await runFfmpeg(["-y", "-i", clip, "-vf", vf, "-c:v", "libx264", "-crf", "17", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "copy", out]);
     if (r.status !== 0 || !fs.existsSync(out) || Math.abs(ffprobeDuration(out) - ffprobeDuration(clip)) > 0.2) throw new Error(`not graded (${(r.stderr || "").slice(-120)})`);
     return out;
