@@ -108,3 +108,14 @@ test("a content-checker refusal is asked again softer: the prompts eased, nothin
   assert.equal(one.image_url, "https://x/attack.jpg");
   assert.equal(leanSoften(body, 2).prompt, "THE KEEPER moves fast at JAMAL, its mouth open wide, pale mask-like pale mask-like");
 });
+
+test("the light dies, a new call starts from the burst (round 17: the bulb burst mid-call and the room was lit again two shots on)", () => {
+  const people = [{ name: "Daniel", id: "daniel" }] as never;
+  const scenes = [
+    { where: "the basement", visual: "DANIEL digs through a bin under the bulb.", caption: "DANIEL: Come on." },
+    { where: "the basement", visual: "The bare bulb bursts with a pop and the basement drops to black.", caption: "" },
+    { where: "the basement", visual: "In the dark left by the blown bulb, DANIEL backs into the bins.", caption: "DANIEL: No." },
+  ];
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number }> }>;
+  assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0, 1], [2]]);
+});

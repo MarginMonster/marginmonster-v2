@@ -618,6 +618,9 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     while (j < scenes.length && keys[j] === keys[i]) {
       const here = namedIn([String(scenes[j]?.visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers)\b/giu, "")], o.people).map((p) => nameToken(p.name));
       // (only someone ARRIVING — last seen in another place: two people first named one shot apart in a talk are both there)
+      // (THE LIGHT DIES, A NEW CALL — round 17: the bulb burst mid-call and Kling lit the room again two shots later; the shots
+      //  after the death start from the burst's last frame, darkened. LEAN_DARK_SPLIT=off: as before.)
+      if (process.env.LEAN_DARK_SPLIT !== "off" && darkSet.has(j) && !darkSet.has(j - 1)) break;
       if (process.env.LEAN_ENTRANCE_SPLIT !== "off" && seenRun.size && ARRIVES.test(String(scenes[j]?.visual || "")) && here.some((t) => !seenRun.has(t) && !!lastAt.get(t) && lastAt.get(t) !== keys[i])) break;
       here.forEach((t) => { seenRun.add(t); lastAt.set(t, keys[i]); });
       j++;
