@@ -296,7 +296,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     const keptKey = emptyPlace ? `empty:${k}` : k;
     if (state.places[keptKey]) { pictures[k] = state.places[keptKey]; continue; }
     if (emptyPlace) {
-      const drawnEmpty = await deps.drawPlace({ visual: `${noClock(c.where)}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere. Nothing written anywhere — every box, bin, sign and label plain.`, sceneHint: o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect });
+      const drawnEmpty = await deps.drawPlace({ visual: `${noClock(c.where).replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain")}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere. Nothing written anywhere — every box, bin, sign and label plain.`, sceneHint: o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect });
       if (!drawnEmpty) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
       deps.log(`[lean] "${k.slice(0, 40)}" — drawn EMPTY (the people come from their elements alone)`);
       pictures[k] = state.places[keptKey] = drawnEmpty;

@@ -312,3 +312,43 @@ export function presentOnlyLines<T extends { visual?: string; caption?: string; 
   }
   return { scenes: out, dropped };
 }
+
+/* THE LINE CHECK (round 33, 2026-12-18 — the owner: "deliver more accurate scenes"). The review passes reorder shots, and a
+ * line can be left a shot or two early: "Tinsel, tinsel... there. The star." said on the stairs, two shots before he lifts
+ * the star; "That's just a coat, right?" before he has turned to see anything. One last read: every line against the
+ * picture it plays over; a line that belongs to another shot is moved there (into a silent shot of the same speaker's
+ * place), or cut when no shot fits it. Pictures are never changed. */
+export function lineFitAsk(scenes: ReadonlyArray<ReviewShot>): string {
+  return [
+    "You check one thing in a short film's script: does each spoken line play over the RIGHT picture?",
+    "A line fits its shot only if the speaker is in that shot's place at that moment and is reacting to what has ALREADY happened on screen by then — never to something shown in a later shot (no \"the star\" before he finds it, no \"is that a coat?\" before he looks at it, no \"it's cold down here\" before he is down there).",
+    `THE SCRIPT:\n${sheetOf(scenes)}`,
+    'Return "moves": one entry for each line that is in the WRONG shot: { "from": its shot number, "to": the shot number where it fits (a silent shot where that speaker is), or 0 to cut it when no shot fits }. Lines already in the right shot are not listed. Empty if all fit.',
+  ].join("\n\n");
+}
+
+export const LINE_FIT_SCHEMA = {
+  type: "object",
+  properties: { moves: { type: "array", items: { type: "object", properties: { from: { type: "number" }, to: { type: "number" } }, required: ["from", "to"], additionalProperties: false } } },
+  required: ["moves"],
+  additionalProperties: false,
+} as const;
+
+/** The moves taken: a line goes only into a shot that is silent (after the other moves), or is cut (to 0). */
+export function takeLineFit<T extends ReviewShot>(scenes: ReadonlyArray<T>, answer: unknown): { scenes: T[]; moved: string[] } {
+  const a = (answer && typeof answer === "object" ? answer : {}) as { moves?: unknown };
+  const moves = (Array.isArray(a.moves) ? a.moves : []).map((m) => m as { from?: unknown; to?: unknown })
+    .map((m) => ({ from: Math.round(Number(m.from)) - 1, to: Math.round(Number(m.to)) - 1 }))
+    .filter((m) => m.from >= 0 && m.from < scenes.length && m.to >= -1 && m.to < scenes.length && m.from !== m.to);
+  const out = scenes.map((s) => ({ ...s })) as T[];
+  const lifted = moves.map((m) => ({ ...m, cap: String(scenes[m.from].caption || "") })).filter((m) => LABEL.test(m.cap));
+  for (const m of lifted) out[m.from] = { ...out[m.from], caption: "" };
+  const moved: string[] = [];
+  for (const m of lifted) {
+    if (m.to < 0) { moved.push(`cut ${m.from + 1}: ${m.cap.slice(0, 50)}`); continue; }
+    if (String(out[m.to].caption || "").trim()) { out[m.from] = { ...out[m.from], caption: m.cap }; continue; }
+    out[m.to] = { ...out[m.to], caption: m.cap };
+    moved.push(`${m.from + 1}→${m.to + 1}: ${m.cap.slice(0, 50)}`);
+  }
+  return { scenes: out, moved };
+}

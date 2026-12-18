@@ -167,3 +167,17 @@ test("round 33: a picture the head writer moves takes its line with it", () => {
   assert.equal(took.scenes[1].caption, "JAMAL: Why's it so cold down here?");
   assert.equal(took.scenes[2].caption, "");
 });
+
+test("round 33: the line check moves a line to the shot it fits, never over another line", async () => {
+  const { takeLineFit, lineFitAsk } = await import("../app/lib/head-writer.ts");
+  const s = [
+    { caption: "JAMAL: Tinsel... there. The star.", visual: "Jamal walks down the stairs." },
+    { visual: "Jamal lifts the gold star from a box." },
+    { caption: "JAMAL: Hello?", visual: "Jamal looks around." },
+  ];
+  assert.ok(lineFitAsk(s).includes("RIGHT picture"));
+  const r = takeLineFit(s, { moves: [{ from: 1, to: 2 }, { from: 3, to: 1 }] });
+  assert.equal(r.scenes[0].caption, "JAMAL: Hello?");
+  assert.equal(r.scenes[1].caption, "JAMAL: Tinsel... there. The star.");
+  assert.equal(r.scenes[2].caption, "", "a line moved away leaves its shot silent; its target 1 had been emptied, so it lands there");
+});

@@ -2677,6 +2677,17 @@ export async function previewFilmTreatment(opts: {
         }
       } catch (e) { console.error(`[film] cold read skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
     } catch (e) { console.error(`[film] head writer pass skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+    // THE LINE CHECK (head-writer.ts → lineFitAsk — round 33, 12-18): after every pass that reorders shots, each line is held to
+    // the picture it plays over and moved to the shot it fits. LINE_FIT=off: skipped. Any trouble: as it stands.
+    if ((process.env.LINE_FIT || "").trim().toLowerCase() !== "off") {
+      try {
+        const { lineFitAsk, takeLineFit, LINE_FIT_SCHEMA } = await import("./head-writer");
+        const fitRaw = await anthropicText(lineFitAsk(list), { model: "claude-opus-5", maxTokens: 1200, jsonSchema: { name: "line_fit", schema: LINE_FIT_SCHEMA as unknown as Record<string, unknown> }, think: "medium" });
+        const fitted = takeLineFit(list, JSON.parse(fitRaw));
+        list = fitted.scenes;
+        console.log(`[film] line check: ${fitted.moved.length ? fitted.moved.join("; ").slice(0, 400) : "every line on its shot"}`);
+      } catch (e) { console.error(`[film] line check skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
+    }
     // THE FIT (head-writer.ts → fitAsk — the owner: "Hitting the correct length needs fixed"): the script's real run, measured
     // as the price measures it (lean-scenes.ts → leanRunSeconds); over the length asked by more than 10% (and 4 s), the head
     // writer cuts it to fit. Any trouble: as it stands.
