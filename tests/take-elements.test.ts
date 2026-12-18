@@ -595,3 +595,12 @@ test("an acted film's takes are asked inside its cast; a re-roll's inside its fi
   const tests = EDIT.slice(EDIT.indexOf("export async function engineTestFilmShot"));
   assert.ok(!tests.includes("withTakeCast(") && !tests.includes("takeCastOf("));
 });
+
+test("Lullaby's references end on a close-up of her face, under its own name (round 24: her face was lost)", async () => {
+  const { elementRefsFor, elementOf: eo } = await import("../app/lib/take-elements.ts");
+  assert.deepEqual([...elementRefsFor("lullaby")], ["q-left.jpg", "q-right.jpg", "face.jpg"]);
+  assert.deepEqual([...elementRefsFor("mei")], ["q-left.jpg", "q-right.jpg", "profile.jpg"]);
+  const fs = await import("node:fs");
+  assert.ok(fs.existsSync("public/cast-elements/lullaby/face.jpg"));
+  void eo;
+});

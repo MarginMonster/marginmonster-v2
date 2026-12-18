@@ -50,6 +50,10 @@ export const ELEMENT_CAST_IDS: readonly string[] = [
 ];
 /** Each actor's element files, under public/cast-elements/<id>/: the frontal picture, three angles, the voice sample. */
 export const ELEMENT_PICTURES = { front: "front.jpg", refs: ["q-left.jpg", "q-right.jpg", "profile.jpg"] } as const;
+/** A figure whose face is small in all four full-body pictures gets a FACE close-up in place of its profile (round 24, 2026-12-18:
+ *  Lullaby's black eyes and painted smile were lost in the lunge). A new file name — the pictures are served immutable. */
+export const ELEMENT_REF_OVERRIDES: Readonly<Record<string, readonly string[]>> = { lullaby: ["q-left.jpg", "q-right.jpg", "face.jpg"] };
+export const elementRefsFor = (id: string): readonly string[] => ELEMENT_REF_OVERRIDES[id] || ELEMENT_PICTURES.refs;
 export const ELEMENT_VOICE_FILE = "voice.mp3";
 export const ELEMENT_FILES: readonly string[] = [ELEMENT_PICTURES.front, ...ELEMENT_PICTURES.refs, ELEMENT_VOICE_FILE];
 /* CREATURES, LEGENDS AND A SHOP'S OWN AVATARS AS ELEMENTS (2026-12-14 — the owner: "get custom creatures and avatars on
@@ -100,7 +104,7 @@ export const ownTurnFrame = (rowId: string, n: number, degrees: number): string 
 
 /** The version on every element address: the site serves /public files under an immutable cache, so a redrawn set is
  *  fetched again only under a new ?v= (the favicon lesson). */
-export const ELEMENTS_V = 2; // (2: Lullaby's profile.jpg is now a close-up of her face — her face was lost in four full-body pictures: round 24, 2026-12-18)
+export const ELEMENTS_V = 1;
 /** Kling 3.0 Omni with a first frame: "a maximum of 3 element are supported". */
 export const ELEMENTS_MAX = 3;
 /** fal's Omni REFERENCE endpoints — the same Kling 3.0 Omni model as the takes' image-to-video, in the mode that takes
@@ -149,7 +153,7 @@ export type TakeElement = FalElement;
 export function elementOf(base: string, id: string, voiceId?: string): TakeElement {
   return {
     frontalImage: elementFileUrl(base, id, ELEMENT_PICTURES.front),
-    referenceImages: ELEMENT_PICTURES.refs.map((f) => elementFileUrl(base, id, f)),
+    referenceImages: elementRefsFor(id).map((f) => elementFileUrl(base, id, f)),
     ...(voiceId ? { voiceId } : {}),
   };
 }

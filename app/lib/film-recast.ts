@@ -10,7 +10,7 @@
  *
  * The pure half (what to re-film, the new request); film-recast.server.ts films and re-cuts. */
 
-import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken } from "./take-elements.ts";
+import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken } from "./take-elements.ts";
 
 export type SavedCall = {
   scene: number; part: number; place?: string; where?: string; seconds?: number; requestId?: string;
@@ -43,7 +43,7 @@ export function recastBody(call: SavedCall, o: { name: string; newId: string; ba
     const els = Array.isArray(out.elements) ? (out.elements as Array<Record<string, unknown>>) : [];
     if (!els[k]) return null;
     // (no voice_id: Kling gives the new face its own voice — the owner, "Klings own voices sound better honestly")
-    els[k] = { frontal_image_url: elementFileUrl(o.base, o.newId, ELEMENT_PICTURES.front), reference_image_urls: ELEMENT_PICTURES.refs.map((f) => elementFileUrl(o.base, o.newId, f)) };
+    els[k] = { frontal_image_url: elementFileUrl(o.base, o.newId, ELEMENT_PICTURES.front), reference_image_urls: elementRefsFor(o.newId).map((f) => elementFileUrl(o.base, o.newId, f)) };
     const tag = new RegExp(`@Element${k + 1} \\([^)]*\\)`, "g");
     const swapLook = (p: string): string => p.replace(tag, o.look ? `@Element${k + 1} (${o.look})` : `@Element${k + 1}`);
     if (Array.isArray(out.multi_prompt)) out.multi_prompt = (out.multi_prompt as Array<Record<string, unknown>>).map((s) => ({ ...s, prompt: swapLook(String(s.prompt || "")) }));

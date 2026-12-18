@@ -36,7 +36,7 @@ import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
-import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken, stockIdOfFace } from "./take-elements.ts";
+import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { leanCustomAllowed, leanCustomMode, namedIn } from "./lean-scenes.ts";
 import { isCharacterVoice } from "./character-voices.ts";
 import { placePrint, seedPrintsOf } from "./film-seeds.ts";
@@ -331,7 +331,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
     ? { frontalImage: absOf(base, ownSets[id].front), referenceImages: ownSets[id].refs.map((u) => absOf(base, u)) }
     : faces[id]
     ? { frontalImage: absOf(base, faces[id]), referenceImages: [absOf(base, faces[id])] }
-    : { frontalImage: elementFileUrl(base, id, ELEMENT_PICTURES.front), referenceImages: ELEMENT_PICTURES.refs.map((f) => elementFileUrl(base, id, f)) });
+    : { frontalImage: elementFileUrl(base, id, ELEMENT_PICTURES.front), referenceImages: elementRefsFor(id).map((f) => elementFileUrl(base, id, f)) });
 
   // 3) THE CALLS — three in flight; the first that fails ends the lean film
   const clips: string[] = new Array(calls.length).fill("");
