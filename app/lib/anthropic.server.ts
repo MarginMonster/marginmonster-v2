@@ -151,7 +151,9 @@ export async function anthropicText(
   // Hand it back as a JSON string so callers' existing parse path is unchanged.
   if (opts.jsonSchema) {
     const tu = json.content?.find((c) => c.type === "tool_use");
-    return tu && tu.input !== undefined ? JSON.stringify(tu.input) : "";
+    const outText = tu && tu.input !== undefined ? JSON.stringify(tu.input) : "";
+    if (prompt.length > 1500) recordWriterCall({ name: opts.jsonSchema.name || "emit", model, effort: "no thinking", way: "forced tool call", seconds: 0, tokensOut: 0, prompt, schema: JSON.stringify(opts.jsonSchema.schema), answer: outText });
+    return outText;
   }
 
   const block = json.content?.find((c) => c.type === "text");
@@ -637,6 +639,7 @@ async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain =
   const json = JSON.parse(bodyText) as { stop_reason?: string; content?: Array<{ type: string; text?: string }>; usage?: { output_tokens?: number } };
   if (json.stop_reason === "refusal") throw new Error("refused");
   const text = (json.content || []).filter((c) => c.type === "text").map((c) => c.text || "").join("").trim();
+  recordWriterCall({ name: opts.jsonSchema?.name || "text", model, effort: String(opts.think), way: schema ? (plain ? "plain JSON asked in the prompt" : "structured output (json_schema)") : "text", seconds: Math.round((Date.now() - t0) / 1000), tokensOut: json.usage?.output_tokens ?? 0, prompt: ask, schema: schema ? JSON.stringify(schema) : "", answer: text });
   console.log(`[anthropic] thinking writer (${model}, ${opts.think}): ${Math.round((Date.now() - t0) / 1000)} s, ${json.usage?.output_tokens ?? "?"} tokens out`);
   if (!schema) return text;
   const a = text.indexOf("{"), b = text.lastIndexOf("}");
@@ -644,4 +647,14 @@ async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain =
   const out = text.slice(a, b + 1);
   JSON.parse(out);
   return out;
+}
+
+/** WHAT THE WRITERS WERE TOLD (the owner, 2026-12-18: "I WANT TO SEE what is said to the thinking writer at every call and
+ *  how its structured"). The last calls of this process, whole — read by the admin-only page /web/lab/writer. Kept in
+ *  memory only; a restart clears it. */
+export type WriterCall = { at: string; name: string; model: string; effort: string; way: string; seconds: number; tokensOut: number; prompt: string; schema: string; answer: string };
+export const writerCalls: WriterCall[] = [];
+function recordWriterCall(c: Omit<WriterCall, "at">): void {
+  writerCalls.push({ at: new Date().toISOString(), ...c, answer: c.answer.slice(0, 20000) });
+  while (writerCalls.length > 80) writerCalls.shift();
 }

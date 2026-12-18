@@ -611,7 +611,8 @@ test("A LONG FILM HOLDS ITS LANE: the worker does not start the next film beside
 
 test("THE WRITER IN PARTS: a long film is planned, then written a part at a time — each told every line before it", () => {
   const eng = engine();
-  assert.ok(eng.includes("const partSizes = storyFormat ? scriptParts(way, scenes) : [scenes];"));
+  // (12-18: a thinking writer writes an acted film of up to 24 shots in ONE call; parts stay for told films and THINKING_ONE_CALL=off)
+  assert.ok(eng.includes("const partSizes = storyFormat && !oneCall ? scriptParts(way, scenes) : [scenes];"));
   assert.ok(eng.includes("const inParts = partSizes.length > 1;"));
   // the plan, asked for twice at most; no plan → the film is not quietly made shorter: the maker is told
   assert.ok(eng.includes("jsonSchema: { name: \"film_plan\", schema: planSchema(way) },"));
@@ -631,7 +632,7 @@ test("THE WRITER IN PARTS: a long film is planned, then written a part at a time
   assert.ok(eng.includes("if (!part) return prompt;"));
   // every part's answer is the size a whole film's was: six acted shots (1,500 tokens), eight told scenes (2,400)
   // (…a lean film's answer has room for its five fields — 2026-12-07)
-  assert.ok(eng.includes("maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? 3200 : 1500,"));
+  assert.ok(eng.includes("maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? (scenes > 8 ? 9000 : 3200) : 1500,"));
   assert.ok(Math.max(...scriptParts("acted", maxShots("acted"))) <= 6 && Math.max(...scriptParts("narrated", maxShots("narrated"))) <= 8);
   // the lines of a long film are checked a part at a time, three parts at once
   assert.ok(eng.includes("await Promise.all(Array.from({ length: Math.min(3, spans.length) }, async () => {"));

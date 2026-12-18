@@ -896,7 +896,13 @@ export async function previewFilmTreatment(opts: {
   // a whole film until 2026-11-25 — and a longer one PLANNED first, then written a part at a time, each by the
   // brief below. `partSizes` has one entry for a film short enough to be written as it always was.
   const way: FilmWay = narrated ? "narrated" : "acted";
-  const partSizes = storyFormat ? scriptParts(way, scenes) : [scenes];
+  // (ONE THINKING CALL WRITES THE WHOLE FILM — the owner, 12-18: "we are not writing novels, i dont understand why it takes so
+  //  long for a script"; "it should be faster with active brain solving it". Parts were for a writer that could not hold a
+  //  film in its head: a plan, then five calls. The thinking writer holds up to 24 acted shots in one answer.
+  //  THINKING_ONE_CALL=off: in parts, as before.)
+  const thinkingOn = (process.env.THINKING_WRITER || "").trim().toLowerCase() !== "off";
+  const oneCall = thinkingOn && way === "acted" && scenes <= 24 && (process.env.THINKING_ONE_CALL || "").trim().toLowerCase() !== "off";
+  const partSizes = storyFormat && !oneCall ? scriptParts(way, scenes) : [scenes];
   const inParts = partSizes.length > 1;
   let usedByMaker: Used = { names: [], openers: [], keys: [] };
   if (storyFormat) {
@@ -1516,7 +1522,7 @@ export async function previewFilmTreatment(opts: {
       // a full ~2-min song's lyrics — and a narrated story's every word — run long; a music video of
       // five-second scenes has up to 24 scenes to describe
       // (a lean film's shots carry five fields and are more — natural-lines.ts; at 1500 a part came back empty, 2026-12-07)
-      maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? 3200 : 1500,
+      maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? (scenes > 8 ? 9000 : 3200) : 1500,
       jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
       // (THE THINKING WRITER — the owner, 12-18: "Do the writer upgrade, thinking": an acted film's script is planned and checked
       //  before it is written — Opus 5.5, adaptive thinking; any failure, the call as before)
@@ -2650,7 +2656,7 @@ export async function previewFilmTreatment(opts: {
         //  viewer finds nothing lost and nothing contradicting itself)
         // (12-17: a third read checks the last fix — the fix passes are told to change only what the notes name)
         // (12-18, the owner: "Cut review from three to two" — the thinking writers need fewer passes; REVIEW_ROUNDS overrides)
-        for (let round = 1; round <= Math.max(1, Number(process.env.REVIEW_ROUNDS) || 2); round++) {
+        for (let round = 1; round <= Math.max(1, Number(process.env.REVIEW_ROUNDS) || 1); round++) {
         const read = await anthropicText(coldReadAsk({ genre: genreName, scenes: list }), { model: "claude-opus-5", maxTokens: 1200, jsonSchema: { name: "cold_read", schema: COLD_READ_SCHEMA as unknown as Record<string, unknown> } });
         const blind = coldReadNote(JSON.parse(read), genreName);
         // (…and THE BEAT CHECK: the idea held against the script — every beat it names is on screen)

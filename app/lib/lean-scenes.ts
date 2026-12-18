@@ -386,7 +386,7 @@ const GENRE_LOOK: Readonly<Record<string, string>> = {
 };
 // (…"Nobody looks into the camera; only the quoted lines are spoken": three shots of "Found In Translation Chaos" were played
 //  to the lens, and a line nobody wrote — "What's he?" — was spoken; the review, 2026-12-06)
-export const LEAN_REALISM = "Photorealistic live action, real places and real worn everyday objects, natural sound, no music, no on-screen text. Nobody looks into the camera; only the quoted lines are spoken.";
+export const LEAN_REALISM = "Photorealistic live action, real places and real worn everyday objects, natural sound, no music, no on-screen text. People move and talk naturally, unposed, like real people at home. Nobody looks into the camera; only the quoted lines are spoken.";
 /** …its words kept when a first shot is too long for all of them (shotWords): what must never be lost. */
 export const LEAN_REALISM_SHORT = "Photorealistic live action. Nobody looks into the camera; only the quoted lines are spoken.";
 /** THE ONE GLOBAL LINE of a call: the genre's look, then the realism words — never one mood for every shot. */

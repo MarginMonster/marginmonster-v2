@@ -214,7 +214,7 @@ test("a lean film's shots MUST say their seating (the strict answer format requi
   const src = readFileSync(new URL("../app/lib/film-engine.server.ts", import.meta.url), "utf8");
   assert.ok(src.includes('items: { ...TREATMENT_SCHEMA_GRAMMAR.properties.scenes.items, required: ["visual", "staging"] }'));
   assert.ok(src.includes("const TREATMENT_SCHEMA = acted && grammar.on ? (freeLines ? TREATMENT_SCHEMA_STAGED : TREATMENT_SCHEMA_GRAMMAR) : TREATMENT_SCHEMA_PLAIN;"));
-  assert.ok(src.includes("narrated ? 2400 : freeLines ? 3200 : 1500,"));
+  assert.ok(src.includes("narrated ? 2400 : freeLines ? (scenes > 8 ? 9000 : 3200) : 1500,"));
 });
 
 test("the third person may speak — and says their own reveal (\"The Italian Lifeline\": the client's reveal came out of Omar's and Mei's mouths)", async () => {
