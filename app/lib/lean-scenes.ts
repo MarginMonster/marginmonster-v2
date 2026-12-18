@@ -610,6 +610,11 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   const keys = wheres.map(placeKeyOf);
   // (the dark CARRIES on into the next place until a shot relights — the owner on round 14: "The light dimmed then came back on
   //  in next scene": the stair bulb died and the basement below was lit. LEAN_DARK_CARRY=off: one place at a time, as before)
+  // (THE FIRST SIGHT IS BARELY A SIGHT — round 33, 12-18, the owner: "there was no build up to the keeper, he just spawned into a
+  //  scene". The first shot of the film that names the creature shows it far back, half hidden, in the dark — it steps out later.
+  //  LEAN_FIRST_SIGHT=off: as before.)
+  const creatures = o.people.filter((p) => p.creature);
+  const firstSight = process.env.LEAN_FIRST_SIGHT === "off" || !creatures.length ? -1 : scenes.findIndex((x) => namedIn([String(x?.visual || "")], creatures).length > 0);
   const darkSet = lightsOutShots({ visuals: scenes.map((x) => x?.visual), places: process.env.LEAN_DARK_CARRY === "off" ? keys : keys.map(() => "the film") });
   const global = leanGlobalLine(o.genre);
   const byTok = (n: string): LeanPerson | undefined => o.people.find((p) => nameToken(p.name) === nameToken(n));
@@ -814,7 +819,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const reacts = process.env.LEAN_REACTS !== "off" && thing && looker ? ` ${tag(looker.name)} is NEVER calm beside ${tag(thing.name)}: frozen rigid with fear, or recoiling — stumbling back, hands up, breath ragged — the fear in the whole body.` : "";
       const burst = process.env.LEAN_LIGHTS_OUT !== "off" && !darkSet.has(d.idx[k]) && (darkSet.has(d.idx[k] + 1) || (d.idx[k] === scenes.length - 1 && lightDies(String(s.visual || "")))) ? " We SEE it happen in this shot: the light bursts in a flash of sparks and falling glass, and the room drops dark before the shot ends." : "";
       const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
-      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + reacts + burst + dark };
+      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + reacts + burst + dark + (thing && d.idx[k] === firstSight ? ` This is the FIRST time ${tag(thing.name)} is seen, and it is BARELY seen: far back in the darkest part of the room, half hidden behind what stands there, perfectly still, only its outline and a hint of its face — it was not there a moment ago, and it does not step forward or into the light in this shot.` : "") };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
     // table and the one it was aimed at never reacted). When a film's last shot is spoken — never horror's, whose last shot is
