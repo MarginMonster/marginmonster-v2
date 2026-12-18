@@ -49,7 +49,7 @@ export default function LabWriter() {
   const total = calls.reduce((a, c) => a + (c.seconds || 0), 0);
   return (
     <main className="lw">
-      <style>{css}</style>
+      <style dangerouslySetInnerHTML={{ __html: css }} />
       <h1>What the writers were told</h1>
       <p>
         Every call the writers made since this server last started, in order — newest script at the bottom. {calls.length} call{calls.length === 1 ? "" : "s"}
