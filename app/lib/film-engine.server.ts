@@ -2679,7 +2679,9 @@ export async function previewFilmTreatment(opts: {
     } catch (e) { console.error(`[film] head writer pass skipped: ${e instanceof Error ? e.message.slice(0, 160) : e}`); }
     // THE LINE CHECK (head-writer.ts → lineFitAsk — round 33, 12-18): after every pass that reorders shots, each line is held to
     // the picture it plays over and moved to the shot it fits. LINE_FIT=off: skipped. Any trouble: as it stands.
-    if ((process.env.LINE_FIT || "").trim().toLowerCase() !== "off") {
+    // (OFF by default — its first live run moved two good lines a shot EARLY; the "misplaced lines" it was built for were a misreading
+    //  of the draft on my side. LINE_FIT=on: run it.)
+    if ((process.env.LINE_FIT || "").trim().toLowerCase() === "on") {
       try {
         const { lineFitAsk, takeLineFit, LINE_FIT_SCHEMA } = await import("./head-writer");
         const fitRaw = await anthropicText(lineFitAsk(list), { model: "claude-opus-5", maxTokens: 1200, jsonSchema: { name: "line_fit", schema: LINE_FIT_SCHEMA as unknown as Record<string, unknown> }, think: "medium" });
