@@ -100,7 +100,7 @@ export const ownTurnFrame = (rowId: string, n: number, degrees: number): string 
 
 /** The version on every element address: the site serves /public files under an immutable cache, so a redrawn set is
  *  fetched again only under a new ?v= (the favicon lesson). */
-export const ELEMENTS_V = 1;
+export const ELEMENTS_V = 2; // (2: Lullaby's profile.jpg is now a close-up of her face — her face was lost in four full-body pictures: round 24, 2026-12-18)
 /** Kling 3.0 Omni with a first frame: "a maximum of 3 element are supported". */
 export const ELEMENTS_MAX = 3;
 /** fal's Omni REFERENCE endpoints — the same Kling 3.0 Omni model as the takes' image-to-video, in the mode that takes
