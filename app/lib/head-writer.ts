@@ -1,4 +1,4 @@
-import { talkLikePeople } from "./natural-lines.ts";
+import { talkLikePeople, VIDEO_PROMPT_RULE } from "./natural-lines.ts";
 import { seenOnly } from "./lean-scenes.ts";
 /* THE HEAD WRITER'S PASS (2026-12-07 — the owner, after "Fluent Through Omar" and "Fluent In Front Of Her": "makes no actual
  * sense", "It's not even funny", "Why in the fuck can't you figure this shit out"). Rules told to the writer one at a time
@@ -72,12 +72,15 @@ export function beatCheckNote(answer: unknown): string {
 }
 
 /** The one request. `coldRead`: what a viewer without the idea made of it (coldReadNote) — the second pass fixes that. */
-export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyArray<string>; scenes: ReadonlyArray<ReviewShot>; seconds?: number; coldRead?: string }): string {
+export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyArray<string>; scenes: ReadonlyArray<ReviewShot>; seconds?: number; coldRead?: string; rules?: string }): string {
   const sheet = sheetOf(o.scenes);
   return [
     `You are the HEAD WRITER of a hit ${o.genre} show, giving a short film's script its last pass before it is filmed. Be ruthless and specific.`,
     `THE IDEA (the film must BE this idea): ${o.idea}`,
     `THE CAST: ${o.cast.join(" | ")}`,
+    // (THE THINKING WRITER, 12-18 — the owner: "make sure it knows the deal and what it's required": it holds the writer's
+    //  whole brief, so every fix it makes still keeps every rule the script was written under)
+    o.rules ? `THE BRIEF THE SCRIPT WAS WRITTEN UNDER — every fix you make keeps every rule in it; where the script breaks one, that is a fix too:\n${o.rules}` : "",
     o.seconds ? `THE LENGTH: about ${o.seconds} seconds — lines are short; never make one longer than it is.` : "",
     `THE SCRIPT:\n${sheet}`,
     o.coldRead ? `⚠ THE COLD READ — this script was shown to someone who never saw the idea:\n${o.coldRead}\nFix THAT first: whatever they missed must be plain from the film itself. THIS IS A FIX PASS: change ONLY the shots these notes are about (and a neighbour when a fix needs it); every other shot comes back word for word — its VISUAL, line, speaker and WHERE untouched. A fix never adds a new event, a new person in a place, or a beat the idea does not have.` : "",
@@ -100,6 +103,11 @@ export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyAr
     tooQuiet(o.scenes)
       ? `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; a shot that has a speaker keeps that SPEAKER. ⚠ THIS SCRIPT IS ALMOST ALL SILENT — a talking film with no talk. Give the silent shots their LINES now (leave at most one shot in three silent), each with its "speaker": one of THE CAST, exactly as named. Lines are short. You may rewrite a VISUAL to match.`
       : `Keep the SHAPE: exactly ${o.scenes.length} shots, in order; a shot where nobody speaks stays silent; a line is as long as it is now or shorter. You MAY give a line to the OTHER cast member when it plainly belongs to them (the one who knows where the box is says where it is), and you MAY move a shot to another WHERE that this script already uses (copy it exactly) when that is where the moment happens (a line about the cold basement is never said in the living room). Rewrite a VISUAL when the story needs it.`,
+    // (10–11. the owner, 12-18: "We need the writers to understand how to prompt the ai… regardless of ask" and "focus more on
+    //  toning the video and stuff within it" — round 30's JAMAL grinned with his arms folded on the cold stairs, written "easy and
+    //  unbothered"; round 29's "Close-up of JAMAL. The bulb bursts… THE KEEPER glides at JAMAL" never showed the charge)
+    `10. EVERY VISUAL WORKS AS A PROMPT FOR THE VIDEO MODEL — read each VISUAL as the model will, literally, and rewrite any that would not film right. ${VIDEO_PROMPT_RULE}`,
+    `11. THE TONE IS RIGHT IN EVERY SHOT: each person's face and body fit the moment the STORY is in, not just their own line — once the first wrong thing has happened (the cold, a sound, a moved object) nobody grins, smirks, folds their arms or looks relaxed; unease shows (a glance over the shoulder, a held breath, tight jaw) and grows shot by shot to fear. Before it, the ordinary is truly warm and real. The film's look and sound stay in one tone from the first shot to the last.`,
     `9. THE IDEA'S BEATS ARE ALL ON SCREEN, IN ORDER: every event the idea names happens in a VISUAL (not only in a line), in the idea's order, each built up before the next. No two VISUALs are the same — an insert is never repeated word for word.`,
     `Return "problems" (each fault you found, in a few words — empty if none) and "shots": one entry per shot, in order, each { "speaker": who says it ("" for a silent shot), "line": the line's words WITHOUT the speaker's name ("" for a silent shot), "visual": the shot's VISUAL (as it was, unless you changed it), "where": the shot's WHERE (as it was, unless you moved it — exactly as written in the script) }.`,
   ].filter(Boolean).join("\n\n");

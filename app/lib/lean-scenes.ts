@@ -809,7 +809,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       // (round 28: JAMAL stood calmly beside THE KEEPER — a person in the same shot as the creature is never at ease with it)
       const reacts = process.env.LEAN_REACTS !== "off" && thing && looker ? ` ${tag(looker.name)} is NEVER calm beside ${tag(thing.name)}: frozen rigid with fear, or recoiling — stumbling back, hands up, breath ragged — the fear in the whole body.` : "";
       const burst = process.env.LEAN_LIGHTS_OUT !== "off" && !darkSet.has(d.idx[k]) && (darkSet.has(d.idx[k] + 1) || (d.idx[k] === scenes.length - 1 && lightDies(String(s.visual || "")))) ? " We SEE it happen in this shot: the light bursts in a flash of sparks and falling glass, and the room drops dark before the shot ends." : "";
-      const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room is DIM, lit only by the spill from a doorway, a phone or a flashlight, yet bright enough that faces and whatever moves are clearly seen." : "";
+      const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
       return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + reacts + burst + dark };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a

@@ -27,6 +27,12 @@ export interface AnthropicOptions {
      *  request the API refuses for its schema (400) is sent once more without it, so strict can never cost an answer. */
     strict?: boolean;
   };
+  /** THE THINKING WRITER (the owner, 2026-12-18: "Do the writer upgrade, thinking, make sure it knows the deal"). Set, the
+   *  call runs on Claude Opus 5.5 with ADAPTIVE THINKING at this effort: it plans and checks before it answers. Opus 5.5
+   *  refuses a forced tool call, so the JSON comes back through output_config.format (structured outputs) instead — the
+   *  caller still gets a JSON string. Refused by the API for its schema, the same ask goes once more as plain JSON text.
+   *  Any failure: the call runs exactly as before. Off: env THINKING_WRITER=off. */
+  think?: "low" | "medium" | "high" | "xhigh" | "max";
 }
 
 /** claude-sonnet-5 runs ADAPTIVE THINKING by default when the request has no
@@ -58,6 +64,10 @@ export async function anthropicText(
   prompt: string,
   opts: AnthropicOptions = {}
 ): Promise<string> {
+  if (opts.think && (process.env.THINKING_WRITER || "").trim().toLowerCase() !== "off") {
+    try { return await anthropicThinking(prompt, opts); }
+    catch (e) { console.error(`[anthropic] thinking writer failed (${e instanceof Error ? e.message.slice(0, 200) : e}) — the call runs as before`); }
+  }
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) {
     throw new Error(
@@ -585,4 +595,45 @@ export async function anthropicVision(
     throw new Error("Anthropic returned invalid JSON");
   }
   return json.content?.find((c) => c.type === "text")?.text || "";
+}
+
+/** THE THINKING CALL (see AnthropicOptions.think): Opus 5.5, adaptive thinking, the JSON held to the schema by structured
+ *  outputs. Long thinking takes minutes, so one attempt may run up to 7 minutes. */
+async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain = false): Promise<string> {
+  const key = (process.env.ANTHROPIC_API_KEY || "").trim();
+  if (!key) throw new Error("no ANTHROPIC_API_KEY");
+  const model = (process.env.THINKING_WRITER_MODEL || "").trim() || "claude-opus-5-5";
+  const schema = opts.jsonSchema?.schema;
+  const ask = schema && plain
+    ? `${prompt}\n\nAnswer with ONLY one JSON object matching this JSON Schema — no other text:\n${JSON.stringify(schema)}`
+    : prompt;
+  const t0 = Date.now();
+  const res = await fetchRetry(ANTHROPIC_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": "server-side-fallback-2026-07-01" },
+    body: JSON.stringify({
+      model,
+      max_tokens: Math.max(opts.maxTokens || 0, 32000),
+      thinking: { type: "adaptive" },
+      output_config: { effort: opts.think, ...(schema && !plain ? { format: { type: "json_schema", schema } } : {}) },
+      fallbacks: "default",
+      messages: [{ role: "user", content: ask }],
+    }),
+  }, { label: "anthropic-think", attempts: 3, totalCapMs: 60_000, timeoutMs: 420_000 });
+  const bodyText = await res.text();
+  if (!res.ok && res.status === 400 && schema && !plain) {
+    console.error(`[anthropic] thinking writer: the schema was refused (${bodyText.slice(0, 200)}) — asked as plain JSON`);
+    return anthropicThinking(prompt, opts, true);
+  }
+  if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${bodyText.slice(0, 300)}`);
+  const json = JSON.parse(bodyText) as { stop_reason?: string; content?: Array<{ type: string; text?: string }>; usage?: { output_tokens?: number } };
+  if (json.stop_reason === "refusal") throw new Error("refused");
+  const text = (json.content || []).filter((c) => c.type === "text").map((c) => c.text || "").join("").trim();
+  console.log(`[anthropic] thinking writer (${model}, ${opts.think}): ${Math.round((Date.now() - t0) / 1000)} s, ${json.usage?.output_tokens ?? "?"} tokens out`);
+  if (!schema) return text;
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a < 0 || b < a) throw new Error("no JSON in the answer");
+  const out = text.slice(a, b + 1);
+  JSON.parse(out);
+  return out;
 }

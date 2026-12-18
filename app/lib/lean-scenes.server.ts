@@ -641,8 +641,8 @@ export const liveDeps: LeanDeps = {
     const mid = Math.max(0, ffprobeDuration(clip) / 2);
     const probe = await runFfmpeg(["-v", "info", "-ss", mid.toFixed(2), "-i", clip, "-frames:v", "1", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG", "-f", "null", "-"]);
     const yavg = Number(((probe.stderr || "").match(/YAVG=([\d.]+)/) || [])[1]);
-    // (round 30: a dark take at mean ~40 graded down to 16–27 and the charge was lost in black — only a BRIGHT take is graded)
-    if (Number.isFinite(yavg) && yavg <= 48) throw new Error(`already dark (mean ${Math.round(yavg)})`);
+    // (the owner, 12-18, of round 30's near-black ending: "That dark scene is okay, it's realistic" — the darkness stays)
+    if (Number.isFinite(yavg) && yavg <= 30) throw new Error(`already dark (mean ${Math.round(yavg)})`);
     const out = clip.replace(/\.mp4$/i, "") + "-dark.mp4";
     const vf = "eq=gamma=0.85:brightness=-0.04:saturation=0.75,colorbalance=bs=0.05:bm=0.03,curves=all='0/0 0.5/0.36 1/0.85',vignette=PI/5";
     const r = await runFfmpeg(["-y", "-i", clip, "-vf", vf, "-c:v", "libx264", "-crf", "17", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "copy", out]);

@@ -1518,6 +1518,9 @@ export async function previewFilmTreatment(opts: {
       // (a lean film's shots carry five fields and are more — natural-lines.ts; at 1500 a part came back empty, 2026-12-07)
       maxTokens: tmpl.lipSyncSinger ? (scenes > 12 ? 4400 : 2600) : narrated ? 2400 : freeLines ? 3200 : 1500,
       jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
+      // (THE THINKING WRITER — the owner, 12-18: "Do the writer upgrade, thinking": an acted film's script is planned and checked
+      //  before it is written — Opus 5.5, adaptive thinking; any failure, the call as before)
+      ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: "high" as const } : {}),
     });
     // (an answer whose "scenes" came back as something other than a list — an object of shots, or wrapped once more — is
     //  read as the list it holds: 2026-12-07, "(t.scenes || []).filter is not a function" failed a comedy's Start twice)
@@ -1570,6 +1573,7 @@ export async function previewFilmTreatment(opts: {
       const raw = await down((extra) => anthropicText(`${promptFor(scenes, camPlan, "plan")}${extra}${go ? `\nIMPORTANT: "parts" has EXACTLY ${partSizes.length} entries — count them before you answer.` : ""}`, {
         model: "claude-sonnet-5", maxTokens: 800 + partSizes.length * 140,
         jsonSchema: { name: "film_plan", schema: planSchema(way) },
+        ...(acted ? { think: "high" as const } : {}),
       }));
       try { plan = takePlan(JSON.parse(raw), { way, parts: partSizes.length }); } catch { plan = null; }
       await alive();
@@ -2629,8 +2633,8 @@ export async function previewFilmTreatment(opts: {
       // (THE CHOSEN CREATURE IS CAST TOO — 12-17: the head writer was handed only the writer's own list, which leaves an acted film's
       //  threat out; it called Grey "a third figure who is not in THE CAST", and its fix turned him into "the child-shaped thing")
       const headCast = [...(cast || []).map(String), ...picked.filter((p) => !(cast || []).some((c) => nameTok(String(c)) === nameTok(p.name))).map((p) => `${p.name} — ${p.desc}`)];
-      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined }), {
-        model: "claude-opus-5", maxTokens: 4000,
+      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, rules: acted ? ACTED_STORY_CORE : undefined }), {
+        model: "claude-opus-5", maxTokens: 4000, think: "high",
         jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
       });
       const took = takeHeadWriter(list, JSON.parse(raw), headCast);
@@ -2661,8 +2665,8 @@ export async function previewFilmTreatment(opts: {
         console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (!note) break;
         {
-          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note }), {
-            model: "claude-opus-5", maxTokens: 4000,
+          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note, rules: acted ? ACTED_STORY_CORE : undefined }), {
+            model: "claude-opus-5", maxTokens: 4000, think: "high",
             jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
           });
           const again = takeHeadWriter(list, JSON.parse(raw2), headCast);
