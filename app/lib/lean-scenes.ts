@@ -759,9 +759,15 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       // (12-17, round 11 — the bulb burst and two shots later the basement was lit again: once the script kills the light, every
       //  shot after it in that place is told so. acted-grammar.ts → lightsOutShots; LEAN_LIGHTS_OUT=off: as before.)
       // (THE BURST IS SEEN — round 21: the shot where the light dies was told nothing and the bulb never visibly burst)
+      // (THEY SEE IT — round 23: the shape stood behind JAMAL while he faced the lens, so he never saw it. A shot where a person
+      //  looks at the creature keeps them FACING it. LEAN_FACES_IT=off: as before.)
+      const thing = elements.find((p) => p.creature && namedPeople.some((q) => q === p));
+      const looker = namedPeople.find((p) => !p.creature);
+      const facesIt = process.env.LEAN_FACES_IT !== "off" && thing && looker && /\b(?:stares?|staring|looks?|looking|turns?|squints?|eyes|watch(?:es|ing)?|sees?|faces?|facing|backs?)\b/i.test(String(s.visual || ""))
+        ? ` ${tag(looker.name)} FACES ${tag(thing.name)} in this shot — seen past ${tag(looker.name)}'s shoulder or in profile, eyes on it; never with it behind ${tag(looker.name)}'s back unseen.` : "";
       const burst = process.env.LEAN_LIGHTS_OUT !== "off" && !darkSet.has(d.idx[k]) && darkSet.has(d.idx[k] + 1) ? " We SEE it happen in this shot: the light bursts in a flash of sparks and falling glass, and the room drops dark before the shot ends." : "";
       const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
-      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + burst + dark };
+      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + facesIt + burst + dark };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
     // table and the one it was aimed at never reacted). When a film's last shot is spoken — never horror's, whose last shot is

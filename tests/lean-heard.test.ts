@@ -166,3 +166,14 @@ test("a stock creature's own movement is told to Kling (the owner 12-17: 'The ke
   const [c] = lc({ scenes, people, genre: "horror" } as never) as never as [Parameters<typeof guidePrompt>[0]];
   assert.match(guidePrompt(c, "horror"), /HOW IT MOVES[^.]*GLIDES/);
 });
+
+test("a person looking at the creature faces it — never with it behind their back (round 23)", () => {
+  const people = [{ name: "JAMAL", id: "tunde" }, { name: "THE KEEPER", id: "keeper", creature: true }] as never;
+  const scenes = [
+    { where: "the basement", visual: "JAMAL digs through a bin.", caption: "" },
+    { where: "the basement", visual: "JAMAL stares into the corner where THE KEEPER shifts in the dark.", caption: "" },
+  ];
+  const shots = (leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }> }>).flatMap((c) => c.shots);
+  assert.match(shots.find((x) => x.index === 1)!.prompt, /FACES/);
+  assert.doesNotMatch(shots.find((x) => x.index === 0)!.prompt, /FACES/);
+});
