@@ -1526,7 +1526,7 @@ export async function previewFilmTreatment(opts: {
       jsonSchema: { name: "film_treatment", schema: (narrated ? NARRATED_SCHEMA : TREATMENT_SCHEMA) as unknown as Record<string, unknown> },
       // (THE THINKING WRITER — the owner, 12-18: "Do the writer upgrade, thinking": an acted film's script is planned and checked
       //  before it is written — Opus 5.5, adaptive thinking; any failure, the call as before)
-      ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: "high" as const } : {}),
+      ...(acted && !tmpl.sung && !tmpl.lipSyncSinger ? { think: (process.env.WRITER_EFFORT === "medium" || process.env.WRITER_EFFORT === "high" ? process.env.WRITER_EFFORT : "low") as "low" | "medium" | "high" } : {}),
     });
     // (an answer whose "scenes" came back as something other than a list — an object of shots, or wrapped once more — is
     //  read as the list it holds: 2026-12-07, "(t.scenes || []).filter is not a function" failed a comedy's Start twice)
@@ -2640,7 +2640,7 @@ export async function previewFilmTreatment(opts: {
       //  threat out; it called Grey "a third figure who is not in THE CAST", and its fix turned him into "the child-shaped thing")
       const headCast = [...(cast || []).map(String), ...picked.filter((p) => !(cast || []).some((c) => nameTok(String(c)) === nameTok(p.name))).map((p) => `${p.name} — ${p.desc}`)];
       const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, rules: acted ? ACTED_STORY_CORE : undefined }), {
-        model: "claude-opus-5", maxTokens: 4000, think: "high",
+        model: "claude-opus-5", maxTokens: 4000, think: "medium",
         jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
       });
       const took = takeHeadWriter(list, JSON.parse(raw), headCast);
@@ -2673,7 +2673,7 @@ export async function previewFilmTreatment(opts: {
         if (!note) break;
         {
           const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note, rules: acted ? ACTED_STORY_CORE : undefined }), {
-            model: "claude-opus-5", maxTokens: 4000, think: "high",
+            model: "claude-opus-5", maxTokens: 4000, think: "medium",
             jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
           });
           const again = takeHeadWriter(list, JSON.parse(raw2), headCast);

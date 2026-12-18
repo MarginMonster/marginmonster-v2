@@ -622,7 +622,7 @@ async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain =
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": "server-side-fallback-2026-07-01" },
     body: JSON.stringify({
       model,
-      max_tokens: Math.max(opts.maxTokens || 0, 32000),
+      max_tokens: Math.max(opts.maxTokens || 0, 48000),
       thinking: { type: "adaptive" },
       output_config: { effort: opts.think, ...(schema && !plain ? { format: { type: "json_schema", schema } } : {}) },
       fallbacks: "default",
@@ -638,6 +638,8 @@ async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain =
   if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${bodyText.slice(0, 300)}`);
   const json = JSON.parse(bodyText) as { stop_reason?: string; content?: Array<{ type: string; text?: string }>; usage?: { output_tokens?: number } };
   if (json.stop_reason === "refusal") throw new Error("refused");
+  // (CUT OFF IS SAID — 12-18: the writer spent every token thinking and the script never finished; the log only said "32000 tokens out")
+  if (json.stop_reason === "max_tokens") { console.error(`[anthropic] thinking writer (${model}, ${opts.think}): CUT OFF at ${json.usage?.output_tokens ?? "?"} tokens after ${Math.round((Date.now() - t0) / 1000)} s — the old writer takes over`); throw new Error("cut off at max_tokens"); }
   const text = (json.content || []).filter((c) => c.type === "text").map((c) => c.text || "").join("").trim();
   recordWriterCall({ name: opts.jsonSchema?.name || "text", model, effort: String(opts.think), way: schema ? (plain ? "plain JSON asked in the prompt" : "structured output (json_schema)") : "text", seconds: Math.round((Date.now() - t0) / 1000), tokensOut: json.usage?.output_tokens ?? 0, prompt: ask, schema: schema ? JSON.stringify(schema) : "", answer: text });
   console.log(`[anthropic] thinking writer (${model}, ${opts.think}): ${Math.round((Date.now() - t0) / 1000)} s, ${json.usage?.output_tokens ?? "?"} tokens out`);
