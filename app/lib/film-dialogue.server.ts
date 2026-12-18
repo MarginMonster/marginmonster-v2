@@ -69,6 +69,7 @@ import { couldBeThing, figureIn, sightingOf, sightingPicture, storyThreat, threa
 import { figureGenre, figurePortrait, storyFigure as storyFigureIn } from "./acted-staging";
 // THE FILM'S GRAMMAR (2026-12-01 — acted-grammar.ts): inserts, silent close-ups, the long hold, the move, the button, two to a place
 import { reactPicture, beatOf, beatSeconds, fillBeats, roomToneArgs, beatWho, buttonArgs, buttonOf, grammarFor, grammarOn, insertHasHand, insertPicture, insertRules, movePicture, moveRules, moveRuns, nobodySeen, nobodySeenAsk, oneFigureAsk, shotPlanOf, pairsByPlace, reactRules, thingKey, type Beat } from "./acted-grammar";
+import { seenOnly } from "./lean-scenes.ts";
 import { castThreat } from "./dialogue-cast";
 // THE PLACE REMEMBERS WHAT WAS DONE TO IT — a zipped tent stays zipped (2026-11-25, stream S12: place-state.ts)
 import { applyChange, changeEndLine, changesState, clipEndsOnChange, clothPlace, placeChangeIn, placeStateAt, shutCloth, stateApart, stateLine, stateNow, type PlaceChange, type PlaceState } from "./place-state";
@@ -2689,7 +2690,7 @@ export async function generateTestMovie(opts: {
   // (12-17: a creature film too — "mei is in that basement shot and shouldn't be": Daniel went down ALONE, Mei only called
   //  down the stairs; the picture of a one-person place binds the creature in when its shot shows it — soloPlacePicture `thing`)
   const soloWhole: Record<string, string> = beatsOn && isTwoHander && !pairMode && !drawn && !cartoon
-    ? soloPlaces({ pair: [spkA, spkB], places: scenesArr.map((_, j) => locKeyAt(j)), leads, solos: scenesArr.map((s) => s.solo), visuals: scenesArr.map((s) => s.visual), empty: scenesArr.map((s) => beatOf(s) === "insert") })
+    ? soloPlaces({ seen: (v, where) => seenOnly(v, where), pair: [spkA, spkB], places: scenesArr.map((_, j) => locKeyAt(j)), leads, solos: scenesArr.map((s) => s.solo), visuals: scenesArr.map((s) => s.visual), empty: scenesArr.map((s) => beatOf(s) === "insert") })
     : {};
   let soloRunPlan: SoloRun | null = null;
   // (12-17 — the bulb broke and every later shot was filmed lit: acted-grammar.ts → lightsOutShots)

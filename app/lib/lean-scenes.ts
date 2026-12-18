@@ -967,6 +967,10 @@ export function seenOnly(visual: string, where = ""): string {
   if (/stair|upstairs|landing|hall/i.test(where)) return v;
   const UP = "(?:at the top of the (?:stairs|steps|stairwell)|upstairs|far above|far up the stairs|in the (?:lit )?doorway (?:above|at the top|far up))";
   return v
+    // (round 27: "toward the lit stairwell where VALENTINA calls down" — a NAME that CALLS/SHOUTS DOWN or FROM upstairs, or stands
+    //  in the stairwell, is a voice from another floor, not a person in this room)
+    .replace(/\b(?:up|top|above|lit)\b[^.;—]{0,30}?\b(?:stairwell|staircase|stairs|steps|doorway)\b[^.;—]{0,40}?\bwhere\s+\p{Lu}[\p{L}'’-]+/gu, " ")
+    .replace(/\b\p{Lu}[\p{L}'’-]+\s+(?:calls?|calling|shouts?|shouting|yells?|yelling|cries|crying)\s+(?:out\s+)?(?:down|from (?:upstairs|above|the (?:top|stairs|kitchen|hall|living room)))\b/gu, " ")
     // ("…toward the doorway at the top of the stairs where VALENTINA stands" first; then a NAME whose own words put them up there —
     //  never one LOOKING up there: "JAMAL lifts his head toward the doorway at the top of the stairs" is Jamal in the basement)
     .replace(new RegExp(`\\b${UP}[^.;—]{0,60}?\\b(?:where|as)\\s+\\p{Lu}[\\p{L}'’-]+`, "giu"), " ")

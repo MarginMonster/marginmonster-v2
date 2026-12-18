@@ -1635,7 +1635,7 @@ const namedIn = (name: string, text: string): boolean => { const k = nameKey(nam
  *  writer's own word), or no shot there is marked, no VISUAL there names the other and one of them says that one is alone.
  *  Never the film's first place nor its last (the two are together before and after), and one such place a film at most
  *  (the first that qualifies). A film whose writer never does it: {} — every place is the two's, exactly as before. */
-export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; places: ReadonlyArray<string>; leads: ReadonlyArray<string | null | undefined>; solos?: ReadonlyArray<unknown>; visuals?: ReadonlyArray<string | null | undefined>; /** shots with NOBODY in them (an insert): whether such a shot carries the writer's "solo" does not count — a writer who marks the two lines said in room nine and not the insert of its empty bed between them still has her alone there (review, 2026-12-01) */ empty?: ReadonlyArray<boolean | null | undefined> }): Record<string, string> {
+export function soloPlaces(o: { /** who a VISUAL shows (lean-scenes.ts → seenOnly), given its place */ seen?: (visual: string, where: string) => string; pair: ReadonlyArray<string | null | undefined>; places: ReadonlyArray<string>; leads: ReadonlyArray<string | null | undefined>; solos?: ReadonlyArray<unknown>; visuals?: ReadonlyArray<string | null | undefined>; /** shots with NOBODY in them (an insert): whether such a shot carries the writer's "solo" does not count — a writer who marks the two lines said in room nine and not the insert of its empty bed between them still has her alone there (review, 2026-12-01) */ empty?: ReadonlyArray<boolean | null | undefined> }): Record<string, string> {
   const pair = o.pair.map((n) => one(n)).filter(Boolean);
   const n = o.places.length;
   if (pair.length !== 2 || n < 3) return {};
@@ -1659,7 +1659,9 @@ export function soloPlaces(o: { pair: ReadonlyArray<string | null | undefined>; 
       // (the other may be HEARD there — calling down the stairs — but never SEEN: no VISUAL there names them)
       // (…and "on VALENTINA's scream from the stairs" is her VOICE, not her — round 9's last shot)
       const heardOnly = (w: string): string => w.replace(new RegExp(`${other.replace(/[.*+?^${}()|[\]\\]/g, "\\      const otherSeen = words.some((w) => namedIn(other, w));")}['’]s\\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|footsteps|sob|sobs|gasp)`, "gi"), "");
-      const otherSeen = words.some((w) => namedIn(other, heardOnly(w)));
+      // (12-18, round 27: "stairwell where VALENTINA calls down" counted as her being SEEN in the basement — so the basement
+      //  was drawn with her in it and the film sent her picture. `seen`: the film engine's own who-is-in-the-picture reader.)
+      const otherSeen = words.some((w) => namedIn(other, o.seen ? o.seen(heardOnly(w), place) : heardOnly(w)));
       const otherSpeaks = speakers.some((x) => x !== nameKey(who));
       const said = !otherSpeaks && !marks.some(Boolean) && !otherSeen && words.some((w) => namedIn(who, w) && ALONE_SAID.test(w));
       // (12-17: "mei is in that basement shot and shouldn't be" — a place where only THIS one is named, the other never in a

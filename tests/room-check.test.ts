@@ -80,3 +80,20 @@ test("someone placed ELSEWHERE in a shot's words is not in its room (round 16: V
   const stairs = presentOnlyLines([{ where: "the stairs — wood", visual: "VALENTINA waits at the top of the stairs.", caption: "VALENTINA: Two minutes." }], {});
   assert.equal(stairs.scenes[0].caption, "VALENTINA: Two minutes.");
 });
+
+test("a voice called down the stairwell does not put her in the basement picture (round 27)", async () => {
+  const { soloPlaces } = await import("../app/lib/acted-grammar.ts");
+  const { seenOnly } = await import("../app/lib/lean-scenes.ts");
+  const places = ["the living room", "the basement", "the basement", "the basement"];
+  const visuals = [
+    "JAMAL and VALENTINA hang ornaments by the tree.",
+    "JAMAL digs through a box of decorations.",
+    "JAMAL stands frozen, head tipped up toward the lit stairwell where VALENTINA calls down.",
+    "JAMAL backs into the shelves.",
+  ];
+  const leads = ["VALENTINA", "JAMAL", "VALENTINA", "JAMAL"];
+  const without = soloPlaces({ pair: ["JAMAL", "VALENTINA"], places, leads, visuals });
+  const withSeen = soloPlaces({ seen: (v, w) => seenOnly(v, w), pair: ["JAMAL", "VALENTINA"], places, leads, visuals });
+  assert.equal(without["the basement"], undefined);
+  assert.equal(withSeen["the basement"], "JAMAL");
+});
