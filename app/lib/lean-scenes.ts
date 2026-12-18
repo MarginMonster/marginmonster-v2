@@ -80,10 +80,7 @@ export const SHOT_MAX_SECONDS = 8;
  *  the shots to the length asked when they still add up short (stretchToLength). */
 // (3.5, was 4.5 — a shot is now its line and a breath, not a line and a second plus padding: "Hit It Again", 2026-12-07.
 //  So the writer is asked for more lines to fill the length asked — talk, not dead air.)
-// (5.5, was 3.5 — the owner, 2026-12-17: "Maybe we are making it too advanced… the sequencing appears to be continuously breaking.
-//  We maybe need simpler stories / simpler rules / simpler things". FEWER, LONGER shots: a 64 s film is 12 shots, not 15 — fewer
-//  joins to break. Each shot holds one action through, not one line.)
-export const LEAN_SHOT_SECONDS = 4.5;
+export const LEAN_SHOT_SECONDS = 3.5;
 export const OLD_SHOT_SECONDS = 5.8;
 /** The shots a lean film's writer is asked for, for the page's count of `asked` shots at the old pace. */
 export const leanShotCount = (asked: number): number => Math.max(1, Math.round((Math.max(0, Number(asked) || 0) * OLD_SHOT_SECONDS) / LEAN_SHOT_SECONDS));
@@ -93,7 +90,7 @@ export const leanTargetSeconds = (shots: number): number => Math.round(Math.max(
  *  SHOT_MAX_SECONDS, whole seconds. Never shortened; no target: as they were. */
 /** (no shot is stretched more than this past its own length — the padding was dead air: "Hit It Again", 2026-12-07. A film
  *  still short of the length asked runs a little short; the writer is asked for enough lines to fill it.) */
-export const STRETCH_MAX_ADD_SECONDS = 2; // (2, was 1 — fewer, longer shots hold their action: 2026-12-17)
+export const STRETCH_MAX_ADD_SECONDS = 1;
 export function stretchToLength(secs: ReadonlyArray<number>, insert: ReadonlyArray<boolean>, target?: number): number[] {
   const out = secs.map((s) => Math.max(0, Number(s) || 0));
   const own = [...out];
@@ -617,13 +614,21 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     //  which starts on the frame the one before ended on — continuedFrom/returnedFrom. LEAN_ENTRANCE_SPLIT=off: as before.)
     const seenRun = placeSeen.get(keys[i]) || new Set<string>();
     placeSeen.set(keys[i], seenRun);
-    namedIn([String(scenes[i]?.visual || "")], o.people).forEach((p) => { seenRun.add(nameToken(p.name)); lastAt.set(nameToken(p.name), keys[i]); });
+    namedIn([seenOnly(String(scenes[i]?.visual || ""), String(scenes[i]?.where || ""))], o.people).forEach((p) => { seenRun.add(nameToken(p.name)); lastAt.set(nameToken(p.name), keys[i]); });
     while (j < scenes.length && keys[j] === keys[i]) {
-      const here = namedIn([String(scenes[j]?.visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers)\b/giu, "")], o.people).map((p) => nameToken(p.name));
+      const here = namedIn([seenOnly(String(scenes[j]?.visual || ""), String(scenes[j]?.where || ""))], o.people).map((p) => nameToken(p.name));
       // (only someone ARRIVING — last seen in another place: two people first named one shot apart in a talk are both there)
       // (THE LIGHT DIES, A NEW CALL — round 17: the bulb burst mid-call and Kling lit the room again two shots later; the shots
       //  after the death start from the burst's last frame, darkened. LEAN_DARK_SPLIT=off: as before.)
       if (process.env.LEAN_DARK_SPLIT !== "off" && darkSet.has(j) && !darkSet.has(j - 1)) break;
+      // (ONLY WHO IS THERE GOES TO THE ENGINE — the owner, 2026-12-17: "we would have to be sending the images of them to the engine
+      //  when we shouldn't". A call carries its people's pictures for every shot in it, so someone NEW in the picture starts a new
+      //  call: the call before never had their picture. More cuts, each with only its own people. LEAN_CAST_SPLIT=off: arrivals only.)
+      //  (a REVEAL — someone silent, never in the staging, first in the picture partway in: the creature in the corner — or someone
+      //   last seen elsewhere. Two people talking, first named a shot apart, stay one call.)
+      const talks = (t: string) => scenes.slice(i).some((x) => keys[scenes.indexOf(x)] === keys[i] && turnsOf(x?.caption).some((u) => nameToken(u.speaker) === t));
+      const staged = (t: string) => scenes.slice(i, j).some((x) => namedIn([String(x?.staging || "")], o.people).some((p) => nameToken(p.name) === t));
+      if (process.env.LEAN_CAST_SPLIT !== "off" && seenRun.size && j - i >= 2 && here.some((t) => !seenRun.has(t) && !staged(t) && (lastAt.get(t) ? lastAt.get(t) !== keys[i] : !talks(t)))) break;
       if (process.env.LEAN_ENTRANCE_SPLIT !== "off" && seenRun.size && ARRIVES.test(String(scenes[j]?.visual || "")) && here.some((t) => !seenRun.has(t) && !!lastAt.get(t) && lastAt.get(t) !== keys[i])) break;
       here.forEach((t) => { seenRun.add(t); lastAt.set(t, keys[i]); });
       j++;
@@ -643,12 +648,15 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     const turnsAt = shots.map((s) => (s.beat === "insert" ? [] : turnsOf(s.caption)));
     // who is in it: the speakers and the people its shots' words name, in the order they come; then whoever the place's
     // picture shows. Only stock actors are elements — at most 7; the speakers' voices first, at most 3.
-    const texts = shots.flatMap((s, k) => [...turnsAt[k].map((t) => `${t.speaker}:`), seenOnly(String(s.visual || ""), String(s.where || ""))]);
+    // (ONLY THE PEOPLE IN THE PICTURE are elements — a speaker no shot of the scene shows is a voice from off screen, and their
+    //  picture never goes to the engine: the owner, 2026-12-17. LEAN_SPEAKERS_ARE_ELEMENTS=on: as before.)
+    const speakerTexts = true;
+    const texts = shots.flatMap((s, k) => [...(speakerTexts ? turnsAt[k].map((t) => `${t.speaker}:`) : []), seenOnly(String(s.visual || ""), String(s.where || ""))]);
     const seen: LeanPerson[] = [];
     for (const p of namedIn(texts, o.people)) if (!seen.includes(p)) seen.push(p);
     // (…and everybody of its whole SCENE — a part cut from a longer scene is the same people in the same place: VALENTINA was
     //  left out of the part that held only JAMAL's line — the test review, 2026-12-06)
-    const sceneTexts = drafts.filter((x) => x.scene === d.scene && x !== d).flatMap((x) => x.idx.map((i) => scenes[i] || {})).flatMap((s) => [...(s.beat === "insert" ? [] : turnsOf(s.caption)).map((t) => `${t.speaker}:`), seenOnly(String(s.visual || ""), String(s.where || ""))]);
+    const sceneTexts = drafts.filter((x) => x.scene === d.scene && x !== d).flatMap((x) => x.idx.map((i) => scenes[i] || {})).flatMap((s) => [...(s.beat === "insert" || !speakerTexts ? [] : turnsOf(s.caption)).map((t) => `${t.speaker}:`), seenOnly(String(s.visual || ""), String(s.where || ""))]);
     for (const p of namedIn(sceneTexts, o.people)) if (!seen.includes(p)) seen.push(p);
     for (const n of o.present?.[d.placeKey] || []) { const p = byTok(n); if (p && !seen.includes(p)) seen.push(p); }
     const speakers = new Set(turnsAt.flat().map((t) => nameToken(t.speaker)).filter(Boolean));

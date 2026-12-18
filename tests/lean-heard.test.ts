@@ -119,3 +119,17 @@ test("the light dies, a new call starts from the burst (round 17: the bulb burst
   const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number }> }>;
   assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0, 1], [2]]);
 });
+
+test("the creature revealed partway in gets its own call — the shots before never carry its picture (the owner, 12-17: only what's needed)", () => {
+  const people = [{ name: "JAMAL", id: "tunde" }, { name: "THE KEEPER", id: "keeper" }] as never;
+  const where = "the basement — concrete";
+  const scenes = [
+    { where, visual: "JAMAL drags a bin off the shelf.", caption: "JAMAL: Red lid, red lid." },
+    { where, visual: "A red ornament rolls to JAMAL's shoe.", caption: "" },
+    { where, visual: "In the far corner THE KEEPER shifts in the gloom.", caption: "" },
+    { where, visual: "THE KEEPER lunges at JAMAL.", caption: "" },
+  ];
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number }>; elements: Array<{ name: string }> }>;
+  assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0, 1], [2, 3]]);
+  assert.deepEqual(calls[0].elements.map((e) => e.name), ["JAMAL"]);
+});
