@@ -602,7 +602,7 @@ export async function anthropicVision(
 async function anthropicThinking(prompt: string, opts: AnthropicOptions, plain = false): Promise<string> {
   const key = (process.env.ANTHROPIC_API_KEY || "").trim();
   if (!key) throw new Error("no ANTHROPIC_API_KEY");
-  const model = (process.env.THINKING_WRITER_MODEL || "").trim() || "claude-opus-5-5";
+  const model = (process.env.THINKING_WRITER_MODEL || "").trim() || "claude-sonnet-5-5"; // (the owner, 12-18: "Now that the writer is live, sonnet can likely handle it and should be faster")
   // (structured outputs want every object closed — 'additionalProperties' must be explicitly false: the first live call, 12-18)
   const closed = (v: unknown): unknown => Array.isArray(v) ? v.map(closed) : v && typeof v === "object"
     ? Object.fromEntries([...Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, closed(x)]), ...((v as { type?: unknown }).type === "object" ? [["additionalProperties", false]] : [])])
