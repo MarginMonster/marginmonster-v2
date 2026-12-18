@@ -185,3 +185,19 @@ test("no visible breath is told to Kling (the owner 12-18: 'the breath looks too
   assert.doesNotMatch(c.shots[0].prompt, /breath/i);
   assert.match(c.shots[0].prompt, /drags a bin/);
 });
+
+test("someone who calls down and comes down LATER is not in the basement calls before (round 25)", () => {
+  const people = [{ name: "JAMAL", id: "tunde" }, { name: "VALENTINA", id: "valentina" }] as never;
+  const scenes = [
+    { where: "the living room", visual: "JAMAL and VALENTINA hang ornaments.", caption: "VALENTINA: Star's downstairs." },
+    { where: "the basement", visual: "JAMAL digs through a bin.", caption: "JAMAL: Come on." },
+    { where: "the basement", visual: "JAMAL freezes.", caption: "VALENTINA: (from upstairs) Jamal?" },
+    { where: "the basement", visual: "JAMAL backs away.", caption: "" },
+    { where: "the basement", visual: "VALENTINA comes down the last step with her phone light.", caption: "VALENTINA: Jamal?" },
+  ];
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number }>; elements: Array<{ name: string }> }>;
+  const before = calls.find((c) => c.shots.some((x) => x.index === 1))!;
+  assert.deepEqual(before.elements.map((e) => e.name), ["JAMAL"]);
+  const after = calls.find((c) => c.shots.some((x) => x.index === 4))!;
+  assert.ok(after.elements.some((e) => e.name === "VALENTINA"));
+});

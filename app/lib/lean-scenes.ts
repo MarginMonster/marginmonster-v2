@@ -663,7 +663,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     // (A VOICE FROM ANOTHER ROOM IS NOT SENT — round 22: "MEI: (from upstairs) Danny?" in the basement made her an element there,
     //  and an element is drawn. A speaker no shot of this place SHOWS is heard only: their picture stays home. LEAN_VOICE_ELEMENTS=on: as before.)
     if (process.env.LEAN_VOICE_ELEMENTS !== "on") {
-      const placeShown = new Set(namedIn(scenes.filter((x, n) => keys[n] === d.placeKey).map((x) => seenOnly(String(x?.visual || ""), String(x?.where || ""))), o.people).map((p) => nameToken(p.name)));
+      const sceneIdx = drafts.filter((x) => x.scene === d.scene).flatMap((x) => x.idx); // (THIS scene only — round 25: Valentina came down later, and counting the whole basement sent her picture from its first shot)
+      const placeShown = new Set(namedIn(sceneIdx.map((n) => scenes[n] || {}).map((x) => seenOnly(String(x?.visual || ""), String(x?.where || ""))), o.people).map((p) => nameToken(p.name)));
       for (let n = seen.length - 1; n >= 0; n--) if (!placeShown.has(nameToken(seen[n].name)) && !(o.present?.[d.placeKey] || []).some((m) => nameToken(m) === nameToken(seen[n].name))) seen.splice(n, 1);
     }
     const speakers = new Set(turnsAt.flat().map((t) => nameToken(t.speaker)).filter(Boolean));
