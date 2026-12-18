@@ -68,3 +68,15 @@ test("no talking from another room: Valentina's lines down the stairs are droppe
   assert.deepEqual(r.dropped, ["shot 2: VALENTINA", "shot 4: VALENTINA"]);
   assert.equal(presentOnlyLines(scenes, { ACTED_PRESENT_LINES: "off" }).scenes[1].caption, "VALENTINA: Why? Jamal, why?");
 });
+
+test("someone placed ELSEWHERE in a shot's words is not in its room (round 16: Valentina 'at the top of the stairs' drawn in the basement)", () => {
+  const scenes = [
+    { where: "the basement — concrete", visual: "JAMAL lifts his head toward the small lit doorway at the top of the stairs where VALENTINA stands.", caption: "VALENTINA: Drop what? I haven't moved." },
+    { where: "the basement — concrete", visual: "JAMAL backs away.", caption: "JAMAL: Val. Come to the door." },
+  ];
+  const r = presentOnlyLines(scenes, {});
+  assert.equal(r.scenes[0].caption, "");
+  assert.equal(r.scenes[1].caption, "JAMAL: Val. Come to the door.");
+  const stairs = presentOnlyLines([{ where: "the stairs — wood", visual: "VALENTINA waits at the top of the stairs.", caption: "VALENTINA: Two minutes." }], {});
+  assert.equal(stairs.scenes[0].caption, "VALENTINA: Two minutes.");
+});

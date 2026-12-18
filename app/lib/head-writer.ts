@@ -1,4 +1,5 @@
 import { talkLikePeople } from "./natural-lines.ts";
+import { seenOnly } from "./lean-scenes.ts";
 /* THE HEAD WRITER'S PASS (2026-12-07 — the owner, after "Fluent Through Omar" and "Fluent In Front Of Her": "makes no actual
  * sense", "It's not even funny", "Why in the fuck can't you figure this shit out"). Rules told to the writer one at a time
  * fixed one fault per film and the next fault came through. So every lean (English) script now gets ONE more read before it
@@ -276,7 +277,7 @@ export function presentOnlyLines<T extends { visual?: string; caption?: string; 
   for (let i = 0; i < out.length; ) {
     let j = i + 1;
     while (j < out.length && norm(out[j].where) === norm(out[i].where)) j++;
-    const text = out.slice(i, j).map((s) => seenWords(String(s.visual || ""))).join(" ");
+    const text = out.slice(i, j).map((s) => seenOnly(seenWords(String(s.visual || "")), String(s.where || ""))).join(" ");
     for (let k = i; k < j; k++) {
       const m = String(out[k].caption || "").match(/^\s*([^:\n]{1,40}):/);
       if (!m) continue;

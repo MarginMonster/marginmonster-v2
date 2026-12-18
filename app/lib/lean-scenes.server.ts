@@ -133,6 +133,8 @@ export type LeanDeps = {
   /** the last frame of a clip, as a /renders picture — the first frame of the part of its scene that comes next
    *  (lean-scenes.ts → continuedFrom); "" or absent: that part has no first frame, the place is its @Image1 (PLACE_REF) */
   lastFrame?: (clipPath: string) => Promise<string>;
+  /** the same /renders picture with its light gone (acted-grammar.ts → LIGHTS_OUT_GRADE) — a call that opens in the dark */
+  darken?: (rel: string) => Promise<string>;
   finish: (o: LeanFinishIn) => Promise<string>;
   log: (line: string) => void;
 };
@@ -359,7 +361,15 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
         if (frame) { start = absOf(base, frame); deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
       }
-      const body = leanRequestBody(c, { placeImage: absOf(base, pictures[c.placeKey]), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
+      // (A CALL THAT OPENS IN THE DARK STARTS FROM A DARK PICTURE — round 16: the bulb died, and the next call began on the lit
+      //  room and Kling lit it again. Its first frame, or the place, darkened. LEAN_DARK_START=off: as before.)
+      let placeImg = pictures[c.placeKey];
+      if (process.env.LEAN_DARK_START !== "off" && deps.darken && /light here is DEAD/.test(String(c.shots[0]?.prompt || ""))) {
+        const rel = start ? start.replace(base, "") : placeImg;
+        const d = rel ? await deps.darken(rel).catch(() => "") : "";
+        if (d) { if (start) start = absOf(base, d); else placeImg = d; deps.log(`[lean] scene ${c.scene + 1} opens in the dark — its first picture darkened`); }
+      }
+      const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
       rid = await deps.submit(engine.model, body);
       state.calls[key] = { rid };
@@ -610,6 +620,18 @@ export const liveDeps: LeanDeps = {
     // (a hair before the very end — the last decoded frame, sharp)
     const r = await runFfmpeg(["-y", "-sseof", "-0.12", "-i", clip, "-frames:v", "1", "-q:v", "2", out]);
     if (r.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 5_000) throw new Error(`the last frame could not be taken (${(r.stderr || "").slice(-120)})`);
+    try { const { mirrorRender } = await import("./object-storage.server"); await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
+    return `/renders/${name}`;
+  },
+  darken: async (rel) => {
+    const { runFfmpeg } = await import("./ugc-ad-pipeline.server");
+    const { LIGHTS_OUT_GRADE } = await import("./acted-grammar");
+    const src = path.join(RENDERS(), path.basename(String(rel).split(/[?#]/)[0]));
+    if (!fs.existsSync(src)) throw new Error("no such picture");
+    const name = `${path.basename(src).replace(/\.(jpe?g|png|webp)$/i, "")}-dark.jpg`;
+    const out = path.join(RENDERS(), name);
+    const r = await runFfmpeg(["-y", "-i", src, "-vf", LIGHTS_OUT_GRADE, "-frames:v", "1", "-q:v", "2", out]);
+    if (r.status !== 0 || !fs.existsSync(out) || fs.statSync(out).size < 3_000) throw new Error("not darkened");
     try { const { mirrorRender } = await import("./object-storage.server"); await mirrorRender(name, fs.readFileSync(out)); } catch { /* non-fatal */ }
     return `/renders/${name}`;
   },

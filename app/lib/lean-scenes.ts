@@ -637,12 +637,12 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     const turnsAt = shots.map((s) => (s.beat === "insert" ? [] : turnsOf(s.caption)));
     // who is in it: the speakers and the people its shots' words name, in the order they come; then whoever the place's
     // picture shows. Only stock actors are elements — at most 7; the speakers' voices first, at most 3.
-    const texts = shots.flatMap((s, k) => [...turnsAt[k].map((t) => `${t.speaker}:`), String(s.visual || "")]);
+    const texts = shots.flatMap((s, k) => [...turnsAt[k].map((t) => `${t.speaker}:`), seenOnly(String(s.visual || ""), String(s.where || ""))]);
     const seen: LeanPerson[] = [];
     for (const p of namedIn(texts, o.people)) if (!seen.includes(p)) seen.push(p);
     // (…and everybody of its whole SCENE — a part cut from a longer scene is the same people in the same place: VALENTINA was
     //  left out of the part that held only JAMAL's line — the test review, 2026-12-06)
-    const sceneTexts = drafts.filter((x) => x.scene === d.scene && x !== d).flatMap((x) => x.idx.map((i) => scenes[i] || {})).flatMap((s) => [...(s.beat === "insert" ? [] : turnsOf(s.caption)).map((t) => `${t.speaker}:`), String(s.visual || "")]);
+    const sceneTexts = drafts.filter((x) => x.scene === d.scene && x !== d).flatMap((x) => x.idx.map((i) => scenes[i] || {})).flatMap((s) => [...(s.beat === "insert" ? [] : turnsOf(s.caption)).map((t) => `${t.speaker}:`), seenOnly(String(s.visual || ""), String(s.where || ""))]);
     for (const p of namedIn(sceneTexts, o.people)) if (!seen.includes(p)) seen.push(p);
     for (const n of o.present?.[d.placeKey] || []) { const p = byTok(n); if (p && !seen.includes(p)) seen.push(p); }
     const speakers = new Set(turnsAt.flat().map((t) => nameToken(t.speaker)).filter(Boolean));
@@ -686,7 +686,7 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       const speakerTok = nameToken(turns[0]?.speaker || "");
       const others = seen.filter((p) => nameToken(p.name) !== speakerTok);
       // (a VOICE is not a person in the room — "VALENTINA's voice from the stairs" never makes her the one talked to: round 12)
-      const namedPeople = namedIn([String(s.visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, ""), ...turns.map((t) => `${t.speaker}:`)], o.people);
+      const namedPeople = namedIn([seenOnly(String(s.visual || ""), String(s.where || "")), ...turns.map((t) => `${t.speaker}:`)], o.people);
       const named = namedPeople.map((p) => tag(p.name));
       // (THE LISTENER IS THIS SHOT'S — the other person its own words name; else the call's other person, unless the shot has
       //  the speaker ALONE: "VALENTINA, alone at the bed, says to JAMAL" before he came in — the test review, 2026-12-06)
@@ -926,4 +926,17 @@ export function leanSoften<T>(body: T, level: number): T {
     return v;
   };
   return walk(body) as T;
+}
+
+/** A SHOT'S WORDS, ONLY WHO IS IN IT (2026-12-17, rounds 12 and 16): "VALENTINA's voice from the stairs" is a voice, and "the lit
+ *  doorway at the top of the stairs where VALENTINA stands" is someone in ANOTHER place — neither is a person in this picture.
+ *  Both are taken out before the shot's people are read. */
+export function seenOnly(visual: string, where = ""): string {
+  const v = String(visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, "");
+  // (a shot SET on the stairs or upstairs has its own people there — only elsewhere-placing words in another place count)
+  if (/stair|upstairs|landing|hall/i.test(where)) return v;
+  const UP = "(?:at the top of the (?:stairs|steps|stairwell)|upstairs|far above|far up the stairs|in the (?:lit )?doorway (?:above|at the top|far up))";
+  return v
+    .replace(new RegExp(`\\b\\p{Lu}[\\p{L}'’-]+\\b[^.;—]{0,40}?\\b${UP}`, "gu"), " ")
+    .replace(new RegExp(`\\b${UP}[^.;—]{0,30}?\\b(?:where|as)\\s+\\p{Lu}[\\p{L}'’-]+`, "giu"), " ");
 }
