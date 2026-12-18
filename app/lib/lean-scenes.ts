@@ -774,7 +774,11 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       // (THIS shot's own feeling and delivery — never the genre's: an insert is a thing, and has none)
       const feeling = kind === "insert" ? { feel: "", tone: "" } : shotFeeling(s);
       // (where its people are — names as their elements' tags; an insert has nobody, so none)
-      const staged = kind === "insert" ? "" : sentence(swap(plainPeople(String(s.staging || ""), o.genre)), 140);
+      // (THE SEATING NAMES ONLY WHO IS IN THIS CALL — round 32: "In @Image1: MEI on the bottom step on the left" went to a basement
+      //  call that carried Daniel and Lullaby alone; MEI had no element there, so the engine stood a stranger on the stairs. A
+      //  seating that still names a cast member after the swap — someone this call does not carry — is left out. LEAN_STAGED_HERE=off: as before.)
+      const stagedAll = kind === "insert" ? "" : sentence(swap(plainPeople(String(s.staging || ""), o.genre)), 140);
+      const staged = process.env.LEAN_STAGED_HERE !== "off" && stagedAll && namedIn([stagedAll], o.people).length ? "" : stagedAll;
       const prompt = shotWords({
         frame, kind, turns,
         // (an insert that READS something says what it reads — the clock insert came out at the wrong time: the review)

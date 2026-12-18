@@ -256,3 +256,9 @@ test("someone who appears only in a place's LAST shot is not sent to its earlier
   assert.ok(!first.elements.some((e) => e.name === "VALENTINA"), JSON.stringify(first.elements.map((e) => e.name)));
   assert.doesNotMatch(first.shots.find((x) => x.index === 1)!.prompt, /says to/);
 });
+
+test("round 32: a bulb named with what holds it still bursts; a seating that names someone not in the call is dropped", async () => {
+  const { lightDies } = await import("../app/lib/acted-grammar.ts");
+  assert.equal(lightDies("Close on the bare bulb hanging on its cord from a ceiling joist above the foot of the basement stairs, bursting in sparks and glass, the room dropping dim."), true);
+  assert.equal(lightDies("The hall light glows as MEI is going out the front door with the bag."), false);
+});
