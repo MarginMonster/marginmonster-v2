@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
-  LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
+  LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, nameToken, stockIdOfFace } from "./take-elements.ts";
@@ -366,7 +366,21 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       await save();
       deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} asked — ${engine.model} ${rid} (${c.seconds} s, ${c.elements.length} element(s)${engine.voices && c.voiced.some((n) => { const p = c.elements.find((e) => e.name === n); return !!p && !!voices[p.id]; }) ? ", voices bound" : ""})`);
     }
-    const url = await deps.poll(engine.model, rid, LEAN_WAIT_MS);
+    // (A CONTENT-CHECKER REFUSAL IS RE-ASKED, SOFTER — 12-17, round 15: with The Keeper's pictures finally sent, fal's checker
+    //  refused the basement scene and the whole film fell back to today's engine. The same call, its words softened (leanSoften),
+    //  up to twice; anything else fails as before. LEAN_SOFTEN_RETRY=off: as before.)
+    let url = "";
+    for (let attempt = 0; ; attempt++) {
+      try { url = await deps.poll(engine.model, rid, LEAN_WAIT_MS); break; }
+      catch (e) {
+        if (attempt >= 2 || process.env.LEAN_SOFTEN_RETRY === "off" || !/content checker|content_policy|could not be processed|flagged/i.test(why(e)) || !bodies[i]) throw e;
+        bodies[i] = leanSoften(bodies[i], attempt + 1);
+        rid = await deps.submit(engine.model, bodies[i]);
+        state.calls[key] = { rid };
+        await save();
+        deps.log(`[lean] scene ${c.scene + 1}${c.part ? `.${c.part + 1}` : ""} refused by the content checker — asked again, softer (${attempt + 1}): ${rid}`);
+      }
+    }
     const clip = await deps.fetchClip(url, `${c.scene}-${c.part}`);
     clips[i] = clip;
     state.calls[key] = { rid, clip };

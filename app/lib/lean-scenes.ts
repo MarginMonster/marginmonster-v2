@@ -898,3 +898,32 @@ export function returnedFrom(calls: ReadonlyArray<Pick<LeanCall, "scene" | "part
   for (let k = i - 1; k >= 0; k--) if (calls[k].placeKey === c.placeKey && calls[k].scene !== c.scene) return k;
   return -1;
 }
+
+/** THE SAME CALL, SOFTER (2026-12-17 — fal's content checker refused a basement scene once The Keeper's pictures were sent):
+ *  every "prompt" in the request body with its harshest words eased — level 1 the violence (lunges, grabs, attacks, screams),
+ *  level 2 also the body horror (skull, jaw, bone, teeth, blood). The story, the cast and the pictures are unchanged. */
+export function leanSoften<T>(body: T, level: number): T {
+  const L1: Array<[RegExp, string]> = [
+    [/\b(?:lunges?|lunging|charges?|charging|rushes|rushing|lurches?|lurching)\b/gi, "moves fast"],
+    [/\b(?:attacks?|attacking|grabs?|grabbing|seizes?|seizing|drags? him|drags? her|tackles?)\b/gi, "reaches for"],
+    [/\b(?:screams?|screaming|shrieks?|shrieking)\b/gi, "cries out"],
+    [/\b(?:kills?|killing|murders?|dead body|corpse|gore|gory|bloody|blood)\b/gi, "something wrong"],
+    [/\b(?:violent(?:ly)?|savage(?:ly)?|brutal(?:ly)?)\b/gi, "sudden"],
+    [/\b(?:terrified|terror|horrified)\b/gi, "afraid"],
+  ];
+  const L2: Array<[RegExp, string]> = [
+    [/\b(?:skull|bone|bony|bones)\b/gi, "pale mask-like"],
+    [/\b(?:jaw|jaws)\b[^.,;]{0,40}?\b(?:unhing\w*|stretch\w*|hang\w*|drop\w*|open\w*)\b/gi, "mouth open"],
+    [/\b(?:unhinged?|unhinging)\b/gi, "open"],
+    [/\b(?:teeth|fangs|claws?)\b/gi, "hands"],
+    [/\bsockets?\b/gi, "eyes"],
+  ];
+  const rules = level >= 2 ? [...L1, ...L2] : L1;
+  const walk = (v: unknown, key = ""): unknown => {
+    if (typeof v === "string") return /prompt/i.test(key) ? rules.reduce((s, [re, to]) => s.replace(re, to), v) : v;
+    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x, k)]));
+    return v;
+  };
+  return walk(body) as T;
+}

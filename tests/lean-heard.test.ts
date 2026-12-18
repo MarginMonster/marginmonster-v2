@@ -98,3 +98,13 @@ test("the dark carries into the next place until someone relights (round 14: the
   const dead = (i: number) => /light here is DEAD/.test(shots.find((x) => x.index === i)?.prompt || "");
   assert.deepEqual([0, 1, 2, 3, 4].map(dead), [false, false, true, false, false]);
 });
+
+import { leanSoften } from "../app/lib/lean-scenes.ts";
+test("a content-checker refusal is asked again softer: the prompts eased, nothing else", () => {
+  const body = { prompt: "THE KEEPER lunges at JAMAL, its jaw unhinging wide, bone skull", multi_prompt: [{ prompt: "He screams.", duration: "5" }], image_url: "https://x/attack.jpg" };
+  const one = leanSoften(body, 1);
+  assert.equal(one.prompt, "THE KEEPER moves fast at JAMAL, its jaw unhinging wide, bone skull");
+  assert.equal(one.multi_prompt[0].prompt, "He cries out.");
+  assert.equal(one.image_url, "https://x/attack.jpg");
+  assert.equal(leanSoften(body, 2).prompt, "THE KEEPER moves fast at JAMAL, its mouth open wide, pale mask-like pale mask-like");
+});
