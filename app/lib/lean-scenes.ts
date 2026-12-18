@@ -23,6 +23,7 @@ import { enginePlaceWheres, placeKeyOf, SPEAKER_LABEL } from "./film-seeds.ts";
 import { wordless } from "./acted-staging.ts";
 import { feelingOf, lightsOutShots, readsOf } from "./acted-grammar.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_FIGURE_IDS, asName, nameToken, stockIdOfFace } from "./take-elements.ts";
+import { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS } from "./stock-characters.ts";
 
 /* ---- the switch ---------------------------------------------------------------------------------------------------- */
 
@@ -124,7 +125,7 @@ export const SILENT_SECONDS = 3;
 export type LeanCastIn = { name?: string | null; faceUrl?: string | null; kind?: string | null; role?: string | null; ownVoice?: boolean | null; /** its voice is a CHARACTER voice (a creature's own) — a silent threat goes lean without it */ charVoice?: boolean | null; /** a maker's own avatar whose turnaround is ready (take-elements.ts → ownFigureReady): its element set is built from it */ figure?: boolean | null } | null | undefined;
 /** One of the film's people as the calls see them: `id` — the stock actor's id (their element pictures and voice), "" for a
  *  person the story invented (no picture of their own: the place picture is all Kling has of them). */
-export type LeanPerson = { name: string; id: string; /** a maker's own avatar (LEAN_CUSTOM): its portrait's address — its element set is built from its turnaround at first use (lean-scenes.server.ts) */ own?: string; /** a person the WRITER cast (leanFiguresOf): their drawn portrait — handed to Kling as an element like our actors */ face?: string; /** …and their look in a few words, said at their first mention in every shot (tagger) */ look?: string; /** the film's CREATURE, not a person: guidePrompt names it and has it act (the owner 12-17) */ creature?: boolean };
+export type LeanPerson = { name: string; id: string; /** a maker's own avatar (LEAN_CUSTOM): its portrait's address — its element set is built from its turnaround at first use (lean-scenes.server.ts) */ own?: string; /** a person the WRITER cast (leanFiguresOf): their drawn portrait — handed to Kling as an element like our actors */ face?: string; /** …and their look in a few words, said at their first mention in every shot (tagger) */ look?: string; /** the film's CREATURE, not a person: guidePrompt names it and has it act (the owner 12-17) */ creature?: boolean; /** how the stock creature MOVES — its behaviour, said to Kling (the owner 12-17: "The keeper… walked") */ moves?: string };
 
 /** THE WRITER'S OTHER PEOPLE GET A FACE (2026-12-06 — the owner: "after writing if there are characters assigned like 'boss or
  *  client' they generate the reference face of them before shipping to video"; "We need accuracy"). A person the writer adds to
@@ -278,7 +279,7 @@ export function leanCastOf(cast: ReadonlyArray<LeanCastIn> | null | undefined, o
       // (…but a thing the script gives LINES keeps its character voice — the coordinator, 2026-12-14: "character voice matters")
       const speaks = (o.speakers || []).some((s) => nameToken(s) && nameToken(s) === nameToken(name));
       if (c?.ownVoice && (speaks || !(c?.role === "threat" && c?.charVoice))) return { ok: false, why: `${name} speaks in a voice the maker chose` };
-      if (!people.some((p) => nameToken(p.name) === nameToken(name))) people.push({ name, id: stock, creature: true });
+      if (!people.some((p) => nameToken(p.name) === nameToken(name))) { const sc = [...STOCK_CHARACTERS, ...PREVIEW_STOCK_CHARACTERS].find((x) => x.id === stock) as { behaviour?: string } | undefined; const moves = String(sc?.behaviour || "").split(";")[0].trim(); people.push({ name, id: stock, creature: true, ...(moves && process.env.LEAN_CREATURE_MOVES !== "off" ? { moves } : {}) }); }
       continue;
     }
     let id = "";
@@ -659,6 +660,12 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
     const sceneTexts = drafts.filter((x) => x.scene === d.scene && x !== d).flatMap((x) => x.idx.map((i) => scenes[i] || {})).flatMap((s) => [...(s.beat === "insert" || !speakerTexts ? [] : turnsOf(s.caption)).map((t) => `${t.speaker}:`), seenOnly(String(s.visual || ""), String(s.where || ""))]);
     for (const p of namedIn(sceneTexts, o.people)) if (!seen.includes(p)) seen.push(p);
     for (const n of o.present?.[d.placeKey] || []) { const p = byTok(n); if (p && !seen.includes(p)) seen.push(p); }
+    // (A VOICE FROM ANOTHER ROOM IS NOT SENT — round 22: "MEI: (from upstairs) Danny?" in the basement made her an element there,
+    //  and an element is drawn. A speaker no shot of this place SHOWS is heard only: their picture stays home. LEAN_VOICE_ELEMENTS=on: as before.)
+    if (process.env.LEAN_VOICE_ELEMENTS !== "on") {
+      const placeShown = new Set(namedIn(scenes.filter((x, n) => keys[n] === d.placeKey).map((x) => seenOnly(String(x?.visual || ""), String(x?.where || ""))), o.people).map((p) => nameToken(p.name)));
+      for (let n = seen.length - 1; n >= 0; n--) if (!placeShown.has(nameToken(seen[n].name)) && !(o.present?.[d.placeKey] || []).some((m) => nameToken(m) === nameToken(seen[n].name))) seen.splice(n, 1);
+    }
     const speakers = new Set(turnsAt.flat().map((t) => nameToken(t.speaker)).filter(Boolean));
     // (more than 7 of ours: whoever SPEAKS is kept first — in the order they come — then the rest as they come)
     const ours = seen.filter((p) => !!p.id);
@@ -747,12 +754,14 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       //  this shot's own words never put in the room — "VALENTINA's scream from the stairs" is her voice, not her — is heard,
       //  not seen. Said in so many words, after the shot. LEAN_HEARD_OFF=off: as before.)
       const seenWords = String(s.visual || "").replace(/\b([\p{L}]+)['’]s\s+(?:voice|scream|screams|shout|shouts|cry|cries|call|calls|whisper|whispers|laugh|sob|sobs|gasp)\b/giu, "");
-      const offScreen = process.env.LEAN_HEARD_OFF === "off" || kind === "insert" ? [] : [...new Set(turns.map((t) => byTok(t.speaker)).filter((p): p is LeanPerson => !!p && elements.includes(p) && !namedIn([seenWords], [p]).length))];
+      const offScreen = process.env.LEAN_HEARD_OFF === "off" || kind === "insert" ? [] : [...new Set(turns.map((t) => byTok(t.speaker)).filter((p): p is LeanPerson => !!p && !namedIn([seenWords], [p]).length))];
       const heard = offScreen.length ? ` ${offScreen.map((p) => tag(p.name)).join(" and ")} ${offScreen.length > 1 ? "are" : "is"} NOT in this picture — only heard, from off screen, never walking into the frame.` : "";
       // (12-17, round 11 — the bulb burst and two shots later the basement was lit again: once the script kills the light, every
       //  shot after it in that place is told so. acted-grammar.ts → lightsOutShots; LEAN_LIGHTS_OUT=off: as before.)
+      // (THE BURST IS SEEN — round 21: the shot where the light dies was told nothing and the bulb never visibly burst)
+      const burst = process.env.LEAN_LIGHTS_OUT !== "off" && !darkSet.has(d.idx[k]) && darkSet.has(d.idx[k] + 1) ? " We SEE it happen in this shot: the light bursts in a flash of sparks and falling glass, and the room drops dark before the shot ends." : "";
       const dark = process.env.LEAN_LIGHTS_OUT !== "off" && darkSet.has(d.idx[k]) ? " The light here is DEAD: no bulb or lamp in this room is lit — the room stays dark, the only light the spill from a doorway, a phone or a flashlight." : "";
-      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + dark };
+      return { index: d.idx[k], kind, frame, turns, seconds: secs[k], prompt: prompt + heard + burst + dark };
     });
     // THE LAST LINE LANDS ON A FACE (the review of "Found In Translation Chaos", 2026-12-06: the punchline played over hands on a
     // table and the one it was aimed at never reacted). When a film's last shot is spoken — never horror's, whose last shot is
@@ -845,7 +854,7 @@ export const leanPromptMode = (env: Record<string, string | undefined> = process
 /** The call in Kling's own structure: roles, cast count, look, timed shots, audio. */
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   const roles = call.elements.map((p, i) => p.creature
-    ? `@Element${i + 1} is ${p.name}, the creature — keep its face and body exactly as in its pictures in every shot${process.env.LEAN_CREATURE_LIT === "off" ? "" : "; whenever it is in the picture its FACE is seen — lit by whatever light the scene has, exactly the face in its pictures — never an empty hood, a faceless dark shape or a shadow"}.`
+    ? `@Element${i + 1} is ${p.name}, the creature — keep its face and body exactly as in its pictures in every shot${p.moves ? `; HOW IT MOVES, in every shot it moves: ${p.moves}` : ""}${process.env.LEAN_CREATURE_LIT === "off" ? "" : "; whenever it is in the picture its FACE is seen — lit by whatever light the scene has, exactly the face in its pictures — never an empty hood, a faceless dark shape or a shadow"}.`
     : `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""} — keep the face, hair and outfit exactly the same in every shot.`);
   // (THE CREATURE IS NOT COUNTED AS A PERSON, AND IT ACTS — the owner 12-17: two acted horror films ended on the creature standing
   //  at the back. Whenever it is seen it moves on the people; eyes on them, never the lens; they flee AWAY from it, never through it)

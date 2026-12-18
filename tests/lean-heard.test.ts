@@ -133,3 +133,36 @@ test("the creature revealed partway in gets its own call — the shots before ne
   assert.deepEqual(calls.map((c) => c.shots.map((x) => x.index)), [[0, 1], [2, 3]]);
   assert.deepEqual(calls[0].elements.map((e) => e.name), ["JAMAL"]);
 });
+
+test("a voice from another room sends no picture (round 22: 'MEI: (from upstairs)' made her an element in the basement)", () => {
+  const people = [{ name: "DANIEL", id: "daniel" }, { name: "MEI", id: "mei" }] as never;
+  const scenes = [
+    { where: "the living room", visual: "DANIEL and MEI hang ornaments.", caption: "MEI: Star's downstairs." },
+    { where: "the basement", visual: "DANIEL digs through a bin.", caption: "DANIEL: Come on." },
+    { where: "the basement", visual: "DANIEL freezes in the dark.", caption: "MEI: (from upstairs) Danny?" },
+  ];
+  const calls = leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ prompt: string }>; elements: Array<{ name: string }> }>;
+  const basement = calls[calls.length - 1];
+  assert.deepEqual(basement.elements.map((e) => e.name), ["DANIEL"]);
+  assert.match(basement.shots[basement.shots.length - 1].prompt, /only heard, from off screen/);
+});
+
+test("the shot where the light dies is told to SHOW the burst (round 21: the bulb never visibly burst)", () => {
+  const people = [{ name: "Daniel", id: "daniel" }] as never;
+  const scenes = [
+    { where: "the basement", visual: "DANIEL digs through a bin under the bulb.", caption: "" },
+    { where: "the basement", visual: "The bare bulb bursts with a pop and the basement drops to black.", caption: "" },
+    { where: "the basement", visual: "In the dark left by the blown bulb, DANIEL backs into the bins.", caption: "" },
+  ];
+  const shots = (leanCalls({ scenes, people, genre: "horror" } as never) as unknown as Array<{ shots: Array<{ index: number; prompt: string }> }>).flatMap((c) => c.shots);
+  assert.match(shots.find((x) => x.index === 1)!.prompt, /We SEE it happen/);
+  assert.doesNotMatch(shots.find((x) => x.index === 0)!.prompt, /We SEE it happen/);
+});
+
+test("a stock creature's own movement is told to Kling (the owner 12-17: 'The keeper didn't glide… he walked')", async () => {
+  const { guidePrompt, leanCalls: lc } = await import("../app/lib/lean-scenes.ts");
+  const people = [{ name: "JAMAL", id: "tunde" }, { name: "THE KEEPER", id: "keeper", creature: true, moves: "never walks — he GLIDES" }] as never;
+  const scenes = [{ where: "the basement", visual: "THE KEEPER comes at JAMAL.", caption: "" }];
+  const [c] = lc({ scenes, people, genre: "horror" } as never) as never as [Parameters<typeof guidePrompt>[0]];
+  assert.match(guidePrompt(c, "horror"), /HOW IT MOVES[^.]*GLIDES/);
+});
