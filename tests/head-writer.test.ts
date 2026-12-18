@@ -151,3 +151,19 @@ test("the review may hand a line to the cast member it belongs to, and move a sh
   assert.equal(took.scenes[2].caption, "MEI: Shelf by the stairs. It's marked.", "given to the one who knows");
   assert.equal(took.scenes[2].where, "a cold basement", "never to a place the script does not use");
 });
+
+test("round 33: a picture the head writer moves takes its line with it", () => {
+  const before = [
+    { caption: "JAMAL: Why's it so cold down here?", visual: "Jamal at the tree." },
+    { visual: "Jamal pulls the cord." },
+    { caption: "JAMAL: That's not a mask.", visual: "Jamal looks at the shelves." },
+  ];
+  const took = takeHeadWriter(before, { problems: [], shots: [
+    { speaker: "", line: "", visual: "Jamal hangs an ornament on the tree." },
+    { speaker: "JAMAL", line: "Why's it so cold down here?", visual: "Jamal steps off the bottom stair, rubbing his arms." },
+    { speaker: "", line: "", visual: "Jamal scans the plain boxes on the shelves." },
+  ] }, ["JAMAL", "VALENTINA"]);
+  assert.equal(took.scenes[0].caption, "");
+  assert.equal(took.scenes[1].caption, "JAMAL: Why's it so cold down here?");
+  assert.equal(took.scenes[2].caption, "");
+});

@@ -114,6 +114,7 @@ export function headWriterAsk(o: { idea: string; genre: string; cast: ReadonlyAr
     `12. EVERY LINE FITS ITS MOMENT: it is said in the shot where the speaker IS, about what they can see or know at that instant (nobody remarks on a place before they are in it); it is said to someone in the room, or plainly to themselves; and its TONE fits who says it (his/her, their age and mood).`,
     `13. EVERY PLACE IS REAL AND PLAIN: its WHERE holds only what that kind of room really holds (a storage basement has shelves, bins, a furnace, a water heater — no sofa or TV unless the idea says it is a den), every box, bin and sign is PLAIN with nothing written on it, and the same place reads the same in every shot of it.`,
     `9. THE IDEA'S BEATS ARE ALL ON SCREEN, IN ORDER: every event the idea names happens in a VISUAL (not only in a line), in the idea's order, each built up before the next. No two VISUALs are the same — an insert is never repeated word for word.`,
+    `EACH SHOT IS ONE PIECE: its speaker, line and VISUAL belong together. If you move a picture to another slot, its line moves WITH it; a slot you fill with a new picture gets the line that belongs to that moment, or "" for silence. Read your answer back shot by shot before you give it: does this line fit THIS picture?`,
     `Return "problems" (each fault you found, in a few words — empty if none) and "shots": one entry per shot, in order, each { "speaker": who says it ("" for a silent shot), "line": the line's words WITHOUT the speaker's name ("" for a silent shot), "visual": the shot's VISUAL (as it was, unless you changed it), "where": the shot's WHERE (as it was, unless you moved it — exactly as written in the script) }.`,
   ].filter(Boolean).join("\n\n");
 }
@@ -146,7 +147,15 @@ export function takeHeadWriter<T extends ReviewShot>(scenes: ReadonlyArray<T>, a
     const line = String(sh.line ?? "").replace(/^\s*[^:]{1,40}:\s*/, (x) => (m && x.trim().toLowerCase().startsWith(m[1].trim().toLowerCase()) ? "" : x)).replace(/\s+/g, " ").trim();
     const visual = String(sh.visual ?? "").replace(/\s+/g, " ").trim();
     let next: T = s;
-    if (m && line && wordsIn(line) <= wordsIn(m[2]) + 4 && line !== m[2].trim()) next = { ...next, caption: `${m[1].trim()}: ${line}` };
+    // (THE SHOT IS ONE PIECE — round 33, 12-18: the thinking head writer added "pulls the cord" and moved the pictures down a
+    //  shot, but a line was taken only where the shot's shape held — so "Why's it so cold down here?" stayed at the tree and
+    //  "That's not a mask" came three shots before the Keeper is seen. When the pass gives a picture, its line goes WITH it: a
+    //  cast speaker's line (up to 25 words) is taken, and "" makes the shot silent. HEAD_WRITER_PAIRS=off: as before.)
+    const pairs = (process.env.HEAD_WRITER_PAIRS || "").trim().toLowerCase() !== "off" && !!visual && visual !== String(s.visual || "").replace(/\s+/g, " ").trim();
+    const pairWho = castName(sh.speaker) || (m && String(sh.speaker ?? "").trim().toLowerCase() === m[1].trim().toLowerCase() ? m[1].trim() : "");
+    if (pairs && line && pairWho && wordsIn(line) <= 25) { if (String(s.caption || "").trim() !== `${pairWho}: ${line}`) next = { ...next, caption: `${pairWho}: ${line}` }; }
+    else if (pairs && !line && m) next = { ...next, caption: "" };
+    else if (m && line && wordsIn(line) <= wordsIn(m[2]) + 4 && line !== m[2].trim()) next = { ...next, caption: `${m[1].trim()}: ${line}` };
     // (a silent shot is given its line only in a film that came back almost all silent — and only by one of the cast)
     else if (!m && quiet && line && wordsIn(line) <= 25 && castName(sh.speaker)) next = { ...next, caption: `${castName(sh.speaker)}: ${line}` };
     if (visual && visual.length <= 400 && visual !== String(s.visual || "").trim()) next = { ...next, visual };
