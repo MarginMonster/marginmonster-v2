@@ -134,7 +134,8 @@ test("the twelfth film's script: one call per scene, never over 30 s, every shot
   assert.deepEqual(calls.map((c) => leadOf(c.shots[0].prompt)), ["full", "short", "short"]);
   for (const c of calls) {
     assert.deepEqual(c.elements.map((e) => e.id).sort(), ["tunde", "valentina"]);
-    assert.equal(c.voiced.length, 2);
+    // (12-19: a voice is bound only to who SPEAKS in the call — a silent clone read its sample aloud)
+    assert.ok(c.voiced.length >= 1 && c.voiced.length <= 2, String(c.voiced));
     assert.ok(c.shots[0].prompt.includes("Nobody looks into the camera; only the quoted lines are spoken."), c.shots[0].prompt);
     assert.ok(c.shots.slice(1).every((s) => !s.prompt.includes(LEAN_REALISM) && !s.prompt.includes(LEAN_REALISM_SHORT)));
     assert.ok(c.shots.every((s) => !/EXACTLY|NEVER|Do NOT|ONLY ONE/.test(s.prompt)), "no rule stacks");
@@ -279,8 +280,8 @@ test("at most 7 elements and 3 bound voices — whoever speaks is kept, and voic
   const [c] = leanCalls({ scenes: scene, people });
   assert.equal(c.elements.length, 7);
   assert.ok(c.elements.some((e) => e.name === "KEIKO") && c.elements.some((e) => e.name === "ISLA"), "both speakers are elements");
-  assert.equal(c.voiced.length, 3);
-  assert.deepEqual(c.voiced.slice(0, 2).sort(), ["ISLA", "KEIKO"]);
+  // (12-19: only the two who speak are voiced)
+  assert.deepEqual([...c.voiced].sort(), ["ISLA", "KEIKO"]);
   // (elements keep the order the words name them in: @Element1 is whoever comes first)
   assert.equal(c.elements[0].name, "KEIKO");
 });
@@ -751,7 +752,9 @@ test("a part cut from a longer scene has the WHOLE scene's people as elements", 
   ];
   const calls = leanCalls({ scenes, people: [{ name: "VALENTINA", id: "valentina" }, { name: "JAMAL", id: "tunde" }] });
   assert.ok(calls.length >= 2, `${calls.length} calls`);
-  assert.ok(calls.every((c) => c.elements.length === 2), calls.map((c) => c.elements.map((e) => e.name).join("+")).join(" | "));
+  // (12-19: …from the first shot that shows or hears them — JAMAL is not sent to the takes before his own first shot)
+  assert.equal(calls[calls.length - 1].elements.length, 2, calls.map((c) => c.elements.map((e) => e.name).join("+")).join(" | "));
+  assert.ok(calls.every((c) => c.elements.some((e) => e.name === "VALENTINA")));
 });
 
 /* ---- a writer-cast person's look at their first mention in every shot ("Fluent In Trouble", 2026-12-07: the client

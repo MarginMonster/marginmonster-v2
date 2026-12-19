@@ -701,12 +701,24 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       for (let n = seen.length - 1; n >= 0; n--) if (!placeShown.has(nameToken(seen[n].name)) && !(o.present?.[d.placeKey] || []).some((m) => nameToken(m) === nameToken(seen[n].name))) seen.splice(n, 1);
       if (process.env.LEAN_ARRIVES_LATER !== "off") for (let n = seen.length - 1; n >= 0; n--) if (arrivesLater(seen[n])) seen.splice(n, 1);
     }
+    // (ONLY WHO THIS TAKE SHOWS — 12-19, round 46: MEI, seen once at the basement door in the scene's last shot, was sent to the
+    //  20 s take of DANIEL and Lullaby, and her bound voice spoke its own sample there. A person first seen or heard in a LATER shot of the scene stays
+    //  home; a creature stays. LEAN_CALL_CAST=off: the whole scene's people, as before.)
+    if (process.env.LEAN_CALL_CAST !== "off") {
+      const upTo = Math.max(...d.idx);
+      const soFar = drafts.filter((x) => x.scene === d.scene).flatMap((x) => x.idx).filter((n) => n <= upTo).map((n) => scenes[n] || {});
+      const here = new Set(namedIn(soFar.flatMap((x) => [...(x.beat === "insert" ? [] : turnsOf(x.caption)).map((t) => `${t.speaker}:`), seenOnly(String(x.visual || ""), String(x.where || ""))]), o.people).map((p) => nameToken(p.name)));
+      for (const n of o.present?.[d.placeKey] || []) here.add(nameToken(n));
+      if (here.size) for (let n = seen.length - 1; n >= 0; n--) if (!seen[n].creature && !here.has(nameToken(seen[n].name))) seen.splice(n, 1);
+    }
     const speakers = new Set(turnsAt.flat().map((t) => nameToken(t.speaker)).filter(Boolean));
     // (more than 7 of ours: whoever SPEAKS is kept first — in the order they come — then the rest as they come)
     const ours = seen.filter((p) => !!p.id);
     const keep = new Set([...new Set([...ours.filter((p) => speakers.has(nameToken(p.name))), ...ours])].slice(0, ELEMENTS_MAX_K4));
     const elements = ours.filter((p) => keep.has(p));
-    const voiced = [...elements.filter((p) => speakers.has(nameToken(p.name))), ...elements.filter((p) => !speakers.has(nameToken(p.name)))].slice(0, VOICES_MAX_K4).map((p) => p.name);
+    // (A VOICE ONLY FOR WHO SPEAKS — 12-19: a clone bound to someone with no line in the take read its sample's own words aloud:
+    //  "Simple. Effective. Your store on EasyMode" over Lullaby, in MEI's voice. LEAN_VOICE_SILENT=on: as before.)
+    const voiced = [...elements.filter((p) => speakers.has(nameToken(p.name))), ...(process.env.LEAN_VOICE_SILENT === "on" ? elements.filter((p) => !speakers.has(nameToken(p.name))) : [])].slice(0, VOICES_MAX_K4).map((p) => p.name);
     const { tag, swap } = tagger(elements);
     // (who the place's picture shows, as the call calls them — the wide names them when its own words name nobody)
     const presentHere = (o.present?.[d.placeKey] || []).map((n) => byTok(n)).filter((p): p is LeanPerson => !!p).map((p) => tag(p.name));
