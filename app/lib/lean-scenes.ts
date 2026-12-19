@@ -1058,7 +1058,7 @@ export const firstSightWords = (name: string): string =>
  *  actually look"): the horror look ("deep shadows… a cool grade") drew the living room cold blue and the basement a warehouse
  *  aisle of identical tagged bins, with a second ceiling light that stayed lit after the cord bulb burst, and a "stairs" picture
  *  that was a room with a doorway. LEAN_PLACE_REAL=off: as before. */
-export const PLACE_REAL_HINT = "a photograph of a real, ordinary, lived-in family home exactly as people live today, natural colour, evenly exposed so the whole room is readable, lit by its own lamps, shot on an 85mm lens with natural film grain; never an illustration, never a film set, never a warehouse or a showroom";
+export const PLACE_REAL_HINT = "a photograph of a real, ordinary, lived-in family home exactly as people live today, natural colour, lit only by its own lamps, shot on an 85mm lens with natural film grain; never an illustration, never a film set, never a warehouse or a showroom";
 export function emptyPlaceVisual(where: string): string {
   const w = String(where || "").replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain").trim().replace(/[.\s]+$/, "");
   const label = w.split(/[,:—-]/)[0] || "";
@@ -1072,7 +1072,7 @@ export function emptyPlaceVisual(where: string): string {
     stairs
       ? "The picture IS the staircase: one straight flight of plain wooden steps between two painted walls, seen from the bottom looking up to an open door at the top, light coming down from that door."
       : "The things in it are few, mismatched and a little untidy, the way a family leaves them — different sizes, colours and ages; never rows or walls of identical bins, boxes or shelving.",
-    oneBulb ? "The ONLY light in this room is one bare bulb hanging on its cord from the ceiling, switched on: no other ceiling fixture, no second lamp, no window." : "",
+    oneBulb ? "The ONLY light in this room is one bare bulb hanging on its cord from the ceiling, switched on: no other ceiling fixture, no second lamp, no window. It lights the middle of the room; the walls dim away from it and the far corners are in deep shadow." : "",
     living ? "Evening, the lamps on and warm." : "",
   ].filter(Boolean).join(" ");
 }

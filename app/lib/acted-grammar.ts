@@ -7437,4 +7437,4 @@ export function lightsOutShots(o: { visuals: ReadonlyArray<string | null | undef
 }
 /** ffmpeg's picture of the same room with its own light gone: much darker, colder, the brightest spots pulled down hardest — a
  *  room lit only by what spills in from elsewhere. */
-export const LIGHTS_OUT_GRADE = "eq=gamma=0.62:brightness=-0.10:saturation=0.70,colorbalance=bs=0.06:bm=0.04:rh=-0.04,curves=all='0/0 0.5/0.22 1/0.55',vignette=PI/4";
+export const LIGHTS_OUT_GRADE = "eq=gamma=0.62:brightness=-0.10:saturation=0.70,colorbalance=bs=0.06:bm=0.04:rh=-0.04,curves=all='0/0 0.5/0.2 1/0.34',vignette=PI/4"; // (12-18: highlights clamped — a ceiling fixture still glowed in the darkened picture and Kling lit the room from it)

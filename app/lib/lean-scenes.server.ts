@@ -372,7 +372,8 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       // (…or, opening a scene back in a room the film already filmed, on the last frame filmed THERE — lean-scenes.ts → returnedFrom)
       const back = continuedFrom(calls, i) >= 0 ? -1 : returnedFrom(calls, i);
       const prev = back >= 0 ? back : continuedFrom(calls, i);
-      if (prev >= 0 && deps.lastFrame) {
+      const lockedSight = /^[^\n]{0,400}Static locked camera, wide, nobody else in the frame/.test(String(c.shots[0]?.prompt || ""));
+      if (prev >= 0 && deps.lastFrame && !lockedSight) {
         await gates[prev].p;
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
         if (frame) { start = absOf(base, frame); deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
@@ -384,6 +385,9 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const rel = start ? start.replace(base, "") : placeImg;
         const d = rel ? await deps.darken(rel).catch(() => "") : "";
         if (d) { if (start) start = absOf(base, d); else placeImg = d; deps.log(`[lean] scene ${c.scene + 1} opens in the dark — its first picture darkened`); }
+        // (…AND THE ROOM IT IS SHOWN IS DARK TOO — round 37: only the first frame was darkened; the place reference (@Image1) was
+        //  still the lit room with its lamp glowing, and Kling lit the basement again. LEAN_DARK_PLACE=off: as before.)
+        if (start && process.env.LEAN_DARK_PLACE !== "off" && placeImg) { const dp = await deps.darken(placeImg).catch(() => ""); if (dp) placeImg = dp; }
       }
       const body = leanRequestBody(c, { placeImage: absOf(base, placeImg), startImage: start, filesFor, voiceFor: (id) => voices[id] || "", aspect: aspects[c.placeKey] || o.aspect, engine, guide, genre: o.template.key });
       bodies[i] = body;
