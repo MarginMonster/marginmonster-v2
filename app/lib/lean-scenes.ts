@@ -646,6 +646,10 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       // (THE LIGHT DIES, A NEW CALL — round 17: the bulb burst mid-call and Kling lit the room again two shots later; the shots
       //  after the death start from the burst's last frame, darkened. LEAN_DARK_SPLIT=off: as before.)
       if (process.env.LEAN_DARK_SPLIT !== "off" && darkSet.has(j) && !darkSet.has(j - 1)) break;
+      // (THE FIRST SIGHT IS A TAKE OF ITS OWN — round 34, 12-18: in one call with the shots after it, the Keeper slid out of his
+      //  corner into the open inside the very shot that should only glimpse him. Alone in its call, nothing after it pulls him forward.
+      //  LEAN_FIRST_SIGHT=off: as before.)
+      if (firstSight >= 0 && (j === firstSight || j - 1 === firstSight)) break;
       // (ONLY WHO IS THERE GOES TO THE ENGINE — the owner, 2026-12-17: "we would have to be sending the images of them to the engine
       //  when we shouldn't". A call carries its people's pictures for every shot in it, so someone NEW in the picture starts a new
       //  call: the call before never had their picture. More cuts, each with only its own people. LEAN_CAST_SPLIT=off: arrivals only.)
