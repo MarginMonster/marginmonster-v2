@@ -1066,12 +1066,12 @@ export function emptyPlaceVisual(where: string): string {
   const oneBulb = /\bbulb\b/i.test(w);
   const living = /\b(?:living room|lounge|family room|den|bedroom|kitchen|dining)\b/i.test(label);
   return [
-    `${w}.`,
+    `${stairs ? w : w.replace(/\b(?:rows?|walls?|shelves|shelving|racks?|stacks?) of (?:plain |plastic |storage |identical )*(?:bins|boxes|totes|crates)\b/gi, "one old shelf with a few mismatched cardboard boxes")}.`,
     "The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere.",
     "Nothing written anywhere: no labels, tags, stickers, signs or lettering on any box, bin or wall.",
     stairs
       ? (/\b(?:basement|cellar|down)\b/i.test(w)
-        ? "The picture IS the staircase, seen from the TOP looking DOWN: one straight flight of plain wooden steps between two painted walls, descending away from us into a dim basement below; we stand at the open door at the top."
+        ? "The picture IS the staircase, seen from the TOP looking DOWN: one straight flight of plain wooden steps between two painted walls, going down away from us to a concrete basement floor we can see at the bottom, lit by the basement light; every step sharp and in focus, a wooden handrail on the right; we stand at the open door at the top."
         : "The picture IS the staircase: one straight flight of plain wooden steps between two painted walls, seen from the bottom looking up to an open door at the top, light coming down from that door.")
       : "The things in it are few, mismatched and a little untidy, the way a family leaves them — different sizes, colours and ages; never rows or walls of identical bins, boxes or shelving.",
     oneBulb ? "The ONLY light in this room is one bare bulb hanging on its cord from the ceiling, switched on: no other ceiling fixture, no second lamp, no window. It lights the middle of the room; the walls dim away from it and the far corners are in deep shadow." : "",
