@@ -24,6 +24,7 @@ import { wordless } from "./acted-staging.ts";
 import { feelingOf, lightDies, lightsOutShots, readsOf } from "./acted-grammar.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_FIGURE_IDS, asName, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { STOCK_CHARACTERS, PREVIEW_STOCK_CHARACTERS } from "./stock-characters.ts";
+import { lightIn } from "./film-length.ts";
 
 /* ---- the switch ---------------------------------------------------------------------------------------------------- */
 
@@ -511,6 +512,9 @@ export type LeanCall = {
   voiced: string[];
   /** the shots as fal's multi_prompt */
   multiPrompt: Array<{ prompt: string; duration: number }>;
+  /** the place's time of day, when the film says it (its WHERE, else its shots, else the idea) — the place picture is drawn
+   *  in it and every take is told it (timeSentence, guidePrompt) */
+  light?: "night" | "day";
 };
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -710,6 +714,15 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
   const scenes = shapesAreTheThing(o.scenes || [], o.people);
   const wheres = enginePlaceWheres(scenes, o.topic);
   const keys = wheres.map(placeKeyOf);
+  // (THE TIME OF DAY REACHES THE PICTURE — 12-19, "Spin Cycle Visitor": the idea said "late at night" and the first shot "Night
+  //  shows in the front window", but the WHERE was "Laundromat: …" — the room was drawn by day and Kling kept the daylit street in
+  //  every take. A place's time is its WHERE's own words, else what its own shots say, else the idea's. LEAN_TIME_OF_DAY=off: none.)
+  const lightOf = new Map<string, "night" | "day">();
+  if (process.env.LEAN_TIME_OF_DAY !== "off") for (const k of new Set(keys)) {
+    const at = keys.map((x, n) => (x === k ? n : -1)).filter((n) => n >= 0);
+    const l = lightIn(at.map((n) => String(wheres[n] || "")).join(" ")) || lightIn(at.map((n) => String(scenes[n]?.visual || "")).join(" ")) || lightIn(String(o.topic || ""));
+    if (l) lightOf.set(k, l);
+  }
   // (the dark CARRIES on into the next place until a shot relights — the owner on round 14: "The light dimmed then came back on
   //  in next scene": the stair bulb died and the basement below was lit. LEAN_DARK_CARRY=off: one place at a time, as before)
   // (THE FIRST SIGHT IS BARELY A SIGHT — round 33, 12-18, the owner: "there was no build up to the keeper, he just spawned into a
@@ -1124,7 +1137,8 @@ export function leanCalls(o: { scenes: ReadonlyArray<LeanScriptShot>; people: Re
       }
     }
     const seconds = secs.reduce((a, b) => a + b, 0);
-    return { placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })) };
+    const light = lightOf.get(d.placeKey);
+    return { placeKey: d.placeKey, where: d.where, scene: d.scene, part: d.part, shots: leanShots, seconds, elements, voiced, multiPrompt: leanShots.map((s) => ({ prompt: s.prompt, duration: s.seconds })), ...(light ? { light } : {}) };
   });
 }
 
@@ -1201,6 +1215,34 @@ export type LeanPromptMode = "shots" | "guide";
 export const leanPromptMode = (env: Record<string, string | undefined> = process.env): LeanPromptMode =>
   String(env.LEAN_PROMPT ?? "").trim().toLowerCase() === "shots" ? "shots" : "guide";
 /** The call in Kling's own structure: roles, cast count, look, timed shots, audio. */
+/** THE TIME OF DAY, said to the place's picture — only when its own words do not already say it. */
+export const timeSentence = (where: string, light?: "night" | "day" | ""): string =>
+  !light || lightIn(where) ? "" : light === "night"
+    ? "It is night: any window or glass door shows only the dark outside, a streetlight at most, and the place's own lights are on."
+    : "It is daytime: daylight outside the windows.";
+/** A TAKE THAT IS SENT NOBODY NEVER CUTS (12-19, "Spin Cycle Visitor"): the dryer door's close-up — sent no one, rightly — ran
+ *  4 s, and Kling filled it with a cut to the whole laundromat: empty, the two who were folding at the table gone. A one-shot
+ *  take with nobody in it stays on its thing; a creature's own one-shot take never cuts away. LEAN_ONE_SHOT=off: as before. */
+export function oneShotLine(call: Pick<LeanCall, "elements" | "shots">): string {
+  if (process.env.LEAN_ONE_SHOT === "off" || call.shots.length !== 1) return "";
+  if (!call.elements.length) return "One continuous shot, no cuts: the camera stays on it and never shows the rest of the room.";
+  if (call.elements.every((p) => p.creature)) return "One continuous shot, no cuts.";
+  return "";
+}
+/** THE CREATURE SEEN OUTSIDE, THROUGH GLASS (12-19, "Spin Cycle Visitor": told "through the front glass… stands alone on the empty
+ *  sidewalk outside", Kling stood THE KEEPER inside the laundromat, in front of the window — the idea's "outside, then gone, then
+ *  inside" was lost). Such a take starts on the room's own picture with the creature drawn beyond its glass (lean-scenes.server.ts):
+ *  a take whose every element is a creature and whose first shot puts it outside, seen through a window or glass — never a face
+ *  in a dryer's round window, never "the hallway outside the bedroom door". LEAN_OUTSIDE_FRAME=off: filmed as written, as before. */
+export function outsideSightOf(call: Pick<LeanCall, "elements" | "shots">): { thing: LeanPerson; words: string } | null {
+  if (process.env.LEAN_OUTSIDE_FRAME === "off" || !call.elements.length || !call.elements.every((p) => p.creature)) return null;
+  const sh = call.shots[0];
+  if (!sh || sh.sight) return null;
+  const words = oneLine(sh.plain !== undefined ? sh.plain : sh.prompt);
+  const out = /\b(?:outside|out on the|on the (?:sidewalk|street|lawn|porch|road|driveway|yard|pavement|parking lot)|across the (?:street|road|lot|yard|parking lot)|in the (?:yard|street|driveway|parking lot))\b/i.test(words);
+  const glass = /\b(?:windows?|windowpane|glass|windshield)\b/i.test(words);
+  return out && glass ? { thing: call.elements[0], words } : null;
+}
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
   // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
   //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
@@ -1238,12 +1280,13 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
       : `@Element${i + 1} is ${p.full || p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
     return [
       `WHO: ${plainRoles.join(" ") || "Nobody."} Nobody else is seen.`,
-      `WHERE: @Image1 is ${label}. Keep the room exactly as in the picture.`,
+      `WHERE: @Image1 is ${label}${call.light && !lightIn(label) ? (call.light === "night" ? " at night" : " by day") : ""}. Keep the room exactly as in the picture.`,
       // (the engine's own "comes toward the people… back away" is gone with the whole shot sent: what the creature and the people
       //  do is what the writer wrote for each shot. LEAN_THING_ACTS=on: the line, as before.)
       ...(things.length && !sight && (!call.shots.some((x) => x.plain !== undefined) || process.env.LEAN_THING_ACTS === "on") ? [`${things.map((x) => x.t).join(" and ")} comes toward the people. The people are afraid and back away from it.`] : []),
       `SHOTS:`,
       ...(() => { let at = 0; return call.shots.map((x) => { const a = at; at += x.seconds; return `${a}–${at} s: ${x.plain !== undefined ? x.plain : strip(x.prompt)}`; }); })(),
+      ...(oneShotLine(call) ? [oneShotLine(call)] : []),
       `Photorealistic, like real phone or film footage. Nobody looks at the camera. Only the quoted lines are spoken. No music. No text on screen.`,
     ].join("\n");
   }
@@ -1551,7 +1594,7 @@ export const homeRoom = (where: unknown): boolean => {
  *  car and a laundromat were all told to be "ONE ordinary room… the back wall and both side walls". Now: the WHERE as written,
  *  nobody in it, THEN the photograph words, and the home-room sentences only for a room of a home. LEAN_PLACE_ORDER=off: as before. */
 export const placeHint = (where: unknown): string => (homeRoom(where) ? PLACE_REAL_HINT : PLACE_REAL_ANYWHERE);
-export function emptyPlaceVisual(where: string): string {
+export function emptyPlaceVisual(where: string, light?: "night" | "day" | ""): string {
   const w = String(where || "").replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain").trim().replace(/[.\s]+$/, "");
   const label = w.split(/[,:—-]/)[0] || "";
   const stairs = /\b(?:stairs?|staircase|stairwell|steps)\b/i.test(label);
@@ -1571,6 +1614,7 @@ export function emptyPlaceVisual(where: string): string {
         : home && process.env.LEAN_ROOM_SQUARE !== "off" ? "One ordinary room with a normal low ceiling, its back wall and side walls in the picture — not a corridor or a passage. Its things are few, mismatched and a little untidy, the way a family leaves them." : "",
       oneBulb ? "The only light is one bare bulb hanging on its cord, switched on; the far corners are in shadow." : "",
       home && living ? "Evening, the lamps on and warm." : "",
+      timeSentence(w, light),
       "No clock. No readable writing anywhere.",
     ].filter(Boolean).join(" ");
   }
@@ -1586,5 +1630,6 @@ export function emptyPlaceVisual(where: string): string {
       : "The things in it are few, mismatched and a little untidy, the way a family leaves them — different sizes, colours and ages; never rows or walls of identical bins, boxes or shelving.",
     oneBulb ? "The ONLY light in this room is one bare bulb hanging on its cord from the ceiling, switched on: no other ceiling fixture, no second lamp, no window. It lights the middle of the room; the walls dim away from it and the far corners are in deep shadow." : "",
     living ? "Evening, the lamps on and warm." : "",
+    timeSentence(w, light),
   ].filter(Boolean).join(" ");
 }

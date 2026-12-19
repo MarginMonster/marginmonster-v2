@@ -579,7 +579,7 @@ export function placeNameOf(where: string): { name: string; things: string } | n
 }
 /** Day or night, as a place's words say it (the rule of film-series.ts → lightOf, kept here so this file stays light) — never
  *  from furniture: "a night table", "a nightstand", "a night-light" (the review, 12-19, places-13). */
-const lightIn = (w: string): "night" | "day" | "" => {
+export const lightIn = (w: string): "night" | "day" | "" => {
   const t = String(w || "").replace(/\s+/g, " ").replace(/\bnight[\s-]?(?:tables?|stands?|lights?|lamps?|shirts?|gowns?|caps?)\b/gi, " ");
   const night = /\b(?:night|nighttime|midnight|after dark|moonlit|moonlight|[0-4](?::\d{2})?\s?a\.?m|(?:9|10|11)(?::\d{2})?\s?p\.?m)\b/i.test(t);
   const day = /\b(?:morning|dawn|sunrise|noon|midday|afternoon|daylight|daytime|sunlit|sunny|(?:[5-9]|1[01])(?::\d{2})?\s?a\.?m|(?:12|[1-5])(?::\d{2})?\s?p\.?m)\b/i.test(t);

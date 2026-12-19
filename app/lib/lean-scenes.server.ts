@@ -35,7 +35,7 @@ import crypto from "node:crypto";
 import {
   LEAN_ENGINES, aspectOfSize, continuedFrom, returnedFrom, leanSoften, turnsOf, leanPromptMode, leanAllowed, leanCalls, leanFiguresOf, leanTargetSeconds, shortLook, stockForLook, wearOf, leanCastOf, leanCost, leanEngineOf, leanMode, leanRequestBody, leanSeconds, leanStockVoices,
   type LeanAspect, type LeanCall, type LeanCastIn, type LeanEngine, type LeanPerson, type LeanScriptShot,
-  PLACE_REAL_HINT, emptyPlaceVisual,
+  PLACE_REAL_HINT, emptyPlaceVisual, outsideSightOf,
 } from "./lean-scenes.ts";
 import { ELEMENT_CAST_IDS, ELEMENT_PICTURES, elementFileUrl, elementRefsFor, nameToken, stockIdOfFace } from "./take-elements.ts";
 import { leanCustomAllowed, leanCustomMode, namedIn, startsOn, wholeShots } from "./lean-scenes.ts";
@@ -134,6 +134,9 @@ export type LeanDeps = {
   /** THE DRAWN FIRST SIGHT, LOOKED AT (round 40: drawn into the room, he stood in the open, lit and large): true when the
    *  figure is small, partly hidden and in shadow; null when it cannot be read (the picture is then taken as it is) */
   lookSight?: (url: string) => Promise<boolean | null>;
+  /** THE CREATURE DRAWN OUTSIDE, LOOKED AT: true when the figure stands beyond a window's glass, outside the room; false when it
+   *  is inside; null when it cannot be read (the picture is then taken as it is) */
+  lookOutside?: (url: string) => Promise<boolean | null>;
   /** the last frame of a clip, as a /renders picture — the first frame of the part of its scene that comes next
    *  (lean-scenes.ts → continuedFrom); "" or absent: that part has no first frame, the place is its @Image1 (PLACE_REF) */
   lastFrame?: (clipPath: string) => Promise<string>;
@@ -310,7 +313,7 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
       // (THE WHOLE ASK ARRIVES — 12-19: the picture model was handed its first 500 characters and a "TWO-SHOT… BOTH characters"
       //  line for a room with nobody in it; `empty` sends the place's own words whole — lean-scenes.ts → emptyPlaceVisual)
       const ordered = real && wholeShots() && process.env.LEAN_PLACE_ORDER !== "off";
-      const drawnEmpty = await deps.drawPlace({ visual: real ? emptyPlaceVisual(noClock(c.where)) : `${noClock(c.where).replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain")}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere. Nothing written anywhere — every box, bin, sign and label plain.`, sceneHint: ordered ? "" : real ? PLACE_REAL_HINT : o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect, ...(ordered ? { empty: true } : {}) });
+      const drawnEmpty = await deps.drawPlace({ visual: real ? emptyPlaceVisual(noClock(c.where), c.light) : `${noClock(c.where).replace(/\b(?:labell?ed|marked|lettered)\b/gi, "plain")}. The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere. Nothing written anywhere — every box, bin, sign and label plain.`, sceneHint: ordered ? "" : real ? PLACE_REAL_HINT : o.template.sceneHint || "", faces: [], names: [], aspect: o.aspect, ...(ordered ? { empty: true } : {}) });
       if (!drawnEmpty) throw new Error(`the picture of "${k.slice(0, 40)}" could not be drawn`);
       deps.log(`[lean] "${k.slice(0, 40)}" — drawn EMPTY (the people come from their elements alone)`);
       pictures[k] = state.places[keptKey] = drawnEmpty;
@@ -416,6 +419,25 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         }
         if (drawn) { start = absOf(base, drawn); deps.log(`[lean] scene ${c.scene + 1} — the first sight drawn into the room's own picture; the take starts on it`); }
         else deps.log(`[lean] scene ${c.scene + 1} — the first sight could not be drawn; the empty room as before`);
+      }
+      // THE CREATURE OUTSIDE IS DRAWN THERE, NOT ASKED FOR (12-19, "Spin Cycle Visitor": told "stands alone on the empty sidewalk
+      //  outside", Kling stood THE KEEPER inside, in front of the glass). The room's own picture with the creature drawn beyond its
+      //  window glass — looked at, and the take starts on it only when the figure IS outside. LEAN_OUTSIDE_FRAME=off: as before.
+      const outside = !lockedSight && !start ? outsideSightOf(c) : null;
+      if (outside && pictures[c.placeKey]) {
+        const face = filesFor(outside.thing.id)?.frontalImage || "";
+        const said = outside.words.replace(/@Element\d+/g, outside.thing.name).replace(/["“”]/g, "'").slice(0, 300);
+        const outVisual = `This exact place, unchanged, from this exact camera position — the same walls, floor, light and things inside, nothing added or moved inside it. One figure is added, OUTSIDE: ${outside.thing.name}, exactly the character in the reference photo, stands on the far side of the window glass — out there, never inside this room — seen THROUGH the glass, small and still, lit only by the light out there${c.light === "night" ? " in the dark of night" : ""}. The glass and its frame are between the camera and the figure, with faint reflections of the room's own lights on it. The room itself stays empty: nobody inside it. The script's own words for this moment: "${said}"`;
+        let drawn: string | null = null;
+        for (let n = 0; face && n < 2; n++) {
+          const d = await deps.drawPlace({ visual: outVisual, sceneHint: o.template.sceneHint || "", faces: [face], names: [outside.thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]) }).catch(() => null);
+          if (!d) continue;
+          const ok = deps.lookOutside ? await deps.lookOutside(absOf(base, d)).catch(() => null) : null;
+          deps.log(`[lean] scene ${c.scene + 1} — the creature outside, drawing ${n + 1} looked at: ${ok === null ? "could not be read" : ok ? "outside, beyond the glass" : "INSIDE the room — drawn again"}`);
+          if (ok !== false) { drawn = d; break; }
+        }
+        if (drawn) { start = absOf(base, drawn); deps.log(`[lean] scene ${c.scene + 1} — the creature drawn outside the glass into the room's own picture; the take starts on it`); }
+        else deps.log(`[lean] scene ${c.scene + 1} — the creature outside could not be drawn there; filmed as written`);
       }
       // (A CALL THAT OPENS IN THE DARK STARTS FROM A DARK PICTURE — round 16: the bulb died, and the next call began on the lit
       //  room and Kling lit it again. Its first frame, or the place, darkened. LEAN_DARK_START=off: as before.)
@@ -703,6 +725,13 @@ export const liveDeps: LeanDeps = {
     const m = raw.match(/\{[\s\S]*\}/);
     if (!m) return null;
     try { const j = JSON.parse(m[0]) as { small?: boolean; hidden?: boolean; dark?: boolean }; return !!j.small && (!!j.hidden || !!j.dark); } catch { return null; }
+  },
+  lookOutside: async (url) => {
+    const { anthropicVision } = await import("./anthropic.server");
+    const raw = await anthropicVision("One picture of a room with ONE figure (a person or a creature) in it or beyond its windows. Answer with JSON only: {\"outside\": true|false}. outside: the figure stands OUTSIDE the room — on the far side of a window or glass door, seen through the glass — and not inside the room.", [url], { maxTokens: 60, model: "claude-sonnet-4-6" });
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    try { const j = JSON.parse(m[0]) as { outside?: boolean }; return typeof j.outside === "boolean" ? j.outside : null; } catch { return null; }
   },
   submit: falQueueSubmit,
   poll: async (model, rid, maxMs) => (await import("./fal-video.server")).falVideoPoll(model, rid, maxMs),
