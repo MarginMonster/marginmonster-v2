@@ -1068,8 +1068,9 @@ export function seenOnly(visual: string, where = ""): string {
 export function noBreath(text: string): string {
   if (process.env.LEAN_NO_BREATH === "off") return text;
   return String(text || "")
-    .replace(/,?\s*(?:with\s+)?(?:(?:his|her|their|the)\s+)?breath(?:s)?\s+(?:already\s+|suddenly\s+|now\s+)?(?:fogging|clouding|steaming|misting|smoking|going|showing|hanging|visible|white|grey|gray|pluming)[^,.;—]*/giu, "")
+    .replace(/,?\s*(?:with\s+)?(?:(?:his|her|their|the)\s+)?breath(?:s)?\s+(?:already\s+|suddenly\s+|now\s+)?(?:fogging|fogs?|clouding|clouds?|steaming|steams?|misting|mists?|smoking|going|showing|shows?|hanging|hangs?|visible|white|grey|gray|pluming)[^,.;—]*/giu, "")
     .replace(/,?\s*(?:a\s+)?(?:cloud|puff|plume)s?\s+of\s+(?:white\s+|visible\s+)?breath[^,.;—]*/giu, "")
+    .replace(/:\s*[,.;]\s*(?:and\s+)?/g, ": ")
     .replace(/\s*(?:huffs?|lets?|blows?|breathes?)\s+out\s+a\s+breath\s+that\s+(?:fogs|clouds|steams|mists|hangs)[^,.;—]*?(?=\s+and\b|[,.;—]|$)(?:\s+and(?=\s))?/giu, "")
     .replace(/\b(\p{Lu}[\p{L}]+),\s+(?=\p{Ll})(?![^,]*,)/gu, "$1 ")
     .replace(/,?\s*(?:as\s+)?(?:he|she|they)\s+(?:can\s+)?see(?:s)?\s+(?:his|her|their)\s+(?:own\s+)?breath[^,.;—]*/giu, "")
@@ -1094,6 +1095,7 @@ export function emptyPlaceVisual(where: string): string {
   return [
     `${stairs ? w : w.replace(/\b(?:rows?|walls?|shelves|shelving|racks?|stacks?) of (?:plain |plastic |storage |identical )*(?:bins|boxes|totes|crates)\b/gi, "one old shelf with a few mismatched cardboard boxes")}.`,
     "The place EMPTY — nobody in it, no people at all, no figures in the distance. No clock anywhere.",
+    ...(stairs || process.env.LEAN_ROOM_SQUARE === "off" ? [] : ["ONE ordinary room, about as wide as it is deep, with a normal low ceiling: the back wall and both side walls are in the picture. Not a corridor, hallway, tunnel or passage; no long dark opening leading away."]),
     "Nothing written anywhere: no labels, tags, stickers, signs or lettering on any box, bin or wall.",
     stairs
       ? (/\b(?:basement|cellar|down)\b/i.test(w)
