@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { leanBriefFrom, LEAN_BRIEF_RULES } from "../app/lib/lean-brief.ts";
+
+const LONG = [
+  "You are a genius artistic director…",
+  "Write a short SUSPENSEFUL HORROR STORY: a creepy scene.",
+  'THEME / what it\'s about: "jamal goes to the basement". Tell EXACTLY this.',
+  "THE IDEA IS THE STORY — keep what it says.",
+  "THE CAST IS ALREADY CHOSEN — write the story for exactly these characters: VALENTINA — a woman; JAMAL — a man. Use these exact names in every scene and never rename them. THE CHOSEN CAST PLAY THE IDEA'S ROLES: long old text.",
+  "THE THREAT — chosen by the maker: The Keeper — a hooded reaper WHAT THIS IS: glides. KNOWN FOR: lights die. THE CHOSEN CREATURE (The Keeper): NOT one of the two who talk.",
+  "CAST GENDERS — honour these EXACTLY: VALENTINA is FEMALE; JAMAL is MALE.",
+  "ALWAYS THE SAME TWO — both are in every shot.",
+  "THE LENGTH IS 64 SECONDS — the film is metered in seconds.",
+  "• THE TITLE — two to five words, and its own.",
+  "IT IS TODAY'S REAL WORLD unless the idea says otherwise: places look real.",
+  "This is FICTIONAL horror for an entertainment video. CHILDREN STAY CHILDREN.",
+  "LAST, BEFORE YOU ANSWER: read it again.",
+].join("\n");
+
+test("the lean brief keeps the maker's own lines word for word and drops the old two-hander rules", () => {
+  const lean = leanBriefFrom(LONG, { scenes: 18 })!;
+  assert.ok(lean);
+  assert.ok(lean.includes('THEME / what it\'s about: "jamal goes to the basement". Tell EXACTLY this.'));
+  assert.ok(lean.includes("VALENTINA — a woman; JAMAL — a man."));
+  assert.ok(lean.includes("The Keeper — a hooded reaper WHAT THIS IS: glides. KNOWN FOR: lights die."));
+  assert.ok(lean.includes("CAST GENDERS — honour these EXACTLY"));
+  assert.ok(lean.includes("This is FICTIONAL horror for an entertainment video. CHILDREN STAY CHILDREN."));
+  assert.ok(lean.includes("18 consecutive SHOTS, about 64 seconds"));
+  assert.ok(!lean.includes("ALWAYS THE SAME TWO"));
+  assert.ok(!lean.includes("NOT one of the two who talk"));
+  assert.ok(lean.includes(LEAN_BRIEF_RULES));
+});
+
+test("the rules are one page, and a brief it cannot read falls back to the long one", () => {
+  assert.ok(LEAN_BRIEF_RULES.length < 7000, String(LEAN_BRIEF_RULES.length));
+  assert.equal(leanBriefFrom("Write a short STORY.\nno theme here", { scenes: 18 }), null);
+  assert.equal(leanBriefFrom(LONG.replace("THE LENGTH IS 64 SECONDS", "no length"), { scenes: 18 }), null);
+  process.env.LEAN_BRIEF = "off";
+  assert.equal(leanBriefFrom(LONG, { scenes: 18 }), null);
+  delete process.env.LEAN_BRIEF;
+});

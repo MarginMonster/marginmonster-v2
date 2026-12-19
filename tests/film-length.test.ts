@@ -628,7 +628,7 @@ test("THE WRITER IN PARTS: a long film is planned, then written a part at a time
   // an acted scene is in the ONE place its plan gave it — the same words every time the film is there
   assert.ok(eng.includes("all.push(...got.map((s) => (narrated ? s : { ...s, where: planned.parts[j].where })));"));
   // a film short enough for one answer is written by the brief exactly as it was
-  assert.ok(eng.includes("const prompt = promptFor(scenes, camPlan, null);"));
+  assert.ok(eng.includes("const promptLong = promptFor(scenes, camPlan, null);"));
   assert.ok(eng.includes("if (!part) return prompt;"));
   // every part's answer is the size a whole film's was: six acted shots (1,500 tokens), eight told scenes (2,400)
   // (…a lean film's answer has room for its five fields — 2026-12-07)

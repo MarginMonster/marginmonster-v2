@@ -57,6 +57,7 @@ import { ORIGINAL_LYRICS_RULE } from "./lyrics-rules";
 import { episodeTitle, seriesWriterBrief, type SeriesBrief } from "./film-series";
 import { LINE_WORDS_MAX, LINE_WORDS_SHORT, fitAsk, growAsk, linesTooLong, linesTooShort, saidWords, takeLonger, takeRewrites } from "./dialogue-fit";
 import { TOLD_NO_READOUT, TOLD_ONE_VIEW } from "./natural-lines";
+import { LEAN_BRIEF_RULES, leanBriefFrom } from "./lean-brief";
 import { keyObjectOf, TOLD_KEY_OBJECT, TOLD_WORDS_HEARD } from "./natural-lines";
 import { noInset } from "./story-picture";
 import { noReadout } from "./story-picture";
@@ -1512,7 +1513,12 @@ export async function previewFilmTreatment(opts: {
   // eslint-disable-next-line @typescript-eslint/no-shadow
   // (…and a lean film's must say every shot's seating — TREATMENT_SCHEMA_STAGED)
   const TREATMENT_SCHEMA = acted && grammar.on ? (freeLines ? TREATMENT_SCHEMA_STAGED : TREATMENT_SCHEMA_GRAMMAR) : TREATMENT_SCHEMA_PLAIN;
-  const prompt = promptFor(scenes, camPlan, null);
+  // (THE LEAN BRIEF — lean-brief.ts, 12-18, the owner: "trim the brief, keep going full upgrade": an English acted horror film
+  //  written in one thinking call is briefed in one organised page; anything else, and any long brief it cannot read, as before.)
+  const promptLong = promptFor(scenes, camPlan, null);
+  const leanPage = oneCall && tmpl.key === "horror" && langCode === "en" ? leanBriefFrom(promptLong, { scenes }) : null;
+  if (leanPage) console.log(`[film] lean brief: ${leanPage.length} chars (the long brief was ${promptLong.length})`);
+  const prompt = leanPage || promptLong;
   const write = async (p: string): Promise<FilmTreatment> => {
     const raw = await anthropicText(p, {
       // (PREMIUM GAS, A LITE ENGINE — the owner, 2026-12-16: "keep the engine lite but feed it premium gas"; "the underwriter is
@@ -2639,7 +2645,7 @@ export async function previewFilmTreatment(opts: {
       // (THE CHOSEN CREATURE IS CAST TOO — 12-17: the head writer was handed only the writer's own list, which leaves an acted film's
       //  threat out; it called Grey "a third figure who is not in THE CAST", and its fix turned him into "the child-shaped thing")
       const headCast = [...(cast || []).map(String), ...picked.filter((p) => !(cast || []).some((c) => nameTok(String(c)) === nameTok(p.name))).map((p) => `${p.name} — ${p.desc}`)];
-      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, rules: acted ? ACTED_STORY_CORE : undefined }), {
+      const raw = await anthropicText(headWriterAsk({ idea: topic || "", genre: tmpl.name || tmpl.key, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, rules: acted ? (leanPage ? LEAN_BRIEF_RULES : ACTED_STORY_CORE) : undefined }), {
         model: "claude-opus-5", maxTokens: 4000, think: "medium",
         jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
       });
@@ -2672,7 +2678,7 @@ export async function previewFilmTreatment(opts: {
         console.log(`[film] cold read ${round}: ${note ? note.replace(/\s+/g, " ").slice(0, 400) : "followed it"}`);
         if (!note) break;
         {
-          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note, rules: acted ? ACTED_STORY_CORE : undefined }), {
+          const raw2 = await anthropicText(headWriterAsk({ idea: topic || "", genre: genreName, cast: headCast, scenes: list, seconds: Number(opts.targetSeconds) || undefined, coldRead: note, rules: acted ? (leanPage ? LEAN_BRIEF_RULES : ACTED_STORY_CORE) : undefined }), {
             model: "claude-opus-5", maxTokens: 4000, think: "medium",
             jsonSchema: { name: "head_writer", schema: HEAD_WRITER_SCHEMA as unknown as Record<string, unknown> },
           });
