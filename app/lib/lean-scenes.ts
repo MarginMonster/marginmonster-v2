@@ -953,7 +953,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   if (process.env.LEAN_PLAIN !== "off") {
     const label = oneLine(call.where).split(/[,:—]/)[0].trim();
     const plainRoles = call.elements.map((p, i) => sight && !p.creature ? "" : p.creature
-      ? `@Element${i + 1} is ${p.name}, a creature.${sight ? " It stands still, far back, small, half hidden, in shadow." : p.moves ? ` How it moves: ${oneLine(p.moves).split(";")[0].trim().slice(0, 160)}.` : ""}`
+      ? `@Element${i + 1} is ${p.name}, a creature.${sight ? " It stands still, far back, small, half hidden, in shadow." : p.moves && process.env.LEAN_CREATURE_WORDS === "on" ? ` How it moves: ${oneLine(p.moves).split(";")[0].trim().slice(0, 160)}.` : ""}`
       : `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""}.`).filter(Boolean);
     return [
       `WHO: ${plainRoles.join(" ") || "Nobody."} Nobody else is seen.`,

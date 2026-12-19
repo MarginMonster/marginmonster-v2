@@ -96,7 +96,16 @@ export function leanBriefFrom(long: string, o: { scenes: number }): string | nul
   // (the creature's own line, up to where the long brief turns to the old two-in-every-shot staging of it)
   const threatAll = line(lines, "THE THREAT — chosen by the maker");
   const cut = threatAll.indexOf(" THE CHOSEN CREATURE (");
-  const threat = cut > 0 ? threatAll.slice(0, cut).trim() : threatAll;
+  const threatLong = cut > 0 ? threatAll.slice(0, cut).trim() : threatAll;
+  // THE CREATURE IS ITS PICTURE, NOT A PARAGRAPH (12-19 — the owner: "forget the creature descriptions and abilities bullshit,
+  //  its fucking up the qualities i think. they can describe it in the prompt if they like"). The writer gets its NAME; the
+  //  video model draws it from its own pictures. LEAN_CREATURE_WORDS=on: its look, movement and "known for", as before.
+  const threatName = (threatLong.match(/chosen by the maker:\s*([^—\n]+?)\s+—/) || [])[1] || "";
+  // (…and a BRIEF look — the owner, same hour: "brief description okay, but were asking too much": its first clause, 14 words at most)
+  const threatLook = ((threatLong.match(/chosen by the maker:\s*[^—\n]+?\s+—\s*([^\n]*)/) || [])[1] || "").split(/\s+WHAT THIS IS\b|\s+KNOWN FOR\b|[.;]/)[0].split(/\s+/).slice(0, 14).join(" ").replace(/[,\s]+$/, "");
+  const threat = threatLong && threatName && process.env.LEAN_CREATURE_WORDS !== "on" && process.env.LEAN_BRIEF_FULL !== "on"
+    ? `THE THREAT — chosen by the maker: ${threatName}${threatLook ? ` — ${threatLook}` : ""}. It is drawn from its own picture. What it does comes from the idea.`
+    : threatLong;
   const title = line(lines, "• THE TITLE").replace(/^\s*•\s*/, "");
   const world = line(lines, "IT IS TODAY'S REAL WORLD").split(":")[0];
   const lang = lines.find((l) => /^(?:LANGUAGE|Write (?:every|all) )/.test(l.trimStart())) || "";

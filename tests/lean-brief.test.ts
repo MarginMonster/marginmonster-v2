@@ -23,7 +23,9 @@ test("the lean brief keeps the maker's own lines word for word and drops the old
   assert.ok(lean);
   assert.ok(lean.includes('THEME / what it\'s about: "jamal goes to the basement". Tell EXACTLY this.'));
   assert.ok(lean.includes("VALENTINA — a woman; JAMAL — a man."));
-  assert.ok(lean.includes("The Keeper — a hooded reaper WHAT THIS IS: glides. KNOWN FOR: lights die."));
+  // (12-19: its name and a brief look only — no "what this is", no abilities)
+  assert.ok(lean.includes("THE THREAT — chosen by the maker: The Keeper — a hooded reaper. It is drawn from its own picture."), lean.split("\n").find((l) => l.includes("THE THREAT")));
+  assert.ok(!/WHAT THIS IS|KNOWN FOR/.test(lean));
   assert.ok(lean.includes("CAST GENDERS — honour these EXACTLY"));
   assert.ok(lean.includes("This is FICTIONAL horror for an entertainment video. CHILDREN STAY CHILDREN."));
   assert.ok(lean.includes("18 consecutive SHOTS, about 64 seconds"));

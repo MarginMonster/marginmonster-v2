@@ -166,7 +166,11 @@ test("a stock creature's own movement is told to Kling (the owner 12-17: 'The ke
   const scenes = [{ where: "the basement", visual: "THE KEEPER stands in the corner.", caption: "" }, { where: "the basement", visual: "THE KEEPER comes at JAMAL.", caption: "" }];
   const cs = lc({ scenes, people, genre: "horror" } as never) as never as Array<Parameters<typeof guidePrompt>[0]>;
   const texts = cs.map((c) => guidePrompt(c, "horror"));
-  assert.match(texts[texts.length - 1], /How it moves[^.]*GLIDES/);
+  // (12-19: its look and movement are no longer sent — LEAN_CREATURE_WORDS=on brings them back)
+  assert.doesNotMatch(texts[texts.length - 1], /How it moves/);
+  process.env.LEAN_CREATURE_WORDS = "on";
+  assert.match(guidePrompt(cs[cs.length - 1], "horror"), /How it moves[^.]*GLIDES/);
+  delete process.env.LEAN_CREATURE_WORDS;
   assert.match(texts[0], /stands still, far back, small, half hidden, in shadow/);
   assert.doesNotMatch(texts[0], /comes toward the people|How it moves|JAMAL/);
 });
