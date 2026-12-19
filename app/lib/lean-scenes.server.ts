@@ -116,7 +116,7 @@ export type LeanDeps = {
   voiceFor: (id: string) => Promise<string>;
   /** a /renders picture's width and height ([0, 0] when it cannot be read) */
   sizeOf: (url: string) => Promise<[number, number]>;
-  drawPlace: (o: { visual: string; sceneHint: string; faces: string[]; names: string[]; aspect: FilmAspect }) => Promise<string | null>;
+  drawPlace: (o: { visual: string; sceneHint: string; faces: string[]; names: string[]; aspect: FilmAspect; /** a picture of the room to keep exactly (the figure is drawn INTO it) */ room?: string }) => Promise<string | null>;
   /** a casting portrait of a person the writer cast, from the writer's words (film-dialogue.server.ts → renderActorPortrait);
    *  absent or null: that person is spoken for by name only, as before */
   drawPortrait?: (look: string) => Promise<string | null>;
@@ -378,6 +378,22 @@ async function leanFilmRun(o: LeanFilmIn, mode: "admin" | "on", deps: LeanDeps):
         const frame = await deps.lastFrame(clips[prev]).catch((e) => { deps.log(`[lean] no last frame of scene ${c.scene + 1}.${c.part}: ${why(e)} — no first frame, the place as @Image1`); return ""; });
         if (frame) { start = absOf(base, frame); deps.log(back >= 0 ? `[lean] scene ${c.scene + 1} is back in "${c.placeKey.slice(0, 40)}" — it starts on the last frame filmed there (scene ${calls[back].scene + 1})` : `[lean] scene ${c.scene + 1}.${c.part + 1} starts where ${c.scene + 1}.${c.part} ended`); }
       }
+      // THE FIRST SIGHT IS DRAWN, NOT ASKED FOR (12-18 — the owner, after rounds 33-38 each fixed it with more words: "getting hung
+      //  up on the same shit over and over… doing the same thing expecting different result is insanity"). Kling, given the empty
+      //  room and told where the creature stands, put him where it liked: under the lamp, in the open. Now the creature is drawn
+      //  INTO this film's own picture of the room, in its dark corner, and the take starts on that picture — the model has
+      //  nothing to place. LEAN_SIGHT_FRAME=off: the empty room, as before.
+      if (lockedSight && process.env.LEAN_SIGHT_FRAME !== "off" && pictures[c.placeKey]) {
+        const thing = c.elements[0];
+        const face = thing ? filesFor(thing.id)?.frontalImage : "";
+        const behind = (String(c.shots[0]?.prompt || "").match(/hidden behind (the [a-z ]{3,30}?),/) || [])[1] || "";
+        const drawn = face ? await deps.drawPlace({
+          visual: `This exact room, unchanged, from this exact camera position — the same walls, floor, light and things, nothing added or moved. One figure is added: ${thing.name}, exactly the character in the reference photo, standing perfectly still far back in the darkest corner of the room${behind ? `, more than half of the body hidden behind ${behind}` : ", half hidden behind what stands there"}. Small in the frame, in deep shadow, away from the lamp and not lit by it, only an edge of the face catching a little light. No glow. Nobody else in the picture.`,
+          sceneHint: o.template.sceneHint || "", faces: [face], names: [thing.name], aspect: o.aspect, room: absOf(base, pictures[c.placeKey]),
+        }).catch(() => null) : null;
+        if (drawn) { start = absOf(base, drawn); deps.log(`[lean] scene ${c.scene + 1} — the first sight drawn into the room's own picture; the take starts on it`); }
+        else deps.log(`[lean] scene ${c.scene + 1} — the first sight could not be drawn; the empty room as before`);
+      }
       // (A CALL THAT OPENS IN THE DARK STARTS FROM A DARK PICTURE — round 16: the bulb died, and the next call began on the lit
       //  room and Kling lit it again. Its first frame, or the place, darkened. LEAN_DARK_START=off: as before.)
       let placeImg = pictures[c.placeKey];
@@ -629,7 +645,7 @@ export const liveDeps: LeanDeps = {
   stockRoster: async () => (await import("./avatars")).AVATARS.filter((a) => ELEMENT_CAST_IDS.includes(a.id)).map((a) => ({ id: a.id, desc: a.desc })),
   drawPlace: async (p) => {
     const { renderSceneFrame } = await import("./film-dialogue.server");
-    return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each with the face in their reference photo and dressed as said here.` : "", castRefUrls: p.faces, aspect: p.aspect });
+    return renderSceneFrame({ sceneVisual: p.visual, sceneHint: p.sceneHint, castText: p.names.length ? `The people in it: ${p.names.join(" and ")}, each with the face in their reference photo and dressed as said here.` : "", castRefUrls: p.faces, aspect: p.aspect, ...(p.room ? { roomRefUrl: p.room } : {}) });
   },
   submit: falQueueSubmit,
   poll: async (model, rid, maxMs) => (await import("./fal-video.server")).falVideoPoll(model, rid, maxMs),
