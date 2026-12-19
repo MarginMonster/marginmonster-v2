@@ -918,7 +918,13 @@ export const leanPromptMode = (env: Record<string, string | undefined> = process
   String(env.LEAN_PROMPT ?? "").trim().toLowerCase() === "shots" ? "shots" : "guide";
 /** The call in Kling's own structure: roles, cast count, look, timed shots, audio. */
 export function guidePrompt(call: LeanCall, genre?: string | null): string {
-  const roles = call.elements.map((p, i) => p.creature
+  // THE FIRST SIGHT IS NOT TOLD TO MOVE (12-19 — read off round 41's own request: the take that should show the creature still,
+  //  hidden and in shadow also carried "in every shot it moves", "never a shadow", "moves with purpose toward the people" and
+  //  JAMAL as a second cast member. The model obeyed the louder half: he walked out under the lamp, six rounds running.)
+  const sight = process.env.LEAN_SIGHT_QUIET !== "off" && call.shots.length > 0 && call.shots.every((x) => /Static locked camera, wide, nobody else in the frame/.test(String(x.prompt || "")));
+  const roles = call.elements.map((p, i) => sight
+    ? (p.creature ? `@Element${i + 1} is ${p.name}, the creature — exactly as in its pictures. In this shot it does NOT move: it stands still, far back, small, partly hidden, in shadow.` : "")
+    : p.creature
     ? `@Element${i + 1} is ${p.name}, the creature — keep its face and body exactly as in its pictures in every shot${p.moves ? `; HOW IT MOVES, in every shot it moves: ${p.moves}` : ""}${process.env.LEAN_CREATURE_LIT === "off" ? "" : "; whenever it is in the picture its FACE is seen — lit by whatever light the scene has, exactly the face in its pictures — never an empty hood, a faceless dark shape or a shadow"}.`
     : `@Element${i + 1} is ${p.name}${p.look ? ` (${oneLine(p.look).replace(/[()]/g, "")})` : ""} — keep the face, hair and outfit exactly the same in every shot.`);
   // (THE CREATURE IS NOT COUNTED AS A PERSON, AND IT ACTS — the owner 12-17: two acted horror films ended on the creature standing
@@ -926,10 +932,10 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   const tagged = call.elements.map((p, i) => ({ p, t: `@Element${i + 1}` }));
   const humans = tagged.filter((x) => !x.p.creature);
   const things = tagged.filter((x) => x.p.creature);
-  const n = humans.length;
+  const n = sight ? 0 : humans.length;
   const thingWords = things.length ? ` ${things.map((x) => x.t).join(" and ")} is the creature.` : "";
   const who = !call.elements.length ? "Nobody is in this scene." : n === 0 ? `No people in this scene.${thingWords} Nobody else is ever seen.` : `Exactly ${n === 1 ? "one person" : n === 2 ? "two people" : `${n} people`} in this scene: ${humans.map((x) => x.t).join(n === 2 ? " and " : ", ")}.${thingWords} Nobody else is ever seen.`;
-  const acts = things.length ? `CREATURE: ${things.map((x) => x.t).join(" and ")} is never only standing still — whenever it is seen it moves with purpose toward the people (creeping, lurching, closing the distance), its eyes on them and never on the camera. The people react to it with real fear and flee AWAY from it, never through or past where it stands.` : "";
+  const acts = things.length && !sight ? `CREATURE: ${things.map((x) => x.t).join(" and ")} is never only standing still — whenever it is seen it moves with purpose toward the people (creeping, lurching, closing the distance), its eyes on them and never on the camera. The people react to it with real fear and flee AWAY from it, never through or past where it stands.` : "";
   const global = leanGlobalLine(genre);
   const strip = (p: string): string => {
     let s = p;
@@ -939,7 +945,7 @@ export function guidePrompt(call: LeanCall, genre?: string | null): string {
   let t = 0;
   const shots = call.shots.map((s) => { const a = t; t += s.seconds; return `${a}–${t} s: ${strip(s.prompt)}`; });
   return [
-    `ASSETS: ${roles.join(" ")} @Image1 is the place: ${oneLine(call.where)}.`,
+    `ASSETS: ${roles.filter(Boolean).join(" ")} @Image1 is the place: ${oneLine(call.where)}.`,
     `CAST: ${who}`,
     ...(acts ? [acts] : []),
     `LOOK: ${global} Real skin with natural texture and pores; anything held is real, sharp and in focus.`,

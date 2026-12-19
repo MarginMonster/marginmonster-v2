@@ -162,9 +162,13 @@ test("the shot where the light dies is told to SHOW the burst (round 21: the bul
 test("a stock creature's own movement is told to Kling (the owner 12-17: 'The keeper didn't glide… he walked')", async () => {
   const { guidePrompt, leanCalls: lc } = await import("../app/lib/lean-scenes.ts");
   const people = [{ name: "JAMAL", id: "tunde" }, { name: "THE KEEPER", id: "keeper", creature: true, moves: "never walks — he GLIDES" }] as never;
-  const scenes = [{ where: "the basement", visual: "THE KEEPER comes at JAMAL.", caption: "" }];
-  const [c] = lc({ scenes, people, genre: "horror" } as never) as never as [Parameters<typeof guidePrompt>[0]];
-  assert.match(guidePrompt(c, "horror"), /HOW IT MOVES[^.]*GLIDES/);
+  // (the first sight is its own quiet take since 12-19 — the movement is told in the takes after it)
+  const scenes = [{ where: "the basement", visual: "THE KEEPER stands in the corner.", caption: "" }, { where: "the basement", visual: "THE KEEPER comes at JAMAL.", caption: "" }];
+  const cs = lc({ scenes, people, genre: "horror" } as never) as never as Array<Parameters<typeof guidePrompt>[0]>;
+  const texts = cs.map((c) => guidePrompt(c, "horror"));
+  assert.match(texts[texts.length - 1], /HOW IT MOVES[^.]*GLIDES/);
+  assert.match(texts[0], /does NOT move/);
+  assert.doesNotMatch(texts[0], /moves with purpose toward the people|HOW IT MOVES|JAMAL/);
 });
 
 test("a person looking at the creature faces it — never with it behind their back (round 23)", () => {
